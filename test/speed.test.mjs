@@ -527,7 +527,12 @@ const BUDGETS = [
      and the received payments of the window) where the latest day asks one more -- which day is the latest -- and, for rows with no PMO,
      the stage lookups. What that window reads at the live book's size is the test below ('an officer does not download forty teams of
      abnormal payments': 4,000 uploaded rows, an officer reads 100). A portal screen: nothing on /api/upload or /api/call. */
-  ['Abnormal payments, whole fortnight (the tab\'s first open)', 'abnormal', { date: 'all' }, ADMIN,  3,  100,  3, 100],
+  ['Abnormal payments, whole fortnight (older callers: the tab sent this until 29 Nov)', 'abnormal', { date: 'all' }, ADMIN,  3,  100,  3, 100],
+  /* THE TAB'S FIRST OPEN IS NOW THE TWO CALENDARS, YESTERDAY TO TODAY (29 Nov 2026, handbook Part 171): the page sends { range: true } with both
+     ends blank and the server answers the two days. The same THREE trips as the whole fortnight (the uploaded sheets of those days, the settings,
+     the received payments of the window), and fewer rows: the window is two days, not sixty. Nothing is added to the read: the range only changes the
+     dates the three reads are asked for. A portal screen: nothing on /api/upload or /api/call. */
+  ['Abnormal payments, two calendars (the tab\'s first open)', 'abnormal', { range: true }, ADMIN,  3,  100,  3, 100],
   /* IMPREST, measured on OFFICER -- the fixture user that already holds impreq/impappr/imprep
      through USER_TABS, exactly as an officer with all three ticked would in the field. Neither
      world differs (imprest calls no rpc), so both budget columns are the same measured number.

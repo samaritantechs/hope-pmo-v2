@@ -113,7 +113,7 @@ function dedRateNote_(d){
    kesi e.g PMO.HQ, Manager.Mwanza Credit.HQ GMO.Dar Center e t c", then "Sorry it's zone not branch" · "For the role.zone", the owner, 25 Nov 2026;
    handbook Part 154): the server works it out (`who`); nothing here decides it. */
 function dedEarnCols_(){
-  return [col('reporter','Aliyeripoti / Reporter'), col('who','Cheo.Zone / Role.Zone'), col('cases','Kesi / Unique cases','num'), col('earnings','Malipo / Earnings','money')];
+  return [col('reporter','Aliyeripoti / Reporter'), col('who','Cheo.Zone / Role.Zone'), col('team','Timu / Team'), col('cases','Kesi / Unique cases','num'), col('earnings','Malipo / Earnings','money')];
 }
 /* THE EARNERS' TABLE: who reported the cases of the window, how many unique cases, and what that earned at the amount in force on the day
    each case was reported. The same rows as the report's section 2, with their own Excel, JPG and CSV. */
@@ -161,6 +161,65 @@ function dedRateDel_(from){
     .catch(function(e){ toast('Haikuondolewa / NOT removed: ' + String((e && e.message) || e), true); });
 }
 
+/* THE ACCUSED STAFF'S NAME, SUGGESTED FROM HR'S REGISTRY (handbook Part 171).
+     "When filling deductions – staff names can be searched directly from HR DB too." -- the owner, 29 Nov 2026
+   As the person pauses typing (three characters or more) the server's own `dedStaffFind` is asked and the matches are listed under the box: a name,
+   the role and the zone, and "Inactive" for somebody who has left. A tap fills the name EXACTLY as HR spells it and moves on to the amounts. A name
+   the registry does not hold can still be typed: the form never refuses one, and the box says so. When the lookup cannot be made the box SAYS SO
+   (silence would read as "nobody matches"). Staff of the team picked on the form are listed first. What the server sends is a name, a role, a zone and
+   a flag: this draws exactly that. A late answer never paints over a later one (a ticket), and one pause makes one request. */
+var DED_SUG_PAUSE_MS_ = 350;
+function dedSugRank_(rows, team){
+  var t = String(team || '').trim().toUpperCase(), a = [], b = [];
+  (rows || []).forEach(function(r){ ((t && String(r.role || '').toUpperCase().indexOf(t) >= 0) ? a : b).push(r); });
+  return a.concat(b);
+}
+function dedSugHtml_(r, rows){
+  if (!r || r.on === false || r.noZone) return '<div class="note" style="margin:0">' + esc((r && r.note) || '') + '</div>';
+  if (!rows.length) return '<div class="note" style="margin:0">Hakuna jina kama hili kwenye rejista ya HR — unaweza kuliandika kwa mkono. / No match in HR\'s registry — you can still type the name by hand.</div>';
+  return rows.map(function(x, i){
+    return '<button type="button" class="dsPick" data-i="' + i + '" style="display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer">'
+      + '<b>' + esc(x.name) + '</b> <span style="color:var(--mut);font-size:12px">' + esc([x.role, x.zone].filter(Boolean).join(' · ')) + (x.active ? '' : ' · Inactive') + '</span></button>';
+  }).join('') + (r.capped ? '<div class="sub" style="padding:6px 12px">Endelea kuandika ili kupunguza orodha. / Keep typing to narrow the list.</div>' : '');
+}
+function dedSuggest_(row, teamOf){
+  var inp = row.querySelector('.dsName'), box = row.querySelector('.ded-sug'), timer = null, ticket = 0, shown = [];
+  if (!inp || !box) return;
+  var hide = function(){ box.innerHTML = ''; box.style.display = 'none'; shown = []; };
+  var pick = function(ev){
+    var b = ev && ev.target;
+    while (b && b !== box && !(b.getAttribute && b.getAttribute('data-i') != null)) b = b.parentNode;
+    if (!b || b === box) return;
+    var x = shown[Number(b.getAttribute('data-i'))];
+    if (!x) return;
+    if (ev.preventDefault) ev.preventDefault();
+    inp.value = x.name; hide();
+    var next = row.querySelector('.dsTaken'); if (next && next.focus) next.focus();
+  };
+  box.onmousedown = pick; box.onclick = pick;
+  inp.oninput = function(){
+    if (timer) clearTimeout(timer);
+    var v = String(inp.value || '').replace(/\s+/g, ' ').trim();
+    var my = ++ticket;
+    if (v.length < 3){ hide(); return; }
+    timer = setTimeout(function(){
+      srv('dedStaffFind', { q: v })
+        .then(function(r){
+          if (my !== ticket) return;
+          shown = dedSugRank_(r && r.rows, teamOf ? teamOf() : '');
+          box.innerHTML = dedSugHtml_(r, shown); box.style.display = 'block';
+        })
+        .catch(function(){
+          if (my !== ticket) return;
+          shown = [];
+          box.innerHTML = '<div class="note" style="margin:0">Orodha ya HR haipatikani sasa — andika jina kwa mkono. / HR\'s list is not available now — type the name by hand.</div>';
+          box.style.display = 'block';
+        });
+    }, DED_SUG_PAUSE_MS_);
+  };
+  inp.onkeydown = function(ev){ if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) hide(); };
+}
+
 /* THE FORM: one case, as many customers and as many accused staff as it takes ("Ongeza wote waliohusika"). The reporter is the signed-in
    person; every amount is recomputed on the server.
      "at filling deductions case, we can add another customer & ref no in the same case as we add multi officers" ... "[a reporter] pressed
@@ -176,7 +235,8 @@ function dedNew(){
   S.dedSaving = false;
   var staffRow = function(i){
     return '<div class="facts ded-staff" data-i="'+i+'" style="margin-bottom:8px">'
-      + '<div class="fld"><label>Jina la staff mtuhumiwa / Accused staff *</label><input class="dsName" placeholder="Staff name"></div>'
+      + '<div class="fld"><label>Jina la staff mtuhumiwa / Accused staff * <span style="font-weight:400">(tafuta kwenye HR / search HR)</span></label><input class="dsName" placeholder="Andika jina / Type a name" autocomplete="off">'
+        + '<div class="ded-sug" style="display:none;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px;max-height:240px;overflow:auto"></div></div>'
       + '<div class="fld"><label>Kiasi alichokula / Amount taken</label><input class="dsTaken" type="number" min="0" step="0.01" placeholder="0"></div>'
       + '<div class="fld"><label>Makato (kiasi) / Deduction</label><input class="dsDed" type="number" min="0" step="0.01" placeholder="0"></div>'
       + '<a href="#" class="dsRm" style="font-size:12px;color:var(--bad)">✕ Ondoa huyu / Remove</a></div>';
@@ -213,8 +273,14 @@ function dedNew(){
   };
   var wireStaff = function(){ wireRm(staffHost, 'ded-staff', 'dsRm', 'Angalau staff mmoja. / At least one staff.'); };
   var wireCust = function(){ wireRm(custHost, 'ded-cust', 'dcRm', 'Angalau mteja mmoja. / At least one customer.'); };
-  wireStaff(); wireCust();
-  $('#ddAdd').onclick = function(){ staffHost.insertAdjacentHTML('beforeend', staffRow(nStaff++)); wireStaff(); };
+  var teamOf = function(){ return ($('#ddTeam') || {}).value || ''; };
+  var wireSug = function(){
+    Array.prototype.forEach.call(staffHost.querySelectorAll('.ded-staff'), function(el){
+      if (!el.getAttribute('data-sug')){ el.setAttribute('data-sug', '1'); dedSuggest_(el, teamOf); }
+    });
+  };
+  wireStaff(); wireCust(); wireSug();
+  $('#ddAdd').onclick = function(){ staffHost.insertAdjacentHTML('beforeend', staffRow(nStaff++)); wireStaff(); wireSug(); };
   $('#ddAddCust').onclick = function(){
     custHost.insertAdjacentHTML('beforeend', custRow(nCust++)); wireCust();
     var rows = custHost.querySelectorAll('.dcName'); if (rows.length) rows[rows.length - 1].focus();
