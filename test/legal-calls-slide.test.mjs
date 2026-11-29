@@ -283,7 +283,8 @@ test('THE PRESENTATION: the demand-recovery slide is as it was, and the legal of
   assert.match(slide, /col\('calls','Calls today','num'\), col\('duration','Portfolio talk','dur'\), col\('portfolio','Portfolio','num'\),/);
   assert.doesNotMatch(slide, /Reached today|col\('connectPct'/, 'today\'s Reached % is off this slide');
   assert.match(slide, /Portfolio talk = muda wa maongezi hayo leo \/ the talk time of those calls today/, 'and the caption says what the new column is');
-  assert.ok(pres.includes("col('duration','Portfolio talk','dur'), col('portfolio','Portfolio','num'), col('connectPct','Reached %','pct')] });"), 'the HOPE Calls slide keeps its own three, as it was');
+  // 29 Nov 2026 (Part 172): the HOPE Calls slide keeps its Portfolio talk and Portfolio columns, and its Reached % is the portfolio one (Calls out of Portfolio)
+  assert.ok(pres.includes("col('duration','Portfolio talk','dur'), col('portfolio','Portfolio','num'), col('pfPct','Reached %','pct')] });"), 'the HOPE Calls slide keeps its own three, Reached % now from the portfolio figures');
   assert.match(slide, /col\('wCalls','Calls week','num'\), \{key:'wConnectPct', label:'Reached week', kind:'pct', from:\['wConnected','wCalls'\]\},/, 'the week\'s Reached % total is the totals\' ratio');
   assert.match(slide, /col\('spoken','DC 2\+ spoken','num'\), col\('phToday','By phone today','money'\), col\('phWeek','By phone week','money'\)\] \}\);/);
   assert.match(slide, /caption: lcCap, rows: lcRows,\n/, 'every legal phone is a row: no cap, so the rows add up to the card');

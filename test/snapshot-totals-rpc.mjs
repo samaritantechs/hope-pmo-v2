@@ -655,23 +655,38 @@ const callBoardRows_ = (store, a) => {
     .slice().sort((x, y) => (String(x.id) < String(y.id) ? -1 : String(x.id) > String(y.id) ? 1 : 0))
     .map(r => ({ officer: r.officer, team: r.team, duration: r.duration, portfolio: r.portfolio, ref: r.ref, phone: r.phone, outcome: r.outcome, call_date: r.call_date }));
 };
+/* The two portfolio figures db/RUN-ME-092 (29 Nov 2026, handbook Part 172) added to every officer's row: pfCalls (the portfolio numbers spoken
+   to, once a day each) and pfDials (every dial to a portfolio number). The database as RUN-ME-078 and RUN-ME-088 left it does not make
+   them, so those two stand-ins take them off the production rows (boardRowsFromLogs adds them), and only the stand-in of the function as it
+   stands now carries them and says `pf: true`. */
+const withoutPf_ = rows => rows.map(({ pfCalls, pfDials, ...r }) => r);
 /* Since db/RUN-ME-088 (23 Nov 2026) the function reads the setting "Minimum seconds to count a call" itself (call_min_secs), a number is
-   reached only when one of its calls lasted longer, and the value says which minimum it counted by: { w, t, min }. */
+   reached only when one of its calls lasted longer, and the value says which minimum it counted by: { w, t, min }. Since db/RUN-ME-092
+   (29 Nov 2026) it also makes the two portfolio figures and says so: { w, t, min, pf: true }. THIS is the function as it stands now. */
 export const CALL_BOARD_RPC = {
   call_board_rollup: async (store, a = {}) => {
     const { boardRowsFromLogs } = await import('../api/_lib/call-core.js');
     const rows = callBoardRows_(store, a), min = callMinSecsSql(store);
-    return { w: boardRowsFromLogs(rows, a.p_from, a.p_to, min), t: boardRowsFromLogs(rows, a.p_day, a.p_day, min), min };
+    return { w: boardRowsFromLogs(rows, a.p_from, a.p_to, min), t: boardRowsFromLogs(rows, a.p_day, a.p_day, min), min, pf: true };
+  },
+};
+/* The database as RUN-ME-088 left it, before RUN-ME-092: Reached is counted by the setting's minimum and the value carries `min`, but the rows
+   have no pfCalls or pfDials and the value does not say `pf` -- the state in which the HOPE Calls slide must NOT show Calls and Dials. */
+export const CALL_BOARD_088_RPC = {
+  call_board_rollup: async (store, a = {}) => {
+    const { boardRowsFromLogs } = await import('../api/_lib/call-core.js');
+    const rows = callBoardRows_(store, a), min = callMinSecsSql(store);
+    return { w: withoutPf_(boardRowsFromLogs(rows, a.p_from, a.p_to, min)), t: withoutPf_(boardRowsFromLogs(rows, a.p_day, a.p_day, min)), min };
   },
 };
 /* The database as it stood before db/RUN-ME-088 (RUN-ME-078's body): every dial that was not missed has reached its number (the rule
    with no minimum at all: a length is never below minus infinity) and the value carries no `min` -- the state in which the boards
-   must NOT show Reached. */
+   must NOT show Reached. It makes no portfolio figures either. */
 export const CALL_BOARD_OLD_RPC = {
   call_board_rollup: async (store, a = {}) => {
     const { boardRowsFromLogs } = await import('../api/_lib/call-core.js');
     const rows = callBoardRows_(store, a);
-    return { w: boardRowsFromLogs(rows, a.p_from, a.p_to, -Infinity), t: boardRowsFromLogs(rows, a.p_day, a.p_day, -Infinity) };
+    return { w: withoutPf_(boardRowsFromLogs(rows, a.p_from, a.p_to, -Infinity)), t: withoutPf_(boardRowsFromLogs(rows, a.p_day, a.p_day, -Infinity)) };
   },
 };
 

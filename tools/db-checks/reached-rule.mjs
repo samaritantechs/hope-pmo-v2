@@ -116,7 +116,9 @@ const answers = (seeds, fails, seen) => {
       let b; try { b = boardSql(from, toD, day, teams); } catch (e) { note(tag + ': the board raised: ' + errLine(e)); continue; }
       if (!b || typeof b !== 'object' || JSON.stringify(Object.keys(b).sort()) !== '["min","t","w"]') { note(tag + ': the board\'s value is not {"w", "t", "min"}: ' + JSON.stringify(Object.keys(b || {}))); continue; }
       if (b.min !== min) note(tag + ': the board says its minimum is ' + JSON.stringify(b.min) + ', the setting reads ' + min);
-      const ref = boardRef(teams), js = { w: boardRowsFromLogs(ref, from, toD, min), t: boardRowsFromLogs(ref, day, day, min) };
+      // RUN-ME-088's function does not make the two portfolio figures db/RUN-ME-092 added (29 Nov 2026), so the reference is the rows without them.
+      const strip = list => list.map(({ pfCalls, pfDials, ...r }) => r);
+      const ref = boardRef(teams), js = { w: strip(boardRowsFromLogs(ref, from, toD, min)), t: strip(boardRowsFromLogs(ref, day, day, min)) };
       for (const k of ['w', 't']) if (norm(b[k]) !== norm(js[k])) {
         const i = b[k].findIndex((x, j) => JSON.stringify(x) !== JSON.stringify(js[k][j]));
         note(tag + ' board list ' + k + ': differs from boardRowsFromLogs (first difference at ' + i + ': ' + JSON.stringify(b[k][i]) + ' against ' + JSON.stringify(js[k][i]) + ')');

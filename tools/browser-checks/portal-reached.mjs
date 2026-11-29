@@ -153,11 +153,14 @@ const callsSlide = async page => {
   const s = await callsSlide(page);
   check('1 the calls slide is built', !!s && s.rows.length >= 2, s ? '' : 'no slide with id calls');
   if (s) {
-    check('1 the slide\'s title says the minimum', / · Reached = waliongea zaidi ya sek 5 \/ spoken to for over 5 s/.test(s.title), s.title);
+    // 29 Nov 2026 (Part 172): the HOPE Calls slide counts the portfolio numbers SPOKEN TO by this same minimum, and says so in its title
+    check('1 the slide\'s title says the minimum', /portfolio numbers spoken to for over 5 s/.test(s.title), s.title);
     const asha = s.rows.find(r => r[0] === 'ASHA K');
     check('1 the slide\'s row: ASHA K rang 7, reached 2, 28.6%', !!asha && asha[1] === 7 && asha[2] === 2 && asha[3] === 28.6, JSON.stringify(asha));
     const i = s.head.indexOf('Reached %'), row = s.cells.find(r => r.includes('ASHA K'));
-    check('1 the slide draws Reached % for her', i >= 0 && !!row && /^(28\.6|29)%$/.test(row[i]), JSON.stringify([s.head, row]));
+    check('1 the slide draws Reached % for her (the portfolio numbers spoken to out of the portfolio numbers rung: all seven are portfolio)', i >= 0 && !!row && /^(28\.6|29)%$/.test(row[i]), JSON.stringify([s.head, row]));
+    const ci1 = s.head.indexOf('Calls'), di1 = s.head.indexOf('Dials');
+    check('1 the slide\'s Calls are the numbers she spoke to (2) and its Dials every dial to a portfolio number (9)', ci1 >= 0 && di1 >= 0 && !!row && row[ci1] === '2' && row[di1] === '9', JSON.stringify([s.head, row]));
   }
   await page.close();
 }
@@ -179,10 +182,12 @@ const callsSlide = async page => {
   const s = await callsSlide(page);
   check('2 the calls slide is built', !!s && s.rows.length >= 2);
   if (s) {
-    check('2 the slide\'s title says Reached % is waiting for the file', / · Reached % inasubiri \/ waits for db\/RUN-ME-088/.test(s.title), s.title);
+    // since 29 Nov the slide's Reached %, Calls and Dials are the portfolio figures of db/RUN-ME-092 (the file after RUN-ME-088): the title names that one
+    check('2 the slide\'s title says Calls, Dials and Reached % are waiting for the file', /wait for db\/RUN-ME-092/.test(s.title), s.title);
     check('2 no row of the slide carries a reached figure', s.rows.every(r => r[2] === null && r[3] === null), JSON.stringify(s.rows.slice(0, 3)));
     const i = s.head.indexOf('Reached %'), ci = s.head.indexOf('Calls'), row = s.cells.find(r => r.includes('ASHA K'));
-    check('2 the slide draws a blank under Reached % and her calls as they were', i >= 0 && !!row && row[i] === '' && row[ci] === '7', JSON.stringify([s.head, row]));
+    check('2 the slide draws a blank under Reached %, Calls and Dials (never the old figures under the new names), and her talk time as it was', i >= 0 && !!row && row[i] === '' && row[ci] === '' && row[s.head.indexOf('Dials')] === '' && /\d/.test(row[s.head.indexOf('Portfolio talk')] || ''), JSON.stringify([s.head, row]));
+    check('2 her row still carries the figures of every kind (7 numbers, 9 dials) for the slides that read them', s.rows.some(r => r[0] === 'ASHA K' && r[1] === 7), JSON.stringify(s.rows.slice(0, 2)));
   }
   await page.close();
 }

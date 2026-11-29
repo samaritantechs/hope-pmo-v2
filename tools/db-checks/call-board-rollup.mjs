@@ -80,7 +80,10 @@ const both = (from, to, day, teams) => {
   const rows = refRows(teams);
   // -Infinity: no minimum at all, which is the rule this file was written to (every dial that was not missed has reached its number).
   // Since 23 Nov 2026 the live function is db/RUN-ME-088's, held to the rule with the setting's minimum by tools/db-checks/reached-rule.mjs.
-  return { sql: v, js: { w: boardRowsFromLogs(rows, from, to, -Infinity), t: boardRowsFromLogs(rows, day, day, -Infinity) } };
+  // Since 29 Nov 2026 boardRowsFromLogs also makes the two portfolio figures (pfCalls, pfDials: db/RUN-ME-092, held to it by call-board-portfolio.mjs); this file is
+  // RUN-ME-078's, which does not, so the reference is the rows without them.
+  const strip = list => list.map(({ pfCalls, pfDials, ...r }) => r);
+  return { sql: v, js: { w: strip(boardRowsFromLogs(rows, from, to, -Infinity)), t: strip(boardRowsFromLogs(rows, day, day, -Infinity)) } };
 };
 
 /* ---- 1. the answer ---- */

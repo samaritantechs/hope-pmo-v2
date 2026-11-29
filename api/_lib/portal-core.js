@@ -15338,7 +15338,7 @@ function callBoardKeep_(db, scope, data) {
 function callBoardLast_(db, scope) {
   const m = callBoardGood.get(db), v = m && m.get(scope);
   const age = v ? Date.now() - v.at : -1;
-  return v && age >= 0 && age < STALE_OK_MS ? { w: v.data.w, t: v.data.t, min: v.data.min, staleS: Math.round(age / 1000) } : null;
+  return v && age >= 0 && age < STALE_OK_MS ? { w: v.data.w, t: v.data.t, min: v.data.min, pf: v.data.pf, staleS: Math.round(age / 1000) } : null;
 }
 /* WHICH RULE THE BOARD'S REACHED NUMBERS WERE COUNTED BY (23 Nov 2026, handbook Part 137). Since db/RUN-ME-088 the function's answer
    carries `min`: the minimum seconds a call must pass to have reached its number (outcomeOf, call-core.js; the function reads the
@@ -15347,6 +15347,16 @@ function callBoardLast_(db, scope) {
    null for Reached and Reached %, and the answer says which file to run). The heavy read is never made to work it out. */
 const callBoardReach_ = src => (src && src.nobody ? { known: true, min: null }                 // a viewer who holds no team: nothing to count
   : src && Number.isFinite(src.min) && src.min >= 0 ? { known: true, min: src.min } : { known: false, min: null });
+/* WHICH FIGURES THE BOARD'S TWO PORTFOLIO COLUMNS WERE COUNTED BY (29 Nov 2026, handbook Part 172). Since db/RUN-ME-092 the function's
+   answer says `pf: true` and every officer's row carries pfCalls (the portfolio NUMBERS SPOKEN TO, once a day each) and pfDials (every
+   dial to a portfolio number). An answer without them came from the function as RUN-ME-088 left it: its other figures are used as they
+   are, the two portfolio columns are NOT shown (null, never the old Calls and Dials under the new names), the Presentation's HOPE Calls
+   slide ranks by portfolio talk as before and says which file to run. The heavy read is never made to work them out. The rows road
+   (callBoardSource_ answers pf: true) always has them. */
+const CALL_PF_FILE = 'db/RUN-ME-092-calls-are-portfolio-numbers-spoken-to.sql';
+const CALL_PF_NOTE = 'Calls na Dials za portfolio zinasubiri ' + CALL_PF_FILE + ' iendeshwe kwenye SQL editor; hadi hapo hazionyeshwi na orodha inapangwa kwa muda wa maongezi. '
+  + '/ The portfolio Calls and Dials need ' + CALL_PF_FILE + ' run in the SQL editor; until then they are not shown and the list is ranked by portfolio talk time.';
+const callBoardPf_ = src => !!src && (src.nobody === true || (src.pf === true && [].concat(src.w || [], src.t || []).every(r => !!r && Number.isFinite(r.pfCalls) && Number.isFinite(r.pfDials))));
 // Every one of the eight figures a board draws must BE a number: Number(null) is 0, so a null or a string used to pass for one.
 const CALL_BOARD_FIGS_ = ['dials', 'calls', 'duration', 'otherDuration', 'portfolio', 'nonPortfolio', 'connected', 'customers'];
 const callBoardRowOk_ = r => !!r && typeof r.name === 'string' && CALL_BOARD_FIGS_.every(k => Number.isFinite(r[k]));
@@ -15381,7 +15391,7 @@ async function callBoardSource_(db, user, mon, sun, today) {
   const mine = scoped(user, rows);
   // The rows road counts "reached" itself, by the setting's minimum seconds (the memoised settings read every screen shares).
   const min = callMinSecsOf(await settingGet(db, 'CALL_MIN_SECS').catch(() => null));
-  return { w: boardRowsFromLogs(mine, mon, sun, min), t: boardRowsFromLogs(mine, today, today, min), min };
+  return { w: boardRowsFromLogs(mine, mon, sun, min), t: boardRowsFromLogs(mine, today, today, min), min, pf: true };
 }
 
 /* The officer boards are the dashboard's twin: pure sums over a whole week of snapshots, and
@@ -15889,17 +15899,24 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
      always been there: this board's query never selected the category column, so a portfolio
      call is one kind here (Ripoti splits it into EXPECTED, DEFAULTER and UNCATEGORIZED). Noted in
      handbook Part 116; not changed. */
-  const CALL_ZERO = { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, customers: 0 };
-  /* THE RANK OF THE BOARD, in ONE place: PORTFOLIO TALK TIME first, calls second.
-       "Sort busiest and least active officers slide by portifolio talk time brother not calls" -- the owner, 25 Nov 2026
-       (handbook Part 164, addendum 7).
+  const CALL_ZERO = { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, customers: 0, pfDials: 0, pfCalls: 0 };
+  /* THE RANK OF THE BOARD, in ONE place: CALLS first (the portfolio numbers spoken to), portfolio talk time second.
+       "Calls count should count of portfolio calls with 5sec+ ONLY! (and distinctive per no of customers, calling 1x5 = 1 call). Now from
+        then we sort busiest and least active by calls." -- the owner, 29 Nov 2026 (handbook Part 172). It takes the rank of 25 Nov
+       (portfolio talk time first: Part 164, addendum 7) back to calls, on the new definition of a call.
      The Presentation's HOPE Calls slide reads this list from the top (the busiest) to the bottom (the least active) and marks the
-     two ends, so the order of the list IS the slide's ranking: nothing else sorts it. `duration` is PORTFOLIO talk time (the seconds
-     spent on numbers that belong to a customer of the officer's own teams: callTotals); an officer who dialled all day and never
-     spoke to a portfolio customer is at nought here however many numbers they rang. Calls only settle a tie in talk time (nought
-     above all: the officer who rang nobody comes after the one who rang and was not answered), and a tie in both keeps the order
-     the officers first appear in, as ties always did. callWeekWorst is this list the other way up. */
-  const callBoardOrder = (a, b) => (Number(b.duration) || 0) - (Number(a.duration) || 0) || (Number(b.calls) || 0) - (Number(a.calls) || 0);
+     two ends, so the order of the list IS the slide's ranking: nothing else sorts it. `pfCalls` is the number of PORTFOLIO numbers
+     (a customer's, a guarantor's, one recorded under "Ana namba nyingine") the officer spoke to for longer than the minimum seconds,
+     each counted once a day: a call to a number the phone could not tie to one of those adds nothing (a manager's number counts only if the
+     phone DID tie it to one: db/RUN-ME-093 lists such calls), and nor does a number that rang out. Portfolio talk time settles a tie in calls, the portfolio dials settle a tie in both (the officer who rang portfolio
+     numbers and was not answered comes after the one who spoke and before the one who rang nobody), and a tie in all three keeps the
+     order the officers first appear in, as ties always did.
+     WHERE THE DATABASE IS NOT YET db/RUN-ME-092 (pfKnown false) the two figures are not known, so the rank is the 25 Nov one (portfolio
+     talk time, then the old calls): the slide never ranks by a figure it does not hold. callWeekWorst is this list the other way up. */
+  const pfKnown = callBoardPf_(callSrc);
+  const callBoardOrder = pfKnown
+    ? (a, b) => (Number(b.pfCalls) || 0) - (Number(a.pfCalls) || 0) || (Number(b.duration) || 0) - (Number(a.duration) || 0) || (Number(b.pfDials) || 0) - (Number(a.pfDials) || 0)
+    : (a, b) => (Number(b.duration) || 0) - (Number(a.duration) || 0) || (Number(b.calls) || 0) - (Number(a.calls) || 0);
   // Reached is the rule's only when the source says which minimum it was counted by; otherwise it is not shown (null), never the old figure.
   const reach = callBoardReach_(callSrc), reachKnown = reach.known;
   function callBoard(rows) {
@@ -15919,7 +15936,9 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
     return Object.values(m).map(b => {
       const f = figBy.get(b.key) || CALL_ZERO;
       const t = { dials: f.dials, calls: f.calls, duration: f.duration, otherDuration: f.otherDuration,
-        portfolio: f.portfolio, nonPortfolio: f.nonPortfolio, connected: reachKnown ? f.connected : null, customers: f.customers };
+        portfolio: f.portfolio, nonPortfolio: f.nonPortfolio, connected: reachKnown ? f.connected : null, customers: f.customers,
+        // The HOPE Calls slide's two portfolio figures (29 Nov, Part 172): null, never the old Calls and Dials, where the database is not db/RUN-ME-092 yet.
+        pfCalls: pfKnown ? f.pfCalls : null, pfDials: pfKnown ? f.pfDials : null };
       return { agent: b.key, team: b.team, ...t,
         /* WHICH OF THE THREE PMO UNITS THIS PERSON BELONGS TO, or null for everybody else.
            "For the presentation slides am interested in the 3 PMO department's Units (expected,
@@ -15929,7 +15948,9 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
            re-derive it from the teams table it does not hold, and a second derivation of "who is
            a recovery officer" is a second answer that can disagree with the boards above. */
         unit: unitOf(b.key),
-        connectPct: reachKnown ? pctOf(t.connected, t.calls) : null, portfolioPct: pctOf(t.portfolio, t.calls) };
+        connectPct: reachKnown ? pctOf(t.connected, t.calls) : null, portfolioPct: pctOf(t.portfolio, t.calls),
+        // The portfolio numbers spoken to out of the portfolio numbers rung: the slide's Reached % beside its Calls and its Portfolio columns.
+        pfPct: pfKnown ? pctOf(t.pfCalls, t.portfolio) : null };
     }).sort(callBoardOrder);
   }
   const callToday = callBoard(callSrc.t);
@@ -16149,6 +16170,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
   return { weekday: wd, weekOf: mon, today, deckWarning, unassignedTeams,
     // The minimum seconds "reached" was counted by on the call boards, or the line that says which file to run when it is not shown.
     ...(reachKnown ? (reach.min != null ? { callsReachMin: reach.min } : {}) : { callsReachNote: REACH_NOTE }),
+    ...(pfKnown ? {} : { callsPfNote: CALL_PF_NOTE }),       // the HOPE Calls slide's Calls and Dials wait for db/RUN-ME-092 (Part 172)
     ...(callSrc.staleS ? { callsStaleS: callSrc.staleS } : {}),     // the call boards are an older answer (seconds): the database was briefly unreachable (Part 123)
     initialCount: iniCustomers, currentCount: curCustomers,
     earlyToday, earlyWeek, recToday, recWeek, creditToday, creditWeek,

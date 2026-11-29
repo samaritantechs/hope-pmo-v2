@@ -519,17 +519,38 @@ test('a function that answers a figure that is not a number (null, a string, or 
    judged on is now made by the new path. So the code it replaced is kept here, word for word as it stood in api/_lib/portal-core.js
    before this change, and the two are compared on random books: the same lines, the same figures, the same ORDER (ties included), for
    the admin and for a viewer with teams. A difference here is a figure that changed for somebody for no reason they can know.
-   ONE THING IS CHANGED ON PURPOSE, AND IS WRITTEN OUT AGAIN HERE ON ITS OWN: the RANK. The old code sorted by calls; since 25 Nov 2026 the board is ranked
-   by PORTFOLIO TALK TIME, calls only where that ties ("Sort busiest and least active officers slide by portifolio talk time brother not calls": the owner;
-   handbook Part 164, addendum 7). So the yardstick below is still the old code word for word (its own sort included: it is the LINES and the FIGURES it
-   vouches for), and `talkFirst` puts the owner's rule on top of its list: the sort is stable, so officers that tie in both keys keep the order they first
-   appear in, as ties always did. test/present-calls-talk-order.test.mjs holds the new rank on its own, through the real dispatch. */
+   TWO THINGS ARE CHANGED ON PURPOSE, AND ARE WRITTEN OUT AGAIN HERE ON THEIR OWN: the RANK and the TWO PORTFOLIO FIGURES. The old code sorted by calls;
+   since 25 Nov 2026 the board was ranked by portfolio talk time, and since 29 Nov 2026 it is ranked by CALLS again, the portfolio numbers spoken to,
+   then portfolio talk time, then portfolio dials ("Calls count should count of portfolio calls with 5sec+ ONLY! ... Now from then we sort busiest and
+   least active by calls": the owner; handbook Part 172). So the yardstick below is still the old code word for word (its own sort included: it is the
+   LINES and the FIGURES it vouches for), `modelPf` is the owner's two new figures written again from the rows by a different road than call-core.js
+   (a dial to a portfolio number; a portfolio number spoken to, once a day, by the minimum), and `callsFirst` puts the new rank on top of the old list:
+   the sort is stable, so officers that tie in all three keys keep the order they first appear in, as ties always did.
+   test/present-calls-talk-order.test.mjs holds the rank on its own, through the real dispatch. */
 const { callRollupRows, callTotals } = await import('../api/_lib/call-core.js');
-const talkFirst = rows => rows.slice().sort((a, b) => (b.duration || 0) - (a.duration || 0) || b.calls - a.calls);
+const callsFirst = rows => rows.slice().sort((a, b) => (b.pfCalls || 0) - (a.pfCalls || 0) || (b.duration || 0) - (a.duration || 0) || (b.pfDials || 0) - (a.pfDials || 0));
+const NOT_SPOKEN = new Set(['MISSED', 'REJECTED', 'BLOCKED']);
+/** The owner's two figures for one officer NAME over a window, from the board's own eight columns and nothing of call-core.js: pfDials = every dial to a
+    number the phone stamped portfolio; pfCalls = the portfolio numbers (day, team as filed with null and empty alike, number) with at least one dial that was
+    not missed, rejected or blocked and lasted longer than `min` seconds. */
+function modelPf(mine, agent, from, to, min = 5) {
+  const nameOf = c => String(c.officer || '(unknown)').trim() || '(unknown)';
+  let pfDials = 0; const spoken = new Map();
+  for (const r of mine) {
+    const d = String(r.call_date || '').slice(0, 10);
+    if (!(d && d >= from && d <= to) || nameOf(r) !== agent || !r.portfolio) continue;
+    pfDials++;
+    const key = [d, r.team == null ? '' : String(r.team), r.phone == null ? '' : String(r.phone)].join('\u0001');
+    const ok = !NOT_SPOKEN.has(String(r.outcome == null ? '' : r.outcome).trim().toUpperCase()) && (Number(r.duration) || 0) > min;
+    spoken.set(key, spoken.get(key) || ok);
+  }
+  return { pfDials, pfCalls: [...spoken.values()].filter(Boolean).length };
+}
+const withPf = (lines, mine, from, to) => lines.map(l => { const f = modelPf(mine, l.agent, from, to); return { ...l, pfCalls: f.pfCalls, pfDials: f.pfDials, pfPct: oldPctOf(f.pfCalls, l.portfolio) }; });
 const { teamAllowed } = await import('../api/_lib/auth.js');
 function oldBucket(map, key, init) { if (!map[key]) map[key] = Object.assign({ key }, init); return map[key]; }
 function oldPctOf(n, d) { return d > 0 ? Math.round((n / d) * 1000) / 10 : null; }
-function oldCallBoard(myCalls, myPhoneUsers, from, to) {
+function oldCallBoardLines(myCalls, myPhoneUsers, from, to) {
   const nameOf = c => String(c.officer || '(unknown)').trim() || '(unknown)';
   const inRange = myCalls.filter(c => { const d = String(c.call_date || '').slice(0, 10); return d && d >= from && d <= to; });
   const rollBy = {};
@@ -549,8 +570,11 @@ function oldCallBoard(myCalls, myPhoneUsers, from, to) {
   return Object.values(m).map(b => {
     const t = callTotals(rollBy[b.key] || []);
     return { agent: b.key, team: b.team, ...t, unit: null, connectPct: oldPctOf(t.connected, t.calls), portfolioPct: oldPctOf(t.portfolio, t.calls) };
-  }).sort((a, b) => b.calls - a.calls);
+  });
 }
+// The old code's own last line, which the new rank replaces: kept apart so that the ORDER THE OFFICERS FIRST APPEAR IN (what ties keep) is not already
+// a calls order when the new rank is put on top of it.
+const oldCallBoard = (...a) => oldCallBoardLines(...a).sort((x, y) => y.calls - x.calls);
 const mulberry32 = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const NAMES = ['JUMA G', ' JUMA G', 'JUMA G ', 'juma g', 'AMINA K', ' AMINA K', 'MARY  M', 'Steve', 'Nathan' + '%t', '', null, '   ', '(unknown)', '7', '12', 'Tt', 'Vv', 'ZED' + '%u2003', '%u00a0NEEMA'];
 const TEAMS_ = [null, '', 'KONGOWE', 'MBAGALA', 'Kongowe ', 'kongowe', 'TUNDURU'];
@@ -586,20 +610,20 @@ test('THE OLD CODE AS YARDSTICK: the boards the new path makes equal the boards 
         // the phone users are read the same way: the DB's exact .in() on the viewer's team spellings, then the screen's own teamAllowed
         const myUsers = users.filter(u => !teams || teamMatchList(teams).includes(u.team)).filter(u => teamAllowed(user, u.team));
         const oldWeek = oldCallBoard(mine, myUsers, MON, SUN), oldToday = oldCallBoard(mine, myUsers, TODAY, TODAY);
-        const wantWeek = talkFirst(oldWeek), wantToday = talkFirst(oldToday);
+        const wantWeek = callsFirst(withPf(oldCallBoardLines(mine, myUsers, MON, SUN), mine, MON, SUN)), wantToday = callsFirst(withPf(oldCallBoardLines(mine, myUsers, TODAY, TODAY), mine, TODAY, TODAY));
         const tag = 'seed ' + seed + ' ' + label + (opts.rpc ? ' with the function' : ' from the rows');
         assert.deepEqual(b.callWeek, wantWeek, tag + ': the week');
         assert.deepEqual(b.callToday, wantToday, tag + ': today');
         compared += 2; if (wantWeek.length) nonEmpty++;
-        for (let i = 1; i < wantWeek.length; i++) if (wantWeek[i].calls === wantWeek[i - 1].calls && wantWeek[i].duration === wantWeek[i - 1].duration) { ties++; break; }
+        for (let i = 1; i < wantWeek.length; i++) if (wantWeek[i].pfCalls === wantWeek[i - 1].pfCalls && wantWeek[i].duration === wantWeek[i - 1].duration && wantWeek[i].pfDials === wantWeek[i - 1].pfDials) { ties++; break; }
         if (wantWeek.map(r => r.agent).join('\u0001') !== oldWeek.map(r => r.agent).join('\u0001')) moved++;
       }
     }
   }
   assert.ok(compared >= 2000, 'boards compared: ' + compared);
   assert.ok(nonEmpty >= 600, 'books with a real week: ' + nonEmpty);
-  assert.ok(ties >= 100, 'books where officers tie in BOTH keys, talk time and calls (so the order of ties was compared): ' + ties);
-  assert.ok(moved >= 100, 'books where ranking by portfolio talk time puts the officers in another order than ranking by calls did (so the new key was really compared): ' + moved);
+  assert.ok(ties >= 100, 'books where officers tie in ALL THREE keys, portfolio calls, talk time and portfolio dials (so the order of ties was compared): ' + ties);
+  assert.ok(moved >= 100, 'books where ranking by portfolio calls puts the officers in another order than ranking by calls did (so the new key was really compared): ' + moved);
 });
 
 /* ---- the file, the wiring and the docs, held together ---- */
@@ -674,8 +698,8 @@ test('the SQL, the app and the stand-in use the same function name and the same 
   assert.match(APP, /callBoardFailed\.set\(db, \{ at: Date\.now\(\), soft \}\);\n {2}console\.warn\(.*\);\n {2}return soft \? callBoardLast_\(db, scope\) : null;/, 'every failure path is remembered, with whether the database was briefly unreachable, says why in the server\'s own log, and falls back');
   assert.match(APP, /\.select\('officer, team, duration, portfolio, ref, phone, outcome, call_date'\)\n {4}\.gte\('call_date', mon\)\.lte\('call_date', sun\), user\.teams\)\);/, 'the old read, unchanged: the same eight columns, and no category');
   assert.equal((APP.match(/\.select\('officer, team, duration, portfolio, ref, phone, outcome, call_date'\)/g) || []).length, 1, 'the week\'s calls are read in exactly one place');
-  assert.match(APP, /const min = callMinSecsOf\(await settingGet\(db, 'CALL_MIN_SECS'\)\.catch\(\(\) => null\)\);\n {2}return \{ w: boardRowsFromLogs\(mine, mon, sun, min\), t: boardRowsFromLogs\(mine, today, today, min\), min \};/,
-    'the fall-back adds the rows up with the one definition, by the setting\'s minimum seconds, and says which minimum it counted by');
+  assert.match(APP, /const min = callMinSecsOf\(await settingGet\(db, 'CALL_MIN_SECS'\)\.catch\(\(\) => null\)\);\n {2}return \{ w: boardRowsFromLogs\(mine, mon, sun, min\), t: boardRowsFromLogs\(mine, today, today, min\), min, pf: true \};/,
+    'the fall-back adds the rows up with the one definition, by the setting\'s minimum seconds, says which minimum it counted by and that it made the two portfolio figures');
   assert.ok(!/callRollupRows|callTotals/.test(APP), 'portal-core keeps no second copy of the counting rule');
   const mock = read('test/snapshot-totals-rpc.mjs');
   assert.match(mock, /call_board_rollup: async \(store, a = \{\}\) =>/);
@@ -691,7 +715,7 @@ test('the last good board stands in only for a failure that is the database bein
   assert.match(APP, /\{ callBoardKeep_\(db, scope, data\); return data; \}/, 'only an answer that passed the shape check is kept');
   assert.match(APP, /JSON\.stringify\(\[mon, sun, today, user\.teams && user\.teams\.length \? teamMatchList\(user\.teams\)\.slice\(\)\.sort\(\) : null\]\)/,
     'the scope is the three things the function is asked: the week, today and the teams (an admin is its own scope), written so that no team NAME can make two lists one key');
-  assert.match(APP, /return v && age >= 0 && age < STALE_OK_MS \? \{ w: v\.data\.w, t: v\.data\.t, min: v\.data\.min, staleS: Math\.round\(age \/ 1000\) \} : null;/, 'younger than ten minutes, never from the future, it says how old it is, and it keeps the minimum the kept answer was counted by');
+  assert.match(APP, /return v && age >= 0 && age < STALE_OK_MS \? \{ w: v\.data\.w, t: v\.data\.t, min: v\.data\.min, pf: v\.data\.pf, staleS: Math\.round\(age \/ 1000\) \} : null;/, 'younger than ten minutes, never from the future, it says how old it is, and it keeps the minimum and the portfolio mark the kept answer was made with');
   assert.match(APP, /if \(now - v\.at >= STALE_OK_MS\) m\.delete\(k\);/, 'nothing older than it may be used is kept');
   assert.match(APP, /\.\.\.\(callSrc\.staleS \? \{ callsStaleS: callSrc\.staleS \} : \{\}\),/, 'the answer says when the boards are an older answer, and carries nothing when they are not');
   assert.equal((APP.match(/\? callBoardLast_\(db, scope\)/g) || []).length, 2, 'handed out in the pause and after a failure, nowhere else');

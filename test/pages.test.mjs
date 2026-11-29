@@ -533,12 +533,13 @@ test('the Recovery-by-officer presentation slide is ranked by weekly Rec %, not 
 test('each unit slide carries its own unassigned-teams line, drawn under its total', () => {
   const app = appSrc();
   const view = app.slice(app.indexOf('function presSlides'), app.indexOf('function presApply'));
-  /* Five captions on the deck: the three unit slides' (the early and collection ones also
+  /* Six captions on the deck: the three unit slides' (the early and collection ones also
      carrying their Count 1 note -- a step not done is said on the screen that expected it), the
-     legal recovery slide's source line, and the legal officers' calls slide's (Part 141: what
-     recovery by phone is, who waits for the later file, how many legal phones are silent).
+     legal recovery slide's source line, the legal officers' calls slide's (Part 141: what
+     recovery by phone is, who waits for the later file, how many legal phones are silent) and,
+     since 29 Nov (Part 172), the HOPE Calls slide's, which says what its five figures count.
      One "Unassigned:" heading, in uaCap, used thrice. */
-  assert.equal((view.match(/caption:/g) || []).length, 5, 'five slides with a caption');
+  assert.equal((view.match(/caption:/g) || []).length, 6, 'six slides with a caption');
   assert.equal((view.match(/Unassigned:/g) || []).length, 1, 'one heading, in uaCap');
   assert.equal((view.match(/caption: uaCap\(/g) || []).length, 3, 'under three slides');
   const rec = view.slice(view.indexOf("id:'recovery'"), view.indexOf("id:'early'"));
@@ -630,15 +631,16 @@ test('the early, recovery and calls slides carry the remaining count, the team c
   const code_ = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');     // the code of a slice, a comment may name what was taken out
   assert.ok(/rows: callRows,/.test(calls), 'the calls slide lists every officer of the pool, not six at each end');
   assert.ok(!/callTop\.concat\(callLow\)/.test(view), 'the old twelve-row cut is gone');
-  /* "Sort busiest and least active officers slide by portifolio talk time brother not calls" (the owner, 25 Nov 2026; Part 164, addendum 7): the rank is the
-     server's, made of PORTFOLIO TALK TIME (test/present-calls-talk-order.test.mjs holds it end to end), so the mark for nobody-at-all follows the same key. */
-  assert.ok(/i >= callPool\.length - 6 \|\| !\(Number\(x\.duration\) \|\| 0\)/.test(calls), 'least active = bottom six or nil portfolio talk');
-  assert.ok(!/x\.calls/.test(code_(calls).slice(0, code_(calls).indexOf('slides.push'))), 'and the mark no longer asks how many calls: the key is the talk time');
+  /* "Now from then we sort busiest and least active by calls" (the owner, 29 Nov 2026; Part 172, which takes back the rank of 25 Nov, Part 164 addendum 7): the rank
+     is the server's, made of the portfolio numbers spoken to (test/present-calls-talk-order.test.mjs holds it end to end), so the mark for nobody-at-all follows the
+     same key, and, where the database is not yet db/RUN-ME-092 (no such figure), the talk time the server then ranks by. */
+  assert.ok(/i >= callPool\.length - 6 \|\| !\(Number\(pfOn \? x\.pfCalls : x\.duration\) \|\| 0\)/.test(calls), 'least active = bottom six or no portfolio call (no portfolio talk where the figure is not known)');
+  assert.ok(!/x\.calls/.test(code_(calls).slice(0, code_(calls).indexOf('slides.push'))), 'and the mark no longer asks how many numbers were rung: the key is the portfolio calls');
   assert.ok(/r\.end==='Least active' \? 'bad'/.test(calls), 'and they are the ones in red');
   // the page reads the server's order down and never sorts the pool again: a second sort is a second answer to who is busiest
   const pool = code_(view.slice(view.indexOf('var PMO_UNITS'), view.indexOf("id:'credit'")));
   assert.ok(pool.includes('callPool') && !/\.sort\(/.test(pool), 'no sort between the server\'s list and the slide');
-  assert.ok(/title:'HOPE Calls — busiest first by time talking to customers \(muda wa maongezi na wateja, si idadi ya simu \/ not by calls made\)'/.test(calls), 'the slide\'s title says what the rank is');
+  assert.ok(/'HOPE Calls — busiest first by calls: portfolio numbers spoken to'/.test(calls) && /wait for db\/RUN-ME-092/.test(calls), 'the slide\'s title says what the rank is, and which file the figures wait for');
 });
 
 /* A DECK LEFT PLAYING RELOADS ITSELF FOR A NEW VERSION AND COMES BACK ON THE SAME SLIDE.
