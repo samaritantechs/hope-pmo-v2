@@ -994,19 +994,27 @@
 "how many cases did my zone report this week",
 "do reporters pay tax on what they earn"
 ]
+},
+"code-contacts": {
+"direct": [
+"nimesahau password yangu nifanyeje",
+"how do i reset my pasword",
+"nimesahau password ya hope calls nafanyaje",
+"nimesahau password ya portal nifanyeje",
+"NIMESAHAU PASSWORD YANGU NIFANYEJE"
+],
+"near": []
 }
 },
 "uncovered": [
 "mshahara unaingia tarehe ngapi",
 "when is the next public holiday",
-"nimesahau password yangu nifanyeje",
 "riba ya mkopo wa biashara ni asilimia ngapi",
 "what documents does a new customer need for a loan",
 "salio la mkopo wa mteja huyu kwa jumla ni kiasi gani",
 "which paybill do customers use to pay their repayments",
 "payslip yangu haionekani where do i check",
 "mshahara unaingia tarehe ngapi",
-"how do i reset my pasword",
 "SIKUKUU ZA MWAKA HUU NI TAREHE GANI",
 "riba ya mkopo wa biashara ni asilimia ngapi",
 "what is the maximum loan for a first time customer",
@@ -1014,7 +1022,6 @@
 "nipe contact ya HR kuhusu payslip yangu",
 "what time does the office close on fridays",
 "posho ya usafiri inalipwa tarehe ngapi",
-"nimesahau password ya hope calls nafanyaje",
 "ofisi inafungwa tarehe ngapi mwisho wa mwaka",
 "naombaje kuhamishiwa tawi lingine",
 "what is the interest rate on a group loan",
@@ -1022,7 +1029,6 @@
 "mteja anataka refund ya pesa aliyolipa kimakosa process ni ipi",
 "loan insurance inaanza kufanya kazi lini kwa mteja mpya",
 "MSHAHARA WA MWEZI HUU UNAINGIA LINI",
-"how do i reset my pasword",
 "ofisi itafungwa tarehe ngapi kwa sikukuu za mwisho wa mwaka",
 "mkopo wa kikundi una riba asilimia ngapi",
 "akiba ya mteja iko shilingi ngapi sasa hivi",
@@ -1030,7 +1036,6 @@
 "my work phone is broken who do i tell",
 "nawezaje ku-register customer mpya kwenye system",
 "MSHAHARA UNAINGIA TAREHE NGAPI MWEZI HUU",
-"nimesahau password ya portal nifanyeje",
 "salio la akiba ya mteja naliona wapi",
 "ofisi itafungwa lini kwa sikukuu za mwisho wa mwaka",
 "riba ya mkopo wa kikundi ni asilimia ngapi kwa mwezi",
@@ -1040,7 +1045,6 @@
 "payslip ya last month nitaipata wapi",
 "customer akitaka kufunga loan mapema kuna penalty gani",
 "when is pay day this month",
-"NIMESAHAU PASSWORD YANGU NIFANYEJE",
 "mteja ameuliza salio lake la mkopo nimwambie ngapi",
 "ofisi inafungwa sikukuu za mwisho wa mwaka tarehe ngapi",
 "riba ya mkopo wa kikundi ni asilimia ngapi",

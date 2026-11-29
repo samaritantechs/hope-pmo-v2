@@ -68,10 +68,11 @@ import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { registrySpellings } from './snapshots.js';
 import { wholePct } from './recovery.js';
 import { SYSTEM_PROMPT, CTX, TAB_NOTES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
-import { faqChoices, faqAnswer, faqLabel } from './claudian-faq.js';
+import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.js';
 import { faqMatch, concernHint } from './claudian-match.js';
 import { pickCards, tabKeyScore } from './claudian-cards.js';
 import { viewsFor, readViews, resetClaudianDataForTests, rememberUser, figuresFor } from './claudian-data.js';
+import { wantsPeople, wantsCode, leadersOf, contactsOf, CONTACT_KEYS } from './claudian-people.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 
@@ -86,8 +87,13 @@ export const SETTING_DATA = 'CLAUDIAN_DATA';
 export const DEFAULT_USER_DAILY = 20;
 export const DEFAULT_ALL_DAILY = 2000;
 export const MAX_QUESTION_CHARS = 400;
-export const MAX_ANSWER_CHARS = 900;
-export const MAX_OUTPUT_TOKENS = 300;
+/** What a person is shown, at most: a sentence cut here is cut at the last whole one (cleanReply). 1,500 characters is what MAX_OUTPUT_TOKENS can write in Swahili. */
+export const MAX_ANSWER_CHARS = 1500;
+/** The ceiling on what the model may write (a ceiling, not a target: the prompt asks for about eighty words). It was 300 until two answers were cut off at it (handbook Part 174);
+    an answer that still meets it is cut back to its last whole sentence (cleanReply) and the note on the chat says `max_tokens`. */
+export const MAX_OUTPUT_TOKENS = 400;
+/** How much of an answer the chat log keeps for the owner to read on the Hope Ai tab: the longest answer a person can be shown (MAX_ANSWER_CHARS) and the instruction that may follow it (PERMISSIONS_HINT). */
+export const LOG_ANSWER_CHARS = 2000;
 export const MAX_HISTORY_CHARS = 240;
 export const MAX_NOTES = 8;
 export const MIN_GAP_MS = 2000;
@@ -115,7 +121,7 @@ const CFG_TTL_MS = 20000, ROWS_TTL_MS = 60000, STANDING_TTL_MS = 600000;
 export const TARGET_PCT_KEYS = { ecol: 'TARGET_EARLY_COL_PCT', col: 'TARGET_COL_PCT', rec: 'TARGET_REC_PCT' };
 export const TARGET_COUNT_KEYS = { salesCustomers: 'TARGET_SALES_CUSTOMERS_DAILY', salesAmount: 'TARGET_SALES_AMOUNT_DAILY', recAmount: 'TARGET_REC_AMOUNT', callsDay: 'TARGET_CALLS_DAILY' };
 const SETTING_KEYS = [SETTING_AI, SETTING_USER_DAILY, SETTING_ALL_DAILY, SETTING_DATA, 'CALL_MIN_SECS', 'SALES_TARGET_WEEKLY', 'SALES_TARGET',
-  ...Object.values(TARGET_PCT_KEYS), ...Object.values(TARGET_COUNT_KEYS), 'RECOVERY_TARGET_MONTHLY', 'ADVANCE_AMOUNTS'];
+  ...Object.values(TARGET_PCT_KEYS), ...Object.values(TARGET_COUNT_KEYS), 'RECOVERY_TARGET_MONTHLY', 'ADVANCE_AMOUNTS', CONTACT_KEYS.pmoData, CONTACT_KEYS.admin];
 export const ADVANCE_AMOUNTS_DEFAULT = '50,000, 100,000, 150,000, 200,000';
 
 const langOf = l => (String(l || '').toLowerCase().startsWith('en') ? 'en' : 'sw');
@@ -208,23 +214,47 @@ const OFFER = new RegExp([
   '(naweza kukusaidia|ninaweza kukusaidia|unahitaji (kingine|msaada|zaidi)|ungependa|ungetaka|kama una (swali|maswali|hitaji|shida)|kama unahitaji|uliza tena|usisite|nijulishe|niambie|karibu tena|kuna kingine|nipo hapa|niko hapa|ni furaha yangu)',
 ].join('|'), 'i');
 const OPENER = /^(habari|hujambo|hello|hi|hey|karibu|sure|certainly|of course|bila shaka|sawa)\s*[,!]\s*/i;
+/** A part of an answer that holds a quotation mark: a drafted message (an SMS for a customer) is quoted, and the last sentence of a draft is never a closing offer, whatever words it holds
+    ("Tafadhali nijulishe ukilipa" is a reminder, not an invitation to chat). */
+const QUOTED = /["“”«»]/;
+/** Where a sentence ends: a full stop, an exclamation or question mark or an ellipsis, then any closing quote or bracket. */
+const SENTENCE_END = /[.!?…][)"”»'’\]]*$/;
+/** An answer cut off by the token ceiling (or by the length ceiling), brought back to its last WHOLE sentence or line, so that nothing a person reads ends in the middle of a word or a thought
+    (the owner, 29 Nov: "never cut off"; handbook Part 174). A text that already ends where a sentence ends is returned as it is; a last line that does not is dropped; one long sentence with
+    no end in it is cut at its last comma or space and closed with a full stop. Never returns more than it was given, plus one full stop. */
+export function wholeSentences(text) {
+  const s = String(text == null ? '' : text).replace(/\s+$/, '');
+  if (!s || SENTENCE_END.test(s)) return s;
+  const lines = s.split('\n');
+  while (lines.length > 1 && !SENTENCE_END.test(lines[lines.length - 1].trimEnd())) lines.pop();
+  if (lines.length > 1) return lines.join('\n').trimEnd();
+  const one = lines[0];
+  const ends = [...one.matchAll(/[.!?…][)"”»'’\]]*(?=\s)/g)];
+  if (ends.length) { const k = ends[ends.length - 1]; return one.slice(0, k.index + k[0].length); }
+  const clause = Math.max(one.lastIndexOf(', '), one.lastIndexOf('; '));
+  const space = one.lastIndexOf(' ');
+  const base = clause > 20 ? one.slice(0, clause) : (space > 20 ? one.slice(0, space) : one);
+  return base.replace(/[\s,;:—-]+$/, '') + '.';
+}
 /** What the model wrote, as plain short text: no greeting, no mark-up, and NO closing offer or question (the owner's order: it answers and
-    stops). Only trailing sentences are cut, and the first sentence is always kept. */
-export function cleanReply(text) {
+    stops). Only trailing sentences are cut, and the first sentence is always kept. `opts.truncated` says the model was stopped by the token ceiling: what
+    it had written is then cut back to its last whole sentence (wholeSentences). */
+export function cleanReply(text, opts) {
   let t = String(text == null ? '' : text).replace(/\r/g, '').trim();
-  t = t.replace(/\*\*(.+?)\*\*/gs, '$1').replace(/__(.+?)__/gs, '$1').replace(/`+/g, '').replace(/^#{1,6}\s+/gm, '').replace(/^\s*[*-]\s+/gm, '\u2022 ');
+  t = t.replace(/\*\*(.+?)\*\*/gs, '$1').replace(/__(.+?)__/gs, '$1').replace(/`+/g, '').replace(/^#{1,6}\s+/gm, '').replace(/^\s*[*-]\s+/gm, '• ');
   t = t.replace(OPENER, '').replace(/\n{3,}/g, '\n\n').trim();
   if (t) t = t.charAt(0).toUpperCase() + t.slice(1);
-  // the sentences, from the end: a closing offer or question is dropped, the first sentence is always kept
+  // the sentences, from the end: a closing offer or question is dropped (never a quoted draft), the first sentence is always kept
   const parts = t.split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).filter(Boolean);
-  while (parts.length > 1 && OFFER.test(parts[parts.length - 1])) parts.pop();
+  while (parts.length > 1 && OFFER.test(parts[parts.length - 1]) && !QUOTED.test(parts[parts.length - 1])) parts.pop();
   const lastKept = parts[parts.length - 1] || '';
   const at = lastKept ? t.lastIndexOf(lastKept) : -1;
   let out = (at >= 0 ? t.slice(0, at + lastKept.length) : t).trim();
+  if (opts && opts.truncated) out = wholeSentences(out);
   if (out.length > MAX_ANSWER_CHARS) {
-    const cut = out.slice(0, MAX_ANSWER_CHARS);
-    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('\n'));
-    out = (end > 120 ? cut.slice(0, end + 1) : cut).trim();
+    const cut = out.slice(0, MAX_ANSWER_CHARS - 1);
+    const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '), cut.lastIndexOf('\n'));
+    out = wholeSentences(end > 120 ? cut.slice(0, end + 1) : cut).trim();
   }
   return out;
 }
@@ -271,13 +301,16 @@ export async function loadCfg(db, nowMs = Date.now()) {
   // What "behind" is measured against: the three figures the weekly record keeps (sales % of the weekly target, collection %, recovery %).
   const std = { sales: targets.salesPct, col: targets.colPct, rec: targets.recPct };
   const minSecs = digitsInt(by.CALL_MIN_SECS, 5, 0, 2000000000);
+  // WHOM A PERSON IS SENT TO FOR A CODE: two first names the owner types in Settings (never in the repository), read with the rest in this one query
+  const contacts = contactsOf(by);
+  const phrase = contactsPhrase(contacts);
   const cfg = {
     on: /^(ON|YES|TRUE|1)$/i.test(String(by[SETTING_AI] == null ? '' : by[SETTING_AI]).trim()),
     data: !/^(OFF|NO|FALSE|0)$/i.test(String(by[SETTING_DATA] == null ? '' : by[SETTING_DATA]).trim()),
     userDaily: digitsInt(by[SETTING_USER_DAILY], DEFAULT_USER_DAILY, 1, 10000),
     allDaily: digitsInt(by[SETTING_ALL_DAILY], DEFAULT_ALL_DAILY, 1, 1000000),
-    targets, std, target, minSecs, recTarget: digitsInt(by.RECOVERY_TARGET_MONTHLY, 0, 0, 1e13),
-    vars: { minSecs: String(minSecs), salesCust: String(targets.salesCustomers), salesAmt: money(targets.salesAmount), ecolPct: String(targets.ecolPct),
+    targets, std, target, minSecs, recTarget: digitsInt(by.RECOVERY_TARGET_MONTHLY, 0, 0, 1e13), contacts,
+    vars: { contactsSw: phrase.sw, contactsEn: phrase.en, minSecs: String(minSecs), salesCust: String(targets.salesCustomers), salesAmt: money(targets.salesAmount), ecolPct: String(targets.ecolPct),
       colPct: String(targets.colPct), recPct: String(targets.recPct), recAmt: money(targets.recAmount), callsDay: String(targets.callsDay),
       advAmounts: String(by.ADVANCE_AMOUNTS == null || !String(by.ADVANCE_AMOUNTS).trim() ? ADVANCE_AMOUNTS_DEFAULT : by.ADVANCE_AMOUNTS).trim() },
   };
@@ -288,7 +321,7 @@ export async function loadCfg(db, nowMs = Date.now()) {
 export const keyPresent = () => !!String(process.env.ANTHROPIC_API_KEY || '').trim();
 
 /* ---------- the teams table, for the zone beside a person and the names their weekly figures are filed under ---------- */
-const rowsCache = new WeakMap();
+let rowsCache = new WeakMap();                  // `let`: the reset for tests and the real-browser check starts it again (a WeakMap cannot be emptied)
 async function teamRowsOf(db, nowMs) {
   const hit = rowsCache.get(db);
   if (hit && nowMs - hit.at < ROWS_TTL_MS) return hit.rows;
@@ -367,7 +400,7 @@ export function screensOf(subject, question) {
 }
 /** What is said about the person, after the cached front: their role, zone, teams, screens, the targets and how they did. The sentences are
     CTX's (claudian-knowledge.js: text for the model, never shown to a person); this function only chooses and fills them. */
-export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, cards, data) {
+export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, cards, data, extra) {
   const L = [];
   L.push(CTX.head);
   L.push(CTX.date(todayKey(nowMs), lang));
@@ -382,6 +415,9 @@ export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, 
   }
   // which KINDS of figures this person may be given: what their screens and their phone allow (claudian-data.js); the model answers a figure question with the figures, and says so when it is outside this list
   L.push(CTX.figures(figuresFor(subject)));
+  // who is who (handbook Part 174): the leaders of the person's own teams, and whom to ask for a code, only for a question that is about them
+  if (extra && extra.people) L.push(extra.people.parts.length ? CTX.leaders(extra.people.parts, extra.people.more, extra.people.teams) : CTX.leadersNone(extra.people.teams));
+  if (extra && extra.contacts) L.push(CTX.contacts(extra.contacts));
   // how HOPE works, for the part of it the question touches: cards chosen in memory by claudian-cards.js, only those this person may be told
   if (cards && cards.length) L.push(CTX.rules(cards.map(c => '- ' + c.text)));
   // the figures the question needs, read from the screens' own reports for this person's own teams (claudian-data.js); the lines say what they are
@@ -421,7 +457,7 @@ async function defaultClient() {
   }
   return clientPromise;
 }
-export function resetClaudianForTests() { resetClaudianDataForTests(); clientPromise = null; inflight = 0; lastAsk.clear(); memFree.clear(); memUser.clear(); memAll.clear(); standingCache.clear(); lastNote.at = 0; lastNote.text = ''; lastTestAt = 0; }
+export function resetClaudianForTests() { resetClaudianDataForTests(); clientPromise = null; inflight = 0; lastAsk.clear(); memFree.clear(); memUser.clear(); memAll.clear(); standingCache.clear(); rowsCache = new WeakMap(); lastNote.at = 0; lastNote.text = ''; lastTestAt = 0; }
 /** For the tests and the real-browser check only: the client the helper (and the test button) will use instead of the SDK's. */
 export function setClaudianClientForTests(client) { clientPromise = Promise.resolve(client); }
 
@@ -647,7 +683,10 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     if (wanted.length) {
       try { data = await readViews(db, subject, wanted, nowMs, { std: cfg.std, names: ts => registrySpellings(ts, rows) }); } catch (e) { data = null; }
     }
-    const req = buildRequest(buildUserMessage(buildContext(subject, q, lang, cfg, zone, standing, nowMs, cards, data), q, b.hist));
+    // WHO IS WHO and WHOM TO ASK FOR A CODE (handbook Part 174): worked out from the teams rows already read above and the settings already read: no read, and only a question about them carries the lines
+    const people = wantsPeople(q) ? leadersOf(subject, rows, q) : null;
+    const contacts = wantsCode(q) ? cfg.contacts : null;
+    const req = buildRequest(buildUserMessage(buildContext(subject, q, lang, cfg, zone, standing, nowMs, cards, data, { people, contacts }), q, b.hist));
     const t0 = Date.now();
     let res = null, fail = null;
     try {
@@ -668,17 +707,19 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     }
     const u = (res && res.usage) || {};
     const text = res && Array.isArray(res.content) ? res.content.filter(c => c && c.type === 'text').map(c => c.text).join('\n') : '';
-    let answer = res && res.stop_reason === 'refusal' ? FIXED.refused[lang] : cleanReply(text);
+    let answer = res && res.stop_reason === 'refusal' ? FIXED.refused[lang] : cleanReply(text, { truncated: !!res && res.stop_reason === 'max_tokens' });
     if (!answer) answer = FIXED.refused[lang];
     // A concern the owner ordered an instruction for (handbook Part 165): the instruction goes after the model's answer, word for word, whatever the model wrote.
     const hint = res && res.stop_reason !== 'refusal' ? concernHint(subject, q, lang, answer) : null;
     if (hint) answer = answer + '\n\n' + hint;
     bump(subject, nowMs);
     const allc = allCache.get(db); if (allc) allc.n++;
-    await logChat(db, { ...row, mode: 'ai', question: q, answer: answer.slice(0, 1200), tokens_in: (u.input_tokens | 0) + (u.cache_creation_input_tokens | 0) + (u.cache_read_input_tokens | 0),
+    await logChat(db, { ...row, mode: 'ai', question: q, answer: answer.slice(0, LOG_ANSWER_CHARS), tokens_in: (u.input_tokens | 0) + (u.cache_creation_input_tokens | 0) + (u.cache_read_input_tokens | 0),
       tokens_out: u.output_tokens | 0, cache_read: u.cache_read_input_tokens | 0, ms, behind: standing ? !!standing.behind : null,
       note: [res && res.stop_reason && res.stop_reason !== 'end_turn' ? String(res.stop_reason).slice(0, 40) : '', cards.length ? 'cards: ' + cards.map(c => c.id).join(', ') : '',
-        data && data.notes && data.notes.length ? 'data: ' + data.notes.join(', ') : ''].filter(Boolean).join(' · ') || null });
+        data && data.notes && data.notes.length ? 'data: ' + data.notes.join(', ') : '',
+        // what the answer stood on besides the cards and the figures: the leaders of the person's teams, and the two names for a code (handbook Part 174)
+        people ? 'people: ' + people.parts.length + (people.more ? '+' + people.more : '') : '', contacts ? 'contacts' : ''].filter(Boolean).join(' · ') || null });
     return { ...base, mode: 'ai', answer, left: Math.max(0, cfg.userDaily - used.mine - 1) };
   } finally { inflight--; }
 }

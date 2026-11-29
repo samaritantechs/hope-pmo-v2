@@ -127,7 +127,9 @@ test('THE INSTRUCTIONS TO THE MODEL carry every one of the owner\'s rules, and n
   assert.match(p, /Never repeat or ask for an access code/);
   assert.ok(p.includes('Naweza kusaidia mambo ya HOPE PMO tu.') && p.includes('I can only help with HOPE PMO matters.'));
   assert.ok(p.includes(GLOSSARY), 'the glossary is in the cached front');
-  assert.ok(p.length < 8000, 'the front of every request stays small: ' + p.length);
+  // 8,000 until Part 174 (29 Nov): the owner asked the helper to do loan work (a reminder SMS, how to approach a customer), to say who a person's leaders are and to say that figures follow the uploaded files:
+  // about 2,300 characters of prompt and glossary, in the front that the provider caches (read at a tenth of the price). 10,500 is the ceiling now: a tenth again would be cut elsewhere first.
+  assert.ok(p.length < 10500, 'the front of every request stays small: ' + p.length);
   assert.ok(!/\d{7,}/.test(p), 'no long number: no loan, phone or amount of the company');
   assert.ok(!/KONGOWE|MBAGALA|JUMA/.test(p), 'no team and no person');
 });
@@ -317,7 +319,7 @@ test('THE FAQ ANSWERS QUOTE THE SETTINGS: the company\'s targets, the minimum se
   assert.match((await C.claudianHandle(db, all, { op: 'faq', id: 'advance-ask', lang: 'en' }, { nowMs: NOW })).answer, /\(60000, 90000\)/);
   const plain = await C.claudianHandle(fakeDb(book({ settings: [{ key: 'CLAUDIAN_AI', value: 'OFF' }] })), all, { op: 'faq', id: 'targets', lang: 'sw' }, { nowMs: NOW });
   assert.match(plain.answer, /Malengo ya kila timu: mauzo wateja 7\+ na TZS 5,000,000\+ kwa siku; makusanyo ya awali \(Early Col\) 90%\+ kwa siku; makusanyo 100%; urejeshaji 120% kwa kiasi cha TZS 700,000\+; simu za portfolio 300\+ kwa siku\./, 'no setting: the owner\'s own numbers');
-  const full = { minSecs: 5, salesCust: 7, salesAmt: '5,000,000', ecolPct: 90, colPct: 100, recPct: 120, recAmt: '700,000', callsDay: 300, advAmounts: 'x' };
+  const full = { minSecs: 5, salesCust: 7, salesAmt: '5,000,000', ecolPct: 90, colPct: 100, recPct: 120, recAmt: '700,000', callsDay: 300, advAmounts: 'x', contactsSw: 'PMO Data au Admin', contactsEn: 'PMO Data or the Admin' };
   for (const e of FAQ) for (const l of ['sw', 'en']) assert.ok(!/\{\w+\}/.test(fill(e[l].a, full)), e.id + ' ' + l + ' has a placeholder the settings do not fill');
   assert.deepEqual(TARGETS_DEFAULT, { salesPct: 100, salesCustomers: 7, salesAmount: 5000000, ecolPct: 90, colPct: 100, recPct: 120, recAmount: 700000, callsDay: 300 }, 'the owner\'s own numbers, in one place');
 });
@@ -353,7 +355,7 @@ test('THE TARGETS REACH THE MODEL AS THE OWNER WROTE THEM, a team that meets the
 test('THE FAQ CATALOGUE IS SOUND: unique ids, both languages, short answers, only known placeholders and real screens', async () => {
   const ids = FAQ.map(e => e.id);
   assert.equal(new Set(ids).size, ids.length, 'unique ids'); assert.ok(ids.every(i => /^[a-z]+(-[a-z]+)*$/.test(i)));
-  const known = new Set(['minSecs', 'salesCust', 'salesAmt', 'ecolPct', 'colPct', 'recPct', 'recAmt', 'callsDay', 'advAmounts']);
+  const known = new Set(['minSecs', 'salesCust', 'salesAmt', 'ecolPct', 'colPct', 'recPct', 'recAmt', 'callsDay', 'advAmounts', 'contactsSw', 'contactsEn']);
   const tabs = new Set(ADMIN_TABS);
   for (const e of FAQ) {
     assert.ok(e.any || e.call || (e.tabs && e.tabs.length), e.id + ' says who it is for');

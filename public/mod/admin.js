@@ -1398,6 +1398,16 @@ var SETTINGS_GROUPS = [
       { key:'TARGET_CALLS_DAILY', label:'Lengo la simu za portfolio kwa siku / Portfolio calls per day', type:'number', dflt:'300',
         note:'Simu 300 au zaidi kwa siku. Claudian-PMO pekee. / 300 or more a day. Claudian-PMO only.' },
     ] },
+  /* WHOM CLAUDIAN-PMO SENDS A PERSON TO FOR A CODE (handbook Part 174). "If one needs a team or leader code - tell them to check PMO Data or Admin" (the owner, 29 Nov 2026).
+     Two FIRST NAMES, typed here and nowhere else: they are in no file of the repository. A row left blank leaves the name out of the answer ("PMO Data or the Admin"); the helper
+     reads both with its other settings, so a change shows within about twenty seconds. Letters only: a digit typed here is dropped before the helper hands it on. */
+  { id:'claudianContacts', title:'Claudian-PMO: nani wa kuuliza msimbo / Whom to ask for a code', sub:'majina ya kwanza tu / first names only',
+    fields:[
+      { key:'CLAUDIAN_CONTACT_PMO_DATA', label:'PMO Data (jina la kwanza) / PMO Data (first name)', type:'text', dflt:'',
+        note:'Mtu anayeulizwa msimbo wa timu au wa kiongozi. Wazi = jina halitajwi. / The person people are sent to for a team or leader code. Blank = no name is given.' },
+      { key:'CLAUDIAN_CONTACT_ADMIN', label:'Admin (jina la kwanza) / Admin (first name)', type:'text', dflt:'',
+        note:'Admin anayeulizwa msimbo. Wazi = jina halitajwi. / The admin people are sent to for a code. Blank = no name is given.' },
+    ] },
   { id:'rotation', title:'Mzunguko wa kufuatilia wadaiwa / Recycling rotation',
     sub:'nani anamiliki mdaiwa wiki hii / who owns a defaulter this week', fields:[
       { key:'ASSIGN_ACTIVE', label:'Hai / Active -- mfululizo, ukitenganisha kwa mkato',
