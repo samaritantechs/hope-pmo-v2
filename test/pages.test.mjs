@@ -2886,7 +2886,7 @@ test('Officer locations lists both sources with a search box, says what it canno
 test('the customer card has Location and Map icons beside the name and a second pair on the guarantor\'s row, all on the one REF NO', () => {
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
   const card = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
-  assert.ok(/<div class="sheet-head"><div class="sheet-headtxt">/.test(card) && /esc\(r\.team\) \+ ' \\u00B7 REF ' \+ esc\(r\.ref\) \+ '<\/div><\/div>'\s*\n\s*\+ locIcons_\('C'\) \+ '<\/div>'/.test(card),
+  assert.ok(/<div class="sheet-head"><div class="sheet-headtxt">/.test(card) && /esc\(r\.team\) \+ ' \\u00B7 REF ' \+ esc\(r\.ref\)(?: \+ \(r\.dn \? ' ' \+ dnMark_\(\) : ''\))? \+ '<\/div><\/div>'\s*\n\s*\+ locIcons_\('C'\) \+ '<\/div>'/.test(card),
     'the customer\'s pair sits at the right of the name and the team + REF lines, which stay together on the left');
   assert.ok(/<div class="partyrow"><div class="ptxt">[^\n]*locIcons_\('G'\) \+ '<\/div>'/.test(card) && /id="locNote_G"/.test(card) && /id="locNote_C"/.test(card),
     'the guarantor has a row of their own with a second pair, and each pair has its own note line');
@@ -4164,4 +4164,91 @@ test('the earners\' table is drawn under the list by BOTH painters and kept with
   assert.equal((view.match(/col\('who'/g) || []).length, 1, 'the ROLE.ZONE column is defined once');
   assert.doesNotMatch(view, /TZS ' \+ money\(d\.rate\) \+ ' kwa kila kesi \/ per unique case \(DEDUCTION_REPORTER_TZS\)/, 'no amount typed into a title: the one note says it');
   assert.equal((app.match(/dedRateSave_\(\)/g) || []).length, 1, 'wired once, in wireForms, never inline');
+});
+
+/* =====================================================================================
+   THE DEMAND-NOTICE MARK ON THE TWO PAGES (handbook Part 173)
+
+     "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside" -- the owner, 29 Nov 2026
+
+   The server says which rows carry `dn`; the pages only draw it. These RUN the pages' own functions on stand-ins (the way the Legal card's builder is run above): the one cell
+   renderer of the portal, the phone's row, the mark and the once-in-five-minutes note, and pin the places that wire them.
+   ===================================================================================== */
+const callPage_ = () => readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
+const esc_ = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+test('PORTAL: a column named ref draws the circled d after the REF of a row that says dn, in every table, and nothing else does', () => {
+  const app = appCore();
+  const src = app.slice(app.indexOf('function dnMark_()'), app.indexOf('function isNum('));
+  assert.ok(src.includes('function cellHtml(r, c)'), 'the mark and the cell renderer sit together');
+  const cellHtml = new Function('esc', 'cellText', 'telHref_', 'toast', src + '\nreturn cellHtml;')(esc_, (r, c) => String(r[c.key] == null ? '' : r[c.key]), v => '+255' + v, () => {});
+  const mark = new Function(src.slice(0, src.indexOf('var DN_NOTE_AT')) + '\nreturn dnMark_;')();
+  const ref = { key: 'ref', label: 'REF', kind: 'text' };
+  assert.equal(cellHtml({ ref: '4231948032', dn: 1 }, ref), '4231948032' + mark(), 'the REF, then the circle');
+  assert.equal(cellHtml({ ref: '4231948032' }, ref), '4231948032', 'no dn, no circle');
+  assert.equal(cellHtml({ ref: '4231948032', dn: 0 }, ref), '4231948032', 'dn 0 is no notice');
+  assert.equal(cellHtml({ ref: '1', dn: 1, team: 'T' }, { key: 'team', label: 'Team', kind: 'text' }), 'T', 'another column of a marked row is as it was');
+  assert.equal(cellHtml({ contact: '0712', dn: 1 }, { key: 'contact', kind: 'tel' }), '<a class="tel" href="tel:+2550712" onclick="event.stopPropagation()">0712</a>');
+  assert.equal(cellHtml({ ref: '<b>x</b>', dn: 1 }, ref), '&lt;b&gt;x&lt;/b&gt;' + mark(), 'the REF is still escaped; the mark is the page\'s own markup, never a row\'s value');
+  assert.match(mark(), /^<span class="dn" role="img" title="Notisi ya madai \/ Demand notice" aria-label="Notisi ya madai \/ Demand notice">d<\/span>$/);
+  // every table path draws a cell through cellHtml (a path that did not would draw no circle)
+  assert.equal((app.match(/cellHtml\(/g) || []).length >= 5, true);
+  // the on-screen tables draw through cellHtml; the Excel / CSV exporter draws the cell's TEXT and carries no circle (the owner asked for a mark on the screen)
+  const exporter = app.slice(app.indexOf('function exportBoard(id, kind){'), app.indexOf('function exportBoard(id, kind){') + 3500);
+  assert.ok(exporter.includes("return '<td>'+esc(cellText(r,c))+'</td>';") && !/dnMark_|\.dn\b/.test(exporter), 'a table\'s Excel and CSV are as they were');
+});
+
+test('PORTAL: the follow-up drawer (the portal\'s customer card) draws the circle beside the REF, and srv() says it when the server could not have the set', () => {
+  const app = appCore();
+  const drawer = app.slice(app.indexOf('function openFollowup(r){'), app.indexOf('function openFollowup(r){') + 700);
+  assert.ok(/REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+'<\/div>'/.test(drawer), 'the sub line carries the mark');
+  const srv = app.slice(app.indexOf('function srv(fn, args){'), app.indexOf('function srvTeams_()'));
+  assert.ok(/if \(x\.body\.dnOk === false\) dnNote_\(\); return x\.body;/.test(srv), 'every answer passes the check, in the one wrapper');
+  const legal = readFileSync(join(PUBLIC, 'mod', 'legal.js'), 'utf-8');
+  assert.ok(/'<small>'\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+' · '/.test(legal), 'the Legal tab\'s pick list shows who has been served already');
+  assert.match(app, /\.dn\{display:inline-flex;[^}]*border:1\.5px solid var\(--bad\);border-radius:50%;/, 'a circle in the arrears\' red');
+});
+
+test('THE NOTE IS SAID AT MOST ONCE IN FIVE MINUTES on both pages, in both languages, and never as an error', () => {
+  for (const [name, src] of [['portal', appCore()], ['phone', callPage_()]]) {
+    const body = src.slice(src.indexOf('var DN_NOTE_AT = 0;'), src.indexOf('var DN_NOTE_AT = 0;') + 420);
+    assert.ok(body.includes('function dnNote_(){'), name + ': the function sits with the throttle');
+    const run = clock => { const said = []; const dn = new Function('Date', 'toast', body.slice(0, body.indexOf('}\n', body.indexOf('function dnNote_')) + 2) + '\nreturn dnNote_;')({ now: () => clock.t }, (m, bad) => said.push([m, bad])); return { dn, said }; };
+    const clock = { t: 1e12 };
+    const { dn, said } = run(clock);
+    dn(); dn(); clock.t += 4 * 60 * 1000; dn();
+    assert.equal(said.length, 1, name + ': three calls inside five minutes say it once');
+    clock.t += 61 * 1000; dn();
+    assert.equal(said.length, 2, name + ': and again after five minutes');
+    assert.match(said[0][0], /Alama ya d \(notisi ya madai\) haipatikani sasa \/ The d mark \(demand notice\) is not available right now/);
+    assert.equal(said[0][1], undefined, name + ': not shown as an error');
+  }
+});
+
+test('PHONE: a defaulter\'s row wears the circle FIRST on the name line (a long name never pushes it off), the sheet wears it beside the REF, and a row without dn is as it was', () => {
+  const call = callPage_();
+  const src = call.slice(call.indexOf('function dnMark_()'), call.indexOf('/* ================= bottom sheet'));
+  const make = new Function('esc', 'telHref', 'money', 'statusChip', src + '\nreturn { rowHtml, dnMark_ };')(esc_, v => '+255' + v, v => String(v), s => '<i>' + s + '</i>');
+  const { rowHtml, dnMark_ } = make;
+  const base = { ref: '501', name: 'MDAIWA <A>', contact: '0714', team: 'KONGOWE', amt: 90000, installment: 9000, custStatus: 'Chronic', fuStatus: '', ds: '3-12' };
+  const marked = rowHtml({ ...base, dn: 1 }, false), plain = rowHtml(base, false);
+  assert.ok(marked.includes('<div class="crow-name">' + dnMark_() + 'MDAIWA &lt;A&gt;'), 'the circle first, then the escaped name');
+  assert.equal(marked.replace(dnMark_(), ''), plain, 'a marked row is the plain row plus the circle, nothing else');
+  assert.ok(!plain.includes('class="dn"'));
+  assert.ok(!rowHtml({ ...base, dn: 1, called: true }, false).includes('class="dn"><'), 'and the tick still follows the name');
+  assert.ok(rowHtml({ ...base, dn: 1, called: true }, false).includes('MDAIWA &lt;A&gt; <span class="tick">'), 'the called-today tick is where it was');
+  const sheet = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
+  assert.ok(sheet.includes("esc(r.ref) + (r.dn ? ' ' + dnMark_() : '')"), 'the sheet\'s REF line carries it');
+  assert.match(call, /\.dn\{display:inline-flex;[^}]*border:1\.5px solid var\(--bad\);border-radius:50%;[^}]*flex:0 0 auto\}/, 'a circle that does not shrink');
+});
+
+test('PHONE: the list says it when the server could not have the set (one bit of the one line), and a search says it once; the cache of an older build is read as "had"', () => {
+  const call = callPage_();
+  assert.ok(call.includes("S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false };"), 'the list answer is kept with whether the marks were had');
+  assert.ok(call.includes("if (a && a.dnOk === false) bits.push('alama ya d haipatikani sasa');"), 'the one line above the list says so');
+  assert.ok(/if \(d && d\.dnOk === false\) dnNote_\(\);\s*\n\s*var rows = \(d && d\.ok !== false && d\.rows\) \|\| \[\];/.test(call), 'the search says it');
+  // a list kept on the device by an older build has no dnOk: undefined is not false, so it says nothing
+  const note = call.slice(call.indexOf('function listNote_()'), call.indexOf('function emptyWhy_'));
+  assert.ok(/a\.dnOk === false/.test(note) && !/!a\.dnOk/.test(note), 'only an explicit false says it');
+  assert.equal((note.match(/return '<div style=/g) || []).length, 1, 'still ONE line above the list, never two');
 });

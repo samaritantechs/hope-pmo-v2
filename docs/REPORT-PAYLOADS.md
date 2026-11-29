@@ -220,6 +220,11 @@ args: `type` (`current`/`initial`), `weekday` · answer: `type, weekday, date, r
 Each answers `rows[…]` plus its own totals; their first-row fields are listed in the generated
 appendix below. They are working screens rather than management reports.
 
+**The demand-notice mark (handbook Part 173).** A customer row of `followup`, `expectedDefaulters`, `promises`, `assignments` and `legalFind`, and of `expdfLeader` (its `rows` and
+each `dayTabs[].rows`), carries **`dn: 1`** when its REF has a row in `demand_notices` (any date, any source, cleared or not) and no `dn` otherwise; the answer carries
+**`dnOk: false`** when the set of such REFs could not be had in time (the rows are then unmarked). The phone's lists (`api_callList` for the defaulters, the Exp.Def list and a
+collection officer's near-wins; `api_callFind` for a customer who owes) carry the same two fields. No other screen has them.
+
 <details><summary>Appendix — generated key list for the working screens</summary>
 
 ```

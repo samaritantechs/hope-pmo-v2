@@ -1,8 +1,8 @@
 {
   "made": "2026-11-25",
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
-  "counts": {"sure":2179,"k":321,"c":35,"n":105},
-  "total": 2640,
+  "counts": {"sure":2179,"k":321,"c":35,"n":106},
+  "total": 2641,
   "rows": {
     "EN-000771": {"en":"Reversible loans (request one)","sw":"Mikopo inayoweza kubatilishwa (omba mmoja)","flag":"","note":""},
     "EN-002b7e": {"en":"thursday","sw":"thursday","flag":"k","note":"a word the code compares with, not a phrase"},
@@ -2497,6 +2497,7 @@
     "EN-f340e4": {"en":"due on the selected day","sw":"wanaotarajiwa siku iliyochaguliwa","flag":"","note":""},
     "EN-f35224": {"en":"recovery ≥ {3}%","sw":"urejeshaji ≥ {3}%","flag":"","note":""},
     "EN-f3534d": {"en":"PAID","sw":"IMELIPWA","flag":"","note":""},
+    "EN-f380ee": {"en":"[notices] the REFs that have a demand notice could not be read: {1} -- lists go out without the d mark; the last good set, if it is under ten minutes old, stands in","sw":"[notices] REF zenye notisi ya madai hazikuweza kusomwa: {1} -- orodha zinatoka bila alama ya d; seti nzuri ya mwisho, ikiwa ina chini ya dakika kumi, inatumika badala yake","flag":"n","note":"a line for the server's own log"},
     "EN-f3915b": {"en":"the year","sw":"mwaka","flag":"","note":""},
     "EN-f39331": {"en":"{1} teams, at {2}.","sw":"timu {1}, kwa {2}.","flag":"","note":""},
     "EN-f39a96": {"en":"so {1} lowest teams opened in {2} or later","sw":"kwa hiyo timu {1} za chini zaidi zilifunguliwa {2} au baadaye","flag":"","note":""},

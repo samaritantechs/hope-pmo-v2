@@ -57,6 +57,8 @@ import { reportCoreForPortal, pnorm, h36, fuStatusConfig, fuStatusShape, parseFu
   FU_STATUS_KEY, isCreditRole, buildLeaderMaps, positionOf, boardRowsFromLogs, dsParts, callMinSecsOf, REACH_NOTE, promiseSkipsToday } from './call-core.js';
 import { ROLE_COLS, assignFor, assignStrategy } from './assign.js';
 import { expdfMine, expdfReport, expdfLeader, expdfPeriod, dayStage } from './expdf.js';
+/* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, shared with the phone -- see notice-marks.js and NOTICE_MARKED below. */
+import { noticeRefsAsk, noticeSetWithin, markedCopy, NOTICE_PORTAL_WAIT_MS } from './notice-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
 import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing } from './holders.js';
@@ -11795,6 +11797,40 @@ function tabGate_(user, fn) {
     + '(' + fn + ')');
 }
 
+/* THE DEMAND-NOTICE MARK ON THE PORTAL'S DEFAULTER SCREENS -- 29 Nov 2026 (handbook Part 173).
+
+     "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside" -- the owner
+
+   ONE TABLE of which answers carry customers in default and where their rows are, and ONE step at the one door that marks them: a row whose REF has a notice
+   gets `dn: 1`, and the page draws the circle wherever a column named `ref` is drawn (cellHtml) and in the follow-up drawer. A screen is added by a line here and
+   nothing else on the server. The set is the one the phone's lists use (notice-marks.js): one small read for the whole process, kept five minutes, started HERE at
+   the same moment as the screen's own reads and awaited after them for at most NOTICE_PORTAL_WAIT_MS; a screen that cannot have it in time goes out as it was and
+   says `dnOk: false` (the page says so in a line, never a silence).
+
+   THE MARK IS ADDED AFTER THE SCREEN'S ANSWER, to a COPY: some of these answers are held in a cache that other people are served from, and a mark worked out for one
+   person's request must never be written into what the next person is handed. The rows are the rows the person was already given (the scope was applied at the database),
+   so the mark tells nobody anything about a customer they could not see. Only the screens that list customers IN DEFAULT are named: the Defaulters Followup, the
+   Expected Defaulters, the Promise to Pay, the Defaulter Assignment, a leader's Exp.Def card (its customers and each day tab's) and the Legal tab's pick list for a
+   new notice. The Expected sheets, complaints, restructures, the follow-up log and Find customer are not lists of defaulters and carry no mark: one line each if the owner
+   says otherwise. Each entry is given the answer and a function that marks one list of rows, and returns the answer with its lists marked. */
+const NOTICE_MARKED = {
+  followup:           (o, m) => ({ ...o, rows: m(o.rows) }),
+  expectedDefaulters: (o, m) => ({ ...o, rows: m(o.rows) }),
+  promises:           (o, m) => ({ ...o, rows: m(o.rows) }),
+  assignments:        (o, m) => ({ ...o, rows: m(o.rows) }),
+  legalFind:          (o, m) => ({ ...o, rows: m(o.rows) }),
+  expdfLeader:        (o, m) => ({ ...o, rows: m(o.rows), ...(Array.isArray(o.dayTabs) ? { dayTabs: o.dayTabs.map(x => (x && Array.isArray(x.rows) ? { ...x, rows: m(x.rows) } : x)) } : {}) }),
+};
+async function withNoticeMarks_(db, fn, out, ask, nowMs) {
+  const apply = NOTICE_MARKED[fn];
+  if (!apply || !ask || !out || typeof out !== 'object' || Array.isArray(out)) return out;
+  let seen = 0;
+  apply(out, rows => { if (Array.isArray(rows)) seen += rows.length; return rows; });
+  if (!seen) return out;                                   // nothing in the answer to mark: the set is not waited for
+  const got = await noticeSetWithin(ask, db, nowMs, NOTICE_PORTAL_WAIT_MS);
+  if (!got.ok) return { ...out, dnOk: false };
+  return apply(out, rows => markedCopy(rows, got.set));
+}
 export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
   const h = FN[fn];
   if (!h) throw badRequest('Unknown portal function: ' + fn);
@@ -11818,7 +11854,8 @@ export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
      invites the conclusion that what is missing did not happen. Reads pass straight through --
      see api/_lib/audit.js for why only the writes are recorded, and why the arguments are
      reduced to a few identifying fields rather than stored whole. */
-  const run = () => audited(db, u, fn, args || {}, () => h(db, u, args || {}, nowMs));
+  const dnAsk = NOTICE_MARKED[fn] ? noticeRefsAsk(db, nowMs) : null;       // the demand-notice mark (Part 173): started beside the screen's own reads
+  const run = async () => withNoticeMarks_(db, fn, await audited(db, u, fn, args || {}, () => h(db, u, args || {}, nowMs)), dnAsk, nowMs);
   if (!HOLDER_FNS.has(fn) || !(u && (u.tabs || []).includes('settings'))) return run();
   /* WHO HOLDS WHAT IS RECORDED AROUND EVERY SAVE THAT CAN CHANGE IT -- and only changes are
      written (see holders.js). Before: so the holder this save is about to replace is on the record,
