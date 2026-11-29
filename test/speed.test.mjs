@@ -623,6 +623,13 @@ const BUDGETS = [
   ['Promise to Pay (report)', 'promises',       {}, ADMIN, 16, 100000, 16, 100000],
   ['Follow-up report (big)',  'followupReport', {}, ADMIN, 14,  85000, 14,  85000],
   ['Credit book',             'credit',         {}, ADMIN, 16,  80000, 16,  80000],
+  /* THE WRITE-OFF TAB (29 Nov 2026, handbook Part 175), new rows, nothing raised. The list is the latest current deck for the viewer's teams, narrowed to the nineteen
+     columns it draws (api/_lib/writeoff.js): ONE trip for the latest day, one for the day's rows (this fixture's 500 current rows of the latest day; a real book's day is
+     about ten thousand, and an unscoped read of it is the Defaulters tabs' own), one for the cases, the door's own read of the teams, and one for the papers' names for every
+     sixty cases (none here: no case, no look). Measured 4 trips and 500 rows on this fixture. The card opened from any defaulter card for a holder of the tab is the latest
+     day, the customer's rows of it and the customer's case: measured 3 trips and a handful of rows. A portal screen: nothing on /api/upload or /api/call. */
+  ['Write-off list',          'writeoffList',   {}, ADMIN,  4,    600,  4,   600],
+  ['Write-off card',          'writeoffCase',   { ref: 'R1' }, ADMIN,  3,   50,  3,    50],
 ];
 
 /* Both worlds, every screen. `rpc: undefined` is a database where the migration has not been

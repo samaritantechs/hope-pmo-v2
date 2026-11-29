@@ -290,4 +290,5 @@ export const TAB_KEYS = {
   perf: { sw: ["bora", "mshindi", "washindi", "rekodi", "dhaifu"], en: ["best", "top", "record", "records", "ranking", "rank", "winner"] },
   audit: { sw: ["kumbukumbu", "alibadilisha", "mabadiliko", "historia"], en: ["audit", "log", "changed", "changes", "history"] },
   hopeai: { sw: ["gumzo", "mazungumzo", "maswali"], en: ["claudian", "chats", "chat", "questions", "asked"] },
+  writeoff: { sw: ["kufuta", "futa", "kifo", "ulemavu", "mahakamani", "filisika", "hajulikani", "broker"], en: ["writeoff", "death", "disability", "bankruptcy", "disappeared"] },
 };
