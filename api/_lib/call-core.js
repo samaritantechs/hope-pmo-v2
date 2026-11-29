@@ -2331,7 +2331,8 @@ export function callTotals(roll) {
    `pfCalls`  the portfolio NUMBERS SPOKEN TO: per day, per officer and team, a number counts once however often it was rung ("calling 1x5 = 1
               call") and only when one of its dials was a conversation (outcomeOf: longer than the minimum seconds, the system's ONE definition,
               the one that ticks a customer "Amepigiwa leo") and the number is a portfolio number (a customer's, a guarantor's, or one recorded
-              under "Ana namba nyingine" -- what the sync stamps as `portfolio`). A call to a manager adds nothing.
+              under "Ana namba nyingine" -- what the sync stamps as `portfolio`). A call to a number the phone could not tie to one of those adds
+              nothing; a manager's number counts only if the phone DID tie it to one (db/RUN-ME-093 lists such calls).
    `pfDials`  every dial to a portfolio number, answered or not, short or repeated: "unsuccessful, low duration or double call count per same no
               but count all", portfolio numbers only.
 

@@ -15907,8 +15907,8 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
      The Presentation's HOPE Calls slide reads this list from the top (the busiest) to the bottom (the least active) and marks the
      two ends, so the order of the list IS the slide's ranking: nothing else sorts it. `pfCalls` is the number of PORTFOLIO numbers
      (a customer's, a guarantor's, one recorded under "Ana namba nyingine") the officer spoke to for longer than the minimum seconds,
-     each counted once a day: a call to a manager, or to a number that is no customer's, adds nothing, and nor does a number that
-     rang out. Portfolio talk time settles a tie in calls, the portfolio dials settle a tie in both (the officer who rang portfolio
+     each counted once a day: a call to a number the phone could not tie to one of those adds nothing (a manager's number counts only if the
+     phone DID tie it to one: db/RUN-ME-093 lists such calls), and nor does a number that rang out. Portfolio talk time settles a tie in calls, the portfolio dials settle a tie in both (the officer who rang portfolio
      numbers and was not answered comes after the one who spoke and before the one who rang nobody), and a tie in all three keeps the
      order the officers first appear in, as ties always did.
      WHERE THE DATABASE IS NOT YET db/RUN-ME-092 (pfKnown false) the two figures are not known, so the rank is the 25 Nov one (portfolio
