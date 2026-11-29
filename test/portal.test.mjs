@@ -15862,3 +15862,136 @@ test('the workbooks\' leaders are loaded once, by the first admin who opens the 
   const miss = await portalApi(fakeDb(annualTables(), { missingTables: ['team_holders'], rpc: { ...SNAPSHOT_TOTALS_RPC, ...UPLOAD_STATUS_RPC } }), ADMIN, 'annual', { year: 2026 }, NOW);
   assert.equal(miss.holders.ok, false); assert.ok(miss.notes.some(n => /RUN-ME-050/.test(n)));
 });
+
+/* =====================================================================================
+   THE DEMAND-NOTICE MARK ON THE PORTAL'S DEFAULTER SCREENS (handbook Part 173)
+
+     "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside" -- the owner, 29 Nov 2026
+
+   A row of a list of customers IN DEFAULT carries `dn: 1` when its REF has a notice, added at the one door after the screen's own answer, to a COPY; the set is the one
+   the phone's lists use (api/_lib/notice-marks.js). The screens named are the Defaulters Followup, the Expected Defaulters, the Promise to Pay, the Defaulter Assignment, a
+   leader's Exp.Def card (its customers and each day tab's) and the Legal tab's pick list; no other screen carries it. The set itself is held by test/notice-marks.test.mjs and the
+   phone by test/notice-marks-phone.test.mjs.
+   ===================================================================================== */
+function noticeBook_(extra) {
+  const t = tables();
+  t.demand_notices.push({ id: 'n2', ref: ' 555 ', team: 'KONGOWE', full_name: 'C555', notice_date: YEST, total_demand: 700, issued_by: 'LEGAL', created_at: YEST + 'T05:00:00Z' });
+  if (extra) extra(t);
+  const db = fakeDb(t);
+  const reads = { n: 0 };
+  const real = db.from.bind(db);
+  db.mode = { fail: false, delay: 0 };
+  db.from = name => {
+    const q = real(name);
+    if (name === 'demand_notices') {
+      reads.n++;
+      if (db.mode.fail) q.rejectWith = { code: '57014', message: 'canceling statement due to statement timeout' };
+      if (db.mode.delay) { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, db.mode.delay)).then(() => then(res, rej)); }
+    }
+    return q;
+  };
+  return { db, reads, t };
+}
+const dnOf_ = rows => Object.fromEntries(rows.map(r => [r.ref, r.dn === 1]));
+
+test('THE MARK: the five list screens mark the customers whose REF has a notice (a REF stored with blanks too), and only those', async () => {
+  const { db } = noticeBook_();
+  const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  assert.deepEqual(dnOf_(fu.rows), { '555': true, '999': true });
+  const ex = await portalApi(db, ADMIN, 'expectedDefaulters', {}, NOW);
+  const exDn = dnOf_(ex.rows);
+  assert.equal(exDn['555'], true);
+  assert.equal(exDn['999'], true);
+  assert.equal(exDn['111'], false, 'no notice, no mark');
+  const as = await portalApi(db, ADMIN, 'assignments', {}, NOW);
+  assert.deepEqual(dnOf_(as.rows), { '111': false, '555': true, '999': true });
+  const pr = await portalApi(db, ADMIN, 'promises', {}, NOW);
+  assert.ok(pr.rows.length >= 1, 'the fixture has a promise (555\'s)');
+  assert.ok(pr.rows.filter(r => r.ref === '555').every(r => r.dn === 1));
+  const lf = await portalApi(db, ADMIN, 'legalFind', { q: '555' }, NOW);
+  assert.ok(lf.rows.find(r => r.ref === '555').dn === 1, 'the Legal pick list shows who has been served already');
+  for (const d of [fu, ex, as, pr, lf]) assert.equal(d.dnOk, undefined, 'nothing to say: the set was had');
+});
+
+test('THE MARK IS SCOPED BY THE ROWS THE PERSON ALREADY HAS: a GMO of KONGOWE is told nothing about MBAGALA\'s customer or its notice', async () => {
+  const { db } = noticeBook_();
+  const fu = await portalApi(db, GMO, 'followup', {}, NOW);
+  assert.deepEqual(fu.rows.map(r => r.ref), ['555']);
+  assert.equal(fu.rows[0].dn, 1);
+  assert.ok(!JSON.stringify(fu).includes('999') && !JSON.stringify(fu).includes('C999'), 'the other team\'s REF and name are nowhere in the answer');
+  const ex = await portalApi(db, GMO, 'expectedDefaulters', {}, NOW);
+  assert.ok(!ex.rows.some(r => r.ref === '999'));
+});
+
+test('THE EXP.DEF CARD marks the leader\'s customers and every day tab\'s too', async () => {
+  const { db } = noticeBook_(t => {
+    t.teams[0] = { ...t.teams[0], bike: 'BIKE BEE' };
+    t.settings.push({ key: 'ASSIGN_ACTIVE', value: 'BIKE,MANAGER,GMO' }, { key: 'ASSIGN_BUCKET_DAYS', value: '2' });
+    const WK = [['MON', '2026-07-20'], ['TUE', '2026-07-21'], ['WED', '2026-07-22'], ['THU', '2026-07-23'], ['FRI', '2026-07-24']];
+    t.defaulter_snapshots = WK.flatMap(([wd, date]) => ['A1', 'A2'].flatMap(ref => [
+      { ref, full_name: 'C ' + ref, team: 'KONGOWE', arrears: 1000, status: 'Defaulter', days_elapsed: 1, disb_date: date, snapshot_type: 'initial', weekday: wd, snapshot_date: date, upload_batch: 'bi' + date, created_at: date + 'T04:00:00Z' },
+      { ref, full_name: 'C ' + ref, team: 'KONGOWE', arrears: 1000, status: 'Defaulter', days_elapsed: 1, disb_date: date, snapshot_type: 'current', weekday: wd, snapshot_date: date, upload_batch: 'bc' + date, created_at: date + 'T18:00:00Z' }]));
+    t.demand_notices.push({ id: 'nA1', ref: 'A1', team: 'KONGOWE', full_name: 'C A1', notice_date: '2026-07-01' });
+  });
+  const card = await portalApi(db, ADMIN, 'expdfLeader', { role: 'BIKE', leader: 'BIKE BEE', period: 'week' }, NOW);
+  assert.ok(card.rows.length >= 2, 'both customers are on the card');
+  assert.deepEqual(dnOf_(card.rows), { A1: true, A2: false });
+  const tabs = card.dayTabs.filter(x => x.rows.length);
+  assert.ok(tabs.length >= 1, 'the week has day tabs with customers');
+  for (const tab of tabs) assert.deepEqual(dnOf_(tab.rows), { A1: true, A2: false }, 'day tab ' + tab.date);
+  const day = await portalApi(db, ADMIN, 'expdfLeader', { role: 'BIKE', leader: 'BIKE BEE' }, NOW);
+  assert.equal(dnOf_(day.rows).A1, true, 'and the daily card');
+});
+
+test('NO OTHER SCREEN CARRIES THE MARK: complaints, restructures, the Expected sheet, Find customer and the notices tab\'s own rows are as they were', async () => {
+  const { db } = noticeBook_();
+  let answered = 0;
+  for (const [fn, args] of [['complaints', {}], ['restructures', {}], ['expectedDay', { weekday: 'FRI', type: 'today' }], ['findCustomer', { q: '555' }], ['demandNotices', {}], ['received', {}]]) {
+    let d; try { d = await portalApi(db, ADMIN, fn, args, NOW); } catch (e) { continue; }          // a screen this fixture cannot answer is not one that marks
+    answered++;
+    assert.ok(!/"dn":1/.test(JSON.stringify(d)), fn + ' carries no mark');
+    assert.equal(d.dnOk, undefined, fn + ' says nothing of it');
+  }
+  assert.ok(answered >= 4, 'the fixture answered enough screens for the check to mean something: ' + answered);
+});
+
+test('A SCREEN THAT IS NOT A LIST OF DEFAULTERS NEVER STARTS THE NOTICE READ', async () => {
+  const { db, reads } = noticeBook_();
+  for (const [fn, args] of [['complaints', {}], ['restructures', {}], ['findCustomer', { q: '555' }], ['expectedDay', { weekday: 'FRI', type: 'today' }]]) await portalApi(db, ADMIN, fn, args, NOW);
+  assert.equal(reads.n, 0, 'four screens that are not lists of customers in default: the notice table was not asked');
+});
+
+test('ONE READ FOR EVERY SCREEN: five marked screens in a row ask the notice table once', async () => {
+  const { db, reads } = noticeBook_();
+  for (const [fn, args] of [['followup', {}], ['expectedDefaulters', {}], ['assignments', {}], ['promises', {}], ['legalFind', { q: '555' }], ['followup', {}]]) await portalApi(db, ADMIN, fn, args, NOW);
+  assert.equal(reads.n, 1, 'one read of demand_notices for six calls: ' + reads.n);
+});
+
+test('A SCREEN THAT CANNOT HAVE THE SET goes out as it was, says dnOk false, and is never failed; an answer with nothing to mark says nothing and does not wait', async () => {
+  const { db } = noticeBook_();
+  db.mode.fail = true;
+  const w = console.warn; console.warn = () => {};
+  let fu; try { fu = await portalApi(db, ADMIN, 'followup', {}, NOW); } finally { console.warn = w; }
+  assert.equal(fu.dnOk, false);
+  assert.deepEqual(fu.rows.map(r => r.ref).sort(), ['555', '999'], 'the same rows');
+  assert.ok(fu.rows.every(r => r.dn === undefined));
+  const { db: db2 } = noticeBook_(t => { t.followup_status = []; });
+  db2.mode.fail = true;
+  const empty = await portalApi(db2, ADMIN, 'followup', {}, NOW);
+  assert.equal(empty.rows.length, 0);
+  assert.equal(empty.dnOk, undefined, 'nothing to mark: nothing to say');
+});
+
+test('THE MARK IS ADDED TO A COPY: what the screen\'s own function returned is never written to, and a second person is handed rows worked out for them', async () => {
+  const { db } = noticeBook_();
+  const a = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  const b = await portalApi(db, GMO, 'followup', {}, NOW);
+  assert.notEqual(a.rows, b.rows);
+  assert.equal(a.rows.length, 2);
+  assert.equal(b.rows.length, 1);
+  const src = (await readFile(new URL('../api/_lib/notice-marks.js', import.meta.url), 'utf8'));
+  assert.match(src, /\{ \.\.\.r, dn: 1 \}/, 'markedCopy copies a marked row');
+  const core = (await readFile(new URL('../api/_lib/portal-core.js', import.meta.url), 'utf8'));
+  const door = core.slice(core.indexOf('async function withNoticeMarks_'), core.indexOf('export async function portalApi'));
+  assert.ok(door.includes('markedCopy(rows, got.set)') && !door.includes('markInPlace'), 'the door marks a copy, never in place');
+});

@@ -397,7 +397,12 @@ const BUDGETS = [
      it is no longer asked by any screen. EVERY Exp.Def budget below drops by that one trip (the report
      by day, week and month, the card behind a name), the phone's daily summary by one, and the phone's
      own Exp.Def list gets the budget it never had. */
-  ['Expected defaulters',     'expectedDefaulters',  {}, ADMIN,  7,  1100,  7, 1100],
+  /* 7 -> 8 trips (2026-11-29, handbook Part 173): the demand-notice mark. "A ref no in defaults and has a demand notice, always have it labelled with a small
+     cycle and a small letter d inside" -- the list is a list of defaulters, so its rows are marked from the ONE set of REFs that have a notice (api/_lib/notice-marks.js:
+     one column of one table, ~1,500 rows, read once for the whole process and kept five minutes, shared with the phone and every other screen that marks). A COLD
+     process pays it, started at the same moment as the screen's own reads; a warm one pays nothing (the notice-marks test counts that). Could the database do it
+     instead? It does: the set is the database's own column, asked for by one small read; marking each row is a lookup in memory. Nothing on /api/upload or /api/call. */
+  ['Expected defaulters',     'expectedDefaulters',  {}, ADMIN,  8,  1100,  8, 1100],
   /* 10 -> 14 trips and 1,500 -> 2,000 rows (2026-11-02): every board row now carries the week's
      calls, talk and comments ("Add columns of No of calls + duration ... and no of comments"),
      by the card's own rule, for the whole report in FOUR reads whatever its size: the HOPE
@@ -758,7 +763,11 @@ const PHONE = [
      Not showing arreas"). 13 trips cold: the 12 above and that read; it goes out while the loans read is still on its way.
      A search that finds nobody of the register (the row above) does not make it. Rule 1, counted and written down in
      call-core.js beside find. */
-  ['Calls: find a customer the register names', 'api_callFind', ['DEV1', 'C19'], 13, 30000],
+  /* 13 -> 14 (2026-11-29, handbook Part 173): when the search finds a customer the REGISTER names, the demand-notice mark is read beside the register's own read
+     (the one set of REFs that have a notice, kept five minutes for the whole process and shared by every handset and every list: notice-marks.js). Cold, it is one more
+     trip; warm, none. A search that finds nobody of the register (the row above) does not start it. It is awaited for at most 300 ms and a search that cannot have it goes
+     out unmarked and says so. Rule 1, counted and written down in call-core.js beside find. */
+  ['Calls: find a customer the register names', 'api_callFind', ['DEV1', 'C19'], 14, 30000],
   /* The phone's search index. It used to read EVERY comment ever written to find the few
      hundred carrying a replacement phone number -- the portal's copy of this was fixed weeks
      ago and the phone's was not, which is why the app felt slower than the portal on the same
@@ -807,8 +816,12 @@ const PHONE = [
   /* THE PHONE'S OWN EXP.DEF LIST, WHICH NEVER HAD A BUDGET (noted in #697, and left). Measured 11 trips and 107 rows on this book:
      the device and its scope, the day's called numbers, then the list itself -- two one-row reads that say which files the day has,
      the teams, the rotation's settings and the day's own two files (expdfCore). It was 12 with the all-time lookup. A ceiling. */
-  ['Calls: Exp.Def list', 'api_callList', ['DEV1', 'expdf'], 11, 200],
-  ['Calls: Exp.Def list (team)', 'api_callList', ['DEV1', 'expdf', 'team'], 11, 200],
+  /* 11 -> 12 (2026-11-29, handbook Part 173): the demand-notice mark. The Exp.Def list is a list of defaulters, so it is marked from the ONE set of REFs that have a notice
+     (notice-marks.js): read once for the whole process, kept five minutes, shared by every handset and every list, started beside the rotation's own reads and awaited for at
+     most 300 ms. Cold it is one more trip; warm, none (the notice-marks and call tests count that). Leo and Kesho for everybody but a collection officer never start it and
+     cost what they cost. Rule 1, counted and written down in call-core.js beside list. */
+  ['Calls: Exp.Def list', 'api_callList', ['DEV1', 'expdf'], 12, 200],
+  ['Calls: Exp.Def list (team)', 'api_callList', ['DEV1', 'expdf', 'team'], 12, 200],
   ['Calls: the bell',    'api_callNotifications', ['DEV1'], 6,    200],
   /* THE OFFICER'S POSITION (db/RUN-ME-2026-10-17-call-locations.sql): its OWN request, sent by the page
      at most every five minutes while the app is on screen -- never inside sync, boot or a list.

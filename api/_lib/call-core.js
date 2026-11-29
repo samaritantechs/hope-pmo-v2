@@ -19,6 +19,8 @@ import { commentsOf, withDocketKey } from './history.js';
    constant, because it is typed by a person. Asking the same question the PMO board asks is
    what stops the two screens disagreeing about who is a collection officer. */
 import { isPmoRole, hasCollectionWord, PMO_ROLE_KEY, PMO_ROLE_DEFAULT } from './pmo.js';
+/* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, read once for the whole process and kept five minutes -- see notice-marks.js. */
+import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } from './notice-marks.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
     endpoints, same shapes, so call.html works against either system. Differences are all
@@ -1102,7 +1104,34 @@ export async function scopeFor(db, user) {
   return out;
 }
 
-async function list(db, [dev, which, which2], nowMs) {
+/* THE DEMAND-NOTICE MARK ON THE PHONE'S LISTS -- 29 Nov 2026 (handbook Part 173).
+
+     "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside ...
+      but here scuch customer cards carry a d" -- the owner
+
+   Which rows can carry it: the DEFAULTERS (the Def list, the Exp.Def list, and the near-wins that ride on a collection officer's Leo and
+   Kesho, which are defaulters and say so with `sc`). The Expected rows are customers due to pay, not customers in default, and are not marked.
+
+   WHAT IT COSTS THE PATH THAT NEVER SLOWS DOWN (CLAUDE.md section 1), counted: NO read on a warm process. The set of REFs that have a notice is
+   ONE small read for the whole process, kept five minutes and shared by every handset (notice-marks.js). It is STARTED only where the list can carry a
+   mark -- at the top of the Def and the Exp.Def branches and beside the near-wins' own read on a collection officer's Leo and Kesho -- so a cold process pays
+   it BESIDE the list's own reads and not after them, and a list that can carry no mark (Leo and Kesho for everybody else) never starts it and costs what it
+   always cost. It is AWAITED at the end for at most NOTICE_PHONE_WAIT_MS. If the set cannot be had in time, the list goes out exactly as it was and says
+   `dnOk: false` (the phone puts one short piece in the line above the list): never a failed or a late list, and never a silence that reads as "no
+   notices". The read the list started goes on into the cache for the next one. */
+async function list(db, args, nowMs) {
+  const dn = { ask: null, start() { return this.ask || (this.ask = noticeRefsAsk(db, nowMs)); } };
+  const out = await listRows_(db, args, nowMs, dn);
+  if (!out || out.ok !== true || !Array.isArray(out.rows)) return out;
+  const which = args && args[1];
+  const defaulters = out.rows.filter(r => which === 'defaulters' || which === 'expdf' || (r && r.sc));
+  if (!defaulters.length) return out;
+  const got = await noticeSetWithin(dn.start(), db, nowMs, NOTICE_PHONE_WAIT_MS);
+  if (!got.ok) return { ...out, dnOk: false };
+  markInPlace(defaulters, got.set);
+  return out;
+}
+async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { return null; } }) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   const base = await scopedUser(db, cu, nowMs);
@@ -1118,6 +1147,7 @@ async function list(db, [dev, which, which2], nowMs) {
     // handset. Their assignment lived only in the portal before, so the three people who
     // actually work it could not see it -- the rotation existed on paper and the follow-up
     // did not happen.
+    dn.start();                                    // the demand-notice mark (Part 173): read beside the rotation's own reads
     const d = await expdfMine(db, user, { scope: which2 === 'team' ? 'team' : 'auto' }, nowMs);
     return { ok: true, rows: d.rows.map(r => ({
       ref: r.ref, name: r.full_name, contact: r.contact,
@@ -1150,6 +1180,7 @@ async function list(db, [dev, which, which2], nowMs) {
     // normTeam on every path that writes them, and pseudoUser uppercases the officer's, so
     // this matches exactly what the JS filter below would have kept -- it just no longer
     // downloads the other thirty-nine teams first.
+    dn.start();                                    // the demand-notice mark (Part 173): read beside the register's own read
     const fu = await fetchAll(() => {
       let q = db.from('followup_status').select(
         'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, team, updated_at');
@@ -1270,6 +1301,7 @@ async function list(db, [dev, which, which2], nowMs) {
        biggest near-win is on top of the section. Each row is marked `sc` and keeps its
        Defaulter chip, so it cannot be mistaken for a customer due today. */
     if ((kind === 'EXPECTED' || kind === 'COLLECTION') && (which === 'today' || which === 'tomorrow')) {
+      dn.start();                                  // the near-wins ARE defaulters: the demand-notice mark (Part 173) is read beside their own read
       const fu = await fetchAll(() => {
         let q = db.from('followup_status').select(
           'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, team');
@@ -3308,6 +3340,7 @@ async function find(db, [dev, q], nowMs) {
      RULE 1, COUNTED (test/speed.test.mjs raises the search's ceiling by this one trip, with the reason):
      an officer-initiated request after a pause in typing, never on sync, boot or a list. */
   const defRows = rows.filter(r => r.src === 'DEF');
+  const ask = defRows.length ? noticeRefsAsk(db, nowMs) : null;     // the demand-notice mark (Part 173): read beside the register's own read, only when the search found a defaulter's record
   const [loansRes, regRes] = await Promise.all([
     loansP.p,
     defRows.length
@@ -3345,7 +3378,15 @@ async function find(db, [dev, q], nowMs) {
       note: (STAGE_SEG[stage] || 'Mkopo') + ' · ' + stage.replace(/_/g, ' ') + (amt ? ' · TZS ' + Math.round(amt).toLocaleString('en-US') : '') + (when ? ' · ' + when : ''),
       _seg: STAGE_SEG[stage] || 'Mkopo', src: 'LOAN', stage });
   }
-  return { ok: true, rows, loansReady: !(loansRes && loansRes.error) };
+  /* THE DEMAND-NOTICE MARK (Part 173): on the customers the register says OWE (a row of the Def list, field for field); a customer who left the file, an
+     Expected customer and a loan not yet started are not in default and carry none. The set is the one every list shares; waited for a moment at most. */
+  const owing = rows.filter(r => r.src === 'DEF' && !r.noBook);
+  let dnOk = true;
+  if (owing.length) {
+    const got = await noticeSetWithin(ask, db, nowMs, NOTICE_PHONE_WAIT_MS);
+    if (got.ok) markInPlace(owing, got.set); else dnOk = false;
+  }
+  return { ok: true, rows, loansReady: !(loansRes && loansRes.error), ...(dnOk ? {} : { dnOk: false }) };
 }
 
 const HANDLERS = {
