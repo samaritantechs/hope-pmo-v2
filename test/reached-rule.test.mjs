@@ -296,7 +296,8 @@ test('the pages print a dash or a blank for a reached figure that is not known, 
   assert.match(REPORTS, /CONNECTED was spoken on, NO ANSWER only rang or ended at once/, 'the outcome board says what its two words mean');
   // the Presentation
   assert.match(PRESENT, /\(b\.callsReachNote \? ' · Reached % inasubiri \/ waits for db\/RUN-ME-088'\n\s+: b\.callsReachMin != null \? ' · Reached = waliongea zaidi ya sek ' \+ b\.callsReachMin \+ ' \/ spoken to for over ' \+ b\.callsReachMin \+ ' s' : ''\)/);
-  assert.match(PRESENT, /col\('connectPct','Reached %','pct'\)/);
+  // the HOPE Calls slide's Reached % is the portfolio one since 29 Nov (Part 172): null, so blank, until db/RUN-ME-092, with the title naming that file
+  assert.match(PRESENT, /col\('pfPct','Reached %','pct'\)/);
   assert.match(APP, /function cellText\(r, c\)\{\n  var v = r\[c\.key\];\n  if \(c\.get\) v = c\.get\(r\);\n  if \(v==null \|\| v===''\) return '';/, 'a null cell is printed as nothing, on every table');
   // the phone
   assert.match(CALL, /\(t\.connected == null \? '\\u2014'\n\s+: money\(t\.connected\) \+ \(t\.calls \? ' <span style="color:var\(--soft\);font-size:12px">' \+ pct\(t\.connected \/ t\.calls\) \+ '<\/span>' : ''\)\)/);
@@ -373,7 +374,8 @@ test('RUN-ME-088 says what was wrong, what it does, what it costs, the undo and 
   const mock = read('test/snapshot-totals-rpc.mjs');
   assert.match(mock, /: \(min == null \|\| dur > min\) \? 'CONNECTED' : 'NO ANSWER';/, 'the report\'s stand-in is the SQL\'s transcription');
   assert.match(mock, /outcome: min == null \? null : 'MIN:' \+ min,/);
-  assert.match(mock, /return \{ w: boardRowsFromLogs\(rows, a\.p_from, a\.p_to, min\), t: boardRowsFromLogs\(rows, a\.p_day, a\.p_day, min\), min \};/);
+  assert.match(mock, /return \{ w: withoutPf_\(boardRowsFromLogs\(rows, a\.p_from, a\.p_to, min\)\), t: withoutPf_\(boardRowsFromLogs\(rows, a\.p_day, a\.p_day, min\)\), min \};/, 'the stand-in of RUN-ME-088 as it left the function: no portfolio figures');
+  assert.match(mock, /return \{ w: boardRowsFromLogs\(rows, a\.p_from, a\.p_to, min\), t: boardRowsFromLogs\(rows, a\.p_day, a\.p_day, min\), min, pf: true \};/, 'and as it stands since RUN-ME-092');
   const check = read('tools/db-checks/reached-rule.mjs');
   assert.match(check, /db\/RUN-ME-088-reached-is-a-conversation\.sql/);
   assert.match(check, /const \{ boardRowsFromLogs, callRollupRows, callMinSecsOf, reachOf_, reachMark, NO_ANSWER \} = await import\('\.\.\/\.\.\/api\/_lib\/call-core\.js'\);/, 'the yardstick is the production definition, imported');
@@ -381,7 +383,7 @@ test('RUN-ME-088 says what was wrong, what it does, what it costs, the undo and 
   const m = check.match(/const BREAKS = \[([\s\S]*?)\n\];/);
   assert.ok(m && (m[1].match(/^  \[/gm) || []).length >= 21, 'deliberate breaks of the file: ' + (m ? (m[1].match(/^  \[/gm) || []).length : 0));
   // the older check of RUN-ME-078 still holds its own file: its yardstick is the rule with no minimum, which is the rule as it was
-  assert.match(read('tools/db-checks/call-board-rollup.mjs'), /boardRowsFromLogs\(rows, from, to, -Infinity\), t: boardRowsFromLogs\(rows, day, day, -Infinity\)/);
+  assert.match(read('tools/db-checks/call-board-rollup.mjs'), /strip\(boardRowsFromLogs\(rows, from, to, -Infinity\)\), t: strip\(boardRowsFromLogs\(rows, day, day, -Infinity\)\)/);
 });
 
 test('the handbook and CHAT.md record the reached rule, the file and what is not done', () => {

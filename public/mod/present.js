@@ -650,16 +650,18 @@ function presSlides(){
        their green mark; the least active -- the bottom six, and anybody with no portfolio talk
        at all however long the list -- are marked red. The S/N still reads as one ranking, top
        to bottom.
-       RANKED BY PORTFOLIO TALK TIME, NOT BY CALLS -- "Sort busiest and least active officers
-       slide by portifolio talk time brother not calls" (the owner, 25 Nov 2026; handbook Part
-       164, addendum 7). The order is the server's (callBoard's one sort in portal-core.js:
-       portfolio talk time, calls only where that ties), so it is read down here and never
-       sorted again: a second sort is a second answer to who is busiest. The nil mark follows
-       the key: an officer with no portfolio talk is red, numbers rung or not (somebody who
-       dialled all day and never spoke to a portfolio customer is the quietest on this slide),
-       and since the list is in that order they are always its tail. */
+       RANKED BY CALLS -- THE PORTFOLIO NUMBERS SPOKEN TO -- "Calls count should count of portfolio calls with 5sec+ ONLY! (and distinctive per
+       no of customers, calling 1x5 = 1 call). Now from then we sort busiest and least active by calls." (the owner, 29 Nov 2026; handbook
+       Part 172), which takes the rank of 25 Nov (portfolio talk time first) back to calls, on the new definition of a call. The order is the
+       server's (callBoard's one sort in portal-core.js: calls, then portfolio talk time, then portfolio dials), so it is read down here and
+       never sorted again: a second sort is a second answer to who is busiest. The nil mark follows the key: an officer who spoke to no
+       portfolio number today is red, numbers rung or not (somebody who dialled all day and reached nobody is the quietest on this slide),
+       and since the list is in that order they are always its tail. WHERE THE DATABASE IS NOT YET db/RUN-ME-092 (b.callsPfNote) the
+       figures are not known: the server ranks by portfolio talk time as before, the mark follows the talk time, and the Calls and Dials
+       cells are blank (never the old figures under the new names) with the title naming the file. */
+    var pfOn = !b.callsPfNote;
     var callRows = callPool.map(function(x, i){
-      var least = i >= callPool.length - 6 || !(Number(x.duration) || 0);
+      var least = i >= callPool.length - 6 || !(Number(pfOn ? x.pfCalls : x.duration) || 0);
       return { ...x, end: (i < 6 && !least) ? 'Busiest' : least ? 'Least active' : '' }; });
     /* "the least active should just change just the left 'least active' but continue flowing
        high to low no of calls in that sense the s/n makes sence" -- the worst list arrives
@@ -668,22 +670,33 @@ function presSlides(){
        people (picked from the worst end); .reverse() only prints them high-to-low, so the
        whole 12-row slide descends continuously from busiest to quietest and the S/N reads as
        one ranking. The 'Least active' label in the left column is what marks the second half.
-       (Since 25 Nov the figure that descends all the way down is the PORTFOLIO TALK column, the
-       one the rank is made of; the Calls beside it no longer has to.) */
-    /* Under the call counting rule (call-core.js): Calls are numbers rung, once per day; the
-       dials sit beside them so a redialler is visible; talk time is portfolio talk time. */
+       (Since 29 Nov the figure that descends all the way down is the CALLS column again, the one the rank is made of.) */
+    /* THE FIVE FIGURES OF THE SLIDE, EACH ON PORTFOLIO NUMBERS ONLY (29 Nov 2026, handbook Part 172):
+         Calls         the portfolio numbers SPOKEN TO for longer than the minimum seconds, a number once a day however often it was rung
+         Dials         every dial to a portfolio number, answered or not, short or repeated
+         Portfolio talk  the talk time on those numbers (call-core.js callTotals: a call to a manager or to any number the phone could
+                       not tie to a customer, a guarantor or a recorded other number is not portfolio and adds nothing)
+         Portfolio     the portfolio numbers rung today (the divisor of Reached %)
+         Reached %     Calls out of Portfolio: the portfolio numbers spoken to out of the portfolio numbers rung
+       The other figures of the same rows (calls and dials of every kind, Reached % of every kind) stay on the Legal calls slide, Ripoti,
+       the Calls tab and the phone, which never read these two columns. All five are the server's: nothing is worked out here but the
+       total row's percentage, from the totals of its two parts (PCT_FROM.pfPct). */
+    var rmin = b.callsReachMin != null ? b.callsReachMin : null;
     slides.push({ id:'calls', kind:'table',
-      title:'HOPE Calls — busiest first by time talking to customers (muda wa maongezi na wateja, si idadi ya simu / not by calls made)'
-        + (unitOnly ? ' · Expected · Collection · Recovery' : ' · vitengo havijawekwa / units not set')
-        /* REACHED % = the numbers really spoken to (a call longer than the minimum seconds) out of the numbers rung, not every
-           number dialled. The server says which minimum it counted by (callsReachMin); where the database is still behind the rule
-           it sends no figure at all (the cells are blank) and the slide says which file to run. */
-        + (b.callsReachNote ? ' · Reached % inasubiri / waits for db/RUN-ME-088'
-          : b.callsReachMin != null ? ' · Reached = waliongea zaidi ya sek ' + b.callsReachMin + ' / spoken to for over ' + b.callsReachMin + ' s' : ''),
+      title: (pfOn
+          ? 'HOPE Calls — busiest first by calls: portfolio numbers spoken to' + (rmin != null ? ' for over ' + rmin + ' s' : '') + ', once each, today (namba za portfolio zilizoongewa' + (rmin != null ? ' zaidi ya sek ' + rmin : '') + ', mara moja kila moja, leo)'
+          : 'HOPE Calls — busiest first by time talking to customers (muda wa maongezi na wateja / portfolio talk) · Calls na Dials za portfolio zinasubiri / wait for db/RUN-ME-092')
+        + (unitOnly ? ' · Expected · Collection · Recovery' : ' · vitengo havijawekwa / units not set'),
+      caption: '<div>Calls = namba za portfolio (mteja, mdhamini, namba nyingine) zilizoongewa' + (rmin != null ? ' zaidi ya sek ' + rmin : '') + ', mara moja kila moja / portfolio numbers (customer, guarantor, other number) spoken to' + (rmin != null ? ' for over ' + rmin + ' s' : '') + ', once each'
+        + ' · Dials = kila mara iliyopigwa kwa namba za portfolio / every dial to a portfolio number'
+        + ' · Portfolio talk = muda wa maongezi hayo / the talk time on them'
+        + ' · Portfolio = namba za portfolio zilizopigwa / portfolio numbers rung'
+        + ' · Reached % = Calls ÷ Portfolio. Zinahesabiwa namba za mteja, mdhamini au namba nyingine iliyorekodiwa tu / only a customer\'s, a guarantor\'s or a recorded other number counts.</div>'
+        + (pfOn ? '' : '<div>⚠ Calls, Dials na Reached % zinasubiri db/RUN-ME-092 / wait for db/RUN-ME-092: orodha inapangwa kwa muda wa maongezi / ranked by portfolio talk time until it is run</div>'),
       rows: callRows,
       cols:[{ key:'end', label:'', cls:function(r){ return r.end==='Busiest' ? 'good' : r.end==='Least active' ? 'bad' : ''; } },
-        col('agent','Officer'), col('unit','Unit'), col('team','Team'), col('calls','Calls','num'), col('dials','Dials','num'),
-        col('duration','Portfolio talk','dur'), col('portfolio','Portfolio','num'), col('connectPct','Reached %','pct')] });
+        col('agent','Officer'), col('unit','Unit'), col('team','Team'), col('pfCalls','Calls','num'), col('pfDials','Dials','num'),
+        col('duration','Portfolio talk','dur'), col('portfolio','Portfolio','num'), col('pfPct','Reached %','pct')] });
     // Sales % is against the weekly target times the teams held: both are on the slide to show it.
     slides.push({ id:'credit', kind:'table', title:'Credit analysts — this week · sales % ÷ (weekly target × teams held)', rows:b.creditWeek.slice(0,12),
       cols:[col('analyst','Analyst'), col('teams','Teams','num'), col('apps','Apps','num'), col('amount','Amount','money'),
@@ -900,6 +913,11 @@ function presFit_(){
     // one more measured pass takes back what that freed.
     var need2 = tbl.getBoundingClientRect().height;
     if (need2 < tAvail) tbl.style.fontSize = Math.min(base, Math.max(8, parseFloat(tbl.style.fontSize) * tAvail / need2 * 0.97)) + 'px';
+    /* The two passes can land a few pixels over (a row's borders and padding do not scale with the font, and the caption under the table is
+       measured as it is): found on 29 Nov by the HOPE Calls slide, twenty rows and a three-line caption on a 1280x720 screen, which scrolled by 3 pixels.
+       Take back what is left over, two per cent of the size at a time, never below 8 pixels. */
+    for (var g = 0; g < 6 && tbl.getBoundingClientRect().height > tAvail && parseFloat(tbl.style.fontSize) > 8; g++)
+      tbl.style.fontSize = Math.max(8, Math.floor(parseFloat(tbl.style.fontSize) * 0.98 * 10) / 10) + 'px';
     return;
   }
   /* THE DAY'S TWELVE FILL THE SCREEN (handbook Part 164): on a screen wider than a phone the grid is given the whole height under the

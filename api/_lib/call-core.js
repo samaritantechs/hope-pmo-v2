@@ -2320,6 +2320,33 @@ export function callTotals(roll) {
   }
   return t;
 }
+/* THE TWO FIGURES THE HOPE CALLS SLIDE IS MADE OF (29 Nov 2026, handbook Part 172):
+
+     "At presentation – PMO called a manager and the portifolio talktime minutes raised! Calls count should count of portfolio calls with 5sec+
+      ONLY! (and distinctive per no of customers, calling 1x5 = 1 call). Now from then we sort busiest and least active by calls. Portfolio
+      talk must be of customers 3 (customer no, guarantor no or "ana namba nyingine") ONLY! Dials should be total of portfolio dials ONLY!
+      (Here is were we could get unsuccessful, low duration or double call count per same no but count all as per 3 portifolio call types
+      criteria)"                                                                                            -- the owner, 29 Nov 2026
+
+   `pfCalls`  the portfolio NUMBERS SPOKEN TO: per day, per officer and team, a number counts once however often it was rung ("calling 1x5 = 1
+              call") and only when one of its dials was a conversation (outcomeOf: longer than the minimum seconds, the system's ONE definition,
+              the one that ticks a customer "Amepigiwa leo") and the number is a portfolio number (a customer's, a guarantor's, or one recorded
+              under "Ana namba nyingine" -- what the sync stamps as `portfolio`). A call to a manager adds nothing.
+   `pfDials`  every dial to a portfolio number, answered or not, short or repeated: "unsuccessful, low duration or double call count per same no
+              but count all", portfolio numbers only.
+
+   They ride BESIDE the figures callTotals has always made (dials of every kind, numbers rung of every kind, reached of every kind): nothing
+   those figures feed -- Ripoti, the Calls tab, the phone -- is redefined; only the call boards' two call slides read these. db/RUN-ME-092 is the
+   same counting in the database function, held to this one by tools/db-checks/call-board-portfolio.mjs. */
+export function callPortfolioFigures(roll) {
+  const t = { pfDials: 0, pfCalls: 0 };
+  for (const r of roll || []) {
+    if (!r.portfolio) continue;
+    if (r.kind === 'g') t.pfDials += num(r.calls);
+    else if (r.kind === 'd') t.pfCalls += num(r.uniq);
+  }
+  return t;
+}
 /** ONE WINDOW OF THE OFFICER BOARDS (the dashboard's and the Presentation's call boards), per officer
     NAME, from the call rows themselves -- the definition that db/RUN-ME-078's call_board_rollup is held
     equal to by tools/db-checks/call-board-rollup.mjs, and what the board falls back to where the function
@@ -2331,7 +2358,7 @@ export function callTotals(roll) {
     result is in the order the officers first appear in them. The rows the boards read carry NO category
     column, so every portfolio call is one kind here, as it has always been on the boards.
     One object per officer: { name, team, dials, calls, duration, otherDuration, portfolio,
-    nonPortfolio, connected, customers }. `min` is the minimum seconds a call must pass to have reached its
+    nonPortfolio, connected, customers, pfDials, pfCalls } (the last two since 29 Nov: callPortfolioFigures). `min` is the minimum seconds a call must pass to have reached its
     number (callRollupRows); db/RUN-ME-088 is the same rule in the database function. */
 export function boardRowsFromLogs(logs, from, to, min = CALL_MIN_SECS_DEFAULT) {
   const nameOf = c => String(c.officer || '(unknown)').trim() || '(unknown)';
@@ -2349,7 +2376,7 @@ export function boardRowsFromLogs(logs, from, to, min = CALL_MIN_SECS_DEFAULT) {
     if (!b) order.set(name, b = { name, team: '' });
     if (!b.team) b.team = c.team || '';
   }
-  return [...order.values()].map(b => ({ name: b.name, team: b.team, ...callTotals(roll.get(b.name) || []) }));
+  return [...order.values()].map(b => ({ name: b.name, team: b.team, ...callTotals(roll.get(b.name) || []), ...callPortfolioFigures(roll.get(b.name) || []) }));
 }
 /* A rollup from before RUN-ME-042 has 'g' rows and no 'd' rows. Rather than fall back to
    reading every call row -- the 45-second tab the rollup exists to prevent -- the dials
