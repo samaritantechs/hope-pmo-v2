@@ -1196,7 +1196,15 @@ async function expectedDefaulters(db, user, _args, nowMs) {
    already exists in expdf.js (today's own INITIAL deck, and zero rather than a fabricated
    number when that customer is not in it), so the same baseline is used here rather than a
    second, differently-computed truth appearing on a second screen. */
-async function followup(db, user, args = {}, nowMs = Date.now()) {
+/* THE FOLLOW-UP TAB'S TEAM CHOICE (29 Nov 2026, handbook Part 171): "Add team sort, at defaulter followup nav so that I can choose team(s)".
+   The dashboard's own pick, on this tab: `args.teams` is a list of teams the person ticked, applied by handing the compute a user whose team list is
+   the picked subset (narrowToPickedTeams_: NARROWER, NEVER WIDER; a name the code does not hold is dropped; spellings come from the register). So the
+   narrowing happens at the database, in the same reads the tab already makes: a person who ticks two teams is sent two teams' customers, not the
+   whole book to filter in their browser (a filter applied after the rows arrive is a download). With no pick the answer is exactly what it was. The
+   answer says which teams may be picked (`teamOptions`) and which are applied (`teamsApplied`), as the dashboard's does. */
+async function followup(db, user0, args = {}, nowMs = Date.now()) {
+  const pick = await narrowToPickedTeams_(db, user0, args, nowMs);
+  const user = pick.user;
   const today = todayKey(nowMs);
   const teamBranch = await branchByTeam(db, nowMs);
   const [raw, comments, iniSnap] = await Promise.all([
@@ -1246,6 +1254,7 @@ async function followup(db, user, args = {}, nowMs = Date.now()) {
     recovered: real.reduce((s, r) => s + num(r.recovered), 0),
     // Newest first, so the month someone actually wants is at the top of the list.
     months: [...new Set(real.map(r => r.last_trans_month).filter(Boolean))].sort().reverse(),
+    teamOptions: pick.teamOptions, teamsApplied: pick.teamsApplied,
   };
 }
 
@@ -1730,6 +1739,15 @@ function dedWho_(reporter, deptHint, codes, teamRows) {
   const zone = zones.length ? zoneLabel(zones.map(dedTitle_)) : (all ? 'HQ' : '');
   return { role, zone, who: role || zone ? (role || '—') + '.' + (zone || '—') : '—' };
 }
+/** The TEAM column of the earners' table (Part 171): the team or teams the reporter's cases were about, the team with most cases first (ties by
+    name), the first DED_TEAMS_SHOWN of them and then a count ("KONGOWE, MBAGALA +2"); a dash where no case carried a team. It is read off the cases the
+    table already holds: no read is added. */
+const DED_TEAMS_SHOWN = 3;
+function dedTeamsOf_(counts) {
+  const t = [...(counts || new Map()).entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]);
+  if (!t.length) return '—';
+  return t.length <= DED_TEAMS_SHOWN ? t.join(', ') : t.slice(0, DED_TEAMS_SHOWN).join(', ') + ' +' + (t.length - DED_TEAMS_SHOWN);
+}
 const dedMoney_ = v => (v == null || v === '' ? null : Math.max(0, Math.round(num(v) * 100) / 100));
 /** A CASE: the lines of one submission share a `case_id`; a line that has none (a register file's) is its own case. ONE definition: the tab's cases, its team
     summary and its earners, and the Presentation's weekly count per team (deductionsWeek, below), all read a line's case through it. */
@@ -1786,12 +1804,14 @@ async function deductions(db, user, { from, to } = {}, nowMs = Date.now()) {
   const byReporter = new Map();
   for (const [k, c] of cases) {
     const name = c.reporter || '—';
-    const s = byReporter.get(name) || { reporter: name, cases: new Set(), earnings: 0, dept: '', deptAt: '' };
+    const s = byReporter.get(name) || { reporter: name, cases: new Set(), earnings: 0, dept: '', deptAt: '', teams: new Map() };
     s.cases.add(k); s.earnings += dedRateOn_(rates, base, c.day); byReporter.set(name, s);
     if (c.dept && c.at >= s.deptAt) { s.dept = c.dept; s.deptAt = c.at; }       // the role of their LATEST case in the window
+    const tm = String(c.team || '').trim();
+    if (tm) s.teams.set(tm, (s.teams.get(tm) || 0) + 1);                         // the teams their cases were about (Part 171)
   }
   const reporters = [...byReporter.values()].map(s => ({ reporter: s.reporter, ...dedWho_(s.reporter, s.dept, codes, teamRows),
-    cases: s.cases.size, earnings: s.earnings }))
+    team: dedTeamsOf_(s.teams), cases: s.cases.size, earnings: s.earnings }))
     .sort((a, b) => b.cases - a.cases || a.reporter.localeCompare(b.reporter));
   const byStaff = new Map();
   for (const r of scoped(user, prev0 || [])) {
@@ -1817,6 +1837,41 @@ async function deductions(db, user, { from, to } = {}, nowMs = Date.now()) {
     canHr: dedCanHr_(user, cfg), hrRoles: cfg.get(DED_HR_ROLES_KEY, DED_HR_ROLES_DEFAULT),
     staffList: [...new Set(rows.map(r => r.staff).filter(Boolean))].sort(),
     teams: teamRows.map(t => t.team).filter(t => teamAllowed(user, t)).sort() };
+}
+/* THE HR REGISTRY, SEARCHED FROM THE DEDUCTION FORM (handbook Part 171).
+     "When filling deductions – staff names can be searched directly from HR DB too." -- the owner, 29 Nov 2026
+   The accused staff were typed by hand, so one person was spelt a dozen ways across cases and a case could name somebody the registry has
+   never heard of. The form's name box now suggests from HR's registry as the person pauses typing (at least three characters; every word typed
+   must be in the name, in any order, so "ali juma" finds "JUMA ALI"), and a tap fills the name EXACTLY as the registry spells it. A name that is
+   not in the registry can still be typed (a sheet-imported case, somebody who left under another spelling): the form never refuses one.
+   WHAT COMES BACK IS A NAME, A ROLE, A ZONE AND WHETHER THE STAFF IS ACTIVE: never a phone, an account, a NIDA or anything else the registry holds.
+   WHO MAY SEE WHOM is the advance desk's own rule (advZones_): an admin and a code over every team read every zone; a code over some teams reads the
+   zones of those teams, AT THE DATABASE (a filter applied after the rows arrive is a download). A staff who has left (Inactive) is offered last
+   and marked: a case can be about somebody who has since left. A viewer whose teams carry no ZONE is told so and is shown nobody, so the form
+   still works by hand.
+   COST: one read of one table, an ILIKE on the name with a hard cap at the database (DED_STAFF_FIND_LIMIT + 1 rows), asked by the page once the person
+   pauses; a code over every team reads no teams table at all; nothing on /api/upload or /api/call. */
+const DED_STAFF_FIND_LIMIT = 25, DED_STAFF_FIND_WORDS = 4;
+async function dedStaffFind(db, user, args, nowMs = Date.now()) {
+  const q = String((args && args.q) == null ? '' : args.q).replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (q.length < 3) throw badRequest('Andika angalau herufi 3. / Type at least 3 characters.');
+  const words = q.split(' ').filter(Boolean).slice(0, DED_STAFF_FIND_WORDS);
+  const { zones } = advZones_(user, user.teams ? await readTeamsAll(db, nowMs) : []);
+  if (zones !== null && !zones.length) {
+    return { q, rows: [], capped: false, on: true, noZone: true,
+      note: 'Timu zako hazina zone kwenye Teams & Staff, kwa hiyo orodha ya HR haionyeshi mtu: andika jina kwa mkono. / Your teams carry no zone on Teams & Staff, so HR\'s list shows nobody: type the name by hand.' };
+  }
+  let query = db.from('staff_registry').select('id, name, role, zone, status');
+  for (const w of words) query = query.ilike('name', '%' + w.replace(/[%_\\]/g, m => '\\' + m) + '%');
+  query = onZones_(query.order('status', { ascending: true }).order('name', { ascending: true }).limit(DED_STAFF_FIND_LIMIT + 1), zones);
+  const { data, error } = await query;
+  if (error) {
+    if (advMissing_(error)) return { q, rows: [], capped: false, on: false, note: ADV_NOTE };
+    throw error;
+  }
+  const rows = (data || []).slice(0, DED_STAFF_FIND_LIMIT).map(r => ({ id: r.id, name: r.name || '', role: r.role || '', zone: r.zone || '',
+    active: K(r.status) !== 'INACTIVE' }));
+  return { q, rows, capped: (data || []).length > DED_STAFF_FIND_LIMIT, on: true, noZone: false, note: null };
 }
 /* THE WEEK'S DEDUCTION CASES, PER TEAM -- what the Presentation's Abnormal card shows beside the abnormal payments (handbook Part 164, addendum 6).
      "at abnormal card in presentation - show weekly deduction case counts per team counts too. so that i get the impact from that view"
@@ -4687,7 +4742,32 @@ export function isAbnormalAmount(amount, step) {
    what the tab opens on and "Siku ya mwisho / Latest day" is the one a person presses. The page sends 'all' when nothing was chosen
    and 'latest' for the latest day; THIS function still answers a blank `date` with the latest day, exactly as it always did, so any
    other caller that never said keeps the answer it had. */
+/* THE TWO CALENDARS (29 Nov 2026, handbook Part 171): "This (← Jana / Day before | Kesho / Day after → | Siku ya mwisho / Latest day | Wiki 2 zote /
+   Whole fortnight) is so much at abnormals – just put 2 start and end date calendars with default date of start from yesterday to todays date
+   brother". The page now sends `{ range: true, from, to }` and the tab answers the days between the two calendars, YESTERDAY to TODAY when a
+   calendar is blank (the East Africa day, the server's one clock; a blank start is the day before the end). A start after the end is swapped (said in the answer); a window longer than
+   the sixty days the tab has always looked through (ABN_WINDOW_DAYS) is cut at its far end (said in the answer); a date that does not exist
+   (2026-02-31) is a blank one. Every other caller (`date`: 'all', 'latest' or a day, or nothing) gets exactly the answer it had: this branch is only
+   taken for `range`. The uploaded abnormal sheet carries no date of its own, so its rows are placed by the day they were uploaded, as in a day. */
+const abnRealDay_ = v => {
+  const s = String(v == null ? '' : v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = new Date(s + 'T00:00:00Z');
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
+};
 async function abnormalDay_(db, user, args, nowMs) {
+  if (args && args.range) {
+    const today = todayKey(nowMs);
+    // A blank END is today; a blank START is the day before the end (yesterday, when both are blank): a person who moves only the end date
+    // does not get a start the far side of it.
+    const to0 = abnRealDay_(args.to) || today;
+    let from = abnRealDay_(args.from) || addDaysKey(to0, -1), to = to0;
+    let swapped = false, capped = false;
+    if (from > to) { const t = from; from = to; to = t; swapped = true; }
+    const floor = addDaysKey(to, -(ABN_WINDOW_DAYS - 1));
+    if (from < floor) { from = floor; capped = true; }
+    return { from, to, mode: 'range', latest: null, swapped, capped };
+  }
   const day = String((args && args.date) || '').trim();
   if (day === 'all') return { ...abnormalWindow(nowMs, args), mode: 'all', latest: null };
   if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return { from: day, to: day, mode: 'day', latest: null };
@@ -4700,13 +4780,13 @@ async function abnormalDay_(db, user, args, nowMs) {
 }
 
 async function abnormal(db, user, args, nowMs) {
-  const { from, to, mode, latest } = await abnormalDay_(db, user, args, nowMs);
+  const { from, to, mode, latest, swapped, capped } = await abnormalDay_(db, user, args, nowMs);
 
   const [base, cfg, paid] = await Promise.all([
     // The uploaded sheet's rows belong to the day they were uploaded -- the only day they
     // have -- and that day is asked of the database, not filtered off the rows afterwards.
     listTable(db, user, 'abnormal_payments', 'created_at',
-      mode === 'day' ? q => q.gte('created_at', from + 'T00:00:00Z').lte('created_at', to + 'T23:59:59.999Z') : null),
+      mode === 'day' || mode === 'range' ? q => q.gte('created_at', from + 'T00:00:00Z').lte('created_at', to + 'T23:59:59.999Z') : null),
     settingsMany(db, [ABN_STEP_KEY]),
     /* Scoped and windowed IN THE QUERY. This table only ever grows.
 
@@ -4749,6 +4829,7 @@ async function abnormal(db, user, args, nowMs) {
     }));
   for (const r of base.rows) r.source = r.source || 'upload';
   base.mode = mode; base.date = mode === 'day' ? from : null; base.latest = latest;
+  if (mode === 'range') { base.swapped = !!swapped; base.capped = !!capped; }
 
   base.rows = base.rows.concat(derived)
     .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
@@ -4759,8 +4840,16 @@ async function abnormal(db, user, args, nowMs) {
   base.derived = derived.length;
   base.scanned = paid.length;
 
+  /* WHAT THE PAYMENT BOOK STILL HOLDS, SAID ON EVERY ANSWER (Part 171): the tab takes any two dates now, and a window that reaches before the
+     book's kept-from day comes back SHORT, which reads exactly like a quiet fortnight unless it says so. It used to be said only on the path
+     that filled PMO names; both paths say it. */
+  const keptFrom = receivedKeptFrom_(nowMs);
+  const kept = { keptFrom, ...(String(from) < keptFrom ? { prunedNote:
+    'Malipo huhifadhiwa kwa wiki hii na iliyopita tu — dirisha hili haliwezi kufika kabla ya '
+    + keptFrom + '. / Payments are kept for this week and last week only, so this window '
+    + 'cannot reach before ' + keptFrom + ' however far back it is set.' } : {}) };
   const blanks = base.rows.filter(r => !String(r.pmo == null ? '' : r.pmo).trim());
-  if (!blanks.length) return { ...base, pmoFilled: 0 };
+  if (!blanks.length) return { ...base, pmoFilled: 0, ...kept };
 
   /* Two narrow, team-scoped reads -- only the columns the stage question needs. The defaulter
      register says who has fallen behind and how far; the expected deck says who is still
@@ -4816,15 +4905,10 @@ async function abnormal(db, user, args, nowMs) {
     r.pmo_stage = stage;
     filled++;
   }
-  /* THE WINDOW THIS TAB ASKS FOR IS SIXTY DAYS (ABN_WINDOW_DAYS) and the book now keeps two
-     weeks, so it can only ever find irregular payments inside the fortnight. Said here rather
-     than left as a tab that quietly stopped finding anything older. */
-  const keptFrom = receivedKeptFrom_(nowMs);
-  return { ...base, pmoFilled: filled, keptFrom,
-    ...(String(from) < keptFrom ? { prunedNote:
-      'Malipo huhifadhiwa kwa wiki hii na iliyopita tu — dirisha hili haliwezi kufika kabla ya '
-      + keptFrom + '. / Payments are kept for this week and last week only, so this window '
-      + 'cannot reach before ' + keptFrom + ' however far back it is set.' } : {}) };
+  /* THE WINDOW THIS TAB ASKS FOR IS UP TO SIXTY DAYS (ABN_WINDOW_DAYS) and the book now keeps two
+     weeks, so it can only ever find irregular payments inside the fortnight. Said (see `kept`, above)
+     rather than left as a tab that quietly stopped finding anything older. */
+  return { ...base, pmoFilled: filled, ...kept };
 }
 
 async function received(db, user, { from, to }, nowMs) {
@@ -11232,7 +11316,7 @@ const FN = {
   complaints, addComplaint, saveComplaint, complaintLog, resolveComplaint, deleteComplaint,
   restructures, addRestructure, decideRestructure, restructureEligible, restructureContract,
   demandNotices, addDemandNotice, demandNoticePrint, demandMessage, legalPreview, legalFind, legalRecoveries, abnormal, received, findCustomer, rebuildFollowup,
-  deductions, deductionsWeek, addDeduction, hrDeduction, dedRateSet, dedRateDelete,
+  deductions, deductionsWeek, dedStaffFind, addDeduction, hrDeduction, dedRateSet, dedRateDelete,
   advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
@@ -11632,7 +11716,7 @@ const FN_TAB = {
   abnormal: ['abnormal'], received: ['abnormal'],
   // PMO Deduction: the form, the register and HR's column, one tab. Who may record a
   // deduction is narrowed further inside hrDeduction (DEDUCTION_HR_ROLES).
-  deductions: ['deduct'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
+  deductions: ['deduct'], dedStaffFind: ['deduct'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
   // The week's deduction cases per team, for the Presentation's Abnormal card: the same tab as the register it counts (handbook Part 164, addendum 6).
   deductionsWeek: ['deduct'],
   // Salary advance: four panes, four authorities.

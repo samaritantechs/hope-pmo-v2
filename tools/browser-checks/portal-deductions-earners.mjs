@@ -123,7 +123,7 @@ const settle = ms => new Promise(r => setTimeout(r, ms));
 const waitEarn = (pg, rowsJson) => pg.waitForFunction(j => { const c = document.getElementById('dedEarn'); if (!c) return false; const t = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   return JSON.stringify([...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(t))) === j; }, rowsJson, { timeout: 7000 }).then(() => true, () => false);
 const fmt = n => Math.round(n).toLocaleString('en-US');
-const rowsOf = (a, b, atot, wa = 'PMO.HQ', wb = 'Manager.Dar') => [['1', 'MTOA A', wa, '2', fmt(a)], ['2', 'MTOA B', wb, '1', fmt(b)], ['', 'JUMLA / TOTAL', '', '3', fmt(atot)]];
+const rowsOf = (a, b, atot, wa = 'PMO.HQ', wb = 'Manager.Dar', ta = 'KONGOWE', tb = 'KONGOWE') => [['1', 'MTOA A', wa, ta, '2', fmt(a)], ['2', 'MTOA B', wb, tb, '1', fmt(b)], ['', 'JUMLA / TOTAL', '', '', '3', fmt(atot)]];
 
 try {
 // ---- the admin
@@ -135,7 +135,8 @@ let E = await earnOf(page);
 check('2 the earners\' table is under the cases list', await page.evaluate(() => { const m = document.getElementById('mainCard'), e = document.getElementById('dedEarn'); return !!m && !!e && m.nextElementSibling === e; }));
 check('2 it names its window and the amount per case', !!E && /Wapataji wa malipo/.test(E.title) && E.title.includes(W1 + ' → ' + TODAY) && /TZS 10,000 kwa kila kesi/.test(E.title), JSON.stringify(E && E.title));
 check('2 a row for each reporter with their unique cases and earnings at 10,000 a case, then the total', JSON.stringify(E && E.rows) === JSON.stringify(rowsOf(20000, 10000, 30000)), JSON.stringify(E && E.rows));
-check('7 the column sits between the reporter and the cases: Aliyeripoti, Cheo.Zone / Role.Zone, Kesi, Malipo', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#dedEarn thead th')].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim()))) === JSON.stringify(['S/N', 'Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Kesi / Unique cases', 'Malipo / Earnings']));
+check('7 the columns: Aliyeripoti, Cheo.Zone / Role.Zone, then Timu / Team (Part 171), then Kesi, Malipo', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#dedEarn thead th')].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim()))) === JSON.stringify(['S/N', 'Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Timu / Team', 'Kesi / Unique cases', 'Malipo / Earnings']));
+check('8 each reporter\'s team reads in its own cell, between the role.zone and the cases', !!E && E.rows[0][3] === 'KONGOWE' && E.rows[1][3] === 'KONGOWE' && E.rows[2][3] === '', JSON.stringify(E && E.rows.map(r => r[3])));
 check('7 the head office reads PMO.HQ and a manager Manager.<their team\'s zone>', !!E && E.rows[0][2] === 'PMO.HQ' && E.rows[1][2] === 'Manager.Dar', JSON.stringify(E && E.rows.map(r => r[2])));
 // a card narrows the cases list and leaves the earners where they are
 await page.click('[data-arg="show"][data-val="taken"]'); await page.waitForTimeout(400);
@@ -147,6 +148,7 @@ check('6 a table search keeps the earners\' table (the buttons in it still work)
 const x1 = await sheet(await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#dedEarn [data-xls]')]).then(r => r[0]));
 check('2 its Excel, like every board\'s: the reporters, their unique cases and what they earned', /Wapataji/.test(x1.name) && /MTOA A/.test(x1.text) && /MTOA B/.test(x1.text) && />20000</.test(x1.text) && />10000</.test(x1.text) && /<td x:num>2<\/td>/.test(x1.text), x1.name);
 check('7 and its Excel carries the column too: PMO.HQ, Manager.Dar, between the reporter and the cases', /Cheo\.Zone \/ Role\.Zone/.test(x1.text) && !/Role\.Branch/.test(x1.text) && />PMO\.HQ</.test(x1.text) && />Manager\.Dar</.test(x1.text) && x1.text.indexOf('PMO.HQ') > x1.text.indexOf('MTOA A') && x1.text.indexOf('PMO.HQ') < x1.text.indexOf('>20000<'), x1.text.slice(0, 200));
+check('8 and the Excel has the team column too, after the role.zone and before the cases', /Timu \/ Team/.test(x1.text) && x1.text.indexOf('Timu / Team') > x1.text.indexOf('Cheo.Zone / Role.Zone') && x1.text.indexOf('Timu / Team') < x1.text.indexOf('Kesi / Unique cases') && x1.text.indexOf('>KONGOWE<') > x1.text.indexOf('>PMO.HQ<') && x1.text.indexOf('>KONGOWE<') < x1.text.indexOf('>20000<'), x1.text.slice(0, 300));
 await page.fill('#tblQ', ''); await page.waitForTimeout(300);
 
 // the commission settings
@@ -181,8 +183,18 @@ check('4 the base setting itself was never touched by any of it', db._dump('sett
 await page.click('#dedReport'); await page.waitForSelector('#dedRep');
 const rep2 = await page.evaluate(() => { const c = document.getElementById('dedRep'); const t = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   return { heads: [...c.querySelectorAll('thead th')].map(t), rows: [...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(t)) }; });
-check('7 the report\'s section 2 has the same column in the same place', JSON.stringify(rep2.heads) === JSON.stringify(['S/N', 'Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Kesi / Unique cases', 'Malipo / Earnings']) && rep2.rows[0][2] === 'PMO.HQ' && rep2.rows[1][2] === 'Manager.Dar', JSON.stringify(rep2));
+check('7 the report\'s section 2 has the same columns in the same places, the team included', JSON.stringify(rep2.heads) === JSON.stringify(['S/N', 'Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Timu / Team', 'Kesi / Unique cases', 'Malipo / Earnings']) && rep2.rows[0][2] === 'PMO.HQ' && rep2.rows[1][2] === 'Manager.Dar' && rep2.rows[0][3] === 'KONGOWE' && rep2.rows[1][3] === 'KONGOWE', JSON.stringify(rep2));
 await page.close();
+
+// ---- a reporter whose cases were about two teams: both are in the cell, the one with more cases first, a tie by name (Part 171)
+{
+  const w = tables(); w.pmo_deductions[1] = { ...w.pmo_deductions[1], team: 'MBAGALA' };
+  w.teams.push({ team: 'MBAGALA', team_code: 'C-M', branch: null, zone: 'DAR', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null });
+  page = await open(fakeDb(w), ADMIN);
+  check('8 two teams in the window: "KONGOWE, MBAGALA" for the one who reported on both, the single team for the other', JSON.stringify((await earnOf(page) || {}).rows) === JSON.stringify(rowsOf(20000, 10000, 30000, 'PMO.HQ', 'Manager.Dar', 'KONGOWE, MBAGALA', 'KONGOWE')), JSON.stringify((await earnOf(page) || {}).rows));
+  if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.setViewportSize({ width: 1700, height: 1700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.SHOTS, 'deductions-earners-team.png') }); await page.setViewportSize({ width: 1700, height: 1000 }); }
+  await page.close();
+}
 
 // ---- no access code carries the reporters' names (a sheet-imported case, somebody who left): the case's own role, a dash for the zone
 page = await open(fakeDb(tables([], false)), ADMIN);

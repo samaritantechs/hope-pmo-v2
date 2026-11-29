@@ -3463,7 +3463,7 @@ test('a PMO deduction case is one submission with a row per accused staff, scope
   assert.deepEqual(g.summary.map(s => [s.team, s.cases, s.entries, s.toPay]), [['KONGOWE', 1, 2, 100000]]);
   // (Part 154: each reporter also carries ROLE.BRANCH. No access code here carries JUMA G's name, so the role is the one the case was filed under
   // and the branch is a dash: nothing is guessed.)
-  assert.deepEqual(g.reporters, [{ reporter: 'JUMA G', role: 'GMO', zone: '', who: 'GMO.—', cases: 1, earnings: 5000 }], 'TZS 5,000 per unique case');
+  assert.deepEqual(g.reporters, [{ reporter: 'JUMA G', role: 'GMO', zone: '', who: 'GMO.—', team: 'KONGOWE', cases: 1, earnings: 5000 }], 'TZS 5,000 per unique case, and the team the case was about (Part 171)');
   assert.deepEqual(g.prevBalances, [{ staff: 'STAFF A', remaining: 20000 }], 'outstanding from before the window');
   assert.deepEqual(g.staffList, ['JUMA G', 'PILI P']);
   // The admin sees every team, and may record HR's deduction.
@@ -3759,6 +3759,45 @@ test('the earners\' amount costs the upload and the call app nothing: neither fi
   assert.equal(await count(DED_ADM), await count(DED_GMO), 'the admin\'s settings card costs the tab no extra read');
 });
 
+/* THE EARNERS' TEAM (handbook Part 171) -- "At deductions add team column on (Wapataji wa malipo / Earners ...) between role.zone and case/unique
+   cases" (the owner, 29 Nov 2026). The team is the team the reporter's cases were about, read off the cases the tab already holds. */
+test('the earners\' TEAM: the teams a reporter\'s cases were about, most cases first, three shown then a count, a dash where no case carries a team, and no read added (Part 171)', async () => {
+  const t = tables();
+  t.teams = ['KONGOWE', 'MBAGALA', 'TEMEKE', 'KIGAMBONI', 'ILALA'].map(team => ({ team, zone: 'DAR CENTER', gmo: null, manager: null, credit: null, opm: null, recovery: null, expected: null, bike: null }));
+  t.access_codes = [{ code: 'A', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['deduct'] }];
+  let n = 0;
+  const C = (reporter, team, at = '2026-07-10T08:00:00Z') => ({ id: 'c' + (++n), case_id: 'c' + n, submitted_at: at, dept: 'PMO', reporter, team, customer: 'C' + n, ref: 'R' + n,
+    staff: 'S', amount_taken: 1, deduction: 1, to_pay: 1 });
+  t.pmo_deductions = [
+    C('ONE TEAM', 'KONGOWE'), C('ONE TEAM', 'KONGOWE'),                                   // two cases, one team: that team, once
+    C('TWO TEAMS', 'MBAGALA'), C('TWO TEAMS', 'KONGOWE'), C('TWO TEAMS', 'KONGOWE'),      // KONGOWE has more cases, so it comes first
+    C('TIE', 'TEMEKE'), C('TIE', 'ILALA'),                                                // a tie is by name
+    C('FIVE TEAMS', 'KONGOWE'), C('FIVE TEAMS', 'KONGOWE'), C('FIVE TEAMS', 'MBAGALA'), C('FIVE TEAMS', 'TEMEKE'), C('FIVE TEAMS', 'KIGAMBONI'), C('FIVE TEAMS', 'ILALA'),
+    C('NO TEAM', ''),                                                                    // a case that carries no team
+    { ...C('SPACED', '  KONGOWE  ') },                                                   // blanks around a team are not a second team
+    C('SPACED', 'KONGOWE'),
+  ];
+  const db = fakeDb(t);
+  const a = await portalApi(db, { ...ADMIN, tabs: ['upload', 'settings', 'deduct'] }, 'deductions', {}, NOW);
+  const by = Object.fromEntries(a.reporters.map(r => [r.reporter, r]));
+  assert.equal(by['ONE TEAM'].team, 'KONGOWE', 'one team, however many cases');
+  assert.equal(by['TWO TEAMS'].team, 'KONGOWE, MBAGALA', 'the team with MOST cases first');
+  assert.equal(by['TIE'].team, 'ILALA, TEMEKE', 'a tie in the number of cases is settled by the name, so the cell never changes between two openings');
+  assert.equal(by['FIVE TEAMS'].team, 'KONGOWE, ILALA, KIGAMBONI +2', 'three shown (most cases first, then by name), the rest counted');
+  assert.equal(by['NO TEAM'].team, '—', 'a dash where no case carries a team: nothing is guessed');
+  assert.equal(by['SPACED'].team, 'KONGOWE', 'blanks around a team name do not make a second team');
+  assert.equal(by['FIVE TEAMS'].cases, 6, 'the unique cases are untouched by the new column');
+  assert.deepEqual(Object.keys(by['ONE TEAM']).slice(3, 6), ['who', 'team', 'cases'], 'the team sits between role.zone and the cases, in the answer too');
+  // A GMO who holds one team is shown the cases of that team only, so a reporter who also reported elsewhere reads only the visible team.
+  const g = await portalApi(db, { code: 'G1', name: 'GMO', role: 'GMO', teams: ['MBAGALA'], tabs: ['deduct'] }, 'deductions', {}, NOW);
+  assert.equal(Object.fromEntries(g.reporters.map(r => [r.reporter, r.team]))['TWO TEAMS'], 'MBAGALA', 'scoped at the database: a team the viewer does not hold is not in the cell');
+  // THE COST: the column is worked out from the cases already in memory, so the tab makes the same reads whatever the number of teams.
+  const count = async () => { let k = 0; const d = fakeDb(t); const f = d.from.bind(d); d.from = tbl => { k++; return f(tbl); }; await portalApi(d, ADMIN, 'deductions', {}, NOW); return k; };
+  const withMany = await count();
+  t.pmo_deductions = [C('ONE TEAM', 'KONGOWE')];
+  assert.equal(withMany, await count(), 'no read is added by the team column');
+});
+
 /* THE EARNERS' ROLE.ZONE (handbook Part 154) -- "add branch and role column between aliyereport and kesi e.g PMO.HQ, Manager.Mwanza Credit.HQ
    GMO.Dar Center e t c" and then "Sorry it's zone not branch" · "For the role.zone" (the owner, 25 Nov 2026). The role is the one on the
    reporter's access code; the zone is the portal's one zone rule (zone.js), HQ for a code over every team that no team names; a name no code
@@ -3807,7 +3846,7 @@ test('the earners\' ROLE.ZONE: the access code\'s role and the portal\'s own zon
   assert.equal(by['GONE'].who, '—', 'nothing known at all');
   assert.equal(by['HR PERSON'].who, 'HR Officer.—', 'Title Case, runs of blanks as one, and a short form stays in capitals only when it is a known one (HR, not "Hr")');
   assert.equal(by['DRIFTER'].role, 'New Role', 'the role of the reporter\'s latest case in the window');
-  assert.deepEqual(Object.keys(by['PMO ONE']), ['reporter', 'role', 'zone', 'who', 'cases', 'earnings'], 'the answer\'s own order, the zone under its own name (never `branch`)');
+  assert.deepEqual(Object.keys(by['PMO ONE']), ['reporter', 'role', 'zone', 'who', 'team', 'cases', 'earnings'], 'the answer\'s own order, the zone under its own name (never `branch`), the team between the role.zone and the cases (Part 171)');
   // A GMO sees only their own teams' cases; the column is the same for the reporters they do see.
   const g = await portalApi(db, { code: 'G1', name: 'GMO ONE', role: 'GMO', teams: ['KONGOWE'], tabs: ['deduct'] }, 'deductions', {}, NOW);
   assert.equal(Object.fromEntries(g.reporters.map(r => [r.reporter, r.who]))['PMO ONE'], 'PMO.HQ');
@@ -13606,6 +13645,112 @@ test('abnormal payments: no day and \'latest\' are the latest day that has a pay
   d = await portalApi(dbWithRpc(empty), ADMIN, 'abnormal', {}, NOW);
   assert.equal(d.date, TODAY);
   assert.equal(d.rows.length, 0);
+});
+
+/* THE FOLLOW-UP TAB'S TEAM CHOICE (29 Nov 2026, handbook Part 171): "Add team sort, at defaulter followup nav so that I can choose team(s)". The dashboard's
+   own pick (narrowToPickedTeams_) on this tab: the SERVER sends only the ticked teams' customers, narrower than the code's teams and never wider. */
+test('Defaulters Followup: a team pick narrows at the database, never widens, spells teams as the register does, changes no read, and says what may be picked (Part 171)', async () => {
+  const t = tables();
+  t.teams = ['KONGOWE', 'MBAGALA', 'TEMEKE'].map(team => ({ team, zone: 'DAR CENTER', gmo: null, manager: null, credit: null, opm: null, recovery: null, expected: null, bike: null }));
+  const F = (ref, team, arrears) => ({ ref, team, full_name: 'C ' + ref, contact: '0700', status: 'DEFAULTER', arrears, ds: '3/6', dc: 1, last_trans: '2026-07-10', fu_status: null });
+  t.followup_status = [F('1', 'KONGOWE', 100), F('2', 'KONGOWE', 200), F('3', 'MBAGALA', 400), F('4', 'TEMEKE', 800)];
+  t.followup_comments = []; t.defaulter_snapshots = [];
+  const GM = { code: 'G', name: 'GMO', role: 'GMO', teams: ['KONGOWE', 'MBAGALA'], tabs: USER_TABS.slice() };
+  const ask = (user, args) => portalApi(fakeDb(t), user, 'followup', args, NOW);
+  const refs = d => d.rows.map(r => r.ref).sort();
+  // NO PICK: exactly what it was, and the answer says what may be picked
+  let d = await ask(ADMIN, {});
+  assert.deepEqual(refs(d), ['1', '2', '3', '4']); assert.deepEqual(d.teamsApplied, []); assert.deepEqual(d.teamOptions, ['KONGOWE', 'MBAGALA', 'TEMEKE'], 'an all-teams code may pick any team of the register');
+  assert.equal(d.count, 4); assert.equal(d.arrears, 1500);
+  d = await ask(GM, {}); assert.deepEqual(refs(d), ['1', '2', '3']); assert.deepEqual(d.teamOptions, ['KONGOWE', 'MBAGALA'], 'a code over some teams may pick among those');
+  // ONE TEAM, SEVERAL TEAMS: the rows, the count and the totals follow
+  d = await ask(ADMIN, { teams: ['MBAGALA'] }); assert.deepEqual(refs(d), ['3']); assert.deepEqual(d.teamsApplied, ['MBAGALA']); assert.equal(d.count, 1); assert.equal(d.arrears, 400);
+  d = await ask(ADMIN, { teams: ['KONGOWE', 'TEMEKE'] }); assert.deepEqual(refs(d), ['1', '2', '4']); assert.equal(d.arrears, 1100); assert.deepEqual(d.teamsApplied, ['KONGOWE', 'TEMEKE']);
+  d = await ask(ADMIN, { teams: 'KONGOWE, TEMEKE' }); assert.deepEqual(refs(d), ['1', '2', '4'], 'a comma list is read too (the dashboard\'s own reader)');
+  // NEVER WIDER: a team the code does not hold is dropped, not honoured; a pick that leaves nothing is the code's whole scope, never everything
+  d = await ask(GM, { teams: ['TEMEKE'] }); assert.deepEqual(refs(d), ['1', '2', '3'], 'a GMO who asks for a team that is not theirs gets their own teams, never TEMEKE');
+  assert.deepEqual(d.teamsApplied, []);
+  d = await ask(GM, { teams: ['TEMEKE', 'MBAGALA'] }); assert.deepEqual(refs(d), ['3'], 'the held one is honoured, the other dropped'); assert.deepEqual(d.teamsApplied, ['MBAGALA']);
+  // SPELLING: matched without regard to case, answered in the register's spelling
+  d = await ask(ADMIN, { teams: ['mbagala'] }); assert.deepEqual(refs(d), ['3']); assert.deepEqual(d.teamsApplied, ['MBAGALA']);
+  // NOTHING USEFUL: no narrowing, no failure
+  for (const junk of [undefined, null, '', [], [''], [1, {}], 'nobody', ['NO SUCH TEAM']]) {
+    d = await ask(ADMIN, { teams: junk }); assert.deepEqual(refs(d), ['1', '2', '3', '4'], 'a pick of ' + JSON.stringify(junk) + ' narrows nothing');
+  }
+  // AT THE DATABASE: the query for the register carries the PICKED teams only (a filter applied after the rows arrive is a download)
+  const seen = []; const dbq = fakeDb(t); const f = dbq.from.bind(dbq);
+  dbq.from = tbl => { const b = f(tbl); if (tbl === 'followup_status') { const i = b.in.bind(b); b.in = (k, v) => { seen.push([k, v]); return i(k, v); }; } return b; };
+  await portalApi(dbq, ADMIN, 'followup', { teams: ['MBAGALA'] }, NOW);
+  assert.ok(seen.length && seen.every(([k, v]) => k === 'team' && v.every(x => /^mbagala\s*$/i.test(x))), 'only MBAGALA\'s spellings were asked of the database: ' + JSON.stringify(seen));
+  // THE COST: the same reads with a pick as without
+  const count = async args => { let n = 0; const x = fakeDb(t); const g = x.from.bind(x); x.from = tbl => { n++; return g(tbl); }; await portalApi(x, ADMIN, 'followup', args, NOW); return n; };
+  assert.equal(await count({ teams: ['MBAGALA'] }), await count({}), 'a pick adds no read');
+  assert.equal(await count({ teams: ['KONGOWE', 'TEMEKE'] }), await count({}));
+});
+
+/* THE ABNORMAL TAB'S TWO CALENDARS (29 Nov 2026, handbook Part 171): "just put 2 start and end date calendars with default date of start from
+   yesterday to todays date". The page sends { range: true, from, to }; a blank calendar asks the server's own East Africa day. */
+test('abnormal payments, two calendars: yesterday to today when blank, both sources inside the range, a reversed pair swapped and SAID, sixty days at most and SAID, a date that does not exist is blank, what the book no longer holds is SAID, and every older way of asking is unchanged (Part 171)', async () => {
+  const t = tables();
+  t.received_payments = [
+    { id: 'r0', team: 'KONGOWE', amount_paid: 1000, paid_at: '2026-07-22', transaction_id: 'CLEAN22' },           // a whole multiple: never flagged
+    { id: 'r1', team: 'KONGOWE', amount_paid: 1001, paid_at: '2026-07-20', transaction_id: 'P20' },
+    { id: 'r2', team: 'KONGOWE', amount_paid: 1002, paid_at: '2026-07-22', transaction_id: 'P22' },
+    { id: 'r3', team: 'KONGOWE', amount_paid: 1003, paid_at: '2026-07-23', transaction_id: 'P23' },
+    { id: 'r4', team: 'KONGOWE', amount_paid: 1004, paid_at: '2026-07-24', transaction_id: 'P24' },
+    { id: 'r5', team: 'MBAGALA', amount_paid: 1005, paid_at: '2026-07-24', transaction_id: 'M24' },
+  ];
+  t.abnormal_payments = [
+    { id: 'A1', team: 'KONGOWE', ref_no: 'X', paid: 777, created_at: '2026-07-23T08:00:00Z', transaction_id: 'SHEET23' },
+    { id: 'A2', team: 'KONGOWE', ref_no: 'Y', paid: 778, created_at: '2026-07-20T08:00:00Z', transaction_id: 'SHEET20' },
+    { id: 'A3', team: 'KONGOWE', ref_no: 'Z', paid: 779, created_at: '2026-07-24T20:59:00Z', transaction_id: 'SHEET24LATE' },   // 23:59 EAT: still the 24th's upload day by the server's clock
+  ];
+  const ids = d => d.rows.map(r => r.transaction_id).sort();
+  const ask = (args, user = ADMIN) => portalApi(dbWithRpc(t), user, 'abnormal', args, NOW);
+  // BLANK: yesterday to today (NOW is Friday 24 Jul noon EAT)
+  let d = await ask({ range: true });
+  assert.equal(d.mode, 'range'); assert.equal(d.from, '2026-07-23'); assert.equal(d.to, '2026-07-24');
+  assert.deepEqual(ids(d), ['M24', 'P23', 'P24', 'SHEET23', 'SHEET24LATE'], 'yesterday and today, the payments the rule flags and the uploaded sheet\'s rows of those days');
+  assert.equal(d.swapped, false); assert.equal(d.capped, false); assert.equal(d.prunedNote, undefined, 'a window inside the book says nothing');
+  assert.equal(d.date, null, 'a range is not "a day"');
+  // BLANK STRINGS are blank (the page sends what is in S.args)
+  d = await ask({ range: true, from: '', to: '' }); assert.equal(d.from, '2026-07-23'); assert.equal(d.to, '2026-07-24');
+  // A RANGE: both sources, both ends included
+  d = await ask({ range: true, from: '2026-07-20', to: '2026-07-22' });
+  assert.deepEqual(ids(d), ['P20', 'P22', 'SHEET20'], 'the 20th to the 22nd, ends included; the clean payment of the 22nd is not flagged');
+  assert.equal(d.from, '2026-07-20'); assert.equal(d.to, '2026-07-22'); assert.equal(d.count, 3);
+  // ONE DAY is a range with the two calendars alike
+  d = await ask({ range: true, from: '2026-07-22', to: '2026-07-22' }); assert.deepEqual(ids(d), ['P22']);
+  // ONLY ONE END: a blank end is today, a blank start is the day before the end
+  d = await ask({ range: true, from: '2026-07-22' }); assert.equal(d.to, '2026-07-24'); assert.deepEqual(ids(d), ['M24', 'P22', 'P23', 'P24', 'SHEET23', 'SHEET24LATE']);
+  d = await ask({ range: true, to: '2026-07-21' }); assert.equal(d.from, '2026-07-20'); assert.equal(d.to, '2026-07-21'); assert.deepEqual(ids(d), ['P20', 'SHEET20'], 'moving only the end does not give a start the far side of it');
+  // A REVERSED PAIR is swapped, and the answer says so
+  d = await ask({ range: true, from: '2026-07-22', to: '2026-07-20' });
+  assert.equal(d.swapped, true); assert.equal(d.from, '2026-07-20'); assert.equal(d.to, '2026-07-22'); assert.deepEqual(ids(d), ['P20', 'P22', 'SHEET20']);
+  // SIXTY DAYS AT MOST, cut at the far end, and the answer says so (the tab has always looked through sixty days)
+  d = await ask({ range: true, from: '2026-01-01', to: '2026-07-24' });
+  assert.equal(d.capped, true); assert.equal(d.to, '2026-07-24'); assert.equal(d.from, '2026-05-26', 'sixty days counting both ends');
+  // A DATE THAT DOES NOT EXIST is a blank one (a shape test lets 2026-02-31 through)
+  d = await ask({ range: true, from: '2026-02-31', to: '2026-13-01' }); assert.equal(d.from, '2026-07-23'); assert.equal(d.to, '2026-07-24');
+  d = await ask({ range: true, from: 'yesterday', to: 7 }); assert.equal(d.from, '2026-07-23'); assert.equal(d.to, '2026-07-24');
+  // WHAT THE BOOK NO LONGER HOLDS IS SAID: the payment book keeps this week and last week (from Monday 13 Jul)
+  d = await ask({ range: true, from: '2026-07-01', to: '2026-07-24' });
+  assert.match(d.prunedNote, /2026-07-13/, 'a start before the kept-from day says where the book starts, never a quiet fortnight');
+  d = await ask({ range: true, from: '2026-07-13', to: '2026-07-24' }); assert.equal(d.prunedNote, undefined, 'exactly the kept-from day is inside');
+  // ...on the path that has rows with no PMO to fill as well as the one that has none
+  const blank = tables(); blank.received_payments = []; blank.abnormal_payments = [];
+  d = await portalApi(dbWithRpc(blank), ADMIN, 'abnormal', { range: true, from: '2026-07-01', to: '2026-07-24' }, NOW);
+  assert.equal(d.rows.length, 0); assert.match(d.prunedNote, /2026-07-13/, 'an empty answer for a window the book cannot fill says why');
+  // SCOPE: a GMO of KONGOWE never reads MBAGALA's payments in a range either
+  const g = await ask({ range: true }, { code: 'G', name: 'GMO', role: 'GMO', teams: ['KONGOWE'], tabs: USER_TABS.slice() });
+  assert.deepEqual(ids(g), ['P23', 'P24', 'SHEET23', 'SHEET24LATE'], 'MBAGALA\'s M24 is not theirs');
+  // EVERY OLDER WAY OF ASKING IS UNCHANGED: nothing = the latest day, 'latest', a day, 'all'
+  d = await ask({}); assert.equal(d.mode, 'day'); assert.equal(d.date, '2026-07-24');
+  d = await ask({ date: 'latest' }); assert.equal(d.mode, 'day');
+  d = await ask({ date: '2026-07-20' }); assert.equal(d.mode, 'day'); assert.deepEqual(ids(d), ['P20', 'SHEET20']);
+  d = await ask({ date: 'all' }); assert.equal(d.mode, 'all'); assert.equal(d.rows.length, 8);
+  d = await ask({ date: '2026-07-20', range: false }); assert.equal(d.mode, 'day', 'range false is no range');
+  assert.equal(d.swapped, undefined, 'the older answers carry no range fields');
 });
 
 /* PRIVACY ON THE COMMISSION SCREEN, WEEK AND MONTH -- "are you sure the orodha list on

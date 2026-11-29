@@ -180,7 +180,9 @@ await fillRest(page);
 await page.click('#ddSave'); await page.waitForFunction(() => document.getElementById('drawerBg').style.display === 'none'); await page.waitForTimeout(300);
 check('6 the same case filled in again is told it was ALREADY saved, not repeated', SENT.length === 1 && /Kesi hii ilikwisha hifadhiwa — haikurudiwa\. \/ This case was already saved — not repeated\./.test(await toastOf(page)), await toastOf(page));
 check('6 and the register still holds ONE case of two lines', stored().length === 2 && new Set(stored().map(r => r.case_id)).size === 1);
-check('6 the earners\' table counts ONE case for the reporter', await page.evaluate(() => { const c = document.getElementById('dedEarn'); return !!c && [...c.querySelectorAll('tbody tr')].some(tr => /JUMA G/.test(tr.textContent) && (tr.children[3] || {}).textContent.trim() === '1'); }));
+check('6 the earners\' table counts ONE case for the reporter', await page.evaluate(() => { const c = document.getElementById('dedEarn'); if (!c) return false;
+  const at = [...c.querySelectorAll('thead th')].findIndex(th => /Unique cases/.test(th.textContent));          // by its header: the columns have moved before (Part 154, Part 171)
+  return at > 0 && [...c.querySelectorAll('tbody tr')].some(tr => /JUMA G/.test(tr.textContent) && (tr.children[at] || {}).textContent.trim() === '1'); }));
 
 // ---- 5. a failed save keeps everything and brings the button back
 FAIL_NEXT = true; SENT = [];

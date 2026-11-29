@@ -146,7 +146,7 @@ test('THE GATE IS THE PMO DEDUCTION TAB: a person who does not hold it is refuse
   await assert.rejects(() => portalApi(fakeDb(book()), { ...HOLDER, tabs: ['present', 'dashboard', 'abnormal'] }, 'deductionsWeek', {}, NOW), e => e.status === 403);
   for (const u of [ADMIN, HOLDER, GMO_DED, { ...GMO_NO, readOnly: true }]) assert.equal((await portalApi(fakeDb(book()), u, 'deductionsWeek', {}, NOW)).on, true, u.code);
   assert.match(CORE, /deductionsWeek: \['deduct'\],/, 'FN_TAB names exactly the one tab');
-  assert.match(CORE, /deductions, deductionsWeek, addDeduction,/, 'and the dispatch table carries it');
+  assert.match(CORE, /deductions, deductionsWeek, dedStaffFind, addDeduction,/, 'and the dispatch table carries it (and, since 29 Nov, the HR registry search beside it: Part 171)');
   // a read, never a write: the page may keep it in its cache like the register it counts
   assert.match(read('public/app.html'), /deductions:1, deductionsWeek:1,/);
   assert.ok(!/deductionsWeek/.test(read('api/_lib/audit.js')), 'it writes nothing, so it is not an audited write');

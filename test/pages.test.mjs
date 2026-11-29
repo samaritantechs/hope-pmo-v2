@@ -1362,7 +1362,7 @@ test('the dashboard draws a team pick after the dot, sends it, remembers it, and
   assert.ok(/type="checkbox" data-teamopt=""/.test(dash) && /type="checkbox" data-teamopt="' \+ esc\(t\)/.test(dash), 'an All tick box and one per team');
   assert.ok(/id="teamPickOk"/.test(dash) && /id="teamPickCancel"/.test(dash), 'OK and Cancel');
   const wire = app.slice(app.indexOf("var tpBtn = document.getElementById('teamPickBtn')"), app.indexOf('var fcGo = document.getElementById'));
-  assert.ok(/getElementById\('teamPickOk'\)\.onclick[\s\S]*store\(teamPickKey_\(\), cur\.length \? JSON\.stringify\(cur\) : null\);\s*render\(\{ force: true \}\)/.test(wire), 'applied, remembered per code and loaded on OK');
+  assert.ok(/getElementById\('teamPickOk'\)\.onclick[\s\S]*store\(teamPickKey_\(\), cur\.length \? JSON\.stringify\(cur\) : null\);[\s\S]*?delete VC\.store\[S\.view \+ '\|'\];\s*render\(\{ force: true \}\)/.test(wire), 'applied, remembered per code, the screen\'s remembered snapshot (taken with the pick it was first opened with) dropped, and loaded on OK (Part 171)');
   assert.equal((wire.match(/render\(/g) || []).length, 1, 'OK is the ONLY thing that loads -- a tick never does');
   assert.ok(/b\.onchange = function\(\)\{ tpAll\.checked = /.test(wire), 'a tick only moves the All box');
   assert.ok(/getElementById\('teamPickCancel'\)\.onclick[\s\S]{0,60}tpOpen\(false\)/.test(wire) && /e\.key === 'Escape'/.test(wire), 'Cancel and Escape close without loading');
@@ -1417,24 +1417,51 @@ test('the dashboard paints its core alone; the officer boards load on a tap; a d
   assert.ok(/setTimeout\(res, 1500\)/.test(srv), 'after a short pause');
 });
 
-/* THE ABNORMAL TAB OPENS ON ONE DAY -- "Pmos make daily followup .. they can't be always
-   finding huge list" -- with a day strip: a day either side, a typed day, the latest, or all. */
-test('the abnormal payments tab asks for a day and carries a day strip', () => {
+/* THE ABNORMAL TAB HAS TWO CALENDARS (29 Nov 2026, handbook Part 171): "just put 2 start and end date calendars with default date of start from
+   yesterday to todays date". It was a day strip -- a day either side, a typed day, the latest day, the whole fortnight (Part 164) -- and that is gone. */
+test('the abnormal payments tab has two calendars, from and to, and no day strip; the server picks the default and the page says what was cut (Part 171)', () => {
   const app = appSrc();
-  const view = app.slice(app.indexOf('VIEWS.abnormal = function'), app.indexOf('VIEWS.credit = function'));
-  /* THE TAB OPENS ON THE WHOLE FORTNIGHT (25 Nov 2026, handbook Part 164): "Open Abnormal Payments panel with defaults at the two all weeks
-     view, latest is an opt for user". Nothing chosen asks for 'all'; the latest day is a button that asks for 'latest'. */
-  assert.ok(/srv\('abnormal', \{ date: S\.args\.date \|\| 'all' \}\)/.test(view), 'the day asked for travels; nothing chosen is the whole fortnight');
-  assert.ok(!/srv\('abnormal', \{ date: S\.args\.date \|\| '' \}\)/.test(view), 'a blank day is no longer what the tab sends');
-  for (const h of ['data-abn-step="-1"', 'data-abn-step="1"', 'id="abnDate"', 'data-abn-set="latest"', 'data-abn-set="all"']) {
-    assert.ok(view.includes(h), h + ' is on the strip');
+  const at = app.indexOf('VIEWS.abnormal = function');
+  const view = app.slice(at, app.indexOf("S.foot = 'Total flagged: TZS ' + money(amt);", at));       // the view alone: other screens follow it in the file
+  assert.ok(view.length > 1500 && view.length < 9000, 'the slice is the abnormal view and nothing else: ' + view.length);
+  const code = view.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/srv\('abnormal', \{ range: true, from: S\.args\.from \|\| '', to: S\.args\.to \|\| '' \}\)/.test(code), 'the two dates travel, blank when nothing was chosen, and the SERVER owns yesterday-to-today');
+  assert.ok(!/new Date|today\(\)|addDays\(/.test(code), 'the page works no date out of its own clock');
+  for (const h of ['id="abnFrom" data-arg="from"', 'id="abnTo" data-arg="to"', 'Kuanzia / From', 'Hadi / To']) assert.ok(code.includes(h), h + ' is on the bar');
+  assert.equal((code.match(/type="date"/g) || []).length, 2, 'two calendars and no more');
+  for (const gone of ['data-abn-step', 'data-abn-set', 'id="abnDate"', 'Jana / Day before', 'Kesho / Day after', 'Siku ya mwisho / Latest day', 'Wiki 2 zote / Whole fortnight', "date: S.args.date"]) {
+    assert.ok(!code.includes(gone), gone + ' is gone with the day strip');
   }
-  assert.ok(!view.includes('data-abn-set=""'), 'no button asks for the blank day any more');
-  // The latest-day button is lit only when the person asked for it; the fortnight button is lit by what the server answered.
-  assert.ok(/S\.args\.date === 'latest' \? '' : ' ghost'\) \+ '" data-abn-set="latest"/.test(view), 'the latest day is lit only when chosen');
-  assert.ok(/d\.mode === 'all' \? '' : ' ghost'\) \+ '" data-abn-set="all"/.test(view), 'the whole fortnight is lit when it is what is shown');
-  assert.ok(/getAttribute\('data-abn-step'\)/.test(app) && /getAttribute\('data-abn-set'\)/.test(app), 'and the strip is wired');
-  assert.ok(/abnDate\.onchange/.test(app), 'a typed day is wired too');
+  // the calendars are the core's own data-arg inputs, so nothing is wired here and the old handlers are gone from the core
+  assert.ok(/<input type="date" id="abnFrom" data-arg="from" value="' \+ esc\(d\.from \|\| ''\)/.test(code), 'the calendars show the days the SERVER read');
+  assert.ok(!/data-abn-step|data-abn-set|abnDate/.test(app.replace(/\/\*[\s\S]*?\*\//g, '')), 'no handler of the old strip is left in the core');
+  // what was put right or cut is SAID, in both languages, and a window the book cannot fill says so
+  assert.ok(/d\.prunedNote \? '<div class="note bad">' \+ esc\(d\.prunedNote\)/.test(code), 'a short answer says why (the payment book keeps two weeks)');
+  assert.ok(/d\.swapped \?[\s\S]*?swapped/.test(code) && /d\.capped \?[\s\S]*?60 days/.test(code), 'a swapped pair and a window cut at sixty days are said');
+});
+
+/* THE FOLLOW-UP TAB'S TEAM CHOICE (29 Nov 2026, handbook Part 171): "Add team sort, at defaulter followup nav so that I can choose team(s)". It is the
+   dashboard's own dropdown (tick teams, Sawa / OK), and the choice is asked of the SERVER. */
+test('Defaulters Followup carries the dashboard\'s team pick, asked of the server and remembered on its own key; the dashboard\'s saved pick is untouched (Part 171)', () => {
+  const app = appSrc();
+  const at = app.indexOf('VIEWS.followup = function');
+  const view = app.slice(at, app.indexOf('VIEWS.promises = function', at));
+  const code = view.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/srv\('followup', \{ teams: teamPickLoad_\(\) \}\)/.test(code), 'the ticked teams travel to the server (the narrowing is at the database)');
+  assert.ok(/<div class="pills">'\s*\+ teamPick_\(d\)/.test(code), 'the dropdown is the first thing in the filter row, drawn from the answer\'s own teamOptions / teamsApplied');
+  assert.ok(!/\.filter\(function\(r\)\{[^}]*team/.test(code), 'and nothing filters the rows by team in the browser: a filter applied after the rows arrive is a download');
+  // THE KEY, RUN: the follow-up tab has its own; the dashboard (and the month report that follows it) keep the one they have always had
+  const m = /function teamPickKey_\(\)\{[^\n]*\}/.exec(app);
+  assert.ok(m, 'teamPickKey_ is on the page');
+  const keyOf = (view, me) => new Function('S', m[0] + '\nreturn teamPickKey_();')({ view, me });
+  assert.equal(keyOf('dashboard', { code: 'AB1' }), 'hopeDashTeams_AB1', 'the dashboard\'s saved pick keeps its key: nobody loses theirs');
+  assert.equal(keyOf('monthreport', { code: 'AB1' }), 'hopeDashTeams_AB1', 'and so does the month report, which follows the dashboard\'s pick');
+  assert.equal(keyOf('followup', { code: 'AB1' }), 'hopeTeams_followup_AB1', 'the follow-up tab has its own');
+  assert.notEqual(keyOf('followup', { code: 'AB1' }), keyOf('dashboard', { code: 'AB1' }), 'so the teams a person works the follow-up for are not the teams their dashboard is narrowed to');
+  assert.equal(keyOf('followup', null), 'hopeTeams_followup_', 'no signed-in person does not throw');
+  assert.equal(keyOf('followup', { code: 'AB1' }) !== keyOf('followup', { code: 'XY2' }), true, 'one key for each code: a shared handset keeps nobody\'s pick for another');
+  // the dropdown itself is the dashboard's, wired once for every screen that draws it
+  assert.ok(/getElementById\('teamPickBtn'\)/.test(app) && /store\(teamPickKey_\(\)/.test(app), 'the one wiring stores the pick under the screen\'s own key');
 });
 
 /* A GRAND PERCENTAGE IS A RATIO OF THE TOTALS, NEVER THE MEAN OF THE ROWS.
@@ -4052,9 +4079,10 @@ test('the earners\' table and the commission settings are drawn from the server\
   assert.equal(b.id, 'dedEarn'); assert.ok(b.title.includes('Wapataji wa malipo / Earners') && b.title.includes('2026-07-01') && b.title.includes('2026-07-24'));
   assert.equal(b.sub, m.dedRateNote_(d)); assert.equal(b.rows, 2);
   // Part 154: ROLE.ZONE sits between the reporter and the cases ("add branch and role column between aliyereport and kesi", then "it's zone not branch").
-  assert.deepEqual(b.cols, ['Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Kesi / Unique cases', 'Malipo / Earnings']);
+  // Part 171: TEAM (the team or teams the reporter's cases were about) sits between ROLE.ZONE and the cases ("add team column ... between role.zone and case/unique cases").
+  assert.deepEqual(b.cols, ['Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Timu / Team', 'Kesi / Unique cases', 'Malipo / Earnings']);
   assert.doesNotMatch(page('deduct'), /Role\.Branch|Cheo\.Tawi/, 'the column is ROLE.ZONE: its first name is nowhere in the module');
-  assert.deepEqual(m.dedEarnCols_().map(c => [c.key, c.kind]), [['reporter', undefined], ['who', undefined], ['cases', 'num'], ['earnings', 'money']], 'the columns, by their answer\'s own keys: the page never works the role or the branch out');
+  assert.deepEqual(m.dedEarnCols_().map(c => [c.key, c.kind]), [['reporter', undefined], ['who', undefined], ['team', undefined], ['cases', 'num'], ['earnings', 'money']], 'the columns, by their answer\'s own keys: the page never works the role, the zone or the team out; the team sits between role.zone and the cases (Part 171)');
   assert.deepEqual(b.total.sum, [4, 50000], 'the total row adds the cases and the earnings');
   assert.equal(m.dedEarnBoard_({ ...d, on: false }, reps), '', 'the deductions table is not there (RUN-ME-043): nothing drawn');
   assert.match(m.dedEarnBoard_(d, []), /Hakuna kesi katika kipindi hiki[\s\S]*No cases in this window/, 'no cases: said, not an empty table');
