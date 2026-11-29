@@ -860,7 +860,7 @@ var READ_FNS = { dashboardFull:1, orodhaJudge:1, dashboardProbe:1, officerBoards
   expectedDefaulters:1, assignments:1, followup:1, followupReport:1, promises:1, par:1,
   weekly:1, leaderReports:1, reports:1, commission:1, callReport:1, callAgents:1,
   complaints:1, complaintLog:1, restructures:1, restructureEligible:1, legalPreview:1,
-  legalFind:1, legalRecoveries:1, demandNoticePrint:1, demandNotices:1, abnormal:1, deductions:1, deductionsWeek:1, fraudCases:1, fraudFind:1,
+  legalFind:1, legalRecoveries:1, demandNoticePrint:1, writeoffList:1, writeoffCase:1, writeoffFile:1, demandNotices:1, abnormal:1, deductions:1, deductionsWeek:1, fraudCases:1, fraudFind:1,
   advStaff:1, advRequestPage:1, advQueue:1, advReport:1, credit:1, teams:1, leadersCheck:1, settings:1, storageUsage:1, claudianStatus:1, claudianChats:1, claudianThread:1, claudianChatsExport:1,
   accessCodes:1, officerAccounts:1, loans:1, loanPipeline:1, hints:1, comments:1,
   // HOPE Loan's own reads -- opening a queue must not wipe the HOPE PMO screens' cache, and
@@ -881,7 +881,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-11-29-d';
+var BUILD = '2026-11-29-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1156,6 +1156,11 @@ var NAV = [
      to (public/mod/fraud.js; the rule in api/_lib/fraud.js). Granted like `audit`: admins from
      the start, then whoever the tab is ticked for. */
   { id:'fraud',       label:'Fraud Detector', ic:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 8v3.5M11 14.5h.01"/>' },
+  /* THE WRITE-OFF TAB (handbook Part 175) -- "I need a nav to list all defaulters who have their chronic date column more than last 18 months so that in the normal
+     defaulter customer cards - people can choose/tick and add custom comments to - so as to collect report of writing off defaulters from there. Also one can add
+     attachment." Granted like `audit`: admins from the start, then whoever the tab is ticked for. Its screen is the module public/mod/writeoff.js; its section of the
+     defaulter card (openFollowup) is drawn for a person who holds it. */
+  { id:'writeoff',    label:'Kufuta madeni / Write-off', ic:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9.5 12.5l5 5M14.5 12.5l-5 5"/>' },
   { id:'restructure', label:'Loan Restructuring', ic:'<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>' },
   { id:'credit',      label:'Credit Analysts', ic:'<path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 5-6"/>' },
   /* THE CREDIT INFO PANE, directly under the analysts it summarises. It reads the SAME answer
@@ -1436,7 +1441,7 @@ function buildNav(){
    presStop). */
 var MOD_OF = { deduct:'deduct', advreq:'advance', advappr:'advance', advrep:'advance', advstaff:'advance',
   leavereq:'leave', leaveappr:'leave', leaverep:'leave',
-  legal:'legal', fraud:'fraud', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest',
+  legal:'legal', fraud:'fraud', writeoff:'writeoff', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest',
   devlock:'devices', devunlock:'devices', teams:'admin', settings:'admin', bonusplan:'bonusplan', checklist:'checklist', present:'present',
   /* THE REPORTS AND ANALYSIS SCREENS -- read, not worked: the month report and team trend,
      PAR, the audit report, Reports, commission and its month, calls, the credit boards, Best
@@ -7301,6 +7306,9 @@ function openFollowup(r){
     + (r.status?'<div class="frow"><span>Status</span><span>'+esc(r.status)+'</span></div>':'')
     + (r.ds?'<div class="frow"><span>D.S</span><span>'+esc(r.ds)+'</span></div>':'')
     + '</div>'
+    /* THE WRITE-OFF SECTION (handbook Part 175): empty unless the person holds the Write-off tab AND the customer is more than eighteen months past their chronic date
+       (or already has a case) -- public/mod/writeoff.js draws it, after this card is whole. */
+    + '<div id="woBox"></div>'
     + '<div class="card" style="padding:12px"><b style="font-size:13px">Historia / History</b><div id="hist"><div class="sk" style="margin:14px auto"></div></div></div>'
     + '<div class="fld"><label>Hali ya ufuatiliaji / Follow-up status</label><select id="fuStatus"><option value=""></option>'
       + FU_STATUSES.map(function(s){ return '<option>'+esc(s)+'</option>'; }).join('') + '</select></div>'
@@ -7353,6 +7361,8 @@ function openFollowup(r){
         + (c.fu_status?'<span class="chip '+chipFor(c.fu_status)+'">'+esc(c.fu_status)+'</span> ':'') + esc(c.comment||'') + '</div>';
     }).join('') : (cx ? '' : '<div style="color:var(--soft);font-size:12.5px;padding:8px 0">Hakuna historia bado.</div>'));
   }).catch(function(){});
+  // The write-off section, for a person who holds the tab: one more read when the card opens, after the card is drawn, and nothing at all for anybody else.
+  if (allowed('writeoff')) modLoad_('writeoff').then(function(){ woCard_(r); }, function(){});
   $('#fuStatus').onchange = function(){
     var v=this.value;
     $('#wDate').classList.toggle('hide', FU_NEED_DATE.indexOf(v)<0);

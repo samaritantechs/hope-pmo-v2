@@ -8587,6 +8587,16 @@ async function claudianThread(db, user, a) {
   const M = await import('./claudian-chats.js');
   return M.claudianChatThread(db, a || {});
 }
+/* THE WRITE-OFF TAB (handbook Part 175) -- "I need a nav to list all defaulters who have their chronic date column more than last 18 months so that in the normal
+   defaulter customer cards - people can choose/tick and add custom comments to - so as to collect report of writing off defaulters from there. Also one can add
+   attachment." (the owner, 29 Nov 2026). Six functions, gated on the tab `writeoff` (FN_TAB); the three that write are AUDITED, so a view-only code is refused at the one
+   door. Their code lives in api/_lib/writeoff.js and is loaded when one of them is CALLED, never before (this file is imported by api/upload.js: CLAUDE.md section 1). */
+async function writeoffList(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.writeoffList(db, user, a || {}, nowMs); }
+async function writeoffCase(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.writeoffCase(db, user, a || {}, nowMs); }
+async function writeoffSave(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.writeoffSave(db, user, a || {}, nowMs); }
+async function writeoffFileAdd(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.writeoffFileAdd(db, user, a || {}, nowMs); }
+async function writeoffFile(db, user, a) { const M = await import('./writeoff.js'); return M.writeoffFile(db, user, a || {}); }
+async function writeoffFileRemove(db, user, a) { const M = await import('./writeoff.js'); return M.writeoffFileRemove(db, user, a || {}); }
 /* THE REPORT FOR CLAUDE, AND THE CLEAR (handbook Part 162) -- "I need to always export a report you may need at that window of Hope Ai, then clear all
    existing history so that i may always deliver you with what went on (so that you tell me any concerns) and keep the db fresh" (the owner, 25 Nov 2026).
    The export is a read like the list, gated on the tab; the clear deletes, so it is the admin's alone, audited (AUDITED: and so refused to a view-only
@@ -11326,6 +11336,7 @@ const FN = {
   staffRoster, saveStaffTeams,
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
+  writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -11780,6 +11791,8 @@ const FN_TAB = {
   fraudCases: ['fraud'], fraudFind: ['fraud'],
   // The Hope Ai tab (claudian-chats.js): what people asked Claudian-PMO. Granted like the audit log: admin from the start, a role when ticked.
   claudianChats: ['hopeai'], claudianThread: ['hopeai'], claudianChatsExport: ['hopeai'], claudianChatsClear: ['hopeai'],
+  // The Write-off tab (writeoff.js): the defaulters whose chronic date is more than 18 months old, the reasons ticked on each, a comment and papers. Granted like the audit log: admin from the start, a role when ticked.
+  writeoffList: ['writeoff'], writeoffCase: ['writeoff'], writeoffSave: ['writeoff'], writeoffFileAdd: ['writeoff'], writeoffFile: ['writeoff'], writeoffFileRemove: ['writeoff'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the
@@ -11819,6 +11832,7 @@ const NOTICE_MARKED = {
   promises:           (o, m) => ({ ...o, rows: m(o.rows) }),
   assignments:        (o, m) => ({ ...o, rows: m(o.rows) }),
   legalFind:          (o, m) => ({ ...o, rows: m(o.rows) }),
+  writeoffList:       (o, m) => ({ ...o, rows: m(o.rows) }),
   expdfLeader:        (o, m) => ({ ...o, rows: m(o.rows), ...(Array.isArray(o.dayTabs) ? { dayTabs: o.dayTabs.map(x => (x && Array.isArray(x.rows) ? { ...x, rows: m(x.rows) } : x)) } : {}) }),
 };
 async function withNoticeMarks_(db, fn, out, ask, nowMs) {

@@ -1,0 +1,346 @@
+/* =====================================================================================
+   THE WRITE-OFF TAB (handbook Part 175)
+
+     "I need a nav to list all defaulters who have their chronic date column more than last 18 months so that in the normal defaulter customer cards - people can
+      choose/tick and add custom comments to - so as to collect report of writing off defaulters from there. Also one can add attachment. Options by checkbox (1-2 goes
+      to direct writoff list report, the rest if a customer has 3+ tick checkbock goes to direct list report) 1. DEATH / KIFO 2. PERMENENT DISABILITY / ULEMAVU 3. DEMAND
+      NOTICE 4. DEBT COLLECTOR / AMEPELEKEWA BROKER 5. COURT CASE / ANA KESI MAHAKAMANI 6. BANKRUPCY / AMEFILISIKA 7. DISAPPEARANCE / HAJULIKANI ALIPO ... report of such
+      customers and analysis is at our WriteOff Navigation panel."                                                              -- the owner, 29 Nov 2026
+
+   WHO IS A CANDIDATE. A customer on the LATEST current defaulters deck (every weekday's file, one row for each customer: the book the Defaulters screens read) whose
+   chronic date is OLDER than eighteen calendar months: the date eighteen months before today (East Africa) is the line, and the day itself is not over it. One definition:
+   `isOld`, `cutoffKey`. The deck is read for the viewer's own teams at the database and in the page's own batch rule (`latestDeckAnyWeekday`).
+
+   THE CASE. One row for each customer somebody has ticked a reason for, commented on or attached a paper to (`writeoff_cases`, db/RUN-ME-094): the numbers ticked (REASONS),
+   a comment, and the customer's name, team, arrears and chronic date as they stood at the last save, so that the report still reads after the customer has left the deck.
+   The papers (`writeoff_files`) are a photo or a PDF, at most FILE_MAX for a case and FILE_MAX_BYTES each, kept as text the way the imprest receipts are, and never read with
+   the list: a list asks for how many, a paper is read when somebody opens it.
+
+   THE DIRECT LIST. "1-2 goes to direct writoff list report, the rest if a customer has 3+ tick checkbock goes to direct list report": a case is on the direct list when it
+   carries reason 1 or reason 2, or three or more reasons in all. ONE definition, `onDirectList`: the server answers it for every row and the page never works it out for a
+   row it drew from the server (the card's live hint runs the same rule on the page's copy of RULE, and a test holds the two equal over all 128 sets of ticks).
+
+   WHO MAY DO WHAT. Reading and ticking: whoever holds the tab `writeoff` (an admin from the start, a role when it is ticked on Roles & access), for the teams their code holds,
+   at the database; a view-only code reads and never writes (the one door's wall, AUDITED). Nothing here is read or written by /api/upload or /api/call, and this module is loaded
+   only when one of its functions is CALLED (api/_lib/portal-core.js imports it lazily: api/upload.js imports portal-core.js).
+
+   WITHOUT THE MIGRATION (db/RUN-ME-094 not run) the list is still drawn from the deck, says which file to run, and ticking is refused with the same words: nothing fails.
+   ===================================================================================== */
+import { randomUUID } from 'node:crypto';
+import { fetchAll } from './supabase.js';
+import { teamMatchList, latestSnapshotDate, latestDeckAnyWeekday } from './snapshots.js';
+import { todayKey } from './time.js';
+
+/** "more than last 18 months": the chronic date is older than the same day eighteen calendar months ago. */
+export const WRITEOFF_MONTHS = 18;
+/** The seven reasons, in the owner's own order and words (Swahili where they gave it; the one they gave no Swahili for is the Legal tab's own word for it). */
+export const REASONS = Object.freeze([
+  Object.freeze({ n: 1, sw: 'Kifo', en: 'Death' }),
+  Object.freeze({ n: 2, sw: 'Ulemavu wa kudumu', en: 'Permanent disability' }),
+  Object.freeze({ n: 3, sw: 'Notisi ya madai', en: 'Demand notice' }),
+  Object.freeze({ n: 4, sw: 'Amepelekewa broker', en: 'Debt collector' }),
+  Object.freeze({ n: 5, sw: 'Ana kesi mahakamani', en: 'Court case' }),
+  Object.freeze({ n: 6, sw: 'Amefilisika', en: 'Bankruptcy' }),
+  Object.freeze({ n: 7, sw: 'Hajulikani alipo', en: 'Disappeared' }),
+]);
+/** The direct-list rule: any of these reasons alone, or this many reasons in all. */
+export const RULE = Object.freeze({ direct: Object.freeze([1, 2]), ticks: 3 });
+/** Papers: how many a case may hold, how big one may be, how small. 600 KB keeps a case under 3 MB and a request well under the host's 4.5 MB body limit. */
+export const FILE_MAX = 5;
+export const FILE_MAX_BYTES = 600 * 1024;
+export const FILE_MIN_BYTES = 16;
+export const COMMENT_MAX = 4000;
+const MIMES = ['image/jpeg', 'image/png', 'application/pdf'];
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
+
+export const NOTE = 'Jedwali la kufuta madeni halipo bado: endesha db/RUN-ME-094-write-off.sql kwenye SQL editor. '
+  + '/ The write-off table is not there yet: run db/RUN-ME-094-write-off.sql in the SQL editor.';
+
+const K = s => String(s == null ? '' : s).trim().toUpperCase();
+const bad = m => { const e = new Error(m); e.status = 400; return e; };
+const forbid = m => { const e = new Error(m); e.status = 403; return e; };
+const dayOf = v => String(v == null ? '' : v).slice(0, 10);
+const keyOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v);
+const money = v => (v == null || v === '' ? null : Math.round((Number(v) || 0) * 100) / 100);
+
+/* ------------------------------------------------------------------ the rules (pure) */
+/** A date key, n calendar months later (n may be negative); the day is kept, or cut to the last day of a shorter month (31 Aug less 6 months is 28 Feb). Null for a non-date. */
+export function addMonthsKey(key, n) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(key == null ? '' : key));
+  if (!m) return null;
+  const total = (+m[1]) * 12 + (+m[2] - 1) + n;
+  const y = Math.floor(total / 12), mo = ((total % 12) + 12) % 12;
+  const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
+  return String(y).padStart(4, '0') + '-' + String(mo + 1).padStart(2, '0') + '-' + String(Math.min(+m[3], last)).padStart(2, '0');
+}
+/** The line: a chronic date BEFORE this day is more than eighteen months old. */
+export const cutoffKey = today => addMonthsKey(today, -WRITEOFF_MONTHS);
+/** Older than the line (strictly: the day eighteen months ago is exactly eighteen months, not more). A missing or unreadable chronic date is never old. */
+export function isOld(chronic, cutoff) {
+  const c = dayOf(chronic);
+  return keyOk(c) && !!cutoff && c < cutoff;
+}
+/** Whole months from the chronic date to today (a day short of the month is not counted); null for a non-date. */
+export function monthsSince(chronic, today) {
+  const a = /^(\d{4})-(\d{2})-(\d{2})/.exec(dayOf(chronic)), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(today || ''));
+  if (!a || !b) return null;
+  return ((+b[1]) - (+a[1])) * 12 + ((+b[2]) - (+a[2])) - (+b[3] < +a[3] ? 1 : 0);
+}
+/** The numbers ticked: whole numbers 1 to 7, each once, in order. Anything else is a mistake of the caller and is refused, never dropped in silence. */
+export function cleanReasons(v) {
+  if (v == null || v === '') return [];
+  const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(/[\s,]+/).filter(Boolean) : null;
+  if (!list) throw bad('Sababu zimekosewa. / The reasons are not a list.');
+  const out = new Set();
+  for (const x of list) {
+    const n = typeof x === 'number' ? x : (typeof x === 'string' && /^\d+$/.test(x.trim())) ? Number(x) : NaN;      // a number, or its digits: nothing that merely turns into one
+    if (!Number.isInteger(n) || n < 1 || n > REASONS.length) throw bad('Sababu ni namba 1 hadi ' + REASONS.length + ' tu. / A reason is a number from 1 to ' + REASONS.length + '.');
+    out.add(n);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+/** THE DIRECT LIST'S ONE RULE: reason 1 or 2 ticked, or three or more reasons in all. */
+export function onDirectList(reasons) {
+  const r = cleanReasons(reasons);
+  return r.some(n => RULE.direct.includes(n)) || r.length >= RULE.ticks;
+}
+const cleanComment = v => {
+  const s = String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (s.length > COMMENT_MAX) throw bad('Maoni ni marefu mno (zaidi ya ' + COMMENT_MAX + '). / The comment is too long (over ' + COMMENT_MAX + ' characters).');
+  return s;
+};
+const cleanRef = v => {
+  const s = String(v == null ? '' : v).trim();
+  if (!s || s.length > 40) throw bad('REF# haijachaguliwa. / No customer chosen.');
+  return s;
+};
+const isUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
+const whoOf = user => String((user && (user.name || user.role)) || 'ADMIN').replace(/\s+/g, ' ').trim().slice(0, 80);
+
+/* ------------------------------------------------------------------ the database */
+/** Narrow a read to the teams the person holds, at the database: the portal's own `onTeams`, one line. */
+const onTeams = (q, teams) => (teams && teams.length ? q.in('team', teamMatchList(teams)) : q);
+const tableMissing = e => /writeoff_(cases|files)|does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const DECK_COLS = ['ref', 'full_name', 'contact', 'guarantor_name', 'guarantor_contact', 'team', 'branch', 'zone', 'status', 'ds', 'dc', 'days_elapsed', 'arrears', 'balance',
+  'disb_date', 'expire_date', 'chronic_date', 'last_trans_date', 'weekday'];
+const CASE_COLS = 'ref, team, full_name, contact, arrears, balance, chronic_date, reasons, comment, marked_by, marked_at, updated_by, updated_at, confirmed_at, confirmed_by, confirmed_arrears, confirmed_note';
+const FILE_COLS = 'id, ref, name, mime, bytes, uploaded_by, uploaded_at';
+
+/** The latest current deck, every weekday, one row for each customer, for the viewer's teams (and, when `ref` is given, that customer alone). */
+async function deckRows(db, user, ref) {
+  const date = await latestSnapshotDate(db, 'defaulter_snapshots', { snapshot_type: 'current' });
+  if (!date) return { date: null, rows: [] };
+  const filters = { snapshot_type: 'current' };
+  if (ref) filters.ref = ref;
+  const out = await latestDeckAnyWeekday(db, 'defaulter_snapshots', filters, { onDate: date, columns: DECK_COLS, teams: user && user.teams });
+  return { date, rows: out.rows };
+}
+/** The cases the person's teams hold, or null when the table is not there (db/RUN-ME-094 not run). */
+async function readCases(db, user, ref) {
+  try {
+    return await fetchAll(() => {
+      let q = onTeams(db.from('writeoff_cases').select(CASE_COLS), user && user.teams);
+      if (ref) q = q.eq('ref', ref);
+      return q;
+    });
+  } catch (e) { if (tableMissing(e)) return null; throw e; }
+}
+/** The papers of these cases, their names and sizes but never their contents: [{ id, ref, name, mime, bytes, uploaded_by, uploaded_at }], sixty refs to a read. */
+async function readFileMeta(db, refs) {
+  const list = [...new Set(refs)].filter(Boolean);
+  if (!list.length) return [];
+  const chunks = [];
+  for (let i = 0; i < list.length; i += 60) chunks.push(list.slice(i, i + 60));
+  try {
+    const parts = await Promise.all(chunks.map(c => fetchAll(() => db.from('writeoff_files').select(FILE_COLS).in('ref', c).order('uploaded_at', { ascending: true }))));
+    return parts.flat();
+  } catch (e) { if (tableMissing(e)) return []; throw e; }
+}
+const metaOf = f => ({ id: f.id, name: f.name, mime: f.mime, bytes: f.bytes, uploaded_by: f.uploaded_by || null, uploaded_at: f.uploaded_at || null });
+
+/** One customer as the list and the card draw them: the deck's figures (fresh, when the customer is still on the file) with the case laid over them. */
+function viewOf(deck, c, files, today, cutoff) {
+  const d = deck || null;
+  const src = d || c || {};
+  const chronic = dayOf(src.chronic_date);
+  const reasons = c ? cleanReasons(c.reasons || []) : [];
+  return {
+    ref: String(src.ref == null ? (c && c.ref) : src.ref).trim(),
+    team: src.team == null ? (c && c.team) || null : src.team,
+    full_name: src.full_name || null,
+    contact: src.contact || null,
+    guarantor_name: d ? d.guarantor_name || null : null,
+    guarantor_contact: d ? d.guarantor_contact || null : null,
+    status: d ? d.status || null : null,
+    ds: d ? d.ds || null : null,
+    dc: d && d.dc != null ? Number(d.dc) : null,
+    days_elapsed: d && d.days_elapsed != null ? Number(d.days_elapsed) : null,
+    arrears: money(src.arrears), balance: money(src.balance),
+    chronic_date: keyOk(chronic) ? chronic : null,
+    disb_date: d ? dayOf(d.disb_date) || null : null,
+    expire_date: d ? dayOf(d.expire_date) || null : null,
+    last_trans_date: d ? dayOf(d.last_trans_date) || null : null,
+    zone: d ? d.zone || null : null, branch: d ? d.branch || null : null,
+    months: monthsSince(chronic, today),
+    candidate: !!d && isOld(chronic, cutoff),
+    onFile: !!d,
+    marked: !!c,
+    reasons, ticks: reasons.length,
+    direct: !!c && onDirectList(reasons),
+    comment: c ? c.comment || '' : '',
+    marked_by: c ? c.marked_by || null : null, marked_at: c ? c.marked_at || null : null,
+    updated_by: c ? c.updated_by || null : null, updated_at: c ? c.updated_at || null : null,
+    files: files || 0,
+    confirmed: !!(c && c.confirmed_at),
+    confirmed_at: c ? c.confirmed_at || null : null, confirmed_by: c ? c.confirmed_by || null : null,
+    confirmed_arrears: c ? money(c.confirmed_arrears) : null, confirmed_note: c ? c.confirmed_note || null : null,
+  };
+}
+/** Which deck row of a customer a case belongs to: the one in the case's own team when the customer sits in several, else the first. */
+function deckFor(byRef, ref, team) {
+  const list = byRef.get(String(ref).trim());
+  if (!list || !list.length) return null;
+  return list.find(r => K(r.team) === K(team)) || list[0];
+}
+const common = (user, today, cutoff, on, extra) => ({
+  on, note: on ? null : NOTE, today, cutoff, months: WRITEOFF_MONTHS, reasons: REASONS, rule: RULE,
+  limits: { files: FILE_MAX, bytes: FILE_MAX_BYTES, comment: COMMENT_MAX }, canEdit: !!user && !user.readOnly, ...extra,
+});
+
+/* ------------------------------------------------------------------ the list */
+/** THE LIST: every candidate (a customer on the latest current deck whose chronic date is more than eighteen months old) and every customer who has a case, for the viewer's
+    teams, oldest chronic date first. A customer with a case who has left the deck is on it too, marked `onFile: false` (they paid or left: the report says so). */
+export async function writeoffList(db, user, args, nowMs = Date.now()) {
+  const today = todayKey(nowMs), cutoff = cutoffKey(today);
+  const [deck, cases] = await Promise.all([deckRows(db, user), readCases(db, user)]);
+  const on = Array.isArray(cases);
+  const files = on ? await readFileMeta(db, cases.map(c => String(c.ref).trim())) : [];
+  const nFiles = new Map();
+  for (const f of files) nFiles.set(String(f.ref).trim(), (nFiles.get(String(f.ref).trim()) || 0) + 1);
+  const byRef = new Map();
+  for (const r of deck.rows) { const k = String(r.ref).trim(); if (!byRef.has(k)) byRef.set(k, []); byRef.get(k).push(r); }
+  const caseOf = new Map((cases || []).map(c => [String(c.ref).trim(), c]));
+  const out = [];
+  for (const r of deck.rows) {                              // one row for each customer and team already: latestDeckAnyWeekday took the newest file of each weekday's deck, then one row each
+    const ref = String(r.ref).trim();
+    if (!isOld(r.chronic_date, cutoff) && !caseOf.has(ref)) continue;
+    out.push(viewOf(r, caseOf.get(ref) || null, nFiles.get(ref) || 0, today, cutoff));
+  }
+  for (const c of cases || []) {                            // a case whose customer is not on the deck any more
+    const ref = String(c.ref).trim();
+    if (byRef.has(ref)) continue;
+    out.push(viewOf(null, c, nFiles.get(ref) || 0, today, cutoff));
+  }
+  out.sort((a, b) => (a.chronic_date || '9999') < (b.chronic_date || '9999') ? -1 : (a.chronic_date || '9999') > (b.chronic_date || '9999') ? 1 : (b.arrears || 0) - (a.arrears || 0));
+  return common(user, today, cutoff, on, { date: deck.date, rows: out });
+}
+
+/* ------------------------------------------------------------------ one customer's card */
+/** THE CARD'S SECTION for one customer: whether they are a candidate, their case if they have one, and its papers' names. Asked when a defaulter card opens for a person who holds the tab. */
+export async function writeoffCase(db, user, args, nowMs = Date.now()) {
+  const ref = cleanRef(args && args.ref);
+  const today = todayKey(nowMs), cutoff = cutoffKey(today);
+  const [deck, cases] = await Promise.all([deckRows(db, user, ref), readCases(db, user, ref)]);
+  const on = Array.isArray(cases);
+  const c = on && cases.length ? cases[0] : null;
+  const files = c ? await readFileMeta(db, [ref]) : [];
+  const d = deckFor(new Map([[ref, deck.rows]]), ref, c && c.team);
+  const view = viewOf(d, c, files.length, today, cutoff);
+  return common(user, today, cutoff, on, { ref, date: deck.date, row: view, candidate: view.candidate, onFile: view.onFile, case: !!c, files: files.map(metaOf) });
+}
+
+/* ------------------------------------------------------------------ ticking */
+/** TICK AND COMMENT: save the reasons and the comment of one customer's case. The customer must be a candidate (on the latest current deck, chronic date more than eighteen
+    months old, in the person's teams) or already have a case; the case keeps the customer's name, team and figures as they stood at this save. Returns the card's answer. */
+export async function writeoffSave(db, user, args, nowMs = Date.now()) {
+  const a = args || {};
+  const ref = cleanRef(a.ref);
+  const reasons = cleanReasons(a.reasons);
+  const comment = cleanComment(a.comment);
+  const today = todayKey(nowMs), cutoff = cutoffKey(today);
+  const [deck, cases] = await Promise.all([deckRows(db, user, ref), readCases(db, user, ref)]);
+  if (!Array.isArray(cases)) throw bad(NOTE);
+  const c = cases.length ? cases[0] : null;
+  const d = deckFor(new Map([[ref, deck.rows]]), ref, c && c.team);
+  if (!c && !(d && isOld(d.chronic_date, cutoff))) {
+    throw bad(d
+      ? 'Mteja huyu bado hajafikisha miezi ' + WRITEOFF_MONTHS + ' tangu chronic. / This customer is not more than ' + WRITEOFF_MONTHS + ' months past their chronic date yet.'
+      : 'Mteja huyu hayuko kwenye faili la sasa la waliokosa kwa timu zako. / This customer is not on the current defaulters file for your teams.');
+  }
+  if (c && c.confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+  const who = whoOf(user), now = new Date(nowMs).toISOString();
+  const row = { ref, reasons, comment: comment || null, updated_by: who, updated_at: now };
+  if (d) Object.assign(row, { team: d.team || null, full_name: d.full_name || null, contact: d.contact || null, arrears: money(d.arrears), balance: money(d.balance), chronic_date: keyOk(dayOf(d.chronic_date)) ? dayOf(d.chronic_date) : null });
+  if (!c) Object.assign(row, { marked_by: who, marked_at: now });
+  const { error } = await db.from('writeoff_cases').upsert([row], { onConflict: 'ref' });
+  if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  return writeoffCase(db, user, { ref }, nowMs);
+}
+
+/* ------------------------------------------------------------------ papers */
+const MAGIC = {
+  'image/jpeg': b => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
+  'image/png': b => b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a,
+  'application/pdf': b => b.length > 5 && b.slice(0, 5).toString('latin1') === '%PDF-',
+};
+/** A paper as the page sends it (a data URL or bare base64) into the bytes it holds, or a refusal. The kind is decided by the bytes, not the name. */
+export function decodePaper(mime, data) {
+  if (!MIMES.includes(mime)) throw bad('Aina ya faili hairuhusiwi: picha (JPEG, PNG) au PDF tu. / That kind of file is not allowed: a photo (JPEG, PNG) or a PDF only.');
+  let b64 = String(data == null ? '' : data).trim();
+  const m = /^data:([^;,]+);base64,/.exec(b64);
+  if (m) { if (m[1].toLowerCase() !== mime) throw bad('Faili halilingani na aina yake. / The file does not match its kind.'); b64 = b64.slice(m[0].length); }
+  if (!b64 || b64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) throw bad('Faili halikusomeka. / The file could not be read.');
+  const buf = Buffer.from(b64, 'base64');
+  if (buf.length > FILE_MAX_BYTES) throw bad('Faili ni kubwa mno (zaidi ya ' + Math.round(FILE_MAX_BYTES / 1024) + ' KB). Ipunguze kisha jaribu tena. / The file is too big (over ' + Math.round(FILE_MAX_BYTES / 1024) + ' KB): make it smaller and try again.');
+  if (buf.length < FILE_MIN_BYTES || !MAGIC[mime](buf)) throw bad('Faili si ' + (mime === 'application/pdf' ? 'PDF' : 'picha') + ' halali. / That file is not a valid ' + (mime === 'application/pdf' ? 'PDF' : 'photo') + '.');
+  return { b64: buf.toString('base64'), bytes: buf.length };
+}
+const cleanName = (v, mime) => {
+  const s = String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/^.*[\\/]/, '').replace(/[<>"'`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  return s || ('hati.' + EXT[mime]);
+};
+/** ATTACH A PAPER to a customer's case. The case must exist (the card saves it first), the customer must be in the person's teams, five papers at most. Returns the case's papers. */
+export async function writeoffFileAdd(db, user, args, nowMs = Date.now()) {
+  const a = args || {};
+  const ref = cleanRef(a.ref);
+  const mime = String(a.mime || '').toLowerCase().trim();
+  const paper = decodePaper(mime, a.data);
+  const [cases, have] = await Promise.all([readCases(db, user, ref), readFileMeta(db, [ref])]);
+  if (!Array.isArray(cases)) throw bad(NOTE);
+  if (!cases.length) throw bad('Hifadhi kadi kwanza, kisha ongeza faili. / Save the card first, then add the file.');
+  if (cases[0].confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+  if (have.length >= FILE_MAX) throw bad('Faili ' + FILE_MAX + ' tu kwa kila mteja. / At most ' + FILE_MAX + ' files for a customer.');
+  const row = { id: randomUUID(), ref, name: cleanName(a.name, mime), mime, bytes: paper.bytes, data: paper.b64, uploaded_by: whoOf(user), uploaded_at: new Date(nowMs).toISOString() };
+  const { error } = await db.from('writeoff_files').insert([row]);
+  if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  return { ref, files: [...have, row].map(metaOf) };
+}
+/** The paper's one row, with its contents, once its case is shown to be in the person's teams. */
+async function paperOf(db, user, id, withData) {
+  if (!isUuid(id)) throw bad('Faili halijachaguliwa. / No file chosen.');
+  let f;
+  try {
+    const r = await db.from('writeoff_files').select(withData ? FILE_COLS + ', data' : FILE_COLS).eq('id', id).maybeSingle();
+    if (r.error) throw r.error;
+    f = r.data;
+  } catch (e) { if (tableMissing(e)) throw bad(NOTE); throw e; }
+  if (!f) throw bad('Faili halipo. / That file is not there.');
+  const cases = await readCases(db, user, String(f.ref).trim());
+  if (!Array.isArray(cases) || !cases.length) throw forbid('Faili hili si la timu zako. / That file is not of your teams.');
+  return { f, c: cases[0] };
+}
+/** OPEN A PAPER: the file's name, kind and contents (base64). Asked when somebody opens it, never with a list. */
+export async function writeoffFile(db, user, args) {
+  const { f } = await paperOf(db, user, String((args && args.id) || '').trim(), true);
+  return { id: f.id, ref: f.ref, name: f.name, mime: f.mime, bytes: f.bytes, data: f.data };
+}
+/** TAKE A PAPER OFF a case. Returns what is left. */
+export async function writeoffFileRemove(db, user, args) {
+  const id = String((args && args.id) || '').trim();
+  const { f, c } = await paperOf(db, user, id, false);
+  if (c.confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+  const { error } = await db.from('writeoff_files').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+  const left = await readFileMeta(db, [String(f.ref).trim()]);
+  return { ref: String(f.ref).trim(), removed: id, files: left.map(metaOf) };
+}

@@ -220,10 +220,23 @@ args: `type` (`current`/`initial`), `weekday` · answer: `type, weekday, date, r
 Each answers `rows[…]` plus its own totals; their first-row fields are listed in the generated
 appendix below. They are working screens rather than management reports.
 
-**The demand-notice mark (handbook Part 173).** A customer row of `followup`, `expectedDefaulters`, `promises`, `assignments` and `legalFind`, and of `expdfLeader` (its `rows` and
+**The demand-notice mark (handbook Part 173).** A customer row of `followup`, `expectedDefaulters`, `promises`, `assignments`, `legalFind` and `writeoffList`, and of `expdfLeader` (its `rows` and
 each `dayTabs[].rows`), carries **`dn: 1`** when its REF has a row in `demand_notices` (any date, any source, cleared or not) and no `dn` otherwise; the answer carries
 **`dnOk: false`** when the set of such REFs could not be had in time (the rows are then unmarked). The phone's lists (`api_callList` for the defaulters, the Exp.Def list and a
 collection officer's near-wins; `api_callFind` for a customer who owes) carry the same two fields. No other screen has them.
+
+### writeoffList · writeoffCase · writeoffSave · writeoffFileAdd · writeoffFile · writeoffFileRemove — the Write-off tab (handbook Part 175)
+All gated on the tab `writeoff`; the last three of `Save`, `FileAdd`, `FileRemove` write (audited, refused to a view-only code). **`writeoffList`** (no arguments) answers `on` (false, with `note`
+naming `db/RUN-ME-094`, where the tables are not there), `today`, `cutoff` (the same day eighteen months ago: a chronic date BEFORE it is "more than 18 months"), `months` (18), `date` (the latest
+current deck the list is read from), `reasons[{n, sw, en}]` (the seven, in the owner's order), `rule{direct:[1,2], ticks:3}` (reason 1 or 2, or three reasons in all, put a customer on the direct
+list), `limits{files, bytes, comment}`, `canEdit`, and `rows[]` for the viewer's teams, oldest chronic date first: `ref, team, full_name, contact, guarantor_name, guarantor_contact, status, ds,
+dc, days_elapsed, arrears, balance, chronic_date, disb_date, expire_date, last_trans_date, zone, branch, months, candidate` (on the deck and over the line), `onFile`, `marked` (has a case),
+`reasons[]`, `ticks`, `direct` (the server's one rule), `comment`, `marked_by`, `marked_at`, `updated_by`, `updated_at`, `files` (how many papers), `confirmed`, `confirmed_at`, `confirmed_by`,
+`confirmed_arrears`, `confirmed_note`, and `dn` (the demand-notice mark). A case whose customer has left the deck is a row with `onFile: false` and the figures the case kept. **`writeoffCase`**
+(`ref`) answers the same header, `row` (that customer as above), `candidate`, `onFile`, `case` (whether a case exists) and `files[{id, name, mime, bytes, uploaded_by, uploaded_at}]`: names and sizes,
+never contents. **`writeoffSave`** (`ref, reasons[], comment`) answers like `writeoffCase`. **`writeoffFileAdd`** (`ref, name, mime, data`: a data URL or bare base64 of a JPEG, PNG or PDF of at
+most 600 KB; five papers a case) answers `{ref, files[]}`. **`writeoffFile`** (`id`) answers `{id, ref, name, mime, bytes, data}` (the contents, base64): the only answer that carries them.
+**`writeoffFileRemove`** (`id`) answers `{ref, removed, files[]}`.
 
 <details><summary>Appendix — generated key list for the working screens</summary>
 

@@ -170,6 +170,7 @@ export const TAB_NOTES = {
   leaverep: ['Leave report', 'Leave taken and balances.'],
   legal: ['Legal / Demand Notices', 'Issue and reprint demand notices; recovery by week, per lawyer.'],
   fraud: ['Fraud Detector', 'Parties of approved loans against each other and against the defaults sheet.'],
+  writeoff: ['Write-off', 'Defaulters over 18 months past their chronic date. On the defaulter card tick the reasons (death, disability, notice, broker, court, bankruptcy, disappeared), comment, attach papers. Death or disability, or three reasons: the direct write-off list.'],
   restructure: ['Loan Restructuring', 'Restructure requests, who is eligible and the decisions.'],
   credit: ['Credit Analysts', 'The credit analysts\' book and statistics.'],
   reports: ['Leader Reports', 'Reports by leader.'],
