@@ -17,7 +17,7 @@
    THE ANSWERS ARE THE SYSTEM'S RULES, in the words the handbook gives them (the Part is named
    beside each). A figure that is a setting is a PLACEHOLDER filled from Settings at the moment of
    the answer ({minSecs}, {salesCust}, {salesAmt}, {ecolPct}, {colPct}, {recPct}, {recAmt},
-   {callsDay}, {advAmounts}): the owner changes a target in Settings and the answer follows. Swahili first in each entry, as the
+   {callsDay}, {advAmounts}, and {contactsSw} / {contactsEn}, the two names a person is sent to for a code): the owner changes a target in Settings and the answer follows. Swahili first in each entry, as the
    screens are; the owner reads the Swahili and corrects it (the same order of work as the
    language audit, Part 153).
 
@@ -76,6 +76,15 @@ const ENTRIES = [
   { id: 'no-access', any: true,
     sw: { q: 'Kwa nini sioni ukurasa au wateja fulani?', a: 'Unachoona kinategemea cheo chako, timu ulizopewa na kurasa ulizoruhusiwa. Ukihitaji ukurasa mwingine, mwambie admin akutikie kwenye "Nafasi na ruhusa".' },
     en: { q: 'Why can I not see a screen or some customers?', a: 'What you see depends on your role, your teams and the screens you were granted. If you need another screen, ask the admin to tick it under "Roles & access".' } },
+
+  // Part 174 (the owner, 29 Nov: "a person who uploads current files hourly determines updates unlike our live system"; "If one needs a team or leader code - tell them to check PMO Data or Admin"):
+  // the two answers the owner wrote the sense of. {contactsSw} and {contactsEn} are the two names the owner types in Settings (never in the repository); with none typed they read "PMO Data au Admin".
+  { id: 'data-freshness', any: true,
+    sw: { q: 'Kwa nini takwimu hazijasasishwa?', a: 'Takwimu za HOPE hufuata mafaili yanayopakiwa: anayepakia mafaili ya sasa (karibu kila saa) ndiye anayeamua yanapoonekana. Si moja kwa moja kama mfumo wa mikopo; kazi ya kuzisasisha haraka zaidi inaendelea.' },
+    en: { q: 'Why are my figures not updated yet?', a: 'HOPE\'s figures follow the files that are uploaded: whoever uploads the current files (about hourly) decides when they show. They are not live like the loan system; work to update them sooner is under way.' } },
+  { id: 'code-contacts', any: true,
+    sw: { q: 'Naipataje msimbo wa timu au wa kiongozi?', a: 'Msimbo wa kuingia wa timu au wa kiongozi haitolewi hapa. Muulize {contactsSw}.' },
+    en: { q: 'Where do I get a team or leader code?', a: 'A team\'s or a leader\'s access code is not given here. Ask {contactsEn}.' } },
 
   // ---- the phone app ----
   { id: 'call-not-ticked', call: 'any',
@@ -164,6 +173,12 @@ export function faqAllowed(entry, subject) {
 export function faqChoices(subject, lang) {
   const l = langOf(lang);
   return FAQ.filter(e => faqAllowed(e, subject)).map(e => ({ id: e.id, q: e[l].q }));
+}
+
+/** The same two names as a phrase in each language, for a ready answer: "PMO Data (Asha) or the Admin (John)"; a name that is not typed is simply left out of the phrase. */
+export function contactsPhrase(c) {
+  const p = c && c.pmoData ? ' (' + c.pmoData + ')' : '', a = c && c.admin ? ' (' + c.admin + ')' : '';
+  return { en: 'PMO Data' + p + ' or the Admin' + a, sw: 'PMO Data' + p + ' au Admin' + a };
 }
 
 /** Fills the placeholders of an answer from the settings' figures; a placeholder with no figure is left as it is. */

@@ -233,3 +233,35 @@ test('A QUESTION ABOUT ONE\'S OWN LEAVE DAYS IS NOT ANSWERED WITH THE ALLOWANCE 
   assert.match(entry.en.a, /Remaining/);
   assert.match(entry.sw.a, /Zilizobaki/);
 });
+
+/* ---------------- Part 174: the two answers the owner wrote the sense of (29 Nov) ---------------- */
+/* "a person who uploads current files hourly determines updates unlike our live system - and we're in efforts to make the updates soon" and "If one needs a team or leader code - tell them
+   to check PMO Data or Admin". THESE QUESTIONS WERE TYPED BY THE AUTHOR OF THE KEYS, not by strangers: they show that the entries answer the ways a person plainly asks, nothing about how
+   well strangers are answered (the five password questions agents wrote before these entries existed are the independent ones, and are in the corpus above). Say so when quoting them. */
+test('THE TWO NEW READY ANSWERS (data freshness, who to ask for a code) ANSWER THE WAYS A PERSON PLAINLY ASKS, for everybody, and bring nothing else back (the author\'s own questions: not strangers\')', () => {
+  const FRESH = ['kwa nini data haijasasishwa bado', 'takwimu hazijasasishwa mbona', 'why are my figures not updated yet', 'when does the system update', 'why is the data old', 'mbona haiko live', 'figures are not updating',
+    'nani anapakia faili la sasa', 'inasasishwa kila baada ya muda gani', 'is the system real time', 'faili linapakiwa lini'];
+  const CODE = ['naomba msimbo wa timu yangu', 'nimesahau msimbo wangu wa kuingia', 'where can i get my access code', 'i need the leader code', 'code ya timu naipata wapi', 'who gives out the team code',
+    'my access code is not working', 'nimesahau password yangu nifanyeje', 'siwezi kuingia nina tatizo la msimbo'];
+  for (const who of [ADMIN, portal([]), portal(['dashboard']), LEAD, OFFICER]) {
+    for (const q of FRESH) { const r = M.faqMatch(who, q); assert.equal(r.best && r.best.id, 'data-freshness', JSON.stringify(who) + ' / ' + q + ' -> ' + JSON.stringify(r)); }
+    for (const q of CODE) { const r = M.faqMatch(who, q); assert.equal(r.best && r.best.id, 'code-contacts', JSON.stringify(who) + ' / ' + q + ' -> ' + JSON.stringify(r)); }
+  }
+  // and the questions that touch their words without being about them are NOT answered by them
+  for (const q of ['how do i upload a file for a customer', 'when does the demand notice get issued', 'how is recovery percentage calculated', 'nimepiga simu lakini alama haijaonekana', 'who approves advance requests',
+    'kiongozi wa timu anabadilishwaje', 'what do the arrows on the dashboard mean']) {
+    for (const who of [ADMIN, OFFICER]) {
+      const r = M.faqMatch(who, q);
+      assert.ok(!(r.best && (r.best.id === 'data-freshness' || r.best.id === 'code-contacts')), who.source + ' / ' + q + ' was answered by ' + JSON.stringify(r.best));
+    }
+  }
+});
+
+test('THE TWO ANSWERS SAY WHAT THE OWNER SAID, in both languages, and the names a person is sent to come from Settings, never from the repository', () => {
+  const f = FAQ.find(e => e.id === 'data-freshness'), c = FAQ.find(e => e.id === 'code-contacts');
+  assert.match(f.en.a, /follow the files that are uploaded/); assert.match(f.en.a, /about hourly/); assert.match(f.en.a, /not live like the loan system/); assert.match(f.en.a, /sooner is under way/);
+  assert.match(f.sw.a, /mafaili yanayopakiwa/); assert.match(f.sw.a, /karibu kila saa/); assert.match(f.sw.a, /Si moja kwa moja kama mfumo wa mikopo/);
+  assert.ok(c.en.a.includes('{contactsEn}') && c.sw.a.includes('{contactsSw}'), 'the names are placeholders filled from Settings');
+  assert.ok(!/\b(PMO Data|Admin)\b\s*\(/.test(c.en.a + c.sw.a), 'no name is written in the answer');
+  assert.ok(f.any === true && c.any === true, 'both are for everybody');
+});

@@ -77,12 +77,12 @@ const warn = console.warn; console.warn = () => {};
 
 /* The provider: records every request it is sent and answers what the world says. */
 const asked = [];
-const PROV = { text: 'Piga simu za portfolio kwa wateja wa leo.', fail: 0, delay: 0 };
+const PROV = { text: 'Piga simu za portfolio kwa wateja wa leo.', fail: 0, delay: 0, stop: 'end_turn' };
 const client = { messages: { create: async (req) => {
   asked.push(req);
   if (PROV.delay) await new Promise(r => setTimeout(r, PROV.delay));
   if (PROV.fail) throw Object.assign(new Error('provider said ' + PROV.fail), { status: PROV.fail });
-  return { content: [{ type: 'text', text: PROV.text }], usage: { input_tokens: 40, output_tokens: 12 }, stop_reason: 'end_turn' };
+  return { content: [{ type: 'text', text: PROV.text }], usage: { input_tokens: 40, output_tokens: 12 }, stop_reason: PROV.stop || 'end_turn' };
 } } };
 
 /* What the server was asked for, by the pages: so "nothing until the bubble is tapped" is a count, not a hope. */
@@ -892,6 +892,84 @@ await section('A24 (the link)', async () => {
   check('A24 any other address, and markup, is text and never a link', !!hostile && hostile.links.length === 0 && /evil\.example\/HOPE-Calls\.apk/.test(hostile.text) && /<a href=/.test(hostile.text), JSON.stringify(hostile));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-portal-link.png') });
   await ctx.close();
+});
+
+/* ============================ D174. PART 174 (handbook Part 174): whom to ask for a code, who leads a person, loan work, and no answer cut off ============================
+     "If one needs a team or leader code - tell them to check PMO Data or Admin" · "ive seen staff ask about their leaders names wishing to know the hierarchy and you just cut them off" · "never cut off"
+                                                                                                                                                       -- the owner, 29 Nov 2026 */
+await section('D174 (contacts, who is who, whole answers)', async () => {
+  // the book: KONGOWE (the clerk's team) with leaders named, and a team the clerk does not hold, with a phone and a staff ID in its row that must never travel
+  const tm = db._dump('teams');
+  Object.assign(tm.find(t => t.team === 'KONGOWE'), { gmo: 'ALPHA KANE', manager: 'BETA LOWE', opm: 'GAMMA REED' });
+  if (!tm.some(t => t.team === 'OTHERTEAM')) tm.push({ team: 'OTHERTEAM', zone: 'DAR', gmo: 'OMEGA VANCE', manager: 'ETA PRICE', opm: null, recovery: null, credit: null, expected: null, bike: null, team_code: 'OTH123', gmo_phone: '0712345678', staff_id: 'HOPE-0001' });
+  setting('CLAUDIAN_AI', 'ON'); setting('CLAUDIAN_CONTACT_PMO_DATA', ''); setting('CLAUDIAN_CONTACT_ADMIN', '');
+  C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); PROV.text = 'Piga simu leo.'; PROV.stop = 'end_turn'; seen.claudian.length = 0; asked.length = 0;
+  const lastMsg = () => (asked.length ? asked[asked.length - 1].messages[0].content : '');
+  const lineOf = head => (lastMsg().split('\n').find(l => l.startsWith(head)) || '');
+  let page, ctx;
+  try {
+    // (1) Settings: the two boxes are on the page, empty, and Save writes both rows
+    ({ page, ctx } = await portal('D174a'));
+    await page.evaluate(() => go('settings'));
+    const there = await until(page, () => !!document.getElementById('cfg_CLAUDIAN_CONTACT_PMO_DATA') && !!document.getElementById('cfg_CLAUDIAN_CONTACT_ADMIN') && !!document.getElementById('cfgSave_claudianContacts'), null, 12000);
+    const vals = there ? await page.evaluate(() => [document.getElementById('cfg_CLAUDIAN_CONTACT_PMO_DATA').value, document.getElementById('cfg_CLAUDIAN_CONTACT_ADMIN').value]) : [];
+    check('D1 Settings has the two boxes for whom to ask for a code, both empty: the names are the owner\'s to type', there && vals.join('|') === '|', JSON.stringify(vals));
+    await page.fill('#cfg_CLAUDIAN_CONTACT_PMO_DATA', 'Asha'); await page.fill('#cfg_CLAUDIAN_CONTACT_ADMIN', 'Omari 0712345678');
+    await page.click('#cfgSave_claudianContacts');
+    await until(page, () => /Saved/.test((document.getElementById('cfgOut_claudianContacts') || {}).textContent || ''));
+    check('D1 Save writes both rows', settingRow('CLAUDIAN_CONTACT_PMO_DATA') === 'Asha' && String(settingRow('CLAUDIAN_CONTACT_ADMIN')).startsWith('Omari'), JSON.stringify([settingRow('CLAUDIAN_CONTACT_PMO_DATA'), settingRow('CLAUDIAN_CONTACT_ADMIN')]));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-contacts-settings.png'), fullPage: false });
+    C.noteClaudianSettingsWritten(db);
+    // (2) the bubble: a question about a code carries the two names (a number typed in the box is dropped), a question that is not about one carries none
+    await page.evaluate(() => go('dashboard'));
+    await tap(page);
+    await until(page, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.chip').length > 0);
+    const chipIds = (await shape(page)).chipIds;
+    check('D2 the two new ready questions are on the list for everybody (data freshness, whom to ask for a code)', chipIds.includes('data-freshness') && chipIds.includes('code-contacts'), chipIds.join(','));
+    await page.locator('textarea').fill('naomba msimbo wa timu'); await page.keyboard.press('Enter'); await waitAnswer(page, 2);
+    check('D2 a question about a code carries the two names from Settings, and no code', lineOf('CONTACTS') === 'CONTACTS for a team code, a leader\'s code or an access code: ask PMO Data (Asha) or the Admin (Omari). Never state a code.' && !lastMsg().includes('0712345678'), lineOf('CONTACTS') || lastMsg().slice(0, 200));
+    await page.locator('textarea').fill('Nifanye nini kufikia malengo ya leo?'); await page.keyboard.press('Enter'); await waitAnswer(page, 4);
+    check('D2 and a question that is not about a code carries none (and no leaders line either)', !lastMsg().includes('CONTACTS') && !lastMsg().includes('LEADERS'));
+    // (3) a tapped ready answer shows the names, in the page's language
+    await page.evaluate(() => { const r = document.getElementById('claudianPMO').shadowRoot; const d = r.querySelector('details.faq'); if (d) d.open = true; });
+    await page.locator('.chip[data-id="code-contacts"]').first().click();
+    await until(page, () => /Muulize PMO Data/.test(document.getElementById('claudianPMO').shadowRoot.textContent));
+    const t3 = (await convo(page)).map(x => x.text).join(' | ');
+    check('D3 the tapped ready answer names the two people, in Swahili', /Muulize PMO Data \(Asha\) au Admin \(Omari\)\./.test(t3), t3.slice(-260));
+    await page.locator('.chip[data-id="data-freshness"]').first().click();
+    await until(page, () => /mfumo wa mikopo/.test(document.getElementById('claudianPMO').shadowRoot.textContent));
+    check('D3 and the one about late figures says they follow the uploaded files, not live', /hufuata mafaili yanayopakiwa/.test((await convo(page)).map(x => x.text).join(' | ')));
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-contacts-answer.png'), fullPage: false });
+    // (5) a drafted SMS is shown whole, even when its last sentence holds a word the closing-offer rule knows
+    seen.claudian.length = 0;
+    PROV.text = '«Habari [jina], tafadhali lipa TZS [kiasi] kabla ya [tarehe]. Tafadhali nijulishe ukilipa.»';
+    await page.locator('textarea').fill('andika sms ya kumkumbusha mteja'); await page.keyboard.press('Enter');
+    await until(page, () => /nijulishe ukilipa/.test(document.getElementById('claudianPMO').shadowRoot.textContent));
+    const sms = (await convo(page)).filter(x => x.kind.includes('a')).pop();
+    check('D5 the drafted SMS is shown whole: its last sentence is not taken for a closing offer', !!sms && /Habari \[jina\], tafadhali lipa TZS \[kiasi\] kabla ya \[tarehe\]\. Tafadhali nijulishe ukilipa\.»$/.test(sms.text), JSON.stringify(sms));
+    check('D5 and what the model was told is a loan-work prompt (the system text names LOAN WORK and WHO IS WHO)', /LOAN WORK/.test(asked[asked.length - 1].system[0].text) && /WHO IS WHO/.test(asked[asked.length - 1].system[0].text) && asked[asked.length - 1].max_tokens <= 400);
+    // (6) an answer the model was stopped in is shown up to its last whole sentence
+    PROV.stop = 'max_tokens'; PROV.text = 'Piga simu kwa kila mteja wa leo. Kisha weka ahadi na ufuatilie siku ya aha';
+    await page.locator('textarea').fill('nifanye nini kwa wateja waliochelewa'); await page.keyboard.press('Enter');
+    await until(page, () => /Piga simu kwa kila mteja wa leo\./.test(document.getElementById('claudianPMO').shadowRoot.textContent));
+    const cut = (await convo(page)).filter(x => x.kind.includes('a')).pop();
+    check('D6 an answer cut at the token ceiling ends at its last whole sentence, never in the middle of a word', !!cut && cut.text === 'Piga simu kwa kila mteja wa leo.', JSON.stringify(cut));
+    PROV.stop = 'end_turn'; PROV.text = 'Piga simu leo.';
+    await ctx.close(); ctx = null;
+    // (4) a person who holds one team is told who leads THAT team, and nobody else's; a phone and a staff ID in a row never travel
+    ({ page, ctx } = await portal('D174b', { code: 'CLK', lang: 'sw' }));
+    await tap(page);
+    await until(page, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.chip').length > 0);
+    await page.locator('textarea').fill('nani ni gmo wangu na meneja wangu?'); await page.keyboard.press('Enter'); await waitAnswer(page, 2);
+    const leaders = lineOf('LEADERS');
+    check('D4 a staff member who asks who leads them is given the leaders of their own team, named: GMO, manager and OPM of KONGOWE', /GMO: ALPHA KANE \(KONGOWE\)/.test(leaders) && /Manager: BETA LOWE \(KONGOWE\)/.test(leaders) && /OPM: GAMMA REED \(KONGOWE\)/.test(leaders), leaders.slice(0, 300));
+    check('D4 and the leaders of a team that is not theirs, a phone number and a staff ID are not in what the model was sent', !/OMEGA VANCE|ETA PRICE|0712345678|HOPE-0001|OTHERTEAM/.test(lastMsg()), lastMsg().slice(0, 400));
+    await page.locator('textarea').fill('nani ni omega vance?'); await page.keyboard.press('Enter'); await waitAnswer(page, 4);
+    check('D4 asking about a leader of another team brings no line about them either', !/OMEGA VANCE/.test(lineOf('LEADERS')) && !/ETA PRICE/.test(lineOf('LEADERS')), lineOf('LEADERS').slice(0, 300));
+  } finally {
+    if (ctx) await ctx.close();
+    setting('CLAUDIAN_AI', 'OFF'); setting('CLAUDIAN_CONTACT_PMO_DATA', ''); setting('CLAUDIAN_CONTACT_ADMIN', ''); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); PROV.stop = 'end_turn'; PROV.text = 'Piga simu za portfolio kwa wateja wa leo.';
+  }
 });
 
 await section('B (settings)', async () => {
