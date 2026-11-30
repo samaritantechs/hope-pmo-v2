@@ -19,7 +19,9 @@
      9. the follow-up drawer wears both beside the REF;
     10. with no function the list is whole and nothing is drawn or said; the Write-off tab (the audit's) names db/RUN-ME-096 and with the function installed does not;
     11. with the call failing the list is whole, no 18 is drawn, and a toast says so once, not as an error;
-    12. no page error on either page.
+    12. in the portal's DARK mode (applyTheme, the real toggle) the two circles are read against the dark card and the zebra row they sit on, at least 4.5 to 1 as text, and in the light theme they are the
+        colours they always were (the warning and the alarm colours were chosen for a white page: on the dark card the amber 18 read 2.4 to 1 and the red d 2.6 to 1);
+    13. no page error on either page.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -317,8 +319,48 @@ const writeoffNote = async pg => {
   check('11 a toast says the 18 is not available, and it is not an error', !!toast && /Alama ya 18 \(ufuatiliaji wa ziada\) haipatikani sasa/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
   await page.close();
 }
+// ---- 12. the portal in its dark mode: the circles are read against the dark card, not against the white page their colours were chosen for
+{
+  freshPortal({});
+  const page = await openPortal();
+  // WCAG contrast of each circle's colour against the colour a person really sees behind it (the first background up the tree that is not see-through: the zebra row, else the card)
+  const read = () => page.evaluate(() => {
+    const nums = s => (String(s).match(/[\d.]+/g) || []).map(Number);
+    const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const behind = el => { for (let e = el; e; e = e.parentElement) { const c = nums(getComputedStyle(e).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] >= 0.99)) return c; } return [255, 255, 255]; };
+    const out = { dn: [], x18: [], zebra: 0 };
+    for (const row of [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()))) {
+      for (const k of ['dn', 'x18']) {
+        const el = row.querySelector('.' + k); if (!el) continue;
+        const cs = getComputedStyle(el), bg = behind(el);
+        out[k].push({ text: +ratio(nums(cs.color), bg).toFixed(2), ring: +ratio(nums(cs.borderTopColor), bg).toFixed(2), color: cs.color, ringColor: cs.borderTopColor, bg: 'rgb(' + bg.slice(0, 3).join(', ') + ')' });
+      }
+    }
+    out.zebra = new Set(out.x18.concat(out.dn).map(x => x.bg)).size;
+    return out;
+  });
+  const lo = await read();
+  await page.evaluate(() => applyTheme(true));
+  await page.waitForTimeout(200);
+  const hi = await read();
+  await shot(page, 'portal-followup-dark.png');
+  const least = a => a.length ? Math.min(...a.map(x => x.text)) : 0;
+  const ring = a => a.length ? Math.min(...a.map(x => x.ring)) : 0;
+  check('12 light theme: the 18 is still the warning colour and the d the alarm colour, each readable on white', lo.x18.length >= 4 && lo.dn.length >= 3 && lo.x18.every(x => x.color === 'rgb(146, 64, 14)' && x.ringColor === 'rgb(146, 64, 14)') && lo.dn.every(x => x.color === 'rgb(180, 35, 24)') && least(lo.x18) >= 4.5 && least(lo.dn) >= 4.5, JSON.stringify([lo.x18[0], lo.dn[0]]));
+  check('12 dark theme: the circled 18 reads at least 4.5 to 1 against the card and the zebra row it sits on (it was 2.4)', hi.x18.length >= 4 && least(hi.x18) >= 4.5, JSON.stringify(hi.x18));
+  check('12 dark theme: the circled d reads at least 4.5 to 1 as well (it was 2.6)', hi.dn.length >= 3 && least(hi.dn) >= 4.5, JSON.stringify(hi.dn));
+  check('12 dark theme: the rings are as readable as the digits, so a circle is a circle and not a smudge', ring(hi.x18) >= 4.5 && ring(hi.dn) >= 4.5, JSON.stringify([ring(hi.x18), ring(hi.dn)]));
+  check('12 dark theme: the two are still told apart (amber against red), and both backgrounds were looked at (the card and a zebra row)', hi.x18[0].color !== hi.dn[0].color && hi.zebra >= 2, JSON.stringify([hi.x18[0].color, hi.dn[0].color, hi.zebra]));
+  await page.evaluate(() => applyTheme(false));
+  await page.waitForTimeout(200);
+  const back = await read();
+  check('12 switching back to the light theme restores the light colours exactly', back.x18.every(x => x.color === 'rgb(146, 64, 14)') && back.dn.every(x => x.color === 'rgb(180, 35, 24)'), JSON.stringify([back.x18[0], back.dn[0]]));
+  await page.close();
+}
 } catch (e) { errs.push('check crashed: ' + (e && e.stack || e)); }
-check('12 no page error on either page', errs.length === 0, errs.join(' | '));
+check('13 no page error on either page', errs.length === 0, errs.join(' | '));
 
 await browser.close(); srv.close(); console.warn = warn;
 for (const f of fail) console.log('FAIL  ' + f);

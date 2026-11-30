@@ -4282,6 +4282,30 @@ test('PORTAL: a column named ref draws the circled 18 after the REF (and after t
   assert.match(app, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;/, 'a circle in the warning colour, so it is told from the d\'s red');
 });
 
+test('PORTAL DARK MODE: the circled d and the circled 18 are lighter tints under body.dark, each read at least 4.5 to 1 on every dark background it can sit on, and the light theme is untouched (handbook Part 179, addendum 1)', () => {
+  const app = appCore();
+  // The dark theme's own backgrounds are READ from its rule, never typed here, so a change of the palette is judged too.
+  const block = app.match(/body\.dark\{(--zebra:[^}]*)\}/);
+  assert.ok(block, 'the dark theme\'s variables are where they were');
+  const vars = Object.fromEntries([...block[1].matchAll(/--([\w-]+):(#[0-9A-Fa-f]{6})/g)].map(m => [m[1], m[2]]));
+  const lin = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const lum = h => { const n = parseInt(h.slice(1), 16); return 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // every dark background a mark can sit on: the card, the zebra row, the total and footer rows (--b50), the page itself
+  const grounds = ['card', 'zebra', 'b50', 'bg'].map(k => { assert.ok(vars[k], 'the dark theme defines --' + k); return [k, vars[k]]; });
+  const tints = {};
+  for (const [cls, theme] of [['dn', 'bad'], ['x18', 'warn']]) {
+    const m = app.match(new RegExp('body\\.dark \\.' + cls + '\\{color:(#[0-9A-Fa-f]{6});border-color:(#[0-9A-Fa-f]{6})\\}'));
+    assert.ok(m, 'body.dark .' + cls + ' has a colour of its own: --' + theme + ' is chosen for a white page and body.dark does not redefine it');
+    assert.equal(m[1].toLowerCase(), m[2].toLowerCase(), 'the ring is the digits\' colour');
+    for (const [k, bg] of grounds) assert.ok(ratio(m[1], bg) >= 4.5, '.' + cls + ' ' + m[1] + ' on the dark ' + k + ' ' + bg + ' reads ' + ratio(m[1], bg).toFixed(2) + ' to 1, under 4.5');
+    // the light theme: the circle is still drawn in the page's own variable for it, not in a colour typed into the rule
+    assert.match(app, new RegExp('\\.' + cls + '\\{display:inline-flex;[^}]*border:1\\.5px solid var\\(--' + theme + '\\);border-radius:50%;[^}]*color:var\\(--' + theme + '\\)'), 'the light theme still draws .' + cls + ' in var(--' + theme + ')');
+    tints[cls] = m[1].toLowerCase();
+  }
+  assert.notEqual(tints.dn, tints.x18, 'in the dark the warning amber and the alarm red are still two colours');
+});
+
 test('PHONE: a defaulter\'s row wears the 18 right after the d and before the name, the sheet wears both beside the REF, and a row without x18 is as it was', () => {
   const call = callPage_();
   const src = call.slice(call.indexOf('function dnMark_()'), call.indexOf('/* ================= bottom sheet'));
