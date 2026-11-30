@@ -108,11 +108,12 @@ async function buildDashboardUncached(db, user, nowMs) {
        Not answered in time means null, and null means the figures are exactly what the decks
        say: the same answer a deployment without the table gets. */
     adjReceived_(db, user, { from: addDaysKey(weekMon, -7), to: today, budgetMs: ADJ_BUDGET_MS,
-      /* AND WHAT THE CONFIRMED WRITE-OFFS OWE comes in the same wave, on its own time limit and for this week's decks only
-         (the newest current deck on or before today is always included by the function itself): one more small read of
-         the database's own function (RUN-ME-095), once a minute for each server, which is how the phone's strip and the
-         portal read the same stock. See ADJ_BUDGET_MS and the note above readWriteoff in adjustments.js. */
-      woFrom: weekMon }),
+      /* AND WHAT THE CONFIRMED WRITE-OFFS OWE comes in the same wave: one more small read of the database's own function (RUN-ME-095),
+         once a minute for each server, which is how the phone's strip and the portal read the same stock. The days it is asked for are
+         writeoffWindow_'s, the one rule: this week AND the week before today's date, because on a weekday this screen draws the newest deck of
+         TODAY'S weekday, which until today's current file lands (about 20:00) is last week's. On the call path's budget the read takes what is
+         in memory at once and waits only for a first reading: see woRead_ and ADJ_BUDGET_MS in adjustments.js. */
+      woWeek: weekMon, nowMs }),
   ]);
 
   /* ILIYONASIA, ON THE SHARED DASHBOARD.

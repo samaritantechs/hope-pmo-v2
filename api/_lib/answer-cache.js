@@ -58,7 +58,17 @@ export function scopeKey(user, nowMs) {
    which of them a given write touches is the kind of bookkeeping that is right on the day it
    is written and wrong six months later. Throwing the lot away costs one recomputation on one
    request and cannot be subtly wrong. */
-export function noteAnswersChanged(db) { if (db) caches.delete(db); }
+export function noteAnswersChanged(db) {
+  if (!db) return;
+  caches.delete(db);
+  /* THINGS THAT ARE KEPT BESIDE THE ANSWERS and go stale with them (the write-off cells, which have a deck day of their own the
+     upload has just changed) register to be dropped here, so a write that drops the answers drops those too. In memory only: no read, no
+     write, nothing for an upload to wait for. A hook that throws never stops the others, and never the write that called this. */
+  for (const fn of dropHooks) { try { fn(db); } catch (_) { /* a memory drop that failed is a memory that stays; it expires on its own */ } }
+}
+const dropHooks = new Set();
+/** Register `fn(db)` to be called by every noteAnswersChanged(db). Idempotent: the same function is registered once. */
+export function onAnswersChanged(fn) { if (typeof fn === 'function') dropHooks.add(fn); }
 
 /** Run `compute` unless the same question was already answered within the last minute.
     `name` separates one kind of answer from another in the shared map. */

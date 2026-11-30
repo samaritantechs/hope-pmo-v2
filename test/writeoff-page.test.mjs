@@ -4,7 +4,7 @@
      "I need a nav to list all defaulters who have their chronic date column more than last 18 months so that in the normal defaulter customer cards - people can choose/tick
       and add custom comments to - so as to collect report of writing off defaulters from there. Also one can add attachment."        -- the owner, 29 Nov 2026
 
-   one read for the list; the six cards that are the list's filters; the direct list as a report of its own and the analysis under it, worked out from the rows the list drew;
+   one read for the list; the seven cards that are the list's filters; the direct list as a report of its own and the analysis under it, worked out from the rows the list drew;
    the card's section (seven boxes, a comment, papers) drawn for a candidate and for nobody else; the card's live hint equal to the server's rule over all 128 sets of ticks;
    a save, a paper added, opened and taken off; and everything a person typed drawn as TEXT. The real page in a real browser is tools/browser-checks/portal-writeoff.mjs. */
 import test from 'node:test';
@@ -505,7 +505,7 @@ test('THE TAB: a Confirmed card with what is being left out, a note naming the t
   await win.VIEWS.writeoff();
   const k = kpis(win.HEAD);
   const conf = k.find(x => x[0] === 'Zimethibitishwa / Confirmed write-offs');
-  assert.equal(conf[1], '3'); assert.match(conf[2], /TZS 1,400,000 \(wateja 2\) yameondolewa kwenye jumla za timu \/ left out of the teams' totals/);
+  assert.equal(conf[1], '3'); assert.match(conf[2], /TZS 1,400,000 \(wateja 2\) yameondolewa kwenye jumla za timu \(faili la 2026-11-27\) \/ left out of the teams' totals \(deck of 2026-11-27\)/);
   assert.ok(/data-val="conf"/.test(win.HEAD), 'a tap on the card is the list\'s filter');
   assert.match(win.HEAD, /Imeondolewa kwenye jumla za timu \/ Left out of the teams' totals \(faili la \/ deck of <b>2026-11-27<\/b>\): <b>TZS 1,400,000<\/b>, wateja \/ customers <b>2<\/b>/);
   assert.match(win.HEAD, /KONGOWE TZS 1,000,000 \(1\) · MBAGALA TZS 400,000 \(1\)/);
@@ -555,4 +555,94 @@ test('THE DASHBOARD SAYS WHAT WAS LEFT OUT in the small print of its Current arr
   const tiles = APP.split("kpi('Current arrears'")[1].split("kpi('Sales this week'")[0];
   assert.equal((tiles.match(/woLeftNote_\(c\)/g) || []).length, 1, 'the arrears card asks for the shillings');
   assert.equal((tiles.match(/woLeftNote_\(c, true\)/g) || []).length, 1, 'and the Defaulters card for the customers');
+});
+
+/* ======================================================================================================================================================================
+   THE SECOND READER'S FINDINGS ON THE FIRST BUILD (handbook Part 176, addendum 1): the card must not say "left out" when the totals cannot take it (A5, c-int-1), and Confirm acts on
+   what was SAVED (c-int-7).
+   ====================================================================================================================================================================== */
+const NO095 = { on: false, why: 'missing', file: 'db/RUN-ME-095', note: W.NOTE_CELLS };
+const LATE = { on: false, why: 'failed', file: 'db/RUN-ME-095', note: W.NOTE_CELLS_LATE };
+const TOOK = { on: true, state: 'ok', date: '2026-11-27', arrears: 1000000, customers: 1, teams: [{ team: 'KONGOWE', arrears: 1000000, customers: 1 }] };
+
+test('A CONFIRMED CARD SAYS "LEFT OUT" ONLY WHEN THE TOTALS CAN TAKE IT: without RUN-ME-095 it says so, naming the file; when the function did not answer it says look again (finding A5)', () => {
+  const { win } = load();
+  const took = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: TOOK }));
+  assert.match(took, /left out of the team's total/);
+  const old = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED() }));
+  assert.match(old, /left out of the team's total/, 'an answer with no word about it is read as it always was');
+  const no = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: NO095 }));
+  assert.ok(!/left out of the team's total/.test(no) && !/limeondolewa kwenye jumla ya timu/.test(no), 'it does NOT say the arrears are left out');
+  assert.match(no, /RUN-ME-095-write-off-left-out-of-totals\.sql/); assert.match(no, /nothing is left out of the teams(?:'|&#39;) totals yet/);
+  const late = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: LATE }));
+  assert.ok(!/left out of the team's total/.test(late) && !/run db\/RUN-ME-095/.test(late), 'a function that is there and did not answer is not "run the file"');
+  assert.match(late, /did not answer just now/);
+  const markup = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: { ...NO095, note: '<b>x</b>' } }));
+  assert.ok(markup.includes('&lt;b&gt;x&lt;/b&gt;') && !markup.includes('<b>x</b>'), 'the note is drawn as text');
+});
+
+test('BEFORE THE FIRST CONFIRMATION the admin is told, under the button, that the totals cannot take it yet; and the dialog says it too (finding A5)', async () => {
+  const { win, calls, confirms, els, host } = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: NO095 }) });
+  const html = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: DIRECT(), leftOut: NO095 }));
+  assert.match(html, /id="woConfirm"/);
+  assert.ok(!/leaves the team's total/.test(html), 'it does not promise that TZS 1,000,000 leaves the total');
+  assert.match(html, /RUN-ME-095/); assert.match(html, /ticks na faili zitafungwa|ticks and papers are locked/i);
+  win.woDraw_(host, CASE({ canConfirm: true, case: true, row: DIRECT(), leftOut: NO095 }));
+  win.__confirm = true;
+  await CLICK(els, 'woConfirm');
+  assert.ok(!/will be left out of the team's total/.test(confirms[0]) && /RUN-ME-095/.test(confirms[0]), 'the dialog does not say it will be left out: ' + confirms[0]);
+  assert.equal(calls.length, 1, 'and it can still be confirmed: the confirmation is saved either way');
+});
+
+test('THE TOAST AFTER A CONFIRMATION SAYS WHETHER ANY TOTAL HAS CHANGED: "Confirmed" alone only when the totals took it (finding A5)', async () => {
+  const ok = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: TOOK }) });
+  ok.win.woDraw_(ok.host, CASE({ canConfirm: true, case: true, row: DIRECT(), leftOut: TOOK }));
+  await CLICK(ok.els, 'woConfirm');
+  assert.deepEqual(ok.toasts[0], ['Imethibitishwa. / Confirmed.', false]);
+  const no = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: NO095 }) });
+  no.win.woDraw_(no.host, CASE({ canConfirm: true, case: true, row: DIRECT(), leftOut: TOOK }));
+  await CLICK(no.els, 'woConfirm');
+  assert.match(no.toasts[0][0], /Confirmed, but no total has changed/); assert.match(no.toasts[0][0], /RUN-ME-095/); assert.equal(no.toasts[0][1], true, 'and it is the colour of a thing that needs doing');
+  /* A READ THAT FAILED is not a file that was not run: the owner who has run RUN-ME-095 is told the database did not answer, and is not sent to run it again (finding A6). */
+  const late = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED(), leftOut: LATE }) });
+  late.win.woDraw_(late.host, CASE({ canConfirm: true, case: true, row: DIRECT(), leftOut: TOOK }));
+  await CLICK(late.els, 'woConfirm');
+  assert.match(late.toasts[0][0], /did not answer just now/); assert.doesNotMatch(late.toasts[0][0], /RUN-ME-095/, 'it does not blame the file'); assert.equal(late.toasts[0][1], true);
+});
+
+test('CONFIRM ACTS ON WHAT WAS SAVED: a tick or a comment not saved yet is said, and nothing is sent (finding c-int-7)', async () => {
+  const { win, calls, toasts, confirms, els, host } = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED() }) });
+  win.woDraw_(host, CASE({ canConfirm: true, case: true, row: DIRECT({ comment: 'Amefariki' }) }));
+  win.__confirm = true;
+  // a comment typed and not saved
+  els.woComment.value = 'Amefariki, na kaka yake amelipa';
+  await CLICK(els, 'woConfirm');
+  assert.equal(calls.length, 0, 'nothing was sent'); assert.equal(confirms.length, 0, 'and the person was not even asked to confirm');
+  assert.match(toasts[0][0], /Hifadhi mabadiliko kwanza|Save your changes first/); assert.equal(toasts[0][1], true);
+  // a box unticked and not saved
+  els.woComment.value = 'Amefariki';
+  const boxes = host.querySelectorAll('input.wocb'); assert.ok(boxes.length === 7);
+  host._html = host._html.replace('data-n="1" checked', 'data-n="1"');
+  await CLICK(els, 'woConfirm');
+  assert.equal(calls.length, 0); assert.equal(toasts.length, 2, 'the same words again');
+  // as saved, it goes
+  host._html = host._html.replace('data-n="1"', 'data-n="1" checked');
+  await CLICK(els, 'woConfirm');
+  assert.equal(calls.length, 1); assert.equal(calls[0][0], 'writeoffConfirm');
+});
+
+test('THE CONFIRMED TILE AND NOTE SAY THE NEWEST DECK\'S FIGURE, AND NOUGHT WHEN THE CONFIRMED CUSTOMERS HAVE LEFT IT; a function that did not answer is look again, not run the file (findings F9, A6)', () => {
+  const { win } = load();
+  assert.match(win.woConfSub_({ leftOut: { on: true, date: '2026-11-28', arrears: 0, customers: 0, teams: [] } }, 2), /hakuna kwenye faili la 2026-11-28|nothing left out of the deck of 2026-11-28/);
+  assert.match(win.woConfSub_({ leftOut: TOOK }, 1), /\(faili la 2026-11-27\)/);
+  assert.match(win.woConfSub_({ leftOut: LATE }, 1), /did not answer just now/); assert.ok(!/RUN-ME-095/.test(win.woConfSub_({ leftOut: LATE }, 1)));
+  assert.match(win.woConfSub_({ leftOut: NO095 }, 1), /run db\/RUN-ME-095/);
+  assert.match(win.woLeftOutNote_({ on: true, date: '2026-11-28', arrears: 0, customers: 0, teams: [] }), /Nothing is left out of the deck of <b>2026-11-28<\/b>/);
+  assert.match(win.woLeftOutNote_(LATE), /did not answer just now/);
+});
+
+test('THE WEEKLY REPORT AND THE LEADER REPORTS SAY WHAT THE WRITE-OFFS TOOK OUT, in the small print of their arrears (finding A2)', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'public/app.html')), reports = fs.readFileSync(path.join(ROOT, 'public/mod/reports.js'), 'utf8');
+  assert.ok(app.includes("woLeftNote_({ writtenOff: { arrears: d.teamTotals.writtenOff, customers: d.teamTotals.writtenOffN } })"), 'the weekly report\'s debt board');
+  assert.match(reports, /woLeftNote_\(\{ writtenOff: \{ arrears: t\.writtenOff, customers: t\.writtenOffN \} \}\)/, 'the leader reports\' Current arrears tile');
 });

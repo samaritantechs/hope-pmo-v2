@@ -33,7 +33,7 @@ import { isSystemOpen, clearSystemOpenCache, readsAsOpen, isAdminUser } from './
 import { isAdvApprover } from './adv-approver.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. Its own
    file since the shared dashboard reads it too -- see the header of adjustments.js. */
-import { adjReceived_, withAdj_, withAdjDef_, adjCountableRefs_, noteAdjustmentsWritten, tAdjusted,
+import { adjReceived_, writeoffForWeek_, withAdj_, withAdjDef_, adjCountableRefs_, noteAdjustmentsWritten, tAdjusted,
   ADJ_RECEIVED_TARGETS, ADJ_ARREARS_TARGETS, ADJ_ARREARS_REOPENED } from './adjustments.js';
 /* IMPREST -- request, GM decision (portal or one-tap email), accountant funding, retirement,
    report. Its own file for the same reason adjustments.js is: it is a whole feature with its
@@ -5360,7 +5360,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
        arrears books now take corrections too and the day strip is built before that second
        wave ever runs. Same one small read of a hand-typed register; it just has to arrive
        before the first figure is worked out rather than after it. */
-    adjReceived_(db, user, { from: mon, to: addDaysKey(mon, 6) }),
+    adjReceived_(db, user, { from: mon, to: addDaysKey(mon, 6), woWeek: mon, nowMs }),
   ]);
   /* ONE DAY'S DECK, RESOLVED AND CORRECTED -- the shape every recovery figure is built from.
      Batch first, register second, for the reason in withAdj_; and the weekday is fixed by the
@@ -5476,6 +5476,17 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
   const myMonIni = scoped(user, monIni.rows), myEndCur = scoped(user, endCur.rows);
   for (const r of myMonIni) gt(r.team).mondayDebt += num(r.arrears);
   for (const r of myEndCur) gt(r.team).curDebt += num(r.arrears);
+  /* THE CONFIRMED WRITE-OFFS, LEFT OUT OF THE TEAM'S DEBT -- "total arrear of the team should count 98m" (the owner, 29 Nov). What they owe on the week-end deck comes off BOTH ends, the
+     Monday figure and the current one, by that same amount, exactly as the dashboard takes it off the initial and the current total: the change between the two (Ongezeko la deni)
+     is what it was, so a written-off customer's payment still reads as the team's debt falling. Said on the answer (writtenOff), so the screen can say it (the second reader's finding A2). */
+  const endDay = endCur.date ? String(endCur.date).slice(0, 10) : '';
+  if (adj && endDay) {
+    for (const b of Object.values(T)) {
+      const w = adj.woOf(b.key, endDay);
+      if (!w) continue;
+      b.mondayDebt -= w.amount; b.curDebt -= w.amount; b.woAmt = w.amount; b.woN = w.n;
+    }
+  }
   const endArrBy = {}, endHas = {};
   for (const r of myEndCur) { endArrBy[K(r.ref)] = num(r.arrears); endHas[K(r.ref)] = true; }
   for (const r of myMonIni) {
@@ -5510,6 +5521,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
     recovered: b.recovered, recPct: pctOf(b.recovered, uncollected),
     recToday: b.recToday,
     mondayDebt: b.mondayDebt, curDebt: b.curDebt, debtDelta: b.mondayDebt - b.curDebt,
+    writtenOff: b.woAmt || 0, writtenOffN: b.woN || 0,
     c16: b.c16, cleared: b.cleared, reduced: b.reduced, bad: b.bad, stat: b.stat,
     success: pctOf(b.cleared + b.reduced, b.c16),
   }; }).sort((a, b) => b.sales - a.sales);
@@ -5519,6 +5531,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
     adjusted: sum('adjusted'),
     uncollected: sum('uncollected'), recovered: sum('recovered'), recToday: sum('recToday'),
     mondayDebt: sum('mondayDebt'), curDebt: sum('curDebt'),
+    writtenOff: sum('writtenOff'), writtenOffN: sum('writtenOffN'),
     c16: sum('c16'), cleared: sum('cleared'), reduced: sum('reduced'), bad: sum('bad'), stat: sum('stat'),
   };
   teamTotals.debtDelta = teamTotals.mondayDebt - teamTotals.curDebt;
@@ -5611,9 +5624,11 @@ const TEAM_OPTIONAL_COLS = ['region', 'zone', 'branch', 'legal', 'collection']
     progress %, mirroring the live Team Progress sheet. */
 async function teamProgress(db, user, _args, nowMs) {
   const wd = currentWeekday(nowMs);
-  const [ini, cur] = await Promise.all([
+  const [ini, cur, wo] = await Promise.all([
     latestSnapshot(db, 'defaulter_snapshots', { snapshot_type: 'initial', weekday: wd }, { notAfter: todayKey(nowMs) }),
     latestSnapshot(db, 'defaulter_snapshots', { snapshot_type: 'current', weekday: wd }, { notAfter: todayKey(nowMs) }),
+    /* THE CONFIRMED WRITE-OFFS' CELLS, for the week these two decks belong to: the same one read (and memory) the dashboard asks, for the same days. */
+    writeoffForWeek_(db, user, { weekMon: weekMondayKey(nowMs), nowMs }),
   ]);
   const teamsRows = await readTeamsAll(db);
   const paired = ini.rows.length && cur.rows.length && String(ini.date) === String(cur.date);
@@ -5625,6 +5640,15 @@ async function teamProgress(db, user, _args, nowMs) {
   };
   for (const r of scoped(user, ini.rows)) { bump(r.team, 'initArrears', num(r.arrears)); bump(r.team, 'initCust', 1); }
   for (const r of scoped(user, cur.rows)) { bump(r.team, 'curArrears', num(r.arrears)); bump(r.team, 'curCust', 1); }
+  /* THE CONFIRMED WRITE-OFFS, LEFT OUT OF THE TEAM'S ARREARS -- "total arrear of the team should count 98m" (the owner, 29 Nov). What they owe on a deck's day comes off that deck's
+     team total and its customer count; on a pair (both decks of one day, which is the only time `recovered` is worked out) it is the SAME amount off both, so recovery is what it was
+     (the second reader's finding A2: the stock of these reports read the raw decks and said nothing). */
+  const woDay = d => (d ? String(d).slice(0, 10) : '');
+  for (const t of Object.keys(by)) {
+    const wi = wo.of(t, woDay(ini.date)), wc = wo.of(t, woDay(cur.date));
+    if (wi) { by[t].initArrears -= wi.amount; by[t].initCust -= wi.n; }
+    if (wc) { by[t].curArrears -= wc.amount; by[t].curCust -= wc.n; by[t].writtenOff = wc.amount; by[t].writtenOffN = wc.n; }
+  }
   for (const t of teamsRows) {
     if (!by[t.team]) continue;
     by[t.team].recovery = t.recovery || null; by[t.team].gmo = t.gmo || null; by[t.team].manager = t.manager || null;
@@ -5718,7 +5742,9 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
     totals: { teams: tp.rows.length,
       initArrears: tp.rows.reduce((s, r) => s + r.initArrears, 0),
       curArrears: tp.rows.reduce((s, r) => s + r.curArrears, 0),
-      recovered: tp.rows.reduce((s, r) => s + r.recovered, 0) } };
+      recovered: tp.rows.reduce((s, r) => s + r.recovered, 0),
+      // what the confirmed write-offs took out of the two arrears columns above (teamProgress), so the screen can say so
+      writtenOff: tp.rows.reduce((s, r) => s + (r.writtenOff || 0), 0), writtenOffN: tp.rows.reduce((s, r) => s + (r.writtenOffN || 0), 0) } };
 }
 
 /* =======================================================================================
@@ -5796,7 +5822,9 @@ async function leaderSegments_(db, user, nowMs, teamBy) {
     earlyList(db, { today, teams: user.teams }),
     /* ILIYONASIA over the same eight days -- see adjReceived_. A hand-typed register of tens
        of rows, read once for the whole screen, and null where the table is not built yet. */
-    adjReceived_(db, user, { from, to: today }),
+    /* `leftOut: false`: the only use this screen makes of an arrears deck is initial MINUS current (a leader's recovery), and the confirmed write-offs come off both by the same
+       amount, so reading them here could never change a figure (the second reader's finding A2). The stock of the leader reports is teamProgress's, which reads them for its own. */
+    adjReceived_(db, user, { from, to: today, leftOut: false }),
   ]);
   const weeklyTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', 100000000));
   const dailyTargetTeam = weeklyTarget / 5;
@@ -13281,6 +13309,7 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
   // and `today` below is pinned to that week's Friday for every "leo" cell.
   const realToday = todayKey(nowMs);
   const realMon = weekMondayKey(nowMs);          // the REAL this week: the ceiling of the Legal card's own arrows (Part 134)
+  const realMs = nowMs;                          // and the real clock itself, for the one read that must not be pinned to a finished week's Friday (the write-offs' cells)
   nowMs = asOf.ms;
   const today = todayKey(nowMs), mon = weekMondayKey(nowMs), sun = addDaysKey(mon, 6);
   const wdToday = currentWeekday(nowMs);
@@ -13437,9 +13466,9 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
        it costs no wall time, it is bounded to the widest stretch this screen draws (the month
        for the Orodha's M. columns, last Monday for the strip's arrows), and where the table
        does not exist it answers null and every figure below is exactly what it is today. */
-    /* The write-offs' cells are asked for THIS WEEK's decks only, the days whose arrears stock this screen draws (last week's are read for recovery alone, which they never move), so this read
-       and the shared dashboard's (dashboard-core.js) are one read of the database, not two. */
-    adjReceived_(db, user, { from: monthStart0 < prevMon ? monthStart0 : prevMon, to: sun, woFrom: mon, nowMs }),
+    /* The write-offs' cells are asked for the days writeoffWindow_ says (the week asked for, and for the current week the week before today too), so this read and the shared dashboard's
+       (dashboard-core.js) are one read of the database, not two. The REAL clock decides what "today" is (`realMs`): a finished week is drawn as of its Friday, but its Saturday and Sunday decks have cells. */
+    adjReceived_(db, user, { from: monthStart0 < prevMon ? monthStart0 : prevMon, to: sun, woWeek: mon, nowMs: realMs }),
     /* LEGAL RECOVERY, THE CARD ON TOP -- "the single card on top too". The scoped notice
        register and the week's payments recorded against notices (after the fold), the same
        reading the deck's legal slide and the officer boards make (legalFold_). Three trips on
@@ -15526,7 +15555,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
     /* ILIYONASIA over the week these boards are read on -- "everywhere the amount should add
        as stated during manual input". One small read of a hand-typed register, in this wave so
        it costs no wall time, null on a deployment that has not built the table. */
-    adjReceived_(db, user, { from: mon, to: sun }),
+    adjReceived_(db, user, { from: mon, to: sun, woWeek: mon, nowMs }),
     /* THE WEEK'S INITIAL SHEETS, for the early-collection week board -- see earlyWeek below.
        Team-day totals like the day sheets beside them: one small read.
        TO THREE DAYS PAST TODAY, not just to Friday: the day-progress slide reads every upload

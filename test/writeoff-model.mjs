@@ -7,8 +7,11 @@
      * only the current deck, only rows stamped with the date's OWN weekday (a deck of that date filed under another weekday is not the day's);
      * the winning upload of each team and day: the newest by time, a tie going to the larger upload id (the rule recovery_standing and the
        RUN-ME-089 stamp use, and snapshots.js pickLatestBatch);
-     * one row for a customer and day (the newest), under the team that row says; a figure that is not known counts as nothing, the customer still counts;
-     * a customer with no team is the team ''.
+     * EVERY row of a confirmed customer in the winning upload counts, under the team that row says (the team's own total counts every row of its winning upload, so what comes off
+       it is the same rows: a customer listed under two teams comes off each, a customer listed twice by one upload comes off twice); a figure that is not known counts as nothing, the customer
+       still counts;
+     * a customer with no team is the team '';
+     * the answer also says the newest current deck on or before the end (`latest`), whatever teams it holds, when anybody is confirmed.
    The test that holds this to the SQL is the kept check, on random books. */
 const DY = d => ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(d + 'T12:00:00Z').getUTCDay()];
 const day10 = v => String(v == null ? '' : v).slice(0, 10);
@@ -31,18 +34,21 @@ export function writeoffCellsModel(rows, confirmed, from, to) {
       const k = keyOf(r.team), w = win.get(k);
       if (!w || time(r.created_at) > time(w.created_at) || (time(r.created_at) === time(w.created_at) && String(r.upload_batch) > String(w.upload_batch))) win.set(k, r);
     }
-    const per = new Map();
     for (const r of day) {
       if (!want.has(r.ref)) continue;
       if (String(r.upload_batch) !== String(win.get(keyOf(r.team)).upload_batch)) continue;
-      const o = per.get(r.ref);
-      if (!o || time(r.created_at) > time(o.created_at)) per.set(r.ref, r);
-    }
-    for (const r of per.values()) {
       const team = r.team == null ? '' : String(r.team), k = d + '|' + team;
       const c = cells.get(k) || cells.set(k, { team, date: d, arrears: 0, n: 0 }).get(k);
       c.arrears += r.arrears == null ? 0 : Number(r.arrears); c.n++;
     }
   }
   return [...cells.values()].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.team < b.team ? -1 : a.team > b.team ? 1 : 0);
+}
+
+/** The newest current deck on or before `to` (a date), or null: what the function says as `latest` when anybody is confirmed. */
+export function writeoffLatestModel(rows, confirmed, to) {
+  const want = confirmed instanceof Set ? confirmed : new Set(confirmed || []);
+  if (!want.size) return null;
+  const d = (rows || []).filter(r => r.snapshot_type === 'current').map(r => day10(r.snapshot_date)).filter(x => x <= to).sort().pop();
+  return d || null;
 }

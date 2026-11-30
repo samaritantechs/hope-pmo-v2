@@ -645,7 +645,11 @@ const BUDGETS = [
      sixty cases (none here: no case, no look). Measured 4 trips and 500 rows on this fixture. The card opened from any defaulter card for a holder of the tab is the latest
      day, the customer's rows of it and the customer's case: measured 3 trips and a handful of rows. A portal screen: nothing on /api/upload or /api/call. */
   ['Write-off list',          'writeoffList',   {}, ADMIN,  4,    600,  4,   600],
-  ['Write-off card',          'writeoffCase',   { ref: 'R1' }, ADMIN,  3,   50,  3,    50],
+  /* RAISED 3 -> 4, the reason beside it (handbook Part 176, addendum 1): the card an ADMIN opens now asks whether the totals can take a confirmation (the database function, RUN-ME-095), so that the
+     dialog and the line under the Confirm button can say so BEFORE the first confirmation (the second reader's finding A5: a confirmation made from a defaulter card said "left out of the team's
+     total" with RUN-ME-095 not run). It is the one read the dashboard asks for too, by the same window, kept a minute: on a warm server it is a memory hit and no trip; this fixture is cold. A
+     person who cannot confirm and is looking at a case nobody confirmed does not ask it (3 trips). A portal screen: nothing on /api/upload or /api/call. */
+  ['Write-off card',          'writeoffCase',   { ref: 'R1' }, ADMIN,  4,   50,  4,    50],
 ];
 
 /* Both worlds, every screen. `rpc: undefined` is a database where the migration has not been

@@ -36,8 +36,8 @@
 import { randomUUID } from 'node:crypto';
 import { fetchAll } from './supabase.js';
 import { teamMatchList, latestSnapshotDate, latestDeckAnyWeekday } from './snapshots.js';
-import { todayKey, addDaysKey } from './time.js';
-import { writeoffCellsFor_, noteWriteoffChanged, ADJ_WRITEOFF_FILE } from './adjustments.js';
+import { todayKey, addDaysKey, weekMondayKey } from './time.js';
+import { writeoffCellsFor_, writeoffWindow_, noteWriteoffChanged, ADJ_WRITEOFF_FILE } from './adjustments.js';
 import { noteAnswersChanged } from './answer-cache.js';
 
 /** "more than last 18 months": the chronic date is older than the same day eighteen calendar months ago. */
@@ -67,6 +67,9 @@ export const NOTE = 'Jedwali la kufuta madeni halipo bado: endesha db/RUN-ME-094
 
 export const NOTE_CELLS = 'Uthibitisho umehifadhiwa, lakini deni halijaondolewa kwenye jumla za timu: endesha db/RUN-ME-095-write-off-left-out-of-totals.sql kwenye SQL editor. '
   + '/ The confirmation is saved, but nothing is left out of the teams\' totals yet: run db/RUN-ME-095-write-off-left-out-of-totals.sql in the SQL editor.';
+/** The function is there and did not answer just now (a timeout, a busy database): NOT "run the file" -- the second reader's finding A6 (the owner ran RUN-ME-032 once and was told to run it again). */
+export const NOTE_CELLS_LATE = 'Uthibitisho umehifadhiwa, lakini hifadhidata haikujibu sasa hivi: jumla za timu zitaondoa deni hili itakapojibu (angalia tena baada ya dakika). '
+  + '/ The confirmation is saved, but the database did not answer just now: the teams\' totals will leave it out once it does (look again in a minute).';
 const NOTE_MAX = 1000;
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
@@ -251,15 +254,20 @@ export async function writeoffList(db, user, args, nowMs = Date.now()) {
   out.sort((a, b) => (a.chronic_date || '9999') < (b.chronic_date || '9999') ? -1 : (a.chronic_date || '9999') > (b.chronic_date || '9999') ? 1 : (b.arrears || 0) - (a.arrears || 0));
   return common(user, today, cutoff, on, { date: deck.date, rows: out, leftOut: await leftOutOf(db, user, cases, today, nowMs) });
 }
-/** WHAT IS BEING LEFT OUT OF THE TEAMS' TOTALS right now, asked of the one reader the dashboard asks (adjustments.js), so the tab and the dashboard cannot differ: the newest current deck's cells
-    for the viewer's teams. `on: false` with the file's name when the database function is not there (RUN-ME-095 not run) or did not answer; null when nothing is confirmed. */
-async function leftOutOf(db, user, cases, today, nowMs) {
-  if (!Array.isArray(cases) || !cases.some(c => c.confirmed_at)) return null;
-  const cells = await writeoffCellsFor_(db, user, { from: addDaysKey(today, -10), to: today, nowMs });
-  if (cells == null) return { on: false, file: ADJ_WRITEOFF_FILE, note: NOTE_CELLS };
-  const date = cells.reduce((m, c) => (c.date > m ? c.date : m), '');
-  const teams = cells.filter(c => c.date === date).map(c => ({ team: c.team, arrears: c.amount, customers: c.n })).sort((a, b) => b.arrears - a.arrears);
-  return { on: true, date: date || null, arrears: teams.reduce((t, x) => t + x.arrears, 0), customers: teams.reduce((t, x) => t + x.customers, 0), teams };
+/** WHAT IS BEING LEFT OUT OF THE TEAMS' TOTALS right now, asked of the one reader the dashboard asks (adjustments.js), for the one window every screen asks (writeoffWindow_), so the tab and the
+    dashboard cannot say two things. It is about the NEWEST current deck: the function says which deck that is (`latest`), and the amounts are that deck's cells for the viewer's teams -- nought
+    when the confirmed customers are not on it (they have left the file), which the dashboard reads as nothing left out too (the second reader's findings F9 and c-int-5).
+    `on: false` says why: 'missing' (db/RUN-ME-095 is not run: the file's name) or 'failed' (the function is there and did not answer: look again, which is NOT "run the file", finding A6).
+    Null when nothing is confirmed, unless the caller asks (`always`: a card asks, so that the admin who is about to confirm is told BEFORE that the totals cannot take it yet, finding A5). */
+async function leftOutOf(db, user, cases, today, nowMs, always = false) {
+  if (!always && !(Array.isArray(cases) && cases.some(c => c.confirmed_at))) return null;
+  const w = writeoffWindow_(weekMondayKey(nowMs), nowMs);
+  const r = w ? await writeoffCellsFor_(db, user, { from: w.from, to: w.to, nowMs }) : { cells: null, latest: null, state: 'none' };
+  if (r.state === 'missing') return { on: false, why: 'missing', file: ADJ_WRITEOFF_FILE, note: NOTE_CELLS };
+  if (r.cells == null) return { on: false, why: 'failed', file: ADJ_WRITEOFF_FILE, note: NOTE_CELLS_LATE };
+  const date = r.latest || r.cells.reduce((m, c) => (c.date > m ? c.date : m), '');
+  const teams = r.cells.filter(c => c.date === date).map(c => ({ team: c.team, arrears: c.amount, customers: c.n })).sort((a, b) => b.arrears - a.arrears);
+  return { on: true, state: r.state, date: date || null, arrears: teams.reduce((t, x) => t + x.arrears, 0), customers: teams.reduce((t, x) => t + x.customers, 0), teams };
 }
 
 /* ------------------------------------------------------------------ one customer's card */
@@ -274,7 +282,10 @@ export async function writeoffCase(db, user, args, nowMs = Date.now()) {
   const d = deckFor(new Map([[ref, deck.rows]]), ref, c && c.team);
   const view = viewOf(d, c, files.length, today, cutoff);
   return common(user, today, cutoff, on, { ref, date: deck.date, row: view, candidate: view.candidate, onFile: view.onFile, case: !!c, files: files.map(metaOf),
-    canConfirm: !!user && !user.readOnly && (user.tabs || []).includes('settings') });
+    canConfirm: !!user && !user.readOnly && (user.tabs || []).includes('settings'),
+    /* WHETHER THE TOTALS CAN TAKE A CONFIRMATION YET, on the card itself and not only on the tab's list: a confirmation made from a defaulter card opened on any other screen used to
+       say "left out of the team's total" with RUN-ME-095 not run (the second reader's finding A5). Asked only of a person who may confirm or who is looking at a confirmed case. */
+    leftOut: on && ((c && c.confirmed_at) || (!!user && !user.readOnly && (user.tabs || []).includes('settings'))) ? await leftOutOf(db, user, c ? [c] : [], today, nowMs, true) : null });
 }
 
 /* ------------------------------------------------------------------ ticking */
@@ -334,8 +345,11 @@ export async function writeoffConfirm(db, user, args, nowMs = Date.now()) {
   const who = whoOf(user), now = new Date(nowMs).toISOString();
   const row = { confirmed_at: now, confirmed_by: who, confirmed_arrears: arrears, confirmed_note: note || null, updated_by: who, updated_at: now,
     team: d.team || null, full_name: d.full_name || null, contact: d.contact || null, arrears, balance: money(d.balance), chronic_date: keyOk(dayOf(d.chronic_date)) ? dayOf(d.chronic_date) : null };
-  const { error } = await db.from('writeoff_cases').update(row).eq('ref', ref);
+  /* ONLY IF IT IS STILL UNCONFIRMED: two admins pressing Confirm together both passed the check above, and the later write replaced who, when and the note of the first, while both were told
+     "Confirmed" (the second reader's finding c-int-3). The write names the state it expects, and asks for the row back, so the loser is told. */
+  const { data: wrote, error } = await db.from('writeoff_cases').update(row).eq('ref', ref).is('confirmed_at', null).select('ref');
   if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  if (!Array.isArray(wrote) || !wrote.length) throw bad('Mtu mwingine ameshathibitisha kufuta deni hili sasa hivi. / Somebody else has just confirmed this write-off.');
   /* The memory of the cells and every remembered dashboard answer are dropped on THIS server at once, so the admin's own next screen is right; the other servers catch up inside the minute they remember it for. */
   noteWriteoffChanged(db); noteAnswersChanged(db);
   return writeoffCase(db, user, { ref }, nowMs);

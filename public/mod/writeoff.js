@@ -10,8 +10,8 @@
    customers and analysis is at our WriteOff Navigation panel." (the owner, 29 Nov 2026)
 
    Three things live here:
-     * the TAB: every customer on the latest current defaulters deck whose chronic date is more than eighteen months old, with the cases laid over them; six cards that are
-       also the list's filters; the DIRECT WRITE-OFF LIST as a report of its own (Excel, JPG, CSV) and the analysis (by reason, by team) under the list;
+     * the TAB: every customer on the latest current defaulters deck whose chronic date is more than eighteen months old, with the cases laid over them; seven cards that are
+       also the list's filters (the Confirmed one, added with part 2, among them); the DIRECT WRITE-OFF LIST as a report of its own (Excel, JPG, CSV) and the analysis (by reason, by team) under the list;
      * the SECTION OF THE NORMAL DEFAULTER CARD (woCard_, called from openFollowup in the core page for a person who holds the tab): the seven boxes, the comment, the papers;
      * the rule, once more, for the card's live hint (woDirect_): the server answers it for every row of the list and for every save (api/_lib/writeoff.js: onDirectList);
        this copy only tells a person, while they tick, what the save will say, and test/writeoff-page.test.mjs holds the two equal over all 128 sets of ticks.
@@ -123,13 +123,17 @@ function woOpen_(r){ openFollowup(r); }
 function woConfSub_(d, n){
   var lo = d && d.leftOut;
   if (!n && !lo) return 'bado hakuna / none yet';
-  if (lo && lo.on === false) return '⚠ bado haijaondolewa kwenye jumla za timu: db/RUN-ME-095 / nothing left out of the totals yet: run db/RUN-ME-095';
-  if (lo) return 'TZS ' + money(lo.arrears) + ' (wateja ' + money(lo.customers) + ') yameondolewa kwenye jumla za timu / left out of the teams\' totals';
+  if (lo && lo.on === false) return lo.why === 'failed'
+    ? '⚠ hifadhidata haikujibu sasa hivi: angalia tena baada ya dakika / the database did not answer just now: look again in a minute'
+    : '⚠ bado haijaondolewa kwenye jumla za timu: db/RUN-ME-095 / nothing left out of the totals yet: run db/RUN-ME-095';
+  if (lo && !(lo.customers > 0)) return 'hakuna kwenye faili la ' + (lo.date || '—') + ': waliothibitishwa hawako juu yake / nothing left out of the deck of ' + (lo.date || '—') + ': the confirmed customers are not on it';
+  if (lo) return 'TZS ' + money(lo.arrears) + ' (wateja ' + money(lo.customers) + ') yameondolewa kwenye jumla za timu (faili la ' + (lo.date || '—') + ') / left out of the teams\' totals (deck of ' + (lo.date || '—') + ')';
   return 'wanasubiri kuhesabiwa / waiting to be counted';
 }
 function woLeftOutNote_(lo){
   if (!lo) return '';
   if (lo.on === false) return '<div class="note">⚠ ' + esc(lo.note || '') + '</div>';
+  if (!(lo.customers > 0)) return '<div class="note">Hakuna kilichoondolewa kwenye faili la / Nothing is left out of the deck of <b>' + esc(lo.date || '—') + '</b>: wateja waliothibitishwa hawako juu yake. / the confirmed customers are not on it.</div>';
   var teams = (lo.teams || []).map(function(t){ return esc(t.team || '—') + ' TZS ' + money(t.arrears) + ' (' + money(t.customers) + ')'; }).join(' · ');
   return '<div class="note">Imeondolewa kwenye jumla za timu / Left out of the teams\' totals (faili la / deck of <b>' + esc(lo.date || '—') + '</b>): <b>TZS ' + money(lo.arrears) + '</b>, wateja / customers <b>' + money(lo.customers) + '</b>'
     + (teams ? '<br>' + teams : '') + '<br>Kiasi hicho hutolewa kwenye deni la mwanzo na la mwisho la timu kwa pamoja, hivyo urejeshaji hauathiriki: kinacholipwa na waliothibitishwa bado kinahesabiwa kama urejeshaji. '
@@ -246,6 +250,12 @@ function woHintText_(ticks, rule){
   if (woDirect_(ticks, ru)) return 'Itaingia kwenye orodha ya kufuta moja kwa moja. / This goes on the direct write-off list.';
   return 'Bado: weka alama ' + (ru.direct || []).join(' au ') + ', au sababu ' + ru.ticks + ' (zilizowekwa ' + ticks.length + '). / Not yet: tick ' + (ru.direct || []).join(' or ') + ', or ' + ru.ticks + ' reasons (ticked ' + ticks.length + ').';
 }
+/** WHAT THE CARD SAYS ABOUT THE TEAM'S TOTAL, from what the server says the totals can do NOW (`leftOut`): "left out" is only true when the database function is there and answered. With
+    RUN-ME-095 not run it used to say so anyway (the second reader's finding A5); now it says what is true, with the file's name or "look again". */
+function woLeftSentence_(lo){
+  if (lo && lo.on === false) return '<b>⚠ ' + esc(lo.note || '') + '</b>';
+  return 'Deni lake limeondolewa kwenye jumla ya timu. / Their arrears are left out of the team\'s total.';
+}
 /** The section's HTML for one answer of writeoffCase: pure, so the page test can read it. */
 function woSectionHtml_(d){
   var row = d.row || {}, edit = !!d.canEdit && d.on !== false && !row.confirmed;
@@ -264,7 +274,7 @@ function woSectionHtml_(d){
     conf = '<div class="note" style="margin:6px 0"><b>Imethibitishwa / Confirmed</b> na / by ' + esc(row.confirmed_by || '—') + ' · ' + esc(String(row.confirmed_at || '').slice(0, 10))
       + '<br>Deni alipothibitishwa / Owed when confirmed: TZS ' + money(row.confirmed_arrears)
       + (row.leftFile ? '<br>Hayuko tena kwenye faili la sasa. / No longer on the current file.' : row.paidSince > 0 ? '<br>Amelipa tangu / Paid since: TZS ' + money(row.paidSince) : '')
-      + '<br>Deni lake limeondolewa kwenye jumla ya timu. / Their arrears are left out of the team\'s total.'
+      + '<br>' + woLeftSentence_(d.leftOut)
       + (row.confirmed_note ? '<br>' + esc(row.confirmed_note) : '') + '</div>';
   }
   var ctl = '';
@@ -273,7 +283,9 @@ function woSectionHtml_(d){
     else if (row.direct && d.candidate && d.onFile && Number(row.arrears) > 0)
       ctl = '<div class="fld"><label>Maelezo ya uthibitisho (hiari) / Confirmation note (optional)</label><textarea id="woConfNote" rows="2" maxlength="1000"></textarea></div>'
         + '<button class="btn w" type="button" id="woConfirm">Thibitisha kufuta deni / Confirm write-off</button>'
-        + '<div style="margin-top:4px;' + WO_NOTE_ + '">Deni la TZS ' + money(row.arrears) + ' litaondolewa kwenye jumla ya timu; ticks na faili zitafungwa. / TZS ' + money(row.arrears) + ' leaves the team\'s total; the ticks and papers are locked.</div>';
+        + '<div style="margin-top:4px;' + WO_NOTE_ + '">' + (d.leftOut && d.leftOut.on === false
+          ? '⚠ ' + esc(d.leftOut.note || '') + ' Ticks na faili zitafungwa. / The ticks and papers are locked.'
+          : 'Deni la TZS ' + money(row.arrears) + ' litaondolewa kwenye jumla ya timu; ticks na faili zitafungwa. / TZS ' + money(row.arrears) + ' leaves the team\'s total; the ticks and papers are locked.') + '</div>';
   } else if (!row.confirmed && row.direct){
     ctl = '<div style="' + WO_NOTE_ + '">Msimamizi (admin) ndiye anayethibitisha kufuta deni. / The admin confirms a write-off.</div>';
   }
@@ -340,10 +352,24 @@ function woSave_(host, ref){
 /** CONFIRM (the admin's): asks first, says what leaves the team's total, and draws the card again from what the server answers. */
 function woConfirm_(host, d){
   var row = d.row || {}, note = document.getElementById('woConfNote'), btn = document.getElementById('woConfirm');
-  if (!confirm('Thibitisha kufuta deni la TZS ' + money(row.arrears) + '? Litaondolewa kwenye jumla ya timu. / Confirm this write-off? TZS ' + money(row.arrears) + ' will be left out of the team\'s total.')) return Promise.resolve();
+  /* Confirm acts on the case as it was SAVED; a tick or a comment not saved yet would be thrown away when the card is drawn again and the case locked (the second reader's finding c-int-7). */
+  var box = document.getElementById('woComment'), live = woTicksOf_(host).sort().join(','), saved = (row.reasons || []).slice().sort().join(',');
+  if (live !== saved || (box && String(box.value) !== String(row.comment || ''))){
+    toast('Hifadhi mabadiliko kwanza (Hifadhi kufuta deni), kisha thibitisha. / Save your changes first (Save write-off), then confirm: unsaved ticks or comment would be lost.', true);
+    return Promise.resolve();
+  }
+  var lo = d.leftOut;
+  if (!confirm('Thibitisha kufuta deni la TZS ' + money(row.arrears) + '? ' + (lo && lo.on === false
+    ? lo.note
+    : 'Litaondolewa kwenye jumla ya timu. / Confirm this write-off? TZS ' + money(row.arrears) + ' will be left out of the team\'s total.'))) return Promise.resolve();
   if (btn) btn.disabled = true;
   return srv('writeoffConfirm', { ref: d.ref, note: note ? note.value : '' }).then(function(out){
-    toast('Imethibitishwa. / Confirmed.');
+    // "Confirmed" is true either way; whether the totals have changed is not, and the toast says which (the second reader's finding A5).
+    // (the card says the rest, in full: this is a few words for a few seconds)
+    if (out && out.leftOut && out.leftOut.on === false) toast(out.leftOut.why === 'failed'
+      ? 'Imethibitishwa; hifadhidata haikujibu sasa hivi: jumla zitabadilika itakapojibu. / Confirmed; the database did not answer just now: the totals change once it does.'
+      : 'Imethibitishwa, lakini jumla hazijabadilika: endesha db/RUN-ME-095. / Confirmed, but no total has changed: run db/RUN-ME-095.', true);
+    else toast('Imethibitishwa. / Confirmed.');
     woDraw_(host, out);
     if (typeof S !== 'undefined' && S.view === 'writeoff') render();
     return out;

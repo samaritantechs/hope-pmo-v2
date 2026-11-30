@@ -498,7 +498,7 @@ VIEWS.reports = function(){
       + '<div class="kpis">'
       + kpi('Teams', money(t.teams), d.weekday+' · '+(d.date||''))
       + kpi('Initial arrears', money(t.initArrears))
-      + kpi('Current arrears', money(t.curArrears), null, 'bad')
+      + kpi('Current arrears', money(t.curArrears), (woLeftNote_({ writtenOff: { arrears: t.writtenOff, customers: t.writtenOffN } }) || '').replace(/^ · /, '') || null, 'bad')
       + kpi('Recovered', money(t.recovered), null, 'good')
       + '</div>'
       + (d.sections||[]).map(function(sec){
