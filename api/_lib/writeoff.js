@@ -72,6 +72,26 @@ export const NOTE_CELLS_LATE = 'Uthibitisho umehifadhiwa, lakini hifadhidata hai
   + '/ The confirmation is saved, but the database did not answer just now: the teams\' totals will leave it out once it does (look again in a minute).';
 const NOTE_MAX = 1000;
 
+/* WHAT A PERSON WHO IS NOT THE AUDIT IS GIVEN -- "Brother staff must not know of write off or kufuta deni. They just know it's extra followup of those customers. It's just the audit
+   committee with access to the nav so as to supervise what's going on .. and that's why we never omit those customers from defaulters lists so that staff deal with them forever bro"
+   (the owner, 30 Nov 2026). The staff's functions (`extra*`, below) answer in these words, in this shape (`staffOf_`) and in no other: no word of a write-off, no direct list, no
+   confirmation, no figure of what is left out of a total. A confirmed case reads to staff as a checklist that is LOCKED for now, with the instruction to keep following the customer up. */
+export const NOTE_STAFF = 'Sehemu hii bado haijawashwa. / This section is not switched on yet.';
+export const LOCKED_STAFF = 'Alama zimefungwa kwa sasa; endelea kumfuatilia mteja kama kawaida. / The ticks are locked for now; keep following the customer up as usual.';
+export const NOT_LISTED_STAFF = 'Mteja huyu hana orodha ya ufuatiliaji wa ziada. / This customer has no extra followup checklist.';
+/** AN UNEXPECTED FAILURE ON THE STAFF'S SIDE: the database's own words can name a table or a constraint of the audit's, and staff are told nothing of that -- only that it did not work just
+    now; the original goes to the server's log. A refusal of ours carries a status and is already in the staff's words: it passes as it is. */
+export const STAFF_FAIL = 'Imeshindikana kwa sasa; jaribu tena baada ya dakika. / It did not work just now; try again in a minute.';
+const forStaff = fn => async (...a) => {
+  try { return await fn(...a); } catch (e) {
+    if (e && e.status) throw e;
+    try { console.error('[extra]', e && e.message); } catch (x) { /* a log that fails is no reason to fail */ }
+    throw Object.assign(new Error(STAFF_FAIL), { status: 500 });
+  }
+};
+const noteOf = staff => (staff ? NOTE_STAFF : NOTE);
+const lockedOf = staff => (staff ? LOCKED_STAFF : 'Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 const bad = m => { const e = new Error(m); e.status = 400; return e; };
 const forbid = m => { const e = new Error(m); e.status = 403; return e; };
@@ -136,7 +156,9 @@ const whoOf = user => String((user && (user.name || user.role)) || 'ADMIN').repl
 /* ------------------------------------------------------------------ the database */
 /** Narrow a read to the teams the person holds, at the database: the portal's own `onTeams`, one line. */
 const onTeams = (q, teams) => (teams && teams.length ? q.in('team', teamMatchList(teams)) : q);
-const tableMissing = e => /writeoff_(cases|files)|does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+/** The table is not there: PostgREST says "could not find the table ... in the schema cache" and Postgres says "relation ... does not exist". The table's NAME in an error is not enough (a constraint
+    failure names it too): it used to be read as "run db/RUN-ME-094" and, for staff, as "not switched on". */
+const tableMissing = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
 const DECK_COLS = ['ref', 'full_name', 'contact', 'guarantor_name', 'guarantor_contact', 'team', 'branch', 'zone', 'status', 'ds', 'dc', 'days_elapsed', 'arrears', 'balance',
   'disb_date', 'expire_date', 'chronic_date', 'last_trans_date', 'weekday'];
 const CASE_COLS = 'ref, team, full_name, contact, arrears, balance, chronic_date, reasons, comment, marked_by, marked_at, updated_by, updated_at, confirmed_at, confirmed_by, confirmed_arrears, confirmed_note';
@@ -227,6 +249,21 @@ const common = (user, today, cutoff, on, extra) => ({
   limits: { files: FILE_MAX, bytes: FILE_MAX_BYTES, comment: COMMENT_MAX }, canEdit: !!user && !user.readOnly, ...extra,
 });
 
+/** THE STAFF'S ANSWER, made from the audit's and kept to what a person who is not the audit may be told: the checklist (the reasons, the ticks, the comment, the papers, who marked it and
+    when) and whether it is LOCKED. Not the direct-list rule, not the line of eighteen months, not a confirmation, not who confirmed, not what the customer owed when, not what is left out
+    of a total: a test reads the whole answer for those words and keys, in every state the case can be in. */
+function staffOf_(a) {
+  const r = a.row || {};
+  return {
+    on: a.on, note: a.on ? null : NOTE_STAFF, ref: a.ref, today: a.today, date: a.date,
+    candidate: a.candidate, onFile: a.onFile, case: a.case, locked: !!r.confirmed, lockedNote: r.confirmed ? LOCKED_STAFF : null,
+    reasons: a.reasons, limits: a.limits, canEdit: !!a.canEdit && !r.confirmed,
+    files: a.files,
+    row: { ref: r.ref, team: r.team, full_name: r.full_name, chronic_date: r.chronic_date, months: r.months, arrears: r.arrears,
+      reasons: r.reasons, comment: r.comment, marked_by: r.marked_by, marked_at: r.marked_at, updated_by: r.updated_by, updated_at: r.updated_at },
+  };
+}
+
 /* ------------------------------------------------------------------ the list */
 /** THE LIST: every candidate (a customer on the latest current deck whose chronic date is more than eighteen months old) and every customer who has a case, for the viewer's
     teams, oldest chronic date first. A customer with a case who has left the deck is on it too, marked `onFile: false` (they paid or left: the report says so). */
@@ -271,8 +308,11 @@ async function leftOutOf(db, user, cases, today, nowMs, always = false) {
 }
 
 /* ------------------------------------------------------------------ one customer's card */
-/** THE CARD'S SECTION for one customer: whether they are a candidate, their case if they have one, and its papers' names. Asked when a defaulter card opens for a person who holds the tab. */
-export async function writeoffCase(db, user, args, nowMs = Date.now()) {
+/** THE CARD'S SECTION for one customer: whether they are a candidate, their case if they have one, and its papers' names. Asked when a defaulter card opens for a person who holds the tab
+    (`writeoffCase`: the audit's answer, with the direct list, the confirmation and what is left out) and for EVERYBODY else (`extraCase`: the staff's answer, `staffOf_`). */
+export const writeoffCase = (db, user, args, nowMs = Date.now()) => caseCore(db, user, args, nowMs, false);
+export const extraCase = forStaff((db, user, args, nowMs = Date.now()) => caseCore(db, user, args, nowMs, true));
+async function caseCore(db, user, args, nowMs, staff) {
   const ref = cleanRef(args && args.ref);
   const today = todayKey(nowMs), cutoff = cutoffKey(today);
   const [deck, cases] = await Promise.all([deckRows(db, user, ref), readCases(db, user, ref)]);
@@ -281,6 +321,7 @@ export async function writeoffCase(db, user, args, nowMs = Date.now()) {
   const files = c ? await readFileMeta(db, [ref]) : [];
   const d = deckFor(new Map([[ref, deck.rows]]), ref, c && c.team);
   const view = viewOf(d, c, files.length, today, cutoff);
+  if (staff) return staffOf_(common(user, today, cutoff, on, { ref, date: deck.date, row: view, candidate: view.candidate, onFile: view.onFile, case: !!c, files: files.map(metaOf) }));
   return common(user, today, cutoff, on, { ref, date: deck.date, row: view, candidate: view.candidate, onFile: view.onFile, case: !!c, files: files.map(metaOf),
     canConfirm: !!user && !user.readOnly && (user.tabs || []).includes('settings'),
     /* WHETHER THE TOTALS CAN TAKE A CONFIRMATION YET, on the card itself and not only on the tab's list: a confirmation made from a defaulter card opened on any other screen used to
@@ -291,29 +332,31 @@ export async function writeoffCase(db, user, args, nowMs = Date.now()) {
 /* ------------------------------------------------------------------ ticking */
 /** TICK AND COMMENT: save the reasons and the comment of one customer's case. The customer must be a candidate (on the latest current deck, chronic date more than eighteen
     months old, in the person's teams) or already have a case; the case keeps the customer's name, team and figures as they stood at this save. Returns the card's answer. */
-export async function writeoffSave(db, user, args, nowMs = Date.now()) {
+export const writeoffSave = (db, user, args, nowMs = Date.now()) => saveCore(db, user, args, nowMs, false);
+export const extraSave = forStaff((db, user, args, nowMs = Date.now()) => saveCore(db, user, args, nowMs, true));
+async function saveCore(db, user, args, nowMs, staff) {
   const a = args || {};
   const ref = cleanRef(a.ref);
   const reasons = cleanReasons(a.reasons);
   const comment = cleanComment(a.comment);
   const today = todayKey(nowMs), cutoff = cutoffKey(today);
   const [deck, cases] = await Promise.all([deckRows(db, user, ref), readCases(db, user, ref)]);
-  if (!Array.isArray(cases)) throw bad(NOTE);
+  if (!Array.isArray(cases)) throw bad(noteOf(staff));
   const c = cases.length ? cases[0] : null;
   const d = deckFor(new Map([[ref, deck.rows]]), ref, c && c.team);
   if (!c && !(d && isOld(d.chronic_date, cutoff))) {
     throw bad(d
-      ? 'Mteja huyu bado hajafikisha miezi ' + WRITEOFF_MONTHS + ' tangu chronic. / This customer is not more than ' + WRITEOFF_MONTHS + ' months past their chronic date yet.'
+      ? (staff ? NOT_LISTED_STAFF : 'Mteja huyu bado hajafikisha miezi ' + WRITEOFF_MONTHS + ' tangu chronic. / This customer is not more than ' + WRITEOFF_MONTHS + ' months past their chronic date yet.')
       : 'Mteja huyu hayuko kwenye faili la sasa la waliokosa kwa timu zako. / This customer is not on the current defaulters file for your teams.');
   }
-  if (c && c.confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+  if (c && c.confirmed_at) throw bad(lockedOf(staff));
   const who = whoOf(user), now = new Date(nowMs).toISOString();
   const row = { ref, reasons, comment: comment || null, updated_by: who, updated_at: now };
   if (d) Object.assign(row, { team: d.team || null, full_name: d.full_name || null, contact: d.contact || null, arrears: money(d.arrears), balance: money(d.balance), chronic_date: keyOk(dayOf(d.chronic_date)) ? dayOf(d.chronic_date) : null });
   if (!c) Object.assign(row, { marked_by: who, marked_at: now });
   const { error } = await db.from('writeoff_cases').upsert([row], { onConflict: 'ref' });
-  if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
-  return writeoffCase(db, user, { ref }, nowMs);
+  if (error) { if (tableMissing(error)) throw bad(noteOf(staff)); throw new Error(error.message); }
+  return caseCore(db, user, { ref }, nowMs, staff);
 }
 
 /* ------------------------------------------------------------------ confirming */
@@ -343,7 +386,7 @@ export async function writeoffConfirm(db, user, args, nowMs = Date.now()) {
   const arrears = money(d.arrears);
   if (!(arrears > 0)) throw bad('Mteja huyu hana deni kwenye faili la sasa: hakuna cha kuondoa. / This customer owes nothing on the current file: there is nothing to leave out.');
   const who = whoOf(user), now = new Date(nowMs).toISOString();
-  const row = { confirmed_at: now, confirmed_by: who, confirmed_arrears: arrears, confirmed_note: note || null, updated_by: who, updated_at: now,
+  const row = { confirmed_at: now, confirmed_by: who, confirmed_arrears: arrears, confirmed_note: note || null,
     team: d.team || null, full_name: d.full_name || null, contact: d.contact || null, arrears, balance: money(d.balance), chronic_date: keyOk(dayOf(d.chronic_date)) ? dayOf(d.chronic_date) : null };
   /* ONLY IF IT IS STILL UNCONFIRMED: two admins pressing Confirm together both passed the check above, and the later write replaced who, when and the note of the first, while both were told
      "Confirmed" (the second reader's finding c-int-3). The write names the state it expects, and asks for the row back, so the loser is told. */
@@ -361,8 +404,8 @@ export async function writeoffUnconfirm(db, user, args, nowMs = Date.now()) {
   if (!Array.isArray(cases)) throw bad(NOTE);
   const c = cases.length ? cases[0] : null;
   if (!c || !c.confirmed_at) throw bad('Hakuna uthibitisho wa kuondoa kwa mteja huyu. / There is no confirmation to take back for this customer.');
-  const who = whoOf(user), now = new Date(nowMs).toISOString();
-  const { error } = await db.from('writeoff_cases').update({ confirmed_at: null, confirmed_by: null, confirmed_arrears: null, confirmed_note: null, updated_by: who, updated_at: now }).eq('ref', ref);
+  /* The staff's "last changed by" stamp (updated_by, updated_at) is theirs: neither a confirmation nor taking it back touches it, so that nothing on a checklist says the audit has been at it. */
+  const { error } = await db.from('writeoff_cases').update({ confirmed_at: null, confirmed_by: null, confirmed_arrears: null, confirmed_note: null }).eq('ref', ref);
   if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
   noteWriteoffChanged(db); noteAnswersChanged(db);
   return writeoffCase(db, user, { ref }, nowMs);
@@ -391,45 +434,51 @@ const cleanName = (v, mime) => {
   return s || ('hati.' + EXT[mime]);
 };
 /** ATTACH A PAPER to a customer's case. The case must exist (the card saves it first), the customer must be in the person's teams, five papers at most. Returns the case's papers. */
-export async function writeoffFileAdd(db, user, args, nowMs = Date.now()) {
+export const writeoffFileAdd = (db, user, args, nowMs = Date.now()) => fileAddCore(db, user, args, nowMs, false);
+export const extraFileAdd = forStaff((db, user, args, nowMs = Date.now()) => fileAddCore(db, user, args, nowMs, true));
+async function fileAddCore(db, user, args, nowMs, staff) {
   const a = args || {};
   const ref = cleanRef(a.ref);
   const mime = String(a.mime || '').toLowerCase().trim();
   const paper = decodePaper(mime, a.data);
   const [cases, have] = await Promise.all([readCases(db, user, ref), readFileMeta(db, [ref])]);
-  if (!Array.isArray(cases)) throw bad(NOTE);
+  if (!Array.isArray(cases)) throw bad(noteOf(staff));
   if (!cases.length) throw bad('Hifadhi kadi kwanza, kisha ongeza faili. / Save the card first, then add the file.');
-  if (cases[0].confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+  if (cases[0].confirmed_at) throw bad(lockedOf(staff));
   if (have.length >= FILE_MAX) throw bad('Faili ' + FILE_MAX + ' tu kwa kila mteja. / At most ' + FILE_MAX + ' files for a customer.');
   const row = { id: randomUUID(), ref, name: cleanName(a.name, mime), mime, bytes: paper.bytes, data: paper.b64, uploaded_by: whoOf(user), uploaded_at: new Date(nowMs).toISOString() };
   const { error } = await db.from('writeoff_files').insert([row]);
-  if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  if (error) { if (tableMissing(error)) throw bad(noteOf(staff)); throw new Error(error.message); }
   return { ref, files: [...have, row].map(metaOf) };
 }
 /** The paper's one row, with its contents, once its case is shown to be in the person's teams. */
-async function paperOf(db, user, id, withData) {
+async function paperOf(db, user, id, withData, staff) {
   if (!isUuid(id)) throw bad('Faili halijachaguliwa. / No file chosen.');
   let f;
   try {
     const r = await db.from('writeoff_files').select(withData ? FILE_COLS + ', data' : FILE_COLS).eq('id', id).maybeSingle();
     if (r.error) throw r.error;
     f = r.data;
-  } catch (e) { if (tableMissing(e)) throw bad(NOTE); throw e; }
+  } catch (e) { if (tableMissing(e)) throw bad(noteOf(staff)); throw e; }
   if (!f) throw bad('Faili halipo. / That file is not there.');
   const cases = await readCases(db, user, String(f.ref).trim());
   if (!Array.isArray(cases) || !cases.length) throw forbid('Faili hili si la timu zako. / That file is not of your teams.');
   return { f, c: cases[0] };
 }
 /** OPEN A PAPER: the file's name, kind and contents (base64). Asked when somebody opens it, never with a list. */
-export async function writeoffFile(db, user, args) {
-  const { f } = await paperOf(db, user, String((args && args.id) || '').trim(), true);
+export const writeoffFile = (db, user, args) => fileCore(db, user, args, false);
+export const extraFile = forStaff((db, user, args) => fileCore(db, user, args, true));
+async function fileCore(db, user, args, staff) {
+  const { f } = await paperOf(db, user, String((args && args.id) || '').trim(), true, staff);
   return { id: f.id, ref: f.ref, name: f.name, mime: f.mime, bytes: f.bytes, data: f.data };
 }
 /** TAKE A PAPER OFF a case. Returns what is left. */
-export async function writeoffFileRemove(db, user, args) {
+export const writeoffFileRemove = (db, user, args) => fileRemoveCore(db, user, args, false);
+export const extraFileRemove = forStaff((db, user, args) => fileRemoveCore(db, user, args, true));
+async function fileRemoveCore(db, user, args, staff) {
   const id = String((args && args.id) || '').trim();
-  const { f, c } = await paperOf(db, user, id, false);
-  if (c.confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa: ondoa uthibitisho kwanza. / This write-off is already confirmed: remove the confirmation first.');
+  const { f, c } = await paperOf(db, user, id, false, staff);
+  if (c.confirmed_at) throw bad(lockedOf(staff));
   const { error } = await db.from('writeoff_files').delete().eq('id', id);
   if (error) throw new Error(error.message);
   const left = await readFileMeta(db, [String(f.ref).trim()]);

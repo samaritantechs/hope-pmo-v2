@@ -56,6 +56,8 @@ export const AUDITED = new Set([
   'addRestructure', 'decideRestructure', 'addDemandNotice',
   // the Write-off tab (handbook Part 175): the reasons ticked on a customer, the papers attached to the case. A write against what may be written off, so on the record.
   'writeoffSave', 'writeoffFileAdd', 'writeoffFileRemove', 'writeoffConfirm', 'writeoffUnconfirm',
+  // ... and the staff's side of the same checklist (handbook Part 177): the same writes under the words staff are given, on the record the same way.
+  'extraSave', 'extraFileAdd', 'extraFileRemove',
   // PMO deductions: a case names staff and money; HR's deduction is a write against a salary.
   'addDeduction', 'hrDeduction',
   // ... and the earners' amount per case (admin only): what the reporters are paid.

@@ -5,8 +5,9 @@
       and add custom comments to - so as to collect report of writing off defaulters from there. Also one can add attachment."        -- the owner, 29 Nov 2026
 
    one read for the list; the seven cards that are the list's filters; the direct list as a report of its own and the analysis under it, worked out from the rows the list drew;
-   the card's section (seven boxes, a comment, papers) drawn for a candidate and for nobody else; the card's live hint equal to the server's rule over all 128 sets of ticks;
-   a save, a paper added, opened and taken off; and everything a person typed drawn as TEXT. The real page in a real browser is tools/browser-checks/portal-writeoff.mjs. */
+   the AUDIT'S BLOCK on the normal defaulter card (handbook Part 177: the checklist itself, in the staff's words, is public/mod/extra.js and test/extra-page.test.mjs), drawn for a
+   customer who has a checklist and for nobody else, saying where the case stands from the server's flag and never from a rule of its own; the admin's confirmation (Part 176);
+   and everything a person typed drawn as TEXT. The real page in a real browser is tools/browser-checks/portal-writeoff.mjs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -41,7 +42,7 @@ const LIST = () => ({ on: true, note: null, today: '2026-11-29', cutoff: '2025-0
     row('1006', { chronic_date: '2025-03-01', candidate: false, onFile: true, marked: true, reasons: [], ticks: 0, comment: 'Tarehe ya chronic imebadilishwa.', months: 20 }),       // a case with a comment only, whose chronic date is no longer old
   ] });
 
-/** A small DOM: enough for the section's own wiring. The host's `innerHTML` is read for the boxes and buttons it holds. */
+/** A small DOM: enough for the block's own wiring. The host's `innerHTML` is read for the buttons it holds. */
 function makeDom(win) {
   const els = {};
   const mk = (id, props = {}) => (els[id] = { id, disabled: false, value: '', textContent: '', files: null, attrs: {}, getAttribute(k) { return this.attrs[k]; }, setAttribute(k, v) { this.attrs[k] = v; }, ...props });
@@ -51,20 +52,15 @@ function makeDom(win) {
     get innerHTML() { return this._html; },
     set innerHTML(v) {
       this._html = String(v);
-      for (const id of ['woHint', 'woSave', 'woComment', 'woFile', 'woFiles', 'woConfirm', 'woConfNote', 'woUnconfirm']) { if (new RegExp('id="' + id + '"').test(this._html)) { const c = /id="woComment"[^>]*>([^<]*)</.exec(this._html); mk(id, id === 'woComment' ? { value: c ? c[1] : '' } : {}); } else delete els[id]; }
+      for (const id of ['woHint', 'woConfirm', 'woConfNote', 'woUnconfirm']) { if (new RegExp('id="' + id + '"').test(this._html)) mk(id); else delete els[id]; }
     },
-    querySelectorAll(sel) {
-      if (sel === 'input.wocb') return [...this._html.matchAll(/<input type="checkbox" class="wocb" data-n="(\d)"( checked)?( disabled)?>/g)].map(m => ({ checked: !!m[2], disabled: !!m[3], attrs: { 'data-n': m[1] }, getAttribute(k) { return this.attrs[k]; } }));
-      const attr = sel === '[data-wo-open]' ? 'data-wo-open' : sel === '[data-wo-drop]' ? 'data-wo-drop' : null;
-      if (!attr) return [];
-      return [...this._html.matchAll(new RegExp(attr + '="([^"]*)"', 'g'))].map(m => ({ attrs: { [attr]: m[1] }, getAttribute(k) { return this.attrs[k]; }, onclick: null }));
-    },
+    querySelectorAll() { return []; },
   };
   els.woBox = host;
   win.document = {
     getElementById: id => els[id] || null,
     addEventListener: () => {},
-    createElement: tag => ({ tag, style: {}, click() { win.__anchorClicks.push(this); }, setAttribute() {} }),
+    createElement: tag => ({ tag, style: {}, click() {}, setAttribute() {} }),
     body: { appendChild: () => {}, removeChild: () => {} },
   };
   return { els, host };
@@ -73,7 +69,7 @@ function makeDom(win) {
 function load(srvAnswers = {}) {
   const calls = [], drawn = [], toasts = [], confirms = [], renders = [];
   const win = {
-    S: { args: {}, filters: {}, view: 'writeoff', sort: null, asc: true }, VIEWS: {}, BOARDS: {}, HEAD: '', ONROW: null, __anchorClicks: [],
+    S: { args: {}, filters: {}, view: 'writeoff', sort: null, asc: true }, VIEWS: {}, BOARDS: {}, HEAD: '', ONROW: null,
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => Math.round(Number(n) || 0).toLocaleString('en-US'),
     col: (key, label, kind) => ({ key, label, kind: kind || 'text' }),
@@ -87,11 +83,11 @@ function load(srvAnswers = {}) {
     render: () => renders.push(1),
     confirm: m => { confirms.push(m); return win.__confirm !== false; },
     openFollowup: r => { win.__opened = r; },
-    window: null, URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }, setTimeout: () => 0,
-    Blob: class { constructor(parts, o) { this.parts = parts; this.type = o && o.type; } },
-    Uint8Array, atob: s => Buffer.from(s, 'base64').toString('latin1'),
+    /* The checklist's module (public/mod/extra.js) is another file: its two functions this block meets are stood in for here, and tested in test/extra-page.test.mjs. */
+    xfCard_: r => { win.__xf.push(r); return Promise.resolve(); }, xfUnsaved_: () => !!win.__unsaved, __xf: [],
+    window: null, setTimeout: () => 0,
   };
-  win.window = { open: () => (win.__popupBlocked ? null : {}) };
+  win.window = {};
   const dom = makeDom(win);
   vm.createContext(win);
   vm.runInContext(SRC, win);
@@ -103,24 +99,13 @@ const kpis = html => [...html.matchAll(/<K ([^|]*)\|([^|]*)\|([^|]*)\|([^>]*)>/g
 const CASE = (over = {}) => ({ on: true, note: null, ref: '1004', today: '2026-11-29', cutoff: '2025-05-29', months: 18, date: '2026-11-29', reasons: REASONS, rule: RULE, limits: { files: 5, bytes: 614400, comment: 4000 },
   canEdit: true, candidate: true, onFile: true, case: false, files: [], row: row('1004'), ...over });
 
-test('THE MODULE IS PLAIN ES5 (the Android app\'s older web views read it) and defines the one view and the card\'s section', () => {
+test('THE MODULE IS PLAIN ES5 (the Android app\'s older web views read it), defines the one view and the audit\'s block, and holds NOTHING of the checklist (that is public/mod/extra.js, for everybody)', () => {
   require('acorn').parse(SRC, { ecmaVersion: 5 });
   const { win } = load();
   assert.equal(typeof win.VIEWS.writeoff, 'function');
-  for (const fn of ['woCard_', 'woDraw_', 'woSave_', 'woAdd_', 'woOpenFile_', 'woDropFile_', 'woDirect_', 'woSectionHtml_']) assert.equal(typeof win[fn], 'function', fn);
-});
-
-test('THE CARD\'S LIVE HINT RUNS THE SERVER\'S RULE: over all 128 sets of ticks the page and api/_lib/writeoff.js answer alike, and they read the rule the server sent', () => {
-  const { win } = load();
-  for (let mask = 0; mask < 128; mask++) {
-    const set = [1, 2, 3, 4, 5, 6, 7].filter((n, i) => mask & (1 << i));
-    assert.equal(win.woDirect_(set, RULE), W.onDirectList(set), JSON.stringify(set));
-  }
-  assert.equal(win.woDirect_([4, 5], { direct: [4], ticks: 9 }), true, 'a rule the server changes is the rule the page runs');
-  assert.equal(win.woDirect_([1, 2, 3], { direct: [], ticks: 4 }), false);
-  assert.match(win.woHintText_([3, 4], RULE), /Bado: weka alama 1 au 2, au sababu 3 \(zilizowekwa 2\)/);
-  assert.match(win.woHintText_([3, 4, 5], RULE), /Itaingia kwenye orodha ya kufuta moja kwa moja/);
-  assert.match(win.woHintText_([2], RULE), /direct write-off list/);
+  for (const fn of ['woCard_', 'woDraw_', 'woConfirm_', 'woUnconfirm_', 'woSectionHtml_', 'woHintText_']) assert.equal(typeof win[fn], 'function', fn);
+  for (const fn of ['woSave_', 'woAdd_', 'woOpenFile_', 'woDropFile_', 'woDirect_', 'woShrink_', 'woPrepare_']) assert.equal(typeof win[fn], 'undefined', fn + ' moved to the checklist\'s module');
+  assert.ok(!/srv\('(writeoffSave|writeoffFileAdd|writeoffFile|writeoffFileRemove)'/.test(SRC), 'the block reads and confirms; it never saves, adds or removes a paper');
 });
 
 test('OPENING THE TAB ASKS THE SERVER ONCE; the seven cards count the list, the rows are the over-18-months customers, oldest first, and the direct card adds up what is still owed', async () => {
@@ -229,87 +214,78 @@ test('A ROW OPENS THE NORMAL DEFAULTER CARD (openFollowup, in the core page)', a
   assert.equal(win.__opened.ref, '1001');
 });
 
-/* ---------------------------------------------------------------------- the card's section */
-test('THE SECTION: a candidate with no case gets seven empty boxes, the hint, a comment box and no papers; the boxes are the owner\'s seven in his order', () => {
+/* ---------------------------------------------------------------------- the audit's block on the card */
+/* The checklist itself (seven boxes, a comment, papers) is public/mod/extra.js, drawn for EVERYBODY in the staff's words and tested in test/extra-page.test.mjs. What this module draws on the
+   card, for a person who holds the tab, is the audit's block: where the customer stands against the direct list, what the admin confirmed and what that leaves out of the totals. */
+test('THE BLOCK OF A CASE ON THE DIRECT LIST: the ticks in words, where the case stands against the list and who marked it; NO box, NO comment field and NO paper: those are the checklist\'s (public/mod/extra.js)', () => {
   const { win } = load();
-  win.WO.d = { reasons: REASONS, rule: RULE };
-  const html = win.woSectionHtml_(CASE());
-  assert.equal((html.match(/class="wocb"/g) || []).length, 7);
-  assert.equal((html.match(/ checked/g) || []).length, 0);
-  assert.ok(/<b>1<\/b> · Kifo \/ Death/.test(html) && /<b>2<\/b> · Ulemavu wa kudumu \/ Permanent disability/.test(html) && /<b>7<\/b> · Hajulikani alipo \/ Disappeared/.test(html));
-  assert.ok(html.indexOf('<b>1</b>') < html.indexOf('<b>4</b>') && html.indexOf('<b>4</b>') < html.indexOf('<b>7</b>'), 'in the owner\'s order');
-  assert.match(html, /Bado: weka alama 1 au 2, au sababu 3 \(zilizowekwa 0\)/);
-  assert.match(html, /id="woSave"/);
-  assert.match(html, /id="woFile" accept="image\/jpeg,image\/png,application\/pdf,image\/\*"/);
-  assert.match(html, /Hakuna faili bado/);
-  assert.match(html, /Chronic 2025-01-01 · miezi \/ months 22 · deni \/ arrears TZS 10,000/);
-  assert.ok(!/ORODHA YA MOJA KWA MOJA/.test(html));
-});
-
-test('THE SECTION OF A CASE: ticks checked, the comment in the box, the papers named with Open and Remove, who marked it; the chip says it is on the direct list', () => {
-  const { win } = load();
-  win.WO.d = { reasons: REASONS, rule: RULE };
-  const html = win.woSectionHtml_(CASE({ case: true, row: row('1004', { marked: true, reasons: [1, 3], ticks: 2, direct: true, comment: 'Amefariki.', marked_by: 'JUMA G', marked_at: '2026-11-28T08:00:00Z' }),
-    files: [{ id: 'f-1', name: 'cheti.jpg', mime: 'image/jpeg', bytes: 123456, uploaded_by: 'JUMA G', uploaded_at: '2026-11-28T08:05:00Z' }] }));
-  assert.equal((html.match(/ checked/g) || []).length, 2);
-  assert.match(html, /data-n="1" checked/);
-  assert.match(html, /data-n="3" checked/);
-  assert.match(html, /<textarea[^>]*>Amefariki\.<\/textarea>/);
+  const html = win.woSectionHtml_(CASE({ case: true, row: row('1004', { marked: true, reasons: [1, 3], ticks: 2, direct: true, comment: 'Amefariki.', marked_by: 'JUMA G', marked_at: '2026-11-28T08:00:00Z' }) }));
+  assert.match(html, /Kufuta deni \/ Write-off/);
   assert.match(html, /ORODHA YA MOJA KWA MOJA \/ DIRECT LIST/);
-  assert.match(html, /cheti\.jpg <span class="mut">· 121 KB · JUMA G<\/span>/);
-  assert.match(html, /data-wo-open="f-1"/);
-  assert.match(html, /data-wo-drop="f-1"/);
-  assert.match(html, /Aliyeweka \/ Marked by JUMA G · 2026-11-28/);
-  assert.match(html, /Itaingia kwenye orodha ya kufuta moja kwa moja/, 'the hint for the ticks that stand');
+  assert.match(html, /Sababu zilizowekwa \/ Reasons ticked: 1 Kifo \/ Death; 3 Notisi ya madai \/ Demand notice/);
+  assert.match(html, /Yuko kwenye orodha ya kufuta moja kwa moja\. \/ On the direct write-off list\./);
+  assert.match(html, /Chronic 2025-01-01 · miezi \/ months 22 · deni \/ arrears TZS 10,000/);
+  assert.ok(!/class="wocb"|class="xfcb"|id="woComment"|id="woSave"|id="woFile"|data-wo-open|data-wo-drop|<textarea|type="file"/.test(html), 'the checklist is drawn by another module, for everybody');
+  assert.ok(!/Ufuatiliaji wa ziada|Extra followup/.test(html), 'and under the staff\'s own name there, not here');
 });
 
-test('THE SECTION TELLS WHY, for a customer who left the file, one who is no longer over eighteen months, a confirmed write-off, a view-only code and a book without the migration', () => {
+test('THE BLOCK SAYS WHERE A CASE STANDS FROM THE SERVER\'S FLAG, never from a rule of its own: over all 128 sets of ticks the hint is "on the direct list" exactly when api/_lib/writeoff.js says so, and a rule the server changes is the rule it prints', () => {
   const { win } = load();
-  win.WO.d = { reasons: REASONS, rule: RULE };
+  for (let mask = 0; mask < 128; mask++) {
+    const set = [1, 2, 3, 4, 5, 6, 7].filter((n, i) => mask & (1 << i));
+    const direct = W.onDirectList(set);
+    const hint = win.woHintText_({ rule: RULE, row: { reasons: set, direct } });
+    assert.equal(/On the direct write-off list/.test(hint), direct, JSON.stringify(set));
+    if (!direct) assert.match(hint, new RegExp('ticked ' + set.length + '\\)'), 'it counts the ticks that stand');
+  }
+  assert.match(win.woHintText_({ rule: { direct: [4], ticks: 9 }, row: { reasons: [5], direct: false } }), /Bado: sababu 4, au sababu 9 \(zilizowekwa 1\)\. \/ Not yet: reason 4, or 9 reasons \(ticked 1\)\./);
+  assert.match(win.woHintText_({ row: { reasons: [], direct: false } }), /reason 1 or 2, or 3 reasons/, 'an answer with no rule in it reads the owner\'s own');
+  assert.ok(!/woDirect_|RULE\.direct|\.direct\.indexOf|onDirectList/.test(SRC), 'the module holds no copy of the rule: the server answers it');
+});
+
+test('THE BLOCK TELLS WHY, for a customer who left the file, one who is no longer over eighteen months, a confirmed write-off and a book without the migration', () => {
+  const { win } = load();
   assert.match(win.woSectionHtml_(CASE({ case: true, onFile: false, candidate: false, row: row('1004', { marked: true, onFile: false }) })), /AMEONDOKA KWENYE FAILI \/ LEFT THE FILE/);
   assert.match(win.woSectionHtml_(CASE({ case: true, candidate: false })), /CHINI YA MIEZI 18 SASA \/ UNDER 18 MONTHS NOW/);
   const conf = win.woSectionHtml_(CASE({ case: true, row: row('1004', { marked: true, reasons: [1], ticks: 1, direct: true, confirmed: true }) }));
   assert.match(conf, /IMETHIBITISHWA \/ CONFIRMED/);
-  assert.ok(!/id="woSave"/.test(conf) && (conf.match(/ disabled/g) || []).length >= 8, 'a confirmed write-off is shown and not edited');
-  const ro = win.woSectionHtml_(CASE({ canEdit: false }));
-  assert.ok(!/id="woSave"/.test(ro) && !/id="woFile"/.test(ro) && !/data-wo-drop/.test(ro), 'a view-only code sees no button');
-  assert.equal((ro.match(/ disabled/g) || []).length, 8, 'seven boxes and the comment are switched off');
   const off = win.woSectionHtml_(CASE({ on: false, note: W.NOTE }));
   assert.match(off, /RUN-ME-094/);
-  assert.ok(!/class="wocb"/.test(off), 'no boxes to tick where nothing can be saved');
+  assert.ok(!/Sababu zilizowekwa/.test(off), 'nothing to say about ticks where nothing can be saved');
+  const none = win.woSectionHtml_(CASE({ case: true, row: row('1004', { marked: true, reasons: [], ticks: 0, comment: 'Maoni tu.' }) }));
+  assert.match(none, /Reasons ticked: —/, 'a case with a comment and no ticks says none');
 });
 
-test('EVERYTHING A PERSON TYPED IS DRAWN AS TEXT: a comment, a name, a paper\'s name', () => {
+test('EVERYTHING A PERSON TYPED IS DRAWN AS TEXT: who marked it, who confirmed it, the confirmation\'s note', () => {
   const { win } = load();
-  win.WO.d = { reasons: REASONS, rule: RULE };
-  const html = win.woSectionHtml_(CASE({ case: true, row: row('1004', { marked: true, comment: '</textarea><script>alert(1)</script>', marked_by: '<b>EVIL</b>', marked_at: '2026-11-28' }),
-    files: [{ id: '"><img src=x>', name: '<img src=x onerror=alert(1)>.jpg', mime: 'image/jpeg', bytes: 10, uploaded_by: '<i>X</i>' }] }));
-  assert.ok(!/<script/.test(html) && !/<img/.test(html) && !/<b>EVIL/.test(html) && !/<i>X/.test(html), 'no tag the person typed is a tag');
-  assert.ok(html.includes('&lt;/textarea&gt;&lt;script&gt;'), 'it is on the screen as the characters they typed');
+  const html = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: row('1004', { marked: true, reasons: [1], ticks: 1, direct: true, confirmed: true, confirmed_by: '<b>EVIL</b>', confirmed_at: '2026-11-28', confirmed_note: '</div><script>alert(1)</script>', confirmed_arrears: 10 }) }));
+  assert.ok(!/<script/.test(html) && !/<b>EVIL/.test(html), 'no tag the person typed is a tag');
+  assert.ok(html.includes('&lt;/div&gt;&lt;script&gt;') && html.includes('&lt;b&gt;EVIL&lt;/b&gt;'), 'it is on the screen as the characters they typed');
 });
 
-test('THE SECTION IS DRAWN FOR A CANDIDATE AND FOR NOBODY ELSE: a customer who is neither over eighteen months nor a case leaves the card exactly as it was', () => {
+test('THE BLOCK IS DRAWN FOR A CUSTOMER WHO HAS A CHECKLIST AND FOR NOBODY ELSE: a customer with none leaves the card exactly as it was; a book without the migration says so only on an old customer\'s card', () => {
   const { win, host } = load();
-  win.WO.d = { reasons: REASONS, rule: RULE };
   host.innerHTML = 'old';
   win.woDraw_(host, CASE({ candidate: false, onFile: true, case: false }));
-  assert.equal(host.innerHTML, '', 'nothing: an ordinary customer\'s card has no write-off box');
+  assert.equal(host.innerHTML, '', 'nothing: an ordinary customer\'s card has no block');
   win.woDraw_(host, CASE());
-  assert.match(host.innerHTML, /id="woSec"/);
-  win.woDraw_(host, CASE({ candidate: false, case: true, row: row('1004', { marked: true }) }));
-  assert.match(host.innerHTML, /id="woSec"/, 'a customer who has a case keeps their section');
+  assert.equal(host.innerHTML, '', 'an old customer nobody has started a checklist for has none either (the checklist above is for starting it)');
+  win.woDraw_(host, CASE({ case: true, row: row('1004', { marked: true, reasons: [3], ticks: 1 }) }));
+  assert.match(host.innerHTML, /id="woSec"/, 'a customer who has a checklist has the block');
   win.woDraw_(host, CASE({ candidate: false, on: false, note: W.NOTE }));
   assert.equal(host.innerHTML, '', 'a book without the migration says nothing on an ordinary customer\'s card');
   win.woDraw_(host, CASE({ candidate: true, on: false, note: W.NOTE }));
-  assert.match(host.innerHTML, /RUN-ME-094/, 'but says which file to run on a candidate\'s');
+  assert.match(host.innerHTML, /RUN-ME-094/, 'but says which file to run on an old customer\'s');
+  win.woDraw_(host, null);
+  assert.equal(host.innerHTML, '');
 });
 
 test('THE CARD ASKS FOR ITS CUSTOMER ONCE AND ONLY DRAWS WHERE IT WAS ASKED: a card closed or replaced while the server answers draws nothing; a failure says so in one grey line', async () => {
-  const a = load({ writeoffCase: CASE() });
+  const a = load({ writeoffCase: CASE({ case: true, row: row('1004', { marked: true, reasons: [1], ticks: 1, direct: true }) }) });
   await a.win.woCard_({ ref: '1004' });
   deq(a.calls, [['writeoffCase', { ref: '1004' }]]);
   assert.match(a.host.innerHTML, /id="woSec"/);
-  const b = load({ writeoffCase: () => { b.host.setAttribute('data-ref', 'OTHER'); return CASE(); } });
+  const b = load({ writeoffCase: () => { b.host.setAttribute('data-ref', 'OTHER'); return CASE({ case: true }); } });
   b.host.innerHTML = 'untouched';
   await b.win.woCard_({ ref: '1004' });
   assert.equal(b.host.innerHTML, 'untouched', 'another card opened meanwhile: this answer is not drawn on it');
@@ -322,94 +298,44 @@ test('THE CARD ASKS FOR ITS CUSTOMER ONCE AND ONLY DRAWS WHERE IT WAS ASKED: a c
   assert.equal(none.calls.length, 0, 'no box, no read');
 });
 
-test('SAVE: the ticks and the comment as they stand go to the server, the card is drawn again from what it answers, the list behind follows', async () => {
-  const saved = CASE({ case: true, row: row('1004', { marked: true, reasons: [1], ticks: 1, direct: true, comment: 'Amefariki.', marked_by: 'ME' }) });
-  const { win, calls, host, els, toasts, renders } = load({ writeoffCase: CASE(), writeoffSave: saved });
-  await win.woCard_({ ref: '1004' });
-  host.innerHTML = host.innerHTML.replace('data-n="1">', 'data-n="1" checked>').replace('data-n="5">', 'data-n="5" checked>');
-  els.woComment.value = 'Amefariki.';
-  await win.woSave_(host, '1004');
-  deq(calls[1], ['writeoffSave', { ref: '1004', reasons: [1, 5], comment: 'Amefariki.' }]);
-  assert.match(host.innerHTML, /data-n="1" checked/, 'drawn again from the server\'s answer');
-  assert.deepEqual(J(toasts.pop()), ['Imehifadhiwa. / Saved.', false]);
-  assert.equal(renders.length, 1, 'the list behind the card is read again');
-  const bad = load({ writeoffCase: CASE(), writeoffSave: new Error('Mteja huyu bado hajafikisha miezi 18.') });
-  await bad.win.woCard_({ ref: '1004' });
-  await bad.win.woSave_(bad.host, '1004');
-  assert.deepEqual(J(bad.toasts.pop()), ['Mteja huyu bado hajafikisha miezi 18.', true], 'the server\'s own words, as an error');
-  assert.equal(bad.renders.length, 0);
-});
-
-test('A PAPER: a card with no case is saved first, then the paper goes on; a PDF over the limit never reaches the server; a kind that is not allowed is refused in words; a server refusal is said', async () => {
-  const pdf = { name: 'hukumu.pdf', type: 'application/pdf', size: 1000 };
-  const readAs = (win, text) => { win.FileReader = class { readAsDataURL() { this.result = 'data:application/octet-stream;base64,' + Buffer.from(text).toString('base64'); setTimeout(() => this.onload(), 0); } }; win.setTimeout = (f) => { f(); return 0; }; };
-  const saved = CASE({ case: true, row: row('1004', { marked: true, reasons: [1], ticks: 1, direct: true }) });
-  const t = load({ writeoffCase: CASE(), writeoffSave: saved, writeoffFileAdd: { ref: '1004', files: [{ id: 'f-9', name: 'hukumu.pdf', mime: 'application/pdf', bytes: 1000, uploaded_by: 'ME' }] } });
-  await t.win.woCard_({ ref: '1004' });
-  readAs(t.win, '%PDF-1.4 x');
-  await t.win.woAdd_(t.host, t.win.WO.card, pdf);
-  deq(t.calls.map(c => c[0]), ['writeoffCase', 'writeoffSave', 'writeoffFileAdd'], 'no case yet: saved first, then the paper');
-  assert.equal(t.calls[2][1].mime, 'application/pdf');
-  assert.match(t.calls[2][1].data, /^data:application\/pdf;base64,/);
-  assert.equal(t.calls[2][1].name, 'hukumu.pdf');
-  assert.match(t.els.woFiles.innerHTML, /data-wo-open="f-9"/, 'the paper is on the card');
-  assert.deepEqual(J(t.toasts.pop()), ['Faili limeongezwa. / File added.', false]);
-  // a case that exists: no second save
-  const u = load({ writeoffCase: saved, writeoffFileAdd: { ref: '1004', files: [] } });
-  await u.win.woCard_({ ref: '1004' });
-  readAs(u.win, '%PDF-1.4 x');
-  await u.win.woAdd_(u.host, u.win.WO.card, pdf);
-  deq(u.calls.map(c => c[0]), ['writeoffCase', 'writeoffFileAdd'], 'a case that exists is not saved again for a paper');
-  // too big, wrong kind
-  const v = load({ writeoffCase: saved });
-  await v.win.woCard_({ ref: '1004' });
-  await v.win.woAdd_(v.host, v.win.WO.card, { name: 'big.pdf', type: 'application/pdf', size: 614401 });
-  assert.match(v.toasts.pop()[0], /PDF ni kubwa mno/);
-  await v.win.woAdd_(v.host, v.win.WO.card, { name: 'x.exe', type: 'application/x-msdownload', size: 10 });
-  assert.match(v.toasts.pop()[0], /not allowed/);
-  deq(v.calls.map(c => c[0]), ['writeoffCase'], 'nothing went to the server');
-  const w = load({ writeoffCase: saved, writeoffFileAdd: new Error('Faili 5 tu kwa kila mteja. / At most 5 files for a customer.') });
-  await w.win.woCard_({ ref: '1004' });
-  readAs(w.win, '%PDF-1.4 x');
-  await w.win.woAdd_(w.host, w.win.WO.card, pdf);
-  assert.deepEqual(J(w.toasts.pop()), ['Faili 5 tu kwa kila mteja. / At most 5 files for a customer.', true]);
-});
-
-test('OPEN AND TAKE OFF A PAPER: the contents are asked for only when it is opened; a blocked pop-up falls back to a download; removal asks first', async () => {
-  const body = Buffer.from('%PDF-1.4 hello').toString('base64');
-  const o = load({ writeoffFile: { id: 'f-1', name: 'barua.pdf', mime: 'application/pdf', bytes: 14, data: body } });
-  await o.win.woOpenFile_('f-1');
-  deq(o.calls, [['writeoffFile', { id: 'f-1' }]]);
-  assert.equal(o.win.__anchorClicks.length, 0, 'opened in a tab');
-  o.win.__popupBlocked = true;
-  await o.win.woOpenFile_('f-1');
-  assert.equal(o.win.__anchorClicks.length, 1, 'blocked: downloaded instead');
-  const d = load({ writeoffCase: CASE({ case: true, files: [{ id: 'f-1', name: 'a.pdf', mime: 'application/pdf', bytes: 10 }] }), writeoffFileRemove: { ref: '1004', removed: 'f-1', files: [] } });
-  await d.win.woCard_({ ref: '1004' });
-  d.win.__confirm = false;
-  await d.win.woDropFile_(d.host, '1004', 'f-1');
-  assert.equal(d.confirms.length, 1);
-  deq(d.calls.map(c => c[0]), ['writeoffCase'], 'refused at the question: nothing was removed');
-  d.win.__confirm = true;
-  await d.win.woDropFile_(d.host, '1004', 'f-1');
-  deq(d.calls[1], ['writeoffFileRemove', { id: 'f-1' }]);
-  assert.match(d.els.woFiles.innerHTML, /Hakuna faili bado/, 'the card shows what is left');
-  assert.deepEqual(J(d.toasts.pop()), ['Faili limeondolewa. / File removed.', false]);
+test('WHEN THE CHECKLIST CHANGES (saved, a paper added or taken off) IT TELLS THIS BLOCK, which asks the server again and draws itself from the answer; the list behind follows only when the tab is open', async () => {
+  const tick = () => new Promise(r => setImmediate(r));
+  const ans = CASE({ case: true, row: row('1004', { marked: true, reasons: [1], ticks: 1, direct: true }) });
+  const a = load({ writeoffCase: ans });
+  assert.equal(typeof a.win.window.xfAfterSave_, 'function', 'the hook the checklist calls');
+  a.win.window.xfAfterSave_('1004');
+  await tick();
+  deq(a.calls, [['writeoffCase', { ref: '1004' }]]);
+  assert.match(a.host.innerHTML, /id="woSec"/);
+  assert.equal(a.renders.length, 1, 'the tab is open behind the card: its list follows');
+  const b = load({ writeoffCase: ans });
+  b.win.S.view = 'followup';
+  b.win.window.xfAfterSave_('1004');
+  await tick();
+  assert.equal(b.calls.length, 1);
+  assert.equal(b.renders.length, 0, 'any other screen is left alone');
+  const c = load({ writeoffCase: ans });
+  c.els.woBox = undefined;
+  c.win.window.xfAfterSave_('1004');
+  await tick();
+  assert.equal(c.calls.length, 0, 'no block on the card, no read');
 });
 
 /* ---------------------------------------------------------------------- the core page's side of it */
-test('THE CORE PAGE: the tab is in the nav, mapped to its module, its three reads are reads, the normal defaulter card has the box and asks for the section only for a holder', () => {
+test('THE CORE PAGE: the tab is in the nav, mapped to its module, its reads are reads; the normal defaulter card has the checklist\'s box for everybody and the audit\'s box for a holder of the tab only', () => {
   assert.match(APP, /\{ id:'writeoff',\s+label:'Kufuta madeni \/ Write-off'/);
   assert.match(APP, /writeoff:'writeoff', adjust:'adjust'/);
   assert.match(APP, /writeoffList:1, writeoffCase:1, writeoffFile:1,/, 'reads, so a save elsewhere does not throw away what a screen shows');
-  assert.ok(!/writeoffSave:1|writeoffFileAdd:1|writeoffFileRemove:1/.test(APP), 'the three writes are not in the read list');
+  assert.ok(!/writeoffSave:1|writeoffFileAdd:1|writeoffFileRemove:1|writeoffConfirm:1|writeoffUnconfirm:1/.test(APP), 'the writes are not in the read list');
   const fu = APP.slice(APP.indexOf('function openFollowup(r){'), APP.indexOf('function openComplaint(r){'));
-  assert.ok(fu.includes('<div id="woBox"></div>'), 'the box in the normal defaulter card');
-  assert.ok(fu.indexOf('id="woBox"') < fu.indexOf('id="hist"'), 'above the history');
-  assert.ok(/if \(allowed\('writeoff'\)\) modLoad_\('writeoff'\)\.then\(function\(\)\{ woCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'asked for a holder of the tab only, after the card is drawn, a failed module is silent');
+  assert.ok(fu.includes('<div id="xfBox"></div>') && fu.includes('<div id="woBox"></div>'), 'both boxes are in the normal defaulter card');
+  assert.ok(fu.indexOf('id="xfBox"') < fu.indexOf('id="woBox"') && fu.indexOf('id="woBox"') < fu.indexOf('id="hist"'), 'the checklist, then the audit\'s block, above the history');
+  assert.ok(/if \(allowed\('writeoff'\)\) modLoad_\('writeoff'\)\.then\(function\(\)\{ woCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the audit\'s block is asked for, and its module fetched, by a holder of the tab only, after the card is drawn; a failed module is silent');
+  assert.ok(/modLoad_\('extra'\)\.then\(function\(\)\{ xfCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the checklist is asked for by everybody who opens the card');
   assert.ok(fu.indexOf("allowed('writeoff')") > fu.indexOf("srv('comments'"), 'after the card\'s own reads were started');
+  assert.ok(fu.indexOf("modLoad_('extra')") < fu.indexOf("allowed('writeoff')"), 'the checklist first: the block follows it');
   const bld = /var BUILD = '([^']+)'/.exec(APP)[1];
-  assert.ok(/^2026-11-29-[e-z]$/.test(bld) || bld > '2026-11-29-e', 'BUILD moved with the module: ' + bld);
+  assert.ok(bld >= '2026-11-30-c', 'BUILD moved with the modules: ' + bld);
 });
 
 
@@ -440,7 +366,7 @@ test('THE ADMIN SEES THE CONFIRM BUTTON ON A DIRECT-LIST CUSTOMER WHO OWES AND I
   assert.ok(!/id="woConfirm"/.test(under), 'a customer who is no longer over the line is not offered');
 });
 
-test('A CONFIRMED CARD SAYS WHO, WHEN AND WHAT IS LEFT OUT, shows what has been paid since, locks the boxes, and gives the admin the way back; the note is text', () => {
+test('A CONFIRMED CARD SAYS WHO, WHEN AND WHAT IS LEFT OUT, shows what has been paid since, and gives the admin the way back; the note is text (the checklist above it is locked by the server: test/extra-page.test.mjs)', () => {
   const { win } = load();
   const html = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED({ paidSince: 400000 }) }));
   assert.match(html, /IMETHIBITISHWA \/ CONFIRMED/); assert.match(html, /na \/ by THE ADMIN · 2026-11-27/);
@@ -448,7 +374,6 @@ test('A CONFIRMED CARD SAYS WHO, WHEN AND WHAT IS LEFT OUT, shows what has been 
   assert.match(html, /left out of the team's total/);
   assert.ok(html.includes('Bodi &lt;b&gt;imeidhinisha&lt;/b&gt;') && !html.includes('<b>imeidhinisha</b>'), 'the note is drawn as text');
   assert.match(html, /id="woUnconfirm"/); assert.ok(!/id="woConfirm"/.test(html) && !/id="woSave"/.test(html));
-  assert.ok((html.match(/ disabled/g) || []).length >= 8, 'the ticks, the comment and the papers are locked');
   const holder = win.woSectionHtml_(CASE({ canConfirm: false, case: true, row: CONFIRMED() }));
   assert.match(holder, /Imethibitishwa/); assert.ok(!/id="woUnconfirm"/.test(holder), 'a holder of the tab sees it, and cannot take it back');
   const left = win.woSectionHtml_(CASE({ canConfirm: true, case: true, onFile: false, row: CONFIRMED({ onFile: false, leftFile: true, paidSince: null }) }));
@@ -471,6 +396,7 @@ test('THE CONFIRM BUTTON ASKS FIRST, SENDS THE REF AND THE NOTE, DRAWS THE CARD 
   assert.match(toasts[0][0], /Imethibitishwa/);
   assert.match(host.innerHTML, /id="woUnconfirm"/, 'the card is drawn again from the answer');
   assert.equal(renders.length, 1, 'and the list behind it follows');
+  deq(win.__xf, [{ ref: '1004' }], 'and the checklist above, which the confirmation locks, is asked for again: it draws what the server says, in the staff\'s words');
   // a refusal: said, and the button is back
   const bad = load({ writeoffConfirm: Object.assign(new Error('Mteja huyu hana kesi'), { status: 400 }) });
   bad.win.woDraw_(bad.host, CASE({ canConfirm: true, case: true, row: DIRECT() }));
@@ -490,7 +416,8 @@ test('TAKING A CONFIRMATION BACK ASKS FIRST, SENDS THE REF, AND DRAWS THE UNLOCK
   await CLICK(els, 'woUnconfirm');
   deq(calls, [['writeoffUnconfirm', { ref: '1004' }]]);
   assert.match(toasts[0][0], /umebatilishwa|taken back/);
-  assert.match(host.innerHTML, /id="woConfirm"/); assert.match(host.innerHTML, /id="woSave"/, 'the ticks can be changed again');
+  assert.match(host.innerHTML, /id="woConfirm"/);
+  deq(win.__xf, [{ ref: '1004' }], 'the checklist above is asked for again: it can be ticked again');
   assert.equal(renders.length, 1);
 });
 
@@ -610,25 +537,26 @@ test('THE TOAST AFTER A CONFIRMATION SAYS WHETHER ANY TOTAL HAS CHANGED: "Confir
   assert.match(late.toasts[0][0], /did not answer just now/); assert.doesNotMatch(late.toasts[0][0], /RUN-ME-095/, 'it does not blame the file'); assert.equal(late.toasts[0][1], true);
 });
 
-test('CONFIRM ACTS ON WHAT WAS SAVED: a tick or a comment not saved yet is said, and nothing is sent (finding c-int-7)', async () => {
+test('CONFIRM ACTS ON WHAT WAS SAVED: a tick or a comment not saved yet on the checklist above is said, and nothing is sent (finding c-int-7)', async () => {
   const { win, calls, toasts, confirms, els, host } = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED() }) });
   win.woDraw_(host, CASE({ canConfirm: true, case: true, row: DIRECT({ comment: 'Amefariki' }) }));
   win.__confirm = true;
-  // a comment typed and not saved
-  els.woComment.value = 'Amefariki, na kaka yake amelipa';
+  win.__unsaved = true;                                   // the checklist (public/mod/extra.js) says its ticks or comment are not what was saved
   await CLICK(els, 'woConfirm');
   assert.equal(calls.length, 0, 'nothing was sent'); assert.equal(confirms.length, 0, 'and the person was not even asked to confirm');
-  assert.match(toasts[0][0], /Hifadhi mabadiliko kwanza|Save your changes first/); assert.equal(toasts[0][1], true);
-  // a box unticked and not saved
-  els.woComment.value = 'Amefariki';
-  const boxes = host.querySelectorAll('input.wocb'); assert.ok(boxes.length === 7);
-  host._html = host._html.replace('data-n="1" checked', 'data-n="1"');
+  assert.match(toasts[0][0], /Hifadhi mabadiliko ya orodha kwanza|Save the checklist changes first/); assert.equal(toasts[0][1], true);
   await CLICK(els, 'woConfirm');
   assert.equal(calls.length, 0); assert.equal(toasts.length, 2, 'the same words again');
-  // as saved, it goes
-  host._html = host._html.replace('data-n="1"', 'data-n="1" checked');
+  win.__unsaved = false;                                  // as saved, it goes
   await CLICK(els, 'woConfirm');
   assert.equal(calls.length, 1); assert.equal(calls[0][0], 'writeoffConfirm');
+  // the checklist's module not loaded at all (it always is, for a holder, but a block must not depend on it)
+  const bare = load({ writeoffConfirm: CASE({ canConfirm: true, case: true, row: CONFIRMED() }) });
+  bare.win.xfUnsaved_ = undefined; bare.win.xfCard_ = undefined;
+  bare.win.woDraw_(bare.host, CASE({ canConfirm: true, case: true, row: DIRECT() }));
+  bare.win.__confirm = true;
+  await CLICK(bare.els, 'woConfirm');
+  assert.equal(bare.calls.length, 1, 'with no checklist module there is nothing unsaved to protect');
 });
 
 test('THE CONFIRMED TILE AND NOTE SAY THE NEWEST DECK\'S FIGURE, AND NOUGHT WHEN THE CONFIRMED CUSTOMERS HAVE LEFT IT; a function that did not answer is look again, not run the file (findings F9, A6)', () => {

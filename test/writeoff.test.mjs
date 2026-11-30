@@ -482,6 +482,8 @@ test('THE TAB IS NAMED IN THE ONE PLACE A NEW TAB IS NAMED, gated by itself, the
   assert.match(core, /writeoffList: *\(o, m\) => \(\{ \.\.\.o, rows: m\(o\.rows\) \}\)/, 'and marked with the demand-notice d');
   for (const fn of ['writeoffSave', 'writeoffFileAdd', 'writeoffFileRemove']) assert.ok(AUDITED.has(fn), fn + ' is audited');
   for (const fn of ['writeoffList', 'writeoffCase', 'writeoffFile']) assert.ok(!AUDITED.has(fn), fn + ' is a read');
+  for (const fn of ['extraSave', 'extraFileAdd', 'extraFileRemove']) assert.ok(AUDITED.has(fn), fn + ' (the staff\'s write) is audited too: a view-only code is refused at the one door');
+  for (const fn of ['extraCase', 'extraFile']) assert.ok(!AUDITED.has(fn), fn + ' is a read');
   assert.equal(PAGE_KEY.writeoff_cases, 'ref', 'a paged read of the cases is ordered by the REF, the table has no id');
 });
 
@@ -489,7 +491,7 @@ test('NOTHING OF THIS IS ON THE UPLOAD OR THE CALL APP, and the module is loaded
   for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/call-core.js', 'api/_lib/notify.js']) assert.ok(!/writeoff/i.test(strip(rd(f))), f + ' knows nothing of the write-off tab');
   const core = strip(rd('api/_lib/portal-core.js'));
   assert.ok(!/from '\.\/writeoff\.js'/.test(core), 'no static import: api/upload.js imports portal-core.js and must not pay for this module');
-  assert.equal((core.match(/import\('\.\/writeoff\.js'\)/g) || []).length, 8, 'eight lazy imports, one for each function (the six of part 1 and the admin\'s two)');
+  assert.equal((core.match(/import\('\.\/writeoff\.js'\)/g) || []).length, 13, 'thirteen lazy imports, one for each function (the six of part 1, the admin\'s two and the staff\'s five of Part 177)');
 });
 
 test('WHAT THE TAB COSTS THE DATABASE: the list is one read of the day, one of the cases and one of the papers\' names for every sixty; a card is three; no deck is read twice', async () => {

@@ -650,6 +650,12 @@ const BUDGETS = [
      total" with RUN-ME-095 not run). It is the one read the dashboard asks for too, by the same window, kept a minute: on a warm server it is a memory hit and no trip; this fixture is cold. A
      person who cannot confirm and is looking at a case nobody confirmed does not ask it (3 trips). A portal screen: nothing on /api/upload or /api/call. */
   ['Write-off card',          'writeoffCase',   { ref: 'R1' }, ADMIN,  4,   50,  4,    50],
+  /* THE EXTRA FOLLOWUP CHECKLIST, NEW (30 Nov 2026, handbook Part 177): "wateja wote wa zamani wamewekewa (extra followup) checklist" -- the owner. EVERY defaulter card now asks for it
+     once, after the card is drawn (silent on failure): the staff's own answer for the customer asked, which is the same three small reads the Write-off card was (the latest day, the
+     customer's rows of it, the customer's case: three trips) and NOT the one more the admin's card makes for the totals (a person who is not the audit is never told what a total leaves
+     out). A scoped person pays the door's own memoised read of the teams besides (the fourth trip: measured 4 on this fixture), which they have paid on any screen already. The papers' names are asked only when a checklist exists. A portal
+     screen: nothing on /api/upload or /api/call (a test fails on the word in either). */
+  ['Extra followup card (staff)', 'extraCase', { ref: 'R1' }, OFFICER, 4, 50, 4, 50],
 ];
 
 /* Both worlds, every screen. `rpc: undefined` is a database where the migration has not been

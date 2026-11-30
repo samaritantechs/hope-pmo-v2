@@ -39,6 +39,7 @@ const SHOTS = process.env.SHOTS || '';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
 const { SNAPSHOT_TOTALS_RPC, UPLOAD_STATUS_RPC, EXPDF_RECOVERY_RPC, WRITEOFF_CELLS_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
 const { portalApi } = await import(path.join(ROOT, 'api/_lib/portal-core.js'));
+const { findWords, STAFF_WORDS } = await import(path.join(ROOT, 'test/staff-words.mjs'));
 const APP = fs.readFileSync(process.env.APP_FILE || path.join(ROOT, 'public/app.html'), 'utf8');
 const MOD_DIR = process.env.MOD_DIR || path.join(ROOT, 'public/mod');
 
@@ -79,9 +80,11 @@ const world = ({ withCells = true } = {}) => {
 const ADMIN = { code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings', 'writeoff', 'followup', 'dashboard'] };
 const GMO = { code: 'G1', name: 'JUMA G', role: 'GMO', teams: ['KONGOWE'], tabs: ['writeoff', 'followup', 'dashboard'] };
 const AUDITOR = { code: 'AU1', name: 'AN AUDITOR', role: 'AUDITOR', readOnly: true, teams: null, tabs: ['settings', 'writeoff', 'followup', 'dashboard'] };
+const STAFF = { code: 'S1', name: 'ASHA JUMA', role: 'GMO', teams: ['KONGOWE'], tabs: ['followup', 'dashboard'] };                 // no write-off tab
+const TICKED = { ...STAFF, code: 'T1', name: 'A ROLE WITH THE TAB', tabs: ['writeoff', 'followup', 'dashboard'] };                  // the same teams, the tab ticked
 let db = world(), USER = ADMIN;
-const REAL = new Set(['writeoffList', 'writeoffCase', 'writeoffSave', 'writeoffFileAdd', 'writeoffFile', 'writeoffFileRemove', 'writeoffConfirm', 'writeoffUnconfirm', 'dashboardFull']);
-const asked = [];
+const REAL = new Set(['writeoffList', 'writeoffCase', 'writeoffSave', 'writeoffFileAdd', 'writeoffFile', 'writeoffFileRemove', 'writeoffConfirm', 'writeoffUnconfirm', 'extraCase', 'extraSave', 'extraFileAdd', 'extraFile', 'extraFileRemove', 'dashboardFull']);
+const asked = [], answered = [];
 const warn = console.warn; console.warn = () => {};
 
 const srv = http.createServer((req, res) => {
@@ -101,6 +104,7 @@ const srv = http.createServer((req, res) => {
       let out;
       try { out = REAL.has(fn) ? await portalApi(db, USER, fn, args || {}, NOWMS) : { rows: [] }; }
       catch (e) { res.writeHead(e.status || 500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: String((e && e.message) || e) })); return; }
+      answered.push([fn, JSON.stringify(out)]);
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, ...out, workspace: 'hopepmo' }));
     });
     return;
@@ -115,15 +119,17 @@ const ok = [], fail = [], errs = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
 const BENIGN = /favicon|status of 404|ERR_FAILED|brand|status of 500|status of 403|status of 400/;
 const UI = { presentSeconds: 3600, refreshSeconds: 6000, hintIntervalSeconds: 3600, hintLifetimeSeconds: 5 };
-const dialogs = [];
+const dialogs = [], fetched = [];
 
 async function open(w, user, view = 'writeoff') {
-  db = w; USER = user; asked.length = 0; dialogs.length = 0;
+  db = w; USER = user; asked.length = 0; answered.length = 0; dialogs.length = 0;
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } });
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('console: ' + m.text()); });
   page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+  page.on('request', r => fetched.push(r.url()));
   page.setDefaultTimeout(8000);
+  fetched.length = 0;
   await page.goto(base + '/');
   await page.evaluate(m => { S.code = 'ADM'; start(m); }, { name: user.name, role: user.role, teams: user.teams, teamCount: null, tabs: user.tabs, can: { dashboard: true, upload: false, admin: user.tabs.includes('settings') }, ui: UI });
   await page.waitForTimeout(300);
@@ -145,12 +151,17 @@ const refsOf = async pg => (await rowsOf(pg)).map(r => refOf(r[0]));
 const kpisOf = pg => pg.evaluate(() => [...document.querySelectorAll('#view .kpis .kpi')].map(k => [((k.querySelector('.l') || {}).textContent || '').trim(), ((k.querySelector('.v') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
   ((k.querySelector('.s') || {}).textContent || '').replace(/\s+/g, ' ').trim(), k.getAttribute('data-val')]));
 const cardOpen = async (pg, ref) => { await pg.evaluate(r => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.children[1].textContent.trim().indexOf(r) === 0); tr.click(); }, ref);
-  await pg.waitForSelector('#drawer .facts'); await pg.waitForSelector('#woSec', { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(500); };
-const secOf = pg => pg.evaluate(() => { const s = document.getElementById('woSec'); return s ? { text: (s.textContent || '').replace(/\s+/g, ' ').trim(),
-  boxes: [...s.querySelectorAll('input.wocb')].map(b => [b.getAttribute('data-n'), b.checked, b.disabled]), save: !!document.getElementById('woSave'),
-  confirm: !!document.getElementById('woConfirm'), unconfirm: !!document.getElementById('woUnconfirm'), note: !!document.getElementById('woConfNote'),
-  // the notes a person can SEE: drawn, not hidden, with a height (text that is in the page and not on the screen is not said)
-  seen: [...s.querySelectorAll('.note')].filter(n => getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().height > 0).map(n => (n.textContent || '').replace(/\s+/g, ' ').trim()) } : null; });
+  await pg.waitForSelector('#drawer .facts'); await pg.waitForSelector('#xfSec', { timeout: 8000 }).catch(() => {}); await pg.waitForTimeout(500); };
+/* THE CARD HAS TWO BLOCKS (handbook Part 177): the CHECKLIST, #xfSec, drawn for everybody (the boxes, the comment, Save), and the AUDIT'S BLOCK, #woSec, drawn for a holder of the tab (where the case stands,
+   Confirm and the way back). `boxes`, `save` and `xfText` are the checklist's; everything else is the audit's. null when neither is on the card. */
+const secOf = pg => pg.evaluate(() => { const w = document.getElementById('woSec'), x = document.getElementById('xfSec');
+  if (!w && !x) return null;
+  const t = e => (e ? (e.textContent || '').replace(/\s+/g, ' ').trim() : '');
+  return { text: t(w), xfText: t(x), hasAudit: !!w,
+    boxes: x ? [...x.querySelectorAll('input.xfcb')].map(b => [b.getAttribute('data-n'), b.checked, b.disabled]) : [], save: !!document.getElementById('xfSave'),
+    confirm: !!document.getElementById('woConfirm'), unconfirm: !!document.getElementById('woUnconfirm'), note: !!document.getElementById('woConfNote'),
+    // the notes a person can SEE: drawn, not hidden, with a height (text that is in the page and not on the screen is not said)
+    seen: w ? [...w.querySelectorAll('.note')].filter(n => getComputedStyle(n).display !== 'none' && n.getBoundingClientRect().height > 0).map(n => (n.textContent || '').replace(/\s+/g, ' ').trim()) : [] }; });
 const closeCard = async pg => { await pg.evaluate(() => closeDrawer()); await pg.waitForTimeout(500); };
 const tap = async (pg, val) => { await pg.click('#view .kpis .kpi[data-val="' + val + '"]'); await pg.waitForTimeout(500); };
 const money = n => Number(n).toLocaleString('en-US');
@@ -168,7 +179,7 @@ check('1 the tab has a Confirmed card and it says nobody is confirmed yet', k.so
 check('1 and the list is the four customers over 18 months (W1, W2, X1, W3, Y1 are five: N1 is recent) -- five rows', (await refsOf(page)).length === 5, JSON.stringify(await refsOf(page)));
 await cardOpen(page, 'W1');
 let sec = await secOf(page);
-check('1 the admin\'s card of W1 (on the direct list, owing, over the line) has the Confirm button and a note box, and the Save button too', !!sec && sec.confirm && sec.note && sec.save && !sec.unconfirm, JSON.stringify(sec));
+check('1 the admin\'s card of W1 (on the direct list, owing, over the line) has the Confirm button and a note box in the audit\'s block, and the checklist\'s Save button above it', !!sec && sec.hasAudit && sec.confirm && sec.note && sec.save && sec.boxes.length === 7 && !sec.unconfirm, JSON.stringify(sec));
 check('1 and the button says what leaves the total (TZS 1,000,000)', !!sec && /1,000,000 litaondolewa kwenye jumla ya timu/.test(sec.text.replace(/\s+/g, ' ')) || !!sec && /leaves the team/.test(sec.text), sec && sec.text.slice(0, 400));
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'confirm-card-before.png') }); }
 await closeCard(page);
@@ -178,7 +189,7 @@ check('1 W2 (a single reason that is not death or disability: NOT on the direct 
 await closeCard(page);
 await cardOpen(page, 'X1');
 sec = await secOf(page);
-check('1 X1 (nothing ticked) has none either', !!sec && !sec.confirm, JSON.stringify(sec && sec.text));
+check('1 X1 (nothing ticked) has the checklist to start and NO audit block and no Confirm button', !!sec && !sec.hasAudit && !sec.confirm && sec.boxes.length === 7 && sec.save, JSON.stringify(sec));
 await page.close();
 
 page = await open(world(), GMO);
@@ -251,6 +262,24 @@ check('4 and the Defaulters tile says how many customers (one), in the two langu
 const recTile = await tile(page, 'Recovered');
 check('4 the Recovered tile carries no such note (recovery is not touched)', !!recTile && !/written-off/.test(recTile[2]) && recTile[1] === money(before.cards.recovered), JSON.stringify(recTile));
 if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'confirm-dashboard.png') });
+await page.close();
+
+// ---- 4b a person who does not hold the Write-off tab reads the same figure and not one word about what was left out ("staff must not know of write off")
+page = await open(w, STAFF, 'dashboard');
+const sCur = await tile(page, 'Current arrears'), sDef = await tile(page, 'Defaulters');
+check('4b the Current arrears tile of a person without the tab reads 3,350,000 (KONGOWE\'s 4,350,000 less the confirmed 1,000,000): the figure is the same for everybody', !!sCur && sCur[1] === '3,350,000', JSON.stringify(sCur));
+check('4b and its small print says nothing of what was left out, on either card', !!sCur && !!sDef && !/excl|bila|written|waliofutwa/i.test(sCur[2] + ' ' + sDef[2]), JSON.stringify([sCur, sDef]));
+const sBody = await page.evaluate(() => document.body.innerText);
+check('4b not one word of the write-off is anywhere on that person\'s page', findWords(sBody, STAFF_WORDS).length === 0, JSON.stringify(findWords(sBody, STAFF_WORDS)));
+check('4b the menu has no Write-off tab for them', await page.evaluate(() => !document.querySelector('#nav button[data-v="writeoff"]')));
+check('4b and the module of the audit was never fetched by their browser', !fetched.some(u => /\/mod\/writeoff\.js/.test(u)), JSON.stringify(fetched.filter(u => /\/mod\//.test(u))));
+const sAns = answered.filter(a => a[0] === 'dashboardFull');
+check('4b the server answered that person\'s dashboard without a left-out key (the very answer the page drew)', sAns.length >= 1 && sAns.every(a => !/writtenOff|defaulterWrittenOff|wo_amt/.test(a[1])), JSON.stringify(sAns.map(a => a[1].length)));
+await page.close();
+page = await open(w, TICKED, 'dashboard');
+const tCur = await tile(page, 'Current arrears');
+check('4b the same figure for a role the tab is ticked for, WITH the small print: excl. TZS 1,000,000 written off (1)', !!tCur && tCur[1] === '3,350,000' && /excl\. TZS 1,000,000 written off \(1\)/.test(tCur[2]), JSON.stringify(tCur));
+check('4b and that person\'s answer does carry the keys', answered.filter(a => a[0] === 'dashboardFull').some(a => /writtenOff/.test(a[1])));
 await page.close();
 
 // ---- 5 taking it back puts everything as it was
