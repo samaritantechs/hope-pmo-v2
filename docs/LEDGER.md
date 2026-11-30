@@ -8,6 +8,7 @@
 
 | Status | It means |
 |---|---|
+| A048 | 30 Nov 2026 | "The hope-pmo vercel dashboard link leaked. Now I need in settings to select roles that can access system only through app ... all field officers are intended to use app only ... office staff use both app and web ... everyone must access system even officers the problem is accessing from where" and "I want to choose roles that cant access the sytem nor app through link - so detect that at login" | NOT STARTED: the order is recorded; the build is the next pull request. Read as: a Settings card where the admin picks roles; a picked role is refused at LOGIN when it comes through the web link (a browser) and told to use the installed HOPE Calls app, for the system (portal, HOPE Live) and for the call app's registration; the admin is never gated; default nothing picked; nothing added to /api/upload or to any request of /api/call | #858 (the order recorded) |
 | DONE | built, tested, merged; live after the deploy. The pull request is named. |
 | BUILT-WAITING | built and merged, but a step of the owner's is still needed (SQL to run, a key to place, a check to look at). Said in the row. |
 | PARTLY | some of it is built; the row says which part and which is not. |
