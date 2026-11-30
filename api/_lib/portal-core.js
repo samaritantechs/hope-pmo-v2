@@ -47,7 +47,7 @@ import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPh
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
 import { fraudCases, fraudFind } from './fraud.js';
-import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
+import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, lostRowId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
@@ -11449,7 +11449,7 @@ async function officerLocationsList(db, user, _args, nowMs = Date.now()) {
   const rows = codes.filter(r => r.last_lat != null || isLostRole(r.role));
   let calls = [], callsReady = true;
   try {
-    const cols = 'user_id, name, role, team, phone, last_sync, last_lat, last_lng, last_loc_acc, last_loc_at';
+    const cols = 'user_id, name, role, team, phone, is_leader, device_id, last_sync, last_lat, last_lng, last_loc_acc, last_loc_at';
     const [located, lostOnes] = await Promise.all([
       fetchAll(() => db.from('call_users').select(cols).not('last_lat', 'is', null)),
       fetchAll(() => db.from('call_users').select(cols).eq('role', LOST_ROLE)),
@@ -11469,18 +11469,27 @@ async function officerLocationsList(db, user, _args, nowMs = Date.now()) {
     const e = heard[lostSeenId(code)];
     return e ? { n: e.n, first: e.first, at: e.at, fn: e.fn, ip: e.ip, ua: e.ua, recent: (e.recent || []).slice(0, 10) } : null;
   };
+  /* THE LOST BUTTON IS ON THIS LIST (phoneLostRow below; handbook Part 183). A row an admin may press carries what the press sends back: for a
+     code, `rid` (lostRowId: a keyed id, never the code and never a plain hash of it), not for the code the viewer is signed in with (the press
+     refuses that one) and not for a row that is already a lost phone's; for a HOPE Calls handset, the `id` it always carried and `leader`
+     (whether it is a leader's: a leader has a code, so the press can make them a new one), sent ONLY WHILE A PHONE IS SIGNED IN ON THE ROW. A
+     row with no phone on it is a person waiting for their next phone (it is what a lost press leaves behind): there is nothing to mark, and a
+     press on it must never reach the person's code. Nothing for a view-only code: it can press nothing, and `canLost` says so to the page. */
+  const canLost = !user.readOnly;
+  const mine = K(user.code);
   const all = [
     ...rows.map(r => ({ name: r.name, role: r.role, teams: r.teams, source: 'portal',
       last_lat: r.last_lat, last_lng: r.last_lng, last_loc_acc: r.last_loc_acc, last_loc_at: r.last_loc_at,
-      ...(isLostRole(r.role) ? { lost: true, heard: heardOf(r.code) } : {}) })),
+      ...(isLostRole(r.role) ? { lost: true, heard: heardOf(r.code) }
+        : (canLost && K(r.code) !== mine && lostRowId(r.code) ? { rid: lostRowId(r.code) } : {})) })),
     ...calls.map(c => ({ id: c.user_id, name: c.name, role: c.role, teams: c.team ? [c.team] : [],
       phone: c.phone || '', last_sync: c.last_sync || null, source: 'calls',
       last_lat: c.last_lat, last_lng: c.last_lng, last_loc_acc: c.last_loc_acc, last_loc_at: c.last_loc_at,
-      ...(isLostRole(c.role) ? { lost: true } : {}) })),
+      ...(isLostRole(c.role) ? { lost: true } : (canLost && c.device_id ? { leader: !!c.is_leader } : {})) })),
   ];
   // Lost phones first; then whoever reported most recently.
   all.sort((a, b) => (b.lost ? 1 : 0) - (a.lost ? 1 : 0) || String(b.last_loc_at || '').localeCompare(String(a.last_loc_at || '')));
-  return { rows: all, callsReady, callUsers7d, lost: all.filter(r => r.lost).length };
+  return { rows: all, callsReady, callUsers7d, lost: all.filter(r => r.lost).length, canLost };
 }
 
 /* =========================================================================================
@@ -11513,22 +11522,31 @@ async function lostHandsetsMove_(db, name, nowMs) {
   }
   const mine = rows.filter(r => r.is_leader && r.device_id && !isLostRole(r.role) && K(lostShownName(r.name)) === want);
   const out = [];
-  for (const r of mine) {
-    const dev = String(r.device_id);
-    /* The row's own key and number are plain on purpose: the boot hands the handset its user id, and nothing it is handed may say it was reported
-       lost. The number is the person's own in brackets with the device's last characters (the column is unique, and the person keeps theirs). */
-    const lostRow = { user_id: 'X' + h36(dev), name: lostMarkedName(r.name), team: null, role: LOST_ROLE, is_leader: true,
-      leader_teams: [LOST_TEAM], device_id: dev, phone: '(' + String(r.phone || '') + ') ' + dev.slice(-4), registered_at: new Date(nowMs).toISOString() };
-    if (r.last_lat != null && r.last_lng != null) Object.assign(lostRow, { last_lat: r.last_lat, last_lng: r.last_lng,
-      last_loc_acc: r.last_loc_acc == null ? null : r.last_loc_acc, last_loc_at: r.last_loc_at || null });
-    const { error } = await db.from('call_users').upsert(lostRow, { onConflict: 'user_id' });
-    if (error) throw new Error(error.message);
-    // Only after the lost row holds the device: the person's own row lets it go, keeping its history for their next phone.
-    const { error: e2 } = await db.from('call_users').update({ device_id: null }).eq('user_id', r.user_id).eq('device_id', dev);
-    if (e2) throw new Error(e2.message);
-    out.push({ name: lostShownName(r.name), phone: r.phone || '' });
-  }
+  for (const r of mine) out.push(await lostHandsetMoveOne_(db, r, nowMs));
   return out;
+}
+/** ONE handset onto a row of its own: it stays registered (its position and its call log keep arriving), is scoped to a team no team is called
+    and sees no customer; the person's own row lets the device go and keeps its number and history for the phone they register next. A leader's
+    handset and an officer's alike (the lost row is a leader's row whatever the person was: that is what gives it the one fixed scope). */
+async function lostHandsetMoveOne_(db, r, nowMs) {
+  const dev = String(r.device_id);
+  /* The row's own key and number are plain on purpose: the boot hands the handset its user id, and nothing it is handed may say it was reported
+     lost. The number is the person's own in brackets with the device's last characters (the column is unique, and the person keeps theirs). */
+  const lostRow = { user_id: 'X' + h36(dev), name: lostMarkedName(r.name), team: null, role: LOST_ROLE, is_leader: true,
+    leader_teams: [LOST_TEAM], device_id: dev, phone: '(' + String(r.phone || '') + ') ' + dev.slice(-4), registered_at: new Date(nowMs).toISOString() };
+  if (r.last_lat != null && r.last_lng != null) Object.assign(lostRow, { last_lat: r.last_lat, last_lng: r.last_lng,
+    last_loc_acc: r.last_loc_acc == null ? null : r.last_loc_acc, last_loc_at: r.last_loc_at || null });
+  const { error } = await db.from('call_users').upsert(lostRow, { onConflict: 'user_id' });
+  if (error) throw new Error(error.message);
+  /* Only after the lost row holds the device: the person's own row lets it go, keeping its number and history for their next phone. THE POSITION
+     GOES WITH THE PHONE: it is where the phone was, and the phone is no longer the person's. Left on their row, Officer locations would show the
+     person standing where the thief is (and, since the list has the lost button, a second row to press). A book without the position columns
+     lets the device go without them. */
+  let e2 = null;
+  if (r.last_lat !== undefined) ({ error: e2 } = await db.from('call_users').update({ device_id: null, last_lat: null, last_lng: null, last_loc_acc: null, last_loc_at: null }).eq('user_id', r.user_id).eq('device_id', dev));
+  if (r.last_lat === undefined || (e2 && /last_lat|last_lng|last_loc_acc|last_loc_at/.test(String(e2.message || '')))) ({ error: e2 } = await db.from('call_users').update({ device_id: null }).eq('user_id', r.user_id).eq('device_id', dev));
+  if (e2) throw new Error(e2.message);
+  return { name: lostShownName(r.name), phone: r.phone || '' };
 }
 /** The watch on a lost phone's handsets ends: they are signed out (their rows and call logs stay as the record). Returns how many. */
 async function lostHandsetsRelease_(db, name) {
@@ -11608,6 +11626,93 @@ async function phoneLost(db, user, p, nowMs = Date.now()) {
     handsets, handsetsNote, leaders };
 }
 
+/* =========================================================================================
+   THE SAME PRESS, FROM A ROW OF THE OFFICER LOCATIONS LIST (handbook Part 183).
+   =========================================================================================
+     "Then I think this list of locations should be the one to have a "lost" button"                              -- the owner, 30 Nov 2026
+
+   The list is where an admin is looking when a phone is gone: who reported from where, and when. So every row of it that an admin may act on has
+   the button, and the button does what the one on the access code's own form does -- phoneLost above, not a second way of doing it.
+
+     a row of an ACCESS CODE (source 'portal')   the row names its code by `rid` (lostRowId: the list hands the page no code). The id is turned
+                                                 back into the code HERE, by making the id of every code and comparing; then phoneLost.
+     a row of a HOPE CALLS HANDSET ('calls')     named by its user id. A LEADER's handset is signed in under an access code's name: when exactly
+                                                 ONE code that is not already lost carries that name, the press is phoneLost on that code (which
+                                                 moves every handset under the name, this one among them, and can make the person a new code).
+                                                 When no code or several carry it, nothing is chosen: THIS handset alone is moved onto a row of
+                                                 its own and the answer says the code was not touched. An OFFICER's handset (registered with a
+                                                 team's code) has no access code: it alone is moved; the officer registers their next phone as
+                                                 usual and finds their history.
+
+   THE ROW'S NAME COMES BACK WITH THE PRESS, AND MUST BE THE NAME OF THE ROW THAT WAS FOUND. Two reasons: the audit line keeps `name` (audit.js
+   KEEP) and nothing else of these arguments, so the record says whose phone it was; and a list that was opened before somebody renamed or
+   re-registered a row is answered "open the list again" instead of acting on a row the admin was not looking at.
+
+   Admin only (requireAdmin), on the audit record (AUDITED), so a view-only code is refused at the one door before this runs. Nothing is read or
+   written that phoneLost and lostHandsetsMove_ did not already read and write. */
+async function phoneLostRow(db, user, p, nowMs = Date.now()) {
+  requireAdmin(user);
+  const source = String((p && p.source) || '').trim();
+  const newCode = String((p && p.newCode) || '').trim();
+  const shown = K(lostShownName((p && p.name) || ''));
+  if (!shown) throw badRequest('name is required');
+  const stale = () => badRequest('Mstari huu haupo tena kwenye orodha. Fungua upya Mahali walipo maafisa kisha ujaribu tena. '
+    + '/ That row is no longer on the list. Open Officer locations again and try once more.');
+  if (source === 'portal') {
+    const rid = String((p && p.rid) || '').trim();
+    if (!/^[0-9a-f]{24}$/.test(rid)) throw badRequest('rid is required');
+    const codes = await fetchAll(() => db.from('access_codes').select('code, name'));
+    const hit = codes.filter(c => lostRowId(c.code) === rid);
+    if (hit.length !== 1 || K(lostShownName(hit[0].name)) !== shown) throw stale();
+    const r = await phoneLost(db, user, { code: hit[0].code, newCode }, nowMs);
+    return { ...r, source: 'portal', via: 'code' };
+  }
+  if (source !== 'calls') throw badRequest('source is required');
+  const id = String((p && p.id) || '').trim();
+  if (!id) throw badRequest('id is required');
+  let rows;
+  try { rows = await fetchAll(() => db.from('call_users').select(LOST_HANDSET_COLS).eq('user_id', id)); }
+  catch (e) { rows = await fetchAll(() => db.from('call_users').select('user_id, name, role, is_leader, device_id, phone').eq('user_id', id)); }
+  const row = rows[0];
+  if (!row || K(lostShownName(row.name)) !== shown) throw stale();
+  if (isLostRole(row.role)) return { ok: true, already: true, source: 'calls', via: 'handset', name: lostShownName(row.name), newCode: null, moved: null, handsets: [], handsetsNote: null };
+  /* A ROW WITH NO PHONE ON IT IS NOT A PHONE. After a lost press the person's own row stays (their number and history, for their next phone)
+     with no device; a press on THAT row, from a list that was not opened again, must do nothing at all: above all it must not go looking for
+     "the one code of this name", which by then is the person's NEW code. Asked before anything else. */
+  if (!row.device_id) throw badRequest('Hakuna simu iliyoingia HOPE Calls kwenye mstari huu kwa sasa: hakuna cha kuweka. Kama ni msimbo wa mtu, uweke kwenye Misimbo ya kuingia. '
+    + '/ No phone is signed in to HOPE Calls on this row now: there is nothing to mark. If it is a person\'s access code, mark it under Access codes.');
+  if (row.is_leader) {
+    // A leader's handset carries its access code's name. One code of that name (not itself a lost phone's, and not the admin's own): the whole press.
+    // Runs of blanks as one (the way a person is one row on the reports): a name typed "ZED  M" on a second code is the same name, and two is not one.
+    const loose = v => K(lostShownName(v)).replace(/\s+/g, ' ');
+    const want = loose(row.name);
+    const codes = await fetchAll(() => db.from('access_codes').select('code, name, role'));
+    const same = codes.filter(c => !isLostRole(c.role) && loose(c.name) === want);
+    // The name's code is ALREADY a lost phone's (marked earlier, or by hand, with this handset still signed in): the handset is what is left to mark.
+    const lostAlready = codes.some(c => isLostRole(c.role) && loose(c.name) === want);
+    const own = same.length === 1 && K(same[0].code) === K(user.code);
+    if (same.length === 1 && !own) {
+      const r = await phoneLost(db, user, { code: same[0].code, newCode }, nowMs);
+      /* THE ROW THAT WAS PRESSED IS ALWAYS MARKED. phoneLost moves the handsets whose name is the code's name letter for letter; a handset whose
+         name differs from its code's only in its blanks is the same person here and would have been left signed in, seeing customers. */
+      const handsets = (r.handsets || []).slice();
+      const still = await fetchAll(() => db.from('call_users').select('user_id, name, role, is_leader, device_id, phone').eq('user_id', id));
+      if (still[0] && still[0].device_id && !isLostRole(still[0].role)) handsets.push(await lostHandsetMoveOne_(db, { ...row, ...still[0] }, nowMs));
+      return { ...r, handsets, source: 'calls', via: 'code' };
+    }
+    const one = await lostHandsetMoveOne_(db, row, nowMs);
+    return { ok: true, already: false, source: 'calls', via: 'handset', name: one.name, newCode: null, moved: null, handsets: [one], handsetsNote: null,
+      codeNote: own
+        ? 'Msimbo wenye jina hili ni ule ulioingia nao, kwa hiyo haukuguswa: ni simu ya HOPE Calls pekee iliyowekwa. / The code that carries this name is the one you are signed in with, so it was not touched: only the HOPE Calls handset was marked.'
+        : same.length
+          ? 'Misimbo ' + same.length + ' ina jina hili, kwa hiyo hakuna uliochaguliwa: weka msimbo wa simu hii kwenye Misimbo ya kuingia. / ' + same.length + ' access codes carry this name, so none was chosen: mark this phone\'s code under Access codes.'
+          : lostAlready ? undefined
+            : 'Hakuna msimbo wenye jina hili: ni simu ya HOPE Calls pekee iliyowekwa. / No access code carries this name: only the HOPE Calls handset was marked.' };
+  }
+  const one = await lostHandsetMoveOne_(db, row, nowMs);
+  return { ok: true, already: false, source: 'calls', via: 'handset', name: one.name, newCode: null, moved: null, handsets: [one], handsetsNote: null };
+}
+
 /* THE ANNUAL REPORT'S WAY INTO THE LEDGER. api/_lib/annual.js reads the same month cells the
    month report reads (monthLedgerDays_, ledgerByTeam_), the same registry (readTeamsAll) and
    the same sales target (settingNum); they are this file's, handed over rather than exported,
@@ -11656,7 +11761,7 @@ const FN = {
   /* PHONE NOTIFICATIONS -- turned on and off from the bell. See _lib/push.js. */
   pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave,
   fraudCases, fraudFind,
-  officerBeat, officerLocationsList, phoneLost,
+  officerBeat, officerLocationsList, phoneLost, phoneLostRow,
 };
 
 /* THE LEADERS TABLE, OUT AND BACK IN.
