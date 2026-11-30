@@ -262,6 +262,31 @@ test('ONE DATABASE CLIENT IS ONE WORLD: two books never share a set, a pause or 
   assert.equal(two.calls.n, 1);
 });
 
+test('A CLOCK THAT IS NOT A TIME can never fail a list: the ask answers "could not be had" at once, with no call and no throw, and the wait for it never throws either (todayKey throws a RangeError on it)', async () => {
+  // The ask is made SYNCHRONOUSLY at the top of a phone list (call-core.js list() and find()) and of every portal screen that carries the mark: a throw there is a failed list.
+  // A real request always carries Date.now(); this is the same promise the module makes everywhere else ("nothing here is ever allowed to fail a list").
+  for (const bad of [NaN, Infinity, -Infinity, 8.64e15 + 1, 'not a time', {}, '1700000000000']) {
+    const { db, calls } = book({ deck: [deckRow('AB12', '2025-01-01')] });
+    let ask;
+    assert.doesNotThrow(() => { ask = extraRefsAsk(db, bad); }, 'the ask itself does not throw for ' + String(bad));
+    assert.deepEqual(await ask, { set: null, ok: false }, 'a clock that is not a time: the set could not be had, said as such');
+    assert.equal(calls.n, 0, 'and no call is made with a line nobody could work out');
+    const w = await extraSetWithin(ask, db, bad, 20);
+    assert.equal(w.ok, false);
+    assert.equal(w.set, null);
+  }
+  // nothing is left behind by it: the same book answers on a real clock afterwards, and so does a clock that is merely absent (todayKey defaults to now, as it always did)
+  const { db, calls } = book({ deck: [deckRow('AB12', '2025-01-01')] });
+  await extraRefsAsk(db, NaN);
+  const good = await extraRefsAsk(db, T0);
+  assert.ok(good.ok && good.set.has('AB12'), 'a good clock after a bad one still reads the set');
+  assert.equal(calls.n, 1);
+  const lone = book({ deck: [deckRow('CD34', '2020-01-01')] });
+  const noClock = await extraRefsAsk(lone.db, undefined);
+  assert.ok(noClock.ok && noClock.set.has('CD34'), 'no clock given at all reads with the real one, exactly as before (only a value that cannot be turned into a day is refused)');
+  assert.equal(lone.calls.n, 1);
+});
+
 test('THE MODULE: nothing at load, the function and its file are named in one place, and it imports nothing of the Write-off module (the call app must not load it)', () => {
   const src = fs.readFileSync(new URL('../api/_lib/extra-marks.js', import.meta.url), 'utf8');
   const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');

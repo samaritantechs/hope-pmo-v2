@@ -23,7 +23,7 @@
      - WHERE THE FUNCTION IS NOT INSTALLED (db/RUN-ME-096 is run by hand) the answer is an empty set, said as `missing`, kept for five minutes and then asked again: no 18 is drawn anywhere, the
        lists are exactly as they were, and the Write-off tab says which file to run. Never a failed list, and never a half-marked one (a mark on only some of the customers would read as "the
        others are not in Extra followup").
-   Nothing here is ever allowed to fail a list: every path answers, and an answer without marks is the list as it was.
+   Nothing here is ever allowed to fail a list: every path answers, and an answer without marks is the list as it was (a clock that is not a time included: it answers "could not be had" and makes no call).
 
    `/api/upload` does not call any of it. The module imports four small modules (the line, the day, the error words, the REF's key) and nothing of the Write-off module, whose import graph and
    words the call app must not load: the line it needs lives in old-line.js for that reason. It does nothing at load (three WeakMaps and a few numbers). The sets are kept against the database
@@ -57,16 +57,22 @@ const failed = new WeakMap();     // db -> { at }                          when 
 /** The function is not installed (RUN-ME-096 not run). PostgREST says so as PGRST202 or "could not find the function"; Postgres itself as 42883. A missing TABLE or COLUMN is a different fault. */
 const fnMissing_ = e => /could not find the function|PGRST202|42883|function [^ ]+ does not exist/i.test(String((e && (e.message || e.code)) || e || ''));
 
+/** The line (the same day eighteen calendar months ago) for a clock, or null when the clock is not a time: todayKey throws a RangeError on NaN, on an infinity and on a value past the Date range, and
+    the ask is made SYNCHRONOUSLY at the top of a phone list and of every portal screen that carries the mark, so a throw here would be a failed list. A request always carries Date.now(), so this is
+    the same promise as everywhere else in this module and costs a try. (An absent clock is not refused: todayKey defaults it to now, as it always did.) */
+function lineOf_(nowMs) {
+  try { return cutoffKey(todayKey(nowMs)); } catch (e) { return null; }
+}
+
 /** The held set while it is younger than EXTRA_STALE_OK_MS (an older one is not trusted to stand in), else null. */
 function standIn_(db, nowMs) {
   const h = held.get(db);
   return h && h.at <= nowMs && (nowMs - h.at) < EXTRA_STALE_OK_MS ? h.set : null;
 }
 
-/** One call of the function, shared: starts it, remembers it while it runs, builds the set and keeps it. NEVER rejects. */
-function readSet_(db, nowMs) {
+/** One call of the function, shared: starts it, remembers it while it runs, builds the set and keeps it. NEVER rejects. `cutoff` is the line, worked out once by the caller (a day, never null). */
+function readSet_(db, nowMs, cutoff) {
   const run = async () => {
-    const cutoff = cutoffKey(todayKey(nowMs));
     try {
       const { data, error } = await db.rpc(EXTRA_FN, { p_cutoff: cutoff });
       if (error) throw error;
@@ -98,7 +104,8 @@ function readSet_(db, nowMs) {
       - an older one, or one built under yesterday's line, is served AT ONCE while it is under three hours old, and the refresh is read behind it (nobody waits for it);
       - no usable set: the call is what is returned (a call already in flight is joined), unless the last one failed less than a minute ago. */
 export function extraRefsAsk(db, nowMs) {
-  const cutoff = cutoffKey(todayKey(nowMs));
+  const cutoff = lineOf_(nowMs);
+  if (cutoff === null) return Promise.resolve({ set: null, ok: false });     // a clock that is not a time: the set cannot be had, no call is made, the list goes out as it was
   const h = held.get(db);
   const ttl = h && h.missing ? EXTRA_MISSING_TTL_MS : EXTRA_TTL_MS;
   if (h && h.cutoff === cutoff && h.at <= nowMs && (nowMs - h.at) < ttl) return Promise.resolve({ set: h.set, ok: true, ...(h.missing ? { missing: true } : {}) });
@@ -106,7 +113,7 @@ export function extraRefsAsk(db, nowMs) {
   const f = failed.get(db);
   const paused = !!f && f.at <= nowMs && (nowMs - f.at) < EXTRA_PAUSE_MS;
   let p = reading.get(db);
-  if (!p && !paused) p = readSet_(db, nowMs);
+  if (!p && !paused) p = readSet_(db, nowMs, cutoff);
   if (usable) return Promise.resolve({ set: usable, ok: true, ...(h && h.missing ? { missing: true } : {}) });
   return p || Promise.resolve({ set: null, ok: false });
 }

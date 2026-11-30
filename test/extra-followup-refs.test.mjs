@@ -73,7 +73,10 @@ test('RUN-ME-096 says who is in Extra followup, how it was measured, what is not
 test('the SQL, the app, the test mock and the check use the same function name, the same argument name and the same line', () => {
   assert.match(APP, /export const EXTRA_FN = 'extra_followup_refs';/);
   assert.match(APP, /db\.rpc\(EXTRA_FN, \{ p_cutoff: cutoff \}\)/, 'the app asks for the line by the name the SQL declares');
-  assert.match(APP, /const cutoff = cutoffKey\(todayKey\(nowMs\)\);/, 'the line is the one definition (api/_lib/old-line.js), worked out from the East Africa day');
+  assert.match(APP, /function lineOf_\(nowMs\) \{\s*try \{ return cutoffKey\(todayKey\(nowMs\)\); \} catch \(e\) \{ return null; \}\s*\}/, 'the line is the one definition (api/_lib/old-line.js), worked out from the East Africa day, and a clock that is not a time gives null, never a throw');
+  assert.equal((jsCode(APP).match(/cutoffKey\(todayKey\(/g) || []).length, 1, 'and it is worked out in ONE place in the module (the ask hands the line on to the read)');
+  assert.match(APP, /const cutoff = lineOf_\(nowMs\);\s*\n\s*if \(cutoff === null\) return Promise\.resolve\(\{ set: null, ok: false \}\);/, 'the ask refuses a clock that is not a time before it touches anything');
+  assert.match(APP, /function readSet_\(db, nowMs, cutoff\) \{/, 'the read takes the line it was asked with');
   assert.match(MOCK, /extra_followup_refs: \(store, a = \{\}\) =>/);
   assert.match(MOCK, /a\.p_cutoff\b/);
   assert.match(MOCK, /EXTRA_FOLLOWUP_RPC/);
