@@ -615,10 +615,59 @@ function sgFill_(sg){
   }
 }
 
+/* THE ROLES THAT SIGN IN THROUGH THE APP ONLY (handbook Part 182; the rule is api/_lib/link-gate.js).
+
+     "Now I need in settings to select roles that can access system only through app. As you know all field officers are intended to use app only
+      for calls supervision. But office staff use both app and web interfaces. Now everyone must access system even officers the problem is
+      accessing from where."
+     "I want to choose roles that cant access the sytem nor app through link - so detect that at login"            -- the owner, 30 Nov 2026
+
+   A tick for every role that exists (the list Roles & access draws). A ticked role cannot open the system or HOPE Calls through the web link:
+   at login it is told to use the installed app. A role that can open Settings is shown and cannot be ticked (whoever can undo this is never the
+   one it stops). The card draws the SERVER'S answer and decides nothing; Save is wired by wireForms() on every paint. */
+function linkRolesCard_(lr){
+  var head = '<div class="card" id="lrCard"><div class="card-h">Vyeo vinavyoingia kwa app tu / Roles that sign in through the app only'
+    + '<span class="sub">Si kwa kiungo cha wavuti / not through the web link</span></div><div class="cleanbox">';
+  if (!lr || lr.failed || !lr.roles) {
+    return head + '<div class="note" style="color:var(--bad)">Orodha ya vyeo haikupatikana kwa sasa / the list of roles could not be read for now'
+      + (lr && lr.failed ? ' \u2014 ' + esc(lr.failed) : '') + '</div></div></div>';
+  }
+  var n = 0, rows = lr.roles.map(function(r){
+    if (r.picked) n++;
+    var why = r.never ? ' <span style="color:var(--mut)">\u00B7 kinaweza kufungua Mipangilio, hakizuiwi / can open Settings, never kept out</span>'
+      : (r.teamCodes ? ' <span style="color:var(--mut)">\u00B7 misimbo yote ya timu / every team code</span>'
+        : (r.codes ? ' <span style="color:var(--mut)">\u00B7 misimbo ' + esc(r.codes) + ' / ' + esc(r.codes) + (r.codes === 1 ? ' code' : ' codes') + '</span>' : ''));
+    return '<label style="display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px">'
+      + '<input type="checkbox" class="lrcb" value="' + esc(r.role) + '"' + (r.picked ? ' checked' : '') + (r.never ? ' disabled' : '') + '>'
+      + '<span><b>' + esc(r.role) + '</b>' + why + '</span></label>';
+  }).join('');
+  return head
+    + '<div class="note" style="margin-bottom:8px">Cheo kilichowekewa alama hakiwezi kufungua mfumo wala HOPE Calls kwa kiungo cha wavuti (kivinjari):'
+      + ' kinaambiwa wakati wa kuingia kitumie app ya HOPE Calls iliyosakinishwa. Ndani ya app kinaingia kama kawaida. Vyeo visivyo na alama vinaingia popote.'
+      + ' / A ticked role cannot open the system or HOPE Calls through the web link (a browser): at login it is told to use the installed HOPE Calls app.'
+      + ' Inside the app it signs in as usual. Roles with no tick sign in from anywhere.</div>'
+    + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px">'
+    + '<span class="chip ' + (n ? 'warn' : 'ok') + '" id="lrState">' + (n ? ('VYEO ' + n + ' KWA APP TU / ' + n + (n === 1 ? ' ROLE' : ' ROLES') + ' APP ONLY')
+        : 'HAKUNA KILICHOCHAGULIWA / NOTHING PICKED') + '</span>'
+    + '<button class="btn sm" id="lrSave">Hifadhi / Save</button></div>'
+    + '<div>' + rows + '</div>'
+    + (lr.stale && lr.stale.length ? '<div class="note" style="margin-top:8px">Majina haya yapo kwenye orodha lakini si vyeo tena; yataondoka ukihifadhi / these names are on the list but are no longer roles; they go when you save: '
+        + esc(lr.stale.join(', ')) + '</div>' : '')
+    + '<div class="note" style="margin-top:8px">Kivinjari kilichokwisha ingia nacho kinatolewa: mfumo kwenye bofyo linalofuata, HOPE Calls ndani ya dakika chache.'
+      + ' TV inayoonyesha HOPE Live kwa msimbo wa cheo chenye alama nayo ni kivinjari: itumie msimbo wa cheo kisicho na alama.'
+      + ' / A browser that is already in is put out too: the portal at its next click, HOPE Calls within a few minutes.'
+      + ' A TV that shows HOPE Live with a ticked role\'s code is a browser as well: give it a code of a role with no tick.</div>'
+    + '<div class="note" style="margin-top:8px">Hii inamzuia anayefungua kiungo kwenye kivinjari. Haimzuii mtu anayetengeneza ombi la uongo linalojifanya app kwa makusudi: hilo linahitaji toleo jipya la app.'
+      + ' / This stops whoever opens the link in a browser. It does not stop a person who deliberately forges a request to look like the app: that needs a new build of the app.</div>'
+    + '</div></div>';
+}
+
 VIEWS.settings = function(){
   return Promise.all([srv('settings'), srv('accessCodes'), srv('officerAccounts'),
-      srv('systemOpenGet'), srvTeams_()]).then(function(r){
-    var st=r[0], ac=r[1], cu=r[2], so=r[3], tm=r[4];
+      srv('systemOpenGet'), srvTeams_(),
+      // The roles that sign in through the app only (handbook Part 182). Its failure is drawn on its own card: it never takes Settings down.
+      srv('linkRolesGet').catch(function(e){ return { failed: String((e && e.message) || e) }; })]).then(function(r){
+    var st=r[0], ac=r[1], cu=r[2], so=r[3], tm=r[4], lr=r[5];
     var sg = S.storage || null;
     if (!sg){
       /* Fired, not awaited: the tab paints now and this fills the storage panel when it
@@ -883,6 +932,7 @@ VIEWS.settings = function(){
               + ' / Users see HOPE Calls only. The switch button and HOPE Live are hidden, and the'
               + ' server refuses those addresses even if somebody types them in directly.')
         + '</div></div></div>'
+      + linkRolesCard_(lr)
       /* "can we track were they are by the devices without lockapp ... officers have become
          many and managing them has been like kids ... some even dare escape with our phones
          and fraud demands of customer installments" -- a live-location link per officer, for

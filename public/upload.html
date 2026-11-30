@@ -577,7 +577,7 @@ $('exportBtn').onclick = function(){
   if (!code){ alert('Weka msimbo wako kwanza. / Enter your access code first.'); return; }
   var btn = $('exportBtn'); btn.disabled = true;
   fetch(api() + '/api/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: code, fn: ex.fn, args: ex.args || {} }) })
+    body: JSON.stringify({ code: code, fn: ex.fn, args: ex.args || {}, via: hopeVia_() }) })
     .then(readJson_).then(function(x){
       if (x.status < 200 || x.status >= 300 || x.body.ok === false) throw new Error(x.body.error || 'HTTP ' + x.status);
       var d = ex.shape ? ex.shape(x.body) : x.body;
@@ -613,7 +613,7 @@ function esc(x){ return String(x==null?'':x).replace(/[&<>"]/g, function(c){
    the server sent them; x:num on Ref No and Arrears so a total or a sort still behaves. */
 function portalCall_(code, fn, args){
   return fetch(api() + '/api/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code: code, fn: fn, args: args || {} }) })
+    body: JSON.stringify({ code: code, fn: fn, args: args || {}, via: hopeVia_() }) })
     .then(readJson_).then(function(x){
       if (x.status < 200 || x.status >= 300 || x.body.ok === false) throw new Error(x.body.error || 'HTTP ' + x.status);
       return x.body;
@@ -968,13 +968,18 @@ function readJson_(r){
   });
 }
 function api(){ return ($('apiBase').value.trim().replace(/\/$/, '')) || ''; }
+/* WHERE THIS PAGE IS RUNNING, said to the server with its requests (handbook Part 182; api/_lib/link-gate.js): 'app' inside the installed HOPE Calls
+   app (its bridge is in the window), 'web' in a browser. A role the admin picked in Settings signs in through the app only; this is how the server
+   tells, at login. It grants nothing. */
+/* Sent with this page's portal calls only: the upload itself (/api/upload) carries nothing new and is asked nothing new. */
+function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
 function loadStatus(){
   var code = $('code').value.trim();
   var box = $('statusBox');
   if (!code){ box.className = 'hint'; box.textContent = 'Enter your access code to see what is already in.'; return; }
   box.className = 'hint'; box.textContent = 'Checking\u2026';
   fetch(api() + '/api/portal', { method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ code: code, fn: 'uploadStatus', args: {} }) })
+    body: JSON.stringify({ code: code, fn: 'uploadStatus', args: {}, via: hopeVia_() }) })
     .then(readJson_).then(function(x){ return x.body; })
     .then(function(d){
       if (!d.ok){ box.className = 'hint'; box.textContent = d.error || 'Could not check.'; return; }
@@ -1356,7 +1361,7 @@ $('go').addEventListener('click', function(){
     if (!logoData){ msg.className = 'msg bad'; msg.textContent = 'Still reading the image — try again in a moment.'; return; }
     $('go').disabled = true; $('go').textContent = 'Saving logo…';
     fetch(apiBase + '/api/portal', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ code: code, fn: 'settingSet', args: { key: 'CALL_LOGO_URL', value: logoData } }) })
+      body: JSON.stringify({ code: code, fn: 'settingSet', args: { key: 'CALL_LOGO_URL', value: logoData }, via: hopeVia_() }) })
       .then(readJson_).then(function(x){ return x.body; })
       .then(function(d){
         $('go').disabled = false; $('go').textContent = 'Upload';
@@ -1589,7 +1594,7 @@ function repairRegister_(apiBase, code, msg){
     if (++rounds > 40) return;                       // a stop, in case the count never falls
     return fetch(apiBase + '/api/portal', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: code, fn: 'rebuildFollowup', args: {} })
+      body: JSON.stringify({ code: code, fn: 'rebuildFollowup', args: {}, via: hopeVia_() })
     }).then(function(r){ return r.json(); }).then(function(b){
       if (!b || b.ok === false) return;
       total += (b.added || 0) + (b.restored || 0);

@@ -377,7 +377,7 @@ test('/api/me reads the zone only when the sign-in asks, and beside its other re
 test('the page asks for the zone at sign-in only, and writes it beside the name as text', () => {
   const app = read('public/app.html');
   const asks = app.match(/fetch\('\/api\/me\?code='[^)]*\)[^)]*\)/g) || [];
-  const withZone = asks.filter(a => a.includes("'&zone=1'"));
+  const withZone = asks.filter(a => a.includes("'&zone=1&via='"));           // the two sign-ins also say where the page runs (handbook Part 182)
   assert.equal(withZone.length, 2, 'the typed sign-in and the stored-code sign-in ask for the zone: ' + JSON.stringify(asks));
   assert.ok(withZone.some(a => a.includes('encodeURIComponent(code)')) && withZone.some(a => a.includes('encodeURIComponent(saved)')));
   // the version checks (every fifteen minutes; every deck refetch) and the HOPE LOAN switch ask for the build alone

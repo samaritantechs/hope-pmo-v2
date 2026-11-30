@@ -73,6 +73,10 @@ function kpi(label, value, sub, cls){
     + (sub ? '<div class="s">'+esc(sub)+'</div>' : '') + '</div>';
 }
 
+/* WHERE THIS PAGE IS RUNNING, said to the server with its requests (handbook Part 182; api/_lib/link-gate.js): 'app' inside the installed HOPE Calls
+   app (its bridge is in the window), 'web' in a browser. A role the admin picked in Settings signs in through the app only; this is how the server
+   tells, at login. It grants nothing. */
+function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
 function load(){
   // The dashboard is served by the same Vercel app as the API, so same-origin is the
   // default -- the endpoint field only matters when pointing this page at ANOTHER deploy.
@@ -81,7 +85,7 @@ function load(){
   var body = $('body');
   if (!code){ body.innerHTML = '<div class="msg bad">Enter your access code first.</div>'; return; }
   body.innerHTML = '<div class="msg">Loading\u2026</div>';
-  fetch(apiBase + '/api/dashboard?code=' + encodeURIComponent(code))
+  fetch(apiBase + '/api/dashboard?code=' + encodeURIComponent(code) + '&via=' + hopeVia_())
     .then(function(r){ return r.json().then(function(d){ return { status: r.status, body: d }; }); })
     .then(function(res){
       if (!(res.status >= 200 && res.status < 300) || res.body.ok === false){

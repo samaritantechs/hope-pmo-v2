@@ -131,6 +131,10 @@ function readJson_(r){
     }
   });
 }
+/* WHERE THIS PAGE IS RUNNING, said to the server with its requests (handbook Part 182; api/_lib/link-gate.js): 'app' inside the installed HOPE Calls
+   app (its bridge is in the window), 'web' in a browser. A role the admin picked in Settings signs in through the app only; this is how the server
+   tells, at login. It grants nothing. */
+function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
 function signIn(){
   var code = $('code').value.trim();
   if (!code){ renderSignIn('Weka msimbo wako. / Enter your code.'); return; }
@@ -142,10 +146,13 @@ function signIn(){
      customer screen have had one for months; the door everybody comes through did not. */
   var ctl = window.AbortController ? new AbortController() : null;
   var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 20000);
-  fetch('/api/me?code=' + encodeURIComponent(code), { signal: ctl ? ctl.signal : undefined })
+  fetch('/api/me?code=' + encodeURIComponent(code) + '&via=' + hopeVia_(), { signal: ctl ? ctl.signal : undefined })
     .then(function(r){ clearTimeout(timer); return readJson_(r); })
     .then(function(res){
       if (res.status < 200 || res.status >= 300 || res.body.ok === false){
+        // A role that signs in through the installed app only (Part 182): said in the server's words, and NOT sent on to HOPE Calls' sign-in,
+        // which would only turn this browser away a second time.
+        if (res.body && res.body.appOnly === true){ renderSignIn(res.body.error || ''); return; }
         // A field officer has exactly one code -- their TEAM code -- and typing it here used
         // to end at "Msimbo si sahihi", which is both wrong and a dead end. It is a valid
         // code, just for the other door: so open that door for them instead of teaching them
@@ -257,7 +264,7 @@ function renderHome(me){
      sign-in card with the reason. */
   var saved = load('hopeCode');
   if (!saved){ renderSignIn(); return; }
-  fetch('/api/me?code=' + encodeURIComponent(saved))
+  fetch('/api/me?code=' + encodeURIComponent(saved) + '&via=' + hopeVia_())
     .then(function(r){ return r.json().then(function(d){ return { status: r.status, body: d }; }); })
     .then(function(res){
       if (res.status >= 200 && res.status < 300 && res.body.ok !== false) renderHome(res.body);

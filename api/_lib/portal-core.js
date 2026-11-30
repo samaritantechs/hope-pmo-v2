@@ -31,6 +31,7 @@ import { commandFor, noteDeviceSettingsWritten } from './device-core.js';
 import { audited, auditList, AUDITED } from './audit.js';
 import { recordPerformance, performanceHistory, recordsFor } from './performance.js';
 import { isSystemOpen, clearSystemOpenCache, readsAsOpen, isAdminUser } from './system-gate.js';
+import { LINK_KEY, LINK_MAX_ROLES, parseLinkRoles, roleKey, clearLinkRolesCache } from './link-gate.js';
 import { isAdvApprover } from './adv-approver.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. Its own
    file since the shared dashboard reads it too -- see the header of adjustments.js. */
@@ -8505,6 +8506,7 @@ async function settingSet(db, user, p) {
      flips it and then goes to check must see the effect, not wonder for thirty seconds
      whether it took -- so writing any setting drops the cache. */
   clearSystemOpenCache(db);
+  clearLinkRolesCache(db);                 // the picked roles of the link rule are a settings row too (link-gate.js): a row edited by hand takes effect at once
   /* The company phone register's own settings memo (device-core.js's readBeatSettings) is a
      SEPARATE cache from the one just dropped above -- a different module, a different WeakMap
      -- so an admin editing DEVICE_LOCK_BRAND or DEVICE_BEAT_SECONDS here would otherwise wait
@@ -8527,6 +8529,7 @@ async function settingDelete(db, user, p) {
   const { error } = await db.from('settings').delete().eq('key', key);
   if (error) throw new Error(error.message);
   clearSystemOpenCache(db);
+  clearLinkRolesCache(db);                 // as in settingSet: the link rule's row may be the one that went
   noteDeviceSettingsWritten(db);           // see the note beside settingSet's own call
   return { key, deleted: true };
 }
@@ -8549,6 +8552,79 @@ async function systemOpenSet(db, user, p) {
 async function systemOpenGet(db, user) {
   requireAdmin(user);
   return { open: await isSystemOpen(db) };
+}
+/* =======================================================================================
+   THE ROLES THAT DO NOT COME IN THROUGH THE WEB LINK, for the card on Settings (handbook Part 182; the rule itself is link-gate.js).
+
+     "Now I need in settings to select roles that can access system only through app. As you know all field officers are intended to use app only
+      for calls supervision. But office staff use both app and web interfaces."
+     "I want to choose roles that cant access the sytem nor app through link - so detect that at login"            -- the owner, 30 Nov 2026
+
+   linkRolesGet: every role that exists (mergeRoles_, the list Roles & access draws: the roles table, every role a code carries, ADMIN, and
+   FIELD OFFICER, which is every team code), each marked picked or not, and marked `never` when it can open Settings: such a role is never turned
+   away by the rule (whoever can undo it is never the one it stops), so it is not offered. Admin only.
+   linkRolesSet: the admin's pick, whole. Admin only, audited, refused to a view-only code at the one door. A name that is no role, and a role that
+   can open Settings, are REFUSED with words (never dropped in silence); the row is written as the roles' own spellings; the memo is dropped, so
+   the next sign-in on this server follows it at once and the others within half a minute.
+   ======================================================================================= */
+const LINK_NEVER_ROLES = new Set(['ADMIN', 'AUDITOR', 'READONLY', 'READ ONLY', 'READ-ONLY']);
+/** A role the rule can never stop: the admin, a view-only role (it holds Settings: auth.js resolveTabs) and any role ticked for Settings. */
+function linkNever_(r) {
+  return LINK_NEVER_ROLES.has(roleKey(r && r.role)) || (Array.isArray(r && r.tabs) && r.tabs.includes('settings'));
+}
+async function linkRolesRead_(db) {
+  const [roleRows, codeRows, setRes] = await Promise.all([
+    fetchAll(() => db.from('roles').select('role, tabs')),
+    fetchAll(() => db.from('access_codes').select('role')),
+    db.from('settings').select('value').eq('key', LINK_KEY).maybeSingle(),
+  ]);
+  if (setRes && setRes.error) throw new Error(setRes.error.message);
+  const codesOf = new Map();
+  for (const c of (codeRows || [])) { const k = roleKey(c.role); if (k) codesOf.set(k, (codesOf.get(k) || 0) + 1); }
+  // The mark of a lost phone is not a role (lost-phone.js): it is not offered here even where somebody made a row of that name in Roles & access.
+  return { all: mergeRoles_(roleRows, codeRows).filter(r => !isLostRole(r.role)), codesOf, picked: parseLinkRoles(setRes && setRes.data && setRes.data.value) };
+}
+async function linkRolesGet(db, user) {
+  requireAdmin(user);
+  const { all, codesOf, picked } = await linkRolesRead_(db);
+  const pickedKeys = new Set(picked.map(roleKey));
+  const known = new Set(all.map(r => roleKey(r.role)));
+  return {
+    key: LINK_KEY,
+    roles: all.map(r => ({
+      role: r.role,
+      picked: pickedKeys.has(roleKey(r.role)) && !linkNever_(r),
+      never: linkNever_(r),                              // can open Settings: the rule never stops it, so it is not offered
+      teamCodes: !!r.teamCodes,                          // FIELD OFFICER: every team code signs in as this role
+      codes: codesOf.get(roleKey(r.role)) || 0,          // how many access codes carry the role
+    })),
+    // A name on the row that is no role any more (a role that was renamed or whose last code went): shown, so that it can be seen and saved away.
+    stale: picked.filter(n => !known.has(roleKey(n))),
+  };
+}
+async function linkRolesSet(db, user, p) {
+  requireAdmin(user);
+  const asked = p && p.roles;
+  if (!Array.isArray(asked)) throw badRequest('Orodha ya vyeo inahitajika. / A list of roles is required.');
+  if (asked.length > LINK_MAX_ROLES) throw badRequest('Vyeo ni vingi mno. / Too many roles.');
+  const { all } = await linkRolesRead_(db);
+  const byKey = new Map(all.map(r => [roleKey(r.role), r]));
+  const out = [], seen = new Set();
+  for (const item of asked) {
+    if (typeof item !== 'string') throw badRequest('Jina la cheo si sahihi. / A role name must be text.');
+    const k = roleKey(item);
+    if (!k || seen.has(k)) continue;
+    const r = byKey.get(k);
+    if (!r) throw badRequest('Cheo hakipo: ' + String(item).trim().slice(0, 80) + ' / There is no such role: ' + String(item).trim().slice(0, 80));
+    if (linkNever_(r)) throw badRequest('Cheo "' + r.role + '" kinaweza kufungua Mipangilio, kwa hiyo hakiwezi kuzuiwa. / The role "' + r.role
+      + '" can open Settings, so it cannot be kept to the app (whoever can undo this rule is never stopped by it).');
+    seen.add(k); out.push(r.role);
+  }
+  const { error } = await db.from('settings').upsert({ key: LINK_KEY, value: JSON.stringify(out) }, { onConflict: 'key' });
+  if (error) throw new Error(error.message);
+  noteSettingsWritten(db);
+  clearLinkRolesCache(db);
+  return { picked: out };
 }
 /* =======================================================================================
    CLAUDIAN-PMO'S SWITCH AND LIMITS, for the card on Settings (handbook Part 156).
@@ -8695,6 +8771,9 @@ export function mergeRoles_(roleRows, codeRows) {
   }
   for (const c of (codeRows || [])) {
     const k = K(c.role);
+    /* THE MARK OF A LOST PHONE IS NOT A ROLE (lost-phone.js). A code carries it after "Phone lost or stolen", and it was listed here as a role
+       with nothing granted and a row of boxes to tick, none of which can do anything (a lost phone holds no tab whatever a row says). */
+    if (isLostRole(c.role)) continue;
     if (k && !out.has(k)) out.set(k, { role: String(c.role).trim(), tabs: [], unset: true });
   }
   /* ADMIN is listed even on a book where no code carries it yet, because it is the one role
@@ -11552,7 +11631,7 @@ const FN = {
   dashboardFull, orodhaJudge, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, hints, officerBoards, legalWeekReport,
   staffRoster, saveStaffTeams,
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
-  systemOpenGet, systemOpenSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
+  systemOpenGet, systemOpenSet, linkRolesGet, linkRolesSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,

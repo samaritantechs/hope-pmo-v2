@@ -890,7 +890,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-11-30-g';
+var BUILD = '2026-11-30-h';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -933,7 +933,7 @@ function srv(fn, args){
       // `workspace` travels on EVERY call, not just the loan ones -- the server is the one place
       // that decides whether it is honoured (see api/_lib/workspace.js), so a stray value here
       // can, at worst, be ignored, never grant anything on its own.
-      body: JSON.stringify({ code:S.code, fn:fn, args:args||{}, workspace:S.workspace }),
+      body: JSON.stringify({ code:S.code, fn:fn, args:args||{}, workspace:S.workspace, via:hopeVia_() }),
       signal: ctl ? ctl.signal : undefined
     });
   };
@@ -981,6 +981,12 @@ function srv(fn, args){
           + 'Your access code is no longer current &mdash; you have been signed out.<br><br>'
           + '<a class="btn" href="/">Ingia upya / Sign in</a></div>';
         throw new Error((x.body && x.body.error) || 'Msimbo si sahihi. / That code is not current.');
+      }
+      /* A ROLE THAT SIGNS IN THROUGH THE APP ONLY (link-gate.js): every tab from here on would answer the same, so it is said once. Asked BEFORE the
+         closed-system page below, whose test (the words HOPE Calls) this refusal's words also meet. */
+      if (x.status === 403 && x.body && x.body.appOnly === true){
+        appOnlyPage_(String(x.body.error || ''));
+        throw new Error(x.body.error);
       }
       if (x.status === 403 && x.body && /HOPE Calls/.test(String(x.body.error||''))){
         document.body.innerHTML = '<div class="msg" style="padding:40px;text-align:center;line-height:1.8">'
@@ -1053,11 +1059,11 @@ function signIn(){
   var code = $('#code').value.trim();
   if (!code){ $('#inErr').textContent='Weka msimbo. / Enter your code.'; return; }
   $('#inBtn').disabled = true; $('#inBtn').textContent = 'Inaingia…';
-  fetch('/api/me?code='+encodeURIComponent(code)+'&zone=1')
+  fetch('/api/me?code='+encodeURIComponent(code)+'&zone=1&via='+hopeVia_())
     .then(readJson_)
     .then(function(x){
       $('#inBtn').disabled=false; $('#inBtn').textContent='Ingia / Sign in';
-      if (x.status<200||x.status>=300||x.body.ok===false){ $('#inErr').textContent = x.body.error||'Msimbo si sahihi.'; return; }
+      if (x.status<200||x.status>=300||x.body.ok===false){ signInSaid_(x.body); return; }
       S.code = code; store('hopeCode', code); pushOfficerCode_(code); start(x.body);
     })
     /* A SERVER THAT ANSWERED BADLY IS NOT A MISSING NETWORK, and telling somebody to check
@@ -1072,6 +1078,18 @@ function signIn(){
         ? m
         : ('Hakuna mtandao / no connection. (' + m + ')');
     });
+}
+/** What the sign-in box says when the server refuses: its own words; and for a role that signs in through the app only (appOnly), the way to the app. */
+function signInSaid_(body){
+  var el = $('#inErr');
+  el.textContent = (body && body.error) || 'Msimbo si sahihi.';
+  if (body && body.appOnly === true) {
+    var a = document.createElement('a');
+    a.id = 'apkGetIn'; a.href = '/'; a.style.display = 'none'; a.style.marginTop = '8px'; a.style.textDecoration = 'none'; a.className = 'btn w';
+    a.textContent = 'Pakua app ya HOPE Calls / Download the HOPE Calls app';
+    el.appendChild(document.createElement('br')); el.appendChild(a);
+    apkLink_('apkGetIn');
+  }
 }
 $('#inBtn').onclick = signIn;
 $('#code').onkeydown = function(e){ if (e.key==='Enter') signIn(); };
@@ -1977,7 +1995,7 @@ function pageBusy_(){
 }
 function buildWatch_(){
   if (!S.code || !S.me) return;
-  fetch('/api/me?code=' + encodeURIComponent(S.code)).then(readJson_).then(function(x){
+  fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_()).then(readJson_).then(function(x){
     var me = x && x.body;
     if (!me || !me.build || me.build === BUILD) return;
     S.buildBehind = me;                            // noted; applied by buildApply_ at a quiet moment
@@ -2593,6 +2611,31 @@ function exportCsv(){
  * about this changes.
  */
 function androidBridge_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? window.HopeCalls : null; }
+/* WHERE THIS PAGE IS RUNNING, said to the server with the sign-in and with every request (handbook Part 182; api/_lib/link-gate.js):
+   'app' inside the installed HOPE Calls app (its bridge is in the window, as in every build of the app), 'web' in a browser.
+
+     "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
+
+   A role the admin picked in Settings signs in through the app only; this word is how the server tells, at login. It grants nothing: a role
+   that is not picked is let in from anywhere, and the server refuses a picked one whatever a browser says about itself in any other way. */
+function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
+/** The app's download link, off the address every installed app already asks for its updates (no code, no secret): filled into the link `id` when it answers. */
+function apkLink_(id){
+  fetch('/api/app-version').then(function(r){ return r.json(); }).then(function(d){
+    var a = document.getElementById(id), u = (d && d.apkUrl) ? String(d.apkUrl) : '';
+    if (a && /^https:\/\//.test(u)) { a.href = u; a.style.display = ''; }
+  }).catch(function(){ /* no link is not a failure: the words already say what to do */ });
+}
+/** THE SERVER SAID THIS ROLE SIGNS IN THROUGH THE APP ONLY (403, appOnly). Said once, in its own words, with the way to the app; the stored code goes,
+    so this browser does not ask again at every load. */
+function appOnlyPage_(msg){
+  helperForget_();
+  store('hopeCode', null);
+  VC.store = {}; if (VC.watch) VC.watch.ok = false;
+  document.body.innerHTML = '<div class="msg" style="padding:40px;text-align:center;line-height:1.8">' + esc(msg) + '<br><br>'
+    + '<a class="btn" id="apkGet" href="/" style="display:none;text-decoration:none">Pakua app ya HOPE Calls / Download the HOPE Calls app</a></div>';
+  apkLink_('apkGet');
+}
 /* THE HANDSET THIS PORTAL IS OPEN ON -- "the legal phone number should be the one used at
    current login". HOPE Calls keeps its device id beside this page: the app's bridge inside the
    APK, or the same-origin localStorage key (hcDev) in a browser where the call app has been
@@ -3673,7 +3716,9 @@ function failed(e){
   var msg = looksLikeData
     ? 'Mfumo haukujibu vizuri. Jaribu tena baada ya sekunde chache. / The server did not answer properly — try again in a few seconds.'
     : raw;
-  $('#view').innerHTML = '<div class="msg bad"><b>Imeshindikana / Could not load.</b><br>' + esc(msg) + '</div>';
+  var view = $('#view');
+  if (!view) return;        // the page was replaced by a last word (signed out, app only, system closed): there is no screen left to draw a failure on
+  view.innerHTML = '<div class="msg bad"><b>Imeshindikana / Could not load.</b><br>' + esc(msg) + '</div>';
   if (looksLikeData && window.console) console.error('[hope] raw failure:', raw.slice(0, 2000));
   /* THE DASHBOARD DIAGNOSES ITSELF. A timeout says only that it timed out; the probe times
      each of the dashboard's reads on its own and lists them, slowest in red, so the picture of
@@ -6938,7 +6983,7 @@ function presResumeNote_(){
 }
 function presCheckBuild_(){
   if (!S.code) return;
-  fetch('/api/me?code=' + encodeURIComponent(S.code)).then(readJson_).then(function(x){
+  fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_()).then(readJson_).then(function(x){
     var me = x && x.body;
     if (!me || !me.build || me.build === BUILD) return;
     if (document.getElementById('pres').style.display !== 'block') return;
@@ -7760,6 +7805,26 @@ function wireForms(){
                         render({ force: true }); })
       .catch(function(e){ so.disabled = false; toast(String(e.message || e), true); });
   };
+  /* THE ROLES THAT SIGN IN THROUGH THE APP ONLY (handbook Part 182): Save sends the ticks as they are. It asks first when a role is being ADDED,
+     because that turns people of that role away from the web link the next time they sign in; taking a tick off lets people back in and asks nothing. */
+  var lrSave = document.getElementById('lrSave');
+  if (lrSave) lrSave.onclick = function(){
+    var boxes = document.querySelectorAll('#lrCard input.lrcb'), roles = [], added = [], i;
+    for (i = 0; i < boxes.length; i++) {
+      if (boxes[i].checked && !boxes[i].disabled) { roles.push(boxes[i].value); if (!boxes[i].defaultChecked) added.push(boxes[i].value); }
+    }
+    if (added.length && !confirm('Vyeo hivi havitaingia tena kwa kiungo cha wavuti, ni kwa app ya HOPE Calls tu: ' + added.join(', ') + '\n\n'
+      + 'These roles will no longer sign in through the web link, only through the HOPE Calls app: ' + added.join(', '))) return;
+    lrSave.disabled = true; lrSave.textContent = 'Inahifadhi\u2026';
+    srv('linkRolesSet', { roles: roles })
+      .then(function(d){
+        var k = (d && d.picked) ? d.picked.length : 0;
+        toast(k ? ('Imehifadhiwa: vyeo ' + k + ' kwa app tu. / Saved: ' + k + (k === 1 ? ' role' : ' roles') + ' app only.')
+                : 'Imehifadhiwa: hakuna cheo kilichozuiwa. / Saved: no role is kept to the app.');
+        render({ force: true });
+      })
+      .catch(function(e){ lrSave.disabled = false; lrSave.textContent = 'Hifadhi / Save'; toast(String((e && e.message) || e), true); });
+  };
   /* The HOPE LOAN visibility switch. No confirm dialog -- hiding is visibility only, deletes
      nothing, and is undone by the same press. The sidebar is drawn from /api/me, so the same
      code is asked again afterwards: the navs appear or vanish right here, without asking the
@@ -7769,7 +7834,7 @@ function wireForms(){
     var shown = document.getElementById('hlState').textContent.indexOf('SHOWN') >= 0;
     hl.disabled = true; hl.textContent = 'Inabadili…';
     srv('settingSet', { key: 'HOPELOAN_VISIBLE', value: shown ? 'NO' : 'YES' })
-      .then(function(){ return fetch('/api/me?code=' + encodeURIComponent(S.code)).then(readJson_); })
+      .then(function(){ return fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_()).then(readJson_); })
       .then(function(x){
         if (x && x.status >= 200 && x.status < 300 && x.body && x.body.ok !== false) {
           // This asks /api/me without the zone (only a sign-in pays for that read): keep the one already held.
@@ -8059,11 +8124,12 @@ function wireForms(){
   S.code = saved;
   // A stored code is a signed-in device: the sign-in box is not painted while the server is asked (see #signin.booting).
   $('#signin').classList.add('booting');
-  fetch('/api/me?code='+encodeURIComponent(saved)+'&zone=1')
+  fetch('/api/me?code='+encodeURIComponent(saved)+'&zone=1&via='+hopeVia_())
     .then(readJson_)
     .then(function(x){
       if (x.status>=200 && x.status<300 && x.body.ok!==false) { pushOfficerCode_(saved); start(x.body); }
       else { helperForget_(); store('hopeCode', null); pushOfficerCode_(''); $('#code').value=''; $('#signin').classList.remove('booting'); }
+      if (x.body && x.body.appOnly === true) signInSaid_(x.body);       // a role that signs in through the app only is told so, not left at an empty box
     })
     .catch(function(){ $('#signin').classList.remove('booting'); });   // no answer: the box is the way back in
 })();

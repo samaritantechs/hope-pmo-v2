@@ -1,11 +1,12 @@
 import { supabase, fetchAll } from './_lib/supabase.js';
-import { gatedUser, teamAllowed, withApi } from './_lib/auth.js';
+import { gatedUserVia, teamAllowed, withApi } from './_lib/auth.js';
+import { evidenceOf } from './_lib/link-gate.js';
 import { currentWeekday } from './_lib/time.js';
 
 // GET /api/defaulters?code=XXX&type=current&weekday=WED&date=2026-07-22
 export default withApi(async (req, res) => {
   const { code, type = 'current', weekday, date } = req.query;
-  const user = await gatedUser(code);
+  const user = await gatedUserVia(code, evidenceOf(req));      // and not through the web link, for a role picked in Settings
 
   const wd = weekday || currentWeekday();
 
