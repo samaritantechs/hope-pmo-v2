@@ -2,6 +2,7 @@ import { supabase } from './_lib/supabase.js';
 import { withApi, authCodeResolved } from './_lib/auth.js';
 import { callApi } from './_lib/call-core.js';
 import { workspaceFor, HOPELOAN, hopeLoanNotReadyMessage } from './_lib/workspace.js';
+import { requestOrigin } from './_lib/lost-phone.js';
 
 // POST /api/call   { fn: 'api_callBoot' | 'api_callRegister' | ..., args: [...] }
 // One route for the whole HOPE Calls app (public/call.html) -- fn names match the old
@@ -41,5 +42,7 @@ export default withApi(async (req, res) => {
       db = ws.db;
     }
   }
-  return callApi(db, fn, args);
+  /* WHERE THE REQUEST CAME FROM, FOR THE ONE FUNCTION THAT WRITES IT DOWN (a lost phone's code at HOPE Live's door: lost-phone.js). Handed over as
+     a function, so nothing is read off the request for anybody else: no header is looked at, and nothing is added to any call of any handset. */
+  return callApi(db, fn, args, undefined, { origin: () => requestOrigin(req) });
 });

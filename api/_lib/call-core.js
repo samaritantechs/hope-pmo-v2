@@ -9,7 +9,7 @@ import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
 import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { isSystemOpen } from './system-gate.js';
-import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
+import { isLostRole, lostShownName, lostWall, lostSeen, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
@@ -528,6 +528,9 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
   // otherwise boot would keep resolving to whoever used the device first.
   const { error: e2 } = await db.from('call_users').update({ device_id: null }).eq('device_id', dev).neq('user_id', uid);
   if (e2) throw new Error(e2.message);
+  /* A handset signed in with a LOST PHONE'S CODE (lost-phone.js) is a lost handset from this moment: it stays registered, sees nothing and goes on
+     being heard. Its answer names it as its boot will: without the mark, and with no team of the person's. */
+  if (isLostRole(role)) return { ok: true, userId: uid, name: lostShownName(name), team: null, leader, leaderTeams: LOST_SHOWN_TEAM };
   return { ok: true, userId: uid, name, team, leader, leaderTeams: leaderTeams ? leaderTeams.join(',') : (leader ? 'ALL' : '') };
 }
 
@@ -2959,7 +2962,7 @@ async function announcement(db) {
 // once the figures moved to summaryCache, so it is gone and this just clears the one that's real.
 export function _clearWidgetCache() { summaryCache.clear(); }   // tests only
 
-async function widget(db, [code], nowMs) {
+async function widget(db, [code], nowMs, ctx) {
   const raw = String(code == null ? '' : code).trim();
   if (!raw) return { ok: false, error: 'NO_CODE' };
 
@@ -2974,6 +2977,16 @@ async function widget(db, [code], nowMs) {
   let user = null, who = '';
   if (rows.length) {
     const a = rows[0];
+    /* A LOST PHONE'S CODE (lost-phone.js) OPENS NOTHING HERE EITHER, AND IS TOLD NOTHING. This door reads the code's row itself (it is not behind
+       gatedUser), and it answered such a code `ok` with the name on its row, which carries the mark, and its team, which is the mark: the page
+       prints both, so the phone in a thief's hand read, in words, that it had been reported lost. Found the evening the lost-phone rule went
+       live (handbook Part 181, addendum 1). It is answered as every other door answers it: the outage words and HTTP 503, never a wrong code
+       (the page keeps the code and whatever figures it had) and never a word that says why. The ask is written down first: when, that it was
+       HOPE Live, and from which network address (the route hands that over, worked out only here). Nobody else reaches these lines. */
+    if (isLostRole(a.role)) {
+      await lostSeen(db, a.code, { fn: 'api_widget', origin: ctx && typeof ctx.origin === 'function' ? ctx.origin() : null }, nowMs);
+      throw lostWall();
+    }
     user = { name: a.name, role: a.role, teams: a.teams && a.teams.length ? a.teams : null };
     who = a.name || '';
   } else {
@@ -3496,10 +3509,12 @@ const HANDLERS = {
 };
 /** Every name the call door answers to: for the tests that sweep the whole door (a lost phone's handset, for one). */
 export const CALL_FUNCTIONS = Object.keys(HANDLERS);
-export async function callApi(db, fn, args, nowMs = Date.now()) {
+export async function callApi(db, fn, args, nowMs = Date.now(), ctx = null) {
   /* AN OWN NAME, NEVER AN INHERITED ONE (own-name.js says why: HANDLERS['constructor'] was `Object`, which hands back the database client, from a door that asks for no
      sign-in). One string test and one hasOwnProperty a request: no read, no wait. */
   const h = ownEntry(HANDLERS, fn);
   if (!h) { const e = new Error('Unknown call API: ' + nameText(fn)); e.status = 400; throw e; }
-  return h(db, args || [], nowMs);
+  // `ctx` is what the route knows of the request and a function may need (today: where it came from, for the one line a lost phone's ask is
+  // written down with). Nothing is worked out for a request that does not ask for it.
+  return h(db, args || [], nowMs, ctx);
 }

@@ -11264,3 +11264,42 @@ Before a line was written the owner was told not to change the code, and where t
 11. The link rule (ledger A048) is still parked on this chat's machine and is the next pull request; its handbook Part becomes 182.
 12. **A thief who signs out of the app, uninstalls it or resets the phone ends the reports**: nothing on a server can prevent that.
 13. No `hints` tip. Not read by a second reader.
+
+### Addendum 1 (30 Nov, the same evening): HOPE Live told a lost phone, in words, that it was lost
+
+**Nobody asked for this.** It was found two hours after the lost-phone rule went live, while the parked link rule was being brought up to date: its own check at HOPE Live's door sits on the lines that read the code's row, and those lines were read again with a lost phone in mind.
+
+**What was wrong.** HOPE Live (`public/live.html`, the wall page; the call door's `api_widget`, `widget` in `api/_lib/call-core.js`) is opened with a CODE and reads the code's row itself. It is not behind `gatedUser`. For a lost phone's code it answered `ok` with `who`, the name on the row, and `scope`, the row's teams; the page prints the two as they come. After the one press the row's name carries the mark and its team IS the mark, so a stolen phone with HOPE Live open (it refreshes by itself every two minutes) read **"NAME (SIMU IMEPOTEA) · SIMU IMEPOTEA"**, which is "phone lost" in plain Swahili: the one thing Part 181 promised the phone would never be told. For a code made lost BY HAND with its teams left on the row, the page went on showing the person's teams' percentages and totals. It was live from the merge of #860 (30 Nov, 21:56 East Africa time) until this change; whether the owner pressed the button in that window is not known.
+
+**Why the sweep of the call door did not find it.** The sweep asked every name of the door with the lost HANDSET's id. Two names take a code and not a handset (`api_widget`, and the sign-in, `api_callRegister`); they were on the test's list of names "open to anybody by design", and a handset id handed to them as a code is answered "no such code", which read as "gets nothing".
+
+**What changed (server only; no page, no `BUILD` or `CALL_BUILD` change).**
+
+1. **`widget`:** a row whose role reads as a lost phone's is answered as every other door answers it, `lostWall()`: HTTP 503 and the outage words, never `ok`, never "that code is not recognised". The page was not changed and does the right thing with that answer: a wall that already shows figures keeps them and its plain name while its freshness dot ages; one opened afresh shows its sign-in box with "could not load, try again later" and the code still in the box. A CLOSED system is still answered first, as for everybody (the switch is asked before the code is looked up).
+2. **The ask is written down first** (`lostSeen`: when, `api_widget`, the network address and the program), in the same settings row Officer locations reads, under the same throttle (one line in twenty seconds for each phone and process; HOPE Live asks every two minutes). The call door is not handed the request, so the route (`api/call.js`) hands it a small context, `{ origin: () => requestOrigin(req) }`, a FUNCTION, and `callApi(db, fn, args, nowMs, ctx)` passes it on as the handlers' fourth argument: nothing is read off the request for anybody but a lost code at this door. `lostSeen` takes `what.origin` beside `what.req`.
+3. **The sign-in:** a handset signed in with a lost phone's code was already a lost handset (its scope and its boot); the ANSWER of `api_callRegister` now names it as its boot will: without the mark, no team, the plain scope word. The page ignores that answer; it was readable by somebody watching the network.
+
+**What it costs (CLAUDE.md section 1).** `/api/upload`: nothing. `/api/call`: for every request one small object and one closure are made and no header is read; no database read is added for anybody; an ordinary code at HOPE Live's door pays one string comparison on the row it already read; a lost code pays one read and one write of the lost phones' settings row, at most once in twenty seconds. `test/speed.test.mjs` is unchanged.
+
+**Checked.**
+
+- `test/lost-phone.test.mjs`, a thirteenth test, **red on the code as merged** (HOPE Live answered 200 where 503 is asked): the door with a lost code made by the press and by hand; the outage answer and nothing else; the line written down with its network address; one line for a burst; a closed system; an ordinary code, a team code, a wrong code, no code and the person's new code exactly as they were, none of them touching the lost phones' row (counted); the sign-in with a lost code and the boot and list that follow; the sandbox switch of the call route; and **every name of the call door asked with the CODE** in the three places a code can stand: no answer carries the mark, a customer or the person's new code.
+- `tools/browser-checks/lost-phone.mjs`: **41 points in a real browser (7 new; 6 of them red on the code as merged, where the page printed the marked name)**: HOPE Live open on the phone before the press; after it, the refresh answered 503 and the page keeping its figures and plain name; opened afresh, the outage words with the code still in its box; the ask on the admin's card. Both pictures were looked at.
+- **12 deliberate breaks on a frozen copy, 12 caught at the first run** (the lost check removed; walled but not written down; written with no address; called a wrong code; answered `ok` with a plain name; the wrong name written; the sign-in's answer with the mark, and with the row's team; a given origin ignored; the route handing nothing over; the door not passing it on; the lost wall standing before the closed switch).
+- The full suite: 2,928 tests, all pass (81 seconds).
+
+**Mistakes of mine.**
+
+1. **The sweep's list of "public" names.** I sorted the door's names by "takes no handset" and stopped there, instead of asking what each one DOES take. A door is swept with every kind of identity it accepts.
+2. **A sentence stronger than the test.** `CHAT.md` said the test "sweeps both doors". It swept both doors with one kind of key.
+3. **My first form of this fix wrote the ask down with no network address**, and the real-browser check said so through an older point: the card's "network address" was empty after the first HOPE Live refresh, because the newest line replaces the address shown. The route hands the origin over now.
+4. A new browser point failed first for a reason of the check's own: one line is kept for a burst, and in the check the wall page asks seconds after the portal page did. The check clears the memo there; a real wall page asks every two minutes.
+
+**Not done, said plainly.**
+
+1. Nothing was seen on the live book or a live phone.
+2. **A lost HANDSET's own requests at the call door are still not written down one by one** (its position and its last sync are, on its row). Now that the route hands the origin over it is a small change, and it is a write on the call path for a lost handset only: offered, the owner's word first.
+3. A wall page that was open before the press goes on showing the figures it had (they were already on the screen) until it is closed; it stops refreshing.
+4. The other names of the call door that take no handset were read: the brand, the notice board, a team code and the customer's own page answer nothing about a person. The Android app has no widget that asks this door (only `public/live.html` calls it).
+5. `api/imprest-action.js` (the approve and reject links in an imprest e-mail) needs no access code by design: whoever opens such an e-mail can decide that request. A stolen phone that holds the person's e-mail is a matter for that e-mail account's password; nothing here was changed for it, and the owner was told once.
+6. Not read by a second reader.
