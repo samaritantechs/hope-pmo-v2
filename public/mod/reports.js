@@ -1345,20 +1345,26 @@ VIEWS.officerloc = function(){
     var rows = (d.rows || []).slice().sort(function(a, b){
       return String(b.last_loc_at || '').localeCompare(String(a.last_loc_at || ''));
     });
-    var calls = rows.filter(function(r){ return r.source === 'calls'; }).length;
+    /* LOST PHONES FIRST (api/_lib/lost-phone.js; handbook Part 181): "I want to still receive update of that user whenever it pings /reads".
+       A code or a handset an admin marked lost opens nothing and goes on being heard: where it is, when the position was taken, and for a code
+       when it last asked for anything, what it asked and from which network address. Shown even before it has reported a position. */
+    var lost = rows.filter(function(r){ return r.lost; });
+    var located = rows.filter(function(r){ return r.last_lat != null && r.last_lng != null; });
+    var calls = located.filter(function(r){ return r.source === 'calls'; }).length;
     /* THE SCREEN SAYS HOW MUCH IT CANNOT SEE: the officers who synced HOPE Calls this week, beside
        the ones that have reported a position. A list that looks complete and is not is how an
        officer ran off with 567k and nobody could be found. */
-    HEAD = '<div class="kpis">' + kpi('Wenye mahali / Reporting', money(rows.length))
+    HEAD = '<div class="kpis">' + (lost.length ? kpi('Simu zilizopotea / Lost phones', money(lost.length)) : '') + kpi('Wenye mahali / Reporting', money(located.length))
       + kpi('HOPE Calls zenye mahali / Call-app officers located', money(calls))
       + (d.callUsers7d != null ? kpi('Maafisa wa HOPE Calls wiki hii / Call-app officers, 7 days', money(d.callUsers7d)) : '') + '</div>'
       + (d.callsReady === false
         ? '<div class="note bad">Maafisa wa HOPE Calls hawajaanza kuripoti: endesha db/RUN-ME-2026-10-17-call-locations.sql kwenye Supabase. / '
           + 'Call-app officers cannot report yet: run db/RUN-ME-2026-10-17-call-locations.sql in Supabase. Until then this list is portal codes only.</div>'
         : '')
+      + olLostCard_(lost)
       + '<div class="card"><div class="card-h">Mahali walipo maafisa / Officer locations'
       + '<span class="sub">Ramani inafunguliwa kwenye kivinjari / Maps opens in the browser</span></div>'
-      + (!rows.length
+      + (!located.length
         ? '<div class="note">Hakuna aliyeripoti mahali bado. Inahitaji ruhusa ya location ikiwa imeruhusiwa kwenye simu, na programu ifunguliwe. / '
           + 'Nobody has reported a position yet. It needs location permission granted on the phone, and the app to have been opened.</div>'
         /* "am not seeing location link at locations" -- it was there, as the LAST of six
@@ -1370,12 +1376,12 @@ VIEWS.officerloc = function(){
           + 'oninput="olFilter_(this.value)" autocomplete="off"></div>'
           + '<div class="scroll"><table id="olTable"><thead><tr><th>Jina / Name (bonyeza = ramani / tap = map)</th><th>Chanzo / Source</th><th>Wadhifa / Role</th><th>Timu / Team</th>'
           + '<th>Simu / Phone</th><th>Usahihi / Accuracy</th><th>Ilipimwa / Fix taken</th><th>Ilisawazisha / Last sync</th></tr></thead><tbody>'
-          + rows.map(function(r){
-              var teams = (r.teams || []).join(', ') || 'zote / all';
-              var mapUrl = 'https://www.google.com/maps?q=' + encodeURIComponent(r.last_lat) + ',' + encodeURIComponent(r.last_lng);
+          + located.map(function(r){
+              var teams = r.lost ? '\u2014' : ((r.teams || []).join(', ') || 'zote / all');
+              var mapUrl = olMapUrl_(r);
               return '<tr><td><a href="' + esc(mapUrl) + '" target="_blank" rel="noopener" class="btn sm ghost">📍 ' + esc(r.name) + '</a></td>'
                 + '<td>' + (r.source === 'calls' ? 'HOPE Calls' : 'HOPE PMO') + '</td>'
-                + '<td>' + esc(r.role) + '</td><td>' + esc(teams) + '</td>'
+                + '<td>' + (r.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(r.role)) + '</td><td>' + esc(teams) + '</td>'
                 + '<td>' + esc(r.phone || '—') + '</td>'
                 + '<td>' + (r.last_loc_acc != null ? '±' + esc(r.last_loc_acc) + 'm' : '—') + '</td>'
                 + '<td>' + esc(devAgo_(r.last_loc_at)) + '</td>'
@@ -1387,6 +1393,43 @@ VIEWS.officerloc = function(){
     ONROW = null;
   });
 };
+function olMapUrl_(r){ return 'https://www.google.com/maps?q=' + encodeURIComponent(r.last_lat) + ',' + encodeURIComponent(r.last_lng); }
+/* The lost phones' card. One block a phone: where it is (a map link, or that it has not said yet), when the position was taken, and what was last
+   heard of it -- for HOPE Calls its last sync, for a code its last request with the network address it came from and the newest few before it.
+   Every value is drawn as text. Empty when no phone is lost. */
+function olLostCard_(lost){
+  if (!lost || !lost.length) return '';
+  return '<div class="card" style="border-color:var(--badline)"><div class="card-h">Simu zilizopotea / Lost phones'
+    + '<span class="sub">hazifungui chochote; zinaendelea kusikilizwa / they open nothing; they are still listened to</span></div>'
+    + lost.map(function(r){
+        var has = r.last_lat != null && r.last_lng != null;
+        var h = r.heard || null;
+        var lines = [];
+        lines.push(has
+          ? '<a href="' + esc(olMapUrl_(r)) + '" target="_blank" rel="noopener" class="btn sm" style="align-self:flex-start">📍 Fungua ramani / Open the map</a>'
+            + ' <span class="sub">mahali palipimwa / position taken ' + esc(devAgo_(r.last_loc_at)) + (r.last_loc_acc != null ? ' &middot; \u00B1' + esc(r.last_loc_acc) + 'm' : '') + '</span>'
+          : '<span class="sub">Haijaripoti mahali bado. / It has not reported a position yet.</span>');
+        if (r.source === 'calls') {
+          lines.push('<span class="sub">HOPE Calls ilisawazisha / last synced: ' + (r.last_sync ? esc(devAgo_(r.last_sync)) : 'bado / not yet') + '</span>');
+        } else if (h && h.at) {
+          lines.push('<span class="sub">Ilisikika mara ya mwisho / last heard: <b>' + esc(devAgo_(h.at)) + '</b>'
+            + ' &middot; iliomba / asked for: ' + esc(h.fn || '\u2014')
+            + ' &middot; mtandao / network address: <b>' + esc(h.ip || '\u2014') + '</b>'
+            + ' &middot; mara / times: ' + esc(h.n) + '</span>');
+          if (h.recent && h.recent.length > 1) {
+            lines.push('<span class="sub">Kabla yake / before that: ' + h.recent.slice(1, 6).map(function(x){
+              return esc(devAgo_(x.at)) + ' (' + esc(x.fn || '\u2014') + (x.ip ? ', ' + esc(x.ip) : '') + ')'; }).join('; ') + '</span>');
+          }
+        } else {
+          lines.push('<span class="sub">Msimbo haujaomba chochote tangu uwekwe. / The code has asked for nothing since it was marked.</span>');
+        }
+        return '<div style="padding:10px 14px;border-top:1px solid var(--line)"><b>' + esc(r.name) + '</b> '
+          + '<span class="chip bad">' + (r.source === 'calls' ? 'HOPE Calls' : 'HOPE PMO') + '</span>'
+          + '<div style="margin-top:6px;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.45">' + lines.join('') + '</div></div>';
+      }).join('')
+    + '<div class="fldnote" style="padding:8px 14px 12px;font-size:12px;line-height:1.45;color:var(--mut)">Mahali panatumwa na simu ikiwa imewashwa, ina mtandao na ruhusa ya location. Anwani ya mtandao inaonyesha kampuni ya simu au Wi-Fi iliyotumika, si mahali kamili.'
+    + ' / The position is sent by the phone while it is on, has data and location is allowed. The network address shows the mobile company or Wi-Fi it used, not an exact place.</div></div>';
+}
 /* The search box on that list: hides rows whose text does not contain what was typed. Plain DOM,
    no server round trip -- the whole list is already on the page. */
 function olFilter_(q){

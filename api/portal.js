@@ -1,4 +1,6 @@
 import { gatedUser, withApi } from './_lib/auth.js';
+import { supabase } from './_lib/supabase.js';
+import { lostSeen } from './_lib/lost-phone.js';
 import { portalApi } from './_lib/portal-core.js';
 import { loanApi } from './_lib/loan-core.js';
 import { workspaceFor, HOPELOAN, hopeLoanNotReadyMessage } from './_lib/workspace.js';
@@ -13,7 +15,10 @@ export default withApi(async (req, res) => {
   // Identity, the role's tabs merged in, and the admin's open/closed switch -- all three in
   // one place, so a new portal function cannot accidentally be reachable while the system is
   // closed. An admin passes the switch, which is how it ever gets turned back on.
-  const user = await gatedUser(code);
+  const user = await gatedUser(code, { lostOk: true });
+  /* A LOST PHONE'S CODE (lost-phone.js): what it asked for is written down first -- when, which function, from which network address -- and
+     portalApi then answers its position report and refuses everything else. Nobody else reaches this line's read or its write. */
+  if (user.lost) await lostSeen(supabase, user.code, { fn, req });
   /* WHICH DATABASE, DECIDED ONCE, HERE. Identity is always production -- an admin signs in
      with their real code against the real access_codes table -- and the workspace changes only
      what that identity then reads and writes. Anyone who is not an admin, and every request

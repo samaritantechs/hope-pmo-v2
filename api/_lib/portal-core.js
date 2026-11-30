@@ -46,6 +46,7 @@ import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPh
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
 import { fraudCases, fraudFind } from './fraud.js';
+import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
@@ -8723,7 +8724,8 @@ async function accessCodes(db, user) {
   rows = rows0 || await codesQ('code, name, role, teams, tabs');
   // The supervisor as a NAME beside the code that holds it -- the code itself is a secret.
   const nameOf = new Map(rows.map(r => [K(r.code), r.name || r.code]));
-  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null }));
+  // `lost`: a lost phone's code (lost-phone.js), said by the server so the page never decides it from the role's spelling.
+  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}) }));
   /* A code IS a password. A read-only supervisor sees who holds access and with what role and
      scope -- never the secrets themselves. Checking the system and collecting its keys are
      different jobs, and this screen only serves the first to them. */
@@ -8760,6 +8762,16 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   // rotate one that has been shared around. It is the primary key, and nothing references
   // access_codes, so a rename is an insert under the new code followed by dropping the old.
   const oldCode = String((p && p.oldCode) || '').trim();
+  /* THE ROW AS IT STANDS, read before anything is written (one row by its key, on an admin's save).
+     A LOST PHONE'S CODE IS NOT EDITED (lost-phone.js): the phone reports where it is WITH this code, so changing the code ends the trail, and
+     giving the row its role back would hand the phone in a thief's hand everything the person could open. It is ended by deleting it.
+     AND AN ORDINARY CHANGE OF CODE KEEPS THE LAST POSITION: the change is an insert and a delete, and the position used to go with the old row. */
+  const { data: wasRows } = await db.from('access_codes').select('*').eq('code', oldCode || code).limit(1);
+  const wasRow = (wasRows && wasRows[0]) || null;
+  if (wasRow && isLostRole(wasRow.role)) {
+    throw badRequest('Msimbo huu ni wa simu iliyopotea: haubadilishwi. Simu ikipatikana au isipohitajika tena, ufute; mhusika apewe msimbo mpya. '
+      + '/ This code belongs to a lost phone and is not edited: the phone reports where it is with it. When the phone is found or no longer needed, delete the code; the person gets a new one.');
+  }
   if (oldCode && oldCode !== code) {
     if (oldCode === user.code) throw badRequest('You cannot change the code you are signed in with — sign in with another admin code first.');
     const { data: clash } = await db.from('access_codes').select('code').eq('code', code).maybeSingle();
@@ -8817,6 +8829,14 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   }
   noteCodesWritten(db);                       // the codes lay over the sheet: every board re-reads
   if (oldCode && oldCode !== code) {
+    /* The last position the old code reported goes onto the new row before the old one is dropped. Quiet on failure (a book without the
+       position columns has nothing to carry): the change of code stands either way. */
+    if (wasRow && wasRow.last_lat != null && wasRow.last_lng != null) {
+      try {
+        await db.from('access_codes').update({ last_lat: wasRow.last_lat, last_lng: wasRow.last_lng,
+          last_loc_acc: wasRow.last_loc_acc == null ? null : wasRow.last_loc_acc, last_loc_at: wasRow.last_loc_at || null }).eq('code', code);
+      } catch (e) { /* the position is a courtesy */ }
+    }
     // Only after the new row exists -- a failure here leaves a duplicate, which an admin can
     // see and delete, rather than deleting the old one first and locking someone out entirely.
     const { error: dErr } = await db.from('access_codes').delete().eq('code', oldCode);
@@ -9124,6 +9144,14 @@ async function deleteAccessCode(db, user, p, nowMs = Date.now()) {
   if (!code) throw badRequest('code is required');
   // Locking yourself out mid-migration would mean another trip to the SQL editor.
   if (code === user.code) throw badRequest('You cannot delete the code you are signed in with.');
+  /* DELETING A LOST PHONE'S CODE IS HOW ITS WATCH ENDS (lost-phone.js): the handsets that were listening under its name are signed out with it.
+     Read before the delete; quiet on failure, the code is deleted either way. */
+  let lostHandsets = null;
+  try {
+    const { data: wasRows } = await db.from('access_codes').select('name, role').eq('code', code).limit(1);
+    const was = wasRows && wasRows[0];
+    if (was && isLostRole(was.role)) lostHandsets = await lostHandsetsRelease_(db, was.name);
+  } catch (e) { lostHandsets = null; }
   const { error } = await db.from('access_codes').delete().eq('code', code);
   if (error) throw new Error(error.message);
   noteCodesWritten(db);                       // the codes lay over the sheet: every board re-reads
@@ -9135,7 +9163,7 @@ async function deleteAccessCode(db, user, p, nowMs = Date.now()) {
     const r = await syncLeadersFromCodes_(db, user, nowMs);
     leaders = { changed: r.changed, conflicts: r.conflicts.length, held: r.held.length };
   } catch (e) { leaders = { error: String((e && e.message) || e).slice(0, 160) }; }
-  return { code, leaders };
+  return { code, leaders, ...(lostHandsets == null ? {} : { lostHandsets }) };
 }
 
 /** Phone (calls app) registrations. Test devices and mistyped names accumulate fast during a
@@ -11334,14 +11362,21 @@ async function officerBeat(db, user, p) {
     has run, and the screen says so rather than looking empty. */
 async function officerLocationsList(db, user, _args, nowMs = Date.now()) {
   requireAdmin(user);
-  const rows = await fetchAll(() => db.from('access_codes')
-    .select('code, name, role, teams, last_lat, last_lng, last_loc_acc, last_loc_at')
-    .not('last_lat', 'is', null));
+  /* The codes that have reported a position, AND every lost phone's code whether it has or not (lost-phone.js): a lost phone that has said
+     nothing yet is the row an admin most needs to see. A few dozen rows, read whole and narrowed here. THE CODE ITSELF IS NOT SENT: the screen
+     shows names, and a view-only code may open this list. */
+  const codes = await fetchAll(() => db.from('access_codes')
+    .select('code, name, role, teams, last_lat, last_lng, last_loc_acc, last_loc_at'));
+  const rows = codes.filter(r => r.last_lat != null || isLostRole(r.role));
   let calls = [], callsReady = true;
   try {
-    calls = await fetchAll(() => db.from('call_users')
-      .select('user_id, name, role, team, phone, last_sync, last_lat, last_lng, last_loc_acc, last_loc_at')
-      .not('last_lat', 'is', null));
+    const cols = 'user_id, name, role, team, phone, last_sync, last_lat, last_lng, last_loc_acc, last_loc_at';
+    const [located, lostOnes] = await Promise.all([
+      fetchAll(() => db.from('call_users').select(cols).not('last_lat', 'is', null)),
+      fetchAll(() => db.from('call_users').select(cols).eq('role', LOST_ROLE)),
+    ]);
+    const seenIds = new Set(located.map(c => c.user_id));
+    calls = located.concat(lostOnes.filter(c => !seenIds.has(c.user_id)));
   } catch (e) { callsReady = false; }          // the columns are not there yet: access codes alone
   let callUsers7d = null;
   try {
@@ -11349,14 +11384,149 @@ async function officerLocationsList(db, user, _args, nowMs = Date.now()) {
     const r = await db.from('call_users').select('user_id', { count: 'exact', head: true }).gte('last_sync', since);
     if (!r.error && typeof r.count === 'number') callUsers7d = r.count;
   } catch (e) { /* the count is a courtesy */ }
+  // What each lost phone's code last asked for, and from where: one small read, and only when there is a lost phone to show it for.
+  const heard = rows.some(r => isLostRole(r.role)) ? await lostSeenAll(db) : {};
+  const heardOf = code => {
+    const e = heard[lostSeenId(code)];
+    return e ? { n: e.n, first: e.first, at: e.at, fn: e.fn, ip: e.ip, ua: e.ua, recent: (e.recent || []).slice(0, 10) } : null;
+  };
   const all = [
-    ...rows.map(r => ({ ...r, source: 'portal' })),
-    ...calls.map(c => ({ code: c.user_id, name: c.name, role: c.role, teams: c.team ? [c.team] : [],
+    ...rows.map(r => ({ name: r.name, role: r.role, teams: r.teams, source: 'portal',
+      last_lat: r.last_lat, last_lng: r.last_lng, last_loc_acc: r.last_loc_acc, last_loc_at: r.last_loc_at,
+      ...(isLostRole(r.role) ? { lost: true, heard: heardOf(r.code) } : {}) })),
+    ...calls.map(c => ({ id: c.user_id, name: c.name, role: c.role, teams: c.team ? [c.team] : [],
       phone: c.phone || '', last_sync: c.last_sync || null, source: 'calls',
-      last_lat: c.last_lat, last_lng: c.last_lng, last_loc_acc: c.last_loc_acc, last_loc_at: c.last_loc_at })),
+      last_lat: c.last_lat, last_lng: c.last_lng, last_loc_acc: c.last_loc_acc, last_loc_at: c.last_loc_at,
+      ...(isLostRole(c.role) ? { lost: true } : {}) })),
   ];
-  all.sort((a, b) => String(b.last_loc_at || '').localeCompare(String(a.last_loc_at || '')));
-  return { rows: all, callsReady, callUsers7d };
+  // Lost phones first; then whoever reported most recently.
+  all.sort((a, b) => (b.lost ? 1 : 0) - (a.lost ? 1 : 0) || String(b.last_loc_at || '').localeCompare(String(a.last_loc_at || '')));
+  return { rows: all, callsReady, callUsers7d, lost: all.filter(r => r.lost).length };
+}
+
+/* =========================================================================================
+   A PHONE IS LOST OR STOLEN -- ONE PRESS (lost-phone.js; handbook Part 181).
+   =========================================================================================
+     "now am going to change his access code.. but I want to still receive update of that user whenever it pings /reads" -- the owner, 30 Nov 2026
+
+   What an admin used to do when a phone was stolen -- change the code -- deleted the row the phone reports to. This does the opposite, in order,
+   each step safe to repeat:
+     1. THE PERSON GETS A NEW CODE (when one is typed): a row with their name, role, teams, tabs and advance supervisor, and whoever was routed
+        to the old code (a code's supervisor, a role's approver) is pointed at the new one. Made FIRST: if anything after it fails the person
+        can still work and the old code is as it was.
+     2. THE OLD CODE BECOMES THE LOST PHONE'S: its role reads SIMU IMEPOTEA, its name carries the mark, it holds one team that no team is called.
+        The code itself does not change -- the phone is signed in with it and goes on reporting where it is.
+     3. EVERY HANDSET signed in to HOPE Calls under that person's code-name is moved onto a row of its own (role SIMU IMEPOTEA, the same marked
+        name): it stays registered, so its position and its call log keep arriving, and it sees no customer. The person's own row is freed, with
+        its call history, for the phone they register next.
+   The acts are on the audit record under the admin's name (AUDITED). Ended by deleting the lost code (deleteAccessCode), which signs those
+   handsets out. */
+const LOST_HANDSET_COLS = 'user_id, name, role, is_leader, device_id, phone, last_lat, last_lng, last_loc_acc, last_loc_at';
+/** The HOPE Calls handsets signed in under a code's name (a leader's registration carries the code's name), onto rows of their own. */
+async function lostHandsetsMove_(db, name, nowMs) {
+  const want = K(lostShownName(name));
+  if (!want) return [];
+  let rows;
+  try { rows = await fetchAll(() => db.from('call_users').select(LOST_HANDSET_COLS)); }
+  catch (e) {
+    // A book whose call_users has no position columns yet: the same rows without them.
+    rows = await fetchAll(() => db.from('call_users').select('user_id, name, role, is_leader, device_id, phone'));
+  }
+  const mine = rows.filter(r => r.is_leader && r.device_id && !isLostRole(r.role) && K(lostShownName(r.name)) === want);
+  const out = [];
+  for (const r of mine) {
+    const dev = String(r.device_id);
+    /* The row's own key and number are plain on purpose: the boot hands the handset its user id, and nothing it is handed may say it was reported
+       lost. The number is the person's own in brackets with the device's last characters (the column is unique, and the person keeps theirs). */
+    const lostRow = { user_id: 'X' + h36(dev), name: lostMarkedName(r.name), team: null, role: LOST_ROLE, is_leader: true,
+      leader_teams: [LOST_TEAM], device_id: dev, phone: '(' + String(r.phone || '') + ') ' + dev.slice(-4), registered_at: new Date(nowMs).toISOString() };
+    if (r.last_lat != null && r.last_lng != null) Object.assign(lostRow, { last_lat: r.last_lat, last_lng: r.last_lng,
+      last_loc_acc: r.last_loc_acc == null ? null : r.last_loc_acc, last_loc_at: r.last_loc_at || null });
+    const { error } = await db.from('call_users').upsert(lostRow, { onConflict: 'user_id' });
+    if (error) throw new Error(error.message);
+    // Only after the lost row holds the device: the person's own row lets it go, keeping its history for their next phone.
+    const { error: e2 } = await db.from('call_users').update({ device_id: null }).eq('user_id', r.user_id).eq('device_id', dev);
+    if (e2) throw new Error(e2.message);
+    out.push({ name: lostShownName(r.name), phone: r.phone || '' });
+  }
+  return out;
+}
+/** The watch on a lost phone's handsets ends: they are signed out (their rows and call logs stay as the record). Returns how many. */
+async function lostHandsetsRelease_(db, name) {
+  const want = K(lostShownName(name));
+  if (!want) return 0;
+  const rows = await fetchAll(() => db.from('call_users').select('user_id, name, role, device_id').eq('role', LOST_ROLE));
+  const mine = rows.filter(r => r.device_id && K(lostShownName(r.name)) === want);
+  for (const r of mine) {
+    const { error } = await db.from('call_users').update({ device_id: null }).eq('user_id', r.user_id);
+    if (error) throw new Error(error.message);
+  }
+  return mine.length;
+}
+async function phoneLost(db, user, p, nowMs = Date.now()) {
+  requireAdmin(user);
+  const code = String((p && p.code) || '').trim();
+  const newCode = String((p && p.newCode) || '').trim();
+  if (!code) throw badRequest('code is required');
+  if (K(code) === K(user.code)) {
+    throw badRequest('Huwezi kuuweka msimbo ulioingia nao kuwa wa simu iliyopotea: ingia kwa msimbo mwingine wa admin kwanza. '
+      + '/ You cannot mark the code you are signed in with as a lost phone: sign in with another admin code first.');
+  }
+  const { data: got, error: gErr } = await db.from('access_codes').select('*').eq('code', code).limit(1);
+  if (gErr) throw new Error(gErr.message);
+  const row = got && got[0];
+  if (!row) throw badRequest('Msimbo huu haupo. / That code does not exist.');
+  const already = isLostRole(row.role);
+  let made = null;
+  if (newCode) {
+    if (already) {
+      throw badRequest('Msimbo huu tayari ni wa simu iliyopotea. Mhusika apewe msimbo mpya kwa "Msimbo mpya". '
+        + '/ This code is already a lost phone\'s. Give the person a new code with "New access code".');
+    }
+    if (newCode.length < 6 || !/^[0-9A-Za-z]+$/.test(newCode)) {
+      throw badRequest('Msimbo mpya uwe na herufi au namba 6 au zaidi, bila nafasi. / The new code needs 6 or more letters or digits, no spaces.');
+    }
+    // Case-blind, as the sign-in is: a code that differs from another only in its capitals locks both out.
+    const taken = await fetchAll(() => db.from('access_codes').select('code'));
+    if (taken.some(c => K(c.code) === K(newCode))) throw badRequest(`Msimbo "${newCode}" tayari unatumika. / The code "${newCode}" is already in use.`);
+    const fresh = { code: newCode, name: lostShownName(row.name), role: row.role, teams: row.teams || null, tabs: row.tabs || [] };
+    let { error } = await db.from('access_codes').insert('supervisor' in row ? { ...fresh, supervisor: row.supervisor || null } : fresh);
+    if (error && advColMissing_(error, ['supervisor'])) ({ error } = await db.from('access_codes').insert(fresh));
+    if (error) throw new Error(error.message);
+    // Whoever was routed to the old code is routed to the person's new one. Quiet where a book has no such column.
+    const moved = { supervisor: 0, approver: 0 };
+    try {
+      const r = await db.from('access_codes').update({ supervisor: newCode }).eq('supervisor', code).select('code');
+      if (!r.error && r.data) moved.supervisor = r.data.length;
+    } catch (e) { /* no supervisor column */ }
+    try {
+      const r = await db.from('roles').update({ approver_code: newCode }).eq('approver_code', code).select('role');
+      if (!r.error && r.data) moved.approver = r.data.length;
+    } catch (e) { /* no approver_code column */ }
+    made = { code: newCode, moved };
+  }
+  if (!already) {
+    const patch = { name: lostMarkedName(row.name), role: LOST_ROLE, teams: [LOST_TEAM], tabs: [] };
+    let { error } = await db.from('access_codes').update('supervisor' in row ? { ...patch, supervisor: null } : patch).eq('code', code);
+    if (error && advColMissing_(error, ['supervisor'])) ({ error } = await db.from('access_codes').update(patch).eq('code', code));
+    if (error) throw new Error(error.message);
+  }
+  noteCodesWritten(db);                       // the codes lay over the sheet: every board re-reads
+  /* The handsets, after the code: if this fails the code is already safe (it opens nothing), and the answer says the handsets were not moved
+     so that the admin signs them out by hand (Field officer accounts). */
+  let handsets = [], handsetsNote = null;
+  try { handsets = await lostHandsetsMove_(db, row.name, nowMs); }
+  catch (e) {
+    handsetsNote = 'Simu za HOPE Calls hazikuhamishwa: zitoe kwa mkono kwenye Akaunti za maafisa. / The HOPE Calls handsets were not moved: sign them out by hand under Field officer accounts. ('
+      + String((e && e.message) || e).slice(0, 120) + ')';
+  }
+  let leaders = null;
+  try {
+    const r = await syncLeadersFromCodes_(db, user, nowMs);
+    leaders = { changed: r.changed, conflicts: r.conflicts.length, held: r.held.length };
+  } catch (e) { leaders = { error: String((e && e.message) || e).slice(0, 160) }; }
+  return { ok: true, name: lostShownName(row.name), already, newCode: made ? made.code : null, moved: made ? made.moved : null,
+    handsets, handsetsNote, leaders };
 }
 
 /* THE ANNUAL REPORT'S WAY INTO THE LEDGER. api/_lib/annual.js reads the same month cells the
@@ -11407,7 +11577,7 @@ const FN = {
   /* PHONE NOTIFICATIONS -- turned on and off from the bell. See _lib/push.js. */
   pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave,
   fraudCases, fraudFind,
-  officerBeat, officerLocationsList,
+  officerBeat, officerLocationsList, phoneLost,
 };
 
 /* THE LEADERS TABLE, OUT AND BACK IN.
@@ -11940,6 +12110,9 @@ export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
   /* AN OWN NAME, NEVER AN INHERITED ONE (own-name.js says why): FN['constructor'] was `Object`, which returns the database client, and an admin's or a view-only code
      passes the tab gate for any name. Every other table looked up below by `fn` (FN_TAB, NOTICE_MARKED, EXTRA_MARKED) is reached only with a name that has already
      passed this line. */
+  /* A LOST PHONE'S CODE MAY REPORT WHERE IT IS, AND NOTHING ELSE (lost-phone.js). Asked before the name is even looked up, so the phone in a thief's
+     hand learns nothing from the answer -- not a function's name, not a role, not that it was refused for being lost: every screen "could not load". */
+  if (user && user.lost && !LOST_MAY.includes(fn)) throw lostWall();
   const h = ownEntry(FN, fn);
   if (!h) throw badRequest('Unknown portal function: ' + nameText(fn));
   tabGate_(user, fn);

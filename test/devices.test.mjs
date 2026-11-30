@@ -938,7 +938,8 @@ test('an officer reports their own position through the ordinary app, no lock ap
 
   const list = await run(db, ADMIN, 'officerLocationsList', {});
   assert.equal(list.rows.length, 1);
-  assert.equal(list.rows[0].code, 'A');
+  assert.equal(list.rows[0].name, 'THE ADMIN');
+  assert.equal('code' in list.rows[0], false, 'the list hands nobody an access code: a view-only code may open it (handbook Part 181)');
   assert.equal(list.rows[0].last_lat, -6.7924);
 });
 
@@ -1002,7 +1003,8 @@ test('Officer locations lists call-app officers beside portal codes, each labell
   const db = fakeDb(t);
   const list = await run(db, ADMIN, 'officerLocationsList', {});
   assert.equal(list.callsReady, true);
-  assert.deepEqual(list.rows.map(r => [r.source, r.code]), [['calls', 'U1'], ['portal', 'A']], 'newest fix first; same name, two rows');
+  // A call-app row is told apart by its user id (no secret); a portal row carries no access code at all (handbook Part 181).
+  assert.deepEqual(list.rows.map(r => [r.source, r.id, 'code' in r]), [['calls', 'U1', false], ['portal', undefined, false]], 'newest fix first; same name, two rows');
   const c = list.rows[0];
   assert.deepEqual([c.name, c.role, c.teams, c.phone, c.last_loc_acc], ['THE ADMIN', 'OFFICER', ['KONGOWE'], '712000111', 30]);
   assert.ok(c.last_sync, 'and when the phone last spoke');

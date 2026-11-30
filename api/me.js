@@ -5,6 +5,7 @@ import { isSystemOpen, isAdminUser } from './_lib/system-gate.js';
 import { canSwitchWorkspace } from './_lib/workspace.js';
 import { withoutIdleApprovalTab } from './_lib/adv-approver.js';
 import { zoneOfSignIn } from './_lib/zone.js';
+import { lostSeen, lostShownName, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './_lib/lost-phone.js';
 
 // GET /api/me?code=XXX
 // Who is this code, and what may they open? The launcher (public/home.html) calls this to
@@ -19,6 +20,14 @@ export default withApi(async (req, res) => {
      never be drawn, only a bare "invalid code". */
   // The portal's door: an access code, or a team code signed in as the FIELD OFFICER role.
   const user = await authCodeResolvedPortal(req.query.code);
+  /* A LOST PHONE'S CODE (lost-phone.js) IS SIGNED IN AND HOLDS NOTHING. The answer is a sign-in like any other, so the page keeps the code and
+     the app goes on reporting where the phone is; it carries no tab, no real team, and no word that says the phone was reported lost (the
+     name is shown without its mark and the role as a plain word). The ask itself is written down. */
+  if (user.lost) {
+    await lostSeen(supabase, user.code, { fn: 'me', req });
+    return { name: lostShownName(user.name), role: LOST_SHOWN_ROLE, teams: [LOST_SHOWN_TEAM], teamCount: 1, readOnly: false, tabs: [],
+      build: appBuild(), systemOpen: true, hopeLoanAvailable: false, can: { dashboard: true, upload: false, admin: false }, ui: await uiCadences() };
+  }
   const admin = isAdminUser(user);
   /* WHOSE ZONE, beside the name ("MARK II - \"LAKE ZONE\"") -- see _lib/zone.js for the rule.
      Asked for by the sign-in alone (?zone=1): the page's version checks call this route every

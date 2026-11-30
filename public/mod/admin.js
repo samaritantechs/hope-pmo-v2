@@ -828,8 +828,8 @@ VIEWS.settings = function(){
         + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
       + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody>'
       + ac.rows.map(function(x, i){
-          return '<tr><td>'+esc(x.name)+'</td><td>'+esc(x.role)+'</td>'
-            + '<td>'+esc(x.teams?x.teams.join(', '):'ALL')+'</td>'
+          return '<tr><td>'+esc(x.name)+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
+            + '<td>'+(x.lost ? '&mdash;' : esc(x.teams?x.teams.join(', '):'ALL'))+'</td>'
             // The supervisor as a NAME -- the code it is stored as is a password.
             + '<td>'+(x.supervisorName ? esc(x.supervisorName) : (x.supervisor ? '<span class="chip bad">msimbo haupo / code gone</span>' : '—'))+'</td>'
             + '<td><code>'+esc(x.code)+'</code></td>'
@@ -1031,6 +1031,7 @@ function officerForm(x){
 /** Add or edit a portal login. Editing keeps the code itself fixed -- changing it would
     silently orphan whoever is already using it. */
 function codeForm(x){
+  if (x && x.lost) return lostCodeForm_(x);          // a lost phone's code is not edited (lost-phone.js): it is watched, and ended by deleting it
   var isNew = !x;
   var roles = (S.roles||[]).map(function(r){ return r.role; });
   if (x && roles.indexOf(x.role) < 0) roles.push(x.role);
@@ -1045,7 +1046,9 @@ function codeForm(x){
   drawer('<h3>'+(isNew?'Msimbo mpya / New access code':'Badili / Edit '+esc(x.name))+'</h3>'
     + '<div class="sub">Msimbo ndio nywila -- usiushirikishe. / The code is the password.</div>'
     + '<div class="fld"><label>Msimbo / Code</label><input id="kCode" value="'+esc(x?x.code:'')+'">'
-      + (isNew ? '' : '<div class="fldnote">Unaweza kuubadilisha — mtumiaji ataingia na mpya. / You can change this; the holder signs in with the new one from that moment.</div>')
+      + (isNew ? '' : '<div class="fldnote">Unaweza kuubadilisha — mtumiaji ataingia na mpya. / You can change this; the holder signs in with the new one from that moment.'
+          + '<br><b>Simu imepotea au imeibiwa? USIBADILISHE msimbo:</b> simu inaripoti mahali ilipo kwa msimbo huu. Bonyeza <b>Simu imepotea</b> hapo chini.'
+          + ' / <b>Phone lost or stolen? Do NOT change the code:</b> the phone reports where it is with this code. Press <b>Phone lost</b> below.</div>')
       + '</div>'
     /* THE NAME COMES FROM THE HR REGISTRY, NOT FROM TYPING -- and not from the Teams & Staff roster either.
        "the access code of any leader should be created without inputing another name but by setting only the code for
@@ -1088,8 +1091,13 @@ function codeForm(x){
     + '<div class="fldnote" style="margin-bottom:11px">Ruhusa zinatoka kwenye wadhifa &mdash; badilisha kwenye jedwali la <b>Nafasi na ruhusa</b> juu ya orodha hii.'
       + ' / Access comes from the ROLE. Set it in the <b>Roles &amp; access</b> table above this list; saving here clears any extra tabs this code still carried.</div>'
     + '<button class="btn w" id="kSave">Hifadhi / Save</button>'
+    /* A PHONE IS LOST OR STOLEN -- one press (phoneLost, handbook Part 181). Not offered to a view-only code (it sees the codes masked and can change nothing). */
+    + (isNew || masked || x.code === '••••' ? '' : '<button class="btn ghost w" style="margin-top:8px;color:var(--bad);border-color:var(--badline)" id="kLost">Simu imepotea au imeibiwa / Phone lost or stolen</button>'
+        + '<div class="fldnote">Msimbo huu hautafungua chochote tena, lakini simu itaendelea kuripoti mahali ilipo. Mhusika anapewa msimbo mpya. / This code will open nothing any more, and the phone goes on reporting where it is. The person gets a new code.</div>')
     + (isNew ? '' : '<button class="btn ghost w" style="margin-top:8px;color:var(--bad);border-color:var(--badline)" id="kDel">Futa msimbo / Delete code</button>'));
   codeFindWire_(roles);
+  var lostBtn = document.getElementById('kLost');
+  if (lostBtn) lostBtn.onclick = function(){ lostAskForm_(x); };
   document.getElementById('kSave').onclick = function(){
     var tabs = Array.prototype.filter.call(document.querySelectorAll('.kTab'), function(c){ return c.checked; })
       .map(function(c){ return c.value; }).join(',');
@@ -1126,6 +1134,70 @@ function codeForm(x){
     if (!confirm('Futa msimbo wa '+(x.name)+'? Hataweza kuingia tena.\n\nDelete this code? They will no longer be able to sign in.')) return;
     srv('deleteAccessCode', { code:x.code })
       .then(function(r){ var told = leadersTold_(r && r.leaders); toast('Imefutwa.' + told.text, told.warn); closeDrawer(); render(); })
+      .catch(function(e){ toast(String(e.message||e), true); });
+  };
+}
+
+/* A PHONE IS LOST OR STOLEN (phoneLost; api/_lib/lost-phone.js; handbook Part 181).
+     "now am going to change his access code.. but I want to still receive update of that user whenever it pings /reads" -- the owner, 30 Nov 2026
+   Changing the code used to END the trail (the phone reports where it is WITH its code). This asks for the person's new code and does the rest in
+   one press: the old code opens nothing and keeps listening, the person's HOPE Calls handset sees no customer and keeps reporting, and Officer
+   locations shows the phone first. What the server did is said in the toast; nothing is decided on this page. */
+function lostAskForm_(x){
+  drawer('<h3>Simu imepotea au imeibiwa / Phone lost or stolen</h3>'
+    + '<div class="sub">' + esc(x.name || '') + ' &middot; ' + esc(x.role || '') + '</div>'
+    + '<div class="note bad" style="margin:10px 0">'
+      + '<b>Usibadilishe wala kufuta msimbo wa zamani.</b> Simu inaripoti mahali ilipo kwa msimbo huo. Ukibonyeza hapa chini:'
+      + '<br>1. Msimbo wa zamani hautafungua ukurasa wowote, lakini utaendelea kupokea mahali simu ilipo na kila inapouliza kitu.'
+      + '<br>2. Simu yake ya HOPE Calls haitaona mteja yeyote, na itaendelea kuripoti.'
+      + '<br>3. Mhusika anapata msimbo mpya wenye wadhifa na timu zake zile zile.'
+      + '<br><br><b>Do not change or delete the old code.</b> The phone reports where it is with that code. Pressing below:'
+      + '<br>1. The old code opens no screen, and goes on receiving where the phone is and every time it asks for anything.'
+      + '<br>2. Their HOPE Calls handset sees no customer, and goes on reporting.'
+      + '<br>3. The person gets a new code with the same role and teams.</div>'
+    + '<div class="fld"><label>Msimbo mpya wa mhusika / The person\'s new code</label>'
+      + '<input id="lpNew" autocomplete="off" autocapitalize="characters" placeholder="herufi au namba 6+ / 6+ letters or digits">'
+      + '<div class="fldnote">Mpe mhusika msimbo huu kwa simu yake mpya. Ukiuacha wazi, msimbo wa zamani unazimwa tu na utampa msimbo mpya baadaye kwa &quot;Msimbo mpya&quot;.'
+      + ' / Give the person this code for their new phone. Left empty, the old code is only shut and you make the person a new code later with &quot;New code&quot;.</div></div>'
+    + '<button class="btn w" id="lpGo" style="background:var(--bad);border-color:var(--bad)">Thibitisha: simu imepotea / Confirm: the phone is lost</button>'
+    + '<button class="btn ghost w" style="margin-top:8px" id="lpBack">Rudi / Back</button>');
+  document.getElementById('lpBack').onclick = function(){ codeForm(x); };
+  var go = document.getElementById('lpGo');
+  go.onclick = function(){
+    if (go.disabled) return;
+    var nw = document.getElementById('lpNew').value.trim();
+    go.disabled = true; go.textContent = 'Inahifadhi\u2026 / Saving\u2026';
+    srv('phoneLost', { code: x.code, newCode: nw })
+      .then(function(r){
+        var msg = 'Imewekwa: msimbo wa zamani haufungui chochote na unaendelea kusikilizwa. / Done: the old code opens nothing and is still listened to.';
+        if (r && r.newCode) msg += ' Msimbo mpya wa ' + (r.name || '') + ': ' + r.newCode + '.';
+        var hs = (r && r.handsets) || [];
+        msg += hs.length ? ' Simu ' + hs.length + ' ya HOPE Calls haioni mteja tena. / ' + hs.length + ' HOPE Calls handset(s) see no customer now.'
+                         : ' Hakuna simu ya HOPE Calls iliyoingia kwa jina hilo. / No HOPE Calls handset was signed in under that name.';
+        if (r && r.handsetsNote) msg += ' \u26A0\uFE0F ' + r.handsetsNote;
+        msg += ' Angalia: Mahali walipo maafisa. / See: Officer locations.';
+        toast(msg, !!(r && r.handsetsNote)); closeDrawer(); render();
+      })
+      .catch(function(e){ go.disabled = false; go.textContent = 'Thibitisha: simu imepotea / Confirm: the phone is lost'; toast(String(e.message||e), true); });
+  };
+}
+/* The row of a code that IS a lost phone's: nothing to edit (the server refuses it), where to watch it, and how the watch ends. */
+function lostCodeForm_(x){
+  drawer('<h3>' + esc(x.name || '') + '</h3>'
+    + '<div class="sub"><span class="chip bad">Simu imepotea / Lost phone</span></div>'
+    + '<div class="note" style="margin:10px 0">Msimbo huu haufungui ukurasa wowote. Simu inaendelea kuripoti mahali ilipo kwa msimbo huu, na kila inapouliza kitu kinaandikwa.'
+      + ' Haubadilishwi: ukibadilishwa, simu inaacha kuripoti.'
+      + '<br><br>This code opens no screen. The phone goes on reporting where it is with it, and every time it asks for anything is written down.'
+      + ' It is not edited: change it and the phone stops reporting.</div>'
+    + '<button class="btn w" id="lcLoc">Mahali walipo maafisa / Officer locations</button>'
+    + (x.code === '••••' ? '' : '<button class="btn ghost w" style="margin-top:8px;color:var(--bad);border-color:var(--badline)" id="lcEnd">Simu imepatikana au haihitajiki tena: futa msimbo / Phone found or no longer needed: delete the code</button>'
+        + '<div class="fldnote">Kufuta kunamaliza ufuatiliaji: msimbo unakuwa batili na simu ya HOPE Calls inatolewa. / Deleting ends the watch: the code stops working and the HOPE Calls handset is signed out.</div>'));
+  document.getElementById('lcLoc').onclick = function(){ closeDrawer(); go('officerloc'); };
+  var end = document.getElementById('lcEnd');
+  if (end) end.onclick = function(){
+    if (!confirm('Maliza ufuatiliaji wa simu hii na ufute msimbo?\n\nEnd the watch on this phone and delete the code? Its position will no longer be received.')) return;
+    srv('deleteAccessCode', { code: x.code })
+      .then(function(r){ toast('Ufuatiliaji umekwisha; msimbo umefutwa. / The watch has ended; the code is deleted.'); closeDrawer(); render(); })
       .catch(function(e){ toast(String(e.message||e), true); });
   };
 }
