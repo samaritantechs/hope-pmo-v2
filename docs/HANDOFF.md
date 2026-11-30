@@ -10963,3 +10963,23 @@ Read: **two groups of repeats.** (1) **The case that stays, `7b89bdb9…`, and 1
 2. **The d's dark colour changed too** (one rule, the same defect): if it should stay as it was, deleting the one line `body.dark .dn{...}` puts it back.
 3. **A call that never settles is not cut by this module or by the d's:** a hung connection would hold the shared read until the database client gives up (this system sets no timeout of its own on it; the d's set behaves the same). Each request still waits at most its budget (300 ms on the phone), so the cost of such a call is that budget on a list asked while it hangs. Unchanged, equal for the two.
 4. **Not seen on a live portal** (a chat holds no browser on the live site); **not read by a second reader.**
+
+### Part 179, addendum 2 — the owner's answer of RUN-ME-096 (30 Nov, the hour #852 merged)
+
+**What the owner pasted, with no words** (the row the file ends with):
+
+| latest_current_deck | extra_followup_customers | of_them_with_a_checklist |
+|---|---|---|
+| 2026-11-30 | 1492 | 0 |
+
+**What it says.** `db/RUN-ME-096` was run on the live book and the function exists. It answered for the newest current defaulters deck (30 Nov) with the line eighteen months before the database's own day (UTC, which is East Africa's day until 21:00 UTC): **1,492 customers are in Extra followup, and none of them has a checklist** (nobody has ticked a box yet: the staff notice is not posted).
+
+**What it proves that was not known.** The function finished inside its own 5-second limit on the live book: a call that needed longer is cancelled by the database (`57014`) and the owner would have pasted an error, not this row. So the live time is under five seconds; **the figure itself is not known** (the SQL editor's own timing was not pasted). The recorder (`db/RUN-ME-083`) lists any statement the app sends that runs past three seconds, so a slow call from the app would show there.
+
+**What it does not prove.** (1) That the app's first call of it, through PostgREST, has answered: nobody has looked at a list since. (2) That an 18 is drawn on a live phone or the live portal: nobody from here has seen one. (3) That 1,492 equals the Write-off tab's own count: the function counts every row of the newest current DATE and the tab the newest upload of each team, so the tab may read a few fewer where a same-day deck was uploaded again (the SQL file's header says so: no list holds such a customer, so nothing is marked wrongly by it).
+
+**What happens now (read in `api/_lib/extra-marks.js`).** A server instance that asked before the file was run holds "function missing" for at most five minutes (`EXTRA_MISSING_TTL_MS`); after that the first list request is served the empty set AT ONCE (stale-while-revalidate: it waits for nothing) and the refresh is read behind it, and the next request is marked; an instance that starts fresh asks at once. So the circled 18 appears on lists within about five minutes of the run, with no deploy and no restart, and the Write-off tab's note naming the file disappears at the same moment.
+
+**Cost (CLAUDE.md section 1).** None: words only. Nothing on `/api/upload` or `/api/call`; no `BUILD` change.
+
+**Not done, said plainly.** Nothing was seen live. **The staff notice is still the owner's to post** (CHAT.md section 8), and with 1,492 customers now wearing a circled 18 it is the moment its one sentence about the 18 is useful: offered, with the whole text in the reply.
