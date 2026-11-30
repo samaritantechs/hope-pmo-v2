@@ -130,6 +130,6 @@ test('the handbook, CHAT.md and the ledger record RUN-ME-092, what is read from 
   for (const w of ['RUN-ME-092', 'pfCalls', 'pfDials', 'Reached %', 'presFit_', 'Not done, said plainly']) assert.ok(h.slice(h.indexOf('## Part 172 ')).includes(w), 'Part 172 says: ' + w);
   assert.match(c, /#840 — the HOPE Calls slide/);
   assert.match(c, /RUN-ME-092/);
-  assert.match(l, /\| A033 \|[^\n]*\| BUILT-WAITING[^\n]*#840/, 'the ledger row moved: built, waiting for the owner to run the file');
+  assert.match(l, /\| A033 \|[^\n]*\| DONE[^\n]*#840/, 'the ledger row moved on 30 Nov: the owner ran both files (092 answered pf true), so it is done; the staff-numbers question stays in the row');
   assert.match(l, /\| A025 \|[^\n]*SUPERSEDED by A033/);
 });

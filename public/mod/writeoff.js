@@ -12,9 +12,9 @@
    Three things live here:
      * the TAB: every customer on the latest current defaulters deck whose chronic date is more than eighteen months old, with the cases laid over them; seven cards that are
        also the list's filters (the Confirmed one, added with part 2, among them); the DIRECT WRITE-OFF LIST as a report of its own (Excel, JPG, CSV) and the analysis (by reason, by team) under the list;
-     * the SECTION OF THE NORMAL DEFAULTER CARD (woCard_, called from openFollowup in the core page for a person who holds the tab): the seven boxes, the comment, the papers;
-     * the rule, once more, for the card's live hint (woDirect_): the server answers it for every row of the list and for every save (api/_lib/writeoff.js: onDirectList);
-       this copy only tells a person, while they tick, what the save will say, and test/writeoff-page.test.mjs holds the two equal over all 128 sets of ticks.
+     * the AUDIT'S BLOCK ON THE NORMAL DEFAULTER CARD (woCard_, called from openFollowup in the core page for a person who holds the tab): where the customer stands against the direct list, what was
+       confirmed and what that leaves out of the totals. The checklist itself (the seven boxes, the comment, the papers) is public/mod/extra.js, drawn for EVERYBODY under the staff's
+       words (handbook Part 177): this module is fetched by the people who hold the tab and nobody else, and no rule of the direct list is worked out on the page: the server answers it;
      * (Part 176) the ADMIN'S CONFIRMATION: a card for what is confirmed and what it leaves out of the teams' totals, a board of the confirmed ones by team, and on the defaulter card the
        Confirm and Take-back buttons for the admin only (the server decides who may: `canConfirm`). What leaves a total, and how, is the server's (api/_lib/adjustments.js).
    Nothing here decides who is a candidate or who is on the direct list for a row it drew from the server. Everything a person typed is drawn as TEXT. ES5 on purpose (the
@@ -39,13 +39,6 @@ function woReason_(n){
 }
 function woReasonText_(n){ var r = woReason_(n); return r.sw + ' / ' + r.en; }
 function woReasonsText_(list){ return (list || []).map(woReasonText_).join('; '); }
-/** The direct list's rule for the card's live hint: reason 1 or 2, or three in all. The server's own answer for a saved case is the one that counts. */
-function woDirect_(reasons, rule){
-  var r = rule || (WO.d && WO.d.rule) || { direct: [1, 2], ticks: 3 }, any = false;
-  for (var i = 0; i < reasons.length; i++) if ((r.direct || []).indexOf(reasons[i]) >= 0) any = true;
-  return any || reasons.length >= r.ticks;
-}
-function woKb_(bytes){ return Math.max(1, Math.round((Number(bytes) || 0) / 1024)) + ' KB'; }
 function woSum_(rows, f){ var s = 0; for (var i = 0; i < rows.length; i++) s += Number(rows[i][f]) || 0; return s; }
 
 /** One row of the list, with the words the table and its exports print. A copy: what the server sent is not written to. */
@@ -223,9 +216,11 @@ function woTeamBoard_(shown, d){
 }
 
 /* =====================================================================================
-   THE SECTION OF THE DEFAULTER CARD -- called by openFollowup (public/app.html) for a person who holds the tab, once the card is drawn and never before it: the card is
-   whole without it. It asks the server for this customer (writeoffCase: three small reads) and draws the seven boxes, the comment and the papers, or nothing at all for a
-   customer who is not more than eighteen months past their chronic date and has no case.
+   THE AUDIT'S BLOCK ON THE DEFAULTER CARD -- called by openFollowup (public/app.html) for a person who holds the tab, once the card is drawn and never before it: the card is whole
+   without it. The CHECKLIST itself (the seven boxes, the comment, the papers) is drawn for everybody by public/mod/extra.js under another name (handbook Part 177: the staff are given
+   "extra followup" and nothing more); this block is what only the tab's holders add under it: whether the customer is on the direct list and why, what the admin confirmed and what that
+   leaves out of the teams' totals, and the admin's two buttons. It asks the server for this customer (writeoffCase: three small reads) and draws nothing for a customer who has no
+   checklist yet. When the checklist is saved or a paper changes, extra.js tells this block (window.xfAfterSave_) and it is drawn again from what the server says.
    ===================================================================================== */
 function woCard_(r){
   var host = document.getElementById('woBox');
@@ -240,26 +235,31 @@ function woCard_(r){
     if (h && h.getAttribute('data-ref') === String(r.ref)) h.innerHTML = '<div style="' + WO_NOTE_ + '">Sehemu ya kufuta deni haikupakia. / The write-off section did not load.</div>';
   });
 }
-function woTicksOf_(host){
-  var out = [], boxes = host.querySelectorAll('input.wocb');
-  for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) out.push(Number(boxes[i].getAttribute('data-n')));
-  return out;
+/** The saved ticks in words, from the card's own answer (the list's `WO.d` may not have been loaded: the card can be opened from any screen). */
+function woCardReasons_(d, nums){
+  var list = d.reasons || [], out = [];
+  for (var i = 0; i < (nums || []).length; i++){
+    var rs = null;
+    for (var j = 0; j < list.length; j++) if (list[j].n === nums[i]) rs = list[j];
+    out.push(rs ? nums[i] + ' ' + rs.sw + ' / ' + rs.en : String(nums[i]));
+  }
+  return out.join('; ');
 }
-function woHintText_(ticks, rule){
-  var ru = rule || { direct: [1, 2], ticks: 3 };
-  if (woDirect_(ticks, ru)) return 'Itaingia kwenye orodha ya kufuta moja kwa moja. / This goes on the direct write-off list.';
-  return 'Bado: weka alama ' + (ru.direct || []).join(' au ') + ', au sababu ' + ru.ticks + ' (zilizowekwa ' + ticks.length + '). / Not yet: tick ' + (ru.direct || []).join(' or ') + ', or ' + ru.ticks + ' reasons (ticked ' + ticks.length + ').';
+/** WHERE THE CASE STANDS AGAINST THE DIRECT LIST, from the server's own answer for the SAVED checklist (`row.direct`; the rule's numbers come with the answer): a customer who is not on it yet is told what would put them there. */
+function woHintText_(d){
+  var row = d.row || {}, ru = d.rule || { direct: [1, 2], ticks: 3 };
+  if (row.direct) return 'Yuko kwenye orodha ya kufuta moja kwa moja. / On the direct write-off list.';
+  return 'Bado: sababu ' + (ru.direct || []).join(' au ') + ', au sababu ' + ru.ticks + ' (zilizowekwa ' + (row.reasons || []).length + '). / Not yet: reason ' + (ru.direct || []).join(' or ') + ', or ' + ru.ticks + ' reasons (ticked ' + (row.reasons || []).length + ').';
 }
-/** WHAT THE CARD SAYS ABOUT THE TEAM'S TOTAL, from what the server says the totals can do NOW (`leftOut`): "left out" is only true when the database function is there and answered. With
+/** WHAT THE BLOCK SAYS ABOUT THE TEAM'S TOTAL, from what the server says the totals can do NOW (`leftOut`): "left out" is only true when the database function is there and answered. With
     RUN-ME-095 not run it used to say so anyway (the second reader's finding A5); now it says what is true, with the file's name or "look again". */
 function woLeftSentence_(lo){
   if (lo && lo.on === false) return '<b>⚠ ' + esc(lo.note || '') + '</b>';
   return 'Deni lake limeondolewa kwenye jumla ya timu. / Their arrears are left out of the team\'s total.';
 }
-/** The section's HTML for one answer of writeoffCase: pure, so the page test can read it. */
+/** The block's HTML for one answer of writeoffCase: pure, so the page test can read it. */
 function woSectionHtml_(d){
-  var row = d.row || {}, edit = !!d.canEdit && d.on !== false && !row.confirmed;
-  var have = row.reasons || [];
+  var row = d.row || {};
   var chips = '';
   if (row.confirmed) chips += '<span class="chip ok">IMETHIBITISHWA / CONFIRMED</span> ';
   if (row.direct) chips += '<span class="chip bad">ORODHA YA MOJA KWA MOJA / DIRECT LIST</span> ';
@@ -268,6 +268,8 @@ function woSectionHtml_(d){
   var head = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Kufuta deni / Write-off</b> ' + chips + '</div>'
     + '<div style="margin:4px 0 8px;'+WO_NOTE_+'">Chronic ' + esc(row.chronic_date || '—') + (row.months != null ? ' · miezi / months ' + esc(row.months) : '') + ' · deni / arrears TZS ' + money(row.arrears) + '</div>';
   if (d.on === false) return head + '<div class="note">⚠ ' + esc(d.note || '') + '</div>';
+  var reasons = '<div style="margin:6px 0;' + WO_NOTE_ + '">Sababu zilizowekwa / Reasons ticked: ' + (woCardReasons_(d, row.reasons) ? esc(woCardReasons_(d, row.reasons)) : '—') + '</div>'
+    + '<div id="woHint" style="margin:6px 0;' + WO_NOTE_ + (row.direct ? ';font-weight:700;color:var(--bad)' : '') + '">' + esc(woHintText_(d)) + '</div>';
   /* WHAT THE ADMIN CONFIRMED, in words, and the admin's two buttons (the server decides who may: `canConfirm`; a person who may not is told who does). */
   var conf = '';
   if (row.confirmed){
@@ -289,73 +291,34 @@ function woSectionHtml_(d){
   } else if (!row.confirmed && row.direct){
     ctl = '<div style="' + WO_NOTE_ + '">Msimamizi (admin) ndiye anayethibitisha kufuta deni. / The admin confirms a write-off.</div>';
   }
-  var boxes = (d.reasons || []).map(function(rs){
-    return '<label class="wolbl" style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:13px">'
-      + '<input type="checkbox" class="wocb" data-n="' + rs.n + '"' + (have.indexOf(rs.n) >= 0 ? ' checked' : '') + (edit ? '' : ' disabled') + '> '
-      + '<span><b>' + rs.n + '</b> · ' + esc(rs.sw) + ' / ' + esc(rs.en) + '</span></label>';
-  }).join('');
-  var files = woFilesHtml_(d.files, edit);
-  var lim = d.limits || { files: 5, bytes: 600 * 1024 };
-  return head + conf + boxes
-    + '<div id="woHint" style="margin:6px 0;' + WO_NOTE_ + (woDirect_(have, d.rule) ? ';font-weight:700;color:var(--bad)' : '') + '">' + esc(woHintText_(have, d.rule)) + '</div>'
-    + '<div class="fld"><label>Maoni ya kufuta deni / Write-off comment</label><textarea id="woComment" rows="3" maxlength="' + esc((d.limits && d.limits.comment) || 4000) + '"' + (edit ? '' : ' disabled') + '>' + esc(row.comment || '') + '</textarea></div>'
-    + (edit ? '<button class="btn w" type="button" id="woSave">Hifadhi kufuta deni / Save write-off</button>' : '')
-    + (ctl ? '<div style="margin-top:8px">' + ctl + '</div>' : '')
-    + '<div style="margin-top:10px"><b style="font-size:12.5px">Viambatisho / Papers</b><div id="woFiles">' + files + '</div>'
-    + (edit ? '<div style="' + WO_NOTE_ + '">Hadi faili ' + esc(lim.files) + ', ' + Math.round(lim.bytes / 1024) + ' KB kila moja (picha hupunguzwa zenyewe) / up to ' + esc(lim.files) + ' files, ' + Math.round(lim.bytes / 1024)
-      + ' KB each (photos are shrunk for you)</div><input type="file" id="woFile" accept="image/jpeg,image/png,application/pdf,image/*">' : '')
-    + '</div>'
-    + (row.marked_by ? '<div style="margin-top:8px;' + WO_NOTE_ + '">Aliyeweka / Marked by ' + esc(row.marked_by) + (row.marked_at ? ' · ' + esc(String(row.marked_at).slice(0, 10)) : '')
-      + (row.updated_by && row.updated_at ? ' · mwisho / last ' + esc(row.updated_by) + ' ' + esc(String(row.updated_at).slice(0, 10)) : '') + '</div>' : '');
+  return head + reasons + conf + (ctl ? '<div style="margin-top:8px">' + ctl + '</div>' : '');
 }
 function woDraw_(host, d){
   WO.card = d;
-  if (!d || (!d.case && !d.candidate && d.on !== false) || (d.on === false && !d.candidate)){ host.innerHTML = ''; return; }
+  /* Nothing for a customer with no checklist yet (the people who work the customer start it); and for a book where the table is not there, the note, for a customer who would have one. */
+  if (!d || (d.on !== false && !d.case) || (d.on === false && !d.candidate)){ host.innerHTML = ''; return; }
   host.innerHTML = '<div class="card" id="woSec" style="padding:12px;margin:10px 0;border-left:3px solid var(--bad)">' + woSectionHtml_(d) + '</div>';
   woWire_(host, d);
 }
 function woWire_(host, d){
-  var ref = d.ref, boxes = host.querySelectorAll('input.wocb'), i;
-  var hint = function(){
-    var h = document.getElementById('woHint'); if (!h) return;
-    var t = woTicksOf_(host), on = woDirect_(t, d.rule);
-    h.textContent = woHintText_(t, d.rule);
-    if (h.style){ h.style.fontWeight = on ? '700' : ''; h.style.color = on ? 'var(--bad)' : ''; }       // the line a person acts on is the one that stands out
-  };
-  for (i = 0; i < boxes.length; i++) boxes[i].onchange = hint;
-  var save = document.getElementById('woSave');
-  if (save) save.onclick = function(){ woSave_(host, ref); };
   var cf = document.getElementById('woConfirm'), uc = document.getElementById('woUnconfirm');
   if (cf) cf.onclick = function(){ return woConfirm_(host, d); };
   if (uc) uc.onclick = function(){ return woUnconfirm_(host, d); };
-  var file = document.getElementById('woFile');
-  if (file) file.onchange = function(){ if (file.files && file.files[0]) woAdd_(host, d, file.files[0]); file.value = ''; };
-  var opens = host.querySelectorAll('[data-wo-open]'), drops = host.querySelectorAll('[data-wo-drop]');
-  for (i = 0; i < opens.length; i++) opens[i].onclick = (function(id){ return function(){ woOpenFile_(id); }; })(opens[i].getAttribute('data-wo-open'));
-  for (i = 0; i < drops.length; i++) drops[i].onclick = (function(id){ return function(){ woDropFile_(host, ref, id); }; })(drops[i].getAttribute('data-wo-drop'));
 }
-/** SAVE the ticks and the comment as they stand on the card; the card is drawn again from what the server answers. */
-function woSave_(host, ref){
-  var btn = document.getElementById('woSave'), box = document.getElementById('woComment');
-  if (btn){ btn.disabled = true; btn.textContent = 'Inahifadhi… / Saving…'; }
-  return srv('writeoffSave', { ref: ref, reasons: woTicksOf_(host), comment: box ? box.value : '' }).then(function(out){
-    toast('Imehifadhiwa. / Saved.');
-    woDraw_(host, out);
-    if (typeof S !== 'undefined' && S.view === 'writeoff') render();            // the list behind the card follows
-    return out;
-  }).catch(function(e){
-    if (btn){ btn.disabled = false; btn.textContent = 'Hifadhi kufuta deni / Save write-off'; }
-    toast(String(e && e.message || e), true);
-  });
-}
+/** The checklist above the block follows the block: a confirmation locks it and taking the confirmation back opens it (extra.js draws it; this block only asks). */
+function woChecklistAgain_(ref){ if (typeof xfCard_ === 'function') xfCard_({ ref: ref }); }
+/** What extra.js tells this block when the checklist was saved, a paper added or a paper taken off: the block is drawn again from what the server says, and the list behind it follows. */
+window.xfAfterSave_ = function(ref){
+  if (document.getElementById('woBox')) woCard_({ ref: ref });
+  if (typeof S !== 'undefined' && S.view === 'writeoff') render();
+};
 
 /** CONFIRM (the admin's): asks first, says what leaves the team's total, and draws the card again from what the server answers. */
 function woConfirm_(host, d){
   var row = d.row || {}, note = document.getElementById('woConfNote'), btn = document.getElementById('woConfirm');
-  /* Confirm acts on the case as it was SAVED; a tick or a comment not saved yet would be thrown away when the card is drawn again and the case locked (the second reader's finding c-int-7). */
-  var box = document.getElementById('woComment'), live = woTicksOf_(host).sort().join(','), saved = (row.reasons || []).slice().sort().join(',');
-  if (live !== saved || (box && String(box.value) !== String(row.comment || ''))){
-    toast('Hifadhi mabadiliko kwanza (Hifadhi kufuta deni), kisha thibitisha. / Save your changes first (Save write-off), then confirm: unsaved ticks or comment would be lost.', true);
+  /* Confirm acts on the case as it was SAVED; a tick or a comment not saved yet on the checklist would be thrown away when the card is drawn again and the case locked (the second reader's finding c-int-7). */
+  if (typeof xfUnsaved_ === 'function' && xfUnsaved_()){
+    toast('Hifadhi mabadiliko ya orodha kwanza (Hifadhi), kisha thibitisha. / Save the checklist changes first (Save), then confirm: unsaved ticks or comment would be lost.', true);
     return Promise.resolve();
   }
   var lo = d.leftOut;
@@ -371,6 +334,7 @@ function woConfirm_(host, d){
       : 'Imethibitishwa, lakini jumla hazijabadilika: endesha db/RUN-ME-095. / Confirmed, but no total has changed: run db/RUN-ME-095.', true);
     else toast('Imethibitishwa. / Confirmed.');
     woDraw_(host, out);
+    woChecklistAgain_(d.ref);
     if (typeof S !== 'undefined' && S.view === 'writeoff') render();
     return out;
   }).catch(function(e){
@@ -386,121 +350,11 @@ function woUnconfirm_(host, d){
   return srv('writeoffUnconfirm', { ref: d.ref }).then(function(out){
     toast('Uthibitisho umebatilishwa. / Confirmation taken back.');
     woDraw_(host, out);
+    woChecklistAgain_(d.ref);
     if (typeof S !== 'undefined' && S.view === 'writeoff') render();
     return out;
   }).catch(function(e){
     if (btn) btn.disabled = false;
     toast(String(e && e.message || e), true);
   });
-}
-
-/* THE PAPERS. A photo is shrunk in the browser to a JPEG that fits the server's limit (the server decides by the bytes, never by the name); a PDF goes as it is and is
-   refused here, in words, when it is over the limit. */
-function woDataBytes_(u){
-  var i = String(u || '').indexOf(',');
-  if (i < 0) return 0;
-  var b = u.slice(i + 1), pad = b.slice(-2) === '==' ? 2 : b.slice(-1) === '=' ? 1 : 0;
-  return Math.floor(b.length * 3 / 4) - pad;
-}
-function woShrink_(file, maxBytes){
-  return new Promise(function(res, rej){
-    var fr = new FileReader();
-    fr.onerror = function(){ rej(new Error('Picha haikusomeka. / Could not read the photo.')); };
-    fr.onload = function(){
-      var img = new Image();
-      img.onerror = function(){ rej(new Error('Faili si picha. / That file is not a photo.')); };
-      img.onload = function(){
-        try {
-          var steps = [[1600, 0.8], [1600, 0.65], [1280, 0.6], [1024, 0.55], [800, 0.5], [640, 0.45]];
-          var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-          if (!w || !h) throw new Error('Faili si picha. / That file is not a photo.');
-          for (var i = 0; i < steps.length; i++){
-            var sc = Math.min(1, steps[i][0] / Math.max(w, h)), c = document.createElement('canvas');
-            c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc));
-            var ctx = c.getContext('2d');
-            if (!ctx) throw new Error('Simu haina kumbukumbu ya kutosha kupunguza picha hii. / Not enough memory to shrink this photo.');
-            ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);      // a transparent PNG must not turn black as a JPEG
-            ctx.drawImage(img, 0, 0, c.width, c.height);
-            var u = c.toDataURL('image/jpeg', steps[i][1]);
-            if (woDataBytes_(u) <= maxBytes){ res(u); return; }
-          }
-          rej(new Error('Picha ni kubwa mno hata baada ya kupunguzwa. / The photo is too big even after shrinking.'));
-        } catch (e) { rej(e); }
-      };
-      img.src = fr.result;
-    };
-    fr.readAsDataURL(file);
-  });
-}
-function woPrepare_(file, maxBytes){
-  var type = String(file.type || '').toLowerCase(), name = String(file.name || '');
-  if (type === 'application/pdf' || /\.pdf$/i.test(name)){
-    if (file.size > maxBytes) return Promise.reject(new Error('PDF ni kubwa mno (zaidi ya ' + Math.round(maxBytes / 1024) + ' KB). Ipunguze au ipige picha. / The PDF is too big (over ' + Math.round(maxBytes / 1024) + ' KB): make it smaller or photograph it.'));
-    return new Promise(function(res, rej){
-      var fr = new FileReader();
-      fr.onerror = function(){ rej(new Error('Faili halikusomeka. / Could not read the file.')); };
-      fr.onload = function(){ res({ name: name, mime: 'application/pdf', data: String(fr.result).replace(/^data:[^;,]*;base64,/, 'data:application/pdf;base64,') }); };
-      fr.readAsDataURL(file);
-    });
-  }
-  if (type.indexOf('image/') !== 0 && !/\.(jpe?g|png|webp|heic)$/i.test(name)) return Promise.reject(new Error('Aina ya faili hairuhusiwi: picha au PDF tu. / That kind of file is not allowed: a photo or a PDF only.'));
-  return woShrink_(file, maxBytes).then(function(u){ return { name: (name.replace(/\.[^.]*$/, '') || 'picha') + '.jpg', mime: 'image/jpeg', data: u }; });
-}
-function woFilesHtml_(files, edit){
-  return (files || []).map(function(f){
-    return '<div class="wofile" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0;font-size:12.5px">'
-      + '<span style="flex:1;min-width:140px;word-break:break-all">' + esc(f.name) + ' <span class="mut">· ' + woKb_(f.bytes) + (f.uploaded_by ? ' · ' + esc(f.uploaded_by) : '') + '</span></span>'
-      + '<button type="button" class="btn sm ghost" data-wo-open="' + esc(f.id) + '">Fungua / Open</button>'
-      + (edit ? '<button type="button" class="btn sm ghost" data-wo-drop="' + esc(f.id) + '">Ondoa / Remove</button>' : '') + '</div>';
-  }).join('') || '<div style="' + WO_NOTE_ + '">Hakuna faili bado. / No papers yet.</div>';
-}
-function woShowFiles_(host, d, files){
-  var el = document.getElementById('woFiles');
-  if (!el) return;
-  d.files = files;
-  el.innerHTML = woFilesHtml_(files, !!d.canEdit);
-  woWire_(host, d);
-}
-/** ADD A PAPER. The case must exist first: a card with no case yet is saved as it stands, then the paper goes on. */
-function woAdd_(host, d, file){
-  var max = (d.limits && d.limits.bytes) || 600 * 1024, ref = d.ref;
-  var note = document.getElementById('woFile');
-  if (note) note.disabled = true;
-  return woPrepare_(file, max).then(function(p){
-    var first = d.case ? Promise.resolve(null)
-      : srv('writeoffSave', { ref: ref, reasons: woTicksOf_(host), comment: (document.getElementById('woComment') || {}).value || '' });
-    return first.then(function(saved){
-      if (saved){ woDraw_(host, saved); d = saved; }
-      return srv('writeoffFileAdd', { ref: ref, name: p.name, mime: p.mime, data: p.data });
-    });
-  }).then(function(out){
-    toast('Faili limeongezwa. / File added.');
-    woShowFiles_(host, WO.card || d, out.files);
-    if (typeof S !== 'undefined' && S.view === 'writeoff') render();
-  }).catch(function(e){
-    toast(String(e && e.message || e), true);
-  }).then(function(){ var f = document.getElementById('woFile'); if (f) f.disabled = false; });
-}
-/** OPEN A PAPER: asked only now, never with the list. It opens in a new tab; if the browser blocks that, it is downloaded. */
-function woOpenFile_(id){
-  return srv('writeoffFile', { id: id }).then(function(f){
-    var bin = atob(f.data), u8 = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([u8], { type: f.mime }));
-    var w = window.open(url, '_blank');
-    if (!w){
-      var a = document.createElement('a');
-      a.href = url; a.download = f.name; a.rel = 'noopener';
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    }
-    setTimeout(function(){ URL.revokeObjectURL(url); }, 5 * 60 * 1000);
-  }).catch(function(e){ toast(String(e && e.message || e), true); });
-}
-function woDropFile_(host, ref, id){
-  if (!confirm('Ondoa faili hili? / Remove this file?')) return Promise.resolve();
-  return srv('writeoffFileRemove', { id: id }).then(function(out){
-    toast('Faili limeondolewa. / File removed.');
-    woShowFiles_(host, WO.card || { ref: ref, canEdit: true }, out.files);
-    if (typeof S !== 'undefined' && S.view === 'writeoff') render();
-  }).catch(function(e){ toast(String(e && e.message || e), true); });
 }

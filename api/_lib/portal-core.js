@@ -8627,6 +8627,16 @@ async function writeoffSave(db, user, a, nowMs) { const M = await import('./writ
 async function writeoffFileAdd(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.writeoffFileAdd(db, user, a || {}, nowMs); }
 async function writeoffFile(db, user, a) { const M = await import('./writeoff.js'); return M.writeoffFile(db, user, a || {}); }
 async function writeoffFileRemove(db, user, a) { const M = await import('./writeoff.js'); return M.writeoffFileRemove(db, user, a || {}); }
+/* THE STAFF'S SIDE OF THE SAME CHECKLIST (handbook Part 177) -- "Brother staff must not know of write off or kufuta deni. They just know it's extra followup of those customers. It's just the
+   audit committee with access to the nav so as to supervise what's going on .. and that's why we never omit those customers from defaulters lists so that staff deal with them forever
+   bro" (the owner, 30 Nov 2026). The card's own functions, like `comments` and `addComment` beside them, are NOT behind a tab: whoever opens the defaulter card for a customer of their
+   teams may tick the checklist, comment and attach a paper (the scope is applied at the database, a view-only code is refused by AUDITED). They answer in the staff's words and shape
+   only (writeoff.js, staffOf_): nothing of a write-off, a direct list, a confirmation or a total. The audit's six functions above stay behind the tab. */
+async function extraCase(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.extraCase(db, user, a || {}, nowMs); }
+async function extraSave(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.extraSave(db, user, a || {}, nowMs); }
+async function extraFileAdd(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.extraFileAdd(db, user, a || {}, nowMs); }
+async function extraFile(db, user, a) { const M = await import('./writeoff.js'); return M.extraFile(db, user, a || {}); }
+async function extraFileRemove(db, user, a) { const M = await import('./writeoff.js'); return M.extraFileRemove(db, user, a || {}); }
 /* CONFIRMING A WRITE-OFF IS THE ADMIN'S, AND ONLY THE ADMIN'S (the tab `settings`, the way the Settings screen is gated; a view-only code is stopped before it by AUDITED):
    what a person ticks is a proposal; this is what takes the customer's arrears out of the team's total (adjustments.js, db/RUN-ME-095). */
 async function writeoffConfirm(db, user, a, nowMs) { requireAdmin(user); const M = await import('./writeoff.js'); return M.writeoffConfirm(db, user, a || {}, nowMs); }
@@ -11371,6 +11381,7 @@ const FN = {
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
+  extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -11861,6 +11872,39 @@ function tabGate_(user, fn) {
    Expected Defaulters, the Promise to Pay, the Defaulter Assignment, a leader's Exp.Def card (its customers and each day tab's) and the Legal tab's pick list for a
    new notice. The Expected sheets, complaints, restructures, the follow-up log and Find customer are not lists of defaulters and carry no mark: one line each if the owner
    says otherwise. Each entry is given the answer and a function that marks one list of rows, and returns the answer with its lists marked. */
+/* WHAT WAS LEFT OUT OF A TOTAL IS SAID TO THE AUDIT AND TO NOBODY ELSE -- "staff must not know of write off ... It's just the audit committee with access to the nav" (the owner, 30 Nov 2026).
+   The small print ("excl. TZS ... written off") and the fields behind it ride in the answers of the screens that draw the arrears stock; those answers are KEPT and handed to everybody
+   on the same teams (answer-cache.js: the key is the teams and the day, never the tabs), so what a person without the tab must not be told is taken out HERE, at the one door, from a
+   COPY made only where a field is found (the kept answer is never touched: the next person, the audit, is handed it whole). A person is the audit when they hold the Write-off tab:
+   the admin, a view-only supervisor's code (it reads every screen) and a role it is ticked for -- the very people the tab's own gate lets in. The figures themselves are
+   already without the customers (that is the order); only the words about it go. A test runs the real screens as staff with a confirmation on the book and reads each answer for these keys. */
+export const LEFT_OUT_KEYS = Object.freeze(['writtenOff', 'writtenOffN', 'defaulterWrittenOff', 'defaulterWrittenOffN', 'wo_amt', 'wo_n']);
+/* EXACTLY THE SCREENS THAT CARRY THE KEYS (a test runs every registered function as the admin on a book with a confirmation and fails on a carrier that is not listed here, and on a
+   listed screen that carries nothing: a list that is longer than it must be walks every answer of that screen for nothing). */
+export const LEFT_OUT_SCREENS = new Set(['dashboard', 'dashboardFull', 'weekly', 'leaderReports', 'teamProgress']);
+export const holdsWriteoff_ = user => !user || K(user.role) === 'ADMIN' || !!user.readOnly || (user.tabs || []).includes('writeoff');
+function dropKeys_(v, keys) {
+  if (Array.isArray(v)) {
+    let out = null;
+    for (let i = 0; i < v.length; i++) { const x = v[i], y = x && typeof x === 'object' ? dropKeys_(x, keys) : x; if (y !== x) { if (!out) out = v.slice(); out[i] = y; } }
+    return out || v;
+  }
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) {
+    let out = null;
+    for (const k of Object.keys(v)) {
+      if (keys.has(k)) { if (!out) out = { ...v }; delete out[k]; continue; }
+      const x = v[k], y = x && typeof x === 'object' ? dropKeys_(x, keys) : x;
+      if (y !== x) { if (!out) out = { ...v }; out[k] = y; }
+    }
+    return out || v;
+  }
+  return v;
+}
+const LEFT_OUT_SET = new Set(LEFT_OUT_KEYS);
+export function scrubLeftOut_(fn, user, out) {
+  if (!LEFT_OUT_SCREENS.has(fn) || holdsWriteoff_(user)) return out;
+  return dropKeys_(out, LEFT_OUT_SET);
+}
 const NOTICE_MARKED = {
   followup:           (o, m) => ({ ...o, rows: m(o.rows) }),
   expectedDefaulters: (o, m) => ({ ...o, rows: m(o.rows) }),
@@ -11904,7 +11948,7 @@ export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
      see api/_lib/audit.js for why only the writes are recorded, and why the arguments are
      reduced to a few identifying fields rather than stored whole. */
   const dnAsk = NOTICE_MARKED[fn] ? noticeRefsAsk(db, nowMs) : null;       // the demand-notice mark (Part 173): started beside the screen's own reads
-  const run = async () => withNoticeMarks_(db, fn, await audited(db, u, fn, args || {}, () => h(db, u, args || {}, nowMs)), dnAsk, nowMs);
+  const run = async () => scrubLeftOut_(fn, user, await withNoticeMarks_(db, fn, await audited(db, u, fn, args || {}, () => h(db, u, args || {}, nowMs)), dnAsk, nowMs));
   if (!HOLDER_FNS.has(fn) || !(u && (u.tabs || []).includes('settings'))) return run();
   /* WHO HOLDS WHAT IS RECORDED AROUND EVERY SAVE THAT CAN CHANGE IT -- and only changes are
      written (see holders.js). Before: so the holder this save is about to replace is on the record,

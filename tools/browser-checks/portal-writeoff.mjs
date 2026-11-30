@@ -9,14 +9,15 @@
      1. the tab is in the sidebar for an admin and for a role it is ticked for, and for nobody else;
      2. the list is the customers whose chronic date is more than 18 months old (not the recent one, not the one exactly on the line), oldest first, with the cards counting them (seven since Part 176: the Confirmed card);
      3. a card is a filter (the direct list card shows the customers on it and nobody else), the team pick narrows, a search keeps the handlers (the cards still tap after it);
-     4. a tap on a row opens the NORMAL defaulter card with the write-off section: seven boxes in the owner's order, the comment, no papers;
-     5. ticking is live (the hint says "not yet" at two reasons and "direct list" at a death or at three), a save writes the case and the list behind follows (the customer moves
-        to the direct list card), the card is drawn again from the server;
-     6. a paper: a photo is shrunk in the browser to a JPEG under the limit, a PDF goes as it is, a paper is opened (a new tab) and taken off, and the list says how many;
-     7. the section is also on the card opened from the Defaulters Followup tab, for a candidate, and NOT on an ordinary customer's (one read, a card that stays as it was);
-     8. a person without the tab is asked nothing (no write-off read) and sees no section; a view-only code sees the boxes switched off and no Save;
+     4. a tap on a row opens the NORMAL defaulter card with the CHECKLIST (handbook Part 177: "Ufuatiliaji wa ziada / Extra followup", drawn for EVERYBODY who opens a card, public/mod/extra.js): seven
+        boxes in the owner's order, the comment, no papers, a line that says to keep following the customer up; the audit's own block (public/mod/writeoff.js) is NOT on a card nobody has ticked for;
+     5. ticking saves from the checklist and the audit's block appears under it from the server's answer (not on the direct list yet at two reasons, on it at a death or three), the list behind follows;
+     6. a paper (the checklist's): a photo is shrunk in the browser to a JPEG under the limit, a PDF goes as it is, a paper is opened (a new tab) and taken off, and the list says how many;
+     7. the checklist is also on the card opened from the Defaulters Followup tab, for an old customer, and NOT on an ordinary customer's (a card that stays as it was);
+     8. a person without the tab has the checklist and can tick and save it, is asked nothing of the audit's functions, never fetches the audit's module and reads not one word of the write-off;
+        a view-only code sees the boxes switched off and no Save;
      9. the direct list is a report of its own with Excel, the analysis by reason and by team under it adds up;
-    10. before db/RUN-ME-094 the tab says so and names the file, the card says so on a candidate and ticking is not offered;
+    10. before db/RUN-ME-094 the tab says so and names the file, the audit's block says so on a candidate, and a person without the tab is told nothing at all;
     11. everything a person typed is text: a comment with markup runs nothing;
     12. no page error in any world.
 
@@ -40,6 +41,7 @@ const SHOTS = process.env.SHOTS || '';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
 const { portalApi } = await import(path.join(ROOT, 'api/_lib/portal-core.js'));
 const W = await import(path.join(ROOT, 'api/_lib/writeoff.js'));
+const { findWords, STAFF_WORDS } = await import(path.join(ROOT, 'test/staff-words.mjs'));
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 const MOD_DIR = path.join(ROOT, 'public/mod');
 
@@ -81,8 +83,8 @@ const GMO = { code: 'G1', name: 'JUMA G', role: 'GMO', teams: ['KONGOWE'], tabs:
 const NOTAB = { code: 'N1', name: 'NO TAB', role: 'GMO', teams: ['KONGOWE'], tabs: ['followup'] };
 const AUDITOR = { code: 'AU1', name: 'AN AUDITOR', role: 'AUDITOR', readOnly: true, teams: null, tabs: ['settings', 'writeoff', 'followup'] };
 let db = fakeDb(tables()), USER = ADMIN;
-const REAL = new Set(['writeoffList', 'writeoffCase', 'writeoffSave', 'writeoffFileAdd', 'writeoffFile', 'writeoffFileRemove', 'followup']);
-const asked = [];
+const REAL = new Set(['writeoffList', 'writeoffCase', 'writeoffSave', 'writeoffFileAdd', 'writeoffFile', 'writeoffFileRemove', 'extraCase', 'extraSave', 'extraFileAdd', 'extraFile', 'extraFileRemove', 'followup']);
+const asked = [], fetched = [];
 const warn = console.warn; console.warn = () => {};
 
 const srv = http.createServer((req, res) => {
@@ -123,7 +125,9 @@ async function open(world, user, view = 'writeoff') {
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('console: ' + m.text()); });
   page.on('dialog', d => d.accept());
+  page.on('request', r => fetched.push(r.url()));
   page.setDefaultTimeout(8000);
+  fetched.length = 0;
   await page.goto(base + '/');
   await page.evaluate(m => { S.code = 'ADM'; start(m); }, { name: user.name, role: user.role, teams: user.teams, teamCount: null, tabs: user.tabs, can: { dashboard: true, upload: false, admin: user.tabs.includes('settings') }, ui: UI });
   await page.waitForTimeout(300);
@@ -140,11 +144,18 @@ const kpisOf = pg => pg.evaluate(() => [...document.querySelectorAll('#view .kpi
 const refOf = c => String(c).replace(/d$/, '');             // a REF that has a demand notice wears a circled d after it: its text is "1001d"
 const refsOf = async pg => (await rowsOf(pg)).map(r => refOf(r[0]));
 const tap = async (pg, val) => { await pg.click('#view .kpis .kpi[data-val="' + val + '"]'); await pg.waitForTimeout(500); };
-const cardOpen = async (pg, ref) => { await pg.evaluate(r => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.children[1].textContent.trim().indexOf(r) === 0); tr.click(); }, ref); await pg.waitForSelector('#drawer .facts'); await pg.waitForTimeout(600); };
-const secOf = pg => pg.evaluate(() => { const s = document.getElementById('woSec'); return s ? { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), boxes: [...s.querySelectorAll('input.wocb')].map(b => [b.getAttribute('data-n'), b.checked, b.disabled]), comment: (document.getElementById('woComment') || {}).value, save: !!document.getElementById('woSave'),
-  hint: ((document.getElementById('woHint') || {}).textContent || '').trim(), files: [...s.querySelectorAll('.wofile')].map(f => (f.textContent || '').replace(/\s+/g, ' ').trim()) } : null; });
-const tick = async (pg, ns) => { await pg.evaluate(ns => { document.querySelectorAll('#woSec input.wocb').forEach(b => { b.checked = ns.indexOf(Number(b.getAttribute('data-n'))) >= 0; b.dispatchEvent(new Event('change')); }); }, ns); await pg.waitForTimeout(100); };
+const cardOpen = async (pg, ref) => { await pg.evaluate(r => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.children[1].textContent.trim().indexOf(r) === 0); tr.click(); }, ref); await pg.waitForSelector('#drawer .facts'); await pg.waitForTimeout(700); };
+/* THE CARD HAS TWO BLOCKS (handbook Part 177): the CHECKLIST (#xfSec: the boxes, the comment, the papers: drawn for EVERYBODY who opens the card, in the staff's words) and the AUDIT'S BLOCK (#woSec: where the
+   case stands against the direct list and the admin's confirmation: drawn for a holder of the tab only). secOf reads the first, auditOf the second; null when a block is not on the card. */
+const secOf = pg => pg.evaluate(() => { const s = document.getElementById('xfSec'); return s ? { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), boxes: [...s.querySelectorAll('input.xfcb')].map(b => [b.getAttribute('data-n'), b.checked, b.disabled]), comment: (document.getElementById('xfComment') || {}).value, save: !!document.getElementById('xfSave'),
+  files: [...s.querySelectorAll('.xffile')].map(f => (f.textContent || '').replace(/\s+/g, ' ').trim()) } : null; });
+const auditOf = pg => pg.evaluate(() => { const s = document.getElementById('woSec'); return s ? { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), hint: ((document.getElementById('woHint') || {}).textContent || '').trim() } : null; });
+const tick = async (pg, ns) => { await pg.evaluate(ns => { document.querySelectorAll('#xfSec input.xfcb').forEach(b => { b.checked = ns.indexOf(Number(b.getAttribute('data-n'))) >= 0; b.dispatchEvent(new Event('change')); }); }, ns); await pg.waitForTimeout(100); };
+const saveAs = async (pg, ns, comment) => { await tick(pg, ns); if (comment != null) await pg.fill('#xfComment', comment); await pg.click('#xfSave'); await pg.waitForTimeout(900); };
 const writeoffReads = () => asked.filter(a => /^writeoff/.test(a[0])).map(a => a[0]);
+const extraReads = () => asked.filter(a => /^extra/.test(a[0])).map(a => a[0]);
+const readsOf = () => asked.filter(a => /^(writeoff|extra)/.test(a[0])).map(a => a[0]).sort();
+
 
 try {
 // ---- 1 the tab is in the sidebar for an admin and for a role it is ticked for, and for nobody else
@@ -196,35 +207,36 @@ await tap(page, 'direct');
 check('3 and after the search the cards still tap (the handlers survived the repaint): the direct list again', JSON.stringify(await refsOf(page)) === JSON.stringify(['1007', '1003']), JSON.stringify(await refsOf(page)));
 await page.close();
 
-// ---- 4 and 5 the card, ticking, saving
+// ---- 4 and 5 the card, the checklist, ticking, saving, and the audit's block under it
 let w = fakeDb(tables());
 page = await open(w, ADMIN);
 await cardOpen(page, '1001');
 let sec = await secOf(page);
-check('4 a tap on a row opens the NORMAL defaulter card (the facts, the history, the follow-up form) with the write-off section above the history', await page.evaluate(() => !!document.querySelector('#drawer .facts') && !!document.getElementById('hist') && !!document.getElementById('fuStatus') && document.getElementById('woBox').compareDocumentPosition(document.getElementById('hist')) & 4));
-check('4 the section has the seven boxes in the owner\'s order, all empty, an empty comment, no papers, and the hint says not yet', !!sec && sec.boxes.length === 7 && sec.boxes.map(b => b[0]).join('') === '1234567' && sec.boxes.every(b => !b[1] && !b[2]) && sec.comment === '' && sec.save && /Bado/.test(sec.hint) && /Hakuna faili/.test(sec.text), JSON.stringify(sec));
+check('4 a tap on a row opens the NORMAL defaulter card (the facts, the history, the follow-up form) with the checklist above the history', await page.evaluate(() => !!document.querySelector('#drawer .facts') && !!document.getElementById('hist') && !!document.getElementById('fuStatus') && !!document.getElementById('xfSec') && document.getElementById('xfBox').compareDocumentPosition(document.getElementById('hist')) & 4));
+check('4 the checklist is called "Ufuatiliaji wa ziada / Extra followup" and has the seven boxes in the owner\'s order, all empty, an empty comment, no papers', !!sec && /Ufuatiliaji wa ziada \/ Extra followup/.test(sec.text) && sec.boxes.length === 7 && sec.boxes.map(b => b[0]).join('') === '1234567' && sec.boxes.every(b => !b[1] && !b[2]) && sec.comment === '' && sec.save && /Hakuna faili/.test(sec.text), JSON.stringify(sec));
 check('4 the words are the owner\'s: KIFO, ULEMAVU, AMEPELEKEWA BROKER, ANA KESI MAHAKAMANI, AMEFILISIKA, HAJULIKANI ALIPO', !!sec && ['Kifo', 'Ulemavu', 'Amepelekewa broker', 'Ana kesi mahakamani', 'Amefilisika', 'Hajulikani alipo'].every(t => sec.text.includes(t)), sec && sec.text.slice(0, 200));
-check('4 the card asked the server for the section once, after it was drawn', JSON.stringify(writeoffReads()) === '["writeoffList","writeoffCase"]', JSON.stringify(writeoffReads()));
-if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'writeoff-card.png') });
-await tick(page, [3, 4]);
-check('5 two reasons: the hint says it is not on the direct list yet', /Bado/.test((await secOf(page)).hint), (await secOf(page)).hint);
-await tick(page, [3, 4, 6]);
-check('5 three reasons: the hint says it goes on the direct list', /Itaingia kwenye orodha ya kufuta moja kwa moja/.test((await secOf(page)).hint), (await secOf(page)).hint);
-await tick(page, [2]);
-check('5 a disability alone: the same', /Itaingia kwenye orodha/.test((await secOf(page)).hint));
-await page.fill('#woComment', 'Ana ulemavu wa kudumu; barua ya daktari imeletwa.');
-await page.click('#woSave');
-await page.waitForTimeout(800);
-sec = await secOf(page);
+check('4 it tells the person to keep following the customer up as usual', !!sec && /endelea kumfuatilia kama kawaida/.test(sec.text) && /keep following them up as usual/.test(sec.text));
+check('4 nothing of the audit is on a customer nobody has ticked for: no audit block', (await auditOf(page)) === null);
+check('4 the card asked the server for the checklist once and, for the admin, for the audit\'s block once, after it was drawn', JSON.stringify(readsOf()) === '["extraCase","writeoffCase","writeoffList"]', JSON.stringify(readsOf()));
+if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'extra-card.png') });
+await saveAs(page, [3, 4], '');
+let aud = await auditOf(page);
+check('5 two reasons saved: the audit\'s block appears under the checklist and says it is not on the direct list yet', !!aud && /Bado/.test(aud.hint) && !/ORODHA YA MOJA KWA MOJA/.test(aud.text), JSON.stringify(aud));
+await saveAs(page, [3, 4, 6], '');
+aud = await auditOf(page);
+check('5 three reasons saved: the audit\'s block says it is on the direct list', !!aud && /Yuko kwenye orodha ya kufuta moja kwa moja/.test(aud.hint) && /ORODHA YA MOJA KWA MOJA/.test(aud.text), JSON.stringify(aud));
+await saveAs(page, [2], 'Ana ulemavu wa kudumu; barua ya daktari imeletwa.');
+sec = await secOf(page); aud = await auditOf(page);
 check('5 the save wrote the case: the reason, the comment, who and the customer\'s figures', (() => { const c = w._dump('writeoff_cases').find(x => x.ref === '1001'); return !!c && JSON.stringify(c.reasons) === '[2]' && c.comment === 'Ana ulemavu wa kudumu; barua ya daktari imeletwa.' && c.marked_by === 'THE ADMIN' && c.arrears === 90000 && c.team === 'KONGOWE'; })(), JSON.stringify(w._dump('writeoff_cases').find(x => x.ref === '1001')));
-check('5 the card is drawn again from the server: box 2 ticked, the chip says DIRECT LIST', !!sec && sec.boxes.find(b => b[0] === '2')[1] === true && /ORODHA YA MOJA KWA MOJA/.test(sec.text), JSON.stringify(sec && sec.boxes));
+check('5 the checklist is drawn again from the server: box 2 ticked, Save still there, no word of a list or a rule in it', !!sec && sec.boxes.find(b => b[0] === '2')[1] === true && sec.save && !/orodha ya kufuta|direct|write-off/i.test(sec.text), JSON.stringify(sec && sec.boxes));
+check('5 and the audit\'s block (not the checklist) says DIRECT LIST for a disability alone', !!aud && /ORODHA YA MOJA KWA MOJA/.test(aud.text) && /Sababu zilizowekwa .* 2 Ulemavu wa kudumu/.test(aud.text), JSON.stringify(aud));
 await page.evaluate(() => closeDrawer());
 await page.waitForTimeout(400);
 k = await kpisOf(page);
 check('5 the list behind the card followed: not looked at 1 (1004), direct 3 (1001, 1003, 1007)', k[1][1].split(' ')[0] === '1' && k[3][1].split(' ')[0] === '3', JSON.stringify(k.map(x => x[1])));
 await page.close();
 
-// ---- 6 papers
+// ---- 6 papers (the checklist's: for everybody)
 w = fakeDb(tables());
 page = await open(w, ADMIN);
 await cardOpen(page, '1002');
@@ -234,24 +246,24 @@ check('6 a case that exists shows its boxes ticked (3, 4), its comment, and no p
 await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 3000; c.height = 2200; const x = c.getContext('2d'); for (let i = 0; i < 400; i++) { x.fillStyle = 'rgb(' + (i * 7 % 256) + ',' + (i * 13 % 256) + ',' + (i * 29 % 256) + ')'; x.fillRect((i * 37) % 3000, (i * 53) % 2200, 400, 300); } window.__png = c.toDataURL('image/png'); });
 const bigPng = await page.evaluate(() => Math.round(window.__png.length * 3 / 4 / 1024));
 const png = await page.evaluate(() => window.__png.split(',')[1]);
-await page.setInputFiles('#woFile', { name: 'hukumu.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
-await page.waitForFunction(() => document.querySelectorAll('#woSec .wofile').length >= 1, null, { timeout: 15000 }).catch(() => {});
+await page.setInputFiles('#xfFile', { name: 'hukumu.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+await page.waitForFunction(() => document.querySelectorAll('#xfSec .xffile').length >= 1, null, { timeout: 15000 }).catch(() => {});
 await page.waitForTimeout(500);
 let stored = w._dump('writeoff_files').filter(f => f.ref === '1002');
 check('6 a photo of ' + bigPng + ' KB reaches the server as a JPEG under 600 KB named hukumu.jpg, and the card lists it', stored.length === 1 && stored[0].mime === 'image/jpeg' && stored[0].bytes <= 614400 && stored[0].name === 'hukumu.jpg' && (await secOf(page)).files.length === 1, JSON.stringify(stored.map(f => [f.name, f.mime, f.bytes])));
 check('6 the stored paper really is a JPEG (its first bytes)', stored.length === 1 && Buffer.from(stored[0].data, 'base64').subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])));
-await page.setInputFiles('#woFile', { name: 'barua.pdf', mimeType: 'application/pdf', buffer: Buffer.from(PDF, 'base64') });
-await page.waitForFunction(() => document.querySelectorAll('#woSec .wofile').length >= 2, null, { timeout: 8000 }).catch(() => {});
+await page.setInputFiles('#xfFile', { name: 'barua.pdf', mimeType: 'application/pdf', buffer: Buffer.from(PDF, 'base64') });
+await page.waitForFunction(() => document.querySelectorAll('#xfSec .xffile').length >= 2, null, { timeout: 8000 }).catch(() => {});
 check('6 a PDF goes as it is: two papers on the card, the second a PDF of its own bytes', w._dump('writeoff_files').filter(f => f.ref === '1002').length === 2 && w._dump('writeoff_files').find(f => f.name === 'barua.pdf').data === PDF);
-await page.setInputFiles('#woFile', { name: 'x.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') });
+await page.setInputFiles('#xfFile', { name: 'x.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') });
 await page.waitForTimeout(500);
 check('6 a kind that is not allowed is refused in words and nothing is stored', w._dump('writeoff_files').filter(f => f.ref === '1002').length === 2 && /not allowed/i.test(await page.evaluate(() => (document.getElementById('toast') || {}).textContent || '')));
 const popup = page.waitForEvent('popup', { timeout: 8000 }).catch(() => null);
-await page.click('#woSec [data-wo-open]');
+await page.click('#xfSec [data-xf-open]');
 const pop = await popup;
-check('6 a paper opens in a new tab only when asked for (a blob of the stored bytes)', !!pop && /^blob:/.test(pop.url()) && asked.filter(a => a[0] === 'writeoffFile').length === 1, pop && pop.url());
+check('6 a paper opens in a new tab only when asked for (a blob of the stored bytes)', !!pop && /^blob:/.test(pop.url()) && asked.filter(a => a[0] === 'extraFile').length === 1, pop && pop.url());
 if (pop) await pop.close();
-await page.click('#woSec [data-wo-drop]');
+await page.click('#xfSec [data-xf-drop]');
 await page.waitForTimeout(700);
 check('6 a paper is taken off after the question is answered yes: one left', w._dump('writeoff_files').filter(f => f.ref === '1002').length === 1 && (await secOf(page)).files.length === 1);
 await page.evaluate(() => closeDrawer());
@@ -260,18 +272,18 @@ const l = await rowsOf(page);
 check('6 the list says how many papers each customer has (1002: 1)', (l.find(r => refOf(r[0]) === '1002') || [])[12] === '1', JSON.stringify(l.find(r => refOf(r[0]) === '1002')));
 await page.close();
 
-// ---- 7 the section on the Defaulters Followup tab's card
+// ---- 7 the checklist on the Defaulters Followup tab's card
 page = await open(fakeDb(tables()), ADMIN, 'followup');
 await page.waitForSelector('#mainCard tbody tr[data-i]');
 await page.evaluate(() => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.textContent.indexOf('1001') >= 0); tr.click(); });
 await page.waitForSelector('#drawer .facts'); await page.waitForTimeout(700);
 sec = await secOf(page);
-check('7 the card opened from the Defaulters Followup tab has the section for a customer over 18 months (1001)', !!sec && sec.boxes.length === 7, JSON.stringify(sec));
+check('7 the card opened from the Defaulters Followup tab has the checklist for a customer over 18 months (1001)', !!sec && sec.boxes.length === 7, JSON.stringify(sec));
 await page.evaluate(() => closeDrawer());
 asked.length = 0;
 await page.evaluate(() => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.textContent.indexOf('1006') >= 0); tr.click(); });
 await page.waitForSelector('#drawer .facts'); await page.waitForTimeout(700);
-check('7 and NOT on an ordinary customer\'s (1006, recent): the box is empty and the card is as it was; the server was asked once', (await secOf(page)) === null && (await page.evaluate(() => document.getElementById('woBox').innerHTML === '')) && JSON.stringify(writeoffReads()) === '["writeoffCase"]', JSON.stringify(writeoffReads()));
+check('7 and NOT on an ordinary customer\'s (1006, recent): both boxes are empty and the card is as it was; the server was asked once for each block (the checklist\'s and, for the admin, the audit\'s)', (await secOf(page)) === null && (await auditOf(page)) === null && (await page.evaluate(() => document.getElementById('xfBox').innerHTML === '' && document.getElementById('woBox').innerHTML === '')) && JSON.stringify(readsOf()) === '["extraCase","writeoffCase"]', JSON.stringify(readsOf()));
 await page.close();
 
 // ---- 8 who may
@@ -279,12 +291,21 @@ page = await open(fakeDb(tables()), NOTAB, 'followup');
 await page.waitForSelector('#mainCard tbody tr[data-i]');
 await page.evaluate(() => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.textContent.indexOf('1001') >= 0); tr.click(); });
 await page.waitForSelector('#drawer .facts'); await page.waitForTimeout(700);
-check('8 a person without the tab opens the same card and nothing is asked of the write-off functions: no section, no read', (await secOf(page)) === null && writeoffReads().length === 0, JSON.stringify(writeoffReads()));
+sec = await secOf(page);
+check('8 a person without the tab opens the same card and has the CHECKLIST (the seven boxes), and nothing is asked of the write-off functions: one read of the checklist and none of the audit\'s', !!sec && sec.boxes.length === 7 && writeoffReads().length === 0 && JSON.stringify(extraReads()) === '["extraCase"]', JSON.stringify([writeoffReads(), extraReads()]));
+check('8 there is no audit block on their card, and the audit\'s module was never fetched by their browser', (await auditOf(page)) === null && !fetched.some(u => /\/mod\/writeoff\.js/.test(u)), JSON.stringify(fetched.filter(u => /\/mod\//.test(u))));
+const noBody = await page.evaluate(() => document.body.innerText);
+check('8 not one word of the write-off is anywhere on that person\'s page', findWords(noBody, STAFF_WORDS).length === 0, JSON.stringify(findWords(noBody, STAFF_WORDS)));
+const staffTick = await page.evaluate(() => { document.querySelector('#xfSec input.xfcb[data-n="1"]').checked = true; return true; });
+await page.click('#xfSave');
+await page.waitForTimeout(900);
+check('8 and they can tick and save the checklist: the case is written in their name, in their team', (() => { const c = db._dump('writeoff_cases').find(x => x.ref === '1001'); return !!c && JSON.stringify(c.reasons) === '[1]' && c.marked_by === 'NO TAB' && c.team === 'KONGOWE'; })(), JSON.stringify(db._dump('writeoff_cases').find(x => x.ref === '1001')));
+check('8 and after the save the card still has no audit block and no word of the write-off', (await auditOf(page)) === null && findWords(await page.evaluate(() => document.body.innerText), STAFF_WORDS).length === 0);
 await page.close();
 page = await open(fakeDb(tables()), AUDITOR);
 await cardOpen(page, '1002');
-sec = await secOf(page);
-check('8 a view-only code sees the case and the boxes switched off, no Save and no way to add a paper', !!sec && sec.boxes.length === 7 && sec.boxes.every(b => b[2]) && !sec.save && !(await page.evaluate(() => !!document.getElementById('woFile'))) && sec.comment === 'Kesi inakuja mwezi ujao.', JSON.stringify(sec));
+sec = await secOf(page); aud = await auditOf(page);
+check('8 a view-only code sees the case and the boxes switched off, no Save and no way to add a paper, and the audit\'s block (it holds the tab) with no button', !!sec && sec.boxes.length === 7 && sec.boxes.every(b => b[2]) && !sec.save && !(await page.evaluate(() => !!document.getElementById('xfFile'))) && sec.comment === 'Kesi inakuja mwezi ujao.' && !!aud && !(await page.evaluate(() => !!document.getElementById('woConfirm'))), JSON.stringify([sec, aud]));
 check('8 and the tab says it is view only', /Kuangalia tu \/ View only/.test(await page.evaluate(() => document.getElementById('view').textContent)));
 await page.close();
 page = await open(fakeDb(tables()), GMO);
@@ -313,16 +334,22 @@ await page.close();
 page = await open(fakeDb(tables(), { missingTables: ['writeoff_cases', 'writeoff_files'] }), ADMIN);
 check('10 before db/RUN-ME-094 the tab still lists the customers and names the file', (await refsOf(page)).length === 5 && /RUN-ME-094/.test(await page.evaluate(() => document.getElementById('view').textContent)), JSON.stringify(await refsOf(page)));
 await cardOpen(page, '1001');
-sec = await secOf(page);
-check('10 the card of a candidate says which file to run and offers no boxes', !!sec && /RUN-ME-094/.test(sec.text) && sec.boxes.length === 0 && !sec.save, JSON.stringify(sec));
+sec = await secOf(page); aud = await auditOf(page);
+check('10 the card of a candidate has NO checklist (nothing can be saved) and the audit\'s block says which file to run', sec === null && !!aud && /RUN-ME-094/.test(aud.text), JSON.stringify([sec, aud]));
+await page.close();
+page = await open(fakeDb(tables(), { missingTables: ['writeoff_cases', 'writeoff_files'] }), NOTAB, 'followup');
+await page.waitForSelector('#mainCard tbody tr[data-i]');
+await page.evaluate(() => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.textContent.indexOf('1001') >= 0); tr.click(); });
+await page.waitForSelector('#drawer .facts'); await page.waitForTimeout(700);
+check('10 and a person without the tab is told NOTHING (no checklist, no file to run, no note): the card is as it was', (await secOf(page)) === null && (await auditOf(page)) === null && (await page.evaluate(() => document.getElementById('xfBox').innerHTML === '')) && !/RUN-ME/.test(await page.evaluate(() => document.body.innerText)));
 await page.close();
 
 // ---- 11 text is text
 page = await open(fakeDb(tables()), ADMIN);
 await cardOpen(page, '1007');
 sec = await secOf(page);
-check('11 a comment with markup is on the card as the characters typed, and nothing ran', !!sec && sec.comment.includes('<img src=x onerror=') && !(await page.evaluate(() => window.__xss)) && !(await page.evaluate(() => !!document.querySelector('#drawer img') || [...document.querySelectorAll('#drawer b')].some(b => b.textContent === 'msaada'))), JSON.stringify(sec && sec.comment));
-check('11 and a marker\'s name with markup is text too', !!sec && /<i>EVIL<\/i>/.test(sec.text) && !(await page.evaluate(() => !!document.querySelector('#woSec i'))));
+check('11 a comment with markup is on the card as the characters typed, and nothing ran', !!sec && sec.comment.includes('<img src=x onerror=') && !(await page.evaluate(() => window.__xss)) && !(await page.evaluate(() => !!document.querySelector('#drawer img'))));
+check('11 and a marker\'s name with markup is text too', !!sec && /<i>EVIL<\/i>/.test(sec.text) && !(await page.evaluate(() => !!document.querySelector('#xfSec i'))));
 await page.close();
 } catch (e) { fail.push('the check stopped: ' + String((e && e.stack) || e).split('\n').slice(0, 3).join(' | ').slice(0, 400)); }
 
