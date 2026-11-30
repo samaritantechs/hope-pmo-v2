@@ -190,13 +190,13 @@ test('a missing TABLE, a refused call and a damaged answer are FAILURES (the set
   }
 });
 
-test('AT MIDNIGHT THE LINE MOVES: a set built under yesterday\'s line is served at once (it is under three hours old) and the refresh is called with TODAY\'s line', async () => {
+test('AT MIDNIGHT THE LINE MOVES: a set built under yesterday\'s line is served at once (it is under three hours old) and the refresh is called with TODAY\'s line, even inside the half hour a set is otherwise fresh', async () => {
   const { db, calls } = book({ deck: [deckRow('111', '2025-05-31')] });                 // old by Dec 1's line (2025-06-01), not by Nov 30's (2025-05-30)
-  const late = Date.parse('2026-11-30T20:00:00Z');                                       // 23:00 on Nov 30 East Africa time
+  const late = Date.parse('2026-11-30T20:50:00Z');                                       // 23:50 on Nov 30 East Africa time
   const a = await extraRefsAsk(db, late);
   assert.deepEqual(calls.args[0], { p_cutoff: '2025-05-30' });
   assert.equal(a.set.has('111'), false, 'not old under Nov 30\'s line');
-  const after = late + 70 * MIN;                                                         // 00:10 on Dec 1
+  const after = late + 15 * MIN;                                                         // 00:05 on Dec 1: only fifteen minutes later, so by AGE the set is still fresh: only the line says it is not
   const b = await extraRefsAsk(db, after);
   assert.equal(b.set, a.set, 'served at once from yesterday\'s line: the lesser lie');
   assert.equal(calls.n, 2, 'and the refresh began');

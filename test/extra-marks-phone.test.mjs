@@ -40,7 +40,7 @@ function tables() {
     /* THE LATEST CURRENT DECK, which is where "old" is read from: 501 is old (2025-01-01); 502 is not (2026-05-01) but HAS A CHECKLIST (the case below); 503 is exactly ON the line
        (2025-01-24): the day itself is not over it; 601 is old and another team's, in the set and never on this officer's rows. 504 is not on the deck (it left the file) and has a checklist. */
     defaulter_snapshots: [deck('501', '2025-01-01'), deck('502', '2026-05-01'), deck('503', '2025-01-24'), deck('601', '2024-01-01', 'MBAGALA')],
-    writeoff_cases: [{ ref: '502', team: 'KONGOWE' }, { ref: ' 504 ', team: 'KONGOWE' }],
+    writeoff_cases: [{ ref: '502', team: 'KONGOWE' }, { ref: ' 504 ', team: 'KONGOWE' }, { ref: '505', team: 'KONGOWE' }],
     followup_status: [
       { ref: '501', team: 'KONGOWE', full_name: 'MDAIWA A', contact: '0714000501', guarantor_name: 'G A', guarantor_contact: '0715000501', arrears: 90000, rejesho: 9000,
         status: 'Chronic', fu_status: '', ds: '3-12', days_elapsed: 500, updated_at: '2026-07-24T05:00:00Z' },
@@ -50,6 +50,9 @@ function tables() {
         status: 'Defaulter', fu_status: '', ds: '5-6', days_elapsed: 30, updated_at: '2026-07-24T05:00:00Z' },
       // LEFT the defaulters file (the row stays, blanked): has a checklist, is not in default
       { ref: '504', team: 'KONGOWE', full_name: 'ALIYEMALIZA D', contact: '0714000504', guarantor_name: '', guarantor_contact: '', arrears: null, rejesho: 200,
+        status: null, fu_status: null, ds: '11-12', days_elapsed: 80, updated_at: '2026-07-20T05:00:00Z' },
+      // LEFT the file too, and its name is one a search for the owing customers' name finds: in the set (a checklist), not in default
+      { ref: '505', team: 'KONGOWE', full_name: 'MDAIWA ALIYEMALIZA E', contact: '0714000505', guarantor_name: '', guarantor_contact: '', arrears: null, rejesho: 200,
         status: null, fu_status: null, ds: '11-12', days_elapsed: 80, updated_at: '2026-07-20T05:00:00Z' },
       { ref: '601', team: 'MBAGALA', full_name: 'WA TIMU NYINGINE', contact: '0714000601', guarantor_name: '', guarantor_contact: '', arrears: 77000, rejesho: 7000,
         status: 'Chronic', fu_status: '', ds: '2-12', days_elapsed: 150, updated_at: '2026-07-24T05:00:00Z' },
@@ -179,6 +182,12 @@ test('SEARCH: a customer the register says OWES is marked when they are in Extra
   const loan = await callApi(db, 'api_callFind', ['d1', 'AMINA'], NOW);
   assert.ok(loan.rows.length >= 1);
   assert.ok(loan.rows.every(r => r.x18 === undefined), 'a loan or an expected customer carries none');
+  // one search that finds owing customers AND one who left the file (505 is in the set by its checklist): only those who owe are marked
+  const mixed = await callApi(db, 'api_callFind', ['d1', 'MDAIWA'], NOW);
+  const m = byRef(mixed.rows);
+  assert.equal(m['501'].x18, 1, 'the owing customer in Extra followup is marked');
+  assert.ok(m['505'], 'and the customer who left the file is in the same answer');
+  assert.equal(m['505'].x18, undefined, 'but is not marked: not in default, whatever a checklist of theirs says');
 });
 
 test('A WARM PROCESS ASKS NOTHING: the second list, the other handsets\' lists and the search after it never call the function again', async () => {
