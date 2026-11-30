@@ -199,9 +199,7 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .callrow .btn{width:auto;flex:1;padding:11px}
 /* The checklist card on a sheet that wears the circled 18 (Part 180): its head and its button are here, so that the card is on the sheet from the first moment and nothing moves when it is opened;
    everything inside it is the module's (public/mod/callextra.js). */
-.hxhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.hxhead .sheet-title{flex:1 1 auto;min-width:0}
-.hxtog{width:auto;flex:0 0 auto;padding:9px 14px;font-size:13px;min-height:44px}
+.hxtry{width:auto;padding:9px 14px;font-size:13px;min-height:44px;margin-top:8px}
 .hxnote{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.45}
 .hist-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 .hist-item:last-child{border-bottom:0}
@@ -895,7 +893,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-11-30-d';
+var CALL_BUILD = '2026-11-30-e';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2421,20 +2419,28 @@ $('#sheet').addEventListener('focusin', function(e){
   setTimeout(function(){ t.scrollIntoView({ block: 'center' }); }, 850);
 });
 
-/* THE EXTRA FOLLOWUP CHECKLIST ON THE SHEET (handbook Part 180).
+/* THE EXTRA FOLLOWUP CHECKLIST ON THE SHEET (handbook Part 180 and its addendum 1).
 
      "Why 18+ has no extra followup" -- the owner, 30 Nov 2026, with the sheet of a customer who wears the circled 18
+     "We shouldnt have the funga and fungua for extra followup checklist : just drop it auto" -- the owner, the same day
 
-   A sheet whose row wears the circled 18 carries a card with the checklist's name and an open button, and NOTHING ELSE: no request is made when the sheet is drawn. The first tap fetches the
-   checklist's own file (public/mod/callextra.js, ?v=CALL_BUILD) and then asks the server for this customer's checklist; later taps only fold and unfold it. An officer who never taps costs the
-   call app nothing at all, and a handset that cannot fetch the file is told so on that tap and goes on working. The handler is inline, so that it is there before the file is. */
+   A sheet whose row wears the circled 18 carries the checklist, and it shows BY ITSELF: there is no button to open it or to close it. The sheet is drawn and wired first, exactly as before, and its
+   history is asked for (the facts, the call buttons, the follow-up form and the history wait for nothing of this); a moment later (HX_AFTER_MS), for such a sheet only and only if it is still the
+   sheet on screen, the checklist's own file is fetched (public/mod/callextra.js, ?v=CALL_BUILD: once for a page load) and the server is asked for this customer's checklist; the card fills in when
+   the answer comes.
+
+   WHAT IT COSTS (CLAUDE.md section 1). The first form (Part 180) kept the card closed so that a sheet nobody tapped cost the call app nothing; the owner was told on 30 Nov that a card open from
+   the start is one more request for every such sheet, and ordered it. So: ONE request (this customer's checklist; the module names it) for each opening of a sheet of a customer who wears the 18
+   (a few small reads by key: test/speed.test.mjs holds them), nothing for any other sheet, nothing for a sheet closed inside that moment, and never a second one for the same drawing of the card. A handset that cannot fetch
+   the file, or whose request fails, says so ON THE CARD with a Try again button, and the rest of the sheet goes on working. */
 var HX_LOADING_ = null;
+var HX_AFTER_MS = 300;
+var HX_WAIT_ = '<div class="hxnote">Inapakia orodha\u2026 / Loading the checklist\u2026</div>';
 function hxCard_(r){
   return '<div class="sheet-card" id="hxBox" data-ref="' + esc(r.ref) + '">'
-    + '<div class="hxhead"><div class="sheet-title" style="font-size:14px">Ufuatiliaji wa ziada / Extra followup</div>'
-    + '<button type="button" class="btn btn-ghost hxtog" id="hxTog" onclick="hxOpen_()">Fungua / Open</button></div>'
+    + '<div class="sheet-title" style="font-size:14px">Ufuatiliaji wa ziada / Extra followup</div>'
     + '<div class="hxnote">Mteja wa zamani: weka alama na maoni kwa kinachomhusu. / An old customer: tick and comment on what applies to them.</div>'
-    + '<div id="hxBody"></div></div>';
+    + '<div id="hxBody">' + HX_WAIT_ + '</div></div>';
 }
 function hxScript_(){
   if (window.HX && HX.open) return Promise.resolve();
@@ -2448,18 +2454,25 @@ function hxScript_(){
   });
   return HX_LOADING_;
 }
-function hxOpen_(){
-  var box = $('#hxBox'), tog = $('#hxTog');
-  if (!box || (tog && tog.disabled)) return;                                    // no card, or the last tap is still being answered: one at a time
-  if (window.HX && HX.drawn && HX.drawn(box)) { HX.toggle(box); return; }       // drawn already: fold or unfold, no request
+/** FILL THE CARD OF THE SHEET THAT IS OPEN, BY ITSELF. Called by openSheet a moment after the sheet is drawn, and by the card's own Try again button (`retry`).
+    One ask for one drawing of the card: the card is marked when it is asked, so a second timer or a double-fired tap asks nothing more. */
+function hxAuto_(retry){
+  var box = $('#hxBox');
+  if (!box || $('#sheet').style.display !== 'flex') return;                     // no card on this sheet, or the sheet was closed before its turn came
   var ref = box.getAttribute('data-ref');
-  if (tog){ tog.disabled = true; tog.textContent = 'Inapakia\u2026 / Loading\u2026'; }
+  if (String(S.curRef) !== String(ref)) return;                                 // the sheet moved on to another customer
+  if (box.getAttribute('data-hx') === 'asked' && retry !== true) return;        // asked already for this drawing of the card
+  box.setAttribute('data-hx', 'asked');
+  var body = box.querySelector('#hxBody');
+  if (retry === true && body) body.innerHTML = HX_WAIT_;
   hxScript_().then(function(){
-    if (!document.body.contains(box) || String(S.curRef) !== String(ref)) return;      // the sheet moved on to another customer
+    if (!document.body.contains(box) || String(S.curRef) !== String(ref)) return;      // the sheet moved on while the file was fetched
     return HX.open(box, ref);
   }).catch(function(e){
-    if (tog){ tog.disabled = false; tog.textContent = 'Fungua / Open'; }
-    toast(String((e && e.message) || e), true);
+    if (!document.body.contains(box) || String(S.curRef) !== String(ref)) return;
+    var b = box.querySelector('#hxBody');
+    if (b) b.innerHTML = '<div class="hxnote" style="color:var(--bad)">' + esc(String((e && e.message) || e)) + '</div>'
+      + '<button type="button" class="btn btn-ghost hxtry" onclick="hxAuto_(true)">Jaribu tena / Try again</button>';
   });
 }
 function openSheet(ref){
@@ -2493,6 +2506,8 @@ function openSheet(ref){
       }).join('') + h.innerHTML;
     }
   }).catch(function(){ if (S.locWait === String(r.ref)) S.locWait = null; });
+  // The Extra followup checklist of a customer who wears the 18 shows by itself (see hxAuto_): asked LAST and a moment later, so nothing above waits for it.
+  if (r.x18) setTimeout(hxAuto_, HX_AFTER_MS);
 }
 function sheetSkeleton(r){
   var cHref = telHref(r.contact), gHref = telHref(r.gContact);

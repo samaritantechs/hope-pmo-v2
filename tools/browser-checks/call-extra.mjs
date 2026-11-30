@@ -4,9 +4,11 @@
      "Why 18+ has no extra followup" -- the owner, 30 Nov 2026, with the phone's sheet of a customer who wears the circled 18
 
    What it proves, on the phone's own viewport:
-     1. A SHEET WHOSE ROW WEARS THE 18 HAS THE CARD, CLOSED, and a sheet whose row does not has none; and OPENING THE SHEET ASKS NOTHING OF THE CHECKLIST: no request of the five
-        functions and no fetch of the module until the officer taps (the request log is the witness);
-     2. THE FIRST TAP fetches the module once and the checklist once, and draws the seven reasons in the owner's order and words, a comment, Save, the papers and the limits;
+     1. A SHEET WHOSE ROW WEARS THE 18 SHOWS THE CHECKLIST BY ITSELF ("We shouldnt have the funga and fungua for extra followup checklist : just drop it auto" -- the owner, 30 Nov 2026):
+        the sheet is on screen at once, with the card between the facts and the history saying it is loading and with NO button to open or close it; at that moment nothing of the checklist has
+        been asked (the sheet never waits for it); a moment later, with no tap, the module is fetched once and the checklist asked once, AFTER the sheet's own history request; a sheet whose row does
+        not wear the 18 has no card and asks nothing of the checklist (the request log is the witness);
+     2. the card draws the seven reasons in the owner's order and words, a comment, Save, the papers and the limits;
      3. TICKING AND COMMENTING marks it "not saved yet"; SAVE sends the ticks and the comment and the card is drawn again from the answer, with who marked it;
      4. A PHOTO is shrunk by the page to a JPEG under the limit and sent with an id made when it was chosen; THE ANSWER IS LOST ON THE WAY (the request reaches the server, the page never sees
         the answer) and the page sends it again: ONE paper is saved, and the screen shows one;
@@ -14,10 +16,13 @@
      6. TAKING A PAPER OFF IS TWO TAPS: the first only asks (no request), the second does it; the list and the database are empty after;
      7. A LOCKED CHECKLIST (the audit has closed it) is drawn with every box and the comment off, no Save, no way to add or take off a paper, and the words that say to keep following the
         customer up; its PDF still opens: handed to the browser's download in a browser, and to the app's own bridge (saveBase64) inside the app;
-     8. A card folded and unfolded asks nothing more; a sheet that is closed and another opened shows the other customer's card, never the first one's;
+     8. ONE REQUEST FOR ONE OPENING: a sheet opened again asks once more and never fetches the module again; a sheet opened and closed inside the moment is never asked for; a sheet that is closed
+        and another opened shows the other customer's own checklist, never the first one's;
      9. THE LAYOUT: no horizontal overflow at 390 and 360 pixels, every tick row and button at least 44 pixels high;
     10. NOT ONE WORD STAFF MUST NOT READ appears on the sheet in any of these states (test/staff-words.mjs);
-    11. no page error.
+    11. no page error;
+    12. WHAT CANNOT BE SHOWN IS SAID ON THE CARD, WITH A WAY TO TRY AGAIN, AND THE REST OF THE SHEET GOES ON WORKING: a request that fails (the server's words, as text) and a module that
+        cannot be fetched; Try again fills the card.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -78,14 +83,23 @@ const warn = console.warn; console.warn = () => {};
 const reqs = [], files = [];
 const mark = () => reqs.length;
 const since = (m, re) => reqs.slice(m).filter(f => re.test(f.fn));
+const trouble = { failCase: 0, failModule: 0 };       // point 12: the next N checklist requests fail; the next N fetches of the module fail
 const srv = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/call')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); return; }
-  if (req.url.startsWith('/mod/callextra.js')) { files.push(req.url); res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(MODULE); return; }
+  if (req.url.startsWith('/mod/callextra.js')) {
+    files.push(req.url);
+    if (trouble.failModule > 0) { trouble.failModule--; res.writeHead(503); res.end(''); return; }
+    res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(MODULE); return;
+  }
   if (req.url === '/api/call') {
     let b = ''; req.on('data', c => b += c);
     req.on('end', async () => {
       const { fn, args } = JSON.parse(b || '{}');
       reqs.push({ fn, args: (args || []).slice(1) });
+      if (fn === 'api_callExtraCase' && trouble.failCase > 0) {
+        trouble.failCase--;
+        res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: 'Seva <b>haijibu</b> kwa sasa. / The server is not answering for now.' })); return;
+      }
       let out, status = 200;
       try { out = await callApi(db, fn, ['dF'].concat((args || []).slice(1)), NOW); }
       catch (e) { out = { ok: false, error: String((e && e.message) || e) }; status = e && e.status ? e.status : 500; }
@@ -129,6 +143,8 @@ async function sheet(page, ref) {
   await page.waitForFunction(() => !!document.querySelector('.sheet-card .sheet-title'), null, { timeout: 9000 }).catch(() => {});
   await page.waitForTimeout(400);
 }
+/** The card filled by itself: the seven boxes are on the sheet. */
+const filled = async page => { await page.waitForFunction(() => !!document.querySelector('#hxBody input.hxcb'), null, { timeout: 9000 }).catch(() => {}); await page.waitForTimeout(250); };
 const closeSheet = async page => { await page.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); else history.back(); }); await page.waitForTimeout(350); };
 const sheetText = page => page.evaluate(() => { const b = document.getElementById('sheetBody'); return b ? b.innerText + ' ' + b.innerHTML : ''; });
 const words = async (page, what) => { const t = await sheetText(page); const w = findWords(t); check('10 ' + what + ': no word staff must not read on the sheet', w.length === 0, JSON.stringify(w)); };
@@ -146,61 +162,80 @@ function noisePng(w, h) {
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
 }
 
-// ============ 1. the field officer: the card, closed, asks nothing
+// ============ 1. the field officer: the checklist shows by itself
 {
   const { page, ctx } = await open('field officer');
+  await search(page, 'MTEJA 501', '501');
   const m0 = mark();
-  await search(page, 'MTEJA 501', '501');
-  await sheet(page, '501');
-  const closed = await page.evaluate(() => {
+  // the tap that opens the sheet and a look at it, in ONE turn of the page: what is on screen before anything could have been asked
+  const atOnce = await page.evaluate(r => {
+    const el = document.querySelector('.crow[data-ref="' + r + '"] .crow-main') || document.querySelector('.crow[data-ref="' + r + '"]'); el.click();
     const b = document.getElementById('hxBox'), cards = [...document.querySelectorAll('.sheet-card')];
-    return { has: !!b, ref: b && b.getAttribute('data-ref'), body: b ? b.querySelector('#hxBody').innerHTML : null, tog: b ? b.querySelector('#hxTog').textContent : null,
-      order: cards.map(c => c.id || (c.querySelector('.sheet-title') || {}).textContent || '').map(t => String(t).replace(/\s+/g, ' ').slice(0, 24)),
-      mod: typeof window.HX };
-  });
-  check('1 a sheet whose row wears the 18 has the checklist card', closed.has && closed.ref === '501', JSON.stringify(closed));
-  check('1 it sits between the facts and the history', closed.order.length >= 3 && closed.order[1] === 'hxBox' && /^Historia/.test(closed.order[2]), JSON.stringify(closed.order));
-  check('1 it is closed: an empty body, the button says Fungua / Open', closed.body === '' && closed.tog === 'Fungua / Open', JSON.stringify(closed));
-  check('1 the module is not loaded', closed.mod === 'undefined', closed.mod);
-  check('1 OPENING THE SHEET ASKED NOTHING OF THE CHECKLIST: no request of the five, no fetch of the module', since(m0, /^api_callExtra/).length === 0 && files.length === 0,
-    JSON.stringify({ reqs: reqs.slice(m0).map(r => r.fn), files }));
-  await words(page, 'the closed card');
-  await shot(page, 'call-extra-closed.png');
-  await closeSheet(page);
-  await search(page, 'MTEJA 503', '503');
-  await sheet(page, '503');
-  check('1 a sheet whose row does not wear the 18 has no card', await page.evaluate(() => !document.getElementById('hxBox')), 'MTEJA 503 is not old and has no checklist');
-  await closeSheet(page);
-
-  // ============ 2. the first tap
-  await search(page, 'MTEJA 501', '501');
-  await sheet(page, '501');
-  const m1 = mark();
-  await page.click('#hxTog');
-  await page.waitForFunction(() => !!document.querySelector('#hxBody input.hxcb'), null, { timeout: 9000 }).catch(() => {});
-  await page.waitForTimeout(250);
+    return { shown: document.getElementById('sheet').style.display, has: !!b, ref: b && b.getAttribute('data-ref'), body: b ? b.querySelector('#hxBody').textContent.trim() : null,
+      buttons: b ? b.querySelectorAll('button').length : -1, title: !!document.querySelector('.sheet-card .sheet-title'), facts: document.querySelectorAll('.factrow').length,
+      order: cards.map(c => c.id || (c.querySelector('.sheet-title') || {}).textContent || '').map(t => String(t).replace(/\s+/g, ' ').slice(0, 24)), mod: typeof window.HX };
+  }, '501');
+  check('1 the sheet is on screen at once, whole: its title, its facts and the checklist card', atOnce.shown === 'flex' && atOnce.title && atOnce.facts >= 3 && atOnce.has && atOnce.ref === '501', JSON.stringify(atOnce));
+  check('1 the card sits between the facts and the history', atOnce.order.length >= 3 && atOnce.order[1] === 'hxBox' && /^Historia/.test(atOnce.order[2]), JSON.stringify(atOnce.order));
+  check('1 at that moment it says it is loading and has NO button: nothing opens or closes it', /^Inapakia orodha/.test(atOnce.body || '') && atOnce.buttons === 0, JSON.stringify(atOnce));
+  check('1 and nothing of the checklist has been asked yet: the sheet does not wait for it', since(m0, /^api_callExtra/).length === 0 && files.length === 0 && atOnce.mod === 'undefined',
+    JSON.stringify({ reqs: reqs.slice(m0).map(r => r.fn), files, mod: atOnce.mod }));
+  await words(page, 'the card while it loads');
+  await filled(page);
   const opened = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('#hxBody .hxrow')];
     return { n: rows.length, texts: rows.map(r => r.textContent.replace(/\s+/g, ' ').trim()), checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].length,
       comment: (document.getElementById('hxComment') || {}).value, save: !!document.getElementById('hxSave'), dirtyHidden: document.getElementById('hxDirty').classList.contains('hide'),
-      files: document.getElementById('hxFiles').textContent.trim(), tog: document.getElementById('hxTog').textContent, add: !!document.getElementById('hxFile'), mod: typeof window.HX };
+      files: document.getElementById('hxFiles').textContent.trim(), add: !!document.getElementById('hxFile'), mod: typeof window.HX,
+      togs: document.querySelectorAll('#hxTog, .hxtog').length, btns: [...document.querySelectorAll('#hxBox button')].map(x => x.textContent.trim()) };
   });
-  check('2 the first tap fetched the module once and asked for the checklist once', files.length === 1 && /\/mod\/callextra\.js\?v=/.test(files[0]) && since(m1, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase',
-    JSON.stringify({ files, reqs: reqs.slice(m1).map(r => r.fn) }));
-  check('2 the module is in the page, and the button now says Funga / Close', opened.mod === 'object' && opened.tog === 'Funga / Close', JSON.stringify([opened.mod, opened.tog]));
+  const fns0 = reqs.slice(m0).map(r => r.fn);
+  check('1 BY ITSELF, WITH NO TAP: the module was fetched once and the checklist asked once', files.length === 1 && /\/mod\/callextra\.js\?v=/.test(files[0]) && since(m0, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase'
+    && opened.mod === 'object', JSON.stringify({ files, fns0 }));
+  check('1 the sheet\'s own history was asked for BEFORE the checklist', fns0.indexOf('api_callComments') >= 0 && fns0.indexOf('api_callComments') < fns0.indexOf('api_callExtraCase'), JSON.stringify(fns0));
+  check('1 the filled card still has nothing that opens or closes it: Save is its only button', opened.togs === 0 && JSON.stringify(opened.btns) === JSON.stringify(['Hifadhi / Save']), JSON.stringify(opened.btns));
+
+  // ============ 2. what the card holds
   check('2 seven reasons, the owner\'s first and last in his words', opened.n === 7 && /^1 \u00B7 Kifo \/ Death$/.test(opened.texts[0]) && /^7 \u00B7 Hajulikani alipo \/ Disappeared$/.test(opened.texts[6]), JSON.stringify(opened.texts));
   check('2 nothing ticked, no comment, Save is there, the unsaved mark is hidden, no papers, a way to add one', opened.checked === 0 && opened.comment === '' && opened.save && opened.dirtyHidden && /Hakuna faili bado/.test(opened.files) && opened.add, JSON.stringify(opened));
-  await words(page, 'the open card');
+  await words(page, 'the filled card');
   await shot(page, 'call-extra-open.png');
+  await closeSheet(page);
+  await search(page, 'MTEJA 503', '503');
+  const m1 = mark();
+  await sheet(page, '503');
+  await page.waitForTimeout(900);
+  check('1 a sheet whose row does not wear the 18 has no card, and asks nothing of the checklist', await page.evaluate(() => !document.getElementById('hxBox')) && since(m1, /^api_callExtra/).length === 0,
+    JSON.stringify(reqs.slice(m1).map(r => r.fn)));
+  await closeSheet(page);
 
-  // ============ 8. folding asks nothing
+  // ============ 8. one request for one opening
+  await search(page, 'MTEJA 501', '501');
   const m2 = mark();
-  await page.click('#hxTog'); await page.waitForTimeout(150);
-  const folded = await page.evaluate(() => ({ shown: document.getElementById('hxBody').style.display, tog: document.getElementById('hxTog').textContent }));
-  await page.click('#hxTog'); await page.waitForTimeout(150);
-  const unfolded = await page.evaluate(() => ({ shown: document.getElementById('hxBody').style.display, tog: document.getElementById('hxTog').textContent, boxes: document.querySelectorAll('#hxBody input.hxcb').length }));
-  check('8 a tap on a card that is drawn only folds it and unfolds it: no request, no second fetch', folded.shown === 'none' && folded.tog === 'Fungua / Open' && unfolded.shown === '' && unfolded.tog === 'Funga / Close' && unfolded.boxes === 7
-    && since(m2, /^api_callExtra/).length === 0 && files.length === 1, JSON.stringify({ folded, unfolded, reqs: reqs.slice(m2).map(r => r.fn) }));
+  await sheet(page, '501');
+  await filled(page);
+  check('8 the sheet opened again asks once more, and the module is not fetched again', since(m2, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase' && files.length === 1,
+    JSON.stringify({ reqs: reqs.slice(m2).map(r => r.fn), files }));
+  await closeSheet(page);
+  const m2b = mark();
+  // opened and closed inside the moment (a mis-tap): never asked for
+  await page.evaluate(r => {
+    const el = document.querySelector('.crow[data-ref="' + r + '"] .crow-main') || document.querySelector('.crow[data-ref="' + r + '"]'); el.click();
+    sheetHide();
+  }, '501');
+  await page.waitForTimeout(1100);
+  check('8 a sheet opened and closed at once is never asked for', since(m2b, /^api_callExtra/).length === 0, JSON.stringify(reqs.slice(m2b).map(r => r.fn)));
+  // two quick openings of the same sheet: each drawing of the card is asked for once, never twice
+  const m2c = mark();
+  await page.evaluate(r => {
+    const el = document.querySelector('.crow[data-ref="' + r + '"] .crow-main') || document.querySelector('.crow[data-ref="' + r + '"]'); el.click(); sheetHide();
+  }, '501');
+  await page.waitForTimeout(120);                       // (the page's own Back bookkeeping settles; the first opening's timer is still waiting)
+  await page.evaluate(r => { (document.querySelector('.crow[data-ref="' + r + '"] .crow-main') || document.querySelector('.crow[data-ref="' + r + '"]')).click(); }, '501');
+  await filled(page);
+  await page.waitForTimeout(700);
+  check('8 a sheet opened twice in a breath is asked for ONCE (the card on screen), not once for each timer', since(m2c, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase',
+    JSON.stringify(reqs.slice(m2c).map(r => r.fn)));
 
   // ============ 3. tick, comment, save
   await page.click('#hxBody input.hxcb[data-n="1"]'); await page.click('#hxBody input.hxcb[data-n="3"]');
@@ -289,26 +324,62 @@ function noisePng(w, h) {
       const panel = document.querySelector('.sheet-panel'), rows = [...document.querySelectorAll('#hxBody .hxrow')].map(r => Math.round(r.getBoundingClientRect().height));
       const h = id => { const e = document.getElementById(id); return e ? Math.round(e.getBoundingClientRect().height) : null; };
       const btns = [...document.querySelectorAll('#hxFiles .hxbtn')].map(b => Math.round(b.getBoundingClientRect().height));
-      return { page: document.documentElement.scrollWidth - innerWidth, panel: panel.scrollWidth - panel.clientWidth, rowsMin: Math.min.apply(null, rows), save: h('hxSave'), add: h('hxAdd'), tog: h('hxTog'), paperBtns: btns };
+      return { page: document.documentElement.scrollWidth - innerWidth, panel: panel.scrollWidth - panel.clientWidth, rowsMin: Math.min.apply(null, rows), save: h('hxSave'), add: h('hxAdd'), paperBtns: btns };
     });
     check('9 ' + vp.width + ' px: no horizontal overflow of the page or the sheet', lay.page <= 0 && lay.panel <= 0, JSON.stringify(lay));
-    check('9 ' + vp.width + ' px: every tick row, Save, the add button, the open button and the papers\' buttons are at least 44 pixels high', lay.rowsMin >= 44 && lay.save >= 44 && lay.add >= 44 && lay.tog >= 44
+    check('9 ' + vp.width + ' px: every tick row, Save, the add button and the papers\' buttons are at least 44 pixels high', lay.rowsMin >= 44 && lay.save >= 44 && lay.add >= 44
       && lay.paperBtns.length >= 2 && Math.min.apply(null, lay.paperBtns) >= 44, JSON.stringify(lay));
   }
   await page.setViewportSize({ width: 390, height: 800 });
 
-  // ============ 8b. the sheet closed and another opened: the other customer's card, never the first one's
+  // ============ 8b. the sheet closed and another opened: the other customer's own checklist, never the first one's
   await closeSheet(page);
   await search(page, 'MTEJA 502', '502');
+  const m8 = mark();
   await sheet(page, '502');
-  const other = await page.evaluate(() => ({ ref: (document.getElementById('hxBox') || {}).getAttribute && document.getElementById('hxBox').getAttribute('data-ref'), body: document.getElementById('hxBody').innerHTML, tog: document.getElementById('hxTog').textContent }));
-  check('8 another customer\'s sheet has its own card, closed and empty (nothing of the first customer\'s)', other.ref === '502' && other.body === '' && other.tog === 'Fungua / Open', JSON.stringify(other));
-  await page.click('#hxTog');
-  await page.waitForFunction(() => !!document.querySelector('#hxBody input.hxcb'), null, { timeout: 9000 }).catch(() => {});
-  await page.waitForTimeout(200);
-  const own = await page.evaluate(() => ({ checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), comment: document.getElementById('hxComment').value }));
-  check('8 and it holds that customer\'s own checklist: the one with a case but a recent chronic date wears the 18 too', JSON.stringify(own.checked) === '[3]' && own.comment === 'Ana barua ya mahakama.', JSON.stringify(own));
+  await filled(page);
+  const own = await page.evaluate(() => ({ ref: document.getElementById('hxBox').getAttribute('data-ref'), checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))),
+    comment: document.getElementById('hxComment').value }));
+  check('8 another customer\'s sheet shows that customer\'s own checklist by itself (the one with a case but a recent chronic date wears the 18 too)', own.ref === '502' && JSON.stringify(own.checked) === '[3]'
+    && own.comment === 'Ana barua ya mahakama.' && since(m8, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase', JSON.stringify(own));
   check('8 the module is not fetched a second time for the second customer', files.length === 1, JSON.stringify(files));
+
+  // ============ 12. what cannot be shown is said on the card, with a way to try again
+  await closeSheet(page);
+  await search(page, 'MTEJA 501', '501');
+  trouble.failCase = 1;
+  const m12 = mark();
+  await sheet(page, '501');
+  await page.waitForFunction(() => !!document.getElementById('hxRetry'), null, { timeout: 9000 }).catch(() => {});
+  const failed = await page.evaluate(() => { const b = document.getElementById('hxBody'), r = document.getElementById('hxRetry');
+    return { text: b.innerText.replace(/\s+/g, ' ').trim(), html: b.innerHTML, retryH: r ? Math.round(r.getBoundingClientRect().height) : 0, hist: !!document.getElementById('histBox'), form: !!document.querySelector('#sheetBody textarea, #sheetBody select') }; });
+  check('12 a request that fails is said ON THE CARD in the server\'s own words, as text', /Seva <b>haijibu<\/b> kwa sasa\. \/ The server is not answering for now\./.test(failed.text) && !/<b>haijibu/.test(failed.html), failed.text);
+  check('12 with a Try again button a thumb can hit, and the rest of the sheet is there (the history, the follow-up form)', /Jaribu tena \/ Try again/.test(failed.text) && failed.retryH >= 44 && failed.hist && failed.form, JSON.stringify(failed));
+  await words(page, 'a failed checklist request');
+  await shot(page, 'call-extra-failed.png');
+  await page.click('#hxRetry');
+  await filled(page);
+  check('12 Try again asks again and fills the card', since(m12, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase,api_callExtraCase' && await page.evaluate(() => document.querySelectorAll('#hxBody input.hxcb').length) === 7,
+    JSON.stringify(reqs.slice(m12).map(r => r.fn)));
+  await ctx.close();
+}
+// ============ 12b. a module that cannot be fetched (a fresh page: the module is not in it yet)
+{
+  const { page, ctx } = await open('module cannot be fetched');
+  await search(page, 'MTEJA 501', '501');
+  const f0 = files.length, m12b = mark();
+  trouble.failModule = 1;
+  await sheet(page, '501');
+  await page.waitForFunction(() => !!document.querySelector('#hxBody .hxtry'), null, { timeout: 9000 }).catch(() => {});
+  const noMod = await page.evaluate(() => { const b = document.getElementById('hxBody'), r = b.querySelector('.hxtry');
+    return { text: b.innerText.replace(/\s+/g, ' ').trim(), retryH: r ? Math.round(r.getBoundingClientRect().height) : 0, mod: typeof window.HX, hist: !!document.getElementById('histBox') }; });
+  check('12 a module that cannot be fetched is said on the card, with Try again; nothing was asked of the server', /Imeshindikana kupakia sehemu hii/.test(noMod.text) && /Jaribu tena \/ Try again/.test(noMod.text) && noMod.retryH >= 44
+    && noMod.mod === 'undefined' && noMod.hist && since(m12b, /^api_callExtra/).length === 0, JSON.stringify(noMod));
+  await words(page, 'a module that cannot be fetched');
+  await page.click('#hxBody .hxtry');
+  await filled(page);
+  check('12 Try again fetches the module again and fills the card', files.length === f0 + 2 && since(m12b, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase'
+    && await page.evaluate(() => document.querySelectorAll('#hxBody input.hxcb').length) === 7, JSON.stringify({ files: files.slice(f0), reqs: reqs.slice(m12b).map(r => r.fn) }));
   await ctx.close();
 }
 
@@ -317,9 +388,7 @@ function noisePng(w, h) {
   const { page, ctx } = await open('locked, browser');
   await search(page, 'MTEJA 504', '504');
   await sheet(page, '504');
-  await page.click('#hxTog');
-  await page.waitForFunction(() => !!document.querySelector('#hxBody input.hxcb'), null, { timeout: 9000 }).catch(() => {});
-  await page.waitForTimeout(250);
+  await filled(page);
   const locked = await page.evaluate(() => ({ boxes: document.querySelectorAll('#hxBody input.hxcb').length, off: document.querySelectorAll('#hxBody input.hxcb:disabled').length,
     ticked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), commentOff: document.getElementById('hxComment').disabled, save: !!document.getElementById('hxSave'),
     add: !!document.getElementById('hxAdd'), drop: document.querySelectorAll('[data-hx-drop]').length, open: document.querySelectorAll('[data-hx-open]').length, note: (document.querySelector('.hxlock') || {}).textContent }));
@@ -338,7 +407,6 @@ function noisePng(w, h) {
     () => { window.__saved = []; window.HopeCalls = { getDeviceId() { return 'dF'; }, saveBase64(name, mime, b64) { window.__saved.push({ name, mime, len: b64.length }); return 'OK ' + name; } }; });
   await search(page, 'MTEJA 504', '504');
   await sheet(page, '504');
-  await page.click('#hxTog');
   await page.waitForFunction(() => !!document.querySelector('#hxBody [data-hx-open]'), null, { timeout: 9000 }).catch(() => {});
   await page.click('#hxBody [data-hx-open]');
   await page.waitForFunction(() => window.__saved && window.__saved.length === 1, null, { timeout: 9000 }).catch(() => {});

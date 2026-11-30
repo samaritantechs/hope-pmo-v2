@@ -1,8 +1,9 @@
-/* callextra -- the Extra followup checklist on the phone's customer sheet (handbook Part 180). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/callextra.js?v=CALL_BUILD, the
-   first time an officer TAPS "Fungua / Open" on the checklist card of a sheet whose row wears the circled 18, and never before (nothing in the app waits for it, and a phone that cannot fetch it
-   just says so on that tap). Bump `var CALL_BUILD` in public/call.html whenever this file changes.
+/* callextra -- the Extra followup checklist on the phone's customer sheet (handbook Part 180 and its addendum 1). A plain ES5 script, no build step: HOPE Calls fetches it as
+   /mod/callextra.js?v=CALL_BUILD, the first time a sheet whose row wears the circled 18 is opened, a moment after that sheet is drawn, and never before (nothing in the app waits for it, and a
+   phone that cannot fetch it says so on the card, with a button to try again). Bump `var CALL_BUILD` in public/call.html whenever this file changes.
 
      "Why 18+ has no extra followup" -- the owner, 30 Nov 2026, with the phone's sheet of a customer who wears the circled 18
+     "We shouldnt have the funga and fungua for extra followup checklist : just drop it auto" -- the owner, the same day
 
    WHAT IT IS. The same checklist the portal's defaulter card gives everybody (public/mod/extra.js): seven things that may be true of the customer, in the owner's order and words, a comment, and up
    to five papers. The customer stays on every list and is followed up as before: the checklist is a place to write down what is found out. THIS FILE decides nothing. It asks the call door for the
@@ -10,7 +11,7 @@
    the seven reasons and the limits come FROM THE ANSWER (never typed here), whether the customer has a checklist and whether it is locked is the server's word, and so is every refusal, which is
    shown as it comes. Everything a person typed is drawn as TEXT.
 
-   FOR A HANDSET. A tap target is at least 44 pixels high; the card starts closed and the sheet's own follow-up form stays where it was; a photo is shrunk in the page to a JPEG that fits the
+   FOR A HANDSET. A tap target is at least 44 pixels high; the card fills in by itself and the sheet's own follow-up form stays where it was; a photo is shrunk in the page to a JPEG that fits the
    limit (the server decides by the bytes, never by the name); a paper that was sent and whose answer was lost is sent again with the SAME id, so it is saved once; a photo opens on the sheet itself
    and a PDF is handed to the Downloads folder by the app (HopeCalls.saveBase64) or downloaded by the browser; taking a paper off is two taps (a WebView may not show a question box at all).
    Whatever the officer is doing, an answer that arrives after the sheet has moved on to another customer is dropped.
@@ -26,7 +27,7 @@
   function say_(e) { return String((e && e.message) || e || ''); }
   function kb_(bytes) { return Math.max(1, Math.round((Number(bytes) || 0) / 1024)) + ' KB'; }
 
-  /* ------------------------------------------------------------------ the styles: this card's own, added once, with the first open */
+  /* ------------------------------------------------------------------ the styles: this card's own, added once, with the first card */
   function css_() {
     if (document.getElementById('hxCss')) return;
     var s = document.createElement('style');
@@ -109,23 +110,29 @@
     return ticks_().sort().join(',') !== (row.reasons || []).slice().sort().join(',') || comment_() !== String(row.comment || '');
   }
   function showDirty_() { var el = document.getElementById('hxDirty'); if (el) el.className = 'hxdirty' + (dirty_() ? '' : ' hide'); }
-  function setTog_(open) { var t = ST.box && ST.box.querySelector('#hxTog'); if (t) { t.disabled = false; t.textContent = open ? 'Funga / Close' : 'Fungua / Open'; } }
-  function problem_(msg) {
+  /** What the card says when the checklist cannot be shown. `retry` adds a Try again button: for a request that FAILED, never for a state the server stated. */
+  function problem_(msg, retry) {
     var b = body_();
-    if (b) b.innerHTML = '<div class="hxlock" style="background:var(--badbg);border-color:var(--badline);color:var(--bad)">' + esc(msg) + '</div>';
-    setTog_(true);
+    if (!b) return;
+    b.innerHTML = '<div class="hxlock" style="background:var(--badbg);border-color:var(--badline);color:var(--bad)">' + esc(msg) + '</div>' +
+      (retry ? '<button type="button" class="btn btn-ghost hxbtn" id="hxRetry" style="margin-top:6px">Jaribu tena / Try again</button>' : '');
+    var r = document.getElementById('hxRetry');
+    if (r) r.onclick = function () { if (ST.box && ST.ref) HX.open(ST.box, ST.ref); };
   }
   /** Draw an answer on the card. A customer with no checklist who is not old enough to have one, a switched-off section and a handset that must sign in again are SAID, in the staff's own words. */
   function draw_(d) {
     var b = body_();
     if (!b) return;
-    if (!d || d.ok === false) { problem_(d && d.error === 'DEVICE_NOT_REGISTERED' ? 'Ingia tena kwenye app. / Sign in to the app again.' : FIRST_OPEN_FAIL_); return; }
+    if (!d || d.ok === false) {
+      if (d && d.error === 'DEVICE_NOT_REGISTERED') problem_('Ingia tena kwenye app. / Sign in to the app again.');
+      else problem_(FIRST_OPEN_FAIL_, true);
+      return;
+    }
     ST.d = d;
     if (d.on === false) { problem_(d.note || FIRST_OPEN_FAIL_); return; }
     if (!d.case && !d.candidate) { problem_('Mteja huyu hana orodha ya ufuatiliaji wa ziada. / This customer has no extra followup checklist.'); return; }
     b.innerHTML = sectionHtml_(d);
     wire_(b, d);
-    setTog_(true);
   }
   function wire_(b, d) {
     var i, boxes = b.querySelectorAll('input.hxcb'), save = document.getElementById('hxSave'), cm = document.getElementById('hxComment'), file = document.getElementById('hxFile');
@@ -141,8 +148,8 @@
     for (i = 0; i < drops.length; i++) drops[i].onclick = (function (btn, id) { return function () { drop_(btn, id); }; })(drops[i], drops[i].getAttribute('data-hx-drop'));
   }
 
-  /* ------------------------------------------------------------------ open, close, save */
-  /** Open the card for `ref`: one request (the checklist of this customer), asked now and never before. */
+  /* ------------------------------------------------------------------ open, save */
+  /** Fill the card for `ref`: one request (the checklist of this customer). The page calls it once for each drawing of the card; the card's own Try again, after a request that failed. */
   HX.open = function (box, ref) {
     css_();
     var tok = ++ST.tok;
@@ -154,19 +161,9 @@
       draw_(d);
     }).catch(function (e) {
       if (!mine_(tok)) return;
-      problem_(say_(e) || FIRST_OPEN_FAIL_);
+      problem_(say_(e) || FIRST_OPEN_FAIL_, true);
     });
   };
-  /** Show or hide the body of an already drawn card (the first tap draws it; the next ones fold it). */
-  HX.toggle = function (box) {
-    var b = box && box.querySelector('#hxBody');
-    if (!b) return;
-    var hide = b.style.display !== 'none';
-    b.style.display = hide ? 'none' : '';
-    var t = box.querySelector('#hxTog');
-    if (t) t.textContent = hide ? 'Fungua / Open' : 'Funga / Close';
-  };
-  HX.drawn = function (box) { var b = box && box.querySelector('#hxBody'); return !!(b && b.innerHTML && ST.box === box); };
 
   function save_() {
     var ref = ST.ref, tok = ST.tok, btn = document.getElementById('hxSave');
