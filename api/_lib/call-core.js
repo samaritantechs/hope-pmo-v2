@@ -3420,6 +3420,26 @@ async function find(db, [dev, q], nowMs) {
   return { ok: true, rows, loansReady: !(loansRes && loansRes.error), ...(dnOk ? {} : { dnOk: false }), ...(xOk ? {} : { xOk: false }) };
 }
 
+/* THE EXTRA FOLLOWUP CHECKLIST ON THE PHONE'S CUSTOMER SHEET -- 30 Nov 2026 (handbook Part 180).
+
+     "Why 18+ has no extra followup" -- the owner, with the sheet of a customer who wears the circled 18
+
+   Five functions, one for each of the staff's five at the portal (a case, a save, a paper added, a paper opened, a paper taken off), run for the officer this handset is registered to by
+   api/_lib/call-extra.js, which holds no rule of its own (it runs the portal's own functions). THIS is only the door: it knows who the handset is and which teams they may work, and it loads
+   that module by a dynamic import when one of the five is CALLED, so a process that never meets one never loads it and nothing on /api/upload or on the call app's hot paths reaches it.
+   READS ADDED TO /api/call: NONE on a list, a sync, the boot, the bell, a customer's history or the search. The page asks only when an officer taps to open the checklist card of a sheet whose
+   row wears the 18: the device lookup every call makes, the team scope (the registry read is kept a minute for each process), then the staff function's own small reads by key. */
+function extraPhone_(name) {
+  return async function api_callExtra(db, [dev, p], nowMs) {
+    const cu = await userByDeviceSoft(db, dev);
+    if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+    const base = await scopedUser(db, cu, nowMs);
+    const teams = await scopeFor(db, base);
+    const X = await import('./call-extra.js');
+    return X.runExtraPhone(db, { name: cu.name, role: cu.role, teams }, name, p, nowMs);
+  };
+}
+
 const HANDLERS = {
   api_brand: brand,
   api_teamCode: teamCode,
@@ -3440,6 +3460,11 @@ const HANDLERS = {
   api_callBeat: callBeat,
   api_callCustPin: custPin,
   api_callFind: find,
+  api_callExtraCase: extraPhone_('extraCase'),
+  api_callExtraSave: extraPhone_('extraSave'),
+  api_callExtraFileAdd: extraPhone_('extraFileAdd'),
+  api_callExtraFile: extraPhone_('extraFile'),
+  api_callExtraFileRemove: extraPhone_('extraFileRemove'),
 };
 export async function callApi(db, fn, args, nowMs = Date.now()) {
   /* AN OWN NAME, NEVER AN INHERITED ONE (own-name.js says why: HANDLERS['constructor'] was `Object`, which hands back the database client, from a door that asks for no

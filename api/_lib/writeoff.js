@@ -455,10 +455,23 @@ async function fileAddCore(db, user, args, nowMs, staff) {
   if (!Array.isArray(cases)) throw bad(noteOf(staff));
   if (!cases.length) throw bad('Hifadhi kadi kwanza, kisha ongeza faili. / Save the card first, then add the file.');
   if (cases[0].confirmed_at) throw bad(lockedOf(staff));
+  /* A PAPER THAT CAN BE SENT TWICE IS MADE SO THAT THE SECOND COPY CANNOT EXIST (the phone's page: a handset on mobile data whose answer was lost sends the same paper again). The page may name the
+     paper's id (a UUID it made when the photo was chosen); the same id is the same paper, so a second send of it finds it saved and changes nothing. The portal's page names none and gets a fresh id,
+     exactly as before. */
+  const named = isUuid(a.id) ? String(a.id).toLowerCase() : null;
+  if (named && have.some(f => String(f.id).toLowerCase() === named)) return { ref, files: have.map(metaOf) };
   if (have.length >= FILE_MAX) throw bad('Faili ' + FILE_MAX + ' tu kwa kila mteja. / At most ' + FILE_MAX + ' files for a customer.');
-  const row = { id: randomUUID(), ref, name: cleanName(a.name, mime), mime, bytes: paper.bytes, data: paper.b64, uploaded_by: whoOf(user), uploaded_at: new Date(nowMs).toISOString() };
+  const row = { id: named || randomUUID(), ref, name: cleanName(a.name, mime), mime, bytes: paper.bytes, data: paper.b64, uploaded_by: whoOf(user), uploaded_at: new Date(nowMs).toISOString() };
   const { error } = await db.from('writeoff_files').insert([row]);
-  if (error) { if (tableMissing(error)) throw bad(noteOf(staff)); throw new Error(error.message); }
+  if (error) {
+    if (tableMissing(error)) throw bad(noteOf(staff));
+    /* The same paper sent twice at once: both passed the check above and the second met the id. It is saved if it is this customer's. */
+    if (named && String(error.code) === '23505') {
+      const now = await readFileMeta(db, [ref]);
+      if (now.some(f => String(f.id).toLowerCase() === named)) return { ref, files: now.map(metaOf) };
+    }
+    throw new Error(error.message);
+  }
   return { ref, files: [...have, row].map(metaOf) };
 }
 /** The paper's one row, with its contents, once its case is shown to be in the person's teams. */

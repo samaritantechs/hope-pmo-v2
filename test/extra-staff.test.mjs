@@ -246,7 +246,14 @@ test('A FAILURE THE DATABASE REPORTS IN ITS OWN WORDS (a table\'s name, a constr
 test('NOTHING OF THIS IS ON THE UPLOAD OR THE CALL APP, the module is loaded only when a function is called, and the staff\'s page module carries no word of the audit', () => {
   const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/call-core.js', 'api/_lib/notify.js']) assert.ok(!/extraCase|extraSave|writeoff/i.test(strip(rd(f))), f + ' knows nothing of the checklist');
+  for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/notify.js']) assert.ok(!/extraCase|extraSave|writeoff/i.test(strip(rd(f))), f + ' knows nothing of the checklist');
+  /* THE PHONE'S SHEET HAS THE CHECKLIST SINCE 30 NOV (the owner's question "Why 18+ has no extra followup", handbook Part 180): the call door has ONE thin door to it, `extraPhone_` and its five
+     entries, which loads api/_lib/call-extra.js by a dynamic import when one of the five is CALLED (test/call-extra.test.mjs holds that, and that no list, sync, boot or bell reads it). Nothing else of
+     the call door's code knows the word. */
+  const callCore = strip(rd('api/_lib/call-core.js'))
+    .replace(/function extraPhone_\([\s\S]*?\n\}\n/, '')
+    .replace(/^\s*api_callExtra\w+: extraPhone_\('\w+'\),\n/gm, '');
+  assert.ok(!/extraCase|extraSave|writeoff/i.test(callCore), 'api/_lib/call-core.js knows nothing of the checklist beyond the phone\'s one door (extraPhone_ and its five entries)');
   const core = strip(rd('api/_lib/portal-core.js'));
   assert.ok(!/from '\.\/writeoff\.js'/.test(core), 'no static import');
   for (const fn of ['extraCase', 'extraSave', 'extraFileAdd', 'extraFile', 'extraFileRemove']) assert.ok(new RegExp('async function ' + fn + '\\(db, user, a(?:, nowMs)?\\)[^\\n]*import\\(\'\\./writeoff\\.js\'\\)').test(core), fn + ' loads the module when it is called');

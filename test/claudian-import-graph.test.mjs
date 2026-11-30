@@ -65,6 +65,18 @@ for (const entry of ['api/upload.js', 'api/call.js']) {
   });
 }
 
+/* THE EXTRA FOLLOWUP CHECKLIST'S TWO MODULES (handbook Part 180) are loaded by a dynamic import made when one of their functions is CALLED: the portal's write-off module (api/_lib/writeoff.js, which
+   portal-core.js imports lazily, and which pulls in the Iliyonasia register's reader) and the call door's thin runner of it (api/_lib/call-extra.js). Nothing under /api/upload or /api/call loads
+   either at start; the call door asks for them only on an officer's tap on the checklist card. (The 18's SET and its line, extra-marks.js and old-line.js, ARE in both graphs on purpose: Part 179.) */
+for (const entry of ['api/upload.js', 'api/call.js']) {
+  test('NEITHER THE WRITE-OFF MODULE NOR THE PHONE\'S CHECKLIST RUNNER IS REACHABLE BY A STATIC IMPORT FROM ' + entry.toUpperCase() + ' (CLAUDE.md section 1)', () => {
+    const g = staticGraph(entry);
+    assert.ok(g.length > 10 && g.some(f => f.endsWith('supabase.js')), 'the walker really walked the graph of the entry (' + g.length + ' modules)');
+    const hit = g.filter(f => /(^|[\\/])(writeoff|call-extra)\.js$/.test(f));
+    assert.deepEqual(hit, [], entry + ' reaches the checklist through a static import: ' + hit.join(', '));
+  });
+}
+
 test('THE ONLY DOOR TO THE HELPER FROM THE PORTAL IS A DYNAMIC IMPORT, made when its functions are called (so the portal, which /api/upload imports, never loads it at start)', () => {
   const core = stripComments(fs.readFileSync(path.join(ROOT, 'api/_lib/portal-core.js'), 'utf8'));
   assert.ok(!/(?:^|[\n;])\s*(?:import|export)\s+[^'"`;]*?['"][^'"]*claudian[^'"]*['"]/.test(core), 'portal-core.js has no static import of a helper module');
