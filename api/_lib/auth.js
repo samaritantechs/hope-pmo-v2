@@ -1,5 +1,6 @@
 import { supabase, runQuery, friendlyDbError } from './supabase.js';
 import { requireSystemOpen } from './system-gate.js';
+import { isLostRole, lostWall, LOST_TEAM } from './lost-phone.js';
 
 /** Same shape and job as auth_() in Code.gs: resolve an access code to
     {code, name, role, teams, tabs}. Throws on an invalid code -- callers don't need to
@@ -28,6 +29,9 @@ export async function authCode(code, db = supabase) {
      match more rows than itself. */
   const data = exact || await caseInsensitiveCode(code, db);
   if (!data) throw new AuthError('Invalid access code.');
+  /* A LOST PHONE'S CODE (lost-phone.js): it still signs in, so the page never drops it and the app goes on reporting where the phone is, and it
+     holds NOTHING -- one team that no team is called, and no tab -- whatever its row says. Decided here, on the row this request already read. */
+  if (isLostRole(data.role)) return { code: data.code, name: data.name, role: data.role, teams: [LOST_TEAM], tabs: [], lost: true };
   return {
     code: data.code,
     name: data.name,
@@ -184,6 +188,8 @@ export function isReadOnly(user) {
 }
 
 export function resolveTabs(user, roleTabs) {
+  // A lost phone's code opens nothing, whatever is ticked on its row or on a role somebody later names the same (lost-phone.js).
+  if (isLostRole(user.role)) return [];
   if (String(user.role || '').trim().toUpperCase() === 'ADMIN') return ADMIN_TABS.slice();
   // Everything an admin can SEE, none of what an admin can DO -- upload is a write tool.
   if (isReadOnly(user)) return USER_TABS.concat(['settings', 'audit']);
@@ -238,6 +244,7 @@ export async function can(user, tab) {
   // ADMIN whose TABS cell is blank was refused by /api/upload ("Upload permission is required
   // for your access code") even though the portal UI showed the tab -- the UI and the
   // enforcement have to read the SAME rule, and this is the third caller of it.
+  if (isLostRole(user.role)) return false;                // a lost phone's code holds no tab: no read is made to find that out
   if (String(user.role || '').trim().toUpperCase() === 'ADMIN') return true;
   // A read-only code never holds upload, whatever its row or role says -- see resolveTabs.
   if (isReadOnly(user) && tab === 'upload') return false;
@@ -306,8 +313,12 @@ export async function authCodeResolvedPortal(code) {
 /** Every door into the system side of this deployment: identity, then the admin's open/closed
     switch. Calls has its own door (api/call.js) and is deliberately NOT behind this one -- the
     whole point of closing the system is that field officers carry on working. */
-export async function gatedUser(code) {
+export async function gatedUser(code, opts) {
   const user = await authCodeResolvedPortal(code);
+  /* A LOST PHONE'S CODE (lost-phone.js) passes ONE door, the portal's (`lostOk`), where it may report its position and nothing else. Every other
+     door answers it with the outage words -- never a 401, which would sign the page out and stop the phone reporting. It is not asked the
+     open/closed switch either: it can open nothing, and a closed system must not end the trail. */
+  if (user.lost) { if (opts && opts.lostOk) return user; throw lostWall(); }
   await requireSystemOpen(supabase, user);
   return user;
 }

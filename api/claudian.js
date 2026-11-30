@@ -2,6 +2,7 @@ import { supabase } from './_lib/supabase.js';
 import { withApi, gatedUser } from './_lib/auth.js';
 import { userByDevice, pseudoUser } from './_lib/call-core.js';
 import { claudianHandle, portalSubject, callSubject } from './_lib/claudian.js';
+import { isLostRole, lostWall } from './_lib/lost-phone.js';
 
 // POST /api/claudian   { code | device, op: 'status' | 'faq' | 'ask', q, id, lang, hist }
 // Claudian-PMO, the helper in the corner of the portal (identified by the access code, through the same door as every portal call) and of
@@ -20,6 +21,7 @@ export default withApi(async (req) => {
       throw e;
     }
     if (!cu) { const e = new Error('This device is not registered.'); e.status = 401; throw e; }
+    if (isLostRole(cu.role)) throw lostWall();          // a lost phone's handset is answered by nobody (lost-phone.js): the outage words, and no model call
     subject = callSubject(cu, pseudoUser(cu), body.device);
   } else {
     subject = portalSubject(await gatedUser(body.code));

@@ -9,6 +9,7 @@ import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
 import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { isSystemOpen } from './system-gate.js';
+import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
@@ -194,9 +195,25 @@ async function userByDeviceSoft(db, dev) {
   try { return await userByDevice(db, dev); }
   catch (e) { if (e && e.accountOff) return null; throw e; }
 }
+/** A LOST PHONE'S HANDSET (lost-phone.js) IS ANSWERED THE OUTAGE WORDS BY EVERYTHING THAT IS NOT NARROWED TO ITS SCOPE. The lists, the search, the
+    report, the summary and the bell are narrowed to a team no team is called and find nothing; a customer's history, a follow-up, a pinned place,
+    the checklist and the way across to the portal are asked for BY REF or BY NAME and would not be, so they stop here. On the row the request
+    already read: no read is added for anybody. */
+function lostStop_(cu) { if (cu && isLostRole(cu.role)) throw lostWall(); }
+/** A LOST PHONE'S SYNC THAT CARRIES NO CALL IS STILL THE PHONE SAYING IT IS SWITCHED ON, so its time is stamped: that is the "last heard" Officer
+    locations shows for a handset. One small write, for a lost handset's own empty sync only; an ordinary handset's empty sync writes nothing,
+    as before. Never in the way of the answer. */
+async function lostHeard_(db, cu, nowMs) {
+  if (!cu || !isLostRole(cu.role)) return;
+  try { await db.from('call_users').update({ last_sync: new Date(nowMs).toISOString() }).eq('user_id', cu.user_id); } catch (e) { /* the stamp is a courtesy */ }
+}
 /** A call_users row -> the same {name, role, teams} shape authCode returns, so teamAllowed
     works identically whether the caller came from the portal or the calls app. */
 export function pseudoUser(cu) {
+  /* A LOST PHONE'S HANDSET (lost-phone.js): it stays registered, so its position and its call log go on arriving, and it is scoped to ONE team that
+     no team is called -- every list, search, report and summary it asks for is narrowed to that and finds nothing. Decided on the row the request
+     already read; the codes and the teams are never asked for it (scopedUser, leaderTeamsLive_ and the admin test all stop here first). */
+  if (isLostRole(cu.role)) return { name: cu.name, role: cu.role, teams: [LOST_TEAM], leader: !!cu.is_leader };
   const lt = cu.leader_teams;
   /* A HOME TEAM OF NULL MEANS EVERY TEAM, NOT A TEAM CALLED "".
      An ALL-teams admin registers with team = NULL on purpose (call_users.team is a foreign key,
@@ -224,6 +241,7 @@ export function pseudoUser(cu) {
     A LEADER'S TEAMS ARE THE CODE'S, LIVE -- see leaderTeamsLive_ -- not the copy registration
     stored. */
 export async function scopedUser(db, cu, nowMs) {
+  if (cu && isLostRole(cu.role)) return pseudoUser(cu);     // a lost phone: the one empty scope, and no read
   if (!cu || !cu.is_leader) {
     const u = pseudoUser(cu);
     if (!u.teams) return u;
@@ -330,6 +348,7 @@ async function boot(db, [dev], nowMs) {
   // Asked the portal's way -- see callSystemAdmin_. Free for an ordinary officer. The leader's
   // live scope comes off the same read, in the same breath (leaderTeamsLive_).
   const [systemAdmin, lt] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs)]);
+  const lost = isLostRole(cu.role);
   return {
     ok: true,
     systemOpen,
@@ -350,7 +369,8 @@ async function boot(db, [dev], nowMs) {
        permission, the code is. So a handset that registered as an admin and has since been
        demoted gains nothing at all by seeing it. */
     systemAdmin,
-    userId: cu.user_id, name: cu.name, team: cu.team, role: cu.role,
+    /* A lost phone (lost-phone.js) is shown its name without the mark and a plain role and team: the screen in a thief's hand says nothing. */
+    userId: cu.user_id, name: lost ? lostShownName(cu.name) : cu.name, team: lost ? null : cu.team, role: lost ? LOST_SHOWN_ROLE : cu.role,
     leader: !!cu.is_leader,
     // Whether the teams table names this person as a GMO / MANAGER / BIKE officer anywhere --
     // that, not their login role, is what gives them a rotation list to work.
@@ -360,7 +380,7 @@ async function boot(db, [dev], nowMs) {
     expdfOwner,
     // A bike officer: the phone shows four lists and no more (see above).
     bikeView,
-    leaderTeams: cu.is_leader ? (!lt || !lt.length ? 'ALL' : lt.join(',')) : '',
+    leaderTeams: lost ? LOST_SHOWN_TEAM : (cu.is_leader ? (!lt || !lt.length ? 'ALL' : lt.join(',')) : ''),
     /* THE TEAM LIST, NARROWED TO WHAT THIS HANDSET MAY SEE.
        The unauthenticated branch above stopped publishing every team name years ago, and says
        why: "half of what made self-registration work: pick a team off the list, get its book."
@@ -370,7 +390,7 @@ async function boot(db, [dev], nowMs) {
        paid for on every boot, in exchange for nothing.
        A leader over named teams gets those; an all-teams leader legitimately gets all; an
        ordinary officer gets their own and no other. */
-    teams: (cu.is_leader && (!lt || !lt.length))
+    teams: lost ? [] : (cu.is_leader && (!lt || !lt.length))
       ? teams
       : (cu.is_leader
           ? teams.filter(t => (lt || []).some(x => K(x) === K(t)))
@@ -1014,6 +1034,7 @@ function handsetVersion_(base, teams) {
 }
 
 async function leaderTeamsLive_(db, cu, nowMs) {
+  if (cu && isLostRole(cu.role)) return [LOST_TEAM];        // a lost phone never takes a code's teams by its name (lost-phone.js)
   if (!cu || !cu.is_leader) return cu ? (cu.leader_teams || null) : null;
   const src = await adminTabsSource_(db, nowMs);
   const mine = (src.codes || []).filter(c => K(c.name) === K(cu.name));
@@ -1026,6 +1047,7 @@ async function leaderTeamsLive_(db, cu, nowMs) {
     holds the two doors to the same answer. */
 export function callIsAdmin_(cu, codes, roles) {
   if (!cu || !cu.is_leader) return false;                 // a team-code handset is never one
+  if (isLostRole(cu.role)) return false;                  // nor is a lost phone, whatever a code of its name holds
   if (K(cu.role) === 'ADMIN') return true;                // as before, and still true
   const mine = (codes || []).find(c => K(c.name) === K(cu.name));
   /* resolveTabs' own two rules, in its own order: an ADMIN role holds every tab whatever its
@@ -1038,6 +1060,7 @@ export function callIsAdmin_(cu, codes, roles) {
 
 async function callSystemAdmin_(db, cu, nowMs) {
   if (!cu || !cu.is_leader) return false;                 // no read at all for an officer
+  if (isLostRole(cu.role)) return false;                  // nor for a lost phone
   if (K(cu.role) === 'ADMIN') return true;                // no read needed for the obvious case
   const src = await adminTabsSource_(db, nowMs);
   return callIsAdmin_(cu, src.codes, src.roles);
@@ -1909,7 +1932,7 @@ async function sync(db, [dev, calls], nowMs) {
   const rawVersion = vs('DATA_VERSION') || '';
   // What the handset compares carries its scope (handsetVersion_); the index key stays the raw stamp.
   const dataVersion = handsetVersion_(rawVersion, user.teams);
-  if (!calls.length) return { ok: true, added: 0, dup: 0, watermark: wm, portfolio: 0, nonPortfolio: 0, dataVersion };
+  if (!calls.length) { await lostHeard_(db, cu, nowMs); return { ok: true, added: 0, dup: 0, watermark: wm, portfolio: 0, nonPortfolio: 0, dataVersion }; }
   const byNum = await phoneIndex(db, nowMs, rawVersion, vs('NEW_NUMBER_VERSION') || '');
   const records = [];
   const seenBatch = {};
@@ -1953,7 +1976,7 @@ async function sync(db, [dev, calls], nowMs) {
     if (mine) pf++; else npf++;
     if (ts > wm) wm = ts;
   }
-  if (!records.length) return { ok: true, added: 0, dup: batchDup, watermark: wm, portfolio: 0, nonPortfolio: 0, dataVersion };
+  if (!records.length) { await lostHeard_(db, cu, nowMs); return { ok: true, added: 0, dup: batchDup, watermark: wm, portfolio: 0, nonPortfolio: 0, dataVersion }; }
   // Dedup is the id PRIMARY KEY itself -- on conflict do nothing. No lock, no read-then-write
   // race: two overlapping syncs of the same call cannot both insert it, by construction.
   const { data: inserted, error } = await db.from('call_logs')
@@ -2031,6 +2054,7 @@ const locOut_ = lr => ({ lat: Number(lr.lat), lng: Number(lr.lng), acc: lr.acc =
 async function comments(db, [dev, ref], nowMs = Date.now()) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);
   const skipLoc = (custLocGone_.get(db) || 0) > nowMs;
   /* The four columns this list draws, newest first, capped. A customer with three years of
      imported history has hundreds of notes and nobody scrolls past the last few dozen -- and
@@ -2123,6 +2147,7 @@ const metersBetween_ = (la1, lo1, la2, lo2) => {
 async function custPin(db, [dev, p], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);
   p = p || {};
   const ref = String(p.ref == null ? '' : p.ref).trim();
   if (!ref) return { ok: false, error: 'NO_REF' };
@@ -2181,6 +2206,7 @@ async function custPin(db, [dev, p], nowMs) {
 async function addComment(db, [dev, p], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) throw new Error('Device not registered.');
+  lostStop_(cu);
   p = p || {};
   const ref = String(p.ref == null ? '' : p.ref).trim();
   if (!ref) throw new Error('ref is required');
@@ -2659,6 +2685,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
 async function report(db, [dev, from, to, team, leader], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);                                          // the report lists the handset's own row, name and all: a lost phone is not shown it
   if (!cu.is_leader) throw new Error('Leader access only.');
   const teamRows = await readTeamsAll(db);
   const { teamsOf, posOf } = buildLeaderMaps(teamRows);
@@ -3186,6 +3213,7 @@ async function callNotifSeen(db, [dev], nowMs) {
 async function portalCode(db, [dev], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);                                          // never handed a code: the one of its own name may be the person's new one
   if (!cu.is_leader) {
     const rows = await readTeamsAll(db, nowMs);
     const t = rows.find(r => K(r.team) === K(cu.team));
@@ -3433,6 +3461,7 @@ function extraPhone_(name) {
   return async function api_callExtra(db, [dev, p], nowMs) {
     const cu = await userByDeviceSoft(db, dev);
     if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+    lostStop_(cu);
     const base = await scopedUser(db, cu, nowMs);
     const teams = await scopeFor(db, base);
     const X = await import('./call-extra.js');
@@ -3466,6 +3495,8 @@ const HANDLERS = {
   api_callExtraFile: extraPhone_('extraFile'),
   api_callExtraFileRemove: extraPhone_('extraFileRemove'),
 };
+/** Every name the call door answers to: for the tests that sweep the whole door (a lost phone's handset, for one). */
+export const CALL_FUNCTIONS = Object.keys(HANDLERS);
 export async function callApi(db, fn, args, nowMs = Date.now()) {
   /* AN OWN NAME, NEVER AN INHERITED ONE (own-name.js says why: HANDLERS['constructor'] was `Object`, which hands back the database client, from a door that asks for no
      sign-in). One string test and one hasOwnProperty a request: no read, no wait. */
