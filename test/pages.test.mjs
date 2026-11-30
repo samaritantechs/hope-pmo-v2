@@ -4253,3 +4253,79 @@ test('PHONE: the list says it when the server could not have the set (one bit of
   assert.ok(/a\.dnOk === false/.test(note) && !/!a\.dnOk/.test(note), 'only an explicit false says it');
   assert.equal((note.match(/return '<div style=/g) || []).length, 1, 'still ONE line above the list, never two');
 });
+
+/* =====================================================================================
+   THE DISBURSEMENT DATE ON THE CUSTOMER'S SHEET -- "Status / Disb" (30 Nov 2026, handbook Part 178)
+   =====================================================================================
+   "At customer card / Row of hali ya mteja / customer status just name it short into: Status / Disb
+    [e.g Chronic 5 Jun 24] / For us to notice dib date of customer right there since the disb date is
+    already in the def file columns" -- the owner
+
+   These RUN the page's own code (the helpers and the sheet builder, cut out of call.html) on stand-ins.
+*/
+function disbPage_() {
+  const call = callPage_();
+  // the page's own statusChip comes with the helpers (it sits right before them), so the chip is the real one
+  const helpers = call.slice(call.indexOf('function statusChip'), call.indexOf('/* ================= native bridge'));
+  const sheetSrc = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
+  assert.ok(helpers.includes('function disbShort_') && helpers.includes('function disbHtml_') && helpers.startsWith('function statusChip'), 'the slice holds the chip and both helpers');
+  assert.ok(sheetSrc.startsWith('function sheetSkeleton') && sheetSrc.includes('Status / Disb'), 'the slice holds the sheet builder');
+  const fns = new Function('esc', 'money', 'telHref', 'locIcons_', 'dnMark_', 'S',
+    helpers + '\n' + sheetSrc + '\nreturn { disbShort_, disbHtml_, sheetSkeleton };')(
+    esc_, v => String(v), v => String(v), () => '', () => '', { boot: { fuStatuses: [] } });
+  return { call, ...fns };
+}
+
+test('PHONE: the date is made short as the owner wrote it ("5 Jun 24"), by splitting the stored day, and a day that does not exist is no day', () => {
+  const { disbShort_ } = disbPage_();
+  assert.equal(disbShort_('2024-06-05'), '5 Jun 24', 'the owner\'s own example');
+  ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].forEach((m, i) =>
+    assert.equal(disbShort_('2026-' + String(i + 1).padStart(2, '0') + '-11'), '11 ' + m + ' 26', 'month ' + (i + 1)));
+  assert.equal(disbShort_('2026-01-09'), '9 Jan 26', 'no zero before the day');
+  assert.equal(disbShort_('2025-12-31'), '31 Dec 25', 'the last day of the year, and no shifting by a time zone');
+  assert.equal(disbShort_('2024-02-29'), '29 Feb 24', 'a leap day exists');
+  for (const bad of ['', null, undefined, 'x', '2023-02-29', '2024-02-31', '2024-13-01', '2024-00-10', '2024-06-00', '0024-06-05',
+    '05/06/2024', '2024-6-5', '2024-06-05T00:00:00', '2024-06-055', 20240605, {}]) {
+    assert.equal(disbShort_(bad), '', 'not a day: ' + JSON.stringify(bad));
+  }
+});
+
+test('PHONE: a row with the field and no date says so with a dash; a row from before the field was carried says nothing about it', () => {
+  const { disbHtml_ } = disbPage_();
+  assert.equal(disbHtml_({ disb: '2024-06-05' }), '<span class="dt">5 Jun 24</span>');
+  for (const none of ['', null, '2024-02-31', 'garbage']) {
+    assert.equal(disbHtml_({ disb: none }), '<span class="dt none">\u2014</span>', 'the list was asked and the row holds no date: the dash says so (' + JSON.stringify(none) + ')');
+  }
+  assert.equal(disbHtml_({}), '', 'an older cached row never carried the field: nothing, because a dash would claim there is no date');
+});
+
+test('PHONE: the sheet\'s status row is "Status / Disb": the chip, then the short date, in one value; the old label is gone; no status, no row', () => {
+  const { call, sheetSkeleton } = disbPage_();
+  const base = { ref: '501', name: 'MDAIWA', team: 'KONGOWE', contact: '0714', amt: 90000, installment: 9000, custStatus: 'Chronic', fuStatus: '', ds: '3-12', disb: '2024-06-05' };
+  const html = sheetSkeleton(base);
+  assert.ok(html.includes('<div class="factrow"><span>Status / Disb</span><span class="fv"><span class="chip mut">Chronic</span> <span class="dt">5 Jun 24</span></span></div>'),
+    '"Chronic 5 Jun 24", the owner\'s own example, as one value after the label');
+  assert.ok(!/Hali ya mteja|Customer status/.test(html) && !/Hali ya mteja \/ Customer status/.test(call), 'the old label is gone, from the sheet and from the page');
+  assert.ok(sheetSkeleton({ ...base, disb: '' }).includes('<span class="fv"><span class="chip mut">Chronic</span> <span class="dt none">\u2014</span></span>'), 'no date on file: a dash');
+  const old = { ...base }; delete old.disb;
+  assert.ok(sheetSkeleton(old).includes('<span class="fv"><span class="chip mut">Chronic</span> </span>'), 'an older cached row: the chip alone');
+  assert.ok(!sheetSkeleton({ ...base, custStatus: '' }).includes('Status / Disb'), 'a customer with no status has no row (a search hit that is not in a book)');
+  // every other row of the sheet is where it was, in the order it was
+  const labels = [...html.matchAll(/<div class="factrow"><span>([^<]*)<\/span>/g)].map(m => m[1]);
+  assert.deepEqual(labels, ['Deni / Arrears', 'Rejesho', 'Status / Disb', 'D.S', 'Mdhamini / Guarantor']);
+  // the page's own text goes through esc(): a hostile status or date never becomes markup
+  const hostile = sheetSkeleton({ ...base, custStatus: '<b>x</b>', disb: '<i>2024-06-05</i>' });
+  assert.ok(!hostile.includes('<b>x</b>') && hostile.includes('&lt;b&gt;x&lt;/b&gt;'), 'the status is escaped by the chip builder');
+  assert.ok(hostile.includes('<span class="dt none">\u2014</span>') && !hostile.includes('<i>2024-06-05</i>'), 'a date that is not a stored day is a dash, never markup');
+});
+
+test('PHONE: the label\'s muted colour is for the label only (a chip inside the value must keep its own colour), and CALL_BUILD moved', () => {
+  const call = callPage_();
+  const css = call.slice(call.indexOf('<style'), call.indexOf('</style>')).replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(/\.factrow>span:first-child\{color:var\(--mut\)\}/.test(css), 'a direct child only');
+  assert.ok(!/\.factrow span:first-child/.test(css), 'the descendant form is gone: as a descendant selector it reached the first span of a wrapper, and a chip is a span, so the chip would have turned grey (it is more specific than .chip.ok)');
+  assert.ok(/\.factrow \.fv\{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;/.test(css), 'the value is a wrapping row, pushed to the right like every other value');
+  assert.ok(/\.factrow \.fv \.dt\{font-weight:600;white-space:nowrap\}/.test(css) && /\.factrow \.fv \.dt\.none\{color:var\(--mut\);font-weight:400\}/.test(css),
+    'the date is plain text colour and only the dash is muted (a date in the label\'s grey reads as the label)');
+  assert.ok(!/var CALL_BUILD = '2026-11-29-a'/.test(call), 'CALL_BUILD moved, so every handset picks the sheet up');
+});

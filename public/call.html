@@ -184,7 +184,12 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .partyrow .pname{display:block;font-weight:700;overflow-wrap:anywhere}
 .factrow{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 .factrow:last-child{border-bottom:0}
-.factrow span:first-child{color:var(--mut)}
+.factrow>span:first-child{color:var(--mut)}
+/* A value made of several things (the status chip and the disbursement date, Part 178). The label's muted colour is for the label only: as a descendant
+   selector it reached the first span of any wrapper too, and a chip is a span, so a chip inside a wrapper would have turned grey. */
+.factrow .fv{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 8px;text-align:right}
+.factrow .fv .dt{font-weight:600;white-space:nowrap}
+.factrow .fv .dt.none{color:var(--mut);font-weight:400}
 .callrow{display:flex;align-items:center;gap:10px;margin-top:8px}
 .callrow .btn{width:auto;flex:1;padding:11px}
 .hist-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
@@ -593,6 +598,28 @@ function statusChip(s){
   else if (k==='UNPAID'||k==='DEFAULTER'||k==='YEYE / MDHAMINI HANA USHIRIKIANO') cls = 'bad';
   return '<span class="chip ' + cls + '">' + esc(raw) + '</span>';
 }
+/* THE DISBURSEMENT DATE ON THE CUSTOMER'S SHEET (30 Nov 2026, handbook Part 178).
+
+     "At customer card / Row of hali ya mteja / customer status just name it short into: Status / Disb [e.g Chronic 5 Jun 24] /
+      For us to notice dib date of customer right there since the disb date is already in the def file columns" -- the owner
+
+   The server sends the day as stored (r.disb = 'YYYY-MM-DD', or '' when the row has none: one definition, disbOf_ in call-core.js); this
+   makes it short, split from the text with no Date and no time zone, English month names as in the owner's example. A day that does not
+   exist reads as no day (never 3 March for 31 February). A row that has the field and no date says so with a dash; a row from before the
+   field was carried (an older cached list) says nothing about it, rather than a dash that would claim there is none. */
+var DISB_MON_ = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function disbShort_(v){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v == null ? '' : v));
+  if (!m) return '';
+  var y = +m[1], mo = +m[2], d = +m[3], t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return '';
+  return d + ' ' + DISB_MON_[mo - 1] + ' ' + m[1].slice(2);
+}
+function disbHtml_(r){
+  if (r.disb === undefined) return '';
+  var t = disbShort_(r.disb);
+  return t ? '<span class="dt">' + esc(t) + '</span>' : '<span class="dt none">\u2014</span>';
+}
 
 /* ================= native bridge (Android WebView JS interface, absent in a plain browser) =================
    Contract implemented by com.samaritantechs.hopecalls.HopeCallsBridge:
@@ -857,7 +884,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-11-29-a';
+var CALL_BUILD = '2026-11-30-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2405,7 +2432,7 @@ function sheetSkeleton(r){
         ? '<div class="factrow"><span>Hali / Status</span><b>' + esc(r.note || '') + '</b></div>'
         : '<div class="factrow"><span>Deni / Arrears</span><b>TZS ' + money(r.amt) + '</b></div>'
           + (r.installment !== '' && r.installment != null ? '<div class="factrow"><span>Rejesho</span><span>TZS ' + money(r.installment) + '</span></div>' : ''))
-    + (r.custStatus ? '<div class="factrow"><span>Hali ya mteja / Customer status</span>' + statusChip(r.custStatus) + '</div>' : '')
+    + (r.custStatus ? '<div class="factrow"><span>Status / Disb</span><span class="fv">' + statusChip(r.custStatus) + ' ' + disbHtml_(r) + '</span></div>' : '')
     + (r.fuStatus ? '<div class="factrow"><span>Ufuatiliaji wa mwisho / Last follow-up</span>' + statusChip(r.fuStatus) + '</div>' : '')
     + (r.ds ? '<div class="factrow"><span>D.S</span><span>' + esc(r.ds) + '</span></div>' : '')
     + (r.role ? '<div class="factrow"><span>Kiongozi / Follow-up leader</span><span>' + esc(r.role)

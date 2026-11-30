@@ -49,11 +49,13 @@ const db = fakeDb({
     { ref: '601', team: 'KONGOWE', full_name: 'ALIYEMALIZA DENI', comment: 'namba mpya', fu_status: 'ANA NAMBA NYINGINE', new_number: '0752430101', created_by: 'JUMA ISSA', created_at: TODAY + 'T05:00:00Z' }],
   followup_status: [
     { ref: '555', team: 'KONGOWE', full_name: 'MDAIWA WA KARIBU', contact: '0714000555', guarantor_name: 'MDHAMINI WA 555', guarantor_contact: '0715000555',
-      arrears: 900, rejesho: 100, status: 'Defaulter', fu_status: '', ds: '5-6', days_elapsed: 12, updated_at: TODAY + 'T05:00:00Z' },
+      arrears: 900, rejesho: 100, status: 'Defaulter', fu_status: '', ds: '5-6', days_elapsed: 12, disb_date: '2026-01-09', updated_at: TODAY + 'T05:00:00Z' },
+    { ref: '556', team: 'KONGOWE', full_name: 'MDAIWA BILA TAREHE', contact: '0714000556', guarantor_name: 'MDHAMINI WA 556', guarantor_contact: '0715000556',
+      arrears: 700, rejesho: 100, status: 'Chronic', fu_status: '', ds: '3-6', days_elapsed: 40, disb_date: null, updated_at: TODAY + 'T05:00:00Z' },
     { ref: '601', team: 'KONGOWE', full_name: 'ALIYEMALIZA DENI', contact: '0714000601', guarantor_name: 'MDHAMINI WA 601', guarantor_contact: '0715000601',
       arrears: null, rejesho: 200, status: null, fu_status: 'ANA NAMBA NYINGINE', ds: '11-12', days_elapsed: 80, updated_at: TODAY + 'T05:00:00Z' },
     { ref: '603', team: 'KONGOWE', full_name: 'MDAIWA WA MBALI', contact: '0714000603', guarantor_name: 'MDHAMINI WA 603', guarantor_contact: '0715000603',
-      arrears: 48000, rejesho: 6000, status: 'Chronic', fu_status: 'Ametoa Ahadi', ds: '4-12', days_elapsed: 140, updated_at: TODAY + 'T05:00:00Z' },
+      arrears: 48000, rejesho: 6000, status: 'Chronic', fu_status: 'Ametoa Ahadi', ds: '4-12', days_elapsed: 140, disb_date: '2024-06-05', updated_at: TODAY + 'T05:00:00Z' },
   ],
   loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
 });
@@ -143,6 +145,33 @@ async function card(page, ref) {
   await page.waitForTimeout(400);
   const own = await search(page, 'MDAIWA WA MBALI', '603');
   check('4 a customer the officer\'s own Def tab holds is listed once, with the debt', own.n === 1 && /Deni TZS 48,000/.test(own.sub), JSON.stringify(own));
+  // 6. STATUS / DISB (Part 178): the Def tab's own sheet carries the date, a defaulter with none says so, and the chip keeps its own colour
+  // (no sheet is open here: closing one that is not would send the page back out of the app)
+  await search(page, 'MDAIWA WA KARIBU', '555');
+  const c555 = await card(page, '555');
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'sheet-status-disb.png') });
+  check('6 the Def tab\'s sheet: "Status / Disb" reads the status and the short date', c555.facts['Status / Disb'] === 'Defaulter 9 Jan 26', JSON.stringify(c555.facts));
+  const look = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.sheet-card .factrow')];
+    const row = rows.find(f => /Status \/ Disb/.test(f.children[0].textContent));
+    const rej = rows.find(f => /Rejesho/.test(f.children[0].textContent));
+    if (!row || !row.querySelector('.chip') || !row.querySelector('.dt')) return { missing: true, labels: rows.map(f => f.children[0].textContent) };   // a failed point, not a crash
+    const chip = row.querySelector('.chip'), label = row.children[0], val = row.children[1];
+    const probe = document.createElement('span'); probe.className = 'chip bad'; document.body.appendChild(probe);
+    const bad = getComputedStyle(probe).color; probe.remove();
+    return { chip: getComputedStyle(chip).color, label: getComputedStyle(label).color, bad,
+      right: Math.round(val.getBoundingClientRect().right), rejRight: rej ? Math.round(rej.children[1].getBoundingClientRect().right) : null,
+      dateColor: getComputedStyle(row.querySelector('.dt')).color };
+  });
+  check('6 the row has its chip and its date', !look.missing, JSON.stringify(look));
+  check('6 the chip keeps its own colour: not the label\'s muted grey (a descendant selector would have turned it grey)', !look.missing && look.chip === look.bad && look.chip !== look.label, JSON.stringify(look));
+  check('6 the value sits at the right edge, where every other value on the sheet sits', !look.missing && look.rejRight != null && Math.abs(look.right - look.rejRight) <= 1, JSON.stringify(look));
+  check('6 the date is plain text colour, not the muted label colour', !look.missing && look.dateColor !== look.label, JSON.stringify(look));
+  await page.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); else history.back(); });
+  await page.waitForTimeout(400);
+  await search(page, 'MDAIWA BILA TAREHE', '556');
+  const c556 = await card(page, '556');
+  check('6 a defaulter whose row holds no date says so with a dash, never a made-up day', c556.facts['Status / Disb'] === 'Chronic ' + '\u2014', JSON.stringify(c556.facts));
   await ctx.close();
 }
 // ---- 2. the collection officer searches the customer the narrowing keeps off their Def tab
@@ -156,8 +185,9 @@ async function card(page, ref) {
   const c = await card(page, '603');
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'search-card-owes.png') });
   check('2 the card draws Deni / Arrears and the rejesho', c.facts['Deni / Arrears'] === 'TZS 48,000' && c.facts['Rejesho'] === 'TZS 6,000', JSON.stringify(c.facts));
-  check('2 and the status, the last follow-up and the D.S, as on the Def tab', /Chronic/i.test(c.facts['Hali ya mteja / Customer status'] || '') && /Ametoa Ahadi/i.test(c.facts['Ufuatiliaji wa mwisho / Last follow-up'] || '')
+  check('2 and the status with the disbursement date (the owner\'s own example: Chronic 5 Jun 24), the last follow-up and the D.S, as on the Def tab', c.facts['Status / Disb'] === 'Chronic 5 Jun 24' && /Ametoa Ahadi/i.test(c.facts['Ufuatiliaji wa mwisho / Last follow-up'] || '')
     && c.facts['D.S'] === '4-12', JSON.stringify(c.facts));
+  check('2 the old label is gone from the card', !('Hali ya mteja / Customer status' in c.facts) && !/Hali ya mteja/.test(c.text), JSON.stringify(Object.keys(c.facts)));
   check('2 no "Hali / Status" line stands in for the debt', !('Hali / Status' in c.facts), JSON.stringify(Object.keys(c.facts)));
   check('3 it can be rung: the customer\'s and the guarantor\'s buttons', c.calls.length === 2, JSON.stringify(c.calls));
   await ctx.close();
