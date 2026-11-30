@@ -1,0 +1,326 @@
+/* THE CIRCLED 18, SEEN: the REAL public/call.html and the REAL public/app.html in a real browser, each talking to its REAL API (call-core.js, portal-core.js) over the
+   repository's own fake database, with db/RUN-ME-096's function standing in as the model the real function is held to.
+
+     "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+                                                                                                                 -- the owner, 30 Nov 2026 (handbook Part 179)
+
+   What it proves, on the phone (390 px wide), with the function installed:
+     1. a defaulter in Extra followup (an old chronic date, or a checklist) wears a small circled 18; one who is not does not;
+     2. a customer with a notice AND an old chronic date wears BOTH circles, the d first and the 18 right after it, before the name (the owner's "two cycles behind of name");
+     3. each circle is a circle (as wide as it is tall, fully rounded); the d is red and the 18 is the warning colour, so they are told apart;
+     4. a customer with a name too long for the row still shows it: the name is cut with an ellipsis AFTER both circles, and both stay in the row, in sight;
+     5. the sheet that opens from a row wears them beside the REF (the d first); a customer in neither has none;
+     6. the search brings back a defaulter in Extra followup with the 18 on its row;
+     7. the expected (Leo) list carries no 18.
+   and where db/RUN-ME-096 is NOT run (no function): every customer is listed, no 18 is drawn, the d still is, and nothing is said on the list;
+   and where the call FAILS: every customer is listed, no 18, the d still drawn, and the ONE line above the list says the 18 could not be had (one line, never two).
+   On the portal (1500 px wide):
+     8. the Defaulters Followup table draws the 18 after the REF (and after the d) of each customer in Extra followup, and a table search keeps it;
+     9. the follow-up drawer wears both beside the REF;
+    10. with no function the list is whole and nothing is drawn or said; the Write-off tab (the audit's) names db/RUN-ME-096 and with the function installed does not;
+    11. with the call failing the list is whole, no 18 is drawn, and a toast says so once, not as an error;
+    12. no page error on either page.
+
+   Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
+
+       npm i --no-save playwright-core
+       node tools/browser-checks/x18-mark.mjs
+
+   CHROME overrides the browser path; APP_FILE, MOD_DIR and CALL_FILE run it against another copy of the pages; SHOTS=<dir> saves pictures. Exit code 0 = all passed. Made-up people only. */
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
+const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
+const { EXTRA_FOLLOWUP_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
+const { callApi } = await import(path.join(ROOT, 'api/_lib/call-core.js'));
+const { portalApi } = await import(path.join(ROOT, 'api/_lib/portal-core.js'));
+const CALL = fs.readFileSync(process.env.CALL_FILE || path.join(ROOT, 'public/call.html'), 'utf8');
+const APP = fs.readFileSync(process.env.APP_FILE || path.join(ROOT, 'public/app.html'), 'utf8');
+const MOD_DIR = process.env.MOD_DIR || path.join(ROOT, 'public/mod');
+const NOW = Date.now();
+const TODAY = new Date(NOW + 3 * 3600 * 1000).toISOString().slice(0, 10);
+const LONG = 'MDAIWA MWENYE JINA REFU SANA SANA SANA AMBALO HALIWEZI KUTOSHA KWENYE MSTARI MMOJA WA SIMU YA MKONONI';
+
+const F = (ref, name, arrears, extra = {}) => ({ ref, team: 'KONGOWE', full_name: name, contact: '0714000' + ref, guarantor_name: 'MDHAMINI ' + ref, guarantor_contact: '0715000' + ref,
+  arrears, rejesho: 5000, status: 'Defaulter', fu_status: '', ds: '3-12', days_elapsed: 90, last_trans: '2026-07-10', updated_at: TODAY + 'T05:00:00Z', ...extra });
+const deck = (ref, chronic) => ({ ref, full_name: 'C' + ref, team: 'KONGOWE', arrears: 1000, status: 'Chronic', ds: '3-12', dc: 2, days_elapsed: 400, chronic_date: chronic, disb_date: '2025-06-01',
+  snapshot_type: 'current', weekday: 'MON', snapshot_date: TODAY, upload_batch: 'bcur', created_at: TODAY + 'T04:00:00Z' });
+/* 501 has a notice and an OLD chronic date: both circles. 502 has a checklist and a recent chronic date: the 18 alone. 503 (the long name) has both. 504 has a notice only: the d alone.
+   505 has neither. 506 is old and has NO notice: the 18 alone, found by the search. */
+const book = ({ fn = true, failFn = false } = {}) => {
+  const db = fakeDb({
+    teams: [{ team: 'KONGOWE', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123', zone: 'DAR CENTER' }],
+    access_codes: [{ code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['followup', 'writeoff'] }],
+    settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }], roles: [], audit_log: [],
+    followup_status: [F('501', 'MDAIWA WA KWANZA', 90000), F('502', 'MDAIWA WA PILI', 50000), F('503', LONG, 20000), F('504', 'MDAIWA WA NNE', 15000), F('505', 'MDAIWA WA TANO', 12000), F('506', 'MDAIWA WA SITA', 11000)],
+    followup_comments: [],
+    defaulter_snapshots: [deck('501', '2024-01-01'), deck('502', '2026-06-01'), deck('503', '2024-02-01'), deck('504', '2026-06-01'), deck('505', '2026-06-01'), deck('506', '2024-03-01')],
+    writeoff_cases: [{ ref: '502', team: 'KONGOWE', reasons: [] }],
+    repayment_snapshots: [{ ref: '111', full_name: 'MTEJA WA LEO', contact: '0712000111', guarantor_name: '', guarantor_contact: '', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'UNPAID',
+      due_summary: '2-6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'bt', created_at: TODAY + 'T04:00:00Z' }],
+    demand_notices: [{ id: 'n1', ref: ' 501 ', team: 'KONGOWE' }, { id: 'n3', ref: '503', team: 'KONGOWE' }, { id: 'n4', ref: '504', team: 'KONGOWE' }, { id: 'n5', ref: '111', team: 'KONGOWE' }],
+    loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+  }, fn ? { rpc: EXTRA_FOLLOWUP_RPC } : {});
+  if (failFn) {
+    const real = db.rpc.bind(db);
+    db.rpc = (name, args) => (name === 'extra_followup_refs' ? Promise.resolve({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }) : real(name, args));
+  }
+  return db;
+};
+/* A server process keeps the set against its database client. A world where the function is missing or failing is therefore a NEW database client (a process that has just started). */
+let phoneDb, portalDb;
+async function freshPhone(opts) { phoneDb = book(opts); await callApi(phoneDb, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW); }
+const freshPortal = opts => { portalDb = book(opts); };
+await freshPhone({}); freshPortal({});
+const ADMIN = { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['followup', 'writeoff'] };
+const warn = console.warn; console.warn = () => {};
+
+const srv = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/call') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(CALL); return; }
+  if (u.pathname === '/' || u.pathname.startsWith('/app')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(APP); return; }
+  if (u.pathname.startsWith('/mod/')) {
+    const f = path.join(MOD_DIR, path.basename(u.pathname));
+    if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(fs.readFileSync(f)); return; }
+  }
+  if (u.pathname === '/api/me') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, build: null })); return; }
+  if (u.pathname === '/api/call') {
+    let b = ''; req.on('data', c => b += c);
+    req.on('end', async () => {
+      const { fn, args } = JSON.parse(b || '{}');
+      let out;
+      try { out = await callApi(phoneDb, fn, ['dF'].concat((args || []).slice(1)), Date.now()); }
+      catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(out == null ? { ok: true } : out));
+    });
+    return;
+  }
+  if (u.pathname === '/api/portal') {
+    let b = ''; req.on('data', c => b += c);
+    req.on('end', async () => {
+      const { fn, args } = JSON.parse(b || '{}');
+      let out;
+      try { out = ['followup', 'writeoffList'].includes(fn) ? await portalApi(portalDb, ADMIN, fn, args || {}, Date.now()) : { rows: [] }; }
+      catch (e) { res.writeHead(e.status || 500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: String((e && e.message) || e) })); return; }
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, ...out, workspace: 'hopepmo' }));
+    });
+    return;
+  }
+  res.writeHead(404); res.end('');
+});
+await new Promise(r => srv.listen(0, r));
+const base = 'http://127.0.0.1:' + srv.address().port;
+const browser = await chromium.launch({ executablePath: CHROME });
+const ok = [], fail = [], errs = [];
+const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
+const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js|brand|status of 500|status of 403/i;
+const shot = async (page, name) => { if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, name) }); } };
+
+async function openPhone() {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('phone: ' + String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('phone console: ' + m.text()); });
+  page.on('dialog', d => d.accept());
+  page.setDefaultTimeout(9000);
+  await page.goto(base + '/call');
+  await page.waitForFunction(() => !!document.getElementById('listQ') && typeof S === 'object' && !!S.user, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(900);
+  return { page, ctx };
+}
+/** What the name line of a row holds: how many of each circle, in what order, whether they are circles, their colours, and whether they stay in sight in the row. */
+const rowInfo = (page, ref) => page.evaluate(r => {
+  const row = document.querySelector('.crow[data-ref="' + r + '"]');
+  if (!row) return null;
+  const nm = row.querySelector('.crow-name');
+  const rr = row.getBoundingClientRect(), nr = nm.getBoundingClientRect();
+  const kids = [...nm.children].map(c => c.className);
+  const one = cls => {
+    const el = nm.querySelector('.' + cls);
+    if (!el) return null;
+    const d = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, border: cs.borderTopColor, text: el.textContent,
+      inside: d.left >= rr.left - 0.5 && d.right <= rr.right + 0.5 && d.left >= nr.left - 0.5, visible: d.width > 0 && d.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' };
+  };
+  return { dn: nm.querySelectorAll('.dn').length, x18: nm.querySelectorAll('.x18').length, kids, name: (nm.textContent || '').replace(/\s+/g, ' ').trim(), nameOverflows: nm.scrollWidth > nm.clientWidth + 1,
+    dnIs: one('dn'), x18Is: one('x18'), firstIsDn: nm.firstChild === nm.querySelector('.dn') && !!nm.querySelector('.dn'), firstIsX18: nm.firstChild === nm.querySelector('.x18') && !!nm.querySelector('.x18'),
+    x18RightAfterDn: !!nm.querySelector('.dn') && nm.querySelector('.dn').nextSibling === nm.querySelector('.x18') };
+}, ref);
+const isCircle = m => !!m && m.w === m.h && m.w >= 12 && m.w <= 20 && /^(50%|[7-9]\.?\d*px|[1-9]\d+px)$/.test(m.radius);
+
+try {
+// ---------------------------------------------------------------- the phone, the function installed
+{
+  const { page, ctx } = await openPhone();
+  await page.click('button[data-v="def"]');
+  await page.waitForFunction(() => document.querySelectorAll('.crow').length >= 6, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const r = {};
+  for (const ref of ['501', '502', '503', '504', '505', '506']) r[ref] = await rowInfo(page, ref);
+  await shot(page, 'phone-def-list.png');
+  check('1 a defaulter with an old chronic date wears the circled 18, once; 506 (old, no notice) wears it alone', !!r['501'] && r['501'].x18 === 1 && r['501'].x18Is.text === '18' && r['506'].x18 === 1 && r['506'].dn === 0, JSON.stringify([r['501'], r['506']]));
+  check('1 a defaulter with a CHECKLIST and a recent chronic date wears the 18 too (502), and the d does not (no notice)', r['502'].x18 === 1 && r['502'].dn === 0, JSON.stringify(r['502']));
+  check('1 a defaulter who is not in Extra followup has none (504 has a notice only, 505 has neither)', r['504'].x18 === 0 && r['504'].dn === 1 && r['505'].x18 === 0 && r['505'].dn === 0, JSON.stringify([r['504'], r['505']]));
+  check('2 a customer with a notice AND an old chronic date wears BOTH, the d first and the 18 right after it, both before the name', r['501'].dn === 1 && r['501'].x18 === 1 && r['501'].firstIsDn && r['501'].x18RightAfterDn && r['501'].kids.join(',') === 'dn,x18', JSON.stringify(r['501']));
+  check('2 the 18 alone is the first thing on the name line (502)', r['502'].firstIsX18 && r['502'].kids.join(',') === 'x18', JSON.stringify(r['502']));
+  check('3 each circle is a circle: as wide as tall, fully rounded', isCircle(r['501'].dnIs) && isCircle(r['501'].x18Is), JSON.stringify([r['501'].dnIs, r['501'].x18Is]));
+  check('3 the d is red like the arrears and the 18 is the warning colour, so the two are told apart', r['501'].dnIs.color === 'rgb(180, 35, 24)' && r['501'].x18Is.color === 'rgb(146, 64, 14)' && r['501'].x18Is.border === 'rgb(146, 64, 14)', JSON.stringify([r['501'].dnIs.color, r['501'].x18Is.color, r['501'].x18Is.border]));
+  check('4 a long name is cut with an ellipsis, and both circles are still in the row, in sight, before it', r['503'].nameOverflows && r['503'].dnIs.visible && r['503'].dnIs.inside && r['503'].x18Is.visible && r['503'].x18Is.inside && r['503'].x18RightAfterDn, JSON.stringify(r['503']));
+  // 5. the sheet
+  await page.evaluate(() => document.querySelector('.crow[data-ref="501"] .crow-main').click());
+  await page.waitForFunction(() => !!document.querySelector('.sheet-card .sheet-sub'), null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(400);
+  const sub = () => page.evaluate(() => { const s = document.querySelector('.sheet-card .sheet-sub'); return { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...s.children].map(c => c.className).join(',') }; });
+  const s1 = await sub();
+  await shot(page, 'phone-sheet.png');
+  check('5 the sheet says the team and the REF and wears both circles, the d first', /KONGOWE · REF 501 d 18$/.test(s1.text) && s1.dn === 1 && s1.x18 === 1 && s1.order === 'dn,x18', JSON.stringify(s1));
+  await page.evaluate(() => { if (typeof sheetHide === 'function') sheetHide(); });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('.crow[data-ref="505"] .crow-main').click());
+  await page.waitForFunction(() => /REF 505/.test((document.querySelector('.sheet-card .sheet-sub') || {}).textContent || ''), null, { timeout: 9000 }).catch(() => {});
+  const s2 = await sub();
+  check('5 a customer in neither has no circle on the sheet', /REF 505$/.test(s2.text) && s2.dn === 0 && s2.x18 === 0, JSON.stringify(s2));
+  await page.evaluate(() => { if (typeof sheetHide === 'function') sheetHide(); });
+  // 6. the search
+  await page.click('button[data-v="today"]');
+  await page.waitForTimeout(500);
+  await page.fill('#listQ', '');
+  await page.type('#listQ', 'WA SITA', { delay: 5 });
+  await page.waitForFunction(() => !!document.querySelector('.crow[data-ref="506"]'), null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(900);
+  const found = await rowInfo(page, '506');
+  await shot(page, 'phone-search.png');
+  check('6 the search brings the defaulter back with the 18 on its row, once', !!found && found.x18 === 1 && found.dn === 0, JSON.stringify(found));
+  await page.fill('#listQ', ''); await page.waitForTimeout(300);
+  // 7. the expected list
+  await page.click('button[data-v="today"]'); await page.waitForTimeout(500);
+  const leo = await page.evaluate(() => ({ rows: document.querySelectorAll('.crow').length, x18: document.querySelectorAll('.crow .x18').length, dn: document.querySelectorAll('.crow .dn').length }));
+  check('7 the Leo list has customers and not one 18 (customer 111 is due to pay, not in default)', leo.rows >= 1 && leo.x18 === 0 && leo.dn === 0, JSON.stringify(leo));
+  await ctx.close();
+}
+// ---- the phone, db/RUN-ME-096 not run
+{
+  await freshPhone({ fn: false });
+  const { page, ctx } = await openPhone();
+  await page.click('button[data-v="def"]');
+  await page.waitForFunction(() => document.querySelectorAll('.crow').length >= 6, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  const st = await page.evaluate(() => ({ rows: document.querySelectorAll('.crow').length, x18: document.querySelectorAll('.crow .x18').length, dn: document.querySelectorAll('.crow .dn').length,
+    notes: [...document.querySelectorAll('#body > div')].filter(d => /alama ya (d|18) haipatikani sasa/.test(d.textContent || '')).length }));
+  await shot(page, 'phone-def-list-no-function.png');
+  check('1b with no function every customer is listed, no 18 is drawn, the d still is, and the list says nothing (the Write-off tab names the file)', st.rows === 6 && st.x18 === 0 && st.dn === 3 && st.notes === 0, JSON.stringify(st));
+  await ctx.close();
+}
+// ---- the phone, the function failing
+{
+  await freshPhone({ failFn: true });
+  const { page, ctx } = await openPhone();
+  await page.click('button[data-v="def"]');
+  await page.waitForFunction(() => document.querySelectorAll('.crow').length >= 6, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  const st = await page.evaluate(() => {
+    const note = [...document.querySelectorAll('#body > div')].filter(d => /alama ya 18 haipatikani sasa/.test(d.textContent || ''));
+    return { rows: document.querySelectorAll('.crow').length, x18: document.querySelectorAll('.crow .x18').length, dn: document.querySelectorAll('.crow .dn').length, notes: note.length, noteText: note[0] ? note[0].textContent.replace(/\s+/g, ' ').trim() : '' };
+  });
+  await shot(page, 'phone-def-list-failing.png');
+  check('1c with the function failing every customer is still listed, no 18 is drawn, and the d still is', st.rows === 6 && st.x18 === 0 && st.dn === 3, JSON.stringify(st));
+  check('1c the ONE line above the list says the 18 could not be had (one line, never two)', st.notes === 1 && /alama ya 18 haipatikani sasa/.test(st.noteText), JSON.stringify(st));
+  await ctx.close();
+}
+// ---------------------------------------------------------------- the portal
+async function openPortal() {
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  page.on('pageerror', e => errs.push('portal: ' + String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('portal console: ' + m.text()); });
+  page.on('dialog', d => d.accept());
+  page.setDefaultTimeout(8000);
+  await page.goto(base + '/');
+  await page.evaluate(m => { S.code = m.code; start(m); }, { code: ADMIN.code, name: ADMIN.name, role: ADMIN.role, teams: ADMIN.teams, teamCount: null, tabs: ADMIN.tabs, can: { dashboard: true, upload: false, admin: false },
+    ui: { presentSeconds: 3600, refreshSeconds: 6000, hintIntervalSeconds: 3600, hintLifetimeSeconds: 5 } });
+  await page.waitForTimeout(300);
+  await page.evaluate(() => go('followup', {}));
+  await page.waitForFunction(() => document.querySelectorAll('#view table tbody tr').length >= 1);
+  await page.waitForTimeout(300);
+  return page;
+}
+const table = pg => pg.evaluate(() => {
+  const rows = [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()));
+  const refCol = [...document.querySelectorAll('#view table thead th')].findIndex(th => /^REF$/i.test(th.textContent.trim().replace(/[▲▼↑↓\s]+$/g, '')));
+  // the REF is the cell's own TEXT NODE: the 18's digits run on from the REF's in textContent ("50218"), so the REF is read without the marks
+  return { refCol, rows: rows.map(r => { const td = r.children[refCol + 0]; return td ? { ref: [...td.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), text: (td.textContent || '').trim(), dn: td.querySelectorAll('.dn').length, x18: td.querySelectorAll('.x18').length, order: [...td.children].map(c => c.className).join(',') } : null; }).filter(Boolean) };
+});
+const writeoffNote = async pg => {
+  await pg.evaluate(() => go('writeoff', {}));
+  await pg.waitForFunction(() => /Faili la \/ From the file of/.test((document.querySelector('#view') || {}).textContent || ''), null, { timeout: 9000 }).catch(() => {});
+  await pg.waitForTimeout(400);
+  return pg.evaluate(() => ({ text: (document.querySelector('#view') || {}).textContent || '', notes: [...document.querySelectorAll('#view .note')].map(n => (n.textContent || '').replace(/\s+/g, ' ').trim()) }));
+};
+{
+  const page = await openPortal();
+  let t = await table(page);
+  await shot(page, 'portal-followup.png');
+  const by = x => Object.fromEntries(x.rows.map(r => [r.ref, r]));
+  let m = by(t);
+  check('8 the table lists the six customers', Object.keys(m).sort().join(',') === '501,502,503,504,505,506' && t.refCol >= 0, JSON.stringify(t));
+  check('8 the 18 is drawn after the REF of each customer in Extra followup, once: 501, 502, 503, 506', m['501'].x18 === 1 && m['502'].x18 === 1 && m['503'].x18 === 1 && m['506'].x18 === 1 && m['504'].x18 === 0 && m['505'].x18 === 0, JSON.stringify(m));
+  check('8 a customer with both has the d and then the 18 (501, 503); the d alone is as it was (504)', m['501'].order === 'dn,x18' && m['503'].order === 'dn,x18' && m['504'].order === 'dn' && m['502'].order === 'x18', JSON.stringify([m['501'].order, m['503'].order, m['504'].order, m['502'].order]));
+  check('8 the REF cell reads the REF then the marks (501d18, 502 18, 504d), and the REF alone is what a search and a sort read', m['501'].text === '501d18' && m['502'].text === '50218' && m['504'].text === '504d' && m['505'].text === '505', JSON.stringify([m['501'].text, m['502'].text, m['504'].text, m['505'].text]));
+  // a table search rebuilds the whole table: the marks come back
+  await page.evaluate(() => { const i = document.querySelector('#view input[type="search"], #view .tsearch input, #view input.tsearch, #view input'); i.focus(); i.value = 'MDAIWA WA KWANZA'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForTimeout(700);
+  t = await table(page); m = by(t);
+  check('8 after a table search the one customer left still wears both circles', Object.keys(m).join(',') === '501' && m['501'].order === 'dn,x18', JSON.stringify(t));
+  // 9. the drawer
+  await page.evaluate(() => { const r = document.querySelector('#view table tbody tr'); r.click(); });
+  await page.waitForSelector('.drawer .sub, #drawer .sub, .sub', { timeout: 6000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const dr = await page.evaluate(() => { const s = [...document.querySelectorAll('.sub')].find(e => /REF 501/.test(e.textContent || '')); return s ? { text: s.textContent.replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...s.children].map(c => c.className).join(',') } : null; });
+  await shot(page, 'portal-drawer.png');
+  check('9 the follow-up drawer says the team and the REF and wears both circles, the d first', !!dr && /REF 501 ?d ?18$/.test(dr.text) && dr.dn === 1 && dr.x18 === 1 && dr.order === 'dn,x18', JSON.stringify(dr));
+  await page.close();
+}
+// ---- 10. the portal, db/RUN-ME-096 not run: nothing drawn, nothing said on the list, and the audit's tab names the file; and with the function installed it does not
+{
+  freshPortal({ fn: false });
+  let page = await openPortal();
+  await page.waitForTimeout(400);
+  const t = await table(page);
+  const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return e && getComputedStyle(e).display !== 'none' ? e.textContent : ''; });
+  check('10 with no function the list is whole (six customers), no 18 is drawn, the d still is, and no toast is said', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3 && !/Alama ya 18/.test(toast), JSON.stringify([t.rows.length, toast]));
+  const w = await writeoffNote(page);
+  await shot(page, 'portal-writeoff-no-function.png');
+  check('10 the Write-off tab (the audit\'s) says the 18 is not on yet and names db/RUN-ME-096', w.notes.some(n => /RUN-ME-096/.test(n) && /18/.test(n)), JSON.stringify(w.notes));
+  await page.close();
+  freshPortal({});
+  page = await openPortal();
+  await page.waitForTimeout(300);
+  const w2 = await writeoffNote(page);
+  check('10 with the function installed the Write-off tab says nothing about it, and its own rows carry no 18', !w2.notes.some(n => /RUN-ME-096/.test(n)) && !/class="x18"/.test(await page.evaluate(() => document.querySelector('#view').innerHTML)), JSON.stringify(w2.notes));
+  await page.close();
+}
+// ---- 11. the portal, the function failing
+{
+  freshPortal({ failFn: true });
+  const page = await openPortal();
+  await page.waitForTimeout(500);
+  const t = await table(page);
+  const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return e ? { text: e.textContent, cls: e.className } : null; });
+  await shot(page, 'portal-followup-failing.png');
+  check('11 the list is whole (six customers), no 18 is drawn, and the d still is', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3, JSON.stringify(t));
+  check('11 a toast says the 18 is not available, and it is not an error', !!toast && /Alama ya 18 \(ufuatiliaji wa ziada\) haipatikani sasa/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
+  await page.close();
+}
+} catch (e) { errs.push('check crashed: ' + (e && e.stack || e)); }
+check('12 no page error on either page', errs.length === 0, errs.join(' | '));
+
+await browser.close(); srv.close(); console.warn = warn;
+for (const f of fail) console.log('FAIL  ' + f);
+console.log(ok.length + ' passed, ' + fail.length + ' failed');
+process.exit(fail.length ? 1 : 0);

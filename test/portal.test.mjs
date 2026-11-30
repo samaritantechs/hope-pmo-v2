@@ -9,7 +9,7 @@ import { fakeDb } from './fake-db.mjs';
 /* The two aggregates from db/migrations/2026-08-10-upload-status.sql. They replaced four
    unbounded whole-table reads on the upload page; `db()` below is a database that HAS them,
    and a plain fakeDb(tables()) is one that does not -- both states are exercised. */
-import { UPLOAD_STATUS_RPC, SNAPSHOT_TOTALS_RPC, LOAN_MONTH_RPC, DEFAULTER_GHOST_ROWS_RPC, EXPDF_RECOVERY_RPC } from './snapshot-totals-rpc.mjs';
+import { UPLOAD_STATUS_RPC, SNAPSHOT_TOTALS_RPC, LOAN_MONTH_RPC, DEFAULTER_GHOST_ROWS_RPC, EXPDF_RECOVERY_RPC, EXTRA_FOLLOWUP_RPC } from './snapshot-totals-rpc.mjs';
 /* A database that HAS the migrations -- which now includes the team-day totals function, because
    the defaulter book asks it which date each team's own latest deck is on. A plain fakeDb() is
    still the un-migrated world, and several tests use it deliberately. */
@@ -15994,4 +15994,186 @@ test('THE MARK IS ADDED TO A COPY: what the screen\'s own function returned is n
   const core = (await readFile(new URL('../api/_lib/portal-core.js', import.meta.url), 'utf8'));
   const door = core.slice(core.indexOf('async function withNoticeMarks_'), core.indexOf('export async function portalApi'));
   assert.ok(door.includes('markedCopy(rows, got.set)') && !door.includes('markInPlace'), 'the door marks a copy, never in place');
+});
+
+/* =====================================================================================
+   THE CIRCLED 18 ON THE PORTAL'S DEFAULTER SCREENS (handbook Part 179)
+
+     "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+                                                                                                                                       -- the owner, 30 Nov 2026
+
+   A row of a list of customers IN DEFAULT carries `x18: 1` when the customer is in Extra followup (their chronic date is older than the line, or they have a checklist), added at the
+   one door beside the d, to a COPY, on the same screens except the Write-off tab's own list (every row of it is in Extra followup); the set is the one the phone's lists use
+   (api/_lib/extra-marks.js). Its own tests are test/extra-marks.test.mjs (the set) and test/extra-marks-phone.test.mjs (the phone).
+   ===================================================================================== */
+function extraBook_(extra, { rpc = true } = {}) {
+  const t = tables();
+  t.demand_notices.push({ id: 'n2', ref: ' 555 ', team: 'KONGOWE', full_name: 'C555', notice_date: YEST, total_demand: 700, issued_by: 'LEGAL', created_at: YEST + 'T05:00:00Z' });
+  // the latest current deck's chronic dates: 555 is OLD (the line today is 2025-01-24), 999 is not but HAS A CHECKLIST (below), 111 is neither
+  for (const r of t.defaulter_snapshots) if (r.snapshot_type === 'current') r.chronic_date = ({ '555': '2025-01-01', '999': '2026-05-01', '111': '2026-06-01' })[r.ref] || null;
+  t.writeoff_cases = [{ ref: '999', team: 'MBAGALA' }];
+  if (extra) extra(t);
+  const db = fakeDb(t, rpc ? { rpc: EXTRA_FOLLOWUP_RPC } : {});
+  const calls = { n: 0 };
+  const realRpc = db.rpc.bind(db);
+  db.mode = { fail: false, delay: 0 };
+  db.rpc = (name, args) => {
+    if (name !== 'extra_followup_refs') return realRpc(name, args);
+    calls.n++;
+    if (db.mode.fail) return Promise.resolve({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    const p = realRpc(name, args);
+    return db.mode.delay ? new Promise(r => setTimeout(r, db.mode.delay)).then(() => p) : p;
+  };
+  return { db, calls, t };
+}
+const x18Of_ = rows => Object.fromEntries(rows.map(r => [r.ref, r.x18 === 1]));
+
+test('THE 18: the list screens mark the customers in Extra followup (an old chronic date, or a checklist), the d beside it where both are true, and the Legal pick list too', async () => {
+  const { db } = extraBook_();
+  const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  assert.deepEqual(x18Of_(fu.rows), { '555': true, '999': true }, '555 is older than the line, 999 has a checklist');
+  assert.deepEqual(Object.fromEntries(fu.rows.map(r => [r.ref, r.dn === 1])), { '555': true, '999': true }, 'and the d is untouched: 555 has a notice, 999 has one too (the fixture\'s own)');
+  const ex = await portalApi(db, ADMIN, 'expectedDefaulters', {}, NOW);
+  const exx = x18Of_(ex.rows);
+  assert.equal(exx['555'], true);
+  assert.equal(exx['999'], true);
+  assert.equal(exx['111'], false, 'neither old nor a checklist: no mark');
+  const as = await portalApi(db, ADMIN, 'assignments', {}, NOW);
+  assert.deepEqual(x18Of_(as.rows), { '111': false, '555': true, '999': true });
+  const pr = await portalApi(db, ADMIN, 'promises', {}, NOW);
+  assert.ok(pr.rows.filter(r => r.ref === '555').length >= 1 && pr.rows.filter(r => r.ref === '555').every(r => r.x18 === 1));
+  const lf = await portalApi(db, ADMIN, 'legalFind', { q: '555' }, NOW);
+  assert.equal(lf.rows.find(r => r.ref === '555').x18, 1, 'the Legal pick list shows who is in Extra followup');
+  for (const d of [fu, ex, as, pr, lf]) assert.equal(d.xOk, undefined, 'nothing to say: the set was had');
+});
+
+test('THE 18 IS SCOPED BY THE ROWS THE PERSON ALREADY HAS: a GMO of KONGOWE is told nothing about MBAGALA\'s customer, though that customer has a checklist', async () => {
+  const { db } = extraBook_();
+  const fu = await portalApi(db, GMO, 'followup', {}, NOW);
+  assert.deepEqual(fu.rows.map(r => r.ref), ['555']);
+  assert.equal(fu.rows[0].x18, 1);
+  assert.ok(!JSON.stringify(fu).includes('999') && !JSON.stringify(fu).includes('C999'), 'the other team\'s REF and name are nowhere in the answer');
+});
+
+test('THE EXP.DEF CARD marks the leader\'s customers and every day tab\'s too, with the 18', async () => {
+  const { db } = extraBook_(t => {
+    t.teams[0] = { ...t.teams[0], bike: 'BIKE BEE' };
+    t.settings.push({ key: 'ASSIGN_ACTIVE', value: 'BIKE,MANAGER,GMO' }, { key: 'ASSIGN_BUCKET_DAYS', value: '2' });
+    const WK = [['MON', '2026-07-20'], ['TUE', '2026-07-21'], ['WED', '2026-07-22'], ['THU', '2026-07-23'], ['FRI', '2026-07-24']];
+    t.defaulter_snapshots = WK.flatMap(([wd, date]) => ['A1', 'A2'].flatMap(ref => [
+      { ref, full_name: 'C ' + ref, team: 'KONGOWE', arrears: 1000, status: 'Defaulter', days_elapsed: 1, disb_date: date, chronic_date: ref === 'A1' ? '2025-01-01' : '2026-05-01', snapshot_type: 'initial', weekday: wd, snapshot_date: date, upload_batch: 'bi' + date, created_at: date + 'T04:00:00Z' },
+      { ref, full_name: 'C ' + ref, team: 'KONGOWE', arrears: 1000, status: 'Defaulter', days_elapsed: 1, disb_date: date, chronic_date: ref === 'A1' ? '2025-01-01' : '2026-05-01', snapshot_type: 'current', weekday: wd, snapshot_date: date, upload_batch: 'bc' + date, created_at: date + 'T18:00:00Z' }]));
+  });
+  const card = await portalApi(db, ADMIN, 'expdfLeader', { role: 'BIKE', leader: 'BIKE BEE', period: 'week' }, NOW);
+  assert.ok(card.rows.length >= 2, 'both customers are on the card');
+  assert.deepEqual(x18Of_(card.rows), { A1: true, A2: false });
+  const tabs = card.dayTabs.filter(x => x.rows.length);
+  assert.ok(tabs.length >= 1, 'the week has day tabs with customers');
+  for (const tab of tabs) assert.deepEqual(x18Of_(tab.rows), { A1: true, A2: false }, 'day tab ' + tab.date);
+  const day = await portalApi(db, ADMIN, 'expdfLeader', { role: 'BIKE', leader: 'BIKE BEE' }, NOW);
+  assert.equal(x18Of_(day.rows).A1, true, 'and the daily card');
+});
+
+test('THE WRITE-OFF TAB\'S OWN LIST CARRIES NO 18 (every row of it is in Extra followup), and it tells the audit whether the mark can be drawn yet', async () => {
+  const { db } = extraBook_();
+  const list = await portalApi(db, ADMIN, 'writeoffList', {}, NOW);
+  assert.ok(list.rows.length >= 1, 'the fixture has customers on the tab');
+  assert.ok(list.rows.every(r => r.x18 === undefined), 'no row of the tab is marked: it would say nothing');
+  assert.equal(list.xOk, undefined);
+  assert.equal(list.extraMark.on, true, 'the audit is told the mark is on');
+  assert.ok(list.extraMark.customers >= 2, 'with how many customers wear it');
+  // db/RUN-ME-096 not run
+  const none = extraBook_(null, { rpc: false });
+  const miss = await portalApi(none.db, ADMIN, 'writeoffList', {}, NOW);
+  assert.equal(miss.extraMark.on, false);
+  assert.equal(miss.extraMark.why, 'missing');
+  assert.equal(miss.extraMark.file, 'db/RUN-ME-096-extra-followup-refs.sql');
+  assert.match(miss.extraMark.note, /RUN-ME-096/, 'the audit is told which file to run');
+  assert.ok(miss.rows.length >= 1, 'and the tab is still drawn');
+  // the function is there and did not answer: NOT "run the file"
+  const bad = extraBook_();
+  bad.db.mode.fail = true;
+  const w = console.warn; console.warn = () => {};
+  let late; try { late = await portalApi(bad.db, ADMIN, 'writeoffList', {}, NOW); } finally { console.warn = w; }
+  assert.equal(late.extraMark.on, false);
+  assert.equal(late.extraMark.why, 'failed');
+  assert.ok(!/RUN-ME-096/.test(late.extraMark.note), 'a call that failed is not "run the file": ' + late.extraMark.note);
+  assert.match(late.extraMark.note, /again|tena/i);
+});
+
+test('A PERSON WHO DOES NOT HOLD THE WRITE-OFF TAB is given the 18 and not one word of the write-off, and is refused the tab\'s own list', async () => {
+  const { db } = extraBook_();
+  for (const [fn, args] of [['followup', {}], ['expectedDefaulters', {}], ['assignments', {}], ['promises', {}], ['legalFind', { q: '555' }]]) {
+    const d = await portalApi(db, GMO, fn, args, NOW);
+    const wire = JSON.stringify(d);
+    assert.ok(/"x18":1/.test(wire) || fn === 'legalFind' || fn === 'promises', fn + ': the 18 reached them where there is a customer in Extra followup');
+    assert.ok(!/write.?off|written off|kufuta|extraMark|checklist/i.test(wire), fn + ': no word of the write-off, and no note meant for the audit, in what they are sent');
+  }
+  await assert.rejects(() => portalApi(db, GMO, 'writeoffList', {}, NOW), e => e.status === 403, 'the tab\'s own list is the audit\'s');
+});
+
+test('NO OTHER SCREEN CARRIES THE 18: complaints, restructures, the Expected sheet, Find customer and the notices tab\'s own rows are as they were', async () => {
+  const { db } = extraBook_();
+  let answered = 0;
+  for (const [fn, args] of [['complaints', {}], ['restructures', {}], ['expectedDay', { weekday: 'FRI', type: 'today' }], ['findCustomer', { q: '555' }], ['demandNotices', {}], ['received', {}]]) {
+    let d; try { d = await portalApi(db, ADMIN, fn, args, NOW); } catch (e) { continue; }
+    answered++;
+    assert.ok(!/"x18":1/.test(JSON.stringify(d)), fn + ' carries no 18');
+    assert.equal(d.xOk, undefined, fn + ' says nothing of it');
+  }
+  assert.ok(answered >= 4, 'the fixture answered enough screens for the check to mean something: ' + answered);
+});
+
+test('A SCREEN THAT IS NOT A LIST OF DEFAULTERS NEVER ASKS FOR THE SET', async () => {
+  const { db, calls } = extraBook_();
+  for (const [fn, args] of [['complaints', {}], ['restructures', {}], ['findCustomer', { q: '555' }], ['expectedDay', { weekday: 'FRI', type: 'today' }]]) await portalApi(db, ADMIN, fn, args, NOW);
+  assert.equal(calls.n, 0, 'four screens that are not lists of customers in default: the function was not called');
+});
+
+test('ONE CALL FOR EVERY SCREEN: six marked screens in a row call the function once', async () => {
+  const { db, calls } = extraBook_();
+  for (const [fn, args] of [['followup', {}], ['expectedDefaulters', {}], ['assignments', {}], ['promises', {}], ['legalFind', { q: '555' }], ['followup', {}]]) await portalApi(db, ADMIN, fn, args, NOW);
+  assert.equal(calls.n, 1, 'one call for six screens: ' + calls.n);
+});
+
+test('A SCREEN THAT CANNOT HAVE THE SET goes out as it was, says xOk false (the d is untouched), and is never failed; an answer with nothing to mark says nothing and does not wait', async () => {
+  const { db } = extraBook_();
+  db.mode.fail = true;
+  const w = console.warn; console.warn = () => {};
+  let fu; try { fu = await portalApi(db, ADMIN, 'followup', {}, NOW); } finally { console.warn = w; }
+  assert.equal(fu.xOk, false);
+  assert.equal(fu.dnOk, undefined, 'the d is another set and was had');
+  assert.deepEqual(fu.rows.map(r => r.ref).sort(), ['555', '999'], 'the same rows');
+  assert.ok(fu.rows.every(r => r.x18 === undefined), 'none marked with the 18');
+  assert.ok(fu.rows.every(r => r.dn === 1), 'and the d is on both');
+  const { db: db2 } = extraBook_(t => { t.followup_status = []; });
+  db2.mode.fail = true;
+  const empty = await portalApi(db2, ADMIN, 'followup', {}, NOW);
+  assert.equal(empty.rows.length, 0);
+  assert.equal(empty.xOk, undefined, 'nothing to mark: nothing to say');
+});
+
+test('WHERE db/RUN-ME-096 IS NOT RUN the screens are exactly as they were and say nothing', async () => {
+  const { db, calls } = extraBook_(null, { rpc: false });
+  const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  assert.deepEqual(fu.rows.map(r => r.ref).sort(), ['555', '999']);
+  assert.ok(fu.rows.every(r => r.x18 === undefined));
+  assert.equal(fu.xOk, undefined, 'a function that is not installed is not a failure of the screen');
+  assert.ok(fu.rows.every(r => r.dn === 1), 'and the d works');
+  assert.equal(calls.n, 1);
+});
+
+test('THE 18 IS ADDED TO A COPY, on the same screens as the d minus the Write-off list: what the screen\'s own function returned is never written to', async () => {
+  const { db } = extraBook_();
+  const a = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  const b = await portalApi(db, GMO, 'followup', {}, NOW);
+  assert.notEqual(a.rows, b.rows);
+  assert.equal(a.rows.length, 2);
+  assert.equal(b.rows.length, 1);
+  const core = (await readFile(new URL('../api/_lib/portal-core.js', import.meta.url), 'utf8'));
+  const door = core.slice(core.indexOf('const EXTRA_MARKED'), core.indexOf('export async function portalApi'));
+  assert.ok(door.includes('extraMarkedCopy(rows, xgot.set)') && !door.includes('markExtraInPlace'), 'the door marks a copy, never in place');
+  assert.ok(/EXTRA_MARKED = Object\.fromEntries\(Object\.entries\(NOTICE_MARKED\)\.filter\(\(\[k\]\) => k !== 'writeoffList'\)\)/.test(door), 'the same screens as the d, except the Write-off list: one table, not two that can drift');
+  const api = core.slice(core.indexOf('export async function portalApi'), core.indexOf('async function noteHolders_'));
+  assert.ok(/const xAsk = EXTRA_MARKED\[fn\] \? extraRefsAsk\(db, nowMs\) : null;/.test(api), 'the set is asked for only where a mark can appear, at the top, beside the screen\'s own reads');
 });

@@ -1,0 +1,274 @@
+/* THE EXTRA-FOLLOWUP MARK'S SET (api/_lib/extra-marks.js; handbook Part 179).
+
+     "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+                                                                                                                                       -- the owner, 30 Nov 2026
+
+   What is held here is what keeps the mark from costing the two paths that never slow down anything: ONE small database call for the whole process, kept half an hour and served AT ONCE
+   while it is refreshed behind, shared by every request that comes while it runs, never repeated on a failure for a minute, never allowed to fail or hold up a list, and where the
+   function is not installed (db/RUN-ME-096 not run) an EMPTY set that says so. Each rule has a test; each test was seen to fail with its rule taken out (the run of deliberate breaks
+   is in the pull request). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fakeDb } from './fake-db.mjs';
+import { EXTRA_FOLLOWUP_RPC } from './snapshot-totals-rpc.mjs';
+
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+const M = await import('../api/_lib/extra-marks.js');
+const { cutoffKey } = await import('../api/_lib/old-line.js');
+const { todayKey } = await import('../api/_lib/time.js');
+const { extraRefsAsk, extraSetWithin, markExtraInPlace, extraMarkedCopy, EXTRA_TTL_MS, EXTRA_PAUSE_MS, EXTRA_STALE_OK_MS, EXTRA_MISSING_TTL_MS, EXTRA_FN, EXTRA_FILE } = M;
+
+const MIN = 60 * 1000;
+const T0 = Date.parse('2026-11-30T09:00:00Z');          // 12:00 East Africa time on 30 Nov: the line is 2025-05-30
+const settle = ms => new Promise(r => setTimeout(r, ms));
+const deckRow = (ref, chronic, day = '2026-11-30') => ({ ref, snapshot_type: 'current', snapshot_date: day, chronic_date: chronic, team: 'ALPHA' });
+
+/** A fake book whose calls of the function are counted and can be made to fail or come late, with the arguments each was made with kept. */
+function book({ deck = [], cases = null, rpc = true } = {}) {
+  const tables = { defaulter_snapshots: deck };
+  if (cases) tables.writeoff_cases = cases;
+  const db = fakeDb(tables, rpc ? { rpc: EXTRA_FOLLOWUP_RPC } : {});
+  const calls = { n: 0, args: [] };
+  const real = db.rpc.bind(db);
+  db.mode = { fail: false, delay: 0, error: null, data: undefined };
+  db.rpc = (name, args) => {
+    if (name !== EXTRA_FN) return real(name, args);
+    calls.n++; calls.args.push(args);
+    if (db.mode.fail) return Promise.resolve({ data: null, error: db.mode.error || { code: '57014', message: 'canceling statement due to statement timeout' } });
+    if (db.mode.data !== undefined) return Promise.resolve({ data: db.mode.data, error: null });
+    const p = real(name, args);
+    return db.mode.delay ? new Promise(r => setTimeout(r, db.mode.delay)).then(() => p) : p;
+  };
+  return { db, calls };
+}
+/** Capture what the module says to the server's log, then give console.warn back. */
+async function warned(fn) {
+  const real = console.warn, lines = [];
+  console.warn = (...a) => lines.push(a.join(' '));
+  try { await fn(); } finally { console.warn = real; }
+  return lines;
+}
+
+test('the set is the function\'s REFs, trimmed and in capitals, blanks out; the line it asks with is the day\'s own; a warm set is served with no call at all', async () => {
+  const { db, calls } = book({ deck: [deckRow(' ab12 ', '2025-01-01'), deckRow('CD34', '2025-05-29'), deckRow('EF56', '2025-05-30'), deckRow('GH78', '2026-01-01'), deckRow('', '2020-01-01')], cases: [{ ref: ' zz9 ' }] });
+  const a = await extraRefsAsk(db, T0);
+  assert.equal(a.ok, true);
+  assert.deepEqual([...a.set].sort(), ['AB12', 'CD34', 'ZZ9'], 'older than the line (2025-05-30: the day itself is not over it) or a checklist; trimmed, capitals, the blank REF is nobody');
+  assert.equal(calls.n, 1);
+  assert.deepEqual(calls.args[0], { p_cutoff: '2025-05-30' }, 'the line is worked out by the app (cutoffKey) and handed in: eighteen calendar months before the East Africa day');
+  assert.equal(calls.args[0].p_cutoff, cutoffKey(todayKey(T0)), 'one definition of the line');
+  const b = await extraRefsAsk(db, T0 + 1000);
+  assert.equal(b.set, a.set, 'the very same set');
+  assert.equal(calls.n, 1, 'and no second call');
+});
+
+test('the set holds only KEYS: a REF the database answers with blanks or in lower case is cleaned again here, and a blank or null entry is nobody (a mark on "" would mark every row with no REF)', async () => {
+  const { db } = book({});
+  db.mode.data = { day: '2026-11-30', cutoff: '2025-05-30', refs: [' ab12 ', 'cd34', '', '   ', null, 'EF56 '], cases: 0 };
+  const got = await extraRefsAsk(db, T0);
+  assert.equal(got.ok, true);
+  assert.deepEqual([...got.set].sort(), ['AB12', 'CD34', 'EF56'], 'trimmed, in capitals, the blank and the null left out');
+  assert.equal(got.set.has(''), false);
+  const rows = [{ ref: 'AB12' }, { ref: '' }, {}, { ref: null }];
+  assert.equal(markExtraInPlace(rows, got.set), 1, 'only the row whose REF is in the set is marked');
+});
+
+test('the set is FRESH for half an hour; at thirty minutes the old set is served AT ONCE and the refresh is called behind it, so nobody waits for it', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+  const first = await extraRefsAsk(db, T0);
+  await extraRefsAsk(db, T0 + EXTRA_TTL_MS - 1);
+  assert.equal(calls.n, 1, 'one millisecond before the half hour: still the same set, no call');
+  db.mode.delay = 150;
+  db._dump('defaulter_snapshots').push(deckRow('999', '2024-01-01'));                  // a customer who is old on a deck that landed meanwhile
+  const t = Date.now();
+  const at30 = await extraRefsAsk(db, T0 + EXTRA_TTL_MS);
+  assert.ok(Date.now() - t < 100, 'the old set came back at once, not after the slow refresh: ' + (Date.now() - t) + ' ms');
+  assert.equal(at30.set, first.set, 'the old set');
+  assert.equal(calls.n, 2, 'and the refresh began (one call)');
+  const during = await extraRefsAsk(db, T0 + EXTRA_TTL_MS + 1000);
+  assert.equal(during.set, first.set, 'while it runs, every request is served the old set and none starts another call');
+  assert.equal(calls.n, 2);
+  await settle(300);
+  const after = await extraRefsAsk(db, T0 + EXTRA_TTL_MS + 2000);
+  assert.ok(after.set.has('999'), 'the next request finds the refreshed set');
+  assert.equal(calls.n, 2);
+  assert.equal(EXTRA_TTL_MS, 30 * MIN);
+});
+
+test('a thousand requests at once are ONE call (the call in flight is shared), and a late joiner after it ends calls nothing', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01'), deckRow('222', '2025-01-02')] });
+  db.mode.delay = 30;
+  const got = await Promise.all(Array.from({ length: 1000 }, () => extraRefsAsk(db, T0)));
+  assert.equal(calls.n, 1, 'one call for a thousand requests: ' + calls.n);
+  assert.ok(got.every(g => g.ok && g.set === got[0].set), 'every one of them has the same set');
+  assert.equal((await extraRefsAsk(db, T0 + 10)).set, got[0].set);
+  assert.equal(calls.n, 1);
+});
+
+test('a failed call answers { set: null, ok: false }, says why ONCE in the log, and the function is not asked again for a minute', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+  db.mode.fail = true;
+  let first;
+  const log = await warned(async () => { first = await extraRefsAsk(db, T0); });
+  assert.deepEqual(first, { set: null, ok: false });
+  assert.equal(log.length, 1, 'one line in the server log');
+  assert.match(log[0], /^\[extra\] /);
+  assert.match(log[0], /statement timeout/, 'with the database\'s own words');
+  const n = calls.n;
+  assert.ok(n >= 1);
+  const again = await extraRefsAsk(db, T0 + EXTRA_PAUSE_MS - 1);
+  assert.deepEqual(again, { set: null, ok: false });
+  assert.equal(calls.n, n, 'inside the minute nothing is asked and nothing is said');
+  db.mode.fail = false;
+  const later = await extraRefsAsk(db, T0 + EXTRA_PAUSE_MS);
+  assert.equal(later.ok, true, 'after the minute it is asked again, and answers');
+  assert.ok(later.set.has('111'));
+  assert.equal(EXTRA_PAUSE_MS, MIN);
+});
+
+test('the last good set stands in while it is under three hours old, and not after', async () => {
+  const { db } = book({ deck: [deckRow('111', '2025-01-01'), deckRow('222', '2025-01-02')] });
+  const good = await extraRefsAsk(db, T0);
+  db.mode.fail = true;
+  await warned(async () => {
+    const at = await extraRefsAsk(db, T0 + EXTRA_TTL_MS + 5 * MIN);
+    assert.equal(at.ok, true, 'a refresh that fails does not take the old set away');
+    assert.equal(at.set, good.set);
+    await settle(20);
+  });
+  await warned(async () => {
+    const stand = await extraRefsAsk(db, T0 + EXTRA_STALE_OK_MS - 1);
+    assert.equal(stand.set, good.set, 'one millisecond before three hours: the old set still stands in');
+    await settle(20);                                                                // the refresh that request started fails and is forgotten
+    const gone = await extraRefsAsk(db, T0 + EXTRA_STALE_OK_MS + EXTRA_PAUSE_MS);
+    assert.deepEqual(gone, { set: null, ok: false }, 'past three hours it is no longer trusted: an older set is not offered');
+  });
+  assert.equal(EXTRA_STALE_OK_MS, 3 * 60 * MIN);
+});
+
+test('WHERE THE FUNCTION IS NOT INSTALLED (db/RUN-ME-096 not run) the answer is an EMPTY set, said as missing, asked again after five minutes, and the file, once run, takes effect then', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')], rpc: false });
+  const log = await warned(async () => {
+    const a = await extraRefsAsk(db, T0);
+    assert.equal(a.ok, true, 'a missing function is not a failure of the list');
+    assert.equal(a.missing, true);
+    assert.equal(a.set.size, 0, 'nobody is marked: a mark on only some customers would read as "the others are not in Extra followup"');
+  });
+  assert.equal(log.length, 0, 'and nothing is said to the log: the Write-off tab names the file');
+  assert.equal(calls.n, 1);
+  const warm = await extraRefsAsk(db, T0 + EXTRA_MISSING_TTL_MS - 1);
+  assert.equal(warm.missing, true);
+  assert.equal(calls.n, 1, 'not asked again inside the five minutes');
+  // the owner runs the file: the function now exists
+  const real = db.rpc;
+  const installed = fakeDb({ defaulter_snapshots: [deckRow('111', '2025-01-01')] }, { rpc: EXTRA_FOLLOWUP_RPC });
+  db.rpc = (name, args) => { if (name === EXTRA_FN) { calls.n++; return installed.rpc(name, args); } return real(name, args); };
+  const at5 = await extraRefsAsk(db, T0 + EXTRA_MISSING_TTL_MS);
+  assert.equal(at5.missing, true, 'at five minutes the empty set is served at once and the refresh is called behind it');
+  await settle(30);
+  const next = await extraRefsAsk(db, T0 + EXTRA_MISSING_TTL_MS + 1000);
+  assert.ok(!next.missing && next.set.has('111'), 'the next request finds the set: the file takes effect within minutes, with no restart');
+  assert.equal(EXTRA_MISSING_TTL_MS, 5 * MIN);
+});
+
+test('a missing TABLE, a refused call and a damaged answer are FAILURES (the set could not be had), never "the function is missing"', async () => {
+  for (const [what, setup] of [
+    ['a missing table', db => { db.mode.fail = true; db.mode.error = { code: 'PGRST205', message: "Could not find the table 'public.defaulter_snapshots' in the schema cache" }; }],
+    ['a permission error', db => { db.mode.fail = true; db.mode.error = { code: '42501', message: 'permission denied for function extra_followup_refs' }; }],
+    ['an answer with no refs', db => { db.mode.data = { day: '2026-11-30' }; }],
+    ['an answer that is not an object', db => { db.mode.data = 'nope'; }],
+    ['an empty answer', db => { db.mode.data = null; }],
+  ]) {
+    const { db } = book({ deck: [deckRow('111', '2025-01-01')] });
+    setup(db);
+    let got;
+    await warned(async () => { got = await extraRefsAsk(db, T0); });
+    assert.deepEqual(got, { set: null, ok: false }, what + ': the set could not be had');
+    assert.ok(!got.missing, what + ' is not "missing"');
+  }
+});
+
+test('AT MIDNIGHT THE LINE MOVES: a set built under yesterday\'s line is served at once (it is under three hours old) and the refresh is called with TODAY\'s line', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-05-31')] });                 // old by Dec 1's line (2025-06-01), not by Nov 30's (2025-05-30)
+  const late = Date.parse('2026-11-30T20:00:00Z');                                       // 23:00 on Nov 30 East Africa time
+  const a = await extraRefsAsk(db, late);
+  assert.deepEqual(calls.args[0], { p_cutoff: '2025-05-30' });
+  assert.equal(a.set.has('111'), false, 'not old under Nov 30\'s line');
+  const after = late + 70 * MIN;                                                         // 00:10 on Dec 1
+  const b = await extraRefsAsk(db, after);
+  assert.equal(b.set, a.set, 'served at once from yesterday\'s line: the lesser lie');
+  assert.equal(calls.n, 2, 'and the refresh began');
+  assert.deepEqual(calls.args[1], { p_cutoff: '2025-06-01' }, 'with the new day\'s line');
+  await settle(30);
+  const c = await extraRefsAsk(db, after + 1000);
+  assert.ok(c.set.has('111'), 'the next request finds the set under the new line');
+});
+
+test('extraSetWithin WAITS AT MOST THE BUDGET: past it the held set stands in, else the answer is late; the call goes on and fills the cache for the next', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+  db.mode.delay = 400;
+  const t = Date.now();
+  const late = await extraSetWithin(extraRefsAsk(db, T0), db, T0, 60);
+  assert.ok(Date.now() - t < 300, 'it did not wait for the slow call: ' + (Date.now() - t) + ' ms');
+  assert.deepEqual(late, { set: null, ok: false, late: true });
+  await settle(450);
+  const next = await extraSetWithin(extraRefsAsk(db, T0 + 1000), db, T0 + 1000, 60);
+  assert.equal(next.ok, true);
+  assert.ok(next.set.has('111'), 'the call went on into the cache');
+  assert.equal(calls.n, 1, 'one call in all');
+  // with a held set under three hours old a late refresh is not a late answer: the held set stands in
+  db.mode.delay = 400;
+  const standing = await extraSetWithin(new Promise(() => {}), db, T0 + EXTRA_TTL_MS, 30);       // an ask that never answers
+  assert.equal(standing.ok, true);
+  assert.ok(standing.set.has('111'), 'the held set stands in for an ask that did not come back in time');
+});
+
+test('markExtraInPlace marks the rows whose REF is in the set (trimmed, capitals), touches nothing else, and says how many', () => {
+  const set = new Set(['AB12', 'CD34']);
+  const rows = [{ ref: ' ab12 ', n: 1 }, { ref: 'EF56', n: 2 }, { ref: 'cd34', n: 3 }, null, 7, { n: 4 }];
+  assert.equal(markExtraInPlace(rows, set), 2);
+  assert.equal(rows[0].x18, 1);
+  assert.equal(rows[2].x18, 1);
+  assert.equal(rows[1].x18, undefined);
+  assert.equal(rows[5].x18, undefined, 'a row with no REF is nobody');
+  assert.equal(markExtraInPlace(rows, null), 0);
+  assert.equal(markExtraInPlace('nope', set), 0);
+});
+
+test('extraMarkedCopy leaves what it was given alone: a marked row is a copy, every other row is the very object it was, and a list with nothing to mark is returned as it is', () => {
+  const set = new Set(['AB12']);
+  const a = { ref: 'AB12', n: 1 }, b = { ref: 'CD34', n: 2 };
+  const rows = [a, b];
+  const out = extraMarkedCopy(rows, set);
+  assert.notEqual(out, rows);
+  assert.deepEqual(out[0], { ref: 'AB12', n: 1, x18: 1 });
+  assert.equal(a.x18, undefined, 'the row that was passed is untouched (an answer held in a cache is served to other people)');
+  assert.equal(out[1], b, 'the unmarked row is the same object');
+  assert.equal(extraMarkedCopy(rows, new Set(['ZZ'])), rows, 'nothing to mark: the very list');
+  assert.equal(extraMarkedCopy(rows, new Set()), rows, 'an empty set: the very list');
+  assert.equal(extraMarkedCopy(rows, null), rows);
+  assert.equal(extraMarkedCopy('nope', set), 'nope');
+});
+
+test('ONE DATABASE CLIENT IS ONE WORLD: two books never share a set, a pause or a missing function', async () => {
+  const one = book({ deck: [deckRow('111', '2025-01-01')] });
+  const two = book({ deck: [deckRow('222', '2025-01-01')] });
+  const [a, b] = await Promise.all([extraRefsAsk(one.db, T0), extraRefsAsk(two.db, T0)]);
+  assert.ok(a.set.has('111') && !a.set.has('222'));
+  assert.ok(b.set.has('222') && !b.set.has('111'));
+  assert.equal(one.calls.n, 1);
+  assert.equal(two.calls.n, 1);
+});
+
+test('THE MODULE: nothing at load, the function and its file are named in one place, and it imports nothing of the Write-off module (the call app must not load it)', () => {
+  const src = fs.readFileSync(new URL('../api/_lib/extra-marks.js', import.meta.url), 'utf8');
+  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const imports = [...code.matchAll(/^import .* from '([^']+)';/gm)].map(m => m[1]).sort();
+  assert.deepEqual(imports, ['./notice-marks.js', './old-line.js', './supabase.js', './time.js'], 'four small modules and nothing of the Write-off module');
+  assert.equal(EXTRA_FN, 'extra_followup_refs');
+  assert.equal(EXTRA_FILE, 'db/RUN-ME-096-extra-followup-refs.sql');
+  assert.ok(fs.existsSync(new URL('../' + EXTRA_FILE, import.meta.url)), 'the file the screens name exists');
+  assert.ok(!/^\s*(await |[a-zA-Z_$][\w$]*\(.*\);\s*$)/m.test(code.split('\n').filter(l => /^\S/.test(l) && !/^(import|export|const|function|async function|\}|\/\/)/.test(l)).join('\n')), 'no statement at the top level of the module');
+});

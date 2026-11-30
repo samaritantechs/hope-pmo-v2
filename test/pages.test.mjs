@@ -4255,6 +4255,108 @@ test('PHONE: the list says it when the server could not have the set (one bit of
 });
 
 /* =====================================================================================
+   THE CIRCLED 18 ON THE TWO PAGES (handbook Part 179)
+
+     "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+                                                                                                                                       -- the owner, 30 Nov 2026
+
+   The server says which rows carry `x18`; the pages only draw it, AFTER the d where a customer has both. These RUN the pages' own functions on stand-ins, as the d's tests above do.
+   ===================================================================================== */
+const X18_MARK = '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup">18</span>';
+
+test('PORTAL: a column named ref draws the circled 18 after the REF (and after the d) of a row that says x18, in every table, and nothing else does', () => {
+  const app = appCore();
+  const src = app.slice(app.indexOf('function dnMark_()'), app.indexOf('function isNum('));
+  const cellHtml = new Function('esc', 'cellText', 'telHref_', 'toast', src + '\nreturn cellHtml;')(esc_, (r, c) => String(r[c.key] == null ? '' : r[c.key]), v => '+255' + v, () => {});
+  const dn = new Function(src.slice(0, src.indexOf('var DN_NOTE_AT')) + '\nreturn dnMark_;')()();
+  const ref = { key: 'ref', label: 'REF', kind: 'text' };
+  assert.equal(cellHtml({ ref: '4231948032', x18: 1 }, ref), '4231948032' + X18_MARK, 'the REF, then the circled 18');
+  assert.equal(cellHtml({ ref: '4231948032', dn: 1, x18: 1 }, ref), '4231948032' + dn + X18_MARK, 'a customer with BOTH wears both, the d first: "the two cycles behind of name"');
+  assert.equal(cellHtml({ ref: '4231948032', dn: 1 }, ref), '4231948032' + dn, 'the d alone is as it was');
+  assert.equal(cellHtml({ ref: '4231948032' }, ref), '4231948032', 'neither: no circle');
+  assert.equal(cellHtml({ ref: '4231948032', x18: 0 }, ref), '4231948032', 'x18 0 is not in Extra followup');
+  assert.equal(cellHtml({ ref: '1', x18: 1, team: 'T' }, { key: 'team', label: 'Team', kind: 'text' }), 'T', 'another column of a marked row is as it was');
+  assert.equal(cellHtml({ ref: '<b>x</b>', x18: 1 }, ref), '&lt;b&gt;x&lt;/b&gt;' + X18_MARK, 'the REF is still escaped; the mark is the page\'s own markup, never a row\'s value');
+  const exporter = app.slice(app.indexOf('function exportBoard(id, kind){'), app.indexOf('function exportBoard(id, kind){') + 3500);
+  assert.ok(!/x18Mark_|\.x18\b/.test(exporter), 'a table\'s Excel, JPG and CSV read the cell\'s text and carry no circle');
+  assert.match(app, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;/, 'a circle in the warning colour, so it is told from the d\'s red');
+});
+
+test('PHONE: a defaulter\'s row wears the 18 right after the d and before the name, the sheet wears both beside the REF, and a row without x18 is as it was', () => {
+  const call = callPage_();
+  const src = call.slice(call.indexOf('function dnMark_()'), call.indexOf('/* ================= bottom sheet'));
+  const { rowHtml, dnMark_, x18Mark_ } = new Function('esc', 'telHref', 'money', 'statusChip', src + '\nreturn { rowHtml, dnMark_, x18Mark_ };')(esc_, v => '+255' + v, v => String(v), s => '<i>' + s + '</i>');
+  assert.equal(x18Mark_(), X18_MARK, 'the same circle on both pages');
+  const base = { ref: '501', name: 'MDAIWA <A>', contact: '0714', team: 'KONGOWE', amt: 90000, installment: 9000, custStatus: 'Chronic', fuStatus: '', ds: '3-12' };
+  const plain = rowHtml(base, false);
+  const x = rowHtml({ ...base, x18: 1 }, false);
+  assert.ok(x.includes('<div class="crow-name">' + X18_MARK + 'MDAIWA &lt;A&gt;'), 'the 18 first, then the escaped name');
+  assert.equal(x.replace(X18_MARK, ''), plain, 'a marked row is the plain row plus the circle, nothing else');
+  const both = rowHtml({ ...base, dn: 1, x18: 1 }, false);
+  assert.ok(both.includes('<div class="crow-name">' + dnMark_() + X18_MARK + 'MDAIWA &lt;A&gt;'), 'both: the d, then the 18, then the name');
+  assert.ok(rowHtml({ ...base, x18: 1, called: true }, false).includes('MDAIWA &lt;A&gt; <span class="tick">'), 'the called-today tick is where it was');
+  assert.ok(!plain.includes('class="x18"'));
+  const sheet = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
+  assert.ok(sheet.includes("esc(r.ref) + (r.dn ? ' ' + dnMark_() : '') + (r.x18 ? ' ' + x18Mark_() : '')"), 'the sheet\'s REF line carries the d and then the 18');
+  assert.match(call, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;[^}]*flex:0 0 auto\}/, 'a circle that does not shrink');
+});
+
+test('BOTH PAGES: one note, once in five minutes, in ONE toast: the d\'s alone, the 18\'s alone, or both named together (a toast replaces the one before it)', () => {
+  for (const [name, src] of [['portal', appCore()], ['phone', callPage_()]]) {
+    const a = src.indexOf('var DN_NOTE_AT = 0;');
+    const b = src.indexOf('function marksNote_(');
+    assert.ok(a > 0 && b > a, name + ': the notes sit together');
+    const body = src.slice(a, src.indexOf('\n}\n', b) + 3);
+    const run = () => {
+      const clock = { t: 1e12 }, said = [];
+      const f = new Function('Date', 'toast', body + '\nreturn { marksNote_, dnNote_, x18Note_ };')({ now: () => clock.t }, (m, bad) => said.push([m, bad]));
+      return { ...f, clock, said };
+    };
+    let r = run();
+    r.marksNote_({ dnOk: false }); r.marksNote_({ dnOk: false });
+    assert.equal(r.said.length, 1, name + ': the d alone is said once');
+    assert.match(r.said[0][0], /Alama ya d \(notisi ya madai\) haipatikani sasa/);
+    r = run();
+    r.marksNote_({ xOk: false }); r.marksNote_({ xOk: false }); r.clock.t += 4 * 60 * 1000; r.marksNote_({ xOk: false });
+    assert.equal(r.said.length, 1, name + ': the 18 alone is said once in five minutes');
+    assert.match(r.said[0][0], /Alama ya 18 \(ufuatiliaji wa ziada\) haipatikani sasa \/ The 18 mark \(extra followup\) is not available right now/);
+    assert.equal(r.said[0][1], undefined, name + ': not shown as an error');
+    r.clock.t += 61 * 1000; r.marksNote_({ xOk: false });
+    assert.equal(r.said.length, 2, name + ': and again after five minutes');
+    r = run();
+    r.marksNote_({ dnOk: false, xOk: false }); r.marksNote_({ dnOk: false, xOk: false });
+    assert.equal(r.said.length, 1, name + ': both missing is ONE toast, said once');
+    assert.match(r.said[0][0], /Alama za d na 18 haipatikani sasa \/ The d and 18 marks are not available right now/);
+    r.marksNote_({ xOk: false });
+    assert.equal(r.said.length, 1, name + ': and the 18 is not said again alone straight after: the combined toast stamped both');
+    r = run();
+    r.marksNote_({}); r.marksNote_(null); r.marksNote_({ dnOk: true, xOk: true }); r.marksNote_({ rows: [] });
+    assert.equal(r.said.length, 0, name + ': an answer that had both says nothing');
+  }
+});
+
+test('BOTH PAGES: the 18 is drawn by one function each and says only "Extra followup" -- no word of the write-off in its markup, its notes or its tooltip', () => {
+  for (const [name, src] of [['portal', appCore()], ['phone', callPage_()]]) {
+    const a = src.indexOf('function x18Mark_()');
+    const code = src.slice(a, src.indexOf('\n}\n', src.indexOf('function marksNote_(')) + 3).replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.ok(code.includes(X18_MARK.replace(/"/g, '"')), name + ': the markup is the one the tests hold');
+    assert.ok(!/write.?off|written off|kufuta|futa deni/i.test(code), name + ': no write-off word in the code of the 18 and its notes');
+    assert.equal((src.match(/function x18Mark_\(\)/g) || []).length, 1, name + ': defined once');
+  }
+});
+
+test('THE WRITE-OFF TAB (the audit\'s own module) says whether the 18 can be drawn yet: nothing when it is on, the server\'s note when it is not', () => {
+  const mod = readFileSync(join(PUBLIC, 'mod', 'writeoff.js'), 'utf-8');
+  const a = mod.indexOf('function woMarkNote_(m){');
+  assert.ok(a > 0, 'the function is in the module');
+  const woMarkNote_ = new Function('esc', mod.slice(a, mod.indexOf('\n}\n', a) + 3) + '\nreturn woMarkNote_;')(esc_);
+  assert.equal(woMarkNote_(null), '');
+  assert.equal(woMarkNote_({ on: true, customers: 12 }), '', 'on: nothing to say');
+  assert.equal(woMarkNote_({ on: false, why: 'missing', note: 'run <b>db/RUN-ME-096</b>' }), '<div class="note">⚠ run &lt;b&gt;db/RUN-ME-096&lt;/b&gt;</div>', 'the server\'s own words, escaped');
+  assert.ok(/\+ woMarkNote_\(d\.extraMark\)/.test(mod), 'drawn on the tab, beside the note about the totals');
+});
+
+/* =====================================================================================
    THE DISBURSEMENT DATE ON THE CUSTOMER'S SHEET -- "Status / Disb" (30 Nov 2026, handbook Part 178)
    =====================================================================================
    "At customer card / Row of hali ya mteja / customer status just name it short into: Status / Disb
