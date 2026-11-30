@@ -112,7 +112,9 @@ export async function lostSeen(db, code, what, nowMs = Date.now()) {
     if (last != null && nowMs >= last && nowMs - last < LOST_SEEN_EVERY_MS) return false;
     lastWrite.set(id, nowMs);
     if (lastWrite.size > 500) lastWrite.clear();
-    const o = requestOrigin(what && what.req);
+    // The route's own request, or (from a door that is not handed the request) where the route says it came from.
+    const given = what && what.origin;
+    const o = given && typeof given === 'object' ? { ip: clip(given.ip, 64), ua: clip(given.ua, 160) } : requestOrigin(what && what.req);
     const fn = clip(what && what.fn, 40);
     const at = new Date(nowMs).toISOString();
     const got = await db.from('settings').select('value').eq('key', LOST_SEEN_KEY).maybeSingle();
