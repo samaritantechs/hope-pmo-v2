@@ -14,6 +14,9 @@
      - the half hour up (EXTRA_TTL_MS), with a good set under three hours old in hand: the SET IS SERVED AT ONCE and the refresh is read behind it (stale-while-revalidate), so in steady state
        no request ever waits for this read. The set changes only when a new current deck lands (once or twice a day) and when the line moves at midnight, so half an hour is long enough to ask a
        heavier function rarely and short enough that nobody is marked for a day on yesterday's file;
+     - BUT A SET IS ONLY TRUSTED FOR THAT HALF HOUR ONCE IT IS SETTLED. A deck is uploaded in slices over a minute or two and the function answers whatever the newest current day holds at that instant, so
+       the first read of a new day, a read made by a process that has no earlier one, and a read after the line moved can be a part of the deck. A set is SETTLED when the read that made it agrees with
+       the one before it (the same line, the same deck day, the same size); until then it is served for two minutes only (EXTRA_UNSETTLED_TTL_MS) and the next read decides. Handbook Part 179, addendum 3;
      - cold (no set, or none under three hours old): one call of the function, started at the TOP of the request so that it runs while the list's own reads run, and awaited at the END for at
        most a short budget (the phone's 300 ms, the portal's 1.5 s); a request that cannot have it in time goes out without the marks, SAYS so (`xOk: false`) and the call goes on into the cache
        for the next;
@@ -39,6 +42,8 @@ export const EXTRA_FN = 'extra_followup_refs';
 export const EXTRA_FILE = 'db/RUN-ME-096-extra-followup-refs.sql';
 /** How long a built set is served before it is read again: the set changes with the daily decks, not by the minute. */
 export const EXTRA_TTL_MS = 30 * 60 * 1000;
+/** A set that is not yet settled (see the header: the read that made it did not agree with the one before it) is read again after this long. */
+export const EXTRA_UNSETTLED_TTL_MS = 2 * 60 * 1000;
 /** How old a set may be and still stand in while a refresh runs or after a call failed. */
 export const EXTRA_STALE_OK_MS = 3 * 60 * 60 * 1000;
 /** After a call FAILED, the function is not asked again for this long. */
@@ -50,12 +55,15 @@ export const EXTRA_PHONE_WAIT_MS = 300;
 /** The longest a PORTAL request waits for it (a screen the office reads, not a path that never slows). */
 export const EXTRA_PORTAL_WAIT_MS = 1500;
 
-const held = new WeakMap();       // db -> { at, cutoff, set, missing }   the last good answer, the line it was asked with, and whether the function was missing
+const held = new WeakMap();       // db -> { at, cutoff, set, missing, day, settled }   the last good answer, the line it was asked with, whether the function was missing, the deck day it read and whether two reads agreed
 const reading = new WeakMap();    // db -> Promise                         the call in flight, shared by every request that comes while it runs
 const failed = new WeakMap();     // db -> { at }                          when the last call failed
 
 /** The function is not installed (RUN-ME-096 not run). PostgREST says so as PGRST202 or "could not find the function"; Postgres itself as 42883. A missing TABLE or COLUMN is a different fault. */
-const fnMissing_ = e => /could not find the function|PGRST202|42883|function [^ ]+ does not exist/i.test(String((e && (e.message || e.code)) || e || ''));
+const fnMissing_ = e => {
+  // A failure value that String() cannot read (an object with no prototype, a toString that throws) is not "the function is missing" and must not escape from the catch below: it is an ordinary failure.
+  try { return /could not find the function|PGRST202|42883|function [^ ]+ does not exist/i.test(String((e && (e.message || e.code)) || e || '')); } catch (_) { return false; }
+};
 
 /** The line (the same day eighteen calendar months ago) for a clock, or null when the clock is not a time: todayKey throws a RangeError on NaN, on an infinity and on a value past the Date range, and
     the ask is made SYNCHRONOUSLY at the top of a phone list and of every portal screen that carries the mark, so a throw here would be a failed list. A request always carries Date.now(), so this is
@@ -79,7 +87,11 @@ function readSet_(db, nowMs, cutoff) {
       if (!data || !Array.isArray(data.refs)) throw new Error(EXTRA_FN + ' answered a shape it does not make');
       const set = new Set();
       for (const r of data.refs) { const k = noticeKey(r); if (k) set.add(k); }
-      held.set(db, { at: nowMs, cutoff, set, missing: false });
+      const day = data.day == null ? '' : String(data.day);
+      const prev = held.get(db);
+      // (a previous entry that said the function was missing carries no deck day, so it never agrees with a read: no clause for it)
+      const settled = !!prev && prev.cutoff === cutoff && prev.day === day && prev.set.size === set.size;
+      held.set(db, { at: nowMs, cutoff, set, missing: false, day, settled });
       failed.delete(db);
       return { set, ok: true };
     } catch (e) {
@@ -100,14 +112,14 @@ function readSet_(db, nowMs, cutoff) {
 
 /** The set of REFs in Extra followup, as { set, ok } (and `missing: true` where the function is not installed). NEVER rejects. `ok: false` (and `set: null`) means the set could not be had; the
     caller then sends its list with no marks and says so. Start it EARLY and await it late: the call runs beside the caller's own reads.
-      - a set built today (by the line's day) and under half an hour old is served as it is;
+      - a SETTLED set built today (by the line's day) and under half an hour old is served as it is, an unsettled one for two minutes;
       - an older one, or one built under yesterday's line, is served AT ONCE while it is under three hours old, and the refresh is read behind it (nobody waits for it);
       - no usable set: the call is what is returned (a call already in flight is joined), unless the last one failed less than a minute ago. */
 export function extraRefsAsk(db, nowMs) {
   const cutoff = lineOf_(nowMs);
   if (cutoff === null) return Promise.resolve({ set: null, ok: false });     // a clock that is not a time: the set cannot be had, no call is made, the list goes out as it was
   const h = held.get(db);
-  const ttl = h && h.missing ? EXTRA_MISSING_TTL_MS : EXTRA_TTL_MS;
+  const ttl = h && h.missing ? EXTRA_MISSING_TTL_MS : (h && !h.settled ? EXTRA_UNSETTLED_TTL_MS : EXTRA_TTL_MS);
   if (h && h.cutoff === cutoff && h.at <= nowMs && (nowMs - h.at) < ttl) return Promise.resolve({ set: h.set, ok: true, ...(h.missing ? { missing: true } : {}) });
   const usable = standIn_(db, nowMs);
   const f = failed.get(db);

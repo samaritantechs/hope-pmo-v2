@@ -31,7 +31,7 @@ function book(refs, opts = {}) {
     if (name !== 'demand_notices') { reads.other++; return real(name); }
     reads.n++;
     const q = real(name);
-    if (db.mode.fail) q.rejectWith = { code: '57014', message: 'canceling statement due to statement timeout' };
+    if (db.mode.fail) q.rejectWith = db.mode.error || { code: '57014', message: 'canceling statement due to statement timeout' };
     if (db.mode.delay) { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, db.mode.delay)).then(() => then(res, rej)); }
     return q;
   };
@@ -131,6 +131,30 @@ test('a failed read answers { set: null, ok: false }, says why ONCE in the log, 
   assert.equal(later.ok, true, 'after the minute it is asked again, and answers');
   assert.ok(later.set.has('111'));
   assert.equal(NOTICE_PAUSE_MS, MIN);
+});
+
+test('A FAILURE VALUE THAT CANNOT BE TURNED INTO WORDS (an object with no prototype, a toString that throws, a message getter that throws) is an ordinary failure: { set: null, ok: false }, ONE read inside the minute, no promise left rejected (the 18\'s set has the same guard)', async () => {
+  const weird = () => [Object.create(null), { toString: 1 }, { get message() { throw new Error('no words'); } }, { message: Object.create(null) }];
+  const unhandled = [];
+  const onUnhandled = e => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    for (const value of weird()) {
+      const { db, reads } = book(['111']);
+      db.mode.fail = true; db.mode.error = value;
+      const label = Object.prototype.toString.call(value);
+      const lines = await warned(async () => {
+        assert.deepEqual(await noticeRefsAsk(db, T0), { set: null, ok: false }, label);
+        assert.deepEqual(await noticeRefsAsk(db, T0 + 1000), { set: null, ok: false }, label + ' (inside the minute)');
+      });
+      assert.equal(lines.length, 1, label + ': said once in the log');
+      const n = reads.n;
+      await noticeRefsAsk(db, T0 + 2000);
+      assert.equal(reads.n, n, label + ': the pause holds');
+    }
+    await settle(30);
+    assert.deepEqual(unhandled, [], 'no promise was left rejected');
+  } finally { process.off('unhandledRejection', onUnhandled); }
 });
 
 test('the last good set stands in while it is under ten minutes old, and not after', async () => {

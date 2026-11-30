@@ -16153,6 +16153,26 @@ test('A SCREEN THAT CANNOT HAVE THE SET goes out as it was, says xOk false (the 
   assert.equal(empty.xOk, undefined, 'nothing to mark: nothing to say');
 });
 
+test('BOTH SETS SLOW AT ONCE: the portal screen waits for the two TOGETHER (one wait, not two in a row), goes out unmarked, and says so for both', async () => {
+  const { db } = extraBook_();
+  db.mode.delay = 2000;                          // the 18's function takes two seconds, past the screen's wait of a second and a half
+  const real = db.from.bind(db);
+  db.from = name => {                            // and the d's read takes two seconds too
+    const q = real(name);
+    if (name === 'demand_notices') { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, 2000)).then(() => then(res, rej)); }
+    return q;
+  };
+  const t0 = Date.now();
+  const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  const took = Date.now() - t0;
+  assert.ok(took < 2400, 'one wait for both sets, never two in a row (a second and a half each would be three seconds): ' + took + ' ms');
+  assert.ok(took >= 1400, 'it did wait for them: ' + took + ' ms');
+  assert.equal(fu.dnOk, false, 'the d says it could not be had');
+  assert.equal(fu.xOk, false, 'the 18 says it could not be had');
+  assert.deepEqual(fu.rows.map(r => r.ref).sort(), ['555', '999'], 'the same rows as ever');
+  assert.ok(fu.rows.every(r => r.dn === undefined && r.x18 === undefined), 'none marked');
+});
+
 test('WHERE db/RUN-ME-096 IS NOT RUN the screens are exactly as they were and say nothing', async () => {
   const { db, calls } = extraBook_(null, { rpc: false });
   const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);

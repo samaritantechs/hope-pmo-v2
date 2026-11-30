@@ -21,7 +21,13 @@
     11. with the call failing the list is whole, no 18 is drawn, and a toast says so once, not as an error;
     12. in the portal's DARK mode (applyTheme, the real toggle) the two circles are read against the dark card and the zebra row they sit on, at least 4.5 to 1 as text, and in the light theme they are the
         colours they always were (the warning and the alarm colours were chosen for a white page: on the dark card the amber 18 read 2.4 to 1 and the red d 2.6 to 1);
-    13. no page error on either page.
+   And, from the second reader of the circles (handbook Part 179, addendum 3):
+    13. a REF COPIED out of the portal's table, its drawer or the phone's sheet is the REF alone (the circles are not selectable text), and the Legal pick list keeps the circles' own colours (a descendant
+        selector once painted the first one grey);
+    14. the phone's sheet keeps the REF and its circles on ONE line at every width (a sweep of the real sheet builder, 200 to 330 px, a ten-digit REF and a long two-word team);
+    15. the room the circles leave the "Amepigiwa leo" tick on a called row at 360, 390 and 412 px: a short name keeps its tick whole in every variant, the circles never help a tick appear, and the
+        widest name that keeps its tick is printed for each width and variant (information, not a verdict: the font here is Inter, a phone's may be narrower);
+    16. no page error on either page.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -56,19 +62,19 @@ const deck = (ref, chronic) => ({ ref, full_name: 'C' + ref, team: 'KONGOWE', ar
   snapshot_type: 'current', weekday: 'MON', snapshot_date: TODAY, upload_batch: 'bcur', created_at: TODAY + 'T04:00:00Z' });
 /* 501 has a notice and an OLD chronic date: both circles. 502 has a checklist and a recent chronic date: the 18 alone. 503 (the long name) has both. 504 has a notice only: the d alone.
    505 has neither. 506 is old and has NO notice: the 18 alone, found by the search. */
-const book = ({ fn = true, failFn = false } = {}) => {
+const book = ({ fn = true, failFn = false, ticks = false } = {}) => {
   const db = fakeDb({
     teams: [{ team: 'KONGOWE', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123', zone: 'DAR CENTER' }],
     access_codes: [{ code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['followup', 'writeoff'] }],
     settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }], roles: [], audit_log: [],
-    followup_status: [F('501', 'MDAIWA WA KWANZA', 90000), F('502', 'MDAIWA WA PILI', 50000), F('503', LONG, 20000), F('504', 'MDAIWA WA NNE', 15000), F('505', 'MDAIWA WA TANO', 12000), F('506', 'MDAIWA WA SITA', 11000)],
+    followup_status: [...(ticks ? TICK_SPEC.map(t => F(t.ref, tickName(t.len), 1000 + Number(t.ref) - 7000)) : []), F('501', 'MDAIWA WA KWANZA', 90000), F('502', 'MDAIWA WA PILI', 50000), F('503', LONG, 20000), F('504', 'MDAIWA WA NNE', 15000), F('505', 'MDAIWA WA TANO', 12000), F('506', 'MDAIWA WA SITA', 11000)],
     followup_comments: [],
-    defaulter_snapshots: [deck('501', '2024-01-01'), deck('502', '2026-06-01'), deck('503', '2024-02-01'), deck('504', '2026-06-01'), deck('505', '2026-06-01'), deck('506', '2024-03-01')],
+    defaulter_snapshots: [...(ticks ? TICK_SPEC.map(t => deck(t.ref, t.variant === 'x18' || t.variant === 'both' ? '2024-01-01' : '2026-06-01')) : []), deck('501', '2024-01-01'), deck('502', '2026-06-01'), deck('503', '2024-02-01'), deck('504', '2026-06-01'), deck('505', '2026-06-01'), deck('506', '2024-03-01')],
     writeoff_cases: [{ ref: '502', team: 'KONGOWE', reasons: [] }],
     repayment_snapshots: [{ ref: '111', full_name: 'MTEJA WA LEO', contact: '0712000111', guarantor_name: '', guarantor_contact: '', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'UNPAID',
       due_summary: '2-6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'bt', created_at: TODAY + 'T04:00:00Z' }],
-    demand_notices: [{ id: 'n1', ref: ' 501 ', team: 'KONGOWE' }, { id: 'n3', ref: '503', team: 'KONGOWE' }, { id: 'n4', ref: '504', team: 'KONGOWE' }, { id: 'n5', ref: '111', team: 'KONGOWE' }],
-    loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+    demand_notices: [...(ticks ? TICK_SPEC.filter(t => t.variant === 'd' || t.variant === 'both').map(t => ({ id: 'nt' + t.ref, ref: t.ref, team: 'KONGOWE' })) : []), { id: 'n1', ref: ' 501 ', team: 'KONGOWE' }, { id: 'n3', ref: '503', team: 'KONGOWE' }, { id: 'n4', ref: '504', team: 'KONGOWE' }, { id: 'n5', ref: '111', team: 'KONGOWE' }],
+    loans: [], call_users: [], call_logs: ticks ? TICK_SPEC.map((t, i) => ({ id: 'cl' + i, phone: '0714000' + t.ref, call_date: TODAY, duration: 60, outcome: 'CONNECTED', user_id: 'x', team: 'KONGOWE' })) : [], received_payments: [], complaints: [], customer_locations: [],
   }, fn ? { rpc: EXTRA_FOLLOWUP_RPC } : {});
   if (failFn) {
     const real = db.rpc.bind(db);
@@ -76,6 +82,11 @@ const book = ({ fn = true, failFn = false } = {}) => {
   }
   return db;
 };
+/* ROWS FOR THE TICK MEASUREMENT (point 15): a CALLED defaulter for each name length and each variant (no circle, the d, the 18, both), so the room the circles leave the "Amepigiwa leo" tick can be measured. */
+const TICK_SPEC = [];
+for (const len of [10, 14, 16, 18, 20, 22]) for (const variant of ['none', 'd', 'x18', 'both']) TICK_SPEC.push({ ref: String(7000 + TICK_SPEC.length), len, variant });
+const NAME_STOCK = 'JUMA ISSA MOHAMED ABDALLA OMARI HASSANI';       // made-up
+const tickName = len => { const n = NAME_STOCK.slice(0, len).replace(/\s+$/, ''); return n.length < len ? n + 'X'.repeat(len - n.length) : n; };
 /* A server process keeps the set against its database client. A world where the function is missing or failing is therefore a NEW database client (a process that has just started). */
 let phoneDb, portalDb;
 async function freshPhone(opts) { phoneDb = book(opts); await callApi(phoneDb, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW); }
@@ -125,8 +136,8 @@ const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -
 const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js|brand|status of 500|status of 403/i;
 const shot = async (page, name) => { if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, name) }); } };
 
-async function openPhone() {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+async function openPhone(width = 390) {
+  const ctx = await browser.newContext({ viewport: { width, height: 800 } });
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('phone: ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('phone console: ' + m.text()); });
@@ -179,7 +190,7 @@ try {
   await page.evaluate(() => document.querySelector('.crow[data-ref="501"] .crow-main').click());
   await page.waitForFunction(() => !!document.querySelector('.sheet-card .sheet-sub'), null, { timeout: 9000 }).catch(() => {});
   await page.waitForTimeout(400);
-  const sub = () => page.evaluate(() => { const s = document.querySelector('.sheet-card .sheet-sub'); return { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...s.children].map(c => c.className).join(',') }; });
+  const sub = () => page.evaluate(() => { const s = document.querySelector('.sheet-card .sheet-sub'); return { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...((s.querySelector('.refunit') || s).children)].map(c => c.className).join(',') }; });
   const s1 = await sub();
   await shot(page, 'phone-sheet.png');
   check('5 the sheet says the team and the REF and wears both circles, the d first', /KONGOWE · REF 501 d 18$/.test(s1.text) && s1.dn === 1 && s1.x18 === 1 && s1.order === 'dn,x18', JSON.stringify(s1));
@@ -283,7 +294,7 @@ const writeoffNote = async pg => {
   await page.evaluate(() => { const r = document.querySelector('#view table tbody tr'); r.click(); });
   await page.waitForSelector('.drawer .sub, #drawer .sub, .sub', { timeout: 6000 }).catch(() => {});
   await page.waitForTimeout(500);
-  const dr = await page.evaluate(() => { const s = [...document.querySelectorAll('.sub')].find(e => /REF 501/.test(e.textContent || '')); return s ? { text: s.textContent.replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...s.children].map(c => c.className).join(',') } : null; });
+  const dr = await page.evaluate(() => { const s = [...document.querySelectorAll('.sub')].find(e => /REF 501/.test(e.textContent || '')); return s ? { text: s.textContent.replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...((s.querySelector('.refunit') || s).children)].map(c => c.className).join(',') } : null; });
   await shot(page, 'portal-drawer.png');
   check('9 the follow-up drawer says the team and the REF and wears both circles, the d first', !!dr && /REF 501 ?d ?18$/.test(dr.text) && dr.dn === 1 && dr.x18 === 1 && dr.order === 'dn,x18', JSON.stringify(dr));
   await page.close();
@@ -359,8 +370,107 @@ const writeoffNote = async pg => {
   check('12 switching back to the light theme restores the light colours exactly', back.x18.every(x => x.color === 'rgb(146, 64, 14)') && back.dn.every(x => x.color === 'rgb(180, 35, 24)'), JSON.stringify([back.x18[0], back.dn[0]]));
   await page.close();
 }
+// ---- 13. a REF COPIED out of a list, a drawer or a sheet is the REF alone; the Legal pick list keeps the circles' own colours
+{
+  const copyOf = (pg, sel) => pg.evaluate(q => { const el = typeof q === 'string' ? document.querySelector(q) : q; const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); return s.toString().replace(/\s+/g, ' ').trim(); }, sel);
+  freshPortal({});
+  const page = await openPortal();
+  const cell = await page.evaluate(() => { const tr = [...document.querySelectorAll('#view table tbody tr')].find(r => r.querySelector('.dn') && r.querySelector('.x18')); const th = [...document.querySelectorAll('#view table thead th')].findIndex(h => /^REF$/i.test(h.textContent.trim().replace(/[▲▼↑↓\s]+$/g, ''))); tr.children[th].setAttribute('data-copy-probe', '1'); return { ref: [...tr.children[th].childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() }; });
+  const c1 = await copyOf(page, '[data-copy-probe]');
+  check('13 a REF copied from the portal\'s table (a customer with both circles) is the REF alone: no d and no 18 in it', c1 === cell.ref && /^\d+$/.test(c1), JSON.stringify([c1, cell]));
+  await page.evaluate(() => { const r = [...document.querySelectorAll('#view table tbody tr')].find(x => x.querySelector('.dn') && x.querySelector('.x18')); r.click(); });
+  await page.waitForFunction(() => [...document.querySelectorAll('.sub')].some(e => /REF \d/.test(e.textContent || '')), null, { timeout: 6000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const c2 = await page.evaluate(() => { const el = [...document.querySelectorAll('.sub')].find(e => /REF \d/.test(e.textContent || '') && e.querySelector('.dn')); if (!el) return null; const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); return s.toString().replace(/\s+/g, ' ').trim(); });
+  check('13 a REF copied from the follow-up drawer ends at the number: the circles are not in the copy', typeof c2 === 'string' && /REF \d+$/.test(c2), JSON.stringify(c2));
+  // the Legal pick list's own markup, the REAL rule and the REAL colours: a row with the d alone, the 18 alone and both
+  const colours = await page.evaluate(() => {
+    const host = document.createElement('div'); host.id = 'frowProbe'; host.className = 'facts';
+    const row = inner => '<div class="frow lgHit"><span><b>MTEJA WA MAJARIBIO</b><br><small>' + inner + ' · 0712000000 · KONGOWE · <b class="good">DC 2</b></small></span><span>1,000</span></div>';
+    host.innerHTML = row('501' + dnMark_()) + row('502' + x18Mark_()) + row('503' + dnMark_() + x18Mark_());
+    document.querySelector('#view').appendChild(host);
+    const read = el => getComputedStyle(el).color;
+    const out = { dn: [...host.querySelectorAll('.dn')].map(read), x18: [...host.querySelectorAll('.x18')].map(read), label: read(host.querySelector('.frow > span:first-child')), second: read(host.querySelector('.frow > span:last-child')) };
+    host.remove();
+    return out;
+  });
+  check('13 in the Legal pick list the d is still the alarm colour and the 18 the warning colour, whichever of them comes first in its cell (the descendant rule used to paint the first one grey)', colours.dn.length === 2 && colours.x18.length === 2 && colours.dn.every(c => c === 'rgb(180, 35, 24)') && colours.x18.every(c => c === 'rgb(146, 64, 14)'), JSON.stringify(colours));
+  await page.close();
+}
+// ---- 14. the phone's sheet: a REF copied from it is the REF alone, and the REF and its circles stay on ONE line at any width
+{
+  await freshPhone({});
+  const { page, ctx } = await openPhone();
+  await page.click('button[data-v="def"]');
+  await page.waitForFunction(() => document.querySelectorAll('.crow').length >= 6, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  await page.evaluate(() => document.querySelector('.crow[data-ref="501"] .crow-main').click());
+  await page.waitForFunction(() => !!document.querySelector('.sheet-card .sheet-sub'), null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const copied = await page.evaluate(() => { const el = document.querySelector('.sheet-card .sheet-sub'); const rg = document.createRange(); rg.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(rg); return s.toString().replace(/\s+/g, ' ').trim(); });
+  check('14 a REF copied from the phone\'s sheet is the REF alone: "KONGOWE · REF 501", with no d and no 18 in it', copied === 'KONGOWE · REF 501', JSON.stringify(copied));
+  const sweep = await page.evaluate(() => {
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden'; document.body.appendChild(host);
+    const bad = []; let widths = 0, wrapped = 0;
+    for (let w = 200; w <= 330; w += 5) {
+      host.style.width = w + 'px';
+      host.innerHTML = sheetSkeleton({ name: 'MTEJA WA MAJARIBIO', team: 'KONGOWE KATI NA MAGHARIBI', ref: '6218958441', dn: 1, x18: 1, amt: 1000, installment: 500, contact: '0712000000', gContact: '', gName: '', custStatus: 'Defaulter', ds: '3-12' });
+      const sub = host.querySelector('.sheet-sub');
+      const unit = sub.querySelector('.refunit') || sub;                   // the unit that must not break (the whole line, on the page as it was before it had one)
+      const txt = unit.firstChild && unit.firstChild.nodeType === 3 ? unit.firstChild : sub.firstChild;   // the text that ends in the REF's last digit
+      const n = txt.textContent.length;
+      const rg = document.createRange(); rg.setStart(txt, n - 1); rg.setEnd(txt, n);
+      const num = rg.getBoundingClientRect(), mid = r => r.top + r.height / 2;
+      const marks = [...sub.querySelectorAll('.dn, .x18')].map(m => m.getBoundingClientRect());
+      const head = document.createRange(); head.setStart(sub.firstChild, 0); head.setEnd(sub.firstChild, 1);
+      widths++; if (mid(head.getBoundingClientRect()) < mid(num) - 4) wrapped++;
+      if (marks.length !== 2 || marks.some(m => Math.abs(mid(m) - mid(num)) > 4 || m.left < num.right - 1)) bad.push({ w, num: [Math.round(num.top), Math.round(num.right)], marks: marks.map(m => [Math.round(m.top), Math.round(m.left)]) });
+    }
+    host.remove();
+    return { widths, wrapped, bad };
+  });
+  check('14 at every width from 200 to 330 px the REF and both circles are on one line, after the number (a break may fall before "REF", never inside the REF and its circles)', sweep.widths === 27 && sweep.bad.length === 0, JSON.stringify(sweep.bad.slice(0, 3)));
+  check('14 the sweep really did wrap the line at some widths (a team too long for one line), so the glue was tried', sweep.wrapped >= 5, JSON.stringify(sweep));
+  await ctx.close();
+}
+// ---- 15. the room the circles leave the "Amepigiwa leo" tick (handbook Part 179, addendum 3)
+{
+  await freshPhone({ ticks: true });
+  const room = {};
+  for (const width of [360, 390, 412]) {
+    const { page, ctx } = await openPhone(width);
+    await page.click('button[data-v="def"]');
+    await page.waitForFunction(n => document.querySelectorAll('.crow').length >= n, TICK_SPEC.length + 6, { timeout: 9000 }).catch(() => {});
+    await page.waitForTimeout(900);
+    const m = await page.evaluate(refs => refs.map(ref => {
+      const row = document.querySelector('.crow[data-ref="' + ref + '"]'); if (!row) return null;
+      const nm = row.querySelector('.crow-name'), t = nm.querySelector('.tick'); if (!t) return { ref, tick: false };
+      const nr = nm.getBoundingClientRect(), tr = t.getBoundingClientRect();
+      return { ref, tick: true, shown: tr.right <= nr.right + 0.5 && tr.left >= nr.left - 0.5 && tr.width > 0, dn: nm.querySelectorAll('.dn').length, x18: nm.querySelectorAll('.x18').length };
+    }), TICK_SPEC.map(t => t.ref));
+    room[width] = m;
+    if (width === 360) await shot(page, 'phone-tick-room-360.png');
+    await ctx.close();
+  }
+  const shownOf = (width, len, variant) => { const i = TICK_SPEC.findIndex(t => t.len === len && t.variant === variant); const r = room[width][i]; return r && r.tick ? r.shown : null; };
+  const allThere = [360, 390, 412].every(w => room[w].every(r => r && r.tick));
+  check('15 every one of the ' + TICK_SPEC.length + ' called rows is on the list with its tick, at all three widths (the harness measured what it meant to)', allThere, JSON.stringify(room[390].filter(r => !r || !r.tick).slice(0, 3)));
+  check('15 the variants carry what they say: no circle, the d, the 18, both', room[390].every((r, i) => (r.dn === 1) === (TICK_SPEC[i].variant === 'd' || TICK_SPEC[i].variant === 'both') && (r.x18 === 1) === (TICK_SPEC[i].variant === 'x18' || TICK_SPEC[i].variant === 'both')), '');
+  check('15 a short name (10 characters) keeps its whole tick in every variant at 360, 390 and 412 px', [360, 390, 412].every(w => ['none', 'd', 'x18', 'both'].every(v => shownOf(w, 10, v) === true)), JSON.stringify([360, 390, 412].map(w => ['none', 'd', 'x18', 'both'].map(v => shownOf(w, 10, v)))));
+  let mono = true; const why = [];
+  for (const w of [360, 390, 412]) for (const len of [10, 14, 16, 18, 20, 22]) {
+    const none = shownOf(w, len, 'none'), d = shownOf(w, len, 'd'), x = shownOf(w, len, 'x18'), both = shownOf(w, len, 'both');
+    if ((both && !(d && x)) || ((d || x) && !none)) { mono = false; why.push([w, len, none, d, x, both]); }
+  }
+  check('15 the circles never help a tick appear: whatever shows its tick with both circles shows it with one, and with none', mono, JSON.stringify(why));
+  // information, for the owner: the widest name (in characters) whose tick is whole, for each width and variant
+  for (const w of [360, 390, 412]) {
+    const widest = v => { let best = 0; for (const len of [10, 14, 16, 18, 20, 22]) if (shownOf(w, len, v) === true) best = len; return best ? best + '' : 'under 10'; };
+    console.log('info  tick room at ' + w + ' px (widest tested name, in characters, whose "Amepigiwa leo" is whole): no circle ' + widest('none') + ', the d ' + widest('d') + ', the 18 ' + widest('x18') + ', both ' + widest('both'));
+  }
+}
 } catch (e) { errs.push('check crashed: ' + (e && e.stack || e)); }
-check('13 no page error on either page', errs.length === 0, errs.join(' | '));
+check('16 no page error on either page', errs.length === 0, errs.join(' | '));
 
 await browser.close(); srv.close(); console.warn = warn;
 for (const f of fail) console.log('FAIL  ' + f);

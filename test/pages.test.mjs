@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import vm from 'node:vm';
+import { STAFF_WORDS, findWords } from './staff-words.mjs';
 
 const PUBLIC = new URL('../public/', import.meta.url).pathname;
 /* THE PORTAL IS THE CORE PAGE PLUS ITS TAB-OPENED MODULES (public/mod/*.js, fetched by modLoad_
@@ -2887,7 +2888,7 @@ test('Officer locations lists both sources with a search box, says what it canno
 test('the customer card has Location and Map icons beside the name and a second pair on the guarantor\'s row, all on the one REF NO', () => {
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
   const card = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
-  assert.ok(/<div class="sheet-head"><div class="sheet-headtxt">/.test(card) && /esc\(r\.team\) \+ ' \\u00B7 REF ' \+ esc\(r\.ref\)(?: \+ \(r\.dn \? ' ' \+ dnMark_\(\) : ''\))?(?: \+ \(r\.x18 \? ' ' \+ x18Mark_\(\) : ''\))? \+ '<\/div><\/div>'\s*\n\s*\+ locIcons_\('C'\) \+ '<\/div>'/.test(card),
+  assert.ok(/<div class="sheet-head"><div class="sheet-headtxt">/.test(card) && /esc\(r\.team\) \+ ' \\u00B7 <span class="refunit">REF ' \+ esc\(r\.ref\)(?: \+ \(r\.dn \? ' ' \+ dnMark_\(\) : ''\))?(?: \+ \(r\.x18 \? ' ' \+ x18Mark_\(\) : ''\))? \+ '<\/span><\/div><\/div>'\s*\n\s*\+ locIcons_\('C'\) \+ '<\/div>'/.test(card),
     'the customer\'s pair sits at the right of the name and the team + REF lines, which stay together on the left');
   assert.ok(/<div class="partyrow"><div class="ptxt">[^\n]*locIcons_\('G'\) \+ '<\/div>'/.test(card) && /id="locNote_G"/.test(card) && /id="locNote_C"/.test(card),
     'the guarantor has a row of their own with a second pair, and each pair has its own note line');
@@ -4202,7 +4203,7 @@ test('PORTAL: a column named ref draws the circled d after the REF of a row that
 test('PORTAL: the follow-up drawer (the portal\'s customer card) draws the circle beside the REF, and srv() says it when the server could not have the set', () => {
   const app = appCore();
   const drawer = app.slice(app.indexOf('function openFollowup(r){'), app.indexOf('function openFollowup(r){') + 700);
-  assert.ok(/REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+'<\/div>'/.test(drawer), 'the sub line carries the mark, and the 18 after it');
+  assert.ok(/REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+'<\/span><\/div>'/.test(drawer), 'the sub line carries the mark, and the 18 after it, inside the REF unit');
   const srv = app.slice(app.indexOf('function srv(fn, args){'), app.indexOf('function srvTeams_()'));
   assert.ok(/marksNote_\(x\.body\); return x\.body;/.test(srv), 'every answer passes the check, in the one wrapper');
   const legal = readFileSync(join(PUBLIC, 'mod', 'legal.js'), 'utf-8');
@@ -4239,7 +4240,7 @@ test('PHONE: a defaulter\'s row wears the circle FIRST on the name line (a long 
   assert.ok(!rowHtml({ ...base, dn: 1, called: true }, false).includes('class="dn"><'), 'and the tick still follows the name');
   assert.ok(rowHtml({ ...base, dn: 1, called: true }, false).includes('MDAIWA &lt;A&gt; <span class="tick">'), 'the called-today tick is where it was');
   const sheet = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
-  assert.ok(sheet.includes("esc(r.ref) + (r.dn ? ' ' + dnMark_() : '')"), 'the sheet\'s REF line carries it');
+  assert.ok(sheet.includes(`<span class="refunit">REF ' + esc(r.ref) + (r.dn ? ' ' + dnMark_() : '')`), 'the sheet\'s REF line carries it, inside the REF unit that never breaks (a no-break space does not hold before an inline-flex box)');
   assert.match(call, /\.dn\{display:inline-flex;[^}]*border:1\.5px solid var\(--bad\);border-radius:50%;[^}]*flex:0 0 auto\}/, 'a circle that does not shrink');
 });
 
@@ -4321,7 +4322,10 @@ test('PHONE: a defaulter\'s row wears the 18 right after the d and before the na
   assert.ok(rowHtml({ ...base, x18: 1, called: true }, false).includes('MDAIWA &lt;A&gt; <span class="tick">'), 'the called-today tick is where it was');
   assert.ok(!plain.includes('class="x18"'));
   const sheet = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
-  assert.ok(sheet.includes("esc(r.ref) + (r.dn ? ' ' + dnMark_() : '') + (r.x18 ? ' ' + x18Mark_() : '')"), 'the sheet\'s REF line carries the d and then the 18');
+  assert.ok(sheet.includes(`<span class="refunit">REF ' + esc(r.ref) + (r.dn ? ' ' + dnMark_() : '') + (r.x18 ? ' ' + x18Mark_() : '') + '</span>`), 'the sheet\'s REF line carries the d and then the 18 inside the REF unit: the 18 never drops alone onto a second line');
+  assert.match(call, /\.refunit\{white-space:nowrap\}/, 'the unit does not break (the phone page)');
+  assert.ok(/<div class="sub">'\+esc\(r\.team\|\|''\)\+' · <span class="refunit">REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+'<\/span><\/div>'/.test(appCore()), 'the portal\'s drawer line is the same unit');
+  assert.match(appCore(), /\.refunit\{white-space:nowrap\}/, 'and its rule is in the portal page too');
   assert.match(call, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;[^}]*flex:0 0 auto\}/, 'a circle that does not shrink');
 });
 
@@ -4353,6 +4357,15 @@ test('BOTH PAGES: one note, once in five minutes, in ONE toast: the d\'s alone, 
     assert.match(r.said[0][0], /Alama za d na 18 haipatikani sasa \/ The d and 18 marks are not available right now/);
     r.marksNote_({ xOk: false });
     assert.equal(r.said.length, 1, name + ': and the 18 is not said again alone straight after: the combined toast stamped both');
+    // the d alone is said; a minute later the 18 is missing too: the 18 has NOT been said, so the combined line is (the d's five minutes must not silence it), and the mirror
+    r = run();
+    r.marksNote_({ dnOk: false }); r.clock.t += 60 * 1000; r.marksNote_({ dnOk: false, xOk: false });
+    assert.equal(r.said.length, 2, name + ': the d alone, then both a minute later: the 18 is not silenced by the d\'s five minutes');
+    assert.match(r.said[1][0], /Alama za d na 18 haipatikani sasa/);
+    r = run();
+    r.marksNote_({ xOk: false }); r.clock.t += 60 * 1000; r.marksNote_({ dnOk: false, xOk: false });
+    assert.equal(r.said.length, 2, name + ': the 18 alone, then both a minute later: the d is not silenced by the 18\'s five minutes');
+    assert.match(r.said[1][0], /Alama za d na 18 haipatikani sasa/);
     r = run();
     r.marksNote_({}); r.marksNote_(null); r.marksNote_({ dnOk: true, xOk: true }); r.marksNote_({ rows: [] });
     assert.equal(r.said.length, 0, name + ': an answer that had both says nothing');
@@ -4367,6 +4380,42 @@ test('BOTH PAGES: the 18 is drawn by one function each and says only "Extra foll
     assert.ok(!/write.?off|written off|kufuta|futa deni/i.test(code), name + ': no write-off word in the code of the 18 and its notes');
     assert.equal((src.match(/function x18Mark_\(\)/g) || []).length, 1, name + ': defined once');
   }
+});
+
+test('THE PHONE PAGE HAS NO WORD OF THE WRITE-OFF, comments included (handbook Part 177): every officer fetches public/call.html, and a comment is a place a person can read', () => {
+  const call = callPage_();
+  assert.deepEqual(findWords(call, STAFF_WORDS), [], 'public/call.html names the write-off somewhere (view-source shows it to staff): reword it');
+});
+
+test('THE PORTAL PAGE\'S CODE OF THE TWO MARKS HAS NO WORD OF THE WRITE-OFF either, comments included: from the d\'s comment to the end of the marks block', () => {
+  const app = appCore();
+  // the script's own block: the d's comment to the end of marksNote_ (cellHtml, which follows, is the table cell's renderer, not the marks'); and the two style rules with their comments
+  const a = app.indexOf('/* THE DEMAND-NOTICE MARK --'), b = app.indexOf('function cellHtml(r, c){');
+  const c = app.indexOf('/* THE DEMAND-NOTICE MARK (Part 173)'), d = app.indexOf('/* "All the names became blue');
+  assert.ok(a > 0 && b > a && c > 0 && d > c, 'the marks\' blocks are found');
+  const block = app.slice(a, b), css = app.slice(c, d);
+  assert.ok(block.length > 2000 && block.includes('function x18Mark_()') && block.includes('function marksNote_('), 'the script block is the whole of both marks and their notes');
+  assert.ok(css.includes('.x18{') && css.includes('.dn{'), 'the style block holds both circles');
+  assert.deepEqual(findWords(block, STAFF_WORDS), [], 'the marks\' code and its comments in public/app.html name the write-off: reword it');
+  assert.deepEqual(findWords(css, STAFF_WORDS), [], 'the marks\' style rules and their comments in public/app.html name the write-off: reword them');
+});
+
+test('A COPIED REF IS THE REF ALONE: the d and the 18 are not selectable text on either page, so a REF copied out of a list or a sheet does not carry "d" or "18" with it', () => {
+  for (const [name, src] of [['portal', appCore()], ['phone', callPage_()]]) {
+    for (const cls of ['dn', 'x18']) {
+      const m = src.match(new RegExp('\\.' + cls + '\\{display:inline-flex;[^}]*\\}'));
+      assert.ok(m, name + ': the .' + cls + ' rule is there');
+      assert.ok(/user-select:none/.test(m[0]) && /-webkit-user-select:none/.test(m[0]), name + ': .' + cls + ' is not selectable (with the prefix the older web views need)');
+    }
+  }
+});
+
+test('A FACTS ROW MUTES ITS OWN LABEL ONLY: the rule is a child selector, so a mark inside the Legal pick list\'s first span keeps its own colour (the descendant form beat it: handbook Part 178 had the same bug in .factrow)', () => {
+  const app = appCore();
+  assert.match(app, /\.frow>span:first-child\{color:var\(--mut\)\}/, 'the label of a facts row is its direct first span');
+  assert.ok(!/\.frow span:first-child/.test(app), 'and the descendant form is gone');
+  const legal = readFileSync(join(PUBLIC, 'mod', 'legal.js'), 'utf-8');
+  assert.match(legal, /<small>'\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)/, 'the marks of the pick list are still inside the row\'s first span (the case the rule must not reach)');
 });
 
 test('THE WRITE-OFF TAB (the audit\'s own module) says whether the 18 can be drawn yet: nothing when it is on, the server\'s note when it is not', () => {
