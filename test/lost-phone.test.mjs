@@ -469,6 +469,16 @@ test('A HANDSET ROW MADE LOST BY HAND (the role typed on the officer form) is th
   const boot = await callApi(db, 'api_callBoot', [DEV], NOW);
   assert.equal(boot.ok, true); assert.deepEqual(boot.teams, []); assert.equal(boot.role, L.LOST_SHOWN_ROLE);
   assert.deepEqual((await callApi(db, 'api_callList', [DEV, 'defaulters'], NOW)).rows, [], 'ALL teams on the row does not open the book: the role decides');
+  // AN OFFICER'S HANDSET (registered with a team code, not a leader's) made lost by hand keeps its team on its row, and sees none of it: the role
+  // decides for an officer's row exactly as for a leader's.
+  const odb = book();
+  assert.deepEqual((await callApi(odb, 'api_callList', [DEV2, 'defaulters'], NOW)).rows.map(x => x.ref), ['R1'], 'before: the officer sees their team');
+  odb._dump('call_users').find(r => r.user_id === 'Uoff').role = 'Simu Imepotea';
+  assert.deepEqual((await callApi(odb, 'api_callList', [DEV2, 'defaulters'], NOW)).rows, [], 'after: nothing, though the row still says KONGOWE');
+  const ob = await callApi(odb, 'api_callBoot', [DEV2], NOW);
+  assert.equal(ob.ok, true); assert.equal(ob.team, null); assert.deepEqual(ob.teams, []); assert.equal(ob.role, L.LOST_SHOWN_ROLE);
+  assert.doesNotMatch(JSON.stringify(ob), /KONGOWE|SIMU|IMEPOTEA/i);
+  assert.deepEqual((await callApi(odb, 'api_callFind', [DEV2, 'CUST'], NOW)).rows || [], []);
   // The helper answers it with the outage words and no model is asked.
   const h = await run(claudianHandler, db, { method: 'POST', body: { device: DEV, op: 'ask', q: 'timu gani hazipigi simu' } });
   assert.equal(h.statusCode, 503); assert.equal(h.body.error, L.LOST_WALL_WORDS);
