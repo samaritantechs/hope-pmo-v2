@@ -28,7 +28,7 @@ const { supabase } = await import('../api/_lib/supabase.js');
 const { clearSystemOpenCache } = await import('../api/_lib/system-gate.js');
 const { portalApi, PORTAL_FUNCTIONS } = await import('../api/_lib/portal-core.js');
 const { callApi, CALL_FUNCTIONS } = await import('../api/_lib/call-core.js');
-const { resolveTabs, can } = await import('../api/_lib/auth.js');
+const { resolveTabs, can, authCode } = await import('../api/_lib/auth.js');
 const meHandler = (await import('../api/me.js')).default;
 const portalHandler = (await import('../api/portal.js')).default;
 const dashboardHandler = (await import('../api/dashboard.js')).default;
@@ -144,6 +144,11 @@ test('WHAT A LOST PHONE IS: a role typed any way a person types it; its name mar
 test('A LOST CODE STILL SIGNS IN AND HOLDS NOTHING: /api/me answers 200 with no tab, no real team and no word that says the phone was reported lost', async () => {
   const db = await handMade();
   assert.equal(await can({ role: 'SIMU IMEPOTEA', tabs: ['upload'] }, 'upload'), false);
+  // THE SIGN-IN ITSELF hands back nothing of the row: the hand-made row says ALL teams and two tabs, and the person it resolves to holds one team no
+  // team is called and no tab. (The wall behind it would refuse the code anyway; this is the first of the two walls, held on its own.)
+  assert.equal(codeRow(db, 'OPM111').teams, null, 'the row itself says ALL teams'); assert.deepEqual(codeRow(db, 'OPM111').tabs, ['dashboard', 'settings']);
+  assert.deepEqual(await authCode('OPM111', db), { code: 'OPM111', name: 'ZED M (simu imepotea)', role: 'simu  imepotea', teams: [L.LOST_TEAM], tabs: [], lost: true });
+  assert.equal((await authCode('GMO111', db)).lost, undefined);
   const r = await me(db, 'OPM111');
   assert.equal(r.statusCode, 200, 'never a 401: a 401 signs the page out and the app stops reporting where the phone is');
   assert.equal(r.body.ok, true);
@@ -481,6 +486,17 @@ test('A HANDSET ROW MADE LOST BY HAND (the role typed on the officer form) is th
   await callApi(b.db, 'api_callList', [DEV, 'defaulters'], NOW);
   assert.ok(b.trips() <= a.trips(), 'lost ' + b.trips() + ' trips, ordinary ' + a.trips());
   assert.equal(b.log.filter(x => x.table === 'access_codes').length, 0, 'the codes are never asked for a lost handset');
+  // THE BOOT of a lost handset never reads the codes or the roles either: it is not given a code's teams by its name and it is not asked whether
+  // it is an admin (each on a book of its own: the minute's memo of the codes is kept against the database it was read from). An ordinary
+  // leader's boot reads them, which is what the lost one is spared.
+  const lostBoot = spyDb(book()), plainBoot = spyDb(book());
+  lostBoot.db._dump('call_users').find(r => r.user_id === 'Uzed').role = 'SIMU IMEPOTEA';
+  const lb = await callApi(lostBoot.db, 'api_callBoot', [DEV], NOW);
+  assert.equal(lb.ok, true); assert.equal(lb.systemAdmin, false);
+  assert.deepEqual(lostBoot.log.filter(x => x.table === 'access_codes' || x.table === 'roles').map(x => x.table), [], 'a lost handset\'s boot asks for no code and no role');
+  await callApi(plainBoot.db, 'api_callBoot', [DEV], NOW);
+  assert.ok(plainBoot.log.some(x => x.table === 'access_codes'), 'an ordinary leader\'s boot does read the codes: the comparison is a real one');
+  assert.ok(lostBoot.trips() < plainBoot.trips(), 'lost boot ' + lostBoot.trips() + ' trips, ordinary ' + plainBoot.trips());
 });
 
 /* ============================================================================================ the admin's list */

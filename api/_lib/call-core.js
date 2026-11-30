@@ -212,7 +212,7 @@ async function lostHeard_(db, cu, nowMs) {
 export function pseudoUser(cu) {
   /* A LOST PHONE'S HANDSET (lost-phone.js): it stays registered, so its position and its call log go on arriving, and it is scoped to ONE team that
      no team is called -- every list, search, report and summary it asks for is narrowed to that and finds nothing. Decided on the row the request
-     already read; the codes and the teams are never asked for it (scopedUser, leaderTeamsLive_ and the admin test all stop here first). */
+     already read. scopedUser ends here whatever teams it was about to hand over; leaderTeamsLive_ and the admin test stop before they read the codes. */
   if (isLostRole(cu.role)) return { name: cu.name, role: cu.role, teams: [LOST_TEAM], leader: !!cu.is_leader };
   const lt = cu.leader_teams;
   /* A HOME TEAM OF NULL MEANS EVERY TEAM, NOT A TEAM CALLED "".
@@ -241,7 +241,6 @@ export function pseudoUser(cu) {
     A LEADER'S TEAMS ARE THE CODE'S, LIVE -- see leaderTeamsLive_ -- not the copy registration
     stored. */
 export async function scopedUser(db, cu, nowMs) {
-  if (cu && isLostRole(cu.role)) return pseudoUser(cu);     // a lost phone: the one empty scope, and no read
   if (!cu || !cu.is_leader) {
     const u = pseudoUser(cu);
     if (!u.teams) return u;
