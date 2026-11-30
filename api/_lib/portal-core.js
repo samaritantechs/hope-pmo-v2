@@ -59,6 +59,8 @@ import { ROLE_COLS, assignFor, assignStrategy } from './assign.js';
 import { expdfMine, expdfReport, expdfLeader, expdfPeriod, dayStage } from './expdf.js';
 /* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, shared with the phone -- see notice-marks.js and NOTICE_MARKED below. */
 import { noticeRefsAsk, noticeSetWithin, markedCopy, NOTICE_PORTAL_WAIT_MS } from './notice-marks.js';
+/* THE CIRCLED 18 (Extra followup, handbook Part 179): the same screens, the same door, one more cached set -- see extra-marks.js and EXTRA_MARKED below. */
+import { extraRefsAsk, extraSetWithin, extraMarkedCopy, EXTRA_PORTAL_WAIT_MS } from './extra-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
 import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing } from './holders.js';
@@ -11914,15 +11916,24 @@ const NOTICE_MARKED = {
   writeoffList:       (o, m) => ({ ...o, rows: m(o.rows) }),
   expdfLeader:        (o, m) => ({ ...o, rows: m(o.rows), ...(Array.isArray(o.dayTabs) ? { dayTabs: o.dayTabs.map(x => (x && Array.isArray(x.rows) ? { ...x, rows: m(x.rows) } : x)) } : {}) }),
 };
-async function withNoticeMarks_(db, fn, out, ask, nowMs) {
+/* THE CIRCLED 18 -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+   (the owner, 30 Nov 2026; handbook Part 179). It is drawn on the SAME screens as the d, by the same step at the same door (a customer may wear both), except the Write-off tab's own list:
+   every row of that list is an Extra followup customer, so the mark would say nothing there (the audit's tab says instead whether the mark can be drawn yet, `extraMark`). It is for
+   EVERYBODY, staff included: the words are "Ufuatiliaji wa ziada / Extra followup" and say nothing of why (a test holds that no screen's answer carries a staff-unsafe word beside it).
+   The set is the one the phone's lists use (extra-marks.js): one small database function asked once for the process, kept, served at once while it is refreshed behind. A screen that
+   cannot have it in time goes out as it was and says `xOk: false`; where db/RUN-ME-096 is not run the set is empty and nothing is drawn (the Write-off tab names the file). */
+const EXTRA_MARKED = Object.fromEntries(Object.entries(NOTICE_MARKED).filter(([k]) => k !== 'writeoffList'));
+async function withNoticeMarks_(db, fn, out, ask, nowMs, xask) {
   const apply = NOTICE_MARKED[fn];
   if (!apply || !ask || !out || typeof out !== 'object' || Array.isArray(out)) return out;
   let seen = 0;
   apply(out, rows => { if (Array.isArray(rows)) seen += rows.length; return rows; });
-  if (!seen) return out;                                   // nothing in the answer to mark: the set is not waited for
-  const got = await noticeSetWithin(ask, db, nowMs, NOTICE_PORTAL_WAIT_MS);
-  if (!got.ok) return { ...out, dnOk: false };
-  return apply(out, rows => markedCopy(rows, got.set));
+  if (!seen) return out;                                   // nothing in the answer to mark: neither set is waited for
+  const xApply = xask ? EXTRA_MARKED[fn] : null;
+  const [got, xgot] = await Promise.all([noticeSetWithin(ask, db, nowMs, NOTICE_PORTAL_WAIT_MS), xApply ? extraSetWithin(xask, db, nowMs, EXTRA_PORTAL_WAIT_MS) : null]);
+  let res = got.ok ? apply(out, rows => markedCopy(rows, got.set)) : { ...out, dnOk: false };
+  if (xgot) res = xgot.ok ? xApply(res, rows => extraMarkedCopy(rows, xgot.set)) : { ...res, xOk: false };
+  return res;
 }
 export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
   const h = FN[fn];
@@ -11948,7 +11959,8 @@ export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
      see api/_lib/audit.js for why only the writes are recorded, and why the arguments are
      reduced to a few identifying fields rather than stored whole. */
   const dnAsk = NOTICE_MARKED[fn] ? noticeRefsAsk(db, nowMs) : null;       // the demand-notice mark (Part 173): started beside the screen's own reads
-  const run = async () => scrubLeftOut_(fn, user, await withNoticeMarks_(db, fn, await audited(db, u, fn, args || {}, () => h(db, u, args || {}, nowMs)), dnAsk, nowMs));
+  const xAsk = EXTRA_MARKED[fn] ? extraRefsAsk(db, nowMs) : null;          // the circled 18 (Part 179): the same, one more cached set
+  const run = async () => scrubLeftOut_(fn, user, await withNoticeMarks_(db, fn, await audited(db, u, fn, args || {}, () => h(db, u, args || {}, nowMs)), dnAsk, nowMs, xAsk));
   if (!HOLDER_FNS.has(fn) || !(u && (u.tabs || []).includes('settings'))) return run();
   /* WHO HOLDS WHAT IS RECORDED AROUND EVERY SAVE THAT CAN CHANGE IT -- and only changes are
      written (see holders.js). Before: so the holder this save is about to replace is on the record,

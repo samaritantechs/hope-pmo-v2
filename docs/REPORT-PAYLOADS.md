@@ -225,6 +225,12 @@ each `dayTabs[].rows`), carries **`dn: 1`** when its REF has a row in `demand_no
 **`dnOk: false`** when the set of such REFs could not be had in time (the rows are then unmarked). The phone's lists (`api_callList` for the defaulters, the Exp.Def list and a
 collection officer's near-wins; `api_callFind` for a customer who owes) carry the same two fields. No other screen has them.
 
+**The circled 18 (handbook Part 179).** The same customer rows, on the same screens except the Write-off tab's own list (every row of it is in Extra followup), carry **`x18: 1`** when the customer is in
+Extra followup (on the newest current defaulters deck with a chronic date older than the line, or with a checklist; the set is one database function, `db/RUN-ME-096`, kept by the server) and no `x18` otherwise;
+the answer carries **`xOk: false`** when that set could not be had in time (the rows are then unmarked). Where the function is not installed nobody is marked and nothing is said on the list. The phone's lists
+(`api_callList`, `api_callFind`) carry the same two fields. **`writeoffList`** (the audit's tab) answers **`extraMark`**: `{ on: true, customers }`, or `{ on: false, why: 'missing' | 'failed', file, note }`
+(`missing`: db/RUN-ME-096 is not run, the note names the file; `failed`: the function is there and did not answer: look again, not "run the file").
+
 ### writeoffList · writeoffCase · writeoffSave · writeoffFileAdd · writeoffFile · writeoffFileRemove — the Write-off tab (handbook Part 175)
 All gated on the tab `writeoff`; the last three of `Save`, `FileAdd`, `FileRemove` write (audited, refused to a view-only code). **`writeoffList`** (no arguments) answers `on` (false, with `note`
 naming `db/RUN-ME-094`, where the tables are not there), `today`, `cutoff` (the same day eighteen months ago: a chronic date BEFORE it is "more than 18 months"), `months` (18), `date` (the latest

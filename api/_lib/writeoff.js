@@ -39,9 +39,13 @@ import { teamMatchList, latestSnapshotDate, latestDeckAnyWeekday } from './snaps
 import { todayKey, addDaysKey, weekMondayKey } from './time.js';
 import { writeoffCellsFor_, writeoffWindow_, noteWriteoffChanged, ADJ_WRITEOFF_FILE } from './adjustments.js';
 import { noteAnswersChanged } from './answer-cache.js';
+import { OLD_MONTHS, addMonthsKey, cutoffKey } from './old-line.js';
+import { extraRefsAsk, extraSetWithin, EXTRA_PORTAL_WAIT_MS, EXTRA_FILE } from './extra-marks.js';
+/* THE LINE is defined ONCE, in old-line.js, because the call app's small circled 18 needs the very same line and must not load this module (handbook Part 179): re-exported here, so every reader of this module is as it was. */
+export { addMonthsKey, cutoffKey };
 
 /** "more than last 18 months": the chronic date is older than the same day eighteen calendar months ago. */
-export const WRITEOFF_MONTHS = 18;
+export const WRITEOFF_MONTHS = OLD_MONTHS;
 /** The seven reasons, in the owner's own order and words (Swahili where they gave it; the one they gave no Swahili for is the Legal tab's own word for it). */
 export const REASONS = Object.freeze([
   Object.freeze({ n: 1, sw: 'Kifo', en: 'Death' }),
@@ -64,6 +68,13 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' 
 
 export const NOTE = 'Jedwali la kufuta madeni halipo bado: endesha db/RUN-ME-094-write-off.sql kwenye SQL editor. '
   + '/ The write-off table is not there yet: run db/RUN-ME-094-write-off.sql in the SQL editor.';
+
+/** The circled 18 (handbook Part 179) is drawn from ONE database function; until db/RUN-ME-096 is run no 18 is drawn anywhere, and the audit's tab says so (the staff are told nothing: for them the lists are as they were). */
+export const NOTE_MARK = 'Alama ya 18 (ufuatiliaji wa ziada) haijawashwa bado: endesha ' + EXTRA_FILE + ' kwenye SQL editor. '
+  + '/ The 18 mark (extra followup) is not on yet: run ' + EXTRA_FILE + ' in the SQL editor.';
+/** The function is there and did not answer just now: NOT "run the file" (the second reader's finding A6 of #844, again). */
+export const NOTE_MARK_LATE = 'Alama ya 18 haipatikani sasa hivi: hifadhidata haikujibu (angalia tena baada ya dakika). '
+  + '/ The 18 mark is not available just now: the database did not answer (look again in a minute).';
 
 export const NOTE_CELLS = 'Uthibitisho umehifadhiwa, lakini deni halijaondolewa kwenye jumla za timu: endesha db/RUN-ME-095-write-off-left-out-of-totals.sql kwenye SQL editor. '
   + '/ The confirmation is saved, but nothing is left out of the teams\' totals yet: run db/RUN-ME-095-write-off-left-out-of-totals.sql in the SQL editor.';
@@ -100,17 +111,6 @@ const keyOk = v => /^\d{4}-\d{2}-\d{2}$/.test(v);
 const money = v => (v == null || v === '' ? null : Math.round((Number(v) || 0) * 100) / 100);
 
 /* ------------------------------------------------------------------ the rules (pure) */
-/** A date key, n calendar months later (n may be negative); the day is kept, or cut to the last day of a shorter month (31 Aug less 6 months is 28 Feb). Null for a non-date. */
-export function addMonthsKey(key, n) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(key == null ? '' : key));
-  if (!m) return null;
-  const total = (+m[1]) * 12 + (+m[2] - 1) + n;
-  const y = Math.floor(total / 12), mo = ((total % 12) + 12) % 12;
-  const last = new Date(Date.UTC(y, mo + 1, 0)).getUTCDate();
-  return String(y).padStart(4, '0') + '-' + String(mo + 1).padStart(2, '0') + '-' + String(Math.min(+m[3], last)).padStart(2, '0');
-}
-/** The line: a chronic date BEFORE this day is more than eighteen months old. */
-export const cutoffKey = today => addMonthsKey(today, -WRITEOFF_MONTHS);
 /** Older than the line (strictly: the day eighteen months ago is exactly eighteen months, not more). A missing or unreadable chronic date is never old. */
 export function isOld(chronic, cutoff) {
   const c = dayOf(chronic);
@@ -269,6 +269,7 @@ function staffOf_(a) {
     teams, oldest chronic date first. A customer with a case who has left the deck is on it too, marked `onFile: false` (they paid or left: the report says so). */
 export async function writeoffList(db, user, args, nowMs = Date.now()) {
   const today = todayKey(nowMs), cutoff = cutoffKey(today);
+  const xask = extraRefsAsk(db, nowMs);                      // the circled 18's set (db/RUN-ME-096): started beside this screen's own reads, asked only to tell the audit whether the mark can be drawn yet
   const [deck, cases] = await Promise.all([deckRows(db, user), readCases(db, user)]);
   const on = Array.isArray(cases);
   const files = on ? await readFileMeta(db, cases.map(c => String(c.ref).trim())) : [];
@@ -289,7 +290,16 @@ export async function writeoffList(db, user, args, nowMs = Date.now()) {
     out.push(viewOf(null, c, nFiles.get(ref) || 0, today, cutoff));
   }
   out.sort((a, b) => (a.chronic_date || '9999') < (b.chronic_date || '9999') ? -1 : (a.chronic_date || '9999') > (b.chronic_date || '9999') ? 1 : (b.arrears || 0) - (a.arrears || 0));
-  return common(user, today, cutoff, on, { date: deck.date, rows: out, leftOut: await leftOutOf(db, user, cases, today, nowMs) });
+  return common(user, today, cutoff, on, { date: deck.date, rows: out, leftOut: await leftOutOf(db, user, cases, today, nowMs), extraMark: await extraMarkOf(xask, db, nowMs) });
+}
+/** WHETHER THE CIRCLED 18 CAN BE DRAWN YET, for the audit's tab (the staff's lists carry the mark itself and never this): `on: true` with how many customers wear it, `why: 'missing'` when
+    db/RUN-ME-096 is not run (the file's name), `why: 'failed'` when the function is there and did not answer in time (look again, which is NOT "run the file"). The set is the one every list is
+    marked from (extra-marks.js): kept, so this costs nothing warm. This tab's own rows carry no 18: every one of them is an Extra followup customer, so the mark would say nothing. */
+async function extraMarkOf(xask, db, nowMs) {
+  const got = await extraSetWithin(xask, db, nowMs, EXTRA_PORTAL_WAIT_MS);
+  if (!got.ok) return { on: false, why: 'failed', file: EXTRA_FILE, note: NOTE_MARK_LATE };
+  if (got.missing) return { on: false, why: 'missing', file: EXTRA_FILE, note: NOTE_MARK };
+  return { on: true, customers: got.set.size };
 }
 /** WHAT IS BEING LEFT OUT OF THE TEAMS' TOTALS right now, asked of the one reader the dashboard asks (adjustments.js), for the one window every screen asks (writeoffWindow_), so the tab and the
     dashboard cannot say two things. It is about the NEWEST current deck: the function says which deck that is (`latest`), and the amounts are that deck's cells for the viewer's teams -- nought

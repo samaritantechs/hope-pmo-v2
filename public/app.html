@@ -257,6 +257,9 @@
   /* THE DEMAND-NOTICE MARK (Part 173): a small circle with a d in it beside the REF of a defaulter who has a demand notice. Red, like the arrears it sits with. */
   .dn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;border:1.5px solid var(--bad);border-radius:50%;
     color:var(--bad);font-size:10px;font-weight:800;line-height:1;font-style:normal;vertical-align:middle}
+  /* THE CIRCLED 18 (Part 179): the d's circle in the warning colour, beside it when a customer has both; two digits need a smaller type. */
+  .x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;border:1.5px solid var(--warn);border-radius:50%;
+    color:var(--warn);font-size:9px;font-weight:800;line-height:1;letter-spacing:-.4px;font-style:normal;vertical-align:middle}
   /* "All the names became blue yet underperforming rows should turn red." A name that opens a
      card is a link, and a link's blue was beating the row's verdict: the cell the colour rule
      marks bad (a leader below the board's line) kept a blue name. The verdict wins; the name is
@@ -881,7 +884,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-11-30-c';
+var BUILD = '2026-11-30-d';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -948,7 +951,7 @@ function srv(fn, args){
   };
   return attempt(0)
     .then(function(x){
-      if (x.status>=200 && x.status<300 && x.body.ok!==false) { if (x.body.dnOk === false) dnNote_(); return x.body; }
+      if (x.status>=200 && x.status<300 && x.body.ok!==false) { marksNote_(x.body); return x.body; }
       /* The admin closed the system while this page was open. Every tab from here on would
          answer the same way, so a red message on each one teaches nothing -- say it once and
          go back to the launcher, which knows how to explain what is still available. */
@@ -2198,6 +2201,29 @@ function dnNote_(){
   DN_NOTE_AT = now;
   toast('Alama ya d (notisi ya madai) haipatikani sasa / The d mark (demand notice) is not available right now');
 }
+/* THE CIRCLED 18 -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+   (the owner, 30 Nov 2026; handbook Part 179). The SERVER says which rows carry it (`x18`, worked out at the one door from the one set of REFs in Extra followup: api/_lib/extra-marks.js, on
+   the same screens as the d except the Write-off tab's own list); the page only draws it, in the same places as the d, AFTER it. It is for everybody and says "Ufuatiliaji wa ziada / Extra
+   followup" and nothing of why. A table's Excel, JPG and CSV read the cell's text and are as they were. When the server could not have the set in time it says so (xOk false); where
+   db/RUN-ME-096 is not run nothing is drawn and the Write-off tab names the file. */
+function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup">18</span>'; }
+var X18_NOTE_AT = 0;
+function x18Note_(){
+  var now = Date.now();
+  if (now - X18_NOTE_AT < 5 * 60 * 1000) return;
+  X18_NOTE_AT = now;
+  toast('Alama ya 18 (ufuatiliaji wa ziada) haipatikani sasa / The 18 mark (extra followup) is not available right now');
+}
+/* A screen's answer that could not have a mark says so ONCE, in ONE toast (a toast replaces the one before it, so the d's and the 18's would hide each other): both missing is one line naming both. */
+function marksNote_(b){
+  var noD = !!(b && b.dnOk === false), noX = !!(b && b.xOk === false), now = Date.now();
+  if (noD && noX){
+    if (now - DN_NOTE_AT < 5 * 60 * 1000 && now - X18_NOTE_AT < 5 * 60 * 1000) return;
+    DN_NOTE_AT = now; X18_NOTE_AT = now;
+    toast('Alama za d na 18 haipatikani sasa / The d and 18 marks are not available right now');
+  } else if (noD) dnNote_();
+  else if (noX) x18Note_();
+}
 function cellHtml(r, c){
   var txt = cellText(r, c);
   if (c.kind==='chip') return txt ? '<span class="chip '+(c.chip? c.chip(r):'mut')+'">'+esc(txt)+'</span>' : '';
@@ -2222,7 +2248,7 @@ function cellHtml(r, c){
     var attrs = Object.keys(dt).map(function(k){ return ' data-tap-'+k+'="'+esc(dt[k])+'"'; }).join('');
     return '<a class="tel" href="#" data-tap-fn="'+esc(c.tap)+'"'+attrs+' onclick="event.preventDefault();event.stopPropagation();'+c.tap+'(this)">'+esc(txt)+'</a>';
   }
-  if (c.key === 'ref' && r && r.dn) return esc(txt) + dnMark_();
+  if (c.key === 'ref' && r && (r.dn || r.x18)) return esc(txt) + (r.dn ? dnMark_() : '') + (r.x18 ? x18Mark_() : '');
   return esc(txt);
 }
 function isNum(c){ return c.kind==='money'||c.kind==='num'||c.kind==='pct'||c.kind==='dur'; }
@@ -7306,7 +7332,7 @@ var FU_STATUSES = ['AMENASIA / WRONG REF','HAJAPATA MKOPO','HAPATIKANI YEYE & MD
 var FU_NEED_DATE=['AMETOA AHADI'], FU_NEED_NUMBER=['ANA NAMBA NYINGINE'];
 
 function openFollowup(r){
-  drawer('<h3>'+esc(r.full_name||r.ref)+'</h3><div class="sub">'+esc(r.team||'')+' · REF '+esc(r.ref)+(r.dn ? dnMark_() : '')+'</div>'
+  drawer('<h3>'+esc(r.full_name||r.ref)+'</h3><div class="sub">'+esc(r.team||'')+' · REF '+esc(r.ref)+(r.dn ? dnMark_() : '')+(r.x18 ? x18Mark_() : '')+'</div>'
     + '<div class="facts">'
     + '<div class="frow"><span>Arrears</span><b>TZS '+money(r.arrears||r.def_arrears||0)+'</b></div>'
     + (r.contact?'<div class="frow"><span>Contact</span><a href="tel:'+esc(telHref_(r.contact))+'">'+esc(r.contact)+'</a></div>':'')

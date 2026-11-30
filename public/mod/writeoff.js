@@ -88,6 +88,7 @@ VIEWS.writeoff = function(){
       + 'Faili la / From the file of <b>' + esc(d.date || '—') + '</b> · chronic kabla ya / before <b>' + esc(d.cutoff) + '</b> (miezi / months ' + esc(d.months) + ' kabla ya / before ' + esc(d.today) + ')</div>'
       + (d.on === false ? '<div class="note">⚠ ' + esc(d.note || '') + '</div>' : '')
       + woLeftOutNote_(d.leftOut)
+      + woMarkNote_(d.extraMark)
       + bar('<select data-filter="team"><option value="">Timu zote / All teams</option>'
         + teams.map(function(s){ return '<option' + (S.filters.team === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>'
         + (d.canEdit ? '' : '<span class="chip mut">Kuangalia tu / View only</span>'));
@@ -122,6 +123,11 @@ function woConfSub_(d, n){
   if (lo && !(lo.customers > 0)) return 'hakuna kwenye faili la ' + (lo.date || '—') + ': waliothibitishwa hawako juu yake / nothing left out of the deck of ' + (lo.date || '—') + ': the confirmed customers are not on it';
   if (lo) return 'TZS ' + money(lo.arrears) + ' (wateja ' + money(lo.customers) + ') yameondolewa kwenye jumla za timu (faili la ' + (lo.date || '—') + ') / left out of the teams\' totals (deck of ' + (lo.date || '—') + ')';
   return 'wanasubiri kuhesabiwa / waiting to be counted';
+}
+/** The circled 18's own state, said to the audit (the tab's holders alone fetch this module): the mark is drawn from ONE database function, and until db/RUN-ME-096 is run no 18 is drawn anywhere. */
+function woMarkNote_(m){
+  if (!m || m.on !== false) return '';
+  return '<div class="note">\u26A0 ' + esc(m.note || '') + '</div>';
 }
 function woLeftOutNote_(lo){
   if (!lo) return '';
