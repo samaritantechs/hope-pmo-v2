@@ -1698,7 +1698,7 @@ test('the phone\'s Leo list carries every field its row and sheet render', async
   // Nothing may be undefined -- an undefined field renders as the word "undefined" or as blank,
   // and both look like a data problem rather than a narrowed read.
   for (const k of ['ref', 'name', 'contact', 'gName', 'gContact', 'amt', 'installment',
-    'custStatus', 'fuStatus', 'ds', 'team', 'called']) {
+    'custStatus', 'fuStatus', 'ds', 'disb', 'team', 'called']) {
     assert.notEqual(r[k], undefined, k + ' is missing from the narrowed read');
   }
 });
@@ -2328,6 +2328,88 @@ test('a plain officer\'s Leo is exactly what it was -- no singles appended', asy
   const t = await callApi(db, 'api_callList', ['d1', 'today'], NOW);
   assert.equal(t.singles, undefined);
   assert.equal(t.rows.some(r => r.sc), false);
+});
+
+/* =====================================================================================
+   THE DISBURSEMENT DATE ON THE CUSTOMER'S SHEET -- "Status / Disb" (30 Nov 2026, handbook Part 178)
+   =====================================================================================
+   "At customer card / Row of hali ya mteja / customer status just name it short into: Status / Disb
+    [e.g Chronic 5 Jun 24] / For us to notice dib date of customer right there since the disb date is
+    already in the def file columns" -- the owner
+
+   ONE field, `disb` ('YYYY-MM-DD', or '' where the row has none), on every row of every list that draws a
+   status row, taken from a column of a read the list already makes: no read is added (test/speed.test.mjs
+   is unchanged and green). The fake database honours the projection, so a select that forgot the column
+   leaves '' on a row whose source has a date, and a test below goes red.
+*/
+test('disbOf_: the day as the database stores it, and nothing at all for what is not a real day', async () => {
+  const { disbOf_ } = await import('../api/_lib/call-core.js');
+  assert.equal(disbOf_('2024-06-05'), '2024-06-05');
+  assert.equal(disbOf_(' 2024-06-05 '), '2024-06-05', 'blanks around it are not part of it');
+  assert.equal(disbOf_('2024-06-05T00:00:00'), '2024-06-05', 'a stamp is cut to its day');
+  assert.equal(disbOf_('2024-06-05 13:45:00+03'), '2024-06-05');
+  assert.equal(disbOf_('2024-02-29'), '2024-02-29', 'a leap day exists');
+  for (const bad of [null, undefined, '', '   ', 'x', '05/06/2024', '2024-6-5', '2024-06-055', '2024-06-05x', '2023-02-29', '2024-02-31',
+    '2024-13-01', '2024-00-10', '2024-06-00', '2024-06-32', '0024-06-05', 20240605, {}, []]) {
+    assert.equal(disbOf_(bad), '', 'not a day: ' + JSON.stringify(bad));
+  }
+});
+
+test('the Def tab, Leo, Kesho and a collection officer\'s near-wins carry the loan\'s disbursement date as stored, and "" where a row has none', async () => {
+  const t = makeTables();
+  t.repayment_snapshots.find(r => r.ref === '111' && r.snapshot_date === '2026-07-24').disb_date = '2024-06-05';
+  t.repayment_snapshots.find(r => r.ref === '444').disb_date = '2025-12-31';
+  t.followup_status.find(r => r.ref === '555').disb_date = '2026-01-09';
+  t.followup_status.push(
+    { ref: 'N1', team: 'KONGOWE', full_name: 'NO DATE', contact: '0712000771', arrears: 900, rejesho: 100, status: 'Chronic', ds: '3-6', disb_date: null },
+    { ref: 'N2', team: 'KONGOWE', full_name: 'NEAR WIN', contact: '0712000772', arrears: 800, rejesho: 100, status: 'Defaulter', ds: '5-6', disb_date: '2025-03-07' });
+  t.access_codes.push({ code: 'EARLY1', name: 'MUSA E', role: 'EARLY COLLECTION', teams: ['KONGOWE'], tabs: [] });
+  const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
+  _clearWidgetCache();
+  const db = fakeDb(t);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dE', '', '', 'EARLY1', '0712999990'], NOW);
+  const at = (d, ref) => d.rows.find(r => r.ref === ref);
+
+  const def = await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW);
+  assert.equal(at(def, '555').disb, '2026-01-09', 'the Def tab: the register\'s own DISB DATE');
+  assert.equal(at(def, 'N1').disb, '', 'a row with no date says so: "", never undefined and never a made-up day');
+
+  const leo = await callApi(db, 'api_callList', ['d1', 'today'], NOW);
+  assert.equal(at(leo, '111').disb, '2024-06-05', 'Leo: the Expected sheet\'s own DISB DATE column');
+  assert.equal(at(leo, '222').disb, '', 'a sheet row that has none');
+
+  const kesho = await callApi(db, 'api_callList', ['d1', 'tomorrow'], NOW);
+  assert.equal(at(kesho, '444').disb, '2025-12-31', 'Kesho');
+
+  const early = await callApi(db, 'api_callList', ['dE', 'today'], NOW);
+  const near = at(early, 'N2');
+  assert.ok(near && near.sc === true, 'the one-count defaulter rides on the early-collection officer\'s Leo');
+  assert.equal(near.disb, '2025-03-07', 'and its card carries the date too');
+
+  for (const [name, d] of [['Def', def], ['Leo', leo], ['Kesho', kesho], ['Leo with near-wins', early]]) {
+    assert.ok(d.rows.length > 0, name + ' has rows');
+    for (const r of d.rows) assert.equal(typeof r.disb, 'string', name + ' ' + r.ref + ': the field is always there (a missing one would draw nothing on the sheet)');
+  }
+});
+
+test('the expected-defaulters list carries the deck row\'s disbursement date; an undated customer carries ""', async () => {
+  const db = await bikeLeaderDb();
+  for (const x of db._dump('defaulter_snapshots')) if (x.ref === 'B2') x.disb_date = null;     // the sheet never carried it
+  const d = await callApi(db, 'api_callList', ['d2', 'expdf', 'team'], NOW);
+  const by = ref => d.rows.find(r => r.ref === ref);
+  assert.equal(by('B1').disb, '2026-07-21', 'the deck\'s DISB DATE, which the rotation already reads: no read, one more field');
+  assert.equal(by('B2').disb, '', 'undated: ""');
+});
+
+test('a search card that owes carries the date field for field with the Def tab, and its register read names the column', async () => {
+  const db = await findRegDb_();
+  for (const x of db._dump('followup_status')) if (x.ref === '603') x.disb_date = '2025-09-30';
+  const d = await callApi(db, 'api_callFind', ['dC', 'MDAIWA WA MBALI'], NOW);
+  assert.equal(d.rows.length, 1);
+  assert.equal(d.rows[0].disb, '2025-09-30', 'the card an officer taps from a search says when the loan was disbursed');
+  const fo = (await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW)).rows.find(x => x.ref === '603');
+  assert.equal(d.rows[0].disb, fo.disb, 'and it is the Def tab\'s own value');
 });
 
 test('the Def tab itself is untouched by the near-win rule', async () => {
@@ -3523,7 +3605,7 @@ test('find: a defaulter the role narrowing keeps off a collection officer\'s lis
   assert.equal(r.note, ''); assert.equal(r._seg, 'Def'); assert.equal(r.src, 'DEF');
   // and it is field for field the row a field officer's Def tab carries for the same customer
   const fo = (await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW)).rows.find(x => x.ref === '603');
-  for (const k of ['ref', 'name', 'gName', 'amt', 'installment', 'custStatus', 'fuStatus', 'ds', 'days', 'team']) assert.deepEqual(r[k], fo[k], k + ' is the Def tab\'s');
+  for (const k of ['ref', 'name', 'gName', 'amt', 'installment', 'custStatus', 'fuStatus', 'ds', 'days', 'disb', 'team']) assert.deepEqual(r[k], fo[k], k + ' is the Def tab\'s');
   // a customer still on the file who owes nothing says PAID, by the Def tab's own rule
   const paid = await callApi(db, 'api_callFind', ['dC', 'AMELIPA YOTE'], NOW);
   assert.deepEqual([paid.rows[0].noBook, paid.rows[0].amt, paid.rows[0].custStatus], [false, 0, 'PAID']);

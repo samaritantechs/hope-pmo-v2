@@ -125,6 +125,22 @@ export function dsFmt(v) {                       // D.S / DUE SUMMARY = paid/tar
   const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-]\d{2,4}$/);
   return m ? (m[1] + '/' + m[2]) : s;
 }
+/* THE LOAN'S DISBURSEMENT DATE AS THE PHONE CARRIES IT (30 Nov 2026, handbook Part 178).
+
+     "At customer card / Row of hali ya mteja / customer status just name it short into: Status / Disb [e.g Chronic 5 Jun 24] /
+      For us to notice dib date of customer right there since the disb date is already in the def file columns" -- the owner
+
+   ONE definition for every list's row (the Def tab, Exp.Def, Leo, Kesho, the near-wins and a search card that owes): the day
+   as the database stores it (YYYY-MM-DD), or '' when the row has none (a deck that carried no DISB DATE, a cell nobody could
+   read). The PAGE makes it short ("5 Jun 24") and prints a dash for ''. Nothing is guessed, and a value that is not a real
+   day is no day: 31 February is '' here, never a sentence about 3 March. */
+export function disbOf_(v) {
+  // The day, or a day with a clock after it (a stamp is cut to its day); anything else -- 2024-06-055, 05/06/2024, a number -- is no day.
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ]\d.*)?$/.exec(String(v == null ? '' : v).trim());
+  if (!m) return '';
+  const y = +m[1], mo = +m[2], d = +m[3], t = new Date(Date.UTC(y, mo - 1, d));
+  return (t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d) ? m[1] + '-' + m[2] + '-' + m[3] : '';
+}
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 const num = v => (typeof v === 'number' ? v : Number(v) || 0);
 function eatStamp(ms) {                          // 'yyyy-mm-dd HH:MM' on the EAT clock
@@ -826,7 +842,7 @@ async function roleLimits(db) {
    honours the projection, so a forgotten one is a red test rather than a customer on somebody's
    phone with no name and nothing to tap -- which is exactly how that happened once before. */
 const CALL_EXPECTED_COLS = 'ref, full_name, contact, guarantor_name, guarantor_contact, '
-  + 'arrears, payment_expected, todays_status, due_summary, team';
+  + 'arrears, payment_expected, todays_status, due_summary, disb_date, team';
 
 /* =====================================================================================
    THE TEAMS SOMEBODY HOLDS, NOT THE ONE THEY REGISTERED FROM.
@@ -1162,6 +1178,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       initial: r.initial,
       recovered: r.recovered,
       ds: dsFmt(r.ds), days: r.dc == null ? '' : r.dc, team: r.team,
+      disb: disbOf_(r.disb_date),                  // already on the deck row the rotation reads: no read, one more field (Part 178)
       called: hit(r.contact, r.guarantor_contact),
       leader: r.leader, role: r.role,
     })), expdf: { totals: d.totals, byCycle: d.byCycle, byLeader: d.byLeader, dayName: d.dayName,
@@ -1183,7 +1200,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
     dn.start();                                    // the demand-notice mark (Part 173): read beside the register's own read
     const fu = await fetchAll(() => {
       let q = db.from('followup_status').select(
-        'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, team, updated_at');
+        'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, team, updated_at');
       if (user.teams && user.teams.length) q = q.in('team', teamMatchList(user.teams));
       return q;
     });
@@ -1199,6 +1216,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       ref: r.ref, name: r.full_name, contact: r.contact, gName: r.guarantor_name, gContact: r.guarantor_contact,
       amt: num(r.arrears), installment: num(r.rejesho), custStatus: paidChip(r), fuStatus: r.fu_status || '',
       ds: dsFmt(r.ds), days: r.days_elapsed == null ? '' : r.days_elapsed, team: r.team,
+      disb: disbOf_(r.disb_date),                  // a column more on the register read that is made anyway (Part 178)
       called: hit(r.contact, r.guarantor_contact),
     }));
     rows.sort((a, b) => b.amt - a.amt);
@@ -1264,6 +1282,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       amt: num(r.arrears), installment: num(r.payment_expected), custStatus: r.todays_status || '',
       fuStatus: fuChip[String(r.ref)] || '',
       ds: dsFmt(r.due_summary), days: '', team: r.team,
+      disb: disbOf_(r.disb_date),                  // the sheet's own DISB DATE column: one more column of the read that is made anyway (Part 178)
       called: hit(r.contact, r.guarantor_contact),
     }));
     rows.sort((a, b) => {
@@ -1304,7 +1323,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       dn.start();                                  // the near-wins ARE defaulters: the demand-notice mark (Part 173) is read beside their own read
       const fu = await fetchAll(() => {
         let q = db.from('followup_status').select(
-          'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, team');
+          'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, team');
         if (user.teams && user.teams.length) q = q.in('team', teamMatchList(user.teams));
         return q;
       });
@@ -1325,6 +1344,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
         custStatus: statusWithPaid(r.arrears, r.status, 'Defaulter'),
         fuStatus: r.fu_status || '',
         ds: dsFmt(r.ds), days: r.days_elapsed == null ? '' : r.days_elapsed, team: r.team,
+        disb: disbOf_(r.disb_date),
         called: hit(r.contact, r.guarantor_contact), sc: true,
       })).sort((a, b) => b.amt - a.amt);
       singles = add.length;
@@ -3344,7 +3364,7 @@ async function find(db, [dev, q], nowMs) {
   const [loansRes, regRes] = await Promise.all([
     loansP.p,
     defRows.length
-      ? runQuery(() => db.from('followup_status').select('ref, arrears, rejesho, status, fu_status, ds, days_elapsed')
+      ? runQuery(() => db.from('followup_status').select('ref, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date')
           .in('ref', defRows.map(r => r.ref)), 1)
       : null,
   ]);
@@ -3357,6 +3377,7 @@ async function find(db, [dev, q], nowMs) {
         r.amt = num(x.arrears); r.installment = num(x.rejesho);
         r.custStatus = statusWithPaid(x.arrears, x.status, ''); r.fuStatus = x.fu_status || '';
         r.ds = dsFmt(x.ds); r.days = x.days_elapsed == null ? '' : x.days_elapsed;
+        r.disb = disbOf_(x.disb_date);             // the Def tab's own row, field for field (Part 178)
         r.noBook = false; r.note = '';
       } else {
         r.fuStatus = (x && x.fu_status) || '';
