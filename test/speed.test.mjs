@@ -949,6 +949,52 @@ for (const [label, fn, args, tripBudget, rowBudget, opts] of PHONE) {
   });
 }
 
+/* THE EXTRA FOLLOWUP CHECKLIST ON THE PHONE'S SHEET (handbook Part 180; the owner, 30 Nov 2026: "Why 18+ has no extra followup").
+   Five requests of the call door, each an officer's own TAP on the checklist card of a sheet whose row wears the circled 18 -- never inside sync, boot, a list, the bell, a customer's
+   history or the search (test/call-extra.test.mjs counts that nothing else touches the checklist's tables). Each spends the device lookup every call makes, the team scope (the registry read, kept
+   a minute for each process, so only the first of a minute pays it) and the portal's own staff function's small reads by key: the newest deck's date, the customer's deck row, the case, the
+   paper names. A save adds the write and the answer's own look at the case; a paper is one insert (and the look at the papers before it); opening a paper reads that one row.
+   Measured on this book (40 teams, 500 defaulters a day for seven days, 2,000 register rows), in trips / rows: the first tap of a process 5 / 42 (the 40 rows are the registry of teams, the
+   scope's own read), a warm one 4 / 2; a save 10 / 4 (the write, the look at the case before it and the answer's own look); a paper added 5 / 2; a paper opened 3 / 2; a paper taken off 6 / 2.
+   The ceilings below leave one trip of headroom, as the neighbouring rows do. A ceiling, not a target. */
+test('speed: the checklist on the phone is its own request of a few small reads by key, and a paper is one row', async () => {
+  const t = bigBook();
+  t.call_users.push({ user_id: 'U1', name: 'JUMA G', team: TEAMS[0], role: 'OFFICER', device_id: 'DEV1', active: true });
+  t.teams = t.teams.map(x => (x.team === TEAMS[0] ? { ...x, team_code: 'TEAM01' } : x));
+  for (const r of t.defaulter_snapshots) if (r.ref === 'R0') { r.chronic_date = '2025-01-01'; r.full_name = 'MTEJA R0'; r.status = 'Chronic'; }   // one OLD customer of TEAM01 on every deck
+  t.writeoff_cases = []; t.writeoff_files = []; t.audit_log = [];
+  _clearWidgetCache();
+  const c = counting(t);
+  const ID = '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+  const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), Buffer.from('JFIF\0\x01\x01\0\0\x01\0\x01\0\0', 'latin1'), Buffer.alloc(40, 7)]).toString('base64');
+  let last = { trips: 0, rows: 0 };
+  const step = async (fn, args) => {
+    const out = await callApi(c.db, fn, ['DEV1', args], NOW);
+    const now = c.stat(), d = { trips: now.trips - last.trips, rows: now.rows - last.rows };
+    last = now;
+    return { out, ...d };
+  };
+  const first = await step('api_callExtraCase', { ref: 'R0' });
+  assert.equal(first.out.candidate, true, 'the fixture\'s old customer is a candidate');
+  const warm = await step('api_callExtraCase', { ref: 'R0' });
+  const save = await step('api_callExtraSave', { ref: 'R0', reasons: [1, 3], comment: 'Amefariki.' });
+  assert.equal(save.out.case, true);
+  const add = await step('api_callExtraFileAdd', { ref: 'R0', id: ID, name: 'cheti.jpg', mime: 'image/jpeg', data: JPEG });
+  assert.equal(add.out.files.length, 1);
+  const open = await step('api_callExtraFile', { id: ID });
+  assert.equal(open.out.data, JPEG);
+  const remove = await step('api_callExtraFileRemove', { id: ID });
+  assert.deepEqual(remove.out.files, []);
+  const line = `case ${first.trips}/${first.rows} cold, ${warm.trips}/${warm.rows} warm; save ${save.trips}/${save.rows}; add ${add.trips}/${add.rows}; open ${open.trips}/${open.rows}; remove ${remove.trips}/${remove.rows} (trips/rows)`;
+  const advice = `\n  This one runs on a PHONE, on mobile data, and is the officer's own tap. Ask the database to do more before asking the handset to wait longer.\n  Measured: ${line}`;
+  assert.ok(first.trips <= 6 && warm.trips <= 5, `the first tap took ${first.trips} trips and a warm one ${warm.trips} (ceilings 6 and 5).` + advice);
+  assert.ok(first.rows <= 60 && warm.rows <= 10, `the case read ${first.rows} / ${warm.rows} rows (ceilings 60 cold, the registry of teams among them, and 10 warm: a customer, a case, its papers' names).` + advice);
+  assert.ok(save.trips <= 11, `a save took ${save.trips} trips (ceiling 11).` + advice);
+  assert.ok(add.trips <= 6 && open.trips <= 4 && remove.trips <= 7, `a paper took too many trips.` + advice);
+  assert.ok(save.rows <= 10 && add.rows <= 10 && open.rows <= 10 && remove.rows <= 10, `a write read too many rows.` + advice);
+  console.log('  [speed] the checklist on the phone: ' + line);
+});
+
 /* THE BELL WITH A PROMISE DUE TODAY (handbook Part 161). The owner's order (25 Nov): a promise due today, with no recovery and no "Amepigiwa leo", is
    told again every three hours. Whether anybody has acted on it is asked of the day's called numbers and the typed payments, ONCE for all of the reader's
    promises due today and only when there is one: a reader with none pays exactly what the two bells above are budgeted at. The day's called numbers are
