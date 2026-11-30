@@ -43,7 +43,7 @@ export const AUDITED = new Set([
   'saveAccessCode', 'deleteAccessCode', 'changeMyCode', 'phoneLost', 'leadersSync', 'leadersSyncUndo',
   'saveCallAgent', 'removeCallUser', 'saveOfficerAccount', 'deleteOfficerAccount',
   // settings & the system switch
-  'settingSet', 'settingDelete', 'systemOpenSet', 'commissionSave', 'announceSave',
+  'settingSet', 'settingDelete', 'systemOpenSet', 'linkRolesSet', 'commissionSave', 'announceSave',
   'fuStatusesSave', 'leaveSetAnnualDays',
   // ... and Claudian-PMO's switch and limits: whether a helper that costs money is on, and for how many questions.
   'claudianSet',

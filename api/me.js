@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { supabase } from './_lib/supabase.js';
 import { authCodeResolvedPortal, withApi } from './_lib/auth.js';
 import { isSystemOpen, isAdminUser } from './_lib/system-gate.js';
+import { requireLinkAllowed, evidenceOf } from './_lib/link-gate.js';
 import { canSwitchWorkspace } from './_lib/workspace.js';
 import { withoutIdleApprovalTab } from './_lib/adv-approver.js';
 import { zoneOfSignIn } from './_lib/zone.js';
@@ -28,6 +29,11 @@ export default withApi(async (req, res) => {
     return { name: lostShownName(user.name), role: LOST_SHOWN_ROLE, teams: [LOST_SHOWN_TEAM], teamCount: 1, readOnly: false, tabs: [],
       build: appBuild(), systemOpen: true, hopeLoanAvailable: false, can: { dashboard: true, upload: false, admin: false }, ui: await uiCadences() };
   }
+  /* WHERE IS THIS SIGN-IN COMING FROM (link-gate.js, handbook Part 182)? "so detect that at login" -- the owner, 30 Nov 2026. A role the admin
+     picked in Settings does not sign in through the web link: it is refused HERE, at the sign-in itself, with words every sign-in box already
+     shows (403, `appOnly`). An admin is never refused; the installed app is never refused; nothing picked, nobody is. One small settings read,
+     kept half a minute, and none at all for a request that comes from the app. A lost phone's code was answered above and is never asked this. */
+  await requireLinkAllowed(supabase, user, evidenceOf(req));
   const admin = isAdminUser(user);
   /* WHOSE ZONE, beside the name ("MARK II - \"LAKE ZONE\"") -- see _lib/zone.js for the rule.
      Asked for by the sign-in alone (?zone=1): the page's version checks call this route every

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from './supabase.js';
-import { teamAllowed } from './auth.js';
+import { teamAllowed, isReadOnly, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
@@ -10,6 +10,7 @@ import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, lostSeen, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
+import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
@@ -291,9 +292,10 @@ function callBuild_() {
   } catch { callBuildStamp = null; }
   return callBuildStamp;
 }
-async function boot(db, [dev], nowMs) {
+async function boot(db, [dev], nowMs, ctx) {
   // CALL_MIN_SECS rides the same one `in` query (23 Nov 2026): the officer's own day says how many numbers were reached, by the one rule.
-  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS'];
+  // LINK_KEY rides it too (30 Nov 2026): the roles that do not come in through the web link (link-gate.js). One more key, no more reads.
+  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY];
   let cu = null, accountOff = false;
   const [teamRows, setting] = await Promise.all([
     fetchAll(() => db.from('teams').select('team, gmo, manager, bike')),
@@ -348,6 +350,25 @@ async function boot(db, [dev], nowMs) {
   // live scope comes off the same read, in the same breath (leaderTeamsLive_).
   const [systemAdmin, lt] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs)]);
   const lost = isLostRole(cu.role);
+  /* THE LINK RULE, AT HOPE CALLS' OWN LOGIN (link-gate.js, handbook Part 182).
+
+       "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
+
+     Opening HOPE Calls IS its login: this is the request every launch makes. A role the admin picked in Settings does not work HOPE Calls in a
+     browser (a browser cannot read the phone's call log, so an officer there is an officer whose calls are not recorded): told here, in words,
+     to use the installed app. THE INSTALLED APP IS NEVER TURNED AWAY: its page says so, and a page from before this rule is known by the handset
+     id only the app's bridge makes and by the web view's own mark (clientOf). An admin is never turned away either.
+
+     WHAT IT COSTS: nothing is read. The picked roles ride the ONE settings query above; with none picked (the default) this is one test of an
+     empty list. A leader's role is read off the minute's memo of codes this boot has already asked (callSystemAdmin_, leaderTeamsLive_), and only
+     for a browser, only when a role is picked. A team-code officer is the FIELD OFFICER role, as at the portal's door (auth.js teamCodeUser).
+
+     A LOST PHONE'S HANDSET (lost-phone.js) IS NEVER TURNED AWAY BY THIS (linkHandsetPicked_ says why): it is told nothing, wherever it asks
+     from, and stays registered. */
+  const linkPicked = parseLinkRoles(setting(LINK_KEY));
+  if (linkPicked.length && callFromWeb_(ctx, dev) && await linkHandsetPicked_(db, cu, linkPicked, nowMs, systemAdmin)) {
+    return { ok: false, error: 'APP_ONLY', message: APP_ONLY_WORDS, teams: [], brand, motto: APP.MOTTO, logo, systemOpen };
+  }
   return {
     ok: true,
     systemOpen,
@@ -438,7 +459,69 @@ async function boot(db, [dev], nowMs) {
     identity back up instead of forking a new one, and nobody spins up a second account to
     dodge their numbers. A portal access code grants leader status with that code's own team
     scope -- validated against access_codes, the one place codes live in v2 too. */
-async function register(db, [dev, name, team, accessCode, phone, passcode], nowMs) {
+/* ---------- the link rule on the call door (link-gate.js, handbook Part 182) ---------- */
+/** DOES THIS REQUEST OF THE CALL DOOR COME THROUGH THE WEB LINK? `ctx` is what api/call.js hands over (the page's own word and two headers, read off
+    the request: no read); `dev` is the handset id the request carries (the id only the app's bridge makes speaks for a page from before the rule).
+    A call with NO ctx at all is not a request from the door (a test, an internal caller): it is never asked. A string test, nothing awaited. */
+const callFromWeb_ = (ctx, dev) => !!ctx && clientOf({ ...ctx, device: dev }) === 'web';
+
+/** IS THIS REGISTERED HANDSET'S ROLE ONE OF THE PICKED ONES? ONE definition: HOPE Calls' boot asks it, and so does every later list and ping of a
+    browser. A team-code officer is the FIELD OFFICER role, as at the portal's door (auth.js teamCodeUser). A leader is the role its access code
+    carries NOW when exactly one code carries the name, else the role it registered with (the codes and roles are the minute's memo the boot already
+    asks for a leader). Whoever can open Settings is never one of them (callSystemAdmin_: the portal's own reading). `systemAdmin` is handed in by a
+    caller that has already worked it out. */
+async function linkHandsetPicked_(db, cu, picked, nowMs, systemAdmin) {
+  if (!cu || !picked || !picked.length) return false;
+  /* A LOST PHONE'S HANDSET (lost-phone.js) IS NEVER ONE OF THEM, whatever kind of handset it was. Turned away, a browser's page forgets its handset
+     id and stops asking, and a lost phone that stops asking is a lost phone nobody hears: it stays registered, sees nothing and goes on being
+     heard, from wherever it asks. (The mark itself can never be a picked role: link-gate.js parseLinkRoles. This line is for the handset that was
+     an OFFICER's, whose kind, FIELD OFFICER, is the likeliest role to be picked.) One string test on the row the request already read. */
+  if (isLostRole(cu.role)) return false;
+  if (!cu.is_leader) return rolePicked(picked, FIELD_OFFICER_ROLE);
+  if (systemAdmin === undefined ? await callSystemAdmin_(db, cu, nowMs) : systemAdmin) return false;
+  const src = await adminTabsSource_(db, nowMs);
+  const mine = (src.codes || []).filter(c => K(c.name) === K(cu.name));
+  return rolePicked(picked, mine.length === 1 ? mine[0].role : cu.role);
+}
+
+/** A BROWSER THAT WAS ALREADY IN IS PUT OUT TOO.
+
+      "so even already logged in roles, if i add them at app only they'll get kicked out from web access"      -- the owner, 30 Nov 2026
+
+    HOPE Calls' login is its boot, and a browser tab that is already open never boots again. So the two requests an open tab cannot avoid making, its
+    lists and its ping (an empty sync, every few minutes), ask the same question, and a browser of a picked role is refused there with the words; the
+    page then forgets what it remembers and lands on the sign-in screen (call.html appOnlyOut_).
+
+    WHAT IT COSTS (CLAUDE.md section 1), and why it is allowed on these two: the caller tests callFromWeb_ FIRST, a string test of what the request
+    itself says, so THE INSTALLED APP NEVER REACHES THIS FUNCTION: no read, nothing awaited, on any list or sync of any handset in the field. Only a
+    browser's request comes here, and it reads the picked roles through the half-minute memo (one small read of one settings row every half minute
+    for each server process, shared by every browser request). With nothing picked that is all; with a role picked a leader's browser also reads the
+    minute's memo of codes and roles. test/link-gate.test.mjs and test/speed.test.mjs count both. */
+async function linkGateHandset_(db, cu, dev, nowMs) {
+  const picked = await linkRoles(db, nowMs);
+  if (await linkHandsetPicked_(db, cu, picked, nowMs)) throw new AppOnlyError();
+}
+
+/** THE LINK RULE AT HOPE CALLS' SIGN-IN (link-gate.js, handbook Part 182): a role the admin picked in Settings does not sign a handset in through
+    the web link. The installed app is known at once and pays NOTHING (no read); only a request that does not look like the app reads the picked
+    roles (the half-minute memo), and only one that is about to be turned away asks whether the code's holder can open Settings (never stopped). */
+async function linkGateAtSignIn_(db, role, codeRow, ctx, dev, nowMs) {
+  if (!callFromWeb_(ctx, dev)) return;
+  const picked = await linkRoles(db, nowMs);
+  if (!rolePicked(picked, role)) return;
+  if (codeRow && await linkExemptCode_(db, codeRow, nowMs)) return;
+  throw new AppOnlyError();
+}
+/** "Never whoever can undo it", for a code met at the call door (sign-in, HOPE Live): the portal's own reading of an admin (callIsAdmin_: the ADMIN
+    role, or a Settings tick on the code or on its role) or a view-only code (it holds Settings too: auth.js resolveTabs). Asked ONLY when a request
+    is about to be turned away, so nobody else pays its read (the minute's memo of codes and roles). */
+async function linkExemptCode_(db, row, nowMs) {
+  if (!row) return false;
+  if (isReadOnly({ role: row.role })) return true;
+  const src = await adminTabsSource_(db, nowMs);
+  return callIsAdmin_({ is_leader: true, role: row.role, name: row.name }, [row], src.roles);
+}
+async function register(db, [dev, name, team, accessCode, phone, passcode], nowMs, ctx) {
   dev = String(dev == null ? '' : dev).trim();
   if (!dev) throw new Error('Missing device id.');
   name = String(name == null ? '' : name).trim();
@@ -459,6 +542,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
       throw new Error('Msimbo huu ni wa kuangalia tu — tumia mfumo (portal) badala ya app ya simu. '
         + '/ This is a view-only code: use the system portal, where every screen is open and nothing can be changed.');
     }
+    await linkGateAtSignIn_(db, u.role, u, ctx, dev, nowMs);      // a role picked in Settings signs in through the installed app only
     leader = true;
     role = u.role || 'LEADER';
       // null = ALL, same convention as auth.js; otherwise the registry's own spelling of each
@@ -498,6 +582,8 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
     const match = teamRows.find(t => K(t.team_code || '').replace(/[^0-9A-Z]/g, '') === codeKey && codeKey);
     if (!match) throw new Error('Msimbo wa timu si sahihi. / That team code is not correct. Ask your PMO officer.');
     if (!name) throw new Error('Andika jina lako. / Enter your name.');
+    // A team code is the FIELD OFFICER role (auth.js teamCodeUser): picked in Settings, it signs in through the installed app only.
+    await linkGateAtSignIn_(db, FIELD_OFFICER_ROLE, null, ctx, dev, nowMs);
     team = match.team;
     role = 'OFFICER';
 
@@ -1164,11 +1250,11 @@ export async function scopeFor(db, user) {
    always cost. It is AWAITED at the end for at most NOTICE_PHONE_WAIT_MS. If the set cannot be had in time, the list goes out exactly as it was and says
    `dnOk: false` (the phone puts one short piece in the line above the list): never a failed or a late list, and never a silence that reads as "no
    notices". The read the list started goes on into the cache for the next one. */
-async function list(db, args, nowMs) {
+async function list(db, args, nowMs, ctx) {
   /* Both marks ride the one `start()`: the d's set and the 18's are started at the same moments, beside the list's own reads, and awaited together at the end, so the two budgets overlap and the list waits
      at most the longer one (300 ms), never the two added. A list that can carry no mark never calls start(), so neither set is asked for it. */
   const dn = { ask: null, xask: null, start() { if (!this.xask) this.xask = extraRefsAsk(db, nowMs); return this.ask || (this.ask = noticeRefsAsk(db, nowMs)); } };
-  const out = await listRows_(db, args, nowMs, dn);
+  const out = await listRows_(db, args, nowMs, dn, ctx);
   if (!out || out.ok !== true || !Array.isArray(out.rows)) return out;
   const which = args && args[1];
   const defaulters = out.rows.filter(r => which === 'defaulters' || which === 'expdf' || (r && r.sc));
@@ -1180,9 +1266,11 @@ async function list(db, args, nowMs) {
   if (xgot.ok) markExtraInPlace(defaulters, xgot.set); else res = { ...res, xOk: false };
   return res;
 }
-async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { return null; } }) {
+async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { return null; } }, ctx = null) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  // The link rule (linkGateHandset_ says what it costs): the installed app stops at this string test; only a browser's list goes on to ask.
+  if (callFromWeb_(ctx, dev)) await linkGateHandset_(db, cu, dev, nowMs);
   const base = await scopedUser(db, cu, nowMs);
   /* Widened BEFORE anything is read, because the widening is what decides which rows to ask the
      database for -- doing it afterwards would mean fetching one team's customers and then
@@ -1910,9 +1998,11 @@ function phoneIndexBuild(lists, cm) {
   return byNum;
 }
 const OUTCOMES = { CONNECTED: 1, MISSED: 1, REJECTED: 1, BLOCKED: 1 };
-async function sync(db, [dev, calls], nowMs) {
+async function sync(db, [dev, calls], nowMs, ctx) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  // The link rule (linkGateHandset_ says what it costs): the installed app stops at this string test; only a browser's ping goes on to ask.
+  if (callFromWeb_(ctx, dev)) await linkGateHandset_(db, cu, dev, nowMs);
   // The same {name, role, teams} shape every other team check in this system uses, so
   // "is this customer mine" is answered by the one rule rather than by a second one here.
   // The handset's own scope -- its access code's teams -- which the owner keeps correct,
@@ -2973,7 +3063,7 @@ async function widget(db, [code], nowMs, ctx) {
   if (!(await isSystemOpen(db, nowMs))) return { ok: false, error: 'SYSTEM_CLOSED' };
 
   // A leader's access code first: it carries the wider scope of the two.
-  const rows = await fetchAll(() => db.from('access_codes').select('code, name, role, teams').eq('code', raw));
+  const rows = await fetchAll(() => db.from('access_codes').select('code, name, role, teams, tabs').eq('code', raw));
   let user = null, who = '';
   if (rows.length) {
     const a = rows[0];
@@ -2998,6 +3088,15 @@ async function widget(db, [code], nowMs, ctx) {
     if (!hit) return { ok: false, error: 'BAD_CODE' };
     user = { name: hit.team, role: 'TEAM', teams: [hit.team] };
     who = hit.team;
+  }
+  /* THE LINK RULE (link-gate.js, handbook Part 182): HOPE Live is part of the system, so a role picked in Settings does not open it through the web
+     link either. The installed app pays nothing; anything else reads the picked roles through the half-minute memo (Live asks every two minutes
+     for each wall). A team code is the FIELD OFFICER role; whoever can open Settings is never stopped. */
+  if (callFromWeb_(ctx, null)) {
+    const picked = await linkRoles(db, nowMs);
+    if (rolePicked(picked, rows.length ? user.role : FIELD_OFFICER_ROLE) && !(rows.length && await linkExemptCode_(db, rows[0], nowMs))) {
+      return { ok: false, error: 'APP_ONLY', message: APP_ONLY_WORDS };
+    }
   }
 
   /* ONE CACHE, NOT TWO. This used to keep its own beside the figures' -- so the same numbers
@@ -3514,7 +3613,9 @@ export async function callApi(db, fn, args, nowMs = Date.now(), ctx = null) {
      sign-in). One string test and one hasOwnProperty a request: no read, no wait. */
   const h = ownEntry(HANDLERS, fn);
   if (!h) { const e = new Error('Unknown call API: ' + nameText(fn)); e.status = 400; throw e; }
-  // `ctx` is what the route knows of the request and a function may need (today: where it came from, for the one line a lost phone's ask is
-  // written down with). Nothing is worked out for a request that does not ask for it.
+  /* `ctx` is what the route knows of the request and a function may need (api/call.js; no read): what the request shows of where it comes
+     from (the page's word and two headers: the link rule, looked at only by the sign-in, the boot, HOPE Live's door and, for a browser alone,
+     the lists and the ping), and `origin`, a function that says which network address it came from (worked out only for the one line a lost
+     phone's ask is written down with). Every other handler never sees it used. */
   return h(db, args || [], nowMs, ctx);
 }

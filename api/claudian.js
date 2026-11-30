@@ -1,5 +1,6 @@
 import { supabase } from './_lib/supabase.js';
-import { withApi, gatedUser } from './_lib/auth.js';
+import { withApi, gatedUserVia } from './_lib/auth.js';
+import { evidenceOf } from './_lib/link-gate.js';
 import { userByDevice, pseudoUser } from './_lib/call-core.js';
 import { claudianHandle, portalSubject, callSubject } from './_lib/claudian.js';
 import { isLostRole, lostWall } from './_lib/lost-phone.js';
@@ -24,7 +25,7 @@ export default withApi(async (req) => {
     if (isLostRole(cu.role)) throw lostWall();          // a lost phone's handset is answered by nobody (lost-phone.js): the outage words, and no model call
     subject = callSubject(cu, pseudoUser(cu), body.device);
   } else {
-    subject = portalSubject(await gatedUser(body.code));
+    subject = portalSubject(await gatedUserVia(body.code, evidenceOf(req)));      // and not through the web link, for a role picked in Settings
   }
   return claudianHandle(supabase, subject, body);
 });

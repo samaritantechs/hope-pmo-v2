@@ -653,7 +653,7 @@ test('a playing presentation checks the build on every refetch and resumes after
   const refetch = app.slice(app.indexOf('function presRefetch'), app.indexOf('function presSlides'));
   assert.ok(/presCheckBuild_\(\);/.test(refetch), 'every refetch asks which version the server has');
   const check = app.slice(app.indexOf('function presCheckBuild_'), app.indexOf('function presResumeTake_'));
-  assert.ok(/fetch\('\/api\/me\?code=' \+ encodeURIComponent\(S\.code\)\)/.test(check), 'off /api/me, the cheapest read there is');
+  assert.ok(/fetch\('\/api\/me\?code=' \+ encodeURIComponent\(S\.code\) \+ '&via=' \+ hopeVia_\(\)\)/.test(check), 'off /api/me, the cheapest read there is (it says where the page runs: handbook Part 182)');
   assert.ok(/me\.build === BUILD\) return;/.test(check), 'nothing happens while the page is current');
   assert.ok(/sessionStorage\.setItem\(PRES_RESUME_KEY, JSON\.stringify\(presResumeNote_\(\)\)\)/.test(check)
     && /freshEnough_\(me\);/.test(check), 'behind: write down where the deck was, then reload past the cache by the one guarded path');
@@ -677,7 +677,7 @@ test('an open portal tab checks the build every fifteen minutes and reloads itse
   const app = appSrc();
   const watch = app.slice(app.indexOf('function buildWatch_'), app.indexOf('function viewResumeTake_'));
   assert.ok(/if \(!S\.code \|\| !S\.me\) return;/.test(watch), 'signed in, or nothing is asked');
-  assert.ok(/fetch\('\/api\/me\?code=' \+ encodeURIComponent\(S\.code\)\)/.test(watch));
+  assert.ok(/fetch\('\/api\/me\?code=' \+ encodeURIComponent\(S\.code\) \+ '&via=' \+ hopeVia_\(\)\)/.test(watch));
   assert.ok(/S\.buildBehind = me;\s*\/\/ noted/.test(watch) && /function buildApply_\(to\)/.test(watch), 'a new version is noted, not applied on the spot');
   assert.ok(/if \(!S\.buildBehind \|\| pageBusy_\(\)\) return false;/.test(watch), 'never under somebody\'s fingers');
   assert.ok(/if \(!document\.hidden && !to\) return false;/.test(watch), 'visible and reading: it waits');

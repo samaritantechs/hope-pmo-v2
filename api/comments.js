@@ -1,10 +1,11 @@
 import { supabase } from './_lib/supabase.js';
-import { gatedUser, teamAllowed, withApi } from './_lib/auth.js';
+import { gatedUserVia, teamAllowed, withApi } from './_lib/auth.js';
+import { evidenceOf } from './_lib/link-gate.js';
 
 // GET /api/comments?code=XXX&ref=2202981621
 export default withApi(async (req, res) => {
   const { code, ref } = req.query;
-  const user = await gatedUser(code);
+  const user = await gatedUserVia(code, evidenceOf(req));      // and not through the web link, for a role picked in Settings
   if (!ref) { const e = new Error('ref is required'); e.status = 400; throw e; }
 
   const { data: status } = await supabase.from('followup_status').select('team').eq('ref', ref).maybeSingle();

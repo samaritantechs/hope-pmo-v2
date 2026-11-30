@@ -1,5 +1,6 @@
 import { supabase } from './_lib/supabase.js';
-import { gatedUser, withApi } from './_lib/auth.js';
+import { gatedUserVia, withApi } from './_lib/auth.js';
+import { evidenceOf } from './_lib/link-gate.js';
 import { buildDashboard } from './_lib/dashboard-core.js';
 
 // GET /api/dashboard?code=XXX
@@ -11,6 +12,6 @@ import { buildDashboard } from './_lib/dashboard-core.js';
 // resolution, the EAT clock, the recovery rule -- runs under `npm test` against a fake
 // PostgREST client. This file is only auth + wiring.
 export default withApi(async (req, res) => {
-  const user = await gatedUser(req.query.code);
+  const user = await gatedUserVia(req.query.code, evidenceOf(req));      // and not through the web link, for a role picked in Settings
   return buildDashboard(supabase, user);
 });

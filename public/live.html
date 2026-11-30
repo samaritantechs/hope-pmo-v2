@@ -107,11 +107,15 @@ var code = '', timer = null, lastOk = 0, lastData = null;
    part-way through and returning a gateway page that is not JSON at all. Reading the same
    sentence for all three is how a whole evening gets spent looking at the wrong thing.
    Each one now says what it actually was. */
+/* WHERE THIS PAGE IS RUNNING, said to the server with its requests (handbook Part 182; api/_lib/link-gate.js): 'app' inside the installed HOPE Calls
+   app (its bridge is in the window), 'web' in a browser. A role the admin picked in Settings signs in through the app only; this is how the server
+   tells, at login. It grants nothing. */
+function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
 function srv(fn, args){
   var ctl = window.AbortController ? new AbortController() : null;
   var t = setTimeout(function(){ if (ctl) ctl.abort(); }, 45000);
   return fetch('/api/call', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ fn:fn, args:args||[] }), signal: ctl ? ctl.signal : undefined })
+      body: JSON.stringify({ fn:fn, args:args||[], via:hopeVia_() }), signal: ctl ? ctl.signal : undefined })
     .then(function(r){
       return r.text().then(function(body){
         clearTimeout(t);
@@ -215,6 +219,9 @@ function tick(){
           + 'Msimamizi anaifungua kwenye Settings → "Mfumo kwa watumiaji wote". '
           + '/ The system is closed, so HOPE Live is closed with it. '
           + 'An admin opens it in Settings → "The system, for everybody".'
+      : d && d.error === 'APP_ONLY'
+        // A role that signs in through the installed app only (Part 182): HOPE Live is part of the system, so it says the same, in the server's words.
+        ? String(d.message || 'Cheo chako kinaingia kwa app ya HOPE Calls tu, si kwa kiungo cha wavuti. / Your role signs in through the installed HOPE Calls app only, not through the web link.')
       : d && d.error === 'BAD_CODE'
         ? 'Msimbo huu haufahamiki. / That code is not recognised.'
       : d && d.error === 'NO_CODE' ? ''

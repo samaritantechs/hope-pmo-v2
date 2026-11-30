@@ -1,6 +1,7 @@
 import { supabase, runQuery, friendlyDbError } from './supabase.js';
 import { requireSystemOpen } from './system-gate.js';
 import { isLostRole, lostWall, LOST_TEAM } from './lost-phone.js';
+import { requireLinkAllowed } from './link-gate.js';
 
 /** Same shape and job as auth_() in Code.gs: resolve an access code to
     {code, name, role, teams, tabs}. Throws on an invalid code -- callers don't need to
@@ -323,6 +324,28 @@ export async function gatedUser(code, opts) {
   return user;
 }
 
+/** gatedUser, AND WHERE THE REQUEST COMES FROM (link-gate.js, handbook Part 182).
+
+      "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
+
+    Every door of the system side that a PERSON opens asks this one: the portal, the old dashboard, HOPE Live's code, the helper and the four small
+    read routes. A role the admin picked in Settings is turned away here when the request comes through the web link (`ev`: evidenceOf(req)), with
+    words that say to use the installed app; inside the app the same code is let in as before. Asked BEFORE the open/closed switch: a picked role
+    in a browser is told the truth about its own door whether the system is open or closed.
+
+    /api/upload DOES NOT ASK THIS, on purpose: it keeps calling gatedUser above, so not one read and not one line is added to an upload
+    (CLAUDE.md section 1). The upload PAGE signs in through the portal's door, which does ask. */
+export async function gatedUserVia(code, ev, opts) {
+  const user = await authCodeResolvedPortal(code);
+  /* A LOST PHONE'S CODE FIRST (lost-phone.js), exactly as in gatedUser above: it is answered the outage words at every door but the one that says
+     `lostOk`, and it is NEVER asked where it comes from. The link rule's refusal says "use the installed app" and puts a browser out; a lost
+     phone is told nothing, wherever it asks from, and reads nothing of the rule's row. */
+  if (user.lost) { if (opts && opts.lostOk) return user; throw lostWall(); }
+  await requireLinkAllowed(supabase, user, ev);
+  await requireSystemOpen(supabase, user);
+  return user;
+}
+
 export class AuthError extends Error {
   constructor(message) { super(message); this.name = 'AuthError'; this.status = 401; }
 }
@@ -350,7 +373,9 @@ export function withApi(handler) {
         : (e && typeof e === 'object'
           ? 'Hifadhidata imekataa ombi bila kutoa sababu' + (e.code ? ' (' + e.code + ')' : '') + '. / The database refused the request and gave no reason' + (e.code ? ' (' + e.code + ')' : '') + '.'
           : String(e));
-      res.status(status).json({ ok: false, error: said });
+      /* `appOnly` rides with the refusal of link-gate.js (a picked role coming through the web link), so that a page can tell it from a wrong code and
+         from a closed system without reading the words. Nothing else is ever added to an error. */
+      res.status(status).json(e && e.appOnly === true ? { ok: false, error: said, appOnly: true } : { ok: false, error: said });
     }
   };
 }

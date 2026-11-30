@@ -1096,6 +1096,60 @@ test('speed: opening the app is one wait, not ten', async () => {
     + 'Settings belong in one `in` query and the teams table should be read once.');
 });
 
+/* THE LINK RULE (handbook Part 182; the owner, 30 Nov 2026: "I want to choose roles that cant access the sytem nor app through link - so detect that at login" ...
+   "so even already logged in roles, if i add them at app only they'll get kicked out from web access").
+   A role the admin ticks in Settings works HOPE Calls in the installed app only. Rule 1, counted and written down beside linkGateHandset_ in call-core.js:
+     - THE INSTALLED APP PAYS NOTHING, on any list, any ping or the boot, with a role ticked or none: the request's own word (`via: 'app'`) is a string test, and the
+       rule's settings row is never read for it. The same trips and the same rows as the handlers cost before the rule existed (a call with no request context).
+     - A BROWSER pays ONE small read of ONE settings row, kept half a minute for each server process and shared by every browser request; its boot pays no read at all
+       (the row rides the boot's one settings query, which answers one row more when a role is ticked).
+   So nothing an officer in the field does got slower; what was added is paid by the browsers the rule exists to turn away. */
+test('speed: the link rule costs the installed app nothing on a list, a ping or the boot; a browser pays one small settings read, once in half a minute', async () => {
+  const APP = { via: 'app' }, WEB = { via: 'web' }, KEY = 'APP_ONLY_ROLES';
+  const mk = picked => {
+    const t = bigBook();
+    t.call_users.push({ user_id: 'U1', name: 'JUMA G', team: TEAMS[0], role: 'OFFICER', device_id: 'DEV1', active: true });
+    if (picked) t.settings.push({ key: KEY, value: JSON.stringify(picked) });
+    return counting(t);
+  };
+  const REQS = [['api_callList', ['DEV1', 'today']], ['api_callList', ['DEV1', 'defaulters']], ['api_callList', ['DEV1', 'expdf']], ['api_callSync', ['DEV1', []]]];
+  for (const [fn, args] of REQS) {
+    const what = fn + ' ' + JSON.stringify(args.slice(1));
+    const cost = async (picked, ctx) => { const c = mk(picked); await callApi(c.db, fn, args, NOW, ctx); return c.stat(); };
+    const plain = await cost(null, null);                                    // no request context: the handler exactly as it was before the rule
+    for (const picked of [null, ['GMO'], ['FIELD OFFICER'], ['FIELD OFFICER', 'GMO', 'PMO COLLECTION']]) {
+      assert.deepEqual(await cost(picked, APP), plain, `${what}, the installed app, ticked ${JSON.stringify(picked)}: the same trips and rows as before the rule`);
+    }
+    // a browser, nothing ticked: one trip more (the rule's row, which is not there: no row)
+    const web0 = await cost(null, WEB);
+    assert.deepEqual(web0, { trips: plain.trips + 1, rows: plain.rows }, `${what}, a browser, nothing ticked: one small read`);
+    // a browser, another role ticked: the same one trip (the row is read by its key as ONE row, which this counter, built for lists, does not add to the rows)
+    const web1 = await cost(['GMO'], WEB);
+    assert.deepEqual(web1, { trips: plain.trips + 1, rows: plain.rows }, `${what}, a browser, another role ticked: one small read of one row by its key`);
+    // and it is ONE read for the half minute, whatever the browser asks next
+    const c = mk(['GMO']);
+    await callApi(c.db, fn, args, NOW, WEB); const first = c.stat();
+    await callApi(c.db, 'api_callSync', ['DEV1', []], NOW + 5000, WEB); const ping = c.stat();
+    const c2 = mk(['GMO']); await callApi(c2.db, fn, args, NOW, null); await callApi(c2.db, 'api_callSync', ['DEV1', []], NOW + 5000, null);
+    assert.equal(ping.trips - first.trips, c2.stat().trips - (first.trips - 1), `${what}: the ping five seconds later reads the rule's row no more`);
+    // a browser of a ticked role is refused BEFORE the list's own reads: it costs less than the list, never more
+    const c3 = mk(['FIELD OFFICER']);
+    await assert.rejects(() => callApi(c3.db, fn, args, NOW, WEB), e => e && e.appOnly === true && e.status === 403);
+    assert.ok(c3.stat().trips <= 2, `${what}: a browser that is put out costs the device lookup and the rule's row (${c3.stat().trips} trips)`);
+  }
+  // the boot: no trip more for anybody; one row more only where a role is ticked (the settings query answers it)
+  const boot = async (picked, ctx) => { const c = mk(picked); const r = await callApi(c.db, 'api_callBoot', ['DEV1'], NOW, ctx); return { ...c.stat(), ok: r.ok, error: r.error }; };
+  const b0 = await boot(null, null);
+  assert.equal(b0.ok, true);
+  for (const ctx of [APP, WEB]) {
+    assert.deepEqual(await boot(null, ctx), b0, 'the boot, nothing ticked: ' + JSON.stringify(ctx));
+    assert.deepEqual(await boot(['GMO'], ctx), { ...b0, rows: b0.rows + 1 }, 'the boot, another role ticked: the same trips, the one row of the rule: ' + JSON.stringify(ctx));
+  }
+  assert.deepEqual(await boot(['FIELD OFFICER'], APP), { ...b0, rows: b0.rows + 1 }, 'the boot of the installed app, its own role ticked: let in, the same trips');
+  const out = await boot(['FIELD OFFICER'], WEB);
+  assert.equal(out.error, 'APP_ONLY'); assert.ok(out.trips <= b0.trips, 'a browser turned away at the boot costs no trip more than one let in');
+});
+
 test('speed: "amepigiwa leo" is read once per half-minute, not once per list', async () => {
   /* The second whole-table read on a hot path, and the one that gets WORSE as the day goes on:
      three hundred officers making fifty calls each is fifteen thousand rows of call_logs, and

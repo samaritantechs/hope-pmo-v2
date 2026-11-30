@@ -465,10 +465,12 @@ test('WHEN THE PROVIDER CANNOT ANSWER the person gets a "working hard, try later
 /* ---------------- who is asking: the doors ---------------- */
 test('THE DOOR: the portal by its access code through the same gate as every portal call, the phone by its handset through call-core\'s own resolution; no field of the body picks the model', async () => {
   const src = await readFile(new URL('../api/claudian.js', import.meta.url), 'utf8');
-  assert.match(src, /import \{ withApi, gatedUser \} from '\.\/_lib\/auth\.js';/, 'the portal door');
+  // The portal's own gate since 30 Nov 2026 is gatedUserVia (auth.js): identity, the open/closed switch, and where the request comes from (link-gate.js, Part 182).
+  assert.match(src, /import \{ withApi, gatedUserVia \} from '\.\/_lib\/auth\.js';/, 'the portal door');
+  assert.ok(!/\bgatedUser\(/.test(src), 'and not the gate that does not ask where the request comes from (that one is the upload\'s alone)');
   assert.match(src, /import \{ userByDevice, pseudoUser \} from '\.\/_lib\/call-core\.js';/, 'the phone door: a switched-off account stays switched off, in the one place that says so');
   assert.match(src, /e\.accountOff/); assert.match(src, /status = 401/); assert.match(src, /status = 403/);
-  assert.match(src, /subject = portalSubject\(await gatedUser\(body\.code\)\);/, 'a portal question is identified by the access code through the portal\'s own gate, and by nothing else');
+  assert.match(src, /subject = portalSubject\(await gatedUserVia\(body\.code, evidenceOf\(req\)\)\);/, 'a portal question is identified by the access code through the portal\'s own gate, and by nothing else');
   assert.match(src, /subject = callSubject\(cu, pseudoUser\(cu\), body\.device\);/, 'a phone question by the registered handset');
   assert.ok(!/body\.model|body\.system|body\.max_tokens|body\.temperature/.test(src), 'nothing of the body reaches the model');
   const core = (await readFile(new URL('../api/_lib/claudian.js', import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '');

@@ -350,7 +350,8 @@
 
   /* ---------------- the request ---------------- */
   function api(op, extra) {
-    var o = st.opts, body = { op: op, lang: lang() }, k;
+    // `via`: where this page runs ('app' inside the installed HOPE Calls app, 'web' in a browser), as the pages themselves say it (handbook Part 182).
+    var o = st.opts, body = { op: op, lang: lang(), via: (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web' }, k;
     if (typeof o.device === 'function') body.device = o.device(); else body.code = o.code();
     for (k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) body[k] = extra[k];
     var ctl = window.AbortController ? new AbortController() : null;

@@ -580,12 +580,15 @@ function srv(fn){
            -- a device id alone is never authority to leave the real book (see api/call.js).
            Both are ignored by the server unless the code really is an admin's, so a stray
            value here can at worst be dropped, never grant anything. */
-        body: JSON.stringify({ fn: fn, args: args, workspace: S.workspace, code: S.wsCode }),
+        body: JSON.stringify({ fn: fn, args: args, workspace: S.workspace, code: S.wsCode, via: hopeVia_() }),
         signal: ctl ? ctl.signal : undefined
       }).then(function(r){ clearTimeout(timer); return readJson_(r); })
         .then(function(x){
           if (x.status >= 200 && x.status < 300) res(x.body);
-          else rej((x.body && x.body.error) || ('HTTP ' + x.status));
+          else {
+            if (x.body && x.body.appOnly === true) appOnlyOut_();      // this browser was put out while it was open (handbook Part 182)
+            rej((x.body && x.body.error) || ('HTTP ' + x.status));
+          }
         })
         .catch(function(e){
           clearTimeout(timer);
@@ -639,6 +642,43 @@ function disbHtml_(r){
    In a plain browser none of this exists -- the page still works for dialing (tel: links) and logging
    follow-ups, it just can't read the call log, so it shows a small "install the app" banner instead. */
 function nativeBridge(){ return (window.HopeCalls && window.HopeCalls.getCalls) ? window.HopeCalls : null; }
+/* WHERE THIS PAGE IS RUNNING, said to the server with every request (handbook Part 182; api/_lib/link-gate.js): 'app' inside the installed HOPE Calls
+   app (its bridge is in the window, as in every build of the app), 'web' in a browser.
+
+     "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
+
+   The sign-in and the boot (this app's login) look at it, and so do a browser's lists and its ping (a browser that was already in is put out too:
+   appOnlyOut_): a role the admin picked in Settings works HOPE Calls in the installed app only, because a browser cannot read the phone's call log.
+   Inside the app it costs a request nothing (the server stops at this word) and it grants nothing. */
+function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
+/* THE SERVER TURNED THIS BROWSER AWAY AT LOGIN: the role signs in through the installed app only. Said in the server's own words above the sign-in box,
+   with the way to the app (the address every installed app asks for its updates: no code, no secret). The box stays, because somebody whose role is
+   not picked may still sign in on this browser. */
+var APP_ONLY_RE_ = /HOPE Calls app only/;
+function appOnlySay_(msg){
+  var box = $('#regErr');
+  if (!box) return;
+  box.innerHTML = '<div class="err">' + esc(String(msg || 'Cheo chako kinaingia kwa app ya HOPE Calls tu, si kwa kiungo cha wavuti. / Your role signs in through the installed HOPE Calls app only, not through the web link.')) + '</div>'
+    + '<a class="btn btn-ghost" id="apkGet" href="/" style="display:none;margin:8px 0">Pakua app ya HOPE Calls / Download the HOPE Calls app</a>';
+  fetch((window.HC_API_BASE || '') + '/api/app-version').then(function(r){ return r.json(); }).then(function(d){
+    var a = document.getElementById('apkGet'), u = (d && d.apkUrl) ? String(d.apkUrl) : '';
+    if (a && /^https:\/\//.test(u)) { a.href = u; a.style.display = ''; }
+  }).catch(function(){ /* no link is not a failure: the words already say what to do */ });
+}
+/* THE SERVER PUT THIS BROWSER OUT WHILE IT WAS OPEN: the admin ticked this role in Settings after it had come in.
+
+     "so even already logged in roles, if i add them at app only they'll get kicked out from web access"      -- the owner, 30 Nov 2026
+
+   An open tab never asks its login question (the boot) again, so the server refuses its next list or its next ping instead, and this is what the page
+   does with that refusal: the same road as a handset that is no longer signed in. What this browser remembers goes and the page starts over; its boot
+   is then told the same thing and shows the sign-in screen with the words. Never inside the installed app: the server does not ask it. */
+function appOnlyOut_(){
+  if (!S.entered) return;                 // at the sign-in itself the form shows the words (appOnlySay_)
+  S.entered = false;                      // FIRST: the reload fires pagehide -> saveUi_, which must not write this officer's place back
+  try { localStorage.removeItem(BOOT_LS_KEY); localStorage.removeItem(SUM_LS_KEY); localStorage.removeItem(UI_LS_KEY); localStorage.removeItem(CACHE_LS_KEY); } catch(e){}
+  try { claudianForget_(); } catch(e2){}  // the helper's conversation goes with the session
+  location.reload();
+}
 function deviceId(){
   var nb = nativeBridge();
   if (nb && nb.getDeviceId) { try { var id = nb.getDeviceId(); if (id) return id; } catch(e){} }
@@ -893,7 +933,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-11-30-e';
+var CALL_BUILD = '2026-11-30-f';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1062,6 +1102,8 @@ function boot(){
 
     $('#scrBoot').classList.add('hide');
     $('#scrRegister').classList.remove('hide');
+    // A role that uses the installed app only (handbook Part 182): this browser was turned away at login, and is told so in the server's words.
+    if (d && d.error === 'APP_ONLY') appOnlySay_(d.message);
     // Carried over from the launcher, where the officer already typed their team code. Typing
     // the same code twice in a row is exactly the sort of step that loses people.
     try {
@@ -1176,6 +1218,7 @@ $('#regBtn').onclick = function(){
     throw new Error('Registration did not complete. Try again.');
   }).catch(function(e){
     $('#regBtn').disabled = false; $('#regBtn').textContent = 'Endelea / Continue';
+    if (APP_ONLY_RE_.test(String(e))) { appOnlySay_(String(e)); return; }      // a role that signs in through the app only: the words, and the way to the app
     $('#regErr').innerHTML = '<div class="err">' + esc(String(e)) + '</div>';
   });
 };

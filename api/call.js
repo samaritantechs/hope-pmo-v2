@@ -3,6 +3,7 @@ import { withApi, authCodeResolved } from './_lib/auth.js';
 import { callApi } from './_lib/call-core.js';
 import { workspaceFor, HOPELOAN, hopeLoanNotReadyMessage } from './_lib/workspace.js';
 import { requestOrigin } from './_lib/lost-phone.js';
+import { evidenceOf } from './_lib/link-gate.js';
 
 // POST /api/call   { fn: 'api_callBoot' | 'api_callRegister' | ..., args: [...] }
 // One route for the whole HOPE Calls app (public/call.html) -- fn names match the old
@@ -42,7 +43,11 @@ export default withApi(async (req, res) => {
       db = ws.db;
     }
   }
-  /* WHERE THE REQUEST CAME FROM, FOR THE ONE FUNCTION THAT WRITES IT DOWN (a lost phone's code at HOPE Live's door: lost-phone.js). Handed over as
-     a function, so nothing is read off the request for anybody else: no header is looked at, and nothing is added to any call of any handset. */
-  return callApi(db, fn, args, undefined, { origin: () => requestOrigin(req) });
+  /* WHAT THE CALL DOOR IS HANDED OF THE REQUEST, AND NOTHING ELSE.
+     Where it says it comes from (link-gate.js): the page's word (`via`) and two headers, read off the request itself. No database read, on any
+     call. The sign-in, the boot and HOPE Live's door look at it, and so do a list and a ping, where the installed app stops at a string test and
+     only a browser's request goes on to ask (call-core.js linkGateHandset_).
+     And which network address it came from, for the ONE function that writes it down (a lost phone's code at HOPE Live's door: lost-phone.js):
+     handed over as a function, so that is worked out for nobody else. */
+  return callApi(db, fn, args, undefined, { ...evidenceOf(req), origin: () => requestOrigin(req) });
 });
