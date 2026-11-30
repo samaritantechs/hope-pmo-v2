@@ -15,6 +15,8 @@
      * the SECTION OF THE NORMAL DEFAULTER CARD (woCard_, called from openFollowup in the core page for a person who holds the tab): the seven boxes, the comment, the papers;
      * the rule, once more, for the card's live hint (woDirect_): the server answers it for every row of the list and for every save (api/_lib/writeoff.js: onDirectList);
        this copy only tells a person, while they tick, what the save will say, and test/writeoff-page.test.mjs holds the two equal over all 128 sets of ticks.
+     * (Part 176) the ADMIN'S CONFIRMATION: a card for what is confirmed and what it leaves out of the teams' totals, a board of the confirmed ones by team, and on the defaulter card the
+       Confirm and Take-back buttons for the admin only (the server decides who may: `canConfirm`). What leaves a total, and how, is the server's (api/_lib/adjustments.js).
    Nothing here decides who is a candidate or who is on the direct list for a row it drew from the server. Everything a person typed is drawn as TEXT. ES5 on purpose (the
    Android app's older web views read this file). */
 
@@ -25,6 +27,7 @@ var WO_SHOWS_ = {
   none:   { label: 'Hawajaangaliwa / Not looked at yet',                        keep: function(r){ return r.candidate && !r.marked; } },
   watch:  { label: 'Wamewekewa alama, bado / Marked, not yet on the direct list', keep: function(r){ return r.onFile && r.marked && !r.direct; } },
   direct: { label: 'Orodha ya moja kwa moja / Direct write-off list',           keep: function(r){ return r.onFile && r.direct; } },
+  conf:   { label: 'Zimethibitishwa / Confirmed write-offs',                       keep: function(r){ return r.confirmed; } },
   gone:   { label: 'Wameondoka kwenye faili / Left the file',                    keep: function(r){ return !r.onFile; } },
   all:    { label: 'Wote / All',                                                 keep: function(r){ return true; } }
 };
@@ -52,6 +55,7 @@ function woRow_(r){
   o.rs = (r.reasons || []).join(', ');
   o.reasonsText = woReasonsText_(r.reasons);
   o.directTxt = r.onFile && r.direct ? 'NDIO / YES' : '';
+  o.confirmedDay = r.confirmed_at ? String(r.confirmed_at).slice(0, 10) : '';
   o.stateTxt = !r.onFile ? 'Ameondoka kwenye faili / Left the file' : r.confirmed ? 'Imethibitishwa / Confirmed' : !r.candidate ? 'Chini ya miezi 18 / Under 18 months' : r.direct ? 'Moja kwa moja / Direct' : r.marked ? 'Imewekewa alama / Marked' : 'Haijaangaliwa / Not looked at';
   return o;
 }
@@ -82,6 +86,7 @@ VIEWS.writeoff = function(){
       + tile('none', money(cnt('none')), 'bado hakuna alama wala maoni / no tick or comment yet', cnt('none') ? 'warnc' : 'good')
       + tile('watch', money(cnt('watch')), 'deni / arrears TZS ' + money(arr('watch')) + ' · sababu hazitoshi / not enough reasons yet', cnt('watch') ? 'warnc' : '')
       + tile('direct', money(cnt('direct')), 'deni / arrears TZS ' + money(arr('direct')) + ' · kifo, ulemavu, au sababu 3+ / death, disability or 3+ reasons', cnt('direct') ? 'bad' : '')
+      + tile('conf', money(cnt('conf')), woConfSub_(d, cnt('conf')), d.leftOut && d.leftOut.on === false ? 'warnc' : '')
       + tile('gone', money(cnt('gone')), 'wana kesi, hawako kwenye faili la sasa / have a case, not on the current file', '')
       + tile('all', money(cnt('all')), 'wateja wote kwenye orodha / everyone on the list', '')
       + '</div>'
@@ -89,6 +94,7 @@ VIEWS.writeoff = function(){
       + 'Tap a card for its list below. Tap a customer to open their normal defaulter card: tick the reasons, write a comment and attach papers.<br>'
       + 'Faili la / From the file of <b>' + esc(d.date || '—') + '</b> · chronic kabla ya / before <b>' + esc(d.cutoff) + '</b> (miezi / months ' + esc(d.months) + ' kabla ya / before ' + esc(d.today) + ')</div>'
       + (d.on === false ? '<div class="note">⚠ ' + esc(d.note || '') + '</div>' : '')
+      + woLeftOutNote_(d.leftOut)
       + bar('<select data-filter="team"><option value="">Timu zote / All teams</option>'
         + teams.map(function(s){ return '<option' + (S.filters.team === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') + '</select>'
         + (d.canEdit ? '' : '<span class="chip mut">Kuangalia tu / View only</span>'));
@@ -98,7 +104,10 @@ VIEWS.writeoff = function(){
       col('arrears', 'Deni / Arrears', 'money'), col('balance', 'Salio / Balance', 'money'), col('ds', 'D.S'), col('dc', 'D.C'),
       col('rs', 'Sababu / Reasons'), col('ticks', 'Alama / Ticks', 'num'),
       { key: 'directTxt', label: 'Moja kwa moja / Direct', kind: 'chip', chip: function(){ return 'bad'; } },
-      col('files', 'Faili / Papers', 'num'), col('comment', 'Maoni / Comment'), col('marked_by', 'Aliyeweka / Marked by'), col('stateTxt', 'Hali / State')];
+      col('files', 'Faili / Papers', 'num'), col('comment', 'Maoni / Comment'), col('marked_by', 'Aliyeweka / Marked by'), col('stateTxt', 'Hali / State'),
+      col('confirmed_arrears', 'Deni alipothibitishwa / Owed when confirmed', 'money'), col('paidSince', 'Amelipa tangu / Paid since', 'money')];
+    /* Who confirmed and on which day are on the card and in the direct list report below (woDirectCols_), NOT here: this list is already wider than a laptop's screen
+       (it scrolls), and two more columns for a handful of rows would make every screen of it wider. */
     ONROW = woOpen_;
     S.fit = 'words';
     S.foot = WO_SHOWS_[show].label + ': ' + money(S.rows.length) + ' / ' + money(all.length) + ' · TZS ' + money(woSum_(S.rows.filter(function(r){ return r.onFile; }), 'arrears')) + ' · '
@@ -110,6 +119,23 @@ VIEWS.writeoff = function(){
 /** A row of the list opens the NORMAL defaulter card (openFollowup, in the core page): that card carries this tab's section for a person who holds the tab. */
 function woOpen_(r){ openFollowup(r); }
 
+/** The Confirmed card's small print: what the confirmed write-offs are taking out of the teams' totals right now (the server asked the very reader the dashboard asks), or, plainly, that nothing is yet. */
+function woConfSub_(d, n){
+  var lo = d && d.leftOut;
+  if (!n && !lo) return 'bado hakuna / none yet';
+  if (lo && lo.on === false) return '⚠ bado haijaondolewa kwenye jumla za timu: db/RUN-ME-095 / nothing left out of the totals yet: run db/RUN-ME-095';
+  if (lo) return 'TZS ' + money(lo.arrears) + ' (wateja ' + money(lo.customers) + ') yameondolewa kwenye jumla za timu / left out of the teams\' totals';
+  return 'wanasubiri kuhesabiwa / waiting to be counted';
+}
+function woLeftOutNote_(lo){
+  if (!lo) return '';
+  if (lo.on === false) return '<div class="note">⚠ ' + esc(lo.note || '') + '</div>';
+  var teams = (lo.teams || []).map(function(t){ return esc(t.team || '—') + ' TZS ' + money(t.arrears) + ' (' + money(t.customers) + ')'; }).join(' · ');
+  return '<div class="note">Imeondolewa kwenye jumla za timu / Left out of the teams\' totals (faili la / deck of <b>' + esc(lo.date || '—') + '</b>): <b>TZS ' + money(lo.arrears) + '</b>, wateja / customers <b>' + money(lo.customers) + '</b>'
+    + (teams ? '<br>' + teams : '') + '<br>Kiasi hicho hutolewa kwenye deni la mwanzo na la mwisho la timu kwa pamoja, hivyo urejeshaji hauathiriki: kinacholipwa na waliothibitishwa bado kinahesabiwa kama urejeshaji. '
+    + '/ It comes off the team\'s initial AND current arrears by the same amount, so recovery is not touched: what a confirmed customer pays still counts as recovery.</div>';
+}
+
 /* THE REPORT AND THE ANALYSIS, under the list: the direct write-off list as a board of its own (customers still owing whose case is on the direct list), then the analysis
    by reason and by team. Each has its Excel, JPG and CSV. They are worked out from the rows the list drew, so the two cannot disagree. */
 function woBoards_(all, d){
@@ -117,6 +143,7 @@ function woBoards_(all, d){
   var direct = onFile.filter(function(r){ return r.direct; });
   var html = '';
   html += woDirectBoard_(direct, d);
+  html += woConfirmedBoard_(all, d);
   html += woReasonBoard_(onFile, d);
   html += woTeamBoard_(onFile.filter(function(r){ return r.candidate || r.marked; }), d);
   return html;
@@ -124,7 +151,30 @@ function woBoards_(all, d){
 function woDirectCols_(){
   return [col('ref', 'REF'), col('full_name', 'Mteja / Customer'), col('team', 'Timu / Team'), col('contact', 'Simu / Phone'), col('chronic_date', 'Chronic', 'date'), col('months', 'Miezi / Months'),
     col('arrears', 'Deni / Arrears', 'money'), col('balance', 'Salio / Balance', 'money'), col('reasonsText', 'Sababu / Reasons'), col('comment', 'Maoni / Comment'),
-    col('files', 'Faili / Papers', 'num'), col('marked_by', 'Aliyeweka / Marked by'), col('marked_at', 'Tarehe / Marked on', 'date')];
+    col('files', 'Faili / Papers', 'num'), col('marked_by', 'Aliyeweka / Marked by'), col('marked_at', 'Tarehe / Marked on', 'date'),
+    col('stateTxt', 'Hali / State'), col('confirmed_arrears', 'Deni alipothibitishwa / Owed when confirmed', 'money'), col('confirmed_by', 'Alithibitisha / Confirmed by'), col('confirmedDay', 'Siku ya kuthibitisha / Confirmed on', 'date')];
+}
+/** THE CONFIRMED WRITE-OFFS BY TEAM: how many customers, what they owed when confirmed, what the latest deck says they owe now, and what they have paid since. The ones who have left the file are counted
+    apart and have no "owed now" and no "paid since": the deck cannot say whether they paid or were taken off. */
+function woConfirmedRows_(all){
+  var by = {}, order = [];
+  all.filter(function(r){ return r.confirmed; }).forEach(function(r){
+    var t = r.team || '—';
+    if (!by[t]){ by[t] = { team: t, customers: 0, left: 0, owedThen: 0, owedNow: 0, paid: 0 }; order.push(t); }
+    var b = by[t];
+    b.customers++; b.owedThen += Number(r.confirmed_arrears) || 0;
+    if (r.onFile){ b.owedNow += Number(r.arrears) || 0; b.paid += Number(r.paidSince) || 0; } else b.left++;
+  });
+  order.sort();
+  return order.map(function(t){ return by[t]; });
+}
+function woConfirmedBoard_(all, d){
+  var rows = woConfirmedRows_(all);
+  if (!rows.length) return '';
+  return board('woConfirmed', 'Zilizothibitishwa kufutwa / Confirmed write-offs', 'zimeondolewa kwenye jumla za timu / left out of the teams\' totals · wateja / customers ' + money(woSum_(rows, 'customers')),
+    rows, [col('team', 'Timu / Team'), col('customers', 'Wateja / Customers', 'num'), col('left', 'Wameondoka kwenye faili / Left the file', 'num'), col('owedThen', 'Deni walipothibitishwa / Owed when confirmed', 'money'),
+      col('owedNow', 'Deni sasa / Owed now', 'money'), col('paid', 'Wamelipa tangu / Paid since', 'money')],
+    sumRow(rows, ['customers', 'left', 'owedThen', 'owedNow', 'paid']));
 }
 function woDirectBoard_(direct, d){
   if (!direct.length) return '<div class="note">Hakuna mteja kwenye orodha ya kufuta moja kwa moja bado. / Nobody is on the direct write-off list yet.</div>';
@@ -208,6 +258,25 @@ function woSectionHtml_(d){
   var head = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">Kufuta deni / Write-off</b> ' + chips + '</div>'
     + '<div style="margin:4px 0 8px;'+WO_NOTE_+'">Chronic ' + esc(row.chronic_date || '—') + (row.months != null ? ' · miezi / months ' + esc(row.months) : '') + ' · deni / arrears TZS ' + money(row.arrears) + '</div>';
   if (d.on === false) return head + '<div class="note">⚠ ' + esc(d.note || '') + '</div>';
+  /* WHAT THE ADMIN CONFIRMED, in words, and the admin's two buttons (the server decides who may: `canConfirm`; a person who may not is told who does). */
+  var conf = '';
+  if (row.confirmed){
+    conf = '<div class="note" style="margin:6px 0"><b>Imethibitishwa / Confirmed</b> na / by ' + esc(row.confirmed_by || '—') + ' · ' + esc(String(row.confirmed_at || '').slice(0, 10))
+      + '<br>Deni alipothibitishwa / Owed when confirmed: TZS ' + money(row.confirmed_arrears)
+      + (row.leftFile ? '<br>Hayuko tena kwenye faili la sasa. / No longer on the current file.' : row.paidSince > 0 ? '<br>Amelipa tangu / Paid since: TZS ' + money(row.paidSince) : '')
+      + '<br>Deni lake limeondolewa kwenye jumla ya timu. / Their arrears are left out of the team\'s total.'
+      + (row.confirmed_note ? '<br>' + esc(row.confirmed_note) : '') + '</div>';
+  }
+  var ctl = '';
+  if (d.canConfirm){
+    if (row.confirmed) ctl = '<button class="btn ghost" type="button" id="woUnconfirm">Batilisha uthibitisho / Take the confirmation back</button>';
+    else if (row.direct && d.candidate && d.onFile && Number(row.arrears) > 0)
+      ctl = '<div class="fld"><label>Maelezo ya uthibitisho (hiari) / Confirmation note (optional)</label><textarea id="woConfNote" rows="2" maxlength="1000"></textarea></div>'
+        + '<button class="btn w" type="button" id="woConfirm">Thibitisha kufuta deni / Confirm write-off</button>'
+        + '<div style="margin-top:4px;' + WO_NOTE_ + '">Deni la TZS ' + money(row.arrears) + ' litaondolewa kwenye jumla ya timu; ticks na faili zitafungwa. / TZS ' + money(row.arrears) + ' leaves the team\'s total; the ticks and papers are locked.</div>';
+  } else if (!row.confirmed && row.direct){
+    ctl = '<div style="' + WO_NOTE_ + '">Msimamizi (admin) ndiye anayethibitisha kufuta deni. / The admin confirms a write-off.</div>';
+  }
   var boxes = (d.reasons || []).map(function(rs){
     return '<label class="wolbl" style="display:flex;gap:8px;align-items:center;margin:4px 0;font-size:13px">'
       + '<input type="checkbox" class="wocb" data-n="' + rs.n + '"' + (have.indexOf(rs.n) >= 0 ? ' checked' : '') + (edit ? '' : ' disabled') + '> '
@@ -215,10 +284,11 @@ function woSectionHtml_(d){
   }).join('');
   var files = woFilesHtml_(d.files, edit);
   var lim = d.limits || { files: 5, bytes: 600 * 1024 };
-  return head + boxes
+  return head + conf + boxes
     + '<div id="woHint" style="margin:6px 0;' + WO_NOTE_ + (woDirect_(have, d.rule) ? ';font-weight:700;color:var(--bad)' : '') + '">' + esc(woHintText_(have, d.rule)) + '</div>'
     + '<div class="fld"><label>Maoni ya kufuta deni / Write-off comment</label><textarea id="woComment" rows="3" maxlength="' + esc((d.limits && d.limits.comment) || 4000) + '"' + (edit ? '' : ' disabled') + '>' + esc(row.comment || '') + '</textarea></div>'
     + (edit ? '<button class="btn w" type="button" id="woSave">Hifadhi kufuta deni / Save write-off</button>' : '')
+    + (ctl ? '<div style="margin-top:8px">' + ctl + '</div>' : '')
     + '<div style="margin-top:10px"><b style="font-size:12.5px">Viambatisho / Papers</b><div id="woFiles">' + files + '</div>'
     + (edit ? '<div style="' + WO_NOTE_ + '">Hadi faili ' + esc(lim.files) + ', ' + Math.round(lim.bytes / 1024) + ' KB kila moja (picha hupunguzwa zenyewe) / up to ' + esc(lim.files) + ' files, ' + Math.round(lim.bytes / 1024)
       + ' KB each (photos are shrunk for you)</div><input type="file" id="woFile" accept="image/jpeg,image/png,application/pdf,image/*">' : '')
@@ -243,6 +313,9 @@ function woWire_(host, d){
   for (i = 0; i < boxes.length; i++) boxes[i].onchange = hint;
   var save = document.getElementById('woSave');
   if (save) save.onclick = function(){ woSave_(host, ref); };
+  var cf = document.getElementById('woConfirm'), uc = document.getElementById('woUnconfirm');
+  if (cf) cf.onclick = function(){ return woConfirm_(host, d); };
+  if (uc) uc.onclick = function(){ return woUnconfirm_(host, d); };
   var file = document.getElementById('woFile');
   if (file) file.onchange = function(){ if (file.files && file.files[0]) woAdd_(host, d, file.files[0]); file.value = ''; };
   var opens = host.querySelectorAll('[data-wo-open]'), drops = host.querySelectorAll('[data-wo-drop]');
@@ -260,6 +333,37 @@ function woSave_(host, ref){
     return out;
   }).catch(function(e){
     if (btn){ btn.disabled = false; btn.textContent = 'Hifadhi kufuta deni / Save write-off'; }
+    toast(String(e && e.message || e), true);
+  });
+}
+
+/** CONFIRM (the admin's): asks first, says what leaves the team's total, and draws the card again from what the server answers. */
+function woConfirm_(host, d){
+  var row = d.row || {}, note = document.getElementById('woConfNote'), btn = document.getElementById('woConfirm');
+  if (!confirm('Thibitisha kufuta deni la TZS ' + money(row.arrears) + '? Litaondolewa kwenye jumla ya timu. / Confirm this write-off? TZS ' + money(row.arrears) + ' will be left out of the team\'s total.')) return Promise.resolve();
+  if (btn) btn.disabled = true;
+  return srv('writeoffConfirm', { ref: d.ref, note: note ? note.value : '' }).then(function(out){
+    toast('Imethibitishwa. / Confirmed.');
+    woDraw_(host, out);
+    if (typeof S !== 'undefined' && S.view === 'writeoff') render();
+    return out;
+  }).catch(function(e){
+    if (btn) btn.disabled = false;
+    toast(String(e && e.message || e), true);
+  });
+}
+/** TAKE A CONFIRMATION BACK (the admin's): the customer's arrears count in the team's total again, and the case can be ticked again. */
+function woUnconfirm_(host, d){
+  var btn = document.getElementById('woUnconfirm');
+  if (!confirm('Batilisha uthibitisho? Deni litarudi kwenye jumla ya timu. / Take the confirmation back? The arrears count in the team\'s total again.')) return Promise.resolve();
+  if (btn) btn.disabled = true;
+  return srv('writeoffUnconfirm', { ref: d.ref }).then(function(out){
+    toast('Uthibitisho umebatilishwa. / Confirmation taken back.');
+    woDraw_(host, out);
+    if (typeof S !== 'undefined' && S.view === 'writeoff') render();
+    return out;
+  }).catch(function(e){
+    if (btn) btn.disabled = false;
     toast(String(e && e.message || e), true);
   });
 }

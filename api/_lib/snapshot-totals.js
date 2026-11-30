@@ -1147,6 +1147,18 @@ export function standingWithAdj(perTeam, adj) {
     if (!e || e.currentDeck !== String(c.date).slice(0, 10)) continue;
     touch(c.team, x => { x.current += c.amount; x.recovered = x.initial - x.current; });
   }
+  /* THE CONFIRMED WRITE-OFFS, LEFT OUT OF BOTH TOTALS BY THE SAME AMOUNT -- what they owe on the team's
+     current deck (its date is `currentDeck`), so recovery, initial less current, is exactly what it was
+     and the stock (the team's arrears and customers) reads without them. adjustments.js has the why. */
+  if (typeof adj.woOf === 'function') {
+    for (const e of out.values()) {
+      const w = e.currentDeck ? adj.woOf(e.team, e.currentDeck) : null;
+      if (!w) continue;
+      e.initial -= w.amount; e.current -= w.amount;
+      e.initialCustomers -= w.n; e.currentCustomers -= w.n;
+      e.writtenOff = w.amount; e.writtenOffN = w.n;
+    }
+  }
   return out;
 }
 /** Sum over a standing's teams. */

@@ -420,7 +420,7 @@ async function expected(db, user, { type = 'today', date }, nowMs) {
   const adjTarget = type === 'initial' ? 'expected-initial'
     : type === 'today' ? 'expected-current' : null;
   const adj = (adjTarget && snap.date)
-    ? await adjReceived_(db, user, { from: snap.date, to: snap.date }) : null;
+    ? await adjReceived_(db, user, { from: snap.date, to: snap.date, leftOut: false }) : null;   // a collection list: nothing is left out of an arrears total here
   const adjAmt = (adj && adjTarget) ? adj.onDay(adjTarget, snap.date) : 0;
   const collected = deckCollected + adjAmt;
   const deckUncollected = uncollectedOf(rows);
@@ -6250,7 +6250,9 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
        the lower band on the month record, and the month no longer added up to its weeks. The
        window now starts at whichever is earlier, the range's first day or that Monday, so
        the bonus's previous-week read is still covered on the week screen. */
-    adjReceived_(db, user, { from: prevMon < mon ? prevMon : mon, to: sun }),
+    /* The commission board is paid on what was RECOVERED and on the Expected books' own uncollected: the confirmed write-offs come off the arrears stock, never off recovery
+       (adjustments.js), so nothing here would change and the cells are not asked for: pay is untouched by construction, and a read is saved. */
+    adjReceived_(db, user, { from: prevMon < mon ? prevMon : mon, to: sun, leftOut: false }),
   ]);
   /* LAST WEEK'S INITIAL SHEETS, for the early scheme's bonus -- "whoever leads, having beaten
      the percentage they got the previous week" -- read only when the early scheme is paid on
@@ -8597,6 +8599,10 @@ async function writeoffSave(db, user, a, nowMs) { const M = await import('./writ
 async function writeoffFileAdd(db, user, a, nowMs) { const M = await import('./writeoff.js'); return M.writeoffFileAdd(db, user, a || {}, nowMs); }
 async function writeoffFile(db, user, a) { const M = await import('./writeoff.js'); return M.writeoffFile(db, user, a || {}); }
 async function writeoffFileRemove(db, user, a) { const M = await import('./writeoff.js'); return M.writeoffFileRemove(db, user, a || {}); }
+/* CONFIRMING A WRITE-OFF IS THE ADMIN'S, AND ONLY THE ADMIN'S (the tab `settings`, the way the Settings screen is gated; a view-only code is stopped before it by AUDITED):
+   what a person ticks is a proposal; this is what takes the customer's arrears out of the team's total (adjustments.js, db/RUN-ME-095). */
+async function writeoffConfirm(db, user, a, nowMs) { requireAdmin(user); const M = await import('./writeoff.js'); return M.writeoffConfirm(db, user, a || {}, nowMs); }
+async function writeoffUnconfirm(db, user, a, nowMs) { requireAdmin(user); const M = await import('./writeoff.js'); return M.writeoffUnconfirm(db, user, a || {}, nowMs); }
 /* THE REPORT FOR CLAUDE, AND THE CLEAR (handbook Part 162) -- "I need to always export a report you may need at that window of Hope Ai, then clear all
    existing history so that i may always deliver you with what went on (so that you tell me any concerns) and keep the db fresh" (the owner, 25 Nov 2026).
    The export is a read like the list, gated on the tab; the clear deletes, so it is the admin's alone, audited (AUDITED: and so refused to a view-only
@@ -11336,7 +11342,7 @@ const FN = {
   staffRoster, saveStaffTeams,
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
-  writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove,
+  writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -11793,6 +11799,7 @@ const FN_TAB = {
   claudianChats: ['hopeai'], claudianThread: ['hopeai'], claudianChatsExport: ['hopeai'], claudianChatsClear: ['hopeai'],
   // The Write-off tab (writeoff.js): the defaulters whose chronic date is more than 18 months old, the reasons ticked on each, a comment and papers. Granted like the audit log: admin from the start, a role when ticked.
   writeoffList: ['writeoff'], writeoffCase: ['writeoff'], writeoffSave: ['writeoff'], writeoffFileAdd: ['writeoff'], writeoffFile: ['writeoff'], writeoffFileRemove: ['writeoff'],
+  writeoffConfirm: ['settings'], writeoffUnconfirm: ['settings'],            // the admin's own: Settings is what makes somebody the admin (requireAdmin)
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the
@@ -12519,7 +12526,8 @@ async function monthReportCompute_(db, user, asOf, realNowMs) {
     /* ILIYONASIA over this month -- laid over the ledger on READ, never baked into it; see
        ledgerWalk_. This report and the dashboard's Orodha read the same ledger through the
        same walk, so a month's Col % is one figure in both places or it is a bug. */
-    adjReceived_(db, user, { from: monthStart, to: today }),
+    /* The month report shows collection and RECOVERED, which the confirmed write-offs never move (they come off the arrears stock, not off recovery: adjustments.js), so the cells are not asked for. */
+    adjReceived_(db, user, { from: monthStart, to: today, leftOut: false }),
   ]);
   /* RECOVERY UNDER THE ONE RULE: every day from the 1st through today, so each week's own
      figure (and the month's own) can be summed from its own days -- see sumRangeStand_'s own
@@ -12893,8 +12901,16 @@ const deckFiledOn_ = (rows, d, wd) => rows.some(r => String(r.snapshot_date) ===
 function standingRows_(perTeam, side) {
   return [...(perTeam ? perTeam.values() : [])].map(e => ({ team: e.team,
     arrears_amt: side === 'initial' ? e.initial : e.current,
-    customers: side === 'initial' ? e.initialCustomers : e.currentCustomers }));
+    customers: side === 'initial' ? e.initialCustomers : e.currentCustomers,
+    // what the confirmed write-offs took off this team's two figures (standingWithAdj), carried so a card can say so
+    wo_amt: e.writtenOff || 0, wo_n: e.writtenOffN || 0 }));
 }
+/** What the confirmed write-offs took off a set of arrears rows (a standing's or withAdjDef_'s), or null when nothing was left out. */
+const woLeftOf_ = rows => {
+  let arrears = 0, customers = 0;
+  for (const r of rows || []) { arrears += num(r.wo_amt); customers += num(r.wo_n); }
+  return arrears || customers ? { arrears, customers } : null;
+};
 const recoveryRuleOf_ = (st, db) => (st ? { recoveryRule: 'latest', recoveryNote: null } : { recoveryRule: 'pairing', recoveryNote: recoveryRuleNote(db) });
 
 /* A TEAM PICK ON TOP OF THE SCOPE -- NARROWER, NEVER WIDER.
@@ -13421,7 +13437,9 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
        it costs no wall time, it is bounded to the widest stretch this screen draws (the month
        for the Orodha's M. columns, last Monday for the strip's arrows), and where the table
        does not exist it answers null and every figure below is exactly what it is today. */
-    adjReceived_(db, user, { from: monthStart0 < prevMon ? monthStart0 : prevMon, to: sun }),
+    /* The write-offs' cells are asked for THIS WEEK's decks only, the days whose arrears stock this screen draws (last week's are read for recovery alone, which they never move), so this read
+       and the shared dashboard's (dashboard-core.js) are one read of the database, not two. */
+    adjReceived_(db, user, { from: monthStart0 < prevMon ? monthStart0 : prevMon, to: sun, woFrom: mon, nowMs }),
     /* LEGAL RECOVERY, THE CARD ON TOP -- "the single card on top too". The scoped notice
        register and the week's payments recorded against notices (after the fold), the same
        reading the deck's legal slide and the officer boards make (legalFold_). Three trips on
@@ -14328,6 +14346,8 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
       recovered: teams.reduce((s, t) => s + t.recovered, 0),
       defaulters: tCustomers(curToday),
       defaultersInitial: tCustomers(iniToday),
+      /* AND WHAT THE CONFIRMED WRITE-OFFS TOOK OFF the two cards above (Part 176), said where the figures are: only when something was left out. */
+      ...(woLeftOf_(curToday) ? { writtenOff: woLeftOf_(curToday) } : {}),
       cleared: stand ? standingSum(standNow).cleared : Math.max(0, tCustomers(iniToday) - tCustomers(curToday)),
       salesWeek: teams.reduce((s, t) => s + t.sales, 0),
       salesLoans: myLoans.filter(l => SALES_STAGES.includes(l.stage) && String(l.approved_date || '').slice(0, 10) >= mon && String(l.approved_date || '').slice(0, 10) <= sun).length,
@@ -14458,7 +14478,7 @@ async function expectedDay(db, user, { weekday, type = 'today', weekOf }, nowMs)
     : type === 'today' ? 'expected-current' : null;
   const [teamBranch, adj] = await Promise.all([
     branchByTeam(db, nowMs),
-    adjTarget && snap.date ? adjReceived_(db, user, { from: snap.date, to: snap.date }) : null,
+    adjTarget && snap.date ? adjReceived_(db, user, { from: snap.date, to: snap.date, leftOut: false }) : null,   // the Expected sheet is a collection list: no arrears total here
   ]);
   const rows = scoped(user, snap.rows).map(r => ({ ...r, collected: collectedOf(r), branch: teamBranch.get(K(r.team)) || null }));
   const exp = rows.reduce((s, r) => s + num(r.payment_expected), 0);

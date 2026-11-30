@@ -51,7 +51,7 @@ function makeDom(win) {
     get innerHTML() { return this._html; },
     set innerHTML(v) {
       this._html = String(v);
-      for (const id of ['woHint', 'woSave', 'woComment', 'woFile', 'woFiles']) { if (new RegExp('id="' + id + '"').test(this._html)) { const c = /id="woComment"[^>]*>([^<]*)</.exec(this._html); mk(id, id === 'woComment' ? { value: c ? c[1] : '' } : {}); } else delete els[id]; }
+      for (const id of ['woHint', 'woSave', 'woComment', 'woFile', 'woFiles', 'woConfirm', 'woConfNote', 'woUnconfirm']) { if (new RegExp('id="' + id + '"').test(this._html)) { const c = /id="woComment"[^>]*>([^<]*)</.exec(this._html); mk(id, id === 'woComment' ? { value: c ? c[1] : '' } : {}); } else delete els[id]; }
     },
     querySelectorAll(sel) {
       if (sel === 'input.wocb') return [...this._html.matchAll(/<input type="checkbox" class="wocb" data-n="(\d)"( checked)?( disabled)?>/g)].map(m => ({ checked: !!m[2], disabled: !!m[3], attrs: { 'data-n': m[1] }, getAttribute(k) { return this.attrs[k]; } }));
@@ -123,14 +123,14 @@ test('THE CARD\'S LIVE HINT RUNS THE SERVER\'S RULE: over all 128 sets of ticks 
   assert.match(win.woHintText_([2], RULE), /direct write-off list/);
 });
 
-test('OPENING THE TAB ASKS THE SERVER ONCE; the six cards count the list, the rows are the over-18-months customers, oldest first, and the direct card adds up what is still owed', async () => {
+test('OPENING THE TAB ASKS THE SERVER ONCE; the seven cards count the list, the rows are the over-18-months customers, oldest first, and the direct card adds up what is still owed', async () => {
   const { win, calls } = load({ writeoffList: LIST() });
   await win.VIEWS.writeoff();
   deq(calls, [['writeoffList', {}]]);
   const k = kpis(win.HEAD);
   deq(k.map(x => x[0]), ['Zaidi ya miezi 18 / Over 18 months', 'Hawajaangaliwa / Not looked at yet', 'Wamewekewa alama, bado / Marked, not yet on the direct list', 'Orodha ya moja kwa moja / Direct write-off list',
-    'Wameondoka kwenye faili / Left the file', 'Wote / All']);
-  deq(k.map(x => x[1]), ['5', '1', '2', '3', '1', '7'], 'candidates 1001-1005, never looked at 1001, marked-not-direct 1002 and 1006, direct 1003 1004 1005, gone 9999, all seven');
+    'Zimethibitishwa / Confirmed write-offs', 'Wameondoka kwenye faili / Left the file', 'Wote / All']);
+  deq(k.map(x => x[1]), ['5', '1', '2', '3', '1', '1', '7'], 'candidates 1001-1005, never looked at 1001, marked-not-direct 1002 and 1006, direct 1003 1004 1005, confirmed 1005, gone 9999, all seven');
   assert.match(k[0][2], /arrears TZS 152,000 .* before 2025-05-29/, 'the five candidates still owe 90,000 + 20,000 + 30,000 + 5,000 + 7,000');
   assert.match(k[3][2], /arrears TZS 42,000/, 'the direct list still owes 30,000 + 5,000 + 7,000 (the one who left the file owes nothing now)');
   assert.ok(/data-arg="show" data-val="direct"/.test(win.HEAD) && /data-val="cand"/.test(win.HEAD), 'a tap on a card is the bar\'s own filter');
@@ -142,7 +142,7 @@ test('OPENING THE TAB ASKS THE SERVER ONCE; the six cards count the list, the ro
   const kind = k => win.S.cols.find(c => c.key === k).kind;
   assert.deepEqual(['months', 'dc', 'ds'].map(kind), ['text', 'text', 'text'], 'months and installments are not summed on the list\'s total row');
   assert.deepEqual(['arrears', 'balance', 'ticks', 'files'].map(kind), ['money', 'money', 'num', 'num'], 'what is worth a total has one');
-  deq(win.S.cols.map(c => c.key), ['ref', 'full_name', 'team', 'chronic_date', 'months', 'arrears', 'balance', 'ds', 'dc', 'rs', 'ticks', 'directTxt', 'files', 'comment', 'marked_by', 'stateTxt']);
+  deq(win.S.cols.map(c => c.key), ['ref', 'full_name', 'team', 'chronic_date', 'months', 'arrears', 'balance', 'ds', 'dc', 'rs', 'ticks', 'directTxt', 'files', 'comment', 'marked_by', 'stateTxt', 'confirmed_arrears', 'paidSince']);
   assert.match(win.HEAD, /<option>KONGOWE<\/option><option>MBAGALA<\/option>/, 'the team picks are the teams of the list');
   assert.match(win.S.foot, /1 Kifo \/ Death .* 7 Hajulikani alipo \/ Disappeared/, 'the footer names the seven reasons');
 });
@@ -186,11 +186,11 @@ test('THE ROWS CARRY THE WORDS THE TABLE AND ITS EXPORTS PRINT, and the server\'
 test('THE REPORT AND THE ANALYSIS: the direct list is a board of its own (only customers still owing), by reason counts distinct customers, by team adds the teams', async () => {
   const { win } = load({ writeoffList: LIST() });
   await win.VIEWS.writeoff();
-  assert.match(win.S.tail, /\[board woDirect\]\[board woReason\]\[board woTeam\]/, 'the report, then the analysis by reason, then by team');
+  assert.match(win.S.tail, /\[board woDirect\]\[board woConfirmed\]\[board woReason\]\[board woTeam\]/, 'the report, the confirmed write-offs, then the analysis by reason, then by team');
   const d = win.__boards.woDirect;
   deq(d.rows.map(r => r.ref), ['1003', '1004', '1005'], 'the direct list: death, three reasons and a confirmed disability; the one who left the file is not on it');
   assert.equal(d.title, 'Ripoti ya kufuta madeni moja kwa moja / Direct write-off list report');
-  deq(d.cols, ['ref', 'full_name', 'team', 'contact', 'chronic_date', 'months', 'arrears', 'balance', 'reasonsText', 'comment', 'files', 'marked_by', 'marked_at']);
+  deq(d.cols, ['ref', 'full_name', 'team', 'contact', 'chronic_date', 'months', 'arrears', 'balance', 'reasonsText', 'comment', 'files', 'marked_by', 'marked_at', 'stateTxt', 'confirmed_arrears', 'confirmed_by', 'confirmedDay']);
   deq(d.total, { arrears: 42000, balance: 150000, files: 2 });
   const r = win.__boards.woReason;
   deq(r.rows.map(x => [x.customers, x.direct]), [[1, 1], [1, 1], [2, 1], [1, 0], [1, 1], [0, 0], [1, 1]], 'customers and direct customers for each reason: 1 death (1003), 2 disability (1005), 3 notice (1002 1004), 4 broker (1002), 5 court (1004), 6 bankruptcy (nobody), 7 disappeared (1004)');
@@ -410,4 +410,149 @@ test('THE CORE PAGE: the tab is in the nav, mapped to its module, its three read
   assert.ok(fu.indexOf("allowed('writeoff')") > fu.indexOf("srv('comments'"), 'after the card\'s own reads were started');
   const bld = /var BUILD = '([^']+)'/.exec(APP)[1];
   assert.ok(/^2026-11-29-[e-z]$/.test(bld) || bld > '2026-11-29-e', 'BUILD moved with the module: ' + bld);
+});
+
+
+/* ======================================================================================================================================================================
+   PART 2 (handbook Part 176): THE ADMIN'S CONFIRMATION ON THE PAGE -- the Confirmed card and what it says is being left out, the board of the confirmed by team, the card's section
+   with the admin's two buttons, and the words on the dashboard's cards. */
+const DIRECT = (over = {}) => row('1004', { marked: true, reasons: [1], ticks: 1, direct: true, arrears: 1000000, ...over });
+const CONFIRMED = (over = {}) => DIRECT({ confirmed: true, confirmed_at: '2026-11-27T08:00:00.000Z', confirmed_by: 'THE ADMIN', confirmed_arrears: 1000000, confirmed_note: 'Bodi <b>imeidhinisha</b>', paidSince: 0, leftFile: false, ...over });
+const LEFT_OUT = { on: true, date: '2026-11-27', arrears: 1400000, customers: 2, teams: [{ team: 'KONGOWE', arrears: 1000000, customers: 1 }, { team: 'MBAGALA', arrears: 400000, customers: 1 }] };
+const CLICK = (els, id) => els[id].onclick();
+
+test('THE ADMIN SEES THE CONFIRM BUTTON ON A DIRECT-LIST CUSTOMER WHO OWES AND IS OVER THE LINE; nobody else does, and the card says who confirms', () => {
+  const { win } = load();
+  const admin = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: DIRECT() }));
+  assert.match(admin, /id="woConfirm"/); assert.match(admin, /id="woConfNote"/);
+  assert.match(admin, /Thibitisha kufuta deni \/ Confirm write-off/);
+  assert.match(admin, /TZS 1,000,000 litaondolewa kwenye jumla ya timu; [\s\S]*leaves the team's total/);
+  const holder = win.woSectionHtml_(CASE({ canConfirm: false, case: true, row: DIRECT() }));
+  assert.ok(!/id="woConfirm"/.test(holder) && !/id="woUnconfirm"/.test(holder), 'a holder of the tab alone has no button');
+  assert.match(holder, /Msimamizi \(admin\) ndiye anayethibitisha .* The admin confirms/, 'and is told who does');
+  const notDirect = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: row('1004', { marked: true, reasons: [3], ticks: 1, direct: false }) }));
+  assert.ok(!/id="woConfirm"/.test(notDirect) && !/The admin confirms/.test(notDirect), 'a case that is not on the direct list is not offered');
+  const gone = win.woSectionHtml_(CASE({ canConfirm: true, case: true, onFile: false, row: DIRECT({ onFile: false }) }));
+  assert.ok(!/id="woConfirm"/.test(gone), 'a customer who left the file has nothing to leave out');
+  const none = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: DIRECT({ arrears: 0 }) }));
+  assert.ok(!/id="woConfirm"/.test(none), 'a customer who owes nothing has nothing to leave out');
+  const under = win.woSectionHtml_(CASE({ canConfirm: true, case: true, candidate: false, row: DIRECT({ candidate: false }) }));
+  assert.ok(!/id="woConfirm"/.test(under), 'a customer who is no longer over the line is not offered');
+});
+
+test('A CONFIRMED CARD SAYS WHO, WHEN AND WHAT IS LEFT OUT, shows what has been paid since, locks the boxes, and gives the admin the way back; the note is text', () => {
+  const { win } = load();
+  const html = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED({ paidSince: 400000 }) }));
+  assert.match(html, /IMETHIBITISHWA \/ CONFIRMED/); assert.match(html, /na \/ by THE ADMIN · 2026-11-27/);
+  assert.match(html, /Owed when confirmed: TZS 1,000,000/); assert.match(html, /Paid since: TZS 400,000/);
+  assert.match(html, /left out of the team's total/);
+  assert.ok(html.includes('Bodi &lt;b&gt;imeidhinisha&lt;/b&gt;') && !html.includes('<b>imeidhinisha</b>'), 'the note is drawn as text');
+  assert.match(html, /id="woUnconfirm"/); assert.ok(!/id="woConfirm"/.test(html) && !/id="woSave"/.test(html));
+  assert.ok((html.match(/ disabled/g) || []).length >= 8, 'the ticks, the comment and the papers are locked');
+  const holder = win.woSectionHtml_(CASE({ canConfirm: false, case: true, row: CONFIRMED() }));
+  assert.match(holder, /Imethibitishwa/); assert.ok(!/id="woUnconfirm"/.test(holder), 'a holder of the tab sees it, and cannot take it back');
+  const left = win.woSectionHtml_(CASE({ canConfirm: true, case: true, onFile: false, row: CONFIRMED({ onFile: false, leftFile: true, paidSince: null }) }));
+  assert.match(left, /No longer on the current file/); assert.ok(!/Paid since/.test(left), 'no payment is made up for a customer who left the file');
+  const zero = win.woSectionHtml_(CASE({ canConfirm: true, case: true, row: CONFIRMED({ paidSince: 0 }) }));
+  assert.ok(!/Paid since/.test(zero), 'nothing paid, nothing said');
+});
+
+test('THE CONFIRM BUTTON ASKS FIRST, SENDS THE REF AND THE NOTE, DRAWS THE CARD AGAIN FROM THE ANSWER AND LETS THE LIST FOLLOW; a refusal is said and the button comes back', async () => {
+  const out = CASE({ canConfirm: true, case: true, row: CONFIRMED() });
+  const { win, calls, toasts, confirms, renders, els, host } = load({ writeoffConfirm: out });
+  win.woDraw_(host, CASE({ canConfirm: true, case: true, row: DIRECT() }));
+  els.woConfNote.value = 'Bodi imeidhinisha 27/11';
+  win.__confirm = false;
+  await CLICK(els, 'woConfirm');
+  assert.equal(calls.length, 0, 'a no to the question sends nothing'); assert.match(confirms[0], /Thibitisha kufuta deni la TZS 1,000,000\? .* Confirm this write-off\? TZS 1,000,000 will be left out/);
+  win.__confirm = true;
+  await CLICK(els, 'woConfirm');
+  deq(calls, [['writeoffConfirm', { ref: '1004', note: 'Bodi imeidhinisha 27/11' }]]);
+  assert.match(toasts[0][0], /Imethibitishwa/);
+  assert.match(host.innerHTML, /id="woUnconfirm"/, 'the card is drawn again from the answer');
+  assert.equal(renders.length, 1, 'and the list behind it follows');
+  // a refusal: said, and the button is back
+  const bad = load({ writeoffConfirm: Object.assign(new Error('Mteja huyu hana kesi'), { status: 400 }) });
+  bad.win.woDraw_(bad.host, CASE({ canConfirm: true, case: true, row: DIRECT() }));
+  await CLICK(bad.els, 'woConfirm');
+  assert.deepEqual(bad.toasts[bad.toasts.length - 1], ['Mteja huyu hana kesi', true]);
+  assert.equal(bad.els.woConfirm.disabled, false, 'the button is back, so it can be tried again');
+});
+
+test('TAKING A CONFIRMATION BACK ASKS FIRST, SENDS THE REF, AND DRAWS THE UNLOCKED CARD', async () => {
+  const back = CASE({ canConfirm: true, case: true, row: DIRECT() });
+  const { win, calls, toasts, confirms, renders, els, host } = load({ writeoffUnconfirm: back });
+  win.woDraw_(host, CASE({ canConfirm: true, case: true, row: CONFIRMED() }));
+  win.__confirm = false;
+  await CLICK(els, 'woUnconfirm');
+  assert.equal(calls.length, 0); assert.match(confirms[0], /Batilisha uthibitisho\? .* Take the confirmation back\?/);
+  win.__confirm = true;
+  await CLICK(els, 'woUnconfirm');
+  deq(calls, [['writeoffUnconfirm', { ref: '1004' }]]);
+  assert.match(toasts[0][0], /umebatilishwa|taken back/);
+  assert.match(host.innerHTML, /id="woConfirm"/); assert.match(host.innerHTML, /id="woSave"/, 'the ticks can be changed again');
+  assert.equal(renders.length, 1);
+});
+
+test('THE TAB: a Confirmed card with what is being left out, a note naming the teams, a board of the confirmed by team, and the columns for what was owed and what has been paid since', async () => {
+  const list = LIST();
+  list.rows = [DIRECT({ ref: '2001', arrears: 600000 }), ...list.rows.slice(0, 2),
+    row('3001', { team: 'KONGOWE', arrears: 600000, marked: true, reasons: [1], ticks: 1, direct: true, confirmed: true, confirmed_at: '2026-11-27T08:00:00Z', confirmed_arrears: 1000000, paidSince: 400000, confirmed_by: 'THE ADMIN' }),
+    row('3002', { team: 'MBAGALA', arrears: 400000, marked: true, reasons: [2], ticks: 1, direct: true, confirmed: true, confirmed_at: '2026-11-27T08:00:00Z', confirmed_arrears: 400000, paidSince: 0, confirmed_by: 'THE ADMIN' }),
+    row('3003', { team: 'MBAGALA', arrears: 250000, candidate: false, onFile: false, marked: true, reasons: [1], ticks: 1, direct: true, confirmed: true, confirmed_at: '2026-11-20T08:00:00Z', confirmed_arrears: 250000, paidSince: null, leftFile: true })];
+  list.leftOut = LEFT_OUT;
+  const { win } = load({ writeoffList: list });
+  await win.VIEWS.writeoff();
+  const k = kpis(win.HEAD);
+  const conf = k.find(x => x[0] === 'Zimethibitishwa / Confirmed write-offs');
+  assert.equal(conf[1], '3'); assert.match(conf[2], /TZS 1,400,000 \(wateja 2\) yameondolewa kwenye jumla za timu \/ left out of the teams' totals/);
+  assert.ok(/data-val="conf"/.test(win.HEAD), 'a tap on the card is the list\'s filter');
+  assert.match(win.HEAD, /Imeondolewa kwenye jumla za timu \/ Left out of the teams' totals \(faili la \/ deck of <b>2026-11-27<\/b>\): <b>TZS 1,400,000<\/b>, wateja \/ customers <b>2<\/b>/);
+  assert.match(win.HEAD, /KONGOWE TZS 1,000,000 \(1\) · MBAGALA TZS 400,000 \(1\)/);
+  assert.match(win.HEAD, /urejeshaji hauathiriki[\s\S]*recovery is not touched/, 'and says the recovery is not touched');
+  const b = win.__boards.woConfirmed;
+  deq(b.rows, [{ team: 'KONGOWE', customers: 1, left: 0, owedThen: 1000000, owedNow: 600000, paid: 400000 }, { team: 'MBAGALA', customers: 2, left: 1, owedThen: 650000, owedNow: 400000, paid: 0 }]);
+  deq(b.total, { customers: 3, left: 1, owedThen: 1650000, owedNow: 1000000, paid: 400000 });
+  assert.match(win.S.tail, /\[board woDirect\]\[board woConfirmed\]\[board woReason\]\[board woTeam\]/);
+  const cols = win.S.cols.map(c => c.key);
+  for (const key of ['stateTxt', 'confirmed_arrears', 'paidSince']) assert.ok(cols.includes(key), key);
+  assert.equal(win.S.cols.find(c => c.key === 'confirmed_arrears').kind, 'money');
+  assert.ok(!cols.includes('confirmed_by') && !cols.includes('confirmedDay'), 'who and when are on the card and in the direct list report, not in this already wide list');
+  win.S.args.show = 'conf';
+  await win.VIEWS.writeoff();
+  deq(win.S.rows.map(r => r.ref), ['3001', '3002', '3003'].sort((x, y) => 0) && win.S.rows.map(r => r.ref), 'the filter keeps the confirmed');
+  assert.ok(win.S.rows.every(r => r.confirmed) && win.S.rows.length === 3);
+  assert.equal(win.S.rows.find(r => r.ref === '3001').confirmedDay, '2026-11-27');
+});
+
+test('WITHOUT RUN-ME-095 THE TAB SAYS SO IN RED, naming the file, and with nothing confirmed it says nothing at all', async () => {
+  const off = LIST(); off.leftOut = { on: false, file: 'db/RUN-ME-095', note: 'Uthibitisho umehifadhiwa, lakini ... db/RUN-ME-095-write-off-left-out-of-totals.sql ...' };
+  off.rows[4] = { ...off.rows[4], confirmed: true };
+  const a = load({ writeoffList: off });
+  await a.win.VIEWS.writeoff();
+  assert.match(a.win.HEAD, /<div class="note">⚠ Uthibitisho umehifadhiwa[\s\S]*db\/RUN-ME-095-write-off-left-out-of-totals\.sql/);
+  const tile = kpis(a.win.HEAD).find(x => x[0] === 'Zimethibitishwa / Confirmed write-offs');
+  assert.match(tile[2], /⚠ bado haijaondolewa .* nothing left out of the totals yet: run db\/RUN-ME-095/); assert.equal(tile[3], 'warnc');
+  const quiet = LIST(); quiet.leftOut = null;
+  quiet.rows = quiet.rows.map(r => ({ ...r, confirmed: false, confirmed_at: null }));
+  const b = load({ writeoffList: quiet });
+  await b.win.VIEWS.writeoff();
+  assert.ok(!/Imeondolewa kwenye jumla za timu/.test(b.win.HEAD) && !/RUN-ME-095/.test(b.win.HEAD));
+  assert.match(kpis(b.win.HEAD).find(x => x[0] === 'Zimethibitishwa / Confirmed write-offs')[2], /bado hakuna \/ none yet/);
+  assert.ok(!b.win.S.tail.includes('woConfirmed'), 'no board when nothing is confirmed');
+});
+
+test('THE DASHBOARD SAYS WHAT WAS LEFT OUT in the small print of its Current arrears and Defaulters cards (woLeftNote_ in the core page), and nothing when nothing was', () => {
+  const m = /function woLeftNote_\(c, count\)\{[\s\S]*?\n\}/.exec(APP);
+  assert.ok(m, 'the helper is in the core page');
+  const money = n => Math.round(Number(n) || 0).toLocaleString('en-US');
+  const f = new Function('money', m[0] + '; return woLeftNote_;')(money);
+  assert.equal(f({}), ''); assert.equal(f(null), ''); assert.equal(f({ writtenOff: null }), ''); assert.equal(f({ writtenOff: { arrears: 0, customers: 0 } }), '');
+  assert.equal(f({ writtenOff: { arrears: 2000000, customers: 3 } }), ' · bila TZS 2,000,000 (wateja 3 waliofutwa) / excl. TZS 2,000,000 written off (3)', 'the arrears card says how much');
+  assert.equal(f({ writtenOff: { arrears: 2000000, customers: 3 } }, true), ' · bila wateja 3 waliofutwa / excl. 3 written-off customers', 'the Defaulters card says how many customers');
+  assert.equal(f({ writtenOff: { arrears: 1000000, customers: 1 } }, true), ' · bila wateja 1 waliofutwa / excl. 1 written-off customer', 'and one is not plural');
+  assert.equal(f({ writtenOff: { arrears: 0, customers: 2 } }), ' · bila TZS 0 (wateja 2 waliofutwa) / excl. TZS 0 written off (2)', 'customers with nothing owing are still customers');
+  const tiles = APP.split("kpi('Current arrears'")[1].split("kpi('Sales this week'")[0];
+  assert.equal((tiles.match(/woLeftNote_\(c\)/g) || []).length, 1, 'the arrears card asks for the shillings');
+  assert.equal((tiles.match(/woLeftNote_\(c, true\)/g) || []).length, 1, 'and the Defaulters card for the customers');
 });

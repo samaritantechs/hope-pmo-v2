@@ -107,7 +107,12 @@ async function buildDashboardUncached(db, user, nowMs) {
        the register must never be able to hold it up -- see ADJ_BUDGET_MS in adjustments.js.
        Not answered in time means null, and null means the figures are exactly what the decks
        say: the same answer a deployment without the table gets. */
-    adjReceived_(db, user, { from: addDaysKey(weekMon, -7), to: today, budgetMs: ADJ_BUDGET_MS }),
+    adjReceived_(db, user, { from: addDaysKey(weekMon, -7), to: today, budgetMs: ADJ_BUDGET_MS,
+      /* AND WHAT THE CONFIRMED WRITE-OFFS OWE comes in the same wave, on its own time limit and for this week's decks only
+         (the newest current deck on or before today is always included by the function itself): one more small read of
+         the database's own function (RUN-ME-095), once a minute for each server, which is how the phone's strip and the
+         portal read the same stock. See ADJ_BUDGET_MS and the note above readWriteoff in adjustments.js. */
+      woFrom: weekMon }),
   ]);
 
   /* ILIYONASIA, ON THE SHARED DASHBOARD.
@@ -280,7 +285,9 @@ async function buildDashboardUncached(db, user, nowMs) {
     defaulterArrears: tArrears(defCurRows),
     defaulterLatest: decks.latestCur
       ? { arrears: tArrears(latestDefRows), customers: tCustomers(latestDefRows), day: decks.latestCur.day,
-          date: String(decks.latestCur.date).slice(0, 10), isToday: String(decks.latestCur.date).slice(0, 10) === String(today) }
+          date: String(decks.latestCur.date).slice(0, 10), isToday: String(decks.latestCur.date).slice(0, 10) === String(today),
+          /* WHAT THE CONFIRMED WRITE-OFFS TOOK OFF THESE TWO FIGURES, said where the figures are (only when something was left out). */
+          ...(woLeft_(latestDefRows) ? { writtenOff: woLeft_(latestDefRows) } : {}) }
       : null,
     salesCount: sal.length,
     salesAmount: sal.reduce((s, r) => s + (num(r.principal_amt) || num(r.loan_amt)), 0),
@@ -317,7 +324,10 @@ async function buildDashboardUncached(db, user, nowMs) {
     t.collected += num(r.collected_amt);
     t.uncollected += num(r.uncollected_amt);
   }
-  for (const r of defCurRows) { const t = team_(r.team); t.defaulterArrears += num(r.arrears_amt); t.defaulterCustomers += num(r.customers); }
+  for (const r of defCurRows) {
+    const t = team_(r.team); t.defaulterArrears += num(r.arrears_amt); t.defaulterCustomers += num(r.customers);
+    if (num(r.wo_amt) || num(r.wo_n)) { t.defaulterWrittenOff = (t.defaulterWrittenOff || 0) + num(r.wo_amt); t.defaulterWrittenOffN = (t.defaulterWrittenOffN || 0) + num(r.wo_n); }
+  }
   for (const [k, v] of Object.entries(recoveredByTeam)) team_(k).recovered = v;
   for (const r of sal) { team_(r.team).salesAmount += (num(r.principal_amt) || num(r.loan_amt)); }
   for (const r of rcv) { team_(r.team).receivedAmount += num(r.amount_paid); }
@@ -398,6 +408,13 @@ async function loadDecks(db, { weekend, today, wd, weekMon, weekFri, teams }) {
   }
   if (unpaired.length) out.note = `No matching initial deck for ${unpaired.join(', ')} -- those day(s) contribute 0 to Recovered rather than a whole-book figure.`;
   return out;
+}
+
+/** What the confirmed write-offs took off a set of arrears rows (withAdjDef_ carries it on each row), or null when nothing was left out. */
+function woLeft_(rows) {
+  let arrears = 0, customers = 0;
+  for (const r of rows || []) { arrears += num(r.wo_amt); customers += num(r.wo_n); }
+  return arrears || customers ? { arrears, customers } : null;
 }
 
 function bump(map, team, v) {

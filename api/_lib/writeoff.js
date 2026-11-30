@@ -25,11 +25,20 @@
    only when one of its functions is CALLED (api/_lib/portal-core.js imports it lazily: api/upload.js imports portal-core.js).
 
    WITHOUT THE MIGRATION (db/RUN-ME-094 not run) the list is still drawn from the deck, says which file to run, and ticking is refused with the same words: nothing fails.
+
+   CONFIRMING (part 2, handbook Part 176). What a person ticks is a PROPOSAL; the ADMIN confirms it (`writeoffConfirm`, `writeoffUnconfirm`: Settings holders only, audited, refused to a
+   view-only code). A confirmed case is on the direct list, on the latest current deck and owes something, and from that moment its ticks and papers are locked. WHAT CONFIRMING DOES:
+   "Already written off customer's arreas shouldn't count to total arreas of a team": what the confirmed customers owe on each day's current deck comes off the team's total, the SAME
+   amount off the initial and the current book, in adjustments.js (the database function db/RUN-ME-095 says what they owe; the folds the Iliyonasia register goes through take it off).
+   THIS FILE only records the confirmation, says what is being left out (`leftOut`, asked of the same reader the dashboard uses, so the tab and the dashboard cannot differ) and says plainly
+   when db/RUN-ME-095 has not been run (the confirmation is saved; nothing leaves a total until it is).
    ===================================================================================== */
 import { randomUUID } from 'node:crypto';
 import { fetchAll } from './supabase.js';
 import { teamMatchList, latestSnapshotDate, latestDeckAnyWeekday } from './snapshots.js';
-import { todayKey } from './time.js';
+import { todayKey, addDaysKey } from './time.js';
+import { writeoffCellsFor_, noteWriteoffChanged, ADJ_WRITEOFF_FILE } from './adjustments.js';
+import { noteAnswersChanged } from './answer-cache.js';
 
 /** "more than last 18 months": the chronic date is older than the same day eighteen calendar months ago. */
 export const WRITEOFF_MONTHS = 18;
@@ -55,6 +64,10 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' 
 
 export const NOTE = 'Jedwali la kufuta madeni halipo bado: endesha db/RUN-ME-094-write-off.sql kwenye SQL editor. '
   + '/ The write-off table is not there yet: run db/RUN-ME-094-write-off.sql in the SQL editor.';
+
+export const NOTE_CELLS = 'Uthibitisho umehifadhiwa, lakini deni halijaondolewa kwenye jumla za timu: endesha db/RUN-ME-095-write-off-left-out-of-totals.sql kwenye SQL editor. '
+  + '/ The confirmation is saved, but nothing is left out of the teams\' totals yet: run db/RUN-ME-095-write-off-left-out-of-totals.sql in the SQL editor.';
+const NOTE_MAX = 1000;
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 const bad = m => { const e = new Error(m); e.status = 400; return e; };
@@ -194,6 +207,10 @@ function viewOf(deck, c, files, today, cutoff) {
     confirmed: !!(c && c.confirmed_at),
     confirmed_at: c ? c.confirmed_at || null : null, confirmed_by: c ? c.confirmed_by || null : null,
     confirmed_arrears: c ? money(c.confirmed_arrears) : null, confirmed_note: c ? c.confirmed_note || null : null,
+    /* WHAT A CONFIRMED CUSTOMER HAS PAID SINCE: what they owed when it was confirmed less what the latest deck says they owe now (never below nothing). A customer who is no longer on the file
+       is `leftFile`: the deck cannot say whether they paid or were taken off, so no figure is made up for them. */
+    paidSince: c && c.confirmed_at && d ? Math.max(0, (money(c.confirmed_arrears) || 0) - (money(d.arrears) || 0)) : null,
+    leftFile: !!(c && c.confirmed_at && !d),
   };
 }
 /** Which deck row of a customer a case belongs to: the one in the case's own team when the customer sits in several, else the first. */
@@ -232,7 +249,17 @@ export async function writeoffList(db, user, args, nowMs = Date.now()) {
     out.push(viewOf(null, c, nFiles.get(ref) || 0, today, cutoff));
   }
   out.sort((a, b) => (a.chronic_date || '9999') < (b.chronic_date || '9999') ? -1 : (a.chronic_date || '9999') > (b.chronic_date || '9999') ? 1 : (b.arrears || 0) - (a.arrears || 0));
-  return common(user, today, cutoff, on, { date: deck.date, rows: out });
+  return common(user, today, cutoff, on, { date: deck.date, rows: out, leftOut: await leftOutOf(db, user, cases, today, nowMs) });
+}
+/** WHAT IS BEING LEFT OUT OF THE TEAMS' TOTALS right now, asked of the one reader the dashboard asks (adjustments.js), so the tab and the dashboard cannot differ: the newest current deck's cells
+    for the viewer's teams. `on: false` with the file's name when the database function is not there (RUN-ME-095 not run) or did not answer; null when nothing is confirmed. */
+async function leftOutOf(db, user, cases, today, nowMs) {
+  if (!Array.isArray(cases) || !cases.some(c => c.confirmed_at)) return null;
+  const cells = await writeoffCellsFor_(db, user, { from: addDaysKey(today, -10), to: today, nowMs });
+  if (cells == null) return { on: false, file: ADJ_WRITEOFF_FILE, note: NOTE_CELLS };
+  const date = cells.reduce((m, c) => (c.date > m ? c.date : m), '');
+  const teams = cells.filter(c => c.date === date).map(c => ({ team: c.team, arrears: c.amount, customers: c.n })).sort((a, b) => b.arrears - a.arrears);
+  return { on: true, date: date || null, arrears: teams.reduce((t, x) => t + x.arrears, 0), customers: teams.reduce((t, x) => t + x.customers, 0), teams };
 }
 
 /* ------------------------------------------------------------------ one customer's card */
@@ -246,7 +273,8 @@ export async function writeoffCase(db, user, args, nowMs = Date.now()) {
   const files = c ? await readFileMeta(db, [ref]) : [];
   const d = deckFor(new Map([[ref, deck.rows]]), ref, c && c.team);
   const view = viewOf(d, c, files.length, today, cutoff);
-  return common(user, today, cutoff, on, { ref, date: deck.date, row: view, candidate: view.candidate, onFile: view.onFile, case: !!c, files: files.map(metaOf) });
+  return common(user, today, cutoff, on, { ref, date: deck.date, row: view, candidate: view.candidate, onFile: view.onFile, case: !!c, files: files.map(metaOf),
+    canConfirm: !!user && !user.readOnly && (user.tabs || []).includes('settings') });
 }
 
 /* ------------------------------------------------------------------ ticking */
@@ -274,6 +302,55 @@ export async function writeoffSave(db, user, args, nowMs = Date.now()) {
   if (!c) Object.assign(row, { marked_by: who, marked_at: now });
   const { error } = await db.from('writeoff_cases').upsert([row], { onConflict: 'ref' });
   if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  return writeoffCase(db, user, { ref }, nowMs);
+}
+
+/* ------------------------------------------------------------------ confirming */
+const cleanNote = v => {
+  const s = String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (s.length > NOTE_MAX) throw bad('Maelezo ni marefu mno (zaidi ya ' + NOTE_MAX + '). / The note is too long (over ' + NOTE_MAX + ' characters).');
+  return s;
+};
+/** CONFIRM A WRITE-OFF -- the admin's (the portal's door has checked: Settings, not view-only). The customer must have a case on the DIRECT list, be on the latest current deck, be more than eighteen months
+    past their chronic date and owe something. The case keeps what the customer owed at this moment (`confirmed_arrears`), who confirmed and when, and an optional note; its name, team and figures are
+    brought up to the deck's. From then on what the customer owes on each day's current deck is left out of their team's totals (db/RUN-ME-095 and adjustments.js), and the ticks and papers are locked.
+    Returns the card's answer, with `leftOut` saying whether the totals can take it yet. */
+export async function writeoffConfirm(db, user, args, nowMs = Date.now()) {
+  const a = args || {};
+  const ref = cleanRef(a.ref);
+  const note = cleanNote(a.note);
+  const today = todayKey(nowMs), cutoff = cutoffKey(today);
+  const [deck, cases] = await Promise.all([deckRows(db, user, ref), readCases(db, user, ref)]);
+  if (!Array.isArray(cases)) throw bad(NOTE);
+  const c = cases.length ? cases[0] : null;
+  if (!c) throw bad('Mteja huyu hana kesi: weka sababu kwanza. / This customer has no case: tick the reasons first.');
+  if (c.confirmed_at) throw bad('Kufuta deni hili kumeshathibitishwa. / This write-off is already confirmed.');
+  if (!onDirectList(cleanReasons(c.reasons))) throw bad('Mteja huyu hayuko kwenye orodha ya moja kwa moja (sababu 1 au 2, au sababu 3 au zaidi). / This customer is not on the direct write-off list (reason 1 or 2, or three reasons or more).');
+  const d = deckFor(new Map([[ref, deck.rows]]), ref, c.team);
+  if (!d) throw bad('Mteja huyu hayuko kwenye faili la sasa la waliokosa kwa timu zako: hakuna deni la kuondoa. / This customer is not on the current defaulters file for your teams: there is nothing to leave out.');
+  if (!isOld(d.chronic_date, cutoff)) throw bad('Mteja huyu bado hajafikisha miezi ' + WRITEOFF_MONTHS + ' tangu chronic. / This customer is not more than ' + WRITEOFF_MONTHS + ' months past their chronic date yet.');
+  const arrears = money(d.arrears);
+  if (!(arrears > 0)) throw bad('Mteja huyu hana deni kwenye faili la sasa: hakuna cha kuondoa. / This customer owes nothing on the current file: there is nothing to leave out.');
+  const who = whoOf(user), now = new Date(nowMs).toISOString();
+  const row = { confirmed_at: now, confirmed_by: who, confirmed_arrears: arrears, confirmed_note: note || null, updated_by: who, updated_at: now,
+    team: d.team || null, full_name: d.full_name || null, contact: d.contact || null, arrears, balance: money(d.balance), chronic_date: keyOk(dayOf(d.chronic_date)) ? dayOf(d.chronic_date) : null };
+  const { error } = await db.from('writeoff_cases').update(row).eq('ref', ref);
+  if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  /* The memory of the cells and every remembered dashboard answer are dropped on THIS server at once, so the admin's own next screen is right; the other servers catch up inside the minute they remember it for. */
+  noteWriteoffChanged(db); noteAnswersChanged(db);
+  return writeoffCase(db, user, { ref }, nowMs);
+}
+/** TAKE A CONFIRMATION BACK. The customer's arrears count in their team's totals again from the next read (on every day: the left-out amount was never stored), and the case can be ticked again. */
+export async function writeoffUnconfirm(db, user, args, nowMs = Date.now()) {
+  const ref = cleanRef(args && args.ref);
+  const cases = await readCases(db, user, ref);
+  if (!Array.isArray(cases)) throw bad(NOTE);
+  const c = cases.length ? cases[0] : null;
+  if (!c || !c.confirmed_at) throw bad('Hakuna uthibitisho wa kuondoa kwa mteja huyu. / There is no confirmation to take back for this customer.');
+  const who = whoOf(user), now = new Date(nowMs).toISOString();
+  const { error } = await db.from('writeoff_cases').update({ confirmed_at: null, confirmed_by: null, confirmed_arrears: null, confirmed_note: null, updated_by: who, updated_at: now }).eq('ref', ref);
+  if (error) { if (tableMissing(error)) throw bad(NOTE); throw new Error(error.message); }
+  noteWriteoffChanged(db); noteAnswersChanged(db);
   return writeoffCase(db, user, { ref }, nowMs);
 }
 

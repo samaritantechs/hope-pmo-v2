@@ -340,7 +340,7 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
     readStamps_(db, user, year),
     deps.readTeamsAll(db, nowMs).catch(() => []),
     salesByMonth_(db, user, yearStart, to),
-    adjReceived_(db, user, { from: yearStart, to }).catch(() => null),
+    adjReceived_(db, user, { from: yearStart, to, leftOut: false }).catch(() => null),
     readHolders(db, yearStart, yearEnd, user.teams, teamMatchList),
   ]);
   /* THE WORKBOOKS' LEADERS, LOADED ONCE. The first time an admin who may write opens this tab on a

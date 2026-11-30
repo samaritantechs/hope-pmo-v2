@@ -1519,7 +1519,7 @@ async function summaryCompute(db, user, nowMs) {
     expectedTotalsInRange(db, { type: 'today', from: weekMon_, to: weekFri_, teams: user.teams }),
     // On a budget: the strip draws on time or without the correction, never late. See
     // ADJ_BUDGET_MS -- a slow database is a reason to ask for less, not to make the phone wait.
-    adjReceived_(db, user, { from: weekMon_, to: weekFri_, budgetMs: ADJ_BUDGET_MS }),
+    adjReceived_(db, user, { from: weekMon_, to: weekFri_, budgetMs: ADJ_BUDGET_MS, leftOut: false }),   // collection only: nothing is left out of an arrears total here
   ]);
   const wRows = [...resolveLatestPerKey(weekAll, r => r.snapshot_date).entries()]
     .flatMap(([date, s]) => withAdj_(mine(s.rows), wAdj, 'expected-current', date));
@@ -3113,7 +3113,7 @@ export async function promiseSkipsToday(db, user, rows, nowMs) {
   try {
     const [called, adj] = await Promise.all([
       adminWithin_(calledTodaySet(db, nowMs), PROMISE_CHECK_BUDGET_MS, null),
-      adjReceived_(db, user, { from: day, to: day, budgetMs: PROMISE_CHECK_BUDGET_MS }),         // null: the register is not there, or not in time: the decks are all there is
+      adjReceived_(db, user, { from: day, to: day, budgetMs: PROMISE_CHECK_BUDGET_MS, leftOut: false }),         // null: the register is not there, or not in time: the decks are all there is
     ]);
     if (!called) return null;
     const typed = new Set();
