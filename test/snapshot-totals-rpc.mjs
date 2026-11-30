@@ -713,11 +713,11 @@ export const LEGAL_PHONE_RPC = {
    they are. The rule is test/writeoff-model.mjs, which the kept PostgreSQL check (tools/db-checks/writeoff-cells.mjs) holds equal to the SQL on random
    books; this stands it in for the function so that the dashboard, the weekly report and the phone's strip can be run against a database that HAS the
    file as well as one that has not (fakeDb(tables) with no rpc option answers "could not find the function", which is a book without RUN-ME-095). */
-import { writeoffCellsModel } from './writeoff-model.mjs';
+import { writeoffCellsModel, writeoffLatestModel } from './writeoff-model.mjs';
 export const WRITEOFF_CELLS_RPC = {
   writeoff_cells: (store, a) => {
     const confirmed = new Set((((store.writeoff_cases || {}).rows) || []).filter(c => c.confirmed_at).map(c => c.ref));
     const rows = ((store.defaulter_snapshots || {}).rows) || [];
-    return { v: 1, cases: confirmed.size, cells: writeoffCellsModel(rows, confirmed, String(a.p_from).slice(0, 10), String(a.p_to).slice(0, 10)) };
+    return { v: 2, cases: confirmed.size, latest: writeoffLatestModel(rows, confirmed, String(a.p_to).slice(0, 10)), cells: writeoffCellsModel(rows, confirmed, String(a.p_from).slice(0, 10), String(a.p_to).slice(0, 10)) };
   },
 };

@@ -275,9 +275,18 @@ check('5 the dashboard reads 7,750,000 and 6 defaulters again, with no note abou
 w = world({ withCells: false });
 page = await open(w, ADMIN);
 await cardOpen(page, 'W3');
+/* THE CARD, BEFORE AND AFTER THE FIRST CONFIRMATION, ON A BOOK WITHOUT THE FILE (the second reader's finding A5: it said "left out of the team's total" with nothing left out) */
+const pre6 = await secOf(page);
+check('6 BEFORE the first confirmation the line under the button says the totals cannot take it yet, naming the file, and does not promise that the amount leaves the total', !!pre6 && /RUN-ME-095/.test(pre6.text) && !/leaves the team's total/.test(pre6.text), JSON.stringify(pre6 && pre6.text).slice(0, 400));
 await page.click('#woConfirm');
 await page.waitForFunction(() => document.getElementById('woUnconfirm'), null, { timeout: 8000 }).catch(() => {});
+const toast6 = await page.evaluate(() => (document.getElementById('toast') || {}).textContent || '');
 await page.waitForTimeout(400);
+check('6 the dialog did not say it will be left out of the total, and named the file', dialogs.length === 1 && !/will be left out of the team's total/.test(dialogs[0]) && /RUN-ME-095/.test(dialogs[0]), JSON.stringify(dialogs));
+check('6 the toast says the confirmation is saved but no total has changed, in the colour of a thing to do', /Confirmed, but no total has changed/.test(toast6) && /RUN-ME-095/.test(toast6), toast6);
+const post6 = await secOf(page);
+check('6 and the confirmed card does NOT say the arrears are left out of the team\'s total: it names RUN-ME-095', !!post6 && !/Their arrears are left out of the team's total/.test(post6.text) && !/limeondolewa kwenye jumla ya timu\./.test(post6.text) && /RUN-ME-095/.test(post6.text), JSON.stringify(post6 && post6.text).slice(0, 500));
+if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'confirm-card-before-095.png') });
 check('6 without RUN-ME-095 the confirmation is still saved (W3 is confirmed, who and what it owed)', (() => { const c = w._dump('writeoff_cases').find(x => x.ref === 'W3'); return !!c && !!c.confirmed_at && c.confirmed_arrears === 400000; })());
 await closeCard(page);
 const t6 = await text(page);

@@ -28,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { writeoffCellsModel } from '../../test/writeoff-model.mjs';
+import { writeoffCellsModel, writeoffLatestModel } from '../../test/writeoff-model.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const rd = p => fs.readFileSync(ROOT + '/' + p, 'utf8');
 const F94 = rd('db/RUN-ME-094-write-off.sql');
@@ -92,7 +92,7 @@ const cellsOf = (db, from, to) => JSON.parse(run("select public.writeoff_cells('
 const freshDb = DB => { run('drop database if exists ' + DB, 'postgres'); run('create database ' + DB, 'postgres'); run(SCHEMA, DB); run('grant usage on schema public to hope_app;', DB);
   // the two date indexes the live book has (RUN-ME-011 / RUN-ME-012), which db/schema.sql does not make: the plan on the live book is the plan to check
   run('create index if not exists idx_def_snap_date on public.defaulter_snapshots (snapshot_date); create index if not exists idx_def_snap_date_type on public.defaulter_snapshots (snapshot_date, snapshot_type);', DB);
-  run("insert into public.teams (team) values ('AAA'), ('BBB'), ('CCC'), ('T-ONE'), ('T-TWO') on conflict do nothing;", DB); };
+  run("insert into public.teams (team) values ('AAA'), ('BBB'), ('CCC'), ('DDD'), ('T-ONE'), ('T-TWO') on conflict do nothing;", DB); };
 
 /** Runs every check against a book where `file` has been run; returns the names of the checks that FAILED. */
 function checks(file, DB, say) {
@@ -109,7 +109,7 @@ function checks(file, DB, say) {
     if (first.err) return failed;
     const again = tryRun(file, DB);
     check(!again.err && again.out.trim() === '0 | t | 0', 'it can be run again' + (again.err ? ' [' + again.err.slice(0, 160).replace(/\s+/g, ' ') + ']' : ''));
-    check(run("select writeoff_cells('2026-11-23', '2026-11-29')::text", DB).trim() === '{"v": 1, "cases": 0, "cells": []}', 'with nothing confirmed it answers nothing: {"v": 1, "cases": 0, "cells": []}');
+    check(run("select writeoff_cells('2026-11-23', '2026-11-29')::text", DB).trim() === '{"v": 2, "cases": 0, "cells": [], "latest": null}', 'with nothing confirmed it answers nothing: {"v": 2, "cases": 0, "cells": [], "latest": null}');
     // 3. the owner's example
     run("insert into public.teams (team) values ('KONGOWE') on conflict do nothing;", DB);
     const B = uid(9000), T0 = '2026-11-27T17:00:00Z';
@@ -133,6 +133,9 @@ function checks(file, DB, say) {
     check(same(norm(cellsOf(DB, '2026-11-23', '2026-11-29')), [{ team: 'KONGOWE', date: '2026-11-27', arrears: 2000000, n: 3 }]), 'an INITIAL row is never counted (only the current deck)');
     insertDeck(DB, [{ ref: 'W2', team: 'KONGOWE', arrears: 777, snapshot_type: 'current', weekday: 'MON', snapshot_date: '2026-11-27', upload_batch: uid(9002), created_at: '2026-11-27T20:00:00Z' }]);
     check(same(norm(cellsOf(DB, '2026-11-23', '2026-11-29')), [{ team: 'KONGOWE', date: '2026-11-27', arrears: 2000000, n: 3 }]), 'a deck stamped another weekday than its date\'s own is not the day\'s');
+    // and a ROW stamped another weekday inside the very upload that wins the day (the same batch) is not counted either: only the customer rows' own weekday rule can leave it out
+    insertDeck(DB, [{ ref: 'W2', team: 'KONGOWE', arrears: 555, snapshot_type: 'current', weekday: 'MON', snapshot_date: '2026-11-27', upload_batch: B, created_at: T0 }]);
+    check(same(norm(cellsOf(DB, '2026-11-23', '2026-11-29')), [{ team: 'KONGOWE', date: '2026-11-27', arrears: 2000000, n: 3 }]), 'a row stamped another weekday inside the winning upload is not counted');
     // the later upload: carries W1 at a new figure, W3 as well, but no longer names W2
     const B2 = uid(9003);
     insertDeck(DB, [{ ref: 'W1', arrears: 900000 }, { ref: 'W3', arrears: 400000 }, { ref: 'X1', arrears: 2700000 }].map(r => ({ ...r, team: 'KONGOWE', snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-11-27', upload_batch: B2, created_at: '2026-11-27T19:00:00Z' })));
@@ -154,10 +157,21 @@ function checks(file, DB, say) {
     ].map(r => ({ snapshot_type: 'current', upload_batch: uid(9010), created_at: '2026-11-26T17:00:00Z', ...r })));
     const two = norm(cellsOf(DB, '2026-11-23', '2026-11-29'));
     check(two.length === 3 && same(two.filter(x => x.date === '2026-11-26').sort((a, b) => a.team < b.team ? -1 : 1), [{ team: '', date: '2026-11-26', arrears: 5, n: 1 }, { team: 'T-ONE', date: '2026-11-26', arrears: 1100000, n: 2 }]) && two.some(x => x.date === '2026-11-27' && x.team === 'KONGOWE' && x.arrears === 2000000), 'two decks are two cells; a customer who moved is under the team that held them that day; a customer with no figure is a customer owing nothing; no team is the team \'\'');
-    // a customer in two teams' winning uploads of the same day counts once, under the newer
+    // a customer in two teams' winning uploads of the same day is in each team's own total, so it comes off each (the team's total counts every row of its winning upload)
     insertDeck(DB, [{ ref: 'W1', team: 'AAA', arrears: 3, snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-11-27', upload_batch: uid(9020), created_at: '2026-11-27T21:00:00Z' }]);
     const moved = norm(cellsOf(DB, '2026-11-27', '2026-11-27'));
-    check(same(moved, [{ team: 'AAA', date: '2026-11-27', arrears: 3, n: 1 }, { team: 'KONGOWE', date: '2026-11-27', arrears: 1000000, n: 2 }]), 'a customer in two teams\' winning uploads of one day counts once, under the newer one');
+    check(same(moved, [{ team: 'AAA', date: '2026-11-27', arrears: 3, n: 1 }, { team: 'KONGOWE', date: '2026-11-27', arrears: 2000000, n: 3 }]), 'a customer listed under two teams on one day comes off each team\'s total: the team\'s own total counts its row');
+    // a customer listed twice in ONE upload (a doubled row in the file): the team's total counts both rows, so both come off
+    insertDeck(DB, [{ ref: 'W2', team: 'DDD', arrears: 5, snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-11-27', upload_batch: uid(9021), created_at: '2026-11-27T21:00:00Z' },
+      { ref: 'W2', team: 'DDD', arrears: 7, snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-11-27', upload_batch: uid(9021), created_at: '2026-11-27T21:00:00Z' }]);
+    check(same(norm(cellsOf(DB, '2026-11-27', '2026-11-27')).filter(x => x.team === 'DDD'), [{ team: 'DDD', date: '2026-11-27', arrears: 12, n: 2 }]), 'a customer listed twice by one upload comes off twice, as the team\'s total counts it twice (and it never depends on which row the database meets first)');
+    run("delete from public.defaulter_snapshots where team in ('AAA', 'DDD') and snapshot_date = '2026-11-27';", DB);
+    // THE NEWEST DECK: `latest` says it, even when the confirmed customers are not on it
+    check(cellsOf(DB, '2026-11-23', '2026-11-29').latest === '2026-11-27' && cellsOf(DB, '2026-12-01', '2026-12-05').latest === '2026-11-27', 'the answer names the newest current deck on or before the end of the window');
+    insertDeck(DB, [{ ref: 'Z9', team: 'KONGOWE', arrears: 4, snapshot_type: 'current', weekday: 'SAT', snapshot_date: '2026-11-28', upload_batch: uid(9022), created_at: '2026-11-28T17:00:00Z' }]);
+    const sat = cellsOf(DB, '2026-11-28', '2026-11-28');
+    check(sat.latest === '2026-11-28' && !norm(sat).some(x => x.date === '2026-11-28'), 'a newer deck that does not name the confirmed customers is the latest, and has no cell: nothing is left out of it');
+    run("delete from public.defaulter_snapshots where upload_batch = '" + uid(9022) + "';", DB);
     // a customer whose figure is not known: the cell says 0 (a number), never null
     insertDeck(DB, [{ ref: 'Q1', team: 'T-TWO', arrears: null, snapshot_type: 'current', weekday: 'WED', snapshot_date: '2026-11-25', upload_batch: uid(9040), created_at: '2026-11-25T17:00:00Z' }]);
     run("insert into public.writeoff_cases (ref, team, confirmed_at, reasons) values ('Q1', 'T-TWO', now(), '{1}');", DB);
@@ -182,7 +196,7 @@ function checks(file, DB, say) {
       const out = tryRun(WINDOWS.map(([f, t]) => "select public.writeoff_cells('" + f + "', '" + t + "');").join('\n'), DB, false);
       if (out.err) { bad++; if (bad < 3 && say) console.log('      book ' + seed + ': ' + out.err.slice(0, 200).replace(/\s+/g, ' ')); continue; }
       const got = out.out.trim().split('\n').map(l => JSON.parse(l));
-      WINDOWS.forEach(([f, t], i) => { const want = model(bk.rows, bk.confirmed, f, t); nCells += want.length; if (!same(norm(got[i]), want) || got[i].cases !== bk.confirmed.size) { bad++; if (bad < 3 && say) console.log('      book ' + seed + ' window ' + f + '..' + t + ': got ' + JSON.stringify(norm(got[i])).slice(0, 220) + ' want ' + JSON.stringify(want).slice(0, 220)); } });
+      WINDOWS.forEach(([f, t], i) => { const want = model(bk.rows, bk.confirmed, f, t); nCells += want.length; if (!same(norm(got[i]), want) || got[i].cases !== bk.confirmed.size || (got[i].latest || null) !== writeoffLatestModel(bk.rows, bk.confirmed, t)) { bad++; if (bad < 3 && say) console.log('      book ' + seed + ' window ' + f + '..' + t + ': got ' + JSON.stringify(norm(got[i])).slice(0, 220) + ' want ' + JSON.stringify(want).slice(0, 220)); } });
     }
     check(bad === 0 && nCells > 300, 'on ' + nBooks + ' random books the answer equals the model for six windows each, ' + nCells + ' cells in all' + (bad ? ' [' + bad + ' differ]' : ''));
     // 6. it only reads
@@ -190,6 +204,7 @@ function checks(file, DB, say) {
     run("select public.writeoff_cells('2026-11-23', '2026-11-29');", DB);
     check(run('select (select count(*) from public.defaulter_snapshots) || \'/\' || (select count(*) from public.writeoff_cases)', DB).trim() === before, 'the tables are the same after a call');
     check(run("select provolatile from pg_proc where oid = to_regprocedure('public.writeoff_cells(date, date)')", DB).trim() === 's', 'the function is STABLE (read-only)');
+    check(/statement_timeout=5s/.test(run("select proconfig::text from pg_proc where oid = to_regprocedure('public.writeoff_cells(date, date)')", DB)), 'it has a time limit of its own (5 seconds): a statement the app has stopped waiting for does not run on to the role\'s limit');
     check(run("select has_function_privilege('hope_app', 'public.writeoff_cells(date, date)', 'execute'), has_function_privilege('service_role', 'public.writeoff_cells(date, date)', 'execute')", DB).trim() === 'f | t', 'the API\'s own role cannot call it, the server\'s role can');
     // 7. the cost in pages, on a big book laid out the worst way
     run('delete from public.defaulter_snapshots; delete from public.writeoff_cases;', DB);
@@ -205,10 +220,27 @@ function checks(file, DB, say) {
     check(cells.cases === 150 && norm(cells).length === 30 * 6 && norm(cells).every(x => x.n === 5), 'on the big book 150 confirmed customers read as 180 cells (30 teams, 6 days) of 5 customers each');
     const curRows = 30 * 240 * 6;                       // the current decks of the six days, every team
     if (say) console.log('      buffers touched by one call on a table of ' + tableBlocks + ' pages (' + (curRows * 2) + ' rows, 150 confirmed in 30 teams, 6 days): ' + cold);
-    check(cold <= curRows * 1.5, 'confirmed customers in every team: one call touches about one buffer for each current-deck row of the six days, not more (' + cold + ' for ' + curRows + ' rows)');
+    check(cold <= curRows * 0.5, 'confirmed customers in every team: one call touches a fraction of the current-deck rows of the six days (' + cold + ' buffers for ' + curRows + ' rows), not a buffer for each of them');
+    /* THE COST DOES NOT GROW WITH HOW LONG A CUSTOMER HAS BEEN ON THE DECKS (the second reader's finding d-sql-2). A write-off candidate is chronic for eighteen months or more: it stands on EVERY deck since
+       the book began (two rows a day), where the fixture's customers have twelve. The first form read each confirmed customer's whole history (about 220 rows each, 33,000 rows for 150 customers) to keep
+       the rows of the window: 91,000 buffers for a week on a book of two million rows, a day of it 42,000. The second form asks for each customer and day by (ref, day). So: the same call, after the 150
+       customers are given 105 more days of history (31,500 more rows, in a random place), touches about the same number of buffers. */
+    const oneDay = () => pages("select public.writeoff_cells('2026-11-28', '2026-11-28')");
+    const shortHistory = oneDay();
+    run("insert into public.defaulter_snapshots (ref, team, arrears, snapshot_type, weekday, snapshot_date, upload_batch, created_at) select 'R' || lpad(((t - 1) * 240 + c)::text, 5, '0'), 'T' || lpad(t::text, 2, '0'), 1000 + c, ty, to_char(d, 'DY'), d, ('00000000-0000-4000-8000-' || lpad((900000 + t * 1000 + extract(doy from d)::int)::text, 12, '0'))::uuid, d + interval '17 hours' from generate_series(1, 30) t, generate_series(1, 5) c, generate_series('2026-08-10'::date, '2026-11-22'::date, interval '1 day') d, (values ('initial'), ('current')) v(ty) order by random();", DB);
+    run('analyze public.defaulter_snapshots;', DB);
+    const longHistory = oneDay();
+    if (say) console.log('      one day, 150 confirmed customers: ' + shortHistory + ' buffers with six days of history, ' + longHistory + ' with 110');
+    check(longHistory <= shortHistory * 1.3 + 300, 'the cost does not grow with how long the customers have stood on the decks (' + shortHistory + ' buffers with 6 days of history, ' + longHistory + ' with 110: it asks by customer and day)');
+    /* And it does not DEPEND ON THE PLANNER'S MOOD: planned with no parameter values, a plain join of the customers to their rows was given a merge join over each customer's whole history on the live book
+       (the second reader measured 91,000 buffers); on a fixture this small the planner happens to choose well. With nested loops forbidden a plain join has no good plan left, and a probe by customer and day
+       (a lateral subquery) has no other. */
+    const noNestLoop = pages("set local enable_nestloop = off; select public.writeoff_cells('2026-11-28', '2026-11-28')");
+    check(noNestLoop <= shortHistory * 1.3 + 300, 'the probes by customer and day are the plan, not a lucky choice: with nested loops forbidden the same call costs ' + noNestLoop + ' buffers');
+    run("delete from public.defaulter_snapshots where snapshot_date < '2026-11-23';", DB);
     run("delete from public.writeoff_cases where ref > 'R00005';", DB);
     const one = pages("select public.writeoff_cells('2026-11-23', '2026-11-28')");
-    check(one <= 240 * 6 * 2.2 && one * 8 < cold, 'confirmed customers in ONE team: it touches that team\'s rows and nobody else\'s, so a thirtieth of the work (' + one + ' buffers against ' + cold + '; the team has 1,440 current rows over the six days)');
+    check(one <= cold && one <= curRows * 0.5, 'confirmed customers in ONE team: never more than the thirty teams cost, and bounded by the days asked for, not by the customers (' + one + ' buffers against ' + cold + ')');
     run('delete from public.writeoff_cases;', DB);
     const none = pages("select public.writeoff_cells('2026-11-23', '2026-11-28')");
     check(none <= 20, 'a book with nobody confirmed touches none of the deck (' + none + ' buffers)');
@@ -222,27 +254,31 @@ const real = checks(F95, 'hope_wocells', true);
 let broken = 0, missed = 0;
 const BREAKS = [
   ['counts every case, not only the confirmed', f => f.replace('select w.ref from public.writeoff_cases w where w.confirmed_at is not null', 'select w.ref from public.writeoff_cases w')],
-  ['the winning upload is looked for among the initial decks', f => f.split("y.snapshot_type = 'current'").join("y.snapshot_type = 'initial'")],
-  ['no winning-upload rule', f => f.replace('where c.upload_batch is not distinct from w.batch\n', '')],
-  ['the oldest upload wins (rows of a team)', f => f.replace('y.team = k.team order by y.created_at desc nulls last', 'y.team = k.team order by y.created_at asc nulls last')],
-  ['the oldest upload wins (rows with no team)', f => f.replace('y.team is null order by y.created_at desc nulls last', 'y.team is null order by y.created_at asc nulls last')],
-  ['the tie goes to the smaller id', f => f.split('y.upload_batch desc nulls last limit 1').join('y.upload_batch asc nulls last limit 1')],
-  ['no weekday rule', f => f.replace(" and s.weekday = to_char(k.d, 'DY')", '')],
+  ['the winning upload is looked for among the initial decks', f => f.replace("where s.snapshot_type = 'current' and s.snapshot_date = k.d and s.weekday", "where s.snapshot_type = 'initial' and s.snapshot_date = k.d and s.weekday")],
+  ['no winning-upload rule', f => f.replace(' and w.batch is not distinct from c.upload_batch', '')],
+  ['the oldest upload wins', f => f.replace('order by p.d, p.team, p.mc desc nulls last', 'order by p.d, p.team, p.mc asc nulls last')],
+  ['the tie goes to the smaller id', f => f.replace('p.batch desc nulls last\n)', 'p.batch asc nulls last\n)')],
+  ['no weekday rule on the customers rows', f => f.replace(" and s2.weekday = to_char(k.d, 'DY')", '')],
+  ['no weekday rule on the winning upload', f => f.replace(" and s.weekday = to_char(k.d, 'DY')\ngroup by", "\ngroup by")],
   ['the newest deck before the window is forgotten', f => f.replace(/union\nselect case when exists \(select 1 from conf\) then \(select s\.snapshot_date[^\n]*\n/, '')],
   ['the window starts a day late', f => f.replace('generate_series(greatest(p_from, p_to - 62)', 'generate_series(greatest(p_from + 1, p_to - 62)')],
   ['decks after the end are read too', f => f.replace('s.snapshot_date <= p_to order by s.snapshot_date desc limit 1', 's.snapshot_date <= p_to + 30 order by s.snapshot_date desc limit 1')],
   ['a customer with no figure is not a customer', f => f.replace('coalesce(s.arrears, 0) as arrears', 's.arrears as arrears')],
-  ['a customer in two teams counts twice', f => f.replace('select distinct on (c.d, c.ref) c.d, c.ref, c.team, c.arrears', 'select c.d, c.ref, c.team, c.arrears')],
+  ['a customer listed twice by one upload counts once', f => f.replace('count(*)::int as n', 'count(distinct c.ref)::int as n')],
   ['a team with no name loses its customers', f => f.replace('w.team is not distinct from c.team', 'w.team = c.team')],
   ['the cases are counted from all the cases', f => f.replace("'cases', (select count(*) from conf)", "'cases', (select count(*) from public.writeoff_cases)")],
+  ['the newest deck is not said', f => f.replace("'latest', (select max(x.d) from dts x)", "'latest', null")],
+  ['the newest deck is the newest one that has a cell', f => f.replace("'latest', (select max(x.d) from dts x)", "'latest', (select max(x.d) from cand x)")],
+  ['no time limit of its own', f => f.replace("set statement_timeout = '5s'\n", '')],
   ['the function writes (volatile)', f => f.replace('language sql\nstable', 'language sql\nvolatile')],
   ['everybody may call it', f => f.replace('grant execute on function public.writeoff_cells(date, date) to service_role;', 'grant execute on function public.writeoff_cells(date, date) to public;')],
   ['the API role may call it', f => f.replace('revoke execute on function public.writeoff_cells(date, date) from public, anon, authenticated;\n', '').replace('to service_role;', 'to service_role, public;')],
   ['the proof answers nothing', f => f.replace(/select \(select count\(\*\) from public\.writeoff_cases where confirmed_at is not null\) as confirmed_now,[\s\S]*?cells_this_week;\n/, '')],
   ['not safe to run again', f => f.replace('create or replace function', 'create function')],
-  ['a table scan is allowed', f => f.replace('set enable_seqscan = off\n', '')],
   ['the window is not capped (a year is read)', f => f.replace('greatest(p_from, p_to - 62)', 'p_from')],
   ['the days are found by scanning the deck, not by asking the index day by day', f => f.replace(/select g::date as d from generate_series\(greatest[\s\S]*?\) is not null\n/, "select distinct s.snapshot_date as d from public.defaulter_snapshots s\nwhere exists (select 1 from conf) and s.snapshot_type = 'current' and s.snapshot_date between p_from and p_to\n")],
+  ['each customer\'s whole history is read (no probe by customer and day)', f => f.replace(/cross join lateral \(\nselect s2\.team, s2\.arrears, s2\.upload_batch from public\.defaulter_snapshots s2\nwhere s2\.ref = c\.ref and s2\.snapshot_date = k\.d and s2\.snapshot_type = 'current' and s2\.weekday = to_char\(k\.d, 'DY'\) offset 0\n\) s\n/, "join public.defaulter_snapshots s on s.ref = c.ref and s.snapshot_type = 'current' and s.snapshot_date = k.d and s.weekday = to_char(k.d, 'DY')\n")],
+  ['the winning upload is found by a pass over the whole table, not the days that matter', f => f.replace(/from \(select distinct x\.d from cand x\) k\ncross join lateral \(\n/, "from (select distinct x.d from cand x) k\njoin lateral (\n").replace("group by s.team, s.upload_batch\n) p\n", "group by s.team, s.upload_batch\n) p on true\n").replace("where s.snapshot_type = 'current' and s.snapshot_date = k.d and s.weekday = to_char(k.d, 'DY')\ngroup by", "where s.snapshot_type = 'current' and s.snapshot_date >= k.d and s.snapshot_date <= k.d and s.weekday = to_char(k.d, 'DY')\ngroup by")],
 ];
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY, 'i') : null;
 for (const [name, edit] of BREAKS) {

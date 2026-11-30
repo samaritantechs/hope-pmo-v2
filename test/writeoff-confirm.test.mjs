@@ -239,3 +239,58 @@ test('THE TWO ARE GATED BY SETTINGS AT THE DOOR AND CHECKED AGAIN INSIDE, and th
   assert.ok(!/from '\.\/writeoff\.js'/.test(core), 'still no static import: api/upload.js imports portal-core.js');
   for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/call-core.js', 'api/_lib/notify.js']) assert.ok(!/writeoff/i.test(strip(rd(f))), f + ' knows nothing of the write-off tab');
 });
+
+/* ======================================================================================================================================================================
+   THE SECOND READER'S FINDINGS ON THE FIRST BUILD (handbook Part 176, addendum 1): what the card says before RUN-ME-095 is run (A5, c-int-1), a failure that is not a missing file
+   (A6), the newest deck (F9, c-int-5), and two admins at once (c-int-3).
+   ====================================================================================================================================================================== */
+test('THE CARD TELLS THE TRUTH WITHOUT RUN-ME-095: the answer to a confirmation, and the card of a candidate the admin has not confirmed yet, say the totals cannot take it, naming the file (finding A5)', async () => {
+  const none = fakeDb(book(proposed()), { rpc: { ...SNAPSHOT_TOTALS_RPC } });                        // 094 run, 095 not
+  const before = await api(none, ADMIN, 'writeoffCase', { ref: 'W1' });
+  assert.equal(before.leftOut.on, false, 'BEFORE the first confirmation the admin is told, so the dialog can say so');
+  assert.equal(before.leftOut.why, 'missing'); assert.match(before.leftOut.note, /RUN-ME-095/);
+  const out = await api(none, ADMIN, 'writeoffConfirm', { ref: 'W1', note: '' });
+  assert.equal(out.row.confirmed, true, 'the confirmation is saved');
+  assert.equal(out.leftOut.on, false, 'and the answer says nothing has left any total');
+  assert.equal(out.leftOut.why, 'missing'); assert.match(out.leftOut.note, /db\/RUN-ME-095/);
+  const ok = fakeDb(book(proposed()), { rpc: RPCS });
+  const done = await api(ok, ADMIN, 'writeoffConfirm', { ref: 'W1', note: '' });
+  assert.equal(done.leftOut.on, true, 'with the file run it says the totals took it'); assert.equal(done.leftOut.customers, 1); assert.equal(done.leftOut.arrears, 1000000);
+  const plain = await api(ok, GMO, 'writeoffCase', { ref: 'W2' });
+  assert.equal(plain.leftOut, null, 'a person who may not confirm, looking at a case nobody confirmed, is told nothing about the totals');
+});
+
+test('A FUNCTION THAT IS THERE AND DID NOT ANSWER IS NOT A MISSING FILE: the tab says look again, not run the file (finding A6: "I ran it still getting run db/RUN-ME-032")', async () => {
+  const failing = fakeDb(book(proposed()), { rpc: { ...SNAPSHOT_TOTALS_RPC, writeoff_cells: () => { throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }); } } });
+  await api(failing, ADMIN, 'writeoffConfirm', { ref: 'W1', note: '' });
+  const list = await api(failing, ADMIN, 'writeoffList', {});
+  assert.equal(list.leftOut.on, false); assert.equal(list.leftOut.why, 'failed');
+  assert.ok(!/db\/RUN-ME-095/.test(list.leftOut.note), 'it does not tell the owner to run a file they ran: ' + list.leftOut.note);
+  assert.match(list.leftOut.note, /did not answer|haikujibu/);
+});
+
+test('WHAT IS LEFT OUT IS THE NEWEST DECK\'S, said by the function, and nought when the confirmed customers have left the newest deck: the tab and the dashboard say the same (findings F9, c-int-5)', async () => {
+  const db = fakeDb(book(proposed()), { rpc: RPCS });
+  await api(db, ADMIN, 'writeoffConfirm', { ref: 'W1', note: '' }, NOW);
+  // and then Saturday's deck comes in, and it names nobody who was confirmed
+  await db.from('defaulter_snapshots').insert([D('X1', 'KONGOWE', '2024-06-06', 2700000, { snapshot_date: '2026-11-28', weekday: 'SAT', upload_batch: 'b-sat', created_at: '2026-11-28T17:00:00Z' })]);
+  const sat = Date.parse('2026-11-28T09:00:00Z');
+  const list = await api(db, ADMIN, 'writeoffList', {}, sat);
+  assert.equal(list.leftOut.on, true);
+  assert.equal(list.leftOut.date, '2026-11-28', 'the newest deck is Saturday\'s');
+  assert.equal(list.leftOut.customers, 0); assert.equal(list.leftOut.arrears, 0);
+  const fri = await api(db, ADMIN, 'writeoffList', {}, NOW);
+  assert.equal(fri.leftOut.date, DAY); assert.equal(fri.leftOut.customers, 1); assert.equal(fri.leftOut.arrears, 1000000);
+});
+
+test('TWO ADMINS CONFIRMING TOGETHER: the first stands, the second is told somebody else has just confirmed it, and nobody\'s name or note is overwritten (finding c-int-3)', async () => {
+  const db = fakeDb(book(proposed()), { rpc: RPCS });
+  const TWO = { ...ADMIN, code: 'AD2', name: 'ADMIN TWO' };
+  const results = await Promise.allSettled([api(db, ADMIN, 'writeoffConfirm', { ref: 'W1', note: 'from one' }), api(db, TWO, 'writeoffConfirm', { ref: 'W1', note: 'from two' })]);
+  assert.equal(results.filter(r => r.status === 'fulfilled').length, 1, 'exactly one succeeds');
+  const lost = results.find(r => r.status === 'rejected');
+  assert.ok(lost && lost.reason.status === 400 && /mwingine|somebody else|already confirmed|tayari|imethibitishwa/i.test(lost.reason.message), 'and the other is told: ' + (lost && lost.reason.message));
+  const c = caseOf(db, 'W1');
+  assert.ok(['THE ADMIN', 'ADMIN TWO'].includes(c.confirmed_by));
+  assert.equal(c.confirmed_note, c.confirmed_by === 'THE ADMIN' ? 'from one' : 'from two', 'who and the note are of the same person');
+});

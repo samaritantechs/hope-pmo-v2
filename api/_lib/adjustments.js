@@ -10,7 +10,8 @@
 import { fetchAll } from './supabase.js';
 import { teamAllowed } from './auth.js';
 import { num } from './recovery.js';
-import { todayKey } from './time.js';
+import { todayKey, addDaysKey, weekMondayKey } from './time.js';
+import { onAnswersChanged } from './answer-cache.js';
 
 const K = v => String(v == null ? '' : v).trim().toUpperCase();
 
@@ -279,56 +280,114 @@ export function noteAdjustmentsWritten(db) { adjCache.delete(db); }
    that must not (call-core, the annual deck) pass `leftOut: false`. */
 export const ADJ_WRITEOFF_FN = 'writeoff_cells';
 export const ADJ_WRITEOFF_FILE = 'db/RUN-ME-095';
-const WO_TTL_MS = 60000;
-const WO_MISSING_TTL_MS = 5 * 60 * 1000;
-const WO_FAILED_TTL_MS = 30 * 1000;
+const WO_TTL_MS = 60000;                       // a reading is fresh this long
+const WO_STALE_OK_MS = 10 * 60 * 1000;         // and the last GOOD reading stands in this long when a fresh one cannot be had (STALE_OK_MS in supabase.js, #767)
+const WO_MISSING_TTL_MS = 5 * 60 * 1000;       // the function is not installed: not asked again for this long
+const WO_FAILED_TTL_MS = 2 * 60 * 1000;        // it failed (a statement timeout is the usual way): not asked again for this long
+const WO_STUCK_MS = 90 * 1000;                 // a reading still pending after this long is not joined: the next caller starts another (Part 160, DATA_STUCK_MS)
+const WO_MAX_KEYS = 24;                        // windows kept in memory for each database client: the week bar's arrows can ask for as many weeks as a person presses
 const WO_MAX_DAYS = 62;
-const woCache = new WeakMap();           // db -> Map('from|to' -> { at, cells, pending }) plus { missingAt, failedAt }
+const woCache = new WeakMap();                 // db -> { keys: Map('from|to' -> { at, cells, latest, pending, startedAt }), missingAt, failedAt }
 const woMissing_ = e => /could not find the function|does not exist|PGRST202|42883|schema cache/i.test(String((e && e.message) || e || ''));
-/** Called by every confirm and unconfirm, so an admin sees their own write-off on the next screen. */
+/** Called by every confirm and unconfirm, so an admin sees their own write-off on the next screen -- and, through the answer cache's hook below, by every
+    upload and every other write that drops the answers: a deck of a new day has a cell the memory cannot know. */
 export function noteWriteoffChanged(db) { woCache.delete(db); }
+onAnswersChanged(noteWriteoffChanged);
 
-/** The confirmed write-offs' cells for [from, to]: [{ team, date, arrears, n }], or null when the function is not
-    installed or failed. One read for each window and each minute, shared while in flight. */
-async function readWriteoff(db, from, to, nowMs) {
-  if (!db || typeof db.rpc !== 'function') return null;
+/** THE DAYS A SCREEN ASKS THE WRITE-OFF CELLS FOR -- ONE RULE, HERE, so that no screen can ask for the wrong ones.
+    A screen that draws a week's decks names that week's Monday (`weekMon`); the cells are asked for from there to the week's Sunday, never past today (no deck is
+    dated in the future). For the CURRENT week the window starts a week before TODAY instead of on the Monday: on a weekday the dashboard draws the newest deck of
+    today's weekday, and until today's current file lands (about 20:00; the morning file comes at about 05:00) that is last week's, a deck dated before this Monday. A
+    window that began on the Monday never held its cell, so for the whole working day the phone's T.DEF and the shared dashboard's stock read without the write-off
+    (the second reader's finding A1, Part 176 addendum 1). Eight days cost the database one read, the same as five, and every screen that asks for "this week" shares it. */
+export function writeoffWindow_(weekMon, nowMs) {
+  const at = nowMs || Date.now();
+  const mon = String(weekMon || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(mon)) return null;
+  const today = todayKey(at);
+  const sun = addDaysKey(mon, 6);
+  const to = sun < today ? sun : today;
+  const from = mon >= weekMondayKey(at) ? addDaysKey(today, -7) : mon;
+  return { from: from > to ? to : from, to };
+}
+
+const woState_ = db => {
+  let st = woCache.get(db);
+  if (!st) woCache.set(db, st = { keys: new Map(), missingAt: 0, failedAt: 0 });
+  return st;
+};
+
+/** THE CONFIRMED WRITE-OFFS' CELLS for [from, to], read ONCE for each window and each minute, shared while in flight, and NEVER A REASON TO WAIT.
+    Answers { cells, latest, state }. `cells` is [{ team, date, arrears, n }] or null. `latest` is the date of the newest current deck on or before `to`, which the
+    function says itself, so a screen can tell "nothing is left out on the newest deck" from "nothing was read". `state` is
+      'ok'      read fresh (this minute),
+      'stale'   the last good reading, because a fresh one is on its way or could not be had (never older than ten minutes),
+      'missing' the function is not installed (RUN-ME-095 not run),
+      'failed'  it failed lately and there is no good reading to stand in,
+      'late'    a budgeted caller would not wait for a first reading that is not in yet,
+      'none'    nothing to ask (no client, an unreadable or over-long window).
+    `budgetMs` above nought is what the call path passes (the phone's strip is built from the shared dashboard). That caller takes whatever is in memory AT ONCE, and
+    waits only for a FIRST reading, and then only for what is left of the budget counted from when the reading STARTED, so a function that is slow or never answers is paid
+    for once and not again by every strip that follows it (the second reader's finding A4). A caller with no budget (a report, the tab) waits for the answer.
+    One failure does not switch the other windows off, and it never throws a good reading away (finding A3): a failed or timed-out function is not asked again for two
+    minutes, and for those two minutes the last good reading, if there is one, stands in. */
+async function woRead_(db, from, to, nowMs, budgetMs = 0) {
+  const nothing = state => ({ cells: null, latest: null, state });
+  if (!db || typeof db.rpc !== 'function') return nothing('none');
   const f = String(from || '').slice(0, 10);
   let t = String(to || '').slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || f > t) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || f > t) return nothing('none');
   const at = nowMs || Date.now();
   /* NO DECK IS DATED IN THE FUTURE: a week that runs on to its Sunday is asked for to today, so the screens that read "this week" with different ends share ONE read of the
      database (the dashboard asks to today, the weekly report to Sunday), and a window that begins after today holds nothing. */
   const today = todayKey(at);
   if (t > today) t = today;
-  if (f > t) return [];
-  if ((Date.parse(t + 'T00:00:00Z') - Date.parse(f + 'T00:00:00Z')) / 86400000 > WO_MAX_DAYS) return null;   // a year-long window is not a question for this
-  let m = woCache.get(db);
-  if (!m) woCache.set(db, m = new Map());
-  const flag = m.get('!');
-  if (flag && flag.missingAt && (at - flag.missingAt) < WO_MISSING_TTL_MS) return null;
-  if (flag && flag.failedAt && (at - flag.failedAt) < WO_FAILED_TTL_MS) return null;
-  const key = f + '|' + t, hit = m.get(key);
-  if (hit) {
-    if (hit.pending) return hit.pending;
-    if (hit.cells && (at - hit.at) < WO_TTL_MS) return hit.cells;
-  }
-  const pending = (async () => {
-    try {
-      const { data, error } = await db.rpc(ADJ_WRITEOFF_FN, { p_from: f, p_to: t });
-      if (error) throw error;
-      const cells = (data && Array.isArray(data.cells) ? data.cells : []).map(c => ({
-        team: String(c.team == null ? '' : c.team), date: String(c.date || '').slice(0, 10), arrears: num(c.arrears), n: Math.max(0, Math.round(num(c.n))) }))
-        .filter(c => c.date);
-      m.set(key, { at, cells });
-      return cells;
-    } catch (e) {
-      m.delete(key);
-      m.set('!', woMissing_(e) ? { missingAt: at } : { failedAt: at });
-      return null;
+  if (f > t) return { cells: [], latest: null, state: 'ok' };
+  if ((Date.parse(t + 'T00:00:00Z') - Date.parse(f + 'T00:00:00Z')) / 86400000 > WO_MAX_DAYS) return nothing('none');   // a year-long window is not a question for this
+  const st = woState_(db), key = f + '|' + t, hit = st.keys.get(key);
+  const good = hit && hit.cells ? hit : null;
+  const age = good ? at - good.at : Infinity;
+  if (good && age < WO_TTL_MS) return { cells: good.cells, latest: good.latest, state: 'ok' };              // fresh: no failure anywhere else matters
+  const stale = good && age < WO_STALE_OK_MS ? { cells: good.cells, latest: good.latest, state: 'stale' } : null;
+  if (st.missingAt && (at - st.missingAt) < WO_MISSING_TTL_MS) return nothing('missing');
+  if (st.failedAt && (at - st.failedAt) < WO_FAILED_TTL_MS) return stale || nothing('failed');
+  /* A reading in flight is JOINED; one that has been running too long is left to finish or to die, and a new one is started. */
+  let entry = hit && hit.pending && (at - hit.startedAt) < WO_STUCK_MS ? hit : null;
+  if (!entry) {
+    entry = { at: good ? good.at : 0, cells: good ? good.cells : undefined, latest: good ? good.latest : null, pending: null, startedAt: at };
+    st.keys.set(key, entry);
+    const mine = entry;
+    entry.pending = (async () => {
+      try {
+        const { data, error } = await db.rpc(ADJ_WRITEOFF_FN, { p_from: f, p_to: t });
+        if (error) throw error;
+        const cells = (data && Array.isArray(data.cells) ? data.cells : []).map(c => ({
+          team: String(c.team == null ? '' : c.team), date: String(c.date || '').slice(0, 10), arrears: num(c.arrears), n: Math.max(0, Math.round(num(c.n))) }))
+          .filter(c => c.date);
+        const latest = data && data.latest ? String(data.latest).slice(0, 10) : null;
+        if (st.keys.get(key) === mine) st.keys.set(key, { at, cells, latest });
+        st.missingAt = 0; st.failedAt = 0;
+        return { cells, latest };
+      } catch (e) {
+        if (st.keys.get(key) === mine) { if (mine.cells) st.keys.set(key, { at: mine.at, cells: mine.cells, latest: mine.latest }); else st.keys.delete(key); }
+        if (woMissing_(e)) st.missingAt = at; else st.failedAt = at;
+        return null;
+      }
+    })();
+    if (st.keys.size > WO_MAX_KEYS) {                       // memory: the oldest reading that is not in flight goes
+      let oldest = null;
+      for (const [k, v] of st.keys) if (k !== key && !v.pending && (oldest == null || v.at < st.keys.get(oldest).at)) oldest = k;
+      if (oldest != null) st.keys.delete(oldest);
     }
-  })();
-  m.set(key, { at: (hit && hit.at) || 0, cells: hit && hit.cells, pending });
-  return pending;
+  }
+  const pending = entry.pending;
+  const answer = r => r ? { cells: r.cells, latest: r.latest, state: 'ok' } : (stale || nothing(st.missingAt ? 'missing' : 'failed'));
+  if (!(budgetMs > 0)) return answer(await pending);
+  if (stale) return stale;                                  // a budgeted caller never waits for the refresh of something it already holds
+  const left = budgetMs - (at - entry.startedAt);
+  if (left <= 0) return nothing('late');
+  const r = await within_(pending, left, undefined);
+  return r === undefined ? nothing('late') : answer(r);
 }
 
 async function readAdjustments(db, nowMs) {
@@ -360,28 +419,52 @@ async function readAdjustments(db, nowMs) {
   return pending;
 }
 
-/** WHAT THE CONFIRMED WRITE-OFFS OWE for a window, for the teams `user` may see, for the Write-off tab's own words: [{ team, date, amount, n }], or null when db/RUN-ME-095 is not run
-    or the function did not answer. The very reader (and memory) the folds use, so the tab and the dashboard cannot say two things. */
-export async function writeoffCellsFor_(db, user, { from, to, nowMs = 0 } = {}) {
-  const all = await readWriteoff(db, from, to, nowMs);
-  if (all == null) return null;
-  return all.filter(c => teamAllowed(user, c.team)).map(c => ({ team: c.team, date: c.date, amount: c.arrears, n: c.n }));
+/** THE CONFIRMED WRITE-OFFS, LOOKED UP: one cell for each team and day, for the teams `user` may see. Two spellings of one team (K) are ONE team, so their cells ADD
+    (the second reader's finding F7); `of(team, date)` is one team's cell on one day ({ team, date, amount, n }) or null, `on(date)` is every team's cell on a day. */
+function woLookup_(r, user) {
+  const by = new Map();
+  for (const c of (r.cells || [])) {
+    if (!teamAllowed(user, c.team)) continue;
+    const k = K(c.team) + '|' + c.date, w = by.get(k);
+    if (w) { w.amount += c.arrears; w.n += c.n; } else by.set(k, { team: c.team, date: c.date, amount: c.arrears, n: c.n });
+  }
+  return { cells: [...by.values()], latest: r.latest || null, state: r.state,
+    of: (team, date) => by.get(K(team) + '|' + String(date || '').slice(0, 10)) || null,
+    on: date => { const d = String(date || '').slice(0, 10); return [...by.values()].filter(c => c.date === d); } };
 }
 
-export async function adjReceived_(db, user, { from, to, budgetMs = 0, leftOut = true, woFrom = null, nowMs = 0 } = {}) {
+/** WHAT THE CONFIRMED WRITE-OFFS OWE for a window, for the teams `user` may see, for the Write-off tab's own words:
+    { cells: [{ team, date, amount, n }] | null, latest, state } -- see woRead_ for the states. The very reader (and memory) the folds use, so the tab and the dashboard
+    cannot say two things. */
+export async function writeoffCellsFor_(db, user, { from, to, nowMs = 0 } = {}) {
+  const r = woLookup_(await woRead_(db, from, to, nowMs), user);
+  return { cells: r.state === 'none' || r.state === 'missing' || r.state === 'failed' || r.state === 'late' ? null : r.cells, latest: r.latest, state: r.state };
+}
+
+/** THE CELLS A REPORT DRAWS A WEEK WITH, for a report that has no use for the register (the leader reports' team progress): { of(team, date), on(date), cells, latest,
+    state } for the week whose Monday is `weekMon`, by the one window rule (writeoffWindow_), from the one reader and its memory. */
+export async function writeoffForWeek_(db, user, { weekMon, nowMs = 0, budgetMs = 0 } = {}) {
+  const w = writeoffWindow_(weekMon, nowMs);
+  return woLookup_(w ? await woRead_(db, w.from, w.to, nowMs, budgetMs) : { cells: null, latest: null, state: 'none' }, user);
+}
+
+export async function adjReceived_(db, user, { from, to, budgetMs = 0, leftOut = true, woWeek = null, nowMs = 0 } = {}) {
   /* `budgetMs` is passed by everything on the call path and by nothing else: a report can wait
      for its own correction, the phone cannot. See ADJ_BUDGET_MS above.
 
      THE WRITTEN-OFF CELLS ARE ASKED FOR IN THE SAME BREATH, each read with its own time limit, so a slow
      one can never take the register's answer with it (see the note above readWriteoff). `leftOut: false`
      is what a caller says when it must not read them (the call app's own lists, the annual deck);
-     `woFrom` narrows the days they are asked for to the days the caller actually draws. */
+     `woWeek` is the Monday of the week the caller draws the decks of: the days the cells are asked for come from writeoffWindow_, the one rule, and not from the register's own
+     `from`/`to`, which are wider and mean something else. A caller that passes no week gets the register's own window. The call path's budget applies to the cells too, and
+     means what it says there: take what is in memory at once, wait only for a first reading (see woRead_). */
   const regAsk = budgetMs > 0 ? within_(readAdjustments(db), budgetMs, null) : readAdjustments(db);
-  const woAsk = leftOut === false ? Promise.resolve(null)
-    : budgetMs > 0 ? within_(readWriteoff(db, woFrom || from, to, nowMs), budgetMs, null) : readWriteoff(db, woFrom || from, to, nowMs);
-  const [all, woAll] = await Promise.all([regAsk, woAsk]);
-  const woHere = (woAll || []).filter(c => teamAllowed(user, c.team));
-  if (all == null && !woHere.length) return null;        // db/RUN-ME-015 not run here (and nothing written off) -- reports are unchanged
+  const ww = woWeek ? writeoffWindow_(woWeek, nowMs) : null;
+  const woAsk = leftOut === false ? Promise.resolve({ cells: null, latest: null, state: 'none' })
+    : woRead_(db, ww ? ww.from : from, ww ? ww.to : to, nowMs, budgetMs);
+  const [all, woRaw] = await Promise.all([regAsk, woAsk]);
+  const wo = woLookup_(woRaw, user);
+  if (all == null && !wo.cells.length) return null;      // db/RUN-ME-015 not run here (and nothing written off) -- reports are unchanged
   /* THE DATE WINDOW, APPLIED HERE. It used to be a `gte`/`lte` on the wire; on tens of rows
      that is a round trip to save nothing, and it is what stopped the register being shared
      between two callers asking for two different ranges in one request. */
@@ -443,12 +526,13 @@ export async function adjReceived_(db, user, { from, to, budgetMs = 0, leftOut =
      `woOf(team, date)` is one team's cell on one day ({ amount, n }) or null; `woOn(date)` is
      every team's cell on a day; `woCells` is the lot. The folds below subtract these, equally
      from both arrears books -- see the note above readWriteoff. */
-  const woBy = new Map();
-  for (const c of woHere) woBy.set(K(c.team) + '|' + c.date, { team: c.team, date: c.date, amount: c.arrears, n: c.n });
   return { total, seen, unattributed,
-    woCells: [...woBy.values()],
-    woOf: (team, date) => woBy.get(K(team) + '|' + String(date || '').slice(0, 10)) || null,
-    woOn: date => { const d = String(date || '').slice(0, 10); return [...woBy.values()].filter(c => c.date === d); },
+    woCells: wo.cells,
+    woOf: wo.of,
+    woOn: wo.on,
+    /* HOW THE CELLS WERE READ ('ok', 'stale', 'missing', 'failed', 'late', 'none': see woRead_) and the date of the newest current deck the function knows, so a screen can say
+       what it did not do (CLAUDE.md section 2) instead of printing a figure that looks complete. */
+    woState: wo.state, woLatest: wo.latest,
     of: (target, team) => byTeam.get(target + '|' + K(team)) || 0,
     onDay: (target, date) => byDay.get(target + '|' + String(date).slice(0, 10)) || 0,
     /* The register rows themselves, netted per team per day, for a caller that fills cells
