@@ -7,7 +7,7 @@
                                                                                                                                           -- the owner, 29 Nov 2026
 
      1. the tab is in the sidebar for an admin and for a role it is ticked for, and for nobody else;
-     2. the list is the customers whose chronic date is more than 18 months old (not the recent one, not the one exactly on the line), oldest first, with the cards counting them;
+     2. the list is the customers whose chronic date is more than 18 months old (not the recent one, not the one exactly on the line), oldest first, with the cards counting them (seven since Part 176: the Confirmed card);
      3. a card is a filter (the direct list card shows the customers on it and nobody else), the team pick narrows, a search keeps the handlers (the cards still tap after it);
      4. a tap on a row opens the NORMAL defaulter card with the write-off section: seven boxes in the owner's order, the comment, no papers;
      5. ticking is live (the hint says "not yet" at two reasons and "direct list" at a death or at three), a save writes the case and the list behind follows (the customer moves
@@ -171,8 +171,8 @@ check('2 a row says the name, team, chronic date, whole months, and what is owed
 const circle = await page.evaluate(() => { const tr = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(t => t.children[1].textContent.indexOf('1001') === 0); return !!tr && /dn/.test(tr.children[1].innerHTML.replace(/&nbsp;/g, ' ')) && tr.children[1].children.length > 0; });
 check('2 the demand-notice d rides on a REF that has a notice (1001)', circle);
 let k = await kpisOf(page);
-check('2 six cards: 5 over 18 months, 2 not looked at (1001 1004), 1 marked not direct (1002), 2 direct (1003 1007), 0 left the file, 5 all',
-  k.length === 6 && k.map(x => x[1].split(' ')[0]).join(',') === '5,2,1,2,0,5' && k[0][2] === true, JSON.stringify(k));
+check('2 seven cards: 5 over 18 months, 2 not looked at (1001 1004), 1 marked not direct (1002), 2 direct (1003 1007), 0 confirmed (Part 176), 0 left the file, 5 all',
+  k.length === 7 && k.map(x => x[1].split(' ')[0]).join(',') === '5,2,1,2,0,0,5' && k[0][2] === true, JSON.stringify(k));
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'writeoff-list.png') }); }
 
 // ---- 3 a card is a filter

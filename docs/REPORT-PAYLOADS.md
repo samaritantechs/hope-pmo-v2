@@ -238,6 +238,20 @@ never contents. **`writeoffSave`** (`ref, reasons[], comment`) answers like `wri
 most 600 KB; five papers a case) answers `{ref, files[]}`. **`writeoffFile`** (`id`) answers `{id, ref, name, mime, bytes, data}` (the contents, base64): the only answer that carries them.
 **`writeoffFileRemove`** (`id`) answers `{ref, removed, files[]}`.
 
+**Confirming (handbook Part 176).** Two more functions, **`writeoffConfirm`** (`ref, note`) and **`writeoffUnconfirm`** (`ref`): gated on the tab `settings` (the admin's own; `requireAdmin`), both in `AUDITED`
+(so a view-only code is refused at the one door), both answer like `writeoffCase` with the case as it now stands. A confirmation needs a case on the direct list, a customer on the latest current deck of
+the viewer's teams, over the line and owing something; it keeps `confirmed_at`, `confirmed_by`, `confirmed_arrears` (what the customer owed at that moment) and `confirmed_note` (up to 1,000 characters,
+text), brings the case's name, team and figures up to the deck's, and locks the ticks and the papers until it is taken back. **New fields:** on every `writeoffList` row and on `writeoffCase`'s `row`:
+`paidSince` (what was owed when confirmed less what the latest deck says now, never below nothing; null for a case that is not confirmed or whose customer has left the file) and `leftFile` (confirmed and
+no longer on the latest deck: the deck cannot say whether they paid or were taken off, so no figure is made up); on `writeoffCase`: `canConfirm` (the person holds Settings and is not view-only); on
+`writeoffList`: `leftOut` = `null` when nothing is confirmed, else `{ on: true, date, arrears, customers, teams[{ team, arrears, customers }] }` (what the confirmed customers owe on the newest current deck,
+for the viewer's teams, asked of the very reader the dashboard asks) or `{ on: false, file: 'db/RUN-ME-095', note }` where the database function is not there or did not answer in time (the confirmation is
+saved; nothing leaves a total until the file is run). **On the screens that draw the arrears stock** (`dashboardFull`, the phone's daily summary, `weekly`, `leaderReports`, `officerBoards`) the arrears and the customer counts are already WITHOUT the confirmed
+customers (a team-day row of `withAdjDef_` carries `wo_amt` and `wo_n`, what was left out of it; a recovery standing entry of `standingWithAdj` carries `writtenOff` and `writtenOffN`, and its `initial`,
+`current` and customer counts are without them **by the same amount on both sides, so `recovered` is exactly what it was**); **only the dashboard says so in its answer**: `cards` and
+`totals.defaulterLatest` carry `writtenOff: { arrears, customers }`, and a team of `teams[]` carries `defaulterWrittenOff` and `defaulterWrittenOffN`, each only when something was left out. **A book with nothing confirmed, or without `db/RUN-ME-095`, answers exactly what it answered before: none of these fields appears.** The commission board, the month report, the Expected sheets, the phone's
+lists, the bell and the annual deck do not ask for the cells (`adjReceived_(..., { leftOut: false })`).
+
 <details><summary>Appendix — generated key list for the working screens</summary>
 
 ```

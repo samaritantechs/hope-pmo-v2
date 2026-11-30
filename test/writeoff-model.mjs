@@ -1,0 +1,48 @@
+/* THE RULE OF db/RUN-ME-095 (writeoff_cells), WRITTEN AGAIN IN JAVASCRIPT -- the one copy both the tests' stand-in for the database function
+   (test/snapshot-totals-rpc.mjs: WRITEOFF_CELLS_RPC) and the kept PostgreSQL check (tools/db-checks/writeoff-cells.mjs) read.
+
+   For each day with a CURRENT defaulters deck in [from, to] -- and the newest current deck on or before `to`, even when it is before `from` --
+   per team: what the CONFIRMED write-off customers owe on that deck, and how many they are. Clause for clause with the SQL:
+     * only confirmed cases (confirmed_at set);
+     * only the current deck, only rows stamped with the date's OWN weekday (a deck of that date filed under another weekday is not the day's);
+     * the winning upload of each team and day: the newest by time, a tie going to the larger upload id (the rule recovery_standing and the
+       RUN-ME-089 stamp use, and snapshots.js pickLatestBatch);
+     * one row for a customer and day (the newest), under the team that row says; a figure that is not known counts as nothing, the customer still counts;
+     * a customer with no team is the team ''.
+   The test that holds this to the SQL is the kept check, on random books. */
+const DY = d => ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(d + 'T12:00:00Z').getUTCDay()];
+const day10 = v => String(v == null ? '' : v).slice(0, 10);
+const keyOf = t => (t == null ? '\u0000' : String(t));
+const time = v => String(v == null ? '' : v);
+
+/** [{ team, date, arrears, n }] sorted by date, then team. `rows` are deck rows; `confirmed` a Set (or array) of the REFs of the confirmed cases. */
+export function writeoffCellsModel(rows, confirmed, from, to) {
+  const want = confirmed instanceof Set ? confirmed : new Set(confirmed || []);
+  if (!want.size) return [];
+  const cur = (rows || []).filter(r => r.snapshot_type === 'current').map(r => ({ ...r, snapshot_date: day10(r.snapshot_date) }));
+  const dates = new Set(cur.filter(r => r.snapshot_date >= from && r.snapshot_date <= to).map(r => r.snapshot_date));
+  const before = cur.filter(r => r.snapshot_date <= to).map(r => r.snapshot_date).sort().pop();
+  if (before) dates.add(before);
+  const cells = new Map();
+  for (const d of dates) {
+    const day = cur.filter(r => r.snapshot_date === d && r.weekday === DY(d));
+    const win = new Map();
+    for (const r of day) {
+      const k = keyOf(r.team), w = win.get(k);
+      if (!w || time(r.created_at) > time(w.created_at) || (time(r.created_at) === time(w.created_at) && String(r.upload_batch) > String(w.upload_batch))) win.set(k, r);
+    }
+    const per = new Map();
+    for (const r of day) {
+      if (!want.has(r.ref)) continue;
+      if (String(r.upload_batch) !== String(win.get(keyOf(r.team)).upload_batch)) continue;
+      const o = per.get(r.ref);
+      if (!o || time(r.created_at) > time(o.created_at)) per.set(r.ref, r);
+    }
+    for (const r of per.values()) {
+      const team = r.team == null ? '' : String(r.team), k = d + '|' + team;
+      const c = cells.get(k) || cells.set(k, { team, date: d, arrears: 0, n: 0 }).get(k);
+      c.arrears += r.arrears == null ? 0 : Number(r.arrears); c.n++;
+    }
+  }
+  return [...cells.values()].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.team < b.team ? -1 : a.team > b.team ? 1 : 0);
+}

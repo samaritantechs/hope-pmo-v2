@@ -304,9 +304,21 @@ const BUDGETS = [
      database do it instead? It IS the database: the calls are stamped by pg_cron (db/RUN-ME-089), the portal only adds them up by the
      definitions it already has (legalGrandTotals_ = legalGrand_ for the total row, so the dashboard and the Legal tab cannot differ).
      Rows unchanged: the stamped rows of one week for the scope, a few hundred at most. Where the file is not run the function is
-     answered "missing" once and remembered five minutes (a cheap failed call, no row). Not on an upload or a call. */
-  ['Dashboard (all teams)',   'dashboardFull', {}, ADMIN,   83,  90000,  41,  5500],
-  ['Dashboard (one team)',    'dashboardFull', {}, OFFICER, 63,  40000,  40,   900],
+     answered "missing" once and remembered five minutes (a cheap failed call, no row). Not on an upload or a call.
+
+     41 -> 42 and 40 -> 41 (2026-11-30, handbook Part 176): WHAT THE CONFIRMED WRITE-OFFS OWE. "Already written off customer's arreas
+     shouldn't count to total arreas of a team ... a team has 100m total def of 40 customers and 3 have 2m, so total arrea of the team
+     should count 98m" -- the owner, 29 Nov. ONE more call, writeoff_cells (db/RUN-ME-095: per team and deck day, what the confirmed
+     customers owe on that day's current deck), in the wave this screen already makes beside the Iliyonasia register, so it adds no
+     wall time unless it is the slowest read in it, and under the same ADJ_BUDGET_MS (1.5 s): past that, or where the file is not run,
+     or on any failure, every figure is exactly what the decks say and the Write-off tab says so. Could the database do it instead? It
+     IS the database: the portal never adds a customer up, it takes the team's cell off both arrears books (recovery does not move).
+     Rows unchanged: the cells of one week for the scope (a few dozen at most, none until an admin confirms a write-off). Remembered
+     a minute for each server, shared while in flight, so the field pays one such call a minute for each server, not one for each
+     screen; with nobody confirmed the function reads one small table and no deck. Not on an upload. On a call only through the
+     phone's T.DEF (the next row's note). */
+  ['Dashboard (all teams)',   'dashboardFull', {}, ADMIN,   83,  90000,  42,  5500],
+  ['Dashboard (one team)',    'dashboardFull', {}, OFFICER, 63,  40000,  41,   900],
   /* THE COMPANY'S LINE FOR A SCOPED ORODHA (2026-10-16): "the red conditional format from the whole company is what they
      see ... not their own pivot ... They can't see company wide data". A second call the screen makes after it has
      painted, so the dashboard's own budget above is untouched. COLD it is the whole-book dashboard (the line is its grand
@@ -314,7 +326,7 @@ const BUDGETS = [
      deployment and the whole-book viewers' own dashboards refresh it -- so three hundred team codes in one morning cost
      one such read, not three hundred. Could the database do it instead? It does: these are the same aggregate reads the
      all-teams dashboard already makes. */
-  ['Company line (one team, cold)', 'orodhaJudge', { rows: [{ team: 'KONGOWE', tColPct: 50 }] }, OFFICER, 83, 90000, 41, 5500],   // 40 -> 41 with the dashboard it reads (Part 151)
+  ['Company line (one team, cold)', 'orodhaJudge', { rows: [{ team: 'KONGOWE', tColPct: 50 }] }, OFFICER, 83, 90000, 42, 5500],   // 40 -> 41 with the dashboard it reads (Part 151); 41 -> 42 for the write-offs' cell, the same one call (Part 176)
   /* +3 TRIPS (2026-10-12): the legal recovery slide -- "add legal recovery slide at presentation,
      todays and weekly recovery columns as pmo recovery does". The notice register scoped like
      every other read here, the ledger fold, and the week's ledger rows. Could the database do
@@ -355,7 +367,11 @@ const BUDGETS = [
      arrears at the end of the week, which no team total can answer -- so the row budget here
      stays above zero on purpose. Everything else on the report is a sum. */
   // +1 trip (2026-09-21): recovery_standing for the five days and the week's end, one call.
-  ['Weekly report',           'weekly',        {}, ADMIN,   45,  90000,  15,  3500],
+  /* 15 -> 16 (2026-11-30, handbook Part 176): the confirmed write-offs' cells (db/RUN-ME-095), asked in the same wave as the
+     Iliyonasia register the week already reads, because the week's arrears books are corrected by the register and must leave
+     the written-off customers out on the same terms (recovery does not move). One call, a minute's memory for each server, its own
+     time limit; no deck row is read for it and none at all until an admin confirms a write-off. A portal screen: nothing on an upload or a call. */
+  ['Weekly report',           'weekly',        {}, ADMIN,   45,  90000,  16,  3500],
   ['The bell',                'notifications', {}, ADMIN,    6,    200,   6,   200],
   ['The bell (one team)',     'notifications', {}, OFFICER,  6,    200,   6,   200],
   /* =====================================================================================
@@ -819,7 +835,14 @@ const PHONE = [
      falls back to that arithmetic with a note. */
   /* 32 -> 31 (2026-11-23, handbook Part 136): the strip's Exp.Def figure is the phone's own Exp.Def list, which no longer asks the
      all-time lookup (db.rpc('defaulter_ghost_rows')): the one statement on this path that timed out, with up to 800 ms of budget. */
-  ['Calls: daily summary', 'api_callDailySummary', ['DEV1'], 31, 40000],
+  /* 31 -> 32 (2026-11-30, handbook Part 176): THE PHONE'S T.DEF IS THE DASHBOARD'S OWN FIGURE (the strip is buildDashboard), so when the
+     confirmed write-offs leave a team's total ("the team should count 98m") the phone's T.DEF must read 98m too: two answers that can
+     disagree on a wall in front of the company is the one thing this strip is built not to do. RULE 1, COUNTED: ONE more call
+     (writeoff_cells, db/RUN-ME-095) in the dashboard's own wave, inside ADJ_BUDGET_MS (1.5 s: past it the strip is built from the decks,
+     as before); the strip is kept two minutes for each scope and the cells a minute for each server, so forty handsets still cost one such call
+     a minute, not forty; and until an admin confirms a write-off the function reads one small table and no deck row. Nothing on an
+     upload. The Exp.Def list, the bell and the sync do not read it (leftOut: false). */
+  ['Calls: daily summary', 'api_callDailySummary', ['DEV1'], 32, 40000],
   /* THE PHONE'S OWN EXP.DEF LIST, WHICH NEVER HAD A BUDGET (noted in #697, and left). Measured 11 trips and 107 rows on this book:
      the device and its scope, the day's called numbers, then the list itself -- two one-row reads that say which files the day has,
      the teams, the rotation's settings and the day's own two files (expdfCore). It was 12 with the all-time lookup. A ceiling. */

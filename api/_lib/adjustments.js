@@ -10,6 +10,7 @@
 import { fetchAll } from './supabase.js';
 import { teamAllowed } from './auth.js';
 import { num } from './recovery.js';
+import { todayKey } from './time.js';
 
 const K = v => String(v == null ? '' : v).trim().toUpperCase();
 
@@ -241,6 +242,95 @@ function within_(p, ms, fallback) {
 /** Called by every write to the register, so an admin sees their own entry immediately. */
 export function noteAdjustmentsWritten(db) { adjCache.delete(db); }
 
+/* =====================================================================================
+   WRITTEN-OFF CUSTOMERS, LEFT OUT OF A TEAM'S ARREARS -- the same place, the same two books.
+   =====================================================================================
+     "Already written off customer's arreas shouldn't count to total arreas of a team like a
+      team has 100m total def of 40 customers and 3 have 2m, so total arrea of the team should
+      count 98m" -- the owner, 29 Nov 2026 (handbook Part 176)
+
+   The admin confirms a write-off on the Write-off tab (writeoff.js). What the confirmed
+   customers owe on each day's CURRENT deck is asked of the database ONCE (writeoff_cells,
+   db/RUN-ME-095: per team and day, the amount and how many customers), and it comes off the
+   team's totals HERE, in the same two folds the register already goes through (withAdjDef_ for
+   the team-day rows, standingWithAdj for the one recovery rule), so no screen holds a second
+   copy of the rule and a screen that applies the register to the arrears gets this for free.
+
+   THE SAME AMOUNT COMES OFF BOTH BOOKS, on the day: the initial total and the current total
+   lose what the confirmed customers owe on that day's current deck. Recovery is initial less
+   current, so it does not move -- the part of a confirmed customer's debt that is PAID still
+   shows as recovery (the morning figure keeps it, the evening figure no longer has it), which is
+   exactly "to acknowledge staff effort" without writing the same shilling into the register as
+   well (the register's own warning: a payment registered AND seen on the next deck counts
+   twice). What it does change is the stock: the team's arrears and its customers read without
+   the written-off ones.
+
+   NOT THE REGISTER'S WAY, AND WHY: a register row is one day's hand-typed correction and the
+   book reads the whole table once a minute; a write-off lasts for ever and applies to every
+   day's deck, so it is asked of the decks instead and never written into the register.
+
+   IT NEVER HOLDS ANYBODY UP. It is read inside the same wave as the register, behind its own
+   one-minute memo and its own time limit on the call path (the phone's summary strip is built
+   from the shared dashboard); not answered in time, or the function not installed (RUN-ME-095
+   not run), or any failure, means null and every figure is exactly what the decks say -- the
+   same answer a book without the file gets, which the Write-off tab says in words.
+
+   IT IS NEVER READ DURING AN UPLOAD, and the call app's own lists do not read it: the callers
+   that must not (call-core, the annual deck) pass `leftOut: false`. */
+export const ADJ_WRITEOFF_FN = 'writeoff_cells';
+export const ADJ_WRITEOFF_FILE = 'db/RUN-ME-095';
+const WO_TTL_MS = 60000;
+const WO_MISSING_TTL_MS = 5 * 60 * 1000;
+const WO_FAILED_TTL_MS = 30 * 1000;
+const WO_MAX_DAYS = 62;
+const woCache = new WeakMap();           // db -> Map('from|to' -> { at, cells, pending }) plus { missingAt, failedAt }
+const woMissing_ = e => /could not find the function|does not exist|PGRST202|42883|schema cache/i.test(String((e && e.message) || e || ''));
+/** Called by every confirm and unconfirm, so an admin sees their own write-off on the next screen. */
+export function noteWriteoffChanged(db) { woCache.delete(db); }
+
+/** The confirmed write-offs' cells for [from, to]: [{ team, date, arrears, n }], or null when the function is not
+    installed or failed. One read for each window and each minute, shared while in flight. */
+async function readWriteoff(db, from, to, nowMs) {
+  if (!db || typeof db.rpc !== 'function') return null;
+  const f = String(from || '').slice(0, 10);
+  let t = String(to || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || f > t) return null;
+  const at = nowMs || Date.now();
+  /* NO DECK IS DATED IN THE FUTURE: a week that runs on to its Sunday is asked for to today, so the screens that read "this week" with different ends share ONE read of the
+     database (the dashboard asks to today, the weekly report to Sunday), and a window that begins after today holds nothing. */
+  const today = todayKey(at);
+  if (t > today) t = today;
+  if (f > t) return [];
+  if ((Date.parse(t + 'T00:00:00Z') - Date.parse(f + 'T00:00:00Z')) / 86400000 > WO_MAX_DAYS) return null;   // a year-long window is not a question for this
+  let m = woCache.get(db);
+  if (!m) woCache.set(db, m = new Map());
+  const flag = m.get('!');
+  if (flag && flag.missingAt && (at - flag.missingAt) < WO_MISSING_TTL_MS) return null;
+  if (flag && flag.failedAt && (at - flag.failedAt) < WO_FAILED_TTL_MS) return null;
+  const key = f + '|' + t, hit = m.get(key);
+  if (hit) {
+    if (hit.pending) return hit.pending;
+    if (hit.cells && (at - hit.at) < WO_TTL_MS) return hit.cells;
+  }
+  const pending = (async () => {
+    try {
+      const { data, error } = await db.rpc(ADJ_WRITEOFF_FN, { p_from: f, p_to: t });
+      if (error) throw error;
+      const cells = (data && Array.isArray(data.cells) ? data.cells : []).map(c => ({
+        team: String(c.team == null ? '' : c.team), date: String(c.date || '').slice(0, 10), arrears: num(c.arrears), n: Math.max(0, Math.round(num(c.n))) }))
+        .filter(c => c.date);
+      m.set(key, { at, cells });
+      return cells;
+    } catch (e) {
+      m.delete(key);
+      m.set('!', woMissing_(e) ? { missingAt: at } : { failedAt: at });
+      return null;
+    }
+  })();
+  m.set(key, { at: (hit && hit.at) || 0, cells: hit && hit.cells, pending });
+  return pending;
+}
+
 async function readAdjustments(db, nowMs) {
   const at = nowMs || Date.now();
   const hit = adjCache.get(db);
@@ -270,17 +360,32 @@ async function readAdjustments(db, nowMs) {
   return pending;
 }
 
-export async function adjReceived_(db, user, { from, to, budgetMs = 0 } = {}) {
+/** WHAT THE CONFIRMED WRITE-OFFS OWE for a window, for the teams `user` may see, for the Write-off tab's own words: [{ team, date, amount, n }], or null when db/RUN-ME-095 is not run
+    or the function did not answer. The very reader (and memory) the folds use, so the tab and the dashboard cannot say two things. */
+export async function writeoffCellsFor_(db, user, { from, to, nowMs = 0 } = {}) {
+  const all = await readWriteoff(db, from, to, nowMs);
+  if (all == null) return null;
+  return all.filter(c => teamAllowed(user, c.team)).map(c => ({ team: c.team, date: c.date, amount: c.arrears, n: c.n }));
+}
+
+export async function adjReceived_(db, user, { from, to, budgetMs = 0, leftOut = true, woFrom = null, nowMs = 0 } = {}) {
   /* `budgetMs` is passed by everything on the call path and by nothing else: a report can wait
-     for its own correction, the phone cannot. See ADJ_BUDGET_MS above. */
-  const all = budgetMs > 0
-    ? await within_(readAdjustments(db), budgetMs, null)
-    : await readAdjustments(db);
-  if (all == null) return null;        // db/RUN-ME-015 not run here -- reports are unchanged
+     for its own correction, the phone cannot. See ADJ_BUDGET_MS above.
+
+     THE WRITTEN-OFF CELLS ARE ASKED FOR IN THE SAME BREATH, each read with its own time limit, so a slow
+     one can never take the register's answer with it (see the note above readWriteoff). `leftOut: false`
+     is what a caller says when it must not read them (the call app's own lists, the annual deck);
+     `woFrom` narrows the days they are asked for to the days the caller actually draws. */
+  const regAsk = budgetMs > 0 ? within_(readAdjustments(db), budgetMs, null) : readAdjustments(db);
+  const woAsk = leftOut === false ? Promise.resolve(null)
+    : budgetMs > 0 ? within_(readWriteoff(db, woFrom || from, to, nowMs), budgetMs, null) : readWriteoff(db, woFrom || from, to, nowMs);
+  const [all, woAll] = await Promise.all([regAsk, woAsk]);
+  const woHere = (woAll || []).filter(c => teamAllowed(user, c.team));
+  if (all == null && !woHere.length) return null;        // db/RUN-ME-015 not run here (and nothing written off) -- reports are unchanged
   /* THE DATE WINDOW, APPLIED HERE. It used to be a `gte`/`lte` on the wire; on tens of rows
      that is a round trip to save nothing, and it is what stopped the register being shared
      between two callers asking for two different ranges in one request. */
-  const rows = all.filter(r => {
+  const rows = (all || []).filter(r => {
     const d = String(r.adj_date || '').slice(0, 10);
     return d >= from && d <= to;
   });
@@ -334,7 +439,16 @@ export async function adjReceived_(db, user, { from, to, budgetMs = 0 } = {}) {
       seen[b] = (seen[b] || 0) + 1;
     }
   }
+  /* WHAT THE CONFIRMED WRITE-OFFS OWE, per team and deck day, for the teams this caller may see.
+     `woOf(team, date)` is one team's cell on one day ({ amount, n }) or null; `woOn(date)` is
+     every team's cell on a day; `woCells` is the lot. The folds below subtract these, equally
+     from both arrears books -- see the note above readWriteoff. */
+  const woBy = new Map();
+  for (const c of woHere) woBy.set(K(c.team) + '|' + c.date, { team: c.team, date: c.date, amount: c.arrears, n: c.n });
   return { total, seen, unattributed,
+    woCells: [...woBy.values()],
+    woOf: (team, date) => woBy.get(K(team) + '|' + String(date || '').slice(0, 10)) || null,
+    woOn: date => { const d = String(date || '').slice(0, 10); return [...woBy.values()].filter(c => c.date === d); },
     of: (target, team) => byTeam.get(target + '|' + K(team)) || 0,
     onDay: (target, date) => byDay.get(target + '|' + String(date).slice(0, 10)) || 0,
     /* The register rows themselves, netted per team per day, for a caller that fills cells
@@ -561,12 +675,23 @@ export function withAdjDef_(rows, adj, target, onDate) {
   if (!adj || !onDate) return rows;
   const day = String(onDate).slice(0, 10);
   const cells = adj.cells(target).filter(c => c.date === day);
-  if (!cells.length) return rows;
+  /* THE CONFIRMED WRITE-OFFS, LEFT OUT -- the same amount from whichever book this is, so recovery
+     (initial less current) does not move; see the note above readWriteoff. A team the deck does not
+     carry that day has nothing to take it from, so no cell is made for it. */
+  const wo = typeof adj.woOn === 'function' ? adj.woOn(day) : [];
+  if (!cells.length && !wo.length) return rows;
   const out = rows.slice();
   const at = new Map();
   for (let i = 0; i < out.length; i++) {
     const k = K(out[i].team);
     if (!at.has(k)) at.set(k, i);
+  }
+  for (const w of wo) {
+    const i = at.get(K(w.team));
+    if (i == null) continue;
+    const r = out[i];
+    out[i] = { ...r, arrears_amt: num(r.arrears_amt) - w.amount, customers: num(r.customers) - w.n,
+      wo_amt: num(r.wo_amt) + w.amount, wo_n: num(r.wo_n) + w.n };
   }
   for (const c of cells) {
     const i = at.get(K(c.team));
