@@ -883,6 +883,14 @@ const PHONE = [
      it. Rule 1, counted and written down in call-core.js beside list. */
   ['Calls: Exp.Def list', 'api_callList', ['DEV1', 'expdf'], 13, 200],
   ['Calls: Exp.Def list (team)', 'api_callList', ['DEV1', 'expdf', 'team'], 13, 200],
+  /* A COLLECTION OFFICER'S LEO AND KESHO (the second reader of the circled 18, 30 Nov, handbook Part 179 addendum 3): the near-wins ride on this officer's own list, so it reads the role's
+     limits (one settings read), the register's defaulters one count from done, and starts BOTH marks' sets beside that read: the d's (one read of one column of the notices) and the 18's
+     (one call of one database function), each once for the whole process and awaited for at most 300 ms between them. The rows above never covered it: they are a plain OFFICER's
+     handset, which is narrowed by nothing and starts no mark on Leo. MEASURED, not guessed (cold, on this book): 12 trips and 191 rows on Leo, 12 and 141 on Kesho, against 8 trips and 141 rows for a PLAIN officer's Leo. The four more are the role's limits (one
+     settings read), the register's near-wins (one read) and the two marks' sets (the d's one read, the 18's one call: a warm process pays neither, and test/extra-marks-phone.test.mjs and
+     test/notice-marks-phone.test.mjs count that). A ceiling of 12 and 250 rows: a third mark's read, or a read of the book for each row, fails it. Rule 1, counted and written down in call-core.js beside list. */
+  ['Calls: Leo (a collection officer)',   'api_callList', ['DEV1', 'today'],    12, 250, { role: 'PMO COLLECTION' }],
+  ['Calls: Kesho (a collection officer)', 'api_callList', ['DEV1', 'tomorrow'], 12, 250, { role: 'PMO COLLECTION' }],
   ['Calls: the bell',    'api_callNotifications', ['DEV1'], 6,    200],
   /* THE OFFICER'S POSITION (db/RUN-ME-2026-10-17-call-locations.sql): its OWN request, sent by the page
      at most every five minutes while the app is on screen -- never inside sync, boot or a list.
@@ -915,10 +923,10 @@ const PHONE = [
   ['HOPE Live widget',   'api_widget',            ['TEAM01'], 36, 60000],
 ];
 
-for (const [label, fn, args, tripBudget, rowBudget] of PHONE) {
+for (const [label, fn, args, tripBudget, rowBudget, opts] of PHONE) {
   test(`speed: ${label} stays within ${tripBudget} trips and ${rowBudget.toLocaleString()} rows`, async () => {
     const t = bigBook();
-    t.call_users.push({ user_id: 'U1', name: 'JUMA G', team: TEAMS[0], role: 'OFFICER',
+    t.call_users.push({ user_id: 'U1', name: 'JUMA G', team: TEAMS[0], role: (opts && opts.role) || 'OFFICER',
       device_id: 'DEV1', active: true });
     t.teams = t.teams.map(x => (x.team === TEAMS[0] ? { ...x, team_code: 'TEAM01' } : x));
     if (fn === 'api_widget') {

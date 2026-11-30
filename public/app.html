@@ -256,10 +256,12 @@
   a.tel{color:var(--b600);text-decoration:none}
   /* THE DEMAND-NOTICE MARK (Part 173): a small circle with a d in it beside the REF of a defaulter who has a demand notice. Red, like the arrears it sits with. */
   .dn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;border:1.5px solid var(--bad);border-radius:50%;
-    color:var(--bad);font-size:10px;font-weight:800;line-height:1;font-style:normal;vertical-align:middle}
+    color:var(--bad);font-size:10px;font-weight:800;line-height:1;font-style:normal;vertical-align:middle;-webkit-user-select:none;user-select:none}
   /* THE CIRCLED 18 (Part 179): the d's circle in the warning colour, beside it when a customer has both; two digits need a smaller type. */
   .x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;border:1.5px solid var(--warn);border-radius:50%;
-    color:var(--warn);font-size:9px;font-weight:800;line-height:1;letter-spacing:-.4px;font-style:normal;vertical-align:middle}
+    color:var(--warn);font-size:9px;font-weight:800;line-height:1;letter-spacing:-.4px;font-style:normal;vertical-align:middle;-webkit-user-select:none;user-select:none}
+  /* The REF and its circles in the drawer's line move as ONE unit (a no-break space does not hold before an inline-flex box: CSS Text), so the unit is a nowrap span. */
+  .refunit{white-space:nowrap}
   /* "All the names became blue yet underperforming rows should turn red." A name that opens a
      card is a link, and a link's blue was beating the row's verdict: the cell the colour rule
      marks bad (a leader below the board's line) kept a blue name. The verdict wins; the name is
@@ -587,7 +589,7 @@
   .facts{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:12px}
   .frow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
   .frow:last-child{border-bottom:0}
-  .frow span:first-child{color:var(--mut)}
+  .frow>span:first-child{color:var(--mut)}
   .hist{font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
   .hist:last-child{border-bottom:0}
   .hist .t{display:flex;justify-content:space-between;color:var(--soft);font-size:10.5px;margin-bottom:2px}
@@ -888,7 +890,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-11-30-e';
+var BUILD = '2026-11-30-f';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2195,8 +2197,8 @@ function telHref_(v){
 }
 /* THE DEMAND-NOTICE MARK -- "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside" (the owner, 29 Nov 2026;
    handbook Part 173). The SERVER says which rows carry it (`dn`, worked out at the one door from the one set of REFs that have a notice: api/_lib/notice-marks.js, only on the
-   screens that list customers in default); the page only draws it, in ONE place for every table: any column named `ref` of a row that says `dn`. A table's Excel, JPG and CSV
-   read the cell's text and are as they were. When the server could not have the set in time it says so (dnOk false) and the page says so, once in five minutes. */
+   screens that list customers in default); the page only draws it, in ONE place for every table: any column named `ref` of a row that says `dn`. A table's Excel and CSV
+   read the cell's text and are as they were (its JPG is a picture of the list as drawn, so it shows the circle). When the server could not have the set in time it says so (dnOk false) and the page says so, once in five minutes. */
 function dnMark_(){ return '<span class="dn" role="img" title="Notisi ya madai / Demand notice" aria-label="Notisi ya madai / Demand notice">d</span>'; }
 var DN_NOTE_AT = 0;
 function dnNote_(){
@@ -2207,9 +2209,9 @@ function dnNote_(){
 }
 /* THE CIRCLED 18 -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
    (the owner, 30 Nov 2026; handbook Part 179). The SERVER says which rows carry it (`x18`, worked out at the one door from the one set of REFs in Extra followup: api/_lib/extra-marks.js, on
-   the same screens as the d except the Write-off tab's own list); the page only draws it, in the same places as the d, AFTER it. It is for everybody and says "Ufuatiliaji wa ziada / Extra
-   followup" and nothing of why. A table's Excel, JPG and CSV read the cell's text and are as they were. When the server could not have the set in time it says so (xOk false); where
-   db/RUN-ME-096 is not run nothing is drawn and the Write-off tab names the file. */
+   the same screens as the d except the list that holds only these customers); the page only draws it, in the same places as the d, AFTER it. It is for everybody and says "Ufuatiliaji wa ziada / Extra
+   followup" and nothing of why. A table's Excel and CSV read the cell's text and are as they were (its JPG is a picture of the list as drawn, so it shows the circle). When the server could
+   not have the set in time it says so (xOk false); where db/RUN-ME-096 is not run nothing is drawn and the tab that needs the file names it. */
 function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup">18</span>'; }
 var X18_NOTE_AT = 0;
 function x18Note_(){
@@ -7336,7 +7338,7 @@ var FU_STATUSES = ['AMENASIA / WRONG REF','HAJAPATA MKOPO','HAPATIKANI YEYE & MD
 var FU_NEED_DATE=['AMETOA AHADI'], FU_NEED_NUMBER=['ANA NAMBA NYINGINE'];
 
 function openFollowup(r){
-  drawer('<h3>'+esc(r.full_name||r.ref)+'</h3><div class="sub">'+esc(r.team||'')+' · REF '+esc(r.ref)+(r.dn ? dnMark_() : '')+(r.x18 ? x18Mark_() : '')+'</div>'
+  drawer('<h3>'+esc(r.full_name||r.ref)+'</h3><div class="sub">'+esc(r.team||'')+' · <span class="refunit">REF '+esc(r.ref)+(r.dn ? dnMark_() : '')+(r.x18 ? x18Mark_() : '')+'</span></div>'
     + '<div class="facts">'
     + '<div class="frow"><span>Arrears</span><b>TZS '+money(r.arrears||r.def_arrears||0)+'</b></div>'
     + (r.contact?'<div class="frow"><span>Contact</span><a href="tel:'+esc(telHref_(r.contact))+'">'+esc(r.contact)+'</a></div>':'')

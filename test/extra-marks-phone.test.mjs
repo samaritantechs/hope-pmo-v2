@@ -17,6 +17,7 @@ import { EXTRA_FOLLOWUP_RPC } from './snapshot-totals-rpc.mjs';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const { callApi, _clearWidgetCache } = await import('../api/_lib/call-core.js');
+const { extraRefsAsk } = await import('../api/_lib/extra-marks.js');
 
 const NOW = Date.parse('2026-07-24T09:00:00Z');   // Friday noon EAT: the line is 2025-01-24 (the same day eighteen months ago)
 
@@ -84,7 +85,8 @@ async function phoneDb(extra = {}, { rpc = true } = {}) {
   db.rpc = (name, args) => {
     if (name !== 'extra_followup_refs') return realRpc(name, args);
     calls.n++;
-    if (db.mode.fail) return Promise.resolve({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    if (db.mode.reject) return Promise.reject(db.mode.error);
+    if (db.mode.fail) return Promise.resolve({ data: null, error: db.mode.error || { code: '57014', message: 'canceling statement due to statement timeout' } });
     const p = realRpc(name, args);
     return db.mode.delay ? new Promise(r => setTimeout(r, db.mode.delay)).then(() => p) : p;
   };
@@ -226,6 +228,76 @@ test('A CALL THAT FAILS NEVER FAILS A LIST: the rows are as they were, nothing i
   const later = await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW + 70000);
   assert.equal(later.xOk, undefined);
   assert.equal(byRef(later.rows)['501'].x18, 1, 'after the minute it works again');
+});
+
+test('A FAILURE THAT CANNOT BE TURNED INTO WORDS never fails a list or a search (an object with no prototype, a toString that throws, a message that throws): the rows are as they were, xOk false, ONE call inside the minute, no promise left rejected', async () => {
+  const weird = () => [Object.create(null), { toString: 1 }, { get message() { throw new Error('no words'); } }];
+  const unhandled = [];
+  const onUnhandled = e => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    for (const reject of [false, true]) {
+      for (const value of weird()) {
+        const { db, calls } = await phoneDb();
+        db.mode.fail = !reject; db.mode.reject = reject; db.mode.error = value;
+        const label = (reject ? 'thrown ' : 'returned ') + Object.prototype.toString.call(value);
+        const d = await quiet(() => callApi(db, 'api_callList', ['d1', 'defaulters'], NOW));
+        assert.equal(d.ok, true, label + ': the list answered');
+        assert.deepEqual(d.rows.map(r => r.ref).sort(), ['501', '502', '503'], label + ': the same three customers');
+        assert.ok(d.rows.every(r => r.x18 === undefined), label + ': none marked');
+        assert.equal(d.xOk, false, label + ': and it says so');
+        const f = await quiet(() => callApi(db, 'api_callFind', ['d1', 'MDAIWA A'], NOW + 1000));
+        assert.equal(f.ok, true, label + ': the search answered');
+        assert.equal(f.xOk, false);
+        assert.equal(calls.n, 1, label + ': one call inside the minute');
+      }
+    }
+    await new Promise(r => setTimeout(r, 30));
+    assert.deepEqual(unhandled, [], 'no promise was left rejected');
+  } finally { process.off('unhandledRejection', onUnhandled); }
+});
+
+test('BOTH SETS SLOW: with the d\'s read and the 18\'s call each 900 ms late, a Def list and a search cost the handset about ONE budget, never the two added (CLAUDE.md section 1), and both marks say they are missing', async () => {
+  const slowBoth = async () => {
+    const { db } = await phoneDb();
+    const real = db.from;
+    db.from = name => {
+      const q = real(name);
+      if (name === 'demand_notices') { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, 900)).then(() => then(res, rej)); }
+      return q;
+    };
+    db.mode.delay = 900;
+    return db;
+  };
+  for (const [what, fn, args] of [['the Def list', 'api_callList', ['d1', 'defaulters']], ['the search', 'api_callFind', ['d1', 'MDAIWA A']]]) {
+    const db = await slowBoth();
+    const t = Date.now();
+    const d = await callApi(db, fn, args, NOW);
+    const waited = Date.now() - t;
+    assert.equal(d.ok, true, what);
+    assert.equal(d.dnOk, false, what + ': the d says it is missing');
+    assert.equal(d.xOk, false, what + ': the 18 says it is missing');
+    assert.ok(waited < 520, what + ' waited for both slow sets ' + waited + ' ms: the two waits are one after the other (two budgets would be over 600)');
+  }
+});
+
+test('AN EXPECTED CUSTOMER WHOSE REF IS IN THE SET IS NOT MARKED: the 18 goes on the defaulters of a list, never on the customers due to pay', async () => {
+  // 111 is due to pay today and tomorrow (the expected sheet) AND is old on the deck; 503 is a near-win that is old as well
+  const { db } = await phoneDb({ tables: t => {
+    t.defaulter_snapshots.find(r => r.ref === '503').chronic_date = '2024-12-31';
+    t.repayment_snapshots[0].due_summary = '5-6';          // one count from done: the rule that narrows a collection officer's list keeps this customer
+    t.defaulter_snapshots.push({ ref: '111', full_name: 'C111', contact: '0712000001', team: 'KONGOWE', arrears: 0, status: 'Chronic', ds: '3-12', dc: 2, days_elapsed: 500,
+      chronic_date: '2024-01-01', snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-07-24', upload_batch: 'bcur', created_at: '2026-07-24T04:00:00Z' });
+  } });
+  const set = (await extraRefsAsk(db, NOW)).set;
+  assert.ok(set.has('111') && set.has('503'), 'precondition: the expected customer is in the set, so only the list\'s rule keeps the 18 off them');
+  // Leo (today); Kesho takes the same code path and the fixture holds no sheet for tomorrow
+  const d = await callApi(db, 'api_callList', ['dC', 'today'], NOW);
+  assert.equal(d.ok, true);
+  const mine = d.rows.filter(r => !r.sc);
+  assert.ok(mine.some(r => r.ref === '111'), 'the expected customer is on the list');
+  assert.ok(mine.every(r => r.x18 === undefined), 'no expected customer wears the 18');
+  assert.equal(d.rows.find(r => r.ref === '503' && r.sc).x18, 1, 'the near-win beside them does');
 });
 
 test('A SEARCH WHOSE SET CANNOT BE HAD goes out unmarked and says so', async () => {

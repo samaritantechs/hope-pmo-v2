@@ -18,7 +18,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ||
 const M = await import('../api/_lib/extra-marks.js');
 const { cutoffKey } = await import('../api/_lib/old-line.js');
 const { todayKey } = await import('../api/_lib/time.js');
-const { extraRefsAsk, extraSetWithin, markExtraInPlace, extraMarkedCopy, EXTRA_TTL_MS, EXTRA_PAUSE_MS, EXTRA_STALE_OK_MS, EXTRA_MISSING_TTL_MS, EXTRA_FN, EXTRA_FILE } = M;
+const { extraRefsAsk, extraSetWithin, markExtraInPlace, extraMarkedCopy, EXTRA_TTL_MS, EXTRA_UNSETTLED_TTL_MS, EXTRA_PAUSE_MS, EXTRA_STALE_OK_MS, EXTRA_MISSING_TTL_MS, EXTRA_FN, EXTRA_FILE } = M;
 
 const MIN = 60 * 1000;
 const T0 = Date.parse('2026-11-30T09:00:00Z');          // 12:00 East Africa time on 30 Nov: the line is 2025-05-30
@@ -75,26 +75,153 @@ test('the set holds only KEYS: a REF the database answers with blanks or in lowe
   assert.equal(markExtraInPlace(rows, got.set), 1, 'only the row whose REF is in the set is marked');
 });
 
-test('the set is FRESH for half an hour; at thirty minutes the old set is served AT ONCE and the refresh is called behind it, so nobody waits for it', async () => {
+test('a SETTLED set is FRESH for half an hour; at thirty minutes the old set is served AT ONCE and the refresh is called behind it, so nobody waits for it', async () => {
   const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
-  const first = await extraRefsAsk(db, T0);
-  await extraRefsAsk(db, T0 + EXTRA_TTL_MS - 1);
-  assert.equal(calls.n, 1, 'one millisecond before the half hour: still the same set, no call');
+  await extraRefsAsk(db, T0);
+  // The first read of a process has no read before it to agree with, so it is not settled yet: two minutes later the second read agrees and only then is the set trusted for half an hour.
+  const T1 = T0 + EXTRA_UNSETTLED_TTL_MS;
+  await extraRefsAsk(db, T1);
+  await settle(30);
+  assert.equal(calls.n, 2, 'the confirming read was made behind the set that was served');
+  const first = await extraRefsAsk(db, T1 + 1);
+  assert.equal(calls.n, 2);
+  await extraRefsAsk(db, T1 + EXTRA_TTL_MS - 1);
+  assert.equal(calls.n, 2, 'one millisecond before the half hour: still the same set, no call');
   db.mode.delay = 150;
   db._dump('defaulter_snapshots').push(deckRow('999', '2024-01-01'));                  // a customer who is old on a deck that landed meanwhile
   const t = Date.now();
-  const at30 = await extraRefsAsk(db, T0 + EXTRA_TTL_MS);
+  const at30 = await extraRefsAsk(db, T1 + EXTRA_TTL_MS);
   assert.ok(Date.now() - t < 100, 'the old set came back at once, not after the slow refresh: ' + (Date.now() - t) + ' ms');
   assert.equal(at30.set, first.set, 'the old set');
-  assert.equal(calls.n, 2, 'and the refresh began (one call)');
-  const during = await extraRefsAsk(db, T0 + EXTRA_TTL_MS + 1000);
+  assert.equal(calls.n, 3, 'and the refresh began (one call)');
+  const during = await extraRefsAsk(db, T1 + EXTRA_TTL_MS + 1000);
   assert.equal(during.set, first.set, 'while it runs, every request is served the old set and none starts another call');
-  assert.equal(calls.n, 2);
+  assert.equal(calls.n, 3);
   await settle(300);
-  const after = await extraRefsAsk(db, T0 + EXTRA_TTL_MS + 2000);
+  const after = await extraRefsAsk(db, T1 + EXTRA_TTL_MS + 2000);
   assert.ok(after.set.has('999'), 'the next request finds the refreshed set');
-  assert.equal(calls.n, 2);
+  assert.equal(calls.n, 3);
   assert.equal(EXTRA_TTL_MS, 30 * MIN);
+  assert.equal(EXTRA_UNSETTLED_TTL_MS, 2 * MIN);
+});
+
+test('A SET IS SETTLED ONLY WHEN TWO READS AGREE: the first read of a process lives two minutes, the second (the same line, the same deck day, the same size) makes it last half an hour, and a read that differs starts the two minutes again', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+  await extraRefsAsk(db, T0);
+  assert.equal(calls.n, 1);
+  await extraRefsAsk(db, T0 + EXTRA_UNSETTLED_TTL_MS - 1);
+  assert.equal(calls.n, 1, 'one millisecond before the two minutes: the first set is still the one served, no call');
+  await extraRefsAsk(db, T0 + EXTRA_UNSETTLED_TTL_MS);
+  await settle(30);
+  assert.equal(calls.n, 2, 'at two minutes the next request starts the confirming read (behind the set it is served)');
+  // that read agreed with the first (same line, same day, same size): the set now lives half an hour
+  await extraRefsAsk(db, T0 + EXTRA_UNSETTLED_TTL_MS + 20 * MIN);
+  assert.equal(calls.n, 2, 'twenty minutes later: settled, so no call');
+  await extraRefsAsk(db, T0 + EXTRA_UNSETTLED_TTL_MS + EXTRA_TTL_MS);
+  await settle(30);
+  assert.equal(calls.n, 3, 'at the half hour the refresh is called');
+  // a read that finds the deck bigger than the one before it is not settled: it is read again after two minutes
+  db._dump('defaulter_snapshots').push(deckRow('222', '2025-01-02'));
+  const T2 = T0 + EXTRA_UNSETTLED_TTL_MS + EXTRA_TTL_MS + 1000;
+  await extraRefsAsk(db, T2 + EXTRA_TTL_MS);
+  await settle(30);
+  assert.equal(calls.n, 4, 'the refresh that found one customer more');
+  const served = await extraRefsAsk(db, T2 + EXTRA_TTL_MS + EXTRA_UNSETTLED_TTL_MS - 1);
+  assert.equal(calls.n, 4, 'a set that differs from the one before it is not settled: it is served for two minutes, not thirty');
+  assert.ok(served.set.has('222'));
+  await extraRefsAsk(db, T2 + EXTRA_TTL_MS + EXTRA_UNSETTLED_TTL_MS);
+  await settle(30);
+  assert.equal(calls.n, 5, 'two minutes later it is read again');
+  await extraRefsAsk(db, T2 + EXTRA_TTL_MS + EXTRA_UNSETTLED_TTL_MS + 25 * MIN);
+  assert.equal(calls.n, 5, 'and that read agreed: settled, half an hour');
+});
+
+test('A NEW DECK DAY WITH THE SAME NUMBER OF CUSTOMERS IS NOT SETTLED: the size alone cannot say two reads agree (the evening\'s file arrives and happens to hold as many old customers), so the deck day is compared too', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01', '2026-11-29')] });
+  const first = await extraRefsAsk(db, T0);                                       // the newest deck is 29 Nov\'s: one customer
+  assert.ok(first.set.has('111') && first.set.size === 1);
+  db._dump('defaulter_snapshots').push(deckRow('222', '2025-01-02', '2026-11-30'));   // the next day\'s deck arrives: one customer again (another), the same line, another deck day
+  await extraRefsAsk(db, T0 + EXTRA_UNSETTLED_TTL_MS); await settle(30);
+  assert.equal(calls.n, 2, 'the second read happened');
+  const now = await extraRefsAsk(db, T0 + EXTRA_UNSETTLED_TTL_MS + 1000);
+  assert.ok(now.set.has('222') && !now.set.has('111') && now.set.size === 1, 'the same size, a different customer');
+  await extraRefsAsk(db, T0 + 2 * EXTRA_UNSETTLED_TTL_MS + 1000); await settle(30);
+  assert.equal(calls.n, 3, 'two reads of the same size and the same line but of DIFFERENT deck days do not settle the set: it is read again after two minutes, not thirty');
+  await extraRefsAsk(db, T0 + 3 * EXTRA_UNSETTLED_TTL_MS + 2000);
+  assert.equal(calls.n, 3, 'and the third read, of the same day as the one before it, did settle it');
+});
+
+test('A SET READ UNDER A NEW LINE IS NOT SETTLED UNTIL A SECOND READ AGREES, even when it holds the same customers: the line moved, so the two reads are not the same question', async () => {
+  const { db, calls } = book({ deck: [deckRow('222', '2025-01-01')] });                // old under both days\' lines: the same set either side of midnight
+  const late = Date.parse('2026-11-30T20:50:00Z');                                      // 23:50 on Nov 30 East Africa time
+  await extraRefsAsk(db, late);
+  await extraRefsAsk(db, late + 3 * MIN); await settle(30);                              // the second read of Nov 30\'s line agrees: settled
+  assert.equal(calls.n, 2);
+  await extraRefsAsk(db, late + 20 * MIN); await settle(30);                             // 00:10 on Dec 1: the line moved: the first read under it
+  assert.equal(calls.n, 3, 'a new line is read');
+  assert.deepEqual(calls.args[2], { p_cutoff: '2025-06-01' });
+  await extraRefsAsk(db, late + 20 * MIN + EXTRA_UNSETTLED_TTL_MS - 1000);
+  assert.equal(calls.n, 3, 'within two minutes of it: served, no call');
+  await extraRefsAsk(db, late + 20 * MIN + EXTRA_UNSETTLED_TTL_MS + 1000); await settle(30);
+  assert.equal(calls.n, 4, 'the first read under a new line lives two minutes only (the same customers, but not the same question as the read before it): the next one confirms');
+  await extraRefsAsk(db, late + 20 * MIN + EXTRA_UNSETTLED_TTL_MS + 20 * MIN);
+  assert.equal(calls.n, 4, 'and that read agreed with it: settled, half an hour');
+});
+
+test('A DECK BEING UPLOADED is never cached for half an hour: a part of a new day is served for two minutes, the complete day replaces it, and a deck that is still growing is read again every two minutes until two reads agree', async () => {
+  const { db, calls } = book({ deck: [] });
+  const old = n => Array.from({ length: n }, (_, i) => 'R' + String(i).padStart(4, '0'));
+  const answer = (day, n) => { db.mode.data = { day, cutoff: '2025-05-30', refs: old(n), cases: 0 }; };
+  // yesterday's deck, whole: 1000 customers, settled by two reads
+  answer('2026-11-29', 1000);
+  await extraRefsAsk(db, T0); await extraRefsAsk(db, T0 + 2 * MIN); await settle(30);
+  assert.equal((await extraRefsAsk(db, T0 + 3 * MIN)).set.size, 1000);
+  const calls0 = calls.n;
+  // the day's current file begins to land: after the first slice the newest day holds 200 of 1000
+  const T = T0 + 40 * MIN;
+  answer('2026-11-30', 200);
+  const stale = await extraRefsAsk(db, T);
+  assert.equal(stale.set.size, 1000, 'at the half hour the set that was served is yesterday\'s whole one, at once (the refresh runs behind it)');
+  await settle(30);
+  assert.equal(calls.n, calls0 + 1);
+  const part = await extraRefsAsk(db, T + 1000);
+  assert.equal(part.set.size, 200, 'the refresh read the part of the deck that had landed');
+  // two minutes later the deck is complete: the next request is served the part at once and reads again behind it
+  answer('2026-11-30', 1000);
+  const again = await extraRefsAsk(db, T + 1000 + EXTRA_UNSETTLED_TTL_MS);
+  assert.equal(again.set.size, 200, 'the part was served for two minutes, not thirty: the read is made again');
+  await settle(30);
+  assert.equal(calls.n, calls0 + 2);
+  assert.equal((await extraRefsAsk(db, T + 2000 + EXTRA_UNSETTLED_TTL_MS)).set.size, 1000, 'and the complete day replaces it');
+  // that read differed from the part, so it is not settled yet either: it is read once more after two minutes, and agrees
+  await extraRefsAsk(db, T + 2000 + 2 * EXTRA_UNSETTLED_TTL_MS);
+  await settle(30);
+  assert.equal(calls.n, calls0 + 3);
+  await extraRefsAsk(db, T + 2000 + 2 * EXTRA_UNSETTLED_TTL_MS + 20 * MIN);
+  assert.equal(calls.n, calls0 + 3, 'two reads of the complete day agree: half an hour, no more calls');
+  // a deck that is still growing between two reads is not settled by them
+  answer('2026-12-01', 300);
+  const U = T + 2000 + 2 * EXTRA_UNSETTLED_TTL_MS + 40 * MIN;
+  await extraRefsAsk(db, U); await settle(30);
+  answer('2026-12-01', 600);
+  await extraRefsAsk(db, U + EXTRA_UNSETTLED_TTL_MS); await settle(30);
+  answer('2026-12-01', 900);
+  await extraRefsAsk(db, U + 2 * EXTRA_UNSETTLED_TTL_MS); await settle(30);
+  const n3 = calls.n;
+  const grown = await extraRefsAsk(db, U + 2 * EXTRA_UNSETTLED_TTL_MS + 1000);
+  assert.equal(grown.set.size, 900);
+  assert.equal(calls.n, n3, 'served from memory');
+  await extraRefsAsk(db, U + 3 * EXTRA_UNSETTLED_TTL_MS + 1000);
+  assert.equal(calls.n, n3 + 1, 'still read every two minutes: 300, 600 and 900 never agreed');
+});
+
+test('A CLOCK THAT WENT BACKWARDS is not trusted: the held set is neither fresh nor a stand-in, so it is read again', async () => {
+  const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+  await extraRefsAsk(db, T0 + 10 * MIN);
+  assert.equal(calls.n, 1);
+  const back = await extraRefsAsk(db, T0 + 10 * MIN - 1000);
+  assert.equal(calls.n, 2, 'a set built "in the future" is not served as fresh and not as a stand-in');
+  assert.ok(back.ok && back.set.has('111'));
 });
 
 test('a thousand requests at once are ONE call (the call in flight is shared), and a late joiner after it ends calls nothing', async () => {
@@ -126,6 +253,31 @@ test('a failed call answers { set: null, ok: false }, says why ONCE in the log, 
   assert.equal(later.ok, true, 'after the minute it is asked again, and answers');
   assert.ok(later.set.has('111'));
   assert.equal(EXTRA_PAUSE_MS, MIN);
+});
+
+test('A FAILURE VALUE THAT CANNOT BE TURNED INTO WORDS (an object with no prototype, a toString that throws, a message getter that throws) is an ordinary failure: { set: null, ok: false }, ONE call inside the minute, no promise left rejected (the module says it never fails a list)', async () => {
+  const weird = () => [Object.create(null), { toString: 1 }, { get message() { throw new Error('no words'); } }, { message: Object.create(null) }];
+  const unhandled = [];
+  const onUnhandled = e => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    for (const mode of ['returned', 'thrown']) {
+      for (const value of weird()) {
+        const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+        if (mode === 'returned') { db.mode.fail = true; db.mode.error = value; }
+        else db.rpc = () => { calls.n++; return Promise.reject(value); };
+        const label = mode + ' ' + Object.prototype.toString.call(value);
+        const lines = await warned(async () => {
+          assert.deepEqual(await extraRefsAsk(db, T0), { set: null, ok: false }, label);
+          assert.deepEqual(await extraRefsAsk(db, T0 + 1000), { set: null, ok: false }, label + ' (inside the minute)');
+        });
+        assert.equal(calls.n, 1, label + ': the pause holds, one call');
+        assert.equal(lines.length, 1, label + ': said once in the log');
+      }
+    }
+    await settle(30);
+    assert.deepEqual(unhandled, [], 'no promise was left rejected');
+  } finally { process.off('unhandledRejection', onUnhandled); }
 });
 
 test('the last good set stands in while it is under three hours old, and not after', async () => {
@@ -196,11 +348,17 @@ test('AT MIDNIGHT THE LINE MOVES: a set built under yesterday\'s line is served 
   const a = await extraRefsAsk(db, late);
   assert.deepEqual(calls.args[0], { p_cutoff: '2025-05-30' });
   assert.equal(a.set.has('111'), false, 'not old under Nov 30\'s line');
-  const after = late + 15 * MIN;                                                         // 00:05 on Dec 1: only fifteen minutes later, so by AGE the set is still fresh: only the line says it is not
+  // A set is SETTLED only when a second read agrees with the first (the settled rule): make it so BEFORE the clock crosses midnight, so that by AGE the set is fresh at 00:05 and ONLY the line can say it is not
+  const again = late + 3 * MIN;                                                          // 23:53: past the unsettled two minutes, so the refresh is read (and agrees: the same line, the same deck day, the same size)
+  await extraRefsAsk(db, again); await settle(30);
+  assert.equal(calls.n, 2, 'the second read settles it');
+  const held = await extraRefsAsk(db, again + 1000);
+  assert.equal(calls.n, 2, 'and it is fresh now: no call');
+  const after = late + 15 * MIN;                                                         // 00:05 on Dec 1: twelve minutes after the settled read, so by AGE the set is still fresh: only the line says it is not
   const b = await extraRefsAsk(db, after);
-  assert.equal(b.set, a.set, 'served at once from yesterday\'s line: the lesser lie');
-  assert.equal(calls.n, 2, 'and the refresh began');
-  assert.deepEqual(calls.args[1], { p_cutoff: '2025-06-01' }, 'with the new day\'s line');
+  assert.equal(b.set, held.set, 'served at once from yesterday\'s line: the lesser lie');
+  assert.equal(calls.n, 3, 'and the refresh began');
+  assert.deepEqual(calls.args[2], { p_cutoff: '2025-06-01' }, 'with the new day\'s line');
   await settle(30);
   const c = await extraRefsAsk(db, after + 1000);
   assert.ok(c.set.has('111'), 'the next request finds the set under the new line');

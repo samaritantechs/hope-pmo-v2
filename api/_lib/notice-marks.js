@@ -46,7 +46,10 @@ const reading = new WeakMap();    // db -> Promise            the read in flight
 const failed = new WeakMap();     // db -> { at }             when the last read failed
 
 /** A table that is not there has no notices: the sandbox schema, a book that never had the register. Not a failure. */
-const noTable_ = e => /does not exist|schema cache|42P01|PGRST205/i.test(String((e && (e.message || e.code)) || e || ''));
+const noTable_ = e => {
+  // A failure value that String() cannot read is an ordinary failure, not "the table is not there", and must not escape from the catch that asks (the 18's fnMissing_ has the same guard).
+  try { return /does not exist|schema cache|42P01|PGRST205/i.test(String((e && (e.message || e.code)) || e || '')); } catch (_) { return false; }
+};
 
 /** The held set while it is younger than STALE_OK_MS (an older one is not trusted to stand in), else null. */
 function standIn_(db, nowMs) {
