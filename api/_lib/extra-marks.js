@@ -59,10 +59,15 @@ const held = new WeakMap();       // db -> { at, cutoff, set, missing, day, sett
 const reading = new WeakMap();    // db -> Promise                         the call in flight, shared by every request that comes while it runs
 const failed = new WeakMap();     // db -> { at }                          when the last call failed
 
-/** The function is not installed (RUN-ME-096 not run). PostgREST says so as PGRST202 or "could not find the function"; Postgres itself as 42883. A missing TABLE or COLUMN is a different fault. */
+/** The function is not installed (RUN-ME-096 not run). PostgREST says so as PGRST202 or "could not find the function"; Postgres itself as 42883. A missing TABLE or COLUMN is a different fault.
+    The WORDS AND THE CODE are both read: PostgREST relays a Postgres 42883 as "function public.extra_followup_refs(p_cutoff => date) does not exist" with the code beside it, and the spaces
+    inside that signature defeat the last words below, so a code that was read only when there was no message called the same fault an ordinary failure (a second read, 30 Nov; Part 179, addendum 4). */
 const fnMissing_ = e => {
   // A failure value that String() cannot read (an object with no prototype, a toString that throws) is not "the function is missing" and must not escape from the catch below: it is an ordinary failure.
-  try { return /could not find the function|PGRST202|42883|function [^ ]+ does not exist/i.test(String((e && (e.message || e.code)) || e || '')); } catch (_) { return false; }
+  try {
+    const said = e && typeof e === 'object' ? String(e.message || '') + ' ' + String(e.code || '') : String(e || '');
+    return /could not find the function|PGRST202|42883|function [^ ]+ does not exist/i.test(said);
+  } catch (_) { return false; }
 };
 
 /** The line (the same day eighteen calendar months ago) for a clock, or null when the clock is not a time: todayKey throws a RangeError on NaN, on an infinity and on a value past the Date range, and

@@ -16173,6 +16173,51 @@ test('BOTH SETS SLOW AT ONCE: the portal screen waits for the two TOGETHER (one 
   assert.ok(fu.rows.every(r => r.dn === undefined && r.x18 === undefined), 'none marked');
 });
 
+test('A SET THAT ARRIVES INSIDE THE SCREEN\'S WAIT IS USED, each of the two: the 18 at 800 ms and the d at 800 ms, inside a wait of a second and a half (a second read: a wait of nought on either passed every other test, because the other wait still gave 1.5 s)', async () => {
+  const { db } = extraBook_();
+  db.mode.delay = 800;                           // the 18's function takes 800 ms
+  const t0 = Date.now();
+  const a = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  const tookA = Date.now() - t0;
+  assert.equal(a.xOk, undefined, 'the 18 arrived inside the wait: nothing to say');
+  assert.deepEqual(x18Of_(a.rows), { '555': true, '999': true }, 'and the rows are marked');
+  assert.ok(tookA >= 700, 'the screen did wait for it: ' + tookA + ' ms');
+  assert.ok(tookA < 1400, 'and no longer than it took: ' + tookA + ' ms');
+  const { db: db2 } = extraBook_();
+  const real = db2.from.bind(db2);
+  db2.from = name => {                           // the d's read takes 800 ms
+    const q = real(name);
+    if (name === 'demand_notices') { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, 800)).then(() => then(res, rej)); }
+    return q;
+  };
+  const t1 = Date.now();
+  const b = await portalApi(db2, ADMIN, 'followup', {}, NOW);
+  const tookB = Date.now() - t1;
+  assert.equal(b.dnOk, undefined, 'the d arrived inside the wait: nothing to say');
+  assert.ok(b.rows.every(r => r.dn === 1), 'and both rows wear it');
+  assert.ok(tookB >= 700 && tookB < 1400, 'waited for it, and no longer: ' + tookB + ' ms');
+});
+
+test('THE TWO ASKS START BESIDE THE SCREEN\'S OWN READS, NOT AFTER THEM (a second read: only the phone\'s Def list was held to this): with the screen\'s read, the 18\'s function and the d\'s read each 600 ms slow, the screen takes about one of them, and is marked with both', async () => {
+  const { db } = extraBook_();
+  db.mode.delay = 600;
+  const real = db.from.bind(db);
+  db.from = name => {
+    const q = real(name);
+    if (name === 'followup_status' || name === 'demand_notices') { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, 600)).then(() => then(res, rej)); }
+    return q;
+  };
+  const t0 = Date.now();
+  const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);
+  const took = Date.now() - t0;
+  assert.equal(fu.xOk, undefined, 'the 18 arrived with the screen\'s own read: nothing to say');
+  assert.equal(fu.dnOk, undefined, 'and the d');
+  assert.deepEqual(x18Of_(fu.rows), { '555': true, '999': true });
+  assert.ok(fu.rows.every(r => r.dn === 1));
+  assert.ok(took >= 550, 'the reads really were slow: ' + took + ' ms');
+  assert.ok(took < 1000, 'the three overlapped: ' + took + ' ms (the screen\'s read and then either ask would be over 1,150)');
+});
+
 test('WHERE db/RUN-ME-096 IS NOT RUN the screens are exactly as they were and say nothing', async () => {
   const { db, calls } = extraBook_(null, { rpc: false });
   const fu = await portalApi(db, ADMIN, 'followup', {}, NOW);

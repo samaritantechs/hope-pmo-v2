@@ -4323,9 +4323,20 @@ test('PHONE: a defaulter\'s row wears the 18 right after the d and before the na
   assert.ok(!plain.includes('class="x18"'));
   const sheet = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
   assert.ok(sheet.includes(`<span class="refunit">REF ' + esc(r.ref) + (r.dn ? ' ' + dnMark_() : '') + (r.x18 ? ' ' + x18Mark_() : '') + '</span>`), 'the sheet\'s REF line carries the d and then the 18 inside the REF unit: the 18 never drops alone onto a second line');
-  assert.match(call, /\.refunit\{white-space:nowrap\}/, 'the unit does not break (the phone page)');
+  /* THE RULE IS READ AS CSS, NOT AS TEXT: a pattern also matches the rule inside a comment or a dead @media block, and a second read commented the portal's rule out with every check green
+     (the browser check now measures the drawer too: x18-mark.mjs, section 16). So the style blocks are taken out of the page, their comments are dropped, and the rule must sit at the top level. */
+  const liveRule = (src, rule) => {
+    const css = [...src.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (let at = css.indexOf(rule); at >= 0; at = css.indexOf(rule, at + 1)) {
+      let depth = 0;
+      for (let i = 0; i < at; i++) { if (css[i] === '{') depth++; else if (css[i] === '}') depth--; }
+      if (depth === 0) return true;
+    }
+    return false;
+  };
+  assert.ok(liveRule(call, '.refunit{white-space:nowrap}'), 'the unit does not break (the phone page): a live rule at the top level of the style block, not a comment or a dead @media block');
   assert.ok(/<div class="sub">'\+esc\(r\.team\|\|''\)\+' · <span class="refunit">REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+'<\/span><\/div>'/.test(appCore()), 'the portal\'s drawer line is the same unit');
-  assert.match(appCore(), /\.refunit\{white-space:nowrap\}/, 'and its rule is in the portal page too');
+  assert.ok(liveRule(appCore(), '.refunit{white-space:nowrap}'), 'and its rule is in the portal page too, live');
   assert.match(call, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;[^}]*flex:0 0 auto\}/, 'a circle that does not shrink');
 });
 
@@ -4384,7 +4395,7 @@ test('BOTH PAGES: the 18 is drawn by one function each and says only "Extra foll
 
 test('THE PHONE PAGE HAS NO WORD OF THE WRITE-OFF, comments included (handbook Part 177): every officer fetches public/call.html, and a comment is a place a person can read', () => {
   const call = callPage_();
-  assert.deepEqual(findWords(call, STAFF_WORDS), [], 'public/call.html names the write-off somewhere (view-source shows it to staff): reword it');
+  assert.deepEqual(findWords(call, STAFF_WORDS), [], 'public/call.html names the write-off somewhere (view-source shows it to staff): reword it. NOTE the list also bans the everyday Swahili for "delete" (kufuta, imefutwa: the write-off is called that in Swahili): a legitimate delete label is worded another way ("ondoa" = remove), or the list in test/staff-words.mjs is narrowed on purpose, with the owner\'s word');
 });
 
 test('THE PORTAL PAGE\'S CODE OF THE TWO MARKS HAS NO WORD OF THE WRITE-OFF either, comments included: from the d\'s comment to the end of the marks block', () => {
@@ -4405,7 +4416,9 @@ test('A COPIED REF IS THE REF ALONE: the d and the 18 are not selectable text on
     for (const cls of ['dn', 'x18']) {
       const m = src.match(new RegExp('\\.' + cls + '\\{display:inline-flex;[^}]*\\}'));
       assert.ok(m, name + ': the .' + cls + ' rule is there');
-      assert.ok(/user-select:none/.test(m[0]) && /-webkit-user-select:none/.test(m[0]), name + ': .' + cls + ' is not selectable (with the prefix the older web views need)');
+      // the standard property must be there ON ITS OWN: /user-select:none/ also matches inside -webkit-user-select:none, and Chromium honours the prefixed form alone, so neither this test nor the browser check saw a rule that lacked it (a second read, 30 Nov)
+      assert.ok(/(^|[^-\w])user-select:none/.test(m[0]), name + ': .' + cls + ' carries the standard user-select:none');
+      assert.ok(/-webkit-user-select:none/.test(m[0]), name + ': .' + cls + ' carries the prefixed form the older web views need');
     }
   }
 });
