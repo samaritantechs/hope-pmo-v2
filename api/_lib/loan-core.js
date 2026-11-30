@@ -1,6 +1,7 @@
 import { fetchAll, runQuery, supabase } from './supabase.js';
 import { normPhone, textOrNull, normTeam } from './parse.js';
 import { todayKey } from './time.js';
+import { ownEntry, nameText } from './own-name.js';
 import { sendMail, noticeHtml } from './mail.js';
 import { PDFDocument } from 'pdf-lib';
 import { refFor, docketFromRef } from './docket.js';
@@ -1790,8 +1791,8 @@ const FN = {
 };
 
 export async function loanApi(db, user, fn, args) {
-  const h = FN[fn];
-  if (!h) throw badRequest('Unknown HOPE Loan function: ' + fn);
+  const h = ownEntry(FN, fn);                                                    // an OWN name only (own-name.js says why)
+  if (!h) throw badRequest('Unknown HOPE Loan function: ' + nameText(fn));
   return h(db, user, args || {});
 }
 

@@ -224,6 +224,68 @@ test('A CLOCK THAT WENT BACKWARDS is not trusted: the held set is neither fresh 
   assert.ok(back.ok && back.set.has('111'));
 });
 
+test('A SET FROM THE FUTURE IS NOT A STAND-IN EITHER: a failing read after the clock went backwards gives the list NO marks, never a set whose age is negative (a second read: the test above saw only the read count)', async () => {
+  const { db } = book({ deck: [deckRow('111', '2025-01-01')] });
+  const ahead = await extraRefsAsk(db, T0 + 10 * MIN);
+  assert.ok(ahead.ok && ahead.set.has('111'), 'a good set was built by a request whose clock is ten minutes ahead');
+  db.mode.fail = true;
+  let got;
+  await warned(async () => { got = await extraRefsAsk(db, T0); });
+  assert.deepEqual(got, { set: null, ok: false }, 'the read failed and the held set is from the future: it does not stand in');
+});
+
+/* "THE FUNCTION IS NOT INSTALLED" IS RECOGNISED IN EVERY FORM IT ARRIVES IN (a second read, 30 Nov: three of the four alternatives of the words were pinned by nothing, and the codes were read only
+   when there was no message, so Postgres's own 42883 relayed by PostgREST, whose message carries a signature with spaces in it, counted as an ordinary failure). */
+const MISSING_FORMS = [
+  ['PostgREST: not in its schema cache (the words)', { code: 'PGRST202', message: 'Could not find the function public.extra_followup_refs(p_cutoff) in the schema cache' }],
+  ['PostgREST wrapped by something that lost the code: the words alone', { message: 'Could not find the function public.extra_followup_refs(p_cutoff) in the schema cache' }],
+  ['PostgREST: the code alone, the words another version\'s', { code: 'PGRST202', message: 'worded some other way in some other version' }],
+  ['Postgres relayed by PostgREST: code 42883 and a signature with spaces in it', { code: '42883', message: 'function public.extra_followup_refs(p_cutoff => date) does not exist' }],
+  ['Postgres: the code alone', { code: '42883', message: 'worded some other way' }],
+  ['Postgres: the words alone, a signature with no spaces', { message: 'function extra_followup_refs(date) does not exist' }],
+  ['a bare string that says it', 'function extra_followup_refs(date) does not exist'],
+];
+const NOT_MISSING_FORMS = [
+  ['a statement timeout', { code: '57014', message: 'canceling statement due to statement timeout' }],
+  ['a missing TABLE is another fault', { code: '42P01', message: 'relation "public.defaulter_snapshots" does not exist' }],
+  ['a missing COLUMN is another fault', { code: '42703', message: 'column "chronic_date" does not exist' }],
+  ['a refused privilege', { code: '42501', message: 'permission denied for function extra_followup_refs' }],
+  ['an expired token', { code: 'PGRST301', message: 'JWT expired' }],
+  ['a network failure', { message: 'fetch failed' }],
+  ['a bare string with neither', 'ECONNRESET'],
+];
+test('A MISSING FUNCTION IS RECOGNISED IN EVERY FORM: an empty set that says so, not asked again for five minutes, and nothing said to the log', async () => {
+  for (const [what, err] of MISSING_FORMS) {
+    const { db, calls } = book({ deck: [deckRow('111', '2025-01-01')] });
+    if (typeof err === 'string') db.rpc = () => Promise.reject(err);
+    else { db.mode.fail = true; db.mode.error = err; }
+    let got;
+    const log = await warned(async () => { got = await extraRefsAsk(db, T0); });
+    assert.equal(got.ok, true, what);
+    assert.equal(got.missing, true, what + ': said as missing');
+    assert.equal(got.set.size, 0, what + ': no 18 anywhere');
+    assert.deepEqual(log, [], what + ': a function that is not installed is not a fault to log');
+    if (typeof err !== 'string') {
+      const n = calls.n;
+      const again = await extraRefsAsk(db, T0 + 4 * MIN);
+      assert.equal(again.missing, true, what + ': still missing four minutes later');
+      assert.equal(calls.n, n, what + ': not asked again inside five minutes');
+    }
+  }
+});
+test('A FAILURE THAT IS NOT A MISSING FUNCTION IS A FAILURE: the list gets no marks, the log says why, and the function is left alone for a minute', async () => {
+  for (const [what, err] of NOT_MISSING_FORMS) {
+    const { db } = book({ deck: [deckRow('111', '2025-01-01')] });
+    if (typeof err === 'string') db.rpc = () => Promise.reject(err);
+    else { db.mode.fail = true; db.mode.error = err; }
+    let got;
+    const log = await warned(async () => { got = await extraRefsAsk(db, T0); });
+    assert.deepEqual(got, { set: null, ok: false }, what);
+    assert.equal(log.length, 1, what + ': said once');
+    assert.match(log[0], /^\[extra\] /, what);
+  }
+});
+
 test('a thousand requests at once are ONE call (the call in flight is shared), and a late joiner after it ends calls nothing', async () => {
   const { db, calls } = book({ deck: [deckRow('111', '2025-01-01'), deckRow('222', '2025-01-02')] });
   db.mode.delay = 30;

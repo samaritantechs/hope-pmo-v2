@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from './supabase.js';
 import { teamAllowed } from './auth.js';
+import { ownEntry, nameText } from './own-name.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
 import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCollected } from './snapshot-totals.js';
@@ -3441,7 +3442,9 @@ const HANDLERS = {
   api_callFind: find,
 };
 export async function callApi(db, fn, args, nowMs = Date.now()) {
-  const h = HANDLERS[fn];
-  if (!h) { const e = new Error('Unknown call API: ' + fn); e.status = 400; throw e; }
+  /* AN OWN NAME, NEVER AN INHERITED ONE (own-name.js says why: HANDLERS['constructor'] was `Object`, which hands back the database client, from a door that asks for no
+     sign-in). One string test and one hasOwnProperty a request: no read, no wait. */
+  const h = ownEntry(HANDLERS, fn);
+  if (!h) { const e = new Error('Unknown call API: ' + nameText(fn)); e.status = 400; throw e; }
   return h(db, args || [], nowMs);
 }

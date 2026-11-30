@@ -344,6 +344,31 @@ test('THE CALL RUNS BESIDE THE LIST\'S OWN READS, NOT AFTER THEM: with the regis
   assert.ok(took < 480, 'the two overlapped: ' + took + ' ms (one after the other would be over 520)');
 });
 
+test('THE SEARCH STARTS BOTH ASKS BESIDE ITS OWN READ OF THE REGISTER, NOT AFTER IT (a second read: only the Def list was held to this): with that read, the function and the d\'s read each 260 ms slow, a search that finds a defaulter takes about one of them, and is marked with both', async () => {
+  const { db } = await phoneDb();
+  // warm the phone's index with a search that finds no defaulter's record (it never asks for either set), so that what is slow below is the search's OWN read of the register
+  const warm = await callApi(db, 'api_callFind', ['d1', 'AMINA'], NOW);
+  assert.equal(warm.ok, true);
+  const real = db.from;
+  db.from = name => {
+    const q = real(name);
+    if (name === 'followup_status' || name === 'demand_notices') { const then = q.then.bind(q); q.then = (res, rej) => new Promise(r => setTimeout(r, 260)).then(() => then(res, rej)); }
+    return q;
+  };
+  db.mode.delay = 260;
+  const t = Date.now();
+  const d = await callApi(db, 'api_callFind', ['d1', 'MDAIWA A'], NOW);
+  const took = Date.now() - t;
+  assert.equal(d.ok, true);
+  const a = d.rows.find(r => r.ref === '501');
+  assert.ok(a && a.noBook === false, 'found, with the register\'s own figures (it owes)');
+  assert.equal(a.x18, 1, 'the 18 arrived with the register');
+  assert.equal(a.dn, 1, 'and the d');
+  assert.equal(d.xOk, undefined, 'nothing to say about the 18');
+  assert.equal(d.dnOk, undefined, 'nothing to say about the d');
+  assert.ok(took < 480, 'the three overlapped: ' + took + ' ms (the register read and then either ask would be over 520)');
+});
+
 test('WHERE db/RUN-ME-096 IS NOT RUN the lists are exactly as they were: nothing is drawn, nothing is said, and the d still works', async () => {
   const { db, calls } = await phoneDb({}, { rpc: false });
   const d = await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW);

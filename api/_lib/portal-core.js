@@ -3,6 +3,7 @@ import { fetchAll, runQuery , rpcAll, isBusyFailure, STALE_OK_MS, errWords } fro
 import { docketKeyOf } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
 import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js';
+import { ownEntry, nameText } from './own-name.js';
 import { nameOrNull, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
 import { ADV_APPROVALS } from './importers.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
@@ -11936,8 +11937,11 @@ async function withNoticeMarks_(db, fn, out, ask, nowMs, xask) {
   return res;
 }
 export async function portalApi(db, user, fn, args, nowMs = Date.now()) {
-  const h = FN[fn];
-  if (!h) throw badRequest('Unknown portal function: ' + fn);
+  /* AN OWN NAME, NEVER AN INHERITED ONE (own-name.js says why): FN['constructor'] was `Object`, which returns the database client, and an admin's or a view-only code
+     passes the tab gate for any name. Every other table looked up below by `fn` (FN_TAB, NOTICE_MARKED, EXTRA_MARKED) is reached only with a name that has already
+     passed this line. */
+  const h = ownEntry(FN, fn);
+  if (!h) throw badRequest('Unknown portal function: ' + nameText(fn));
   tabGate_(user, fn);
   /* THE READ-ONLY WALL. One check at the one door every portal call passes through, so a
      supervisor's code -- or an AI signed in with it -- can try every screen and change

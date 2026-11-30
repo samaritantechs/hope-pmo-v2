@@ -27,7 +27,9 @@
     14. the phone's sheet keeps the REF and its circles on ONE line at every width (a sweep of the real sheet builder, 200 to 330 px, a ten-digit REF and a long two-word team);
     15. the room the circles leave the "Amepigiwa leo" tick on a called row at 360, 390 and 412 px: a short name keeps its tick whole in every variant, the circles never help a tick appear, and the
         widest name that keeps its tick is printed for each width and variant (information, not a verdict: the font here is Inter, a phone's may be narrower);
-    16. no page error on either page.
+    16. the portal's follow-up DRAWER keeps the REF and its circles on ONE line at every width (a sweep of the real drawer, 300 to 420 px, a ten-digit REF and a long team): the twin of 14, added because
+        the rule the drawer relies on (.refunit) was pinned only by a pattern a comment could satisfy, and nothing measured the drawer;
+    17. no page error on either page.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -469,8 +471,42 @@ const writeoffNote = async pg => {
     console.log('info  tick room at ' + w + ' px (widest tested name, in characters, whose "Amepigiwa leo" is whole): no circle ' + widest('none') + ', the d ' + widest('d') + ', the 18 ' + widest('x18') + ', both ' + widest('both'));
   }
 }
+// ---- 16. the portal's follow-up drawer: the REF and its circles stay on ONE line at any width (a second read, 30 Nov: the drawer's .refunit rule could be commented out with every check green)
+{
+  freshPortal({});
+  const page = await openPortal();
+  const sweep = { widths: 0, wrapped: 0, bad: [] };
+  for (let w = 300; w <= 420; w += 10) {
+    await page.setViewportSize({ width: w, height: 900 });
+    await page.evaluate(() => openFollowup({ full_name: 'MTEJA WA MAJARIBIO', ref: '6218958441', team: 'KONGOWE KATI NA MAGHARIBI', dn: 1, x18: 1, arrears: 1000 }));
+    await page.waitForFunction(() => !!document.querySelector('.drawer .sub .refunit, #drawer .sub .refunit, .sub .refunit'), null, { timeout: 6000 }).catch(() => {});
+    await page.waitForTimeout(120);
+    const m = await page.evaluate(() => {
+      const sub = [...document.querySelectorAll('.sub')].find(e => /REF 6218958441/.test(e.textContent || ''));
+      if (!sub) return null;
+      const unit = sub.querySelector('.refunit') || sub;
+      const tw = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT); let txt = null, n; while ((n = tw.nextNode())) { if (/REF 6218958441/.test(n.textContent)) { txt = n; break; } }
+      if (!txt) return null;
+      const i = txt.textContent.indexOf('6218958441') + 9;                  // the REF's last digit
+      const rg = document.createRange(); rg.setStart(txt, i); rg.setEnd(txt, i + 1);
+      const num = rg.getBoundingClientRect(), mid = r => r.top + r.height / 2;
+      const marks = [...sub.querySelectorAll('.dn, .x18')].map(x => x.getBoundingClientRect());
+      const head = document.createRange(); head.setStart(sub.firstChild, 0); head.setEnd(sub.firstChild, 1);
+      const wrapped = mid(head.getBoundingClientRect()) < mid(num) - 4;
+      const bad = marks.length !== 2 || marks.some(x => Math.abs(mid(x) - mid(num)) > 4 || x.left < num.right - 1);
+      return { wrapped, bad, hasUnit: !!sub.querySelector('.refunit'), num: [Math.round(num.top), Math.round(num.right)], marks: marks.map(x => [Math.round(x.top), Math.round(x.left)]) };
+    });
+    if (!m) { sweep.bad.push({ w, missing: true }); continue; }
+    sweep.widths++; if (m.wrapped) sweep.wrapped++;
+    if (m.bad || !m.hasUnit) sweep.bad.push({ w, ...m });
+  }
+  await shot(page, 'portal-drawer-sweep.png');
+  check('16 at every width from 300 to 420 px the portal drawer keeps the REF and both circles on one line, after the number (a break may fall before "REF", never inside the REF and its circles)', sweep.widths === 13 && sweep.bad.length === 0, JSON.stringify(sweep));
+  check('16 the sweep really did wrap the drawer\'s line at some widths (a team too long for one line), so the glue was tried', sweep.wrapped >= 3, JSON.stringify(sweep));
+  await page.close();
+}
 } catch (e) { errs.push('check crashed: ' + (e && e.stack || e)); }
-check('16 no page error on either page', errs.length === 0, errs.join(' | '));
+check('17 no page error on either page', errs.length === 0, errs.join(' | '));
 
 await browser.close(); srv.close(); console.warn = warn;
 for (const f of fail) console.log('FAIL  ' + f);
