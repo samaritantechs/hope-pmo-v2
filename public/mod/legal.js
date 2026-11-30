@@ -247,7 +247,7 @@ function lgIssue(){
           // The DC on every line, red where the rule (decided on the server, r.eligible: it waives itself at D.S 11-12) says no, so the officer sees who cannot be served before a tap.
           var low = !r.eligible;
           return '<div class="frow lgHit" data-i="'+i+'" style="cursor:pointer"><span><b>'+esc(r.name)+'</b><br>'
-            + '<small>'+esc(r.ref)+(r.dn ? dnMark_() : '')+' · '+esc(r.contact||'—')+' · '+esc(r.team)
+            + '<small>'+esc(r.ref)+(r.dn ? dnMark_() : '')+(r.x18 ? x18Mark_() : '')+' · '+esc(r.contact||'—')+' · '+esc(r.team)
             + ' · <b class="'+(low ? 'bad' : 'good')+'">DC '+esc(String(r.dc == null ? '—' : r.dc))+'</b></small></span><span>'+money(r.arrears)+'</span></div>';
         }).join('') + '</div>';
       Array.prototype.forEach.call(document.querySelectorAll('.lgHit'), function(el){

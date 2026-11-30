@@ -721,3 +721,16 @@ export const WRITEOFF_CELLS_RPC = {
     return { v: 2, cases: confirmed.size, latest: writeoffLatestModel(rows, confirmed, String(a.p_to).slice(0, 10)), cells: writeoffCellsModel(rows, confirmed, String(a.p_from).slice(0, 10), String(a.p_to).slice(0, 10)) };
   },
 };
+
+/* extra_followup_refs(p_cutoff) -- db/RUN-ME-096: the REFs of every customer in Extra followup (on the newest current deck with a chronic date older than the line the app hands in, or with a
+   checklist) as ONE value {day, cutoff, refs, cases}. The rule is the model tools/db-checks/extra-followup-refs.mjs holds the real function to on a real PostgreSQL, so this stand-in calls it:
+   what it adds is only the fake database's side of the bargain. Use it:  fakeDb(tables, { rpc: EXTRA_FOLLOWUP_RPC })  -- leave it out and the fake is a database where RUN-ME-096 has not been run,
+   the state every list must keep working in. */
+import { extraFollowupModel } from './extra-followup-model.mjs';
+export const EXTRA_FOLLOWUP_RPC = {
+  extra_followup_refs: (store, a = {}) => extraFollowupModel({
+    deck: store.defaulter_snapshots ? store.defaulter_snapshots.rows : [],
+    cases: store.writeoff_cases ? store.writeoff_cases.rows : null,
+    cutoff: a.p_cutoff == null ? null : String(a.p_cutoff).slice(0, 10),
+  }),
+};

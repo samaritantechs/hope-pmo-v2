@@ -141,6 +141,9 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 /* THE DEMAND-NOTICE MARK (Part 173): a small circle with a letter d in it, red like the arrears it sits beside, drawn FIRST on the name line so that a long name never pushes it off the row. */
 .dn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-right:5px;border:1.5px solid var(--bad);border-radius:50%;
   color:var(--bad);font-size:10px;font-weight:800;line-height:1;font-style:normal;vertical-align:middle;flex:0 0 auto}
+/* The circled 18 (Extra followup, Part 179): the d's circle in the warning colour, so the two sit side by side and are told apart at a glance; two digits need a smaller type. */
+.x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-right:5px;border:1.5px solid var(--warn);border-radius:50%;
+  color:var(--warn);font-size:8px;font-weight:800;line-height:1;letter-spacing:-.3px;font-style:normal;vertical-align:middle;flex:0 0 auto}
 .crow-sub{font-size:12px;color:var(--mut);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .crow-chips{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
 .callbtn{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:var(--okbg);border:1.5px solid var(--okline);
@@ -884,7 +887,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-11-30-a';
+var CALL_BUILD = '2026-11-30-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1968,6 +1971,7 @@ function listNote_(){
   }
   if (n && n.of) bits.push('imechujwa ' + n.shown + '/' + n.of);
   if (a && a.dnOk === false) bits.push('alama ya d haipatikani sasa');
+  if (a && a.xOk === false) bits.push('alama ya 18 haipatikani sasa');
   if (sc && (S.view === 'today' || S.view === 'tomorrow')) bits.push('+' + sc + ' hatua moja mwishoni');
   if (!bits.length) return '';
   var style = stale
@@ -2044,7 +2048,7 @@ function fetchSource_(src, showSpinner){
   asked.then(function(d){
     if (myId !== S.reqId) return;
     S.cache[src] = d.rows || [];
-    S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false };
+    S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false, xOk: d.xOk !== false };
     S.narrowed = S.narrowed || {};
     S.narrowed[src] = d.narrowed || null;
     S.singles = S.singles || {};
@@ -2099,7 +2103,7 @@ function findInBook_(q){
   FIND.timer = setTimeout(function(){
     if ($('#listQ').value.trim().toUpperCase() !== key) return;
     srv('api_callFind', DEV, key).then(function(d){
-      if (d && d.dnOk === false) dnNote_();
+      marksNote_(d);
       var rows = (d && d.ok !== false && d.rows) || [];
       FIND.cache[key] = { at: Date.now(), rows: rows };
       mergeFound_(key, rows);
@@ -2270,6 +2274,28 @@ function dnNote_(){
   DN_NOTE_AT = now;
   toast('Alama ya d (notisi ya madai) haipatikani sasa / The d mark (demand notice) is not available right now');
 }
+/* THE EXTRA-FOLLOWUP MARK -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be
+   there" (the owner, 30 Nov 2026; handbook Part 179). The SERVER says which rows carry it (`x18`, from the one set of REFs in Extra followup: api/_lib/extra-marks.js); this only draws it, beside
+   the d when the customer has both. It is on the same rows as the d. Where the database function is not installed nothing is drawn and nothing is said here (the Write-off tab says which file
+   to run); when the server could not have the set in time it says so (xOk false) and the line above the list says so, never a silence. */
+function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup">18</span>'; }
+var X18_NOTE_AT = 0;
+function x18Note_(){
+  var now = Date.now();
+  if (now - X18_NOTE_AT < 5 * 60 * 1000) return;                 // said at most once in five minutes
+  X18_NOTE_AT = now;
+  toast('Alama ya 18 (ufuatiliaji wa ziada) haipatikani sasa / The 18 mark (extra followup) is not available right now');
+}
+/* A search answer that could not have a mark says so ONCE, in ONE toast (a toast replaces the one before it, so the d's and the 18's would hide each other): both missing is one line naming both. */
+function marksNote_(d){
+  var noD = !!(d && d.dnOk === false), noX = !!(d && d.xOk === false), now = Date.now();
+  if (noD && noX){
+    if (now - DN_NOTE_AT < 5 * 60 * 1000 && now - X18_NOTE_AT < 5 * 60 * 1000) return;
+    DN_NOTE_AT = now; X18_NOTE_AT = now;
+    toast('Alama za d na 18 haipatikani sasa / The d and 18 marks are not available right now');
+  } else if (noD) dnNote_();
+  else if (noX) x18Note_();
+}
 function rowHtml(r, showSeg){
   var href = telHref(r.contact);
   var subBits = r.noBook
@@ -2288,7 +2314,7 @@ function rowHtml(r, showSeg){
         + (r.leader && r.leader !== '(unassigned)' ? ' \u00B7 ' + esc(r.leader) : '') + '</span>' : '');
   return '<div class="crow' + (r.called?' called':'') + '" data-ref="' + esc(r.ref) + '">'
     + '<div class="crow-main">'
-    + '<div class="crow-name">' + (r.dn ? dnMark_() : '') + esc(r.name) + (r.called ? ' <span class="tick">\u2713 Amepigiwa leo</span>' : '') + '</div>'
+    + '<div class="crow-name">' + (r.dn ? dnMark_() : '') + (r.x18 ? x18Mark_() : '') + esc(r.name) + (r.called ? ' <span class="tick">\u2713 Amepigiwa leo</span>' : '') + '</div>'
     + '<div class="crow-sub">' + subBits.join(' \u00B7 ') + '</div>'
     + (chips ? '<div class="crow-chips">' + chips + '</div>' : '')
     + '</div>'
@@ -2425,7 +2451,7 @@ function sheetSkeleton(r){
   return '<div class="sheet-card">'
     + '<div class="sheet-head"><div class="sheet-headtxt">'
     + '<div class="sheet-title">' + esc(r.name) + '</div>'
-    + '<div class="sheet-sub">' + esc(r.team) + ' \u00B7 REF ' + esc(r.ref) + (r.dn ? ' ' + dnMark_() : '') + '</div></div>'
+    + '<div class="sheet-sub">' + esc(r.team) + ' \u00B7 REF ' + esc(r.ref) + (r.dn ? ' ' + dnMark_() : '') + (r.x18 ? ' ' + x18Mark_() : '') + '</div></div>'
     + locIcons_('C') + '</div>'
     + '<div id="locNote_C" class="locnote"></div>'
     + (r.noBook

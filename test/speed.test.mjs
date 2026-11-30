@@ -418,7 +418,12 @@ const BUDGETS = [
      one column of one table, ~1,500 rows, read once for the whole process and kept five minutes, shared with the phone and every other screen that marks). A COLD
      process pays it, started at the same moment as the screen's own reads; a warm one pays nothing (the notice-marks test counts that). Could the database do it
      instead? It does: the set is the database's own column, asked for by one small read; marking each row is a lookup in memory. Nothing on /api/upload or /api/call. */
-  ['Expected defaulters',     'expectedDefaulters',  {}, ADMIN,  8,  1100,  8, 1100],
+  /* RAISED 8 -> 9 trips (2026-11-30, handbook Part 179): the circled 18. "add a 18 in a cycle icon so as to notice extra followeiup customers by just card" -- the list is a list of defaulters, so its
+     rows are marked from the ONE set of REFs in Extra followup (api/_lib/extra-marks.js: one small database function, db/RUN-ME-096, asked once for the whole process, kept half an hour, served at
+     once while it is refreshed behind, shared with the phone and every other screen that marks). A COLD process pays it, started at the same moment as the screen's own reads and the
+     d's; a warm one pays nothing (the extra-marks test counts that). Could the database do it instead? It does: the set is the database's own answer, marking each row is a lookup in
+     memory. Nothing on /api/upload or /api/call from this screen. */
+  ['Expected defaulters',     'expectedDefaulters',  {}, ADMIN,  9,  1100,  9, 1100],
   /* 10 -> 14 trips and 1,500 -> 2,000 rows (2026-11-02): every board row now carries the week's
      calls, talk and comments ("Add columns of No of calls + duration ... and no of comments"),
      by the card's own rule, for the whole report in FOUR reads whatever its size: the HOPE
@@ -438,7 +443,12 @@ const BUDGETS = [
      a leader nobody has registered (the calls and replacement-number reads are then not made)
      and stated at the full shape. */
   ['Rotation report: one leader', 'expdfLeader', { role: 'MANAGER', leader: 'MGR TEAM01' }, ADMIN, 10, 1500, 9, 1200],
-  ['Assignments',             'assignments',         {}, ADMIN,  8,  3000,  8, 3000],
+  /* RAISED 8 -> 9 trips (2026-11-30, handbook Part 179): the circled 18. "add a 18 in a cycle icon so as to notice extra followeiup customers by just card" -- the list is a list of defaulters, so its
+     rows are marked from the ONE set of REFs in Extra followup (api/_lib/extra-marks.js: one small database function, db/RUN-ME-096, asked once for the whole process, kept half an hour, served at
+     once while it is refreshed behind, shared with the phone and every other screen that marks). A COLD process pays it, started at the same moment as the screen's own reads and the
+     d's; a warm one pays nothing (the extra-marks test counts that). Could the database do it instead? It does: the set is the database's own answer, marking each row is a lookup in
+     memory. Nothing on /api/upload or /api/call from this screen. */
+  ['Assignments',             'assignments',         {}, ADMIN,  9,  3000,  9, 3000],
   /* 5 -> 6 migrated, 5 -> 7 until then (2026-10-30): the all-time PAR's denominator -- every
      sale's total loan (P+I), per team -- is one grouped call (RUN-ME-047). Before that is
      pasted the call comes back "no such function" and the sales' team and amount columns are
@@ -644,7 +654,10 @@ const BUDGETS = [
      about ten thousand, and an unscoped read of it is the Defaulters tabs' own), one for the cases, the door's own read of the teams, and one for the papers' names for every
      sixty cases (none here: no case, no look). Measured 4 trips and 500 rows on this fixture. The card opened from any defaulter card for a holder of the tab is the latest
      day, the customer's rows of it and the customer's case: measured 3 trips and a handful of rows. A portal screen: nothing on /api/upload or /api/call. */
-  ['Write-off list',          'writeoffList',   {}, ADMIN,  4,    600,  4,   600],
+  /* RAISED 4 -> 5 trips (2026-11-30, handbook Part 179): this tab tells the audit whether the circled 18 can be drawn yet (`extraMark`: the file's name when db/RUN-ME-096 is not run), from the same
+     cached set every list is marked from (api/_lib/extra-marks.js). A COLD process pays the one small database function; a warm one nothing. The tab's own rows carry no 18 (every one of them is
+     an Extra followup customer). It is asked at the top of the screen, beside its own reads. A portal screen: nothing on /api/upload or /api/call. */
+  ['Write-off list',          'writeoffList',   {}, ADMIN,  5,    600,  5,   600],
   /* RAISED 3 -> 4, the reason beside it (handbook Part 176, addendum 1): the card an ADMIN opens now asks whether the totals can take a confirmation (the database function, RUN-ME-095), so that the
      dialog and the line under the Confirm button can say so BEFORE the first confirmation (the second reader's finding A5: a confirmation made from a defaulter card said "left out of the team's
      total" with RUN-ME-095 not run). It is the one read the dashboard asks for too, by the same window, kept a minute: on a warm server it is a memory hit and no trip; this fixture is cold. A
@@ -800,7 +813,11 @@ const PHONE = [
      (the one set of REFs that have a notice, kept five minutes for the whole process and shared by every handset and every list: notice-marks.js). Cold, it is one more
      trip; warm, none. A search that finds nobody of the register (the row above) does not start it. It is awaited for at most 300 ms and a search that cannot have it goes
      out unmarked and says so. Rule 1, counted and written down in call-core.js beside find. */
-  ['Calls: find a customer the register names', 'api_callFind', ['DEV1', 'C19'], 14, 30000],
+  /* 14 -> 15 (2026-11-30, handbook Part 179): the circled 18. When the search finds a customer the REGISTER names, the set of REFs in Extra followup is asked of ONE database function
+     (db/RUN-ME-096; extra-marks.js), once for the whole process and kept half an hour, shared by every handset and every list, started at the same moment as the d's set and awaited in the same
+     300 ms. Cold it is one more trip; warm, none; where the function is not installed it is one cheap failed call every five minutes for the process. A search that finds nobody of the
+     register does not start it. Rule 1, counted and written down in call-core.js beside find and in extra-marks.js. */
+  ['Calls: find a customer the register names', 'api_callFind', ['DEV1', 'C19'], 15, 30000],
   /* The phone's search index. It used to read EVERY comment ever written to find the few
      hundred carrying a replacement phone number -- the portal's copy of this was fixed weeks
      ago and the phone's was not, which is why the app felt slower than the portal on the same
@@ -860,8 +877,12 @@ const PHONE = [
      (notice-marks.js): read once for the whole process, kept five minutes, shared by every handset and every list, started beside the rotation's own reads and awaited for at
      most 300 ms. Cold it is one more trip; warm, none (the notice-marks and call tests count that). Leo and Kesho for everybody but a collection officer never start it and
      cost what they cost. Rule 1, counted and written down in call-core.js beside list. */
-  ['Calls: Exp.Def list', 'api_callList', ['DEV1', 'expdf'], 12, 200],
-  ['Calls: Exp.Def list (team)', 'api_callList', ['DEV1', 'expdf', 'team'], 12, 200],
+  /* 12 -> 13 (2026-11-30, handbook Part 179): the circled 18. The Exp.Def list is a list of defaulters, so it is marked from the ONE set of REFs in Extra followup (extra-marks.js, db/RUN-ME-096):
+     one call of one database function, once for the whole process, kept half an hour, shared by every handset and every list, started beside the rotation's own reads (and beside the d's
+     set) and awaited in the same 300 ms. Cold it is one more trip; warm, none (the extra-marks and call tests count that). Leo and Kesho for everybody but a collection officer never start
+     it. Rule 1, counted and written down in call-core.js beside list. */
+  ['Calls: Exp.Def list', 'api_callList', ['DEV1', 'expdf'], 13, 200],
+  ['Calls: Exp.Def list (team)', 'api_callList', ['DEV1', 'expdf', 'team'], 13, 200],
   ['Calls: the bell',    'api_callNotifications', ['DEV1'], 6,    200],
   /* THE OFFICER'S POSITION (db/RUN-ME-2026-10-17-call-locations.sql): its OWN request, sent by the page
      at most every five minutes while the app is on screen -- never inside sync, boot or a list.

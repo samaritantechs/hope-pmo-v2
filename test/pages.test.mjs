@@ -2887,7 +2887,7 @@ test('Officer locations lists both sources with a search box, says what it canno
 test('the customer card has Location and Map icons beside the name and a second pair on the guarantor\'s row, all on the one REF NO', () => {
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
   const card = call.slice(call.indexOf('function sheetSkeleton'), call.indexOf('function historyHtml'));
-  assert.ok(/<div class="sheet-head"><div class="sheet-headtxt">/.test(card) && /esc\(r\.team\) \+ ' \\u00B7 REF ' \+ esc\(r\.ref\)(?: \+ \(r\.dn \? ' ' \+ dnMark_\(\) : ''\))? \+ '<\/div><\/div>'\s*\n\s*\+ locIcons_\('C'\) \+ '<\/div>'/.test(card),
+  assert.ok(/<div class="sheet-head"><div class="sheet-headtxt">/.test(card) && /esc\(r\.team\) \+ ' \\u00B7 REF ' \+ esc\(r\.ref\)(?: \+ \(r\.dn \? ' ' \+ dnMark_\(\) : ''\))?(?: \+ \(r\.x18 \? ' ' \+ x18Mark_\(\) : ''\))? \+ '<\/div><\/div>'\s*\n\s*\+ locIcons_\('C'\) \+ '<\/div>'/.test(card),
     'the customer\'s pair sits at the right of the name and the team + REF lines, which stay together on the left');
   assert.ok(/<div class="partyrow"><div class="ptxt">[^\n]*locIcons_\('G'\) \+ '<\/div>'/.test(card) && /id="locNote_G"/.test(card) && /id="locNote_C"/.test(card),
     'the guarantor has a row of their own with a second pair, and each pair has its own note line');
@@ -4202,11 +4202,11 @@ test('PORTAL: a column named ref draws the circled d after the REF of a row that
 test('PORTAL: the follow-up drawer (the portal\'s customer card) draws the circle beside the REF, and srv() says it when the server could not have the set', () => {
   const app = appCore();
   const drawer = app.slice(app.indexOf('function openFollowup(r){'), app.indexOf('function openFollowup(r){') + 700);
-  assert.ok(/REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+'<\/div>'/.test(drawer), 'the sub line carries the mark');
+  assert.ok(/REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+'<\/div>'/.test(drawer), 'the sub line carries the mark, and the 18 after it');
   const srv = app.slice(app.indexOf('function srv(fn, args){'), app.indexOf('function srvTeams_()'));
-  assert.ok(/if \(x\.body\.dnOk === false\) dnNote_\(\); return x\.body;/.test(srv), 'every answer passes the check, in the one wrapper');
+  assert.ok(/marksNote_\(x\.body\); return x\.body;/.test(srv), 'every answer passes the check, in the one wrapper');
   const legal = readFileSync(join(PUBLIC, 'mod', 'legal.js'), 'utf-8');
-  assert.ok(/'<small>'\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+' · '/.test(legal), 'the Legal tab\'s pick list shows who has been served already');
+  assert.ok(/'<small>'\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+' · '/.test(legal), 'the Legal tab\'s pick list shows who has been served already, and who is in Extra followup');
   assert.match(app, /\.dn\{display:inline-flex;[^}]*border:1\.5px solid var\(--bad\);border-radius:50%;/, 'a circle in the arrears\' red');
 });
 
@@ -4245,12 +4245,12 @@ test('PHONE: a defaulter\'s row wears the circle FIRST on the name line (a long 
 
 test('PHONE: the list says it when the server could not have the set (one bit of the one line), and a search says it once; the cache of an older build is read as "had"', () => {
   const call = callPage_();
-  assert.ok(call.includes("S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false };"), 'the list answer is kept with whether the marks were had');
-  assert.ok(call.includes("if (a && a.dnOk === false) bits.push('alama ya d haipatikani sasa');"), 'the one line above the list says so');
-  assert.ok(/if \(d && d\.dnOk === false\) dnNote_\(\);\s*\n\s*var rows = \(d && d\.ok !== false && d\.rows\) \|\| \[\];/.test(call), 'the search says it');
+  assert.ok(call.includes("S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false, xOk: d.xOk !== false };"), 'the list answer is kept with whether the marks (the d and the 18) were had');
+  assert.ok(call.includes("if (a && a.dnOk === false) bits.push('alama ya d haipatikani sasa');") && call.includes("if (a && a.xOk === false) bits.push('alama ya 18 haipatikani sasa');"), 'the one line above the list says so, for each mark');
+  assert.ok(/marksNote_\(d\);\s*\n\s*var rows = \(d && d\.ok !== false && d\.rows\) \|\| \[\];/.test(call), 'the search says it');
   // a list kept on the device by an older build has no dnOk: undefined is not false, so it says nothing
   const note = call.slice(call.indexOf('function listNote_()'), call.indexOf('function emptyWhy_'));
-  assert.ok(/a\.dnOk === false/.test(note) && !/!a\.dnOk/.test(note), 'only an explicit false says it');
+  assert.ok(/a\.dnOk === false/.test(note) && /a\.xOk === false/.test(note) && !/!a\.dnOk/.test(note) && !/!a\.xOk/.test(note), 'only an explicit false says it');
   assert.equal((note.match(/return '<div style=/g) || []).length, 1, 'still ONE line above the list, never two');
 });
 

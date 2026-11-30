@@ -21,6 +21,9 @@ import { commentsOf, withDocketKey } from './history.js';
 import { isPmoRole, hasCollectionWord, PMO_ROLE_KEY, PMO_ROLE_DEFAULT } from './pmo.js';
 /* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, read once for the whole process and kept five minutes -- see notice-marks.js. */
 import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } from './notice-marks.js';
+/* THE EXTRA-FOLLOWUP MARK, A CIRCLED 18 (handbook Part 179): one cached set of the REFs in Extra followup, asked of one database function once for the whole process -- see extra-marks.js. Started and awaited
+   exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
+import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
     endpoints, same shapes, so call.html works against either system. Differences are all
@@ -1136,16 +1139,20 @@ export async function scopeFor(db, user) {
    `dnOk: false` (the phone puts one short piece in the line above the list): never a failed or a late list, and never a silence that reads as "no
    notices". The read the list started goes on into the cache for the next one. */
 async function list(db, args, nowMs) {
-  const dn = { ask: null, start() { return this.ask || (this.ask = noticeRefsAsk(db, nowMs)); } };
+  /* Both marks ride the one `start()`: the d's set and the 18's are started at the same moments, beside the list's own reads, and awaited together at the end, so the two budgets overlap and the list waits
+     at most the longer one (300 ms), never the two added. A list that can carry no mark never calls start(), so neither set is asked for it. */
+  const dn = { ask: null, xask: null, start() { if (!this.xask) this.xask = extraRefsAsk(db, nowMs); return this.ask || (this.ask = noticeRefsAsk(db, nowMs)); } };
   const out = await listRows_(db, args, nowMs, dn);
   if (!out || out.ok !== true || !Array.isArray(out.rows)) return out;
   const which = args && args[1];
   const defaulters = out.rows.filter(r => which === 'defaulters' || which === 'expdf' || (r && r.sc));
   if (!defaulters.length) return out;
-  const got = await noticeSetWithin(dn.start(), db, nowMs, NOTICE_PHONE_WAIT_MS);
-  if (!got.ok) return { ...out, dnOk: false };
-  markInPlace(defaulters, got.set);
-  return out;
+  dn.start();
+  const [got, xgot] = await Promise.all([noticeSetWithin(dn.ask, db, nowMs, NOTICE_PHONE_WAIT_MS), extraSetWithin(dn.xask, db, nowMs, EXTRA_PHONE_WAIT_MS)]);
+  let res = out;
+  if (got.ok) markInPlace(defaulters, got.set); else res = { ...res, dnOk: false };
+  if (xgot.ok) markExtraInPlace(defaulters, xgot.set); else res = { ...res, xOk: false };
+  return res;
 }
 async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { return null; } }) {
   const cu = await userByDeviceSoft(db, dev);
@@ -3361,6 +3368,7 @@ async function find(db, [dev, q], nowMs) {
      an officer-initiated request after a pause in typing, never on sync, boot or a list. */
   const defRows = rows.filter(r => r.src === 'DEF');
   const ask = defRows.length ? noticeRefsAsk(db, nowMs) : null;     // the demand-notice mark (Part 173): read beside the register's own read, only when the search found a defaulter's record
+  const xask = defRows.length ? extraRefsAsk(db, nowMs) : null;     // the circled 18 (Part 179): the same moment, the same condition
   const [loansRes, regRes] = await Promise.all([
     loansP.p,
     defRows.length
@@ -3402,12 +3410,13 @@ async function find(db, [dev, q], nowMs) {
   /* THE DEMAND-NOTICE MARK (Part 173): on the customers the register says OWE (a row of the Def list, field for field); a customer who left the file, an
      Expected customer and a loan not yet started are not in default and carry none. The set is the one every list shares; waited for a moment at most. */
   const owing = rows.filter(r => r.src === 'DEF' && !r.noBook);
-  let dnOk = true;
+  let dnOk = true, xOk = true;
   if (owing.length) {
-    const got = await noticeSetWithin(ask, db, nowMs, NOTICE_PHONE_WAIT_MS);
+    const [got, xgot] = await Promise.all([noticeSetWithin(ask, db, nowMs, NOTICE_PHONE_WAIT_MS), extraSetWithin(xask, db, nowMs, EXTRA_PHONE_WAIT_MS)]);
     if (got.ok) markInPlace(owing, got.set); else dnOk = false;
+    if (xgot.ok) markExtraInPlace(owing, xgot.set); else xOk = false;
   }
-  return { ok: true, rows, loansReady: !(loansRes && loansRes.error), ...(dnOk ? {} : { dnOk: false }) };
+  return { ok: true, rows, loansReady: !(loansRes && loansRes.error), ...(dnOk ? {} : { dnOk: false }), ...(xOk ? {} : { xOk: false }) };
 }
 
 const HANDLERS = {
