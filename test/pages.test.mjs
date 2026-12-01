@@ -4248,7 +4248,7 @@ test('PHONE: a defaulter\'s row wears the circle FIRST on the name line (a long 
 test('PHONE: the list says it when the server could not have the set (one bit of the one line), and a search says it once; the cache of an older build is read as "had"', () => {
   const call = callPage_();
   assert.ok(call.includes("S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false, xOk: d.xOk !== false };"), 'the list answer is kept with whether the marks (the d and the 18) were had');
-  assert.ok(call.includes("if (a && a.dnOk === false) bits.push('alama ya d haipatikani sasa');") && call.includes("if (a && a.xOk === false) bits.push('alama ya 18 haipatikani sasa');"), 'the one line above the list says so, for each mark');
+  assert.ok(call.includes("if (a && a.dnOk === false) bits.push('alama ya d haipatikani sasa');") && call.includes("if (a && a.xOk === false) bits.push('alama ya + haipatikani sasa');"), 'the one line above the list says so, for each mark');
   assert.ok(/marksNote_\(d\);\s*\n\s*var rows = \(d && d\.ok !== false && d\.rows\) \|\| \[\];/.test(call), 'the search says it');
   // a list kept on the device by an older build has no dnOk: undefined is not false, so it says nothing
   const note = call.slice(call.indexOf('function listNote_()'), call.indexOf('function emptyWhy_'));
@@ -4264,7 +4264,37 @@ test('PHONE: the list says it when the server could not have the set (one bit of
 
    The server says which rows carry `x18`; the pages only draw it, AFTER the d where a customer has both. These RUN the pages' own functions on stand-ins, as the d's tests above do.
    ===================================================================================== */
-const X18_MARK = '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup">18</span>';
+// A RED CROSS WITH FOUR EQUAL ARMS since Part 184 ("change the icon to a + red cross that's equal in all 4 dimensions same size"); it was a circled 18 (Part 179). The row's flag is still `x18`.
+const X18_PATH = 'M5 0h5v5h5v5h-5v5H5v-5H0V5h5z';
+const X18_MARK = '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 15 15" aria-hidden="true" focusable="false"><path d="' + X18_PATH + '"/></svg></span>';
+
+test('THE MARK IS A CROSS WHOSE FOUR ARMS ARE EQUAL: the shape both pages draw is the same under a quarter turn, fills its 15 by 15 box edge to edge, and holds no text (nothing reads as a number, nothing is copied with a REF)', () => {
+  // The path, walked: absolute M/H/V and relative h/v only (that is all it uses; anything else fails here on purpose).
+  const pts = []; let x = 0, y = 0;
+  for (const m of X18_PATH.matchAll(/([MHVhvz])(-?\d*\.?\d+)?(?:[ ,](-?\d*\.?\d+))?/g)) {
+    const c = m[1], a = Number(m[2]), b = Number(m[3]);
+    if (c === 'M') { x = a; y = b; } else if (c === 'h') x += a; else if (c === 'v') y += a; else if (c === 'H') x = a; else if (c === 'V') y = a; else if (c === 'z') continue;
+    pts.push([x, y]);
+  }
+  assert.equal(pts.length, 12, 'a plus has twelve corners');
+  assert.equal(X18_PATH.replace(/[MHVhvz0-9 .,-]/g, ''), '', 'the path uses nothing this walk does not read');
+  const key = q => q.map(([a, b]) => a + ',' + b).sort().join(' ');
+  const turn = ([a, b]) => [15 - b, a];                                   // a quarter turn about the middle of the 15 by 15 box
+  assert.equal(key(pts.map(turn)), key(pts), 'turned a quarter, the corners are the same corners: the four arms are equal');
+  assert.deepEqual([Math.min(...pts.map(q => q[0])), Math.max(...pts.map(q => q[0])), Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[1]))], [0, 15, 0, 15], 'it reaches every edge of its box: the size of the mark it replaced');
+  const xs = [...new Set(pts.map(q => q[0]))].sort((a, b) => a - b);
+  assert.deepEqual(xs, [0, 5, 10, 15], 'each arm is as thick as it is long (5 of 15)');
+  assert.equal(X18_MARK.replace(/<[^>]*>/g, ''), '', 'no text inside the mark');
+  for (const [name, src] of [['portal', appCore()], ['phone', callPage_()]]) {
+    assert.ok(src.includes(X18_MARK), name + ': draws exactly this');
+    const rule = src.match(/\.x18\{display:inline-flex;[^}]*\}/);
+    assert.ok(rule, name + ': the rule is there');
+    assert.ok(/width:15px;height:15px;/.test(rule[0]) && /color:var\(--bad\)/.test(rule[0]), name + ': fifteen pixels square, in the red of the arrears');
+    assert.ok(!/[;{]\s*border(-[a-z-]+)?\s*:/.test(rule[0]), name + ': NO ring (no border of any kind): the d has a ring and a letter, the cross has neither, and that is how the two are told apart');
+    assert.match(src, /\.x18 svg\{display:block;width:15px;height:15px;fill:currentColor\}/, name + ': the shape takes the span\'s colour');
+    assert.ok(!/>18<\/span>/.test(src), name + ': the circled 18 is gone');
+  }
+});
 
 test('PORTAL: a column named ref draws the circled 18 after the REF (and after the d) of a row that says x18, in every table, and nothing else does', () => {
   const app = appCore();
@@ -4281,7 +4311,7 @@ test('PORTAL: a column named ref draws the circled 18 after the REF (and after t
   assert.equal(cellHtml({ ref: '<b>x</b>', x18: 1 }, ref), '&lt;b&gt;x&lt;/b&gt;' + X18_MARK, 'the REF is still escaped; the mark is the page\'s own markup, never a row\'s value');
   const exporter = app.slice(app.indexOf('function exportBoard(id, kind){'), app.indexOf('function exportBoard(id, kind){') + 3500);
   assert.ok(!/x18Mark_|\.x18\b/.test(exporter), 'a table\'s Excel, JPG and CSV read the cell\'s text and carry no circle');
-  assert.match(app, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;/, 'a circle in the warning colour, so it is told from the d\'s red');
+  assert.match(app, /\.x18\{display:inline-flex;[^}]*color:var\(--bad\);/, 'the cross in the d\'s own red: it is told from the d by its shape');
 });
 
 test('PORTAL DARK MODE: the circled d and the circled 18 are lighter tints under body.dark, each read at least 4.5 to 1 on every dark background it can sit on, and the light theme is untouched (handbook Part 179, addendum 1)', () => {
@@ -4296,16 +4326,17 @@ test('PORTAL DARK MODE: the circled d and the circled 18 are lighter tints under
   // every dark background a mark can sit on: the card, the zebra row, the total and footer rows (--b50), the page itself
   const grounds = ['card', 'zebra', 'b50', 'bg'].map(k => { assert.ok(vars[k], 'the dark theme defines --' + k); return [k, vars[k]]; });
   const tints = {};
-  for (const [cls, theme] of [['dn', 'bad'], ['x18', 'warn']]) {
-    const m = app.match(new RegExp('body\\.dark \\.' + cls + '\\{color:(#[0-9A-Fa-f]{6});border-color:(#[0-9A-Fa-f]{6})\\}'));
-    assert.ok(m, 'body.dark .' + cls + ' has a colour of its own: --' + theme + ' is chosen for a white page and body.dark does not redefine it');
-    assert.equal(m[1].toLowerCase(), m[2].toLowerCase(), 'the ring is the digits\' colour');
+  for (const cls of ['dn', 'x18']) {
+    // the d has a ring (a border in the same tint); the cross has none
+    const m = app.match(new RegExp('body\\.dark \\.' + cls + '\\{color:(#[0-9A-Fa-f]{6})' + (cls === 'dn' ? ';border-color:(#[0-9A-Fa-f]{6})' : '') + '\\}'));
+    assert.ok(m, 'body.dark .' + cls + ' has a colour of its own: --bad is chosen for a white page and body.dark does not redefine it');
+    if (cls === 'dn') assert.equal(m[1].toLowerCase(), m[2].toLowerCase(), 'the ring is the letter\'s colour');
     for (const [k, bg] of grounds) assert.ok(ratio(m[1], bg) >= 4.5, '.' + cls + ' ' + m[1] + ' on the dark ' + k + ' ' + bg + ' reads ' + ratio(m[1], bg).toFixed(2) + ' to 1, under 4.5');
-    // the light theme: the circle is still drawn in the page's own variable for it, not in a colour typed into the rule
-    assert.match(app, new RegExp('\\.' + cls + '\\{display:inline-flex;[^}]*border:1\\.5px solid var\\(--' + theme + '\\);border-radius:50%;[^}]*color:var\\(--' + theme + '\\)'), 'the light theme still draws .' + cls + ' in var(--' + theme + ')');
+    // the light theme: the mark is still drawn in the page's own variable for it, not in a colour typed into the rule
+    assert.match(app, new RegExp('\\.' + cls + '\\{display:inline-flex;[^}]*color:var\\(--bad\\)'), 'the light theme still draws .' + cls + ' in var(--bad)');
     tints[cls] = m[1].toLowerCase();
   }
-  assert.notEqual(tints.dn, tints.x18, 'in the dark the warning amber and the alarm red are still two colours');
+  assert.equal(tints.dn, tints.x18, 'in the dark the d and the cross are the same lighter red, as they are the same red in the light: the shape tells them apart');
 });
 
 test('PHONE: a defaulter\'s row wears the 18 right after the d and before the name, the sheet wears both beside the REF, and a row without x18 is as it was', () => {
@@ -4338,7 +4369,7 @@ test('PHONE: a defaulter\'s row wears the 18 right after the d and before the na
   assert.ok(liveRule(call, '.refunit{white-space:nowrap}'), 'the unit does not break (the phone page): a live rule at the top level of the style block, not a comment or a dead @media block');
   assert.ok(/<div class="sub">'\+esc\(r\.team\|\|''\)\+' · <span class="refunit">REF '\+esc\(r\.ref\)\+\(r\.dn \? dnMark_\(\) : ''\)\+\(r\.x18 \? x18Mark_\(\) : ''\)\+'<\/span><\/div>'/.test(appCore()), 'the portal\'s drawer line is the same unit');
   assert.ok(liveRule(appCore(), '.refunit{white-space:nowrap}'), 'and its rule is in the portal page too, live');
-  assert.match(call, /\.x18\{display:inline-flex;[^}]*border:1\.5px solid var\(--warn\);border-radius:50%;[^}]*flex:0 0 auto\}/, 'a circle that does not shrink');
+  assert.match(call, /\.x18\{display:inline-flex;[^}]*color:var\(--bad\);[^}]*flex:0 0 auto\}/, 'a mark that does not shrink');
 });
 
 test('BOTH PAGES: one note, once in five minutes, in ONE toast: the d\'s alone, the 18\'s alone, or both named together (a toast replaces the one before it)', () => {
@@ -4359,25 +4390,25 @@ test('BOTH PAGES: one note, once in five minutes, in ONE toast: the d\'s alone, 
     r = run();
     r.marksNote_({ xOk: false }); r.marksNote_({ xOk: false }); r.clock.t += 4 * 60 * 1000; r.marksNote_({ xOk: false });
     assert.equal(r.said.length, 1, name + ': the 18 alone is said once in five minutes');
-    assert.match(r.said[0][0], /Alama ya 18 \(ufuatiliaji wa ziada\) haipatikani sasa \/ The 18 mark \(extra followup\) is not available right now/);
+    assert.match(r.said[0][0], /Alama ya \+ \(ufuatiliaji wa ziada\) haipatikani sasa \/ The \+ mark \(extra followup\) is not available right now/);
     assert.equal(r.said[0][1], undefined, name + ': not shown as an error');
     r.clock.t += 61 * 1000; r.marksNote_({ xOk: false });
     assert.equal(r.said.length, 2, name + ': and again after five minutes');
     r = run();
     r.marksNote_({ dnOk: false, xOk: false }); r.marksNote_({ dnOk: false, xOk: false });
     assert.equal(r.said.length, 1, name + ': both missing is ONE toast, said once');
-    assert.match(r.said[0][0], /Alama za d na 18 haipatikani sasa \/ The d and 18 marks are not available right now/);
+    assert.match(r.said[0][0], /Alama za d na \+ hazipatikani sasa \/ The d and \+ marks are not available right now/);
     r.marksNote_({ xOk: false });
     assert.equal(r.said.length, 1, name + ': and the 18 is not said again alone straight after: the combined toast stamped both');
     // the d alone is said; a minute later the 18 is missing too: the 18 has NOT been said, so the combined line is (the d's five minutes must not silence it), and the mirror
     r = run();
     r.marksNote_({ dnOk: false }); r.clock.t += 60 * 1000; r.marksNote_({ dnOk: false, xOk: false });
     assert.equal(r.said.length, 2, name + ': the d alone, then both a minute later: the 18 is not silenced by the d\'s five minutes');
-    assert.match(r.said[1][0], /Alama za d na 18 haipatikani sasa/);
+    assert.match(r.said[1][0], /Alama za d na \+ hazipatikani sasa/);
     r = run();
     r.marksNote_({ xOk: false }); r.clock.t += 60 * 1000; r.marksNote_({ dnOk: false, xOk: false });
     assert.equal(r.said.length, 2, name + ': the 18 alone, then both a minute later: the d is not silenced by the 18\'s five minutes');
-    assert.match(r.said[1][0], /Alama za d na 18 haipatikani sasa/);
+    assert.match(r.said[1][0], /Alama za d na \+ hazipatikani sasa/);
     r = run();
     r.marksNote_({}); r.marksNote_(null); r.marksNote_({ dnOk: true, xOk: true }); r.marksNote_({ rows: [] });
     assert.equal(r.said.length, 0, name + ': an answer that had both says nothing');

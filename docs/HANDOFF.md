@@ -11420,3 +11420,41 @@ Before a line was written the owner was told not to change the code, and where t
 - A person whose handset was marked from the list as "handset alone" (two codes of the name, or none) still has a working access code: the answer says so and where to mark it.
 - Nothing was seen on the live book or a live phone.
 - No `hints` tip (the button is on the row). Not read by a second reader.
+
+## Part 184 — The Extra followup mark is a red cross with four equal arms; the circled 18 is gone (1 Dec; ordered 30 Nov)
+
+**The owner's words (30 Nov 2026, night).** "Auditor has said people will always question of the 18 in cycle symbol.. change the icon to a + red cross that's equal in all 4 dimensions same size".
+
+**What there was.** Since Part 179 a customer in Extra followup (on the latest current defaulters deck with a chronic date more than eighteen months old, or with a checklist already) wore a small amber circle with "18" in it, after the red circled d of a demand notice: first on the phone's name line and on the sheet's REF line, after the REF in the portal's defaulter lists, in the follow-up drawer and in the Legal pick list. The number is what people would ask about: it says nothing a staff member is told, and what it stands for (eighteen months) is the audit's line.
+
+**How the order was read (mine; each is one line to change).**
+1. **Only the look of the mark changes.** Who wears it, where it is drawn and how the set is read are as Parts 179 and 180 left them (`extra_followup_refs`, RUN-ME-096: nothing to run; the row's flag is still called `x18`; a customer who wears the mark still has the checklist on the phone's sheet).
+2. **"A + red cross that's equal in all 4 dimensions same size":** a plus-shaped cross whose four arms are equal, in the red of the arrears, in the 15 pixels of the mark it replaces and of the d beside it. Each arm is as thick as it is long (5 of 15).
+3. **It must still be told from the d at a glance**, now that both are red: the d has a ring and a letter, the cross has neither.
+4. **Nothing that reads as a number.** The mark holds no text at all: it is a shape, so nothing is copied out with a REF and a cell's text is the REF (and the d's letter where there is one).
+5. **The words that named the 18 name the + instead**: the note above the phone's list, the two toasts, and the audit's two notes on the Write-off tab. The staff notice's sentence about the 18 is rewritten (CHAT.md section 8; the owner posts it).
+
+**What was built.**
+- `public/call.html`, `public/app.html`: `x18Mark_()` draws `<span class="x18" ...><svg viewBox="0 0 15 15"><path d="M5 0h5v5h5v5h-5v5H5v-5H0V5h5z"/></svg></span>` (the same markup on both pages; the tooltip and the label still say "Ufuatiliaji wa ziada / Extra followup"). `.x18` is a 15 by 15 box in `var(--bad)` with no border; `.x18 svg` takes the span's colour (`fill:currentColor`). In the portal's dark theme `body.dark .x18{color:#F87171}`, the d's own lighter red (6.2 to 1 on the dark card). `user-select:none` stays, and on the phone `flex:0 0 auto` (a long name never squeezes it).
+- The words: "alama ya + haipatikani sasa" (the one line above the phone's list), "Alama ya + (ufuatiliaji wa ziada) haipatikani sasa / The + mark (extra followup) is not available right now", "Alama za d na + hazipatikani sasa / The d and + marks are not available right now"; `NOTE_MARK` and `NOTE_MARK_LATE` in `api/_lib/writeoff.js` (the audit's tab); a server log line in `api/_lib/extra-marks.js`.
+- `BUILD 2026-12-01-b`, `CALL_BUILD 2026-12-01-a`.
+
+**What it costs (CLAUDE.md section 1).** Nothing on the server: no read added or removed, nothing on `/api/upload` or `/api/call` (the rows carry the same flag). A marked row's markup is about 120 bytes longer than it was (the shape instead of two digits); a list is compressed on the wire. Each handset reloads the call page once and each browser the portal page once.
+
+**Checked.**
+- `test/pages.test.mjs`: a new test of the shape itself (the path is walked: twelve corners; turned a quarter about the middle of its box the corners are the same corners, so the four arms are equal; it reaches every edge of the 15 by 15 box; each arm is 5 thick and 5 long; no text inside; both pages draw exactly this; the rule has no border of any kind and is the red; the shape takes the span's colour; the circled 18 is gone from both pages), and the older tests of the mark brought up to it (where it stands in a row, a cell, the sheet, the drawer and the Legal pick list; the notes, once in five minutes and in one toast; the dark theme's contrast on every dark ground; not selectable).
+- `tools/browser-checks/x18-mark.mjs`: **46 points in a real browser**, on the real phone page and the real portal page: on each page the cross is 15 by 15, holds no text and no ring, is the red of the d and of the arrears, stands after the d and before the name, stays in the row beside a long name; the sheet, the drawer and the Legal pick list; the dark theme (the same lighter red as the d, at least 4.5 to 1 on the card and the zebra row); the notes; a copied REF is the REF alone. The pictures were looked at, light and dark.
+- Deliberate breaks on a frozen copy: **27**, each one change. **The page tests caught 26 of the 26 they can judge, at the first run** (the arms unequal in three ways, a number left in the mark, a ring, the amber, 13 pixels, a shape that does not take the span's colour, a mark that can be selected, each note still naming the 18, a cross that shrinks beside a long name, the dark theme's colour missing or dim). **In the real browser 12 are judged: 10 were caught at the first run and 2 were missed, both on the portal** (a cross 13 pixels wide; a shape that does not take the span's colour, which is a BLACK cross, invisible on the dark card): the check measured the cross's shape on the phone and only counted it on the portal. The portal part now measures the box, the ring, the text, the shape and the colour the shape is really filled with, in the light theme and in the dark (46 points), and **the two missed breaks and the two dark-theme breaks were run again on the final check: all four caught.**
+- The full suite: 2,973 tests, all pass (one more than before: the test of the shape).
+
+**Said to the owner once.** A red cross on a white ground is also the Red Cross's own sign, which the law reserves for it in most countries. Here it is a 15-pixel mark inside a staff system, drawn as asked; if the auditor or anybody else objects, the colour or the shape is one line.
+
+**Mistakes of mine.**
+1. My first "no ring" test looked for the word border in the rule and found it in `box-sizing:border-box`: it failed on a rule that has no border. It asks for a border property now.
+2. **The real-browser check measured the cross on the phone and only counted it on the portal**, so two breaks of the portal page passed it while the page tests failed (above). Found by the break run, closed before the merge. A check that proves a thing on one page has proved it on that page: when a mark is drawn by two pages, each page is measured.
+
+**Not done, said plainly.**
+- The row's flag, the CSS class and the files are still called `x18` (renaming them touches the server, both pages, the modules and about a hundred test lines for no change a person can see).
+- Comments in the code and older Parts still say "the circled 18" where they tell the history; the comments at the mark itself say what it is now.
+- **The staff notice is not posted** (the owner's: Settings, "Tangazo / Announcement"; the text is in CHAT.md section 8).
+- Not seen on a live phone. No `hints` tip. Not read by a second reader.

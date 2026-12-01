@@ -124,7 +124,7 @@ function woConfSub_(d, n){
   if (lo) return 'TZS ' + money(lo.arrears) + ' (wateja ' + money(lo.customers) + ') yameondolewa kwenye jumla za timu (faili la ' + (lo.date || '—') + ') / left out of the teams\' totals (deck of ' + (lo.date || '—') + ')';
   return 'wanasubiri kuhesabiwa / waiting to be counted';
 }
-/** The circled 18's own state, said to the audit (the tab's holders alone fetch this module): the mark is drawn from ONE database function, and until db/RUN-ME-096 is run no 18 is drawn anywhere. */
+/** The Extra followup mark's own state, said to the audit (the tab's holders alone fetch this module): the mark is drawn from ONE database function, and until db/RUN-ME-096 is run no mark is drawn anywhere. */
 function woMarkNote_(m){
   if (!m || m.on !== false) return '';
   return '<div class="note">\u26A0 ' + esc(m.note || '') + '</div>';

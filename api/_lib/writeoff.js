@@ -69,12 +69,12 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' 
 export const NOTE = 'Jedwali la kufuta madeni halipo bado: endesha db/RUN-ME-094-write-off.sql kwenye SQL editor. '
   + '/ The write-off table is not there yet: run db/RUN-ME-094-write-off.sql in the SQL editor.';
 
-/** The circled 18 (handbook Part 179) is drawn from ONE database function; until db/RUN-ME-096 is run no 18 is drawn anywhere, and the audit's tab says so (the staff are told nothing: for them the lists are as they were). */
-export const NOTE_MARK = 'Alama ya 18 (ufuatiliaji wa ziada) haijawashwa bado: endesha ' + EXTRA_FILE + ' kwenye SQL editor. '
-  + '/ The 18 mark (extra followup) is not on yet: run ' + EXTRA_FILE + ' in the SQL editor.';
+/** The Extra followup mark (handbook Part 179; a red cross since Part 184) is drawn from ONE database function; until db/RUN-ME-096 is run no mark is drawn anywhere, and the audit's tab says so (the staff are told nothing: for them the lists are as they were). */
+export const NOTE_MARK = 'Alama ya + (ufuatiliaji wa ziada) haijawashwa bado: endesha ' + EXTRA_FILE + ' kwenye SQL editor. '
+  + '/ The + mark (extra followup) is not on yet: run ' + EXTRA_FILE + ' in the SQL editor.';
 /** The function is there and did not answer just now: NOT "run the file" (the second reader's finding A6 of #844, again). */
-export const NOTE_MARK_LATE = 'Alama ya 18 haipatikani sasa hivi: hifadhidata haikujibu (angalia tena baada ya dakika). '
-  + '/ The 18 mark is not available just now: the database did not answer (look again in a minute).';
+export const NOTE_MARK_LATE = 'Alama ya + haipatikani sasa hivi: hifadhidata haikujibu (angalia tena baada ya dakika). '
+  + '/ The + mark is not available just now: the database did not answer (look again in a minute).';
 
 export const NOTE_CELLS = 'Uthibitisho umehifadhiwa, lakini deni halijaondolewa kwenye jumla za timu: endesha db/RUN-ME-095-write-off-left-out-of-totals.sql kwenye SQL editor. '
   + '/ The confirmation is saved, but nothing is left out of the teams\' totals yet: run db/RUN-ME-095-write-off-left-out-of-totals.sql in the SQL editor.';
