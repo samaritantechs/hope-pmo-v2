@@ -662,6 +662,108 @@ function linkRolesCard_(lr){
     + '</div></div>';
 }
 
+/* THE ROLE SORTER ON THE ACCESS CODES CARD (handbook Part 191)
+     "ROLE SORTER AT (Misimbo ya kuingia / Access codes) please." -- the owner, 1 Dec 2026.
+   ONE dropdown in the card's head, read both ways the word can be meant: choose ONE role and only its codes show (as "team sort" on
+   the Defaulters Followup tab was a choice of teams, 29 Nov), or keep every code and have them stand role by role. The list arrives
+   in name order and that is still how it opens.
+
+   NOTHING IS READ AND NOTHING IS REBUILT. The rows are the ones the card drew: a choice hides the rows of the other roles and, for
+   "by role", moves the same rows into role order, so every Edit button keeps the handler wireForms() gave it. The choice lives in
+   S.acRole for the visit. acApply_() puts it back on a card that was drawn again (a code saved, a repaint): wireAcRole_() is run by
+   wireForms() at every paint and is safe to repeat (it assigns one handler and applies the choice to rows that are on the page now:
+   no timer, no request, no listener, no focus).
+
+   A role is compared as Roles & access compares it (blanks aside, any case). A lost phone's code (the server says `lost`) stands
+   under the words its chip prints, never under its mark: its key is lower-case, which no role's key can be. */
+var AC_ALL = '', AC_BY_ROLE = '*', AC_LOST = 'lost';
+function acRoleKey_(x){ return x && x.lost ? AC_LOST : String(x && x.role != null ? x.role : '').replace(/\s+/g, ' ').trim().toUpperCase(); }
+function acRoleLabel_(x){
+  return x && x.lost ? 'Simu imepotea / Lost phone'
+    : (String(x && x.role != null ? x.role : '').replace(/\s+/g, ' ').trim() || '(hakuna cheo / no role)');
+}
+/** The roles the codes carry, A to Z (the lost phones last: they are not a role), each with how many codes: [{ key, label, n }]. */
+function acRoleOpts_(rows){
+  var by = {}, out = [];
+  (rows || []).forEach(function(x){
+    var k = 'k' + acRoleKey_(x);
+    if (!Object.prototype.hasOwnProperty.call(by, k)){ by[k] = { key: acRoleKey_(x), label: acRoleLabel_(x), n: 0 }; out.push(by[k]); }
+    by[k].n++;
+  });
+  return out.sort(function(a, b){
+    var la = a.label.toUpperCase(), lb = b.label.toUpperCase();
+    return ((a.key === AC_LOST) - (b.key === AC_LOST)) || (la < lb ? -1 : la > lb ? 1 : 0);
+  });
+}
+/** What the dropdown should stand on: the visit's choice while it is still one of the card's options, else every role by name. */
+function acWant_(sel){
+  var want = S.acRole, has = false, i;                 // anything that is not one of the options' own values is not a choice
+  for (i = 0; i < sel.options.length; i++) if (sel.options[i].value === want) has = true;
+  return has ? want : AC_ALL;
+}
+function acCard_(ac){
+  var rows = (ac && ac.rows) || [], opts = acRoleOpts_(rows);
+  return '<div class="card"><div class="card-h">Misimbo ya kuingia / Access codes'
+      + '<span class="sub">'
+        + '<label for="acRole">Cheo / Role</label> '
+        + '<select id="acRole" style="max-width:260px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"'
+          + ' title="Chagua cheo kuona misimbo yake tu, au panga yote kwa cheo / Choose a role to see its codes only, or stand them all by role">'
+          + '<option value="' + AC_ALL + '">Vyeo vyote, kwa jina / All roles, by name (' + money(rows.length) + ')</option>'
+          + '<option value="' + AC_BY_ROLE + '">Vyeo vyote, kwa cheo / All roles, by role (' + money(rows.length) + ')</option>'
+          + opts.map(function(o){ return '<option value="R:' + esc(o.key) + '">' + esc(o.label) + ' (' + money(o.n) + ')</option>'; }).join('')
+        + '</select>'
+        + ' <span id="acShown"></span>'
+        + ' <button class="btn sm" id="newCode" style="margin-left:8px">+ Msimbo mpya / New code</button>'
+        + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
+      + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody id="acBody">'
+      + rows.map(function(x, i){
+          return '<tr data-aci="' + i + '" data-acr="' + esc(acRoleKey_(x)) + '"><td>'+esc(x.name)+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
+            // A code with no team list, or an EMPTY one, holds every team (auth.js reads both that way): the cell says ALL for both, never a blank.
+            + '<td>'+(x.lost ? '&mdash;' : esc(x.teams && x.teams.length ? x.teams.join(', ') : 'ALL'))+'</td>'
+            // The supervisor as a NAME -- the code it is stored as is a password.
+            + '<td>'+(x.supervisorName ? esc(x.supervisorName) : (x.supervisor ? '<span class="chip bad">msimbo haupo / code gone</span>' : '—'))+'</td>'
+            + '<td><code>'+esc(x.code)+'</code></td>'
+            + '<td class="r"><button class="btn sm ghost" data-code="'+esc(x.code)+'">Badili / Edit</button></td></tr>';
+        }).join('') + '</tbody></table></div></div>';
+}
+/** Put the visit's choice on the card that is on the page now: the dropdown's value, which rows show, their order, and how many show.
+    Rows are hidden and moved, never rebuilt; a card already in that state is left untouched. */
+function acApply_(){
+  var body = document.getElementById('acBody'), sel = document.getElementById('acRole');
+  if (!body || !sel) return;
+  var want = acWant_(sel);
+  if (sel.value !== want) sel.value = want;
+  var one = want.indexOf('R:') === 0 ? want.slice(2) : null, byRole = want === AC_BY_ROLE;
+  var trs = Array.prototype.slice.call(body.querySelectorAll('tr[data-aci]'));
+  var idx = function(tr){ return Number(tr.getAttribute('data-aci')) || 0; };
+  var lost = function(tr){ return (tr.getAttribute('data-acr') || '') === AC_LOST ? 1 : 0; };
+  var order = trs.slice().sort(function(a, b){
+    if (byRole){
+      if (lost(a) !== lost(b)) return lost(a) - lost(b);                  // the lost phones last: they are not a role
+      var ka = a.getAttribute('data-acr') || '', kb = b.getAttribute('data-acr') || '';
+      if (ka !== kb) return ka < kb ? -1 : 1;
+    }
+    return idx(a) - idx(b);
+  });
+  var moved = false, shown = 0, i;
+  for (i = 0; i < order.length; i++) if (order[i] !== trs[i]) moved = true;
+  if (moved) order.forEach(function(tr){ body.appendChild(tr); });
+  order.forEach(function(tr){
+    var ok = one == null || (tr.getAttribute('data-acr') || '') === one, disp = ok ? '' : 'none';
+    if (tr.style.display !== disp) tr.style.display = disp;
+    if (ok) shown++;
+  });
+  var out = document.getElementById('acShown');
+  var txt = one == null ? '' : 'inaonyesha / showing ' + money(shown) + ' / ' + money(order.length);
+  if (out && out.textContent !== txt) out.textContent = txt;
+}
+function wireAcRole_(){
+  var sel = document.getElementById('acRole');
+  if (!sel) return;
+  sel.onchange = function(){ S.acRole = sel.value; acApply_(); };
+  acApply_();
+}
+
 VIEWS.settings = function(){
   return Promise.all([srv('settings'), srv('accessCodes'), srv('officerAccounts'),
       srv('systemOpenGet'), srvTeams_(),
@@ -872,18 +974,7 @@ VIEWS.settings = function(){
               + '<td class="r"><button class="btn sm ghost" data-role="'+esc(r.role)+'">Badili / Edit</button></td></tr>';
           }).join('') + '</tbody></table></div></div>'
 
-      + '<div class="card"><div class="card-h">Misimbo ya kuingia / Access codes'
-        + '<span class="sub"><button class="btn sm" id="newCode">+ Msimbo mpya / New code</button>'
-        + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
-      + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody>'
-      + ac.rows.map(function(x, i){
-          return '<tr><td>'+esc(x.name)+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
-            + '<td>'+(x.lost ? '&mdash;' : esc(x.teams?x.teams.join(', '):'ALL'))+'</td>'
-            // The supervisor as a NAME -- the code it is stored as is a password.
-            + '<td>'+(x.supervisorName ? esc(x.supervisorName) : (x.supervisor ? '<span class="chip bad">msimbo haupo / code gone</span>' : '—'))+'</td>'
-            + '<td><code>'+esc(x.code)+'</code></td>'
-            + '<td class="r"><button class="btn sm ghost" data-code="'+esc(x.code)+'">Badili / Edit</button></td></tr>';
-        }).join('') + '</tbody></table></div></div>'
+      + acCard_(ac)
       /* Field officers cannot create their own accounts any more. An admin issues one against
          the officer's phone number with a passcode, and can switch it off or re-issue the
          passcode at any moment -- both of which release the handset immediately. */

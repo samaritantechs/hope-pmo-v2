@@ -892,7 +892,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-01-e';
+var BUILD = '2026-12-02-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -7855,6 +7855,7 @@ function wireForms(){
       .catch(function(e){ hl.disabled = false; toast(String(e.message || e), true); });
   };
   if (window.wireClaudian_) wireClaudian_();          // Claudian-PMO's card on Settings (admin module); safe to repeat
+  if (window.wireAcRole_) wireAcRole_();              // the role sorter on the Access codes card (admin module, Part 191); safe to repeat
   var ns = document.getElementById('newSetting');
   if (ns) ns.onclick = function(){ settingForm('', ''); };
   var nk = document.getElementById('newCode');

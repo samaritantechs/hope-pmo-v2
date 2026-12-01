@@ -3517,7 +3517,7 @@ test('wireForms() is a list of attachments that may be run once per keystroke: w
   assert.ok(!/\b(setInterval|requestAnimationFrame|MutationObserver|IntersectionObserver|sendBeacon|XMLHttpRequest)\b/.test(code), 'nothing that keeps running after the wiring');
   // The calls it makes by name, once each per wiring. A new one is welcome -- when it is safe to run at every repaint: say so by adding it here.
   const called = [...new Set([...code.matchAll(/\b(wire[A-Za-z_]*|hopeSecrets|adjHint|recalc)\(/g)].map(m => m[1]))].filter(n => n !== 'wireForms').sort();
-  assert.deepEqual(called, ['adjHint', 'hopeSecrets', 'recalc', 'wireClaudian_', 'wireLnAssessPlan_', 'wireLnCs_', 'wireLnFinance_', 'wireLnGm_', 'wireLnReversals_'],
+  assert.deepEqual(called, ['adjHint', 'hopeSecrets', 'recalc', 'wireAcRole_', 'wireClaudian_', 'wireLnAssessPlan_', 'wireLnCs_', 'wireLnFinance_', 'wireLnGm_', 'wireLnReversals_'],
     'wireForms() calls ' + called.join(', ') + ': each of them must be safe to run at every repaint (an assignment to elements that are on the page now, a write that reads the page), '
     + 'not a timer, a request, a listener or a focus -- then add the name to this list');
 });

@@ -11785,3 +11785,79 @@ The same fault passed **in silence** in more points: the stage `pending_disb` "s
 - The helper's keys were tuned on questions I wrote (26), though every existing question was measured. **Found, not changed (older than this change): "how do I update the app" is answered with the data-freshness answer.**
 - `CHAT.md` section 5 and `docs/DEPLOY.md` had called the app that will open our own server "app 20": that app is now "the next version after the strip's", and both say so.
 - Not read by a second reader.
+
+## Part 191 — A role dropdown on the Access codes card; and the replay behind "why do legal staff see more recovery than my report shows for them" (2 Dec)
+
+> "ROLE SORTER AT (Misimbo ya kuingia / Access codes) please.
+> Then how comes legal staff are seeing more recovery than what i see from them on my report that has all of them since last week?" — the owner, 2 Dec 2026, 01:25 East Africa time (one message, sent while the second read of #872 was being checked; that read was put aside for it)
+
+Two matters. The first is built and merged (#873). The second is a question: it was answered by running the real code as a lawyer and as the admin, and what it found is a rule that only the owner can give, so nothing was changed.
+
+### 1. The role sorter
+
+**How it was read.** "Sorter" can mean two things, and on 29 Nov "team sort" on the Defaulters Followup tab meant choosing teams. So ONE control does both: choose one role and see its codes only, or keep every code and have them stand role by role. The list still opens as it always did.
+
+**What it is** (`public/mod/admin.js`, page only; the server's `accessCodes` is untouched and still lists by name).
+- The card is drawn by one builder, `acCard_(ac)`. In its head, beside *+ Msimbo mpya / New code*: **Cheo / Role** and a dropdown (`#acRole`): *Vyeo vyote, kwa jina / All roles, by name (146)* (as it opens), *Vyeo vyote, kwa cheo / All roles, by role (146)*, then every role the codes carry, A to Z, each with how many codes it has (`acRoleOpts_`).
+- **A role is compared as Roles & access compares it:** blanks aside and in any case, so `LEGAL`, `legal` and ` Legal ` are one role with one line (`acRoleKey_`). A code with no role stands under *(hakuna cheo / no role)*. **A lost phone's code** (the server says `lost`, Part 181) stands last, under the words its chip prints, *Simu imepotea / Lost phone*, never under its mark: its key is lower-case, which no role's key can be.
+- **One role chosen:** only its codes show, in name order, and the card says *inaonyesha / showing 3 / 146* beside the dropdown. **By role:** every code, role by role, the same role in name order, the lost phones last. **By name:** as it opened.
+- **Nothing is read and no row is rebuilt.** A choice hides the rows of the other roles (`display`) and, for "by role", moves the same rows into order (`appendChild` of the row that is already there), so every *Badili / Edit* button keeps the handler `wireForms()` gave it. `acApply_()` writes nothing to a card that is already as chosen (it is run at every paint).
+- **The choice is the visit's** (`S.acRole`). `wireAcRole_()` is called by `wireForms()` (the standing order of 23 Nov: what a screen wires must survive a repaint) and puts the choice back on a card that was drawn again: after a code is saved, after a repaint. When the last code of the chosen role is gone (renamed, deleted) the card falls back to every role by name; the visit's choice is kept in case the role comes back.
+- **An empty team list reads ALL.** The cell printed `ALL` for a code with no team list and a blank for one with an EMPTY list; the sign-in reads both as every team (`api/_lib/auth.js`: `data.teams && data.teams.length ? data.teams : null`), and so does every legal board (`legalLines_`). The cell says ALL for both now. It matters for the second matter: a lawyer whose code holds every team is the one to look for.
+
+**Cost (CLAUDE.md section 1).** Nothing on the server: no function, no read, no write. Nothing on `/api/upload` or `/api/call`. The admin module grew 5,825 bytes (2,079 compressed); each browser reloads the portal page once (`BUILD 2026-12-02-a`: the loader fetches `/mod/admin.js?v=BUILD`). At every paint of Settings the wiring assigns one handler and compares each row's state with the choice (about 150 rows).
+
+**Checked.**
+- `test/access-role-sorter.test.mjs` (new, 5 tests): the module's own code is RUN on a stand-in page **built from the markup the card itself draws** (the dropdown's options, the body's rows), which counts every write made to it: what the dropdown offers (case and blanks folded, a blank role named, the lost phones last whatever the roles are called, a role named like an object key); the card (the two ways first, the rows with what the sorter needs, the New code button and the upload link where they were, a hostile code, name, role or team as text in the rows and in the dropdown, an empty list); one role, by role and back by name with the Edit buttons untouched; a second and third run writing nothing; a card drawn again taking the choice; a role that is gone; six choices that are not choices; a page with no such card; and that the sorter's code uses no request, timer, listener, `innerHTML`, focus, redraw or stored setting.
+- `test/pages.test.mjs`: the list of what `wireForms()` may call by name gained `wireAcRole_` (the test asks for exactly that when a new one is safe at every repaint).
+- **`tools/browser-checks/portal-access-role-sorter.mjs` (new): 20 points on the real page and modules against the real server in a real browser**: the dropdown and its counts; as it opens; one role (three spellings of LEGAL are one) with the count line and no request sent; an empty team list reads ALL; the Edit button of a showing row and of a moved row opens THAT code's form; by role and back; a repaint (`paintHeadOnly()`) keeps a role and keeps "by role"; a code saved keeps the choice with the new name; the role's last code re-roled falls back; a view-only code over masked codes; 390 pixels with no sideways scroll. The pictures were looked at (1400 pixels and a phone's width). A wait that times out is a failed point of its section and the check goes on.
+- **Deliberate breaks on a frozen copy** (the runner restores from a second frozen copy): 45 breaks of the module and the page against the unit tests. **44 were caught at the first run; the one missed was a redundant guard** (mistake 4), removed, and its break replaced by one that matters: **45 of 45 caught on the final files.** Sixteen of them were also run against the real-browser check: **15 fail a named point there** (one to eleven points each); the sixteenth, the rows' `display` written at every paint, is an efficiency rule that only the unit test's count of writes can see, and is caught there. A first run of fourteen of them against the first form of the check also caught all fourteen, eight by stopping it (mistake 5).
+- The whole suite: 3,055 tests, all pass (78 seconds).
+
+**Mistakes of mine.**
+1. **A `￿` typed in an edit reached the file as the character itself** (section 7's pitfall, a sixth time). I had used it as a "sorts last" sentinel; the scan of the added lines found it. A row that must stand last is now an explicit comparison, with no special character anywhere.
+2. One expectation of my first test was wrong (an underscore sorts after capital letters, not before).
+3. I pinned that the sorter's wiring runs before the Edit buttons are wired, "so that the buttons are wired once, in place": a reason that belonged to a design I had dropped (rebuilding the rows). With rows only hidden and moved the order does not matter, so the pin was removed rather than kept with a false reason.
+4. **The break run found a redundant guard**: `String(S.acRole)` before the choice is compared with the options changed nothing any test could see (a choice that is not exactly one of the options' values is not a choice, with or without it). Removed, and the break replaced by one that matters (any value taken as a choice): caught.
+5. The first form of the browser check stopped with a stack when a break made a wait time out (three of the first breaks "crashed" it). A crash says nothing about WHAT broke: each section is wrapped now and a failed wait is a failed point (the lesson of Part 178, again).
+
+**Not done, said plainly.**
+- **The choice is not remembered between visits**, on purpose: a filter that persists silently hides codes from the person who forgot it was on. Within a visit it survives saves and repaints.
+- One role at a time, not several ticked together (the Followup tab's team choice is several). One line of the owner's changes it.
+- The *Nafasi na ruhusa / Roles & access* card above has no such control (it is one row a role already); the two cards are not linked (a tap on a role does not filter the codes).
+- **No helper card**: Settings is the admin's own screen, not one staff see (the standing order of 1 Dec is about what staff will see). Said so that it is a decision and not an omission.
+- Not seen on the live portal (how many roles the live codes carry, and how they are spelt, is not known from here). No `hints` tip. Not read by a second reader.
+
+### 2. "How comes legal staff are seeing more recovery than what I see from them on my report"
+
+**No sample came with the question** (no lawyer, no figure, no screen), and the standing order of 23 Nov is that a "how comes" is answered by replaying it through the real code first. So a book was made with the shapes the live one has, and every legal screen was run on it as each lawyer and as the admin. The replay is kept: `node tools/replays/legal-own-screens-vs-report.mjs`.
+
+**The book.** Three lawyers with one team each (ONE holds KONGOWE, TWO holds MBAGALA, THREE holds TANDIKA). One noticed customer on each team, each paid this week (40,000, 15,000, 25,000). Only ONE and TWO ring, and they ring customers of every team (the owner's own look of 24 Nov: two legal phones do the ringing): ONE spoke to a customer of her own team (30,000 recovered that day) and to one of THREE's (50,000); TWO spoke to one of THREE's (20,000) and one of her own (10,000); and ONE spoke to THREE's NOTICED customer on the day he paid his 25,000.
+
+**What the code answered.**
+
+| Lawyer | Her own screens | The admin's report, her row |
+|---|---|---|
+| ONE | notices 40,000 · by phone 30,000 · grand total 70,000 · dashboard Legal card 70,000 | notices 40,000 · calls 80,000 · **grand 120,000** |
+| TWO | notices 15,000 · by phone 10,000 · grand total 25,000 · dashboard 25,000 | notices 15,000 · calls 30,000 · **grand 45,000** |
+| THREE | notices 25,000 · by phone **95,000** · grand total 95,000 · dashboard 95,000 | notices 25,000 · calls 0 · **grand 25,000** |
+
+**Why.** Notices are the same on both sides: a payment under a notice belongs to today's holder of the customer's team (the owner's rule of 23 Nov: "todays recovery is by todays team holder"), and a lawyer's scope IS her teams. **Recovery by phone is counted by two different rules:**
+- On every screen that lists all the lawyers (the Legal tab's grand card, the dashboard's two boards by officer, the Presentation's Legal calls slide) a phone recovery is credited to **the lawyer who made the call** (`legalPhoneLines_`: one line a customer a day, the lawyer who spoke longest named), whichever team the customer is on. The stamp behind it reads every call of a legal phone that the phone tied to a customer, of any team (`db/RUN-ME-089`: `coalesce(c.ref, '') <> ''`; the call app writes the REF on an out-of-book match too).
+- A lawyer's own screens are **scoped to the teams her access code holds** (`legalPhoneRead_`: `legal_phone_week(from, to, teams)`, the scope decided in the database), so her *Kwa simu / Recovered by phone* card, her grand card's total row and her dashboard Legal card show what **every legal phone** recovered from **her teams' customers**, and nothing of the customers of other teams that she herself phoned.
+
+So a lawyer whose teams' customers are phoned by her colleagues sees their recoveries on her screen, while the report puts them on the callers' rows; and a lawyer who rings other teams' customers sees less on her own screen than the report credits her.
+
+**Two smaller things that add to it.**
+- Her phone card counts a customer who already has a notice a second time (THREE's 95,000 includes the 25,000 that is also her notices figure). The grand card leaves it out and says how much (Part 149), so a lawyer who adds her two cards together gets more than the grand figure.
+- A lawyer whose code holds **every team** sees the company's whole figure on her screens and has no notices row on the report (`legalLines_`: a code with no team list is named in `allTeams`, never given a row; her row on the grand card comes from her calls alone).
+
+**What could not be said.** A chat cannot see the live book, so it cannot say that this is the whole of the difference for any one person. The owner can see it in a minute: Legal tab, tap *Kwa simu / Recovered by phone*: the list names the lawyer who spoke and the customer's team on every row, and the rows where that lawyer is not the team's lawyer are the difference. The Access codes list, with the role dropdown on LEGAL, shows each lawyer's teams and who holds ALL.
+
+**What is the owner's to say, and was asked (2 Dec):** who does a phone recovery belong to?
+1. **The lawyer who made the call** (the report's rule today). Each lawyer's own screens are then changed to show her own calls, the customers of other teams she phoned included, and no longer her colleagues' calls to her teams' customers. It needs the scoped read to answer "the rows of my teams, and the rows I spoke" (one SQL file, with the fall-back until it is run). **Recommended**: it is already the rule on every screen that lists all the lawyers, it credits the lawyer who does the calling, and it is what "having that number called and recorded in legal officer phone" says.
+2. **The lawyer who holds the customer's team**, as with notices. The report is then changed (the grand card, the boards); no SQL. The Legal calls slide, which is a row a PHONE, would still be by caller.
+
+**Mistake of mine.** Part 139 chose "the lawyer credited is the one who spoke, whatever team the customer is on" as a reading, listed it under *Not done* as "two rules for two things", and did not say that a lawyer's own screens are scoped by team and therefore show a third thing. Nobody ran the screens as a lawyer and as the admin side by side. The owner met it a week later as two numbers that disagree. The lesson is in `CHAT.md` section 7.
+
+**Not done, said plainly.** Nothing was changed: no screen, no figure. The replay is a made-up book, not the live one. The two smaller things were not sized on the live book. If the owner answers (1) the change is a database function beside `legal_phone_week` under a new name, the portal's fall-back to today's reading until it is run, the lawyer's cards and list, and this replay turned into a test.
