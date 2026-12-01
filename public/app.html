@@ -257,10 +257,11 @@
   /* THE DEMAND-NOTICE MARK (Part 173): a small circle with a d in it beside the REF of a defaulter who has a demand notice. Red, like the arrears it sits with. */
   .dn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;border:1.5px solid var(--bad);border-radius:50%;
     color:var(--bad);font-size:10px;font-weight:800;line-height:1;font-style:normal;vertical-align:middle;-webkit-user-select:none;user-select:none}
-  /* THE EXTRA-FOLLOWUP MARK (Part 184): a small red cross whose four arms are equal, where a circled 18 stood (Part 179): "change the icon to a + red cross that's equal in all 4 dimensions same
-     size". The d's 15 pixels and the d's red, beside it when a customer has both, and told from it by its shape: the d has a ring and a letter, the cross has neither. A shape, not text. */
-  .x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;color:var(--bad);line-height:1;vertical-align:middle;-webkit-user-select:none;user-select:none}
-  .x18 svg{display:block;width:15px;height:15px;fill:currentColor}
+  /* THE EXTRA-FOLLOWUP MARK (Part 184, addendum 1): a small red + inside a circle, the twin of the d's circle beside it; it was a bare cross that filled the 15 pixels (Part 184) and a circled 18
+     before that (Part 179). "That cross you made is too bigger it outshines the d ... please reduce it" ... "Put it in a cycle" (the owner, 1 Dec 2026). The d's own ring and red; inside it a
+     + of 8 pixels whose four arms are equal, no heavier than the letter d. The two are told apart by what is inside the ring. A shape, not text. */
+  .x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-left:5px;border:1.5px solid var(--bad);border-radius:50%;color:var(--bad);line-height:1;vertical-align:middle;-webkit-user-select:none;user-select:none}
+  .x18 svg{display:block;width:8px;height:8px;fill:currentColor}
   /* The REF and its circles in the drawer's line move as ONE unit (a no-break space does not hold before an inline-flex box: CSS Text), so the unit is a nowrap span. */
   .refunit{white-space:nowrap}
   /* "All the names became blue yet underperforming rows should turn red." A name that opens a
@@ -278,9 +279,9 @@
     --okbg:#12301F;--okline:#1D5136;--warnbg:#33260C;--warnline:#5C4517;--badbg:#3A1512;--badline:#6B2620}
   body.dark input,body.dark select,body.dark textarea,body.dark .btn.ghost,body.dark .tcell{background:#0F1830;color:var(--ink)}
   /* THE TWO MARKS IN THE DARK (Part 179, addendum 1; Part 184): --bad is chosen for a white page and body.dark does not redefine it, so a mark drawn in it read 2.6 to 1 on the dark card (a mark
-     nobody notices). The same red, lighter: about 6 to 1 on the card, a little more on the zebra row, for the d and for the cross alike. The light theme is not touched. */
+     nobody notices). The same red, lighter: about 6 to 1 on the card, a little more on the zebra row, for the d and for the circled + alike (ring and what is inside it). The light theme is not touched. */
   body.dark .dn{color:#F87171;border-color:#F87171}
-  body.dark .x18{color:#F87171}
+  body.dark .x18{color:#F87171;border-color:#F87171}
   body.dark th{background:#101B31}
   body.dark .menuBtn{background:#0F1830;color:var(--ink)}
   body.dark #signin .box{background:var(--card)}
@@ -891,7 +892,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-01-c';
+var BUILD = '2026-12-01-d';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2226,12 +2227,12 @@ function dnNote_(){
   DN_NOTE_AT = now;
   toast('Alama ya d (notisi ya madai) haipatikani sasa / The d mark (demand notice) is not available right now');
 }
-/* THE EXTRA-FOLLOWUP MARK (a circled 18 when it was ordered; a red cross with four equal arms since Part 184) -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+/* THE EXTRA-FOLLOWUP MARK (a circled 18 when it was ordered; a bare red cross in Part 184; a small red + in a circle since its addendum 1) -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
    (the owner, 30 Nov 2026; handbook Part 179). The SERVER says which rows carry it (`x18`, worked out at the one door from the one set of REFs in Extra followup: api/_lib/extra-marks.js, on
    the same screens as the d except the list that holds only these customers); the page only draws it, in the same places as the d, AFTER it. It is for everybody and says "Ufuatiliaji wa ziada / Extra
    followup" and nothing of why. A table's Excel and CSV read the cell's text and are as they were (its JPG is a picture of the list as drawn, so it shows the mark). When the server could
    not have the set in time it says so (xOk false); where db/RUN-ME-096 is not run nothing is drawn and the tab that needs the file names it. */
-function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 15 15" aria-hidden="true" focusable="false"><path d="M5 0h5v5h5v5h-5v5H5v-5H0V5h5z"/></svg></span>'; }
+function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M4 0h2v4h4v2H6v4H4V6H0V4h4z"/></svg></span>'; }
 var X18_NOTE_AT = 0;
 function x18Note_(){
   var now = Date.now();

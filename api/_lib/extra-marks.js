@@ -1,5 +1,5 @@
-/* THE EXTRA-FOLLOWUP MARK -- a small mark beside the name of a customer who is in Extra followup (handbook Part 179: a circled 18 then; since Part 184 the pages draw it
-   as a red cross with four equal arms, and the row's flag is still called x18).
+/* THE EXTRA-FOLLOWUP MARK -- a small mark beside the name of a customer who is in Extra followup (handbook Part 179: a circled 18 then; since Part 184 and its addendum 1
+   the pages draw it as a small red + inside a circle like the d's, and the row's flag is still called x18).
 
      "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
                                                                                                                                           -- the owner, 30 Nov 2026

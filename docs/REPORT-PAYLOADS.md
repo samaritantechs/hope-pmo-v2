@@ -225,7 +225,7 @@ each `dayTabs[].rows`), carries **`dn: 1`** when its REF has a row in `demand_no
 **`dnOk: false`** when the set of such REFs could not be had in time (the rows are then unmarked). The phone's lists (`api_callList` for the defaulters, the Exp.Def list and a
 collection officer's near-wins; `api_callFind` for a customer who owes) carry the same two fields. No other screen has them.
 
-**The Extra followup mark (handbook Part 179; drawn as a red cross with four equal arms since Part 184, it was a circled 18).** The same customer rows, on the same screens except the Write-off tab's own list (every row of it is in Extra followup), carry **`x18: 1`** when the customer is in
+**The Extra followup mark (handbook Part 179; drawn as a small red + inside a circle like the d's since Part 184's addendum 1; it was a bare red cross in Part 184 and a circled 18 before that).** The same customer rows, on the same screens except the Write-off tab's own list (every row of it is in Extra followup), carry **`x18: 1`** when the customer is in
 Extra followup (on the newest current defaulters deck with a chronic date older than the line, or with a checklist; the set is one database function, `db/RUN-ME-096`, kept by the server) and no `x18` otherwise;
 the answer carries **`xOk: false`** when that set could not be had in time (the rows are then unmarked). Where the function is not installed nobody is marked and nothing is said on the list. The phone's lists
 (`api_callList`, `api_callFind`) carry the same two fields. **`writeoffList`** (the audit's tab) answers **`extraMark`**: `{ on: true, customers }`, or `{ on: false, why: 'missing' | 'failed', file, note }`

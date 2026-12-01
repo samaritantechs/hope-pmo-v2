@@ -141,11 +141,12 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 /* THE DEMAND-NOTICE MARK (Part 173): a small circle with a letter d in it, red like the arrears it sits beside, drawn FIRST on the name line so that a long name never pushes it off the row. */
 .dn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-right:5px;border:1.5px solid var(--bad);border-radius:50%;
   color:var(--bad);font-size:10px;font-weight:800;line-height:1;font-style:normal;vertical-align:middle;-webkit-user-select:none;user-select:none;flex:0 0 auto}
-/* THE EXTRA-FOLLOWUP MARK (Part 184): a small red cross whose four arms are equal, where a circled 18 stood (Part 179): "people will always question of the 18 in cycle symbol.. change the icon
-   to a + red cross that's equal in all 4 dimensions same size". The 15 pixels of the d's circle beside it, in the same red, and told from it at a glance: the d has a ring and a letter, the
-   cross has neither. It is a shape (a picture inside the span), so there is nothing in it to read as a number and nothing to copy out with a REF. */
-.x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-right:5px;color:var(--bad);line-height:1;vertical-align:middle;-webkit-user-select:none;user-select:none;flex:0 0 auto}
-.x18 svg{display:block;width:15px;height:15px;fill:currentColor}
+/* THE EXTRA-FOLLOWUP MARK (Part 184, addendum 1): a small red + inside a circle, the twin of the d's circle beside it. It was a bare cross that filled the whole 15 pixels (Part 184) and, before
+   that, a circled 18 (Part 179). "That cross you made is too bigger it outshines the d and even the focus on the defaulter themselves please reduce it" ... "Put it in a cycle" (the owner,
+   1 Dec 2026). The d's own ring, 15 pixels and red; inside it a + of 8 pixels whose four arms are equal ("equal in all 4 dimensions same size", 30 Nov) and no heavier than the letter d. The
+   two are told apart by what is inside the ring. The + is a shape (a picture inside the span), so there is nothing in it to read as a number and nothing to copy out with a REF. */
+.x18{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:15px;height:15px;margin-right:5px;border:1.5px solid var(--bad);border-radius:50%;color:var(--bad);line-height:1;vertical-align:middle;-webkit-user-select:none;user-select:none;flex:0 0 auto}
+.x18 svg{display:block;width:8px;height:8px;fill:currentColor}
 /* The REF and its circles on the sheet's line move as ONE unit: a no-break space does not hold before an inline-flex box (CSS Text: a soft wrap opportunity exists around an atomic inline even next to U+00A0), so the unit is a nowrap span. */
 .refunit{white-space:nowrap}
 .crow-sub{font-size:12px;color:var(--mut);margin-top:3px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -935,7 +936,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-01-a';
+var CALL_BUILD = '2026-12-01-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2329,7 +2330,7 @@ function dnNote_(){
    there" (the owner, 30 Nov 2026; handbook Part 179). The SERVER says which rows carry it (`x18`, from the one set of REFs in Extra followup: api/_lib/extra-marks.js); this only draws it, beside
    the d when the customer has both. It is on the same rows as the d. Where the database function is not installed nothing is drawn and nothing is said here (the tab that needs it says which file
    to run); when the server could not have the set in time it says so (xOk false) and the line above the list says so, never a silence. */
-function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 15 15" aria-hidden="true" focusable="false"><path d="M5 0h5v5h5v5h-5v5H5v-5H0V5h5z"/></svg></span>'; }
+function x18Mark_(){ return '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M4 0h2v4h4v2H6v4H4V6H0V4h4z"/></svg></span>'; }
 var X18_NOTE_AT = 0;
 function x18Note_(){
   var now = Date.now();

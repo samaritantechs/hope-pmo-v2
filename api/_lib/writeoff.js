@@ -69,7 +69,7 @@ const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' 
 export const NOTE = 'Jedwali la kufuta madeni halipo bado: endesha db/RUN-ME-094-write-off.sql kwenye SQL editor. '
   + '/ The write-off table is not there yet: run db/RUN-ME-094-write-off.sql in the SQL editor.';
 
-/** The Extra followup mark (handbook Part 179; a red cross since Part 184) is drawn from ONE database function; until db/RUN-ME-096 is run no mark is drawn anywhere, and the audit's tab says so (the staff are told nothing: for them the lists are as they were). */
+/** The Extra followup mark (handbook Part 179; a red + in a circle since Part 184 and its addendum 1) is drawn from ONE database function; until db/RUN-ME-096 is run no mark is drawn anywhere, and the audit's tab says so (the staff are told nothing: for them the lists are as they were). */
 export const NOTE_MARK = 'Alama ya + (ufuatiliaji wa ziada) haijawashwa bado: endesha ' + EXTRA_FILE + ' kwenye SQL editor. '
   + '/ The + mark (extra followup) is not on yet: run ' + EXTRA_FILE + ' in the SQL editor.';
 /** The function is there and did not answer just now: NOT "run the file" (the second reader's finding A6 of #844, again). */
