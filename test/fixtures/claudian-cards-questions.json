@@ -2956,6 +2956,20 @@
    "nimeuplod Expected Today vibaya naweza kuu-replace na file jipya?",
    "ni-append au ni-replace nikiwa na payments mpya nimeuplaod mara ya pili"
   ],
+  "admin-upload-several-files": [
+   "can i upload two defaulters files at once",
+   "the loan system gives only 10000 rows a file so how do i upload the rest",
+   "naweza kupakia faili mbili za wadaiwa kwa pamoja",
+   "faili la wadaiwa lina zaidi ya safu 10,000 nifanyeje kupakia",
+   "how do i choose several files in the upload page",
+   "must i merge the two defaulters files in excel before uploading",
+   "nina mafaili mawili ya current naweza kuyapakia pamoja",
+   "if i upload initial in two parts does the second replace the first",
+   "why did the upload page refuse my two files",
+   "upload defaulters in parts one by one or together",
+   "nikipakia faili la pili linafuta la kwanza la initial",
+   "upload says the same customer is in more than one file"
+  ],
   "admin-audit-log": [
    "nawezaje kuona nani amefuta au kubadilisha kitu kwenye portal",
    "kumbukumbu za mabadiliko ziko wapi kwenye portal",
