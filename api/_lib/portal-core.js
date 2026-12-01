@@ -53,7 +53,7 @@ import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostS
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
     stopped working must not become a data leak -- but by then there is little left to drop. */
 const onTeams = (q, teams) => (teams && teams.length ? q.in('team', teamMatchList(teams)) : q);
-import { collectedOf, uncollectedOf, num, recoveryBasis, recoveryDenominator } from './recovery.js';
+import { collectedOf, uncollectedOf, num, recoveryBasis, recoveryDenominator, wholePct } from './recovery.js';
 import { isSettled } from './settled.js';
 import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
 import { reportCoreForPortal, pnorm, h36, fuStatusConfig, fuStatusShape, parseFuStatuses,
@@ -11733,7 +11733,7 @@ const FN = {
   advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
-  dashboardFull, orodhaJudge, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, hints, officerBoards, legalWeekReport,
+  dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, hints, officerBoards, legalWeekReport,
   staffRoster, saveStaffTeams,
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, linkRolesGet, linkRolesSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
@@ -12094,6 +12094,8 @@ const WRITE_FNS = new Set([...AUDITED, 'stampWeek', 'rebuildFollowup']);
    A function not named here behaves exactly as it did before this existed. */
 const FN_TAB = {
   dashboard: ['dashboard'], dashboardFull: ['dashboard', 'present'], orodhaJudge: ['dashboard', 'present'],
+  // The month's strip on the phone's notification bar (Part 190): the JUMLA of the person's own Orodha, month side. It is part of dashboardFull's own answer, so its gate is dashboardFull's.
+  monthStrip: ['dashboard', 'present'],
   dashboardProbe: ['dashboard', 'present'], officerBoards: ['dashboard', 'present'],
   // The customer rows behind the week's legal board: the dashboard's own button, nowhere else.
   legalWeekReport: ['dashboard'],
@@ -13403,6 +13405,7 @@ async function dashboardFull(db, user, args, nowMs) {
      and is told the screen's own JUMLA is that line ('own'); anyone else is told to ask for the verdict ('company'). */
   const own = !(user && Array.isArray(user.teams) && user.teams.length) && !(pick.user && pick.user.teams);
   if (own) { const f = orodhaFloors_(out && out.teamPerf); if (f) FLOORS_MEMO.set(db, { key: key + '|' + todayKey(nowMs), at: nowMs, floors: f }); }
+  if (own && !asOf0.past && !asOf0.future) noteCompanyOrodha_(db, nowMs, out);                      // and the phone strip's rows (monthStrip): this week's answer only, nothing read for it
   return { ...out, teamOptions: pick.teamOptions, teamsApplied: pick.teamsApplied, floorsScope: own ? 'own' : 'company' };
 }
 /* THE COMPANY'S LINE FOR THE ORODHA'S COLOURS -- APPLIED HERE, NEVER SENT, AND NEVER ON THE DASHBOARD'S OWN CLOCK.
@@ -13467,6 +13470,8 @@ async function companyFloors_(db, user, key, weekOf, nowMs) {
   const ans = await within_(cachedAnswer(db, key, all, nowMs, () => dashboardFullCompute_(db, all, { weekOf }, nowMs)), dashFloorsBudget_(), null);
   const floors = orodhaFloors_(ans && ans.teamPerf);
   if (floors) FLOORS_MEMO.set(db, { key: memoKey, at: nowMs, floors });
+  const wk = asOfWeek(nowMs, weekOf);
+  if (ans && !wk.past && !wk.future) noteCompanyOrodha_(db, nowMs, ans);                             // the same company answer keeps the phone strip's rows (monthStrip)
   return floors;
 }
 /** The verdict for the rows a screen already holds -- team and the Orodha's ten percentages, nothing else is read off
@@ -13481,6 +13486,115 @@ async function orodhaJudge(db, user, p, nowMs = Date.now()) {
   const red = {};
   for (const r of rows) { if (r && r.team != null && r.team !== '') red[String(r.team)] = orodhaRed_(r, floors); }
   return { ok: true, scope: 'company', red };
+}
+/* THE MONTH'S STRIP ON THE PHONE'S NOTIFICATION BAR -- 1 Dec 2026 (handbook Part 190).
+
+     "Kill the "hope live thing" better take a monthly strip of performance sales, early col, col and rec at notification bar inapakia data" -- the owner
+
+   The installed app keeps one quiet line in the phone's notification bar while it keeps itself up to date ("Inasasisha data / auto updating data":
+   OfficerLocationService). That line now carries the MONTH SO FAR of the signed-in person's own teams: sales, early collection, collection and recovery, each a
+   percentage. The app's own background code asks for it here about twice an hour.
+
+   ONE DEFINITION. The four figures are the JUMLA row of the person's own Orodha, month side (the dashboard's columns M.Sales, M.ECol, M.Col, M.Rec: mSalesPct,
+   mEColPct, mColPct, mRecPct), worked out by the SAME function the Orodha's company line uses (orodhaFloors_: each percentage the ratio of the teams' two amounts
+   added up) from the SAME rows the dashboard builds. Nothing is worked out a second way: test/month-strip.test.mjs holds the strip equal to the person's own
+   dashboard for an admin, a leader of several teams and a team's own code.
+
+   WHAT IT COSTS: NOTHING FOR EACH PHONE. The rows are the COMPANY's Orodha (every team), kept in memory for the whole process: refreshed for free whenever a
+   whole-book viewer's dashboard is computed (dashboardFull, companyFloors_), else made here by that same cached computation: ONE in flight however many phones
+   ask, at most once in STRIP_FRESH_MS when it brings a whole month and once in STRIP_RETRY_MS when it does not (a database that is struggling is asked for
+   less, never more). An older reading stands in at once while a new one is made (nobody waits for it), for up to STRIP_STAND_MS; only a process that holds
+   nothing whole for today waits, at most STRIP_BUDGET_MS, and a refresh that has run longer than STRIP_STUCK_MS is not waited for at all (the next one, after
+   the pause, joins the same shared computation if it is still alive and starts a new one if it is not). A phone's request then adds up its own teams' rows
+   in memory: no read of the database. Three hundred phones asking twice an hour cost what one admin with the dashboard open costs. Nothing here is on
+   /api/upload or /api/call. The reading is not dropped when this server takes a write (an upload's slices would each start a company dashboard beside the
+   upload itself): the strip follows an upload within half an hour, sooner whenever a whole-book viewer has the dashboard open.
+
+   A MONTH THAT IS STILL FILLING IS NOT SHOWN. The dashboard's month side stands down (monthReady false: every M. cell empty) while the month ledger fills or
+   when it did not answer inside its budget. Such a reading never replaces a whole one of the same day, is never called fresh, and by itself gives no line: the
+   app is told "not yet" and keeps what it shows.
+
+   WHO IS GIVEN IT: the people who may read the dashboard's own answer (FN_TAB: the gate of dashboardFull, word for word), for their own teams only (the scope
+   the door resolved). The answer holds four whole percentages and the words to print: never an amount, a team's name or a customer. A lost phone's code is
+   refused before this function is looked up (portalApi: lostWall), so a phone in a thief's hand is told none. The app's own background request passes the link
+   rule as its position report does (APP_BACKGROUND_FNS, link-gate.js).
+
+   THE WORDS AND THE PACE ARE MADE HERE, not in the app: the app prints `title`, `text` and `big` as they come (the bar's first line, its second, and what it says
+   when pulled open) and asks again after `again` seconds, so a wording or a pace changes with a deploy and never needs a new app. The figures are the FIRST
+   line, because a quiet notification is often folded to its first line alone. The four are named as the Orodha names them (Sales, ECol, Col, Rec). A figure
+   that is not known (no early sheet this month, no deck paired yet) is a dash, never a nought; with none of the four known there is no line and the app keeps
+   its plain one. */
+const STRIP_FRESH_MS = 30 * 60 * 1000;       // a whole reading this young is used as it is: no refresh is started
+const STRIP_STAND_MS = 3 * 60 * 60 * 1000;   // an older one stands in while a new one is made, and when none can be had, up to this age
+const STRIP_RETRY_MS = 5 * 60 * 1000;        // after a refresh that did not bring a whole month, the next one is not started sooner than this
+const STRIP_STUCK_MS = 90 * 1000;            // a refresh that has run this long is not waited for (the host's own limit is sixty seconds)
+const STRIP_BUDGET_MS = 8000;                // how long a request waits for the company's dashboard when nothing stands in
+const STRIP_AGAIN_S = 1800, STRIP_AGAIN_SOON_S = 300;   // when the app is told to ask again: half an hour; five minutes after "not yet"
+const stripBudget_ = () => Number(process.env.STRIP_BUDGET_MS) || STRIP_BUDGET_MS;
+const STRIP_COLS = ['mSalesPct', 'mEColPct', 'mColPct', 'mRecPct'];
+const STRIP_FIELDS = ['team', ...STRIP_COLS, ...STRIP_COLS.flatMap(k => ORODHA_PARTS[k])];
+const STRIP_MEMO = new WeakMap();            // db -> { day, at, rows, ready }: the company's Orodha, month side: one for the whole process
+const STRIP_BUSY = new WeakMap();            // db -> { p, at }: the one refresh in flight, and when it began
+const STRIP_TRIED = new WeakMap();           // db -> when the last refresh began (the pause after one that brought nothing whole)
+export const STRIP_TEXT = 'HOPE PMO \u00B7 mwezi huu / this month';
+export const STRIP_BIG_ALL = 'Mwezi huu hadi leo, kampuni nzima / This month so far, the whole company';
+export const STRIP_BIG_OWN = 'Mwezi huu hadi leo, timu zako / This month so far, your teams';
+/** Keep the month side of a company dashboard answer: every team's row, the twelve fields the strip reads and nothing else, and whether the month was whole. */
+function noteCompanyOrodha_(db, nowMs, ans) {
+  const teamPerf = ans && ans.teamPerf;
+  if (!db || !Array.isArray(teamPerf)) return;
+  const day = todayKey(nowMs), ready = ans.monthReady === true;
+  const had = STRIP_MEMO.get(db);
+  if (!ready && had && had.ready && had.day === day) return;        // a month still filling never replaces a whole one of the same day
+  const rows = teamPerf.filter(r => r && r.team != null && r.team !== '').map(r => { const o = {}; for (const k of STRIP_FIELDS) o[k] = r[k]; return o; });
+  STRIP_MEMO.set(db, { day, at: nowMs, rows, ready });
+}
+const stripUsable_ = (memo, day, nowMs, maxAge) => !!(memo && memo.day === day && nowMs - memo.at >= 0 && nowMs - memo.at < maxAge);
+/** The company's reading for today ({ rows, ready }): the kept one when whole and young; else an older WHOLE one at once while ONE new reading is made behind
+    it; else the new one, waited for within the budget (a reading whose month is still filling is handed over only when nothing whole came in time). Null when
+    nothing can be had in time. */
+async function companyMonthRows_(db, user, nowMs) {
+  const day = todayKey(nowMs);
+  const memo = STRIP_MEMO.get(db);
+  if (memo && memo.ready && stripUsable_(memo, day, nowMs, STRIP_FRESH_MS)) return memo;
+  let busy = STRIP_BUSY.get(db) || null;
+  if (busy && !(nowMs - busy.at >= 0 && nowMs - busy.at < STRIP_STUCK_MS)) busy = null;      // one that has run past ninety seconds is neither waited for nor trusted to finish
+  const tried = STRIP_TRIED.get(db);
+  const paused = tried != null && nowMs - tried >= 0 && nowMs - tried < STRIP_RETRY_MS;
+  if (!busy && !paused) {
+    const all = { ...user, teams: null };
+    const key = 'dashboardFull|' + weekMondayKey(nowMs) + '|';        // the whole-book viewers' own answer for this week, when they have it (dashboardFull's key)
+    const slot = { at: nowMs, p: null };
+    slot.p = Promise.resolve().then(() => cachedAnswer(db, key, all, nowMs, () => dashboardFullCompute_(db, all, {}, nowMs)))
+      .then(ans => { noteCompanyOrodha_(db, nowMs, ans); }, () => {});
+    STRIP_BUSY.set(db, slot); STRIP_TRIED.set(db, nowMs);        // the slot is replaced by the next refresh, never cleared: a finished one is waited for no time at all
+    busy = slot;
+  }
+  if (memo && memo.ready && stripUsable_(memo, day, nowMs, STRIP_STAND_MS)) return memo;       // a whole reading stands in at once
+  if (busy) await within_(busy.p, stripBudget_(), null);                                      // nothing whole is held: wait for the one being made, a little
+  const now = STRIP_MEMO.get(db);
+  return stripUsable_(now, day, nowMs, STRIP_STAND_MS) ? now : null;
+}
+/** The words for the bar: the four figures in the owner's order under the Orodha's own names, a dash where one is not known. */
+export function stripLine(s) {
+  const p = v => (v == null ? '\u2014' : v + '%');
+  return 'Sales ' + p(s.sales) + ' \u00B7 ECol ' + p(s.early) + ' \u00B7 Col ' + p(s.col) + ' \u00B7 Rec ' + p(s.rec);
+}
+async function monthStrip(db, user, p, nowMs = Date.now()) {
+  const day = todayKey(nowMs);
+  const none = (why, soon) => ({ ok: true, ready: !soon, month: day.slice(0, 7), asOf: day, sales: null, early: null, col: null, rec: null,
+    title: '', text: '', big: '', why, again: soon ? STRIP_AGAIN_SOON_S : STRIP_AGAIN_S });
+  const got = await companyMonthRows_(db, user, nowMs);
+  if (!got) return none('late', true);                              // nothing in time: the app keeps what it shows and asks again soon
+  if (!got.ready) return none('filling', true);                     // the month's ledger is still filling: nothing is said of a half month
+  const mine = scoped(user, got.rows);
+  const f = mine.length ? orodhaFloors_(mine) : null;
+  const cell = k => wholePct(f && f[k] != null && f[k] !== '' ? f[k] : null);
+  const s = { sales: cell('mSalesPct'), early: cell('mEColPct'), col: cell('mColPct'), rec: cell('mRecPct') };
+  if (s.sales == null && s.early == null && s.col == null && s.rec == null) return none(mine.length ? 'nothing' : 'no-teams', false);
+  const whole = !(user && Array.isArray(user.teams) && user.teams.length);
+  return { ok: true, ready: true, month: day.slice(0, 7), asOf: day, ...s, title: stripLine(s), text: STRIP_TEXT, big: whole ? STRIP_BIG_ALL : STRIP_BIG_OWN,
+    why: '', again: STRIP_AGAIN_S };
 }
 /* THE CUSTOMERS BEHIND A RECOVERY TILE.
 

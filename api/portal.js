@@ -17,8 +17,9 @@ export default withApi(async (req, res) => {
   // one place, so a new portal function cannot accidentally be reachable while the system is
   // closed. An admin passes the switch, which is how it ever gets turned back on.
   // And where the request comes from: a role picked in Settings does not come in through the web link (link-gate.js).
-  // The two requests the installed app's own background code makes (its alert poller, its location service) are not pages and say nothing of where
-  // they run: they are never asked, and pass the code and the open/closed switch exactly as before the rule (link-gate.js APP_BACKGROUND_FNS).
+  // The three requests the installed app's own background code makes (its alert poller; its location service's position and month strip) are not pages
+  // and say nothing of where they run: they are never asked, and pass the code and the open/closed switch exactly as before the rule (link-gate.js
+  // APP_BACKGROUND_FNS).
   // A LOST PHONE'S CODE (lost-phone.js) passes this door by either road (`lostOk`) and is never asked where it comes from.
   const user = isAppBackgroundFn(fn) ? await gatedUser(code, { lostOk: true }) : await gatedUserVia(code, evidenceOf(req), { lostOk: true });
   /* What a lost phone's code asked for is written down first -- when, which function, from which network address -- and portalApi then answers

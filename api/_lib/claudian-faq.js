@@ -99,6 +99,12 @@ const ENTRIES = [
     sw: { q: 'Mikopo ya Max, Medium na Small ni kiasi gani?', a: 'Mikopo ya HOPE kwa ukubwa: ' + loanSizesPhrase({ max: 'Max loan', medium: 'Medium loan', small: 'Small loan', to: 'hadi' }) + '.' },
     en: { q: 'What are the Max, Medium and Small loans?', a: 'HOPE\'s loans by size: ' + loanSizesPhrase() + '.' } },
 
+  /* THE MONTH'S STRIP ON THE PHONE'S NOTIFICATION BAR (the owner, 1 Dec 2026, handbook Part 190). For EVERYBODY, the phone included: the line is on the phone, so the phone is where people ask,
+     and a phone person who is offered no answer of this was given the top bar's percentages or "figures follow the uploads" instead (measured before this was written). It states no figure. */
+  { id: 'month-strip-bar', any: true,
+    sw: { q: 'Mstari wa HOPE PMO kwenye upau wa arifa wa simu unaonyesha nini?', a: 'Kwa kawaida unasema Inasasisha data: app inajisasisha yenyewe, kimya, na mstari unabaki muda wote inapofanya hivyo. Kwa mwenye Dashibodi aliyeingia HOPE PMO ndani ya app, mstari wa kwanza unaonyesha mwezi huu hadi leo wa timu zake: Sales (mauzo), ECol (makusanyo ya mapema), Col (makusanyo) na Rec (marejesho), kwa asilimia. Hujisasisha takribani kila nusu saa; kistari maana yake bado hakijapimwa.' },
+    en: { q: 'What does the HOPE PMO line in the phone\'s notification bar show?', a: 'Normally it says Inasasisha data / auto updating data: the app is keeping itself up to date, silently, and the line stays while it does. For someone with the Dashboard who is signed in to HOPE PMO inside the app, its first line shows this month so far for their own teams: Sales, ECol (early collection), Col (collection) and Rec (recovery), in percent. It refreshes about every half hour; a dash means not measured yet.' } },
+
   // ---- the phone app ----
   { id: 'call-not-ticked', call: 'any',
     sw: { q: 'Nimempigia mteja lakini hajapata alama ya "Amepigiwa leo"?', a: 'Alama inatokea simu iliyosawazishwa kwa namba ya mteja au ya mdhamini ikizidi sekunde {minSecs}, ikipigwa na mtu yeyote leo. Simu kwa "Ana namba nyingine" haileti alama hii, ingawa inahesabiwa kuwa simu ya portfolio. Fungua programu ili isawazishe, kisha angalia tena.\n\n' + PERMISSIONS_HINT.sw },

@@ -1,6 +1,6 @@
 {
-  "versionCode": 19,
-  "versionName": "1.10.0",
-  "notes": "Arifa za imprest sasa zinafika ndani ya app: ombi jipya, idhini na malipo yanayokuhusu, hata app ikiwa imefungwa. / Imprest alerts now arrive inside the app: new requests, decisions and payments that concern you, even with the app closed.",
+  "versionCode": 20,
+  "versionName": "1.11.0",
+  "notes": "Mstari wa HOPE PMO kwenye upau wa arifa sasa unaonyesha utendaji wa mwezi wa timu zako: Sales, ECol, Col na Rec. / The HOPE PMO line in the notification bar now shows your teams' month so far: Sales, ECol, Col and Rec.",
   "apkUrl": "https://github.com/samaritantechs/hope-pmo-v2/releases/download/hope-calls-apk/HOPE-Calls.apk"
 }

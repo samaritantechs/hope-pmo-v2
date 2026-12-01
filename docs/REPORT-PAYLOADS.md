@@ -89,6 +89,27 @@ args: `weekOf` (any date; snaps to that Monday) · answer: everything in `dashbo
 `teamPerf[{sn, team, branch, recovery, gmo, manager, opm, bike, credit, expected, collection, initArrears, curArrears, recovered, tSalesPct, mSalesPct, tEColPct, mEColPct, tColPct, mColPct, tRecPct, mRecPct, tAvg, mAvg, recBasis, uncolMon, uncolYest, uncolWeek, …}]`,
 `paired`, `monthReady`
 
+### monthStrip — the month so far, for the phone's notification bar (handbook Part 190)
+
+Asked by the installed app's own background code (never by a page), about twice an hour for a signed-in handset. No arguments. Open to whoever may read
+`dashboardFull` (the Dashboard or the Presentation tab), for their own teams only; a lost phone's code is refused with 503 before the function is looked up.
+
+```
+{ ok: true,
+  ready,                 // false = "not yet" (the company's reading was not there in time, or its month is still filling): the app keeps what it shows
+  month, asOf,           // "2026-12", "2026-12-01" (East Africa day)
+  sales, early, col, rec,   // whole percentages, or null where nobody measured the figure: the JUMLA of the person's own Orodha, month side
+                            //   (M.Sales, M.ECol, M.Col, M.Rec: the ratio of the teams' amounts added up, rounded as the boards round)
+  title,                 // the bar's first line: "Sales 84% · ECol 91% · Col 97% · Rec 118%" (a dash for a figure not known); "" = show the plain line
+  text,                  // its second line: "HOPE PMO · mwezi huu / this month"
+  big,                   // what it says pulled open: whose month it is (your teams / the whole company)
+  why,                   // "" | "late" | "filling" | "no-teams" | "nothing"
+  again }                // seconds until the app should ask again (1800; 300 after "not yet")
+```
+
+It never carries an amount, a team's name or a customer. It reads no table of its own: the company's Orodha rows are kept in memory for the whole process
+(refreshed by every whole-book viewer's dashboard, else by one shared computation at most once in half an hour), and a request adds its own teams' rows up.
+
 ### weekly — the weekly report
 args: `weekOf` · answer: `weekOf, weekEnd, pastWeek, weekFuture, weekRequested, hasMonday, hasWeekEnd, weekEndDate, perTarget, teamCount`,
 `days[{date, weekday, customers, expected, collected, uncollected, pct, recovered, received}]` (Mon–Fri),
