@@ -1058,6 +1058,24 @@
 "mkopo mdogo ni kiasi gani",
 "kiwango cha mkopo mkubwa zaidi ni kipi"
 ]
+},
+"upload-several-files": {
+"direct": [
+"can i upload more than one defaulters file at once",
+"how do i upload two defaulters files",
+"the defaulters export stops at 10000 rows what do i do",
+"do i have to merge the files in excel first",
+"naweza kupakia faili zaidi ya moja la wadaiwa",
+"faili mbili za initial napakia vipi",
+"mfumo wa mikopo unatoa safu 10,000 tu nifanyeje",
+"nichague mafaili mengi kwa pamoja kwenye upload",
+"can i select multiple files for current",
+"upload the second part of the defaulters deck",
+"kwa nini upload imekataa mafaili yangu mawili",
+"does uploading the second file delete the first",
+"nina faili mbili za current napakia moja moja au pamoja",
+"how many files can i choose at once in upload"
+]
 }
 },
 "uncovered": [

@@ -247,6 +247,8 @@
 
     <label>File</label>
     <label class="file-drop" id="drop">Click to choose an Excel or CSV file<input type="file" id="file" accept=".xlsx,.xls,.csv"></label>
+    <div id="multiHint" class="hint hide">Mfumo wa mikopo unatoa hadi safu 10,000 kwa faili: chagua faili zote kwa pamoja (shikilia Ctrl au Shift) na zitatumwa kama upload MOJA.
+      / The loan system gives at most 10,000 rows a file: choose all the parts together (hold Ctrl or Shift) and they go as ONE upload.</div>
 
     <div id="logoPrev" class="hide" style="margin-top:10px"></div>
 
@@ -481,11 +483,17 @@ var TYPE_BEHAVIOUR = {
   'staff-registry': 'register', 'advance-requests': 'register',
   'hints': 'replaceAll', 'logo': 'logo',
 };
+/* The two decks that can be chosen as SEVERAL files (handbook Part 188): the loan system stops an export at 10,000 rows. A function declaration, so that it can be asked before the
+   script below it has run. */
+function isDeckType_(t){ return t === 'defaulters-initial' || t === 'defaulters-current'; }
 function syncFields(){
   var show = TYPE_META[$('type').value] || [];
   /* The defaulter summary comes as THREE exports (default, expired, chronic) and the day's
-     book is their sum -- so this one type accepts all three files highlighted together. */
-  $('file').multiple = ($('type').value === 'defaulters-summary');
+     book is their sum -- so this one type accepts all three files highlighted together.
+     The two decks accept several too (the loan system gives at most 10,000 rows a file), and
+     say so under the box; every other type is one file. */
+  $('file').multiple = ($('type').value === 'defaulters-summary' || isDeckType_($('type').value));
+  $('multiHint').classList.toggle('hide', !isDeckType_($('type').value));
   /* expTypeWrap and defTypeWrap were MISSING from this list, so the Today/Initial and
      Initial/Current selectors could never appear -- and their hidden defaults were silently
      sent with every summary upload. "i cant see choosing initial or current" was exact. */
@@ -1058,6 +1066,121 @@ function filtersOf_(wb){
   return out;
 }
 function dataSheetOf_(wb){ return wb.SheetNames.indexOf('Data') >= 0 ? 'Data' : pickDataSheet_(wb); }
+/* SEVERAL FILES FOR ONE DECK (handbook Part 188).
+
+     "The og system defaulters list has a max rows 10,000 and we have more defaulters than that.. so we have to pull two files and edit in
+      excel to make sure all rows are at same file. The problem is that operation kills time, so at uploading defaulters initial and current
+      allow multiple files selection from storage" -- the owner, 1 Dec 2026
+
+   The loan system stops an export at 10,000 rows, so a day's deck comes as two or more parts. They are chosen together and joined HERE, in the
+   browser, into ONE upload, for the same reason the three summary segments are (above): one upload is one batch, and a newer upload of a day and
+   kind replaces the older whole -- two uploads would each replace the other and leave the day with one part, and a Current deck that does not name
+   a customer retires that customer from the Follow-up list. NOTHING IS ADDED TO THE REQUEST: it is the same slices of the same rows that one big
+   file would have made, under one batch id (sendInSlices_ below, untouched).
+
+   WHAT IS CHECKED BEFORE ANYTHING IS SENT (a refusal sends nothing and says why, in both languages):
+     - the parts have the SAME columns in the same order: the server matches columns by name and every slice carries the first part's header, so a
+       part in another order would put money under the wrong heading;
+     - no customer is in two parts: a REF# that is in two files would be counted twice in the day's arrears (the same part chosen twice, or two
+       parts that overlap). A REF# repeated inside ONE file is as the loan system wrote it and is left alone;
+     - which sheet is the deck, when nobody can be asked: the only sheet, else the one the report's own name suggests, else the one called Data;
+       never a guess among several (a whole portfolio workbook has dozens of sheets, and many of them carry a REF#).
+   A file chosen alone goes the way it always went: the sheet box, the single read. */
+var MAX_DECK_FILES_ = 10;
+/* The headers the server reads a REF from (api/_lib/importers.js REF_HEADERS), in its order. */
+var REF_HEADERS_ = ['REF#', 'REF', 'REF NO', 'REF #', 'REF NO.', 'REF NUMBER', 'REFERENCE', 'REFERENCE NO', 'LOAN REF', 'LOAN REF#'];
+var deckMulti = null;   // { type, files: [{ name, sheet, n }], rows } once several deck files were chosen, read and joined
+var deckPick_ = 0;      // which choice of files is the current one: what was being read for an older choice is dropped
+function deckKey_(v){ return String(v == null ? '' : v).trim().toUpperCase(); }
+function deckSheetOf_(names, suggested){
+  if (names.length === 1) return names[0];
+  if (suggested && names.indexOf(suggested) >= 0) return suggested;
+  if (names.indexOf('Data') >= 0) return 'Data';
+  return null;
+}
+/** The parts of one deck, joined: [{ name, rows }] (each rows = the header row, then the data) to { ok, rows, counts } or { ok: false, error }. The header is the first part's. */
+function joinDeckRows_(parts){
+  var names = parts.map(function(p){ return p.name; });
+  for (var e = 0; e < parts.length; e++){
+    if (!parts[e].rows || parts[e].rows.length < 2) return { ok: false, error: names[e] + ' haina safu. / ' + names[e] + ' has no rows.' };
+  }
+  function head(rows){ return (rows[0] || []).map(function(c){ return String(c).trim().toLowerCase(); }).join('|'); }
+  var first = head(parts[0].rows), all = parts[0].rows.slice(), counts = [parts[0].rows.length - 1];
+  for (var i = 1; i < parts.length; i++){
+    if (head(parts[i].rows) !== first) return { ok: false, error: names[i] + ' ina safu tofauti na faili la kwanza (' + names[0] + ') \u2014 faili baya? / '
+      + names[i] + ' has different columns from the first file (' + names[0] + ') \u2014 wrong file?' };
+    all = all.concat(parts[i].rows.slice(1));
+    counts.push(parts[i].rows.length - 1);
+  }
+  // no customer in two parts: the REF# column is found the way the server finds it
+  var col = -1, keys = (parts[0].rows[0] || []).map(deckKey_);
+  for (var a = 0; a < REF_HEADERS_.length && col < 0; a++) col = keys.indexOf(REF_HEADERS_[a]);
+  var twice = 0, shown = [];
+  if (col >= 0){
+    var seen = {}, said = {};
+    for (var f = 0; f < parts.length; f++){
+      for (var r = 1; r < parts[f].rows.length; r++){
+        var k = deckKey_(parts[f].rows[r][col]);
+        if (!k) continue;
+        k = 'r' + k;
+        if (seen[k] === undefined) seen[k] = f;
+        else if (seen[k] !== f && !said[k]){ said[k] = 1; twice++; if (shown.length < 3) shown.push(String(parts[f].rows[r][col]).trim()); }
+      }
+    }
+  }
+  if (twice){
+    var n = twice.toLocaleString('en-US');
+    return { ok: false, twice: twice, error: 'REF# ' + n + ' zipo kwenye faili zaidi ya moja (mfano: ' + shown.join(', ') + '). Upload ingehesabu madeni yao mara mbili, kwa hiyo hakuna kilichotumwa'
+      + ' \u2014 chagua faili upya bila marudio. / ' + n + ' REF# appear in more than one file (for example ' + shown.join(', ') + '). Uploading would count their arrears twice,'
+      + ' so nothing was sent \u2014 choose the files again without the repeats.' };
+  }
+  return { ok: true, rows: all, counts: counts };
+}
+/* A note of the joiner's (joined, or refused) is marked, so that the NEXT choice of files clears it and nothing else's: a joined-for-ONE-upload sentence left on the screen after the
+   person has chosen a single file instead would be a lie. */
+function deckNote_(cls, text){ var m = $('msg'); m.className = cls; m.textContent = text; m.setAttribute('data-deck', '1'); }
+function deckRefused_(text){
+  deckMulti = null; chosenFile = null;
+  $('file').value = '';                       // so that choosing the same files again is a new choice
+  $('drop').classList.remove('has');
+  $('drop').firstChild.nodeValue = 'Click to choose an Excel or CSV file';
+  deckNote_('msg bad', '\u26a0 ' + text);
+}
+function handleDeckFiles_(files){
+  var type = $('type').value, pick = deckPick_, stale = {};
+  deckMulti = null; wbCache = null; wbMulti = null;
+  $('sheetWrap').classList.add('hide');
+  var m = $('msg'); m.className = 'msg'; m.textContent = ''; m.removeAttribute('data-deck');
+  if (files.length > MAX_DECK_FILES_) return deckRefused_('Umechagua faili ' + files.length + '; kiwango ni ' + MAX_DECK_FILES_ + '. / You chose ' + files.length + ' files; the most is ' + MAX_DECK_FILES_ + '.');
+  // One file at a time: each is read, turned into its rows and let go before the next is opened, so two big workbooks are never in memory together.
+  var parts = [], chain = Promise.resolve();
+  files.forEach(function(f, i){
+    chain = chain.then(function(){
+      if (pick !== deckPick_) throw stale;
+      $('drop').firstChild.nodeValue = 'Reading ' + (i + 1) + '/' + files.length + ' \u2014 ' + f.name + '\u2026';
+      return readWorkbook(f).then(function(wb){
+        var sn = deckSheetOf_(wb.SheetNames, suggestSheet(wb.SheetNames));
+        if (!sn) throw { deckRefusal: f.name + ' ina karatasi ' + wb.SheetNames.length + ' na hakuna inayojulikana kuwa ya wadaiwa \u2014 chagua faili hili peke yake, kisha chagua karatasi. / '
+          + f.name + ' has ' + wb.SheetNames.length + ' sheets and none is clearly the deck \u2014 choose that file on its own, then pick the sheet.' };
+        parts.push({ name: f.name, sheet: sn, rows: sheetToRows(wb, sn).rows });
+      });
+    });
+  });
+  chain.then(function(){
+    if (pick !== deckPick_) return;
+    var j = joinDeckRows_(parts);
+    if (!j.ok) return deckRefused_(j.error);
+    var total = j.rows.length - 1;
+    deckMulti = { type: type, files: parts.map(function(p, i){ return { name: p.name, sheet: p.sheet, n: j.counts[i] }; }), rows: j.rows };
+    $('drop').firstChild.nodeValue = parts.length + ' files \u00b7 ' + total.toLocaleString('en-US') + ' rows';
+    var sum = parts.map(function(p, i){ return p.name + ' ' + j.counts[i].toLocaleString('en-US'); }).join(' + ');
+    deckNote_('msg ok', '\u2713 Faili ' + parts.length + ' zitatumwa kama upload MOJA: safu ' + total.toLocaleString('en-US') + ' (' + sum + '). / '
+      + parts.length + ' files will go as ONE upload: ' + total.toLocaleString('en-US') + ' rows (' + sum + ').');
+  }).catch(function(err){
+    if (err === stale || pick !== deckPick_) return;
+    deckRefused_(err && err.deckRefusal ? err.deckRefusal : 'Could not read those files \u2014 ' + err);
+  });
+}
 function setSnapFromFile_(d){
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return;
   $('snapDate').value = d;
@@ -1104,10 +1227,18 @@ function handleSummaryFiles_(files){
 $('file').addEventListener('change', function(e){
   var all = Array.prototype.slice.call(e.target.files || []);
   wbMulti = null;
+  deckMulti = null; deckPick_++;      // a new choice: what was being read for the last one is dropped, and so are its joined rows
+  var oldNote = $('msg');
+  if (oldNote.getAttribute('data-deck')){ oldNote.className = 'msg'; oldNote.textContent = ''; oldNote.removeAttribute('data-deck'); }   // and the joiner's own note about them
   chosenFile = all[0] || null;
   if (all.length > 1 && $('type').value === 'defaulters-summary'){
     $('drop').classList.add('has');
     handleSummaryFiles_(all);
+    return;
+  }
+  if (all.length > 1 && isDeckType_($('type').value)){
+    $('drop').classList.add('has');
+    handleDeckFiles_(all);
     return;
   }
   wbCache = null;
@@ -1354,6 +1485,12 @@ $('go').addEventListener('click', function(){
   var code = $('code').value.trim();
   if (!code){ msg.className = 'msg bad'; msg.textContent = 'Enter your access code.'; return; }
   if (!chosenFile){ msg.className = 'msg bad'; msg.textContent = 'Choose a file first.'; return; }
+  /* Files joined for one deck belong to the report they were chosen for: the type changed since, so the join is not this report's (handbook Part 188). */
+  if (deckMulti && deckMulti.type !== $('type').value){
+    msg.className = 'msg bad';
+    msg.textContent = 'Faili hizi zilichaguliwa kwa ripoti nyingine ya wadaiwa. Zichague tena kwa ripoti hii. / These files were chosen for another report. Choose them again for this one.';
+    return;
+  }
 
   // The logo is a setting, not a table -- it goes through the portal's settingSet and lands
   // on every screen at once: the calls app, the launcher, this page and the dashboard.
@@ -1390,7 +1527,13 @@ $('go').addEventListener('click', function(){
   $('go').disabled = true; $('go').textContent = 'Reading file\u2026';
   var lastDiag = null;
   var rowsP;
-  if (wbMulti && wbMulti.length){
+  /* The parts of one deck were joined and checked when they were chosen (joinDeckRows_): the rows are ready, and the one slicer below sends them as ONE upload,
+     exactly as it would send one big file (handbook Part 188). */
+  var joinedNote = deckMulti ? 'Faili ' + deckMulti.files.length + ' ziliunganishwa kuwa upload moja. / ' + deckMulti.files.length + ' files were joined into this one upload.' : '';
+  if (deckMulti){
+    lastDiag = { sheetNames: deckMulti.files.map(function(f){ return f.name + ' [' + f.sheet + ']'; }), selectedSheet: 'the joined files', headerRow: deckMulti.rows[0].map(String) };
+    rowsP = Promise.resolve(deckMulti.rows);
+  } else if (wbMulti && wbMulti.length){
     /* The highlighted segment files, concatenated under the FIRST file's header row. Same
        export, same three columns -- but said out loud if one ever is not, because a column
        order mismatch summed silently would be money under the wrong heading. */
@@ -1425,6 +1568,7 @@ $('go').addEventListener('click', function(){
       if (res.status >= 200 && res.status < 300 && res.body.ok !== false && !zeroRows){
         msg.className = 'msg ok';
         msg.textContent = 'Done — ' + res.body.inserted + ' row(s) into ' + res.body.table + '.'
+          + (joinedNote ? '\n' + joinedNote : '')
           // "Inserted 412" never said whether a second upload of the same file doubles the
           // figures or corrects them. The server now answers that with every upload.
           + (res.body.behaviour ? '\n' + res.body.behaviour.text : '')

@@ -159,6 +159,9 @@ const ENTRIES = [
   { id: 'hopeai-read', tabs: ['hopeai'],
     sw: { q: 'Nasomaje mazungumzo ya Claudian-PMO?', a: 'Fungua kichupo cha Hope Ai: kila mstari ni mazungumzo ya mtu mmoja kwa siku moja, yenye cheo, timu na idadi ya maswali. Gusa mstari kusoma maswali na majibu yote; chini ya orodha kuna ripoti kwa cheo, timu na siku.' },
     en: { q: 'How do I read what people asked Claudian-PMO?', a: 'Open the Hope Ai tab: each row is one person\'s chat for one day, with role, teams and the number of questions. Tap a row to read every question and answer; under the list are boards by role, team and day.' } },
+  { id: 'upload-several-files', tabs: ['upload'],
+    sw: { q: 'Naweza kupakia faili zaidi ya moja la wadaiwa kwa pamoja?', a: 'Ndiyo, kwa Wadaiwa Initial na Current: mfumo wa mikopo unatoa hadi safu 10,000 kwa faili, kwa hiyo chagua faili zote kwa pamoja (shikilia Ctrl au Shift) na zitatumwa kama upload MOJA. Zinahitaji safu zilezile, na hakuna mteja (REF#) kwenye faili mbili: akiwepo, ukurasa hautatuma kitu na utasema sababu. Usipakie moja moja: kila upload hubadilisha ya kabla yake.' },
+    en: { q: 'Can I upload more than one defaulters file at once?', a: 'Yes, for Defaulters Initial and Current: the loan system gives at most 10,000 rows a file, so choose all the parts together (hold Ctrl or Shift) and they go as ONE upload. They need the same columns, and no customer (REF#) may be in two files: if one is, the page sends nothing and says why. Do not upload them one by one: each upload replaces the one before it.' } },
 ];
 
 /** The catalogue as every reader sees it: each entry with its `keys` (claudian-faq-keys.js: the words a person types to ask for it; data for the matcher, never shown). */
