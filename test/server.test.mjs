@@ -13,6 +13,8 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');   // the repository, for the files a test names itself
 
 let server, base;
 before(async () => {
@@ -44,6 +46,24 @@ test('the launcher, and every rewrite in vercel.json, serves its page', async ()
     assert.equal(r.headers.get('cache-control'), 'no-cache, must-revalidate', p + ' is never cached');
     assert.ok((await r.text()).length > 100, p + ' (' + marker + ') has a body');
   }
+});
+
+test('HOPE Live is gone (handbook Part 185): /live and /live.html serve the launcher, never cached, and its page and manifest are not served', async () => {
+  const home = await (await fetch(base + '/')).text();
+  assert.ok(home.length > 1000);
+  for (const p of ['/live', '/live.html', '/live?code=KON123']) {
+    const r = await fetch(base + p);
+    assert.equal(r.status, 200, p);
+    assert.match(r.headers.get('content-type'), /text\/html/, p);
+    assert.equal(r.headers.get('cache-control'), 'no-cache, must-revalidate', p + ' is never cached');
+    assert.equal(await r.text(), home, p + ' is the launcher itself (which leads to the front door)');
+  }
+  assert.equal((await fetch(base + '/live.webmanifest')).status, 404, 'the kiosk manifest is gone');
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'live.html')), false, 'the page is deleted');
+  assert.equal(fs.existsSync(path.join(ROOT, 'public', 'live.webmanifest')), false, 'and so is its manifest');
+  const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  assert.deepEqual(cfg.rewrites.filter(r => /live/.test(r.source)), [{ source: '/live', destination: '/home.html' }, { source: '/live.html', destination: '/home.html' }], 'both hosts read these two rewrites');
+  assert.equal(cfg.headers.some(h => /webmanifest/.test(h.source)), false);
 });
 
 test('the BUILD stamp the deploy checks is readable from /app.html', async () => {

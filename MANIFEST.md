@@ -18,10 +18,8 @@ so a change is live the moment it deploys.
 | `app.html` | **The system portal.** Every office screen, one file: dashboard, weekly report, PAR, Exp.Def, Exp.Def report, assignments, follow-up, promises, follow-up report, reports by leader, commission, calls, complaints, restructure, legal, abnormal, credit, presentations, teams & staff, apps, audit, performance. ~4,000 lines. |
 | `dashboard.html` | The standalone dashboard (predates `app.html`; still linked). |
 | `upload.html` | The upload page. Excel/CSV in, straight to Supabase. Also summary-only uploads. |
-| `live.html` | **HOPE Live** — the wall display. Six figures, no login, refreshes on a timer. |
 | `mkopo.html` | The loan calculator. |
 | `brand.js` | Shared branding (name, motto, logo) so every page agrees. |
-| `live.webmanifest` | Makes HOPE Live installable as a kiosk display. |
 
 ---
 
@@ -50,7 +48,7 @@ tested without a browser or a network.
 | File | Lines | Responsible for |
 |---|---|---|
 | **`portal-core.js`** | ~4,400 | Every office screen's data. The biggest file in the system: dashboard, weekly report, PAR, follow-up, promises, commission, complaints, legal, teams & staff, presentations, audit, stamping a week, exports. |
-| **`call-core.js`** | ~1,600 | Everything HOPE Calls does: registration, the lists, call sync and portfolio matching, the phone index, comments, follow-up statuses, the leader Ripoti, the six-figure strip, the HOPE Live widget. |
+| **`call-core.js`** | ~1,600 | Everything HOPE Calls does: registration, the lists, call sync and portfolio matching, the phone index, comments, follow-up statuses, the leader Ripoti, the six-figure strip. |
 | `importers.js` | ~580 | Turning an uploaded workbook into rows. One importer per report type. |
 | `snapshot-totals.js` | ~410 | Team-day totals — asking the **database** to do the summing instead of reading a week of customers. Falls back to reading rows where the migration has not been run. |
 | `dashboard-core.js` | ~230 | The dashboard's own derivation, shared so the phone strip and the wall display cannot disagree with it. |

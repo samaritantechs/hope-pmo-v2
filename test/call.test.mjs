@@ -26,8 +26,7 @@ function makeTables() {
       { code: 'LEAD1', name: 'ASHA JUMA', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: [] },
       { code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['upload', 'settings'] },   // ALL teams
     ],
-    /* HOPE Live is a system-side screen, so it opens and closes with the system. These
-       fixtures describe a normal, open deployment; the closed case has its own test below. */
+    /* These fixtures describe a normal, open deployment (the open/closed switch is ON); the closed case has its own test below. */
     settings: [{ key: 'SALES_TARGET_MONTHLY', value: '4000000' }, { key: 'SYSTEM_OPEN', value: 'YES' }],
     repayment_snapshots: [
       { ref: '111', full_name: 'AMINA H', contact: '0712000001', guarantor_name: 'G ONE', guarantor_contact: '0713000001', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'UNPAID', due_summary: '2/6', snapshot_type: 'today', snapshot_date: '2026-07-24', upload_batch: 'b1', created_at: '2026-07-24T04:00:00Z' },
@@ -59,7 +58,7 @@ function makeTables() {
 // not a team picker -- and their phone still decides who they are.
 const ADMIN_U = { code: 'A', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['upload', 'settings'] };
 async function registeredDb() {
-  /* The summary/widget cache is MODULE-level -- one cache for the whole process, which is right
+  /* The summary cache is MODULE-level -- one cache for the whole process, which is right
      in production (two hundred handsets asking for the same six figures) and wrong between
      tests: it is keyed on the device, and every fixture here uses the same device names. A test
      that built a fresh database could therefore be served an answer computed from a PREVIOUS
@@ -886,101 +885,92 @@ test('Ripoti team dropdown: the list is what you may see, and picking one narrow
   assert.equal(kg.totals.calls, 1);
 });
 
-/* THE WIDGET FEED. It will be asked the same question all day by every screen that has it, so
-   what it costs and what it carries both matter more than usual. */
-test('the widget answers to a leader code or a team code, and carries no customer data', async () => {
+/* HOPE LIVE IS GONE (handbook Part 185: "Kill the "hope live thing"", the owner, 1 Dec 2026).
+   The wall page and the figures' door are removed. The name the old page asked by is still answered, with the LAST answer: `ok` and no
+   figure, so a wall that is still running the old page draws six dashes under words that say it was removed (that page repaints only on
+   `ok`; anything else leaves its old figures up for ever). It reads nothing and says the same to everybody. */
+test('HOPE Live is gone: the old door reads nothing, carries no figure and answers everybody alike', async () => {
+  const { LIVE_GONE, CALL_FUNCTIONS } = await import('../api/_lib/call-core.js');
+  assert.ok(CALL_FUNCTIONS.includes('api_widget'), 'the old page still asks by this name: it must be answered, or an open wall keeps its old figures for ever');
+  // A database that throws if it is looked at in any way: the last answer is given without one read, one write or one function call.
+  let touched = 0;
+  const dead = { from() { touched++; throw new Error('the removed door read a table'); }, rpc() { touched++; throw new Error('the removed door called a function'); } };
+  const want = { ok: true, gone: true, who: '', brand: 'HOPE Live imeondolewa / removed', scope: 'Fungua HOPE PMO, kichupo cha Presentation. / Open HOPE PMO, the Presentation tab.' };
+  assert.deepEqual({ ...LIVE_GONE }, want);
+  const WEB = { via: 'web', xrw: '', ua: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0 Safari/537.36' };
+  for (const args of [['LEAD1'], ['KON123'], [' kon-123 '], ['ADMIN1'], ['NOPE'], ['  '], [], [null], [{ code: 'LEAD1' }], ['LEAD1', 'extra']]) {
+    for (const ctx of [null, WEB, { via: 'app' }]) {
+      const r = await callApi(dead, 'api_widget', args, NOW, ctx);
+      assert.deepEqual(r, want, 'the same answer whatever it is handed: ' + JSON.stringify(args));
+      // not one of the six figures, their day or their time: the old page's tiles read a dash for each
+      for (const k of ['col', 'kesho', 'weekCol', 'sales', 'expdf', 'recovery', 'day', 'at', 'logo', 'cached']) assert.equal(k in r, false, k + ' is not on the last answer');
+    }
+  }
+  assert.equal(touched, 0, 'nothing was read');
+  // each asker gets an object of its own (one caller cannot change what the next is told)
+  const one = await callApi(dead, 'api_widget', ['LEAD1'], NOW); one.brand = 'changed'; one.col = { pct: 1 };
+  assert.deepEqual(await callApi(dead, 'api_widget', ['LEAD1'], NOW), want);
+  assert.equal(Object.isFrozen(LIVE_GONE), true);
+  // and with a real book: no name, no team, no customer, nothing of the code it was handed
   const db = fakeDb(makeTables());
-
-  // A leader's access code. LEAD1 is ASHA JUMA, scoped to KONGOWE.
-  const lead = await callApi(db, 'api_widget', ['LEAD1'], NOW);
-  assert.equal(lead.ok, true);
-  assert.equal(lead.who, 'ASHA JUMA');
-  assert.equal(lead.scope, 'KONGOWE');
-  assert.ok(lead.brand);
-  for (const k of ['col', 'kesho', 'weekCol', 'sales', 'expdf', 'recovery']) {
-    assert.ok(k in lead, k + ' is on the widget');
-    assert.deepEqual(Object.keys(lead[k]).sort(), ['den', 'num', 'pct']);
-  }
-
-  // An officer's TEAM code opens it too -- an officer has no access code at all, and a widget
-  // cannot show a sign-in form.
-  const team = await callApi(db, 'api_widget', ['KON123'], NOW);
-  assert.equal(team.ok, true);
-  assert.equal(team.scope, 'KONGOWE');
-  assert.equal(team.col.den, lead.col.den, 'same team, same figures, whichever code was used');
-  // Written any way at all, exactly as registering a phone accepts it.
-  assert.equal((await callApi(db, 'api_widget', [' kon-123 '], NOW)).ok, true);
-
-  // An admin code with no teams sees everything.
-  const all = await callApi(db, 'api_widget', ['ADMIN1'], NOW);
-  assert.equal(all.scope, 'All teams');
-  assert.ok(all.col.den >= lead.col.den);
-
-  // NO CUSTOMER DATA. This ends up on lock screens and on monitors in corridors, so the whole
-  // reply is checked as text -- not just its field names.
-  const blob = JSON.stringify(lead);
-  for (const leak of ['AMINA', 'PILI', '0712000001', '0713000001', 'ref', 'rows', 'full_name']) {
-    assert.equal(blob.includes(leak), false, 'widget must not carry ' + leak);
-  }
-  // And it stays small enough to poll all day from every phone in the field.
-  assert.ok(blob.length < 1200, 'widget payload is ' + blob.length + ' bytes');
-
-  // A code nobody has is refused plainly; no code at all is a different, clearer answer.
-  assert.deepEqual(await callApi(db, 'api_widget', ['NOPE'], NOW), { ok: false, error: 'BAD_CODE' });
-  assert.deepEqual(await callApi(db, 'api_widget', ['  '], NOW), { ok: false, error: 'NO_CODE' });
+  const blob = JSON.stringify(await callApi(db, 'api_widget', ['LEAD1'], NOW));
+  for (const leak of ['ASHA', 'KONGOWE', 'AMINA', 'PILI', 'LEAD1', '0712000001', 'pct']) assert.equal(blob.includes(leak), false, 'the last answer must not carry ' + leak);
+  assert.ok(blob.length < 300, 'and it is small: ' + blob.length + ' bytes');
 });
 
-/* Every screen with the widget on it asks the same question every two minutes. For a leader
-   who sees all teams that question is the heaviest one this system can be asked -- heavy
-   enough that the platform was cutting the request off before it answered. */
-test('the widget works the figures out once and hands the same answer to every screen', async () => {
+/* THE SIX FIGURES ARE WORKED OUT ONCE FOR A SCOPE AND HANDED TO EVERYBODY ON IT (the phone's top strip; until Part 185 a wall display read the
+   same cache through its own door, and this test went through that door). For a leader who sees all teams the question is the heaviest one this
+   system can be asked -- heavy enough that the platform was cutting the request off before it answered. */
+test('the strip works the figures out once for a scope, keeps the moment they were made, and redoes them when they are old', async () => {
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
 
-  // Count what actually gets asked of the database.
   const base = fakeDb(makeTables());
+  await callApi(base, 'api_callRegister', ['s1', 'JUMA ISSA', '', '', '0712999981', 'KON123'], NOW);      // an officer of KONGOWE
+  await callApi(base, 'api_callRegister', ['s2', '', '', 'LEAD1', '0712999982'], NOW);                     // the leader whose code holds KONGOWE: the same scope
+  await callApi(base, 'api_callRegister', ['s3', '', '', 'ADMIN1', '0712999983'], NOW);                    // a code over every team: another scope
+  // Count what actually gets asked of the database.
   let reads = 0;
   const counting = { from(n){ reads++; return base.from(n); }, rpc: base.rpc, _dump: n => base._dump(n) };
 
-  const first = await callApi(counting, 'api_widget', ['LEAD1'], NOW);
+  const first = await callApi(counting, 'api_callDailySummary', ['s1'], NOW);
   const afterFirst = reads;
   assert.equal(first.ok, true);
   assert.equal(first.cached, false);
   assert.ok(afterFirst > 10, 'the first answer really is expensive: ' + afterFirst + ' reads');
 
-  // A second screen on the same teams pays almost nothing -- just enough to check the code and
-  // fetch the brand.
-  const second = await callApi(counting, 'api_widget', ['LEAD1'], NOW + 1000);
+  // The same handset a second later pays almost nothing: who it is, and its scope.
+  const second = await callApi(counting, 'api_callDailySummary', ['s1'], NOW + 1000);
   const cost = reads - afterFirst;
   assert.equal(second.cached, true);
   assert.ok(cost <= 4, 'a repeat costs ' + cost + ' reads, not ' + afterFirst);
   assert.deepEqual(second.col, first.col);
   assert.deepEqual(second.recovery, first.recovery);
 
-  // The figures carry the moment they were worked out, not the moment they were handed over --
-  // a screen must not say "live" over numbers that are four minutes old.
-  assert.equal(second.at, first.at);
+  // The figures carry the moment they were worked out, not the moment they were handed over.
+  assert.equal(second.computedAt, first.computedAt);
+  assert.equal(first.computedAt, NOW);
 
-  // An officer's TEAM code lands on the same cached figures, because it is the same scope.
-  const viaTeam = await callApi(counting, 'api_widget', ['KON123'], NOW + 2000);
-  assert.equal(viaTeam.cached, true);
-  assert.deepEqual(viaTeam.col, first.col);
+  // A LEADER whose code holds the same team lands on the same figures, because it is the same scope.
+  const viaLeader = await callApi(counting, 'api_callDailySummary', ['s2'], NOW + 2000);
+  assert.equal(viaLeader.cached, true);
+  assert.deepEqual(viaLeader.col, first.col);
 
   // A DIFFERENT scope is a different question and is worked out properly.
   const before = reads;
-  const admin = await callApi(counting, 'api_widget', ['ADMIN1'], NOW + 3000);
+  const admin = await callApi(counting, 'api_callDailySummary', ['s3'], NOW + 3000);
   assert.equal(admin.cached, false);
   assert.ok(reads - before > 10, 'all-teams is computed, not served from the team cache');
-  assert.equal(admin.scope, 'All teams');
+  assert.ok(admin.col.den >= first.col.den, 'and it is the wider book');
 
   // And it stops being reused once it is old enough to be worth redoing.
-  const later = await callApi(counting, 'api_widget', ['LEAD1'], NOW + 130000);
+  const later = await callApi(counting, 'api_callDailySummary', ['s1'], NOW + 130000);
   assert.equal(later.cached, false);
 
   // A clock that jumps backwards must not make an old copy look brand new.
   _clearWidgetCache();
-  await callApi(counting, 'api_widget', ['LEAD1'], NOW);
-  assert.equal((await callApi(counting, 'api_widget', ['LEAD1'], NOW - 60000)).cached, false);
+  await callApi(counting, 'api_callDailySummary', ['s1'], NOW);
+  assert.equal((await callApi(counting, 'api_callDailySummary', ['s1'], NOW - 60000)).cached, false);
 
   _clearWidgetCache();
 });
@@ -1426,7 +1416,7 @@ test('an officer with a home team is still scoped to it', async () => {
  * plus a refresh on every upload, is two hundred whole-book reads. For an all-teams admin it is
  * the full forty teams, and it is what turned a JSON reply into an HTML error page.
  *
- * The widget already had a cache. The figures themselves did not, so the phones paid full price.
+ * A wall display (HOPE Live, gone since Part 185) already had a cache. The figures themselves did not, so the phones paid full price.
  */
 test('officers on the same team share one calculation, not one each', async () => {
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
@@ -1452,27 +1442,6 @@ test('officers on the same team share one calculation, not one each', async () =
   const before = reads;
   await callApi(counting, 'api_callDailySummary', ['p1'], NOW + 130000);
   assert.ok(reads - before > 8, 'two minutes on, it is worked out again');
-  _clearWidgetCache();
-});
-
-test('the widget and the phone strip read from the SAME cache, not two', async () => {
-  /* They used to keep separate ones, so the same numbers could be two minutes old on a wall and
-     fresh on a handset -- two clocks for one set of figures. */
-  const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
-  _clearWidgetCache();
-  const base = fakeDb(makeTables());
-  await callApi(base, 'api_callRegister', ['p1', 'JUMA ISSA', '', '', '0712999991', 'KON123'], NOW);
-  let reads = 0;
-  const counting = { from(n){ reads++; return base.from(n); }, rpc: base.rpc, _dump: n => base._dump(n) };
-
-  await callApi(counting, 'api_callDailySummary', ['p1'], NOW);   // a phone asks first
-  const after = reads;
-  const w = await callApi(counting, 'api_widget', ['KON123'], NOW + 1000);
-  assert.equal(w.cached, true, 'the wall display rides on the phone\'s answer');
-  // access_codes, teams, the system switch and two branding settings -- everything except the
-  // book itself, which is the whole point.
-  assert.ok(reads - after <= 6, 'and pays only for the code lookup and the branding, not the book: '
-    + (reads - after));
   _clearWidgetCache();
 });
 

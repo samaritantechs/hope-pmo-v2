@@ -68,18 +68,18 @@ test('open, everybody is admitted', async () => {
   assert.equal(await requireSystemOpen(db, ADMIN, NOW), true);
 });
 
-test('HOPE Live goes dark with the system, and says so without leaking whether a code is real', async () => {
-  const closed = withSetting('NO');
-  // A real leader code, a real team code and a made-up one all get the same answer, so a
-  // closed screen is not a way to find out which codes exist.
-  for (const code of ['L', 'KON123', 'NOT-A-CODE']) {
-    const r = await callApi(closed, 'api_widget', [code], NOW);
-    assert.equal(r.ok, false);
-    assert.equal(r.error, 'SYSTEM_CLOSED', code + ' gets the closed answer');
+test('HOPE Live is gone: its old door says the same last thing open or closed, and never whether a code is real', async () => {
+  /* It used to answer SYSTEM_CLOSED for every code while the system was closed, and the six figures while it was open. The page and the
+     figures are removed (handbook Part 185); what is left answers a real leader code, a real team code and a made-up one alike, with no
+     figure, whatever the switch says: so neither a closed screen nor an open one is a way to find out which codes exist. */
+  const answers = [];
+  for (const db of [withSetting('NO'), withSetting('YES'), withSetting(null)]) {
+    for (const code of ['L', 'KON123', 'NOT-A-CODE']) answers.push(JSON.stringify(await callApi(db, 'api_widget', [code], NOW)));
   }
-  // Open, a bad code is told it is a bad code again.
-  const open = withSetting('YES');
-  assert.equal((await callApi(open, 'api_widget', ['NOT-A-CODE'], NOW)).error, 'BAD_CODE');
+  assert.equal(new Set(answers).size, 1, 'one answer for every code and every state of the switch');
+  const r = JSON.parse(answers[0]);
+  assert.equal(r.gone, true);
+  for (const k of ['col', 'kesho', 'weekCol', 'sales', 'expdf', 'recovery']) assert.equal(k in r, false, k + ' is not answered');
 });
 
 test('the switch is a real toggle, and flipping it takes effect at once', async () => {

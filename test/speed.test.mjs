@@ -903,24 +903,9 @@ const PHONE = [
      is cached a minute per instance, so only the first of a minute pays it), one keyed read of
      the point already on file, one upsert. The ref and team are the card's own. */
   ['Calls: pin a customer', 'api_callCustPin', ['DEV1', { ref: 'R1', team: TEAMS[0], name: 'MTEJA', lat: -6.7924, lng: 39.2083, acc: 12 }], 4, 200],
-  /* The highest budget here, deliberately. HOPE Live works out the WHOLE dashboard -- the six
-     figures on it are the dashboard's own figures, and computing them a second, cheaper way
-     would be two answers that could disagree on a wall in front of the company.
-     It is also the one screen nobody is waiting on: the figures are kept for two minutes per
-     scope, so a display refreshing every twenty seconds pays this once every two minutes.
-
-     35 -> 36 ON 2026-08-09, and the one trip is worth naming. It is the summary probe: a
-     single count that sends NO ROWS, asking whether this database has any summary uploads at
-     all, remembered for a minute per database and shared between the several totals questions
-     a screen asks at once. On a deployment that never uses summaries that is the entire cost;
-     on one that does, the summary rows are then read alongside the lists rather than instead
-     of them.
-
-     It bought a day being uploadable as the company's summary sheet when the full export was
-     missed -- which is the difference between a report that is right and one that is a day
-     behind. The first attempt cost FIVE trips; sharing the in-flight probe and folding the
-     "which date" question into the same read as the rows took it to one. */
-  ['HOPE Live widget',   'api_widget',            ['TEAM01'], 36, 60000],
+  /* (The row that stood here until Part 185 was HOPE Live's: the wall display worked out the WHOLE dashboard at this door, 36 trips and
+     up to 60,000 rows cold, for a code with no sign-in. The display and its door are removed; the same six figures are the phone strip's,
+     budgeted above as "Calls: daily summary". The removed door's last answer reads nothing: test/call.test.mjs holds that.) */
 ];
 
 for (const [label, fn, args, tripBudget, rowBudget, opts] of PHONE) {
@@ -929,15 +914,6 @@ for (const [label, fn, args, tripBudget, rowBudget, opts] of PHONE) {
     t.call_users.push({ user_id: 'U1', name: 'JUMA G', team: TEAMS[0], role: (opts && opts.role) || 'OFFICER',
       device_id: 'DEV1', active: true });
     t.teams = t.teams.map(x => (x.team === TEAMS[0] ? { ...x, team_code: 'TEAM01' } : x));
-    if (fn === 'api_widget') {
-      /* The widget's summaryFor answer is kept in summaryCache, a bare MODULE-LEVEL Map keyed
-         only by team scope -- not per fakeDb, the way cachedAnswer's cache in answer-cache.js
-         is. "Calls: daily summary" runs immediately before this, for the same scope and the
-         same NOW, and would otherwise leave a warm entry behind: this test would then measure
-         a cache hit (~5 trips) instead of the cold cost the budget below is actually meant to
-         guard. Cleared here so this test always pays the real, documented cost. */
-      _clearSummaryCache(); _clearWidgetCache();
-    }
     const c = counting(t);
     await callApi(c.db, fn, args, NOW);
     const { trips, rows } = c.stat();

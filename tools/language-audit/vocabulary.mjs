@@ -45,7 +45,6 @@ function areaOf(a, NAV) {
   if (f === 'public/mkopo.html') return 'Customer page (mkopo)';
   if (f === 'public/home.html') return 'Home / launcher page';
   if (f === 'public/dashboard.html') return 'Code dashboard page';
-  if (f === 'public/live.html') return 'HOPE Live widget';
   if (f === 'public/brand.js') return 'Sign-in screens (brand)';
   if (/^public\/(sw|push-sw)\.js$/.test(f)) return 'Push notifications';
   if (f === 'public/deck/annual-ppt.js') return 'Annual report deck (PowerPoint)';

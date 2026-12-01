@@ -427,7 +427,7 @@ test('A LOST HANDSET STAYS IN HOPE CALLS AND SEES NO CUSTOMER: the boot says not
   assert.deepEqual(db._dump('followup_status').map(x => x.ref).sort(), ['R1', 'R2']);
   /* THE WHOLE DOOR, SWEPT: every name the call door answers to is asked by the lost handset, and no answer names a customer, a team or the
      person's new code. A handler added tomorrow is in this sweep the day it is registered. The ones that are open to anybody by design (the
-     brand, a team code, the customer's own page, the wall display, the notice board) take no handset and are not the handset's to be refused. */
+     brand, a team code, the customer's own page, the removed wall display's last answer, the notice board) take no handset and are not the handset's to be refused. */
   const PUBLIC = ['api_brand', 'api_teamCode', 'api_customerLookup', 'api_widget', 'api_announcement', 'api_callRegister'];
   assert.ok(CALL_FUNCTIONS.length >= 24);
   for (const fn of CALL_FUNCTIONS) {
@@ -515,50 +515,32 @@ test('A HANDSET ROW MADE LOST BY HAND (the role typed on the officer form) is th
 /** The call door through its real route, as a page reaches it (the route supplies the clock). */
 const callDoor = (db, fn, args, more) => run(callHandler, db, { method: 'POST', body: { fn, args, ...(more || {}) } });
 
-test('THE NAMES OF THE CALL DOOR THAT TAKE A CODE AND NOT A HANDSET: HOPE Live answers a lost phone\'s code with the outage words, never its marked name, and writes the ask down; a handset signed in with it is a lost handset and is told nothing; and no name of the door, asked with the code, says so', async () => {
+test('THE NAMES OF THE CALL DOOR THAT TAKE A CODE AND NOT A HANDSET: what is left of HOPE Live answers a lost phone\'s code what it answers everybody (no name, no team, no figure) and reads nothing; a handset signed in with the code is a lost handset and is told nothing; and no name of the door, asked with the code, says so', async () => {
   for (const how of ['the press', 'by hand']) {
     const db = how === 'the press' ? book() : await handMade();
     if (how === 'the press') {
-      // BEFORE: the code opens the wall display with its holder's name and teams.
-      const was = await callDoor(db, 'api_widget', ['OPM111']);
-      assert.equal(was.statusCode, 200, JSON.stringify(was.body).slice(0, 300)); assert.equal(was.body.ok, true);
-      assert.equal(was.body.who, 'ZED M'); assert.equal(was.body.scope, 'KONGOWE, MBAGALA');
       const r = await portal(db, 'ADM1', 'phoneLost', { code: 'OPM111', newCode: 'ZEDNEW7' });
       assert.equal(r.statusCode, 200, JSON.stringify(r.body));
       L.clearLostSeenMemo();
     }
-    /* HOPE LIVE (public/live.html prints `who` and `scope` as they come): the row's name carries the mark and its team IS the mark, so an `ok`
-       answer told the phone, in words, that it had been reported lost. It is the outage answer now, as at every other door. */
-    const live = await callDoor(db, 'api_widget', ['OPM111']);
-    assert.equal(live.statusCode, 503, how + ': never data and never a wrong code: ' + JSON.stringify(live.body).slice(0, 200));
-    assert.deepEqual(live.body, { ok: false, error: L.LOST_WALL_WORDS }, how + ': the outage words and nothing else');
-    assert.doesNotMatch(JSON.stringify(live.body), SECRET_WORDS, how);
-    // The ask is written down: when, that it was HOPE Live, and from which network address. One line for a burst; the wall stands either way.
-    const id = L.lostSeenId('OPM111');
-    const first = seenRow(db)[id];
-    assert.ok(first, how + ': written down'); assert.equal(first.fn, 'api_widget'); assert.equal(first.n, 1); assert.equal(first.recent.length, 1);
-    assert.equal(first.ip, IP, how + ': and from which network address'); assert.equal(first.recent[0].ip, IP); assert.equal(first.ua, UA);
-    assert.doesNotMatch(JSON.stringify(seenRow(db)), /OPM111/, 'never under the code itself');
-    const again = await callDoor(db, 'api_widget', ['OPM111']);
-    assert.equal(again.statusCode, 503); assert.equal(seenRow(db)[id].n, 1, 'a second ask in the same moment is not a second line');
-    // A CLOSED SYSTEM answers it as it answers everybody (the switch is asked before the code is looked up): no word of it there either.
-    await portal(db, 'ADM1', 'systemOpenSet', { open: false });
-    const shut = await callDoor(db, 'api_widget', ['OPM111']);
-    assert.deepEqual(shut.body, { ok: false, error: 'SYSTEM_CLOSED' }); assert.equal(shut.statusCode, 200);
-    await portal(db, 'ADM1', 'systemOpenSet', { open: true });
-    // EVERYBODY ELSE IS AS THEY WERE, and none of them reads or writes the lost phones' row.
+    /* HOPE LIVE IS GONE (handbook Part 185). Its door read the code's row itself and, for twenty-four minutes on 30 Nov, printed a lost phone's
+       marked name on the phone (Part 181, addendum 1). What is left of it reads nothing and answers every code alike, so it can tell a lost
+       phone nothing: no name, no team, no mark; and not the outage words either, because it is the same last answer every wall gets. The ask
+       is NOT written down any more (nothing looks the code up): said in Part 185. */
+    const before = JSON.stringify(seenRow(db));
     const s = spyDb(db);
-    const gmo = await callDoor(s.db, 'api_widget', ['GMO111']);
-    assert.equal(gmo.body.ok, true, JSON.stringify(gmo.body).slice(0, 200)); assert.equal(gmo.body.who, 'A GMO'); assert.equal(gmo.body.scope, 'KONGOWE');
-    const team = await callDoor(s.db, 'api_widget', ['KON123']);
-    assert.equal(team.body.ok, true); assert.equal(team.body.who, 'KONGOWE');
-    assert.deepEqual((await callDoor(s.db, 'api_widget', ['NOPE'])).body, { ok: false, error: 'BAD_CODE' });
-    assert.deepEqual((await callDoor(s.db, 'api_widget', [''])).body, { ok: false, error: 'NO_CODE' });
-    if (how === 'the press') {
-      const mine = await callDoor(s.db, 'api_widget', ['ZEDNEW7']);
-      assert.equal(mine.body.ok, true); assert.equal(mine.body.who, 'ZED M'); assert.equal(mine.body.scope, 'KONGOWE, MBAGALA', 'the person\'s new code opens it as the old one did');
-    }
-    assert.equal(s.lostTouches(), 0, how + ': nobody else touches the row');
+    const live = await callDoor(s.db, 'api_widget', ['OPM111']);
+    const other = await callDoor(s.db, 'api_widget', ['GMO111']);
+    const none = await callDoor(s.db, 'api_widget', ['NOPE']);
+    assert.equal(live.statusCode, 200, how); assert.equal(live.body.gone, true); assert.equal(live.body.who, '');
+    assert.deepEqual(live.body, other.body, how + ': a lost code is answered exactly what an ordinary code is');
+    assert.deepEqual(live.body, none.body, how + ': and what a code nobody has is: the door is no way to tell the three apart');
+    assert.doesNotMatch(JSON.stringify(live.body), SECRET_WORDS, how);
+    assert.doesNotMatch(JSON.stringify(live.body), /ZED M|A GMO|KONGOWE|MBAGALA|OPM111|ZEDNEW7/, how + ': nor a name, a team or a code');
+    for (const k of ['col', 'kesho', 'weekCol', 'sales', 'expdf', 'recovery']) assert.equal(k in live.body, false, how + ': no figure (' + k + ')');
+    assert.equal(s.trips(), 0, how + ': the removed door reads and writes nothing');
+    assert.equal(s.lostTouches(), 0, how + ': the lost phones\' row among it');
+    assert.equal(JSON.stringify(seenRow(db)), before, how + ': and no line is written for the ask');
     /* THE SIGN-IN. A handset signed in with a lost phone's code is a lost handset from that moment: it is registered (so it is heard), its row is
        marked for the admin's lists, and what it is answered, here and at its boot, names no team and carries no mark. */
     const NEWDEV = 'a2222222222222222';
@@ -580,7 +562,7 @@ test('THE NAMES OF THE CALL DOOR THAT TAKE A CODE AND NOT A HANDSET: HOPE Live a
     const plain = await callDoor(db, 'api_brand', []);
     const switched = await callDoor(db, 'api_brand', [], { workspace: 'hopeloan', code: 'OPM111' });
     assert.equal(switched.statusCode, 200); assert.deepEqual(switched.body, plain.body);
-    /* THE WHOLE DOOR, ASKED WITH THE CODE: every name the call door answers to, with the lost code where a handset id goes, where a code goes at
+    /* THE WHOLE DOOR, ASKED WITH THE CODE: every name the call door answers to, with the lost code where a handset id goes, where a code went at
        HOPE Live and where it goes at the sign-in. Whatever each answers, it never carries the mark, a customer, or the person's new code. (The
        sweep by HANDSET is in the test above; it passed the handset id to the names that take a code, which answered "no such code": that read
        as "gets nothing" and is how HOPE Live was missed.) */

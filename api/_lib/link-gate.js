@@ -5,7 +5,7 @@
        must access system even officers the problem is accessing from where."
       "I want to choose roles that cant access the sytem nor app through link - so detect that at login"            -- the owner, 30 Nov 2026
 
-    WHAT IT IS. The admin picks ROLES in Settings. A person whose role is picked cannot open the system (the portal, HOPE Live) or HOPE Calls THROUGH
+    WHAT IT IS. The admin picks ROLES in Settings. A person whose role is picked cannot open the system (the portal) or HOPE Calls THROUGH
     THE WEB LINK, in a browser: at login they are told, in words, that their role uses the installed HOPE Calls app. Inside the app the same person,
     with the same code, is let in exactly as before. Nobody is shut out of the system by this: it is only about WHERE they come in from. An officer
     who works in a browser is an officer whose calls are not recorded (a browser cannot read a phone's call log), which is why the field roles
@@ -40,7 +40,7 @@
 
     COST (CLAUDE.md section 1). Nothing on /api/upload: api/upload.js keeps calling gatedUser, which does not ask this. On /api/call: no read on
     any request; boot's ONE settings query carries one more key, registration reads the row only when the request does not look like the app
-    (an installed app registering pays nothing), and HOPE Live's door reads it through the half-minute memo. On the portal's doors: one small
+    (an installed app registering pays nothing). On the portal's doors: one small
     read every half minute for each server process. */
 
 import { isAdminUser } from './system-gate.js';

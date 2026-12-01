@@ -34,7 +34,11 @@
     },
     {
       "source": "/live",
-      "destination": "/live.html"
+      "destination": "/home.html"
+    },
+    {
+      "source": "/live.html",
+      "destination": "/home.html"
     },
     {
       "source": "/api/lock-version",
@@ -98,19 +102,6 @@
         {
           "key": "Cache-Control",
           "value": "no-cache, must-revalidate"
-        }
-      ]
-    },
-    {
-      "source": "/live.webmanifest",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "no-cache, must-revalidate"
-        },
-        {
-          "key": "Content-Type",
-          "value": "application/manifest+json"
         }
       ]
     }

@@ -387,7 +387,7 @@ test('an upload unmarks its day before anything else, so a re-upload can never b
     'no build function, and it says so quietly instead of throwing');
 });
 
-test('the phone performance strip and HOPE Live agree, both ways', async () => {
+test('the phone performance strip agrees, both ways', async () => {
   /* Six percentages on two hundred handsets, refreshed on every sync. It is the same book
      behind them as the dashboard's, so it has to answer the same either way -- and the strip
      is where an all-teams admin was quietly downloading the whole book to work out Kesho. */
@@ -397,7 +397,7 @@ test('the phone performance strip and HOPE Live agree, both ways', async () => {
     t.teams = t.teams.map(x => (x.team === 'KONGOWE' ? { ...x, team_code: 'KONGOWE1' } : x));
     return t;
   };
-  for (const [fn, args] of [['api_widget', ['KONGOWE1']], ['api_callBoot', ['DEV1']]]) {
+  for (const [fn, args] of [['api_callDailySummary', ['DEV1']], ['api_callBoot', ['DEV1']]]) {
     _clearSummaryCache();
     const a = await callApi(fakeDb(withUser(book()), { rpc: SNAPSHOT_TOTALS_RPC }), fn, args, FRIDAY);
     _clearSummaryCache();
@@ -407,7 +407,7 @@ test('the phone performance strip and HOPE Live agree, both ways', async () => {
 });
 
 test('the dashboard itself agrees, on every day of the week', async () => {
-  /* buildDashboard is what the portal, the phone strip and HOPE Live all read, so the seven
+  /* buildDashboard is what the portal and the phone strip both read, so the seven
      days are worth walking one at a time: the recovery denominator changes basis on Monday, on
      Tuesday-to-Friday and again at the weekend, and each basis reads a different snapshot. */
   for (let d = 0; d < 7; d++) {
