@@ -49,9 +49,12 @@ export const PHONE_TABS = new Set(['calls', 'followup', 'promises', 'defexp', 'e
 
 /** The marks that sit on a letter (the accent of "cafe" written with a mark): built from escapes, because the file tool turns an escape typed in a regex into the invisible character itself. */
 const MARKS = new RegExp('[\\u0300-\\u036f]', 'g');
-/** The words of a question: lowercase, accents taken off, letters and digits only. */
+/** A "+" that stands alone is how people type the red mark of Extra followup ("alama ya +", "what is the + beside the name"): the letters-and-digits rule below would drop it, and with it the one thing
+    the question is about, so it is read as the word "plus" (handbook Part 187). A "+" joined to a word ("2dc+", "c++") is left as it always was. */
+const LONE_PLUS = /(^|[\s(])\+(?=[\s)?!.,;:]|$)/g;
+/** The words of a question: lowercase, accents taken off, letters and digits only (a lone "+" is the word "plus"). */
 export function wordsOf(q) {
-  return String(q == null ? '' : q).toLowerCase().normalize('NFD').replace(MARKS, '').match(/[a-z0-9]+/g) || [];
+  return String(q == null ? '' : q).replace(LONE_PLUS, '$1 plus ').toLowerCase().normalize('NFD').replace(MARKS, '').match(/[a-z0-9]+/g) || [];
 }
 
 /** Does the question touch this key? A key of three letters or fewer is a whole word (def, exp, par, leo); a longer key is a stem and touches any word that
@@ -111,7 +114,9 @@ export function keyScore(tokens, keys, fuzzy = false) {
     less than half, so it cannot bring a card alone. They stay keys: "Leo list" or "orodha ya Kesho" still finds the phone's lists, with the second word. */
 export const COMMON_WORDS = new Set(['leo', 'jana', 'kesho', 'wiki', 'mwezi', 'siku', 'saa', 'week', 'month', 'today', 'tomorrow', 'yesterday', 'daily', 'monday', 'tuesday', 'wednesday',
   'thursday', 'friday', 'saturday', 'sunday', 'jumatatu', 'jumanne', 'jumatano', 'alhamisi', 'ijumaa', 'jumamosi', 'jumapili', 'bora', 'habari', 'orodha', 'list', 'namba', 'number',
-  'nyingine', 'mteja', 'wateja', 'customer', 'customers', 'kiasi', 'amount', 'mwaka', 'year', 'time', 'muda', 'tarehe', 'date', 'report', 'ripoti', 'status', 'hali', 'check', 'angalia']);
+  'nyingine', 'mteja', 'wateja', 'customer', 'customers', 'kiasi', 'amount', 'mwaka', 'year', 'time', 'muda', 'tarehe', 'date', 'report', 'ripoti', 'status', 'hali', 'check', 'angalia',
+  // "alama" (a mark, a sign) was the one key that brought the "Amepigiwa leo" card to every question about ANY mark beside a customer: the d, the red + (handbook Part 187). It needs a second word now.
+  'alama']);
 const COMMON_FACTOR = 0.45;
 /** A card is sent only if its keys weigh at least this much (in the units of keyWeight: 1 is a key that no other card has). One key that only this card has
     is enough; a key shared by several cards needs a second. */

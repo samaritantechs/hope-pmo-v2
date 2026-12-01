@@ -129,7 +129,13 @@ test('THE INSTRUCTIONS TO THE MODEL carry every one of the owner\'s rules, and n
   assert.ok(p.includes(GLOSSARY), 'the glossary is in the cached front');
   // 8,000 until Part 174 (29 Nov): the owner asked the helper to do loan work (a reminder SMS, how to approach a customer), to say who a person's leaders are and to say that figures follow the uploaded files:
   // about 2,300 characters of prompt and glossary, in the front that the provider caches (read at a tenth of the price). 10,500 is the ceiling now: a tenth again would be cut elsewhere first.
-  assert.ok(p.length < 10500, 'the front of every request stays small: ' + p.length);
+  // 10,500 until Part 187 (1 Dec): the owner asked the helper to know the two marks beside a customer's name and HOPE's loan sizes (a question about a Max loan had been refused as "not about HOPE"), and to say what the
+  // record holds when it disagrees with the person who asks: about 900 characters more, in the same cached front. 11,400 is the ceiling now.
+  assert.ok(p.length < 11400, 'the front of every request stays small: ' + p.length);
+  assert.match(p, /Loan products by size: Max loan TZS 1,000,000 to 10,000,000; Medium loan TZS 500,000 to 1,000,000; Small loan TZS 200,000 to 500,000\. A question about Max, Medium or Small loans is about HOPE's own loans: answer it\./, 'the loan sizes are known to the model, and a question about them is not refused');
+  assert.match(p, /a small red circle with a d = a demand notice was issued for that REF \(it is not D\.C or D\.S\); a small red \+ in a circle = Extra followup/, 'the two marks are known to the model');
+  assert.match(p, /Say nothing more about why a customer is in Extra followup\./, 'and nothing is guessed about why');
+  assert.match(p, /A CLASH line means the person is signed in as a leader of a team whose record on Teams & Staff names somebody else\. Say in one sentence what the record holds[^.]*\. Do not ask anything and do not say who changes it: the system adds that\./);
   assert.ok(!/\d{7,}/.test(p), 'no long number: no loan, phone or amount of the company');
   assert.ok(!/KONGOWE|MBAGALA|JUMA/.test(p), 'no team and no person');
 });

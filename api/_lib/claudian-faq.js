@@ -32,6 +32,7 @@
    ===================================================================================== */
 
 import { FAQ_KEYS } from './claudian-faq-keys.js';
+import { loanSizesPhrase } from './claudian-knowledge.js';
 
 /* =====================================================================================
    WHAT A PERSON IS TOLD, ALWAYS, WHEN A CALL DID NOT TICK THE CUSTOMER (handbook Part 165).
@@ -85,6 +86,18 @@ const ENTRIES = [
   { id: 'code-contacts', any: true,
     sw: { q: 'Naipataje msimbo wa timu au wa kiongozi?', a: 'Msimbo wa kuingia wa timu au wa kiongozi haitolewi hapa. Muulize {contactsSw}.' },
     en: { q: 'Where do I get a team or leader code?', a: 'A team\'s or a leader\'s access code is not given here. Ask {contactsEn}.' } },
+
+  /* WHAT WE BUILD, AND THE OWNER'S OWN WORDS FOR IT (the owner, 1 Dec 2026, handbook Part 187): five staff asked the helper about the two marks beside a customer's name and about the loan sizes, and it answered about
+     "Amepigiwa leo", refused, or guessed. A change that staff will see teaches the helper in the same commit. The words are mine and the owner's to correct; the facts are the system's (Parts 173, 179, 184). */
+  { id: 'mark-d', any: true,
+    sw: { q: 'Alama ya d kwenye wateja inamaanisha nini?', a: 'Duara dogo jekundu lenye herufi d kando ya jina au REF ya mteja linaonyesha kwamba REF hiyo ina notisi ya madai (demand notice) iliyotolewa, ya tarehe yoyote, imelipwa au la. Si D.C wala D.S (marejesho yaliyokosekana au yaliyolipwa), si hali ya mteja na si malipo: linasema tu kwamba notisi ipo.' },
+    en: { q: 'What does the d mark beside a customer mean?', a: 'A small red circle with a d beside a customer\'s name or REF means a demand notice has been issued for that REF, of any date and whether or not it is cleared. It is not D.C or D.S (installments missed or paid), not a status and not a payment: it only says a notice exists.' } },
+  { id: 'mark-plus', any: true,
+    sw: { q: 'Alama ya + nyekundu kwenye duara inamaanisha nini?', a: 'Duara dogo jekundu lenye + ndani, kando ya jina la mteja (mara nyingi baada ya d), linaonyesha mteja wa Ufuatiliaji wa ziada (Extra followup): mteja wa zamani, au mwenye orodha ya ufuatiliaji wa ziada. Iko kwenye kadi ya mteja: weka alama kwenye kifo, ulemavu wa kudumu, notisi ya madai, broker, kesi mahakamani, kufilisika au hajulikani alipo, andika maoni na viambatisho, hifadhi. Endelea kumfuatilia kama kawaida.' },
+    en: { q: 'What does the small red + in a circle mean?', a: 'A small red + in a circle beside a customer\'s name (often after the d) marks Extra followup: an old customer, or one who already has an Extra followup checklist. It is on the customer\'s card: tick death, permanent disability, demand notice, debt collector, court case, bankruptcy or disappeared, add a comment and papers, and save. Follow the customer up as usual.' } },
+  { id: 'loan-sizes', any: true,
+    sw: { q: 'Mikopo ya Max, Medium na Small ni kiasi gani?', a: 'Mikopo ya HOPE kwa ukubwa: ' + loanSizesPhrase({ max: 'Max loan', medium: 'Medium loan', small: 'Small loan', to: 'hadi' }) + '.' },
+    en: { q: 'What are the Max, Medium and Small loans?', a: 'HOPE\'s loans by size: ' + loanSizesPhrase() + '.' } },
 
   // ---- the phone app ----
   { id: 'call-not-ticked', call: 'any',

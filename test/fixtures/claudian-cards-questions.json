@@ -1,5 +1,5 @@
 {
- "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 864 questions (12 for each card) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one).",
+ "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one).",
  "suite": [
   {
    "group": "officers",
@@ -3011,6 +3011,34 @@
    "Will cleaning remove comments that staff typed by hand?",
    "nataka ku-erase ripoti za mwaka jana zote naanzia wapi",
    "Check first inaonyesha count tu au inafuta pia?"
+  ],
+  "defaulters-notice-d-mark": [
+   "Hii alama ya d inamaana gani kwa baadhi ya wateja",
+   "Nini maana ya alama D kwenye baaadhi ya wateja",
+   "duara jekundu lenye herufi d kando ya jina la mteja ni la nini",
+   "what does the red d beside some customers mean",
+   "why do some customers have a d next to their name",
+   "d ndani ya duara inamaanisha mteja ametumiwa notisi?",
+   "alama ya d kwenye REF ya mteja inaonyesha nini",
+   "is the d mark the same thing as D.C",
+   "mteja mwenye d bado anadaiwa au amelipa",
+   "herufi d nyekundu kwenye orodha ya Def ni ya nini",
+   "what is the little circle with a d on the Exp.Def list",
+   "d ya notisi ya madai inaonekana kwa wateja gani"
+  ],
+  "defaulters-extra-followup-mark": [
+   "Kuna alama nyekundu imeongozeka in d pemben ni ya nini",
+   "alama ya + kwenye duara jekundu inamaanisha nini",
+   "what is the red plus beside the customer's name",
+   "what does extra followup mean on a customer",
+   "ufuatiliaji wa ziada ni nini na ninaujazaje",
+   "mteja ana msalaba mwekundu kando ya jina, kwa nini",
+   "where do I tick death or court case for a customer",
+   "alama mbili kwenye jina la mteja, d na nyingine nyekundu, ni nini",
+   "customer has a second red mark next to the d, what does it mean",
+   "kuna checklist kwenye kadi ya mteja wa zamani, naijazaje",
+   "mteja amefilisika naweka wapi kwenye kadi yake",
+   "what are the boxes on the extra followup checklist"
   ]
  }
 }

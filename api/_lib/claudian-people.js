@@ -19,6 +19,7 @@
    in the repository. The helper states no code, ever (the prompt says so and the line carries no code).
    ===================================================================================== */
 import { leaderCell } from './zone.js';
+import { looseSame } from './holders.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 
@@ -41,6 +42,12 @@ const PEOPLE_RE = new RegExp([
   '\\b(?:hierarch(?:y|ies)|chain\\s+of\\s+command|in\\s+charge|reports?\\s+to|reporting\\s+line|team\\s+leaders?|zone\\s+leaders?|leaders?\\s+of|names?\\s+of\\s+(?:the\\s+)?(?:gmo|opm|manager|leader)s?)\\b',
   '\\bnani\\s+(?:ni|yuko|anaongoza|anasimamia|ndiye|msimamizi|kiongozi|meneja|bosi|gmo|opm)\\b', '\\bni\\s+nani\\b', '\\banaitwa\\s+nani\\b', '\\bnani\\s+wangu\\b',
   '\\b(?:kiongozi|viongozi|bosi|mabosi|msimamizi|wasimamizi|mkuu\\s+wangu|wakuu|uongozi|naripoti|ninaripoti|ninaongozwa|anaongoza|wanaongoza|(?:gmo|opm|meneja|manager)\\s+wangu|jina\\s+la\\s+(?:gmo|opm|meneja|manager|kiongozi))\\b',
+  // asking to change, set, correct or remove a leader's name, or naming the one who left, is a question about the RECORD of who leads (handbook Part 187): the answer has to state what Teams &
+  // Staff holds, and when it names somebody else than the person asking, the system asks whether it is out of date (claudian.js clashNote). The owner's own chat was one such question.
+  '\\b(?:chang(?:e|es|ed|ing)|updat(?:e|es|ed|ing)|replac(?:e|es|ed|ing)|remov(?:e|es|ed|ing)|correct(?:s|ed|ing)?|edit(?:s|ed|ing)?|set|put)\\b[^.?!]{0,40}\\b(?:gmo|opm|managers?|leaders?)\\b',
+  '\\b(?:previous|former|old|outgoing)\\s+(?:gmo|opm|manager|leader)\\b',
+  '\\b(?:badili(?:sha|ka)?|kubadili(?:sha)?|kubadiri|weka|kuweka|ondoa|kuondoa|rekebisha|kurekebisha|sahihisha|futa)\\b[^.?!]{0,40}\\b(?:gmo|opm|meneja|manager|kiongozi|viongozi)\\b',
+  '\\b(?:gmo|opm|meneja|manager|kiongozi)\\s+(?:aliyepita|aliepita|wa\\s+zamani)\\b',
 ].join('|'), 'i');
 const CODE_RE = /\b(?:access\s*codes?|team\s*codes?|leader\s*codes?|passcodes?|passwords?|codes?|log\s*in|login|sign\s*in|kodi|msimbo|misimbo|nenosiri|namba\s+ya\s+siri|kuingia)\b/i;
 
@@ -70,7 +77,7 @@ export function leadersOf(subject, teamRows, q) {
   }
   const asked = new Set(String(q == null ? '' : q).toUpperCase().match(/[A-Z]{3,}/g) || []);
   const me = subject && subject.name ? K(subject.name) : '';
-  for (const e of people) { e.asked = K(e.name).split(/\s+/).some(w => w.length >= 3 && asked.has(w)); e.me = !!me && K(e.name) === me; }
+  for (const e of people) { e.asked = K(e.name).split(/\s+/).some(w => w.length >= 3 && asked.has(w)); e.me = !!me && looseSame(e.name, me); }
   people.sort((a, b) => (b.asked - a.asked) || (ORDER.indexOf(a.col) - ORDER.indexOf(b.col)) || (b.teams.length - a.teams.length) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const shown = people.slice(0, LEADERS_MAX);
   return {
@@ -78,6 +85,39 @@ export function leadersOf(subject, teamRows, q) {
     more: Math.max(0, people.length - shown.length),
     teams: rows.length,
   };
+}
+
+/** THE THREE LEADER ROLES A PERSON CAN BE SIGNED IN AS, and the column of Teams & Staff each stands in (the names portal-core.js `roleColumnOf` gives them: GMO, MANAGER, OPM and the two aliases it
+    knows for them). A role that is not exactly one of these has no clash read for it: "AREA MANAGER" is not the Manager column, and a person who has no column is nobody the sheet could contradict. */
+const OWN_COL = { GMO: 'gmo', OPM: 'opm', 'OPERATIONS MANAGER': 'opm', MANAGER: 'manager', 'BRANCH MANAGER': 'manager' };
+/** How many teams and how many other names a clash line carries: the line says what is different, not the whole sheet. */
+export const CLASH_TEAMS = 3, CLASH_NAMES = 2;
+
+/** WHEN THE RECORD AND THE PERSON DISAGREE (the owner, 1 Dec 2026, handbook Part 187): a manager, signed in on his team, asked to change the name of "the previous manager" and was answered that the
+    manager of his team is somebody else: the record was stated as if it were the truth about the person asking. "I expected you ask him if [his own name] is wrong." So when the person is signed in as a
+    GMO, a manager or an OPM for teams whose Teams & Staff column for that role names somebody else (the same person is a name that is equal, or whose words are all in the other: looseSame, the leaders
+    sync's own test), the helper is given the fact (CTX.clash) and says what the record holds; the system then adds, after the answer, the question and whom to ask (claudian.js clashNote).
+    Only the person's OWN teams are looked at, only the three roles above, and only a name that differs: a team whose column is empty is "no leader named" (the LEADERS line already says so) and is
+    not a clash. Names and teams only, from the rows the helper has read already: no read, nothing about a phone, a staff ID or a code. Returns null when there is nothing to say. */
+export function clashOf(subject, teamRows) {
+  const col = subject ? OWN_COL[K(subject.role).replace(/\s+/g, ' ')] : null;
+  const me = subject && subject.name ? squeeze(subject.name) : '';
+  if (!col || !me || !Array.isArray(subject.teams) || !subject.teams.length) return null;
+  const mine = new Set(subject.teams.map(K));
+  const byName = new Map();
+  for (const t of Array.isArray(teamRows) ? teamRows : []) {
+    if (!t || !mine.has(K(t.team))) continue;
+    const name = squeeze(leaderCell(t[col]));
+    if (!name || looseSame(name, me)) continue;
+    const key = K(name);
+    if (!byName.has(key)) byName.set(key, { name, teams: [] });
+    byName.get(key).teams.push(squeeze(t.team));
+  }
+  if (!byName.size) return null;
+  const all = [...byName.values()].sort((a, b) => (b.teams.length - a.teams.length) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const held = all.slice(0, CLASH_NAMES).map(h => ({ name: h.name, teams: h.teams.slice(0, CLASH_TEAMS) }));
+  const teams = [...new Set(all.slice(0, CLASH_NAMES).flatMap(h => h.teams))].slice(0, CLASH_TEAMS);
+  return { col, label: ROLE_LABEL[col], teams, held, more: Math.max(0, all.length - held.length) };
 }
 
 /** A contact's name as typed in Settings, made safe to hand on: letters, spaces, a dot, an apostrophe and a hyphen only (a first name; no digit, so no number can ride in it), forty characters at most. */

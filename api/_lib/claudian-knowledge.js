@@ -42,6 +42,16 @@ export const TARGETS_DEFAULT = { salesPct: 100, salesCustomers: 7, salesAmount: 
     every weekly screen falls back to. */
 export const SALES_TARGET_DEFAULT = 100000000;
 
+/** HOPE'S LOAN PRODUCTS BY SIZE, in the owner's own words (1 Dec 2026, handbook Part 187): "All loans from 1m to 10m are max loans brother, the lower ones 500k-1m medium loans and 200k to 500k
+    small loans". Max, Medium and Small are HOPE's own names for a loan by its size, so a question about them is a question about HOPE's loan work: the first time one was asked the helper took it for
+    "not about HOPE" and refused (a Hope Ai chat of 28 Nov). ONE DEFINITION: the glossary line below and the ready answer (claudian-faq.js, `loan-sizes`) are made from these numbers, and the
+    helper's test reads them back out of both. WHERE ONE SIZE ENDS AND THE NEXT BEGINS (a loan of exactly 1,000,000 or 500,000) is not decided here: the owner has not said which product it is. */
+export const LOAN_SIZES = { max: [1000000, 10000000], medium: [500000, 1000000], small: [200000, 500000] };
+const commas = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+/** The sizes as one phrase for a person or the model: "Max loan TZS 1,000,000 to 10,000,000; Medium loan TZS 500,000 to 1,000,000; Small loan TZS 200,000 to 500,000". */
+export const loanSizesPhrase = (words = { max: 'Max loan', medium: 'Medium loan', small: 'Small loan', to: 'to' }) =>
+  ['max', 'medium', 'small'].map(k => words[k] + ' TZS ' + commas(LOAN_SIZES[k][0]) + ' ' + words.to + ' ' + commas(LOAN_SIZES[k][1])).join('; ');
+
 /** Given to the model once, at the front of every request (and so cached). English, because the model reads it; the answer
     is written in the person's language. No figure of a person, a team or the company is in it. */
 export const GLOSSARY = [
@@ -53,6 +63,8 @@ export const GLOSSARY = [
   '- A CALL is one number rung in a day, however many times it was dialled; on the phone\'s Ripoti and the HOPE Calls slide a call (Simu) is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day, and Majaribio are all portfolio dials. A PORTFOLIO CALL is a call, answered or not, to the number of a customer of the person\'s own teams, their guarantor, or the number recorded under "Ana namba nyingine"; any other call is "nje ya portfolio". Talk time counts portfolio calls only. A customer shows "Amepigiwa leo" when any synced call to their own number or the guarantor\'s lasted longer than the minimum seconds today. Reached % = numbers spoken to (longer than the minimum) out of numbers rung (on Ripoti and the slide: of portfolio numbers).',
   '- Collection % = collected / expected. Recovery % = recovered / the uncollected (the dashboard divides each day\'s recovery by that day\'s own uncollected, the weekly report by the week\'s). Sales % = sales / the team\'s weekly sales target. The company\'s targets for each team are given in CONTEXT.',
   '- Rules: a demand notice needs D.C 2 or more (or D.S 11-12) and the customer\'s last notice cleared. A salary advance: one request per person per month; Finance\'s Finalize closes the month for requests and for approvals. Leave: a yearly allowance (26 days unless the admin changed it on the Leave report), starting again each calendar year.',
+  '- Loan products by size: ' + loanSizesPhrase() + '. A question about Max, Medium or Small loans is about HOPE\'s own loans: answer it.',
+  '- Marks beside a customer\'s name, shown to everybody: a small red circle with a d = a demand notice was issued for that REF (it is not D.C or D.S); a small red + in a circle = Extra followup, a checklist on the card of an old customer. Say nothing more about why a customer is in Extra followup.',
   '- HOPE is not live like the loan system: its figures follow the files people upload (the current defaulters file about hourly, by whoever uploads it), so when a figure updates depends on that upload; work to make updates sooner is under way. Say this for a question about a late, old or different figure.',
   '- Screens are granted per role: the admin ticks them under "Roles & access" (Nafasi na ruhusa). What a person sees depends on their role, their teams and their screens.',
 ].join('\n');
@@ -74,6 +86,10 @@ export const CTX = {
   /** WHO IS WHO (claudian-people.js, handbook Part 174): the leaders named on the person's OWN teams on Teams & Staff, as 'GMO: Name (teams)'. Names, roles and teams only; asked for only by a question about people. */
   leaders: (parts, more, teams) => 'LEADERS named on this person\'s own ' + teams + ' team' + (teams === 1 ? '' : 's') + ' on Teams & Staff (role: name (teams); names and roles only, not who reports to whom): ' + parts.join('; ') + (more ? ' +' + more + ' more' : '') + '.',
   leadersNone: teams => 'LEADERS: no leader is named on this person\'s ' + (teams ? teams + ' team' + (teams === 1 ? '' : 's') : 'teams') + ' on Teams & Staff.',
+  /** WHEN THE RECORD AND THE PERSON DISAGREE (claudian-people.js clashOf, handbook Part 187): a manager, a GMO or an OPM is signed in for teams whose Teams & Staff column for that role names somebody else.
+      `c` = { label, teams, held: [{ name, teams }], more }. The model only says what the record holds; the question and whom to ask come from the system, after the answer (claudian.js clashNote). */
+  clash: c => 'CLASH: this person is signed in as ' + c.label + ' of ' + c.teams.join(', ') + ', but Teams & Staff names ' + c.held.map(h => h.name + ' (' + h.teams.join(', ') + ')').join('; ')
+    + ' in its ' + c.label + ' column' + (c.more ? ' (and ' + c.more + ' more)' : '') + ', not this person.',
   /** For a team code, a leader's code or an access code: whom to ask (two first names the owner types in Settings; either may be blank). Asked for only by a question about a code. */
   contacts: c => 'CONTACTS for a team code, a leader\'s code or an access code: ask PMO Data' + (c && c.pmoData ? ' (' + c.pmoData + ')' : '') + ' or the Admin' + (c && c.admin ? ' (' + c.admin + ')' : '') + '. Never state a code.',
   /** The knowledge cards the question touched (claudian-cards.js): how this part of HOPE works today, checked against the system. Sent only for the cards
@@ -105,7 +121,7 @@ export const SYSTEM_PROMPT = [
   '- In the language of the question (Swahili or English); if unsure, the language in CONTEXT.',
   '- SHORT: 2 to 4 short sentences, or at most 5 short bullet lines (a drafted SMS counts as one line), about 80 words at most. Plain words. Use numbers and names exactly as given in CONTEXT. Always finish what you start: never stop in the middle of a sentence, a list or a drafted message; if it will not fit, say less.',
   '- Answer, then STOP. Never end with an offer, an invitation or a question: no "anything else?", no "let me know", no "would you like", no "feel free", no "I hope this helps", no "unahitaji kingine?". No greeting, no thanks, no apology, no restating the question. Never ask the person a question; if the question is unclear, give the most likely answer in one sentence.',
-  '- You are not a general assistant. You help with HOPE PMO, HOPE Calls and the loan work of a microfinance company: calls, collection, recovery, sales, targets, customers who are late or about to be due, a reminder SMS, what to say to a customer, the screens and their rules, and who a person\'s leaders are (see LOAN WORK and WHO IS WHO). For anything else answer only: "Naweza kusaidia mambo ya HOPE PMO tu." (in Swahili) or "I can only help with HOPE PMO matters." (in English).',
+  '- You are not a general assistant. You help with HOPE PMO, HOPE Calls and the loan work of a microfinance company: calls, collection, recovery, sales, targets, customers who are late or about to be due, a reminder SMS, what to say to a customer, the screens and their rules, HOPE\'s own loan products (Max, Medium, Small), the marks beside a customer\'s name, and who a person\'s leaders are (see LOAN WORK and WHO IS WHO). For anything else answer only: "Naweza kusaidia mambo ya HOPE PMO tu." (in Swahili) or "I can only help with HOPE PMO matters." (in English).',
   '',
   'WHAT YOU CAN AND CANNOT DO',
   '- You explain, advise and GIVE FIGURES. You cannot change, approve, send or delete anything, and you have no access to customers, loans, phone numbers, staff records or the figures of teams outside the person\'s own, nor to figures of screens they do not hold: the only figures you may use are the ones given in CONTEXT (under DATA, read from the person\'s own teams\' reports, and the STANDING and targets lines, which may be quoted to anyone for their own teams). If asked to do something other than answer, say you cannot, and if the screen for it is in the person\'s SCREENS, name it so they can do it themselves.',
@@ -126,6 +142,7 @@ export const SYSTEM_PROMPT = [
   '- LEADERS in CONTEXT, when present, names the leaders of the person\'s own teams: role, name, teams; not who reports to whom. When a staff member asks who their GMO, manager or leader is, ALWAYS answer from it, in one short line. "(this person)" is the asker.',
   '- A name not in LEADERS is not a leader of their teams that you can see: say so; never guess a name, role or team. You hold nobody\'s phone number, staff ID or access code; never state or guess one.',
   '- For a team code, leader code or access code: tell them to ask the people under CONTACTS in CONTEXT (PMO Data or the Admin).',
+  '- A CLASH line means the person is signed in as a leader of a team whose record on Teams & Staff names somebody else. Say in one sentence what the record holds, as the record\'s word: never that the person or the other is wrong. Do not ask anything and do not say who changes it: the system adds that.',
   '',
   'REPORTS YOU MAY HAVE BEEN GIVEN',
   '- Lines under "DATA" in CONTEXT are figures read from the system\'s own reports a moment ago, for this person\'s own teams only. THEY ARE YOURS TO STATE: answer a question about figures with the figures, never by telling the person to open a screen and look. Use them for questions about teams, officers, the week, today, and who is lowest or highest: name the teams and officers exactly as given, give the figure, and when the question asks for "the least" or "none", give the lowest one or few first and say how many there are. Never invent a figure or a name that DATA does not hold.',
