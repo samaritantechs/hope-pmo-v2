@@ -62,7 +62,7 @@ import { ROLE_COLS, assignFor, assignStrategy } from './assign.js';
 import { expdfMine, expdfReport, expdfLeader, expdfPeriod, dayStage } from './expdf.js';
 /* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, shared with the phone -- see notice-marks.js and NOTICE_MARKED below. */
 import { noticeRefsAsk, noticeSetWithin, markedCopy, NOTICE_PORTAL_WAIT_MS } from './notice-marks.js';
-/* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, drawn as a red cross since Part 184; the flag is still x18): the same screens, the same door, one more cached set -- see extra-marks.js and EXTRA_MARKED below. */
+/* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, a red + in a circle since Part 184 and its addendum 1; the flag is still x18): the same screens, the same door, one more cached set -- see extra-marks.js and EXTRA_MARKED below. */
 import { extraRefsAsk, extraSetWithin, extraMarkedCopy, EXTRA_PORTAL_WAIT_MS } from './extra-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
@@ -12271,7 +12271,7 @@ const NOTICE_MARKED = {
   writeoffList:       (o, m) => ({ ...o, rows: m(o.rows) }),
   expdfLeader:        (o, m) => ({ ...o, rows: m(o.rows), ...(Array.isArray(o.dayTabs) ? { dayTabs: o.dayTabs.map(x => (x && Array.isArray(x.rows) ? { ...x, rows: m(x.rows) } : x)) } : {}) }),
 };
-/* THE EXTRA-FOLLOWUP MARK (a circled 18 when it was ordered; drawn as a red cross since Part 184) -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
+/* THE EXTRA-FOLLOWUP MARK (a circled 18 when it was ordered; a red + in a circle since Part 184 and its addendum 1) -- "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
    (the owner, 30 Nov 2026; handbook Part 179). It is drawn on the SAME screens as the d, by the same step at the same door (a customer may wear both), except the Write-off tab's own list:
    every row of that list is an Extra followup customer, so the mark would say nothing there (the audit's tab says instead whether the mark can be drawn yet, `extraMark`). It is for
    EVERYBODY, staff included: the words are "Ufuatiliaji wa ziada / Extra followup" and say nothing of why (a test holds that no screen's answer carries a staff-unsafe word beside it).

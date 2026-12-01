@@ -1,5 +1,7 @@
-/* THE EXTRA-FOLLOWUP MARK, SEEN -- a red cross with four equal arms since Part 184 ("change the icon to a + red cross that's equal in all 4 dimensions same size", the owner, 30 Nov 2026);
-   it was a circled 18 (Part 179), and the row's flag and this file keep that name (x18). Where a point below says "the 18" or "circle" of this mark, read "the cross".
+/* THE EXTRA-FOLLOWUP MARK, SEEN -- a small red + inside a circle, the twin of the d's circle, since Part 184's addendum 1 ("That cross you made is too bigger it outshines the d and even the
+   focus on the defaulter themselves please reduce it" ... "Put it in a cycle", the owner, 1 Dec 2026). It was a bare cross that filled the 15 pixels (Part 184: "a + red cross that's equal in
+   all 4 dimensions same size", 30 Nov: the four arms are still equal) and a circled 18 before that (Part 179); the row's flag and this file keep that name (x18). Where a point below says
+   "the 18" or "the cross", read "the circled +".
    The REAL public/call.html and the REAL public/app.html in a real browser, each talking to its REAL API (call-core.js, portal-core.js) over the
    repository's own fake database, with db/RUN-ME-096's function standing in as the model the real function is held to.
 
@@ -166,6 +168,7 @@ const rowInfo = (page, ref) => page.evaluate(r => {
     const svg = el.querySelector('svg'), path = el.querySelector('path'), sb = svg ? svg.getBoundingClientRect() : null;
     return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, border: cs.borderTopColor, borderW: cs.borderTopWidth, text: el.textContent,
       svgW: sb ? Math.round(sb.width) : 0, svgH: sb ? Math.round(sb.height) : 0, d: path ? path.getAttribute('d') : '', fill: path ? getComputedStyle(path).fill : '',
+      cx: sb ? +((sb.left + sb.width / 2) - (d.left + d.width / 2)).toFixed(2) : 99, cy: sb ? +((sb.top + sb.height / 2) - (d.top + d.height / 2)).toFixed(2) : 99,
       inside: d.left >= rr.left - 0.5 && d.right <= rr.right + 0.5 && d.left >= nr.left - 0.5, visible: d.width > 0 && d.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' };
   };
   return { dn: nm.querySelectorAll('.dn').length, x18: nm.querySelectorAll('.x18').length, kids, name: (nm.textContent || '').replace(/\s+/g, ' ').trim(), nameOverflows: nm.scrollWidth > nm.clientWidth + 1,
@@ -173,9 +176,12 @@ const rowInfo = (page, ref) => page.evaluate(r => {
     x18RightAfterDn: !!nm.querySelector('.dn') && nm.querySelector('.dn').nextSibling === nm.querySelector('.x18') };
 }, ref);
 const isCircle = m => !!m && m.w === m.h && m.w >= 12 && m.w <= 20 && /^(50%|[7-9]\.?\d*px|[1-9]\d+px)$/.test(m.radius);
-/** The cross: a 15 by 15 box with NO ring and NO text, holding the one shape (a plus whose four arms are 5 by 5), drawn in the span's own colour. */
-const CROSS_PATH = 'M5 0h5v5h5v5h-5v5H5v-5H0V5h5z';
-const isCross = m => !!m && m.w === 15 && m.h === 15 && m.text === '' && m.borderW === '0px' && m.svgW === 15 && m.svgH === 15 && m.d === CROSS_PATH && m.fill === m.color;
+/** The circled +: the d's own circle (15 by 15, a ring, fully rounded) with NO text, holding the one shape (a plus of 8 pixels whose four arms are equal) in its middle, filled with the span's
+    own colour. `cx` and `cy` are how far the shape's middle is from the circle's middle. */
+const CROSS_PATH = 'M4 0h2v4h4v2H6v4H4V6H0V4h4z';
+const isCross = m => !!m && m.w === 15 && m.h === 15 && m.text === '' && m.borderW !== '0px' && m.radius === '50%' && m.svgW === 8 && m.svgH === 8 && Math.abs(m.cx) <= 0.6 && Math.abs(m.cy) <= 0.6 && m.d === CROSS_PATH && m.fill === m.color;
+/** The owner's complaint was weight ("too bigger it outshines the d"): the shape's box is under a third of the circle's (it was the whole of it). */
+const isLight = m => !!m && m.svgW * m.svgH <= 0.3 * m.w * m.h;
 
 try {
 // ---------------------------------------------------------------- the phone, the function installed
@@ -192,8 +198,9 @@ try {
   check('1 a defaulter who is not in Extra followup has none (504 has a notice only, 505 has neither)', r['504'].x18 === 0 && r['504'].dn === 1 && r['505'].x18 === 0 && r['505'].dn === 0, JSON.stringify([r['504'], r['505']]));
   check('2 a customer with a notice AND an old chronic date wears BOTH, the d first and the 18 right after it, both before the name', r['501'].dn === 1 && r['501'].x18 === 1 && r['501'].firstIsDn && r['501'].x18RightAfterDn && r['501'].kids.join(',') === 'dn,x18', JSON.stringify(r['501']));
   check('2 the 18 alone is the first thing on the name line (502)', r['502'].firstIsX18 && r['502'].kids.join(',') === 'x18', JSON.stringify(r['502']));
-  check('3 the d is a circle (as wide as tall, fully rounded) and the cross is a cross: 15 by 15, four equal arms, no ring, no text', isCircle(r['501'].dnIs) && isCross(r['501'].x18Is) && !isCircle({ ...r['501'].x18Is, radius: r['501'].x18Is.radius }), JSON.stringify([r['501'].dnIs, r['501'].x18Is]));
-  check('3 both are the red of the arrears, and they are told apart by shape: the d has a ring, the cross has none', r['501'].dnIs.color === 'rgb(180, 35, 24)' && r['501'].x18Is.color === 'rgb(180, 35, 24)' && r['501'].x18Is.fill === 'rgb(180, 35, 24)' && r['501'].dnIs.borderW !== '0px' && r['501'].x18Is.borderW === '0px', JSON.stringify([r['501'].dnIs.color, r['501'].x18Is.color, r['501'].x18Is.fill, r['501'].dnIs.borderW, r['501'].x18Is.borderW]));
+  check('3 the d is a circle (as wide as tall, fully rounded) and the + sits in the SAME circle: 15 by 15, the same ring, a + of 8 pixels with four equal arms in its middle, no text', isCircle(r['501'].dnIs) && isCross(r['501'].x18Is) && isCircle(r['501'].x18Is) && r['501'].x18Is.w === r['501'].dnIs.w && r['501'].x18Is.h === r['501'].dnIs.h, JSON.stringify([r['501'].dnIs, r['501'].x18Is]));
+  check('3 both are the red of the arrears with the same ring, and they are told apart by what is inside it: a letter d, or a shape with no text', r['501'].dnIs.color === 'rgb(180, 35, 24)' && r['501'].x18Is.color === 'rgb(180, 35, 24)' && r['501'].x18Is.fill === 'rgb(180, 35, 24)' && r['501'].dnIs.borderW !== '0px' && r['501'].x18Is.borderW === r['501'].dnIs.borderW && r['501'].x18Is.border === r['501'].dnIs.border && r['501'].dnIs.text === 'd' && r['501'].x18Is.text === '', JSON.stringify([r['501'].dnIs.color, r['501'].x18Is.color, r['501'].x18Is.fill, r['501'].dnIs.borderW, r['501'].x18Is.borderW, r['501'].dnIs.border, r['501'].x18Is.border]));
+  check('3 the + does not outshine the d: its shape takes under a third of the circle (the bare cross took all of it), on every marked row', ['501', '502', '503', '506'].every(k => isLight(r[k].x18Is)), JSON.stringify(['501', '502', '503', '506'].map(k => [r[k].x18Is.svgW, r[k].x18Is.svgH, r[k].x18Is.w])));
   check('4 a long name is cut with an ellipsis, and both circles are still in the row, in sight, before it', r['503'].nameOverflows && r['503'].dnIs.visible && r['503'].dnIs.inside && r['503'].x18Is.visible && r['503'].x18Is.inside && r['503'].x18RightAfterDn, JSON.stringify(r['503']));
   // 5. the sheet
   await page.evaluate(() => document.querySelector('.crow[data-ref="501"] .crow-main').click());
@@ -278,7 +285,8 @@ const table = pg => pg.evaluate(() => {
   // the REF is the cell's own TEXT NODE: the d's letter runs on from the REF's digits in textContent ("502d"; the cross holds no text since Part 184), so the REF is read without the marks
   // what each mark IS in the portal's cell, measured as on the phone: its box, its ring (if any), its text, and for the cross the shape inside it and the colour that shape is really filled with
   const is = el => { if (!el) return null; const d = el.getBoundingClientRect(), cs = getComputedStyle(el), svg = el.querySelector('svg'), path = el.querySelector('path'), sb = svg ? svg.getBoundingClientRect() : null;
-    return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, borderW: cs.borderTopWidth, text: el.textContent, svgW: sb ? Math.round(sb.width) : 0, svgH: sb ? Math.round(sb.height) : 0, d: path ? path.getAttribute('d') : '', fill: path ? getComputedStyle(path).fill : '' }; };
+    return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, border: cs.borderTopColor, borderW: cs.borderTopWidth, text: el.textContent, svgW: sb ? Math.round(sb.width) : 0, svgH: sb ? Math.round(sb.height) : 0, d: path ? path.getAttribute('d') : '', fill: path ? getComputedStyle(path).fill : '',
+      cx: sb ? +((sb.left + sb.width / 2) - (d.left + d.width / 2)).toFixed(2) : 99, cy: sb ? +((sb.top + sb.height / 2) - (d.top + d.height / 2)).toFixed(2) : 99 }; };
   return { refCol, rows: rows.map(r => { const td = r.children[refCol + 0]; return td ? { ref: [...td.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), text: (td.textContent || '').trim(), dn: td.querySelectorAll('.dn').length, x18: td.querySelectorAll('.x18').length, order: [...td.children].map(c => c.className).join(','), x18Is: is(td.querySelector('.x18')), dnIs: is(td.querySelector('.dn')) } : null; }).filter(Boolean) };
 });
 const writeoffNote = async pg => {
@@ -296,7 +304,7 @@ const writeoffNote = async pg => {
   check('8 the table lists the six customers', Object.keys(m).sort().join(',') === '501,502,503,504,505,506' && t.refCol >= 0, JSON.stringify(t));
   check('8 the cross is drawn after the REF of each customer in Extra followup, once: 501, 502, 503, 506', m['501'].x18 === 1 && m['502'].x18 === 1 && m['503'].x18 === 1 && m['506'].x18 === 1 && m['504'].x18 === 0 && m['505'].x18 === 0, JSON.stringify(m));
   check('8 a customer with both has the d and then the cross (501, 503); the d alone is as it was (504)', m['501'].order === 'dn,x18' && m['503'].order === 'dn,x18' && m['504'].order === 'dn' && m['502'].order === 'x18', JSON.stringify([m['501'].order, m['503'].order, m['504'].order, m['502'].order]));
-  check('8 in the portal the cross is the phone\'s cross: 15 by 15 like the d beside it, no ring, no text, the one shape, and the shape itself is filled with the red (501, 502, 503, 506)', ['501', '502', '503', '506'].every(k => isCross(m[k].x18Is) && m[k].x18Is.fill === 'rgb(180, 35, 24)') && isCircle(m['501'].dnIs) && m['501'].dnIs.w === m['501'].x18Is.w, JSON.stringify([m['501'].x18Is, m['501'].dnIs]));
+  check('8 in the portal the circled + is the phone\'s: the d\'s own circle (15 by 15, the same ring), no text, the one small shape in its middle, and the shape itself is filled with the red (501, 502, 503, 506)', ['501', '502', '503', '506'].every(k => isCross(m[k].x18Is) && isLight(m[k].x18Is) && m[k].x18Is.fill === 'rgb(180, 35, 24)') && isCircle(m['501'].dnIs) && isCircle(m['501'].x18Is) && m['501'].dnIs.w === m['501'].x18Is.w && m['501'].x18Is.borderW === m['501'].dnIs.borderW && m['501'].x18Is.border === m['501'].dnIs.border, JSON.stringify([m['501'].x18Is, m['501'].dnIs]));
   check('8 the REF cell reads the REF then the d\'s letter where there is a d (501d, 502, 504d): the cross adds no text to a cell, and the REF alone is what a search and a sort read', m['501'].text === '501d' && m['502'].text === '502' && m['504'].text === '504d' && m['505'].text === '505', JSON.stringify([m['501'].text, m['502'].text, m['504'].text, m['505'].text]));
   // a table search rebuilds the whole table: the marks come back
   await page.evaluate(() => { const i = document.querySelector('#view input[type="search"], #view .tsearch input, #view input.tsearch, #view input'); i.focus(); i.value = 'MDAIWA WA KWANZA'; i.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -373,10 +381,11 @@ const writeoffNote = async pg => {
   await shot(page, 'portal-followup-dark.png');
   const least = a => a.length ? Math.min(...a.map(x => x.text)) : 0;
   const ring = a => a.length ? Math.min(...a.map(x => x.ring)) : 0;
-  check('12 light theme: the cross and the d are the alarm red (the cross by the colour its shape is filled with), each readable on white', lo.x18.length >= 4 && lo.dn.length >= 3 && lo.x18.every(x => x.color === 'rgb(180, 35, 24)' && x.fill === 'rgb(180, 35, 24)') && lo.dn.every(x => x.color === 'rgb(180, 35, 24)') && least(lo.x18) >= 4.5 && least(lo.dn) >= 4.5, JSON.stringify([lo.x18[0], lo.dn[0]]));
+  check('12 light theme: the circled + and the d are the alarm red (the + by the colour its shape is filled with, and its ring like the d\'s), each readable on white', lo.x18.length >= 4 && lo.dn.length >= 3 && lo.x18.every(x => x.color === 'rgb(180, 35, 24)' && x.fill === 'rgb(180, 35, 24)' && x.ringColor === 'rgb(180, 35, 24)') && lo.dn.every(x => x.color === 'rgb(180, 35, 24)') && least(lo.x18) >= 4.5 && least(lo.dn) >= 4.5 && ring(lo.x18) >= 4.5, JSON.stringify([lo.x18[0], lo.dn[0]]));
   check('12 dark theme: the cross (its shape, as filled) reads at least 4.5 to 1 against the card and the zebra row it sits on (the circled 18 it replaced was 2.4 before it was given a dark colour)', hi.x18.length >= 4 && least(hi.x18) >= 4.5, JSON.stringify(hi.x18));
   check('12 dark theme: the circled d reads at least 4.5 to 1 as well (it was 2.6)', hi.dn.length >= 3 && least(hi.dn) >= 4.5, JSON.stringify(hi.dn));
   check('12 dark theme: the d\'s ring is as readable as its letter (a circle, not a smudge), and the cross\'s shape is filled with the span\'s own colour', ring(hi.dn) >= 4.5 && hi.x18.every(x => x.fill === x.color), JSON.stringify([ring(hi.dn), hi.x18[0]]));
+  check('12 dark theme: the ring of the + is the same lighter red as what is inside it and as the d\'s ring, at least 4.5 to 1 on both grounds (left in the page\'s red it would read 2.6)', ring(hi.x18) >= 4.5 && hi.x18.every(x => x.ringColor === x.color) && hi.x18[0].ringColor === hi.dn[0].ringColor, JSON.stringify([ring(hi.x18), hi.x18[0], hi.dn[0]]));
   check('12 dark theme: the cross and the d are the same lighter red (the shape tells them apart), and both backgrounds were looked at (the card and a zebra row)', hi.x18[0].color === hi.dn[0].color && hi.x18[0].color === 'rgb(248, 113, 113)' && hi.x18.every(x => x.fill === 'rgb(248, 113, 113)') && hi.zebra >= 2, JSON.stringify([hi.x18[0].color, hi.x18[0].fill, hi.dn[0].color, hi.zebra]));
   await page.evaluate(() => applyTheme(false));
   await page.waitForTimeout(200);

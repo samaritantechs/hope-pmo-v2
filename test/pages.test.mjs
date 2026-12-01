@@ -4264,11 +4264,13 @@ test('PHONE: the list says it when the server could not have the set (one bit of
 
    The server says which rows carry `x18`; the pages only draw it, AFTER the d where a customer has both. These RUN the pages' own functions on stand-ins, as the d's tests above do.
    ===================================================================================== */
-// A RED CROSS WITH FOUR EQUAL ARMS since Part 184 ("change the icon to a + red cross that's equal in all 4 dimensions same size"); it was a circled 18 (Part 179). The row's flag is still `x18`.
-const X18_PATH = 'M5 0h5v5h5v5h-5v5H5v-5H0V5h5z';
-const X18_MARK = '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 15 15" aria-hidden="true" focusable="false"><path d="' + X18_PATH + '"/></svg></span>';
+// A SMALL RED + INSIDE A CIRCLE since Part 184's addendum 1 ("That cross you made is too bigger it outshines the d ... please reduce it" ... "Put it in a cycle", the owner, 1 Dec 2026). It was a bare
+// cross that filled the 15 pixels (Part 184: "a + red cross that's equal in all 4 dimensions same size": the arms are still equal) and a circled 18 before that (Part 179). The flag is still `x18`.
+const X18_PATH = 'M4 0h2v4h4v2H6v4H4V6H0V4h4z';
+const X18_BOX = 10;                                                       // the path's own box (the svg's viewBox), drawn 8 pixels wide inside the 15-pixel circle
+const X18_MARK = '<span class="x18" role="img" title="Ufuatiliaji wa ziada / Extra followup" aria-label="Ufuatiliaji wa ziada / Extra followup"><svg viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="' + X18_PATH + '"/></svg></span>';
 
-test('THE MARK IS A CROSS WHOSE FOUR ARMS ARE EQUAL: the shape both pages draw is the same under a quarter turn, fills its 15 by 15 box edge to edge, and holds no text (nothing reads as a number, nothing is copied with a REF)', () => {
+test('THE MARK IS A SMALL + IN THE d\'S OWN CIRCLE: the shape both pages draw is the same under a quarter turn (four equal arms), is drawn 8 pixels wide inside a 15-pixel ring like the d\'s, and holds no text (nothing reads as a number, nothing is copied with a REF)', () => {
   // The path, walked: absolute M/H/V and relative h/v only (that is all it uses; anything else fails here on purpose).
   const pts = []; let x = 0, y = 0;
   for (const m of X18_PATH.matchAll(/([MHVhvz])(-?\d*\.?\d+)?(?:[ ,](-?\d*\.?\d+))?/g)) {
@@ -4279,19 +4281,26 @@ test('THE MARK IS A CROSS WHOSE FOUR ARMS ARE EQUAL: the shape both pages draw i
   assert.equal(pts.length, 12, 'a plus has twelve corners');
   assert.equal(X18_PATH.replace(/[MHVhvz0-9 .,-]/g, ''), '', 'the path uses nothing this walk does not read');
   const key = q => q.map(([a, b]) => a + ',' + b).sort().join(' ');
-  const turn = ([a, b]) => [15 - b, a];                                   // a quarter turn about the middle of the 15 by 15 box
-  assert.equal(key(pts.map(turn)), key(pts), 'turned a quarter, the corners are the same corners: the four arms are equal');
-  assert.deepEqual([Math.min(...pts.map(q => q[0])), Math.max(...pts.map(q => q[0])), Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[1]))], [0, 15, 0, 15], 'it reaches every edge of its box: the size of the mark it replaced');
+  const turn = ([a, b]) => [X18_BOX - b, a];                              // a quarter turn about the middle of the shape's own box
+  assert.equal(key(pts.map(turn)), key(pts), 'turned a quarter, the corners are the same corners: the four arms are equal ("equal in all 4 dimensions same size")');
+  assert.deepEqual([Math.min(...pts.map(q => q[0])), Math.max(...pts.map(q => q[0])), Math.min(...pts.map(q => q[1])), Math.max(...pts.map(q => q[1]))], [0, X18_BOX, 0, X18_BOX], 'it reaches every edge of its own box, so the 8 pixels it is drawn at are all shape');
   const xs = [...new Set(pts.map(q => q[0]))].sort((a, b) => a - b);
-  assert.deepEqual(xs, [0, 5, 10, 15], 'each arm is as thick as it is long (5 of 15)');
+  assert.deepEqual(xs, [0, 4, 6, 10], 'each arm is 4 long and 2 thick of 10: a thin +, no heavier than the letter d beside it (the bare cross was 5 thick of 15)');
   assert.equal(X18_MARK.replace(/<[^>]*>/g, ''), '', 'no text inside the mark');
   for (const [name, src] of [['portal', appCore()], ['phone', callPage_()]]) {
     assert.ok(src.includes(X18_MARK), name + ': draws exactly this');
-    const rule = src.match(/\.x18\{display:inline-flex;[^}]*\}/);
-    assert.ok(rule, name + ': the rule is there');
+    const rule = src.match(/\.x18\{display:inline-flex;[^}]*\}/), dn = src.match(/\.dn\{display:inline-flex;[^}]*\}/);
+    assert.ok(rule && dn, name + ': both rules are there');
     assert.ok(/width:15px;height:15px;/.test(rule[0]) && /color:var\(--bad\)/.test(rule[0]), name + ': fifteen pixels square, in the red of the arrears');
-    assert.ok(!/[;{]\s*border(-[a-z-]+)?\s*:/.test(rule[0]), name + ': NO ring (no border of any kind): the d has a ring and a letter, the cross has neither, and that is how the two are told apart');
-    assert.match(src, /\.x18 svg\{display:block;width:15px;height:15px;fill:currentColor\}/, name + ': the shape takes the span\'s colour');
+    // "Put it in a cycle": the d's own ring, word for word, so the two circles can never drift apart in size, weight or colour
+    const ringOf = r => (r.match(/border:[^;]*;border-radius:[^;]*;/) || [''])[0];
+    assert.equal(ringOf(rule[0]), 'border:1.5px solid var(--bad);border-radius:50%;', name + ': a ring, fully rounded');
+    assert.equal(ringOf(rule[0]), ringOf(dn[0]), name + ': and it is the d\'s ring exactly');
+    assert.ok(/width:15px;height:15px;/.test(dn[0]) && /box-sizing:border-box/.test(rule[0]) && /box-sizing:border-box/.test(dn[0]), name + ': the two circles are the same size, ring included');
+    // "please reduce it": the shape is 8 of the 15 pixels (it was all 15), whole pixels so that it sits in the middle of the 12 the ring leaves
+    assert.match(src, /\.x18 svg\{display:block;width:8px;height:8px;fill:currentColor\}/, name + ': the shape is 8 pixels and takes the span\'s colour');
+    assert.ok(!/\.x18 svg\{[^}]*(?:width|height):1[0-9]px/.test(src), name + ': never the 15-pixel shape again');
+    assert.ok(!src.includes('M5 0h5v5h5v5h-5v5H5v-5H0V5h5z'), name + ': the bare cross is gone');
     assert.ok(!/>18<\/span>/.test(src), name + ': the circled 18 is gone');
   }
 });
@@ -4311,7 +4320,7 @@ test('PORTAL: a column named ref draws the circled 18 after the REF (and after t
   assert.equal(cellHtml({ ref: '<b>x</b>', x18: 1 }, ref), '&lt;b&gt;x&lt;/b&gt;' + X18_MARK, 'the REF is still escaped; the mark is the page\'s own markup, never a row\'s value');
   const exporter = app.slice(app.indexOf('function exportBoard(id, kind){'), app.indexOf('function exportBoard(id, kind){') + 3500);
   assert.ok(!/x18Mark_|\.x18\b/.test(exporter), 'a table\'s Excel, JPG and CSV read the cell\'s text and carry no circle');
-  assert.match(app, /\.x18\{display:inline-flex;[^}]*color:var\(--bad\);/, 'the cross in the d\'s own red: it is told from the d by its shape');
+  assert.match(app, /\.x18\{display:inline-flex;[^}]*color:var\(--bad\);/, 'the circled + in the d\'s own red: it is told from the d by what is inside the ring');
 });
 
 test('PORTAL DARK MODE: the circled d and the circled 18 are lighter tints under body.dark, each read at least 4.5 to 1 on every dark background it can sit on, and the light theme is untouched (handbook Part 179, addendum 1)', () => {
@@ -4327,16 +4336,16 @@ test('PORTAL DARK MODE: the circled d and the circled 18 are lighter tints under
   const grounds = ['card', 'zebra', 'b50', 'bg'].map(k => { assert.ok(vars[k], 'the dark theme defines --' + k); return [k, vars[k]]; });
   const tints = {};
   for (const cls of ['dn', 'x18']) {
-    // the d has a ring (a border in the same tint); the cross has none
-    const m = app.match(new RegExp('body\\.dark \\.' + cls + '\\{color:(#[0-9A-Fa-f]{6})' + (cls === 'dn' ? ';border-color:(#[0-9A-Fa-f]{6})' : '') + '\\}'));
-    assert.ok(m, 'body.dark .' + cls + ' has a colour of its own: --bad is chosen for a white page and body.dark does not redefine it');
-    if (cls === 'dn') assert.equal(m[1].toLowerCase(), m[2].toLowerCase(), 'the ring is the letter\'s colour');
+    // both have a ring since Part 184's addendum 1 (a border in the same tint as what is inside it)
+    const m = app.match(new RegExp('body\\.dark \\.' + cls + '\\{color:(#[0-9A-Fa-f]{6});border-color:(#[0-9A-Fa-f]{6})\\}'));
+    assert.ok(m, 'body.dark .' + cls + ' has a colour of its own, ring included: --bad is chosen for a white page and body.dark does not redefine it');
+    assert.equal(m[1].toLowerCase(), m[2].toLowerCase(), 'the ring of .' + cls + ' is the colour of what is inside it');
     for (const [k, bg] of grounds) assert.ok(ratio(m[1], bg) >= 4.5, '.' + cls + ' ' + m[1] + ' on the dark ' + k + ' ' + bg + ' reads ' + ratio(m[1], bg).toFixed(2) + ' to 1, under 4.5');
     // the light theme: the mark is still drawn in the page's own variable for it, not in a colour typed into the rule
     assert.match(app, new RegExp('\\.' + cls + '\\{display:inline-flex;[^}]*color:var\\(--bad\\)'), 'the light theme still draws .' + cls + ' in var(--bad)');
     tints[cls] = m[1].toLowerCase();
   }
-  assert.equal(tints.dn, tints.x18, 'in the dark the d and the cross are the same lighter red, as they are the same red in the light: the shape tells them apart');
+  assert.equal(tints.dn, tints.x18, 'in the dark the d and the circled + are the same lighter red, as they are the same red in the light: what is inside the ring tells them apart');
 });
 
 test('PHONE: a defaulter\'s row wears the 18 right after the d and before the name, the sheet wears both beside the REF, and a row without x18 is as it was', () => {

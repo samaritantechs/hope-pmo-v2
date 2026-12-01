@@ -11459,6 +11459,34 @@ Before a line was written the owner was told not to change the code, and where t
 - **The staff notice is not posted** (the owner's: Settings, "Tangazo / Announcement"; the text is in CHAT.md section 8).
 - Not seen on a live phone. No `hints` tip. Not read by a second reader.
 
+### Part 184, addendum 1 — the cross is made smaller and put in a circle (1 Dec, the same morning)
+
+> "That cross you made is too bigger it outshines the d and even the focus on the defaulter themselves please reduce it"
+>
+> "Put it in a cycle" — the owner, 1 Dec 2026, a few hours after #865 went live
+
+**What was wrong.** The cross of this Part filled the whole 15 by 15 pixels with arms 5 thick and had no ring. That is what was asked for word by word ("a + red cross that's equal in all 4 dimensions same size", in the place and at the size of the circled 18), and it was the heaviest thing on the row: 125 of the 225 square pixels solid red, beside a d that is a 1.5-pixel ring and a letter, and a name in 14.5-pixel type. On a phone it pulled the eye from the customer.
+
+**What it is now.** The d's twin: the same circle (15 pixels, a 1.5-pixel ring, fully rounded, the red of the arrears) and inside it a + of 8 pixels whose four arms are equal, 1.6 pixels thick and 3.2 long (the path `M4 0h2v4h4v2H6v4H4V6H0V4h4z` in a 10 by 10 box): about 23 square pixels of shape, the weight of the letter d. `x18Mark_()` on both pages draws the span with that shape inside; `.x18` carries the d's ring and `.x18 svg` is 8 by 8 with `fill:currentColor`; in the portal's dark theme `body.dark .x18{color:#F87171;border-color:#F87171}` (left in the page's red the ring would read 2.6 to 1 on the dark card). Who wears it, where it is drawn, the notes ("alama ya +" / "the + mark") and the checklist behind it are unchanged. "No ring" (above) is replaced: the two marks are told apart by what is inside the ring, a d or a +.
+
+**How the size was chosen.** By eye. Five candidates (the cross as it was; a + of 8 pixels with 2-pixel arms; 7 with 1.67; 6 with 2; 8 with 1.6) were drawn beside the d and a name in a real browser at three device pixels to one (a phone) and at one to one (a desktop monitor), and the pictures were looked at: 8 pixels with 1.6-pixel arms has the letter d's stroke, neither crowds the ring nor reads as a dot.
+
+**What it costs (CLAUDE.md section 1).** Nothing on the server; nothing on `/api/upload` or `/api/call`; a marked row's markup is 2 bytes shorter; each handset reloads the call page once (`CALL_BUILD 2026-12-01-b`) and each browser the portal page once (`BUILD 2026-12-01-d`).
+
+**Checked.**
+- `test/pages.test.mjs`: the path is walked and turned a quarter about its own box (the four arms are equal), reaches every edge of that box, is 4 long and 2 thick of 10; no text; both pages draw exactly this; **the ring of `.x18` is the ring of `.dn`, compared word for word**, both 15 pixels with `box-sizing:border-box`; the shape is 8 pixels and never 10 or more; the bare cross's path and the circled 18 are gone; the dark theme gives both marks a colour AND a border colour, at least 4.5 to 1 on every dark ground.
+- `tools/browser-checks/x18-mark.mjs`: **48 points in a real browser on both real pages** (it was 46): the + sits in the SAME circle as the d (15 by 15, fully rounded, the same ring width and colour), its shape is 8 by 8 and within 0.6 of a pixel of the circle's middle, it holds no text, its shape is filled with the span's colour; **the shape's box is under a third of the circle's on every marked row** (the complaint was weight); in the dark the ring of the + is the colour of what is inside it and of the d's ring, at least 4.5 to 1 on the card and the zebra row. The pictures were looked at (the phone's list, the portal's list in the dark).
+- Deliberate breaks on a frozen copy: 31 breaks of the two pages (the ring gone, square, or heavier than the d's; the shape at 15 or 12 pixels, with thick arms, unequal arms, a typed + inside, no fill, amber, selectable, off the middle; the phone's mark shrinking; the portal drawing another shape; the dark theme's ring left in the page's red, dim, or with no rule) were still running when this was merged, because the owner was waiting on the look: **12 had run and all 12 were caught** (by the page tests, and by the real browser where a break is one a browser sees). The whole result is recorded with the next change.
+- The full suite: 2,977 tests, all pass (90 seconds).
+
+**Mistake of mine.** This Part's cross was checked for what was asked (equal arms, red, the 15 pixels of the mark it replaced) and its pictures were looked at for "is it there, is it a cross"; its WEIGHT beside the d and the customer's name was never looked at, and a solid 15-pixel shape outweighs a thin ring and a letter. The owner saw it on a phone within hours. A mark is judged beside what it sits next to, at the size a person sees it (CHAT.md section 7).
+
+**Not done, said plainly.**
+- **The staff notice is not posted** (the owner's: Settings, "Tangazo / Announcement"; the text, which now says "a small red + in a circle", is in CHAT.md section 8).
+- The flag, the class and the files are still called `x18`.
+- At one device pixel to one (a desktop monitor) the 1.6-pixel arms and the 1.5-pixel ring are softened by the browser's anti-aliasing, as the d's ring always was; on a phone they are sharp.
+- Not seen on a live phone. No `hints` tip. Not read by a second reader.
+
 ## Part 185 — HOPE Live is removed: the wall page, its manifest and the door that gave six figures to a code with no sign-in (1 Dec)
 
 **The owner's words (1 Dec 2026, 02:20 East Africa time).** "Kill the "hope live thing" better take a monthly strip of performance sales, early col, col and rec at notification bar inapakia data".
