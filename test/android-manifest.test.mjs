@@ -66,9 +66,14 @@ test('the officer-location service notification says auto updating data, quietly
   const src = readFileSync(join(ANDROID_MAIN, 'java/com/samaritantechs/hopecalls/OfficerLocationService.java'), 'utf8');
   /* Only what the PERSON sees: the channel's name and description, the notification's title
      and line. Internal names (the thread, the preference key) are not on the screen. */
-  const shown = [...src.matchAll(/(?:setContentTitle|setContentText|setDescription)\("([^"]*)"\)|new NotificationChannel\(CHANNEL_ID, "([^"]*)"/g)]
-    .map(m => m[1] || m[2]);
+  /* Since the month's strip (handbook Part 190) the title and the line are two named constants, PLAIN_TITLE and PLAIN_TEXT, used whenever there is no strip
+     for the person signed in; a strip's own words come from the server (test/month-strip-app.test.mjs holds those to the same rule: no word of location). */
+  const shown = [...src.matchAll(/(?:setContentTitle|setContentText|setDescription)\("([^"]*)"\)|new NotificationChannel\(CHANNEL_ID, "([^"]*)"|private static final String PLAIN_(?:TITLE|TEXT) = "([^"]*)"/g)]
+    .map(m => m[1] || m[2] || m[3]);
   assert.ok(shown.length >= 4, 'channel name, description, title and line are all literal strings (' + shown.length + ')');
+  assert.match(src, /\.setContentTitle\(on \? s\.title : PLAIN_TITLE\)/, 'the title is the plain one unless a strip shows');
+  assert.match(src, /\.setContentText\(on && !s\.text\.isEmpty\(\) \? s\.text : PLAIN_TEXT\)/, 'and so is the line');
+  assert.equal([...src.matchAll(/\.setContent(?:Title|Text)\(/g)].length, 2, 'the bar\'s two lines are set in one place, and nowhere else');
   assert.ok(shown.filter(s => /inasasisha data|auto updating data/i.test(s)).length >= 2,
     'both the channel description and the notification line carry the agreed wording');
   for (const s of shown) {

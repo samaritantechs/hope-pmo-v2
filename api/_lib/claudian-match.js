@@ -45,7 +45,10 @@ export const FAQ_COMMON = new Set(['change', 'badili', 'record', 'rekodi', 'comm
   'approve', 'approval', 'idhini', 'kubali', 'kataa', 'start', 'mazungumzo', 'tumia', 'fungua', 'chini', 'low', 'kufikia', 'rekebisha', 'fedha', 'kikomo',
   // "alama" (a mark, a sign) answered EVERY question about a mark with the "Amepigiwa leo" concern and the permissions advice that goes with it: five staff asked about the d and the red + (the owner, 1 Dec,
   // handbook Part 187). It is the word for any mark beside a customer, so it needs a second word to answer.
-  'alama']);
+  'alama',
+  // "notification" and "arifa" are the bell, an imprest alert and the month's strip on the bar alike (handbook Part 190): alone they offer the strip's answer as a choice; with one of the
+  // bar's own words (the bar, its line, ECol, Inasasisha data) they answer.
+  'notif', 'kwenye_arifa', 'arifa_yangu']);
 export const FAQ_COMMON_FACTOR = 0.5;
 
 const cardsOf = new WeakMap();

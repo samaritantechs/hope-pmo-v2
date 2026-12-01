@@ -342,7 +342,7 @@ test('EVERY OTHER DOOR THAT TAKES A CODE ASKS IT, WITH THE REQUEST\'S OWN EVIDEN
   for (const f of ['portal.js', 'dashboard.js', 'defaulters.js', 'expected.js', 'comments.js', 'followup.js', 'claudian.js']) {
     let src = (await readFile(new URL('../api/' + f, import.meta.url), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/[^\n]*/g, '$1');
     if (f === 'portal.js') {
-      // the portal's door asks everything EXCEPT the two requests the installed app's own background code makes (the test below reads the Android sources)
+      // the portal's door asks everything EXCEPT the three requests the installed app's own background code makes (the test below reads the Android sources)
       // (a lost phone's code passes this door by either road, `lostOk`, to report where it is: lost-phone.js; the wall stands behind it, in portalApi)
       const one = 'const user = isAppBackgroundFn(fn) ? await gatedUser(code, { lostOk: true }) : await gatedUserVia(code, evidenceOf(req), { lostOk: true });';
       assert.equal(src.split(one).length, 2, 'portal.js: the one line that decides, once');
@@ -361,13 +361,13 @@ test('EVERY OTHER DOOR THAT TAKES A CODE ASKS IT, WITH THE REQUEST\'S OWN EVIDEN
     'the sign-in asks right after it knows who it is, before anything else is read; only a lost phone\'s code is answered before it (it is never asked this)');
 });
 
-test('THE INSTALLED APP\'S OWN BACKGROUND CODE IS NEVER TURNED AWAY: its alert poller and its location service post to the portal\'s door with no word of a page, and are answered as before with their role ticked', async () => {
+test('THE INSTALLED APP\'S OWN BACKGROUND CODE IS NEVER TURNED AWAY: its alert poller and its location service (its position, and the month\'s strip for its bar) post to the portal\'s door with no word of a page, and are answered as before with their role ticked', async () => {
   /* The requests exactly as AlertPoller.java and OfficerLocationService.java build them: a JSON body of code, fn and args, a Content-Type, and the
      user agent Android's own HTTP stack sends. No `via`, no web view mark, no "requested with" header. */
   const DALVIK = 'Dalvik/2.1.0 (Linux; U; Android 13; SM-A135F Build/TP1A.220624.014)';
   const native = (db, code, fn, args) => run(portalHandler, db, { method: 'POST', body: { code, fn, args }, headers: { 'content-type': 'application/json', 'user-agent': DALVIK } });
   const mk = picked => book(picked, { roles: [{ role: 'GMO', tabs: ['dashboard', 'followup', 'impreq'] }, { role: 'FIELD OFFICER', tabs: ['followup', 'impreq'] }] });
-  assert.equal(G.clientOf({ ua: DALVIK }), 'web', 'by what it shows of itself such a request reads as the web: that is why the two are named');
+  assert.equal(G.clientOf({ ua: DALVIK }), 'web', 'by what it shows of itself such a request reads as the web: that is why the three are named');
   for (const picked of [[], ['GMO', 'FIELD OFFICER']]) {
     const db = mk(picked), what = JSON.stringify(picked);
     for (const code of ['GMO1', 'KON123']) {
@@ -376,17 +376,23 @@ test('THE INSTALLED APP\'S OWN BACKGROUND CODE IS NEVER TURNED AWAY: its alert p
       assert.equal(r.body.ok, true); assert.ok(Array.isArray(r.body.items), 'the poller\'s own answer: the queued alerts and how often to ask');
       r = await native(db, code, 'officerBeat', { lat: -6.7924, lng: 39.2083, locAcc: 12, locAt: NOW });
       assert.equal(r.statusCode, 200, code + ' officerBeat, ticked ' + what + ': ' + JSON.stringify(r.body));
+      /* The month's strip for the bar (handbook Part 190): never refused by THIS rule. A GMO holds the Dashboard, so it is answered (figures, or "not yet"
+         on a book whose month is still filling); the team's code does not, so its own gate refuses it, in the gate's words and never in this rule's. */
+      r = await native(db, code, 'monthStrip', {});
+      assert.ok(!r.body.appOnly, code + ' monthStrip, ticked ' + what + ': never this rule\'s refusal: ' + JSON.stringify(r.body));
+      if (code === 'GMO1') { assert.equal(r.statusCode, 200, JSON.stringify(r.body)); assert.equal(r.body.ok, true); assert.ok('title' in r.body && 'again' in r.body, 'the strip\'s own answer'); }
+      else { assert.equal(r.statusCode, 403); assert.match(r.body.error, /not open to your role/, 'the Dashboard\'s gate, not the link rule'); }
     }
   }
-  // the same hand-made request for ANY OTHER function is the web, and a ticked role's is refused: the two names open nothing else
+  // the same hand-made request for ANY OTHER function is the web, and a ticked role's is refused: the three names open nothing else
   const db = mk(['GMO', 'FIELD OFFICER']);
-  for (const fn of ['dashboard', 'followupList', 'pushKey', 'pushSubscribe', 'officerLocationsList', 'PUSHPENDING', 'pushPending ', 'constructor', '']) {
+  for (const fn of ['dashboard', 'dashboardFull', 'orodhaJudge', 'followupList', 'pushKey', 'pushSubscribe', 'officerLocationsList', 'PUSHPENDING', 'pushPending ', 'MONTHSTRIP', 'monthStrip ', 'monthstrip', 'constructor', '']) {
     const r = await native(db, 'GMO1', fn, {});
     assert.equal(r.statusCode, 403, JSON.stringify(fn)); assert.equal(r.body.appOnly, true, JSON.stringify(fn));
   }
   for (const fn of [['pushPending'], { toString: () => 'pushPending' }, null, 7]) {
     const r = await native(db, 'GMO1', fn, {});
-    assert.equal(r.body.appOnly, true, 'a name that is not the text itself is not one of the two: ' + JSON.stringify(fn));
+    assert.equal(r.body.appOnly, true, 'a name that is not the text itself is not one of the three: ' + JSON.stringify(fn));
   }
   // they still pass the code and the open/closed switch, exactly as before the rule
   let r = await native(db, 'NOPE', 'pushPending', {});
@@ -395,7 +401,7 @@ test('THE INSTALLED APP\'S OWN BACKGROUND CODE IS NEVER TURNED AWAY: its alert p
   r = await native(closed, 'GMO1', 'pushPending', {});
   assert.equal(r.statusCode, 403); assert.ok(!r.body.appOnly); assert.match(r.body.error, /Mfumo umefungwa/, 'a closed system is still closed to them');
   // and they cost what they cost before the rule: the rule's row is never read for them
-  for (const fn of ['pushPending', 'officerBeat']) {
+  for (const fn of ['pushPending', 'officerBeat', 'monthStrip']) {
     const cost = async picked => { const s = spyDb(mk(picked)); await native(s.db, 'GMO1', fn, { since: 0, lat: -6.8, lng: 39.2 }); return { trips: s.trips(), link: s.linkReads() }; };
     const none = await cost([]), some = await cost(['GMO', 'FIELD OFFICER']);
     assert.equal(some.link, 0, fn + ': the rule\'s row is not read'); assert.equal(none.link, 0);
@@ -403,11 +409,11 @@ test('THE INSTALLED APP\'S OWN BACKGROUND CODE IS NEVER TURNED AWAY: its alert p
   }
 });
 
-test('THE ANDROID APP\'S OWN CODE CALLS NOTHING THE RULE WOULD REFUSE: every function it posts to a door that asks is one of the named two, and each named one is really called', async () => {
+test('THE ANDROID APP\'S OWN CODE CALLS NOTHING THE RULE WOULD REFUSE: every function it posts to a door that asks is one of the named three, and each named one is really called', async () => {
   const { readdir } = await import('node:fs/promises');
   const dir = new URL('../android/app/src/main/java/com/samaritantechs/hopecalls/', import.meta.url);
   const files = (await readdir(dir)).filter(f => f.endsWith('.java'));
-  assert.ok(files.length >= 5, 'the app\'s sources are where this test looks: ' + files.length + ' files');
+  assert.ok(files.length >= 6, 'the app\'s sources are where this test looks: ' + files.length + ' files');
   const routes = new Set(), fns = new Set(), setsAgent = [];
   for (const f of files) {
     const src = (await readFile(new URL(f, dir), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:"'])\/\/[^\n]*/g, '$1');     // code only: a comment may name anything
@@ -732,7 +738,7 @@ test('A LOST PHONE (lost-phone.js) IS NEVER TURNED AWAY BY THIS RULE, AND ITS MA
   assert.equal(r.statusCode, 200, JSON.stringify(r.body)); assert.equal(r.body.appOnly, undefined); assert.deepEqual(r.body.tabs, []);
   r = await run(portalHandler, s.db, { method: 'POST', body: { code: 'GMO1', fn: 'officerBeat', args: { lat: -6.8, lng: 39.2 }, via: 'web' }, headers: { 'user-agent': UA_CHROME } });
   assert.equal(r.statusCode, 200, 'its position report is taken, from wherever it comes: ' + JSON.stringify(r.body));
-  for (const fn of ['dashboardFull', 'followup', 'pushPending', 'noSuchFunction']) {
+  for (const fn of ['dashboardFull', 'followup', 'pushPending', 'monthStrip', 'noSuchFunction']) {
     r = await run(portalHandler, s.db, { method: 'POST', body: { code: 'GMO1', fn, args: {}, via: 'web' }, headers: { 'user-agent': UA_CHROME } });
     assert.equal(r.statusCode, 503, fn + ': ' + JSON.stringify(r.body)); assert.deepEqual(r.body, { ok: false, error: LP.LOST_WALL_WORDS }, fn + ': the outage words, and no word of this rule');
   }

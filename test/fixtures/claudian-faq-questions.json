@@ -1,5 +1,5 @@
 {
-"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served.",
+"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys.",
 "floors": {
 "right": 75,
 "listed": 93,
@@ -1057,6 +1057,24 @@
 "small loans start at what amount",
 "mkopo mdogo ni kiasi gani",
 "kiwango cha mkopo mkubwa zaidi ni kipi"
+]
+},
+"month-strip-bar": {
+"direct": [
+"what are the percentages in the notification bar of my phone",
+"the hope pmo notification shows sales ecol col rec what are they",
+"what does ecol mean in the notification",
+"are the numbers in the notification bar for this month or this week",
+"is the strip in my notification bar my teams or the whole company",
+"how often is the notification line refreshed",
+"why is there a dash in the notification line",
+"my notification says only auto updating data why no percentages",
+"asilimia zilizo kwenye upau wa arifa ni nini",
+"arifa ya hope pmo inaonyesha sales ecol col rec ni nini",
+"ecol kwenye arifa maana yake nini",
+"namba za kwenye arifa ya hope pmo ni za mwezi huu",
+"kwa nini arifa yangu inasema inasasisha data tu",
+"mstari wa arifa wa hope pmo unajisasisha kila baada ya muda gani"
 ]
 },
 "upload-several-files": {

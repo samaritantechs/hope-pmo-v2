@@ -26,7 +26,7 @@
     web view" header when it is ours, the web view's mark in the browser's name ("; wv)"), or a handset id of the shape only the app's bridge has
     ever made ('a' and sixteen hex digits, since the first build of the app; a browser's page makes its own, which begins with 'w'). Only a request
     that shows NONE of these is "the web". So no installed app, old page or new, is ever turned away; a browser always is. The app's own background
-    code (its alert poller and its location service) is not a page at all and shows none of these: its two requests are named, and never asked
+    code (its alert poller and its location service) is not a page at all and shows none of these: its three requests are named, and never asked
     (APP_BACKGROUND_FNS below).
 
     WHAT IT CANNOT STOP, said plainly: all of these are things a request SAYS about itself. They turn away everybody who opens the link in a
@@ -128,14 +128,18 @@ export function evidenceOf(req) {
 
     The Android app's own code (not a page in its web view) posts to the portal's door by itself: its alert poller asks for the imprest alerts queued for
     the code (AlertPoller.java: `pushPending`, every two or ten minutes), and its location service reports the officer's position (OfficerLocationService.java:
-    `officerBeat`). Those requests carry no word of the page (`via`), no web view mark and no "requested with" header: by clientOf they would read as "the
-    web", and a ticked role's alerts and position would stop INSIDE THE APP, in silence. So the portal's door does not ask these two where they come from
-    (api/portal.js): they pass the code and the open/closed switch exactly as before the rule, at the same cost.
+    `officerBeat`) and, since app 20, asks for the month's strip it prints on its own entry in the notification bar (`monthStrip`, about twice an hour:
+    handbook Part 190). Those requests carry no word of the page (`via`), no web view mark and no "requested with" header: by clientOf they would read as
+    "the web", and a ticked role's alerts, position and strip would stop INSIDE THE APP, in silence. So the portal's door does not ask these three where they
+    come from (api/portal.js): they pass the code and the open/closed switch exactly as before the rule, at the same cost.
 
-    It hands a browser nothing: neither function draws a screen, no page of public/ calls either, and each answers only about the code that asks (its own
-    queued alerts; its own position written). test/link-gate.test.mjs READS THE ANDROID SOURCES and fails when the app's own code calls a function of a
-    door that asks which is not on this list, and when a name here is called by nothing: a new background call cannot be added without this list. */
-export const APP_BACKGROUND_FNS = Object.freeze(['pushPending', 'officerBeat']);
+    What it hands a browser: nothing from the first two (neither draws a screen, and each answers only about the code that asks: its own queued alerts; its
+    own position written). The third answers four whole percentages of the code's OWN teams, behind its own gate (the Dashboard's), which the same person
+    reads on the Dashboard inside the app: the rule is about where a person WORKS from (a browser cannot read a phone's call log), not about keeping their
+    own month from them. No page of public/ calls any of the three. test/link-gate.test.mjs READS THE ANDROID SOURCES and fails when the app's own code
+    calls a function of a door that asks which is not on this list, and when a name here is called by nothing: a new background call cannot be added
+    without this list. */
+export const APP_BACKGROUND_FNS = Object.freeze(['pushPending', 'officerBeat', 'monthStrip']);
 export const isAppBackgroundFn = fn => typeof fn === 'string' && APP_BACKGROUND_FNS.indexOf(fn) >= 0;
 
 /** The words a person is told. They name HOPE Calls on purpose: a portal page from before this rule draws "use HOPE Calls" for a 403 that does. */

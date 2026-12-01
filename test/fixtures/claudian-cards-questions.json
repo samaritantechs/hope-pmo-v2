@@ -1,5 +1,5 @@
 {
- "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one).",
+ "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one). | 1 Dec 2026 (Part 190): the card calls-notification-bar (the HOPE PMO line in the phone's notification bar; it reaches the phone) was added with twelve questions written by the author of its keys (they say the card answers the ways a person plainly asks, not how strangers are served).",
  "suite": [
   {
    "group": "officers",
@@ -2507,6 +2507,20 @@
    "Why does the Earners table only show cases from my teams",
    "earners wanaonekana ni wa teams zangu tu au wote na commission yao inatoka wapi",
    "base amount ya commission iko wapi na admin akiweka mpya kuanzia leo kesi zilizopita zinabadilika"
+  ],
+  "calls-notification-bar": [
+   "what are the percentages in my phone's notification bar",
+   "the hope pmo notification now shows sales ecol col rec what does it mean",
+   "what is ecol in the notification on my phone",
+   "is the notification strip for my teams or the whole company",
+   "how often does the line in the notification bar update",
+   "why does my notification only say auto updating data and no percentages",
+   "asilimia zilizo kwenye upau wa arifa wa simu ni za nini",
+   "arifa ya hope pmo inaonyesha sales ecol col rec maana yake nini",
+   "namba za kwenye arifa ya hope pmo ni za mwezi au za wiki",
+   "kwa nini arifa yangu inasema inasasisha data tu haina asilimia",
+   "ecol kwenye arifa ni nini",
+   "kistari kwenye mstari wa arifa maana yake nini"
   ],
   "reports-dash-arrows": [
    "mshale kwenye siku ya dashibodi unalinganisha na siku gani",
