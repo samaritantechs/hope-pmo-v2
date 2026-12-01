@@ -257,8 +257,10 @@ test('a dash is not a person, and not a zone: a cell that names nobody gives and
   assert.deepEqual(zoneAnswer({ name: 'Z1 \u00b7 F.O', role: 'FIELD OFFICER', teams: ['Z1'], teamCode: true }, rows), { zone: 'SOUTH', zones: ['SOUTH'] });
   // the definition is the repository's, not a second one: the same cells the importer stores as NULL
   const zone = read('api/_lib/zone.js');
-  assert.ok(/import \{ nameOrNull \} from '\.\/parse\.js';/.test(zone) && /const cell = v => \{ const s = nameOrNull\(v\);/.test(zone),
-    'zone.js no longer asks nameOrNull who is nobody: it tests a cell for emptiness again');
+  // (the reading itself lives in parse.js beside nameOrNull since 1 Dec 2026, so that the call app can ask it without importing this file: handbook Part 186)
+  assert.ok(/import \{ leaderCell \} from '\.\/parse\.js';/.test(zone) && /\nconst cell = leaderCell;/.test(zone),
+    'zone.js no longer asks the one reading of who is nobody: it tests a cell for emptiness again');
+  assert.ok(/export function leaderCell\(v\) \{ const s = nameOrNull\(v\); return s === null \|\| NO_ONE\.test\(s\) \? '' : s; \}/.test(read('api/_lib/parse.js')), 'and that reading asks nameOrNull who is nobody');
 });
 
 test('a cell pasted from Excel or WhatsApp: a no-break space, a tab or a line break is a blank', () => {

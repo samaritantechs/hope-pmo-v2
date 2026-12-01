@@ -73,7 +73,7 @@
    that fails, or one that has not answered inside ZONE_BUDGET_MS answers "no zone": the name
    is drawn as it always was, and the sign-in is never kept waiting on its decoration. */
 import { teamAllowed } from './auth.js';
-import { nameOrNull } from './parse.js';
+import { leaderCell } from './parse.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 
@@ -90,10 +90,9 @@ const ZONE_READ = ['team', 'zone'].concat(ZONE_ROLE_COLS).join(', ');
    "nobody named" (nameOrNull in parse.js: blank, dashes, N/A, NONE, NIL, HAKUNA, a bare 0), plus the two ways a sheet
    says it in words, which the annual deck already reads so ("NO GMO", "(unassigned)"). Without this, every team whose
    GMO cell holds a dash would be "the teams of one GMO", and a team with no zone would take the zone of a stranger's. */
-const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))/i;
-const cell = v => { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; };
+const cell = leaderCell;          // the one reading of what a cell names: parse.js, beside nameOrNull (it was written here until 1 Dec 2026)
 /** A role cell of Teams & Staff as the rule reads it: the person's name, or '' when it names nobody (a dash, N/A, "NO GMO", "(unassigned)"). Exported for the helper's who-is-who (claudian-people.js, handbook Part 174): ONE reading of what a cell names. */
-export const leaderCell = cell;
+export { leaderCell };
 /** A GMO's name as it is compared from one team to the next: trimmed, in capitals, runs of blanks as one. '' for nobody. */
 const G = s => cell(s).toUpperCase().replace(/\s+/g, ' ');
 /** A team's own ZONE cell as the rule reads it: trimmed, in capitals, runs of blanks as one, exactly as a GMO's name is

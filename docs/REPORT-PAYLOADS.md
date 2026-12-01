@@ -199,10 +199,13 @@ args: none · answer: `weekday, date, paired, rows[{team, initArrears, curArrear
 
 ### callReport — HOPE Calls, the officers' phones
 args: `from, to, team, leader, user` · answer: `from, to, keepFrom, ok, scope, leader, user`,
-`byDay[{day, officer, team, calls, dur, pf, npf}]`,
-`users[{name, team, branch, position, phone, calls, duration, portfolio, nonPortfolio, ratio, uniqCustomers, days, …}]`,
-`teams[{team, branch, calls, duration, portfolio, nonPortfolio, ratio}]`,
-`byCategory[{category, calls, duration, connected, connectRatio}]`, `byOutcome[{outcome, calls, duration}]`, `totals{…}`, `leaders[{name, position, teams}]`
+`byDay[{day, officer, team, calls, dur, pf, npf, pfCalls, pfDials}]`,
+`users[{name, team, branch, position, phone, calls, duration, portfolio, nonPortfolio, ratio, uniqCustomers, days, pfCalls, pfDials, pfExpected, pfDefaulter, …}]`,
+`teams[{team, branch, manager, calls, duration, portfolio, nonPortfolio, ratio, pfCalls, pfDials}]`,
+`byCategory[{category, calls, duration, connected, connectRatio}]`, `byOutcome[{outcome, calls, duration}]`, `totals{…, pfCalls, pfDials}`, `leaders[{name, position, teams}]`,
+`rule, ruleNote, rulePf, ruleNotePf, reachKnown, reachMin`
+
+Since 1 Dec 2026 (handbook Part 186) the report carries, beside every figure it always had, the two the phone's Ripoti is counted by: **`pfCalls`** = the portfolio numbers SPOKEN TO for longer than the minimum seconds (a number once a day), **`pfDials`** = every dial to a portfolio number; officers also carry `pfExpected` and `pfDefaulter` (those customers by list). All are made by `callPortfolioFigures`, the one definition the Presentation's HOPE Calls slide reads. **`pfCalls`, `pfExpected` and `pfDefaulter` are `null` (never 0) where the database is behind the reached rule** (`db/RUN-ME-088` not run; `reachKnown: false`, `ruleNotePf` names the file); `pfDials` is always known. `rulePf` is the phone's rule in words. `teams[].manager` is the name Teams & Staff holds for the team (`null` where the cell names nobody: a dash, N/A, "NO MANAGER"); `branch` is still sent.
 
 ### appsTab — loan applications
 args: `stage, from, to, month, weekOf` · answer: `pipeline{month, from, to, stages[{stage, count, amount}], total, requested, allTime, undated}`, `list{from, to, rows[…], count, amount, windowed, undated, undatedRows, stages, stage}`, `weekly{weekOf, weekEnd, days[], rows[{team, total, amount, J3…J2, avg}], totals{…}, teams}`

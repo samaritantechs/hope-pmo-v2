@@ -179,8 +179,12 @@ test('a team\'s zone is its GMO\'s, in the script as in the portal, and the row 
   assert.ok(/export function teamsZoned\(teamRows\)/.test(zone) && zone.includes('if (of && of.size === 1) return { ...t, zone: of.values().next().value, zoneFromGmo: true };'),
     'teamsZoned in api/_lib/zone.js is gone, or takes a zone from a GMO whose teams carry more than one: the template names it as the same rule');
   assert.ok(zone.includes(String.raw`const Z = s => cell(s).toUpperCase().replace(/\s+/g, ' ');`), 'zone.js compares a zone without treating runs of blanks as one: the script does');
-  assert.ok(zone.includes(String.raw`const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))/i;`) && zone.includes('const s = nameOrNull(v);'),
-    'zone.js no longer reads a cell through nameOrNull and the two words: the script\'s `nobody` pattern is the same list');
+  // the one reading of what a cell names lives in parse.js beside nameOrNull since 1 Dec 2026 (handbook Part 186); zone.js asks it and nothing else
+  const parse = read('api/_lib/parse.js');
+  assert.ok(parse.includes(String.raw`const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))/i;`) && parse.includes("export function leaderCell(v) { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; }"),
+    'a cell is no longer read through nameOrNull and the two words: the script\'s `nobody` pattern is the same list');
+  assert.ok(zone.includes("import { leaderCell } from './parse.js';") && /\nconst cell = leaderCell;/.test(zone) && !/NO_ONE|nameOrNull\(/.test(zone.replace(/\/\*[\s\S]*?\*\//g, '')),
+    'zone.js reads a cell by a rule of its own again: the template\'s `nobody` would no longer be the same list');
   assert.ok(whole.includes('teamsZoned in api/_lib/zone.js'), LIST + ' no longer points at the portal\'s side of the rule');
   assert.ok(fs.existsSync(new URL('../tools/db-checks/gmo-zone-parity.mjs', import.meta.url)), 'the check that reads a table both ways is gone');
   const parity = read('tools/db-checks/gmo-zone-parity.mjs');

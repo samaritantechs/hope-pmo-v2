@@ -1072,7 +1072,9 @@ VIEWS.calls = function(){
           sumRow(d.byOutcome||[], ['dials','duration']))
       + '</div>'
       + board('clTeam','Kwa timu / By team', 'portfolio vs non-portfolio per team', d.teams||[],
-          [col('branch','Branch'), col('team','Team'), col('calls','Calls','num'), col('dials','Dials','num'), col('duration','Talk time','dur'),
+          /* The team's MANAGER where the branch stood ("replace the branch column with manager name", the owner, 1 Dec 2026): the name Teams & Staff holds
+             for the team, blank where it names nobody. The server still sends the branch; this table no longer draws it. */
+          [col('manager','Manager'), col('team','Team'), col('calls','Calls','num'), col('dials','Dials','num'), col('duration','Talk time','dur'),
            {key:'portfolio', label:'Portfolio', kind:'num', cls:function(){ return 'good'; }},
            col('nonPortfolio','Non-portfolio','num'),
            {key:'ratio', label:'Portfolio %', kind:'pct', get:function(r){ return Math.round((r.ratio||0)*1000)/10; }}],

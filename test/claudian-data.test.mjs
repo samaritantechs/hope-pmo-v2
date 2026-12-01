@@ -76,6 +76,7 @@ test('THE CALLS VIEW IS THE CALLS REPORT, BY TEAM: the teams with no call today 
   assert.equal(notes.length, 1); assert.match(notes[0], /^calls by team \d+\.\ds$/, 'the note names the report and the seconds it took');
   assert.match(text, /CALLS BY TEAM, today \(2026-11-25\) and this week so far \(2026-11-23 to 2026-11-25\)/);
   assert.match(text, /a team can read 0 early in the day or when its officers have not opened the app/);
+  assert.match(text, /\(The phone's Ripoti counts another way: its "Simu" is a customer talked to, a portfolio number spoken to for longer than the minimum seconds; these team figures are numbers rung\.\)/, 'the two counts are told apart for the model');
   assert.match(text, /Teams in view: 3; registered active officers: 4; officers with no call today: 3\./, 'the switched-off account is not an officer to be chased');
   assert.match(text, /Teams with NO call today: 2: BETA \(1 officers\), GAMMA \(1 officers\)\./);
   assert.match(text, /Every team, today, lowest first: BETA 0\/0, GAMMA 0\/0, ALPHA 1\/1\./);
@@ -422,6 +423,8 @@ test('A PHONE PERSON\'S OWN CALLS ARE THEIR OWN ROW OF THE CALLS REPORT: today a
   assert.match(text, /YOUR CALLS \(ASHA\), today 2026-11-25: 2 calls \(numbers rung\), 2 of them portfolio \(to customers of your teams\), portfolio talk time 2:00\./);
   assert.match(text, /THIS WEEK \(2026-11-23 to 2026-11-25\): 3 calls, 3 portfolio, on 2 days; portfolio talk time \d+:\d\d; reached /);
   assert.match(text, /a figure can be low until it has\./);
+  // Ripoti's count, from the same report: both of today's customers were talked to (90 s and 30 s), and yesterday's (60 s)
+  assert.match(text, /BY RIPOTI'S COUNT \(the report your leader reads on the phone: a call, "Simu", is a customer talked to = a portfolio number spoken to for longer than the minimum seconds, once a day; "Majaribio" are all dials to portfolio numbers\): today customers talked to 2, portfolio dials 2; this week customers talked to 3, portfolio dials 3\./);
   assert.ok(!/BEN|CECI|DENIS|0700000|0711000|R2|R3|R4/.test(text), 'nothing of a teammate, a number or a customer: ' + text);
   // the reading is the person's own: a teammate asking does not get Asha's figures, and is read separately
   const ben = await D.readViews(db, PHONE_ASHA({ key: 'c:ben', name: 'BEN', cu: U('u02', 'BEN', 'ALPHA') }), ['mine'], NOW + 1000, fmt);
@@ -829,4 +832,29 @@ test('THE MONTH SHARES THE THREE PLACES OF THE DASHBOARD: week and month reads t
   const out = await Promise.all(people.map((p, i) => D.readViews(db, p, i % 2 ? ['week', 'month'] : ['month'], NOW, fmt)));
   for (const o of out) assert.ok(o.lines.length && !o.notes.some(n => /late|failed/.test(n)), o.notes.join(' | '));
   assert.ok(D.peakPortalReadsForTests() <= D.PORTAL_READS_MAX, 'peak ' + D.peakPortalReadsForTests());
+});
+
+test('THE HELPER IS GIVEN RIPOTI\'S COUNT BESIDE THE NUMBERS RUNG (handbook Part 186): customers talked to and portfolio dials, today and the week; not known is said, never a nought', () => {
+  const tail = L => (L.find(x => /^BY RIPOTI'S COUNT/.test(x)) || '').replace(/^.*portfolio numbers\): /, '');
+  const rep = { reachKnown: true, users: [{ name: 'ASHA', calls: 5, portfolio: 4, days: 2, duration: 120, connected: 4, pfCalls: 3, pfDials: 10 }],
+    byDay: [{ day: TODAY, officer: 'ASHA', calls: 4, pf: 3, dur: 100, pfCalls: 2, pfDials: 9 }, { day: YESTERDAY, officer: 'ASHA', calls: 1, pf: 1, dur: 20, pfCalls: 1, pfDials: 1 }, { day: TODAY, officer: 'BEN', calls: 9, pf: 9, dur: 900, pfCalls: 8, pfDials: 30 }] };
+  const known = D.mineLines(rep, 'ASHA', TODAY, MON);
+  assert.equal(tail(known), 'today customers talked to 2, portfolio dials 9; this week customers talked to 3, portfolio dials 10.', 'her own row of today and of the week, nothing of BEN\'s');
+  assert.equal(known.length, 4); assert.match(known[0], /^YOUR CALLS \(ASHA\), today .*: 4 calls \(numbers rung\), 3 of them portfolio/, 'the numbers rung are still said, and said to be numbers rung');
+  assert.match(known[2], /^BY RIPOTI'S COUNT \(the report your leader reads on the phone: a call, "Simu", is a customer talked to = a portfolio number spoken to for longer than the minimum seconds, once a day; "Majaribio" are all dials to portfolio numbers\): /);
+  assert.match(known[3], /^Calls reach the system when your phone syncs/, 'the sync sentence is still the last');
+  // the database behind the reached rule: what was talked to is not known, the dials are
+  const unknown = D.mineLines({ ...rep, reachKnown: false, users: [{ ...rep.users[0], pfCalls: null, connected: null }], byDay: rep.byDay.map(r => ({ ...r, pfCalls: null })) }, 'ASHA', TODAY, MON);
+  assert.equal(tail(unknown), 'today customers talked to not known, portfolio dials 9; this week customers talked to not known, portfolio dials 10.');
+  // a figure a row says is known is still "not known" when the report says the rule is not the database's (never a nought, never a stale figure)
+  assert.equal(tail(D.mineLines({ ...rep, reachKnown: false }, 'ASHA', TODAY, MON)), 'today customers talked to not known, portfolio dials 9; this week customers talked to not known, portfolio dials 10.');
+  // no call today: nought is known (nobody was rung), and the week says its own
+  assert.equal(tail(D.mineLines({ ...rep, byDay: rep.byDay.filter(r => r.day !== TODAY) }, 'ASHA', TODAY, MON)), 'today customers talked to 0, portfolio dials 0; this week customers talked to 3, portfolio dials 10.');
+  // nobody of that name on the report: today's noughts, and no week
+  assert.equal(tail(D.mineLines({ reachKnown: true, users: [], byDay: [] }, 'ASHA', TODAY, MON)), 'today customers talked to 0, portfolio dials 0.');
+  // a report with no such figures at all (a reading made by older code): not known, never a nought
+  assert.equal(tail(D.mineLines({ users: [{ name: 'ASHA', calls: 1, portfolio: 1, days: 1, duration: 5, connected: 1 }], byDay: [{ day: TODAY, officer: 'ASHA', calls: 1, pf: 1, dur: 5 }] }, 'ASHA', TODAY, MON)),
+    'today customers talked to not known, portfolio dials not known; this week customers talked to not known, portfolio dials not known.');
+  // two officers of one name: no figure of either count
+  assert.ok(!D.mineLines({ ...rep, users: [rep.users[0], { ...rep.users[0] }] }, 'ASHA', TODAY, MON).some(x => /RIPOTI/.test(x)), 'no Ripoti figure where the calls cannot be told apart');
 });
