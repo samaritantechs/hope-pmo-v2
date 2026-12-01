@@ -1,4 +1,6 @@
-/* THE CIRCLED 18, SEEN: the REAL public/call.html and the REAL public/app.html in a real browser, each talking to its REAL API (call-core.js, portal-core.js) over the
+/* THE EXTRA-FOLLOWUP MARK, SEEN -- a red cross with four equal arms since Part 184 ("change the icon to a + red cross that's equal in all 4 dimensions same size", the owner, 30 Nov 2026);
+   it was a circled 18 (Part 179), and the row's flag and this file keep that name (x18). Where a point below says "the 18" or "circle" of this mark, read "the cross".
+   The REAL public/call.html and the REAL public/app.html in a real browser, each talking to its REAL API (call-core.js, portal-core.js) over the
    repository's own fake database, with db/RUN-ME-096's function standing in as the model the real function is held to.
 
      "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
@@ -12,13 +14,13 @@
      5. the sheet that opens from a row wears them beside the REF (the d first); a customer in neither has none;
      6. the search brings back a defaulter in Extra followup with the 18 on its row;
      7. the expected (Leo) list carries no 18.
-   and where db/RUN-ME-096 is NOT run (no function): every customer is listed, no 18 is drawn, the d still is, and nothing is said on the list;
+   and where db/RUN-ME-096 is NOT run (no function): every customer is listed, no mark is drawn, the d still is, and nothing is said on the list;
    and where the call FAILS: every customer is listed, no 18, the d still drawn, and the ONE line above the list says the 18 could not be had (one line, never two).
    On the portal (1500 px wide):
      8. the Defaulters Followup table draws the 18 after the REF (and after the d) of each customer in Extra followup, and a table search keeps it;
      9. the follow-up drawer wears both beside the REF;
     10. with no function the list is whole and nothing is drawn or said; the Write-off tab (the audit's) names db/RUN-ME-096 and with the function installed does not;
-    11. with the call failing the list is whole, no 18 is drawn, and a toast says so once, not as an error;
+    11. with the call failing the list is whole, no mark is drawn, and a toast says so once, not as an error;
     12. in the portal's DARK mode (applyTheme, the real toggle) the two circles are read against the dark card and the zebra row they sit on, at least 4.5 to 1 as text, and in the light theme they are the
         colours they always were (the warning and the alarm colours were chosen for a white page: on the dark card the amber 18 read 2.4 to 1 and the red d 2.6 to 1);
    And, from the second reader of the circles (handbook Part 179, addendum 3):
@@ -161,7 +163,9 @@ const rowInfo = (page, ref) => page.evaluate(r => {
     const el = nm.querySelector('.' + cls);
     if (!el) return null;
     const d = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, border: cs.borderTopColor, text: el.textContent,
+    const svg = el.querySelector('svg'), path = el.querySelector('path'), sb = svg ? svg.getBoundingClientRect() : null;
+    return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, border: cs.borderTopColor, borderW: cs.borderTopWidth, text: el.textContent,
+      svgW: sb ? Math.round(sb.width) : 0, svgH: sb ? Math.round(sb.height) : 0, d: path ? path.getAttribute('d') : '', fill: path ? getComputedStyle(path).fill : '',
       inside: d.left >= rr.left - 0.5 && d.right <= rr.right + 0.5 && d.left >= nr.left - 0.5, visible: d.width > 0 && d.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' };
   };
   return { dn: nm.querySelectorAll('.dn').length, x18: nm.querySelectorAll('.x18').length, kids, name: (nm.textContent || '').replace(/\s+/g, ' ').trim(), nameOverflows: nm.scrollWidth > nm.clientWidth + 1,
@@ -169,6 +173,9 @@ const rowInfo = (page, ref) => page.evaluate(r => {
     x18RightAfterDn: !!nm.querySelector('.dn') && nm.querySelector('.dn').nextSibling === nm.querySelector('.x18') };
 }, ref);
 const isCircle = m => !!m && m.w === m.h && m.w >= 12 && m.w <= 20 && /^(50%|[7-9]\.?\d*px|[1-9]\d+px)$/.test(m.radius);
+/** The cross: a 15 by 15 box with NO ring and NO text, holding the one shape (a plus whose four arms are 5 by 5), drawn in the span's own colour. */
+const CROSS_PATH = 'M5 0h5v5h5v5h-5v5H5v-5H0V5h5z';
+const isCross = m => !!m && m.w === 15 && m.h === 15 && m.text === '' && m.borderW === '0px' && m.svgW === 15 && m.svgH === 15 && m.d === CROSS_PATH && m.fill === m.color;
 
 try {
 // ---------------------------------------------------------------- the phone, the function installed
@@ -180,13 +187,13 @@ try {
   const r = {};
   for (const ref of ['501', '502', '503', '504', '505', '506']) r[ref] = await rowInfo(page, ref);
   await shot(page, 'phone-def-list.png');
-  check('1 a defaulter with an old chronic date wears the circled 18, once; 506 (old, no notice) wears it alone', !!r['501'] && r['501'].x18 === 1 && r['501'].x18Is.text === '18' && r['506'].x18 === 1 && r['506'].dn === 0, JSON.stringify([r['501'], r['506']]));
+  check('1 a defaulter with an old chronic date wears the red cross, once, and it holds no text; 506 (old, no notice) wears it alone', !!r['501'] && r['501'].x18 === 1 && r['501'].x18Is.text === '' && isCross(r['501'].x18Is) && r['506'].x18 === 1 && r['506'].dn === 0, JSON.stringify([r['501'], r['506']]));
   check('1 a defaulter with a CHECKLIST and a recent chronic date wears the 18 too (502), and the d does not (no notice)', r['502'].x18 === 1 && r['502'].dn === 0, JSON.stringify(r['502']));
   check('1 a defaulter who is not in Extra followup has none (504 has a notice only, 505 has neither)', r['504'].x18 === 0 && r['504'].dn === 1 && r['505'].x18 === 0 && r['505'].dn === 0, JSON.stringify([r['504'], r['505']]));
   check('2 a customer with a notice AND an old chronic date wears BOTH, the d first and the 18 right after it, both before the name', r['501'].dn === 1 && r['501'].x18 === 1 && r['501'].firstIsDn && r['501'].x18RightAfterDn && r['501'].kids.join(',') === 'dn,x18', JSON.stringify(r['501']));
   check('2 the 18 alone is the first thing on the name line (502)', r['502'].firstIsX18 && r['502'].kids.join(',') === 'x18', JSON.stringify(r['502']));
-  check('3 each circle is a circle: as wide as tall, fully rounded', isCircle(r['501'].dnIs) && isCircle(r['501'].x18Is), JSON.stringify([r['501'].dnIs, r['501'].x18Is]));
-  check('3 the d is red like the arrears and the 18 is the warning colour, so the two are told apart', r['501'].dnIs.color === 'rgb(180, 35, 24)' && r['501'].x18Is.color === 'rgb(146, 64, 14)' && r['501'].x18Is.border === 'rgb(146, 64, 14)', JSON.stringify([r['501'].dnIs.color, r['501'].x18Is.color, r['501'].x18Is.border]));
+  check('3 the d is a circle (as wide as tall, fully rounded) and the cross is a cross: 15 by 15, four equal arms, no ring, no text', isCircle(r['501'].dnIs) && isCross(r['501'].x18Is) && !isCircle({ ...r['501'].x18Is, radius: r['501'].x18Is.radius }), JSON.stringify([r['501'].dnIs, r['501'].x18Is]));
+  check('3 both are the red of the arrears, and they are told apart by shape: the d has a ring, the cross has none', r['501'].dnIs.color === 'rgb(180, 35, 24)' && r['501'].x18Is.color === 'rgb(180, 35, 24)' && r['501'].x18Is.fill === 'rgb(180, 35, 24)' && r['501'].dnIs.borderW !== '0px' && r['501'].x18Is.borderW === '0px', JSON.stringify([r['501'].dnIs.color, r['501'].x18Is.color, r['501'].x18Is.fill, r['501'].dnIs.borderW, r['501'].x18Is.borderW]));
   check('4 a long name is cut with an ellipsis, and both circles are still in the row, in sight, before it', r['503'].nameOverflows && r['503'].dnIs.visible && r['503'].dnIs.inside && r['503'].x18Is.visible && r['503'].x18Is.inside && r['503'].x18RightAfterDn, JSON.stringify(r['503']));
   // 5. the sheet
   await page.evaluate(() => document.querySelector('.crow[data-ref="501"] .crow-main').click());
@@ -195,7 +202,7 @@ try {
   const sub = () => page.evaluate(() => { const s = document.querySelector('.sheet-card .sheet-sub'); return { text: (s.textContent || '').replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...((s.querySelector('.refunit') || s).children)].map(c => c.className).join(',') }; });
   const s1 = await sub();
   await shot(page, 'phone-sheet.png');
-  check('5 the sheet says the team and the REF and wears both circles, the d first', /KONGOWE · REF 501 d 18$/.test(s1.text) && s1.dn === 1 && s1.x18 === 1 && s1.order === 'dn,x18', JSON.stringify(s1));
+  check('5 the sheet says the team and the REF and wears both circles, the d first', /KONGOWE · REF 501 d$/.test(s1.text.trim()) && s1.dn === 1 && s1.x18 === 1 && s1.order === 'dn,x18', JSON.stringify(s1));
   await page.evaluate(() => { if (typeof sheetHide === 'function') sheetHide(); });
   await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelector('.crow[data-ref="505"] .crow-main').click());
@@ -230,7 +237,7 @@ try {
   const st = await page.evaluate(() => ({ rows: document.querySelectorAll('.crow').length, x18: document.querySelectorAll('.crow .x18').length, dn: document.querySelectorAll('.crow .dn').length,
     notes: [...document.querySelectorAll('#body > div')].filter(d => /alama ya (d|18) haipatikani sasa/.test(d.textContent || '')).length }));
   await shot(page, 'phone-def-list-no-function.png');
-  check('1b with no function every customer is listed, no 18 is drawn, the d still is, and the list says nothing (the Write-off tab names the file)', st.rows === 6 && st.x18 === 0 && st.dn === 3 && st.notes === 0, JSON.stringify(st));
+  check('1b with no function every customer is listed, no mark is drawn, the d still is, and the list says nothing (the Write-off tab names the file)', st.rows === 6 && st.x18 === 0 && st.dn === 3 && st.notes === 0, JSON.stringify(st));
   await ctx.close();
 }
 // ---- the phone, the function failing
@@ -241,12 +248,12 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('.crow').length >= 6, null, { timeout: 9000 }).catch(() => {});
   await page.waitForTimeout(700);
   const st = await page.evaluate(() => {
-    const note = [...document.querySelectorAll('#body > div')].filter(d => /alama ya 18 haipatikani sasa/.test(d.textContent || ''));
+    const note = [...document.querySelectorAll('#body > div')].filter(d => /alama ya \+ haipatikani sasa/.test(d.textContent || ''));
     return { rows: document.querySelectorAll('.crow').length, x18: document.querySelectorAll('.crow .x18').length, dn: document.querySelectorAll('.crow .dn').length, notes: note.length, noteText: note[0] ? note[0].textContent.replace(/\s+/g, ' ').trim() : '' };
   });
   await shot(page, 'phone-def-list-failing.png');
-  check('1c with the function failing every customer is still listed, no 18 is drawn, and the d still is', st.rows === 6 && st.x18 === 0 && st.dn === 3, JSON.stringify(st));
-  check('1c the ONE line above the list says the 18 could not be had (one line, never two)', st.notes === 1 && /alama ya 18 haipatikani sasa/.test(st.noteText), JSON.stringify(st));
+  check('1c with the function failing every customer is still listed, no mark is drawn, and the d still is', st.rows === 6 && st.x18 === 0 && st.dn === 3, JSON.stringify(st));
+  check('1c the ONE line above the list says the 18 could not be had (one line, never two)', st.notes === 1 && /alama ya \+ haipatikani sasa/.test(st.noteText), JSON.stringify(st));
   await ctx.close();
 }
 // ---------------------------------------------------------------- the portal
@@ -268,8 +275,11 @@ async function openPortal() {
 const table = pg => pg.evaluate(() => {
   const rows = [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()));
   const refCol = [...document.querySelectorAll('#view table thead th')].findIndex(th => /^REF$/i.test(th.textContent.trim().replace(/[▲▼↑↓\s]+$/g, '')));
-  // the REF is the cell's own TEXT NODE: the 18's digits run on from the REF's in textContent ("50218"), so the REF is read without the marks
-  return { refCol, rows: rows.map(r => { const td = r.children[refCol + 0]; return td ? { ref: [...td.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), text: (td.textContent || '').trim(), dn: td.querySelectorAll('.dn').length, x18: td.querySelectorAll('.x18').length, order: [...td.children].map(c => c.className).join(',') } : null; }).filter(Boolean) };
+  // the REF is the cell's own TEXT NODE: the d's letter runs on from the REF's digits in textContent ("502d"; the cross holds no text since Part 184), so the REF is read without the marks
+  // what each mark IS in the portal's cell, measured as on the phone: its box, its ring (if any), its text, and for the cross the shape inside it and the colour that shape is really filled with
+  const is = el => { if (!el) return null; const d = el.getBoundingClientRect(), cs = getComputedStyle(el), svg = el.querySelector('svg'), path = el.querySelector('path'), sb = svg ? svg.getBoundingClientRect() : null;
+    return { w: Math.round(d.width), h: Math.round(d.height), radius: cs.borderTopLeftRadius, color: cs.color, borderW: cs.borderTopWidth, text: el.textContent, svgW: sb ? Math.round(sb.width) : 0, svgH: sb ? Math.round(sb.height) : 0, d: path ? path.getAttribute('d') : '', fill: path ? getComputedStyle(path).fill : '' }; };
+  return { refCol, rows: rows.map(r => { const td = r.children[refCol + 0]; return td ? { ref: [...td.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(), text: (td.textContent || '').trim(), dn: td.querySelectorAll('.dn').length, x18: td.querySelectorAll('.x18').length, order: [...td.children].map(c => c.className).join(','), x18Is: is(td.querySelector('.x18')), dnIs: is(td.querySelector('.dn')) } : null; }).filter(Boolean) };
 });
 const writeoffNote = async pg => {
   await pg.evaluate(() => go('writeoff', {}));
@@ -284,9 +294,10 @@ const writeoffNote = async pg => {
   const by = x => Object.fromEntries(x.rows.map(r => [r.ref, r]));
   let m = by(t);
   check('8 the table lists the six customers', Object.keys(m).sort().join(',') === '501,502,503,504,505,506' && t.refCol >= 0, JSON.stringify(t));
-  check('8 the 18 is drawn after the REF of each customer in Extra followup, once: 501, 502, 503, 506', m['501'].x18 === 1 && m['502'].x18 === 1 && m['503'].x18 === 1 && m['506'].x18 === 1 && m['504'].x18 === 0 && m['505'].x18 === 0, JSON.stringify(m));
-  check('8 a customer with both has the d and then the 18 (501, 503); the d alone is as it was (504)', m['501'].order === 'dn,x18' && m['503'].order === 'dn,x18' && m['504'].order === 'dn' && m['502'].order === 'x18', JSON.stringify([m['501'].order, m['503'].order, m['504'].order, m['502'].order]));
-  check('8 the REF cell reads the REF then the marks (501d18, 502 18, 504d), and the REF alone is what a search and a sort read', m['501'].text === '501d18' && m['502'].text === '50218' && m['504'].text === '504d' && m['505'].text === '505', JSON.stringify([m['501'].text, m['502'].text, m['504'].text, m['505'].text]));
+  check('8 the cross is drawn after the REF of each customer in Extra followup, once: 501, 502, 503, 506', m['501'].x18 === 1 && m['502'].x18 === 1 && m['503'].x18 === 1 && m['506'].x18 === 1 && m['504'].x18 === 0 && m['505'].x18 === 0, JSON.stringify(m));
+  check('8 a customer with both has the d and then the cross (501, 503); the d alone is as it was (504)', m['501'].order === 'dn,x18' && m['503'].order === 'dn,x18' && m['504'].order === 'dn' && m['502'].order === 'x18', JSON.stringify([m['501'].order, m['503'].order, m['504'].order, m['502'].order]));
+  check('8 in the portal the cross is the phone\'s cross: 15 by 15 like the d beside it, no ring, no text, the one shape, and the shape itself is filled with the red (501, 502, 503, 506)', ['501', '502', '503', '506'].every(k => isCross(m[k].x18Is) && m[k].x18Is.fill === 'rgb(180, 35, 24)') && isCircle(m['501'].dnIs) && m['501'].dnIs.w === m['501'].x18Is.w, JSON.stringify([m['501'].x18Is, m['501'].dnIs]));
+  check('8 the REF cell reads the REF then the d\'s letter where there is a d (501d, 502, 504d): the cross adds no text to a cell, and the REF alone is what a search and a sort read', m['501'].text === '501d' && m['502'].text === '502' && m['504'].text === '504d' && m['505'].text === '505', JSON.stringify([m['501'].text, m['502'].text, m['504'].text, m['505'].text]));
   // a table search rebuilds the whole table: the marks come back
   await page.evaluate(() => { const i = document.querySelector('#view input[type="search"], #view .tsearch input, #view input.tsearch, #view input'); i.focus(); i.value = 'MDAIWA WA KWANZA'; i.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForTimeout(700);
@@ -298,7 +309,7 @@ const writeoffNote = async pg => {
   await page.waitForTimeout(500);
   const dr = await page.evaluate(() => { const s = [...document.querySelectorAll('.sub')].find(e => /REF 501/.test(e.textContent || '')); return s ? { text: s.textContent.replace(/\s+/g, ' ').trim(), dn: s.querySelectorAll('.dn').length, x18: s.querySelectorAll('.x18').length, order: [...((s.querySelector('.refunit') || s).children)].map(c => c.className).join(',') } : null; });
   await shot(page, 'portal-drawer.png');
-  check('9 the follow-up drawer says the team and the REF and wears both circles, the d first', !!dr && /REF 501 ?d ?18$/.test(dr.text) && dr.dn === 1 && dr.x18 === 1 && dr.order === 'dn,x18', JSON.stringify(dr));
+  check('9 the follow-up drawer says the team and the REF and wears both circles, the d first', !!dr && /REF 501 ?d$/.test(dr.text.trim()) && dr.dn === 1 && dr.x18 === 1 && dr.order === 'dn,x18', JSON.stringify(dr));
   await page.close();
 }
 // ---- 10. the portal, db/RUN-ME-096 not run: nothing drawn, nothing said on the list, and the audit's tab names the file; and with the function installed it does not
@@ -308,10 +319,10 @@ const writeoffNote = async pg => {
   await page.waitForTimeout(400);
   const t = await table(page);
   const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return e && getComputedStyle(e).display !== 'none' ? e.textContent : ''; });
-  check('10 with no function the list is whole (six customers), no 18 is drawn, the d still is, and no toast is said', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3 && !/Alama ya 18/.test(toast), JSON.stringify([t.rows.length, toast]));
+  check('10 with no function the list is whole (six customers), no mark is drawn, the d still is, and no toast is said', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3 && !/Alama ya \+/.test(toast), JSON.stringify([t.rows.length, toast]));
   const w = await writeoffNote(page);
   await shot(page, 'portal-writeoff-no-function.png');
-  check('10 the Write-off tab (the audit\'s) says the 18 is not on yet and names db/RUN-ME-096', w.notes.some(n => /RUN-ME-096/.test(n) && /18/.test(n)), JSON.stringify(w.notes));
+  check('10 the Write-off tab (the audit\'s) says the 18 is not on yet and names db/RUN-ME-096', w.notes.some(n => /RUN-ME-096/.test(n) && /The \+ mark \(extra followup\) is not on yet/.test(n)), JSON.stringify(w.notes));
   await page.close();
   freshPortal({});
   page = await openPortal();
@@ -328,11 +339,11 @@ const writeoffNote = async pg => {
   const t = await table(page);
   const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return e ? { text: e.textContent, cls: e.className } : null; });
   await shot(page, 'portal-followup-failing.png');
-  check('11 the list is whole (six customers), no 18 is drawn, and the d still is', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3, JSON.stringify(t));
-  check('11 a toast says the 18 is not available, and it is not an error', !!toast && /Alama ya 18 \(ufuatiliaji wa ziada\) haipatikani sasa/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
+  check('11 the list is whole (six customers), no mark is drawn, and the d still is', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3, JSON.stringify(t));
+  check('11 a toast says the 18 is not available, and it is not an error', !!toast && /Alama ya \+ \(ufuatiliaji wa ziada\) haipatikani sasa/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
   await page.close();
 }
-// ---- 12. the portal in its dark mode: the circles are read against the dark card, not against the white page their colours were chosen for
+// ---- 12. the portal in its dark mode: the marks are read against the dark card, not against the white page their colours were chosen for
 {
   freshPortal({});
   const page = await openPortal();
@@ -347,8 +358,9 @@ const writeoffNote = async pg => {
     for (const row of [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()))) {
       for (const k of ['dn', 'x18']) {
         const el = row.querySelector('.' + k); if (!el) continue;
-        const cs = getComputedStyle(el), bg = behind(el);
-        out[k].push({ text: +ratio(nums(cs.color), bg).toFixed(2), ring: +ratio(nums(cs.borderTopColor), bg).toFixed(2), color: cs.color, ringColor: cs.borderTopColor, bg: 'rgb(' + bg.slice(0, 3).join(', ') + ')' });
+        const cs = getComputedStyle(el), bg = behind(el), path = el.querySelector('path'), fill = path ? getComputedStyle(path).fill : '';
+        // `text` is what a person reads the mark BY: the d's letter (the span's colour), the cross's shape (the colour its path is really filled with, which is the span's only while the rule says so)
+        out[k].push({ text: +ratio(nums(k === 'x18' ? fill : cs.color), bg).toFixed(2), ring: +ratio(nums(cs.borderTopColor), bg).toFixed(2), color: cs.color, fill, ringColor: cs.borderTopColor, bg: 'rgb(' + bg.slice(0, 3).join(', ') + ')' });
       }
     }
     out.zebra = new Set(out.x18.concat(out.dn).map(x => x.bg)).size;
@@ -361,15 +373,15 @@ const writeoffNote = async pg => {
   await shot(page, 'portal-followup-dark.png');
   const least = a => a.length ? Math.min(...a.map(x => x.text)) : 0;
   const ring = a => a.length ? Math.min(...a.map(x => x.ring)) : 0;
-  check('12 light theme: the 18 is still the warning colour and the d the alarm colour, each readable on white', lo.x18.length >= 4 && lo.dn.length >= 3 && lo.x18.every(x => x.color === 'rgb(146, 64, 14)' && x.ringColor === 'rgb(146, 64, 14)') && lo.dn.every(x => x.color === 'rgb(180, 35, 24)') && least(lo.x18) >= 4.5 && least(lo.dn) >= 4.5, JSON.stringify([lo.x18[0], lo.dn[0]]));
-  check('12 dark theme: the circled 18 reads at least 4.5 to 1 against the card and the zebra row it sits on (it was 2.4)', hi.x18.length >= 4 && least(hi.x18) >= 4.5, JSON.stringify(hi.x18));
+  check('12 light theme: the cross and the d are the alarm red (the cross by the colour its shape is filled with), each readable on white', lo.x18.length >= 4 && lo.dn.length >= 3 && lo.x18.every(x => x.color === 'rgb(180, 35, 24)' && x.fill === 'rgb(180, 35, 24)') && lo.dn.every(x => x.color === 'rgb(180, 35, 24)') && least(lo.x18) >= 4.5 && least(lo.dn) >= 4.5, JSON.stringify([lo.x18[0], lo.dn[0]]));
+  check('12 dark theme: the cross (its shape, as filled) reads at least 4.5 to 1 against the card and the zebra row it sits on (the circled 18 it replaced was 2.4 before it was given a dark colour)', hi.x18.length >= 4 && least(hi.x18) >= 4.5, JSON.stringify(hi.x18));
   check('12 dark theme: the circled d reads at least 4.5 to 1 as well (it was 2.6)', hi.dn.length >= 3 && least(hi.dn) >= 4.5, JSON.stringify(hi.dn));
-  check('12 dark theme: the rings are as readable as the digits, so a circle is a circle and not a smudge', ring(hi.x18) >= 4.5 && ring(hi.dn) >= 4.5, JSON.stringify([ring(hi.x18), ring(hi.dn)]));
-  check('12 dark theme: the two are still told apart (amber against red), and both backgrounds were looked at (the card and a zebra row)', hi.x18[0].color !== hi.dn[0].color && hi.zebra >= 2, JSON.stringify([hi.x18[0].color, hi.dn[0].color, hi.zebra]));
+  check('12 dark theme: the d\'s ring is as readable as its letter (a circle, not a smudge), and the cross\'s shape is filled with the span\'s own colour', ring(hi.dn) >= 4.5 && hi.x18.every(x => x.fill === x.color), JSON.stringify([ring(hi.dn), hi.x18[0]]));
+  check('12 dark theme: the cross and the d are the same lighter red (the shape tells them apart), and both backgrounds were looked at (the card and a zebra row)', hi.x18[0].color === hi.dn[0].color && hi.x18[0].color === 'rgb(248, 113, 113)' && hi.x18.every(x => x.fill === 'rgb(248, 113, 113)') && hi.zebra >= 2, JSON.stringify([hi.x18[0].color, hi.x18[0].fill, hi.dn[0].color, hi.zebra]));
   await page.evaluate(() => applyTheme(false));
   await page.waitForTimeout(200);
   const back = await read();
-  check('12 switching back to the light theme restores the light colours exactly', back.x18.every(x => x.color === 'rgb(146, 64, 14)') && back.dn.every(x => x.color === 'rgb(180, 35, 24)'), JSON.stringify([back.x18[0], back.dn[0]]));
+  check('12 switching back to the light theme restores the light colours exactly', back.x18.every(x => x.color === 'rgb(180, 35, 24)' && x.fill === 'rgb(180, 35, 24)') && back.dn.every(x => x.color === 'rgb(180, 35, 24)'), JSON.stringify([back.x18[0], back.dn[0]]));
   await page.close();
 }
 // ---- 13. a REF COPIED out of a list, a drawer or a sheet is the REF alone; the Legal pick list keeps the circles' own colours
@@ -396,7 +408,7 @@ const writeoffNote = async pg => {
     host.remove();
     return out;
   });
-  check('13 in the Legal pick list the d is still the alarm colour and the 18 the warning colour, whichever of them comes first in its cell (the descendant rule used to paint the first one grey)', colours.dn.length === 2 && colours.x18.length === 2 && colours.dn.every(c => c === 'rgb(180, 35, 24)') && colours.x18.every(c => c === 'rgb(146, 64, 14)'), JSON.stringify(colours));
+  check('13 in the Legal pick list the d and the cross are both still the alarm red, whichever of them comes first in its cell (the descendant rule used to paint the first one grey)', colours.dn.length === 2 && colours.x18.length === 2 && colours.dn.every(c => c === 'rgb(180, 35, 24)') && colours.x18.every(c => c === 'rgb(180, 35, 24)'), JSON.stringify(colours));
   await page.close();
 }
 // ---- 14. the phone's sheet: a REF copied from it is the REF alone, and the REF and its circles stay on ONE line at any width

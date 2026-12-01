@@ -1,4 +1,5 @@
-/* THE EXTRA-FOLLOWUP MARK -- a small circled 18 beside the name of a customer who is in Extra followup (handbook Part 179).
+/* THE EXTRA-FOLLOWUP MARK -- a small mark beside the name of a customer who is in Extra followup (handbook Part 179: a circled 18 then; since Part 184 the pages draw it
+   as a red cross with four equal arms, and the row's flag is still called x18).
 
      "add a 18 in a cycle icon so as to notice extra followeiup customers by just card / So a costomer could have even the two cycles behind of name if both are to be there"
                                                                                                                                           -- the owner, 30 Nov 2026
@@ -104,7 +105,7 @@ function readSet_(db, nowMs, cutoff) {
       failed.set(db, { at: nowMs });
       // Said once for each failure (the minute of pause asks nothing, so says nothing); no customer data can be in the database's own words about a call with one date for an argument.
       console.warn('[extra] the customers in Extra followup could not be read: ' + errWords(e)
-        + ' -- lists go out without the 18 mark; the last good set, if it is under three hours old, stands in');
+        + ' -- lists go out without the Extra followup mark; the last good set, if it is under three hours old, stands in');
       const s = standIn_(db, nowMs);
       return s ? { set: s, ok: true } : { set: null, ok: false };
     }
