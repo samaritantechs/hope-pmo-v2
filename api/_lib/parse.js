@@ -375,6 +375,13 @@ export function nameOrNull(v) {
   const s = textOrNull(v);
   return s === null || NOBODY.test(s) ? null : s;
 }
+/* A ROLE CELL OF TEAMS & STAFF, AS EVERY READER READS IT: the person's name, or '' when the cell names nobody. "Nobody" is nameOrNull's list above plus the two ways a sheet
+   says it in words, which the annual deck already reads so ("NO GMO", "NO MANAGER", "(unassigned)"). ONE reading of what a cell names: the rule that a team's zone is its
+   GMO's (zone.js, which re-exports it), the helper's who-is-who (claudian-people.js) and the calls report's manager column (call-core.js) all ask this.
+   It lived in zone.js until 1 Dec 2026 and moved here, unchanged, so that the call app's report can name a team's manager without importing the file that reads the sign-in
+   zone: test/zone.test.mjs holds that the upload and the call app never import that file (handbook Part 186). */
+const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))/i;
+export function leaderCell(v) { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; }
 
 /** Team names are identifiers used for matching and foreign keys, not free text -- "Tunduru"
     and "TUNDURU" are the same team to a person but different strings to an exact-match database

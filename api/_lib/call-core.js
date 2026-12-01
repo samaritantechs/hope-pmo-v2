@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from './supabase.js';
 import { teamAllowed, isReadOnly, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
+import { leaderCell } from './parse.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
 import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCollected } from './snapshot-totals.js';
@@ -2581,6 +2582,27 @@ export function callRuleTxt(reach) {
       + 'spoken to for longer than ' + reach.min + ' seconds; a dial that only rang, or ended within them, is NO ANSWER.'
     : '');
 }
+/* WHAT RIPOTI COUNTS SINCE 1 DEC 2026 (handbook Part 186):
+
+     "Even at "ripoti" in calls interface - no of calls should be no of dinstict customers someone talked too - then majaribio carry all
+      portifolio dials."                                                                                      -- the owner, 1 Dec 2026
+
+   The phone's Ripoti counted a call as a number RUNG, of every kind, and showed every dial beside it. It counts now what the Presentation's
+   HOPE Calls slide has counted since 29 Nov (Part 172), by the same one definition (callPortfolioFigures): Simu = the portfolio numbers
+   SPOKEN TO for longer than the minimum seconds, a number once a day however often it was rung; Majaribio = every dial to a portfolio
+   number. The report carries them beside the figures it always had (pfCalls, pfDials on the totals, on each officer and on each team; an
+   officer's COL and REC split of pfCalls), so the portal's Call Reports tab, which was not asked about, reads what it read. Where the
+   database is behind the reached rule (db/RUN-ME-088 not run) the spoken-to figures are not known: null here, a dash on the phone, and the
+   note says which file to run. No read is added: the rollup's rows already carried both figures. */
+export function callRulePfTxt(reach) {
+  const known = !!(reach && reach.known && reach.min != null);
+  return 'Simu = mteja uliyeongea naye' + (known ? ' zaidi ya sekunde ' + reach.min : '') + ' (namba ya portfolio: mteja, mdhamini au "Ana namba nyingine"), mara moja kwa siku. '
+    + 'Majaribio = kila upigaji kwa namba za portfolio. Muda = simu za portfolio pekee. / A call = a customer you talked to' + (known ? ' for over ' + reach.min + ' seconds' : '')
+    + ' (a portfolio number: customer, guarantor or "Ana namba nyingine"), once a day. Dials = every dial to a portfolio number. Talk time = portfolio calls only.';
+}
+export const PF_CALLS_NOTE = 'Simu (wateja ulioongea nao): hesabu hii inahitaji db/RUN-ME-088 iendeshwe; hadi hapo Simu, COL, REC na '
+  + 'Walipatikana hazionyeshwi hapa. / Calls (customers talked to) need db/RUN-ME-088-reached-is-a-conversation.sql run in the Supabase SQL '
+  + 'editor; until then Calls, COL, REC and Reached are not shown here.';
 function legacyRollup_(roll) {
   if (!roll.length || roll.some(r => r.kind === 'd') || !roll.some(r => r.kind === 'g')) return { roll, legacy: false };
   const d = new Map();
@@ -2647,6 +2669,9 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
   users0.forEach(r => { curTeam[r.user_id] = r.team || ''; curName[r.user_id] = r.name || ''; curRole[r.user_id] = r.role || ''; curPhone[r.user_id] = r.phone || ''; });
   const { posOf } = buildLeaderMaps(teamRows);
   const teamBranch = new Map(teamRows.map(t => [K(t.team), t.branch || null]));
+  /* The team's MANAGER, as Teams & Staff names them (a cell that names nobody -- a dash, N/A, "NO MANAGER" -- is nobody: leaderCell, the one reading of a role cell). The Call Reports
+     tab's By team table shows it where it showed the branch (the owner, 1 Dec 2026). From the teams this report already read: no read added. */
+  const teamManager = new Map(teamRows.map(t => [K(t.team), leaderCell(t.manager) || null]));
 
   /* ONE WALK, WHICHEVER ROAD THE ROWS CAME BY. The database's rollup and callRollupRows --
      the same counting in JavaScript, over the row read -- hand back the same three kinds of
@@ -2666,9 +2691,9 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
   const reach = legacy ? { known: false, min: null } : reachOf_(roll);
   const reachedOr = n => (reach.known ? n : null);
   const byDayUser = {}, users = {}, teams = {}, byCategory = {}, byOutcome = {};
-  const totals = { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0 };
+  const totals = { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, pfCalls: 0, pfDials: 0 };
   const newUser = (uid, name, team) => ({ name, team, role: curRole[uid] || '', phone: curPhone[uid] || '',
-    dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, days: {}, uniqN: 0, expected: 0, defaulter: 0, connected: 0 });
+    dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, days: {}, uniqN: 0, expected: 0, defaulter: 0, connected: 0, pfCalls: 0, pfDials: 0, pfExpected: 0, pfDefaulter: 0 });
   for (const g of roll) {
     if (g.kind !== 'g' && g.kind !== 'd') continue;
     const uid = String(g.user_id);
@@ -2677,12 +2702,19 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
     const day = String(g.day).slice(0, 10), officer = curName[uid] || '';
     const n = num(g.calls), dur = num(g.dur), isPf = !!g.portfolio, cat = g.category;
     const dk = day + '|' + uid;
-    if (!byDayUser[dk]) byDayUser[dk] = { day, officer, team, dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0 };
+    if (!byDayUser[dk]) byDayUser[dk] = { day, officer, team, dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, pfCalls: 0, pfDials: 0 };
     if (!users[uid]) users[uid] = newUser(uid, officer, team);
-    if (!teams[team]) teams[team] = { team, dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0 };
+    if (!teams[team]) teams[team] = { team, dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, pfCalls: 0, pfDials: 0 };
     if (!byCategory[cat]) byCategory[cat] = { category: cat, dials: 0, calls: 0, dur: 0, connected: 0 };
     const bd = byDayUser[dk], u = users[uid], tm = teams[team], bc = byCategory[cat];
     u.days[day] = 1;
+    /* THE TWO FIGURES RIPOTI IS COUNTED BY (callRulePfTxt above). callPortfolioFigures is asked ONE ROW AT A TIME, so that this report's own rules (the officer's CURRENT team, the
+       scope) decide where a row lands while the counting itself stays the one definition the HOPE Calls slide reads: a 'g' row of a portfolio number adds its dials, a 'd' row of
+       portfolio numbers adds how many of them were spoken to. */
+    const pfig = callPortfolioFigures([g]);
+    totals.pfDials += pfig.pfDials; u.pfDials += pfig.pfDials; tm.pfDials += pfig.pfDials; bd.pfDials += pfig.pfDials;
+    totals.pfCalls += pfig.pfCalls; u.pfCalls += pfig.pfCalls; tm.pfCalls += pfig.pfCalls; bd.pfCalls += pfig.pfCalls;
+    if (cat === 'EXPECTED') u.pfExpected += pfig.pfCalls; else if (cat === 'DEFAULTER') u.pfDefaulter += pfig.pfCalls;
     if (g.kind === 'g') {
       totals.dials += n; bd.dials += n; u.dials += n; tm.dials += n; bc.dials += n;
       const outc = g.outcome;
@@ -2752,10 +2784,13 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
     // The rule, said on the screen; and said to be MISSING where the database is behind it.
     rule: callRuleTxt(reach),
     ...(legacy ? { ruleNote: RULE_NOTE } : !reach.known ? { ruleNote: REACH_NOTE } : {}),
+    // The same for the phone's Ripoti, which counts customers talked to (callRulePfTxt): its rule in words, and its note where the spoken-to figures are not known.
+    rulePf: callRulePfTxt(reach),
+    ...(!reach.known ? { ruleNotePf: PF_CALLS_NOTE } : {}),
     // Whether the reached figures are the rule's (false: they are null and ruleNote says which file to run), and the minimum
     // seconds they were counted by (null in a window with no call).
     reachKnown: reach.known, reachMin: reach.min,
-    byDay: Object.keys(byDayUser).sort().map(k => byDayUser[k]),
+    byDay: Object.keys(byDayUser).sort().map(k => ({ ...byDayUser[k], pfCalls: reachedOr(byDayUser[k].pfCalls) })),
     users: Object.keys(users).sort((a, b) => users[a].name < users[b].name ? -1 : users[a].name > users[b].name ? 1 : 0).map(k => {
       const u = users[k];
       /* The phone each officer REGISTERED with rides along, so the board that shows a name
@@ -2764,13 +2799,15 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
         dials: u.dials, calls: u.calls, duration: u.dur, otherDuration: u.odur,
         portfolio: u.pf, nonPortfolio: u.npf, ratio: ratioOf(u.pf, u.calls),
         uniqCustomers: u.uniqN, days: Object.keys(u.days).length,
-        expected: u.expected, defaulter: u.defaulter, connected: reachedOr(u.connected), connectRatio: reachedOr(ratioOf(u.connected, u.calls)) };
+        expected: u.expected, defaulter: u.defaulter, connected: reachedOr(u.connected), connectRatio: reachedOr(ratioOf(u.connected, u.calls)),
+        // Ripoti's own figures: portfolio numbers spoken to (null where not known), their split by list, and every portfolio dial
+        pfCalls: reachedOr(u.pfCalls), pfDials: u.pfDials, pfExpected: reachedOr(u.pfExpected), pfDefaulter: reachedOr(u.pfDefaulter) };
     }),
-    teams: Object.keys(teams).sort().map(k => { const t = teams[k]; return { team: t.team, branch: teamBranch.get(K(t.team)) || null, dials: t.dials, calls: t.calls, duration: t.dur, otherDuration: t.odur, portfolio: t.pf, nonPortfolio: t.npf, ratio: ratioOf(t.pf, t.calls) }; }),
+    teams: Object.keys(teams).sort().map(k => { const t = teams[k]; return { team: t.team, branch: teamBranch.get(K(t.team)) || null, manager: teamManager.get(K(t.team)) || null, dials: t.dials, calls: t.calls, duration: t.dur, otherDuration: t.odur, portfolio: t.pf, nonPortfolio: t.npf, ratio: ratioOf(t.pf, t.calls), pfCalls: reachedOr(t.pfCalls), pfDials: t.pfDials }; }),
     byCategory: Object.keys(byCategory).sort((a, b) => (CAT_ORDER[a] || 9) - (CAT_ORDER[b] || 9)).map(k => { const c = byCategory[k]; return { category: c.category, dials: c.dials, calls: c.calls, duration: c.dur, connected: reachedOr(c.connected), connectRatio: reachedOr(ratioOf(c.connected, c.calls)) }; }),
     // Outcomes belong to dials: the same number can be missed four times and reached once.
     byOutcome: Object.keys(byOutcome).sort((a, b) => (OUT_ORDER[a] || 9) - (OUT_ORDER[b] || 9)).map(k => { const o = byOutcome[k]; return { outcome: o.outcome, dials: o.dials, duration: o.dur }; }),
-    totals: { ...totals, connected: reachedOr(totals.connected) },
+    totals: { ...totals, connected: reachedOr(totals.connected), pfCalls: reachedOr(totals.pfCalls) },
   };
 }
 async function report(db, [dev, from, to, team, leader], nowMs) {
@@ -2962,10 +2999,10 @@ export async function reportCoreForPortal(db, user, { from, to, team, leader, us
       out.byDay = (out.byDay || []).filter(mate);
       out.teams = (out.teams || []).filter(mate);
       out.totals = {};
-      for (const f of ['dials', 'calls', 'duration', 'otherDuration', 'portfolio', 'nonPortfolio', 'connected']) {
+      for (const f of ['dials', 'calls', 'duration', 'otherDuration', 'portfolio', 'nonPortfolio', 'connected', 'pfCalls', 'pfDials']) {
         out.totals[f] = out.users.reduce((s, u) => s + (u[f] || 0), 0);
       }
-      if (out.reachKnown === false) out.totals.connected = null;   // not known for anybody: never a nought that reads as "nobody reached"
+      if (out.reachKnown === false) { out.totals.connected = null; out.totals.pfCalls = null; }   // not known for anybody: never a nought that reads as "nobody reached"
       out.totals.ratio = out.totals.calls ? out.totals.portfolio / out.totals.calls : 0;
     }
     out.userTeams = [...theirTeams];

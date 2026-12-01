@@ -224,7 +224,8 @@ async function readCalls(db, teams, nowMs, fmt) {
   const byToday = [...rows].sort((a, b) => a.callsToday - b.callsToday || a.pfToday - b.pfToday || a.name.localeCompare(b.name));
   const zero = byToday.filter(r => r.callsToday === 0), zeroWeek = rows.filter(r => r.callsWeek === 0).sort((a, b) => a.name.localeCompare(b.name));
   const L = [];
-  L.push('CALLS BY TEAM, today (' + today + ') and this week so far (' + mon + ' to ' + today + '). A call is one number rung in a day; portfolio is a call to a customer of the team. Figures are calls/portfolio. They reach the system when an officer\'s phone syncs, so a team can read 0 early in the day or when its officers have not opened the app.');
+  L.push('CALLS BY TEAM, today (' + today + ') and this week so far (' + mon + ' to ' + today + '). A call is one number rung in a day; portfolio is a call to a customer of the team. Figures are calls/portfolio. They reach the system when an officer\'s phone syncs, so a team can read 0 early in the day or when its officers have not opened the app. '
+    + '(The phone\'s Ripoti counts another way: its "Simu" is a customer talked to, a portfolio number spoken to for longer than the minimum seconds; these team figures are numbers rung.)');
   L.push('Teams in view: ' + rows.length + '; registered active officers: ' + officers + '; officers with no call today: ' + officersNone + '.');
   L.push('Teams with NO call today: ' + (zero.length ? zero.length + ': ' + zero.slice(0, SHOW_ZERO).map(r => r.name + ' (' + r.officers + ' officers)').join(', ') + (zero.length > SHOW_ZERO ? ', and ' + (zero.length - SHOW_ZERO) + ' more' : '') : 'none') + '.');
   if (rows.length <= SHOW_ALL_UP_TO) L.push('Every team, today, lowest first: ' + byToday.map(r => r.name + ' ' + pair(r.callsToday, r.pfToday)).join(', ') + '.');
@@ -454,6 +455,16 @@ export function mineLines(rep, name, today, mon) {
     const reached = num(u.connected) == null ? 'reached: not known' : 'reached ' + u.connected + ' of ' + u.calls + ' numbers';
     L.push('THIS WEEK (' + mon + ' to ' + today + '): ' + (Number(u.calls) || 0) + ' calls, ' + (Number(u.portfolio) || 0) + ' portfolio, on ' + (Number(u.days) || 0) + ' day' + (Number(u.days) === 1 ? '' : 's') + '; portfolio talk time ' + mmss(u.duration) + '; ' + reached + '.');
   } else L.push('THIS WEEK (' + mon + ' to ' + today + '): no calls recorded for you yet.');
+  /* RIPOTI'S COUNT (handbook Part 186). Since 1 Dec 2026 the phone's Ripoti counts a call as a customer talked to ("no of calls should be no of dinstict customers someone
+     talked too - then majaribio carry all portifolio dials", the owner). The person's leader reads THOSE figures, so the helper is given them too, from the same report, and
+     says which count is which: never two different numbers under the one word "calls". Not known (the database behind the reached rule) is said, never a nought. */
+  const rk = !(rep && rep.reachKnown === false);
+  const said = v => (num(v) != null ? String(v) : 'not known');
+  const talked = v => (rk ? said(v) : 'not known');
+  const ofDay = k => (day.length ? (day.some(r => num(r[k]) == null) ? null : sum(k)) : 0);
+  L.push('BY RIPOTI\'S COUNT (the report your leader reads on the phone: a call, "Simu", is a customer talked to = a portfolio number spoken to for longer than the minimum seconds, once a day; '
+    + '"Majaribio" are all dials to portfolio numbers): today customers talked to ' + talked(ofDay('pfCalls')) + ', portfolio dials ' + said(ofDay('pfDials'))
+    + (u ? '; this week customers talked to ' + talked(u.pfCalls) + ', portfolio dials ' + said(u.pfDials) : '') + '.');
   L.push('Calls reach the system when your phone syncs, so a figure can be low until it has.');
   return L;
 }

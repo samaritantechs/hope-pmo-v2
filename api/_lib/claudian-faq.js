@@ -65,8 +65,8 @@ const ENTRIES = [
     sw: { q: 'Nifanye nini ili kufikia malengo?', a: 'Anza na simu za portfolio: piga kila mteja wa orodha ya leo (Exp.Def, Def, Exp), andika ahadi za kulipa na uzifuatilie siku ya ahadi. Lengo ni simu {callsDay}+ kwa siku, makusanyo {colPct}% na urejeshaji {recPct}%.' },
     en: { q: 'What should I do to reach the targets?', a: 'Start with portfolio calls: call every customer on today\'s list (Exp.Def, Def, Exp), record promises to pay and follow them up on the promised day. The aim is {callsDay}+ calls a day, collection {colPct}% and recovery {recPct}%.' } },
   { id: 'reached', any: true,
-    sw: { q: 'Reached % inamaanisha nini?', a: 'Ni asilimia ya namba ulizopigia ambazo mlizungumza kwa zaidi ya sekunde {minSecs}. Simu iliyoita bila kupokelewa, au iliyokatika ndani ya sekunde hizo, haihesabiwi kuwa imefikiwa.' },
-    en: { q: 'What does Reached % mean?', a: 'The share of the numbers you rang that you spoke to for longer than {minSecs} seconds. A call that rang out, or ended inside that time, does not count as reached.' } },
+    sw: { q: 'Reached % inamaanisha nini?', a: 'Ni asilimia ya namba ulizopigia ambazo mlizungumza kwa zaidi ya sekunde {minSecs}. Kwenye Ripoti ya HOPE Calls inahesabiwa kwa namba za portfolio pekee: wateja ulioongea nao kati ya namba za portfolio ulizopigia. Simu iliyoita bila kupokelewa, au iliyokatika ndani ya sekunde hizo, haihesabiwi kuwa imefikiwa.' },
+    en: { q: 'What does Reached % mean?', a: 'The share of the numbers you rang that you spoke to for longer than {minSecs} seconds. On the Ripoti of HOPE Calls it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang. A call that rang out, or ended inside that time, does not count as reached.' } },
   { id: 'percentages', any: true,
     sw: { q: 'Makusanyo %, Urejeshaji % na Mauzo % ni nini?', a: 'Makusanyo % = kilichokusanywa ÷ kilichotarajiwa. Urejeshaji % = kilichorejeshwa ÷ kisichokusanywa (kilichotarajiwa ambacho hakijakusanywa). Mauzo % = mauzo ÷ lengo la wiki la timu.' },
     en: { q: 'What are Collection %, Recovery % and Sales %?', a: 'Collection % = collected ÷ expected. Recovery % = recovered ÷ the uncollected (expected and not collected). Sales % = sales ÷ the team\'s weekly target.' } },
@@ -100,8 +100,8 @@ const ENTRIES = [
     sw: { q: 'Namtafutaje mteja?', a: 'Tumia kisanduku cha kutafuta: andika jina, REF au namba ya simu. Kadi ya mteja inaonyesha deni, rejesho na hali yake.' },
     en: { q: 'How do I find a customer?', a: 'Use the search box: type the name, REF or phone number. The customer\'s card shows the arrears, the installment and the status.' } },
   { id: 'call-report', call: 'leader',
-    sw: { q: 'Ripoti ya simu inaonyesha nini?', a: 'Kwa kila afisa: simu, muda wa mazungumzo ya portfolio, simu nje ya portfolio, asilimia ya portfolio na Reached %.' },
-    en: { q: 'What does the calls report show?', a: 'For each officer: calls, portfolio talk time, non-portfolio calls, the portfolio share and Reached %.' } },
+    sw: { q: 'Ripoti ya simu inaonyesha nini?', a: 'Kwa kila afisa: Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku), Majaribio chini yake (kila upigaji kwa namba za portfolio), muda wa mazungumzo ya portfolio, COL na REC (wateja haohao kwa orodha), namba nje ya portfolio na asilimia ya portfolio. Reached % ni Simu kati ya namba za portfolio zilizopigiwa.' },
+    en: { q: 'What does the calls report show?', a: 'For each officer: Simu (customers talked to: portfolio numbers spoken to for longer than {minSecs} seconds, once a day), Majaribio under it (every dial to a portfolio number), portfolio talk time, COL and REC (the same customers by list), numbers outside the portfolio and the portfolio share. Reached % is Simu out of the portfolio numbers rung.' } },
 
   // ---- the portal, by screen ----
   { id: 'dash-arrows', tabs: ['dashboard'],

@@ -11,7 +11,7 @@ import { CALL_REPORT_RPC, EXPECTED_PHONE_WINDOW_RPC, SNAPSHOT_TOTALS_RPC, DEFAUL
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
-const { callApi, pnorm, dsFmt, reportCoreForPortal } = await import('../api/_lib/call-core.js');
+const { callApi, pnorm, dsFmt, reportCoreForPortal, boardRowsFromLogs, callRollupRows } = await import('../api/_lib/call-core.js');
 
 const NOW = Date.parse('2026-07-24T09:00:00Z');   // Friday noon EAT
 const T1 = Date.parse('2026-07-24T05:00:00Z');    // this morning EAT -- calls synced below
@@ -827,6 +827,173 @@ test('reports are leader-only and live-scoped off the teams role columns', async
   assert.equal(u.defaulter, 1);
   assert.equal(u.position, 'Officer');
   assert.deepEqual(d.byCategory.map(c => c.category), ['EXPECTED', 'DEFAULTER', 'OTHER']);
+});
+
+/* RIPOTI COUNTS CUSTOMERS TALKED TO (handbook Part 186):
+
+     "Even at "ripoti" in calls interface - no of calls should be no of dinstict customers someone talked too - then majaribio carry all
+      portifolio dials."                                                                                      -- the owner, 1 Dec 2026
+
+   The report carries, beside the figures it always had, the two the Presentation's HOPE Calls slide has been counted by since 29 Nov
+   (callPortfolioFigures): pfCalls = the portfolio numbers SPOKEN TO for longer than the minimum seconds, a number once a day however often
+   it was rung; pfDials = every dial to a portfolio number. The phone's Ripoti draws those two as Simu and Majaribio. */
+const RIPOTI_CALLS = [
+  // "calling 1x5 = 1 call": the expected customer is rung five times and spoken to once (30 s)
+  { ts: T1, dur: 0, dir: 'out', num: '0712000001' }, { ts: T1 + 1000, dur: 3, dir: 'out', num: '0712000001' }, { ts: T1 + 2000, dur: 30, dir: 'out', num: '0712000001' },
+  { ts: T1 + 3000, dur: 0, dir: 'out', num: '0712000001' }, { ts: T1 + 4000, dur: 5, dir: 'out', num: '0712000001' },
+  // the defaulter's guarantor is rung three times and never spoken to: five seconds is NOT longer than the minimum of five
+  { ts: T1 + 5000, dur: 5, dir: 'out', num: '0715000001' }, { ts: T1 + 6000, dur: 0, dir: 'out', num: '0715000001' }, { ts: T1 + 7000, dur: 4, dir: 'out', num: '0715000001' },
+  // the defaulter himself is spoken to (20 s)
+  { ts: T1 + 8000, dur: 20, dir: 'out', num: '0714000001' },
+  // the collection customer's own guarantor is rung once and hangs up after two seconds: a number rung on the collection list that was NOT talked to (so "rung" and "talked to" differ on both lists)
+  { ts: T1 + 9500, dur: 2, dir: 'out', num: '0713000001' },
+  // a number that is nobody's on the book, talked to for a minute: not a call of Ripoti, and not a dial of it either
+  { ts: T1 + 9000, dur: 60, dir: 'out', num: '0799999999' },
+  // the day before, the same expected customer is spoken to again: a number counts once a DAY
+  { ts: T1 - 86400000, dur: 12, dir: 'out', num: '0712000001' },
+];
+test('RIPOTI COUNTS CUSTOMERS TALKED TO: Simu is the portfolio numbers spoken to (once a day, however often rung), Majaribio is every portfolio dial, and the figures the report always had are as they were', async () => {
+  const db = await registeredDb();
+  await callApi(db, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
+  const d = await callApi(db, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW);
+  assert.equal(d.ok, true);
+  // the two new figures
+  assert.equal(d.totals.pfCalls, 3, 'the expected customer on two days (1 + 1) and the defaulter (1): three customers talked to; the guarantor rung three times was never spoken to');
+  assert.equal(d.totals.pfDials, 11, 'every dial to a portfolio number: 5 + 3 + 1 + 1 today and 1 yesterday; the stranger\'s minute is not one of them');
+  // the figures the report always had, untouched (the portal's Call Reports tab reads these)
+  assert.equal(d.totals.dials, 12, 'every dial of every kind');
+  assert.equal(d.totals.calls, 6, 'numbers rung, a number once a day: the customer (two days), her guarantor, the defaulter\'s guarantor, the defaulter, the stranger');
+  assert.equal(d.totals.portfolio, 5);
+  assert.equal(d.totals.nonPortfolio, 1);
+  assert.equal(d.totals.connected, 4, 'numbers reached of every kind: the three customers talked to and the stranger');
+  assert.equal(d.totals.duration, 0 + 3 + 30 + 0 + 5 + 5 + 0 + 4 + 20 + 2 + 12, 'talk time is portfolio talk time, as before');
+  assert.equal(d.totals.otherDuration, 60);
+  // the officer's own row: the same figures, and COL / REC are the customers talked to by list
+  const u = d.users.find(x => x.name === 'JUMA ISSA');
+  assert.deepEqual([u.pfCalls, u.pfDials, u.pfExpected, u.pfDefaulter], [3, 11, 2, 1], 'two talks with the collection customer (two days), one with the defaulter');
+  assert.deepEqual([u.calls, u.dials, u.expected, u.defaulter, u.nonPortfolio], [6, 12, 3, 2, 1], 'numbers rung by list are as they were, and are NOT the customers talked to: three rung on the collection list (two talked to), two on the defaulters book (one talked to)');
+  // a leader who made no call is on the board at nought, never missing and never "not known"
+  const asha = d.users.find(x => x.name === 'ASHA JUMA');
+  assert.deepEqual([asha.pfCalls, asha.pfDials, asha.pfExpected, asha.pfDefaulter], [0, 0, 0, 0]);
+  // the team's line
+  const tm = d.teams.find(x => x.team === 'KONGOWE');
+  assert.deepEqual([tm.pfCalls, tm.pfDials], [3, 11]);
+  // the rule, in words, with the minimum it was counted by
+  assert.equal(d.reachKnown, true); assert.equal(d.reachMin, 5);
+  assert.ok(d.rulePf.includes('zaidi ya sekunde 5') && d.rulePf.includes('for over 5 seconds'), d.rulePf);
+  assert.ok(d.rulePf.includes('mara moja kwa siku') && d.rulePf.includes('once a day') && d.rulePf.includes('Majaribio = kila upigaji kwa namba za portfolio'), d.rulePf);
+  assert.equal(d.ruleNotePf, undefined, 'no note where the figures are known');
+  assert.ok(d.rule && d.rule !== d.rulePf, 'the older sentence is still sent for the screens that count numbers rung');
+  // ONE DEFINITION with the Presentation's HOPE Calls slide: the board's rows, made from the very same call rows, say the same two figures
+  const logs = db._dump('call_logs');
+  const board = boardRowsFromLogs(logs, '2026-07-23', '2026-07-24', 5).find(b => b.name === 'JUMA ISSA');
+  assert.deepEqual([board.pfCalls, board.pfDials], [u.pfCalls, u.pfDials], 'the slide and Ripoti cannot disagree about what a call is');
+  // each day's own row carries the same two figures (the helper's "today" is read off these): Friday 2 and 10, Thursday 1 and 1
+  const dayOf = k => d.byDay.filter(r => r.day === k && r.officer === 'JUMA ISSA').map(r => [r.pfCalls, r.pfDials]);
+  assert.deepEqual(dayOf('2026-07-24'), [[2, 10]]); assert.deepEqual(dayOf('2026-07-23'), [[1, 1]]);
+  assert.deepEqual(d.byDay.map(r => [r.calls, r.dials]).sort(), [[1, 1], [5, 11]].sort(), 'and the figures a day\'s row always had are as they were');
+  // one day alone: the day before is its own count
+  const fri = await callApi(db, 'api_callReport', ['d2', '2026-07-24', '2026-07-24'], NOW);
+  assert.deepEqual([fri.totals.pfCalls, fri.totals.pfDials], [2, 10]);
+  const thu = await callApi(db, 'api_callReport', ['d2', '2026-07-23', '2026-07-23'], NOW);
+  assert.deepEqual([thu.totals.pfCalls, thu.totals.pfDials], [1, 1]);
+});
+
+test('RIPOTI, THE MINIMUM AND THE UNKNOWN: the setting decides what "talked to" is; where the database is behind the rule the spoken-to figures are null (a dash, never a nought) and the note names the file; the dials are still known', async () => {
+  const db = await registeredDb();
+  await callApi(db, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
+  // a longer minimum: 12 seconds is no longer a talk, 20 and 30 still are
+  db._dump('settings').push({ key: 'CALL_MIN_SECS', value: '12' });
+  const strict = await callApi(db, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW + 60000);
+  assert.equal(strict.reachMin, 12);
+  assert.deepEqual([strict.totals.pfCalls, strict.totals.pfDials], [2, 11], 'the 12-second talk of the day before is not longer than twelve; the dials do not move with the setting');
+  const su = strict.users.find(x => x.name === 'JUMA ISSA');
+  assert.deepEqual([su.pfExpected, su.pfDefaulter, su.expected, su.defaulter], [1, 1, 3, 2], 'COL and REC move with the setting (customers talked to); the numbers rung by list do not');
+  assert.ok(strict.rulePf.includes('zaidi ya sekunde 12'), strict.rulePf);
+  // a rollup from a database function older than db/RUN-ME-088: its 'd' rows carry no mark, so what was reached is not known
+  const roll = callRollupRows(db._dump('call_logs'), undefined, 5).map(r => (r.kind === 'd' ? { ...r, outcome: null } : r));
+  const old = { ...db, from: (...a) => db.from(...a), rpc: (name, args) => (name === 'call_report_rollup' ? Promise.resolve({ data: roll, error: null }) : db.rpc(name, args)) };
+  const d = await callApi(old, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW + 120000);
+  assert.equal(d.reachKnown, false);
+  assert.equal(d.totals.pfCalls, null, 'not known is null, never 0');
+  assert.equal(d.totals.pfDials, 11, 'a dial needs no rule: it is known');
+  const u = d.users.find(x => x.name === 'JUMA ISSA');
+  assert.deepEqual([u.pfCalls, u.pfExpected, u.pfDefaulter, u.pfDials], [null, null, null, 11]);
+  assert.equal(d.teams.find(x => x.team === 'KONGOWE').pfCalls, null);
+  assert.deepEqual(d.byDay.map(r => [r.pfCalls, r.pfDials]).sort((a, b) => a[1] - b[1]), [[null, 1], [null, 10]], 'a day\'s row too: not known, with its dials');
+  assert.ok(d.ruleNotePf && d.ruleNotePf.includes('db/RUN-ME-088') && d.ruleNotePf.includes('Simu'), 'the phone is told which file to run, in its own words');
+  // the portal's narrowing to ONE officer adds its totals up from the officers' rows: what is not known stays null there too, never the nought a sum of nulls would give
+  const oneOld = await reportCoreForPortal(old, { name: 'ADMIN', role: 'ADMIN', teams: null, tabs: ['calls'] }, { from: '2026-07-23', to: '2026-07-24', user: 'JUMA ISSA' }, NOW + 180000);
+  assert.equal(oneOld.user, 'JUMA ISSA'); assert.ok(oneOld.userTeams.includes('KONGOWE'), 'the narrowing ran: ' + JSON.stringify(oneOld.userTeams));
+  assert.deepEqual([oneOld.totals.pfCalls, oneOld.totals.connected, oneOld.totals.pfDials, oneOld.totals.dials], [null, null, 11, 12]);
+  // and where it IS known, the narrowed totals are the officers' own figures added up
+  const oneNew = await reportCoreForPortal(db, { name: 'ADMIN', role: 'ADMIN', teams: null, tabs: ['calls'] }, { from: '2026-07-23', to: '2026-07-24', user: 'JUMA ISSA' }, NOW + 240000);
+  assert.deepEqual([oneNew.totals.pfCalls, oneNew.totals.pfDials], [2, 11], 'at the twelve-second minimum this book is on: two customers talked to, eleven portfolio dials');
+  assert.ok(!d.rulePf.includes('sekunde 5'), 'and the rule is not said with a minimum nobody counted by');
+});
+
+/* What one calls report asks the database for, with the function installed, ten minutes after the last one (so nothing is still remembered): the handset, the teams with the
+   codes and roles laid over them (readTeamsAll), the officers, and the ONE grouped answer. Measured on the code as it was before 1 Dec 2026 and on the change: the same six. */
+const REPORT_ASKS = ['from:call_users', 'from:teams', 'from:access_codes', 'from:roles', 'from:call_users', 'rpc:call_report_rollup'];
+test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the database function installed the customers-talked-to figures are read off the one grouped answer the report already asked for, and they equal the row road\'s', async () => {
+  const slowDb = await registeredDb();
+  await callApi(slowDb, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
+  const slow = await callApi(slowDb, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW);
+  // the live book: db/RUN-ME-042 and 088 are run, so the report asks the function (the fake's transcription of the SQL)
+  const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
+  _clearWidgetCache();
+  const db = fakeDb(makeTables(), { rpc: CALL_REPORT_RPC });
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
+  await callApi(db, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
+  const fast = await callApi(db, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW);
+  assert.deepEqual(fast.totals, slow.totals, 'the function\'s road and the row road say the same totals, the two new figures among them');
+  assert.deepEqual([fast.totals.pfCalls, fast.totals.pfDials], [3, 11]);
+  const pick = r => r.users.map(u => [u.name, u.pfCalls, u.pfDials, u.pfExpected, u.pfDefaulter, u.calls, u.dials]);
+  assert.deepEqual(pick(fast), pick(slow), 'and the same for every officer');
+  assert.deepEqual(fast.teams, slow.teams);
+  assert.equal(fast.rulePf, slow.rulePf);
+  const asks = [];
+  const spy = { ...db, from: t => { asks.push('from:' + t); return db.from(t); }, rpc: (n, a) => { asks.push('rpc:' + n); return db.rpc(n, a); } };
+  await callApi(spy, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW + 600000);
+  const names = [...new Set(asks)].sort();
+  assert.ok(names.includes('rpc:call_report_rollup'), 'the one grouped answer is what it reads: ' + names.join(', '));
+  assert.ok(!names.includes('from:call_logs'), 'never the call rows themselves where the function answers');
+  assert.ok(!names.some(n => /call_board_rollup|followup_status|repayment_snapshots|defaulter_snapshots/.test(n)), 'and nothing of the books or the slide\'s function: ' + names.join(', '));
+  assert.equal(asks.filter(a => a === 'rpc:call_report_rollup').length, 1, 'asked once');
+  // THE WHOLE LIST OF WHAT A REPORT ASKS, pinned: the manager's name and the two new figures came from what was already read, so the list is exactly what it was before 1 Dec 2026
+  // (one more ask anywhere here is a read added to the call app's report: CLAUDE.md section 1)
+  if (process.env.SHOW_ASKS) console.log('ASKS ' + JSON.stringify(asks));
+  assert.deepEqual(asks.slice().sort(), REPORT_ASKS.slice().sort(), 'the report asks: ' + JSON.stringify(asks));
+});
+
+test('CALL REPORTS, BY TEAM: each team\'s line names its MANAGER as Teams & Staff holds it, a cell that names nobody is nobody, and the branch is still sent', async () => {
+  // the book is made BEFORE anybody signs in: the teams are read once for a database and kept (readTeamsAll), so a cell changed afterwards would not be seen
+  const t = makeTables();
+  t.teams.find(x => x.team === 'KONGOWE').branch = 'KIBAHA-KONGOWE';
+  t.teams.find(x => x.team === 'MBAGALA').manager = 'NO MANAGER';
+  t.teams.push({ team: 'CHANIKA', opm: null, recovery: null, gmo: null, manager: ' - ', credit: null, expected: null, bike: null, team_code: 'CHA789' });
+  const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
+  _clearWidgetCache();
+  const db = fakeDb(t);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
+  await callApi(db, 'api_callRegister', ['m1', 'MBA OFFICER', '', '', '0711000111', 'MBA456'], NOW);
+  await callApi(db, 'api_callRegister', ['c1', 'CHA OFFICER', '', '', '0711000222', 'CHA789'], NOW);
+  await callApi(db, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
+  await callApi(db, 'api_callSync', ['m1', [{ ts: T1, dur: 40, dir: 'out', num: '0712000003' }]], NOW);
+  await callApi(db, 'api_callSync', ['c1', [{ ts: T1, dur: 40, dir: 'out', num: '0799000000' }]], NOW);
+  const d = await reportCoreForPortal(db, ADMIN_U, { from: '2026-07-23', to: '2026-07-24' }, NOW + 900000);
+  const by = Object.fromEntries(d.teams.map(t => [t.team, t]));
+  assert.equal(by.KONGOWE.manager, 'BOB M');
+  assert.equal(by.KONGOWE.branch, 'KIBAHA-KONGOWE', 'the branch is still in the answer: only the table stopped drawing it');
+  assert.equal(by.MBAGALA.manager, null, '"NO MANAGER" is a way of saying nobody, not a person');
+  assert.equal(by.CHANIKA.manager, null, 'and so is a dash');
+  assert.deepEqual([by.KONGOWE.pfCalls, by.KONGOWE.pfDials, by.MBAGALA.pfCalls, by.MBAGALA.pfDials], [3, 11, 1, 1]);
+  // narrowed to one person's teams, the totals are added up again from the people left: the two figures with them
+  const one = await reportCoreForPortal(db, ADMIN_U, { from: '2026-07-23', to: '2026-07-24', user: 'MBA OFFICER' }, NOW + 900000);
+  assert.deepEqual([one.totals.pfCalls, one.totals.pfDials, one.totals.calls], [1, 1, 1]);
+  assert.deepEqual(one.teams.map(t => [t.team, t.manager]), [['MBAGALA', null]]);
 });
 
 /* "There is roles expected and pmo expected, recovery and pmo recovery -- which one should be

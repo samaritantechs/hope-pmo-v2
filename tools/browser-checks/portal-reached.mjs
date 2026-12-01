@@ -16,7 +16,7 @@
        npm i --no-save playwright-core
        node tools/browser-checks/portal-reached.mjs
 
-   CHROME overrides the browser path. Exit code 0 = everything passed. The dates are worked out from today, so it runs on any day. */
+   CHROME overrides the browser path; SHOTS=<dir> saves a picture of the By team board (the Manager column of 1 Dec 2026, handbook Part 186). Exit code 0 = everything passed. The dates are worked out from today, so it runs on any day. */
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
+const SHOTS = process.env.SHOTS || '';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
 const { CALL_REPORT_RPC, CALL_REPORT_OLD_RPC, CALL_BOARD_RPC, CALL_BOARD_OLD_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
 const { portalApi } = await import(path.join(ROOT, 'api/_lib/portal-core.js'));
@@ -44,7 +45,8 @@ const calls = () => [
   L('c10', 'u2', 'BEN M', 'MBAGALA', '08', 6, { portfolio: false, category: null, ref: '' }),
 ];
 const book = rpc => fakeDb({
-  teams: [{ team: 'KONGOWE', team_code: 'KON1', expected: 'ASHA K' }, { team: 'MBAGALA', team_code: 'MBA1', recovery: 'BEN M' }],
+  // a manager on one team and a cell that names nobody on the other: the By team table shows the manager where it showed the branch (the owner, 1 Dec 2026; handbook Part 186)
+  teams: [{ team: 'KONGOWE', team_code: 'KON1', expected: 'ASHA K', manager: 'MENEJA WA KONGOWE', branch: 'KIBAHA-KONGOWE' }, { team: 'MBAGALA', team_code: 'MBA1', recovery: 'BEN M', manager: 'NO MANAGER', branch: 'TEMEKE' }],
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'CALL_MIN_SECS', value: '5' }],
   access_codes: [{ code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['calls', 'present', 'dashboard'] }],
   call_users: [{ user_id: 'u1', name: 'ASHA K', team: 'KONGOWE', role: 'OFFICER', active: true }, { user_id: 'u2', name: 'BEN M', team: 'MBAGALA', role: 'OFFICER', active: true }],
@@ -103,6 +105,10 @@ const callsTab = async page => {
   await page.evaluate(() => go('calls'));
   await page.waitForFunction(() => /Reached/.test(document.getElementById('view').textContent), null, { timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(300);
+  if (SHOTS) {
+    const card = await page.$('#clTeam');
+    if (card) { await card.scrollIntoViewIfNeeded(); fs.mkdirSync(SHOTS, { recursive: true }); await card.screenshot({ path: path.join(SHOTS, 'calls-by-team.png') }); }
+  }
   return page.evaluate(() => {
     const tiles = {}; document.querySelectorAll('#view .kpi').forEach(k => { tiles[(k.querySelector('.l') || {}).textContent] = [(k.querySelector('.v') || {}).textContent, (k.querySelector('.s') || {}).textContent || '']; });
     const boardOf = id => {
@@ -114,7 +120,7 @@ const callsTab = async page => {
       const all = [...t.querySelectorAll('tbody tr, tfoot tr')];
       return { head, rows: all.filter(tr => !isTotal(tr)).map(cellsOf), foot: all.filter(isTotal).map(cellsOf) };
     };
-    return { tiles, notes: [...document.querySelectorAll('#view .note')].map(n => [n.className, n.textContent]), cat: boardOf('clCat'), out: boardOf('clOut'), html: document.getElementById('view').innerHTML.length };
+    return { tiles, notes: [...document.querySelectorAll('#view .note')].map(n => [n.className, n.textContent]), cat: boardOf('clCat'), out: boardOf('clOut'), team: boardOf('clTeam'), html: document.getElementById('view').innerHTML.length };
   });
 };
 const colOf = (b, label) => { const i = b.head.findIndex(h => h.replace(/[^A-Za-z% ]/g, '').trim() === label); return { i, cells: b.rows.map(r => r[i]), foot: b.foot.map(r => r[i]) }; };
@@ -144,6 +150,13 @@ const callsSlide = async page => {
   check('1 the screen says what Reached means, with the minimum', c.notes.some(n => /Reached = a number spoken to for longer than 5 seconds/.test(n[1])));
   check('1 no red line about a file to run', !c.notes.some(n => /RUN-ME-088/.test(n[1])));
   check('1 the category board is drawn', !!c.cat && c.cat.rows.length === 2, c.cat ? JSON.stringify(c.cat.head) : 'not found');
+  // "at call reports tab, on Kwa timu / By team ... replace the branch column with manager name"
+  check('1 By team: the manager stands where the branch stood (first after S/N) and there is no Branch column', !!c.team && c.team.head[0] === 'S/N' && c.team.head[1] === 'Manager' && c.team.head[2] === 'Team' && !c.team.head.includes('Branch'), c.team ? JSON.stringify(c.team.head) : 'not found');
+  if (c.team) {
+    const byTeam = Object.fromEntries(c.team.rows.map(r => [r[2], r]));
+    check('1 By team: KONGOWE names its manager; a cell that says NO MANAGER is drawn as nobody, never as a person; the branch is drawn nowhere in the table', (byTeam.KONGOWE || [])[1] === 'MENEJA WA KONGOWE' && (byTeam.MBAGALA || ['', 'x'])[1] === '' && !c.team.rows.some(r => r.includes('KIBAHA-KONGOWE') || r.includes('TEMEKE')), JSON.stringify(c.team.rows));
+    check('1 By team: the figures of the table are as they were (calls, dials, portfolio)', c.team.head.join('|').replace(/[^A-Za-z|% /-]/g, '') === 'S/N|Manager|Team|Calls|Dials|Talk time|Portfolio|Non-portfolio|Portfolio %', JSON.stringify(c.team.head));
+  }
   if (c.cat) {
     const r = colOf(c.cat, 'Reached'), p = colOf(c.cat, 'Reached %');
     check('1 by category: Reached 2 and 1, total 3', JSON.stringify(r.cells) === '["2","1"]' && r.foot[0] === '3', JSON.stringify([r.cells, r.foot]));

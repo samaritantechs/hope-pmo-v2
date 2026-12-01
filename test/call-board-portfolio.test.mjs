@@ -66,10 +66,16 @@ const CORE_CODE = jsCode(CORE), PORTAL_CODE = jsCode(PORTAL);
 
 test('the two figures are made in ONE place in JavaScript, riding beside the figures callTotals has always made, and the portal counts nothing itself', () => {
   assert.equal((CORE_CODE.match(/export function callPortfolioFigures\(roll\)/g) || []).length, 1, 'one definition');
-  assert.equal((CORE_CODE.match(/callPortfolioFigures\(/g) || []).length, 2, 'its definition and its one use, inside boardRowsFromLogs');
+  assert.equal((CORE_CODE.match(/callPortfolioFigures\(/g) || []).length, 3, 'its definition and its two uses: the board\'s rows and, since 1 Dec 2026 (Part 186), the report the phone\'s Ripoti reads');
   const board = CORE_CODE.slice(CORE_CODE.indexOf('export function boardRowsFromLogs('), CORE_CODE.indexOf('const RULE_NOTE'));
   assert.equal((board.match(/callPortfolioFigures\(/g) || []).length, 1, 'used once in the board\'s rows (the one map over the officers)');
   assert.match(board, /\.\.\.callTotals\(roll\.get\(b\.name\) \|\| \[\]\), \.\.\.callPortfolioFigures\(roll\.get\(b\.name\) \|\| \[\]\)/, 'beside the old figures, which are untouched');
+  // the report (the phone's Ripoti, "no of calls should be no of dinstict customers someone talked too", Part 186) asks the SAME function one rollup row at a time, so that the
+  // report's own rules (the officer's current team, the scope) place a row while the counting stays this one definition
+  const rep = CORE_CODE.slice(CORE_CODE.indexOf('async function reportCore('), CORE_CODE.indexOf('async function report(db, [dev'));
+  assert.ok(rep.length > 3000, 'the report core is found');
+  assert.equal((rep.match(/callPortfolioFigures\(/g) || []).length, 1, 'used once in the report\'s walk');
+  assert.match(rep, /const pfig = callPortfolioFigures\(\[g\]\);/, 'one rollup row at a time');
   // what it counts: a 'g' row of a portfolio number is a dial; a 'd' row of a portfolio number carries the numbers reached; nothing else
   const fn = CORE_CODE.slice(CORE_CODE.indexOf('export function callPortfolioFigures(roll)'), CORE_CODE.indexOf('export function boardRowsFromLogs('));
   assert.match(fn, /if \(!r\.portfolio\) continue;\n {4}if \(r\.kind === 'g'\) t\.pfDials \+= num\(r\.calls\);\n {4}else if \(r\.kind === 'd'\) t\.pfCalls \+= num\(r\.uniq\);/);
@@ -96,15 +102,20 @@ test('the names the app, the stand-ins and the kept checks share: the file, the 
   assert.ok(app.includes("pfPct: ['pfCalls', 'portfolio']"), 'the total row\'s percentage is worked out from the totals of its two parts');
 });
 
-test('NOTHING IS ADDED TO /api/upload OR /api/call: the figures are made on the portal\'s board only, and the call path never imports the function that makes them for a screen', () => {
+test('NOTHING IS ADDED TO /api/upload, AND NO READ TO /api/call: the sync, the lists and the phone\'s own day never ask for the figures; the leader\'s Ripoti reads them off the rows its report already has', () => {
   for (const f of ['api/upload.js', 'api/call.js']) {
     const t = read(f);
     assert.ok(!/call_board_rollup|boardRowsFromLogs|callPortfolioFigures|pfCalls|pfDials|callBoardPf_|RUN-ME-092/.test(t), f + ' knows none of it');
   }
-  // inside call-core.js (which /api/call loads) the two uses are the board's alone: the sync, the lists, the phone's day and the report never ask for them
+  // inside call-core.js (which /api/call loads) the uses are the board's and, since 1 Dec 2026, the report's (a leader opening Ripoti): the sync, the lists and the phone's own day never ask for them
   const sync = jsCode(CORE.slice(CORE.indexOf('async function sync('), CORE.indexOf('/* ---------- comments / follow-up ---------- */')));
   assert.ok(sync.length > 1000 && !/callPortfolioFigures|pfCalls|pfDials/.test(sync), 'the sync (the write of every phone) does not');
-  assert.ok(!/callPortfolioFigures/.test(CORE_CODE.replace(CORE_CODE.slice(CORE_CODE.indexOf('export function callPortfolioFigures('), CORE_CODE.indexOf('const RULE_NOTE')), '')), 'nothing in call-core.js outside the definition and the board\'s rows asks for them');
+  const rest = CORE_CODE.replace(CORE_CODE.slice(CORE_CODE.indexOf('export function callPortfolioFigures('), CORE_CODE.indexOf('const RULE_NOTE')), '')
+    .replace(CORE_CODE.slice(CORE_CODE.indexOf('async function reportCore('), CORE_CODE.indexOf('async function report(db, [dev')), '');
+  assert.ok(rest.length > 50000 && !/callPortfolioFigures/.test(rest), 'nothing in call-core.js outside the definition, the board\'s rows and the report asks for them');
+  // and the report makes no read for them: its walk is arithmetic over the rollup rows (test/call.test.mjs counts the asks through the real door)
+  const rep = CORE_CODE.slice(CORE_CODE.indexOf('const pfig = callPortfolioFigures([g]);'), CORE_CODE.indexOf('const pfig = callPortfolioFigures([g]);') + 420);
+  assert.ok(!/await|db\.|fetchAll|rpc/.test(rep), 'the lines that add the two figures up wait for nothing and ask the database nothing');
 });
 
 test('the kept check holds the file to the production definition and breaks it on purpose; the two older checks strip what they do not hold', () => {

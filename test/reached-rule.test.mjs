@@ -300,10 +300,12 @@ test('the pages print a dash or a blank for a reached figure that is not known, 
   assert.match(PRESENT, /col\('pfPct','Reached %','pct'\)/);
   assert.match(APP, /function cellText\(r, c\)\{\n  var v = r\[c\.key\];\n  if \(c\.get\) v = c\.get\(r\);\n  if \(v==null \|\| v===''\) return '';/, 'a null cell is printed as nothing, on every table');
   // the phone
-  assert.match(CALL, /\(t\.connected == null \? '\\u2014'\n\s+: money\(t\.connected\) \+ \(t\.calls \? ' <span style="color:var\(--soft\);font-size:12px">' \+ pct\(t\.connected \/ t\.calls\) \+ '<\/span>' : ''\)\)/);
-  assert.match(CALL, /if \(d\.reachKnown === false\) t\.connected = null;/, 'one role\'s figure, added up on the phone, stays "not known" too');
+  // since 1 Dec 2026 (Part 186) the phone's Reached is the HOPE Calls slide's: the customers talked to out of the portfolio numbers rung, a dash where that is not known or nothing was rung
+  assert.match(CALL, /\(t\.pfCalls == null \|\| !t\.portfolio \? '\\u2014' : pct\(t\.pfCalls \/ t\.portfolio\)\)/);
+  assert.match(CALL, /var known_ = function\(v\)\{ return v == null \? '\\u2014' : money\(v\); \};/, 'a figure the server does not know is a dash on the phone, never a nought');
+  assert.match(CALL, /if \(d\.reachKnown === false\) \{ t\.connected = null; t\.pfCalls = null; \}/, 'one role\'s figures, added up on the phone, stay "not known" too');
   assert.match(CALL, /\(c\.connectRatio == null \? '' : ' \\u00B7 ' \+ pct\(c\.connectRatio\) \+ ' walipatikana'\)/);
-  assert.match(CALL, /\(d\.ruleNote \? '<div class="hint" style="color:var\(--bad\);font-size:11px;margin-bottom:8px">' \+ esc\(d\.ruleNote\) \+ '<\/div>' : ''\)/);
+  assert.match(CALL, /\(\(d\.ruleNotePf \|\| d\.ruleNote\) \? '<div class="hint" style="color:var\(--bad\);font-size:11px;margin-bottom:8px">' \+ esc\(d\.ruleNotePf \|\| d\.ruleNote\) \+ '<\/div>' : ''\)/, 'the red line that names the file, in the phone\'s own words where the server sends them');
 });
 
 /* ---- one definition, and the file ---- */
