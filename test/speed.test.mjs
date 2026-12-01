@@ -331,9 +331,11 @@ const BUDGETS = [
      at notification bar". The installed app asks for it about twice an hour for every signed-in handset. COLD it is the whole-book dashboard, exactly as the
      company line above is (its figures are the JUMLA of the person's own rows of that answer's Orodha), so it carries that screen's numbers; WARM it is ZERO
      trips: the company's rows are kept in memory for the whole process (refreshed for free by every whole-book viewer's dashboard, else at most once in half
-     an hour, once in five minutes while the database is failing), and a phone's own request only adds its teams' rows up. Three hundred phones cost one such
-     read, not three hundred: test/month-strip.test.mjs counts it (fifty asks at once are one dashboard; forty asks over twenty minutes read nothing). Could
-     the database do it instead? It does: these are the aggregate reads the all-teams dashboard already makes. Not on an upload or a call. */
+     an hour once two readings agree; one confirming reading five minutes after a first or a changed one; and while nothing settles, because the database
+     fails or the month is not whole, after 5, 10, 20 and then every 30 minutes: Part 190, addendum 1), and a phone's own request only adds its teams' rows
+     up. Three hundred phones cost one such read, not three hundred: test/month-strip.test.mjs counts it (fifty asks at once are one dashboard; the ask at
+     five minutes is one more; the fifty-nine asks of the half hour after it read nothing). Could the database do it instead? It does: these are the
+     aggregate reads the all-teams dashboard already makes. Not on an upload or a call. */
   ['Month strip (one team, cold)', 'monthStrip', {}, OFFICER, 83, 90000, 42, 5500],
   /* +3 TRIPS (2026-10-12): the legal recovery slide -- "add legal recovery slide at presentation,
      todays and weekly recovery columns as pmo recovery does". The notice register scoped like

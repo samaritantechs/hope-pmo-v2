@@ -14,7 +14,7 @@ import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
   totalsAggSlice, monthSummaryRows,
   tCustomers, tExpected, tCollected, tUncollected, tArrears, tPaidOver,
   recoveryByTeam, expdfRecoveryTotals, EXPDF_RECOVERY_FILE } from './snapshot-totals.js';
-import { cachedAnswer, noteAnswersChanged } from './answer-cache.js';
+import { cachedAnswer, noteAnswersChanged, answerSlot } from './answer-cache.js';
 import { recoveryStanding, standingWithAdj, standingSum, standingKey, recoveryRuleNote, defaulterDeckDays } from './snapshot-totals.js';
 import { pmoBoard, pmoPublicRow, isPmoRole, PMO_BANDS, PMO_BELOW, PMO_ROLE_KEY, PMO_ROLE_DEFAULT,
   PMO_BONUS_KEY, PMO_BONUS_ON_KEY, bonusOn, hasCollectionWord, pmoBand,
@@ -13500,15 +13500,27 @@ async function orodhaJudge(db, user, p, nowMs = Date.now()) {
    added up) from the SAME rows the dashboard builds. Nothing is worked out a second way: test/month-strip.test.mjs holds the strip equal to the person's own
    dashboard for an admin, a leader of several teams and a team's own code.
 
-   WHAT IT COSTS: NOTHING FOR EACH PHONE. The rows are the COMPANY's Orodha (every team), kept in memory for the whole process: refreshed for free whenever a
-   whole-book viewer's dashboard is computed (dashboardFull, companyFloors_), else made here by that same cached computation: ONE in flight however many phones
-   ask, at most once in STRIP_FRESH_MS when it brings a whole month and once in STRIP_RETRY_MS when it does not (a database that is struggling is asked for
-   less, never more). An older reading stands in at once while a new one is made (nobody waits for it), for up to STRIP_STAND_MS; only a process that holds
-   nothing whole for today waits, at most STRIP_BUDGET_MS, and a refresh that has run longer than STRIP_STUCK_MS is not waited for at all (the next one, after
-   the pause, joins the same shared computation if it is still alive and starts a new one if it is not). A phone's request then adds up its own teams' rows
-   in memory: no read of the database. Three hundred phones asking twice an hour cost what one admin with the dashboard open costs. Nothing here is on
-   /api/upload or /api/call. The reading is not dropped when this server takes a write (an upload's slices would each start a company dashboard beside the
-   upload itself): the strip follows an upload within half an hour, sooner whenever a whole-book viewer has the dashboard open.
+   WHAT IT COSTS: NOTHING FOR EACH PHONE BEYOND ITS SIGN-IN. The rows are the COMPANY's Orodha (every team), kept in memory for the whole process: refreshed
+   for free whenever a whole-book viewer's dashboard is computed (dashboardFull, companyFloors_), else made here: ONE in flight however many phones ask. A
+   phone's request then adds up its own teams' rows in memory: the FUNCTION reads nothing (the request still signs in at the door, as a position report
+   does). Three hundred phones asking twice an hour cost what one admin with the dashboard open costs. Nothing here is on /api/upload or /api/call.
+
+   A READING IS TRUSTED ONLY WHEN A SECOND ONE AGREES WITH IT (Part 190, addendum 1). A deck goes up in slices over a minute or more, and a company reading
+   made in that minute holds a half-written day (a team whose rows have not arrived yet reads its whole morning arrears as recovered). One read cannot tell.
+   So a reading is SETTLED only when the same figures are read again at least STRIP_CONFIRM_MS after they were first seen: longer than the answer cache keeps
+   a computation, so the second is never the first handed back. Settled, it is used as it is for STRIP_FRESH_MS and stands in at once while the next is made
+   (nobody waits for that one). Until a newer reading is settled, the LAST SETTLED one goes on being handed out (for STRIP_HOLD_MS from its own confirmation:
+   a consistent figure some minutes behind, never a half-written one). A process that holds no settled reading hands the unconfirmed one, there being
+   nothing better, and the phone is told to come back in minutes instead of in half an hour.
+
+   A DATABASE THAT IS STRUGGLING IS ASKED FOR LESS. After a refresh that did not end in a settled whole month (it failed, the month is still filling, or its
+   figures are not the last ones) the next is not started for STRIP_RETRY_MS, then twice that, up to the ordinary half hour (5, 10, 20, 30 minutes), and the
+   phone is told the same pace. Only a request that is handed nothing settled waits, at most STRIP_BUDGET_MS. A refresh that has run longer than
+   STRIP_STUCK_MS is not waited for, and the one after it is a NEW computation: the strip's refresh is never put under the dashboards' cache name (it can run
+   behind its response, where a host may pause it, and a dashboard's request must never be made to wait for that); it takes only what a dashboard already
+   holds or is itself computing, and hands its own FINISHED answer over (answerSlot). The reading is not dropped when this server takes a write (an upload's
+   slices would each start a company dashboard beside the upload itself): the strip follows an upload within the half hour, sooner whenever a whole-book
+   viewer has the dashboard open.
 
    A MONTH THAT IS STILL FILLING IS NOT SHOWN. The dashboard's month side stands down (monthReady false: every M. cell empty) while the month ledger fills or
    when it did not answer inside its budget. Such a reading never replaces a whole one of the same day, is never called fresh, and by itself gives no line: the
@@ -13524,56 +13536,100 @@ async function orodhaJudge(db, user, p, nowMs = Date.now()) {
    line, because a quiet notification is often folded to its first line alone. The four are named as the Orodha names them (Sales, ECol, Col, Rec). A figure
    that is not known (no early sheet this month, no deck paired yet) is a dash, never a nought; with none of the four known there is no line and the app keeps
    its plain one. */
-const STRIP_FRESH_MS = 30 * 60 * 1000;       // a whole reading this young is used as it is: no refresh is started
-const STRIP_STAND_MS = 3 * 60 * 60 * 1000;   // an older one stands in while a new one is made, and when none can be had, up to this age
-const STRIP_RETRY_MS = 5 * 60 * 1000;        // after a refresh that did not bring a whole month, the next one is not started sooner than this
+const STRIP_FRESH_MS = 30 * 60 * 1000;       // a SETTLED whole reading this young is used as it is: no refresh is started
+const STRIP_CONFIRM_MS = 3 * 60 * 1000;      // a reading is settled when the same figures are read again at least this long after they were first seen
+const STRIP_HOLD_MS = 50 * 60 * 1000;        // the last settled reading is handed out this long (from its confirmation) while a newer one is not settled yet
+const STRIP_STAND_MS = 3 * 60 * 60 * 1000;   // a reading older than this is not shown at all
+const STRIP_RETRY_MS = 5 * 60 * 1000;        // the pause after a refresh that did not end in a settled whole month; it doubles, up to STRIP_FRESH_MS
 const STRIP_STUCK_MS = 90 * 1000;            // a refresh that has run this long is not waited for (the host's own limit is sixty seconds)
-const STRIP_BUDGET_MS = 8000;                // how long a request waits for the company's dashboard when nothing stands in
-const STRIP_AGAIN_S = 1800, STRIP_AGAIN_SOON_S = 300;   // when the app is told to ask again: half an hour; five minutes after "not yet"
+const STRIP_AHEAD_MS = 2 * 60 * 1000;        // a reading stamped this little ahead of the asker's clock is still used (a request overtaken by a newer one)
+const STRIP_BUDGET_MS = 8000;                // how long a request waits for the company's dashboard when nothing settled can be handed to it
+const STRIP_AGAIN_S = 1800, STRIP_AGAIN_SOON_S = 300;   // when the app is told to ask again: half an hour; five minutes at the soonest when nothing is settled
 const stripBudget_ = () => Number(process.env.STRIP_BUDGET_MS) || STRIP_BUDGET_MS;
 const STRIP_COLS = ['mSalesPct', 'mEColPct', 'mColPct', 'mRecPct'];
 const STRIP_FIELDS = ['team', ...STRIP_COLS, ...STRIP_COLS.flatMap(k => ORODHA_PARTS[k])];
-const STRIP_MEMO = new WeakMap();            // db -> { day, at, rows, ready }: the company's Orodha, month side: one for the whole process
+/* db -> { cur, good }: the company's Orodha, month side: one for the whole process.
+     cur   the latest reading: { day, at, since, rows, ready, print, settled }. `since` is when these figures were FIRST seen, `at` when they were last read,
+           `print` the figures as one text (what "the same figures" compares), `settled` whether a second reading has agreed with them.
+     good  the last SETTLED whole reading of the day (cur itself once cur is settled). */
+const STRIP_MEMO = new WeakMap();
 const STRIP_BUSY = new WeakMap();            // db -> { p, at }: the one refresh in flight, and when it began
-const STRIP_TRIED = new WeakMap();           // db -> when the last refresh began (the pause after one that brought nothing whole)
+const STRIP_TRIED = new WeakMap();           // db -> { at, n }: when the last refresh began, and how many in a row have not ended in a settled whole month
+/** The pause after the n-th refresh in a row that did not end in a settled whole month: 5, 10, 20, 30, 30 ... minutes; none after one that did. */
+const stripPause_ = n => (n > 0 ? Math.min(STRIP_FRESH_MS, STRIP_RETRY_MS * Math.pow(2, Math.min(n, 8) - 1)) : 0);
 export const STRIP_TEXT = 'HOPE PMO \u00B7 mwezi huu / this month';
 export const STRIP_BIG_ALL = 'Mwezi huu hadi leo, kampuni nzima / This month so far, the whole company';
 export const STRIP_BIG_OWN = 'Mwezi huu hadi leo, timu zako / This month so far, your teams';
-/** Keep the month side of a company dashboard answer: every team's row, the twelve fields the strip reads and nothing else, and whether the month was whole. */
+/** Keep the month side of a company dashboard answer: every team's row, the twelve fields the strip reads and nothing else, whether the month was whole,
+    and whether these are the figures the reading before it held (a second reading that agrees is what settles them). */
 function noteCompanyOrodha_(db, nowMs, ans) {
   const teamPerf = ans && ans.teamPerf;
   if (!db || !Array.isArray(teamPerf)) return;
   const day = todayKey(nowMs), ready = ans.monthReady === true;
-  const had = STRIP_MEMO.get(db);
-  if (!ready && had && had.ready && had.day === day) return;        // a month still filling never replaces a whole one of the same day
+  const held = STRIP_MEMO.get(db) || { cur: null, good: null };
+  const had = held.cur && held.cur.day === day ? held.cur : null;
+  if (!ready && had && had.ready) return;                              // a month still filling never replaces a whole one of the same day
+  if (had && nowMs < had.at && had.at - nowMs < STRIP_AHEAD_MS && (had.ready || !ready)) return;   // an overtaken request's older reading never replaces a newer one
   const rows = teamPerf.filter(r => r && r.team != null && r.team !== '').map(r => { const o = {}; for (const k of STRIP_FIELDS) o[k] = r[k]; return o; });
-  STRIP_MEMO.set(db, { day, at: nowMs, rows, ready });
+  const print = JSON.stringify(rows.map(r => JSON.stringify(STRIP_FIELDS.map(k => (r[k] === undefined ? null : r[k])))).sort());
+  const same = !!had && had.ready === ready && had.print === print && nowMs >= had.at;              // the same figures, read again
+  const cur = same
+    ? { ...had, at: nowMs, settled: had.settled || (ready && nowMs - had.since >= STRIP_CONFIRM_MS) }
+    : { day, at: nowMs, since: nowMs, rows, ready, print, settled: false };
+  const good = cur.settled ? cur : (held.good || null);                // another day's is never handed out: stripUsable_ asks the day of whatever it is shown
+  STRIP_MEMO.set(db, { cur, good });
+  const t = STRIP_TRIED.get(db);
+  if (t && cur.settled) t.n = 0;                                       // a settled whole month ends the back-off
+  else if (t && ready && !(had && had.ready)) t.n = Math.min(t.n, 1);  // the first whole reading after none: its confirmation is five minutes on, not thirty
 }
-const stripUsable_ = (memo, day, nowMs, maxAge) => !!(memo && memo.day === day && nowMs - memo.at >= 0 && nowMs - memo.at < maxAge);
-/** The company's reading for today ({ rows, ready }): the kept one when whole and young; else an older WHOLE one at once while ONE new reading is made behind
-    it; else the new one, waited for within the budget (a reading whose month is still filling is handed over only when nothing whole came in time). Null when
-    nothing can be had in time. */
+const stripUsable_ = (m, day, nowMs, maxAge) => !!(m && m.day === day && nowMs - m.at > -STRIP_AHEAD_MS && nowMs - m.at < maxAge);
+/** What a request is handed now, from memory: { rows, ready, calm }. The latest reading when it is settled (calm: nothing newer is waiting); else the last
+    settled one while it may still be held; else the latest, unsettled or still filling; else null. */
+function stripPick_(db, day, nowMs) {
+  const held = STRIP_MEMO.get(db);
+  const cur = held && stripUsable_(held.cur, day, nowMs, STRIP_STAND_MS) ? held.cur : null;
+  if (cur && cur.ready && cur.settled) return { rows: cur.rows, ready: true, calm: true };
+  const good = held && stripUsable_(held.good, day, nowMs, STRIP_HOLD_MS) ? held.good : null;
+  if (good) return { rows: good.rows, ready: true, calm: false };
+  return cur ? { rows: cur.rows, ready: cur.ready, calm: false } : null;
+}
+/** The company's reading for today ({ rows, ready, calm }), and ONE new reading started when one is due: the settled one as it is when young; a settled one
+    at once while the new reading is made behind it; else what there is, after waiting for the new one within the budget. Null when nothing can be had in time. */
 async function companyMonthRows_(db, user, nowMs) {
   const day = todayKey(nowMs);
-  const memo = STRIP_MEMO.get(db);
-  if (memo && memo.ready && stripUsable_(memo, day, nowMs, STRIP_FRESH_MS)) return memo;
+  const held = STRIP_MEMO.get(db);
+  const cur = held && stripUsable_(held.cur, day, nowMs, STRIP_STAND_MS) ? held.cur : null;
+  if (cur && cur.ready && cur.settled && stripUsable_(cur, day, nowMs, STRIP_FRESH_MS)) return stripPick_(db, day, nowMs);   // settled and young: used as it is
+  if (cur && cur.ready && !cur.settled && nowMs - cur.since < STRIP_CONFIRM_MS) return stripPick_(db, day, nowMs);          // too soon for a second reading to confirm it
   let busy = STRIP_BUSY.get(db) || null;
   if (busy && !(nowMs - busy.at >= 0 && nowMs - busy.at < STRIP_STUCK_MS)) busy = null;      // one that has run past ninety seconds is neither waited for nor trusted to finish
   const tried = STRIP_TRIED.get(db);
-  const paused = tried != null && nowMs - tried >= 0 && nowMs - tried < STRIP_RETRY_MS;
+  const paused = !!tried && nowMs - tried.at >= 0 && nowMs - tried.at < stripPause_(tried.n);
   if (!busy && !paused) {
     const all = { ...user, teams: null };
-    const key = 'dashboardFull|' + weekMondayKey(nowMs) + '|';        // the whole-book viewers' own answer for this week, when they have it (dashboardFull's key)
+    /* The whole-book viewers' own answer for this week (dashboardFull's key) when they hold one or are computing it; else the strip's own computation,
+       outside that cache, its finished answer handed over to them. See answerSlot. */
+    const theirs = answerSlot(db, 'dashboardFull|' + weekMondayKey(nowMs) + '|', all, nowMs);
+    const inHand = theirs.inHand(STRIP_STUCK_MS);
     const slot = { at: nowMs, p: null };
-    slot.p = Promise.resolve().then(() => cachedAnswer(db, key, all, nowMs, () => dashboardFullCompute_(db, all, {}, nowMs)))
+    slot.p = Promise.resolve()
+      .then(() => (inHand !== undefined ? inHand : dashboardFullCompute_(db, all, {}, nowMs).then(ans => { theirs.share(ans); return ans; })))
       .then(ans => { noteCompanyOrodha_(db, nowMs, ans); }, () => {});
-    STRIP_BUSY.set(db, slot); STRIP_TRIED.set(db, nowMs);        // the slot is replaced by the next refresh, never cleared: a finished one is waited for no time at all
+    STRIP_BUSY.set(db, slot);                                    // the slot is replaced by the next refresh, never cleared: a finished one is waited for no time at all
+    STRIP_TRIED.set(db, { at: nowMs, n: (tried ? tried.n : 0) + 1 });
     busy = slot;
   }
-  if (memo && memo.ready && stripUsable_(memo, day, nowMs, STRIP_STAND_MS)) return memo;       // a whole reading stands in at once
-  if (busy) await within_(busy.p, stripBudget_(), null);                                      // nothing whole is held: wait for the one being made, a little
-  const now = STRIP_MEMO.get(db);
-  return stripUsable_(now, day, nowMs, STRIP_STAND_MS) ? now : null;
+  const first = stripPick_(db, day, nowMs);
+  if (first && first.calm) return first;                                                     // a settled reading stands in at once: nobody waits for the new one
+  if (busy) await within_(busy.p, stripBudget_(), null);                                     // nothing settled is in hand: wait for the one being made, a little
+  return stripPick_(db, day, nowMs);
+}
+/** When the app is told to ask again while nothing settled is in hand: when the next reading may be started, never sooner than five minutes or later than
+    the half hour. */
+function stripAgain_(db, nowMs) {
+  const t = STRIP_TRIED.get(db);
+  const waitMs = t ? t.at + stripPause_(t.n) - nowMs : 0;
+  return Math.max(STRIP_AGAIN_SOON_S, Math.min(STRIP_AGAIN_S, Math.ceil(waitMs / 1000)));
 }
 /** The words for the bar: the four figures in the owner's order under the Orodha's own names, a dash where one is not known. */
 export function stripLine(s) {
@@ -13583,7 +13639,7 @@ export function stripLine(s) {
 async function monthStrip(db, user, p, nowMs = Date.now()) {
   const day = todayKey(nowMs);
   const none = (why, soon) => ({ ok: true, ready: !soon, month: day.slice(0, 7), asOf: day, sales: null, early: null, col: null, rec: null,
-    title: '', text: '', big: '', why, again: soon ? STRIP_AGAIN_SOON_S : STRIP_AGAIN_S });
+    title: '', text: '', big: '', why, again: soon ? stripAgain_(db, nowMs) : STRIP_AGAIN_S });
   const got = await companyMonthRows_(db, user, nowMs);
   if (!got) return none('late', true);                              // nothing in time: the app keeps what it shows and asks again soon
   if (!got.ready) return none('filling', true);                     // the month's ledger is still filling: nothing is said of a half month
@@ -13594,7 +13650,7 @@ async function monthStrip(db, user, p, nowMs = Date.now()) {
   if (s.sales == null && s.early == null && s.col == null && s.rec == null) return none(mine.length ? 'nothing' : 'no-teams', false);
   const whole = !(user && Array.isArray(user.teams) && user.teams.length);
   return { ok: true, ready: true, month: day.slice(0, 7), asOf: day, ...s, title: stripLine(s), text: STRIP_TEXT, big: whole ? STRIP_BIG_ALL : STRIP_BIG_OWN,
-    why: '', again: STRIP_AGAIN_S };
+    why: '', again: got.calm ? STRIP_AGAIN_S : stripAgain_(db, nowMs) };   // nothing settled in hand: come back when the next reading may be there
 }
 /* THE CUSTOMERS BEHIND A RECOVERY TILE.
 

@@ -104,11 +104,15 @@ Asked by the installed app's own background code (never by a page), about twice 
   text,                  // its second line: "HOPE PMO · mwezi huu / this month"
   big,                   // what it says pulled open: whose month it is (your teams / the whole company)
   why,                   // "" | "late" | "filling" | "no-teams" | "nothing"
-  again }                // seconds until the app should ask again (1800; 300 after "not yet")
+  again }                // seconds until the app should ask again: 1800 when the figures are settled; else when the next reading may be there
+                         //   (300, then 600, 1200, 1800 while nothing settles: Part 190, addendum 1)
 ```
 
-It never carries an amount, a team's name or a customer. It reads no table of its own: the company's Orodha rows are kept in memory for the whole process
-(refreshed by every whole-book viewer's dashboard, else by one shared computation at most once in half an hour), and a request adds its own teams' rows up.
+It never carries an amount, a team's name or a customer. The function reads no table of its own (the request still signs in at the door, as a position
+report does): the company's Orodha rows are kept in memory for the whole process (refreshed by every whole-book viewer's dashboard, else by one computation
+of the strip's own at most once in half an hour), and a request adds its own teams' rows up. **A reading is handed out as settled only when a second one,
+at least three minutes after it, agrees with it** (a deck being uploaded in slices is otherwise read half written); until then the last settled reading
+is handed out, or, on a process that holds none, the unconfirmed one with `again` 300.
 
 ### weekly — the weekly report
 args: `weekOf` · answer: `weekOf, weekEnd, pastWeek, weekFuture, weekRequested, hasMonday, hasWeekEnd, weekEndDate, perTarget, teamCount`,
