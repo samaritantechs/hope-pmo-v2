@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 // stand-in environment every other test file sets before importing.
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
-const { cachedAnswer, ANSWER_TTL_MS } = await import('../api/_lib/answer-cache.js');
+const { cachedAnswer, ANSWER_TTL_MS, answerSlot, noteAnswersChanged } = await import('../api/_lib/answer-cache.js');
 
 const NOW = Date.parse('2026-09-02T06:00:00Z');
 const ADMIN = { teams: null };
@@ -55,3 +55,59 @@ test('different scopes never share a computation', async () => {
   ]);
   assert.equal(runs, 2);
 });
+
+/* WHAT IS ALREADY IN HAND, AND A FINISHED ANSWER HANDED OVER (answerSlot; handbook Part 190, addendum 1).
+   The phone strip's reading can be made behind its response, where a host may pause it. It must never be what a dashboard's request is made to wait for: so it
+   takes only what the dashboards' cache already holds, starts nothing under their name, and hands a FINISHED answer over. */
+test('answerSlot: only what is already in hand is taken, nothing is started, and a finished answer is kept for the minute, never over something newer', async () => {
+  const MIN = 60000;
+  const db = {};
+  // nothing held: nothing in hand, and asking starts nothing
+  assert.equal(answerSlot(db, 'dash', ADMIN, NOW).inHand(90000), undefined);
+  // a finished answer is in hand for under a minute, for the same scope and name only
+  await cachedAnswer(db, 'dash', ADMIN, NOW, async () => 'first');
+  assert.equal(answerSlot(db, 'dash', ADMIN, NOW + 59000).inHand(90000), 'first');
+  assert.equal(answerSlot(db, 'dash', ADMIN, NOW + ANSWER_TTL_MS).inHand(90000), undefined, 'a minute old: not in hand any more');
+  assert.equal(answerSlot(db, 'dash', { teams: ['KONGOWE'] }, NOW + 1000).inHand(90000), undefined, 'another scope\'s answer is not this one\'s');
+  assert.equal(answerSlot(db, 'other', ADMIN, NOW + 1000).inHand(90000), undefined);
+  assert.equal(answerSlot(db, 'dash', ADMIN, NOW - 1000).inHand(90000), undefined, 'an answer from ahead of the asker\'s clock is not taken');
+
+  // a computation a request is making is in hand while it is young, and not when it has run too long to be trusted to finish
+  const db2 = {};
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const running = cachedAnswer(db2, 'dash', ADMIN, NOW, async () => { await gate; return 'slow'; });
+  const young = answerSlot(db2, 'dash', ADMIN, NOW + 30000).inHand(90000);
+  assert.ok(young && typeof young.then === 'function', 'the computation in flight is handed over');
+  assert.equal(answerSlot(db2, 'dash', ADMIN, NOW + 2 * MIN).inHand(90000), undefined, 'two minutes on it is not joined');
+  // a finished answer is never put over a computation in flight
+  answerSlot(db2, 'dash', ADMIN, NOW + 1000).share('mine');
+  release();
+  assert.equal(await running, 'slow'); assert.equal(await young, 'slow');
+  assert.equal(await cachedAnswer(db2, 'dash', ADMIN, NOW + 2000, async () => 'never run'), 'slow', 'the computation\'s own answer is what is kept');
+
+  // share: kept for the minute, exactly as a computation's own answer is
+  const db3 = {};
+  let runs = 0;
+  answerSlot(db3, 'dash', ADMIN, NOW).share('handed over');
+  assert.equal(await cachedAnswer(db3, 'dash', ADMIN, NOW + 30000, async () => { runs += 1; return 'computed'; }), 'handed over');
+  assert.equal(runs, 0, 'the dashboard a moment later works nothing out');
+  assert.equal(await cachedAnswer(db3, 'dash', ADMIN, NOW + ANSWER_TTL_MS + 1, async () => { runs += 1; return 'computed'; }), 'computed', 'and a minute on it does');
+  // never over a newer answer; undefined is not an answer
+  answerSlot(db3, 'dash', ADMIN, NOW + ANSWER_TTL_MS - 5000).share('older');
+  assert.equal(await cachedAnswer(db3, 'dash', ADMIN, NOW + ANSWER_TTL_MS + 2000, async () => 'x'), 'computed', 'an older answer does not replace a newer one');
+  answerSlot(db3, 'dash', ADMIN, NOW + ANSWER_TTL_MS + 3000).share(undefined);
+  assert.equal(await cachedAnswer(db3, 'dash', ADMIN, NOW + ANSWER_TTL_MS + 4000, async () => { runs += 1; return 'again'; }), 'computed',
+    'undefined is not an answer: handing it over does not wipe the answer that is kept');
+  assert.equal(runs, 1);
+
+  // an answer finished AFTER a write dropped the answers goes where nobody reads it (the slot was made before the write)
+  const db4 = {};
+  const slot = answerSlot(db4, 'dash', ADMIN, NOW);
+  noteAnswersChanged(db4);
+  slot.share('from before the write');
+  let ran = 0;
+  assert.equal(await cachedAnswer(db4, 'dash', ADMIN, NOW + 1000, async () => { ran += 1; return 'after the write'; }), 'after the write');
+  assert.equal(ran, 1, 'the figure from before the write did not come back');
+});
+

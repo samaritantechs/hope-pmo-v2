@@ -101,3 +101,35 @@ export async function cachedAnswer(db, name, user, nowMs, compute) {
   bucket.set(key, { at: nowMs, pending });
   return pending;
 }
+
+/* WHAT IS ALREADY IN HAND FOR A QUESTION, AND A FINISHED ANSWER HANDED OVER -- for a caller that must never START a computation under this name.
+
+   The phone strip's refresh (monthStrip, portal-core.js) runs BEHIND its response: the phone has been answered from an older reading and the new one is
+   made afterwards, with nobody waiting. A host may pause a process between requests, and a computation started there can be left half made. cachedAnswer
+   hands a computation in flight to everyone who asks the same question and never gives it up, so a refresh started that way under the dashboards' own name
+   would be what the next dashboard is made to wait for (handbook Part 190, addendum 1). So the strip asks only what is ALREADY here: the answer a
+   dashboard finished within the minute, or the computation a dashboard's own request is making right now (somebody is waiting on that one). Otherwise it
+   works the answer out by itself, outside this cache, and hands the FINISHED answer over with share().
+
+   The bucket is taken when the slot is made, as cachedAnswer takes it when a computation starts: an answer finished after a write dropped the answers goes
+   into the dropped bucket, where nobody reads it, never into the new one. */
+export function answerSlot(db, name, user, nowMs) {
+  const bucket = bucketFor(db);
+  const key = name + '::' + scopeKey(user, nowMs);
+  return {
+    /** The finished answer (under a minute old), else the computation in flight if it began less than `pendingMaxMs` ago, else undefined. Starts nothing. */
+    inHand(pendingMaxMs) {
+      const hit = bucket.get(key);
+      if (!hit || !(hit.at <= nowMs)) return undefined;
+      if (hit.value !== undefined) return (nowMs - hit.at) < ANSWER_TTL_MS ? hit.value : undefined;
+      return hit.pending && (nowMs - hit.at) < pendingMaxMs ? hit.pending : undefined;
+    },
+    /** Keep a finished answer for everyone who asks this question within the minute. Never over a computation in flight or a newer answer. */
+    share(value) {
+      if (value === undefined) return;
+      const hit = bucket.get(key);
+      if (hit && (hit.pending || hit.at >= nowMs)) return;
+      bucket.set(key, { at: nowMs, value });
+    },
+  };
+}
