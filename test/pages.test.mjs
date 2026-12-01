@@ -4518,3 +4518,86 @@ test('PHONE: the label\'s muted colour is for the label only (a chip inside the 
     'the date is plain text colour and only the dash is muted (a date in the label\'s grey reads as the label)');
   assert.ok(!/var CALL_BUILD = '2026-11-29-a'/.test(call), 'CALL_BUILD moved, so every handset picks the sheet up');
 });
+
+/* THE LOST BUTTON ON THE OFFICER LOCATIONS LIST (handbook Part 183): "this list of locations should be the one to have a lost button".
+   The page's own code is RUN here on stand-ins: which rows get a button, what the form says for each kind of row, what a press sends, and what
+   it does with the answer. The page decides nothing about who may press: it draws what the server sent. */
+test('Officer locations: a row the server says may be pressed has a lost button, the form fits the kind of row, a press sends the row\'s id and name (never a code), and the answer is told', async () => {
+  const rep = page('reports');
+  const a = rep.indexOf('var OL_ROWS_ = [], OL_CAN_LOST_ = false;'), b = rep.indexOf('/* The lost phones\' card.');
+  assert.ok(a > 0 && b > a, 'the button\'s code is where it is expected');
+  const code = rep.slice(a, b);
+  assert.ok(/OL_ROWS_ = located; OL_CAN_LOST_ = d\.canLost === true;/.test(rep), 'the view keeps the rows it drew and what the server said about pressing');
+  assert.ok(/located\.map\(function\(r, i\)\{/.test(rep) && /esc\(r\.name\) \+ '<\/a>' \+ olLostBtn_\(r, i\) \+ '<\/td>'/.test(rep), 'the button stands beside the name, in the first column (the one that is on screen at any width)');
+  const calls = [], toasts = [], st = { drawer: null, closed: 0, rendered: 0, els: {} };
+  const el = () => ({ value: '', disabled: false, textContent: '', onclick: null });
+  let answer = () => Promise.resolve({ ok: true, via: 'code', name: 'ZED M', newCode: 'ZEDNEW7', handsets: [{ name: 'ZED M' }] });
+  const ctx = {
+    esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    drawer: html => { st.drawer = html; st.els = {}; for (const m of html.matchAll(/id="([A-Za-z0-9_]+)"/g)) st.els[m[1]] = el(); },
+    closeDrawer: () => { st.closed += 1; st.drawer = null; }, render: () => { st.rendered += 1; },
+    toast: (m, bad) => toasts.push({ m, bad: !!bad }), srv: (fn, args) => { calls.push({ fn, args }); return answer(); },
+    document: { getElementById: id => st.els[id] || null },
+  };
+  vm.createContext(ctx); vm.runInContext(code + '\nthis.set = function(rows, can){ OL_ROWS_ = rows; OL_CAN_LOST_ = can; };', ctx);
+  const rows = [
+    { name: 'ZED M', role: 'OPM', source: 'portal', rid: 'ab12'.repeat(6) },
+    { name: 'ASHA <img src=x onerror=alert(1)>', role: 'OFFICER', source: 'calls', id: 'Uoff', leader: false },
+    { name: 'A LEADER', role: 'MANAGER', source: 'calls', id: 'Ulead', leader: true },
+    { name: 'ZED M (SIMU IMEPOTEA)', role: 'SIMU IMEPOTEA', source: 'portal', lost: true, rid: 'cd34'.repeat(6) },   // the server never sends an id for a lost row: the page must not need that to be so
+    { name: 'THE ADMIN', role: 'ADMIN', source: 'portal' },          // the viewer's own code: the server sent no id
+    { name: 'WAITING FOR A PHONE', role: 'OPM', source: 'calls', id: 'Ufree' },   // no phone signed in on the row: the server sent no `leader`
+  ];
+  // WHO GETS A BUTTON: only a row that carries what a press sends back, only when the server said this viewer may press.
+  ctx.set(rows, true);
+  const btns = rows.map((r, i) => ctx.olLostBtn_(r, i));
+  assert.deepEqual(btns.map(x => x !== ''), [true, true, true, false, false, false]);
+  assert.match(btns[1], /onclick="olLost_\(1\)"/, 'a button names its row by its place in the list');
+  for (const h of btns) { assert.equal(h.includes('ab12'), false, 'no id is written into the markup'); assert.equal(h.includes('Uoff'), false); }
+  ctx.set(rows, false);
+  assert.deepEqual(rows.map((r, i) => ctx.olLostBtn_(r, i)), ['', '', '', '', '', ''], 'a view-only code (canLost false) is drawn no button at all');
+  ctx.set(rows, true); ctx.olLost_(5); assert.equal(st.drawer, null, 'a row with no phone on it opens no form even if the function is reached'); ctx.set(rows, false);
+  ctx.olLost_(0); assert.equal(st.drawer, null, 'and a press that reaches the function anyway opens nothing');
+  // A CODE'S ROW: the warning not to change the code, the three things that happen, and a box for the person's new code.
+  ctx.set(rows, true);
+  ctx.olLost_(0);
+  assert.match(st.drawer, /Do not change or delete the old code/); assert.match(st.drawer, /id="olNew"/); assert.match(st.drawer, /ZED M &middot; OPM &middot; HOPE PMO/);
+  st.els.olNew.value = '  ZEDNEW7 ';
+  st.els.olGo.onclick();
+  assert.equal(st.els.olGo.disabled, true, 'one press: the button is off while the server works');
+  st.els.olGo.onclick();
+  assert.equal(calls.length, 1, 'a second tap while it is saving sends nothing');
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), { fn: 'phoneLostRow', args: { source: 'portal', rid: 'ab12'.repeat(6), name: 'ZED M', newCode: 'ZEDNEW7' } });
+  await new Promise(r => setImmediate(r));
+  assert.equal(st.closed, 1); assert.equal(st.rendered, 1, 'the list is read again: the phone is now in the lost card, first');
+  assert.match(toasts[0].m, /the old code opens nothing and is still listened to/); assert.match(toasts[0].m, /ZEDNEW7/); assert.match(toasts[0].m, /1 HOPE Calls handset/); assert.equal(toasts[0].bad, false);
+  // AN OFFICER'S HANDSET: no code behind it, so no new-code box and no word about a code; the name is drawn as text.
+  ctx.olLost_(1);
+  assert.equal(/id="olNew"/.test(st.drawer), false); assert.equal(/Do not change or delete/.test(st.drawer), false);
+  assert.match(st.drawer, /registers on their next phone as usual/); assert.equal(st.drawer.includes('<img'), false, 'a name is text, never markup'); assert.match(st.drawer, /&lt;img/);
+  answer = () => Promise.resolve({ ok: true, via: 'handset', name: 'ASHA', handsets: [{ name: 'ASHA' }] });
+  st.els.olGo.onclick();
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].args)), { source: 'calls', id: 'Uoff', name: rows[1].name, newCode: '' });
+  await new Promise(r => setImmediate(r));
+  assert.match(toasts[1].m, /the HOPE Calls handset of ASHA sees no customer now and goes on reporting/);
+  // A LEADER'S HANDSET: a code may be behind it, so the box is offered; what the server could not decide is said as a warning.
+  ctx.olLost_(2);
+  assert.match(st.drawer, /id="olNew"/); assert.match(st.drawer, /when exactly one code carries this name/);
+  answer = () => Promise.resolve({ ok: true, via: 'handset', name: 'A LEADER', handsets: [{}], codeNote: '2 access codes carry this name, so none was chosen' });
+  st.els.olGo.onclick(); await new Promise(r => setImmediate(r));
+  assert.match(toasts[2].m, /2 access codes carry this name/); assert.equal(toasts[2].bad, true, 'a press that did only part is not told as a plain success');
+  // A REFUSAL: the form stays, the button comes back, the server's own words are shown.
+  ctx.olLost_(0);
+  answer = () => Promise.reject(new Error('That row is no longer on the list.'));
+  const closedBefore = st.closed;
+  st.els.olGo.onclick(); await new Promise(r => setImmediate(r));
+  assert.equal(st.els.olGo.disabled, false); assert.match(st.els.olGo.textContent, /Confirm: the phone is lost/); assert.equal(st.closed, closedBefore, 'the form is still there');
+  assert.deepEqual(JSON.parse(JSON.stringify(toasts[3])), { m: 'That row is no longer on the list.', bad: true });
+  st.els.olBack.onclick(); assert.equal(st.closed, closedBefore + 1, 'Back closes the form and changes nothing');
+  // WHAT IS TOLD, for each answer the server can give.
+  assert.match(ctx.olLostTold_({ already: true }), /already a lost phone/);
+  assert.match(ctx.olLostTold_({ via: 'code', handsets: [] }), /No HOPE Calls handset was signed in under that name/);
+  assert.match(ctx.olLostTold_({ via: 'code', handsets: [], handsetsNote: 'the handsets were not moved' }), /the handsets were not moved/);
+  assert.match(ctx.olLostTold_({ via: 'handset', name: 'X', handsets: [{}] }), /at the top of this list now/);
+  assert.equal(typeof ctx.olLostTold_(null), 'string');
+});

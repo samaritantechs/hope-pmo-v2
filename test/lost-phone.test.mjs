@@ -624,3 +624,264 @@ test('OFFICER LOCATIONS SHOWS A LOST PHONE FIRST, WITH WHEN IT WAS LAST HEARD AN
   await portalApi(spy.db, { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings'] }, 'officerLocationsList', {}, NOW);
   assert.equal(spy.lostTouches(), 0);
 });
+
+/* ============================================================================================================================================
+   THE LOST BUTTON ON THE OFFICER LOCATIONS LIST (handbook Part 183).
+     "Then I think this list of locations should be the one to have a "lost" button"                              -- the owner, 30 Nov 2026
+   The same one press from the place an admin is looking, and the list still hands the page no access code: a row names its code by a keyed id.
+   ============================================================================================================================================ */
+/** A book where everybody on the list has a position: the admin's own code, an officer's handset, and (when asked) a second code of one name. */
+function listBook(more = {}) {
+  const t = tables();
+  const at = '2026-11-30T16:00:00.000Z';
+  t.access_codes = t.access_codes.map(c => c.code === 'ADM1' ? { ...c, last_lat: -6.9, last_lng: 39.3, last_loc_acc: 8, last_loc_at: at } : c).concat(more.codes || []);
+  t.call_users = t.call_users.map(u => u.user_id === 'Uoff' ? { ...u, last_lat: -6.82, last_lng: 39.22, last_loc_acc: 12, last_loc_at: at, last_sync: at } : u).concat(more.users || []);
+  return fakeDb(t);
+}
+const press = (db, who, args) => portal(db, who, 'phoneLostRow', args);
+const CODES = /OPM111|GMO111|AUD111|ADM1|ZEDNEW7/;
+
+test('THE ID A ROW OF THE LIST GOES BY: made with a key only the server holds, never the code or a plain hash of it, the same every time, and absent where the server has no key', () => {
+  const id = L.lostRowId('OPM111');
+  assert.match(id, /^[0-9a-f]{24}$/);
+  assert.equal(L.lostRowId('OPM111'), id, 'the same code is the same id on every server instance of one deployment');
+  assert.equal(L.lostRowId(' OPM111 '), id, 'blanks aside');
+  assert.notEqual(L.lostRowId('OPM112'), id); assert.notEqual(L.lostRowId('opm111'), id, 'a code is exact');
+  assert.equal(id.includes('OPM111'.toLowerCase()), false);
+  assert.notEqual(id.slice(0, 16), L.lostSeenId('OPM111'), 'not the plain hash the heard-of lines are kept under: a code is short, and a plain hash of it is the code to anybody patient');
+  for (const none of ['', '   ', null, undefined]) assert.equal(L.lostRowId(none), null, JSON.stringify(none));
+  // It cannot be made without the server's key: another key is another id, and no key is no id at all (so no button).
+  const keep = { a: process.env.SUPABASE_SERVICE_ROLE_KEY, b: process.env.LOST_ROW_SECRET };
+  try {
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'another-key';
+    const other = L.lostRowId('OPM111');
+    assert.match(other, /^[0-9a-f]{24}$/); assert.notEqual(other, id);
+    process.env.LOST_ROW_SECRET = 'its-own-secret';
+    const own = L.lostRowId('OPM111');
+    assert.notEqual(own, other, 'a secret of its own, when the host sets one, is the key');
+    delete process.env.LOST_ROW_SECRET; process.env.SUPABASE_SERVICE_ROLE_KEY = '   ';
+    assert.equal(L.lostRowId('OPM111'), null, 'no key on the server: no id');
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    assert.equal(L.lostRowId('OPM111'), null);
+  } finally {
+    if (keep.a === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY; else process.env.SUPABASE_SERVICE_ROLE_KEY = keep.a;
+    if (keep.b === undefined) delete process.env.LOST_ROW_SECRET; else process.env.LOST_ROW_SECRET = keep.b;
+  }
+  assert.equal(L.lostRowId('OPM111'), id, 'and the key put back gives the id back');
+});
+
+test('THE LIST CARRIES WHAT A PRESS SENDS BACK ONLY FOR SOMEBODY WHO MAY PRESS: a keyed id on a code\'s row, never on the viewer\'s own code or a lost phone; nothing for a view-only code; and still no access code anywhere', async () => {
+  const db = listBook();
+  const r = await portal(db, 'ADM1', 'officerLocationsList', {});
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body));
+  assert.equal(r.body.canLost, true);
+  const by = n => r.body.rows.filter(x => x.name === n);
+  const opm = by('ZED M').find(x => x.source === 'portal');
+  assert.equal(opm.rid, L.lostRowId('OPM111'), 'a code that reported a position can be pressed: it is named by its keyed id');
+  const own = by('THE ADMIN')[0];
+  assert.ok(own, 'the admin\'s own code is on the list (it reported a position)'); assert.equal('rid' in own, false, 'and cannot be pressed: nobody marks the code they are signed in with');
+  const lead = by('ZED M').find(x => x.source === 'calls'), off = by('ASHA O')[0];
+  assert.equal(lead.id, 'Uzed'); assert.equal(lead.leader, true, 'a leader\'s handset: an access code is behind it');
+  assert.equal(off.id, 'Uoff'); assert.equal(off.leader, false, 'an officer\'s handset has no access code');
+  // A row with a position and NO phone signed in on it (a person waiting for their next phone) is listed and cannot be pressed.
+  const idle = fakeDb({ ...tables(), call_users: tables().call_users.map(u => u.user_id === 'Uzed' ? { ...u, device_id: null } : u) });
+  const idleRow = (await portal(idle, 'ADM1', 'officerLocationsList', {})).body.rows.find(x => x.id === 'Uzed');
+  assert.ok(idleRow, 'it is on the list'); assert.equal('leader' in idleRow, false, 'and carries nothing a press could use');
+  for (const x of r.body.rows) { assert.equal('code' in x, false, 'no row carries an access code'); assert.equal('is_leader' in x, false); }
+  assert.doesNotMatch(JSON.stringify(r.body), CODES);
+  // A view-only code may open the list, and is handed nothing a press could send.
+  const aud = await portal(db, 'AUD111', 'officerLocationsList', {});
+  assert.equal(aud.statusCode, 200); assert.equal(aud.body.canLost, false);
+  for (const x of aud.body.rows) { assert.equal('rid' in x, false); assert.equal('leader' in x, false); assert.equal('code' in x, false); }
+  assert.doesNotMatch(JSON.stringify(aud.body), CODES);
+  // Once a phone is lost its rows carry no id: there is nothing left to press.
+  await portal(db, 'ADM1', 'phoneLost', { code: 'OPM111', newCode: 'ZEDNEW7' });
+  const after = await portal(db, 'ADM1', 'officerLocationsList', {});
+  for (const x of after.body.rows.filter(y => y.lost)) { assert.equal('rid' in x, false); assert.equal('leader' in x, false); }
+  assert.equal(after.body.rows.filter(y => y.lost).length, 2);
+  assert.doesNotMatch(JSON.stringify(after.body), CODES);
+  // A server with no key sends no id (and the page draws no button for a code's row): the list itself is whole.
+  const keep = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  try {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const bare = await portal(listBook(), 'ADM1', 'officerLocationsList', {});
+    assert.equal(bare.statusCode, 200); assert.equal(bare.body.rows.length, r.body.rows.length);
+    for (const x of bare.body.rows) assert.equal('rid' in x, false);
+  } finally { process.env.SUPABASE_SERVICE_ROLE_KEY = keep; }
+});
+
+test('THE PRESS ON A CODE\'S ROW IS THE ONE PRESS: the id is turned back into the code on the server, the person gets the new code, the old one keeps listening, the handset is moved; on the record by name, with no code in it', async () => {
+  const db = listBook();
+  L.clearLostSeenMemo();
+  const rid = L.lostRowId('OPM111');
+  const r = await press(db, 'ADM1', { source: 'portal', rid, name: 'ZED M', newCode: 'ZEDNEW7' });
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body));
+  assert.equal(r.body.via, 'code'); assert.equal(r.body.source, 'portal'); assert.equal(r.body.name, 'ZED M'); assert.equal(r.body.newCode, 'ZEDNEW7'); assert.equal(r.body.already, false);
+  assert.deepEqual(r.body.moved, { supervisor: 1, approver: 1 }); assert.deepEqual(r.body.handsets, [{ name: 'ZED M', phone: '0700000001' }]);
+  const old = codeRow(db, 'OPM111');
+  assert.equal(old.role, L.LOST_ROLE); assert.equal(old.name, 'ZED M (SIMU IMEPOTEA)'); assert.deepEqual(old.teams, [L.LOST_TEAM]); assert.equal(old.last_lat, -6.8);
+  const fresh = codeRow(db, 'ZEDNEW7');
+  assert.equal(fresh.name, 'ZED M'); assert.equal(fresh.role, 'OPM'); assert.deepEqual(fresh.teams, ['KONGOWE', 'MBAGALA']);
+  assert.equal(callRows(db, 'Uzed').device_id, null); assert.equal(lostHandset(db).device_id, DEV);
+  assert.equal((await portal(db, 'OPM111', 'followup', {})).statusCode, 503);
+  assert.equal((await portal(db, 'OPM111', 'officerBeat', { lat: -6.7, lng: 39.1 })).statusCode, 200);
+  const audit = db._dump('audit_log').filter(a => a.action === 'phoneLostRow');
+  assert.equal(audit.length, 1); assert.equal(audit[0].actor_name, 'THE ADMIN'); assert.equal(audit[0].ok, true);
+  assert.match(String(audit[0].subject), /name=ZED M/, 'the record says whose phone');
+  assert.doesNotMatch(JSON.stringify({ ...audit[0], actor_code: '' }), /OPM111|ZEDNEW7/, 'and holds neither the old code nor the new one');
+  assert.equal(JSON.stringify(audit[0]).includes(rid), false);
+  /* THE PERSON'S OWN ROW, LEFT BEHIND WITH NO PHONE ON IT, IS NOT A PHONE. A press on it from a list that was not opened again must do nothing:
+     the one code that carries the name is by now the person's NEW code, and marking that would lock out the very person the press was for. */
+  const freed = await press(db, 'ADM1', { source: 'calls', id: 'Uzed', name: 'ZED M', newCode: 'ZEDTWO77' });
+  assert.equal(freed.statusCode, 400, JSON.stringify(freed.body)); assert.match(String(freed.body.error), /No phone is signed in to HOPE Calls on this row now/);
+  assert.equal(codeRow(db, 'ZEDNEW7').role, 'OPM', 'the person\'s new code is untouched'); assert.equal(codeRow(db, 'ZEDTWO77'), undefined);
+  assert.equal((await me(db, 'ZEDNEW7')).body.tabs.length > 0, true, 'and still opens what the person held');
+  assert.equal(callRows(db, 'Uzed').last_lat, null, 'the person\'s row no longer claims the lost phone\'s position');
+  // The same row pressed again from a page that was not refreshed: nothing more happens.
+  const again = await press(db, 'ADM1', { source: 'portal', rid, name: 'ZED M' });
+  assert.equal(again.statusCode, 200); assert.equal(again.body.already, true); assert.deepEqual(again.body.handsets, []);
+  assert.equal(db._dump('access_codes').length, 5); assert.equal(db._dump('call_users').filter(x => L.isLostRole(x.role)).length, 1);
+});
+
+test('THE PRESS ON A CODE\'S ROW, REFUSED AND NOTHING CHANGED: an id that is not one, a made-up id, the code itself, the plain hash, an id made with another key, another row\'s name, the admin\'s own code, no name, an unknown source; a view-only code and a non-admin', async () => {
+  const db = listBook();
+  const rid = L.lostRowId('OPM111');
+  const keep = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  process.env.SUPABASE_SERVICE_ROLE_KEY = 'another-key'; const forged = L.lostRowId('OPM111'); process.env.SUPABASE_SERVICE_ROLE_KEY = keep;
+  const bad = async (who, args, status, re) => {
+    const r = await press(db, who, args);
+    assert.equal(r.statusCode, status, JSON.stringify(args) + ' ' + JSON.stringify(r.body)); if (re) assert.match(String(r.body.error), re);
+    assert.doesNotMatch(JSON.stringify(r.body), CODES, 'a refusal names no code');
+  };
+  await bad('ADM1', { source: 'portal', name: 'ZED M' }, 400, /rid/);
+  await bad('ADM1', { source: 'portal', rid: 'OPM111', name: 'ZED M' }, 400, /rid/);
+  await bad('ADM1', { source: 'portal', rid: L.lostSeenId('OPM111'), name: 'ZED M' }, 400, /rid/);
+  await bad('ADM1', { source: 'portal', rid: rid.toUpperCase(), name: 'ZED M' }, 400, /rid/);
+  await bad('ADM1', { source: 'portal', rid: { $ne: '' }, name: 'ZED M' }, 400, /rid/);
+  await bad('ADM1', { source: 'portal', rid: 'a'.repeat(24), name: 'ZED M' }, 400, /no longer on the list/);
+  await bad('ADM1', { source: 'portal', rid: forged, name: 'ZED M' }, 400, /no longer on the list/);
+  await bad('ADM1', { source: 'portal', rid: rid.slice(0, 16) + '00000000', name: 'ZED M' }, 400, /no longer on the list/);   // the WHOLE id is compared, never a part of it
+  await bad('ADM1', { source: 'portal', rid: '00000000' + rid.slice(8), name: 'ZED M' }, 400, /no longer on the list/);
+  await bad('ADM1', { source: 'portal', rid, name: 'A GMO' }, 400, /no longer on the list/);
+  await bad('ADM1', { source: 'portal', rid }, 400, /name/);
+  await bad('ADM1', { source: 'portal', rid: L.lostRowId('ADM1'), name: 'THE ADMIN' }, 400, /signed in with/);
+  await bad('ADM1', { source: 'web', rid, name: 'ZED M' }, 400, /source/);
+  await bad('ADM1', { rid, name: 'ZED M' }, 400, /source/);
+  await bad('ADM1', { source: 'portal', rid, name: 'ZED M', newCode: 'gmo111' }, 400, /already in use/);
+  await bad('ADM1', { source: 'portal', rid, name: 'ZED M', newCode: 'AB1' }, 400, /6 or more/);
+  await bad('AUD111', { source: 'portal', rid, name: 'ZED M', newCode: 'ZEDNEW7' }, 403, /view-only/);
+  await bad('GMO111', { source: 'portal', rid, name: 'ZED M', newCode: 'ZEDNEW7' }, 403);
+  assert.equal(codeRow(db, 'OPM111').role, 'OPM', 'nothing was changed by any of them');
+  assert.equal(db._dump('access_codes').length, 4); assert.equal(callRows(db, 'Uzed').device_id, DEV); assert.equal(callRows(db, 'Uoff').device_id, DEV2);
+  assert.equal(db._dump('call_users').some(x => L.isLostRole(x.role)), false);
+});
+
+test('THE PRESS ON AN OFFICER\'S HOPE CALLS ROW moves that one handset onto a row of its own: it stays registered and sees no customer, the officer keeps their number and history for the next phone, and no access code is touched', async () => {
+  const db = listBook();
+  const before = await callApi(db, 'api_callList', [DEV2, 'defaulters'], NOW);
+  assert.ok(before.rows.length > 0, 'the officer\'s handset saw their team\'s customers');
+  const r = await press(db, 'ADM1', { source: 'calls', id: 'Uoff', name: 'ASHA O', newCode: 'IGNORED77' });
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body));
+  assert.equal(r.body.via, 'handset'); assert.equal(r.body.name, 'ASHA O'); assert.equal(r.body.newCode, null, 'an officer has no access code: none is made');
+  assert.deepEqual(r.body.handsets, [{ name: 'ASHA O', phone: '0700000002' }]); assert.equal(r.body.codeNote, undefined);
+  const own = callRows(db, 'Uoff');
+  assert.equal(own.device_id, null, 'the officer\'s own row let the phone go'); assert.equal(own.name, 'ASHA O'); assert.equal(own.role, 'OFFICER');
+  assert.equal(own.team, 'KONGOWE'); assert.equal(own.phone, '0700000002'); assert.equal(own.is_leader, false);
+  const lh = lostHandset(db);
+  assert.equal(lh.device_id, DEV2); assert.equal(lh.name, 'ASHA O (SIMU IMEPOTEA)'); assert.deepEqual(lh.leader_teams, [L.LOST_TEAM]); assert.equal(lh.team, null);
+  assert.equal(lh.last_lat, -6.82, 'its last position came with it'); assert.doesNotMatch(lh.user_id, SECRET_WORDS);
+  assert.equal(db._dump('access_codes').length, 4); assert.equal(db._dump('access_codes').some(c => L.isLostRole(c.role)), false, 'no code was touched or made');
+  assert.equal(callRows(db, 'Uzed').device_id, DEV, 'nobody else\'s handset moved');
+  // The phone itself: still signed in, told nothing, shown no customer; its position and its sync still land.
+  const boot = await callApi(db, 'api_callBoot', [DEV2], NOW);
+  assert.equal(boot.ok, true); assert.equal(boot.name, 'ASHA O'); assert.doesNotMatch(JSON.stringify(boot), SECRET_WORDS);
+  for (const tab of ['defaulters', 'today', 'expdf']) assert.equal((await callApi(db, 'api_callList', [DEV2, tab], NOW)).rows.length, 0, tab);
+  const beat = await callApi(db, 'api_callBeat', [DEV2, { lat: -6.5, lng: 39.0, acc: 15, at: NOW }], NOW).catch(e => ({ threw: e.message }));
+  assert.equal(beat.threw, undefined, JSON.stringify(beat));
+  assert.equal(lostHandset(db).last_lat, -6.5, 'where it is still lands, on the lost row');
+  // The list shows it first, as a lost phone, and it can no longer be pressed.
+  const list = await portal(db, 'ADM1', 'officerLocationsList', {});
+  const row = list.body.rows.find(x => x.lost && x.source === 'calls');
+  assert.equal(row.name, 'ASHA O (SIMU IMEPOTEA)'); assert.equal('leader' in row, false); assert.equal(list.body.rows[0].lost, true);
+  // Pressed again from an old page (the row's old id): told plainly, nothing changes.
+  const again = await press(db, 'ADM1', { source: 'calls', id: 'Uoff', name: 'ASHA O' });
+  assert.equal(again.statusCode, 400); assert.match(String(again.body.error), /No phone is signed in to HOPE Calls on this row now/);
+  assert.equal(callRows(db, 'Uoff').last_lat, null, 'the officer\'s own row no longer claims the lost phone\'s position: the position went with the phone');
+  assert.equal(list.body.rows.some(x => x.id === 'Uoff'), false, 'so the list does not show the officer standing where the phone is');
+  const lostAgain = await press(db, 'ADM1', { source: 'calls', id: lh.user_id, name: 'ASHA O' });
+  assert.equal(lostAgain.statusCode, 200); assert.equal(lostAgain.body.already, true);
+  assert.equal(db._dump('call_users').filter(x => L.isLostRole(x.role)).length, 1);
+  const audit = db._dump('audit_log').filter(a => a.action === 'phoneLostRow' && a.ok);
+  assert.match(String(audit[0].subject), /name=ASHA O/);
+});
+
+test('THE PRESS ON A LEADER\'S HOPE CALLS ROW: one access code of that name is the whole press; two codes, no code, or the admin\'s own code choose nothing and mark the handset alone, and say so', async () => {
+  // Exactly one code carries the name: the code is the lost phone's, the person gets the new code, every handset under the name is moved.
+  const one = listBook();
+  const a = await press(one, 'ADM1', { source: 'calls', id: 'Uzed', name: 'ZED M', newCode: 'ZEDNEW7' });
+  assert.equal(a.statusCode, 200, JSON.stringify(a.body));
+  assert.equal(a.body.via, 'code'); assert.equal(a.body.newCode, 'ZEDNEW7'); assert.deepEqual(a.body.handsets, [{ name: 'ZED M', phone: '0700000001' }]);
+  assert.equal(codeRow(one, 'OPM111').role, L.LOST_ROLE); assert.equal(codeRow(one, 'ZEDNEW7').role, 'OPM'); assert.equal(lostHandset(one).device_id, DEV);
+  // The code spells the name with a doubled blank: still one person and one code, and THE HANDSET THAT WAS PRESSED is moved all the same.
+  const blanks = listBook();
+  codeRow(blanks, 'OPM111').name = 'ZED  M';
+  const a2 = await press(blanks, 'ADM1', { source: 'calls', id: 'Uzed', name: 'ZED M', newCode: 'ZEDNEW7' });
+  assert.equal(a2.statusCode, 200, JSON.stringify(a2.body));
+  assert.equal(a2.body.via, 'code'); assert.equal(codeRow(blanks, 'OPM111').role, L.LOST_ROLE);
+  assert.deepEqual(a2.body.handsets, [{ name: 'ZED M', phone: '0700000001' }], 'the pressed handset is among the moved, once');
+  assert.equal(callRows(blanks, 'Uzed').device_id, null); assert.equal(lostHandset(blanks).device_id, DEV);
+  assert.equal((await callApi(blanks, 'api_callList', [DEV, 'defaulters'], NOW)).rows.length, 0, 'and sees no customer');
+  // Two codes of one name: nobody is chosen. The handset alone is marked and the answer says why.
+  const two = listBook({ codes: [{ code: 'OPM222', name: 'zed  m', role: 'MANAGER', teams: ['MBAGALA'], tabs: [], supervisor: null, last_lat: null, last_lng: null, last_loc_acc: null, last_loc_at: null }] });
+  const b = await press(two, 'ADM1', { source: 'calls', id: 'Uzed', name: 'ZED M', newCode: 'ZEDNEW7' });
+  assert.equal(b.statusCode, 200, JSON.stringify(b.body));
+  assert.equal(b.body.via, 'handset'); assert.equal(b.body.newCode, null); assert.match(b.body.codeNote, /2 access codes carry this name/);
+  assert.equal(codeRow(two, 'OPM111').role, 'OPM'); assert.equal(codeRow(two, 'OPM222').role, 'MANAGER'); assert.equal(two._dump('access_codes').length, 5, 'no code was touched or made');
+  assert.equal(callRows(two, 'Uzed').device_id, null); assert.equal(lostHandset(two).device_id, DEV); assert.equal(lostHandset(two).name, 'ZED M (SIMU IMEPOTEA)');
+  assert.doesNotMatch(JSON.stringify(b.body), CODES);
+  // No code carries the name (a leader whose code was renamed or deleted): the handset alone.
+  const none = listBook({ users: [{ user_id: 'Ugone', device_id: 'a1111111111111111', name: 'NO SUCH LEADER', role: 'MANAGER', team: null, is_leader: true, leader_teams: ['KONGOWE'], active: true, phone: '0700000009',
+    last_sync: null, last_ts: 0, last_lat: -6.1, last_lng: 39.1, last_loc_acc: 5, last_loc_at: '2026-11-30T16:00:00.000Z', registered_at: '2026-10-01T00:00:00.000Z' }] });
+  const c = await press(none, 'ADM1', { source: 'calls', id: 'Ugone', name: 'NO SUCH LEADER' });
+  assert.equal(c.statusCode, 200, JSON.stringify(c.body));
+  assert.equal(c.body.via, 'handset'); assert.match(c.body.codeNote, /No access code carries this name/);
+  assert.equal(none._dump('access_codes').some(x => L.isLostRole(x.role)), false); assert.equal(lostHandset(none).device_id, 'a1111111111111111');
+  // The name's code is ALREADY a lost phone's (made so by hand, which moves no handset): the handset is what is left, it is marked, and nothing is said about a code.
+  const hand = await handMade();
+  assert.equal(callRows(hand, 'Uzed').device_id, DEV, 'a code made lost by hand left its handset signed in');
+  const e = await press(hand, 'ADM1', { source: 'calls', id: 'Uzed', name: 'ZED M', newCode: 'ZEDNEW7' });
+  assert.equal(e.statusCode, 200, JSON.stringify(e.body));
+  assert.equal(e.body.via, 'handset'); assert.equal(e.body.codeNote, undefined, 'no warning: the code needs nothing more'); assert.equal(e.body.newCode, null);
+  assert.equal(callRows(hand, 'Uzed').device_id, null); assert.equal(lostHandset(hand).device_id, DEV);
+  assert.equal(L.isLostRole(codeRow(hand, 'OPM111').role), true); assert.equal(codeRow(hand, 'ZEDNEW7'), undefined, 'and the lost code is not touched again, nor a code made');
+  // The only code of that name is the one the admin is signed in with: it is never marked from here.
+  const mine = listBook({ users: [{ user_id: 'Uadm', device_id: 'a2222222222222222', name: 'THE ADMIN', role: 'ADMIN', team: null, is_leader: true, leader_teams: null, active: true, phone: '0700000008',
+    last_sync: null, last_ts: 0, last_lat: -6.2, last_lng: 39.2, last_loc_acc: 5, last_loc_at: '2026-11-30T16:00:00.000Z', registered_at: '2026-10-01T00:00:00.000Z' }] });
+  const d = await press(mine, 'ADM1', { source: 'calls', id: 'Uadm', name: 'THE ADMIN', newCode: 'ADMNEW77' });
+  assert.equal(d.statusCode, 200, JSON.stringify(d.body));
+  assert.equal(d.body.via, 'handset'); assert.match(d.body.codeNote, /signed in with/); assert.equal(codeRow(mine, 'ADM1').role, 'ADMIN'); assert.equal(codeRow(mine, 'ADMNEW77'), undefined);
+  assert.equal(lostHandset(mine).device_id, 'a2222222222222222');
+});
+
+test('THE PRESS ON A HOPE CALLS ROW, REFUSED AND NOTHING CHANGED: a row that is not there, another row\'s name, no id, no name; a view-only code and a non-admin; and the new function is behind the same walls as every write', async () => {
+  const db = listBook();
+  const bad = async (who, args, status, re) => {
+    const r = await press(db, who, args);
+    assert.equal(r.statusCode, status, JSON.stringify(args) + ' ' + JSON.stringify(r.body)); if (re) assert.match(String(r.body.error), re);
+  };
+  await bad('ADM1', { source: 'calls', id: 'Unobody', name: 'ASHA O' }, 400, /no longer on the list/);
+  await bad('ADM1', { source: 'calls', id: 'Uoff', name: 'ZED M' }, 400, /no longer on the list/);
+  await bad('ADM1', { source: 'calls', name: 'ASHA O' }, 400, /id/);
+  await bad('ADM1', { source: 'calls', id: 'Uoff' }, 400, /name/);
+  await bad('AUD111', { source: 'calls', id: 'Uoff', name: 'ASHA O' }, 403, /view-only/);
+  await bad('GMO111', { source: 'calls', id: 'Uoff', name: 'ASHA O' }, 403);
+  assert.equal(callRows(db, 'Uoff').device_id, DEV2); assert.equal(db._dump('call_users').some(x => L.isLostRole(x.role)), false);
+  assert.ok(PORTAL_FUNCTIONS.includes('phoneLostRow'), 'registered at the one door (so the sweep of a lost code\'s own asks covers it)');
+  const { AUDITED } = await import('../api/_lib/audit.js');
+  assert.ok(AUDITED.has('phoneLostRow'), 'a write: on the record, and refused to a view-only code at the door');
+  // It is a lost code's to call no more than any other function is.
+  await portal(db, 'ADM1', 'phoneLost', { code: 'OPM111' });
+  const walled = await press(db, 'OPM111', { source: 'calls', id: 'Uoff', name: 'ASHA O' });
+  assert.equal(walled.statusCode, 503); assert.equal(walled.body.error, L.LOST_WALL_WORDS);
+  assert.equal(callRows(db, 'Uoff').device_id, DEV2);
+});

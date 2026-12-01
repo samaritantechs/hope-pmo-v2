@@ -25,7 +25,7 @@
    /api/call: one string comparison on the row the request already read; a lost handset reads LESS than any other (its scope is fixed, so the codes
    and teams are not asked). The write-down is ONE small read and ONE small write of one settings row, for a lost phone's own request only, at most
    once in twenty seconds for each phone and server process. Nobody else pays anything. */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 export const LOST_ROLE = 'SIMU IMEPOTEA';
 /** The one team a lost phone is scoped to: a name no team carries, so every read that is narrowed to it finds nothing. */
@@ -68,6 +68,20 @@ export function lostWall() {
 /** The key a phone's line is kept under: never the access code itself (the settings list is shown to a view-only code, which sees codes masked). */
 export function lostSeenId(code) {
   return createHash('sha256').update('hope-lost:' + String(code == null ? '' : code)).digest('hex').slice(0, 16);
+}
+
+/** THE NAME A ROW OF THE OFFICER LOCATIONS LIST GOES BY (handbook Part 183).
+      "Then I think this list of locations should be the one to have a "lost" button"              -- the owner, 30 Nov 2026
+    The list hands the page NO access code (a view-only code may open it, and a list of positions has no business carrying sign-ins), yet a
+    button on a row has to say which code it means. So a row carries this instead: an HMAC of the code under a key only the server holds (the
+    deployment's own service key, as push.js derives its signing pair from it: never sent, never stored, the same on every server instance of
+    one deployment). It cannot be worked back into the code and it cannot be made up; lostSeenId above is a plain hash and is NOT sent for
+    that reason (a code is short: a plain hash of it is the code to anybody patient). No key on the server = no id = no button. */
+export function lostRowId(code) {
+  const seed = String(process.env.LOST_ROW_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const c = String(code == null ? '' : code).trim();
+  if (!seed || !c) return null;
+  return createHmac('sha256', seed).update('hope-pmo:lost-row:v1:' + c).digest('hex').slice(0, 24);
 }
 
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, n);

@@ -1351,6 +1351,10 @@ VIEWS.officerloc = function(){
     var lost = rows.filter(function(r){ return r.lost; });
     var located = rows.filter(function(r){ return r.last_lat != null && r.last_lng != null; });
     var calls = located.filter(function(r){ return r.source === 'calls'; }).length;
+    /* THE LOST BUTTON IS ON THIS LIST (phoneLostRow; handbook Part 183): "this list of locations should be the one to have a lost button".
+       A row carries what its press sends back (a code's keyed id, or a handset's id) only for somebody who may press; the page decides nothing
+       else. The rows are kept so that a button names its row by its place in them: no id is written into the page's markup. */
+    OL_ROWS_ = located; OL_CAN_LOST_ = d.canLost === true;
     /* THE SCREEN SAYS HOW MUCH IT CANNOT SEE: the officers who synced HOPE Calls this week, beside
        the ones that have reported a position. A list that looks complete and is not is how an
        officer ran off with 567k and nobody could be found. */
@@ -1376,10 +1380,10 @@ VIEWS.officerloc = function(){
           + 'oninput="olFilter_(this.value)" autocomplete="off"></div>'
           + '<div class="scroll"><table id="olTable"><thead><tr><th>Jina / Name (bonyeza = ramani / tap = map)</th><th>Chanzo / Source</th><th>Wadhifa / Role</th><th>Timu / Team</th>'
           + '<th>Simu / Phone</th><th>Usahihi / Accuracy</th><th>Ilipimwa / Fix taken</th><th>Ilisawazisha / Last sync</th></tr></thead><tbody>'
-          + located.map(function(r){
+          + located.map(function(r, i){
               var teams = r.lost ? '\u2014' : ((r.teams || []).join(', ') || 'zote / all');
               var mapUrl = olMapUrl_(r);
-              return '<tr><td><a href="' + esc(mapUrl) + '" target="_blank" rel="noopener" class="btn sm ghost">📍 ' + esc(r.name) + '</a></td>'
+              return '<tr><td><a href="' + esc(mapUrl) + '" target="_blank" rel="noopener" class="btn sm ghost">📍 ' + esc(r.name) + '</a>' + olLostBtn_(r, i) + '</td>'
                 + '<td>' + (r.source === 'calls' ? 'HOPE Calls' : 'HOPE PMO') + '</td>'
                 + '<td>' + (r.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(r.role)) + '</td><td>' + esc(teams) + '</td>'
                 + '<td>' + esc(r.phone || '—') + '</td>'
@@ -1394,6 +1398,84 @@ VIEWS.officerloc = function(){
   });
 };
 function olMapUrl_(r){ return 'https://www.google.com/maps?q=' + encodeURIComponent(r.last_lat) + ',' + encodeURIComponent(r.last_lng); }
+/* THE LOST BUTTON ON A ROW OF THE LIST (phoneLostRow; api/_lib/lost-phone.js; handbook Part 183).
+     "Then I think this list of locations should be the one to have a \"lost\" button" -- the owner, 30 Nov 2026
+   The same one press as on the access code's own form (Part 181), from the place an admin is looking when a phone is gone. Drawn only for a row
+   the server says may be pressed: a code's row carries `rid` (a keyed id: this list holds no access code), a HOPE Calls handset its `id` and
+   `leader` (sent only while a phone is signed in on the row). A row that is already a lost phone's has none, a row with no phone on it has
+   none, and a view-only code is sent none. The press opens a form first; nothing happens on one tap. */
+var OL_ROWS_ = [], OL_CAN_LOST_ = false;
+function olCanLost_(r){ return !!(OL_CAN_LOST_ && r && !r.lost && (r.source === 'calls' ? (r.id && typeof r.leader === 'boolean') : r.rid)); }
+function olLostBtn_(r, i){
+  return olCanLost_(r)
+    ? ' <button type="button" class="btn sm ghost ollost" style="color:var(--bad);border-color:var(--badline)" onclick="olLost_(' + Number(i) + ')">Imepotea / Lost</button>'
+    : '';
+}
+function olLost_(i){
+  var r = OL_ROWS_[i];
+  if (!olCanLost_(r)) return;
+  var isCall = r.source === 'calls';
+  var hasCode = !isCall || r.leader === true;          // an access code is behind this row: the person can be given a new one
+  var what = !isCall
+    ? '1. Msimbo wake hautafungua ukurasa wowote, lakini utaendelea kupokea mahali simu ilipo na kila inapouliza kitu.'
+      + '<br>2. Simu yake ya HOPE Calls haitaona mteja yeyote, na itaendelea kuripoti.'
+      + '<br>3. Mhusika anapata msimbo mpya wenye wadhifa na timu zake zile zile.'
+      + '<br><br>1. Their code opens no screen, and goes on receiving where the phone is and every time it asks for anything.'
+      + '<br>2. Their HOPE Calls handset sees no customer, and goes on reporting.'
+      + '<br>3. The person gets a new code with the same role and teams.'
+    : (hasCode
+      ? '1. Simu hii ya HOPE Calls haitaona mteja yeyote, na itaendelea kuripoti mahali ilipo.'
+        + '<br>2. Ni simu ya kiongozi: msimbo wake wa kuingia nao hautafungua chochote na utaendelea kusikilizwa, ikiwa msimbo mmoja tu una jina hili.'
+        + '<br>3. Mhusika anapata msimbo mpya ukiuandika hapa chini.'
+        + '<br><br>1. This HOPE Calls handset sees no customer, and goes on reporting where it is.'
+        + '<br>2. It is a leader\'s phone: their access code opens nothing too and is still listened to, when exactly one code carries this name.'
+        + '<br>3. The person gets a new code if you type one below.'
+      : '1. Simu hii ya HOPE Calls haitaona mteja yeyote, na itaendelea kuripoti mahali ilipo.'
+        + '<br>2. Afisa atajisajili kwenye simu yake mpya kama kawaida, na atakuta historia yake.'
+        + '<br><br>1. This HOPE Calls handset sees no customer, and goes on reporting where it is.'
+        + '<br>2. The officer registers on their next phone as usual, and finds their history.');
+  drawer('<h3>Simu imepotea au imeibiwa / Phone lost or stolen</h3>'
+    + '<div class="sub">' + esc(r.name || '') + ' &middot; ' + esc(r.role || '') + ' &middot; ' + (isCall ? 'HOPE Calls' : 'HOPE PMO') + '</div>'
+    + '<div class="note bad" style="margin:10px 0">'
+      + (isCall ? '' : '<b>Usibadilishe wala kufuta msimbo wa zamani.</b> Simu inaripoti mahali ilipo kwa msimbo huo. / '
+        + '<b>Do not change or delete the old code.</b> The phone reports where it is with that code.<br><br>')
+      + 'Ukithibitisha hapa chini: / Confirming below:<br>' + what + '</div>'
+    + (hasCode
+      ? '<div class="fld"><label>Msimbo mpya wa mhusika / The person\'s new code</label>'
+        + '<input id="olNew" autocomplete="off" autocapitalize="characters" placeholder="herufi au namba 6+ / 6+ letters or digits">'
+        + '<div class="fldnote">Mpe mhusika msimbo huu kwa simu yake mpya. Ukiuacha wazi, utampa msimbo mpya baadaye kwenye Misimbo ya kuingia.'
+        + ' / Give the person this code for their new phone. Left empty, you make them a new code later under Access codes.</div></div>'
+      : '')
+    + '<button class="btn w" id="olGo" style="background:var(--bad);border-color:var(--bad)">Thibitisha: simu imepotea / Confirm: the phone is lost</button>'
+    + '<button class="btn ghost w" style="margin-top:8px" id="olBack">Rudi / Back</button>');
+  document.getElementById('olBack').onclick = function(){ closeDrawer(); };
+  var go = document.getElementById('olGo');
+  go.onclick = function(){
+    if (go.disabled) return;
+    var box = document.getElementById('olNew');
+    var nw = box ? box.value.trim() : '';
+    go.disabled = true; go.textContent = 'Inahifadhi\u2026 / Saving\u2026';
+    srv('phoneLostRow', isCall ? { source: 'calls', id: r.id, name: r.name, newCode: nw } : { source: 'portal', rid: r.rid, name: r.name, newCode: nw })
+      .then(function(a){ toast(olLostTold_(a), !!(a && (a.handsetsNote || a.codeNote))); closeDrawer(); render(); })
+      .catch(function(e){ go.disabled = false; go.textContent = 'Thibitisha: simu imepotea / Confirm: the phone is lost'; toast(String(e.message || e), true); });
+  };
+}
+/* What the press did, in the server's own answer: which of the two was marked (the code, or the handset alone), the new code if one was made,
+   how many handsets see no customer now, and anything the server could not do. */
+function olLostTold_(a){
+  a = a || {};
+  if (a.already) return 'Tayari ni simu iliyopotea. / It is already a lost phone.';
+  var hs = a.handsets || [];
+  var msg = a.via === 'code'
+    ? 'Imewekwa: msimbo wa zamani haufungui chochote na unaendelea kusikilizwa. / Done: the old code opens nothing and is still listened to.'
+      + (a.newCode ? ' Msimbo mpya wa ' + (a.name || '') + ': ' + a.newCode + '.' : '')
+      + (hs.length ? ' Simu ' + hs.length + ' ya HOPE Calls haioni mteja tena. / ' + hs.length + ' HOPE Calls handset(s) see no customer now.'
+                   : ' Hakuna simu ya HOPE Calls iliyoingia kwa jina hilo. / No HOPE Calls handset was signed in under that name.')
+    : 'Imewekwa: simu ya HOPE Calls ya ' + (a.name || '') + ' haioni mteja tena na inaendelea kuripoti. / Done: the HOPE Calls handset of ' + (a.name || '') + ' sees no customer now and goes on reporting.';
+  if (a.codeNote) msg += ' \u26A0\uFE0F ' + a.codeNote;
+  if (a.handsetsNote) msg += ' \u26A0\uFE0F ' + a.handsetsNote;
+  return msg + ' Ipo juu ya orodha hii sasa. / It is at the top of this list now.';
+}
 /* The lost phones' card. One block a phone: where it is (a map link, or that it has not said yet), when the position was taken, and what was last
    heard of it -- for HOPE Calls its last sync, for a code its last request with the network address it came from and the newest few before it.
    Every value is drawn as text. Empty when no phone is lost. */
