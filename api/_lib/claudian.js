@@ -72,7 +72,7 @@ import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.
 import { faqMatch, concernHint } from './claudian-match.js';
 import { pickCards, tabKeyScore } from './claudian-cards.js';
 import { viewsFor, readViews, resetClaudianDataForTests, rememberUser, figuresFor } from './claudian-data.js';
-import { wantsPeople, wantsCode, leadersOf, contactsOf, CONTACT_KEYS } from './claudian-people.js';
+import { wantsPeople, wantsCode, leadersOf, clashOf, contactsOf, CONTACT_KEYS } from './claudian-people.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 
@@ -149,7 +149,16 @@ const FIXED = {
   /** The same, for a typed question that asks for the person's own figure: a ready answer is a rule and cannot state a number (with the AI on, the reports can). */
   noFigure: { sw: 'Jibu la kawaida haliwezi kukupa namba zako mwenyewe. Chagua swali la kawaida hapa chini.', en: 'A ready answer cannot give a figure of yours. Pick a ready question below.' },
   slow: { sw: 'Subiri sekunde chache kabla ya swali lingine.', en: 'Wait a few seconds before the next question.' },
+  /** WHEN THE RECORD AND THE PERSON DISAGREE (handbook Part 187): after the model has said what Teams & Staff holds, the system asks whether that is out of date and says whom to ask. {who} is the two
+      names the owner types in Settings ("PMO Data (name) or the Admin (name)"). The words are fixed here and added by the system, never by the model: the one question is asked exactly once, and
+      cleanReply (which cuts a closing question the model wrote) never sees it. */
+  clash: { sw: 'Je, jina hilo kwenye Teams & Staff limepitwa na wakati? Ikiwa ndiyo, mwombe {who} alibadilishe.', en: 'Is that name on Teams & Staff out of date? If so, ask {who} to change it.' },
 };
+/** The sentence that follows an answer given to a person whose record disagrees with them (CLASH: claudian-people.js clashOf), in their language. */
+export function clashNote(lang, contacts) {
+  const l = langOf(lang);
+  return FIXED.clash[l].replace('{who}', contactsPhrase(contacts)[l]);
+}
 /** "Working hard, try later": what a person is told when the helper cannot answer, with advice that is worth following meanwhile. Three
     wordings so that it does not read as a machine; chosen by the minute, never at random (a test can name the one it gets). */
 const HARD = {
@@ -417,6 +426,8 @@ export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, 
   L.push(CTX.figures(figuresFor(subject)));
   // who is who (handbook Part 174): the leaders of the person's own teams, and whom to ask for a code, only for a question that is about them
   if (extra && extra.people) L.push(extra.people.parts.length ? CTX.leaders(extra.people.parts, extra.people.more, extra.people.teams) : CTX.leadersNone(extra.people.teams));
+  // when the record names somebody else than the leader who is asking (handbook Part 187): the fact, so that the answer says what the record holds and not that it is the truth about this person
+  if (extra && extra.clash) L.push(CTX.clash(extra.clash));
   if (extra && extra.contacts) L.push(CTX.contacts(extra.contacts));
   // how HOPE works, for the part of it the question touches: cards chosen in memory by claudian-cards.js, only those this person may be told
   if (cards && cards.length) L.push(CTX.rules(cards.map(c => '- ' + c.text)));
@@ -686,7 +697,8 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     // WHO IS WHO and WHOM TO ASK FOR A CODE (handbook Part 174): worked out from the teams rows already read above and the settings already read: no read, and only a question about them carries the lines
     const people = wantsPeople(q) ? leadersOf(subject, rows, q) : null;
     const contacts = wantsCode(q) ? cfg.contacts : null;
-    const req = buildRequest(buildUserMessage(buildContext(subject, q, lang, cfg, zone, standing, nowMs, cards, data, { people, contacts }), q, b.hist));
+    const clash = people ? clashOf(subject, rows) : null;                  // the same rows: a question about people, a leader signed in for teams whose record names somebody else
+    const req = buildRequest(buildUserMessage(buildContext(subject, q, lang, cfg, zone, standing, nowMs, cards, data, { people, contacts, clash }), q, b.hist));
     const t0 = Date.now();
     let res = null, fail = null;
     try {
@@ -712,6 +724,8 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     // A concern the owner ordered an instruction for (handbook Part 165): the instruction goes after the model's answer, word for word, whatever the model wrote.
     const hint = res && res.stop_reason !== 'refusal' ? concernHint(subject, q, lang, answer) : null;
     if (hint) answer = answer + '\n\n' + hint;
+    // The record disagrees with the person (handbook Part 187): the question and whom to ask follow the model's words, once, word for word. Not after a refusal, and not when the model already named whom to ask.
+    if (clash && res && res.stop_reason !== 'refusal' && answer !== FIXED.refused[lang] && !/PMO Data/i.test(answer)) answer = answer + '\n\n' + clashNote(lang, cfg.contacts);
     bump(subject, nowMs);
     const allc = allCache.get(db); if (allc) allc.n++;
     await logChat(db, { ...row, mode: 'ai', question: q, answer: answer.slice(0, LOG_ANSWER_CHARS), tokens_in: (u.input_tokens | 0) + (u.cache_creation_input_tokens | 0) + (u.cache_read_input_tokens | 0),
@@ -719,7 +733,7 @@ export async function claudianHandle(db, subject, body, deps = {}) {
       note: [res && res.stop_reason && res.stop_reason !== 'end_turn' ? String(res.stop_reason).slice(0, 40) : '', cards.length ? 'cards: ' + cards.map(c => c.id).join(', ') : '',
         data && data.notes && data.notes.length ? 'data: ' + data.notes.join(', ') : '',
         // what the answer stood on besides the cards and the figures: the leaders of the person's teams, and the two names for a code (handbook Part 174)
-        people ? 'people: ' + people.parts.length + (people.more ? '+' + people.more : '') : '', contacts ? 'contacts' : ''].filter(Boolean).join(' · ') || null });
+        people ? 'people: ' + people.parts.length + (people.more ? '+' + people.more : '') : '', contacts ? 'contacts' : '', clash ? 'clash: ' + clash.col : ''].filter(Boolean).join(' · ') || null });
     return { ...base, mode: 'ai', answer, left: Math.max(0, cfg.userDaily - used.mine - 1) };
   } finally { inflight--; }
 }

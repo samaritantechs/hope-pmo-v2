@@ -42,7 +42,10 @@ export const FAQ_COMMON = new Set(['change', 'badili', 'record', 'rekodi', 'comm
   'morning', 'evening', 'replace', 'mwingine', 'menu', 'page', 'tab', 'ongez', 'uliza', 'fungwa', 'aliyelipa', 'waliolipa', 'kuandika',
   // GENERIC VERBS AND NOUNS (the second reader of Part 163 found a lone "approve" answering about leave, imprest and loans with the ADVANCE rule, "start" bringing the portfolio-call advice and
   // "mazungumzo" the Hope Ai chats): a word that means the same thing about many things needs the thing as well. Alone it offers the entry as a choice; with its object it answers.
-  'approve', 'approval', 'idhini', 'kubali', 'kataa', 'start', 'mazungumzo', 'tumia', 'fungua', 'chini', 'low', 'kufikia', 'rekebisha', 'fedha', 'kikomo']);
+  'approve', 'approval', 'idhini', 'kubali', 'kataa', 'start', 'mazungumzo', 'tumia', 'fungua', 'chini', 'low', 'kufikia', 'rekebisha', 'fedha', 'kikomo',
+  // "alama" (a mark, a sign) answered EVERY question about a mark with the "Amepigiwa leo" concern and the permissions advice that goes with it: five staff asked about the d and the red + (the owner, 1 Dec,
+  // handbook Part 187). It is the word for any mark beside a customer, so it needs a second word to answer.
+  'alama']);
 export const FAQ_COMMON_FACTOR = 0.5;
 
 const cardsOf = new WeakMap();

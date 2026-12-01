@@ -1,5 +1,5 @@
 {
-"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number.",
+"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served.",
 "floors": {
 "right": 75,
 "listed": 93,
@@ -1004,6 +1004,60 @@
 "NIMESAHAU PASSWORD YANGU NIFANYEJE"
 ],
 "near": []
+},
+"mark-d": {
+"direct": [
+"Hii alama ya d inamaana gani kwa baadhi ya wateja",
+"Nini maana ya alama D kwenye baaadhi ya wateja",
+"kuna herufi d nyekundu kwenye wateja wengine ni ya nini",
+"what does the red d next to a customer mean",
+"why do some customers have a d beside their name",
+"alama ya d inamaanisha mteja amepewa notisi?",
+"d ndani ya duara jekundu ni ya nini",
+"is the red d the same as dc",
+"mteja mwenye d ana notisi ya madai",
+"meaning of the circled d on the defaulters list",
+"d mark ni nini kwenye orodha ya Def",
+"duara lenye d kando ya REF ya mteja ni la nini",
+"hii d inayoonekana kwenye jina la mteja inamaanisha nini",
+"what is the d symbol on exp def customers"
+]
+},
+"mark-plus": {
+"direct": [
+"Kuna alama nyekundu imeongozeka in d pemben ni ya nini",
+"alama ya + nyekundu kwenye duara ni nini",
+"what is the red plus beside the customer's name",
+"what does extra followup mean",
+"ufuatiliaji wa ziada ni nini",
+"mteja ana msalaba mwekundu kando ya jina ni wa nini",
+"kuna alama mbili kwa mteja, d na plus, zinamaanisha nini",
+"what does the + mean on a customer",
+"plus nyekundu kwenye duara inamaanisha nini",
+"why do some customers have a second red mark after the d",
+"alama nyekundu ya pili baada ya d ni ya nini",
+"wateja wa zamani wana alama gani",
+"what is the red mark next to the d",
+"extra follow up customers wanaonekanaje"
+]
+},
+"loan-sizes": {
+"direct": [
+"Maxloan wanaanza na shilingi ngapi",
+"mkopo wa max ni kiasi gani",
+"what is a medium loan",
+"small loan ni kuanzia shilingi ngapi",
+"what are the loan sizes max medium small",
+"mikopo ya medium na small ni ya kiasi gani",
+"how much is a max loan",
+"ukubwa wa mikopo ya HOPE ni upi",
+"aina za mikopo max medium small zinatofautianaje",
+"Maxloan ni kuanzia milioni ngapi",
+"what loan products do we have by size",
+"small loans start at what amount",
+"mkopo mdogo ni kiasi gani",
+"kiwango cha mkopo mkubwa zaidi ni kipi"
+]
 }
 },
 "uncovered": [
