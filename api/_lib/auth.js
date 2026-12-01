@@ -328,7 +328,7 @@ export async function gatedUser(code, opts) {
 
       "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
 
-    Every door of the system side that a PERSON opens asks this one: the portal, the old dashboard, HOPE Live's code, the helper and the four small
+    Every door of the system side that a PERSON opens asks this one: the portal, the old dashboard, the helper and the four small
     read routes. A role the admin picked in Settings is turned away here when the request comes through the web link (`ev`: evidenceOf(req)), with
     words that say to use the installed app; inside the app the same code is let in as before. Asked BEFORE the open/closed switch: a picked role
     in a browser is told the truth about its own door whether the system is open or closed.

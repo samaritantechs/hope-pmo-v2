@@ -41,7 +41,8 @@ audit log, performance history. **This is the half that can be closed** (Setting
 open/closed) when figures are being re-uploaded or the company is not ready for everyone at
 once. The admin is never locked out.
 
-**3. HOPE Live** (`/live`) — a wall display. Six figures, refreshed on a timer, no login.
+**3. (HOPE Live, a wall display at `/live`, was removed on 1 December 2026: handbook Part 185.** The address shows the
+launcher now, and a wall TV shows the portal's Presentation tab.)
 
 Underneath: **Supabase** (a PostgreSQL database) and **Vercel** (which runs the code). There is
 no server to maintain.

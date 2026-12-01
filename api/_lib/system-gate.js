@@ -7,7 +7,7 @@
     company is not ready for two hundred people to open it on the same morning.
 
     So it is a switch, and the ADMIN holds it. Closed, everyone gets Calls and nothing else --
-    no portal, no HOPE Live, and no sign of either on their screen. Open, everything is as it
+    no portal, and no sign of it on their screen. Open, everything is as it
     was.
 
     THE DEFAULT IS CLOSED. A deployment that has never had the switch set is a deployment

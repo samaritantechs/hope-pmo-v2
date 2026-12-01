@@ -11,7 +11,7 @@
         the row is saved as the roles' own spellings and the save is on the audit record;
      3. A BROWSER OF THE PICKED ROLE IS TURNED AWAY AT LOGIN, in both languages, with the way to the app: the portal's sign-in (no code is kept), an open tab's next request
         (the page says it once and drops the code), a stored code at load, HOPE Calls' sign-in (nobody is registered), HOPE Calls' boot of a browser handset that was
-        registered before the pick, the launcher, and HOPE Live; AND A HOPE CALLS BROWSER TAB THAT IS OPEN IS PUT OUT at its next ping and at its next list
+        registered before the pick, and the launcher (HOPE Live is gone: its old address is the front door); AND A HOPE CALLS BROWSER TAB THAT IS OPEN IS PUT OUT at its next ping and at its next list
         ("so even already logged in roles, if i add them at app only they'll get kicked out from web access"): what the browser remembers goes, it lands on the
         sign-in screen with the words, the handset itself stays registered, and nothing of this is asked of the installed app;
      4. THE INSTALLED APP IS LET IN (a web view with the app's bridge in the window): the same code signs in at the portal and registers at HOPE Calls, and the requests
@@ -96,8 +96,8 @@ const stripVia = label => async route => {
   forwarded.push({ label, url: url.replace(base, ''), saysVia: /[?&]via=/.test(url) || /"via"/.test(post || '') });
   await route.continue({ url, postData: post || undefined });
 };
-/** The doors that ask where a request comes from: the portal's sign-in and its functions, and of the call door the sign-in, the boot, HOPE Live, a list and the ping. */
-const ASKS = s => /^\/api\/(me|portal)\b/.test(s.url) || (/^\/api\/call\b/.test(s.url) && /^api_(callRegister|callBoot|widget|callList|callSync)$/.test(s.fn || ''));
+/** The doors that ask where a request comes from: the portal's sign-in and its functions, and of the call door the sign-in, the boot, a list and the ping. */
+const ASKS = s => /^\/api\/(me|portal)\b/.test(s.url) || (/^\/api\/call\b/.test(s.url) && /^api_(callRegister|callBoot|callList|callSync)$/.test(s.fn || ''));
 
 const sent = [];                                                   // what each page really sent to the doors that ask
 async function ctxOf(label, { app = null, ua = null, xrw = false, old = false, phone = false } = {}) {
@@ -268,12 +268,13 @@ await p3f.waitForFunction(() => /HOPE Calls app only/.test(document.body.innerTe
 let txt = await p3f.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
 saidBoth((txt.match(/Cheo chako.*inside it\./) || [''])[0], '3f the launcher');
 check('3f the launcher does not send the officer on to HOPE Calls\' sign-in (which would only turn the browser away again)', /\/(\?menu=1)?$/.test(new URL(p3f.url()).pathname + new URL(p3f.url()).search), p3f.url());
-// 3g HOPE Live
-const c3g = await ctxOf('browser officer (HOPE Live)'), p3g = await pageOf(c3g);
+// 3g HOPE Live is gone (handbook Part 185): its address is the front door now, and the front door turns the picked role's browser away as HOPE Calls' sign-in does
+const c3g = await ctxOf('browser officer (the old /live)'), p3g = await pageOf(c3g);
 await p3g.goto(base + '/live?code=KON123');
-await p3g.waitForFunction(() => /HOPE Calls app only/.test(document.body.innerText), null, { timeout: 12000 }).catch(() => {});
+await p3g.waitForFunction(() => /\/call\b/.test(location.pathname), null, { timeout: 12000 }).catch(() => {});
+await p3g.waitForTimeout(600);
 txt = await p3g.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-saidBoth((txt.match(/Cheo chako.*inside it\./) || [''])[0], '3g HOPE Live');
+check('3g the old /live address leads to the front door (HOPE Calls\' sign-in), and shows no figure to a browser of the picked role', /\/call$/.test(new URL(p3g.url()).pathname) && !/Col leo|Col wiki|Exp\.Def/.test(txt), p3g.url() + ' | ' + txt.slice(0, 160));
 
 // 3h a HOPE Calls browser tab that was ALREADY OPEN when the role was ticked: put out at its next ping, and at its next list
 const remembered = page => page.evaluate(() => { const o = {}; for (const k of ['hcBoot_v1', 'hcDaySummary_v1', 'hcUi_v1', 'hcListCache_v1', 'hcDev']) { try { o[k] = localStorage.getItem(k); } catch (e) { o[k] = 'ERR'; } } return o; });

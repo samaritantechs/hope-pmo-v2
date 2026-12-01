@@ -11,7 +11,7 @@ export function listAll(root) {
   walk(path.join(root, 'api'), (f) => /\.js$/.test(f) && !/annual-holders-data\.js$|claudian-knowledge\.js$|claudian-cards-data\.js$|claudian-data\.js$|claudian-people\.js$|claudian-faq-keys\.js$/.test(f));
   walk(path.join(root, 'android'), (f) => /\.java$|res[\\/]values[\\/]strings\.xml$/.test(f));
   walk(path.join(root, 'db'), (f) => /hint.*\.sql$/i.test(f));
-  for (const f of ['server.js', 'app-version.json', 'public/live.webmanifest', 'docs/hints-v2.tsv']) if (fs.existsSync(path.join(root, f))) files.push(path.join(root, f));
+  for (const f of ['server.js', 'app-version.json', 'docs/hints-v2.tsv']) if (fs.existsSync(path.join(root, f))) files.push(path.join(root, f));
   return [...new Set(files)];
 }
 export function scanAll(root, log = () => {}) {

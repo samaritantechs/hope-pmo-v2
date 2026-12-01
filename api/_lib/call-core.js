@@ -9,7 +9,7 @@ import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
 import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { isSystemOpen } from './system-gate.js';
-import { isLostRole, lostShownName, lostWall, lostSeen, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
+import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
@@ -512,7 +512,7 @@ async function linkGateAtSignIn_(db, role, codeRow, ctx, dev, nowMs) {
   if (codeRow && await linkExemptCode_(db, codeRow, nowMs)) return;
   throw new AppOnlyError();
 }
-/** "Never whoever can undo it", for a code met at the call door (sign-in, HOPE Live): the portal's own reading of an admin (callIsAdmin_: the ADMIN
+/** "Never whoever can undo it", for a code met at the call door (the sign-in): the portal's own reading of an admin (callIsAdmin_: the ADMIN
     role, or a Settings tick on the code or on its role) or a view-only code (it holds Settings too: auth.js resolveTabs). Asked ONLY when a request
     is about to be turned away, so nobody else pays its read (the minute's memo of codes and roles). */
 async function linkExemptCode_(db, row, nowMs) {
@@ -1504,9 +1504,8 @@ async function dailySummary(db, [dev], nowMs) {
      (readTeamsAll lays the codes over the sheet) rather than the other way round. */
   return summaryFor(db, await scopedUser(db, cu, nowMs), nowMs);
 }
-/** The six numbers on the phone's top strip, for whoever is asking. Split out from
-    dailySummary so the widget can serve the same figures to a screen nobody is holding --
-    one derivation, so a wall display and an officer's phone can never disagree. */
+/** The six numbers on the phone's top strip, for whoever is asking (split out from dailySummary when a wall display, HOPE Live,
+    read the same figures; that display is gone since Part 185 and the strip is the only reader). */
 /* THE SIX FIGURES ARE THE DASHBOARD'S OWN, AND THAT IS EXPENSIVE.
  *
  * Working them out a second, cheaper way would be two answers that can disagree on a wall in
@@ -1515,7 +1514,7 @@ async function dailySummary(db, [dev], nowMs) {
  * a refresh on every upload, is two hundred whole-book reads; for an all-teams admin that is the
  * full forty teams, and it is what turned the dashboard into an HTML error page instead of JSON.
  *
- * The cache belongs HERE, not on the widget that happened to get one first. Officers on the same
+ * The cache belongs HERE, with the figures. Officers on the same
  * team ask the identical question, so the first one pays and the rest are free for two minutes.
  * Nothing about the figures changes -- one derivation still, just not one per handset.
  */
@@ -3017,120 +3016,26 @@ async function announcement(db) {
 }
 
 /* =====================================================================================
-   THE WIDGET FEED. One small answer, for a screen nobody is holding.
+   HOPE LIVE IS GONE (handbook Part 185).
 
-   The point of a widget is that nobody opens anything: it sits on a phone's home screen or on
-   a monitor in the office and stays right. That means it will be asked the same question over
-   and over, all day, by every device that has it -- so this answer has to be CHEAP. It is the
-   same six numbers the officers' phones already show, and nothing else: no customer rows, no
-   names, no phone numbers. A few hundred bytes.
+     "Kill the "hope live thing" better take a monthly strip of performance sales, early col, col and rec at notification bar"
+       -- the owner, 1 Dec 2026
 
-   It also means it must never need a login screen. A widget cannot show a form. So it takes
-   the code the person already has -- a leader's access code or an officer's team code, the
-   same two the launcher understands -- and that code is what scopes the figures. Anyone
-   holding a code can already see these numbers by opening the app; this only saves them the
-   opening. */
-/* THE ANSWER IS THE SAME FOR EVERYONE ON THE SAME TEAMS, SO WORK IT OUT ONCE.
-
-   The widget's figures are a whole dashboard computation -- and for somebody who sees every
-   team, that is the heaviest question this system can be asked. Left uncached, a wall display
-   and ten phones on the same team would each pay for it in full, every two minutes, all day.
-   For a leader scoped to ALL teams it was slow enough that the platform cut the request off
-   before it could answer, which is what "mtandao haujibu" was really reporting.
-
-   The figures come from uploads that happen a few times a day, so a copy kept for two minutes
-   is never meaningfully behind, and every screen after the first gets its answer instantly.
-   Two minutes also matches how often a screen asks, so a room full of them costs about what
-   one of them costs.
-
-   Kept in the running process, which serverless hosting reuses between requests but may throw
-   away at any moment. That is fine: an empty cache just means doing the work, which is what
-   used to happen every time. */
-// Kept under its old name: it always meant "forget the figures", and now there is only one
-// place to forget them -- summaryCache, the ONE CACHE below. The widget used to keep a second
-// Map (and its own TTL and scope key) beside it; that Map was never read from or written to
-// once the figures moved to summaryCache, so it is gone and this just clears the one that's real.
+   HOPE Live was a page left open on a wall or a phone (/live) that asked this door for six figures every two minutes with a code and
+   no sign-in. The page, its manifest and the figures' door are removed; /live shows the launcher. What is left here is the LAST ANSWER
+   for a wall that was opened before the removal and is still running its old page: that page repaints only on an answer that says
+   `ok` (anything else it ignores and keeps its old figures up, with a dot that ages), so the door says `ok` with NO figure, and the
+   old page draws six dashes under the words below. It reads NOTHING: no code is looked up, no setting, no figure, and what it answers
+   is the same for everybody, whatever it is handed (so there is nothing here for the open/closed switch, the link rule or a lost
+   phone's rule to guard). Any time after the walls have been reloaded it can be deleted with its test; the calendar says January 2027. */
+export const LIVE_GONE = Object.freeze({
+  ok: true, gone: true, who: '',
+  brand: 'HOPE Live imeondolewa / removed',
+  scope: 'Fungua HOPE PMO, kichupo cha Presentation. / Open HOPE PMO, the Presentation tab.',
+});
+async function liveGone_() { return { ...LIVE_GONE }; }
+// Kept under its old name because some forty tests call it to "forget the figures": the figures have ONE cache, summaryCache (the phone's top strip).
 export function _clearWidgetCache() { summaryCache.clear(); }   // tests only
-
-async function widget(db, [code], nowMs, ctx) {
-  const raw = String(code == null ? '' : code).trim();
-  if (!raw) return { ok: false, error: 'NO_CODE' };
-
-  /* HOPE Live is a system-side screen -- the whole company's figures on a wall -- so it opens
-     and closes with the system, exactly as the admin asked. Checked BEFORE the code is looked
-     up, so a closed system says "closed" rather than leaking whether a code is real. Admins
-     are not exempt here: unlike the portal, nobody needs Live to turn the switch back on. */
-  if (!(await isSystemOpen(db, nowMs))) return { ok: false, error: 'SYSTEM_CLOSED' };
-
-  // A leader's access code first: it carries the wider scope of the two.
-  const rows = await fetchAll(() => db.from('access_codes').select('code, name, role, teams, tabs').eq('code', raw));
-  let user = null, who = '';
-  if (rows.length) {
-    const a = rows[0];
-    /* A LOST PHONE'S CODE (lost-phone.js) OPENS NOTHING HERE EITHER, AND IS TOLD NOTHING. This door reads the code's row itself (it is not behind
-       gatedUser), and it answered such a code `ok` with the name on its row, which carries the mark, and its team, which is the mark: the page
-       prints both, so the phone in a thief's hand read, in words, that it had been reported lost. Found the evening the lost-phone rule went
-       live (handbook Part 181, addendum 1). It is answered as every other door answers it: the outage words and HTTP 503, never a wrong code
-       (the page keeps the code and whatever figures it had) and never a word that says why. The ask is written down first: when, that it was
-       HOPE Live, and from which network address (the route hands that over, worked out only here). Nobody else reaches these lines. */
-    if (isLostRole(a.role)) {
-      await lostSeen(db, a.code, { fn: 'api_widget', origin: ctx && typeof ctx.origin === 'function' ? ctx.origin() : null }, nowMs);
-      throw lostWall();
-    }
-    user = { name: a.name, role: a.role, teams: a.teams && a.teams.length ? a.teams : null };
-    who = a.name || '';
-  } else {
-    // Otherwise a team code, normalised exactly as register() and teamCode() normalise it, so
-    // a code that opens one door opens this one and never the other way round.
-    const c = K(raw).replace(/[^0-9A-Z]/g, '');
-    const teams = await fetchAll(() => db.from('teams').select('team, team_code'));
-    const hit = c && teams.find(t => K(t.team_code || '').replace(/[^0-9A-Z]/g, '') === c);
-    if (!hit) return { ok: false, error: 'BAD_CODE' };
-    user = { name: hit.team, role: 'TEAM', teams: [hit.team] };
-    who = hit.team;
-  }
-  /* THE LINK RULE (link-gate.js, handbook Part 182): HOPE Live is part of the system, so a role picked in Settings does not open it through the web
-     link either. The installed app pays nothing; anything else reads the picked roles through the half-minute memo (Live asks every two minutes
-     for each wall). A team code is the FIELD OFFICER role; whoever can open Settings is never stopped. */
-  if (callFromWeb_(ctx, null)) {
-    const picked = await linkRoles(db, nowMs);
-    if (rolePicked(picked, rows.length ? user.role : FIELD_OFFICER_ROLE) && !(rows.length && await linkExemptCode_(db, rows[0], nowMs))) {
-      return { ok: false, error: 'APP_ONLY', message: APP_ONLY_WORDS };
-    }
-  }
-
-  /* ONE CACHE, NOT TWO. This used to keep its own beside the figures' -- so the same numbers
-     could be two minutes old here and fresh on a phone, from two different clocks. The cache
-     now lives with the figures themselves and this simply asks for them. */
-  const s = await summaryFor(db, user, nowMs);
-  const fresh = !!s.cached;
-  // Percentages and totals only. Deliberately no rows: a widget that carried customer data
-  // would be putting names and balances on a lock screen anyone walking past can read.
-  const trim = x => (x ? { pct: x.pct, num: x.num, den: x.den } : { pct: null, num: 0, den: 0 });
-  const figures = {
-    col: trim(s.col), kesho: trim(s.kesho), weekCol: trim(s.weekCol),
-    sales: trim(s.sales), expdf: trim(s.expdf), recovery: trim(s.recovery),
-    day: todayKey(nowMs),
-    /* THE MOMENT THE FIGURES WERE WORKED OUT, not the moment they were handed over. A screen
-       saying "live" over numbers computed four minutes ago is lying by a small amount, which
-       is the only kind an unattended display gets away with -- but it has to be the real
-       amount, so this comes from the cache entry and not from now. */
-    at: new Date(s.computedAt == null ? nowMs : s.computedAt).toISOString(),
-  };
-
-  return {
-    ok: true,
-    who,
-    scope: user.teams ? user.teams.join(', ') : 'All teams',
-    brand: (await settingGet(db, 'CALL_BRAND')) || APP.BRAND,
-    logo: (await settingGet(db, 'CALL_LOGO_URL')) || '',
-    // The age of the FIGURES, not of this reply. A screen that says "live" over numbers worked
-    // out four minutes ago is lying by a small amount, which is the only kind of lying an
-    // unattended display gets away with for long.
-    ...figures,
-    cached: !!fresh,
-  };
-}
 
 /* =====================================================================================
    THE CUSTOMER'S OWN VIEW. Third door into this system, beside Leaders and Officers.
@@ -3585,7 +3490,7 @@ const HANDLERS = {
   api_teamCode: teamCode,
   api_portalCode: portalCode,
   api_customerLookup: customerLookup,
-  api_widget: widget,
+  api_widget: liveGone_,          // HOPE Live is gone (Part 185): the last answer for a wall still running the old page; reads nothing
   api_announcement: announcement,
   api_callBoot: boot,
   api_callRegister: register,
@@ -3614,8 +3519,7 @@ export async function callApi(db, fn, args, nowMs = Date.now(), ctx = null) {
   const h = ownEntry(HANDLERS, fn);
   if (!h) { const e = new Error('Unknown call API: ' + nameText(fn)); e.status = 400; throw e; }
   /* `ctx` is what the route knows of the request and a function may need (api/call.js; no read): what the request shows of where it comes
-     from (the page's word and two headers: the link rule, looked at only by the sign-in, the boot, HOPE Live's door and, for a browser alone,
-     the lists and the ping), and `origin`, a function that says which network address it came from (worked out only for the one line a lost
-     phone's ask is written down with). Every other handler never sees it used. */
+     from (the page's word and two headers: the link rule, looked at only by the sign-in, the boot and, for a browser alone, the lists and
+     the ping). Every other handler never sees it used. */
   return h(db, args || [], nowMs, ctx);
 }

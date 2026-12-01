@@ -42,7 +42,7 @@ test('the audit reads every page, module and server file that exists', () => {
   const wanted = [...walk(path.join(ROOT, 'public'), (p) => /\.(html|js)$/.test(p)), ...walk(path.join(ROOT, 'api'), (p) => /\.js$/.test(p)), 'server.js'];
   for (const f of wanted) assert.ok(read.has(f) || LEFT_OUT.has(f), f + ' is a surface the audit does not read: add it to listAll (surfaces.mjs), or say here why it is left out');
   for (const f of LEFT_OUT) assert.ok(!read.has(f), f + ' is left out on purpose and the audit reads it');
-  for (const f of ['android/app/src/main/res/values/strings.xml', 'docs/hints-v2.tsv', 'app-version.json', 'public/live.webmanifest']) assert.ok(read.has(f), f + ' is read');
+  for (const f of ['android/app/src/main/res/values/strings.xml', 'docs/hints-v2.tsv', 'app-version.json']) assert.ok(read.has(f), f + ' is read');
   for (const f of walk(path.join(ROOT, 'android'), (p) => /\.java$/.test(p))) assert.ok(read.has(f), f + ' (the Android app) is read');
 });
 

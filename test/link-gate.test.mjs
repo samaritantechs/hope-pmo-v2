@@ -15,7 +15,7 @@
      - /api/upload is not asked this at all; on /api/call the INSTALLED APP is never asked anything that reads (a string test of what its own request
        says, and it is through): the boot makes NO read it did not make before, an installed app that signs in makes none, and its lists and its
        sync make exactly the trips they made;
-     - a picked role in a browser IS turned away, at the portal's sign-in, at every portal door, at HOPE Calls' sign-in and boot and at HOPE Live,
+     - a picked role in a browser IS turned away, at the portal's sign-in, at every portal door, at HOPE Calls' sign-in and boot,
        in words that name the app; and a browser that was ALREADY IN is put out at its next list or its next ping ("so even already logged in
        roles, if i add them at app only they'll get kicked out from web access" -- the owner, the same day);
      - the Settings functions: admin only, audited, refused to a view-only code, never a role that can open Settings, never a name that is no role. */
@@ -429,7 +429,7 @@ test('THE ANDROID APP\'S OWN CODE CALLS NOTHING THE RULE WOULD REFUSE: every fun
   }
 });
 
-/* ============================================================================================ HOPE Calls: its sign-in, its boot, HOPE Live */
+/* ============================================================================================ HOPE Calls: its sign-in and its boot (HOPE Live's door is gone) */
 
 const reg = (db, dev, ctx, over = {}) => callApi(db, 'api_callRegister', [dev, over.name === undefined ? 'JUMA ISSA' : over.name, '', over.code || '', over.phone || '0712999999', over.code ? '' : (over.pass || 'KON123')], NOW, ctx);
 const boot = (db, dev, ctx) => callApi(db, 'api_callBoot', [dev], NOW, ctx);
@@ -659,24 +659,18 @@ test('WHAT THAT COSTS: THE INSTALLED APP NOTHING (the same trips, the rule\'s ro
   }
 });
 
-test('HOPE LIVE IS PART OF THE SYSTEM: a picked role\'s code does not open it through the web link; the app, an unpicked role and the admin do', async () => {
-  const db = book(['FIELD OFFICER', 'GMO', 'ADMIN', 'AUDITOR']);
-  const live = (code, ctx) => callApi(db, 'api_widget', [code], NOW, ctx);
-  let r = await live('KON123', WEB); assert.deepEqual(r, { ok: false, error: 'APP_ONLY', message: G.APP_ONLY_WORDS }, 'a team code is the FIELD OFFICER role');
-  r = await live('GMO1', WEB); assert.equal(r.error, 'APP_ONLY');
-  r = await live('GMO1', {}); assert.equal(r.error, 'APP_ONLY', 'a request that shows nothing');
-  r = await live('KON123', APP); assert.equal(r.ok, true);
-  r = await live('GMO1', OLD_APP_PAGE); assert.equal(r.ok, true);
-  r = await live('COL1', WEB); assert.equal(r.ok, true, 'an unpicked role on a wall');
-  r = await live('ADM1', WEB); assert.equal(r.ok, true, 'the admin, even named on the row by hand');
-  r = await live('BOSS1', WEB); assert.equal(r.ok, true);
-  r = await live('AUD1', WEB); assert.equal(r.ok, true, 'a view-only code holds Settings (auth.js resolveTabs): never stopped, even named on the row by hand');
-  r = await live('NOPE', WEB); assert.equal(r.error, 'BAD_CODE', 'a wrong code is still a wrong code');
-  const open = book([]);
-  assert.equal((await callApi(open, 'api_widget', ['KON123'], NOW, WEB)).ok, true, 'nothing picked: as before');
+test('HOPE LIVE IS GONE (handbook Part 185): its old door asks this rule nothing; a picked role\'s browser, the app and the admin are answered alike, and the picked roles are not read', async () => {
+  const { LIVE_GONE } = await import('../api/_lib/call-core.js');
+  const s = spyDb(book(['FIELD OFFICER', 'GMO', 'ADMIN', 'AUDITOR']));
+  const live = (code, ctx) => callApi(s.db, 'api_widget', [code], NOW, ctx);
+  for (const [code, ctx] of [['KON123', WEB], ['GMO1', WEB], ['GMO1', {}], ['KON123', APP], ['GMO1', OLD_APP_PAGE], ['COL1', WEB], ['ADM1', WEB], ['AUD1', WEB], ['NOPE', WEB]]) {
+    assert.deepEqual(await live(code, ctx), { ...LIVE_GONE }, code + ': the one last answer, which is not "use the app" and not a figure');
+  }
+  assert.equal(s.linkReads(), 0, 'the rule\'s row is never read for a door that shows nothing');
+  assert.equal(s.trips(), 0, 'and nothing else is read either');
 });
 
-test('THE CALL DOOR HANDS THE REQUEST\'S OWN EVIDENCE TO THE THREE THAT LOOK AT IT: the page\'s word in the body, and the headers', async () => {
+test('THE CALL DOOR HANDS THE REQUEST\'S OWN EVIDENCE TO THE HANDLERS THAT LOOK AT IT: the page\'s word in the body, and the headers', async () => {
   const db = book(['FIELD OFFICER']);
   const call = (fn, args, via, ua, extra = {}) => run(callHandler, db, { method: 'POST', body: { fn, args, ...(via ? { via } : {}) }, headers: { 'user-agent': ua || UA_CHROME, ...extra } });
   let r = await call('api_callRegister', [WEB_ID, 'JUMA ISSA', '', '', '0712999999', 'KON123'], 'web');
@@ -689,9 +683,9 @@ test('THE CALL DOOR HANDS THE REQUEST\'S OWN EVIDENCE TO THE THREE THAT LOOK AT 
   assert.equal(r.statusCode, 200); assert.equal(r.body.error, 'APP_ONLY', 'the body\'s word reaches the boot');
   r = await call('api_callBoot', ['d-odd'], 'app', UA_WEBVIEW);
   assert.equal(r.body.ok, true);
-  r = await call('api_widget', ['KON123'], 'web'); assert.equal(r.body.error, 'APP_ONLY');
+  r = await call('api_widget', ['KON123'], 'web'); assert.equal(r.statusCode, 200); assert.equal(r.body.gone, true, 'HOPE Live is gone: its old door answers the same last thing through the route too');
   const src = await readFile(new URL('../api/call.js', import.meta.url), 'utf8');
-  assert.match(src, /return callApi\(db, fn, args, undefined, \{ \.\.\.evidenceOf\(req\), origin: \(\) => requestOrigin\(req\) \}\);/, "the evidence, and beside it the one thing a lost phone's line is written with (lost-phone.js)");
+  assert.match(src, /return callApi\(db, fn, args, undefined, evidenceOf\(req\)\);/, "the evidence and nothing else (the network address went with HOPE Live's door, the one place that wrote it down)");
 });
 
 /* ============================================================================================ a lost phone is not this rule's */
@@ -856,7 +850,7 @@ const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '');
 
 test('EVERY PAGE SAYS WHERE IT RUNS BY THE SAME ONE TEST (the app\'s bridge in the window), on its sign-in and on its requests to the doors that ask', async () => {
   const pub = f => readFile(new URL('../public/' + f, import.meta.url), 'utf8');
-  for (const f of ['app.html', 'call.html', 'home.html', 'dashboard.html', 'live.html', 'upload.html']) {
+  for (const f of ['app.html', 'call.html', 'home.html', 'dashboard.html', 'upload.html']) {
     const src = await pub(f);
     assert.equal(src.split("function hopeVia_(){ return " + VIA_EXPR + "; }").length, 2, f + ' defines the one test, once');
   }
@@ -870,7 +864,6 @@ test('EVERY PAGE SAYS WHERE IT RUNS BY THE SAME ONE TEST (the app\'s bridge in t
   const home = strip(await pub('home.html'));
   assert.equal((home.match(/\/api\/me\?code=/g) || []).length, 2); assert.equal((home.match(/\/api\/me\?code=' \+ encodeURIComponent\((?:code|saved)\) \+ '&via=' \+ hopeVia_\(\)/g) || []).length, 2);
   assert.match(strip(await pub('dashboard.html')), /\/api\/dashboard\?code=' \+ encodeURIComponent\(code\) \+ '&via=' \+ hopeVia_\(\)/);
-  assert.match(strip(await pub('live.html')), /body: JSON\.stringify\(\{ fn:fn, args:args\|\|\[\], via:hopeVia_\(\) \}\)/);
   const up = strip(await pub('upload.html'));
   const portalCalls = up.split("'/api/portal'").slice(1).map(x => x.slice(0, 400));
   assert.equal(portalCalls.length, 5);
@@ -971,7 +964,7 @@ test('THE SETTINGS CARD DRAWS THE SERVER\'S ANSWER AND DECIDES NOTHING: a tick f
   assert.match(html, /id="lrState">VYEO 2 KWA APP TU \/ 2 ROLES APP ONLY</); assert.match(html, /id="lrSave"/);
   assert.match(html, /every team code/); assert.match(html, /misimbo 3 \/ 3 codes/); assert.match(html, /misimbo 1 \/ 1 code</);
   assert.match(html, /A browser that is already in is put out too: the portal at its next click, HOPE Calls within a few minutes\./, 'the card says what a tick does to a browser that is already in');
-  assert.match(html, /A TV that shows HOPE Live with a ticked role's code is a browser as well/, 'and to a wall display');
+  assert.match(html, /A TV that shows the Presentation with a ticked role's code is a browser as well/, 'and to a wall display');
   assert.match(html, /does not stop a person who deliberately forges a request to look like the app/, 'and what it cannot stop');
   assert.match(html, /OLD &lt;b&gt;ROLE&lt;\/b&gt;/, 'a stale name is shown as text');
   assert.ok(!/<i>|<b>ROLE/.test(html));

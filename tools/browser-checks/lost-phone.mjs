@@ -13,9 +13,8 @@
         the app to keep reporting (setOfficerCode with the code, never with ''), every screen "could not load", and NOTHING on the page says the phone
         was reported lost;
      4. THE LOST PHONE'S OWN HOPE CALLS: it boots, shows no customer, shows a plain name and role, and its position still reaches the server;
-     4L. THE LOST PHONE'S HOPE LIVE (the wall page, opened with the same code): a page that was already showing figures keeps them and its plain name;
-         opened afresh it says it could not load and keeps the code in its box; NOTHING on it says the phone was reported lost (as merged in #860
-         it printed the row's marked name and team: handbook Part 181, addendum 1);
+     4L. HOPE LIVE IS GONE (handbook Part 185; as merged in #860 the wall page printed a lost phone's marked name and team: Part 181, addendum 1):
+         its old address is the front door, and what is left of its door answers the lost code what it answers everybody;
      5. OFFICER LOCATIONS shows the lost phones first: the code (when it was last heard, what it asked, from which network address) and the handset
         (where it is);
      6. no page error anywhere.
@@ -90,18 +89,6 @@ async function pageOf(ctx, label) {
   return page;
 }
 const codeRow = c => db._dump('access_codes').find(r => r.code === c);
-
-/* ---------------------------------------------------------------------------------------------- 0. before: HOPE Live is open on the phone */
-const APP_UA = 'Mozilla/5.0 (Linux; Android 13; SM-A135F Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.0.0 Mobile Safari/537.36';
-const liveCtx = await browser.newContext({ viewport: { width: 390, height: 800 }, userAgent: APP_UA });
-await liveCtx.addInitScript(() => { try { if (!localStorage.getItem('hopeWidgetCode')) localStorage.setItem('hopeWidgetCode', 'OPM111'); } catch (e) {} });
-const liveSent = [];
-liveCtx.on('response', async r => { if (/\/api\/call\b/.test(r.url())) { let fn = null; try { fn = JSON.parse(r.request().postData() || '{}').fn || null; } catch (e) {} liveSent.push({ fn, status: r.status() }); } });
-const lv = await pageOf(liveCtx, 'lost live');
-await lv.goto(base + '/live');
-await lv.waitForFunction(() => { const g = document.getElementById('grid'); return !!g && !g.classList.contains('hide'); }, null, { timeout: 15000 }).catch(() => {});
-const liveBefore = await lv.evaluate(() => ({ scope: (document.getElementById('scope') || {}).textContent || '', grid: !document.getElementById('grid').classList.contains('hide') }));
-check('0a. before the press, HOPE Live on the phone shows its holder\'s name and teams', liveBefore.grid && liveBefore.scope === 'ZED M \u00b7 KONGOWE, MBAGALA', JSON.stringify(liveBefore));
 
 /* ---------------------------------------------------------------------------------------------- 1. the admin's one press */
 const adminCtx = await browser.newContext({ viewport: { width: 1400, height: 950 } });
@@ -206,28 +193,16 @@ check('4g. the call door answered it 200 for the boot, the lists and the positio
 check('4h. and a sync that carried no call still stamped when the phone was last heard', !!lostRow && !!lostRow.last_sync && (Date.now() - Date.parse(lostRow.last_sync)) < 60000, lostRow && String(lostRow.last_sync));
 await shot(pc, 'lost-5-phone-calls.png');
 
-/* ---------------------------------------------------------------------------------------------- 4L. the lost phone's HOPE Live */
-const lvN = liveSent.length;
-L.clearLostSeenMemo();                             // the wall page asks every two minutes; here it asks seconds after the portal page did, and one line is kept for a burst
-await lv.evaluate(() => tick());                   // the page's own two-minute refresh, asked for now
-await lv.waitForTimeout(1500);
-const liveAfter = await lv.evaluate(() => ({ scope: (document.getElementById('scope') || {}).textContent || '', grid: !document.getElementById('grid').classList.contains('hide'),
-  body: document.body.innerText.replace(/\s+/g, ' '), stored: localStorage.getItem('hopeWidgetCode') }));
-const liveAsk = liveSent.slice(lvN).filter(x => x.fn === 'api_widget');
-check('4i. HOPE Live that was open on the lost phone is answered the outage (503), never data', liveAsk.length === 1 && liveAsk[0].status === 503, JSON.stringify(liveSent.slice(lvN)));
-check('4j. it keeps its last figures and its plain name: the marked name and team are never printed', liveAfter.grid && liveAfter.scope === 'ZED M \u00b7 KONGOWE, MBAGALA', liveAfter.scope);
-check('4k. NOTHING on it says the phone was reported lost, and it kept its code', !SECRET.test(liveAfter.body) && liveAfter.stored === 'OPM111', (liveAfter.body.match(SECRET) || [''])[0] + ' | ' + liveAfter.stored);
-await shot(lv, 'lost-5b-phone-live-open.png');
-await lv.reload();
-await lv.waitForSelector('#c', { timeout: 15000 }).catch(() => {});
-await lv.waitForTimeout(400);
-const liveFresh = await lv.evaluate(() => ({ box: (document.getElementById('c') || {}).value || '', grid: !document.getElementById('grid').classList.contains('hide'),
-  body: document.body.innerText.replace(/\s+/g, ' '), scope: (document.getElementById('scope') || {}).textContent || '' }));
-check('4l. opened afresh, HOPE Live says it could not load, in the outage words, and shows no figure', /Could not load\. Try again later\./.test(liveFresh.body) && /Imeshindikana kupakia/.test(liveFresh.body) && !liveFresh.grid, liveFresh.body.slice(0, 200));
-check('4m. the code stays in its box (it is not called a wrong code) and nothing says why', liveFresh.box === 'OPM111' && !/not recognised|haufahamiki/.test(liveFresh.body) && !SECRET.test(liveFresh.body) && !/KONGOWE|MBAGALA/.test(liveFresh.body), liveFresh.box + ' | ' + liveFresh.body.slice(0, 160));
-await shot(lv, 'lost-5c-phone-live-fresh.png');
-const heardLive = (() => { const r = db._dump('settings').find(x => x.key === L.LOST_SEEN_KEY); const e = r ? JSON.parse(r.value)[L.lostSeenId('OPM111')] : null; return e ? (e.recent || []).map(x => x.fn) : []; })();
-check('4n. and that it opened HOPE Live is written down for the admin', heardLive.includes('api_widget'), JSON.stringify(heardLive));
+/* ---------------------------------------------------------------------------------------------- 4L. HOPE Live is gone: nothing of it can tell the phone anything */
+const lvCtx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+const lv = await pageOf(lvCtx, 'lost live');
+await lv.goto(base + '/live');
+await lv.waitForFunction(() => /\/call\b/.test(location.pathname), null, { timeout: 12000 }).catch(() => {});
+await lv.waitForTimeout(600);
+const lvBody = await lv.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
+check('4i. the old /live address is the front door now: no figure, no name, and nothing that says the phone was reported lost', /\/call$/.test(new URL(lv.url()).pathname) && !/Col leo|Col wiki/.test(lvBody) && !SECRET.test(lvBody) && !/ZED M|KONGOWE|MBAGALA/.test(lvBody), lv.url() + ' | ' + lvBody.slice(0, 160));
+const goneAns = await lv.evaluate(async () => { const r = await fetch('/api/call', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn: 'api_widget', args: ['OPM111'] }) }); return { status: r.status, body: await r.text() }; });
+check('4j. what is left of its door answers the lost code its one last answer: no name, no team, no figure, no mark, not even the outage', goneAns.status === 200 && /"gone":true/.test(goneAns.body) && !SECRET.test(goneAns.body) && !/ZED M|KONGOWE|MBAGALA|OPM111|"pct"/.test(goneAns.body), goneAns.body.slice(0, 200));
 
 /* ---------------------------------------------------------------------------------------------- 5. Officer locations */
 await admin.click('#lcLoc');

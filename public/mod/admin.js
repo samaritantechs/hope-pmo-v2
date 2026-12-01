@@ -654,9 +654,9 @@ function linkRolesCard_(lr){
     + (lr.stale && lr.stale.length ? '<div class="note" style="margin-top:8px">Majina haya yapo kwenye orodha lakini si vyeo tena; yataondoka ukihifadhi / these names are on the list but are no longer roles; they go when you save: '
         + esc(lr.stale.join(', ')) + '</div>' : '')
     + '<div class="note" style="margin-top:8px">Kivinjari kilichokwisha ingia nacho kinatolewa: mfumo kwenye bofyo linalofuata, HOPE Calls ndani ya dakika chache.'
-      + ' TV inayoonyesha HOPE Live kwa msimbo wa cheo chenye alama nayo ni kivinjari: itumie msimbo wa cheo kisicho na alama.'
+      + ' TV inayoonyesha Presentation kwa msimbo wa cheo chenye alama nayo ni kivinjari: itumie msimbo wa cheo kisicho na alama.'
       + ' / A browser that is already in is put out too: the portal at its next click, HOPE Calls within a few minutes.'
-      + ' A TV that shows HOPE Live with a ticked role\'s code is a browser as well: give it a code of a role with no tick.</div>'
+      + ' A TV that shows the Presentation with a ticked role\'s code is a browser as well: give it a code of a role with no tick.</div>'
     + '<div class="note" style="margin-top:8px">Hii inamzuia anayefungua kiungo kwenye kivinjari. Haimzuii mtu anayetengeneza ombi la uongo linalojifanya app kwa makusudi: hilo linahitaji toleo jipya la app.'
       + ' / This stops whoever opens the link in a browser. It does not stop a person who deliberately forges a request to look like the app: that needs a new build of the app.</div>'
     + '</div></div>';
@@ -911,8 +911,8 @@ VIEWS.settings = function(){
         }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--mut);padding:20px">Hakuna akaunti bado. / No accounts yet.</td></tr>')
       + '</tbody></table></div></div>')
       /* THE MASTER SWITCH -- the one that decides whether anybody else can see any of the rest.
-         Closed, the whole company has HOPE Calls and nothing else: no portal, no HOPE Live, and
-         no button offering either. The admin is never shut out by it -- otherwise there would
+         Closed, the whole company has HOPE Calls and nothing else: no portal, and no button
+         offering it. The admin is never shut out by it -- otherwise there would
          be no way back. Placed here, below the officers' accounts, by the owner's choice. */
       + '<div class="card"><div class="card-h">Mfumo kwa watumiaji wote / The system, for everybody'
         + '<span class="sub">HOPE Calls haiathiriki kamwe / HOPE Calls is never affected</span></div>'
@@ -925,12 +925,12 @@ VIEWS.settings = function(){
         + '</div>'
         + '<div class="note" style="margin-top:10px">'
         + (so.open
-            ? 'Kila mwenye msimbo anaweza kufungua mfumo na HOPE Live.'
-              + ' / Everyone with a code can open the portal and HOPE Live.'
-            : 'Watumiaji wanaona HOPE Calls pekee. Kitufe cha kubadili na HOPE Live vimefichwa,'
+            ? 'Kila mwenye msimbo anaweza kufungua mfumo.'
+              + ' / Everyone with a code can open the portal.'
+            : 'Watumiaji wanaona HOPE Calls pekee. Kitufe cha kubadili kimefichwa,'
               + ' na seva inakataa hata mtu akijaribu anwani moja kwa moja.'
-              + ' / Users see HOPE Calls only. The switch button and HOPE Live are hidden, and the'
-              + ' server refuses those addresses even if somebody types them in directly.')
+              + ' / Users see HOPE Calls only. The switch button is hidden, and the'
+              + ' server refuses the portal\'s addresses even if somebody types them in directly.')
         + '</div></div></div>'
       + linkRolesCard_(lr)
       /* "can we track were they are by the devices without lockapp ... officers have become

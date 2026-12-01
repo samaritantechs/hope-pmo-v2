@@ -36,7 +36,6 @@ duplicates swept, keeping **two** copies of each. There is nothing to press.
 |---|---|---|
 | HOPE Calls (`/call`) | **works, fully** | works |
 | The portal (`/app`) — all of it | refused, with a message | works |
-| HOPE Live (`/live`) | refused | works |
 | **You, the admin** | **works, everything** | works |
 
 Accepted as open: `YES`, `ON`, `TRUE`, `1`, `OPEN` (any case). **Anything else — including
@@ -87,7 +86,6 @@ Measured against a 40-team book, per request:
 | **Sync, first handset after an upload** | 11 | ~4,000 |
 | **Sync, every handset after that** | **4** | **2** |
 | The bell | 5 | ~75 |
-| HOPE Live widget (cached 2 min) | 36 | ~2,500 |
 
 **300 handsets, one sync cycle plus 100 list loads, against one warm instance:**
 **1,711 round trips, 28,700 rows** — about **96 rows per handset**.
@@ -178,7 +176,7 @@ A checklist, in order:
       every role, including those whose teams produced nothing.
 - [ ] **Decide about the switch.** If you want the room looking at one screen rather than forty
       people opening the portal at once, close the system for the hour. Calls keeps running.
-- [ ] Have `/live` open on the wall display if there is one.
+- [ ] Have the portal's Presentation tab open on the wall display if there is one (HOPE Live at `/live` was removed on 1 Dec 2026).
 
 ---
 

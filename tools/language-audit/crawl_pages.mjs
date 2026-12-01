@@ -26,7 +26,7 @@ const db = fakeDb({
 });
 await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
 console.warn = () => {};
-const PAGES = { '/call': 'call.html', '/upload': 'upload.html', '/mkopo': 'mkopo.html', '/home': 'home.html', '/dashboard-code': 'dashboard.html', '/live': 'live.html' };
+const PAGES = { '/call': 'call.html', '/upload': 'upload.html', '/mkopo': 'mkopo.html', '/home': 'home.html', '/dashboard-code': 'dashboard.html' };
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (PAGES[u.pathname]) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(fs.readFileSync(ROOT + '/public/' + PAGES[u.pathname], 'utf8')); return; }
@@ -92,7 +92,6 @@ await visit('/upload', 'upload', async (page, label) => { await page.evaluate(()
 await visit('/mkopo', 'mkopo');
 await visit('/home', 'home');
 await visit('/dashboard-code', 'dashboard');
-await visit('/live', 'live');
 await browser.close(); srv.close();
 fs.writeFileSync(OUT, JSON.stringify({ items: all, errs }));
 console.log('items', all.length, 'errors', errs.length);
