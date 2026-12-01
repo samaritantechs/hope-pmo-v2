@@ -449,7 +449,8 @@ The proof is the same either way: both addresses answer one `book`.
 
 ### Then the app moves
 
-Android app 20 opens this server, and opens Vercel by itself when this one cannot be opened --
+The next Android app (version 21 or later: version 20 went out on 1 Dec 2026 with the month's strip on
+the notification bar, handbook Part 190) opens this server, and opens Vercel by itself when this one cannot be opened --
 the server is down, or the handset is too old for its certificate (section 6, item 5) -- and only
 while Vercel answers the same `book`. The update check asks the reserve too, so a handset can
 always be reached with a newer app. It is not built yet: which way the reserve points depends on
