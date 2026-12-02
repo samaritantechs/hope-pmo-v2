@@ -196,12 +196,13 @@ Needs **Kufunga simu** or **Kufungua simu**. The writes
 args: `scope` = `"week"` (default) or `"month"`; `weekOf` for a week, `month` (`yyyy-mm`) for a month · answer:
 `scope, from, to, weekOf, weekEnd, asOfDate, pastWeek, weekFuture, month, monthEnd, weekday, date, me, isAdmin`,
 `weeks[{key, from, to}]` — `WK` for a week; `W1…Wn` for a month,
-`recBoard[{officer, recovered, base, pct, band, commission, weekRecovered, weekBase, weekPct, weekCommission, records[…], pctJ3, recJ3, tzsJ3 … pctWK/recWK/tzsWK}]` (month: `pctW1/recW1/tzsW1 …`),
-`colBoard[{officer, pct, paid, over, n, commission, weekPct, weekPaid, weekOver, weekN, weekCommission, days[…], pctJ3, nJ3, ctzsJ3 …}]` (month: `pctW1, nW1, ctzsW1 …`),
+`recBoard[{officer, teams, recovered, base, pct, band, commission, weekRecovered, weekBase, weekPct, weekCommission, records[…], pctJ3, recJ3, tzsJ3 … pctWK/recWK/tzsWK}]` (month: `pctW1/recW1/tzsW1 …`),
+`colBoard[{officer, teams, pct, paid, over, n, commission, weekPct, weekPaid, weekOver, weekN, weekCommission, days[…], pctJ3, nJ3, ctzsJ3 …}]` (month: `pctW1, nW1, ctzsW1 …`),
 `pmo[{officer, teams, teamList, customers, expected, collected, uncollected, pct, band, commission, weekExpected, weekCollected, weekUncollected, weekPct, weekCommission, weekDays[…], pctJ3, tzsJ3 …, prevWeekPct, isLeader, bonus}]` (month: `pctW1, tzsW1 …`),
 `recoveryBands[]`, `recoveryBelow{}`, `pmoBands[]`, `pmoRole`, `pmoBonus{…}`, `pmoDiag{…}`, `pmoTotals{…}`, `recDiag{…}`,
 `paidTzs, overTzs, payText`,
-`day[{officer, recovered, recComm, paid, over, colComm, pmoComm, total, pct}]`, `week[…same…]`,
+`day[{officer, recovered, recComm, paid, over, colComm, pmoComm, total, pct, teams}]`, `week[…same…]`,
+`teams` on every row is HOW MANY TEAMS THE OFFICER HOLDS, their whole load whatever the viewer's own teams (Part 193): on `recBoard` and `colBoard` the teams that name the officer in that column of Teams & Staff; on `pmo` the teams on the access code (as it always was); on `day` and `week` every team the person holds under any of the three schemes, a team counted once. No read is added for it.
 `totals{day, week, recovered, split{recDay, colDay, pmoDay, recWeek, colWeek, pmoWeek}}`
 
 Only an admin code sees every officer; any other code sees its own row.

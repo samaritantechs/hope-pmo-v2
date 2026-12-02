@@ -547,6 +547,15 @@ var CMS_COLS = [col('officer','Officer'), col('recovered','Recovered','money'),
   /* "have a last colomn of their weekly performance percentage" -- scheme-aware: rec % for
      recovery officers, initial col % for early, week % for PMO. Sortable like every header. */
   col('pct','Wiki % / Weekly %','pct')];
+/* THE TEAMS COLUMN, ON EVERY TABLE OF THE MONTH PAGE (handbook Part 193).
+     "All commission tables at kamishen ya mwezi must have teams column like PMO Collection - mwezi / month does so that I always know each ones load"
+                                                                                                                              -- the owner, 2 Dec 2026
+   One definition of the column for the three boards and the list: how many teams the officer holds (the server's `teams` on every row). It is a count of
+   each row's own, never a part of a whole, so it is NOT added up in a total row (total:false): the PMO board's total row has always left it blank. */
+var CMS_TEAMS_COL = { key:'teams', label:'Teams', kind:'num', total:false,
+  title:'Timu anazoshika / the teams this officer holds: their load' };
+/* The month page's list: the week list's columns with Teams after the officer. The week page's list is as it was (the order was for the month page). */
+var CMS_COLS_MONTH = CMS_COLS.slice(0, 1).concat([CMS_TEAMS_COL], CMS_COLS.slice(1));
 
 VIEWS.commission = function(){
   /* THE WEEK IS CHOSEN HERE TOO -- "back and foward weeks in commission". The same week bar
@@ -955,7 +964,7 @@ VIEWS.cmmonth = function(){
       + board('cmMRec','Recovery — mwezi / month',
           'kila wiki: asilimia ya wiki, kilichorejeshwa na TZS ya rekodi 6 · Mwezi = jumla ya wiki / each week: its %, recovered and the six records’ TZS · the month is the weeks added',
           d.recBoard,
-          [col('officer','Recovery officer')]
+          [col('officer','Recovery officer'), CMS_TEAMS_COL]
             .concat(wkCols(function(w){ return [
               // Each grand cell is that week's recovered over its uncollected, every officer added.
               {key:'pct'+w.key, label:w.key+' %', kind:'pct', target:'rec', title: span(w), from:['rec'+w.key, 'base'+w.key]},
@@ -970,7 +979,7 @@ VIEWS.cmmonth = function(){
             ? 'UTENDAJI / PERFORMANCE: kila wiki: asilimia dhidi ya kitabu cha initial, idadi ya PAID+OVERPAID na TZS ya siku zake kwa makundi · Mwezi = jumla / each week: the initial col %, the PAID+OVERPAID count and its days’ bands added · the month is the sum'
             : 'kila wiki: asilimia dhidi ya kitabu cha initial, idadi ya PAID+OVERPAID na TZS · Mwezi = jumla / each week: the initial col %, the PAID+OVERPAID count and its TZS · the month is the sum'),
           d.colBoard,
-          [col('officer','Early col officer')]
+          [col('officer','Early col officer'), CMS_TEAMS_COL]
             .concat(wkCols(function(w){ return [
               {key:'pct'+w.key, label:w.key+' %', kind:'pct', target:'ecol', title: span(w), from:['col'+w.key, 'exp'+w.key]},
               {key:'n'+w.key, label:w.key+' P+O', kind:'num', title: span(w)},
@@ -982,7 +991,7 @@ VIEWS.cmmonth = function(){
       /* PMO COLLECTION: each week's percentage and its days' bands added, then the month. */
       + ((d.pmo && d.pmo.length) ? board('cmMPmo','PMO Collection — mwezi / month',
           'kila wiki: asilimia ya wiki na TZS ya siku zake (kila siku kwa kundi lake) · Mwezi = jumla / each week: its % and its days’ bands added · the month is the sum',
-          d.pmo, [col('officer','PMO'), col('teams','Teams','num')]
+          d.pmo, [col('officer','PMO'), CMS_TEAMS_COL]
             .concat(wkCols(function(w){ return [
               {key:'pct'+w.key, label:w.key+' %', kind:'pct', target:'col', title: span(w), from:['col'+w.key, 'exp'+w.key]},
               {key:'tzs'+w.key, label:w.key+' TZS', kind:'money', title: span(w)}]; }))
@@ -990,7 +999,7 @@ VIEWS.cmmonth = function(){
               {key:'weekPct', label:'Mwezi %', kind:'pct', target:'col'}, col('weekCommission','Mwezi / Month TZS','money')]),
           sumRow(d.pmo||[], wks.map(function(w){ return 'tzs'+w.key; }).concat(['weekUncollected','weekCommission']))) : '');
     S.rows = d.week || [];
-    S.cols = CMS_COLS;
+    S.cols = CMS_COLS_MONTH;                     // the list too: Teams after the officer (Part 193)
     S.foldMain = 'cmlist';
     S.foldLabel = 'Orodha / List — mwezi / month to date';
     ONROW = null;

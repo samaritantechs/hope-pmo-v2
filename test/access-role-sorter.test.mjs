@@ -185,5 +185,8 @@ test('the sorter reads nothing and starts nothing; wireForms() runs it at every 
   assert.equal((admin.match(/<tbody id="acBody">/g) || []).length, 1); assert.equal((admin.match(/Misimbo ya kuingia \/ Access codes'/g) || []).length, 1, 'the card is drawn in one place');
   const wf = stripComments(new RegExp('function wireForms\\([^)]*\\)\\{[\\s\\S]*?\\n\\}\\n').exec(app)[0]);
   assert.ok(/if \(window\.wireAcRole_\) wireAcRole_\(\);/.test(wf), 'wireForms() runs the sorter\'s wiring, when the admin module is loaded');
-  assert.ok(/var BUILD = '2026-12-02-a';/.test(app), 'BUILD moved: the admin module is fetched as /mod/admin.js?v=BUILD');
+  /* BUILD is at least the version that shipped the sorter (2026-12-02-a); a later bump keeps it true. It used to pin the one literal, which every later
+     front-end change broke (found by the whole suite on 2 Dec, handbook Part 193). */
+  const build = (app.match(/var BUILD = '(\d{4}-\d{2}-\d{2}-[a-z])';/) || [])[1];
+  assert.ok(build && build >= '2026-12-02-a', 'BUILD moved: the admin module is fetched as /mod/admin.js?v=BUILD (it reads ' + build + ')');
 });

@@ -13803,6 +13803,81 @@ test('commission week and month: a team-restricted code sees only its own teams\
   }
 });
 
+/* EVERY COMMISSION TABLE SAYS HOW MANY TEAMS THE OFFICER HOLDS (docs/HANDOFF.md Part 193).
+     "All commission tables at kamishen ya mwezi must have teams column like PMO Collection - mwezi / month does so that I always know each ones load"
+                                                                                                                              -- the owner, 2 Dec 2026
+   The PMO board always carried `teams` (the teams on the officer's access code). The recovery board and the early-collection board now carry it too (how many
+   teams name the officer in that column of Teams & Staff), and so does the combined list (every team the person holds under any of the three schemes, a team
+   counted once). It is the officer's whole load: a viewer who holds one team still reads the officer's whole count, as on the PMO board. No read is added. */
+test('commission week and month: every board row and the list say how many teams the officer holds', async () => {
+  const t = tables();
+  // Three teams. JUMA G recovers for KONGOWE and MBAGALA; EARLY E collects early for KONGOWE and TEMEKE; MBAGALA has its own early officer; TEMEKE has no recovery officer.
+  t.teams[1] = { ...t.teams[1], recovery: 'JUMA G', expected: 'MB EARLY' };
+  t.teams.push({ team: 'TEMEKE', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: 'EARLY E', bike: null });
+  // Two PMO codes: CATHERINE on KONGOWE alone; JUMA G is ALSO a PMO, on KONGOWE and TEMEKE (so JUMA G holds three teams in all, KONGOWE under two schemes).
+  // TWO CODES is ONE person with two PMO codes of one name (the PMO board has a row for each code; the combined list is one row for the person): the list's count is
+  // the union of the two, and a viewer who holds only KONGOWE reads the whole of it, not the part their own team covers.
+  t.access_codes.push(
+    { code: 'P1', name: 'CATHERINE', role: 'PMO COLLECTION', teams: ['KONGOWE'], tabs: [] },
+    { code: 'P2', name: 'JUMA G', role: 'PMO COLLECTION', teams: ['KONGOWE', 'TEMEKE'], tabs: [] },
+    { code: 'P3', name: 'TWO CODES', role: 'PMO COLLECTION', teams: ['KONGOWE'], tabs: [] },
+    { code: 'P4', name: 'TWO CODES', role: 'PMO COLLECTION', teams: ['TEMEKE', 'MBAGALA'], tabs: [] });
+  t.repayment_snapshots.push(
+    E('K1', 'KONGOWE', 1000, 'PAID', 0), E('M1', 'MBAGALA', 5000, 'PAID', 0), E('T1', 'TEMEKE', 2000, 'PAID', 0),
+    E('K1', 'KONGOWE', 1000, 'PAID', 0, TODAY, 'initial'), E('M1', 'MBAGALA', 5000, 'PAID', 0, TODAY, 'initial'), E('T1', 'TEMEKE', 2000, 'PAID', 0, TODAY, 'initial'));
+  t.defaulter_snapshots.push(D('T9', 'TEMEKE', 4000, 'initial'), D('T9', 'TEMEKE', 1000, 'current'));
+  const KONGOWE_ONLY = { code: 'L', name: 'KONGOWE LEADER', role: 'LEADER', teams: ['KONGOWE'], tabs: ['commission'] };
+  const of = (rows, name) => (rows || []).find(r => r.officer === name);
+  for (const args of [{}, { scope: 'month' }]) {
+    const label = args.scope || 'week';
+    const d = await portalApi(dbWithRpc(t), ADMIN, 'commission', args, NOW);
+    // the recovery board: the teams whose recovery column names the officer
+    assert.equal(of(d.recBoard, 'JUMA G').teams, 2, label + ': JUMA G recovers for KONGOWE and MBAGALA');
+    assert.equal(of(d.recBoard, '(unassigned)').teams, 1, label + ': one team (TEMEKE) has no recovery officer, and the row says so');
+    // the early-collection board: the teams whose expected column names the officer
+    assert.equal(of(d.colBoard, 'EARLY E').teams, 2, label + ': EARLY E collects early for KONGOWE and TEMEKE');
+    assert.equal(of(d.colBoard, 'MB EARLY').teams, 1, label + ': MB EARLY for MBAGALA alone');
+    // the PMO board is as it always was: the teams on the officer's access code
+    assert.equal(of(d.pmo, 'CATHERINE').teams, 1, label + ': the PMO board, unchanged');
+    assert.equal(of(d.pmo, 'JUMA G').teams, 2, label + ': the PMO board, unchanged');
+    for (const list of ['recBoard', 'colBoard', 'pmo', 'day', 'week']) {
+      for (const r of d[list] || []) assert.equal(Number.isInteger(r.teams) && r.teams >= 0, true, label + ': every row of ' + list + ' carries a whole number of teams (' + r.officer + ': ' + r.teams + ')');
+    }
+    // the combined list: every team under ANY scheme, a team counted once
+    for (const list of ['day', 'week']) {
+      assert.equal(of(d[list], 'JUMA G').teams, 3, label + ' ' + list + ': KONGOWE and MBAGALA (recovery) and KONGOWE and TEMEKE (PMO) are three teams, KONGOWE once');
+      assert.equal(of(d[list], 'CATHERINE').teams, of(d.pmo, 'CATHERINE').teams, label + ' ' + list + ': a PMO-only row carries the PMO board\'s own figure');
+      assert.equal(of(d[list], 'EARLY E').teams, 2, label + ' ' + list + ': an early officer\'s row carries the early board\'s figure');
+      // one person, two PMO codes of one name: ONE list row, the union of both codes' teams (KONGOWE; TEMEKE and MBAGALA), never the last code's alone
+      assert.equal((d[list] || []).filter(r => r.officer === 'TWO CODES').length, 1, label + ' ' + list + ': the person is one row of the list');
+      assert.equal(of(d[list], 'TWO CODES').teams, 3, label + ' ' + list + ': two codes, three teams in all (the union, not the last code\'s two)');
+    }
+    assert.deepEqual(d.pmo.filter(r => r.officer === 'TWO CODES').map(r => r.teams).sort(), [1, 2], label + ': the PMO board has a row for each code, each with its own code\'s teams');
+    // a viewer who holds one team reads the officer's WHOLE load, as the PMO board has always shown it
+    const mine = await portalApi(dbWithRpc(t), KONGOWE_ONLY, 'commission', args, NOW);
+    assert.equal(of(mine.recBoard, 'JUMA G').teams, 2, label + ': the scoped viewer reads JUMA G\'s whole load');
+    assert.equal(of(mine.colBoard, 'EARLY E').teams, 2, label + ': and EARLY E\'s');
+    assert.equal(of(mine.pmo, 'JUMA G').teams, 2, label + ': as on the PMO board');
+    assert.equal(of(mine.week, 'JUMA G').teams, 3, label + ': and in the list');
+    // the code this viewer holds is P3 (KONGOWE); P4's teams are not theirs, and the person's load in the list is still the WHOLE of it
+    assert.deepEqual(mine.pmo.filter(r => r.officer === 'TWO CODES').map(r => r.teams), [1], label + ': the PMO board shows the one code that touches the viewer\'s team');
+    assert.equal(of(mine.week, 'TWO CODES').teams, 3, label + ': but the list says the person\'s whole load, the two codes together');
+    assert.equal(of(mine.colBoard, 'MB EARLY'), undefined, label + ': an officer of another team is still not shown at all');
+    // nothing else on a row moved: the same rows without `teams` are what the boards carried before
+    const strip = rows => (rows || []).map(r => { const o = { ...r }; delete o.teams; return o; });
+    const t0 = JSON.parse(JSON.stringify(t));
+    const again = await portalApi(dbWithRpc(t0), ADMIN, 'commission', args, NOW);
+    assert.deepEqual(strip(again.recBoard), strip(d.recBoard), label + ': the same book gives the same rows');
+  }
+  // the count follows Teams & Staff: a team given to another officer leaves the first one's load
+  const t2 = JSON.parse(JSON.stringify(t));
+  t2.teams[1].recovery = 'MB REC';
+  const d2 = await portalApi(dbWithRpc(t2), ADMIN, 'commission', { scope: 'month' }, NOW);
+  assert.equal(of(d2.recBoard, 'JUMA G').teams, 1, 'MBAGALA given to MB REC: JUMA G recovers for one team');
+  assert.equal(of(d2.recBoard, 'MB REC').teams, 1);
+  assert.equal(of(d2.week, 'JUMA G').teams, 2, 'and holds two in all (KONGOWE, and TEMEKE as a PMO)');
+});
+
 /* THE MONTH RECORD READ THE ILIYONASIA REGISTER FOR THE LIVE WEEK AND THE ONE BEFORE IT ONLY.
      "Expected w1 135-30 = 105,000/= as week shows but monthly has 90,000 for week one."
    The register window was prevMon..sun -- right for the week screen, where prevMon is the
