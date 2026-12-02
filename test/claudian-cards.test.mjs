@@ -184,7 +184,7 @@ test('THE SCREEN WORDS: an unknown screen scores nothing', () => {
    =================================================================================================================================== */
 const { TAB_NOTES } = await import('../api/_lib/claudian-knowledge.js');
 const AREAS = ['calls', 'defaulters', 'reports', 'legal', 'deduct', 'hr', 'admin'];
-const SHORT_KEYS = new Set(['def', 'exp', 'chr', 'leo', 'par', 'dsc', 'dcc', 'hr', 'tv', 'gmo', 'opm']);
+const SHORT_KEYS = new Set(['def', 'exp', 'chr', 'leo', 'par', 'dsc', 'dcc', 'hr', 'tv', 'gmo', 'opm', 'ppt', 'gps']);
 /** The portal screens a phone does not show, by the label staff read ("Credit Analysts" is left out: a card says "credit analysts" for the ROLE, whose lists the phone narrows). */
 const RESTRICTED_LABELS = Object.keys(TAB_NOTES).filter(id => !K.PHONE_TABS.has(id) && id !== 'credit').map(id => TAB_NOTES[id][0]);
 /** A card names a screen when it writes its label: a label of several words in any case ("teams & staff"), a one-word label as it is written ("Settings", never the ordinary word "settings"). */

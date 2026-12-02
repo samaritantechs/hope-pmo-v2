@@ -8,7 +8,8 @@
 
      SUITE  160 questions written by agents that had never seen a card, with the independent judges' label of which card answers each. The keys were NOT drawn from them:
             this is the honest measure (about two questions in three that have a card find it; before the widening it was three in five).
-     OWN    864 questions (twelve for each card) written by agents that saw only the cards. The keys were drawn from them, so a card finding its own questions says the
+     OWN    1,224 questions (twelve for each of the 102 cards) written by agents that saw only the cards (the 288 of the 24 cards added in Part 196 are nine each from an agent
+            that saw only their texts and three each from the writer, the Abnormal desk card's twelve all the writer's; the keys were tuned on the ones they missed: in-sample too). The keys were drawn from them, so a card finding its own questions says the
             keys are consistent, and a WRONG card put first says a key is too loose: it is not a measure of how strangers are served.
      NOT ABOUT HOPE  a recipe, football, a greeting: how many still get a card.
 
@@ -90,10 +91,13 @@ test('A STRANGER\'S QUESTION FINDS ITS CARD: of the judged questions that have a
 });
 
 test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO OFTEN: the keys are consistent (in-sample for the keys, so this is a check, not a promise)', () => {
-  assert.ok(M.self >= 622, M.self + ' of ' + M.own + ' questions found their own card (measured 657 = 76%; before 537 = 62%)');
-  assert.ok(M.first >= 515, M.first + ' had their own card FIRST (measured 546; before 427)');
-  assert.ok(M.wrongFirst <= 292, M.wrongFirst + ' had another card first (measured 264; before 336)');
-  assert.ok(M.none <= 70, M.none + ' found no card at all (measured 54; before 101)');
+  // Part 196 (2 Dec): 24 cards and 288 questions were added (twelve each), so the floors rose with them. Measured on 1,224 questions: 941 found their own card (77%: the 78 older
+  // cards still find the same 723 of 936, none lost, and the 24 new ones 218 of 288), 751 first, 405 with another card first (the admin is sent every card, so the new cards
+  // compete with the old ones for the same screens: a PAR question finds the PAR card first, an upload question the upload card), 68 with no card.
+  assert.ok(M.self >= 905, M.self + ' of ' + M.own + ' questions found their own card (measured 941 = 77%; before the 24 new cards 657 of 864 = 76%)');
+  assert.ok(M.first >= 715, M.first + ' had their own card FIRST (measured 751)');
+  assert.ok(M.wrongFirst <= 440, M.wrongFirst + ' had another card first (measured 405)');
+  assert.ok(M.none <= 72, M.none + ' found no card at all (measured 68)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });
