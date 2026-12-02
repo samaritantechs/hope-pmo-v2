@@ -415,7 +415,8 @@ export function weekLines(d) {
     const s = [];
     s.push(nOn ? 'by demand notice: ' + (num(lg.customers) == null ? 'an unknown number of' : lg.customers) + ' customers served, ' + tzs(lg.owed) + ' owed at their latest notice, ' + tzs(lg.recovered) + ' recovered this week (' + pc(lg.pct) + '), ' + tzs(lg.tRecovered) + ' today'
       : 'by demand notice: not measured (the recovery ledger is not there)');
-    s.push(ph ? 'by phone (customers at D.C 2 and above that a legal officer spoke to): ' + tzs(ph.recovered) + ' recovered this week of ' + tzs(ph.owed) + ' (' + pc(ph.pct) + '), ' + tzs(ph.tRecovered) + ' today' + (num(ph.waiting) ? '; today\'s customers wait for the day\'s later file' : '')
+    // A lawyer reads her OWN calls (handbook Part 195): the model is told they are hers, so that it never says "the legal officers recovered".
+    s.push(ph ? 'by phone (customers at D.C 2 and above that ' + (ph.own ? 'YOU spoke to yourself, any team; one another lawyer spoke to for longer is theirs' : 'a legal officer spoke to') + '): ' + tzs(ph.recovered) + ' recovered this week of ' + tzs(ph.owed) + ' (' + pc(ph.pct) + '), ' + tzs(ph.tRecovered) + ' today' + (num(ph.waiting) ? '; today\'s customers wait for the day\'s later file' : '')
       : 'by phone: not measured now');
     if (gt) s.push('together (a customer served a notice and phoned counts once, under notices): ' + tzs(gt.recovered) + ' recovered this week of ' + tzs(gt.owed) + ' (' + pc(gt.pct) + '), ' + tzs(gt.tRecovered) + ' today');
     L.push('LEGAL RECOVERY this week, the Legal tab\'s own cards: ' + s.join('; ') + '.');

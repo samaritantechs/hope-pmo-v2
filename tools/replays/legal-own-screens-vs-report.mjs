@@ -11,13 +11,18 @@
    the lawyer WHO MADE THE CALL (legalPhoneLines_: the one who spoke longest), whichever team the customer is on; a lawyer's own screens are
    scoped to the TEAMS her code holds (legal_phone_week(from, to, teams)), so they show what EVERY legal phone recovered from her teams'
    customers. THREE, who rings nobody, sees 95,000 where the report gives her 25,000; ONE, who rings the most, sees 70,000 where the report
-   gives her 120,000. Which of the two is the rule is the owner's to say (CHAT.md section 8); when it is said, this replay is the first thing
-   to run again.
+   gives her 120,000.
+
+   ANSWERED, and BUILT (2 Dec 2026, handbook Part 195): "THREE / 95,000 / 25,000 / Sounds the thing" -- the report is the reference, so a lawyer's own
+   screens read the calls SHE made (db/RUN-ME-098's legal_phone_week_by_caller). THE REPLAY NOW PRINTS BOTH STATES: before that file is run (the
+   difference above, which is also what a lawyer is shown, with a warning, until it is) and after it (her figure is the report's for her to the
+   shilling, and another lawyer's calls are a dash on her screens). It ends with one line a lawyer: do her own grand row, the card's total row and the
+   dashboard's Legal card all equal the report's row for her? Before the file: NO for all three (95,000 where the report gives THREE 25,000). After it: yes.
 
    To run it:   node tools/replays/legal-own-screens-vs-report.mjs
    It reads nothing but the repository and changes nothing. Made-up people only. */
 import { fakeDb } from '../../test/fake-db.mjs';
-import { LEGAL_PHONE_RPC } from '../../test/snapshot-totals-rpc.mjs';
+import { LEGAL_PHONE_RPC, LEGAL_PHONE_OWN_RPC } from '../../test/snapshot-totals-rpc.mjs';
 process.env.SUPABASE_URL = 'https://test.invalid'; process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
 const { portalApi } = await import('../../api/_lib/portal-core.js');
 const NOW = Date.parse('2026-07-24T09:00:00Z'); const TODAY = '2026-07-24';
@@ -53,7 +58,7 @@ const tables = () => ({
   legal_phone_days: [{ day: '2026-07-21', stamped_at: '2026-07-22T01:00:00Z' }, { day: '2026-07-22', stamped_at: '2026-07-23T01:00:00Z' }, { day: '2026-07-23', stamped_at: '2026-07-24T01:00:00Z' }],
 });
 const NP = { notice_payments: (store, args) => args.p_refs.map((ref, i) => ({ ref, since: args.p_dates[i], paid: 0, n: 0, last_paid: null, n_phone: 0 })), fold_notice_payments: () => 0 };
-const db = () => fakeDb(tables(), { rpc: { ...NP, ...LEGAL_PHONE_RPC } });
+const db = (own = false) => fakeDb(tables(), { rpc: { ...NP, ...LEGAL_PHONE_RPC, ...(own ? LEGAL_PHONE_OWN_RPC : {}) } });
 const TABS = ['legal', 'dashboard', 'present'];
 const ADMIN = { code: 'A', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['upload', 'settings'] };
 const who = { ONE: { code: 'L1', name: 'WAKILI ONE', role: 'LEGAL', teams: ['KONGOWE'], tabs: TABS }, TWO: { code: 'L2', name: 'WAKILI TWO', role: 'LEGAL', teams: ['MBAGALA'], tabs: TABS },
@@ -65,19 +70,29 @@ const g = adminTab.legal.grand;
 console.log('THE ADMIN (the report with all of them): the grand recovery card, this week');
 for (const r of g.rows) console.log('  ' + r.officer.padEnd(14) + ' notices ' + m(r.nRec).padStart(8) + '   calls ' + m(r.cRec).padStart(8) + '   GRAND ' + m(r.recovered).padStart(8));
 console.log('  ' + 'TOTAL'.padEnd(14) + ' notices ' + m(g.total.nRec).padStart(8) + '   calls ' + m(g.total.cRec).padStart(8) + '   GRAND ' + m(g.total.recovered).padStart(8) + '   (left out as counted under notices: ' + m(g.overlap.recovered) + ')');
-for (const k of Object.keys(who)) {
-  const u = who[k];
-  const tab = await portalApi(db(), u, 'demandNotices', {}, NOW);
-  const L = tab.legal, gg = L.grand, mine = gg.rows.find(r => r.officer === u.name);
-  let dash = null; try { dash = await portalApi(db(), u, 'dashboardFull', {}, NOW); } catch (e) { dash = { err: String(e.message || e) }; }
-  const row = g.rows.find(r => r.officer === u.name);
-  console.log('\n' + u.name + ' (holds ' + u.teams.join(', ') + '), on her OWN screens:');
-  console.log('  Legal tab, card "Recovered this week" (notices)      : ' + m(L.recovered));
-  console.log('  Legal tab, card "Recovery by phone" (this week)      : ' + m(L.phone && L.phone.recovered));
-  console.log('  Legal tab, the two cards read together                : ' + m(L.recovered + (L.phone ? L.phone.recovered : 0)));
-  console.log('  Legal tab, grand card, rows she sees                 : ' + gg.rows.map(r => r.officer + ' ' + m(r.recovered) + ' (notices ' + m(r.nRec) + ', calls ' + m(r.cRec) + ')').join(' | '));
-  console.log('  Legal tab, grand card, TOTAL row                      : ' + m(gg.total.recovered) + ' (notices ' + m(gg.total.nRec) + ', calls ' + m(gg.total.cRec) + ')');
-  console.log('  Dashboard, Legal recovery card (notices + calls)      : ' + (dash && dash.legal ? m(dash.legal.grand && dash.legal.grand.total ? dash.legal.grand.total.recovered : null) + ' (card recovered ' + m(dash.legal.recovered) + ')' : JSON.stringify(dash && dash.err)));
-  console.log('  >> the ADMIN\'s report shows for her                   : ' + m(row && row.recovered) + ' (notices ' + m(row && row.nRec) + ', calls ' + m(row && row.cRec) + ')');
+const verdict = [];
+for (const own of [false, true]) {
+  console.log('\n=================== ' + (own ? 'AFTER db/RUN-ME-098: a lawyer reads the calls SHE made' : 'BEFORE db/RUN-ME-098: a lawyer reads every legal phone\'s calls to HER teams\' customers') + ' ===================');
+  for (const k of Object.keys(who)) {
+    const u = who[k];
+    const tab = await portalApi(db(own), u, 'demandNotices', {}, NOW);
+    const L = tab.legal, gg = L.grand, mine = gg.rows.find(r => r.officer === u.name);
+    let dash = null; try { dash = await portalApi(db(own), u, 'dashboardFull', {}, NOW); } catch (e) { dash = { err: String(e.message || e) }; }
+    const row = g.rows.find(r => r.officer === u.name);
+    console.log('\n' + u.name + ' (holds ' + u.teams.join(', ') + '), on her OWN screens:');
+    console.log('  Legal tab, card "Recovered this week" (notices)      : ' + m(L.recovered));
+    console.log('  Legal tab, card "Recovery by phone" (this week)      : ' + m(L.phone && L.phone.recovered) + (L.phone && L.phone.own ? '   [her own calls]' : L.phone && L.phone.ownMissing ? '   [WARNING shown: the old reading]' : ''));
+    console.log('  Legal tab, the two cards read together                : ' + m(L.recovered + (L.phone ? L.phone.recovered : 0)));
+    console.log('  Legal tab, grand card, rows she sees                 : ' + gg.rows.map(r => r.officer + ' ' + m(r.recovered) + ' (notices ' + m(r.nRec) + ', calls ' + m(r.cRec) + ')').join(' | '));
+    console.log('  Legal tab, grand card, TOTAL row                      : ' + m(gg.total.recovered) + ' (notices ' + m(gg.total.nRec) + ', calls ' + m(gg.total.cRec) + ')');
+    console.log('  Dashboard, Legal recovery card (notices + calls)      : ' + (dash && dash.legal ? m(dash.legal.grand && dash.legal.grand.total ? dash.legal.grand.total.recovered : null) + ' (card recovered ' + m(dash.legal.recovered) + ')' : String(dash && dash.err)));
+    console.log('  >> the ADMIN\'s report shows for her                   : ' + m(row && row.recovered) + ' (notices ' + m(row && row.nRec) + ', calls ' + m(row && row.cRec) + ')');
+    // her own row, her TOTAL row (what the card prints big) and the dashboard's Legal card are all asked to equal the report's row for her
+    const dashTotal = dash && dash.legal && dash.legal.grand && dash.legal.grand.total ? dash.legal.grand.total.recovered : null;
+    const same = !!mine && !!row && mine.recovered === row.recovered && mine.cRec === row.cRec && mine.nRec === row.nRec && gg.total.recovered === row.recovered && dashTotal === row.recovered;
+    verdict.push([own, u.name, same]);
+    console.log('  >> her own grand row, its total and the dashboard\'s card ' + (same ? 'ALL EQUAL' : 'DO NOT ALL EQUAL') + ' the report\'s row for her');
+  }
 }
+console.log('\nSUMMARY: before the file ' + verdict.filter(v => !v[0]).map(v => v[1] + ' ' + (v[2] ? 'equal' : 'DIFFERENT')).join(', ') + '; after it ' + verdict.filter(v => v[0]).map(v => v[1] + ' ' + (v[2] ? 'equal' : 'DIFFERENT')).join(', '));
 console.warn = w;

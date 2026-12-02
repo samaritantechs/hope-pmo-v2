@@ -903,7 +903,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-02-c';
+var BUILD = '2026-12-02-d';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -6383,6 +6383,8 @@ function lgGrandNotes_(g){
     + (g.pOn && ov.customers ? ' (TZS ' + money(ov.recovered || 0) + ' haikuhesabiwa mara ya pili)' : '')
     + ' / Calls = customers at DC 2+ spoken to who had no notice yet; one already served a notice is counted under notices only'
     + (g.pOn && ov.customers ? ' (TZS ' + money(ov.recovered || 0) + ' left out, ' + money(ov.customers) + ' customer-days)' : '') + '.');
+  // A lawyer reads her OWN calls, or -- until db/RUN-ME-098 is run -- the teams' reading (Part 195): the server's words, a warning for the second.
+  if (g.pOn && g.callsNote) out.push((g.callsScope === 'missing' ? '\u26A0 ' : '') + g.callsNote);
   if (g.shared) out.push('Timu inayoshikiliwa na mawakili wawili inahesabiwa kwa kila mmoja; mstari wa Jumla unahesabu kila mteja mara moja.'
     + ' / A team held by two lawyers counts under each of them; the Total row counts each customer once.');
   return out;
@@ -6438,7 +6440,9 @@ function lgPhoneCard_(lg){
     + '<span class="lgwkNav">' + arrow(-1, '◀', canBack, 'Wiki iliyopita / previous week') + arrow(1, '▶', canFwd, 'Wiki ijayo / next week') + '</span>'
     + '<div class="l">' + (cur ? 'Kwa simu wiki hii / Recovered by phone this week' : 'Kwa simu wiki iliyopita / Recovered by phone, past week') + '</div>'
     + '<div class="v' + (on && (p.recovered || 0) > 0 ? ' good' : '') + '" id="lgPhV">' + (on ? (p.pct != null ? pct(p.pct) + ' · ' : '') + money(p.recovered || 0) : '—') + '</div>'
-    + '<div class="s" id="lgPhS">' + sub + '</div></div>';
+    + '<div class="s" id="lgPhS">' + sub + '</div>'
+    // WHOSE CALLS THESE ARE (Part 195): a lawyer's own calls, or, until db/RUN-ME-098 is run, the teams' reading and the file to run (the server's words)
+    + (on && p.scopeNote ? '<div class="s">' + (p.ownMissing ? '\u26A0 ' : '') + esc(p.scopeNote) + '</div>' : '') + '</div>';
 }
 function lgPhoneOpen_(){
   var card = document.getElementById('lgWkCard');
@@ -6553,7 +6557,7 @@ function lgDashList_(d){
     + kpi('Simu / Calls', fig(t.cRec), of(t.cPct, t.cOwed))
     + kpi('Jumla / Grand', fig(t.recovered), of(t.pct, t.owed), (t.recovered || 0) > 0 ? 'good' : '')
     + '</div>'
-    + lgGrandNotes_({ nOn: g.nOn, pOn: g.pOn, nNote: g.nNote, pNote: g.pNote, overlap: g.overlap, shared: false })
+    + lgGrandNotes_({ nOn: g.nOn, pOn: g.pOn, nNote: g.nNote, pNote: g.pNote, overlap: g.overlap, shared: false, callsScope: g.callsScope, callsNote: g.callsNote })
       .map(function(l){ return '<div class="note">' + esc(l) + '</div>'; }).join('');
   var ph = d.legal.phone && d.legal.phone.on === true && d.phoneRows && d.phoneRows.length ? { all: lgPhoneRows_(d), cols: lgPhoneCols_() } : null;
   return { sum: sum, phone: ph };

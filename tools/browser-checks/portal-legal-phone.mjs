@@ -48,6 +48,13 @@
         a name that is markup is text; last week through the card's arrows; where db/RUN-ME-089 is not run, or its read failed,
         the card and the list say the calls are not included; and the Legal TAB's notices card still opens the notices alone.
 
+     13. A LAWYER'S OWN SCREENS count the calls SHE made (Part 195, 2 Dec 2026: "THREE / 95,000 / 25,000 / Sounds the thing"): as LAWYER TWO
+        (MBAGALA, who rang a customer of another team longest) her card, list, grand card, Excel, the dashboard's list and the Presentation's
+        legal calls slide show her own 41,000, equal to what the report credits her, with a dash or a blank for every other lawyer's calls and the
+        sentence that says whose they are; as LAWYER ONE (KONGOWE) the 40,000 her teams' reading gave her is none, and last week's 7,000 is hers;
+        a lawyer over every team and the admin read the report itself, with no such line; and where db/RUN-ME-098 is not run she reads as she did,
+        with a warning that names the file.
+
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
        npm i --no-save playwright-core
@@ -66,7 +73,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
-const { LEGAL_PHONE_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
+const { LEGAL_PHONE_RPC, LEGAL_PHONE_OWN_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
 const { portalApi } = await import(path.join(ROOT, 'api/_lib/portal-core.js'));
 const APP = fs.readFileSync(process.env.APP_FILE || path.join(ROOT, 'public/app.html'), 'utf8');
 
@@ -99,7 +106,7 @@ const STAMPED = [
 ];
 const CL = (id, officer, team, phone, date, extra = {}) => ({ id, officer, team, phone, call_date: date, duration: 0, portfolio: false, outcome: 'CONNECTED', ref: null, category: null, ...extra });
 const NP = { notice_payments: (store, args) => args.p_refs.map((ref, i) => ({ ref, since: args.p_dates[i], paid: 0, n: 0, last_paid: null, n_phone: 0 })), fold_notice_payments: () => 0 };
-const book = rpc => fakeDb({
+const book = (rpc, more = {}) => fakeDb({
   // The only notice is THIS week's: the notices' own floor is this week, so a backward arrow that works is the phone table's doing.
   demand_notices: [{ id: 'n1', ref: '100', team: 'KONGOWE', full_name: 'CUSTOMER 100', contact: '0712000100', notice_id: 'HMCL/A/01', notice_date: THIS, arrears_at_notice: 100000, created_at: THIS + 'T05:00:00Z' }],
   notice_payment_ledger: [{ ref: '100', since: THIS, payment_id: 'p1', paid_at: TODAY, amount: 300 }],
@@ -108,7 +115,7 @@ const book = rpc => fakeDb({
     { code: 'LG1', name: 'LAWYER ONE', role: 'LEGAL', teams: ['KONGOWE'], tabs: ['legal'] },
     { code: 'LG2', name: 'LAWYER TWO', role: 'Legal Officer', teams: ['MBAGALA'], tabs: ['legal'] },
     { code: 'LG3', name: 'LAWYER ALL', role: 'LEGAL', teams: [], tabs: ['legal'] },
-    { code: 'R1', name: 'NOT A LAWYER', role: 'PMO RECOVERY', teams: ['KONGOWE'], tabs: ['legal'] }],
+    { code: 'R1', name: 'NOT A LAWYER', role: 'PMO RECOVERY', teams: ['KONGOWE'], tabs: ['legal'] }, ...(more.codes || [])],
   legal_phone_recovery: STAMPED.map(r => ({ ...r })),
   legal_phone_days: [...new Set(STAMPED.map(r => r.day))].map(day => ({ day, stamped_at: day + 'T12:00:00Z' })),
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }], roles: [], audit_log: [], defaulter_snapshots: [],
@@ -121,6 +128,7 @@ const book = rpc => fakeDb({
     { user_id: 'u3', name: 'LAWYER ALL', team: 'TANDIKA', role: 'LEGAL' },
     { user_id: 'u4', name: 'LAWYER SILENT', team: 'KONGOWE', role: 'LEGAL' },
     { user_id: 'u9', name: 'NOT A LAWYER', team: 'KONGOWE', role: 'PMO RECOVERY' },
+    ...(more.users || []),
   ],
   call_logs: [
     CL('k1', 'LAWYER ONE', 'KONGOWE', '0712000100', TODAY, { duration: 130, portfolio: true, ref: '100', category: 'DEFAULTER' }),
@@ -134,11 +142,21 @@ const book = rpc => fakeDb({
 }, { rpc });
 const WORLDS = {
   run: book({ ...NP, ...LEGAL_PHONE_RPC }),
+  // db/RUN-ME-098 run too: a lawyer's own screens read the calls SHE made (Part 195). `run` has no such function: the state before it is run.
+  // A fourth lawyer holds MBAGALA too (a team held by two lawyers is the one place another lawyer's row can be on a lawyer's own screen) and has a phone that rang nobody.
+  own: book({ ...NP, ...LEGAL_PHONE_RPC, ...LEGAL_PHONE_OWN_RPC }, {
+    codes: [{ code: 'LG4', name: 'LAWYER FOUR', role: 'LEGAL', teams: ['MBAGALA'], tabs: ['legal'] }],
+    users: [{ user_id: 'u5', name: 'LAWYER FOUR', team: 'MBAGALA', role: 'LEGAL' }] }),
   notRun: book({ ...NP }),
   failing: book({ ...NP, legal_phone_week: () => { throw Object.assign(new Error('canceling statement due to statement timeout'), { code: '57014' }); } }),
 };
 let db = WORLDS.run;
-const USER = { code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['legal', 'dashboard', 'present'] };
+const ADMIN = { code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['legal', 'dashboard', 'present'] };
+// The two lawyers of the book above, as their own access codes sign them in (teams: the one each holds; the lawyer who rings across teams is TWO).
+const LAWYER_ONE = { code: 'LG1', name: 'LAWYER ONE', role: 'LEGAL', teams: ['KONGOWE'], tabs: ['legal', 'dashboard', 'present'] };
+const LAWYER_TWO = { code: 'LG2', name: 'LAWYER TWO', role: 'Legal Officer', teams: ['MBAGALA'], tabs: ['legal', 'dashboard', 'present'] };
+const LAWYER_ALL = { code: 'LG3', name: 'LAWYER ALL', role: 'LEGAL', teams: null, tabs: ['legal', 'dashboard', 'present'] };      // a code over every team: the report itself
+let USER = ADMIN;                                       // who the SERVER answers as: open() sets it for every page it opens
 const REAL = new Set(['demandNotices', 'legalRecoveries', 'dashboardFull', 'officerBoards']);
 const calls = [];
 const warn = console.warn; console.warn = () => {};          // the failing world's read says so in the server's log, as it should; not here
@@ -174,17 +192,17 @@ const ok = [], fail = [], errs = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
 const BENIGN = /favicon|status of 404|ERR_FAILED|brand|status of 500/;
 const UI = { presentSeconds: 3600, refreshSeconds: 6000, hintIntervalSeconds: 3600, hintLifetimeSeconds: 5 };
-const ME = { name: 'THE ADMIN', role: 'ADMIN', teams: null, teamCount: null, tabs: ['dashboard', 'legal', 'present'], can: { dashboard: true, upload: false, admin: true }, ui: UI };
+const meOf = u => ({ name: u.name, role: u.role, teams: u.teams, teamCount: u.teams ? u.teams.length : null, tabs: u.tabs, can: { dashboard: true, upload: false, admin: u === ADMIN }, ui: UI });
 
-async function open(world, tab = 'legal') {
-  db = WORLDS[world];
+async function open(world, tab = 'legal', who = ADMIN) {
+  db = WORLDS[world]; USER = who;
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
   page.on('pageerror', e => errs.push(world + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(world + ' console: ' + m.text()); });
   page.on('dialog', d => d.accept());
   page.setDefaultTimeout(7000);
   await page.goto(base + '/');
-  await page.evaluate(m => { S.code = 'ADM'; start(m); }, ME);
+  await page.evaluate(m => { S.code = 'ADM'; start(m); }, meOf(who));
   await page.waitForTimeout(400);
   calls.length = 0;
   await page.evaluate(t => go(t), tab);
@@ -646,6 +664,117 @@ check('12 a read that failed: the card says the calls are not included, and the 
 await page.click('#lgWkCard'); await page.waitForSelector('#drawer #lgRec', { timeout: 10000 }).catch(() => {});
 check('12 a read that failed: the list says so and does not blame the file', /could not be read just now/.test(await text(page, '#drawer')) && !/RUN-ME-089/.test(await text(page, '#drawer')));
 await page.close();
+// --- 13. A LAWYER'S OWN SCREENS count the calls SHE made, as the report credits them (Part 195)
+/* "THREE / 95,000 / 25,000 / Sounds the thing" -- the owner, 2 Dec 2026, answering why legal staff saw more recovery than their own report
+   shows for them. The report that has every lawyer credits a customer's day to the lawyer who spoke longest, whichever team the customer
+   is on; a lawyer's own screens asked only for the customers of HER teams. Now a lawyer who holds teams reads db/RUN-ME-098's function
+   (stood in for here by the tests' own LEGAL_PHONE_OWN_RPC): her phone card, her list, her grand card, the dashboard's Legal card and the
+   Presentation's slide count the calls she made, and say so; until that file is run she reads as she did and the screen says so. */
+try {
+  const WARN13 = String.fromCharCode(0x26A0), OWNNOTE = 'The calls you made yourself, customers of any team';
+  const sumRec13 = ls => ls.reduce((n, r) => n + (Number(r.recovered) || 0), 0);
+  // what the REPORT (the admin's, every lawyer in it) credits each lawyer, in the world where the file is run
+  USER = ADMIN; db = WORLDS.own;
+  const rep13 = await portalApi(db, ADMIN, 'legalRecoveries', { period: 'week', weekOf: '' });
+  const linesOf13 = n => rep13.phoneRows.filter(r => r.officer === n);
+  check('13 the report credits LAWYER TWO four customers and 41,000 (customer 100 is of ANOTHER team and she spoke longest), LAWYER ONE none',
+    linesOf13('LAWYER TWO').length === 4 && sumRec13(linesOf13('LAWYER TWO')) === 41000 && linesOf13('LAWYER ONE').length === 0 && rep13.legal.phone.recovered === 46000,
+    JSON.stringify(rep13.phoneRows.map(r => [r.officer, r.ref, r.recovered])));
+
+  // ---- LAWYER TWO, who holds MBAGALA and rings across teams
+  page = await open('own', 'legal', LAWYER_TWO);
+  const tw13 = await phoneOf('');
+  check('13 as LAWYER TWO the server reads her OWN calls: 41,000 from four customers, the report\'s figure for her to the shilling',
+    tw13.on === true && tw13.own === 'LAWYER TWO' && !tw13.ownMissing && tw13.recovered === 41000 && tw13.customers === 4 && tw13.recovered === sumRec13(linesOf13('LAWYER TWO')), JSON.stringify(tw13));
+  check('13 her phone card shows that figure and says whose calls they are, in the server\'s words, with no file named',
+    (await text(page, '#lgPhV')) === await figure(page, tw13) && (await text(page, '#lgPhCard')).includes(OWNNOTE) && !/RUN-ME-098/.test(await text(page, '#lgPhCard')), await text(page, '#lgPhCard'));
+  await page.click('#lgPhV');
+  await page.waitForSelector('#lgPhBoard table', { timeout: 7000 }).catch(() => {});
+  const bw13 = await drawerBoard(page);
+  const iOff13 = bw13 ? bw13.head.findIndex(h => /Legal officer/.test(h)) : -1, iTeam13 = bw13 ? bw13.head.findIndex(h => /Timu/.test(h)) : -1, iRec13 = bw13 ? bw13.head.findIndex(h => /Imerejeshwa \/ Recovered/.test(h)) : -1;
+  check('13 her list has four rows, every one hers, among them customer 100 of ANOTHER team (KONGOWE) with its 40,000',
+    !!bw13 && iOff13 > 0 && iTeam13 > 0 && iRec13 > 0 && bw13.rows.length === 4 && bw13.rows.every(r => r[iOff13] === 'LAWYER TWO') && bw13.rows.some(r => r[iTeam13] === 'KONGOWE' && r[iRec13] === '40,000'),
+    bw13 ? JSON.stringify(bw13.rows.map(r => [r[iOff13], r[iTeam13], r[iRec13]])) : 'no list');
+  check('13 the list\'s total is her card\'s 41,000', !!bw13 && bw13.foot.length > 0 && bw13.foot[0][iRec13] === '41,000', bw13 ? JSON.stringify(bw13.foot) : '');
+  await closeDrawer(page);
+  const gt13 = (await portalApi(db, LAWYER_TWO, 'legalRecoveries', { period: 'week', weekOf: '' })).legal.grand;
+  const rowsOn13 = await grandOnPage(page);
+  check('13 her grand card: calls are her own (customer 100 is left out of calls, it is a noticed customer\'s), another lawyer\'s row has NO calls (a dash, not a nought) and the total is hers',
+    gt13.callsScope === 'own' && gt13.rows.length === 2 && gt13.rows.filter(r => r.officer !== 'LAWYER TWO').every(r => r.cRec == null && r.recovered == null) && gt13.rows.find(r => r.officer === 'LAWYER TWO').cRec === 1000
+      && gt13.total.cRec === 1000 && gt13.overlap.recovered === 40000, JSON.stringify([gt13.rows.map(r => [r.officer, r.nRec, r.cRec, r.recovered]), gt13.total.cRec, gt13.overlap]));
+  check('13 the page draws exactly that, a dash in the calls and grand cells of the other lawyers, her 1,000 in her row and in the total',
+    await sameGrand(page, gt13) && rowsOn13.filter(r => r[0] !== 'LAWYER TWO' && r[0] !== 'Jumla / Total').every(r => r[3] === '—' && r[5] === '—')
+      && (rowsOn13.find(r => r[0] === 'LAWYER TWO') || [])[3] === '1,000' && (rowsOn13.find(r => r[0] === 'Jumla / Total') || [])[3] === '1,000', JSON.stringify(rowsOn13));
+  check('13 the card says what Calls is for her and how much it left out so that a noticed customer counts once',
+    new RegExp(OWNNOTE).test(await text(page, '#lgGrand')) && /TZS 40,000 haikuhesabiwa mara ya pili/.test(await text(page, '#lgGrand')) && !new RegExp(WARN13 + ' [^<]*RUN-ME-098').test(await text(page, '#lgGrand')), (await text(page, '#lgGrand')).slice(-420));
+  // the download is the card: her figures, the dashes as EMPTY cells, her sentence under the sheet
+  const x13 = await sheetOf(await press(page, 'xls'));
+  check('13 the grand card\'s Excel is hers too: the same rows as the card, empty cells where she is given nothing, and the sentence under the sheet',
+    JSON.stringify(sheetRows(x13.text)) === JSON.stringify(wantSheet(gt13)) && sheetRows(x13.text).some(r => r[0] !== '' && r[2] === '') && x13.text.includes(OWNNOTE), x13.name);
+  await page.close();
+
+  // ---- LAWYER ONE, who holds KONGOWE and spoke 130 s to the customer the other lawyer spoke 300 s to
+  page = await open('own', 'legal', LAWYER_ONE);
+  const on13 = await phoneOf(''), onLast13 = await phoneOf(LAST);
+  check('13 as LAWYER ONE her own calls this week are none, NOT the 40,000 her teams\' reading gave her (the longer call was the other lawyer\'s); last week\'s customer 100 is hers: 7,000',
+    on13.own === 'LAWYER ONE' && on13.recovered === 0 && on13.customers === 0 && onLast13.recovered === 7000 && onLast13.customers === 1, JSON.stringify([on13.recovered, on13.customers, onLast13.recovered, onLast13.customers]));
+  check('13 her card shows the nothing it is, and the arrows still step: last week\'s card is her 7,000',
+    (await text(page, '#lgPhV')) === await figure(page, on13) && (await text(page, '#lgPhCard')).includes(OWNNOTE), await text(page, '#lgPhCard'));
+  await page.click('#lgPhCard [data-lgwk="-1"]');
+  check('13 backward steps both cards to last week and the phone card reads her own 7,000 there',
+    await waitWeek(page, LAST) && (await text(page, '#lgPhV')) === await figure(page, onLast13) && (await text(page, '#lgPhCard')).includes(OWNNOTE), await text(page, '#lgPhCard'));
+  await page.close();
+
+  // ---- A LAWYER WHO HOLDS EVERY TEAM and the admin ARE the report: nothing of this reaches them
+  for (const [who, name] of [[LAWYER_ALL, 'LAWYER ALL'], [ADMIN, 'the admin']]) {
+    page = await open('own', 'legal', who);
+    const pa = await phoneOf('');
+    check('13 ' + name + ' is the report itself: every legal phone\'s calls (46,000), no scope line on the card, the figure is the server\'s',
+      pa.on === true && !pa.own && !pa.ownMissing && pa.recovered === 46000 && (await text(page, '#lgPhV')) === await figure(page, pa) && !(await text(page, '#lgPhCard')).includes(OWNNOTE) && !/RUN-ME-098/.test(await text(page, '#lgPhCard')), await text(page, '#lgPhCard'));
+    const ga = (await portalApi(db, who, 'legalRecoveries', { period: 'week', weekOf: '' })).legal.grand;
+    check('13 ' + name + '\'s grand card has every lawyer\'s calls (no dash) and no line about whose calls',
+      !ga.callsScope && !ga.callsNote && await sameGrand(page, ga) && (await grandOnPage(page)).every(r => r[3] !== '—') && !new RegExp(OWNNOTE).test(await text(page, '#lgGrand')), JSON.stringify(await grandOnPage(page)).slice(0, 300));
+    await page.close();
+  }
+
+  // ---- BEFORE db/RUN-ME-098 IS RUN (the world `run` has no such function): LAWYER TWO reads as she did, and the screen says so
+  page = await open('run', 'legal', LAWYER_TWO);
+  const old13 = await phoneOf(''), gold13 = (await portalApi(db, LAWYER_TWO, 'legalRecoveries', { period: 'week', weekOf: '' })).legal.grand;
+  check('13 before the file is run she reads every legal phone\'s calls to her teams\' customers (three customers, 1,000), as she did, and the server says it is the old reading',
+    old13.on === true && !old13.own && old13.ownMissing === true && old13.recovered === 1000 && old13.customers === 3 && gold13.callsScope === 'missing', JSON.stringify([old13.own, old13.ownMissing, old13.recovered, old13.customers, gold13.callsScope]));
+  check('13 her card says so with a warning and NAMES db/RUN-ME-098, and shows the old figure',
+    (await text(page, '#lgPhV')) === await figure(page, old13) && new RegExp(WARN13 + ' [^<]*RUN-ME-098').test(await text(page, '#lgPhCard')) && !(await text(page, '#lgPhCard')).includes(OWNNOTE), await text(page, '#lgPhCard'));
+  check('13 so does the grand card, and no lawyer\'s calls are dashed there (it is the teams\' reading for everybody on it)',
+    new RegExp(WARN13 + ' [^<]*RUN-ME-098').test(await text(page, '#lgGrand')) && await sameGrand(page, gold13) && (await grandOnPage(page)).every(r => r[3] !== '—'), JSON.stringify(await grandOnPage(page)).slice(0, 300));
+  await page.close();
+
+  // ---- THE DASHBOARD: the Legal card of a lawyer who holds the Dashboard tab is hers, and its list says whose calls
+  page = await open('own', 'dashboard', LAWYER_TWO);
+  await page.waitForSelector('#lgWkCard', { timeout: 10000 }).catch(() => {});
+  const dd13 = await portalApi(db, LAWYER_TWO, 'dashboardFull', {});
+  check('13 the dashboard\'s server total as her is her own calls and her notices: calls 1,000, the same grand total the Legal tab reads for her',
+    dd13.legal.grand.callsScope === 'own' && dd13.legal.grand.total.cRec === 1000 && JSON.stringify(dd13.legal.grand.total) === JSON.stringify(gt13.total), JSON.stringify([dd13.legal.grand.callsScope, dd13.legal.grand.total, gt13.total]));
+  await page.click('#lgWkCard');
+  await page.waitForSelector('#drawer #lgRec', { timeout: 10000 }).catch(() => {});
+  check('13 the list that opens from the dashboard\'s card says whose calls the figures are', new RegExp(OWNNOTE).test(await text(page, '#drawer')) && !!(await count(page, '#drawer .kpis .kpi')), (await text(page, '#drawer')).slice(-300));
+  await page.close();
+
+  // ---- THE PRESENTATION: the legal calls slide shows her figures and blanks for every other legal phone
+  page = await open('own', 'present', LAWYER_TWO);
+  await page.waitForFunction(() => window.S && S.slides && S.slides.some(s => s.id === 'legalcalls') && S.presData && S.presData.b, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(300);
+  const lc13 = await readSlide(page, 'legalcalls');
+  if (lc13) {
+    const H13 = re => lc13.head.findIndex(h => re.test(h));
+    const jOff = H13(/^Legal officer$/i), jSp = H13(/^DC 2\+ spoken$/i), jT = H13(/^By phone today$/i), jW = H13(/^By phone week$/i);
+    const rws = lc13.cells.filter(r => !/JUMLA/.test(r.join(' '))), nms = rws.map(r => r[jOff].replace(/\s.\skimya\s\/\ssilent$/, ''));
+    const mine = rws[nms.indexOf('LAWYER TWO')] || [], tot13 = lc13.cells.find(r => /JUMLA/.test(r.join(' '))) || [];
+    check('13 the slide lists the legal phones of her teams (hers and LAWYER FOUR\'s), her row has her figures (the same as the report: 41,000 today and this week, four customers)', jOff > 0 && jSp > 0 && jT > 0 && jW > 0 && JSON.stringify(nms) === JSON.stringify(['LAWYER TWO', 'LAWYER FOUR']) && mine[jSp] === '4' && mine[jT] === '41,000' && mine[jW] === '41,000', JSON.stringify([nms, mine]));
+    check('13 every OTHER legal phone\'s three phone cells are blank, never a nought, and the total is hers alone',
+      rws.filter((r, i) => nms[i] !== 'LAWYER TWO').length === 1 && rws.filter((r, i) => nms[i] !== 'LAWYER TWO').every(r => r[jSp] === '' && r[jT] === '' && r[jW] === '') && tot13[jT] === '41,000' && tot13[jW] === '41,000', JSON.stringify([rws, tot13]));
+  } else check('13 the legal calls slide is built for her', false);
+  await page.close();
+} catch (e) { fail.push('13 stopped: ' + String((e && e.message) || e).split('\n')[0].slice(0, 240)); }
 } catch (e) { fail.push('the check stopped: ' + String((e && e.message) || e).split('\n')[0].slice(0, 240)); }
 
 check('no page error in any world', !errs.length, errs.slice(0, 3).join(' | '));

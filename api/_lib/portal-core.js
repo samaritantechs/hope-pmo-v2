@@ -4078,7 +4078,7 @@ async function legalRecoveries(db, user, { period, weekOf } = {}, nowMs = Date.n
   const mine = scoped(user, notices);
   const legalRoleName = cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT);
   const L = legalLines_(codeRows, mine, ledger, user, today, mon, sun, legalRoleName);
-  const phoneLines = phone && phone.on === true ? legalPhoneLines_(phone.rows, legalRoleName, legalNoticeDays_(mine)) : [];
+  const phoneLines = phone && phone.on === true ? legalPhoneLines_(phone, legalRoleName, legalNoticeDays_(mine)) : [];
   const from = week ? mon : today, to = week ? sun : today;
   // One row per customer. A customer stands under every lawyer whose code holds their team (the boards count
   // them under each); here the names are joined, in the roster's order, so the figure is never doubled.
@@ -4608,7 +4608,7 @@ async function demandNotices(db, user, args, nowMs = Date.now(), { phone: wantPh
   // week of the earliest notice, where the backward arrow stops) -- the same object legalRecoveries
   // hands back for any other week, so the card is drawn from one shape.
   const legal0 = legalCard_(r.rows, ledgerWeek, today, mon, sun, mon);
-  const phoneLines = wantPhone && phoneWeek && phoneWeek.on === true ? legalPhoneLines_(phoneWeek.rows, brand.legalRole, legalNoticeDays_(r.rows)) : [];
+  const phoneLines = wantPhone && phoneWeek && phoneWeek.on === true ? legalPhoneLines_(phoneWeek, brand.legalRole, legalNoticeDays_(r.rows)) : [];
   const phoneCard = wantPhone ? legalPhoneCard_(phoneWeek, phoneLines, today, mon, sun) : null;
   const legal = !wantPhone ? legal0 : legalWithPhone_(legal0, phoneCard, codeRows
     ? legalGrand_(legalBoard_(codeRows, r.rows, ledgerWeek, user, today, mon, sun, brand.legalRole), legal0, phoneLines, phoneCard, mon, sun) : null);
@@ -12593,18 +12593,27 @@ export function noteSettingsWritten(db) { settingsCache.delete(db); }
     write made in the MIDDLE of a request that goes on to read other settings. */
 function settingsCachePut_(db, key, value) {
   const hit = settingsCache.get(db);
-  if (hit) hit.by[String(key)] = value;
+  if (hit && hit.by) hit.by[String(key)] = value;
 }
 
-async function readSettings(db, nowMs) {
+/* THE READ IS HELD IN FLIGHT AS WELL AS ITS ANSWER (handbook Part 195), as memoRead_ holds the teams and the codes: a wave of reads that each want a
+   setting (a lawyer's role, a target, a switch) on a COLD memo went to the database once for each of them, side by side; now the second asker
+   waits on the first. A write that comes in while the read is on its way (noteSettingsWritten drops the entry) is not undone by it: the answer is
+   handed to the askers that were waiting and is NOT put back into the memo, so the next reader asks again. A failed read is forgotten at once. */
+export async function readSettings(db, nowMs) {
   const at = nowMs || Date.now();
   const hit = settingsCache.get(db);
-  if (hit && (at - hit.at) < SETTINGS_TTL_MS) return hit.by;
-  const rows = await fetchAll(() => db.from('settings').select('key, value'));
-  const by = {};
-  for (const r of rows) by[String(r.key)] = r.value;
-  settingsCache.set(db, { at, by });
-  return by;
+  if (hit && hit.by && (at - hit.at) < SETTINGS_TTL_MS) return hit.by;
+  if (hit && hit.pending) return hit.pending;
+  const entry = { at, pending: null };
+  entry.pending = fetchAll(() => db.from('settings').select('key, value')).then(rows => {
+    const by = {};
+    for (const r of rows) by[String(r.key)] = r.value;
+    if (settingsCache.get(db) === entry) settingsCache.set(db, { at, by });
+    return by;
+  }, e => { if (settingsCache.get(db) === entry) settingsCache.delete(db); throw e; });
+  settingsCache.set(db, entry);
+  return entry.pending;
 }
 
 async function settingsMany(db, keys) {
@@ -12628,7 +12637,7 @@ async function settingGet(db, key) {
     the month. One row by its key (an indexed read, in the same wave as the reads it sits beside); the memo is told what was read, so this
     instance's other readers catch up too. A read that fails falls back to the memo: a failed read is no reason to refuse a decision, and
     the save that follows asks the same database. */
-async function settingFresh_(db, key) {
+export async function settingFresh_(db, key) {
   try {
     const { data, error } = await db.from('settings').select('value').eq('key', String(key)).limit(1);
     if (error) throw new Error(error.message);
@@ -14100,7 +14109,7 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
      floor is the Legal tab's. The week is the dashboard's (a past week through the week bar). */
   const legalMine = scoped(user, notices);
   const legalRoleName = (await settingsMany(db, [LEGAL_ROLE_KEY])).get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT);
-  const legalPhoneLines = legalPhone && legalPhone.on === true ? legalPhoneLines_(legalPhone.rows, legalRoleName, legalNoticeDays_(legalMine)) : [];
+  const legalPhoneLines = legalPhone && legalPhone.on === true ? legalPhoneLines_(legalPhone, legalRoleName, legalNoticeDays_(legalMine)) : [];
   const legalNoticesCard = legalCard_(legalMine, legalLedger, today, mon, sun, realMon);
   const legalPhoneCard = legalPhoneCard_(legalPhone, legalPhoneLines, today, mon, sun);
   const legalDash_ = legalWithPhone_(legalNoticesCard, legalPhoneCard, legalGrandTotals_(legalNoticesCard, legalPhoneLines, legalPhoneCard, mon, sun));
@@ -15691,8 +15700,65 @@ const LEGAL_PHONE_NOTE = 'Urejeshaji kwa simu haurekodiwi bado: endesha ' + LEGA
 const LEGAL_PHONE_MISSING_MS = 5 * 60 * 1000;
 const legalPhoneMissing = new WeakMap();            // db -> when "no such function" was last heard
 const legalPhoneFnMissing_ = e => /could not find the function|does not exist|PGRST202|42883|schema cache/i.test(String(e && typeof e === 'object' ? (e.code || '') + ' ' + (e.message || '') : e || ''));
+/* A LAWYER READS HER OWN CALLS (handbook Part 195) -- "THREE / 95,000 / 25,000 / Sounds the thing" (the owner, 2 Dec 2026), the answer to "how
+   comes legal staff are seeing more recovery than what i see from them on my report". The report that has all the lawyers credits a customer's
+   day to the lawyer who made the call, whichever team the customer is on; a lawyer's own screens asked only for the customers of HER teams, so they
+   showed what EVERY legal phone recovered from her teams' customers (95,000 where the report gives her 25,000; 70,000 where it gives another 120,000).
+   Now a viewer who is a LAWYER and holds teams asks db/RUN-ME-098's function (legal_phone_week_by_caller) for the customer-days she spoke on, any
+   team, with every caller's row (the one who spoke longest is still decided by legalPhoneLines_, the one definition), and the lines are kept only
+   where she is the one credited (`own`). Everybody else reads as they did: the admin and an all-teams code ARE the report, and a GMO or a manager
+   sees every lawyer's calls to his own teams' customers. UNTIL THE FILE IS RUN the lawyer reads as she did and the screen says so (`ownMissing`). */
+const LEGAL_PHONE_OWN_FN = 'legal_phone_week_by_caller';
+const LEGAL_PHONE_OWN_FILE = 'db/RUN-ME-098-legal-phone-by-caller.sql';
+const legalPhoneOwnMissing = new WeakMap();          // db -> when "no such function" was last heard for the by-caller reading
+// What a lawyer's phone figures ARE, said on her screens (the cards print them as they come): her own calls, or -- until the file is run -- the teams' reading.
+const LEGAL_PHONE_OWN_NOTE = 'Simu ulizopiga wewe mwenyewe, wateja wa timu yoyote; mteja aliyeongewa kwa muda mrefu zaidi na wakili mwingine ni wa huyo. '
+  + '/ The calls you made yourself, customers of any team; a customer another lawyer spoke to for longer is theirs.';
+const LEGAL_PHONE_OWN_MISSING_NOTE = 'Bado ni simu zote za sheria kwa wateja wa timu zako; zako pekee zitaonekana baada ya kuendesha ' + LEGAL_PHONE_OWN_FILE + ' kwenye SQL editor. '
+  + '/ Still every legal phone\'s calls to your teams\' customers; your own calls alone will show once ' + LEGAL_PHONE_OWN_FILE + ' is run in the SQL editor.';
+const legalPhoneScopeNote_ = src => (src && src.own ? LEGAL_PHONE_OWN_NOTE : src && src.ownMissing ? LEGAL_PHONE_OWN_MISSING_NOTE : null);
+/** The key (the name, as K reads it) under which the viewer reads her OWN calls, or null: only a lawyer who holds teams (an access code whose ROLE is
+    legal by isLegalRole, the one test) -- a code over every team is the report itself, one over none asks nothing, anybody else is a leader reading
+    his teams. Never throws: what cannot be decided is read as the teams' reading, as before. */
+async function legalOwnKey_(db, user) {
+  try {
+    if (!user || !user.teams || !user.teams.length) return null;
+    const name = K(user.name);
+    if (!name) return null;
+    const role = (await settingsMany(db, [LEGAL_ROLE_KEY])).get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT);
+    return isLegalRole(user.role, role) ? name : null;
+  } catch (e) { return null; }
+}
+/** The by-caller reading: { on: true, rows, days, first, own } -- the rows are NOT cut to the viewer's teams (the customers are the ones she rang),
+    null where the function is not installed (the caller falls back and says so), { on: null, note } where it failed (said, never swapped for the
+    teams' figure: a different number under the same name would read as the answer). */
+async function legalPhoneReadOwn_(db, user, own, from, to) {
+  const heard = legalPhoneOwnMissing.get(db);
+  if (heard && Date.now() - heard < LEGAL_PHONE_MISSING_MS) return null;
+  let why = '';
+  try {
+    const { data, error } = await db.rpc(LEGAL_PHONE_OWN_FN, { p_from: from, p_to: to, p_names: [String(user.name).trim()] });
+    if (!error && data && data.v === 1 && Array.isArray(data.rows)) {
+      return { on: true, rows: data.rows, days: Array.isArray(data.days) ? data.days : [], first: data.first || null, own };
+    }
+    if (error && legalPhoneFnMissing_(error)) { legalPhoneOwnMissing.set(db, Date.now()); return null; }
+    why = error ? errWords(error) : 'an answer of another shape';
+  } catch (e) {
+    if (legalPhoneFnMissing_(e)) { legalPhoneOwnMissing.set(db, Date.now()); return null; }
+    why = errWords(e);
+  }
+  console.warn('[legal] ' + LEGAL_PHONE_OWN_FN + ' did not answer: ' + why);
+  return { on: null, note: 'Urejeshaji kwa simu haukusomeka sasa hivi; jaribu tena. / Recovery by phone could not be read just now; try again. (' + why + ')' };
+}
 async function legalPhoneRead_(db, user, from, to) {
   if (user.teams && !user.teams.length) return { on: true, rows: [], days: [], first: null };            // holds no team: nothing to ask
+  const own = await legalOwnKey_(db, user);
+  if (!own) return legalPhoneReadTeams_(db, user, from, to, false);
+  return (await legalPhoneReadOwn_(db, user, own, from, to)) || legalPhoneReadTeams_(db, user, from, to, true);
+}
+/** The reading by TEAMS (RUN-ME-089's legal_phone_week): every legal phone's calls to the customers of the viewer's teams. `ownMissing` says that
+    a lawyer is reading it only because RUN-ME-098 has not been run. */
+async function legalPhoneReadTeams_(db, user, from, to, ownMissing) {
   const heard = legalPhoneMissing.get(db);
   if (heard && Date.now() - heard < LEGAL_PHONE_MISSING_MS) return { on: false, note: LEGAL_PHONE_NOTE };
   let why = '';
@@ -15700,7 +15766,7 @@ async function legalPhoneRead_(db, user, from, to) {
     const { data, error } = await db.rpc(LEGAL_PHONE_FN, { p_from: from, p_to: to,
       p_teams: user.teams && user.teams.length ? teamMatchList(user.teams) : null });
     if (!error && data && data.v === 1 && Array.isArray(data.rows)) {
-      return { on: true, rows: scoped(user, data.rows), days: Array.isArray(data.days) ? data.days : [], first: data.first || null };
+      return { on: true, rows: scoped(user, data.rows), days: Array.isArray(data.days) ? data.days : [], first: data.first || null, ...(ownMissing ? { ownMissing: true } : {}) };
     }
     if (error && legalPhoneFnMissing_(error)) { legalPhoneMissing.set(db, Date.now()); return { on: false, note: LEGAL_PHONE_NOTE }; }
     why = error ? errWords(error) : 'an answer of another shape';
@@ -15758,6 +15824,7 @@ function legalPhoneByOfficer_(lines, today) {
     Arithmetic over what the boards already hold: no read. */
 function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek, phoneCard, rec) {
   const on = !!phoneCard && phoneCard.on === true;
+  const own = on && phoneCard.own ? phoneCard.own : null;       // a lawyer reading her OWN calls is given another lawyer's phone figures as a dash (Part 195)
   const tBy = new Map((callToday || []).map(r => [K(r.agent), r])), wBy = new Map((callWeek || []).map(r => [K(r.agent), r]));
   const names = new Map();
   for (const u of phoneUsers || []) {
@@ -15768,27 +15835,31 @@ function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek
   }
   for (const o of rec.values()) if (!names.has(K(o.officer))) names.set(K(o.officer), o.officer);
   return [...names.entries()].map(([k, name]) => {
-    const t = tBy.get(k) || {}, w = wBy.get(k) || {}, o = rec.get(k);
+    const t = tBy.get(k) || {}, w = wBy.get(k) || {}, o = rec.get(k), here = on && (!own || k === own);
     return { officer: name, team: t.team || w.team || '',
       calls: t.calls || 0, dials: t.dials || 0, connected: t.connected == null ? null : t.connected, connectPct: t.connectPct == null ? null : t.connectPct,
       portfolio: t.portfolio || 0, duration: t.duration || 0,
       wCalls: w.calls || 0, wDials: w.dials || 0, wConnected: w.connected == null ? null : w.connected, wConnectPct: w.connectPct == null ? null : w.connectPct,
       // What the slide marks in red: a legal phone that has sent no call through HOPE Calls this week.
       silent: !(w.dials || 0),
-      spoken: on ? (o ? o.n : 0) : null, phToday: on ? (o ? o.t : 0) : null, phWeek: on ? (o ? o.w : 0) : null };
+      spoken: here ? (o ? o.n : 0) : null, phToday: here ? (o ? o.t : 0) : null, phWeek: here ? (o ? o.w : 0) : null };
   }).sort((a, b) => (b.phWeek || 0) - (a.phWeek || 0) || b.wCalls - a.wCalls || b.wDials - a.wDials || String(a.officer).localeCompare(String(b.officer)));
 }
 /** One line a customer a day, from the stamped rows: lawyers only, D.C 2 and above only; the lawyer who spoke longest is named
-    (a tie goes to the name), the calls and the seconds are every lawyer's, the day's recovery is the customer's, once. */
-function legalPhoneLines_(rows, legalRoleName, noticeDays) {
+    (a tie goes to the name), the calls and the seconds are every lawyer's, the day's recovery is the customer's, once.
+    It takes the READING (what legalPhoneRead_ answered), not its rows, because the reading says whose it is (Part 195): a lawyer's own reading
+    (`own`) keeps only the lines on which SHE is the one credited, as the report credits them, and judges "noticed" by the first notice the
+    function sent with each row (the customers are of any team, and `noticeDays` holds only the notices of hers). Anything else is as it was. */
+function legalPhoneLines_(src, legalRoleName, noticeDays) {
+  const own = src && src.own ? src.own : null;
   const by = new Map();
-  for (const r of rows || []) {
+  for (const r of (src && src.rows) || []) {
     if (!isLegalRole(r.role, legalRoleName) || missedDc_(r) < LEGAL_MIN_DC) continue;
     const day = String(r.day || '').slice(0, 10), ref = K(r.ref);
     if (!ref || !/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
     let l = by.get(day + '|' + ref);
     if (!l) {
-      const first = noticeDays ? noticeDays.get(ref) : null;
+      const first = own ? (r.first_notice ? String(r.first_notice).slice(0, 10) : null) : (noticeDays ? noticeDays.get(ref) : null);
       by.set(day + '|' + ref, l = { day, ref: r.ref, team: r.team || '', full_name: r.full_name || '', dc: missedDc_(r), ds: r.ds || '',
         initial: num(r.initial_arrears), current: r.current_arrears == null ? null : num(r.current_arrears), recovered: Math.max(0, num(r.recovered)),
         paired: !!r.paired, calls: 0, secs: 0, best: null, names: [],
@@ -15801,6 +15872,7 @@ function legalPhoneLines_(rows, legalRoleName, noticeDays) {
     if (!l.best || o.secs > l.best.secs || (o.secs === l.best.secs && o.officer < l.best.officer)) l.best = o;
   }
   return [...by.values()].map(({ best, names, ...l }) => ({ ...l, officer: best.officer, phone: best.phone, who: best.who, others: names.filter(n => n !== best.officer) }))
+    .filter(l => !own || K(l.officer) === own)
     .sort((a, b) => b.recovered - a.recovered || a.day.localeCompare(b.day) || String(a.full_name).localeCompare(String(b.full_name)));
 }
 /** The first notice day of each customer (ref -> 'YYYY-MM-DD'), for `noticed`. */
@@ -15822,7 +15894,9 @@ function legalPhoneCard_(src, lines, today, mon, sun) {
     tSpoken: td.length, tPaid: td.filter(l => l.recovered > 0).length,
     // Days of the week whose later file is not in yet: their customers are counted as spoken to, with nothing recovered yet.
     waiting: wk.filter(l => !l.paired).length, noticed: wk.filter(l => l.noticed && l.recovered > 0).length,
-    noticedRecovered: sum(wk.filter(l => l.noticed), 'recovered'), stampedAt: at, first: src.first || null };
+    noticedRecovered: sum(wk.filter(l => l.noticed), 'recovered'), stampedAt: at, first: src.first || null,
+    // Whose calls these are (Part 195): `own` is the lawyer's name when this is her own reading; `ownMissing` when she is shown the teams' reading for want of RUN-ME-098.
+    own: src.own || null, ownMissing: !!src.ownMissing, scopeNote: legalPhoneScopeNote_(src) };
 }
 /** One `legal` object for both cards: the notices card's reading (legalCard_) with the phone card's beside it (`phone`). The two
     share the week arrows, so the backward arrow's floor (`since`) is the EARLIER of the first notice's week and the first week the
@@ -15860,21 +15934,26 @@ function legalGrand_(board, card, lines, phoneCard, mon, sun) {
     const r = at(l.officer); r.cOwed += l.initial; r.cRec += l.recovered; cOwed += l.initial; cRec += l.recovered;
     if (card && l.day === card.today) cRecToday += l.recovered;
   }
-  const shape = r => {
-    const both = nOn && pOn;
+  /* A LAWYER'S OWN READING (Part 195): the lines are hers alone, so another lawyer's row of the card has notices (the board's own) and NO calls --
+     a dash, never a nought that would read as "did nothing"; the total row is hers (her notices and her calls). */
+  const own = pOn && phoneCard.own ? phoneCard.own : null;
+  const shape = (r, isTotal) => {
+    const pHere = pOn && (isTotal || !own || K(r.officer) === own), both = nOn && pHere;
     return { nOwed: nOn ? r.nOwed : null, nRec: nOn ? r.nRec : null, nPct: nOn ? pctOf(r.nRec, r.nOwed) : null,
-      cOwed: pOn ? r.cOwed : null, cRec: pOn ? r.cRec : null, cPct: pOn ? pctOf(r.cRec, r.cOwed) : null,
+      cOwed: pHere ? r.cOwed : null, cRec: pHere ? r.cRec : null, cPct: pHere ? pctOf(r.cRec, r.cOwed) : null,
       owed: both ? r.nOwed + r.cOwed : null, recovered: both ? r.nRec + r.cRec : null, pct: both ? pctOf(r.nRec + r.cRec, r.nOwed + r.cOwed) : null };
   };
   const rows = [...by.values()]
     .sort((a, b) => (a.officer === '(unassigned)') - (b.officer === '(unassigned)') || ((b.nRec + b.cRec) - (a.nRec + a.cRec)) || a.officer.localeCompare(b.officer))
-    .map(r => ({ officer: r.officer, ...shape(r) }));
+    .map(r => ({ officer: r.officer, ...shape(r, false) }));
   /* `tRecovered`: TODAY's notices recovery (the card's own) and today's calls recovery (the lines of the card's `today`, the same
      lines, the same left-out rule), added: the headline of the dashboard's Legal card (Part 151). Null with a side missing. */
-  const total = { ...shape({ nOwed: nOn ? num(card && card.owed) : 0, nRec: nOn ? num(card && card.recovered) : 0, cOwed, cRec }),
+  const total = { ...shape({ nOwed: nOn ? num(card && card.owed) : 0, nRec: nOn ? num(card && card.recovered) : 0, cOwed, cRec }, true),
     tRecovered: nOn && pOn ? num(card && card.tRecovered) + cRecToday : null };
   const sum = k => rows.reduce((s, r) => s + (r[k] || 0), 0);
   return { on: nOn && pOn, nOn, pOn,
+    // What "Calls" is on this card (Part 195): 'own' = the lawyer's own calls; 'missing' = she is shown every legal phone's calls to her teams' customers because RUN-ME-098 is not run.
+    callsScope: pOn ? (phoneCard.own ? 'own' : phoneCard.ownMissing ? 'missing' : null) : null, callsNote: pOn ? (phoneCard.scopeNote || null) : null,
     nNote: nOn ? null : ((card && card.note) || LEGAL_NOTE), pNote: pOn ? null : ((phoneCard && phoneCard.note) || LEGAL_PHONE_NOTE),
     rows, total, overlap,
     shared: nOn && (Math.round(sum('nOwed')) !== Math.round(num(card && card.owed)) || Math.round(sum('nRec')) !== Math.round(num(card && card.recovered))) };
@@ -15887,7 +15966,7 @@ function legalGrand_(board, card, lines, phoneCard, mon, sun) {
     with it. The rows are dropped (this screen does not draw them) and `shared` is not asked. Arithmetic over what the caller holds. */
 function legalGrandTotals_(card, lines, phoneCard, mon, sun) {
   const g = legalGrand_({ on: !!card && card.on !== false, rows: [] }, card, lines, phoneCard, mon, sun);
-  return { on: g.on, nOn: g.nOn, pOn: g.pOn, nNote: g.nNote, pNote: g.pNote, rows: [], total: g.total, overlap: g.overlap, shared: false };
+  return { on: g.on, nOn: g.nOn, pOn: g.pOn, nNote: g.nNote, pNote: g.pNote, callsScope: g.callsScope, callsNote: g.callsNote, rows: [], total: g.total, overlap: g.overlap, shared: false };
 }
 /** The lawyers: the access codes whose ROLE is legal -- the same isLegalRole the staff roster
     and the portfolio tab use (the word LEGAL, or the configured LEGAL_ROLE name). A recovery or
@@ -16204,17 +16283,19 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
      is run: a dash, never a nought. Lines whose lawyer has no row of the board (a lawyer who holds every team, a name
      the board does not carry) are added up in `legalPhone.others`, so the slide's caption can say them. */
   const legalPhoneLines = legalPhoneSrc.on === true
-    ? legalPhoneLines_(legalPhoneSrc.rows, cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT), legalNoticeDays_(scoped(user, notices))) : [];
+    ? legalPhoneLines_(legalPhoneSrc, cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT), legalNoticeDays_(scoped(user, notices))) : [];
   const legalPhone = legalPhoneCard_(legalPhoneSrc, legalPhoneLines, today, mon, sun);
   // One sum per lawyer (legalPhoneByOfficer_), read by the boards just below and by the legal calls slide's rows (Part 141).
   const legalPhoneBy = legalPhoneByOfficer_(legalPhoneLines, today);
   {
     const byOfficer = new Map(legalPhoneBy);     // a copy: a lawyer who has a row is taken out of it, and what is left is `others`
     for (const row of legal.rows) {
-      const o = legalPhone.on === true ? byOfficer.get(K(row.officer)) : null;
-      row.phToday = legalPhone.on === true ? (o ? o.t : 0) : null;
-      row.phWeek = legalPhone.on === true ? (o ? o.w : 0) : null;
-      row.phSpoken = legalPhone.on === true ? (o ? o.n : 0) : null;
+      // A lawyer reading her OWN calls (Part 195) is given nothing of another lawyer's: a dash on that row, not a nought.
+      const here = legalPhone.on === true && (!legalPhone.own || K(row.officer) === legalPhone.own);
+      const o = here ? byOfficer.get(K(row.officer)) : null;
+      row.phToday = here ? (o ? o.t : 0) : null;
+      row.phWeek = here ? (o ? o.w : 0) : null;
+      row.phSpoken = here ? (o ? o.n : 0) : null;
       if (o) byOfficer.delete(K(row.officer));
     }
     if (legalPhone.on === true) legalPhone.others = [...byOfficer.values()].map(o => ({ officer: o.officer, tRecovered: o.t, recovered: o.w, spoken: o.n }))
