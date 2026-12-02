@@ -42,6 +42,14 @@
   .stat-r .in{color:var(--ok)} .stat-r .out{color:#94A3B8}
   .stat-m{margin-left:auto;color:var(--mut);font-size:11.5px}
   .file-drop input{display:none}
+  .picked{margin:2px 0 12px}
+  .pickhead{color:var(--txt);font-size:12.5px;font-weight:700;margin-bottom:2px}
+  .pickrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+  .pickrow span{flex:1;min-width:0;overflow-wrap:anywhere}
+  .pickrow button{flex:0 0 auto;width:auto;min-height:40px;padding:6px 12px;background:transparent;border:1.5px solid var(--bad);color:var(--bad);font-size:12.5px}
+  .pickrow button:hover{background:rgba(248,113,113,.12)}
+  .pickfoot{display:flex;gap:8px;margin-top:8px}
+  .pickfoot button{flex:1}
   .modebtn{background:transparent;border:1.5px solid var(--line);color:var(--mut);font-weight:700;font-size:13.5px;padding:10px}
   .modebtn.on{background:var(--b600);border-color:var(--b600);color:#fff}
   .modebtn.on.danger{background:#B42318;border-color:#B42318}
@@ -247,8 +255,10 @@
 
     <label>File</label>
     <label class="file-drop" id="drop">Click to choose an Excel or CSV file<input type="file" id="file" accept=".xlsx,.xls,.csv"></label>
-    <div id="multiHint" class="hint hide">Mfumo wa mikopo unatoa hadi safu 10,000 kwa faili: chagua faili zote kwa pamoja (shikilia Ctrl au Shift) na zitatumwa kama upload MOJA.
-      / The loan system gives at most 10,000 rows a file: choose all the parts together (hold Ctrl or Shift) and they go as ONE upload.</div>
+    <div id="multiHint" class="hint hide">Mfumo wa mikopo unatoa hadi safu 10,000 kwa faili: chagua faili zote kwa pamoja, au moja baada ya jingine (bonyeza kisanduku tena kuongeza linalofuata), na zitatumwa kama upload MOJA.
+      / The loan system gives at most 10,000 rows a file: choose all the parts together, or one after another (press the box again to add the next), and they go as ONE upload.</div>
+    <!-- THE FILES CHOSEN SO FAR, for a report that takes several (the two decks, the day summary): a choice ADDS to this list (handbook Part 192). -->
+    <div id="pickedList" class="picked hide"></div>
 
     <div id="logoPrev" class="hide" style="margin-top:10px"></div>
 
@@ -486,6 +496,10 @@ var TYPE_BEHAVIOUR = {
 /* The two decks that can be chosen as SEVERAL files (handbook Part 188): the loan system stops an export at 10,000 rows. A function declaration, so that it can be asked before the
    script below it has run. */
 function isDeckType_(t){ return t === 'defaulters-initial' || t === 'defaulters-current'; }
+/* The files chosen so far for a report that takes several, and why they cannot go as they are (handbook Part 192: "A CHOICE ADDS", further down). Declared HERE because
+   syncFields() runs once while the page loads, before the script below it has run, and asks them. */
+var picked_ = [];
+var pickedBad_ = '';
 function syncFields(){
   var show = TYPE_META[$('type').value] || [];
   /* The defaulter summary comes as THREE exports (default, expired, chronic) and the day's
@@ -494,6 +508,7 @@ function syncFields(){
      say so under the box; every other type is one file. */
   $('file').multiple = ($('type').value === 'defaulters-summary' || isDeckType_($('type').value));
   $('multiHint').classList.toggle('hide', !isDeckType_($('type').value));
+  pickedOnType_();                             // several files chosen for the other report start over; one file stays (handbook Part 192)
   /* expTypeWrap and defTypeWrap were MISSING from this list, so the Today/Initial and
      Initial/Current selectors could never appear -- and their hidden defaults were silently
      sent with every summary upload. "i cant see choosing initial or current" was exact. */
@@ -1141,6 +1156,7 @@ function joinDeckRows_(parts){
 function deckNote_(cls, text){ var m = $('msg'); m.className = cls; m.textContent = text; m.setAttribute('data-deck', '1'); }
 function deckRefused_(text){
   deckMulti = null; chosenFile = null;
+  pickedBad_ = text;                          // the list stays (the person takes a file out, or clears it); Upload says this again
   $('file').value = '';                       // so that choosing the same files again is a new choice
   $('drop').classList.remove('has');
   $('drop').firstChild.nodeValue = 'Click to choose an Excel or CSV file';
@@ -1190,17 +1206,30 @@ function setSnapFromFile_(d){
   paintWd_();
 }
 function handleSummaryFiles_(files){
+  var pick = deckPick_;                        // which choice this read is for: a choice made since (a file added or taken out) has its own read, and this one says nothing
   wbMulti = null; wbCache = null;
   $('sheetWrap').classList.add('hide');
   $('drop').firstChild.nodeValue = 'Reading ' + files.length + ' files\u2026';
   Promise.all(files.map(function(f){ return readWorkbook(f).then(function(wb){ return { name: f.name, wb: wb }; }); }))
     .then(function(list){
+      if (pick !== deckPick_) return;
       list.forEach(function(x){
         var flt = filtersOf_(x.wb);
         x.seg = flt.seg; x.endDate = flt.endDate; x.dataSheet = dataSheetOf_(x.wb);
       });
-      wbMulti = list;
       var segs = list.map(function(x){ return x.seg || '?'; });
+      /* ONE SEGMENT IN TWO FILES WOULD BE SUMMED TWICE (handbook Part 192). Chosen together in one dialog the same file cannot be taken twice; added one after
+         another it can (the same export saved under two names). Refused in words, nothing kept to send; the list stays so that one is taken out. */
+      var twice = segs.filter(function(g, i){ return g !== '?' && segs.indexOf(g) !== i; });
+      if (twice.length){
+        chosenFile = null;
+        $('drop').classList.remove('has');
+        $('drop').firstChild.nodeValue = 'Click to choose an Excel or CSV file';
+        pickedBad_ = 'Sehemu "' + twice[0] + '" ipo kwenye faili mbili: jumla ya siku ingehesabiwa mara mbili. Ondoa moja kwenye orodha. / The segment "' + twice[0]
+          + '" is in two files: the day\u2019s total would be counted twice. Take one out of the list.';
+        return deckNote_('msg bad', '\u26a0 ' + pickedBad_);
+      }
+      wbMulti = list;
       var missing = ['default', 'expired', 'chronic'].filter(function(w){ return segs.indexOf(w) < 0; });
       var dates = list.map(function(x){ return x.endDate; }).filter(Boolean);
       var oneDate = dates.length && dates.every(function(d){ return d === dates[0]; }) ? dates[0] : '';
@@ -1219,13 +1248,107 @@ function handleSummaryFiles_(files){
         + (oneDate ? ' Tarehe imesomwa kutoka faili: ' + oneDate + '. / Date read from the files.' : '');
     })
     .catch(function(err){
+      if (pick !== deckPick_) return;
       wbMulti = null; chosenFile = null;
+      pickedBad_ = 'Could not read those files \u2014 ' + err;
       $('drop').classList.remove('has');
       $('drop').firstChild.nodeValue = 'Could not read those files \u2014 ' + err;
     });
 }
+/* A CHOICE ADDS TO WHAT WAS CHOSEN (handbook Part 192).
+
+     "Am not seeing multiple files upload yet... I told you I can't remember everything I asked and I hope you always leave nothing behind
+      brother" -- the owner, 2 Dec 2026
+
+   Part 188 let several files be chosen TOGETHER. A computer's file dialog does that; the file picker of the installed app does not: inside the app a
+   person is handed ONE file at a time (the app's chooser opens the picker without asking for several), so on a phone the second part REPLACED the first
+   and nothing on the screen said that several were possible. So, for the reports that take several files (the two decks and the day summary), a choice
+   now ADDS to the files already chosen: press the box again, or "Add another file", for the next part. The files are listed under the box, each with a
+   Remove; Clear all starts over. One file alone still goes the way one file always went. The same file chosen a second time adds nothing, and says so.
+   Changing the report type with several files chosen starts over (the sheet of each file is suggested by the report's own name).
+
+   AND UPLOAD NEVER SENDS A PART FOR THE WHOLE. With two or more files in the list, the only things that can be sent are the joined deck or the summed
+   segments. While they are still being read, or when they were refused, Upload says so and sends nothing: before this, a press during the read sent the
+   FIRST file alone as the whole deck, and a Current deck that does not name a customer retires that customer from the Follow-up list.
+
+   Nothing here asks the network for anything: it is the page's own list. */
+// picked_ (the files chosen so far: a choice adds to it) and pickedBad_ (why they cannot go as they are) are declared beside isDeckType_, above syncFields().
+function multiType_(){ var t = $('type').value; return t === 'defaulters-summary' || isDeckType_(t); }
+/* A file is known by its NAME AND SIZE. Not by its date: a phone's picker does not always hand the same date over twice for one file, and a part taken twice is the one
+   mistake adding makes possible (the joiner of a deck would refuse it by its REF#; the day summary has no REF# to refuse by). The size stands first in the key: it is a
+   number, so no name can be taken for another name and size. */
+function fileKey_(f){ return String(f && f.size) + '|' + String(f && f.name); }
+/** The files just chosen, added to the files chosen so far: { all, added, repeated }. The same file (its name and size) is taken once. */
+function addPicked_(have, fresh){
+  var seen = {}, all = have.slice(), added = 0, repeated = 0;
+  have.forEach(function(f){ seen['k' + fileKey_(f)] = 1; });
+  fresh.forEach(function(f){
+    var k = 'k' + fileKey_(f);
+    if (seen[k] === 1){ repeated++; return; }
+    seen[k] = 1; all.push(f); added++;
+  });
+  return { all: all, added: added, repeated: repeated };
+}
+/** The list under the box: every file chosen, a Remove beside each, Add another and Clear all. Built as text nodes: a file's name is whatever its maker called it. */
+function paintPicked_(note){
+  var box = $('pickedList');
+  while (box.firstChild) box.removeChild(box.firstChild);
+  var show = multiType_() && picked_.length > 0;
+  box.classList.toggle('hide', !show);
+  if (!show) return;
+  var head = document.createElement('div'); head.className = 'pickhead';
+  head.textContent = 'Faili zilizochaguliwa / Files chosen: ' + picked_.length + (note ? ' \u2014 ' + note : '');
+  box.appendChild(head);
+  picked_.forEach(function(f, i){
+    var row = document.createElement('div'); row.className = 'pickrow';
+    var name = document.createElement('span'); name.textContent = (i + 1) + '. ' + f.name;
+    var x = document.createElement('button'); x.type = 'button'; x.setAttribute('data-pick', String(i)); x.textContent = '\u2715 Ondoa / Remove';
+    x.onclick = function(){ removePicked_(i); };
+    row.appendChild(name); row.appendChild(x); box.appendChild(row);
+  });
+  var foot = document.createElement('div'); foot.className = 'pickfoot';
+  var more = document.createElement('button'); more.type = 'button'; more.id = 'pickMore'; more.className = 'modebtn'; more.textContent = '+ Ongeza faili jingine / Add another file';
+  more.onclick = function(){ $('file').click(); };
+  var clear = document.createElement('button'); clear.type = 'button'; clear.id = 'pickClear'; clear.className = 'modebtn'; clear.textContent = 'Futa zote / Clear all';
+  clear.onclick = function(){ clearPicked_(''); };
+  foot.appendChild(more); foot.appendChild(clear); box.appendChild(foot);
+}
+function removePicked_(i){
+  picked_.splice(i, 1); pickedBad_ = '';
+  if (!picked_.length) return clearPicked_('');
+  takeFiles_(picked_.slice());
+  paintPicked_();
+}
+/** Nothing is chosen any more: the box and everything read for the old choice are as at the start. `why` is said when it was not the person who cleared it. */
+function clearPicked_(why){
+  picked_ = []; pickedBad_ = '';
+  $('file').value = '';
+  takeFiles_([]);
+  paintPicked_();
+  if (why) deckNote_('msg warn', why);        // marked as the joiner's own note, so that the next choice of files clears it
+}
+/** The report type changed (syncFields). Several files were joined for the OTHER report (each file's sheet is suggested by the report's name): start over, and say so.
+    One file stays chosen, as one file always did; it stays in the list only while the new type also takes several. */
+function pickedOnType_(){
+  if (picked_.length > 1){
+    return clearPicked_('Aina ya ripoti imebadilika: chagua faili tena kwa ripoti hii. / The report type changed: choose the files again for this report.');
+  }
+  if (picked_.length === 1 && !multiType_()) picked_ = [];
+  paintPicked_();
+}
 $('file').addEventListener('change', function(e){
-  var all = Array.prototype.slice.call(e.target.files || []);
+  var fresh = Array.prototype.slice.call(e.target.files || []);
+  // Every other report is one file, and a new choice replaces the old one, as it always did.
+  if (!multiType_()){ picked_ = []; pickedBad_ = ''; paintPicked_(); takeFiles_(fresh); return; }
+  if (!fresh.length) return;                     // the picker was closed with nothing chosen: what was chosen stands
+  var p = addPicked_(picked_, fresh);
+  picked_ = p.all; pickedBad_ = '';
+  e.target.value = '';                           // the list is the page's own now: the next choice is a NEW choice, even of a file of the same name
+  takeFiles_(picked_.slice());
+  paintPicked_(p.repeated ? ('faili ' + p.repeated + ' lilishachaguliwa (jina na ukubwa uleule), halikuongezwa / ' + p.repeated + ' already chosen (the same name and size), not added') : '');
+});
+/** What the page does with the files that are chosen NOW (all of them): several go to the joiner of their report, one goes the way one file always went, none empties the box. */
+function takeFiles_(all){
   wbMulti = null;
   deckMulti = null; deckPick_++;      // a new choice: what was being read for the last one is dropped, and so are its joined rows
   var oldNote = $('msg');
@@ -1305,7 +1428,7 @@ $('file').addEventListener('change', function(e){
     $('drop').classList.remove('has');
     $('drop').firstChild.nodeValue = 'Could not read that file — ' + err;
   });
-});
+}
 
 /** Best-guess sheet for the chosen upload type, matched against the live workbook's own
     tab-naming (Def Current Friday, Expected Friday, Approved (Processed), Leaders, ...).
@@ -1484,7 +1607,18 @@ $('go').addEventListener('click', function(){
   var apiBase = ($('apiBase').value.trim() || window.location.origin).replace(/\/$/, '');
   var code = $('code').value.trim();
   if (!code){ msg.className = 'msg bad'; msg.textContent = 'Enter your access code.'; return; }
-  if (!chosenFile){ msg.className = 'msg bad'; msg.textContent = 'Choose a file first.'; return; }
+  /* SEVERAL FILES ARE SENT JOINED, OR NOT AT ALL (handbook Part 192). With two or more in the list the only things that may go are the joined deck (deckMulti) or the
+     summed segments (wbMulti). Refused: the refusal is said again. Still being read: said, and nothing is sent. Never the first file alone for the whole. */
+  if (picked_.length > 1 && !deckMulti && !(wbMulti && wbMulti.length)){
+    if (pickedBad_) deckNote_('msg bad', '\u26a0 ' + pickedBad_);
+    else { msg.className = 'msg warn'; msg.textContent = 'Faili bado zinasomwa: subiri kidogo, kisha bonyeza Upload tena. / The files are still being read: wait a moment, then press Upload again.'; }
+    return;
+  }
+  if (!chosenFile){
+    if (picked_.length && pickedBad_) deckNote_('msg bad', '\u26a0 ' + pickedBad_);
+    else { msg.className = 'msg bad'; msg.textContent = 'Choose a file first.'; }
+    return;
+  }
   /* Files joined for one deck belong to the report they were chosen for: the type changed since, so the join is not this report's (handbook Part 188). */
   if (deckMulti && deckMulti.type !== $('type').value){
     msg.className = 'msg bad';
