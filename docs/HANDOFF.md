@@ -11995,3 +11995,76 @@ The knowledge card `admin-upload-several-files` and the ready answer `upload-sev
 - The day summary's refusal needs the segment's name from the file's own Filters sheet; two files that name no segment cannot be judged.
 - The list is the page's own and is gone when the page is reloaded.
 - Not read by a second reader.
+
+## Part 193 — Every table of the Month Commission page says how many teams the officer holds (2 Dec)
+
+> "All commission tables at kamishen ya mwezi must have teams column like PMO Collection — mwezi / month does so that I always know each ones load" — the owner, 2 Dec 2026
+
+### 1. What it was
+
+The month page (*Kamisheni ya Mwezi / Month Commission*, behind the blinking dot on the Commission tab) has three boards and a list: *Recovery — mwezi / month*, *Early Collection — mwezi / month*, *PMO Collection — mwezi / month*, and *Orodha / List — mwezi / month to date*. Only the PMO Collection board had a Teams column (how many teams are on the PMO's access code). On the other two boards and on the list an officer's percentage and pay stood with nothing beside them to say how many teams they were carried over.
+
+### 2. What it is
+
+- **Recovery — mwezi / month:** Teams right after the officer: how many teams name the officer in the recovery column of Teams & Staff.
+- **Early Collection — mwezi / month:** the same, for the early-collection column.
+- **PMO Collection — mwezi / month:** as it always was (the teams on the access code); it now uses the same column as the others.
+- **The list:** Teams right after the officer: every team the person holds under ANY of the three schemes, a team counted once (somebody who recovers for two teams and is a PMO on two, one of them the same team, holds three).
+- **A person with two PMO access codes of one name** has a row on the PMO board for each code (each with its own code's teams) and ONE row on the list, which counts the union of both codes' teams.
+- **"(unassigned)"** (the row of the teams that name nobody in that column) says how many such teams there are.
+- **It is the officer's whole load.** A viewer who holds one team still reads the officer's whole count: the PMO board has always shown a scoped viewer the officer's whole figure, and "each one's load" is not a part of a load. On the list this holds for a PMO with two codes too: the viewer sees the one code that touches their team on the PMO board, and the list says the person's whole load, both codes together.
+- **It is never added up.** Three officers of three schemes each hold the same team: their loads added together would count that team three times. The cell under Teams in a total row is blank, on the three boards (their own total rows never named it) and on the list.
+- The header says what it is when pointed at (*Timu anazoshika / the teams this officer holds: their load*); the column sorts as a number; it is in each table's Excel, JPG and CSV.
+
+### 3. How (one definition of each thing)
+
+- **Server** (`commissionCompute_`, `api/_lib/portal-core.js`): `teamsHeld_(name, byOfficer)` reads the two reverse lookups that already existed for the boards' team scoping (`recTeamsByOfficer`, `expTeamsByOfficer`: which teams name each officer, built from the team rows the function already reads) and puts `teams` on every row of `recBoard` and `colBoard`; `teamsOfAny_(name)` (beside `withPmo`) puts it on every row of the list (`day`, `week`): the two lookups and the PMO codes' teams, in one set. The PMO board's own `teams` is untouched. Both scopes (the week's answer carries the field too; the week page does not draw it).
+- **The PMO part of the list's count is read from EVERY PMO access code, not from the roster the PMO board uses.** That roster (`pmoRoster`) is cut to the viewer's teams, one entry for each code; a person with two codes of one name is one row on the list, and counted from the roster a viewer who holds only one of the two codes' teams would have read a part of the person's load. The codes are the rows the function already read (`codeRows`): no read is added.
+- **Page** (`public/mod/reports.js`): ONE column object, `CMS_TEAMS_COL` (`key:'teams'`, a number, `total:false`), used by the three boards of the month page and by `CMS_COLS_MONTH`, the month page's list (the week list's columns with Teams after the officer).
+- **The page's automatic total row** (`autoTotals`, `public/app.html`): a column may say it is not added up (`total:false`); every other number column is added exactly as before (the function is run by a test with and without the switch).
+
+### 4. Readings that are mine (each is one line to change)
+
+1. **A count**, as on the PMO board ("like PMO Collection — mwezi / month does"), not the teams' names. The PMO rows already carry the names (`teamList`); the others would need them added.
+2. **The month page only** ("at kamishen ya mwezi"). The week page's recovery and early-collection boards and its list are as they were (its two PMO boards have always had Teams).
+3. **Today's Teams & Staff** (with the access codes laid over it, as every board reads it), for a past month too: the page says who holds what now, not who held it then.
+4. **The whole load for a scoped viewer** (section 2).
+5. **The list counts a team once** per person, whatever the number of schemes or codes they hold it under.
+
+### 5. Cost (CLAUDE.md section 1)
+
+Nothing on `/api/upload` or `/api/call`. No read added: arithmetic over the team rows and the access codes the commission computation already reads (`test/speed.test.mjs` is unchanged and green). Each browser reloads the portal page once (`BUILD 2026-12-02-b`).
+
+### 6. The helper (the standing order of 1 Dec, A056)
+
+A knowledge card, `reports-commission-teams` (the 77th), for the people who hold the Commission screen: what the column is on each table, that the list counts a team once, and that it is never added up. Its keys are phrases (`teams_column`, `timu_ngapi`, `safu_ya_timu` ...), never a lone ordinary word. Measured with the real picker on both checkouts: its own twelve questions all find it (eight put it first, four put the general commission card first); **every other fixture question, for five kinds of person (2,054 questions, 10,270 pairs), is carded and answered exactly as on `main`**; every floor of the retrieval test held. The twelve questions are mine: they are not blind.
+
+### 7. Checked
+
+- `test/portal.test.mjs`, one new test through the real door, week and month: the recovery board, the early board, the PMO board unchanged, every row of every list a whole number, the list's union (three, a shared team once), a PMO-only row equal to the PMO board's figure, **a person with two PMO codes of one name (one list row, three teams in all; two PMO board rows, one and two)**, a one-team viewer reading the whole load (and for that person too: the PMO board shows the one code that touches the viewer's team, the list says the whole), still not seeing another team's officer, a team given to another officer leaving the first one's load.
+- `test/commission-teams.test.mjs` (5 tests): the column object and the month list's columns RUN out of the module; the page's `autoTotals` RUN with and without the switch; the month page's three boards and list pinned to the one column, no total row adding it; the week page pinned as it was; the helper's card (bound to the Commission screen, its words, sent to a holder and never to somebody without the screen or to a phone).
+- `tools/browser-checks/portal-commission-teams.mjs`: **25 points on the real page against the real server in a real browser** (the three boards' headers and figures, the blank cell in each total row, the list behind its chip, sorting by Teams with no request, the board's CSV, the week page as it was, a one-team viewer, a phone's width); the picture looked at.
+- Deliberate breaks on a frozen copy: **29, all caught on the final files** (23 fail a unit test and a point of the real-browser check, 6 fail the unit tests alone): the first run of 28 caught 27 and missed one, which was a real gap in my test (Part 193, section 9, item 4), closed with a person who holds two PMO codes of one name, and a 29th break pins the second flaw that run showed
+- The whole suite: 3,080 tests, all pass (77 seconds); the role-sorter test no longer pins the one BUILD literal (it said BUILD is "2026-12-02-a" and failed at the first bump: it says BUILD is at least that now)
+
+### 8. Recorded here: the owner's answer of RUN-ME-097, and the rest of #875's break run
+
+**RUN-ME-097 was run and its answer pasted with no words (2 Dec, about 07:50 East Africa time): nothing in it says a part was ever sent alone.** Twenty-six uploads, 24 Nov to 2 Dec: every one holds 10,496 to 10,851 rows (97% to 100% of the largest of its kind), each row one customer (no customer repeated), all 88 teams in every upload; none is exactly 10,000 rows; the LOOK column is empty on every row. Each day has one initial upload (about 05:00 East Africa time; Sunday 29 Nov at 09:03) and, from 24 Nov to 1 Dec, two current uploads (the first at about 20:00 to 21:00, a last copy at about 22:30 to 23:00, or at 06:24 the next morning for 30 Nov), the earlier one "replaced" by the later, as the sweep does; so nothing is missing from the book and #870's hazard (the first file sent alone as the whole deck) did not reach it. **Seen in the same table, not changed: on Sunday 29 Nov and on 2 Dec a CURRENT upload carries the morning file's own customers (10,691 at 09:03 on the 29th; 10,851 at 04:54 on the 2nd, five minutes before the initial's 10,851): the morning export was filed as both files.** On such a day the pair is whole, so the phone and the report read everybody as still owing and nobody recovered, and the line of Part 140 ("the day's later file is not in yet") is not shown, because a current file exists. It is the owner's habit and probably on purpose (a Current deck is what refreshes the Follow-up list), and the evening's file replaces it; **offered, not built: the line also when the day's current file is the morning's customers over again** (a new rule: the owner's word).
+
+**The rest of #875's break run** (Part 192 was merged while the real-browser run of its 23 deliberate breaks was still going: 11 run, 11 caught): the whole result, **23 caught, 0 missed, 0 could not be built; 18 of the 23 also fail a point of the real-browser check, 5 only the unit tests** (a file known by its name alone; the input not emptied after a choice; a closed picker emptying the choice; a file's name written as markup; the helper's card still saying to hold Ctrl: the browser has no point for these five).
+
+### 9. Mistakes of mine
+
+1. The browser check first read the tables with `innerText`, which gives what the stylesheet DRAWS (a header in capitals): ten points failed on a page that was right. `textContent` is what is written.
+2. It first looked for the list outside every card; the list is inside its chip (a `<details class="fold">`), and the week page's chip also carries the blinking dot, a button of its own: the check opens the fold itself.
+3. My page test looked for the month page's list label from the top of the module and found the week page's (the same words stand twice): the search starts from the month page's first board.
+4. **My test had a person with ONE PMO code.** The first run of 28 deliberate breaks missed one ("a PMO's teams are kept per code, the last code winning"): a person who holds two PMO codes of one name is one row on the list and the count must be the union of both. Run by hand, the break was real. Looking at it showed a second flaw in my first build: the list read the PMO's teams from the roster the PMO board uses, which is cut to the viewer's teams, so a viewer who holds only one of the person's two codes' teams would have been told a part of the load ("the whole load" was written in the notes and was not true of that corner). Both are fixed (the count reads every PMO code; the test has a person with two codes and a viewer who holds one of them) and a 29th break pins the second.
+
+### 10. Not done, said plainly
+
+- **The week page is not changed** (reading 2).
+- The teams' names are not shown (reading 1).
+- A past month shows today's holders (reading 3).
+- Not seen on the live book: the first look is the owner's.
+- **Offered, not built:** the "later file not in yet" line when the day's current file is the morning's customers over again (section 8).
+- Not read by a second reader.

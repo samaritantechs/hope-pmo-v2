@@ -6582,6 +6582,14 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
   };
   const recTeamsByOfficer = officerTeamsOf_('recovery');
   const expTeamsByOfficer = officerTeamsOf_('expected');
+  /* HOW MANY TEAMS EACH OFFICER HOLDS, ON EVERY BOARD (docs/HANDOFF.md Part 193).
+       "All commission tables at kamishen ya mwezi must have teams column like PMO Collection - mwezi / month does so that I always know each ones load"
+                                                                                                                                -- the owner, 2 Dec 2026
+     The PMO board always carried it (the teams on the officer's access code). The recovery and the early-collection boards now say how many teams name the
+     officer in their own column of Teams & Staff (the reverse lookups above, built from the team rows this function already read: NO read is added), and the
+     combined list how many teams the person holds under any of the three schemes, a team counted once (teamsOfAny_, beside withPmo). It is the officer's
+     whole load, not the part of it the viewer's own teams cover: the PMO board has always shown a scoped viewer the officer's whole count. */
+  const teamsHeld_ = (name, byOfficer) => (byOfficer.get(name) || new Set()).size;
   /* ALL teams (user.teams === null) always passes -- same convention as teamAllowed. Anyone
      restricted to a list sees an officer only if that officer covers at least one shared
      team; an officer covering none of the viewer's teams is exactly what must stay hidden. */
@@ -6629,6 +6637,7 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
     const pay = recPay(name);
     const row = {
       officer: name,
+      teams: teamsHeld_(name, recTeamsByOfficer),       // how many teams name this officer for recovery: their load (Part 193)
       // Today's live record: a weekday's own, or the week's on Saturday and Sunday.
       recovered: pay.todayRow.recovered, base: pay.todayRow.base,
       pct: pay.todayRow.pct, band: pay.todayRow.band,
@@ -6697,6 +6706,7 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
     const todayBand = (tb && cfg.earlyMode === 'performance') ? pmoBand(pctOfDay(tb), cfg.earlyBands, cfg.earlyBelow) : null;
     const row = {
       officer: name,
+      teams: teamsHeld_(name, expTeamsByOfficer),       // how many teams name this officer for early collection: their load (Part 193)
       pct: pctOfDay(tb), paid: tb ? tb.paid : 0, over: tb ? tb.over : 0,
       n: tb ? tb.paid + tb.over : 0,
       commission: colPay_(tb), band: todayBand ? todayBand.label : null,
@@ -6889,6 +6899,22 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
     if (recPctBy[k] != null) return recPctBy[k];
     return colPctBy[k] == null ? null : colPctBy[k];
   };
+  /* THE COMBINED LIST'S TEAMS: every team the person holds under ANY of the three schemes, a team counted once (Part 193). A recovery officer's teams and an
+     early-collection officer's come from Teams & Staff (the lookups the two boards read), a PMO's from the access code the PMO board reads; somebody who is
+     two of them on the same team has that team once. A PMO-only row therefore carries the PMO board's own figure. */
+  /* Read from EVERY PMO code, not from pmoRoster: the roster is cut to the viewer's teams, and a person who holds two codes of one name (the combined list
+     is one row for them) would read a part of their load to a viewer who holds only one of the two codes' teams. The codes are the rows this function already
+     read (codeRows): no read is added. */
+  const pmoTeamsByName = new Map();
+  for (const c of codeRows) {
+    if (!isPmoRole(c.role, pmoRoleName) || !(c.teams && c.teams.length)) continue;
+    const k = K(c.name);
+    const set = pmoTeamsByName.get(k) || pmoTeamsByName.set(k, new Set()).get(k);
+    for (const t of c.teams) set.add(K(t));
+  }
+  const teamsOfAny_ = name => new Set([
+    ...(recTeamsByOfficer.get(name) || []), ...(expTeamsByOfficer.get(name) || []), ...(pmoTeamsByName.get(K(name)) || []),
+  ]).size;
   const withPmo = (rows, amtOf) => {
     const out = rows.map(r => ({ ...r, pmoComm: 0 }));
     for (const r of pmo) {
@@ -6901,7 +6927,7 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
       hit.pmoComm += amt;
       hit.total += amt;
     }
-    for (const r of out) r.pct = pctFor(r);
+    for (const r of out) { r.pct = pctFor(r); r.teams = teamsOfAny_(r.officer); }
     return out.sort((a, b) => b.total - a.total);
   };
 
