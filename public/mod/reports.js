@@ -556,6 +556,12 @@ var CMS_TEAMS_COL = { key:'teams', label:'Teams', kind:'num', total:false,
   title:'Timu anazoshika / the teams this officer holds: their load' };
 /* The month page's list: the week list's columns with Teams after the officer. The week page's list is as it was (the order was for the month page). */
 var CMS_COLS_MONTH = CMS_COLS.slice(0, 1).concat([CMS_TEAMS_COL], CMS_COLS.slice(1));
+/* THE ORDER OF THE THREE UNIT WIDGETS OF THE MONTH PAGE (handbook Part 198): early collection, collection, recovery.
+     "Rearrange the widgets Recovery, early col, col / At monthly commissions into the order early col, col, rec"
+                                                                                                                              -- the owner, 2 Dec 2026
+   Said ONCE, here: VIEWS.cmmonth draws its three unit tiles in this order and writes the company widget's money line in it. A chat that is asked for
+   another order changes this list and nothing else. The three TABLES under the widgets are not widgets: they keep the week page's order. */
+var CMS_UNIT_ORDER = ['ecol', 'col', 'rec'];
 
 VIEWS.commission = function(){
   /* THE WEEK IS CHOSEN HERE TOO -- "back and foward weeks in commission". The same week bar
@@ -939,22 +945,35 @@ VIEWS.cmmonth = function(){
           var pExp = sumOf(d.pmo, 'weekExpected'), pCol = sumOf(d.pmo, 'weekCollected'), pPct = ratio(pCol, pExp);
           var units = [ePct, pPct, rPct].filter(function(x){ return x != null; });
           var perf = units.length ? Math.round(units.reduce(function(s,x){ return s + x; }, 0) / units.length * 10) / 10 : null;
+          /* THE THREE UNIT WIDGETS STAND EARLY COL, COL, REC (handbook Part 198).
+               "Rearrange the widgets Recovery, early col, col / At monthly commissions into
+                the order early col, col, rec" -- the owner, 2 Dec 2026
+             They stood Recovery, Early Collection, PMO Collection. The order is said ONCE,
+             in CMS_UNIT_ORDER: the three tiles are drawn in it and the company widget's
+             money line reads in it (its average already did: "erly col, col, rec"). Each
+             tile keeps its own figures, tone and officer count: only its place changed.
+             The three TABLES under the widgets are not widgets: they keep the week page's
+             order (Recovery, Early Collection, PMO Collection) until the owner says. */
+          var tile = {
+            ecol: kpi('Early Collection — mwezi', pc(ePct),
+                'expected ' + money(eExp) + ' · early collected ' + money(eCol)
+                  + ' · ' + money(eN) + '/' + money(eCust) + ' paid+overpaid kati ya wateja wote expected / of all expected'
+                  + ' · ' + money((d.colBoard||[]).length) + ' officer(s)', tone(ePct, 'ecol')),
+            col: kpi('PMO Collection — mwezi', pc(pPct),
+                'expected ' + money(pExp) + ' · collected ' + money(pCol)
+                  + ' · ' + money((d.pmo||[]).length) + ' officer(s)', tone(pPct, 'col')),
+            rec: kpi('Recovery — mwezi', pc(rPct),
+                'uncol ' + money(rUncol) + ' · imerejeshwa / recovered ' + money(rRec)
+                  + ' · ' + money((d.recBoard||[]).length) + ' officer(s)', tone(rPct, 'rec'))
+          };
+          var paid = { ecol: 'early ' + money(sp.colWeek||0), col: 'PMO ' + money(sp.pmoWeek||0), rec: 'rec ' + money(sp.recWeek||0) };
           return kpi(d.teamsScoped ? 'Timu zangu — mwezi hadi sasa / My teams — month to date' : 'Company total — month to date',
               money(d.totals.week),
-              'rec ' + money(sp.recWeek||0) + ' · early ' + money(sp.colWeek||0) + ' · PMO ' + money(sp.pmoWeek||0)
+              CMS_UNIT_ORDER.map(function(u){ return paid[u]; }).join(' · ')
                 + ' · utendaji / PMO performance ' + pc(perf) + ' = wastani wa / avg of early col ' + pc(ePct)
                 + ' · col ' + pc(pPct) + ' · rec ' + pc(rPct),
               d.totals.week ? 'good' : '')
-            + kpi('Recovery — mwezi', pc(rPct),
-                'uncol ' + money(rUncol) + ' · imerejeshwa / recovered ' + money(rRec)
-                  + ' · ' + money((d.recBoard||[]).length) + ' officer(s)', tone(rPct, 'rec'))
-            + kpi('Early Collection — mwezi', pc(ePct),
-                'expected ' + money(eExp) + ' · early collected ' + money(eCol)
-                  + ' · ' + money(eN) + '/' + money(eCust) + ' paid+overpaid kati ya wateja wote expected / of all expected'
-                  + ' · ' + money((d.colBoard||[]).length) + ' officer(s)', tone(ePct, 'ecol'))
-            + kpi('PMO Collection — mwezi', pc(pPct),
-                'expected ' + money(pExp) + ' · collected ' + money(pCol)
-                  + ' · ' + money((d.pmo||[]).length) + ' officer(s)', tone(pPct, 'col'));
+            + CMS_UNIT_ORDER.map(function(u){ return tile[u]; }).join('');
         })()
       + '</div>'
       + (d.payText ? '<div class="note" style="background:var(--b50);border-color:var(--b100);color:var(--b800)">'

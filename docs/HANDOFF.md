@@ -12430,3 +12430,64 @@ Each kind of customer is a chain of desks tried in order; the first desk that ha
 - No ready answer for the helper (the AI-off path), and the card's keys were tried on questions I wrote.
 - No `hints` tip: the words under the button say what the file is.
 - Not read by a second reader (section 7 of CHAT.md: one reader at a time, only when nothing is owed).
+
+## Part 198 — Month Commission: the three unit widgets stand Early Collection, PMO Collection, Recovery (2 Dec)
+
+> "Rearrange the widgets Recovery, early col, col / At monthly commissions into the order early col, col, rec" — the owner, 2 Dec 2026 (evening)
+
+### 1. What it was
+
+The month page (*Kamisheni ya Mwezi / Month Commission*, behind the blinking dot on the Commission tab) opens with one row of four widgets: the month's commission of the company (for a leader: of their own teams), then one widget for each unit. The three unit widgets stood **Recovery, Early Collection, PMO Collection**, which is the order of the tables under them and of the week page. The owner's word for exactly these three has always been "widgets" (the order that made them read performance and not money: "for rec, early col and col widgets remove the total since its on the first company widget, leave the officers and add the percentage performance ... on the company widget add pmo performance avrg (erly col, col, rec)"), and the average on the company widget was already listed early col, col, rec.
+
+### 2. What it is
+
+- **The three unit widgets stand Early Collection, PMO Collection, Recovery**, after the company widget: the order the work happens in (before the day, on the day, after it), and the order the dashboard's list names them in (Sales, ECol, Col, Rec).
+- **Each widget is exactly what it was**: its percentage for the month (the unit's officers' amounts added up, never an average of their percentages), the amounts behind it, how many officers, and its colour against its own target. Only its place changed.
+- **The company widget's money line reads in the same order**: *early … · PMO … · rec …* (it read *rec … · early … · PMO …*). Its average, *avg of early col · col · rec*, is as it was.
+- On a phone's width (two widgets a row) they read: company, Early Collection; then PMO Collection, Recovery.
+
+### 3. How (the order is said once)
+
+- `CMS_UNIT_ORDER = ['ecol', 'col', 'rec']` (`public/mod/reports.js`, beside the month page's other definitions). `VIEWS.cmmonth` builds the three tiles by name (`tile.ecol`, `tile.col`, `tile.rec`: each the call it always was, moved by a script and not retyped) and the three parts of the money line by name (`paid`), and draws both with `CMS_UNIT_ORDER.map(...)`. A chat that is asked for another order changes that one list; a chat that adds a unit adds it to the list and to `tile` and `paid`, never strings a tile into the row by hand.
+- No server file changed: the answer (`commission`, scope `month`) is what it was. `BUILD 2026-12-02-f`.
+
+### 4. Readings that are mine (each is one line to change)
+
+1. **"The widgets" are the three unit tiles at the top of the month page.** It is the owner's own word for exactly these, and the same day's order for the tables said "tables" ("All commission tables at kamishen ya mwezi ...", Part 193).
+2. **The three TABLES under the widgets were not reordered.** *Recovery — mwezi / month*, *Early Collection — mwezi / month* and *PMO Collection — mwezi / month* stand as they stood: the week page's order, which the month page was built to mirror ("weekly progress to month there with the same columns for each PMO Unit among the 3 as we had daily to weekly on the landing nav page"). If the tables are to follow the widgets, it is the order of three `board(...)` calls, on the month page or on both pages: the owner's word first.
+3. **The company widget's money line follows the order**: it is part of the row of widgets and listed the same three the old way round. One line puts it back.
+4. **The week page is not changed** (the owner named the monthly page): its four widgets (today, this week, the recovery pay, the early collection rates) and its tables are as they were.
+5. The list's columns (Recovered, Recovery comm., Paid, Overpaid, Collection comm., PMO comm.) are not widgets and are as they were.
+
+### 5. Cost (CLAUDE.md section 1)
+
+- Nothing on `/api/upload` or `/api/call`. No server file changed. No read added or removed: the month page asks for the month once, as before (counted in the real browser).
+- Each browser reloads the portal page once (`BUILD 2026-12-02-f`).
+
+### 6. The helper (the standing order of 1 Dec, A056)
+
+A knowledge card, `reports-commission-month-widgets` (the 104th), for the people who hold the Commission screen: the month page opens with four widgets; first the month's commission of the company, or of your teams, with PMO performance, the average of the three unit percentages; then Early Collection, PMO Collection and Recovery, in that order; each shows its month percentage (its officers' amounts added up, not an average) and how many officers. It states no figure. Its keys are phrases only (the page's name in the forms people type, "commission widget", "kadi za kamisheni", "PMO performance" and its Swahili). **A test holds the order the card states to `CMS_UNIT_ORDER`**, so the card cannot say one order while the page draws another. Measured with `tools/claudian-cards-compare.mjs` against the cards as they were, over 14,334 question-and-person pairs: 8 pairs changed, all of them the four questions of the Teams column's card that name the month page (for the admin and for a leader), which now get this card as well, after the Teams card; no card was pushed out and no weight moved. Its own twelve questions are mine (no agent is started while the owner waits): all twelve find it for a holder of the screen, eight of them first.
+
+### 7. Checked
+
+- `test/commission-month-order.test.mjs` (new, 7 tests). The month view is RUN, with the page's own tile builder, escaper, number formatter and target reader, on a made-up month whose three units have different figures, floors and officer counts, and the tiles are read out of what it drew: the order; each tile's own percentage, amounts, officer count and colour; the money line; the average. The same page run with another order list draws THAT order (the list decides, and nothing else). A unit nobody worked is a dash in its own place, never a nought and never a gap. The tables, the list and the week page are as they were. The helper's card. **On the page as it was, four of the first six tests fail on the order (Recovery first) and the two "as it was" tests pass, as they must.**
+- `tools/browser-checks/portal-commission-teams.mjs` (the kept check of the month page: 40 points, 15 of them new): the real page and modules against the real server in a real browser. The four widgets in the owner's order in the page and on the screen (left to right at 1,500 pixels, reading down at 390); each unit's widget carrying the figures worked out in the check from the server's own answer for that unit (this book's three units differ in every figure a widget shows: 94%, 67% and 1,380%, and four, two and three officers); the money line; ONE request for the month; the three tables in their order; the week page's widgets and tables as they were; a leader's own page. **On the page as it was 36 pass and the four order points are red.** The pictures were looked at, at desktop and at phone width.
+- **29 deliberate breaks on a frozen copy** (18 of the page, 9 of the helper's card and its questions, 2 of the notes' stamps). The first run of 27 caught 26. **The miss was "BUILD not bumped", and it was a real gap in an older test, not a break that breaks nothing**: `test/chat.test.mjs` asked only that `CHAT.md` names the code's `BUILD` somewhere, and section 4's older entries name the old one, so the notes could be written for a new version with the bump forgotten (the browsers would then have kept the old module, which is fetched under `?v=BUILD`). The test now holds the "As of" paragraph to the code's four stamps exactly, both ways; that break and two more of the paragraph are caught: **29 of 29 on the final files.**
+- **The nine page-level breaks were also run through the real-browser check.** The first run caught eight. The miss (the Early Collection widget counting the RECOVERY officers) showed that the check's book had two officers in every unit, so a swapped count could not show; the book was given four, two and three (two more teams), point 10d now refuses a book whose three counts are not different, and the nine were run again on the final check: nine of nine caught.
+- The cards' own tests, the retrieval floors and the coverage tests pass with the new card. The whole suite: 3,141 tests, all pass.
+
+### 8. Mistakes of mine
+
+1. **The first form of the new test was red on the old page for the wrong reason.** Its wrapper returned `CMS_UNIT_ORDER`, which the old page does not define, so every run died on a missing name before the order was looked at, and the test of "the tables are as they were" failed on a page whose tables had not changed. Found by reading WHY it was red (the rule of Part 179, addendum 4). The wrapper answers `null` for a missing list now: on the old page the failures name the order, and the two "as it was" tests pass there.
+2. The card's first text was 395 characters (the ceiling is 380): cut to 373 before it was written.
+3. **Nothing held the notes' version line to the code both ways** (older than this change): found by the break "BUILD not bumped" (section 7). A test of a file that keeps its history reads the paragraph that states the CURRENT state, never the whole file.
+4. **The browser check's book had the same number of officers in every unit**, so the break "a widget counts another unit's officers" passed it: the lesson of Part 197 (a fixture that holds the same number of each thing cannot see a swap), met again the same day. Found by running the page breaks through the real browser and reading the miss.
+
+### 9. Not done, said plainly
+
+- **The three tables under the widgets keep their order** (Recovery, Early Collection, PMO Collection), on the month page and on the week page: not asked (reading 2).
+- **Not seen on the live portal**: the figures in the check are a made-up book's.
+- **Seen in the phone-width picture, not changed** (older than this change): at 390 pixels the page's long title, *Kamisheni ya Mwezi / Month Commission*, wraps into several lines and the top bar's buttons sit over it. Offered to the owner.
+- The card's keys were tried on questions I wrote; no ready answer (the AI-off path) was written: nobody has asked about the widgets yet.
+- No `hints` tip: there is nothing to discover.
+- Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed).
