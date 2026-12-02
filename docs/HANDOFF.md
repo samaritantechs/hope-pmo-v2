@@ -12191,13 +12191,15 @@ It prints both states from the real code over a made-up book of three lawyers wi
 
 ### 8. Not done, said plainly
 
-- **`db/RUN-ME-098` is not run (the owner's).** Until it is, a lawyer reads as she did, with a warning naming the file: nothing is lost, nothing is wrong, it is the old figure.
+- **`db/RUN-ME-098` is not run (the owner's).** Until it is, a lawyer reads as she did, with a warning naming the file: nothing is lost, nothing is wrong, it is the old figure. **[Update, 2 Dec: it was RUN: addendum 1 below.]**
 - **Not seen on the live book.** The function's live seconds are not known; on a table with a stamp clock behind it the first call may run the sibling's stamp inside it (a few seconds at most, as the sibling's).
 - A lawyer's own phone card counts a noticed customer, as before (reading 2).
 - A leader who is not a lawyer still reads every lawyer's calls to his teams' customers (as before).
 - No ready answer for the helper (the screen says it under the card; the AI answers from the card).
 - Not read by a second reader.
 
+
+**Addendum 1 — the owner's answer of RUN-ME-098: the function is installed (2 Dec, about 11:30 East Africa time; #880; docs only).** The owner pasted the file's three answer lines, twice and the same, with no words: `the function that reads a legal officer's own calls | legal_phone_week_by_caller(date,date,text[])`, `customer-days of legal calls kept so far | 57`, `legal officers who have a stamped call | 3`. **What it says:** the file ran to its end (the SQL editor sends a script as one statement, so an error anywhere would have shown instead of the three lines) and the function exists; the table RUN-ME-089 stamps holds 57 customer-days (a customer and a day on which a legal phone spoke to them) under 3 officers' names, since Monday 16 Nov, the first day it could stamp. **What happens now, with no deploy and no reload:** a server instance that asked before the file was run remembers "missing" for five minutes (`LEGAL_PHONE_MISSING_MS`) and then asks the new function; from then a lawyer who holds teams reads her own calls on every screen of hers, the warning that named the file is gone, and the line under her phone card reads *Simu ulizopiga wewe mwenyewe ... / The calls you made yourself ...*. **What it does not prove:** the three lines are the file's last select, which does not call the function: that the app's call of it has answered, what a lawyer's screen shows and the function's live time are not seen from here (the stamped table is small, so the read is a few rows). The same table pasted twice is one answer (the file is safe to run again). **A correction of mine, recorded here:** the copy of the file pasted again in the chat after #879 differed from the file in ONE word of a comment line (line 9: "NOTHING" where the file says "nothing"); every line that runs was identical. It was found by the byte-for-byte comparison with the session's record, which I ran after the message that said "run it" and not before it (CHAT.md section 7).
 
 ## Part 196 — Claudian-PMO knows what the portal and the phone do, screen by screen, to each person's own ground: 24 new knowledge cards, and every screen has one (2 Dec)
 
