@@ -316,7 +316,15 @@ const BUDGETS = [
      Rows unchanged: the cells of one week for the scope (a few dozen at most, none until an admin confirms a write-off). Remembered
      a minute for each server, shared while in flight, so the field pays one such call a minute for each server, not one for each
      screen; with nobody confirmed the function reads one small table and no deck. Not on an upload. On a call only through the
-     phone's T.DEF (the next row's note). */
+     phone's T.DEF (the next row's note).
+
+     41 and 42 UNCHANGED (2026-12-02, handbook Part 195): A LAWYER'S OWN SCREENS READ HER OWN CALLS ("THREE / 95,000 / 25,000 / Sounds the
+     thing"). A viewer who holds teams first asks whether she is a lawyer (legalOwnKey_: the Legal role setting, from the settings the screen
+     reads anyway). A lawyer then asks db/RUN-ME-098's legal_phone_week_by_caller INSTEAD OF legal_phone_week, never beside it: still ONE
+     call in the same wave; where the file is not run the old call is made after the failed one (a cheap failed call, once in five minutes). The
+     first form of this change made this row 42 for a one-team viewer, and the reason is the lesson: the wave asked for the same setting
+     SIDE BY SIDE on a cold memo and each asker went to the database. The settings read is now held IN FLIGHT as the teams' and the codes' reads
+     already are (readSettings), so the second asker waits on the first: no ceiling is raised. Nothing on an upload or a call. */
   ['Dashboard (all teams)',   'dashboardFull', {}, ADMIN,   83,  90000,  42,  5500],
   ['Dashboard (one team)',    'dashboardFull', {}, OFFICER, 63,  40000,  41,   900],
   /* THE COMPANY'S LINE FOR A SCOPED ORODHA (2026-10-16): "the red conditional format from the whole company is what they

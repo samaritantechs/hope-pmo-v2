@@ -709,6 +709,35 @@ export const LEGAL_PHONE_RPC = {
   },
 };
 
+/* db/RUN-ME-098's READ: legal_phone_week_by_caller(p_from, p_to, p_names) -- a legal officer's OWN calls (handbook Part 195). For the names given: the
+   stamped rows (any team) of every customer-day on which one of them spoke to the customer, with EVERY caller's row of that customer-day, in order of
+   day, customer and phone, each carrying `first_notice`, the first day a demand notice was served for the customer (null when none); and, as the sibling,
+   the days stamped and the first day the table holds. A name is matched as the SQL matches it: blanks at its ends and letter case aside. tools/db-checks/
+   legal-phone-by-caller.mjs holds the file to this on a real PostgreSQL (150 random questions), so what the unit tests read here is what the file answers.
+   Use it WITH the sibling:  fakeDb(tables, { rpc: { ...LEGAL_PHONE_RPC, ...LEGAL_PHONE_OWN_RPC } })  -- leave it out and the fake is a database where RUN-ME-098
+   has not been run, the state a lawyer's screens must keep working in (they fall back to the teams' reading, and say so). */
+export const LEGAL_PHONE_OWN_RPC = {
+  legal_phone_week_by_caller: (store, a = {}) => {
+    const all = ((store.legal_phone_recovery || {}).rows || []);
+    const K = v => String(v == null ? '' : v).replace(/^ +| +$/g, '').toUpperCase();
+    const want = new Set((a.p_names || []).filter(n => K(n) !== '').map(K));
+    const inRange = d => String(d) >= String(a.p_from) && String(d) <= String(a.p_to);
+    const cmp = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+    const mine = new Set(all.filter(r => inRange(r.day) && want.has(K(r.officer))).map(r => String(r.day) + '|' + r.ref));
+    const first = new Map();
+    for (const n of ((store.demand_notices || {}).rows || [])) {
+      const k = K(n.ref), d = n.notice_date == null ? null : String(n.notice_date).slice(0, 10);
+      if (d && (!first.has(k) || d < first.get(k))) first.set(k, d);
+    }
+    const rows = all.filter(r => inRange(r.day) && mine.has(String(r.day) + '|' + r.ref))
+      .map(r => ({ ...r, first_notice: first.has(K(r.ref)) ? first.get(K(r.ref)) : null }))
+      .sort((x, y) => cmp(String(x.day), String(y.day)) || cmp(String(x.ref), String(y.ref)) || cmp(String(x.user_id), String(y.user_id)));
+    const days = ((store.legal_phone_days || {}).rows || []).filter(d => inRange(d.day))
+      .map(d => ({ day: d.day, at: d.stamped_at })).sort((x, y) => cmp(String(x.day), String(y.day)));
+    return { v: 1, tick: { stamped: [] }, first: all.length ? all.map(r => String(r.day)).sort()[0] : null, days, rows };
+  },
+};
+
 /* writeoff_cells(p_from, p_to) -- db/RUN-ME-095: what the CONFIRMED write-off customers owe on each day's current deck, per team, and how many
    they are. The rule is test/writeoff-model.mjs, which the kept PostgreSQL check (tools/db-checks/writeoff-cells.mjs) holds equal to the SQL on random
    books; this stands it in for the function so that the dashboard, the weekly report and the phone's strip can be run against a database that HAS the

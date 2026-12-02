@@ -490,6 +490,10 @@ test('THE DASHBOARD\'S OTHER CARDS ARE IN THE LINES: early collection, Expected 
   const lg = x => D.weekLines({ ...CARDS, legal: x }).join('\n').split('\n').find(l => /^LEGAL RECOVERY/.test(l));
   assert.match(lg({ ...CARDS.legal, on: false }), /by demand notice: not measured \(the recovery ledger is not there\)/);
   assert.match(lg({ ...CARDS.legal, phone: { on: false, note: 'run db/RUN-ME-089' } }), /by phone: not measured now/);
+  // A lawyer's own screens count the calls SHE made (Part 195): the model is told they are hers, and the other lawyers' wording is unchanged
+  assert.match(lg({ ...CARDS.legal, phone: { ...CARDS.legal.phone, own: 'LAWYER ONE' } }), /by phone \(customers at D\.C 2 and above that YOU spoke to yourself, any team; one another lawyer spoke to for longer is theirs\): TZS 9,000,000 recovered/);
+  assert.ok(!/a legal officer spoke to/.test(lg({ ...CARDS.legal, phone: { ...CARDS.legal.phone, own: 'LAWYER ONE' } })), 'her own calls are not "a legal officer\'s"');
+  assert.match(lg({ ...CARDS.legal, phone: { ...CARDS.legal.phone, own: null, ownMissing: true } }), /that a legal officer spoke to\)/, 'before the file is run, and for everybody else, the words are as they were');
   for (const off of [false, null, undefined, 'yes', 1]) { const l = lg({ ...CARDS.legal, phone: { on: off, recovered: 9000000, owed: 80000000, pct: 11.3, tRecovered: 1500000 } }); assert.match(l, /by phone: not measured now/, 'on: ' + String(off)); assert.ok(!/9,000,000/.test(l), 'figures of a phone read that is not on are not said (on: ' + String(off) + ')'); }
   assert.ok(!/together/.test(lg({ ...CARDS.legal, phone: { on: null }, grand: { on: false, total: { recovered: null } } })), 'no grand figure when a side cannot be read');
   assert.ok(!/RUN-ME|db\//.test(lg({ ...CARDS.legal, phone: { on: false, note: 'run db/RUN-ME-089' } })), 'a file name is the page\'s to say, not the model\'s');

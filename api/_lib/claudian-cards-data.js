@@ -169,7 +169,7 @@ export const CARDS = [
     text: "Recovery under a notice is credited to the lawyer whose access code holds, today, the team on the customer's latest notice, whoever issued it. A lawyer is a code with the Legal role and a list of teams; a code that only holds the Legal tab, or holds every team, is not credited. A team no lawyer holds shows as (unassigned); a team held by two lawyers counts under each." },
   { id: "legal-phone-grand", tabs: ["legal"], where: "web", leader: false,
     keys: ["phone", "simu", "piga", "call", "grand", "jumla", "mdhamini", "guarantor", "recover", "rejesh", "initial", "mawakili", "morning", "sekunde", "zungumz"],
-    text: "Recovery by phone: customers at D.C 2+ on a day's morning file whom a legal officer spoke to on HOPE Calls (customer's, guarantor's or other recorded number) for longer than the minimum seconds; recovered = morning arrears less the later file's, nothing until that file is in. The grand card adds notices + calls per lawyer; a customer served a notice counts under notices only." },
+    text: "Recovery by phone: customers at D.C 2+ whom a legal officer spoke to on HOPE Calls (customer's, guarantor's or other recorded number) for longer than the minimum seconds; recovered = morning arrears less the later file's (nothing until it is in). The one who spoke longest is credited, any team: a lawyer's own screens show her calls. A noticed customer counts under notices only." },
   // ---- deduct ----
   { id: "deduct-new-case", tabs: ["deduct"], where: "web", leader: false,
     keys: ["makato", "deduct", "kesi", "case", "mtuhumiwa", "accused", "reporter", "ripoti", "ongeza", "delete", "futa", "badili", "modify", "decision", "uamuzi", "required", "optional", "hiari", "another", "watuhumiwa", "husika"],
