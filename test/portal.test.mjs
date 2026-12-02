@@ -2525,8 +2525,10 @@ test('one search finds a customer in every book at once', async () => {
 });
 
 /* The noticeboard. Its table has been in the schema since the start and nothing ever wrote to
-   it. It reaches the SIGN-IN screen, so what it will accept matters more than most things. */
-test('an announcement reaches every screen, and will not carry just anything', async () => {
+   it. The door that hands it out asks for NO sign-in (it was left open for the sign-in screen;
+   as built only the portal page asks, after sign-in: handbook Part 196, addendum 1), so what it
+   will accept matters more than most things. */
+test('an announcement is handed to whoever asks the open door, and will not carry just anything; its picture limit is on what is SENT', async () => {
   const db = fakeDb(tables());
   const PNG = 'data:image/png;base64,' + 'A'.repeat(40);
 
@@ -2563,6 +2565,17 @@ test('an announcement reaches every screen, and will not carry just anything', a
   await assert.rejects(
     () => portalApi(db, ADMIN, 'announceSave', { image: 'data:image/png;base64,' + 'A'.repeat(700 * 1024) }, NOW),
     e => e.status === 400);
+  // THE EXACT EDGE, AND WHAT IT IS AN EDGE OF: 614,400 characters of the picture AS SENT (the data: address, base64, a third longer than the
+  // file) are taken and one more is refused -- so a FILE has to be under about 450 KB, and the refusal names that, not 600 KB.
+  const head = 'data:image/jpeg;base64,';
+  const atEdge = head + 'A'.repeat(600 * 1024 - head.length);
+  assert.equal(atEdge.length, 614400);
+  assert.equal((await portalApi(db, ADMIN, 'announceSave', { image: atEdge }, NOW)).hasImage, true, 'exactly at the limit: taken');
+  await assert.rejects(() => portalApi(db, ADMIN, 'announceSave', { image: atEdge + 'A' }, NOW),
+    e => e.status === 400 && /under about 450 KB/.test(e.message) && !/600 KB/.test(e.message), 'one character more: refused, in words that name the file\'s size');
+  // a file of 460,800 bytes (450 KB) encodes to 614,400 characters of base64 by itself: with the address in front it is over, which is why the page says ABOUT 450 KB
+  assert.equal(Math.ceil(460800 / 3) * 4, 614400);
+  assert.equal((await callApi(db, 'api_announcement', [], NOW)).image.length, 614400, 'and the picture that was taken is the one handed out');
 
   // A noticeboard is not a place to paste a page onto everybody's screen.
   await portalApi(db, ADMIN, 'announceSave', { text: 'z'.repeat(900) }, NOW);

@@ -4410,6 +4410,17 @@ async function customerSearch(db, user, { q } = {}) {
    posted here is readable by anyone who can reach the site. That is a noticeboard, not a
    message, and the guards below are what stop it becoming something worse.
 
+   WHERE IT IS SHOWN, AS BUILT (read on 2 Dec 2026: handbook Part 196, addendum 1). The portal page alone asks for it, and only once a person
+   is signed in (start() in public/app.html: 2.5 seconds after opening, and on every return to the tab). The sign-in screen, HOPE Calls, the
+   launcher and the Upload page never ask, although the door was left open for the sign-in screen: "every screen in the company" above was
+   the intent, not what any page but the portal's does. Showing it anywhere else is one more request on the call door, so it is the owner's to
+   order (CLAUDE.md section 1); the Settings card and the helper's card say what is true today.
+
+   THE PICTURE'S LIMIT IS ON WHAT IS SENT. ANNOUNCE_MAX_IMAGE is compared with the length of the picture as it arrives (a data: address in
+   base64, a third longer than the file), so a FILE has to be under about 450 KB. The page checks by this same measure (ANN_MAX_ENCODED in
+   public/app.html: held equal by a test) and says 450 KB; it used to compare the file's own size with 600 KB and let a 500 KB picture through
+   to a refusal here.
+
    The announcement table has been in the schema since the start and nothing ever wrote to it. */
 const ANNOUNCE_MAX_TEXT = 500;
 const ANNOUNCE_MAX_IMAGE = 600 * 1024;
@@ -4426,8 +4437,9 @@ async function announceSave(db, user, p = {}, nowMs = Date.now()) {
       throw badRequest('The announcement image must be a picture file (PNG, JPG, GIF or WEBP).');
     }
     if (image.length > ANNOUNCE_MAX_IMAGE) {
-      throw badRequest('That image is too large. Keep it under about 600 KB — it is loaded by every '
-        + 'phone in the field, most of them on mobile data.');
+      // The limit is on the picture AS SENT (a third longer than the file): the words name the FILE's size, which is what a person can see.
+      throw badRequest('That image is too large. Keep the file under about 450 KB: it is loaded by everyone who '
+        + 'opens the portal, many of them on mobile data.');
     }
   }
   // Taking the picture off does not end the announcement if words remain. Two separate things

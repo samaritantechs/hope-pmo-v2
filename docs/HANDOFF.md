@@ -656,11 +656,16 @@ clear anybody else's.
 covers every screen in the company until each person closes it. Waving away Monday's notice
 does not wave away Tuesday's, and Monday's does not come back on the next click.
 
+> **Corrected 2 Dec 2026 (Part 196, addendum 1): "every screen in the company" was the intent, not what was built.** The portal
+> page alone asks for the notice, and only after sign-in. The sign-in screen, HOPE Calls, the launcher and the Upload page never show it.
+
 > **It is not private.** It has to reach the sign-in screen, where nobody has logged in yet,
 > so it is served without a code. Anyone who can reach the site can read it. It is a
 > noticeboard, not a message. It will not accept a picture over about 600 KB — every phone in
 > the field loads it, most of them on mobile data — and it will not accept a web address in
 > place of a picture, which would point every screen in the company at somebody else's server.
+> (Corrected 2 Dec 2026: the 600 KB is the picture AS SENT, a third longer than the file, so a picture FILE has to be under about
+> 450 KB; and it never reached the sign-in screen: the door is served without a code, but only the portal page asks, after sign-in.)
 
 ### The other pages
 
@@ -1336,6 +1341,8 @@ a triumph that never happened.
 **The noticeboard.** Post a picture, a sentence or both, and it covers every screen in the
 company until each person closes it. It reaches the sign-in screen, which means it is **not
 private** — anyone who can reach the site can read it.
+(Corrected 2 Dec 2026, Part 196 addendum 1: it covers every PORTAL screen after sign-in; the sign-in screen and HOPE Calls do not
+show it. It is still not private: the door that hands it out asks for no code.)
 
 **The bell.** Complaints logged and follow-up comments written, newest first, your teams only.
 A supervisor finds out a complaint was raised without opening the complaints tab.
@@ -12262,6 +12269,59 @@ A key is a trigger (section 7 of CHAT.md): a card is sent when its keys weigh at
 - 31 of the 207 blind questions are still missed: about a third are questions an older card also answers and takes the places, the rest use words that are too common to be a trigger.
 - **Not read by a second reader** (section 7: one reader at a time, only when nothing is owed to the owner).
 - No ready answer was written for the new topics (they serve the AI-off path): the owner's word on which questions are asked most, or the Hope Ai tab, says which.
+
+### Part 196, addendum 1 — the second reader's 18 findings on the 24 cards: all real; twelve cards corrected, and two things about the announcement itself (2 Dec)
+
+No new order of the owner's: the rule of CHAT.md section 7 (merge first, then one reader, when nothing is owed). One reader read the 24 cards of this Part against the code and reported **18 findings; each was checked by hand against the code before it was believed, and all 18 are real.** The owner's SMS sheet (Part 197) arrived while they were being put right, so this was parked for it and finished after it.
+
+**What was wrong, card by card (the corrected sentence is in `api/_lib/claudian-cards-data.js`; each is held to the line of code it was corrected from by a new test in `test/claudian-coverage.test.mjs`):**
+
+| # | Card | What it said | What the code does |
+|---|---|---|---|
+| 1 | `admin-announcement` | the notice is "on every screen, sign-in included" | the portal page alone asks for it, inside `start(me)`: after sign-in. The sign-in screen, HOPE Calls, the launcher and the Upload page never ask |
+| 2 | `admin-announcement` | "a picture under 600 KB" | the server compares the picture AS SENT (a data: address in base64, a third longer than the file) with 600 KB, so a FILE has to be under about 450 KB |
+| 3 | `admin-lost-phone` | "the person gets a new code" | a new code is made only when one is typed in the press; left empty, the old code is only shut. A HOPE Calls handset is marked only if one is signed in under the name |
+| 4 | `reports-fureport-reading` | From and To change the whole report | the dates are on the comments' read alone; Customers, Touched and By status count the teams' whole follow-up register whatever the dates |
+| 5 | `reports-annual-deck` | "without one you get a slide saying so ... a slide with no data is left out" (both, of the same slides) | the PAR, portfolio and legal sections ALWAYS get a slide, which says why when the section is empty or the screen is not held; only the year's other slides are left out when empty |
+| 6 | `reports-audit-par` | whole-book PAR over 30 "is over the book's balance" | over the balance of the customers in arrears (the defaulters deck's rows), not of every loan |
+| 7 | `calls-app-update` | "asks for any missing permission at every launch" | it re-asks for four: call log, location, camera, notifications |
+| 8 | `reports-present-day-slide` | "Recovered today sits beside today's uncollected and Recovered this week beside the week's" (as if four tiles) | each Recovered tile CARRIES its own period's uncollected and percentage as lines; the week's uncollected is not a tile |
+| 9 | `reports-present-day-slide` | named the week's deduction cases | that line is drawn only for holders of PMO Deduction, and the card goes to every holder of the Presentation: it no longer names it |
+| 10 | `calls-customer-sheet` | "Open complaints show above the history" | the customer's ten newest complaints, open or not; the open ones are red |
+| 11 | `defaulters-writeoff-confirm` | the admin confirms "with a note" | the note is optional |
+| 12 | `defaulters-writeoff-confirm` | "the arrears leave the team's initial and current totals" (everywhere) | on the screens that read the cells (`LEFT_OUT_SCREENS`): the dashboard, the weekly report, the leader reports, team progress and the phone's T.DEF |
+| 13 | `reports-audit-par` | "Chronic means more than 90 days overdue" | in the Audit report: a Chronic status OR more than 90 days |
+| 14 | `reports-leader-reports` | "how each person is doing, not each team" | people first; the team-by-team list is still there, behind a chip |
+| 15 | `calls-pin-location` | "another pair for the guarantor" | only when the customer has a guarantor |
+| 16 | `calls-pin-location` | "earlier points are kept" | kept (twenty at most): the card says "old points are kept" |
+| 17 | `calls-pin-location` | "Map opens directions in Maps" | or, when a point was replaced, that point's history |
+| 18 | `reports-annual-reading` | "for any year" | for a year from 2025 on (`FIRST_YEAR`) |
+
+**Two of the eighteen are about the system, not only the card, and the owner is told:**
+
+1. **The announcement (Settings, *Tangazo*) is shown only in the portal, after sign-in.** The code's own comment, the Settings card, this handbook (two passages, corrected in place above) and so my card all said "every screen in the company, sign-in included". That was the intent of the door (it asks for no code, so that a sign-in screen could show it), never what any page but the portal's does. **So the staff notice about Extra followup that the owner was asked to post there (Parts 177, 179, 184) does not reach an officer who uses HOPE Calls alone.** Not changed: showing it in HOPE Calls is one more request on the call app's door, so it is the owner's to order (CLAUDE.md section 1). The Settings card now says what is true: "shows on every portal screen after sign-in; not in HOPE Calls".
+2. **The picture limit is about 450 KB of file, not 600 KB.** The page compared the FILE's size with 600 KB while the server compares the encoded length: a picture of 450 to 600 KB passed the page and was refused after Post, by words that named a limit it was under. The page now checks by the server's own measure (`ANN_MAX_ENCODED`, held equal to `ANNOUNCE_MAX_IMAGE` by a test: a quick look at the file's size, then the length of what will be sent), a refused picture also takes an earlier one off the form, and the page, the Settings card and the server's refusal all say "about 450 KB". `BUILD 2026-12-02-e`.
+
+**The corrected texts and the three-card room.** Seven of the twelve corrected texts came out longer, two of them by 55 and 63 characters, and a question is sent at most three cards and 1,100 characters. `tools/claudian-cards-compare.mjs` showed it at once: 24 question-and-person pairs changed and **six questions written for a card no longer got that card** (it was the third and no longer fitted). The four texts were cut to what fits where they fitted before (`reports-annual-deck` 344 characters, `reports-audit-par` 356, `reports-fureport-reading` 373, `reports-annual-reading` 365). After that: the cards' own questions found 952 before and 952 after, none lost; 6 pairs still differ, and in each an unrelated third card (the leave balance, the assignment screen) is no longer sent.
+
+**Cost (CLAUDE.md section 1).** Nothing on `/api/upload` or `/api/call`; no read added or removed; the picture check is arithmetic in the browser; each browser reloads the portal page once.
+
+**Checked.** `test/claudian-coverage.test.mjs` (a new test of some fifty assertions holds each corrected sentence to its line of code: the lost-phone press, the Followup Report's one dated read, the deck's six "say why" calls, the whole-book PAR's divisor, the four permissions of the launch read out of `MainActivity.java`, the day slide's twelve tiles and its lines, the phone sheet's complaints read, the confirmation's note and the five screens, the leader reports' chip, the pin's three facts, the first year); `test/announcement-page.test.mjs` (new, 4 tests that RUN the page's picture block on stand-ins: over 450 KB refused before it is read, the exact limit kept and posted, one character over refused, a refused picture after a good one, the Settings card's words, who asks for the notice); the server's test of the limit's exact edge (614,400 characters taken, 614,401 refused in words that name the file's size); **34 deliberate breaks on a frozen copy, all caught at the first run** (4 of the server, 8 of the page, 4 of the Settings card and the other pages, 6 of the code the cards are held to, and each of the twelve cards put back to what it said); the whole suite: 3,133 tests, all pass.
+
+**Mistakes of mine.**
+
+1. **Twelve of the 24 cards I wrote for this Part said something the code does not do**, although each was "written from the code". In most of them I had read the comment, the label or one branch, not the whole path: the announcement's reach from a comment that states an intent; the Followup Report's dates from the date boxes, not from which read carries them; the deck's sections from one of two cases.
+2. **A comment is not a caller.** "It covers every screen in the company" is in the code's own comment and in two handbook passages; nobody had ever looked for the pages that ask.
+3. The corrected texts were first written to say everything, and six questions lost their card to the three-card room: found by the compare tool, not by any test.
+4. The half-built corrections sat only on this chat's machine (a `git stash` and a patch file) for the hours the SMS sheet took.
+
+**Not done, said plainly.**
+
+- **The announcement is still not shown in HOPE Calls or on the sign-in screen** (the owner's word first: it is a request on the call door).
+- **Found, not changed: the answer of the announcement door carries the picture every time it is asked** (the page compares its stamp only after the whole answer has arrived), so with a picture posted every opening of the portal, and every return to its tab, downloads the picture again. The cure is the caller saying which stamp it already holds; it is the call app's door, so it is offered, not done.
+- Nothing was run against the real provider; the cards are used only when the AI is ON.
+- Tranche 2 (depth for the nineteen screens that have one card) is not started.
+- Not read by another reader after these corrections.
 
 ## Part 197 — The SMS file is the sheet the owner sends to customers: seven columns, and the staff chosen for each customer by four rules (2 Dec)
 

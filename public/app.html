@@ -903,7 +903,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-02-d';
+var BUILD = '2026-12-02-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -3553,17 +3553,26 @@ function wireBar(){
   var annPost = document.getElementById('annPost');
   if (annPost){
     var annImg = '';
+    var ANN_MAX_ENCODED = 600 * 1024;        // the server's ANNOUNCE_MAX_IMAGE: the length of the picture as it is sent (a data: address), not the file's size
     var f = document.getElementById('annFile');
     f.onchange = function(){
       var file = f.files && f.files[0];
       if (!file) { annImg = ''; document.getElementById('annPrev').innerHTML = ''; return; }
-      // Say it here rather than after a slow upload that fails.
-      if (file.size > 600 * 1024){
-        toast('Picha ni kubwa mno (zaidi ya 600 KB). / That picture is too big — keep it under 600 KB.', true);
-        f.value = ''; return;
-      }
+      /* Say it here rather than after a slow upload that fails -- and by the SERVER'S OWN MEASURE (handbook Part 196, addendum 1). The server
+         refuses a picture whose ENCODED text is over 600 KB (ANNOUNCE_MAX_IMAGE: what every screen downloads), and encoding adds a third, so the
+         FILE has to be under about 450 KB. This check used to compare the file's own size with 600 KB: a picture of 450 to 600 KB passed here
+         and was refused after Post, by a message that named a limit it was under. The file's size is a quick first look; the encoded length,
+         once read, is the test the server makes. */
+      var tooBig = function(){
+        toast('Picha ni kubwa mno: faili iwe chini ya takriban KB 450. / That picture is too big: keep the file under about 450 KB.', true);
+        annImg = ''; f.value = ''; document.getElementById('annPrev').innerHTML = '';
+      };
+      if (file.size > ANN_MAX_ENCODED * 3 / 4){ tooBig(); return; }
       var rd = new FileReader();
-      rd.onload = function(){ annImg = String(rd.result || '');
+      rd.onload = function(){
+        var img = String(rd.result || '');
+        if (img.length > ANN_MAX_ENCODED){ tooBig(); return; }
+        annImg = img;
         document.getElementById('annPrev').innerHTML = '<img src="'+esc(annImg)+'" style="max-width:100%;border-radius:10px">'; };
       rd.readAsDataURL(file);
     };
@@ -3571,7 +3580,7 @@ function wireBar(){
       var text = document.getElementById('annText').value.trim();
       if (!text && !annImg){ toast('Andika ujumbe au chagua picha. / Write something or choose a picture.', true); return; }
       srv('announceSave', { text: text, image: annImg })
-        .then(function(){ toast('Limetangazwa. / Posted to every screen.'); })
+        .then(function(){ toast('Limetangazwa. / Posted to every portal screen.'); })
         .catch(function(e){ toast(String(e.message||e), true); });
     };
     document.getElementById('annOff').onclick = function(){

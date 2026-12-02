@@ -182,9 +182,19 @@ test('THE NUMBERS THE NEW CARDS STATE ARE THE CODE\'S OWN: the Presentation, Abn
   assert.match(card('defaulters-writeoff-tab'), /seven reasons \(death, permanent disability, demand notice, debt collector, court case, bankruptcy, disappeared\)/);
   assert.equal(num(/export const FILE_MAX = (\d+);/, WO, 'FILE_MAX'), 5); assert.match(card('defaulters-writeoff-tab'), /up to five papers/);
   assert.match(WO, /export const RULE = Object\.freeze\(\{ direct: Object\.freeze\(\[1, 2\]\), ticks: 3 \}\);/); assert.match(card('defaulters-writeoff-direct'), /death or permanent disability is ticked, or any three reasons/);
-  // the announcement: 500 characters, a picture under 600 KB
+  // the announcement: 500 characters, a picture FILE under about 450 KB (the server's 600 KB is the picture as sent)
   assert.equal(num(/const ANNOUNCE_MAX_TEXT = (\d+);/, PORTAL, 'ANNOUNCE_MAX_TEXT'), 500); assert.match(card('admin-announcement'), /up to 500 characters/);
-  assert.equal(num(/const ANNOUNCE_MAX_IMAGE = (\d+) \* 1024;/, PORTAL, 'ANNOUNCE_MAX_IMAGE'), 600); assert.match(card('admin-announcement'), /picture under 600 KB/);
+  // The server's 600 KB is the length of the picture AS SENT (base64, a third longer than the file), so the FILE the card names is "about 450 KB": worked out here from the
+  // server's own number and its own comparison, never typed (handbook Part 196, addendum 1: the card first said "under 600 KB", which the server refuses from about 450 KB up).
+  assert.equal(num(/const ANNOUNCE_MAX_IMAGE = (\d+) \* 1024;/, PORTAL, 'ANNOUNCE_MAX_IMAGE'), 600); assert.match(PORTAL, /if \(image\.length > ANNOUNCE_MAX_IMAGE\) \{/);
+  const annFileKb = Math.floor((600 * 1024 - 'data:image/jpeg;base64,'.length) / 4) * 3 / 1024;
+  assert.ok(annFileKb > 445 && annFileKb < 455, 'the largest file the server takes is about 450 KB: ' + annFileKb.toFixed(1)); assert.match(card('admin-announcement'), /a picture file under about 450 KB/);
+  assert.equal(num(/var ANN_MAX_ENCODED = (\d+) \* 1024;/, APP, 'ANN_MAX_ENCODED'), 600);
+  // where it is shown: the portal page alone asks, inside start() (after sign-in); no other page asks at all
+  assert.match(card('admin-announcement'), /over every portal screen after sign-in/); assert.match(card('admin-announcement'), /The sign-in screen and HOPE Calls do not show it/);
+  for (const f of ['public/call.html', 'public/home.html', 'public/upload.html', 'public/dashboard.html', 'public/mkopo.html']) assert.ok(!/api_announcement|annCheck/.test(src(f)), f + ' never asks for the announcement (when one does, the card and the Settings card change with it)');
+  { const startFn = /\nfunction start\(me\)\{[\s\S]*?\n\}\n/.exec(APP)[0], calls = APP.match(/\bannCheck\(\)/g) || [];
+    assert.equal(calls.length, 3, 'annCheck() is its definition and two calls'); assert.equal((startFn.match(/\bannCheck\(\)/g) || []).length, 2, 'and both calls are inside start(me): after sign-in'); }
   assert.match(PORTAL, /includes\('upload'\)\) throw forbidden\('Upload permission is required to post an announcement/); assert.match(card('admin-announcement'), /needs the Upload permission/);
   // the customer's pin: twenty seconds, 25 m stops it early, worse than 100 m is not saved quietly
   assert.equal(num(/LOCPIN_GOOD_M = (\d+),/, CALL, 'LOCPIN_GOOD_M'), 25); assert.equal(num(/LOCPIN_OK_M = (\d+),/, CALL, 'LOCPIN_OK_M'), 100); assert.equal(num(/LOCPIN_WAIT_MS = (\d+),/, CALL, 'LOCPIN_WAIT_MS'), 20000);
@@ -207,4 +217,77 @@ test('THE ADMIN\'S RULES ARE THE CODE\'S: the app-only roles card says what the 
   assert.match(card('admin-lost-phone'), /never change or delete its access code/); assert.match(card('admin-lost-phone'), /Officer locations/);
   assert.match(ADM, /Tangazo \/ Announcement/); assert.match(ADM, /Ondoa \/ Take it down/);
   assert.match(card('admin-announcement'), /Take it down/);
+});
+
+/* ---------------------------------------------------------------------------------------------------------------------------------------
+   5. WHAT THE SECOND READER FOUND STAYS FOUND (handbook Part 196, addendum 1)
+
+   A reader put every claim of the 24 new cards to the code (about 229 claims) and found eighteen that said more than the code does. Each was
+   checked by hand before a word was changed. A corrected sentence is held here to the LINE it was corrected from, so that the card and the
+   code cannot part again without a red test: when the code changes, change the card in the same commit (the standing order of 1 Dec, A056).
+   --------------------------------------------------------------------------------------------------------------------------------------- */
+test('THE CORRECTED CARDS ARE HELD TO THE LINES THEY WERE CORRECTED FROM: a lost phone\'s new code, what the Followup Report\'s dates filter, the deck\'s empty sections, the whole-book PAR, the permissions asked, the day slide, the complaints, the confirmation, the pin, the years', () => {
+  const PORTAL = src('api/_lib/portal-core.js'), ADM = src('public/mod/admin.js'), APP = src('public/app.html'), CALL = src('public/call.html'), CORE = src('api/_lib/call-core.js');
+  const PRES = src('public/mod/present.js'), REP = src('public/mod/reports.js'), DECK = src('public/deck/annual-ppt.js'), ANN = src('api/_lib/annual.js'), WOP = src('public/mod/writeoff.js');
+  const MAIN = src('android/app/src/main/java/com/samaritantechs/hopecalls/MainActivity.java');
+
+  // 3. a lost phone: a new code is made only when one is typed; a handset is marked only if one is signed in under the name
+  assert.match(PORTAL, /async function phoneLost\(db, user, p, nowMs = Date\.now\(\)\) \{[\s\S]{0,1200}?\n  if \(newCode\) \{/, 'phoneLost makes a code only when one was typed');
+  assert.match(ADM, /Left empty, the old code is only shut and you make the person a new code later/); assert.match(ADM, /No HOPE Calls handset was signed in under that name/);
+  assert.match(card('admin-lost-phone'), /Type the person's new code there or make one later/); assert.match(card('admin-lost-phone'), /a HOPE Calls handset under that name is marked lost/);
+  assert.ok(!/the person gets a new code/.test(card('admin-lost-phone')), 'the card no longer promises a new code');
+
+  // 4. the Followup Report: the dates are on the comments' read alone; Customers, Touched and By status are the whole register
+  const fr = /async function followupReport\(db, user, \{ from, to \}, nowMs\) \{[\s\S]*?\n\}\n/.exec(PORTAL)[0];
+  assert.match(fr, /from\('followup_status'\)\s*\.select\('ref, team, full_name, contact, status, arrears, fu_status'\), user\.teams\)\),/, 'the register is read with no date on it');
+  assert.equal((fr.match(/\.gte\('created_at', fromKey\)/g) || []).length, 1, 'one read carries the dates: the comments');
+  assert.match(fr, /totals: \{ customers: mineFu\.length, touched: mineFu\.filter\(r => r\.fu_status\)\.length, comments: mineCm\.length,/);
+  assert.match(APP, /kpi\('Comments logged', money\(d\.totals\.comments\), d\.from\+' → '\+d\.to\)/, 'the page prints the dates under Comments logged, and under no other tile');
+  assert.match(card('reports-fureport-reading'), /The dates govern the comments only/); assert.match(card('reports-fureport-reading'), /whole follow-up register whatever the dates/);
+
+  // 5. the annual deck: the three books always get a slide (it says why when empty); the year's own slides with no data are left out
+  assert.equal((DECK.match(/sayWhy\('(Portfolio at risk|Active portfolio|Legal performance)',/g) || []).length, 6, 'each of the three book sections says why in two cases: not readable, and empty');
+  assert.match(DECK, /A section that cannot be read gets a slide that\s+says why, never a silent gap/); assert.match(DECK, /the slide is left out and the contents slide\s+says what is in/);
+  assert.match(card('reports-annual-deck'), /always get a slide, which says why when the section is empty or you lack the screen/); assert.match(card('reports-annual-deck'), /Any other slide with no data is left out/);
+
+  // 6 and 13. the Audit report's whole book is the defaulter deck's rows: PAR over 30 is over THEIR balance; chronic is the status or more than 90 days
+  assert.match(PORTAL, /par: pctOf\(bookArrears, bookBalance\), par30: pctOf\(over30Book, bookBalance\),/); assert.match(PORTAL, /bookArrears \+= num\(r\.arrears\); bookBalance \+= num\(r\.balance\);/);
+  assert.match(PORTAL, /const isChronic = \/CHRON\/i\.test\(String\(r\.status \|\| ''\)\) \|\| d > 90;/);
+  assert.match(card('reports-audit-par'), /over the balance of all customers in arrears, not of every loan/); assert.match(card('reports-audit-par'), /a Chronic status or more than 90 days overdue/);
+
+  // 7. the permissions the app asks again for at each launch: the four it names, and no other
+  const ask = /private void requestMissingPermissions\(\) \{[\s\S]*?\n    \}\n/.exec(MAIN)[0];
+  for (const p of ['READ_CALL_LOG', 'ACCESS_FINE_LOCATION', 'CAMERA', 'POST_NOTIFICATIONS']) assert.ok(ask.includes('Manifest.permission.' + p), 'the launch asks for ' + p);
+  assert.deepEqual([...new Set([...ask.matchAll(/Manifest\.permission\.([A-Z_]+)/g)].map(m => m[1]))].sort(), ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA', 'POST_NOTIFICATIONS', 'READ_CALL_LOG']);
+  assert.match(card('calls-app-update'), /re-asks for a missing call-log, location, camera or notification permission/);
+
+  // 8 and 9. the day slide: twelve tiles; each Recovered tile carries its own uncollected as a line; the deduction line is only for holders of that tab, so the card does not name it
+  const kpi = /slides\.push\(\{ id:'kpi', kind:'kpi', grid:'4x3'[\s\S]*?\}\]\}\);/.exec(PRES)[0];
+  assert.equal((kpi.match(/\{ l:'/g) || []).length, 12, 'twelve tiles');
+  assert.match(kpi, /\{ l:'Recovered this week', v:'TZS '\+money\(weekRecovered\), s:colUp \? \['of TZS '\+money\(weekUncollected\)\+' uncollected',/, 'the week\'s uncollected is a line under the week\'s recovery, not a tile');
+  assert.match(PRES, /function presDedLine_\(pd\)\{\s*\n\s*if \(!pd \|\| !allowed\('deduct'\)\) return '';/, 'the deduction line is drawn for holders of PMO Deduction alone');
+  assert.match(card('reports-present-day-slide'), /twelve tiles/); assert.match(card('reports-present-day-slide'), /each carry their own period's uncollected and percentage/);
+  assert.ok(!/deduct/i.test(card('reports-present-day-slide')), 'a card every holder of the Presentation is sent does not name a line only holders of PMO Deduction are shown');
+
+  // 10. the phone's sheet shows the customer's complaints, the ten newest, open or not (open ones red)
+  assert.match(CORE, /from\('complaints'\)\s*\.select\('complainant, category, details, status, created_at'\)\s*\.eq\('ref', String\(ref\)\)\.order\('created_at', \{ ascending: false \}\)\.limit\(10\)/);
+  assert.match(CALL, /var open = String\(c\.status \|\| ''\)\.toUpperCase\(\) !== 'RESOLVED';/); assert.match(CALL, /border-left:3px solid ' \+ \(open \? 'var\(--bad\)' : 'var\(--soft\)'\)/);
+  assert.match(card('calls-customer-sheet'), /Their complaints \(ten newest, open ones red\) show above the history/);
+
+  // 11 and 12. the confirmation: the note is optional; the screens that leave the arrears out are the ones the card names
+  assert.match(WOP, /Maelezo ya uthibitisho \(hiari\) \/ Confirmation note \(optional\)/);
+  assert.match(PORTAL, /export const LEFT_OUT_SCREENS = new Set\(\['dashboard', 'dashboardFull', 'weekly', 'leaderReports', 'teamProgress'\]\);/);
+  assert.match(card('defaulters-writeoff-confirm'), /\(note optional\)/); assert.match(card('defaulters-writeoff-confirm'), /The dashboard, weekly and leader reports and phone T\.DEF then drop the arrears from initial and current alike/);
+
+  // 14. Leader Reports: people first; the team-by-team list is still there, behind its chip
+  assert.match(REP, /S\.foldMain = 'lrteams';\s*\n\s*S\.foldLabel = 'Timu moja moja \/ team by team';/); assert.match(card('reports-leader-reports'), /a team-by-team list sits behind a chip/);
+
+  // 15 to 17. the pin: a second pair only with a guarantor; replaced points are kept (twenty at most); Map opens the history when a point was replaced
+  assert.match(CALL, /var hasG = !!\(String\(r\.gName \|\| ''\)\.trim\(\) \|\| String\(r\.gContact \|\| ''\)\.trim\(\)\);/); assert.match(CORE, /const HIST_KEEP = 20, HIST_MIN_M = 5;/);
+  assert.match(CALL, /if \(loc\.hist && loc\.hist\.length\)\{ locHistory_\(r\.ref, party\); return; \}\s*\n\s*locOpenMap_\(loc\.lat, loc\.lng, party\);/);
+  assert.match(card('calls-pin-location'), /and for the guarantor if there is one/); assert.match(card('calls-pin-location'), /old points are kept/); assert.match(card('calls-pin-location'), /Map opens directions, or a replaced point's history/);
+
+  // 18. Annual Rep: the years run from 2025 to this one
+  assert.equal(num(/const FIRST_YEAR = (\d+);/, ANN, 'FIRST_YEAR'), 2025); assert.match(ANN, /for \(let y = Math\.min\(FIRST_YEAR, year\); y <= thisYear; y\+\+\) years\.push\(y\);/);
+  assert.match(card('reports-annual-reading'), /for a year from 2025 on \(arrows step it\)/);
 });

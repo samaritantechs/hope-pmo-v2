@@ -3043,7 +3043,13 @@ async function brand(db) {
    side says so in as many words.
 
    `ts` is the whole point of the shape. A phone polls this; an image does not. So the poll
-   carries a version stamp and the image only comes down when that stamp changes. */
+   carries a version stamp and the image only comes down when that stamp changes.
+
+   AS BUILT (read on 2 Dec 2026: handbook Part 196, addendum 1) neither half of that is so yet. No phone polls this: the portal page alone
+   asks, after sign-in. And the answer carries the text AND the picture every time it is asked: the page compares `ts` with what the person
+   has already waved away only after the whole answer has arrived. With a text-only notice that is a few hundred bytes; with a picture it is
+   the whole picture at every opening of the portal and every return to its tab. Not changed here (it is this door, so the owner's word
+   first): the cure is the caller saying which `ts` it already holds. */
 async function announcement(db) {
   const rows = await fetchAll(() => db.from('announcement').select('*'));
   const a = rows[0];
