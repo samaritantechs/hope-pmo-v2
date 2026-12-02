@@ -1,5 +1,5 @@
 {
-"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys.",
+"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys. | 2 Dec 2026 (Part 194): the entry bell-opens-card (a tap on a notification opens the customer's card) was added with 14 questions written by the author of its keys (not strangers': they say the entry answers the ways a person plainly asks).",
 "floors": {
 "right": 75,
 "listed": 93,
@@ -1075,6 +1075,24 @@
 "namba za kwenye arifa ya hope pmo ni za mwezi huu",
 "kwa nini arifa yangu inasema inasasisha data tu",
 "mstari wa arifa wa hope pmo unajisasisha kila baada ya muda gani"
+]
+},
+"bell-opens-card": {
+"direct": [
+"what happens when i tap a notification",
+"can i open a customer from a notification",
+"clicking a notification should open the customer card",
+"how do i open the customer card from the bell",
+"why do some notifications have an arrow and others not",
+"i tapped a notification and nothing opened",
+"the bell shows a customer how do i get to their card",
+"does the bell open the follow up form",
+"nikigusa taarifa inafungua kadi ya mteja",
+"ninawezaje kufungua mteja kutoka kwenye kengele",
+"taarifa ya kengele ina mshale mdogo ni wa nini",
+"taarifa ipi haina mshale",
+"nikibonyeza arifa ya mteja kwenye kengele hakuna kinachofunguka",
+"naona mteja kwenye kengele naweza kufungua kadi yake"
 ]
 },
 "upload-several-files": {

@@ -3011,7 +3011,12 @@ test('the phone\'s search asks the book once per pause, for three letters or mor
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
   assert.ok(/var FIND_MIN = 3, FIND_WAIT_MS = 450, FIND_KEEP_MS = 2 \* 60 \* 1000;/.test(call), 'three letters, a 450 ms pause, kept two minutes');
   assert.ok(/S\.rows = globalSearchRows_\(S\.q\);\s*\n\s*drawList\(\);\s*\n\s*findInBook_\(S\.q\);/.test(call), 'the phone\'s own lists answer first, then the book');
-  assert.ok(/clearTimeout\(FIND\.timer\)/.test(call) && /FIND\.timer = setTimeout\(/.test(call) && call.split("'api_callFind'").length - 1 === 1, 'one request per pause, from one place');
+  /* ONE request per pause from the search (findInBook_), and ONE more place that asks the book: a TAP on a notification whose customer no list holds (bellCard_, handbook Part 194:
+     a tap, never a keystroke, never the bell's own draw). Nothing else on the page asks. */
+  const fnText = name => { const i = call.indexOf('function ' + name + '('); return call.slice(i, call.indexOf('\n}\n', i)); };
+  assert.ok(/clearTimeout\(FIND\.timer\)/.test(call) && /FIND\.timer = setTimeout\(/.test(call)
+    && (fnText('findInBook_').split("'api_callFind'").length - 1) === 1 && (fnText('bellCard_').split("'api_callFind'").length - 1) === 1
+    && call.split("'api_callFind'").length - 1 === 2, 'one request per pause from the search, one from a tap on a notification: two places and no more');
   assert.ok(/if \(\$\('#listQ'\)\.value\.trim\(\)\.toUpperCase\(\) !== key\) return;/.test(call), 'an answer to a question no longer being asked is dropped');
   assert.ok(/var add = rows\.filter\(function\(r\)\{ return r\.ref && !have\[String\(r\.ref\)\]; \}\);/.test(call), 'whoever the phone already found is not listed twice');
   assert.ok(/\.catch\(function\(\)\{\}\);\s*\/\/ the phone's own results stand/.test(call), 'a failed book search is silent: the lists still answer');

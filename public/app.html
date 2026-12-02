@@ -46,6 +46,17 @@
   .nrow{display:block;padding:9px 0;border-top:1px solid var(--line);font-size:13.5px}
   .nrow.new{background:var(--b50);margin:0 -16px;padding-left:16px;padding-right:16px}
   .nrow .m{color:var(--mut);font-size:11.5px;margin-top:2px}
+  /* A TAP ON A NOTIFICATION OPENS THE CUSTOMER'S CARD (handbook Part 194): an item that names a customer says so with a chevron and answers a click; one with no REF is only read.
+     "nbusy" and not "busy": .busy is the page's progress bar. */
+  .nrow.tap{cursor:pointer;position:relative;padding-right:30px}
+  .nrow.tap::after{content:"\203A";position:absolute;right:8px;top:50%;margin-top:-14px;font-size:24px;line-height:28px;color:var(--soft)}
+  .nrow.tap:hover{background:var(--b50)}
+  .nrow.tap:focus-visible{outline:2px solid var(--b600);outline-offset:-2px}
+  .nrow.tap.nbusy{opacity:.55}
+  .nrow.tap.nbusy::after{content:"\2026"}
+  /* An unread row reaches 16px past the list on each side (margin:0 -16px) and #notifList clips what lies beyond its own box: the chevron and the text keep clear of that edge. */
+  .nrow.new.tap{padding-right:46px}
+  .nrow.new.tap::after{right:24px}
   .busy{height:2px;background:transparent;overflow:hidden;flex:0 0 auto}
   /* The imprest-alerts ask, under the title bar, on every opening until the phone is ON (pushAsk_). */
   .pushBar{display:none;margin:10px 16px 0;padding:10px 12px;border:1px solid var(--warnline);background:var(--warnbg);color:var(--ink);border-radius:10px;font-size:13px;line-height:1.45;flex:0 0 auto}
@@ -892,7 +903,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-02-b';
+var BUILD = '2026-12-02-c';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1667,7 +1678,12 @@ function bellOpen(){
     + '<br>Complaints and follow-up comments from your own teams.</div>'
     + (pushOffer_() ? pushBlock_(undefined, '') : '')
     + '<div id="notifList">' + (d.items.length ? d.items.map(function(i){
-        return '<div class="nrow' + (i.unseen ? ' new' : '') + '">'
+        /* AN ITEM THAT NAMES A CUSTOMER OPENS THAT CUSTOMER'S CARD WHEN IT IS CLICKED (handbook Part 194). Nothing is asked here: the list the bell already drew carries the REF of each
+           item; the card is asked for by the click (bellCard_), and an item with no REF is only read. */
+        var oref = String(i.ref == null ? '' : i.ref).trim();
+        return '<div class="nrow' + (i.unseen ? ' new' : '') + (oref ? ' tap' + (BELL_CARD_BUSY_[oref] ? ' nbusy' : '') : '') + '"'
+          + (oref ? ' data-ref="' + esc(oref) + '" data-team="' + esc(i.team || '') + '" data-kind="' + esc(i.kind || '') + '" data-who="' + esc(i.who || '')
+            + '" role="button" tabindex="0" aria-label="Fungua kadi ya mteja / Open the customer card"' : '') + '>'
           + '<b>' + esc(i.kind === 'complaint' ? 'Lalamiko / Complaint' : 'Maoni / Follow-up') + '</b> — '
           + esc(i.who || i.ref || '')
           + '<div>' + esc(i.what) + '</div>'
@@ -1678,11 +1694,43 @@ function bellOpen(){
     + (d.unseen ? '<button class="btn w" id="notifSeen" style="margin-top:10px">'
         + 'Nimesoma zote / Mark all read</button>' : ''));
   if (pushOffer_()) pushState_();
+  /* The items that name a customer answer a click, and Enter or Space for a keyboard or a screen reader. */
+  Array.prototype.forEach.call(document.querySelectorAll('#notifList .nrow.tap'), function(el){
+    el.onclick = function(){ bellCard_(el); };
+    el.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bellCard_(el); } };
+  });
   var b = $('#notifSeen');
   if (b) b.onclick = function(){
     srv('notifSeen', {}).then(function(){ closeDrawer(); bellRefresh(); })
       .catch(function(e){ toast(String(e.message||e), true); });
   };
+}
+/* A CLICK ON A NOTIFICATION OPENS THE CUSTOMER'S CARD (handbook Part 194).
+     "Clicking a notification should open customer card" -- the owner, 2 Dec 2026
+   The card is the follow-up drawer that opens from every defaulter list (openFollowup), drawn from the customer's row as the Find customer screen builds it: the latest deck row of that
+   REF, asked for by the click (findCustomer, team-scoped at the database, one read of the three tables and never on a list, a screen or the bell's own refresh). A customer on no deck
+   any more still gets a card, with the name and team the notification carried (a complaint does not carry the customer's name: its "who" is the complainant) and a status that says so,
+   because the history and the follow-up form are what the click is for. A second click on the same item while it is being asked for does nothing. */
+var BELL_CARD_BUSY_ = {};
+function bellCardRow_(d, ref, team, name){
+  var pick = function(list){ var h = null; (list || []).forEach(function(r){ if (!h && String(r.ref) === ref) h = r; }); return h; };
+  var r = pick(d && d.decks) || pick(d && d.expected);
+  if (r) return { where: r.where, date: r.date, team: r.team || team, ref: r.ref, name: r.name, full_name: r.name || name,
+    contact: r.contact, guarantor_name: r.guarantor_name, guarantor_contact: r.guarantor_contact, status: r.status, ds: r.ds, arrears: r.arrears };
+  return { team: team, ref: ref, full_name: name, status: 'Si mdaiwa kwa sasa / Not on the current decks' };
+}
+function bellCard_(el){
+  var ref = String(el.getAttribute('data-ref') || '').trim();
+  if (!ref || BELL_CARD_BUSY_[ref]) return;
+  var team = el.getAttribute('data-team') || '', name = el.getAttribute('data-kind') === 'complaint' ? '' : (el.getAttribute('data-who') || '');
+  BELL_CARD_BUSY_[ref] = true; el.classList.add('nbusy');
+  srv('findCustomer', { q: ref }).then(function(d){
+    delete BELL_CARD_BUSY_[ref]; el.classList.remove('nbusy');
+    openFollowup(bellCardRow_(d, ref, team, name));
+  }).catch(function(e){
+    delete BELL_CARD_BUSY_[ref]; el.classList.remove('nbusy');
+    toast(String((e && e.message) || e), true);
+  });
 }
 
 /* ARIFA KWENYE SIMU -- the GM's phone buzzes when an imprest request lands.

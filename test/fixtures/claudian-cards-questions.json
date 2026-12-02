@@ -1,5 +1,5 @@
 {
- "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one). | 1 Dec 2026 (Part 190): the card calls-notification-bar (the HOPE PMO line in the phone's notification bar; it reaches the phone) was added with twelve questions written by the author of its keys (they say the card answers the ways a person plainly asks, not how strangers are served).",
+ "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one). | 1 Dec 2026 (Part 190): the card calls-notification-bar (the HOPE PMO line in the phone's notification bar; it reaches the phone) was added with twelve questions written by the author of its keys (they say the card answers the ways a person plainly asks, not how strangers are served). | 2 Dec 2026 (Part 194): the card calls-bell-opens-card (a tap on a notification opens the customer's card; it reaches the phone and the web) was added with twelve questions written by the author of its keys (the two about the arrow are not found by the card on purpose: a key that would find them also finds questions about the notification bar). The stranger's question \"kengele kwenye Calls inaonyesha nini\" (what does the bell show) had no card when the judges read it (gap: true); it has this one now.",
  "suite": [
   {
    "group": "officers",
@@ -1402,8 +1402,8 @@
    "area": "calls",
    "tabs": [],
    "phone": true,
-   "best": null,
-   "gap": true,
+   "best": "calls-bell-opens-card",
+   "gap": false,
    "answered": "no"
   },
   {
@@ -2521,6 +2521,20 @@
    "kwa nini arifa yangu inasema inasasisha data tu haina asilimia",
    "ecol kwenye arifa ni nini",
    "kistari kwenye mstari wa arifa maana yake nini"
+  ],
+  "calls-bell-opens-card": [
+   "what happens when i tap a notification",
+   "can i open a customer from the bell",
+   "clicking a notification should open the customer card",
+   "how do i open the customer card from a notification",
+   "why does a notification have a small arrow",
+   "some notifications have no arrow why",
+   "i tapped a notification and it says the customer is not in my books",
+   "does tapping a notification open the follow up form",
+   "the bell shows a promise how do i get to that customer",
+   "where do i see a customer's history from the bell",
+   "nikigusa taarifa kwenye kengele inafungua kadi ya mteja",
+   "ninawezaje kufungua mteja kutoka kwenye kengele"
   ],
   "reports-dash-arrows": [
    "mshale kwenye siku ya dashibodi unalinganisha na siku gani",

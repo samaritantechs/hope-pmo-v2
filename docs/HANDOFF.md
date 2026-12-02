@@ -12068,3 +12068,63 @@ A knowledge card, `reports-commission-teams` (the 77th), for the people who hold
 - Not seen on the live book: the first look is the owner's.
 - **Offered, not built:** the "later file not in yet" line when the day's current file is the morning's customers over again (section 8).
 - Not read by a second reader.
+
+## Part 194 — A tap on a notification opens that customer's card (2 Dec)
+
+> "Clicking a notification should open customer card" — the owner, 2 Dec 2026 (the third of the six orders of that morning; ledger A064)
+
+### 1. What it was
+
+The bell (🔔) on both pages lists what happened on the officer's teams: **complaints, follow-up comments and the promises due today** (`notifCore`, `api/_lib/notify.js`; one implementation for the phone's bell and the portal's). Every item carries the customer's REF, and none of them could be touched: to see the customer an officer had to close the bell, remember the name or the number and search for it by hand. That is the step the owner meant to remove.
+
+### 2. What it is
+
+**An item that names a customer is a button.** It carries a small arrow at its right (a CSS chevron, the same word `›` on both pages), the role `button`, a tab stop and an aria-label in both languages; Enter and Space open it too. **An item with no REF (a complaint written with no customer) is only read: no arrow, no role, no tab stop, and a tap does nothing.**
+
+**On the phone** (`bellCard_` / `bellRowOf_` in `public/call.html`): the customer's row is looked for where the phone already holds it, by exact REF, in this order: the Def list's own cache (the whole defaulters source, not only the tab on screen), the list on screen, then the other cached lists (Leo, Kesho, Exp.Def). If it is found the card opens **at once and nothing is asked of the server but the card's own history read** (`api_callComments`, as every card does). If no list holds it (a customer who has left the defaulters file, a comment on someone the officer's lists do not carry) the server is asked **once, the way the search box asks** (`api_callFind` with the REF as the search) and the row whose REF is exactly the item's is taken; the card then says what the register knows (arrears when they owe, "Si mdaiwa kwa sasa / Not a defaulter now" when they do not: Part 145). A customer in none of the officer's books gets a toast ("Mteja huyu hayupo kwenye vitabu vyako sasa. / This customer is not in your books now.") and the bell stays open. A second tap while the answer is on its way does nothing (the item is marked busy); closing the bell while it is on its way means nothing opens under the officer. `openSheet(ref, given)` takes a row the caller already holds; every other caller passes the REF alone and the row is found in the list on screen exactly as before.
+
+**In the portal** (`bellCard_` / `bellCardRow_` in `public/app.html`): a click asks **one `findCustomer`** for the REF (the Find customer screen's own read, team-scoped at the database) and opens **the follow-up drawer** (`openFollowup`, the card every defaulter list opens) on the customer's latest deck row, else their latest Expected row. A customer who is on no deck (or whom the viewer's teams do not hold: the server's scope decides) still gets a card, with the name and team the item carried and the status "Si mdaiwa kwa sasa / Not on the current decks", because the history and the follow-up form are what the click is for. **A complaint's item names the COMPLAINANT in `who`, so the name from the item is never used for a complaint** (the card's title is the customer's own name from the deck). A second click while it is being asked for does nothing.
+
+### 3. Cost (CLAUDE.md section 1)
+
+- `/api/upload`: nothing.
+- `/api/call`: **no read added to a list, the sync, the boot or the bell itself** (a real-browser point: opening the bell asks only for the bell; drawing it asks for nothing). A tap on an item the phone holds costs nothing beyond the card's own history read. A tap on an item no cached list holds is **one `api_callFind`: the search's own cost** (`test/speed.test.mjs`: at most 15 trips on a cold process, four or five warm; an officer's own request, never for each handset). A second tap on the same item while it is asked for sends nothing.
+- Portal: one `findCustomer` per click (three small reads of the decks, the Expected sheet and the notes, team-scoped); nothing when the bell opens.
+- Each handset reloads the call page once (`CALL_BUILD 2026-12-02-a`), each browser the portal page once (`BUILD 2026-12-02-c`).
+
+### 4. The helper (the standing order of 1 Dec, A056)
+
+A knowledge card (`calls-bell-opens-card`, the 78th) and a ready answer (`bell-opens-card`, the 34th) say what the bell holds and what a tap does, **for everybody, the phone included**; neither states a figure. **Measured on questions I wrote (not strangers')**: the card is found for 50 of the 60 (twelve questions for each of five kinds of person: the admin, a holder of a screen, a clerk, a leader on a phone, an officer on a phone) and the ready answer answers 59 of 70 and is given or offered for all 70; the two questions about the arrow are not found by the CARD on purpose (a key that found them would find questions about the notification bar too). **Against `main`, every one of the 2,066 fixture questions for the five kinds of person gets the same cards and the same ready answer, except two things, both read:** the stranger's question "kengele kwenye Calls inaonyesha nini" (what does the bell show), which the judges had marked as a gap, now has this card (the fixture says so), and one borderline question for the admin ("does the leave request go to the same approvers as advance": answered before, offered as a choice now), because adding an entry moves every key's weight a little. **Three ordinary verbs (touch, press, click: "gusa", "bonyeza", "bofya") were tried as keys and taken out: the comparison showed 68 other questions offered the bell's answer** ("nikigusa nukta ya sync inafanya nini", "nimebonyeza issue kitufe kimezimika ..."), and a test now holds them out.
+
+### 5. Readings that are mine (each is one line to change)
+
+1. "A notification" is the **bell's items** (complaints, comments, promises), not the line in the phone's notification bar (that is the month's strip: Part 190) and not an imprest alert.
+2. The card opens **over the bell**; the bell is not redrawn behind it. **Back from the card closes the sheet** (the phone's one sheet and one history entry); the officer taps the bell again.
+3. **A tap does not mark an item read** ("Nimesoma zote / Mark all read" is the only way, as before).
+4. On the portal a customer in none of the viewer's books gets a **card that says "Not on the current decks"**, not a message: the portal has no "your books" the way the phone has, and the history is worth reaching.
+5. **The marks beside a name (the d, the red +) are not drawn on a card opened from the portal's bell** (the card is built from `findCustomer`'s row, which carries none); on the phone they come with the row the lists or the search hold.
+
+### 6. Checked
+
+- `test/bell-card.test.mjs` (13 tests): the page's functions RUN on stand-ins (the phone's `bellRowOf_` and `bellCard_`, the portal's `bellCardRow_` and `bellCard_`: held rows, one ask, exact REFs, a failed read, the item busy and freed, the bell closed while asking), the page structure (no REF, no arrow, the draw asks nothing, `openSheet(ref, given)`), and the server through both real doors (every REF the bell carries finds exactly one row; a viewer of another team is given nothing).
+- `test/bell-card-helper.test.mjs` (6 tests): the card and the answer for every kind of person, what they say against what the pages do, asked in both languages, **twenty neighbouring questions that must not bring them** (the strip, an alert that does not arrive, the dashboard's arrows, a tap on a customer in a list), and the keys held to the entry's own.
+- The pages test: the search's two callers are named (`api_callFind` is asked by the search box and by `bellCard_`, nothing else).
+- **`tools/browser-checks/call-bell-card.mjs`: 28 points on the real phone page against the real call API in a real browser** (a request log: opening the bell asks for no customer; a held customer opens with no search; one search for one that no list holds; two taps and a third, one search; a customer in no book told in words; the bell closed while asking; Enter; the item with no REF; the chevron inside the item and the sheet at 390 and 360 pixels, no sideways scroll). **`tools/browser-checks/portal-bell-card.mjs`: 22 points on the real portal page against the real server** (one `findCustomer` for two clicks; the card is the customer's, not the complainant's; a customer on no deck; Enter; the item with no REF; another team's viewer; the chevron measured for an UNREAD row and a READ row). The pictures were looked at.
+- Deliberate breaks of the pages and the helper, on a frozen copy: **44 deliberate breaks** of the two pages and the helper's words, each on a frozen copy of the repository: **all caught on the final files.** The first pass caught 42; one snippet did not match (corrected and run again: caught) and one was missed (the Swahili answer saying a LIST opens: its words are pinned now). The portal's button role and tab stop were caught by the real browser alone, as a crash of the check: they are pinned in the unit test too, and the checks' waits are failed points now, so no break ends as a stack. **25 of the 33 page breaks are also red in the real browser**; the other eight only in the unit tests (a REF matched by a part on either page, the first row of the search taken, a failed ask never freeing the item on either page, the complainant's name taken for the customer, the Expected row winning over the latest deck row, the bell left redrawing behind the card the search opened).
+- The language audit, the cards and ready-answer tests (103) and the whole suite: 3,099 tests, all pass.
+
+### 7. Mistakes of mine
+
+1. **The chevron of an UNREAD portal row was clipped**: an unread row reaches 16 pixels past the list on each side (`margin:0 -16px`) and the list clips what lies beyond its own box. Seen only in the picture, with every test green; fixed with a rule for `.nrow.new.tap`, and a measured point now holds both an unread and a read row (the chevron's box inside the list's, the text stopping before it).
+2. The portal check's first form clicked the bell before its data existed (the portal fetches the bell 2.5 seconds after sign-in) and its "read rows" point used the server's mark-all-read, which depends on the clock (the fixture's notices are stamped later than this machine's clock); the DRAWING of a read row is what is measured, so the rows are read in the page.
+3. The phone check waited for `S.user` (the phone never sets it, so it waited nine seconds for nothing) and asked for the tab `defaulters` where the tab is `def`.
+4. **My first drafts of the card and the answer said "a customer in none of your books gets a message" for both pages**: the portal never says that, it opens a card. Read against the code before the pull request; both now say what each page does.
+5. The first keys of the ready answer included the three ordinary verbs of a phone (see section 4): the comparison with `main`, not a floor, showed it.
+
+### 8. Not done, said plainly
+
+- **Not seen on a live phone or the live portal.** The first tap by an officer is the test.
+- The marks beside a name are not drawn on a card opened from the portal's bell (reading 5).
+- Back from the card does not return to the bell (reading 2); a tap does not mark an item read (reading 3).
+- **The helper's keys were tuned on questions I wrote**; the two about the arrow are not found by the card.
+- Not read by a second reader.
