@@ -4,7 +4,7 @@ import { docketKeyOf } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
 import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
-import { nameOrNull, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
+import { nameOrNull, leaderCell, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
 import { ADV_APPROVALS } from './importers.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
@@ -61,7 +61,7 @@ import { reportCoreForPortal, pnorm, h36, fuStatusConfig, fuStatusShape, parseFu
 import { ROLE_COLS, assignFor, assignStrategy } from './assign.js';
 import { expdfMine, expdfReport, expdfLeader, expdfPeriod, dayStage } from './expdf.js';
 /* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, shared with the phone -- see notice-marks.js and NOTICE_MARKED below. */
-import { noticeRefsAsk, noticeSetWithin, markedCopy, NOTICE_PORTAL_WAIT_MS } from './notice-marks.js';
+import { noticeRefsAsk, noticeSetWithin, markedCopy, noticeKey, NOTICE_PORTAL_WAIT_MS } from './notice-marks.js';
 /* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, a red + in a circle since Part 184 and its addendum 1; the flag is still x18): the same screens, the same door, one more cached set -- see extra-marks.js and EXTRA_MARKED below. */
 import { extraRefsAsk, extraSetWithin, extraMarkedCopy, EXTRA_PORTAL_WAIT_MS } from './extra-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
@@ -7546,67 +7546,124 @@ async function creditInfo(db, user, _args, nowMs) {
 }
 
 /* =====================================================================================
-   BULK SMS EXPORT -- one Excel sheet, shaped for the outside SMS gateway this company
-   already pastes a mail-merge sheet into.
+   BULK SMS EXPORT -- THE SHEET THE OWNER SENDS TO CUSTOMERS (handbook Part 197).
 
-     "we always have an external service to bulk sms our customers that require preparing
-      an excel sheet, so I wish I always get it automatic from system too... The excel for
-      bulk sms must start with the 2 columns named Contact No Contact Person exactly"
+     "The excel I send to customers is always like
+        Contact No | Contact Person | Arreas | Balance | Role | Staff | Staff no
+        (one row of that sheet followed: a customer's number and name | 281,000 | 281,000 | Credit | the officer's first name |
+         the officer's number -- left out here, because this repository is public and they are real people)
+      Where at staff column
+       - Put credit officer if the customer is a defaulter DS 1-6 [Not yet paid the 6th installment]
+       - Put legal officer number for those with demand notice.
+       - The rest of defaulters (def, expired and chronic) to recovery officer
+       - The remaining expected today and the other days of the week who are not defalters (those in today put collection
+         officer and the rest of the week put earl;y collection officer)
+      So update (Pakua faili la sms full active portifolio) at uploads page to always give such / that excel sheet please."
+        -- the owner, 2 Dec 2026
 
-   TWO AUDIENCES, chosen by the caller:
-     'defaulters'  every current defaulter, once each.
-     'portfolio'   defaulters FIRST, then this week's Expected (Monday-Friday) who are not
-                   already a defaulter, deduplicated by ref -- "the excel has some Monday to
-                   Friday expected who were already in defaulters so add with data cleanup by
-                   ref no, then the rest who weren't defaulters".
+   It replaces the six columns of the first export (Contact No, Contact Person, Team, Ref No, Arrears, HOPE Phone No: #245 to #251).
+   What stands from the owner's earlier orders about this file:
+     "we always have an external service to bulk sms our customers that require preparing an excel sheet, so I wish I always get it
+      automatic from system too... The excel for bulk sms must start with the 2 columns named Contact No Contact Person exactly"
+     "our customers aint demanded decimals, all amounts sent in the messages must be capped 500"      (roundUp500: Arreas AND Balance)
+     "not first, there is no company wide, each team must have one, if no recovery officer at all default to collection officer"
+     "the sms file should promt to input no of a user role and name if not present so that to save it and make sure all clients go
+      with numbers"                                                                                      (the gaps, below)
 
-   SIX COLUMNS, FIXED:
-     A  Contact No       the customer's own phone -- what the gateway sends to.
-     B  Contact Person   the customer's name -- "so calling customer name is #b#".
-     C  Team             not named in the request -- the one column between B and the D/E/F
-                          the owner DID name (ref, arrears, HOPE phone), so it carries the
-                          team rather than sitting blank. Easy to drop in the download if it
-                          turns out not to be wanted.
-     D  Ref No            "I placed ref nos in d"
-     E  Arrears            "arreas in e"
-     F  HOPE Phone No      "our hope phone numbers at F" -- ROUTED, not copied from one column.
+   TWO AUDIENCES, chosen by the caller, ONE sheet:
+     'defaulters'  every customer on the current defaulters deck, once each.
+     'portfolio'   the defaulters FIRST, then this week's Expected (Monday to Friday, the sheets that are in) who are not already
+                   a defaulter, deduplicated by ref: today's sheet first, then the other days.
 
-   THE ROUTING ("1-6" is paidCount < CREDIT_HALF; "the rest" is everyone past it) -- EVERY
-   bucket is a CHAIN of team columns tried in order, PMO_RECOVERY_NO only ever the very last
-   resort, never the first answer: "not first, there is no company wide, each team must have
-   one, if no recovery officer at all default to collection officer".
-     defaulter,     1-6    -> the customer's team's CREDIT analyst
-     defaulter,     rest   -> the team's RECOVERY officer, else the team's COLLECTION officer
-     expected-only, 1-6    -> the customer's team's EARLY COLLECTION officer
-     expected-only, rest   -> the customer's team's COLLECTION officer
-   Only once EVERY column in the chain is blank for that team does a row fall through to
-   PMO_RECOVERY_NO rather than an empty cell -- the same fallback demandContact already uses,
-   for the same reason: a message naming nobody is worse than one naming the PMO, but a
-   TEAM'S OWN officer is always tried first. */
-/** Which HOPE numbers a row routes to, IN ORDER, named rather than resolved -- shared by
-    smsBuild_'s row-building (which turns the chain into an actual number, falling back to
-    PMO_RECOVERY_NO only once every link is blank) and its gap-checking (which asks whether the
-    team has ANY link covered before ever reporting a gap). The first name in the chain is what
-    smsGaps prompts for when nothing in the chain is on file -- the "proper" officer for that
-    bucket, not whichever one happens to fill the gap. */
-/** The four chains, in a fixed order -- every row's HOPE Phone comes from exactly one of
-    these, chosen by smsBucketFor. Numbered, not named, because the NUMBER is what travels back
-    to the client alongside each row (see smsBuild_'s own comment on why): four short integers
-    repeated 9,000-odd times cost nothing, four copies of ['recovery','collection'] would not
-    be much more, but a resolved phone string recomputed by a second server round trip is
-    exactly the cost this whole scheme exists to avoid paying twice. */
-const SMS_BUCKET_CHAINS = [
-  ['credit'],                    // 0: defaulter, 1-6 paid
-  ['recovery', 'collection'],    // 1: defaulter, rest -- team's own recovery, else its collection officer
-  ['expected'],                  // 2: expected-only, 1-6 paid
-  ['collection'],                // 3: expected-only, rest
+   SEVEN COLUMNS, in the owner's own words and order (the gateway reads the first two by name and the rest by letter):
+     A  Contact No       the customer's own phone (nine digits, as the decks store it).
+     B  Contact Person   the customer's name.
+     C  Arreas           the arrears, rounded UP to the next 500.
+     D  Balance          the balance still owed, rounded UP to the next 500.
+     E  Role             Legal, Credit, Recovery, Collection or Early Collection: the desk the customer is told to ring.
+     F  Staff            that officer's FIRST NAME (a first name in the owner's sheet), as Teams & Staff names them on the customer's team.
+     G  Staff no         that officer's number, as Teams & Staff holds it (nine digits).
+
+   WHO THE STAFF IS -- the owner's four lines, asked in THIS order (SMS_BUCKET_CHAINS, smsBucketFor):
+     1. a defaulter whose REF has a DEMAND NOTICE          -> the team's LEGAL officer
+     2. a defaulter at D.S 1-6 (paid fewer than six)       -> the team's CREDIT analyst
+     3. every other defaulter (def, expired, chronic)      -> the team's RECOVERY officer, else its collection officer
+     4. not a defaulter: on TODAY's expected sheet         -> the team's COLLECTION officer
+                         on another day's sheet this week  -> the team's EARLY COLLECTION officer
+   THE ONE CHOICE THE OWNER'S WORDS LEAVE OPEN is a defaulter who has a notice AND has not paid the sixth installment. The notice is
+   asked first: the letter in the customer's hand names the lawyer, and "put legal officer number for those with demand notice" would
+   otherwise miss the customers a notice is most often served on (the ones who stopped paying early). The answer counts them
+   (`summary.noticedEarly`) and the page says the number, so the owner sees how many the choice decides; the other reading is the
+   order of two lines in smsBucketFor.
+
+   ONE DEFINITION OF EACH THING, none of them new:
+     "has a demand notice"   the set the circled d is drawn from (notice-marks.js: any notice of that REF, any date, cleared or not);
+     "D.S 1-6"               the paid part of the deck's D.S, read by the phone's own reader (dsParts: "3-6" AND "3/6"), under six
+                             (CREDIT_HALF); a row with no readable D.S falls back to paidCount (what was paid against the schedule);
+     the lawyer of a team    the access code whose role is legal and whose teams hold it (portfolioByTeam_, as Teams & Staff shows
+                             it), else the name typed in the team's legal cell;
+     the other four          the team's row as every board reads it (readTeamsAll: the access codes laid over the sheet);
+     a name that is nobody   leaderCell (a dash, N/A, "NO MANAGER" name nobody).
+
+   EVERY KIND OF CUSTOMER IS A CHAIN of desks tried in order; the first desk of the chain that has a NUMBER on the team answers, and
+   PMO_RECOVERY_NO only when none has: a message naming nobody is worse than one naming the PMO, but a team's own officer is always
+   tried first. A noticed customer whose team has no legal officer's number falls to the desk they would have had with no notice. */
+export const SMS_HEADERS = ['Contact No', 'Contact Person', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'];
+/** The six chains, in a fixed order: the NUMBER of a row's chain travels to the page beside the row (see smsBuild_), so that a number
+    typed into the gap form can be put into the sheet in the browser with no second read of the book. public/upload.html keeps a copy
+    (SMS_BUCKET_CHAINS_): test/sms-sheet.test.mjs runs the page's resolver against this one. */
+export const SMS_BUCKET_CHAINS = [
+  ['legal', 'credit'],                    // 0  a defaulter with a demand notice who has not paid the sixth installment
+  ['legal', 'recovery', 'collection'],    // 1  a defaulter with a demand notice, the rest
+  ['credit'],                             // 2  a defaulter at D.S 1-6, no notice
+  ['recovery', 'collection'],             // 3  every other defaulter: the team's own recovery officer, else its collection officer
+  ['collection'],                         // 4  not a defaulter, on TODAY's expected sheet
+  ['expected'],                           // 5  not a defaulter, on another day's sheet of this week
 ];
-function smsBucketFor(r, isDefaulter) {
-  const winnable = paidCount(r) < CREDIT_HALF;
-  if (isDefaulter) return winnable ? 0 : 1;
-  return winnable ? 2 : 3;
+/** What the Role column says for each desk (the owner's sheet says "Credit"). */
+export const SMS_ROLE_WORD = { legal: 'Legal', credit: 'Credit', recovery: 'Recovery', collection: 'Collection', expected: 'Early Collection' };
+/** What the gap form calls the person it asks a number for. */
+const SMS_ROLE_LABEL = { legal: 'Legal Officer', credit: 'Credit Analyst', recovery: 'Recovery Officer', expected: 'Early Collection', collection: 'Collection Officer' };
+const SMS_ROLES = ['legal', 'credit', 'recovery', 'collection', 'expected'];
+/** Installments paid, for the owner's "DS 1-6 [Not yet paid the 6th installment]": the paid part of the deck's D.S in either way it
+    is written ("3-6" as the loan system writes it, "3/6" as the old sheets did), else paidCount (paid against the schedule).
+    paidCount alone reads only the slash, so on a deck written with dashes the first export took EVERY defaulter for "1-6" and gave
+    them all to the credit analyst (it did not select the schedule columns the fallback needs): found on 2 Dec 2026, Part 197. */
+function smsPaid_(r) {
+  const p = dsParts(dsOf(r));
+  return p ? { paid: Math.min(12, Math.max(0, p.paid)), read: true } : { paid: paidCount(r), read: false };
 }
-const SMS_ROLE_LABEL = { credit: 'Credit Analyst', recovery: 'Recovery Officer', expected: 'Early Collection', collection: 'Collection Officer' };
+/** Which chain a customer's row takes. `notice`: the REF has a demand notice. `today`: an expected row of today's sheet. */
+export function smsBucketFor(kind, { notice = false, early = false, today = false } = {}) {
+  if (kind === 'defaulter') {
+    if (notice) return early ? 0 : 1;      // the notice is asked FIRST (see the note above): swap these two lines for "D.S 1-6 first"
+    return early ? 2 : 3;
+  }
+  return today ? 4 : 5;
+}
+/** A person's first name as the sheet writes it: the first word, a capital and small letters ("AMANI JOHN" -> "Amani"). */
+export function smsFirstName(v) {
+  const w = String(v == null ? '' : v).trim().split(/\s+/)[0] || '';
+  return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '';
+}
+/** THE STAFF OF ONE ROW: [Role, Staff, Staff no] and how it was found. `staff` is the team's slot ({ credit: name, credit_no: number,
+    ... }); the first desk of the chain that has a number answers; with none, the chain's first desk is named with the PMO's number
+    (or no number at all). The page's copy is smsStaffFor_ in public/upload.html (held equal by test/sms-sheet.test.mjs). */
+export function smsStaffFor(bucket, staff, pmo) {
+  const chain = SMS_BUCKET_CHAINS[bucket] || [];
+  const st = staff || {};
+  for (const role of chain) {
+    const no = st[role + '_no'];
+    if (no) return { role: SMS_ROLE_WORD[role], name: smsFirstName(st[role]), no: String(no), via: role };
+  }
+  const first = chain[0];
+  const p = String(pmo || '');
+  return { role: SMS_ROLE_WORD[first] || '', name: smsFirstName(st[first]), no: p, via: p ? 'pmo' : 'none' };
+}
+
+/** How long the download waits for the demand notices' REFs when no set is in memory yet (a cold server): past it the file is made
+    without them (a noticed customer then takes the desk they would have had) and the answer says `summary.noticesOk: false`. */
+const SMS_NOTICE_WAIT_MS = 8000;
 
 /** ONE FETCH FOR THE DOWNLOAD, AND NEVER A SECOND ONE FOR A FIX.
     The first cut of this had smsExport and smsGaps each doing their own Promise.all of
@@ -7622,99 +7679,133 @@ const SMS_ROLE_LABEL = { credit: 'Credit Analyst', recovery: 'Recovery Officer',
     someone actually used the feature it was built for.
 
     Fetching the book again was never necessary: filling a gap changes a handful of numbers on
-    teams, a small table, not one row of the defaulter book itself. So smsExport now sends back
-    exactly enough for the Upload page to re-resolve the HOPE Phone column ON THE CLIENT after a
-    save -- the bucket each row belongs to (an index into SMS_BUCKET_CHAINS) and the phone
-    numbers of every team involved -- and "Save & download" recomputes column F in the browser,
-    in a loop over rows already sitting in memory, and downloads. No second request, so nothing
-    left to time out. */
+    teams, a small table, not one row of the defaulter book itself. So smsExport sends back
+    exactly enough for the Upload page to re-resolve the three staff columns ON THE CLIENT after a
+    save -- the chain each row takes (an index into SMS_BUCKET_CHAINS), the team each row is on
+    (an index into `teamNames`) and the names and numbers of every team involved (`staff`) -- and
+    "Save & download" refills Role, Staff and Staff no in the browser, in a loop over rows already
+    sitting in memory, and downloads. No second request, so nothing left to time out.
+
+    WHAT IT READS (a portal download an admin presses; nothing on /api/upload or /api/call): the teams and the access codes (the two
+    memoised reads every board makes), the settings memo, the current defaulters deck narrowed to the eleven columns the sheet and
+    the paid count read, the REFs that have a demand notice (the circled d's own set: one column, kept five minutes for the whole
+    process, started first so that it runs beside the deck), and, for the full portfolio, this week's expected sheets narrowed to
+    seven columns. */
 async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
   const today = todayKey(nowMs);
-  const [teamRows, book, pmoNoRaw] = await Promise.all([
+  const noticeAsk = noticeRefsAsk(db, nowMs);
+  const [teamRows, codeRows, book, cfg] = await Promise.all([
     readTeamsAll(db),
-    // Narrowed to what routing and the six export columns actually read -- '*' (every column
-    // defaulter_snapshots has, guarantor and disbursement details included) was being fetched
-    // and parsed for 9,297 rows to use six of its fields, on the one request left that still
-    // has to pay for the whole book.
+    readCodesAll(db),
+    // Narrowed to what the sheet and the routing read -- '*' (every column defaulter_snapshots has) was once fetched and parsed
+    // for 9,297 rows to use six of its fields, on the one request left that still has to pay for the whole book.
     defaulterBook(db, user, { type: 'current', notAfter: today,
-      columns: 'ref, team, weekday, full_name, contact, arrears, ds' }),
-    settingGet(db, 'PMO_RECOVERY_NO'),
+      columns: 'ref, team, weekday, full_name, contact, arrears, balance, ds, initial_inst, other_inst, t_payment' }),
+    settingsMany(db, ['PMO_RECOVERY_NO', LEGAL_ROLE_KEY]),
   ]);
+  // A download can wait for the notices where a list cannot: eight seconds, then the file is made without them and SAYS so.
+  const notice = await noticeSetWithin(noticeAsk, db, nowMs, SMS_NOTICE_WAIT_MS);
+  const noticeSet = notice && notice.ok && notice.set ? notice.set : null;
+  const pmo = cfg.get('PMO_RECOVERY_NO', '');
   const teamBy = {};
   for (const t of teamRows) teamBy[K(t.team)] = t;
-  const pmo = pmoNoRaw ? String(pmoNoRaw).trim() : '';
+  const legalByTeam = portfolioByTeam_(codeRows, r => isLegalRole(r, cfg.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT)));
 
-  const rawNumberFor = (team, role) => {
-    const t = teamBy[K(team)] || {};
-    const col = TEAM_PHONE_OF[role];
-    return col ? (nameOrNull(t[col]) || '') : '';
-  };
-  /** The chain, tried in order; PMO_RECOVERY_NO only once every link in it is blank. */
-  const resolveChain = (team, chain) => {
-    for (const role of chain) { const v = rawNumberFor(team, role); if (v) return v; }
-    return pmo;
-  };
-
-  let pmoNeeded = false;
-  const gapBy = new Map();       // "TEAM|primaryRole" -> { team, role, name }
-  const noteGap = (r, chain) => {
-    if (chain.some(role => rawNumberFor(r.team, role))) return;   // some link in the chain covers this row
-    const primary = chain[0];
-    const t = teamBy[K(r.team)] || {};
-    const key = K(r.team) + '|' + primary;
-    if (!gapBy.has(key)) gapBy.set(key, { team: r.team, role: primary, name: (t[primary] && String(t[primary]).trim()) || '' });
-    if (!pmo) pmoNeeded = true;   // nothing in the chain AND no company backstop -- this row would be blank
-  };
-  const teamPhonesOut = {};    // TEAM -> { credit_no, recovery_no, expected_no, collection_no }, only teams a row touches
-  const notePhones = team => {
-    if (teamPhonesOut[team]) return;
-    const t = teamBy[K(team)] || {};
+  /* ONE SLOT A TEAM, made the first time a row of that team is met: { legal: name, legal_no: number, credit: ..., ... }, only what is
+     on file. The name is the one Teams & Staff shows; the number is the team's own cell. */
+  const teamNames = [], staff = {}, slotIx = new Map();
+  const teamIxOf = team => {
+    const k = K(team);
+    let i = slotIx.get(k);
+    if (i !== undefined) return i;
+    const t = teamBy[k] || {};
     const slot = {};
-    for (const role of ['credit', 'recovery', 'expected', 'collection']) {
-      const col = TEAM_PHONE_OF[role];
-      if (nameOrNull(t[col])) slot[col] = nameOrNull(t[col]);
+    for (const role of SMS_ROLES) {
+      const code = role === 'legal' ? legalByTeam.get(k) : null;
+      const name = code ? String(code.name).trim() : leaderCell(t[role]);
+      const no = nameOrNull(t[TEAM_PHONE_OF[role]]);
+      if (name) slot[role] = name;
+      if (no) slot[TEAM_PHONE_OF[role]] = String(no).trim();
     }
-    teamPhonesOut[team] = slot;
-  };
-  const buckets = [];           // parallel to `out`, one SMS_BUCKET_CHAINS index per row
-  const rowFor = (r, isDefaulter) => {
-    const bucket = smsBucketFor(r, isDefaulter);
-    const chain = SMS_BUCKET_CHAINS[bucket];
-    noteGap(r, chain);
-    notePhones(r.team);
-    buckets.push(bucket);
-    const phone = resolveChain(r.team, chain);
-    /* "our customers aint demanded decimals, all amounts sent in the messages must be capped
-       500" -- 45,333 reads as 45,500 in the text, 67,800 as 68,000, and a figure already an
-       exact multiple of 500 (50,000) is left alone. Same roundUp500 the legal demand notice
-       already rounds a total to, so the arrears a customer is TOLD on the phone/SMS and the
-       arrears a demand notice prints are never two different roundings of the same number. */
-    return [r.contact || '', r.full_name || '', r.team || '', r.ref || '', roundUp500(r.arrears), phone];
+    i = teamNames.length;
+    const label = String(team == null ? '' : team);
+    teamNames.push(label); staff[label] = slot; slotIx.set(k, i);
+    return i;
   };
 
-  const out = [];
+  /* THE GAPS: who to ask a number for, before the download. The PROPER officer of a chain (its first desk) is asked for when the
+     team names them and holds no number for them, even where a later desk of the chain would answer: "the rest of defaulters ...
+     to recovery officer" is not met by quietly giving a named recovery officer's customers to the collection officer. A team that
+     names NOBODY for the desk is asked only when nothing else in the chain answers ("if no recovery officer at all default to
+     collection officer"). */
+  let pmoNeeded = false;
+  const gapBy = new Map();       // "TEAM|role" -> { team, role, name }
+  const noteGap = (label, slot, chain) => {
+    const first = chain[0];
+    if (slot[first + '_no']) return;
+    if (!K(label)) { if (!pmo && !chain.some(role => slot[role + '_no'])) pmoNeeded = true; return; }   // a row with no team: there is no team to save a number on
+    const covered = chain.some(role => slot[role + '_no']);
+    if (!slot[first] && covered) return;
+    const key = K(label) + '|' + first;
+    if (!gapBy.has(key)) gapBy.set(key, { team: label, role: first, name: slot[first] || '' });
+    if (!covered && !pmo) pmoNeeded = true;   // nothing in the chain AND no company backstop -- this row would carry no number
+  };
+
+  const out = [], buckets = [], teamIx = [];
+  const sum = { defaulters: 0, noticed: 0, noticedEarly: 0, legalFellBack: 0, dsUnread: 0, expectedToday: 0, expectedWeek: 0 };
+  const rowFor = (r, bucket) => {
+    const ti = teamIxOf(r.team), label = teamNames[ti], slot = staff[label];
+    noteGap(label, slot, SMS_BUCKET_CHAINS[bucket]);
+    buckets.push(bucket); teamIx.push(ti);
+    const s = smsStaffFor(bucket, slot, pmo);
+    if (bucket <= 1 && s.via !== 'legal') sum.legalFellBack++;
+    /* "our customers aint demanded decimals, all amounts sent in the messages must be capped 500" -- 45,333 reads as 45,500 in the
+       text, and a figure already an exact multiple of 500 is left alone. The same roundUp500 the legal demand notice rounds a total
+       to, so the arrears a customer is TOLD by SMS and the arrears a notice prints are never two roundings of one number. */
+    return [r.contact || '', r.full_name || '', roundUp500(r.arrears), roundUp500(r.balance), s.role, s.name, s.no];
+  };
+
   const seen = new Set();
   for (const r of scoped(user, book.rows)) {
     const k = K(r.ref);
     if (!k || seen.has(k)) continue;
     seen.add(k);
-    out.push(rowFor(r, true));
+    const pc = smsPaid_(r), early = pc.paid < CREDIT_HALF, noticed = !!noticeSet && noticeSet.has(noticeKey(r.ref));
+    sum.defaulters++;
+    if (!pc.read) sum.dsUnread++;
+    if (noticed) { sum.noticed++; if (early) sum.noticedEarly++; }
+    out.push(rowFor(r, smsBucketFor('defaulter', { notice: noticed, early })));
   }
 
+  /* THE EXPECTED, by the DAY they are on ("those in today put collection officer and the rest of the week put early collection
+     officer"): today's sheet first, so that a ref on two sheets of the week is today's. The week is Monday to Friday and only the
+     sheets that have been uploaded can be in the file: `days` says which are in and which are not, and the page prints it. */
+  const days = [];
   if (audience === 'portfolio') {
     const mon = weekMondayKey(nowMs), fri = addDaysKey(mon, 4);
     const expRaw = await fetchAll(() => onTeams(db.from('repayment_snapshots')
-      .select(withBatchKeys(EXPECTED_TAB_COLS + ', snapshot_date')).eq('snapshot_type', 'today')
+      .select(withBatchKeys('ref, full_name, contact, team, arrears, balance, snapshot_date')).eq('snapshot_type', 'today')
       .gte('snapshot_date', mon).lte('snapshot_date', fri), user.teams));
     const byDay = {};
     for (const r of scoped(user, expRaw)) (byDay[r.snapshot_date] || (byDay[r.snapshot_date] = [])).push(r);
-    for (const d of Object.keys(byDay)) {
+    const order = [today].concat([0, 1, 2, 3, 4].map(i => addDaysKey(mon, i)).filter(d => d !== today));
+    const added = {};
+    for (const d of order) {
+      if (!byDay[d]) continue;
+      added[d] = 0;
       for (const r of pickLatestBatchRows(byDay[d])) {
         const k = K(r.ref);
         if (!k || seen.has(k)) continue;
         seen.add(k);
-        out.push(rowFor(r, false));
+        const isToday = d === today;
+        if (isToday) sum.expectedToday++; else sum.expectedWeek++;
+        added[d]++;
+        out.push(rowFor(r, smsBucketFor('expected', { today: isToday })));
       }
+    }
+    for (let i = 0; i < 5; i++) {
+      const d = addDaysKey(mon, i);
+      days.push({ date: d, today: d === today, uploaded: !!byDay[d], rows: added[d] || 0 });
     }
   }
 
@@ -7723,28 +7814,24 @@ async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
       nameField: g.role, phoneField: TEAM_PHONE_OF[g.role], name: g.name }))
     .sort((a, b) => a.team.localeCompare(b.team) || a.role.localeCompare(b.role));
 
-  return { rows: out, buckets, teamPhones: teamPhonesOut, pmo,
+  return { rows: out, buckets, teamIx, teamNames, staff, pmo,
+    summary: { ...sum, noticesOk: !!noticeSet, days },
     gaps: { pmoNeeded, pmoNo: pmo, teamGaps, count: teamGaps.length + (pmoNeeded ? 1 : 0) } };
 }
-
 /** THE DOWNLOAD ITSELF -- and, riding along in the same single pass, the same GAPS smsGaps
-    reports on its own, and the bucket/teamPhones ingredients the Upload page needs to fix a
+    reports on its own, and the chain / team / staff ingredients the Upload page needs to fix a
     gap WITHOUT a second request (see smsBuild_'s own comment above for why that matters). */
 async function smsExport(db, user, { audience = 'defaulters' } = {}, nowMs) {
-  const { rows, buckets, teamPhones, pmo, gaps } = await smsBuild_(db, user, { audience }, nowMs);
-  return {
-    audience, count: rows.length,
-    headers: ['Contact No', 'Contact Person', 'Team', 'Ref No', 'Arrears', 'HOPE Phone No'],
-    rows, buckets, teamPhones, pmo, gaps,
-  };
+  const { rows, buckets, teamIx, teamNames, staff, pmo, summary, gaps } = await smsBuild_(db, user, { audience }, nowMs);
+  return { audience, count: rows.length, headers: SMS_HEADERS.slice(), rows, buckets, teamIx, teamNames, staff, pmo, summary, gaps };
 }
 
 /** THE SAME GAPS, ON THEIR OWN. "the sms file should promt to input no of a user role and name
     if not present so that to save it and make sure all clients go with numbers" -- the fallback
-    in smsExport (a role with no number recorded falls to PMO_RECOVERY_NO) keeps the column from
-    ever being BLANK, but a sheet where half the "HOPE Phone" column is really just the same PMO
+    in smsExport (a desk with no number recorded falls to PMO_RECOVERY_NO) keeps the column from
+    ever being BLANK, but a sheet where half the "Staff no" column is really just the same PMO
     number standing in for a missing credit analyst is not what was asked for. Kept as its own
-    dispatched function for anything that wants the gap list without the six-column export
+    dispatched function for anything that wants the gap list without the sheet
     riding along -- the Upload page itself no longer calls this before a download; it reads
     .gaps off smsExport's own response instead, for the reason smsBuild_ explains above. */
 async function smsGaps(db, user, { audience = 'defaulters' } = {}, nowMs) {

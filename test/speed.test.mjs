@@ -627,7 +627,12 @@ const BUDGETS = [
      in this file was watching, because nothing here measured the SMS export at all. Both are
      one fetch of the book now (smsBuild_ in portal-core.js); these numbers are what that
      actually costs on a 40-team, 3,500-defaulter book, with a little headroom -- if a future
-     change pushes past them, that is this guard doing its job, not a nuisance to raise blindly. */
+     change pushes past them, that is this guard doing its job, not a nuisance to raise blindly.
+     PART 197 (2 Dec 2026), NO CEILING RAISED: the sheet now names the LEGAL OFFICER for a defaulter with a demand notice, so each of
+     the three asks for the demand notices' REFs (one column of one table, the set the circled d already reads: kept for the whole
+     process, so a warm process pays nothing and a cold one this one small read beside the book's own). Measured on this fixture, cold:
+     defaulters 5 trips before and 6 now; portfolio and gaps 7 before and 8 now -- the migrated-world ceilings (6, 8, 8) are met
+     exactly and are NOT moved: one more read anywhere in the export fails here, which is the point. */
   ['SMS export (defaulters)',   'smsExport', { audience: 'defaulters' }, ADMIN, 8, 2000, 6, 2000],
   ['SMS export (portfolio)',    'smsExport', { audience: 'portfolio' }, ADMIN, 10, 15000, 8, 15000],
   ['SMS gaps (portfolio)',      'smsGaps',   { audience: 'portfolio' }, ADMIN, 10, 15000, 8, 15000],
