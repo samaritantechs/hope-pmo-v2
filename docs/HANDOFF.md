@@ -11912,3 +11912,86 @@ So a lawyer whose teams' customers are phoned by her colleagues sees their recov
 **Mistake of mine.** Part 139 chose "the lawyer credited is the one who spoke, whatever team the customer is on" as a reading, listed it under *Not done* as "two rules for two things", and did not say that a lawyer's own screens are scoped by team and therefore show a third thing. Nobody ran the screens as a lawyer and as the admin side by side. The owner met it a week later as two numbers that disagree. The lesson is in `CHAT.md` section 7.
 
 **Not done, said plainly.** Nothing was changed: no screen, no figure. The replay is a made-up book, not the live one. The two smaller things were not sized on the live book. If the owner answers (1) the change is a database function beside `legal_phone_week` under a new name, the portal's fall-back to today's reading until it is run, the lawyer's cards and list, and this replay turned into a test.
+
+## Part 192 — The Upload page adds each chosen file to a list, so several files work inside the installed app; Upload never sends a part for the whole; and a read-only list of the uploads the book holds (2 Dec)
+
+> "Am not seeing multiple files upload yet... I told you I can't remember everything I asked and I hope you always leave nothing behind brother" — the owner, 2 Dec 2026 (the order itself was 1 Dec, Part 188: "allow multiple files selection from storage")
+
+The same message carried five more orders (a Teams column on every monthly commission table; a notification opens the customer's card; Claudian-PMO knows everything, per jurisdiction; the answer to the legal question of Part 191; "Always Use sql for anything you can't directly reach"). All six are in `CHAT.md` section 2 and `docs/LEDGER.md` (A062 to A067) from this change on; this Part is the upload, and the first use of the SQL order.
+
+### 1. What the owner could not see, replayed first
+
+Both live sites were fetched. Each serves the Upload page with Part 188's code in it (`multiHint`, `isDeckType_`), under `cache-control: no-cache, must-revalidate`. So the page was live, and in a computer's browser it does what Part 188 says.
+
+**Inside the installed app it does not, and Part 188 never asked.** The portal's Upload tab opens that page inside the app (`location.href = '/upload'`), and the app's own file chooser (`MainActivity.onShowFileChooser`) opens the phone's picker with `params.createIntent()`, which does not ask the picker for several files, and reads the answer with `FileChooserParams.parseResult`, which hands back one file. So on a phone a person could tick ONE file; choosing the second part REPLACED the first; and nothing on the screen said that several were possible. "From storage", in the owner's order of 1 Dec, was the phone. Part 188 was checked in a desktop Chromium only, and its "not done" said "not seen with real loan-system files or on the live site": it never said "not tried inside the app".
+
+### 2. What it is now (the page only, `public/upload.html`: it works in app version 20, the one installed today)
+
+- For the reports that take several files (Defaulters Initial, Defaulters Current, and the day summary's three segments) **a choice ADDS to the files already chosen.** `picked_` is the page's own list; the change handler adds what was just chosen (`addPicked_`), empties the input, and hands ALL the files to `takeFiles_` (the body of the old handler: several go to their joiner, one goes the way one file always went, none empties the box).
+- The files are **listed under the box** (`paintPicked_`, built as text nodes: a file's name is whatever its maker called it): *Faili zilizochaguliwa / Files chosen: 2*, each with **Ondoa / Remove**, then **+ Ongeza faili jingine / Add another file** (it opens the same file box) and **Futa zote / Clear all**. The hint under the box says "together, or one after another (press the box again to add the next)".
+- **The same file is taken once.** A file is known by its name and size, not by its date (a phone's picker does not always hand the same date over twice for one file), and the list says "already chosen (the same name and size), not added".
+- **A refusal keeps the list** (other columns, a customer in two parts, a workbook with no clear sheet, more than ten files, a file that cannot be read): the person takes the offending file out with Remove and the rest go; Upload says the refusal again instead of "Choose a file first".
+- **Changing the report type with several files chosen starts over** and says so (each file's sheet is suggested by the report's own name, so files read for Current are not the join of Initial). One file stays chosen across a change of type, as one file always did.
+- **The day summary.** Its three segments can be added one at a time too. Its joiner (`handleSummaryFiles_`) now says nothing for a choice that is no longer the current one (a slow read of an older choice could replace the newer one: three being read, one taken out meanwhile, and what was sent was three), and **refuses one segment in two files**: the same export saved under two names would be summed twice. Chosen together in one dialog that could not happen; added one after another it can.
+- Every other report is one file, and a new choice replaces the old one, exactly as before.
+
+### 3. A hazard of Part 188, found by the new browser check and closed: Upload never sends a part for the whole
+
+On the page as it was live, pressing Upload WHILE two files were still being read sent **the first file alone as the whole deck**: the join was not ready, so the single-file path took the first file. Reproduced in a real browser on main's page (the first file's 500 customers sent of 1,000; then the joined 1,000 after a second press). A Current deck that does not name a customer retires that customer from the Follow-up list, and a day's upload replaces the one before it, so a second, whole upload repairs the day; but until then the customers of the other part read as cleared.
+
+Now, with two or more files in the list, **the only things that may go are the joined deck or the summed segments.** While they are still being read Upload says "the files are still being read: wait a moment, then press Upload again" and sends nothing; after a refusal it says the refusal. The same for the day summary, which had the same hole (one segment sent for all three).
+
+Nobody reported it.
+
+### 4. The SQL handed over: was a part ever sent alone? (`db/RUN-ME-097`, read-only)
+
+> "Always Use sql for anything you can't directly reach" — the owner, the same message (`CHAT.md` section 2, a standing order from 2 Dec)
+
+Whether a part ever went for the whole on the live book cannot be seen from a chat. So the owner was handed `db/RUN-ME-097-defaulter-uploads-and-their-sizes-read-only.sql`, pasted in full in the chat: one row for every defaulters upload the book holds since 24 Nov (the line marked CHANGE names the first day): the day, the kind, when it was uploaded (East Africa time), its rows, its customers, its teams, its size against the largest upload of its kind in those days, whether it is the newest of its day and kind, and **LOOK** where it has exactly 10,000 rows, far fewer rows than the largest of its kind, or rows that repeat a customer.
+
+**What a part alone looks like in real terms.** The live deck is about 10,450 customers and the loan system gives 10,000 rows a file, so the two parts are 10,000 rows and a few hundred. The first part alone is 96% of the deck, not half of it, and shows as an upload of EXACTLY 10,000 rows; the remainder alone shows as a few hundred. The same answer shows what the app did before this change (the second chosen file replacing the first, so that ONE of the two parts went as the whole deck) and what uploading the parts one by one did (the second replaced the first).
+
+**What each answer means.** No LOOK: no part was ever sent alone, nothing to do. A LOOK on a row that says "replaced": a part went alone and a whole upload followed it; nothing to do. A LOOK on a row that says "newest": that day's book is short. If the day is today, its files are uploaded again, all the parts in ONE upload (a newer upload replaces the older whole). For a past day the answer is pasted in the chat; by the rules that already exist, a short initial deck leaves the customers it did not name off the day's expected lists (they read as having entered default after the morning: Part 88), and a short current deck reads them as cleared for that day (Part 87) and, while it was the latest Current upload, retired them from the Follow-up list until a whole Current upload named them again.
+
+**How "newest" is judged:** by the upload's LAST row, the batch rule every screen reads by (`pickLatestBatch`, per team: the newest upload that names the team). The sweep removes replaced uploads, so an older upload still listed has not been swept yet, or names a team the newer one does not.
+
+**Cost.** It reads six columns of the deck rows of those days through the `snapshot_date` index (no name, number or amount of a customer) and writes nothing. Nothing on `/api/upload` or `/api/call`.
+
+**Checked** on a PostgreSQL made from the WHOLE of `db/schema.sql` (`tools/db-checks/deck-upload-sizes.mjs`, 15 checks): the table's types are the real ones (`upload_batch` a uuid: the first run of RUN-ME-061 failed on the live book over exactly that); the file run whole inside a READ ONLY transaction; every printed line equal to a line worked out again in JavaScript from the fixture's list of uploads (a whole deck in six slices, exactly 10,000 rows, a remainder alone and then replaced, half a deck as the newest, rows with no batch id, 37 rows repeating a customer, the first day of the window and the day before it, a time that crosses midnight in East Africa and not in UTC, an upload begun later and finished earlier than the one that stands); a second run the same; the table's rows and checksum unchanged; **18 of 18 deliberate breaks change the answer or make the file fail**. `test/deck-upload-sizes.test.mjs` (4 pins, in `npm test`): read-only; pasteable (under 10,000 characters, every line at the left edge, plain text, its END line last); the window; the uuid read as text; the newest judged by the last row; and every column the query reads is in the real table with the type the query takes it for.
+
+### 5. Cost (CLAUDE.md section 1)
+
+Nothing on `/api/upload`: the page still has ONE call of it, and the requests of "one at a time" are the requests of "together", row for row and key for key (section 9 of the browser check compares them). Nothing on `/api/call`. No read anywhere, nothing on the server at all. The page is its own no-cache page: it is fetched afresh at its next visit; `BUILD`, `CALL_BUILD` and `versionCode` are unchanged.
+
+### 6. The helper (the standing order of 1 Dec, A056)
+
+The knowledge card `admin-upload-several-files` and the ready answer `upload-several-files` now say "together, or one after another (press the file box again; the app gives one at a time)" and "Press Upload once". The old sentence "Never send the parts one by one" read as "do not add them one by one" and is gone; nothing in them depends on a Ctrl key.
+
+### 7. Checked
+
+- `test/upload-multi-deck.test.mjs`: 19 tests (6 new, 1 brought up to the change): `addPicked_` RUN (order, the same file by name and size whatever its date, a name that is an object's key, the key unambiguous); the file box's handler; Remove, Clear all, the change of type; the Upload guard, its place before anything is read or sent, and that both of its cases stop; the day summary's joiner; the list built as text, with no request, plain ASCII, and declared before the page's first `syncFields()`; the helper's words.
+- `tools/browser-checks/upload-multi-deck.mjs`: **81 points on the real page with the real spreadsheet reader in a real browser** (it was 46): one at a time gives the very requests that choosing together gives; the same file again; Remove and Clear all; Upload pressed during the read (decks and the summary); the summary's segments one at a time, one segment in two files, a slow read of an older choice; the Add another button opening the chooser; a phone's width (the picture looked at). **On the page as it is live today 36 of them are red.**
+- Deliberate breaks of the page and the helper's card on a frozen copy: 23 breaks (22 of the page, 1 of the helper's card). The unit tests caught 22 at the first run; the one they missed (*Add another file* not opening the chooser) has its pin now, so all 23 are caught. The same breaks were then run through the real browser too: at the commit 11 had been run and all 11 were caught, the eight of them that change what the page does by the real browser as well (16, 4, 3, 3, 3, 2, 2 and 2 points red); the rest of that run is recorded with the next change.
+- The helper's tests and the whole suite: green: 3,074 tests, all pass (78 seconds; it was 3,064).
+
+### 8. Mistakes of mine
+
+1. **Part 188 was built for a file dialog and never asked what the app's own chooser hands over.** The owner's words said "from storage". A page feature that leans on what a browser's own dialog does (several files, a download, a camera, a new window) is read against the Android shell (`MainActivity`) before it is called done: "checked in a real browser" is not "works in the app". The lesson is in `CHAT.md` section 7.
+2. **Part 188's check never pressed Upload during the read**, so the first file going alone for the whole deck was live for a day.
+3. The `\u` escapes I typed inside a raw string of a command were turned into the characters before the script ran (the seventh time). The script stopped on its own assertion before it wrote anything; such escapes are written as placeholders and converted in the script now.
+4. The list was first declared below the page's first `syncFields()` call, which runs while the page loads: the page would have thrown at load. Found by reading the change before the first run; a test pins the order.
+5. A file's key first included its date. The browser check's "same file" has a new date each time (and so does a phone's picker, sometimes), so the same part was added twice: the deck's joiner refused it by its REF#, but the day summary has no REF# to refuse by. Hence name and size, and the summary's own refusal of a segment in two files.
+6. My first test of the key showed that a name with a bar in it could be taken for another name and size: the size stands first in the key now.
+7. A comment after a one-line function broke the test's own extractor (it expects the line to end with the brace): moved above.
+8. I wrote "half the deck" for the hazard until I put the live size beside it: the deck is about 10,450 customers and the first file holds 10,000 of them. The SQL's first flag (exactly 10,000 rows) comes from the real size; a "less than half" test alone would have passed a first part sent alone.
+9. In the SQL's check: a pattern of mine expected a blank after the row with no batch id (the line ends there), and my first fixture could not tell "the newest by its last row" from "the newest by its first row" (one of the 18 breaks passed): the fixture now holds an upload begun later and finished earlier than the one that stands.
+
+### 9. Not done, said plainly
+
+- **The app's own chooser still hands over one file at a time.** In the app the parts are added one after another; several in one go works in a computer's browser. Making the app's picker take several is a change to `MainActivity` (ask the picker for several, read every file of its answer) and so a new app version for every handset: it goes with the next app version, and the owner is told before that is merged.
+- **Not seen inside the installed app or on a real phone from here.** The app's chooser was read in `MainActivity`, not run; the first real upload from the phone is the test.
+- **RUN-ME-097 is not run** (the owner's; pasted in the chat), so whether a part ever went alone on the live book is not known yet. The sweep removes replaced uploads, so a part that went alone and was replaced since may no longer be listed (it changed nothing that still stands).
+- A file is known by its name and size: two different parts of the same name and the same size in bytes would be taken for one (rename one of them).
+- The day summary's refusal needs the segment's name from the file's own Filters sheet; two files that name no segment cannot be judged.
+- The list is the page's own and is gone when the page is reloaded.
+- Not read by a second reader.
