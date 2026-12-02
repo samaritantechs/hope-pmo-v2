@@ -2998,6 +2998,20 @@
    "nikipakia faili la pili linafuta la kwanza la initial",
    "upload says the same customer is in more than one file"
   ],
+  "admin-upload-sms-sheet": [
+   "faili la sms lina nini ndani yake",
+   "what columns are in the sms file",
+   "how is the staff chosen in the bulk sms export",
+   "namba ya afisa gani inawekwa kwenye faili la sms",
+   "why does the sms sheet show the legal officer for some customers",
+   "nipakue wapi excel ya sms za wateja",
+   "does the download sms file button include the expected customers of the whole week",
+   "which officer's number is put beside a defaulter at ds 1-6 in the customer sms list",
+   "the sms file asked me to type a number before downloading, why",
+   "kwa nini faili ya sms inaniomba namba ya afisa kwanza",
+   "where do i get the sheet of customers' numbers for the message service we use",
+   "napata wapi orodha ya namba za wateja ya kutumia kutuma meseji kwa wateja wote"
+  ],
   "admin-audit-log": [
    "nawezaje kuona nani amefuta au kubadilisha kitu kwenye portal",
    "kumbukumbu za mabadiliko ziko wapi kwenye portal",

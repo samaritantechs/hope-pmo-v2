@@ -297,6 +297,25 @@ lists, the bell and the annual deck do not ask for the cells (`adjReceived_(...,
 ### extraCase · extraSave · extraFileAdd · extraFile · extraFileRemove — the Extra followup checklist, for everybody (handbook Part 177)
 The staff's side of the same checklist: **not behind a tab** (like `comments` and `addComment`: whoever opens a defaulter card for a customer of their teams, the scope applied at the database); `extraSave`, `extraFileAdd` and `extraFileRemove` write (audited, refused to a view-only code). They run the audit's own cores (`writeoffCase`, `writeoffSave`, ...) and answer **in the staff's shape only** (`staffOf_`). **`extraCase`** (`ref`) and **`extraSave`** (`ref, reasons[], comment`) answer `{ on, note, ref, today, date, candidate, onFile, case, locked, lockedNote, reasons[{ n, sw, en }], limits { files, bytes, comment }, canEdit, files[{ id, name, mime, bytes, uploaded_by, uploaded_at }], row { ref, team, full_name, chronic_date, months, arrears, reasons[], comment, marked_by, marked_at, updated_by, updated_at } }`: **no** `rule`, `cutoff`, `canConfirm`, `leftOut`, and no `direct`, `ticks`, `confirmed*`, `paidSince` or `leftFile` on the row (a test holds the exact keys in every state). `locked` is true for a case the admin has confirmed (`canEdit` is then false and `lockedNote` says to keep following the customer up); `candidate` is true for an old customer (more than eighteen months past chronic) on the latest current deck of the person's teams; `on: false` (the table is not there) carries `note` in words that name no file. **`extraFileAdd`** answers `{ ref, files[] }`, **`extraFile`** (`id`) `{ id, ref, name, mime, bytes, data }`, **`extraFileRemove`** (`id`) `{ ref, removed, files[] }`. **Every refusal is in the staff's words** (`NOTE_STAFF`, `LOCKED_STAFF`, `NOT_LISTED_STAFF`, `STAFF_FAIL`, and the neutral messages of the inputs); an unexpected failure is told as `STAFF_FAIL` and the original goes to the server's log.
 
+### smsExport · smsGaps — the sheet sent to customers by SMS (handbook Part 197)
+Asked by the Upload page's *Download SMS file* button (`{ audience: 'defaulters' | 'portfolio' }`; any signed-in person, scoped to their teams at the database and again in the answer). **One read of the book for the download and none for a number typed into the gap form**: the answer carries what the page needs to refill the three staff columns itself.
+
+```
+smsExport: audience, count,
+           headers ['Contact No','Contact Person','Arreas','Balance','Role','Staff','Staff no'],
+           rows[[contact (text, as the deck stores it), full_name, arrears rounded UP to 500 (number), balance rounded UP to 500 (number),
+                 Role ('Legal'|'Credit'|'Recovery'|'Collection'|'Early Collection'), Staff (the officer's first name), Staff no (text)]],
+           buckets[] (one per row: the index of the row's chain in SMS_BUCKET_CHAINS), teamIx[] (one per row: an index into teamNames),
+           teamNames[], staff{ TEAM: { legal, legal_no, credit, credit_no, recovery, recovery_no, collection, collection_no, expected, expected_no } } (only what is on file, only the teams a row is on),
+           pmo (PMO_RECOVERY_NO, the last resort),
+           summary{ defaulters, noticed, noticedEarly (a notice AND D.S 1-6: given the legal officer), legalFellBack, dsUnread,
+                    expectedToday, expectedWeek, noticesOk (false: the demand notices could not be read, so nobody was given the legal officer),
+                    days[{date, today, uploaded, rows}] (portfolio only: Monday to Friday of this week, which sheets are in the file) },
+           gaps{ pmoNeeded, pmoNo, teamGaps[{team, role, roleLabel, nameField, phoneField, name}], count }
+smsGaps:   audience, pmoNeeded, pmoNo, teamGaps[...], count      (the same gaps on their own; the page does not ask it)
+```
+**The six chains** (`SMS_BUCKET_CHAINS`; the first desk with a NUMBER on the team answers, else `pmo`): 0 a defaulter with a demand notice at D.S 1-6 `legal, credit` · 1 a defaulter with a notice, the rest `legal, recovery, collection` · 2 a defaulter at D.S 1-6 `credit` · 3 every other defaulter `recovery, collection` · 4 not a defaulter, on today's expected sheet `collection` · 5 on another day's sheet of this week `expected`. "Has a notice" is the circled d's own set; "D.S 1-6" is the paid part of the deck's D.S under six ("3-6" and "3/6" alike), else the paid count worked out from the schedule.
+
 <details><summary>Appendix — generated key list for the working screens</summary>
 
 ```

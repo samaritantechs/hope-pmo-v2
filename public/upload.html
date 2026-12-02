@@ -32,6 +32,9 @@
   .msg.bad{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.3);color:var(--bad)}
   .msg.warn{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.35);color:#b45309}
   .hint{color:var(--mut);font-size:12px;margin-top:-8px;margin-bottom:14px}
+  /* A hint is tucked 8px up under the BOX above it (an input carries a bottom margin). Under a BUTTON, which carries none, that put the hint's first line
+     behind the button's lower edge (seen in the SMS box's picture at a phone's width, 2 Dec 2026): after a button a hint stands clear. */
+  button + .hint{margin-top:6px}
   .file-drop{border:1.5px dashed var(--line);border-radius:8px;padding:20px;text-align:center;cursor:pointer;margin-bottom:6px;font-size:13.5px;color:var(--mut)}
   .file-drop.has{border-color:var(--ok);color:var(--ok)}
   .ok-line{color:var(--ok);font-weight:700;font-size:13px;margin-bottom:8px}
@@ -291,9 +294,15 @@
       <option value="portfolio">Full active portfolio (Defaulters + Expected) / Wadaiwa na Wanaotarajiwa</option>
     </select>
     <button type="button" id="smsExportBtn" style="margin-top:8px">Pakua faili la SMS / Download SMS file</button>
-    <div class="hint">Contact No, Contact Person, Team, Ref No, Arrears, HOPE Phone No -- the
-      HOPE Phone is picked automatically (credit analyst, PMO recovery, early collection or
-      collection officer) from Count 1-6. Paste straight into the SMS gateway's own sheet.</div>
+    <div class="hint">Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no. Afisa huchaguliwa kwa kila mteja:
+      wa sheria kwa mdaiwa mwenye notisi ya madai, wa credit kwa mdaiwa wa D.S 1-6, wa recovery kwa wadaiwa wengine, wa collection
+      kwa wanaotarajiwa leo na wa early collection kwa siku nyingine za wiki. / The staff is picked for each customer: the legal
+      officer for a defaulter with a demand notice, the credit analyst for a defaulter at D.S 1-6 (not yet paid the 6th
+      installment), the recovery officer for every other defaulter, the collection officer for today's expected and the early
+      collection officer for the rest of the week's. Paste straight into the SMS gateway's own sheet.</div>
+    <!-- WHAT THE FILE JUST SAVED HOLDS: how many customers went to each desk, which days' expected sheets are in it, and anything
+         that could not be done (handbook Part 197). Filled after every download; hidden until then. -->
+    <div id="smsDoneBox" class="hide" style="margin-top:10px"></div>
 
     <!-- MISSING NUMBERS, ASKED FOR BEFORE THE DOWNLOAD, NOT AFTER --
          "the sms file should promt to input no of a user role and name if not present so that
@@ -630,10 +639,10 @@ paintWd_();
 function esc(x){ return String(x==null?'':x).replace(/[&<>"]/g, function(c){
   return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
 
-/* THE PHONE COLUMNS STAY TEXT. Same SpreadsheetML trick as the leaders' "namba" download --
-   a CSV opened in Excel eats the leading zero off every phone number, and this file is nothing
-   BUT phone numbers. x:str on every cell keeps Contact No, Team and HOPE Phone No exactly as
-   the server sent them; x:num on Ref No and Arrears so a total or a sort still behaves. */
+/* THE SMS FILE IS A REAL .xlsx, written by saveSmsFile_ below with the page's own spreadsheet library: the seven columns
+   of the owner's own sheet (Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no), the two phone numbers as
+   TEXT exactly as the server sent them (a phone number is never arithmetic, and a leading zero must survive), Arreas and
+   Balance as numbers so that a total or a sort still behaves (handbook Part 197). */
 function portalCall_(code, fn, args){
   return fetch(api() + '/api/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code: code, fn: fn, args: args || {}, via: hopeVia_() }) })
@@ -663,9 +672,9 @@ function fetchSmsExport_(code, audience){
    xmlns:x="urn:schemas-microsoft-com:office:excel" has no way to say, because it is not
    actually a workbook and never had a sheet name to set. SheetJS is already loaded on this page
    for reading uploads; it writes a real .xlsx here too, with a worksheet literally named Sheet1.
-   Phone numbers and Ref No stay whatever type the server sent (string, so a leading zero on a
-   Contact No or an alphanumeric docket-style Ref No survives); Arrears is already a JS number
-   (roundUp500's own return type), so it lands in the sheet as one too. */
+   The two phone numbers stay whatever type the server sent (a string, so a leading zero on a
+   Contact No survives); Arreas and Balance are already JS numbers (roundUp500's own return
+   type), so they land in the sheet as numbers too. */
 /* SAVING FROM INSIDE THE APP, NOT ONLY FROM A BROWSER. "it wants me to export via browser and
    am using app" -- the APK's WebView refuses blob: downloads on purpose (they used to close
    the app -- see MainActivity's own note), so every download on this page ended at the "open
@@ -756,7 +765,7 @@ function renderSmsGaps_(code, audience, exported, btn){
       sub: 'no ' + g.roleLabel.toLowerCase() + ' number on file for this team', team: g.team,
       role: g.role, nameField: g.nameField, phoneField: g.phoneField, name: g.name });
   });
-  if (!rows.length) { box.className = 'hide'; box.innerHTML = ''; saveSmsFile_(exported); return; }
+  if (!rows.length) { box.className = 'hide'; box.innerHTML = ''; smsFinish_(exported); return; }
 
   box.className = '';
   box.innerHTML = '<div class="msg warn" style="margin:0 0 10px">' + rows.length
@@ -786,7 +795,7 @@ function renderSmsGaps_(code, audience, exported, btn){
 
   $('smsGapsSkip').onclick = function(){
     box.className = 'hide'; box.innerHTML = '';
-    saveSmsFile_(exported);   // the data already in hand -- no second fetch of the same book
+    smsFinish_(exported);     // the data already in hand -- no second fetch of the same book
   };
 
   $('smsGapsSave').onclick = function(){
@@ -813,43 +822,117 @@ function renderSmsGaps_(code, audience, exported, btn){
     // NOT A RE-FETCH OF THE BOOK. That was the second "error 504" -- "Save & download" pressed
     // the same expensive button twice in a row, in a fresh request with its own fresh 60s clock,
     // so the fix for the first 504 did nothing for this one. Saving a number changes a handful
-    // of rows on `teams`, not one row of the defaulter book -- so once the saves land, the HOPE
-    // Phone column is recomputed right here in the browser from `exported.buckets` and
-    // `exported.teamPhones` (patched with what was just typed in), over rows already sitting in
-    // memory. No second request, so nothing left to time out.
+    // of rows on `teams`, not one row of the defaulter book -- so once the saves land, the Role,
+    // Staff and Staff no columns are refilled right here in the browser from `exported.buckets`,
+    // `exported.teamIx` and `exported.staff` (patched with what was just typed in), over rows
+    // already sitting in memory. No second request, so nothing left to time out.
     Promise.all(jobs)
       .then(function(){
         box.className = 'hide'; box.innerHTML = '';
-        saveSmsFile_(patchSmsPhones_(exported, byTeam, pmoVal));
+        smsFinish_(patchSmsStaff_(exported, byTeam, pmoVal));
       })
       .catch(function(e){ alert(String((e && e.message) || e)); })
       .then(function(){ saveBtn.disabled = false; btn.disabled = false; });
   };
 }
 
-/* THE SAME CHAINS THE SERVER RESOLVES WITH, small and stable enough to keep a second copy of --
-   see SMS_BUCKET_CHAINS in portal-core.js, which is where these four actually come from. */
-var SMS_BUCKET_CHAINS_ = [['credit'], ['recovery', 'collection'], ['expected'], ['collection']];
-var SMS_PHONE_FIELD_OF_ = { credit: 'credit_no', recovery: 'recovery_no', expected: 'expected_no', collection: 'collection_no' };
-function patchSmsPhones_(exported, byTeam, pmoVal){
-  var teamPhones = exported.teamPhones || {};
+/* THE SAME CHAINS, ROLE WORDS AND STAFF RULE THE SERVER RESOLVES WITH (SMS_BUCKET_CHAINS, SMS_ROLE_WORD, smsFirstName, smsStaffFor
+   and pnorm in api/_lib/): small and stable enough to keep a second copy of, and HELD EQUAL to the server's by
+   test/sms-sheet.test.mjs, which runs these functions out of this page against the server's on thousands of made-up teams.
+   They exist here for one thing: a number typed into the gap form goes into the sheet with no second read of the book. */
+var SMS_BUCKET_CHAINS_ = [['legal', 'credit'], ['legal', 'recovery', 'collection'], ['credit'], ['recovery', 'collection'], ['collection'], ['expected']];
+var SMS_ROLE_WORD_ = { legal: 'Legal', credit: 'Credit', recovery: 'Recovery', collection: 'Collection', expected: 'Early Collection' };
+function smsFirstName_(v){
+  var w = String(v == null ? '' : v).trim().split(/\s+/)[0] || '';
+  return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '';
+}
+function smsStaffFor_(bucket, staff, pmo){
+  var chain = SMS_BUCKET_CHAINS_[bucket] || [], st = staff || {};
+  for (var c = 0; c < chain.length; c++){
+    var no = st[chain[c] + '_no'];
+    if (no) return { role: SMS_ROLE_WORD_[chain[c]], name: smsFirstName_(st[chain[c]]), no: String(no), via: chain[c] };
+  }
+  var first = chain[0], p = String(pmo || '');
+  return { role: SMS_ROLE_WORD_[first] || '', name: smsFirstName_(st[first]), no: p, via: p ? 'pmo' : 'none' };
+}
+/* A staff number as Teams & Staff stores it (saveTeam puts every number through pnorm: the 255 and the leading zero off, nine
+   digits left), so the file saved right after a number is typed carries what every later download will carry. */
+function smsPnorm_(v){
+  var d = String(v == null ? '' : v).replace(/\D/g, '');
+  if (d.indexOf('255') === 0) d = d.slice(3);
+  d = d.replace(/^0+/, '');
+  return d.slice(-9);
+}
+/* What was typed into the gap form, put into the teams' slots, and the three staff columns of EVERY row filled again from them. */
+function patchSmsStaff_(exported, byTeam, pmoVal){
+  var staff = exported.staff || (exported.staff = {});
   Object.keys(byTeam).forEach(function(team){
-    var slot = teamPhones[team] || (teamPhones[team] = {});
+    var slot = staff[team] || (staff[team] = {});
     var patch = byTeam[team];
-    Object.keys(patch).forEach(function(k){ if (k !== 'team' && k.slice(-3) === '_no') slot[k] = patch[k]; });
+    Object.keys(patch).forEach(function(k){
+      if (k === 'team') return;
+      var v = k.slice(-3) === '_no' ? smsPnorm_(patch[k]) : String(patch[k] == null ? '' : patch[k]).trim();
+      if (v) slot[k] = v;
+    });
   });
-  var pmo = pmoVal || exported.pmo || '';
+  if (pmoVal) exported.pmo = pmoVal;
+  var names = exported.teamNames || [], ix = exported.teamIx || [], buckets = exported.buckets || [];
   (exported.rows || []).forEach(function(r, i){
-    var chain = SMS_BUCKET_CHAINS_[(exported.buckets || [])[i]] || [];
-    var tp = teamPhones[r[2]] || {};
-    var phone = '';
-    for (var c = 0; c < chain.length; c++){
-      var v = tp[SMS_PHONE_FIELD_OF_[chain[c]]];
-      if (v) { phone = v; break; }
-    }
-    r[5] = phone || pmo || '';
+    var st = smsStaffFor_(buckets[i], staff[names[ix[i]]], exported.pmo);
+    r[4] = st.role; r[5] = st.name; r[6] = st.no;
   });
   return exported;
+}
+
+/* THE END OF EVERY DOWNLOAD: ask first when the demand notices could not be read (the file would give nobody the legal officer),
+   save the workbook, then SAY what it holds -- how many customers went to each desk, how many carry the PMO's number or none, how
+   many the notice-before-D.S choice decided, and which days' expected sheets are in the file. Counted from the rows as they are
+   saved (so it is right after a gap was filled too: the first form took "fell back from the lawyer" from the server's answer, made
+   BEFORE the number was typed, and said two had fallen back when none had; the real-browser check found it); what only the server
+   knows (who has a notice, which sheets are in) comes in `summary`. */
+var SMS_DAY_ = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+function smsSummaryLines_(d){
+  var sm = d.summary || {}, rows = d.rows || [], names = d.teamNames || [], ix = d.teamIx || [], buckets = d.buckets || [], staff = d.staff || {};
+  var by = {}, pmoRows = 0, noneRows = 0, noContact = 0, fellBack = 0;
+  rows.forEach(function(r, i){
+    by[r[4]] = (by[r[4]] || 0) + 1;
+    var via = smsStaffFor_(buckets[i], staff[names[ix[i]]], d.pmo).via;
+    if (via === 'pmo') pmoRows++; else if (via === 'none') noneRows++;
+    if (buckets[i] <= 1 && via !== 'legal') fellBack++;        // a noticed customer who did not get the lawyer: counted from the rows as they are saved, so a number just typed is counted in
+    if (!String(r[0] == null ? '' : r[0]).trim()) noContact++;
+  });
+  var n = function(x){ return (Number(x) || 0).toLocaleString('en-US'); };
+  var lines = [];
+  lines.push('Faili limehifadhiwa: wateja ' + n(rows.length) + ' / File saved: ' + n(rows.length) + ' customers. '
+    + ['Legal', 'Credit', 'Recovery', 'Collection', 'Early Collection'].map(function(k){ return k + ' ' + n(by[k]); }).join(' \u00B7 ') + '.');
+  if (sm.noticesOk === false) lines.push('\u26A0 Notisi za madai hazikusomeka: hakuna aliyepewa afisa wa sheria. Pakua tena baada ya dakika moja. / The demand notices could NOT be read: nobody was given the legal officer. Download again in a minute.');
+  if (sm.noticedEarly) lines.push(n(sm.noticedEarly) + ' wana notisi ya madai NA wako D.S 1-6: wamepewa afisa wa sheria. / ' + n(sm.noticedEarly) + ' have a demand notice AND are at D.S 1-6: they were given the legal officer (say so if they should go to the credit analyst).');
+  if (fellBack) lines.push('\u26A0 ' + n(fellBack) + ' wenye notisi wako kwenye timu isiyo na namba ya afisa wa sheria: wamepewa afisa ambaye wangepewa bila notisi. / ' + n(fellBack) + ' with a demand notice are on a team with no legal officer\'s number: they were given the desk they would have had without the notice.');
+  if (pmoRows) lines.push('\u26A0 ' + n(pmoRows) + ' wana namba ya PMO (timu haina namba ya afisa wao). / ' + n(pmoRows) + ' carry the PMO number (their team holds no number for their officer).');
+  if (noneRows) lines.push('\u26A0 ' + n(noneRows) + ' HAWANA namba ya afisa. / ' + n(noneRows) + ' have NO staff number at all.');
+  if (noContact) lines.push('\u26A0 ' + n(noContact) + ' hawana namba ya mteja (Contact No tupu). / ' + n(noContact) + ' have no Contact No.');
+  if (sm.dsUnread) lines.push(n(sm.dsUnread) + ' hawana D.S inayosomeka: idadi ya marejesho imetokana na walicholipa. / ' + n(sm.dsUnread) + ' have no readable D.S: their paid count was worked out from what they have paid.');
+  var days = sm.days || [];
+  if (days.length){
+    var label = function(x){ return SMS_DAY_[new Date(x.date + 'T12:00:00Z').getUTCDay()] + (x.today ? ' (leo / today)' : ''); };
+    var inF = days.filter(function(x){ return x.uploaded; }), out = days.filter(function(x){ return !x.uploaded; });
+    lines.push('Expected za wiki hii zilizomo / This week\'s expected sheets in the file: '
+      + (inF.length ? inF.map(function(x){ return label(x) + ' ' + n(x.rows); }).join(', ') : 'hakuna / none')
+      + (out.length ? '. \u26A0 Bado hazijapakiwa / Not uploaded yet: ' + out.map(label).join(', ') + ' (wateja wa siku hizo hawamo / those days\' customers are not in the file)' : '') + '.');
+  }
+  return lines;
+}
+function smsFinish_(d){
+  var sm = d.summary || {};
+  if (sm.noticesOk === false && !confirm('Notisi za madai hazikusomeka sasa hivi, kwa hiyo faili halitampa yeyote afisa wa sheria. Pakua hivyo hivyo?\n\n'
+      + 'The demand notices could not be read just now, so this file would give nobody the legal officer. Download it anyway?')) return;
+  saveSmsFile_(d);
+  var box = $('smsDoneBox');
+  if (!box) return;
+  box.className = '';
+  box.innerHTML = smsSummaryLines_(d).map(function(l, i){
+    return '<div class="' + (l.charAt(0) === '\u26A0' ? 'msg warn' : 'hint') + '" style="margin:' + (i ? '6px' : '0') + ' 0 0">' + esc(l) + '</div>';
+  }).join('');
 }
 
 /* THE GOOGLE CONTACTS FILE. A plain CSV, deliberately NOT the SheetJS workbook the SMS export
@@ -936,9 +1019,10 @@ $('smsExportBtn').onclick = function(){
   var audience = $('smsAudience').value;
   var btn = $('smsExportBtn'); btn.disabled = true;
   $('smsGapsBox').className = 'hide'; $('smsGapsBox').innerHTML = '';
+  $('smsDoneBox').className = 'hide'; $('smsDoneBox').innerHTML = '';
   fetchSmsExport_(code, audience).then(function(d){
     var gaps = d.gaps || {};
-    if (!gaps.count) { saveSmsFile_(d); btn.disabled = false; return; }
+    if (!gaps.count) { smsFinish_(d); btn.disabled = false; return; }
     renderSmsGaps_(code, audience, d, btn);
     btn.disabled = false;
   }).catch(function(e){ btn.disabled = false; alert(String((e && e.message) || e)); });

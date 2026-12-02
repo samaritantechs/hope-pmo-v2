@@ -12262,3 +12262,111 @@ A key is a trigger (section 7 of CHAT.md): a card is sent when its keys weigh at
 - 31 of the 207 blind questions are still missed: about a third are questions an older card also answers and takes the places, the rest use words that are too common to be a trigger.
 - **Not read by a second reader** (section 7: one reader at a time, only when nothing is owed to the owner).
 - No ready answer was written for the new topics (they serve the AI-off path): the owner's word on which questions are asked most, or the Hope Ai tab, says which.
+
+## Part 197 — The SMS file is the sheet the owner sends to customers: seven columns, and the staff chosen for each customer by four rules (2 Dec)
+
+> "The excel I send to customers is always like
+> Contact No · Contact Person · Arreas · Balance · Role · Staff · Staff no
+> (one row of that sheet followed: a customer's number and name, 281,000, 281,000, Credit, the officer's first name and the officer's number; left out here, because this repository is public and they are real people)
+> Where at staff column
+> • Put credit officer if the customer is a defaulter DS 1-6 [Not yet paid the 6th installment]
+> • Put legal officer number for those with demand notice.
+> • The rest of defaulters (def, expired and chronic) to recovery officer
+> • The remaining expected today and the other days of the week who are not defalters (those in today put collection officer and the rest of the week put earl;y collection officer)
+> So update (Pakua faili la sms full active portifolio) at uploads page to always give such / that excel sheet please." — the owner, 2 Dec 2026, afternoon (ledger A068; the columns were tab-separated in the message and are shown here with dots; "earl;y" is as typed)
+
+### 1. What it was
+
+The Upload page's *Pakua faili la SMS / Download SMS file* (built in August, #245 to #251, speed guard #255) saved six columns: Contact No, Contact Person, Team, Ref No, Arrears, HOPE Phone No. The owner then re-made the sheet by hand for the SMS gateway: it has no team and no REF, it has the balance, and it names the officer the customer is to ring, with the officer's role, first name and number. The file's routing was by the paid count alone: a defaulter who had paid fewer than six installments got the credit analyst's number, every other defaulter the recovery officer's (else the collection officer's); an expected customer the early collection officer's when under six and the collection officer's otherwise. It knew nothing of demand notices or of which day a customer is expected.
+
+**And a fault that was there since August, found while reading it:** the paid count was read by `paidCount`, which reads D.S only when it is written with a slash ("3/6"). The loan system writes it with a dash ("7-12": the real deck of 16 Nov, Part 90). For a dash the function falls back to arithmetic over the schedule columns (`initial_inst`, `other_inst`, `t_payment`), and the export did not select those columns: so the fallback read nothing, every defaulter counted as "paid 0", and **on a deck written with dashes every defaulter was given the credit analyst's number, whatever they had paid.** The live book could not be seen from here; the 16 Nov file says it is written with dashes.
+
+### 2. What it is
+
+**Seven columns, in the owner's words and order** (`SMS_HEADERS`, `api/_lib/portal-core.js`): Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no. A real `.xlsx` whose one worksheet is named `Sheet1`, as the gateway's importer needs (#251, unchanged); the two phone numbers are text cells, Arreas and Balance are numbers rounded UP to the next 500 (the owner's order of August, "all amounts sent in the messages must be capped 500": the same `roundUp500` a demand notice uses); Role is one of Legal, Credit, Recovery, Collection, Early Collection; Staff is the officer's first name; Staff no is the officer's number as Teams & Staff holds it.
+
+**Who the staff is: the owner's four lines, asked in this order** (`smsBucketFor`, `SMS_BUCKET_CHAINS`):
+
+| The customer | The desk | If that desk has no number on the team |
+|---|---|---|
+| a defaulter whose REF has a demand notice | the team's LEGAL officer | the desk they would have had with no notice (below) |
+| a defaulter at D.S 1-6 (has not paid the 6th installment) | the team's CREDIT analyst | the PMO Recovery number |
+| every other defaulter (def, expired, chronic) | the team's RECOVERY officer | the team's collection officer, then the PMO Recovery number |
+| not a defaulter, on TODAY's expected sheet | the team's COLLECTION officer | the PMO Recovery number |
+| not a defaulter, on another day's sheet of this week | the team's EARLY COLLECTION officer | the PMO Recovery number |
+
+Each kind of customer is a chain of desks tried in order; the first desk that has a NUMBER on the customer's team answers, and `PMO_RECOVERY_NO` only when none has (the rule of #248: "not first, there is no company wide, each team must have one, if no recovery officer at all default to collection officer"). The six chains: `legal, credit` (a notice AND D.S 1-6) · `legal, recovery, collection` (a notice, the rest) · `credit` · `recovery, collection` · `collection` · `expected`.
+
+**Two audiences, one sheet** (the dropdown above the button, as before): *Defaulters only* is every customer on the current defaulters deck, once each; *Full active portfolio* is the defaulters first, then this week's expected (Monday to Friday, the sheets that have been uploaded) who are not already a defaulter, today's sheet first, a customer on two sheets taken once.
+
+**The missing numbers are still asked for BEFORE the download** (#246): the gap form now also asks for a lawyer's number (one prompt for each lawyer, typed once for all her teams). The rule of who is asked was made a little stricter: the proper officer of a chain is asked for when the team NAMES them and holds no number for them, even where a later desk of the chain would answer (a named recovery officer's customers are not quietly given to the collection officer); a desk nobody holds is asked for only when nothing else in the chain answers. A number typed there is saved to Teams & Staff (`saveTeam`) and goes into the file in the browser, with no second read of the book (#249): the page keeps a copy of the chains and of the staff rule (`SMS_BUCKET_CHAINS_`, `smsStaffFor_`, `smsPnorm_` in `public/upload.html`), held equal to the server's by a test over thousands of made-up teams.
+
+**After every download the page says what the file holds** (`smsFinish_`, `smsSummaryLines_`, the box `#smsDoneBox`), in Swahili and English: how many customers went to each desk; how many have a notice AND are at D.S 1-6 (the one choice of mine, below); how many noticed customers are on a team with no lawyer's number and took the desk they would have had; how many carry the PMO number or no number; how many have no Contact No; how many had no readable D.S; and, for the full portfolio, **which days' expected sheets are in the file and which are not uploaded yet** (those days' customers are not in it). **When the demand notices could not be read the page ASKS before saving** (the file would give nobody the lawyer), and says so in the box if the answer is Yes.
+
+**Claudian-PMO is taught in the same commit** (the standing order of 1 Dec, A056): the knowledge card `admin-upload-sms-sheet` (the 103rd; sent only to a person who holds the Upload screen; never to a phone), with the seven headers exactly as the sheet writes them (a test compares them with `SMS_HEADERS`).
+
+### 3. One definition of each thing, none of them new
+
+- **"Has a demand notice"** is the set the circled d is drawn from (`noticeRefsAsk`, `api/_lib/notice-marks.js`, Part 173): any notice of that REF, any date, cleared or not. One column of one table, read once for the whole process and kept five minutes.
+- **"D.S 1-6"** is the paid part of the deck's D.S under six (`CREDIT_HALF`), read by the phone's own reader `dsParts`, which reads "3-6" AND "3/6"; a row with no readable D.S falls back to `paidCount` (what was paid against the schedule), and the export now selects the three schedule columns so that the fallback can read.
+- **The lawyer of a team** is the access code whose role is legal and whose teams hold it (`portfolioByTeam_`, as Teams & Staff shows it), else the name typed in the team's legal cell. **The other four** are the team's row as every board reads it (`readTeamsAll`: the access codes laid over the sheet). A cell that holds a dash, N/A or "NO MANAGER" names nobody (`leaderCell`). **The numbers** are the team's own cells (`legal_no`, `credit_no`, `recovery_no`, `collection_no`, `expected_no`: `TEAM_PHONE_OF`).
+- **A day's expected sheet** is the newest upload of that day's "Expected Today" sheet (`pickLatestBatchRows`), the read the first export made.
+
+### 4. What the owner will see
+
+- The same button. Under it the words now name the seven columns and the four rules.
+- **The first download will probably ask for numbers it never asked for before**: each lawyer's number (once for each lawyer), and the number of any named officer whose cell is empty. *Hifadhi na upakue / Save & download* saves them to Teams & Staff; *Ruka / Skip* downloads with the fallbacks, and the box says how many customers that touched.
+- After the download, the box under the button says, with made-up numbers here, "File saved: 13,204 customers. Legal 1,180 · Credit 2,410 · Recovery 6,875 · Collection 1,020 · Early Collection 1,719." and the lines described above.
+- **Early in a week the full portfolio is short**: only the expected sheets already uploaded can be in it, and the box says which days are missing.
+
+### 5. Cost (CLAUDE.md section 1)
+
+- `/api/upload` and `/api/call`: nothing. `smsExport` is a portal function an office person presses; `portal-core.js` already imported the notice-marks module (Part 173), so nothing new is loaded on the upload's path.
+- **One more read for the download, on a cold server only: the REFs that have a demand notice** (the set the circled d reads; a warm process pays nothing). Measured on the speed fixture, cold: defaulters 5 round trips before and 6 now; full portfolio and the gaps 7 before and 8 now. **No ceiling was raised** (`test/speed.test.mjs`: the migrated-world ceilings 6, 8, 8 are met exactly, the reason written beside the rows). The download waits for that set at most eight seconds (`SMS_NOTICE_WAIT_MS`); past it the file is made without it and says so.
+- The deck read selects four more columns (`balance`, `initial_inst`, `other_inst`, `t_payment`) of the same rows; the expected read selects FEWER columns than before (seven where it read the whole Expected tab's list).
+- The answer is larger by two cells a row and by the teams' names and numbers; nothing is read a second time when a number is typed.
+- The Upload page is its own no-cache page: no `BUILD` bump; it is fetched afresh at its next opening.
+
+### 6. Readings that are mine (each is one line to change)
+
+1. **A defaulter who has a demand notice AND has not paid the 6th installment goes to the LEGAL officer** (the notice is asked first). The owner's two lines can both claim that customer; the letter in the customer's hand names the lawyer, and notices are most often served on customers who stopped paying early. The file counts them (`summary.noticedEarly`) and the page says the number after every download. The other reading is the order of two lines in `smsBucketFor`.
+2. **Both choices of the dropdown give the new sheet** (the owner named the full active portfolio; a defaulters-only file with the old six columns would be a second sheet to keep).
+3. **The headers are exactly the owner's**, "Arreas" included (the gateway's template is theirs).
+4. **Staff is the first name with a capital and small letters** (the owner's sample row has it all in small letters): one line.
+5. **Balance is rounded up to 500 like Arreas** (the order of August said all amounts sent in the messages).
+6. **"Has a demand notice" is any notice ever, cleared or not** (the circled d's definition). A customer who cleared a 2025 notice and is in default again is given the lawyer. "Only a notice still owed" is the question of Part 113 and costs a read for each noticed customer.
+7. **The week is Monday to Friday of THIS week**, and a past day's expected customers who are not defaulters are in the file with the early collection officer (they are the active portfolio; the first export had them too). On a Friday next Monday's sheet is not in the file.
+8. **The PMO Recovery number is written as Settings holds it** (it is not reshaped to nine digits; the teams' numbers are, by `saveTeam`).
+
+### 7. Checked
+
+- `test/sms-sheet.test.mjs` (new, 18 tests, through the real portal door over the fake book, and the page's own functions RUN out of `public/upload.html`): the sheet, and a row of the shape of the owner's sample (made-up people) coming out as they wrote theirs; the rounding; the four lines; D.S in both ways it is written, the fallback, and the columns it needs; the notice first, counted; who the staff is (the access code's lawyer, the team's row, a cell that names nobody, the first name); the chains and the PMO number; the gaps; a number saved through `saveTeam`; which days' sheets are in the file; the notices unreadable (the file is still made and SAYS so; a book with no notices table is not a failure); the download WAITS for a slow notices read; the team scope and its second wall (a database that leaks another team's rows); the page's copy of the rule against the server's over 6,000 made-up cases and its phone rule against `pnorm`; a number and a PMO number typed into the gap form giving the sheet the server then gives; what the page says, the question it asks, and that the box is text; the helper's card (its headers, its order of desks, who is sent it and who is not). The fifteen SMS tests of `test/portal.test.mjs` (the six-column sheet) are replaced by this file.
+- `tools/browser-checks/upload-sms-sheet.mjs` (new, **42 points in a real browser**: the real page against the real `portalApi`, the downloaded `.xlsx` opened and read): one request and one file; Sheet1; the headers letter for letter; the sample-shaped row; each of the four lines; cell types; the summary; the gap form asking for the lawyer by name before anything is saved, the typed number in the file as Teams & Staff stores it, the book read ONCE; Skip; the PMO number typed; the question when the notices cannot be read (No saves nothing); a phone's width (no sideways scroll, and the words under the button start below the button). The pictures were looked at.
+- **Deliberate breaks on a frozen copy of the repository: 64** (40 of the server, 18 of the page, 6 of the helper's card). **The first run caught 56 and missed 8, and every miss was a gap in my tests, closed:** the second wall of the team scope (the first wall hid it: the test now leaks rows through the first); today's and the week's counts swapped (the fixture had two of each); the wait for the notices set to nought (the fake database answers at once: the test now delays that one table); a loan on two teams' decks listed twice (the fixture had none); the page's phone rule without its 255 line (the last-nine rule hides it for a full number: short numbers added); a typed PMO number not put into the sheet (no test typed only that); the summary drawn as markup (its lines carry counts and fixed words today: a pin of the code, and a line with markup handed to the box); the words under the button running into it (only a measurement of the layout can see it: a browser point). **The eight run again: 8 of 8. All 64 on the final files: 64 caught, none missed (of the 18 page breaks 10 are caught by the unit tests and the real browser, 4 only by the real browser and 4 only by the unit tests).**
+- The helper's card: its own twelve questions find it 11 times for a person who holds Upload (first all 11 times) and for the admin (first 8 times); the one honest miss names neither "sms" nor the file. `tools/claudian-cards-compare.mjs` over every fixture question for six kinds of person (14,262 pairs): **no older card lost its place**; 6 pairs changed, all the same two imprest questions whose two cards changed places (a weight moved when the set grew from 102 to 103; both cards are still sent). The cards' own questions found: 941 before, 952 now.
+- `docs/REPORT-PAYLOADS.md` has the answer's shape; the language audit's two new English phrases ("Staff no", "Legal Officer") have their rows.
+- The whole suite: 3,128 tests, all pass.
+
+### 8. Mistakes of mine
+
+1. **The page said two noticed customers had "fallen back from the lawyer" after the lawyer's number had been typed**: the line was taken from the server's count, made before the typing. Found by the real-browser check, not by a unit test; the page now counts from the rows as they are saved.
+2. **Eight of 64 deliberate breaks passed my first tests** (listed above). Four of them were fixtures that could not tell the thing from its opposite (two of each, a fast fake database, no loan on two decks, full-length numbers).
+3. The escapes I typed (a warning sign and a middle dot, as backslash-u codes) were turned into the characters themselves again, in the page and in two test files (section 7 of CHAT.md); the scan of the added lines found them and a script wrote them back as escapes.
+4. The first comparison of the page's rule with the server's drew its cases from a generator whose low bits repeat: one way of finding a staff was never drawn, and the test said so ("every way of finding one was drawn" failed).
+5. The words under the button ran into the button on a phone (a rule of the page's style sheet that pulls a hint up by eight pixels, written for hints under inputs): seen in the picture, with every test green.
+6. The card's text was over its 380 characters three times, and it lost ties to the general upload card until it was placed ahead of it in the list.
+7. **The owner's sample row (a real customer's name and number, an officer's first name and number) was in my code comment, my tests and my browser check until I went to write this Part**: the repository is public and no customer or staff detail is committed (CHAT.md section 2). Nothing had been committed or pushed; every place was rewritten with made-up people and the quote of the owner's words leaves the row out.
+8. My first full run of the suite was cut off by how I launched it (a background command that ended while its child was still running); the log had no totals line, which is how it was seen.
+
+### 9. Not done, said plainly
+
+- **Not seen on the live book or with the real SMS gateway**: how many customers each desk gets, how many lawyers' numbers are missing, and whether the gateway's template reads the columns as the owner's own sheet had them. The first real download is the test.
+- **`paidCount` itself is not changed** (the Credit Analysts tab reads it with every column of the deck, so its fallback works there; it still reads D.S only with a slash, and so works out the paid count from the schedule on a deck written with dashes). Found, not changed: that tab's figures are people's performance.
+- **The first export's files since August gave every defaulter the credit analyst's number** on a deck written with dashes (section 1). Nothing can be done about messages already sent; the owner is told.
+- A notice that was cleared still sends the customer to the lawyer (reading 6).
+- Early in a week the full portfolio lacks the days whose sheets are not uploaded yet; filling them from last week's sheets of the same weekdays would be a new rule (the owner's word first).
+- The PMO number is not reshaped; a setting that holds two numbers is written as it is.
+- The gap form asks for a number, never for a lawyer's NAME where an access code already names her; a team with noticed customers that names no lawyer at all is asked for one (a name and a number) only when no other desk of its chain has a number.
+- No ready answer for the helper (the AI-off path), and the card's keys were tried on questions I wrote.
+- No `hints` tip: the words under the button say what the file is.
+- Not read by a second reader (section 7 of CHAT.md: one reader at a time, only when nothing is owed).

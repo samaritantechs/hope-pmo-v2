@@ -1,8 +1,8 @@
 {
   "made": "2026-11-25",
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
-  "counts": {"sure":2217,"k":333,"c":36,"n":111},
-  "total": 2697,
+  "counts": {"sure":2218,"k":334,"c":36,"n":111},
+  "total": 2699,
   "rows": {
     "EN-000771": {"en":"Reversible loans (request one)","sw":"Mikopo inayoweza kubatilishwa (omba mmoja)","flag":"","note":""},
     "EN-002b7e": {"en":"thursday","sw":"thursday","flag":"k","note":"a word the code compares with, not a phrase"},
@@ -1336,6 +1336,7 @@
     "EN-7ee691": {"en":"target must be expected or defaults.","sw":"lengo lazima liwe expected au defaults.","flag":"n","note":"the words expected and defaults are values the program expects: kept"},
     "EN-7f07b9": {"en":"That staff is no longer in the registry.","sw":"Mfanyakazi huyo hayupo tena kwenye rejista.","flag":"","note":""},
     "EN-7f3096": {"en":"What are the Max, Medium and Small loans?","sw":"Mikopo ya Max, Medium na Small ni kiasi gani?","flag":"","note":""},
+    "EN-7f4a85": {"en":"Staff no","sw":"Staff no","flag":"k","note":"a column header of the SMS file, written exactly as the owner's own sheet for the SMS gateway has it"},
     "EN-7f4b43": {"en":"4. Guarantor","sw":"4. Mdhamini","flag":"","note":""},
     "EN-7fb20d": {"en":"That image could not be read.","sw":"Picha hiyo haikuweza kusomwa.","flag":"","note":""},
     "EN-7fcd76": {"en":"Full name is required.","sw":"Jina kamili linahitajika.","flag":"","note":""},
@@ -1661,6 +1662,7 @@
     "EN-9d7477": {"en":"assumed day/month -- the file gave no clue either way","sw":"imedhaniwa siku/mwezi -- faili haikutoa kidokezo chochote","flag":"","note":""},
     "EN-9d910d": {"en":"portfolio only","sw":"portfolio tu","flag":"","note":""},
     "EN-9df269": {"en":"person limit","sw":"kikomo cha mtu","flag":"","note":""},
+    "EN-9df29c": {"en":"Legal Officer","sw":"Afisa wa Sheria","flag":"","note":""},
     "EN-9e10d4": {"en":"SMS","sw":"SMS","flag":"k","note":"name, unit or abbreviation: keep as it is"},
     "EN-9e1558": {"en":"Tabs — HOPE Loan","sw":"Kurasa — HOPE Loan","flag":"","note":""},
     "EN-9e6522": {"en":"Annual Rep","sw":"Ripoti ya Mwaka","flag":"","note":""},
