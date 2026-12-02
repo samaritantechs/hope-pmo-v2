@@ -92,6 +92,14 @@ header.top .who span{display:block;font-size:11px;color:var(--b300)}
 .notifItem .nwho{font-weight:700;font-size:13.5px}
 .notifItem .nwhat{font-size:12.5px;color:var(--ink);margin-top:2px}
 .notifItem .nmeta{font-size:11px;color:var(--mut);margin-top:3px}
+/* A TAP ON A NOTIFICATION OPENS THE CUSTOMER'S CARD (handbook Part 194): an item that names a customer says so with a chevron and answers a finger; one with no REF is only read.
+   The padding is the same for a new item and an old one so that the chevron stands in one place; "busy" is the moment the card is being asked for. */
+.notifItem.tap{cursor:pointer;position:relative;padding-right:32px;-webkit-tap-highlight-color:transparent}
+.notifItem.tap::after{content:"\203A";position:absolute;right:8px;top:50%;margin-top:-14px;font-size:24px;line-height:28px;color:var(--soft)}
+.notifItem.tap:active{background:var(--b50)}
+.notifItem.tap:focus-visible{outline:2px solid var(--b600);outline-offset:-2px}
+.notifItem.tap.busy{opacity:.55}
+.notifItem.tap.busy::after{content:"\2026"}
 .logoutBtn{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);
   border:1px solid rgba(255,255,255,.16);color:#fff;font-size:15px;line-height:1;
   display:flex;align-items:center;justify-content:center;padding:0}
@@ -936,7 +944,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-01-c';
+var CALL_BUILD = '2026-12-02-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2195,6 +2203,7 @@ var LAST_DRAW = null;
    was swallowed in silence, so a bell that could not reach the server ALSO spun for ever.
    Both roads led to the same stuck screen with no way to know which had happened. */
 var BELL_OPEN = false;
+var BELL_ASKING_ = {};                 // the REFs whose card is being asked for by a tap on a notification (Part 194): a second tap on the same item does nothing
 /* A PROMISE DUE TODAY IS TOLD AGAIN EVERY THREE HOURS (handbook Part 161).
      "At notification bell: Default Customers with today's date promise, no recovery and no "amepigiwa leo" must always repeat the same promise
       notification after every 3 hrs."                                                                    -- the owner, 25 Nov 2026
@@ -2257,7 +2266,11 @@ function bellDraw(){
       : !d ? '<div class="center" style="padding:30px 0"><div class="sk"></div></div>'
       : !d.items.length ? '<div class="empty"><b>Hakuna taarifa mpya.</b>Nothing new yet.</div>'
       : d.items.map(function(x){
-          return '<div class="notifItem' + (x.unseen ? ' new' : '') + '">'
+          /* AN ITEM THAT NAMES A CUSTOMER OPENS THAT CUSTOMER'S CARD WHEN IT IS TAPPED (handbook Part 194). Nothing is asked here: the list the bell already drew carries the REF of each item;
+             the card is asked for by the tap (bellCard_), and an item with no REF is only read. */
+          var oref = String(x.ref == null ? '' : x.ref).trim();
+          return '<div class="notifItem' + (x.unseen ? ' new' : '') + (oref ? ' tap' + (BELL_ASKING_[oref] ? ' busy' : '') : '') + '"'
+            + (oref ? ' data-ref="' + esc(oref) + '" role="button" tabindex="0" aria-label="Fungua kadi ya mteja / Open the customer card"' : '') + '>'
             + '<div class="nwho">' + (x.kind === 'complaint' ? '\u26A0 ' : '\uD83D\uDCAC ')
               + esc(x.who || x.ref || '') + '</div>'
             + '<div class="nwhat">' + esc(x.what) + '</div>'
@@ -2265,6 +2278,11 @@ function bellDraw(){
               + ' \u00B7 ' + esc(eatDt_(x.at)) + '</div></div>'; }).join(''))
     + (d && d.unseen ? '<button class="btn btn-pri" id="notifSeen" style="width:100%;margin-top:12px">'
         + 'Nimesoma zote / Mark all read</button>' : '');
+  /* The items that name a customer answer a tap, and Enter or Space for a keyboard or a screen reader: wired at every draw, since every draw replaces them. */
+  Array.prototype.forEach.call($('#sheetBody').querySelectorAll('.notifItem.tap'), function(el){
+    el.onclick = function(){ bellCard_(el.getAttribute('data-ref'), el); };
+    el.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bellCard_(el.getAttribute('data-ref'), el); } };
+  });
   var b = $('#notifSeen');
   if (b) b.onclick = function(){
     b.disabled = true;
@@ -2273,6 +2291,43 @@ function bellDraw(){
       bellRefresh();
     }).catch(function(e){ b.disabled = false; toast(String(e.message || e), true); });
   };
+}
+/* A TAP ON A NOTIFICATION OPENS THE CUSTOMER'S CARD (handbook Part 194).
+     "Clicking a notification should open customer card" -- the owner, 2 Dec 2026
+   The card is the one that opens from a list (openSheet). The customer's row is looked for where the phone already holds it, in this order: the Def list's own cache, the list on screen,
+   the other cached lists (an exact REF each time, never a part of one); only when none holds it the server is asked ONCE, the way the search box asks (api_callFind, the REF as the
+   search), and the row whose REF is exactly the notification's is taken. Nothing is asked when the bell opens or draws, on a list, a sync or the boot: the tap asks for what it needs.
+   A second tap on the same item while it is being asked for does nothing (it shows a busy chevron). A customer who is in none of the officer's books says so and the bell stays open. */
+function bellRowOf_(ref){
+  var want = String(ref), found = null;
+  function look(list){ for (var i = 0; !found && list && i < list.length; i++) if (String(list[i].ref) === want) found = list[i]; }
+  look(S.cache.defaulters); look(S.rows); look(S.cache.today); look(S.cache.tomorrow); look(S.cache.expdf);
+  return found ? cloneRow_(found) : null;
+}
+function bellCard_(ref, el){
+  ref = String(ref == null ? '' : ref).trim();
+  if (!ref || BELL_ASKING_[ref]) return;
+  var mine = bellRowOf_(ref);
+  if (mine) { BELL_OPEN = false; openSheet(ref, mine); return; }
+  BELL_ASKING_[ref] = true;
+  if (el) el.classList.add('busy');
+  srv('api_callFind', DEV, ref).then(function(d){
+    delete BELL_ASKING_[ref];
+    if (el) el.classList.remove('busy');
+    if (!d || d.ok === false) throw new Error(d && d.error === 'DEVICE_NOT_REGISTERED'
+      ? 'Simu hii haijasajiliwa. / This handset is not registered.'
+      : 'Imeshindikana kupakia. / Could not load.');
+    if (!BELL_OPEN) return;                     // the bell was closed while the card was being asked for: nothing to open under the officer
+    var hit = null;
+    (d.rows || []).forEach(function(x){ if (!hit && String(x.ref) === ref) hit = x; });
+    if (!hit) { toast('Mteja huyu hayupo kwenye vitabu vyako sasa. / This customer is not in your books now.', true); return; }
+    BELL_OPEN = false;
+    openSheet(ref, hit);
+  }).catch(function(e){
+    delete BELL_ASKING_[ref];
+    if (el) el.classList.remove('busy');
+    toast(String((e && e.message) || e), true);
+  });
 }
 
 function drawList(){
@@ -2521,9 +2576,11 @@ function hxAuto_(retry){
       + '<button type="button" class="btn btn-ghost hxtry" onclick="hxAuto_(true)">Jaribu tena / Try again</button>';
   });
 }
-function openSheet(ref){
-  var r = null;
-  for (var i=0;i<S.rows.length;i++){ if (String(S.rows[i].ref)===String(ref)) { r = S.rows[i]; break; } }
+function openSheet(ref, given){
+  /* `given` is a customer's row the caller already holds (a notification's tap, handbook Part 194): the sheet opens on it although the list on screen does not hold the customer.
+     Every other caller passes the REF alone and finds the row in the list on screen, as before. */
+  var r = given || null;
+  if (!r) for (var i=0;i<S.rows.length;i++){ if (String(S.rows[i].ref)===String(ref)) { r = S.rows[i]; break; } }
   if (!r) return;
   S.curRef = ref;
   var sb = $('#sheetBody');
