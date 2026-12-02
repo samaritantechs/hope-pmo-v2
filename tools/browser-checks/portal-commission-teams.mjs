@@ -15,7 +15,12 @@
      6. THE WEEK PAGE is as it was: no Teams on its recovery and early-collection boards or its list; its PMO boards keep theirs;
      7. A VIEWER WHO HOLDS ONE TEAM reads the officer's whole load;
      8. AT A PHONE'S WIDTH the page does not scroll sideways (each table scrolls in its own box);
-     9. no page error anywhere.
+     9. no page error anywhere;
+    10. THE WIDGETS' ORDER (handbook Part 198): "Rearrange the widgets Recovery, early col, col / At monthly commissions into the order early col,
+        col, rec" -- the owner, 2 Dec 2026. The month page's row of widgets reads the company's (or "my teams'") commission, then Early Collection,
+        PMO Collection, Recovery, in the page and on the screen; each unit's widget carries ITS OWN percentage and officer count (worked out here
+        from the server's answer, so a label over another unit's figures fails); the company widget's money line reads early, PMO, rec; the three
+        TABLES under them keep the week page's order; the week page's own widgets and tables are as they were; nothing more is asked of the server.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -49,12 +54,15 @@ const D = (ref, team, arrears, type) => ({ ref, full_name: 'C' + ref, contact: '
   snapshot_type: type, weekday: WD, snapshot_date: DAY, upload_batch: 'b' + type + DAY, created_at: DAY + 'T04:00:00Z' });
 const team = (name, recovery, expected) => ({ team: name, zone: 'DAR CENTER', opm: null, recovery, gmo: null, manager: null, credit: null, expected, bike: null });
 
-/* Three teams. JUMA G recovers for KONGOWE and MBAGALA and is ALSO a PMO on KONGOWE and TEMEKE (three teams in all); EARLY E collects early for KONGOWE and
-   TEMEKE; MB EARLY for MBAGALA; TEMEKE has no recovery officer; CATHERINE is a PMO on KONGOWE alone. */
+/* Five teams. JUMA G recovers for KONGOWE and MBAGALA and is ALSO a PMO on KONGOWE and TEMEKE (three teams in all); EARLY E collects early for KONGOWE and
+   TEMEKE; MB EARLY for MBAGALA; TEMEKE has no recovery officer; CATHERINE is a PMO on KONGOWE alone. KIGAMBONI and MBEZI (handbook Part 198) are there so that
+   the three units have DIFFERENT numbers of officers (early collection four, recovery three with "(unassigned)", PMO two): with two in every unit, as the
+   book first had, a widget that counted another unit's officers could not be told from a right one (a deliberate break showed it). */
 const db = fakeDb({
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'COMMISSION_RATE', value: '5' }, { key: 'CMS_MODE', value: 'status' },
     { key: 'CMS_STATUS_RATES', value: 'defaulter:10, expired:5, chronic:2' }, { key: 'CMS_PAID_TZS', value: '1000' }, { key: 'CMS_OVER_TZS', value: '1500' }],
-  teams: [team('KONGOWE', 'JUMA G', 'EARLY E'), team('MBAGALA', 'JUMA G', 'MB EARLY'), team('TEMEKE', null, 'EARLY E')],
+  teams: [team('KONGOWE', 'JUMA G', 'EARLY E'), team('MBAGALA', 'JUMA G', 'MB EARLY'), team('TEMEKE', null, 'EARLY E'),
+    team('KIGAMBONI', 'KG REC', 'KG EARLY'), team('MBEZI', 'KG REC', 'MZ EARLY')],
   access_codes: [
     { code: 'ADM1', name: 'DAUDI A', role: 'ADMIN', teams: [], tabs: [] },
     { code: 'PMO111', name: 'CATHERINE', role: 'PMO COLLECTION', teams: ['KONGOWE'], tabs: [] },
@@ -65,10 +73,12 @@ const db = fakeDb({
   repayment_snapshots: [
     E('K1', 'KONGOWE', 1000, 'PAID', 'today'), E('K2', 'KONGOWE', 1000, 'UNPAID', 'today'), E('M1', 'MBAGALA', 5000, 'PAID', 'today'), E('T1', 'TEMEKE', 2000, 'PAID', 'today'),
     E('K1', 'KONGOWE', 1000, 'PAID', 'initial'), E('K2', 'KONGOWE', 1000, 'UNPAID', 'initial'), E('M1', 'MBAGALA', 5000, 'PAID', 'initial'), E('T1', 'TEMEKE', 2000, 'PAID', 'initial'),
+    E('G1', 'KIGAMBONI', 3000, 'PAID', 'today'), E('G1', 'KIGAMBONI', 3000, 'PAID', 'initial'), E('Z1', 'MBEZI', 4000, 'PAID', 'today'), E('Z1', 'MBEZI', 4000, 'PAID', 'initial'),
   ],
   defaulter_snapshots: [
     D('K9', 'KONGOWE', 1000, 'initial'), D('K9', 'KONGOWE', 700, 'current'), D('M9', 'MBAGALA', 9000, 'initial'), D('M9', 'MBAGALA', 1000, 'current'),
     D('T9', 'TEMEKE', 4000, 'initial'), D('T9', 'TEMEKE', 1000, 'current'),
+    D('G9', 'KIGAMBONI', 2000, 'initial'), D('G9', 'KIGAMBONI', 1500, 'current'), D('Z9', 'MBEZI', 3000, 'initial'), D('Z9', 'MBEZI', 1000, 'current'),
   ],
   call_users: [], call_logs: [], followup_status: [], followup_comments: [], demand_notices: [], loans: [], received_payments: [], complaints: [],
   customer_locations: [], audit_log: [], hints: [], performance_records: [], team_holders: [], pmo_adjustments: [],
@@ -125,6 +135,24 @@ const listOf = page => page.evaluate(() => {
   });
   return { head, rows, total };
 });
+/** The widgets (the tiles of the page's one row), in the order they stand in the page, with where each stands on the screen. */
+const tilesOf = page => page.evaluate(() => {
+  const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  return Array.prototype.map.call(document.querySelectorAll('#view .kpis .kpi'), k => {
+    const b = k.getBoundingClientRect(), v = k.querySelector('.v');
+    return { label: txt(k.querySelector('.l')), value: txt(v), sub: txt(k.querySelector('.s')), tone: v ? v.className.replace(/^v\s*/, '') : '', top: Math.round(b.top), left: Math.round(b.left), w: Math.round(b.width) };
+  });
+});
+/** Do the tiles stand on the screen in the order they are listed in: left to right, and top to bottom where the row wraps? */
+const inReadingOrder = t => t.every((x, i) => i === 0 || t[i - 1].top < x.top - 4 || (Math.abs(t[i - 1].top - x.top) <= 4 && t[i - 1].left < x.left));
+/** The boards (tables) of the page, in the order they stand on the screen. */
+const boardsOnScreen = (page, ids) => page.evaluate(ids => ids.map(id => { const el = document.getElementById(id); return el ? { id: id, top: Math.round(el.getBoundingClientRect().top + window.scrollY) } : { id: id, top: null }; }), ids);
+const DASH = String.fromCharCode(0x2014), DOT = String.fromCharCode(0xB7);
+const EARLY = 'Early Collection ' + DASH + ' mwezi', PMOW = 'PMO Collection ' + DASH + ' mwezi', RECW = 'Recovery ' + DASH + ' mwezi';
+const sumOf = (rows, k) => (rows || []).reduce((s, r) => s + (Number(r[k]) || 0), 0);
+const ratioOf = (n, dn) => dn > 0 ? Math.round(n / dn * 1000) / 10 : null;
+const pcOf = p => p == null ? DASH : Math.round(p).toLocaleString('en-US') + '%';
+const moneyOf = n => Math.round(Number(n) || 0).toLocaleString('en-US');
 const section = async (title, fn) => { try { await fn(); } catch (e) { fail.push(title + ': the check could not go on here -- ' + String((e && e.message) || e).split('\n')[0].slice(0, 220)); } };
 const at = (b, name, col) => (b && b.rows[name]) ? b.rows[name][b.head.indexOf(col)] : undefined;
 let ctx, admin, rec, colb, pmo;
@@ -188,10 +216,55 @@ await section('5. sorting by Teams, and the CSV', async () => {
   check('5d. and JUMA G\'s line carries the 2', /^"?(\d+"?,"?)?JUMA G"?,"?2\b/.test(j), j.slice(0, 80));
 });
 
+/* ---------------------------------------------------------------------------------------------- 10. the widgets' order (Part 198) */
+await section('10. the widgets of the month page', async () => {
+  const asks = sent.filter(f => f === 'commission').length;
+  const t = await tilesOf(admin);
+  check('10a. the month page has one row of four widgets: the company\'s commission, then Early Collection, PMO Collection, Recovery (the owner\'s order)',
+    t.map(x => x.label).join(' | ') === ['Company total ' + DASH + ' month to date', EARLY, PMOW, RECW].join(' | '), t.map(x => x.label).join(' | '));
+  check('10b. and they stand in that order on the screen, left to right', inReadingOrder(t), JSON.stringify(t.map(x => [x.left, x.top])));
+  check('10c. opening the month page asked the server for the month ONCE: the order costs no request', asks === 1, 'commission asked ' + asks + ' time(s)');
+  // the server's own answer for the month, asked again by the page's own function, to work each widget's figures out independently of the page
+  const d = await admin.evaluate(m => srv('commission', { scope: 'month', month: m }), MONTH);
+  const e = ratioOf(sumOf(d.colBoard, 'weekCollected'), sumOf(d.colBoard, 'weekExpected')), p = ratioOf(sumOf(d.pmo, 'weekCollected'), sumOf(d.pmo, 'weekExpected')),
+    r = ratioOf(sumOf(d.recBoard, 'weekRecovered'), sumOf(d.recBoard, 'weekBase'));
+  check('10d. this book\'s three units have three different percentages AND three different numbers of officers, so a widget over another unit\'s figures or count would show',
+    e != null && p != null && r != null && new Set([pcOf(e), pcOf(p), pcOf(r)]).size === 3 && new Set([(d.colBoard || []).length, (d.pmo || []).length, (d.recBoard || []).length]).size === 3,
+    JSON.stringify([pcOf(e), pcOf(p), pcOf(r), (d.colBoard || []).length, (d.pmo || []).length, (d.recBoard || []).length]));
+  const by = {}; t.forEach(x => { by[x.label] = x; });
+  check('10e. Early Collection carries the early board\'s own percentage, amounts and officer count',
+    !!by[EARLY] && by[EARLY].value === pcOf(e) && by[EARLY].sub.indexOf('expected ' + moneyOf(sumOf(d.colBoard, 'weekExpected')) + ' ' + DOT + ' early collected ' + moneyOf(sumOf(d.colBoard, 'weekCollected'))) === 0
+      && by[EARLY].sub.endsWith(' ' + (d.colBoard || []).length + ' officer(s)'), JSON.stringify([by[EARLY], pcOf(e)]));
+  check('10f. PMO Collection carries the PMO board\'s own',
+    !!by[PMOW] && by[PMOW].value === pcOf(p) && by[PMOW].sub.indexOf('expected ' + moneyOf(sumOf(d.pmo, 'weekExpected')) + ' ' + DOT + ' collected ' + moneyOf(sumOf(d.pmo, 'weekCollected'))) === 0
+      && by[PMOW].sub.endsWith(' ' + (d.pmo || []).length + ' officer(s)'), JSON.stringify([by[PMOW], pcOf(p)]));
+  check('10g. Recovery carries the recovery board\'s own',
+    !!by[RECW] && by[RECW].value === pcOf(r) && by[RECW].sub.indexOf('uncol ' + moneyOf(sumOf(d.recBoard, 'weekBase')) + ' ' + DOT + ' imerejeshwa / recovered ' + moneyOf(sumOf(d.recBoard, 'weekRecovered'))) === 0
+      && by[RECW].sub.endsWith(' ' + (d.recBoard || []).length + ' officer(s)'), JSON.stringify([by[RECW], pcOf(r)]));
+  const sp = (d.totals && d.totals.split) || {};
+  const line = ['early ' + moneyOf(sp.colWeek), 'PMO ' + moneyOf(sp.pmoWeek), 'rec ' + moneyOf(sp.recWeek)].join(' ' + DOT + ' ') + ' ' + DOT + ' utendaji / PMO performance ';
+  check('10h. the company widget keeps the month\'s money, and its money line reads early, PMO, rec; its average is still of early col, col, rec',
+    t[0].value === moneyOf(d.totals.week) && t[0].sub.indexOf(line) === 0
+      && t[0].sub.endsWith('avg of early col ' + pcOf(e) + ' ' + DOT + ' col ' + pcOf(p) + ' ' + DOT + ' rec ' + pcOf(r)), t[0].sub);
+  check('10i. this book\'s three money parts differ, so the money line\'s order is really read', new Set([moneyOf(sp.colWeek), moneyOf(sp.pmoWeek), moneyOf(sp.recWeek)]).size === 3, JSON.stringify(sp));
+  const b = await boardsOnScreen(admin, ['cmMRec', 'cmMCol', 'cmMPmo']);
+  check('10j. the three TABLES under the widgets keep their order (Recovery, Early Collection, PMO Collection): they were not asked for',
+    b.every(x => x.top != null) && b[0].top < b[1].top && b[1].top < b[2].top, JSON.stringify(b));
+  const lastTile = Math.max.apply(null, t.map(x => x.top));
+  check('10k. and the widgets stand above them', b[0].top != null && lastTile < b[0].top - (await admin.evaluate(() => window.scrollY)), JSON.stringify([lastTile, b[0]]));
+  if (process.env.SHOTS) await admin.locator('#view .kpis').screenshot({ path: path.join(process.env.SHOTS, 'commission-month-widgets.png') });
+});
+
 /* ---------------------------------------------------------------------------------------------- 6. the week page is as it was */
 await section('6. the week page', async () => {
   await admin.evaluate(d => go('commission', { weekOf: d }), DAY);
   await admin.waitForSelector('#cmRecWeek table');
+  const wt = await tilesOf(admin);
+  check('6d. the week page\'s own widgets are as they were: today, this week, the recovery pay and the early collection rates',
+    wt.length === 4 && /^Company total today$/.test(wt[0].label) && /^Company total this week$/.test(wt[1].label) && /^Recovery pay$/.test(wt[2].label) && /^Early collection$/.test(wt[3].label), wt.map(x => x.label).join(' | '));
+  const wb = await boardsOnScreen(admin, ['cmRecWeek', 'cmColWeek', 'cmPmoDay', 'cmPmoWeek']);
+  check('6e. and its tables stand Recovery, Early Collection, PMO today, PMO week, as before',
+    wb.every(x => x.top != null) && wb[0].top < wb[1].top && wb[1].top < wb[2].top && wb[2].top < wb[3].top, JSON.stringify(wb));
   const wr = await boardOf(admin, 'cmRecWeek'), wc = await boardOf(admin, 'cmColWeek'), wp = await boardOf(admin, 'cmPmoWeek'), wd = await boardOf(admin, 'cmPmoDay');
   check('6a. the week page\'s recovery and early-collection boards have no Teams column, as before', !!wr && !!wc && wr.head.indexOf('Teams') < 0 && wc.head.indexOf('Teams') < 0, JSON.stringify([wr && wr.head.slice(0, 4), wc && wc.head.slice(0, 4)]));
   check('6b. its two PMO boards keep the Teams column they always had', !!wp && !!wd && wp.head[2] === 'Teams' && wd.head[2] === 'Teams' && at(wp, 'JUMA G', 'Teams') === '2');
@@ -210,6 +283,9 @@ await section('7. a viewer who holds one team', async () => {
   const r = await boardOf(led, 'cmMRec'), c = await boardOf(led, 'cmMCol');
   check('7a. the KONGOWE leader reads JUMA G\'s whole load (two teams) and EARLY E\'s (two)', at(r, 'JUMA G', 'Teams') === '2' && at(c, 'EARLY E', 'Teams') === '2', JSON.stringify([at(r, 'JUMA G', 'Teams'), at(c, 'EARLY E', 'Teams')]));
   check('7b. and still does not see an officer of another team', !c.rows['MB EARLY'], Object.keys(c.rows).join(','));
+  const lt = await tilesOf(led);
+  check('7c. a leader\'s own page: "My teams", then Early Collection, PMO Collection, Recovery -- the same order',
+    lt.map(x => x.label).join(' | ') === ['Timu zangu ' + DASH + ' mwezi hadi sasa / My teams ' + DASH + ' month to date', EARLY, PMOW, RECW].join(' | ') && inReadingOrder(lt), lt.map(x => x.label).join(' | '));
   await c2.close();
 });
 
@@ -224,6 +300,9 @@ await section('8. a phone\'s width', async () => {
     return { sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth, th: !!th, box: !!th.closest('.scroll') };
   });
   check('8a. at 390 pixels the page itself does not scroll sideways: each table scrolls in its own box', m.sideways <= 1 && m.th && m.box, JSON.stringify(m));
+  const st = await tilesOf(small);
+  check('8b. at 390 pixels the four widgets keep the order (company, Early Collection, PMO Collection, Recovery), reading down the screen',
+    st.map(x => x.label).join(' | ') === ['Company total ' + DASH + ' month to date', EARLY, PMOW, RECW].join(' | ') && inReadingOrder(st), JSON.stringify(st.map(x => [x.label.slice(0, 8), x.left, x.top])));
   if (process.env.SHOTS) await small.screenshot({ path: path.join(process.env.SHOTS, 'commission-month-teams-390.png'), fullPage: false });
   await c3.close();
 });

@@ -34,6 +34,24 @@ test('CHAT.md names the versions the code is at', () => {
   }
 });
 
+/* THE "AS OF" LINE ITSELF, BOTH WAYS (handbook Part 198). The test above asks only that CHAT.md names the code's stamps SOMEWHERE, and an older entry of
+   section 4 does that for a stamp that was never moved: with the notes written for a new BUILD and the bump forgotten, it passed (a deliberate break
+   found it: the page would have gone out under the old version and browsers would have kept the old module). The paragraph a new chat reads first is
+   held to the code exactly: it names the BUILD, the CALL_BUILD, the app version and the handbook Part the repository is at, no older and no newer. */
+test('the "As of" paragraph names exactly the versions the code is at: no older, no newer', () => {
+  const para = (/^\*\*As of [\s\S]*?(?=\n\s*\n)/m.exec(chat) || [''])[0];
+  assert.ok(para.length > 40, 'CHAT.md still opens with its "As of" paragraph');
+  const named = re => (re.exec(para) || [])[1];
+  const build = /^var BUILD = '([^']+)'/m.exec(read('public/app.html'))[1];
+  const callBuild = /^var CALL_BUILD = '([^']+)'/m.exec(read('public/call.html'))[1];
+  const app = JSON.parse(read('app-version.json'));
+  const last = Math.max(...[...read('docs/HANDOFF.md').matchAll(/^## Part (\d+)\b/gm)].map(m => Number(m[1])));
+  assert.equal(named(/`BUILD ([^`]+)`/), build, 'the "As of" paragraph and public/app.html disagree about BUILD' + HOW);
+  assert.equal(named(/`CALL_BUILD ([^`]+)`/), callBuild, 'the "As of" paragraph and public/call.html disagree about CALL_BUILD' + HOW);
+  assert.equal(named(/`versionCode (\d+)`/), String(app.versionCode), 'the "As of" paragraph and app-version.json disagree about the app version' + HOW);
+  assert.equal(named(/\*\*Part (\d+)\*\*/), String(last), 'the "As of" paragraph and docs/HANDOFF.md disagree about the newest Part' + HOW);
+});
+
 test('CHAT.md has caught up with the handbook', () => {
   const parts = [...read('docs/HANDOFF.md').matchAll(/^## Part (\d+)\b/gm)].map(m => Number(m[1]));
   assert.ok(parts.length > 40, 'the handbook still numbers its Parts');
