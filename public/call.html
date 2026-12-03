@@ -655,17 +655,22 @@ function disbHtml_(r){
    The six lines are the owner's own words and go out EXACTLY as given; {ref} is the customer's REF, the Kumb No. they pay against. The button is a LINK
    (sms:<number>?body=<text>): the installed app hands it to the phone's own SMS app (MainActivity.shouldOverrideUrlLoading, in every version of the app), the message
    opens READY in the customer's conversation, and nothing is sent until the officer presses send there. The page asks the server for nothing and writes nothing:
-   the number and the REF are on the row already. A row with no number or no REF has no button, and neither has a search result that is only a loan in the book
-   (src LOAN: an application or a loan not yet on any list has nothing to pay yet, and its number may not be the reference a payment is made against).
+   the number and the REF are on the row already. A row with no REF has no button, and neither has one whose number is not ONE mobile or landline number (a cell that
+   holds two numbers, a short one, an empty one: the link would name a recipient nobody can vouch for, and the call button beside it, which is not changed, dials the same
+   mixture); and neither has a search result that is only a loan in the book and not yet running (src LOAN at the stage application, approved or closed: nothing to
+   pay yet, or no longer, and its reference is not yet a loan's number). A loan that is disbursed or funded is a customer who pays, and has the button like any other.
    The portal's customer drawer carries the same six lines (PAY_SMS_LINES in public/app.html: test/pay-sms.test.mjs holds the two equal). */
 var PAY_SMS_LINES = ['JINSI YA KUJILIPIA KUPITIA YAS', 'Piga *150*01# Chagua 4: Lipa Bili', 'Ingiza Namba Ya Kampuni: 373337', 'Kumb No. {ref}', 'Weka Kiasi, Hakiki Jina Lako', 'Weka Namba Ya Siri'];
 var PAY_SMS_TITLE = 'Mtumie mteja hatua za malipo kwa SMS / Send the customer the payment steps by SMS';
 function paySmsText_(ref){ return PAY_SMS_LINES.join('\n').split('{ref}').join(String(ref == null ? '' : ref).trim()); }
+/* The number the message is addressed to: the customer's own, in the one form a mobile or landline number has here (+255 and nine digits), else none. */
+function paySmsTo_(v){ var t = telHref(v); return /^\+255\d{9}$/.test(t) ? t : ''; }
 function paySmsHref_(r){
-  if (!r || r.src === 'LOAN') return '';
-  var to = telHref(r.contact), k = String(r.ref == null ? '' : r.ref).trim();
-  if (!to || to === '#' || !k) return '';
-  return 'sms:' + to + '?body=' + encodeURIComponent(paySmsText_(k));
+  if (!r) return '';
+  if (r.src === 'LOAN' && r.stage !== 'disbursed' && r.stage !== 'funded') return '';
+  var to = paySmsTo_(r.contact), k = String(r.ref == null ? '' : r.ref).trim();
+  if (!to || !k) return '';
+  try { return 'sms:' + to + '?body=' + encodeURIComponent(paySmsText_(k)); } catch (e) { return ''; }   // never a throw into the sheet (a lone surrogate in a REF is the one input that makes encodeURIComponent throw)
 }
 function paySmsBtn_(r){
   var h = paySmsHref_(r);
@@ -972,7 +977,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-03-a';
+var CALL_BUILD = '2026-12-03-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer

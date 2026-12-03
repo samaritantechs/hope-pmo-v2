@@ -111,10 +111,53 @@ test('THE LINK IS sms:<NUMBER>?body=<TEXT>, READ THE SAME WAY BY ANY SMS APP: TH
 test('NO LINK WITHOUT A NUMBER, WITHOUT A REF, OR FOR A SEARCH RESULT THAT IS ONLY A LOAN', () => {
   for (const contact of ['', '   ', null, undefined, 'N/A', '---', 'hakuna']) assert.equal(P.paySmsHref_({ contact, ref: '501' }), '', 'no number: ' + JSON.stringify(contact));
   for (const ref of ['', '   ', null, undefined]) assert.equal(P.paySmsHref_({ contact: '0714000501', ref }), '', 'no REF: ' + JSON.stringify(ref));
-  assert.equal(P.paySmsHref_({ contact: '0714000501', ref: '501', src: 'LOAN' }), '', 'a loan application has nothing to pay yet, and its number may not be the reference a payment is made against');
+  assert.equal(P.paySmsHref_({ contact: '0714000501', ref: '501', src: 'LOAN' }), '', 'a loan of the search with no stage has none');
   assert.equal(P.paySmsHref_(null), '');
   assert.equal(P.paySmsHref_(undefined), '');
   assert.equal(P.paySmsBtn_({ contact: '', ref: '501' }), '');
+});
+
+/* THE SECOND READER'S FINDINGS (3 Dec, handbook Part 201 addendum 1), each reproduced by hand before it was believed. */
+test('A NUMBER THAT IS NOT ONE MOBILE OR LANDLINE NUMBER HAS NO MESSAGE BUTTON: TWO NUMBERS IN ONE CELL, A LONG, SHORT OR ZERO CELL (THE LINK WOULD NAME A RECIPIENT NOBODY CAN VOUCH FOR)', () => {
+  // the reader's cells: two numbers glued by a slash made sms:+2557140005010765111222 (the call button dials the same mixture: not this change's to fix)
+  for (const contact of ['0714000501/0765111222', '0714000501 / 0765111222', '0714000501,0765111222', '07140005010765111222', '0', '000000000', '255', '+255', '71400050', '71400050123', '0714 0005', '12345678901234567890123']) {
+    assert.equal(P.paySmsHref_({ contact, ref: '501' }), '', 'no link for the cell ' + JSON.stringify(contact));
+    assert.equal(smsAnchors(P.sheetSkeleton(ROW({ contact }))).length, 0, 'and no button on the sheet for ' + JSON.stringify(contact));
+  }
+  // the call button beside it is the page's own and is as it was, whatever the cell holds
+  assert.ok(/href="tel:\+2557140005010765111222"/.test(P.sheetSkeleton(ROW({ contact: '0714000501/0765111222' }))), 'the call button is not touched by this change');
+  // every shape of ONE number still gets it (a landline too: +255 and nine digits)
+  for (const contact of ['0714000501', '714000501', '255714000501', '+255 714 000 501', '0222123456', '022 2123456', 'tel: 0714-000-501']) assert.ok(P.paySmsHref_({ contact, ref: '501' }).startsWith('sms:+255'), 'a number stored as ' + JSON.stringify(contact));
+  // the portal's row follows the same rule
+  const phone = portalPage(win(UA.android));
+  for (const contact of ['0714000501/0765111222', '0', '000000000', '255', '07140005010765111222']) assert.equal(phone.paySmsRow_({ contact, ref: '501' }), '', 'portal: no row for ' + JSON.stringify(contact));
+  assert.ok(phone.paySmsRow_({ contact: '0714000501', ref: '501' }).includes('class="smslink"'));
+});
+
+test('A LOAN FOUND BY THE SEARCH HAS THE BUTTON ONLY WHEN IT IS RUNNING (DISBURSED OR FUNDED: A CUSTOMER WHO PAYS, WHOSE REF IS THE LOAN\'S NUMBER); AN APPLICATION, AN APPROVED LOAN OR A CLOSED ONE HAS NONE', () => {
+  for (const stage of ['disbursed', 'funded']) {
+    assert.ok(P.paySmsHref_({ contact: '0714000501', ref: '501', src: 'LOAN', stage }).startsWith('sms:+255714000501?body='), 'a ' + stage + ' loan has the link');
+    assert.equal(smsAnchors(P.sheetSkeleton(ROW({ src: 'LOAN', noBook: true, stage }))).length, 1, 'and the button on its sheet: ' + stage);
+  }
+  for (const stage of ['unassigned', 'assigned', 'unassessed', 'assessed', 'pending_approval', 'approved', 'pending_disb', 'closed', '', undefined]) {
+    assert.equal(P.paySmsHref_({ contact: '0714000501', ref: '501', src: 'LOAN', stage }), '', 'a loan at stage ' + JSON.stringify(stage) + ' has none: nothing to pay yet, or no longer');
+    assert.equal(smsAnchors(P.sheetSkeleton(ROW({ src: 'LOAN', noBook: true, stage }))).length, 0, 'no button on its sheet: ' + JSON.stringify(stage));
+  }
+  // and the search builds exactly those stages (the page's rule is held to the server's own table of stages: a stage the server can send is one of these)
+  const core = rd('api/_lib/call-core.js');
+  const seg = /const STAGE_SEG = \{([^}]*)\}/.exec(core);
+  assert.ok(seg, 'the search\'s table of stages is where it has always been');
+  const stages = [...seg[1].matchAll(/(\w+):\s*'/g)].map(m => m[1]).sort();
+  assert.deepEqual(stages, ['approved', 'assessed', 'assigned', 'closed', 'disbursed', 'funded', 'pending_approval', 'pending_disb', 'unassessed', 'unassigned'], 'the ten stages the page reasons about are the ten the server can send');
+});
+
+test('A REF THAT CANNOT BE PERCENT-ENCODED (A LONE SURROGATE) NEVER THROWS INTO THE SHEET: THE LINK IS SIMPLY NOT THERE', () => {
+  assert.doesNotThrow(() => P.paySmsHref_({ contact: '0714000501', ref: '\uD800' }));
+  assert.equal(P.paySmsHref_({ contact: '0714000501', ref: '\uD800' }), '');
+  assert.doesNotThrow(() => P.sheetSkeleton(ROW({ ref: 'A\uDC00B' })));
+  assert.equal(smsAnchors(P.sheetSkeleton(ROW({ ref: 'A\uDC00B' }))).length, 0);
+  assert.doesNotThrow(() => portalPage(win(UA.android)).paySmsRow_({ contact: '0714000501', ref: '\uD800' }));
+  assert.equal(portalPage(win(UA.android)).paySmsRow_({ contact: '0714000501', ref: '\uD800' }), '');
 });
 
 /* ---------------------------------------------------------------------------- the sheet */
@@ -246,18 +289,36 @@ test('THE HELPER STATES THE SAME STEPS AS THE BUTTON WRITES: THE CODE AND THE CO
     assert.deepEqual(text.match(/\d{5,}/g), [company], name + ' carries no long number but the company\'s (no phone, no account, no customer)');
   }
   assert.ok(/sends nothing/.test(card.text) && /sends nothing/.test(entry.en.a) && /haututumii/.test(entry.sw.a), 'each of the three says the officer presses send and the system sends nothing');
-  // who is told: a person on the phone and a person in the portal, whatever screens they hold
-  const phone = { source: 'call', leader: false, allTabs: false, tabs: [] }, clerk = { source: 'portal', leader: false, allTabs: false, tabs: ['advreq'] };
-  for (const who of [phone, clerk, { source: 'call', leader: true, allTabs: false, tabs: [] }, { source: 'portal', leader: false, allTabs: true, tabs: [] }]) {
-    assert.equal(K.cardAllowed(card, who), true, 'the card reaches ' + JSON.stringify(who));
-    assert.equal(F.faqAllowed(entry, who), true, 'the ready answer is offered to ' + JSON.stringify(who));
-  }
+  // the dial code and the company number are the company's, and the demand letter's closing note says the same two things (the first form of this Part said they were in nothing else: they are in two places, held equal here)
+  const letter = rd('api/_lib/portal-core.js');
+  assert.ok(letter.includes(ussd) && letter.includes(company), 'the demand letter carries the same dial code (' + ussd + ') and company number (' + company + ') as the SMS: one company, one number, two documents');
+  // WHO IS TOLD. The knowledge card is for everybody (how the phone app works is nothing restricted). The READY ANSWER is the PHONE'S ALONE: a ready answer is shown word for word, and the words
+  // "SMS button", "how to pay", "Kumb No." mean other things in the portal (the Upload page's SMS file, the demand message's SMS button, a salary advance, a demand notice's number): the first form,
+  // offered to everybody, answered all of those with the customer-card steps (the second reader's finding, reproduced by hand)
+  const phone = { source: 'call', leader: false, allTabs: false, tabs: [] }, phoneLeader = { source: 'call', leader: true, allTabs: false, tabs: [] };
+  const PORTAL = { clerk: { source: 'portal', leader: false, allTabs: false, tabs: ['advreq'] }, admin: { source: 'portal', leader: false, allTabs: true, tabs: [] }, uploader: { source: 'portal', leader: false, allTabs: false, tabs: ['upload'] },
+    legal: { source: 'portal', leader: false, allTabs: false, tabs: ['legal'] }, finance: { source: 'portal', leader: false, allTabs: false, tabs: ['advrep', 'advappr', 'advreq'] } };
+  for (const who of [phone, phoneLeader, ...Object.values(PORTAL)]) assert.equal(K.cardAllowed(card, who), true, 'the card reaches ' + JSON.stringify(who));
+  for (const who of [phone, phoneLeader]) assert.equal(F.faqAllowed(entry, who), true, 'the ready answer is offered to ' + JSON.stringify(who));
+  for (const [name, who] of Object.entries(PORTAL)) assert.equal(F.faqAllowed(entry, who), false, 'the ready answer is never offered to a person in the portal (' + name + ')');
+  assert.equal(entry.call, 'any'); assert.ok(!entry.any && !entry.tabs, 'a phone entry: for every phone person, for no screen');
   // and it is found from the questions people plainly ask, in both languages, by the real picker and the real matcher
   const M = await import('../api/_lib/claudian-match.js');
-  for (const q of ['Nitumieje mteja hatua za malipo?', 'How do I send a customer the payment steps by SMS?', 'kitufe cha sms kwenye kadi ya mteja kinafanya nini', 'what does the sms button on the customer card do']) {
+  // the card's own triggers, one question each that no other key of the card carries: the plain Swahili "kitufe cha sms" (a bare question about the button, with no "kadi" in it) and the English one
+  // (found by the break run: with the key kitufe_cha_sms taken out of the card no question of any list asked it, and nothing noticed)
+  for (const q of ['Nitumieje mteja hatua za malipo?', 'How do I send a customer the payment steps by SMS?', 'kitufe cha sms kwenye kadi ya mteja kinafanya nini', 'what does the sms button on the customer card do',
+    'kitufe cha sms ni cha nini', 'what is the sms button for', 'bonyeza sms kwenye kadi ya mteja kunatuma ujumbe wenyewe?']) {
     assert.ok(K.pickCards(phone, q).some(c => c.id === card.id), 'the card is sent for: ' + q);
   }
-  for (const q of [entry.sw.q, entry.en.q, 'which paybill do customers use to pay their repayments']) {
+  // ALL TWELVE of the card's own questions (the fixture's), for a phone person and for the admin: the retrieval test's floors let one or two go, and the break run took the key payment_sms
+  // out of the card and nothing noticed
+  const ownQs = JSON.parse(rd('test/fixtures/claudian-cards-questions.json')).own[card.id];
+  assert.equal(ownQs.length, 12, 'the card has its twelve questions in the fixture');
+  for (const q of ownQs) for (const who of [phone, PORTAL.admin]) assert.ok(K.pickCards(who, q).some(c => c.id === card.id), 'the card is sent for its own question: ' + q);
+  // the five strangers' questions (written by me while the keys were chosen: not independent) that each of the keys added in the second round exists for: sms_ya_malipo (two),
+  // maelekezo_ya_kulipa, steps_to_pay, kitufe_cha_kutuma_sms: a key nobody's question needs is not kept (seven of that kind were taken out), and each one kept is held by its question here
+  const STRANGERS = ['nitumie vipi sms ya malipo kwa mteja', 'sms ya malipo inatoka kwa simu ya nani', 'nataka kumtumia mteja maelekezo ya kulipa, nifanyeje', 'how can I give the customer the steps to pay through YAS', 'kuna kitufe cha kutuma sms kwa mteja?'];
+  for (const q of [entry.sw.q, entry.en.q, 'which paybill do customers use to pay their repayments', ...STRANGERS]) {
     assert.equal(M.faqMatch(phone, q).best && M.faqMatch(phone, q).best.id, entry.id, 'the ready answer answers: ' + q);
   }
   // the plain questions about the BUTTON. One that also says "customer card" touches the search answer's own key (kadi / customer_card), so the two tied at 1.00 and the person got a list of two
@@ -267,6 +328,29 @@ test('THE HELPER STATES THE SAME STEPS AS THE BUTTON WRITES: THE CODE AND THE CO
     'where is the sms button on a customer card', 'kwa nini kitufe cha sms hakipo kwa mteja mmoja']) {
     const r = M.faqMatch(phone, q);
     assert.equal(r.best && r.best.id, entry.id, 'the ready answer is the clear answer for the button question: ' + q + ' (got ' + JSON.stringify(r.best) + ', near ' + JSON.stringify(r.near) + ')');
+  }
+  // THE SECOND READER'S NEIGHBOURS (3 Dec): questions about OTHER SMS buttons, payments and Kumb Nos in the portal. Before, each was answered with these steps (and two of them took the clear win from the
+  // legal answer, one more tied with it): the ready answer reaches none of these people now, and the matcher never names it for any of them
+  const M2 = M;
+  const READER = [['admin', 'Where is the SMS button on the upload page'], ['uploader', 'Where is the SMS button on the upload page'], ['uploader', 'kitufe cha sms cha upload kiko wapi'], ['legal', 'What does the SMS button on the demand message do?'],
+    ['legal', 'kitufe cha ujumbe wa kudai kinafanya nini'], ['finance', 'ujumbe wa malipo ya advance umefika'], ['finance', 'how to pay the staff'], ['legal', 'Kumb No ya notisi ya kudai'], ['legal', 'how to pay legal fees'],
+    ['finance', 'hatua za malipo ya advance ni zipi'], ['finance', 'payment steps for the salary advance'], ['clerk', 'kumb no ya imprest iko wapi'], ['legal', 'jinsi ya kulipa faini ya notisi'], ['admin', 'where is the sms button in settings'],
+    ['uploader', 'does the sms button on the upload page send the file'], ['admin', 'ujumbe wa malipo ya mshahara unatumwaje'], ['legal', 'sms button for the legal letter'], ['admin', 'how do customers pay their loan at the bank'],
+    ['legal', 'how do I send the customer a demand notice'], ['legal', 'text the customer the notice number'], ['admin', 'send the customer the loan agreement'], ['legal', 'kumb no kwenye notisi ya kudai ni ipi']];
+  for (const [who, q] of READER) {
+    const r = M2.faqMatch(PORTAL[who], q);
+    assert.ok(!(r.best && r.best.id === entry.id) && !r.near.some(n => n.id === entry.id), 'the payment-steps answer is not given or offered to ' + who + ' for: ' + q + ' (' + JSON.stringify(r) + ')');
+  }
+  // and the legal answer keeps the clear win it had for the questions that are its own
+  assert.equal(M2.faqMatch(PORTAL.legal, 'What does the SMS button on the demand message do?').best && M2.faqMatch(PORTAL.legal, 'What does the SMS button on the demand message do?').best.id, 'legal-notice');
+  assert.equal(M2.faqMatch(PORTAL.legal, 'Kumb No ya notisi ya kudai').best && M2.faqMatch(PORTAL.legal, 'Kumb No ya notisi ya kudai').best.id, 'legal-notice');
+  assert.equal(M2.faqMatch(PORTAL.legal, 'how to pay legal fees').best && M2.faqMatch(PORTAL.legal, 'how to pay legal fees').best.id, 'legal-notice');
+  // on the phone, where the entry IS offered: questions about other things (a demand message, a reminder to write, a report to send, the marks beside a name) are not answered with the payment steps
+  for (const q of ['kitufe cha ujumbe wa kudai kinafanya nini', 'nimetuma sms kwa mteja haijafika', 'nitumie vipi ripoti kwa kiongozi', 'how do I send my location to the office', 'andika ujumbe kwa mteja wa kumkumbusha deni',
+    'write a reminder sms for a customer', 'nitumie vipi ujumbe wa kukumbusha mteja', 'draft a message to a defaulter', 'tuma ujumbe kwa kiongozi wangu', 'how do I text my leader', 'nimtumie mteja ujumbe gani akichelewa',
+    'what do I say to a customer who has not paid', 'ujumbe wa kumshukuru mteja aliyelipa', 'alama ya d kwenye mteja ni nini', 'nini maana ya alama ya + nyekundu', 'amepigiwa leo haitoki', 'how do I search for a customer by phone number']) {
+    const r = M2.faqMatch(phone, q);
+    assert.ok(!(r.best && r.best.id === entry.id), 'the payment steps are not the answer to a phone person\'s question about something else: ' + q + ' (' + JSON.stringify(r.best) + ')');
   }
   // and it does not take a question about the SMS FILE of the Upload page, or about a demand notice's message, from the answers that are theirs
   const admin = { source: 'portal', leader: false, allTabs: true, tabs: [] };
