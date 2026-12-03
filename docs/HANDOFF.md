@@ -12545,3 +12545,78 @@ Nothing on `/api/upload` or `/api/call`. **No read added** (the REF is already r
 - Part 197 and the CHAT.md rows of 2 Dec still say "seven columns": they are the record of what was true that day, and carry a pointer to this Part.
 - No ready answer for the helper (the AI-off path) and no `hints` tip: there is nothing to discover.
 - Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed).
+
+## Part 200 — Claudian-PMO explains a loan word ("assessment"), in the language it was asked in (3 Dec)
+
+> "see:" — the owner, 3 Dec 2026, and under it a Hope Ai chat of 2 Dec, pasted: an officer on HOPE Calls asked **"Nini maana ya assesment"** four times in two minutes. The answers, in order: *"'Assesment' is not a term I can find in HOPE's rules or screens, so I can't tell you what it means in HOPE. Ask your supervisor or your leader to explain it."* (in English); *"I can only help with HOPE PMO matters."*; *"Naweza kusaidia mambo ya HOPE PMO tu."*; and, after a "Sawa", the same line again. (The officer's name is in the owner's message and in no file of the repository.)
+
+> "Claudian must be understanding the whole loan language and knowledge not refusing to answer, it only cant provide statistics of teams someone has no acess to." — the owner, 29 Nov 2026 (Part 174)
+
+### 1. What the owner showed
+
+A plain loan word was refused four times, once in English to a question written in Swahili. It is the second time the order of 29 Nov was broken by a word nobody had given the helper (the first was the Max loan, 28 Nov, Part 187).
+
+### 2. Replayed first, through the real code
+
+The officer's question was put through the helper's own functions as an officer on HOPE Calls (a scratch script that calls `pickCards`, `faqMatch` and `buildContext`; no provider is called). **For that question the model was handed nothing about an assessment:** no line of the glossary, no knowledge card, no ready answer (with the AI off: *No ready answer fits that question*), and the instructions named neither "assessment" nor "tathmini". Yet the word is the system's own:
+
+- the loan system's stages are `unassigned, assigned, unassessed, assessed, pending approval, approved` (the Upload page's own list; `STAGES` in `api/_lib/portal-core.js`);
+- **the phone prints them**: an applicant found by Search reads *Maombi · unassessed · TZS ...* (or *assessed*) on the card (`find` in `api/_lib/call-core.js`), which is most likely where an officer meets the word;
+- the company's own description of how a loan is made (`docs/HOPE-BUSINESS-BRIEF.md`, section 4) says what the visit is for: verify the business, check the amount against the business's capacity, verify both residences, and the team's recommendation.
+
+And two of the helper's own rules sent it to refuse: *"If none of them answers it, say in one sentence that you do not know that rule"* (the first answer) and *"For anything else answer only: Naweza kusaidia mambo ya HOPE PMO tu"* (the other three, each carrying the refusal before it as the previous exchange). The context said `Language: Swahili` (HOPE Calls opens in Swahili) and the first answer was in English: the rule "in the language of the question" was left to the model to judge.
+
+### 3. What it is now
+
+1. **The front the model always has says how a loan is made and what the assessment is** (one line of the glossary, 596 characters): the six stages in order, and *the field officer's visit to the applicant before approval, to verify the business, check the amount asked against what the business can carry and verify the customer's and the guarantor's residences, ending in the team's recommendation*; and that a question about it is HOPE's own work. **No number is in it** (which sizes a senior reviews, a fee, a limit).
+2. **What a loan word means is always explained.** The instructions say: for "What does X mean?" about a loan word or a step of a loan, ALWAYS explain it in one or two plain sentences (HOPE's own meaning when the glossary gives one, otherwise the ordinary meaning in microfinance); a misspelt word is the word it plainly is; never the "HOPE PMO tu" line, never "not a term I know", never "ask your supervisor" (the three answers the officer got); HOPE's own numbers only when they are stated. "I do not know that rule" is said to be for a rule of HOPE (a number, a limit, a deadline, who approves, how a screen behaves); the off-topic line only for a question that is about none of the helper's subjects; the loan vocabulary now names application, assessment (tathmini), approval, disbursement, collateral, interest, principal and penalty beside the words it had.
+3. **The answer is in the language the question is written in, and the code says which.** `questionLang` (`api/_lib/claudian.js`) reads the small words of the question (what, how, the, of; nini, maana, ya, kwa, je) and names Swahili or English only when the other has no small word in it, or is behind by two (English alone needs two: a Swahili sentence can carry one English small word inside a borrowed phrase). The names of the work (target, team, report, assessment; rejesho, deni, Leo) are not counted: they are borrowed both ways. When a language is named, the context says it and a line stands directly above the question: `ANSWER LANGUAGE: Swahili (the question below is written in Swahili).` The lines the SYSTEM adds after the model's words (the permissions advice of 26 Nov, the clash question of 1 Dec, a refusal) follow the same language. **A question that shows no language is exactly as it was** (the panel's language in the context, the model's own reading).
+4. **A ready answer for everybody** (`loan-steps`, the 35th): *Assessment (tathmini) ya mkopo ni nini? / What is a loan assessment?* It is one of everybody's choices, and with the AI off a typed question finds it however it is typed (assesment, asesment, assessment, tathmini, tathimini, unassessed, assessed, the steps of a loan). The English answer is made from the same words the model is given (`LOAN_STEPS`); the Swahili says the same.
+5. **A knowledge card for everybody, the phone included** (`calls-loan-assessment`, the 105th): the steps, and what the phone shows (an applicant found by Search reads Maombi with the stage and the amount; on the assessment visit the officer can pin the applicant's and the guarantor's place there and add a comment).
+
+### 4. How
+
+- `api/_lib/claudian-knowledge.js`: `LOAN_STEPS` (the stages and the definition: ONE set of words for the glossary line and the English ready answer); the glossary line; the four changed sentences of the instructions and the new one; `CTX.question(q, l)` writes the language line above `QUESTION:` (only for `'sw'` or `'en'`).
+- `api/_lib/claudian.js`: `questionLang`; in the AI path `const ql = questionLang(q), al = ql || lang`: the context and the lines after the answer use `al`, the message is handed `ql`. The chat's row keeps the PANEL's language (the Hope Ai tab reads it as that) and its note carries nothing new.
+- `api/_lib/claudian-faq.js`, `claudian-faq-keys.js`, `claudian-cards-data.js`: the entry, its keys and the card. Keys: `assess` (assessment, assessed, unassessed), `assesm` and `asesm` (the ways it is typed on a phone), `tathmini` (one slip forgiven: tathimini) and phrases (`hatua_za_mkopo`, `steps_of_a_loan`, `pending_approval` ...). **Not `asses`**: it sits inside passes, classes and masses.
+- The two question fixtures: fourteen questions for the ready answer and twelve for the card, the first of each the officer's own words; the rest are mine (in-sample: they say the entry answers the ways a person plainly asks).
+
+### 5. Readings that are mine (each is one line to change)
+
+1. **"see:" is read as: fix it** (the owner's own order of 29 Nov, and the precedent of 1 Dec).
+2. **The meaning told is the company's own description of the visit** (the business brief) with the loan system's stage names; the HOPE Loan module's form has the same five parts.
+3. **No number is told to staff**: the brief says a manager reviews loans from 1,000,000 and a GMO from 6,000,000; that is the company's to tell, and is in no line of the helper.
+4. **The answer's language is the question's**, also when the panel is set to the other language; a ready answer (the AI off) still follows the panel, as every ready answer does.
+5. **Other loan words** (collateral, interest, penalty, top-up) are explained from general microfinance knowledge, in one or two sentences; HOPE's own figures for them are never made up.
+6. **The ready question is for everybody** (one more choice in every panel), like the loan sizes.
+
+### 6. Cost (CLAUDE.md section 1)
+
+Nothing on `/api/upload` or `/api/call` (the helper is its own function; the import-graph test holds it). **No read added.** The cached front grew from 11,286 to 13,013 characters (about 430 tokens more, read at a tenth of the price on every question after the first); a question that touches the card carries its 377 characters; the language line is under twenty tokens; `questionLang` is a few set lookups. Two ceilings were raised, each with the reason beside it: the front 11,400 to 13,200 (`test/claudian.test.mjs`), the glossary 3,450 to 4,100 (`test/ripoti-page.test.mjs`). No page changed: `BUILD`, `CALL_BUILD` and `versionCode` are as they were.
+
+### 7. Checked
+
+- `test/claudian-loan-words.test.mjs` (new, **11 tests**): the owner's sample through the real handler with the AI on (the front, the card, the language line as the last thing before the question, the note) and asked again with the refusal as the previous exchange; with the AI off, typed eleven ways by an officer, a leader and a portal person, and as a tap; ONE set of words held to the Upload page's own stage list, to `STAGES` and to the business brief's sentences, with no number and no word staff are never told; the card against what the phone really prints; the instructions; the language check on forty-odd hand cases; **the language check on the 144 questions independent writers had labelled Swahili or English: 142 decided, none wrong** (95 of 96 Swahili, 47 of 48 English); the handler following the question's language for the context, the advice, the clash question and a refusal, both ways; an undecided question exactly as before; the neighbours (passes, classes, an advance approval, a Max loan, the d mark) keeping what they had.
+- Three older tests brought up to the change, each with its reason: the two ceilings, and the permissions advice now in the language of the answer (`test/claudian-marks.test.mjs`).
+- **Every stored question, before and after.** Cards (`tools/claudian-cards-compare.mjs`): 14,490 question-and-person pairs; 90 differ: 84 are questions about the new subject that now get the card, and 6 are two imprest questions whose two cards changed places (both still sent); the independent suite finds the same 72 of 109. Ready answers (the old and the new catalogue side by side, five kinds of person, 12,135 pairs): the new entry's own questions changed and **no other question did**.
+- The language check on all the other stored questions (2,267): 1,485 Swahili, 684 English, 98 undecided; the verdicts were screened for Swahili content words inside "English" and English openers inside "Swahili" and read by eye: the candidates are mixed sentences, none a plain sentence read as the other language.
+- **60 deliberate breaks on a frozen copy, all caught on the final tests.** The first run caught 58; one was mistyped by me (it could not be built: the runner said so); **one was a real gap**: Swahili named with a lead of ONE small word passed every test, and two cases now pin the margin.
+- The helper's 369 tests and the whole suite: 3,154 tests, all pass.
+
+### 8. Mistakes of mine
+
+1. **The loan vocabulary of Part 174 was written from my head** (installment, arrears, guarantor ...) and never from what the screens print: the loan system's own stages are on the Upload page and on the phone's search card, and none of the helper's knowledge named them. On 2 Dec (Part 196) I wrote that every screen had a card and did not ask what the PHONE prints that a phone person has no card for.
+2. **Two rules that decline were written without what they must not decline.** "If none of them answers it, say you do not know that rule" and "for anything else answer only ..." were each right alone; together they refused a loan word, against the owner's standing order, and no test could say so because no test asks the model.
+3. **The language rule rested on the model's judgment** while the file's own header says a rule that rests on the model's good behaviour alone is a hope.
+4. In this build: my first language check called a Swahili sentence English on one English small word inside a borrowed phrase ("NOT saved"): found by reading a sample of its verdicts, and English alone now needs two. The first form of the language line put the word `QUESTION:` twice into the message (found while writing the test for it). The ready answer was 428 characters (ceiling 420) and the card 381 (380): measured before the tests. A name clash (`wordsOf`) stopped the file at its first check. One deliberate break was mistyped and one was missed (section 7).
+
+### 9. Not done, said plainly
+
+- **Nothing was run against the real provider** (this chat holds no key): that Haiku now explains "assesment" in Swahili is seen in the first real chat. The grey note under that answer on the Hope Ai tab should read `cards: calls-loan-assessment`.
+- **The language check is words, not understanding**: a mixed sentence is often undecided (then everything is as before), and a question with no small word at all ("assessment") is the panel's language.
+- A ready answer (the AI off) still follows the panel's language, not the question's.
+- **No number is told** (who reviews which size, a fee): the owner's to say whether staff should be told.
+- Other loan words are explained from general knowledge: HOPE's own words for any of them become a line when the owner gives them (as the loan sizes did).
+- The officer's four answers were to a person marked BEHIND and none pushed portfolio calls: a refusal never does. Not changed.
+- The header comment of `test/claudian-cards-retrieval.test.mjs` still counts 102 cards (there are 105); the floors it holds are unchanged.
+- Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed; the owner's next order, the message button on every customer card, is waiting).

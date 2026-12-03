@@ -70,7 +70,7 @@ import { wholePct } from './recovery.js';
 import { SYSTEM_PROMPT, CTX, TAB_NOTES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
 import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.js';
 import { faqMatch, concernHint } from './claudian-match.js';
-import { pickCards, tabKeyScore } from './claudian-cards.js';
+import { pickCards, tabKeyScore, wordsOf as questionWords } from './claudian-cards.js';
 import { viewsFor, readViews, resetClaudianDataForTests, rememberUser, figuresFor } from './claudian-data.js';
 import { wantsPeople, wantsCode, leadersOf, clashOf, contactsOf, CONTACT_KEYS } from './claudian-people.js';
 
@@ -200,6 +200,34 @@ function plainText(t, max) {
 }
 /** A question as it is used and logged: text, blanks run together, numbers masked, at most MAX_QUESTION_CHARS. */
 export function cleanQuestion(q) { return plainText(q, MAX_QUESTION_CHARS); }
+
+/* ---------- the language a question is written in ---------- */
+/** THE LANGUAGE OF THE QUESTION, READ OFF ITS OWN SMALL WORDS (the owner, 3 Dec 2026, handbook Part 200). The rule was always "answer in the language of the question", and it was left to the
+    model to see which that is: an officer's "Nini maana ya assesment" (three Swahili words and one English term) was answered in English, with "Language: Swahili" in the context above it. So the
+    question's language is worked out HERE, where it can be tested, and said on the question's own line (CTX.question).
+    HOW. The small words of a sentence (what, how, the, of; nini, maana, ya, kwa, je) belong to one language and are not borrowed, where the nouns of the work are (target, team, report and
+    assessment inside a Swahili question; rejesho, deni and Leo inside an English one): so only small words are counted, each once, and a Swahili verb that asks "how" by its ending
+    (nifanyeje, namtafutaje) counts as one more. A language is named only when the other has NO small word in the question, or is behind by two or more: otherwise null, and everything is as it
+    was (the panel's language in CONTEXT, and the model's own reading of the question). It reads nothing and costs a few set lookups. */
+const SW_SMALL = new Set(('nini maana ya wa za la cha vya kwa na ni je vipi gani ngapi wapi lini nani kwanini mbona jinsi namna naomba nataka nipe nisaidie tafadhali yangu wangu zangu langu yetu '
+  + 'wetu zetu yake wake zake hii hiyo hizi hizo huyu huyo hawa hao hapa hapo huu huo ile ule zile wale haya hayo hivi hivyo kwenye katika kuhusu kama ili au ama pia bado sasa tu sana kabisa tena '
+  + 'zaidi kweli hasa lazima sijui sielewi siwezi sioni naweza nawezaje nifanye inamaanisha ndio ndiyo ndo hapana kila kuna hakuna iko ipo haipo mimi wewe yeye sisi kwamba lakini ila halafu kisha '
+  + 'baada kabla baadaye baadae ipi yupi zipi upi hadi mpaka bila wala pamoja pekee yote wote zote yoyote zingine mengine wengine kwangu kwako kwetu kwn kwnn nn lkn vp wap').split(' '));
+const EN_SMALL = new Set(('what whats how why when where who whom which is are was were do does did can could should would will shall the a an of to in on at for with by from my your our their his '
+  + 'her its this that these those it i you they and or but not yes please mean means meaning explain tell show give about if have has had be been there any many much some').split(' '));
+/** One Swahili small word with no English one names Swahili; English needs two (a Swahili sentence can carry one English small word inside a borrowed phrase, "NOT saved", and no small word of its own). */
+const EN_ALONE_MIN = 2;
+export function questionLang(q) {
+  const sw = new Set(), en = new Set();
+  for (const t of questionWords(q)) {
+    if (SW_SMALL.has(t)) sw.add(t);
+    else if (t.length >= 6 && t.endsWith('je')) sw.add('-je');
+    else if (EN_SMALL.has(t)) en.add(t);
+  }
+  if (sw.size > en.size && (!en.size || sw.size - en.size >= 2)) return 'sw';
+  if (en.size > sw.size && (sw.size ? en.size - sw.size >= 2 : en.size >= EN_ALONE_MIN)) return 'en';
+  return null;
+}
 
 /* ---------- small talk: a word back, no model ---------- */
 const GREET = /^(hi|hello|hey|habari|hujambo|mambo|vipi|niaje|poa|salaam|shikamoo|marahaba|good (morning|afternoon|evening)|asubuhi njema|habari za (asubuhi|mchana|jioni)|mambo vipi)$/i;
@@ -438,13 +466,14 @@ export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, 
   L.push(standing ? CTX.standing(standing, v => (v == null ? CTX.unknown : v + '%')) : CTX.standingUnknown);
   return L.join('\n');
 }
-/** The one user message: context, the last exchange (as quoted text, never as a turn the person could forge), the question. */
-export function buildUserMessage(context, q, hist) {
+/** The one user message: context, the last exchange (as quoted text, never as a turn the person could forge), the question. `qLang` is the language the question is written in
+    (questionLang: 'sw', 'en' or null), said on the line above the question. */
+export function buildUserMessage(context, q, hist, qLang) {
   const h = Array.isArray(hist) && hist.length ? hist[hist.length - 1] : null;
   const prev = h && typeof h === 'object' && (h.q || h.a)
     ? CTX.previous(cleanQuestion(h.q).slice(0, MAX_HISTORY_CHARS), plainText(h.a, MAX_HISTORY_CHARS))
     : '';
-  return context + prev + CTX.question(q);
+  return context + prev + CTX.question(q, qLang);
 }
 /** The whole request, in one place, so a test can read it. Nothing from the person reaches the model name, the length or the system text. */
 export function buildRequest(userMessage) {
@@ -698,7 +727,10 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     const people = wantsPeople(q) ? leadersOf(subject, rows, q) : null;
     const contacts = wantsCode(q) ? cfg.contacts : null;
     const clash = people ? clashOf(subject, rows) : null;                  // the same rows: a question about people, a leader signed in for teams whose record names somebody else
-    const req = buildRequest(buildUserMessage(buildContext(subject, q, lang, cfg, zone, standing, nowMs, cards, data, { people, contacts, clash }), q, b.hist));
+    // THE LANGUAGE OF THE ANSWER (handbook Part 200): the question's own when its small words say which (a Swahili question typed in a panel set to English is still answered in Swahili, and the
+    // lines the system adds after the model's words follow it); else the panel's, exactly as before. The chat's row keeps the panel's language.
+    const ql = questionLang(q), al = ql || lang;
+    const req = buildRequest(buildUserMessage(buildContext(subject, q, al, cfg, zone, standing, nowMs, cards, data, { people, contacts, clash }), q, b.hist, ql));
     const t0 = Date.now();
     let res = null, fail = null;
     try {
@@ -719,13 +751,13 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     }
     const u = (res && res.usage) || {};
     const text = res && Array.isArray(res.content) ? res.content.filter(c => c && c.type === 'text').map(c => c.text).join('\n') : '';
-    let answer = res && res.stop_reason === 'refusal' ? FIXED.refused[lang] : cleanReply(text, { truncated: !!res && res.stop_reason === 'max_tokens' });
-    if (!answer) answer = FIXED.refused[lang];
+    let answer = res && res.stop_reason === 'refusal' ? FIXED.refused[al] : cleanReply(text, { truncated: !!res && res.stop_reason === 'max_tokens' });
+    if (!answer) answer = FIXED.refused[al];
     // A concern the owner ordered an instruction for (handbook Part 165): the instruction goes after the model's answer, word for word, whatever the model wrote.
-    const hint = res && res.stop_reason !== 'refusal' ? concernHint(subject, q, lang, answer) : null;
+    const hint = res && res.stop_reason !== 'refusal' ? concernHint(subject, q, al, answer) : null;
     if (hint) answer = answer + '\n\n' + hint;
     // The record disagrees with the person (handbook Part 187): the question and whom to ask follow the model's words, once, word for word. Not after a refusal, and not when the model already named whom to ask.
-    if (clash && res && res.stop_reason !== 'refusal' && answer !== FIXED.refused[lang] && !/PMO Data/i.test(answer)) answer = answer + '\n\n' + clashNote(lang, cfg.contacts);
+    if (clash && res && res.stop_reason !== 'refusal' && answer !== FIXED.refused[al] && !/PMO Data/i.test(answer)) answer = answer + '\n\n' + clashNote(al, cfg.contacts);
     bump(subject, nowMs);
     const allc = allCache.get(db); if (allc) allc.n++;
     await logChat(db, { ...row, mode: 'ai', question: q, answer: answer.slice(0, LOG_ANSWER_CHARS), tokens_in: (u.input_tokens | 0) + (u.cache_creation_input_tokens | 0) + (u.cache_read_input_tokens | 0),

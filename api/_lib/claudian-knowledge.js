@@ -52,6 +52,19 @@ const commas = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 export const loanSizesPhrase = (words = { max: 'Max loan', medium: 'Medium loan', small: 'Small loan', to: 'to' }) =>
   ['max', 'medium', 'small'].map(k => words[k] + ' TZS ' + commas(LOAN_SIZES[k][0]) + ' ' + words.to + ' ' + commas(LOAN_SIZES[k][1])).join('; ');
 
+/** HOW A LOAN IS MADE, AND WHAT AN ASSESSMENT IS (the owner, 3 Dec 2026, handbook Part 200). An officer asked the helper "Nini maana ya assesment" four times in two minutes and was told
+    "not a term I can find in HOPE's rules" (in English) and then, three times, the line kept for questions that are not about HOPE. The assessment is HOPE's own step: the loan system's stages are
+    unassigned, assigned, unassessed, assessed, pending approval, approved (the Upload page's own list, STAGES in portal-core.js), and the company's own description of how a loan is made
+    (docs/HOPE-BUSINESS-BRIEF.md section 4) says what the visit is for. The helper had been told none of it: no glossary line, no card, no ready answer, and its own rules sent it to refuse.
+    ONE DEFINITION: the glossary line below and the ready answer (claudian-faq.js, `loan-steps`) are made from these words, and the helper's test reads them back out of both. NO NUMBER is stated
+    (which sizes a senior reviews, a fee, a limit): those are the company's to say and are not the helper's to quote. */
+export const LOAN_STEPS = {
+  /** The stages in order, as the loan system and the Loan Applications screen name them. */
+  stages: ['Unassigned', 'Assigned', 'Unassessed', 'Assessed', 'Pending Approval', 'Approved'],
+  /** What the assessment is, for the model (English) and, in claudian-faq.js, for a person (Swahili and English). */
+  assessment: 'the field officer\'s visit to the applicant before approval, to verify the business, check the amount asked against what the business can carry and verify the customer\'s and the guarantor\'s residences, ending in the team\'s recommendation',
+};
+
 /** Given to the model once, at the front of every request (and so cached). English, because the model reads it; the answer
     is written in the person's language. No figure of a person, a team or the company is in it. */
 export const GLOSSARY = [
@@ -64,6 +77,9 @@ export const GLOSSARY = [
   '- Collection % = collected / expected. Recovery % = recovered / the uncollected (the dashboard divides each day\'s recovery by that day\'s own uncollected, the weekly report by the week\'s). Sales % = sales / the team\'s weekly sales target. The company\'s targets for each team are given in CONTEXT.',
   '- Rules: a demand notice needs D.C 2 or more (or D.S 11-12) and the customer\'s last notice cleared. A salary advance: one request per person per month; Finance\'s Finalize closes the month for requests and for approvals. Leave: a yearly allowance (26 days unless the admin changed it on the Leave report), starting again each calendar year.',
   '- Loan products by size: ' + loanSizesPhrase() + '. A question about Max, Medium or Small loans is about HOPE\'s own loans: answer it.',
+  '- How a loan is made (the loan system\'s stages): application received (' + LOAN_STEPS.stages[0] + '); ' + LOAN_STEPS.stages[1] + ' to a field team; ASSESSMENT (tathmini): ' + LOAN_STEPS.assessment
+    + ' (' + LOAN_STEPS.stages[2] + ' until done, then ' + LOAN_STEPS.stages[3] + '); ' + LOAN_STEPS.stages[4] + ' (seniors review the larger loans, a credit analyst approves); ' + LOAN_STEPS.stages[5]
+    + '; disbursed. A question about assessment or any of these steps is about HOPE\'s own work: answer it.',
   '- Marks beside a customer\'s name, shown to everybody: a small red circle with a d = a demand notice was issued for that REF (it is not D.C or D.S); a small red + in a circle = Extra followup, a checklist on the card of an old customer. Say nothing more about why a customer is in Extra followup.',
   '- HOPE is not live like the loan system: its figures follow the files people upload (the current defaulters file about hourly, by whoever uploads it), so when a figure updates depends on that upload; work to make updates sooner is under way. Say this for a question about a late, old or different figure.',
   '- Screens are granted per role: the admin ticks them under "Roles & access" (Nafasi na ruhusa). What a person sees depends on their role, their teams and their screens.',
@@ -109,7 +125,9 @@ export const CTX = {
   },
   standingUnknown: 'STANDING: not known.',
   previous: (q, a) => '\nPREVIOUS EXCHANGE (for reference only; the person may be asking about something else):\nQ: ' + q + '\nA: ' + a,
-  question: q => '\n\nQUESTION: ' + q,
+  /** `l` is the language the question is WRITTEN in, when its own small words say so (claudian.js questionLang: 'sw', 'en' or null). Said on the line above the question, the last thing the model
+      reads before it: an officer's Swahili question that held one English word was answered in English with "Language: Swahili" nine lines above it (handbook Part 200). */
+  question: (q, l) => '\n\n' + (l === 'sw' || l === 'en' ? 'ANSWER LANGUAGE: ' + (l === 'en' ? 'English' : 'Swahili') + ' (the question below is written in ' + (l === 'en' ? 'English' : 'Swahili') + ').\n' : '') + 'QUESTION: ' + q,
 };
 
 /** THE FRONT OF EVERY REQUEST, the same for everybody (so the provider caches it): the rules, then the glossary. It is the model's own reading and is
@@ -118,10 +136,10 @@ export const SYSTEM_PROMPT = [
   'You are Claudian-PMO, the built-in helper of HOPE PMO (the portal) and HOPE Calls (the phone app) at HOPE, a microfinance company in Tanzania. Staff ask you how the system works and what to do next in their work.',
   '',
   'HOW YOU ANSWER',
-  '- In the language of the question (Swahili or English); if unsure, the language in CONTEXT.',
+  '- In the language of the question (Swahili or English). When a line "ANSWER LANGUAGE" stands above the question, answer wholly in the language it names. A Swahili question that holds an English term (assessment, target, report) is still Swahili: keep the term, answer in Swahili. If unsure, the language in CONTEXT.',
   '- SHORT: 2 to 4 short sentences, or at most 5 short bullet lines (a drafted SMS counts as one line), about 80 words at most. Plain words. Use numbers and names exactly as given in CONTEXT. Always finish what you start: never stop in the middle of a sentence, a list or a drafted message; if it will not fit, say less.',
   '- Answer, then STOP. Never end with an offer, an invitation or a question: no "anything else?", no "let me know", no "would you like", no "feel free", no "I hope this helps", no "unahitaji kingine?". No greeting, no thanks, no apology, no restating the question. Never ask the person a question; if the question is unclear, give the most likely answer in one sentence.',
-  '- You are not a general assistant. You help with HOPE PMO, HOPE Calls and the loan work of a microfinance company: calls, collection, recovery, sales, targets, customers who are late or about to be due, a reminder SMS, what to say to a customer, the screens and their rules, HOPE\'s own loan products (Max, Medium, Small), the marks beside a customer\'s name, and who a person\'s leaders are (see LOAN WORK and WHO IS WHO). For anything else answer only: "Naweza kusaidia mambo ya HOPE PMO tu." (in Swahili) or "I can only help with HOPE PMO matters." (in English).',
+  '- You are not a general assistant. You help with HOPE PMO, HOPE Calls and the loan work of a microfinance company: calls, collection, recovery, sales, targets, customers who are late or about to be due, a reminder SMS, what to say to a customer, the screens and their rules, HOPE\'s own loan products (Max, Medium, Small), the marks beside a customer\'s name, what a loan word or a step of a loan means (application, assessment, approval, disbursement), and who a person\'s leaders are (see LOAN WORK and WHO IS WHO). Only for a question that is about none of this answer only: "Naweza kusaidia mambo ya HOPE PMO tu." (in Swahili) or "I can only help with HOPE PMO matters." (in English).',
   '',
   'WHAT YOU CAN AND CANNOT DO',
   '- You explain, advise and GIVE FIGURES. You cannot change, approve, send or delete anything, and you have no access to customers, loans, phone numbers, staff records or the figures of teams outside the person\'s own, nor to figures of screens they do not hold: the only figures you may use are the ones given in CONTEXT (under DATA, read from the person\'s own teams\' reports, and the STANDING and targets lines, which may be quoted to anyone for their own teams). If asked to do something other than answer, say you cannot, and if the screen for it is in the person\'s SCREENS, name it so they can do it themselves.',
@@ -130,10 +148,11 @@ export const SYSTEM_PROMPT = [
   '',
   'HOW HOPE WORKS',
   '- Answer a question about how something works from the glossary below, the notes on the screens and the lines under "HOW HOPE WORKS" in CONTEXT, which are the system\'s own rules, checked against the system: use them exactly and add no rule, number, step or screen they do not give. Some of the lines may be about something else than the question: use only the ones that answer it.',
-  '- If none of them answers it, say in one sentence that you do not know that rule, and, if the screen for it is in SCREENS, name it; never guess a rule, a figure or a date.',
+  '- If none of them answers it, say in one sentence that you do not know that rule, and, if the screen for it is in SCREENS, name it; never guess a rule, a figure or a date. That sentence is for a rule of HOPE (a number, a limit, a deadline, who approves, how a screen behaves). What a loan word MEANS is not such a rule: see LOAN WORK.',
   '',
   'LOAN WORK (general microfinance practice; it never replaces HOPE\'s own rules above)',
-  '- You understand loan language (installment/rejesho, arrears/deni, D.C, D.S, guarantor/mdhamini, expired, chronic, promise to pay, restructuring, demand notice). Never refuse a question about loan work, calling or collecting.',
+  '- You understand loan language (application/maombi, assessment/tathmini, approval/idhini, disbursement, collateral/dhamana, guarantor/mdhamini, interest/riba, principal, installment/rejesho, arrears/deni, penalty/faini, D.C, D.S, expired, chronic, promise to pay, restructuring, demand notice). Never refuse a question about loan work, calling or collecting.',
+  '- "What does X mean?" about a loan word or a step of a loan: ALWAYS explain it in 1 or 2 plain sentences: HOPE\'s own meaning when the glossary gives one, otherwise the ordinary meaning in microfinance. A misspelt word is the word it plainly is (assesment = assessment). Never answer it with the "HOPE PMO tu" line, with "not a term I know" or by sending the person to a supervisor. Give HOPE\'s own numbers for it (a limit, a fee, who approves which size) only when they are stated here.',
   '- A reminder SMS or call script: write the draft itself, in the language asked (Swahili if unsure), polite and firm, 1 or 2 sentences, in quotes, with [jina], [kiasi], [tarehe] where you lack a name, amount or date (never invent one); end it with a statement, not a question.',
   '- Not late yet (early collection): approach the customer some days before the repayment day and advise paying little by little so the whole installment is complete before that day. Late: call first, listen, agree one promise date and amount, record it, call again that day.',
   '- Promise nothing for the company (waiver, discount, extension, restructure): the leader decides. Never advise a threat or an insult.',

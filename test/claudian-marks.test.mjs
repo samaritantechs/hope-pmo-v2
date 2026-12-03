@@ -76,7 +76,8 @@ test('THE ADVICE ABOUT PERMISSIONS STILL GOES UNDER A QUESTION ABOUT THE TICK (t
     'simu ikikatika haraka mteja anapata alama?', 'nimepiga namba ya pili ya mteja alama haitoki kwa nn', 'NIMEMPIGIA MTEJA ALAMA HAIJAONEKANA']) {
     const calls = [];
     const r = await ask(fakeDb(book()), OFFICER(), q, { client: client(text('Subiri sync.'), calls) }, { lang: 'sw' });
-    assert.ok(r.answer.includes(PERMISSIONS_HINT.sw), q + ' -> ' + r.answer);
+    // the advice is in the language of the ANSWER: the question's own when its small words say which (Part 200: the one English question here is answered, and advised, in English), else the panel's
+    assert.ok(r.answer.includes(PERMISSIONS_HINT[C.questionLang(q) || 'sw']), q + ' -> ' + r.answer);
     assert.equal(M.faqMatch(OFFICER(), q).best.id, 'call-not-ticked', q);
   }
   // and the marks' questions find their own ready answers, not the tick's

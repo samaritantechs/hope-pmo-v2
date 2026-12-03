@@ -1,5 +1,5 @@
 {
-"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys. | 2 Dec 2026 (Part 194): the entry bell-opens-card (a tap on a notification opens the customer's card) was added with 14 questions written by the author of its keys (not strangers': they say the entry answers the ways a person plainly asks).",
+"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys. | 2 Dec 2026 (Part 194): the entry bell-opens-card (a tap on a notification opens the customer's card) was added with 14 questions written by the author of its keys (not strangers': they say the entry answers the ways a person plainly asks). | 3 Dec 2026 (Part 200): the entry loan-steps (what an assessment is, and a loan's steps) was added with 14 questions. The first is a staff member's own words from a Hope Ai chat of 2 Dec (the name left out); the rest were written by the author of its keys, so they say the entry answers the ways a person plainly asks, not how strangers are served.",
 "floors": {
 "right": 75,
 "listed": 93,
@@ -1111,6 +1111,24 @@
 "does uploading the second file delete the first",
 "nina faili mbili za current napakia moja moja au pamoja",
 "how many files can i choose at once in upload"
+]
+},
+"loan-steps": {
+"direct": [
+"Nini maana ya assesment",
+"assessment ni nini",
+"what is an assessment",
+"tathmini ya mkopo ni nini",
+"what does assessed mean on a loan",
+"unassessed maana yake nini",
+"hatua za mkopo ni zipi",
+"what are the stages of a loan",
+"meaning of asesment",
+"mkopo unapitia hatua gani mpaka kuidhinishwa",
+"pending approval ni hatua gani ya mkopo",
+"assesment ya mkopo inafanywa kwa ajili ya nini",
+"what is the loan process from application to approval",
+"tathimini inafanyika kabla ya mkopo kutolewa"
 ]
 }
 },
