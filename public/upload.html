@@ -294,7 +294,7 @@
       <option value="portfolio">Full active portfolio (Defaulters + Expected) / Wadaiwa na Wanaotarajiwa</option>
     </select>
     <button type="button" id="smsExportBtn" style="margin-top:8px">Pakua faili la SMS / Download SMS file</button>
-    <div class="hint">Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no. Afisa huchaguliwa kwa kila mteja:
+    <div class="hint">Contact No, Contact Person, Ref No, Arreas, Balance, Role, Staff, Staff no. Afisa huchaguliwa kwa kila mteja:
       wa sheria kwa mdaiwa mwenye notisi ya madai, wa credit kwa mdaiwa wa D.S 1-6, wa recovery kwa wadaiwa wengine, wa collection
       kwa wanaotarajiwa leo na wa early collection kwa siku nyingine za wiki. / The staff is picked for each customer: the legal
       officer for a defaulter with a demand notice, the credit analyst for a defaulter at D.S 1-6 (not yet paid the 6th
@@ -639,10 +639,11 @@ paintWd_();
 function esc(x){ return String(x==null?'':x).replace(/[&<>"]/g, function(c){
   return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
 
-/* THE SMS FILE IS A REAL .xlsx, written by saveSmsFile_ below with the page's own spreadsheet library: the seven columns
-   of the owner's own sheet (Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no), the two phone numbers as
-   TEXT exactly as the server sent them (a phone number is never arithmetic, and a leading zero must survive), Arreas and
-   Balance as numbers so that a total or a sort still behaves (handbook Part 197). */
+/* THE SMS FILE IS A REAL .xlsx, written by saveSmsFile_ below with the page's own spreadsheet library: the eight columns
+   of the owner's own sheet (Contact No, Contact Person, Ref No, Arreas, Balance, Role, Staff, Staff no), the two phone numbers
+   and the REF as TEXT exactly as the server sent them (a phone number or a loan reference is never arithmetic: a leading zero
+   must survive and a long number must not turn into 4.23E+09), Arreas and Balance as numbers so that a total or a sort still
+   behaves (handbook Parts 197 and 199). */
 function portalCall_(code, fn, args){
   return fetch(api() + '/api/portal', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code: code, fn: fn, args: args || {}, via: hopeVia_() }) })
@@ -863,6 +864,14 @@ function smsPnorm_(v){
   d = d.replace(/^0+/, '');
   return d.slice(-9);
 }
+/* WHERE THE THREE STAFF COLUMNS ARE: read off the headers the server sent (SMS_HEADERS), never counted by hand. The sheet gained a Ref No
+   column after Contact Person on 3 Dec 2026 and a hand-counted [4] [5] [6] would have written the officer's first name over Balance. The
+   defaults are the positions of the headers as they are today, for an answer that carries none. Contact No is always the first column:
+   the gateway reads it by name and the sheet must start with it. */
+function smsCols_(d){
+  var h = (d && d.headers) || [], at = function(name, dflt){ var i = h.indexOf(name); return i < 0 ? dflt : i; };
+  return { role: at('Role', 5), staff: at('Staff', 6), no: at('Staff no', 7) };
+}
 /* What was typed into the gap form, put into the teams' slots, and the three staff columns of EVERY row filled again from them. */
 function patchSmsStaff_(exported, byTeam, pmoVal){
   var staff = exported.staff || (exported.staff = {});
@@ -876,10 +885,10 @@ function patchSmsStaff_(exported, byTeam, pmoVal){
     });
   });
   if (pmoVal) exported.pmo = pmoVal;
-  var names = exported.teamNames || [], ix = exported.teamIx || [], buckets = exported.buckets || [];
+  var names = exported.teamNames || [], ix = exported.teamIx || [], buckets = exported.buckets || [], c = smsCols_(exported);
   (exported.rows || []).forEach(function(r, i){
     var st = smsStaffFor_(buckets[i], staff[names[ix[i]]], exported.pmo);
-    r[4] = st.role; r[5] = st.name; r[6] = st.no;
+    r[c.role] = st.role; r[c.staff] = st.name; r[c.no] = st.no;
   });
   return exported;
 }
@@ -893,9 +902,9 @@ function patchSmsStaff_(exported, byTeam, pmoVal){
 var SMS_DAY_ = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 function smsSummaryLines_(d){
   var sm = d.summary || {}, rows = d.rows || [], names = d.teamNames || [], ix = d.teamIx || [], buckets = d.buckets || [], staff = d.staff || {};
-  var by = {}, pmoRows = 0, noneRows = 0, noContact = 0, fellBack = 0;
+  var by = {}, pmoRows = 0, noneRows = 0, noContact = 0, fellBack = 0, c = smsCols_(d);
   rows.forEach(function(r, i){
-    by[r[4]] = (by[r[4]] || 0) + 1;
+    by[r[c.role]] = (by[r[c.role]] || 0) + 1;
     var via = smsStaffFor_(buckets[i], staff[names[ix[i]]], d.pmo).via;
     if (via === 'pmo') pmoRows++; else if (via === 'none') noneRows++;
     if (buckets[i] <= 1 && via !== 'legal') fellBack++;        // a noticed customer who did not get the lawyer: counted from the rows as they are saved, so a number just typed is counted in

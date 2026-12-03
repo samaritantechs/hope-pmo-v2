@@ -12343,7 +12343,7 @@ The Upload page's *Pakua faili la SMS / Download SMS file* (built in August, #24
 
 ### 2. What it is
 
-**Seven columns, in the owner's words and order** (`SMS_HEADERS`, `api/_lib/portal-core.js`): Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no. A real `.xlsx` whose one worksheet is named `Sheet1`, as the gateway's importer needs (#251, unchanged); the two phone numbers are text cells, Arreas and Balance are numbers rounded UP to the next 500 (the owner's order of August, "all amounts sent in the messages must be capped 500": the same `roundUp500` a demand notice uses); Role is one of Legal, Credit, Recovery, Collection, Early Collection; Staff is the officer's first name; Staff no is the officer's number as Teams & Staff holds it.
+**Seven columns, in the owner's words and order** [eight since 3 Dec: Part 199 added Ref No after Contact Person] (`SMS_HEADERS`, `api/_lib/portal-core.js`): Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no. A real `.xlsx` whose one worksheet is named `Sheet1`, as the gateway's importer needs (#251, unchanged); the two phone numbers are text cells, Arreas and Balance are numbers rounded UP to the next 500 (the owner's order of August, "all amounts sent in the messages must be capped 500": the same `roundUp500` a demand notice uses); Role is one of Legal, Credit, Recovery, Collection, Early Collection; Staff is the officer's first name; Staff no is the officer's number as Teams & Staff holds it.
 
 **Who the staff is: the owner's four lines, asked in this order** (`smsBucketFor`, `SMS_BUCKET_CHAINS`):
 
@@ -12490,4 +12490,58 @@ A knowledge card, `reports-commission-month-widgets` (the 104th), for the people
 - **Seen in the phone-width picture, not changed** (older than this change): at 390 pixels the page's long title, *Kamisheni ya Mwezi / Month Commission*, wraps into several lines and the top bar's buttons sit over it. Offered to the owner.
 - The card's keys were tried on questions I wrote; no ready answer (the AI-off path) was written: nobody has asked about the widgets yet.
 - No `hints` tip: there is nothing to discover.
+- Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed).
+
+## Part 199 — The SMS file has a Ref No column right after the customer's name (3 Dec)
+
+> "Add ref no column After customer name in SMS files." — the owner, 3 Dec 2026
+
+### 1. What it was
+
+The sheet the owner sends to customers by SMS (Part 197) had seven columns in the owner's own words and order: Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no. The customer's REF# (the loan reference) is the key of every row of the file (it is what the file is deduplicated by) and was not in it. The very first export (before Part 197) had a *Ref No* column; the sheet the owner sent on 2 Dec did not.
+
+### 2. What it is
+
+- **Eight columns: Contact No, Contact Person, Ref No, Arreas, Balance, Role, Staff, Staff no.** Both audiences (*Defaulters only* and *Full active portfolio*) give the same sheet.
+- **Ref No is the customer's own REF#, as the deck or the expected sheet stores it, with any blanks round it taken off, written as TEXT**: a leading zero survives and a long number is not turned into 4.23E+09 by a spreadsheet. It is never empty: a row with no REF is not a row of the file (the sheet is one row for each REF).
+- **Everything from Arreas on moved one letter to the right**: Arreas C to D, Balance D to E, Role E to F, Staff F to G, Staff no G to H. The first two columns, which the gateway reads by name, are where they were. **If the gateway's template reads Arreas, Balance, Role, Staff or Staff no by letter, its mapping moves by one place: the owner was told in the reply.**
+- The words under the *Pakua faili la SMS* button name the eight columns, and Claudian-PMO's card `admin-upload-sms-sheet` (the standing order A056) does too (378 characters; the ceiling is 380).
+
+### 3. How
+
+- Server (`api/_lib/portal-core.js`): `SMS_HEADERS` has the eighth header, and the row builder in `smsBuild_` writes `String(r.ref == null ? '' : r.ref).trim()` as the third cell, for a defaulter (the deck's row) and for an expected customer (the sheet's row) alike. The REF was already one of the columns both reads select, so **no read was added**.
+- **The page no longer counts the staff columns by hand** (`public/upload.html`). The first form of this change would have moved three numbers (`r[4] r[5] r[6]` to `r[5] r[6] r[7]`) and left the same trap for the next column added. `smsCols_(d)` finds Role, Staff and Staff no by their NAMES in the `headers` the server sent (the positions of today's sheet only for an answer that carries none), and is used by both places that wrote or read a staff cell by position: `patchSmsStaff_` (the gap form: a number typed is put into the sheet in the browser) and `smsSummaryLines_` (what the page says about the file it saved). Contact No stays the first cell: the gateway reads it by name and the sheet must begin with it.
+- `docs/REPORT-PAYLOADS.md` describes the answer's eight cells and says the page reads the columns by their names.
+
+### 4. Readings that are mine (each is one line to change)
+
+1. **The header is "Ref No"**, the name the first export used (the owner wrote "ref no"): one word in `SMS_HEADERS`; the card and the words under the button follow it (a test holds the three together).
+2. **The REF is text**, not a number: exact, and safe for a gateway and for a spreadsheet. Arreas and Balance stay numbers.
+3. **"SMS files" is the one file**: there is one sheet and two audiences, and both carry the column.
+4. **The REF is written as stored** (trimmed; letters and their case kept). The key the file is deduplicated by compares it trimmed and upper-cased; the cell shows it as it is.
+
+### 5. Cost (CLAUDE.md section 1)
+
+Nothing on `/api/upload` or `/api/call`. **No read added** (the REF is already read: it is the key the rows are deduplicated by). One more cell a row in the answer and in the file (about 14 bytes a row, about 140 KB for a 10,000-row portfolio before compression). `test/speed.test.mjs` unchanged. The Upload page is its own no-cache page: no `BUILD` change, and nothing reloads but that page itself.
+
+### 6. Checked
+
+- `test/sms-sheet.test.mjs`: **20 tests** (two new). The Ref No column: third, text, trimmed, a leading zero and letters kept, for a defaulter and for an expected customer, deduplicated by the REF whichever way it is written. The page's reading of the columns off the headers: the server's headers, a sheet with another column in front, an answer with none, the patch touching nothing before Role, the summary counting the Role column. The older tests moved to the new positions.
+- `tools/browser-checks/upload-sms-sheet.mjs`: **44 points** in a real browser against the real portal code, reading the **downloaded `.xlsx`** (two new: Ref No is a text cell in every row and never empty; the sample's REF with a leading zero, an expected customer's and a noticed defaulter's as stored). The picture was looked at: the words under the button name the eight columns.
+- **20 deliberate breaks on a frozen copy, all caught on the final files**: the header list without Ref No, and with it after Arreas; the row without the REF cell, with it after Arreas, as a number, untrimmed, upper-cased, taken from the phone number, blank for the expected customers; the page patching the staff at the old positions, with the old positions as its defaults, ignoring the headers, counting the old Role position, with the words under the button without Ref No, turning the REF into a number or dropping its header when it writes the file, no longer writing the staff number, finding Staff no by the Staff header; the helper's card without Ref No, and over its length ceiling. **18 are caught by the unit tests; the two page-writer breaks (the REF turned into a number, the header dropped) are caught only by the real browser, which caught all 14 breaks it was asked about.** At the first run the unit tests caught 17: the three that were not were those two and a break that broke nothing (section 7, item 3).
+- The helper's cards (lint, retrieval floors, coverage), the language audit, the speed tests and the page tests pass (444 tests). The whole suite: 3,143 tests, all pass.
+
+### 7. Mistakes of mine
+
+1. **The card's first text was 387 characters** (the ceiling is 380): found by measuring before writing, then cut to 378. The measuring command used `node -e` with a `\u0027` inside it and the tool turned the escape into an apostrophe (the pitfall of CHAT.md section 7 again): it was measured from a file instead.
+2. **My break runner reported every browser break as MISSED at first.** It looked for failed points as lines that begin `FAIL  ` and the check prints `  FAIL <name>`. Found by reading the first lines of its log and not its totals (the lesson of Part 131); the parser was fixed (it counts the exit code too) and the whole browser run repeated: 14 of 14 caught.
+3. **One break broke nothing.** "No REF for the expected customers" tested `snapshot_type`, a column the expected rows do not carry (their read selects only what the sheet needs), so it changed nothing and the unit tests "missed" it. It was redefined on the chain the rows really take (`bucket >= 4`) and is caught.
+4. A command that reversed a very long line of CHAT.md (`rev`) stalled for two minutes before I stopped it. Harmless, and the second time: a line's tail is printed with Python.
+
+### 8. Not done, said plainly
+
+- **Not seen with the real gateway.** If the owner's gateway template reads columns by letter, the letters from Arreas on moved by one place and its mapping needs the same shift. The first two columns are read by name and did not move.
+- The words under the button name the columns and not their letters.
+- Part 197 and the CHAT.md rows of 2 Dec still say "seven columns": they are the record of what was true that day, and carry a pointer to this Part.
+- No ready answer for the helper (the AI-off path) and no `hints` tip: there is nothing to discover.
 - Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed).
