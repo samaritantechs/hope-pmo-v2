@@ -7587,14 +7587,17 @@ async function creditInfo(db, user, _args, nowMs) {
      'portfolio'   the defaulters FIRST, then this week's Expected (Monday to Friday, the sheets that are in) who are not already
                    a defaulter, deduplicated by ref: today's sheet first, then the other days.
 
-   SEVEN COLUMNS, in the owner's own words and order (the gateway reads the first two by name and the rest by letter):
+   EIGHT COLUMNS, in the owner's own words and order (the gateway reads the first two by name and the rest by letter). The sheet had
+   seven until 3 Dec 2026, when the owner asked "Add ref no column After customer name in SMS files": everything from Arreas on moved
+   one letter to the right, and the page reads the three staff columns off the headers the server sends, never by a counted position:
      A  Contact No       the customer's own phone (nine digits, as the decks store it).
      B  Contact Person   the customer's name.
-     C  Arreas           the arrears, rounded UP to the next 500.
-     D  Balance          the balance still owed, rounded UP to the next 500.
-     E  Role             Legal, Credit, Recovery, Collection or Early Collection: the desk the customer is told to ring.
-     F  Staff            that officer's FIRST NAME (a first name in the owner's sheet), as Teams & Staff names them on the customer's team.
-     G  Staff no         that officer's number, as Teams & Staff holds it (nine digits).
+     C  Ref No           the customer's REF# (the loan reference), as the deck or the expected sheet stores it, blanks trimmed: TEXT in the file.
+     D  Arreas           the arrears, rounded UP to the next 500.
+     E  Balance          the balance still owed, rounded UP to the next 500.
+     F  Role             Legal, Credit, Recovery, Collection or Early Collection: the desk the customer is told to ring.
+     G  Staff            that officer's FIRST NAME (a first name in the owner's sheet), as Teams & Staff names them on the customer's team.
+     H  Staff no         that officer's number, as Teams & Staff holds it (nine digits).
 
    WHO THE STAFF IS -- the owner's four lines, asked in THIS order (SMS_BUCKET_CHAINS, smsBucketFor):
      1. a defaulter whose REF has a DEMAND NOTICE          -> the team's LEGAL officer
@@ -7620,7 +7623,7 @@ async function creditInfo(db, user, _args, nowMs) {
    EVERY KIND OF CUSTOMER IS A CHAIN of desks tried in order; the first desk of the chain that has a NUMBER on the team answers, and
    PMO_RECOVERY_NO only when none has: a message naming nobody is worse than one naming the PMO, but a team's own officer is always
    tried first. A noticed customer whose team has no legal officer's number falls to the desk they would have had with no notice. */
-export const SMS_HEADERS = ['Contact No', 'Contact Person', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'];
+export const SMS_HEADERS = ['Contact No', 'Contact Person', 'Ref No', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'];
 /** The six chains, in a fixed order: the NUMBER of a row's chain travels to the page beside the row (see smsBuild_), so that a number
     typed into the gap form can be put into the sheet in the browser with no second read of the book. public/upload.html keeps a copy
     (SMS_BUCKET_CHAINS_): test/sms-sheet.test.mjs runs the page's resolver against this one. */
@@ -7774,7 +7777,7 @@ async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
     /* "our customers aint demanded decimals, all amounts sent in the messages must be capped 500" -- 45,333 reads as 45,500 in the
        text, and a figure already an exact multiple of 500 is left alone. The same roundUp500 the legal demand notice rounds a total
        to, so the arrears a customer is TOLD by SMS and the arrears a notice prints are never two roundings of one number. */
-    return [r.contact || '', r.full_name || '', roundUp500(r.arrears), roundUp500(r.balance), s.role, s.name, s.no];
+    return [r.contact || '', r.full_name || '', String(r.ref == null ? '' : r.ref).trim(), roundUp500(r.arrears), roundUp500(r.balance), s.role, s.name, s.no];
   };
 
   const seen = new Set();

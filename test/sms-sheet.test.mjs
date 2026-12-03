@@ -13,6 +13,8 @@
          officer and the rest of the week put earl;y collection officer)
       So update (Pakua faili la sms full active portifolio) at uploads page to always give such / that excel sheet please."
         -- the owner, 2 Dec 2026
+     and the next day, 3 Dec: "Add ref no column After customer name in SMS files." (handbook Part 199: Ref No is the third column and
+     everything from Arreas on moved one letter to the right)
 
    Through the real portal door (portalApi) over the fake book, and the page's own functions RUN out of public/upload.html. */
 import test from 'node:test';
@@ -94,20 +96,20 @@ function tables(over = {}) {
 const exportOf = (t, audience = 'portfolio', user = ADMIN, db) => portalApi(db || dbOf(t), user, 'smsExport', { audience }, NOW);
 /** The sheet's row of a customer, found by the Contact No its fixture gave it. */
 const rowOf = (d, ref, kind = 'D') => d.rows.find(r => r[0] === (kind === 'D' ? '7140' : '7120') + String(ref).padStart(5, '0'));
-const staffOf = (d, ref, kind) => rowOf(d, ref, kind).slice(4);
+const staffOf = (d, ref, kind) => rowOf(d, ref, kind).slice(5);        // Role, Staff, Staff no: the last three of the eight cells
 
 /* ---------------------------------------------------------------------------------------------------------------------------------------
    1. THE SHEET
    --------------------------------------------------------------------------------------------------------------------------------------- */
-test('THE SHEET IS THE OWNER\'S: seven columns in their words and order, one row a customer, and a row of the shape of their sample (made-up people) comes out as they wrote theirs', async () => {
-  assert.deepEqual(SMS_HEADERS, ['Contact No', 'Contact Person', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'], 'the headers, letter for letter (the gateway reads the first two by name)');
+test('THE SHEET IS THE OWNER\'S: eight columns in their words and order (Ref No right after the name), one row a customer, and a row of the shape of their sample (made-up people) comes out as they wrote theirs', async () => {
+  assert.deepEqual(SMS_HEADERS, ['Contact No', 'Contact Person', 'Ref No', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'], 'the headers, letter for letter (the gateway reads the first two by name)');
   const t = tables();
   // a row of the shape of the owner's sample, with made-up people: a number | a name | 281,000 | 281,000 | Credit | the first name | the number
   t.defaulter_snapshots.push(D('900', 'KONGOWE', { contact: '714000900', full_name: 'SAMPLE CUSTOMER ONE', arrears: 281000, balance: 281000, ds: '4-9' }));
   const d = await exportOf(t, 'defaulters');
   assert.deepEqual(d.headers, SMS_HEADERS);
-  assert.ok(d.rows.every(r => r.length === 7), 'every row has the seven cells');
-  assert.deepEqual(d.rows.find(r => r[0] === '714000900'), ['714000900', 'SAMPLE CUSTOMER ONE', 281000, 281000, 'Credit', 'Amani', '677000111']);
+  assert.ok(d.rows.every(r => r.length === 8), 'every row has the eight cells');
+  assert.deepEqual(d.rows.find(r => r[0] === '714000900'), ['714000900', 'SAMPLE CUSTOMER ONE', '900', 281000, 281000, 'Credit', 'Amani', '677000111']);
   assert.equal(d.count, d.rows.length); assert.equal(d.count, 6, 'the five defaulters of the fixture and the sample, once each');
   // a second upload of the same deck row (the same ref) is one customer
   t.defaulter_snapshots.push(D('900', 'KONGOWE', { contact: '714000900', full_name: 'SAMPLE CUSTOMER ONE' }));
@@ -123,10 +125,42 @@ test('ARREAS AND BALANCE ARE ROUNDED UP TO THE NEXT 500 ("all amounts sent in th
   const t = tables();
   t.defaulter_snapshots = [D('101', 'KONGOWE', { arrears: 45333, balance: 281001 }), D('102', 'KONGOWE', { arrears: 67800, balance: 50000 }), D('103', 'KONGOWE', { arrears: 50000, balance: 0 })];
   const d = await exportOf(t, 'defaulters');
-  assert.deepEqual(rowOf(d, 101).slice(2, 4), [45500, 281500]);
-  assert.deepEqual(rowOf(d, 102).slice(2, 4), [68000, 50000]);
-  assert.deepEqual(rowOf(d, 103).slice(2, 4), [50000, 0]);
-  assert.ok(d.rows.every(r => typeof r[2] === 'number' && typeof r[3] === 'number'), 'both land in the sheet as numbers');
+  assert.deepEqual(rowOf(d, 101).slice(3, 5), [45500, 281500]);
+  assert.deepEqual(rowOf(d, 102).slice(3, 5), [68000, 50000]);
+  assert.deepEqual(rowOf(d, 103).slice(3, 5), [50000, 0]);
+  assert.ok(d.rows.every(r => typeof r[3] === 'number' && typeof r[4] === 'number'), 'both land in the sheet as numbers');
+});
+
+/* THE REF NO COLUMN (3 Dec 2026: "Add ref no column After customer name in SMS files"): the customer's REF#, the third cell of every row. */
+test('THE REF NO COLUMN IS THE THIRD, RIGHT AFTER THE CUSTOMER\'S NAME: the customer\'s own REF as text, blanks trimmed, for a defaulter and for an expected customer, never empty', async () => {
+  const t = tables();
+  t.defaulter_snapshots.push(
+    D('0123456789', 'KONGOWE', { contact: '714000555', full_name: 'LONG REF CUSTOMER' }),            // a leading zero and ten digits: text, or a spreadsheet shows 123456789 or 1.23E+09
+    D(' 777 ', 'KONGOWE', { contact: '714000777', full_name: 'BLANKS ROUND THE REF' }),             // stored with blanks round it: written without them
+    D('Hm-0042', 'KONGOWE', { contact: '714000042', full_name: 'LETTERS IN THE REF' }));            // letters and a dash: written exactly as stored, case included
+  t.repayment_snapshots.push(E('888', 'KONGOWE', TODAY, { contact: '712000888' }));
+  const d = await exportOf(t);
+  assert.deepEqual(d.headers.slice(0, 4), ['Contact No', 'Contact Person', 'Ref No', 'Arreas'], 'Ref No stands right after the name, before the amounts');
+  assert.ok(d.rows.every(r => typeof r[2] === 'string' && r[2] !== '' && r[2] === r[2].trim()), 'every row carries its REF: text, never empty, never padded');
+  const ref = c => d.rows.find(r => r[0] === c)[2];
+  assert.equal(ref('714000555'), '0123456789', 'the leading zero survives: it is text');
+  assert.equal(ref('714000777'), '777', 'blanks round a stored REF are not written');
+  assert.equal(ref('714000042'), 'Hm-0042', 'a REF is written exactly as stored: its letters, its dash and its case');
+  assert.equal(ref('712000888'), '888', 'an expected customer carries the REF of the expected sheet');
+  assert.equal(rowOf(d, 101)[2], '101'); assert.equal(rowOf(d, 301, 'E')[2], '301');
+  // the fixture's customers: the REF is the one their number was made from, in every row, whoever the officer is
+  const special = ['714000555', '714000777', '714000042', '712000888'];
+  const plainRows = d.rows.filter(r => /^71[24]0\d{5}$/.test(r[0]) && !special.includes(r[0]));
+  assert.ok(plainRows.length >= 8, 'the fixture\'s own customers were checked: ' + plainRows.length);
+  for (const r of plainRows) assert.equal(r[0].slice(4).replace(/^0+/, ''), r[2], 'the REF of ' + r[0]);
+  // the REF a row carries is the key the file is deduplicated by: the same loan with and without the blanks is ONE row
+  t.defaulter_snapshots.push(D('777', 'KONGOWE', { contact: '714000777', full_name: 'BLANKS ROUND THE REF' }));
+  const again = await exportOf(t);
+  assert.equal(again.rows.filter(r => r[0] === '714000777').length, 1, 'one row for the loan, whichever way its REF is written');
+  assert.equal(again.rows.find(r => r[0] === '714000777')[2], '777');
+  // the defaulters-only audience carries it too
+  const only = await exportOf(t, 'defaulters');
+  assert.ok(only.rows.every(r => r.length === 8 && typeof r[2] === 'string' && r[2] !== ''));
 });
 
 /* ---------------------------------------------------------------------------------------------------------------------------------------
@@ -195,7 +229,7 @@ test('A DEFAULTER WHO HAS A NOTICE AND HAS NOT PAID THE SIXTH INSTALLMENT GOES T
   const u = tables();
   u.demand_notices = [{ id: 'n9', ref: ' ab12 ', team: 'KONGOWE', notice_date: '2026-05-01', created_at: '2026-05-01T05:00:00Z' }];
   u.defaulter_snapshots = [D('AB12', 'KONGOWE', { ds: '9-12', contact: '714000777' })];
-  assert.equal((await exportOf(u, 'defaulters')).rows[0][4], 'Legal');
+  assert.equal((await exportOf(u, 'defaulters')).rows[0][5], 'Legal');
 });
 
 /* ---------------------------------------------------------------------------------------------------------------------------------------
@@ -326,8 +360,8 @@ test('THE ANSWER SAYS WHICH DAYS\' EXPECTED SHEETS ARE IN THE FILE AND WHICH ARE
   const more = tables(); more.repayment_snapshots.push(E('306', 'KONGOWE', MON));
   const dm = await exportOf(more);
   assert.deepEqual([dm.summary.expectedToday, dm.summary.expectedWeek], [2, 3]);
-  assert.equal(dm.rows.filter(r => r[4] === 'Collection').length, dm.summary.expectedToday, 'the Collection rows of the sheet are today\'s expected');
-  assert.equal(dm.rows.filter(r => r[4] === 'Early Collection').length, dm.summary.expectedWeek, 'the Early Collection rows are the week\'s other days');
+  assert.equal(dm.rows.filter(r => r[5] === 'Collection').length, dm.summary.expectedToday, 'the Collection rows of the sheet are today\'s expected');
+  assert.equal(dm.rows.filter(r => r[5] === 'Early Collection').length, dm.summary.expectedWeek, 'the Early Collection rows are the week\'s other days');
   // the newest upload of a day is that day's sheet: a customer only on the replaced upload is not in the file
   const t = tables();
   t.repayment_snapshots.push(E('305', 'KONGOWE', THU, { upload_batch: 'bOLD', created_at: MON + 'T04:00:00Z' }));
@@ -450,6 +484,28 @@ test('THE PAGE\'S COPY OF THE STAFF RULE IS THE SERVER\'S: the same chains and r
     assert.equal(ctx.smsPnorm_(v), pnorm(v), 'the phone rule for ' + JSON.stringify(v));
 });
 
+test('THE PAGE READS THE THREE STAFF COLUMNS OFF THE HEADERS, so a column added to the sheet cannot make it write an officer over an amount or the REF', async () => {
+  const { ctx } = pageSms();
+  const d = plain(await exportOf(tables()));
+  assert.deepEqual(plain(ctx.smsCols_(d)), { role: 5, staff: 6, no: 7 }, 'the server\'s headers: Role is the sixth cell, Staff the seventh, Staff no the eighth');
+  assert.deepEqual(plain(ctx.smsCols_({})), { role: 5, staff: 6, no: 7 }, 'an answer with no headers: the positions of the sheet as it is today');
+  assert.deepEqual(plain(ctx.smsCols_(null)), { role: 5, staff: 6, no: 7 });
+  assert.deepEqual(plain(ctx.smsCols_({ headers: ['Contact No', 'Contact Person', 'Ref No', 'Branch', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'] })), { role: 6, staff: 7, no: 8 }, 'a sheet with another column in front: the page follows the headers');
+  // the patch writes where the headers say and nowhere else: the number, the name, the REF and both amounts are as the server sent them
+  const t = tables(); t.teams[0].legal_no = null;
+  const first = plain(await exportOf(t));
+  const patched = plain(ctx.patchSmsStaff_(plain(first), { KONGOWE: { team: 'KONGOWE', legal_no: '0655 123 456' } }, ''));
+  first.rows.forEach((r, i) => {
+    assert.equal(patched.rows[i].length, 8, 'still eight cells');
+    assert.deepEqual(patched.rows[i].slice(0, 5), r.slice(0, 5), 'cells A to E untouched');
+  });
+  assert.deepEqual(staffOf(patched, 103), ['Legal', 'Lawyer', '655123456']);
+  // the summary counts the Role column, not whatever else once stood in its place
+  const line = plain(ctx.smsSummaryLines_(patched))[0];
+  assert.match(line, /File saved: 9 customers\./);
+  assert.ok(['Legal 2', 'Credit 1', 'Recovery 2', 'Collection 2', 'Early Collection 2'].every(w => line.includes(w)), line);
+});
+
 test('A NUMBER TYPED INTO THE GAP FORM GOES INTO THE SHEET IN THE BROWSER, and the sheet is what a fresh download after the save gives; the book is read once', async () => {
   const t = tables();
   t.teams[0].legal_no = null; t.teams[0].expected_no = null;                // the lawyer's and the early collection officer's numbers are missing
@@ -464,6 +520,7 @@ test('A NUMBER TYPED INTO THE GAP FORM GOES INTO THE SHEET IN THE BROWSER, and t
   const patched = plain(ctx.patchSmsStaff_(plain(first), byTeam, '700000999'));
   const fresh = plain(await exportOf(null, 'portfolio', ADMIN, db));
   assert.deepEqual(patched.rows, fresh.rows, 'the sheet filled in the browser is the sheet the server now gives, row for row');
+  assert.deepEqual(patched.rows.map(r => r.slice(0, 5)), first.rows.map(r => r.slice(0, 5)), 'the staff patch writes only the last three cells: the number, the name, the REF and both amounts are as they were');
   assert.deepEqual(staffOf(patched, 103), ['Legal', 'Lawyer', '655123456']);
   assert.deepEqual(staffOf(patched, 302, 'E'), ['Early Collection', 'Early', '699111222']);
   assert.deepEqual(staffOf(patched, 201), ['Recovery', 'Rehema', '688222333'], 'a name typed for a desk nobody held is in the sheet too');
@@ -527,8 +584,8 @@ test('THE PAGE SAYS WHAT THE FILE HOLDS, and asks first when the demand notices 
   const lines = plain(ctx.smsSummaryLines_(plain(await exportOf(t))));
   assert.ok(lines.some(l => /2 with a demand notice are on a team with no legal officer's number/.test(l)));
   assert.ok(lines.some(l => /1 carry the PMO number/.test(l)));
-  // the page's hint names the seven columns and the four lines
-  assert.match(PAGE, /Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no\./);
+  // the page's hint names the eight columns and the four lines
+  assert.match(PAGE, /Contact No, Contact Person, Ref No, Arreas, Balance, Role, Staff, Staff no\./);
 });
 
 /* CLAUDIAN-PMO IS TAUGHT IN THE SAME COMMIT (the standing order of 1 Dec, ledger A056): the card says what the sheet holds in the sheet's own
@@ -538,8 +595,8 @@ test('THE HELPER\'S CARD SAYS WHAT THE FILE HOLDS, in the sheet\'s own headers, 
   const card = K.CARDS.find(c => c.id === 'admin-upload-sms-sheet');
   assert.ok(card, 'the card exists');
   assert.deepEqual(card.tabs, ['upload']); assert.equal(card.where, 'web'); assert.equal(card.leader, false);
-  // the seven headers, exactly as the server writes them, in order
-  assert.ok(card.text.includes(SMS_HEADERS.join(', ')), 'the card names the seven columns as the sheet does: ' + SMS_HEADERS.join(', '));
+  // the eight headers, exactly as the server writes them, in order
+  assert.ok(card.text.includes(SMS_HEADERS.join(', ')), 'the card names the eight columns as the sheet does: ' + SMS_HEADERS.join(', '));
   assert.match(card.text, /rounded up to 500/);
   // the five desks, in the order the rule asks them, each by the word the Role column or the rule uses
   const at = w => card.text.indexOf(w);

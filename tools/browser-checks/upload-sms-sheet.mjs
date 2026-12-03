@@ -13,14 +13,16 @@
          officer and the rest of the week put earl;y collection officer)
       So update (Pakua faili la sms full active portifolio) at uploads page to always give such / that excel sheet please."
         -- the owner, 2 Dec 2026
+      and the next day, 3 Dec: "Add ref no column After customer name in SMS files." (handbook Part 199: Ref No is the third column and
+      everything from Arreas on is one letter to the right of where it was)
 
    What a person at the keyboard meets, and what the file that lands in Downloads holds (it is opened here with the same spreadsheet
    library the SMS gateway's importer would meet: a real .xlsx, a worksheet named Sheet1):
 
-     1.  the full active portfolio: ONE request, ONE file; Sheet1; the seven headers letter for letter; a row of the shape of the owner's own sample;
+     1.  the full active portfolio: ONE request, ONE file; Sheet1; the eight headers letter for letter (Ref No right after the name); a row of the shape of the owner's own sample;
          a noticed customer with the lawyer, a D.S 1-6 customer with the credit analyst, the rest with the recovery officer, today's
          expected with the collection officer and the other days' with the early collection officer; the amounts are numbers, the
-         phone numbers text; and the page SAYS what the file holds (how many to each desk, which days' sheets are in it);
+         phone numbers and the REF text; and the page SAYS what the file holds (how many to each desk, which days' sheets are in it);
      2.  defaulters only: the same sheet without the expected;
      3.  a number is missing (the lawyer's): the page asks for it BEFORE the download, by the lawyer's name; typed and saved, the file
          carries it as Teams & Staff stores it, the server was asked for the book ONCE, and the number is on the team afterwards;
@@ -88,7 +90,7 @@ function tables(over = {}) {
     roles: [{ role: 'ADMIN', tabs: ['upload', 'settings'] }],
     settings: [],
     defaulter_snapshots: [
-      D('900', 'KONGOWE', { contact: '714000900', full_name: 'SAMPLE CUSTOMER ONE', ds: '4-9' }),      // the sample row: Credit, the analyst's first name
+      D('0123456900', 'KONGOWE', { contact: '714000900', full_name: 'SAMPLE CUSTOMER ONE', ds: '4-9' }),      // the sample row: Credit, the analyst's first name; its REF has a leading zero, which only a TEXT cell keeps
       D('102', 'KONGOWE', { ds: '9-12', status: 'Chronic', arrears: 45333, balance: 67800 }),               // the rest: Recovery; rounded up to 45,500 and 68,000
       D('103', 'KONGOWE', { ds: '9-12', status: 'Expired' }),                                               // a demand notice: Legal
       D('104', 'KONGOWE', { ds: '2-12', status: 'Chronic' }),                                               // a notice AND D.S 1-6: Legal
@@ -97,7 +99,7 @@ function tables(over = {}) {
       { id: 'n1', ref: '103', team: 'KONGOWE', full_name: 'CUSTOMER 103', notice_date: '2026-06-01', total_demand: 900000, issued_by: 'LAWYER LEAH', created_at: '2026-06-01T05:00:00Z' },
       { id: 'n2', ref: '104', team: 'KONGOWE', full_name: 'CUSTOMER 104', notice_date: '2026-06-02', total_demand: 900000, issued_by: 'LAWYER LEAH', created_at: '2026-06-02T05:00:00Z' },
     ],
-    repayment_snapshots: [E('301', 'KONGOWE', TODAY), E('302', 'KONGOWE', THU), E('303', 'KONGOWE', MON), E('900', 'KONGOWE', TODAY)],
+    repayment_snapshots: [E('301', 'KONGOWE', TODAY), E('302', 'KONGOWE', THU), E('303', 'KONGOWE', MON), E('0123456900', 'KONGOWE', TODAY)],
     ...over,
   };
 }
@@ -160,7 +162,7 @@ async function saved(page, press) {
   const ws = wb.Sheets[wb.SheetNames[0]];
   return { name: dl.suggestedFilename(), sheets: wb.SheetNames, ws, aoa: XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' }) };
 }
-const HEADERS = ['Contact No', 'Contact Person', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'];
+const HEADERS = ['Contact No', 'Contact Person', 'Ref No', 'Arreas', 'Balance', 'Role', 'Staff', 'Staff no'];
 const byContact = (f, c) => f.aoa.find(r => String(r[0]) === c);
 const doneText = page => page.evaluate(() => { const b = document.getElementById('smsDoneBox'); return b && b.className !== 'hide' ? b.innerText : ''; });
 
@@ -172,23 +174,29 @@ await section('1 portfolio', async () => {
   check('1 one request for the export, and no other', calls.filter(c => c === 'smsExport').length === 1 && calls.length === 1, calls.join(','));
   check('1 the file is a real workbook whose one sheet is named Sheet1', f.sheets.length === 1 && f.sheets[0] === 'Sheet1', f.sheets.join(','));
   check('1 it is named for the audience and the day', /^sms-portfolio-\d{4}-\d{2}-\d{2}\.xlsx$/.test(f.name), f.name);
-  check('1 the seven headers, letter for letter', JSON.stringify(f.aoa[0]) === JSON.stringify(HEADERS), JSON.stringify(f.aoa[0]));
-  check('1 a row of the shape of the owner\'s sample comes out as they wrote theirs', JSON.stringify(byContact(f, '714000900')) === JSON.stringify(['714000900', 'SAMPLE CUSTOMER ONE', 281000, 281000, 'Credit', 'Amani', '677000111']), JSON.stringify(byContact(f, '714000900')));
-  check('1 the rest of the defaulters: the recovery officer, amounts rounded up to 500', JSON.stringify(byContact(f, '714000102')) === JSON.stringify(['714000102', 'CUSTOMER 102', 45500, 68000, 'Recovery', 'Juma', '688000111']), JSON.stringify(byContact(f, '714000102')));
-  check('1 a demand notice: the legal officer', JSON.stringify(byContact(f, '714000103').slice(4)) === JSON.stringify(['Legal', 'Lawyer', '655000333']), JSON.stringify(byContact(f, '714000103')));
-  check('1 a notice AND D.S 1-6: the legal officer', JSON.stringify(byContact(f, '714000104').slice(4)) === JSON.stringify(['Legal', 'Lawyer', '655000333']), JSON.stringify(byContact(f, '714000104')));
-  check('1 today\'s expected: the collection officer', JSON.stringify(byContact(f, '712000301')) === JSON.stringify(['712000301', 'PAYER 301', 0, 320500, 'Collection', 'Collins', '611000444']), JSON.stringify(byContact(f, '712000301')));
-  check('1 another day\'s expected: the early collection officer', JSON.stringify(byContact(f, '712000302').slice(4)) === JSON.stringify(['Early Collection', 'Early', '699000222']) && JSON.stringify(byContact(f, '712000303').slice(4)) === JSON.stringify(['Early Collection', 'Early', '699000222']));
+  check('1 the eight headers, letter for letter (Ref No right after the name)', JSON.stringify(f.aoa[0]) === JSON.stringify(HEADERS), JSON.stringify(f.aoa[0]));
+  check('1 a row of the shape of the owner\'s sample comes out as they wrote theirs', JSON.stringify(byContact(f, '714000900')) === JSON.stringify(['714000900', 'SAMPLE CUSTOMER ONE', '0123456900', 281000, 281000, 'Credit', 'Amani', '677000111']), JSON.stringify(byContact(f, '714000900')));
+  check('1 the rest of the defaulters: the recovery officer, amounts rounded up to 500', JSON.stringify(byContact(f, '714000102')) === JSON.stringify(['714000102', 'CUSTOMER 102', '102', 45500, 68000, 'Recovery', 'Juma', '688000111']), JSON.stringify(byContact(f, '714000102')));
+  check('1 a demand notice: the legal officer', JSON.stringify(byContact(f, '714000103').slice(5)) === JSON.stringify(['Legal', 'Lawyer', '655000333']), JSON.stringify(byContact(f, '714000103')));
+  check('1 a notice AND D.S 1-6: the legal officer', JSON.stringify(byContact(f, '714000104').slice(5)) === JSON.stringify(['Legal', 'Lawyer', '655000333']), JSON.stringify(byContact(f, '714000104')));
+  check('1 today\'s expected: the collection officer', JSON.stringify(byContact(f, '712000301')) === JSON.stringify(['712000301', 'PAYER 301', '301', 0, 320500, 'Collection', 'Collins', '611000444']), JSON.stringify(byContact(f, '712000301')));
+  check('1 another day\'s expected: the early collection officer', JSON.stringify(byContact(f, '712000302').slice(5)) === JSON.stringify(['Early Collection', 'Early', '699000222']) && JSON.stringify(byContact(f, '712000303').slice(5)) === JSON.stringify(['Early Collection', 'Early', '699000222']));
   check('1 a defaulter who is on an expected sheet is one row', f.aoa.filter(r => String(r[0]) === '714000900').length === 1 && f.aoa.length === 1 + 4 + 3, String(f.aoa.length));
   // cell types, as the gateway's importer meets them: the amounts are numbers, the phone numbers text
   const cell = a => f.ws[a] || {};
-  check('1 Arreas and Balance are number cells; Contact No and Staff no are text cells', cell('C2').t === 'n' && cell('D2').t === 'n' && cell('A2').t === 's' && cell('G2').t === 's',
-    [cell('A2').t, cell('C2').t, cell('D2').t, cell('G2').t].join(','));
+  check('1 Arreas and Balance are number cells; Contact No, Ref No and Staff no are text cells', cell('D2').t === 'n' && cell('E2').t === 'n' && cell('A2').t === 's' && cell('C2').t === 's' && cell('H2').t === 's',
+    [cell('A2').t, cell('C2').t, cell('D2').t, cell('E2').t, cell('H2').t].join(','));
+  // the REF is a text cell in EVERY row, never empty, and what it holds is the customer's own REF: a leading zero kept, and each expected customer the REF of its sheet
+  const refCells = f.aoa.slice(1).map((r, i) => ({ v: r[2], t: (f.ws['C' + (i + 2)] || {}).t }));
+  check('1 Ref No is a text cell in every row, never empty', refCells.length === 7 && refCells.every(c => c.t === 's' && typeof c.v === 'string' && c.v !== ''), JSON.stringify(refCells));
+  check('1 ... the customer\'s own REF: the sample\'s leading zero kept, an expected customer\'s and a noticed defaulter\'s as stored',
+    byContact(f, '714000900')[2] === '0123456900' && byContact(f, '712000301')[2] === '301' && byContact(f, '714000103')[2] === '103',
+    JSON.stringify([byContact(f, '714000900')[2], byContact(f, '712000301')[2], byContact(f, '714000103')[2]]));
   const said = await doneText(page);
   check('1 the page says what the file holds: how many to each desk', /File saved: 7 customers\. Legal 2 \u00B7 Credit 1 \u00B7 Recovery 1 \u00B7 Collection 1 \u00B7 Early Collection 2\./.test(said), said.slice(0, 200));
   check('1 ... how many the notice-first choice decided', /1 have a demand notice AND are at D\.S 1-6: they were given the legal officer/.test(said));
   check('1 ... and which days\' sheets are in the file and which are not uploaded yet', /Mon 1, Wed \(leo \/ today\) 1, Thu 1/.test(said) && /Not uploaded yet: Tue, Fri/.test(said), said.slice(-260));
-  check('1 the hint under the button names the seven columns', await page.evaluate(() => /Contact No, Contact Person, Arreas, Balance, Role, Staff, Staff no\./.test(document.body.innerText)));
+  check('1 the hint under the button names the eight columns', await page.evaluate(() => /Contact No, Contact Person, Ref No, Arreas, Balance, Role, Staff, Staff no\./.test(document.body.innerText)));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'sms-sheet-desktop.png'), fullPage: true });
   await ctx.close();
 });
@@ -198,7 +206,7 @@ await section('2 defaulters', async () => {
   const { page, ctx } = await open(tables());
   await page.selectOption('#smsAudience', 'defaulters');
   const f = await saved(page, () => page.click('#smsExportBtn'));
-  check('2 defaulters only: the same seven headers', JSON.stringify(f.aoa[0]) === JSON.stringify(HEADERS));
+  check('2 defaulters only: the same eight headers', JSON.stringify(f.aoa[0]) === JSON.stringify(HEADERS));
   check('2 ... the four defaulters and nobody from an expected sheet', f.aoa.length === 5 && !f.aoa.some(r => String(r[0]).startsWith('7120')), String(f.aoa.length));
   check('2 ... named for its audience', /^sms-defaulters-/.test(f.name), f.name);
   const said = await doneText(page);
@@ -218,8 +226,8 @@ await section('3 gap filled', async () => {
   check('3 nothing was saved yet', (await doneText(page)) === '');
   await page.fill('#smsGapsBox input[data-part="phone"]', '0655 123 456');
   const f = await saved(page, () => page.click('#smsGapsSave'));
-  check('3 the noticed customers carry the number just typed, as Teams & Staff stores it', JSON.stringify(byContact(f, '714000103').slice(4)) === JSON.stringify(['Legal', 'Lawyer', '655123456']) && byContact(f, '714000104')[6] === '655123456', JSON.stringify(byContact(f, '714000103')));
-  check('3 everybody else is as they were', JSON.stringify(byContact(f, '714000900').slice(4)) === JSON.stringify(['Credit', 'Amani', '677000111']) && byContact(f, '712000301')[4] === 'Collection');
+  check('3 the noticed customers carry the number just typed, as Teams & Staff stores it', JSON.stringify(byContact(f, '714000103').slice(5)) === JSON.stringify(['Legal', 'Lawyer', '655123456']) && byContact(f, '714000104')[7] === '655123456', JSON.stringify(byContact(f, '714000103')));
+  check('3 everybody else is as they were', JSON.stringify(byContact(f, '714000900').slice(5)) === JSON.stringify(['Credit', 'Amani', '677000111']) && byContact(f, '712000301')[5] === 'Collection');
   check('3 the book was read ONCE: one smsExport, then the save of the team, and nothing after it', JSON.stringify(calls) === JSON.stringify(['smsExport', 'saveTeam']), calls.join(','));
   check('3 the number is on the team now', db._dump('teams').find(x => x.team === 'KONGOWE').legal_no === '655123456', String(db._dump('teams').find(x => x.team === 'KONGOWE').legal_no));
   const said = await doneText(page);
@@ -235,7 +243,7 @@ await section('4 gap skipped', async () => {
   await page.click('#smsExportBtn');
   await page.waitForSelector('#smsGapsSkip');
   const f = await saved(page, () => page.click('#smsGapsSkip'));
-  check('4 skipped: the noticed customers take the desk they would have had', JSON.stringify(byContact(f, '714000103').slice(4)) === JSON.stringify(['Recovery', 'Juma', '688000111']) && JSON.stringify(byContact(f, '714000104').slice(4)) === JSON.stringify(['Credit', 'Amani', '677000111']));
+  check('4 skipped: the noticed customers take the desk they would have had', JSON.stringify(byContact(f, '714000103').slice(5)) === JSON.stringify(['Recovery', 'Juma', '688000111']) && JSON.stringify(byContact(f, '714000104').slice(5)) === JSON.stringify(['Credit', 'Amani', '677000111']));
   check('4 ... with one request and no save', JSON.stringify(calls) === JSON.stringify(['smsExport']), calls.join(','));
   const said = await doneText(page);
   check('4 ... and the page says how many', /2 with a demand notice are on a team with no legal officer's number/.test(said), said.slice(0, 300));
@@ -258,7 +266,7 @@ await section('5 notices unread', async () => {
   check('5 No: nothing is saved and nothing is said to be', got === false && (await doneText(page)) === '');
   answer = true;
   const f = await saved(page, () => page.click('#smsExportBtn'));
-  check('5 Yes: the file is saved, the noticed customers with the desk they would have had', byContact(f, '714000103')[4] === 'Recovery' && byContact(f, '714000104')[4] === 'Credit');
+  check('5 Yes: the file is saved, the noticed customers with the desk they would have had', byContact(f, '714000103')[5] === 'Recovery' && byContact(f, '714000104')[5] === 'Credit');
   check('5 ... and the page says nobody was given the legal officer', /demand notices could NOT be read: nobody was given the legal officer/.test(await doneText(page)));
   await ctx.close();
 });
@@ -277,7 +285,7 @@ await section('5b the PMO number', async () => {
   check('5b the PMO Recovery number is asked for when a team has nobody at all', /PMO Recovery No/.test(asked), asked.slice(0, 200));
   await page.fill('#smsGapsBox input[data-gap="pmo"]', '700000999');
   const f = await saved(page, () => page.click('#smsGapsSave'));
-  check('5b the customer of the team with nobody carries the PMO number just typed', JSON.stringify(byContact(f, '714000201').slice(4)) === JSON.stringify(['Recovery', '', '700000999']), JSON.stringify(byContact(f, '714000201')));
+  check('5b the customer of the team with nobody carries the PMO number just typed', JSON.stringify(byContact(f, '714000201').slice(5)) === JSON.stringify(['Recovery', '', '700000999']), JSON.stringify(byContact(f, '714000201')));
   check('5b ... saved as the setting, with the book read once', JSON.stringify(calls) === JSON.stringify(['smsExport', 'settingSet']) && (db._dump('settings').find(x => x.key === 'PMO_RECOVERY_NO') || {}).value === '700000999', calls.join(','));
   check('5b ... and the page says one customer carries the PMO number', /1 carry the PMO number/.test(await doneText(page)), (await doneText(page)).slice(0, 300));
   await ctx.close();
