@@ -12620,3 +12620,78 @@ Nothing on `/api/upload` or `/api/call` (the helper is its own function; the imp
 - The officer's four answers were to a person marked BEHIND and none pushed portfolio calls: a refusal never does. Not changed.
 - The header comment of `test/claudian-cards-retrieval.test.mjs` still counts 102 cards (there are 105); the floors it holds are unchanged.
 - Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed; the owner's next order, the message button on every customer card, is waiting).
+
+## Part 201 — The payment steps by SMS, from the customer's card (3 Dec)
+
+> "All customer cards should have messege icon button to send them payment steps whenever needed - so if pressed it should open messege inbox of android phone with ready message to the custyomer inbox carrying the kumbkumbu no / ref no already - ive limited the text to keep characters few
+>
+> JINSI YA KUJILIPIA KUPITIA YAS
+> Piga \*150\*01# Chagua 4: Lipa Bili
+> Ingiza Namba Ya Kampuni: 373337
+> Kumb No. [Ref Number]
+> Weka Kiasi, Hakiki Jina Lako
+> Weka Namba Ya Siri" — the owner, 3 Dec 2026, while Part 200 was in testing (ledger A072)
+
+### 1. What the owner asked
+
+A button on the customer's card that opens the Android phone's own message app with the payment steps already written, in that customer's conversation, with the customer's REF as the **Kumb No.**, so that an officer who is asked "how do I pay?" sends the steps in two taps instead of typing them.
+
+### 2. Checked before anything was written (the owner's fear: a change must not disturb what works)
+
+- **No new Android app.** `MainActivity.shouldOverrideUrlLoading` hands a `tel:` link to the dialer and an `sms:` link (and `mailto:`, `whatsapp:`) to the phone's own app by an `ACTION_VIEW` intent, **before** it judges which host a link goes to; the branch has been there since 26 July (#5, `3696a53`), so it is in every app a handset can have today. A page link `sms:<number>?body=<text>` therefore works in every installed app, and **the portal's own "Ujumbe wa kudai / Demand message" SMS button already builds the same form** (`'sms:' + contact + '?body=' + encodeURIComponent(text)`, `demandMessage` in `api/_lib/portal-core.js`) and the owner uses it. A test reads the Java source and fails if that branch changes.
+- **No read added to `/api/call`.** The customer's number and REF are on the row the phone already holds (every list, the search, the notification's card): the button is built by the page from the row, asks the server for nothing and stores nothing (a test reads the code for a request, a stored value and a timer).
+- **The row of a LIST has one round call button and room for nothing else**: the name line is cut with an ellipsis and carries the grey *Amepigiwa leo* tick (Part 179, addendum 3: measured, the tick is already cut on a long name, and 24 people reported it on 26 Nov). A second 44-pixel button there would make both worse, so the button is on the **sheet** (the card that opens on a tap), which every list, the search and the bell's card share.
+
+### 3. What it is
+
+1. **On the customer's sheet** (HOPE Calls), in the customer's own call row, right after "📞 Mteja · number": a blue **💬 SMS** button, at least 44 by 44 pixels, as tall as the call button beside it. Its link is `sms:+255<the customer's number>?body=<the six lines>`: the number is the one the call button dials (`telHref`), the text is the owner's six lines word for word with the customer's REF in the *Kumb No.* line, **percent-encoded once** (the `#` of `*150*01#` is `%23`: a bare one would cut the message there; each line break is `%0A`). The phone's message app opens in that customer's conversation with the message ready; **nothing is sent until the officer presses send there**, from their own SIM.
+2. **It is not drawn** when the customer has no number (the row says *Hana namba*, as before), has no REF, is a **search result that is only a loan** (an application or a loan not on any list: `src` LOAN: there is nothing to pay yet and its number may not be the reference a payment is made against), or for the **guarantor's** line.
+3. **The portal's customer card** (the drawer that opens from the defaulter lists) has the same row, "Hatua za malipo / Payment steps", right under the customer's number, **only where there is an SMS app that reads that link**: inside the installed app (its bridge is in the window) or in an Android phone's browser. On a computer there is no row (a button that does nothing is worse than none) and **an iPhone is not offered it** (iOS reads the message of such a link another way, so the message would open empty).
+4. **One text, two pages:** `PAY_SMS_LINES` is written in `public/call.html` and in `public/app.html`, and `test/pay-sms.test.mjs` holds the two equal to the owner's words, which are written again in the test on purpose. The company number and the dial code are in nothing else in the repository.
+5. **Claudian-PMO is taught it in the same commit** (the standing order, ledger A056): a knowledge card (`calls-payment-steps-sms`, the 106th, for everybody, 338 characters) and a ready answer (`payment-steps-sms`, the 36th, for everybody), in both languages. **They state the steps, the dial code and the company number** (an officer asked "which paybill do customers use" is a plain question; it was in the fixture of questions the helper could not answer): a test holds the code and the number in the card and in both answers to the page's lines, and that no other long number is in them.
+
+### 4. How
+
+- `public/call.html`: `PAY_SMS_LINES`, `PAY_SMS_TITLE`, `paySmsText_(ref)`, `paySmsHref_(row)`, `paySmsBtn_(row)` (after `disbHtml_`, in the block the sheet's tests already cut out), one call in `sheetSkeleton`, `.callrow .smsbtn`, `CALL_BUILD 2026-12-03-a`. **`.callrow` now stretches its buttons** (`align-items:stretch`: so that the two buttons are exactly as tall), which also levels the two buttons of the location prompt (*Ndiyo / Hapana*) when their words wrap differently: harmless, and the only other row that has two buttons.
+- `public/app.html`: the same lines, `paySmsHref_(contact, ref)`, `smsCan_()`, `paySmsRow_(row)` (one line in `openFollowup`, right after the Contact row), `.frow .smslink` (44 pixels high, in the dark theme too), `BUILD 2026-12-03-a`.
+- `api/_lib/claudian-cards-data.js`, `claudian-faq.js`, `claudian-faq-keys.js` and the two fixtures: the card, the entry, 19 keys for it and 24 for the card (phrases that name the thing: *sms_button*, *kitufe_cha_sms*, *payment_steps*, *hatua_za_malipo*, *kumb_no*, *lipa_bili*, *paybill* ...; **not a lone `sms`**: 23 stored questions are about the Upload page's SMS file and a lone word would have sent them this card), twelve questions for the card and fifteen for the entry (the 15th a stranger's, moved from the uncovered list).
+
+### 5. Readings that are mine (each is one line to change)
+
+1. **"Customer card" is the sheet that opens on a tap** (the card the owner calls a card in Part 145 too), not a row of a list. A button on the rows is one more line in `rowHtml` and one more thing for the name line to give room to.
+2. **The number is the customer's own**, the one the call button dials: not the guarantor's and not a number recorded under "Ana namba nyingine".
+3. **The portal's card has it too** (the owner said "all customer cards"), on a phone only.
+4. **The message goes out exactly as written.** With a 10-digit REF it is **164 characters, with an 11-digit one 165: four or five over one SMS (160)**, so the phone sends it as two parts (a cost to the officer's airtime). Without its first line (*JINSI YA KUJILIPIA KUPITIA YAS*) it is 133 and goes as one. The words are the owner's to shorten.
+5. **No button for an application found by Search**: its number is the applicant's and its reference is not yet a loan's Kumb No.
+
+### 6. Cost (CLAUDE.md section 1)
+
+Nothing on `/api/upload` or `/api/call` (a test fails on the company number, the dial code or the function names in `api/upload.js`, `api/call.js` or `api/_lib/call-core.js`). **No read added anywhere**: arithmetic on a row the page holds. The call page grew by 3,009 bytes (1,219 compressed) and the portal page by 2,983 (1,154 compressed): each handset reloads the call page once and each browser the portal page once. No app version. The helper's card is sent only for a question it answers (at most three cards, 1,100 characters, as before).
+
+### 7. Checked
+
+- `test/pay-sms.test.mjs` (new, **12 tests**): the message equals the owner's six lines for any REF (a `$&` in a REF, a REF that looks like the placeholder, blanks round it); the link read by the browser's own URL parser and by hand (the number in every form it is stored in, the `#` encoded, five `%0A`, no space or `&` or `"` in it); no link without a number, without a REF, for a loan; the sheet built by the page's own `sheetSkeleton` (one link, in the first call row, after the call button, none on the guarantor's row, none on the list row's builder); the portal's row on an Android browser, the installed app and not on a computer or an iPhone; the two pages' lines, title and links equal; the app's Java source; no request, no stored value, no timer; the server files; the helper's card and answers held to the page's code and number, offered to every kind of person, found from the questions people ask and **not** sent for the Upload page's SMS-file questions.
+- **`tools/browser-checks/pay-sms.mjs` (new): 60 points in a real browser** on the real phone page against the real call API and on the real portal page against the real portal API: the link and the message exactly; the button is 44 pixels or more each way, on one line with the call button and as tall as it, inside the card and the page, its words not cut, at **390, 360 and 320 pixels** (including a twelve-digit number that makes the call button wrap); a tap follows the link and asks the server for nothing; a customer on today's Expected sheet and one the search found have it, an application has none; the portal's card on a computer, an Android browser, the dark theme and the installed app; the two pages' lines equal. **The pictures were looked at** (`SHOTS=<dir>`). The kept check of the search card now counts the call links only (`a[href^="tel:"]`).
+- The other kept browser checks that draw the sheet or the drawer, run on the change: `call-search-card` 23, `call-extra` 52, `call-customer-location` 57, and the rest of the batch in the pull request.
+- **Every stored question, before and after** (the protocol of Parts 163, 187 and 200): ready answers: 12,260 question-and-person pairs, **only the new entry's own 25 questions changed, none other (0)**; cards: 14,640 pairs, **84 changed, every one toward the new card (the questions about it), none pushed an older card out, no weight moved (0)**, the independent suite finds the same 72 of 109 before and after, and the cards' own questions are found 973 before, **985 after (the new card's twelve)**.
+- **Deliberate breaks on a frozen copy: the run was still going when this was first pushed; the final count replaces this line.**
+- The helper's 196 tests and the whole suite: the whole suite passed (3,166 tests) on its first full run, before the notes were finished; the final run follows.
+
+### 8. Mistakes of mine
+
+1. **The first browser run failed two layout points of my own**: the SMS button was three pixels taller than the call button beside it and the portal's link was 32 pixels high. The row now stretches its buttons and both links are 44 pixels, and the check holds both.
+2. **The portal row was first offered on an iPhone** too; reading how iOS takes the message of such a link (another separator) while writing the test showed the message would open empty there, before it shipped.
+3. **One of the card's own twelve questions was not found**: older cards of 377 characters each filled the 1,100-character cap and my card, at 364, was left out as the third. The measure, not the keys, said so; the card is 338 characters now (**two cards of 380 leave 340: a card of 340 or less always fits as a third**).
+4. **A stranger's question had been sitting under "uncovered"** (which paybill the customers use): the new entry answers it, and it was moved to the entry's list.
+5. A stray non-ASCII character (a middle dot) went into the kept check through the file tool: the scan of the new files found it.
+6. **A tap in a desktop browser is kept for last.** Chromium has no SMS app, so the tap on the link makes it refuse (*Failed to launch 'sms:...'*), and after it the next typed text did not reach the page (seen: the search box stayed empty and the next steps found nothing). The check taps once, on a page of its own, after everything else, and says so; on a phone the app hands the link to the SMS app and the page never navigates.
+
+### 9. Not done, said plainly
+
+- **Not seen on a real phone.** What the message app does with `sms:+255...?body=` and its line breaks is Android's and the app's (Google Messages, Samsung Messages): the demand message's SMS button already uses the same form and the owner uses it, but I have not seen this one open.
+- **The message is two SMS parts as it stands** (164 or 165 characters): shortening is the owner's to decide.
+- **No button on the rows of the lists**, and none for the guarantor: one line each if wanted.
+- **The portal's card has it on Android only**; no iPhone.
+- No `hints` tip: the button says what it does (its title is in both languages).
+- **The helper was not run against the real provider** (this chat holds no key): the first real chat that asks about the button is the test (its grey note should read `cards: calls-payment-steps-sms`).
+- Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed).

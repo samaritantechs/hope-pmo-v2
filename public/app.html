@@ -603,6 +603,11 @@
   .frow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
   .frow:last-child{border-bottom:0}
   .frow>span:first-child{color:var(--mut)}
+  /* The payment-steps SMS link on the customer's card (Part 201): a small button a finger can find, in both themes (--b700 is chosen for a light page and the dark theme
+     does not redefine it, so the dark rule names its own colours). */
+  .frow .smslink{display:inline-flex;align-items:center;gap:4px;margin:-3px 0;padding:7px 14px;min-height:44px;border-radius:9px;background:var(--b50);color:var(--b700);border:1px solid var(--b300);font-weight:700;text-decoration:none;white-space:nowrap}
+  .frow.smsrow{align-items:center}
+  body.dark .frow .smslink{color:#BFDBFE;border-color:#3B5B8C}
   .hist{font-size:12px;padding:8px 0;border-bottom:1px solid var(--line)}
   .hist:last-child{border-bottom:0}
   .hist .t{display:flex;justify-content:space-between;color:var(--soft);font-size:10.5px;margin-bottom:2px}
@@ -903,7 +908,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-02-f';
+var BUILD = '2026-12-03-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2262,6 +2267,26 @@ function telHref_(v){
   var d = String(v==null?'':v).replace(/\D/g,'');
   if (!d) return '';
   return d.indexOf('255')===0 ? '+'+d : '+255'+d.replace(/^0+/,'');
+}
+/* THE PAYMENT STEPS, BY SMS, FROM THE CUSTOMER'S CARD (3 Dec 2026, handbook Part 201) -- "All customer cards should have messege icon button to send them payment steps
+   whenever needed - so if pressed it should open messege inbox of android phone with ready message to the custyomer inbox carrying the kumbkumbu no / ref no already"
+   (the owner). The six lines are the owner's own words, sent exactly as given, and they are the call app's (PAY_SMS_LINES in public/call.html: test/pay-sms.test.mjs
+   holds the two equal); {ref} is the customer's REF, the Kumb No. they pay against. It is a link (sms:<number>?body=<text>) that the phone's own SMS app opens with the
+   message ready; nothing is sent until the person presses send, and the portal asks the server for nothing. It is drawn only where there is an SMS app that reads that link:
+   inside the installed app, or in an Android phone's own browser (smsCan_); on a computer the row is not there at all, rather than a button that does nothing, and an iPhone
+   (which reads the message of such a link another way) is not offered one that would open an empty message. */
+var PAY_SMS_LINES = ['JINSI YA KUJILIPIA KUPITIA YAS', 'Piga *150*01# Chagua 4: Lipa Bili', 'Ingiza Namba Ya Kampuni: 373337', 'Kumb No. {ref}', 'Weka Kiasi, Hakiki Jina Lako', 'Weka Namba Ya Siri'];
+var PAY_SMS_TITLE = 'Mtumie mteja hatua za malipo kwa SMS / Send the customer the payment steps by SMS';
+function paySmsText_(ref){ return PAY_SMS_LINES.join('\n').split('{ref}').join(String(ref == null ? '' : ref).trim()); }
+function paySmsHref_(contact, ref){
+  var to = telHref_(contact), k = String(ref == null ? '' : ref).trim();
+  if (!to || !k) return '';
+  return 'sms:' + to + '?body=' + encodeURIComponent(paySmsText_(k));
+}
+function smsCan_(){ return hopeVia_() === 'app' || /Android/i.test(String((window.navigator && window.navigator.userAgent) || '')); }
+function paySmsRow_(r){
+  var h = r && r.contact && smsCan_() ? paySmsHref_(r.contact, r.ref) : '';
+  return h ? '<div class="frow smsrow"><span>Hatua za malipo / Payment steps</span><a class="smslink" href="' + esc(h) + '" title="' + esc(PAY_SMS_TITLE) + '" aria-label="' + esc(PAY_SMS_TITLE) + '">\uD83D\uDCAC SMS</a></div>' : '';
 }
 /* THE DEMAND-NOTICE MARK -- "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside" (the owner, 29 Nov 2026;
    handbook Part 173). The SERVER says which rows carry it (`dn`, worked out at the one door from the one set of REFs that have a notice: api/_lib/notice-marks.js, only on the
@@ -7454,6 +7479,7 @@ function openFollowup(r){
     + '<div class="facts">'
     + '<div class="frow"><span>Arrears</span><b>TZS '+money(r.arrears||r.def_arrears||0)+'</b></div>'
     + (r.contact?'<div class="frow"><span>Contact</span><a href="tel:'+esc(telHref_(r.contact))+'">'+esc(r.contact)+'</a></div>':'')
+    + paySmsRow_(r)                // the payment steps by SMS, under the customer's number (Part 201): on a phone only, and only with a number and a REF
     + (r.guarantor_contact?'<div class="frow"><span>Guarantor</span><a href="tel:'+esc(telHref_(r.guarantor_contact))+'">'+esc(r.guarantor_name||r.guarantor_contact)+'</a></div>':'')
     + (r.status?'<div class="frow"><span>Status</span><span>'+esc(r.status)+'</span></div>':'')
     + (r.ds?'<div class="frow"><span>D.S</span><span>'+esc(r.ds)+'</span></div>':'')

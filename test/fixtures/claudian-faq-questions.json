@@ -1,5 +1,5 @@
 {
-"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys. | 2 Dec 2026 (Part 194): the entry bell-opens-card (a tap on a notification opens the customer's card) was added with 14 questions written by the author of its keys (not strangers': they say the entry answers the ways a person plainly asks). | 3 Dec 2026 (Part 200): the entry loan-steps (what an assessment is, and a loan's steps) was added with 14 questions. The first is a staff member's own words from a Hope Ai chat of 2 Dec (the name left out); the rest were written by the author of its keys, so they say the entry answers the ways a person plainly asks, not how strangers are served.",
+"note": "Questions typed by staff, written by agents that had not seen the ready answers' keys (Part 163): everyday Swahili and English, slang, typos. direct = questions the ready answer genuinely answers; near = questions about the same topic that it does NOT answer; uncovered = HOPE questions no ready answer covers; offtopic = not about HOPE. Made-up: no person, no number. | 1 Dec 2026 (Part 187): the three entries mark-d, mark-plus and loan-sizes were added with 14 questions each. The first two of mark-d, the first of mark-plus and the first of loan-sizes are staff's own words from the Hope Ai chats of 28 and 30 Nov (names left out); the rest were written by the author of the keys, so they say the entries answer the ways a person plainly asks, not how strangers are served. | 1 Dec 2026 (Part 190): the entry month-strip-bar was added with 14 questions written by the author of its keys. | 2 Dec 2026 (Part 194): the entry bell-opens-card (a tap on a notification opens the customer's card) was added with 14 questions written by the author of its keys (not strangers': they say the entry answers the ways a person plainly asks). | 3 Dec 2026 (Part 200): the entry loan-steps (what an assessment is, and a loan's steps) was added with 14 questions. The first is a staff member's own words from a Hope Ai chat of 2 Dec (the name left out); the rest were written by the author of its keys, so they say the entry answers the ways a person plainly asks, not how strangers are served. | 3 Dec 2026 (Part 201): the entry payment-steps-sms (the SMS button on the customer's card, and the steps it writes) was added with 14 questions written by the author of its keys, so they say the entry answers the ways a person plainly asks, not how strangers are served. The question 'which paybill do customers use to pay their repayments' was written by a stranger as one the helper cannot answer (it was under uncovered); since the owner's payment-steps message of 3 Dec 2026 it can, so it moved to the entry payment-steps-sms (a stranger's question, the 15th).",
 "floors": {
 "right": 75,
 "listed": 93,
@@ -1130,6 +1130,25 @@
 "what is the loan process from application to approval",
 "tathimini inafanyika kabla ya mkopo kutolewa"
 ]
+},
+"payment-steps-sms": {
+"direct": [
+"Nitumieje mteja hatua za malipo?",
+"how do I send a customer the payment steps",
+"kitufe cha sms kwenye kadi ya mteja ni cha nini",
+"what is the sms button on the customer card for",
+"Kumb No. kwenye ujumbe wa malipo ni nini",
+"what is the kumb no in the payment message",
+"mteja alipe vipi kupitia lipa bili",
+"how does a customer pay with lipa bili",
+"namba ya kampuni ya kulipa ni ipi",
+"what is the company number customers pay to",
+"ujumbe wa malipo unatumwa kutoka simu ya nani",
+"does the sms button send the message by itself",
+"kwa nini kitufe cha sms hakipo kwa mteja mmoja",
+"tuma mteja jinsi ya kulipa kwa sms",
+"which paybill do customers use to pay their repayments"
+]
 }
 },
 "uncovered": [
@@ -1138,7 +1157,6 @@
 "riba ya mkopo wa biashara ni asilimia ngapi",
 "what documents does a new customer need for a loan",
 "salio la mkopo wa mteja huyu kwa jumla ni kiasi gani",
-"which paybill do customers use to pay their repayments",
 "payslip yangu haionekani where do i check",
 "mshahara unaingia tarehe ngapi",
 "SIKUKUU ZA MWAKA HUU NI TAREHE GANI",

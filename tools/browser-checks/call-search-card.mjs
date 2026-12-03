@@ -122,7 +122,7 @@ async function card(page, ref) {
     const c = document.querySelector('.sheet-card');
     const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
     const facts = {}; [...c.querySelectorAll('.factrow')].forEach(f => { const s = f.children; if (s.length >= 2) facts[txt(s[0])] = txt(s[1]); });
-    return { title: txt(c.querySelector('.sheet-title')), sub: txt(c.querySelector('.sheet-sub')), facts, calls: [...c.querySelectorAll('.callrow a')].map(a => txt(a)), text: txt(c) };
+    return { title: txt(c.querySelector('.sheet-title')), sub: txt(c.querySelector('.sheet-sub')), facts, calls: [...c.querySelectorAll('.callrow a[href^="tel:"]')].map(a => txt(a)), text: txt(c) };      // the call links only: the row also holds the payment-steps SMS link (Part 201)
   });
 }
 
