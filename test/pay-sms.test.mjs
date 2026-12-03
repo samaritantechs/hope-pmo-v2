@@ -236,10 +236,13 @@ test('THE HELPER STATES THE SAME STEPS AS THE BUTTON WRITES: THE CODE AND THE CO
   const company = OWNER_LINES[2].match(/\d+$/)[0];                 // the number they pay to
   const card = K.CARDS.find(c => c.id === 'calls-payment-steps-sms'), entry = F.FAQ.find(e => e.id === 'payment-steps-sms');
   assert.ok(card && entry, 'the card and the ready answer exist (a change to what staff see teaches the helper in the same commit)');
-  for (const [name, text] of [['the card', card.text], ['the Swahili answer', entry.sw.a], ['the English answer', entry.en.a]]) {
+  // what each text says of the Kumb No.: the REF of the customer (a bare /REF/ is also in the card's last sentence, "No button without a number or REF": a break that dropped this claim passed it)
+  const kumbSays = [['the card', card.text, /Kumb No\. is the customer's REF/], ['the Swahili answer', entry.sw.a, /Kumb No\. ikiwa REF ya mteja/], ['the English answer', entry.en.a, /Kumb No\. being the customer's REF/]];
+  for (const [name, text, kumb] of kumbSays) {
     assert.ok(text.includes(ussd), name + ' quotes the code the page writes (' + ussd + ')');
     assert.ok(text.includes(company), name + ' quotes the company number the page writes (' + company + ')');
-    assert.ok(/Lipa Bili/.test(text) && /Kumb No\./.test(text) && /REF/.test(text), name + ' says the Lipa Bili steps and that the Kumb No. is the customer\'s REF');
+    assert.ok(/Lipa Bili/.test(text), name + ' says the Lipa Bili steps');
+    assert.ok(kumb.test(text), name + ' says that the Kumb No. is the customer\'s REF (' + kumb + ')');
     assert.deepEqual(text.match(/\d{5,}/g), [company], name + ' carries no long number but the company\'s (no phone, no account, no customer)');
   }
   assert.ok(/sends nothing/.test(card.text) && /sends nothing/.test(entry.en.a) && /haututumii/.test(entry.sw.a), 'each of the three says the officer presses send and the system sends nothing');
@@ -256,6 +259,14 @@ test('THE HELPER STATES THE SAME STEPS AS THE BUTTON WRITES: THE CODE AND THE CO
   }
   for (const q of [entry.sw.q, entry.en.q, 'which paybill do customers use to pay their repayments']) {
     assert.equal(M.faqMatch(phone, q).best && M.faqMatch(phone, q).best.id, entry.id, 'the ready answer answers: ' + q);
+  }
+  // the plain questions about the BUTTON. One that also says "customer card" touches the search answer's own key (kadi / customer_card), so the two tied at 1.00 and the person got a list of two
+  // (a deliberate break that took one key out left the SEARCH answer the clear winner and nothing noticed): each of the entry's two phrase keys for the button (sms_kwenye_kadi, sms_button_on,
+  // beside kitufe_cha_sms and sms_button) is what lifts it above the search answer, and the question about the button is answered by the entry alone
+  for (const q of ['kitufe cha sms kwenye kadi ya mteja kinafanya nini', 'kitufe cha sms kwenye kadi ya mteja ni cha nini', 'what does the sms button on the customer card do',
+    'where is the sms button on a customer card', 'kwa nini kitufe cha sms hakipo kwa mteja mmoja']) {
+    const r = M.faqMatch(phone, q);
+    assert.equal(r.best && r.best.id, entry.id, 'the ready answer is the clear answer for the button question: ' + q + ' (got ' + JSON.stringify(r.best) + ', near ' + JSON.stringify(r.near) + ')');
   }
   // and it does not take a question about the SMS FILE of the Upload page, or about a demand notice's message, from the answers that are theirs
   const admin = { source: 'portal', leader: false, allTabs: true, tabs: [] };
