@@ -59,13 +59,18 @@ const book = () => fakeDb({
     F('502', 'MDAIWA BILA NAMBA', 50000, { contact: '' }),                                  // no number of their own: a guarantor's only
     F('503', 'MDAIWA MWENYE NAMBA NDEFU', 20000, { contact: '255714000503' }),              // the longest form a number is stored in
     F('601', 'ALIYEMALIZA DENI', null, { status: null, rejesho: 200, ds: '11-12' }),        // has left the defaulters file: found by the search only
+    F('504', 'MDAIWA WA NAMBA MBILI', 15000, { contact: '0714000504/0765111222' }),         // two numbers typed into ONE cell: not one number, so not one conversation
   ],
   followup_comments: [], defaulter_snapshots: [],
   repayment_snapshots: [{ ref: '111', full_name: 'MTEJA WA LEO', contact: '0712000111', guarantor_name: '', guarantor_contact: '', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'UNPAID',
     due_summary: '2-6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'bt', created_at: TODAY + 'T04:00:00Z' }],
   demand_notices: [],
   loans: [{ loan_id: '7001', docket_no: 'D-7001', track_no: 'T-1', full_name: 'MWOMBAJI MPYA', contact: '0716000701', guarantor_name: 'MDHAMINI 7001', guarantor_contact: '0717000701', team: 'KONGOWE',
-    stage: 'unassessed', principal_amt: null, requested_amt: 500000, approved_date: null, disb_date: null, created_at: TODAY + 'T03:00:00Z' }],
+    stage: 'unassessed', principal_amt: null, requested_amt: 500000, approved_date: null, disb_date: null, created_at: TODAY + 'T03:00:00Z' },
+    { loan_id: '7002', docket_no: 'D-7002', track_no: 'T-2', full_name: 'MKOPO ULIOKWISHA TOLEWA', contact: '0716000702', guarantor_name: 'MDHAMINI 7002', guarantor_contact: '0717000702', team: 'KONGOWE',
+      stage: 'disbursed', principal_amt: 800000, requested_amt: 800000, approved_date: '2026-11-20', disb_date: '2026-11-21', created_at: '2026-11-18T03:00:00Z' },
+    { loan_id: '7003', docket_no: 'D-7003', track_no: 'T-3', full_name: 'MKOPO ULIOIDHINISHWA TU', contact: '0716000703', guarantor_name: 'MDHAMINI 7003', guarantor_contact: '0717000703', team: 'KONGOWE',
+      stage: 'approved', principal_amt: 600000, requested_amt: 600000, approved_date: TODAY, disb_date: null, created_at: '2026-11-25T03:00:00Z' }],
   call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
 });
 const phoneDb = book(), portalDb = book();
@@ -222,6 +227,10 @@ try {
   check('4 a number stored with 255 in front is addressed once, with one +', s && bodyOf(s.href).to === '+255714000503' && bodyOf(s.href).once === STEPS('503'), JSON.stringify(s && s.href));
   layout('2 at 390 pixels, a twelve-digit number:', s);
   await closeSheet(page);
+  // ---- 4. two numbers typed into ONE cell: the call button is what it always was, and there is NO message link (the two numbers glued together are nobody's conversation)
+  s = await sheet(page, '504');
+  check('4 a customer whose cell holds TWO numbers has no message link, and the call button is still there as it was', s && s.nSms === 0 && s.tels.length === 2 && /Mteja/.test(s.tels[0]) && /Mdhamini/.test(s.tels[1]), JSON.stringify(s && [s.nSms, s.tels]));
+  await closeSheet(page);
   // ---- 4. a customer on today's Expected sheet
   await tab(page, 'today');
   s = await sheet(page, '111');
@@ -239,6 +248,14 @@ try {
   check('5 a search result that is only a loan application is found and can be rung', s && /MWOMBAJI MPYA/.test(s.title) && s.tels.length >= 1 && /unassessed/.test(s.text), JSON.stringify(s && [s.title, s.tels, s.text.slice(0, 160)]));
   check('5 and it has NO message link: there is nothing to pay yet', s && s.nSms === 0, JSON.stringify(s && s.nSms));
   await shot(page, 'pay-sms-phone-application.png');
+  await closeSheet(page);
+  // ---- 5. a loan that is RUNNING (paid out) has a REF a payment is made against: the link is there; one that is only approved is not paid out yet: none
+  await find('MKOPO', '7002');
+  s = await sheet(page, '7002');
+  check('5 a loan that is running (paid out), found by the search, HAS the message link, with its own REF as the Kumb No.', s && /MKOPO ULIOKWISHA TOLEWA/.test(s.title) && s.nSms === 1 && bodyOf(s.href).to === '+255716000702' && bodyOf(s.href).once === STEPS('7002'), JSON.stringify(s && [s.title, s.nSms, s.href]));
+  await closeSheet(page);
+  s = await sheet(page, '7003');
+  check('5 a loan that is only approved (not paid out yet) has NO message link, and can still be rung', s && /MKOPO ULIOIDHINISHWA TU/.test(s.title) && s.nSms === 0 && s.tels.length >= 1, JSON.stringify(s && [s.title, s.nSms, s.tels]));
   await closeSheet(page);
   await ctx.close();
 }
@@ -269,6 +286,9 @@ for (const w of [360, 320]) {
   await closeSheet(page);
   s = await sheet(page, '503');
   if (s && s.nSms === 1) layout('2 at ' + w + ' pixels, a twelve-digit number:', s);
+  await closeSheet(page);
+  s = await sheet(page, '504');
+  check('4 at ' + w + ' pixels a cell with two numbers has no message link and the card holds', s && s.nSms === 0 && !s.cardOverflows && !s.pageOverflows, JSON.stringify(s && [s.nSms, s.cardOverflows, s.pageOverflows]));
   await ctx.close();
 }
 
