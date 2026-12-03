@@ -32,7 +32,7 @@
    ===================================================================================== */
 
 import { FAQ_KEYS } from './claudian-faq-keys.js';
-import { loanSizesPhrase } from './claudian-knowledge.js';
+import { loanSizesPhrase, LOAN_STEPS } from './claudian-knowledge.js';
 
 /* =====================================================================================
    WHAT A PERSON IS TOLD, ALWAYS, WHEN A CALL DID NOT TICK THE CUSTOMER (handbook Part 165).
@@ -98,6 +98,13 @@ const ENTRIES = [
   { id: 'loan-sizes', any: true,
     sw: { q: 'Mikopo ya Max, Medium na Small ni kiasi gani?', a: 'Mikopo ya HOPE kwa ukubwa: ' + loanSizesPhrase({ max: 'Max loan', medium: 'Medium loan', small: 'Small loan', to: 'hadi' }) + '.' },
     en: { q: 'What are the Max, Medium and Small loans?', a: 'HOPE\'s loans by size: ' + loanSizesPhrase() + '.' } },
+
+  /* WHAT AN ASSESSMENT IS, AND HOW A LOAN IS MADE (the owner, 3 Dec 2026, handbook Part 200): an officer asked "Nini maana ya assesment" four times and was refused four times. For EVERYBODY: the word
+     is the loan system's own stage (the phone's search card of an applicant reads "unassessed" or "assessed"), and the officer who visits is who asks. The English answer is made from LOAN_STEPS
+     (claudian-knowledge.js: the same words the model is given), the Swahili says the same; no number is in it (which sizes a senior reviews, a fee: the company's to say). */
+  { id: 'loan-steps', any: true,
+    sw: { q: 'Assessment (tathmini) ya mkopo ni nini?', a: 'Assessment (tathmini) ni ziara ya afisa kwa mwombaji kabla mkopo haujaidhinishwa: kuthibitisha biashara, kupima kiasi kinachoombwa na uwezo wa biashara, na kuthibitisha makazi ya mteja na ya mdhamini; mwisho timu inatoa pendekezo. Hatua za mkopo: ' + LOAN_STEPS.stages[0] + ' (ombi limepokelewa), ' + LOAN_STEPS.stages[1] + ' (limepangiwa timu), ' + LOAN_STEPS.stages[2] + ' hadi tathmini ikamilike, kisha ' + LOAN_STEPS.stages[3] + ', ' + LOAN_STEPS.stages[4] + ', ' + LOAN_STEPS.stages[5] + ', kisha fedha zinatolewa.' },
+    en: { q: 'What is a loan assessment?', a: 'The assessment is ' + LOAN_STEPS.assessment + '. A loan\'s steps: ' + LOAN_STEPS.stages[0] + ' (application received), ' + LOAN_STEPS.stages[1] + ' (to a team), ' + LOAN_STEPS.stages[2] + ' until it is done, then ' + LOAN_STEPS.stages[3] + ', ' + LOAN_STEPS.stages[4] + ', ' + LOAN_STEPS.stages[5] + ', then disbursed.' } },
 
   /* THE MONTH'S STRIP ON THE PHONE'S NOTIFICATION BAR (the owner, 1 Dec 2026, handbook Part 190). For EVERYBODY, the phone included: the line is on the phone, so the phone is where people ask,
      and a phone person who is offered no answer of this was given the top bar's percentages or "figures follow the uploads" instead (measured before this was written). It states no figure. */

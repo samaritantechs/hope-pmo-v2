@@ -130,8 +130,11 @@ test('THE INSTRUCTIONS TO THE MODEL carry every one of the owner\'s rules, and n
   // 8,000 until Part 174 (29 Nov): the owner asked the helper to do loan work (a reminder SMS, how to approach a customer), to say who a person's leaders are and to say that figures follow the uploaded files:
   // about 2,300 characters of prompt and glossary, in the front that the provider caches (read at a tenth of the price). 10,500 is the ceiling now: a tenth again would be cut elsewhere first.
   // 10,500 until Part 187 (1 Dec): the owner asked the helper to know the two marks beside a customer's name and HOPE's loan sizes (a question about a Max loan had been refused as "not about HOPE"), and to say what the
-  // record holds when it disagrees with the person who asks: about 900 characters more, in the same cached front. 11,400 is the ceiling now.
-  assert.ok(p.length < 11400, 'the front of every request stays small: ' + p.length);
+  // record holds when it disagrees with the person who asks: about 900 characters more, in the same cached front. 11,400 was the ceiling.
+  // 11,400 until Part 200 (3 Dec): an officer asked "Nini maana ya assesment" four times and was refused four times (once in English). The front now says how a loan is made and what the
+  // assessment is (the loan system's own stages), that what a loan word means is always explained, and that the answer is in the language the question is written in: about 1,750 characters
+  // more, in the same cached front (read at a tenth of the price). 13,200 is the ceiling now.
+  assert.ok(p.length < 13200, 'the front of every request stays small: ' + p.length);
   assert.match(p, /Loan products by size: Max loan TZS 1,000,000 to 10,000,000; Medium loan TZS 500,000 to 1,000,000; Small loan TZS 200,000 to 500,000\. A question about Max, Medium or Small loans is about HOPE's own loans: answer it\./, 'the loan sizes are known to the model, and a question about them is not refused');
   assert.match(p, /a small red circle with a d = a demand notice was issued for that REF \(it is not D\.C or D\.S\); a small red \+ in a circle = Extra followup/, 'the two marks are known to the model');
   assert.match(p, /Say nothing more about why a customer is in Extra followup\./, 'and nothing is guessed about why');
