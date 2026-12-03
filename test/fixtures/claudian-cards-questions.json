@@ -1,5 +1,5 @@
 {
- "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one). | 1 Dec 2026 (Part 190): the card calls-notification-bar (the HOPE PMO line in the phone's notification bar; it reaches the phone) was added with twelve questions written by the author of its keys (they say the card answers the ways a person plainly asks, not how strangers are served). | 2 Dec 2026 (Part 194): the card calls-bell-opens-card (a tap on a notification opens the customer's card; it reaches the phone and the web) was added with twelve questions written by the author of its keys (the two about the arrow are not found by the card on purpose: a key that would find them also finds questions about the notification bar). The stranger's question \"kengele kwenye Calls inaonyesha nini\" (what does the bell show) had no card when the judges read it (gap: true); it has this one now. | 3 Dec 2026 (Part 200): the card calls-loan-assessment was added with twelve questions written by the author of its keys (the first is a staff member's own words from a Hope Ai chat of 2 Dec, the name left out): in-sample, like the other cards' own questions.",
+ "note": "Questions for the knowledge cards (handbook Part 159, addendum 1). \"suite\" are 160 questions written by agents that had not seen a card, with the independent judges' label (best = the card that would answer it, null when none exists or the question is not about HOPE; gap = no card exists): the measure the keys are NOT tuned on. \"own\" are 888 questions (12 for each card; the 24 for the two mark cards of 1 Dec 2026 were written by the author of the change, two of them are real questions typed by staff, so they are the least independent of all) written by agents that saw only the cards: the keys were drawn from them, so they say whether the cards still find their own questions and whether another card is wrongly put first, never how well strangers are served. No personal name is in this file (test/claudian-cards-retrieval.test.mjs fails on one). | 1 Dec 2026 (Part 190): the card calls-notification-bar (the HOPE PMO line in the phone's notification bar; it reaches the phone) was added with twelve questions written by the author of its keys (they say the card answers the ways a person plainly asks, not how strangers are served). | 2 Dec 2026 (Part 194): the card calls-bell-opens-card (a tap on a notification opens the customer's card; it reaches the phone and the web) was added with twelve questions written by the author of its keys (the two about the arrow are not found by the card on purpose: a key that would find them also finds questions about the notification bar). The stranger's question \"kengele kwenye Calls inaonyesha nini\" (what does the bell show) had no card when the judges read it (gap: true); it has this one now. | 3 Dec 2026 (Part 200): the card calls-loan-assessment was added with twelve questions written by the author of its keys (the first is a staff member's own words from a Hope Ai chat of 2 Dec, the name left out): in-sample, like the other cards' own questions. | 3 Dec 2026 (Part 201): the card calls-payment-steps-sms was added with twelve questions written by the author of its keys: in-sample, like the other cards' own questions.",
  "suite": [
   {
    "group": "officers",
@@ -3473,6 +3473,20 @@
    "can i pin an applicant's place during the assessment visit",
    "pending approval inamaanisha nini kwenye maombi",
    "asesment inafanyika kabla au baada ya mkopo kuidhinishwa"
+  ],
+  "calls-payment-steps-sms": [
+   "kitufe cha sms kwenye kadi ya mteja kinafanya nini",
+   "what does the sms button on the customer card do",
+   "nimtumieje mteja hatua za kulipa",
+   "how do i send a customer the payment steps",
+   "kumb no kwenye ujumbe wa malipo ni namba gani",
+   "what is the kumb no in the payment message",
+   "kitufe cha sms hakionekani kwa mteja mmoja kwa nini",
+   "why is there no sms button on some customers",
+   "ujumbe wa hatua za malipo unatoka kwenye simu ya nani",
+   "does the system send the payment sms itself or do i press send",
+   "mteja anajilipia vipi kupitia yas lipa bili",
+   "how does a customer pay through yas lipa bili"
   ]
  }
 }

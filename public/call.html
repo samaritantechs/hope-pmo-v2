@@ -206,8 +206,12 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .factrow .fv{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:4px 8px;text-align:right}
 .factrow .fv .dt{font-weight:600;white-space:nowrap}
 .factrow .fv .dt.none{color:var(--mut);font-weight:400}
-.callrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+.callrow{display:flex;align-items:stretch;gap:10px;margin-top:8px}
 .callrow .btn{width:auto;flex:1;padding:11px}
+/* The payment-steps SMS button beside the customer's call button (Part 201). Its own tint, so that it reads as a live button (a ghost one looks like "Hana namba"); never wider
+   than its words and never under a finger's width or height. The row stretches its buttons (align-items above), so the call button beside it is exactly as tall: a row
+   that holds one button is as it was, because one button is its own height. */
+.callrow .smsbtn{flex:0 0 auto;min-width:44px;min-height:44px;padding:11px 14px;background:var(--b50);color:var(--b700);border:1.5px solid var(--b300);text-decoration:none;white-space:nowrap}
 /* The checklist card on a sheet that wears the circled 18 (Part 180): its head and its button are here, so that the card is on the sheet from the first moment and nothing moves when it is opened;
    everything inside it is the module's (public/mod/callextra.js). */
 .hxtry{width:auto;padding:9px 14px;font-size:13px;min-height:44px;margin-top:8px}
@@ -643,6 +647,30 @@ function disbHtml_(r){
   var t = disbShort_(r.disb);
   return t ? '<span class="dt">' + esc(t) + '</span>' : '<span class="dt none">\u2014</span>';
 }
+/* THE PAYMENT STEPS, BY SMS, FROM THE CUSTOMER'S SHEET (3 Dec 2026, handbook Part 201).
+
+     "All customer cards should have messege icon button to send them payment steps whenever needed - so if pressed it should open messege inbox of android phone
+      with ready message to the custyomer inbox carrying the kumbkumbu no / ref no already - ive limited the text to keep characters few" -- the owner
+
+   The six lines are the owner's own words and go out EXACTLY as given; {ref} is the customer's REF, the Kumb No. they pay against. The button is a LINK
+   (sms:<number>?body=<text>): the installed app hands it to the phone's own SMS app (MainActivity.shouldOverrideUrlLoading, in every version of the app), the message
+   opens READY in the customer's conversation, and nothing is sent until the officer presses send there. The page asks the server for nothing and writes nothing:
+   the number and the REF are on the row already. A row with no number or no REF has no button, and neither has a search result that is only a loan in the book
+   (src LOAN: an application or a loan not yet on any list has nothing to pay yet, and its number may not be the reference a payment is made against).
+   The portal's customer drawer carries the same six lines (PAY_SMS_LINES in public/app.html: test/pay-sms.test.mjs holds the two equal). */
+var PAY_SMS_LINES = ['JINSI YA KUJILIPIA KUPITIA YAS', 'Piga *150*01# Chagua 4: Lipa Bili', 'Ingiza Namba Ya Kampuni: 373337', 'Kumb No. {ref}', 'Weka Kiasi, Hakiki Jina Lako', 'Weka Namba Ya Siri'];
+var PAY_SMS_TITLE = 'Mtumie mteja hatua za malipo kwa SMS / Send the customer the payment steps by SMS';
+function paySmsText_(ref){ return PAY_SMS_LINES.join('\n').split('{ref}').join(String(ref == null ? '' : ref).trim()); }
+function paySmsHref_(r){
+  if (!r || r.src === 'LOAN') return '';
+  var to = telHref(r.contact), k = String(r.ref == null ? '' : r.ref).trim();
+  if (!to || to === '#' || !k) return '';
+  return 'sms:' + to + '?body=' + encodeURIComponent(paySmsText_(k));
+}
+function paySmsBtn_(r){
+  var h = paySmsHref_(r);
+  return h ? '<a class="btn smsbtn" href="' + esc(h) + '" title="' + esc(PAY_SMS_TITLE) + '" aria-label="' + esc(PAY_SMS_TITLE) + '">\uD83D\uDCAC SMS</a>' : '';
+}
 
 /* ================= native bridge (Android WebView JS interface, absent in a plain browser) =================
    Contract implemented by com.samaritantechs.hopecalls.HopeCallsBridge:
@@ -944,7 +972,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-02-a';
+var CALL_BUILD = '2026-12-03-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2637,6 +2665,7 @@ function sheetSkeleton(r){
         : '<div class="factrow"><span>Mdhamini / Guarantor</span><span>\u2014</span></div>')
     + '<div class="callrow">'
     + (cHref!=='#' ? '<a class="btn btn-pri" href="tel:'+cHref+'" data-ref="' + esc(r.ref) + '">\uD83D\uDCDE Mteja \u00B7 ' + esc(r.contact) + '</a>' : '<span class="btn btn-ghost">Hana namba</span>')
+    + paySmsBtn_(r)                // the payment steps by SMS, beside the customer's own call button (Part 201); nothing when there is no number or no REF
     + '</div>'
     + (gHref!=='#' ? '<div class="callrow"><a class="btn btn-ghost" href="tel:'+gHref+'" data-ref="' + esc(r.ref) + '">\uD83D\uDCDE Mdhamini \u00B7 ' + esc(r.gContact) + '</a></div>' : '')
     + '</div>'

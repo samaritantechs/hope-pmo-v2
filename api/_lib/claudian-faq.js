@@ -118,6 +118,14 @@ const ENTRIES = [
     en: { q: 'What happens when I tap a notification?', a: 'A notification that names a customer has a small arrow at its right: tap it (click, on the computer) and that customer\'s card opens, with the arrears, status, history and the follow-up form. One with no arrow names no customer and is only read. A customer who is not on your lists gets a card that says so, and on the phone a message.' } },
 
   // ---- the phone app ----
+
+  /* THE PAYMENT STEPS BY SMS, FROM THE CUSTOMER'S CARD (the owner, 3 Dec 2026, handbook Part 201). For EVERYBODY, the phone included: the button is on the phone's customer card (and on the portal's
+     card on an Android phone), so the phone is where people ask. The six lines it writes are the owner's own; the steps stated here are held to the page's (test/pay-sms.test.mjs reads both).
+     It states no figure of a person or of the company's book: the company number is the one customers pay to, in every message the owner sends. */
+  { id: 'payment-steps-sms', any: true,
+    sw: { q: 'Nitumieje mteja hatua za malipo kwa SMS?', a: 'Kwenye kadi ya mteja ya HOPE Calls (gusa jina lake) bonyeza kitufe cha SMS kando ya "Mteja". Programu ya ujumbe ya simu yako inafunguka na hatua zimeandikwa tayari, Kumb No. ikiwa REF ya mteja: piga *150*01#, chagua 4 Lipa Bili, namba ya kampuni 373337, weka kiasi, hakiki jina, weka namba ya siri. Bonyeza tuma wewe mwenyewe; mfumo haututumii kitu. Hakuna kitufe kama mteja hana namba.' },
+    en: { q: 'How do I send a customer the payment steps by SMS?', a: 'On the customer\'s card in HOPE Calls (tap their name) press the SMS button beside "Mteja". Your phone\'s message app opens with the steps already written, the Kumb No. being the customer\'s REF: dial *150*01#, choose 4 Lipa Bili, company number 373337, enter the amount, check the name, enter the PIN. You press send yourself; the system sends nothing. No button if the customer has no number.' } },
+
   { id: 'call-not-ticked', call: 'any',
     sw: { q: 'Nimempigia mteja lakini hajapata alama ya "Amepigiwa leo"?', a: 'Alama inatokea simu iliyosawazishwa kwa namba ya mteja au ya mdhamini ikizidi sekunde {minSecs}, ikipigwa na mtu yeyote leo. Simu kwa "Ana namba nyingine" haileti alama hii, ingawa inahesabiwa kuwa simu ya portfolio. Fungua programu ili isawazishe, kisha angalia tena.\n\n' + PERMISSIONS_HINT.sw },
     en: { q: 'I called a customer but "Amepigiwa leo" did not appear?', a: 'The tick shows once a synced call, by anyone today, to the customer\'s own number or the guarantor\'s lasted longer than {minSecs} seconds. A call to the "Ana namba nyingine" number does not tick the customer, though it still counts as a portfolio call. Open the app so it syncs, then look again.\n\n' + PERMISSIONS_HINT.en } },
