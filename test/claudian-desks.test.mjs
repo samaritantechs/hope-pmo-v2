@@ -134,7 +134,7 @@ test('A QUESTION OF THE DESKS READS THEM; A HOW-TO, A RULE OR LAST WEEK\'S FIGUR
 
 /* ---------- the lines, read as the pure digests ---------- */
 test('THE ADVANCE LINES COUNT, AND SAY MONEY ONLY WHEN THREE OR MORE PEOPLE STAND BEHIND IT; A ZONE WITH FEWER THAN THREE PEOPLE IS NOT NAMED', () => {
-  const row = (approval, amount, zone, person, over = {}) => ({ approval, amount, zone, month: '2026-11', mine: false, person, ...over });
+  const row = (approval, amount, zone, person, over = {}) => ({ approval, amount, zone, month: '2026-11', mine: false, pid: person, ...over });
   const a = { on: true, month: '2026-11', pending: [row('Pending', 100000, DAR, 'P1'), row('Pending', 200000, DAR, 'P2')],
     recent: [row('Approved', 300000, DAR, 'P3', { decidedMonth: '2026-11', mine: true })], closed: [row('Expired', 600000, DAR, 'P1', { month: '2026-10' })],
     monthState: { month: '2026-11', finalized: false, closed: false, reopenUntil: null }, desk: { admin: false, finance: false } };
@@ -154,7 +154,7 @@ test('THE ADVANCE LINES COUNT, AND SAY MONEY ONLY WHEN THREE OR MORE PEOPLE STAN
 });
 
 test('ONE PERSON\'S REQUESTS ARE NEVER A FIGURE OF MONEY, however many they are; requests with no staff are ONE unknown person', () => {
-  const row = (approval, amount, zone, person) => ({ approval, amount, zone, month: '2026-11', mine: false, person });
+  const row = (approval, amount, zone, person) => ({ approval, amount, zone, month: '2026-11', mine: false, pid: person });
   const mk = pending => ({ on: true, month: '2026-11', pending, recent: [], closed: [], monthState: { month: '2026-11', finalized: false, closed: false, reopenUntil: null }, desk: {} });
   const many = D.advanceLines(mk([row('Pending', 100000, DAR, 'P1'), row('Pending', 200000, DAR, 'P1'), row('Pending', 300000, DAR, 'P1')])).join('\n');
   assert.ok(!/TZS/.test(many), 'three requests of one person: no money: ' + many);
@@ -167,9 +167,9 @@ test('ONE PERSON\'S REQUESTS ARE NEVER A FIGURE OF MONEY, however many they are;
   const one = D.advanceLines(mk([row('Pending', 987654, 'SOUTH', 'P1')])).join('\n');
   // three APPROVED requests from two people: their money is not said either (the approved line counts people, not requests)
   const approvedTwo = D.advanceLines({ ...mk([]), recent: [
-    { approval: 'Approved', amount: 100000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, person: 'P1' },
-    { approval: 'Approved', amount: 200000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, person: 'P1' },
-    { approval: 'Approved', amount: 300000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, person: 'P2' }] }).join('\n');
+    { approval: 'Approved', amount: 100000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, pid: 'P1' },
+    { approval: 'Approved', amount: 200000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, pid: 'P1' },
+    { approval: 'Approved', amount: 300000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, pid: 'P2' }] }).join('\n');
   assert.ok(!/TZS/.test(approvedTwo), 'three approved requests of two people: no money: ' + approvedTwo);
 
   assert.ok(!/987|TZS/.test(one), 'no money of one request: ' + one);
@@ -177,17 +177,17 @@ test('ONE PERSON\'S REQUESTS ARE NEVER A FIGURE OF MONEY, however many they are;
 });
 
 test('THE LEAVE LINES: WAITING, DECIDED THIS MONTH AND EXPIRED; THE DAYS ONLY WHEN THREE OR MORE PEOPLE STAND BEHIND THEM', () => {
-  const l = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }, { days: 3, zone: DAR, approval: 'Pending', mine: false, person: 'P2' }, { days: 2, zone: DAR, approval: 'Pending', mine: false, person: 'P3' }],
-    recent: [{ approval: 'Approved', days: 4, zone: DAR, decidedMonth: '2026-11', mine: true, person: 'P4' }, { approval: 'Disapproved', days: 1, zone: DAR, decidedMonth: '2026-11', mine: true, person: 'P5' }],
-    expired: [{ approval: 'Expired', days: 2, zone: DAR, mine: false, person: 'P6' }] };
+  const l = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false, pid: 'P1' }, { days: 3, zone: DAR, approval: 'Pending', mine: false, pid: 'P2' }, { days: 2, zone: DAR, approval: 'Pending', mine: false, pid: 'P3' }],
+    recent: [{ approval: 'Approved', days: 4, zone: DAR, decidedMonth: '2026-11', mine: true, pid: 'P4' }, { approval: 'Disapproved', days: 1, zone: DAR, decidedMonth: '2026-11', mine: true, pid: 'P5' }],
+    expired: [{ approval: 'Expired', days: 2, zone: DAR, mine: false, pid: 'P6' }] };
   const t = D.leaveLines(l, { month: '2026-11' }).join('\n');
-  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 3; approved 1; disapproved 1; expired without a decision (their start date has passed) 1.');
+  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 3; approved 1; disapproved 1; expired without a decision (their start date has passed, any month) 1.');
   assert.equal(lineOf(t, /^Days:/), 'Days: 10 days waiting.', 'three people wait: their days are said; the one approved (one person) is not');
   assert.equal(lineOf(t, /^You decided/), 'You decided 2 requests this month.');
   assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, waiting, most first: DAR EAST 3 requests (10 days).');
   assert.equal(D.leaveLines({ on: false }).join('\n'), 'LEAVE REQUESTS: the leave table is not set up in this book yet, so there are no figures to give; say you cannot see them yet.');
   // one person\'s days, however many requests: not said, and no zone is named for them
-  const one = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }, { days: 3, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }, { days: 2, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }], recent: [], expired: [] };
+  const one = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false, pid: 'P1' }, { days: 3, zone: DAR, approval: 'Pending', mine: false, pid: 'P1' }, { days: 2, zone: DAR, approval: 'Pending', mine: false, pid: 'P1' }], recent: [], expired: [] };
   const o = D.leaveLines(one, { month: '2026-11' }).join('\n');
   assert.ok(!/^Days:/m.test(o), 'one person\'s days are not said: ' + o);
   assert.equal(lineOf(o, /^BY ZONE/), 'BY ZONE, waiting, most first: no zone has 3 people behind it; zones with fewer than 3 people: 3 requests in all, not named and no figures given.');
@@ -365,7 +365,7 @@ test('THE PRODUCTION ADMIN, SHAPED AS THE DOOR SHAPES HER (every admin tab, sett
   const t = r.lines.join('\n');
   assert.equal(lineOf(t, /^ADVANCE REQUESTS/), 'ADVANCE REQUESTS, this month (2026-11; the month is open: new requests and decisions are open): filed this month 8, of them approved 3 and disapproved 1; waiting for a decision now 4; closed by finance and not decided 0; expired without a decision 2 (any month).');
   assert.equal(lineOf(t, /^BY ZONE, filed/), 'BY ZONE, filed this month, most first: DAR EAST 5 requests (approved 2, TZS 1,500,000 filed); zones with fewer than 3 people: 3 requests in all, not named and no figures given.');
-  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 4; approved 1; disapproved 1; expired without a decision (their start date has passed) 1.');
+  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 4; approved 1; disapproved 1; expired without a decision (their start date has passed, any month) 1.');
   assert.equal(lineOf(t, /^Days:/), 'Days: 16 days waiting.');
   assert.equal(lineOf(t, /^BY ZONE, waiting/), 'BY ZONE, waiting, most first: DAR EAST 3 requests (10 days); zones with fewer than 3 people: 1 request in all, not named and no figures given.');
   assert.ok(w.reads.advance_requests >= 2, 'the report and its older read');
@@ -401,7 +401,7 @@ test('A DESK READING IS KEPT THIRTY SECONDS AND NO LONGER: at twenty-nine second
 test('THE LEAVE DESK THROUGH THE DOOR: waiting, the days and the zone are the leave desk\'s own, and the approver\'s own decisions are counted', async () => {
   const db = fakeDb(book());
   const t = (await reads(db, PERSON(GMO), ['leave'])).lines.join('\n');
-  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 3; approved 1; disapproved 1; expired without a decision (their start date has passed) 1.');
+  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 3; approved 1; disapproved 1; expired without a decision (their start date has passed, any month) 1.');
   assert.equal(lineOf(t, /^Days:/), 'Days: 10 days waiting.', 'three people wait on DAR: their days are said');
   assert.equal(lineOf(t, /^You decided/), 'You decided 2 requests this month.');
   assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, waiting, most first: DAR EAST 3 requests (10 days).');
@@ -419,4 +419,144 @@ test('THE READS OF A DESK ARE PINNED (handbook Part 203, addendum 1): the querie
   const db = fakeDb(book()); const w = watch(db);
   await portalApi(db, FIN, 'advReport', { from: '2026-09-30', to: '2026-11-25', approval: 'ALL' }, NOW);
   assert.deepEqual({ total: w.total, ...w.reads }, { total: 6, teams: 1, access_codes: 1, settings: 1, advance_requests: 2, staff_registry: 1 }, 'the screen\'s own report: the window, its expiry write, and the staff registry for the names it prints');
+});
+
+/* ---------- the review of #892 (handbook Part 205): the period of a figure, the name of a decision, the first hours of a month, the zone of a routed read,
+   the people behind a figure, a kept reading that must not outlive the team or the name it was made for, and a department supervisor who is not cut to her zone ---------- */
+
+// a second access code carrying the SAME NAME as the GMO, over another zone: a decision is stored under the typed name, so the two share it by name alone
+const GW = { code: 'GW', name: 'GMO D', role: 'GMO', teams: ['MWANZA A'], tabs: ['advappr', 'leaveappr'] };
+const NOW_DEC1 = Date.parse('2026-12-01T01:40:00+03:00');                 // Tuesday 1 December 2026, 01:40 in East Africa: this month is December
+const rowsOf = (db, table) => { const n = { rows: 0 }, from = db.from.bind(db);
+  db.from = name => { const q = from(name); if (name !== table) return q; const then = q.then.bind(q);
+    q.then = (res, rej) => then(r => { n.rows += (r.data || []).length; return res(r); }, rej); return q; };
+  return n; };
+
+test('A NAMED MONTH, A YEAR, A WEEK OR YESTERDAY READS NOTHING OF THE DESK (handbook Part 205): the desk is this month\'s figure, and no other period is read as it', () => {
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advance requests were approved in November?'), [], 'a named month: December\'s count was said as this month');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'ni maombi mangapi ya advance yaliyoidhinishwa mwezi wa kumi?'), [], 'a named month, in Swahili (mwezi wa kumi)');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advance requests were approved in 2025?'), [], 'a year');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advance requests were approved this week?'), [], 'this week');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advances were approved yesterday?'), [], 'yesterday');
+  assert.deepEqual(D.viewsFor(PERSON(LEAVE_ONLY), 'how many leave requests were approved in October?'), [], 'a named month, on the leave desk');
+  assert.deepEqual(D.viewsFor(PERSON(LEAVE_ONLY), 'how many leave requests are waiting this week?'), [], 'this week, on the leave desk');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advance requests are waiting this month?'), ['advance'], 'this month is the desk\'s own figure');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advances were approved today?'), ['advance'], 'today is inside this month');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'mikopo ya advance mingapi imeidhinishwa mwezi huu?'), ['advance'], 'this month, in Swahili');
+});
+
+test('THE LEAVE LINE SAYS THAT ITS EXPIRED COUNT IS OF ANY MONTH, as the advance line does (handbook Part 205)', () => {
+  const l = D.leaveLines({ on: true, pending: [], recent: [], expired: [{ approval: 'Expired', days: 2, zone: DAR, pid: 'P9' }] }, { month: '2026-11' }).join('\n');
+  assert.match(lineOf(l, /^LEAVE REQUESTS/), /expired without a decision \(their start date has passed, any month\) 1\./, 'an expired leave request is of any month, and the line says so');
+});
+
+test('A DECISION UNDER THE SAME NAME IS THIS VIEWER\'S ONLY INSIDE HER ZONES, on the screen and in the helper alike (handbook Part 205)', async () => {
+  const base = book();
+  const db = fakeDb(book({
+    access_codes: [...base.access_codes, GW],
+    advance_requests: [...base.advance_requests, adv('M1', '2026-11-17T08:00:00Z', 'MWANZA', 'Approved', 75000, { ...SIX, staff_id: 'SID-0009', staff_name: 'STAFF NINE', decided_by: 'GMO D', decided_at: '2026-11-17T09:00:00Z' })],
+    leave_requests: [...base.leave_requests, leave('LM1', 'MWANZA', 'Approved', 2, '2026-11-20', { staff_id: 'SID-0009', staff_name: 'STAFF NINE', decided_by: 'GMO D', decided_at: '2026-11-18T09:00:00Z' })],
+  }));
+  const queue = await portalApi(db, GMO, 'advQueue', {}, NOW);
+  assert.ok(!queue.recent.some(r => r.id === 'M1'), 'the screen: a request of another zone, decided under the same name, is not this approver\'s');
+  assert.ok(queue.recent.some(r => r.id === 'A3'), 'her own zone\'s decision stays on the screen');
+  const leaves = await portalApi(db, GMO, 'leaveQueue', {}, NOW);
+  assert.ok(!leaves.recent.some(r => r.id === 'LM1'), 'the leave screen: the same, for the leave desk');
+  const t = (await reads(db, PERSON(GMO), ['advance'])).lines.join('\n');
+  assert.ok(lineOf(t, /^ADVANCE REQUESTS/).includes('filed this month 5,'), 'the helper counts five requests of her own zone, not six');
+  assert.equal(lineOf(t, /^You decided/), 'You decided 3 requests in 2026-11, whenever they were filed.', 'and three of her own decisions: the other zone\'s is not counted');
+  assert.ok(!/MWANZA/.test(lineOf(t, /^BY ZONE/)), 'the other zone is not named to her');
+});
+
+test('THE FIRST THREE HOURS OF A MONTH ARE EAST AFRICA\'S, on every desk read (handbook Part 205): a request filed or decided at 00:30 on the first is this month\'s', async () => {
+  const base = book();
+  const db = fakeDb(book({
+    advance_requests: [...base.advance_requests,
+      adv('X1', '2026-11-30T21:30:00.000Z', DAR, 'Approved', 40000, { staff_id: 'SID-0010', staff_name: 'STAFF TEN', decided_by: 'GMO D', decided_at: '2026-11-30T21:50:00.000Z' }),
+      adv('X2', '2026-12-01T22:00:00.000Z', DAR, 'Pending', 50000, { staff_id: 'SID-0011', staff_name: 'STAFF ELEVEN' })],
+    leave_requests: [...base.leave_requests,
+      leave('LX1', DAR, 'Approved', 1, '2026-12-03', { staff_id: 'SID-0012', staff_name: 'STAFF TWELVE', decided_by: 'GMO D', decided_at: '2026-11-30T21:50:00.000Z' })],
+  }));
+  const queue = await portalApi(db, GMO, 'advQueue', {}, NOW_DEC1);
+  assert.equal(queue.month, '2026-12');
+  assert.ok(queue.recent.some(r => r.id === 'X1'), 'the decision of 00:50 on the first is in the queue\'s decided list (a bare date was read in the database\'s own zone)');
+  const leaves = await portalApi(db, GMO, 'leaveQueue', {}, NOW_DEC1);
+  assert.ok(leaves.recent.some(r => r.id === 'LX1'), 'the leave decision of 00:50 on the first is in the leave queue');
+  const report = await portalApi(db, FIN, 'advReport', { approval: 'ALL' }, NOW_DEC1);
+  assert.equal(report.from, '2026-12-01');
+  assert.ok(report.rows.some(r => r.id === 'X1'), 'the filing of 00:30 on the first is in the report\'s default range');
+  assert.ok(!report.rows.some(r => r.id === 'X2'), 'a filing of 01:00 on the second is not in the range to the first (the upper bound is the end of the East Africa day)');
+  const t = (await D.readViews(db, PERSON(GMO), ['advance'], NOW_DEC1, fmt)).lines.join('\n');
+  assert.equal(lineOf(t, /^You decided/), 'You decided 1 request in 2026-12, whenever they were filed.', 'the helper says the decision is this month\'s');
+});
+
+test('A ROUTED READ IS NARROWED TO ITS ZONE AT THE DATABASE: the requests of another zone routed to the same role are not sent (handbook Part 205); an admin is not narrowed', async () => {
+  const far = Array.from({ length: 300 }, (_, i) => adv('M' + i, '2026-11-18T08:00:00Z', 'MWANZA', 'Pending', 1000,
+    { staff_id: 'SID-M' + String(i).padStart(3, '0'), staff_name: 'STAFF M' + i }));
+  const db = fakeDb(book({ advance_requests: [...book().advance_requests, ...far] }));
+  const n = rowsOf(db, 'advance_requests');
+  const q = await portalApi(db, GMO, 'advQueue', { lean: true }, NOW);
+  assert.ok(n.rows < 100, 'the approver\'s desk read ' + n.rows + ' request rows of a book with 300 requests of another zone: they are not sent');
+  assert.ok(!q.pending.some(r => r.zone === 'MWANZA'), 'and none of them is on her desk');
+  assert.ok(q.pending.some(r => r.zone === DAR), 'her own zone\'s requests are still there');
+  const ad = await portalApi(fakeDb(book({ advance_requests: [...book().advance_requests, ...far] })), ADMIN, 'advQueue', { lean: true }, NOW);
+  assert.ok(ad.pending.filter(r => r.zone === 'MWANZA').length >= 300, 'the admin\'s desk is every zone: her read is not narrowed');
+  // a GMO with the settings tab is an admin by her tabs (isAdminUser), and her role routes the field officers' requests to her: her desk is every zone of them
+  const HOLD = { code: 'HOLD', name: 'THE SETTINGS HOLDER', role: 'GMO', teams: ['KONGOWE'], tabs: ADMIN_TABS, allTabs: true };
+  const adt = await portalApi(fakeDb(book({ advance_requests: [...book().advance_requests, ...far] })), HOLD, 'advQueue', { lean: true }, NOW);
+  assert.ok(adt.pending.filter(r => r.zone === 'MWANZA').length >= 300, 'an admin by her tabs, with a team: her desk is still every zone of the requests routed to her role');
+});
+
+test('THE THREE-PEOPLE RULE COUNTS A PERSON UNDER TWO STAFF IDS ONCE, and a name spelt another way is the same person (handbook Part 205)', async () => {
+  const P1 = { staff_id: 'SID-P1', staff_name: 'PETER MWAKA' }, P2 = { staff_id: 'SID-P2', staff_name: 'PETER  MWAKA.' }, Q = { staff_id: 'SID-Q1', staff_name: 'QUEEN ONE' }, R = { staff_id: 'SID-R1', staff_name: 'RAYMOND TWO' };
+  const pend = (id, who, amount) => adv(id, '2026-11-20T08:00:00Z', DAR, 'Pending', amount, who);
+  const two = fakeDb(book({ advance_requests: [pend('P1', P1, 100000), pend('P2', P2, 200000), pend('Q1', Q, 300000)] }));
+  const t2 = (await reads(two, PERSON(GMO), ['advance'])).lines.join('\n');
+  assert.equal(lineOf(t2, /^Money:/), '', 'two people (Peter under two IDs, and Queen): no money is said: ' + t2);
+  D.resetClaudianDataForTests();                                  // the second book is another reading: the kept one of the first is not its answer
+  const three = fakeDb(book({ advance_requests: [pend('P1', P1, 100000), pend('P2', P2, 200000), pend('Q1', Q, 300000), pend('R1', R, 400000)] }));
+  const t3 = (await reads(three, PERSON(GMO), ['advance'])).lines.join('\n');
+  assert.match(lineOf(t3, /^Money:/), /TZS 1,000,000 filed this month/, 'three people (Peter once, Queen, Raymond): the money is said');
+});
+
+test('A KEPT DESK READING IS NOT SERVED ACROSS A CHANGE OF THE TEAMS OR OF THE NAME ON THE CODE (handbook Part 205): each change reads again', async () => {
+  const db = fakeDb(book());
+  const first = (await reads(db, PERSON(GMO), ['advance'])).lines.join('\n');
+  assert.match(lineOf(first, /^ADVANCE REQUESTS/), /filed this month 5,/, 'the GMO\'s own zone in November: five requests');
+  assert.equal(lineOf(first, /^You decided/), 'You decided 3 requests in 2026-11, whenever they were filed.');
+  const renamed = (await reads(db, PERSON({ ...GMO, name: 'GMO DELTA' }), ['advance'])).lines.join('\n');
+  assert.equal(lineOf(renamed, /^You decided/), 'You decided none in 2026-11.', 'the same code under another name: the decisions made under the old name are not hers now');
+  const moved = (await reads(db, PERSON({ ...GMO, name: 'GMO D', teams: ['MWANZA A'] }), ['advance'])).lines.join('\n');
+  assert.match(lineOf(moved, /^ADVANCE REQUESTS/), /filed this month 2,/, 'the same code, moved to another team: the other zone\'s two requests, read again');
+});
+
+test('A DEPARTMENT SUPERVISOR IS NOT CUT TO HER ZONE: a request of her department is admitted by the supervisor route whatever its zone (handbook Part 205)', async () => {
+  const base = book();
+  const db = fakeDb(book({
+    access_codes: [...base.access_codes, { code: 'DEPT', name: 'THE CREDIT HEAD', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: ['advappr'] }],
+    roles: [...base.roles, { role: 'CREDIT ANALYST', tabs: [], approver_role: 'MANAGEMENT', approver_code: 'DEPT' }],
+    advance_requests: [...base.advance_requests,
+      { ...adv('CR1', '2026-11-12T08:00:00Z', 'MWANZA', 'Pending', 77000, { staff_id: 'SID-0013', staff_name: 'STAFF THIRTEEN' }), req_role: 'CREDIT ANALYST', req_code: null }],
+  }));
+  const DEPT = { code: 'DEPT', name: 'THE CREDIT HEAD', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: ['advappr'] };
+  const q = await portalApi(db, DEPT, 'advQueue', { lean: true }, NOW);
+  assert.ok(q.pending.some(r => r.zone === 'MWANZA' && r.amount === 77000), 'the department\'s request in another zone is on her desk: it is admitted by the supervisor route');
+});
+
+test('A DECISION UNDER THE SAME NAME DOES NOT CROSS ZONES EVEN WHERE THE ROLE READ IS NOT NARROWED, a department supervisor\'s (handbook Part 205): the queue and the report', async () => {
+  // a GMO who also supervises a department role: her role read is not cut to her zone (the supervisor route admits her department's rows whatever their zone),
+  // so a request of another zone reaches her desk by the read, and only the name clause decides it
+  const DEPT2 = { code: 'DEPT2', name: 'GMO D', role: 'GMO', teams: ['KONGOWE'], tabs: ['advappr', 'advrep'] };
+  const base = book();
+  const db = fakeDb(book({
+    access_codes: [...base.access_codes, DEPT2],
+    roles: [...base.roles, { role: 'CREDIT ANALYST', tabs: [], approver_role: 'MANAGEMENT', approver_code: 'DEPT2' }],
+    advance_requests: [...base.advance_requests, adv('M1', '2026-11-17T08:00:00Z', 'MWANZA', 'Approved', 75000, { ...SIX, staff_id: 'SID-0009', staff_name: 'STAFF NINE', decided_by: 'GMO D', decided_at: '2026-11-17T09:00:00Z' })],
+  }));
+  const queue = await portalApi(db, DEPT2, 'advQueue', {}, NOW);
+  assert.ok(!queue.recent.some(r => r.id === 'M1'), 'the queue: a decision of another zone under her name is not hers');
+  assert.ok(queue.recent.some(r => r.id === 'A3'), 'her own zone\'s decision stays on the queue');
+  const report = await portalApi(db, DEPT2, 'advReport', { approval: 'ALL' }, NOW);
+  assert.ok(!report.rows.some(r => r.id === 'M1'), 'the report: the same');
+  assert.ok(report.rows.some(r => r.id === 'A3'), 'and her own zone\'s decision is on the report');
 });

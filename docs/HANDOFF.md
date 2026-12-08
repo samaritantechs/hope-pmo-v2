@@ -12926,9 +12926,9 @@ The first build read a desk for any cue of who, which, where, whether or how man
 
 A031 stays PARTLY. Built: this week and today, the month, a phone officer's own calls, each team's sales, arrears and abnormal payments (Part 202), and now the advance desk and the leave desk, for their holders. Not started, in the owner's order: PMO deductions, commission, a phone leader's dashboard, a Legal-tab-only person's figures, and the weekly report screen's own columns (Count 1 to 6, the debt columns).
 
-### Addendum 1 — the review after the merge (#316, 8 Dec)
+### Addendum 1 — the review after the merge (#892, 8 Dec)
 
-A second reader read the merged change (#890) and reported findings and questions. Each finding was checked by hand on the merged code before anything was changed (CHAT.md section 7): a reproduction for each, and a reading of the code where a reproduction was not needed. The findings that were real are F1 to F11 below, each fixed and pinned by a test that fails without its fix. Three of the reader's points are the owner's to say, not code: imported approvals with no decided date, a decision not shown for thirty seconds, and zones typed freely in the registry (questions Q4, Q6 and Q2 below).
+A second reader read the merged change (#890) and reported findings and questions. Each finding was checked by hand on the merged code before anything was changed (CHAT.md section 7): a reproduction for each, and a reading of the code where a reproduction was not needed. The findings that were real are F1 to F9 below, each fixed or corrected and pinned by a test. F10 and F11 were missing tests, not faults: they pass on the code and guard what it does (corrected in Part 205, section 1). Three of the reader's points are the owner's to say, not code: imported approvals with no decided date, a decision not shown for thirty seconds, and zones typed freely in the registry (questions Q4, Q6 and Q2 below).
 
 | | The finding, checked | The change | Pinned by |
 |---|---|---|---|
@@ -12946,27 +12946,27 @@ A second reader read the merged change (#890) and reported findings and question
 
 **Questions for the owner (Q1 to Q9), not changed.** Each is a word of the owner's; nothing changes until then.
 
-- **Q1 (who may see the whole book).** A person who can open Settings is an admin for these screens (the settings tab is what makes an admin: `isAdminUser`). So such a person reads the whole book on the advance report and the leave desk. Is that intended?
+- **Q1 (who may see the whole book).** A person who can open Settings is an admin for these screens (the settings tab is what makes an admin: `isAdminUser`). Such a person's access code sets which zones the desks read: with a team list, only those teams' zones; with no team list, every zone. Is a person with no team list meant to see every zone on the advance report and the leave desk? (The premise, that every admin reads the whole book, was wrong: corrected in Part 205.)
 - **Q2 (zones typed freely).** A staff member's zone in the registry is free text. A request whose zone is spelt another way falls outside every zone a desk reader holds. Should zones be a fixed list?
 - **Q3 (what the chat log keeps).** The helper's answers, with their figures, are kept in the chat log that the Hope Ai tab shows to the admin and to any role ticked for it. Is that acceptable for the desk figures?
 - **Q4 (approvals with no decided date).** Approvals imported before the desks have no decided date, so "decided this month" cannot place them. Place them by their import date, or leave them out of the decided counts?
 - **Q5 (which basis is the headline).** The header now says both: the requests filed this month, of them approved, and the decisions made this month whenever filed. Which should lead?
 - **Q6 (thirty seconds after a decision).** After a person decides a request, their own desk figure can show the old state for up to thirty seconds. Clear the kept reading on a decision, or accept the thirty seconds?
-- **Q7 (the first hours of a month).** The desks read UTC days and East Africa's months. Between midnight and three in the morning East Africa time, the month and the window are still the previous day's. Should the desks use the East Africa day?
+- **Q7 (the first hours of a month): answered, not a question.** The desks took the month and the day as East Africa's, but the bounds of the queues and of the report were read in UTC, which moved the first three hours of every day. They are East Africa's now (Part 205, R3).
 - **Q8 (an empty team list).** A person whose access code has no team list sees every team's requests on the advance desk. Is that intended, or should such a code see none?
 - **Q9 (cost).** A desk question makes up to nine table reads. None of it has been measured on the live book. Measure before a third desk is added?
 
-**What the change costs.** The helper's advance question makes one more table read (the requests of earlier months), counted in section 3. A question writes nothing. Nothing is added to `/api/upload` or `/api/call`. No `BUILD` changes: the desks are read by the helper alone and no page shows them.
+**What the change costs.** Counted as calls to the database, before and after: the helper's advance question, as the finance manager or the admin, makes five (it made four before the review); as a read-only code, nine (it made seven). The approver's queue and the leave desk are unchanged. A question writes nothing. Nothing is added to `/api/upload` or `/api/call`. No `BUILD` changes: the desks are read by the helper alone and no page shows them. Every path, before the review, after it and after Part 205, is in Part 205, section 2.
 
-**Read counts, corrected in section 3 and pinned in the test.** The advance report as the finance manager or the admin: 5 (`advance_requests` 2, `access_codes` 1, `settings` 1, `teams` 1; it was 4 before the review). The approver's queue: 9 (`advance_requests` 4, `access_codes` 2, `roles` 1, `settings` 1, `teams` 1). The leave desk for the admin: 6, and for a leave approver: 8 (`leave_requests` 2 and 4 respectively). The screen's own report: 6, with the staff registry read for the names it prints, which the helper never reads.
+**Read counts, corrected in section 3 and pinned in the test.** The advance report as the finance manager or the admin: 5 (`advance_requests` 2, `access_codes` 1, `settings` 1, `teams` 1; it was 4 before the review). The approver's queue: 9 (`advance_requests` 4, `access_codes` 2, `roles` 1, `settings` 1, `teams` 1). The leave desk for the admin: 6, and for a leave approver: 8 (`leave_requests` 2 and 4 respectively). The screen's own report: 5 for the default range, with the staff registry read for the names it prints (the helper never reads it); 6 for the 30 September to 25 November window, whose sixth call is the expiry write the screen makes for requests of earlier months (a question never writes). Corrected in Part 205.
 
 **Checks.**
 
 - `test/claudian-desks.test.mjs`: 24 tests (14 at the merge, 10 new), all passing.
 - `npm test`: 3217 of 3217 pass on the committed tree (the zone bracket's wording and the position of the desk's count words were the last changes, and the suite was run after them).
-- Deliberate breaks on a copy of the working tree, one per finding: B01 to B15 (the table's column "pinned by" names them), 15 of 15 caught.
+- Deliberate breaks on a copy of the working tree, one per finding: B01 to B15 (the table's column "pinned by" names them). The copy and the break list were not kept in the repository, so the count cannot be checked from it, and B04 and B11 are named in no row of the table. Part 205 has its own break list.
 - The break log in section 6 cited 17 of 17 with four breaks not applied, and the four are not in the repository. A re-run of the stage-5 breaks on the merged code caught 21 of 21. The breaks are not kept, so this addendum does not cite them further.
-- Every stored question (2,454 distinct, for seven kinds of person: 17,178 pairs), the merged #890 against this change: six pairs differ, all on two requests to approve that say "waiting". The helper is asked for no figure there and cannot approve. No view is added or removed other than those two desk readings, and no desk is given to a person who does not hold it.
+- Every stored question (2,454 distinct, for seven kinds of person: 17,178 pairs), the merged #890 against this change: six pairs differ, all on two requests to approve that say "waiting". The helper is asked for no figure there and cannot approve. No view is added or removed other than those two desk readings, and no desk is given to a person who does not hold it. (That comparison was made at #892. #891 has since added entries to the stored set; Part 205 compares the desk's views on every question in the repository's fixtures instead.)
 
 **Mistakes of mine in this review.**
 
@@ -12974,6 +12974,7 @@ A second reader read the merged change (#890) and reported findings and question
 - My first scope test asserted the words "ADVANCE REQUESTS". The failure line carries the same words as its label, so the test could not tell a refusal from a figure. It asserts the figure's header now.
 - The zone bracket printed the filed total after "approved", and it read as approved money. The picture of the line showed it; no test had said so.
 - A walk over the stored questions asserted a count that could never be false.
+- The screen's own report figure (6) was counted on a window that makes an expiry write, and the spy counts a write as a call. The figure for the default range is 5, and Part 205 says what the sixth call is.
 
 **Not done, said plainly.** Nothing was run against the real provider (this chat holds no key) and the live book was not seen. The older read's cost was measured on a fake book. The answers to Q1 to Q9 are the owner's.
 
@@ -13023,3 +13024,95 @@ A staff member asks for a salary advance by choosing one amount from a short lis
 ### 7. Where it stands
 
 Built, tested and browser-checked, in one pull request, #891. Ledger A073 is DONE with that pull request. Nothing waits on the owner except the first look described in section 8 of CHAT.md.
+
+## Part 205 — The second review of the desks: what was real, a read-only check for the owner, and the cost measured (8 Dec)
+
+> The standing rule for a review after a merge (CHAT.md section 7): one reader at a time, every finding checked by hand on the code before it is believed, and only what is real changed. This is the second pass over the desks, on the code as #892 merged them (06140a0). The pull request is #893.
+
+### 1. What was real
+
+Eight findings were checked by hand. Each is fixed and pinned by a test in `test/claudian-desks.test.mjs`; the breaks named are the deliberate breaks of section 4.
+
+| | The finding, checked | The change | Pinned by |
+|---|---|---|---|
+| R1 | A question about a named month, a year, a week or yesterday read this month's desk and was answered with this month's figures, said as this month's. "How many advance requests were approved in November?" got December's count. | `namesOtherPeriod` (`api/_lib/claudian-data.js`): a named month in English or Swahili, a year, a week or "yesterday" reads no desk figure, and the helper says it has no such figure. A question about this month reads the desk as before. | "A named month, a year, a week or yesterday reads nothing of the desk"; breaks B01, B15, B16 |
+| R2 | A decision is stored under the approver's typed name, and two access codes can carry one name. The queues and the report counted a decision by name alone, so an approver named GMO D saw another zone's requests, with their names and amounts, on the screen and in the helper. | `mineDecided_` (`api/_lib/portal-core.js`): a decision counts for a viewer only inside her zones. The helper's lean rows follow the same test. | "A decision under the same name is this viewer's only inside her zones" (screen and helper, advance and leave); "does not cross zones even where the role read is not narrowed, a department supervisor's"; breaks B05, B06, B17 |
+| R3 | The day bounds were read in UTC. The approver's queue (recent decisions), the leave queue and the report's window began at 03:00 East Africa time on the first day of a range and ran three hours into the next day. | `eatDayStart_` and `eatDayEnd_`: one definition for the queues, the report, its older read and `db/RUN-ME-072`. | "The first three hours of a month are East Africa's, on every desk read"; breaks B07, B08, B14, B20 |
+| R4 | A role-routed read fetched every request of the viewer's roles in every zone, and the screen dropped the other zones in memory. The rows were sent, not the reads. | `onRoleZones_`: the database keeps the rows of the viewer's zones and the rows with no zone, and the in-memory test still decides every row. Not applied to an admin, whose reads are not narrowed by her teams, nor to a department supervisor, whose department's rows are admitted whatever their zone. A zone name holding `, ( ) . % _ " \` is not pushed. | "A routed read is narrowed to its zone at the database; an admin is not narrowed"; "A department supervisor is not cut to her zone"; breaks B10, B11, B18 |
+| R5 | The 500-row cap on the decided-requests reads never applied. The paging every desk read goes through (`fetchAll`) sets its own range, and a range overrides a query's `limit`. | Removed, so the code says what happens. No change in behaviour. | Break B19 is an equivalent mutant, so it is not caught, by design |
+| R6 | A person was counted by staff ID, so one man under two IDs, or one name spelt two ways, counted as two people and could make a figure pass the three-people rule. | `peopleIn` joins requests that share a staff ID, or a name spelt the same way (case, accents, punctuation and blanks aside), by union-find. Only one-way hashes of them leave the server. | "The three-people rule counts a person under two staff IDs once"; breaks B03, B04 |
+| R7 | The reading kept for thirty seconds was keyed by tabs, role and the admin flag. A change of teams or of name inside the thirty seconds was answered from the old reading. | `scopeSigOf` also carries the teams and the name. | "A kept desk reading is not served across a change of the teams or of the name"; breaks B12, B13 |
+| R8 | The leave line said "expired without a decision (their start date has passed)". The leave expired count is read across all months, as the advance one is (Part 203, F3). | The wording: "(their start date has passed, any month)". | "The leave line says that its expired count is of any month"; break B02 |
+
+**Not changed, and why** (each is the owner's word, or a number not yet had):
+
+- **F6** (Part 203): up to thirty seconds after a Finalize a desk can still show a request as open; a decision is refused at once. The owner's word (Q6).
+- **F8** (Part 203): "how to assign unassigned advance requests" still reads the desk, because "unassigned" is a count word. Changing the count words needs them measured on the stored questions first. Not done.
+- **F7** (Part 203): the importer writes Pending for any approval word it does not know. `db/RUN-ME-099`, part (a), shows which words the book holds.
+- **F1-cost** (Part 203): the admin's older read carries every pending and expired request from before the window, unpaged. `db/RUN-ME-099`, part (c), shows how many. A head count in place of the rows is the cure if the number is large; the owner's word first.
+- **The same name on two access codes in one zone** is not separated: a decision carries the name, not the code. `db/RUN-ME-099`, part (d), lists the shared names.
+- **A department supervisor's** role reads keep their old form (no zone superset): the department's rows are admitted whatever their zone, so their cost is the old one.
+
+### 2. What the change costs, measured
+
+Counted with a spy on the fake database, on the book of the desk tests, at three states of the code: #891 (631de5b, before the review), #892 (06140a0, the review merged) and this change. A count is a call to the database (`from()`): a read, or, for the screen's report, the expiry write it makes for requests of earlier months.
+
+| path | #891 | #892 | this change |
+|---|---|---|---|
+| helper's advance question, finance manager | 4 | 5 | 5 |
+| helper's advance question, admin | 4 | 5 | 5 |
+| helper's advance question, read-only code | 7 | 9 | 9 |
+| helper's advance question, approver | 9 | 9 | 9 |
+| helper's leave question, leave approver | 8 | 8 | 8 |
+| helper's leave question, admin | 6 | 6 | 6 |
+| screen: advance report, finance manager (31 Oct to 25 Nov, all states) | 5 | 5 | 5 |
+| screen: advance report, admin (31 Oct to 25 Nov, all states) | 5 | 5 | 5 |
+| screen: advance queue, approver | 10 | 10 | 10 |
+| screen: advance queue, admin | 8 | 8 | 8 |
+| screen: leave queue, leave approver | 9 | 9 | 9 |
+| screen: leave queue, admin | 7 | 7 | 7 |
+| screen: leave report, finance manager | 7 | 7 | 7 |
+
+**This change adds no read and removes none, on any path measured.** The review merged as #892 added one call to the helper's advance question for a finance manager or an admin (the requests of earlier months, for the "any month" line), and two for a read-only code. Part 203's cost paragraph and its read counts are corrected to these figures. What changes is the rows: a non-admin's role-routed reads now return only her zones' rows and the rows with no zone, which the narrowing test pins.
+
+### 3. `db/RUN-ME-099`: four questions for the owner
+
+The file is one read-only transaction of four questions. It prints counts and words only, except part (d), which prints the name that two or more access codes share, so that the owner can see them. Its parts: (a) the approval words of each desk, with counts; (c) the pending and expired requests before this East Africa month, which are the rows the admin's older read must carry; (d) access codes that share a name, case and spaces at the ends aside; (e) the database's time zone, for information only.
+
+**How it was checked.** On a scratch PostgreSQL 16 made from the whole of `db/schema.sql` and `db/RUN-ME-051-leave-requests.sql`, with a made-up book of messy rows: approval words the desk does not know, one with a space at its end; a request one minute before the East Africa month and one at its first minute; a leave request older than the month; two access codes with one name in two spellings and one alone. The answer was the one worked out by hand, 16 lines. The three tables have the same checksums afterwards. A write added to the file is refused by the read-only transaction, and each of four other deliberate breaks changes the answer. `tools/db-checks/desk-review-read-only.mjs` (run by hand, exit 0) holds all of this, and `test/desk-review-sql.test.mjs` pins seven properties of the file in `npm test`. The file is flush-left (no line starts with a blank), as the standing order for pasted SQL asks: an editor that indents a pasted line can cut the text (section 2 of CHAT.md, 17 November).
+
+**Not run on the live book**: this chat holds no database. The owner runs the file in a new tab of the SQL editor, pastes the answer, and says what the four parts show.
+
+### 4. `db/RUN-ME-072` and its run of 17 November
+
+The file now reads East Africa days (`+03:00`), as the report does. The owner's run of 17 November used the UTC bounds the report had before this change, so a request filed between midnight and 03:00 East Africa time on the first day of its window, or in the first three hours of the day after its last, may be missing from that list. It is read-only: run it again if the list matters. `test/advance-blanks.test.mjs` pins the new bounds.
+
+### 5. Checks
+
+- `test/claudian-desks.test.mjs`: 33 tests (24 at #892, nine new). Run on the code as #892 left it, eight of the nine new tests fail (25 to 31, and 33); test 32, a guard for the department exception, passes on both. Five older tests fail there as well (3, 4, 5, 19 and 23): their fixtures now carry the lean rows' new fields (`pid`, `pname`), which the old code does not read, so they test the new shape.
+- `test/desk-review-sql.test.mjs`: six pins: one read-only transaction; no write verb outside a comment; under 10,000 characters; its END line; the four questions; the old-state filter written the same way for both desks.
+- Breaks, on a copy of the working tree (the runner is not kept in the repository): twenty deliberate breaks, eighteen caught. B09 and B19 are equivalent: B09 changes which copy of a request is read twice, and `advMerge_` keeps one by id; B19 restores a limit that the paging overrides in production.
+- Stored questions: `viewsFor`, which decides which desk a question reads, was compared on every question in the repository's fixtures (2,464 questions for eight kinds of subject, 19,712 pairs) on #892 and on this change: none differs, because none of them asks for a named month, a week or yesterday. Probes show the change working: "how many advance requests were approved in November?", "this week", "yesterday" and "in 2025" read no desk now, and "how many advance requests are waiting?" still reads it. The Hope Ai log's questions are not in the repository and were not compared.
+- `npm test`: 3232 of 3232 pass.
+
+### 6. Mistakes of mine
+
+- The read-only check's first draft wrote the expected time zone as a constant, `Etc/UTC`, which would fail on any server set otherwise. It reads the database's own setting now (found by reading the check before it ran).
+- The first full test run was started before the new SQL file and its pins existed, so it did not test them. The suite was run again after.
+- A probe of the period gate across the stored questions showed no change, which looked like a finding. The harness had to be checked with questions the gate targets, and they changed.
+- The "6" in Part 203 for the screen's own report was the count on a window that makes an expiry write; the spy counts the write as a call.
+- Part 203 said that all eleven findings were fixed and had tests that fail on the code before their fix. F10 and F11 were missing tests, not faults. Corrected in place.
+- Part 203 said the helper's advance question makes one more read. That was true for the finance manager and the admin, not for a read-only code, which makes two more. Corrected in place.
+
+### 7. What was not done
+
+- Nothing was run against the live book. The owner runs `db/RUN-ME-099`; its answer decides F7 (the words), F1-cost (the number of old requests) and the shared names.
+- F1-cost: no head-count cure is built. The number decides.
+- The owner's questions: Q1 is narrowed and Q7 is answered (corrected in Part 203); Q2, Q3, Q4, Q5, Q6, Q8 and Q9 are unchanged.
+- F6 and F8 are not changed.
+- The break runner is not in the repository: it writes to a scratch folder. Its breaks are described above.
+- Not read by a second reader.
+
+### 8. Where it stands
+
+One pull request, #893: the eight fixes, `db/RUN-ME-099` with its check and its pins, the corrections to Part 203 and to CHAT.md, and this Part. Ledger A031 stays PARTLY: the desks are built and the owner's answers are open. No `BUILD`, `CALL_BUILD` or `versionCode` changes: the change is on the server and in a text file.

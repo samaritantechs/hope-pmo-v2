@@ -11,7 +11,7 @@
 --   * WHY "the request has no staff ID": a Customer Service request whose name is not, spelled exactly so, in the registry: the report cannot reach the registry for it. RUN-ME-073 shows
 --     who on the call-agents roster is in that state and which registry records are close; the request is linked by a script, and the roster spelled as the registry has it.
 --   * WHY "the staff ID on the request is in no registry record": the ID was mistyped or the record was deleted.
--- THE FIRST LINES. hope.from_day and hope.to_day are the days the request was SUBMITTED (the report's own window, UTC days); hope.approval is Approved, as the report's default, or ALL, or
+-- THE FIRST LINES. hope.from_day and hope.to_day are the days the request was SUBMITTED (the report's own window: East Africa days, handbook Part 205); hope.approval is Approved, as the report's default, or ALL, or
 -- one state (Pending, Disapproved, Expired).
 -- COST. One pass over the requests of the window (a few hundred) and a lookup of each staff ID in the registry's primary key. A fraction of a second. A 20-second ceiling.
 -- =====================================================================================
@@ -22,8 +22,8 @@ set local hope.to_day = '2026-11-30';          -- CHANGE: the last day of the wi
 set local hope.approval = 'Approved';          -- CHANGE: ALL, or Pending, Disapproved, Expired
 
 with cfg as (
-  select (current_setting('hope.from_day') || 'T00:00:00Z')::timestamptz as t1,
-         (current_setting('hope.to_day') || 'T23:59:59.999Z')::timestamptz as t2,
+  select (current_setting('hope.from_day') || 'T00:00:00+03:00')::timestamptz as t1,
+         (current_setting('hope.to_day') || 'T23:59:59.999+03:00')::timestamptz as t2,
          upper(btrim(current_setting('hope.approval'))) as ap
 ),
 q as (                                      -- the requests of the window, as the report reads them

@@ -133,6 +133,13 @@ const RULEISH = ['mean', 'means', 'meaning', 'define', 'defined', 'definition', 
   'maana', 'inamaanisha', 'hesabiwa', 'unahesabiwa', 'inahesabiwaje', 'inapatikanaje', 'jinsi', 'namna'];
 /* the count words of a DESK figure: QTY without the two words that name waiting itself ('waiting', 'osubiri'): "how long is an advance request waiting" asks for a rule, not a count (handbook Part 203, addendum 1) */
 const DESK_QTY = QTY.filter(w => w !== 'waiting' && w !== 'osubiri');
+/* THE WORDS OF ANOTHER PERIOD (handbook Part 205). The desk's figures are THIS month's (today is inside it): a question that names a named month, a year, a week or yesterday
+   reads nothing of the desk, and the helper says it has no such figure. Before the review, "how many advance requests were approved in November?" was answered with December's
+   count, said as this month, and "this week" and "yesterday" with this month's figures too. */
+const DESK_OTHER_MONTHS = ['january', 'february', 'march', 'april', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul',
+  'aug', 'sep', 'sept', 'oct', 'nov', 'dec', 'januari', 'februari', 'machi', 'aprili', 'mei', 'juni', 'julai', 'agosti', 'septemba', 'oktoba', 'novemba', 'desemba'];
+const DESK_OTHER_WEEK = ['week', 'weeks', 'wiki', 'weekly', 'this_week', 'wiki_hii', 'yesterday', 'jana', 'year', 'years', 'mwaka', 'mwaka_huu', 'this_year'];
+const namesOtherPeriod = tokens => tokens.some((t, i) => DESK_OTHER_WEEK.includes(t) || DESK_OTHER_MONTHS.includes(t) || /^(19|20)\d\d$/.test(t) || (t === 'mwezi' && tokens[i + 1] === 'wa'));
 /** "gani" is "which" after a team or an officer ("timu gani") and "how much" after a quantity ("kiasi gani", "asilimia gani"): in the second use it does not make the question one about others
     (an officer's "nimefikia kiasi gani?" is about the officer). The tokens without such a "gani". */
 const QTY_NOUNS = ['kiasi', 'asilimia', 'jumla', 'idadi', 'wastani', 'muda'];
@@ -211,7 +218,7 @@ export function viewsFor(subject, question) {
     && (id !== 'month' || monthish)
     && (!monthOnly || (id !== 'week' && id !== 'standing'))
     && (id !== 'standing' || period !== 'now') && (id !== 'week' || period !== 'last')
-    && ((id !== 'advance' && id !== 'leave') || period !== 'last'));
+    && ((id !== 'advance' && id !== 'leave') || (period !== 'last' && !namesOtherPeriod(tokens))));
 }
 
 /* ---------- reading ---------- */
@@ -560,8 +567,18 @@ export function mineLines(rep, name, today, mon) {
 const DESK_MIN = 3;
 const reqWord = n => n + ' request' + (n === 1 ? '' : 's');
 const dayWord = n => n + ' day' + (n === 1 ? '' : 's');
-/** The people behind a list of requests: one per person key (portal-core's deskPersonKey_). A request with no key is ONE unknown person, however many there are. */
-const peopleIn = rs => new Set((rs || []).map(r => r.person || '')).size;
+/** THE PEOPLE behind a list of requests, for the three-people rule (handbook Part 205): two requests that share a staff ID, or a name spelt the same way (deskNameKey_), are one
+    person (a registry can hold one man under two IDs: Part 105). Joined by union-find over the two keys. A request with neither key is ONE unknown person, however many there are. */
+function peopleIn(rs) {
+  const up = new Map(), root = x => { let y = x; while (up.get(y) !== y) y = up.get(y); return y; };
+  for (const r of rs || []) {
+    const keys = [r.pid ? 'i:' + r.pid : null, r.pname ? 'n:' + r.pname : null].filter(Boolean);
+    if (!keys.length) keys.push('unknown');
+    for (const k of keys) if (!up.has(k)) up.set(k, k);
+    for (const k of keys.slice(1)) { const a = root(keys[0]), b = root(k); if (a !== b) up.set(a, b); }
+  }
+  return new Set([...up.keys()].map(root)).size;
+}
 /** The zones of a list of requests: the zones with DESK_MIN people or more, most first; the smaller zones are NOT named, their requests are a count in all with no figures. */
 function deskZones_(rows, o) {
   if (!rows.length) return 'BY ZONE: ' + o.none + '.';
@@ -616,7 +633,7 @@ export function leaveLines(l, o = {}) {
   const mineThisMonth = recent.filter(r => r.mine && r.decidedMonth === month);
   const L = [];
   L.push('LEAVE REQUESTS on the leave desk (waiting now; decided in ' + clean(month) + '): waiting for a decision ' + pending.length + '; approved ' + approved.length
-    + '; disapproved ' + disapproved.length + '; expired without a decision (their start date has passed) ' + expired.length + '.');
+    + '; disapproved ' + disapproved.length + '; expired without a decision (their start date has passed, any month) ' + expired.length + '.');
   const days_ = [];
   if (peopleIn(pending) >= DESK_MIN) days_.push(dayWord(days(pending)) + ' waiting');
   if (peopleIn(approved) >= DESK_MIN) days_.push(dayWord(days(approved)) + ' approved this month');
@@ -661,7 +678,8 @@ const ownKey = subject => { const cu = subject && subject.cu; return cu && cu.us
 /** What the person may see NOW: their tabs, the admin's flag, their role and whether they are read-only. A desk or a person's own calls read under a scope the person no longer
     holds is not served from a reading kept before the change (handbook Part 203, addendum 1: a tab taken away within thirty seconds was still answered from the kept reading). */
 const scopeSigOf = subject => { const u = userOf(subject) || subject || {}; const admin = !!((subject && subject.allTabs) || u.allTabs);
-  return [...(u.tabs || [])].map(String).sort().join(',') + '|' + (admin ? 'A' : '') + '|' + String(u.role || '').toUpperCase() + '|' + (u.readOnly ? 'R' : ''); };
+  return [...(u.tabs || [])].map(String).sort().join(',') + '|' + (admin ? 'A' : '') + '|' + String(u.role || '').toUpperCase() + '|' + (u.readOnly ? 'R' : '')
+    + '|' + (Array.isArray(u.teams) ? [...u.teams].map(t => String(t).trim().toUpperCase()).sort().join(';') : 'ALL') + '|' + String(u.name || '').trim().toUpperCase(); };
 /** One view for one set of teams: from the kept reading, or one being made, or a new one. `clock` only measures (how many seconds the reading took); it decides nothing. */
 async function readOne(db, subject, id, nowMs, fmt, clock) {
   // a phone person's own calls need no teams (and are nobody else's: their reading is keyed by the person, never shared with a teammate)
