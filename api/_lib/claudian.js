@@ -67,6 +67,7 @@ import { zoneAnswer, ZONE_ROLE_COLS } from './zone.js';
 import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { registrySpellings } from './snapshots.js';
 import { wholePct } from './recovery.js';
+import { ADV_AMOUNTS_DEFAULT, advAmountsFrom, advAmountsValid, advAmountsShow } from './adv-amounts.js';
 import { SYSTEM_PROMPT, CTX, TAB_NOTES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
 import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.js';
 import { faqMatch, concernHint } from './claudian-match.js';
@@ -122,7 +123,7 @@ export const TARGET_PCT_KEYS = { ecol: 'TARGET_EARLY_COL_PCT', col: 'TARGET_COL_
 export const TARGET_COUNT_KEYS = { salesCustomers: 'TARGET_SALES_CUSTOMERS_DAILY', salesAmount: 'TARGET_SALES_AMOUNT_DAILY', recAmount: 'TARGET_REC_AMOUNT', callsDay: 'TARGET_CALLS_DAILY' };
 const SETTING_KEYS = [SETTING_AI, SETTING_USER_DAILY, SETTING_ALL_DAILY, SETTING_DATA, 'CALL_MIN_SECS', 'SALES_TARGET_WEEKLY', 'SALES_TARGET',
   ...Object.values(TARGET_PCT_KEYS), ...Object.values(TARGET_COUNT_KEYS), 'RECOVERY_TARGET_MONTHLY', 'ADVANCE_AMOUNTS', CONTACT_KEYS.pmoData, CONTACT_KEYS.admin];
-export const ADVANCE_AMOUNTS_DEFAULT = '50,000, 100,000, 150,000, 200,000';
+export const ADVANCE_AMOUNTS_DEFAULT = advAmountsShow(advAmountsValid(ADV_AMOUNTS_DEFAULT));
 
 const langOf = l => (String(l || '').toLowerCase().startsWith('en') ? 'en' : 'sw');
 const digitsInt = (v, dflt, lo, hi) => {
@@ -349,7 +350,7 @@ export async function loadCfg(db, nowMs = Date.now()) {
     targets, std, target, minSecs, recTarget: digitsInt(by.RECOVERY_TARGET_MONTHLY, 0, 0, 1e13), contacts,
     vars: { contactsSw: phrase.sw, contactsEn: phrase.en, minSecs: String(minSecs), salesCust: String(targets.salesCustomers), salesAmt: money(targets.salesAmount), ecolPct: String(targets.ecolPct),
       colPct: String(targets.colPct), recPct: String(targets.recPct), recAmt: money(targets.recAmount), callsDay: String(targets.callsDay),
-      advAmounts: String(by.ADVANCE_AMOUNTS == null || !String(by.ADVANCE_AMOUNTS).trim() ? ADVANCE_AMOUNTS_DEFAULT : by.ADVANCE_AMOUNTS).trim() },
+      advAmounts: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)) },
   };
   cfgCache.set(db, { at: nowMs, cfg });
   return cfg;
