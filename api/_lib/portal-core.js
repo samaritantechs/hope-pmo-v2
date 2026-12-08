@@ -2705,17 +2705,22 @@ async function advAmountsSave(db, user, p) {
    month it was decided in and whether the asker decided it. The month's state drops the names of whoever finalized or reopened it. A lean reader does NOT write the
    expiry either (advExpireOld_ / leaveExpireOld_): an expired request is read as expired in memory (advExpireView_ / leaveExpireView_), so the figure is the same and
    nothing is written on a question's behalf. The default answer (no lean) is what the screens get, unchanged. */
-const advLeanRow_ = (r, user) => ({ approval: r.approval, amount: num(r.amount), zone: r.zone || null, month: advMonthEat_(r.submitted_at),
-  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name) });
+/* THE PERSON OF A REQUEST, for a figure: a one-way key of the staff ID (else of the name), so two requests of one person are one person to the figures and no name leaves
+   the server. A request with neither has no person: the helper counts all of them as ONE unknown person (handbook Part 203, addendum 1). */
+const deskPersonKey_ = r => { const k = K(r.staff_id) || K(r.staff_name); return k ? createHash('sha256').update('desk|' + k).digest('hex').slice(0, 24) : null; };
+const advLeanRow_ = (r, user, ms) => ({ approval: r.approval, amount: num(r.amount), zone: r.zone || null, month: advMonthEat_(r.submitted_at),
+  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name), person: deskPersonKey_(r),
+  // finalClosed: the request's month is closed by Finance, or is over: a pending request of it is not waiting for anybody's decision (the helper says it apart)
+  finalClosed: !!(ms && advClosed_(r, ms)) });
 const advLeanMonth_ = ms => ({ month: ms.month, finalized: !!ms.finalized, closed: !!ms.closed, reopenUntil: ms.reopenUntil || null });
 const advLeanDesk_ = desk => ({ admin: !!(desk && desk.admin), finance: !!(desk && desk.finance) });
 function advLeanReport_(o, user) {
-  return { on: o.on, note: null, rows: o.rows.map(r => advLeanRow_(r, user)), count: o.count, approval: o.approval, amount: o.amount, approved: o.approved,
+  return { on: o.on, note: null, rows: o.rows.map(r => advLeanRow_(r, user, o.monthState)), count: o.count, approval: o.approval, amount: o.amount, approved: o.approved,
     approvedAmount: o.approvedAmount, month: o.month, monthState: advLeanMonth_(o.monthState), canFinalize: !!o.canFinalize, openDecided: o.openDecided,
     expired: o.expired, desk: advLeanDesk_(o.desk), routingOn: !!o.routingOn, lean: true };
 }
 function advLeanQueue_(o, user) {
-  const rows = list => (list || []).map(r => advLeanRow_(r, user));
+  const rows = list => (list || []).map(r => advLeanRow_(r, user, o.monthState));
   return { on: o.on, note: null, pending: rows(o.pending), recent: rows(o.recent), closed: rows(o.closed), count: o.count, closedCount: o.closedCount,
     expiredCount: o.expiredCount, month: o.month, monthState: advLeanMonth_(o.monthState), amount: o.amount, desk: advLeanDesk_(o.desk),
     routingOn: !!o.routingOn, lean: true };
@@ -2949,16 +2954,23 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
     // written yet (advExpireView_ below decides, and the filter is applied again once it has).
     return want === 'ALL' ? q : want === ADV_EXPIRED ? q.in('approval', [ADV_EXPIRED, 'Pending']) : q.eq('approval', want);
   };
-  const [rows0, rowsS, rowsR] = await Promise.all([
+  /* THE HELPER'S "(any month)" (handbook Part 203, addendum 1): the lean answer also carries the EARLIER months' undecided and expired requests this person would see,
+     read under the same scope as the window and only for the helper's ALL; the screen's own answer reads the window alone, as it always did. */
+  const older = !!lean && want === 'ALL';
+  const olderQ = () => db.from('advance_requests').select('*').in('approval', ['Pending', ADV_EXPIRED]).lt('submitted_at', fromKey).order('submitted_at', { ascending: false });
+  const [rows0, rowsS, rowsR, olderZ, olderS, olderR] = await Promise.all([
     advRead_(() => onZoneLegacy_(winQ(), zones, routing, admin)),
     mine.length ? advRead_(() => winQ().in('req_code', mine)) : [],
     roleKeys.length ? advRead_(() => winQ().in('req_role', roleKeys)) : [],
+    older ? advRead_(() => onZoneLegacy_(olderQ(), zones, routing, admin)) : [],
+    older && mine.length ? advRead_(() => olderQ().in('req_code', mine)) : [],
+    older && roleKeys.length ? advRead_(() => olderQ().in('req_role', roleKeys)) : [],
   ]);
   const on = Array.isArray(rows0);
   const sees = r => (admin ? advZoneOk_(zones, r.zone) : (advSees_(routing, user, zones, r) || K(r.decided_by) === K(user.name)))
     && (!zone || K(r.zone) === K(zone));
   const monthNow = today.slice(0, 7);
-  const view = advExpireView_(advMerge_(rows0, rowsS, rowsR), monthNow);
+  const view = advExpireView_(advMerge_(rows0, rowsS, rowsR, olderZ, olderS, olderR), monthNow);
   if (view.stale && !lean) await advExpireOld_(db, monthNow);
   let rows = view.rows.filter(r => sees(r) && (want === 'ALL' || K(r.approval) === K(want)))
     .sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
@@ -3249,7 +3261,7 @@ async function leaveRequest(db, user, p, nowMs = Date.now()) {
 /* THE LEAN LEAVE ANSWER (handbook Part 203): the same rule as the advance desk's (above): counts, days and states; no name, reason, cover, note, code or request
    id, and no start date of anyone; the expiry is read in memory and not written when asked lean. */
 const leaveLeanRow_ = (r, user) => ({ approval: r.approval, days: num(r.days), zone: r.zone || null,
-  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name) });
+  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name), person: deskPersonKey_(r) });
 function leaveLeanQueue_(o, user) {
   const rows = list => (list || []).map(r => leaveLeanRow_(r, user));
   return { on: o.on, note: null, pending: rows(o.pending), recent: rows(o.recent), expired: rows(o.expired), count: o.count, expiredCount: o.expiredCount,

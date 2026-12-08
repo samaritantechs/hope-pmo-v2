@@ -4,7 +4,7 @@
       scope of tabs access of the user who is inquiring"                                                              -- the owner, 26 Nov 2026
 
    Held here: who may have each desk (the door's own gates, asked as the person); which questions read it (a question of figures about the desk, never a how-to, a rule or
-   last week's); the lines are counts, money and days only when three or more requests stand behind them, a small zone is not named, and no name, bank, account, phone, comment,
+   last week's); the lines are counts, money and days only when three or more PEOPLE stand behind them (one person is one person, whatever the number of requests), a small zone is not named, and no name, bank, account, phone, comment,
    request code or reason of anybody is in a line or in the lean answer the helper reads; a month finalized or reopened is said without the name of who did it; the helper writes
    nothing (an expired request is read as expired, and the expiry is written only by a screen); the reading is kept per PERSON; the desk costs the request rows and no staff registry. */
 import test, { beforeEach } from 'node:test';
@@ -18,6 +18,7 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const D = await import('../api/_lib/claudian-data.js');
 const { portalApi } = await import('../api/_lib/portal-core.js');
+const { ADMIN_TABS } = await import('../api/_lib/auth.js');
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const NOW = Date.parse('2026-11-25T09:00:00Z');                    // Wednesday 25 Nov 2026, noon in East Africa: this month is November
@@ -29,6 +30,9 @@ beforeEach(() => D.resetClaudianDataForTests());
 /* a book with the two desks: a GMO who approves the field officers of DAR EAST (two teams), the finance manager who holds the report of the whole book, and a
    leave approver; the requests carry names, accounts, phones, comments and codes that must never reach a line */
 const SECRET = { name: 'SENTINEL ASHA', id: 'SID-0001', bank: 'SENTINEL BANK', account: '0123456789SECRET', phone: '0712SECRET', comment: 'SECRET COMMENT', code: 'SECRET-REQ-CODE', reason: 'SECRET REASON' };
+// made-up staff for the figures: a figure needs three PEOPLE, so the book carries more than the one SECRET person
+const TWO = { staff_id: 'SID-0002', staff_name: 'STAFF TWO' }, THREE = { staff_id: 'SID-0003', staff_name: 'STAFF THREE' }, FOUR = { staff_id: 'SID-0004', staff_name: 'STAFF FOUR' },
+  FIVE = { staff_id: 'SID-0005', staff_name: 'STAFF FIVE' }, SIX = { staff_id: 'SID-0006', staff_name: 'STAFF SIX' };
 const adv = (id, at, zone, approval, amount, more = {}) => ({ id, submitted_at: at, staff_id: SECRET.id, staff_name: SECRET.name, staff_role: 'Field Officer', zone,
   amount, approval, req_role: 'FIELD OFFICER', req_code: SECRET.code, account: SECRET.account, comment: SECRET.comment, app_date: at.slice(0, 10), ...more });
 const leave = (id, zone, approval, days, start, more = {}) => ({ id, submitted_at: '2026-11-01T08:00:00Z', start_date: start, end_date: start, days, staff_id: SECRET.id,
@@ -41,27 +45,29 @@ const book = (over = {}) => ({
   access_codes: [{ code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE', 'MBAGALA'], tabs: [] }, { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: [] }],
   staff_registry: [{ id: SECRET.id, name: SECRET.name, role: 'Field Officer', zone: DAR, status: 'Active', bank: SECRET.bank, account: SECRET.account, phone: SECRET.phone }],
   advance_requests: [
+    adv('A0', '2026-08-05T08:00:00Z', DAR, 'Pending', 900000),
     adv('A1', '2026-11-10T08:00:00Z', DAR, 'Pending', 100000),
-    adv('A2', '2026-11-11T08:00:00Z', DAR, 'Pending', 200000),
-    adv('A3', '2026-11-12T08:00:00Z', DAR, 'Approved', 300000, { decided_by: 'GMO D', decided_at: '2026-11-13T08:00:00Z' }),
+    adv('A2', '2026-11-11T08:00:00Z', DAR, 'Pending', 200000, TWO),
+    adv('A3', '2026-11-12T08:00:00Z', DAR, 'Approved', 300000, { decided_by: 'GMO D', decided_at: '2026-11-13T08:00:00Z', ...THREE }),
     adv('A4', '2026-11-14T08:00:00Z', DAR, 'Approved', 400000, { decided_by: 'GMO D', decided_at: '2026-11-15T08:00:00Z' }),
-    adv('A5', '2026-11-15T08:00:00Z', DAR, 'Disapproved', 500000, { decided_by: 'GMO D', decided_at: '2026-11-16T08:00:00Z' }),
+    adv('A5', '2026-11-15T08:00:00Z', DAR, 'Disapproved', 500000, { decided_by: 'GMO D', decided_at: '2026-11-16T08:00:00Z', ...TWO }),
     adv('A6', '2026-10-20T08:00:00Z', DAR, 'Pending', 600000),
-    adv('B1', '2026-11-18T08:00:00Z', 'MWANZA', 'Pending', 50000),
-    adv('B2', '2026-11-19T08:00:00Z', 'MWANZA', 'Pending', 60000),
-    adv('C1', '2026-11-20T08:00:00Z', 'SOUTH', 'Approved', 70000, { decided_by: 'THE FINANCE MANAGER', decided_at: '2026-11-21T08:00:00Z' }),
+    adv('B1', '2026-11-18T08:00:00Z', 'MWANZA', 'Pending', 50000, FOUR),
+    adv('B2', '2026-11-19T08:00:00Z', 'MWANZA', 'Pending', 60000, FIVE),
+    adv('C1', '2026-11-20T08:00:00Z', 'SOUTH', 'Approved', 70000, { decided_by: 'THE FINANCE MANAGER', decided_at: '2026-11-21T08:00:00Z', ...SIX }),
   ],
   leave_requests: [
-    leave('L1', DAR, 'Pending', 5, '2026-12-01'), leave('L2', DAR, 'Pending', 3, '2026-12-10'), leave('L3', DAR, 'Pending', 2, '2026-12-11'),
+    leave('L1', DAR, 'Pending', 5, '2026-12-01'), leave('L2', DAR, 'Pending', 3, '2026-12-10', TWO), leave('L3', DAR, 'Pending', 2, '2026-12-11', THREE),
     leave('L4', DAR, 'Approved', 4, '2026-11-30', { decided_by: 'GMO D', decided_at: '2026-11-20T08:00:00Z' }),
-    leave('L5', DAR, 'Disapproved', 1, '2026-11-30', { decided_by: 'GMO D', decided_at: '2026-11-21T08:00:00Z' }),
+    leave('L5', DAR, 'Disapproved', 1, '2026-11-30', { decided_by: 'GMO D', decided_at: '2026-11-21T08:00:00Z', ...TWO }),
     leave('L6', DAR, 'Pending', 2, '2026-11-10'),
-    leave('L7', 'MWANZA', 'Pending', 6, '2026-12-01'),
+    leave('L7', 'MWANZA', 'Pending', 6, '2026-12-01', FOUR),
   ],
   ...over });
 const GMO = { code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE', 'MBAGALA'], tabs: ['advreq', 'advappr', 'leaveappr'] };
 const FIN = { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['advrep', 'advfinal', 'leaverep'] };
-const ADMIN = { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: [], allTabs: true };
+// the admin as the door shapes her: every admin tab (settings included, which is what makes a person an admin: isAdminUser)
+const ADMIN = { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ADMIN_TABS, allTabs: true };
 const VIEW_ONLY = { code: 'VW', name: 'THE VIEWER', role: 'GMO', teams: null, tabs: [], readOnly: true };
 const LEAVE_ONLY = { code: 'LV', name: 'THE LEAVE LEAD', role: 'GMO', teams: ['KONGOWE'], tabs: ['leaveappr'] };
 const PERSON = (user, over = {}) => D.rememberUser({ source: 'portal', key: 'p:' + user.code, name: user.name, role: user.role, teams: user.teams,
@@ -71,8 +77,9 @@ const PHONE = { source: 'call', key: 'c:asha', name: 'ASHA', role: 'FIELD OFFICE
 const reads = (db, subject, ids) => D.readViews(db, subject, ids, NOW, fmt);
 /* the writes and the reads of a table, counted on the one fake book */
 function watch(db) {
-  const w = { expiredAdv: 0, expiredLeave: 0, reads: {} }, from = db.from.bind(db);
+  const w = { expiredAdv: 0, expiredLeave: 0, total: 0, reads: {} }, from = db.from.bind(db);
   db.from = name => {
+    w.total++;
     w.reads[name] = (w.reads[name] || 0) + 1;
     const q = from(name);
     if (name !== 'advance_requests' && name !== 'leave_requests') return q;
@@ -126,50 +133,64 @@ test('A QUESTION OF THE DESKS READS THEM; A HOW-TO, A RULE OR LAST WEEK\'S FIGUR
 });
 
 /* ---------- the lines, read as the pure digests ---------- */
-test('THE ADVANCE LINES COUNT, AND SAY MONEY ONLY WHEN THREE OR MORE REQUESTS STAND BEHIND IT; A ZONE WITH FEWER THAN THREE IS NOT NAMED', () => {
-  const row = (approval, amount, zone, over = {}) => ({ approval, amount, zone, month: '2026-11', mine: false, ...over });
-  const a = { on: true, month: '2026-11', pending: [row('Pending', 100000, DAR), row('Pending', 200000, DAR)],
-    recent: [row('Approved', 300000, DAR, { decidedMonth: '2026-11', mine: true })], closed: [row('Expired', 600000, DAR, { month: '2026-10' })],
+test('THE ADVANCE LINES COUNT, AND SAY MONEY ONLY WHEN THREE OR MORE PEOPLE STAND BEHIND IT; A ZONE WITH FEWER THAN THREE PEOPLE IS NOT NAMED', () => {
+  const row = (approval, amount, zone, person, over = {}) => ({ approval, amount, zone, month: '2026-11', mine: false, person, ...over });
+  const a = { on: true, month: '2026-11', pending: [row('Pending', 100000, DAR, 'P1'), row('Pending', 200000, DAR, 'P2')],
+    recent: [row('Approved', 300000, DAR, 'P3', { decidedMonth: '2026-11', mine: true })], closed: [row('Expired', 600000, DAR, 'P1', { month: '2026-10' })],
     monthState: { month: '2026-11', finalized: false, closed: false, reopenUntil: null }, desk: { admin: false, finance: false } };
   const t = D.advanceLines(a).join('\n');
-  assert.equal(lineOf(t, /^ADVANCE REQUESTS/), 'ADVANCE REQUESTS, this month (2026-11; the month is open: new requests and decisions are open): filed 3; waiting for a decision 2; approved 1; disapproved 0; expired without a decision 1 (any month).');
-  assert.equal(lineOf(t, /^Money:/), 'Money: TZS 600,000 filed.', 'three filed: their money is said; two waiting and one approved are not (fewer than three)');
-  assert.equal(lineOf(t, /^You decided/), 'You decided 1 request this month.');
-  assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, filed this month, most first: DAR EAST 3 requests (approved 1, TZS 600,000).');
-  // two zones: the one with five requests is named with its money; the small one is a count, never a name, and never a figure
-  const b = { ...a, pending: [row('Pending', 100000, DAR), row('Pending', 200000, DAR), row('Pending', 50000, 'MWANZA'), row('Pending', 60000, 'MWANZA')],
-    recent: [row('Approved', 300000, DAR, { decidedMonth: '2026-11', mine: true }), row('Approved', 400000, DAR, { decidedMonth: '2026-11' }), row('Approved', 500000, DAR, { decidedMonth: '2026-11' })],
+  assert.equal(lineOf(t, /^ADVANCE REQUESTS/), 'ADVANCE REQUESTS, this month (2026-11; the month is open: new requests and decisions are open): filed this month 3, of them approved 1 and disapproved 0; waiting for a decision now 2; closed by finance and not decided 0; expired without a decision 1 (any month).');
+  assert.equal(lineOf(t, /^Money:/), 'Money: TZS 600,000 filed this month.', 'three people filed: their money is said; the two waiting (two people) and the one approved (one person) are not');
+  assert.equal(lineOf(t, /^You decided/), 'You decided 1 request in 2026-11, whenever they were filed.');
+  assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, filed this month, most first: DAR EAST 3 requests (approved 1, TZS 600,000 filed).');
+  // five people in one zone are named with their money; two in the other are a count in all, never a name, and never a figure
+  const b = { ...a, pending: [row('Pending', 100000, DAR, 'P1'), row('Pending', 200000, DAR, 'P2'), row('Pending', 50000, 'MWANZA', 'P4'), row('Pending', 60000, 'MWANZA', 'P5')],
+    recent: [row('Approved', 300000, DAR, 'P3', { decidedMonth: '2026-11', mine: true }), row('Approved', 400000, DAR, 'P4', { decidedMonth: '2026-11' }), row('Approved', 500000, DAR, 'P5', { decidedMonth: '2026-11' })],
     closed: [] };
   const u = D.advanceLines(b).join('\n');
-  assert.equal(lineOf(u, /^BY ZONE/), 'BY ZONE, filed this month, most first: DAR EAST 5 requests (approved 3, TZS 1,500,000); zones with fewer than 3 requests: 2 requests in all, no figures given.');
+  assert.equal(lineOf(u, /^BY ZONE/), 'BY ZONE, filed this month, most first: DAR EAST 5 requests (approved 3, TZS 1,500,000 filed); zones with fewer than 3 people: 2 requests in all, not named and no figures given.');
   assert.ok(!/MWANZA/.test(u), 'the small zone is not named: ' + u);
-  assert.equal(lineOf(u, /^Money:/), 'Money: TZS 1,610,000 filed; TZS 1,200,000 approved; TZS 410,000 waiting.', 'seven filed (their money is said), three approved (300,000, 400,000 and 500,000: said, as three or more) and four waiting (100,000, 200,000, 50,000 and 60,000: said, as four or more)');
+  assert.equal(lineOf(u, /^Money:/), 'Money: TZS 1,610,000 filed this month; TZS 1,200,000 approved, of those filed this month; TZS 410,000 waiting for a decision.');
 });
 
-test('A FIGURE OF ONE REQUEST IS NEVER GIVEN: one waiting request is counted, and neither its amount nor a money line is told', () => {
-  const a = { on: true, month: '2026-11', pending: [{ approval: 'Pending', amount: 987654, zone: 'SOUTH', month: '2026-11', mine: false }], recent: [], closed: [],
-    monthState: { month: '2026-11', finalized: false, closed: false, reopenUntil: null }, desk: {} };
-  const t = D.advanceLines(a).join('\n');
-  assert.ok(!/987|TZS/.test(t), 'no money of one request: ' + t);
-  assert.match(t, /waiting for a decision 1/);
-  assert.match(lineOf(t, /^BY ZONE/), /^BY ZONE, filed this month, most first: no zone has 3 requests or more; zones with fewer than 3 requests: 1 request in all, no figures given\.$/);
+test('ONE PERSON\'S REQUESTS ARE NEVER A FIGURE OF MONEY, however many they are; requests with no staff are ONE unknown person', () => {
+  const row = (approval, amount, zone, person) => ({ approval, amount, zone, month: '2026-11', mine: false, person });
+  const mk = pending => ({ on: true, month: '2026-11', pending, recent: [], closed: [], monthState: { month: '2026-11', finalized: false, closed: false, reopenUntil: null }, desk: {} });
+  const many = D.advanceLines(mk([row('Pending', 100000, DAR, 'P1'), row('Pending', 200000, DAR, 'P1'), row('Pending', 300000, DAR, 'P1')])).join('\n');
+  assert.ok(!/TZS/.test(many), 'three requests of one person: no money: ' + many);
+  assert.match(lineOf(many, /^BY ZONE/), /^BY ZONE, filed this month, most first: no zone has 3 people behind it; zones with fewer than 3 people: 3 requests in all, not named and no figures given\.$/);
+  const unknown = D.advanceLines(mk([row('Pending', 100000, DAR, null), row('Pending', 200000, DAR, null), row('Pending', 300000, DAR, null)])).join('\n');
+  assert.ok(!/TZS/.test(unknown), 'requests with no staff are ONE unknown person: no money: ' + unknown);
+  const three = D.advanceLines(mk([row('Pending', 100000, DAR, 'P1'), row('Pending', 200000, DAR, 'P2'), row('Pending', 300000, DAR, 'P3')])).join('\n');
+  assert.equal(lineOf(three, /^Money:/), 'Money: TZS 600,000 filed this month; TZS 600,000 waiting for a decision.');
+  assert.equal(lineOf(three, /^BY ZONE/), 'BY ZONE, filed this month, most first: DAR EAST 3 requests (approved 0, TZS 600,000 filed).');
+  const one = D.advanceLines(mk([row('Pending', 987654, 'SOUTH', 'P1')])).join('\n');
+  // three APPROVED requests from two people: their money is not said either (the approved line counts people, not requests)
+  const approvedTwo = D.advanceLines({ ...mk([]), recent: [
+    { approval: 'Approved', amount: 100000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, person: 'P1' },
+    { approval: 'Approved', amount: 200000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, person: 'P1' },
+    { approval: 'Approved', amount: 300000, zone: DAR, month: '2026-11', decidedMonth: '2026-11', mine: false, person: 'P2' }] }).join('\n');
+  assert.ok(!/TZS/.test(approvedTwo), 'three approved requests of two people: no money: ' + approvedTwo);
+
+  assert.ok(!/987|TZS/.test(one), 'no money of one request: ' + one);
+  assert.match(lineOf(one, /^ADVANCE REQUESTS/), /waiting for a decision now 1;/);
 });
 
-test('THE LEAVE LINES: WAITING, DECIDED THIS MONTH AND EXPIRED, AND THE DAYS ONLY WHEN THREE OR MORE STAND BEHIND THEM', () => {
-  const l = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false }, { days: 3, zone: DAR, approval: 'Pending', mine: false }, { days: 2, zone: DAR, approval: 'Pending', mine: false }],
-    recent: [{ approval: 'Approved', days: 4, zone: DAR, decidedMonth: '2026-11', mine: true }, { approval: 'Disapproved', days: 1, zone: DAR, decidedMonth: '2026-11', mine: true }],
-    expired: [{ approval: 'Expired', days: 2, zone: DAR, mine: false }] };
+test('THE LEAVE LINES: WAITING, DECIDED THIS MONTH AND EXPIRED; THE DAYS ONLY WHEN THREE OR MORE PEOPLE STAND BEHIND THEM', () => {
+  const l = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }, { days: 3, zone: DAR, approval: 'Pending', mine: false, person: 'P2' }, { days: 2, zone: DAR, approval: 'Pending', mine: false, person: 'P3' }],
+    recent: [{ approval: 'Approved', days: 4, zone: DAR, decidedMonth: '2026-11', mine: true, person: 'P4' }, { approval: 'Disapproved', days: 1, zone: DAR, decidedMonth: '2026-11', mine: true, person: 'P5' }],
+    expired: [{ approval: 'Expired', days: 2, zone: DAR, mine: false, person: 'P6' }] };
   const t = D.leaveLines(l, { month: '2026-11' }).join('\n');
   assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 3; approved 1; disapproved 1; expired without a decision (their start date has passed) 1.');
-  assert.equal(lineOf(t, /^Days:/), 'Days: 10 days waiting.', 'three waiting: their days are said; one approved is not');
+  assert.equal(lineOf(t, /^Days:/), 'Days: 10 days waiting.', 'three people wait: their days are said; the one approved (one person) is not');
   assert.equal(lineOf(t, /^You decided/), 'You decided 2 requests this month.');
   assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, waiting, most first: DAR EAST 3 requests (10 days).');
   assert.equal(D.leaveLines({ on: false }).join('\n'), 'LEAVE REQUESTS: the leave table is not set up in this book yet, so there are no figures to give; say you cannot see them yet.');
-  // the days are said from THREE waiting requests: one or two waiting are not said (their days would be one person's figure)
-  const one = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false }], recent: [], expired: [] };
-  assert.ok(!/^Days:/m.test(D.leaveLines(one, { month: '2026-11' }).join('\n')), 'one waiting leave request: its days are not said');
-  const two = { ...one, pending: [...one.pending, { days: 3, zone: DAR, approval: 'Pending', mine: false }] };
-  assert.ok(!/^Days:/m.test(D.leaveLines(two, { month: '2026-11' }).join('\n')), 'two waiting leave requests: their days are not said either');
+  // one person\'s days, however many requests: not said, and no zone is named for them
+  const one = { on: true, pending: [{ days: 5, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }, { days: 3, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }, { days: 2, zone: DAR, approval: 'Pending', mine: false, person: 'P1' }], recent: [], expired: [] };
+  const o = D.leaveLines(one, { month: '2026-11' }).join('\n');
+  assert.ok(!/^Days:/m.test(o), 'one person\'s days are not said: ' + o);
+  assert.equal(lineOf(o, /^BY ZONE/), 'BY ZONE, waiting, most first: no zone has 3 people behind it; zones with fewer than 3 people: 3 requests in all, not named and no figures given.');
 });
 
 /* ---------- the real door, as each kind of person ---------- */
@@ -213,7 +234,7 @@ test('THE HELPER WRITES NOTHING: an expired request is read as expired and not w
   await reads(db, PERSON(GMO), ['advance']); // the approver without the report reads the desk's QUEUE: the same rule, and it writes nothing either
   assert.equal(w.expiredAdv, 0, 'the helper\'s advance question writes no expiry, on the report or on the approver\'s queue');
   assert.equal(w.expiredLeave, 0, 'the helper\'s leave question writes no expiry');
-  assert.match(r.lines.join('\n'), /expired without a decision 1 \(any month\)/, 'the expired request is still counted, in memory');
+  assert.match(r.lines.join('\n'), /expired without a decision 2 \(any month\)/, 'the expired requests (August and October) are still counted, in memory');
   // the contrast: the same person asking the screen's own answer does write it (A6 is last month's and still Pending in the book)
   await portalApi(db, FIN, 'advReport', { from: '2026-09-30', to: '2026-11-25', approval: 'ALL' }, NOW);
   assert.equal(w.expiredAdv, 1, 'the screen writes the expiry once: the first desk to meet it');
@@ -237,7 +258,7 @@ test('THE READING IS KEPT PER PERSON, NOT PER TEAM: two people with the same tea
   const gmo = await reads(db, PERSON(GMO), ['advance']);
   const fin = await reads(db, PERSON(FIN), ['advance']);
   assert.notEqual(gmo.lines.join('\n'), fin.lines.join('\n'), 'the finance manager sees the whole book, the GMO her desk: they are not one reading');
-  assert.ok(/MWANZA|SOUTH/.test(fin.lines.join('\n')) || /zones with fewer than 3 requests/.test(fin.lines.join('\n')), 'the finance manager\'s figures reach the other zones');
+  assert.ok(/MWANZA|SOUTH/.test(fin.lines.join('\n')) || /zones with fewer than 3 people/.test(fin.lines.join('\n')), 'the finance manager\'s figures reach the other zones');
   assert.ok(!/MWANZA|SOUTH/.test(gmo.lines.join('\n')), 'the GMO\'s figures do not reach zones she does not hold');
   const before = w.reads.advance_requests || 0;
   const again = await reads(db, PERSON(GMO), ['advance']);
@@ -293,5 +314,109 @@ test('NO QUESTION THAT NAMES NO DESK GAINS A DESK, for every kind of person: eve
     if (v.includes('advance')) { adv++; assert.ok(/advance/i.test(q), 'a question with no word of advances reads the advance desk: ' + q); }
     if (v.includes('leave')) { lv++; assert.ok(/leave|likizo|holiday/i.test(q), 'a question with no word of leave reads the leave desk: ' + q); }
   }
-  assert.ok(adv + lv >= 0, 'the walk ran over ' + strings.length + ' questions');
+  assert.ok(strings.length > 100 && adv + lv > 0, 'the walk ran over ' + strings.length + ' questions and found ' + (adv + lv) + ' desk readings');
+});
+
+/* ---------- the review of #890 (handbook Part 203, addendum 1): the figures, the scope and the reads ---------- */
+test('A PENDING REQUEST OF A MONTH FINANCE HAS CLOSED IS NOT WAITING FOR ANYBODY: it is said apart, on the report and on the approver\'s queue alike', async () => {
+  const db = fakeDb(book({ settings: [{ key: 'ADV_FINALIZED', value: JSON.stringify({ '2026-11': { at: '2026-11-24T08:00:00Z', by: 'SENTINEL FINANCE' } }) }] }));
+  const fin = (await reads(db, PERSON(FIN), ['advance'])).lines.join('\n');
+  const gmo = (await reads(db, PERSON(GMO), ['advance'])).lines.join('\n');
+  assert.match(lineOf(fin, /^ADVANCE REQUESTS/), /waiting for a decision now 0; closed by finance and not decided 4; /, 'the report: A1 and A2 (DAR) and B1 and B2 (MWANZA) are pending in a closed month');
+  assert.match(lineOf(gmo, /^ADVANCE REQUESTS/), /waiting for a decision now 0; closed by finance and not decided 2; /, 'the approver: A1 and A2 of DAR');
+  assert.ok(!/waiting for a decision now [1-9]/.test(fin + gmo), 'nothing of a closed month is waiting');
+});
+
+test('THE HELPER\'S "(ANY MONTH)" REACHES A REQUEST OLDER THAN THE REPORT\'S WINDOW; THE SCREEN\'S OWN ANSWER STILL READS THE WINDOW ALONE', async () => {
+  const db = fakeDb(book()); const w = watch(db);
+  const r = await reads(db, PERSON(FIN), ['advance']);
+  assert.match(lineOf(r.lines.join('\n'), /^ADVANCE REQUESTS/), /expired without a decision 2 \(any month\)\./, 'A6 (October) is in the window and A0 (August) is before it: both are counted');
+  const screen = await portalApi(db, FIN, 'advReport', { from: '2026-09-30', to: '2026-11-25', approval: 'ALL' }, NOW);
+  assert.ok(screen.rows.some(x => x.id === 'A6'), 'the window holds October');
+  assert.ok(!screen.rows.some(x => x.id === 'A0'), 'the screen\'s own answer keeps its window: August is not in it');
+});
+
+test('A DESK IS NOT SERVED FROM A KEPT READING AFTER THE PERSON\'S TABS CHANGE: a tab taken away is read again, and the door refuses the desk', async () => {
+  const db = fakeDb(book()); const w = watch(db);
+  const user = { ...GMO, tabs: [...GMO.tabs] };
+  const subject = PERSON(user);
+  const first = await reads(db, subject, ['advance']);
+  assert.match(first.lines.join('\n'), /ADVANCE REQUESTS/);
+  const before = w.reads.advance_requests || 0;
+  await reads(db, subject, ['advance']);
+  assert.equal(w.reads.advance_requests || 0, before, 'unchanged scope: the kept reading is served');
+  user.tabs = ['advreq', 'leaveappr'];                       // the approval tab is taken away within the thirty seconds
+  const after = await reads(db, subject, ['advance']);
+  assert.ok(!/ADVANCE REQUESTS, this month \(/.test(after.lines.join('\n')), 'no desk figure for a person who no longer holds the desk: ' + after.lines.join(' / '));
+  assert.match(after.lines.join('\n'), /could not be read now/);
+});
+
+test('FIGURES ARE COUNTED BY PEOPLE, AND A PERSON IS THE STAFF ID: the same person under two requests is one person, on the real door too', async () => {
+  const db = fakeDb(book());
+  const t = (await reads(db, PERSON(ADMIN), ['advance'])).lines.join('\n');
+  assert.match(lineOf(t, /^Money:/), /TZS 1,680,000 filed this month/, 'six people filed in November: their money is said');
+  assert.match(lineOf(t, /^Money:/), /TZS 770,000 approved, of those filed this month/, 'three people approved: their money is said');
+  assert.match(lineOf(t, /^Money:/), /TZS 410,000 waiting for a decision/, 'four people wait: their money is said');
+});
+
+test('THE PRODUCTION ADMIN, SHAPED AS THE DOOR SHAPES HER (every admin tab, settings included), READS THE WHOLE BOOK, ON THE REPORT AND ON THE LEAVE DESK', async () => {
+  const db = fakeDb(book()); const w = watch(db);
+  const r = await reads(db, PERSON(ADMIN), ['advance', 'leave']);
+  const t = r.lines.join('\n');
+  assert.equal(lineOf(t, /^ADVANCE REQUESTS/), 'ADVANCE REQUESTS, this month (2026-11; the month is open: new requests and decisions are open): filed this month 8, of them approved 3 and disapproved 1; waiting for a decision now 4; closed by finance and not decided 0; expired without a decision 2 (any month).');
+  assert.equal(lineOf(t, /^BY ZONE, filed/), 'BY ZONE, filed this month, most first: DAR EAST 5 requests (approved 2, TZS 1,500,000 filed); zones with fewer than 3 people: 3 requests in all, not named and no figures given.');
+  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 4; approved 1; disapproved 1; expired without a decision (their start date has passed) 1.');
+  assert.equal(lineOf(t, /^Days:/), 'Days: 16 days waiting.');
+  assert.equal(lineOf(t, /^BY ZONE, waiting/), 'BY ZONE, waiting, most first: DAR EAST 3 requests (10 days); zones with fewer than 3 people: 1 request in all, not named and no figures given.');
+  assert.ok(w.reads.advance_requests >= 2, 'the report and its older read');
+});
+
+test('ON THE REAL DOOR, ONE STAFF WITH THREE REQUESTS IN A ZONE IS ONE PERSON: the zone is not named and no money is said', async () => {
+  const three = [adv('K1', '2026-11-03T08:00:00Z', 'NORTH', 'Pending', 100000), adv('K2', '2026-11-04T08:00:00Z', 'NORTH', 'Pending', 200000), adv('K3', '2026-11-05T08:00:00Z', 'NORTH', 'Pending', 300000)];
+  const db = fakeDb(book({ advance_requests: three }));
+  const t = (await reads(db, PERSON(ADMIN), ['advance'])).lines.join('\n');
+  assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, filed this month, most first: no zone has 3 people behind it; zones with fewer than 3 people: 3 requests in all, not named and no figures given.');
+  assert.ok(!/TZS/.test(t), 'one person: no money: ' + t);
+});
+
+test('HOW-TO QUESTIONS THAT SAY "WAITING" ASK FOR NO DESK FIGURE: only a count word asks for one', () => {
+  assert.ok(!D.viewsFor(PERSON(GMO), 'how long does an advance request stay waiting for approval?').includes('advance'), 'a how-to: no count word');
+  assert.ok(!D.viewsFor(PERSON(GMO), 'advance requests waiting for approval').includes('advance'), 'a state with no count');
+  assert.ok(!D.viewsFor(PERSON(LEAVE_ONLY), 'how long is my leave request waiting?').includes('leave'), 'a how-to of leave');
+  assert.deepEqual(D.viewsFor(PERSON(GMO), 'how many advance requests are waiting for approval?'), ['advance'], 'a count does');
+  assert.deepEqual(D.viewsFor(PERSON(LEAVE_ONLY), 'how many leave requests are waiting?'), ['leave']);
+});
+
+test('A DESK READING IS KEPT THIRTY SECONDS AND NO LONGER: at twenty-nine seconds the reading stands, at thirty-one seconds it is read again', async () => {
+  const db = fakeDb(book()); const w = watch(db);
+  const subject = PERSON(GMO);
+  await D.readViews(db, subject, ['advance'], NOW, fmt);
+  const first = w.reads.advance_requests || 0;
+  await D.readViews(db, subject, ['advance'], NOW + 29000, fmt);
+  assert.equal(w.reads.advance_requests || 0, first, 'at twenty-nine seconds: kept');
+  await D.readViews(db, subject, ['advance'], NOW + 31000, fmt);
+  assert.ok((w.reads.advance_requests || 0) > first, 'at thirty-one seconds: read again');
+});
+
+test('THE LEAVE DESK THROUGH THE DOOR: waiting, the days and the zone are the leave desk\'s own, and the approver\'s own decisions are counted', async () => {
+  const db = fakeDb(book());
+  const t = (await reads(db, PERSON(GMO), ['leave'])).lines.join('\n');
+  assert.equal(lineOf(t, /^LEAVE REQUESTS/), 'LEAVE REQUESTS on the leave desk (waiting now; decided in 2026-11): waiting for a decision 3; approved 1; disapproved 1; expired without a decision (their start date has passed) 1.');
+  assert.equal(lineOf(t, /^Days:/), 'Days: 10 days waiting.', 'three people wait on DAR: their days are said');
+  assert.equal(lineOf(t, /^You decided/), 'You decided 2 requests this month.');
+  assert.equal(lineOf(t, /^BY ZONE/), 'BY ZONE, waiting, most first: DAR EAST 3 requests (10 days).');
+  assert.ok(!/MWANZA/.test(t), 'the other zone is not the GMO\'s');
+});
+
+test('THE READS OF A DESK ARE PINNED (handbook Part 203, addendum 1): the queries a question makes, by table; the screen\'s own report makes its own', async () => {
+  const pin = async (who, ids) => { const db = fakeDb(book()); const w = watch(db); await reads(db, PERSON(who), ids); return { total: w.total, ...w.reads }; };
+  assert.deepEqual(await pin(FIN, ['advance']), { total: 5, teams: 1, access_codes: 1, settings: 1, advance_requests: 2 }, 'the report: the window and the older requests (one more than before the review)');
+  assert.deepEqual(await pin(ADMIN, ['advance']), { total: 5, teams: 1, access_codes: 1, settings: 1, advance_requests: 2 }, 'the production admin reads the report the same way');
+  assert.deepEqual(await pin(GMO, ['advance']), { total: 9, teams: 1, access_codes: 2, roles: 1, settings: 1, advance_requests: 4 }, 'the approver\'s queue');
+  assert.deepEqual(await pin(ADMIN, ['leave']), { total: 6, teams: 1, access_codes: 2, roles: 1, leave_requests: 2 }, 'the leave desk, the admin');
+  assert.deepEqual(await pin(GMO, ['leave']), { total: 8, teams: 1, access_codes: 2, roles: 1, leave_requests: 4 }, 'the leave desk, a leave approver');
+  assert.deepEqual(await pin(LEAVE_ONLY, ['leave']), { total: 8, teams: 1, access_codes: 2, roles: 1, leave_requests: 4 }, 'and the same for a leave approver alone');
+  const db = fakeDb(book()); const w = watch(db);
+  await portalApi(db, FIN, 'advReport', { from: '2026-09-30', to: '2026-11-25', approval: 'ALL' }, NOW);
+  assert.deepEqual({ total: w.total, ...w.reads }, { total: 6, teams: 1, access_codes: 1, settings: 1, advance_requests: 2, staff_registry: 1 }, 'the screen\'s own report: the window, its expiry write, and the staff registry for the names it prints');
 });
