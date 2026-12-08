@@ -58,8 +58,10 @@ export const DATA_STUCK_MS = 90 * 1000;
 const SHOW_LOW = 8, SHOW_HIGH = 3, SHOW_ZERO = 16, SHOW_NAMES = 12, SHOW_ALL_UP_TO = 14;
 
 const K = v => String(v == null ? '' : v).trim().toUpperCase();
-/** A name as it is shown to the model: text only, one line, forty characters. A team or an officer's name is typed by a person. */
-export const clean = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>`{}\[\]\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+/** A name as it is shown to the model: text only, one line, forty characters. A team or an officer's name is typed by a person, so the characters that can hide or reorder text (the C1 controls such as NEL, the zero-width
+    and bidi marks and the joiners) go with the markup and the control characters (the second reader of Part 202); the line and paragraph separators (U+2028, U+2029) and the byte-order mark (U+FEFF) are white space to the
+    second replace and went already: a test holds that they go. */
+export const clean = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069<>`{}\[\]\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
 
 /* ---------- which question wants which report ---------- */
 /** Words that say a question is about calls, about results and about this week's figures. A stem of four letters or more touches any word that holds it ("pigi" is in
@@ -285,7 +287,7 @@ async function readStanding(db, teams, nowMs, fmt) {
 const num = v => (typeof v === 'number' && isFinite(v) ? v : null);
 /** Percentages come from the dashboard already rounded to one decimal; null is "not measured", never a nought. */
 const pc = v => (num(v) == null ? 'not measured' : (Math.round(v * 10) / 10) + '%');
-const tzs = v => (num(v) == null ? 'not known' : 'TZS ' + Math.round(v).toLocaleString('en-US'));
+const tzs = v => (num(v) == null ? 'not known' : 'TZS ' + (Math.round(v) || 0).toLocaleString('en-US'));   // (|| 0: a small negative rounds to -0, which prints as "-0")
 const lwBit = v => (num(v) == null ? '' : ' (last week ' + pc(v) + ')');
 /** AT MOST THIS MANY DASHBOARD READS AT ONCE, whatever the scopes: the dashboard is the heaviest answer the portal makes (some forty round trips cold), and a morning when many leaders ask in the same minute is
     queued here, not a pile of them on the database together. Readings of the same scope are one reading already (the kept answer is shared while it is made). */
@@ -296,6 +298,8 @@ const portalSlot = () => new Promise(resolve => {
   if (portalRunning < PORTAL_READS_MAX) go(); else portalWaiting.push(go);
 });
 export const peakPortalReadsForTests = () => portalPeak;
+/* THE CURRENT WEEK ONLY: the lines of weekLines ("since Monday", "today's defaulter files") assume it, and the call below passes no week. If a week is ever passed through, the labels must say it (o.pastWeek is
+   already in the answer) before the call changes: test/claudian-data.test.mjs pins the call as it is, so that whoever changes it meets this note (the second reader of Part 202). */
 async function readWeek(db, teams, nowMs, fmt, subject) {
   const user = userOf(subject);
   if (!user) throw new Error('no portal person to ask the dashboard as');
@@ -348,11 +352,26 @@ function rankLines(rows, key, label, nLow, nHigh, o = {}) {
   return label + ': ' + first + ' ' + nLow + ': ' + list.slice(0, nLow).map(show).join(', ') + (at0 > nLow ? ' (' + at0 + ' teams are at ' + say(v0) + ': these are the first ' + nLow + ' by name)' : '')
     + '; ' + last + ' ' + nHigh + ': ' + list.slice(-nHigh).reverse().map(show).join(', ') + (at1 > nHigh ? ' (' + at1 + ' teams are at ' + say(v1) + ')' : '') + '.' + missNote;
 }
+/** ONE TEAM IS ONE TEAM WHATEVER ITS SPELLING (the second reader of Part 202). The dashboard keys a team's row by the exact string, so the one team the registry spells in mixed case ('Tunduru') gets a second row
+    'TUNDURU' for its abnormal payments (they are filed in capitals), and two registry rows 'KONGOWE' and 'KONGOWE ' are two rows. The columns that add up are added up, under the spelling that is not all capitals
+    (the registry's own), else the first; the weekly target is the same for every team and is not added. The three older percentage lines are the dashboard's own rows and are as they were. Pure. */
+function foldTeams(rows) {
+  const by = new Map(), add = (a, b) => (num(a) == null ? num(b) : num(b) == null ? num(a) : a + b), caps = t => clean(t) === clean(t).toUpperCase();
+  for (const r of rows) {
+    const k = K(clean(r.team)), e = by.get(k);
+    if (!e) { by.set(k, { team: r.team, sales: num(r.sales), mSalesTarget: num(r.mSalesTarget), curArrears: num(r.curArrears), initArrears: num(r.initArrears), defaulters: num(r.defaulters), abnormal: num(r.abnormal) }); continue; }
+    for (const f of ['sales', 'curArrears', 'initArrears', 'defaulters', 'abnormal']) e[f] = add(e[f], r[f]);
+    if (e.mSalesTarget == null) e.mSalesTarget = num(r.mSalesTarget);
+    if (caps(e.team) && !caps(r.team)) e.team = r.team;
+  }
+  return [...by.values()];
+}
 /** THE REST OF THE DASHBOARD'S TEAM TABLE (handbook Part 202), from the SAME rows the three measures above are ranked from: no read is added, nothing is written. "Sales this month" above is the month's, so
     "which team sold least THIS WEEK" had no answer; this is the week's own column. And the arrears and the abnormal payments of each team, which the table carries and the first form of this digest left out.
     The morning is told the truth the DEFAULTERS line already tells: while the day's later defaulter file is not in, the arrears are THIS MORNING'S file's (the current ones are yesterday's). Pure. */
 const SHOW_ABN = 6;
 function teamTableLines(rows, o, laterOut) {
+  rows = foldTeams(rows);
   const L = [];
   // One team's weekly sales target: the rows carry four weeks of it (mSalesTarget), the same for every team; else the answer's own total over the teams in view.
   const four = rows.map(r => num(r.mSalesTarget)).find(v => v != null && v > 0);
@@ -364,14 +383,16 @@ function teamTableLines(rows, o, laterOut) {
   const key = laterOut ? 'initArrears' : 'curArrears';
   if (o.deckToday !== false && rows.some(r => num(r[key]) != null)) {
     const a = rows.map(r => ({ team: r.team, a: num(r[key]), n: laterOut ? null : num(r.defaulters) }));
-    L.push(rankLines(a, 'a', laterOut ? 'ARREARS BY TEAM on this morning\'s defaulter file (the day\'s later file is not in yet, so this is not today\'s standing)' : 'CURRENT ARREARS BY TEAM (what the customers on today\'s defaulter files owe)', 5, 2,
-      { worst: 'high', show: r => clean(r.team) + ' ' + tzs(r.a) + (r.n != null ? ' (' + r.n + ' customer' + (r.n === 1 ? '' : 's') + ')' : ''), fmt: tzs }));
+    // the register can take a team's figure below zero on purpose (a payment typed in that is larger than the file shows), and a confirmed write-off can leave a count below zero: said neutrally, never as a debt of minus millions
+    const note = a.some(r => r.a != null && r.a < 0) ? '; a figure below zero means the dashboard adjusted it by more than the file shows' : '';
+    L.push(rankLines(a, 'a', laterOut ? 'ARREARS BY TEAM on this morning\'s defaulter file (the day\'s later file is not in yet, so this is not today\'s standing' + note + ')' : 'CURRENT ARREARS BY TEAM (the dashboard\'s arrears figure from today\'s defaulter files' + note + ')', 5, 2,
+      { worst: 'high', show: r => clean(r.team) + ' ' + tzs(r.a) + (r.n != null && r.n >= 0 ? ' (' + r.n + ' customer' + (r.n === 1 ? '' : 's') + ')' : ''), fmt: tzs }));
   }
   // a team whose count is not in the row is not "a team with none": only the teams with a count are counted
   const ab = rows.map(r => ({ team: r.team, n: num(r.abnormal) })).filter(r => r.n != null);
   if (ab.length) {
     const has = ab.filter(r => r.n > 0).sort((x, y) => y.n - x.n || String(x.team).localeCompare(String(y.team))), none = ab.length - has.length;
-    L.push('ABNORMAL PAYMENTS BY TEAM (flagged payments the system still holds, about the last two weeks: the same count as the dashboard\'s Abnormal card): ' + (has.length
+    L.push('ABNORMAL PAYMENTS BY TEAM (flagged payments the system still holds: the same count as the dashboard\'s Abnormal card): ' + (has.length
       ? 'most first: ' + has.slice(0, SHOW_ABN).map(r => clean(r.team) + ' ' + r.n).join(', ') + (has.length > SHOW_ABN ? ', and ' + (has.length - SHOW_ABN) + ' more team' + (has.length - SHOW_ABN === 1 ? '' : 's') : '')
         + (none ? '; ' + none + ' of ' + ab.length + ' teams ' + (none === 1 ? 'has' : 'have') + ' none' : '') + '.'
       : 'no team has one.'));
@@ -397,7 +418,10 @@ export function weekLines(d) {
      result and must never be said as one (the rule of CHAT.md #788: every screen that shows a day's recovery says the later file is not in). The dashboard's own answer says which it is:
      totals.recovery.latest.isToday is false while the latest day measured is an earlier day (found by the second reader, 26 Nov). Not said when the answer does not say (null: as before). */
   const rl = o.totals && o.totals.recovery && o.totals.recovery.latest && typeof o.totals.recovery.latest === 'object' ? o.totals.recovery.latest : null;
-  const laterOut = o.deckToday !== false && !!rl && rl.isToday === false;
+  /* WHEN THE ANSWER DOES NOT SAY (handbook Part 202, addendum 1): totals.recovery.latest is null whenever the standing totals could not be read (the pairing fallback: recovery_standing missing or timed out), and while no
+     current file exists at all. The answer's rows for today's current file are then simply EMPTY and its figures for them are noughts, which is the morning's state and not a result. So when the dashboard is silent, the
+     later file is out when the day's initial file has customers and the current file has none. (When it does say, it is believed, as before.) */
+  const laterOut = o.deckToday !== false && (rl ? rl.isToday === false : (num(cards.defaultersInitial) > 0 && !(num(cards.defaulters) > 0)));
   const laterShort = 'the day\'s later defaulter file (about 20:00) is not in yet';
   const laterNote = laterShort + (rl && rl.date ? '; the latest day measured is ' + clean(rl.date) + ' with ' + tzs(rl.recovered) + ' recovered' : '');
   const t = [];
