@@ -341,7 +341,7 @@ test('WHICH WEEK: last week, this week and today, or not said', () => {
 test('THE KINDS OF FIGURES A PERSON MAY BE GIVEN FOLLOW THEIR SCREENS AND THEIR PHONE: nothing else, and the admin all of the portal\'s', () => {
   assert.deepEqual(D.figuresFor(portal([])), [], 'a person with none of the screens');
   assert.deepEqual(D.figuresFor(portal(['calls'])), ['calls by team (today and this week)']);
-  assert.deepEqual(D.figuresFor(portal(['dashboard'])), ['last full week\'s sales, collection and recovery by team', 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand', 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)']);
+  assert.deepEqual(D.figuresFor(portal(['dashboard'])), ['last full week\'s sales, collection and recovery by team', 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand (each team\'s sales this week, arrears and abnormal payments too)', 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)']);
   assert.deepEqual(D.figuresFor(portal(['weekly'])), ['last full week\'s sales, collection and recovery by team', 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)'], 'the weekly report holds last week and the month, not the dashboard\'s week');
   assert.equal(D.figuresFor(ADMIN).length, 4, 'calls, last week, this week and this month');
   assert.deepEqual(D.figuresFor(PHONE_ASHA()), ['their own calls (today and this week)'], 'an officer: their own calls');
@@ -861,4 +861,149 @@ test('THE HELPER IS GIVEN RIPOTI\'S COUNT BESIDE THE NUMBERS RUNG (handbook Part
     'today customers talked to not known, portfolio dials not known; this week customers talked to not known, portfolio dials not known.');
   // two officers of one name: no figure of either count
   assert.ok(!D.mineLines({ ...rep, users: [rep.users[0], { ...rep.users[0] }] }, 'ASHA', TODAY, MON).some(x => /RIPOTI/.test(x)), 'no Ripoti figure where the calls cannot be told apart');
+});
+
+
+/* ---------------- STATS STAGE 4 (handbook Part 202): THE REST OF THE DASHBOARD'S TEAM TABLE ----------------
+     "Claudian PMO must be able to answer with stats as i primariry said when we started building it, not directing someone were to find them"      -- the owner, 26 Nov 2026
+   The dashboard's team table carries each team's sales of the week, its arrears and its abnormal payments. The digest ranked three percentages and left these out, so "which team sold least THIS WEEK" was answered
+   with the MONTH's sales and "which team has the highest arrears" with nothing. The same answer, the same rows: no read is added and nothing is written. */
+const TT = (over = {}, rows) => ({ weekOf: '2026-11-23', weekEnd: '2026-11-29', weekday: 'WED', asOfDate: '2026-11-25', teamCount: 4, deckToday: true, weeklyTarget: 400000000,
+  teamPerf: rows || [
+    { team: 'ALPHA', sales: 90000000, mSalesTarget: 400000000, curArrears: 300000000, initArrears: 310000000, defaulters: 120, abnormal: 3, collPctWeek: 70, tRecPct: 10, salesPct: 50, recBasis: 'today' },
+    { team: 'BETA', sales: 20000000, mSalesTarget: 400000000, curArrears: 80000000, initArrears: 85000000, defaulters: 1, abnormal: 0, collPctWeek: 95, tRecPct: 20, salesPct: 80, recBasis: 'today' },
+    { team: 'GAMMA', sales: 150000000, mSalesTarget: 400000000, curArrears: 500000000, initArrears: 520000000, defaulters: 200, abnormal: 5, collPctWeek: 40, tRecPct: 30, salesPct: 100, recBasis: 'today' },
+    { team: 'DELTA', sales: null, mSalesTarget: 400000000, curArrears: null, initArrears: null, defaulters: null, abnormal: null, collPctWeek: null, tRecPct: 5, salesPct: null, recBasis: 'today' }],
+  ...over });
+const lineOf = (text, re) => text.split('\n').find(l => re.test(l)) || '';
+
+test('THE REST OF THE DASHBOARD\'S TEAM TABLE (handbook Part 202): this week\'s sales by team against the weekly target, the arrears highest first, the abnormal payments most first; a team with no figure is said, never a nought', () => {
+  const t = D.weekLines(TT()).join('\n');
+  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /^SALES THIS WEEK BY TEAM \(loans approved since Monday; one team's weekly sales target is TZS 100,000,000\), lowest first: BETA TZS 20,000,000 \(20% of target\), ALPHA TZS 90,000,000 \(90% of target\), GAMMA TZS 150,000,000 \(150% of target\)\. \(1 team has no figure\)$/);
+  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /^CURRENT ARREARS BY TEAM \(what the customers on today's defaulter files owe\), highest first: GAMMA TZS 500,000,000 \(200 customers\), ALPHA TZS 300,000,000 \(120 customers\), BETA TZS 80,000,000 \(1 customer\)\. \(1 team has no figure\)$/);
+  assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /^ABNORMAL PAYMENTS BY TEAM \(flagged payments the system still holds, about the last two weeks: the same count as the dashboard's Abnormal card\): most first: GAMMA 5, ALPHA 3; 1 of 3 teams has none\.$/, 'DELTA has no count: it is not "a team with none"');
+  // what was said before is said as it was: the month's sales are still the month's, and the three rankings are untouched
+  assert.match(t, /TEAMS \(4\): collection so far this week, lowest first: GAMMA 40%, ALPHA 70%, BETA 95%\./);
+  assert.match(t, /sales this month \(of the monthly target\), lowest first: ALPHA 50%, BETA 80%, GAMMA 100%\./);
+  assert.ok(!/NaN|undefined|null|\[object/.test(t), 'no placeholder leaks: ' + t);
+  assert.ok(!/GAMMA 0|DELTA TZS 0|DELTA 0/.test(t), 'a team with no figure is not a nought');
+  // every team has some: no "have none" clause; none has any: said so
+  assert.match(lineOf(D.weekLines(TT({}, TT().teamPerf.map(r => ({ ...r, abnormal: 2 })))).join('\n'), /^ABNORMAL/), /most first: ALPHA 2, BETA 2, DELTA 2, GAMMA 2\.$/);
+  assert.match(lineOf(D.weekLines(TT({}, TT().teamPerf.map(r => ({ ...r, abnormal: 0 })))).join('\n'), /^ABNORMAL/), /: no team has one\.$/);
+});
+
+test('WHILE THE DAY\'S LATER DEFAULTER FILE IS NOT IN (handbook Part 140), the arrears by team are THIS MORNING\'S file\'s and say so; with no defaulter file today there is no arrears line; the sales and the abnormal payments are not made of it', () => {
+  const out = x => D.weekLines(TT(x)).join('\n');
+  const morning = out({ totals: { recovery: { latest: { recovered: 0, day: 'TUE', date: '2026-11-24', isToday: false } } } });
+  assert.match(lineOf(morning, /^ARREARS BY TEAM/), /^ARREARS BY TEAM on this morning's defaulter file \(the day's later file is not in yet, so this is not today's standing\), highest first: GAMMA TZS 520,000,000, ALPHA TZS 310,000,000, BETA TZS 85,000,000\. \(1 team has no figure\)$/);
+  assert.ok(!/CURRENT ARREARS BY TEAM|TZS 500,000,000|TZS 300,000,000|TZS 80,000,000|\(200 customers\)/.test(morning), 'none of the current figures that the morning cannot know: ' + morning);
+  assert.match(morning, /SALES THIS WEEK BY TEAM/); assert.match(morning, /ABNORMAL PAYMENTS BY TEAM/);
+  const none = out({ deckToday: false });
+  assert.ok(!/ARREARS BY TEAM/.test(none), 'no defaulter file today: the DEFAULTERS line says so, and no team is listed at nought');
+  assert.match(none, /DEFAULTERS: no defaulter file has been uploaded today/); assert.match(none, /SALES THIS WEEK BY TEAM/);
+  // an answer that does not say (an older shape) is read as the evening: the current files
+  assert.match(out({ totals: { recovery: { latest: null } } }), /CURRENT ARREARS BY TEAM/);
+});
+
+test('THE WEEKLY TARGET COMES FROM THE ROWS, ELSE FROM THE ANSWER\'S TOTAL, ELSE THE AMOUNTS ARE SAID ALONE; an answer of the older shape says nothing of the columns it lacks; a damaged value is never thrown on', () => {
+  const rows = TT().teamPerf.map(({ mSalesTarget, ...r }) => r);
+  assert.match(D.weekLines(TT({}, rows)).join('\n'), /one team's weekly sales target is TZS 100,000,000\)/, 'the answer\'s own total over the teams in view: 400,000,000 over 4');
+  const lone = D.weekLines(TT({ weeklyTarget: null, teamCount: null }, rows)).join('\n');
+  assert.match(lineOf(lone, /^SALES THIS WEEK BY TEAM/), /^SALES THIS WEEK BY TEAM \(loans approved since Monday\), lowest first: BETA TZS 20,000,000, ALPHA TZS 90,000,000, GAMMA TZS 150,000,000\./, 'no target known: the amounts, and no percentage');
+  const old = D.weekLines({ weekOf: '2026-11-23', weekEnd: '2026-11-29', asOfDate: '2026-11-25', teamCount: 2, deckToday: true,
+    teamPerf: [{ team: 'ALPHA', collPctWeek: 70, tRecPct: 10, salesPct: 50, recBasis: 'today' }, { team: 'BETA', collPctWeek: 95, tRecPct: 20, salesPct: 80, recBasis: 'today' }] }).join('\n');
+  assert.ok(!/SALES THIS WEEK BY TEAM|ARREARS BY TEAM|ABNORMAL PAYMENTS BY TEAM/.test(old), 'a table with none of the columns: no line of "not measured" noise: ' + old);
+  for (const bad of ['x', {}, [], NaN, Infinity, -Infinity, null, undefined, '5', true]) {
+    const r = [{ team: 'ALPHA', sales: bad, mSalesTarget: bad, curArrears: bad, initArrears: bad, defaulters: bad, abnormal: bad, collPctWeek: 70, tRecPct: 10, salesPct: 50, recBasis: 'today' }];
+    assert.doesNotThrow(() => D.weekLines(TT({ weeklyTarget: bad, teamCount: bad }, r)), String(bad));
+    assert.ok(!/NaN|undefined|null|\[object/.test(D.weekLines(TT({ weeklyTarget: bad, teamCount: bad }, r)).join('\n')), 'no placeholder for ' + String(bad));
+  }
+});
+
+test('A LONG TABLE IS CUT: the lowest five and the highest two for sales, the highest five and the lowest two for arrears, the six with the most abnormal payments; ties are said, names are text, and ninety teams stay a few hundred tokens', () => {
+  const mk = (n, f, name = i => 'T' + String(i + 1).padStart(2, '0')) => Array.from({ length: n }, (_, i) => ({ team: name(i), mSalesTarget: 400000000, collPctWeek: i, tRecPct: i, salesPct: i, recBasis: 'week', ...f(i) }));
+  const t = D.weekLines(TT({ teamCount: 30 }, mk(30, i => ({ sales: (i + 1) * 1000000, curArrears: (i + 1) * 10000000, defaulters: i + 1, abnormal: i < 8 ? 8 - i : 0 })))).join('\n');
+  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /\): lowest 5: T01 TZS 1,000,000 \(1% of target\), T02 TZS 2,000,000 \(2% of target\), T03 TZS 3,000,000 \(3% of target\), T04 TZS 4,000,000 \(4% of target\), T05 TZS 5,000,000 \(5% of target\); highest 2: T30 TZS 30,000,000 \(30% of target\), T29 TZS 29,000,000 \(29% of target\)\.$/);
+  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /\): highest 5: T30 TZS 300,000,000 \(30 customers\), T29 TZS 290,000,000 \(29 customers\), T28 TZS 280,000,000 \(28 customers\), T27 TZS 270,000,000 \(27 customers\), T26 TZS 260,000,000 \(26 customers\); lowest 2: T01 TZS 10,000,000 \(1 customer\), T02 TZS 20,000,000 \(2 customers\)\.$/);
+  assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /most first: T01 8, T02 7, T03 6, T04 5, T05 4, T06 3, and 2 more teams; 22 of 30 teams have none\.$/);
+  assert.ok(!/T15/.test(lineOf(t, /^SALES THIS WEEK/) + lineOf(t, /^CURRENT ARREARS/)), 'the middle of thirty teams is not sent');
+  // ties: all alike is one sentence, a tie at an end is said
+  const same = D.weekLines(TT({ teamCount: 30 }, mk(30, () => ({ sales: 5000000, curArrears: 7000000, defaulters: 3, abnormal: 0 })))).join('\n');
+  assert.match(lineOf(same, /^SALES THIS WEEK/), /\): all 30 measured teams are at TZS 5,000,000\.$/);
+  assert.match(lineOf(same, /^CURRENT ARREARS/), /\): all 30 measured teams are at TZS 7,000,000\.$/);
+  assert.match(lineOf(same, /^ABNORMAL/), /: no team has one\.$/);
+  const tie = D.weekLines(TT({ teamCount: 30 }, mk(30, i => ({ sales: i < 20 ? 0 : 50000000, curArrears: i < 20 ? 90000000 : 10000000, defaulters: 1, abnormal: 0 })))).join('\n');
+  assert.match(lineOf(tie, /^SALES THIS WEEK/), /lowest 5: T01 TZS 0 \(0% of target\), .*\(20 teams are at TZS 0: these are the first 5 by name\); highest 2: T30 TZS 50,000,000 \(50% of target\), T29 TZS 50,000,000 \(50% of target\) \(10 teams are at TZS 50,000,000\)\./);
+  assert.match(lineOf(tie, /^CURRENT ARREARS/), /highest 5: T01 TZS 90,000,000 \(1 customer\), .*\(20 teams are at TZS 90,000,000: these are the first 5 by name\); lowest 2: T30 TZS 10,000,000 \(1 customer\), T29 TZS 10,000,000 \(1 customer\) \(10 teams are at TZS 10,000,000\)\./);
+  // names are text
+  const evil = D.weekLines(TT({}, [{ team: '<b>EVIL</b>', sales: 1, mSalesTarget: 400000000, curArrears: 1, defaulters: 1, abnormal: 1, collPctWeek: 1, tRecPct: 1, salesPct: 1, recBasis: 'today' }])).join('\n');
+  assert.ok(!/<b>|<\/b>/.test(evil) && /b EVIL \/b TZS 1 /.test(evil), 'a team\'s name is text in all three lines: ' + evil);
+  // ninety teams on the table: the three new lines are a few hundred tokens, one fact to a line
+  const ninety = mk(90, i => ({ sales: ((i * 37) % 90) * 1000000, curArrears: ((i * 53) % 90) * 7000000, defaulters: (i * 3) % 40, abnormal: i % 11 }), i => 'TEAM NUMBER ' + i);
+  const lines = D.weekLines(TT({ teamCount: 90 }, ninety)).filter(l => /^(SALES THIS WEEK BY TEAM|CURRENT ARREARS BY TEAM|ABNORMAL PAYMENTS BY TEAM)/.test(l));
+  assert.equal(lines.length, 3);
+  assert.ok(lines.join('\n').length < 1700, 'a few hundred tokens at most: ' + lines.join('\n').length);
+  for (const l of lines) assert.ok(l.length < 700, 'one line to a fact: ' + l.length);
+});
+
+test('THE COLUMNS ARE THE REAL ANSWER\'S (handbook Part 202): the dashboard\'s own team rows, asked of the door as the person, carry the week\'s sales, the arrears and the abnormal payments the digest says, for the teams the person holds and no others; no customer is named', async () => {
+  const deck = (ref, team, type, arrears) => ({ ref, full_name: 'SECRET CUSTOMER ' + ref, team, arrears, status: 'Defaulter', ds: '2/6', dc: 2, days_elapsed: 3, disb_date: '2026-11-20', weekday: 'WED', snapshot_date: TODAY,
+    snapshot_type: type, upload_batch: 'b' + type + TODAY, created_at: TODAY + (type === 'initial' ? 'T01:00:00Z' : 'T05:00:00Z') });
+  const mkBook = () => book({
+    loans: [
+      { id: 'l1', team: 'ALPHA', stage: 'approved', principal_amt: 30000000, loan_amt: 36000000, approved_date: '2026-11-24', full_name: 'L1' },
+      { id: 'l2', team: 'BETA', stage: 'disbursed', principal_amt: 12000000, loan_amt: 15000000, approved_date: '2026-11-23', full_name: 'L2' },
+      { id: 'l3', team: 'ALPHA', stage: 'approved', principal_amt: 99000000, loan_amt: 99000000, approved_date: '2026-11-17', full_name: 'LAST WEEK' },
+      { id: 'l4', team: 'ALPHA', stage: 'rejected', principal_amt: 77000000, loan_amt: 77000000, approved_date: '2026-11-24', full_name: 'REJECTED' }],
+    defaulter_snapshots: [deck('A1', 'ALPHA', 'initial', 10000000), deck('A1', 'ALPHA', 'current', 6000000), deck('A2', 'ALPHA', 'initial', 5000000), deck('A2', 'ALPHA', 'current', 5000000), deck('B1', 'BETA', 'initial', 3000000), deck('B1', 'BETA', 'current', 3000000)],
+    abnormal_payments: [{ id: 'x1', team: 'ALPHA', customer_name: 'SECRET PAYER ONE', paid: 5100, created_at: TODAY + 'T05:00:00Z' }, { id: 'x2', team: 'ALPHA', customer_name: 'SECRET PAYER TWO', paid: 6200, created_at: TODAY + 'T05:00:00Z' },
+      { id: 'x3', team: 'BETA', customer_name: 'SECRET PAYER THREE', paid: 1300, created_at: TODAY + 'T05:00:00Z' }] });
+  // the admin holds every team
+  const adm = await D.readViews(fakeDb(mkBook()), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt);
+  const a = adm.lines.join('\n');
+  assert.match(lineOf(a, /^SALES THIS WEEK BY TEAM/), /^SALES THIS WEEK BY TEAM \(loans approved since Monday; one team's weekly sales target is TZS 100,000,000\), lowest first: GAMMA TZS 0 \(0% of target\), BETA TZS 12,000,000 \(12% of target\), ALPHA TZS 30,000,000 \(30% of target\)\.$/, 'last week\'s loan and the rejected one are not this week\'s sales: ' + lineOf(a, /^SALES THIS WEEK/));
+  assert.match(lineOf(a, /^CURRENT ARREARS BY TEAM/), /highest first: ALPHA TZS 11,000,000 \(2 customers\), BETA TZS 3,000,000 \(1 customer\), GAMMA TZS 0 \(0 customers\)\.$/, lineOf(a, /^CURRENT ARREARS/));
+  assert.match(lineOf(a, /^ABNORMAL PAYMENTS BY TEAM/), /most first: ALPHA 2, BETA 1; 1 of 3 teams has none\.$/, lineOf(a, /^ABNORMAL/));
+  assert.ok(!/SECRET/.test(a), 'no customer is named: ' + a);
+  // a leader holds one team: that team and no other
+  D.resetClaudianDataForTests();
+  const gmo = await D.readViews(fakeDb(mkBook()), asPerson(GMO_USER, ['dashboard']), ['week'], NOW, fmt);
+  const g = gmo.lines.join('\n');
+  assert.match(lineOf(g, /^SALES THIS WEEK BY TEAM/), /lowest first: ALPHA TZS 30,000,000 \(30% of target\)\.$/);
+  assert.match(lineOf(g, /^CURRENT ARREARS BY TEAM/), /highest first: ALPHA TZS 11,000,000 \(2 customers\)\.$/);
+  assert.match(lineOf(g, /^ABNORMAL PAYMENTS BY TEAM/), /most first: ALPHA 2\.$/);
+  assert.ok(!/BETA|GAMMA|SECRET/.test(g), 'a team the person does not hold is not in their lines: ' + g);
+});
+
+test('NOTHING IS READ OR WRITTEN FOR THE NEW LINES (handbook Part 202): the digest builder takes only the answer it is given, and the source names no table, no write, no second portal function and no write-off field', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'api/_lib/claudian-data.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function teamTableLines'), src.indexOf('/** The lines for the model from one dashboard answer'));
+  assert.ok(fn.length > 500 && /^function teamTableLines\(rows, o, laterOut\)/.test(fn), 'the builder was found: ' + fn.length);
+  assert.ok(!/\b(db|await|portalApi|\.from\(|\.rpc\(|fetch\(|insert|upsert|update\(|delete\()/.test(fn), 'a pure function of the answer: nothing is asked of the database or the door');
+  // staff are never told of the write-off (handbook Part 177): the door takes these fields out of the answer for a person who does not hold the tab, and the digest names none of them
+  for (const f of ['writtenOff', 'writtenOffN', 'defaulterWrittenOff', 'defaulterWrittenOffN', 'wo_amt', 'wo_n']) assert.ok(!src.includes(f), 'the digest reads no write-off field: ' + f);
+  // the week view still reads ONE portal function (the dashboard's), as before
+  const readWeek = src.slice(src.indexOf('async function readWeek'), src.indexOf('/** THIS MONTH, from the month report'));
+  assert.equal((readWeek.match(/portalApi\(/g) || []).length, 1); assert.match(readWeek, /portalApi\(db, user, 'dashboardFull', \{\}, nowMs\)/);
+});
+
+test('THE EDGES OF THE NEW LINES (handbook Part 202): ties are settled by the team\'s NAME whatever order the rows come in; the rows\' own target is read before the answer\'s total; a shortfall is never rounded up to the target; "and 1 more team"', () => {
+  const base = { collPctWeek: 1, tRecPct: 1, salesPct: 1, recBasis: 'today' };
+  // thirty rows that arrive in REVERSE name order, twenty of them tied at the bottom of sales and at the top of arrears: the five named at a tie are the first five BY NAME, not the five that happened to arrive first
+  const rev = Array.from({ length: 30 }, (_, k) => 29 - k).map(i => ({ ...base, team: 'T' + String(i + 1).padStart(2, '0'), mSalesTarget: 400000000, sales: i < 20 ? 0 : 50000000, curArrears: i < 20 ? 90000000 : 10000000, defaulters: 1, abnormal: 0 }));
+  const t = D.weekLines(TT({ teamCount: 30 }, rev)).join('\n');
+  assert.match(lineOf(t, /^SALES THIS WEEK/), /lowest 5: T01 TZS 0 \(0% of target\), T02 TZS 0 \(0% of target\), T03 TZS 0 \(0% of target\), T04 TZS 0 \(0% of target\), T05 TZS 0 \(0% of target\) \(20 teams are at TZS 0: these are the first 5 by name\); highest 2: T30 TZS 50,000,000 \(50% of target\), T29 TZS 50,000,000 \(50% of target\) \(10 teams are at TZS 50,000,000\)\./);
+  assert.match(lineOf(t, /^CURRENT ARREARS/), /highest 5: T01 TZS 90,000,000 \(1 customer\), T02 TZS 90,000,000 \(1 customer\), T03 TZS 90,000,000 \(1 customer\), T04 TZS 90,000,000 \(1 customer\), T05 TZS 90,000,000 \(1 customer\) \(20 teams are at TZS 90,000,000: these are the first 5 by name\); lowest 2: T30 TZS 10,000,000 \(1 customer\), T29 TZS 10,000,000 \(1 customer\) \(10 teams are at TZS 10,000,000\)\./);
+  // the same teams with the abnormal counts tied: most first, then by name, whatever the order of the rows
+  const ab = D.weekLines(TT({ teamCount: 4 }, ['D', 'C', 'B', 'A'].map(n => ({ ...base, team: 'T' + n, sales: 1, mSalesTarget: 400000000, curArrears: 1, defaulters: 1, abnormal: 2 })))).join('\n');
+  assert.match(lineOf(ab, /^ABNORMAL/), /most first: TA 2, TB 2, TC 2, TD 2\.$/);
+  // the rows carry four weeks of the weekly target, the answer a total over the teams in view: when the two disagree the ROWS' own is the one used
+  const own = D.weekLines(TT({ weeklyTarget: 400000000, teamCount: 4 }, TT().teamPerf.map(r => ({ ...r, mSalesTarget: 800000000 })))).join('\n');
+  assert.match(lineOf(own, /^SALES THIS WEEK/), /one team's weekly sales target is TZS 200,000,000\), lowest first: BETA TZS 20,000,000 \(10% of target\), ALPHA TZS 90,000,000 \(45% of target\), GAMMA TZS 150,000,000 \(75% of target\)/);
+  // a team that is 0.4% short of its target is not told it met it, and one that is 0.4% over is not told it only met it
+  const near = D.weekLines(TT({}, [{ ...base, team: 'ALPHA', sales: 99600000, mSalesTarget: 400000000 }, { ...base, team: 'BETA', sales: 100400000, mSalesTarget: 400000000 }])).join('\n');
+  assert.match(lineOf(near, /^SALES THIS WEEK/), /lowest first: ALPHA TZS 99,600,000 \(99\.6% of target\), BETA TZS 100,400,000 \(100\.4% of target\)\./);
+  // seven teams with abnormal payments: six are named and one is counted, and one is not "teams"
+  const seven = D.weekLines(TT({ teamCount: 7 }, Array.from({ length: 7 }, (_, i) => ({ ...base, team: 'T' + (i + 1), sales: 1, mSalesTarget: 400000000, curArrears: 1, defaulters: 1, abnormal: 7 - i })))).join('\n');
+  assert.match(lineOf(seven, /^ABNORMAL/), /most first: T1 7, T2 6, T3 5, T4 4, T5 3, T6 2, and 1 more team\.$/);
 });

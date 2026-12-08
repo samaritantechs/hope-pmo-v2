@@ -149,7 +149,7 @@ const LABEL = { calls: 'calls by team', standing: 'last week by team', week: 'th
 const GIVES = {
   calls: 'calls by team (today and this week)',
   standing: 'last full week\'s sales, collection and recovery by team',
-  week: 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand',
+  week: 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand (each team\'s sales this week, arrears and abnormal payments too)',
   month: 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)',
   mine: 'their own calls (today and this week)',
 };
@@ -332,19 +332,51 @@ export function monthLines(m) {
 }
 /** The lowest and the highest of one measure over a list of teams: all of them, lowest first, when they are few; else the lowest nLow and the highest nHigh. The teams with no figure are said, and so is how many share
     the lowest and the highest value (twenty teams at 0% make the "lowest five" only the first five by name). One function for the week's and the month's team lines. Pure. */
-function rankLines(rows, key, label, nLow, nHigh) {
-  const list = rows.filter(r => num(r[key]) != null).sort((a, b) => a[key] - b[key] || String(a.team).localeCompare(String(b.team)));
+function rankLines(rows, key, label, nLow, nHigh, o = {}) {
+  // `o.worst: 'high'` puts the HIGHEST first (arrears: the end a person asks about is the top); `o.show` says one row and `o.fmt` a value in a tie note (a percentage unless said). With no option the words are exactly what they were.
+  const desc = o.worst === 'high', show = o.show || (r => clean(r.team) + ' ' + pc(r[key])), say = o.fmt || pc;
+  const list = rows.filter(r => num(r[key]) != null).sort((a, b) => (desc ? b[key] - a[key] : a[key] - b[key]) || String(a.team).localeCompare(String(b.team)));
   if (!list.length) return label + ': not measured for any team.';
-  const show = r => clean(r.team) + ' ' + pc(r[key]);
   // The teams with no figure are said, and so is how many share the lowest and the highest value: with twenty teams at 0% the "lowest five" are only the first five by name, and the "highest"
   // can stand at the lowest value (found by the second reader, 26 Nov).
   const miss = rows.length - list.length, missNote = miss ? ' (' + miss + ' team' + (miss === 1 ? ' has' : 's have') + ' no figure)' : '';
-  if (list.length <= SHOW_ALL_UP_TO) return label + ', lowest first: ' + list.map(show).join(', ') + '.' + missNote;
-  const lo = list[0][key], hi = list[list.length - 1][key];
-  const atLo = list.filter(r => r[key] === lo).length, atHi = list.filter(r => r[key] === hi).length;
-  if (lo === hi) return label + ': all ' + list.length + ' measured teams are at ' + pc(lo) + '.' + missNote;
-  return label + ': lowest ' + nLow + ': ' + list.slice(0, nLow).map(show).join(', ') + (atLo > nLow ? ' (' + atLo + ' teams are at ' + pc(lo) + ': these are the first ' + nLow + ' by name)' : '')
-    + '; highest ' + nHigh + ': ' + list.slice(-nHigh).reverse().map(show).join(', ') + (atHi > nHigh ? ' (' + atHi + ' teams are at ' + pc(hi) + ')' : '') + '.' + missNote;
+  const first = desc ? 'highest' : 'lowest', last = desc ? 'lowest' : 'highest';
+  if (list.length <= SHOW_ALL_UP_TO) return label + ', ' + first + ' first: ' + list.map(show).join(', ') + '.' + missNote;
+  const v0 = list[0][key], v1 = list[list.length - 1][key];
+  const at0 = list.filter(r => r[key] === v0).length, at1 = list.filter(r => r[key] === v1).length;
+  if (v0 === v1) return label + ': all ' + list.length + ' measured teams are at ' + say(v0) + '.' + missNote;
+  return label + ': ' + first + ' ' + nLow + ': ' + list.slice(0, nLow).map(show).join(', ') + (at0 > nLow ? ' (' + at0 + ' teams are at ' + say(v0) + ': these are the first ' + nLow + ' by name)' : '')
+    + '; ' + last + ' ' + nHigh + ': ' + list.slice(-nHigh).reverse().map(show).join(', ') + (at1 > nHigh ? ' (' + at1 + ' teams are at ' + say(v1) + ')' : '') + '.' + missNote;
+}
+/** THE REST OF THE DASHBOARD'S TEAM TABLE (handbook Part 202), from the SAME rows the three measures above are ranked from: no read is added, nothing is written. "Sales this month" above is the month's, so
+    "which team sold least THIS WEEK" had no answer; this is the week's own column. And the arrears and the abnormal payments of each team, which the table carries and the first form of this digest left out.
+    The morning is told the truth the DEFAULTERS line already tells: while the day's later defaulter file is not in, the arrears are THIS MORNING'S file's (the current ones are yesterday's). Pure. */
+const SHOW_ABN = 6;
+function teamTableLines(rows, o, laterOut) {
+  const L = [];
+  // One team's weekly sales target: the rows carry four weeks of it (mSalesTarget), the same for every team; else the answer's own total over the teams in view.
+  const four = rows.map(r => num(r.mSalesTarget)).find(v => v != null && v > 0);
+  const weekly = four != null ? four / 4 : (num(o.weeklyTarget) > 0 && num(o.teamCount) > 0 ? o.weeklyTarget / o.teamCount : null);
+  const sales = rows.map(r => { const s = num(r.sales); return { team: r.team, sales: s, pct: s != null && weekly ? Math.round((s / weekly) * 1000) / 10 : null }; });
+  if (sales.some(r => r.sales != null)) L.push(rankLines(sales, 'sales', 'SALES THIS WEEK BY TEAM (loans approved since Monday' + (weekly ? '; one team\'s weekly sales target is ' + tzs(weekly) : '') + ')', 5, 2,
+    { show: r => clean(r.team) + ' ' + tzs(r.sales) + (r.pct != null ? ' (' + pc(r.pct) + ' of target)' : ''), fmt: tzs }));
+  // Arrears: not when no defaulter file was uploaded today (the DEFAULTERS line says so); this morning's file's while the later one is not in.
+  const key = laterOut ? 'initArrears' : 'curArrears';
+  if (o.deckToday !== false && rows.some(r => num(r[key]) != null)) {
+    const a = rows.map(r => ({ team: r.team, a: num(r[key]), n: laterOut ? null : num(r.defaulters) }));
+    L.push(rankLines(a, 'a', laterOut ? 'ARREARS BY TEAM on this morning\'s defaulter file (the day\'s later file is not in yet, so this is not today\'s standing)' : 'CURRENT ARREARS BY TEAM (what the customers on today\'s defaulter files owe)', 5, 2,
+      { worst: 'high', show: r => clean(r.team) + ' ' + tzs(r.a) + (r.n != null ? ' (' + r.n + ' customer' + (r.n === 1 ? '' : 's') + ')' : ''), fmt: tzs }));
+  }
+  // a team whose count is not in the row is not "a team with none": only the teams with a count are counted
+  const ab = rows.map(r => ({ team: r.team, n: num(r.abnormal) })).filter(r => r.n != null);
+  if (ab.length) {
+    const has = ab.filter(r => r.n > 0).sort((x, y) => y.n - x.n || String(x.team).localeCompare(String(y.team))), none = ab.length - has.length;
+    L.push('ABNORMAL PAYMENTS BY TEAM (flagged payments the system still holds, about the last two weeks: the same count as the dashboard\'s Abnormal card): ' + (has.length
+      ? 'most first: ' + has.slice(0, SHOW_ABN).map(r => clean(r.team) + ' ' + r.n).join(', ') + (has.length > SHOW_ABN ? ', and ' + (has.length - SHOW_ABN) + ' more team' + (has.length - SHOW_ABN === 1 ? '' : 's') : '')
+        + (none ? '; ' + none + ' of ' + ab.length + ' teams ' + (none === 1 ? 'has' : 'have') + ' none' : '') + '.'
+      : 'no team has one.'));
+  }
+  return L;
 }
 /** The lines for the model from one dashboard answer: the week so far, today, the defaulters and, team by team, the lowest and highest of three measures. Pure. */
 export function weekLines(d) {
@@ -397,6 +429,8 @@ export function weekLines(d) {
     const recToday = laterOut && rows[0].recBasis !== 'week';
     L.push('TEAMS (' + rows.length + '): ' + lowHigh('collPctWeek', 'collection so far this week', 5, 2) + ' '
       + (recToday ? 'recovery today by team: not measured until the day\'s later file is in.' : lowHigh('tRecPct', 'recovery (of ' + (rows[0].recBasis === 'week' ? 'the week\'s' : 'today\'s') + ' uncollected)', 5, 2)) + ' ' + lowHigh('salesPct', 'sales this month (of the monthly target)', 5, 2));
+    // this week's sales, the arrears and the abnormal payments of each team: the other columns of the same table (handbook Part 202)
+    L.push(...teamTableLines(rows, o, laterOut));
   }
   /* THE DASHBOARD'S OTHER CARDS (handbook Part 168): the page draws every card to every holder of the dashboard, so the same people may be given the same figures, from the same answer: no read is added. */
   const WD = x => clean(x && x.weekday);

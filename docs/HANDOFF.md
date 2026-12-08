@@ -12740,3 +12740,81 @@ No new order of the owner's: the rule of CHAT.md section 7 (merge first, then on
 - No button on the rows of the lists, none for the guarantor, none on an iPhone's portal; the message is two SMS parts as written.
 - The helper was not run against the real provider (this chat holds no key); the card's and the answer's keys were tuned on questions I wrote (the stored fixtures never ask the new topic's neighbours): the first real chats on the Hope Ai tab are the test.
 - Not read by a third reader.
+
+## Part 202 — Claudian-PMO gives each team's sales this week, its arrears and its abnormal payments (8 Dec)
+
+> "Claudian PMO must be able to answer with stats as i primariry said when we started building it, not directing someone were to find them - as long as it should understand scope of tabs access of the user who is inquiring" — the owner, 26 Nov 2026 (ledger A031; Parts 166, 168, 169 and 170 built stages 1 to 3)
+
+> "finished all pendings?" — the owner, 8 Dec 2026 (sent twice). The answer was no; the open orders were listed, and this one, the first of the open ones that are mine to build, was started at once (the owner's own order of 15 Nov: complete whatever is asked, no partials waiting for another prompt).
+
+### 1. What was missing
+
+After stage 3 the helper could give a holder of the dashboard the week's and today's figures and, team by team, the lowest and the highest of THREE percentages: collection so far this week, recovery, and sales THIS MONTH against the monthly target. It had no amount for any team, and nothing at all for two columns of the same table:
+
+- *"which team sold least this week?"* was answered from the month's percentage ranking, a different measure, with no amount;
+- *"which team has the highest arrears?"* had no answer: the digest carried the company's total and nobody's by team;
+- *"which teams have abnormal payments?"* the same.
+
+The owner's first-named next screen was "the weekly report per team".
+
+### 2. Replayed first, through the real code
+
+- The dashboard's answer (`dashboardFull`), asked of the portal's own door as the person, already carries for each team the columns `sales` (this week's loans, in shillings), `mSalesTarget` (four weeks of the weekly sales target, the same for every team), `curArrears` and `initArrears` (what the customers on today's current file and on this morning's initial file owe), `defaulters` (customers on the current file) and `abnormal` (flagged payments). They are the SAME rows the three rankings were made from: the digest used three of their columns and left the rest out.
+- **The Weekly report function could not be the source.** Reading it WRITES: `weeklyCompute_` ends by calling `recordPerformance` (`api/_lib/portal-core.js`), which stamps the week's performance records. A helper that is read-only by the owner's order (25 Nov) must not call it. The dashboard's team table has the week's sales, the arrears and the abnormal count, with no write.
+- **No write-off field is used.** The six fields Part 177 takes out for a person who does not hold the Write-off tab are in no line of the digest (a test reads the source), and the helper is handed the door's own, scrubbed answer.
+
+### 3. What it is now
+
+Three lines are added to the week view, after the TEAMS line of the three percentages (`teamTableLines`, `api/_lib/claudian-data.js`):
+
+1. `SALES THIS WEEK BY TEAM (loans approved since Monday; one team's weekly sales target is TZS 100,000,000), lowest first: BETA TZS 20,000,000 (20% of target), ALPHA TZS 90,000,000 (90% of target), ...`
+2. `CURRENT ARREARS BY TEAM (what the customers on today's defaulter files owe), highest first: GAMMA TZS 500,000,000 (200 customers), ALPHA TZS 300,000,000 (120 customers), ...`
+3. `ABNORMAL PAYMENTS BY TEAM (flagged payments the system still holds, about the last two weeks: the same count as the dashboard's Abnormal card): most first: GAMMA 5, ALPHA 3; 1 of 3 teams has none.`
+
+How each is cut and said: twelve teams or fewer are all listed; more than that, sales shows the lowest five and the highest two, arrears the highest five and the lowest two, and the abnormal line the six with the most and "and N more teams"; teams that share the end value are said ("20 teams are at TZS 0: these are the first 5 by name"); **a team with no figure is said ("1 team has no figure") and never read as a nought**; names are text, one line, forty characters. **Percentages of target are to one decimal** (99.6% is not told as having met the target). The kinds of figures the model is told it may give (`GIVES.week`) name the new columns.
+
+The two rules of Part 140 hold: **while the day's later defaulter file is not in, the arrears line says so and gives THIS MORNING'S file's figures** (`initArrears`; the current ones are yesterday's evening's) with no customer counts, because the current file's count is not the morning's; and **with no defaulter file today there is no arrears line at all** (the DEFAULTERS line already says why).
+
+`rankLines`, the one function that cuts a team ranking for the week's and the month's lines, takes three options (`worst: 'high'`, `show`, `fmt`); with none the words are exactly what they were, and every older test passes unchanged.
+
+### 4. How
+
+- `api/_lib/claudian-data.js`: `rankLines(rows, key, label, nLow, nHigh, o)`, `teamTableLines(rows, o, laterOut)` (a pure function of the answer it is given), its one call in `weekLines`, and the `GIVES.week` text.
+- `test/claudian-data.test.mjs`: seven new tests (the table in every state; the later file; the target and the damaged values; the cut, ties and names; the real answer through the door as the admin and as a GMO; the purity of the builder; the edges).
+- Nothing else changed: no page, no portal function, no SQL, no knowledge card or ready answer (none of them lists what the helper can give figures for: that list is `GIVES`). `BUILD 2026-12-03-b`, `CALL_BUILD 2026-12-03-b` and `versionCode 20` are as they were.
+
+### 5. Readings that are mine (each is one line to change)
+
+1. **"The weekly report per team" is read as the dashboard's own team table**: the same week, the same sales and arrears, with no write. The weekly report screen's OTHER columns (its Count 1 to 6, its debt columns, its per-team collection and recovery tables) are not given.
+2. **The end of each ranking is the end a person asks about**: sales lowest first, arrears highest first, abnormal payments most first.
+3. **A sale is the dashboard's own**: the principal of a loan at any stage from approved on, dated by its approval day, inside Monday to Sunday of the week.
+4. **One team's weekly target** is the rows' own four-week target over four; with only the answer's total, that total over the number of teams in view; with neither, the amounts are said alone and no percentage.
+5. **The abnormal count is the card's own**: the system keeps two weeks of payments and of the abnormal book (the upload trims both), so the line says "about the last two weeks" and not "this week".
+6. **Customers beside the arrears** are the customers on the current file, said only when the figure is the current one.
+
+### 6. Cost (CLAUDE.md section 1)
+
+Nothing on `/api/upload` or `/api/call` (the module is imported by the helper alone: `test/claudian-import-graph.test.mjs`). **No read added**: no new database read, no second portal function (a source test counts the `portalApi(` calls of the week view: one, the dashboard's), and nothing is written. The week digest grows only for a question that already read the week view (measured on a made-up answer): 12 teams 1,436 to 2,776 characters (about 335 more tokens of input), 88 teams 1,338 to 2,418 (about 270 more), 88 teams with long names 1,971 to 3,654 (about 420 more). **Which question reads which view is unchanged**: over all 2,452 stored questions and four kinds of person (the admin, a GMO, a phone officer, a phone leader) none reads a different view than before.
+
+### 7. Checked
+
+- `test/claudian-data.test.mjs`: 55 tests, all pass. **On main's module the wording pin and all seven new tests fail** and the 47 older ones pass.
+- The real answer through the real door: the admin sees every team; a GMO who holds one team sees that team and no other; no customer's name is in any line (the book has customers and payers with names that the test searches for).
+- **52 deliberate breaks on a frozen copy, all caught.** The first run (51 breaks) caught 48 and missed three, each a gap in MY fixtures: ties were settled by the team's name but the rows came in name order (a stable sort gave the same lines), every percentage of target was a whole number (a break that rounded to whole passed), and only the plural of "N more teams" was asserted. Each was run by hand first, one edge test was written for the three (and for the rows' target being read before the answer's total: that break had been caught only by an unrelated test), and the three were run again: caught. The 52nd (the digest reading a write-off field) was added with the assertion that holds the claim of section 2, and caught.
+- The measurement of which questions wake which view (before and after, 2,452 questions, four kinds of person): 0 differences.
+- The whole suite: 3,176 tests, all pass.
+
+### 8. Mistakes of mine
+
+1. **I told the owner I would begin with the weekly report per team before I had read what that function does.** Reading it showed that it writes performance records; the source was changed to the dashboard's team table before any code was written, and the owner is told so.
+2. **The abnormal line first said "about the last two weeks" as if that were the card's window.** The card counts what the system still holds (the upload keeps two weeks of payments and of the abnormal book): reworded to "flagged payments the system still holds, about the last two weeks".
+3. **A widening of the topic words was built and taken out.** *owe*, *owed*, *owing*, *debt* and the Swahili name of abnormal payments (*malipo yasiyo ya kawaida*) were added to the week view's topic words to reach three phrasings that wake nothing today; measured on the 2,452 stored questions the only two questions they changed were wrong (a how-to about sorting by "amount owed", and a question about a missing *slide* of abnormal payments). The rule of Part 168 is to keep a word only where the measured difference is right, so they were taken out.
+4. **Three of the first 51 breaks were missed**: gaps of my own fixtures, listed in section 7.
+
+### 9. Not done, said plainly
+
+- **Nothing was run against the real provider** (this chat holds no key): how Haiku words an answer from these three lines is seen in the first real chat on the Hope Ai tab, whose grey note names the reading (*this week by team*) and the seconds it took.
+- **Three phrasings still wake nothing**: *which teams owe the most?*, *which team has the biggest debt?* and the Swahili *timu gani zina malipo yasiyo ya kawaida?* (the portal's own name for the tab is the English *Abnormal Payments*, which does wake the view, as do *arrears*, *madeni*, *deni*, *wadaiwa* and *abnormal*). If real chats show people asking this way, each is one word, to be measured on the stored questions first.
+- **A holder of the Abnormal Payments tab who does not hold the dashboard is given no abnormal figure**: the gate is the dashboard's, as for every line of this view.
+- **The weekly report screen's own columns are not given** (item 1 of section 5), and **A031 stays PARTLY**: still to build, in the owner's order, are advances and leave, PMO deductions, commission, a phone leader's dashboard and a Legal-tab-only person's figures.
+- Not read by a second reader (CHAT.md section 7: one reader at a time, only when nothing is owed).
