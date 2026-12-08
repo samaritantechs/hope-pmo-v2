@@ -65,6 +65,8 @@ export const AUDITED = new Set([
   // Salary advance: a staff record is somebody's identity and bank account; a request and a
   // decision are money against a salary.
   'advStaffSave', 'advStaffStatus', 'advRequest', 'advDecide',
+  // ... and the amounts a staff member may ask for (handbook Part 204): a setting that decides what a request may be for.
+  'advAmountsSave',
   // destructive maintenance
   'purgeSnapshots', 'purgeSuperseded', 'followupClean',
   /* THE COMPANY PHONE REGISTER. Locking a handset is an act against a named employee, and
@@ -96,7 +98,7 @@ export const AUDITED = new Set([
 /** The ONLY argument fields that ever reach the table. Anything not named here is dropped --
     which is the point, and is why this is a list of what is kept rather than a list of what is
     stripped. A new argument nobody thought about is excluded by default. */
-const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday'];
+const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts'];   // amounts: the salary-advance list, numbers only (see subjectOf)
 
 /** One short line describing WHICH thing was acted on, or null. Never an amount, never a phone
     number, never free text. Capped hard, because a caller can put anything in a field. */
@@ -105,6 +107,14 @@ export function subjectOf(args) {
   const bits = [];
   for (const k of KEEP) {
     const v = args[k];
+    // The salary-advance amounts (handbook Part 204) are the one list kept: whole numbers only, so the record shows what the list became.
+    if (k === 'amounts' && Array.isArray(v)) {
+      // Whole amounts only, comma thousands taken off, sorted: the record shows the list as it reads, whatever the screen sent.
+      // A value that is not digits (a bare comma, a word) is left out of the record, and so is the whole list if any is.
+      const nums = v.map(x => (typeof x === 'number' ? x : (/^\d[\d,]{0,11}$/.test(String(x)) ? Number(String(x).replace(/,/g, '')) : NaN)));
+      if (nums.length && nums.every(Number.isFinite)) bits.push('amounts=' + nums.sort((a, b) => a - b).join(','));
+      continue;
+    }
     if (v == null || v === '' || typeof v === 'object') continue;
     bits.push(k + '=' + String(v).slice(0, 60));
   }

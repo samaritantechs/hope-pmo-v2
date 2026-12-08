@@ -12923,3 +12923,49 @@ The first build read a desk for any cue of who, which, where, whether or how man
 ### 8. Where it stands
 
 A031 stays PARTLY. Built: this week and today, the month, a phone officer's own calls, each team's sales, arrears and abnormal payments (Part 202), and now the advance desk and the leave desk, for their holders. Not started, in the owner's order: PMO deductions, commission, a phone leader's dashboard, a Legal-tab-only person's figures, and the weekly report screen's own columns (Count 1 to 6, the debt columns).
+
+## Part 204 — The salary-advance amounts, managed on the Advance report (8 Dec)
+
+> "i want to manage salary advance ranges at advance report tab where i can adjust and remover the 200,000 or add more to the list" — the owner, 8 Dec 2026
+
+### 1. What was missing
+
+A staff member asks for a salary advance by choosing one amount from a short list. The list was a Settings row (`ADVANCE_AMOUNTS`, the standard 50,000, 100,000, 150,000 and 200,000 while nothing is saved). The request screen and the Advance report read it, and nothing in the portal could change it: it was changed only by hand in the database. The owner asked for it to be managed where the advances are reported, by the finance manager.
+
+### 2. What it is
+
+- **One rule for the list**, in `api/_lib/adv-amounts.js` (no imports). The digits of a saved text are read with commas taken off. An amount is a whole number from 1,000 to 10,000,000. A list is one to twelve amounts, no repeats, saved sorted. The report, the request screen, the save and the helper all read it through this file. A saved row that reads as no amount falls back to the standard list, and the card says so.
+- **The save**, `advAmountsSave`, open to the tab `advfinal` (the finance manager; an admin passes every tab). It is audited, and the record shows the saved list (commas off, sorted, nothing else). It is refused to a view-only code at the one door, `WRITE_FNS`, like every other write. A refused save writes nothing: the server checks the whole list again and says why, in both languages.
+- **The card** *Viwango vya advance / Advance amounts*, at the end of the Advance report. Each amount is a box with its shillings beside it, and *Ondoa / Remove* beside each. A box and *+ Ongeza / Add* add one. *Hifadhi / Save* writes the list and *Rudisha / Undo* puts back the saved one. The draft lives in the page's state, so a table search or a sort keeps what was typed. A refused save keeps the draft and turns Save back on. A holder of the report who may not change the list sees the amounts as text and the words *Only Finance or an admin changes these amounts*.
+- **The request screen** reads the saved list fresh from the database, one row by its key, and offers exactly that list. A removed amount cannot be asked for from another server. **A request already filed keeps the amount it was asked for** when the list changes, and the report still shows it.
+- **The helper**: a knowledge card for the holders of the report and the Finance tab (`hr-advance-amounts`), and a ready answer (`advance-amounts`) that names the amounts now and who changes them. Neither states a figure beyond the list itself.
+
+### 3. Cost and privacy
+
+- Nothing on `/api/upload` or `/api/call`. The report reads the setting in the one settings read it always made. The request screen reads the one row fresh, beside the month row it already read.
+- The save is one write of one row and one audit line, by Finance or an admin, a few times a month at most.
+- The list holds amounts and nothing else. No staff name, customer, account or reason is written to it or to the audit record. A filed request keeps its own amount, so a change to the list never rewrites a request.
+
+### 4. Checks
+
+- `test/advance-amounts.test.mjs`, 10 tests: the one rule for a list; the save's refusals in both languages; who sees and who changes the list (Finance and an admin change it; a view-only code, a report holder, a manager and a phone person are refused, and the words say why); a refused save writes nothing; a removed amount is refused by a server whose memory still holds the old list (the test reads the database); filed requests keep their amounts; the read cost; the door, the gate and the audit record (a bare comma is left out of the record, never written as 0); the card's wiring on every paint.
+- `tools/browser-checks/portal-advance-amounts.mjs`, 49 points in a real Chromium at 1366 and 390 pixels. A finance user edits, removes and adds amounts, and each save carries the list as typed. A duplicate and a non-whole amount are refused on the card with nothing sent. A table repaint keeps the typed amount. A refused save says NOT saved with the server's reason and keeps the draft. Undo puts back the saved list. A reader sees the list as text, with no box and no Save. The card fits the screen width. Five deliberate breaks of the page were run: Save never turned on, the card not drawn again after a repaint, a refused save leaving Save off, a reader given the boxes, and a duplicate not refused. Each fails named points. Two of them first ended the run instead (see section 5).
+- The knowledge cards were compared on every fixture question for six kinds of person (14,712 pairs). One pair moved, in order only: for an admin's question about changing a team's code, the same two cards come back, the second first. Nothing was pushed out. The independent questions still find the same 72, and the new card's own questions go from 985 to 989 found.
+
+### 5. Mistakes of mine
+
+- The first browser check let a broken save end the whole run: a button that stayed off made the next click wait thirty seconds, and the run stopped with no named failure. A wait that never comes is a failed point now, and each step is a section that names itself if it cannot finish.
+- The audit record wrote a bare comma as `amounts=0`, because a value that is not digits went through `Number`. A value that is not digits now leaves the whole list out of the record, and the test says so.
+- The test's admin had no settings tab, which is how the real admin is recognised (`isAdminUser`). The test now gives the admin the tab the real one has.
+
+### 6. What was not done
+
+- Nothing has run against the live database, because this chat holds none. The first real save is the test, and the report should be read once after it.
+- The limits (TZS 1,000 to 10,000,000 an amount, twelve amounts at most) are my reading: the owner's words named no limits. Each is one line in `adv-amounts.js`.
+- A request already filed keeps its amount by design. If filed requests should follow the list, that changes what a filed request is, and it is the owner's to say.
+- Who may change the list is the finance manager's tab (`advfinal`) and an admin, as the owner's words read. Any other person is one tab on Roles & access.
+- The browser check runs against a stub server, so the real report's layout beside the other cards was seen only in the check's own pictures.
+
+### 7. Where it stands
+
+Built, tested and browser-checked, in one pull request, #891. Ledger A073 is DONE with that pull request. Nothing waits on the owner except the first look described in section 8 of CHAT.md.

@@ -305,6 +305,92 @@ function wireAdvDesk(){
   if (f) f.onclick = advFinalize_;
   var o = document.getElementById('advReopenBtn');
   if (o) o.onclick = advReopen_;
+  // THE AMOUNTS CARD (handbook Part 204): drawn again from the draft after every paint, so a table search or a sort keeps what was typed.
+  var ac = document.getElementById('advAmtCard');
+  if (ac) { ac.innerHTML = advAmtBody_(); ac.onclick = advAmtClick_; ac.oninput = advAmtInput_; }
+}
+
+/* THE SALARY-ADVANCE AMOUNTS, ON THE REPORT (handbook Part 204). The owner, 8 Dec 2026: "i want to manage salary advance ranges at advance report
+   tab where i can adjust and remover the 200,000 or add more to the list". The list is what the request screen offers and what a request must be
+   for. The finance manager (advfinal) and an admin change it; a holder of the report reads it. THE DRAFT LIVES IN S.advAmt: a table search or a sort
+   rebuilds the screen from HEAD, and wireAdvDesk draws this card again from the draft, so what was typed is kept until it is saved or undone. The
+   limits and the count come from the server (amountsRule), so the rule is said once, there. */
+function advAmtFromReport_(d, prev){
+  var base = (d.amounts || []).map(function(v){ return String(v); });
+  var keep = !!(prev && prev.dirty);
+  return { base: base.slice(), list: keep ? prev.list : base.slice(), dirty: keep, neu: keep ? (prev.neu || '') : '', can: !!d.canAmounts,
+    source: d.amountsSource || 'default', rule: d.amountsRule || {} };
+}
+function advAmtCard_(){ return '<div class="card" id="advAmtCard">' + advAmtBody_() + '</div>'; }
+function advAmtBody_(){
+  var a = S.advAmt || { list: [], base: [], dirty: false, neu: '', can: false, source: 'default', rule: {} };
+  var rule = a.rule || {}, can = !!a.can, n = a.list.length;
+  var lo = rule.min || 1000, hi = rule.max || 10000000, most = rule.count || 12;
+  var head = '<div class="card-h">Viwango vya advance / Advance amounts<span class="sub">kiasi kinachoweza kuombwa / the amounts staff may ask for</span></div>';
+  var note = a.source === 'default' ? '<div class="note">Bado hakuna orodha iliyohifadhiwa: kinatumika kiwango cha kawaida. / No list saved yet: the standard list is in use.</div>'
+    : a.source === 'invalid' ? '<div class="note bad">Thamani iliyo kwenye Settings haisomeki kama kiasi: kinatumika kiwango cha kawaida hadi uhifadhi hapa. / The value in Settings reads as no amount: the standard list is in use until you save here.</div>' : '';
+  var rows = a.list.map(function(v, i){
+    var x = Number(String(v).replace(/,/g, '').trim());
+    var shown = isFinite(x) && x > 0 ? 'TZS ' + money(x) : '';
+    if (!can) return '<div class="facts" style="margin:4px 0"><b>' + esc(shown || String(v)) + '</b></div>';
+    return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0">'
+      + '<input type="number" inputmode="numeric" min="' + esc(lo) + '" max="' + esc(hi) + '" step="500" value="' + esc(v) + '" data-advamt-i="' + i + '" aria-label="' + esc('Kiasi ' + (i + 1) + ' / Amount ' + (i + 1)) + '" style="max-width:180px">'
+      + '<span class="sub">' + esc(shown) + '</span>'
+      + '<button class="btn sm ghost" type="button" data-advamt-del="' + i + '">Ondoa / Remove</button></div>';
+  }).join('');
+  var help = n + ' kati ya ' + esc(most) + ' viwango. Kati ya TZS ' + money(lo) + ' na TZS ' + money(hi) + '. Kuondoa kiasi hakubadilishi maombi yaliyokwisha kuwasilishwa. / '
+    + n + ' of ' + esc(most) + ' amounts. Between TZS ' + money(lo) + ' and TZS ' + money(hi) + '. Removing an amount does not change requests already filed.';
+  var empty = '<div class="note bad">Hakuna kiasi kilichowekwa: maombi hayawezi kuombwa mpaka uongeze kiasi. / No amount is set: requests cannot be asked until you add one.</div>';
+  if (!can) return head + '<div style="padding:12px 14px">' + note + (rows || empty) + '<div class="sub" style="margin-top:8px">' + help + '</div>'
+    + '<div class="note">Kiasi hiki kinabadilishwa na Meneja wa Fedha au admin. / Only Finance or an admin changes these amounts.</div></div>';
+  var add = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">'
+    + '<input id="advAmtNew" type="number" inputmode="numeric" min="' + esc(lo) + '" max="' + esc(hi) + '" step="500" value="' + esc(a.neu || '') + '" placeholder="Kiasi kipya / New amount" aria-label="Kiasi kipya / New amount" style="max-width:180px">'
+    + '<button class="btn sm" type="button" data-advamt-add="1">+ Ongeza / Add</button></div>';
+  var acts = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">'
+    + '<button class="btn" type="button" id="advAmtSave" data-advamt-save="1"' + (a.dirty ? '' : ' disabled') + '>Hifadhi / Save</button>'
+    + '<button class="btn ghost" type="button" data-advamt-undo="1"' + (a.dirty ? '' : ' disabled') + '>Rudisha / Undo</button></div>';
+  return head + '<div style="padding:12px 14px">' + note + (rows || empty) + add + acts + '<div class="sub" style="margin-top:8px">' + help + '</div></div>';
+}
+function advAmtRedraw_(){ var ac = document.getElementById('advAmtCard'); if (ac) ac.innerHTML = advAmtBody_(); }
+function advAmtInput_(e){
+  var t = e.target; if (!t || !t.getAttribute || !S.advAmt) return;
+  if (t.id === 'advAmtNew') { S.advAmt.neu = t.value; return; }
+  var i = t.getAttribute('data-advamt-i'); if (i == null) return;
+  S.advAmt.list[Number(i)] = t.value; S.advAmt.dirty = true;
+  var s = document.getElementById('advAmtSave'); if (s) s.disabled = false;
+  var u = document.querySelector('[data-advamt-undo]'); if (u) u.disabled = false;
+}
+function advAmtClick_(e){
+  var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || !S.advAmt) return;
+  var a = S.advAmt, most = (a.rule && a.rule.count) || 12;
+  if (b.hasAttribute('data-advamt-del')) { a.list.splice(Number(b.getAttribute('data-advamt-del')), 1); a.dirty = true; advAmtRedraw_(); return; }
+  if (b.hasAttribute('data-advamt-add')) {
+    var raw = String(a.neu == null ? '' : a.neu).replace(/,/g, '').trim();
+    var x = Number(raw);
+    if (!raw) { toast('Weka kiasi kipya. / Enter a new amount.', true); return; }
+    if (!isFinite(x) || x <= 0 || Math.floor(x) !== x) { toast('Kiasi si sahihi. / Not a whole amount.', true); return; }
+    if (a.list.some(function(v){ return Number(String(v).replace(/,/g, '').trim()) === x; })) { toast('Kiasi hicho kipo tayari kwenye orodha. / That amount is already on the list.', true); return; }
+    if (a.list.length >= most) { toast('Viwango vimefika ' + most + '. / The list has ' + most + ' amounts.', true); return; }
+    a.list.push(String(x)); a.neu = ''; a.dirty = true; advAmtRedraw_(); return;
+  }
+  if (b.hasAttribute('data-advamt-undo')) { a.list = a.base.slice(); a.dirty = false; advAmtRedraw_(); return; }
+  if (b.hasAttribute('data-advamt-save')) advAmtSave_(b);
+}
+/* The server checks the list again and says why it refuses; the page only stops what it can see at once (an empty box). */
+function advAmtSave_(b){
+  var a = S.advAmt; if (!a) return;
+  var nums = a.list.map(function(v){ return String(v).replace(/,/g, '').trim(); });
+  if (nums.some(function(v){ return v === ''; })) { toast('Jaza kila kiasi au ondoa kisicho na thamani. / Fill every amount, or remove the empty one.', true); return; }
+  b.disabled = true;
+  srv('advAmountsSave', { amounts: nums })
+    .then(function(r){
+      var shown = (r.amounts || []).map(function(x){ return money(x); }).join(', ');
+      toast('Imehifadhiwa: ' + shown + '. / Saved: ' + shown + '.');
+      // The card holds what the server now keeps, at once; the report is read again below for the figures that depend on it.
+      S.advAmt = { base: (r.amounts || []).map(String), list: (r.amounts || []).map(String), dirty: false, neu: '', can: a.can, source: 'saved', rule: a.rule };
+      render({ force: true });
+    })
+    .catch(function(e){ if (b) b.disabled = false; toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
 }
 
 /* THE FINAL DECISION -- the finance manager's, on the report: "we have to put [finalized button at report for finance manager to
@@ -341,6 +427,7 @@ VIEWS.advrep = function(){
   var from = S.args.from || '', to = S.args.to || '', approval = S.args.approval || '';
   return srv('advReport', { from: from, to: to, approval: approval }).then(function(d){
     S.advRep = d;
+    S.advAmt = advAmtFromReport_(d, S.advAmt);   // the amounts card's draft and its base (handbook Part 204)
     var desk = d.desk || {};
     var deskLine = advDeskLine_(desk);
     var ms = d.monthState || {};
@@ -381,7 +468,8 @@ VIEWS.advrep = function(){
       + board('advRepZones', 'Kwa zone / By zone', 'maombi na kiasi kwa kila zone / requests and amount per zone', d.summary || [],
           [col('zone','Zone'), col('requests','Maombi / Requests','num'), col('amount','Kiasi / Amount','money'),
            col('approved','Approved','num'), col('approvedAmount','Approved TZS','money')],
-          sumRow(d.summary || [], ['requests','amount','approved','approvedAmount']));
+          sumRow(d.summary || [], ['requests','amount','approved','approvedAmount']))
+      + advAmtCard_();
     S.rows = d.rows || [];
     S.cols = [col('submitted_at','Imetumwa / Submitted','dt'), col('staff_id','Staff ID'), col('staff_name','Staff'), col('staff_role','Wadhifa / Role'),
       col('zone','Zone'), col('app_date','Tarehe ya maombi / App date','date'), col('amount','Kiasi / Amount','money'),

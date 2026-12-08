@@ -6,6 +6,7 @@ import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js
 import { ownEntry, nameText } from './own-name.js';
 import { nameOrNull, leaderCell, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
 import { ADV_APPROVALS } from './importers.js';
+import { ADV_AMOUNTS_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText } from './adv-amounts.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
@@ -2074,7 +2075,7 @@ async function hrDeduction(db, user, p, nowMs = Date.now()) {
    ONE DIFFERENCE, ON PURPOSE: a DISAPPROVED request does not use up the month -- the sheet
    counted any row, so a staff whose request was turned down could not ask again until the
    next month, which nobody intended. */
-const ADV_AMOUNTS_KEY = 'ADVANCE_AMOUNTS', ADV_AMOUNTS_DEFAULT = '50000, 100000, 150000, 200000';
+// The salary-advance amounts: ADV_AMOUNTS_KEY and the rule for a list are in adv-amounts.js (handbook Part 204).
 const ADV_NOTE = 'Jedwali la advance halipo bado: endesha db/RUN-ME-044-salary-advance.sql kwenye SQL editor. '
   + '/ The salary-advance tables are not there yet: run db/RUN-ME-044-salary-advance.sql in the SQL editor.';
 const advMissing_ = e => /staff_registry|advance_requests|does not exist|schema cache/i.test(String((e && e.message) || e || ''));
@@ -2112,10 +2113,7 @@ const onZoneLegacy_ = (q, zones, routing, admin) => { const z = onZones_(q, zone
 const ADV_DEPT_PREFIXES = ['HQ', 'MANAGEMENT'];
 const advDeptZone_ = zone => { const z = K(zone); return !!z && ADV_DEPT_PREFIXES.some(p => z === p || z.startsWith(p + ' ') || z.startsWith(p + '-') || z.startsWith(p + '/')); };
 const onDept_ = q => q.or(ADV_DEPT_PREFIXES.map(p => `zone.ilike.${p}%`).join(','));
-function advAmounts_(cfg) {
-  const list = String(cfg.get(ADV_AMOUNTS_KEY, ADV_AMOUNTS_DEFAULT)).split(/[,;]/).map(x => num(x)).filter(x => x > 0);
-  return [...new Set(list)].sort((a, b) => a - b);
-}
+function advAmounts_(cfg) { return advAmountsFrom(cfg.get(ADV_AMOUNTS_KEY, '')); }
 /** THE STAFF ID FOR SOMEBODY TYPED IN -- "Use any logic you feel like just tell me how you
     did it": the initials of up to three words of the name, then a running number (the
     registry's count + 1, bumped past any ID already taken), then the year of today --
@@ -2623,7 +2621,8 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   const staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
   if (!staffId && !(cs && staffName)) throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
-  const [teamRows, cfg, monthsRaw] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [ADV_AMOUNTS_KEY]), settingFresh_(db, ADV_MONTHS_KEY)]);
+  // The amounts are read FRESH, as the month is (handbook Part 204): a removed amount must not be asked for after its save, on any server.
+  const [teamRows, amountsRaw, monthsRaw] = await Promise.all([readTeamsAll(db, nowMs), settingFresh_(db, ADV_AMOUNTS_KEY), settingFresh_(db, ADV_MONTHS_KEY)]);
   // A FINALIZED MONTH TAKES NO NEW REQUEST until the finance manager reopens it -- "even requesting is closed for current month".
   // Read FRESH, not from the 20-second memo (settingFresh_, Part 135): closed means closed on every server the second it is pressed.
   if (advMonthState_(monthsRaw, todayKey(nowMs).slice(0, 7), nowMs).closed) throw badRequest(ADV_MONTH_CLOSED);
@@ -2650,7 +2649,7 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   if (!isAdminUser(user) && !cs && !advRoleSame_(s.role, user.role)) {
     throw forbidden(`Jina hilo si la wadhifa wako (${user.role}). / That name is not of your role (${user.role}).`);
   }
-  const amounts = advAmounts_(cfg);
+  const amounts = advAmountsFrom(amountsRaw);
   const amount = num(p.amount);
   if (!amounts.includes(amount)) throw badRequest('Chagua kiasi kutoka kwenye orodha: ' + amounts.join(', ') + '. / Pick one of the amounts offered.');
   const month = todayKey(nowMs).slice(0, 7);
@@ -2686,6 +2685,19 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   const route = routed ? advRouteOf_(await advRouting_(db), { req_role: user.role, req_code: user.code }) : { kind: 'legacy' };
   return { id: (ins && ins[0] && ins[0].id) || null, staffId: s.id, staffName: s.name, amount, zone: row.zone, month,
     routed, route: { kind: route.kind, label: advRouteLabel_(route, row.zone) }, routingNote: routed ? null : ADV_ROUTE_NOTE };
+}
+/** THE AMOUNTS A STAFF MEMBER MAY ASK FOR, SAVED FROM THE REPORT (handbook Part 204; the owner, 8 Dec 2026: "i want to manage salary advance
+    ranges at advance report tab where i can adjust and remover the 200,000 or add more to the list"). The whole list is written at once, so an
+    amount is changed, removed or added in one save. A removed amount cannot be asked for after this save, on any server (advRequest reads the
+    setting fresh); requests already filed keep their amounts. The gate is the advfinal tab, as Finalize's is, or an admin; a view-only code is
+    refused by the read-only wall, since this function is audited. */
+async function advAmountsSave(db, user, p) {
+  const c = advAmountsCheck(p && p.amounts);
+  if (c.why) throw badRequest(c.why);
+  const { error } = await db.from('settings').upsert({ key: ADV_AMOUNTS_KEY, value: advAmountsText(c.list) }, { onConflict: 'key' });
+  if (error) throw new Error(error.message);
+  noteSettingsWritten(db);                  // this instance's memo drops at once; the request check reads the setting fresh regardless
+  return { amounts: c.list, saved: true };
 }
 /* THE LEAN ANSWER (handbook Part 203): the helper's figures are COUNTS and TOTALS, never a person. Asked with { lean: true } -- by the helper alone; no screen asks --
    the desk's and the report's answers drop every field that names a person or a request (staff, bank, account, phone, comment, the approver's and the finalizer's
@@ -2926,7 +2938,7 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
   const canFinalize = admin0 || (user.tabs || []).includes('advfinal');
   const admin = canFinalize;
   // An admin's report is every row of the window: no routing table to read for it.
-  const [teamRows, routing, monthsRaw] = await Promise.all([readTeamsAll(db, nowMs), admin ? null : advRouting_(db), settingGet(db, ADV_MONTHS_KEY)]);
+  const [teamRows, routing, monthsRaw, amountsRaw] = await Promise.all([readTeamsAll(db, nowMs), admin ? null : advRouting_(db), settingGet(db, ADV_MONTHS_KEY), settingGet(db, ADV_AMOUNTS_KEY)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   const { mine, roleKeys, desk: desk0 } = advDeskOf_(routing, user);
   const desk = admin ? { ...desk0, admin: true, finance: !admin0 } : desk0;
@@ -2973,7 +2985,10 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
     openDecided: rows.filter(r => r.finalState === 'open' && K(r.approval) !== 'PENDING').length,
     expired: rows.filter(r => r.approval === ADV_EXPIRED).length,
     summary, zones: advZoneList_(teamRows, rows0, zones), noZoneTeams, approvals: ['ALL'].concat(ADV_APPROVALS, ADV_EXPIRED),
-    desk, routingOn: routing ? routing.on : true, routingNote: routing && !routing.on ? ADV_ROUTE_NOTE : null };
+    desk, routingOn: routing ? routing.on : true, routingNote: routing && !routing.on ? ADV_ROUTE_NOTE : null,
+    // THE AMOUNTS ON OFFER and who may change them (handbook Part 204): the advfinal holder and an admin, never a view-only code.
+    amounts: advAmountsFrom(amountsRaw), amountsSource: advAmountsSource(amountsRaw), canAmounts: !user.readOnly && canFinalize,
+    amountsRule: { min: ADV_AMOUNT_MIN, max: ADV_AMOUNT_MAX, count: ADV_AMOUNTS_MAX_COUNT } };
   return lean ? advLeanReport_(out, user) : out;
 }
 /** THE FINAL DECISION -- the finance manager's, from the report: "[finalized button at report for finance manager to finalize]".
@@ -11891,7 +11906,7 @@ const FN = {
   restructures, addRestructure, decideRestructure, restructureEligible, restructureContract,
   demandNotices, addDemandNotice, demandNoticePrint, demandMessage, legalPreview, legalFind, legalRecoveries, abnormal, received, findCustomer, rebuildFollowup,
   deductions, deductionsWeek, dedStaffFind, addDeduction, hrDeduction, dedRateSet, dedRateDelete,
-  advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen,
+  advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
   dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, hints, officerBoards, legalWeekReport,
@@ -12301,7 +12316,7 @@ const FN_TAB = {
   advStaff: ['advstaff'], advStaffSave: ['advstaff'], advStaffStatus: ['advstaff'],
   advRequestPage: ['advreq'], advRequest: ['advreq'],
   advQueue: ['advappr'], advDecide: ['advappr'],
-  advReport: ['advrep'], advFinalize: ['advfinal'], advReopen: ['advfinal'],
+  advReport: ['advrep'], advFinalize: ['advfinal'], advReopen: ['advfinal'], advAmountsSave: ['advfinal'],
   // Leave / Holiday: three panes, like advance's own four (FN_TAB does not gate the
   // routing, only the tab -- advance's own routing decides who approves which request).
   leaveRequestPage: ['leavereq'], leaveRequest: ['leavereq'],

@@ -2844,6 +2844,20 @@
    "advance report inaonyesha account ya zamani hata nimebadilisha kwenye staff data kwn",
    "bank acount inaonyesha blank kwenye payroll ya advance nifanyeje"
   ],
+  "hr-advance-amounts": [
+   "nataka kubadilisha kiasi cha advance kwenye orodha ya viwango",
+   "ninawezaje kuongeza kiasi kipya cha advance ambacho staff wataweza kuomba",
+   "naweza kuondoa kiasi 200,000 kwenye orodha ya advance",
+   "who can change the advance amounts that staff see on the request screen",
+   "how do I add another amount to the advance list",
+   "if I remove an amount, do the requests already filed with it change",
+   "kiasi gani cha advance kinaruhusiwa kwenye mfumo",
+   "viwango vya advance vinabadilishwaje kwenye ripoti",
+   "nimeongeza kiasi 250,000 lakini bado naona orodha ya zamani kwenye ombi",
+   "where do I change the amounts a staff member can ask for",
+   "orodha ya kiasi cha advance inaonekana wapi kwenye ripoti",
+   "I want to adjust one of the advance amounts and save the list"
+  ],
   "hr-staff-register": [
    "HR staff data ni nini ndio daftari la wafanyakazi",
    "nawezaje kuongeza mfanyakazi mpya kwenye staff data",

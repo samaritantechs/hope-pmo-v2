@@ -46,6 +46,7 @@ export const FAQ_KEYS = {
   'calls-report': ['ripoti_ya_simu', 'ripoti_za_simu', 'call_report', 'calls_report', 'call_reports', 'callreport', 'calls_tab', 'portfolio_share', 'non_portfolio', 'nje_ya_portfolio', 'ripoti', 'report', 'talk_time', 'muda_wa_mazungumzo', 'report_ya_simu', 'ripoti_ya_maafisa'],
   'legal-notice': ['notisi', 'notice', 'madai', 'demand', 'demand_notice', 'second_notice', 'sheria', 'legal', 'kutoa_notisi', 'issue_notice'],
   'deduct-earners': ['walioripoti', 'aliyeripoti', 'reporter', 'earners', 'earnings', 'malipo_ya_walioripoti', 'deduction', 'makato', 'kesi', 'kila_kesi', 'per_case', 'kwa_kesi', 'analipwa_kwa', 'analipwa_per', 'unique_case', 'unique_cases', 'rate', 'boost', 'kiasi_cha_kila_kesi'],
+  'advance-amounts': ['nabadilishaje', 'advance_amounts', 'advance_ranges', 'viwango_vya_advance', 'kiasi_cha_advance', 'orodha_ya_advance', 'ongeza_kiasi', 'ondoa_kiasi', 'badilisha_kiasi', 'add_amount', 'remove_amount'],
   'advance-ask': ['advance', 'mshahara', 'salary', 'omba', 'omba_advance', 'request_advance', 'how_to_request', 'reject', 'disapproved', 'kataliwa', 'next_month', 'mwezi_ujao'],
   'advance-approve': ['advance', 'kubali', 'approve', 'approval', 'idhini', 'kataa', 'reject', 'tick_several'],
   'advance-finalize': ['advance', 'finalize', 'finalise', 'reopen', 'fungwa', 'fungua', 'kufunga_mwezi', 'funga_mwezi', 'kufunga', 'close_month', 'closing_month', 'closed', 'finance', 'fedha', 'kufungua_tena'],
