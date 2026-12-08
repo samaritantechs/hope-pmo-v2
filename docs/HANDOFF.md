@@ -13116,3 +13116,39 @@ The file now reads East Africa days (`+03:00`), as the report does. The owner's 
 ### 8. Where it stands
 
 One pull request, #893: the eight fixes, `db/RUN-ME-099` with its check and its pins, the corrections to Part 203 and to CHAT.md, and this Part. Ledger A031 stays PARTLY: the desks are built and the owner's answers are open. No `BUILD`, `CALL_BUILD` or `versionCode` changes: the change is on the server and in a text file.
+
+### Addendum 1 — the owner's answer of RUN-ME-099, and two counts for Q2 and Q4 (8 Dec, #894)
+
+**The answer.** The owner pasted it with no words, in a new tab of the SQL editor. The rows are the file's own (part, desk, value, count):
+
+| part | desk | value | n |
+| --- | --- | --- | --- |
+| a approval words | advance | Approved | 1219 |
+| a approval words | advance | Disapproved | 16 |
+| a approval words | advance | Expired | 138 |
+| a approval words | advance | Pending | 3 |
+| a approval words | leave | Approved | 1 |
+| a approval words | leave | Expired | 1 |
+| a approval words | leave | Pending | 5 |
+| c old pending or expired, before this East Africa month | advance | Expired | 138 |
+| c old pending or expired, before this East Africa month | leave | Pending | 3 |
+| e time zone of this database | session | UTC | 0 |
+
+Part d printed no row: no access-code name is shared (case and the ends aside).
+
+**What each part says about the desks.**
+
+- **a, the approval words.** Only the four words the desks read, once each per desk. A spelling with a space at its end would show as a second row with the same word, and none does. The importer writes Pending for a word it does not know; no request on the live book has been put under a wrong word.
+- **c, the older requests.** 138 advance requests are Expired and 3 leave requests are Pending, all filed before this East Africa month: 141 rows. The older reads carry little, so **no head count is needed**.
+- **d, the names.** No two access codes share a name (case and the ends aside), so one person's decisions cannot be taken for another's under one name on the live book today.
+- **e, the zone.** The database runs in UTC. The desks do not depend on it: every bound is an explicit East Africa instant (`eatDayStart_` and `eatDayEnd_`, section 1 of this Part).
+
+**The three old pending leave requests are not a fault.** A leave request expires by its start date, not by its month. `leaveStale_` marks a request still Pending whose start date is before today (East Africa). `leaveExpireView_` reads it as Expired at once, on the desk, on the report and on the helper's read, so no screen shows it as waiting. The stored row is written by the first full desk read (`leaveQueue`, when it is not lean) or by the report (`leaveReport`, always) after that (`leaveExpireOld_`). The helper's lean read does not write. A decision on such a request is refused (`leaveDecide`). `start_date` is `not null` in `db/RUN-ME-051-leave-requests.sql`, so an empty date cannot be misread. The answer does not say whether the three have started (the stored state then sits behind the screens until the next read) or are still ahead (pending for real). Both are right on the screens, and nothing changes. This was read against `leaveStale_` before it was called a gap (CHAT.md section 2, 14 Nov).
+
+**Two counts the answer did not have: `db/RUN-ME-100`.** Q4 needs the approved and disapproved requests with no `decided_at`. A decision made before the desks kept that date has none, and the desks' recent reads use the date to choose what is recent. Q2 needs the zones as typed: a zone with a trailing space or another case is a line of its own to a reader that holds zones by their exact text, and the key the desks compare by (upper case, the ends trimmed) shows which lines are one zone to them. The file is one read-only transaction and prints the Q4 counts (a zero where there are none) and the zones of `staff_registry`, `advance_requests` and `leave_requests`. Checked on a PostgreSQL 16 made from the whole of `db/schema.sql` and `db/RUN-ME-051`, against a messy book worked out by hand (15 lines): the answer equals it, the book is unchanged, and all six deliberate breaks are caught (`tools/db-checks/desk-decided-zones-read-only.mjs`). The pins are in `test/desk-decided-zones-sql.test.mjs`.
+
+**What the owner still decides.** Q2 and Q4 wait on RUN-ME-100's answer. Q1, Q3, Q5, Q6, Q8 and Q9 are decisions that no count can make (CHAT.md section 8).
+
+**Not done.** Nothing was run against the live book from here. The post-merge reader of #893 has not started: it waits for the owner's answers, as CHAT.md section 7 says. The desks' figures on the live screens are not seen.
+
+**Cost and tests.** No cost: a text file and two checks. No `/api/upload`, `/api/call` or speed budget changes, and no code that runs for a user changed. `npm test`: 3237 of 3237 pass (five new pins).
