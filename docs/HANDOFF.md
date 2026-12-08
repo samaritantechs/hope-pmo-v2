@@ -12863,3 +12863,63 @@ Nothing on `/api/upload` or `/api/call` (the import-graph test is green); no rea
 - The DATA heading was given no new sentence (item 7); forty ordinary words in a name can still reach the model.
 - **A031 stays PARTLY:** advances and leave is next, then PMO deductions, commission, a phone leader's dashboard and a Legal-tab-only person's figures, in the owner's order.
 - **This follow-up has not been read by another reader** (CHAT.md section 7: one reader at a time, only when nothing is owed to the owner).
+
+## Part 203 — Claudian-PMO reads the advance desk and the leave desk for the people who hold them (stage 5 of A031) (8 Dec)
+
+> "Claudian PMO must be able to answer with stats as i primariry said when we started building it, not directing someone were to find them - as long as it should understand scope of tabs access of the user who is inquiring" — the owner, 26 Nov 2026 (ledger A031; Parts 166, 168, 169 and 170 built stages 1 to 3, Part 202 stage 4). Stage 5 is the advance and leave screens, which the owner's order names among those still to come (ledger A031: "advances and leave, PMO deductions, commission ...").
+
+### 1. What was missing
+
+A person who approves advances or leave could not ask the helper how many requests were waiting for them. "How many advance requests are waiting for a decision?" and "likizo ngapi zimeombwa?" got no figure, or a pointer to the screen, which is what the order of 26 Nov forbids. The approval screens already compute those figures; the helper had no way to read them.
+
+### 2. What it is
+
+- Two views, `advance` and `leave`, in `api/_lib/claudian-data.js`. Each reads the screen's own desk function as the person who asked (`advReport` or `advQueue` for the advance desk, `leaveQueue` for the leave desk), through the portal's own door, so the door's gate and scope decide. A new option, `lean: true`, makes the same functions answer with counts, dates, zones, amounts and the month's state only: no name, bank, account, phone, comment, request code, reason or cover reaches the helper (`advLeanQueue_`, `advLeanReport_` and `leaveLeanQueue_` in `api/_lib/portal-core.js`). The screens are unchanged: the option defaults to off.
+- Who gets which desk. The advance desk goes to a holder of the advance report or of the advance approval (`advrep`, `advappr`); the leave desk goes to a holder of the leave approval (`leaveappr`); a phone person gets neither; the admin gets both. A desk's reading is kept per person (`ownKey`) for 30 seconds, so two people with the same teams never share one desk's answer.
+- What the helper may say. For the advance desk this month: requests filed, waiting for a decision, approved, disapproved, and expired without a decision (a request of an earlier month that nobody decided). For the leave desk: waiting, approved this month, and expired (the start date has passed). Money is given only when three or more requests stand behind it, days only when three or more do, and a zone is named only with three or more requests (the rest are one count). The approver's own decisions this month are counted as "You decided N requests this month". No figure is given for a single request.
+- When a question reads a desk. A count word (ngapi, mangapi, mingapi, how many, how much ...) together with the desk's own state (waiting, pending, approved, disapproved, rejected, decided, expired, filed, submitted, idhinish, kataliw, subiri, zimeombwa and their forms) or the desk's own phrase ("advance requests", "leave requests", "maombi ya likizo" ...). A how-to or a rule about an advance or about leave reads nothing of the desks: "can I make 2 advance requests in one month?", "where do I request leave?", "who approves my advance?", "what happens to requests still pending when finance finalises the month?". A question about last week reads no desk: the desk is this month's, and the answer says so.
+- A question writes nothing. An advance nobody decided before its month ended reads Expired in the answer. The row is written as Expired only by the screen, as it always was: the helper's read leaves the write out.
+
+### 3. Cost and privacy
+
+- Reads, counted on a fake book by `test/claudian-desks.test.mjs`: a figure question of the advance desk makes 4 table reads (`access_codes` 1, `advance_requests` 1, `settings` 1, `teams` 1); a figure question of the leave desk makes 8 (`access_codes` 2, `leave_requests` 4, `roles` 1, `teams` 1); a rule question makes none. The answer is kept 30 seconds per person. The staff registry is not read for a question of a desk: the screen reads it for its names and accounts, the helper needs neither. Nothing is added to `/api/upload` or `/api/call`.
+- The four reads of the leave desk's request rows are the leave screen's own: stage 5 adds none. Folding them into one is a change to the leave screen's function, and is the owner's word first.
+- Privacy: a test puts sentinel names, banks, accounts, phones, comments, request codes, reasons and covers into the rows and reads every line the helper gets: none of them appears.
+
+### 4. What changes, measured
+
+The old code (HEAD, `fd3c351`) and the new code were run over every stored question (2,474: the fixtures of Parts 159, 163 and 169, and 22 questions written for this change, which are the desk questions and the questions that say "leave" in another sense), for seven kinds of person: the admin, a GMO who holds the dashboard, the advance-desk holder, the leave approver, a person with neither desk, a phone officer and a phone leader.
+
+- Views removed by the change: 0. Non-desk views added: 0. A desk view added to a person who does not hold that desk: 0.
+- Desk views added: 32 differences over 16 distinct questions. The admin's questions with a view go from 330 to 346; the advance desk's from 0 to 11; the leave desk's from 0 to 5; the other five kinds are unchanged.
+- Of those 16 questions, 13 are figures of a desk ("how many advance requests are still waiting for approval", "likizo ngapi zimeombwa?", "ni maombi mangapi ya likizo yanasubiri?"). Two are requests to approve that contain the word "waiting", which the count words hold: a read the helper does not need, and harmless. One is a personal leave balance with "approved leave" in it: a known residual (section 5).
+
+The first build read a desk for any cue of who, which, where, whether or how many. Judged question by question, it added 232 differences over 115 questions, and about 20 of its 38 distinct additions were rules or situations ("can I make 2 advance requests in one month?", "what happens to requests still pending when finance finalises the month?"). A day word alone was tried next and went the same way (it woke "my advance got rejected, do I have to wait till next month"). The gate was narrowed to a figure only, and the comparison above is the narrowed gate.
+
+### 5. What was not done
+
+- A desk figure needs a count word. "advances approved this month" and "advance requests this month" get no desk figure, because a day word alone cannot tell a figure from a rule ("what happens when the month is finalised" has both). Whether a day word alone should give the figure is the owner's to say.
+- A person's own leave balance (the days left this year) is not built. "nimebakiza siku ngapi za likizo mwaka huu" gets no desk figure: a personal balance is not a desk total.
+- A personal question that has a count word and "approved" in it reads the leave desk (the leave balance after approved leave, in the comparison): the gate reads a state word, not a meaning.
+- Nothing was run against the real provider (this chat holds no key). The first real chats on the Hope Ai tab are the test; the grey note under an answer names the cards and the desk it used.
+- The Swahili of the desk lines is mine; the owner's words win.
+- Not read by a second reader (CHAT.md section 7).
+
+### 6. Checks
+
+- `test/claudian-desks.test.mjs`: 14 tests. The desks are the person's own; two people with the same teams are read on their own desk, not on one team's reading; a figure reads the desk, and a how-to, a rule, a situation or last week's figure reads nothing; the lines count, and say money from three; a single request is never given a figure; the lean answer names nobody; a finalised or reopened month is said without the name of whoever did it; the helper writes nothing; a book that is not set up is said in the helper's own words, with no file name; the reading is kept per person; the desk reads the request rows and not the registry; a person with neither desk is given none, at the door too; no stored question without a desk word gains a desk.
+- Two older pins are brought up to the change, each named in its test: the admin's kinds of figure go from 4 to 6 (`test/claudian-data.test.mjs`); the advance report's account pin accepts the lean form and still requires the screen to read the registry through the one helper (`test/advance-report-account.test.mjs`).
+- `npm test`: 3197 of 3197 pass.
+- Deliberate breaks on a frozen copy of the working tree (the desk gate, the count word, the state words, the phrases, the day and last-week guards, the per-person key, each desk's permission, the lean answer's rows, the helper's writes, the registry read, the money and zone thresholds, the not-set-up words and the Swahili count word): 21 of 21 caught. The first run caught 13 of 22: the misses were gaps in the desk tests (a rule with a question word, a state word with no count word, a phrase with no state word, the Swahili leave word, the days of one or two requests, the approver's queue write, and two people with the same teams), now asserted; and one of the 22 was an equivalent mutant of my own added count words, which were removed (the stem "ngapi" already finds "mingapi" and "mangapi"). The full re-run caught 17 of 17 on the final tree, and the four breaks it could not apply (their text named the gate before it was simplified) were re-run on the same tree: 4 of 4.
+
+### 7. Mistakes of mine
+
+- The first gate was any cue of who, which, where, whether or how many, so a rule about the allowance and every how-to about an advance got a desk's counts. The stored-question comparison found it (232 differences over 115 questions), not a test.
+- The first money line printed "TZS TZS" (the zone sentence added a shilling word that the formatter already adds), and an expectation of mine was wrong: four waiting requests are said, as four or more.
+- A source pin matched the exact text of a line this change had to change (`const reg = await advRegistryOf_(db, ids);`). It now accepts the lean form, and still pins the one helper the screen reads through.
+- I added "mangapi" and "mingapi" as count words for the desks. The count word "ngapi" is a stem that already finds both (a key of five letters matches inside a word), so my additions were dead code; the break run showed it (an equivalent mutant), and they were removed.
+- The first draft of the same-teams test used two people whose teams differ, so it could not see the team-keyed reading it claimed to guard; the break run showed it, and the test now uses two people with the same teams and different desks.
+
+### 8. Where it stands
+
+A031 stays PARTLY. Built: this week and today, the month, a phone officer's own calls, each team's sales, arrears and abnormal payments (Part 202), and now the advance desk and the leave desk, for their holders. Not started, in the owner's order: PMO deductions, commission, a phone leader's dashboard, a Legal-tab-only person's figures, and the weekly report screen's own columns (Count 1 to 6, the debt columns).

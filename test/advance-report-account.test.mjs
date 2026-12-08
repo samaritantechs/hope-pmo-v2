@@ -108,7 +108,8 @@ test('hasAccount is the owner\'s own definition of "an account number" (RUN-ME-0
 test('the report reads its accounts through the two helpers and nothing else decides the column', () => {
   const src = rd('api/_lib/portal-core.js');
   assert.match(src, /const advAccountOf_ = \(r, s\) => \(hasAccount\(r\.account\) \? r\.account : hasAccount\(s\.account\) \? s\.account : \(r\.account \|\| s\.account \|\| null\)\);/);
-  assert.match(src, /const reg = await advRegistryOf_\(db, ids\);/);
+  // the screen reads the registry for its accounts; the helper's lean answer (advReport with lean: true) reads no registry and gives no account (handbook Part 203)
+  assert.match(src, /const reg = (?:lean \? \[\] : )?await advRegistryOf_\(db, ids\);/);
   assert.match(src, /account: advAccountOf_\(r, s\), phone: s\.phone \|\| null/);
   assert.match(src, /const ADV_REG_CHUNK = 400;/);
   assert.doesNotMatch(src, /ids\.length <= 400/, 'the cliff at 400 staff is gone');
