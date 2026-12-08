@@ -343,7 +343,7 @@ test('THE KINDS OF FIGURES A PERSON MAY BE GIVEN FOLLOW THEIR SCREENS AND THEIR 
   assert.deepEqual(D.figuresFor(portal(['calls'])), ['calls by team (today and this week)']);
   assert.deepEqual(D.figuresFor(portal(['dashboard'])), ['last full week\'s sales, collection and recovery by team', 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand (each team\'s sales this week, arrears and abnormal payments too)', 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)']);
   assert.deepEqual(D.figuresFor(portal(['weekly'])), ['last full week\'s sales, collection and recovery by team', 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)'], 'the weekly report holds last week and the month, not the dashboard\'s week');
-  assert.equal(D.figuresFor(ADMIN).length, 4, 'calls, last week, this week and this month');
+  assert.equal(D.figuresFor(ADMIN).length, 6, 'calls, last week, this week, this month, the advance desk and the leave desk');
   assert.deepEqual(D.figuresFor(PHONE_ASHA()), ['their own calls (today and this week)'], 'an officer: their own calls');
   assert.equal(D.figuresFor(PHONE_ASHA({ leader: true })).length, 3, 'a leader: the teams\' calls, last week by team and their own calls');
   assert.deepEqual(D.figuresFor(null), []);

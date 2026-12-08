@@ -2687,9 +2687,30 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   return { id: (ins && ins[0] && ins[0].id) || null, staffId: s.id, staffName: s.name, amount, zone: row.zone, month,
     routed, route: { kind: route.kind, label: advRouteLabel_(route, row.zone) }, routingNote: routed ? null : ADV_ROUTE_NOTE };
 }
+/* THE LEAN ANSWER (handbook Part 203): the helper's figures are COUNTS and TOTALS, never a person. Asked with { lean: true } -- by the helper alone; no screen asks --
+   the desk's and the report's answers drop every field that names a person or a request (staff, bank, account, phone, comment, the approver's and the finalizer's
+   names, the reason, the cover, the requester's access code, the request id, the registry's rows), and keep for each row only its state, amount, zone, month, the
+   month it was decided in and whether the asker decided it. The month's state drops the names of whoever finalized or reopened it. A lean reader does NOT write the
+   expiry either (advExpireOld_ / leaveExpireOld_): an expired request is read as expired in memory (advExpireView_ / leaveExpireView_), so the figure is the same and
+   nothing is written on a question's behalf. The default answer (no lean) is what the screens get, unchanged. */
+const advLeanRow_ = (r, user) => ({ approval: r.approval, amount: num(r.amount), zone: r.zone || null, month: advMonthEat_(r.submitted_at),
+  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name) });
+const advLeanMonth_ = ms => ({ month: ms.month, finalized: !!ms.finalized, closed: !!ms.closed, reopenUntil: ms.reopenUntil || null });
+const advLeanDesk_ = desk => ({ admin: !!(desk && desk.admin), finance: !!(desk && desk.finance) });
+function advLeanReport_(o, user) {
+  return { on: o.on, note: null, rows: o.rows.map(r => advLeanRow_(r, user)), count: o.count, approval: o.approval, amount: o.amount, approved: o.approved,
+    approvedAmount: o.approvedAmount, month: o.month, monthState: advLeanMonth_(o.monthState), canFinalize: !!o.canFinalize, openDecided: o.openDecided,
+    expired: o.expired, desk: advLeanDesk_(o.desk), routingOn: !!o.routingOn, lean: true };
+}
+function advLeanQueue_(o, user) {
+  const rows = list => (list || []).map(r => advLeanRow_(r, user));
+  return { on: o.on, note: null, pending: rows(o.pending), recent: rows(o.recent), closed: rows(o.closed), count: o.count, closedCount: o.closedCount,
+    expiredCount: o.expiredCount, month: o.month, monthState: advLeanMonth_(o.monthState), amount: o.amount, desk: advLeanDesk_(o.desk),
+    routingOn: !!o.routingOn, lean: true };
+}
 /** The GMO's desk: what is pending in their zone(s), oldest first, and what was decided in the
     last fourteen days so a decision can be checked without opening the report. */
-async function advQueue(db, user, { zone } = {}, nowMs = Date.now()) {
+async function advQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now()) {
   const [teamRows, routing, monthsRaw] = await Promise.all([readTeamsAll(db, nowMs), advRouting_(db), settingGet(db, ADV_MONTHS_KEY)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   /* NEWEST FIRST, AND THIS MONTH BY DEFAULT -- "always autosort latest/newest to oldest so
@@ -2723,7 +2744,7 @@ async function advQueue(db, user, { zone } = {}, nowMs = Date.now()) {
   // An earlier month's undecided request reads Expired; the first desk to meet one still Pending in the database writes it for
   // the whole book (advExpireOld_), whoever's zone it sits in -- the rule is the calendar's, not a desk's decision.
   const view = advExpireView_(advMerge_(pending0, pendS, pendR), month);
-  if (view.stale) await advExpireOld_(db, month);
+  if (view.stale && !lean) await advExpireOld_(db, month);
   const pendingAll = view.rows.filter(sees)
     .sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at))).map(withRoute);
   // Only THIS MONTH's pending is the desk's work. The rest is read-only (below): EXPIRED when its month is over, and still
@@ -2739,12 +2760,13 @@ async function advQueue(db, user, { zone } = {}, nowMs = Date.now()) {
     .filter(x => x.rt.kind === 'none' || (x.rt.kind === 'role' && !holds(x.rt.to, x.r.zone)))
     .map(x => ({ staff_name: x.r.staff_name, req_role: x.r.req_role || x.r.staff_role, zone: x.r.zone,
       why: x.rt.kind === 'none' ? 'no approver set' : 'no ' + x.rt.to + ' holds zone ' + (K(x.r.zone) || '?') })) : [];
-  return { on, note: on ? null : ADV_NOTE, pending, recent, closed, count: pending.length, closedCount: closed.length,
+  const out = { on, note: on ? null : ADV_NOTE, pending, recent, closed, count: pending.length, closedCount: closed.length,
     expiredCount: closed.filter(r => r.approval === ADV_EXPIRED).length, month, monthState: ms,
     amount: pending.reduce((s2, r) => s2 + num(r.amount), 0),
     zones: zones === null ? [...new Set((pending0 || []).concat(recent0 || []).map(r => K(r.zone)).filter(Boolean))].sort() : zones,
     noZoneTeams, approvals: ADV_APPROVALS.slice(1),
     desk, unrouted, routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
+  return lean ? advLeanQueue_(out, user) : out;
 }
 /* =======================================================================================
    MANY TICKS, FEW TRIPS -- the bulk save of the advance desk and of the leave desk.
@@ -2893,7 +2915,7 @@ const advAccountOf_ = (r, s) => (hasAccount(r.account) ? r.account : hasAccount(
     approving those people": a desk's report is what that desk decides on (advSees_, the one
     routing rule, read the way the queue reads it) and what it decided -- not the zone. An
     admin's report is the whole book, which is what payroll pays off. */
-async function advReport(db, user, { from, to, approval, zone } = {}, nowMs = Date.now()) {
+async function advReport(db, user, { from, to, approval, zone, lean = false } = {}, nowMs = Date.now()) {
   const today = todayKey(nowMs);
   const fromKey = advDate_(from) || today.slice(0, 8) + '01';
   const toKey = advDate_(to) || today;
@@ -2925,11 +2947,11 @@ async function advReport(db, user, { from, to, approval, zone } = {}, nowMs = Da
     && (!zone || K(r.zone) === K(zone));
   const monthNow = today.slice(0, 7);
   const view = advExpireView_(advMerge_(rows0, rowsS, rowsR), monthNow);
-  if (view.stale) await advExpireOld_(db, monthNow);
+  if (view.stale && !lean) await advExpireOld_(db, monthNow);
   let rows = view.rows.filter(r => sees(r) && (want === 'ALL' || K(r.approval) === K(want)))
     .sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
   const ids = [...new Set(rows.map(r => r.staff_id).filter(Boolean))];
-  const reg = await advRegistryOf_(db, ids);
+  const reg = lean ? [] : await advRegistryOf_(db, ids);
   const regBy = new Map(reg.map(r => [K(r.id), r]));
   const ms = advMonthState_(monthsRaw, monthNow, nowMs);
   rows = rows.map(r => { const s = regBy.get(K(r.staff_id)) || {}; return { ...r, bank: s.bank || null, account: advAccountOf_(r, s), phone: s.phone || null, finalState: advFinalState_(r, ms) }; });
@@ -2942,7 +2964,7 @@ async function advReport(db, user, { from, to, approval, zone } = {}, nowMs = Da
     byZone.set(z, s);
   }
   const summary = [...byZone.values()].sort((a, b) => a.zone.localeCompare(b.zone));
-  return { rows, count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : ADV_NOTE,
+  const out = { rows, count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : ADV_NOTE,
     amount: rows.reduce((s2, r) => s2 + num(r.amount), 0),
     approved: rows.filter(r => K(r.approval) === 'APPROVED').length,
     approvedAmount: rows.filter(r => K(r.approval) === 'APPROVED').reduce((s2, r) => s2 + num(r.amount), 0),
@@ -2952,6 +2974,7 @@ async function advReport(db, user, { from, to, approval, zone } = {}, nowMs = Da
     expired: rows.filter(r => r.approval === ADV_EXPIRED).length,
     summary, zones: advZoneList_(teamRows, rows0, zones), noZoneTeams, approvals: ['ALL'].concat(ADV_APPROVALS, ADV_EXPIRED),
     desk, routingOn: routing ? routing.on : true, routingNote: routing && !routing.on ? ADV_ROUTE_NOTE : null };
+  return lean ? advLeanReport_(out, user) : out;
 }
 /** THE FINAL DECISION -- the finance manager's, from the report: "[finalized button at report for finance manager to finalize]".
     Finalizes THIS month: nothing in it is decided and no new request is filed in it until a temporary reopen. Only the advfinal tab
@@ -3208,9 +3231,18 @@ async function leaveRequest(db, user, p, nowMs = Date.now()) {
   return { id: (ins && ins[0] && ins[0].id) || null, staffId: s.id, staffName: s.name, days, startDate: start, endDate: end, zone: row.zone,
     route: { kind: route.kind, label: advRouteLabel_(route, row.zone) } };
 }
+/* THE LEAN LEAVE ANSWER (handbook Part 203): the same rule as the advance desk's (above): counts, days and states; no name, reason, cover, note, code or request
+   id, and no start date of anyone; the expiry is read in memory and not written when asked lean. */
+const leaveLeanRow_ = (r, user) => ({ approval: r.approval, days: num(r.days), zone: r.zone || null,
+  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name) });
+function leaveLeanQueue_(o, user) {
+  const rows = list => (list || []).map(r => leaveLeanRow_(r, user));
+  return { on: o.on, note: null, pending: rows(o.pending), recent: rows(o.recent), expired: rows(o.expired), count: o.count, expiredCount: o.expiredCount,
+    days: o.days, desk: advLeanDesk_(o.desk), routingOn: !!o.routingOn, lean: true };
+}
 /** The desk: pending, newest-filed first, and recently decided -- the same two reads advQueue
     narrows to this desk (advDeskOf_) plus the zone read every role also reaches through. */
-async function leaveQueue(db, user, { zone } = {}, nowMs = Date.now()) {
+async function leaveQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now()) {
   const [teamRows, routing] = await Promise.all([readTeamsAll(db, nowMs), advRouting_(db)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   const today = todayKey(nowMs);
@@ -3230,7 +3262,7 @@ async function leaveQueue(db, user, { zone } = {}, nowMs = Date.now()) {
   const sees = r => advSees_(routing, user, zones, r) && (!zone || K(r.zone) === K(zone));
   const withRoute = r => { const rt = advRouteOf_(routing, r); return { ...r, route: advRouteLabel_(rt, r.zone), routeTo: rt.kind === 'role' ? rt.to : rt.kind === 'supervisor' ? rt.name : rt.kind === 'legacy' ? 'zone' : 'admin', routeKind: rt.kind }; };
   const view = leaveExpireView_(advMerge_(pending0, pendS, pendR), today);
-  if (view.stale) await leaveExpireOld_(db, today);
+  if (view.stale && !lean) await leaveExpireOld_(db, today);
   const pendingAll = view.rows.filter(sees).sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at))).map(withRoute);
   const pending = pendingAll.filter(r => K(r.approval) === 'PENDING');
   const expired = pendingAll.filter(r => K(r.approval) !== 'PENDING');
@@ -3242,10 +3274,11 @@ async function leaveQueue(db, user, { zone } = {}, nowMs = Date.now()) {
     .filter(x => x.rt.kind === 'none' || (x.rt.kind === 'role' && !holds(x.rt.to, x.r.zone)))
     .map(x => ({ staff_name: x.r.staff_name, req_role: x.r.req_role || x.r.staff_role, zone: x.r.zone,
       why: x.rt.kind === 'none' ? 'no approver set' : 'no ' + x.rt.to + ' holds zone ' + (K(x.r.zone) || '?') })) : [];
-  return { on, note: on ? null : LEAVE_NOTE, pending, recent, expired, count: pending.length, expiredCount: expired.length,
+  const out = { on, note: on ? null : LEAVE_NOTE, pending, recent, expired, count: pending.length, expiredCount: expired.length,
     days: pending.reduce((s2, r) => s2 + num(r.days), 0),
     zones: zones === null ? [...new Set((pending0 || []).concat(recent0 || []).map(r => K(r.zone)).filter(Boolean))].sort() : zones,
     noZoneTeams, approvals: LEAVE_APPROVALS.slice(1), desk, unrouted, routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
+  return lean ? leaveLeanQueue_(out, user) : out;
 }
 /** Bulk decide, the same shape as advDecide: a stray tick outside this desk is skipped, not
     fatal to the rest of the batch. A request already Expired (its own start date has come and

@@ -78,6 +78,19 @@ const TOPIC = {
   mine: ['simu', 'piga', 'pigia', 'pigi', 'pigo', 'pigiwa', 'call', 'calls', 'called', 'calling', 'dial', 'dials', 'portfolio', 'mazungumzo', 'maongezi', 'talk', 'reach', 'nimefikia', 'my_target', 'my_targets', 'target_yangu', 'target_zangu', 'targets_zangu', 'lengo_langu', 'malengo_yangu', 'malengo_zangu'],
 };
 TOPIC.month = TOPIC.week;                                  // the same figures, for the month
+// the advance desk and the leave desk, this month (handbook Part 203): a word of the desk's own. 'advance' is a stem (it finds advances and advanced).
+TOPIC.advance = ['advance'];
+TOPIC.leave = ['leave', 'likizo', 'holiday', 'holidays'];
+/** The desks are read for a FIGURE of the desk (handbook Part 203, addendum 1): a count or a money word with one of the desk's own states, or the desk's own phrase
+    ("advance requests", "leave requests"). A how-to or a rule about advances or leave reads nothing of the desks: "can I request an advance twice a month?", "where do I request
+    leave?", "who approves my advance?". The first build read a desk for any cue of who, which, where or whether: the admin was handed the desk's counts beside 115 rule
+    questions. The states are both languages and stems ("idhinish" is in "nimeidhinisha", "zilizoidhinishwa"; "subiri" in "zinasubiri"). "approve" alone is NOT a state
+    ("can I approve many advances at once" is a how-to); "approved" is. */
+const DESK_STATE = ['waiting', 'pending', 'approved', 'disapproved', 'rejected', 'decided', 'expired', 'filed', 'submitted', 'idhinish', 'kataliw', 'subiri', 'zimeombwa', 'zilizoombwa', 'imeisha', 'zilizoisha'];
+const DESK_PHRASE = {
+  advance: ['advance_requests', 'advance_request', 'maombi_ya_advance', 'ombi_la_advance'],
+  leave: ['leave_requests', 'leave_request', 'holiday_requests', 'maombi_ya_likizo', 'ombi_la_likizo'],
+};
 /** Words that say the question is about THE MONTH, and words that say it is about the week or a day: a question about the month alone reads the month and not the week or last week's record. */
 const MONTHISH = ['month', 'monthly', 'mwezi', 'mwezini', 'mtd'];
 const WEEKISH = ['week', 'weekly', 'wiki', 'today', 'leo', 'yesterday', 'jana'];
@@ -145,17 +158,23 @@ const mayHave = {
   month: s => s.source !== 'call' && tabsOk(s, MONTH_TABS),
   // a phone person's OWN calls: nobody else's, whatever their role (a leader's team figures are the calls view)
   mine: s => s.source === 'call',
+  // the advance desk (its report for a holder of the advance report, its queue for an approver: the door's own gates decide), the leave desk (its queue for a leave approver)
+  advance: s => s.source !== 'call' && tabsOk(s, ['advrep', 'advappr']),
+  leave: s => s.source !== 'call' && tabsOk(s, ['leaveappr']),
 };
 /** What each view is called to the model's CONTEXT ("FIGURES YOU MAY GIVE THIS PERSON") and in the chat's note. */
-const LABEL = { calls: 'calls by team', standing: 'last week by team', week: 'this week by team', month: 'this month by week', mine: 'own calls' };
+const LABEL = { calls: 'calls by team', standing: 'last week by team', week: 'this week by team', month: 'this month by week', mine: 'own calls',
+  advance: 'advance requests this month', leave: 'leave requests on the leave desk' };
 const GIVES = {
   calls: 'calls by team (today and this week)',
   standing: 'last full week\'s sales, collection and recovery by team',
   week: 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand (each team\'s sales this week, arrears and abnormal payments too)',
   month: 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)',
   mine: 'their own calls (today and this week)',
+  advance: 'the advance requests of this month on the desk the person holds: how many are waiting, approved, disapproved and expired, the money in them when three or more, and by zone; never a name, never one request',
+  leave: 'the leave requests on the leave desk the person holds: how many are waiting and how many days, how many were decided this month, how many expired without a decision; never a name, never one person\'s days',
 };
-const ORDER = ['calls', 'standing', 'week', 'month', 'mine'];
+const ORDER = ['calls', 'standing', 'week', 'month', 'mine', 'advance', 'leave'];
 /** The kinds of figures this person may be given, in words for the model: what their screens and their phone allow, nothing more. */
 export function figuresFor(subject) {
   if (!subject) return [];
@@ -167,7 +186,10 @@ const INTENT = {
   standing: c => c.asks || c.when || c.qty,
   week: c => c.asks || c.when || c.qty,
   month: c => c.asks || c.when || c.qty,
-  mine: c => !c.teamish && (c.qty || c.personal),            // "which of my teams calls least" is about teams
+  mine: c => !c.teamish && (c.qty || c.personal),
+  // a figure of the desk: a count or money word with the desk's state or phrase ("how many advances are waiting", "ni maombi mangapi ya likizo yanasubiri"); a desk word with a day and no count word reads nothing
+  advance: c => c.qty && c.deskAdvance,
+  leave: c => c.qty && c.deskLeave,
 };
 
 /** The views this question needs and this person may have, in a fixed order. Nothing unless a topic word of the view AND a word that asks for figures are there ("How do I make a call?" reads nothing).
@@ -176,7 +198,8 @@ export function viewsFor(subject, question) {
   const tokens = wordsOf(question);
   if (!tokens.length || !subject) return [];
   const others = withoutQtyGani(tokens);
-  const c = { asks: hit(others, CUES), when: hit(tokens, WHEN), qty: hit(tokens, QTY), personal: hit(tokens, PERSONAL), teamish: hit(others, TEAMISH) };
+  const c = { asks: hit(others, CUES), when: hit(tokens, WHEN), qty: hit(tokens, QTY), personal: hit(tokens, PERSONAL), teamish: hit(others, TEAMISH),
+    deskAdvance: hit(tokens, DESK_STATE) || hit(tokens, DESK_PHRASE.advance), deskLeave: hit(tokens, DESK_STATE) || hit(tokens, DESK_PHRASE.leave) };
   const period = periodOf(question);
   if (period === 'far') return [];
   const rule = hit(tokens, RULEISH) && !hit(tokens, DAYWORDS) && !c.personal;
@@ -185,7 +208,8 @@ export function viewsFor(subject, question) {
     && (id === 'mine' || !rule)
     && (id !== 'month' || monthish)
     && (!monthOnly || (id !== 'week' && id !== 'standing'))
-    && (id !== 'standing' || period !== 'now') && (id !== 'week' || period !== 'last'));
+    && (id !== 'standing' || period !== 'now') && (id !== 'week' || period !== 'last')
+    && ((id !== 'advance' && id !== 'leave') || period !== 'last'));
 }
 
 /* ---------- reading ---------- */
@@ -528,9 +552,98 @@ export function mineLines(rep, name, today, mon) {
   return L;
 }
 
-const READ = { calls: readCalls, standing: readStanding, week: readWeek, month: readMonth, mine: readMine };
+/* ---------- THE DESKS, THIS MONTH (handbook Part 203): the advance desk and the leave desk ---------- */
+/** A figure of money or of days is given only when this many requests stand behind it: one person's request is one person's figure, the owner's privacy rule, and two are nearly one.
+    Counts are given as they are. */
+const DESK_MIN = 3;
+const reqWord = n => n + ' request' + (n === 1 ? '' : 's');
+const dayWord = n => n + ' day' + (n === 1 ? '' : 's');
+/** The zones of a list of requests: the zones with DESK_MIN requests or more, most first; the smaller zones are NOT named, their requests are a count in all with no figure. */
+function deskZones_(rows, o) {
+  if (!rows.length) return 'BY ZONE: ' + o.none + '.';
+  const Z = new Map();
+  for (const r of rows) { const z = K(r.zone) || '(no zone)'; if (!Z.has(z)) Z.set(z, []); Z.get(z).push(r); }
+  const big = [...Z.entries()].filter(([, rs]) => rs.length >= DESK_MIN).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
+  const small = [...Z.values()].filter(rs => rs.length < DESK_MIN).reduce((n, rs) => n + rs.length, 0);
+  const SHOW = 12;
+  let out = 'BY ZONE, ' + o.word + ', most first: ' + (big.length ? big.slice(0, SHOW).map(([z, rs]) => clean(z) + ' ' + reqWord(rs.length) + o.part(rs)).join('; ') : 'no zone has ' + DESK_MIN + ' requests or more');
+  if (big.length > SHOW) out += '; and ' + (big.length - SHOW) + ' more zone' + (big.length - SHOW === 1 ? '' : 's');
+  if (small) out += '; zones with fewer than ' + DESK_MIN + ' requests: ' + reqWord(small) + ' in all, no figures given';
+  return out + '.';
+}
+/** THE ADVANCE DESK, THIS MONTH: from the advance report (a holder of the advance report: the whole book for finance and an admin, the desk's own rows for an approver) or from the
+    advance desk's queue (an approver without the report), both asked lean (portal-core.js). Pure: `a` is the answer. No name, bank, phone, comment, code or one request is in a line. */
+export function advanceLines(a) {
+  if (!a || a.on === false) return ['ADVANCE REQUESTS: the advance table is not set up in this book yet, so there are no figures to give; say you cannot see them yet.'];
+  const month = String(a.month || '');
+  const items = Array.isArray(a.rows) ? a.rows : [...(a.pending || []), ...(a.recent || []), ...(a.closed || [])];
+  const filed = items.filter(r => r.month === month);
+  const waiting = filed.filter(r => K(r.approval) === 'PENDING'), approved = filed.filter(r => K(r.approval) === 'APPROVED'), disapproved = filed.filter(r => K(r.approval) === 'DISAPPROVED');
+  const expired = items.filter(r => K(r.approval) === 'EXPIRED');
+  const mineThisMonth = items.filter(r => r.mine && r.decidedMonth === month);
+  const total = rs => rs.reduce((s, r) => s + (num(r.amount) || 0), 0);
+  const ms = a.monthState || {};
+  const state = !ms.finalized ? 'open: new requests and decisions are open'
+    : ms.closed ? 'finalized by finance: new requests and decisions are closed until it is reopened'
+    : 'reopened by finance for now: decisions and new requests are open again';
+  const L = [];
+  L.push('ADVANCE REQUESTS, this month (' + clean(month) + '; the month is ' + state + '): filed ' + filed.length + '; waiting for a decision ' + waiting.length
+    + '; approved ' + approved.length + '; disapproved ' + disapproved.length + '; expired without a decision ' + expired.length + ' (any month).');
+  const money = [];
+  if (filed.length >= DESK_MIN) money.push(tzs(total(filed)) + ' filed');
+  if (approved.length >= DESK_MIN) money.push(tzs(total(approved)) + ' approved');
+  if (waiting.length >= DESK_MIN) money.push(tzs(total(waiting)) + ' waiting');
+  if (money.length) L.push('Money: ' + money.join('; ') + '.');
+  L.push(mineThisMonth.length ? 'You decided ' + reqWord(mineThisMonth.length) + ' this month.' : 'You decided none this month.');
+  L.push(deskZones_(filed, { word: 'filed this month', none: 'no request was filed this month', part: rs => ' (approved ' + rs.filter(r => K(r.approval) === 'APPROVED').length
+    + (rs.length >= DESK_MIN ? ', ' + tzs(total(rs)) : '') + ')' }));
+  return L;
+}
+/** THE LEAVE DESK: waiting now, decided this month and expired without a decision, from the leave queue asked lean (portal-core.js). Pure: `l` is the answer; `o.month` is this month. */
+export function leaveLines(l, o = {}) {
+  if (!l || l.on === false) return ['LEAVE REQUESTS: the leave table is not set up in this book yet, so there are no figures to give; say you cannot see them yet.'];
+  const month = String(o.month || '');
+  const pending = l.pending || [], recent = l.recent || [], expired = l.expired || [];
+  const approved = recent.filter(r => K(r.approval) === 'APPROVED' && r.decidedMonth === month), disapproved = recent.filter(r => K(r.approval) === 'DISAPPROVED' && r.decidedMonth === month);
+  const days = rs => rs.reduce((s, r) => s + (num(r.days) || 0), 0);
+  const mineThisMonth = recent.filter(r => r.mine && r.decidedMonth === month);
+  const L = [];
+  L.push('LEAVE REQUESTS on the leave desk (waiting now; decided in ' + clean(month) + '): waiting for a decision ' + pending.length + '; approved ' + approved.length
+    + '; disapproved ' + disapproved.length + '; expired without a decision (their start date has passed) ' + expired.length + '.');
+  const days_ = [];
+  if (pending.length >= DESK_MIN) days_.push(dayWord(days(pending)) + ' waiting');
+  if (approved.length >= DESK_MIN) days_.push(dayWord(days(approved)) + ' approved this month');
+  if (days_.length) L.push('Days: ' + days_.join('; ') + '.');
+  L.push(mineThisMonth.length ? 'You decided ' + reqWord(mineThisMonth.length) + ' this month.' : 'You decided none this month.');
+  L.push(deskZones_(pending, { word: 'waiting', none: 'no request is waiting on the leave desk', part: rs => ' (' + dayWord(days(rs)) + ')' }));
+  return L;
+}
+/** The first day of last month, less one: the window the advance report reads (UTC days; the months are East Africa's, and the report classes each request by its own East Africa month). */
+const windowFrom_ = nowMs => { const first = todayKey(nowMs).slice(0, 7) + '-01'; const prevLast = addDaysKey(first, -1); return addDaysKey(prevLast.slice(0, 7) + '-01', -1); };
+/** THE ADVANCE DESK, asked of the portal's own door as the person: the report (a holder of the advance report, or an admin or a view-only code, which read the whole book as the
+    screen does) or the advance desk's queue (an approver without the report). The door's gates and scope decide; the answer is asked LEAN, so no person's name comes back. */
+async function readAdvance(db, teams, nowMs, fmt, subject) {
+  const user = userOf(subject);
+  if (!user) throw new Error('no portal person to ask the advance desk as');
+  const release = await portalSlot();
+  try {
+    const report = !!subject.allTabs || (user.tabs || []).includes('advrep');
+    return advanceLines(report
+      ? await portalApi(db, user, 'advReport', { from: windowFrom_(nowMs), to: todayKey(nowMs), approval: 'ALL', lean: true }, nowMs)
+      : await portalApi(db, user, 'advQueue', { lean: true }, nowMs));
+  } finally { release(); }
+}
+/** THE LEAVE DESK, asked of the portal's own door as the person and LEAN, as the advance desk is. */
+async function readLeave(db, teams, nowMs, fmt, subject) {
+  const user = userOf(subject);
+  if (!user) throw new Error('no portal person to ask the leave desk as');
+  const release = await portalSlot();
+  try { return leaveLines(await portalApi(db, user, 'leaveQueue', { lean: true }, nowMs), { month: todayKey(nowMs).slice(0, 7) }); } finally { release(); }
+}
+
+const READ = { calls: readCalls, standing: readStanding, week: readWeek, month: readMonth, mine: readMine, advance: readAdvance, leave: readLeave };
 /** How long a reading is kept: the calls and last week's results five minutes; the dashboard two (the door keeps its own answer a minute); a person's own calls one, because they are asking how they are doing NOW. */
-const TTL = { calls: DATA_TTL_MS, standing: DATA_TTL_MS, week: 2 * 60 * 1000, month: 2 * 60 * 1000, mine: 60 * 1000 };
+const TTL = { calls: DATA_TTL_MS, standing: DATA_TTL_MS, week: 2 * 60 * 1000, month: 2 * 60 * 1000, mine: 60 * 1000, advance: 30 * 1000, leave: 30 * 1000 };
 
 /* ---------- the answer kept for five minutes, and the one in flight shared ---------- */
 const kept = new Map();
@@ -541,9 +654,11 @@ const ownKey = subject => { const cu = subject && subject.cu; return cu && cu.us
 /** One view for one set of teams: from the kept reading, or one being made, or a new one. `clock` only measures (how many seconds the reading took); it decides nothing. */
 async function readOne(db, subject, id, nowMs, fmt, clock) {
   // a phone person's own calls need no teams (and are nobody else's: their reading is keyed by the person, never shared with a teammate)
-  const teams = id === 'mine' ? null : await teamsOf(db, subject, nowMs);
+  // the desks are read per PERSON, not per team: the door answers as the person (their roles, their codes' tabs and their desk), so two people with the same teams are not one reading
+  const perPerson = id === 'mine' || id === 'advance' || id === 'leave';
+  const teams = perPerson ? null : await teamsOf(db, subject, nowMs);
   if (Array.isArray(teams) && !teams.length) return { lines: ['No teams are in this person\'s scope, so there is nothing to report.'], teams, ms: 0 };
-  const key = id + '|' + todayKey(nowMs) + '|' + (id === 'mine' ? ownKey(subject) : scopeKey(teams)) + '|' + (id === 'standing' ? fmt.std.sales + '/' + fmt.std.col + '/' + fmt.std.rec : '');
+  const key = id + '|' + todayKey(nowMs) + '|' + (perPerson ? ownKey(subject) : scopeKey(teams)) + '|' + (id === 'standing' ? fmt.std.sales + '/' + fmt.std.col + '/' + fmt.std.rec : '');
   const c = kept.get(key);
   // A finished reading is kept for the view's own time (TTL); one still being made is shared (twelve people asking in the same minute are one read), unless it has outlived the host's own sixty seconds: that one is dead.
   if (c && nowMs - c.at < (c.done ? c.ttl : DATA_STUCK_MS)) return c.done ? c.p.then(v => ({ ...v, kept: true })) : c.p;
