@@ -65,9 +65,9 @@ test('072 is the report\'s own rule for a blank: the request\'s copy is not an a
   assert.match(squash(CA), /left join public\.staff_registry r on upper\(btrim\(r\.id\)\) = upper\(btrim\(q\.staff_id\)\)/);
 });
 
-test('072 reads the report\'s window and states: the days a request was SUBMITTED, as UTC days to the last millisecond, Approved by default, ALL or one state compared trimmed and upper-cased', () => {
-  assert.match(squash(PORTAL), /const winQ = \(\) => \{ const q = db\.from\('advance_requests'\)\.select\('\*'\)\.gte\('submitted_at', fromKey\)\.lte\('submitted_at', toKey \+ 'T23:59:59\.999Z'\)/, 'the report\'s window is in the code 072 imitates');
-  assert.match(squash(CA), /\(current_setting\('hope\.from_day'\) \|\| 'T00:00:00Z'\)::timestamptz as t1, \(current_setting\('hope\.to_day'\) \|\| 'T23:59:59\.999Z'\)::timestamptz as t2/);
+test('072 reads the report\'s window and states: the days a request was SUBMITTED, as EAST AFRICA days to the last millisecond (handbook Part 205), Approved by default, ALL or one state compared trimmed and upper-cased', () => {
+  assert.match(squash(PORTAL), /const winQ = \(\) => \{ const q = db\.from\('advance_requests'\)\.select\('\*'\)\.gte\('submitted_at', eatDayStart_\(fromKey\)\)\.lte\('submitted_at', eatDayEnd_\(toKey\)\)/, 'the report\'s window is in the code 072 imitates');
+  assert.match(squash(CA), /\(current_setting\('hope\.from_day'\) \|\| 'T00:00:00\+03:00'\)::timestamptz as t1, \(current_setting\('hope\.to_day'\) \|\| 'T23:59:59\.999\+03:00'\)::timestamptz as t2/);
   assert.match(squash(CA), /where a\.submitted_at >= cfg\.t1 and a\.submitted_at <= cfg\.t2 and \(cfg\.ap = 'ALL' or upper\(btrim\(a\.approval\)\) = cfg\.ap\)/);
   assert.match(A, /^set local hope\.from_day = '2026-11-01';\s+-- CHANGE/m);
   assert.match(A, /^set local hope\.to_day = '2026-11-30';\s+-- CHANGE/m);

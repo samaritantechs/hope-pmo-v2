@@ -2097,12 +2097,24 @@ function advZones_(user, teamRows) {
   return { zones, noZoneTeams: mine.filter(t => !K(t.zone)).map(t => t.team).sort() };
 }
 const advZoneOk_ = (zones, zone) => zones === null || zones.some(z => z === K(zone));
+/* A DECISION IS STORED UNDER THE APPROVER'S TYPED NAME (decideWrite_), and two access codes can carry one name, so a name alone is not a person's decisions: it is this viewer's
+   only inside her zones (handbook Part 205; found by the review of #892: an approver named GMO D saw another zone's requests, names and amounts). */
+const mineDecided_ = (user, zones, r) => K(r.decided_by) === K(user.name) && advZoneOk_(zones, r.zone);
 const onZones_ = (q, zones) => (zones === null ? q : q.in('zone', zones));
 /** The zone read of the advance desk and report, once routing is on: it brings only the older
     requests that name no requester (they are routed by the role text on the row); every other
     request reaches a desk by code or by role, in their own reads. An admin reads the lot, and a
     database without RUN-ME-045 has no req_role to ask about. */
 const onZoneLegacy_ = (q, zones, routing, admin) => { const z = onZones_(q, zones); return routing && routing.on && !admin ? z.is('req_role', null) : z; };
+/* THE ZONE OF A ROLE-ROUTED READ (handbook Part 205). advSees_ admits a request routed by ROLE when it has no zone or one of the viewer's zones, so the database keeps
+   only those rows. It is a SUPERSET, so no row the in-memory test would admit is dropped: a case-insensitive 'contains' match (a zone imported in another case still matches),
+   and advSees_ still decides every row. Not for an admin (advSees_ admits every row of hers), and not for a viewer who supervises a department role: a department's rows are
+   admitted by the supervisor route whatever their zone, so that read keeps its old form. Cost: no read is added; the rows of other zones are not sent.
+   A BLANK ZONE is NULL on every writer (the request rows; the advance importer through textOrNull), so the 'zone.is.null' term covers every blank row; a writer that stored an
+   empty string would have to be added here, because advSees_ admits '' as a blank. */
+const roleZonesOk_ = zones => Array.isArray(zones) && zones.every(z => z && !/[,().%_"\\]/.test(z));
+const onRoleZones_ = (q, zones, deptRoles) => { if (zones === null || (deptRoles && deptRoles.length) || !roleZonesOk_(zones)) return q;
+  return q.or(['zone.is.null', ...zones.map(z => 'zone.ilike.%' + z + '%')].join(',')); };
 /* A DEPARTMENT IS NOT A ZONE -- "Hadn't there been credits at my initial HR file?". The sheet
    zoned its HQ people by department ("HQ - CREDIT", "HQ - PMO", "HQ - CUSTOMER SERVICE",
    "MANAGEMENT"), and a code's zones are its teams', so no credit analyst was ever on a credit
@@ -2167,7 +2179,12 @@ const advFinalState_ = (r, ms) => (advMonthEat_(r && r.submitted_at) < ms.month 
    finalized or not, because Finance can still reopen the month; they expire when the month is over. */
 const ADV_EXPIRED = 'Expired';
 /** The first instant of a month in East Africa, as the UTC timestamp the database compares with. */
-const advMonthStartUtc_ = month => new Date(Date.parse(month + '-01T00:00:00+03:00')).toISOString();
+/* THE DAY BOUNDS OF THE DESKS (handbook Part 205). A day that is typed or chosen is an EAST AFRICA day, so it is compared as the instant it begins (or ends) in East Africa.
+   A bare date is read by PostgreSQL in the database's own time zone: the first three hours of a month were missing from the approver's queue, the leave queue and the
+   report's default range (found by the review of #892). Every desk bound goes through these three. */
+const eatDayStart_ = key => new Date(Date.parse(key + 'T00:00:00+03:00')).toISOString();
+const eatDayEnd_ = key => new Date(Date.parse(key + 'T23:59:59.999+03:00')).toISOString();
+const advMonthStartUtc_ = month => eatDayStart_(month + '-01');
 const advStale_ = (r, monthNow) => { const m = K(r && r.approval) === 'PENDING' ? advMonthEat_(r.submitted_at) : ''; return !!m && m < monthNow; };
 function advExpireView_(rows, monthNow) {
   let stale = 0;
@@ -2705,11 +2722,14 @@ async function advAmountsSave(db, user, p) {
    month it was decided in and whether the asker decided it. The month's state drops the names of whoever finalized or reopened it. A lean reader does NOT write the
    expiry either (advExpireOld_ / leaveExpireOld_): an expired request is read as expired in memory (advExpireView_ / leaveExpireView_), so the figure is the same and
    nothing is written on a question's behalf. The default answer (no lean) is what the screens get, unchanged. */
-/* THE PERSON OF A REQUEST, for a figure: a one-way key of the staff ID (else of the name), so two requests of one person are one person to the figures and no name leaves
-   the server. A request with neither has no person: the helper counts all of them as ONE unknown person (handbook Part 203, addendum 1). */
-const deskPersonKey_ = r => { const k = K(r.staff_id) || K(r.staff_name); return k ? createHash('sha256').update('desk|' + k).digest('hex').slice(0, 24) : null; };
+/* THE PEOPLE OF A REQUEST, for the helper's three-people rule: two one-way keys, the staff ID and the NAME spelt the same way (case, accents, punctuation and blanks aside), so no
+   name leaves the server. The helper joins two requests that share either key as one person (handbook Part 205; Part 105: a registry can hold one man under two IDs). */
+const deskWords_ = v => { const s = String(v == null ? '' : v).normalize('NFD').replace(/\p{M}+/gu, '').toUpperCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); return s || null; };
+const deskHash_ = s => createHash('sha256').update('desk|' + s).digest('hex').slice(0, 24);
+const deskIdKey_ = r => { const k = K(r.staff_id); return k ? deskHash_('id|' + k) : null; };
+const deskNameKey_ = r => { const k = deskWords_(r.staff_name); return k ? deskHash_('name|' + k) : null; };
 const advLeanRow_ = (r, user, ms) => ({ approval: r.approval, amount: num(r.amount), zone: r.zone || null, month: advMonthEat_(r.submitted_at),
-  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name), person: deskPersonKey_(r),
+  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name), pid: deskIdKey_(r), pname: deskNameKey_(r),
   // finalClosed: the request's month is closed by Finance, or is over: a pending request of it is not waiting for anybody's decision (the helper says it apart)
   finalClosed: !!(ms && advClosed_(r, ms)) });
 const advLeanMonth_ = ms => ({ month: ms.month, finalized: !!ms.finalized, closed: !!ms.closed, reopenUntil: ms.reopenUntil || null });
@@ -2735,7 +2755,7 @@ async function advQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now(
      on empty": pending from the latest down, and what was decided since the 1st of the month
      under it, rather than a fortnight that is empty most of the time. */
   const month = todayKey(nowMs).slice(0, 7);
-  const since = month + '-01';
+  const since = advMonthStartUtc_(month);
   const ms = advMonthState_(monthsRaw, month, nowMs);
   /* THREE READS, ALL NARROWED AT THE DATABASE (advDeskOf_): the viewer's zones (what the role
      rule and the legacy rows reach them through); for a named supervisor, their people's
@@ -2746,14 +2766,14 @@ async function advQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now(
   const { mine, roleKeys, desk } = advDeskOf_(routing, user);
   // Pending, and the ones that expired undecided: the same list the desk always carried, the earlier months' now under their own word.
   const pendQ = () => db.from('advance_requests').select('*').in('approval', ['Pending', ADV_EXPIRED]).order('submitted_at', { ascending: false });
-  const recQ = () => db.from('advance_requests').select('*').neq('approval', 'Pending').neq('approval', ADV_EXPIRED).gte('decided_at', since).order('decided_at', { ascending: false }).limit(500);
+  const recQ = () => db.from('advance_requests').select('*').neq('approval', 'Pending').neq('approval', ADV_EXPIRED).gte('decided_at', since).order('decided_at', { ascending: false });
   const [pending0, recent0, pendS, recS, pendR, recR] = await Promise.all([
     advRead_(() => onZoneLegacy_(pendQ(), zones, routing, isAdminUser(user))),
     advRead_(() => onZoneLegacy_(recQ(), zones, routing, isAdminUser(user))),
     mine.length ? advRead_(() => pendQ().in('req_code', mine)) : [],
     mine.length ? advRead_(() => recQ().in('req_code', mine)) : [],
-    roleKeys.length ? advRead_(() => pendQ().in('req_role', roleKeys)) : [],
-    roleKeys.length ? advRead_(() => recQ().in('req_role', roleKeys)) : [],
+    roleKeys.length ? advRead_(() => onRoleZones_(pendQ().in('req_role', roleKeys), isAdminUser(user) ? null : zones, desk.deptRoles)) : [],
+    roleKeys.length ? advRead_(() => onRoleZones_(recQ().in('req_role', roleKeys), isAdminUser(user) ? null : zones, desk.deptRoles)) : [],
   ]);
   const on = Array.isArray(pending0);
   const sees = r => advSees_(routing, user, zones, r) && (!zone || K(r.zone) === K(zone));
@@ -2768,7 +2788,7 @@ async function advQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now(
   // Pending-but-closed when it is this month's and Finance has finalized the month -- neither can be decided.
   const pending = pendingAll.filter(r => K(r.approval) === 'PENDING' && !advClosed_(r, ms));
   const closed = pendingAll.filter(r => K(r.approval) !== 'PENDING' || advClosed_(r, ms));
-  const recent = advMerge_(recent0, recS, recR).filter(r => sees(r) || K(r.decided_by) === K(user.name))
+  const recent = advMerge_(recent0, recS, recR).filter(r => sees(r) || mineDecided_(user, zones, r))
     .sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at))).map(withRoute);
   // What this desk IS (advDeskOf_) -- and, for an admin, the pending requests that reach nobody else.
   const admin = desk.admin;
@@ -2948,7 +2968,7 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
   const { mine, roleKeys, desk: desk0 } = advDeskOf_(routing, user);
   const desk = admin ? { ...desk0, admin: true, finance: !admin0 } : desk0;
   const winQ = () => {
-    const q = db.from('advance_requests').select('*').gte('submitted_at', fromKey).lte('submitted_at', toKey + 'T23:59:59.999Z')
+    const q = db.from('advance_requests').select('*').gte('submitted_at', eatDayStart_(fromKey)).lte('submitted_at', eatDayEnd_(toKey))
       .order('submitted_at', { ascending: false });               // newest first, like the desk
     // Expired also asks for the ones still Pending in the database: an earlier month's is expired whether or not it has been
     // written yet (advExpireView_ below decides, and the filter is applied again once it has).
@@ -2957,17 +2977,17 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
   /* THE HELPER'S "(any month)" (handbook Part 203, addendum 1): the lean answer also carries the EARLIER months' undecided and expired requests this person would see,
      read under the same scope as the window and only for the helper's ALL; the screen's own answer reads the window alone, as it always did. */
   const older = !!lean && want === 'ALL';
-  const olderQ = () => db.from('advance_requests').select('*').in('approval', ['Pending', ADV_EXPIRED]).lt('submitted_at', fromKey).order('submitted_at', { ascending: false });
+  const olderQ = () => db.from('advance_requests').select('*').in('approval', ['Pending', ADV_EXPIRED]).lt('submitted_at', eatDayStart_(fromKey)).order('submitted_at', { ascending: false });
   const [rows0, rowsS, rowsR, olderZ, olderS, olderR] = await Promise.all([
     advRead_(() => onZoneLegacy_(winQ(), zones, routing, admin)),
     mine.length ? advRead_(() => winQ().in('req_code', mine)) : [],
-    roleKeys.length ? advRead_(() => winQ().in('req_role', roleKeys)) : [],
+    roleKeys.length ? advRead_(() => onRoleZones_(winQ().in('req_role', roleKeys), admin ? null : zones, desk0.deptRoles)) : [],
     older ? advRead_(() => onZoneLegacy_(olderQ(), zones, routing, admin)) : [],
     older && mine.length ? advRead_(() => olderQ().in('req_code', mine)) : [],
-    older && roleKeys.length ? advRead_(() => olderQ().in('req_role', roleKeys)) : [],
+    older && roleKeys.length ? advRead_(() => onRoleZones_(olderQ().in('req_role', roleKeys), admin ? null : zones, desk0.deptRoles)) : [],
   ]);
   const on = Array.isArray(rows0);
-  const sees = r => (admin ? advZoneOk_(zones, r.zone) : (advSees_(routing, user, zones, r) || K(r.decided_by) === K(user.name)))
+  const sees = r => (admin ? advZoneOk_(zones, r.zone) : (advSees_(routing, user, zones, r) || mineDecided_(user, zones, r)))
     && (!zone || K(r.zone) === K(zone));
   const monthNow = today.slice(0, 7);
   const view = advExpireView_(advMerge_(rows0, rowsS, rowsR, olderZ, olderS, olderR), monthNow);
@@ -3261,7 +3281,7 @@ async function leaveRequest(db, user, p, nowMs = Date.now()) {
 /* THE LEAN LEAVE ANSWER (handbook Part 203): the same rule as the advance desk's (above): counts, days and states; no name, reason, cover, note, code or request
    id, and no start date of anyone; the expiry is read in memory and not written when asked lean. */
 const leaveLeanRow_ = (r, user) => ({ approval: r.approval, days: num(r.days), zone: r.zone || null,
-  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name), person: deskPersonKey_(r) });
+  decidedMonth: r.decided_at ? advMonthEat_(r.decided_at) : null, mine: K(r.decided_by) === K(user.name), pid: deskIdKey_(r), pname: deskNameKey_(r) });
 function leaveLeanQueue_(o, user) {
   const rows = list => (list || []).map(r => leaveLeanRow_(r, user));
   return { on: o.on, note: null, pending: rows(o.pending), recent: rows(o.recent), expired: rows(o.expired), count: o.count, expiredCount: o.expiredCount,
@@ -3273,17 +3293,17 @@ async function leaveQueue(db, user, { zone, lean = false } = {}, nowMs = Date.no
   const [teamRows, routing] = await Promise.all([readTeamsAll(db, nowMs), advRouting_(db)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   const today = todayKey(nowMs);
-  const since = today.slice(0, 7) + '-01';
+  const since = advMonthStartUtc_(today.slice(0, 7));
   const { mine, roleKeys, desk } = advDeskOf_(routing, user);
   const pendQ = () => db.from('leave_requests').select('*').in('approval', ['Pending', LEAVE_EXPIRED]).order('submitted_at', { ascending: false });
-  const recQ = () => db.from('leave_requests').select('*').neq('approval', 'Pending').neq('approval', LEAVE_EXPIRED).gte('decided_at', since).order('decided_at', { ascending: false }).limit(500);
+  const recQ = () => db.from('leave_requests').select('*').neq('approval', 'Pending').neq('approval', LEAVE_EXPIRED).gte('decided_at', since).order('decided_at', { ascending: false });
   const [pending0, recent0, pendS, recS, pendR, recR] = await Promise.all([
     leaveRead_(() => onZoneLegacy_(pendQ(), zones, routing, isAdminUser(user))),
     leaveRead_(() => onZoneLegacy_(recQ(), zones, routing, isAdminUser(user))),
     mine.length ? leaveRead_(() => pendQ().in('req_code', mine)) : [],
     mine.length ? leaveRead_(() => recQ().in('req_code', mine)) : [],
-    roleKeys.length ? leaveRead_(() => pendQ().in('req_role', roleKeys)) : [],
-    roleKeys.length ? leaveRead_(() => recQ().in('req_role', roleKeys)) : [],
+    roleKeys.length ? leaveRead_(() => onRoleZones_(pendQ().in('req_role', roleKeys), isAdminUser(user) ? null : zones, desk.deptRoles)) : [],
+    roleKeys.length ? leaveRead_(() => onRoleZones_(recQ().in('req_role', roleKeys), isAdminUser(user) ? null : zones, desk.deptRoles)) : [],
   ]);
   const on = Array.isArray(pending0);
   const sees = r => advSees_(routing, user, zones, r) && (!zone || K(r.zone) === K(zone));
@@ -3293,7 +3313,7 @@ async function leaveQueue(db, user, { zone, lean = false } = {}, nowMs = Date.no
   const pendingAll = view.rows.filter(sees).sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at))).map(withRoute);
   const pending = pendingAll.filter(r => K(r.approval) === 'PENDING');
   const expired = pendingAll.filter(r => K(r.approval) !== 'PENDING');
-  const recent = advMerge_(recent0, recS, recR).filter(r => sees(r) || K(r.decided_by) === K(user.name))
+  const recent = advMerge_(recent0, recS, recR).filter(r => sees(r) || mineDecided_(user, zones, r))
     .sort((a, b) => String(b.decided_at).localeCompare(String(a.decided_at))).map(withRoute);
   const admin = desk.admin;
   const holds = admin ? advHolds_(routing, teamRows) : null;
@@ -3371,10 +3391,10 @@ async function leaveReport(db, user, { from, to, approval, zone } = {}, nowMs = 
   const [rows0, rowsS, rowsR] = await Promise.all([
     leaveRead_(() => onZoneLegacy_(winQ(), zones, routing, admin)),
     mine.length ? leaveRead_(() => winQ().in('req_code', mine)) : [],
-    roleKeys.length ? leaveRead_(() => winQ().in('req_role', roleKeys)) : [],
+    roleKeys.length ? leaveRead_(() => onRoleZones_(winQ().in('req_role', roleKeys), admin ? null : zones, desk0.deptRoles)) : [],
   ]);
   const on = Array.isArray(rows0);
-  const sees = r => (admin ? advZoneOk_(zones, r.zone) : (advSees_(routing, user, zones, r) || K(r.decided_by) === K(user.name)))
+  const sees = r => (admin ? advZoneOk_(zones, r.zone) : (advSees_(routing, user, zones, r) || mineDecided_(user, zones, r)))
     && (!zone || K(r.zone) === K(zone));
   const view = leaveExpireView_(advMerge_(rows0, rowsS, rowsR), today);
   if (view.stale) await leaveExpireOld_(db, today);
