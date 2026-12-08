@@ -131,6 +131,8 @@ const hit = (tokens, words) => words.some(w => (WHOLE.has(w) ? tokens.includes(w
 const DAYWORDS = ['leo', 'today', 'sasa', 'now', 'yesterday', 'jana', 'this_week', 'wiki_hii', 'this_month', 'mwezi_huu', 'so_far', 'hadi_sasa', 'this_morning', 'tonight', 'currently', 'current'];
 const RULEISH = ['mean', 'means', 'meaning', 'define', 'defined', 'definition', 'calculate', 'calculated', 'calculation', 'formula', 'explain', 'where_do', 'where_can', 'how_is', 'how_are', 'how_do', 'how_does', 'should',
   'maana', 'inamaanisha', 'hesabiwa', 'unahesabiwa', 'inahesabiwaje', 'inapatikanaje', 'jinsi', 'namna'];
+/* the count words of a DESK figure: QTY without the two words that name waiting itself ('waiting', 'osubiri'): "how long is an advance request waiting" asks for a rule, not a count (handbook Part 203, addendum 1) */
+const DESK_QTY = QTY.filter(w => w !== 'waiting' && w !== 'osubiri');
 /** "gani" is "which" after a team or an officer ("timu gani") and "how much" after a quantity ("kiasi gani", "asilimia gani"): in the second use it does not make the question one about others
     (an officer's "nimefikia kiasi gani?" is about the officer). The tokens without such a "gani". */
 const QTY_NOUNS = ['kiasi', 'asilimia', 'jumla', 'idadi', 'wastani', 'muda'];
@@ -188,8 +190,8 @@ const INTENT = {
   month: c => c.asks || c.when || c.qty,
   mine: c => !c.teamish && (c.qty || c.personal),
   // a figure of the desk: a count or money word with the desk's state or phrase ("how many advances are waiting", "ni maombi mangapi ya likizo yanasubiri"); a desk word with a day and no count word reads nothing
-  advance: c => c.qty && c.deskAdvance,
-  leave: c => c.qty && c.deskLeave,
+  advance: c => c.deskQty && c.deskAdvance,
+  leave: c => c.deskQty && c.deskLeave,
 };
 
 /** The views this question needs and this person may have, in a fixed order. Nothing unless a topic word of the view AND a word that asks for figures are there ("How do I make a call?" reads nothing).
@@ -199,7 +201,7 @@ export function viewsFor(subject, question) {
   if (!tokens.length || !subject) return [];
   const others = withoutQtyGani(tokens);
   const c = { asks: hit(others, CUES), when: hit(tokens, WHEN), qty: hit(tokens, QTY), personal: hit(tokens, PERSONAL), teamish: hit(others, TEAMISH),
-    deskAdvance: hit(tokens, DESK_STATE) || hit(tokens, DESK_PHRASE.advance), deskLeave: hit(tokens, DESK_STATE) || hit(tokens, DESK_PHRASE.leave) };
+    deskQty: hit(tokens, DESK_QTY), deskAdvance: hit(tokens, DESK_STATE) || hit(tokens, DESK_PHRASE.advance), deskLeave: hit(tokens, DESK_STATE) || hit(tokens, DESK_PHRASE.leave) };
   const period = periodOf(question);
   if (period === 'far') return [];
   const rule = hit(tokens, RULEISH) && !hit(tokens, DAYWORDS) && !c.personal;
@@ -553,22 +555,24 @@ export function mineLines(rep, name, today, mon) {
 }
 
 /* ---------- THE DESKS, THIS MONTH (handbook Part 203): the advance desk and the leave desk ---------- */
-/** A figure of money or of days is given only when this many requests stand behind it: one person's request is one person's figure, the owner's privacy rule, and two are nearly one.
-    Counts are given as they are. */
+/** A figure of money or of days is given only when this many PEOPLE stand behind it, and a zone is named only then too: one person's requests are one person's figure, the
+    owner's privacy rule (handbook Part 203, addendum 1). Counts are given as they are. */
 const DESK_MIN = 3;
 const reqWord = n => n + ' request' + (n === 1 ? '' : 's');
 const dayWord = n => n + ' day' + (n === 1 ? '' : 's');
-/** The zones of a list of requests: the zones with DESK_MIN requests or more, most first; the smaller zones are NOT named, their requests are a count in all with no figure. */
+/** The people behind a list of requests: one per person key (portal-core's deskPersonKey_). A request with no key is ONE unknown person, however many there are. */
+const peopleIn = rs => new Set((rs || []).map(r => r.person || '')).size;
+/** The zones of a list of requests: the zones with DESK_MIN people or more, most first; the smaller zones are NOT named, their requests are a count in all with no figures. */
 function deskZones_(rows, o) {
   if (!rows.length) return 'BY ZONE: ' + o.none + '.';
   const Z = new Map();
   for (const r of rows) { const z = K(r.zone) || '(no zone)'; if (!Z.has(z)) Z.set(z, []); Z.get(z).push(r); }
-  const big = [...Z.entries()].filter(([, rs]) => rs.length >= DESK_MIN).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
-  const small = [...Z.values()].filter(rs => rs.length < DESK_MIN).reduce((n, rs) => n + rs.length, 0);
+  const big = [...Z.entries()].filter(([, rs]) => peopleIn(rs) >= DESK_MIN).sort((x, y) => y[1].length - x[1].length || x[0].localeCompare(y[0]));
+  const small = [...Z.values()].filter(rs => peopleIn(rs) < DESK_MIN).reduce((n, rs) => n + rs.length, 0);
   const SHOW = 12;
-  let out = 'BY ZONE, ' + o.word + ', most first: ' + (big.length ? big.slice(0, SHOW).map(([z, rs]) => clean(z) + ' ' + reqWord(rs.length) + o.part(rs)).join('; ') : 'no zone has ' + DESK_MIN + ' requests or more');
+  let out = 'BY ZONE, ' + o.word + ', most first: ' + (big.length ? big.slice(0, SHOW).map(([z, rs]) => clean(z) + ' ' + reqWord(rs.length) + o.part(rs)).join('; ') : 'no zone has ' + DESK_MIN + ' people behind it');
   if (big.length > SHOW) out += '; and ' + (big.length - SHOW) + ' more zone' + (big.length - SHOW === 1 ? '' : 's');
-  if (small) out += '; zones with fewer than ' + DESK_MIN + ' requests: ' + reqWord(small) + ' in all, no figures given';
+  if (small) out += '; zones with fewer than ' + DESK_MIN + ' people: ' + reqWord(small) + ' in all, not named and no figures given';
   return out + '.';
 }
 /** THE ADVANCE DESK, THIS MONTH: from the advance report (a holder of the advance report: the whole book for finance and an admin, the desk's own rows for an approver) or from the
@@ -578,7 +582,9 @@ export function advanceLines(a) {
   const month = String(a.month || '');
   const items = Array.isArray(a.rows) ? a.rows : [...(a.pending || []), ...(a.recent || []), ...(a.closed || [])];
   const filed = items.filter(r => r.month === month);
-  const waiting = filed.filter(r => K(r.approval) === 'PENDING'), approved = filed.filter(r => K(r.approval) === 'APPROVED'), disapproved = filed.filter(r => K(r.approval) === 'DISAPPROVED');
+  // WAITING is a request of this month that nobody has decided and that Finance has not closed; a pending one of a closed month cannot be decided, and is said apart.
+  const waiting = filed.filter(r => K(r.approval) === 'PENDING' && !r.finalClosed), shut = filed.filter(r => K(r.approval) === 'PENDING' && r.finalClosed);
+  const approved = filed.filter(r => K(r.approval) === 'APPROVED'), disapproved = filed.filter(r => K(r.approval) === 'DISAPPROVED');
   const expired = items.filter(r => K(r.approval) === 'EXPIRED');
   const mineThisMonth = items.filter(r => r.mine && r.decidedMonth === month);
   const total = rs => rs.reduce((s, r) => s + (num(r.amount) || 0), 0);
@@ -587,16 +593,17 @@ export function advanceLines(a) {
     : ms.closed ? 'finalized by finance: new requests and decisions are closed until it is reopened'
     : 'reopened by finance for now: decisions and new requests are open again';
   const L = [];
-  L.push('ADVANCE REQUESTS, this month (' + clean(month) + '; the month is ' + state + '): filed ' + filed.length + '; waiting for a decision ' + waiting.length
-    + '; approved ' + approved.length + '; disapproved ' + disapproved.length + '; expired without a decision ' + expired.length + ' (any month).');
+  L.push('ADVANCE REQUESTS, this month (' + clean(month) + '; the month is ' + state + '): filed this month ' + filed.length + ', of them approved ' + approved.length
+    + ' and disapproved ' + disapproved.length + '; waiting for a decision now ' + waiting.length + '; closed by finance and not decided ' + shut.length
+    + '; expired without a decision ' + expired.length + ' (any month).');
   const money = [];
-  if (filed.length >= DESK_MIN) money.push(tzs(total(filed)) + ' filed');
-  if (approved.length >= DESK_MIN) money.push(tzs(total(approved)) + ' approved');
-  if (waiting.length >= DESK_MIN) money.push(tzs(total(waiting)) + ' waiting');
+  if (peopleIn(filed) >= DESK_MIN) money.push(tzs(total(filed)) + ' filed this month');
+  if (peopleIn(approved) >= DESK_MIN) money.push(tzs(total(approved)) + ' approved, of those filed this month');
+  if (peopleIn(waiting) >= DESK_MIN) money.push(tzs(total(waiting)) + ' waiting for a decision');
   if (money.length) L.push('Money: ' + money.join('; ') + '.');
-  L.push(mineThisMonth.length ? 'You decided ' + reqWord(mineThisMonth.length) + ' this month.' : 'You decided none this month.');
+  L.push(mineThisMonth.length ? 'You decided ' + reqWord(mineThisMonth.length) + ' in ' + clean(month) + ', whenever they were filed.' : 'You decided none in ' + clean(month) + '.');
   L.push(deskZones_(filed, { word: 'filed this month', none: 'no request was filed this month', part: rs => ' (approved ' + rs.filter(r => K(r.approval) === 'APPROVED').length
-    + (rs.length >= DESK_MIN ? ', ' + tzs(total(rs)) : '') + ')' }));
+    + (peopleIn(rs) >= DESK_MIN ? ', ' + tzs(total(rs)) + ' filed' : '') + ')' }));
   return L;
 }
 /** THE LEAVE DESK: waiting now, decided this month and expired without a decision, from the leave queue asked lean (portal-core.js). Pure: `l` is the answer; `o.month` is this month. */
@@ -611,8 +618,8 @@ export function leaveLines(l, o = {}) {
   L.push('LEAVE REQUESTS on the leave desk (waiting now; decided in ' + clean(month) + '): waiting for a decision ' + pending.length + '; approved ' + approved.length
     + '; disapproved ' + disapproved.length + '; expired without a decision (their start date has passed) ' + expired.length + '.');
   const days_ = [];
-  if (pending.length >= DESK_MIN) days_.push(dayWord(days(pending)) + ' waiting');
-  if (approved.length >= DESK_MIN) days_.push(dayWord(days(approved)) + ' approved this month');
+  if (peopleIn(pending) >= DESK_MIN) days_.push(dayWord(days(pending)) + ' waiting');
+  if (peopleIn(approved) >= DESK_MIN) days_.push(dayWord(days(approved)) + ' approved this month');
   if (days_.length) L.push('Days: ' + days_.join('; ') + '.');
   L.push(mineThisMonth.length ? 'You decided ' + reqWord(mineThisMonth.length) + ' this month.' : 'You decided none this month.');
   L.push(deskZones_(pending, { word: 'waiting', none: 'no request is waiting on the leave desk', part: rs => ' (' + dayWord(days(rs)) + ')' }));
@@ -651,6 +658,10 @@ export function resetClaudianDataForTests() { kept.clear(); portalRunning = 0; p
 /** The key of a person's OWN calls: the OFFICER, never the handset. A handset is handed from officer to officer (the PMO re-registers it, a new officer signs in on it: handbook Part 167, addendum 1), and a reading
     keyed by the handset served the next officer the last one's name and calls for the minute it was kept (found by the second reader, 26 Nov). */
 const ownKey = subject => { const cu = subject && subject.cu; return cu && cu.user_id ? 'U:' + String(cu.user_id) : 'P:' + String((subject && (subject.key || subject.name)) || ''); };
+/** What the person may see NOW: their tabs, the admin's flag, their role and whether they are read-only. A desk or a person's own calls read under a scope the person no longer
+    holds is not served from a reading kept before the change (handbook Part 203, addendum 1: a tab taken away within thirty seconds was still answered from the kept reading). */
+const scopeSigOf = subject => { const u = userOf(subject) || subject || {}; const admin = !!((subject && subject.allTabs) || u.allTabs);
+  return [...(u.tabs || [])].map(String).sort().join(',') + '|' + (admin ? 'A' : '') + '|' + String(u.role || '').toUpperCase() + '|' + (u.readOnly ? 'R' : ''); };
 /** One view for one set of teams: from the kept reading, or one being made, or a new one. `clock` only measures (how many seconds the reading took); it decides nothing. */
 async function readOne(db, subject, id, nowMs, fmt, clock) {
   // a phone person's own calls need no teams (and are nobody else's: their reading is keyed by the person, never shared with a teammate)
@@ -658,7 +669,7 @@ async function readOne(db, subject, id, nowMs, fmt, clock) {
   const perPerson = id === 'mine' || id === 'advance' || id === 'leave';
   const teams = perPerson ? null : await teamsOf(db, subject, nowMs);
   if (Array.isArray(teams) && !teams.length) return { lines: ['No teams are in this person\'s scope, so there is nothing to report.'], teams, ms: 0 };
-  const key = id + '|' + todayKey(nowMs) + '|' + (perPerson ? ownKey(subject) : scopeKey(teams)) + '|' + (id === 'standing' ? fmt.std.sales + '/' + fmt.std.col + '/' + fmt.std.rec : '');
+  const key = id + '|' + todayKey(nowMs) + '|' + (perPerson ? ownKey(subject) + '|' + scopeSigOf(subject) : scopeKey(teams)) + '|' + (id === 'standing' ? fmt.std.sales + '/' + fmt.std.col + '/' + fmt.std.rec : '');
   const c = kept.get(key);
   // A finished reading is kept for the view's own time (TTL); one still being made is shared (twelve people asking in the same minute are one read), unless it has outlived the host's own sixty seconds: that one is dead.
   if (c && nowMs - c.at < (c.done ? c.ttl : DATA_STUCK_MS)) return c.done ? c.p.then(v => ({ ...v, kept: true })) : c.p;
