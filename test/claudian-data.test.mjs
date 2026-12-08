@@ -880,8 +880,8 @@ const lineOf = (text, re) => text.split('\n').find(l => re.test(l)) || '';
 test('THE REST OF THE DASHBOARD\'S TEAM TABLE (handbook Part 202): this week\'s sales by team against the weekly target, the arrears highest first, the abnormal payments most first; a team with no figure is said, never a nought', () => {
   const t = D.weekLines(TT()).join('\n');
   assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /^SALES THIS WEEK BY TEAM \(loans approved since Monday; one team's weekly sales target is TZS 100,000,000\), lowest first: BETA TZS 20,000,000 \(20% of target\), ALPHA TZS 90,000,000 \(90% of target\), GAMMA TZS 150,000,000 \(150% of target\)\. \(1 team has no figure\)$/);
-  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /^CURRENT ARREARS BY TEAM \(what the customers on today's defaulter files owe\), highest first: GAMMA TZS 500,000,000 \(200 customers\), ALPHA TZS 300,000,000 \(120 customers\), BETA TZS 80,000,000 \(1 customer\)\. \(1 team has no figure\)$/);
-  assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /^ABNORMAL PAYMENTS BY TEAM \(flagged payments the system still holds, about the last two weeks: the same count as the dashboard's Abnormal card\): most first: GAMMA 5, ALPHA 3; 1 of 3 teams has none\.$/, 'DELTA has no count: it is not "a team with none"');
+  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /^CURRENT ARREARS BY TEAM \(the dashboard's arrears figure from today's defaulter files\), highest first: GAMMA TZS 500,000,000 \(200 customers\), ALPHA TZS 300,000,000 \(120 customers\), BETA TZS 80,000,000 \(1 customer\)\. \(1 team has no figure\)$/);
+  assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /^ABNORMAL PAYMENTS BY TEAM \(flagged payments the system still holds: the same count as the dashboard's Abnormal card\): most first: GAMMA 5, ALPHA 3; 1 of 3 teams has none\.$/, 'DELTA has no count: it is not "a team with none"');
   // what was said before is said as it was: the month's sales are still the month's, and the three rankings are untouched
   assert.match(t, /TEAMS \(4\): collection so far this week, lowest first: GAMMA 40%, ALPHA 70%, BETA 95%\./);
   assert.match(t, /sales this month \(of the monthly target\), lowest first: ALPHA 50%, BETA 80%, GAMMA 100%\./);
@@ -1006,4 +1006,144 @@ test('THE EDGES OF THE NEW LINES (handbook Part 202): ties are settled by the te
   // seven teams with abnormal payments: six are named and one is counted, and one is not "teams"
   const seven = D.weekLines(TT({ teamCount: 7 }, Array.from({ length: 7 }, (_, i) => ({ ...base, team: 'T' + (i + 1), sales: 1, mSalesTarget: 400000000, curArrears: 1, defaulters: 1, abnormal: 7 - i })))).join('\n');
   assert.match(lineOf(seven, /^ABNORMAL/), /most first: T1 7, T2 6, T3 5, T4 4, T5 3, T6 2, and 1 more team\.$/);
+});
+
+/* ---------------- THE SECOND READER'S FINDINGS ON PART 202 (handbook Part 202, addendum 1) ---------------- */
+const deckRow = (ref, team, type, arrears, day = TODAY) => ({ ref, full_name: 'SECRET CUSTOMER ' + ref, team, arrears, status: 'Defaulter', ds: '2/6', dc: 2, days_elapsed: 3, disb_date: '2026-11-20', weekday: 'WED', snapshot_date: day,
+  snapshot_type: type, upload_batch: 'b' + type + day, created_at: day + (type === 'initial' ? 'T01:00:00Z' : 'T05:00:00Z') });
+
+test('WHEN THE DASHBOARD DOES NOT SAY WHETHER THE DAY\'S LATER FILE IS IN, the lines read it off the answer: the current file has no customers and the morning\'s has, so the arrears are the morning\'s and say so (finding 1: false noughts in the pairing fallback)', async () => {
+  // the real door, with no standing function in the fake database: the dashboard answers in its PAIRING mode, where latest is null and today's current rows are simply none until the later file is in
+  const morning = book({ defaulter_snapshots: [deckRow('A1', 'ALPHA', 'initial', 10000000), deckRow('A2', 'ALPHA', 'initial', 5000000), deckRow('B1', 'BETA', 'initial', 3000000)] });
+  const a = (await D.readViews(fakeDb(morning), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt)).lines.join('\n');
+  assert.match(lineOf(a, /^ARREARS BY TEAM/), /^ARREARS BY TEAM on this morning's defaulter file \(the day's later file is not in yet, so this is not today's standing\), highest first: ALPHA TZS 15,000,000, BETA TZS 3,000,000, GAMMA TZS 0\.$/, lineOf(a, /ARREARS/));
+  assert.ok(!/CURRENT ARREARS BY TEAM/.test(a), 'the current figures of a file that is not in are not told as the standing: ' + a);
+  assert.match(lineOf(a, /^DEFAULTERS/), /this morning's file has 3 customers owing TZS 18,000,000; the day's later defaulter file \(about 20:00\) is not in yet, so who has paid or cleared today is not known\./, 'the DEFAULTERS line says the same: ' + lineOf(a, /^DEFAULTERS/));
+  assert.ok(!/cleared today 3/.test(a), 'nobody is told they cleared because a file is not in');
+  // with both files in, it is the current ones, as it was
+  const evening = book({ defaulter_snapshots: [deckRow('A1', 'ALPHA', 'initial', 10000000), deckRow('A1', 'ALPHA', 'current', 6000000), deckRow('B1', 'BETA', 'initial', 3000000), deckRow('B1', 'BETA', 'current', 3000000)] });
+  D.resetClaudianDataForTests();
+  const e = (await D.readViews(fakeDb(evening), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt)).lines.join('\n');
+  assert.match(lineOf(e, /^CURRENT ARREARS BY TEAM/), /highest first: ALPHA TZS 6,000,000 \(1 customer\), BETA TZS 3,000,000 \(1 customer\), GAMMA TZS 0 \(0 customers\)\.$/, lineOf(e, /ARREARS/));
+  assert.ok(!/ARREARS BY TEAM on this morning/.test(e));
+  // the same, from hand-made answers: the cards say which
+  const out = x => D.weekLines(TT(x)).join('\n');
+  const silent = { cards: { defaultersInitial: 3, defaulters: 0, initArrears: 12000000, curArrears: 0 } };
+  assert.match(out(silent), /^ARREARS BY TEAM on this morning's defaulter file/m, 'silent dashboard, the current file empty, the morning\'s not: the morning');
+  assert.match(out({ cards: { defaultersInitial: 3, defaulters: 3 } }), /^CURRENT ARREARS BY TEAM/m, 'both have customers: the current ones');
+  assert.match(out({ cards: { defaultersInitial: 0, defaulters: 0 } }), /^CURRENT ARREARS BY TEAM/m, 'nobody on either file: nothing is "not in yet"');
+  assert.match(out({ cards: { defaultersInitial: 3, defaulters: 0 }, totals: { recovery: { latest: { isToday: true, date: TODAY, recovered: 0 } } } }), /^CURRENT ARREARS BY TEAM/m, 'when the dashboard SAYS the day\'s pair is in, it is believed');
+  assert.match(out({ cards: { defaultersInitial: 3, defaulters: 3 }, totals: { recovery: { latest: { isToday: false, date: YESTERDAY, recovered: 5 } } } }), /^ARREARS BY TEAM on this morning's/m, 'and when it says it is not, that too (as before)');
+  assert.ok(!/ARREARS BY TEAM/.test(out({ deckToday: false, cards: { defaultersInitial: 3, defaulters: 0 } })), 'no defaulter file today: no arrears line, whatever the cards hold');
+  // on a day with NO defaulter file at all there is no "later file not in yet": the teams' recovery is ranked as it always was, whether the dashboard is silent or says the latest day measured is an earlier one
+  for (const x of [{ deckToday: false, cards: { defaultersInitial: 3, defaulters: 0 } }, { deckToday: false, totals: { recovery: { latest: { isToday: false, date: YESTERDAY, recovered: 5 } } } }]) {
+    const n = out(x);
+    assert.match(n, /recovery \(of today's uncollected\)/, 'no file today: the teams\' recovery is ranked as before: ' + n);
+    assert.ok(!/recovery today by team: not measured/.test(n), 'no file today is not "the later file is not in yet": ' + n);
+  }
+  // what else the same state used to say wrongly
+  assert.match(out(silent), /^DEFAULTERS: this morning's file has 3 customers owing TZS 12,000,000; the day's later defaulter file/m);
+});
+
+test('ONE TEAM IS ONE TEAM WHATEVER ITS SPELLING: the registry\'s mixed-case team and its payments filed in capitals, and two registry rows that differ by a trailing space, are one row in the three new lines (finding 2)', async () => {
+  const loan = (id, team, amt, day) => ({ id, team, stage: 'approved', principal_amt: amt, loan_amt: amt, approved_date: day, full_name: 'L' + id });
+  const abn = (id, team) => ({ id, team, customer_name: 'SECRET PAYER ' + id, paid: 5100, created_at: TODAY + 'T05:00:00Z' });
+  // "its the only case sensitive team 'Tunduru'" (api/_lib/snapshots.js): decks and loans are filed under the registry's spelling, the abnormal payments are filed in capitals
+  const tun = book({ teams: [{ team: 'Tunduru', zone: 'LAKE COAST' }, { team: 'MASASI', zone: 'LAKE COAST' }],
+    loans: [loan('l1', 'Tunduru', 30000000, '2026-11-24'), loan('l2', 'MASASI', 10000000, '2026-11-23')],
+    defaulter_snapshots: [deckRow('T1', 'Tunduru', 'initial', 10000000), deckRow('T1', 'Tunduru', 'current', 8000000), deckRow('M1', 'MASASI', 'initial', 1000000), deckRow('M1', 'MASASI', 'current', 1000000)],
+    abnormal_payments: [abn('x1', 'TUNDURU'), abn('x2', 'TUNDURU'), abn('x3', 'TUNDURU')] });
+  const t = (await D.readViews(fakeDb(tun), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt)).lines.join('\n');
+  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /lowest first: MASASI TZS 10,000,000 \(10% of target\), Tunduru TZS 30,000,000 \(30% of target\)\.$/, lineOf(t, /^SALES THIS WEEK/));
+  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /highest first: Tunduru TZS 8,000,000 \(1 customer\), MASASI TZS 1,000,000 \(1 customer\)\.$/, lineOf(t, /^CURRENT ARREARS/));
+  assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /most first: Tunduru 3; 1 of 2 teams has none\.$/, lineOf(t, /^ABNORMAL/));
+  for (const l of ['SALES THIS WEEK BY TEAM', 'CURRENT ARREARS BY TEAM', 'ABNORMAL PAYMENTS BY TEAM']) assert.ok(!/TUNDURU/.test(lineOf(t, new RegExp('^' + l))), 'a second copy of the team in capitals is not listed in ' + l);
+  assert.ok(!/SECRET/.test(t));
+  // a leader whose code holds that one team
+  D.resetClaudianDataForTests();
+  const g = (await D.readViews(fakeDb(tun), asPerson({ ...GMO_USER, teams: ['Tunduru'] }, ['dashboard']), ['week'], NOW, fmt)).lines.join('\n');
+  assert.match(lineOf(g, /^SALES THIS WEEK BY TEAM/), /lowest first: Tunduru TZS 30,000,000 \(30% of target\)\.$/, lineOf(g, /^SALES THIS WEEK/));
+  assert.match(lineOf(g, /^ABNORMAL PAYMENTS BY TEAM/), /most first: Tunduru 3\.$/, lineOf(g, /^ABNORMAL/));
+  assert.ok(!/MASASI/.test(g), 'a team the person does not hold is not in their lines');
+  for (const l of ['SALES THIS WEEK BY TEAM', 'CURRENT ARREARS BY TEAM', 'ABNORMAL PAYMENTS BY TEAM']) assert.ok(!/TUNDURU/.test(lineOf(g, new RegExp('^' + l))), 'no copy in capitals in ' + l);
+  // (the three older percentage lines are the dashboard's own rows, split as the dashboard splits them: they are as they were, and the handbook says so)
+  // two registry rows that differ by a trailing space (api/_lib/snapshots.js): one team
+  D.resetClaudianDataForTests();
+  const twins = book({ teams: [{ team: 'KONGOWE', zone: 'DAR CENTER' }, { team: 'KONGOWE ', zone: 'DAR CENTER' }, { team: 'OTHER', zone: 'DAR CENTER' }],
+    loans: [loan('l1', 'KONGOWE', 40000000, '2026-11-24'), loan('l2', 'OTHER', 10000000, '2026-11-24')],
+    defaulter_snapshots: [deckRow('K1', 'KONGOWE', 'initial', 4000000), deckRow('K1', 'KONGOWE', 'current', 4000000), deckRow('O1', 'OTHER', 'initial', 1000000), deckRow('O1', 'OTHER', 'current', 1000000)],
+    abnormal_payments: [abn('x1', 'KONGOWE ')] });
+  const w = (await D.readViews(fakeDb(twins), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt)).lines.join('\n');
+  assert.match(lineOf(w, /^SALES THIS WEEK BY TEAM/), /lowest first: OTHER TZS 10,000,000 \(10% of target\), KONGOWE TZS 40,000,000 \(40% of target\)\.$/, lineOf(w, /^SALES THIS WEEK/));
+  assert.match(lineOf(w, /^ABNORMAL PAYMENTS BY TEAM/), /most first: KONGOWE 1; 1 of 2 teams has none\.$/, lineOf(w, /^ABNORMAL/));
+});
+
+test('THE FOLD ADDS WHAT ADDS UP AND NOTHING ELSE: sales, arrears, customers and abnormal payments are added, the weekly target is not, a figure missing from one row is the other row\'s, one missing from both stays missing, and the spelling that is not all capitals is kept', () => {
+  const base = { collPctWeek: 1, tRecPct: 1, salesPct: 1, recBasis: 'today' };
+  const rows = [
+    { ...base, team: 'TUNDURU', sales: null, mSalesTarget: 400000000, curArrears: null, initArrears: null, defaulters: null, abnormal: 3 },
+    { ...base, team: 'Tunduru', sales: 40000000, mSalesTarget: 400000000, curArrears: 8000000, initArrears: 9000000, defaulters: 2, abnormal: 0 },
+    { ...base, team: 'Tunduru ', sales: 5000000, mSalesTarget: 400000000, curArrears: null, initArrears: 1000000, defaulters: 1, abnormal: null },
+    { ...base, team: 'LONE', sales: null, mSalesTarget: 400000000, curArrears: null, initArrears: null, defaulters: null, abnormal: null },
+  ];
+  const t = D.weekLines(TT({}, rows)).join('\n');
+  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /one team's weekly sales target is TZS 100,000,000\), lowest first: Tunduru TZS 45,000,000 \(45% of target\)\. \(1 team has no figure\)$/, 'added, and the target of one team is not four teams\' worth: ' + lineOf(t, /^SALES THIS WEEK/));
+  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /highest first: Tunduru TZS 8,000,000 \(3 customers\)\. \(1 team has no figure\)$/, lineOf(t, /^CURRENT ARREARS/));
+  assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /most first: Tunduru 3\.$/, 'LONE has no count: it is not a team with none: ' + lineOf(t, /^ABNORMAL/));
+  // a figure missing from EVERY row of a team stays missing (not a nought), and the morning's arrears of the two rows are added like the current ones (what the break run of the follow-up showed was not asserted)
+  const twin = [
+    { ...base, team: 'TW', sales: null, mSalesTarget: 400000000, curArrears: null, initArrears: null, defaulters: null, abnormal: null },
+    { ...base, team: 'TW ', sales: null, mSalesTarget: 400000000, curArrears: null, initArrears: null, defaulters: null, abnormal: null },
+    { ...base, team: 'OK', sales: 10000000, mSalesTarget: 400000000, curArrears: 2000000, initArrears: 2500000, defaulters: 1, abnormal: 1 },
+    { ...base, team: 'OK ', sales: 0, mSalesTarget: 400000000, curArrears: 1000000, initArrears: 1500000, defaulters: 2, abnormal: 0 },
+  ];
+  const w = D.weekLines(TT({}, twin)).join('\n');
+  assert.match(lineOf(w, /^SALES THIS WEEK BY TEAM/), /lowest first: OK TZS 10,000,000 \(10% of target\)\. \(1 team has no figure\)$/, 'TW has no figure in either row: it is not a team at nought: ' + lineOf(w, /^SALES THIS WEEK/));
+  assert.match(lineOf(w, /^CURRENT ARREARS BY TEAM/), /highest first: OK TZS 3,000,000 \(3 customers\)\. \(1 team has no figure\)$/, lineOf(w, /^CURRENT ARREARS/));
+  assert.match(lineOf(w, /^ABNORMAL PAYMENTS BY TEAM/), /most first: OK 1\.$/, 'TW has no count in either row: it is not a team with none: ' + lineOf(w, /^ABNORMAL/));
+  const mo = D.weekLines(TT({ cards: { defaultersInitial: 3, defaulters: 0 } }, twin)).join('\n');
+  assert.match(lineOf(mo, /^ARREARS BY TEAM/), /highest first: OK TZS 4,000,000\. \(1 team has no figure\)$/, 'the morning\'s arrears of the two rows are added too: ' + lineOf(mo, /ARREARS/));
+});
+
+test('A FIGURE BELOW ZERO IS NEVER TOLD AS A DEBT OF MINUS MILLIONS, "-0" IS NEVER PRINTED, A NEGATIVE CUSTOMER COUNT IS LEFT OUT, AND THE ARREARS LABELS DO NOT CLAIM WHAT THE CUSTOMERS OWE (findings 3 and 4)', () => {
+  const base = { mSalesTarget: 400000000, abnormal: 0, collPctWeek: 1, tRecPct: 1, salesPct: 1, recBasis: 'today' };
+  // the register may take a team's figure below zero on purpose (a payment typed in that is larger than the file shows), and a confirmed write-off can leave a count below zero
+  const t = D.weekLines(TT({}, [{ ...base, team: 'ALPHA', sales: -0.4, curArrears: -6000000, initArrears: 5000000, defaulters: 1 }, { ...base, team: 'BETA', sales: 0, curArrears: 2500000, initArrears: 3000000, defaulters: -1 }])).join('\n');
+  assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /^CURRENT ARREARS BY TEAM \(the dashboard's arrears figure from today's defaulter files; a figure below zero means the dashboard adjusted it by more than the file shows\), highest first: BETA TZS 2,500,000, ALPHA TZS -6,000,000 \(1 customer\)\.$/, lineOf(t, /^CURRENT ARREARS/));
+  assert.ok(!/TZS -0\b|\(-1 customer/.test(t), 'no "TZS -0" and no negative customer count: ' + t);
+  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /lowest first: ALPHA TZS 0 \(0% of target\), BETA TZS 0 \(0% of target\)\./, lineOf(t, /^SALES THIS WEEK/));
+  // no note when nothing is below zero
+  assert.ok(!/below zero/.test(lineOf(D.weekLines(TT()).join('\n'), /^CURRENT ARREARS/)));
+  // the label says what the figure is, not what the customers owe: the dashboard's own figure, which is the same for everybody
+  const evening = lineOf(D.weekLines(TT()).join('\n'), /^CURRENT ARREARS BY TEAM/);
+  const morning = lineOf(D.weekLines(TT({ cards: { defaultersInitial: 3, defaulters: 0 } })).join('\n'), /^ARREARS BY TEAM/);
+  for (const l of [evening, morning]) assert.ok(l && !/\bowe/i.test(l.slice(0, l.indexOf(', highest first'))), 'the label does not promise a reconciliation with the customers\' own debts: ' + l);
+  assert.match(evening, /the dashboard's arrears figure from today's defaulter files/);
+});
+
+test('THE CUT BEGINS AT FIFTEEN TEAMS, NOT TWELVE (finding 6): fourteen are all listed, fifteen are cut; the three lines are largest at fourteen teams with forty-character names and twelve-digit figures, and stay under 3,200 characters', () => {
+  const mk = n => Array.from({ length: n }, (_, i) => ({ team: ('TEAM ' + i + ' ').padEnd(40, 'X'), mSalesTarget: 400000000, sales: 100000000000 + i, curArrears: 900000000000 + i, initArrears: 1, defaulters: 99999, abnormal: (i % 7) + 1, collPctWeek: 1, tRecPct: 1, salesPct: 1, recBasis: 'today' }));
+  const three = t => ['SALES THIS WEEK BY TEAM', 'CURRENT ARREARS BY TEAM', 'ABNORMAL PAYMENTS BY TEAM'].map(l => lineOf(t, new RegExp('^' + l)));
+  const t14 = D.weekLines(TT({ teamCount: 14 }, mk(14))).join('\n'), t15 = D.weekLines(TT({ teamCount: 15 }, mk(15))).join('\n');
+  assert.match(three(t14)[0], /\), lowest first: /); assert.match(three(t14)[1], /\), highest first: /);
+  assert.ok(!/lowest 5:|highest 5:|highest 2:|lowest 2:/.test(three(t14).join('\n')), 'fourteen teams: every team is listed');
+  assert.match(three(t15)[0], /\): lowest 5: .*; highest 2: /); assert.match(three(t15)[1], /\): highest 5: .*; lowest 2: /);
+  const size = three(t14).join('\n').length;
+  assert.ok(size < 3200, 'the worst case is a few hundred tokens: ' + size);
+  assert.ok(size > 2400, 'the fixture is the worst case it says it is (the bound above is not slack): ' + size);
+});
+
+test('A NAME LOSES THE CHARACTERS THAT CAN HIDE OR REORDER TEXT (finding 7): NEL, the zero-width and bidi marks, the joiners and the byte-order mark go with the markup and the control characters that always went', () => {
+  const bad = [0x0085, 0x009f, 0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2028, 0x2029, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2060, 0x2064, 0x2066, 0x2069, 0xfeff];
+  for (const c of bad) assert.equal(D.clean('AB' + String.fromCharCode(c) + 'CD'), 'AB CD', 'U+' + c.toString(16));
+  assert.equal(D.clean('  <b>EVIL</b>\nTEAM  '), 'b EVIL /b TEAM', 'as before');
+  assert.equal(D.clean('KONGOWE'), 'KONGOWE'); assert.equal(D.clean('Tunduru'), 'Tunduru'); assert.equal(D.clean('Zanzíbar ÄÖ 東京'), 'Zanzíbar ÄÖ 東京', 'letters of every alphabet stay');
+  assert.equal(D.clean('x'.repeat(100)).length, 40);
+});
+
+test('THE LINES ARE FOR THE CURRENT WEEK AND THE CALL SAYS SO (finding 8): readWeek asks the dashboard for no week, and a note above it tells whoever changes that to say so in the labels', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'api/_lib/claudian-data.js'), 'utf8');
+  assert.match(src, /THE CURRENT WEEK ONLY[\s\S]{0,700}async function readWeek/, 'the note stands directly above readWeek');
+  const readWeek = src.slice(src.indexOf('async function readWeek'), src.indexOf('/** THIS MONTH, from the month report'));
+  assert.match(readWeek, /portalApi\(db, user, 'dashboardFull', \{\}, nowMs\)/, 'no week is passed');
 });
