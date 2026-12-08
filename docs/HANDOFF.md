@@ -12963,7 +12963,7 @@ A second reader read the merged change (#890) and reported findings and question
 **Checks.**
 
 - `test/claudian-desks.test.mjs`: 24 tests (14 at the merge, 10 new), all passing.
-- `npm test`: 3217 of 3217 pass on the tree of this change (the run before the last wording change of the zone bracket; the desk file passes 24 of 24 after it, and the suite is run again before the merge).
+- `npm test`: 3217 of 3217 pass on the committed tree (the zone bracket's wording and the position of the desk's count words were the last changes, and the suite was run after them).
 - Deliberate breaks on a copy of the working tree, one per finding: B01 to B15 (the table's column "pinned by" names them), 15 of 15 caught.
 - The break log in section 6 cited 17 of 17 with four breaks not applied, and the four are not in the repository. A re-run of the stage-5 breaks on the merged code caught 21 of 21. The breaks are not kept, so this addendum does not cite them further.
 - Every stored question (2,454 distinct, for seven kinds of person: 17,178 pairs), the merged #890 against this change: six pairs differ, all on two requests to approve that say "waiting". The helper is asked for no figure there and cannot approve. No view is added or removed other than those two desk readings, and no desk is given to a person who does not hold it.
