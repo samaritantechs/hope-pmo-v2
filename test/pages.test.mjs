@@ -3420,10 +3420,13 @@ test('advance: decisions, new requests, Finalize and Reopen read the month state
   // settingsFresh_ (Part 206): the keys asked for, in one query straight from the database; the memo is told; a failed read falls back to the memo
   const many = strip(core.slice(core.indexOf('async function settingsFresh_('), core.indexOf('\n}\n', core.indexOf('async function settingsFresh_('))));
   assert.ok(/db\.from\('settings'\)\.select\('key, value'\)\.in\('key', want\)/.test(many), 'several rows by their keys, straight from the database, in one query');
-  assert.ok(/settingsCachePut_\(db, k, v\)/.test(many) && /catch \(e\)\s*\{\s*return settingsMemo_\(db, want\);/.test(many), 'the memo is told what was read, and a failed read falls back to it');
+  // (Part 206, addendum 1: a WRITE that stands on the read asks for `strict`, and then a failed read is a failure said in words; every other reader falls back as before)
+  assert.ok(/settingsCachePut_\(db, k, v\)/.test(many) && /catch \(e\)\s*\{\s*if \(strict\) throw settingsUnread_\(\);\s*return settingsMemo_\(db, want\);/.test(many), 'the memo is told what was read, and a failed read falls back to it');
   const fresh = strip(core.slice(core.indexOf('async function settingFresh_('), core.indexOf('\n}\n', core.indexOf('async function settingFresh_('))));
   assert.ok(/db\.from\('settings'\)\.select\('value'\)\.eq\('key', String\(key\)\)\.limit\(1\)/.test(fresh), 'one row by its key, straight from the database');
-  assert.ok(/settingsCachePut_\(db, key, v\)/.test(fresh) && /catch \(e\)\s*\{\s*return settingGet\(db, key\);/.test(fresh), 'the memo is told what was read, and a failed read falls back to it (never a refused decision)');
+  assert.ok(/settingsCachePut_\(db, key, v\)/.test(fresh) && /catch \(e\)\s*\{\s*if \(strict\) throw settingsUnread_\(\);\s*return settingGet\(db, key\);/.test(fresh), 'the memo is told what was read, and a failed read falls back to it (never a refused decision)');
+  // the decisions, the requests, Finalize and Reopen do NOT ask for strict (a failed read is no reason to refuse a decision: Part 135); only the roles' amounts, written back whole, do
+  assert.equal((core.match(/\{ strict: true \}/g) || []).length, 2, 'two callers ask for strict: the save of a role\'s amounts and the taking-off of one');
 });
 
 /* ===================================================================================================================

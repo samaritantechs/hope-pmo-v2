@@ -13250,3 +13250,149 @@ Each is one line to change, and each is said to the owner in CHAT.md section 8.
 ### 8. Where it stands
 
 Built, tested and browser-checked, in one pull request, #895. Ledger A074 is DONE with that pull request. Nothing waits on the owner except the first look described in section 8 of CHAT.md.
+
+### Addendum 1 — the read after the merge: six things put right (9 Dec, #897)
+
+**How it was read.** CHAT.md section 7: merge first, then one reader, its findings checked by hand. One read-only reader was started on the merged #895. It stopped on the account's usage limit before it reported anything, the fourth time a reader has ended that way. It was NOT started again: reloading its reading would have spent the allowance the owner had just run out of. Its ten probes, and what each had printed, were on this chat's machine in its transcript. Each lead was taken from there, run again by hand through the real door over the repository's fake database, and believed only when it reproduced. Six were real.
+
+**1. The report and the door disagreed about who may change the amounts and finalize.** The report tells a person they may (`canFinalize`, `canAmounts`) when they hold the Finance tab or are an admin, and to the rest of the system an admin is whoever holds Settings (`isAdminUser`). The door let the four functions (`advFinalize`, `advReopen`, `advAmountsSave`, `advAmountsRoleClear`) through only for the tab `advfinal`, or for a role spelt ADMIN. So a person who holds Settings under another role's name was shown the card and the Finalize button, and every press was refused. The door names Settings too for the four now (`FN_TAB`). Such a person can already write the same settings rows on the Settings screen, so nothing new is opened.
+
+**2. The shared customer-service code could file for any staff member.** The request screen offers that code the names of the call-agents roster and nothing else. The check behind it took ANY staff ID, because the rule "this name is of your role" is waived for customer service (a roster name's registry row carries whatever role HR typed). A request made up by hand could ask for a field officer or a manager under the customer-service code: at the customer-service list's amounts (which since Part 206 can differ from that person's own role's), sent to the customer-service desk, and taking that person's one request of the month. The leave request had the same door and the same gap. For that code the registry row a staff ID names must now carry a roster name, matched as the screen matches them (the whole name, capitals aside; a name that only BEGINS like a roster name is not one). One small read of the roster, for that code alone, made beside the registry read.
+
+**3. A roles' row that cannot be read was treated as "no role has a list", and the next save wrote it away.** The row is JSON in one Settings box. One comma too many and every role silently fell back to the general list, the report said nothing, and the next save of any one role wrote the row back with that role alone: every list the text still held was gone. Now the report says whether the row can be read (`amountsRolesSource`: `none`, `saved` or `invalid`); the card says so in red, to an editor and to a reader; a role's save is refused with the reason unless the person was asked and agreed to start the row afresh (the card asks; the answer says `startedAfresh`; the audit record keeps the word `overwriteUnreadable`); and *Use the general list* is refused, because there is no list to take off. The general list is a row of its own and is not touched by any of this.
+
+**4. A save whose own read failed wrote another server's list away.** The save reads the roles' row fresh and writes it back whole. When that read failed it fell back to this server's memo of the settings, which can be twenty seconds older than another server's save; written back whole, it put the other server's lists back as they were. A reader may fall back to the memo. A write that stands on what it read may not. The read is strict for the save and the clear now (`settingFresh_` and `settingsFresh_` take `{ strict: true }`): if it fails nothing is saved, and the person is told to wait a few seconds and try again (HTTP 503, both languages).
+
+**5. The card while a save is on its way.** Nothing on it was locked. A second press of Update sent a second save; a role chosen meanwhile was overwritten by the first answer; an amount typed into the "add" box and not yet added was thrown away by the answer. And a report that had been asked for BEFORE a save and arrived AFTER it put the old list back on the card. Now the card is locked from the press to the answer (every box and button off, and a line says it is saving), a typed amount that was not added survives, a refusal gives the card back with the draft, and a report older than the last save does not replace the card's state (`S.advAmtEpoch`).
+
+**6. The helper told an admin the wrong list.** *How do I request a salary advance?* answered "for your role they are ..." with the list of the ADMIN role. An admin is offered every name, and the amounts on offer are those of the picked person's role. The answer says that now to whoever holds Settings in the portal, and names the general list. Everybody else is told their own role's list, as before.
+
+**Found and not changed** (each is said to the owner in CHAT.md section 8):
+
+- A role spelt with two blanks inside it on an access code is a separate role on Roles & access, and so on the card. The cure is the code's spelling.
+- An admin's REFUSED request makes seven round trips where it made six. Part 206 said "one read more" without the count.
+- The helper keeps its settings twenty seconds, so it can quote the old list for that long after a save.
+- Finalize and Reopen also write a whole row back from what they read, and keep the read that falls back to the memo. That is Part 135's stated choice (a Finalize must not be refused because the database is slow for a moment). Not changed here.
+- Two saves of different roles in the same instant can still overwrite each other: the row is read fresh, not locked.
+- The ready answer about finalizing still says it is Finance's alone.
+
+**Cost (CLAUDE.md section 1).** Nothing on `/api/upload` or `/api/call`. No read added to the report or to any screen. The customer-service code's request (advance and leave) reads the roster once more, beside the registry read; nobody else's request reads anything more. Each browser reloads the portal page once (`BUILD 2026-12-09-b`).
+
+**Checks.** Eight new tests in `test/advance-amounts-roles.test.mjs` (28 in all) and the pins of three older test files brought up to the change. Twelve of the new assertions' tests fail on a frozen copy of the code as merged, each for the thing it is about. The real-browser check `tools/browser-checks/portal-advance-amounts-roles.mjs` grew by four sections (the card locked during a save and a clear, at two widths, with the server's answer held back on purpose; a typed amount surviving; a row that cannot be read, said and asked about; a Settings holder who presses Finalize and saves a list; a view-only code refused). The reader's own probes were run again on the fixed code: the Settings holder's save is SAVED where it was 403; the customer-service code is refused for a field officer and for a manager; the unreadable row is said and left as it was; the save with a failed read saves nothing. The deliberate breaks are counted in Part 207, with which this shipped.
+
+**Mistakes of mine.**
+
+- The report's "may" and the door's "may" were written in two places with two definitions of an admin, and my tests of Part 206 asked each of them only with the finance manager and with a role spelt ADMIN: the two people for whom the two definitions agree.
+- I tested the customer-service code only with what its screen offers. A check that a screen never exercises is still a door.
+- The strict read was the last line of Part 206's own list of what was not done ("read fresh, not locked") and I had not asked what the read does when it FAILS.
+- My tests of the card pressed one button at a time and waited for the answer each time.
+- The first break run missed five of 66: one real gap (the roster match was only tested with names that share no letters with a roster name), two breaks that were not breaks (a new helper that nothing called), and two guards that only a direct call can see (the save and the clear called while one is on its way). Each was read by hand before a test was changed.
+
+**Not done, said plainly.** Nothing was run against the live database or the real provider. The six "found and not changed" above. Not read by a third reader.
+
+## Part 207 — A view-only code changes nothing, and a sign-in code never leaves the server (9 Dec)
+
+> "I need to create an admin with [read only] user characteristics to view and try everything without changing nothing for the purpose of internal and external company supervision of the system -- their team that do so could also use ai to login and check whats what -- but read only" — the owner's order behind the view-only code, as `api/_lib/auth.js` keeps it
+
+Nobody asked for this Part. It was found on 9 Dec while the read of #895 (Part 206, addendum 1) was being written up, and it is the kind of thing the owner must be told plainly. Two promises of the view-only code were not kept: that it changes nothing, and that it never collects the system's keys.
+
+### 1. How it was found
+
+A new test of the Advance report's door had one line that was only there for completeness: "a view-only code that holds the Finance tab presses Finalize, and is refused". It was not refused. The month was finalized.
+
+### 2. The wall, and the eight writes that were not on it
+
+**What the wall is.** A view-only code (role AUDITOR, READONLY, READ ONLY or READ-ONLY) is given every screen an ordinary user can hold, plus Settings and the Audit log, and it passes every tab gate at the portal's one door, because it is meant to read every screen. One line stops it writing: at that door, a view-only code is refused every function named on the list of writes (`AUDITED` in `api/_lib/audit.js`, plus two maintenance writes). The list is typed by hand, on purpose ("a rule like 'starts with save' quietly stops covering the next function somebody names differently").
+
+**So a function that writes and is not on the list is a function a view-only code can run.** Eight were not on it:
+
+| Function | What a view-only code could do with it |
+|---|---|
+| `advFinalize`, `advReopen` | close the advance month for every request and decision, and open it again |
+| `adjustmentRecord`, `adjustmentAmend`, `adjustmentDelete` | type, change and delete Iliyonasia entries, which move collection, recovery and commission |
+| `leaveRequest`, `leaveDecide` | file a leave request for a staff member, and approve or disapprove requests |
+| `resetRoleTabs` | reset the tabs of every role |
+
+Each was reproduced on a frozen copy of the code as merged, through the real door, with a view-only code holding EXACTLY the tabs the sign-in gives one (29 tabs: no Finance tab, no Iliyonasia tab, no leave desk): all eight answered and the book changed. The functions' own checks did not stop it, because each asks only "is this an admin", and a view-only code holds Settings so that it can see the admin's screens.
+
+**It had been met once before and fixed for one function.** Part 59 (12 Nov) found that `leaveSetAnnualDays` was not on the list and that a view-only code could change the company's leave allowance. That one function was put on the list. `leaveRequest` and `leaveDecide`, built in the same week, were not looked at, and nothing was built that would look.
+
+**What changed.** The eight are on the list. A view-only code is refused each of them in the wall's own words, and the book is byte for byte as it was. Being on the list also puts each on the audit record from now on: who, what and when. The record keeps the team, the date and the REF of an Iliyonasia entry and nothing else of any of the eight: no amount, no note, no reason for a leave, no comment of a decision.
+
+**The sweep, so that the next one is a red test** (`test/view-only-wall.test.mjs`). Every function the portal registers (204) is followed through the server's code (comments taken out, a name looked up in its own file first) to every database write it can reach (`.from('table') ... .insert / .update / .upsert / .delete(`). A function that reaches one is either on the wall, or is named in the test as a READER THAT KEEPS HOUSE, with the exact writes it is allowed and why (sixteen readers: an expired request is written as expired by the first reader to meet it; the month ledger notes the days it has built; the weekly report keeps the week's results; a person's own bell and position). Anything else fails, both ways: a new write that is not on the wall, and a line of the list that no longer matches the code. **A chat that adds a function that writes puts it in `AUDITED`, or the suite is red.** What the sweep cannot see: a write made through a database function, a table named by a variable, a function reached through a name it cannot follow. It reads names, not behaviour.
+
+### 3. A code is a password: five answers that carried one
+
+**The rule that already existed**, in the code's own words: "A code IS a password. A read-only supervisor sees who holds access and with what role and scope -- never the secrets themselves. Checking the system and collecting its keys are different jobs" (the Access codes list, which masks every code for a view-only reader), and "The export carries every team's sign-in code, which is exactly what a view-only code must never walk away with. The screens already mask it; a file would be the way around them."
+
+**The audit log was a way around them.** Its answer carried `actor_code`, the code each person signed in with, on every line. No screen draws that field, but the browser is sent it. And the *What* column, which the screen does draw, showed `code=<the code>` for every access code that was saved or deleted. So a view-only code, or any role the Audit tab is ticked for, could read the admin's own code and sign in as the admin. Reproduced through the real door. This also walks around the wall of section 2.
+
+**Looking for others the same afternoon found four more, all of one shape:** a row of a table is handed to the page WHOLE, and a column that holds a sign-in code rides along on a screen that never draws it.
+
+| Answer | What it carried, and to whom |
+|---|---|
+| the advance desk and the leave desk (`advQueue`, `leaveQueue`), and the two reports | `req_code`, the code the requester signed in with (the routing reads it). A GMO who opened the desk was handed the access code of every manager whose request waited there; Finance was handed every team's sign-in code that had filed a request |
+| the staff roster (`staffRoster`: still at the door, though no screen has asked for it since Part 148) | the access code of every collection officer and lawyer, to every holder of Teams & Staff |
+| the Teams answer (`teams`) | the roles table whole, with `approver_code` (the ONE person who approves a role's requests), to every holder of Teams & Staff or Iliyonasia; and every team's sign-in code to a holder of the Iliyonasia tab, who asks this function for the team NAMES |
+| the daily checklist's board (`checklist`) | each leader's code, to whoever holds the Daily Bonus Plan tab |
+
+**What each reader is handed now.**
+
+- **One definition of who is handed a code** (`seesCodes_`, `api/_lib/portal-core.js`): the people the Access codes list shows codes to, and nobody else. Whoever holds Settings and is not view-only.
+- **The audit log** (`auditWithoutCodes`, `api/_lib/audit.js`): for everybody else the actor's code is masked on every line, the value after `code=` in the *What* column is masked up to the next field, and a code quoted inside a refusal is masked. Who did it (name and role), what, when and whether it was refused all stay. Such a reader can no longer ask for "the lines of code X" either, which would have been a way to try codes out. The screen says under the list that codes are hidden. `auditList` hands out no code unless its caller says the reader may see them.
+- **The desks and the reports:** `req_code` is taken off every row that leaves the server, for every reader (`reqOut_`); the routing still reads it on the stored row. `req_role`, a role's name, stays.
+- **The staff roster:** the code only for a reader who is shown codes (the save of a person's teams is told which code to change, and that save is an admin's).
+- **The Teams answer:** a role's supervisor code is masked for everybody but those; team codes are masked for a view-only code, as before, and now also for a reader who holds neither Teams & Staff nor Settings. A holder of Teams & Staff who is not view-only still reads the codes of the teams they may see: that is the screen that keeps them.
+- **The checklist's board** carries no code.
+- **A code with no name is not shown AS the name** in four places where a requester or a view-only reader would read it: the request screens' "goes to" line (a supervisor, or a role's one supervisor, with no name reads *supervisor has no name*), the view-only Access codes list, the staff roster and the checklist.
+
+**The sweep for codes** (the same test file). A book in which every sign-in code is a marker word; every function the portal registers, asked with no argument (and a few with their usual ones) by ten kinds of reader who are not a full admin: a view-only code, a role with every tab but Settings, a GMO who approves, an OPM, a supervised manager, a manager whose supervisor has no name, finance, a clerk who types payments, the customer-service code, a team code. The answer, as text, must hold no marker but the reader's own. One exception is named: team codes on the Teams & Staff screen, for the teams the reader may see. On the code as merged the sweep lists eleven functions.
+
+**The call app's door** was probed the same way (24 functions, an officer's handset and a leader's). It hands a handset a code in one place only, and on purpose: the way across to the portal, which gives a handset its OWN team code, or a leader the access code that carries their own name (Part of 11 Sept, "the way across, without a second sign-in"). Nothing else carries a code. Not changed.
+
+### 4. What people will see
+
+- A view-only code that presses Finalize, Reopen, an Iliyonasia save or delete, a leave request or decision, or the roles reset is told it is a view-only code and nothing changes.
+- On the Audit log, everybody but a full admin reads `code=****` (four dots) where a code stood, and a line under the list says codes are hidden.
+- Nothing else looks different. The fields that were taken out were drawn by no screen.
+
+### 5. `db/RUN-ME-101`: four counts for the owner
+
+A chat cannot see the live book (CHAT.md section 2, 2 Dec: whatever a chat cannot reach it asks for by SQL). `db/RUN-ME-101-access-codes-four-counts-read-only.sql` is one read-only statement of 2,834 characters that prints four numbers and no name or code: the access codes in the book; how many have NO name; how many are view-only; and how many can open the Audit log without being an admin (the Audit tab, on the code or through its role, and no Settings). The last two say how many people could have read codes before this change. The second says whether any code is still shown by its code where a name should stand (below). `tools/db-checks/access-codes-four-counts-read-only.mjs` runs it on a PostgreSQL made from the whole of `db/schema.sql`: the answer equals the one worked out by hand, the count of line 4 equals what the sign-in's own functions (`resolveTabs`, `pickRoleTabs`, `isReadOnly`) give for every code of its book, the book is unchanged, and thirteen deliberate breaks of the file are each caught. `test/access-codes-four-counts-sql.test.mjs` (six pins) holds that it stays read-only, counts only, flush-left and under one paste.
+
+### 6. Cost (CLAUDE.md section 1)
+
+- Nothing on `/api/upload` or `/api/call`. No read is added anywhere.
+- Each of the eight writes now leaves one audit line, written without being waited for, like every other write.
+- The masks are arithmetic over rows already in memory: at most 1,000 audit lines, a desk's rows, the roles table.
+- Each browser reloads the portal page once (`BUILD 2026-12-09-b`, the same bump as Part 206's addendum).
+
+### 7. Checks
+
+- `test/view-only-wall.test.mjs`, eight tests: the eight writes refused to a view-only code with the sign-in's own tabs, and done by an admin; the wall's one line pinned; the sweep for writes; the leaders' preview writes nothing; the audit log for four kinds of reader; the mask on awkward lines (a code with a blank in it, a field that only ends in "code", both languages of a refusal, an empty line); the sweep for codes; and the five places one by one, with what each answer still says. On a frozen copy of the code as merged six of the eight fail, each for the thing it is about.
+- The whole suite and the two real-browser checks of the Advance report were run on the final files (the counts are in CHAT.md section 4 and in the pull request).
+- **Deliberate breaks on a frozen copy of the repository:** 108 (the door, the roster, the unreadable row, the strict read, the wall, the helper, the card, the audit log's masks, the request rows, the roster, the Teams answer, the checklist, a supervisor with no name). The first run of the first 66 caught 61; the five misses are in Part 206's addendum. A run of 107 then missed one: the staff roster named a collection officer whose access code has no name by that code, and my test had no such code; a test with two such codes (a collection officer's and a legal officer's) was added, with a 108th break for the legal officer's line. Seven breaks were rewritten for the final text and the copies refreshed. **The whole set on the final files: 108 caught, none missed, none that could not be built**, and the log was read line by line (each break is caught by a test of the thing it breaks).
+
+### 8. Mistakes of mine
+
+- **A list that has to be whole had no test that it is whole.** The wall is a list typed by hand, and for four months every new write was added to it or not by memory. Part 59 found one missing and fixed that one. The lesson of that day was written about a function, and should have been a test.
+- **The comment in the list itself said the adjustment writes were on it** ("beside the salary advance and adjustment writes above"). They never were. A comment is not a check.
+- **I mask what a screen shows and forget what the answer carries.** The Access codes list masks codes for a view-only reader, and that was taken for "a view-only reader sees no code". Five other answers carried one in a field no screen draws. What leaves the server is the answer, not the screen.
+- **`select('*')` and `{ ...row }` hand out every column a later migration adds.** `req_code` was added to the request rows by RUN-ME-045 for the routing, and every reader of the desks was sent it from that day.
+- My first sweep for writes counted `cache.delete(` on a Map as a database write, and its reader of the registry missed four names on lines that register several functions. Both were found by reading its output, not by a failure.
+- The suggested-Swahili file was re-indented by my own writer (16,000 changed lines for three rows) before I compared its output with the file's own layout. CHAT.md section 7 already says to. It was put back and written in the file's layout.
+
+### 9. Not done, and found and not changed
+
+- **A code with no name is still shown by its code in ten places.** The collection boards of the dashboard, the month report, the leader reports and the staff export name an officer `name || code`; six records write "by" the same way (who finalized a month, who made an entry). Neither the Access codes form nor the upload can make a code without a name, so this needs a code typed into the database by hand. Line 2 of `RUN-ME-101` says whether one exists; the cure is to give it a name in Settings. Making such a code name nobody on the boards touches the dashboard's own computation, so it is the owner's word first.
+- **A view-only code can still read one phone's enrol token** (`deviceToken`, for whoever holds the Locking tab, which a view-only code passes). The token is that handset's credential at the handset's own door: with it a request can be sent as that phone. It changes nothing in the portal, so by the wall's words it is allowed; putting it on the list is one line. The owner's to say.
+- **A view-only code can still send the weekly Expected Defaulters e-mail** (`emailWeeklyExpdf`): an e-mail to the address in Settings, no change to the book. Its button went in #655 and removing the function is already offered.
+- **The codes that were readable until today.** Nothing records who read the audit log. If a view-only code exists, or a role other than the admin's was ever ticked for the Audit log, the admin's code (and the code of anybody who made changes) could have been read. Changing those codes is the owner's decision; `RUN-ME-101` says how many such readers there are.
+- The audit TABLE still stores the codes, as it always has (an admin reads them, and "which code was saved" is what an admin needs). Only what leaves the server for other readers changed.
+- Team codes are still shown to a holder of Teams & Staff who is not view-only, for the teams they may see. That is the screen that keeps them.
+- The sweep for codes runs each function with no argument: a customer's card and the searches are not swept (they read customers, not codes).
+- Nothing was run against the live database. Not read by a second reader.
+
+### 10. Where it stands
+
+Built, tested and shipped with Part 206's addendum in one pull request, #897. `db/RUN-ME-101` is the owner's to run (four numbers; it changes nothing). The four open points of section 9 wait for the owner's word.

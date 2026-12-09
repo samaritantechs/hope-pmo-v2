@@ -68,11 +68,17 @@ const USERS = {
   GD: { code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE'], tabs: ['advreq', 'advappr', 'advrep'] },
   'KON 123': { code: 'KON 123', name: 'KONGOWE · F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['advreq'], teamCode: true },
   MG1: { code: 'MG1', name: 'MUSA MANAGER', role: 'MANAGER', teams: ['KONGOWE'], tabs: ['advreq'] },
+  // the second read (handbook Part 206, addendum 1): a person who can open Settings, whose role is not spelt ADMIN and who holds no Finance tab; and a view-only auditor
+  PD: { code: 'PD', name: 'THE PMO DATA', role: 'PMO DATA', teams: null, tabs: ['settings', 'advreq', 'advrep'] },
+  AU: { code: 'AU', name: 'THE AUDITOR', role: 'AUDITOR', teams: null, tabs: ['settings', 'audit', 'advrep', 'advfinal'], readOnly: true },
 };
 let db = fakeDb(tables());
 const SENT = [];                       // every write the page sent: [fn, args]
-const REAL = new Set(['advReport', 'advRequestPage', 'advRequest', 'advAmountsSave', 'advAmountsRoleClear']);
-const WRITES = new Set(['advRequest', 'advAmountsSave', 'advAmountsRoleClear']);
+const REAL = new Set(['advReport', 'advRequestPage', 'advRequest', 'advAmountsSave', 'advAmountsRoleClear', 'advFinalize', 'advReopen']);
+const WRITES = new Set(['advRequest', 'advAmountsSave', 'advAmountsRoleClear', 'advFinalize', 'advReopen']);
+/* A WRITE HELD ON ITS WAY (the second read): HOLD names a function and a promise; the stand-in server waits for the promise before it answers that function, so the
+   check can look at the page while a save is on its way, as a slow connection would leave it. */
+let HOLD = null;
 const setting = key => { const r = db._dump('settings').find(x => x.key === key); return r ? r.value : undefined; };
 const warn = console.warn; console.warn = () => {};
 
@@ -92,6 +98,7 @@ const srv = http.createServer((req, res) => {
       let out;
       try {
         if (WRITES.has(fn)) SENT.push([fn, args || {}]);
+        if (HOLD && HOLD.fn === fn) await HOLD.gate;
         out = REAL.has(fn) && user ? await portalApi(db, user, fn, args || {}) : { rows: [] };
       } catch (e) { res.writeHead(e.status || 500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: false, error: String((e && e.message) || e) })); return; }
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, ...out, workspace: 'hopepmo' }));
@@ -420,12 +427,140 @@ async function markup() {
   });
 }
 
+/* ----------------------------------------------------- THE SECOND READ (handbook Part 206, addendum 1) ----------------------------------------------------- */
+async function secondRead(viewport, L) {
+  const withRoles = json => { db = fakeDb(tables()); db._dump('settings').push({ key: 'ADVANCE_AMOUNTS_BY_ROLE', value: json }); SENT.length = 0; };
+  const controls = page => page.$$eval('#advAmtCard select, #advAmtCard input, #advAmtCard button', els => els.map(e => ({ tag: e.tagName, id: e.id || '', off: !!e.disabled })));
+
+  await section(L + ': 13. while a save is on its way the card is locked', async () => {
+    withRoles('{"MANAGER":[100000,300000]}');
+    const { page, errs, dialogs } = await open('FIN', viewport);
+    await page.evaluate(() => go('advrep'));
+    await page.waitForSelector('#advAmtCard', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    await page.selectOption('#advAmtRole', 'MANAGER');
+    await page.waitForTimeout(150);
+    await page.fill('[data-advamt-i="1"]', '350000');
+    let release; HOLD = { fn: 'advAmountsSave', gate: new Promise(r => { release = r; }) };
+    await page.click('#advAmtSave');
+    await page.waitForSelector('#advAmtBusy', { timeout: 4000 });
+    const c1 = await controls(page);
+    check(L + ': every box and button of the card is off while the save is on its way', c1.length >= 8 && c1.every(c => c.off), JSON.stringify(c1.filter(c => !c.off)));
+    check(L + ': the card says it is saving', /Saving\.\.\. please wait\./.test(await cardText(page)));
+    // a second press, a typed amount and a change of role are impossible: the controls are off (a forced click on a disabled button does nothing)
+    await page.click('#advAmtSave', { force: true, timeout: 1000 }).catch(() => {});
+    await page.evaluate(() => { var b = document.getElementById('advAmtSave'); if (b) b.click(); });
+    check(L + ': the draft is as it was, and one save was sent', same(await boxes(page), ['100000', '350000']) && SENT.filter(x => x[0] === 'advAmountsSave').length === 1, JSON.stringify(SENT));
+    // a repaint in the middle (a table search rebuilds the screen): the card is drawn locked again
+    await page.evaluate(() => { document.getElementById('advAmtCard').setAttribute('data-old', '1'); paint(true); });      // what a table search or a sort does: the screen is built again from its head
+    await page.waitForTimeout(250);
+    check(L + ': (the repaint really built the card again)', (await page.$eval('#advAmtCard', el => el.getAttribute('data-old'))) === null);
+    const c2 = await controls(page);
+    check(L + ': a repaint in the middle draws the card locked again', c2.length >= 8 && c2.every(c => c.off) && (await page.$('#advAmtBusy')) !== null, JSON.stringify(c2.filter(c => !c.off)));
+    await shot(page, '#advAmtCard', L.replace(/\s+/g, '-') + '-13-locked');
+    release(); HOLD = null;
+    await waitToast(page, /Saved \(MANAGER\): 100,000, 350,000/);
+    await page.waitForSelector('#advAmtCard #advAmtRole:not([disabled])', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    check(L + ': the answer came: the card is live again and holds what was saved', (await page.$('#advAmtBusy')) === null && same(await boxes(page), ['100000', '350000']) && (await saveOff(page)) === true, JSON.stringify(await boxes(page)));
+    check(L + ': the server holds it', setting('ADVANCE_AMOUNTS_BY_ROLE') === '{"MANAGER":[100000,350000]}', setting('ADVANCE_AMOUNTS_BY_ROLE'));
+    check(L + ': nobody was asked anything', dialogs.length === 0, JSON.stringify(dialogs));
+    // an amount typed in "New amount" and not yet added survives the screen's own re-read
+    await page.fill('#advAmtNew', '250000');
+    await page.evaluate(() => render({ force: true }));
+    await page.waitForTimeout(700);
+    check(L + ': an amount typed and not yet added is still in its box after the report is read again', (await page.$eval('#advAmtNew', e => e.value)) === '250000');
+    check(L + ': 13 no script error', errs.length === 0, errs.join(' | '));
+    await page.close();
+  });
+
+  await section(L + ': 14. a roles\' row that cannot be read is said, and a save asks first', async () => {
+    const TYPO = '{"MANAGER":[100000,300000],"GMO":[70000],}';
+    withRoles(TYPO);
+    const { page, errs, dialogs, st } = await open('FIN', viewport);
+    await page.evaluate(() => go('advrep'));
+    await page.waitForSelector('#advAmtCard', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    const bad = await page.$eval('#advAmtRolesBad', el => { const r = el.getBoundingClientRect(); return { t: el.textContent, right: r.right, vw: window.innerWidth }; }).catch(() => null);
+    check(L + ': the card says the row cannot be read, and that every role is on the general list', !!bad && /ADVANCE_AMOUNTS_BY_ROLE\) cannot be read: every role is on the general list/.test(bad.t) && /haisomeki/.test(bad.t), bad && bad.t.slice(0, 120));
+    check(L + ': the line fits the screen width', !!bad && bad.right <= bad.vw + 1, JSON.stringify(bad && { right: bad.right, vw: bad.vw }));
+    await shot(page, '#advAmtCard', L.replace(/\s+/g, '-') + '-14-unreadable');
+    await page.selectOption('#advAmtRole', 'FIELD OFFICER');
+    await page.waitForTimeout(150);
+    await page.fill('[data-advamt-i="0"]', '30000');
+    st.accept = false;                                       // the person says No
+    await page.click('#advAmtSave');
+    await page.waitForTimeout(300);
+    check(L + ': Update asks first, in both languages', dialogs.length === 1 && /cannot be read\. Saving starts that row afresh with the list of FIELD OFFICER alone/.test(dialogs[0]) && /haisomeki/.test(dialogs[0]), JSON.stringify(dialogs));
+    check(L + ': No sends nothing and the row is as the hand left it', SENT.length === 0 && setting('ADVANCE_AMOUNTS_BY_ROLE') === TYPO && (await saveOff(page)) === false, JSON.stringify(SENT));
+    st.accept = true;                                        // the person says Yes
+    await page.click('#advAmtSave');
+    await waitToast(page, /Saved \(FIELD OFFICER\)/);
+    await page.waitForTimeout(500);
+    const sent = SENT.filter(x => x[0] === 'advAmountsSave');
+    check(L + ': Yes sends the role, the list and the word', sent.length === 1 && sent[0][1].role === 'FIELD OFFICER' && sent[0][1].overwriteUnreadable === true, JSON.stringify(sent));
+    check(L + ': the row is written afresh with that role alone', setting('ADVANCE_AMOUNTS_BY_ROLE') === '{"FIELD OFFICER":[30000,90000]}', setting('ADVANCE_AMOUNTS_BY_ROLE'));
+    check(L + ': and the card no longer says the row cannot be read', (await page.$('#advAmtRolesBad')) === null);
+    check(L + ': 14 no script error', errs.length === 0, errs.join(' | '));
+    await page.close();
+    // a reader of the report is told too, with nothing to press
+    withRoles(TYPO);
+    const r = await open('GD', viewport);
+    await r.page.evaluate(() => go('advrep'));
+    await r.page.waitForSelector('#advAmtCard', { timeout: 8000 });
+    await r.page.waitForTimeout(300);
+    const rt = await cardText(r.page);
+    check(L + ': a reader is told the row cannot be read, and has nothing to press', /cannot be read: every role is on the general list until an admin corrects it/.test(rt) && (await r.page.$('#advAmtCard button')) === null, rt.slice(0, 200));
+    await r.page.close();
+  });
+}
+async function whoMay() {
+  await section('15. a person who can open Settings (the role is not ADMIN, no Finance tab) is shown the card to change, and the save goes through', async () => {
+    db = fakeDb(tables()); SENT.length = 0;
+    const { page, errs } = await open('PD');
+    await page.evaluate(() => go('advrep'));
+    await page.waitForSelector('#advAmtCard', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    check('settings holder: the card has the role box and the Update button', (await page.$('#advAmtRole')) !== null && (await page.$('#advAmtSave')) !== null);
+    await page.selectOption('#advAmtRole', 'MANAGER');
+    await page.waitForTimeout(150);
+    await page.fill('[data-advamt-i="0"]', '100000');
+    await page.click('#advAmtSave');
+    await waitToast(page, /Saved \(MANAGER\)/);
+    await page.waitForTimeout(400);
+    check('settings holder: the save was not refused at the door (it was: "This screen is not open to your role yet")', /Saved \(MANAGER\)/.test(await toastText(page)) && /"MANAGER":\[90000,100000\]/.test(setting('ADVANCE_AMOUNTS_BY_ROLE') || ''), (await toastText(page)).slice(0, 140));
+    check('settings holder: no script error', errs.length === 0, errs.join(' | '));
+    await page.close();
+  });
+  await section('16. a view-only code is shown Finalize and is refused when it presses it: the month stays open', async () => {
+    db = fakeDb(tables()); SENT.length = 0;
+    const { page, errs, dialogs } = await open('AU');
+    await page.evaluate(() => go('advrep'));
+    await page.waitForSelector('#advAmtCard', { timeout: 8000 });
+    await page.waitForTimeout(300);
+    check('view-only: the amounts card is text, with nothing to press', (await page.$('#advAmtCard select')) === null && (await page.$('#advAmtCard button')) === null);
+    const fin = await page.$('#advFinalizeBtn');
+    if (fin) {
+      await fin.click();
+      await waitToast(page, /view-only code/);
+      check('view-only: Finalize is refused in the wall\'s own words', /view-only code: it can open every screen but never change anything/.test(await toastText(page)), (await toastText(page)).slice(0, 160));
+    } else check('view-only: the page offers no Finalize button', true);
+    check('view-only: the month is not finalized', !setting('ADV_FINALIZED') || setting('ADV_FINALIZED') === '' || setting('ADV_FINALIZED') === '{}', String(setting('ADV_FINALIZED')));
+    check('view-only: at most one press reached the server, and it changed nothing', SENT.filter(x => x[0] === 'advFinalize').length <= 1 && db._dump('audit_log').every(a => a.ok !== true || a.action !== 'advFinalize'));
+    check('view-only: no script error', errs.length === 0, errs.join(' | '));
+    await page.close();
+  });
+}
+
 await finance({ width: 1366, height: 860 }, 'desktop finance');
 await finance({ width: 390, height: 800 }, 'phone finance');
 await finance({ width: 360, height: 760 }, 'small phone finance');
 await requests();
 await reader();
 await markup();
+await secondRead({ width: 1366, height: 860 }, 'desktop second read');
+await secondRead({ width: 390, height: 800 }, 'phone second read');
+await whoMay();
 
 await browser.close(); srv.close(); console.warn = warn;
 for (const s of ok) console.log('ok   ' + s);

@@ -68,6 +68,14 @@ export const AUDITED = new Set([
   // ... and the amounts a staff member may ask for (handbook Part 204): a setting that decides what a request may be for. Since Part 206 the amounts
   // are set for each role: the save names the role (KEEP holds `role`), and taking a role's own list off is a write of its own.
   'advAmountsSave', 'advAmountsRoleClear',
+  /* EIGHT WRITES THAT WERE NEVER ON THIS LIST, so a view-only code could do every one of them (found 9 Dec 2026, handbook Part 206, addendum 1: the wall at the one door
+     refuses a view-only code the functions named HERE and no others, and a view-only code passes every tab gate). Finalizing and reopening the advance month; recording,
+     amending and deleting an Iliyonasia entry (it moves collection, recovery and commission); filing and deciding a leave request (the advance's own two are above);
+     and resetting the roles' tabs. test/view-only-wall.test.mjs sweeps every registered function for a database write that is not named here, so the next one is a red test. */
+  'advFinalize', 'advReopen',
+  'adjustmentRecord', 'adjustmentAmend', 'adjustmentDelete',
+  'leaveRequest', 'leaveDecide',
+  'resetRoleTabs',
   // destructive maintenance
   'purgeSnapshots', 'purgeSuperseded', 'followupClean',
   /* THE COMPANY PHONE REGISTER. Locking a handset is an act against a named employee, and
@@ -99,7 +107,8 @@ export const AUDITED = new Set([
 /** The ONLY argument fields that ever reach the table. Anything not named here is dropped --
     which is the point, and is why this is a list of what is kept rather than a list of what is
     stripped. A new argument nobody thought about is excluded by default. */
-const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts'];   // amounts: the salary-advance list, numbers only (see subjectOf)
+// amounts: the salary-advance list, numbers only (see subjectOf); overwriteUnreadable: a role's amounts saved over a row that could not be read (handbook Part 206, addendum 1)
+const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts', 'overwriteUnreadable'];
 
 /** One short line describing WHICH thing was acted on, or null. Never an amount, never a phone
     number, never free text. Capped hard, because a caller can put anything in a field. */
@@ -123,6 +132,29 @@ export function subjectOf(args) {
 }
 
 const short = v => (v == null ? null : String(v).replace(/\s+/g, ' ').trim().slice(0, 240) || null);
+
+/* A CODE IS A PASSWORD, IN THE LOG TOO (handbook Part 207; found 9 Dec 2026).
+
+   The log names an actor by the code they signed in with (`actor_code`), names an access code that was saved or deleted in its subject (`code=...`: KEEP holds
+   `code`), and two refusals quote the code that was typed ("The code "X" is already in use"). An admin sees every code on the Access codes list, so the log tells an
+   admin nothing new. Everybody else who may read the log must never be handed them: a view-only code, and a role the Audit tab is ticked for. The Access codes list
+   masks them for exactly those readers ("A code IS a password ... checking the system and collecting its keys are different jobs"), and this was the way around it:
+   one look at the log gave a view-only code the admin's own code.
+
+   What such a reader is given: who (name and role), what, when, and whether it was refused. Never a code. The subject keeps its other fields (`role=`, `name=`), so
+   "a code was saved for A NEW MANAGER, role GMO" is still readable; the value after `code=` is masked up to the next field KEEP names, or the end. */
+const CODE_HIDDEN = '\u2022\u2022\u2022\u2022';
+const CODE_FIELD = 'code' + '=';
+const SUBJECT_CODE = new RegExp('(^|\\s)' + CODE_FIELD + '.*?(?=\\s(?:' + KEEP.join('|') + ')=|$)');
+const ERROR_CODE = /((?:code|msimbo)\s+)"[^"]*"/gi;
+export function auditWithoutCodes(row) {
+  if (!row || typeof row !== 'object') return row;
+  const r = { ...row };
+  if (r.actor_code) r.actor_code = CODE_HIDDEN;
+  if (r.subject) r.subject = String(r.subject).replace(SUBJECT_CODE, (whole, before) => before + CODE_FIELD + CODE_HIDDEN);
+  if (r.error) r.error = String(r.error).replace(ERROR_CODE, '$1"' + CODE_HIDDEN + '"');
+  return r;
+}
 
 /** Fire and forget. Returns nothing and throws nothing, ever. */
 export function auditWrite(db, row) {
@@ -159,8 +191,11 @@ export async function audited(db, user, fn, args, run) {
 }
 
 /** The tab. Newest first, one page at a time -- a log is read from the top and the whole of it
-    is never the question. */
-export async function auditList(db, { limit = 200, actor = null, action = null, from = null, to = null } = {}) {
+    is never the question.
+
+    `codes` says whether THIS reader may be handed access codes (see auditWithoutCodes). It is false unless the caller says otherwise, so a new caller that forgets
+    it hands out none. A reader who may not see codes cannot ask for one person's lines by their code either (`actor`): that would be a way to try codes out. */
+export async function auditList(db, { limit = 200, actor = null, action = null, from = null, to = null } = {}, { codes = false } = {}) {
   const n = Math.max(1, Math.min(1000, parseInt(limit, 10) || 200));
   let rows = [];
   let available = true;
@@ -169,7 +204,7 @@ export async function auditList(db, { limit = 200, actor = null, action = null, 
       let q = db.from('audit_log')
         .select('at, actor_code, actor_name, actor_role, action, ref, team, subject, ok, error, ms')
         .order('at', { ascending: false }).limit(n);
-      if (actor) q = q.eq('actor_code', actor);
+      if (actor && codes) q = q.eq('actor_code', actor);
       if (action) q = q.eq('action', action);
       if (from) q = q.gte('at', from);
       if (to) q = q.lte('at', to + 'T23:59:59.999Z');
@@ -179,10 +214,12 @@ export async function auditList(db, { limit = 200, actor = null, action = null, 
     available = false;                 // the migration has not been run yet
   }
   rows = rows.slice(0, n);
+  if (!codes) rows = rows.map(auditWithoutCodes);
   return {
     rows,
     count: rows.length,
     available,
+    codesHidden: !codes,
     /* Told plainly rather than shown as an empty table, which reads as "nobody has done
        anything" -- the one conclusion an audit log must never invite by accident. */
     note: available ? null

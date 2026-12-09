@@ -147,6 +147,8 @@ export async function checklistPlanSave(db, user, args = {}) {
 
 /* ------------------------------------------------------------------ the window (Daily Checklist tab) */
 const ENTRY_COLS = 'id, code, name, role, item_id, ticked_at, late, photo_at, photo_bytes';
+// What stands where a person's entry has no name: never their code (a code is a password: handbook Part 207).
+const NO_NAME = '(hana jina / no name)';
 const canSeeAll_ = user => K(user && user.role) === 'ADMIN' || !!(user && user.tabs && user.tabs.includes('bonusplan'));
 
 /** The day: this person's role's tasks for the weekday, each with their own tick and photo. */
@@ -179,7 +181,8 @@ export async function checklist(db, user, args = {}, nowMs = Date.now()) {
     const by = {};
     for (const e of all) {
       const k = String(e.code);
-      const b = by[k] || (by[k] = { code: k, name: e.name || k, role: K(e.role), done: 0, late: 0, photos: 0, total: 0, last: null });
+      // The board is keyed by the person's code and never carries it: a code is a password, and this board goes to whoever holds the Daily Bonus Plan tab (handbook Part 207).
+      const b = by[k] || (by[k] = { name: e.name || NO_NAME, role: K(e.role), done: 0, late: 0, photos: 0, total: 0, last: null });
       if (e.ticked_at) { b.done++; if (e.late) b.late++; if (!b.last || String(e.ticked_at) > b.last) b.last = String(e.ticked_at); }
       if (e.photo_at) b.photos++;
     }
@@ -308,7 +311,7 @@ export async function checklistPhotoGet(db, user, args = {}) {
   } catch (e) { if (tableMissing(e)) bad(CK_NOT_READY); throw e; }
   if (!row) bad('Hakuna picha. / No such entry.');
   if (String(row.code) !== String(user.code) && !canSeeAll_(user)) forbid('Picha hii si yako. / This photo is not yours to open.');
-  return { ok: true, id: row.id, name: row.name || row.code, role: row.role || '', day: row.day, activity: row.activity || '',
+  return { ok: true, id: row.id, name: row.name || NO_NAME, role: row.role || '', day: row.day, activity: row.activity || '',
     cutoff: row.cutoff || '', ticked_at: row.ticked_at || null, late: !!row.late,
     photo: row.photo || null, photo_at: row.photo_at || null, photo_bytes: row.photo_bytes || null };
 }

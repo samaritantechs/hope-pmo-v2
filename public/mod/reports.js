@@ -1362,7 +1362,9 @@ VIEWS.audit = function(){
       col('team','Team'), col('ref','REF'), col('subject','What'),
       col('error','Why not'), col('ms','ms','num')];
     S.foot = 'Kumbukumbu haihifadhi maudhui — majina, namba na maoni hayamo. '
-      + '/ The log records the act, not the data: no amounts, no phone numbers, no comment text.';
+      + '/ The log records the act, not the data: no amounts, no phone numbers, no comment text.'
+      // A code is a password: only a full admin is handed the access codes in the log (handbook Part 207). Everybody else is told that they are hidden.
+      + (d.codesHidden ? ' Misimbo ya kuingia imefichwa kwenye kumbukumbu hii. / Access codes are hidden in this log.' : '');
   });
 };
 

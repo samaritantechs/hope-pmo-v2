@@ -92,6 +92,18 @@ export function advAmountsRolesOf(stored) {
   return out;
 }
 
+/** WHETHER THE ROLES' ROW CAN BE READ AT ALL (handbook Part 206, addendum 1): 'none' (no row, or an empty one), 'saved' (a JSON object, whatever its entries hold) or
+    'invalid' (text that is not a JSON object: a row somebody edited by hand, one comma too many is enough). The reader above treats an invalid row as "no role has its own
+    list", which is right for a request (it falls back, it never fails); but the report SAYS so, as it does for the general list (advAmountsSource), and a save does not write
+    over such a row without being told to, because whatever lists the text still holds would be gone with nothing said. */
+export function advAmountsRolesSource(stored) {
+  const s = String(stored == null ? '' : stored).trim();
+  if (!s) return 'none';
+  let o;
+  try { o = JSON.parse(s); } catch (e) { o = null; }
+  return o && typeof o === 'object' && !Array.isArray(o) ? 'saved' : 'invalid';
+}
+
 /** THE LIST OF ONE ROLE: { list, own, role }. `own` says whether the list is the role's own; when it is not, `list` is the general list
     (advAmountsFrom). A blank role has the general list. */
 export function advAmountsForRole(generalStored, rolesStored, role) {

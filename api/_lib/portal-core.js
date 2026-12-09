@@ -7,7 +7,7 @@ import { ownEntry, nameText } from './own-name.js';
 import { nameOrNull, leaderCell, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
 import { ADV_APPROVALS } from './importers.js';
 import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText,
-  advAmountsRolesOf, advAmountsForRole, advAmountsRolesText } from './adv-amounts.js';
+  advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
@@ -2339,6 +2339,7 @@ async function advRouting_(db) {
   }
   return advRoutingOf_(roleRows, codeRows, on);
 }
+const ROUTE_NO_NAME = '(msimamizi hana jina / supervisor has no name)';
 /** Where ONE request goes, from the requester written on it (req_role / req_code):
       supervisor  the requester's code names a supervisor: that one person, whatever the zone
       role        the requester's role names an approver role: every holder of it, in zone
@@ -2363,11 +2364,12 @@ function advRouteOf_(routing, r) {
   }
   // The code's own supervisor first, then the one named for the whole role, then the role.
   const sup = code ? routing.supervisorOf(code) : null;
-  if (sup) return { kind: 'supervisor', to: K(sup.code), name: sup.name || sup.code, dept: false };
+  // The name is what a requester is SHOWN ("goes to: ..."): a supervisor's code with no name is never shown in its place (a code is a password: handbook Part 207).
+  if (sup) return { kind: 'supervisor', to: K(sup.code), name: sup.name || ROUTE_NO_NAME, dept: false };
   const c = code ? routing.codes.get(code) : null;
   const roleOf = role || sheetRole || (c ? K(c.role) : '');
   const dept = roleOf ? routing.deptSupervisorOf.get(roleOf) : null;
-  if (dept) return { kind: 'supervisor', to: K(dept.code), name: dept.name || dept.code, dept: true, role: roleOf, ...(guess ? { guess: true } : {}) };
+  if (dept) return { kind: 'supervisor', to: K(dept.code), name: dept.name || ROUTE_NO_NAME, dept: true, role: roleOf, ...(guess ? { guess: true } : {}) };
   const a = roleOf ? routing.approverOf.get(roleOf) : null;
   if (a) return { kind: 'role', to: a, ...(guess ? { guess: true } : {}) };
   return { kind: 'none', to: null, role: roleOf || null };
@@ -2551,6 +2553,9 @@ function advRoleSame_(a, b) {
 const advCustomerService_ = user => !isAdminUser(user) && advRoleSame_(user.role, 'CUSTOMER SERVICE');
 const advAgentNames_ = agentRows => [...new Set((agentRows || []).flatMap(a => String(a.names || '').split(/[,;]/).map(s => s.trim()).filter(Boolean)))]
   .sort((a, b) => a.localeCompare(b));
+/** Whether a name is on the call-agents roster: the screen's own match (K of the roster's name against K of the registry's), asked by the request checks. */
+const advOnRoster_ = (agentRows, name) => { const k = K(name); return !!k && advAgentNames_(agentRows).some(n => K(n) === k); };
+const ADV_NOT_ON_ROSTER = 'Jina hilo halipo kwenye orodha ya mawakala wa simu. / That name is not on the call-agents roster.';
 /** The request tab: the names of the viewer's ROLE in their zone(s) -- "each role see list of
     names under their roles in the zone only, credit can't be choosing names mixed with FOs"
     -- id, name, role, zone and nothing else; the amounts on offer; whether the picked name's
@@ -2676,13 +2681,21 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
     // A roster name with no registry row (advCustomerService_): the name is the identity.
     const agents = await advRead_(() => db.from('call_agents').select('names'));
     const hit = advAgentNames_(agents).find(n => K(n) === K(staffName));
-    if (!hit) throw badRequest('Jina hilo halipo kwenye orodha ya mawakala wa simu. / That name is not on the call-agents roster.');
+    if (!hit) throw badRequest(ADV_NOT_ON_ROSTER);
     const reg = (await advRead_(() => db.from('staff_registry').select('*').ilike('name', hit).limit(2))) || [];
     s = reg.find(r => K(r.status) !== 'INACTIVE') || { id: null, name: hit, role: 'CUSTOMER SERVICE', zone: null, account: null, status: 'Active' };
   } else {
-    const { data: row, error: sErr } = await db.from('staff_registry').select('*').eq('id', staffId).maybeSingle();
+    /* THE CUSTOMER-SERVICE CODE ASKS FOR NAMES OF ITS ROSTER, AND THIS CHECK SAYS SO TOO (handbook Part 206, addendum 1). The screen offers that shared code the names of
+       the call-agents roster and nothing else (advRequestPage); this check took ANY staff ID from it, because the role rule below is waived for customer service (a roster
+       name's registry row carries whatever role HR typed). So a request made up by hand could ask for a field officer or a manager under the customer-service code: at the
+       customer-service list's amounts, sent to the customer-service desk, and taking that person's one request of the month. Now the registry row a staff ID names must
+       carry a roster name, matched exactly as the screen matches them (K of the two names). One small read, for that code alone, beside the registry read. */
+    const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(),
+      cs ? advRead_(() => db.from('call_agents').select('names')) : null]);
+    const { data: row, error: sErr } = got;
     if (sErr) { if (advMissing_(sErr)) throw badRequest(ADV_NOTE); throw new Error(sErr.message); }
     s = row;
+    if (cs && s && !advOnRoster_(agents, s.name)) throw badRequest(ADV_NOT_ON_ROSTER);
   }
   if (!s) throw badRequest('Jina hilo halipo kwenye orodha ya wafanyakazi. / That staff is not in the registry.');
   if (K(s.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / This staff is marked inactive.');
@@ -2751,17 +2764,32 @@ async function advAmountsSave(db, user, p) {
   /* ONE ROLE'S OWN LIST (handbook Part 206; the owner, 9 Dec 2026: "Should be per role so I choose role then set update"). The role must be one Roles & access knows,
      read from the two tables as they are this second (a role made a moment ago counts, one that is gone does not), and the setting is read FRESH before it is written
      back whole, as the month's is (advFinalize): a stale memo must not write another instance's older lists over a newer save. */
+  /* THE READ THIS WRITE STANDS ON IS STRICT (handbook Part 206, addendum 1): if the setting cannot be read this second, nothing is saved and the person is told to try again.
+     settingFresh_ otherwise falls back to this server's memo, which can be up to twenty seconds older than another server's save: written back whole, it would put that
+     server's lists back as they were. A reader may fall back; a save that writes back what it read may not. */
   const [roleRows, codeRows, rolesRaw] = await Promise.all([fetchAll(() => db.from('roles').select('role')), fetchAll(() => db.from('access_codes').select('role')),
-    settingFresh_(db, ADV_AMOUNTS_ROLES_KEY)]);
+    settingFresh_(db, ADV_AMOUNTS_ROLES_KEY, { strict: true })]);
   if (!advAmtRoleNames_(roleRows, codeRows).includes(role)) {
     const shown = role.slice(0, 60);
     throw badRequest('Wadhifa "' + shown + '" haupo kwenye Nafasi na ruhusa. / Role "' + shown + '" is not on Roles & access.');
   }
+  /* A ROW THAT CANNOT BE READ IS NOT WRITTEN OVER IN SILENCE (the same addendum). A row edited by hand into something that is not a JSON object (one comma too many) reads
+     as "no role has its own list"; saving one role then wrote the row back with that role alone, and every list the text still held was gone with nothing said. Now the
+     save is refused with the reason, unless the person was asked and agreed to start the row afresh (overwriteUnreadable: the card asks, because the report says the row
+     cannot be read: amountsRolesSource). */
+  const unreadable = advAmountsRolesSource(rolesRaw) === 'invalid';
+  if (unreadable && !(p && p.overwriteUnreadable === true)) throw badRequest(ADV_ROLES_UNREADABLE);
   const all = advAmountsRolesOf(rolesRaw);
   all[role] = c.list;
   await advWriteAmountRoles_(db, all);
-  return { role, amounts: c.list, own: true, saved: true };
+  return unreadable ? { role, amounts: c.list, own: true, saved: true, startedAfresh: true } : { role, amounts: c.list, own: true, saved: true };
 }
+const ADV_ROLES_UNREADABLE = 'Safu ya viwango vya kila wadhifa kwenye Settings (ADVANCE_AMOUNTS_BY_ROLE) haisomeki, kwa hiyo hakuna kilichohifadhiwa: kuhifadhi kungefuta kilichomo. '
+  + 'Irekebishe kwenye Settings, au hifadhi tena ukikubali kuianza upya. / The roles\' amounts row in Settings (ADVANCE_AMOUNTS_BY_ROLE) cannot be read, so nothing was saved: '
+  + 'a save would replace whatever it holds. Correct it in Settings, or save again and agree to start it afresh.';
+const ADV_ROLES_UNREADABLE_CLEAR = 'Safu ya viwango vya kila wadhifa kwenye Settings (ADVANCE_AMOUNTS_BY_ROLE) haisomeki: hakuna orodha ya wadhifa inayoweza kuondolewa, na kila wadhifa unatumia '
+  + 'orodha ya jumla. Irekebishe kwenye Settings. / The roles\' amounts row in Settings (ADVANCE_AMOUNTS_BY_ROLE) cannot be read: there is no role\'s list to take off, and every '
+  + 'role is on the general list. Correct it in Settings.';
 async function advWriteAmountRoles_(db, all) {
   const { error } = await db.from('settings').upsert({ key: ADV_AMOUNTS_ROLES_KEY, value: advAmountsRolesText(all) }, { onConflict: 'key' });
   if (error) throw new Error(error.message);
@@ -2773,7 +2801,8 @@ async function advWriteAmountRoles_(db, all) {
 async function advAmountsRoleClear(db, user, p) {
   const role = K(p && p.role);
   if (!role) throw badRequest('Chagua wadhifa. / Choose a role.');
-  const fresh = await settingsFresh_(db, [ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY]);
+  const fresh = await settingsFresh_(db, [ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY], { strict: true });     // strict: this write stands on the read, as the save's does
+  if (advAmountsRolesSource(fresh[ADV_AMOUNTS_ROLES_KEY]) === 'invalid') throw badRequest(ADV_ROLES_UNREADABLE_CLEAR);
   const all = advAmountsRolesOf(fresh[ADV_AMOUNTS_ROLES_KEY]);
   if (!Object.prototype.hasOwnProperty.call(all, role)) {
     const shown = role.slice(0, 60);
@@ -2801,6 +2830,16 @@ const advLeanRow_ = (r, user, ms) => ({ approval: r.approval, amount: num(r.amou
   finalClosed: !!(ms && advClosed_(r, ms)) });
 const advLeanMonth_ = ms => ({ month: ms.month, finalized: !!ms.finalized, closed: !!ms.closed, reopenUntil: ms.reopenUntil || null });
 const advLeanDesk_ = desk => ({ admin: !!(desk && desk.admin), finance: !!(desk && desk.finance) });
+/** A CODE IS A PASSWORD, ON A REQUEST TOO (handbook Part 207). A request carries the code its requester signed in with (`req_code`: the routing reads it, to find a
+    named supervisor), and the desks and the reports handed each row to the page whole. No screen draws it. An approver's browser was sent it all the same: a GMO who
+    opened the desk was handed the access code of every manager whose request waited there, and with a manager's code a GMO signs in as the manager. It never leaves
+    the server now: every request row of a desk or a report goes out through this, for every reader (an admin reads codes on the Access codes list; nothing here needs
+    one). `req_role` stays: it is a role's name, and the desk shows it. */
+/** WHO IS HANDED A SIGN-IN CODE: the people the Access codes list shows codes to, and nobody else. Whoever holds Settings (requireAdmin) and is not view-only. */
+const seesCodes_ = user => isAdminUser(user) && !(user && user.readOnly);
+const CODE_HIDDEN = '\u2022\u2022\u2022\u2022';
+const reqOut_ = r => { if (!r || typeof r !== 'object' || !('req_code' in r)) return r; const o = { ...r }; delete o.req_code; return o; };
+const reqOutAll_ = list => (list || []).map(reqOut_);
 function advLeanReport_(o, user) {
   return { on: o.on, note: null, rows: o.rows.map(r => advLeanRow_(r, user, o.monthState)), count: o.count, approval: o.approval, amount: o.amount, approved: o.approved,
     approvedAmount: o.approvedAmount, month: o.month, monthState: advLeanMonth_(o.monthState), canFinalize: !!o.canFinalize, openDecided: o.openDecided,
@@ -2864,7 +2903,7 @@ async function advQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now(
     .filter(x => x.rt.kind === 'none' || (x.rt.kind === 'role' && !holds(x.rt.to, x.r.zone)))
     .map(x => ({ staff_name: x.r.staff_name, req_role: x.r.req_role || x.r.staff_role, zone: x.r.zone,
       why: x.rt.kind === 'none' ? 'no approver set' : 'no ' + x.rt.to + ' holds zone ' + (K(x.r.zone) || '?') })) : [];
-  const out = { on, note: on ? null : ADV_NOTE, pending, recent, closed, count: pending.length, closedCount: closed.length,
+  const out = { on, note: on ? null : ADV_NOTE, pending: reqOutAll_(pending), recent: reqOutAll_(recent), closed: reqOutAll_(closed), count: pending.length, closedCount: closed.length,
     expiredCount: closed.filter(r => r.approval === ADV_EXPIRED).length, month, monthState: ms,
     amount: pending.reduce((s2, r) => s2 + num(r.amount), 0),
     zones: zones === null ? [...new Set((pending0 || []).concat(recent0 || []).map(r => K(r.zone)).filter(Boolean))].sort() : zones,
@@ -3087,7 +3126,7 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
     byZone.set(z, s);
   }
   const summary = [...byZone.values()].sort((a, b) => a.zone.localeCompare(b.zone));
-  const out = { rows, count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : ADV_NOTE,
+  const out = { rows: reqOutAll_(rows), count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : ADV_NOTE,
     amount: rows.reduce((s2, r) => s2 + num(r.amount), 0),
     approved: rows.filter(r => K(r.approval) === 'APPROVED').length,
     approvedAmount: rows.filter(r => K(r.approval) === 'APPROVED').reduce((s2, r) => s2 + num(r.amount), 0),
@@ -3099,6 +3138,8 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
     desk, routingOn: routing ? routing.on : true, routingNote: routing && !routing.on ? ADV_ROUTE_NOTE : null,
     // THE AMOUNTS ON OFFER and who may change them (handbook Part 204): the advfinal holder and an admin, never a view-only code.
     amounts: advAmountsFrom(amountsRaw), amountsSource: advAmountsSource(amountsRaw), canAmounts: !user.readOnly && canFinalize,
+    // Whether the roles' row can be read at all ('none', 'saved', or 'invalid': edited by hand into something that is not a JSON object). The card says so; a save asks first.
+    amountsRolesSource: advAmountsRolesSource(amountRolesRaw),
     amountsRule: { min: ADV_AMOUNT_MIN, max: ADV_AMOUNT_MAX, count: ADV_AMOUNTS_MAX_COUNT },
     // THE ROLES' AMOUNTS (handbook Part 206): every role of Roles & access, A to Z, with the list its staff are offered now and whether that list is the role's own
     // (`own`) or the general one above. `amounts` stays the general list, so a page from before this change still draws what it drew.
@@ -3325,13 +3366,17 @@ async function leaveRequest(db, user, p, nowMs = Date.now()) {
   if (cs && !staffId) {
     const agents = await leaveRead_(() => db.from('call_agents').select('names'));
     const hit = advAgentNames_(agents).find(n => K(n) === K(staffName));
-    if (!hit) throw badRequest('Jina hilo halipo kwenye orodha ya mawakala wa simu. / That name is not on the call-agents roster.');
+    if (!hit) throw badRequest(ADV_NOT_ON_ROSTER);
     const reg = (await leaveRead_(() => db.from('staff_registry').select('*').ilike('name', hit).limit(2))) || [];
     s = reg.find(r => K(r.status) !== 'INACTIVE') || { id: null, name: hit, role: 'CUSTOMER SERVICE', zone: null, status: 'Active' };
   } else {
-    const { data: row, error: sErr } = await db.from('staff_registry').select('*').eq('id', staffId).maybeSingle();
+    // The customer-service code asks for names of its roster, by staff ID too: the rule advRequest states (handbook Part 206, addendum 1), for the same reason.
+    const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(),
+      cs ? leaveRead_(() => db.from('call_agents').select('names')) : null]);
+    const { data: row, error: sErr } = got;
     if (sErr) { if (leaveMissing_(sErr)) throw badRequest(LEAVE_NOTE); throw new Error(sErr.message); }
     s = row;
+    if (cs && s && !advOnRoster_(agents, s.name)) throw badRequest(ADV_NOT_ON_ROSTER);
   }
   if (!s) throw badRequest('Jina hilo halipo kwenye orodha ya wafanyakazi. / That staff is not in the registry.');
   if (K(s.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / This staff is marked inactive.');
@@ -3404,7 +3449,7 @@ async function leaveQueue(db, user, { zone, lean = false } = {}, nowMs = Date.no
     .filter(x => x.rt.kind === 'none' || (x.rt.kind === 'role' && !holds(x.rt.to, x.r.zone)))
     .map(x => ({ staff_name: x.r.staff_name, req_role: x.r.req_role || x.r.staff_role, zone: x.r.zone,
       why: x.rt.kind === 'none' ? 'no approver set' : 'no ' + x.rt.to + ' holds zone ' + (K(x.r.zone) || '?') })) : [];
-  const out = { on, note: on ? null : LEAVE_NOTE, pending, recent, expired, count: pending.length, expiredCount: expired.length,
+  const out = { on, note: on ? null : LEAVE_NOTE, pending: reqOutAll_(pending), recent: reqOutAll_(recent), expired: reqOutAll_(expired), count: pending.length, expiredCount: expired.length,
     days: pending.reduce((s2, r) => s2 + num(r.days), 0),
     zones: zones === null ? [...new Set((pending0 || []).concat(recent0 || []).map(r => K(r.zone)).filter(Boolean))].sort() : zones,
     noZoneTeams, approvals: LEAVE_APPROVALS.slice(1), desk, unrouted, routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
@@ -3498,7 +3543,7 @@ async function leaveReport(db, user, { from, to, approval, zone } = {}, nowMs = 
     byZone.set(z, s);
   }
   const summary = [...byZone.values()].sort((a, b) => a.zone.localeCompare(b.zone));
-  return { rows, count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : LEAVE_NOTE,
+  return { rows: reqOutAll_(rows), count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : LEAVE_NOTE,
     days: rows.reduce((s2, r) => s2 + num(r.days), 0),
     approved: rows.filter(r => K(r.approval) === 'APPROVED').length,
     approvedDays: rows.filter(r => K(r.approval) === 'APPROVED').reduce((s2, r) => s2 + num(r.days), 0),
@@ -8240,6 +8285,10 @@ async function staffRoster(db, user) {
         teams: v.teams.sort(), source: 'teams' }, v.no));
     }
   }
+  /* A CODE IS A PASSWORD (handbook Part 207): a collection or a legal officer is an access code, and this list handed the code itself to every holder of the Teams tab
+     (and showed it AS the name where a code has none). Only a reader the Access codes list shows codes to is handed one here (it is what saveStaffTeams is told
+     which code to change); everybody else reads the name, the role and the teams. */
+  const codes = seesCodes_(user), NO_NAME = '(hana jina / no name)';
   /* The collection officers, from their access codes. A code with NO teams means "every team"
      everywhere else in this system, and such a person is not a collection officer with a
      distributed portfolio -- they are left off the board for the same reason, and showing them
@@ -8254,8 +8303,8 @@ async function staffRoster(db, user) {
     if (!isPmoRole(c.role, pmoRoleName)) continue;
     if (!c.teams || !c.teams.length) continue;
     const held = upperTeams(c.teams).filter(t => teamAllowed(user, t));
-    out.push(withPhone({ name: c.name || c.code, role: STAFF_COLLECTION_ROLE,
-      roleLabel: pmoRoleName, code: c.code, teams: held.sort(), source: 'access_code' },
+    out.push(withPhone({ name: c.name || (codes ? c.code : NO_NAME), role: STAFF_COLLECTION_ROLE,
+      roleLabel: pmoRoleName, ...(codes ? { code: c.code } : {}), teams: held.sort(), source: 'access_code' },
       collNo.get(K(c.name || c.code))));
   }
   /* The legal officers, from their access codes -- same shape as collection, same reason: a
@@ -8270,8 +8319,8 @@ async function staffRoster(db, user) {
     if (!isLegalRole(c.role, legalRoleName)) continue;
     if (!c.teams || !c.teams.length) continue;
     const held = upperTeams(c.teams).filter(t => teamAllowed(user, t));
-    out.push(withPhone({ name: c.name || c.code, role: STAFF_LEGAL_ROLE,
-      roleLabel: legalRoleName, code: c.code, teams: held.sort(), source: 'access_code' },
+    out.push(withPhone({ name: c.name || (codes ? c.code : NO_NAME), role: STAFF_LEGAL_ROLE,
+      roleLabel: legalRoleName, ...(codes ? { code: c.code } : {}), teams: held.sort(), source: 'access_code' },
       legalNo.get(K(c.name || c.code))));
   }
 
@@ -8507,12 +8556,19 @@ async function teams(db, user) {
   let mine = rows.filter(r => teamAllowed(user, r.team)).map(r => overlayPhones(withPortfolio_(r), book));
   // The team code is what field officers sign in with. Same rule as access codes: a read-only
   // supervisor sees that a team HAS a code, never what it is.
-  if (user.readOnly) mine = mine.map(r => (r.team_code ? { ...r, team_code: '••••' } : r));
+  // ... and so does a reader who holds neither Teams & Staff nor Settings: this function also serves the team NAMES to the Iliyonasia form (the adjust tab), and a
+  // clerk who types payments has no business with the codes field officers sign in with (handbook Part 207).
+  const teamCodes = !user.readOnly && (K(user.role) === 'ADMIN' || isAdminUser(user) || (user.tabs || []).includes('teams'));
+  if (!teamCodes) mine = mine.map(r => (r.team_code ? { ...r, team_code: CODE_HIDDEN } : r));
+  /* A role's ONE supervisor is an access code (roles.approver_code, RUN-ME-046). The Access codes list shows it as a NAME and masks the code for a view-only
+     reader ("the code is a secret"); this answer handed the rows of the roles table whole, to every holder of the Teams tab. Masked the same way now, for
+     everybody the Access codes list would not show a code to. */
+  const rolesOut = seesCodes_(user) ? roleRows : roleRows.map(r => (r && r.approver_code ? { ...r, approver_code: CODE_HIDDEN } : r));
   return { rows: mine, count: rows.length,
     // ALL_TABS, not ADMIN_TABS -- a role is exactly as likely to need a HOPE Loan tab
     // (customer_service, manager, team, gmo, finance, gm) as a HOPE PMO one, and the checkbox
     // list this feeds was quietly unable to grant any of the seven until now.
-    roles: roleRows, allTabs: ALL_TABS.slice() };
+    roles: rolesOut, allTabs: ALL_TABS.slice() };
 }
 /** "if I choose approver then approver gets the approval tab automatic" -- for a PERSON named as
     somebody's approver (a code's supervisor, or the one supervisor of a whole role): the tab goes
@@ -9093,7 +9149,7 @@ async function accessCodes(db, user) {
   ]);
   rows = rows0 || await codesQ('code, name, role, teams, tabs');
   // The supervisor as a NAME beside the code that holds it -- the code itself is a secret.
-  const nameOf = new Map(rows.map(r => [K(r.code), r.name || r.code]));
+  const nameOf = new Map(rows.map(r => [K(r.code), r.name || (user.readOnly ? CODE_HIDDEN : r.code)]));      // a view-only reader is never shown a code, as a name either
   // `lost`: a lost phone's code (lost-phone.js), said by the server so the page never decides it from the role's spelling.
   rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}) }));
   /* A code IS a password. A read-only supervisor sees who holds access and with what role and
@@ -12353,7 +12409,10 @@ async function auditLog(db, user, args) {
   if (!tabs.includes('settings') && !tabs.includes('audit')) {
     throw forbidden('Kumbukumbu ya matendo ni ya admin. / The audit log is admin-only until the tab is granted to your role.');
   }
-  return auditList(db, args || {});
+  /* A CODE IS A PASSWORD, IN THE LOG TOO (handbook Part 207). The log carries the code each actor signed in with, and the code of an access code that was saved.
+     Only a reader the Access codes list shows codes to is handed them here: an admin (whoever holds Settings) who is not view-only. A view-only code and a role the
+     Audit tab is ticked for read who did what, never a code (audit.js: auditWithoutCodes). */
+  return auditList(db, args || {}, { codes: seesCodes_(user) });
 }
 
 /* Everything that changes state: the audited writes, plus the two maintenance writes that are
@@ -12431,7 +12490,11 @@ const FN_TAB = {
   advStaff: ['advstaff'], advStaffSave: ['advstaff'], advStaffStatus: ['advstaff'],
   advRequestPage: ['advreq'], advRequest: ['advreq'],
   advQueue: ['advappr'], advDecide: ['advappr'],
-  advReport: ['advrep'], advFinalize: ['advfinal'], advReopen: ['advfinal'], advAmountsSave: ['advfinal'], advAmountsRoleClear: ['advfinal'],
+  /* FINANCE, OR AN ADMIN: the four below are "the advfinal tab, or an admin" by their own rule (advRequireFinance_) and by what the report tells a person they may press
+     (canFinalize, canAmounts: isAdminUser). An admin is whoever holds Settings (requireAdmin), so Settings is named here too: without it the door refused a Settings holder
+     whose role is not spelt ADMIN after the report had offered them the buttons (handbook Part 206, addendum 1). Such a person can already write these very settings rows
+     on the Settings screen (settingSet), so this opens nothing new. A view-only code is still stopped at the read-only wall: all four are audited. */
+  advReport: ['advrep'], advFinalize: ['advfinal', 'settings'], advReopen: ['advfinal', 'settings'], advAmountsSave: ['advfinal', 'settings'], advAmountsRoleClear: ['advfinal', 'settings'],
   // Leave / Holiday: three panes, like advance's own four (FN_TAB does not gate the
   // routing, only the tab -- advance's own routing decides who approves which request).
   leaveRequestPage: ['leavereq'], leaveRequest: ['leavereq'],
@@ -12901,8 +12964,11 @@ async function settingGet(db, key) {
     from its own memo for up to 20 seconds, and an approval or a new request could still be saved after the finance manager had closed
     the month. One row by its key (an indexed read, in the same wave as the reads it sits beside); the memo is told what was read, so this
     instance's other readers catch up too. A read that fails falls back to the memo: a failed read is no reason to refuse a decision, and
-    the save that follows asks the same database. */
-export async function settingFresh_(db, key) {
+    the save that follows asks the same database.
+    `strict` (handbook Part 206, addendum 1) is for a WRITE THAT STANDS ON THE READ: a save that writes a whole row back from what it read (the roles' advance amounts)
+    must not be handed the memo when the read fails, because the memo can be older than another server's save and the write would undo it. With strict, a failed read
+    is a failure said in words (nothing is saved, try again). */
+export async function settingFresh_(db, key, { strict = false } = {}) {
   try {
     const { data, error } = await db.from('settings').select('value').eq('key', String(key)).limit(1);
     if (error) throw new Error(error.message);
@@ -12910,14 +12976,22 @@ export async function settingFresh_(db, key) {
     settingsCachePut_(db, key, v);
     return v.trim();
   } catch (e) {
+    if (strict) throw settingsUnread_();
     return settingGet(db, key);
   }
+}
+function settingsUnread_() {
+  const e = new Error('Mipangilio haikusomeka kwa sasa, kwa hiyo hakuna kilichohifadhiwa. Subiri sekunde chache ujaribu tena. '
+    + '/ The settings could not be read just now, so nothing was saved. Wait a few seconds and try again.');
+  e.status = 503;
+  return e;
 }
 
 /** SEVERAL SETTINGS STRAIGHT FROM THE DATABASE, IN ONE QUERY (settingFresh_'s sibling, handbook Part 206): for a reader that needs more than one setting to be true
     the second it is written (the advance request's month and its two amounts settings). Answers { key: value }, '' for a key that has no row, each value trimmed.
-    The memo is told what was read; a read that fails falls back to the memo, for the reason settingFresh_ gives. */
-export async function settingsFresh_(db, keys) {
+    The memo is told what was read; a read that fails falls back to the memo, for the reason settingFresh_ gives, unless the caller is a write that stands on the read
+    (`strict`: see settingFresh_). */
+export async function settingsFresh_(db, keys, { strict = false } = {}) {
   const want = (keys || []).map(String);
   const out = {};
   try {
@@ -12928,6 +13002,7 @@ export async function settingsFresh_(db, keys) {
     for (const k of want) { const v = Object.prototype.hasOwnProperty.call(got, k) ? got[k] : ''; settingsCachePut_(db, k, v); out[k] = v.trim(); }
     return out;
   } catch (e) {
+    if (strict) throw settingsUnread_();
     return settingsMemo_(db, want);
   }
 }
