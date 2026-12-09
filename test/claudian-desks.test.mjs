@@ -418,7 +418,9 @@ test('THE READS OF A DESK ARE PINNED (handbook Part 203, addendum 1): the querie
   assert.deepEqual(await pin(LEAVE_ONLY, ['leave']), { total: 8, teams: 1, access_codes: 2, roles: 1, leave_requests: 4 }, 'and the same for a leave approver alone');
   const db = fakeDb(book()); const w = watch(db);
   await portalApi(db, FIN, 'advReport', { from: '2026-09-30', to: '2026-11-25', approval: 'ALL' }, NOW);
-  assert.deepEqual({ total: w.total, ...w.reads }, { total: 6, teams: 1, access_codes: 1, settings: 1, advance_requests: 2, staff_registry: 1 }, 'the screen\'s own report: the window, its expiry write, and the staff registry for the names it prints');
+  // Part 206: the amounts are set for each role, so Finance's and an admin's SCREEN report reads the roles' names for the card's role box (one small read, the role column);
+  // the helper's lean report above carries no amounts and reads none of it (still five).
+  assert.deepEqual({ total: w.total, ...w.reads }, { total: 7, teams: 1, access_codes: 1, roles: 1, settings: 1, advance_requests: 2, staff_registry: 1 }, 'the screen\'s own report: the window, its expiry write, the staff registry for the names it prints, and the roles\' names for the amounts card');
 });
 
 /* ---------- the review of #892 (handbook Part 205): the period of a figure, the name of a decision, the first hours of a month, the zone of a routed read,

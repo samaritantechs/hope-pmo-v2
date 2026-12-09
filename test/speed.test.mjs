@@ -526,6 +526,10 @@ const BUDGETS = [
      role's requests that carry no zone. */
   ['Advance: the ask',        'advRequestPage',      {}, ADMIN,  9,  1800,  9, 1800],
   ['Advance: GMO queue',      'advQueue',            {}, ADMIN,  7,  1000,  7, 1000],
+  /* THE REPORT IS AT ITS CEILING SINCE 9 Dec 2026 (handbook Part 206): the amounts are set for each role, so Finance's and an admin's report reads the
+     roles' names for the card's role box: one small read (the role column of the roles table), in the wave it already makes. Measured: 4 trips before,
+     5 now; the ceiling of 5 is NOT raised. The ask (7 before and after) and a desk's report (6 before and after) read nothing more: their routing
+     table already names the roles. */
   ['Advance: report',         'advReport',           {}, ADMIN,  5,  1500,  5, 1500],
   /* A DESK'S report (2026-10-14) -- "Roles with advance reports granted see all requests
      regardless not approving those people": +2 trips for the routing table (the roles, the

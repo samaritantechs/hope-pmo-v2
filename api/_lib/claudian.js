@@ -67,7 +67,7 @@ import { zoneAnswer, ZONE_ROLE_COLS } from './zone.js';
 import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { registrySpellings } from './snapshots.js';
 import { wholePct } from './recovery.js';
-import { ADV_AMOUNTS_DEFAULT, advAmountsFrom, advAmountsValid, advAmountsShow } from './adv-amounts.js';
+import { ADV_AMOUNTS_DEFAULT, ADV_AMOUNTS_ROLES_KEY, advAmountsFrom, advAmountsValid, advAmountsShow, advAmountsForRole } from './adv-amounts.js';
 import { SYSTEM_PROMPT, CTX, TAB_NOTES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
 import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.js';
 import { faqMatch, concernHint } from './claudian-match.js';
@@ -122,7 +122,7 @@ const CFG_TTL_MS = 20000, ROWS_TTL_MS = 60000, STANDING_TTL_MS = 600000;
 export const TARGET_PCT_KEYS = { ecol: 'TARGET_EARLY_COL_PCT', col: 'TARGET_COL_PCT', rec: 'TARGET_REC_PCT' };
 export const TARGET_COUNT_KEYS = { salesCustomers: 'TARGET_SALES_CUSTOMERS_DAILY', salesAmount: 'TARGET_SALES_AMOUNT_DAILY', recAmount: 'TARGET_REC_AMOUNT', callsDay: 'TARGET_CALLS_DAILY' };
 const SETTING_KEYS = [SETTING_AI, SETTING_USER_DAILY, SETTING_ALL_DAILY, SETTING_DATA, 'CALL_MIN_SECS', 'SALES_TARGET_WEEKLY', 'SALES_TARGET',
-  ...Object.values(TARGET_PCT_KEYS), ...Object.values(TARGET_COUNT_KEYS), 'RECOVERY_TARGET_MONTHLY', 'ADVANCE_AMOUNTS', CONTACT_KEYS.pmoData, CONTACT_KEYS.admin];
+  ...Object.values(TARGET_PCT_KEYS), ...Object.values(TARGET_COUNT_KEYS), 'RECOVERY_TARGET_MONTHLY', 'ADVANCE_AMOUNTS', ADV_AMOUNTS_ROLES_KEY, CONTACT_KEYS.pmoData, CONTACT_KEYS.admin];
 export const ADVANCE_AMOUNTS_DEFAULT = advAmountsShow(advAmountsValid(ADV_AMOUNTS_DEFAULT));
 
 const langOf = l => (String(l || '').toLowerCase().startsWith('en') ? 'en' : 'sw');
@@ -348,12 +348,22 @@ export async function loadCfg(db, nowMs = Date.now()) {
     userDaily: digitsInt(by[SETTING_USER_DAILY], DEFAULT_USER_DAILY, 1, 10000),
     allDaily: digitsInt(by[SETTING_ALL_DAILY], DEFAULT_ALL_DAILY, 1, 1000000),
     targets, std, target, minSecs, recTarget: digitsInt(by.RECOVERY_TARGET_MONTHLY, 0, 0, 1e13), contacts,
+    // THE ADVANCE AMOUNTS ARE SET FOR EACH ROLE (handbook Part 206): the two settings as they are stored, read with the rest in this one query; varsFor reads a person's list off them.
+    adv: { general: by.ADVANCE_AMOUNTS, roles: by[ADV_AMOUNTS_ROLES_KEY] },
     vars: { contactsSw: phrase.sw, contactsEn: phrase.en, minSecs: String(minSecs), salesCust: String(targets.salesCustomers), salesAmt: money(targets.salesAmount), ecolPct: String(targets.ecolPct),
       colPct: String(targets.colPct), recPct: String(targets.recPct), recAmt: money(targets.recAmount), callsDay: String(targets.callsDay),
-      advAmounts: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)) },
+      // {advAmountsGeneral}: the general list. {advAmounts} here is the general list too; varsFor makes it the asker's own role's list for an answer.
+      advAmounts: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)), advAmountsGeneral: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)) },
   };
   cfgCache.set(db, { at: nowMs, cfg });
   return cfg;
+}
+/** THE FIGURES OF A READY ANSWER, FOR ONE PERSON (handbook Part 206). The advance amounts are set for each role, so {advAmounts} is the list of the asker's OWN role: its
+    own list when one is saved for it, else the general list (advAmountsForRole, the one rule the request screen reads). {advAmountsGeneral} stays the general list. No
+    read: the two settings are in the cfg this file already loads. */
+export function varsFor(cfg, subject) {
+  const adv = (cfg && cfg.adv) || {};
+  return { ...((cfg && cfg.vars) || {}), advAmounts: advAmountsShow(advAmountsForRole(adv.general, adv.roles, subject && subject.role).list) };
 }
 /** Whether a key is in this host's environment. The key itself is never read here, only its presence. */
 export const keyPresent = () => !!String(process.env.ANTHROPIC_API_KEY || '').trim();
@@ -656,7 +666,7 @@ export async function claudianHandle(db, subject, body, deps = {}) {
   }
 
   if (op === 'faq') {
-    const a = faqAnswer(String(b.id || ''), subject, lang, cfg.vars);
+    const a = faqAnswer(String(b.id || ''), subject, lang, varsFor(cfg, subject));
     if (!a) return { ...base, mode: 'faq', answer: FIXED.refused[lang], faq: choices() };
     const over = await freeCeiling(db, subject, base, lang, nowMs, 'tap', a.q.slice(0, MAX_QUESTION_CHARS));
     if (over) return over;
@@ -695,7 +705,7 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     const m = faqMatch(subject, q);
     const near = m.near.map(n => ({ id: n.id, q: faqLabel(n.id, lang) })).filter(n => n.q);
     const nearNote = m.near.length ? ' \u00b7 near: ' + m.near.map(n => n.id).join(', ') : '';
-    const a = m.best ? faqAnswer(m.best.id, subject, lang, cfg.vars) : null;
+    const a = m.best ? faqAnswer(m.best.id, subject, lang, varsFor(cfg, subject)) : null;
     if (a) {
       await logChat(db, { ...row, mode: 'match', faq_id: a.id, question: q, answer: a.a.slice(0, 1200), tokens_in: 0, tokens_out: 0, note: why + ' \u00b7 score ' + m.best.score + nearNote });
       return { ...base, mode: 'match', id: a.id, q: a.q, answer: a.a, near };

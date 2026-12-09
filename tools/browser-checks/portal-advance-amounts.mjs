@@ -3,6 +3,8 @@
    it: a finance manager (or an admin) edits, removes and adds amounts, saves, undoes; a draft
    survives a table repaint; a refused save keeps the draft and says why; a holder of the report
    who may not change the list reads it and nothing else.
+   SINCE PART 206 THE AMOUNTS ARE SET FOR EACH ROLE: this check's stub sends no roles, so the card here is the GENERAL list alone (no role is chosen, and the
+   save names no role). The role box, a role's own list and the request screen are proved against the real server code in portal-advance-amounts-roles.mjs.
 
      "i want to manage salary advance ranges at advance report tab where i can adjust and
       remover the 200,000 or add more to the list" -- the owner, 8 Dec 2026
@@ -21,7 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 const SHOTS = process.env.SHOTS || '';
 
@@ -140,7 +142,7 @@ async function pass({ viewport, label, who }) {
     await page.fill('[data-advamt-i="0"]', '60000');
     check(L + ': changing a box turns Save on', (await saveOff()) === false);
     await page.click('#advAmtSave');
-    await page.waitForFunction(() => /Saved:/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => /Saved \(/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(600);
     check(L + ': ONE save goes out, with the list as typed', saves.length === 1 && same(saves[0].amounts, ['60000', '100000', '150000', '200000']), JSON.stringify(saves));
     check(L + ': the card shows the saved list again, with Save off', (await val(0)) === '60000' && (await saveOff()) === true, String(await val(0)));
@@ -151,7 +153,7 @@ async function pass({ viewport, label, who }) {
     check(L + ': Remove takes the row off the card', (await count()) === 3);
     check(L + ': and turns Save on', (await saveOff()) === false);
     await page.click('#advAmtSave');
-    await page.waitForFunction(() => /Saved:/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => /Saved \(/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(600);
     check(L + ': the save after Remove carries the three that are left', saves.length === 2 && same(saves[1].amounts, ['60000', '100000', '150000']), JSON.stringify(saves[1]));
     check(L + ': the help line now says 3 of 12', /3 of 12 amounts/.test(await cardText()));
@@ -162,7 +164,7 @@ async function pass({ viewport, label, who }) {
     await page.click('[data-advamt-add]');
     check(L + ': Add puts the new amount on the card', (await count()) === 4);
     await page.click('#advAmtSave');
-    await page.waitForFunction(() => /Saved:/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => /Saved \(/.test((document.getElementById('toast') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(600);
     check(L + ': the save after Add carries all four', saves.length === 3 && same(saves[2].amounts, ['60000', '100000', '150000', '200000']), JSON.stringify(saves[2]));
   });

@@ -17,7 +17,7 @@
    THE ANSWERS ARE THE SYSTEM'S RULES, in the words the handbook gives them (the Part is named
    beside each). A figure that is a setting is a PLACEHOLDER filled from Settings at the moment of
    the answer ({minSecs}, {salesCust}, {salesAmt}, {ecolPct}, {colPct}, {recPct}, {recAmt},
-   {callsDay}, {advAmounts}, and {contactsSw} / {contactsEn}, the two names a person is sent to for a code): the owner changes a target in Settings and the answer follows. Swahili first in each entry, as the
+   {callsDay}, {advAmounts} (the asker's own role's amounts) and {advAmountsGeneral}, and {contactsSw} / {contactsEn}, the two names a person is sent to for a code): the owner changes a target in Settings and the answer follows. Swahili first in each entry, as the
    screens are; the owner reads the Swahili and corrects it (the same order of work as the
    language audit, Part 153).
 
@@ -165,11 +165,11 @@ const ENTRIES = [
     sw: { q: 'Malipo ya walioripoti yanahesabiwaje?', a: 'Kila kesi ya kipekee inalipa kiasi kilichokuwa kinatumika siku kesi iliporipotiwa (admin huweka kiasi kutoka tarehe fulani). Jedwali pia linaonyesha cheo na zone ya aliyeripoti.' },
     en: { q: 'How are the reporters\' earnings worked out?', a: 'Each unique case earns the amount in force on the day it was reported (the admin sets an amount from a date). The table also shows the reporter\'s role and zone.' } },
   { id: 'advance-amounts', tabs: ['advrep', 'advfinal'],
-    sw: { q: 'Nabadilishaje viwango vya advance?', a: 'Fungua Ripoti ya Advance: kadi ya "Viwango vya advance" inaorodhesha kiasi ambacho mfanyakazi anaweza kuomba. Viwango vya sasa: {advAmounts}. Ongeza, badilisha au ondoa kiasi, kisha Hifadhi. Meneja wa Fedha au admin tu ndio wanaobadilisha; wengine wanaona orodha. Kuondoa kiasi hakubadilishi maombi yaliyokwisha kuwasilishwa.' },
-    en: { q: 'How do I change the advance amounts?', a: 'Open the Advance report: the card "Advance amounts" lists the amounts staff may ask for; the amounts now are {advAmounts}. Add, change or remove an amount, then Save. Only Finance or an admin can change them; others see the list. Removing an amount does not change requests already filed.' } },
+    sw: { q: 'Nabadilishaje viwango vya advance?', a: 'Fungua Ripoti ya Advance: kwenye kadi ya "Viwango vya advance" chagua wadhifa, weka viwango ambavyo wafanyakazi wa wadhifa huo wanaweza kuomba (ongeza, badilisha au ondoa), kisha Sasisha. Wadhifa usio na orodha yake unatumia orodha ya jumla, ambayo sasa ni {advAmountsGeneral}. Meneja wa Fedha au admin tu ndio wanaobadilisha; wengine wanaona orodha. Maombi yaliyokwisha kuwasilishwa hayabadiliki.' },
+    en: { q: 'How do I change the advance amounts?', a: 'Open the Advance report: on the card "Advance amounts" choose a role, set the amounts staff of that role may ask for (add, change or remove), then Update. A role with no list of its own uses the general list, now {advAmountsGeneral}. Only Finance or an admin can change them; others see the lists. Requests already filed do not change.' } },
   { id: 'advance-ask', tabs: ['advreq'],
-    sw: { q: 'Naombaje advance ya mshahara?', a: 'Fungua "Omba advance", chagua jina lako kwenye orodha ya kanda yako na kiasi ({advAmounts}). Ni ombi moja kwa mwezi; ombi lililokataliwa halikuzuii kuomba tena.' },
-    en: { q: 'How do I request a salary advance?', a: 'Open "Advance request", pick your name from your zone\'s list and an amount ({advAmounts}). One request a month; a disapproved request does not use up the month.' } },
+    sw: { q: 'Naombaje advance ya mshahara?', a: 'Fungua "Omba advance", chagua jina lako kwenye orodha ya kanda yako na kiasi. Viwango vinawekwa kwa kila wadhifa; vya wadhifa wako ni {advAmounts}. Ni ombi moja kwa mwezi; ombi lililokataliwa halikuzuii kuomba tena.' },
+    en: { q: 'How do I request a salary advance?', a: 'Open "Advance request", pick your name from your zone\'s list and an amount. The amounts are set for each role; for your role they are {advAmounts}. One request a month; a disapproved request does not use up the month.' } },
   { id: 'advance-approve', tabs: ['advappr'],
     sw: { q: 'Nakubali vipi maombi ya advance?', a: 'Fungua "Idhini ya advance", chagua ombi moja au weka alama kwa wengi, kisha kubali au kataa kwa maoni. Fedha wakifunga mwezi (Finalize), idhini nazo zinafungwa.' },
     en: { q: 'How do I approve advance requests?', a: 'Open "Advance approval", pick one request or tick several, then approve or disapprove with a comment. Once Finance finalizes the month, approvals close too.' } },

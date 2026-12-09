@@ -13152,3 +13152,79 @@ Part d printed no row: no access-code name is shared (case and the ends aside).
 **Not done.** Nothing was run against the live book from here. The post-merge reader of #893 has not started: it waits for the owner's answers, as CHAT.md section 7 says. The desks' figures on the live screens are not seen.
 
 **Cost and tests.** No cost: a text file and two checks. No `/api/upload`, `/api/call` or speed budget changes, and no code that runs for a user changed. `npm test`: 3237 of 3237 pass (five new pins).
+
+## Part 206 — The salary-advance amounts are set for each role (9 Dec)
+
+> "Viwango vya advance / Advance amounts / Should be per role so I choose role then set update" — the owner, 9 Dec 2026
+
+### 1. What was missing
+
+Part 204 (#891, 8 Dec) put the amounts a staff member may ask for on the Advance report, as ONE list for everybody. The owner looked at the card the next morning and asked for a list for each role: choose a role, set its amounts, press Update.
+
+### 2. What it is
+
+- **A second setting, one row, and no migration.** `ADVANCE_AMOUNTS_BY_ROLE` holds a JSON object: a role's name (as Roles & access spells it, trimmed and upper-cased) to that role's amounts. A role that has an entry has a list OF ITS OWN. A role that has none uses THE GENERAL LIST, which is the first setting (`ADVANCE_AMOUNTS`: the list saved under Part 204, else the standard 50,000 to 200,000). So nothing changes for any role until somebody saves a list for it.
+- **One rule**, in `api/_lib/adv-amounts.js`, beside the rule for a list. `advAmountsRolesOf` reads the setting as tolerantly as the first one is read: text that is not a JSON object means "no role has its own list"; an entry that holds no amount within the limits is left out; a role named twice is read once; each list is read by Part 204's own rule (whole amounts, 1,000 to 10,000,000, twelve at most, no repeats, sorted). `advAmountsForRole(general, roles, role)` answers the list of one role and whether it is the role's own. The request screen, the request check, the report, the two writes and the helper all read these two functions.
+- **Which roles the card offers:** the roles of Roles & access, exactly as that screen lists them (`mergeRoles_`: the roles table, every other role an access code carries, ADMIN and FIELD OFFICER always; never the mark of a lost phone), A to Z (`advAmtRoleNames_`).
+- **Which role a request goes by** (`advAmtRoleOf_`, one definition for the request screen and the request check). The request tab lists the names of the requester's own role, so a request made with a role's sign-in is that role's: **the sign-in's role decides** (a team code is FIELD OFFICER; the shared customer-service code is its own role). **An admin** is offered every name, so for an admin the picked staff's own role decides: the one role the registry's role text is ("Field Officer - CHAMWINO" is FIELD OFFICER). That reading is `advRoleOfText_`, the rule the routing already used for an older request's staff role; it is one function for both now. A text that is not one role (a blank; "PMO" where several roles begin with PMO) names none, and the general list is used. It never chooses.
+- **The two writes.** `advAmountsSave` takes `{ role, amounts }`. No role is the general list, as before. A role must be on Roles & access at that second (read from the two tables, not from memory), and the roles' setting is read fresh and written back whole, so a server with an older memory cannot write another server's newer lists away. `advAmountsRoleClear` takes a role's own list off again: the role then uses the general list. Both are open to the tab `advfinal` (the finance manager) and to an admin, both are on the audit record (it keeps the role and the amounts, nothing else), both are refused to a view-only code at the one door, and a refusal writes nothing and says why in both languages.
+- **The card** *Viwango vya advance / Advance amounts* on the Advance report. A box *Wadhifa / Role*: its first choice is *Orodha ya jumla / General list*, then every role, a role that has its own list marked *yake / own*. Under it one line says which it is: the role has a list of its own, or it uses the general list and the amounts shown are the general ones to start from. Then the amounts (a box each, *Ondoa / Remove*), *+ Ongeza / Add*, **Sasisha / Update**, *Rudisha / Undo* and, for a role that has its own list, *Tumia orodha ya jumla / Use the general list* (it asks first). Choosing another role with changes that were not saved asks first; No keeps the role and the draft. The chosen role and the draft survive a table search, a sort and a fresh read of the report. A holder of the report who may not change the lists reads the general list and each role's own list as text.
+- **The request screen** offers the list of the role the request goes by and says whose it is under the amount box (*Viwango vya wadhifa X / The amounts set for role X*); for an admin whose picked name is not one role it says the general list is in use. **The request check** reads the month's state and the two amounts settings fresh, three rows in one query (`settingsFresh_`), and refuses an amount that is not on the role's list as the database holds it that second.
+- **The report** answers `amountsRoles` (every role, its list now, and `own`). `amounts` stays the general list, so a page from before this change draws what it drew. For the finance manager and an admin the report's three settings are read fresh, so the card shows what was just saved whichever server answers.
+- **The helper.** The knowledge card `hr-advance-amounts` says the amounts are per role. The ready answer *How do I change the advance amounts?* says choose a role, set, Update, and names the general list. *How do I request a salary advance?* names the list of the ASKER's own role (`varsFor` in `api/_lib/claudian.js`; the two settings ride in the one settings query the helper already makes).
+
+### 3. Readings that are mine
+
+Each is one line to change, and each is said to the owner in CHAT.md section 8.
+
+- A role with no list of its own uses the general list (the list saved under Part 204), so the roles the owner has not set are not left with nothing to ask for.
+- A request goes by the sign-in's role, and an admin's request by the picked staff's own role. The other reading (always the staff's registry role) would need the registry's role text to be one role for everybody, and the registry spells roles freely.
+- The roles offered are those of Roles & access. A role that is on neither a row of that screen nor an access code cannot be given a list.
+- Only the finance manager's tab and an admin change the lists, as in Part 204.
+- Update waits for a change. A role that uses the general list is given its own list by changing at least one amount; saving the general amounts unchanged as a role's own is not offered.
+
+### 4. Cost and privacy
+
+- Nothing on `/api/upload` or `/api/call`.
+- **The request screen:** no read added. Both settings are in the settings read it already made and the roles' names are in the routing table it already read. Seven round trips on the speed test's book, before and after.
+- **The request itself:** the two fresh settings reads of Part 204 are one query of three rows. For an admin the routing table, read after the request was filed, is read before the check instead: the same count for a request that is filed, one read more for an admin's request that is refused.
+- **A desk's report** (an approver's): six round trips, before and after. The roles' names come from the routing table it already reads.
+- **The finance manager's and an admin's report:** five round trips where it made four (the `role` column of the roles table, one small read). The speed test's ceiling for that screen was five and is not raised; it now sits at its ceiling, and the test says so. Its settings are one fresh query of three rows on every open, where the 20-second memory sometimes saved the read.
+- **A save for a role:** the role columns of two small tables, one settings row read fresh, one write, one audit line. **A clear:** one read, one write, one audit line. Both by Finance or an admin, a few times a month.
+- **The helper:** one more key in the settings query it already makes; no read added.
+- Each browser reloads the portal page once (`BUILD 2026-12-09-a`).
+- The setting holds role names and amounts. No staff name, account or reason is written to it or to the audit record. A filed request keeps the amount it was asked for.
+
+### 5. Checks
+
+- `test/advance-amounts-roles.test.mjs`, 20 tests, through the real portal door over the repository's fake database: the rule; the roles offered; a role's save and what it leaves alone; every refusal writing nothing; a role back to the general list; the request screen for a field officer, a manager, the customer-service code and an admin (a name whose role text is one role, and one whose text is not); the request check, also from a server whose memory holds the older lists; a save and a clear made while another server saved; the reads counted; the finance manager's report read fresh; `settingsFresh_`; the door, the audit record and the tab; one definition of each rule; what the helper quotes to each person; and the card's own code run on stand-ins.
+- `test/advance-amounts.test.mjs` (Part 204's ten tests) brought up to the change where it pinned what changed (the save's answer, the count of settings reads, the card's wiring).
+- `tools/browser-checks/portal-advance-amounts-roles.mjs`: the real page and module in a real Chromium against the real portal functions, 152 points at 1366, 390 and 360 pixels. The finance manager gives two roles their lists, is asked before a draft is dropped, repaints the table, changes the general list, sends a role back to it and is refused for a role that left Roles & access; a field officer, a manager and an admin open the request screen and a request is filed; a reader sees text only; the role box shows its longest label whole at a phone's width and keeps the keyboard after a role is chosen; a role whose name holds markup is drawn letter for letter in the box, in the line under it and in a reader's list. The pictures were looked at. `FAIL_FAST=1` stops it at the first failed point, for runs of deliberate breaks.
+- `tools/browser-checks/portal-advance-amounts.mjs` (Part 204's check, a stub server) still passes its 49 points after one wait was brought up to the new toast.
+- **Deliberate breaks on a copy of the repository:** 73 (ten of the rule, 33 of the server, seven of the helper, 23 of the page), each put to the unit tests and 36 of them to the real browser as well. The first run caught 70 and missed three, each a gap in my tests and not in the code: a JSON array of real amounts was read as roles named 0 and 1 (the array in my test held amounts below the limit, which are dropped either way); and a save, and a clear, made from a server whose memory held older lists wrote another server's newer lists away once the fresh read before the write was taken out (no test saved from such a server). A test was written for each, and all 73 are caught on the final files. Of the 36 put to the browser, 25 failed a named point at the first run; three kinds of point were added (a role whose name holds markup; the keyboard staying on the role box; a reader's roles being those of Roles & access) and 30 fail a named point now. The other six are states the report's own re-read replaces at once, or a path the check does not walk (an admin's own request): the unit tests hold them. No file of the copy was left changed.
+- The knowledge cards were compared on every stored question for six kinds of person (14,784 pairs) before and after the card's text changed: no pair changed.
+- `npm test`: 3,257 tests, all pass.
+
+### 6. Mistakes of mine
+
+- The knowledge card's first new text was 386 characters, then 348. A longer text loses its place as the third card of an answer (three cards and 1,100 characters at most), and the retrieval test found it: the card was sent for one of its own twelve questions. It is 327 characters now, two fewer than before the change.
+- The phone picture showed the role box cutting its own labels. The labels were shortened, and a point that measures the longest label against the box's room was added; it failed at 390 and 360 pixels until the mark of a role's own list was cut to *yake / own*.
+- The browser check's admin first picked a field officer whose request for the month had been filed two steps earlier, so no amount box was drawn and the step waited for nothing. The check has a second field officer now, and a point for the "already sent" notice.
+- Two expectations of my own tests were wrong at first: the audit record keeps a role as it was sent (with its blanks), and a count of calls counted the definition too.
+- Part 204's stub check waited for a toast whose words this change altered; found by running it.
+- The first run of the deliberate breaks took minutes for each broken page, because a broken step made every step after it wait out its own six seconds at three widths. The check has `FAIL_FAST` now.
+- Three of the 73 deliberate breaks passed my first tests (section 5). The array in my list of unreadable settings held amounts below the limit, so it could not show an array being read as roles. And no test saved or cleared from a server whose memory was older than the database, which is the one case the fresh read before the write is there for.
+
+### 7. What was not done
+
+- Nothing has run against the live database, because this chat holds none. The first real Update is the test.
+- A list saved for a role that is later deleted or renamed stays in the setting and does nothing (no sign-in carries that role any more). The role merge script (`db/TEMPLATE-merge-one-role-into-another.sql`) does not move it: after a rename, the role's list is set again under the new name.
+- Two people saving different roles in the same instant: the setting is read fresh before it is written, but it is not locked, so the later write could drop the earlier one. Only Finance and an admin save.
+- Every customer-service agent is offered the same list (the shared code's role).
+- No `hints` tip: the card says what to do.
+- The helper was not run against the real provider.
+- Not read by a second reader before the merge (CHAT.md section 7: merge first, then one reader when nothing is owed).
+
+### 8. Where it stands
+
+Built, tested and browser-checked, in one pull request, #895. Ledger A074 is DONE with that pull request. Nothing waits on the owner except the first look described in section 8 of CHAT.md.
