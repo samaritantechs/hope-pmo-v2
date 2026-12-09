@@ -2339,6 +2339,7 @@ async function advRouting_(db) {
   }
   return advRoutingOf_(roleRows, codeRows, on);
 }
+const ROUTE_NO_NAME = '(msimamizi hana jina / supervisor has no name)';
 /** Where ONE request goes, from the requester written on it (req_role / req_code):
       supervisor  the requester's code names a supervisor: that one person, whatever the zone
       role        the requester's role names an approver role: every holder of it, in zone
@@ -2363,11 +2364,12 @@ function advRouteOf_(routing, r) {
   }
   // The code's own supervisor first, then the one named for the whole role, then the role.
   const sup = code ? routing.supervisorOf(code) : null;
-  if (sup) return { kind: 'supervisor', to: K(sup.code), name: sup.name || sup.code, dept: false };
+  // The name is what a requester is SHOWN ("goes to: ..."): a supervisor's code with no name is never shown in its place (a code is a password: handbook Part 207).
+  if (sup) return { kind: 'supervisor', to: K(sup.code), name: sup.name || ROUTE_NO_NAME, dept: false };
   const c = code ? routing.codes.get(code) : null;
   const roleOf = role || sheetRole || (c ? K(c.role) : '');
   const dept = roleOf ? routing.deptSupervisorOf.get(roleOf) : null;
-  if (dept) return { kind: 'supervisor', to: K(dept.code), name: dept.name || dept.code, dept: true, role: roleOf, ...(guess ? { guess: true } : {}) };
+  if (dept) return { kind: 'supervisor', to: K(dept.code), name: dept.name || ROUTE_NO_NAME, dept: true, role: roleOf, ...(guess ? { guess: true } : {}) };
   const a = roleOf ? routing.approverOf.get(roleOf) : null;
   if (a) return { kind: 'role', to: a, ...(guess ? { guess: true } : {}) };
   return { kind: 'none', to: null, role: roleOf || null };
@@ -2828,6 +2830,16 @@ const advLeanRow_ = (r, user, ms) => ({ approval: r.approval, amount: num(r.amou
   finalClosed: !!(ms && advClosed_(r, ms)) });
 const advLeanMonth_ = ms => ({ month: ms.month, finalized: !!ms.finalized, closed: !!ms.closed, reopenUntil: ms.reopenUntil || null });
 const advLeanDesk_ = desk => ({ admin: !!(desk && desk.admin), finance: !!(desk && desk.finance) });
+/** A CODE IS A PASSWORD, ON A REQUEST TOO (handbook Part 207). A request carries the code its requester signed in with (`req_code`: the routing reads it, to find a
+    named supervisor), and the desks and the reports handed each row to the page whole. No screen draws it. An approver's browser was sent it all the same: a GMO who
+    opened the desk was handed the access code of every manager whose request waited there, and with a manager's code a GMO signs in as the manager. It never leaves
+    the server now: every request row of a desk or a report goes out through this, for every reader (an admin reads codes on the Access codes list; nothing here needs
+    one). `req_role` stays: it is a role's name, and the desk shows it. */
+/** WHO IS HANDED A SIGN-IN CODE: the people the Access codes list shows codes to, and nobody else. Whoever holds Settings (requireAdmin) and is not view-only. */
+const seesCodes_ = user => isAdminUser(user) && !(user && user.readOnly);
+const CODE_HIDDEN = '\u2022\u2022\u2022\u2022';
+const reqOut_ = r => { if (!r || typeof r !== 'object' || !('req_code' in r)) return r; const o = { ...r }; delete o.req_code; return o; };
+const reqOutAll_ = list => (list || []).map(reqOut_);
 function advLeanReport_(o, user) {
   return { on: o.on, note: null, rows: o.rows.map(r => advLeanRow_(r, user, o.monthState)), count: o.count, approval: o.approval, amount: o.amount, approved: o.approved,
     approvedAmount: o.approvedAmount, month: o.month, monthState: advLeanMonth_(o.monthState), canFinalize: !!o.canFinalize, openDecided: o.openDecided,
@@ -2891,7 +2903,7 @@ async function advQueue(db, user, { zone, lean = false } = {}, nowMs = Date.now(
     .filter(x => x.rt.kind === 'none' || (x.rt.kind === 'role' && !holds(x.rt.to, x.r.zone)))
     .map(x => ({ staff_name: x.r.staff_name, req_role: x.r.req_role || x.r.staff_role, zone: x.r.zone,
       why: x.rt.kind === 'none' ? 'no approver set' : 'no ' + x.rt.to + ' holds zone ' + (K(x.r.zone) || '?') })) : [];
-  const out = { on, note: on ? null : ADV_NOTE, pending, recent, closed, count: pending.length, closedCount: closed.length,
+  const out = { on, note: on ? null : ADV_NOTE, pending: reqOutAll_(pending), recent: reqOutAll_(recent), closed: reqOutAll_(closed), count: pending.length, closedCount: closed.length,
     expiredCount: closed.filter(r => r.approval === ADV_EXPIRED).length, month, monthState: ms,
     amount: pending.reduce((s2, r) => s2 + num(r.amount), 0),
     zones: zones === null ? [...new Set((pending0 || []).concat(recent0 || []).map(r => K(r.zone)).filter(Boolean))].sort() : zones,
@@ -3114,7 +3126,7 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
     byZone.set(z, s);
   }
   const summary = [...byZone.values()].sort((a, b) => a.zone.localeCompare(b.zone));
-  const out = { rows, count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : ADV_NOTE,
+  const out = { rows: reqOutAll_(rows), count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : ADV_NOTE,
     amount: rows.reduce((s2, r) => s2 + num(r.amount), 0),
     approved: rows.filter(r => K(r.approval) === 'APPROVED').length,
     approvedAmount: rows.filter(r => K(r.approval) === 'APPROVED').reduce((s2, r) => s2 + num(r.amount), 0),
@@ -3437,7 +3449,7 @@ async function leaveQueue(db, user, { zone, lean = false } = {}, nowMs = Date.no
     .filter(x => x.rt.kind === 'none' || (x.rt.kind === 'role' && !holds(x.rt.to, x.r.zone)))
     .map(x => ({ staff_name: x.r.staff_name, req_role: x.r.req_role || x.r.staff_role, zone: x.r.zone,
       why: x.rt.kind === 'none' ? 'no approver set' : 'no ' + x.rt.to + ' holds zone ' + (K(x.r.zone) || '?') })) : [];
-  const out = { on, note: on ? null : LEAVE_NOTE, pending, recent, expired, count: pending.length, expiredCount: expired.length,
+  const out = { on, note: on ? null : LEAVE_NOTE, pending: reqOutAll_(pending), recent: reqOutAll_(recent), expired: reqOutAll_(expired), count: pending.length, expiredCount: expired.length,
     days: pending.reduce((s2, r) => s2 + num(r.days), 0),
     zones: zones === null ? [...new Set((pending0 || []).concat(recent0 || []).map(r => K(r.zone)).filter(Boolean))].sort() : zones,
     noZoneTeams, approvals: LEAVE_APPROVALS.slice(1), desk, unrouted, routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
@@ -3531,7 +3543,7 @@ async function leaveReport(db, user, { from, to, approval, zone } = {}, nowMs = 
     byZone.set(z, s);
   }
   const summary = [...byZone.values()].sort((a, b) => a.zone.localeCompare(b.zone));
-  return { rows, count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : LEAVE_NOTE,
+  return { rows: reqOutAll_(rows), count: rows.length, from: fromKey, to: toKey, approval: want, on, note: on ? null : LEAVE_NOTE,
     days: rows.reduce((s2, r) => s2 + num(r.days), 0),
     approved: rows.filter(r => K(r.approval) === 'APPROVED').length,
     approvedDays: rows.filter(r => K(r.approval) === 'APPROVED').reduce((s2, r) => s2 + num(r.days), 0),
@@ -8273,6 +8285,10 @@ async function staffRoster(db, user) {
         teams: v.teams.sort(), source: 'teams' }, v.no));
     }
   }
+  /* A CODE IS A PASSWORD (handbook Part 207): a collection or a legal officer is an access code, and this list handed the code itself to every holder of the Teams tab
+     (and showed it AS the name where a code has none). Only a reader the Access codes list shows codes to is handed one here (it is what saveStaffTeams is told
+     which code to change); everybody else reads the name, the role and the teams. */
+  const codes = seesCodes_(user), NO_NAME = '(hana jina / no name)';
   /* The collection officers, from their access codes. A code with NO teams means "every team"
      everywhere else in this system, and such a person is not a collection officer with a
      distributed portfolio -- they are left off the board for the same reason, and showing them
@@ -8287,8 +8303,8 @@ async function staffRoster(db, user) {
     if (!isPmoRole(c.role, pmoRoleName)) continue;
     if (!c.teams || !c.teams.length) continue;
     const held = upperTeams(c.teams).filter(t => teamAllowed(user, t));
-    out.push(withPhone({ name: c.name || c.code, role: STAFF_COLLECTION_ROLE,
-      roleLabel: pmoRoleName, code: c.code, teams: held.sort(), source: 'access_code' },
+    out.push(withPhone({ name: c.name || (codes ? c.code : NO_NAME), role: STAFF_COLLECTION_ROLE,
+      roleLabel: pmoRoleName, ...(codes ? { code: c.code } : {}), teams: held.sort(), source: 'access_code' },
       collNo.get(K(c.name || c.code))));
   }
   /* The legal officers, from their access codes -- same shape as collection, same reason: a
@@ -8303,8 +8319,8 @@ async function staffRoster(db, user) {
     if (!isLegalRole(c.role, legalRoleName)) continue;
     if (!c.teams || !c.teams.length) continue;
     const held = upperTeams(c.teams).filter(t => teamAllowed(user, t));
-    out.push(withPhone({ name: c.name || c.code, role: STAFF_LEGAL_ROLE,
-      roleLabel: legalRoleName, code: c.code, teams: held.sort(), source: 'access_code' },
+    out.push(withPhone({ name: c.name || (codes ? c.code : NO_NAME), role: STAFF_LEGAL_ROLE,
+      roleLabel: legalRoleName, ...(codes ? { code: c.code } : {}), teams: held.sort(), source: 'access_code' },
       legalNo.get(K(c.name || c.code))));
   }
 
@@ -8540,12 +8556,19 @@ async function teams(db, user) {
   let mine = rows.filter(r => teamAllowed(user, r.team)).map(r => overlayPhones(withPortfolio_(r), book));
   // The team code is what field officers sign in with. Same rule as access codes: a read-only
   // supervisor sees that a team HAS a code, never what it is.
-  if (user.readOnly) mine = mine.map(r => (r.team_code ? { ...r, team_code: '••••' } : r));
+  // ... and so does a reader who holds neither Teams & Staff nor Settings: this function also serves the team NAMES to the Iliyonasia form (the adjust tab), and a
+  // clerk who types payments has no business with the codes field officers sign in with (handbook Part 207).
+  const teamCodes = !user.readOnly && (K(user.role) === 'ADMIN' || isAdminUser(user) || (user.tabs || []).includes('teams'));
+  if (!teamCodes) mine = mine.map(r => (r.team_code ? { ...r, team_code: CODE_HIDDEN } : r));
+  /* A role's ONE supervisor is an access code (roles.approver_code, RUN-ME-046). The Access codes list shows it as a NAME and masks the code for a view-only
+     reader ("the code is a secret"); this answer handed the rows of the roles table whole, to every holder of the Teams tab. Masked the same way now, for
+     everybody the Access codes list would not show a code to. */
+  const rolesOut = seesCodes_(user) ? roleRows : roleRows.map(r => (r && r.approver_code ? { ...r, approver_code: CODE_HIDDEN } : r));
   return { rows: mine, count: rows.length,
     // ALL_TABS, not ADMIN_TABS -- a role is exactly as likely to need a HOPE Loan tab
     // (customer_service, manager, team, gmo, finance, gm) as a HOPE PMO one, and the checkbox
     // list this feeds was quietly unable to grant any of the seven until now.
-    roles: roleRows, allTabs: ALL_TABS.slice() };
+    roles: rolesOut, allTabs: ALL_TABS.slice() };
 }
 /** "if I choose approver then approver gets the approval tab automatic" -- for a PERSON named as
     somebody's approver (a code's supervisor, or the one supervisor of a whole role): the tab goes
@@ -9126,7 +9149,7 @@ async function accessCodes(db, user) {
   ]);
   rows = rows0 || await codesQ('code, name, role, teams, tabs');
   // The supervisor as a NAME beside the code that holds it -- the code itself is a secret.
-  const nameOf = new Map(rows.map(r => [K(r.code), r.name || r.code]));
+  const nameOf = new Map(rows.map(r => [K(r.code), r.name || (user.readOnly ? CODE_HIDDEN : r.code)]));      // a view-only reader is never shown a code, as a name either
   // `lost`: a lost phone's code (lost-phone.js), said by the server so the page never decides it from the role's spelling.
   rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}) }));
   /* A code IS a password. A read-only supervisor sees who holds access and with what role and
@@ -12386,7 +12409,10 @@ async function auditLog(db, user, args) {
   if (!tabs.includes('settings') && !tabs.includes('audit')) {
     throw forbidden('Kumbukumbu ya matendo ni ya admin. / The audit log is admin-only until the tab is granted to your role.');
   }
-  return auditList(db, args || {});
+  /* A CODE IS A PASSWORD, IN THE LOG TOO (handbook Part 207). The log carries the code each actor signed in with, and the code of an access code that was saved.
+     Only a reader the Access codes list shows codes to is handed them here: an admin (whoever holds Settings) who is not view-only. A view-only code and a role the
+     Audit tab is ticked for read who did what, never a code (audit.js: auditWithoutCodes). */
+  return auditList(db, args || {}, { codes: seesCodes_(user) });
 }
 
 /* Everything that changes state: the audited writes, plus the two maintenance writes that are

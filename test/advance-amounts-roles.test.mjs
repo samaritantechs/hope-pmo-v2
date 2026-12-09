@@ -651,12 +651,15 @@ test('THE DOOR AGREES WITH THE REPORT (second read): whoever the report tells ma
 
 test('THE CUSTOMER-SERVICE CODE ASKS FOR NAMES OF ITS ROSTER, BY STAFF ID TOO (second read): a request made up by hand for a field officer or a manager is refused, for an advance and for leave', async () => {
   const sets = [{ key: GENERAL, value: '60000, 90000' }, { key: BY_ROLE, value: '{"CUSTOMER SERVICE":[500000],"FIELD OFFICER":[30000],"MANAGER":[40000]}' }];
-  const db = fakeDb(book(sets));
+  // NEAR: a field officer whose name only BEGINS like a roster name (the roster has CALL ONE). The match is the whole name, as the screen's is.
+  const NEAR = 'CCC/009/2026';
+  const withNear = () => { const b = book(sets); b.staff_registry = b.staff_registry.concat([{ id: NEAR, name: 'CALL ONEILL', role: 'Field Officer - KONGOWE', zone: DAR, status: 'Active' }]); return b; };
+  const db = fakeDb(withNear());
   // the screen offers the shared code its roster and nothing else: asked for a field officer by staff ID, it picks nobody
   const page = await portalApi(db, CSU, 'advRequestPage', { staffId: ASHA }, NOW);
   assert.deepEqual([page.staff.map(s => s.name), page.chosen, page.amounts], [['CALL ONE', 'CALL TWO'], null, [500000]]);
   // ...and the check refuses what the screen never offers (it took any staff ID: at the customer-service amounts, and taking that person's one request of the month)
-  for (const id of [ASHA, MUSA, PILI]) {
+  for (const id of [ASHA, MUSA, PILI, NEAR]) {
     await assert.rejects(() => portalApi(db, CSU, 'advRequest', { staffId: id, amount: 500000 }, NOW), e => e.status === 400 && /not on the call-agents roster/.test(e.message), id);
   }
   assert.equal(db._dump('advance_requests').length, 0, 'nothing was filed');
@@ -672,11 +675,11 @@ test('THE CUSTOMER-SERVICE CODE ASKS FOR NAMES OF ITS ROSTER, BY STAFF ID TOO (s
   // an admin is offered every name and files for any of them, as before
   assert.equal((await portalApi(db, ADMIN, 'advRequest', { staffId: MUSA, amount: 40000 }, NOW)).staffName, 'MUSA MANAGER');
   // a book with no roster: the customer-service code can ask for nobody
-  const bare = fakeDb({ ...book(sets), call_agents: [] });
+  const bare = fakeDb({ ...withNear(), call_agents: [] });
   await assert.rejects(() => portalApi(bare, CSU, 'advRequest', { staffId: CALL1, amount: 500000 }, NOW), e => e.status === 400 && /not on the call-agents roster/.test(e.message));
   // LEAVE has the same door and the same rule
   const lv = { startDate: '2026-12-14', endDate: '2026-12-16', reason: 'LIKIZO' };
-  for (const id of [ASHA, MUSA]) {
+  for (const id of [ASHA, MUSA, NEAR]) {
     await assert.rejects(() => portalApi(db, CSU, 'leaveRequest', { staffId: id, ...lv }, NOW), e => e.status === 400 && /not on the call-agents roster/.test(e.message), 'leave: ' + id);
   }
   assert.equal(db._dump('leave_requests').length, 0, 'no leave was filed for them');
@@ -783,6 +786,8 @@ test('THE CARD, RUN (second read): while a save is on its way nothing on the car
   c.advAmtInput_({ target: { id: 'advAmtNew', value: '250000', getAttribute: () => null } });
   c.advAmtClick_({ target: { hasAttribute: n => n === 'data-advamt-del', getAttribute: () => '0', closest() { return this; } } });
   c.advAmtClick_({ target: save });
+  // ... and neither does the save or the clear when called by itself (the click handler is one guard; each of the two has its own, for a caller that is not a click)
+  c.advAmtSave_(); c.advAmtClear_();
   const sel = { id: 'advAmtRole', value: 'FIELD OFFICER' };
   c.advAmtChange_({ target: sel });
   assert.deepEqual([c.S.advAmt.list, c.S.advAmt.role, c.S.advAmt.neu || '', sel.value, c.log.sent.length, c.log.asked.length], [['100000', '350000'], 'MANAGER', '', 'MANAGER', 1, 0],
@@ -812,6 +817,7 @@ test('THE CARD, RUN (second read): while a save is on its way nothing on the car
   const clear = { hasAttribute: n => n === 'data-advamt-clear', closest() { return this; } };
   c2.advAmtClick_({ target: clear });
   c2.advAmtClick_({ target: clear });
+  c2.advAmtClear_(); c2.advAmtSave_();                    // called by themselves while the clear is on its way: nothing is asked or sent
   assert.deepEqual([c2.S.advAmt.busy, c2.log.sent.length, c2.log.asked.length], [true, 1, 1], 'one clear, asked once');
   rel2(); await tick(); await tick();
   assert.deepEqual([c2.S.advAmt.busy, c2.S.advAmt.own, c2.S.advAmt.list], [false, false, ['60000', '90000']]);
