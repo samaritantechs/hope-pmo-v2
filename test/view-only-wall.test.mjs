@@ -475,6 +475,20 @@ test('THE FIVE PLACES, ONE BY ONE: what each answer still says, and what it no l
     const d = await askAs(u, 'staffRoster');
     assert.deepEqual(d.staff.filter(x => x.source === 'access_code').map(x => x.code).sort(), [Z.coll, Z.legal], u.name + ' is handed the codes (the save of a person\'s teams is told which code to change)');
   }
+  // ... and a collection officer or a lawyer whose code has NO name is not named BY the code (a book of its own: the boards of other screens still name
+  // such an officer by the code, which is said in the handbook and is why these two codes are not in the sweep's book)
+  const NOCOLL = 'ZQNOCOLL17', NOLEGAL = 'ZQNOLEGAL18';
+  const rosterBook = () => { const b = sweepBook(); b.access_codes.push({ code: NOCOLL, name: '', role: 'PMO COLLECTION', teams: ['TEMEKE'], tabs: [] }, { code: NOLEGAL, name: '', role: 'LEGAL', teams: ['TEMEKE'], tabs: [] }); return b; };
+  const rosterAs = u => atNow(() => portalApi(fakeDb(rosterBook()), u, 'staffRoster', {}, NOW));
+  for (const who of ['a view-only code (every tab)', 'a GMO who approves', 'a role with every tab but Settings']) {
+    const d = await rosterAs(S[who]), txt = JSON.stringify(d);
+    assert.deepEqual(names(d).filter(n => n === '(hana jina / no name)').length, 2, who + ': the two officers whose codes have no name read "(hana jina / no name)"');
+    assert.ok(!txt.includes(NOCOLL) && !txt.includes(NOLEGAL), who + ': and neither code is anywhere in the answer, as a name or otherwise');
+  }
+  {
+    const d = await rosterAs(ADM);
+    assert.deepEqual(d.staff.filter(x => x.source === 'access_code' && [NOCOLL, NOLEGAL].includes(x.code)).map(x => x.name).sort(), [NOCOLL, NOLEGAL].sort(), 'the admin, who is shown codes, still reads such an officer by the code (there is nothing else to call them)');
+  }
 
   // 3. the Teams answer: a role's ONE supervisor is masked for everybody but those; the team codes are masked for a view-only code and for a reader with neither Teams nor Settings
   const role = (d, name) => d.roles.find(r => r.role === name);

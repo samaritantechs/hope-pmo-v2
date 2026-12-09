@@ -53,6 +53,11 @@ five minutes. Those two are not.
   `roleTabsOf` in `api/_lib/auth.js` for the two blackouts this has already caused.
 - **Say what was not done.** A step that was skipped, deferred, or could not be reached is
   reported on the screen that expected it. Silence reads as success.
+- **A view-only code changes nothing, and a sign-in code never leaves the server.** A function
+  that writes is named in `AUDITED` (`api/_lib/audit.js`): that list is the wall a view-only code
+  stops at. An answer never carries another person's access code or team code, whatever the
+  screen draws: `seesCodes_` (`api/_lib/portal-core.js`) is the one definition of who is handed
+  one. `test/view-only-wall.test.mjs` sweeps every registered function for both.
 
 ## 3. A NEW CHAT STARTS WHERE THE LAST ONE STOPPED
 

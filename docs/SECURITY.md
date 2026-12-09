@@ -118,3 +118,23 @@ the internet itself goes away.
 - [ ] Offline archive newer than 40 days, both projects
 - [ ] Everyone with Supabase/Vercel dashboard access is still someone you employ and trust
 - [ ] Access codes of anyone who left have been deleted in the portal
+
+## 4. What a view-only access code can do, and what no answer may carry (9 Dec 2026)
+
+A view-only code (role AUDITOR, READONLY, READ ONLY or READ-ONLY) is for supervision: it opens
+every screen an ordinary user can hold, plus Settings and the Audit log, and changes nothing.
+
+- **It changes nothing because of one list.** At the portal's one door a view-only code is
+  refused every function named in `AUDITED` (`api/_lib/audit.js`). A function that writes and is
+  not on that list is a function a view-only code can run: eight were found missing on 9 Dec 2026
+  (handbook Part 207). `test/view-only-wall.test.mjs` now follows every registered function to
+  every database write it can reach and fails on one that is not on the list.
+- **An access code or a team code is a password.** It is handed only to a person who holds
+  Settings and is not view-only (`seesCodes_`), and to nobody else, in any answer, whether or not
+  a screen draws it. Until 9 Dec 2026 the Audit log sent every actor's code to whoever opened it,
+  and the advance and leave desks sent each requester's code to the approver. The same test asks
+  every function as ten kinds of reader and fails on a code that is not the reader's own.
+- **If a code may have been read by somebody who should not hold it, change it** (Settings,
+  Access codes). `db/RUN-ME-101` counts the view-only codes and the codes that can open the Audit
+  log without being an admin: the people who could have read codes before that day.
+
