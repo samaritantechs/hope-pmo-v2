@@ -13412,3 +13412,99 @@ Nobody asked for this. #897 was merged on its pull request's green test run. The
 **Cost.** None: a test and words. Nothing on `/api/upload` or `/api/call`; no `BUILD` change.
 
 **The lesson** (CHAT.md section 7): a test that needs two readings of a clock to differ waits for the clock, never for a timer; and a merge is followed to the END of its run on `main` before anybody is told what is deployed.
+
+## Part 208 — The staff script is pasted in parts that check themselves (9 Dec)
+
+> "Staff changes in db" — the owner, 9 Dec 2026, above four lists from the WhatsApp group and two new-staff forms
+
+> "so provide sql to add staff as we always did" — the owner, 11 Nov 2026 (the standing order, Part 48)
+
+### 1. What was asked, and what stood in the way
+
+The lists of 9 Dec: one zone's whole roster, with who leaves, who moves and who is new; three people a GMO cannot see on the list; another zone's roster, with ten who leave and five who arrive; and two new-staff forms. Forty-seven people, of every kind the staff template knows.
+
+The template (`db/TEMPLATE-staff-changes-from-gmo.sql`) is ONE statement. With its comments out it is about 26,000 characters; filled with these 47 rows it is 32,974. Since the evening of 17 Nov every block the owner pastes stays under 10,000 characters, flush-left, with an END line, because a paste of 23,615 characters reached the SQL editor cut at exactly 20,000 (Part 110, addendum 2). No batch since then had needed the whole template: one person, one reply, a link by name, each a script of a few thousand characters. A batch with moves, placements, new staff, the zone rule and the name matching needs the template's whole statement, and a statement cannot be pasted in pieces: the editor runs each paste by itself.
+
+### 2. What was built: the statement is stored as text, and a small block runs it
+
+Nothing of the template's rule is written a second time. `tools/staff-changes/build-blocks.mjs` reads the template itself and makes three kinds of block.
+
+- **Engine parts** (four today, about 8,000 characters each). The template's own statement, comments out, every line flush-left, with three marks where a batch's rows and the "done by" word go. Each part stores its lines in a private table, `public.sql_parts` (row security on, nothing granted to the API's roles). They hold no name. They are pasted once and stay in the database until the template changes.
+- **Rows part(s)**. One batch: the rows of the template's two lists (`ask` and `more`), as text. They carry names, accounts and numbers, so they are pasted in the chat, never committed, and deleted from the database by the run.
+- **The run block** (about 2,400 characters). It checks that the engine and the rows are whole, writes the rows into the engine, executes it, deletes the rows and answers one row for each person, exactly as the template answers.
+
+**Every part carries the fingerprint of its own lines** (the md5 of its lines; blanks at their ends, Windows line ends and empty lines aside). A part that arrives with one character changed, a line missing or the text cut keeps nothing and answers `DID NOT ARRIVE WHOLE: NOTHING WAS KEPT`; a whole one answers `OK` and how many parts are in. The run block carries the fingerprint of the whole engine and of the whole batch and runs nothing unless both fit; it says which is missing and what to paste again.
+
+**One statement of the run block both runs and answers.** A paste cut anywhere before it changes nothing, and it cannot be cut in two. (The first design ran in one statement and answered in the next: cut between the two, it would have changed the registry and shown nothing.)
+
+**The engine is the template, and a test holds it to that.** Put the template's sample rows back where the three marks stand and the engine is the template again, line for line (`test/staff-changes-parts.test.mjs`). The same test holds the engine's fingerprint, `a0efd17ec33cb75e6a693eb9681d064a`: that is the engine the owner pasted on 9 Dec. **A change to the template is a new engine.** The run block then refuses (`THE ENGINE IS NOT WHOLE ... of another version`) until the new parts are pasted, and the test fails the day the template changes, so the chat that changes it hands the owner the engine parts again with the next batch.
+
+### 3. How a chat answers the next list
+
+1. Write the batch as `rows.json` in the scratch folder, never in the repository: the template's own columns, one object for each person. The acts are the template's (OFF, MOVE, PLACE, NEW, ASK) and so are the house rules (CHAT.md section 7: a list with names only is asked as MOVE; a NEW that comes back ALREADY IN THE REGISTRY is asked again as PLACE; head-office people by department and role).
+2. Make a registry of made-up staff that holds the batch's names in the states they might be in, and run the kept check on it: `ROWS=<rows.json> SEED=<seed.sql> BLOCKS=<folder outside the repository> node tools/db-checks/staff-changes-parts.mjs`. It runs the batch three ways and passes only when the three answers and the three registries are the same; it writes the blocks to paste.
+3. Paste the rows part(s) and the run block in the chat, each in its own fenced block, each to go in a NEW tab, in order. The engine parts are pasted again only when the template has changed.
+4. Compare what was pasted with the files through the session's own record before the sentence that says "run it" (Part 138).
+5. The owner pastes the answer table back. A person NOT FOUND, a recruit to add, a name another record carries: that is the next batch.
+
+So the next list is two blocks for the owner, where today's was six.
+
+**Before the FIRST push of anything built while a batch is on the table, and again before the pull request, look for the batch in it:** `node tools/staff-changes/scan-before-push.mjs <rows.json>` (it reads what differs from `origin/main`, committed or not, and the files git does not track yet; section 7, mistake 9, is why).
+
+### 4. The batch of 9 Dec (no name is committed)
+
+Forty-seven rows. What each was asked as, and why:
+
+- **The two rosters (14 and 10 people): MOVE** to the team the list puts each person under, with the role word the list gives and the list's zone word as the fallback. A roster carries names only, and a name asked as MOVE can never become a second person. Three were asked with NO role word, so that the registry's own word stays: one whom the list moves "as driver" (nobody has said Driver is a role) and the two bike recovery officers.
+- **Those who leave (2 and 10): OFF.** A third name under "to be removed" was a transfer to another team as its manager: MOVE.
+- **Arrivals with a name only** (one recruit; the five arrivals of the second list; two of the three people a GMO cannot see): **NEW with no team and no zone, which the template can never write.** It answers ALREADY IN THE REGISTRY with the staff ID, or NOT ADDED. It is a look, so that the next script acts on what the registry holds and not on a spelling.
+- **One person a GMO cannot see, sent with an account and a team: PLACE.**
+- **The two forms: NEW** with their details. One form gives no role and was filed as a field officer; a number of one guarantor is a digit short, so the template stores none for it; an NSSF still "in progress" is left out, as always.
+
+**Asked of the owner:** which team the two people sent with no team are on; and the team and the role of the five arrivals. **Said to the owner:** Teams & Staff leaders follow the access codes (Part 121), so a manager who moves or leaves is the owner's to change in Settings.
+
+### 5. Checked
+
+- **`test/staff-changes-parts.test.mjs`, 9 tests that need no database:** the engine is the template (above); its fingerprint and its four parts; every block under 10,000 characters, flush-left, ending with its END line and carrying the fingerprint of the lines it holds, for a small batch and for one of 260 people that needs several rows parts; a part keeps nothing unless its fingerprint fits, and the store is private; the run block checks the engine and the rows before its one `execute`, deletes the rows after, and its last statement is the one that runs and answers; a row is written safely (a quote doubled in a name and in a team's name, a line break refused, an unknown field refused, sixteen other refusals); the tool refuses to write inside the repository, and nothing but the two tools is in its folder; the look before a push finds a name word and a number of a batch, the number however its digits are separated, and passes over a role or a place.
+- **`tools/db-checks/staff-changes-parts.mjs`, 33 points on a PostgreSQL made from the whole of `db/schema.sql` and the real migration that gives Teams & Staff its ZONE**, with 1,519 made-up staff and 26 made-up rows that take every branch of the template:
+  - **Three roads, one answer and one registry:** the template AS IT IS COMMITTED (comments and spacing and all) with the rows written in the old way; the stored engine with the rows written in, as one statement; and the parts pasted one by one and run. Every line of the answer and every column of every staff are the same on all three.
+  - A part with one character changed, a line dropped, two lines exchanged or a line added keeps nothing and says so; a part cut in the middle is an error and leaves nothing, not even the store; the same part indented, with Windows line ends and empty lines between its lines, is the same part.
+  - The run block runs nothing with no part in, with an engine part missing, with an engine part of another version, or with the rows changed, and says which.
+  - A run deletes the rows and keeps the engine; no table of answers is left in the book; a second press of Run changes nothing and says the rows are gone, also when it goes down the SAME connection (where the first answer's temporary table is still there); the rows pasted again and run again change nobody.
+  - The run block cut after any of its lines never changes the book without giving the answer.
+- **The batch itself**, on a registry of 4,037 made-up staff holding the 47 names in chosen states: the three roads give the same 47 answers and the same registry; the run takes 230 ms where the one statement takes 203.
+- **Deliberate breaks of the tool on a frozen copy, each run against both layers:** 59 breaks (reading the template, a part, the run block, the rows, the sizes and the folder, and one change to the template itself). **None is missed and none could not be built: 38 fail both layers, 20 fail the pins alone and 1 failed the database check alone.** The 20 are things a database cannot see (a row refused before anything is made; a guard for a kind of string the template does not hold today; a time limit). The 1 was a gap in my pins: a part's answer said OK whatever its fingerprint, and the pin held the two sentences of the answer and not the condition between them. The pin holds the condition now and that break fails both layers. **Ten more breaks of the look before a push** (no words taken, a number not also taken bare, separators not joined, no whole-word test, roles not passed over, the allow list ignored, kin numbers or NIDA and TIN not looked for, untracked files not read, a find that does not fail the exit) **are each caught by its pins.**
+- **The six blocks pasted to the owner were compared with the files through the session's record: identical.**
+- `npm test`: 3,288 tests, all pass.
+
+### 6. What it cost
+
+Nothing that runs for a user changed: no page, no server file, no `BUILD`. Nothing on `/api/upload` or `/api/call`. In the database: one private table of four rows (the engine's text, about 26,000 characters), and for the minutes between a paste and its run, a batch's rows. The run is the template's own statement, so a batch costs the registry what it always cost.
+
+### 7. Mistakes of mine
+
+1. **The first run block ran in one statement and answered in the next.** A paste cut between the two would have changed the registry with nothing on the screen. One statement does both now, and the check cuts the block after every line.
+2. The "done by" word went into the engine unquoted: the first run stopped on a syntax error. It is written with `quote_literal`, and a pin holds the line.
+3. **Two roads through my own code prove my code against itself.** The first check compared the stored engine as one statement with the pasted parts. The template as committed is the third road, and it is the one that shows the engine is the template.
+4. The template aligns some lines with runs of blanks. A paste, or my own copy, that changed a run would have been refused for nothing: runs of blanks outside quoted strings are made one before the fingerprint. (The template has 478 quoted strings and none holds two blanks, a double dash or a line break; the tool stops on a template that gains a string running past its line.)
+5. My damaged-part cases failed for a reason of their own: JavaScript reads a `$` in a replacement text as a pattern, and the blocks are full of dollar tags. The replacements are functions.
+6. The first builder was a Python script beside a JavaScript repository. It is one JavaScript module, and its output is byte for byte the blocks the owner was given.
+7. A press of Run sent down the same connection as the one before it finds the first answer's temporary table still there. The function empties it first; I added the point to the check only after writing the pins, and the break run confirmed it is the only thing that sees the difference.
+8. A pin held two sentences and not the condition that chooses between them (the break run found it: see the deliberate breaks above).
+9. **Two real values went into the check's made-up rows, and were pushed.** To give the made-up rows the shapes of the day's forms (a NIDA written with dashes, a kin's number a digit short) I copied one NIDA number and one guarantor's phone number out of the owner's message, beside a made-up name. They sat in two work-in-progress commits on this chat's branch on GitHub, which is public, for thirteen minutes in all (9 Dec, 18:52 to 19:00 and 19:03 to 19:08 East Africa time). A scan of everything about to be committed, made for the pull request, found them: they never reached `main`, the branch was rewritten, and the rows hold made-up values (five words of the made-up name lists that the day's lists also carry were replaced too). It is the lesson of 2 Dec again (a row the owner pastes is real people: Part 197), which held for names in a comment and failed for numbers in a fixture. **A made-up value is typed, never copied and changed, and the look is run before the FIRST push** (`tools/staff-changes/scan-before-push.mjs`, kept, with its pins: on the check as it was first pushed it finds the two numbers and the five words).
+
+### 8. Not done, said plainly
+
+- **Nothing was run on the live book from here.** The owner has the six blocks; the answer table is not back, so what the registry holds for these 47 people is not known.
+- `public.sql_parts` stays in the live database with the engine's text and no name in it. To take it away: `drop table if exists public.sql_parts;` (the next batch then needs the four engine parts again).
+- Rows that are pasted and never run stay in that private table until a run, or until `delete from public.sql_parts where script like 'staff-rows-%';`.
+- What the SQL editor does between two presses (one connection or two) was not seen: the check does both.
+- The engine holds one character outside plain text, the middle dot the template joins its notes with, in two places. A paste that changed it is refused by the fingerprint and says so.
+- **Two other staff templates are over 10,000 characters with their comments out and are still pasted whole:** `TEMPLATE-staff-update-by-id.sql` (about 13,000) and `TEMPLATE-staff-accounts-by-name.sql` (about 20,000). The tool's parts and its fingerprints are general; the reading of the statement and the run block are this template's. The same treatment is a small change when one of them is next needed, and it was not built ahead of need.
+- A batch's `rows.json` is written by hand from the owner's message. Nothing reads a WhatsApp paste.
+- **The two replaced commits of mistake 9 can still be fetched from GitHub by anybody who knows their IDs.** They are on no branch; the IDs were given to the owner in the chat and are not written here. Only GitHub Support removes a commit for good: that request is the owner's to make or to leave.
+- Not read by a second reader.
+
+### 9. Where it stands
+
+The tool, its check and its pins are merged as #899. The batch of 9 Dec is with the owner as six blocks; section 8 of CHAT.md says what is waited for.

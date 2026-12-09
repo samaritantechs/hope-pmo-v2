@@ -15,7 +15,10 @@
      - the run block checks the engine and the rows before it runs anything, deletes the rows after, and ONE statement both runs and
        answers;
      - a row is written safely (a quote doubled, a line break refused, an unknown field refused);
-     - the tool never writes inside the repository, and nothing but the tool is in its folder.
+     - the tool never writes inside the repository, and nothing but the two tools is in its folder;
+     - THE LOOK BEFORE A PUSH (scan-before-push.mjs) finds a name word and a number of a batch in a text, the number also when it is
+       written with other separators, and passes over a role or a place. On 9 Dec 2026 two real values of that day's forms were
+       copied into a check's made-up rows and pushed before anything looked.
 
    What needs a PostgreSQL is in tools/db-checks/staff-changes-parts.mjs: the template as committed, the stored engine as one statement
    and the pasted parts give the same answer and the same registry; damaged, cut and mangled pastes. */
@@ -31,6 +34,7 @@ import {
   ROOT, TEMPLATE, MAX_BLOCK, ENGINE, ANSWER, ASK_COLS, MORE_COLS,
   stripComments, oneSpace, flush, fingerprint, engineLines, checkRows, rowsText, split, partBlock, runBlock, build,
 } from '../tools/staff-changes/build-blocks.mjs';
+import { wordsOf, hitsIn, GENERIC } from '../tools/staff-changes/scan-before-push.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const md5 = s => crypto.createHash('md5').update(s, 'utf8').digest('hex');
@@ -266,7 +270,7 @@ test('STAFF PARTS: the small tools: comments out and blanks made one never insid
 
 test('STAFF PARTS: the tool never writes inside the repository, nothing but the tool is in its folder, and the kept check reads the template as committed', () => {
   // the folder: the tool alone (a batch's rows and blocks carry names and are never committed)
-  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'tools/staff-changes')).sort(), ['build-blocks.mjs']);
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'tools/staff-changes')).sort(), ['build-blocks.mjs', 'scan-before-push.mjs']);
   // the CLI refuses an output folder inside the repository, for a batch and for the engine alone, and writes nothing
   const tool = path.join(ROOT, 'tools/staff-changes/build-blocks.mjs');
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'staff-pins-'));
@@ -307,4 +311,32 @@ test('STAFF PARTS: the tool never writes inside the repository, nothing but the 
   assert.ok(check.includes('THE REGISTRY IS THE SAME afterwards on all three roads'));
   assert.equal(/python/.test(check), false, 'no second builder');
   assert.equal(path.resolve(HERE, '..'), ROOT);
+});
+
+test('STAFF PARTS: THE LOOK BEFORE A PUSH finds a name word and a number of a batch, the number however it is written, and passes over a role or a place', () => {
+  const spec = SPEC();
+  spec.ask[0].name = 'ZQALPHA ZQBETA MANAGER';                       // MANAGER is a role, not a person
+  spec.ask[2].nida = '19900101-11111-00001-21'; spec.ask[2].tin = '123-456-789';
+  spec.more[0].kin1 = 'ZQGAMMA (MAMA)'; spec.more[0].kin1_phone = '071200033'; spec.more[0].residence = 'ZQDELTA, MKOA';
+  const words = wordsOf(spec);
+  for (const w of ['ZQALPHA', 'ZQBETA', 'MANAGER', '19900101-11111-00001-21', '19900101111110000121', '123-456-789', '123456789', '0150000000001', '0700000004', 'ZQGAMMA', 'ZQDELTA', '071200033'])
+    assert.ok(words.has(w), 'looked for: ' + w);
+  assert.equal(words.has('ZQ'), false, 'a word of two letters is not looked for');
+  assert.equal(words.has('MAMA'), false, 'a kin word of four letters is not looked for (five and up)');
+  const find = text => hitsIn(words, text);
+  assert.deepEqual(find('nothing of the batch here: a manager moved to a team in MKOA'), [], 'a role and a place are passed over');
+  assert.deepEqual(find("put('S/001', 'zqalpha other name')"), ['ZQALPHA'], 'a name word, whatever its capitals');
+  assert.deepEqual(find('XZQALPHAX and ZQALPHA1'), [], 'only as a whole word');
+  assert.deepEqual(find("nida: '19900101-11111-00001-21'"), ['19900101-11111-00001-21', '19900101111110000121'], 'a number as the form wrote it');
+  assert.deepEqual(find("nida: '19900101 11111 00001 21'"), ['19900101111110000121'], 'and written with other separators');
+  assert.deepEqual(find("nida: '1990-0101-1111-1000-0121'"), ['19900101111110000121']);
+  assert.deepEqual(find("kin1_phone: '071200033', tin 123456789"), ['071200033', '123456789']);
+  assert.deepEqual(find('ZQGAMMA lives at ZQDELTA'), ['ZQDELTA', 'ZQGAMMA']);
+  assert.deepEqual(hitsIn(words, 'ZQALPHA and ZQBETA', ['zqalpha']), ['ZQBETA'], 'a word allowed by hand is passed over');
+  assert.ok(GENERIC.includes('MANAGER') && GENERIC.includes('MDHAMINI') && !GENERIC.some(w => /^ZQ/.test(w)));
+  // the made-up rows of the kept check and of these pins hold nothing of the shapes a real batch would be found by, once allowed for: the
+  // check's own source is scanned against its own made-up batch and finds only what it wrote itself
+  const src = fs.readFileSync(path.join(ROOT, 'tools/staff-changes/scan-before-push.mjs'), 'utf8');
+  assert.ok(src.includes("git(['diff', '-U0', base])") && src.includes("git(['ls-files', '--others', '--exclude-standard'])"), 'it reads what differs from the base, and the files git does not track yet');
+  assert.ok(src.includes('process.exit(hits.length ? 1 : 0)'), 'a find is a failed exit');
 });
