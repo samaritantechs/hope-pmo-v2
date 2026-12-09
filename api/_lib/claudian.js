@@ -353,7 +353,9 @@ export async function loadCfg(db, nowMs = Date.now()) {
     vars: { contactsSw: phrase.sw, contactsEn: phrase.en, minSecs: String(minSecs), salesCust: String(targets.salesCustomers), salesAmt: money(targets.salesAmount), ecolPct: String(targets.ecolPct),
       colPct: String(targets.colPct), recPct: String(targets.recPct), recAmt: money(targets.recAmount), callsDay: String(targets.callsDay),
       // {advAmountsGeneral}: the general list. {advAmounts} here is the general list too; varsFor makes it the asker's own role's list for an answer.
-      advAmounts: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)), advAmountsGeneral: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)) },
+      advAmounts: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)), advAmountsGeneral: advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)),
+      // {advAmountsMineSw} / {advAmountsMineEn}: the clause of the "how do I ask" answer that says whose amounts the asker is offered; varsFor words it for the person.
+      advAmountsMineSw: advMineSw(false, advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)), ''), advAmountsMineEn: advMineEn(false, advAmountsShow(advAmountsFrom(by.ADVANCE_AMOUNTS)), '') },
   };
   cfgCache.set(db, { at: nowMs, cfg });
   return cfg;
@@ -363,7 +365,20 @@ export async function loadCfg(db, nowMs = Date.now()) {
     read: the two settings are in the cfg this file already loads. */
 export function varsFor(cfg, subject) {
   const adv = (cfg && cfg.adv) || {};
-  return { ...((cfg && cfg.vars) || {}), advAmounts: advAmountsShow(advAmountsForRole(adv.general, adv.roles, subject && subject.role).list) };
+  const own = advAmountsShow(advAmountsForRole(adv.general, adv.roles, subject && subject.role).list);
+  const general = advAmountsShow(advAmountsFrom(adv.general));
+  /* AN ADMIN IS NOT OFFERED "THEIR ROLE'S" AMOUNTS (handbook Part 206, addendum 1). Whoever can open Settings is offered every name on the request screen, and the
+     amounts they are offered are those of the role of the name they pick (advAmtRoleOf_ in portal-core.js: isAdminUser, which is this same test). The answer used to tell
+     such a person "for your role they are ..." with the list saved for the ADMIN role (or the general list), which the request screen never offers them. */
+  const picks = !!(subject && subject.source === 'portal' && (subject.tabs || []).includes('settings'));
+  return { ...((cfg && cfg.vars) || {}), advAmounts: own, advAmountsMineSw: advMineSw(picks, own, general), advAmountsMineEn: advMineEn(picks, own, general) };
+}
+/** The clause that says whose amounts the asker is offered, in each language: `picks` is somebody who picks ANY staff member's name (an admin). */
+function advMineSw(picks, own, general) {
+  return picks ? 'wewe unamchagulia mfanyakazi yeyote, na viwango unavyopewa ni vya wadhifa wa huyo mfanyakazi (orodha ya jumla ni ' + general + ')' : 'vya wadhifa wako ni ' + own;
+}
+function advMineEn(picks, own, general) {
+  return picks ? 'you pick any staff member, and the amounts you are offered are those of that person\'s role (the general list is ' + general + ')' : 'for your role they are ' + own;
 }
 /** Whether a key is in this host's environment. The key itself is never read here, only its presence. */
 export const keyPresent = () => !!String(process.env.ANTHROPIC_API_KEY || '').trim();

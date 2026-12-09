@@ -170,7 +170,8 @@ test('THE DOOR AND THE RECORD: the save is a function the portal dispatches, is 
   assert.ok(PORTAL_FUNCTIONS.includes('advAmountsSave'), 'the portal knows the function');
   assert.ok(AUDITED.has('advAmountsSave'), 'a write: on the record, and refused to a view-only code');
   const core = fs.readFileSync(fileURLToPath(new URL('../api/_lib/portal-core.js', import.meta.url)), 'utf8');
-  assert.ok(/advAmountsSave: \['advfinal'\]/.test(core), 'the tab map gates the save to the advfinal tab (an admin passes every tab)');
+  // since Part 206, addendum 1 the door names Settings too: "an admin" is whoever holds Settings (requireAdmin), which is what the report's canAmounts already said
+  assert.ok(/advAmountsSave: \['advfinal', 'settings'\]/.test(core), 'the tab map gates the save to the advfinal tab or Settings (the ADMIN role passes every tab)');
   assert.equal(subjectOf({ amounts: [50000, 100000] }), 'amounts=50000,100000');
   assert.equal(subjectOf({ amounts: ['Jina Lake'] }), null, 'free text is never written into the record');
   assert.equal(subjectOf({ amounts: [] }), null);
@@ -193,12 +194,15 @@ test('THE CARD IS WIRED ON EVERY PAINT: the save goes to the server, the draft i
     'wireAdvDesk draws the card again from the draft after every paint, and wires its clicks, its typing and its role box');
   assert.ok(/window\.wireAdvDesk/.test(app), 'the desk\'s wiring runs after every paint (wireBar calls it)');
   // the save: whole digits, commas taken off, one call, and the draft is kept on a refusal
-  assert.ok(/srv\('advAmountsSave', \{ role: role, amounts: nums \}\)/.test(adv), 'the save sends the chosen role (none = the general list) and the list to advAmountsSave');
+  assert.ok(/var args = \{ role: role, amounts: nums \};/.test(adv) && /srv\('advAmountsSave', args\)/.test(adv), 'the save sends the chosen role (none = the general list) and the list to advAmountsSave');
   assert.ok(/var nums = a\.list\.map\(function\(v\)\{ return String\(v\)\.replace\(\/,\/g, ''\)\.trim\(\); \}\);/.test(adv), 'the commas are taken off before the list is sent');
-  assert.ok(/\.catch\(function\(e\)\{ if \(b\) b\.disabled = false; toast\('Haikuhifadhiwa \/ NOT saved: '/.test(adv), 'a refused save turns Save back on and says why, in both languages');
+  // (Part 206, addendum 1: the card is locked while the save is on its way, by its state and not by one button's attribute; a refusal gives the card back with the draft)
+  assert.ok(/\.catch\(function\(e\)\{ advAmtFailed_\('Haikuhifadhiwa \/ NOT saved: ', e\); \}\)/.test(adv)
+    && /function advAmtFailed_\(words, e\)\{\s*var a = S\.advAmt; if \(a\) \{ a\.busy = false; advAmtRedraw_\(\); \}\s*toast\(words \+ String\(\(e && e\.message\) \|\| e\), true\);/.test(adv),
+    'a refused save gives the card back and says why, in both languages');
   // a reader (no permission to change it) gets the list as text and no boxes or Save
   assert.ok(/Only Finance or an admin changes these amounts/.test(adv), 'the reader is told who changes the list');
   assert.ok(/if \(!can\) \{\s*\/\/ A READER[^\n]*\n[\s\S]*?return head \+/.test(adv), 'a reader is drawn read-only, from the server\'s own flag');
   // the page keeps the draft across a fresh report and a repaint, and clears it only on a save or an Undo
-  assert.ok(/function advAmtFromReport_\(d, prev\)\{[\s\S]*?keep = !!\(prev && prev\.dirty && \(prev\.role \|\| ''\) === role\)/.test(adv), 'a fresh report keeps an unsaved draft of the role that is still chosen');
+  assert.ok(/function advAmtFromReport_\(d, prev\)\{[\s\S]*?var same = !!prev && \(prev\.role \|\| ''\) === role;\s*var keep = same && !!prev\.dirty;/.test(adv), 'a fresh report keeps an unsaved draft of the role that is still chosen');
 });

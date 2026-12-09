@@ -68,6 +68,14 @@ export const AUDITED = new Set([
   // ... and the amounts a staff member may ask for (handbook Part 204): a setting that decides what a request may be for. Since Part 206 the amounts
   // are set for each role: the save names the role (KEEP holds `role`), and taking a role's own list off is a write of its own.
   'advAmountsSave', 'advAmountsRoleClear',
+  /* EIGHT WRITES THAT WERE NEVER ON THIS LIST, so a view-only code could do every one of them (found 9 Dec 2026, handbook Part 206, addendum 1: the wall at the one door
+     refuses a view-only code the functions named HERE and no others, and a view-only code passes every tab gate). Finalizing and reopening the advance month; recording,
+     amending and deleting an Iliyonasia entry (it moves collection, recovery and commission); filing and deciding a leave request (the advance's own two are above);
+     and resetting the roles' tabs. test/view-only-wall.test.mjs sweeps every registered function for a database write that is not named here, so the next one is a red test. */
+  'advFinalize', 'advReopen',
+  'adjustmentRecord', 'adjustmentAmend', 'adjustmentDelete',
+  'leaveRequest', 'leaveDecide',
+  'resetRoleTabs',
   // destructive maintenance
   'purgeSnapshots', 'purgeSuperseded', 'followupClean',
   /* THE COMPANY PHONE REGISTER. Locking a handset is an act against a named employee, and
@@ -99,7 +107,8 @@ export const AUDITED = new Set([
 /** The ONLY argument fields that ever reach the table. Anything not named here is dropped --
     which is the point, and is why this is a list of what is kept rather than a list of what is
     stripped. A new argument nobody thought about is excluded by default. */
-const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts'];   // amounts: the salary-advance list, numbers only (see subjectOf)
+// amounts: the salary-advance list, numbers only (see subjectOf); overwriteUnreadable: a role's amounts saved over a row that could not be read (handbook Part 206, addendum 1)
+const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts', 'overwriteUnreadable'];
 
 /** One short line describing WHICH thing was acted on, or null. Never an amount, never a phone
     number, never free text. Capped hard, because a caller can put anything in a field. */
