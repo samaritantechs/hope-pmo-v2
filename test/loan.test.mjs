@@ -435,6 +435,12 @@ test('registration captures the disbursement number and business type, right whe
 // A real, tiny, well-formed PNG (1x1, transparent) -- enough for the decode/size path to be
 // genuine rather than a string that merely looks like a data URL.
 const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+/* kycUpload names a stored photo by the millisecond (`<kind>-<Date.now()>.<ext>`, never overwritten), so two captures of one kind for one
+   loan inside the same millisecond refuse the second ("The resource already exists"). A real capture is always later than the one before
+   it; two calls in a row in a test are not. A TIMER IS NOT A CLOCK: `setTimeout(r, 2)` counts from the event loop's own cached time, which
+   can be older than now, so on a busy machine it fired before the wall clock's millisecond had moved, and main's test run after #897 failed
+   on it (9 Dec 2026; docs/HANDOFF.md Part 207, addendum 1). Wait for the clock itself. */
+const nextMillisecond = async () => { const t = Date.now(); while (Date.now() <= t) await new Promise(r => setTimeout(r, 1)); };
 
 test('kycUpload stores the bytes in the private bucket and hands back a path', async () => {
   const db = fakeDb({});
@@ -1232,10 +1238,10 @@ test('contract photos accumulate on the loan and are capped at ten; the first on
   // A real capture is always at least a millisecond after the last (a live camera shot, an
   // upload round trip); ten in a tight loop here can land on the very same millisecond, which
   // would collide on kycUpload's own Date.now()-based filename -- nothing this test means to
-  // prove, so it is given the same headroom a real capture always has for free.
+  // prove, so each waits until the clock has really moved (nextMillisecond, above).
   for (let i = 0; i < 10; i++) {
     await loanApi(db, TEAM, 'kycUpload', { loan_id: loanId, kind: 'contract', data_url: TINY_PNG });
-    await new Promise(r => setTimeout(r, 2));
+    await nextMillisecond();
   }
   const loan = (await db.from('loans').select('*').eq('id', loanId)).data[0];
   assert.equal(loan.contract_photo_urls.length, 10);
@@ -1251,7 +1257,7 @@ test('contractPhotosForShare hands back the captured pages as data URLs, in capt
   const db = fakeDb({});
   const { loanId } = await registerAssignAssess(db, 300000);
   await loanApi(db, TEAM, 'kycUpload', { loan_id: loanId, kind: 'contract', data_url: TINY_PNG });
-  await new Promise(r => setTimeout(r, 2));
+  await nextMillisecond();
   await loanApi(db, TEAM, 'kycUpload', { loan_id: loanId, kind: 'contract', data_url: TINY_PNG });
   const loan = (await db.from('loans').select('*').eq('id', loanId)).data[0];
   assert.equal(loan.contract_photo_urls.length, 2);
@@ -1307,7 +1313,7 @@ test('approval assembles the contract photos into one PDF, emails it, and clears
   const db = fakeDb({ settings: [{ key: 'CONTRACT_EMAIL', value: 'legal@hope.example' }, { key: 'EMAIL_FROM', value: 'HOPE <n@hope.example>' }] });
   const { loanId } = await registerAssignAssess(db, 300000);
   await loanApi(db, TEAM, 'kycUpload', { loan_id: loanId, kind: 'contract', data_url: TINY_PNG });
-  await new Promise(r => setTimeout(r, 2));
+  await nextMillisecond();
   await loanApi(db, TEAM, 'kycUpload', { loan_id: loanId, kind: 'contract', data_url: TINY_PNG });
   await loanApi(db, TEAM, 'teamSubmit', { loan_id: loanId, decision: 'ACCEPTED' });
 

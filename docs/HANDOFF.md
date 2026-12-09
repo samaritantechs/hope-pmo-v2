@@ -13396,3 +13396,19 @@ A chat cannot see the live book (CHAT.md section 2, 2 Dec: whatever a chat canno
 ### 10. Where it stands
 
 Built, tested and shipped with Part 206's addendum in one pull request, #897. `db/RUN-ME-101` is the owner's to run (four numbers; it changes nothing). The four open points of section 9 wait for the owner's word.
+
+## Part 207, addendum 1 — `main`'s test run failed after the merge: a timer is not a clock (9 Dec)
+
+Nobody asked for this. #897 was merged on its pull request's green test run. The run that follows a merge, on `main` itself, then failed its `test` job: 3,277 of 3,279 passed, one was skipped and one failed, *contractPhotosForShare hands back the captured pages as data URLs, in capture order* (`test/loan.test.mjs`), with the words `The resource already exists` out of `kycUpload`. The same tree had passed on the pull request minutes before, and three times on this chat's machine.
+
+**What it cost.** The deploy jobs wait for the test job, so our own server (`recovery-app.sync-book.net`, the reserve: nobody is to work there, CHAT.md section 5) stayed on `BUILD 2026-12-09-a`. Vercel, the site every installed app opens, deploys `main` through its own link to GitHub and served `2026-12-09-b` within a minute of the merge. **I had told the owner "its deploy is running now" while that test job was still running; it then failed, and the owner was told so with this fix.**
+
+**What it was.** HOPE Loan's `kycUpload` names a stored photo by the millisecond (`<kind>-<Date.now()>.<ext>`) and never overwrites one, so two captures of one kind for one loan inside the same millisecond refuse the second. Three tests upload two, or ten, contract pages in a row. An earlier note in the file knew this and gave each "the same headroom a real capture always has": `await new Promise(r => setTimeout(r, 2))`. **A timer is not a clock.** A Node timer counts from the event loop's own cached time, which can be older than now; on a busy runner the 2 ms timer fired before the wall clock's millisecond had moved. The failed test's whole duration, its timer included, was 2.17 ms.
+
+**Reproduced, then fixed.** With a preload that makes a timer of 2 ms or less fire at once (used for the reproduction only, not kept), the loan tests fail with the same words. The three places now wait for the clock itself (`nextMillisecond` in `test/loan.test.mjs`: read `Date.now()`, wait until it has moved). The same reproduction then passes, 89 of 89, **and the whole suite passes under it**: no other test leans on a short timer to move the clock (the other short timers in the tests let a pending promise settle; they do not separate two readings of a clock).
+
+**Not changed, said plainly.** `kycUpload` itself. Two uploads of one kind for one loan in the same millisecond are still refused. A person's captures are never that close (each is a camera shot and a request of its own), and nobody has reported a photo refused. A few random characters in the stored name would end it; that is a change to HOPE Loan's stored names and is offered, not built.
+
+**Cost.** None: a test and words. Nothing on `/api/upload` or `/api/call`; no `BUILD` change.
+
+**The lesson** (CHAT.md section 7): a test that needs two readings of a clock to differ waits for the clock, never for a timer; and a merge is followed to the END of its run on `main` before anybody is told what is deployed.
