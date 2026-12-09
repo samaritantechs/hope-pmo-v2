@@ -3411,9 +3411,16 @@ test('advance: decisions, new requests, Finalize and Reopen read the month state
   const body = name => { const at = core.indexOf('async function ' + name + '('); assert.ok(at > 0, name + ' exists'); return strip(core.slice(at, core.indexOf('\n}\n', at))); };
   for (const fn of ['advDecide', 'advRequest', 'advFinalize', 'advReopen']) {
     const b = body(fn);
-    assert.ok(/settingFresh_\(db, ADV_MONTHS_KEY\)/.test(b), fn + ' reads the month state fresh');
-    assert.ok(!/settingGet\(db, ADV_MONTHS_KEY\)/.test(b) && !/cfg\.get\(ADV_MONTHS_KEY/.test(b), fn + ' does not read it through the memo');
+    // advRequest reads the month with its two amounts settings in ONE fresh query since Part 206 (settingsFresh_, three keys); the others read the one key
+    const fresh = fn === 'advRequest' ? /settingsFresh_\(db, \[ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_MONTHS_KEY\]\)/.test(b) && /const monthsRaw = fresh\[ADV_MONTHS_KEY\];/.test(b)
+      : /settingFresh_\(db, ADV_MONTHS_KEY\)/.test(b);
+    assert.ok(fresh, fn + ' reads the month state fresh');
+    assert.ok(!/settingGet\(db, ADV_MONTHS_KEY\)/.test(b) && !/cfg\.get\(ADV_MONTHS_KEY/.test(b) && !/settingsMemo_\(/.test(b), fn + ' does not read it through the memo');
   }
+  // settingsFresh_ (Part 206): the keys asked for, in one query straight from the database; the memo is told; a failed read falls back to the memo
+  const many = strip(core.slice(core.indexOf('async function settingsFresh_('), core.indexOf('\n}\n', core.indexOf('async function settingsFresh_('))));
+  assert.ok(/db\.from\('settings'\)\.select\('key, value'\)\.in\('key', want\)/.test(many), 'several rows by their keys, straight from the database, in one query');
+  assert.ok(/settingsCachePut_\(db, k, v\)/.test(many) && /catch \(e\)\s*\{\s*return settingsMemo_\(db, want\);/.test(many), 'the memo is told what was read, and a failed read falls back to it');
   const fresh = strip(core.slice(core.indexOf('async function settingFresh_('), core.indexOf('\n}\n', core.indexOf('async function settingFresh_('))));
   assert.ok(/db\.from\('settings'\)\.select\('value'\)\.eq\('key', String\(key\)\)\.limit\(1\)/.test(fresh), 'one row by its key, straight from the database');
   assert.ok(/settingsCachePut_\(db, key, v\)/.test(fresh) && /catch \(e\)\s*\{\s*return settingGet\(db, key\);/.test(fresh), 'the memo is told what was read, and a failed read falls back to it (never a refused decision)');

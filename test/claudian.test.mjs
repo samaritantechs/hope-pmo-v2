@@ -328,10 +328,12 @@ test('THE FAQ ANSWERS QUOTE THE SETTINGS: the company\'s targets, the minimum se
   assert.equal(t1.answer, 'Each team\'s targets: sales 9+ customers and TZS 6,500,000+ a day; early collection 85%+ a day; collection 97%; recovery 130.5% with amounts from TZS 800,000; portfolio calls 350+ a day. The way to reach them is portfolio calls every day to every customer on your list.');
   assert.match((await C.claudianHandle(db, all, { op: 'faq', id: 'improve', lang: 'en' }, { nowMs: NOW })).answer, /The aim is 350\+ calls a day, collection 97% and recovery 130\.5%\./);
   assert.match((await C.claudianHandle(db, all, { op: 'faq', id: 'portfolio-call', lang: 'sw' }, { nowMs: NOW })).answer, /ikizidi sekunde 8\./, 'the minimum seconds of the tick follow Settings (a portfolio call itself has no length: Part 159)');
-  assert.match((await C.claudianHandle(db, all, { op: 'faq', id: 'advance-ask', lang: 'en' }, { nowMs: NOW })).answer, /\(60,000, 90,000\)/, 'the amounts are shown the way the rest of the portal shows them (handbook Part 204)');
+  // the amounts are set for each role since Part 206: the answer quotes the asker's own role's list (no role has its own here, so the general list), shown as the portal shows amounts
+  assert.match((await C.claudianHandle(db, all, { op: 'faq', id: 'advance-ask', lang: 'en' }, { nowMs: NOW })).answer, /for your role they are 60,000, 90,000\./, 'the amounts are shown the way the rest of the portal shows them (handbook Parts 204 and 206)');
+  assert.match((await C.claudianHandle(db, all, { op: 'faq', id: 'advance-amounts', lang: 'en' }, { nowMs: NOW })).answer, /the general list, now 60,000, 90,000\./, 'the card\'s answer names the general list');
   const plain = await C.claudianHandle(fakeDb(book({ settings: [{ key: 'CLAUDIAN_AI', value: 'OFF' }] })), all, { op: 'faq', id: 'targets', lang: 'sw' }, { nowMs: NOW });
   assert.match(plain.answer, /Malengo ya kila timu: mauzo wateja 7\+ na TZS 5,000,000\+ kwa siku; makusanyo ya awali \(Early Col\) 90%\+ kwa siku; makusanyo 100%; urejeshaji 120% kwa kiasi cha TZS 700,000\+; simu za portfolio 300\+ kwa siku\./, 'no setting: the owner\'s own numbers');
-  const full = { minSecs: 5, salesCust: 7, salesAmt: '5,000,000', ecolPct: 90, colPct: 100, recPct: 120, recAmt: '700,000', callsDay: 300, advAmounts: 'x', contactsSw: 'PMO Data au Admin', contactsEn: 'PMO Data or the Admin' };
+  const full = { minSecs: 5, salesCust: 7, salesAmt: '5,000,000', ecolPct: 90, colPct: 100, recPct: 120, recAmt: '700,000', callsDay: 300, advAmounts: 'x', advAmountsGeneral: 'y', contactsSw: 'PMO Data au Admin', contactsEn: 'PMO Data or the Admin' };
   for (const e of FAQ) for (const l of ['sw', 'en']) assert.ok(!/\{\w+\}/.test(fill(e[l].a, full)), e.id + ' ' + l + ' has a placeholder the settings do not fill');
   assert.deepEqual(TARGETS_DEFAULT, { salesPct: 100, salesCustomers: 7, salesAmount: 5000000, ecolPct: 90, colPct: 100, recPct: 120, recAmount: 700000, callsDay: 300 }, 'the owner\'s own numbers, in one place');
 });
@@ -367,7 +369,7 @@ test('THE TARGETS REACH THE MODEL AS THE OWNER WROTE THEM, a team that meets the
 test('THE FAQ CATALOGUE IS SOUND: unique ids, both languages, short answers, only known placeholders and real screens', async () => {
   const ids = FAQ.map(e => e.id);
   assert.equal(new Set(ids).size, ids.length, 'unique ids'); assert.ok(ids.every(i => /^[a-z]+(-[a-z]+)*$/.test(i)));
-  const known = new Set(['minSecs', 'salesCust', 'salesAmt', 'ecolPct', 'colPct', 'recPct', 'recAmt', 'callsDay', 'advAmounts', 'contactsSw', 'contactsEn']);
+  const known = new Set(['minSecs', 'salesCust', 'salesAmt', 'ecolPct', 'colPct', 'recPct', 'recAmt', 'callsDay', 'advAmounts', 'advAmountsGeneral', 'contactsSw', 'contactsEn']);
   const tabs = new Set(ADMIN_TABS);
   for (const e of FAQ) {
     assert.ok(e.any || e.call || (e.tabs && e.tabs.length), e.id + ' says who it is for');

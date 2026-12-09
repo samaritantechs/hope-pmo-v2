@@ -22,7 +22,7 @@ function advExpired_(r){ return String((r && r.approval) || '').toUpperCase() ==
 var ADV_EXPIRED_NOTE = 'Muda umeisha: halikuamuliwa kabla ya mwezi wake kuisha, haliwezi kuamuliwa tena. Mhusika anaweza kuomba tena mwezi huu. / Expired: nobody decided it before its month ended, so it can no longer be decided. The staff can ask again this month.';
 
 /* THE ASK. Pick your own name (your zone's list), the date, one of the amounts; the month's
-   rule and the amounts come from the server. The history of the role's requests sits below for approvers and report holders only. */
+   rule and the amounts come from the server (the amounts are the role's: handbook Part 206). The history of the role's requests sits below for approvers and report holders only. */
 VIEWS.advreq = function(){
   var staffId = S.args.staffId || '', staffName = S.args.staffName || '';
   return srv('advRequestPage', { staffId: staffId, staffName: staffName }).then(function(d){
@@ -81,8 +81,14 @@ VIEWS.advreq = function(){
                   + '. Ombi moja tu kwa mwezi; mwidhinishaji ndiye anayeliona. / A request for this month was already sent on ' + esc(String(d.monthTaken.submitted_at||'').slice(0,10))
                   + '. One request per month; the approver sees it.</div>'
                 : '<div class="fld"><label>Tarehe ya maombi / Application date</label><input id="advDate" type="date" value="' + today() + '"></div>'
+                  /* THE AMOUNTS ARE THE ROLE'S (handbook Part 206): the server sends the list of the role this request goes by and says whether it is the
+                     role's own (amountsOwn); an admin, who picks any name, is also told when the name's role uses the general list. */
                   + '<div class="fld"><label>Kiasi (TZS) / Amount</label><select id="advAmount">'
-                  + (d.amounts || []).map(function(a){ return '<option value="' + a + '">' + money(a) + '</option>'; }).join('') + '</select></div>'
+                  + (d.amounts || []).map(function(a){ return '<option value="' + a + '">' + money(a) + '</option>'; }).join('') + '</select>'
+                  + (d.amountsOwn && d.amountsRole
+                      ? '<div class="fldnote" id="advAmountNote">' + esc('Viwango vya wadhifa ' + d.amountsRole + '. / The amounts set for role ' + d.amountsRole + '.') + '</div>'
+                      : (d.role == null ? '<div class="fldnote" id="advAmountNote">Orodha ya jumla: wadhifa wa jina hili hauna orodha yake. / The general list: this name\'s role has no list of its own.</div>' : ''))
+                  + '</div>'
                   + '<button class="btn w" id="advSubmit">Tuma ombi / Submit request</button>')
           : '<div class="sub">Chagua jina lako kuona fomu. / Pick your name to see the form.</div>')
       + '</div>')
@@ -305,51 +311,94 @@ function wireAdvDesk(){
   if (f) f.onclick = advFinalize_;
   var o = document.getElementById('advReopenBtn');
   if (o) o.onclick = advReopen_;
-  // THE AMOUNTS CARD (handbook Part 204): drawn again from the draft after every paint, so a table search or a sort keeps what was typed.
+  // THE AMOUNTS CARD (handbook Parts 204 and 206): drawn again from the draft after every paint, so a table search or a sort keeps what was typed and the role that was chosen.
   var ac = document.getElementById('advAmtCard');
-  if (ac) { ac.innerHTML = advAmtBody_(); ac.onclick = advAmtClick_; ac.oninput = advAmtInput_; }
+  if (ac) { ac.innerHTML = advAmtBody_(); ac.onclick = advAmtClick_; ac.oninput = advAmtInput_; ac.onchange = advAmtChange_; }
 }
 
-/* THE SALARY-ADVANCE AMOUNTS, ON THE REPORT (handbook Part 204). The owner, 8 Dec 2026: "i want to manage salary advance ranges at advance report
-   tab where i can adjust and remover the 200,000 or add more to the list". The list is what the request screen offers and what a request must be
-   for. The finance manager (advfinal) and an admin change it; a holder of the report reads it. THE DRAFT LIVES IN S.advAmt: a table search or a sort
-   rebuilds the screen from HEAD, and wireAdvDesk draws this card again from the draft, so what was typed is kept until it is saved or undone. The
-   limits and the count come from the server (amountsRule), so the rule is said once, there. */
+/* THE SALARY-ADVANCE AMOUNTS, ON THE REPORT (handbook Parts 204 and 206). The owner, 8 Dec 2026: "i want to manage salary advance ranges at advance report
+   tab where i can adjust and remover the 200,000 or add more to the list"; and 9 Dec 2026: "Viwango vya advance / Advance amounts / Should be per role so I
+   choose role then set update".
+   PER ROLE: the card has a role box. Its first choice is the general list (what every role with no list of its own is offered); every role of Roles & access
+   follows, marked when it has a list of its own. Choose a role, set its amounts, press Update: from that save the role has its own list, and the
+   request screen offers it to that role's staff. "Use the general list" takes a role's own list off again. The server sends every role with the list it has
+   now (amountsRoles) and decides which list a request goes by; the page decides nothing about that.
+   The finance manager (advfinal) and an admin change the lists; a holder of the report reads them. THE DRAFT LIVES IN S.advAmt: a table search or a sort
+   rebuilds the screen from HEAD, and wireAdvDesk draws this card again from the draft, so what was typed (and the role that was chosen) is kept until it is
+   saved or undone. The limits and the count come from the server (amountsRule), so the rule is said once, there. */
 function advAmtFromReport_(d, prev){
-  var base = (d.amounts || []).map(function(v){ return String(v); });
-  var keep = !!(prev && prev.dirty);
-  return { base: base.slice(), list: keep ? prev.list : base.slice(), dirty: keep, neu: keep ? (prev.neu || '') : '', can: !!d.canAmounts,
-    source: d.amountsSource || 'default', rule: d.amountsRule || {} };
+  var roles = (d.amountsRoles || []).map(function(r){ return { role: String(r.role || ''), amounts: (r.amounts || []).map(function(v){ return String(v); }), own: !!r.own }; });
+  var general = (d.amounts || []).map(function(v){ return String(v); });
+  // the role that was chosen stays chosen across a fresh report, as long as Roles & access still has it
+  var role = prev && prev.role && roles.some(function(r){ return r.role === prev.role; }) ? prev.role : '';
+  var a = { roles: roles, general: general, role: role, can: !!d.canAmounts, source: d.amountsSource || 'default', rule: d.amountsRule || {} };
+  var keep = !!(prev && prev.dirty && (prev.role || '') === role);
+  var b = advAmtBase_(a);
+  a.base = b.list; a.own = b.own;
+  a.list = keep ? prev.list : b.list.slice(); a.dirty = keep; a.neu = keep ? (prev.neu || '') : '';
+  return a;
+}
+/* The saved list of what is chosen: the general list, or the role's (its own; else the general list it uses, as the list to start changing from). */
+function advAmtBase_(a){
+  if (!a.role) return { list: (a.general || []).slice(), own: true };
+  for (var i = 0; i < (a.roles || []).length; i++) if (a.roles[i].role === a.role) return { list: a.roles[i].amounts.slice(), own: !!a.roles[i].own };
+  return { list: (a.general || []).slice(), own: false };
+}
+function advAmtShown_(list){
+  return (list || []).map(function(v){ var x = Number(String(v).replace(/,/g, '').trim()); return isFinite(x) && x > 0 ? 'TZS ' + money(x) : String(v); }).join(', ');
 }
 function advAmtCard_(){ return '<div class="card" id="advAmtCard">' + advAmtBody_() + '</div>'; }
 function advAmtBody_(){
-  var a = S.advAmt || { list: [], base: [], dirty: false, neu: '', can: false, source: 'default', rule: {} };
-  var rule = a.rule || {}, can = !!a.can, n = a.list.length;
+  var a = S.advAmt || { list: [], base: [], roles: [], general: [], role: '', own: true, dirty: false, neu: '', can: false, source: 'default', rule: {} };
+  var rule = a.rule || {}, can = !!a.can, n = a.list.length, roles = a.roles || [];
   var lo = rule.min || 1000, hi = rule.max || 10000000, most = rule.count || 12;
-  var head = '<div class="card-h">Viwango vya advance / Advance amounts<span class="sub">kiasi kinachoweza kuombwa / the amounts staff may ask for</span></div>';
-  var note = a.source === 'default' ? '<div class="note">Bado hakuna orodha iliyohifadhiwa: kinatumika kiwango cha kawaida. / No list saved yet: the standard list is in use.</div>'
+  var head = '<div class="card-h">Viwango vya advance / Advance amounts<span class="sub">kwa kila wadhifa: kiasi kinachoweza kuombwa / for each role: the amounts its staff may ask for</span></div>';
+  var note = a.source === 'default' ? '<div class="note">Bado hakuna orodha ya jumla iliyohifadhiwa: kinatumika kiwango cha kawaida. / No general list saved yet: the standard list is in use.</div>'
     : a.source === 'invalid' ? '<div class="note bad">Thamani iliyo kwenye Settings haisomeki kama kiasi: kinatumika kiwango cha kawaida hadi uhifadhi hapa. / The value in Settings reads as no amount: the standard list is in use until you save here.</div>' : '';
+  var limits = 'Kati ya TZS ' + money(lo) + ' na TZS ' + money(hi) + ', visizidi ' + esc(most) + '. Kubadilisha orodha hakubadilishi maombi yaliyokwisha kuwasilishwa. / '
+    + 'Between TZS ' + money(lo) + ' and TZS ' + money(hi) + ', at most ' + esc(most) + '. Changing a list does not change requests already filed.';
+  if (!can) {
+    // A READER: the general list and every role that has a list of its own, as text; nothing to press.
+    var owned = roles.filter(function(r){ return r.own; });
+    return head + '<div style="padding:12px 14px">' + note
+      + '<div class="facts" style="margin:4px 0"><div class="frow"><span>Orodha ya jumla / General list</span><b>' + esc(advAmtShown_(a.general) || '—') + '</b></div>'
+      + owned.map(function(r){ return '<div class="frow"><span>' + esc(r.role) + '</span><b>' + esc(advAmtShown_(r.amounts)) + '</b></div>'; }).join('') + '</div>'
+      + '<div class="sub" style="margin-top:8px">' + (owned.length
+          ? 'Wadhifa usiotajwa hapa unatumia orodha ya jumla. / A role not named here uses the general list.'
+          : 'Hakuna wadhifa wenye orodha yake: kila wadhifa unatumia orodha ya jumla. / No role has a list of its own: every role uses the general list.') + '</div>'
+      + '<div class="note">Viwango hivi vinabadilishwa na Meneja wa Fedha au admin. / Only Finance or an admin changes these amounts.</div></div>';
+  }
+  // THE ROLE BOX: the general list first, then every role; a role that has a list of its own says so.
+  var pick = '<div class="fld" style="max-width:520px;margin:0 0 6px"><label for="advAmtRole">Wadhifa / Role</label><select id="advAmtRole" aria-label="Wadhifa / Role">'
+    // SHORT LABELS: a phone's box cuts a long one. A role that has its own list is marked; a role with no mark uses the general list (the line under the box says it in full).
+    + '<option value=""' + (a.role ? '' : ' selected') + '>Orodha ya jumla / General list</option>'
+    + roles.map(function(r){ return '<option value="' + esc(r.role) + '"' + (a.role === r.role ? ' selected' : '') + '>' + esc(r.role)
+        + (r.own ? ' · yake / own' : '') + '</option>'; }).join('')
+    + '</select></div>';
+  var state = !a.role ? '<div class="sub" style="margin:0 0 8px">Orodha hii inatolewa kwa kila wadhifa usio na orodha yake. / This list is offered to every role that has no list of its own.</div>'
+    : a.own ? '<div class="sub" style="margin:0 0 8px">Wadhifa ' + esc(a.role) + ' una orodha yake. / Role ' + esc(a.role) + ' has a list of its own.</div>'
+    : '<div class="note" style="margin:0 0 8px">Wadhifa ' + esc(a.role) + ' hauna orodha yake: unatumia orodha ya jumla (hapa chini). Badilisha kiasi kisha bonyeza Sasisha ili kuupa orodha yake. / '
+      + 'Role ' + esc(a.role) + ' has no list of its own: it uses the general list (shown below). Change the amounts and press Update to give it its own.</div>';
   var rows = a.list.map(function(v, i){
     var x = Number(String(v).replace(/,/g, '').trim());
     var shown = isFinite(x) && x > 0 ? 'TZS ' + money(x) : '';
-    if (!can) return '<div class="facts" style="margin:4px 0"><b>' + esc(shown || String(v)) + '</b></div>';
     return '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0">'
       + '<input type="number" inputmode="numeric" min="' + esc(lo) + '" max="' + esc(hi) + '" step="500" value="' + esc(v) + '" data-advamt-i="' + i + '" aria-label="' + esc('Kiasi ' + (i + 1) + ' / Amount ' + (i + 1)) + '" style="max-width:180px">'
       + '<span class="sub">' + esc(shown) + '</span>'
       + '<button class="btn sm ghost" type="button" data-advamt-del="' + i + '">Ondoa / Remove</button></div>';
   }).join('');
-  var help = n + ' kati ya ' + esc(most) + ' viwango. Kati ya TZS ' + money(lo) + ' na TZS ' + money(hi) + '. Kuondoa kiasi hakubadilishi maombi yaliyokwisha kuwasilishwa. / '
-    + n + ' of ' + esc(most) + ' amounts. Between TZS ' + money(lo) + ' and TZS ' + money(hi) + '. Removing an amount does not change requests already filed.';
-  var empty = '<div class="note bad">Hakuna kiasi kilichowekwa: maombi hayawezi kuombwa mpaka uongeze kiasi. / No amount is set: requests cannot be asked until you add one.</div>';
-  if (!can) return head + '<div style="padding:12px 14px">' + note + (rows || empty) + '<div class="sub" style="margin-top:8px">' + help + '</div>'
-    + '<div class="note">Kiasi hiki kinabadilishwa na Meneja wa Fedha au admin. / Only Finance or an admin changes these amounts.</div></div>';
+  var help = n + ' kati ya ' + esc(most) + ' viwango. / ' + n + ' of ' + esc(most) + ' amounts. ' + limits;
+  var empty = '<div class="note bad">Hakuna kiasi kilichowekwa: weka angalau kimoja kabla ya kusasisha. / No amount is set: add at least one before you update.</div>';
   var add = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px">'
     + '<input id="advAmtNew" type="number" inputmode="numeric" min="' + esc(lo) + '" max="' + esc(hi) + '" step="500" value="' + esc(a.neu || '') + '" placeholder="Kiasi kipya / New amount" aria-label="Kiasi kipya / New amount" style="max-width:180px">'
     + '<button class="btn sm" type="button" data-advamt-add="1">+ Ongeza / Add</button></div>';
   var acts = '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">'
-    + '<button class="btn" type="button" id="advAmtSave" data-advamt-save="1"' + (a.dirty ? '' : ' disabled') + '>Hifadhi / Save</button>'
-    + '<button class="btn ghost" type="button" data-advamt-undo="1"' + (a.dirty ? '' : ' disabled') + '>Rudisha / Undo</button></div>';
-  return head + '<div style="padding:12px 14px">' + note + (rows || empty) + add + acts + '<div class="sub" style="margin-top:8px">' + help + '</div></div>';
+    + '<button class="btn" type="button" id="advAmtSave" data-advamt-save="1"' + (a.dirty ? '' : ' disabled') + '>Sasisha / Update</button>'
+    + '<button class="btn ghost" type="button" data-advamt-undo="1"' + (a.dirty ? '' : ' disabled') + '>Rudisha / Undo</button>'
+    // a role's own list can be taken off again: the role then uses the general list
+    + (a.role && a.own ? '<button class="btn ghost" type="button" data-advamt-clear="1">Tumia orodha ya jumla / Use the general list</button>' : '')
+    + '</div>';
+  return head + '<div style="padding:12px 14px">' + pick + state + (a.role ? '' : note) + (rows || empty) + add + acts + '<div class="sub" style="margin-top:8px">' + help + '</div></div>';
 }
 function advAmtRedraw_(){ var ac = document.getElementById('advAmtCard'); if (ac) ac.innerHTML = advAmtBody_(); }
 function advAmtInput_(e){
@@ -359,6 +408,18 @@ function advAmtInput_(e){
   S.advAmt.list[Number(i)] = t.value; S.advAmt.dirty = true;
   var s = document.getElementById('advAmtSave'); if (s) s.disabled = false;
   var u = document.querySelector('[data-advamt-undo]'); if (u) u.disabled = false;
+}
+/* ANOTHER ROLE IS CHOSEN: the card shows that role's saved list. A draft that was not saved is not carried to another role: the person is asked first. */
+function advAmtChange_(e){
+  var t = e.target; if (!t || t.id !== 'advAmtRole' || !S.advAmt) return;
+  var a = S.advAmt, next = String(t.value || '');
+  if (next === (a.role || '')) return;
+  if (a.dirty && !confirm('Mabadiliko ambayo hayajahifadhiwa yatapotea. Endelea? / The changes you have not saved will be lost. Go on?')) { t.value = a.role || ''; return; }
+  a.role = next;
+  var b = advAmtBase_(a);
+  a.base = b.list; a.own = b.own; a.list = b.list.slice(); a.dirty = false; a.neu = '';
+  advAmtRedraw_();
+  var s = document.getElementById('advAmtRole'); if (s) s.focus();      // the box keeps the keyboard after the card is drawn again
 }
 function advAmtClick_(e){
   var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || !S.advAmt) return;
@@ -374,23 +435,54 @@ function advAmtClick_(e){
     a.list.push(String(x)); a.neu = ''; a.dirty = true; advAmtRedraw_(); return;
   }
   if (b.hasAttribute('data-advamt-undo')) { a.list = a.base.slice(); a.dirty = false; advAmtRedraw_(); return; }
+  if (b.hasAttribute('data-advamt-clear')) { advAmtClear_(b); return; }
   if (b.hasAttribute('data-advamt-save')) advAmtSave_(b);
 }
-/* The server checks the list again and says why it refuses; the page only stops what it can see at once (an empty box). */
+/* What the card holds after the server has answered: the chosen role stays chosen, its saved list is the answer's, and a role that uses the general list
+   follows a new general list. The report is read again straight after, and its answer replaces all of this. */
+function advAmtAfter_(role, list, own){
+  var a = S.advAmt; if (!a) return;
+  if (!role) {
+    a.general = list.slice(); a.source = 'saved';
+    (a.roles || []).forEach(function(r){ if (!r.own) r.amounts = list.slice(); });
+  } else {
+    (a.roles || []).forEach(function(r){ if (r.role === role) { r.amounts = list.slice(); r.own = !!own; } });
+  }
+  var b = advAmtBase_(a);
+  a.base = b.list; a.own = b.own; a.list = b.list.slice(); a.dirty = false; a.neu = '';
+}
+/* The server checks the list again and says why it refuses; the page only stops what it can see at once (an empty box). The role that is chosen goes with
+   the list: no role is the general list. */
 function advAmtSave_(b){
   var a = S.advAmt; if (!a) return;
   var nums = a.list.map(function(v){ return String(v).replace(/,/g, '').trim(); });
   if (nums.some(function(v){ return v === ''; })) { toast('Jaza kila kiasi au ondoa kisicho na thamani. / Fill every amount, or remove the empty one.', true); return; }
+  var role = a.role || '';
   b.disabled = true;
-  srv('advAmountsSave', { amounts: nums })
+  srv('advAmountsSave', { role: role, amounts: nums })
     .then(function(r){
       var shown = (r.amounts || []).map(function(x){ return money(x); }).join(', ');
-      toast('Imehifadhiwa: ' + shown + '. / Saved: ' + shown + '.');
+      var whose = role || 'orodha ya jumla / general list';
+      toast('Imehifadhiwa (' + whose + '): ' + shown + '. / Saved (' + whose + '): ' + shown + '.');
       // The card holds what the server now keeps, at once; the report is read again below for the figures that depend on it.
-      S.advAmt = { base: (r.amounts || []).map(String), list: (r.amounts || []).map(String), dirty: false, neu: '', can: a.can, source: 'saved', rule: a.rule };
+      advAmtAfter_(role, (r.amounts || []).map(String), !!role);
       render({ force: true });
     })
     .catch(function(e){ if (b) b.disabled = false; toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
+}
+/* A ROLE GOES BACK TO THE GENERAL LIST: asked first, since the role's own amounts are taken off. */
+function advAmtClear_(b){
+  var a = S.advAmt; if (!a || !a.role) return;
+  var role = a.role;
+  if (!confirm('Ondoa orodha ya wadhifa ' + role + '? Utatumia orodha ya jumla. / Remove the list of role ' + role + '? It will use the general list.')) return;
+  b.disabled = true;
+  srv('advAmountsRoleClear', { role: role })
+    .then(function(r){
+      toast(role + ': sasa unatumia orodha ya jumla. / ' + role + ' now uses the general list.');
+      advAmtAfter_(role, (r.amounts || []).map(String), false);
+      render({ force: true });
+    })
+    .catch(function(e){ if (b) b.disabled = false; toast('Haikuondolewa / NOT removed: ' + String((e && e.message) || e), true); });
 }
 
 /* THE FINAL DECISION -- the finance manager's, on the report: "we have to put [finalized button at report for finance manager to

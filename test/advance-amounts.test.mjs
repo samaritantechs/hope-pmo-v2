@@ -5,7 +5,9 @@
    (api/_lib/adv-amounts.js) read the same everywhere; the report and the request screen show the same list; only Finance (the advfinal tab)
    and an admin save it, a view-only code is refused, and a phone person is refused; the save is written to the record with its list; a
    refusal writes nothing; a removed amount cannot be asked for after the save, even from a server whose memo still holds the old list;
-   requests already filed keep their amounts; and the report reads the same settings the way it always did (no extra read). */
+   requests already filed keep their amounts; and the report reads the same settings the way it always did (no extra read).
+   SINCE PART 206 THE AMOUNTS ARE SET FOR EACH ROLE (test/advance-amounts-roles.test.mjs): the list this file calls "the list" is the GENERAL list, which a role
+   with no list of its own uses, so everything here still holds for a book where no role has its own list. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.mjs';
@@ -108,7 +110,7 @@ test('SAVING: Finance and an admin write the list; a view-only code, a report ho
   assert.deepEqual(db._dump('settings'), [], 'and nothing was written by any of them');
   // the save: whole amounts, one with a comma thousands mark
   const out = await portalApi(db, FIN, 'advAmountsSave', { amounts: ['250000', '100,000', '50000'] }, NOW);
-  assert.deepEqual(out, { amounts: [50000, 100000, 250000], saved: true });
+  assert.deepEqual(out, { role: null, amounts: [50000, 100000, 250000], own: false, saved: true }, 'no role named: the general list (Part 206)');
   assert.equal(db._dump('settings').find(r => r.key === 'ADVANCE_AMOUNTS').value, '50000, 100000, 250000', 'written plain');
   await new Promise(r => setImmediate(r));
   const rec = db._dump('audit_log').find(a => a.action === 'advAmountsSave');
@@ -151,7 +153,7 @@ test('REQUESTS ALREADY FILED KEEP THEIR AMOUNTS when the list changes, and the r
   assert.ok(rep.rows.some(r => Number(r.amount) === 150000), 'and the report still shows it');
 });
 
-test('THE READ COST: the report reads the settings in the one read it always made; the request screen reads the list fresh in the one read it made for the month', async () => {
+test('THE READ COST: the report reads the settings in the one read it always made; the request reads the month and the amounts fresh in ONE read (they were two)', async () => {
   const count = db => { const n = { settings: 0 }; const from = db.from.bind(db); db.from = t => { if (t === 'settings') n.settings++; return from(t); }; return n; };
   const repDb = fakeDb(book());
   const c1 = count(repDb);
@@ -160,7 +162,8 @@ test('THE READ COST: the report reads the settings in the one read it always mad
   const reqDb = fakeDb(book());
   const c2 = count(reqDb);
   await portalApi(reqDb, FO, 'advRequest', { staffId: SID, amount: 50000 }, NOW);
-  assert.equal(c2.settings, 2, 'the request reads the amounts fresh and the month fresh: the two reads it always made');
+  // Part 206: the amounts are two settings now (the general list and the roles' own lists); with the month that is three rows, read fresh in ONE query (settingsFresh_)
+  assert.equal(c2.settings, 1, 'the request reads the month and the two amounts settings fresh in one query: one read where there were two');
 });
 
 test('THE DOOR AND THE RECORD: the save is a function the portal dispatches, is audited, and is gated to the advfinal tab', () => {
@@ -186,16 +189,16 @@ test('THE CARD IS WIRED ON EVERY PAINT: the save goes to the server, the draft i
   // the report's screen ends with the card, so every paint of the report draws it
   assert.ok(/VIEWS\.advrep = function[\s\S]*?\+ advAmtCard_\(\);/.test(adv), 'the report screen draws the card at the end of its head');
   // a table search or a sort repaints the screen from the head: the card is drawn again from the draft, with its handlers
-  assert.ok(/if \(ac\) \{ ac\.innerHTML = advAmtBody_\(\); ac\.onclick = advAmtClick_; ac\.oninput = advAmtInput_; \}/.test(adv),
-    'wireAdvDesk draws the card again from the draft after every paint, and wires its clicks and its typing');
+  assert.ok(/if \(ac\) \{ ac\.innerHTML = advAmtBody_\(\); ac\.onclick = advAmtClick_; ac\.oninput = advAmtInput_; ac\.onchange = advAmtChange_; \}/.test(adv),
+    'wireAdvDesk draws the card again from the draft after every paint, and wires its clicks, its typing and its role box');
   assert.ok(/window\.wireAdvDesk/.test(app), 'the desk\'s wiring runs after every paint (wireBar calls it)');
   // the save: whole digits, commas taken off, one call, and the draft is kept on a refusal
-  assert.ok(/srv\('advAmountsSave', \{ amounts: nums \}\)/.test(adv), 'the save sends the list to advAmountsSave');
+  assert.ok(/srv\('advAmountsSave', \{ role: role, amounts: nums \}\)/.test(adv), 'the save sends the chosen role (none = the general list) and the list to advAmountsSave');
   assert.ok(/var nums = a\.list\.map\(function\(v\)\{ return String\(v\)\.replace\(\/,\/g, ''\)\.trim\(\); \}\);/.test(adv), 'the commas are taken off before the list is sent');
   assert.ok(/\.catch\(function\(e\)\{ if \(b\) b\.disabled = false; toast\('Haikuhifadhiwa \/ NOT saved: '/.test(adv), 'a refused save turns Save back on and says why, in both languages');
   // a reader (no permission to change it) gets the list as text and no boxes or Save
   assert.ok(/Only Finance or an admin changes these amounts/.test(adv), 'the reader is told who changes the list');
-  assert.ok(/if \(!can\) return '<div class="facts"/.test(adv) && /if \(!can\) return head/.test(adv), 'a reader is drawn read-only, from the server\'s own flag');
+  assert.ok(/if \(!can\) \{\s*\/\/ A READER[^\n]*\n[\s\S]*?return head \+/.test(adv), 'a reader is drawn read-only, from the server\'s own flag');
   // the page keeps the draft across a fresh report and a repaint, and clears it only on a save or an Undo
-  assert.ok(/function advAmtFromReport_\(d, prev\)\{[\s\S]*?keep = !!\(prev && prev\.dirty\)/.test(adv), 'a fresh report keeps an unsaved draft');
+  assert.ok(/function advAmtFromReport_\(d, prev\)\{[\s\S]*?keep = !!\(prev && prev\.dirty && \(prev\.role \|\| ''\) === role\)/.test(adv), 'a fresh report keeps an unsaved draft of the role that is still chosen');
 });

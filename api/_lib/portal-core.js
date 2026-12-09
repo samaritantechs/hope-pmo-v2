@@ -6,7 +6,8 @@ import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js
 import { ownEntry, nameText } from './own-name.js';
 import { nameOrNull, leaderCell, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
 import { ADV_APPROVALS } from './importers.js';
-import { ADV_AMOUNTS_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText } from './adv-amounts.js';
+import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText,
+  advAmountsRolesOf, advAmountsForRole, advAmountsRolesText } from './adv-amounts.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
@@ -2075,7 +2076,7 @@ async function hrDeduction(db, user, p, nowMs = Date.now()) {
    ONE DIFFERENCE, ON PURPOSE: a DISAPPROVED request does not use up the month -- the sheet
    counted any row, so a staff whose request was turned down could not ask again until the
    next month, which nobody intended. */
-// The salary-advance amounts: ADV_AMOUNTS_KEY and the rule for a list are in adv-amounts.js (handbook Part 204).
+// The salary-advance amounts: the two settings and the rule for a list are in adv-amounts.js (handbook Parts 204 and 206: the amounts are set for each role).
 const ADV_NOTE = 'Jedwali la advance halipo bado: endesha db/RUN-ME-044-salary-advance.sql kwenye SQL editor. '
   + '/ The salary-advance tables are not there yet: run db/RUN-ME-044-salary-advance.sql in the SQL editor.';
 const advMissing_ = e => /staff_registry|advance_requests|does not exist|schema cache/i.test(String((e && e.message) || e || ''));
@@ -2125,7 +2126,6 @@ const onRoleZones_ = (q, zones, deptRoles) => { if (zones === null || (deptRoles
 const ADV_DEPT_PREFIXES = ['HQ', 'MANAGEMENT'];
 const advDeptZone_ = zone => { const z = K(zone); return !!z && ADV_DEPT_PREFIXES.some(p => z === p || z.startsWith(p + ' ') || z.startsWith(p + '-') || z.startsWith(p + '/')); };
 const onDept_ = q => q.or(ADV_DEPT_PREFIXES.map(p => `zone.ilike.${p}%`).join(','));
-function advAmounts_(cfg) { return advAmountsFrom(cfg.get(ADV_AMOUNTS_KEY, '')); }
 /** THE STAFF ID FOR SOMEBODY TYPED IN -- "Use any logic you feel like just tell me how you
     did it": the initials of up to three words of the name, then a running number (the
     registry's count + 1, bumped past any ID already taken), then the year of today --
@@ -2294,22 +2294,39 @@ export function advRoutingOf_(roleRows, codeRows, on = true) {
      When more than one fits ("PMO" fits every PMO role) only an exact spelling counts; else
      nobody -- and a request nobody can place reaches an admin, never a whole zone. */
   const roleNames = [...new Set([...(roleRows || []).map(r => K(r.role)), ...[...codes.values()].map(c => K(c.role))].filter(Boolean))];
-  const roleOfSheetRole = text => {
-    if (!K(text)) return null;
-    const hit = roleNames.filter(n => advRoleSame_(text, n));
-    if (hit.length === 1) return hit[0];
-    const words = advRoleWords_(text).join(' ');
-    const exact = hit.filter(n => advRoleWords_(n).join(' ') === words);
-    return exact.length === 1 ? exact[0] : null;
-  };
+  const roleOfSheetRole = text => advRoleOfText_(roleNames, text);      // the rule itself is advRoleOfText_, below: the amounts read it too
   /* Whether this sign-in is an approver at all (adv-approver.js, the one rule): what the sidebar and the request tab's history ask. */
   const isApprover = user => isAdvApprover(roleRows || [], codeRows || [], user);
-  return { on, approverOf, codes, supervisorOf, deptSupervisorOf, deptRolesOf, roleOfSheetRole, isApprover,
+  // roleRows and codeRows ride along as they were read: the amounts of a role (advAmtRoleNames_) are named from the same two tables, with no second read.
+  return { on, approverOf, codes, supervisorOf, deptSupervisorOf, deptRolesOf, roleOfSheetRole, isApprover, roleRows: roleRows || [], codeRows: codeRows || [],
     rolesApprovedBy: role => [...approverOf].filter(([, a]) => a === K(role)).map(([r]) => r).sort(),
     // The codes this person supervises BY NAME on the code itself. A whole role they supervise
     // is read by role instead (deptRolesOf), since its requesters include team codes.
     supervisees: code => [...codes.values()].filter(c => c.supervisor && K(c.supervisor) === K(code))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''))) };
+}
+/** THE ONE ROLE A ROLE TEXT IS, among the names given: the one whose words open it or that it opens (advRoleSame_); when more than one fits only an exact
+    spelling counts; else none. ONE rule, read by the routing (an older request's staff_role, above) and by the amounts (advAmtRoleOf_). It never chooses. */
+function advRoleOfText_(roleNames, text) {
+  if (!K(text)) return null;
+  const hit = (roleNames || []).filter(n => advRoleSame_(text, n));
+  if (hit.length === 1) return hit[0];
+  const words = advRoleWords_(text).join(' ');
+  const exact = hit.filter(n => advRoleWords_(n).join(' ') === words);
+  return exact.length === 1 ? exact[0] : null;
+}
+/* THE AMOUNTS ARE SET FOR EACH ROLE (handbook Part 206; the owner, 9 Dec 2026: "Should be per role so I choose role then set update").
+   WHICH ROLES: the roles of Roles & access, as that screen lists them (mergeRoles_: the roles table, every other role a code carries, ADMIN and FIELD
+   OFFICER; never the mark of a lost phone), trimmed and upper-cased, A to Z.
+   WHICH ROLE A REQUEST GOES BY: the request tab lists the names of the requester's own ROLE ("each role see list of names under their roles in the zone
+   only"), so a request made with a role's sign-in is that role's: the sign-in's role decides, as the code carries it (a team code is FIELD OFFICER; the
+   shared customer-service code is its own role). An ADMIN is offered every name, so for an admin the picked staff's own role decides: the one role the
+   registry's role text is (advRoleOfText_: "Field Officer - CHAMWINO" is FIELD OFFICER). A text that is not one role (a blank; "PMO" where several PMO
+   roles exist) names none, and the general list is used: never a guess. One definition, read by the request screen and by the request check. */
+const advAmtRoleNames_ = (roleRows, codeRows) => mergeRoles_(roleRows || [], codeRows || []).map(r => K(r.role)).filter(Boolean);
+function advAmtRoleOf_(user, staffRole, roleNames) {
+  if (!isAdminUser(user)) return K(user && user.role) || null;
+  return advRoleOfText_(roleNames || [], staffRole);
 }
 async function advRouting_(db) {
   const roleRows = await fetchAll(() => db.from('roles').select('*'));
@@ -2621,8 +2638,13 @@ async function advRequestPage(db, user, { staffId, staffName } = {}, nowMs = Dat
     }
   }
   const monthState = advMonthState_(cfg.get(ADV_MONTHS_KEY, ''), month, nowMs);
+  /* THE AMOUNTS ON OFFER ARE THE ROLE'S (handbook Part 206): the list of the role this request goes by (advAmtRoleOf_: the sign-in's role; for an admin, the picked staff's
+     own), its own when a list has been saved for it, else the general list. Both settings are in the one settings read this screen already makes, and the roles' names are in
+     the routing table it already reads: no read is added. The request itself is checked against the database as it is that second (advRequest). */
+  const amtRole = advAmtRoleOf_(user, chosen ? chosen.role : '', admin ? advAmtRoleNames_(routing.roleRows, routing.codeRows) : null);
+  const amt = advAmountsForRole(cfg.get(ADV_AMOUNTS_KEY, ''), cfg.get(ADV_AMOUNTS_ROLES_KEY, ''), amtRole);
   return { on, note: on ? null : ADV_NOTE, zones: zones === null ? advZoneList_(teamRows, staff0, null) : zones, noZoneTeams,
-    staff, count: staff.length, amounts: advAmounts_(cfg), month, chosen, monthTaken,
+    staff, count: staff.length, amounts: amt.list, amountsRole: amtRole, amountsOwn: amt.own, month, chosen, monthTaken,
     monthClosed: monthState.closed ? { month, by: monthState.by, at: monthState.at, note: ADV_MONTH_CLOSED } : null,
     role: admin ? null : (user.role || ''), roleNote, history: seesHistory ? history : [], canHistory: seesHistory, csAgents: cs,
     requester: user.name, teamCode: !!user.teamCode,
@@ -2638,8 +2660,13 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   const staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
   if (!staffId && !(cs && staffName)) throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
-  // The amounts are read FRESH, as the month is (handbook Part 204): a removed amount must not be asked for after its save, on any server.
-  const [teamRows, amountsRaw, monthsRaw] = await Promise.all([readTeamsAll(db, nowMs), settingFresh_(db, ADV_AMOUNTS_KEY), settingFresh_(db, ADV_MONTHS_KEY)]);
+  // The amounts are read FRESH, as the month is (handbook Part 204): a removed amount must not be asked for after its save, on any server. Since Part 206 the amounts are two
+  // settings (the general list and the roles' own lists), so the three rows are read in ONE query (settingsFresh_) where the two were two.
+  // An admin is offered every name, so an admin's request goes by the picked staff's own role (advAmtRoleOf_), which needs the roles' names: the routing table this function
+  // reads anyway, to say where the request goes, is read in this wave for an admin; for everybody else it is still read after the request is filed.
+  const [teamRows, fresh, routing0] = await Promise.all([readTeamsAll(db, nowMs), settingsFresh_(db, [ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_MONTHS_KEY]),
+    isAdminUser(user) ? advRouting_(db) : null]);
+  const monthsRaw = fresh[ADV_MONTHS_KEY];
   // A FINALIZED MONTH TAKES NO NEW REQUEST until the finance manager reopens it -- "even requesting is closed for current month".
   // Read FRESH, not from the 20-second memo (settingFresh_, Part 135): closed means closed on every server the second it is pressed.
   if (advMonthState_(monthsRaw, todayKey(nowMs).slice(0, 7), nowMs).closed) throw badRequest(ADV_MONTH_CLOSED);
@@ -2666,7 +2693,9 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   if (!isAdminUser(user) && !cs && !advRoleSame_(s.role, user.role)) {
     throw forbidden(`Jina hilo si la wadhifa wako (${user.role}). / That name is not of your role (${user.role}).`);
   }
-  const amounts = advAmountsFrom(amountsRaw);
+  // THE ROLE'S LIST (handbook Part 206): the reading the request screen offered (advAmtRoleOf_, advAmountsForRole), against the database as it is this second.
+  const amtRole = advAmtRoleOf_(user, s.role, routing0 ? advAmtRoleNames_(routing0.roleRows, routing0.codeRows) : null);
+  const amounts = advAmountsForRole(fresh[ADV_AMOUNTS_KEY], fresh[ADV_AMOUNTS_ROLES_KEY], amtRole).list;
   const amount = num(p.amount);
   if (!amounts.includes(amount)) throw badRequest('Chagua kiasi kutoka kwenye orodha: ' + amounts.join(', ') + '. / Pick one of the amounts offered.');
   const month = todayKey(nowMs).slice(0, 7);
@@ -2699,7 +2728,7 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
     ({ data: ins, error } = await db.from('advance_requests').insert(row).select('id'));
   }
   if (error) { if (advMissing_(error)) throw badRequest(ADV_NOTE); throw new Error(error.message); }
-  const route = routed ? advRouteOf_(await advRouting_(db), { req_role: user.role, req_code: user.code }) : { kind: 'legacy' };
+  const route = routed ? advRouteOf_(routing0 || await advRouting_(db), { req_role: user.role, req_code: user.code }) : { kind: 'legacy' };
   return { id: (ins && ins[0] && ins[0].id) || null, staffId: s.id, staffName: s.name, amount, zone: row.zone, month,
     routed, route: { kind: route.kind, label: advRouteLabel_(route, row.zone) }, routingNote: routed ? null : ADV_ROUTE_NOTE };
 }
@@ -2711,10 +2740,48 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
 async function advAmountsSave(db, user, p) {
   const c = advAmountsCheck(p && p.amounts);
   if (c.why) throw badRequest(c.why);
-  const { error } = await db.from('settings').upsert({ key: ADV_AMOUNTS_KEY, value: advAmountsText(c.list) }, { onConflict: 'key' });
+  const role = K(p && p.role);
+  if (!role) {
+    // THE GENERAL LIST (no role named): what every role with no list of its own is offered. As Part 204 wrote it.
+    const { error } = await db.from('settings').upsert({ key: ADV_AMOUNTS_KEY, value: advAmountsText(c.list) }, { onConflict: 'key' });
+    if (error) throw new Error(error.message);
+    noteSettingsWritten(db);                // this instance's memo drops at once; the request check reads the setting fresh regardless
+    return { role: null, amounts: c.list, own: false, saved: true };
+  }
+  /* ONE ROLE'S OWN LIST (handbook Part 206; the owner, 9 Dec 2026: "Should be per role so I choose role then set update"). The role must be one Roles & access knows,
+     read from the two tables as they are this second (a role made a moment ago counts, one that is gone does not), and the setting is read FRESH before it is written
+     back whole, as the month's is (advFinalize): a stale memo must not write another instance's older lists over a newer save. */
+  const [roleRows, codeRows, rolesRaw] = await Promise.all([fetchAll(() => db.from('roles').select('role')), fetchAll(() => db.from('access_codes').select('role')),
+    settingFresh_(db, ADV_AMOUNTS_ROLES_KEY)]);
+  if (!advAmtRoleNames_(roleRows, codeRows).includes(role)) {
+    const shown = role.slice(0, 60);
+    throw badRequest('Wadhifa "' + shown + '" haupo kwenye Nafasi na ruhusa. / Role "' + shown + '" is not on Roles & access.');
+  }
+  const all = advAmountsRolesOf(rolesRaw);
+  all[role] = c.list;
+  await advWriteAmountRoles_(db, all);
+  return { role, amounts: c.list, own: true, saved: true };
+}
+async function advWriteAmountRoles_(db, all) {
+  const { error } = await db.from('settings').upsert({ key: ADV_AMOUNTS_ROLES_KEY, value: advAmountsRolesText(all) }, { onConflict: 'key' });
   if (error) throw new Error(error.message);
-  noteSettingsWritten(db);                  // this instance's memo drops at once; the request check reads the setting fresh regardless
-  return { amounts: c.list, saved: true };
+  noteSettingsWritten(db);                  // as above: this instance's memo drops; the request check and the editors' report read fresh
+}
+/** A ROLE GOES BACK TO THE GENERAL LIST (handbook Part 206): its own list is taken off, and from this save its staff are offered the general list. The same gate as the
+    save (the advfinal tab, or an admin; audited, so a view-only code is refused). A role with no list of its own is said so and nothing is written. Requests already
+    filed keep their amounts. */
+async function advAmountsRoleClear(db, user, p) {
+  const role = K(p && p.role);
+  if (!role) throw badRequest('Chagua wadhifa. / Choose a role.');
+  const fresh = await settingsFresh_(db, [ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY]);
+  const all = advAmountsRolesOf(fresh[ADV_AMOUNTS_ROLES_KEY]);
+  if (!Object.prototype.hasOwnProperty.call(all, role)) {
+    const shown = role.slice(0, 60);
+    throw badRequest('Wadhifa ' + shown + ' hauna orodha yake: unatumia orodha ya jumla. / Role ' + shown + ' has no list of its own: it uses the general list.');
+  }
+  delete all[role];
+  await advWriteAmountRoles_(db, all);
+  return { role, cleared: true, own: false, amounts: advAmountsFrom(fresh[ADV_AMOUNTS_KEY]) };
 }
 /* THE LEAN ANSWER (handbook Part 203): the helper's figures are COUNTS and TOTALS, never a person. Asked with { lean: true } -- by the helper alone; no screen asks --
    the desk's and the report's answers drop every field that names a person or a request (staff, bank, account, phone, comment, the approver's and the finalizer's
@@ -2952,6 +3019,7 @@ const advAccountOf_ = (r, s) => (hasAccount(r.account) ? r.account : hasAccount(
     approving those people": a desk's report is what that desk decides on (advSees_, the one
     routing rule, read the way the queue reads it) and what it decided -- not the zone. An
     admin's report is the whole book, which is what payroll pays off. */
+const ADV_REPORT_KEYS = [ADV_MONTHS_KEY, ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY];
 async function advReport(db, user, { from, to, approval, zone, lean = false } = {}, nowMs = Date.now()) {
   const today = todayKey(nowMs);
   const fromKey = advDate_(from) || today.slice(0, 8) + '01';
@@ -2963,7 +3031,18 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
   const canFinalize = admin0 || (user.tabs || []).includes('advfinal');
   const admin = canFinalize;
   // An admin's report is every row of the window: no routing table to read for it.
-  const [teamRows, routing, monthsRaw, amountsRaw] = await Promise.all([readTeamsAll(db, nowMs), admin ? null : advRouting_(db), settingGet(db, ADV_MONTHS_KEY), settingGet(db, ADV_AMOUNTS_KEY)]);
+  /* THE REPORT'S SETTINGS are three rows: the month's state, the general amounts and the roles' own amounts (handbook Part 206). For Finance and an admin they are read
+     FRESH, in one query (settingsFresh_): they are the people who press Finalize, Reopen and the amounts card's Update, and the report they are shown straight afterwards
+     must hold what they just saved whichever server instance answers (the memo is each instance's own and up to 20 seconds old). Everybody else reads the memo, as
+     before. One settings read either way.
+     THE ROLES' NAMES, for the amounts card: a desk's report has them in the routing table it reads; Finance's and an admin's report reads no routing, so it reads the
+     names: the role column of the roles table (one small read, in this wave) and the access codes (the memoised read the teams' read already makes). The helper's lean
+     answer carries no amounts and reads none of this. */
+  const editor = admin && !lean;
+  const [teamRows, routing, cfgBy, roleRows0, codeRows0] = await Promise.all([readTeamsAll(db, nowMs), admin ? null : advRouting_(db),
+    editor ? settingsFresh_(db, ADV_REPORT_KEYS) : settingsMemo_(db, ADV_REPORT_KEYS),
+    editor ? fetchAll(() => db.from('roles').select('role')) : null, editor ? readCodesAll(db, nowMs) : null]);
+  const monthsRaw = cfgBy[ADV_MONTHS_KEY], amountsRaw = cfgBy[ADV_AMOUNTS_KEY], amountRolesRaw = cfgBy[ADV_AMOUNTS_ROLES_KEY];
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   const { mine, roleKeys, desk: desk0 } = advDeskOf_(routing, user);
   const desk = admin ? { ...desk0, admin: true, finance: !admin0 } : desk0;
@@ -3020,7 +3099,11 @@ async function advReport(db, user, { from, to, approval, zone, lean = false } = 
     desk, routingOn: routing ? routing.on : true, routingNote: routing && !routing.on ? ADV_ROUTE_NOTE : null,
     // THE AMOUNTS ON OFFER and who may change them (handbook Part 204): the advfinal holder and an admin, never a view-only code.
     amounts: advAmountsFrom(amountsRaw), amountsSource: advAmountsSource(amountsRaw), canAmounts: !user.readOnly && canFinalize,
-    amountsRule: { min: ADV_AMOUNT_MIN, max: ADV_AMOUNT_MAX, count: ADV_AMOUNTS_MAX_COUNT } };
+    amountsRule: { min: ADV_AMOUNT_MIN, max: ADV_AMOUNT_MAX, count: ADV_AMOUNTS_MAX_COUNT },
+    // THE ROLES' AMOUNTS (handbook Part 206): every role of Roles & access, A to Z, with the list its staff are offered now and whether that list is the role's own
+    // (`own`) or the general one above. `amounts` stays the general list, so a page from before this change still draws what it drew.
+    amountsRoles: lean ? [] : advAmtRoleNames_(admin ? roleRows0 : routing.roleRows, admin ? codeRows0 : routing.codeRows)
+      .map(role => { const a = advAmountsForRole(amountsRaw, amountRolesRaw, role); return { role, amounts: a.list, own: a.own }; }) };
   return lean ? advLeanReport_(out, user) : out;
 }
 /** THE FINAL DECISION -- the finance manager's, from the report: "[finalized button at report for finance manager to finalize]".
@@ -11938,7 +12021,7 @@ const FN = {
   restructures, addRestructure, decideRestructure, restructureEligible, restructureContract,
   demandNotices, addDemandNotice, demandNoticePrint, demandMessage, legalPreview, legalFind, legalRecoveries, abnormal, received, findCustomer, rebuildFollowup,
   deductions, deductionsWeek, dedStaffFind, addDeduction, hrDeduction, dedRateSet, dedRateDelete,
-  advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave,
+  advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave, advAmountsRoleClear,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
   dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, hints, officerBoards, legalWeekReport,
@@ -12348,7 +12431,7 @@ const FN_TAB = {
   advStaff: ['advstaff'], advStaffSave: ['advstaff'], advStaffStatus: ['advstaff'],
   advRequestPage: ['advreq'], advRequest: ['advreq'],
   advQueue: ['advappr'], advDecide: ['advappr'],
-  advReport: ['advrep'], advFinalize: ['advfinal'], advReopen: ['advfinal'], advAmountsSave: ['advfinal'],
+  advReport: ['advrep'], advFinalize: ['advfinal'], advReopen: ['advfinal'], advAmountsSave: ['advfinal'], advAmountsRoleClear: ['advfinal'],
   // Leave / Holiday: three panes, like advance's own four (FN_TAB does not gate the
   // routing, only the tab -- advance's own routing decides who approves which request).
   leaveRequestPage: ['leavereq'], leaveRequest: ['leavereq'],
@@ -12829,6 +12912,31 @@ export async function settingFresh_(db, key) {
   } catch (e) {
     return settingGet(db, key);
   }
+}
+
+/** SEVERAL SETTINGS STRAIGHT FROM THE DATABASE, IN ONE QUERY (settingFresh_'s sibling, handbook Part 206): for a reader that needs more than one setting to be true
+    the second it is written (the advance request's month and its two amounts settings). Answers { key: value }, '' for a key that has no row, each value trimmed.
+    The memo is told what was read; a read that fails falls back to the memo, for the reason settingFresh_ gives. */
+export async function settingsFresh_(db, keys) {
+  const want = (keys || []).map(String);
+  const out = {};
+  try {
+    const { data, error } = await db.from('settings').select('key, value').in('key', want);
+    if (error) throw new Error(error.message);
+    const got = {};
+    for (const r of (data || [])) got[String(r.key)] = r.value == null ? '' : String(r.value);
+    for (const k of want) { const v = Object.prototype.hasOwnProperty.call(got, k) ? got[k] : ''; settingsCachePut_(db, k, v); out[k] = v.trim(); }
+    return out;
+  } catch (e) {
+    return settingsMemo_(db, want);
+  }
+}
+/** Several settings from the memo, as { key: value }, '' for a key that has no row: settingGet for more than one key, one read of the memo. */
+async function settingsMemo_(db, keys) {
+  const by = await readSettings(db);
+  const out = {};
+  for (const k of (keys || [])) out[k] = String(by[k] == null ? '' : by[k]).trim();
+  return out;
 }
 
 async function settingNum(db, key, dflt) {

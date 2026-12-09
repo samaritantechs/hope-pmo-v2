@@ -1,6 +1,7 @@
-/* THE SALARY-ADVANCE AMOUNTS (handbook Part 204): the amounts a staff member may ask for. ONE definition, read by the request screen
-   (advRequestPage), the request check (advRequest), the report and its card (advReport, advAmountsSave) and the helper's wording (claudian.js).
-   It imports nothing, so every one of them can use it without a cycle.
+/* THE SALARY-ADVANCE AMOUNTS (handbook Parts 204 and 206): the amounts a staff member may ask for. ONE definition, read by the request screen
+   (advRequestPage), the request check (advRequest), the report and its card (advReport, advAmountsSave, advAmountsRoleClear) and the helper's
+   wording (claudian.js). It imports nothing, so every one of them can use it without a cycle. Since Part 206 the amounts are set FOR EACH ROLE
+   (the second half of this file); the setting below is the general list, which a role with no list of its own uses.
 
    THE SETTING is one text row, ADVANCE_AMOUNTS: whole amounts separated by commas or semicolons, plain ("200000") or with comma thousands
    ("200,000"). Settings can be edited by hand, so the reader takes only the amounts that are within the limits below; a row that holds no
@@ -63,6 +64,48 @@ export function advAmountsCheck(raw) {
 
 /** The text the setting is written as: plain whole amounts, comma and space between them ("50000, 100000"). */
 export function advAmountsText(list) { return list.join(', '); }
+
+/* THE AMOUNTS ARE SET FOR EACH ROLE (handbook Part 206). The owner, 9 Dec 2026: "Viwango vya advance / Advance amounts / Should be per role so I
+   choose role then set update". A SECOND SETTING, one row, ADVANCE_AMOUNTS_BY_ROLE: a JSON object, a role's name (as Roles & access spells it,
+   trimmed and upper-cased) to that role's amounts. A role with an entry has a list OF ITS OWN; a role with none, or with an entry that holds no
+   amount within the limits, uses THE GENERAL LIST: the first setting above (else the standard list), which is what every role had before. So
+   nothing changes for a role until somebody saves a list for it. The reader is as tolerant as the first one: a row somebody edited by hand into
+   something that is not an object reads as "no role has its own list". */
+export const ADV_AMOUNTS_ROLES_KEY = 'ADVANCE_AMOUNTS_BY_ROLE';
+/** A role's name as the amounts are keyed by it: trimmed, upper-cased (K() of the portal's core, which this file may not import). */
+export const advRoleKey = v => String(v == null ? '' : v).trim().toUpperCase();
+const own_ = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+/** The roles that have a list of their own: { ROLE: [amounts] }, each list read by the one rule above (advAmountsValid), a role named twice
+    read once (its first entry), a role whose entry holds no amount left out. */
+export function advAmountsRolesOf(stored) {
+  let o;
+  try { o = JSON.parse(String(stored == null ? '' : stored).trim() || '{}'); } catch (e) { o = null; }
+  const out = {};
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+  for (const k of Object.keys(o)) {
+    const role = advRoleKey(k);
+    const v = o[k];
+    const list = advAmountsValid(Array.isArray(v) ? v.join('; ') : v);
+    if (role && list.length && !own_(out, role)) out[role] = list;
+  }
+  return out;
+}
+
+/** THE LIST OF ONE ROLE: { list, own, role }. `own` says whether the list is the role's own; when it is not, `list` is the general list
+    (advAmountsFrom). A blank role has the general list. */
+export function advAmountsForRole(generalStored, rolesStored, role) {
+  const k = advRoleKey(role);
+  const all = k ? advAmountsRolesOf(rolesStored) : {};
+  return own_(all, k) ? { list: all[k], own: true, role: k } : { list: advAmountsFrom(generalStored), own: false, role: k || null };
+}
+
+/** The text the second setting is written as: the roles A to Z, each with its amounts as numbers. */
+export function advAmountsRolesText(map) {
+  const out = {};
+  for (const k of Object.keys(map || {}).sort()) out[k] = map[k];
+  return JSON.stringify(out);
+}
 
 /** A whole amount with comma thousands, as the rest of the portal shows it ("200,000"). */
 export function advAmountShow(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
