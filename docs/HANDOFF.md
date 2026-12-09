@@ -13153,6 +13153,28 @@ Part d printed no row: no access-code name is shared (case and the ends aside).
 
 **Cost and tests.** No cost: a text file and two checks. No `/api/upload`, `/api/call` or speed budget changes, and no code that runs for a user changed. `npm test`: 3237 of 3237 pass (five new pins).
 
+### Addendum 2 — the owner's answer of RUN-ME-100: Q4 and Q2 are settled by the counts (9 Dec, #896)
+
+The owner ran `db/RUN-ME-100` on 9 Dec and pasted its answer with no words.
+
+**Q4, approvals with no decided date.** Advance: 845 of the 1,219 approved requests and 15 of the 16 disapproved ones have no `decided_at`. Every one of them was filed between 13 May and 15 September 2026 (East Africa days). Leave: none (0 of 1 approved; no disapproved). These 860 are the decisions made on the old sheet and imported before the portal kept the date.
+
+What a missing date does, read in the code:
+
+- An approver's queue reads its recent decisions from the start of this month by `decided_at` (`recQ` in `advQueue` and `leaveQueue`). A decision with no date is never among them.
+- The helper counts a decision in a month only when its decided month is that month (`decidedMonth` on the lean row; `api/_lib/claudian-data.js`). A decision with no date is counted in no month.
+- The report lists a request under the day it was filed, with its word and an empty decided date.
+
+All 860 were filed at least eleven weeks before this month. So neither basis (the requests filed this month; the decisions made this month) can reach them, whatever date they were given, and the helper reads no desk figure for a named earlier month (R1). No figure on a screen or in the helper depends on the choice. **Q4 is closed with no change: the rows stay without a date.** The import day would put 860 decisions on one day, and the day a request was filed is not the day it was decided: neither is written.
+
+**Q2, zones as typed.** Every zone prints equal to its key (upper case, the ends trimmed) in all three tables, and each key appears once in each table. So no zone is typed two ways by case or by a blank at either end, and none with a doubled blank inside (it would have printed as a line of its own). The registry holds 499 staff: 497 under 23 zones and 2 with no zone. Of the 1,381 advance requests, 1,348 carry one of 24 zones and 33 carry none (by rule: customer service and the roles that have no zone, Parts 53 and 107). Of the 7 leave requests, 6 carry one of three zones and 1 carries none. **No request falls outside a reader's zones because of a spelling, and a fixed list would change nothing today. Q2 is closed with no change.** Why the book is clean: the staff form saves a zone trimmed and in capitals and, for a code that has a team list, only a zone that code holds (`advStaffSave`); the staff scripts take a zone from the teams table.
+
+**Seen in the same answer, and not a spelling matter.** Three zone names are on advance requests and on no staff today: MPANDA (13 requests), KASULU (1) and ZANZIBAR (1), 15 of 1,381. They are the names those requests were filed under. The finance manager's and an admin's report shows them under those names, and an approver sees them only if one of their teams' zones is exactly that name. Whether they should read under today's zones is the owner's to say (CHAT.md section 8). Nothing is changed and no request is re-zoned on a guess. Two registry zones have no advance request (HQ - ACCOUNTS and HQ - STORE, one staff each).
+
+**Still the owner's.** Q1, Q3, Q5, Q6, Q8 and Q9 (CHAT.md section 8). The post-merge reader of #893 waits for them.
+
+**Cost and tests.** None: words only. No code that runs for a user changed, and no `BUILD` changed. `npm test`: 3,257 tests, all pass.
+
 ## Part 206 — The salary-advance amounts are set for each role (9 Dec)
 
 > "Viwango vya advance / Advance amounts / Should be per role so I choose role then set update" — the owner, 9 Dec 2026
