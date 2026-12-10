@@ -13508,3 +13508,66 @@ Nothing that runs for a user changed: no page, no server file, no `BUILD`. Nothi
 ### 9. Where it stands
 
 The tool, its check and its pins are merged as #899. The batch of 9 Dec is with the owner as six blocks; section 8 of CHAT.md says what is waited for.
+
+## Part 208, addendum 1 — A form for a person who was already in the waiting batch: one batch, seven blocks (10 Dec)
+
+**The owner's words** (9 Dec, 19:15 East Africa time, with no other word): a new-staff form from the WhatsApp group headed "NEW EMPLOYEE TEAM KIGAMBON B.", with the name, the NIDA, the birth date, a CRDB account, the start date, the residence, a phone and two guarantors with their numbers. TIN and NSSF were written as in progress. The details are in the owner's message and in no file of the repository.
+
+### 1. Who it was
+
+The same person as row 20 of the batch of 9 Dec. That afternoon a GMO had sent three people under "they are not seen on the list"; this one came with a CRDB account and the team and nothing else, and was asked as a PLACE (found: moved to the team and the empty boxes filled; not found: added). The form of the evening is that person's whole form. The form writes the team one letter short; it is read as the team the afternoon's row names, which Teams & Staff has carried since August.
+
+### 2. What was decided, and why
+
+**One batch, not two.** The form was written into row 20 of a NEW batch of the same 47 people (tag `2026-12-10a`), and that batch replaces the rows part and the run block of 9 Dec. Two reasons:
+
+- **A run deletes every staged batch** (they carry names: Part 208, section 2). With two batches in flight, running one throws the other's rows away unrun. Nothing is harmed (its run block then says the rows are not whole), but the owner would have to be told an order that depends on what they have already done, and a chat cannot see that.
+- **The other 46 rows are safe to run again.** It is the template's own promise, and it was seen again here: on a scratch book where the 9 Dec batch had already been run, the new run changed one record of 4,039.
+
+So the instruction is the same whatever was already done: paste the seven blocks in order; the four engine parts can be skipped if they are already in.
+
+**Row 20 is still a PLACE,** now with the phone, the NIDA and a details line (residence, start date, birth date, the two guarantors as `NAME (RELATION)` with their numbers). The form gives no role, so the row gives none: a new record is filed as a Field Officer (the template's default) and an existing record keeps its role word.
+
+### 3. The one thing the template could not do: the start date
+
+A PLACE fills a box only where the registry has none. If the 9 Dec blocks were run first, the afternoon's bare line has already made this person's record, and a record the script makes without a start date takes the day it was made. The form's start date would then never be written.
+
+A seventh, small block (one statement, 2,833 characters) puts it right, and only in that case. It changes the start date only when all of this holds:
+
+1. exactly ONE record carries the exact name (capitals and blanks aside) AND the account (marks and leading zeros aside);
+2. the record was made by this week's staff script (its `created_by` is one of the two words the two batches write);
+3. the start date it holds is the day the record was made (East Africa time).
+
+In every other case it changes nothing and says why: nobody carries the name with the account; several do; the date is already the form's; the record has no start date yet; the date was typed by somebody or the record was there before (then the form is applied by staff ID, from the run block's answer, as Part 101 does).
+
+One statement both changes and answers, so a paste cut anywhere cannot change the box without showing it.
+
+### 4. What was checked
+
+On a scratch PostgreSQL 16 made from the whole of `db/schema.sql` and the real ZONE migration, with a made-up registry of 4,036 staff:
+
+- **The kept check** (`tools/db-checks/staff-changes-parts.mjs` with `ROWS=`, `SEED=`, `BLOCKS=`) on the new rows, in two states of the registry: the template as committed, the stored engine as one statement and the pasted parts give the same 47 answers and the same registry; a second press runs nothing; the rows pasted again change nothing.
+- **The owner's whole sequence, in three states:** the person is not in the registry (ADDED with the whole form, start date the form's; block 7: nothing to change); the 9 Dec blocks were run first (ALREADY THERE: details filled in; one record changed of 4,039; block 7: start date set, "it held the day the record was made"); an older record of the person exists under another zone with no team (MOVED, the empty boxes filled, the start date filled by the PLACE itself). The final record is the same in all three but for its ID. Each sequence was run a second time: nothing changed.
+- **The start-date block alone, in thirteen states of its record:** made by the 9 Dec run; made late at night and just after midnight East Africa time; made by the new run with the form's date; an older record with a typed date; a script-made record whose date was typed since; a record made by another script on its own day; no start date at all; nobody; two records; the name in small letters with doubled blanks and the account with dashes and a leading zero; an Inactive record. Two bystanders are in every state and are never touched: the same name with another account, and the same account under another name.
+- **Cut at 123 places** (after every line and every 37th character): 99 refused with an error, 18 ran and changed nothing, 6 ran whole and answered; none changed the box without answering. **Indented, with Windows line ends:** the same answer.
+- **Twelve deliberate breaks of the block: all caught.** Ten at the first run. The two misses were read by hand: with the name not compared nothing failed, because the test had no record with the same account under another name (added); and one guard ("the date is not already the form's") could not be observed, because a record made this week cannot have been made on the form's start date: it was redundant and was removed.
+- **The paste:** the seven blocks in the chat were compared with the files through the session's own record, byte for byte: identical. The four engine parts are the same bytes as on 9 Dec.
+
+### 5. What it cost
+
+Nothing that runs for a user changed; nothing on `/api/upload` or `/api/call`; words only in the repository.
+
+**What it cost the owner:** the form came at 19:15 East Africa time on 9 Dec and was answered at 03:45 on 10 Dec. The chat's machine stopped at about 19:15 and came back at 03:23, woken by the scheduled check; the checks of 19:21 and 03:21 had both waited, and one report covers them. #899, green since 19:17, was merged at 03:25.
+
+### 6. Mistakes of mine
+
+1. The first test of the start-date block had no bystander with the same account under another name, so "the name is not compared" passed. The break run showed it.
+2. A guard was written that no state can reach. The break run showed that too; it was removed, not tested.
+
+### 7. Not done
+
+- Nothing was run on the live book from here. Whether the 9 Dec blocks were run before the new ones is not known; the new blocks are right either way, but a second run says ALREADY THERE where the first said what was moved from where, so the first answer table is still wanted if there was one.
+- The zone is the team's on Teams & Staff, else its GMO's. If the team has none, row 20 says NOT ADDED and what to type, and block 7 says NOT FOUND until that is done.
+- An older record of this person would keep what its boxes already hold; the form is then applied by staff ID.
+- **The template itself still never replaces a start date.** A PLACE that puts a form's date over the day its own script made the record would end the need for a seventh block; it changes the engine (four parts to paste again), so it is offered, not built.
+- Not read by a second reader.
