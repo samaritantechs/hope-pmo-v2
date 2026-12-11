@@ -653,7 +653,7 @@ VIEWS.advstaff = function(){
     S.fit = true;
     S.rows = d.rows || [];
     S.cols = [col('id','ID'), col('name','Jina / Name'), col('role','Wadhifa / Role'), col('zone','Zone'), col('phone','Simu / Phone'),
-      col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Usajili / Reg date','date'),
+      col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Tarehe ya kuanza / Start date','date'),
       col('birth_date','Kuzaliwa / Birth date','date'),
       {key:'status', label:'Status', cls:function(r){ return String(r.status||'').toUpperCase()==='INACTIVE' ? 'bad' : 'good'; }}];
     ONROW = edit ? advStaffForm : null;
@@ -671,7 +671,7 @@ function advStaffForm(x){
     + '<div class="sub">' + (isNew
         ? 'ID itatengenezwa: herufi za kwanza za jina / namba ya mfululizo / mwaka (mf. JMM/001/2026). / The ID is generated: initials / running number / year.'
         : 'ID: <b>' + esc(x.id) + '</b> · ' + esc(x.status||'')) + '</div>'
-    + fld('asReg', 'REG-DATE', v('reg_date') ? String(v('reg_date')).slice(0,10) : today(), 'date')
+    + fld('asReg', 'START DATE', v('reg_date') ? String(v('reg_date')).slice(0,10) : today(), 'date')
     + fld('asId', 'ID (acha wazi itengenezwe / leave blank to generate)', v('id'), 'text', isNew ? '' : ' readonly')
     + fld('asName', 'STAFF NAME *', v('name'))
     + fld('asPhone', 'PHONE', v('phone'), 'tel') + fld('asPhone2', 'PHONE 2', v('phone2'), 'tel')

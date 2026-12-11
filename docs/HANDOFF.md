@@ -13571,3 +13571,17 @@ Nothing that runs for a user changed; nothing on `/api/upload` or `/api/call`; w
 - An older record of this person would keep what its boxes already hold; the form is then applied by staff ID.
 - **The template itself still never replaces a start date.** A PLACE that puts a form's date over the day its own script made the record would end the need for a seventh block; it changes the engine (four parts to paste again), so it is offered, not built.
 - Not read by a second reader.
+
+## Part 209 — "Usajili / Reg date" is "Start date": the box has always held the day staff started, never a day of registering (11 Dec)
+
+**The owner's words** (11 Dec): "Usajili / Reg date change it to 'START DATE'".
+
+What it was: the HR staff list's own column, and the single-staff form's own field, both read "Usajili / Reg date" / "REG-DATE" — Usajili being Swahili for registration — over a box every script and every form in this system has filled, this whole week included, with the day the person STARTED WORK ("TAREHE YA KUANZA KAZI" on every GMO form this chat has filed), never a day of registering with anything.
+
+What changed: the list's column header now reads "Tarehe ya kuanza / Start date" (`public/mod/advance.js`, `advStaff`'s own `col()` call); the single-staff form's field label now reads "START DATE" (the same file's `advStaffForm`). The database column (`reg_date`) and everything that reads or writes it are untouched — this is the label only, now saying what the box has always meant.
+
+**Cost (CLAUDE.md section 1):** none to the system: no read, no write, nothing on `/api/upload` or `/api/call`; two lines of text on one screen.
+
+**Checked:** `npm test`, the whole suite, after reinstalling the dependencies a fresh container had lost -- 3,288 pass. No test pins the old wording: "Usajili" and "REG-DATE" remain elsewhere in the repository, correctly, only where they name the external upload file's own header convention (`api/_lib/importers.js`'s `regOf` reader, its own test fixture, and the database-column comments in the staff SQL templates) -- none of which this change touches, since the loan system's own export files still call that column REG-DATE whatever the portal's own screen now says about it.
+
+**Not done:** the database column keeps its name (`reg_date`); the importer's column-header matcher is unchanged, on purpose -- it reads what the uploaded file calls it, not what the screen calls it; the Swahili ("Tarehe ya kuanza") is mine.
