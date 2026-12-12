@@ -25,7 +25,11 @@ var ADV_EXPIRED_NOTE = 'Muda umeisha: halikuamuliwa kabla ya mwezi wake kuisha, 
    rule and the amounts come from the server (the amounts are the role's: handbook Part 206). The history of the role's requests sits below for approvers and report holders only. */
 VIEWS.advreq = function(){
   var staffId = S.args.staffId || '', staffName = S.args.staffName || '';
-  return srv('advRequestPage', { staffId: staffId, staffName: staffName }).then(function(d){
+  // dev: the device id HOPE Calls already registered (hcDevice_, app.html -- the same key the
+  // Legal calls' own letter lookup reads, never trusted as authority there either). A field
+  // officer's shared team code can never pick a name off a list again: the server resolves
+  // this device's own verified identity and the picker never even draws (handbook Part N).
+  return srv('advRequestPage', { staffId: staffId, staffName: staffName, dev: hcDevice_() }).then(function(d){
     S.advReq = d;
     var c = d.chosen;
     var manyZones = !(d.zones && d.zones.length === 1);
@@ -52,7 +56,15 @@ VIEWS.advreq = function(){
       + (d.monthClosed
           ? '<div class="note bad" style="margin:10px 14px 14px">🔒 ' + esc(d.monthClosed.note || '') + (d.monthClosed.by ? ' (' + esc(d.monthClosed.by) + (d.monthClosed.at ? ', ' + eatDt_(d.monthClosed.at) + ' EAT' : '') + ')' : '') + '</div>'
           : '<div class="cleanbox">'
-      + '<div class="fld"><label>Jina lako / Your name *</label>'
+      /* "staff cant choose name they find their name" -- the owner. A device the server has
+         verified (advDeviceIdentity_) draws a LOCKED line, no select at all -- nothing the
+         page does can change who the request is filed for. Everyone else (no device match yet,
+         a leader's own code, an admin, customer service) keeps the picker exactly as before. */
+      + (d.mine
+          ? '<div class="fld"><label>Jina lako / Your name</label>'
+            + '<div class="fldnote" style="font-size:15px;color:var(--ink)">✅ ' + esc(c ? c.name : '') + '</div>'
+            + '<div class="fldnote">Imetambuliwa kiotomatiki kutoka kifaa chako. / Identified automatically from your device.</div></div>'
+          : '<div class="fld"><label>Jina lako / Your name *</label>'
         + '<select data-arg="' + (byName ? 'staffName' : 'staffId') + '"><option value="">— chagua jina lako / pick your name —</option>'
         + (d.staff || []).map(function(s){
             var v = byName ? s.name : s.id, on = c && (byName ? c.name === s.name : c.id === s.id);
@@ -67,7 +79,7 @@ VIEWS.advreq = function(){
            themselves to request?": the exact list HR needs, said where the officer is looking. */
         + (byName ? '' : '<div class="fldnote">Jina lako halionekani? Mwambie GMO wako au HR atume: <b>JINA KAMILI (kama benki) · WADHIFA · TIMU · SIMU · BENKI + AKAUNTI · TIN</b>. '
           + 'Utaonekana baada ya HR kuweka wadhifa sahihi na zone ya timu yako. / Can\'t find your name? Ask your GMO or HR to send: <b>full name (as at the bank) · role · team · phone · bank + account · TIN</b>. '
-          + 'You appear once HR has set your role and your team\'s zone.</div>') + '</div>'
+          + 'You appear once HR has set your role and your team\'s zone.</div>') + '</div>')
       + (c
           ? '<div class="facts">'
               + '<div class="frow"><span>Staff ID</span><b>' + esc(c.id || '— (si kwenye rejista ya HR / not on HR registry)') + '</b></div>'
@@ -93,6 +105,20 @@ VIEWS.advreq = function(){
           : '<div class="sub">Chagua jina lako kuona fomu. / Pick your name to see the form.</div>')
       + '</div>')
       + '</div>';
+    /* "for roles that login with their ID they can see their requests history too" -- the
+       owner. A device-verified requester sees their OWN rows -- newest first, whether or not
+       they hold the report or approval tab -- never anybody else's. This takes the place of
+       the zone/role history below for exactly this case; it is a narrower disclosure than that
+       one (one person's own rows, not a whole zone's), so it does not touch canHistory at all. */
+    if (d.mine){
+      S.rows = d.myHistory || [];
+      S.cols = [col('submitted_at','Imetumwa / Submitted','dt'), col('app_date','Tarehe ya maombi / App date','date'),
+        col('amount','Kiasi / Amount','money'), {key:'approval', label:'Idhini / Approval', cls:advApprCls_},
+        col('comment','Maoni / Comment'), col('decided_by','Aliyeamua / Decided by'), col('decided_at','Uamuzi / Decided','dt')];
+      ONROW = null;
+      S.foot = 'Historia yako ya maombi / Your own request history: ' + money(S.rows.length) + ' · mapya juu / newest first';
+      return;
+    }
     /* THE HISTORY OF YOUR ROLE IN YOUR ZONE -- "allow users to see history of their requests
        so teams see history of their zone as FOs": a team code sees its zone's field officers'
        requests, a credit officer the zone's credit ones, newest first. */
@@ -115,7 +141,9 @@ function advSubmit(){
   if (!date){ toast('Chagua tarehe ya maombi. / Pick the application date.', true); return; }
   if (!confirm('Tuma ombi la advance la TZS ' + money(amount) + ' kwa jina la ' + c.name + '? / Submit an advance request of TZS ' + money(amount) + ' for ' + c.name + '?')) return;
   // A roster name with no registry row goes by name (customer service); everyone else by ID.
-  srv('advRequest', { staffId: c.id || '', staffName: c.name, appDate: date, amount: amount })
+  // dev rides along even when d.mine is already true -- advRequest re-checks the device itself
+  // rather than trust that this page's own last read is still what the server would say now.
+  srv('advRequest', { staffId: c.id || '', staffName: c.name, appDate: date, amount: amount, dev: hcDevice_() })
     .then(function(r){ toast('✅ Ombi limetumwa: TZS ' + money(r.amount) + (r.route ? ' → ' + r.route.label : '') + '. / Advance request submitted.'); render({ force:true }); })
     .catch(function(e){ toast(String(e.message||e), true); });
 }

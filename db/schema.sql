@@ -572,7 +572,11 @@ create table if not exists call_users (
   last_lat double precision,
   last_lng double precision,
   last_loc_acc integer,           -- metres, as the handset reported
-  last_loc_at timestamptz         -- when the FIX was taken, not when it was sent
+  last_loc_at timestamptz,        -- when the FIX was taken, not when it was sent
+  -- The staff_registry id HOPE Calls' own register() verified (phone matched, status Active)
+  -- at this handset's last sign-in; null for a leader's handset. See
+  -- db/RUN-ME-2026-12-12-call-users-staff-id.sql for the ALTER an already-live database runs.
+  staff_id text
 );
 
 create table if not exists call_logs (

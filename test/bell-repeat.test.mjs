@@ -32,13 +32,14 @@ const book = (promises = [P('P1')], extra = {}) => ({
   teams: [{ team: 'KONGOWE', team_code: 'KON123', recovery: 'ASHA JUMA' }, { team: 'MBAGALA', team_code: 'MBA456' }],
   access_codes: [{ code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings'] }],
   roles: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'CALL_MIN_SECS', value: '5' }],
-  followup_status: promises, followup_comments: [], complaints: [], call_logs: [], pmo_adjustments: [], call_users: [], ...extra });
+  followup_status: promises, followup_comments: [], complaints: [], call_logs: [], pmo_adjustments: [], call_users: [],
+  staff_registry: [{ id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' }], ...extra });
 const ADMIN = { code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings'] };
 
 async function phone(tables) {
   _clearWidgetCache();
   const db = fakeDb(tables);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], T0930);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], T0930);
   return db;
 }
 const bell = (db, now) => callApi(db, 'api_callNotifications', ['d1'], now);

@@ -105,7 +105,12 @@ test('THE FIGURES ARE THE SAME FOR EVERYBODY: only the words about what was left
   const lead0 = await ask(book({ confirm: false }), STAFF, 'leaderReports');
   assert.equal(lead0.rows.find(r => r.team === 'KONGOWE').curArrears - lead.rows.find(r => r.team === 'KONGOWE').curArrears, 2000000);
   const [dash, dashAudit] = [await ask(book(), STAFF, 'dashboardFull'), await ask(book(), TICKED, 'dashboardFull')];
-  assert.deepEqual(dash, without(dashAudit));
+  /* myPhoneRole is a DIFFERENT, unrelated per-viewer field (leaderPhoneSet, "always have a field for leaders to fill
+     phone number"): STAFF's own role (GMO) maps to a Teams & Staff column and TICKED's (MANAGEMENT) does not, so the
+     two legitimately differ here -- nothing to do with the write-off's own secrecy this file is about. */
+  assert.equal(dash.myPhoneRole, 'gmo'); assert.equal(dashAudit.myPhoneRole, null);
+  const { myPhoneRole: _1, ...dashRest } = dash, { myPhoneRole: _2, ...dashAuditRest } = without(dashAudit);
+  assert.deepEqual(dashRest, dashAuditRest, 'everything else is exactly the same, the left-out keys aside');
   assert.equal(dash.cards.curArrears, dashAudit.cards.curArrears, 'the dashboard\'s Current arrears card is the same number');
   assert.ok(dash.cards.curArrears > 0 && dashAudit.cards.writtenOff && !dash.cards.writtenOff, 'and only the audit\'s card says how much was left out');
   const [small, smallAudit] = [await ask(book(), STAFF, 'teamProgress'), await ask(book(), TICKED, 'teamProgress')];

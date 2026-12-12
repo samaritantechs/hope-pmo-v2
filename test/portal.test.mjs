@@ -119,6 +119,7 @@ function tables() {
       { id: 'g1', user_id: 'U1', officer: 'JUMA G', team: 'KONGOWE', phone: '712000111', call_date: TODAY, duration: 60, portfolio: true, category: 'EXPECTED', outcome: 'CONNECTED' },
       { id: 'g2', user_id: 'U1', officer: 'JUMA G', team: 'KONGOWE', phone: '799999999', call_date: TODAY, duration: 10, portfolio: false, outcome: 'MISSED' },
     ],
+    staff_registry: [],   // a handful of tests register a phone through HOPE Calls' own door and need a row here (handbook Part N)
   };
 }
 const run = (fn, args, user = ADMIN, db = dbWithRpc()) => portalApi(db, user, fn, args, NOW);
@@ -10307,7 +10308,8 @@ test('the phone gets the edited list, not the built-in one', async () => {
   _clearWidgetCache();
   const t = db._dump('teams').find(x => x.team === 'KONGOWE');
   t.team_code = 'KON123';                       // this book has no codes; the phone needs one
-  await callApi(db, 'api_callRegister', ['dfu', 'JUMA ISSA', '', '', '0712999444', 'KON123'], NOW);
+  db._dump('staff_registry').push({ id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999444', status: 'Active', role: 'Field Officer - KONGOWE' });
+  await callApi(db, 'api_callRegister', ['dfu', 'JUMA ISSA', '', '', '0712999444', 'KON123', 'ST001/2026'], NOW);
   const boot = await callApi(db, 'api_callBoot', ['dfu'], NOW);
   assert.deepEqual(boot.fuStatuses, ['ANALIPA LEO', 'AMEHAMIA'],
     'one list, or the office and the field are logging different vocabularies');
@@ -14050,7 +14052,11 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
   assert.deepEqual(page.amounts, [50000, 100000, 150000, 200000]);
   const picked = await portalApi(db, FO, 'advRequestPage', { staffId: 'aaa/001/2026' }, NOW);
   assert.equal(picked.chosen.name, 'ASHA ALI AMANI'); assert.equal(picked.monthTaken, null, 'a disapproved request does not use the month up');
-  assert.equal('mine' in picked, false, 'no history on the shared request screen -- "Only approvers see that"');
+  // mine/myHistory are always-present keys since handbook Part N (a field officer the device
+  // resolves sees their own history instead of the zone's); what this call asks is the
+  // ordinary picked-by-ID case with no device, so neither ever switches on.
+  assert.equal(picked.mine, false, 'no device given: the ordinary pick, not a device-resolved identity');
+  assert.equal(picked.myHistory, null, 'no history on the shared request screen -- "Only approvers see that"');
   await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'CCC/003/2026', amount: 50000 }, NOW), e => e.status === 403, 'another zone\'s staff');
   await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 70000 }, NOW), e => e.status === 400 && /amount/i.test(e.message));
   await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 50000 }, NOW), e => e.status === 400 && /inactive/i.test(e.message));
@@ -14174,6 +14180,62 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
   assert.equal((await portalApi(db2, ADMIN, 'advReport', {}, NOW)).on, false);
   assert.equal((await portalApi(db2, ADMIN, 'advStaff', {}, NOW)).on, false);
   await assert.rejects(() => portalApi(db2, ADMIN, 'advStaffSave', { name: 'A B', zone: 'Z' }, NOW), e => e.status === 400 && /RUN-ME-044/.test(e.message));
+});
+
+/* "staff cant choose name they find their name... for roles that login with their ID they can
+   see their requests history too" -- the owner. The device HOPE Calls registered (call_users,
+   by its staff_id) decides who a team-code officer is asking for -- the picker is skipped
+   entirely, and nothing the client sends can stand in for it; the device is proved once
+   already at sign-in (phone matched, status Active), so advDeviceIdentity_ only ever looks it
+   up, never asks the registry anything new about it. */
+test('a device-registered field officer never picks a name, and sees only their own history', async () => {
+  const t = tables();
+  t.teams[0] = { ...t.teams[0], zone: 'DAR EAST', team_code: 'KON123' };
+  t.staff_registry = [
+    { id: 'AAA/001/2026', name: 'ASHA ALI AMANI', role: 'Field Officer', zone: 'DAR EAST', status: 'Active', phone: '711000111' },
+    { id: 'BBB/002/2026', name: 'BAHATI B', role: 'Field Officer', zone: 'DAR EAST', status: 'Active', phone: '711000222' },
+  ];
+  t.call_users = [{ user_id: 'U1', name: 'ASHA ALI AMANI', team: 'KONGOWE', role: 'OFFICER', is_leader: false,
+    device_id: 'dev1', phone: '711000111', staff_id: 'AAA/001/2026', active: true }];
+  t.advance_requests = [
+    { id: 'r1', submitted_at: '2026-06-10T08:00:00Z', staff_id: 'AAA/001/2026', staff_name: 'ASHA ALI AMANI', zone: 'DAR EAST', amount: 50000, approval: 'Approved' },
+    { id: 'r2', submitted_at: '2026-06-11T08:00:00Z', staff_id: 'BBB/002/2026', staff_name: 'BAHATI B', zone: 'DAR EAST', amount: 50000, approval: 'Approved' },
+  ];
+  const db = fakeDb(t);
+  const { teamCodeUser } = await import('../api/_lib/auth.js');
+  const FO = { ...(await teamCodeUser('kon123', db)), tabs: ['advreq'] };
+
+  // Submitting a DIFFERENT staff id entirely, with the right device, still goes through as
+  // the device's own owner -- the form's value is never trusted once a device resolves.
+  const page = await portalApi(db, FO, 'advRequestPage', { staffId: 'BBB/002/2026', dev: 'dev1' }, NOW);
+  assert.equal(page.mine, true, 'the device decided, not the submitted staffId');
+  assert.equal(page.chosen.id, 'AAA/001/2026'); assert.equal(page.chosen.name, 'ASHA ALI AMANI');
+  assert.deepEqual(page.myHistory.map(r => r.id), ['r1'], 'their own row only, not a teammate\'s');
+  assert.equal(page.canHistory, false, 'the zone/role history (a wider disclosure) is still nobody\'s to see here');
+  assert.deepEqual(page.history, []);
+
+  // No device at all (an old cached page, a browser that never opened HOPE Calls): the
+  // ordinary picker, exactly as it always was -- nothing special, nothing broken.
+  const noDev = await portalApi(db, FO, 'advRequestPage', { staffId: 'BBB/002/2026' }, NOW);
+  assert.equal(noDev.mine, false); assert.equal(noDev.chosen.id, 'BBB/002/2026', 'the picker decides when there is no device to ask');
+
+  // A device that resolves to somebody NOT on this role's/zone's roster is a defensive no,
+  // never an override: the lookup is sound but the picker still runs, not a forced identity
+  // that might not belong here.
+  t.call_users.push({ user_id: 'U2', name: 'OUTSIDER', team: 'MBAGALA', role: 'OFFICER', is_leader: false,
+    device_id: 'dev2', phone: '799000000', staff_id: 'ZZZ/999/2026', active: true });
+  const notOnRoster = await portalApi(db, FO, 'advRequestPage', { staffId: 'AAA/001/2026', dev: 'dev2' }, NOW);
+  assert.equal(notOnRoster.mine, false, 'the device resolved to nobody on THIS roster, so it never decides');
+
+  // The submission itself: whatever staffId the form sent, the device's own identity wins.
+  const made = await portalApi(db, FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 150000, dev: 'dev1' }, NOW);
+  assert.equal(db._dump('advance_requests').find(r => r.id === made.id).staff_name, 'ASHA ALI AMANI',
+    'filed for the device\'s own owner, never the name the form happened to send');
+
+  // A leader's own access code is untouched: advDeviceIdentity_ never even runs for one.
+  const gmo = { code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE'], tabs: ['advreq'] };
+  const gmoPage = await portalApi(db, gmo, 'advRequestPage', { dev: 'dev1' }, NOW);
+  assert.equal(gmoPage.mine, false, 'a leader is never resolved by device -- their own code already says who they are');
 });
 
 /* CUSTOMER SERVICE IS ONE SHARED CODE -- "I can't have many customer service users, I had
@@ -15650,6 +15712,67 @@ test('leader history: a database without the table still saves, and a non-admin 
   const t2 = annualTables(); const d2 = fakeDb(t2);
   await assert.rejects(() => portalApi(d2, { ...GMO, tabs: ['teams'] }, 'saveTeam', { team: 'KONGOWE', gmo: 'X' }, NOW), e => e.status === 403);
   assert.equal(d2._dump('team_holders').length, 0, 'a refused save leaves no history behind');
+});
+
+/* "Many of the staff numbers when i downloaded the sms file are not okay so always have a field for leaders to fill
+   phone number even at dashboard link too" -- the owner. leaderPhoneSet: a signed-in leader may now correct their own
+   phone number on every team the SHEET already names them on, without an admin, and dashboardFull tells the page
+   whether to draw the field (myPhoneRole), fresh for every caller even when the rest of the dashboard's answer is
+   shared from one cache. */
+test('leaderPhoneSet: a GMO sets her own number on every team the sheet names her on, by the role her code holds, never somebody else\'s team', async () => {
+  const t = tables();
+  t.teams[0] = { ...t.teams[0], gmo: 'ASHA A' };               // KONGOWE: ASHA is the GMO
+  t.teams[1] = { ...t.teams[1], gmo: 'ANOTHER GMO' };          // MBAGALA: somebody else entirely
+  t.teams.push({ team: 'TUNDURU', opm: null, recovery: null, gmo: ' ASHA  A ', manager: null, credit: null, expected: null, bike: null });   // the same name, blanks run together: still her own
+  const db = fakeDb(t);
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE', 'TUNDURU'], tabs: [] };
+  const r = await portalApi(db, ASHA, 'leaderPhoneSet', { phone: '0712 345 678' }, NOW);
+  assert.equal(r.ok, true); assert.equal(r.role, 'gmo');
+  assert.equal(r.phone, '712345678', 'normalised the same way saveTeam already stores a leader\'s number (pnorm): no leading zero, nine digits');
+  assert.deepEqual(r.teams.sort(), ['KONGOWE', 'TUNDURU']);
+  assert.equal(db._dump('teams').find(x => x.team === 'KONGOWE').gmo_no, '712345678');
+  assert.equal(db._dump('teams').find(x => x.team === 'TUNDURU').gmo_no, '712345678');
+  assert.equal(db._dump('teams').find(x => x.team === 'MBAGALA').gmo_no, undefined, 'not the GMO of this team, not touched');
+  // Her own name on the sheet is untouched -- this writes the NUMBER beside it, never the assignment itself.
+  assert.equal(db._dump('teams').find(x => x.team === 'KONGOWE').gmo, 'ASHA A');
+});
+
+test('leaderPhoneSet: a role with no phone column here is told so in words, and a leader the sheet does not (yet) name gets ok:true with nothing written', async () => {
+  const t = tables();
+  const db = fakeDb(t);
+  await assert.rejects(() => portalApi(db, ADMIN, 'leaderPhoneSet', { phone: '0712345678' }, NOW),
+    e => e.status === 400 && /ADMIN/.test(e.message), 'admin has no leader column; told in the role\'s own words');
+  const { FIELD_OFFICER_ROLE } = await import('../api/_lib/auth.js');
+  const OFFICER = { code: 'KON123', name: 'KONGOWE · F.O', role: FIELD_OFFICER_ROLE, teams: ['KONGOWE'], tabs: [], teamCode: true };
+  await assert.rejects(() => portalApi(db, OFFICER, 'leaderPhoneSet', { phone: '0712345678' }, NOW), e => e.status === 400,
+    'a team-code field officer maps to no column either (leaderColumnOf_ is the one rule, read nowhere else)');
+  const NOTYET = { code: 'G9', name: 'NOT ON ANY TEAM YET', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
+  const r = await portalApi(db, NOTYET, 'leaderPhoneSet', { phone: '0712345678' }, NOW);
+  assert.equal(r.ok, true); assert.deepEqual(r.teams, []); assert.match(r.note, /No team names you/);
+  assert.equal(db._dump('teams').find(x => x.team === 'KONGOWE').gmo_no, undefined, 'nothing was written -- there was nothing of hers to correct');
+});
+
+test('leaderPhoneSet: no phone is refused in words; a view-only code is refused at the one door, as every write is', async () => {
+  const t = tables();
+  t.teams[0] = { ...t.teams[0], gmo: 'ASHA A' };
+  const db = fakeDb(t);
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
+  await assert.rejects(() => portalApi(db, ASHA, 'leaderPhoneSet', {}, NOW), e => e.status === 400);
+  await assert.rejects(() => portalApi(db, { ...ASHA, readOnly: true }, 'leaderPhoneSet', { phone: '0712345678' }, NOW), e => e.status === 403);
+  assert.equal(db._dump('teams').find(x => x.team === 'KONGOWE').gmo_no, undefined, 'the refused view-only call wrote nothing');
+});
+
+test('dashboardFull: myPhoneRole is the CALLER\'s own role, fresh every time, even when the rest of the answer is one shared cache', async () => {
+  const t = tables();
+  t.teams[0] = { ...t.teams[0], gmo: 'ASHA A' };
+  const db = fakeDb(t);
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: USER_TABS.slice() };
+  const MGR = { code: 'BOSS1', name: 'BOSS', role: 'MANAGER', teams: ['KONGOWE'], tabs: USER_TABS.slice() };   // tables()'s own KONGOWE.manager
+  const d1 = await portalApi(db, ASHA, 'dashboardFull', {}, NOW);
+  const d2 = await portalApi(db, MGR, 'dashboardFull', {}, NOW);
+  assert.equal(d1.myPhoneRole, 'gmo');
+  assert.equal(d2.myPhoneRole, 'manager', 'a second viewer of the SAME team scope (so the same cache key) still gets their OWN role\'s answer, not the first viewer\'s');
+  assert.equal((await portalApi(db, ADMIN, 'dashboardFull', {}, NOW)).myPhoneRole, null, 'a role with no phone column here draws no field at all');
 });
 
 test('the annual leaders are judged on the months they held: a transfer, a vacancy, one person under two spellings', async () => {

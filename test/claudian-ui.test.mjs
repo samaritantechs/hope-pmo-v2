@@ -198,7 +198,9 @@ test('the portal loads it late and only once, by BUILD, in a try, and nothing wa
   assert.ok(/function signedOutElsewhere_\(\)\{\s*if \(S\.code && !load\('hopeCode'\)\) \{ try \{ if \(window\.ClaudianPMO\) ClaudianPMO\.hide\(\); \} catch\(e\)\{\} pushOfficerCode_\(''\); window\.location\.replace\('\/'\); \}/.test(app), 'a sign-out in another tab ends the open helper before the page leaves');
   // and a role that is turned away from the web link (handbook Part 182): its code is dropped, so its conversation goes too
   assert.ok(/function appOnlyPage_\(msg\)\{\s*helperForget_\(\);\s*store\('hopeCode', null\);/.test(app), 'a role turned away from the web link forgets the helper\'s conversation before its code is dropped');
-  assert.equal((app.match(/helperForget_\(\)/g) || []).length, 4, 'one definition and THREE calls');
+  // and the weekly forced sign-out (lastFridayKey_, "always autologout all devices on fridays"): a device whose stored week is stale forgets the helper too, before the full-page message
+  assert.ok(/function weekLoggedOut_\(\)\{\s*helperForget_\(\);\s*store\('hopeCode', null\); store\('hopeCodeWeek', null\);/.test(app), 'the weekly sign-out forgets the helper\'s conversation before it replaces the page');
+  assert.equal((app.match(/helperForget_\(\)/g) || []).length, 5, 'one definition and FOUR calls');
   const HOME = fs.readFileSync(path.join(ROOT, 'public/home.html'), 'utf8');
   assert.ok(/else \{ try \{ if \(window\.HOPESession && HOPESession\.clearHelper\) HOPESession\.clearHelper\(\); \} catch\(e\)\{\} store\('hopeCode', null\); renderSignIn\(res\.body\.error \|\| ''\); \}/.test(HOME), 'the launcher forgets it when the stored code is refused');
 });
@@ -227,7 +229,7 @@ test('HOPE Calls loads it eight seconds after the officer is in, at the very end
   assert.ok(/function appOnlyOut_\(\)\{[\s\S]{0,600}?try \{ claudianForget_\(\); \} catch\(e2\)\{\}[^\n]*\n\s*location\.reload\(\);\s*\}/.test(code), 'a browser put out by the link rule forgets the helper conversation before it reloads');
   // the boot answer names ANOTHER officer than the page was showing (handbook Part 167, addendum 2, findings F1 and F2): the first statement of enterApp, never able to throw
   assert.ok(/function claudianWho_\(d\)\{\s*try \{\s*var p = S\.boot;\s*if \(!p \|\| !d\) return;\s*if \(String\(p\.userId \|\| ''\) === String\(d\.userId \|\| ''\) && String\(p\.name \|\| ''\) === String\(d\.name \|\| ''\)\) return;\s*claudianForget_\(\);\s*if \(window\.ClaudianPMO && ClaudianPMO\.mounted && ClaudianPMO\.mounted\(\)\) ClaudianPMO\.show\(\);\s*\} catch\(e\)\{\}\s*\}/.test(code), 'claudianWho_ compares the officer (user id and name) with the one the page was showing, forgets and gives the next officer an empty bubble; a try around all of it');
-  assert.ok(/function enterApp\(d\)\{\s*claudianWho_\(d\);\s*S\.boot = d;/.test(code), 'it runs before S.boot is replaced, as the first statement of enterApp');
+  assert.ok(/function enterApp\(d\)\{\s*claudianWho_\(d\);[^]*?S\.boot = d;/.test(code), 'it runs before S.boot is replaced, as the first statement of enterApp');
   assert.ok(!/claudian/i.test(code.replace(/function claudianLater_[\s\S]*?\n\}\n/, '').replace(/function claudianForget_\(\)\{[\s\S]*?\n\}\n/, '').replace(/function claudianWho_\(d\)\{[\s\S]*?\n\}\n/, '').replace(/claudianWho_\(d\);\s*/, '').replace(/claudianForget_\(\);[^\n]*\n/g, '').replace(/claudianLater_\(\);[^\n]*\n/, '').replace(/try \{ if \(window\.ClaudianPMO\) ClaudianPMO\.hide\(\); \} catch\(e\)\{\}/, '').replace(/CLAUDIAN_ASKED_[^;]*;/g, '')), 'the call page knows the helper nowhere else');
 });
 

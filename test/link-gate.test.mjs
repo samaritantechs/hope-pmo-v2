@@ -80,6 +80,11 @@ function tables(picked, extra = {}) {
     ],
     call_users: [], call_logs: [], followup_status: [], followup_comments: [], repayment_snapshots: [], defaulter_snapshots: [],
     demand_notices: [], loans: [], received_payments: [], audit_log: [],
+    staff_registry: [
+      { id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' },
+      { id: 'ST002/2026', name: 'ASHA JUMA', phone: '0712000001', status: 'Active', role: 'Field Officer - KONGOWE' },
+      { id: 'ST003/2026', name: 'OMARI R', phone: '0712000002', status: 'Active', role: 'Field Officer - KONGOWE' },
+    ],
     ...extra,
   };
 }
@@ -437,7 +442,13 @@ test('THE ANDROID APP\'S OWN CODE CALLS NOTHING THE RULE WOULD REFUSE: every fun
 
 /* ============================================================================================ HOPE Calls: its sign-in and its boot (HOPE Live's door is gone) */
 
-const reg = (db, dev, ctx, over = {}) => callApi(db, 'api_callRegister', [dev, over.name === undefined ? 'JUMA ISSA' : over.name, '', over.code || '', over.phone || '0712999999', over.code ? '' : (over.pass || 'KON123')], NOW, ctx);
+const STAFF_ID_BY_PHONE = { '0712999999': 'ST001/2026', '0712000001': 'ST002/2026', '0712000002': 'ST003/2026' };
+const reg = (db, dev, ctx, over = {}) => {
+  const phone = over.phone || '0712999999';
+  const args = [dev, over.name === undefined ? 'JUMA ISSA' : over.name, '', over.code || '', phone, over.code ? '' : (over.pass || 'KON123')];
+  if (!over.code) args.push(STAFF_ID_BY_PHONE[phone] || '');       // the team-code (officer) path alone needs it; a leader's own access code never does
+  return callApi(db, 'api_callRegister', args, NOW, ctx);
+};
 const boot = (db, dev, ctx) => callApi(db, 'api_callBoot', [dev], NOW, ctx);
 
 test('HOPE CALLS\' SIGN-IN: a picked role does not register a handset through the web link (nothing is written); the installed app registers as before, new page or old', async () => {
@@ -679,11 +690,11 @@ test('HOPE LIVE IS GONE (handbook Part 185): its old door asks this rule nothing
 test('THE CALL DOOR HANDS THE REQUEST\'S OWN EVIDENCE TO THE HANDLERS THAT LOOK AT IT: the page\'s word in the body, and the headers', async () => {
   const db = book(['FIELD OFFICER']);
   const call = (fn, args, via, ua, extra = {}) => run(callHandler, db, { method: 'POST', body: { fn, args, ...(via ? { via } : {}) }, headers: { 'user-agent': ua || UA_CHROME, ...extra } });
-  let r = await call('api_callRegister', [WEB_ID, 'JUMA ISSA', '', '', '0712999999', 'KON123'], 'web');
+  let r = await call('api_callRegister', [WEB_ID, 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], 'web');
   assert.equal(r.statusCode, 403); assert.deepEqual(r.body, { ok: false, error: G.APP_ONLY_WORDS, appOnly: true });
-  r = await call('api_callRegister', [WEB_ID, 'JUMA ISSA', '', '', '0712999999', 'KON123']);
+  r = await call('api_callRegister', [WEB_ID, 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026']);
   assert.equal(r.statusCode, 403, 'a browser\'s page from before the rule');
-  r = await call('api_callRegister', ['d-odd', 'JUMA ISSA', '', '', '0712999999', 'KON123'], undefined, UA_CHROME, { 'x-requested-with': G.APP_PACKAGE });
+  r = await call('api_callRegister', ['d-odd', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], undefined, UA_CHROME, { 'x-requested-with': G.APP_PACKAGE });
   assert.equal(r.statusCode, 200, 'Android\'s own header reaches the rule'); assert.equal(r.body.ok, true);
   r = await call('api_callBoot', ['d-odd'], 'web');
   assert.equal(r.statusCode, 200); assert.equal(r.body.error, 'APP_ONLY', 'the body\'s word reaches the boot');

@@ -58,6 +58,11 @@ function tables(extra = {}) {
       { ref: '601', team: 'MBAGALA', full_name: 'MTEJA 601', contact: '0714000601', guarantor_name: '', guarantor_contact: '', arrears: 90000, rejesho: 9000, status: 'Chronic', fu_status: '', ds: '3-12', days_elapsed: 400, updated_at: TODAY + 'T05:00:00Z' },
     ],
     followup_comments: [], demand_notices: [], loans: [], complaints: [], call_users: [], call_logs: [], received_payments: [],
+    staff_registry: [
+      { id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' },
+      { id: 'ST002/2026', name: 'OMARI RAJABU', phone: '0712999888', status: 'Active', role: 'Field Officer - MBAGALA' },
+      { id: 'ST003/2026', name: 'ASHA JUMA', phone: '0712999777', status: 'Active', role: 'Field Officer - MBAGALA' },
+    ],
     repayment_snapshots: [
       { ref: '111', full_name: 'AMINA H', contact: '0712000001', guarantor_name: 'G ONE', guarantor_contact: '0713000001', team: 'KONGOWE', payment_expected: 1000, arrears: 0,
         todays_status: 'UNPAID', due_summary: '2-6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'bt', created_at: TODAY + 'T04:00:00Z' },
@@ -70,8 +75,8 @@ function tables(extra = {}) {
 async function phoneDb(extra = {}, opts = {}) {
   _clearWidgetCache();
   const db = fakeDb(tables(extra), { rpc: EXTRA_FOLLOWUP_RPC, ...opts });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
-  await callApi(db, 'api_callRegister', ['dM', 'OMARI RAJABU', '', '', '0712999888', 'MBA456'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['dM', 'OMARI RAJABU', '', '', '0712999888', 'MBA456', 'ST002/2026'], NOW);
   await callApi(db, 'api_callRegister', ['dC', '', '', 'COL1', '0788111288'], NOW);
   await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222'], NOW);
   return db;
@@ -168,7 +173,7 @@ test('A LEADER FOLLOWS HER CODE LIVE: the owner moves the code to another team a
 
 test('A TEAM-CODE OFFICER WHO IS ALSO NAMED ON ANOTHER TEAM\'S ROLE COLUMN IS SCOPED AS THE PHONE\'S OWN LISTS ARE: their home team and the teams the sheet gives them; a plain officer gets no more than their own', async () => {
   const db = await phoneDb();
-  await callApi(db, 'api_callRegister', ['dH', 'ASHA JUMA', '', '', '0712999777', 'MBA456'], NOW);      // home team MBAGALA; the teams sheet names ASHA JUMA on KONGOWE (recovery)
+  await callApi(db, 'api_callRegister', ['dH', 'ASHA JUMA', '', '', '0712999777', 'MBA456', 'ST003/2026'], NOW);      // home team MBAGALA; the teams sheet names ASHA JUMA on KONGOWE (recovery)
   assert.equal((await ph(db, 'case', 'dH', { ref: '601' })).candidate, true, 'the home team');
   assert.equal((await ph(db, 'case', 'dH', { ref: '501' })).candidate, true, 'and the team the sheet names them on');
   assert.equal((await ph(db, 'save', 'dH', { ref: '501', reasons: [3] })).case, true, 'they tick there');
