@@ -634,11 +634,17 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     await linkGateAtSignIn_(db, FIELD_OFFICER_ROLE, null, ctx, dev, nowMs);
     team = match.team;
     role = 'OFFICER';
-    // name || staffRow.name, NOT the other way round: the production form (call.html) never
-    // types one any more, so this is always the registry's in real use; a test harness or an
-    // old cached page that still sends one keeps it, since the one thing this check exists to
-    // prove is "only active ones could login" (the owner), not whose spelling of a name wins.
-    name = name || staffRow.name;
+    // "i no longer expect to see fake names at ripoti of staff who login by id" -- the owner.
+    // staffRow.name UNCONDITIONALLY, never name || staffRow.name: a typed name used to win when
+    // one was sent, on the reasoning that the production form (call.html) never sends one, so it
+    // would not matter in real use -- but call_users.name persists across registrations (it is
+    // upserted by phone), so any officer who ever registered before this flow existed, or through
+    // a stale cached page that still typed one, was stuck showing that old name on Ripoti for
+    // ever, however often they re-registered on a code path that sent an empty name. There is no
+    // longer a name to prefer: every registration on this path writes the registry's current
+    // spelling over whatever call_users already held, which also self-heals a name stuck from
+    // before (the weekly forced re-registration reaches it within a week with no backfill).
+    name = staffRow.name;
     staffIdResolved = staffRow.id;
     /* "A team mismatch - update to new team / no settlement issue since the code they put is
        of their current team" -- the owner. The code is what they were just handed to use TODAY,

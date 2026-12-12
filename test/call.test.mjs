@@ -54,47 +54,50 @@ function makeTables() {
     /* ONE ROW PER PHONE THIS FILE REGISTERS AN OFFICER WITH -- generated, not hand-picked: a
        field officer's team code alone is no longer enough (handbook Part N, "one will have to
        put a phone number and ID so that they can logging... only active ones could login").
-       The NAME here is a placeholder and is never what ends up on call_users: register() keeps
-       whatever name a call site typed (name || staffRow.name), so nothing below depends on it.
-       Only phone, status and -- for the common team codes -- role are real: a role already
-       naming the team the officer's own team code resolves to means no test here triggers the
-       auto-correct write that fires when HR's row is stale (handbook Part N); it is harmless
-       where it does fire, just one extra write this fixture was not built to measure. */
+       The NAME HERE IS WHAT ENDS UP ON call_users -- register() no longer keeps a typed name
+       for the officer path (handbook Part N, "i no longer expect to see fake names at ripoti
+       of staff who login by id"): it is always this row's name, so each is set to match the
+       name the call sites below still type for readability (a leftover from before the fix;
+       what is actually typed there no longer reaches call_users at all). Only phone, status
+       and -- for the common team codes -- role are otherwise real: a role already naming the
+       team the officer's own team code resolves to means no test here triggers the auto-correct
+       write that fires when HR's row is stale (handbook Part N); it is harmless where it does
+       fire, just one extra write this fixture was not built to measure. */
     staff_registry: [
-    { id: 'ST001/2026', name: 'X', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST002/2026', name: 'X', phone: '0712999955', status: 'Active', role: '' },
+    { id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST002/2026', name: 'MUSA T', phone: '0712999955', status: 'Active', role: '' },
     { id: 'ST003/2026', name: 'X', phone: '0711111111', status: 'Active', role: '' },
-    { id: 'ST004/2026', name: 'X', phone: '0700000123', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST005/2026', name: 'X', phone: '0700000124', status: 'Active', role: '' },
-    { id: 'ST006/2026', name: 'X', phone: '0712999711', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST007/2026', name: 'X', phone: '0712999803', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST008/2026', name: 'X', phone: '0712999701', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST009/2026', name: 'X', phone: '0712999702', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST010/2026', name: 'X', phone: '0712999721', status: 'Active', role: 'Field Officer - MBAGALA' },
-    { id: 'ST011/2026', name: 'X', phone: '0712999722', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST012/2026', name: 'X', phone: '0712999777', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST013/2026', name: 'X', phone: '0712999778', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST014/2026', name: 'X', phone: '0712999776', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST015/2026', name: 'X', phone: '0711000111', status: 'Active', role: 'Field Officer - MBAGALA' },
-    { id: 'ST016/2026', name: 'X', phone: '0711000222', status: 'Active', role: '' },
-    { id: 'ST017/2026', name: 'X', phone: '0712999981', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST018/2026', name: 'X', phone: '0712888888', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST019/2026', name: 'X', phone: '0799000111', status: 'Active', role: '' },
-    { id: 'ST020/2026', name: 'X', phone: '0712999888', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST021/2026', name: 'X', phone: '0712999991', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST022/2026', name: 'X', phone: '0712999992', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST023/2026', name: 'X', phone: '0712999998', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST024/2026', name: 'X', phone: '0712999111', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST025/2026', name: 'X', phone: '0712999770', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST026/2026', name: 'X', phone: '0712999771', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST027/2026', name: 'X', phone: '0712999772', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST028/2026', name: 'X', phone: '0712999900', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST029/2026', name: 'X', phone: '0712999811', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST030/2026', name: 'X', phone: '0712999773', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST031/2026', name: 'X', phone: '0712999780', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST032/2026', name: 'X', phone: '0712999781', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST033/2026', name: 'X', phone: '0712999782', status: 'Active', role: 'Field Officer - KONGOWE' },
-    { id: 'ST034/2026', name: 'X', phone: '0712999783', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST004/2026', name: 'SNEAKY', phone: '0700000123', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST005/2026', name: 'CASE TEST', phone: '0700000124', status: 'Active', role: '' },
+    { id: 'ST006/2026', name: 'JUMA ISSA', phone: '0712999711', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST007/2026', name: 'JUMA ISSA', phone: '0712999803', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST008/2026', name: 'JUMA ISSA', phone: '0712999701', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST009/2026', name: 'ASHA', phone: '0712999702', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST010/2026', name: 'MBAGALA OFFICER', phone: '0712999721', status: 'Active', role: 'Field Officer - MBAGALA' },
+    { id: 'ST011/2026', name: 'JUMA ISSA', phone: '0712999722', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST012/2026', name: 'JUMA ISSA', phone: '0712999777', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST013/2026', name: 'JUMA ISSA', phone: '0712999778', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST014/2026', name: 'JUMA ISSA', phone: '0712999776', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST015/2026', name: 'MBA OFFICER', phone: '0711000111', status: 'Active', role: 'Field Officer - MBAGALA' },
+    { id: 'ST016/2026', name: 'CHA OFFICER', phone: '0711000222', status: 'Active', role: '' },
+    { id: 'ST017/2026', name: 'JUMA ISSA', phone: '0712999981', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST018/2026', name: 'PILI S', phone: '0712888888', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST019/2026', name: 'ANALYST A', phone: '0799000111', status: 'Active', role: '' },
+    { id: 'ST020/2026', name: 'CASE OFFICER', phone: '0712999888', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST021/2026', name: 'JUMA ISSA', phone: '0712999991', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST022/2026', name: 'ASHA M', phone: '0712999992', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST023/2026', name: 'JUMA ISSA', phone: '0712999998', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST024/2026', name: 'JUMA', phone: '0712999111', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST025/2026', name: 'JUMA ISSA', phone: '0712999770', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST026/2026', name: 'JUMA ISSA', phone: '0712999771', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST027/2026', name: 'JUMA ISSA', phone: '0712999772', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST028/2026', name: 'GMO G', phone: '0712999900', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST029/2026', name: 'BIKE BEE', phone: '0712999811', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST030/2026', name: 'JUMA ISSA', phone: '0712999773', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST031/2026', name: 'JUMA ISSA', phone: '0712999780', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST032/2026', name: 'JUMA ISSA', phone: '0712999781', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST033/2026', name: 'JUMA ISSA', phone: '0712999782', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST034/2026', name: 'JUMA ISSA', phone: '0712999783', status: 'Active', role: 'Field Officer - KONGOWE' },
     ],
   };
 }
@@ -183,17 +186,22 @@ test('boot marks a bike officer for the four-list view, and nobody else', async 
   t.teams.push({ team: 'TEMEKE', team_code: 'TEM789', gmo: 'DOUBLE D', manager: null, bike: 'ZUBERI Z' },
     { team: 'KIGAMBONI', team_code: 'KIG321', gmo: null, manager: null, bike: 'DOUBLE D' });   // DOUBLE D is a GMO here and a bike officer there
   const db = fakeDb(t);
-  const STAFF_ID_BY_PHONE = { '0712990001': 'STB01/2026', '0712990002': 'STB02/2026', '0712990003': 'STB03/2026',
-    '0712990004': 'STB04/2026', '0712990005': 'STB05/2026', '0712990006': 'STB06/2026' };
-  db._dump('staff_registry').push(...Object.entries(STAFF_ID_BY_PHONE).map(([phone, id]) => ({ id, name: 'X', phone, status: 'Active' })));
-  const reg = async (dev, name, phone) => { const r = await callApi(db, 'api_callRegister', [dev, name, '', '', phone, 'KON123', STAFF_ID_BY_PHONE[phone]], NOW); assert.equal(r.ok, true, name); };
+  // The registry's own name has to match these teams' bike/gmo/manager columns for the
+  // matching this test is actually about to fire at all -- register() now writes the registry's
+  // name unconditionally, so what is typed below is no longer what call_users ends up holding.
+  const STAFF_ID_BY_PHONE = { '0712990001': ['STB01/2026', 'BAKARI B'], '0712990002': ['STB02/2026', 'GEE G'],
+    '0712990003': ['STB03/2026', 'BOB M'], '0712990004': ['STB04/2026', 'JUMA ISSA'],
+    '0712990005': ['STB05/2026', 'DOUBLE D'], '0712990006': ['STB06/2026', 'RAMA R'] };
+  db._dump('staff_registry').push(...Object.entries(STAFF_ID_BY_PHONE).map(([phone, [id, name]]) =>
+    ({ id, name, phone, status: 'Active' })));
+  const reg = async (dev, name, phone) => { const r = await callApi(db, 'api_callRegister', [dev, name, '', '', phone, 'KON123', STAFF_ID_BY_PHONE[phone][0]], NOW); assert.equal(r.ok, true, name); };
   await reg('b1', 'BAKARI B', '0712990001');     // bike on two teams
   await reg('g1', 'GEE G', '0712990002');        // a GMO
   await reg('m1', 'BOB M', '0712990003');        // a manager
   await reg('o1', 'JUMA ISSA', '0712990004');    // a plain officer
   await reg('x1', 'DOUBLE D', '0712990005');     // GMO on one team, bike on another
   await reg('r1', 'RAMA R', '0712990006');       // on no column, but registered as a bike officer
-  db._dump('call_users').find(u => u.name === 'RAMA R').role = 'Bike Officer';
+  db._dump('call_users').find(u => u.device_id === 'r1').role = 'Bike Officer';
   const boot = async dev => callApi(db, 'api_callBoot', [dev], NOW);
   assert.equal((await boot('b1')).bikeView, true, 'named in the Bike column, whatever the case it was typed in');
   assert.equal((await boot('g1')).bikeView, false, 'a GMO keeps the whole app');
@@ -329,6 +337,28 @@ test('the team code decides the team -- a typed team name cannot override it', a
   // Codes are matched loosely on case and punctuation -- they get read aloud over a phone.
   await callApi(db, 'api_callRegister', ['dy', 'CASE TEST', '', '', '0700000124', ' kon-123 ', 'ST005/2026'], NOW);
   assert.equal(db._dump('call_users').find(u => u.name === 'CASE TEST').team, 'KONGOWE');
+});
+
+/* "i no longer expect to see fake names at ripoti of staff who login by id" -- the owner.
+   The production form never types a name on this path (call.html sends '' for it), so every
+   other test in this file that types one for a device is only naming the fixture's own
+   staff_registry row for its own readability -- it does not, by itself, prove the typed name
+   is ignored, since those fixture rows were deliberately given the same name back (handbook
+   Part N). This is the one test that types something the registry DISAGREES with, and checks
+   the disagreement is settled the registry's way, every time: a first registration, a
+   re-registration of the same phone, and a re-registration under a different device (the
+   phone stays the identity; staff_id is unique by phone, so upserting by user_id covers both). */
+test('a typed name never survives registration on the staff-ID path -- the registry\'s always wins', async () => {
+  const db = fakeDb(makeTables());        // ST001/2026's registry name is JUMA ISSA
+  await callApi(db, 'api_callRegister', ['dfk', 'TOTALLY FAKE NAME', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
+  assert.equal(db._dump('call_users').find(u => u.device_id === 'dfk').name, 'JUMA ISSA',
+    'the registry\'s own spelling, never what was typed');
+  // Re-registering the same phone (a new handset, or the weekly forced sign-in) heals a name
+  // that was stuck from before this rule existed -- no backfill script needed.
+  await callApi(db, 'api_callRegister', ['dfk2', 'STILL FAKE', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW + 1000);
+  const row = db._dump('call_users').find(u => u.phone === pnorm('0712999999'));
+  assert.equal(row.name, 'JUMA ISSA');
+  assert.equal(row.device_id, 'dfk2', 'the newer handset is now the one signed in');
 });
 
 test('leader registration pulls name and scope from the access code', async () => {
@@ -1394,7 +1424,7 @@ test('team codes must be unique and long enough to not be guessed', async () => 
   const g = await portalApi(db, ADMIN_U, 'saveTeam', { team: 'MBAGALA', generateCode: true }, NOW);
   assert.ok(g.teamCode && g.teamCode.length >= 6);
   assert.equal((await callApi(db, 'api_callRegister', ['dm', 'MB OFFICER', '', '', '0799000111', g.teamCode, 'ST019/2026'], NOW)).ok, true);
-  assert.equal(db._dump('call_users').find(u => u.name === 'MB OFFICER').team, 'MBAGALA');
+  assert.equal(db._dump('call_users').find(u => u.device_id === 'dm').team, 'MBAGALA');
 });
 
 test('KESHO is derived from the date, never a second upload of the same file', async () => {
