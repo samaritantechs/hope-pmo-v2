@@ -316,7 +316,9 @@ test('one definition: every rollup is given the minimum, the outcome is decided 
   const uses = CORE.match(/callRollupRows\([^\n]*/g) || [];
   assert.equal(uses.length, 4, 'the definition and its three callers: ' + uses.length);
   assert.match(CORE, /export function callRollupRows\(logs, keyOf = r => r\.user_id, min = CALL_MIN_SECS_DEFAULT\) \{/);
-  assert.match(CORE, /today: callTotals\(callRollupRows\(logs, \(\) => cu\.user_id, callMinSecsOf\(setting\('CALL_MIN_SECS'\)\)\)\),/, 'the phone\'s own day');
+  // since 12 Dec 2026 (Part 213) `roll` is named once and reused for the phone's own day AND an officer's own stars (callPortfolioFigures), never computed twice
+  assert.match(CORE, /const roll = callRollupRows\(logs, \(\) => cu\.user_id, callMinSecsOf\(setting\('CALL_MIN_SECS'\)\)\);/, 'the phone\'s own day, named once');
+  assert.match(CORE, /today: callTotals\(roll\),/, 'and reused here');
   assert.match(CORE, /for \(const r of callRollupRows\(inRange, nameOf, min\)\) \{/, 'the boards\' rows');
   assert.match(CORE, /legacyRollup_\(rollup \|\| callRollupRows\(logs, undefined, rowMin\)\);/, 'the report\'s row road');
   assert.equal((CORE.match(/outcomeOf\(/g) || []).length, 1, 'the outcome is decided where the rollup is built, and nowhere else');

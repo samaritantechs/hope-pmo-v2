@@ -28,6 +28,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
 /* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, a red + in a circle since Part 184 and its addendum 1; the flag is still x18): one cached set of the REFs in Extra followup, asked of one database function once for the whole process -- see extra-marks.js. Started and awaited
    exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
+import { starsFromPctOfTarget, leaderStarsPct, TARGET_CALLS_DAILY_DEFAULT } from './stars.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
     endpoints, same shapes, so call.html works against either system. Differences are all
@@ -296,7 +297,8 @@ function callBuild_() {
 async function boot(db, [dev], nowMs, ctx) {
   // CALL_MIN_SECS rides the same one `in` query (23 Nov 2026): the officer's own day says how many numbers were reached, by the one rule.
   // LINK_KEY rides it too (30 Nov 2026): the roles that do not come in through the web link (link-gate.js). One more key, no more reads.
-  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY];
+  // TARGET_CALLS_DAILY rides it too (handbook Part 213): an officer's own 5-star widget is their portfolio calls today against this target.
+  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY, 'TARGET_CALLS_DAILY'];
   let cu = null, accountOff = false;
   const [teamRows, setting] = await Promise.all([
     fetchAll(() => db.from('teams').select('team, gmo, manager, bike')),
@@ -326,6 +328,8 @@ async function boot(db, [dev], nowMs, ctx) {
   const logs = await fetchAll(() => db.from('call_logs').select('phone, duration, portfolio, outcome').eq('user_id', cu.user_id).eq('call_date', today));
   const syncSec = parseInt(setting('CALL_SYNC_SECONDS'), 10);
   const logoutSetting = K(setting('CALL_LOGOUT_ENABLED'));
+  const roll = callRollupRows(logs, () => cu.user_id, callMinSecsOf(setting('CALL_MIN_SECS')));
+  const callsTargetDaily = (() => { const n = Number(setting('TARGET_CALLS_DAILY')); return isFinite(n) && n > 0 ? n : TARGET_CALLS_DAILY_DEFAULT; })();
   // The rotation check, off the teams read above rather than a second one of the same table.
   const me = K(cu.name);
   const expdfOwner = !!me && teamRows.some(t => K(t.gmo) === me || K(t.manager) === me || K(t.bike) === me);
@@ -351,6 +355,9 @@ async function boot(db, [dev], nowMs, ctx) {
   // live scope comes off the same read, in the same breath (leaderTeamsLive_).
   const [systemAdmin, lt] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs)]);
   const lost = isLostRole(cu.role);
+  // ONE more small, budgeted read (performance_records), leaders only, off the live team scope
+  // just resolved above: the same figure the portal sidebar shows that leader (handbook Part 213).
+  const leaderStarsLive = (!lost && cu.is_leader) ? starsFromPctOfTarget(await leaderStarsPct(db, (!lt || !lt.length) ? null : lt, nowMs)) : null;
   /* THE LINK RULE, AT HOPE CALLS' OWN LOGIN (link-gate.js, handbook Part 182).
 
        "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
@@ -452,7 +459,16 @@ async function boot(db, [dev], nowMs, ctx) {
     callBuild: callBuild_(),
     syncEverySec: (!syncSec || isNaN(syncSec)) ? 300 : Math.max(60, Math.min(3600, syncSec)),
     logoutEnabled: logoutSetting !== 'NO' && logoutSetting !== 'FALSE' && logoutSetting !== '0',
-    today: callTotals(callRollupRows(logs, () => cu.user_id, callMinSecsOf(setting('CALL_MIN_SECS')))),
+    today: callTotals(roll),
+    /* THE 5-STAR WIDGET, centre of the HOPE Calls header (handbook Part 213): "the 5 star
+       rating already have their setting that needs no pilot" -- the owner, 12 Dec 2026. A
+       leader's stars are the SAME weekly average their portal sidebar shows (one more small,
+       budgeted read of performance_records, leaders only: leaderStarsLive, above, off the
+       SAME live team scope -- lt -- this boot already worked out, no second computation of
+       which teams are theirs). An ordinary officer's are today's portfolio calls (pfCalls,
+       from the SAME roll `today` is built from -- NO new read) against TARGET_CALLS_DAILY,
+       which rode the one settings query above. A lost phone gets neither. */
+    stars: lost ? null : (cu.is_leader ? leaderStarsLive : starsFromPctOfTarget((callPortfolioFigures(roll).pfCalls / callsTargetDaily) * 100)),
   };
 }
 

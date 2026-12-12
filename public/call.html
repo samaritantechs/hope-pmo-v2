@@ -72,6 +72,7 @@ header.top a{flex:0 0 auto;line-height:0}
 header.top .who{flex:1;min-width:0}
 header.top .who b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header.top .who span{display:block;font-size:11px;color:var(--b300)}
+.callStars{flex:0 0 auto;font-size:13px;letter-spacing:1px}
 .pill{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);cursor:pointer;
   border-radius:50%;width:30px;height:30px;flex:0 0 auto}
 .pill .dot{width:9px;height:9px;border-radius:50%;background:var(--soft)}
@@ -367,6 +368,12 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
         <svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" y="33" text-anchor="middle" font-size="21" font-weight="800" letter-spacing="-1.4" fill="#3B30E6">HOPE</text><path d="M18 38 A 14 14 0 0 0 46 38" fill="none" stroke="#3B30E6" stroke-width="5" stroke-linecap="round"/></svg>
       </span><img class="logo hide" id="appLogo" alt="Menu"></a>
       <div class="who"><b id="appName">&#x2014;</b><span id="appTeam">&#x2014;</span></div>
+      <!-- THE 5-STAR WIDGET (handbook Part 213): "the 5 star rating already have their setting
+           that needs no pilot" ... "on center of header in calls interface" -- the owner,
+           12 Dec 2026. Between the officer's identity and the action icons -- the one thing on
+           this row that is neither. Hidden outright (never five grey stars) until boot() hands
+           a real figure: a lost phone and a null read both draw nothing here. -->
+      <span class="callStars hide" id="callStars"></span>
       <span class="pill" id="syncPill" title="Sync status &#x2014; gusa kusawazisha / tap to sync"><span class="dot"></span></span>
       <!-- The bell. An officer had no way to learn that a complaint had been raised against a
            customer on their round, or that a colleague had left a note, except by being
@@ -492,6 +499,21 @@ function $(s,r){ return (r||document).querySelector(s); }
 function $all(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function money(n){ n = Number(n)||0; return n.toLocaleString('en-US', {maximumFractionDigits:0}); }
+/* THE 5-STAR WIDGET, centre of the header (handbook Part 213): "the 5 star rating already have
+   their setting that needs no pilot ... on center of header in calls interface" -- the owner,
+   12 Dec 2026. Five star glyphs, filled up to n and dimmed past it; hidden outright, never
+   drawn empty, for null or undefined (a lost phone, an admin-shaped sign-in, or a warm cache
+   written before this existed -- d.stars is simply not there on any of those, and `== null`
+   catches both null and undefined the same way starsFromPctOfTarget does on the server). */
+function callStarsPaint_(n){
+  var el = $('#callStars');
+  if (!el) return;
+  if (n == null) { el.classList.add('hide'); el.innerHTML = ''; return; }
+  var html = '', i;
+  for (i = 1; i <= 5; i++) html += '<span style="color:' + (i <= n ? '#FBBF24' : 'var(--b300)') + '">&#9733;</span>';
+  el.innerHTML = html;
+  el.classList.remove('hide');
+}
 /* Stored UTC, shown EAT (+3h) -- the bell's timestamps come raw from the server. */
 function eatDt_(v){
   var t = Date.parse(v);
@@ -1005,7 +1027,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-12-a';
+var CALL_BUILD = '2026-12-12-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1537,6 +1559,7 @@ function enterApp(d){
   $('#scrApp').style.display = 'flex';
   $('#appName').textContent = d.name || '\u2014';
   $('#appTeam').textContent = d.leader ? ((d.role||'Leader') + ' \u00B7 ' + (d.leaderTeams==='ALL' || !d.leaderTeams ? 'All teams' : d.leaderTeams.split(',').length + ' teams')) : d.team;
+  callStarsPaint_(d.stars);
   // A leader demoted overnight must LOSE the tab, not merely fail to gain it -- so these are
   // set both ways round rather than only ever revealed.
   $('#tabReports').classList.toggle('hide', !d.leader);
