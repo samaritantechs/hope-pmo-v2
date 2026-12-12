@@ -854,6 +854,30 @@ function toast(m, bad){ var t=$('#toast'); t.textContent=m; t.className='toast'+
   t.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(function(){t.style.display='none';},3200); }
 function today(){ var d=new Date(Date.now()+3*3600*1000); return d.toISOString().slice(0,10); }   // EAT
 function addDays(key,n){ var d=new Date(key+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
+/* THE WEEKLY FORCED SIGN-OUT -- "always autologout all devices on fridays so that people memorize
+   their codes and autoupdate the numbers they fill next ... run a function to loagout all users
+   now: but in the future its every turn around of fridays so that people could always relogin" --
+   the owner. lastFridayKey_ mirrors api/_lib/time.js's lastFridayKey (there is no import across a
+   <script> tag; test/pages.test.mjs pins the two equal): the key changes once a week, exactly at
+   Friday 00:00 EAT. start() stores it the moment a sign-in (typed or restored) succeeds; the boot
+   below and buildWatch_ compare it on every later check. No browser has ever stored this key
+   before today, so the very first check anywhere logs that device out -- which is what "logout all
+   users now" asks for -- and the same check keeps firing every Friday after that, with no cron, no
+   settings row, and nothing read or written on the server for it at all. */
+function lastFridayKey_(){
+  var iso = new Date(Date.now()+3*3600*1000).getUTCDay() || 7;        // Mon=1..Sun=7, today()'s own EAT shift
+  return addDays(today(), -(iso>=5 ? iso-5 : iso+2));
+}
+function weekStillOk_(){ return load('hopeCodeWeek') === lastFridayKey_(); }
+function weekLoggedOut_(){
+  helperForget_();
+  store('hopeCode', null); store('hopeCodeWeek', null);
+  pushOfficerCode_('');
+  document.body.innerHTML = '<div class="msg" style="padding:40px;text-align:center;line-height:1.8">'
+    + 'Wiki mpya imeanza &mdash; umetolewa nje ili uingie tena.<br>'
+    + 'A new week has begun &mdash; you have been signed out so you can sign in again.<br><br>'
+    + '<a class="btn" href="/">Ingia upya / Sign in</a></div>';
+}
 /* Today as the server counts it -- on the Dar es Salaam clock, never the browser's timezone. */
 function todayKeyClient(){ return new Date(Date.now() + 3*3600*1000).toISOString().slice(0,10); }
 /* 'yyyy-mm' plus n months. */
@@ -908,7 +932,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-11-a';
+var BUILD = '2026-12-12-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2050,6 +2074,11 @@ function pageBusy_(){
 }
 function buildWatch_(){
   if (!S.code || !S.me) return;
+  /* THE WEEKLY SIGN-OUT, FOR A TAB THAT HAS BEEN OPEN SINCE BEFORE FRIDAY (see lastFridayKey_
+     above): checked on this same 15-minute tick, before the network, no fetch needed to decide
+     it. A reload is skipped on purpose -- the full-page message in weekLoggedOut_ is the point:
+     silently reloading to a blank box would read like the dashboard crashed. */
+  if (!weekStillOk_()) { weekLoggedOut_(); return; }
   fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_()).then(readJson_).then(function(x){
     var me = x && x.body;
     if (!me || !me.build || me.build === BUILD) return;
@@ -2082,6 +2111,7 @@ function viewResumeTake_(){
 function start(me){
   if (!freshEnough_(me)) return;
   S.me = me;
+  store('hopeCodeWeek', lastFridayKey_());   // reaching here IS a fresh sign-in (typed or a restore the week check already let through)
   /* THE FOLLOW-UP STATUS LIST COMES FROM THE DATABASE, not from this file. It is editable in
      Settings, and the office and the field must offer the same words -- two hard-coded copies
      drifting apart would have officers and supervisors logging different vocabularies for the
@@ -4169,6 +4199,10 @@ VIEWS.dashboard = function(){
          (lgWeekKept_, Part 131). The markers keep HEAD in step with every press (lgWeekPaint_). */
       + '<!--lgw-->' + lgWeekCard_((typeof lgWeekKept_ === 'function' && lgWeekKept_()) || d.legal) + '<!--/lgw-->'
       + '</div>'
+      /* "always have a field for leaders to fill phone number even at dashboard link too" --
+         right under the headline cards, so whoever can use it sees it without hunting for it;
+         empty string (drawn nothing) for everybody d.myPhoneRole says has no field here. */
+      + myPhoneCard_(d)
       /* THE PERFORMANCE STRIP -- "show average of sales%, col% and recovery% performance
          where in each one and the average have the rising constant or dropping arrow symbol
          to know progress". This week's three percentages and their average, each carrying
@@ -6365,6 +6399,28 @@ function lgWeekCard_(lg){
     /* AND THE THIRD, the grand recovery per lawyer (Part 149), the last card of the row. The dashboard's flavour stays one card. */
     + (!dash && lg.grand ? lgGrandCard_(lg) : '');
 }
+/* "always have a field for leaders to fill phone number even at dashboard link too" -- the owner.
+   myPhoneRole (dashboardFull) is the one Teams & Staff column the signed-in person's OWN role maps
+   to, told fresh by the server on every load (leaderColumnOf_, the same rule leadersSync already
+   trusts) -- never a second guess of which role word means what, worked out again here. Drawn
+   only then; writes through leaderPhoneSet (never saveTeam: this corrects only the number beside
+   a name that already names the signed-in person, nothing else on Teams & Staff). The input and
+   its Save button are wired in wireForms(), not here -- Part 133's own warning, right above it:
+   a view function's own promise resolves before drawView_() has painted HEAD into the page. */
+function myPhoneCard_(d){
+  if (!d || !d.myPhoneRole) return '';
+  var role = esc(d.myPhoneRole);
+  return '<div class="kpi" style="grid-column:1/-1">'
+    + '<div class="l">Namba yangu ya simu / My phone number</div>'
+    + '<div class="s">Rekebisha namba inayoonekana kwa timu unazosimamia kama ' + role
+      + ' &mdash; haibadilishi jina lako kwenye Teams &amp; Staff.'
+      + ' / Correct the number shown for the team(s) you lead as ' + role
+      + ' &mdash; it does not change your name on Teams &amp; Staff.</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'
+      + '<input id="myPhoneInput" type="tel" placeholder="07xx xxx xxx" style="flex:1;min-width:160px">'
+      + '<button type="button" id="myPhoneSave" class="btn">Hifadhi / Save</button>'
+    + '</div></div>';
+}
 /* THE GRAND RECOVERY CARD -- "Then add a total recovery card at the end that shows each leagl's grand recovery (Notice+Calls by amount
    and %)" (the owner, 24 Nov 2026; Part 149). One line a lawyer: what their customers under notices paid in the week (the dashboard
    board's own row), what the customers they SPOKE TO who had no notice yet recovered (the phone card's lines), and the two together,
@@ -7788,6 +7844,23 @@ function wireForms(){
   });
   var nrole = document.getElementById('newRole');
   if (nrole) nrole.onclick = function(){ roleForm(null); };
+  /* "always have a field for leaders to fill phone number even at dashboard link too" (see
+     myPhoneCard_ above, and leaderPhoneSet in portal-core.js). */
+  var mps = document.getElementById('myPhoneSave');
+  if (mps) mps.onclick = function(){
+    var inp = document.getElementById('myPhoneInput'), val = (inp && inp.value || '').trim();
+    if (!val) { toast('Weka namba ya simu. / Type a phone number.', true); return; }
+    mps.disabled = true;
+    srv('leaderPhoneSet', { phone: val })
+      .then(function(r){
+        mps.disabled = false;
+        if (inp) inp.defaultValue = inp.value;        // pageBusy_() reads this against .value: a saved field is not "unsaved"
+        toast(r.teams && r.teams.length
+          ? 'Imehifadhiwa kwa timu: ' + r.teams.join(', ') + ' / Saved for team(s): ' + r.teams.join(', ')
+          : (r.note || 'Hakuna timu bado. / No team yet.'), !(r.teams && r.teams.length));
+      })
+      .catch(function(e){ mps.disabled = false; toast(String(e.message||e), true); });
+  };
   /* "+ New team" on Teams & Staff was drawn for every admin and wired to nothing: the drawer
      already knew how to make a new team (a blank row is isNew) but no click ever opened it
      that way, so a team could only be created by uploading the leaders sheet. */
@@ -8217,6 +8290,15 @@ function wireForms(){
   applyLang(load('hopeLang') || 'sw');
   var saved = load('hopeCode');
   if (!saved) return;
+  /* A NEW WEEK HAS BEGUN SINCE THIS CODE WAS LAST TYPED IN: do not even ask the server to
+     restore it -- clear it and show the blank box, so the person has to type it again (see
+     lastFridayKey_ above). Checked BEFORE the network call, not after: a stored code that fails
+     this is not "signed in" at all, whatever /api/me might still say about it. */
+  if (!weekStillOk_()) {
+    store('hopeCode', null); store('hopeCodeWeek', null); pushOfficerCode_('');
+    $('#inErr').textContent = 'Wiki mpya imeanza: tafadhali ingia tena. / A new week has begun: please sign in again.';
+    return;
+  }
   S.code = saved;
   // A stored code is a signed-in device: the sign-in box is not painted while the server is asked (see #signin.booting).
   $('#signin').classList.add('booting');

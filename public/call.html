@@ -325,7 +325,7 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
       <svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" y="33" text-anchor="middle" font-size="21" font-weight="800" letter-spacing="-1.4" fill="#3B30E6">HOPE</text><path d="M18 38 A 14 14 0 0 0 46 38" fill="none" stroke="#3B30E6" stroke-width="5" stroke-linecap="round"/></svg>
     </span><img class="reg-logo hide" id="regLogo" alt="">
     <div class="reg-title" id="regTitle">Karibu HOPE Calls</div>
-    <div class="reg-sub">Jaza jina lako na timu ili uanze kupokea orodha za simu. / Enter your name and team to start receiving your call lists.</div>
+    <div class="reg-sub">Weka namba yako ya simu na ID ili uanze kupokea orodha za simu. / Enter your phone number and staff ID to start receiving your call lists.</div>
     <div id="regErr"></div>
     <div class="fld">
       <label>Mimi ni / I am</label>
@@ -337,7 +337,11 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
     <div class="fld"><label>Namba ya simu / Phone number</label><input id="regPhone" placeholder="0712345678" type="tel">
       <div class="note">Ndiyo unayoingia nayo &#x2014; lazima iwe ile PMO aliyosajili. / This is your login: it must be the number your PMO officer registered.</div>
     </div>
-    <div class="fld" id="regNameWrap"><label>Jina lako / Your name</label><input id="regName" placeholder="e.g. Juma Issa"></div>
+    <div class="fld hide" id="regNameWrap"><label>Jina lako / Your name</label><input id="regName" placeholder="e.g. Juma Issa"></div>
+    <div class="fld" id="regStaffIdWrap"><label>Namba ya utambulisho / Staff ID</label>
+      <input id="regStaffId" placeholder="e.g. JJO/511/2026" autocomplete="off" data-upper>
+      <div class="note">Imetolewa na HR &#x2014; jina lako litajaa lenyewe. / Given by HR; your name fills in by itself.</div>
+    </div>
     <div class="fld" id="regPassWrap"><label>Msimbo wa timu / Team code</label>
       <input id="regPass" placeholder="XXXXXX" autocomplete="off" data-secret data-upper>
       <div class="note">Umepewa na afisa wa PMO. Msimbo ndio unaonyesha timu yako &#x2014; hakuna haja ya kuichagua. / Issued by your PMO officer. The code identifies your team, so there is nothing to pick.</div>
@@ -731,6 +735,26 @@ function deviceId(){
   if (!id) { id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2,10); try { localStorage.setItem('hcDev', id); } catch(e){} }
   return id;
 }
+/* THE WEEKLY FORCED SIGN-OUT -- "always autologout all devices on fridays so that people
+   memorize their codes and autoupdate the numbers they fill next ... run a function to loagout
+   all users now: but in the future its every turn around of fridays so that people could
+   always relogin" -- the owner. lastFridayKey_ mirrors api/_lib/time.js's lastFridayKey (there
+   is no import across a <script> tag; test/pages.test.mjs pins the two equal, the portal's own
+   copy of it included): the key changes once a week, exactly at Friday 00:00 EAT. enterApp()
+   stores it the moment a handset successfully enters, on EITHER path (the warm cache or the
+   server's own answer); boot() compares it before trusting either, and the open-tab sync loop
+   compares it again on its own tick. No handset has ever stored this key before today, so the
+   very first check anywhere forces registration again -- which, for a field officer, means the
+   phone+staff-ID gate (register()) runs again too, catching a stale number the SMS file would
+   otherwise have kept sending to -- and the same check fires every Friday after that, with
+   nothing read or written on the server for it at all. */
+function lastFridayKey_(){
+  var iso = new Date(Date.now()+3*3600*1000).getUTCDay() || 7;        // Mon=1..Sun=7, EAT
+  var d = new Date(Date.now()+3*3600*1000);
+  d.setUTCDate(d.getUTCDate() - (iso>=5 ? iso-5 : iso+2));
+  return d.toISOString().slice(0,10);
+}
+function weekStillOk_(){ var had = null; try { had = localStorage.getItem('hcWeek'); } catch(e){} return had === lastFridayKey_(); }
 
 /* ================= state ================= */
 var DEV = deviceId();
@@ -874,10 +898,14 @@ var syncVisListenerAdded = false;
 function startSyncLoop(){
   doSync();
   if (S.syncTimer) clearInterval(S.syncTimer);
-  S.syncTimer = setInterval(function(){ if (!document.hidden) doSync(); }, Math.max(60, S.syncEverySec||300) * 1000);
+  /* THE WEEKLY SIGN-OUT, for a handset left open across the Friday boundary (lastFridayKey_
+     above): checked on this same tick and on the return-to-foreground check right below, before
+     ever trying doSync() -- a handset that stays open all week is caught within one sync
+     interval of the boundary, same as a reload would catch it at once. */
+  S.syncTimer = setInterval(function(){ if (!document.hidden) { if (!weekStillOk_()) { doLogout(); return; } doSync(); } }, Math.max(60, S.syncEverySec||300) * 1000);
   if (!syncVisListenerAdded) {
     syncVisListenerAdded = true;
-    document.addEventListener('visibilitychange', function(){ if (!document.hidden && S.boot) doSync(); });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && S.boot) { if (!weekStillOk_()) { doLogout(); return; } doSync(); } });
   }
   $('#syncPill').onclick = doSync;
 }
@@ -977,7 +1005,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-03-b';
+var CALL_BUILD = '2026-12-12-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1101,6 +1129,12 @@ function setLogo_(url, instant){
 }
 
 function boot(){
+  /* A NEW WEEK HAS BEGUN SINCE THIS HANDSET LAST SIGNED IN: straight to the registration screen,
+     before even the warm cache is read -- doLogout() is the existing, full "sign out of HOPE
+     Calls and the portal" function (it already sets hcLoggedOut, which the storage-event
+     listener already carries to any other open tab of the same browser). See lastFridayKey_
+     above. */
+  if (!weekStillOk_()) { doLogout(); return; }
   loadCacheFromDevice_();
   var loggedOut = false;
   try { loggedOut = localStorage.getItem('hcLoggedOut') === '1'; } catch(e){}
@@ -1152,7 +1186,7 @@ function boot(){
     // the same code twice in a row is exactly the sort of step that loses people.
     try {
       var carried = localStorage.getItem('hcTeamCode');
-      if (carried){ $('#regPass').value = carried; localStorage.removeItem('hcTeamCode'); $('#regName').focus(); }
+      if (carried){ $('#regPass').value = carried; localStorage.removeItem('hcTeamCode'); $('#regStaffId').focus(); }
     } catch(e2){}
   }).catch(function(e){
     // A connection failure is NOT "you are not registered". Sending the officer to the
@@ -1193,10 +1227,11 @@ function doLogout(){
   $('#confirmModal').style.display = 'none';
   $('#bgPrompt').style.display = 'none';
   var q = $('#listQ'); if (q) q.value = '';
-  $('#regPhone').value = ''; $('#regCode').value = ''; $('#regPass').value = ''; $('#regName').value = '';
+  $('#regPhone').value = ''; $('#regCode').value = ''; $('#regPass').value = ''; $('#regStaffId').value = ''; $('#regName').value = '';
   regRole = 'officer';
   $all('.regToggleBtn').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-role')==='officer'); });
-  $('#regNameWrap').classList.remove('hide');
+  $('#regNameWrap').classList.add('hide');
+  $('#regStaffIdWrap').classList.remove('hide');
   $('#regPassWrap').classList.remove('hide');
   $('#regCodeWrap').classList.add('hide');
   $('#regErr').innerHTML = '';
@@ -1227,24 +1262,28 @@ $all('.regToggleBtn').forEach(function(b){
     $all('.regToggleBtn').forEach(function(x){ x.classList.toggle('on', x===b); });
     // Leaders never type their own name or pick a team -- both come from their access code,
     // same as the portal itself (Leaders sheet / access code owns that identity, not a form field).
-    $('#regNameWrap').classList.toggle('hide', regRole==='leader');
+    // Officers no longer type a name either -- it is read off HR's staff registry, resolved
+    // from the staff ID below, the same way a leader's name is read off their access code.
+    $('#regNameWrap').classList.add('hide');
+    $('#regStaffIdWrap').classList.toggle('hide', regRole==='leader');
     $('#regPassWrap').classList.toggle('hide', regRole==='leader');
     $('#regCodeWrap').classList.toggle('hide', regRole==='officer');
   };
 });
 $('#regBtn').onclick = function(){
-  // Name and team are no longer typed by the officer -- they come from the account the PMO
-  // created. Typing them was how anyone with the APK gave themselves a team's portfolio.
+  // Name and team are no longer typed by the officer -- name comes from HR's staff registry
+  // (resolved from the staff ID + phone below), team from the code. Typing either was how
+  // anyone with the APK gave themselves a team's whole portfolio.
   var phone = $('#regPhone').value.trim();
-  var name = regRole === 'officer' ? $('#regName').value.trim() : '';
+  var staffId = regRole === 'officer' ? $('#regStaffId').value.trim() : '';
   var pass = regRole === 'officer' ? $('#regPass').value.trim() : '';
   var code = regRole === 'leader' ? $('#regCode').value.trim() : '';
   if (!phone){ $('#regErr').innerHTML = '<div class="err">Andika namba yako ya simu.</div>'; return; }
-  if (regRole === 'officer' && !name){ $('#regErr').innerHTML = '<div class="err">Andika jina lako.</div>'; return; }
+  if (regRole === 'officer' && !staffId){ $('#regErr').innerHTML = '<div class="err">Weka namba yako ya utambulisho (Staff ID).</div>'; return; }
   if (regRole === 'officer' && !pass){ $('#regErr').innerHTML = '<div class="err">Weka msimbo wa timu yako.</div>'; return; }
   if (regRole === 'leader' && !code){ $('#regErr').innerHTML = '<div class="err">Weka msimbo wako wa uongozi.</div>'; return; }
   $('#regBtn').disabled = true; $('#regBtn').textContent = 'Inajiunga\u2026';
-  srv('api_callRegister', DEV, name, '', code, phone, pass).then(function(){
+  srv('api_callRegister', DEV, '', '', code, phone, pass, staffId).then(function(){
     return srv('api_callBoot', DEV);
   }).then(function(d){
     if (d.ok) {
@@ -1491,6 +1530,7 @@ function claudianWho_(d){
 }
 function enterApp(d){
   claudianWho_(d);
+  try { localStorage.setItem('hcWeek', lastFridayKey_()); } catch(e){}    // entering IS a fresh registration this week check already let through
   S.boot = d; S.syncEverySec = d.syncEverySec || 300;
   S.locOn = d.locReport !== false;                          // Settings > CALL_LOCATION = OFF stops every handset
   $('#scrBoot').classList.add('hide'); $('#scrRegister').classList.add('hide');

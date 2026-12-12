@@ -279,6 +279,7 @@ function book() {
     teams: [{ team: 'KONGOWE', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123' },
       { team: 'MBAGALA', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'MBA456' }],
     access_codes: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
+    staff_registry: [{ id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' }],
     repayment_snapshots: [], loans: [], call_users: [], call_logs: [], received_payments: [], customer_locations: [],
     defaulter_snapshots: [snap('603', 'MDAIWA WA MBALI', 'KONGOWE', 48000), snap('555', 'MDAIWA WA KARIBU', 'KONGOWE', 900), snap('777', 'MDAIWA WA MBAGALA', 'MBAGALA', 5000)],
     complaints: [
@@ -297,7 +298,7 @@ test('SERVER, the call door: the REF each notification carries finds its custome
   const db = fakeDb(book());
   const warn = console.warn; console.warn = () => {};
   try {
-    await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+    await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
     const bell = await callApi(db, 'api_callNotifications', ['dF'], NOW);
     assert.equal(bell.ok !== false, true, JSON.stringify(bell).slice(0, 200));
     const items = bell.items || [];

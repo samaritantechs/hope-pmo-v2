@@ -54,3 +54,24 @@ export function addDaysKey(key, n) {
 /** Monday of the current EAT week -- the anchor for every 'week' aggregate (weekend
     dashboard, week-bounded sales, the Sat/Sun recovery denominator). */
 export function weekMondayKey(nowMs) { return addDaysKey(todayKey(nowMs), 1 - isoWeekday(nowMs)); }
+
+/** The most recent Friday (EAT), at or before now, as a yyyy-mm-dd key.
+
+      "always autologout all devices on fridays so that people memorize their codes and
+       autoupdate the numbers they fill next ... every turn around of fridays" -- the owner
+
+    This is the one clock both the portal (public/app.html) and HOPE Calls (public/call.html)
+    compare a stored "which week did I last sign in under" key against: the key changes once a
+    week, at Friday 00:00 EAT, and a device whose own stored key is older is signed out at its
+    next check and has to go through the sign-in box again -- no settings row, no cron, no
+    database write anywhere. Shipping this for the first time logs everybody out at once (no
+    browser has ever stored this key before), which is also what "run a function to logout all
+    users now" asks for; after that it repeats by itself, every Friday, for as long as this
+    runs. Each page keeps its OWN mirror of this formula in plain client JS (there is no import
+    across a <script> tag), held equal to this by a test -- see test/time.test.mjs and the
+    client-side pins in test/pages.test.mjs. */
+export function lastFridayKey(nowMs) {
+  const iso = isoWeekday(nowMs);                         // Mon=1 .. Sun=7
+  const back = iso >= 5 ? iso - 5 : iso + 2;              // days since the most recent Friday
+  return addDaysKey(todayKey(nowMs), -back);
+}

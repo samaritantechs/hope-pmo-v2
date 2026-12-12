@@ -36,6 +36,7 @@ function book(weekday, { todayCurrent = false, confirmed = true } = {}) {
   return { nowMs: Date.parse(today + 'T09:00:00Z'), tables: { teams: [{ team: 'KONGOWE', zone: 'DAR CENTER', team_code: 'KON123' }], defaulter_snapshots: rows,
     repayment_snapshots: [], loans: [], received_payments: [], pmo_adjustments: [], access_codes: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
     followup_status: [], followup_comments: [], call_users: [], call_logs: [], roles: [], audit_log: [], demand_notices: [], adjustments: [], writeoff_files: [],
+    staff_registry: [{ id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' }],
     writeoff_cases: confirmed ? [{ ref: 'W1', team: 'KONGOWE', reasons: [1], confirmed_at: '2026-07-20T08:00:00Z' }] : [] } };
 }
 const RPCS = { ...SNAPSHOT_TOTALS_RPC, ...WRITEOFF_CELLS_RPC, ...UPLOAD_STATUS_RPC, ...EXPDF_RECOVERY_RPC };
@@ -59,7 +60,7 @@ test('WED DAYTIME: the PHONE\'s T.DEF through the real call dispatch reads what 
   _clearSummaryCache();
   const { nowMs, tables } = book('WED');
   const db = fakeDb(tables, { rpc: RPCS });
-  await callApi(db, 'api_callRegister', ['dev-1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], nowMs);
+  await callApi(db, 'api_callRegister', ['dev-1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], nowMs);
   const s = await withClock(nowMs, () => callApi(db, 'api_callDailySummary', ['dev-1'], nowMs));
   assert.equal(s.totalDef.isToday, false);
   assert.equal(s.totalDef.num, 100, 'T.DEF on the phone, working hours: ' + JSON.stringify(s.totalDef));

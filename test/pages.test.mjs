@@ -1832,14 +1832,22 @@ test('the presentation fits every slide to the screen after every draw and on re
    "the legal phone number should be the one used at current login": the three Legal calls
    carry the HOPE Calls device id found beside the page (the app's bridge, or the call app's
    hcDev in the same browser), and nothing else does. "Some demands still put the maelezo
-   table on second page": the print frame fits the letter right before the dialog opens. */
+   table on second page": the print frame fits the letter right before the dialog opens.
+
+   SINCE handbook Part N, the Advance request screen (public/mod/advance.js) sends it too, on
+   its two own calls -- but never as authority there either: the server (advDeviceIdentity_)
+   looks the device up and verifies it fresh (call_users -> staff_registry, Active) before
+   trusting anything about who it names; the device id is a lookup key, exactly as it always
+   was for the Legal calls, the owner's own words at the top of this test. */
 test('the Legal calls send the handset id, and the print frame fits the letter before printing', () => {
   const app = appSrc();
   assert.ok(/function hcDevice_\(\)\{[\s\S]*?localStorage\.getItem\('hcDev'\)/.test(app), 'the call app\'s own key, same origin');
   assert.ok(/srv\('demandNotices', \{ device: hcDevice_\(\) \}\)/.test(app));
   assert.ok(/srv\('demandNoticePrint', \{ id: id, device: hcDevice_\(\) \}\)/.test(app));
   assert.ok(/srv\('addDemandNotice', \{[^}]*device: hcDevice_\(\) \}\)/.test(app));
-  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 4, 'its definition and the three Legal calls only -- never as authority anywhere else');
+  assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(app), 'the request screen asks the server to resolve the device, never asserts its own identity');
+  assert.ok(/srv\('advRequest', \{ staffId: c\.id \|\| '', staffName: c\.name, appDate: date, amount: amount, dev: hcDevice_\(\) \}\)/.test(app));
+  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 6, 'its definition, the three Legal calls, and the Advance request screen\'s two -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
   const print = app.slice(app.indexOf('function printHtml'), app.indexOf('/* ILIYONASIA -- the manual'));
   assert.ok(/if \(f\.contentWindow\.hopeFit\) f\.contentWindow\.hopeFit\(\);/.test(print), 'fitted with every image in, right before print()');
   assert.ok(print.indexOf('hopeFit') < print.indexOf('f.contentWindow.print()'), 'and before, not after');
@@ -2323,7 +2331,7 @@ test('the salary-advance navs, screens, F.O row and uploads are wired', () => {
   for (const id of ['advreq', 'advappr', 'advrep', 'advstaff']) assert.ok(new RegExp("\\{ id:'" + id + "',").test(nav), id + ' sits after PMO Deduction');
   assert.ok(/advStaff:1, advRequestPage:1, advQueue:1, advReport:1/.test(app), 'cached like the other reads');
   const view = page('advance');
-  assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName \}\)/.test(view) && /data-arg="' \+ \(byName \? 'staffName' : 'staffId'\) \+ '"/.test(view) && /id="advSubmit"/.test(view) && /srv\('advRequest'/.test(view), 'the ask: pick your name (by ID, or by name for customer service), submit');
+  assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(view) && /data-arg="' \+ \(byName \? 'staffName' : 'staffId'\) \+ '"/.test(view) && /id="advSubmit"/.test(view) && /srv\('advRequest'/.test(view), 'the ask: pick your name (by ID, or by name for customer service), submit -- or, for a field officer the device resolves, no picker at all');
   // Customer service: one shared code, the names off the call-agents roster, picked by name.
   assert.ok(/var byName = !!d\.csAgents;/.test(view) && /not on HR registry/.test(view) && /staffId: c\.id \|\| '', staffName: c\.name/.test(view), 'a roster name with no registry row still asks, by name');
   // The switch from Calls carries the sign-in across: the code typed at registration is kept,
@@ -2433,7 +2441,11 @@ test('advance routing: Roles & access takes the approver role, the code form the
   const sql46 = readFileSync(join(PUBLIC, '..', 'db', 'RUN-ME-046-role-supervisor.sql'), 'utf8');
   assert.ok(sql46.includes('alter table public.roles add column if not exists approver_code text;') && sql46.split('\n').length < 100, 'RUN-ME-046, under 100 lines');
   // The request screen is the viewer's ROLE in their zone: the names, the history, the month's rule with a date alone.
-  assert.ok(!/d\.mine/.test(adv) && /S\.rows = d\.history \|\| \[\];/.test(adv) && /col\('staff_name','Jina \/ Name'\)/.test(adv), 'the history of the role in the zone, with names');
+  assert.ok(/S\.rows = d\.history \|\| \[\];/.test(adv) && /col\('staff_name','Jina \/ Name'\)/.test(adv), 'the history of the role in the zone, with names');
+  // Since handbook Part N: a field officer the device resolves sees their OWN rows instead --
+  // "for roles that login with their ID they can see their requests history too" -- never the
+  // whole zone's, and it does not touch canHistory (a narrower disclosure, not a wider one).
+  assert.ok(/if \(d\.mine\)\{/.test(adv) && /S\.rows = d\.myHistory \|\| \[\];/.test(adv) && /Historia yako ya maombi/.test(adv), 'a device-verified requester sees their own history, not the zone\'s');
   assert.ok(/d\.canHistory === false\)\{ S\.rows = \[\]; S\.cols = \[\];/.test(adv), 'a requester who is not an approver gets the form and no list');
   /* THE REPORT'S LAST COLUMN IS THE APPROVAL DATE -- "at adv report, remove kupitia/via last column replace with approval date". */
   const repView = adv.slice(adv.indexOf('VIEWS.advrep'), adv.indexOf('VIEWS.advstaff'));
@@ -2755,7 +2767,7 @@ test('one sign-out for the system and HOPE Calls: either side signs out both', (
   /* NO FLASH OF THE SIGN-IN BOX ON A SIGNED-IN DEVICE -- "Remove the single second flash image of the login page during switching
      between callapp and systemapp views": with a stored code the box is not painted while /api/me is asked; refused or unanswered, it is. */
   const boot = app.slice(app.indexOf('/* ----------------------------------------------------------- boot */'));
-  assert.ok(/if \(!saved\) return;\s*\n\s*S\.code = saved;[^]*?\$\('#signin'\)\.classList\.add\('booting'\);\s*\n\s*fetch\('\/api\/me\?code='/.test(boot), 'the box is hidden before the server is asked');
+  assert.ok(/if \(!saved\) return;[^]*?S\.code = saved;[^]*?\$\('#signin'\)\.classList\.add\('booting'\);\s*\n\s*fetch\('\/api\/me\?code='/.test(boot), 'the box is hidden before the server is asked');
   assert.ok(/\$\('#code'\)\.value=''; \$\('#signin'\)\.classList\.remove\('booting'\); \}/.test(boot) && /\.catch\(function\(\)\{ \$\('#signin'\)\.classList\.remove\('booting'\); \}\)/.test(boot), 'and shown again when the code is refused or nothing answers');
   assert.ok(/#signin\.booting \.box\{display:none\}/.test(app) && /#signin\.booting::after\{content:'Inafungua/.test(app), 'the brand ground and a word stay in its place');
   /* THE RED LINE IS THE COMPANY'S, JUDGED ON THE SERVER -- "the red conditional format from the whole company is what they see

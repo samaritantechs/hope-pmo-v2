@@ -2556,13 +2556,41 @@ const advAgentNames_ = agentRows => [...new Set((agentRows || []).flatMap(a => S
 /** Whether a name is on the call-agents roster: the screen's own match (K of the roster's name against K of the registry's), asked by the request checks. */
 const advOnRoster_ = (agentRows, name) => { const k = K(name); return !!k && advAgentNames_(agentRows).some(n => K(n) === k); };
 const ADV_NOT_ON_ROSTER = 'Jina hilo halipo kwenye orodha ya mawakala wa simu. / That name is not on the call-agents roster.';
+/** WHO IS HOLDING THIS DEVICE, VERIFIED -- "staff cant choose name they find their name" (the
+    owner). A field officer's team code is SHARED, so the portal has never known which of the
+    team's officers is actually asking; this reads it off the device the request came from, and
+    only off it -- never off anything the client's form sent. The device id is the same one
+    HOPE Calls' register() already checks a phone and a staff ID against before it is ever
+    written to call_users.device_id, so a device that resolves here was proved once already, at
+    sign-in, by the owner's own rule ("only active ones could login"). Returns null on anything
+    that does not fully check out now -- no device id, a leader's handset, one an admin switched
+    off, or a staff ID the registry no longer carries Active -- and every caller falls back to
+    the ordinary picker with no special case of its own. One read where a device id is given,
+    two when it resolves; nothing on a device that never opened HOPE Calls.
+
+    PURE ENHANCEMENT, NEVER A REQUIREMENT -- staff_id arrives on call_users by a migration run
+    by hand (CLAUDE.md section 2, "every code path ... must work without it -- fall back, never
+    fail"): on a book where it has not run yet, or on ANY failure of either read, this returns
+    null and the caller is no worse off than before this existed -- the picker, exactly as it
+    always was. Nothing here is ever allowed to turn an advance request into an error. */
+async function advDeviceIdentity_(db, dev) {
+  try {
+    const d = String(dev || '').trim();
+    if (!d) return null;
+    const { data: cu } = await db.from('call_users').select('staff_id, is_leader, active').eq('device_id', d).maybeSingle();
+    if (!cu || cu.is_leader || cu.active === false || !cu.staff_id) return null;
+    const { data: s } = await db.from('staff_registry').select('id, name, role, zone, status').eq('id', cu.staff_id).maybeSingle();
+    if (!s || K(s.status) === 'INACTIVE') return null;
+    return { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '' };
+  } catch (e) { return null; }
+}
 /** The request tab: the names of the viewer's ROLE in their zone(s) -- "each role see list of
     names under their roles in the zone only, credit can't be choosing names mixed with FOs"
     -- id, name, role, zone and nothing else; the amounts on offer; whether the picked name's
     month is already taken; and the history of that role's requests in those zones, so a team
     code sees its zone's field officers' requests and a credit officer the zone's credit ones.
     An admin sees every name and every request. */
-async function advRequestPage(db, user, { staffId, staffName } = {}, nowMs = Date.now()) {
+async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs = Date.now()) {
   const [teamRows, cfg, routing] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [ADV_AMOUNTS_KEY]), advRouting_(db)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   const admin = isAdminUser(user);
@@ -2625,23 +2653,44 @@ async function advRequestPage(db, user, { staffId, staffName } = {}, nowMs = Dat
   const hist = advExpireView_((history0 || []).concat(deptHist0 || []).filter(r => !r.zone || advZoneOk_(zones, r.zone)), month);
   if (hist.stale) await advExpireOld_(db, month);
   const history = hist.rows.sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
-  let chosen = null, monthTaken = null;
-  const wantId = K(staffId), wantName = K(staffName);
-  if (wantId || wantName) {
-    chosen = staff.find(s => (wantId && s.id && K(s.id) === wantId) || (wantName && K(s.name) === wantName)) || null;
-    // Whether THIS month is already taken for the picked name -- the date alone. A name with
-    // no registry row (a roster name) is matched on the name itself, under this role.
-    if (chosen) {
-      const taken = (await advRead_(() => {
-        // THIS month's requests alone (the East Africa month, the one the desk and the report go by): an expired or
-        // disapproved request of an earlier month never stands in the way of asking now.
-        const q = db.from('advance_requests').select('id, submitted_at').gte('submitted_at', advMonthStartUtc_(month)).neq('approval', 'Disapproved').limit(3);
-        return chosen.id ? q.eq('staff_id', chosen.id) : q.ilike('staff_name', chosen.name).ilike('req_role', String(user.role || '~none~'));
-      })) || [];
-      const hit = taken.find(r => advMonthEat_(r.submitted_at) === month);
-      monthTaken = hit ? { submitted_at: hit.submitted_at } : null;
-    }
+  let chosen = null, monthTaken = null, mine = false;
+  /* A FIELD OFFICER'S SHARED TEAM CODE NEVER PICKS A NAME. "staff cant choose name they find
+     their name... for roles that login with their ID they can see their requests history too"
+     -- the owner. The device that is actually asking is looked up and, if HR's own registry
+     backs it, DECIDES who this request is for: the picker is skipped entirely and nothing the
+     client sent can stand in for it. advDeviceIdentity_ already checked phone + staff ID + Active
+     at sign-in; the one thing left to check here is that the person it names is genuinely on
+     THIS role's/zone's roster -- a defensive no, never an override, if a stale read ever
+     disagreed with it. Every other sign-in (a leader's own access code, an admin, customer
+     service, a browser that has never opened HOPE Calls) is untouched: mine stays false and the
+     picker below runs exactly as it always has. */
+  if (user.teamCode) {
+    const mineRow = await advDeviceIdentity_(db, dev);
+    if (mineRow && staff.some(s => s.id === mineRow.id)) { chosen = mineRow; mine = true; }
   }
+  const wantId = K(staffId), wantName = K(staffName);
+  if (!mine && (wantId || wantName)) {
+    chosen = staff.find(s => (wantId && s.id && K(s.id) === wantId) || (wantName && K(s.name) === wantName)) || null;
+  }
+  // Whether THIS month is already taken for the picked name -- the date alone. A name with
+  // no registry row (a roster name) is matched on the name itself, under this role.
+  if (chosen) {
+    const taken = (await advRead_(() => {
+      // THIS month's requests alone (the East Africa month, the one the desk and the report go by): an expired or
+      // disapproved request of an earlier month never stands in the way of asking now.
+      const q = db.from('advance_requests').select('id, submitted_at').gte('submitted_at', advMonthStartUtc_(month)).neq('approval', 'Disapproved').limit(3);
+      return chosen.id ? q.eq('staff_id', chosen.id) : q.ilike('staff_name', chosen.name).ilike('req_role', String(user.role || '~none~'));
+    })) || [];
+    const hit = taken.find(r => advMonthEat_(r.submitted_at) === month);
+    monthTaken = hit ? { submitted_at: hit.submitted_at } : null;
+  }
+  // "for roles that login with their ID they can see their requests history too" -- the
+  // owner, the same message: their OWN rows, newest first, whether or not they hold the
+  // report or approval tab (seesHistory, above, is a different, wider disclosure -- the
+  // whole zone's requests -- and stays exactly as it was for everyone it already covers).
+  const myHistory = mine ? ((await advRead_(() => db.from('advance_requests')
+    .select('id, submitted_at, app_date, amount, approval, comment, decided_by, decided_at')
+    .eq('staff_id', chosen.id).order('submitted_at', { ascending: false }).limit(50))) || []) : null;
   const monthState = advMonthState_(cfg.get(ADV_MONTHS_KEY, ''), month, nowMs);
   /* THE AMOUNTS ON OFFER ARE THE ROLE'S (handbook Part 206): the list of the role this request goes by (advAmtRoleOf_: the sign-in's role; for an admin, the picked staff's
      own), its own when a list has been saved for it, else the general list. Both settings are in the one settings read this screen already makes, and the roles' names are in
@@ -2652,7 +2701,7 @@ async function advRequestPage(db, user, { staffId, staffName } = {}, nowMs = Dat
     staff, count: staff.length, amounts: amt.list, amountsRole: amtRole, amountsOwn: amt.own, month, chosen, monthTaken,
     monthClosed: monthState.closed ? { month, by: monthState.by, at: monthState.at, note: ADV_MONTH_CLOSED } : null,
     role: admin ? null : (user.role || ''), roleNote, history: seesHistory ? history : [], canHistory: seesHistory, csAgents: cs,
-    requester: user.name, teamCode: !!user.teamCode,
+    requester: user.name, teamCode: !!user.teamCode, mine, myHistory,
     route: { kind: routing.on ? route.kind : 'legacy', label: routing.on ? advRouteLabel_(route, zones && zones.length === 1 ? zones[0] : null) : advRouteLabel_({ kind: 'legacy' }) },
     routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
 }
@@ -2661,9 +2710,20 @@ async function advRequestPage(db, user, { staffId, staffName } = {}, nowMs = Dat
     what payroll needs without a second lookup. */
 async function advRequest(db, user, p, nowMs = Date.now()) {
   if (!p) throw badRequest('Nothing to save.');
-  const staffId = String(p.staffId || '').trim().toUpperCase();
-  const staffName = String(p.staffName || '').trim();
+  let staffId = String(p.staffId || '').trim().toUpperCase();
+  let staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
+  /* THE DEVICE DECIDES, NOT THE FORM -- the same check advRequestPage makes, re-made here
+     because a request is never taken on the strength of what a screen showed a moment ago.
+     For a field officer's shared team code, whatever staffId/staffName the client sent is
+     OVERRIDDEN by the device's own verified identity when one resolves, so a stale cache or a
+     tampered client can never file a request under somebody else's name. Nothing changes for a
+     leader's own code, an admin or customer service -- advDeviceIdentity_ only ever resolves a
+     field officer registered through HOPE Calls' register(). */
+  if (user.teamCode) {
+    const mineRow = await advDeviceIdentity_(db, p.dev);
+    if (mineRow) { staffId = mineRow.id; staffName = mineRow.name; }
+  }
   if (!staffId && !(cs && staffName)) throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
   // The amounts are read FRESH, as the month is (handbook Part 204): a removed amount must not be asked for after its save, on any server. Since Part 206 the amounts are two
   // settings (the general list and the roles' own lists), so the three rows are read in ONE query (settingsFresh_) where the two were two.
@@ -12080,7 +12140,7 @@ const FN = {
   advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave, advAmountsRoleClear,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
-  dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, hints, officerBoards, legalWeekReport,
+  dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, leaderPhoneSet, hints, officerBoards, legalWeekReport,
   staffRoster, saveStaffTeams,
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, linkRolesGet, linkRolesSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
@@ -13806,7 +13866,12 @@ async function dashboardFull(db, user, args, nowMs) {
   const own = !(user && Array.isArray(user.teams) && user.teams.length) && !(pick.user && pick.user.teams);
   if (own) { const f = orodhaFloors_(out && out.teamPerf); if (f) FLOORS_MEMO.set(db, { key: key + '|' + todayKey(nowMs), at: nowMs, floors: f }); }
   if (own && !asOf0.past && !asOf0.future) noteCompanyOrodha_(db, nowMs, out);                      // and the phone strip's rows (monthStrip): this week's answer only, nothing read for it
-  return { ...out, teamOptions: pick.teamOptions, teamsApplied: pick.teamsApplied, floorsScope: own ? 'own' : 'company' };
+  /* MY PHONE NUMBER, ON THIS SCREEN TOO (see leaderPhoneSet above): computed fresh from THIS caller's OWN role, never from
+     the cached `out` -- `out` is shared by every viewer of the same team-scope, whatever their own role, so a field worked
+     out per-caller is added here, after the cache, to a COPY, exactly the way the demand-notice `d` mark and the circled 18
+     are (Parts 173, 179): never written into what the next viewer of the same cache is handed. */
+  return { ...out, teamOptions: pick.teamOptions, teamsApplied: pick.teamsApplied, floorsScope: own ? 'own' : 'company',
+    myPhoneRole: leaderColumnOf_(user && user.role) || null };
 }
 /* THE COMPANY'S LINE FOR THE ORODHA'S COLOURS -- APPLIED HERE, NEVER SENT, AND NEVER ON THE DASHBOARD'S OWN CLOCK.
 
@@ -15618,6 +15683,52 @@ async function saveTeam(db, user, p) {
     released = hit.length;
   }
   return { team, teamCode: row.team_code, rotated: !!rotated, released };
+}
+/* A LEADER FILLS IN THEIR OWN PHONE NUMBER -- "Many of the staff numbers when i downloaded the
+   sms file are not okay so always have a field for leaders to fill phone number even at
+   dashboard link too" -- the owner.
+
+   Before this, the only way to change a `*_no` cell on the Teams & Staff sheet was saveTeam,
+   admin only -- so a wrong GMO or manager number stayed wrong until an admin happened to notice
+   and re-type it by hand, which is exactly how the SMS export's numbers went stale. This is the
+   self-service half: any signed-in leader may set the number for the ONE role their own access
+   code's role maps to (leaderColumnOf_ -- the same mapping leadersSync already trusts, so there
+   is no second rule here about which word means which column), on every team the SHEET already
+   names them on (leaderKey, the same blank-collapsing name match leadersSync uses: Part 121).
+
+   It touches a cell only where that cell ALREADY carries their own name -- it can never assign
+   somebody to a team, or move an assignment to somebody else, only correct the number beside a
+   name that is already theirs. A role with no such column (a field officer's, an admin's, a
+   legal or collection officer's, whose phone lives elsewhere -- TEAM_PHONE_OF has no entry for
+   either) is told so in words rather than silently doing nothing.
+
+   No tab is named for it in FN_TAB on purpose: "the things every signed-in person needs
+   whatever their role" already lists changing one's own code and the follow-up list, and this
+   is the same kind of thing -- open wherever a leader is signed in, so it can sit on the
+   Dashboard (dashboardFull's own myPhoneRole tells the page whether to draw it) without needing
+   the Dashboard tab itself to also grant some OTHER screen's write. */
+async function leaderPhoneSet(db, user, p) {
+  const col = leaderColumnOf_(user && user.role);
+  const phoneCol = col && TEAM_PHONE_OF[col];
+  if (!phoneCol) {
+    throw badRequest('Wadhifa wako ("' + (user && user.role || '-') + '") hauna sehemu ya namba ya simu hapa. '
+      + '/ Your role ("' + (user && user.role || '-') + '") has no phone number field here.');
+  }
+  const phone = pnorm(String((p && p.phone) || '').trim());
+  if (!phone) throw badRequest('Weka namba ya simu. / Type a phone number.');
+  const myName = leaderKey((user && user.name) || '');
+  if (!myName) throw badRequest('Jina lako halijulikani kwenye msimbo wako. / Your code carries no name.');
+  const rows = (await readTeamsRaw(db)) || [];
+  const mine = rows.filter(t => leaderKey(t[col]) === myName);
+  const at = new Date().toISOString();
+  for (const t of mine) {
+    const { error } = await db.from('teams').update({ [phoneCol]: phone, updated_at: at }).eq('team', t.team);
+    if (error) throw new Error(error.message);
+  }
+  if (mine.length) noteTeamsWritten(db);
+  return { ok: true, role: col, phone, teams: mine.map(t => t.team),
+    note: mine.length ? null : 'Hakuna timu yenye jina lako kama ' + col + ' kwa sasa Teams & Staff. '
+      + '/ No team names you as ' + col + ' on Teams & Staff yet.' };
 }
 /* WHAT HOLDS A TEAM IN PLACE.
    Five tables carry `team text references teams(team)`, and Postgres refuses to delete a row

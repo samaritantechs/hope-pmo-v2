@@ -70,6 +70,7 @@ function tables() {
     call_users: [],
     call_logs: [],
     received_payments: [],
+    staff_registry: [{ id: 'ST001/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' }],
   };
 }
 
@@ -90,7 +91,7 @@ async function phoneDb(extra = {}, { rpc = true } = {}) {
     const p = realRpc(name, args);
     return db.mode.delay ? new Promise(r => setTimeout(r, db.mode.delay)).then(() => p) : p;
   };
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['dC', '', '', 'COL1', '0788111288'], NOW);
   await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222'], NOW);
   return { db, calls };

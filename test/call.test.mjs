@@ -51,6 +51,51 @@ function makeTables() {
     call_users: [],
     call_logs: [],
     received_payments: [],
+    /* ONE ROW PER PHONE THIS FILE REGISTERS AN OFFICER WITH -- generated, not hand-picked: a
+       field officer's team code alone is no longer enough (handbook Part N, "one will have to
+       put a phone number and ID so that they can logging... only active ones could login").
+       The NAME here is a placeholder and is never what ends up on call_users: register() keeps
+       whatever name a call site typed (name || staffRow.name), so nothing below depends on it.
+       Only phone, status and -- for the common team codes -- role are real: a role already
+       naming the team the officer's own team code resolves to means no test here triggers the
+       auto-correct write that fires when HR's row is stale (handbook Part N); it is harmless
+       where it does fire, just one extra write this fixture was not built to measure. */
+    staff_registry: [
+    { id: 'ST001/2026', name: 'X', phone: '0712999999', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST002/2026', name: 'X', phone: '0712999955', status: 'Active', role: '' },
+    { id: 'ST003/2026', name: 'X', phone: '0711111111', status: 'Active', role: '' },
+    { id: 'ST004/2026', name: 'X', phone: '0700000123', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST005/2026', name: 'X', phone: '0700000124', status: 'Active', role: '' },
+    { id: 'ST006/2026', name: 'X', phone: '0712999711', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST007/2026', name: 'X', phone: '0712999803', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST008/2026', name: 'X', phone: '0712999701', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST009/2026', name: 'X', phone: '0712999702', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST010/2026', name: 'X', phone: '0712999721', status: 'Active', role: 'Field Officer - MBAGALA' },
+    { id: 'ST011/2026', name: 'X', phone: '0712999722', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST012/2026', name: 'X', phone: '0712999777', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST013/2026', name: 'X', phone: '0712999778', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST014/2026', name: 'X', phone: '0712999776', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST015/2026', name: 'X', phone: '0711000111', status: 'Active', role: 'Field Officer - MBAGALA' },
+    { id: 'ST016/2026', name: 'X', phone: '0711000222', status: 'Active', role: '' },
+    { id: 'ST017/2026', name: 'X', phone: '0712999981', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST018/2026', name: 'X', phone: '0712888888', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST019/2026', name: 'X', phone: '0799000111', status: 'Active', role: '' },
+    { id: 'ST020/2026', name: 'X', phone: '0712999888', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST021/2026', name: 'X', phone: '0712999991', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST022/2026', name: 'X', phone: '0712999992', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST023/2026', name: 'X', phone: '0712999998', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST024/2026', name: 'X', phone: '0712999111', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST025/2026', name: 'X', phone: '0712999770', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST026/2026', name: 'X', phone: '0712999771', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST027/2026', name: 'X', phone: '0712999772', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST028/2026', name: 'X', phone: '0712999900', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST029/2026', name: 'X', phone: '0712999811', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST030/2026', name: 'X', phone: '0712999773', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST031/2026', name: 'X', phone: '0712999780', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST032/2026', name: 'X', phone: '0712999781', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST033/2026', name: 'X', phone: '0712999782', status: 'Active', role: 'Field Officer - KONGOWE' },
+    { id: 'ST034/2026', name: 'X', phone: '0712999783', status: 'Active', role: 'Field Officer - KONGOWE' },
+    ],
   };
 }
 
@@ -66,7 +111,7 @@ async function registeredDb() {
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(makeTables());
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
   return db;
 }
@@ -82,7 +127,7 @@ test('a handset on Tunduru, or a leader whose code spells it in capitals, sees i
   t.access_codes.push({ code: 'CATH1', name: 'CATHERINE', role: 'PMO COLLECTION', teams: ['TUNDURU'], tabs: [] });
   const db = fakeDb(t);
 
-  await callApi(db, 'api_callRegister', ['d5', 'MUSA T', '', '', '0712999955', 'TUN789'], NOW);
+  await callApi(db, 'api_callRegister', ['d5', 'MUSA T', '', '', '0712999955', 'TUN789', 'ST002/2026'], NOW);
   const off = await callApi(db, 'api_callList', ['d5', 'defaulters'], NOW);
   assert.deepEqual(off.rows.map(r => r.ref), ['T55'], 'the officer sees their own team');
 
@@ -115,7 +160,7 @@ test('a registered officer boots with their own team only, not the company list'
   // A second team the officer has nothing to do with.
   t.teams.push({ team: 'MBAGALA', team_code: 'MBA999', gmo: 'G2', manager: 'M2', bike: 'B2' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
 
   const d = await callApi(db, 'api_callBoot', ['d1'], NOW);
   assert.equal(d.ok, true);
@@ -138,7 +183,10 @@ test('boot marks a bike officer for the four-list view, and nobody else', async 
   t.teams.push({ team: 'TEMEKE', team_code: 'TEM789', gmo: 'DOUBLE D', manager: null, bike: 'ZUBERI Z' },
     { team: 'KIGAMBONI', team_code: 'KIG321', gmo: null, manager: null, bike: 'DOUBLE D' });   // DOUBLE D is a GMO here and a bike officer there
   const db = fakeDb(t);
-  const reg = async (dev, name, phone) => { const r = await callApi(db, 'api_callRegister', [dev, name, '', '', phone, 'KON123'], NOW); assert.equal(r.ok, true, name); };
+  const STAFF_ID_BY_PHONE = { '0712990001': 'STB01/2026', '0712990002': 'STB02/2026', '0712990003': 'STB03/2026',
+    '0712990004': 'STB04/2026', '0712990005': 'STB05/2026', '0712990006': 'STB06/2026' };
+  db._dump('staff_registry').push(...Object.entries(STAFF_ID_BY_PHONE).map(([phone, id]) => ({ id, name: 'X', phone, status: 'Active' })));
+  const reg = async (dev, name, phone) => { const r = await callApi(db, 'api_callRegister', [dev, name, '', '', phone, 'KON123', STAFF_ID_BY_PHONE[phone]], NOW); assert.equal(r.ok, true, name); };
   await reg('b1', 'BAKARI B', '0712990001');     // bike on two teams
   await reg('g1', 'GEE G', '0712990002');        // a GMO
   await reg('m1', 'BOB M', '0712990003');        // a manager
@@ -167,7 +215,7 @@ test('the bike flag costs the boot nothing: the same reads with it as without', 
     const t = makeTables();
     t.teams[0] = { ...t.teams[0], bike: bike ? 'JUMA ISSA' : 'SOMEBODY ELSE' };
     const db = fakeDb(t);
-    await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+    await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
     const seen = []; const from = db.from.bind(db);
     db.from = name => { seen.push(name); return from(name); };
     const d = await callApi(db, 'api_callBoot', ['d1'], NOW);
@@ -197,21 +245,89 @@ test('an officer cannot register without their team code', async () => {
   // It handed over that team's whole portfolio -- names, numbers, arrears, guarantors.
   await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', 'X', 'KONGOWE', '', '0711111111'], NOW),
     /team code/i);
-  await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', 'X', '', '', '0711111111', 'WRONG9'], NOW),
+  await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', 'X', '', '', '0711111111', 'WRONG9', 'ST003/2026'], NOW),
     /not correct/i);
-  // A name is still required -- the code says which team, the person says who they are.
+  // No name is typed any more -- it is read off the registry -- but a valid team code alone
+  // is still not enough to get in: a staff ID is required, and it must check out (handbook
+  // Part N, "one will have to put a phone number and ID so that they can logging").
   await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123'], NOW),
-    /jina|name/i);
+    /utambulisho|staff id/i);
+});
+
+test('the staff ID must check out: found, Active, and the phone it was issued to', async () => {
+  const db = fakeDb(makeTables());
+  // A staff ID nobody has heard of.
+  await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123', 'NOPE/999/2026'], NOW),
+    /halipo kwenye orodha|not in the registry/i);
+  // A real staff ID, but on the wrong phone -- the one thing this whole check exists to stop.
+  await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123', 'ST001/2026'], NOW),
+    /haiendani|does not match/i);
+  // A real staff ID of someone HR has marked Inactive.
+  const t = makeTables();
+  t.staff_registry.push({ id: 'INA01/2026', name: 'GONE G', phone: '0711111111', status: 'Inactive' });
+  const db2 = fakeDb(t);
+  await assert.rejects(() => callApi(db2, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123', 'INA01/2026'], NOW),
+    /si active|inactive/i);
+  // The right staff ID, the right phone, Active: it goes through, and the name is the
+  // registry's, never whatever (if anything) was typed.
+  const r = await callApi(db, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123', 'ST003/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(db._dump('call_users').find(u => u.device_id === 'd9').name, 'X');
+});
+
+test('a team mismatch moves the registry to the team the code just proved, never the role word', async () => {
+  // "A team mismatch - update to new team / no settlement issue since the code they put is
+  // of their current team" -- the owner. HR's row still says MBAGALA; the officer signs in
+  // on KONGOWE's own team code, which is handed out team by team and so is current proof.
+  const t = makeTables();
+  t.staff_registry.push({ id: 'MOV01/2026', name: 'MOVED M', phone: '0788222333', status: 'Active', role: 'Field Officer - MBAGALA' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dmv', '', '', '', '0788222333', 'KON123', 'MOV01/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(r.team, 'KONGOWE');
+  const row = db._dump('staff_registry').find(s => s.id === 'MOV01/2026');
+  assert.equal(row.role, 'Field Officer - KONGOWE', 'the role word is kept, only the team moves');
+  assert.equal(row.updated_by, 'HOPE Calls');
+  // A SECOND sign-in on the SAME team makes no further write -- the row already agrees.
+  const before = row.updated_at;
+  await callApi(db, 'api_callRegister', ['dmv2', '', '', '', '0788222333', 'KON123', 'MOV01/2026'], NOW + 1000);
+  assert.equal(db._dump('staff_registry').find(s => s.id === 'MOV01/2026').updated_at, before,
+    'nothing to correct a second time, nothing written a second time');
+});
+
+test('register() still succeeds on a book where the staff_id column has not been added yet', async () => {
+  // CLAUDE.md section 2: every code path that depends on a hand-run migration must work
+  // without it. call_users.staff_id arrives by one; until it does, the ONE write every
+  // sign-in makes must still go through, column dropped, not refused outright.
+  const db = fakeDb(makeTables());
+  const origFrom = db.from.bind(db);
+  db.from = (table) => {
+    const q = origFrom(table);
+    if (table !== 'call_users') return q;
+    const origUpsert = q.upsert.bind(q);
+    q.upsert = (row, opts) => {
+      if (row && Object.prototype.hasOwnProperty.call(row, 'staff_id')) {
+        return Promise.resolve({ data: null, error: { message: "Could not find the 'staff_id' column of 'call_users' in the schema cache" } });
+      }
+      return origUpsert(row, opts);
+    };
+    return q;
+  };
+  const r = await callApi(db, 'api_callRegister', ['dnc', '', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
+  assert.equal(r.ok, true);
+  const row = db._dump('call_users').find(u => u.device_id === 'dnc');
+  assert.ok(row, 'the row was still written');
+  assert.equal(row.staff_id, undefined, 'without the column, nothing claims to have written it');
 });
 
 test('the team code decides the team -- a typed team name cannot override it', async () => {
   const db = fakeDb(makeTables());
   // Claiming MBAGALA while holding KONGOWE's code must land on KONGOWE, not MBAGALA.
-  await callApi(db, 'api_callRegister', ['dx', 'SNEAKY', 'MBAGALA', '', '0700000123', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dx', 'SNEAKY', 'MBAGALA', '', '0700000123', 'KON123', 'ST004/2026'], NOW);
   const row = db._dump('call_users').find(u => u.name === 'SNEAKY');
   assert.equal(row.team, 'KONGOWE');
   // Codes are matched loosely on case and punctuation -- they get read aloud over a phone.
-  await callApi(db, 'api_callRegister', ['dy', 'CASE TEST', '', '', '0700000124', ' kon-123 '], NOW);
+  await callApi(db, 'api_callRegister', ['dy', 'CASE TEST', '', '', '0700000124', ' kon-123 ', 'ST005/2026'], NOW);
   assert.equal(db._dump('call_users').find(u => u.name === 'CASE TEST').team, 'KONGOWE');
 });
 
@@ -252,7 +368,7 @@ test('an ALL-teams admin sees every team in the lists', async () => {
 test('same phone on a new device keeps ONE identity and releases the old device', async () => {
   const db = await registeredDb();
   const r1 = await callApi(db, 'api_callBoot', ['d1'], NOW);
-  await callApi(db, 'api_callRegister', ['d3', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d3', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const r3 = await callApi(db, 'api_callBoot', ['d3'], NOW);
   assert.equal(r3.userId, r1.userId);            // phone-keyed identity survived the device swap
   const old = await callApi(db, 'api_callBoot', ['d1'], NOW);
@@ -330,7 +446,7 @@ test('sync: the two-week window counts future sheets and last week\'s numbers, o
   /* The window rides the expected_phone_window DATABASE function (RUN-ME-017) -- the first
      cut read the raw sheets over REST and the load slowed sign-in for the whole company. */
   const db = fakeDb(t, { rpc: EXPECTED_PHONE_WINDOW_RPC });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const r = await callApi(db, 'api_callSync', ['d1', [
     { ts: T1, dur: 40, dir: 'out', num: '0716000001' },              // expected, two days ahead
     { ts: T1 + 1000, dur: 40, dir: 'out', num: '0716000002' },       // that customer's guarantor
@@ -369,7 +485,7 @@ test('sync without the window function: old coverage stands, the wide read never
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(t);                       // no rpc: the function is not installed
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const r = await callApi(db, 'api_callSync', ['d1', [
     { ts: T1, dur: 40, dir: 'out', num: '0712000001' },              // today's sheet -- always covered
     { ts: T1 + 1000, dur: 40, dir: 'out', num: '0716000003' },       // last week only -- needs the function
@@ -438,7 +554,7 @@ test('the phone strip counts a registered Iliyonasia in Col, today and for the w
   };
   const strip = async (tables) => {
     const db = fakeDb(tables);
-    await callApi(db, 'api_callRegister', ['bx', 'JUMA ISSA', '', '', '0712999711', 'KON123'], NOW);
+    await callApi(db, 'api_callRegister', ['bx', 'JUMA ISSA', '', '', '0712999711', 'KON123', 'ST006/2026'], NOW);
     _clearSummaryCache();
     return callApi(db, 'api_callDailySummary', ['bx'], NOW);
   };
@@ -548,7 +664,7 @@ test('every leader with an access code gets the door; an officer on a team code 
   assert.equal(lead.systemAdmin, false, 'and NOT an administrator -- the portal would turn them away');
 
   // An ordinary officer, on the team code. Three hundred of these, and none of them gets it.
-  await callApi(db, 'api_callRegister', ['dv3', 'JUMA ISSA', '', '', '0712999803', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dv3', 'JUMA ISSA', '', '', '0712999803', 'KON123', 'ST007/2026'], NOW);
   const off = await callApi(db, 'api_callBoot', ['dv3'], NOW);
   assert.equal(off.leader, false);
   assert.equal(off.systemAdmin, false);
@@ -607,8 +723,8 @@ test('the customer sheet says how far back the payment book now goes', async () 
 test('a burst of handsets on one team computes the strip once', async () => {
   const { _clearSummaryCache } = await import('../api/_lib/call-core.js');
   const db = fakeDb(makeTables());
-  await callApi(db, 'api_callRegister', ['b1', 'JUMA ISSA', '', '', '0712999701', 'KON123'], NOW);
-  await callApi(db, 'api_callRegister', ['b2', 'ASHA', '', '', '0712999702', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['b1', 'JUMA ISSA', '', '', '0712999701', 'KON123', 'ST008/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['b2', 'ASHA', '', '', '0712999702', 'KON123', 'ST009/2026'], NOW);
   let reads = 0;
   const from0 = db.from.bind(db), rpc0 = db.rpc.bind(db);
   db.from = (...a) => { reads += 1; return from0(...a); };
@@ -632,8 +748,8 @@ test('while the line is full, a handset whose scope has a strip gets the last on
   const { _clearSummaryCache } = await import('../api/_lib/call-core.js');
   _clearSummaryCache();
   const db = fakeDb(makeTables());
-  await callApi(db, 'api_callRegister', ['sA', 'MBAGALA OFFICER', '', '', '0712999721', 'MBA456'], NOW);
-  await callApi(db, 'api_callRegister', ['sB', 'JUMA ISSA', '', '', '0712999722', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['sA', 'MBAGALA OFFICER', '', '', '0712999721', 'MBA456', 'ST010/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['sB', 'JUMA ISSA', '', '', '0712999722', 'KON123', 'ST011/2026'], NOW);
   // KONGOWE has a strip from earlier; two minutes on it is past its TTL.
   const first = await callApi(db, 'api_callDailySummary', ['sB'], NOW);
   assert.equal(first.cached, false);
@@ -691,7 +807,7 @@ test('daily summary strip reconciles with the dashboard rule (Friday = yesterday
 test('sales is month-to-date on the WEEKEND too, and defaults to 100m a team', async () => {
   const db = fakeDb(makeTables());
   db._dump('settings').length = 0;                              // no target configured -- the default stands
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const sat = Date.parse('2026-07-25T09:00:00Z');               // Saturday
   const d = await callApi(db, 'api_callDailySummary', ['d1'], sat);
   assert.equal(d.sales.basis, 'month');
@@ -714,7 +830,7 @@ test('Rec leo: the weekend strip carries the newest deck day beside the week tot
     { ref: '556', team: 'KONGOWE', arrears: 250, snapshot_type: 'current', weekday: 'THU', snapshot_date: '2026-07-23', upload_batch: 'tc', created_at: '2026-07-23T04:00:00Z' },
   );
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dRT', 'JUMA ISSA', '', '', '0712999777', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dRT', 'JUMA ISSA', '', '', '0712999777', 'KON123', 'ST012/2026'], NOW);
   const sat = Date.parse('2026-07-25T09:00:00Z');            // Saturday: no deck of its own
   const d = await callApi(db, 'api_callDailySummary', ['dRT'], sat);
 
@@ -732,7 +848,7 @@ test('Rec leo: the weekend strip carries the newest deck day beside the week tot
   // hides the tile there rather than printing one number twice under two labels.
   _clearSummaryCache(); _clearWidgetCache();
   const db2 = fakeDb(makeTables());
-  await callApi(db2, 'api_callRegister', ['dRT2', 'JUMA ISSA', '', '', '0712999778', 'KON123'], NOW);
+  await callApi(db2, 'api_callRegister', ['dRT2', 'JUMA ISSA', '', '', '0712999778', 'KON123', 'ST013/2026'], NOW);
   const fri = await callApi(db2, 'api_callDailySummary', ['dRT2'], NOW);
   assert.equal(fri.period, 'day');
   assert.equal(fri.recToday.isToday, true);
@@ -755,7 +871,7 @@ test('a Saturday deck counts: the week includes it and Rec leo is Saturday\'s ow
     { ref: '557', team: 'KONGOWE', arrears: 600, snapshot_type: 'current', weekday: 'SAT', snapshot_date: SATDAY, upload_batch: 'sc', created_at: SATDAY + 'T04:00:00Z' },
   );
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dSAT', 'JUMA ISSA', '', '', '0712999776', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dSAT', 'JUMA ISSA', '', '', '0712999776', 'KON123', 'ST014/2026'], NOW);
   const d = await callApi(db, 'api_callDailySummary', ['dSAT'], Date.parse(SATDAY + 'T09:00:00Z'));
 
   assert.equal(d.period, 'week');
@@ -943,7 +1059,7 @@ test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the dat
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(makeTables(), { rpc: CALL_REPORT_RPC });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
   await callApi(db, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
   const fast = await callApi(db, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW);
@@ -976,10 +1092,10 @@ test('CALL REPORTS, BY TEAM: each team\'s line names its MANAGER as Teams & Staf
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
-  await callApi(db, 'api_callRegister', ['m1', 'MBA OFFICER', '', '', '0711000111', 'MBA456'], NOW);
-  await callApi(db, 'api_callRegister', ['c1', 'CHA OFFICER', '', '', '0711000222', 'CHA789'], NOW);
+  await callApi(db, 'api_callRegister', ['m1', 'MBA OFFICER', '', '', '0711000111', 'MBA456', 'ST015/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['c1', 'CHA OFFICER', '', '', '0711000222', 'CHA789', 'ST016/2026'], NOW);
   await callApi(db, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
   await callApi(db, 'api_callSync', ['m1', [{ ts: T1, dur: 40, dir: 'out', num: '0712000003' }]], NOW);
   await callApi(db, 'api_callSync', ['c1', [{ ts: T1, dur: 40, dir: 'out', num: '0799000000' }]], NOW);
@@ -1093,7 +1209,7 @@ test('the strip works the figures out once for a scope, keeps the moment they we
   _clearWidgetCache();
 
   const base = fakeDb(makeTables());
-  await callApi(base, 'api_callRegister', ['s1', 'JUMA ISSA', '', '', '0712999981', 'KON123'], NOW);      // an officer of KONGOWE
+  await callApi(base, 'api_callRegister', ['s1', 'JUMA ISSA', '', '', '0712999981', 'KON123', 'ST017/2026'], NOW);      // an officer of KONGOWE
   await callApi(base, 'api_callRegister', ['s2', '', '', 'LEAD1', '0712999982'], NOW);                     // the leader whose code holds KONGOWE: the same scope
   await callApi(base, 'api_callRegister', ['s3', '', '', 'ADMIN1', '0712999983'], NOW);                    // a code over every team: another scope
   // Count what actually gets asked of the database.
@@ -1243,9 +1359,9 @@ test('rotating a team code cuts the handsets that had the old one', async () => 
   const after = await callApi(db, 'api_callBoot', ['d1'], NOW);
   assert.equal(after.ok, false);
   assert.equal(after.error, 'DEVICE_NOT_REGISTERED');
-  await assert.rejects(() => callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW),
+  await assert.rejects(() => callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW),
     /not correct/i);
-  assert.equal((await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'NEW777'], NOW)).ok, true);
+  assert.equal((await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'NEW777', 'ST001/2026'], NOW)).ok, true);
 
   // The leader signed in with a portal access code, not the team code -- rotating must not
   // knock them out alongside the field officers.
@@ -1260,10 +1376,10 @@ test('one officer can be cut without changing the whole team code', async () => 
 
   assert.equal((await callApi(db, 'api_callBoot', ['d1'], NOW)).ok, false);
   // And the still-valid team code does not let them back in.
-  await assert.rejects(() => callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW),
+  await assert.rejects(() => callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW),
     /switched off/i);
   // A colleague on the same team is unaffected -- that is the point of cutting one person.
-  assert.equal((await callApi(db, 'api_callRegister', ['dq', 'OTHER OFFICER', '', '', '0712888888', 'KON123'], NOW)).ok, true);
+  assert.equal((await callApi(db, 'api_callRegister', ['dq', 'OTHER OFFICER', '', '', '0712888888', 'KON123', 'ST018/2026'], NOW)).ok, true);
 });
 
 test('team codes must be unique and long enough to not be guessed', async () => {
@@ -1277,7 +1393,7 @@ test('team codes must be unique and long enough to not be guessed', async () => 
   // Generating one gives a code that actually works on the phone.
   const g = await portalApi(db, ADMIN_U, 'saveTeam', { team: 'MBAGALA', generateCode: true }, NOW);
   assert.ok(g.teamCode && g.teamCode.length >= 6);
-  assert.equal((await callApi(db, 'api_callRegister', ['dm', 'MB OFFICER', '', '', '0799000111', g.teamCode], NOW)).ok, true);
+  assert.equal((await callApi(db, 'api_callRegister', ['dm', 'MB OFFICER', '', '', '0799000111', g.teamCode, 'ST019/2026'], NOW)).ok, true);
   assert.equal(db._dump('call_users').find(u => u.name === 'MB OFFICER').team, 'MBAGALA');
 });
 
@@ -1289,7 +1405,7 @@ test('KESHO is derived from the date, never a second upload of the same file', a
   // The PMO uploads each day's sheet under its own date -- exactly as the live system worked.
   t.repayment_snapshots = [E('MON1', '2026-07-27'), E('TUE1', '2026-07-28'), E('MON2', '2026-08-03')];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
 
   // Monday 2026-07-27 -> kesho is Tuesday's sheet.
   const mon = Date.parse('2026-07-27T09:00:00Z');
@@ -1351,7 +1467,7 @@ test('an officer is served only their own team, and case never loses them their 
   t.followup_status.push({ ref: '777', team: 'MBAGALA', full_name: 'OTHER TEAM DEF',
     contact: '0714000777', arrears: 500, status: 'Defaulter', ds: '2-6', days_elapsed: 5 });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
 
   const mine = await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW);
   assert.deepEqual(mine.rows.map(r => r.ref), ['555']);
@@ -1365,7 +1481,7 @@ test('an officer is served only their own team, and case never loses them their 
   // A team spelled in lower case on the account must still match the stored UPPERCASE name.
   // Getting this wrong is silent: the officer simply sees no customers.
   const db2 = fakeDb(makeTables());
-  await callApi(db2, 'api_callRegister', ['d4', 'CASE OFFICER', '', '', '0712999888', 'KON123'], NOW);
+  await callApi(db2, 'api_callRegister', ['d4', 'CASE OFFICER', '', '', '0712999888', 'KON123', 'ST020/2026'], NOW);
   db2._dump('call_users').find(u => u.name === 'CASE OFFICER').team = 'kongowe';
   const lower = await callApi(db2, 'api_callList', ['d4', 'defaulters'], NOW);
   assert.deepEqual(lower.rows.map(r => r.ref), ['555'], 'lower-case team must still find its list');
@@ -1557,7 +1673,7 @@ test('the strip\'s Kesho figure falls back exactly as the Kesho tab does', async
 test('an ALL-teams admin gets real figures on the strip, not dashes', async () => {
   const db = fakeDb(makeTables());
   await callApi(db, 'api_callRegister', ['dA', '', '', 'ADMIN1', '0755000111'], NOW);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const d = await callApi(db, 'api_callDailySummary', ['dA'], NOW);
   assert.equal(d.ok, true);
   assert.notEqual(d.col.pct, null, 'Col leo must be a number, not a dash');
@@ -1589,8 +1705,8 @@ test('officers on the same team share one calculation, not one each', async () =
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const base = fakeDb(makeTables());
-  await callApi(base, 'api_callRegister', ['p1', 'JUMA ISSA', '', '', '0712999991', 'KON123'], NOW);
-  await callApi(base, 'api_callRegister', ['p2', 'ASHA M', '', '', '0712999992', 'KON123'], NOW);
+  await callApi(base, 'api_callRegister', ['p1', 'JUMA ISSA', '', '', '0712999991', 'KON123', 'ST021/2026'], NOW);
+  await callApi(base, 'api_callRegister', ['p2', 'ASHA M', '', '', '0712999992', 'KON123', 'ST022/2026'], NOW);
 
   let reads = 0;
   const counting = { from(n){ reads++; return base.from(n); }, rpc: base.rpc, _dump: n => base._dump(n) };
@@ -1796,7 +1912,7 @@ test('a field officer on the same book still sees everybody', async () => {
   const db = fakeDb(t);
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
-  await callApi(db, 'api_callRegister', ['d8', 'JUMA ISSA', '', '', '0712999998', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d8', 'JUMA ISSA', '', '', '0712999998', 'KON123', 'ST023/2026'], NOW);
   const d = await callApi(db, 'api_callList', ['d8', 'today'], NOW);
   assert.deepEqual(d.rows.map(r => r.ref).sort(), ['P1', 'P2']);
   assert.equal(d.narrowed, null);
@@ -1909,7 +2025,7 @@ test('a customer with no team recorded still counts as portfolio', async () => {
   const db = fakeDb(t);
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
-  await callApi(db, 'api_callRegister', ['dn', 'JUMA ISSA', '', '', '0712999777', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dn', 'JUMA ISSA', '', '', '0712999777', 'KON123', 'ST012/2026'], NOW);
   const r = await callApi(db, 'api_callSync', ['dn', [
     { num: '0719000001', ts: Date.parse('2026-07-24T07:00:00Z'), dur: 60, outcome: 'CONNECTED' },
   ]], NOW);
@@ -2023,7 +2139,7 @@ test('Ripoti: naming a leader reports their teams, and everybody working on them
   // ASHA JUMA leads KONGOWE (recovery). BOB M leads it too (manager), and also MBAGALA.
   t.teams[1].manager = 'BOB M';
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d3', '', '', 'ADMIN1', '0788333444'], NOW);
   await callApi(db, 'api_callSync', ['d1', [{ ts: T1, dur: 60, dir: 'out', num: '0712000001' }]], NOW);
 
@@ -2050,9 +2166,9 @@ test('Ripoti on the handset: the leader\'s code decides the scope, the sheet doe
   const t = makeTables();
   t.teams[1].recovery = 'ASHA JUMA';
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);   // ASHA JUMA
-  await callApi(db, 'api_callRegister', ['d5', 'PILI S', 'MBAGALA', '', '0712888888', 'MBA456'], NOW);
+  await callApi(db, 'api_callRegister', ['d5', 'PILI S', 'MBAGALA', '', '0712888888', 'MBA456', 'ST018/2026'], NOW);
   await callApi(db, 'api_callSync', ['d1', [{ ts: T1, dur: 60, dir: 'out', num: '0712000001' }]], NOW);
   await callApi(db, 'api_callSync', ['d5', [{ ts: T1, dur: 60, dir: 'out', num: '0712000003' }]], NOW);
   const d = await callApi(db, 'api_callReport', ['d2', '2026-07-24', '2026-07-24'], NOW);
@@ -2079,8 +2195,8 @@ test('a leader\'s handset follows the access code live: edit the code, the phone
   ];
   const db = fakeDb(t);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);   // ASHA JUMA, KONGOWE
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123'], NOW);
-  await callApi(db, 'api_callRegister', ['d5', 'PILI S', 'MBAGALA', '', '0712888888', 'MBA456'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['d5', 'PILI S', 'MBAGALA', '', '0712888888', 'MBA456', 'ST018/2026'], NOW);
   await callApi(db, 'api_callSync', ['d1', [{ ts: T1, dur: 60, dir: 'out', num: '0712000001' }]], NOW);
   await callApi(db, 'api_callSync', ['d5', [{ ts: T1, dur: 60, dir: 'out', num: '0712000003' }]], NOW);
   assert.deepEqual(db._dump('call_users').find(u => u.name === 'ASHA JUMA').leader_teams, ['KONGOWE'],
@@ -2118,7 +2234,7 @@ test('the version a handset compares carries its scope, the same on boot, sync a
   const t = makeTables();
   t.settings.push({ key: 'DATA_VERSION', value: '1000' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);   // ASHA JUMA, KONGOWE
   await callApi(db, 'api_callRegister', ['d3', '', '', 'ADMIN1', '0788333444'], NOW);  // ALL
   const boot2 = await callApi(db, 'api_callBoot', ['d2'], NOW);
@@ -2170,7 +2286,7 @@ test('the sheet widens a team-code officer\'s lists, never a leader\'s', async (
     { ref: 'M1', team: 'MBAGALA', full_name: 'MBA CUSTOMER', status: 'Defaulter', arrears: 9000, ds: '2-4' },
   ];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d9', 'ANALYST A', '', '', '0799000111', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d9', 'ANALYST A', '', '', '0799000111', 'KON123', 'ST019/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
   assert.deepEqual((await callApi(db, 'api_callList', ['d9', 'defaulters'], NOW)).rows.map(r => r.ref).sort(), ['K1', 'M1']);
   assert.deepEqual((await callApi(db, 'api_callList', ['d2', 'defaulters'], NOW)).rows.map(r => r.ref), ['K1'],
@@ -2181,7 +2297,7 @@ test('Ripoti: a leader filter narrows and can never widen what you may see', asy
   const t = makeTables();
   t.teams[1].manager = 'BOB M';                       // BOB holds MBAGALA; ASHA does not
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', 'KONGOWE', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);   // ASHA JUMA
   await callApi(db, 'api_callSync', ['d1', [{ ts: T1, dur: 60, dir: 'out', num: '0712000001' }]], NOW);
 
@@ -2233,7 +2349,7 @@ test('a credit analyst sees every team they hold, not just the one whose code th
     { ref: 'M1', team: 'MBAGALA', full_name: 'MBA CUSTOMER', status: 'Defaulter', arrears: 9000, ds: '2-4' },
   ];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d9', 'ANALYST A', '', '', '0799000111', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d9', 'ANALYST A', '', '', '0799000111', 'KON123', 'ST019/2026'], NOW);
 
   const d = await callApi(db, 'api_callList', ['d9', 'defaulters'], NOW);
   const refs = d.rows.map(r => r.ref).sort();
@@ -2250,7 +2366,7 @@ test('a plain officer is still scoped to their own team and nothing else', async
     { ref: 'M1', team: 'MBAGALA', full_name: 'MBA CUSTOMER', status: 'Defaulter', arrears: 9000 },
   ];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const d = await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW);
   assert.deepEqual(d.rows.map(r => r.ref), ['K1'], 'one team, exactly as before');
 });
@@ -2296,7 +2412,7 @@ test('boot tells the handset which upload its answer belongs to', async () => {
   const t = makeTables();
   t.settings.push({ key: 'DATA_VERSION', value: '1754900000000' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const d = await callApi(db, 'api_callBoot', ['d1'], NOW);
   assert.equal(d.ok, true);
   assert.equal(d.dataVersion, '1754900000000|KONGOWE', 'the upload stamp, then this handset\'s scope');
@@ -2306,7 +2422,7 @@ test('a deployment with nothing uploaded yet reports an empty version, not a wro
   /* An empty version must never look like a NEW version, or every handset would drop its cache
      on every launch and the hour of offline resilience would be gone. */
   const db = fakeDb(makeTables());
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const d = await callApi(db, 'api_callBoot', ['d1'], NOW);
   assert.equal(d.dataVersion, '');
 });
@@ -2333,7 +2449,7 @@ test('a customer on today\'s sheet AND in the register counts as a collection ca
   t.followup_status = [{ ref: '111', team: 'KONGOWE', full_name: 'AMINA H',
     contact: '0712000001', status: 'Defaulter', arrears: 4000 }];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callSync', ['d1', [{ ts: T1, dur: 60, dir: 'out', num: '0712000001' }]], NOW);
 
   const log = db._dump('call_logs').find(r => r.phone === '712000001');
@@ -2349,7 +2465,7 @@ test('somebody ONLY in the register is still a defaulter call', async () => {
   t.followup_status = [{ ref: '999', team: 'KONGOWE', full_name: 'OWES ONLY',
     contact: '0712555555', status: 'Defaulter', arrears: 9000 }];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callSync', ['d1', [{ ts: T1, dur: 45, dir: 'out', num: '0712555555' }]], NOW);
 
   const log = db._dump('call_logs').find(r => r.phone === '712555555');
@@ -2367,7 +2483,7 @@ test('the Ripoti board splits a collection officer\'s calls the way they were wo
     { ref: '999', team: 'KONGOWE', full_name: 'OWES ONLY', contact: '0712555555', status: 'Defaulter', arrears: 9000 },
   ];
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
   await callApi(db, 'api_callSync', ['d1', [
     { ts: T1, dur: 60, dir: 'out', num: '0712000001' },
@@ -2386,15 +2502,16 @@ test('the Ripoti board splits a collection officer\'s calls the way they were wo
    ===================================================================================== */
 test('the offline pack switch is off until the admin says otherwise, and readable when set', async () => {
   const { fakeDb } = await import('./fake-db.mjs');
-  const t = { teams: [{ team: 'KONGOWE', team_code: 'KON123' }], settings: [], call_users: [], call_logs: [] };
+  const SR = [{ id: 'ST024/2026', name: 'JUMA', phone: '0712999111', status: 'Active' }];
+  const t = { teams: [{ team: 'KONGOWE', team_code: 'KON123' }], settings: [], call_users: [], call_logs: [], staff_registry: SR };
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dvC', 'JUMA', '', '', '0712999111', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dvC', 'JUMA', '', '', '0712999111', 'KON123', 'ST024/2026'], NOW);
   const off = await callApi(db, 'api_callBoot', ['dvC'], NOW);
   assert.equal(off.offlinePack, false, 'OFF by default -- a crisis plan, not an everyday feature');
 
-  const t2 = { ...t, settings: [{ key: 'OFFLINE_PACK', value: 'YES' }], call_users: [], call_logs: [] };
+  const t2 = { ...t, settings: [{ key: 'OFFLINE_PACK', value: 'YES' }], call_users: [], call_logs: [], staff_registry: SR };
   const db2 = fakeDb(t2);
-  await callApi(db2, 'api_callRegister', ['dvC', 'JUMA', '', '', '0712999111', 'KON123'], NOW);
+  await callApi(db2, 'api_callRegister', ['dvC', 'JUMA', '', '', '0712999111', 'KON123', 'ST024/2026'], NOW);
   const on = await callApi(db2, 'api_callBoot', ['dvC'], NOW);
   assert.equal(on.offlinePack, true);
 });
@@ -2503,7 +2620,7 @@ test('the Def tab, Leo, Kesho and a collection officer\'s near-wins carry the lo
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['dE', '', '', 'EARLY1', '0712999990'], NOW);
   const at = (d, ref) => d.rows.find(r => r.ref === ref);
 
@@ -2644,7 +2761,7 @@ test('zero or negative arrears wears a PAID chip on the defaulter book', async (
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const d = await callApi(db, 'api_callList', ['d1', 'defaulters'], NOW);
   assert.equal(d.rows.find(r => r.ref === 'Z1').custStatus, 'PAID');
   assert.equal(d.rows.find(r => r.ref === 'Z2').custStatus, 'PAID', 'overpaid is paid, not more work');
@@ -2828,7 +2945,7 @@ test('api_callBeat drops what is not a position, and refuses a handset nobody re
 test('api_callBeat before the migration: accepted and dropped, said plainly, never an error', async () => {
   const t = makeTables();
   const db = fakeDb(t, { missingColumns: { call_users: ['last_lat', 'last_lng', 'last_loc_acc', 'last_loc_at'] } });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   assert.deepEqual(await callApi(db, 'api_callBeat', ['d1', FIX], NOW), { ok: true, stored: false, pending: 'MIGRATION' });
 });
 
@@ -2837,7 +2954,7 @@ test('boot carries the location switch on the settings read it already makes: on
   assert.equal((await callApi(db, 'api_callBoot', ['d1'], NOW)).locReport, true);
   const t = makeTables(); t.settings.push({ key: 'CALL_LOCATION', value: 'off' });
   db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   assert.equal((await callApi(db, 'api_callBoot', ['d1'], NOW)).locReport, false);
 });
 
@@ -2862,7 +2979,7 @@ test('weekend with the standing rule: Rec is the WEEK, Rec leo is the newest day
     { ref: '556', team: 'KONGOWE', arrears: 250, snapshot_type: 'current', weekday: 'THU', snapshot_date: '2026-07-23', upload_batch: 'tc', created_at: '2026-07-23T04:00:00Z' },
   );
   const db = standingDb_(t);
-  await callApi(db, 'api_callRegister', ['dST', 'JUMA ISSA', '', '', '0712999770', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dST', 'JUMA ISSA', '', '', '0712999770', 'KON123', 'ST025/2026'], NOW);
   const sat = Date.parse('2026-07-25T09:00:00Z');
   const d = await callApi(db, 'api_callDailySummary', ['dST'], sat);
   assert.equal(d.period, 'week');
@@ -2878,7 +2995,7 @@ test('weekend with the standing rule: Rec is the WEEK, Rec leo is the newest day
   // Sunday: no deck of its own either, the week is the same week.
   _clearSummaryCache(); _clearWidgetCache();
   const dbSun = standingDb_(t);
-  await callApi(dbSun, 'api_callRegister', ['dST2', 'JUMA ISSA', '', '', '0712999771', 'KON123'], NOW);
+  await callApi(dbSun, 'api_callRegister', ['dST2', 'JUMA ISSA', '', '', '0712999771', 'KON123', 'ST026/2026'], NOW);
   const sun = await callApi(dbSun, 'api_callDailySummary', ['dST2'], Date.parse('2026-07-26T09:00:00Z'));
   assert.equal(sun.recovery.num, 200);
   assert.equal(sun.recToday.num, 150);
@@ -2894,7 +3011,7 @@ test('weekend with the standing rule and a Saturday deck: the week includes Satu
     { ref: '557', team: 'KONGOWE', arrears: 600, snapshot_type: 'current', weekday: 'SAT', snapshot_date: SATDAY, upload_batch: 'sc', created_at: SATDAY + 'T04:00:00Z' },
   );
   const db = standingDb_(t);
-  await callApi(db, 'api_callRegister', ['dST3', 'JUMA ISSA', '', '', '0712999772', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dST3', 'JUMA ISSA', '', '', '0712999772', 'KON123', 'ST027/2026'], NOW);
   const d = await callApi(db, 'api_callDailySummary', ['dST3'], Date.parse(SATDAY + 'T09:00:00Z'));
   assert.equal(d.recovery.num, 450, 'FRI 150 + SAT 300');
   assert.equal(d.recToday.num, 300, 'Saturday alone');
@@ -2924,7 +3041,7 @@ test('the phone\'s own Exp.Def list and daily-summary % see a customer\'s Sunday
     { ref: 'SUN1', full_name: 'C SUN1', contact: '0714000900', team: 'KONGOWE', arrears: 200, status: 'Defaulter', ds: '2/6', dc: 2,
       days_elapsed: 5, disb_date: '2026-07-23', snapshot_type: 'current', weekday: 'SUN', snapshot_date: '2026-07-26', upload_batch: 'bc', created_at: '2026-07-26T18:00:00Z' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dSUN', 'GMO G', '', '', '0712999900', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dSUN', 'GMO G', '', '', '0712999900', 'KON123', 'ST028/2026'], NOW);
   const sun = Date.parse('2026-07-26T09:00:00Z');
 
   const list = await callApi(db, 'api_callList', ['dSUN', 'expdf'], sun);
@@ -2979,7 +3096,7 @@ test('a customer who pays in full sinks to the bottom of the phone\'s own Exp.De
     { ref: 'PAID1', full_name: 'C PAID1', contact: '0714000800', team: 'KONGOWE', arrears: 0, status: 'PAID', ds: '2/6', dc: 2,
       days_elapsed: 1, disb_date: '2026-07-24', snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-07-24', upload_batch: 'bc', created_at: '2026-07-24T08:00:00Z' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123', 'ST029/2026'], NOW);
 
   const mine = await callApi(db, 'api_callList', ['dBEE', 'expdf'], NOW);
   assert.equal(mine.ok, true);
@@ -3030,7 +3147,7 @@ test('a blank status is not evidence of payment -- only isSettled(arrears) earns
     { ref: 'PART1', full_name: 'C PART1', contact: '0714000901', team: 'KONGOWE', arrears: 700,
       days_elapsed: 1, disb_date: '2026-07-24', snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-07-24', upload_batch: 'bc', created_at: '2026-07-24T08:00:00Z' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123', 'ST029/2026'], NOW);
 
   const mine = await callApi(db, 'api_callList', ['dBEE', 'expdf'], NOW);
   assert.equal(mine.ok, true);
@@ -3070,7 +3187,7 @@ test('a customer who left the files on an earlier day is not on the phone\'s Exp
   const rpc = { ...DEFAULTER_GHOST_ROWS_RPC, defaulter_ghost_rows: (store, a) => { asked++; return DEFAULTER_GHOST_ROWS_RPC.defaulter_ghost_rows(store, a); } };
   for (const [name, db] of [['a book without the function', fakeDb(t)], ['a book with it', fakeDb(t, { rpc })]]) {
     _clearSummaryCache(); _clearWidgetCache();
-    await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123'], NOW);
+    await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123', 'ST029/2026'], NOW);
     const list = await callApi(db, 'api_callList', ['dBEE', 'expdf'], NOW);
     assert.equal(list.ok, true);
     assert.deepEqual(list.rows.map(r => r.ref), ['ACT2'], name + ': the customer of today\'s files, and nobody who left ten days ago');
@@ -3116,7 +3233,7 @@ test('a customer the day\'s current deck no longer names stays on the phone\'s E
   const { _clearSummaryCache, _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearSummaryCache(); _clearWidgetCache();
   const db = clearedPhoneDb_('2026-07-24');
-  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123', 'ST029/2026'], NOW);
 
   const mine = await callApi(db, 'api_callList', ['dBEE', 'expdf'], NOW);
   assert.equal(mine.ok, true);
@@ -3153,7 +3270,7 @@ test('before the day\'s later file is in, the phone lists THIS MORNING\'s file: 
   // This Friday's initial file with a current file dated LAST Friday: the day's later file has not been uploaded yet. The list used to
   // be built from last Friday's file (found by weekday); it is this morning's file now (found by date). Handbook Part 136.
   const db = clearedPhoneDb_('2026-07-17');
-  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123', 'ST029/2026'], NOW);
   const mine = await callApi(db, 'api_callList', ['dBEE', 'expdf'], NOW);
   assert.deepEqual(mine.rows.map(r => [r.ref, r.custStatus, r.amt, r.initial, r.recovered]),
     [['GONE2', 'DEFAULTER', 1200, 1200, 0], ['NOCUR2', 'DEFAULTER', 800, 800, 0], ['ACT3', 'DEFAULTER', 300, 300, 0]],
@@ -3178,7 +3295,7 @@ test('closing the customers who left the current deck costs the phone\'s Exp.Def
   const countFor = async withLeavers => {
     _clearSummaryCache(); _clearWidgetCache();
     const base = clearedPhoneDb_('2026-07-24', { withLeavers });
-    await callApi(base, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123'], NOW);
+    await callApi(base, 'api_callRegister', ['dBEE', 'BIKE BEE', '', '', '0712999811', 'KON123', 'ST029/2026'], NOW);
     let reads = 0;
     const counting = { from(n) { reads++; return base.from(n); }, rpc(n, a) { reads++; return base.rpc(n, a); }, _dump: n => base._dump(n) };
     const out = await callApi(counting, 'api_callList', ['dBEE', 'expdf'], NOW);
@@ -3194,7 +3311,7 @@ test('weekday with the standing rule is untouched: Rec IS today, one figure, agr
   const { _clearSummaryCache, _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearSummaryCache(); _clearWidgetCache();
   const db = standingDb_(makeTables());
-  await callApi(db, 'api_callRegister', ['dST4', 'JUMA ISSA', '', '', '0712999773', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dST4', 'JUMA ISSA', '', '', '0712999773', 'KON123', 'ST030/2026'], NOW);
   const d = await callApi(db, 'api_callDailySummary', ['dST4'], NOW);
   assert.equal(d.period, 'day');
   assert.equal(d.recovery.num, 150);
@@ -3270,7 +3387,7 @@ test('Location: only a real position, only for a team the officer works, only fr
 test('Location before the migration: the card opens as before, Location says pending, never an error', async () => {
   const t = makeTables();
   const db = fakeDb(t, { missingTables: ['customer_locations'] });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   assert.deepEqual(await callApi(db, 'api_callCustPin', ['d1', DOOR], NOW), { ok: true, stored: false, pending: 'MIGRATION' });
   const c = await callApi(db, 'api_callComments', ['d1', '111'], NOW);
   assert.equal(c.ok, true, 'the history still loads'); assert.equal(c.loc, null); assert.equal(c.locReady, false);
@@ -3346,7 +3463,7 @@ test('the guarantor\'s point obeys the same guards: a real position, the officer
 test('before the party migration (the first file ran, this one has not): the card opens, both icons say pending, nothing is stored wrongly', async () => {
   const t = makeTables();
   const db = fakeDb(t, { missingColumns: { customer_locations: ['party'] } });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   assert.deepEqual(await callApi(db, 'api_callCustPin', ['d1', GDOOR], NOW), { ok: true, stored: false, pending: 'MIGRATION' });
   assert.deepEqual(await callApi(db, 'api_callCustPin', ['d1', DOOR], NOW), { ok: true, stored: false, pending: 'MIGRATION' });
   const c = await callApi(db, 'api_callComments', ['d1', '111'], NOW);
@@ -3414,7 +3531,7 @@ test('History: the guarantor keeps a history of their own, apart from the custom
 test('History before its migration: pinning, replacing and Map work as before, nothing is recorded, and the column is only retried after five minutes', async () => {
   const t = makeTables();
   const db = fakeDb(t, { missingColumns: { customer_locations: ['hist'] } });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   assert.equal((await callApi(db, 'api_callCustPin', ['d1', DOOR], NOW)).stored, true, 'a first pin still works');
   const r = await callApi(db, 'api_callCustPin', ['d1', FAKE], NOW + 60000);
   assert.equal(r.stored, true); assert.equal(r.replaced, true); assert.deepEqual(r.loc.hist, [], 'nothing was recorded, and it says so');
@@ -3464,7 +3581,7 @@ test('T.Def on a weekend is the NEWEST deck alone -- not Monday plus Tuesday plu
     { ref: '556', team: 'KONGOWE', arrears: 250, snapshot_type: 'current', weekday: 'THU', snapshot_date: '2026-07-23', upload_batch: 'tc', created_at: '2026-07-23T04:00:00Z' },
   );
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dTD1', 'JUMA ISSA', '', '', '0712999780', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dTD1', 'JUMA ISSA', '', '', '0712999780', 'KON123', 'ST031/2026'], NOW);
   const sat = await callApi(db, 'api_callDailySummary', ['dTD1'], Date.parse('2026-07-25T09:00:00Z'));
   assert.equal(sat.period, 'week');
   assert.equal(sat.totalDef.num, 350, 'Friday\'s deck (350), not Thursday\'s 250 added to it (600)');
@@ -3479,7 +3596,7 @@ test('T.Def with a Saturday deck is that deck, and says it is today\'s', async (
     { ref: '557', team: 'KONGOWE', arrears: 600, snapshot_type: 'current', weekday: 'SAT', snapshot_date: '2026-07-25', upload_batch: 'sc', created_at: '2026-07-25T04:00:00Z' },
   );
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dTD2', 'JUMA ISSA', '', '', '0712999781', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dTD2', 'JUMA ISSA', '', '', '0712999781', 'KON123', 'ST032/2026'], NOW);
   const d = await callApi(db, 'api_callDailySummary', ['dTD2'], Date.parse('2026-07-25T09:00:00Z'));
   assert.equal(d.totalDef.num, 600); assert.equal(d.totalDef.day, 'SAT'); assert.equal(d.totalDef.isToday, true);
 });
@@ -3492,7 +3609,7 @@ test('T.Def is the handset\'s own scope: a team officer never gets another team\
     { ref: '901', team: 'MBAGALA', arrears: 8000, snapshot_type: 'current', weekday: 'FRI', snapshot_date: '2026-07-24', upload_batch: 'mc', created_at: '2026-07-24T04:00:00Z' },
   );
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dTD3', 'JUMA ISSA', '', '', '0712999782', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dTD3', 'JUMA ISSA', '', '', '0712999782', 'KON123', 'ST033/2026'], NOW);
   await callApi(db, 'api_callRegister', ['dTD4', '', '', 'ADMIN1', '0788111299'], NOW);
   const mine = await callApi(db, 'api_callDailySummary', ['dTD3'], NOW);
   assert.equal(mine.totalDef.num, 350, 'KONGOWE\'s defaulters only');
@@ -3506,7 +3623,7 @@ test('T.Def with no current deck uploaded is null (a dash on the phone), never a
   await clearSummaries_();
   const t = makeTables(); t.defaulter_snapshots.length = 0;
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['dTD5', 'JUMA ISSA', '', '', '0712999783', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['dTD5', 'JUMA ISSA', '', '', '0712999783', 'KON123', 'ST034/2026'], NOW);
   const d = await callApi(db, 'api_callDailySummary', ['dTD5'], NOW);
   assert.equal(d.ok, true); assert.equal(d.totalDef, null);
 });
@@ -3532,7 +3649,7 @@ async function docketDb_(opts) {
     { ref: L2, team: 'KONGOWE', full_name: 'AMINA DOCKET', contact: '0712555001', arrears: 900, status: 'Defaulter' },
     { ref: OTHER, team: 'KONGOWE', full_name: 'SOMEBODY ELSE', contact: '0712555002', arrears: 500, status: 'Defaulter' });
   const db = fakeDb(t, opts);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   return db;
 }
 
@@ -3621,7 +3738,7 @@ async function findDb_() {
     { team: 'MBAGALA', stage: 'unassessed', docket_no: '2-300-000777', track_no: '1', loan_id: null, full_name: 'MWOMBAJI WA MBAGALA', contact: '0719000003',
       requested_amt: 100000, created_at: '2026-07-21T08:00:00Z' });
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['dA', '', '', 'ADMIN1', '0788111299'], NOW);
   return db;
 }
@@ -3664,7 +3781,7 @@ test('find: fewer than three letters asks the database for nothing; a missing lo
   assert.ok(!asked.includes('loans') && !asked.includes('followup_status'), 'nothing read for two letters');
   const t = makeTables();
   const db2 = fakeDb(t, { missingTables: ['loans'] });
-  await callApi(db2, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db2, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   const d = await callApi(db2, 'api_callFind', ['d1', 'DEF GUY'], NOW);
   assert.equal(d.ok, true); assert.equal(d.loansReady, false);
   assert.deepEqual(d.rows.map(r => r.ref), ['555'], 'the register still answers');
@@ -3699,7 +3816,7 @@ async function findRegDb_(extra = {}) {
     new_number: '0752430101', created_by: 'JUMA ISSA', created_at: '2026-07-15T08:00:00Z' });
   t.access_codes.push({ code: 'COL1', name: 'CATHERINE C', role: 'PMO COLLECTION', teams: ['KONGOWE'], tabs: [] });
   const db = fakeDb(t, extra);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['dC', '', '', 'COL1', '0788111288'], NOW);
   return db;
 }
@@ -3828,7 +3945,7 @@ async function calledDb_(rpc) {
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(makeTables(), rpc === undefined ? {} : { rpc });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   await callApi(db, 'api_callRegister', ['d2', '', '', 'LEAD1', '0788111222'], NOW);
   return db;
 }
@@ -4278,7 +4395,7 @@ async function sheetIndexDb_() {
   const { _clearWidgetCache } = await import('../api/_lib/call-core.js');
   _clearWidgetCache();
   const db = fakeDb(t);
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
   return db;
 }
 test('phone index: the two expected sheets are read for six columns (and the two that decide which upload wins), never every column', async () => {

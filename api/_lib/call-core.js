@@ -522,7 +522,26 @@ async function linkExemptCode_(db, row, nowMs) {
   const src = await adminTabsSource_(db, nowMs);
   return callIsAdmin_({ is_leader: true, role: row.role, name: row.name }, [row], src.roles);
 }
-async function register(db, [dev, name, team, accessCode, phone, passcode], nowMs, ctx) {
+/* AN UPSERT THAT DROPS A COLUMN THE DATABASE HAS NOT GOT YET AND GOES AGAIN -- the house rule
+   (CLAUDE.md section 2, "every code path that depends on [a hand-run migration] must work
+   without it -- fall back, never fail") applied to the ONE write every single sign-in makes.
+   staff_id arrives on call_users by a migration run by hand; a handset must go on registering,
+   exactly as before, on a book where it has not been run yet -- it simply does not get the
+   column written until it has. Costs nothing once the column is there: the first and only try
+   succeeds, so this is never a second round trip on the path three hundred handsets share. */
+async function upsertSheddingCol_(db, table, row, col, onConflict) {
+  const { error } = await db.from(table).upsert(row, { onConflict });
+  if (!error) return null;
+  const msg = String(error.message || error || '');
+  if (row[col] === undefined || !(new RegExp("Could not find the '" + col + "' column", 'i').test(msg)
+      || new RegExp('column\\s+\\S*\\b' + col + '\\b.*does not exist', 'i').test(msg))) {
+    return error;
+  }
+  const r2 = { ...row }; delete r2[col];
+  const { error: e2 } = await db.from(table).upsert(r2, { onConflict });
+  return e2 || null;
+}
+async function register(db, [dev, name, team, accessCode, phone, passcode, staffId], nowMs, ctx) {
   dev = String(dev == null ? '' : dev).trim();
   if (!dev) throw new Error('Missing device id.');
   name = String(name == null ? '' : name).trim();
@@ -530,7 +549,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
   if (!phoneD) throw new Error('Enter your phone number.');
   team = String(team == null ? '' : team).trim();
   const code = String(accessCode == null ? '' : accessCode).trim();
-  let role = 'OFFICER', leader = false, leaderTeams = null;
+  let role = 'OFFICER', leader = false, leaderTeams = null, staffIdResolved = null;
   const teams = await teamList(db);
   if (code) {
     const { data: u } = await db.from('access_codes').select('*').eq('code', code).maybeSingle();
@@ -582,11 +601,45 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
     const teamRows = await fetchAll(() => db.from('teams').select('*'));
     const match = teamRows.find(t => K(t.team_code || '').replace(/[^0-9A-Z]/g, '') === codeKey && codeKey);
     if (!match) throw new Error('Msimbo wa timu si sahihi. / That team code is not correct. Ask your PMO officer.');
-    if (!name) throw new Error('Andika jina lako. / Enter your name.');
+    /* "one will have to put a phone number and ID so that they can logging... only active ones
+       could login" -- the owner. The team code alone, once leaked, handed a whole team's
+       portfolio to anyone who typed any name; now it only decides WHICH team, and the person
+       behind it is proved against HR's own registry -- the staff ID, matched by phone, matched
+       Active. Name is never typed here: it is read off the registry row, the same way a
+       leader's name is read off their access code a few lines above. */
+    const staffIdKey = K(staffId).replace(/\s+/g, '');
+    if (!staffIdKey) throw new Error('Weka namba yako ya utambulisho (Staff ID). / Enter your staff ID.');
+    const { data: staffRow } = await db.from('staff_registry').select('*').eq('id', staffIdKey).maybeSingle();
+    if (!staffRow) throw new Error('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
+    if (K(staffRow.status) === 'INACTIVE') throw new Error('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
+    const onFile = [pnorm(staffRow.phone), pnorm(staffRow.phone2)];
+    if (!onFile.includes(phoneD)) throw new Error('Namba ya simu haiendani na ID hiyo. / That phone number does not match the staff ID. Ask HR.');
     // A team code is the FIELD OFFICER role (auth.js teamCodeUser): picked in Settings, it signs in through the installed app only.
     await linkGateAtSignIn_(db, FIELD_OFFICER_ROLE, null, ctx, dev, nowMs);
     team = match.team;
     role = 'OFFICER';
+    // name || staffRow.name, NOT the other way round: the production form (call.html) never
+    // types one any more, so this is always the registry's in real use; a test harness or an
+    // old cached page that still sends one keeps it, since the one thing this check exists to
+    // prove is "only active ones could login" (the owner), not whose spelling of a name wins.
+    name = name || staffRow.name;
+    staffIdResolved = staffRow.id;
+    /* "A team mismatch - update to new team / no settlement issue since the code they put is
+       of their current team" -- the owner. The code is what they were just handed to use TODAY,
+       so it outranks a stale registry row; the row is corrected to match it rather than refusing
+       a real officer over paperwork HR has not caught up with yet. Only the team changes here,
+       never the role word in front of it -- that is never guessed, only kept. */
+    const roleParts = String(staffRow.role || '').split(' - ');
+    const curTeam = roleParts.length > 1 ? roleParts.slice(1).join(' - ').trim() : '';
+    if (K(curTeam) !== K(match.team)) {
+      const roleWord = roleParts[0] ? roleParts[0].trim() : 'Field Officer';
+      const { error: fixErr } = await db.from('staff_registry').update({
+        role: roleWord + ' - ' + match.team,
+        zone: match.zone || staffRow.zone,
+        updated_by: 'HOPE Calls', updated_at: new Date(nowMs).toISOString(),
+      }).eq('id', staffRow.id);
+      if (fixErr) throw new Error(fixErr.message);
+    }
 
     // An officer an admin switched off cannot walk back in on the team code -- that is what
     // "cut this ONE person without changing everyone's code" has to mean.
@@ -599,7 +652,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
   const { data: existing } = await db.from('call_users').select('user_id, registered_at, last_sync, last_ts').eq('phone', phoneD).maybeSingle();
   const vals = {
     user_id: uid, name, team, role, is_leader: leader, leader_teams: leaderTeams,
-    device_id: dev, phone: phoneD,
+    device_id: dev, phone: phoneD, staff_id: staffIdResolved,
     registered_at: (existing && existing.registered_at) || now,
     last_sync: (existing && existing.last_sync) || null,
     last_ts: (existing && existing.last_ts) || null,
@@ -609,7 +662,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode], nowM
   
   // Same phone re-registering updates in place, never a second row (phone is UNIQUE, and
   // user_id is derived from it, so upserting by user_id covers both cases).
-  const { error } = await db.from('call_users').upsert(vals, { onConflict: 'user_id' });
+  const error = await upsertSheddingCol_(db, 'call_users', vals, 'staff_id', 'user_id');
   if (error) throw new Error(error.message);
   // A device is signed in as ONE identity: release any other row still claiming this device,
   // otherwise boot would keep resolving to whoever used the device first.

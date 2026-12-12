@@ -46,7 +46,8 @@ function book({ managerOf = () => 'MARY M' } = {}) {
 }
 function tablesFor(b, codes) {
   return { teams: b.teams, access_codes: codes, roles: [], settings: [], repayment_snapshots: [], defaulter_snapshots: b.snaps,
-    followup_status: [], followup_comments: [], call_users: [], call_logs: [], loans: [], received_payments: [] };
+    followup_status: [], followup_comments: [], call_users: [], call_logs: [], loans: [], received_payments: [],
+    staff_registry: [{ id: 'ST802/2026', name: 'MARY M', phone: '0712999802', status: 'Active', role: 'Field Officer - T1' }] };
 }
 const code = (c, name, role, teams) => ({ code: c, name, role, teams, tabs: [] });
 const asUser = c => ({ code: c.code, name: c.name, role: c.role, teams: c.teams && c.teams.length ? c.teams : null, tabs: USER_TABS.slice() });
@@ -228,7 +229,7 @@ test('on the phone: a leader on an access code is told; a team-code handset is w
   // The same woman signed in on the TEAM code of T1 is widened to every team the sheet names her on -- no gap to report.
   _clearSummaryCache(); _clearWidgetCache();
   const db2 = fakeDb(tablesFor(b, codes));
-  await callApi(db2, 'api_callRegister', ['dMARY2', 'MARY M', '', '', '0712999802', 'T1CODE'], NOW);
+  await callApi(db2, 'api_callRegister', ['dMARY2', 'MARY M', '', '', '0712999802', 'T1CODE', 'ST802/2026'], NOW);
   const widened = await callApi(db2, 'api_callList', ['dMARY2', 'expdf'], NOW);
   assert.equal(widened.ok, true);
   assert.deepEqual(widened.expdf.outside, []);
