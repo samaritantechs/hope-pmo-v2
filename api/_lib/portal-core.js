@@ -8649,7 +8649,7 @@ async function grantApprovalToCode_(db, code) {
   return c.code;
 }
 async function saveRole(db, user, p) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const role = String((p && p.role) || '').trim().toUpperCase();
   if (!role) throw badRequest('A role name is required.');
   // ALL_TABS, not ADMIN_TABS -- the checkbox list above now offers HOPE Loan's seven
@@ -8743,7 +8743,7 @@ async function saveRole(db, user, p) {
    every tab whatever its row says -- and nothing else about any role is touched. */
 const ADV_APPROVALS_BACKUP_KEY = 'ADV_APPROVALS_BACKUP';
 async function resetApprovals(db, user, p, nowMs = Date.now()) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const roleRows = await fetchAll(() => db.from('roles').select('*'));
   let codeRows, on = true;
   try { codeRows = await fetchAll(() => db.from('access_codes').select('code, supervisor, tabs')); }
@@ -8827,7 +8827,7 @@ async function resetApprovals(db, user, p, nowMs = Date.now()) {
    which is exactly the state to start granting from. */
 const ROLE_TABS_BACKUP_KEY = 'ROLE_TABS_BACKUP';
 async function resetRoleTabs(db, user, p, nowMs = Date.now()) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const [roleRows, codeRows] = await Promise.all([
     fetchAll(() => db.from('roles').select('*')),
     fetchAll(() => db.from('access_codes').select('code, tabs')),
@@ -8883,7 +8883,7 @@ async function resetRoleTabs(db, user, p, nowMs = Date.now()) {
 }
 
 async function deleteRole(db, user, p) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const role = String((p && p.role) || '').trim().toUpperCase();
   if (!role) throw badRequest('A role name is required.');
   if (role === 'ADMIN') throw badRequest('The ADMIN role cannot be deleted.');
@@ -9198,7 +9198,7 @@ export function mergeRoles_(roleRows, codeRows) {
 }
 
 async function accessCodes(db, user) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   /* The codes with their advance supervisor (RUN-ME-045), or without it on a database that has
      not got the column yet -- `routingOn` tells the screen which, so the forms can say so. */
   const codesQ = cols => fetchAll(() => db.from('access_codes').select(cols).order('name', { ascending: true }));
@@ -9240,7 +9240,7 @@ async function accessCodes(db, user) {
 /** Add or edit one code from the UI, so a new officer does not require an upload or SQL.
     'ALL' / blank teams means every team -- the same convention auth.js reads. */
 async function saveAccessCode(db, user, p, nowMs = Date.now()) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const code = String((p && p.code) || '').trim();
   if (!code) throw badRequest('code is required');
   if (!p.name || !p.role) throw badRequest('name and role are required');
@@ -9625,7 +9625,7 @@ async function leadersSyncUndo(db, user, p, nowMs) {
 }
 
 async function deleteAccessCode(db, user, p, nowMs = Date.now()) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const code = String((p && p.code) || '').trim();
   if (!code) throw badRequest('code is required');
   // Locking yourself out mid-migration would mean another trip to the SQL editor.
@@ -9701,7 +9701,7 @@ async function callUsers(db, user) {
     officer registering later resolve to the SAME identity -- their call history stays theirs
     across a lost phone, a reinstall or a new handset. */
 async function officerAccounts(db, user) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const [rows, counts0, teamRows] = await Promise.all([
     fetchAll(() => db.from('call_users').select('*').order('name', { ascending: true })),
     callCountsByUser(db),
@@ -9732,7 +9732,7 @@ function normPhone9(v) { return pnorm(v); }
 function officerId(phone9) { return 'U' + h36(phone9); }
 /** Create or update an account. Passing `issuePasscode` returns a fresh one exactly once. */
 async function saveOfficerAccount(db, user, p, nowMs) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const phone = normPhone9(p && p.phone);
   if (!phone) throw badRequest('A 9-digit phone number is required — it is how the officer signs in.');
   const name = String((p && p.name) || '').trim();
@@ -9809,7 +9809,7 @@ async function saveOfficerAccount(db, user, p, nowMs) {
     go first because call_logs references call_users, and a delete that leaves orphaned logs
     would just fail. */
 async function deleteOfficerAccount(db, user, p) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const id = String((p && p.userId) || '').trim();
   if (!id) throw badRequest('userId is required');
   const { data: acct } = await db.from('call_users').select('user_id, name').eq('user_id', id).maybeSingle();
@@ -9827,7 +9827,7 @@ async function deleteOfficerAccount(db, user, p) {
       delete     -> remove the registration entirely, and only then also drop its call logs,
                     which is what a test account deserves. */
 async function removeCallUser(db, user, p) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const id = String((p && p.userId) || '').trim();
   if (!id) throw badRequest('userId is required');
   if (String(p.mode || 'unregister') === 'unregister') {
@@ -11043,6 +11043,18 @@ function requireAdmin(user) {
   if (!(user.tabs || []).includes('settings')) throw forbidden('Settings (admin) permission required.');
 }
 
+/** The narrower gate for the three screens moved off Settings onto their own tab, usermgmt
+    ("settings is getting larger", handbook Part 212): access codes, roles & access, field
+    officer accounts. Everyone who already holds Settings keeps every one of these exactly as
+    before -- this only ADDS a second way in, for a role ticked for usermgmt alone, so a person
+    can be granted just these three without also getting the business settings, the system
+    switch or the AI configuration that `requireAdmin` still guards. */
+function requireUserMgmt(user) {
+  if (!(user.tabs || []).includes('settings') && !(user.tabs || []).includes('usermgmt')) {
+    throw forbidden('Settings or User management permission required.');
+  }
+}
+
 /* =======================================================================================
    THE COMPANY PHONE REGISTER -- enrol, lock, unlock, hand back, write off.
    =======================================================================================
@@ -11968,7 +11980,7 @@ async function lostHandsetsRelease_(db, name) {
   return mine.length;
 }
 async function phoneLost(db, user, p, nowMs = Date.now()) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const code = String((p && p.code) || '').trim();
   const newCode = String((p && p.newCode) || '').trim();
   if (!code) throw badRequest('code is required');
@@ -12055,10 +12067,10 @@ async function phoneLost(db, user, p, nowMs = Date.now()) {
    KEEP) and nothing else of these arguments, so the record says whose phone it was; and a list that was opened before somebody renamed or
    re-registered a row is answered "open the list again" instead of acting on a row the admin was not looking at.
 
-   Admin only (requireAdmin), on the audit record (AUDITED), so a view-only code is refused at the one door before this runs. Nothing is read or
-   written that phoneLost and lostHandsetsMove_ did not already read and write. */
+   Settings or User management only (requireUserMgmt, Part 212), on the audit record (AUDITED), so a view-only code is refused at the one door
+   before this runs. Nothing is read or written that phoneLost and lostHandsetsMove_ did not already read and write. */
 async function phoneLostRow(db, user, p, nowMs = Date.now()) {
-  requireAdmin(user);
+  requireUserMgmt(user);
   const source = String((p && p.source) || '').trim();
   const newCode = String((p && p.newCode) || '').trim();
   const shown = K(lostShownName((p && p.name) || ''));

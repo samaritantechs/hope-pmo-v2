@@ -134,7 +134,7 @@ export const USER_TABS = ['dashboard', 'apps', 'followup', 'assignments', 'promi
    the owner could set up Leave's approval for a GMO's role at all, admin or not. Keeping it ONE
    list (ADMIN_TABS derived from this, not duplicated beside it) is what stops the two drifting
    apart the way they did until this same change: a tab added to one and not the other. */
-export const EXTRA_TABS = ['upload', 'settings', 'audit', 'adjust', 'bonusplan', 'auditrep', 'deduct',
+export const EXTRA_TABS = ['upload', 'settings', 'usermgmt', 'audit', 'adjust', 'bonusplan', 'auditrep', 'deduct',
   'advreq', 'advappr', 'advrep', 'advstaff', 'advfinal', 'leavereq', 'leaveappr', 'leaverep', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
 export const ADMIN_TABS = USER_TABS.concat(EXTRA_TABS);
 
@@ -193,7 +193,7 @@ export function resolveTabs(user, roleTabs) {
   if (isLostRole(user.role)) return [];
   if (String(user.role || '').trim().toUpperCase() === 'ADMIN') return ADMIN_TABS.slice();
   // Everything an admin can SEE, none of what an admin can DO -- upload is a write tool.
-  if (isReadOnly(user)) return USER_TABS.concat(['settings', 'audit']);
+  if (isReadOnly(user)) return USER_TABS.concat(['settings', 'usermgmt', 'audit']);
   /* EMPTY MEANS EMPTY.
        "so if empty in the system show none: the custom ticking aint working"
      This used to fall back to USER_TABS -- twenty-two screens -- whenever the merged list came
