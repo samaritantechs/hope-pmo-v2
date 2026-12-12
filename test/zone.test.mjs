@@ -391,7 +391,8 @@ test('the page asks for the zone at sign-in only, and writes it beside the name 
     'the name line is not  NAME - "ZONE"  any more, or it stopped being written as text');
   assert.ok(!/#meName'\)\.innerHTML/.test(app), 'a name or a zone typed on Teams & Staff must never be drawn as markup');
   // the HOPE LOAN switch asks /api/me again without the zone and replaces S.me: the zone already held is kept
-  assert.ok(/if \(S\.me && x\.body\.zone === undefined\) \{ x\.body\.zone = S\.me\.zone; x\.body\.zones = S\.me\.zones; x\.body\.zoneAll = S\.me\.zoneAll; x\.body\.zoneUnset = S\.me\.zoneUnset; \}\s*\n\s*S\.me = x\.body;/.test(app),
+  // (Part 213 adds stars/starsPct to the same merge-back, on the same line, for the same reason: see test/stars.test.mjs.)
+  assert.ok(/if \(S\.me && x\.body\.zone === undefined\) \{ x\.body\.zone = S\.me\.zone; x\.body\.zones = S\.me\.zones; x\.body\.zoneAll = S\.me\.zoneAll; x\.body\.zoneUnset = S\.me\.zoneUnset;[^}]*\}\s*\n\s*S\.me = x\.body;/.test(app),
     'replacing S.me drops the zone the sign-in paid for');
 });
 

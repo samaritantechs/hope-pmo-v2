@@ -6,6 +6,7 @@ import { requireLinkAllowed, evidenceOf } from './_lib/link-gate.js';
 import { canSwitchWorkspace } from './_lib/workspace.js';
 import { withoutIdleApprovalTab } from './_lib/adv-approver.js';
 import { zoneOfSignIn } from './_lib/zone.js';
+import { leaderStarsOfSignIn } from './_lib/stars.js';
 import { lostSeen, lostShownName, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './_lib/lost-phone.js';
 
 // GET /api/me?code=XXX
@@ -40,6 +41,15 @@ export default withApi(async (req, res) => {
      few minutes and must go on reading exactly what they read. Started here and awaited at the
      end, so it runs beside the reads below and the sign-in is not a round trip slower for it. */
   const zoneAsked = String(req.query.zone || '') === '1' ? zoneOfSignIn(supabase, user) : null;
+  /* THE 5-STAR WIDGET, beside the name (handbook Part 213): "the 5 star rating already have
+     their setting that needs no pilot" -- the owner, 12 Dec 2026. Rides the same ?zone=1 flag
+     as the zone above -- it is the same moment, the real sign-in, not the page's own frequent
+     version poll -- and the same shape: started here, awaited at the end, never a round trip
+     slower for it, never a reason to fail or hold up the sign-in. Nothing of the ADMIN's own
+     is measured (an all-teams GMO is not the admin, and reads the whole company's average,
+     same as anybody else with teams: null); the admin's own sidebar shows no stars. */
+  const starsAsked = (String(req.query.zone || '') === '1' && !admin)
+    ? leaderStarsOfSignIn(supabase, user) : null;
   /* The approval tab is for the people the routing makes approvers, whatever a role is ticked for
      (adv-approver.js): a department that has its own approver does not draw it for the rest.
      leaveappr reads the exact same routing (the owner's own order: the tunnels are advance's),
@@ -55,6 +65,7 @@ export default withApi(async (req, res) => {
     // A view-only code: the page does not offer, and does not quietly ask for, anything that writes (the Teams & Staff screen's leaders sync).
     readOnly: !!user.readOnly,
     ...(zoneAsked ? await zoneAsked : {}),   // zone: 'LAKE ZONE' or '', zones: [...] -- only when asked
+    ...(starsAsked ? await starsAsked : {}), // stars: 1-5 or null, starsPct: a number or null -- only when asked, never for the admin
     tabs,
     /* The version of public/app.html this deployment is serving. The page compares it against
        its own stamp and reloads past the cache when it is behind -- see appBuild() above for
