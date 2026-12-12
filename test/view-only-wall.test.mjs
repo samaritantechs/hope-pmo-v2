@@ -389,9 +389,12 @@ const sweepBook = () => ({
 const noT = (...drop) => ALL_TABS.filter(t => !drop.includes(t));
 const SWEEPERS = {
   'a view-only code (every tab)': { code: Z.aud, name: 'AUD SIX', role: 'AUDITOR', teams: null, readOnly: true, tabs: ALL_TABS.slice() },
-  'a role with every tab but Settings': { code: Z.all, name: 'ALL SEVEN', role: 'MANAGEMENT', teams: null, tabs: noT('settings') },
-  'a GMO who approves': { code: Z.gmo, name: 'G TWO', role: 'GMO', teams: ['KONGOWE', 'TEMEKE'], tabs: noT('settings', 'audit') },
-  'an OPM': { code: Z.opm, name: 'OPM FIVE', role: 'OPM', teams: ['KONGOWE'], tabs: noT('settings', 'audit') },
+  // excludes usermgmt too (Part 212): those three screens answer to EITHER settings or usermgmt (requireUserMgmt), so a reader
+  // who held every OTHER tab, usermgmt included, would legitimately see access codes -- that is the point of the new tab, not a leak
+  'a role with every tab but Settings': { code: Z.all, name: 'ALL SEVEN', role: 'MANAGEMENT', teams: null, tabs: noT('settings', 'usermgmt') },
+  // usermgmt dropped too (Part 212): a GMO/OPM role plausibly holds every other tab, but not the two admin-only screens, nor the third now carved off beside them
+  'a GMO who approves': { code: Z.gmo, name: 'G TWO', role: 'GMO', teams: ['KONGOWE', 'TEMEKE'], tabs: noT('settings', 'audit', 'usermgmt') },
+  'an OPM': { code: Z.opm, name: 'OPM FIVE', role: 'OPM', teams: ['KONGOWE'], tabs: noT('settings', 'audit', 'usermgmt') },
   'a supervised manager': { code: Z.mgr, name: 'MGR THREE', role: 'MANAGER', teams: ['KONGOWE'], tabs: ['dashboard', 'advreq', 'leavereq', 'imprest', 'checklist', 'followup'] },
   'a manager whose supervisor has no name': { code: Z.mgr2, name: 'MGR FIFTEEN', role: 'MANAGER', teams: ['TEMEKE'], tabs: ['dashboard', 'advreq', 'leavereq', 'imprest', 'checklist'] },
   'finance': { code: Z.fin, name: 'FIN FOUR', role: 'FINANCE', teams: null, tabs: ['advrep', 'advfinal', 'leaverep', 'imprest', 'imprep', 'dashboard'] },
@@ -439,6 +442,21 @@ test('NO ANSWER CARRIES SOMEBODY ELSE\'S CODE: every function the portal registe
   const acc = JSON.stringify(await askAs(ADM, 'accessCodes'));
   for (const k of ['gmo', 'mgr', 'fin', 'coll', 'nosup']) assert.ok(acc.includes(Z[k]), 'the admin\'s Access codes list holds the code of ' + k);
   assert.ok(JSON.stringify(await askAs(ADM, 'auditLog')).includes(Z.mgr) && JSON.stringify(await askAs(ADM, 'teams')).includes(Z.team2), 'and the admin\'s audit log and Teams list hold theirs');
+});
+
+test('A SECOND GATE, STRICTLY WIDER, FOR THREE SCREENS ONLY (handbook Part 212): usermgmt answers for accessCodes/officerAccounts exactly where settings always did; neither tab answers for neither', async () => {
+  const db = fakeDb(sweepBook());
+  const NEITHER = { code: 'ZQNONE18', name: 'NOBODY', role: 'NOBODY', teams: null, tabs: ['dashboard'] };
+  const UM_ONLY = { code: 'ZQUM19', name: 'A USER MANAGEMENT CLERK', role: 'USER MGMT CLERK', teams: null, tabs: ['dashboard', 'usermgmt'] };
+  for (const fn of ['accessCodes', 'officerAccounts']) {
+    await assert.rejects(() => portalApi(db, NEITHER, fn, {}, NOW), /Settings or User management permission required/, fn + ': refused with neither tab');
+    await assert.doesNotReject(() => portalApi(db, UM_ONLY, fn, {}, NOW), fn + ': answered to usermgmt alone, with no Settings tab at all');
+  }
+  // the business settings, the system switch and the AI configuration are NOT reachable through usermgmt -- requireAdmin there is unchanged, exactly 'settings'
+  for (const [fn, args] of [['settingSet', { key: 'X', value: '1' }], ['systemOpenSet', { on: true }]]) {
+    await assert.rejects(() => portalApi(db, UM_ONLY, fn, args, NOW), /Settings.*permission required/,
+      fn + ': usermgmt alone does not open the business settings or the system switch');
+  }
 });
 
 test('THE FIVE PLACES, ONE BY ONE: what each answer still says, and what it no longer carries', async () => {

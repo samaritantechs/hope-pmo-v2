@@ -301,7 +301,7 @@ test('THE TAB IS REGISTERED THE WAY EVERY MODULE TAB IS: a nav entry after the a
   const app = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
   assert.match(app, /\{ id:'hopeai',\s+div:'mgmt', label:'Hope Ai'/, 'the nav entry, in the management division');
   assert.ok(app.indexOf("{ id:'audit',") < app.indexOf("{ id:'hopeai',"), 'directly after the audit log');
-  assert.match(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0], /'audit', 'hopeai', 'settings'/, 'placed in the sidebar order');
+  assert.match(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0], /'audit', 'hopeai',/, 'placed in the sidebar order, directly after audit (what follows hopeai is Part 212\'s own placement)');
   assert.match(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1], /hopeai:'hopeai'/, 'mapped to its module');
   assert.match(app, /claudianChats:1, claudianThread:1/, 'both are reads');
   assert.ok(fs.existsSync(path.join(ROOT, 'public/mod/hopeai.js')));

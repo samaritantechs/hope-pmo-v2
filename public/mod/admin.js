@@ -765,11 +765,12 @@ function wireAcRole_(){
 }
 
 VIEWS.settings = function(){
-  return Promise.all([srv('settings'), srv('accessCodes'), srv('officerAccounts'),
-      srv('systemOpenGet'), srvTeams_(),
+  /* accessCodes, officerAccounts and the team count moved to VIEWS.usermgmt (above):
+     this screen no longer fetches any of the three. */
+  return Promise.all([srv('settings'), srv('systemOpenGet'),
       // The roles that sign in through the app only (handbook Part 182). Its failure is drawn on its own card: it never takes Settings down.
       srv('linkRolesGet').catch(function(e){ return { failed: String((e && e.message) || e) }; })]).then(function(r){
-    var st=r[0], ac=r[1], cu=r[2], so=r[3], tm=r[4], lr=r[5];
+    var st=r[0], so=r[1], lr=r[2];
     var sg = S.storage || null;
     if (!sg){
       /* Fired, not awaited: the tab paints now and this fills the storage panel when it
@@ -791,21 +792,10 @@ VIEWS.settings = function(){
     S.claudian = null; S.cpTest = null;
     srv('claudianStatus').then(function(d){ S.claudian = d; cpPaint_(); })
       .catch(function(e){ S.claudian = { error: String((e && e.message) || e) }; cpPaint_(); });
-    S.officers = cu;
-    S.teamCount = (tm.rows||[]).length;
-    S.roles = ac.roles || [];
-    // The roles card and its drawer live on THIS screen now, and both read S.roleMeta.
-    S.roleMeta = { roles: ac.roles || [], allTabs: ac.allTabs || [] };
-    // The code form's supervisor picker reads the codes list, and both forms say when the
-    // routing columns (RUN-ME-045) are not in yet.
-    S.acRows = ac.rows || []; S.routingOn = ac.routingOn; S.routingNote = ac.routingNote || '';
-    // Feeds codeForm's tab checkboxes -- HOPE PMO and HOPE Loan together, same list roleForm
-    // already draws from, so "Extra tabs" stops being a box where a typo grants nothing.
-    S.allTabs = ac.allTabs || [];
-    // Two registers live here because they answer the same question -- who may use this
-    // system: an access code is a PORTAL login, a call user is a PHONE registration.
+    // Access codes, roles & access and officer-account state now live in VIEWS.usermgmt,
+    // which sets it when that tab opens. The edit drawers that read it (codeForm, roleForm,
+    // officerForm) are unmoved below -- they are not tied to which view painted.
     HEAD = '<div class="kpis">' + kpi('Settings', money(st.rows.length))
-        + kpi('Access codes', money(ac.count)) + kpi('Phone users', money(cu.count))
         + sgKpis_(sg)
         + '</div>'
         + '<div class="note" id="sgPlanNote">' + sgPlanNote_(sg) + '</div>'
@@ -900,7 +890,128 @@ VIEWS.settings = function(){
         + '<div class="clact"><button class="btn sm" id="pwSave">Hifadhi / Save</button></div>'
         + '<div id="pwOut" class="note" style="display:none"></div>'
         + '</div></div>'
+      /* THE MASTER SWITCH -- the one that decides whether anybody else can see any of the rest.
+         Closed, the whole company has HOPE Calls and nothing else: no portal, and no button
+         offering it. The admin is never shut out by it -- otherwise there would
+         be no way back. Placed here, right after Change my code, by the owner's choice --
+         access codes, roles & access and field officer accounts moved to usermgmt (above). */
+      + '<div class="card"><div class="card-h">Mfumo kwa watumiaji wote / The system, for everybody'
+        + '<span class="sub">HOPE Calls haiathiriki kamwe / HOPE Calls is never affected</span></div>'
+        + '<div class="cleanbox">'
+        + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
+        + '<span class="chip ' + (so.open ? 'ok' : 'bad') + '" id="soState">'
+          + (so.open ? 'IMEFUNGULIWA / OPEN' : 'IMEFUNGWA / CLOSED') + '</span>'
+        + '<button class="btn sm' + (so.open ? ' danger' : '') + '" id="soToggle">'
+          + (so.open ? 'Funga mfumo / Close the system' : 'Fungua mfumo / Open the system') + '</button>'
+        + '</div>'
+        + '<div class="note" style="margin-top:10px">'
+        + (so.open
+            ? 'Kila mwenye msimbo anaweza kufungua mfumo.'
+              + ' / Everyone with a code can open the portal.'
+            : 'Watumiaji wanaona HOPE Calls pekee. Kitufe cha kubadili kimefichwa,'
+              + ' na seva inakataa hata mtu akijaribu anwani moja kwa moja.'
+              + ' / Users see HOPE Calls only. The switch button is hidden, and the'
+              + ' server refuses the portal\'s addresses even if somebody types them in directly.')
+        + '</div></div></div>'
+      + linkRolesCard_(lr)
+      /* "can we track were they are by the devices without lockapp ... officers have become
+         many and managing them has been like kids ... some even dare escape with our phones
+         and fraud demands of customer installments" -- a live-location link per officer, for
+         whoever has the ordinary HOPE Calls app open with location allowed, lock app or not.
+         See officerBeat/officerLocationsList. A button here rather than a row of numbers on
+         this already-busy screen; the list itself is its own page. */
+      + '<div class="card"><div class="card-h">Mahali walipo maafisa / Officer locations'
+        + '<span class="sub">Hakuna lockapp inayohitajika / No lock app required</span></div>'
+        + '<button class="btn sm" id="sgOfficerLoc">Fungua orodha / Open the list</button></div>'
+      /* THE PRESENTATION SWITCH. HOPE LOAN is being perfected inside this portal before the
+         company has formally received it, so the owner must be able to present HOPE PMO with
+         no trace of it in the sidebar -- and put it back with one press afterwards. Hidden
+         means hidden for every sign-in, this admin's included; nothing is deleted and no data
+         moves either way. The server side of the same rule lives in canSwitchWorkspace(). */
+      + '<div class="card"><div class="card-h">HOPE LOAN kwenye menyu / HOPE LOAN in the sidebar'
+        + '<span class="sub">kuficha hakufuti chochote / hiding deletes nothing</span></div>'
+        + '<div class="cleanbox">'
+        + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
+        + '<span class="chip ' + (hlOn ? 'ok' : 'bad') + '" id="hlState">'
+          + (hlOn ? 'INAONEKANA / SHOWN' : 'IMEFICHWA / HIDDEN') + '</span>'
+        + '<button class="btn sm" id="hlToggle">'
+          + (hlOn ? 'Ficha HOPE LOAN / Hide HOPE LOAN' : 'Onyesha HOPE LOAN / Show HOPE LOAN') + '</button>'
+        + '</div>'
+        + '<div class="note" style="margin-top:10px">'
+        + (hlOn
+            ? 'Ukificha: navs zote za HOPE LOAN zinatoweka kwenye menyu kwa kila mtumiaji, admin pia.'
+              + ' Takwimu na skrini zake zinabaki salama — bonyeza tena kuzirudisha.'
+              + ' / Hidden, every HOPE LOAN nav disappears from the sidebar for every sign-in, admin'
+              + ' included. Its data and screens stay exactly as they are — press again to bring them back.'
+            : 'HOPE LOAN imefichwa: hakuna nav yake inayoonekana kwa yeyote sasa.'
+              + ' Hakuna kilichofutwa — bonyeza kuonyesha tena.'
+              + ' / HOPE LOAN is hidden: none of its navs are visible to anybody right now.'
+              + ' Nothing was deleted — press to show it again.')
+        + '</div></div></div>'
+      + cpCard_(S.claudian)
+      + '<div class="card"><div class="card-h">Tangazo / Announcement'
+        + '<span class="sub">huonekana kwenye kila skrini ya portal baada ya kuingia; si kwenye HOPE Calls / shows on every portal screen after sign-in; not in HOPE Calls</span></div>'
+        + '<div class="fld"><label>Maandishi / Text (max 500)</label>'
+          + '<textarea id="annText" rows="3" maxlength="500" style="width:100%"></textarea></div>'
+        + '<div class="fld"><label>Picha / Picture (optional, under about 450 KB)</label>'
+          + '<input type="file" id="annFile" accept="image/*"></div>'
+        + '<div id="annPrev" style="margin:8px 0"></div>'
+        + '<div style="display:flex;gap:8px">'
+          + '<button class="btn sm" id="annPost" style="flex:1">Tangaza / Post</button>'
+          + '<button class="btn sm ghost" id="annOff">Ondoa / Take it down</button></div>'
+        + '<div class="note">Kila aliyeingia kwenye portal ataliona (akifungua au akirudi kwenye ukurasa), na litabaki hadi kila mmoja alifunge.'
+          + ' Skrini ya kuingia na HOPE Calls hazilionyeshi. Halifichwi — mtu yeyote anayefika kwenye tovuti anaweza kulisoma.'
+          + ' / Everyone signed in to the portal sees it (on opening it or coming back to the tab) and it stays until each person closes it.'
+          + ' The sign-in screen and HOPE Calls do not show it. It is NOT private: anyone who can reach the site can read it.</div>'
+        + '</div>'
+      /* THE RAW KEY/VALUE LIST, FOLDED. It used to be the tab's main table, permanently open
+         below everything else -- a hundred-odd rows of internals that made the whole screen
+         scroll forever, when the honest use of it is "find one key, change it". Same rows,
+         same tap-a-row-to-edit, behind a chip like its two long neighbours. */
+      + fold_('setvals', 'Orodha ya thamani / Settings values',
+              st.rows.length + ' &middot; bofya mstari kubadili / tap a row to edit',
+        '<div class="card">'
+        + bar('<button class="btn sm" id="newSetting">+ Badili thamani / Set a value</button>')
+        + '<div class="scroll"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>'
+        + st.rows.map(function(r){
+            return '<tr data-skey="'+esc(r.key)+'" style="cursor:pointer"><td><code>'+esc(r.key)+'</code></td>'
+              + '<td>'+esc(r.value == null ? '' : String(r.value))+'</td></tr>'; }).join('')
+        + '</tbody></table></div></div>');
+    S.setRows = st.rows;
+    S.rows = []; S.cols = null;
+    ONROW = null;
+  });
+};
 
+/* ACCESS CODES, ROLES & ACCESS AND FIELD OFFICER ACCOUNTS -- carved out of Settings onto
+   their own tab (handbook Part 212): "settings is getting larger". Same three cards, same
+   drawers (codeForm, roleForm, officerForm, below) and the same admin.js module Settings
+   and Teams & Staff already load -- opening whichever of the three is opened first is what
+   fetches it, so no screen pays twice. Server-side, accessCodes/officerAccounts/saveRole/
+   deleteRole/resetApprovals/resetRoleTabs/saveAccessCode/deleteAccessCode/saveOfficerAccount/
+   deleteOfficerAccount/removeCallUser/phoneLost/phoneLostRow moved from requireAdmin to
+   requireUserMgmt (portal-core.js): everyone who already holds Settings keeps every one of
+   these exactly as before; a role ticked for usermgmt alone now ALSO reaches them, without
+   being handed the business settings, the system switch or the AI configuration too. */
+VIEWS.usermgmt = function(){
+  return Promise.all([srv('accessCodes'), srv('officerAccounts'), srvTeams_()]).then(function(r){
+    var ac=r[0], cu=r[1], tm=r[2];
+    S.officers = cu;
+    S.teamCount = (tm.rows||[]).length;
+    S.roles = ac.roles || [];
+    // The roles card and its drawer read S.roleMeta, as they did on Settings.
+    S.roleMeta = { roles: ac.roles || [], allTabs: ac.allTabs || [] };
+    // The code form's supervisor picker reads the codes list, and both forms say when the
+    // routing columns (RUN-ME-045) are not in yet.
+    S.acRows = ac.rows || []; S.routingOn = ac.routingOn; S.routingNote = ac.routingNote || '';
+    // Feeds codeForm's tab checkboxes -- HOPE PMO and HOPE Loan together, same list roleForm
+    // already draws from, so "Extra tabs" stops being a box where a typo grants nothing.
+    S.allTabs = ac.allTabs || [];
+    // Two registers live here because they answer the same question -- who may use this
+    // system: an access code is a PORTAL login, a call user is a PHONE registration.
+    HEAD = '<div class="kpis">' + kpi('Misimbo / Access codes', money(ac.count))
+        + kpi('Akaunti za maafisa / Officer accounts', money(cu.count))
+        + '</div>'
       /* WHO MAY SEE WHAT IS DECIDED ONCE, BY ROLE.
            "remove the tabs column from access codes, I need a new role assign table before
             access codes so it always list all existing roles and i click role - it opens all
@@ -1000,94 +1111,8 @@ VIEWS.settings = function(){
             + '<td class="r">'+money(u.calls)+'</td>'
             + '<td class="r"><button class="btn sm ghost" data-user="'+esc(u.user_id)+'">Simamia / Manage</button></td></tr>';
         }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--mut);padding:20px">Hakuna akaunti bado. / No accounts yet.</td></tr>')
-      + '</tbody></table></div></div>')
-      /* THE MASTER SWITCH -- the one that decides whether anybody else can see any of the rest.
-         Closed, the whole company has HOPE Calls and nothing else: no portal, and no button
-         offering it. The admin is never shut out by it -- otherwise there would
-         be no way back. Placed here, below the officers' accounts, by the owner's choice. */
-      + '<div class="card"><div class="card-h">Mfumo kwa watumiaji wote / The system, for everybody'
-        + '<span class="sub">HOPE Calls haiathiriki kamwe / HOPE Calls is never affected</span></div>'
-        + '<div class="cleanbox">'
-        + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
-        + '<span class="chip ' + (so.open ? 'ok' : 'bad') + '" id="soState">'
-          + (so.open ? 'IMEFUNGULIWA / OPEN' : 'IMEFUNGWA / CLOSED') + '</span>'
-        + '<button class="btn sm' + (so.open ? ' danger' : '') + '" id="soToggle">'
-          + (so.open ? 'Funga mfumo / Close the system' : 'Fungua mfumo / Open the system') + '</button>'
-        + '</div>'
-        + '<div class="note" style="margin-top:10px">'
-        + (so.open
-            ? 'Kila mwenye msimbo anaweza kufungua mfumo.'
-              + ' / Everyone with a code can open the portal.'
-            : 'Watumiaji wanaona HOPE Calls pekee. Kitufe cha kubadili kimefichwa,'
-              + ' na seva inakataa hata mtu akijaribu anwani moja kwa moja.'
-              + ' / Users see HOPE Calls only. The switch button is hidden, and the'
-              + ' server refuses the portal\'s addresses even if somebody types them in directly.')
-        + '</div></div></div>'
-      + linkRolesCard_(lr)
-      /* "can we track were they are by the devices without lockapp ... officers have become
-         many and managing them has been like kids ... some even dare escape with our phones
-         and fraud demands of customer installments" -- a live-location link per officer, for
-         whoever has the ordinary HOPE Calls app open with location allowed, lock app or not.
-         See officerBeat/officerLocationsList. A button here rather than a row of numbers on
-         this already-busy screen; the list itself is its own page. */
-      + '<div class="card"><div class="card-h">Mahali walipo maafisa / Officer locations'
-        + '<span class="sub">Hakuna lockapp inayohitajika / No lock app required</span></div>'
-        + '<button class="btn sm" id="sgOfficerLoc">Fungua orodha / Open the list</button></div>'
-      /* THE PRESENTATION SWITCH. HOPE LOAN is being perfected inside this portal before the
-         company has formally received it, so the owner must be able to present HOPE PMO with
-         no trace of it in the sidebar -- and put it back with one press afterwards. Hidden
-         means hidden for every sign-in, this admin's included; nothing is deleted and no data
-         moves either way. The server side of the same rule lives in canSwitchWorkspace(). */
-      + '<div class="card"><div class="card-h">HOPE LOAN kwenye menyu / HOPE LOAN in the sidebar'
-        + '<span class="sub">kuficha hakufuti chochote / hiding deletes nothing</span></div>'
-        + '<div class="cleanbox">'
-        + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">'
-        + '<span class="chip ' + (hlOn ? 'ok' : 'bad') + '" id="hlState">'
-          + (hlOn ? 'INAONEKANA / SHOWN' : 'IMEFICHWA / HIDDEN') + '</span>'
-        + '<button class="btn sm" id="hlToggle">'
-          + (hlOn ? 'Ficha HOPE LOAN / Hide HOPE LOAN' : 'Onyesha HOPE LOAN / Show HOPE LOAN') + '</button>'
-        + '</div>'
-        + '<div class="note" style="margin-top:10px">'
-        + (hlOn
-            ? 'Ukificha: navs zote za HOPE LOAN zinatoweka kwenye menyu kwa kila mtumiaji, admin pia.'
-              + ' Takwimu na skrini zake zinabaki salama — bonyeza tena kuzirudisha.'
-              + ' / Hidden, every HOPE LOAN nav disappears from the sidebar for every sign-in, admin'
-              + ' included. Its data and screens stay exactly as they are — press again to bring them back.'
-            : 'HOPE LOAN imefichwa: hakuna nav yake inayoonekana kwa yeyote sasa.'
-              + ' Hakuna kilichofutwa — bonyeza kuonyesha tena.'
-              + ' / HOPE LOAN is hidden: none of its navs are visible to anybody right now.'
-              + ' Nothing was deleted — press to show it again.')
-        + '</div></div></div>'
-      + cpCard_(S.claudian)
-      + '<div class="card"><div class="card-h">Tangazo / Announcement'
-        + '<span class="sub">huonekana kwenye kila skrini ya portal baada ya kuingia; si kwenye HOPE Calls / shows on every portal screen after sign-in; not in HOPE Calls</span></div>'
-        + '<div class="fld"><label>Maandishi / Text (max 500)</label>'
-          + '<textarea id="annText" rows="3" maxlength="500" style="width:100%"></textarea></div>'
-        + '<div class="fld"><label>Picha / Picture (optional, under about 450 KB)</label>'
-          + '<input type="file" id="annFile" accept="image/*"></div>'
-        + '<div id="annPrev" style="margin:8px 0"></div>'
-        + '<div style="display:flex;gap:8px">'
-          + '<button class="btn sm" id="annPost" style="flex:1">Tangaza / Post</button>'
-          + '<button class="btn sm ghost" id="annOff">Ondoa / Take it down</button></div>'
-        + '<div class="note">Kila aliyeingia kwenye portal ataliona (akifungua au akirudi kwenye ukurasa), na litabaki hadi kila mmoja alifunge.'
-          + ' Skrini ya kuingia na HOPE Calls hazilionyeshi. Halifichwi — mtu yeyote anayefika kwenye tovuti anaweza kulisoma.'
-          + ' / Everyone signed in to the portal sees it (on opening it or coming back to the tab) and it stays until each person closes it.'
-          + ' The sign-in screen and HOPE Calls do not show it. It is NOT private: anyone who can reach the site can read it.</div>'
-        + '</div>'
-      /* THE RAW KEY/VALUE LIST, FOLDED. It used to be the tab's main table, permanently open
-         below everything else -- a hundred-odd rows of internals that made the whole screen
-         scroll forever, when the honest use of it is "find one key, change it". Same rows,
-         same tap-a-row-to-edit, behind a chip like its two long neighbours. */
-      + fold_('setvals', 'Orodha ya thamani / Settings values',
-              st.rows.length + ' &middot; bofya mstari kubadili / tap a row to edit',
-        '<div class="card">'
-        + bar('<button class="btn sm" id="newSetting">+ Badili thamani / Set a value</button>')
-        + '<div class="scroll"><table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>'
-        + st.rows.map(function(r){
-            return '<tr data-skey="'+esc(r.key)+'" style="cursor:pointer"><td><code>'+esc(r.key)+'</code></td>'
-              + '<td>'+esc(r.value == null ? '' : String(r.value))+'</td></tr>'; }).join('')
-        + '</tbody></table></div></div>');
-    S.acRows = ac.rows; S.cuRows = cu.rows; S.setRows = st.rows;
+      + '</tbody></table></div></div>');
+    S.acRows = ac.rows; S.cuRows = cu.rows;
     S.rows = []; S.cols = null;
     ONROW = null;
   });
