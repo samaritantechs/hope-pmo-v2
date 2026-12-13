@@ -13959,8 +13959,46 @@ Nothing on `/api/upload` (a test holds that the module is never loaded there). O
 - Nothing seen on a live phone or the live book; the function's live seconds are not known.
 - "Available ones" is my reading (the officers who rang a portfolio number today). The other reading of the sentence, the share of portfolio numbers that were reached, is one line if it was meant.
 - The average is up to five minutes old (thirty while the database is slow) and the officer's own count is fresh, so early in a day a percentage can read high for a few minutes; the first officer to reach a customer reads 100%.
-- No ready answer for the helper (the AI-off path) and no `hints` tip for the stars; the card's questions are mine.
+- No ready answer for the helper (the AI-off path) and no `hints` tip for the stars; the card's questions are mine. **(The ready answer was added the same afternoon: addendum 1, below. The `hints` tip is still not written.)**
 - The two real-browser checks were not broken on purpose (the unit tests were: section 7).
 - On phones narrower than 340 px a widget is 64 px (its caption goes under the figure) and the table slides by a few pixels in its own box.
 - A very long single word in an officer's name can break in the narrow name column at 360 px.
 - The rest of the tasking of 12 Dec is not built yet; it follows item by item (the ledger).
+
+### Part 216, addendum 1 — the helper's ready answer for the stars (13 Dec, the same afternoon)
+
+No new order of the owner's: it was owed. #909 gave Claudian-PMO a knowledge card for the stars, and a card is used only when the AI is ON; section 9 above said "No ready answer for the helper (the AI-off path)". The standing order of 1 Dec (Part 187, ledger A056) is that a change staff will see teaches the helper in the same commit, and the ready answers are the whole helper while the switch is off, and what a tap gives while it is on.
+
+**What it is.** One more ready answer, `stars-levels` (the 38th), for EVERYBODY: the stars stand in the header of HOPE Calls and in the portal's sidebar, and the phone is where an officer asks. Its question is *Nyota kando ya jina langu zinamaanisha nini? / What do the stars beside my name mean?* and it says:
+
+- five levels, each with its own colour and word, and where each begins: **Chini sana** under 50%, **Chini** from 50%, **Wastani** from 75%, **Nzuri** from 95%, **Bora** from 120%;
+- a field officer in HOPE Calls is measured on the customers talked to today against the average of the officers calling today (100% is the average); a leader on last full week against target;
+- on the phone, a tap on the stars shows the numbers;
+- no stars means it is not measured yet.
+
+398 characters in Swahili and 409 in English (the ceiling is 420). It states no figure of anybody's, no setting and no screen of the portal, so a phone person may read it.
+
+**Its keys** (`api/_lib/claudian-faq-keys.js`, 27): `nyota` and `stars`, which no other entry has, and phrases for the singular and for the ways it is asked (`five_star`, `star_rating`, `star_zangu`, `rangi_ya_nyota`, `wastani_wa_maafisa` ...). **A lone `star` is not a key:** a key of four letters is a stem, and it touches *start*, which is the advice entry's word. **The level words are not keys:** *chini sana*, *wastani*, *nzuri* and *bora* are ordinary words of the work ("makusanyo yako chini sana" is not a question about the stars).
+
+**Measured before it was believed** (the lesson of Parts 188 and 201: a new entry is compared on every stored question, not only on the floors). The 2,598 stored questions (the matcher's fixture and the cards') were put to the catalogue as it was and as it is, for five kinds of person: 12,965 pairs. **65 changed, and every one is a question about the stars that had no ready answer and has one now** (thirteen questions, five people); nothing else moved, although one more entry moves every key's weight a little. One of the thirteen, *nyota za meneja zinatokana na nini* asked by the admin, had been answered with the Expected Defaulters answer (the stem *inatoka* is inside *zinatokana*); it is answered with the stars now.
+
+**Held by tests** (`test/stars-helper.test.mjs`, 8 tests):
+
+1. it is everybody's: offered to five kinds of person in both languages; no portal screen, no placeholder and no 300 in it;
+2. the four percentages are the code's own lines between the levels (`starsFromPctOfTarget`), each at its edge and just under it, in both languages;
+3. the five words are the two pages' own (`STAR_LEVELS_` in `public/call.html` and `public/app.html`), in their order, and the knowledge card names the same five;
+4. the two yardsticks are the server's: an officer who talked to exactly the average reads 100% (`officerStarsOf`), which the answer's own lines put at the fourth level;
+5. eighteen ways of asking find it, for all five people;
+6. through the real handler with the AI off: a typed question is answered with it in the panel's language, and a tap answers;
+7. a question that asks for the person's OWN number of stars ("nina nyota ngapi leo") is offered the answer and never answered with it (the matcher's own-figure rule, Part 163);
+8. eighteen neighbours bring it neither given nor offered: a lone "start", collection that is "chini sana", an average of something else, the level words by themselves.
+
+The matcher's question fixture has the entry with fourteen questions; they are mine, and the fixture's note says so.
+
+**Deliberate breaks on a copy of the repository: 29, all 29 caught at the first run, none missed, none that could not be built** (the answer's numbers and words in each language, its reach, its yardsticks, eight breaks of the keys, four of the band edges in `api/_lib/stars.js`, the pages' table, the card, and an officer measured against 300 in the code).
+
+The whole suite: 3,381 tests, all pass.
+
+**Cost (CLAUDE.md section 1).** Nothing on `/api/upload` or `/api/call` (the helper is a function of its own, and the import-graph test holds that). No read. One more line in everybody's list of ready questions. No page changed: `BUILD`, `CALL_BUILD` and the app version are as they were, and nothing reloads.
+
+**Not done, said plainly.** The questions are mine, not strangers': the Hope Ai report's list of typed questions with no answer is where the real ones will show. No `hints` tip (it needs SQL run by hand; the card a tap opens says the same). The Swahili is mine and the owner's to correct. With the AI ON a typed question still goes to the model first, where the knowledge card of #909 serves it. Nothing was run against the real provider. Not read by a second reader.

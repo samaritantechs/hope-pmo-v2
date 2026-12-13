@@ -118,6 +118,13 @@ const ENTRIES = [
     sw: { q: 'Nikigusa taarifa kwenye kengele inafanya nini?', a: 'Taarifa inayotaja mteja ina mshale mdogo upande wa kulia: ukiigusa (kwenye kompyuta, ukibofya) kadi ya mteja huyo inafunguka, ikiwa na deni, hali, historia na fomu ya ufuatiliaji. Taarifa isiyo na mshale haitaji mteja, inasomwa tu. Mteja asiye kwenye orodha zako anapata kadi inayosema hivyo, na kwenye simu anapata ujumbe.' },
     en: { q: 'What happens when I tap a notification?', a: 'A notification that names a customer has a small arrow at its right: tap it (click, on the computer) and that customer\'s card opens, with the arrears, status, history and the follow-up form. One with no arrow names no customer and is only read. A customer who is not on your lists gets a card that says so, and on the phone a message.' } },
 
+  /* THE STARS BESIDE A PERSON'S NAME (the owner, 12 and 13 Dec 2026, handbook Part 216). For EVERYBODY: the stars stand in the header of HOPE Calls and in the portal's sidebar, and the phone is where an officer
+     asks what they are. It states no figure of anybody's: the four percentages are the fixed lines between the levels (starsFromPctOfTarget, api/_lib/stars.js: a test holds the answer to the code), and
+     the two yardsticks are the ones the server measures by (an officer: the average of the officers calling today; a leader: last full week against target). */
+  { id: 'stars-levels', any: true,
+    sw: { q: 'Nyota kando ya jina langu zinamaanisha nini?', a: 'Ngazi tano, kila moja na rangi na neno lake: Chini sana (chini ya 50%), Chini (kuanzia 50%), Wastani (kuanzia 75%), Nzuri (kuanzia 95%), Bora (kuanzia 120%). Afisa kwenye HOPE Calls hupimwa kwa wateja alioongea nao leo dhidi ya wastani wa maafisa wanaopiga leo (100% ni wastani); kiongozi kwa wiki kamili iliyopita dhidi ya malengo. Kwenye simu, gusa nyota kuona namba. Bila nyota: bado haijapimwa.' },
+    en: { q: 'What do the stars beside my name mean?', a: 'Five levels, each with its own colour and word: Chini sana (under 50%), Chini (from 50%), Wastani (from 75%), Nzuri (from 95%), Bora (from 120%). A field officer in HOPE Calls is measured on the customers talked to today against the average of the officers calling today (100% is the average); a leader on last full week against target. On the phone, tap the stars for the numbers. No stars: not measured yet.' } },
+
   // ---- the phone app ----
 
   /* THE PAYMENT STEPS BY SMS, FROM THE CUSTOMER'S CARD (the owner, 3 Dec 2026, handbook Part 201). For EVERYBODY, the phone included: the button is on the phone's customer card (and on the portal's
