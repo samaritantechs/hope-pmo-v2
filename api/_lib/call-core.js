@@ -17,7 +17,7 @@ import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjust
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
 import { statusWithPaid } from './settled.js';
 /* The docket is the key under every comment and pinned point -- see docket.js and history.js. */
-import { docketKeyOf, refFor } from './docket.js';
+import { docketKeyOf, refFor, customerRefKeys } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
 /* The collection role has ONE definition in this system and it lives here -- a setting, not a
    constant, because it is typed by a person. Asking the same question the PMO board asks is
@@ -2246,7 +2246,12 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
      shows, on a mobile connection, for every one of them. */
   /* The customer's registered complaints come back with their history -- the officer about to
      ring somebody must know there is an open complaint BEFORE the call. One keyed read,
-     allowed to fail quietly so the history never stops loading over its side-dish. */
+     allowed to fail quietly so the history never stops loading over its side-dish.
+     THE CUSTOMER'S, NOT THE LOAN'S (handbook Part 217; the owner, 12 Dec: "if it is filled with
+     customer ref no or docket no - the complaint goes to customer card too"): the read asks for
+     every number a complaint about this customer may be stored under (customerRefKeys, docket.js:
+     this REF, the docket, the customer's other loans) where it asked for the REF's exact text.
+     The SAME one read, on the same index; nothing is added to a list, the sync or the boot. */
   /* THE HISTORY IS THE CUSTOMER'S, NOT THE LOAN'S: commentsOf reads by docket (every REF of this
      customer) where the database has the key, by ref alone where it has not -- one read either
      way, one rule for the phone and the portal. The pinned points are keyed the same way. */
@@ -2255,7 +2260,7 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
     commentsOf(db, { ref, cols: 'comment, fu_status, created_by, created_at, new_number, promise_date, promise_amt', limit: COMMENT_LIMIT }, nowMs),
     runQuery(() => db.from('complaints')
       .select('complainant, category, details, status, created_at')
-      .eq('ref', String(ref)).order('created_at', { ascending: false }).limit(10)),
+      .in('ref', customerRefKeys(ref)).order('created_at', { ascending: false }).limit(10)),
     skipLoc ? null : withDocketKey(db, nowMs, key, k => withHist_(db, nowMs, on => runQuery(() => {
       let q = db.from('customer_locations')
         .select(on ? 'party, lat, lng, acc, saved_by, saved_at, hist' : 'party, lat, lng, acc, saved_by, saved_at');

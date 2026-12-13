@@ -101,7 +101,13 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // (tools/claudian-cards-compare.mjs: 4 of 14,784 pairs differ, 3 of them toward the new card, none pushed out, one pair of admin cards changed places).
   assert.ok(M.self >= 905, M.self + ' of ' + M.own + ' questions found their own card (measured 941 = 77%; before the 24 new cards 657 of 864 = 76%)');
   assert.ok(M.first >= 715, M.first + ' had their own card FIRST (measured 751)');
-  assert.ok(M.wrongFirst <= 447, M.wrongFirst + ' had another card first (measured 442; 435 before the card of Part 215; 405 at Part 196)');
+  // Part 217 (13 Dec): the card reports-complaints-list (the Complaint Register's 30-day window and its team box, moved out of reports-complaints when that card took the
+  // REF-or-docket rule) and its twelve questions were added. Measured before it, on 1,308 questions of 109 cards: 1,012 found, 796 first, 443 with another card first, 69 with
+  // none. With it, on 1,320 of 110: 1,023 found (its own 11 of 12), 796 first, 455 with another card first, 69 with none. The ONE ceiling that moved is "another card first",
+  // 447 to 460, and the reason is Part 215's again: in eleven of the new card's twelve questions its sibling of the same screen is put first (a question about complaints says
+  // "lalamiko" or "complaint", which are that card's keys) and BOTH cards are sent. No older question lost a card (tools/claudian-cards-compare.mjs: 4 of 15,084 pairs differ,
+  // all four the sibling's own questions about the window and the team box, which now get the new card as well; none pushed out, no weight moved).
+  assert.ok(M.wrongFirst <= 460, M.wrongFirst + ' had another card first (measured 455; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
   assert.ok(M.none <= 72, M.none + ' found no card at all (measured 68)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));

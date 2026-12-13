@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { fetchAll, runQuery , rpcAll, isBusyFailure, STALE_OK_MS, errWords } from './supabase.js';
-import { docketKeyOf } from './docket.js';
+import { docketKeyOf, customerRefKeys, complaintRefClean, complaintRefDigits } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
 import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
@@ -1329,11 +1329,14 @@ async function comments(db, user, { ref }) {
      stops loading over its side-dish is a worse history. */
   /* BY DOCKET, like the phone: commentsOf (history.js) is the one read of a customer's notes, so
      the drawer and the card can never show two histories. Each row carries the ref it was about. */
+  /* AND THE COMPLAINTS ARE THE CUSTOMER'S TOO (handbook Part 217): filed under this REF, under the
+     customer's docket or under another loan of theirs (customerRefKeys, docket.js), in the one read
+     this drawer already made. The phone's card asks the same list. */
   const [hist, compRes] = await Promise.all([
     commentsOf(db, { ref, cols: 'comment, fu_status, promise_date, promise_amt, new_number, created_by, created_at', limit: 200 }),
     runQuery(() => db.from('complaints')
       .select('complainant, category, details, status, resolution, created_at')
-      .eq('ref', String(ref)).order('created_at', { ascending: false }).limit(20)),
+      .in('ref', customerRefKeys(ref)).order('created_at', { ascending: false }).limit(20)),
   ]);
   return { rows: hist.rows, byDocket: hist.byDocket,
     complaints: (compRes && !compRes.error && compRes.data) ? compRes.data : [] };
@@ -1632,8 +1635,13 @@ async function saveComplaint(db, user, p, nowMs) {
   if (p.team && !teamAllowed(user, p.team)) throw forbidden(`You do not have access to team ${p.team}.`);
   const at = new Date(nowMs).toISOString();
   const status = CX_STATUSES.includes(p.status) ? p.status : 'Open';
+  /* THE NUMBER BOX (handbook Part 217): a REF or a docket, however it was typed, is stored as its
+     digits, which is what puts the complaint on the customer's card (complaintRefClean, docket.js:
+     the one rule, the card's read is its other half). Words in the box are kept as typed and attach
+     to no card; the answer says which it was (`onCard`), so the screen can tell the person. */
+  const cleanRef = complaintRefClean(p.ref);
   const fields = {
-    ref: p.ref || null, team: p.team || null, complainant: String(p.complainant).trim(),
+    ref: cleanRef, team: p.team || null, complainant: String(p.complainant).trim(),
     phone: p.phone || null, category: p.category || null, channel: p.channel || null,
     details: p.details || null, resolution: p.resolution || null, status,
   };
@@ -1664,7 +1672,7 @@ async function saveComplaint(db, user, p, nowMs) {
     note: fields.resolution || fields.details || null, created_by: user.name, created_at: at,
   });
   if (lErr) throw new Error(lErr.message);
-  return { id, action };
+  return { id, action, ref: cleanRef, onCard: !!complaintRefDigits(cleanRef) };
 }
 async function complaintLog(db, user, { id }) {
   if (!id) throw badRequest('id is required');

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { complaintRefClean } from './docket.js';
 import { buildHeaderMap, normalizeHeader, col, num, dateOrNull, timeOrNull, dsText, normPhone, textOrNull, nameOrNull, normTeam, stampOrNull, inferDayFirst, tightestSpanIsDayFirst, nearestToDayIsDayFirst,
   digitsCell, accountCell, phoneCell, nidaBirth } from './parse.js';
 
@@ -711,7 +712,7 @@ export function importComplaints(csvRows) {
   const objs = rowsToObjects(csvRows);
   const dayFirst = dayFirstOf_(objs, COMPLAINT_DATE_COLUMNS);
   return objs.map(({ raw: r, h }) => ({
-    ref: textOrNull(col(r, h, ...REF_HEADERS)),
+    ref: complaintRefClean(textOrNull(col(r, h, ...REF_HEADERS))),      // a REF or a docket is stored as its digits, as a typed complaint's is (docket.js, handbook Part 217)
     team: normTeam(col(r, h, 'TEAM')),
     complainant: textOrNull(col(r, h, 'COMPLAINANT')),
     phone: normPhone(col(r, h, 'PHONE')),

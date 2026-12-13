@@ -49,3 +49,59 @@ export function docketKeyOf(ref, docketNo) {
   const trackLen = digits.slice(-1) === '0' ? 2 : 1;
   return digits.slice(0, digits.length - trackLen);
 }
+
+/* =====================================================================================
+   A COMPLAINT GOES TO THE CUSTOMER'S CARD BY THE NUMBER TYPED ON IT (handbook Part 217).
+   =====================================================================================
+     "Compalaint register is not yet being serious so if it is filled with customer ref no or
+      docket no - the complaint goes to customer card too."        -- the owner, 12 Dec 2026
+
+   A complaint has ONE box for the customer's number, typed by hand at the customer-service desk.
+   The card used to ask for the complaints whose box held EXACTLY the card's REF as text, so a
+   complaint filed under the customer's docket (4-380-552761), under another loan of the same
+   customer, or with a blank or a dash in the number, was on no card and nothing said so.
+
+   TWO HALVES OF ONE RULE, both here and nowhere else:
+
+   complaintRefClean -- what the box is STORED as. A number, however it was written (dashes,
+     dots, slashes, blanks, a "REF#" or "Docket" in front), is stored as its digits: "THE KEY IS
+     DIGITS ONLY" (the note at the top of this file). Anything else (a name, "N/A", two numbers
+     in one box) is kept as typed, trimmed: nothing is guessed, and it attaches to no card.
+
+   customerRefKeys -- every number a complaint about THIS card's customer may be stored under:
+     the card's own REF, the customer's docket (its digits; and written with its dashes, for a
+     complaint stored before this rule), and the REF of every other loan of the same customer
+     (tracks 1 to 10, the range a bare reference says without ambiguity: the note above). The
+     card asks for all of them in the ONE read it already made (`ref in (...)`, the same index).
+
+   The history beside the complaints is the customer's, not the loan's (history.js); now the
+   complaints are too. WHAT THIS CANNOT TELL APART is what the docket rule itself cannot: a
+   number that is one customer's docket and, digit for digit, another customer's loan. Such a
+   complaint shows on both cards, with the complainant's name on it. Never hidden, never guessed. */
+const LABEL_WORDS = /\b(?:ref(?:erence)?|docket|dkt|kumb(?:ukumbu)?|namba|no|na|number)\b\.?/gi;
+/** The digits of a complaint's number box when the box holds ONE number, else ''. A REF is at most a ten-digit docket and a two-digit track; more digits than that is two numbers in one box. */
+export function complaintRefDigits(typed) {
+  const s = String(typed == null ? '' : typed).replace(LABEL_WORDS, ' ').replace(/[#:]/g, ' ').trim();
+  if (!s || !/^[\d\s.\-\/]+$/.test(s)) return '';
+  const d = s.replace(/\D/g, '');
+  return d.length >= 3 && d.length <= 13 ? d : '';
+}
+/** What a complaint's number box is stored as: the digits of a number, else what was typed (trimmed, blanks run together), else null. */
+export function complaintRefClean(typed) {
+  const s = String(typed == null ? '' : typed).replace(/\s+/g, ' ').trim();
+  if (!s) return null;
+  return complaintRefDigits(s) || s;
+}
+/** Every stored number under which a complaint about the customer of this REF may be filed. Never empty for a REF that says anything; [] for none (a card with no REF asks for nothing). */
+export function customerRefKeys(ref) {
+  const raw = String(ref == null ? '' : ref).trim();
+  if (!raw) return [];
+  const out = new Set([raw]);
+  const k = docketKeyOf(raw);          // the digits of the REF less its track: a REF written with a dash or a blank is read by its digits here, so its plain-digit form comes back among the tracks below
+  if (k) {
+    out.add(k);
+    if (k.length >= 5) out.add(k.slice(0, 1) + '-' + k.slice(1, 4) + '-' + k.slice(4));
+    for (let t = 1; t <= 10; t++) out.add(refFor(k, t));
+  }
+  return [...out];
+}
