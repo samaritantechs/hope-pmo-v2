@@ -28,7 +28,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
 /* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, a red + in a circle since Part 184 and its addendum 1; the flag is still x18): one cached set of the REFs in Extra followup, asked of one database function once for the whole process -- see extra-marks.js. Started and awaited
    exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
-import { starsFromPctOfTarget, leaderStarsPct, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
+import { starsFromPctOfTarget, leaderStarsDetail, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
     endpoints, same shapes, so call.html works against either system. Differences are all
@@ -363,14 +363,20 @@ async function boot(db, [dev], nowMs, ctx) {
   const [systemAdmin, lt] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs)]);
   const lost = isLostRole(cu.role);
   // ONE more small, budgeted read (performance_records), leaders only, off the live team scope
-  // just resolved above: the same figure the portal sidebar shows that leader (handbook Part 213).
-  const leaderPctLive = (!lost && cu.is_leader) ? await leaderStarsPct(db, (!lt || !lt.length) ? null : lt, nowMs) : null;
-  /* WHAT THE HEADER'S STARS SAY, and by what (handbook Parts 213 and 216). A leader: last full week's average of sales, collection and recovery
-     against target for their own teams (basis 'week'). An officer: the customers they talked to today against the average of the officers who
-     are calling today, over every team (basis 'avg': officerStarsOf, from the SAME roll `today` is built from and the yardstick asked for
-     above). A lost phone: nothing. The numbers behind the stars go with them, so that the page can SAY what it drew when the stars are tapped. */
+  // just resolved above: the same figure the portal sidebar shows that leader (handbook Part 213),
+  // kept beside the sales/collection/recovery it was averaged from (Part 216, addendum 2: "show
+  // the progress in all aspects to that average in that card") -- ONE read either way.
+  const leaderDetail = (!lost && cu.is_leader) ? await leaderStarsDetail(db, (!lt || !lt.length) ? null : lt, nowMs) : null;
+  /* WHAT THE HEADER'S STARS SAY, and by what (handbook Parts 213, 216 and its addendum 2). A leader: last full week's average of sales,
+     collection and recovery against target for their own teams (basis 'week'), with the three figures that made it up for the tapped card.
+     An officer: the customers they talked to today against the average of the officers who are calling today, over every team (basis 'avg':
+     officerStarsOf, from the SAME roll `today` is built from and the yardstick asked for above). A lost phone: nothing. The numbers behind the
+     stars go with them, so that the page can SAY what it drew when the stars are tapped. */
   const starsOut = lost ? { stars: null, starsPct: null, starsBasis: null }
-    : cu.is_leader ? { stars: starsFromPctOfTarget(leaderPctLive), starsPct: leaderPctLive == null ? null : Math.round(leaderPctLive * 10) / 10, starsBasis: 'week' }
+    : cu.is_leader ? { stars: starsFromPctOfTarget(leaderDetail.pct), starsPct: leaderDetail.pct == null ? null : Math.round(leaderDetail.pct * 10) / 10, starsBasis: 'week',
+        starsSales: leaderDetail.sales == null ? null : Math.round(leaderDetail.sales * 10) / 10,
+        starsCollection: leaderDetail.collection == null ? null : Math.round(leaderDetail.collection * 10) / 10,
+        starsRecovery: leaderDetail.recovery == null ? null : Math.round(leaderDetail.recovery * 10) / 10 }
       : { ...officerStarsOf(callPortfolioFigures(roll).pfCalls, reachAsked ? await reachAsked : null), starsBasis: 'avg' };
   /* THE LINK RULE, AT HOPE CALLS' OWN LOGIN (link-gate.js, handbook Part 182).
 
@@ -474,9 +480,11 @@ async function boot(db, [dev], nowMs, ctx) {
     syncEverySec: (!syncSec || isNaN(syncSec)) ? 300 : Math.max(60, Math.min(3600, syncSec)),
     logoutEnabled: logoutSetting !== 'NO' && logoutSetting !== 'FALSE' && logoutSetting !== '0',
     today: callTotals(roll),
-    /* THE 5-STAR WIDGET, centre of the HOPE Calls header (handbook Parts 213 and 216): `stars` 1 to 5 or null, with what they were measured by
-       (starsOut, above): starsPct and starsBasis for everybody, and for an officer the three numbers behind the percentage (starsOwn: the
-       customers talked to today; starsAvg: the average of the starsN officers calling today). Null means "not measured": drawn as nothing. */
+    /* THE 5-STAR WIDGET, centre of the HOPE Calls header (handbook Parts 213, 216 and its addendum 2): `stars` 1 to 5 or null, with what they were
+       measured by (starsOut, above): starsPct and starsBasis for everybody; for an officer the three numbers behind the percentage (starsOwn: the
+       customers talked to today; starsAvg: the average of the starsN officers calling today); for a leader starsSales/starsCollection/starsRecovery,
+       each metric's own percentage of target for the week (null where that metric has no record), so the tapped card can say what made up the
+       average. Null throughout means "not measured": drawn as nothing. */
     ...starsOut,
   };
 }

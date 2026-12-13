@@ -278,11 +278,19 @@ const cardState = page => page.evaluate(() => {
   if (bg.classList.contains('hide') || !card) return { open: false, html: bg.innerHTML };
   const b = card.getBoundingClientRect(), bar = card.querySelector('.sp-bar'), fill = bar ? bar.querySelector('i') : null, mark = bar ? bar.querySelector('b') : null;
   const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
+  // "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2)
+  const aspects = Array.prototype.map.call(card.querySelectorAll('.sp-aspect'), el => {
+    const abar = el.querySelector('.ab'), afill = abar ? abar.querySelector('i') : null, amark = abar ? abar.querySelector('em') : null;
+    const rect = el.getBoundingClientRect();
+    return { label: txt(el.querySelector('.al span')), pct: txt(el.querySelector('.al b, .al small')), fill: afill ? afill.style.width : '', mark: amark ? amark.style.left : '',
+      colour: afill ? afill.style.backgroundColor : '', inside: rect.left >= 0 && rect.right <= window.innerWidth + 0.5 };
+  });
   return { open: true, level: txt(card.querySelector('.sp-level')), lines: Array.prototype.map.call(card.querySelectorAll('.sp-l'), txt), stars: card.querySelectorAll('.sp-stars span').length,
     starColors: Array.prototype.map.call(card.querySelectorAll('.sp-stars span'), x => x.style.color),
     fill: fill ? fill.style.width : '', mark: mark ? mark.style.left : '', markLbl: txt(card.querySelector('.sp-mark')), foot: txt(card.querySelector('.sp-foot')),
+    aspects, aspectsBlock: !!card.querySelector('.sp-aspects'),
     inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5,
-    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-mark'), e => e.scrollWidth > e.clientWidth + 1).length };
+    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-mark, .sp-aspect .al'), e => e.scrollWidth > e.clientWidth + 1).length };
 });
 
 let c = await enterAppDirect('none', { stars: null });
@@ -343,7 +351,25 @@ let card = await cardState(c.page);
 check('B a leader\'s card says last week against target, with the target marked on the bar', card.open && card.level === 'Wastani / Fair'
   && card.lines[0] === 'Wiki iliyopita timu zako zilifikia 87.5% ya malengo Last week your teams reached 87.5% of target'
   && parseFloat(card.fill) === 58.3 && parseFloat(card.mark) === 66.7 && card.markLbl === 'lengo / target', JSON.stringify(card));
+check('B with no three figures sent at all (an older cached answer) there is no aspects block -- never a half-built card', !card.aspectsBlock, JSON.stringify(card.aspects));
 await keep(c.page, 'call-stars-card-leader.png');
+await c.ctx.close();
+// "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2)
+for (const width of [390, 360]) {
+  const d = await enterAppDirect('leader-aspects-' + width, { stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: 80, starsCollection: 95.5, starsRecovery: null }, width);
+  await d.page.click('#callStars');
+  await d.page.waitForTimeout(150);
+  const dc = await cardState(d.page);
+  const P = 'B ' + width + ' px: ';
+  check(P + 'the average\'s own card now also says the three aspects it is made of', dc.open && dc.aspectsBlock && dc.aspects.length === 3, JSON.stringify(dc.aspects));
+  check(P + 'sales and collection each in the level\'s own colour, their own bar, their own percentage', dc.aspects[0].label === 'Mauzo / Sales' && dc.aspects[0].pct === '80%' && parseFloat(dc.aspects[0].fill) === 53.3
+    && dc.aspects[1].label === 'Makusanyo / Collection' && dc.aspects[1].pct === '95.5%' && dc.aspects[0].colour === dc.aspects[1].colour, JSON.stringify(dc.aspects));
+  check(P + 'recovery, never stored this week, says so and has no bar of its own', dc.aspects[2].label === 'Marejesho / Recovery' && dc.aspects[2].pct === 'haijapimwa / not measured' && dc.aspects[2].fill === '', JSON.stringify(dc.aspects[2]));
+  check(P + 'the card still fits the screen and nothing in it, the three aspects included, is cut', dc.inside && dc.cut === 0 && dc.aspects.every(a => a.inside), JSON.stringify([dc.inside, dc.cut, dc.aspects.map(a => a.inside)]));
+  await keep(d.page, 'call-stars-card-leader-aspects-' + width + '.png');
+  await d.ctx.close();
+}
+c = await enterAppDirect('leader-after-aspects', { stars: 3, starsPct: 87.5, starsBasis: 'week' });
 // the five levels on the phone: the same colours and words as the portal's
 const five2 = await c.page.evaluate(() => [1, 2, 3, 4, 5].map(n => {
   window.callStarsPaint_({ stars: n, starsPct: 50, starsBasis: 'week' });

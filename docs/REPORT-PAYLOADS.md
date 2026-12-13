@@ -365,6 +365,8 @@ notifications:      items[{kind, id, ref, team, who, by, what, at, unseen; promi
   numbers spoken to for longer than the minimum seconds, a number once a day), `starsAvg` (the average of the officers calling today in every team,
   one decimal) and `starsN` (how many officers that is); `starsPct` is `starsOwn` over that average, whole (100 = exactly the average). The average
   comes from the database function `officers_reach_today` (`db/RUN-ME-103`); until it is installed every one of these is null for an officer.
-  `starsBasis: 'week'` is a leader: `starsPct` is last full week's sales, collection and recovery against target, averaged (one decimal). A lost
-  phone has `starsBasis: null`. The portal's sign-in answer (`/api/me?zone=1`) carries `stars` and `starsPct` for a leader, always the week's.
-  The report (`api_callReport`) carries `starsNote` only when the server already knows that the function is not installed.
+  `starsBasis: 'week'` is a leader: `starsPct` is last full week's sales, collection and recovery against target, averaged (one decimal), and
+  `starsSales`/`starsCollection`/`starsRecovery` are each of those three on its own (one decimal, null where that metric has no stored record for
+  the week) -- what the average on the tapped card is made of (handbook Part 216, addendum 2). A lost phone has `starsBasis: null`. The portal's
+  sign-in answer (`/api/me?zone=1`) carries `stars` and `starsPct` for a leader, always the week's, but not the three-metric breakdown: the portal
+  has no card to show it on. The report (`api_callReport`) carries `starsNote` only when the server already knows that the function is not installed.
