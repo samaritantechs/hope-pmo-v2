@@ -28,7 +28,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
 /* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, a red + in a circle since Part 184 and its addendum 1; the flag is still x18): one cached set of the REFs in Extra followup, asked of one database function once for the whole process -- see extra-marks.js. Started and awaited
    exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
-import { starsFromPctOfTarget, leaderStarsPct, TARGET_CALLS_DAILY_DEFAULT } from './stars.js';
+import { starsFromPctOfTarget, leaderStarsPct, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
     endpoints, same shapes, so call.html works against either system. Differences are all
@@ -297,8 +297,9 @@ function callBuild_() {
 async function boot(db, [dev], nowMs, ctx) {
   // CALL_MIN_SECS rides the same one `in` query (23 Nov 2026): the officer's own day says how many numbers were reached, by the one rule.
   // LINK_KEY rides it too (30 Nov 2026): the roles that do not come in through the web link (link-gate.js). One more key, no more reads.
-  // TARGET_CALLS_DAILY rides it too (handbook Part 213): an officer's own 5-star widget is their portfolio calls today against this target.
-  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY, 'TARGET_CALLS_DAILY'];
+  // TARGET_CALLS_DAILY rode it from 12 to 13 Dec 2026 (handbook Part 213) and no longer does: an officer's stars are measured against the average
+  // of the officers calling today, never against 300 a day (handbook Part 216). One key fewer in the same one query.
+  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY];
   let cu = null, accountOff = false;
   const [teamRows, setting] = await Promise.all([
     fetchAll(() => db.from('teams').select('team, gmo, manager, bike')),
@@ -325,11 +326,17 @@ async function boot(db, [dev], nowMs, ctx) {
      not dials; portfolio talk time. Two columns more on a read the boot already makes -- the
      number, so a redial can be told from a call, and the outcome, so the day says how many
      were reached. NO new read: one officer's day is a handful of rows. */
+  const minSecs = callMinSecsOf(setting('CALL_MIN_SECS'));
+  /* THE OFFICERS' YARDSTICK (handbook Part 216): "Wastani wa simu za maafisa performance should be against reached 5sec+ average of available ones
+     of all portifolio not 300." -- the owner, 13 Dec 2026. Asked for only by an OFFICER's start-up (a leader's stars are the week's, a lost phone
+     has none), started HERE so that it runs beside the phone's own day below, and it is the same number for every handset: read once for the
+     whole process and kept five minutes (stars.js officersReachAsk: a process that holds nothing waits 300 ms at most, and a failure or a
+     function that is not installed is simply no stars). Never per handset, never on a list, the sync or the bell. */
+  const reachAsked = (!cu.is_leader && !isLostRole(cu.role)) ? officersReachAsk(db, nowMs, today, minSecs) : null;
   const logs = await fetchAll(() => db.from('call_logs').select('phone, duration, portfolio, outcome').eq('user_id', cu.user_id).eq('call_date', today));
   const syncSec = parseInt(setting('CALL_SYNC_SECONDS'), 10);
   const logoutSetting = K(setting('CALL_LOGOUT_ENABLED'));
-  const roll = callRollupRows(logs, () => cu.user_id, callMinSecsOf(setting('CALL_MIN_SECS')));
-  const callsTargetDaily = (() => { const n = Number(setting('TARGET_CALLS_DAILY')); return isFinite(n) && n > 0 ? n : TARGET_CALLS_DAILY_DEFAULT; })();
+  const roll = callRollupRows(logs, () => cu.user_id, minSecs);
   // The rotation check, off the teams read above rather than a second one of the same table.
   const me = K(cu.name);
   const expdfOwner = !!me && teamRows.some(t => K(t.gmo) === me || K(t.manager) === me || K(t.bike) === me);
@@ -357,7 +364,14 @@ async function boot(db, [dev], nowMs, ctx) {
   const lost = isLostRole(cu.role);
   // ONE more small, budgeted read (performance_records), leaders only, off the live team scope
   // just resolved above: the same figure the portal sidebar shows that leader (handbook Part 213).
-  const leaderStarsLive = (!lost && cu.is_leader) ? starsFromPctOfTarget(await leaderStarsPct(db, (!lt || !lt.length) ? null : lt, nowMs)) : null;
+  const leaderPctLive = (!lost && cu.is_leader) ? await leaderStarsPct(db, (!lt || !lt.length) ? null : lt, nowMs) : null;
+  /* WHAT THE HEADER'S STARS SAY, and by what (handbook Parts 213 and 216). A leader: last full week's average of sales, collection and recovery
+     against target for their own teams (basis 'week'). An officer: the customers they talked to today against the average of the officers who
+     are calling today, over every team (basis 'avg': officerStarsOf, from the SAME roll `today` is built from and the yardstick asked for
+     above). A lost phone: nothing. The numbers behind the stars go with them, so that the page can SAY what it drew when the stars are tapped. */
+  const starsOut = lost ? { stars: null, starsPct: null, starsBasis: null }
+    : cu.is_leader ? { stars: starsFromPctOfTarget(leaderPctLive), starsPct: leaderPctLive == null ? null : Math.round(leaderPctLive * 10) / 10, starsBasis: 'week' }
+      : { ...officerStarsOf(callPortfolioFigures(roll).pfCalls, reachAsked ? await reachAsked : null), starsBasis: 'avg' };
   /* THE LINK RULE, AT HOPE CALLS' OWN LOGIN (link-gate.js, handbook Part 182).
 
        "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
@@ -460,15 +474,10 @@ async function boot(db, [dev], nowMs, ctx) {
     syncEverySec: (!syncSec || isNaN(syncSec)) ? 300 : Math.max(60, Math.min(3600, syncSec)),
     logoutEnabled: logoutSetting !== 'NO' && logoutSetting !== 'FALSE' && logoutSetting !== '0',
     today: callTotals(roll),
-    /* THE 5-STAR WIDGET, centre of the HOPE Calls header (handbook Part 213): "the 5 star
-       rating already have their setting that needs no pilot" -- the owner, 12 Dec 2026. A
-       leader's stars are the SAME weekly average their portal sidebar shows (one more small,
-       budgeted read of performance_records, leaders only: leaderStarsLive, above, off the
-       SAME live team scope -- lt -- this boot already worked out, no second computation of
-       which teams are theirs). An ordinary officer's are today's portfolio calls (pfCalls,
-       from the SAME roll `today` is built from -- NO new read) against TARGET_CALLS_DAILY,
-       which rode the one settings query above. A lost phone gets neither. */
-    stars: lost ? null : (cu.is_leader ? leaderStarsLive : starsFromPctOfTarget((callPortfolioFigures(roll).pfCalls / callsTargetDaily) * 100)),
+    /* THE 5-STAR WIDGET, centre of the HOPE Calls header (handbook Parts 213 and 216): `stars` 1 to 5 or null, with what they were measured by
+       (starsOut, above): starsPct and starsBasis for everybody, and for an officer the three numbers behind the percentage (starsOwn: the
+       customers talked to today; starsAvg: the average of the starsN officers calling today). Null means "not measured": drawn as nothing. */
+    ...starsOut,
   };
 }
 
@@ -3059,6 +3068,9 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid) {
     // The same for the phone's Ripoti, which counts customers talked to (callRulePfTxt): its rule in words, and its note where the spoken-to figures are not known.
     rulePf: callRulePfTxt(reach),
     ...(!reach.known ? { ruleNotePf: PF_CALLS_NOTE } : {}),
+    // The officers' stars (handbook Part 216): said here, on the screen a leader reads the officers' day on, when this process already knows that
+    // the average they are measured against is not installed (db/RUN-ME-103). Nothing is asked for it: no read, on any road of the report.
+    ...(officersReachMissing(db, todayKey(nowMs)) ? { starsNote: REACH_MISSING_NOTE } : {}),
     // Whether the reached figures are the rule's (false: they are null and ruleNote says which file to run), and the minimum
     // seconds they were counted by (null in a window with no call).
     reachKnown: reach.known, reachMin: reach.min,

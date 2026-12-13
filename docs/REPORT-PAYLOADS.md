@@ -360,3 +360,11 @@ notifications:      items[{kind, id, ref, team, who, by, what, at, unseen; promi
 - **`recDiag`, `pmoDiag`, `deckWarning`, `excluded`** are the system saying what it could not
   do. Read them: an empty board with a `recDiag` saying "no initial deck" is not the same as a
   week in which nobody recovered anything.
+- **The stars beside a name (handbook Parts 213 and 216).** The call app's start-up answer (`api_callBoot`) carries `stars` (1 to 5, or null:
+  nothing is drawn), `starsPct` and `starsBasis`. `starsBasis: 'avg'` is a field officer: `starsOwn` (the customers talked to today: portfolio
+  numbers spoken to for longer than the minimum seconds, a number once a day), `starsAvg` (the average of the officers calling today in every team,
+  one decimal) and `starsN` (how many officers that is); `starsPct` is `starsOwn` over that average, whole (100 = exactly the average). The average
+  comes from the database function `officers_reach_today` (`db/RUN-ME-103`); until it is installed every one of these is null for an officer.
+  `starsBasis: 'week'` is a leader: `starsPct` is last full week's sales, collection and recovery against target, averaged (one decimal). A lost
+  phone has `starsBasis: null`. The portal's sign-in answer (`/api/me?zone=1`) carries `stars` and `starsPct` for a leader, always the week's.
+  The report (`api_callReport`) carries `starsNote` only when the server already knows that the function is not installed.

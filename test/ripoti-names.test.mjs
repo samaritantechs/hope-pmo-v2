@@ -617,7 +617,11 @@ test('THE HELPER: a person\'s own figures are found by who they are; a handset o
 
 test('THE TWO PAGES DRAW THE NOTE, as text, and nothing else of theirs changed shape', () => {
   const call = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8'), rep = fs.readFileSync(path.join(ROOT, 'public/mod/reports.js'), 'utf8');
-  assert.match(call, /\+ \(d\.namesNote \? '<div class="hint" id="repNames"[^']*' \+ esc\(d\.namesNote\) \+ '<\/div>' : ''\)/);
+  assert.match(call, /var namesHtml = d\.namesNote \? '<div class="hint" id="repNames" style="color:var\(--warn\)' \+ \(d\.staffIdRule \? '' : ';font-size:11px;margin-bottom:8px'\) \+ '">' \+ esc\(d\.namesNote\) \+ '<\/div>' : '';/, 'the phone draws the server\'s note as text');
+  // WHERE IT STANDS (handbook Part 216; the owner, 13 Dec 2026: "Take these to the bottom"): under the table, after the scope and the rule, once the
+  // staff-ID rule is on (it explains the list); above the widgets while it still names a file to run (it is something to do)
+  assert.match(call, /\+ \(d\.staffIdRule \? '' : namesHtml\)\n/, 'above the widgets only while the rule is not on');
+  assert.match(call, /\+ '<div class="rpfoot">' \+ scopeHtml \+ ruleHtml \+ \(d\.staffIdRule \? namesHtml : ''\) \+ '<\/div>';/, 'under the table, after the scope and the rule, once it is');
   assert.match(rep, /\+ \(d\.namesNote \? '<div class="note" id="clNames">' \+ esc\(d\.namesNote\) \+ '<\/div>' : ''\)/);
   for (const src of [call, rep]) assert.equal((src.match(/d\.namesNote/g) || []).length >= 2, true);
   // neither page decides who is named: no page reads the registry or the old-registration flag to hide a row
