@@ -262,14 +262,36 @@ test('an officer cannot register without their team code', async () => {
     /utambulisho|staff id/i);
 });
 
-test('the staff ID must check out: found, Active, and the phone it was issued to', async () => {
+test('the staff ID must check out: found and Active; THE PHONE IS NOT PART OF THE PROOF ("I never said we use the db phone number to authenticate login" -- the owner, 13 Dec 2026)', async () => {
   const db = fakeDb(makeTables());
   // A staff ID nobody has heard of.
   await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123', 'NOPE/999/2026'], NOW),
     /halipo kwenye orodha|not in the registry/i);
-  // A real staff ID, but on the wrong phone -- the one thing this whole check exists to stop.
-  await assert.rejects(() => callApi(db, 'api_callRegister', ['d9', '', '', '', '0711111111', 'KON123', 'ST001/2026'], NOW),
-    /haiendani|does not match/i);
+  // A real staff ID on a number HR's registry does NOT hold for it: the officer is IN. From 12 to 13 Dec this was refused ("Namba ya simu haiendani na ID
+  // hiyo"), and real officers whose registry number is old or wrong were turned away. The number typed is the officer's own: the handset is registered
+  // under it, the name is still the registry's, and the registry's own phone is not written.
+  {
+    const db3 = fakeDb(makeTables());
+    const before = JSON.stringify(db3._dump('staff_registry').find(r => r.id === 'ST001/2026'));
+    const hrPhone = db3._dump('staff_registry').find(r => r.id === 'ST001/2026').phone;
+    assert.notEqual(String(hrPhone).replace(/\D/g, '').slice(-9), '711111111', 'the fixture: HR holds another number for this staff ID');
+    const r = await callApi(db3, 'api_callRegister', ['d9', 'A NAME SOMEBODY TYPED', '', '', '0711111111', 'KON123', 'ST001/2026'], NOW);
+    assert.equal(r.ok, true, 'signed in: the team code and the staff ID are the proof');
+    const hr = db3._dump('staff_registry').find(x => x.id === 'ST001/2026');
+    assert.equal(r.name, hr.name, 'under the name HR holds for the staff ID, never a typed one');
+    const reg = db3._dump('call_users').find(u => u.device_id === 'd9');
+    assert.ok(reg && reg.staff_id === 'ST001/2026' && String(reg.phone).slice(-9) === '711111111', 'the registration carries the staff ID and the number the officer typed');
+    assert.equal(hr.phone, hrPhone, 'and the number in HR staff data is left exactly as HR has it');
+    assert.equal(JSON.stringify({ ...hr, role: undefined, zone: undefined, updated_by: undefined, updated_at: undefined }), JSON.stringify({ ...JSON.parse(before), role: undefined, zone: undefined, updated_by: undefined, updated_at: undefined }),
+      'nothing of the registry row but the team correction the sign-in always made');
+    const b = await callApi(db3, 'api_callBoot', ['d9'], NOW);
+    assert.equal(b.ok, true, 'and the handset starts');
+    // no sentence of the door says the number does not match any more
+    for (const phone of ['0799000001', '0655123456', '255744000111']) {
+      const again = await callApi(db3, 'api_callRegister', ['dX' + phone, '', '', '', phone, 'KON123', 'ST001/2026'], NOW);
+      assert.equal(again.ok, true, phone);
+    }
+  }
   // A real staff ID of someone HR has marked Inactive.
   const t = makeTables();
   t.staff_registry.push({ id: 'INA01/2026', name: 'GONE G', phone: '0711111111', status: 'Inactive' });

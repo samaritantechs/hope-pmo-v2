@@ -137,7 +137,8 @@ test('WHO A REGISTRATION IS: the staff ID its sign-in proved, and NOTHING ELSE: 
 test('WHAT THE REPORT SAYS OF ITS OWN NAMES: nothing when there is nothing to say, each state in both languages, and never a count of handsets', () => {
   assert.equal(namesNoteOf(), null); assert.equal(namesNoteOf({}), null); assert.equal(namesNoteOf({ hasLine: false, nobody: false, colMissing: false }), null);
   const lineOnly = namesNoteOf({ hasLine: true }), nobody = namesNoteOf({ nobody: true }), both = namesNoteOf({ hasLine: true, nobody: true }), col = namesNoteOf({ colMissing: true, hasLine: true, nobody: true });
-  assert.match(lineOnly, /^Mstari "Usajili wa zamani" .* \/ The "Old registrations" line is calls made under registrations with no staff ID: it is not named\. An officer appears here under their HR name once they sign in with the team code, their staff ID and the phone number HR holds\.$/);
+  assert.match(lineOnly, /^Mstari "Usajili wa zamani" .* \/ The "Old registrations" line is calls made under registrations with no staff ID: it is not named\. An officer appears here under their HR name once they sign in with the team code and their staff ID\.$/);
+  assert.ok(!/HR holds|iliyoko HR/.test(String(lineOnly) + nobody + both + col), 'and no sentence of it says the phone number is HR\'s to check (the owner, 13 Dec 2026)');
   assert.ok(!/No officer of these teams/.test(lineOnly));
   assert.match(nobody, /^Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado\. .* \/ No officer of these teams has signed in with a staff ID yet\. An officer appears here /);
   assert.ok(!/Old registrations" line/.test(nobody), 'no line to speak of when no call was made under one');
@@ -634,7 +635,8 @@ test('THE HELPER IS TAUGHT IT IN THE SAME COMMIT: the card says what the report 
   assert.ok(card, 'the card');
   assert.ok(card.text.includes('"' + OLD_REG_LABEL + '"'), 'the line\'s name is the report\'s own');
   assert.match(card.text, /list only officers who signed in with their staff ID, under HR's name for that ID/); assert.match(card.text, /one line a person/); assert.match(card.text, /never a typed name/);
-  assert.match(card.text, /not named or listed at zero/); assert.match(card.text, /until the officer signs in with team code, staff ID and HR's phone/);
+  assert.match(card.text, /not named or listed at zero/); assert.match(card.text, /until the officer signs in with team code and staff ID \(any phone\)\./);
+  assert.ok(!/HR's phone|phone HR/.test(card.text), 'and nothing says the phone is HR\'s to check (the owner, 13 Dec 2026: the db phone number is not what authenticates)');
   assert.ok(!/phone HR holds for exactly|number HR holds for one/.test(card.text), 'nothing of naming somebody by a number');
   assert.ok(card.text.length <= 340, 'short enough to be sent as a third card: ' + card.text.length);
   // the older card no longer says that everybody registered is listed
