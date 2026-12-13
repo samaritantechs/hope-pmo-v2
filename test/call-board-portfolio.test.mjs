@@ -18,6 +18,9 @@ const NAME = 'db/RUN-ME-092-calls-are-portfolio-numbers-spoken-to.sql';
 const F092 = read(NAME), F088 = read('db/RUN-ME-088-reached-is-a-conversation.sql');
 const sqlCode = text => text.split('\n').filter(l => !/^\s*--/.test(l)).join('\n');
 const jsCode = text => text.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
+/* boot()'s own officer-stars line (api/_lib/call-core.js): the officer's own customers talked to, off the rows boot already holds, against the average
+   of the officers calling today (handbook Part 216). Named once here because two tests of this file reason about it. */
+const BOOT_LINE = "{ ...officerStarsOf(callPortfolioFigures(roll).pfCalls, reachAsked ? await reachAsked : null), starsBasis: 'avg' }";
 const fnOf = f => { const i = f.indexOf('create or replace function call_board_rollup('), j = f.indexOf('$$;', i); assert.ok(i >= 0 && j > i, 'the board function is in the file'); return f.slice(i, j + 3); };
 
 test('RUN-ME-092 is a block the owner can paste: small, flush-left, plain text, with its END line', () => {
@@ -102,24 +105,34 @@ test('the names the app, the stand-ins and the kept checks share: the file, the 
   assert.ok(app.includes("pfPct: ['pfCalls', 'portfolio']"), 'the total row\'s percentage is worked out from the totals of its two parts');
 });
 
-test('NOTHING IS ADDED TO /api/upload, AND NO READ TO /api/call: the sync and the lists never ask for the figures; the leader\'s Ripoti reads them off the rows its report already has; an officer\'s own stars (boot, handbook Part 213) read them off the SAME rows boot already fetches for the phone\'s own day -- no read added there either', () => {
+test('NOTHING IS ADDED TO /api/upload, AND NO READ TO /api/call FOR THE FIGURES: the sync and the lists never ask for them; the leader\'s Ripoti reads them off the rows its report already has; an officer\'s own stars (boot, handbook Parts 213 and 216) read the officer\'s own figure off the SAME rows boot already fetches for the phone\'s own day, and what it is measured by (the average of the officers calling today) is asked for in ONE place, by an officer\'s boot alone', () => {
   for (const f of ['api/upload.js', 'api/call.js']) {
     const t = read(f);
-    assert.ok(!/call_board_rollup|boardRowsFromLogs|callPortfolioFigures|pfCalls|pfDials|callBoardPf_|RUN-ME-092/.test(t), f + ' knows none of it');
+    assert.ok(!/call_board_rollup|boardRowsFromLogs|callPortfolioFigures|pfCalls|pfDials|callBoardPf_|RUN-ME-092|officersReachAsk|officers_reach_today|RUN-ME-103/.test(t), f + ' knows none of it');
   }
   // inside call-core.js (which /api/call loads) the uses are the board's, since 1 Dec 2026 the report's (a leader opening Ripoti), and since 12 Dec 2026 boot()'s own officer-stars line: the sync and the lists never ask for them
   const sync = jsCode(CORE.slice(CORE.indexOf('async function sync('), CORE.indexOf('/* ---------- comments / follow-up ---------- */')));
-  assert.ok(sync.length > 1000 && !/callPortfolioFigures|pfCalls|pfDials/.test(sync), 'the sync (the write of every phone) does not');
+  assert.ok(sync.length > 1000 && !/callPortfolioFigures|pfCalls|pfDials|officersReachAsk|officerStarsOf/.test(sync), 'the sync (the write of every phone) does not, and it never asks for the officers\' average');
   const rest = CORE_CODE.replace(CORE_CODE.slice(CORE_CODE.indexOf('export function callPortfolioFigures('), CORE_CODE.indexOf('const RULE_NOTE')), '')
     .replace(CORE_CODE.slice(CORE_CODE.indexOf('async function reportCore('), CORE_CODE.indexOf('async function report(db, [dev')), '')
-    .replace('stars: lost ? null : (cu.is_leader ? leaderStarsLive : starsFromPctOfTarget((callPortfolioFigures(roll).pfCalls / callsTargetDaily) * 100)),', '');
+    .replace(BOOT_LINE, '');
+  assert.ok(CORE_CODE.includes(BOOT_LINE), 'boot\'s own officer-stars line is the one this test knows');
   assert.ok(rest.length > 50000 && !/callPortfolioFigures/.test(rest), 'nothing in call-core.js outside the definition, the board\'s rows, the report and boot\'s own stars line asks for them');
   // and the report makes no read for them: its walk is arithmetic over the rollup rows (test/call.test.mjs counts the asks through the real door)
   const rep = CORE_CODE.slice(CORE_CODE.indexOf('const pfig = callPortfolioFigures([g]);'), CORE_CODE.indexOf('const pfig = callPortfolioFigures([g]);') + 420);
   assert.ok(!/await|db\.|fetchAll|rpc/.test(rep), 'the lines that add the two figures up wait for nothing and ask the database nothing');
-  // boot's own line is the same: arithmetic over `roll`, already in memory for `today`, no new read
-  const bootLine = CORE_CODE.slice(CORE_CODE.indexOf('stars: lost ? null : (cu.is_leader'), CORE_CODE.indexOf('stars: lost ? null : (cu.is_leader') + 160);
-  assert.ok(!/await|db\.|fetchAll|rpc/.test(bootLine), 'and boot\'s own officer-stars line waits for nothing and asks the database nothing either');
+  // boot's own line: the officer's OWN figure is arithmetic over `roll`, already in memory for `today` -- the line itself asks the database nothing
+  assert.ok(!/db\.|fetchAll|rpc/.test(BOOT_LINE), 'boot\'s own officer-stars line asks the database nothing: it waits only for the yardstick that was asked for above it');
+  // WHAT IT IS MEASURED BY is the one thing asked for (handbook Part 216): through stars.js's process-wide memo, in ONE place, for an officer alone
+  assert.equal((CORE_CODE.match(/officersReachAsk\(/g) || []).length, 1, 'the officers\' average is asked for in exactly one place of call-core.js');
+  assert.ok(CORE_CODE.includes('const reachAsked = (!cu.is_leader && !isLostRole(cu.role)) ? officersReachAsk(db, nowMs, today, minSecs) : null;'), 'by an OFFICER\'s boot: never for a leader, never for a lost phone');
+  const bootBody = CORE_CODE.slice(CORE_CODE.indexOf('async function boot('));
+  assert.ok(bootBody.indexOf('officersReachAsk(') > 0 && bootBody.indexOf('officersReachAsk(') < bootBody.indexOf('...starsOut,'), 'and that place is boot(), before its answer is put together');
+  for (const fn of ['async function list(', 'async function find(', 'async function register(']) {
+    const at = CORE_CODE.indexOf(fn), next = CORE_CODE.slice(at + 20).search(/\n(?:export )?(?:async )?function /), end = next < 0 ? CORE_CODE.length : at + 20 + next;
+    assert.ok(at > 0 && end - at > 200, fn + ' is in the call core');
+    assert.ok(!/officersReachAsk|officerStarsOf/.test(CORE_CODE.slice(at, end)), fn + ' never asks for it');
+  }
 });
 
 test('the kept check holds the file to the production definition and breaks it on purpose; the two older checks strip what they do not hold', () => {

@@ -1,29 +1,42 @@
-/* THE PHONE'S RIPOTI COUNTS CUSTOMERS TALKED TO: the REAL public/call.html in a real browser, talking to the REAL call API
-   (api/_lib/call-core.js) over the repository's own fake database, with the database function installed as on the live book.
+/* THE PHONE'S RIPOTI: SIX WIDGETS IN THREE ROWS OF TWO, CUSTOMERS TALKED TO, AND THE EXPLAINING LINES UNDER THE TABLE. The REAL public/call.html in a
+   real browser, talking to the REAL call API (api/_lib/call-core.js) over the repository's own fake database, with the database function installed
+   as on the live book.
 
      "Even at "ripoti" in calls interface - no of calls should be no of dinstict customers someone talked too - then majaribio carry all
       portifolio dials."                                                                    -- the owner, 1 Dec 2026 (handbook Part 186)
+     "At ripoti tab in calls - having (just 2 columns, 3 rows needed not 4) with left and right widgets as: - 1. (majaribio ya portifolio AND simu
+      /walioongea 2. % za portifolio AND then portifolio talk time ) 3. then nje ya portifolio AND its other talktime"
+                                                                                            -- the owner, 12 Dec 2026 (handbook Part 216)
+     "Take these to the bottom (Wigo / Scope ... Simu = mteja uliyeongea naye ... Mstari "Usajili wa zamani" ...) and in the revolution text there
+      is modification of ripoti widgets"                                                    -- the owner, 13 Dec 2026 (handbook Part 216)
 
    What it proves, as a leader opening Ripoti on a phone:
 
-     1. the first tile, Simu, is the customers talked to (portfolio numbers spoken to for longer than the minimum, once a day): 3 for an
-        officer who rang one customer five times and spoke once, rang that customer's guarantor once (two seconds: no talk), rang a
-        defaulter's guarantor three times and never spoke, spoke to the defaulter once, and spoke to the first customer again the day
-        before; the stranger he talked to for a minute is not one of them;
-     2. the second tile, Majaribio, is every dial to a portfolio number: 11 (the stranger's is not one);
-     3. Reached % is the customers talked to out of the portfolio numbers rung (3 of 5: 60%);
+     1. the six widgets stand in three rows of two, in the owner's order (Majaribio ya portfolio, Simu; % za portfolio, Muda wa portfolio; Nje ya
+        portfolio, Muda wa nje), each with its English name under the Swahili one, the two figures of a row standing level, and each row wearing a
+        colour of its own down its left edge;
+     2. Majaribio is every dial to a portfolio number: 11 (the stranger's is not one), "kwa namba 5" under it; Simu is the customers talked to
+        (portfolio numbers spoken to for longer than the minimum, once a day): 3 for an officer who rang one customer five times and spoke once, rang
+        that customer's guarantor once (two seconds: no talk), rang a defaulter's guarantor three times and never spoke, spoke to the defaulter once,
+        and spoke to the first customer again the day before; under it Reached, 3 of 5: "60% walipatikana";
+     3. the portfolio's share is 5 numbers of the 6 rung (83%), its talk time 1:21 (57% of all the talk); one number outside the portfolio (17%),
+        a minute of talk (43%);
      4. the officer's row says the same: Simu 3 with "11 maj." under it, COL 2 and REC 1 (the customers talked to by list: NOT the 3 and 2 numbers
-        rung on those lists), and the two list chips under the tiles count those same customers (Expected 2 of 3 rung, Defaulter 1 of 2);
-     5. the rule is said on the screen in both languages, with the minimum seconds it was counted by;
+        rung on those lists), and the two list chips under the widgets count those same customers (Expected 2 of 3 rung, Defaulter 1 of 2);
+     5. the lines that EXPLAIN the screen (its scope, what a call is, in both languages with the minimum seconds) stand UNDER the table, in that
+        order, and nothing but the date and team pickers stands above the widgets while the figures are known;
      6. a tap on the Simu header sorts by it, and the arrow shows;
-     7. where the server does not know the spoken-to figures (the database behind the rule) the tiles and the cells are a DASH, never a
-        nought, the dials are still shown, and the red line names the file;
-     8. at 360 pixels no tile's label or figure is cut off, and the table does not push the page sideways;
+     7. where the server does not know the spoken-to figures (the database behind the rule) the widget and the cells are a DASH, never a nought, the
+        dials are still shown, Reached is not printed, and the red line that names the file stands ABOVE the widgets;
+     8. at 390 and 360 pixels no line of any widget is cut off, and the table does not push the page sideways;
      9. no page error;
     10. the list is the people who signed in with their staff ID, under the name HR holds today (handbook Part 215): a spelling HR corrected after the
         sign-in is the one shown; somebody who signed in and made no call is on it at nought; a registration with no staff ID is not named (its calls are on
         one "Usajili wa zamani / Old registrations" line); nothing anybody typed is anywhere on the screen; and the server's note is drawn word for word, as
-        text, inside a 360-pixel screen.
+        text, inside a 360-pixel screen, UNDER the table after the rule;
+    11. the note that says the staff ID column is still to be added (it names the file to run) stands ABOVE the widgets: it is something to do, not an
+        explanation;
+    12. the picture the JPG button makes holds the six widgets and the table and none of the explaining lines.
 
    Lives OUTSIDE test/ on purpose (it needs a browser). To run it:
 
@@ -51,6 +64,8 @@ const dayKey = ms => new Date(ms + 3 * 3600 * 1000).toISOString().slice(0, 10);
 const TODAY = dayKey(NOW), YESTERDAY = dayKey(NOW - 86400000);
 const T1 = NOW - 20 * 60000;                                        // twenty minutes ago: today in East Africa unless it is just past midnight there
 if (dayKey(T1) !== TODAY) { console.log('SKIPPED: within twenty minutes of midnight in East Africa (the calls of "today" would fall on yesterday). Run it again in half an hour.'); process.exit(0); }
+// The few characters outside plain text this check compares with, made here so that no escape is ever typed into this file.
+const DOT = String.fromCharCode(0xB7), DASH = String.fromCharCode(0x2014), UP = String.fromCharCode(0x25B2), DOWN = String.fromCharCode(0x25BC);
 
 const db = fakeDb({
   teams: [{ team: 'KONGOWE', opm: null, recovery: 'ASHA JUMA', gmo: null, manager: 'BOB M', credit: null, expected: null, bike: null, team_code: 'KON123' }],
@@ -104,7 +119,15 @@ const browser = await chromium.launch({ executablePath: CHROME });
 const ok = [], fail = [], errs = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
 const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js/i;
-const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true }); } };
+/* A picture of what is on the screen, and (bottom = true) of the END of the report: the app scrolls inside its own body, so a full-page picture
+   stops at the first screen. */
+const shot = async (page, name, bottom) => {
+  if (!SHOTS) return;
+  fs.mkdirSync(SHOTS, { recursive: true });
+  if (bottom) { await page.evaluate(() => { const b = document.getElementById('body'); if (b) b.scrollTop = b.scrollHeight; }); await page.waitForTimeout(150); }
+  await page.screenshot({ path: path.join(SHOTS, name) });
+  if (bottom) await page.evaluate(() => { const b = document.getElementById('body'); if (b) b.scrollTop = 0; });
+};
 
 /** A handset that has signed in THIS week: since Part 211 the page signs a handset out when its stored week is not the current one (a fresh browser has
     none), which is the page working and not the thing this check is about. The same key the page computes (lastFridayKey_), stored before its scripts run. */
@@ -114,21 +137,39 @@ const signedInThisWeek = ctx => ctx.addInitScript(() => {
   try { localStorage.setItem('hcWeek', d.toISOString().slice(0, 10)); } catch (e) { /* no storage: the page will say so itself */ }
 });
 
-/** What the Ripoti screen shows: every tile by its label, the hints above them, the officers' table. */
+/** What the Ripoti screen shows: the six widgets (each line of each, where it stands, the colour of its left edge), every explaining line and where
+    it stands against the widgets and the table, the chips and the officers' table. */
 const read = page => page.evaluate(() => {
   const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
-  const body = document.querySelector('#view') || document.body;
-  const kpis = {}; [...document.querySelectorAll('.kpi')].forEach(k => { kpis[txt(k.querySelector('.k-l'))] = txt(k.querySelector('.k-v')); });
+  const box = e => { const b = e.getBoundingClientRect(); return { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), w: Math.round(b.width) }; };
+  const tiles = [...document.querySelectorAll('#repTiles .kpi')].map(k => {
+    const v = k.querySelector('.k-v');
+    return { sw: txt(k.querySelector('.k-l')), en: k.getAttribute('title') || '', v: txt(v), s: txt(k.querySelector('.k-s')), at: box(k), vTop: v ? box(v).top : -1,
+      row: ((k.className.match(/rp(\d)/) || [])[1]) || '', edge: getComputedStyle(k).borderLeftColor, edgeW: getComputedStyle(k).borderLeftWidth };
+  });
+  const kpis = {}, subs = {}; tiles.forEach(t => { kpis[t.sw] = t.v; subs[t.sw] = t.s; });
   const rows = [...document.querySelectorAll('.otable tbody tr')].map(tr => [...tr.children].map(td => txt(td)));
   const heads = [...document.querySelectorAll('.otable thead th')].map(th => txt(th));
-  const hints = [...document.querySelectorAll('.hint')].map(h => ({ t: txt(h), red: /var\(--bad\)/.test(h.getAttribute('style') || '') }));
-  const chips = [...document.querySelectorAll('.kpis + div .chip')].map(c => txt(c));
-  const cut = [...document.querySelectorAll('.kpi .k-l, .kpi .k-v')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => txt(e));
-  return { kpis, rows, heads, hints, chips, cut, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
+  const table = document.querySelector('.otable'), tb = table ? box(table) : null, grid = document.getElementById('repTiles'), gb = grid ? box(grid) : null;
+  const hints = [...document.querySelectorAll('#body .hint')].map(h => {
+    const b = box(h);
+    return { id: h.id || '', t: txt(h), red: /var\(--bad\)/.test(h.getAttribute('style') || ''), amber: /var\(--warn\)/.test(h.getAttribute('style') || ''), foot: !!h.closest('.rpfoot'), top: b.top, at: [Math.round(b.left), Math.round(b.right), Math.round(b.bottom), window.innerWidth],
+      underTable: !!tb && b.top >= tb.bottom - 1, aboveTiles: !!gb && b.bottom <= gb.top + 1, inside: b.left >= 0 && b.right <= window.innerWidth + 1 && b.bottom > b.top };
+  });
+  const chips = [...document.querySelectorAll('#repTiles + div .chip')].map(c => txt(c));
+  const cut = [...document.querySelectorAll('#repTiles .k-l, #repTiles .k-v, #repTiles .k-s')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => txt(e));
+  // THE TABLE FITS THE PHONE (handbook Part 216): nothing of the report may make the page body slide sideways, and every call button is on the screen.
+  const B = document.getElementById('body'), wrap = document.querySelector('.otwrap');
+  const btns = [...document.querySelectorAll('.otable .callbtn')].map(a => box(a));
+  const fit = { body: [B.scrollWidth, B.clientWidth], wrap: wrap ? [wrap.scrollWidth, wrap.clientWidth] : null, table: tb ? [tb.left, tb.right] : null, w: window.innerWidth,
+    btnsOut: btns.filter(b => b.left < 0 || b.right > window.innerWidth).length, btns: btns.length, btnMin: btns.reduce((m, b) => Math.min(m, b.right - b.left, b.bottom - b.top), 999) };
+  return { tiles, kpis, subs, rows, heads, hints, chips, cut, fit, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
 });
+const NAMES = ['Majaribio ya portfolio', 'Simu (walioongea)', '% za portfolio', 'Muda wa portfolio', 'Nje ya portfolio', 'Muda wa nje'];
+const ENGLISH = ['Portfolio dials', 'Customers talked to', 'Portfolio share', 'Portfolio talk time', 'Outside the portfolio', 'Other talk time'];
 
 try {
-for (const width of [390, 360]) {
+for (const width of [390, 360, 412, 320]) {
   const ctx = await browser.newContext({ viewport: { width, height: 820 } });
   await signedInThisWeek(ctx);
   const page = await ctx.newPage();
@@ -148,28 +189,76 @@ for (const width of [390, 360]) {
   const r = await read(page);
   const P = width + ' px: ';
   await shot(page, 'ripoti-' + width + '.png');
+  await shot(page, 'ripoti-' + width + '-foot.png', true);
+  const T = r.tiles;
+  // 1. three rows of two, in the owner's order, level and coloured by row
+  check('1 ' + P + 'six widgets in the owner\'s order: Majaribio and Simu, the share and its talk time, outside the portfolio and its talk time',
+    T.length === 6 && T.map(t => t.sw).join('|') === NAMES.join('|'), JSON.stringify(T.map(t => t.sw)));
+  check('1 ' + P + 'each widget carries its English name as its title (no line of its own for it)', T.length === 6 && T.map(t => t.en).join('|') === ENGLISH.join('|'), JSON.stringify(T.map(t => t.en)));
+  // THIN ("Just thin widgets bro it's not the summary were concerned with" -- the owner, 13 Dec 2026): a widget is a strip, and the six together leave the screen to the table
+  { const hs = T.map(t => t.at.bottom - t.at.top), all = T.length ? T[T.length - 1].at.bottom - T[0].at.top : 999, lim = width < 340 ? 66 : 52;
+    check('1 ' + P + 'each widget is thin: ' + Math.max(...hs) + ' px tall at most (the first form was 96), and the six together take ' + all + ' px', T.length === 6 && Math.max(...hs) <= lim && all <= lim * 3 + 16, JSON.stringify(hs)); }
+  check('1 ' + P + 'they stand in three rows of two: each pair shares a line, each row under the one before, the left ones and the right ones in a column',
+    T.length === 6 && T[0].at.top === T[1].at.top && T[2].at.top === T[3].at.top && T[4].at.top === T[5].at.top
+      && T[2].at.top >= T[0].at.bottom && T[4].at.top >= T[2].at.bottom
+      && T[0].at.left === T[2].at.left && T[2].at.left === T[4].at.left && T[1].at.left === T[3].at.left && T[3].at.left === T[5].at.left && T[1].at.left >= T[0].at.right,
+    JSON.stringify(T.map(t => t.at)));
+  check('1 ' + P + 'the two figures of a row stand level, and the two widgets of a row are equally wide and tall',
+    T.length === 6 && [0, 2, 4].every(i => T[i].vTop === T[i + 1].vTop && Math.abs(T[i].at.w - T[i + 1].at.w) <= 1 && T[i].at.bottom === T[i + 1].at.bottom),
+    JSON.stringify(T.map(t => [t.vTop, t.at.w, t.at.bottom])));
+  check('1 ' + P + 'each row wears one colour down its left edge, and the three rows wear three',
+    T.length === 6 && T[0].edge === T[1].edge && T[2].edge === T[3].edge && T[4].edge === T[5].edge && new Set([T[0].edge, T[2].edge, T[4].edge]).size === 3
+      && T.every(t => /^rgb/.test(t.edge) && t.edge !== 'rgba(0, 0, 0, 0)' && t.edgeW === '3px'), JSON.stringify(T.map(t => [t.edge, t.edgeW])));
+  // 5. what explains the screen stands under the table
+  const scope = r.hints.find(h => h.id === 'repScope'), rule = r.hints.find(h => h.id === 'repRule');
+  check('5 ' + P + 'the scope line and the sentence that says what a call is stand UNDER the table, the scope first',
+    !!scope && !!rule && scope.foot && rule.foot && scope.underTable && rule.underTable && scope.top < rule.top && /^Wigo \/ Scope: /.test(scope.t), JSON.stringify([scope, rule]));
+  check('5 ' + P + 'nothing but the pickers stands above the widgets while the figures are known', !r.hints.some(h => h.aboveTiles), JSON.stringify(r.hints.filter(h => h.aboveTiles)));
+  check('5 ' + P + 'the lines under the table are inside the screen', r.hints.every(h => h.inside), JSON.stringify(r.hints.filter(h => !h.inside)));
   if (width === 390) {
-    check('1 the first tile is Simu, the customers talked to, and it says 3', Object.keys(r.kpis)[0] === 'Simu (walioongea) / Calls' && r.kpis['Simu (walioongea) / Calls'] === '3', JSON.stringify(r.kpis));
-    check('2 the second tile is Majaribio, every portfolio dial, and it says 11 (not the 12 dials of every kind)', Object.keys(r.kpis)[1] === 'Majaribio (portfolio) / Dials' && r.kpis['Majaribio (portfolio) / Dials'] === '11', JSON.stringify(r.kpis));
-    check('3 Reached % is the customers talked to out of the portfolio numbers rung: 3 of 5', r.kpis['Namba za portfolio'] === '5' && r.kpis['Walipatikana / Reached %'] === '60%' && r.kpis['Nje ya portfolio'] === '1', JSON.stringify(r.kpis));
+    check('2 Majaribio is every portfolio dial: 11 (not the 12 dials of every kind), and under it the numbers they went to', r.kpis[NAMES[0]] === '11' && r.subs[NAMES[0]] === 'kwa namba 5', JSON.stringify([r.kpis, r.subs]));
+    check('2 Simu is the customers talked to: 3, and under it Reached, 3 of the 5 portfolio numbers rung', r.kpis[NAMES[1]] === '3' && r.subs[NAMES[1]] === '60% walipatikana', JSON.stringify([r.kpis, r.subs]));
+    check('3 the portfolio\'s share of the numbers rung is 5 of 6, and its talk time 1:21 of the 2:21 talked', r.kpis[NAMES[2]] === '83%' && r.subs[NAMES[2]] === 'namba 5 kati ya 6'
+      && r.kpis[NAMES[3]] === '1:21' && r.subs[NAMES[3]] === '57% ya muda wote', JSON.stringify([r.kpis, r.subs]));
+    check('3 one number outside the portfolio (17% of the numbers) and a minute of talk there (43% of the talk)', r.kpis[NAMES[4]] === '1' && r.subs[NAMES[4]] === '17% ya namba zote'
+      && r.kpis[NAMES[5]] === '1:00' && r.subs[NAMES[5]] === '43% ya muda wote', JSON.stringify([r.kpis, r.subs]));
     const juma = r.rows.find(x => /^JUMA ISSA/.test(x[0])) || [];
     check('4 the officer\'s row: Simu 3 with the portfolio dials under it, COL 2 (not the 3 rung), REC 1 (not the 2 rung), one number outside the portfolio', juma[1] === '311 maj.' && juma[3] === '2' && juma[4] === '1' && juma[5] === '1', JSON.stringify(juma));
-    check('4 the two list chips count the same customers: Expected 2 of the 3 numbers rung, Defaulter 1 of the 2', r.chips.length === 2 && r.chips[0] === 'Expected: 2 \u00B7 67% walipatikana' && r.chips[1] === 'Defaulter: 1 \u00B7 50% walipatikana', JSON.stringify(r.chips));
+    check('4 the two list chips count the same customers: Expected 2 of the 3 numbers rung, Defaulter 1 of the 2', r.chips.length === 2 && r.chips[0] === 'Expected: 2 ' + DOT + ' 67% walipatikana' && r.chips[1] === 'Defaulter: 1 ' + DOT + ' 50% walipatikana', JSON.stringify(r.chips));
     const asha = r.rows.find(x => /^ASHA JUMA/.test(x[0])) || [];
     check('4 a leader who rang nobody is on the board at nought, not a dash', asha[1] === '00 maj.' && asha[3] === '0' && asha[4] === '0', JSON.stringify(asha));
-    const rule = r.hints.find(h => /Simu = mteja uliyeongea naye/.test(h.t));
-    check('5 the rule is said on the screen in both languages with the minimum seconds, and not in red', !!rule && !rule.red && /zaidi ya sekunde 5/.test(rule.t) && /A call = a customer you talked to/.test(rule.t) && /for over 5 seconds/.test(rule.t) && /Majaribio = kila upigaji kwa namba za portfolio/.test(rule.t), JSON.stringify(r.hints));
+    check('5 the rule is said in both languages with the minimum seconds, and not in red', !!rule && !rule.red && /Simu = mteja uliyeongea naye/.test(rule.t) && /zaidi ya sekunde 5/.test(rule.t) && /A call = a customer you talked to/.test(rule.t) && /for over 5 seconds/.test(rule.t) && /Majaribio = kila upigaji kwa namba za portfolio/.test(rule.t), JSON.stringify(rule));
     check('5 no red line where the figures are known', !r.hints.some(h => h.red), JSON.stringify(r.hints.filter(h => h.red)));
     check('5 the old sentence ("a call is one number per day however many times it was dialled") is not what this screen says any more', !r.hints.some(h => /A call is one number per day however many times it was dialled/.test(h.t)), '');
+    // 12. the picture: the six widgets and the table, none of the explaining lines
+    await page.evaluate(() => {
+      const Orig = window.Image, src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+      window.__svg = '';
+      window.Image = function(){ const im = new Orig(); Object.defineProperty(im, 'src', { configurable: true, get(){ return src.get.call(im); },
+        set(v){ const s = String(v); if (s.indexOf('data:image/svg+xml') === 0) window.__svg = decodeURIComponent(s.slice(s.indexOf(',') + 1)); src.set.call(im, v); } }); return im; };
+      window.saveJpgBlob_ = function(b, name){ window.__jpg = { size: b ? b.size : 0, name: name };
+        const fr = new FileReader(); fr.onload = function(){ window.__jpgData = String(fr.result); }; fr.readAsDataURL(b); };
+    });
+    await page.click('#repJpg');
+    await page.waitForFunction(() => !!window.__svg, null, { timeout: 6000 }).catch(() => {});
+    await page.waitForFunction(() => !!window.__jpgData, null, { timeout: 4000 }).catch(() => {});   // the picture itself, when this browser can paint one: kept under SHOTS, never asserted on
+    const pic = await page.evaluate(() => {
+      // the picture's markup is everything after the two style blocks: the styles themselves name every class of the page
+      const s = window.__svg || '', body = s.slice(s.lastIndexOf('</style>') + 8);
+      return { made: !!s, body, jpg: window.__jpg || null, data: window.__jpgData || '' };
+    });
+    if (SHOTS && pic.data.indexOf('base64,') > 0) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, 'ripoti-picture.jpg'), Buffer.from(pic.data.slice(pic.data.indexOf('base64,') + 7), 'base64')); }
+    check('12 the picture holds the six widgets and the officers\' table', pic.made && NAMES.every(n => pic.body.indexOf(n) >= 0) && /class="otable/.test(pic.body) && /JUMA ISSA/.test(pic.body), pic.made ? pic.body.slice(0, 160) : 'no picture was built');
+    check('12 and none of the explaining lines: no scope, no rule, no empty foot', pic.made && !/Wigo \/ Scope/.test(pic.body) && !/Simu = mteja/.test(pic.body) && !/class="rpfoot/.test(pic.body) && !/class="hint/.test(pic.body), '');
     // 6. sort by Simu
     await page.click('.otable thead th[data-sort-key="pfCalls"]');
     await page.waitForTimeout(250);
     const s1 = await read(page);
-    check('6 a tap on Simu sorts by it, most first, and the arrow shows', /^Simu \u25BC$/.test(s1.heads[1]) && /^JUMA ISSA/.test((s1.rows[0] || [])[0] || ''), JSON.stringify([s1.heads, s1.rows.map(x => x[0])]));
+    check('6 a tap on Simu sorts by it, most first, and the arrow shows', s1.heads[1] === 'Simu ' + DOWN && /^JUMA ISSA/.test((s1.rows[0] || [])[0] || ''), JSON.stringify([s1.heads, s1.rows.map(x => x[0])]));
     await page.click('.otable thead th[data-sort-key="pfCalls"]');
     await page.waitForTimeout(250);
     const s2 = await read(page);
-    check('6 a second tap turns it round', /^Simu \u25B2$/.test(s2.heads[1]) && /^ASHA JUMA/.test((s2.rows[0] || [])[0] || ''), JSON.stringify([s2.heads, s2.rows.map(x => x[0])]));
+    check('6 a second tap turns it round', s2.heads[1] === 'Simu ' + UP && /^ASHA JUMA/.test((s2.rows[0] || [])[0] || ''), JSON.stringify([s2.heads, s2.rows.map(x => x[0])]));
     check('6 COL and REC sort by the customers talked to as well', await page.evaluate(() => !!document.querySelector('.otable thead th[data-sort-key="pfExpected"]') && !!document.querySelector('.otable thead th[data-sort-key="pfDefaulter"]') && !document.querySelector('.otable thead th[data-sort-key="calls"]')), '');
     // 7. the server does not know the spoken-to figures: what the page draws for the answer the server gives then
     await page.evaluate(() => {
@@ -181,17 +270,48 @@ for (const width of [390, 360]) {
     });
     await page.waitForTimeout(250);
     const u = await read(page);
-    const dash = '\u2014';
     const ju = u.rows.find(x => /^JUMA ISSA/.test(x[0])) || [];
-    check('7 not known is a dash on the tiles, never a nought, and the dials are still shown', u.kpis['Simu (walioongea) / Calls'] === dash && u.kpis['Walipatikana / Reached %'] === dash && u.kpis['Majaribio (portfolio) / Dials'] === '11', JSON.stringify(u.kpis));
-    check('7 and a dash in the officer\'s cells, with the dials under it', ju[1] === dash + '11 maj.' && ju[3] === dash && ju[4] === dash, JSON.stringify(ju));
-    check('7 and a dash on the two list chips, with no percentage', u.chips.length === 2 && u.chips[0] === 'Expected: ' + dash && u.chips[1] === 'Defaulter: ' + dash, JSON.stringify(u.chips));
-    check('7 the red line names the file', u.hints.some(h => h.red && /RUN-ME-088/.test(h.t) && /Simu/.test(h.t)), JSON.stringify(u.hints));
+    check('7 not known is a dash on the widget, never a nought; Reached is not printed; the dials are still shown', u.kpis[NAMES[1]] === DASH && u.subs[NAMES[1]] === '' && u.kpis[NAMES[0]] === '11' && u.subs[NAMES[0]] === 'kwa namba 5', JSON.stringify([u.kpis, u.subs]));
+    check('7 and the two figures of the first row still stand level', u.tiles.length === 6 && u.tiles[0].vTop === u.tiles[1].vTop && u.tiles[0].at.bottom === u.tiles[1].at.bottom, JSON.stringify(u.tiles.slice(0, 2).map(t => [t.vTop, t.at.bottom])));
+    check('7 and a dash in the officer\'s cells, with the dials under it', ju[1] === DASH + '11 maj.' && ju[3] === DASH && ju[4] === DASH, JSON.stringify(ju));
+    check('7 and a dash on the two list chips, with no percentage', u.chips.length === 2 && u.chips[0] === 'Expected: ' + DASH && u.chips[1] === 'Defaulter: ' + DASH, JSON.stringify(u.chips));
+    check('7 the red line names the file and stands ABOVE the widgets', u.hints.some(h => h.red && h.aboveTiles && !h.foot && /RUN-ME-088/.test(h.t) && /Simu/.test(h.t)), JSON.stringify(u.hints.filter(h => h.red)));
     await shot(page, 'ripoti-not-known.png');
+    // 11. the staff ID column is still to be added: what the page draws for the answer the server gives then
+    await page.evaluate(() => {
+      var d = S.repData; d.staffIdRule = false;
+      d.namesNote = 'Majina ya HR: endesha db/RUN-ME-102-mark-staff-id-sign-ins.sql kwanza / HR names: run db/RUN-ME-102-mark-staff-id-sign-ins.sql first';
+      drawReports();
+    });
+    await page.waitForTimeout(250);
+    const w = await read(page);
+    const todo = w.hints.find(h => h.id === 'repNames');
+    check('11 the note that names the file still to be run stands ABOVE the widgets, not among the explanations', !!todo && todo.aboveTiles && !todo.foot && /RUN-ME-102/.test(todo.t), JSON.stringify(todo));
+    check('11 and the scope and the rule stay under the table', w.hints.filter(h => h.foot).map(h => h.id).join('|') === 'repScope|repRule', JSON.stringify(w.hints.map(h => [h.id, h.foot])));
+    // 13. the officers' average is not installed (db/RUN-ME-103): what the page draws for the line the server sends then
+    await page.evaluate(() => {
+      var d = S.repData;
+      d.starsNote = 'Nyota za maafisa hazionekani bado: wastani wa maafisa wa leo haujawekwa kwenye hifadhidata (db/RUN-ME-103-officers-reach-today.sql). / Officers have no stars yet: the officers\' average for the day is not in the database yet (db/RUN-ME-103-officers-reach-today.sql).';
+      drawReports();
+    });
+    await page.waitForTimeout(250);
+    const z = await read(page);
+    const sn = z.hints.find(h => h.id === 'repStars');
+    check('13 the line that says the officers\' average is not installed stands ABOVE the widgets and names the file', !!sn && sn.aboveTiles && !sn.foot && /RUN-ME-103-officers-reach-today\.sql/.test(sn.t) && /Officers have no stars yet/.test(sn.t), JSON.stringify(sn));
+    check('13 it is inside the screen, in the amber of something still to do (not the red of a figure that is wrong)', !!sn && sn.inside && !sn.red && sn.amber, JSON.stringify(sn));
+    check('13 and the six widgets under it are whole', z.tiles.length === 6 && z.cut.length === 0 && !z.sideways, JSON.stringify(z.cut));
+    await shot(page, 'ripoti-stars-note.png');
   }
-  check('8 ' + P + 'no tile\'s label or figure is cut off', r.cut.length === 0, JSON.stringify(r.cut));
+  check('8 ' + P + 'no line of any widget is cut off', r.cut.length === 0, JSON.stringify(r.cut));
   check('8 ' + P + 'the page is not pushed sideways', !r.sideways, '');
-  check('8 ' + P + 'eight tiles and the seven columns of the table', Object.keys(r.kpis).length === 8 && r.heads.length === 8 && r.heads.slice(0, 7).map(h => h.replace(/ [\u25B2\u25BC]$/, '')).join('|') === 'Afisa|Simu|Muda|COL|REC|Nje ya pf|% pf', JSON.stringify([Object.keys(r.kpis), r.heads]));
+  if (width >= 360) {
+    check('8 ' + P + 'the report cannot be slid sideways: the body is no wider than the screen', r.fit.body[0] <= r.fit.body[1] + 1, JSON.stringify(r.fit));
+    check('8 ' + P + 'the officers\' table is inside the screen, edge to edge, and needs no sliding of its own', !!r.fit.table && r.fit.table[0] >= 0 && r.fit.table[1] <= width && !!r.fit.wrap && r.fit.wrap[0] <= r.fit.wrap[1] + 1, JSON.stringify(r.fit));
+  } else {
+    check('8 ' + P + 'on a screen this narrow the table alone slides, inside its own box: the page body still does not', r.fit.body[0] <= r.fit.body[1] + 1 && !!r.fit.wrap && r.fit.wrap[0] > r.fit.wrap[1], JSON.stringify(r.fit));
+  }
+  check('8 ' + P + 'every officer\'s call button is whole, and still a full 44 px tap target', r.fit.btns >= 2 && r.fit.btnMin >= 44 && (width < 360 || r.fit.btnsOut === 0), JSON.stringify(r.fit));
+  check('8 ' + P + 'six widgets and the seven columns of the table', r.tiles.length === 6 && r.heads.length === 8 && r.heads.slice(0, 7).map(h => h.replace(' ' + UP, '').replace(' ' + DOWN, '')).join('|') === 'Afisa|Simu|Muda|COL|REC|Nje ya pf|% pf', JSON.stringify([r.tiles.length, r.heads]));
   await ctx.close();
 }
 /* 10. WHO IS ON THE LIST (handbook Part 215): the people who signed in with their staff ID, under HR's name; nobody else by name.
@@ -219,13 +339,16 @@ for (const width of [390, 360]) {
   await page.waitForTimeout(600);
   const n = await page.evaluate(() => {
     const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
-    const note = document.getElementById('repNames');
+    const note = document.getElementById('repNames'), rule = document.getElementById('repRule'), table = document.querySelector('.otable');
     const rows = [...document.querySelectorAll('.otable tbody tr')].map(tr => [...tr.children].map(td => txt(td)));
     const box = note ? note.getBoundingClientRect() : null;
     return { names: rows.map(r => r[0]), rows, note: txt(note), kids: note ? note.children.length : -1, inside: !!box && box.left >= 0 && box.right <= window.innerWidth + 1 && box.height > 0,
+      foot: !!note && !!note.closest('.rpfoot'), underTable: !!box && !!table && box.top >= table.getBoundingClientRect().bottom - 1,
+      afterRule: !!box && !!rule && box.top >= rule.getBoundingClientRect().bottom - 1,
       whole: document.body.textContent, sideways: document.documentElement.scrollWidth > window.innerWidth + 1, served: (window.S && S.repData && S.repData.namesNote) || '' };
   });
   await shot(page, 'ripoti-names-360.png');
+  await shot(page, 'ripoti-names-360-foot.png', true);
   const starts = w => n.names.some(x => x.indexOf(w) === 0);
   check('10 an officer who signed in by staff ID is listed under the name HR holds TODAY, not the one his registration carries', starts('JUMA ISSA MOHAMED') && !n.names.some(x => /^JUMA ISSA(?! MOHAMED)/.test(x)), JSON.stringify(n.names));
   check('10 somebody who signed in by staff ID and made no call is on the list at nought', ((n.rows.find(r => r[0].indexOf('NEEMA PAUL') === 0) || [])[1] || '').indexOf('0') === 0, JSON.stringify(n.rows.find(r => r[0].indexOf('NEEMA PAUL') === 0)));
@@ -233,6 +356,7 @@ for (const width of [390, 360]) {
   check('10 the calls of the registration with no staff ID are on ONE unnamed line', n.names.filter(x => x.indexOf('Usajili wa zamani / Old registrations') === 0).length === 1, JSON.stringify(n.names));
   check('10 the leader is on the list under her access code\'s name, as before', starts('ASHA JUMA'), JSON.stringify(n.names));
   check('10 the server\'s note is on the screen, word for word, as text', n.note === n.served && /The "Old registrations" line is calls made under registrations with no staff ID/.test(n.note) && n.kids === 0, JSON.stringify([n.note, n.kids]));
+  check('10 it stands under the table, after the sentence that says what a call is', n.foot && n.underTable && n.afterRule, JSON.stringify([n.foot, n.underTable, n.afterRule]));
   check('10 at 360 px the note is inside the screen and the page is not pushed sideways', n.inside && !n.sideways, JSON.stringify([n.inside, n.sideways]));
   await ctx.close();
 }

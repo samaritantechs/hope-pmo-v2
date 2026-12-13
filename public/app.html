@@ -730,11 +730,12 @@
     <nav class="nav" id="nav"></nav>
     <div class="foot">
       <b id="meName">—</b><span id="meRole">—</span>
-      <!-- THE 5-STAR WIDGET (handbook Part 213): "the 5 star rating already have their setting that needs no
-           pilot" ... "Sidebar footer in system interface" -- the owner, 12 Dec 2026. A leader's own last full
-           week's average, or a field officer's own calls today against the company target; hidden (never a
-           bare "no stars") for the admin and for anybody the sign-in could not measure yet. -->
-      <div id="meStars" class="hide" style="font-size:13px;letter-spacing:1px;margin:2px 0 6px"></div>
+      <!-- THE 5-STAR WIDGET (handbook Parts 213 and 216): "the 5 star rating already have their setting that needs no
+           pilot" ... "Sidebar footer in system interface" ... "the five stars are there but change color, filling and
+           subtitle according to performance" -- the owner, 12 Dec 2026. In the portal it is always the last full week's
+           average of the person's own teams against their targets; hidden (never a bare "no stars") for the admin and
+           for anybody the sign-in could not measure yet. -->
+      <div id="meStars" class="hide" style="margin:3px 0 8px"></div>
       <a href="/call" id="swapCalls" title="Badili kwenda simu">&#128222; Simu / Calls</a>
       <button id="outBtn">Toka / Sign out</button>
     </div>
@@ -783,22 +784,36 @@
 /* ES5-plain on purpose: this runs inside the Android WebView on whatever phone an officer
    owns. No build step, no framework, no CDN. */
 var $ = function(s){ return document.querySelector(s); };
-/* THE 5-STAR WIDGET'S OWN PAINT (handbook Part 213): one function, so the sign-in draws it the
-   same way every time. Five star glyphs, filled up to me.stars and grey past it; hidden
-   outright, never drawn empty, when me.stars is null (the admin, or a read that could not
-   measure yet -- CLAUDE.md section 2: silence reads as success, so a star count that is not
-   there must not look like a star count of zero either). */
+/* THE 5-STAR WIDGET'S OWN PAINT (handbook Parts 213 and 216): one function, so the sign-in draws it the
+   same way every time.
+     "So the five stars are there but change color, filling and subtitle according to performance."   -- the owner, 12 Dec 2026
+   Five star glyphs filled up to me.stars IN THE LEVEL'S OWN COLOUR (red, orange, amber, lime, green), the level's
+   word under them, and under that what was measured: the last full week of the person's own teams against their
+   targets. Hidden outright, never drawn empty, when me.stars is null (the admin, or a read that could not measure
+   yet -- CLAUDE.md section 2: silence reads as success, so a star count that is not there must not look like a star
+   count of zero either). The five levels are the phone's own (public/call.html, STAR_LEVELS_): one table in two
+   pages, held equal by a test (test/stars.test.mjs). */
+var STAR_LEVELS_ = [null,
+  { c:'#F87171', k:'#DC2626', sw:'Chini sana', en:'Very low' },
+  { c:'#FB923C', k:'#C2410C', sw:'Chini', en:'Low' },
+  { c:'#FBBF24', k:'#B45309', sw:'Wastani', en:'Fair' },
+  { c:'#A3E635', k:'#4D7C0F', sw:'Nzuri', en:'Good' },
+  { c:'#4ADE80', k:'#067647', sw:'Bora', en:'Excellent' }];
 function starsPaint_(me){
   var el = $('#meStars');
   if (!el) return;
-  if (me.stars == null) { el.classList.add('hide'); el.innerHTML = ''; el.title = ''; return; }
-  var n = me.stars, html = '', i;
-  // The sidebar is ALWAYS the dark navy --b900 (its own fixed colour, not the body's light/dark
-  // toggle -- see .side above), so the fill is the same bright amber call.html's header uses,
-  // never --warn (a muted brown meant for text on a PALE background: unreadable here).
-  for (i = 1; i <= 5; i++) html += '<span style="display:inline;color:' + (i <= n ? '#FBBF24' : 'var(--b300)') + '">&#9733;</span>';
-  el.innerHTML = html;
-  el.title = me.starsPct != null ? (me.starsPct + '% ya lengo / of target') : '';
+  var n = me.stars, L = n == null ? null : STAR_LEVELS_[n];
+  if (!L) { el.classList.add('hide'); el.innerHTML = ''; el.title = ''; return; }
+  var html = '', i;
+  // The sidebar is ALWAYS the dark navy --b900 (its own fixed colour, not the body's light/dark toggle -- see .side
+  // above), so the fill is the level's BRIGHT colour (c) and an empty star is a faint white, never a colour meant for
+  // text on a pale background. Each star is display:inline on purpose: .side .foot span is display:block.
+  for (i = 1; i <= 5; i++) html += '<span style="display:inline;margin:0;font-size:14px;color:' + (i <= n ? L.c : 'rgba(255,255,255,.22)') + '">&#9733;</span>';
+  var pctTxt = me.starsPct != null && isFinite(Number(me.starsPct)) ? (Math.round(Number(me.starsPct) * 10) / 10) + '%' : '';
+  el.innerHTML = '<div class="ms-st" style="letter-spacing:1px;line-height:1.1;white-space:nowrap">' + html + '</div>'
+    + '<div class="ms-sub" style="font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;margin-top:3px;color:' + L.c + '">' + esc(L.sw) + ' / ' + esc(L.en) + '</div>'
+    + (pctTxt ? '<div class="ms-what" style="font-size:10.5px;line-height:1.3;color:var(--b300);margin-top:1px">' + pctTxt + ' ya malengo, wiki iliyopita / of target, last week</div>' : '');
+  el.title = pctTxt ? ('Wiki iliyopita timu zako zilifikia ' + pctTxt + ' ya malengo (wastani wa mauzo, makusanyo na marejesho) / Last week your teams reached ' + pctTxt + ' of target (the average of sales, collection and recovery)') : (L.sw + ' / ' + L.en);
   el.classList.remove('hide');
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
@@ -955,7 +970,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-13-a';
+var BUILD = '2026-12-13-b';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation

@@ -5,12 +5,20 @@
      "at call reports tab, on Kwa timu / By team portfolio vs non-portfolio per team table replace the branch column with manager name"
                                                                                                               -- the owner, 1 Dec 2026
 
+     "At ripoti tab in calls - having (just 2 columns, 3 rows needed not 4) with left and right widgets as: - 1. (majaribio ya portifolio AND simu
+      /walioongea 2. % za portifolio AND then portifolio talk time ) 3. then nje ya portifolio AND its other talktime"
+                                                                                                              -- the owner, 12 Dec 2026
+     "Take these to the bottom (Wigo / Scope ... Simu = mteja uliyeongea naye ... Mstari "Usajili wa zamani" ...) and in the revolution text there
+      is modification of ripoti widgets"                                                                      -- the owner, 13 Dec 2026 (Part 216)
+
    The figures are made on the server (test/call.test.mjs holds them through the real call door, on both roads); these hold the two pages to
-   drawing THOSE figures and no others under the names the owner gave. tools/browser-checks/call-ripoti.mjs and portal-reached.mjs see the
-   same in a real browser. */
+   drawing THOSE figures and no others under the names the owner gave, and (since Part 216) RUN the phone page's own drawing code on a stand-in
+   page: six widgets in three rows of two, what explains the screen under the table. tools/browser-checks/call-ripoti.mjs and portal-reached.mjs
+   see the same in a real browser. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const CALL = read('public/call.html');
@@ -22,19 +30,139 @@ const bare = s => s.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter(l => !/^
 const a = CALL.indexOf('function drawReports('), b = CALL.indexOf("$('#bootRetry').onclick");
 const RIPOTI = bare(CALL.slice(a, b));
 
-test('RIPOTI DRAWS THE CUSTOMERS TALKED TO AS SIMU AND THE PORTFOLIO DIALS AS MAJARIBIO: in the tiles and in every officer\'s row, never the numbers rung or the dials of every kind', () => {
+/* ---- THE DRAWING, RUN: the page's own drawReports and the helpers it calls, taken out of public/call.html and run on a stand-in page ---- */
+const DASH = String.fromCharCode(0x2014);
+const fnText = (src, name) => {
+  const i = src.indexOf('function ' + name + '(');
+  assert.ok(i >= 0, name + ' is on the page');
+  const j = src.indexOf('\n}\n', i);
+  assert.ok(j > i, name + ' ends where a function ends');
+  return src.slice(i, j + 2);
+};
+/** Draw Ripoti for one answer of the server (`d`) and hand back what the page wrote: the widgets line by line, and where each piece stands. */
+function drawn(d, state = {}) {
+  const i = CALL.indexOf('function $(s,r)'), j = CALL.indexOf('function isoToday('), k = CALL.indexOf('var CALL_CAT_LABEL_ ='), l = CALL.indexOf('/* ================= Ripoti -> JPG');
+  assert.ok(i > 0 && j > i && k > j && l > k, 'the helpers Ripoti draws with are where they have been');
+  const els = {}, el = sel => els[sel] || (els[sel] = { sel, innerHTML: '', classList: { add() {}, remove() {}, toggle() {} }, querySelectorAll: () => [], getAttribute: () => null });
+  const sb = vm.createContext({ document: { querySelector: el, querySelectorAll: () => [] }, S: { repData: d, repFrom: '2026-12-12', repTo: '2026-12-13', repRole: '', repSort: null, ...state },
+    renderReports() {}, ripotiJpg_() {}, console });
+  vm.runInContext(CALL.slice(i, j) + '\n' + CALL.slice(k, l) + '\n' + fnText(CALL, 'drawReports'), sb, { filename: 'call.html (Ripoti)' });
+  vm.runInContext('drawReports()', sb);
+  const html = els['#body'].innerHTML;
+  // a THIN widget: its name on one line and, under it, the figure with what it is a figure of beside it; the English name is the tile's title
+  const tiles = [...html.matchAll(/<div class="kpi rp(\d)" title="([^"]*)"><div class="k-l">([^<]*)<\/div><div class="k-r"><span class="k-v">([^<]*)<\/span><span class="k-s">([^<]*)<\/span><\/div><\/div>/g)]
+    .map(m => ({ row: Number(m[1]), sw: m[3], en: m[2], v: m[4], s: m[5] }));
+  const at = s => html.indexOf(s);
+  return { html, tiles, at, wired: Object.keys(els).filter(s => typeof els[s].onchange === 'function' || typeof els[s].onclick === 'function').sort() };
+}
+const TOTALS = { dials: 12, calls: 6, duration: 81, otherDuration: 60, portfolio: 5, nonPortfolio: 1, connected: 4, ratio: 5 / 6, pfCalls: 3, pfDials: 11 };
+const OFFICER = { name: 'JUMA ISSA', team: 'KONGOWE', position: 'Officer', phone: '0712999999', dials: 12, calls: 6, duration: 81, otherDuration: 60, portfolio: 5, nonPortfolio: 1, connected: 4, ratio: 5 / 6,
+  pfCalls: 3, pfDials: 11, pfExpected: 2, pfDefaulter: 1 };
+const ANSWER = { totals: TOTALS, users: [OFFICER], byCategory: [{ category: 'EXPECTED', connected: 2, connectRatio: 2 / 3 }, { category: 'DEFAULTER', connected: 1, connectRatio: 0.5 }],
+  debugScope: ['KONGOWE'], debugHomeTeam: 'KONGOWE', teamChoices: ['KONGOWE'], team: '', reachKnown: true, staffIdRule: true,
+  rulePf: 'Simu = mteja uliyeongea naye zaidi ya sekunde 5 / A call = a customer you talked to for over 5 seconds' };
+const NAMES = ['Majaribio ya portfolio', 'Simu (walioongea)', '% za portfolio', 'Muda wa portfolio', 'Nje ya portfolio', 'Muda wa nje'];
+
+test('RIPOTI IS SIX WIDGETS IN THREE ROWS OF TWO, IN THE OWNER\'S ORDER (the page\'s own drawing, RUN): the portfolio\'s dials and the customers talked to, its share and its talk time, what went outside it and that talk time', () => {
+  const r = drawn(ANSWER);
+  assert.deepEqual(r.tiles, [
+    { row: 1, sw: NAMES[0], en: 'Portfolio dials', v: '11', s: 'kwa namba 5' },
+    { row: 1, sw: NAMES[1], en: 'Customers talked to', v: '3', s: '60% walipatikana' },
+    { row: 2, sw: NAMES[2], en: 'Portfolio share', v: '83%', s: 'namba 5 kati ya 6' },
+    { row: 2, sw: NAMES[3], en: 'Portfolio talk time', v: '1:21', s: '57% ya muda wote' },
+    { row: 3, sw: NAMES[4], en: 'Outside the portfolio', v: '1', s: '17% ya namba zote' },
+    { row: 3, sw: NAMES[5], en: 'Other talk time', v: '1:00', s: '43% ya muda wote' },
+  ], 'six widgets, each a name, its English, a figure and what the figure is a figure of');
+  assert.equal((r.html.match(/class="kpi /g) || []).length, 6, 'six and no seventh: the fourth row of the old screen (the portfolio numbers rung, Reached %) lives on in the small lines');
+  // two columns: the grid they stand in is the page's two-column grid, so six widgets are three rows
+  assert.match(CALL, /\n\.kpis\{display:grid;grid-template-columns:1fr 1fr;/, 'the widgets stand two to a row');
+  assert.ok(r.html.includes('<div class="kpis rp" id="repTiles">'));
+  // THIN ("Just thin widgets bro it's not the summary were concerned with that's why I narrowed it" -- the owner, 13 Dec 2026): a widget is TWO lines,
+  // its name and, under it, the figure with its caption beside it; no line of it wraps (so the two figures of a row stand level), and it is small
+  assert.match(CALL, /\n\.kpis\.rp \.kpi \.k-l\{font-size:9\.5px;[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/);
+  assert.match(CALL, /\n\.kpis\.rp \.kpi \.k-r\{display:flex;align-items:baseline;justify-content:space-between;gap:6px;white-space:nowrap;margin-top:1px\}/, 'the figure and what it is a figure of share ONE line');
+  assert.match(CALL, /\n\.kpis\.rp \.kpi \.k-v\{font-size:16px;/, 'a figure of 16 px where the first form had 22');
+  assert.ok(!/class="k-e"/.test(r.html) && !/\.k-e\{/.test(CALL), 'no line of its own for the second language: the English name is the title, the sentence under the table says the rule in both');
+  assert.equal((r.html.match(/<div class="kpi rp\d" title="[^"]+"><div class="k-l">[^<]+<\/div><div class="k-r"><span class="k-v">[^<]+<\/span><span class="k-s">[^<]*<\/span><\/div><\/div>/g) || []).length, 6, 'every widget is exactly two lines');
+  // each row its own colour down the left edge
+  assert.match(CALL, /\n\.kpis\.rp \.kpi\{padding:6px 9px 6px 9px;min-width:0;border-left:3px solid var\(--b500\)\}\n\.kpis\.rp \.kpi\.rp2\{border-left-color:var\(--ok\)\}\n\.kpis\.rp \.kpi\.rp3\{border-left-color:#D97706\}/);
+  // the picture the JPG button makes keeps the three rows of two, and leaves the explaining lines (and the empty foot they stood in) out
+  assert.ok(CALL.includes("+ '.jpgshot .kpis.rp{display:grid !important;grid-template-columns:repeat(2,max-content) !important;}'"), 'two to a row in the picture too');
+  assert.ok(CALL.includes("['.rangebar', 'button', '.hint', '.rpfoot'].forEach(function(sel){"), 'the picture drops the pickers, the buttons, every hint and the foot');
+  // the officers' table and the two list chips are as they were (handbook Part 186)
+  assert.ok(r.html.includes('<td class="r">3<div style="color:var(--soft);font-size:10px">11 maj.</div></td>'), 'Simu with the portfolio dials under it');
+  assert.ok(r.html.includes('<td class="r" style="color:var(--ok)">2</td><td class="r">1</td>'), 'COL and REC are the customers talked to by list');
+  assert.ok(r.html.includes('Expected: 2 ' + String.fromCharCode(0xB7) + ' 67% walipatikana') && r.html.includes('Defaulter: 1 ' + String.fromCharCode(0xB7) + ' 50% walipatikana'), 'the two list chips');
+  assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo'], 'the pickers and the picture button are wired as before');
+});
+
+test('WHAT EXPLAINS THE SCREEN STANDS UNDER THE TABLE ("Take these to the bottom" -- the owner, 13 Dec 2026); only what says a figure is NOT known, or that something is still to be done, stands above the widgets', () => {
+  const full = drawn({ ...ANSWER, namesNote: 'Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili usio na Staff ID / The "Old registrations" line is calls made under registrations with no staff ID' });
+  const tiles = full.at('id="repTiles"'), table = full.at('<table class="otable"'), endTable = full.at('</tbody></table>'), foot = full.at('<div class="rpfoot">');
+  assert.ok(tiles > 0 && table > tiles && endTable > table && foot > endTable, 'the pickers, the widgets, the table, then the foot');
+  assert.ok(full.at('id="repScope"') > foot && full.at('id="repRule"') > full.at('id="repScope"') && full.at('id="repNames"') > full.at('id="repRule"'), 'in the foot: the scope, the sentence that says what a call is, then who is on the list');
+  assert.ok(!/class="hint"/.test(full.html.slice(0, tiles)), 'and nothing but the pickers stands above the widgets while the figures are known');
+  assert.ok(full.html.endsWith('</div></div>') && full.html.indexOf('</div>', full.at('id="repNames"')) > 0, 'the foot closes the report');
+  assert.ok(full.html.includes('Wigo / Scope: KONGOWE ' + String.fromCharCode(0xB7) + ' Timu yako / Your team: KONGOWE'));
+  // no rule sent, no note sent: the foot is the scope alone, never an empty line for what the server did not say
+  const bare2 = drawn({ ...ANSWER, rulePf: '', rule: '' });
+  assert.ok(bare2.at('id="repRule"') < 0 && bare2.at('id="repNames"') < 0 && bare2.at('id="repScope"') > bare2.at('<div class="rpfoot">'));
+  // NOT KNOWN stands above: the red line of a database behind the counting rule, and the period that reaches past what the call log keeps
+  const red = drawn({ ...ANSWER, ruleNotePf: 'Simu: endesha db/RUN-ME-088', prunedNote: 'Kumbukumbu za simu huhifadhiwa wiki mbili' });
+  const t2 = red.at('id="repTiles"');
+  assert.ok(red.at('Simu: endesha db/RUN-ME-088') > 0 && red.at('Simu: endesha db/RUN-ME-088') < t2 && red.at('Kumbukumbu za simu') < t2, 'both red lines stand above the widgets');
+  assert.equal((red.html.slice(0, t2).match(/color:var\(--bad\)/g) || []).length, 2);
+  // SOMETHING STILL TO DO stands above: while the staff-ID rule is not on, the names note names the file to run, and it is not among the explanations
+  const todo = drawn({ ...ANSWER, staffIdRule: false, namesNote: 'Majina ya HR: endesha db/RUN-ME-102 / HR names: run db/RUN-ME-102' });
+  assert.ok(todo.at('id="repNames"') > 0 && todo.at('id="repNames"') < todo.at('id="repTiles"'), 'above the widgets');
+  assert.ok(todo.html.slice(todo.at('<div class="rpfoot">')).indexOf('repNames') < 0, 'and not in the foot');
+  // and so does the line that says the officers' average is not installed (handbook Part 216): amber, above the widgets, once, never in the foot
+  const stars = drawn({ ...ANSWER, starsNote: 'Nyota za maafisa hazionekani bado (db/RUN-ME-103) / Officers have no stars yet (db/RUN-ME-103)' });
+  assert.ok(stars.at('id="repStars"') > 0 && stars.at('id="repStars"') < stars.at('id="repTiles"'), 'above the widgets');
+  assert.equal(stars.html.split('Nyota za maafisa hazionekani bado').length - 1, 1, 'said once');
+  assert.match(stars.html, /<div class="hint" id="repStars" style="color:var\(--warn\);[^"]*">Nyota za maafisa/, 'in the amber of something still to do, not the red of a figure that is wrong');
+  assert.ok(stars.html.slice(stars.at('<div class="rpfoot">')).indexOf('repStars') < 0);
+  assert.ok(full.at('id="repStars"') < 0, 'and nothing is drawn where the server said nothing');
+  // everything the server said is drawn as TEXT
+  const evil = '<img src=x onerror=alert(1)>';
+  const x = drawn({ ...ANSWER, debugHomeTeam: evil, debugScope: [evil], rulePf: evil, namesNote: evil, ruleNotePf: evil, prunedNote: evil, starsNote: evil });
+  assert.ok(!x.html.includes('<img') && x.html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'never as markup');
+});
+
+test('A FIGURE NOBODY KNOWS IS A DASH WITH NOTHING UNDER IT, AND A DAY WITH NO CALLS PRINTS NO PERCENTAGE OF NOTHING: never a nought that reads as a result, never NaN', () => {
+  // the database behind the rule: the customers talked to are not known; the dials still are
+  const unknown = drawn({ ...ANSWER, totals: { ...TOTALS, pfCalls: null, connected: null }, reachKnown: false, users: [{ ...OFFICER, pfCalls: null, pfExpected: null, pfDefaulter: null }],
+    byCategory: [{ category: 'EXPECTED', connected: null, connectRatio: null }] });
+  assert.deepEqual(unknown.tiles[1], { row: 1, sw: NAMES[1], en: 'Customers talked to', v: DASH, s: '' }, 'Simu is a dash and Reached is not printed');
+  assert.deepEqual(unknown.tiles[0], { row: 1, sw: NAMES[0], en: 'Portfolio dials', v: '11', s: 'kwa namba 5' }, 'the dials are still shown');
+  assert.ok(unknown.html.includes('<td class="r">' + DASH + '<div style="color:var(--soft);font-size:10px">11 maj.</div></td>') && unknown.html.includes('Expected: ' + DASH + '</span>'), 'and a dash in the cells and on the chip');
+  // nothing was rung in the period
+  const none = drawn({ ...ANSWER, totals: { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, ratio: 0, pfCalls: 0, pfDials: 0 }, users: [], byCategory: [] });
+  assert.deepEqual(none.tiles.map(t => [t.v, t.s]), [['0', 'kwa namba 0'], ['0', ''], [DASH, ''], ['0:00', ''], ['0', ''], ['0:00', '']], 'noughts for what was counted, a dash for a share of nothing, and no percentage under any of them');
+  assert.ok(!/NaN|Infinity|undefined/.test(none.html + unknown.html));
+  // one role chosen: the six widgets are that role's own, added up on the phone from the rows the server sent, and stay "not known" where the server said so
+  const users = [OFFICER, { ...OFFICER, name: 'ASHA JUMA', position: 'Manager', dials: 40, calls: 20, duration: 900, otherDuration: 0, portfolio: 20, nonPortfolio: 0, pfCalls: 15, pfDials: 40 }];
+  const role = drawn({ ...ANSWER, totals: { ...TOTALS, pfDials: 51, pfCalls: 18 }, users }, { repRole: 'OFFICER' });
+  assert.deepEqual(role.tiles.map(t => t.v), ['11', '3', '83%', '1:21', '1', '1:00'], 'the officers alone');
+  const roleUnknown = drawn({ ...ANSWER, reachKnown: false, users }, { repRole: 'OFFICER' });
+  assert.deepEqual([roleUnknown.tiles[1].v, roleUnknown.tiles[1].s], [DASH, '']);
+});
+
+test('RIPOTI DRAWS THE CUSTOMERS TALKED TO AS SIMU AND THE PORTFOLIO DIALS AS MAJARIBIO: in the widgets and in every officer\'s row, never the dials of every kind or the numbers reached of every kind', () => {
   assert.ok(a > 0 && b > a && RIPOTI.length > 4000, 'the Ripoti drawing code is found');
-  // the tiles
-  assert.ok(RIPOTI.includes("'<div class=\"kpi\"><div class=\"k-l\">Simu (walioongea) / Calls</div><div class=\"k-v\">' + known_(t.pfCalls) + '</div></div>'"), 'the first tile is the customers talked to');
-  assert.ok(RIPOTI.includes("'<div class=\"kpi\"><div class=\"k-l\">Majaribio (portfolio) / Dials</div><div class=\"k-v\" style=\"color:var(--soft)\">' + money(t.pfDials || 0) + '</div></div>'"), 'the second is every portfolio dial');
-  assert.ok(RIPOTI.indexOf('Simu (walioongea) / Calls') < RIPOTI.indexOf('Majaribio (portfolio) / Dials'), 'in that order');
-  assert.ok(!/money\(t\.calls\)|money\(t\.dials\)|money\(t\.connected\)/.test(RIPOTI), 'no tile prints the numbers rung, the dials of every kind or the numbers reached of every kind');
-  assert.ok(RIPOTI.includes("(t.pfCalls == null || !t.portfolio ? '\\u2014' : pct(t.pfCalls / t.portfolio))"), 'Reached % is the customers talked to out of the portfolio numbers rung, a dash where that is not known or nothing was rung');
+  // the widgets (handbook Part 216): Majaribio first, then Simu, as the owner listed them
+  assert.ok(RIPOTI.includes("tile_(1, 'Majaribio ya portfolio / Portfolio dials', money(t.pfDials || 0), 'kwa namba ' + money(t.portfolio))"), 'the first widget is every portfolio dial, with the numbers they went to under it');
+  assert.ok(RIPOTI.includes("tile_(1, 'Simu (walioongea) / Customers talked to', known_(t.pfCalls), reachedSub)"), 'the second is the customers talked to, with Reached under it');
+  assert.ok(RIPOTI.indexOf("'Majaribio ya portfolio / Portfolio dials'") < RIPOTI.indexOf("'Simu (walioongea) / Customers talked to'"), 'in that order');
+  assert.ok(!/money\(t\.calls\)|money\(t\.dials\)|money\(t\.connected\)/.test(RIPOTI), 'no widget prints the dials of every kind or the numbers reached of every kind');
+  assert.equal((RIPOTI.match(/numsAll/g) || []).length, 6, 'the numbers rung of every kind appear only as what the portfolio\'s share and the outside share are shares OF (named once, used for those two widgets)');
+  assert.ok(RIPOTI.includes("var reachedSub = (t.pfCalls == null || !t.portfolio) ? '' : pct(t.pfCalls / t.portfolio) + ' walipatikana';"), 'Reached is the customers talked to out of the portfolio numbers rung, and nothing where that is not known or nothing was rung');
+  assert.ok(!/Namba za portfolio|Walipatikana \/ Reached %|Muda mwingine \/ Other talk/.test(RIPOTI), 'the old fourth row and the old names are gone');
   // the officers' rows
   assert.ok(RIPOTI.includes("'<td class=\"r\">' + known_(u.pfCalls) + '<div style=\"color:var(--soft);font-size:10px\">' + money(u.pfDials || 0) + ' maj.</div></td>'"), 'Simu with the portfolio dials under it');
   assert.ok(RIPOTI.includes("known_(u.pfExpected) + '</td><td class=\"r\">' + known_(u.pfDefaulter) + '</td>'"), 'COL and REC are the customers talked to by list');
   assert.ok(!/money\(u\.calls\)|money\(u\.dials\)|money\(u\.expected\)|money\(u\.defaulter\)/.test(RIPOTI), 'no cell prints the old counts');
-  // the two list chips under the tiles count the same thing: the customers talked to on that list, never the numbers rung
+  // the two list chips under the widgets count the same thing: the customers talked to on that list, never the numbers rung
   assert.ok(RIPOTI.includes("esc(CALL_CAT_LABEL_[c.category] || c.category) + ': ' + known_(c.connected)"), 'a list chip is the customers talked to on that list');
   assert.ok(!/money\(c\.calls\)|money\(c\.dials\)/.test(RIPOTI), 'no chip prints the numbers rung or the dials');
   // a figure the server does not know is a dash, never a nought
@@ -59,7 +187,7 @@ test('THE SERVER SAYS THE RULE THE PHONE COUNTS BY, AND MAKES THE TWO FIGURES IN
   assert.ok(known.includes('Majaribio = kila upigaji kwa namba za portfolio') && known.includes('Dials = every dial to a portfolio number'), 'and the dials are the portfolio dials');
   assert.ok(known.includes('"Ana namba nyingine"'), 'the three kinds of portfolio number are named');
   assert.ok(!/sekunde|seconds/.test(unknown) && unknown.includes('Simu = mteja uliyeongea naye (namba ya portfolio'), 'no minimum is said where nobody counted by one: ' + unknown);
-  assert.ok(known.length <= 450, 'short enough for a phone (' + known.length + ' characters; it is 421 as written): it stands above the tiles, so it is not allowed to grow');
+  assert.ok(known.length <= 450, 'short enough for a phone (' + known.length + ' characters; it is 421 as written): it stands under the table of officers on a phone, so it is not allowed to grow');
   assert.ok(m.PF_CALLS_NOTE.includes('db/RUN-ME-088') && m.PF_CALLS_NOTE.includes('Simu') && m.PF_CALLS_NOTE.includes('Calls'));
   assert.notEqual(m.callRuleTxt({ known: true, min: 5 }), known, 'the sentence of the screens that count numbers rung is another sentence, still sent');
   // one definition: the report asks callPortfolioFigures, and nothing in it counts a portfolio dial or a spoken-to number by itself

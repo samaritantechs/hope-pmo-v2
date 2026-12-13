@@ -660,6 +660,46 @@ const callBoardRows_ = (store, a) => {
    them, so those two stand-ins take them off the production rows (boardRowsFromLogs adds them), and only the stand-in of the function as it
    stands now carries them and says `pf: true`. */
 const withoutPf_ = rows => rows.map(({ pfCalls, pfDials, ...r }) => r);
+
+/* officers_reach_today(p_day, p_min) -- db/RUN-ME-103 (handbook Part 216): the yardstick an officer's stars are measured against.
+
+     "Wastani wa simu za maafisa performance should be against reached 5sec+ average of available ones of all portifolio not 300."
+                                                                                                      -- the owner, 13 Dec 2026
+
+   The SQL written a second time, clause for clause, so that the tests read what the database would answer:
+     the day's PORTFOLIO call rows of handsets that are not a leader's (is_leader is not true) and not a lost phone's (the role is not the mark),
+     grouped by handset; for each handset the DISTINCT numbers with a dial that was not missed, rejected or blocked and lasted LONGER than p_min
+     (a number once a day, whichever list or team it was filed under: the count an officer's own handset makes of its own day at start-up); the
+     answer is how many handsets there are (each rang at least one portfolio number) and their reach added up.
+   tools/db-checks/officers-reach.mjs holds the real function equal to this AND to the production count (the start-up's own
+   callPortfolioFigures(callRollupRows(...)) over the four columns it reads) on random books.
+
+   Use it:  fakeDb(tables, { rpc: OFFICERS_REACH_RPC })  -- leave it out and the fake is a database where RUN-ME-103 has not been run. */
+export const OFFICERS_REACH_RPC = {
+  officers_reach_today: (store, a = {}) => {
+    const logs = store.call_logs ? store.call_logs.rows : [];
+    const users = new Map((store.call_users ? store.call_users.rows : []).map(u => [String(u.user_id), u]));
+    const day = String(a.p_day == null ? '' : a.p_day).slice(0, 10);
+    const min = Number(a.p_min);
+    const per = new Map();                                                                            // group by c.user_id -> the Set of numbers reached
+    for (const r of logs) {
+      if (String(r.call_date == null ? '' : r.call_date).slice(0, 10) !== day) continue;              // c.call_date = p_day
+      if (r.portfolio !== true) continue;                                                             // and c.portfolio
+      const u = r.user_id == null ? null : users.get(String(r.user_id));
+      if (!u) continue;                                                                               // join call_users u on u.user_id = c.user_id
+      if (u.is_leader === true) continue;                                                             // u.is_leader is not true
+      if (String(u.role == null ? '' : u.role).replace(/^ +| +$/g, '').toUpperCase() === 'SIMU IMEPOTEA') continue;   // upper(btrim(coalesce(u.role, ''))) <> the mark
+      let g = per.get(String(r.user_id));
+      if (!g) per.set(String(r.user_id), g = new Set());                                              // a handset that rang the portfolio is an officer of the day, reached or not
+      const out = r.outcome == null ? '' : String(r.outcome);
+      // count(distinct coalesce(c.phone, '')) filter (where the call was a conversation): a number once a day for the officer, whichever list or team it was filed under
+      if (out !== 'MISSED' && out !== 'REJECTED' && out !== 'BLOCKED' && (r.duration == null ? 0 : Number(r.duration)) > min) g.add(r.phone == null ? '' : String(r.phone));
+    }
+    let reached = 0; for (const g of per.values()) reached += g.size;
+    return { v: 1, officers: per.size, reached };
+  },
+};
+
 /* Since db/RUN-ME-088 (23 Nov 2026) the function reads the setting "Minimum seconds to count a call" itself (call_min_secs), a number is
    reached only when one of its calls lasted longer, and the value says which minimum it counted by: { w, t, min }. Since db/RUN-ME-092
    (29 Nov 2026) it also makes the two portfolio figures and says so: { w, t, min, pf: true }. THIS is the function as it stands now. */

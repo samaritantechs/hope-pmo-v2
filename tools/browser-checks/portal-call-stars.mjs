@@ -1,23 +1,37 @@
-/* The 5-star widget, in the REAL public/app.html AND the REAL public/call.html, in a real browser.
+/* The 5-star widget, in the REAL public/app.html AND the REAL public/call.html, in a real browser; and, for the phone, against the REAL call API
+   (api/_lib/call-core.js) over the repository's own fake database.
 
      "the 5 star rating already have their setting that needs no pilot"
      "Between the 2 columns of (name and role+ teams) and (the blinking dot)"
      "Sidebar footer in system interface but on center of header in calls interface"
-     "Leaders: existing weekly average. Officers: their portfolio calls vs the 300/day target"
-                                                                  -- the owner, 12 December 2026
+     "So the five stars are there but change color, filling and subtitle according to performance."
+     "also kill the testing dot of hope loan before power button"                                  -- the owner, 12 December 2026
+     "Wastani wa simu za maafisa performance should be against reached 5sec+ average of available ones of all portifolio not 300."
+                                                                                                   -- the owner, 13 December 2026 (handbook Part 216)
 
-   What a unit test cannot say: that the stars actually render in both pages (not merely that
-   the source text contains the right function), that null is really hidden rather than drawn
-   as five grey stars, that the figure survives a reload of the portal page and a fresh boot of
-   the call app, and that the widget sits where it was asked to sit without pushing the rest of
-   the header or the sidebar footer out of shape.
+   What a unit test cannot say: that the stars actually render in both pages in the level's own colour with the level's word under them, that null
+   is really hidden rather than drawn as five grey stars, that the widget sits where it was asked to sit without pushing the header or the sidebar
+   footer out of shape, that a tap on the phone opens a card that says in numbers what the stars were measured by, and that an officer's figure
+   really is their own customers talked to against the average of the officers who are calling today, in every team.
+
+     A. the portal's sidebar (a stand-in for /api/me): five stars filled to the level in the level's colour, the level's word, what was measured;
+        five levels, five colours, five words; the admin and "not measured" hidden; inside the footer at a desk's and a phone's width;
+     B. the phone's header (the page's own enterApp, handed an answer): the same five levels, the one-word subtitle, between the identity block and
+        the sync pill, the header no taller than without them; the card a tap opens, for an officer (the average) and for a leader (the target),
+        inside a 360-pixel screen, closed by a tap; null and an answer with no stars at all hidden; an answer from before the card existed still drawn;
+     C. the HOPE Loan switch is gone from the phone's header;
+     D. the real call API: three officers of two teams and a leader ring customers; each officer's handset shows their own customers talked to
+        against the average of the three (the leader's calls count for nobody's average), the leader's handset shows last week against target,
+        and on a database where db/RUN-ME-103 has not been run an officer's handset shows no stars and works as before.
 
    Outside test/ like the other browser checks (see portal-nav.mjs for why). To run it:
 
        npm i --no-save playwright-core
-       node tools/browser-checks/portal-call-stars.mjs      # SHOT=/some/dir keeps pictures
+       node tools/browser-checks/portal-call-stars.mjs      # SHOTS=/some/dir keeps pictures
 
-   Exit code 0 = everything passed. */
+   Exit code 0 = everything passed. Made-up people only. */
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -25,10 +39,24 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
+const SHOTS = process.env.SHOTS || process.env.SHOT || '';
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 const CALL = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8');
 const BUILD = /var BUILD = '([^']+)'/.exec(APP)[1];
 const CALL_BUILD = /var CALL_BUILD\s*=\s*'([^']+)'/.exec(CALL) ? /var CALL_BUILD\s*=\s*'([^']+)'/.exec(CALL)[1] : 'x';
+const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
+const { CALL_REPORT_RPC, OFFICERS_REACH_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
+const { callApi } = await import(path.join(ROOT, 'api/_lib/call-core.js'));
+const { weekMondayKey, addDaysKey } = await import(path.join(ROOT, 'api/_lib/time.js'));
+const NOW = Date.now();
+const dayKey = ms => new Date(ms + 3 * 3600 * 1000).toISOString().slice(0, 10);
+const TODAY = dayKey(NOW), T1 = NOW - 20 * 60000;
+const NEAR_MIDNIGHT = dayKey(T1) !== TODAY;                       // section D needs calls that fall on today in East Africa
+
+/* The five levels as the two pages are to draw them: read out of each page in the browser and compared with this, so that a colour or a word changed
+   in one page and not the other fails here by name. */
+const LEVELS = [null, ['#F87171', 'Chini sana', 'Very low'], ['#FB923C', 'Chini', 'Low'], ['#FBBF24', 'Wastani', 'Fair'], ['#A3E635', 'Nzuri', 'Good'], ['#4ADE80', 'Bora', 'Excellent']];
+const rgb = hex => 'rgb(' + [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ') + ')';
 
 const UI = { presentSeconds: 30, refreshSeconds: 600, hintIntervalSeconds: 3600, hintLifetimeSeconds: 5 };
 const PEOPLE = {
@@ -37,6 +65,44 @@ const PEOPLE = {
   NOREAD1: { name: 'NOT MEASURED YET', role: 'GMO', teams: null, teamCount: null, stars: null, starsPct: null },
   TOPBAND1: { name: 'TOP BAND', role: 'MANAGER', teams: null, teamCount: null, stars: 5, starsPct: 150 },
 };
+/* ---- section D's two books: the same people and calls, with and without the database function of db/RUN-ME-103 ---- */
+const LASTWEEK = addDaysKey(weekMondayKey(NOW), -7);
+function book(withFn) {
+  const cust = (ref, team, c, g) => ({ ref, full_name: 'MTEJA ' + ref, contact: c, guarantor_name: 'MDHAMINI ' + ref, guarantor_contact: g, team, payment_expected: 1000, arrears: 0,
+    todays_status: 'UNPAID', due_summary: '2/6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'b1', created_at: TODAY + 'T03:00:00Z' });
+  const perf = (team, metric, value) => ({ period: 'week', period_start: LASTWEEK, scope: 'team', name: team, metric, value, basis: 100 });
+  return fakeDb({
+    teams: [{ team: 'KONGOWE', opm: null, recovery: null, gmo: null, manager: 'ASHA JUMA', credit: null, expected: null, bike: null, team_code: 'KON123' },
+      { team: 'MBAGALA', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'MBA456' }],
+    access_codes: [{ code: 'LEAD1', name: 'ASHA JUMA', role: 'MANAGER', teams: ['KONGOWE'], tabs: [] }],
+    settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
+    repayment_snapshots: [cust('111', 'KONGOWE', '0712000001', '0713000001'), cust('112', 'KONGOWE', '0712000002', '0713000002'), cust('113', 'KONGOWE', '0712000003', '0713000003'),
+      cust('114', 'KONGOWE', '0712000004', '0713000004'), cust('211', 'MBAGALA', '0722000001', '0723000001'), cust('212', 'MBAGALA', '0722000002', '0723000002')],
+    defaulter_snapshots: [], followup_comments: [], followup_status: [], loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+    // last full week of the leader's team: 80, 95 and 110 of 100 -- an average of 95% of target
+    performance_records: [perf('KONGOWE', 'sales', 80), perf('KONGOWE', 'collection', 95), perf('KONGOWE', 'recovery', 110)],
+    staff_registry: [{ id: 'ST01/2026', name: 'JUMA ISSA', phone: '0712999991', status: 'Active' }, { id: 'ST02/2026', name: 'NEEMA PAUL', phone: '0712999992', status: 'Active' },
+      { id: 'ST03/2026', name: 'ALI OMAR', phone: '0712999993', status: 'Active' }],
+  }, { rpc: withFn ? { ...CALL_REPORT_RPC, ...OFFICERS_REACH_RPC } : CALL_REPORT_RPC });
+}
+async function fill(db) {
+  await callApi(db, 'api_callRegister', ['dA', '', '', '', '0712999991', 'KON123', 'ST01/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['dB', '', '', '', '0712999992', 'KON123', 'ST02/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['dC', '', '', '', '0712999993', 'MBA456', 'ST03/2026'], NOW);
+  await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222'], NOW);
+  const out = (num, dur, i) => ({ ts: T1 + i * 1000, dur, dir: 'out', num });
+  // JUMA talks to three customers (one of them rung twice); NEEMA to one, and rings another who does not answer; ALI, of the other team, to two
+  await callApi(db, 'api_callSync', ['dA', [out('0712000001', 30, 1), out('0712000001', 40, 2), out('0712000002', 25, 3), out('0712000003', 9, 4)]], NOW);
+  await callApi(db, 'api_callSync', ['dB', [out('0712000004', 20, 5), out('0712000001', 2, 6)]], NOW);
+  await callApi(db, 'api_callSync', ['dC', [out('0722000001', 15, 7), out('0722000002', 60, 8)]], NOW);
+  // the leader talks to four customers of her team: a leader's calls are in nobody's average
+  await callApi(db, 'api_callSync', ['dL', [out('0712000001', 50, 9), out('0712000002', 50, 10), out('0712000003', 50, 11), out('0712000004', 50, 12)]], NOW);
+  return db;
+}
+const warn = console.warn; console.warn = () => {};
+const DB_WITH = NEAR_MIDNIGHT ? null : await fill(book(true)), DB_WITHOUT = NEAR_MIDNIGHT ? null : await fill(book(false));
+let REAL = null;                                                  // null = the stand-in answers /api/call; a book = the real call API over it
+
 const meAsks = [];
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -59,14 +125,19 @@ const srv = http.createServer((req, res) => {
   }
   if (u.pathname === '/api/call') {
     let b = ''; req.on('data', c => b += c);
-    req.on('end', () => {
-      let args = {}; try { args = JSON.parse(b).args || {}; } catch (e) {}
-      const p = PEOPLE[args.code] || PEOPLE.LEADER1;
+    req.on('end', async () => {
+      let parsed = {}; try { parsed = JSON.parse(b || '{}'); } catch (e) {}
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, name: p.name, role: p.role, team: 'ALPHA', leader: p.role !== 'ADMIN', leaderTeams: 'ALL',
+      if (REAL) {
+        let out;
+        try { out = await callApi(REAL, parsed.fn, parsed.args || [], NOW); } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
+        res.end(JSON.stringify(out == null ? { ok: true } : out)); return;
+      }
+      const p = PEOPLE.LEADER1;
+      res.end(JSON.stringify({ ok: true, name: p.name, role: p.role, team: 'ALPHA', leader: true, leaderTeams: 'ALL',
         teams: ['ALPHA'], expdfLeader: true, expdfOwner: false, bikeView: false, build: BUILD, callBuild: CALL_BUILD, brand: 'HOPE',
         motto: '', logo: '', systemOpen: true, systemAdmin: false, watermark: 0, userId: 'u1', syncEverySec: 300, logoutEnabled: true,
-        dataVersion: '1', offlinePack: false, locReport: false, today: {}, stars: p.stars === undefined ? null : p.stars }));
+        dataVersion: '1', offlinePack: false, locReport: false, today: {}, stars: p.stars, starsPct: p.starsPct, starsBasis: 'week' }));
     });
     return;
   }
@@ -77,59 +148,79 @@ const base = 'http://127.0.0.1:' + srv.address().port;
 const browser = await chromium.launch({ executablePath: CHROME });
 const ok = [], fail = [], errs = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
-const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to load resource/;
+const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to load resource|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js/i;
+const keep = async (target, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await target.screenshot({ path: path.join(SHOTS, name) }); } };
 
-async function newPage(label) {
-  const ctx = await browser.newContext({ deviceScaleFactor: 2 });
+async function newPage(label, viewport, init) {
+  const ctx = await browser.newContext({ deviceScaleFactor: 2, ...(viewport ? { viewport } : {}) });
+  if (init) await ctx.addInitScript(init.fn, init.arg);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(label + ' console: ' + m.text()); });
+  page.on('dialog', d => d.accept());
   return { ctx, page };
 }
 
-/* ---------------- app.html: the sidebar footer ---------------- */
-async function signedIn(code) {
-  const { ctx, page } = await newPage('app:' + code);
+try {
+/* ---------------- A. app.html: the sidebar footer ---------------- */
+async function signedIn(code, viewport) {
+  const { ctx, page } = await newPage('app:' + code, viewport);
   await page.goto(base + '/');
   await page.fill('#code', code);
   await page.click('#inBtn');
   await page.waitForSelector('#shell:not(.hide)', { timeout: 5000 });
   return { ctx, page };
 }
-const GOLD = /251,\s*191,\s*36|#fbbf24/i;
-const starsState = page => page.evaluate(gold => {
+const starsState = page => page.evaluate(() => {
   const el = document.getElementById('meStars');
-  const stars = Array.prototype.slice.call(el.querySelectorAll('span'));
-  return { hidden: el.classList.contains('hide'), filled: stars.filter(s => new RegExp(gold, 'i').test(s.style.color)).length,
-    total: stars.length, title: el.title,
-    // every star span sits on the SAME line -- .side .foot span{display:block} would otherwise
-    // stack them one per row (caught live: the first render of this widget did exactly that)
-    sameRow: stars.length < 2 || stars.every(s => Math.abs(s.getBoundingClientRect().top - stars[0].getBoundingClientRect().top) < 1) };
-}, GOLD.source);
+  const stars = Array.prototype.slice.call(el.querySelectorAll('.ms-st span'));
+  const sub = el.querySelector('.ms-sub'), what = el.querySelector('.ms-what');
+  const foot = document.querySelector('.side .foot').getBoundingClientRect(), me = el.getBoundingClientRect();
+  return { hidden: el.classList.contains('hide'), colors: stars.map(s => s.style.color), total: stars.length, title: el.title, kids: el.children.length,
+    sub: sub ? sub.textContent : '', subColor: sub ? sub.style.color : '', what: what ? what.textContent : '',
+    // every star sits on the SAME line -- .side .foot span{display:block} would otherwise stack them one a row (caught live at the first build)
+    sameRow: stars.length < 2 || stars.every(s => Math.abs(s.getBoundingClientRect().top - stars[0].getBoundingClientRect().top) < 1),
+    inside: me.left >= foot.left - 0.5 && me.right <= foot.right + 0.5,
+    wide: [sub, what].filter(Boolean).every(e => e.scrollWidth <= e.clientWidth + 1) };
+});
+const filledOf = (st, n) => st.colors.filter(c => c === rgb(LEVELS[n][0])).length;
 
 meAsks.length = 0;
 let s = await signedIn('LEADER1');
-check('the sign-in asks for the zone/stars flag', meAsks.length === 1 && /[?&]zone=1/.test(meAsks[0]), JSON.stringify(meAsks));
+check('A the sign-in asks for the zone/stars flag', meAsks.length === 1 && /[?&]zone=1/.test(meAsks[0]), JSON.stringify(meAsks));
 let st = await starsState(s.page);
-check('a leader with a real figure shows 5 stars, 4 filled', !st.hidden && st.total === 5 && st.filled === 4, JSON.stringify(st));
-check('the title names the percentage', /106\.7/.test(st.title), st.title);
-check('the five stars sit on one row, not stacked by .side .foot span{display:block}', st.sameRow, JSON.stringify(st));
-if (process.env.SHOT) await s.page.locator('.side .foot').screenshot({ path: path.join(process.env.SHOT, 'app-sidebar-leader.png') });
+check('A a leader at level 4 shows five stars, four of them filled in the level\'s own colour (lime), the fifth faint', !st.hidden && st.total === 5 && filledOf(st, 4) === 4 && st.colors[4] !== rgb(LEVELS[4][0]), JSON.stringify(st.colors));
+check('A the level\'s word is under the stars in the same colour, in both languages', st.sub === 'Nzuri / Good' && st.subColor === rgb(LEVELS[4][0]), JSON.stringify([st.sub, st.subColor]));
+check('A and under it what was measured: last week against target, with the figure', st.what === '106.7% ya malengo, wiki iliyopita / of target, last week', st.what);
+check('A the title says it in a sentence, with the percentage', /106\.7%/.test(st.title) && /Last week your teams reached/.test(st.title), st.title);
+check('A the five stars sit on one row, not stacked by .side .foot span{display:block}', st.sameRow, JSON.stringify(st));
+await keep(s.page.locator('.side .foot'), 'app-sidebar-leader.png');
+// five levels, five colours, five words -- drawn by the page's own paint function, compared with the table at the top of this check
+const five = await s.page.evaluate(() => [1, 2, 3, 4, 5].map(n => {
+  window.starsPaint_({ stars: n, starsPct: n * 30 });
+  const el = document.getElementById('meStars'), stars = Array.prototype.slice.call(el.querySelectorAll('.ms-st span'));
+  return { n, colors: stars.map(x => x.style.color), sub: el.querySelector('.ms-sub').textContent, subColor: el.querySelector('.ms-sub').style.color };
+}));
+check('A each of the five levels fills its own number of stars in its own colour and says its own word', five.length === 5 && five.every(f =>
+  f.colors.filter(c => c === rgb(LEVELS[f.n][0])).length === f.n && f.colors.length === 5 && f.sub === LEVELS[f.n][1] + ' / ' + LEVELS[f.n][2] && f.subColor === rgb(LEVELS[f.n][0]))
+  && new Set(five.map(f => f.subColor)).size === 5, JSON.stringify(five.map(f => [f.n, f.sub, f.subColor])));
+const odd = await s.page.evaluate(() => [0, 6, 2.5, 'x'].map(n => { window.starsPaint_({ stars: n, starsPct: 50 }); return document.getElementById('meStars').classList.contains('hide'); }));
+check('A a level that is not one of the five draws nothing', odd.every(Boolean), JSON.stringify(odd));
 await s.ctx.close();
 
 s = await signedIn('ADMIN1');
 st = await starsState(s.page);
-check('the admin never gets a figure: the widget is hidden outright, not five grey stars', st.hidden && st.total === 0, JSON.stringify(st));
+check('A the admin never gets a figure: the widget is hidden outright, not five grey stars', st.hidden && st.kids === 0, JSON.stringify(st));
 await s.ctx.close();
 
 s = await signedIn('NOREAD1');
 st = await starsState(s.page);
-check('"not measured yet" (stars: null) is hidden too, never a star count of zero', st.hidden, JSON.stringify(st));
+check('A "not measured yet" (stars: null) is hidden too, never a star count of zero', st.hidden && st.kids === 0, JSON.stringify(st));
 await s.ctx.close();
 
 s = await signedIn('TOPBAND1');
 st = await starsState(s.page);
-check('the top band (150%) is still only ever 5 stars, never a sixth', !st.hidden && st.filled === 5 && st.total === 5, JSON.stringify(st));
+check('A the top band (150%) is five stars in green, never a sixth, and says Bora / Excellent', !st.hidden && filledOf(st, 5) === 5 && st.total === 5 && st.sub === 'Bora / Excellent', JSON.stringify(st));
 await s.ctx.close();
 
 // the figure survives a reload (the stored-code sign-in asks for it the same way the typed one did)
@@ -137,77 +228,199 @@ s = await signedIn('LEADER1');
 meAsks.length = 0;
 await s.page.reload();
 await s.page.waitForSelector('#shell:not(.hide)', { timeout: 5000 });
-check('a reload (stored code) asks for the flag again', meAsks.length >= 1 && /[?&]zone=1/.test(meAsks[0]), JSON.stringify(meAsks));
+check('A a reload (stored code) asks for the flag again', meAsks.length >= 1 && /[?&]zone=1/.test(meAsks[0]), JSON.stringify(meAsks));
 st = await starsState(s.page);
-check('and draws the same stars', !st.hidden && st.filled === 4, JSON.stringify(st));
+check('A and draws the same stars', !st.hidden && filledOf(st, 4) === 4 && st.sub === 'Nzuri / Good', JSON.stringify(st));
 await s.ctx.close();
 
-// the widget sits inside the sidebar on a desk and on a phone, never pushing the footer wider than it is
-const measure = page => page.evaluate(() => {
-  const foot = document.querySelector('.side .foot'), stars = document.getElementById('meStars');
-  const rf = foot.getBoundingClientRect(), rs = stars.getBoundingClientRect();
-  return { inside: rs.left >= rf.left - 0.5 && rs.right <= rf.right + 0.5, footWidth: Math.round(rf.width) };
-});
+// the widget sits inside the sidebar on a desk and on a phone, never pushing the footer wider than it is, and its two lines are not cut
 for (const vp of [{ width: 1280, height: 800 }, { width: 360, height: 740 }]) {
-  const { ctx, page } = await newPage('app-measure');
-  await page.setViewportSize(vp);
-  await page.goto(base + '/');
-  await page.fill('#code', 'LEADER1'); await page.click('#inBtn');
-  await page.waitForSelector('#shell:not(.hide)', { timeout: 5000 });
-  const m = await measure(page);
-  check((vp.width > 1000 ? 'desk' : 'phone') + ': the stars stay inside the sidebar footer', m.inside, JSON.stringify(m));
-  await ctx.close();
+  const x = await signedIn('LEADER1', vp);
+  if (vp.width < 1000) await x.page.evaluate(() => { const b = document.querySelector('.side'); if (b) b.classList.add('open'); });
+  const m = await starsState(x.page);
+  check('A ' + (vp.width > 1000 ? 'desk' : 'phone') + ': the stars and their two lines stay inside the sidebar footer', m.inside && m.sameRow, JSON.stringify([m.inside, m.sameRow]));
+  await x.ctx.close();
 }
 
-/* ---------------- call.html: the header ---------------- */
-// The call app signs a DEVICE in (registered once on first use), not a code typed each time --
-// re-implementing that whole registration flow just to reach enterApp() would test the flow,
-// not the widget. enterApp() is the page's own, single entry point from boot() to the screen
-// (see the real boot() above: "return enterApp(d)"); calling it directly with a hand-built
-// answer is the same thing the server's real answer would trigger, one call earlier.
-async function enterAppDirect(label, stars) {
-  const { ctx, page } = await newPage('call-direct:' + label);
+/* ---------------- B. call.html: the header ---------------- */
+// The call app signs a DEVICE in (registered once on first use), not a code typed each time. enterApp() is the page's own, single entry point from
+// boot() to the screen; calling it directly with a hand-built answer is the same thing the server's real answer would trigger, one call earlier.
+// (Section D goes through the real boot and the real API.)
+const BOOT = { ok: true, name: 'ASHA', role: 'GMO', team: 'ALPHA', leader: true, leaderTeams: 'ALL', teams: ['ALPHA'], expdfLeader: true, expdfOwner: false, bikeView: false, build: '',
+  callBuild: '', brand: 'HOPE', motto: '', logo: '', systemOpen: true, systemAdmin: false, watermark: 0, userId: 'u1', syncEverySec: 300, logoutEnabled: true, dataVersion: '1',
+  offlinePack: false, locReport: false, today: {} };
+async function enterAppDirect(label, extra, width) {
+  const { ctx, page } = await newPage('call-direct:' + label, { width: width || 390, height: 780 });
   await page.goto(base + '/call');
   await page.waitForFunction(() => typeof window.enterApp === 'function');
-  await page.evaluate(st => window.enterApp({ ok: true, name: 'ASHA', role: 'GMO', team: 'ALPHA', leader: true, leaderTeams: 'ALL',
-    teams: ['ALPHA'], expdfLeader: true, expdfOwner: false, bikeView: false, build: '', callBuild: '', brand: 'HOPE', motto: '', logo: '',
-    systemOpen: true, systemAdmin: false, watermark: 0, userId: 'u1', syncEverySec: 300, logoutEnabled: true, dataVersion: '1',
-    offlinePack: false, locReport: false, today: {}, stars: st }), stars);
+  await page.evaluate(d => window.enterApp(d), { ...BOOT, ...extra });
   return { ctx, page };
 }
 const callStarsState = page => page.evaluate(() => {
-  const el = document.getElementById('callStars');
-  return { hidden: el.classList.contains('hide'), filled: Array.prototype.filter.call(el.querySelectorAll('span'),
-    s => s.style.color.indexOf('251, 191, 36') >= 0 || s.style.color === '#fbbf24').length, total: el.querySelectorAll('span').length };
+  const el = document.getElementById('callStars'), row = el.parentElement.getBoundingClientRect(), me = el.getBoundingClientRect();
+  const stars = Array.prototype.slice.call(el.querySelectorAll('.st span')), sub = el.querySelector('.sub'), inner = el.querySelector('.in');
+  const who = document.querySelector('header.top .who').getBoundingClientRect(), pill = document.getElementById('syncPill').getBoundingClientRect();
+  const head = document.querySelector('header.top').getBoundingClientRect(), badge = inner ? inner.getBoundingClientRect() : me, find = document.getElementById('listQ');
+  const st = el.querySelector('.st'), stBox = st ? st.getBoundingClientRect() : null, subBox = sub ? sub.getBoundingClientRect() : null;
+  return { hidden: el.classList.contains('hide'), colors: stars.map(x => x.style.color), total: stars.length, kids: el.children.length, sub: sub ? sub.textContent : '', subColor: sub ? sub.style.color : '',
+    inside: me.left >= row.left - 0.5 && me.right <= row.right + 0.5 && me.top >= row.top - 0.5 && me.bottom <= row.bottom + 0.5,
+    // in the row, between the identity block and the sync pill (a wide screen)
+    between: badge.left >= who.right - 1 && badge.right <= pill.left + 1 && badge.top < pill.bottom && badge.bottom > pill.top,
+    // on a line of its own: under the identity block and the icons, centred in the header, above the search box (a phone)
+    ownLine: badge.top >= Math.max(who.bottom, pill.bottom) - 1 && Math.abs((badge.left + badge.right) / 2 - (head.left + head.right) / 2) <= 2 && (!find || badge.bottom <= find.getBoundingClientRect().top),
+    // the word stands beside the stars (a phone) or under them (a wide screen)
+    wordBeside: !!stBox && !!subBox && subBox.left >= stBox.right - 1 && Math.abs((subBox.top + subBox.bottom) / 2 - (stBox.top + stBox.bottom) / 2) <= 3,
+    wordUnder: !!stBox && !!subBox && subBox.top >= stBox.bottom - 1,
+    whoW: Math.round(who.width), rowH: Math.round(row.height), headH: Math.round(head.height), tappable: typeof el.onclick === 'function' };
+});
+const cardState = page => page.evaluate(() => {
+  const bg = document.getElementById('starsPop'), card = bg.querySelector('.sp-card');
+  if (bg.classList.contains('hide') || !card) return { open: false, html: bg.innerHTML };
+  const b = card.getBoundingClientRect(), bar = card.querySelector('.sp-bar'), fill = bar ? bar.querySelector('i') : null, mark = bar ? bar.querySelector('b') : null;
+  const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
+  return { open: true, level: txt(card.querySelector('.sp-level')), lines: Array.prototype.map.call(card.querySelectorAll('.sp-l'), txt), stars: card.querySelectorAll('.sp-stars span').length,
+    starColors: Array.prototype.map.call(card.querySelectorAll('.sp-stars span'), x => x.style.color),
+    fill: fill ? fill.style.width : '', mark: mark ? mark.style.left : '', markLbl: txt(card.querySelector('.sp-mark')), foot: txt(card.querySelector('.sp-foot')),
+    inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5,
+    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-mark'), e => e.scrollWidth > e.clientWidth + 1).length };
 });
 
-let c = await enterAppDirect('leader-4', 4);
+let c = await enterAppDirect('none', { stars: null });
+const bare = await callStarsState(c.page);
+check('B null is hidden outright, never five grey stars, and a tap does nothing', bare.hidden && bare.kids === 0 && !bare.tappable, JSON.stringify(bare));
+await c.ctx.close();
+c = await enterAppDirect('undefined', {});
 let cst = await callStarsState(c.page);
-check('call.html: a leader with a real figure shows 5 stars, 4 filled', !cst.hidden && cst.total === 5 && cst.filled === 4, JSON.stringify(cst));
-if (process.env.SHOT) await c.page.locator('header.top').screenshot({ path: path.join(process.env.SHOT, 'call-header-leader.png') });
-const headerBox = await c.page.evaluate(() => {
-  const row = document.querySelector('header.top .row1'), stars = document.getElementById('callStars');
-  const rr = row.getBoundingClientRect(), rs = stars.getBoundingClientRect();
-  return { inside: rs.left >= rr.left - 0.5 && rs.right <= rr.right + 0.5, betweenWhoAndSync:
-    rs.left >= document.getElementById('appTeam').getBoundingClientRect().right - 1
-    && rs.right <= document.getElementById('syncPill').getBoundingClientRect().left + 1 };
-});
-check('call.html: the widget sits inside the header row, between the identity block and the sync pill', headerBox.inside && headerBox.betweenWhoAndSync, JSON.stringify(headerBox));
+check('B a lost phone, or a warm answer with no stars field at all, is hidden the same way', cst.hidden && cst.kids === 0, JSON.stringify(cst));
 await c.ctx.close();
 
-c = await enterAppDirect('null', null);
+for (const width of [390, 360]) {
+  // the same officer's header with no stars, at this width: what the header's height is to be compared with
+  c = await enterAppDirect('officer-bare-' + width, { leader: false, role: 'Officer', leaderTeams: '', stars: null }, width);
+  const plain = await callStarsState(c.page);
+  await c.ctx.close();
+  c = await enterAppDirect('officer-' + width, { leader: false, role: 'Officer', leaderTeams: '', stars: 4, starsPct: 104, starsBasis: 'avg', starsOwn: 26, starsAvg: 25, starsN: 12 }, width);
+  cst = await callStarsState(c.page);
+  const P = 'B ' + width + ' px: ';
+  check(P + 'level 4: five stars, four filled in the level\'s colour, and the level\'s one word under them in that colour', !cst.hidden && cst.total === 5
+    && cst.colors.filter(x => x === rgb(LEVELS[4][0])).length === 4 && cst.sub === 'Nzuri' && cst.subColor === rgb(LEVELS[4][0]), JSON.stringify(cst));
+  check(P + 'on a phone the stars stand on a line of their own, centred in the header between the name row and the search box, the word beside them', cst.inside && cst.ownLine && cst.wordBeside && !cst.between, JSON.stringify(cst));
+  check(P + 'so the name keeps the room it has without them: the identity block is exactly as wide', cst.whoW === plain.whoW && cst.whoW >= 110, JSON.stringify([cst.whoW, plain.whoW]));
+  check(P + 'and the line costs the header at most 30 pixels', cst.headH > plain.headH && cst.headH - plain.headH <= 30, JSON.stringify([cst.headH, plain.headH]));
+  await keep(c.page.locator('header.top'), 'call-header-officer-' + width + '.png');
+  await c.page.click('#callStars');
+  await c.page.waitForTimeout(150);
+  const card = await cardState(c.page);
+  check(P + 'a tap opens a card that names the level in both languages, with the five stars', card.open && card.level === 'Nzuri / Good' && card.stars === 5, JSON.stringify(card));
+  check(P + 'and says the three numbers: the officer\'s own customers, the average of the officers calling today, and the percentage', card.open && card.lines.length === 3
+    && card.lines[0] === 'Leo umeongea na wateja 26 Today you talked to 26 customers'
+    && card.lines[1] === 'Wastani wa maafisa 12 wanaopiga leo: 25 The average of the 12 officers calling today: 25'
+    && card.lines[2] === 'Uko 104% ya wastani You are at 104% of the average', JSON.stringify(card.lines));
+  check(P + 'the bar is filled to the percentage with the average marked at its middle', card.open && parseFloat(card.fill) === 52 && parseFloat(card.mark) === 50 && card.markLbl === 'wastani / average', JSON.stringify([card.fill, card.mark, card.markLbl]));
+  check(P + 'the card is inside the screen and none of its lines is cut', card.open && card.inside && card.cut === 0, JSON.stringify([card.inside, card.cut]));
+  await keep(c.page, 'call-stars-card-officer-' + width + '.png');
+  await c.page.mouse.click(width / 2, 700);
+  await c.page.waitForTimeout(150);
+  const shut = await cardState(c.page);
+  check(P + 'a tap anywhere closes it and leaves nothing behind', !shut.open && shut.html === '', JSON.stringify(shut));
+  await c.ctx.close();
+}
+c = await enterAppDirect('leader', { stars: 3, starsPct: 87.5, starsBasis: 'week' });
 cst = await callStarsState(c.page);
-check('call.html: null is hidden outright, never five grey stars', cst.hidden && cst.total === 0, JSON.stringify(cst));
+check('B a leader at level 3: three stars in amber and the word Wastani', !cst.hidden && cst.colors.filter(x => x === rgb(LEVELS[3][0])).length === 3 && cst.sub === 'Wastani', JSON.stringify(cst));
+// a wide screen (a tablet, a browser): in the row, between the identity block and the sync pill, the word under the stars, the header no taller
+{
+  const w0 = await enterAppDirect('wide-bare', { stars: null }, 720), p0 = await callStarsState(w0.page);
+  await w0.ctx.close();
+  const w1 = await enterAppDirect('wide', { stars: 3, starsPct: 87.5, starsBasis: 'week' }, 720), p1 = await callStarsState(w1.page);
+  check('B from 480 px up the stars sit in the row between the identity block and the sync pill, the word under them, and the header is no taller', !p1.hidden && p1.between && !p1.ownLine && p1.wordUnder && p1.headH === p0.headH, JSON.stringify([p1, p0.headH]));
+  await keep(w1.page.locator('header.top'), 'call-header-wide.png');
+  await w1.ctx.close();
+}
+await c.page.click('#callStars');
+await c.page.waitForTimeout(150);
+let card = await cardState(c.page);
+check('B a leader\'s card says last week against target, with the target marked on the bar', card.open && card.level === 'Wastani / Fair'
+  && card.lines[0] === 'Wiki iliyopita timu zako zilifikia 87.5% ya malengo Last week your teams reached 87.5% of target'
+  && parseFloat(card.fill) === 58.3 && parseFloat(card.mark) === 66.7 && card.markLbl === 'lengo / target', JSON.stringify(card));
+await keep(c.page, 'call-stars-card-leader.png');
+// the five levels on the phone: the same colours and words as the portal's
+const five2 = await c.page.evaluate(() => [1, 2, 3, 4, 5].map(n => {
+  window.callStarsPaint_({ stars: n, starsPct: 50, starsBasis: 'week' });
+  const el = document.getElementById('callStars'), stars = Array.prototype.slice.call(el.querySelectorAll('.st span'));
+  return { n, colors: stars.map(x => x.style.color), sub: el.querySelector('.sub').textContent, subColor: el.querySelector('.sub').style.color, en: window.STAR_LEVELS_[n].en };
+}));
+check('B each of the five levels fills its own number of stars in its own colour and says its own word, the same five as the portal', five2.every(f =>
+  f.colors.filter(x => x === rgb(LEVELS[f.n][0])).length === f.n && f.sub === LEVELS[f.n][1] && f.en === LEVELS[f.n][2] && f.subColor === rgb(LEVELS[f.n][0])), JSON.stringify(five2.map(f => [f.n, f.sub, f.subColor])));
+await c.ctx.close();
+// an answer kept by a handset from before the card existed: stars and no basis -- drawn, and the card says the level alone
+c = await enterAppDirect('old-answer', { stars: 2 });
+cst = await callStarsState(c.page);
+await c.page.click('#callStars');
+await c.page.waitForTimeout(150);
+card = await cardState(c.page);
+check('B an answer from before the card existed (stars and nothing else) is still drawn, and its card says the level alone', !cst.hidden && cst.sub === 'Chini' && card.open && card.level === 'Chini / Low' && card.lines.length === 0 && card.fill === '', JSON.stringify([cst.sub, card]));
+
+/* ---------------- C. the HOPE Loan switch is gone from the phone's header ---------------- */
+const head = await c.page.evaluate(() => ({ ws: !!document.getElementById('wsBtn'), bar: !!document.getElementById('wsBar'), fn: typeof window.toggleCallWorkspace_,
+  beforePower: (document.getElementById('logoutBtn').previousElementSibling || {}).id || '', text: document.querySelector('header.top').textContent }));
+check('C a leader\'s header has no HOPE Loan switch before the power button, no sandbox banner, and no code behind them', !head.ws && !head.bar && head.fn === 'undefined' && head.beforePower === 'swapBtn' && !/HOPE LOAN/i.test(head.text), JSON.stringify(head));
 await c.ctx.close();
 
-c = await enterAppDirect('undefined', undefined);
-cst = await callStarsState(c.page);
-check('call.html: a lost phone / warm cache with no stars field at all is hidden the same way', cst.hidden && cst.total === 0, JSON.stringify(cst));
-await c.ctx.close();
+/* ---------------- D. the real call API: an officer against the average of the officers calling today ---------------- */
+if (NEAR_MIDNIGHT) {
+  console.log('SECTION D SKIPPED: within twenty minutes of midnight in East Africa (the calls of "today" would fall on yesterday). Run it again in half an hour.');
+} else {
+  const asHandset = { fn: dev => {
+    var iso = new Date(Date.now() + 3 * 3600 * 1000).getUTCDay() || 7, d = new Date(Date.now() + 3 * 3600 * 1000);
+    d.setUTCDate(d.getUTCDate() - (iso >= 5 ? iso - 5 : iso + 2));
+    try { localStorage.setItem('hcWeek', d.toISOString().slice(0, 10)); localStorage.setItem('hcDev', dev); } catch (e) { /* the page will say so itself */ }
+  } };
+  const openAs = async (dev, width) => {
+    const x = await newPage('real:' + dev, { width: width || 360, height: 780 }, { fn: asHandset.fn, arg: dev });
+    await x.page.goto(base + '/call');
+    await x.page.waitForFunction(() => typeof S === 'object' && !!S.entered, null, { timeout: 9000 }).catch(() => {});
+    await x.page.waitForTimeout(500);
+    return x;
+  };
+  REAL = DB_WITH;
+  const WANT = { dA: [5, 'Bora', 3, 150], dB: [2, 'Chini', 1, 50], dC: [4, 'Nzuri', 2, 100] };
+  for (const dev of ['dA', 'dB', 'dC']) {
+    const x = await openAs(dev);
+    const h = await callStarsState(x.page);
+    const [n, word, own, pct] = WANT[dev];
+    check('D ' + dev + ': the officer\'s handset shows ' + n + ' stars and the word ' + word, !h.hidden && h.colors.filter(v => v === rgb(LEVELS[n][0])).length === n && h.sub === word && h.ownLine, JSON.stringify(h));
+    await x.page.click('#callStars');
+    await x.page.waitForTimeout(150);
+    const k = await cardState(x.page);
+    check('D ' + dev + ': the card says ' + own + ' customers talked to against the average 2 of the 3 officers calling today, in both teams: ' + pct + '%', k.open
+      && k.lines[0] === 'Leo umeongea na wateja ' + own + ' Today you talked to ' + own + ' customers'
+      && k.lines[1] === 'Wastani wa maafisa 3 wanaopiga leo: 2 The average of the 3 officers calling today: 2'
+      && k.lines[2] === 'Uko ' + pct + '% ya wastani You are at ' + pct + '% of the average' && k.inside && k.cut === 0, JSON.stringify(k));
+    if (dev === 'dA') await keep(x.page, 'call-real-officer-card.png');
+    await x.ctx.close();
+  }
+  const l = await openAs('dL');
+  const lh = await callStarsState(l.page);
+  await l.page.click('#callStars');
+  await l.page.waitForTimeout(150);
+  const lk = await cardState(l.page);
+  check('D the leader\'s handset shows last week against target (80, 95 and 110 of 100: 95%), never the officers\' average', !lh.hidden && lh.sub === 'Nzuri' && lk.open
+    && /^Wiki iliyopita timu zako zilifikia 95% ya malengo/.test(lk.lines[0] || '') && lk.markLbl === 'lengo / target', JSON.stringify([lh, lk]));
+  await l.ctx.close();
+  REAL = DB_WITHOUT;
+  const o = await openAs('dA');
+  const oh = await callStarsState(o.page);
+  const lists = await o.page.evaluate(() => ({ entered: !!S.entered, tabs: document.querySelectorAll('.tab, [id^="tab"]').length, name: document.getElementById('appName').textContent }));
+  check('D where db/RUN-ME-103 has not been run an officer\'s handset shows no stars, and is in the app as before', oh.hidden && oh.kids === 0 && lists.entered && /JUMA ISSA/.test(lists.name), JSON.stringify([oh, lists]));
+  await o.ctx.close();
+  REAL = null;
+}
+check('no page errors', errs.length === 0, errs.slice(0, 5).join(' | '));
+} catch (e) { fail.push('the check itself stopped: ' + String((e && e.stack) || e).slice(0, 700)); }
 
 await browser.close();
-srv.close();
-check('no page errors', errs.length === 0, errs.slice(0, 5).join(' | '));
+srv.close(); console.warn = warn;
 for (const o of ok) console.log('ok   ' + o);
 for (const f of fail) console.log('FAIL ' + f);
 console.log(ok.length + ' passed, ' + fail.length + ' failed');

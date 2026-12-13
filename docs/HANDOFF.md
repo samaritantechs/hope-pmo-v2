@@ -13883,3 +13883,83 @@ Since 9 Dec a long statement for the owner had gone as "engine parts" (Part 208)
 - A staff member HR marked Inactive is still offered by the search box (their calls of the window are on the report).
 - No ready answer was written for the helper (the screen's own line says it); the card's keys were tried on my own questions only.
 - Not read by a second reader.
+
+## Part 216 — an officer's stars are measured against the average of the officers calling today; Ripoti's six thin widgets, its lines under the table, and a table that fits a phone (13 Dec)
+
+> "Wastani wa simu za maafisa performance should be against reached 5sec+ average of available ones of all portifolio not 300." — the owner, 13 Dec 2026
+>
+> "Take these to the bottom (Wigo / Scope ... ) and in the revolution text there is modification of ripoti widgets.. I said pass through leaving no stone unturned bro" — the owner, 13 Dec 2026
+>
+> "Just thin widgets bro it's not the summary were concerned with that's why I narrowed it" — the owner, 13 Dec 2026
+>
+> From the tasking of 12 Dec: "At ripoti tab in calls – having (just 2 columns, 3 rows needed not 4) with left and right widgets as: - 1. (majaribio ya portifolio AND simu /walioongea 2. % za portifolio AND then portifolio talk time ) 3. then nje ya portifolio AND its other talktime" · "So the five stars are there but change color, filling and subtitle according to performance." · "also kill the testing dot of hope loan before power button"
+
+### 1. The officers' yardstick
+
+Since Part 213 a field officer's stars in HOPE Calls were their portfolio calls today against 300, which is each TEAM's target (Part 157) and no officer's: nearly every officer read one star. **Now an officer's stars are their own customers talked to today over the AVERAGE of the officers who are calling today, in every team.**
+
+- **A customer talked to** is the phone's own Simu (Part 186): a portfolio number (the customer's, the guarantor's or one under "Ana namba nyingine") spoken to for LONGER than the setting "Minimum seconds to count a call", a number once a day. The officer's own figure is `callPortfolioFigures(...).pfCalls` over the four columns the start-up already reads of its own day: no read added for it.
+- **The available ones** (my reading, one line to change): the officers' handsets, never a leader's and never a lost phone's, that rang at least one portfolio number today. An officer who rang and reached nobody is one of them, at nought.
+- **Of all portfolio**: every team of the company, not the officer's own.
+- **The average** is counted by ONE small read-only database function, `officers_reach_today(p_day, p_min)` (`db/RUN-ME-103`): `{ v: 1, officers, reached }`, one line a handset, `count(distinct phone)` of the day's conversations. **It counts exactly as the phone's start-up counts the officer's own figure.** The first form grouped by handset, team and list, so a customer filed under two lists in one day was two in the average and one in the officer's own figure: found by reading the start-up's read beside the function, before it shipped; the kept check and a unit test now hold the two equal (the stand-in against the production count on 600 random books that are shown to hold that case).
+- **The percentage** is own over average (100 = exactly the average), whole; the bands are Part 213's (under 50, 75, 95, 120). Nobody reached yet today, or the average not known: NO stars (null), never five grey ones and never the old 300.
+
+**How it is asked** (`officersReachAsk`, `api/_lib/stars.js`): the average is the same number for every handset, so it is read once for the whole process and kept. Fresh five minutes; past that the number held is handed out at once while ONE refresh runs behind it (up to half an hour); a process that holds nothing waits 300 ms for the first answer and no longer (that one start-up goes out with no stars); a failure is not asked again for a minute, a function that is not installed for five; a read still running after thirty seconds is not joined; a reading is for one day and one minimum; never a throw. **Asked only by an OFFICER's start-up** (`boot()`: never by a leader's or a lost phone's, never by a list, the sync, the bell, a search, a history, the daily summary, the report or the beat: a test asks every one of them and counts).
+
+**The start-up's answer** carries `stars`, `starsPct`, `starsBasis` (`'avg'` an officer, `'week'` a leader, null a lost phone) and, for an officer, `starsOwn`, `starsAvg` (one decimal) and `starsN`. `TARGET_CALLS_DAILY` is no longer read at start-up (one key fewer in the same one settings query); the helper still quotes it as each team's target.
+
+**Before `db/RUN-ME-103` is run** officers see no stars and nothing else changes. That silence is said where a leader reads the officers' day: Ripoti shows one amber line naming the file (`starsNote`), from what the process already learnt at an officer's start-up (`officersReachMissing`: no read, no wait; gone by itself at the first good answer).
+
+### 2. The stars' look
+
+Five levels, the same table on the phone and in the portal (held equal by a test): 1 *Chini sana / Very low* (red), 2 *Chini / Low* (orange), 3 *Wastani / Fair* (amber), 4 *Nzuri / Good* (lime), 5 *Bora / Excellent* (green). The filled stars take the level's colour and the word stands with them.
+
+- **Phone.** Below 480 px the stars stand on a line of their own, centred in the header, as one small badge (stars, then the word): beside the name they left 38 px for it at 360 px and cut it to a letter (true since Part 213, found by the new browser point "the name is still shown"). From 480 px they sit in the row between the name and the sync pill. **A tap opens a card** that says what was measured: an officer's customers today, the average and how many officers it is of, the percentage, and a bar with the average marked; a leader's last week against target. A tap anywhere closes it.
+- **Portal sidebar.** The stars in the level's colour, the word under them, then the percentage of target for last week.
+
+### 3. Ripoti on the phone
+
+- **Six widgets, two to a row in three rows, in the tasking's order**: *Majaribio ya portfolio* and *Simu (walioongea)*; *% za portfolio* and *Muda wa portfolio*; *Nje ya portfolio* and *Muda wa nje*. Each row wears one colour down its left edge. The two tiles of the old fourth row live on as the small grey words beside a figure (the numbers rung beside Majaribio, Reached % beside Simu).
+- **THIN** (the owner's correction the same day: the first form was four lines and 96 px a widget): a widget is its name on one line and, under it, the figure with what it is a figure of beside it: 46 px a widget, 148 px for the six. The English name is the widget's title; the sentence under the table says the rule in both languages.
+- **The three explaining lines stand under the table** (the scope, the sentence that says what a call is, and who is on the list). Above the widgets stands only what says a figure is NOT known or that something is still to be done: the red lines of Parts 137 and 186, the period that reaches past what the call log keeps, the staff ID column still to add, and the new amber line for the stars.
+- **The officers' table fits a phone.** Found by the new browser points, and older than this change: eight columns with ten pixels each side of every cell were 412 px wide on a 360 px screen, in a body that scrolls sideways, so the whole report slid and the call button stood off the edge. The cells lost side padding (it fits from 360 px up, edge to edge), an officer's team and position stand on two short lines, and below 360 px the table alone slides inside its own box (`.otwrap`) while the page stands still. The call button is still 44 px.
+- **The picture (JPG)** keeps the three rows of two and leaves the explaining lines out, as it always left every hint out.
+
+### 4. The HOPE Loan switch is off the phone's header
+
+The round dot before the power button, its sandbox banner and the code behind them are gone from `public/call.html`. The portal keeps its own switch (the tasking names it as the pattern for the drivers' switch).
+
+### 5. The helper
+
+A new knowledge card, `calls-stars-levels` (the 109th; for everybody, phone and portal): the five levels and what an officer and a leader are measured on. Over 14,856 question-and-person pairs 4 changed, all toward the new card, none pushed out; the strangers' suite finds the same 72 of 109; its own twelve questions all find it (they are mine: not independent).
+
+### 6. What it costs (CLAUDE.md section 1)
+
+Nothing on `/api/upload` (a test holds that the module is never loaded there). On `/api/call`: an officer's start-up on a process that holds no fresh average starts ONE call of the function beside the reads it already makes, and waits 300 ms for it at most; every other start-up in the same five minutes asks nothing; a leader's and a lost phone's ask nothing; nothing on a list, the sync, the bell or the report. The function itself, on a book of 800,000 call rows with a 20,000-row day: 816 pages and 11 ms with a day's rows together, 9,114 pages and 27 ms with every row in a random place; three seconds at most by its own limit. **The live seconds are not known.** Each handset reloads the call page once and each browser the portal page once (`CALL_BUILD` and `BUILD` `2026-12-13-b`).
+
+### 7. Checked
+
+- `tools/db-checks/officers-reach.mjs` on a PostgreSQL made from the whole schema: the function equals the production count and the tests' stand-in on 160 random books, three days and three minimums each; the file as the editor sends it, twice; the grants; its own limit; the cost in two layouts; 21 deliberate breaks of the file, all caught. The file has the typed-paste shape and went through the editor harness in all four ways.
+- `test/officers-reach-sql.test.mjs` (5), `test/stars.test.mjs` (30), `test/stars-phone.test.mjs` (6, through the real call door), `test/ripoti-page.test.mjs` (7, the page's own drawing RUN), and the pins of four older tests brought up to the change.
+- Real browsers: `tools/browser-checks/call-ripoti.mjs` (93 points at 390, 360, 412 and 320 px; the pictures looked at) and `tools/browser-checks/portal-call-stars.mjs` (50 points).
+- The whole suite: the count is in the pull request.
+
+### 8. Mistakes of mine
+
+1. The average and the officer's own figure were first two definitions (by list and team against by number): two sides of one percentage must be read out of the same function, and the check compares them on the case that tells them apart.
+2. The first widgets were thick: four lines each, 96 px. The owner had narrowed the screen to three rows so that the summary would take LESS room, and said so again. A redesign is measured against what the owner said the screen is for.
+3. The stars beside the name cut the name to a letter at 360 px since Part 213: a header widget is measured at 360 px with a real name.
+4. The coloured edge was first a pseudo-element that the picture export loses; it is the tile's own border.
+5. The browser check for "the page is not pushed sideways" looked at the document and not at the scrolling body, so a table 76 px wider than the screen passed for weeks.
+
+### 9. Not done, said plainly
+
+- **`db/RUN-ME-103` is the owner's to run** (pasted in the chat): until then officers see no stars.
+- Nothing seen on a live phone or the live book; the function's live seconds are not known.
+- "Available ones" is my reading (the officers who rang a portfolio number today). The other reading of the sentence, the share of portfolio numbers that were reached, is one line if it was meant.
+- The average is up to five minutes old (thirty while the database is slow) and the officer's own count is fresh, so early in a day a percentage can read high for a few minutes; the first officer to reach a customer reads 100%.
+- No ready answer for the helper (the AI-off path) and no `hints` tip for the stars; the card's questions are mine.
+- No deliberate-break run of the JavaScript and the pages on a copy for this change (the SQL's own 21 breaks were run): it was merged on the tests and the browser checks because the owner was at the door of their usage limit. A break run is owed.
+- On phones narrower than 340 px a widget is 64 px (its caption goes under the figure) and the table slides by a few pixels in its own box.
+- A very long single word in an officer's name can break in the narrow name column at 360 px.
+- The rest of the tasking of 12 Dec is not built yet; it follows item by item (the ledger).

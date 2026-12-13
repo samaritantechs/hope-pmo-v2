@@ -72,7 +72,35 @@ header.top a{flex:0 0 auto;line-height:0}
 header.top .who{flex:1;min-width:0}
 header.top .who b{display:block;font-size:14.5px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 header.top .who span{display:block;font-size:11px;color:var(--b300)}
-.callStars{flex:0 0 auto;font-size:13px;letter-spacing:1px}
+/* THE STARS (handbook Parts 213 and 216): "the five stars are there but change color, filling and subtitle according to performance" -- the owner.
+   Five stars filled up to the level in the level's own colour, the level's one word with them, and a tap says what they were measured by.
+   WHERE THEY STAND. From 480 px up they sit in the row, between the identity block and the sync pill, the word under the stars. On a phone's width
+   there is no room for that: measured at 360 px, the stars left 38 px for the officer's own name ("A..." where the name HR holds should read), and
+   had done so since the day they shipped. So below 480 px the row wraps and the stars stand on a line of their own, centred in the header ("on
+   center of header in calls interface" -- the owner), as one small badge: the stars, then the word. The name keeps the whole row. */
+header.top .row1{flex-wrap:wrap;row-gap:6px}
+.callStars{order:9;flex:0 0 100%;display:flex;justify-content:center;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.callStars .in{display:inline-flex;align-items:center;gap:8px;padding:4px 13px 4px 11px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1)}
+.callStars .st{font-size:13px;letter-spacing:1.5px}
+.callStars .sub{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+@media (min-width:480px){
+  .callStars{order:0;flex:0 0 auto}
+  .callStars .in{flex-direction:column;gap:2px;padding:0;border:0;background:none}
+  .callStars .sub{font-size:8.5px;letter-spacing:.04em}
+}
+.starsPop{position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:rgba(8,28,74,.45);display:flex;align-items:flex-start;justify-content:center;padding:calc(96px + env(safe-area-inset-top,0px)) 16px 16px}
+.sp-card{position:relative;width:100%;max-width:380px;background:var(--card);color:var(--ink);border-radius:16px;padding:16px 16px 12px;box-shadow:0 18px 44px -16px rgba(8,28,74,.55)}
+.sp-stars{font-size:30px;letter-spacing:4px;text-align:center;line-height:1.1}
+.sp-level{font-size:17px;font-weight:800;text-align:center;margin:4px 0 12px}
+.sp-level span{font-weight:700;color:var(--mut)}
+.sp-l{font-size:13px;line-height:1.35;margin-bottom:7px}
+.sp-l b{font-size:15px}
+.sp-l span{display:block;color:var(--mut);font-size:11.5px}
+.sp-bar{position:relative;height:10px;border-radius:999px;background:var(--line);margin:14px 0 0;overflow:visible}
+.sp-bar i{display:block;height:100%;border-radius:999px;max-width:100%}
+.sp-bar b{position:absolute;top:-4px;width:2px;height:18px;background:var(--ink);border-radius:2px}
+.sp-mark{position:relative;display:inline-block;transform:translateX(-50%);font-size:10px;font-weight:700;color:var(--mut);margin-top:5px;white-space:nowrap}
+.sp-foot{font-size:10.5px;color:var(--soft);text-align:center;margin-top:8px}
 .pill{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);cursor:pointer;
   border-radius:50%;width:30px;height:30px;flex:0 0 auto}
 .pill .dot{width:9px;height:9px;border-radius:50%;background:var(--soft)}
@@ -228,13 +256,44 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px}
 .kpi .k-l{font-size:10.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
 .kpi .k-v{font-size:18px;font-weight:800;margin-top:3px}
+/* RIPOTI'S SIX WIDGETS, THREE ROWS OF TWO (handbook Part 216): "just 2 columns, 3 rows needed not 4" -- the owner. Each row is a pair read together and
+   wears one colour down its left edge: the portfolio's dials and the customers talked to (blue), the portfolio's share and its talk time (green), what
+   went outside the portfolio and its talk time (amber). The edge is the widget's own left border (it follows the rounded corners, on the screen and in
+   the picture the JPG button makes alike). The small grey words beside a figure (.k-s) say what the figure is a figure of. */
+/* THIN, ON PURPOSE ("Just thin widgets bro it's not the summary were concerned with that's why I narrowed it" -- the owner, 13 Dec 2026). The six
+   widgets are a strip above the officers' table, which is what the screen is for: each is its name on one line and, under it, its figure with what
+   the figure is out of beside it, in small grey. No second language on the tile (the English name is its title; the sentence under the table says
+   the rule in both languages). About 46 px a row where the first form took 96. */
+.kpis.rp{gap:6px;margin-bottom:10px}
+.kpis.rp .kpi{padding:6px 9px 6px 9px;min-width:0;border-left:3px solid var(--b500)}
+.kpis.rp .kpi.rp2{border-left-color:var(--ok)}
+.kpis.rp .kpi.rp3{border-left-color:#D97706}
+.kpis.rp .kpi .k-l{font-size:9.5px;letter-spacing:.02em;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpis.rp .kpi .k-r{display:flex;align-items:baseline;justify-content:space-between;gap:6px;white-space:nowrap;margin-top:1px}
+.kpis.rp .kpi .k-v{font-size:16px;line-height:1.2;letter-spacing:-.01em;margin-top:0;flex:0 0 auto}
+.kpis.rp .kpi.rp3 .k-v{color:var(--mut)}
+.kpis.rp .kpi .k-s{font-size:10px;line-height:1.2;color:var(--mut);min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:right}
+/* A phone narrower than 340 px: the name a little smaller so that it still takes one line, and the small grey words under the figure, not beside it. */
+@media (max-width:339px){ .kpis.rp .kpi .k-l{font-size:9px;letter-spacing:0} .kpis.rp .kpi .k-r{flex-wrap:wrap} .kpis.rp .kpi .k-s{flex:1 0 100%;text-align:left} }
+/* What the screen counts and whose it is, said once, under the table (the owner, 13 Dec 2026: "Take these to the bottom"). */
+.rpfoot{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line)}
+.rpfoot .hint{font-size:11px;line-height:1.4;margin-bottom:7px}
 .rangebar{display:flex;gap:8px;margin-bottom:12px}
 .rangebar input,.rangebar select{flex:1;min-width:0;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;font-size:13px;-webkit-appearance:none;appearance:none}
 /* Three controls on one narrow phone row: the dates are fixed-width by their own content, so
    the team name gets whatever is left rather than squeezing the dates into unreadable stubs. */
 .rangebar select{flex:1.2;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:24px}
 .otable{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.otable th,.otable td{padding:9px 10px;font-size:12.5px;text-align:left;border-bottom:1px solid var(--line)}
+/* THE OFFICERS' TABLE FITS A PHONE (handbook Part 216). Eight columns with ten pixels each side of every cell were 412 px wide on a 360 px screen,
+   in a body that scrolls: the whole report, widgets and all, slid sideways and the call button stood off the edge. The cells keep their height and
+   lose side padding (the outer two keep theirs), which fits from 360 px up; narrower than that, the table alone slides inside .otwrap and the page
+   stands still. The picture (.jpgshot) lets the whole table show. */
+.otwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:0 -12px;padding:2px 12px 14px}
+.otwrap + .rpfoot{margin-top:0}
+.otable th,.otable td{padding:9px 4px;font-size:12.5px;text-align:left;border-bottom:1px solid var(--line)}
+.otable th:first-child,.otable td:first-child{padding-left:10px}
+.otable th:last-child,.otable td:last-child{padding-right:8px}
+.otable td:first-child{overflow-wrap:anywhere}
 .otable th{background:var(--b50);color:var(--b900);font-size:10.5px;text-transform:uppercase}
 .otable td.r,.otable th.r{text-align:right}
 .otable tr:last-child td{border-bottom:0}
@@ -368,11 +427,12 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
         <svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" y="33" text-anchor="middle" font-size="21" font-weight="800" letter-spacing="-1.4" fill="#3B30E6">HOPE</text><path d="M18 38 A 14 14 0 0 0 46 38" fill="none" stroke="#3B30E6" stroke-width="5" stroke-linecap="round"/></svg>
       </span><img class="logo hide" id="appLogo" alt="Menu"></a>
       <div class="who"><b id="appName">&#x2014;</b><span id="appTeam">&#x2014;</span></div>
-      <!-- THE 5-STAR WIDGET (handbook Part 213): "the 5 star rating already have their setting
+      <!-- THE 5-STAR WIDGET (handbook Parts 213 and 216): "the 5 star rating already have their setting
            that needs no pilot" ... "on center of header in calls interface" -- the owner,
-           12 Dec 2026. Between the officer's identity and the action icons -- the one thing on
-           this row that is neither. Hidden outright (never five grey stars) until boot() hands
-           a real figure: a lost phone and a null read both draw nothing here. -->
+           12 Dec 2026. On a phone it wraps onto a line of its own, centred under this row (the
+           name keeps the row); from 480 px up it sits here, between the officer's identity and
+           the action icons. Hidden outright (never five grey stars) until boot() hands a real
+           figure: a lost phone and a null read both draw nothing here. -->
       <span class="callStars hide" id="callStars"></span>
       <span class="pill" id="syncPill" title="Sync status &#x2014; gusa kusawazisha / tap to sync"><span class="dot"></span></span>
       <!-- The bell. An officer had no way to learn that a complaint had been raised against a
@@ -382,10 +442,8 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
       <!-- Swap into the portal. Sits right after the sync pill so the two "mode" controls are
            together, and before logout so it is never mistaken for one. -->
       <a class="swapBtn hide" id="swapBtn" href="/dashboard" title="Nenda kwenye mfumo / Switch to the system">&#128260;</a>
-      <!-- THE HOPE LOAN SWITCH. Shown only to a handset whose signed-in user is a leader AND
-           only once an ADMIN access code has been given -- see api/call.js, which re-checks
-           that code on the server for every single request. An officer's phone never draws it. -->
-      <button type="button" class="swapBtn hide" id="wsBtn" title="HOPE Loan / HOPE PMO">&#129518;</button>
+      <!-- THE HOPE LOAN SWITCH STOOD HERE until 13 Dec 2026 (handbook Part 216): "also kill the testing dot of hope loan before power button" -- the
+           owner, 12 Dec 2026. It let a leader's handset enter the HOPE Loan sandbox with an admin code; the portal keeps its own switch. -->
       <button type="button" class="logoutBtn hide" id="logoutBtn" title="Toka / Log out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></button>
     </div>
     <div class="searchbar" style="margin:10px 0 0"><input id="listQ" placeholder="Tafuta jina / namba&#x2026; (kwenye orodha zote)"></div>
@@ -435,10 +493,9 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
       <span class="ds-dot">&middot;</span>
       <span id="dsDefWrap">T.Def <b id="dsDef">&mdash;</b></span>
     </div>
-    <!-- SANDBOX BANNER. A figure read off a sandbox screen must never be quotable as the book,
-         and on a phone the header icon alone is too easy to miss. -->
-    <div class="hide" id="wsBar" style="background:#a11;color:#fff;font-size:11px;font-weight:700;text-align:center;padding:3px 6px;letter-spacing:.03em">HOPE LOAN &mdash; MAENDELEO / SANDBOX</div>
   </header>
+  <!-- What the stars are, said when they are tapped (starsCardOpen_). Empty and hidden until then. -->
+  <div class="starsPop hide" id="starsPop"></div>
   <main class="body" id="body"></main>
 </div>
 
@@ -499,20 +556,66 @@ function $(s,r){ return (r||document).querySelector(s); }
 function $all(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 function money(n){ n = Number(n)||0; return n.toLocaleString('en-US', {maximumFractionDigits:0}); }
-/* THE 5-STAR WIDGET, centre of the header (handbook Part 213): "the 5 star rating already have
-   their setting that needs no pilot ... on center of header in calls interface" -- the owner,
-   12 Dec 2026. Five star glyphs, filled up to n and dimmed past it; hidden outright, never
-   drawn empty, for null or undefined (a lost phone, an admin-shaped sign-in, or a warm cache
-   written before this existed -- d.stars is simply not there on any of those, and `== null`
-   catches both null and undefined the same way starsFromPctOfTarget does on the server). */
-function callStarsPaint_(n){
+/* THE 5-STAR WIDGET, centre of the header (handbook Parts 213 and 216).
+     "the 5 star rating already have their setting that needs no pilot ... on center of header in calls interface"
+     "So the five stars are there but change color, filling and subtitle according to performance."        -- the owner, 12 Dec 2026
+     "Wastani wa simu za maafisa performance should be against reached 5sec+ average of available ones of all portifolio not 300."
+                                                                                                             -- the owner, 13 Dec 2026
+   The SERVER decides the stars and says what it measured them by (d.stars, d.starsPct, d.starsBasis; for an officer also d.starsOwn, d.starsAvg and
+   d.starsN): this page only draws. Five stars filled up to the level IN THE LEVEL'S OWN COLOUR, the level's one word under them, and a tap opens a
+   small card that says in words and numbers what the stars are. Hidden outright, never five grey stars, when there is no figure (a lost phone, a
+   sign-in nobody could measure yet, an officer before the day's average is known, or a warm cache written before this existed). */
+/* One colour for the dark header (c: bright) and one for the white card (k: the same hue, dark enough to read as text). */
+var STAR_LEVELS_ = [null,
+  { c:'#F87171', k:'#DC2626', sw:'Chini sana', en:'Very low' },
+  { c:'#FB923C', k:'#C2410C', sw:'Chini', en:'Low' },
+  { c:'#FBBF24', k:'#B45309', sw:'Wastani', en:'Fair' },
+  { c:'#A3E635', k:'#4D7C0F', sw:'Nzuri', en:'Good' },
+  { c:'#4ADE80', k:'#067647', sw:'Bora', en:'Excellent' }];
+function starsRow_(n, on, off){
+  var html = '', i;
+  for (i = 1; i <= 5; i++) html += '<span style="color:' + (i <= n ? on : off) + '">&#9733;</span>';
+  return html;
+}
+function callStarsPaint_(d){
   var el = $('#callStars');
   if (!el) return;
-  if (n == null) { el.classList.add('hide'); el.innerHTML = ''; return; }
-  var html = '', i;
-  for (i = 1; i <= 5; i++) html += '<span style="color:' + (i <= n ? '#FBBF24' : 'var(--b300)') + '">&#9733;</span>';
-  el.innerHTML = html;
+  var n = d ? d.stars : null, L = n == null ? null : STAR_LEVELS_[n];
+  if (!L) { el.classList.add('hide'); el.innerHTML = ''; el.onclick = null; return; }
+  el.innerHTML = '<span class="in"><span class="st">' + starsRow_(n, L.c, 'rgba(255,255,255,.22)') + '</span><span class="sub" style="color:' + L.c + '">' + esc(L.sw) + '</span></span>';
+  el.title = L.sw + ' / ' + L.en;
   el.classList.remove('hide');
+  el.onclick = function(){ starsCardOpen_(d); };
+}
+/* WHAT THE STARS ARE, SAID WHEN THEY ARE TAPPED: the level, the numbers behind it and a bar with a mark where the yardstick stands (the average for an
+   officer, the target for a leader). Built from the figures the server sent with the stars; nothing is asked of the server by a tap. */
+function starsCardHtml_(d){
+  var n = d.stars, L = STAR_LEVELS_[n], lines = '', fill = 0, mark = 50, markLbl = '';
+  var num1 = function(v){ return (Math.round(Number(v) * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }); };
+  if (d.starsBasis === 'avg' && d.starsAvg != null) {
+    lines = '<div class="sp-l">Leo umeongea na wateja <b>' + money(d.starsOwn) + '</b> <span>Today you talked to ' + money(d.starsOwn) + ' customers</span></div>'
+      + '<div class="sp-l">Wastani wa maafisa ' + money(d.starsN) + ' wanaopiga leo: <b>' + num1(d.starsAvg) + '</b> <span>The average of the ' + money(d.starsN) + ' officers calling today: ' + num1(d.starsAvg) + '</span></div>'
+      + '<div class="sp-l">Uko <b>' + money(d.starsPct) + '%</b> ya wastani <span>You are at ' + money(d.starsPct) + '% of the average</span></div>';
+    fill = Math.max(0, Math.min(200, Number(d.starsPct) || 0)) / 2; mark = 50; markLbl = 'wastani / average';
+  } else if (d.starsBasis === 'week' && d.starsPct != null) {
+    lines = '<div class="sp-l">Wiki iliyopita timu zako zilifikia <b>' + num1(d.starsPct) + '%</b> ya malengo <span>Last week your teams reached ' + num1(d.starsPct) + '% of target</span></div>'
+      + '<div class="sp-l"><span>Wastani wa mauzo, makusanyo na marejesho / The average of sales, collection and recovery</span></div>';
+    fill = Math.max(0, Math.min(150, Number(d.starsPct) || 0)) / 1.5; mark = 100 / 1.5; markLbl = 'lengo / target';
+  }
+  return '<div class="sp-card" role="dialog" aria-label="Nyota / Stars">'
+    + '<div class="sp-stars">' + starsRow_(n, L.k, '#E2E8F0') + '</div>'
+    + '<div class="sp-level" style="color:' + L.k + '">' + esc(L.sw) + ' <span>/ ' + esc(L.en) + '</span></div>'
+    + lines
+    + (lines ? '<div class="sp-bar"><i style="width:' + fill.toFixed(1) + '%;background:' + L.k + '"></i><b style="left:' + mark.toFixed(1) + '%"></b></div>'
+        + '<div class="sp-mark" style="left:' + mark.toFixed(1) + '%">' + markLbl + '</div>' : '')
+    + '<div class="sp-foot">Gusa popote kufunga / Tap anywhere to close</div></div>';
+}
+function starsCardOpen_(d){
+  var bg = $('#starsPop');
+  if (!bg || !d || d.stars == null || !STAR_LEVELS_[d.stars]) return;
+  bg.innerHTML = starsCardHtml_(d);
+  bg.classList.remove('hide');
+  bg.onclick = function(){ bg.classList.add('hide'); bg.innerHTML = ''; };
 }
 /* Stored UTC, shown EAT (+3h) -- the bell's timestamps come raw from the server. */
 function eatDt_(v){
@@ -555,53 +658,9 @@ function readJson_(r){
     }
   });
 }
-/* =====================================================================================
-   THE HOPE LOAN SWITCH, ON THE PHONE.
-   =====================================================================================
-   Calls signs in with a device id. A device is never authority to leave the real book, so
-   entering the sandbox here costs an ADMIN ACCESS CODE -- the same one the portal asks for,
-   re-checked on the server for every request (api/call.js). The code is held in memory only
-   and dropped on the way back out: a shared handset must not keep an admin's code after it
-   has been handed back, and localStorage would. */
-function paintCallWorkspace_(){
-  var b = $('#wsBtn');
-  if (!b) return;
-  var sandbox = S.workspace === 'hopeloan';
-  b.style.background = sandbox ? '#a11' : '';
-  b.title = sandbox ? 'HOPE LOAN (sandbox) — gusa kurudi / tap to return' : 'HOPE Loan / HOPE PMO';
-  var bar = $('#wsBar');
-  if (bar) bar.classList.toggle('hide', !sandbox);
-}
-function toggleCallWorkspace_(){
-  if (S.workspace === 'hopeloan') {
-    S.workspace = 'hopepmo'; S.wsCode = '';
-    S.cache = {}; S.cacheAt = {}; S.fetching = {}; S.repCacheAt = 0;          // sandbox rows must never survive the way back
-    paintCallWorkspace_();
-    toast("HOPE PMO");
-    boot();
-    return;
-  }
-  var code = prompt('Msimbo wa ADMIN / ADMIN access code:');
-  if (!code || !code.trim()) return;
-  /* THE BANNER WAITS FOR THE SERVER. It used to be painted the moment this button was pressed,
-     so a deployment whose schema was missing showed a red SANDBOX bar over the REAL book while
-     every request behind it failed -- "ends at trying". Nothing on screen changes until the
-     server has actually answered from the sandbox. */
-  S.wsCode = code.trim();
-  S.workspace = 'hopeloan';
-  S.cache = {}; S.cacheAt = {}; S.fetching = {}; S.repCacheAt = 0;            // live rows must never be re-shown as sandbox ones
-  toast('Inajaribu HOPE Loan / trying HOPE Loan\u2026');
-  srv('api_callBoot', DEV).then(function(){
-    paintCallWorkspace_();                 // confirmed: now say so
-    boot();
-  }).catch(function(e){
-    // Refused or unreachable -- go straight back, and say why in the server's own words.
-    S.workspace = 'hopepmo'; S.wsCode = '';
-    S.cache = {}; S.cacheAt = {}; S.fetching = {}; S.repCacheAt = 0;
-    paintCallWorkspace_();
-    toast(String((e && e.message) || e), true);
-  });
-}
+/* THE HOPE LOAN SWITCH ON THE PHONE WAS HERE (a leader's handset could enter the HOPE Loan sandbox with an admin code) and was taken out on 13 Dec 2026:
+   "also kill the testing dot of hope loan before power button" -- the owner (handbook Part 216). This page works the real book only; the two fields a
+   request still carries (workspace, code) say so, and the server needs no change. */
 function srv(fn){
   var args = Array.prototype.slice.call(arguments, 1);
   // v2 transport: same fn names the GAS google.script.run bridge used, POSTed to this
@@ -785,10 +844,7 @@ var DEV = deviceId();
 // still two independent boxes an officer can widen back out to a week (or any range) at will,
 // and once touched they stay exactly what was typed -- see the onchange handlers below.
 var S = { boot:null, view:'today', cache:{}, cacheAt:{}, fetching:{}, reqId:0, isAdmin:false, rows:[], q:'', curRef:null, comments:[], repData:null, repCacheAt:0, repCacheKey:null, repFrom:todayKeyLocal_(), repTo:todayKeyLocal_(), repTeam:'', repLeader:'', repRole:'', syncEverySec:300, permOk:null,
-          /* ALWAYS BOOTS TO THE REAL BOOK. Never remembered across a page load: the sandbox has
-             to be chosen deliberately, on this visit, and the code that authorises it is held
-             in memory only -- never in localStorage, where a shared handset would keep an
-             admin's access code long after they handed the phone back. */
+          /* THE REAL BOOK, ALWAYS: the phone has no way into the HOPE Loan sandbox since 13 Dec 2026 (handbook Part 216). */
           workspace:'hopepmo', wsCode:'',
   /* Which of the three recycling roles the Exp.Def list is narrowed to, remembered across
      restarts the same way the scope and the open/shut summary are. Somebody who works the
@@ -1027,7 +1083,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-13-a';
+var CALL_BUILD = '2026-12-13-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1559,7 +1615,7 @@ function enterApp(d){
   $('#scrApp').style.display = 'flex';
   $('#appName').textContent = d.name || '\u2014';
   $('#appTeam').textContent = d.leader ? ((d.role||'Leader') + ' \u00B7 ' + (d.leaderTeams==='ALL' || !d.leaderTeams ? 'All teams' : d.leaderTeams.split(',').length + ' teams')) : d.team;
-  callStarsPaint_(d.stars);
+  callStarsPaint_(d);
   // A leader demoted overnight must LOSE the tab, not merely fail to gain it -- so these are
   // set both ways round rather than only ever revealed.
   $('#tabReports').classList.toggle('hide', !d.leader);
@@ -1621,12 +1677,6 @@ function enterApp(d){
       : 'Mfumo umefungwa kwa sasa — utahitaji msimbo wa admin. '
         + '/ The system is closed for now — an admin code is needed.';
   }
-  /* THE HOPE LOAN SWITCH ON THE PHONE. Offered only to a LEADER handset -- an ordinary
-     officer never sees it exists -- and even then it is only an invitation to prove an ADMIN
-     access code, which api/call.js re-checks on every request. Being able to press it is not
-     authority; the code is. */
-  $('#wsBtn').classList.toggle('hide', !d.leader);
-  paintCallWorkspace_();
   crisisSync_(d);
   if (S.entered) {
     // Tabs can appear or disappear here, and the one they are standing on may have just gone.
@@ -1640,7 +1690,6 @@ function enterApp(d){
   $('#logoutBtn').onclick = function(){
     showConfirm_('Toka kwenye akaunti hii? / Log out of this account?', doLogout);
   };
-  $('#wsBtn').onclick = toggleCallWorkspace_;
   $('#bellBtn').onclick = bellOpen;
   bellRefresh();
 
@@ -3119,7 +3168,10 @@ var RJPG_CSS = '.jpgshot,.jpgshot *{overflow:visible !important;max-height:none 
   + '.jpgshot td,.jpgshot th{padding:5px 8px !important;white-space:nowrap !important;}'
   + '.jpgshot th{white-space:normal !important;}'
   + '.jpgshot .kpis{display:flex !important;flex-direction:row !important;flex-wrap:wrap !important;gap:8px !important;}'
-  + '.jpgshot .kpi{width:auto !important;min-width:130px !important;flex:0 0 auto !important;}';
+  + '.jpgshot .kpi{width:auto !important;min-width:130px !important;flex:0 0 auto !important;}'
+  // Ripoti's six widgets keep their three rows of two in the picture (handbook Part 216): a free-flowing row would split a pair across two lines
+  + '.jpgshot .kpis.rp{display:grid !important;grid-template-columns:repeat(2,max-content) !important;}'
+  + '.jpgshot .kpis.rp .kpi{min-width:158px !important;}';
 function saveJpgBlob_(b, name){
   var nb = window.HopeCalls;
   if (nb && nb.getDeviceId) {
@@ -3153,7 +3205,7 @@ function ripotiJpg_(){
   try {
     var clone = el.cloneNode(true);
     // Pickers and buttons type into the LIVE screen; in a picture they are empty furniture.
-    ['.rangebar', 'button', '.hint'].forEach(function(sel){
+    ['.rangebar', 'button', '.hint', '.rpfoot'].forEach(function(sel){
       Array.prototype.forEach.call(clone.querySelectorAll(sel), function(n){ n.remove(); });
     });
     clone.classList.add('jpgshot');
@@ -3278,20 +3330,43 @@ function drawReports(){
   // The category chips are the SCOPE's aggregates; shown only for the whole scope, where they
   // are true, never beside a one-role table they were not computed from.
   var cats = role ? [] : (d.byCategory || []).filter(function(c){ return c.category === 'EXPECTED' || c.category === 'DEFAULTER'; });
+  /* WHAT IS SAID ABOVE THE FIGURES AND WHAT IS SAID UNDER THEM (the owner, 13 Dec 2026: "Take these to the bottom", of the scope line, the sentence
+     that says what a call is, and the line about the old registrations). The three lines that EXPLAIN the screen stand under the table, in this
+     order, so that the figures come first. What stays above is only what says a figure is NOT known or that something still has to be done: the
+     database is behind the counting rule (d.ruleNotePf, red), the period reaches past what the call log keeps (d.prunedNote, red), and the staff ID
+     column is still to be added (d.namesNote while d.staffIdRule is not on: it names the file to run). All of it is the server's words, drawn as text. */
+  var scopeHtml = '<div class="hint" id="repScope" style="color:var(--soft)">Wigo / Scope: ' + esc(scopeTxt) + ' \u00B7 Timu yako / Your team: ' + esc(d.debugHomeTeam||'\u2014') + '</div>';
+  /* THE CALL COUNTING RULE: the server states it (d.rulePf; d.rule on the screens that count numbers rung), so nobody reads one figure as the other. */
+  var ruleHtml = (d.rulePf || d.rule) ? '<div class="hint" id="repRule" style="color:var(--soft)">' + esc(d.rulePf || d.rule) + '</div>' : '';
+  /* WHO IS ON THIS LIST (handbook Part 215). An officer is listed only once they have signed in with their staff ID, under the name HR holds for it; a
+     registration with no staff ID is never named, and its calls of the period sit on one "Usajili wa zamani" line a team. The server says so when there is
+     something to say (d.namesNote): what that line is, that nobody of these teams has signed in by staff ID yet, or which file the database still
+     needs. */
+  var namesHtml = d.namesNote ? '<div class="hint" id="repNames" style="color:var(--warn)' + (d.staffIdRule ? '' : ';font-size:11px;margin-bottom:8px') + '">' + esc(d.namesNote) + '</div>' : '';
+  /* THE SIX WIDGETS, THREE ROWS OF TWO (handbook Part 216). The owner, 12 Dec 2026, and again on 13 Dec ("there is modification of ripoti widgets"):
+       "At ripoti tab in calls - having (just 2 columns, 3 rows needed not 4) with left and right widgets as: -
+        1. (majaribio ya portifolio AND simu /walioongea
+        2. % za portifolio AND then portifolio talk time )
+        3. then nje ya portifolio AND its other talktime"
+     Each row is a pair that is read together. A tile is THIN ("Just thin widgets bro it's not the summary were concerned with that's why I narrowed
+     it" -- the owner, 13 Dec 2026): its name on one line (the pair is written 'Swahili / English' and cut at the slash; the Swahili is drawn and the
+     English is the tile's title), and under it the figure with, beside it in small grey, what the figure is a figure of. The two tiles that stood in a fourth row (the portfolio numbers rung, and Reached %) are gone as tiles and
+     live on in those small lines: the numbers rung under Majaribio, Reached % under Simu. Under the share stand the two counts it is made of; under
+     the numbers outside the portfolio, their share; under each talk time, its share of all the talk in the period. A figure the server does not
+     know is a dash, never a nought. */
+  var tile_ = function(row, pair, value, sub){
+    var cut = pair.indexOf(' / '), sw = cut < 0 ? pair : pair.slice(0, cut), en = cut < 0 ? '' : pair.slice(cut + 3);
+    return '<div class="kpi rp' + row + '"' + (en ? ' title="' + en + '"' : '') + '><div class="k-l">' + sw + '</div>'
+      + '<div class="k-r"><span class="k-v">' + value + '</span><span class="k-s">' + (sub || '') + '</span></div></div>';
+  };
+  var talkAll = (Number(t.duration) || 0) + (Number(t.otherDuration) || 0), numsAll = Number(t.calls) || 0;
+  var share_ = function(v){ return talkAll > 0 ? pct((Number(v) || 0) / talkAll) + ' ya muda wote' : ''; };
+  var reachedSub = (t.pfCalls == null || !t.portfolio) ? '' : pct(t.pfCalls / t.portfolio) + ' walipatikana';
   body.innerHTML =
-    '<div class="hint" style="color:var(--soft);font-size:11px;margin-bottom:8px">Wigo / Scope: ' + esc(scopeTxt) + ' \u00B7 Timu yako / Your team: ' + esc(d.debugHomeTeam||'\u2014') + '</div>'
-    /* THE CALL COUNTING RULE, said where the figures are: a number rung is one call per day
-       however many times it was dialled (the dials are shown beside it), and talk time is
-       portfolio talk time. The server states the rule (d.rule) and says when the database is
-       still counting dials (d.ruleNote), so nobody reads one figure as the other. */
-    + ((d.rulePf || d.rule) ? '<div class="hint" style="color:var(--soft);font-size:11px;margin-bottom:8px">' + esc(d.rulePf || d.rule) + '</div>' : '')
-    + ((d.ruleNotePf || d.ruleNote) ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.ruleNotePf || d.ruleNote) + '</div>' : '')
+    ((d.ruleNotePf || d.ruleNote) ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.ruleNotePf || d.ruleNote) + '</div>' : '')
     + (d.prunedNote ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.prunedNote) + '</div>' : '')
-    /* WHO IS ON THIS LIST (handbook Part 215). An officer is listed only once they have signed in with their staff ID, under the name HR holds for it; a
-       registration with no staff ID is never named, and its calls of the period sit on one "Usajili wa zamani" line a team. The server says so when there is
-       something to say (d.namesNote): what that line is, that nobody of these teams has signed in by staff ID yet, or which file the database still
-       needs. The server's words, drawn as text. */
-    + (d.namesNote ? '<div class="hint" id="repNames" style="color:var(--warn);font-size:11px;margin-bottom:8px">' + esc(d.namesNote) + '</div>' : '')
+    + (d.starsNote ? '<div class="hint" id="repStars" style="color:var(--warn);font-size:11px;margin-bottom:8px">' + esc(d.starsNote) + '</div>' : '')
+    + (d.staffIdRule ? '' : namesHtml)
     + '<div class="rangebar"><input type="date" id="repFrom" value="' + S.repFrom + '"><input type="date" id="repTo" value="' + S.repTo + '">'
     + '<select id="repTeam"><option value="">Timu zote</option>'
     + (d.teamChoices || []).map(function(tm){
@@ -3302,18 +3377,13 @@ function drawReports(){
         return '<option value="' + esc(k) + '"' + (k === role ? ' selected' : '') + '>'
           + esc(roleLabel[k]) + ' (' + money(roleCount[k]) + ')</option>';
       }).join('') + '</select></div>'
-    + '<div class="kpis">'
-    + '<div class="kpi"><div class="k-l">Simu (walioongea) / Calls</div><div class="k-v">' + known_(t.pfCalls) + '</div></div>'
-    + '<div class="kpi"><div class="k-l">Majaribio (portfolio) / Dials</div><div class="k-v" style="color:var(--soft)">' + money(t.pfDials || 0) + '</div></div>'
-    + '<div class="kpi"><div class="k-l">Muda wa portfolio / Talk time</div><div class="k-v">' + fmtDur(t.duration) + '</div></div>'
-    + '<div class="kpi"><div class="k-l">Muda mwingine / Other talk</div><div class="k-v" style="color:var(--soft)">' + fmtDur(t.otherDuration) + '</div></div>'
-    + '<div class="kpi"><div class="k-l">Namba za portfolio</div><div class="k-v" style="color:var(--ok)">' + money(t.portfolio) + '</div></div>'
-    + '<div class="kpi"><div class="k-l">Nje ya portfolio</div><div class="k-v">' + money(t.nonPortfolio) + '</div></div>'
-    + '<div class="kpi"><div class="k-l">% ya portfolio</div><div class="k-v">' + (t.calls ? pct(t.ratio) : '—') + '</div></div>'
-    /* WALIPATIKANA / REACHED % = the customers talked to out of the portfolio numbers rung (Simu over Namba za portfolio): the HOPE Calls slide's own
-       Reached %. Where the database is still counting by the rule before db/RUN-ME-088 the server sends null and says which file to run (in red above):
-       a dash here, never a nought that reads as "nobody was reached" and never the old near-hundred figure. */
-    + '<div class="kpi"><div class="k-l">Walipatikana / Reached %</div><div class="k-v">' + (t.pfCalls == null || !t.portfolio ? '\u2014' : pct(t.pfCalls / t.portfolio)) + '</div></div>'
+    + '<div class="kpis rp" id="repTiles">'
+    + tile_(1, 'Majaribio ya portfolio / Portfolio dials', money(t.pfDials || 0), 'kwa namba ' + money(t.portfolio))
+    + tile_(1, 'Simu (walioongea) / Customers talked to', known_(t.pfCalls), reachedSub)
+    + tile_(2, '% za portfolio / Portfolio share', (numsAll ? pct(t.ratio) : '\u2014'), numsAll ? 'namba ' + money(t.portfolio) + ' kati ya ' + money(numsAll) : '')
+    + tile_(2, 'Muda wa portfolio / Portfolio talk time', fmtDur(t.duration), share_(t.duration))
+    + tile_(3, 'Nje ya portfolio / Outside the portfolio', money(t.nonPortfolio), numsAll ? pct((Number(t.nonPortfolio) || 0) / numsAll) + ' ya namba zote' : '')
+    + tile_(3, 'Muda wa nje / Other talk time', fmtDur(t.otherDuration), share_(t.otherDuration))
     + '</div>'
     /* The two lists' chips count what the tiles count: the customers TALKED TO on each list (c.connected: the numbers of that list spoken to, once a day), with the
        share of that list's numbers rung that were reached beside it. They add up, with the uncategorized portfolio numbers, to Simu above; a dash where not known. */
@@ -3328,7 +3398,7 @@ function drawReports(){
        recovery (defaulter) book. And after % pf, the officer themselves is one tap away: the
        number is the one they REGISTERED with, so the supervisor reading a zero can ring it
        right here. */
-    + '<table class="otable"><thead><tr>'
+    + '<div class="otwrap"><table class="otable"><thead><tr>'
     + repTh_('name', 'Afisa') + repTh_('pfCalls', 'Simu', 'r') + repTh_('duration', 'Muda', 'r')
     + repTh_('pfExpected', 'COL', 'r') + repTh_('pfDefaulter', 'REC', 'r')
     /* The WhatsApp-accountability button lives in the header cell above the call column --
@@ -3341,7 +3411,7 @@ function drawReports(){
     + '</tr></thead><tbody>'
     + sortReportRows_(users).map(function(u){
         var oHref = telHref(u.phone);
-        return '<tr><td>' + esc(u.name) + '<div style="color:var(--soft);font-size:10.5px">' + esc(u.team) + (u.position ? ' - ' + esc(u.position) : '') + '</div></td>'
+        return '<tr><td>' + esc(u.name) + '<div style="color:var(--soft);font-size:10.5px">' + esc(u.team) + (u.position ? '<br>' + esc(u.position) : '') + '</div></td>'
           /* Simu are the customers talked to (portfolio numbers spoken to, once a day); the portfolio dials sit under them in grey so a column of 12 calls
              from 60 dials reads as what it is. COL and REC are the same customers by list (the collection list, the defaulters book). Talk time is portfolio
              talk time; the other talk sits under it the same way. */
@@ -3351,7 +3421,9 @@ function drawReports(){
           + '<td class="r" style="color:var(--soft)">' + money(u.nonPortfolio) + '</td>'
           + '<td class="r"' + (u.calls && u.ratio < 0.5 ? ' style="color:var(--bad)"' : '') + '>' + (u.calls ? pct(u.ratio) : '—') + '</td>'
           + '<td class="r">' + (oHref !== '#' ? '<a class="callbtn" href="tel:' + oHref + '" title="' + esc(u.phone) + '">\uD83D\uDCDE</a>' : '<span class="callbtn" style="opacity:.3">\uD83D\uDCDE</span>') + '</td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table></div>'
+    /* UNDER THE TABLE: what the screen covers, what it counts, and who is on it. The JPG leaves these out, as it always left every hint out. */
+    + '<div class="rpfoot">' + scopeHtml + ruleHtml + (d.staffIdRule ? namesHtml : '') + '</div>';
   $('#repFrom').onchange = function(){ S.repFrom = this.value; renderReports(); };
   $('#repTo').onchange = function(){ S.repTo = this.value; renderReports(); };
   $('#repTeam').onchange = function(){ S.repTeam = this.value; renderReports(); };

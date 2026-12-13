@@ -300,8 +300,11 @@ test('the pages print a dash or a blank for a reached figure that is not known, 
   assert.match(PRESENT, /col\('pfPct','Reached %','pct'\)/);
   assert.match(APP, /function cellText\(r, c\)\{\n  var v = r\[c\.key\];\n  if \(c\.get\) v = c\.get\(r\);\n  if \(v==null \|\| v===''\) return '';/, 'a null cell is printed as nothing, on every table');
   // the phone
-  // since 1 Dec 2026 (Part 186) the phone's Reached is the HOPE Calls slide's: the customers talked to out of the portfolio numbers rung, a dash where that is not known or nothing was rung
-  assert.match(CALL, /\(t\.pfCalls == null \|\| !t\.portfolio \? '\\u2014' : pct\(t\.pfCalls \/ t\.portfolio\)\)/);
+  // since 1 Dec 2026 (Part 186) the phone's Reached is the HOPE Calls slide's: the customers talked to out of the portfolio numbers rung. Since 13 Dec
+  // (Part 216) it is the small line under the Simu widget, and where it is not known or nothing was rung the line is EMPTY: the Simu figure above it
+  // is the dash, and a percentage is never printed for a figure nobody knows
+  assert.match(CALL, /var reachedSub = \(t\.pfCalls == null \|\| !t\.portfolio\) \? '' : pct\(t\.pfCalls \/ t\.portfolio\) \+ ' walipatikana';/);
+  assert.match(CALL, /tile_\(1, 'Simu \(walioongea\) \/ Customers talked to', known_\(t\.pfCalls\), reachedSub\)/, 'the Simu widget prints the dash and the line under it says nothing');
   assert.match(CALL, /var known_ = function\(v\)\{ return v == null \? '\\u2014' : money\(v\); \};/, 'a figure the server does not know is a dash on the phone, never a nought');
   assert.match(CALL, /if \(d\.reachKnown === false\) \{ t\.connected = null; t\.pfCalls = null; \}/, 'one role\'s figures, added up on the phone, stay "not known" too');
   assert.match(CALL, /\(c\.connectRatio == null \? '' : ' \\u00B7 ' \+ pct\(c\.connectRatio\) \+ ' walipatikana'\)/);
@@ -316,8 +319,11 @@ test('one definition: every rollup is given the minimum, the outcome is decided 
   const uses = CORE.match(/callRollupRows\([^\n]*/g) || [];
   assert.equal(uses.length, 4, 'the definition and its three callers: ' + uses.length);
   assert.match(CORE, /export function callRollupRows\(logs, keyOf = r => r\.user_id, min = CALL_MIN_SECS_DEFAULT\) \{/);
-  // since 12 Dec 2026 (Part 213) `roll` is named once and reused for the phone's own day AND an officer's own stars (callPortfolioFigures), never computed twice
-  assert.match(CORE, /const roll = callRollupRows\(logs, \(\) => cu\.user_id, callMinSecsOf\(setting\('CALL_MIN_SECS'\)\)\);/, 'the phone\'s own day, named once');
+  // since 12 Dec 2026 (Part 213) `roll` is named once and reused for the phone's own day AND an officer's own stars (callPortfolioFigures), never computed twice;
+  // since 13 Dec (Part 216) the minimum is named once too, because the officers' average is asked for by the same minimum the officer's own figure is counted by
+  assert.match(CORE, /const minSecs = callMinSecsOf\(setting\('CALL_MIN_SECS'\)\);/, 'the minimum, read once through the one function');
+  assert.match(CORE, /const roll = callRollupRows\(logs, \(\) => cu\.user_id, minSecs\);/, 'the phone\'s own day, named once');
+  assert.match(CORE, /officersReachAsk\(db, nowMs, today, minSecs\)/, 'and the average an officer is measured by is counted by that same minimum');
   assert.match(CORE, /today: callTotals\(roll\),/, 'and reused here');
   assert.match(CORE, /for \(const r of callRollupRows\(inRange, nameOf, min\)\) \{/, 'the boards\' rows');
   assert.match(CORE, /legacyRollup_\(rollup \|\| callRollupRows\(logs, undefined, rowMin\)\);/, 'the report\'s row road');
