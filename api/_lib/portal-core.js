@@ -2706,7 +2706,7 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
      their name... for roles that login with their ID they can see their requests history too"
      -- the owner. The device that is actually asking is looked up and, if HR's own registry
      backs it, DECIDES who this request is for: the picker is skipped entirely and nothing the
-     client sent can stand in for it. advDeviceIdentity_ already checked phone + staff ID + Active
+     client sent can stand in for it. advDeviceIdentity_ already checked the staff ID the sign-in proved + Active
      at sign-in; the one thing left to check here is that the person it names is genuinely on
      THIS role's/zone's roster -- a defensive no, never an override, if a stale read ever
      disagreed with it. Every other sign-in (a leader's own access code, an admin, customer

@@ -13618,6 +13618,24 @@ The sacred path pays one more read: the officer's staff ID, by its own primary k
 
 `db/RUN-ME-2026-12-12-call-users-staff-id.sql` is not run on the live book. Phase 2 (a personal login for leaders and GMOs) and the driver/fleet feature are deliberately deferred, by the owner's own sequencing. Nothing seen on the live book.
 
+### Part 210, addendum 1 — the phone an officer types is not compared with HR's (13 Dec)
+
+> "Stop telling people namba ya simu haiendani na ID Yako. I never said we use the db phone number to authenticate login bro." ... "Login issue is urgent" — the owner, 13 Dec 2026
+
+**What was wrong.** Since 12 Dec (#902) the officer's sign-in to HOPE Calls asked for the team code, the staff ID and a phone number, and REFUSED the officer when the number typed was not one HR's registry holds for that staff ID ("Namba ya simu haiendani na ID hiyo / That phone number does not match the staff ID. Ask HR."). The owner's words of 12 Dec were "teamcode + id + phone": the phone is asked for, it was never said to be checked against the database. The numbers in HR staff data are often old or wrong (the owner's own reason for the weekly sign-out is that people "autoupdate the numbers they fill next"), so real officers were turned away at the door of the call app. The comparison was my reading, built as a third proof nobody had ordered.
+
+**What it is now** (`register`, `api/_lib/call-core.js`): the team code says which team; the staff ID must be in HR's registry and Active; the name is the registry's. **The number typed is the officer's own number**: the handset is registered under it (`call_users.phone`), a supervisor rings it from Ripoti, and it is compared with nothing. HR's own `phone` and `phone2` are not read for the sign-in and not written by it. Everything else of Part 210 stands (the registry's name always; a team mismatch corrects the registry's team; an account an admin switched off stays off; a role ticked app-only is still refused in a browser).
+
+**The sentences that said otherwise are corrected in the same change:** Ripoti's names note ("...once they sign in with the team code and their staff ID"), the helper's card `calls-report-names` and the line the helper's own-calls view gives the model for a handset on an old registration.
+
+**What it means, said plainly.** The proof of who an officer is at sign-in is now two things, the team's code and a staff ID of an Active person: somebody who knows a colleague's staff ID and their team's code can sign in under that colleague's name with any phone. That is what was ordered; the weekly sign-out, the per-handset registration and an admin's switch-off are what stand against it. One staff ID can have several registrations over time (one for each number typed): Ripoti already shows them as one line a staff ID (Part 215).
+
+**Cost (CLAUDE.md section 1).** Nothing on `/api/upload`. On `/api/call` nothing is added: the sign-in reads exactly what it read (the registry row by its key) and compares less. No page changed: `BUILD` and `CALL_BUILD` are as they were.
+
+**Checked.** `test/call.test.mjs`: the test of the refusal is now a test that the officer gets in on a number HR does not hold (under the registry's name, the registration carrying the staff ID and the typed number, HR's phone untouched, the handset starting, three more numbers); it fails on the code as merged (run against a copy of it: that one test red, the other 197 green) and passes now. `test/ripoti-names.test.mjs` holds the note's new words and that no sentence of it says HR's phone. The whole suite: the count is in the pull request.
+
+**Not done, said plainly.** Nothing seen on a live phone (this chat holds no database). **The number an officer types is NOT written into HR staff data**: whether the sign-in should also update HR's number is the owner's to say (section 8). A leader's sign-in was never checked against a phone and is unchanged. The officers refused between 12 and 13 Dec are not known from here; they get in at their next try.
+
 ## Part 211 — A leader's own phone number on the Dashboard; and every device signed out this once, and again every Friday, with no server involved at all
 
 **The owner's words**: "Many of the staff numbers when i downloaded the sms file are not okay so always have a field for leaders to fill phone number even at dashboard link too. and always autologout all devices on fridays so that people memorize their codes and autoupdate the numbers they fill next. run a function to loagout all users now: but in the future its every turn around of fridays so that people could always relogin."

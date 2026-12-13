@@ -620,16 +620,24 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     /* "one will have to put a phone number and ID so that they can logging... only active ones
        could login" -- the owner. The team code alone, once leaked, handed a whole team's
        portfolio to anyone who typed any name; now it only decides WHICH team, and the person
-       behind it is proved against HR's own registry -- the staff ID, matched by phone, matched
-       Active. Name is never typed here: it is read off the registry row, the same way a
-       leader's name is read off their access code a few lines above. */
+       behind it is proved against HR's own registry -- the staff ID, found there and Active.
+       Name is never typed here: it is read off the registry row, the same way a leader's name
+       is read off their access code a few lines above.
+
+       THE PHONE IS NOT PART OF THE PROOF (handbook Part 210, addendum 1). "Stop telling people
+       namba ya simu haiendani na ID Yako. I never said we use the db phone number to
+       authenticate login bro." -- the owner, 13 Dec 2026. From 12 to 13 Dec this refused an
+       officer whose typed number was not one HR's registry holds for the staff ID: the numbers
+       in the registry are often old or wrong (the owner's own reason for the weekly sign-out is
+       that people "autoupdate the numbers they fill next"), so real officers were turned away
+       at the door of the call app. The number an officer types is THEIR number today: it is
+       what the handset is registered under and what a supervisor rings from Ripoti, and it is
+       never compared with the registry's. The registry's own phone is not written from here. */
     const staffIdKey = K(staffId).replace(/\s+/g, '');
     if (!staffIdKey) throw new Error('Weka namba yako ya utambulisho (Staff ID). / Enter your staff ID.');
     const { data: staffRow } = await db.from('staff_registry').select('*').eq('id', staffIdKey).maybeSingle();
     if (!staffRow) throw new Error('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
     if (K(staffRow.status) === 'INACTIVE') throw new Error('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
-    const onFile = [pnorm(staffRow.phone), pnorm(staffRow.phone2)];
-    if (!onFile.includes(phoneD)) throw new Error('Namba ya simu haiendani na ID hiyo. / That phone number does not match the staff ID. Ask HR.');
     // A team code is the FIELD OFFICER role (auth.js teamCodeUser): picked in Settings, it signs in through the installed app only.
     await linkGateAtSignIn_(db, FIELD_OFFICER_ROLE, null, ctx, dev, nowMs);
     team = match.team;
@@ -2700,7 +2708,7 @@ function legacyRollup_(roll) {
      "Also refresh all call reports with the new officers the problem of having multiple expired users on the repoti list gets killed since
       we starting with only active devices now"                                                                    -- the owner, 12 Dec 2026
 
-   Since Part 210 a field officer signs in with the team code, the staff ID HR issued and the phone HR holds, and the sign-in writes that staff ID on the
+   Since Part 210 a field officer signs in with the team code, the staff ID HR issued and their own phone number, and the sign-in writes that staff ID on the
    registration (call_users.staff_id) and the registry's own name. This report used to name an officer by call_users.name, whatever that row had been given
    on the day it was made, and to list EVERY row ever registered (the zero-fill below): the names typed before the staff-ID sign-in existed, the rows left
    behind when an officer came back under another number and the accounts nobody will open again all stayed on Ripoti.
@@ -2834,8 +2842,8 @@ export function namesNoteOf({ colMissing = false, hasLine = false, nobody = fals
     sw.push('Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina.');
     en.push('The "Old registrations" line is calls made under registrations with no staff ID: it is not named.');
   }
-  sw.push('Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu, Staff ID na namba ya simu iliyoko HR.');
-  en.push('An officer appears here under their HR name once they sign in with the team code, their staff ID and the phone number HR holds.');
+  sw.push('Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.');
+  en.push('An officer appears here under their HR name once they sign in with the team code and their staff ID.');
   return sw.join(' ') + ' / ' + en.join(' ');
 }
 

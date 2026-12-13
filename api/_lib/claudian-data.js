@@ -537,7 +537,7 @@ async function readMine(db, teams, nowMs, fmt, subject) {
   return mineLines(rep, (rep.who && rep.who.name) || cu.name, today, mon);
 }
 export const OLD_REG_MINE = 'YOUR CALLS: this phone is on a registration that has not signed in with a staff ID, so the report keeps no line under this person\'s own name '
-  + 'and their own figures cannot be given. Say that, and that the figures appear once they sign in again in HOPE Calls with the team code, their staff ID and the phone number HR holds for them; '
+  + 'and their own figures cannot be given. Say that, and that the figures appear once they sign in again in HOPE Calls with the team code and their staff ID; '
   + 'if that sign-in is refused, HR has to correct their phone number or staff ID in the staff registry.';
 const mmss = secs => { const s = Math.max(0, Math.round(Number(secs) || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 /** The lines for the model from a Calls report: the one person's row of it. Pure. */
