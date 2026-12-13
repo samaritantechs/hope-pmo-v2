@@ -4,7 +4,7 @@ import { todayKey } from './time.js';
 import { ownEntry, nameText } from './own-name.js';
 import { sendMail, noticeHtml } from './mail.js';
 import { PDFDocument } from 'pdf-lib';
-import { refFor, docketFromRef } from './docket.js';
+import { refFor, docketFromRef, complaintRefClean } from './docket.js';
 
 /* =====================================================================================
    HOPE LOAN -- ORIGINATION, END TO END.
@@ -294,7 +294,7 @@ async function complaintsList(db, user) {
 async function csComplaint(db, user, p) {
   requireTab(user, 'customer_service');
   const { data, error } = await db.from('complaints').insert({
-    ref: textOrNull(p.ref), team: normTeam(p.team), category: textOrNull(p.type),
+    ref: complaintRefClean(p.ref), team: normTeam(p.team), category: textOrNull(p.type),      // a REF or a docket is stored as its digits: that is what puts it on the customer's card (docket.js, handbook Part 217)
     details: textOrNull(p.details), status: 'Open', logged_by: user.name,
   }).select('*').maybeSingle();
   if (error) throw new Error(error.message);

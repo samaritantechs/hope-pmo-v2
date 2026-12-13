@@ -47,6 +47,8 @@ export const FAQ_KEYS = {
   'expdef-report': ['exp_def', 'exp_def_report', 'expdef_report', 'report_ya_exp_def', 'ripoti_ya_exp_def', 'rep', 'tl', 'kiongozi', 'viongozi', 'leader', 'rec_percent', 'deni', 'owed', 'week_or_month', 'wiki_au_mwezi'],
   'followup-record': ['ufuatiliaji', 'followup', 'follow_up', 'ahadi', 'ahidi', 'promise', 'promise_to_pay', 'maoni', 'comment', 'rekodi', 'record', 'kufuatilia', 'weka_ahadi', 'defaulters_followup'],
   'calls-report': ['ripoti_ya_simu', 'ripoti_za_simu', 'call_report', 'calls_report', 'call_reports', 'callreport', 'calls_tab', 'portfolio_share', 'non_portfolio', 'nje_ya_portfolio', 'ripoti', 'report', 'talk_time', 'muda_wa_mazungumzo', 'report_ya_simu', 'ripoti_ya_maafisa'],
+  // Part 217 (13 Dec): the register's own words are no other entry's. A plain "docket" is NOT a key ("what is a docket" is not answered by how to register a complaint): it is reached with its neighbour.
+  'complaint-register': ['lalamik', 'complain', 'kero', 'complaint_register', 'daftari_la_malalamiko', 'malalamiko_ya_zamani', 'siku_30_zilizopita', 'last_30_days', 'older_complaints'],
   'legal-notice': ['notisi', 'notice', 'madai', 'demand', 'demand_notice', 'second_notice', 'sheria', 'legal', 'kutoa_notisi', 'issue_notice'],
   'deduct-earners': ['walioripoti', 'aliyeripoti', 'reporter', 'earners', 'earnings', 'malipo_ya_walioripoti', 'deduction', 'makato', 'kesi', 'kila_kesi', 'per_case', 'kwa_kesi', 'analipwa_kwa', 'analipwa_per', 'unique_case', 'unique_cases', 'rate', 'boost', 'kiasi_cha_kila_kesi'],
   'advance-amounts': ['nabadilishaje', 'advance_amounts', 'advance_ranges', 'viwango_vya_advance', 'kiasi_cha_advance', 'orodha_ya_advance', 'ongeza_kiasi', 'ondoa_kiasi', 'badilisha_kiasi', 'add_amount', 'remove_amount'],
