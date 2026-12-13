@@ -121,7 +121,10 @@ test('THE AVERAGE IS ASKED FOR ONCE FOR THE WHOLE PROCESS, BY AN OFFICER\'S STAR
   const l = await boot(db, 'dL'), x = await quiet(() => boot(db, 'dB'));
   assert.equal(calls.n, 0, 'a leader\'s start-up and a lost phone\'s ask nothing');
   assert.deepEqual(starsOf(l), { stars: 4, starsPct: 95, starsBasis: 'week' }, 'a leader: last full week against target (80, 95 and 110 of 100), and none of the officers\' numbers');
+  // "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2)
+  assert.equal(l.starsSales, 80); assert.equal(l.starsCollection, 95); assert.equal(l.starsRecovery, 110);
   assert.deepEqual(starsOf(x), { stars: null, starsPct: null, starsBasis: null }, 'a lost phone is told nothing');
+  assert.equal(x.starsSales, undefined, 'a lost phone carries none of the three either');
   for (const [fn, args] of [['api_callList', ['dA', 'today']], ['api_callList', ['dA', 'defaulters']], ['api_callList', ['dA', 'expdf']], ['api_callList', ['dL', 'today']], ['api_callSync', ['dA', []]],
     ['api_callSync', ['dA', [out('0712000004', 12, 40)]]], ['api_callNotifications', ['dA']], ['api_callFind', ['dA', 'MTEJA']], ['api_callComments', ['dA', '111']], ['api_callDailySummary', ['dA']],
     ['api_callDailySummary', ['dL']], ['api_callReport', ['dL', TODAY, TODAY, '']], ['api_callBeat', ['dA', { lat: -6.8, lng: 39.2, acc: 10 }]]]) {
@@ -138,6 +141,21 @@ test('THE AVERAGE IS ASKED FOR ONCE FOR THE WHOLE PROCESS, BY AN OFFICER\'S STAR
   // past five minutes the number held is handed out at once and one refresh runs behind it
   await boot(db, 'dA', NOW + 6 * 60000); await boot(db, 'dC', NOW + 6 * 60000 + 500);
   assert.equal(calls.n, 2, 'one refresh after five minutes, shared');
+});
+
+test('A LEADER\'S BOOT READS performance_records EXACTLY ONCE, the average AND the three aspects together: addendum 2 added fields, never a second read for them', async () => {
+  const { db } = await book();
+  let trips = 0;
+  const wrap = q => new Proxy(q, { get(o, p) {
+    if (p === 'then') return (res, rej) => o.then(r => { trips++; return res(r); }, rej);
+    const v = o[p];
+    return typeof v === 'function' ? (...a) => { const out = v.apply(o, a); return out === o ? wrap(o) : out; } : v;
+  } });
+  const realFrom = db.from.bind(db);
+  db.from = n => (n === 'performance_records' ? wrap(realFrom(n)) : realFrom(n));
+  const l = await boot(db, 'dL');
+  assert.equal(trips, 1, 'one round trip of performance_records for the whole boot, carrying the blended percentage and the three aspects alike');
+  assert.equal(l.starsPct, 95); assert.equal(l.starsSales, 80); assert.equal(l.starsCollection, 95); assert.equal(l.starsRecovery, 110);
 });
 
 test('WHERE db/RUN-ME-103 HAS NOT BEEN RUN, or the database fails or is late: an officer has no stars, the start-up is not held up, and the rest of its answer is exactly what it was', async () => {

@@ -27,7 +27,7 @@ import vm from 'node:vm';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 
-const { starsFromPctOfTarget, leaderStarsPct, leaderStarsOfSignIn, officersReachAsk, officerStarsOf, _clearOfficersReach, officersReachMissing, REACH_MISSING_NOTE,
+const { starsFromPctOfTarget, leaderStarsPct, leaderStarsDetail, leaderStarsOfSignIn, officersReachAsk, officerStarsOf, _clearOfficersReach, officersReachMissing, REACH_MISSING_NOTE,
   REACH_FN, REACH_FILE, REACH_TTL_MS, REACH_STALE_MS, REACH_FAIL_MS, REACH_MISSING_MS, REACH_BUDGET_MS } = await import('../api/_lib/stars.js');
 const { fakeDb } = await import('./fake-db.mjs');
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -74,6 +74,57 @@ test('A LEADER\'S OWN WEEK: sales, collection and recovery combined into one per
   const pct = await leaderStarsPct(db, ['ALPHA', 'BETA'], NOW);
   assert.ok(Math.abs(pct - 106.6666666) < 0.001, 'teams are summed before dividing, never averaged team by team: ' + pct);
   assert.equal(starsFromPctOfTarget(pct), 4);
+});
+
+/* ---------------- the breakdown behind the average, for the card a tap opens (handbook Part 216, addendum 2:
+   "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026) ---------------- */
+test('LEADERSTARSDETAIL KEEPS EACH METRIC BESIDE THE SAME BLENDED NUMBER leaderStarsPct ALWAYS ANSWERED', async () => {
+  const pr = [
+    PM('sales', 'ALPHA', 80, 100), PM('collection', 'ALPHA', 90, 100), PM('recovery', 'ALPHA', 100, 100),
+    PM('sales', 'BETA', 120, 100), PM('collection', 'BETA', 110, 100), PM('recovery', 'BETA', 140, 100),
+  ];
+  const detail = await leaderStarsDetail(fakeDb({ performance_records: pr }), ['ALPHA', 'BETA'], NOW);
+  assert.ok(Math.abs(detail.pct - 106.6666666) < 0.001, 'the same average, to the shilling');
+  assert.equal(detail.sales, 100, 'sales: (80+120)/(100+100)');
+  assert.equal(detail.collection, 100, 'collection: (90+110)/200');
+  assert.equal(detail.recovery, 120, 'recovery: (100+140)/200');
+});
+
+test('A METRIC THAT NEVER LANDED READS NULL ON THE BREAKDOWN TOO, without pulling the average down', async () => {
+  const pr = [PM('sales', 'ALPHA', 90, 100), PM('collection', 'ALPHA', 0, 0), PM('other', 'ALPHA', 999, 1)];
+  const detail = await leaderStarsDetail(fakeDb({ performance_records: pr }), ['ALPHA'], NOW);
+  assert.equal(detail.pct, 90, 'collection (basis 0) and the unknown metric are both left out of the average');
+  assert.equal(detail.sales, 90);
+  assert.equal(detail.collection, null, 'no real basis -- not a zero');
+  assert.equal(detail.recovery, null, 'never stored at all');
+});
+
+test('LEADERSTARSDETAIL\'S FAILURE MODES ARE THE SAME AS LEADERSTARSPCT\'S: an empty team list with no read, a week with nothing stored, a failed or slow database -- always all four fields null, never thrown', async () => {
+  let asked = false;
+  const noRead = { from() { asked = true; return {}; } };
+  assert.deepEqual(await leaderStarsDetail(noRead, [], NOW), { pct: null, sales: null, collection: null, recovery: null });
+  assert.ok(!asked, 'an empty team list never reaches the database');
+  assert.deepEqual(await leaderStarsDetail(fakeDb({ performance_records: [] }), ['ALPHA'], NOW), { pct: null, sales: null, collection: null, recovery: null });
+  const errors = fakeDb({ performance_records: [] });
+  errors.from = () => ({ select() { return this; }, eq() { return this; }, in() { return this; }, then(res) { return Promise.resolve(res({ data: null, error: new Error('boom') })); } });
+  assert.deepEqual(await leaderStarsDetail(errors, ['ALPHA'], NOW), { pct: null, sales: null, collection: null, recovery: null });
+  const never = { from: () => chainOf(() => new Promise(() => {})) };
+  assert.deepEqual(await leaderStarsDetail(never, ['ALPHA'], NOW, 25), { pct: null, sales: null, collection: null, recovery: null }, 'the budget, not the never-answering read, decides');
+});
+
+test('LEADERSTARSDETAIL COSTS THE SAME ONE ROUND TRIP AS LEADERSTARSPCT -- never both, never a second read for the card', async () => {
+  const pr = [PM('sales', 'ALPHA', 90, 100), PM('collection', 'ALPHA', 90, 100), PM('recovery', 'ALPHA', 90, 100)];
+  const db0 = fakeDb({ performance_records: pr });
+  let trips = 0;
+  const wrap = q => new Proxy(q, { get(o, p) {
+    if (p === 'then') return (res, rej) => o.then(r => { trips++; return res(r); }, rej);
+    const v = o[p];
+    return typeof v === 'function' ? (...a) => { const out = v.apply(o, a); return out === o ? wrap(o) : out; } : v;
+  } });
+  const db = { from(n) { return wrap(db0.from(n)); } };
+  const detail = await leaderStarsDetail(db, ['ALPHA'], NOW);
+  assert.equal(detail.pct, 90);
+  assert.equal(trips, 1, 'one round trip, not two');
 });
 
 test('A TEAM WITH NO RECORD THAT WEEK IS LEFT OUT, NEVER COUNTED AS A ZERO (readStanding\'s own rule, read a second way)', async () => {
@@ -411,12 +462,15 @@ test('api/_lib/call-core.js: the average is asked for by an OFFICER\'s start-up 
   assert.ok(/today: callTotals\(roll\),/.test(core), 'the existing today: field reuses the SAME roll, not a second callRollupRows call');
   assert.ok(core.includes('const reachAsked = (!cu.is_leader && !isLostRole(cu.role)) ? officersReachAsk(db, nowMs, today, minSecs) : null;'), 'asked for before the start-up\'s own reads, so that it runs beside them, and never for a leader or a lost phone');
   assert.ok(core.indexOf('const reachAsked = ') < core.indexOf("const logs = await fetchAll(() => db.from('call_logs')"), 'started before the day\'s own calls are read, awaited after');
-  assert.ok(core.includes("const leaderPctLive = (!lost && cu.is_leader) ? await leaderStarsPct(db, (!lt || !lt.length) ? null : lt, nowMs) : null;"),
-    'a leader costs one small, budgeted read, off the live team scope this start-up already resolved');
+  assert.ok(core.includes("const leaderDetail = (!lost && cu.is_leader) ? await leaderStarsDetail(db, (!lt || !lt.length) ? null : lt, nowMs) : null;"),
+    'a leader costs one small, budgeted read, off the live team scope this start-up already resolved -- ONE read for the average and the breakdown both');
   assert.ok(core.includes("const starsOut = lost ? { stars: null, starsPct: null, starsBasis: null }"), 'a lost phone is told nothing, same as every other figure on its screen');
-  assert.ok(core.includes("? { stars: starsFromPctOfTarget(leaderPctLive), starsPct: leaderPctLive == null ? null : Math.round(leaderPctLive * 10) / 10, starsBasis: 'week' }"), 'a leader: last week against target');
+  assert.ok(core.includes("? { stars: starsFromPctOfTarget(leaderDetail.pct), starsPct: leaderDetail.pct == null ? null : Math.round(leaderDetail.pct * 10) / 10, starsBasis: 'week',"), 'a leader: last week against target');
+  assert.ok(/starsSales: leaderDetail\.sales == null \? null : Math\.round\(leaderDetail\.sales \* 10\) \/ 10,\s*\n\s*starsCollection: leaderDetail\.collection == null \? null : Math\.round\(leaderDetail\.collection \* 10\) \/ 10,\s*\n\s*starsRecovery: leaderDetail\.recovery == null \? null : Math\.round\(leaderDetail\.recovery \* 10\) \/ 10 \}/.test(core),
+    'and the three metrics that made the average up, for the card a tap opens (addendum 2)');
   assert.ok(core.includes("{ ...officerStarsOf(callPortfolioFigures(roll).pfCalls, reachAsked ? await reachAsked : null), starsBasis: 'avg' }"), 'an officer: their own customers talked to, off the SAME roll, against the average');
   assert.ok(core.includes('    ...starsOut,\n'), 'and the answer carries exactly that');
+  assert.ok(!/leaderStarsPct/.test(core), 'the leader path uses leaderStarsDetail alone now -- never both functions, never two reads for one card');
 });
 
 /* ---------------- the two pages: the page's own code, RUN on a stand-in ---------------- */
@@ -488,12 +542,23 @@ test('THE CARD A TAP OPENS SAYS WHAT THE STARS WERE MEASURED BY: an officer\'s o
   assert.ok(officer.includes('<i style="width:52.0%;background:#4D7C0F"></i><b style="left:50.0%"></b>') && officer.includes('>wastani / average</div>'), 'the bar: the average is its middle');
   assert.ok(officer.includes('style="color:#4D7C0F">Nzuri <span>/ Good</span></div>'), 'the level in both languages, in the level\'s dark colour (it stands on white)');
   assert.ok(!/300/.test(officer), 'and nothing of 300');
+  assert.ok(!/sp-aspect/.test(officer), 'an officer has no sales/collection/recovery breakdown -- there is nothing of theirs to break down');
   assert.ok(p.card({ stars: 5, starsPct: 900, starsBasis: 'avg', starsOwn: 90, starsAvg: 10, starsN: 4 }).includes('<i style="width:100.0%;'), 'a bar is never longer than itself');
   assert.ok(p.card({ stars: 4, starsPct: 100, starsBasis: 'avg', starsOwn: 7, starsAvg: 2.3, starsN: 3 }).includes('wanaopiga leo: <b>2.3</b>'), 'the average to one decimal');
   const leader = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week' });
   assert.ok(leader.includes('Wiki iliyopita timu zako zilifikia <b>87.5%</b> ya malengo <span>Last week your teams reached 87.5% of target</span>'), leader);
   assert.ok(leader.includes('<i style="width:58.3%;background:#B45309"></i><b style="left:66.7%"></b>') && leader.includes('>lengo / target</div>'), 'the bar: the target is marked two thirds along');
   assert.ok(!/wanaopiga leo|ya wastani/.test(leader), 'a leader is not told an officers\' average');
+  assert.ok(!/sp-aspect/.test(leader), 'with no three figures sent (an older answer), no three lines either -- never half a card');
+  // "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2)
+  const detailed = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: 80, starsCollection: 95.5, starsRecovery: null });
+  assert.ok(detailed.includes('class="sp-aspects"'), 'the three lines are under the one big bar');
+  assert.ok(detailed.includes('<span>Mauzo / Sales</span><b>80%</b>') && detailed.includes('background:#B45309'), 'sales in the level\'s own colour, not a colour of its own');
+  assert.ok(detailed.includes('<span>Makusanyo / Collection</span><b>95.5%</b>'), 'collection, one decimal, no trailing zero dropped wrongly');
+  assert.ok(detailed.includes('<span>Marejesho / Recovery</span><small>haijapimwa / not measured</small>'), 'recovery never stored this week: said so, never a bar at zero');
+  assert.equal((detailed.match(/class="ab"/g) || []).length, 2, 'a bar for the two metrics that were measured, none for the one that was not');
+  const evilAspects = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: '<img src=x onerror=1>', starsCollection: '<script>', starsRecovery: 70 });
+  assert.ok(!/<img|<script/.test(evilAspects), 'whatever a hostile number carries is drawn as a number or not at all, never as markup');
   // an answer with stars and nothing else (kept by a handset from before the card existed): the level alone, no sentence, no bar
   const old = p.card({ stars: 2 });
   assert.ok(old.includes('Chini <span>/ Low</span>') && !/sp-bar|sp-l"/.test(old));

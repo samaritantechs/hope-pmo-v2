@@ -70,15 +70,13 @@ function teamMatchList_(teams) {
   return [...out];
 }
 
-/** A leader's own last-full-week average, 0 to 100+ (never rounded here -- the mapping
-    function rounds nothing either, it only bands): the stored performance_records rows for
-    the teams given, sales+collection+recovery combined into one percentage across all of
-    them (a team with no record that week, because the weekly report was never opened for it,
-    is left out of the average rather than counted as a zero). `teams` null means every team
-    (an all-teams leader's own code, the same convention as everywhere else here -- `.in()` is
-    skipped and every stored team of that week counts); `budgetMs` is for the tests. */
-export async function leaderStarsPct(db, teams, nowMs = Date.now(), budgetMs = STARS_BUDGET_MS) {
-  if (teams && !teams.length) return null;
+/** The one read behind leaderStarsPct AND leaderStarsDetail (never two): budgeted and
+    soft-failed exactly as the sign-in's own zone read (zone.js) -- a failure or a timeout is
+    simply null, never thrown, never held up. Returns null on any failure, else
+    { pct, sales, collection, recovery }: each metric's own percentage of target for the week
+    (null where that metric has no stored record), and pct the plain average of whichever of
+    the three are not null -- the exact number leaderStarsPct always answered. */
+async function leaderStarsRead_(db, teams, nowMs, budgetMs) {
   const week = addDaysKey(weekMondayKey(nowMs), -7);
   let timer;
   try {
@@ -98,13 +96,44 @@ export async function leaderStarsPct(db, teams, nowMs = Date.now(), budgetMs = S
       const x = by[m] || (by[m] = { value: 0, basis: 0 });
       x.value += Number(r.value) || 0; x.basis += Number(r.basis) || 0;
     }
-    const pcts = ['sales', 'collection', 'recovery'].map(m => (by[m] && by[m].basis > 0 ? (by[m].value / by[m].basis) * 100 : null)).filter(v => v != null);
-    return pcts.length ? pcts.reduce((s, v) => s + v, 0) / pcts.length : null;
+    const of_ = m => (by[m] && by[m].basis > 0 ? (by[m].value / by[m].basis) * 100 : null);
+    const sales = of_('sales'), collection = of_('collection'), recovery = of_('recovery');
+    const have = [sales, collection, recovery].filter(v => v != null);
+    const pct = have.length ? have.reduce((s, v) => s + v, 0) / have.length : null;
+    return { pct, sales, collection, recovery };
   } catch (e) {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** A leader's own last-full-week average, 0 to 100+ (never rounded here -- the mapping
+    function rounds nothing either, it only bands): the stored performance_records rows for
+    the teams given, sales+collection+recovery combined into one percentage across all of
+    them (a team with no record that week, because the weekly report was never opened for it,
+    is left out of the average rather than counted as a zero). `teams` null means every team
+    (an all-teams leader's own code, the same convention as everywhere else here -- `.in()` is
+    skipped and every stored team of that week counts); `budgetMs` is for the tests. */
+export async function leaderStarsPct(db, teams, nowMs = Date.now(), budgetMs = STARS_BUDGET_MS) {
+  if (teams && !teams.length) return null;
+  const r = await leaderStarsRead_(db, teams, nowMs, budgetMs);
+  return r ? r.pct : null;
+}
+
+/** The same read, this time keeping each of sales, collection and recovery beside the blended
+    percentage -- for the card that says what the average is made of.
+
+      "Is like in the dark show the progress in all aspects to that average in that card"
+                                                                   -- the owner, 13 Dec 2026
+
+    { pct, sales, collection, recovery }, all four null on a failure, a timeout, or a leader
+    with no teams at all (never thrown): pct is leaderStarsPct's own number to the shilling
+    (the kept check, officers-reach.mjs, holds the two equal), the three others each metric's
+    own percentage of target, null where that metric has no stored record for the week. */
+export async function leaderStarsDetail(db, teams, nowMs = Date.now(), budgetMs = STARS_BUDGET_MS) {
+  if (teams && !teams.length) return { pct: null, sales: null, collection: null, recovery: null };
+  return (await leaderStarsRead_(db, teams, nowMs, budgetMs)) || { pct: null, sales: null, collection: null, recovery: null };
 }
 
 /** The sign-in's answer, for the portal (api/me.js): one read, budgeted, never a failed or a
