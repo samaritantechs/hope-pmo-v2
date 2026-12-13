@@ -248,10 +248,13 @@ async function readCalls(db, teams, nowMs, fmt) {
   const noOne = [];
   for (const u of rep.users || []) {
     const t = team(u.team);
-    t.officers++; officers++;
     t.callsWeek += Number(u.calls) || 0; t.pfWeek += Number(u.portfolio) || 0;
     const td = todayBy.get(K(u.team) + '|' + K(u.name)) || { calls: 0, pf: 0 };
     t.callsToday += td.calls; t.pfToday += td.pf;
+    /* A team's OLD-REGISTRATIONS line (handbook Part 215: calls made under registrations with no staff ID, kept on one unnamed line a team) is work, so it is in the
+       team's figures above; it is not a person, so it is not counted as an officer and never named among the officers with no call. */
+    if (u.old) continue;
+    t.officers++; officers++;
     if (!td.calls) { t.none++; officersNone++; noOne.push(clean(u.name) + ' (' + t.name + ')'); }
   }
   const rows = [...T.values()];
@@ -525,9 +528,17 @@ async function readMine(db, teams, nowMs, fmt, subject) {
   const cu = subject && subject.cu;
   if (!cu || !String(cu.team || '').trim()) return ['YOUR CALLS: this phone is not registered to a team, so there is nothing to report.'];
   const today = todayKey(nowMs), mon = weekMondayKey(nowMs);
-  const rep = await reportCoreForPortal(db, { teams: [cu.team] }, { from: mon, to: today }, nowMs);
-  return mineLines(rep, cu.name, today, mon);
+  /* WHOSE LINE IS MINE (handbook Part 215). Since 12 Dec 2026 the report names an officer as HR's registry names them, which need not be the spelling this handset's
+     registration still carries, so the person's line is found by WHO THEY ARE: the report is asked how it names this one registration (rep.who; the fifth
+     argument is the server's own, never a browser's). A handset still on an old registration (no staff ID) has no line of its own: its calls are on its team's
+     unnamed old-registrations line with other people's, so NO figure is given and the person is told what to do. */
+  const rep = await reportCoreForPortal(db, { teams: [cu.team] }, { from: mon, to: today }, nowMs, { whoUid: cu.user_id });
+  if (rep.who && rep.who.old) return [OLD_REG_MINE];
+  return mineLines(rep, (rep.who && rep.who.name) || cu.name, today, mon);
 }
+export const OLD_REG_MINE = 'YOUR CALLS: this phone is on a registration that has not signed in with a staff ID, so the report keeps no line under this person\'s own name '
+  + 'and their own figures cannot be given. Say that, and that the figures appear once they sign in again in HOPE Calls with the team code, their staff ID and the phone number HR holds for them; '
+  + 'if that sign-in is refused, HR has to correct their phone number or staff ID in the staff registry.';
 const mmss = secs => { const s = Math.max(0, Math.round(Number(secs) || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 /** The lines for the model from a Calls report: the one person's row of it. Pure. */
 export function mineLines(rep, name, today, mon) {

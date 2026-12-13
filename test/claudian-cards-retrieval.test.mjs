@@ -94,9 +94,14 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // Part 196 (2 Dec): 24 cards and 288 questions were added (twelve each), so the floors rose with them. Measured on 1,224 questions: 941 found their own card (77%: the 78 older
   // cards still find the same 723 of 936, none lost, and the 24 new ones 218 of 288), 751 first, 405 with another card first (the admin is sent every card, so the new cards
   // compete with the old ones for the same screens: a PAR question finds the PAR card first, an upload question the upload card), 68 with no card.
+  // Part 215 (12 Dec): the card calls-report-names and its twelve questions were added. Measured before it, on 1,284 questions of 107 cards: 989 found, 780 first, 435 with another
+  // card first, 69 with none. With it, on 1,296 of 108: 1,000 found (its own 11 of 12), 785 first, 442 with another card first, 69 with none. The ONE floor that moved is "another
+  // card first", 440 to 447, and this is the reason: in six of the new card's twelve questions its sibling of the same screen, calls-report-reading, is put first (the question says
+  // "ripoti" and "afisa", which are that card's keys) and BOTH cards are sent, and the twelfth is left with no key of its own on purpose. No older question changed its cards
+  // (tools/claudian-cards-compare.mjs: 4 of 14,784 pairs differ, 3 of them toward the new card, none pushed out, one pair of admin cards changed places).
   assert.ok(M.self >= 905, M.self + ' of ' + M.own + ' questions found their own card (measured 941 = 77%; before the 24 new cards 657 of 864 = 76%)');
   assert.ok(M.first >= 715, M.first + ' had their own card FIRST (measured 751)');
-  assert.ok(M.wrongFirst <= 440, M.wrongFirst + ' had another card first (measured 405)');
+  assert.ok(M.wrongFirst <= 447, M.wrongFirst + ' had another card first (measured 442; 435 before the card of Part 215; 405 at Part 196)');
   assert.ok(M.none <= 72, M.none + ' found no card at all (measured 68)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));

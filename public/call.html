@@ -1027,7 +1027,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-12-b';
+var CALL_BUILD = '2026-12-13-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3287,6 +3287,11 @@ function drawReports(){
     + ((d.rulePf || d.rule) ? '<div class="hint" style="color:var(--soft);font-size:11px;margin-bottom:8px">' + esc(d.rulePf || d.rule) + '</div>' : '')
     + ((d.ruleNotePf || d.ruleNote) ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.ruleNotePf || d.ruleNote) + '</div>' : '')
     + (d.prunedNote ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.prunedNote) + '</div>' : '')
+    /* WHO IS ON THIS LIST (handbook Part 215). An officer is listed only once they have signed in with their staff ID, under the name HR holds for it; a
+       registration with no staff ID is never named, and its calls of the period sit on one "Usajili wa zamani" line a team. The server says so when there is
+       something to say (d.namesNote): what that line is, that nobody of these teams has signed in by staff ID yet, or which file the database still
+       needs. The server's words, drawn as text. */
+    + (d.namesNote ? '<div class="hint" id="repNames" style="color:var(--warn);font-size:11px;margin-bottom:8px">' + esc(d.namesNote) + '</div>' : '')
     + '<div class="rangebar"><input type="date" id="repFrom" value="' + S.repFrom + '"><input type="date" id="repTo" value="' + S.repTo + '">'
     + '<select id="repTeam"><option value="">Timu zote</option>'
     + (d.teamChoices || []).map(function(tm){

@@ -1079,8 +1079,12 @@ test('RIPOTI, THE MINIMUM AND THE UNKNOWN: the setting decides what "talked to" 
 });
 
 /* What one calls report asks the database for, with the function installed, ten minutes after the last one (so nothing is still remembered): the handset, the teams with the
-   codes and roles laid over them (readTeamsAll), the officers, and the ONE grouped answer. Measured on the code as it was before 1 Dec 2026 and on the change: the same six. */
-const REPORT_ASKS = ['from:call_users', 'from:teams', 'from:access_codes', 'from:roles', 'from:call_users', 'rpc:call_report_rollup'];
+   codes and roles laid over them (readTeamsAll), the officers, and the ONE grouped answer. Measured on the code as it was before 1 Dec 2026 and on the change: the same six.
+   SINCE 13 DEC 2026 (handbook Part 215) A SEVENTH, AND THE REASON IT IS HERE: HR's registry, three columns (the staff ID, the name, the status), read beside the other reads
+   of the report's one wave, so that an officer who signed in by staff ID is listed under the registry's name and nothing typed is ever shown ("I no longer expect to see fake
+   names at ripoti of staff who login by ID", the owner). It is kept a minute for the whole process, so a second report inside the minute asks six again (the test below
+   counts both). The report is a leader's tap; nothing was added to a list, the sync, the boot or the bell. */
+const REPORT_ASKS = ['from:call_users', 'from:teams', 'from:access_codes', 'from:roles', 'from:call_users', 'rpc:call_report_rollup', 'from:staff_registry'];
 test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the database function installed the customers-talked-to figures are read off the one grouped answer the report already asked for, and they equal the row road\'s', async () => {
   const slowDb = await registeredDb();
   await callApi(slowDb, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
@@ -2833,13 +2837,18 @@ test('Ripoti: the database rollup and the row read produce the same report, fiel
   const t = makeTables();
   t.teams.push({ team: 'MBAGALA', team_code: 'MBA1' });
   t.call_users = [
-    { user_id: 'u1', name: 'ASHA K', team: 'KONGOWE', phone: '0711000001', role: 'OFFICER', active: true },
-    { user_id: 'u2', name: 'BEN M', team: 'MBAGALA', phone: '0711000002', role: 'OFFICER', active: true },
+    { user_id: 'u1', name: 'ASHA K', team: 'KONGOWE', phone: '0711000001', role: 'OFFICER', active: true, staff_id: 'RP01/2026' },
+    { user_id: 'u2', name: 'BEN M', team: 'MBAGALA', phone: '0711000002', role: 'OFFICER', active: true, staff_id: 'RP02/2026' },
     // Moved to MBAGALA AFTER her calls synced under KONGOWE -- the report must follow her.
-    { user_id: 'u3', name: 'CECI T', team: 'MBAGALA', phone: '0711000003', role: 'OFFICER', active: true },
+    { user_id: 'u3', name: 'CECI T', team: 'MBAGALA', phone: '0711000003', role: 'OFFICER', active: true, staff_id: 'RP03/2026' },
     // Never called all week: the report exists to show this name at zero.
-    { user_id: 'u4', name: 'DENIS P', team: 'KONGOWE', phone: '0711000004', role: 'OFFICER', active: true },
+    { user_id: 'u4', name: 'DENIS P', team: 'KONGOWE', phone: '0711000004', role: 'OFFICER', active: true, staff_id: 'RP04/2026' },
   ];
+  // Each of the four signed in with their staff ID (handbook Part 215): the report lists an officer by the staff ID their sign-in proved, under the registry's
+  // name for it, so the two roads are compared with that rule ON, which is the state of a book that has a registry and the staff ID column.
+  t.staff_registry.push(
+    { id: 'RP01/2026', name: 'ASHA K', status: 'Active' }, { id: 'RP02/2026', name: 'BEN M', status: 'Active' },
+    { id: 'RP03/2026', name: 'CECI T', status: 'Active' }, { id: 'RP04/2026', name: 'DENIS P', status: 'Active' });
   const L = (id, uid, team, date, dur, pf, cat, out, ref, phone) =>
     ({ id, user_id: uid, officer: 'OLD NAME', team, call_date: date, duration: dur,
        portfolio: pf, category: cat, outcome: out, ref, phone });
@@ -2866,6 +2875,8 @@ test('Ripoti: the database rollup and the row read produce the same report, fiel
   const fast = await reportCoreForPortal(fakeDb(t, { rpc: CALL_REPORT_RPC }), ADMIN, {}, NOW);
   assert.deepEqual(fast, slow, 'admin over every team: every field identical');
   assert.equal(fast.ruleNote, undefined, 'the database counts under the rule: nothing to say');
+  assert.equal(fast.staffIdRule, true, 'and the four are listed by the staff ID they signed in with');
+  assert.equal(fast.namesNote, undefined, 'everybody in view has: nothing to say about the names either');
   /* THE CALL COUNTING RULE. Ten dials, seven numbers: the three rings of R2 on Monday are one
      call, and BEN's second ring of 0700000004 on Thursday is not a second call either. */
   assert.equal(fast.totals.dials, 10);

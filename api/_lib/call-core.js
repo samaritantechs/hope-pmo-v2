@@ -2692,7 +2692,154 @@ function legacyRollup_(roll) {
   return { roll: roll.concat([...d.values()]), legacy: true };
 }
 
-async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
+/* ---------- WHO IS ON RIPOTI: THE PEOPLE WHO SIGNED IN WITH THEIR STAFF ID, UNDER HR'S NAME (handbook Part 215) ----------
+
+     "I no longer expect to see fake names at "ripoti" of staff who login by ID"                                   -- the owner, 13 Dec 2026
+     "Don't use device id now yet.. we are waiting for the right logins. ... Each login will add new staff and we'll know who is not yet there
+      Or those who login already by ID - those are the right ones to appear"                                       -- the owner, 13 Dec 2026
+     "Also refresh all call reports with the new officers the problem of having multiple expired users on the repoti list gets killed since
+      we starting with only active devices now"                                                                    -- the owner, 12 Dec 2026
+
+   Since Part 210 a field officer signs in with the team code, the staff ID HR issued and the phone HR holds, and the sign-in writes that staff ID on the
+   registration (call_users.staff_id) and the registry's own name. This report used to name an officer by call_users.name, whatever that row had been given
+   on the day it was made, and to list EVERY row ever registered (the zero-fill below): the names typed before the staff-ID sign-in existed, the rows left
+   behind when an officer came back under another number and the accounts nobody will open again all stayed on Ripoti.
+
+   THE RULE, in one place (staffOfRow):
+
+     * an officer's registration whose sign-in proved a staff ID that HR's registry holds IS that staff member: shown under the registry's CURRENT name, ONE
+       line a staff member however many registrations carry their ID, in the team of the registration they use now;
+     * every other officer's registration (no staff ID on it, or an ID the registry no longer holds) is an OLD REGISTRATION. It is nobody's name: it is not
+       listed at zero, and the calls it made in the window are kept (work is never dropped and the totals do not move) on ONE line for its team,
+       OLD_REG_LABEL, never under what was typed. The list fills as officers sign in, and whoever is not on it has not signed in by staff ID yet;
+     * a staff member HR has marked Inactive keeps their calls under their name and is not listed at zero (they are not expected to be calling);
+     * a leader's row (signed in with an access code: its name is the code's) and a lost phone's row are as they were: the leaders' own shift to a staff ID
+       is a later step, the owner's to call.
+
+   NOTHING IS READ OFF A DEVICE ID OR A PHONE NUMBER: a number HR holds says who a handset PROBABLY is, and the owner's rule is who signed in.
+
+   THREE STATES THE BOOK CAN BE IN, each said on the screen where it matters (namesNoteOf):
+     * the registry holds nobody (a book with no HR registry): the report is exactly what it was;
+     * the staff ID column is not installed: no sign-in could be written down, so the report is exactly what it was AND SAYS SO, naming the file that
+       installs it (db/RUN-ME-102, which also marks the registrations that had already signed in by staff ID). Never an emptied screen for want of a
+       migration (CLAUDE.md section 2);
+     * the registry could not be read in time and no earlier reading stands in: the rule is kept from what the registrations themselves carry (a row with a
+       staff ID is listed under the name its sign-in wrote from the registry; a row without is an old registration). A failed read never brings a typed
+       name back.
+
+   THE COST (CLAUDE.md section 1). One read of three columns of staff_registry (about five hundred rows on the live book), made beside the three reads the
+   report already makes, kept a minute for the whole process and shared while in flight; a first reading is waited for 2.5 seconds at most and a failed one
+   is not asked again for half a minute (the last good reading, up to ten minutes old, stands in). It is on the report alone, which a leader opens by a tap:
+   nothing is added to a list, the sync, the boot or the bell, and nothing to /api/upload. */
+export const OLD_REG_LABEL = 'Usajili wa zamani / Old registrations';
+export const STAFF_ID_COLUMN_FILE = 'db/RUN-ME-102-mark-staff-id-sign-ins.sql';
+const STAFF_NAMES_TTL_MS = 60 * 1000;            // one reading serves a minute of reports
+const STAFF_NAMES_STALE_MS = 10 * 60 * 1000;     // a reading this young stands in when a newer one fails or is late
+const STAFF_NAMES_PAUSE_MS = 30 * 1000;          // a failed read is not asked again sooner: a struggling database is asked for less
+const STAFF_NAMES_BUDGET_MS = 2500;              // a first reading is waited for this long and no longer
+const STAFF_NAMES_STUCK_MS = 30 * 1000;          // a read still in flight after this is not joined: another is started
+const STAFF_NOT_READ = Object.freeze({ ok: false });
+const staffNamesMemo_ = new WeakMap();           // db -> { at, val, p, pAt, failAt }
+let staffNamesBudgetMs_ = STAFF_NAMES_BUDGET_MS;
+export function _staffNamesBudget(ms) { staffNamesBudgetMs_ = ms == null ? STAFF_NAMES_BUDGET_MS : ms; }   // tests only: the wait is real time
+/** The registry table itself is not in this database (PostgREST's and Postgres's own words for it): an empty registry, never a failed read. */
+const noStaffTable_ = e => /PGRST205|42P01|Could not find the table|relation "?[\w.]*staff_registry"? does not exist/i.test(String((e && (e.code || '')) || '') + ' ' + String((e && e.message) || e || ''));
+/** A staff ID as the registry and a registration are compared by: capitals, no blanks. */
+const staffIdKey_ = v => K(v).replace(/\s+/g, '');
+/** The registry as the report reads it: each staff member by their staff ID. Pure. */
+export function staffIndex(rows) {
+  const byId = new Map();
+  for (const r of rows || []) {
+    const id = staffIdKey_(r && r.id), name = String(r && r.name != null ? r.name : '').trim();
+    if (!id || !name) continue;
+    byId.set(id, { id, name, active: K(r.status) !== 'INACTIVE' });        // the sign-in's own test of who may come in (register)
+  }
+  return { ok: true, n: byId.size, byId };
+}
+async function staffNamesAsk(db, nowMs) {
+  const at = nowMs || Date.now();
+  let m = staffNamesMemo_.get(db);
+  if (!m) staffNamesMemo_.set(db, m = { at: 0, val: null, p: null, pAt: 0, failAt: null });
+  if (m.val && at >= m.at && (at - m.at) < STAFF_NAMES_TTL_MS) return m.val;
+  const standIn = (m.val && Math.abs(at - m.at) < STAFF_NAMES_STALE_MS) ? m.val : STAFF_NOT_READ;
+  if (m.failAt != null && at >= m.failAt && (at - m.failAt) < STAFF_NAMES_PAUSE_MS) return standIn;
+  if (!m.p || Math.abs(at - m.pAt) > STAFF_NAMES_STUCK_MS) {
+    const mine = (async () => {
+      try { return staffIndex(await fetchAll(() => db.from('staff_registry').select('id, name, status'))); }
+      catch (e) { if (noStaffTable_(e)) return staffIndex([]); throw e; }     // a book with no registry table has no registry: the report is what it was
+    })();
+    m.p = mine; m.pAt = at;
+    mine.then(v => { if (!(m.val && m.at > at)) { m.val = v; m.at = at; } m.failAt = null; },   // an older read never replaces a newer one
+      e => { m.failAt = at; console.warn('[call] staff names for the calls report could not be read: ' + errWords(e)); })
+      .then(() => { if (m.p === mine) m.p = null; });
+  }
+  return adminWithin_(m.p, staffNamesBudgetMs_, standIn);
+}
+/** The staff member a HOPE Calls registration belongs to, or null: BY THE STAFF ID ITS SIGN-IN PROVED, and by nothing else (never a phone number, never a
+    device). `names` is the registry (staffIndex); null when it could not be read, and then a registration that carries a staff ID is taken under the name
+    its sign-in wrote from the registry. Pure. */
+export function staffOfRow(names, r) {
+  const sid = staffIdKey_(r && r.staff_id);
+  if (!sid) return null;
+  if (!names) {
+    const stored = String(r.name == null ? '' : r.name).trim();
+    return stored ? { id: sid, name: stored, active: true, stored: true } : null;
+  }
+  return names.byId.get(sid) || null;
+}
+/** HOW THE RULE STANDS ON A BOOK, from the registrations read (select('*') hands the staff ID column over only when the database has it) and the
+    registry's reading. ONE definition for the report and for the portal's officer search:
+      registry   a registry of people / null: it holds nobody / undefined: it could not be read;
+      on         officers are listed by the staff ID they signed in with (the column is there, and the registry is not empty);
+      colMissing HR's registry is there and the sign-ins could not be written down: the report is what it was, and says so. Pure. */
+export function namesRuleOf(rows, staff) {
+  const has = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+  const idCol = (rows || []).some(r => has(r, 'staff_id'));
+  const registry = (staff && staff.ok) ? (staff.n ? staff : null) : undefined;
+  return { idCol, registry, on: idCol && registry !== null, colMissing: (rows || []).length > 0 && !idCol && !!registry };
+}
+/** WHAT ONE REGISTRATION IS UNDER THE RULE: { s } a staff member's (shown under s.name), { old: true } nobody's, or neither: a row shown as it is stored
+    (a leader, whose name is the access code's; a lost phone; every row of a book where the rule is not on). Pure. */
+export function namesOfRow(rule, r) {
+  const officer = !!(rule && rule.on) && !r.is_leader && !isLostRole(r.role);
+  const s = officer ? staffOfRow(rule.registry || null, r) : null;
+  return { s, old: officer && !s };
+}
+/** The registry as the report reads it, for the portal's officer search (the same minute's reading, the same budget: never a read of its own beside it). */
+export function staffNamesFor(db, nowMs) { return staffNamesAsk(db, nowMs); }
+/** Which of a staff member's rows speaks for them (their team, the number to ring) when one staff ID stands on two registrations, which is one person
+    under the two numbers HR holds for them: the one that synced last, then the one registered last. Never a device id (the owner, 13 Dec 2026). */
+export function rowAfter_(a, b) {
+  const k = r => [Date.parse(r.last_sync) || 0, Date.parse(r.registered_at) || 0];
+  const x = k(a), y = k(b);
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] > y[i];
+  return String(a.user_id) > String(b.user_id);
+}
+/** What the report says about its own names, in Swahili and English; null when there is nothing to say.
+      colMissing: the staff ID column is not installed, so the names are still the stored ones;
+      hasLine:    calls of the window sit on an "Old registrations" line;
+      nobody:     the rule is on and no officer in view has signed in by staff ID yet. */
+export function namesNoteOf({ colMissing = false, hasLine = false, nobody = false } = {}) {
+  if (colMissing) {
+    return 'Majina hapa bado ni yale ya usajili wa zamani: safu ya Staff ID haijawekwa kwenye hifadhidata (' + STAFF_ID_COLUMN_FILE + '). Ikishawekwa, wanaoingia kwa Staff ID pekee ndio wataonekana, kwa majina yao ya HR.'
+      + ' / The names here are still the ones of the old registrations: the staff ID column is not in the database yet (' + STAFF_ID_COLUMN_FILE + '). Once it is, only those who sign in with a staff ID appear, under their HR names.';
+  }
+  if (!hasLine && !nobody) return null;
+  const sw = [], en = [];
+  if (nobody) {
+    sw.push('Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado.');
+    en.push('No officer of these teams has signed in with a staff ID yet.');
+  }
+  if (hasLine) {
+    sw.push('Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina.');
+    en.push('The "Old registrations" line is calls made under registrations with no staff ID: it is not named.');
+  }
+  sw.push('Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu, Staff ID na namba ya simu iliyoko HR.');
+  en.push('An officer appears here under their HR name once they sign in with the team code, their staff ID and the phone number HR holds.');
+  return sw.join(' ') + ' / ' + en.join(' ');
+}
+
+async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid) {
   const fromKey = /^\d{4}-\d{2}-\d{2}$/.test(String(from)) ? from : addDaysKey(todayKey(nowMs), -7);
   const toKey = /^\d{4}-\d{2}-\d{2}$/.test(String(to)) ? to : todayKey(nowMs);
   let scope = null;
@@ -2711,7 +2858,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
      has to keep working -- limping, as it does today -- between the deploy and the paste. */
   const scopeKeys = scopeTeams && Object.keys(scope || {}).length ? Object.keys(scope) : null;
   let rollup = null;
-  const [users0, teamRows] = await Promise.all([
+  const [users0, teamRows, , staff] = await Promise.all([
     fetchAll(() => db.from('call_users').select('*')),
     readTeamsAll(db),
     (async () => {
@@ -2720,6 +2867,8 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
       // [] is a real answer (a quiet window); only an ERROR means the function is not there.
       if (!error && Array.isArray(data)) rollup = data;
     })(),
+    // HR's registry, to name each officer's line by (staffNamesAsk above): one small read beside the three, kept a minute, never waited for past its budget
+    staffNamesAsk(db, nowMs),
   ]);
   let logs = [], rowMin = CALL_MIN_SECS_DEFAULT;
   if (!rollup) {
@@ -2740,8 +2889,25 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
   }
   // Report by each officer's CURRENT team/name, not the snapshot taken when the call synced --
   // a reassignment must not strand old calls under a team nobody is scoped to see anymore.
-  const curTeam = {}, curName = {}, curRole = {}, curPhone = {};
-  users0.forEach(r => { curTeam[r.user_id] = r.team || ''; curName[r.user_id] = r.name || ''; curRole[r.user_id] = r.role || ''; curPhone[r.user_id] = r.phone || ''; });
+  /* AND THE NAME IS HR'S, FOR WHOEVER SIGNED IN BY STAFF ID (the note above staffNamesAsk). cur[uid] is what the report says of one registration: the line
+     it lands on (key), and that line's name, team, role and number. A leader's row, a lost phone's row, and every row of a book where the rule cannot be
+     applied (no registry, or no staff ID column) is its own line under its stored name, exactly as before ('U:' + uid). An officer's row whose staff ID the
+     registry holds lands on that person's ONE line ('S:' + staff ID). Every other officer's row lands on its team's old-registrations line ('X:' + team). */
+  const rule = namesRuleOf(users0, staff);                                    // the rule needs the staff ID column, and a registry that is not empty
+  const ruleOn = rule.on, colMissing = rule.colMissing;
+  const cur = {}, speaks = {};
+  for (const r of users0) {
+    const uid = String(r.user_id);
+    const { s, old } = namesOfRow(rule, r);
+    cur[uid] = { row: r, s, old };
+    if (s) { const k = 'S:' + s.id; if (!speaks[k] || rowAfter_(r, speaks[k])) speaks[k] = r; }
+  }
+  for (const uid of Object.keys(cur)) {
+    const c = cur[uid], r = c.row;
+    if (c.s) { const b = speaks['S:' + c.s.id]; Object.assign(c, { key: 'S:' + c.s.id, name: c.s.name, team: b.team || '', role: b.role || '', phone: b.phone || '', gone: !c.s.active }); }
+    else if (c.old) Object.assign(c, { key: 'X:' + K(r.team || ''), name: OLD_REG_LABEL, team: r.team || '', role: 'OFFICER', phone: '' });
+    else Object.assign(c, { key: 'U:' + uid, name: r.name || '', team: r.team || '', role: r.role || '', phone: r.phone || '' });
+  }
   const { posOf } = buildLeaderMaps(teamRows);
   const teamBranch = new Map(teamRows.map(t => [K(t.team), t.branch || null]));
   /* The team's MANAGER, as Teams & Staff names them (a cell that names nobody -- a dash, N/A, "NO MANAGER" -- is nobody: leaderCell, the one reading of a role cell). The Call Reports
@@ -2767,21 +2933,23 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
   const reachedOr = n => (reach.known ? n : null);
   const byDayUser = {}, users = {}, teams = {}, byCategory = {}, byOutcome = {};
   const totals = { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, pfCalls: 0, pfDials: 0 };
-  const newUser = (uid, name, team) => ({ name, team, role: curRole[uid] || '', phone: curPhone[uid] || '',
+  const newUser = (c, name, team) => ({ name, team, role: (c && c.role) || '', phone: (c && c.phone) || '', old: !!(c && c.old),
     dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, days: {}, uniqN: 0, expected: 0, defaulter: 0, connected: 0, pfCalls: 0, pfDials: 0, pfExpected: 0, pfDefaulter: 0 });
   for (const g of roll) {
     if (g.kind !== 'g' && g.kind !== 'd') continue;
     const uid = String(g.user_id);
-    const team = Object.prototype.hasOwnProperty.call(curTeam, uid) ? curTeam[uid] : (g.team || '');
+    const c = Object.prototype.hasOwnProperty.call(cur, uid) ? cur[uid] : null;      // null: a call whose registration is gone keeps a line of its own, as before
+    const team = c ? c.team : (g.team || '');
     if (scope && !scope[K(team)] && uid !== alwaysUid) continue;
-    const day = String(g.day).slice(0, 10), officer = curName[uid] || '';
+    const key = c ? c.key : 'U:' + uid;
+    const day = String(g.day).slice(0, 10), officer = c ? c.name : '';
     const n = num(g.calls), dur = num(g.dur), isPf = !!g.portfolio, cat = g.category;
-    const dk = day + '|' + uid;
+    const dk = day + '|' + key;
     if (!byDayUser[dk]) byDayUser[dk] = { day, officer, team, dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, pfCalls: 0, pfDials: 0 };
-    if (!users[uid]) users[uid] = newUser(uid, officer, team);
+    if (!users[key]) users[key] = newUser(c, officer, team);
     if (!teams[team]) teams[team] = { team, dials: 0, calls: 0, dur: 0, odur: 0, pf: 0, npf: 0, pfCalls: 0, pfDials: 0 };
     if (!byCategory[cat]) byCategory[cat] = { category: cat, dials: 0, calls: 0, dur: 0, connected: 0 };
-    const bd = byDayUser[dk], u = users[uid], tm = teams[team], bc = byCategory[cat];
+    const bd = byDayUser[dk], u = users[key], tm = teams[team], bc = byCategory[cat];
     u.days[day] = 1;
     /* THE TWO FIGURES RIPOTI IS COUNTED BY (callRulePfTxt above). callPortfolioFigures is asked ONE ROW AT A TIME, so that this report's own rules (the officer's CURRENT team, the
        scope) decide where a row lands while the counting itself stays the one definition the HOPE Calls slide reads: a 'g' row of a portfolio number adds its dials, a 'd' row of
@@ -2813,7 +2981,10 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
   for (const g of roll) {
     if (g.kind !== 'u') continue;
     const uid = String(g.user_id);
-    if (users[uid]) users[uid].uniqN = num(g.uniq);
+    const key = Object.prototype.hasOwnProperty.call(cur, uid) ? cur[uid].key : 'U:' + uid;
+    // One row a registration, so a line that is ONE registration reads what it read; a line that is several (a staff member's two numbers, a team's old
+    // registrations) adds them up, which counts a customer both of them rang twice: an upper figure, and the only one the grouped answer can give.
+    if (users[key]) users[key].uniqN += num(g.uniq);
   }
   /* AN OFFICER WHO MADE NO CALLS IS THE POINT OF THIS REPORT.
 
@@ -2824,15 +2995,25 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
      So every registered officer in scope is placed on the board, at zero if that is what they
      did. Switched-off accounts are left out: they are not expected to be calling, and listing
      them as zeroes would bury the officers who are. */
+  /* WHO IS NOT LISTED AT ZERO SINCE PART 215, and why it is said. An old registration is nobody's name (the note above staffNamesAsk): it is not placed
+     here, so the list is the officers who signed in by staff ID, and whoever is missing has not yet. The report SAYS what its names are (namesNote): that
+     an unnamed line is old registrations, that nobody in view has signed in yet, or that the staff ID column is not installed. A staff member HR has marked
+     Inactive is not expected to be calling either. */
+  let named = 0;
   for (const u of users0) {
-    const uid = String(u.user_id);
-    if (users[uid]) continue;
+    const uid = String(u.user_id), c = cur[uid];
     if (u.active === false) continue;
-    const team = u.team || '';
-    if (scope && !scope[K(team)] && uid !== alwaysUid) continue;
-    if (!String(u.name || '').trim()) continue;
-    users[uid] = newUser(uid, u.name, team);
+    if (scope && !scope[K(c.team)] && uid !== alwaysUid) continue;
+    if (c.old) continue;
+    if (c.s) named++;
+    if (users[c.key]) continue;
+    if (c.gone) continue;
+    if (!String(c.name || '').trim()) continue;
+    users[c.key] = newUser(c, c.name, c.team);
   }
+  const hasLine = Object.keys(users).some(k => users[k].old);
+  const officersInView = ruleOn && users0.some(u => { const c = cur[String(u.user_id)]; return (c.old || c.s) && u.active !== false && !(scope && !scope[K(c.team)] && String(u.user_id) !== alwaysUid); });
+  const namesNote = namesNoteOf({ colMissing, hasLine, nobody: officersInView && !named });
 
   const CAT_ORDER = { EXPECTED: 1, DEFAULTER: 2, UNCATEGORIZED: 3, OTHER: 4 };
   const OUT_ORDER = { CONNECTED: 1, [NO_ANSWER]: 2, MISSED: 3, REJECTED: 4, BLOCKED: 5 };
@@ -2856,6 +3037,14 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
     from: fromKey, to: toKey,
     keepFrom,
     ...(prunedNote ? { prunedNote } : {}),
+    // What the report says of its own names (Part 215): what the old-registrations line is, that nobody in view has signed in by staff ID yet, or that the
+    // staff ID column is not installed. Absent when there is nothing to say.
+    ...(namesNote ? { namesNote } : {}),
+    // Said only when officers are listed by the staff ID they signed in with (absent on a book with no registry or no staff ID column, whose answer is
+    // exactly what it was): a reader that looks a person up by name then takes an officer's name from this report, never from a registration.
+    ...(ruleOn ? { staffIdRule: true } : {}),
+    // Asked by the helper alone (never by a page): how this report names ONE registration, so that a person's own line is found by who they are and not by a spelling.
+    ...(whoUid && Object.prototype.hasOwnProperty.call(cur, String(whoUid)) ? { who: { name: cur[String(whoUid)].name, old: !!cur[String(whoUid)].old } } : {}),
     // The rule, said on the screen; and said to be MISSING where the database is behind it.
     rule: callRuleTxt(reach),
     ...(legacy ? { ruleNote: RULE_NOTE } : !reach.known ? { ruleNote: REACH_NOTE } : {}),
@@ -2876,7 +3065,9 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs) {
         uniqCustomers: u.uniqN, days: Object.keys(u.days).length,
         expected: u.expected, defaulter: u.defaulter, connected: reachedOr(u.connected), connectRatio: reachedOr(ratioOf(u.connected, u.calls)),
         // Ripoti's own figures: portfolio numbers spoken to (null where not known), their split by list, and every portfolio dial
-        pfCalls: reachedOr(u.pfCalls), pfDials: u.pfDials, pfExpected: reachedOr(u.pfExpected), pfDefaulter: reachedOr(u.pfDefaulter) };
+        pfCalls: reachedOr(u.pfCalls), pfDials: u.pfDials, pfExpected: reachedOr(u.pfExpected), pfDefaulter: reachedOr(u.pfDefaulter),
+        // a team's old-registrations line says that it is one (Part 215): it is not a person, and a reader that counts officers leaves it out
+        ...(u.old ? { old: true } : {}) };
     }),
     teams: Object.keys(teams).sort().map(k => { const t = teams[k]; return { team: t.team, branch: teamBranch.get(K(t.team)) || null, manager: teamManager.get(K(t.team)) || null, dials: t.dials, calls: t.calls, duration: t.dur, otherDuration: t.odur, portfolio: t.pf, nonPortfolio: t.npf, ratio: ratioOf(t.pf, t.calls), pfCalls: reachedOr(t.pfCalls), pfDials: t.pfDials }; }),
     byCategory: Object.keys(byCategory).sort((a, b) => (CAT_ORDER[a] || 9) - (CAT_ORDER[b] || 9)).map(k => { const c = byCategory[k]; return { category: c.category, dials: c.dials, calls: c.calls, duration: c.dur, connected: reachedOr(c.connected), connectRatio: reachedOr(ratioOf(c.connected, c.calls)) }; }),
@@ -2980,7 +3171,7 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
     the access code's own teams (widened by any teams that person leads live off the teams
     role columns), optionally narrowed to one team the caller may already see. Port of
     api_callReportPortal -- one report implementation for both front ends. */
-export async function reportCoreForPortal(db, user, { from, to, team, leader, user: user_ } = {}, nowMs = Date.now()) {
+export async function reportCoreForPortal(db, user, { from, to, team, leader, user: user_ } = {}, nowMs = Date.now(), inner) {
   const teamRows = await readTeamsAll(db);
   const { teamsOf, posOf } = buildLeaderMaps(teamRows);
   /* THE CODE'S TEAMS ARE THE SCOPE. NOT THE SHEET'S.
@@ -3020,7 +3211,9 @@ export async function reportCoreForPortal(db, user, { from, to, team, leader, us
     const allowed = !scope || scope.some(t => K(t) === K(want));
     if (allowed) scope = [want];                               // not allowed -> keep their normal scope
   }
-  const out = await reportCore(db, scope, from, to, null, nowMs);
+  /* `inner` is the server's own (the helper's own-calls view): NEVER the browser's arguments, which are the third parameter and are not read for it. It names
+     one registration whose line the answer then points at (out.who), so that a person's own figures are found by who they are, not by a spelling. */
+  const out = await reportCore(db, scope, from, to, null, nowMs, inner && inner.whoUid ? String(inner.whoUid) : null);
 
   /* SORTING BY A USER, AND GETTING THEIR TEAMS' USERS WITH THEM.
      "sort call ripoti by user and their assigned teams' users"
@@ -3060,13 +3253,20 @@ export async function reportCoreForPortal(db, user, { from, to, team, leader, us
        box is not going to match the stored capitalisation, and this is the same person either
        way. */
     const reg = await fetchAll(() => db.from('call_users')
-      .select('team, leader_teams').ilike('name', wantUser));
+      .select('team, leader_teams, is_leader').ilike('name', wantUser));
     for (const r of (reg || [])) {
+      // Where officers are listed by their staff ID (Part 215), the name an officer's registration carries is nobody's name: an officer is found by
+      // the report's own line below, and a registration answers a search by name only for a leader, whose name is still their access code's.
+      if (out.staffIdRule && !r.is_leader) continue;
       const k = K(r.team); if (k) held.add(k);
       for (const t of (r.leader_teams || [])) { const x = K(t); if (x && x !== 'ALL') held.add(x); }
     }
     const theirTeams = new Set(held);
     (out.byDay || []).filter(r => K(r.officer) === K(wantUser))
+      .forEach(r => { const k = K(r.team); if (k) theirTeams.add(k); });
+    // The report's own line for that name too: since Part 215 an officer is named as HR's registry names them, which need not be the spelling their
+    // registration still carries, so the read by name above can come back empty for somebody the report lists (at zero, with no day's row to find them by).
+    (out.users || []).filter(r => !r.old && K(r.name) === K(wantUser))
       .forEach(r => { const k = K(r.team); if (k) theirTeams.add(k); });
     const mate = r => theirTeams.has(K(r.team));
     if (theirTeams.size) {
