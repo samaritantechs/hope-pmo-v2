@@ -116,7 +116,7 @@ class FakeQuery {
      strings. A null never passes either bound. */
   lt(k, v) { this.filters.push(r => r[k] != null && cmpBound_(r[k], v) < 0); return this; }
   gt(k, v) { this.filters.push(r => r[k] != null && cmpBound_(r[k], v) > 0); return this; }
-  in(k, arr) { this.filters.push(r => arr.map(String).includes(String(r[k]))); return this; }
+  in(k, arr) { this._absent(k); this.filters.push(r => arr.map(String).includes(String(r[k]))); return this; }   // a list filter on a column the schema lacks is refused like any other
   // Case-insensitive LIKE, with % meaning "anything". What a search box compiles to.
   ilike(k, pat) { this.filters.push(r => likeMatch(r[k], pat)); return this; }
   /** PostgREST spells OR as one string: "ref.ilike.%X%,full_name.ilike.%X%". A search across

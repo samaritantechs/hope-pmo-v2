@@ -9,7 +9,11 @@
         means, lists NO ANSWER among the outcomes, and the Presentation's calls slide carries Reached % and says the minimum in its title;
      2. on a database where the file has NOT been run, the same screens draw without an error, the Reached tile is a dash that names the
         file, the red line names the file, the Reached cells and their totals are BLANK (never 0 and never the old figure), every other
-        figure is as it was, and the slide's title says Reached % is waiting.
+        figure is as it was, and the slide's title says Reached % is waiting;
+     3. WHO IS NAMED (13 Dec 2026, handbook Part 215: "I no longer expect to see fake names at "ripoti" of staff who login by ID"): on a book
+        with HR's registry, the tab draws the server's note about its names as text; the search box offers an officer who signed in by
+        staff ID under the name HR holds (found by it, though the registration carries a typed spelling) and never an old registration,
+        by its typed name or otherwise; and the officer table that opens shows HR's names and one unnamed line, never a typed name.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -52,10 +56,25 @@ const book = rpc => fakeDb({
   call_users: [{ user_id: 'u1', name: 'ASHA K', team: 'KONGOWE', role: 'OFFICER', active: true }, { user_id: 'u2', name: 'BEN M', team: 'MBAGALA', role: 'OFFICER', active: true }],
   call_logs: calls(), roles: [], audit_log: [],
 }, { rpc });
-const WORLDS = { run: book({ ...CALL_REPORT_RPC, ...CALL_BOARD_RPC }), notRun: book({ ...CALL_REPORT_OLD_RPC, ...CALL_BOARD_OLD_RPC }) };
+/* THE NAMES WORLD (section 3). Every name here is made up. Two officers signed in by staff ID (one registration still carries the spelling somebody typed
+   before the staff-ID sign-in); one registration has no staff ID and a typed name, and rang a number today; a leader's row is named by her access code. */
+const namesBook = () => fakeDb({
+  teams: [{ team: 'KONGOWE', team_code: 'KON1', manager: 'MENEJA WA KONGOWE', branch: 'KIBAHA-KONGOWE' }, { team: 'MBAGALA', team_code: 'MBA1', manager: 'NO MANAGER', branch: 'TEMEKE' }],
+  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'CALL_MIN_SECS', value: '5' }],
+  access_codes: [{ code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['calls', 'present', 'dashboard'] }],
+  staff_registry: [{ id: 'RP01/2026', name: 'ASHA KHAMIS', status: 'Active' }, { id: 'RP03/2026', name: 'CAROLINE PETRO', status: 'Active' }, { id: 'RP02/2026', name: 'BENEDICT MUSA', status: 'Active' }],
+  call_users: [
+    { user_id: 'u1', name: 'ASHA K', phone: '711000001', team: 'KONGOWE', role: 'OFFICER', active: true, is_leader: false, staff_id: 'RP01/2026' },   // signed in by staff ID; the stored spelling is older than HR's
+    { user_id: 'u2', name: 'BEN THE BEST', phone: '711000002', team: 'MBAGALA', role: 'OFFICER', active: true, is_leader: false, staff_id: null },   // an old registration: a typed name, no staff ID
+    { user_id: 'u4', name: 'CAROLINE PETRO', phone: '711000004', team: 'MBAGALA', role: 'OFFICER', active: true, is_leader: false, staff_id: 'RP03/2026' },
+    { user_id: 'u9', name: 'MENEJA WA KONGOWE', phone: '788000009', team: 'KONGOWE', role: 'MANAGER', active: true, is_leader: true, staff_id: null },
+  ],
+  call_logs: calls().map(c => c.user_id === 'u2' ? { ...c, officer: 'BEN THE BEST' } : c), roles: [], audit_log: [],
+}, { rpc: { ...CALL_REPORT_RPC, ...CALL_BOARD_RPC } });
+const WORLDS = { run: book({ ...CALL_REPORT_RPC, ...CALL_BOARD_RPC }), notRun: book({ ...CALL_REPORT_OLD_RPC, ...CALL_BOARD_OLD_RPC }), names: namesBook() };
 let db = WORLDS.run;
 const USER = { code: 'ADMIN1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['calls', 'present', 'dashboard'] };
-const REAL = new Set(['callReport', 'dashboardFull', 'officerBoards']);
+const REAL = new Set(['callReport', 'callOfficers', 'dashboardFull', 'officerBoards']);
 
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -202,6 +221,54 @@ const callsSlide = async page => {
     check('2 the slide draws a blank under Reached %, Calls and Dials (never the old figures under the new names), and her talk time as it was', i >= 0 && !!row && row[i] === '' && row[ci] === '' && row[s.head.indexOf('Dials')] === '' && /\d/.test(row[s.head.indexOf('Portfolio talk')] || ''), JSON.stringify([s.head, row]));
     check('2 her row still carries the figures of every kind (7 numbers, 9 dials) for the slides that read them', s.rows.some(r => r[0] === 'ASHA K' && r[1] === 7), JSON.stringify(s.rows.slice(0, 2)));
   }
+  await page.close();
+}
+/* ---- 3. who is named: the note, the search box, the officer table ---- */
+{
+  const TYPED = ['ASHA K', 'BEN THE BEST'];                              // what two registrations carry and no screen may say
+  const page = await open('names');
+  try {
+    await callsTab(page);
+    const want = (await portalApi(WORLDS.names, USER, 'callReport', {})).namesNote;
+    const note = await page.evaluate(() => { const n = document.getElementById('clNames'); return n ? { text: n.textContent, kids: n.children.length } : null; });
+    check('3 the server has something to say about its names on this book (an unnamed line holds calls)', /Usajili wa zamani/.test(String(want)) && /Old registrations/.test(String(want)), String(want));
+    check('3 the tab draws the server\'s words, word for word, as text', !!note && note.text === want && note.kids === 0, JSON.stringify(note));
+    const seen = await page.evaluate(() => document.getElementById('view').textContent);
+    const typedOn = t => /ASHA K(?!HAMIS)/.test(t) || t.includes('BEN THE BEST');
+    check('3 the company view says no typed name anywhere', seen.length > 500 && !typedOn(seen), 'view length ' + seen.length);
+    // the search box: what is typed, what is offered. The page repaints itself once, about three seconds after sign-in, when its tips arrive (handbook Part 133):
+    // a search in flight at that moment writes into a box that is no longer on the page. Not this change's: the check waits the repaint out, and asks once more
+    // if a box came back empty.
+    await page.waitForTimeout(3500);
+    const ask = async q => {
+      await page.fill('#ofFind', '');
+      await page.fill('#ofFind', q);
+      await page.waitForFunction(() => { const h = document.getElementById('ofHits'); return h && h.style.display === 'block' && h.children.length > 0; }, null, { timeout: 6000 }).catch(() => {});
+      return page.evaluate(() => { const h = document.getElementById('ofHits'); return { names: [...h.querySelectorAll('.ofhit b')].map(b => b.textContent), lines: [...h.querySelectorAll('.ofhit .m')].map(m => m.textContent), msg: (h.querySelector('.msg') || {}).textContent || '' }; });
+    };
+    const offer = async q => { const r = await ask(q); return (r.names.length || r.msg) ? r : ask(q); };
+    const a = await offer('asha');
+    check('3 "asha" offers her under the name HR holds, with her number and team, and not the typed spelling', JSON.stringify(a.names) === '["ASHA KHAMIS"]' && /711000001/.test(a.lines[0]) && /KONGOWE/.test(a.lines[0]), JSON.stringify(a));
+    const k = await offer('KHAMIS');
+    check('3 "KHAMIS" finds her by HR\'s name, which her registration does not hold', JSON.stringify(k.names) === '["ASHA KHAMIS"]', JSON.stringify(k));
+    const b1 = await offer('BEN');
+    check('3 "BEN" offers nobody: the old registration by its typed name, and the HR record nobody signed in with, are neither offered', b1.names.length === 0 && /no officer matches/.test(b1.msg), JSON.stringify(b1));
+    const b2 = await offer('711000002');
+    check('3 the old registration\'s number offers nobody either', b2.names.length === 0 && /no officer matches/.test(b2.msg), JSON.stringify(b2));
+    const m = await offer('MENEJA');
+    check('3 a leader is offered as before', JSON.stringify(m.names) === '["MENEJA WA KONGOWE"]', JSON.stringify(m));
+    // choose CAROLINE: the officer table opens on her team, with HR's names and the one unnamed line
+    const c = await offer('caroline');
+    check('3 "caroline" offers CAROLINE PETRO', JSON.stringify(c.names) === '["CAROLINE PETRO"]', JSON.stringify(c));
+    await page.click('#ofHits .ofhit');
+    await page.waitForFunction(() => window.S && S.args && S.args.user === 'CAROLINE PETRO' && (S.rows || []).length > 0, null, { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(400);
+    const tbl = await page.evaluate(() => ({ user: S.args.user, names: (S.rows || []).map(r => r.name), old: (S.rows || []).filter(r => r.old).map(r => [r.name, r.calls]), text: document.getElementById('view').textContent }));
+    check('3 her officer table lists her under HR\'s name', tbl.user === 'CAROLINE PETRO' && tbl.names.includes('CAROLINE PETRO'), JSON.stringify(tbl.names));
+    check('3 and ONE unnamed line for her team\'s old registrations, holding the call the typed-name registration made', tbl.old.length === 1 && /Usajili wa zamani \/ Old registrations/.test(tbl.old[0][0]) && tbl.old[0][1] === 1, JSON.stringify(tbl.old));
+    check('3 no typed name is on the screen, in the table or around it', TYPED.every(t => !tbl.names.includes(t)) && !typedOn(tbl.text), JSON.stringify(tbl.names));
+    if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'calls-names.png'), fullPage: false }); }
+  } catch (e) { check('3 the names section ran to its end', false, String((e && e.message) || e)); }
   await page.close();
 }
 

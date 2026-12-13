@@ -13737,3 +13737,131 @@ The whole suite: 3,321 tests (3,320 plus the one new), all passing against the f
 ### 5. Not done
 
 Nothing seen on the live book — whether any phone is currently showing a stuck name is not known from here, only that it is possible by the mechanism above, and that the next time such a phone re-registers (at most a week, by the existing Friday rule) it corrects itself with no further action. The leader registration path (access-code based) was not touched and was never affected — a leader's name has always come from `access_codes.name`, read fresh at registration, with no typed-name fallback to begin with.
+
+## Part 215 — Ripoti lists the officers who signed in with their staff ID, under HR's name; and why the blocks failed in the SQL editor (13 Dec)
+
+**The owner's words** (13 Dec 2026, 00:48 East Africa time): "I no longer expect to see fake names at "ripoti" of staff who login by ID". Part 214 answered them with one line (the staff-ID sign-in always writes the registry's name) and the screen the owner looks at did not change. About an hour later, under four more failures of pasted blocks: "I don't think you checked right . You can use sql if needed / Don't use device id now yet.. we are waiting for the right logins. ... Each login will add new staff and we'll know who is not yet there / Or those who login already by ID - those are the right ones to appear / For leaders, we'll shift login mode to use ID after We confirm all staff ones are the ones used at login codes. So look the least in access code (is the right one) and then find and update role in hr staff data, user in access code. But the right names are from hr staff data". And an order of 12 Dec (18:14) that the notes had not carried: "Also refresh all call reports with the new officers the problem of having multiple expired users on the repoti list gets killed since we starting with only active devices now".
+
+Three things are in this Part: the rule Ripoti now lists people by (sections 1 to 4), the file that marks the sign-ins made before the staff ID column existed (section 5), and what was really wrong with the blocks (section 6). The leaders' part of the second message is NOT built here: it is the next change (section 11).
+
+### 1. Why Part 214 was not enough: read in the code, then seen in a test
+
+Part 214 put right every registration made FROM THEN ON. The calls report (`reportCore`, `api/_lib/call-core.js`: the phone's Ripoti, the portal's Call Reports tab and the helper's two calls views are all this one function) named an officer by `call_users.name`, whatever that row had been given on the day it was made, and it lists **every row ever registered** (the zero-fill: "an officer who made no calls is the point of this report"). So a handset that has not signed in again, a row left behind when its officer came back under another number, and an account nobody will ever open again all went on showing a typed name. The page was not at fault (it prints what the report says) and neither was the sign-in after Part 214.
+
+### 2. The rule: the staff ID a sign-in proved, and nothing else
+
+The report reads HR's registry (`staff_registry`: the staff ID, the name, the status) beside the three reads it already makes, and lists an officer by the staff ID their registration carries (`call_users.staff_id`, written by the sign-in of Part 210).
+
+| The registration | What Ripoti shows |
+|---|---|
+| carries a staff ID that HR's registry holds | that person, under the registry's **current** name; **one line a staff ID** however many registrations carry it (figures added); the line's team and number are those of the registration that synced last, then the one registered last |
+| carries no staff ID, or one the registry does not hold (an **old registration**) | **never named**, and not listed at zero; the calls it made in the window are kept on ONE line for its team, `Usajili wa zamani / Old registrations` (`OLD_REG_LABEL`), marked `old: true` |
+| belongs to a staff member HR has marked Inactive | their calls stay under their name; not listed at zero |
+| a leader's (signed in with an access code) or a lost phone's | as it was: the access code's name, the marked name |
+
+**Nothing is read off a phone number or a device id.** The first form built in this chat did both (a registration with no staff ID was named by the phone number HR holds for exactly one person, and a person's line followed the handset that was signed in); the owner's second message is the correction, and that form was taken out before anything was merged. A registration whose number is the number HR holds for somebody, under that person's own name, is still nobody until that person signs in with their staff ID (a test holds exactly that case, and another reads the report's code and fails on a device id or a phone comparison in it).
+
+**The list fills as people sign in.** Since Part 211 every handset is signed out every Friday, and since Part 210 an officer comes back in only with the team code, their staff ID and the phone HR holds: each sign-in adds that person, with the calls their registration had already made in the window (tested through the real sign-in door).
+
+**The totals do not move.** The same book with no registry adds up to the same totals, categories and outcomes (tested on both roads, the database function and the rows).
+
+**The report says what it is doing** (CLAUDE.md section 2). `namesNote`, in Swahili and English, drawn as text by both pages (`#repNames` on the phone, `#clNames` on the portal), says one of: what the "Usajili wa zamani" line is; that no officer of the viewer's teams has signed in by staff ID yet; that the database has no staff ID column yet and which file adds it. It never counts handsets. The answer also says `staffIdRule: true` when the rule is on.
+
+**Three states of a book, each tested:**
+
+| The book | The report |
+|---|---|
+| HR's registry is empty, or its table is not there | exactly what it was (deep-equal): nobody can be listed by a staff ID that nothing holds |
+| the registry is there and `call_users` has no `staff_id` column yet | exactly what it was, and the note names `db/RUN-ME-102-mark-staff-id-sign-ins.sql` (`STAFF_ID_COLUMN_FILE`); never an emptied screen for want of a migration |
+| the registry cannot be read (a failure, or late, with no earlier reading to stand in) | the rule is kept from what the registrations themselves carry: a registration with a staff ID is listed under the name its sign-in wrote; every other is an old registration. **A typed name never comes back** |
+
+The registry is read once a minute for the whole process (shared while in flight; 2.5 seconds at most for a first reading; a failure is not asked again for half a minute, and the last good reading stands in for ten minutes).
+
+### 3. The search box of the Call Reports screen, and "sort by a user"
+
+Found by asking where else the screen the owner named reads `call_users.name`: the search box on the portal's Call Reports tab (`callOfficers`, `api/_lib/portal-core.js`) offered registrations by their stored names, so a typed name could still be found and chosen there. It now follows the report's own rule (`namesRuleOf`, `namesOfRow`, `rowAfter_`: ONE definition, exported by `call-core.js` and used by both):
+
+- an officer is offered under the name HR holds, once however many registrations carry their staff ID, and is **found by that name**: the staff whose HR name holds what was typed are looked up by staff ID (their registration need not carry HR's spelling of today);
+- an old registration is offered by neither its typed name nor its number; a spelling a registration carries is not a way to find a person (only the name that is shown, or the number, is);
+- a leader, a lost phone and every row of a book where the rule is not on are offered as before;
+- both reads are scoped to the viewer's teams at the database; at most 25 lines are offered and the answer says `capped` when either read was cut short; at most 60 staff IDs are asked for by name.
+
+"Sort by a user" (`reportCoreForPortal`) finds an officer by the report's own line under the rule; a registration's stored name answers a search by name only for a leader.
+
+### 4. What the owner will see
+
+After the deploy (each handset reloads the call page once, `CALL_BUILD 2026-12-13-a`; the portal once, `BUILD 2026-12-13-a`):
+
+- **until the staff ID column is in the database** (`db/RUN-ME-102`, section 5): Ripoti is what it was, with an amber line that names the file;
+- **from then on**: Ripoti and the portal's Call Reports tab list only the officers who have signed in with their staff ID, each under the name HR holds, one line a person; everybody else's calls of the period are on their team's "Usajili wa zamani / Old registrations" line, with an amber line that says what it is; the list grows with each sign-in;
+- an officer who cannot sign in because the phone number HR holds for them is wrong or missing is not on the list: correcting the number in HR staff data is what brings them in;
+- the search box on Call Reports offers HR's names only.
+
+### 5. `db/RUN-ME-102-mark-staff-id-sign-ins.sql`
+
+A sign-in by staff ID made BEFORE the column existed could not write the staff ID down (the write sheds a column the database lacks: Part 210), so those officers would have had to sign in again to appear. The file adds the column when it is missing (it waits two seconds at most for the table and changes nothing if it cannot have it) and writes the staff ID on exactly the registrations such a sign-in leaves behind:
+
+- **marked:** an officer's registration with no staff ID whose name is exactly the name HR holds (capitals and outer blanks aside) AND whose number is a number HR holds for that same staff member (`phone` or `phone2`, read as the sign-in reads a number: a test writes the file's expression again in JavaScript and compares it with `pnorm` on 4,000 inputs);
+- **never marked:** a leader, a lost phone, a registration that already carries a staff ID, a name or a number that differs, and a registration that fits two HR records at once (counted and left; when exactly one of the two is Active, that one is taken: an Inactive record cannot sign in);
+- it answers one row of four numbers and no name: `marked_now | already_marked_before | fits_two_hr_records_left | officers_still_without`; a second run marks nothing and says so.
+
+This is not a way round the owner's rule: it marks only what a staff-ID sign-in itself wrote (the HR name, on a number HR holds for that person). A registration somebody typed a name into is not marked unless the typed name happens to be HR's own, exactly, on HR's own number for that person.
+
+Checked by `tools/db-checks/staff-id-marks.mjs` on a PostgreSQL made from the whole of `db/schema.sql` (37 checks: the answer equal to one worked out by hand and to a model written with the real `pnorm`, on a book with the column and on one without; every other column of every row unchanged; a second run; the file sent as ONE message, as the editor sends it; another session holding the table: it gives way after two seconds with nothing changed; **21 deliberate breaks of the file and 2 of the book, all caught**).
+
+### 6. The blocks that failed in the SQL editor: what the fault is
+
+Since 9 Dec a long statement for the owner had gone as "engine parts" (Part 208). On 12 and 13 Dec the four parts failed in the owner's editor three times, each with `syntax error at or near ")"` at a line ONE PAST the part's own last line (148 or 149, 127 or 128, 117, 99), also when they were pasted as chat text. The same parts ran clean on a PostgreSQL made from the real schema. The same error had been met on 11 Dec and worked round with short single statements; its cause was not found then.
+
+**The cause, reproduced in the real editor component.** Supabase's SQL editor is Monaco. A paste that reaches it as TYPING is changed by the editor itself: an editor that is typed into closes a bracket for you, and when the next thing typed is a line break the closing bracket is pushed down, is no longer the next character, and is left behind. Typed in one burst (the mode that fits every result the owner reported), **a bracket that is still open at the end of LINE 1 leaves one `)` too many under the last line**; brackets opened on later lines do not, because the editor has not caught up with them. Every engine part begins `create table if not exists public.sql_parts (`. Typed line by line or by character (harsher than anything the owner has reported), a bracket left open at the end of ANY line does it. A quote, and a bracket inside a quote, never. A true paste is never changed. What makes the owner's paste arrive as typing was asked (a phone or a computer; pasted or opened from a file) and is not known.
+
+**Kept:** `tools/paste-checks/typed-paste.mjs` loads the real editor (monaco-editor 0.52.2, language `pgsql`) in a real browser, hands each file to it four ways (pasted; typed in one burst; line by line; by character), compares what the editor then holds with the file, and proves the fault on a known sample before it judges anything (exit 2 when it cannot). `tools/paste-checks/lint.mjs` is the part `npm test` can hold without a browser, **the shape a block must have** (`typedPasteProblems`): every line flush-left; every bracket and every quote closes on the line it opens on; a comment holds no bracket and no quote; no dollar quoting, no tab, plain ASCII, under 10,000 characters; a last line that says END. `db/RUN-ME-102` has that shape (a test holds it) and came out the same in all four ways, as chat text and as a file.
+
+**What it means for the staff scripts.** `tools/staff-changes/build-blocks.mjs` (Part 208) still makes parts whose first line leaves a bracket open. Until it is rebuilt to the shape above, a staff change goes to the owner as short single statements of that shape, each through the harness first. The Njombe officer of 12 Dec was handed over that way (one statement; its answer is not back).
+
+### 7. The helper (the standing order of 1 Dec)
+
+- The card `calls-report-reading` said "each active officer registered in your teams is listed": it says who is listed now (378 characters).
+- A new card, `calls-report-names` (the 108th card; leaders on the phone and holders of the Call Reports screen; 339 characters): only officers who signed in with their staff ID are listed, under HR's name; an old registration is not named; where its calls are and what ends it. Its questions are in the fixture (mine: in-sample); one floor of the retrieval test moved with its reason beside it.
+- The helper's own-calls view finds a person's line **by who they are** (the report is asked about that one registration through an argument only the server can pass: a browser's arguments are never read for it). A handset on an old registration is given **no figure** (its calls are on an unnamed line with other people's) and is told to sign in with its staff ID (`OLD_REG_MINE`). The team view never counts the unnamed line as an officer.
+
+### 8. The cost (CLAUDE.md section 1)
+
+- `/api/upload`: nothing.
+- `/api/call`: nothing on a list, the sync, the boot or the bell. The report (a leader's tap on Ripoti) makes **one more small read** (three columns of the registry, about five hundred rows live), in the wave it already makes, kept a minute for the whole process. The pinned list of what a report asks (`REPORT_ASKS`, `test/call.test.mjs`) gained it, with the reason.
+- The portal's Calls report sits AT its ceiling in `test/speed.test.mjs` (6 trips; it was 5): not raised.
+- The search box: the registry is the report's own reading (no read of its own); ONE more small read of `call_users`, by staff ID and capped at 25, only when an HR name holds what was typed; on a book with no staff ID column that read is refused once and not asked again for five minutes.
+- The sign-in itself is unchanged by this Part.
+- `db/RUN-ME-102`: one statement over two small tables; a two-second lock limit.
+
+### 9. Checked
+
+- `test/ripoti-names.test.mjs` (new, 23 tests) through the real report on both roads, the real sign-in door, the phone's door, the portal's door for the search, the helper's views, the two pages and the cards; `test/staff-id-marks.test.mjs` (new, 5 tests: the shape rule, the file's shape and statements, the number expression against `pnorm`, pins on the kept check and the harness); `test/call.test.mjs` (its rollup-against-rows officers given staff IDs; the pinned ask list); `test/schema.test.mjs` (its reader took a column whose name carries a digit, `phone2`, for no column: corrected).
+- `test/fake-db.mjs`: a list filter (`.in`) on a column the schema lacks is refused now, as an equality filter already was and as the real database does; the whole suite passes with it.
+- Real browsers: `tools/browser-checks/call-ripoti.mjs` (30 points; it had been stale since Part 210 and stopped at its first registration: brought up to the staff-ID sign-in, with a new section for the names) and `tools/browser-checks/portal-reached.mjs` (41 points, 12 new: the note as text, the search box offering HR's names and never a typed one or an old registration's number, the officer table with one unnamed line); the pictures looked at.
+- **103 deliberate breaks on a copy of the repository** (the report, the search, the helper's views, the two pages, the cards, the SQL file, the shape rule, the harness, the test database): **102 caught at the first run; the one missed ("more than twenty-five are offered") was a gap in my test, closed with a book where the two reads bring fifty different people, and caught.** An earlier run of 83 on the code before the search was added had missed one too (a search by name on a book where the rule is off), closed the same way.
+- The kept database check of RUN-ME-102 (section 5) and the editor harness (section 6).
+- The whole suite: the count is in the pull request.
+
+### 10. Mistakes of mine
+
+1. **Part 214 itself.** I fixed the place a name is WRITTEN and reported it done without asking where the name on the owner's screen is READ from.
+2. **The first form of this Part added a second key the owner had not given.** "Staff who login by ID" names the key. I added the phone number HR holds as a fallback, and let a line follow the signed-in handset, so that more names would be right at once; the owner had to say "Don't use device id now yet" and "those who login already by ID - those are the right ones to appear". When an order names the key, nothing else is added as a fallback without asking.
+3. **"I don't think you checked right" was true.** The parts were checked where they could not fail (a database) and sent again, twice, while the fault was in how text reaches the editor. I had even named the channel as the suspect and then re-sent the same text through it.
+4. **The harness's first verdicts were made before the editor had loaded its language**, when nothing is closed for anybody: it called a failing shape safe. It now proves the fault on a known sample first, and asks until it shows.
+5. The two matching queries I gave on 12 Dec for the leaders printed each access code, and their answers were pasted into the chat. A query for the owner names a code by its name, role and teams; a sign-in code is a password and is not printed, by the screen or by SQL.
+6. The same question asked late: the search box was found only after the report was done, by asking what else on that screen reads the stored name. It is asked first from now on.
+7. In my tests: an assertion that could not fail (`every(async ...)`, found by reading it before the run); a search test that never brought more than 25 people (the missed break); a database check that compared two books stamped by two clocks; a browser section that used the search box during the page's own repaint three seconds after sign-in (Part 133) and read an empty box.
+
+### 11. Not done, said plainly
+
+- **Nothing seen on the live book or a live phone.** The answers of `db/RUN-ME-102`, of the two-line column block sent before it and of the Njombe officer's statement are not back; until the column is there the report is what it was and says so.
+- **The leaders' part of the owner's message is not built:** the access codes are right about who holds which role and teams, HR's registry is right about names; HR's role is to follow the code and the code's name is to follow HR. It is the next change. A leader is still named by the access code, on the report and in the search.
+- **What makes the owner's paste arrive as typing is not known**, and `tools/staff-changes/build-blocks.mjs` is not rebuilt.
+- **The dashboard's call boards and the Presentation's HOPE Calls slide are not changed.** They name an officer by the name each call was synced under (`call_logs.officer`), so a typed name can stand there until those calls age out (two weeks at most; from the week of Monday 14 Dec the board holds calls synced after people signed in by staff ID). Changing it is a database function (`call_board_rollup`): offered, not built.
+- **The stored names are not rewritten.** The Field officer accounts list, Officer locations and a handset's own header show what the registration carries until that handset signs in again.
+- **An officer who has not signed in by staff ID is not listed at zero.** A supervisor sees the unnamed line and the note, not who is missing. A read-only list of who has not signed in yet is offered, not built.
+- Found, older than this change, not changed: when a person is chosen on the Call Reports tab, the tiles, the By team table and the officer table are that person's teams', while By category and By outcome stay the whole scope's.
+- A staff member HR marked Inactive is still offered by the search box (their calls of the window are on the report).
+- No ready answer was written for the helper (the screen's own line says it); the card's keys were tried on my own questions only.
+- Not read by a second reader.

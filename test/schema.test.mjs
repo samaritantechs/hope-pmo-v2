@@ -42,7 +42,9 @@ function schemaColumns() {
         /* Column name, then its type -- and the type may be one this schema DEFINED, such as
            the loan_stage enum, so it cannot be a fixed list of built-ins. Anything that starts
            with a table constraint instead of a column is skipped. */
-        const c = part.trim().match(/^([a-z_]+)\s+([a-z_]+)/i);
+        /* A column's name may carry a DIGIT (staff_registry.phone2, guarantor1_phone, last_lat ...). Read as letters only, "phone2 text" was no column at all,
+           so the first select that named one was reported as asking for a column that does not exist (12 Dec 2026: the calls report's read of HR's registry). */
+        const c = part.trim().match(/^([a-z_][a-z0-9_]*)\s+([a-z_]+)/i);
         if (!c) continue;
         if (/^(primary|foreign|unique|check|constraint|exclude|like)$/i.test(c[1])) continue;
         set.add(c[1]);

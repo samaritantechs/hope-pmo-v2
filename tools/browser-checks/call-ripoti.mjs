@@ -19,7 +19,11 @@
      7. where the server does not know the spoken-to figures (the database behind the rule) the tiles and the cells are a DASH, never a
         nought, the dials are still shown, and the red line names the file;
      8. at 360 pixels no tile's label or figure is cut off, and the table does not push the page sideways;
-     9. no page error.
+     9. no page error;
+    10. the list is the people who signed in with their staff ID, under the name HR holds today (handbook Part 215): a spelling HR corrected after the
+        sign-in is the one shown; somebody who signed in and made no call is on it at nought; a registration with no staff ID is not named (its calls are on
+        one "Usajili wa zamani / Old registrations" line); nothing anybody typed is anywhere on the screen; and the server's note is drawn word for word, as
+        text, inside a 360-pixel screen.
 
    Lives OUTSIDE test/ on purpose (it needs a browser). To run it:
 
@@ -60,8 +64,11 @@ const db = fakeDb({
     { ref: '555', team: 'KONGOWE', full_name: 'MDAIWA WA KWANZA', contact: '0714000001', guarantor_name: 'MDHAMINI WA 555', guarantor_contact: '0715000001',
       arrears: 900, rejesho: 100, status: 'Defaulter', fu_status: '', ds: '3-6', days_elapsed: 12, updated_at: TODAY + 'T05:00:00Z' }],
   loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+  // HR's registry: since Part 210 an officer signs in with the team's code, their staff ID and the number HR holds (this check stopped at its first sign-in
+  // from the day that shipped until it was brought up to it, 13 Dec 2026)
+  staff_registry: [{ id: 'RP01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active' }, { id: 'RP02/2026', name: 'NEEMA PAUL', phone: '0712888888', status: 'Active' }],
 }, { rpc: CALL_REPORT_RPC });
-await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+await callApi(db, 'api_callRegister', ['dF', 'A NAME SOMEBODY TYPED', '', '', '0712999999', 'KON123', 'RP01/2026'], NOW);
 await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222'], NOW);
 await callApi(db, 'api_callSync', ['dF', [
   { ts: T1, dur: 0, dir: 'out', num: '0712000001' }, { ts: T1 + 1000, dur: 3, dir: 'out', num: '0712000001' }, { ts: T1 + 2000, dur: 30, dir: 'out', num: '0712000001' },
@@ -73,6 +80,7 @@ await callApi(db, 'api_callSync', ['dF', [
   { ts: T1 - 86400000, dur: 12, dir: 'out', num: '0712000001' },
 ]], NOW);
 const warn = console.warn; console.warn = () => {};
+let CLOCK = NOW;                                                    // the server's clock: moved on by a minute for section 10 (the registry is read once a minute)
 
 const srv = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/call')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); return; }
@@ -81,7 +89,7 @@ const srv = http.createServer((req, res) => {
     req.on('end', async () => {
       const { fn, args } = JSON.parse(b || '{}');
       let out;
-      try { out = await callApi(db, fn, ['dL'].concat((args || []).slice(1)), NOW); }
+      try { out = await callApi(db, fn, ['dL'].concat((args || []).slice(1)), CLOCK); }
       catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
       res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(out == null ? { ok: true } : out));
     });
@@ -97,6 +105,14 @@ const ok = [], fail = [], errs = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
 const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js/i;
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name), fullPage: true }); } };
+
+/** A handset that has signed in THIS week: since Part 211 the page signs a handset out when its stored week is not the current one (a fresh browser has
+    none), which is the page working and not the thing this check is about. The same key the page computes (lastFridayKey_), stored before its scripts run. */
+const signedInThisWeek = ctx => ctx.addInitScript(() => {
+  var iso = new Date(Date.now() + 3 * 3600 * 1000).getUTCDay() || 7, d = new Date(Date.now() + 3 * 3600 * 1000);
+  d.setUTCDate(d.getUTCDate() - (iso >= 5 ? iso - 5 : iso + 2));
+  try { localStorage.setItem('hcWeek', d.toISOString().slice(0, 10)); } catch (e) { /* no storage: the page will say so itself */ }
+});
 
 /** What the Ripoti screen shows: every tile by its label, the hints above them, the officers' table. */
 const read = page => page.evaluate(() => {
@@ -114,6 +130,7 @@ const read = page => page.evaluate(() => {
 try {
 for (const width of [390, 360]) {
   const ctx = await browser.newContext({ viewport: { width, height: 820 } });
+  await signedInThisWeek(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(width + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(width + ' console: ' + m.text()); });
@@ -175,6 +192,48 @@ for (const width of [390, 360]) {
   check('8 ' + P + 'no tile\'s label or figure is cut off', r.cut.length === 0, JSON.stringify(r.cut));
   check('8 ' + P + 'the page is not pushed sideways', !r.sideways, '');
   check('8 ' + P + 'eight tiles and the seven columns of the table', Object.keys(r.kpis).length === 8 && r.heads.length === 8 && r.heads.slice(0, 7).map(h => h.replace(/ [\u25B2\u25BC]$/, '')).join('|') === 'Afisa|Simu|Muda|COL|REC|Nje ya pf|% pf', JSON.stringify([Object.keys(r.kpis), r.heads]));
+  await ctx.close();
+}
+/* 10. WHO IS ON THE LIST (handbook Part 215): the people who signed in with their staff ID, under HR's name; nobody else by name.
+   The book is changed under the page: HR corrects JUMA's spelling after he signed in (his registration keeps the old one); NEEMA signs in by staff ID and
+   makes no call; and a registration from before the staff-ID sign-in, under a typed name, rings a customer. */
+{
+  db._dump('staff_registry').find(r => r.id === 'RP01/2026').name = 'JUMA ISSA MOHAMED';
+  CLOCK = NOW + 61 * 1000;                                           // the report keeps its reading of the registry for a minute: HR's correction shows after it
+  await callApi(db, 'api_callRegister', ['dN', '', '', '', '0712888888', 'KON123', 'RP02/2026'], NOW);
+  db._dump('call_users').push({ user_id: 'Uold1', name: 'JINA LA KUANDIKA', team: 'KONGOWE', phone: '799000001', role: 'OFFICER', is_leader: false, active: true, device_id: 'dOld', staff_id: null, registered_at: new Date(NOW - 90 * 86400000).toISOString() });
+  await callApi(db, 'api_callSync', ['dOld', [{ ts: T1 + 20000, dur: 40, dir: 'out', num: '0714000001' }]], NOW);
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 820 } });
+  await signedInThisWeek(ctx);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push('names: ' + String(e)));
+  page.on('dialog', d => d.accept());
+  page.setDefaultTimeout(9000);
+  await page.goto(base + '/');
+  await page.waitForFunction(() => !!document.getElementById('listQ') && typeof S === 'object' && !!S.user, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(700);
+  await page.click('#tabReports');
+  await page.waitForFunction(() => !!document.querySelector('.otable'), null, { timeout: 9000 }).catch(() => {});
+  await page.evaluate(([f, t]) => { S.repFrom = f; S.repTo = t; S.repData = null; renderReports(); }, [YESTERDAY, TODAY]);
+  await page.waitForFunction(() => !!document.getElementById('repNames'), null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const n = await page.evaluate(() => {
+    const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
+    const note = document.getElementById('repNames');
+    const rows = [...document.querySelectorAll('.otable tbody tr')].map(tr => [...tr.children].map(td => txt(td)));
+    const box = note ? note.getBoundingClientRect() : null;
+    return { names: rows.map(r => r[0]), rows, note: txt(note), kids: note ? note.children.length : -1, inside: !!box && box.left >= 0 && box.right <= window.innerWidth + 1 && box.height > 0,
+      whole: document.body.textContent, sideways: document.documentElement.scrollWidth > window.innerWidth + 1, served: (window.S && S.repData && S.repData.namesNote) || '' };
+  });
+  await shot(page, 'ripoti-names-360.png');
+  const starts = w => n.names.some(x => x.indexOf(w) === 0);
+  check('10 an officer who signed in by staff ID is listed under the name HR holds TODAY, not the one his registration carries', starts('JUMA ISSA MOHAMED') && !n.names.some(x => /^JUMA ISSA(?! MOHAMED)/.test(x)), JSON.stringify(n.names));
+  check('10 somebody who signed in by staff ID and made no call is on the list at nought', ((n.rows.find(r => r[0].indexOf('NEEMA PAUL') === 0) || [])[1] || '').indexOf('0') === 0, JSON.stringify(n.rows.find(r => r[0].indexOf('NEEMA PAUL') === 0)));
+  check('10 nothing anybody typed is anywhere on the screen', !/A NAME SOMEBODY TYPED|JINA LA KUANDIKA/.test(n.whole), '');
+  check('10 the calls of the registration with no staff ID are on ONE unnamed line', n.names.filter(x => x.indexOf('Usajili wa zamani / Old registrations') === 0).length === 1, JSON.stringify(n.names));
+  check('10 the leader is on the list under her access code\'s name, as before', starts('ASHA JUMA'), JSON.stringify(n.names));
+  check('10 the server\'s note is on the screen, word for word, as text', n.note === n.served && /The "Old registrations" line is calls made under registrations with no staff ID/.test(n.note) && n.kids === 0, JSON.stringify([n.note, n.kids]));
+  check('10 at 360 px the note is inside the screen and the page is not pushed sideways', n.inside && !n.sideways, JSON.stringify([n.inside, n.sideways]));
   await ctx.close();
 }
 check('9 no page error', errs.length === 0, errs.join(' | '));

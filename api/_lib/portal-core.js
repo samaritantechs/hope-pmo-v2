@@ -59,7 +59,8 @@ import { collectedOf, uncollectedOf, num, recoveryBasis, recoveryDenominator, wh
 import { isSettled } from './settled.js';
 import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
 import { reportCoreForPortal, pnorm, h36, fuStatusConfig, fuStatusShape, parseFuStatuses,
-  FU_STATUS_KEY, isCreditRole, buildLeaderMaps, positionOf, boardRowsFromLogs, dsParts, callMinSecsOf, REACH_NOTE, promiseSkipsToday } from './call-core.js';
+  FU_STATUS_KEY, isCreditRole, buildLeaderMaps, positionOf, boardRowsFromLogs, dsParts, callMinSecsOf, REACH_NOTE, promiseSkipsToday,
+  staffNamesFor, namesRuleOf, namesOfRow, rowAfter_ } from './call-core.js';
 import { ROLE_COLS, assignFor, assignStrategy } from './assign.js';
 import { expdfMine, expdfReport, expdfLeader, expdfPeriod, dayStage } from './expdf.js';
 /* THE DEMAND-NOTICE MARK (handbook Part 173): one cached set of the REFs that have a notice, shared with the phone -- see notice-marks.js and NOTICE_MARKED below. */
@@ -700,21 +701,68 @@ const FU_REPAIR_MAX = 2000;
    always the same however it was written. */
 const OFFICER_FIND_LIMIT = 25;
 
-async function callOfficers(db, user, args) {
+/* AND IT OFFERS THE NAMES THE REPORT SHOWS, NO OTHERS (handbook Part 215).
+
+     "I no longer expect to see fake names at "ripoti" of staff who login by ID"                         -- the owner, 13 Dec 2026
+     "Or those who login already by ID - those are the right ones to appear"                             -- the owner, 13 Dec 2026
+
+   The search read call_users.name, whatever a registration had been given on the day it was made, so the box on the Call Reports screen went on offering
+   the typed names the report itself had stopped showing. Where officers are listed by the staff ID they signed in with (namesRuleOf: ONE definition, the
+   report's own), an officer is offered under the name HR holds for that staff ID, once however many registrations carry it, and is FOUND by that name: the
+   staff whose HR name holds what was typed are looked up by their staff ID, since a registration need not carry HR's spelling of today. A registration with
+   no staff ID is nobody's name and is not offered, by its typed name or by its number. A leader is offered as before (her name is her access code's). On a
+   book where the rule is not on (no registry, or no staff ID column) the search is exactly what it was.
+
+   THE COST: the registry is the report's own reading (kept a minute for the whole process; no read of its own here), and ONE more small read of
+   call_users, by staff ID and capped like the first, made beside it and only when some HR name holds what was typed. A portal search box, a quarter of
+   a second after somebody stops typing: nothing on /api/upload or /api/call. On a book whose call_users has no staff ID column yet that second read
+   is refused by the database: it is then not asked again for five minutes (one refused read, not one for every search), and the search is what it was. */
+const OFFICER_FIND_HR_IDS = 60;        // at most this many staff IDs are asked for by name: the answer is capped at OFFICER_FIND_LIMIT anyway
+const OFFICER_FIND_NO_COL_MS = 5 * 60 * 1000;
+const officerFindNoCol_ = new WeakMap();   // db -> until when the staff ID column is taken as not there
+
+async function callOfficers(db, user, args, nowMs) {
   const q = String((args && args.q) == null ? '' : args.q).trim();
   if (q.length < 2) return { q, rows: [], tooShort: true };
   const like = '%' + q.replace(/[%_\\]/g, m => '\\' + m) + '%';
   const digits = q.replace(/\D/g, '');
   const clauses = ['name.ilike.' + like];
   if (digits.length >= 3) clauses.push('phone.ilike.%' + digits.slice(-9) + '%');
-  const rows = await fetchAll(() => onTeams(
-    db.from('call_users').select('name, phone, team, role, active').or(clauses.join(',')),
-    user.teams).limit(OFFICER_FIND_LIMIT));
-  const out = scoped(user, rows)
-    .filter(r => r.active !== false)
-    .map(r => ({ name: r.name || '', phone: r.phone || '', team: r.team || '', role: r.role || '' }))
+  const staff = await staffNamesFor(db, nowMs || Date.now());        // never rejects: a registry that cannot be read is said as that (ok: false)
+  const hrIds = (staff && staff.ok && staff.n)
+    ? [...staff.byId.values()].filter(s => K(s.name).includes(K(q))).slice(0, OFFICER_FIND_HR_IDS).map(s => s.id) : [];
+  const now = nowMs || Date.now();
+  const colKnownMissing = (officerFindNoCol_.get(db) || 0) > now;
+  const [byText, byStaff] = await Promise.all([
+    fetchAll(() => onTeams(db.from('call_users').select('*').or(clauses.join(',')), user.teams).limit(OFFICER_FIND_LIMIT)),
+    (hrIds.length && !colKnownMissing)
+      ? fetchAll(() => onTeams(db.from('call_users').select('*').in('staff_id', hrIds), user.teams).limit(OFFICER_FIND_LIMIT))
+        // a book with no staff ID column refuses this read: nobody signed in by staff ID there, so there is nobody to find by it. Any other failure is a failure.
+        .catch(e => { if (!advColMissing_(e, ['staff_id'])) throw e; officerFindNoCol_.set(db, now + OFFICER_FIND_NO_COL_MS); return []; })
+      : [],
+  ]);
+  const seenRow = new Set(), rows = [];
+  for (const r of (byText || []).concat(byStaff || [])) { const k = String(r.user_id); if (!seenRow.has(k)) { seenRow.add(k); rows.push(r); } }
+  const rule = namesRuleOf(rows, staff);
+  const tail = digits.length >= 3 ? digits.slice(-9) : '';
+  const hits = new Map();                                           // one line a person: a staff member by staff ID, anybody else by their own row
+  for (const r of scoped(user, rows)) {
+    if (r.active === false) continue;
+    const { s, old } = namesOfRow(rule, r);
+    if (old) continue;                                              // an old registration is nobody's name: not offered
+    const name = s ? s.name : (r.name || '');
+    // found by the name that is SHOWN, or by the number: a registration whose stored spelling held what was typed and whose HR name does not is not a hit
+    if (rule.on && !(K(name).includes(K(q)) || (tail && String(r.phone || '').includes(tail)))) continue;
+    const key = s ? 'S:' + s.id : 'U:' + String(r.user_id);
+    const had = hits.get(key);
+    // of a staff member's two registrations the one that synced last speaks (its team, its number): the report's own choice (rowAfter_)
+    if (!had || rowAfter_(r, had.row)) hits.set(key, { name, row: r });
+  }
+  const out = [...hits.values()].map(h => ({ name: h.name, phone: h.row.phone || '', team: h.row.team || '', role: h.row.role || '' }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  return { q, rows: out, capped: out.length >= OFFICER_FIND_LIMIT };
+  // CAPPED says "there may be more: type more". Either read cut at its limit is that, also when the rows it brought were then not offered.
+  const cut = (byText || []).length >= OFFICER_FIND_LIMIT || (byStaff || []).length >= OFFICER_FIND_LIMIT;
+  return { q, rows: out.slice(0, OFFICER_FIND_LIMIT), capped: out.length >= OFFICER_FIND_LIMIT || cut };
 }
 
 async function rebuildFollowup(db, user, args, nowMs) {

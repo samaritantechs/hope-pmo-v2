@@ -620,6 +620,11 @@ const BUDGETS = [
   ['Daily checklist (leader)', 'checklist',    {}, LEADER, 3,   50, 3,   50],
   ['Daily checklist (GM)',    'checklist',     {}, ADMIN,  4,   50, 4,   50],
   ['Daily checklist plan',    'checklistPlan', {}, ADMIN,  4,   50, 4,   50],
+  /* THE CALLS REPORT SITS AT ITS CEILING SINCE 13 DEC 2026 (handbook Part 215): measured 6 trips / 40 rows on this book, 5 / 40 before. The sixth is HR's registry
+     (three columns: the staff ID, the name, the status), read beside the report's other reads so that an officer is listed by the staff ID they signed in with,
+     under the name HR holds, and never as somebody typed it ("I no longer expect to see fake names at ripoti of staff who login by ID", the owner). It is kept
+     a minute for each process, so only the first report of a minute pays it. The ceiling was NOT raised: the next read added to this report needs the database
+     to do more instead. */
   ['Calls report',            'callReport',          {}, ADMIN,  6,   200,  6,  200],
   ['Teams & Staff',           'teams',               {}, ADMIN,  5,   200,  5,  200],
   ['Access codes (Settings)', 'accessCodes',         {}, ADMIN,  5,   100,  5,  100],

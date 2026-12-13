@@ -1052,6 +1052,10 @@ VIEWS.calls = function(){
       + (d.rule ? '<div class="note">' + esc(d.rule) + '</div>' : '')
       + (d.ruleNote ? '<div class="note bad">' + esc(d.ruleNote) + '</div>' : '')
       + (d.prunedNote ? '<div class="note bad">' + esc(d.prunedNote) + '</div>' : '')
+      /* WHO IS ON THIS LIST (handbook Part 215): an officer is listed only once they have signed in with their staff ID, under the name HR holds for it; a
+         registration with no staff ID is never named and its calls sit on one "Old registrations" line a team. The server says so when there is something
+         to say (what that line is; that nobody of these teams has signed in by staff ID yet; which file the database still needs). Its words, drawn as text. */
+      + (d.namesNote ? '<div class="note" id="clNames">' + esc(d.namesNote) + '</div>' : '')
       /* SORT BY A LEADER, NOT ONLY BY A TEAM. A leader holds several teams, and "how is this
          person's book doing" meant picking their teams out of a forty-line list one at a time
          and adding the answers up by hand. Naming them scopes the whole report to exactly the
