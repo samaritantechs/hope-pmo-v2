@@ -2724,7 +2724,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // to map. It must still parse; test/claudian-ui.test.mjs reads what it does.
   // The extra followup checklist (extra.js, handbook Part 177) is the same kind of module: fetched by modLoad_('extra') when a defaulter card opens, no VIEWS, no tab.
   // The checklist on the PHONE's sheet (callextra.js, handbook Part 180) is a helper module of the call page, fetched by hxScript_ in public/call.html on an officer's tap: no VIEWS, no tab. test/call-extra-page.test.mjs reads it.
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra'];
+  // The follow-up camera (followupphoto.js, handbook Part 221) is the same kind of module: fetched by fpScript_ in public/call.html the first time either camera button on a sheet is pressed, no VIEWS, no tab.
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');

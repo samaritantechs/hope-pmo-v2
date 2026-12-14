@@ -255,6 +255,12 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
    everything inside it is the module's (public/mod/callextra.js). */
 .hxtry{width:auto;padding:9px 14px;font-size:13px;min-height:44px;margin-top:8px}
 .hxnote{font-size:12px;color:var(--mut);margin-top:6px;line-height:1.45}
+/* THE FOLLOW-UP PHOTO BUTTONS (Part 221), plain static markup like the Save button beside them (sheetSkeleton): their camera action is the only part that is
+   lazily loaded (public/mod/followupphoto.js); the buttons, the status line and the small list are drawn and filled by call.html itself. */
+.fpRow{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap}
+.fpBtn{flex:1 1 auto;min-width:0;min-height:44px;padding:9px 12px;font-size:13px}
+.fpItem{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
+.fpItem:last-child{border-bottom:0}
 .hist-item{padding:9px 0;border-bottom:1px solid var(--line);font-size:12.5px}
 .hist-item:last-child{border-bottom:0}
 .hist-item .h-top{display:flex;justify-content:space-between;color:var(--mut);font-size:11px;margin-bottom:3px}
@@ -1126,7 +1132,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-13-c';
+var CALL_BUILD = '2026-12-14-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2764,6 +2770,73 @@ function hxAuto_(retry){
       + '<button type="button" class="btn btn-ghost hxtry" onclick="hxAuto_(true)">Jaribu tena / Try again</button>';
   });
 }
+/* FOLLOW-UP PHOTOS (handbook Part 221): the list and the view are drawn by THIS page (no camera code needed for either, so they never pay the lazy module's
+   cost); only the capture itself is lazily loaded (public/mod/followupphoto.js), the first time either camera button is pressed. */
+var FP_LOADING_ = null;
+function fpScript_(){
+  if (window.FP && FP.capture) return Promise.resolve();
+  if (FP_LOADING_) return FP_LOADING_;
+  FP_LOADING_ = new Promise(function(res, rej){
+    var sc = document.createElement('script');
+    sc.src = (window.HC_API_BASE || '') + '/mod/followupphoto.js?v=' + encodeURIComponent(CALL_BUILD);
+    sc.onload = function(){ if (window.FP && FP.capture) res(); else { FP_LOADING_ = null; rej('Imeshindikana kufungua kamera. / Could not open the camera.'); } };
+    sc.onerror = function(){ FP_LOADING_ = null; rej('Imeshindikana kupakia kamera; angalia mtandao kisha jaribu tena. / Could not load the camera: check the connection and try again.'); };
+    document.head.appendChild(sc);
+  });
+  return FP_LOADING_;
+}
+function fpListHtml_(items){
+  if (!items || !items.length) return '';
+  return items.map(function(p){
+    var who = p.party === 'G' ? 'Mdhamini' : 'Mteja';
+    var kb = Math.max(1, Math.round((Number(p.bytes) || 0) / 1024));
+    return '<div class="fpItem"><span>📷 ' + esc(who) + ' · ' + esc(p.by || '') + ' · ' + esc(p.at || '') + ' · ' + kb + ' KB</span>'
+      + '<button type="button" class="btn btn-ghost sm" style="min-height:32px;padding:4px 10px" onclick="fpView_(\'' + esc(p.id) + '\')">👁 Ona / View</button></div>';
+  }).join('');
+}
+/** Re-reads the small photo list for the sheet on screen alone -- after a fresh capture, never the whole comments/history/location/complaints answer again
+    just to show one more row. */
+function fpRefresh_(ref){
+  srv('api_callFollowupPhotoList', DEV, { ref: ref }).then(function(d){
+    var box = $('#fpList');
+    if (box && String(S.curRef) === String(ref)) box.innerHTML = fpListHtml_((d && d.items) || []);
+  }).catch(function(){});
+}
+window.fpRefresh_ = fpRefresh_;    // followupphoto.js calls back into this page's own function by name, once a capture lands
+/** OPENS ONE PHOTO INLINE ON THE SHEET ITSELF (the same place callextra.js's own checklist papers open theirs): there is no modal/drawer primitive on this
+    page, by design (the sheet is the one thing on screen already). A "Funga picha / Close the photo" button clears it. */
+function fpView_(id){
+  if (!id) return;
+  var v = $('#fpView'); if (!v) return;
+  v.innerHTML = '<div class="hxnote">Inapakia… / Loading…</div>';
+  srv('api_callFollowupPhotoGet', DEV, { id: id }).then(function(d){
+    if (!document.body.contains(v)) return;
+    var ok = /^data:image\/(jpeg|jpg|png);base64,/.test(String(d.photo || ''));
+    v.innerHTML = '<div class="hxnote" style="margin-top:6px">' + esc(d.party === 'G' ? 'Mdhamini / Guarantor' : 'Mteja / Customer') + ' · ' + esc(d.by || '') + ' · ' + esc(d.at || '') + '</div>'
+      + (ok ? '<img alt="picha" src="' + esc(d.photo) + '" style="max-width:100%;border-radius:8px;border:1px solid var(--line);margin-top:4px">'
+            : '<div class="hxnote">Haikupatikana. / Could not be loaded.</div>')
+      + '<button type="button" class="btn btn-ghost hxtry" id="fpViewClose">Funga picha / Close the photo</button>';
+    var c = $('#fpViewClose'); if (c) c.onclick = function(){ v.innerHTML = ''; };
+  }).catch(function(e){ if (document.body.contains(v)) v.innerHTML = '<div class="hxnote">' + esc(String((e && e.message) || e)) + '</div>'; });
+}
+/** Wires the two camera buttons on the sheet (wireSheetForm): a press fetches public/mod/followupphoto.js if it is not already here, then opens the camera.
+    A failed fetch is said on the button's own status line and the rest of the sheet keeps working. */
+function wireFpButtons_(r, hasG){
+  var bc = $('#fpBtnC');
+  if (bc) bc.onclick = function(){
+    var st = $('#fpStatusC'); if (st) { st.textContent = 'Inapakia kamera… / Loading the camera…'; st.style.color = ''; }
+    fpScript_().then(function(){ if (st) st.textContent = ''; FP.capture(r.ref, r.team, 'C', st); })
+      .catch(function(e){ if (st) { st.textContent = String(e); st.style.color = 'var(--bad)'; } });
+  };
+  if (hasG){
+    var bg = $('#fpBtnG');
+    if (bg) bg.onclick = function(){
+      var st = $('#fpStatusG'); if (st) { st.textContent = 'Inapakia kamera… / Loading the camera…'; st.style.color = ''; }
+      fpScript_().then(function(){ if (st) st.textContent = ''; FP.capture(r.ref, r.team, 'G', st); })
+        .catch(function(e){ if (st) { st.textContent = String(e); st.style.color = 'var(--bad)'; } });
+    };
+  }
+}
 function openSheet(ref, given){
   /* `given` is a customer's row the caller already holds (a notification's tap, handbook Part 194): the sheet opens on it although the list on screen does not hold the customer.
      Every other caller passes the REF alone and finds the row in the list on screen, as before. */
@@ -2782,6 +2855,8 @@ function openSheet(ref, given){
     if (d && d.ok !== false && d.locReady !== false){ custLocPut_(r.ref, 'C', d.loc || null); custLocPut_(r.ref, 'G', d.gloc || null); }
     if (S.locWait === String(r.ref)) S.locWait = null;
     locPaint_(r.ref, 'C'); locPaint_(r.ref, 'G');
+    /* Follow-up photos (Part 221) ride on this SAME answer, exactly as the location does: no read of their own on open. */
+    var fl = $('#fpList'); if (fl && String(S.curRef) === String(r.ref)) fl.innerHTML = fpListHtml_((d && d.photos) || []);
     S.comments = (d && d.items) || [];
     var h = $('#histBox'); if (h) h.innerHTML = historyHtml(S.comments);
     /* The customer's registered complaints, ABOVE the history -- the officer must see an
@@ -2840,6 +2915,16 @@ function sheetSkeleton(r){
     + '<div class="fld hide" id="fuNoWrap"><label>Namba mpya / New number</label><input id="fuNo" placeholder="0712345678"></div>'
     + '<div class="fld"><label>Maoni / Comment</label><textarea id="fuComment" rows="3" style="width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:11px"></textarea></div>'
     + '<div class="fld"><button class="btn btn-pri" id="fuSave">Hifadhi / Save</button></div>'
+    /* THE FOLLOW-UP PHOTO BUTTONS (handbook Part 221): drawn here, plain static markup, exactly as the Save button beside them is -- pressing one lazily fetches
+       public/mod/followupphoto.js (fpScript_, below) and never before (a sheet nobody photographs costs nothing of this). The small list under them is filled
+       by the SAME api_callComments answer the history already waits for (openSheet), never a read of its own on open. */
+    + '<div class="fld"><div class="fpRow">'
+    + '<button type="button" class="btn btn-ghost fpBtn" id="fpBtnC">📷 Picha ya mteja / Customer photo</button>'
+    + (hasG ? '<button type="button" class="btn btn-ghost fpBtn" id="fpBtnG">📷 Picha ya mdhamini / Guarantor photo</button>' : '')
+    + '</div>'
+    + '<div id="fpStatusC" class="hxnote"></div>'
+    + (hasG ? '<div id="fpStatusG" class="hxnote"></div>' : '')
+    + '<div id="fpList"></div><div id="fpView"></div></div>'
     + '</div>';
 }
 function historyHtml(items){
@@ -2902,6 +2987,7 @@ function wireSheetForm(r){
     $('#fuDateWrap').classList.toggle('hide', (S.boot.fuNeedDate||[]).indexOf(v) < 0);
     $('#fuNoWrap').classList.toggle('hide', (S.boot.fuNeedNumber||[]).indexOf(v) < 0);
   });
+  wireFpButtons_(r, !!(String(r.gName||'').trim() || String(r.gContact||'').trim()));
   $('#fuSave').onclick = function(){
     var fu = $('#fuStatus').value, comment = $('#fuComment').value.trim(), pd = $('#fuDate').value, newNo = $('#fuNo').value.trim();
     if (!fu && !comment){ toast('Chagua hali au andika maoni.', true); return; }

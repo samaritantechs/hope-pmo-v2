@@ -34,9 +34,10 @@ const NOW = Date.parse('2026-07-24T09:00:00Z');   // Friday noon EAT, like the o
    modLoad_ in app.html the first time one of their tabs opens). Read as one text, so a screen
    or a srv() name that moved into a module is still audited; the nav list itself is the core's. */
 const core = readFileSync(new URL('../public/app.html', import.meta.url), 'utf8');
-/* A module of the CALL page is not part of the portal: public/mod/callextra.js (the checklist on the phone's sheet, handbook Part 180) is fetched by public/call.html and asks the CALL door
-   (api_callExtra*), never the portal's registry. It is read with the phone page below, so its names are held to the call door's registry by the phone's own test. */
-const PHONE_MODS = ['callextra.js'];
+/* A module of the CALL page is not part of the portal: public/mod/callextra.js (the checklist on the phone's sheet, handbook Part 180) and public/mod/followupphoto.js
+   (the camera, handbook Part 221) are fetched by public/call.html and ask the CALL door (api_callExtra*, api_callFollowupPhoto*), never the portal's registry. They
+   are read with the phone page below, so their names are held to the call door's registry by the phone's own test. */
+const PHONE_MODS = ['callextra.js', 'followupphoto.js'];
 const app = core + '\n' + readdirSync(new URL('../public/mod/', import.meta.url)).sort().filter(f => !PHONE_MODS.includes(f))
   .map(f => readFileSync(new URL('../public/mod/' + f, import.meta.url), 'utf8')).join('\n');
 const phone = readFileSync(new URL('../public/call.html', import.meta.url), 'utf8') + '\n'
