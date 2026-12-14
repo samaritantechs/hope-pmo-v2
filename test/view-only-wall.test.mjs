@@ -155,6 +155,10 @@ const HOUSEKEEPING = {
   advQueue: ['advExpireOld_ -> advance_requests.update'],
   advReport: ['advExpireOld_ -> advance_requests.update'],
   advRequestPage: ['advExpireOld_ -> advance_requests.update'],
+  // Finance (handbook Part 220) calls advReport with lean:true, which never actually takes the branch that calls advExpireOld_
+  // (advReport's own `if (view.stale && !lean)` guard) -- but the sweep is static and cannot see that, so this is the identical,
+  // already-accepted exception as advReport's own line, one caller further out.
+  financeSummary: ['advExpireOld_ -> advance_requests.update'],
   // the same for a leave request whose start date has passed
   leaveQueue: ['leaveExpireOld_ -> leave_requests.update'],
   leaveReport: ['leaveExpireOld_ -> leave_requests.update'],

@@ -6516,6 +6516,59 @@ async function hopeAdminConfirmTraining(db, user, p) {
 }
 
 /* =======================================================================================
+   FINANCE -- one landing tab that consolidates Advances, Imprests and Accommodation into a
+   single company-wide summary (handbook Part 220). The owner, 12 Dec 2026, the tasking, item
+   11: "consolidate Advances/Imprests/Accommodations under 'Funds', a separate 'Finance' tab,
+   per-role per-service granularity in Settings, migrated by SQL from existing grants so
+   nothing already ticked is lost." And, 14 Dec 2026, settling how the grouping and the
+   granting relate: "So some tabs are getting combined but finding the service still depends
+   on granting at access code, so the services may stay the same at access codes uncombined."
+
+   READ AS: "Funds" is a NAVIGATION grouping only -- a sub-heading in HOPE Management drawing
+   the advance, accommodation and imprest families together (public/app.html's buildNav). Every
+   one of those eight tabs keeps its own id, its own FN_TAB gate and its own grant, at the role
+   and at the access-code level, EXACTLY as today -- nothing about who may open which screen
+   changes. "Per-role per-service granularity in Settings" is therefore not a new feature to
+   build: it is the existing tab-by-tab grant (Roles & access, and an access code's own tabs
+   override) read again, which is exactly what the owner's own 14 Dec words confirm. "Migrated
+   by SQL from existing grants" has nothing to migrate for the identical reason: no grant
+   changes shape, so no grant can be lost, and no SQL file is needed for it.
+
+   "Finance" IS new: one tab, a single company-wide summary of all three, built by REUSING the
+   three services' own report functions rather than a second copy of any of their rules --
+   advReport (this month, approval:'ALL', lean so no registry read), imprestReport (already
+   whole-company, no viewer-scoping of its own), accommodationReport (this week, also already
+   whole-company). advReport's own figure is the WHOLE book's only when the viewer is admin or
+   holds advfinal (advReport's own canFinalize, read back here rather than re-derived); for
+   anybody else it is their own desk's figure, SAID so (financeAdvanceNote_), never silently
+   presented as the company's. */
+function financeAdvanceNote_(wholeCompany) {
+  return wholeCompany ? null
+    : 'Kiasi cha advance hapa ni cha dawati lako tu, si cha kampuni nzima, kwa sababu huna advfinal.'
+      + ' / The advance figure here is your own desk’s only, not the whole company’s, because you do not hold advfinal.';
+}
+async function financeSummary(db, user, args, nowMs) {
+  const today = todayKey(nowMs);
+  const monthStart = today.slice(0, 8) + '01';
+  const [adv, imp, accom] = await Promise.all([
+    advReport(db, user, { approval: 'ALL', lean: true }, nowMs),
+    imprestReport(db, user, { from: monthStart, to: today }),
+    accommodationReport(db, user, {}, nowMs),
+  ]);
+  const accomRows = accom.rows || [], accomMet = accomRows.filter(r => r.met === true);
+  return {
+    month: today.slice(0, 7),
+    advances: { count: adv.count, amount: adv.amount, approved: adv.approved, approvedAmount: adv.approvedAmount,
+      wholeCompany: !!adv.canFinalize, note: financeAdvanceNote_(adv.canFinalize) },
+    imprest: { count: imp.totals.count, pending: imp.totals.pending, approved: imp.totals.approved, approvedAmount: imp.totals.approvedAmount,
+      funded: imp.totals.funded, fundedAmount: imp.totals.fundedAmount, toFund: imp.totals.toFund, spent: imp.totals.spent, notReady: !!imp.notReady },
+    accommodation: { week: accom.week, enrolled: accomRows.length, met: accomMet.length,
+      owed: accomMet.reduce((s, r) => s + num(r.amount), 0), paid: accomRows.filter(r => r.paid).length,
+      payoutsReady: accom.payoutsReady !== false, note: accom.note || null },
+  };
+}
+
+/* =======================================================================================
    THE LEADER REPORTS' ORODHA -- one table per (what is measured) x (who holds the teams).
 
      "I need chipped table segments of 9: early collection by PMO col officer / gmo /
@@ -12642,7 +12695,7 @@ const FN = {
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
-  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining,
+  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, financeSummary,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -13116,6 +13169,10 @@ const FN_TAB = {
   // Leadership onboarding / Hope Admin (portal-core.js, handbook Part 219): the list is the hopeadmin tab's own (admin from the
   // start, a role when ticked); the two writes are admin only (requireAdmin inside each, the same as the write-off confirm).
   hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],
+  // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
+  // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
+  // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.
+  financeSummary: ['finsum'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the

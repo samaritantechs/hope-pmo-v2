@@ -356,6 +356,9 @@ export const CARDS = [
   { id: "admin-leader-onboarding", tabs: ["hopeadmin", "accomrep"], where: "web", leader: false,
     keys: ["hope_admin", "onboarding", "uandikishaji", "appointment_letter", "hati_ya_uteuzi", "training_confirmed", "mafunzo_yamekamilika", "new_leader", "kiongozi_mpya", "two_monday_grace", "neema_ya_wiki_mbili", "leader_blocked_why"],
     text: "Hope Admin is leadership onboarding, apart from the system Settings admin screens. A new leader has a two-Monday grace period; past it, without both an uploaded appointment letter and confirmed training, they are blocked from Weekly Accommodation, on their own tab and on Finance's report. A leader already in place before this shipped is never asked for either." },
+  { id: "hr-finance-summary", tabs: ["finsum"], where: "web", leader: false,
+    keys: ["fedha", "finance", "muhtasari", "finance_summary", "muhtasari_wa_fedha", "funds_tab", "kundi_la_fedha", "finance_landing"],
+    text: "Fedha / Finance is one landing summary: this month's advances and imprest, this week's accommodation payout, each figure read from its own screen's own report -- an advance figure is the whole company's only for Finance or an admin, your own desk's otherwise." },
   // ---- weekly accommodation (handbook Part 218) ----
   { id: "hr-accommodation-leader", tabs: ["accom"], where: "web", leader: false,
     keys: ["malazi", "accommodation", "kiwango_cha_malazi", "accom_benchmark", "kufuzu_malazi", "qualify_for_accom", "enrolled_in_accom", "haijaandikishwa", "not_enrolled", "weekly_accom", "malazi_ya_wiki"],
@@ -419,4 +422,5 @@ export const TAB_KEYS = {
   accom: { sw: ["malazi", "kiwango", "kufuzu", "imeandikishwa"], en: ["accommodation", "benchmark", "qualify", "enrolled"] },
   accomrep: { sw: ["malazi", "ripoti", "imelipwa", "kulipwa"], en: ["accommodation", "report", "paid", "payout"] },
   hopeadmin: { sw: ["uandikishaji", "mafunzo", "uteuzi", "kiongozi"], en: ["onboarding", "training", "appointment", "newleader"] },
+  finsum: { sw: ["fedha", "muhtasari"], en: ["finance", "summary"] },
 };

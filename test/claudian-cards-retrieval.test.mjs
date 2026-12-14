@@ -125,8 +125,19 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // older cards); by that tool's own wider fixture the figure actually FELL, 478 to 477, so the +7 here is this file's OWN
   // twelve new questions finding an existing report/weekly/imprest card first (they carry ordinary words such as "training",
   // "report", "new" that card already keys on), not a loss suffered by any older question.
-  assert.ok(M.wrongFirst <= 477, M.wrongFirst + ' had another card first (measured 477; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 73, M.none + ' found no card at all (measured 73; unchanged by the card of Part 219; 69 before the cards of Part 218)');
+  // Part 220 (14 Dec): the card hr-finance-summary and its twelve questions were added -- a landing screen with no rule of its own,
+  // built to name three others (Part 220's own words: "each figure reused from its own screen's own report"), so its OWN validation
+  // questions mostly carry the words those other screens already own ("advance", "imprest", "accommodation"). Measured before it,
+  // on 1,356 questions of 113 cards: 1,039 found, 806 first, 477 with another card first, 73 with none. With it, on 1,368 of 114:
+  // 1,042 found (its own 3 of 12: hr-advance-closed, hr-advance-report, hr-imprest-approve and others outrank it on the rest,
+  // exactly the Part 218 pattern -- a brand-new topic sharing no sibling card of the same screen to divide the load with), 809
+  // first, 485 with another card first, 74 with none. tools/claudian-cards-compare.mjs --baseline <the file before this Part>:
+  // 15,372 pairs x 6 personas, 1 differs, 0 toward the new card, 0 pushed out: the SAME pre-existing admin-access-codes /
+  // admin-team-code-handsets order-swap Parts 218 and 219 already explain (adding any card raises N, the weight divisor, which
+  // alone can tip an existing close tie between two unrelated older cards, both still returned, just reordered); no older
+  // question lost a card. The card still clears the "at least 3 of its own 12" floor below, by exactly 3.
+  assert.ok(M.wrongFirst <= 485, M.wrongFirst + ' had another card first (measured 485; 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 74, M.none + ' found no card at all (measured 74; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });
