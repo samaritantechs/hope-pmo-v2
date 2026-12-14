@@ -6523,6 +6523,61 @@ async function hopeAdminList(db, user, args, nowMs) {
   });
 }
 
+const HOPEADMIN_LEADERBOARD_SIZE = 50;
+
+/** THE TOP-50 FIELD-OFFICER WEEKLY LEADERBOARD -- the owner's tasking, item 20, 12 Dec 2026:
+    "top-50 field-officer weekly leaderboard, reach across customer/guarantor/'ana namba
+    nyingine', switchable week, feeds future-leader identification." (Handbook, the hopeadmin
+    Part's own neighbour.)
+
+    "Reach across customer/guarantor/ana namba nyingine" is pfCalls, the ONE definition every
+    other screen that counts a portfolio call already uses (callPortfolioFigures, call-core.js,
+    since db/RUN-ME-092: a portfolio NUMBER -- a customer's, a guarantor's, or one recorded
+    under "Ana namba nyingine" -- spoken to for longer than the minimum seconds, counted once a
+    day however often it was rung). No new rule is written for it here: call_board_rollup's own
+    p_teams:null answer is ALREADY company-wide (the same reading an unrestricted admin's own
+    dashboard gets), so this asks the SAME function officerBoards does, for nobody's teams, and
+    ranks the week's rows it already returns -- never a second count of what a call is.
+
+    Lives on the hopeadmin tab, beside the onboarding list, on purpose: it is the one screen
+    this company already reads to ask "who should lead next," and the owner named no place of
+    its own for this one. Ties broken by portfolio talk time, then by name, so the order is
+    never left to however the database happened to return rows.
+
+    Withheld, by name, whenever db/RUN-ME-092 has not been run: a leaderboard ranked by a figure
+    nobody asked for (raw dials, every number rung) would be a worse answer than none, so the
+    card says which file to run instead of ranking officers by the wrong thing. */
+async function hopeAdminLeaderboard(db, user, args, nowMs) {
+  const asOf = asOfWeek(nowMs, args && args.weekOf);
+  const mon = asOf.weekOf, sun = addDaysKey(mon, 6), today = todayKey(asOf.ms);
+  // The REAL current week, from nowMs -- never asOf.ms, which can be pinned to a past week's own Friday when a weekOf was asked for.
+  // Read by the page to know when the forward arrow should stop and whether "this week" or "a past week" is shown.
+  const thisWeek = weekMondayKey(nowMs);
+  if (asOf.future) return { ok: false, pf: null, rows: [], weekOf: mon, weekEnd: sun, thisWeek,
+    note: 'Wiki hiyo bado haijafika. / That week has not come yet.' };
+  return cachedAnswer(db, 'hopeAdminLeaderboard|' + mon, user, nowMs, async () => {
+    /* REUSES callBoardFromDb_ -- the ONE place in this file that calls call_board_rollup (the test at
+       test/call-board-rollup.test.mjs:695 holds that to exactly one call site, on purpose: two places
+       asking the same function could drift apart on argument names, error handling or the stale-answer
+       fall-back). A synthetic { teams: null } scope is the company-wide reading, exactly what an
+       unrestricted admin's own officerBoards call already gets -- so this also shares that cache entry
+       with the Dashboard for the SAME week when an admin has opened both, rather than asking twice. */
+    const src = await callBoardFromDb_(db, { teams: null }, mon, sun, today);
+    if (!src || !Array.isArray(src.w)) return { ok: false, pf: null, rows: [], weekOf: mon, weekEnd: sun, thisWeek,
+      note: 'Ubao wa simu haupatikani kwa sasa. / The call board could not be read right now.' };
+    if (!callBoardPf_(src)) return { ok: false, pf: false, rows: [], weekOf: mon, weekEnd: sun, thisWeek, note: CALL_PF_NOTE };
+    const users = await fetchAll(() => db.from('call_users').select('name, role'));
+    const roleByName = new Map();
+    for (const u of users) { const n = K(u.name); if (n && !roleByName.has(n)) roleByName.set(n, u.role || null); }
+    const ranked = (src.w || [])
+      .filter(r => r && Number.isFinite(r.pfCalls) && r.pfCalls > 0)
+      .map(r => ({ name: r.name, role: roleByName.get(K(r.name)) || null, reach: r.pfCalls, dials: Number.isFinite(r.pfDials) ? r.pfDials : 0, talk: num(r.duration) }))
+      .sort((a, b) => b.reach - a.reach || b.talk - a.talk || String(a.name).localeCompare(String(b.name)));
+    return { ok: true, pf: true, rows: ranked.slice(0, HOPEADMIN_LEADERBOARD_SIZE), weekOf: mon, weekEnd: sun, thisWeek,
+      total: ranked.length, cut: ranked.length > HOPEADMIN_LEADERBOARD_SIZE };
+  });
+}
+
 /** The LOWERCASE column word (gmo, manager, opm, ...) team_holders and leader_onboarding both key by -- never the uppercase
     human label (GMO, MANAGER) accommodation.js's own role strings use. A mistake here (reading this with K(), which upper-cases)
     would silently store and look up two different values for the one role, so every one of the three functions below validates
@@ -12784,7 +12839,7 @@ const FN = {
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
   foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave,
-  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, financeSummary,
+  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, financeSummary,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -13269,6 +13324,8 @@ const FN_TAB = {
   // Leadership onboarding / Hope Admin (portal-core.js, handbook Part 219): the list is the hopeadmin tab's own (admin from the
   // start, a role when ticked); the two writes are admin only (requireAdmin inside each, the same as the write-off confirm).
   hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],
+  // The top-50 field-officer weekly leaderboard (item 20 of the 12 Dec tasking): a read, so the hopeadmin tab's own gate (above) is enough.
+  hopeAdminLeaderboard: ['hopeadmin'],
   // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.

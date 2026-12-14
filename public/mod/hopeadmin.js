@@ -56,6 +56,13 @@ VIEWS.hopeadmin = function(){
     ONROW = hoaRow_;
     S.foot = money(rows.length) + ' viongozi / leaders · ' + money(blocked.length) + ' wamezuiwa / blocked'
       + ' · gusa safu kupakia hati au kuthibitisha mafunzo / tap a row to upload the letter or confirm training';
+    // The leaderboard (item 20) under the onboarding list, starting on this week fresh every time the tab opens: drawn as
+    // "loading" until hoaLbLoad_'s own fetch resolves and replaces it; its own ticket (bumped inside hoaLbLoad_) keeps a
+    // stale fetch from an earlier visit to this tab from ever painting over this one.
+    HOA_LB_.week = null; HOA_LB_.thisWeek = null;
+    S.tail = '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
+      + '<div class="note mut">Inapakia... / Loading...</div></div>';
+    hoaLbLoad_(null);
   });
 };
 
@@ -135,4 +142,82 @@ function hoaConfirmTraining_(r, confirmed){
       closeDrawer(); render({ force: true });
     })
     .catch(function(e){ toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
+}
+
+/* =====================================================================================
+   THE TOP-50 FIELD-OFFICER WEEKLY LEADERBOARD -- item 20 of the owner's 12 Dec 2026 tasking:
+   "top-50 field-officer weekly leaderboard, reach across customer/guarantor/'ana namba
+   nyingine', switchable week, feeds future-leader identification." Server side:
+   hopeAdminLeaderboard (api/_lib/portal-core.js), which reads call_board_rollup company-wide
+   (p_teams: null) and ranks the week's own rows by pfCalls -- the ONE definition "reach across
+   customer/guarantor/ana namba nyingine" already is, everywhere else a portfolio call is
+   counted. A card under the onboarding list (S.tail, the same hook the Accommodation and FO
+   Feedbacks cards already use), with its own week arrows: stepping it re-reads only this card,
+   never the whole screen's list. HOA_LB_ keeps a ticket so a late answer can never paint over
+   a newer press (the week-bar lesson every such card here follows). */
+var HOA_LB_ = { ticket: 0, week: null };
+
+function hoaLbLoad_(weekOf){
+  var my = ++HOA_LB_.ticket;
+  return srv('hopeAdminLeaderboard', weekOf ? { weekOf: weekOf } : {}).then(function(d){
+    if (my !== HOA_LB_.ticket) return;     // a newer press already asked for a different week
+    HOA_LB_.week = d.weekOf || weekOf || null;
+    HOA_LB_.thisWeek = d.thisWeek || null;
+    BOARDS.hoaLbX = hoaLbBoard_(d);
+    var host = document.getElementById('hoaLbCard');
+    if (host) host.outerHTML = hoaLbCard_(d);
+  });
+}
+function hoaLbBoard_(d){
+  return { title: 'Top 50 maafisa wa shambani — wiki ya / Top 50 field officers — week of ' + (d.weekOf || '') + ' hadi / to ' + (d.weekEnd || ''),
+    rows: (d.rows || []).map(function(r, i){ return { rank: i + 1, name: r.name, role: r.role || '—', reach: r.reach, dials: r.dials, talk: fmtDur(r.talk) }; }),
+    cols: [col('rank', '#'), col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'),
+      { key: 'reach', label: 'Waliofikiwa / Reach', kind: 'money' }, { key: 'dials', label: 'Simu zote / Dials', kind: 'money' },
+      col('talk', 'Muda wa maongezi / Portfolio talk')] };
+}
+/* "Reach" here is one number: a portfolio number (a customer's, a guarantor's, or one under "Ana namba nyingine") that officer
+   spoke to for longer than the minimum seconds, counted once for the whole day however often it was rung -- added across the
+   week's own days. Never raw dials, never every number merely rung. d.thisWeek is the server's own real current Monday (never
+   the browser's clock), so the forward arrow and the "this week" chip never drift from what the database actually has. */
+function hoaLbCard_(d){
+  var cur = !d.thisWeek || !d.weekOf || d.weekOf === d.thisWeek;
+  var canBack = d.ok !== false, canFwd = d.ok !== false && !cur;
+  var arrow = function(n, glyph, ok, tip){
+    return '<button type="button" class="btn sm ghost" title="' + tip + '" aria-label="' + tip + '"' + (ok ? '' : ' disabled')
+      + ' onclick="return hoaLbStep_(' + n + ', event)">' + glyph + '</button>';
+  };
+  var head = '<div class="bar" style="margin-top:10px">' + arrow(-1, '◀', canBack, 'Wiki iliyopita / previous week')
+    + '<b style="padding:0 8px">' + esc(d.weekOf || '') + ' → ' + esc(d.weekEnd || '') + '</b>'
+    + arrow(1, '▶', canFwd, 'Wiki ijayo / next week')
+    + (cur ? '<span class="chip mut" style="margin-left:8px">Wiki hii / this week</span>'
+           : '<span class="chip warn" style="margin-left:8px">Wiki iliyopita / past week</span> <button class="btn sm ghost" type="button" onclick="return hoaLbStep_(0, event)">Rudi wiki hii / Back to this week</button>')
+    + '<span style="flex:1"></span>'
+    + '<button class="btn sm ghost" type="button" onclick="exportBoard(\'hoaLbX\',\'xls\')">Excel</button>'
+    + '<button class="btn sm ghost" type="button" onclick="exportBoard(\'hoaLbX\',\'csv\')">CSV</button>'
+    + '</div>';
+  var body;
+  if (d.ok === false) {
+    body = '<div class="note' + (d.pf === false ? ' warn' : '') + '" style="margin-top:8px">⚠ ' + esc(d.note || '') + '</div>';
+  } else if (!d.rows || !d.rows.length) {
+    body = '<div class="note mut" style="margin-top:8px">Hakuna afisa aliyefika kwa mteja wa portfolio wiki hiyo. / No officer reached a portfolio customer that week.</div>';
+  } else {
+    body = '<table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th>'
+      + '<th>Waliofikiwa / Reach</th><th>Simu zote / Dials</th><th>Muda wa maongezi / Portfolio talk</th></tr></thead><tbody>'
+      + d.rows.map(function(r, i){
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role || '—') + '</td>'
+            + '<td>' + money(r.reach) + '</td><td>' + money(r.dials) + '</td><td>' + esc(fmtDur(r.talk)) + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      + (d.cut ? '<div class="note mut">Orodha imekatwa kwenye 50 ya kwanza, kati ya ' + money(d.total) + ' walioonekana. / Cut to the top 50, out of ' + money(d.total) + ' seen.</div>' : '');
+  }
+  return '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>' + head + body + '</div>';
+}
+function hoaLbStep_(n, ev){
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  if (n === 0) { hoaLbLoad_(null); return false; }         // back to this week: let the server say which Monday that is
+  var thisMon = HOA_LB_.thisWeek, mon = HOA_LB_.week || thisMon;
+  if (!mon) { hoaLbLoad_(null); return false; }
+  var target = addDays(mon, 7 * n);
+  if (n > 0 && thisMon && target >= thisMon) target = thisMon;    // this week is the last week there is to rank
+  hoaLbLoad_(target);
+  return false;
 }
