@@ -71,7 +71,8 @@ import { noticeRefsAsk, noticeSetWithin, markedCopy, noticeKey, NOTICE_PORTAL_WA
 import { extraRefsAsk, extraSetWithin, extraMarkedCopy, EXTRA_PORTAL_WAIT_MS } from './extra-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
-import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing } from './holders.js';
+import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing, looseSame } from './holders.js';
+import { ONBOARDING_STARTS, onboardingState } from './onboarding.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
@@ -6158,8 +6159,13 @@ async function accommodationMine(db, user, args, nowMs) {
   const week = accomWeekOf(nowMs);
   const perf = await leaderStarsDetail(db, (user.teams && user.teams.length) ? user.teams : null, nowMs);
   const judged = accomMet(perf, bench);
+  // Leadership onboarding (Part 219): a leader "blocked" by it reads met:false here regardless of their own figures, never a silent
+  // pass -- the same one call Finance's own report makes for this exact pair, so neither screen can ever disagree about why.
+  const { by: onb } = await onboardingStatuses_(db, [{ col, name: user.name || '' }], nowMs);
+  const onboarding = onb.get(col + '|' + (user.name || '')) || { state: 'exempt', startDay: null, deadline: null };
+  const blocked = onboarding.state === 'blocked';
   return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
-    met: judged.met, per: judged.per, teams: user.teams || null };
+    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding };
 }
 
 /** EVERY ENROLLED LEADER, COMPANY-WIDE, for the given week -- the same grouping leaderReportsCompute_ already makes (TEAM_ROLE_COLS,
@@ -6188,12 +6194,19 @@ async function accommodationRows_(db, benchByRole, nowMs) {
     }
     for (const name of Object.keys(by)) entries.push({ role: label, col, name, teams: by[name].teams.sort(), bench });
   }
-  const perfs = await Promise.all(entries.map(e => leaderStarsDetail(db, e.teams, nowMs)));
+  const [perfs, onboard] = await Promise.all([
+    Promise.all(entries.map(e => leaderStarsDetail(db, e.teams, nowMs))),
+    onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), nowMs),
+  ]);
   return entries.map((e, i) => {
     const perf = perfs[i];
     const judged = accomMet(perf, e.bench);
+    // Leadership onboarding (Part 219): the SAME check accommodationMine makes for this exact pair, read once for the whole report
+    // rather than once per row -- a blocked leader reads met:false here too, never a figure-only verdict that disagrees with their
+    // own tab. metByFigures keeps what accomMet actually found, so the report can still SAY why (figures were fine; onboarding is not).
+    const onboarding = onboard.by.get(e.col + '|' + e.name) || { state: 'exempt', startDay: null, deadline: null };
     return { role: e.role, name: e.name, teams: e.teams.join(', '), sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
-      amount: e.bench.amount, met: judged.met, per: judged.per };
+      amount: e.bench.amount, met: onboarding.state === 'blocked' ? false : judged.met, metByFigures: judged.met, per: judged.per, onboarding };
   });
 }
 
@@ -6302,6 +6315,204 @@ async function accommodationBenchClear(db, user, p) {
 function accomRoleKeyFromLabel_(label) {
   const k = K(label);
   return Object.values(ACCOM_ROLE_LABEL).includes(k) ? k : null;
+}
+
+/* =======================================================================================
+   LEADERSHIP ONBOARDING / "Hope Admin" (handbook Part 219). The owner, 12 Dec 2026, item 10 of
+   the tasking: "leadership onboarding: new managers/GMOs need an appointment-letter PDF +
+   training confirmation via a NEW 'Hope Admin' tab (distinct from the existing system Admin:
+   'because its not system admin'), 2-Monday grace before it blocks Accommodation."
+
+   WHO THIS TOUCHES: every leader role Accommodation already recognises (TEAM_ROLE_COLS --
+   GMO, manager, OPM, recovery officer, credit analyst, expected officer, bike officer), not
+   only the two roles named as examples; the owner's own Accommodation order (item 8, the row
+   above) already reads "managers/GMOs" as shorthand for every such role, and a letter asked of
+   two roles and not the other five on one Teams & Staff sheet would be a second, narrower
+   definition of "a leader" that nothing else in this file keeps.
+
+   WHO IS NEW, read from team_holders (api/_lib/holders.js, Part 121) and NEVER typed by hand:
+   a leader's earliest-ever stretch of a role, found the exact way syncHolders itself decides
+   "is this the same person" (looseSame -- a spelling variant is not a new start). Trusted as a
+   real "they just became one" signal ONLY from ONBOARDING_STARTS on: a long-standing GMO whose
+   recorded history happens to start the day the Part 121 sync first ran is never, on that
+   account alone, asked for a letter nobody told them they would need. The two-Monday grace and
+   the blocked/complete states are onboarding.js's own pure arithmetic (onboardingState),
+   unchanged here -- this file's only job is finding the one date (startDay) and the one fact
+   (letter + confirmation, both) that function needs.
+
+   THE ONE CONSEQUENCE BUILT HERE: Accommodation. `onboardingStatuses_` is read by BOTH
+   accommodationMine and accommodationRows_ (below, where those two are called) for the exact
+   same (role, name) pairs they already build, so a leader 'blocked' by onboarding reads
+   met:false on both of Part 218's screens, with the reason attached -- never a silent drop
+   from either list. The underperformer-warnings and promotion-workflow items the owner's own
+   tasking also places on this tab (items 19, 21) are NOT built here: they are later cards on
+   the same tab, added when their own turn comes, the way accommodationBenchGet/Save/Clear
+   already sit as cards under Finance's report rather than a tab of their own. */
+
+const hopeAdminTableMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const HOPE_ADMIN_FILE = 'db/RUN-ME-105-leader-onboarding.sql';
+const HOPE_ADMIN_NOTE = 'Jedwali la "leader_onboarding" bado halipo (' + HOPE_ADMIN_FILE + '): hakuna anayezuiwa na uandikishaji bado, na Hope Admin haina cha kuonyesha kwa sasa.'
+  + ' / The "leader_onboarding" table is not there yet (' + HOPE_ADMIN_FILE + '): nobody is blocked by onboarding yet, and Hope Admin has nothing to show for now.';
+
+/** EVERY LEADER OF EVERY ROLE, company-wide -- the same {col, name, teams} shape
+    accommodationRows_ already builds, without the benchmark gate: onboarding is read for
+    whoever Teams & Staff currently names, whether or not Accommodation has enrolled their
+    role. */
+function allLeaderEntries_(teamRows) {
+  const teamBy = {};
+  for (const t of teamRows) teamBy[K(t.team)] = t;
+  const entries = [];
+  for (const col of TEAM_ROLE_COLS) {
+    const by = {};
+    for (const t of teamRows) {
+      const who = officerOf(teamBy, t.team, col);
+      if (who === '(unassigned)') continue;
+      const b = by[who] || (by[who] = { teams: [] });
+      b.teams.push(t.team);
+    }
+    for (const name of Object.keys(by)) entries.push({ col, name, teams: by[name].teams.sort() });
+  }
+  return entries;
+}
+
+/** FOR A SET OF (col, name) PAIRS, each one's earliest-ever start in that role (team_holders,
+    looseSame-matched), the stored letter/confirmation (leader_onboarding, looseSame-matched
+    the same way), and the one onboarding.js state that follows from both. Never throws: a
+    missing team_holders means no start date can be known for anybody (every pair reads
+    'exempt', the safe default -- onboarding asks nothing of a leader this book cannot date),
+    and a missing leader_onboarding means nothing has been uploaded or confirmed for anybody,
+    `ready: false` telling the caller so. */
+async function onboardingStatuses_(db, pairs, nowMs) {
+  const out = new Map();
+  if (!pairs.length) return { by: out, ready: true };
+  const cols = [...new Set(pairs.map(p => p.col))];
+  let holderRows = [];
+  try {
+    holderRows = await fetchAll(() => db.from('team_holders').select('role, name, from_date').in('role', cols));
+  } catch (e) { if (!holdersTableMissing(e)) throw e; }
+  let onboardRows = [], ready = true;
+  try {
+    onboardRows = await fetchAll(() => db.from('leader_onboarding').select('role, name, letter_data, letter_mime, letter_bytes, letter_uploaded_at, training_confirmed, training_confirmed_at, training_confirmed_by').in('role', cols));
+  } catch (e) { if (!hopeAdminTableMissing_(e)) throw e; ready = false; }
+  const today = todayKey(nowMs);
+  for (const p of pairs) {
+    let startDay = null;
+    for (const h of holderRows) {
+      if (h.role !== p.col || !looseSame(h.name, p.name)) continue;
+      const d = String(h.from_date || '').slice(0, 10);
+      if (d && (!startDay || d < startDay)) startDay = d;
+    }
+    const row = onboardRows.find(r => r.role === p.col && looseSame(r.name, p.name));
+    const letterPresent = !!(row && row.letter_data);
+    const trained = !!(row && row.training_confirmed);
+    const st = onboardingState(startDay, letterPresent && trained, today);
+    out.set(p.col + '|' + p.name, { ...st, letterPresent, trained,
+      letterUploadedAt: (row && row.letter_uploaded_at) || null,
+      trainedAt: (row && row.training_confirmed_at) || null, trainedBy: (row && row.training_confirmed_by) || null });
+  }
+  return { by: out, ready };
+}
+
+/** THE HOPE ADMIN TAB'S LIST: every leader, their onboarding state, newest start first so the
+    people actually waiting on something sit at the top. Cached like every other company-wide
+    report (cachedAnswer) -- the view-only wall already refuses the two writes below it to a
+    read-only code, so this read alone needs no tab gate stricter than hopeadmin/admin
+    (FN_TAB, below). */
+async function hopeAdminList(db, user, args, nowMs) {
+  return cachedAnswer(db, 'hopeAdminList', user, nowMs, async () => {
+    const teamRows = await readTeamsAll(db);
+    const entries = allLeaderEntries_(teamRows);
+    const { by, ready } = await onboardingStatuses_(db, entries, nowMs);
+    const rows = entries.map(e => {
+      const st = by.get(e.col + '|' + e.name) || { state: 'exempt', startDay: null, deadline: null, letterPresent: false, trained: false };
+      return { role: accomRoleLabel_(e.col) || e.col.toUpperCase(), col: e.col, name: e.name, teams: e.teams.join(', '), ...st };
+    }).sort((a, b) => {
+      const rank = s => (s === 'blocked' ? 0 : s === 'grace' ? 1 : s === 'complete' ? 2 : 3);
+      if (rank(a.state) !== rank(b.state)) return rank(a.state) - rank(b.state);
+      return (b.startDay || '').localeCompare(a.startDay || '');
+    });
+    return { rows, ready, note: ready ? null : HOPE_ADMIN_NOTE, onboardingStarts: ONBOARDING_STARTS };
+  });
+}
+
+/** The LOWERCASE column word (gmo, manager, opm, ...) team_holders and leader_onboarding both key by -- never the uppercase
+    human label (GMO, MANAGER) accommodation.js's own role strings use. A mistake here (reading this with K(), which upper-cases)
+    would silently store and look up two different values for the one role, so every one of the three functions below validates
+    through this rather than trimming/casing the client's string by hand. */
+function hopeAdminRoleCol_(v) {
+  const s = String(v == null ? '' : v).trim().toLowerCase();
+  return TEAM_ROLE_COLS.includes(s) ? s : null;
+}
+
+/** OPEN ONE LEADER'S APPOINTMENT LETTER -- asked for on its own, never bundled with the list
+    (the same rule writeoff.js's own papers keep: a base64 PDF has no place inside a table
+    read everybody shares). */
+async function hopeAdminLetterGet(db, user, args) {
+  const name = String((args && args.name) || '').trim();
+  if (!name) throw badRequest('Jina linahitajika. / A name is required.');
+  const role = hopeAdminRoleCol_(args && args.role);
+  if (!role) throw badRequest('Wadhifa si sahihi. / Not a recognised role.');
+  const row = await onboardRow_(db, role, name);
+  if (!row || !row.letter_data) throw badRequest('Hakuna hati ya uteuzi iliyopakiwa. / No appointment letter has been uploaded.');
+  return { role, name, mime: row.letter_mime, bytes: row.letter_bytes, data: row.letter_data };
+}
+
+/** The leader_onboarding row for (role, name), looseSame-matched the way every write here identifies a leader, or null. The FULL
+    row, never a projection: both writers below read this and merge their own one or two fields into whatever it already holds,
+    so uploading a letter can never blank a confirmation already on record, and confirming training can never blank a letter --
+    a plain `.upsert({the fields I'm changing})` would silently clear every column the row already had but this write did not
+    name, which is exactly the bug a real-browser round trip (upload, then confirm, then look for the letter again) would meet. */
+async function onboardRow_(db, role, name) {
+  let rows;
+  try {
+    rows = await fetchAll(() => db.from('leader_onboarding').select('*').eq('role', role));
+  } catch (e) { if (hopeAdminTableMissing_(e)) throw badRequest(HOPE_ADMIN_NOTE); throw e; }
+  return rows.find(r => looseSame(r.name, name)) || null;
+}
+
+/** UPLOAD ONE LEADER'S APPOINTMENT LETTER -- admin only (requireAdmin, and AUDITED below), a
+    PDF only (decodePaper, writeoff.js's own bytes-decided-kind check, restricted here to the
+    one mime this letter is). */
+async function hopeAdminUploadLetter(db, user, p) {
+  requireAdmin(user);
+  const name = String((p && p.name) || '').trim();
+  if (!name) throw badRequest('Jina linahitajika. / A name is required.');
+  const role = hopeAdminRoleCol_(p && p.role);
+  if (!role) throw badRequest('Wadhifa si sahihi. / Not a recognised role.');
+  const mime = String((p && p.mime) || '').toLowerCase().trim();
+  if (mime !== 'application/pdf') throw badRequest('Hati ya uteuzi lazima iwe faili la PDF. / The appointment letter must be a PDF file.');
+  // decodePaper is write-off.js's own bytes-decided-kind check, reused as is -- loaded dynamically, never a static import of this
+  // module at the top of this file, which api/upload.js would then pay for on every request whether or not anyone ever opens
+  // Hope Admin (the exact rule test/claudian-import-graph.test.mjs and three other files already hold writeoff.js to).
+  const { decodePaper } = await import('./writeoff.js');
+  const paper = decodePaper(mime, p && p.data);
+  const have = await onboardRow_(db, role, name);
+  const row = { role, name: have ? have.name : name,
+    training_confirmed: have ? !!have.training_confirmed : false, training_confirmed_at: have ? have.training_confirmed_at : null, training_confirmed_by: have ? have.training_confirmed_by : null,
+    letter_mime: mime, letter_bytes: paper.bytes, letter_data: paper.b64, letter_uploaded_at: new Date().toISOString() };
+  const { error } = await db.from('leader_onboarding').upsert(row, { onConflict: 'role,name' });
+  if (error) { if (hopeAdminTableMissing_(error)) throw badRequest(HOPE_ADMIN_NOTE); throw new Error(error.message); }
+  noteAnswersChanged(db);
+  return { role, name: row.name, uploaded: true };
+}
+
+/** CONFIRM (OR TAKE BACK) ONE LEADER'S TRAINING -- admin only, audited, stamped who and when;
+    `confirmed: false` clears the stamp but never the letter. */
+async function hopeAdminConfirmTraining(db, user, p) {
+  requireAdmin(user);
+  const name = String((p && p.name) || '').trim();
+  if (!name) throw badRequest('Jina linahitajika. / A name is required.');
+  const role = hopeAdminRoleCol_(p && p.role);
+  if (!role) throw badRequest('Wadhifa si sahihi. / Not a recognised role.');
+  const confirmed = !!(p && p.confirmed);
+  const have = await onboardRow_(db, role, name);
+  const row = { role, name: have ? have.name : name,
+    letter_mime: have ? have.letter_mime : null, letter_bytes: have ? have.letter_bytes : null, letter_data: have ? have.letter_data : null, letter_uploaded_at: have ? have.letter_uploaded_at : null,
+    training_confirmed: confirmed, training_confirmed_at: confirmed ? new Date().toISOString() : null, training_confirmed_by: confirmed ? ((user && user.name) || null) : null };
+  const { error } = await db.from('leader_onboarding').upsert(row, { onConflict: 'role,name' });
+  if (error) { if (hopeAdminTableMissing_(error)) throw badRequest(HOPE_ADMIN_NOTE); throw new Error(error.message); }
+  noteAnswersChanged(db);
+  return { role, name: row.name, confirmed };
 }
 
 /* =======================================================================================
@@ -12431,6 +12642,7 @@ const FN = {
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
+  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -12901,6 +13113,9 @@ const FN_TAB = {
   // report and its Mark as paid action; the benchmark editor on the report, admin only (Settings is what makes somebody the admin, as the write-off confirm above).
   accommodationMine: ['accom'], accommodationReport: ['accomrep'], accommodationMarkPaid: ['accomrep'],
   accommodationBenchGet: ['accomrep', 'settings'], accommodationBenchSave: ['settings'], accommodationBenchClear: ['settings'],
+  // Leadership onboarding / Hope Admin (portal-core.js, handbook Part 219): the list is the hopeadmin tab's own (admin from the
+  // start, a role when ticked); the two writes are admin only (requireAdmin inside each, the same as the write-off confirm).
+  hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the

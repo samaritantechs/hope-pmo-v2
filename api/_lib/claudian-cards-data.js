@@ -353,6 +353,9 @@ export const CARDS = [
   { id: "admin-settings-groups", tabs: ["settings"], where: "web", leader: false,
     keys: ["settings_groups", "setting_groups", "thresholds", "vigezo_vingine", "minimum_seconds", "abnormal_multiple", "recycling_rotation", "mzunguko_wa_kufuatilia", "restructure_rules", "locked_screen", "imprest_gm", "bench_commands", "shifting_phones", "what_can_i_change", "change_in_settings", "sekunde_za_chini", "malengo_ya_mauzo", "paid_limit", "days_behind", "mipangilio"],
     text: "Settings groups: sales and percentage targets (tables colour by them, Claudian quotes them), whom to ask for a code, the recycling rotation, loan restructuring rules, other thresholds (abnormal-payment multiple, minimum seconds to count a call, days behind Kesho still shows, Count 1-6 paid limit), the locked-phone screen, bench commands, shifting phones, imprest GM's email." },
+  { id: "admin-leader-onboarding", tabs: ["hopeadmin", "accomrep"], where: "web", leader: false,
+    keys: ["hope_admin", "onboarding", "uandikishaji", "appointment_letter", "hati_ya_uteuzi", "training_confirmed", "mafunzo_yamekamilika", "new_leader", "kiongozi_mpya", "two_monday_grace", "neema_ya_wiki_mbili", "leader_blocked_why"],
+    text: "Hope Admin is leadership onboarding, apart from the system Settings admin screens. A new leader has a two-Monday grace period; past it, without both an uploaded appointment letter and confirmed training, they are blocked from Weekly Accommodation, on their own tab and on Finance's report. A leader already in place before this shipped is never asked for either." },
   // ---- weekly accommodation (handbook Part 218) ----
   { id: "hr-accommodation-leader", tabs: ["accom"], where: "web", leader: false,
     keys: ["malazi", "accommodation", "kiwango_cha_malazi", "accom_benchmark", "kufuzu_malazi", "qualify_for_accom", "enrolled_in_accom", "haijaandikishwa", "not_enrolled", "weekly_accom", "malazi_ya_wiki"],
@@ -415,4 +418,5 @@ export const TAB_KEYS = {
   writeoff: { sw: ["kufuta", "futa", "kifo", "ulemavu", "mahakamani", "filisika", "hajulikani", "broker"], en: ["writeoff", "death", "disability", "bankruptcy", "disappeared"] },
   accom: { sw: ["malazi", "kiwango", "kufuzu", "imeandikishwa"], en: ["accommodation", "benchmark", "qualify", "enrolled"] },
   accomrep: { sw: ["malazi", "ripoti", "imelipwa", "kulipwa"], en: ["accommodation", "report", "paid", "payout"] },
+  hopeadmin: { sw: ["uandikishaji", "mafunzo", "uteuzi", "kiongozi"], en: ["onboarding", "training", "appointment", "newleader"] },
 };

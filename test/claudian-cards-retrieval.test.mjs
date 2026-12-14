@@ -116,8 +116,17 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // divides by, which alone can tip an existing close tie between two UNRELATED older cards: six of the seven are hr-imprest-request and hr-imprest-retire swapping which comes
   // first for the same two Swahili retirement questions (both still returned, just reordered), and one is hr-advance-closed alone where hr-imprest-retire used to ride with it too
   // (for "ni advance ngapi zimelipwa mwezi uliopita"); hr-advance-closed's own place as the first card is unchanged in all seven.
-  assert.ok(M.wrongFirst <= 470, M.wrongFirst + ' had another card first (measured 470; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 73, M.none + ' found no card at all (measured 73; 69 before the cards of Part 218)');
+  // Part 219 (14 Dec): the card admin-leader-onboarding and its twelve questions were added. Measured before it, on 1,344 questions
+  // of 112 cards: 1,033 found, 801 first, 470 with another card first, 73 with none. With it, on 1,356 of 113: 1,039 found (its
+  // own 6 of 12), 806 first, 477 with another card first, 73 with none. "Another card first" rose by 7 and "none" did not move
+  // at all -- tools/claudian-cards-compare.mjs --baseline <the file before this Part>: 15,300 pairs, 6 differ, 0 toward the new
+  // card, 0 pushed out: the SAME pre-existing hr-imprest-request/hr-imprest-retire order-swap Part 218's own addendum already
+  // explains (adding any card raises N, the weight divisor, which alone can tip an existing close tie between two unrelated
+  // older cards); by that tool's own wider fixture the figure actually FELL, 478 to 477, so the +7 here is this file's OWN
+  // twelve new questions finding an existing report/weekly/imprest card first (they carry ordinary words such as "training",
+  // "report", "new" that card already keys on), not a loss suffered by any older question.
+  assert.ok(M.wrongFirst <= 477, M.wrongFirst + ' had another card first (measured 477; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 73, M.none + ' found no card at all (measured 73; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });
