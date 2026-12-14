@@ -271,7 +271,8 @@ test('THE CORRECTED CARDS ARE HELD TO THE LINES THEY WERE CORRECTED FROM: a lost
 
   // 10. the phone's sheet shows the customer's complaints, the ten newest, open or not (open ones red)
   // (since Part 217 the read asks for every number the customer's complaints may be filed under: the REF, the docket, the other loans: customerRefKeys, docket.js; still the ten newest)
-  assert.match(CORE, /from\('complaints'\)\s*\.select\('complainant, category, details, status, created_at'\)\s*\.in\('ref', customerRefKeys\(ref\)\)\.order\('created_at', \{ ascending: false \}\)\.limit\(10\)/);
+  // (since the owner's privacy order of 14 Dec the select no longer asks for complainant at all: who filed it never shows at the customer card)
+  assert.match(CORE, /from\('complaints'\)\s*\.select\('category, details, status, created_at'\)\s*\.in\('ref', customerRefKeys\(ref\)\)\.order\('created_at', \{ ascending: false \}\)\.limit\(10\)/);
   assert.match(CALL, /var open = String\(c\.status \|\| ''\)\.toUpperCase\(\) !== 'RESOLVED';/); assert.match(CALL, /border-left:3px solid ' \+ \(open \? 'var\(--bad\)' : 'var\(--soft\)'\)/);
   assert.match(card('calls-customer-sheet'), /Their complaints \(ten newest, open ones red\) show above the history/);
 

@@ -1339,10 +1339,15 @@ async function comments(db, user, { ref }) {
   const [hist, compRes] = await Promise.all([
     commentsOf(db, { ref, cols: 'comment, fu_status, promise_date, promise_amt, new_number, created_by, created_at', limit: 200 }),
     runQuery(() => db.from('complaints')
-      .select('complainant, category, details, status, resolution, created_at')
+      .select('category, details, status, resolution, created_at')
       .in('ref', customerRefKeys(ref)).order('created_at', { ascending: false }).limit(20)),
   ]);
-  return { rows: hist.rows, byDocket: hist.byDocket,
+  /* NEITHER NAMES WHO PUT IT (the owner, 14 Dec: "Comment of rejesho limeliwa and complaints
+     must never show who put that at customer card to keep reporting privacy"): a "Rejesho
+     limeliwa" row loses its officer here, before the drawer ever sees it; every complaint
+     already carries no complainant at all, because the select above never asks for one. */
+  const rows = (hist.rows || []).map(r => r.fu_status === 'REJESHO LIMELIWA' ? { ...r, created_by: '' } : r);
+  return { rows, byDocket: hist.byDocket,
     complaints: (compRes && !compRes.error && compRes.data) ? compRes.data : [] };
 }
 

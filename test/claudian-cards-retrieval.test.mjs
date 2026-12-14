@@ -136,8 +136,17 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // admin-team-code-handsets order-swap Parts 218 and 219 already explain (adding any card raises N, the weight divisor, which
   // alone can tip an existing close tie between two unrelated older cards, both still returned, just reordered); no older
   // question lost a card. The card still clears the "at least 3 of its own 12" floor below, by exactly 3.
-  assert.ok(M.wrongFirst <= 485, M.wrongFirst + ' had another card first (measured 485; 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 74, M.none + ' found no card at all (measured 74; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
+  // 14 Dec 2026 (the owner's privacy order, section 2): the card calls-privacy-names and its twelve questions were added -- a
+  // cross-cutting rule with no screen of its own to share the load with, exactly the Part 218/220 pattern again (a landing-rule
+  // card's own validation questions mostly lose to whichever existing screen card ("customer sheet", "complaint") already owns
+  // the ordinary word they carry). Measured before it, on 1,368 questions of 114 cards: 1,042 found, 809 first, 485 with another
+  // card first, 74 with none. With it, on 1,380 of 115: 1,045 found (its own 3 of 12), 810 first, 495 with another card first, 75
+  // with none. tools/claudian-cards-compare.mjs --baseline <the file before this card>: 15,444 pairs x 6 personas, 1 differs, 0
+  // toward the new card, 0 pushed out: the SAME pre-existing admin-access-codes / admin-team-code-handsets order-swap Parts 218,
+  // 219 and 220 already explain; no older question lost a card. The card still clears the "at least 3 of its own 12" floor below,
+  // by exactly 3.
+  assert.ok(M.wrongFirst <= 495, M.wrongFirst + ' had another card first (measured 495; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 75, M.none + ' found no card at all (measured 75; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });

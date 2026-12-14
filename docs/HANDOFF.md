@@ -14370,3 +14370,37 @@ A ceiling of 500 rows (`FOLLOWUP_CAP`) applies to one request's own snapshot, wi
 - No real-browser check of the new purpose/scope picker or the follow-up list button (no database to sign in with from here); the unit tests above prove the server side of the feature in full, never the pixels.
 - Whether "destination" and "training scope" were meant as the same question or two separate ones (section 1) is read as one; the owner's own word changes it.
 - Not read by a second reader.
+
+## Part 223 — the customer card never shows who filed a complaint, or who logged a "Rejesho limeliwa" comment (14 Dec)
+
+> "Comment of rejesho limeliwa and complaints must never show who put that at customer card to keep reporting privacy" -- the owner, 14 Dec 2026, item 2 of the same message as the four new staff additions and the Funds-nav correction.
+
+### 1. The two reads, the one scrub each
+
+The card's complaints and follow-up comments come from ONE shared read, `comments(db, ...)`, defined twice -- once for the phone (`api/_lib/call-core.js`) and once for the portal (`api/_lib/portal-core.js`) -- the same reasoning history.js's own `commentsOf` already states: "two readers with two rules would be two histories." Each is fixed in the same place it was wrong.
+
+**Complaints**: both functions' own select on the `complaints` table drops `complainant` entirely -- not emptied, not scrubbed after the fact, simply never asked for. The phone's own output mapping, which already builds a narrow `{who, what, status, at}` shape, drops the `who` key outright; the portal's drawer, which used to pass the raw DB rows straight through, now has no `complainant` column left to pass. Unconditional: the owner's words name "complaints" with no exception for an open one, a resolved one, or who it is about.
+
+**Follow-up comments**: only the ONE status the owner named, "Rejesho limeliwa" (the installment-eaten status). The phone's `items` map now reads `by: c.fu_status === 'REJESHO LIMELIWA' ? '' : (c.created_by || '')`; the portal's drawer, which returns `hist.rows` wholesale, now maps each row to blank its own `created_by` under the same one condition before returning. Every other status -- Ametoa ahadi, Analipa leo, Ana namba nyingine, a bare comment with no status at all -- keeps naming the officer exactly as before, because the owner named one status, not the whole history.
+
+### 2. Both client pages already degraded gracefully; neither needed a change
+
+Read before touching either page, not assumed: `public/call.html`'s complaint block (`(c.who ? '<b>...'+esc(c.who)+'</b> ' : '')`) and its `historyHtml`'s `esc(c.by||'')`, and `public/app.html`'s twin renderings at the customer drawer (`(c.complainant?'<b>...':'')`, `esc(c.created_by||'')`) all already render nothing for a falsy, undefined or empty field -- the exact shape an officer already saw whenever a note happened to carry no name. So the fix is server-only: `BUILD`/`CALL_BUILD` are unchanged, and no handset or browser needs to reload anything for the privacy to take effect on its very next card-open.
+
+Two OTHER places that also render `created_by`/`complainant`-shaped history were read and deliberately left untouched, because neither is "at customer card": `public/app.html`'s loan-applications table column (`col('created_by','By')`, an unrelated screen listing who filed an APPLICATION, not a complaint), and the Complaint Register's own admin-only `complaintLog`/`cxHist` audit trail (who logged, escalated or resolved a complaint -- a legitimate investigative history for whoever holds the Complaint Register tab, not something an officer sees mid-call). Neither is touched; `complainant` is still fully visible on the Complaint Register's own list screen (`portal-core.js`'s separate `select('*')` reader, the list every holder of that tab triages by), which is exactly where who-filed-what belongs.
+
+### 3. Checked
+
+`test/complaint-card.test.mjs`'s existing fixtures and assertions, which had used the complainant's name as a convenient per-row identifying label, were reworked to key off `details`/`what` instead (every fixture row already carried one, unique) -- not loosened: the same four tests (the phone's card, the one-read-per-card cost proof, the portal's drawer, the save-and-find round trip) now additionally assert the field is gone from the shape entirely (`!('who' in c)`, `!('complainant' in c)`), proving the privacy rule rather than merely working around its absence. A new, dedicated test, "PRIVACY: a 'Rejesho limeliwa' comment names no officer, on either card -- every other status still does", seeds one comment of each kind and reads both the phone's and the portal's own door, confirming the scrub on one status and its absence on the other, on both cards.
+
+A pre-existing regression-pin in `test/claudian-coverage.test.mjs` (Part 217's own) held the EXACT select text of the phone's complaints read; it was brought up to the new, narrower select, with a note explaining why.
+
+`api/_lib/claudian-cards-data.js` gained one new knowledge card, `calls-privacy-names` (`where: 'both'`, no `tabs` restriction), so Claudian-PMO can answer "who filed this complaint" or "why is the officer's name blank on this rejesho limeliwa comment" with the rule itself rather than silence (CLAUDE.md section 2, "a change staff will see teaches the helper in the same commit"). Its twelve own-questions were added to `test/fixtures/claudian-cards-questions.json` and measured with `tools/claudian-cards-compare.mjs --baseline <the file before this card>`: 15,444 pairs across 6 personas, 1 differs, 0 toward the new card, 0 pushed out -- the SAME pre-existing admin-access-codes/admin-team-code-handsets order-swap Parts 218 to 220 already explain (adding any card raises N, the weight divisor, which alone can tip an existing close tie between two unrelated older cards). `test/claudian-cards-retrieval.test.mjs`'s two moving ceilings (`wrongFirst`, `none`) were re-measured and documented in the file's own running history, in the same style as every prior card addition: a cross-cutting rule with no sibling screen card to share the load with loses most of its own twelve validation questions to whichever existing card already owns the ordinary word it carries ("customer sheet", "complaint") -- exactly the Part 218/220 pattern. The card clears the "at least 3 of its own 12" floor with no margin to spare (3 of 12), the same situation Part 220's own `hr-finance-summary` was in.
+
+Whole suite: 3474 tests, all pass.
+
+### 4. Not done, said plainly
+
+- Nothing seen on a live phone or the live portal from here -- this is a cloud session with no database connection.
+- The two unrelated screens named in section 2 (the loan-applications table, the Complaint Register's own admin audit trail) are read and deliberately untouched, not forgotten.
+- Not read by a second reader.
