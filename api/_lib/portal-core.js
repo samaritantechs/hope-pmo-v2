@@ -8,6 +8,8 @@ import { nameOrNull, leaderCell, textOrNull, digitsCell, accountCell, hasAccount
 import { ADV_APPROVALS } from './importers.js';
 import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
+import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
+import { leaderStarsDetail } from './stars.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
@@ -6086,6 +6088,220 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
       recovered: tp.rows.reduce((s, r) => s + r.recovered, 0),
       // what the confirmed write-offs took out of the two arrears columns above (teamProgress), so the screen can say so
       writtenOff: tp.rows.reduce((s, r) => s + (r.writtenOff || 0), 0), writtenOffN: tp.rows.reduce((s, r) => s + (r.writtenOffN || 0), 0) } };
+}
+
+/* =======================================================================================
+   WEEKLY ACCOMMODATION (handbook Part 218). The owner, 12 Dec 2026, the tasking:
+
+     "Managers request weekly accommodation but that must be on performance conditions
+      benchmark so when a role marked for weekly accommodation user, they'll always see their
+      progress and can automatically go to weekly accommodation report if they meet set
+      targets unless they don't -- so finance manager will be granted accommodation tab and
+      only get weekly list there that is automated like from gmos and managers who achieved
+      the last week benchmark set for accommodation -- they pay that every Monday using last
+      week report."
+
+   TWO SCREENS, ONE RULE (accomMet, accommodation.js, never worked out twice):
+     * the leader's own "Malazi / Accommodation" tab (accommodationMine): their own role's
+       benchmark, if the admin has set one, against last FULL week's sales/collection/recovery
+       for their own teams -- the exact read Part 213's stars already trust (leaderStarsDetail,
+       never a second definition of "a leader's week");
+     * Finance's "Ripoti ya malazi / Accommodation report" (accommodationReport): every leader
+       of every role the admin has given a benchmark, company-wide, the same way, with a
+       Mark as paid action (accommodation_payouts, db/RUN-ME-104 -- the ONE new table this adds,
+       and the only part of this feature that needs it: the leader's own card works from the
+       first deploy, with no migration, because it does not need to know whether Finance has
+       paid). A role with no benchmark is simply not enrolled: there is no default to fall back
+       to, since accommodation is not offered to everyone.
+
+   NOT BUILT HERE, said plainly: the "portifolio calls performance %, loan apps %" context the
+   owner also asked the Accommodation tab to show is not on it yet -- appsInRange_ (the apps
+   count this would reuse) lives inside dashboardFull's own closure, not at a scope this file
+   can call from here, and duplicating its rule to get at it would be a second definition of
+   "an application" for a decorative figure. The benchmark itself, which is what gates the
+   Monday payout, does not depend on it and is built in full. A later change gives appsInRange_
+   its own exported name and this tab reads it then, with no new rule. Nor is the tiered medal
+   ladder (bronze to premium, points, a weekly bonus PER TIER) built here: that is a separate,
+   larger mechanism the owner's own words stage behind a pilot that has not run yet ("we'll
+   pilot earned points in the next week to determine what amount of bonus to set per points"),
+   and this file's one flat per-role benchmark is not it. */
+
+/** The column word a role maps to (leaderColumnOf_, the one rule every leader-role reading in this file already trusts) back to the
+    label a benchmark is set under -- the same canonical forms roleColumnOf's own alias table already answers to, so "BRANCH MANAGER"
+    and "MANAGER" share one benchmark, and "C. ANALYST" and "CREDIT ANALYST" share another, without a second alias table here. */
+const ACCOM_ROLE_LABEL = { opm: 'OPM', recovery: 'RECOVERY OFFICER', gmo: 'GMO', manager: 'MANAGER', credit: 'CREDIT ANALYST', expected: 'EXPECTED OFFICER', bike: 'BIKE OFFICER' };
+function accomRoleLabel_(col) { return ACCOM_ROLE_LABEL[col] || null; }
+/** The table is not there yet (db/RUN-ME-104 not run): PostgREST says "could not find the table ... in the schema cache", Postgres
+    "relation ... does not exist" -- the exact test writeoff.js's own tableMissing already uses for the same reason (a constraint
+    failure can also name the table, so the NAME alone is not enough; these two phrases are not said for any other kind of failure
+    this table could meet). */
+const accomPayoutsMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const ACCOM_PAYOUTS_FILE = 'db/RUN-ME-104-accommodation-payouts.sql';
+const ACCOM_PAYOUTS_NOTE = 'Hali ya "imelipwa" bado hairekodiwi: jedwali halijawekwa kwenye hifadhidata (' + ACCOM_PAYOUTS_FILE + '). Kiwango na uhai wa wiki bado vinaonekana sahihi.'
+  + ' / Whether a payout was marked paid is not recorded yet: the table is not in the database (' + ACCOM_PAYOUTS_FILE + '). The benchmark and the week itself still read correctly.';
+
+/** LAST FULL WEEK, the one period both screens judge by -- the Monday that is not this week's (weekMondayKey minus 7 days), the exact
+    key leaderStarsDetail already reads performance_records by. Exported so the report and a test can both name it without re-deriving
+    the arithmetic; not a parameter a screen can change, since the owner's own words name ONE week, the one that decided Monday's pay. */
+export function accomWeekOf(nowMs) { return addDaysKey(weekMondayKey(nowMs || Date.now()), -7); }
+
+/** A LEADER'S OWN ACCOMMODATION TAB: not enrolled (their role has no benchmark set), or their week against it. Never thrown: a
+    leader with no teams, or a week performance_records has nothing stored for yet, reads as "not measured", the same as the stars
+    card reads it, never a false pass or fail. */
+async function accommodationMine(db, user, args, nowMs) {
+  const col = user && leaderColumnOf_(user.role);
+  const label = col && accomRoleLabel_(col);
+  if (!label) return { enrolled: false };
+  const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
+  const bench = accomBenchForRole(stored, label);
+  if (!bench) return { enrolled: false, role: label };
+  const week = accomWeekOf(nowMs);
+  const perf = await leaderStarsDetail(db, (user.teams && user.teams.length) ? user.teams : null, nowMs);
+  const judged = accomMet(perf, bench);
+  return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
+    met: judged.met, per: judged.per, teams: user.teams || null };
+}
+
+/** EVERY ENROLLED LEADER, COMPANY-WIDE, for the given week -- the same grouping leaderReportsCompute_ already makes (TEAM_ROLE_COLS,
+    officerOf, one name may hold a role-column's teams split across many rows of Teams & Staff), so this cannot drift from what the
+    sidebar's own Leader Reports screen calls the same person's teams. Only a role the admin has given a benchmark is read at all --
+    a role with none costs nothing here, the same promise advAmountsForRole makes for a role with no amounts of its own.
+    `nowMs` is the REAL current moment, passed straight to leaderStarsDetail exactly as accommodationMine passes its own -- that
+    function does its own single week-minus-7-days subtraction (stars.js, leaderStarsRead_). Re-deriving it from the already-
+    subtracted `week` string and reparsing that as a fake "now" would subtract a second time and read two weeks ago, not one. */
+async function accommodationRows_(db, benchByRole, nowMs) {
+  const cols = Object.keys(benchByRole);
+  if (!cols.length) return [];
+  const teamRows = await readTeamsAll(db);
+  const teamBy = {};
+  for (const t of teamRows) teamBy[K(t.team)] = t;
+  const entries = [];
+  for (const col of cols) {
+    const label = accomRoleLabel_(col);
+    const bench = benchByRole[col];
+    const by = {};
+    for (const t of teamRows) {
+      const who = officerOf(teamBy, t.team, col);
+      if (who === '(unassigned)') continue;
+      const b = by[who] || (by[who] = { teams: [] });
+      b.teams.push(t.team);
+    }
+    for (const name of Object.keys(by)) entries.push({ role: label, col, name, teams: by[name].teams.sort(), bench });
+  }
+  const perfs = await Promise.all(entries.map(e => leaderStarsDetail(db, e.teams, nowMs)));
+  return entries.map((e, i) => {
+    const perf = perfs[i];
+    const judged = accomMet(perf, e.bench);
+    return { role: e.role, name: e.name, teams: e.teams.join(', '), sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
+      amount: e.bench.amount, met: judged.met, per: judged.per };
+  });
+}
+
+/** FINANCE'S AUTOMATED WEEKLY LIST, gated (FN_TAB, below) to the accomrep tab or an admin. Cached like every other company-wide report
+    here (cachedAnswer): the same team-scoped sharing every other screen gets, never a read re-made for every Finance clerk who opens it
+    within the cache's life. `payoutsReady: false` with a note naming the file when db/RUN-ME-104 has not been run -- the rows above it
+    still answer in full, since nothing about who is eligible needs that table. */
+async function accommodationReport(db, user, args, nowMs) {
+  const week = accomWeekOf(nowMs);
+  return cachedAnswer(db, 'accommodationReport|' + week, user, nowMs, () => accommodationReportCompute_(db, week, nowMs));
+}
+async function accommodationReportCompute_(db, week, nowMs) {
+  const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
+  const benchByRoleCol = {};
+  for (const col of Object.keys(ACCOM_ROLE_LABEL)) {
+    const bench = accomBenchForRole(stored, accomRoleLabel_(col));
+    if (bench) benchByRoleCol[col] = bench;
+  }
+  const rows = await accommodationRows_(db, benchByRoleCol, nowMs);
+  let payoutsReady = true, paidBy = {};
+  try {
+    const { data, error } = await db.from('accommodation_payouts').select('role, name, paid_at, paid_by').eq('period_start', week);
+    if (error) throw error;
+    for (const r of (data || [])) paidBy[r.role + '|' + r.name] = { at: r.paid_at, by: r.paid_by };
+  } catch (e) {
+    if (!accomPayoutsMissing_(e)) throw e;
+    payoutsReady = false;
+  }
+  const out = rows.map(r => ({ ...r, paid: !!paidBy[r.role + '|' + r.name], paidAt: (paidBy[r.role + '|' + r.name] || {}).at || null,
+    paidBy: (paidBy[r.role + '|' + r.name] || {}).by || null }));
+  return { week, rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, bench: benchByRoleCol };
+}
+
+/** MARK (OR UNMARK) ONE WEEK'S PAYOUT -- Finance's own write, audited. `paid: true` upserts the row (who, when); `paid: false` deletes
+    it. Refused with ACCOM_PAYOUTS_NOTE when db/RUN-ME-104 has not been run; nothing else about the report depends on this table, so a
+    database that lacks it can still be READ in full, only not written to here. */
+async function accommodationMarkPaid(db, user, p) {
+  const week = String((p && p.periodStart) || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) throw badRequest('Wiki si sahihi. / Not a valid week.');
+  const role = K(p && p.role);
+  const name = String((p && p.name) || '').trim();
+  if (!role || !name) throw badRequest('Wadhifa na jina vinahitajika. / A role and a name are required.');
+  if (p && p.paid === false) {
+    const { error } = await db.from('accommodation_payouts').delete().eq('period_start', week).eq('role', role).eq('name', name);
+    if (error) { if (accomPayoutsMissing_(error)) throw badRequest(ACCOM_PAYOUTS_NOTE); throw new Error(error.message); }
+    return { week, role, name, paid: false };
+  }
+  const { error } = await db.from('accommodation_payouts').upsert(
+    { period_start: week, role, name, paid_at: new Date().toISOString(), paid_by: (user && user.name) || null },
+    { onConflict: 'period_start,role,name' });
+  if (error) { if (accomPayoutsMissing_(error)) throw badRequest(ACCOM_PAYOUTS_NOTE); throw new Error(error.message); }
+  return { week, role, name, paid: true };
+}
+
+/** THE BENCHMARKS, FOR THE ADMIN'S CARD ON THE REPORT (requireAdmin, FN_TAB below): every role in ACCOM_ROLE_LABEL with whatever
+    benchmark it has now, and whether the row itself could be read (accomBenchSource -- the same "a row edited by hand into something
+    that is not an object" case adv-amounts.js's own per-role setting already guards). */
+async function accommodationBenchGet(db) {
+  const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
+  const all = accomBenchRolesOf(stored);
+  const roles = Object.keys(ACCOM_ROLE_LABEL).map(col => accomRoleLabel_(col));
+  return { roles, bench: Object.fromEntries(roles.map(r => [r, all[r] || null])), source: accomBenchSource(stored) };
+}
+/** SAVE ONE ROLE'S BENCHMARK, the same freshness rule advAmountsSave's own per-role half keeps (Part 206, addendum 1): the row is read
+    FRESH right before it is written back whole, never from the 20-second memo, so a stale read cannot write another server's newer
+    save away; an unreadable row is not silently started afresh unless the admin was asked and agreed (overwriteUnreadable). */
+async function accommodationBenchSave(db, user, p) {
+  requireAdmin(user);
+  const role = accomRoleKeyFromLabel_(p && p.role);
+  if (!role) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
+  const c = accomBenchCheck(p && p.bench);
+  if (c.why) throw badRequest(c.why);
+  const rolesRaw = await settingFresh_(db, ACCOM_BENCH_KEY, { strict: true });
+  const unreadable = accomBenchSource(rolesRaw) === 'invalid';
+  if (unreadable && !(p && p.overwriteUnreadable === true)) {
+    throw badRequest('Safu ya viwango vya malazi (ACCOMMODATION_BENCHMARKS) haisomeki, kwa hiyo hakuna kilichohifadhiwa. Irekebishe kwenye Settings, au hifadhi tena ukikubali kuianza upya.'
+      + ' / The accommodation benchmarks row (ACCOMMODATION_BENCHMARKS) cannot be read, so nothing was saved. Correct it in Settings, or save again and agree to start it afresh.');
+  }
+  const all = accomBenchRolesOf(rolesRaw);
+  all[role] = c.bench;
+  const { error } = await db.from('settings').upsert({ key: ACCOM_BENCH_KEY, value: accomBenchRolesText(all) }, { onConflict: 'key' });
+  if (error) throw new Error(error.message);
+  noteSettingsWritten(db);
+  return { role, bench: c.bench, saved: true, startedAfresh: unreadable || undefined };
+}
+/** TAKE A ROLE OFF THE PROGRAM ENTIRELY: no benchmark, so its leaders are not enrolled and Finance's list no longer names them. */
+async function accommodationBenchClear(db, user, p) {
+  requireAdmin(user);
+  const role = accomRoleKeyFromLabel_(p && p.role);
+  if (!role) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
+  const rolesRaw = await settingFresh_(db, ACCOM_BENCH_KEY, { strict: true });
+  if (accomBenchSource(rolesRaw) === 'invalid') {
+    throw badRequest('Safu ya viwango vya malazi (ACCOMMODATION_BENCHMARKS) haisomeki: hakuna kiwango cha kuondoa. Irekebishe kwenye Settings.'
+      + ' / The accommodation benchmarks row (ACCOMMODATION_BENCHMARKS) cannot be read: there is no benchmark to take off. Correct it in Settings.');
+  }
+  const all = accomBenchRolesOf(rolesRaw);
+  delete all[role];
+  const { error } = await db.from('settings').upsert({ key: ACCOM_BENCH_KEY, value: accomBenchRolesText(all) }, { onConflict: 'key' });
+  if (error) throw new Error(error.message);
+  noteSettingsWritten(db);
+  return { role, bench: null, saved: true };
+}
+/** A label on the Settings card (GMO, MANAGER, ...) back to the exact key accomBenchRolesOf stores it under -- they are the same string
+    today (ACCOM_ROLE_LABEL's own values), kept as its own function so the card's words and the storage key are never assumed equal by
+    two different pieces of code reading the same constant two different ways. */
+function accomRoleKeyFromLabel_(label) {
+  const k = K(label);
+  return Object.values(ACCOM_ROLE_LABEL).includes(k) ? k : null;
 }
 
 /* =======================================================================================
@@ -12214,6 +12430,7 @@ const FN = {
   systemOpenGet, systemOpenSet, linkRolesGet, linkRolesSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
+  accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -12680,6 +12897,10 @@ const FN_TAB = {
   // The Write-off tab (writeoff.js): the defaulters whose chronic date is more than 18 months old, the reasons ticked on each, a comment and papers. Granted like the audit log: admin from the start, a role when ticked.
   writeoffList: ['writeoff'], writeoffCase: ['writeoff'], writeoffSave: ['writeoff'], writeoffFileAdd: ['writeoff'], writeoffFile: ['writeoff'], writeoffFileRemove: ['writeoff'],
   writeoffConfirm: ['settings'], writeoffUnconfirm: ['settings'],            // the admin's own: Settings is what makes somebody the admin (requireAdmin)
+  // Weekly Accommodation (accommodation.js, handbook Part 218): a leader's own progress (granted like any other screen, by role, via Roles & access); Finance's automated
+  // report and its Mark as paid action; the benchmark editor on the report, admin only (Settings is what makes somebody the admin, as the write-off confirm above).
+  accommodationMine: ['accom'], accommodationReport: ['accomrep'], accommodationMarkPaid: ['accomrep'],
+  accommodationBenchGet: ['accomrep', 'settings'], accommodationBenchSave: ['settings'], accommodationBenchClear: ['settings'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the

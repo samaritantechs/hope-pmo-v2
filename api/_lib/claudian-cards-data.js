@@ -353,6 +353,13 @@ export const CARDS = [
   { id: "admin-settings-groups", tabs: ["settings"], where: "web", leader: false,
     keys: ["settings_groups", "setting_groups", "thresholds", "vigezo_vingine", "minimum_seconds", "abnormal_multiple", "recycling_rotation", "mzunguko_wa_kufuatilia", "restructure_rules", "locked_screen", "imprest_gm", "bench_commands", "shifting_phones", "what_can_i_change", "change_in_settings", "sekunde_za_chini", "malengo_ya_mauzo", "paid_limit", "days_behind", "mipangilio"],
     text: "Settings groups: sales and percentage targets (tables colour by them, Claudian quotes them), whom to ask for a code, the recycling rotation, loan restructuring rules, other thresholds (abnormal-payment multiple, minimum seconds to count a call, days behind Kesho still shows, Count 1-6 paid limit), the locked-phone screen, bench commands, shifting phones, imprest GM's email." },
+  // ---- weekly accommodation (handbook Part 218) ----
+  { id: "hr-accommodation-leader", tabs: ["accom"], where: "web", leader: false,
+    keys: ["malazi", "accommodation", "kiwango_cha_malazi", "accom_benchmark", "kufuzu_malazi", "qualify_for_accom", "enrolled_in_accom", "haijaandikishwa", "not_enrolled", "weekly_accom", "malazi_ya_wiki"],
+    text: "The Malazi / Accommodation tab shows a leader's own role benchmark: last FULL week's sales, collection and recovery against target, for their own teams. A role with no benchmark set by the admin reads not enrolled. A metric with no stored record for that week reads not measured, never a false pass or fail. Meeting all three is what qualifies for Monday's payout." },
+  { id: "hr-accommodation-report", tabs: ["accomrep"], where: "web", leader: false,
+    keys: ["ripoti_ya_malazi", "accom_report", "mark_as_paid", "imelipwa", "kulipa_malazi", "weekly_accom_list", "who_is_enrolled", "nani_amefuzu", "accom_benchmark_settings", "role_benchmark"],
+    text: "Ripoti ya malazi / Accommodation report lists every leader of every role the admin has given a benchmark, last full week's sales, collection and recovery against it, and whether all three were met. Mark as paid records who and when; taking it back removes the mark. The admin's own card on this tab sets each role's benchmark and weekly payout amount." },
 ];
 
 /* What staff type when they ask about a SCREEN, in Swahili and English: added to the English-only match of claudian.js, so that a question in Swahili
@@ -406,4 +413,6 @@ export const TAB_KEYS = {
   audit: { sw: ["kumbukumbu", "alibadilisha", "mabadiliko", "historia"], en: ["audit", "log", "changed", "changes", "history"] },
   hopeai: { sw: ["gumzo", "mazungumzo", "maswali"], en: ["claudian", "chats", "chat", "questions", "asked"] },
   writeoff: { sw: ["kufuta", "futa", "kifo", "ulemavu", "mahakamani", "filisika", "hajulikani", "broker"], en: ["writeoff", "death", "disability", "bankruptcy", "disappeared"] },
+  accom: { sw: ["malazi", "kiwango", "kufuzu", "imeandikishwa"], en: ["accommodation", "benchmark", "qualify", "enrolled"] },
+  accomrep: { sw: ["malazi", "ripoti", "imelipwa", "kulipwa"], en: ["accommodation", "report", "paid", "payout"] },
 };

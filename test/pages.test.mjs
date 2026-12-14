@@ -33,7 +33,7 @@ const PUBLIC = new URL('../public/', import.meta.url).pathname;
    core first, so every slice that starts and ends inside one module still works; a slice that
    starts in a module and ends in the core bounds itself with page('name') instead. */
 const appCore = () => readFileSync(join(PUBLIC, 'app.html'), 'utf-8');
-const MODS = ['deduct', 'advance', 'leave', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
+const MODS = ['deduct', 'advance', 'leave', 'accom', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
 const page = name => readFileSync(join(PUBLIC, 'mod', name + '.js'), 'utf-8');
 const appSrc = () => appCore() + '\n' + MODS.map(page).join('\n');
 const scratch = mkdtempSync(join(tmpdir(), 'pages-'));
@@ -1263,7 +1263,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   // Out of the vm realm (its Array is not this realm's Array, and strict deepEqual minds).
   const nav = JSON.parse(JSON.stringify(ctx.NAV)), order = JSON.parse(JSON.stringify(ctx.MGMT_ORDER));
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
-  const expected = ['teams', 'advstaff', 'advreq', 'advappr', 'advrep', 'leavereq', 'leaveappr', 'leaverep', 'impreq', 'impappr', 'imprep', 'deduct',
+  const expected = ['teams', 'advstaff', 'advreq', 'advappr', 'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
   for (const id of expected) assert.ok(mgmt.includes(id), id + ' is flagged div:mgmt');
@@ -2551,7 +2551,7 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   const nav = app.slice(app.indexOf("{ id:'advstaff',"), app.indexOf("{ id:'legal',"));
   for (const id of ['leavereq', 'leaveappr', 'leaverep']) assert.ok(new RegExp("\\{ id:'" + id + "',").test(nav), id + ' sits directly after the advance block');
   assert.ok(/leavereq:'leave', leaveappr:'leave', leaverep:'leave'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'all three map to the one leave module');
-  assert.ok(/'advrep', 'leavereq', 'leaveappr', 'leaverep', 'impreq'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order, between advance and imprest');
+  assert.ok(/'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'impreq'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order, between advance and imprest -- accom/accomrep (handbook Part 218) now sit between leave and imprest');
   // FN (the dispatch map) and FN_TAB (the permission gate) are both in portal-core.js, not app.html.
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2000);
@@ -2565,6 +2565,31 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   const meSrc = readFileSync(join(PUBLIC, '..', 'api', 'me.js'), 'utf8');
   assert.ok(/withoutIdleApprovalTab\(supabase, user,\s*\n\s*await withoutIdleApprovalTab\(supabase, user, user\.tabs\), 'leaveappr'\)/.test(meSrc),
     'leaveappr goes through the same idle-approver check advappr does, not a second copy of the rule');
+});
+
+/* WEEKLY ACCOMMODATION (handbook Part 218) -- the same gap the leave test above exists to catch, checked again for the tab that came after it:
+   a tab wired into NAV, MGMT_ORDER, MOD_OF and portal-core.js's FN / FN_TAB is still invisible to everyone, admin included, until it is also in
+   auth.js's ADMIN_TABS / EXTRA_TABS. */
+test('accom / accomrep: granted like leave\'s own tabs -- admin from the start, a role when ticked; the benchmark card stays settings-only', async () => {
+  const { ADMIN_TABS, EXTRA_TABS, USER_TABS } = await import('../api/_lib/auth.js');
+  for (const id of ['accom', 'accomrep']) {
+    assert.ok(ADMIN_TABS.includes(id), id + ' is not in ADMIN_TABS -- an admin would not see it either');
+    assert.ok(EXTRA_TABS.includes(id), id + ' is not in EXTRA_TABS -- the role editor could not offer it');
+    assert.ok(!USER_TABS.includes(id), id + ' should start admin-only, ticked onto a role like leavereq');
+  }
+  const app = appSrc();
+  const nav = app.slice(app.indexOf("{ id:'leavereq',"), app.indexOf("{ id:'impreq',"));
+  for (const id of ['accom', 'accomrep']) assert.ok(new RegExp("\\{ id:'" + id + "',").test(nav), id + ' sits directly after the leave block, before imprest');
+  assert.ok(/accom:'accom', accomrep:'accom'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'both map to the one accom module');
+  const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
+  const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2200);
+  for (const fn of ['accommodationMine', 'accommodationReport', 'accommodationMarkPaid', 'accommodationBenchGet', 'accommodationBenchSave', 'accommodationBenchClear']) {
+    assert.ok(new RegExp('\\b' + fn + '\\b').test(fnMap), fn + ' is not in the FN dispatch map');
+  }
+  assert.ok(/accommodationMine: \['accom'\], accommodationReport: \['accomrep'\], accommodationMarkPaid: \['accomrep'\],/.test(pc),
+    'the leader\'s own tab and Finance\'s list and its mark-as-paid are each gated on their own tab');
+  assert.ok(/accommodationBenchGet: \['accomrep', 'settings'\], accommodationBenchSave: \['settings'\], accommodationBenchClear: \['settings'\],/.test(pc),
+    'Finance may READ the benchmark (to see who is enrolled); only Settings may SAVE or CLEAR it');
 });
 
 /* "clicking name on omba likizo - Imeshindikana / Could not load. Cannot set properties of null
@@ -3428,6 +3453,8 @@ test('advance: decisions, new requests, Finalize and Reopen read the month state
       : /settingFresh_\(db, ADV_MONTHS_KEY\)/.test(b);
     assert.ok(fresh, fn + ' reads the month state fresh');
     assert.ok(!/settingGet\(db, ADV_MONTHS_KEY\)/.test(b) && !/cfg\.get\(ADV_MONTHS_KEY/.test(b) && !/settingsMemo_\(/.test(b), fn + ' does not read it through the memo');
+    // a failed read is no reason to refuse a decision (Part 135): none of these four ever asks for strict
+    assert.ok(!/\{ strict: true \}/.test(b), fn + ' does not ask for strict');
   }
   // settingsFresh_ (Part 206): the keys asked for, in one query straight from the database; the memo is told; a failed read falls back to the memo
   const many = strip(core.slice(core.indexOf('async function settingsFresh_('), core.indexOf('\n}\n', core.indexOf('async function settingsFresh_('))));
@@ -3437,8 +3464,11 @@ test('advance: decisions, new requests, Finalize and Reopen read the month state
   const fresh = strip(core.slice(core.indexOf('async function settingFresh_('), core.indexOf('\n}\n', core.indexOf('async function settingFresh_('))));
   assert.ok(/db\.from\('settings'\)\.select\('value'\)\.eq\('key', String\(key\)\)\.limit\(1\)/.test(fresh), 'one row by its key, straight from the database');
   assert.ok(/settingsCachePut_\(db, key, v\)/.test(fresh) && /catch \(e\)\s*\{\s*if \(strict\) throw settingsUnread_\(\);\s*return settingGet\(db, key\);/.test(fresh), 'the memo is told what was read, and a failed read falls back to it (never a refused decision)');
-  // the decisions, the requests, Finalize and Reopen do NOT ask for strict (a failed read is no reason to refuse a decision: Part 135); only the roles' amounts, written back whole, do
-  assert.equal((core.match(/\{ strict: true \}/g) || []).length, 2, 'two callers ask for strict: the save of a role\'s amounts and the taking-off of one');
+  // only a WRITE that is itself written back whole asks for strict (Part 206, addendum 1): the advance amounts' own save and clear, scoped to their own bodies so an
+  // unrelated feature's later, equally legitimate use of the same pattern (the accommodation benchmark, Part 218) can never make this assertion drift.
+  for (const fn of ['advAmountsSave', 'advAmountsRoleClear']) {
+    assert.equal((body(fn).match(/\{ strict: true \}/g) || []).length, 1, fn + ' asks for strict exactly once');
+  }
 });
 
 /* ===================================================================================================================

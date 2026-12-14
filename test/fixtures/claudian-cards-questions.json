@@ -2886,6 +2886,34 @@
    "advance report inaonyesha account ya zamani hata nimebadilisha kwenye staff data kwn",
    "bank acount inaonyesha blank kwenye payroll ya advance nifanyeje"
   ],
+  "hr-accommodation-leader": [
+   "Je, nimefuzu kwa malazi ya wiki hii?",
+   "What does the Malazi / Accommodation tab show me?",
+   "Kwa nini nimeandikwa haijaandikishwa kwenye malazi?",
+   "How is the accommodation benchmark worked out for my role?",
+   "Sikuwa na rekodi ya mauzo wiki iliyopita, itaathiri vipi malazi yangu?",
+   "Do I qualify for Monday's accommodation payout?",
+   "Kiwango cha malazi kinawekwaje na admin?",
+   "What happens if I meet only two of the three targets for accommodation?",
+   "Mbona tab ya malazi inasema sijaandikishwa?",
+   "Is the accommodation benchmark the same as the weekly report target?",
+   "Nataka kujua kama nimefikia malengo ya malazi wiki hii",
+   "What teams does the accommodation tab use to measure my sales and collection?"
+  ],
+  "hr-accommodation-report": [
+   "Ripoti ya malazi inaonyesha nini kwa kila kiongozi?",
+   "How do I mark a leader's accommodation as paid?",
+   "Nimebonyeza imelipwa kimakosa, naweza kuondoa alama hiyo?",
+   "Which roles are enrolled in accommodation this week?",
+   "Nani amefuzu kwa malazi wiki hii kati ya wafanyakazi wangu?",
+   "Where do I set the accommodation benchmark for each role?",
+   "Orodha ya malazi ya wiki inatoka wapi kwa fedha?",
+   "As finance, how do I know who still needs to be paid accommodation this week?",
+   "Ninawezaje kubadilisha kiasi cha malazi kwa OPM?",
+   "Does marking accommodation paid affect the leader's own figures?",
+   "Kwa nini meneja mmoja haonekani kwenye ripoti ya malazi?",
+   "What is the weekly payout amount on the accommodation report settings?"
+  ],
   "hr-advance-amounts": [
    "nataka kubadilisha kiasi cha advance kwenye orodha ya viwango",
    "ninawezaje kuongeza kiasi kipya cha advance ambacho staff wataweza kuomba",

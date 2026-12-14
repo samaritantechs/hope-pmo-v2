@@ -102,13 +102,16 @@ export const AUDITED = new Set([
   /* Who hears the imprest broadcast alerts -- a privacy setting, so its every change is logged
      under the code that made it. */
   'pushPolicySave',
+  /* Weekly Accommodation (handbook Part 218): marking a week's payout paid or taking that back is money against a named leader, and the role benchmark that
+     decides who is enrolled at all (and the weekly amount) is a setting exactly like the advance amounts above -- both audited the same way. */
+  'accommodationMarkPaid', 'accommodationBenchSave', 'accommodationBenchClear',
 ]);
 
 /** The ONLY argument fields that ever reach the table. Anything not named here is dropped --
     which is the point, and is why this is a list of what is kept rather than a list of what is
     stripped. A new argument nobody thought about is excluded by default. */
 // amounts: the salary-advance list, numbers only (see subjectOf); overwriteUnreadable: a role's amounts saved over a row that could not be read (handbook Part 206, addendum 1)
-const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts', 'overwriteUnreadable'];
+const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts', 'overwriteUnreadable', 'periodStart'];
 
 /** One short line describing WHICH thing was acted on, or null. Never an amount, never a phone
     number, never free text. Capped hard, because a caller can put anything in a field. */
