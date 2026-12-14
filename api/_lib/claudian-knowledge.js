@@ -210,6 +210,7 @@ export const TAB_NOTES = {
   writeoff: ['Write-off', 'Defaulters 18+ months past chronic date. Everyone ticks the Extra followup checklist on the card (death, disability, notice, broker, court, bankruptcy, disappeared); this tab reads it. Death, disability or 3 reasons: direct list. Admin confirms.'],
   accom: ['Malazi / Accommodation', 'A leader\'s own weekly accommodation benchmark: last full week\'s sales, collection and recovery against the admin\'s own threshold for their role, and whether they qualify for Monday\'s payout. A role with no benchmark set is not enrolled.'],
   accomrep: ['Ripoti ya malazi / Accommodation report', 'Finance\'s automated weekly list: every leader of every role the admin has given an accommodation benchmark, last full week\'s figures against it, and Mark as paid.'],
+  hopeadmin: ['Hope Admin', 'Leadership onboarding, apart from the Settings admin screens: each leader\'s state (exempt, grace, blocked, complete), their appointment letter, and training confirmation. Incomplete past a two-Monday grace period blocks Weekly Accommodation.'],
   restructure: ['Loan Restructuring', 'Restructure requests, who is eligible and the decisions.'],
   credit: ['Credit Analysts', 'The credit analysts\' book and statistics.'],
   reports: ['Leader Reports', 'Reports by leader.'],

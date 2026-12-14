@@ -33,7 +33,7 @@ const PUBLIC = new URL('../public/', import.meta.url).pathname;
    core first, so every slice that starts and ends inside one module still works; a slice that
    starts in a module and ends in the core bounds itself with page('name') instead. */
 const appCore = () => readFileSync(join(PUBLIC, 'app.html'), 'utf-8');
-const MODS = ['deduct', 'advance', 'leave', 'accom', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
+const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
 const page = name => readFileSync(join(PUBLIC, 'mod', name + '.js'), 'utf-8');
 const appSrc = () => appCore() + '\n' + MODS.map(page).join('\n');
 const scratch = mkdtempSync(join(tmpdir(), 'pages-'));
@@ -1263,7 +1263,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   // Out of the vm realm (its Array is not this realm's Array, and strict deepEqual minds).
   const nav = JSON.parse(JSON.stringify(ctx.NAV)), order = JSON.parse(JSON.stringify(ctx.MGMT_ORDER));
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
-  const expected = ['teams', 'advstaff', 'advreq', 'advappr', 'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'deduct',
+  const expected = ['teams', 'advstaff', 'advreq', 'advappr', 'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'hopeadmin', 'impreq', 'impappr', 'imprep', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
   for (const id of expected) assert.ok(mgmt.includes(id), id + ' is flagged div:mgmt');
@@ -2551,7 +2551,7 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   const nav = app.slice(app.indexOf("{ id:'advstaff',"), app.indexOf("{ id:'legal',"));
   for (const id of ['leavereq', 'leaveappr', 'leaverep']) assert.ok(new RegExp("\\{ id:'" + id + "',").test(nav), id + ' sits directly after the advance block');
   assert.ok(/leavereq:'leave', leaveappr:'leave', leaverep:'leave'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'all three map to the one leave module');
-  assert.ok(/'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'impreq'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order, between advance and imprest -- accom/accomrep (handbook Part 218) now sit between leave and imprest');
+  assert.ok(/'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'hopeadmin', 'impreq'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order, between advance and imprest -- accom/accomrep (handbook Part 218) and hopeadmin (Part 219) now sit between leave and imprest');
   // FN (the dispatch map) and FN_TAB (the permission gate) are both in portal-core.js, not app.html.
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2000);
@@ -2590,6 +2590,33 @@ test('accom / accomrep: granted like leave\'s own tabs -- admin from the start, 
     'the leader\'s own tab and Finance\'s list and its mark-as-paid are each gated on their own tab');
   assert.ok(/accommodationBenchGet: \['accomrep', 'settings'\], accommodationBenchSave: \['settings'\], accommodationBenchClear: \['settings'\],/.test(pc),
     'Finance may READ the benchmark (to see who is enrolled); only Settings may SAVE or CLEAR it');
+});
+
+/* HOPE ADMIN (handbook Part 219) -- the same gap again, checked for the tab that came right after accom/accomrep: leadership onboarding,
+   distinct from the system's own Settings/usermgmt admin screens (the owner's own words, 12 Dec 2026). */
+test('hopeadmin: granted like accom\'s own tab -- admin from the start, a role when ticked; both writes are admin-only and audited', async () => {
+  const { ADMIN_TABS, EXTRA_TABS, USER_TABS } = await import('../api/_lib/auth.js');
+  assert.ok(ADMIN_TABS.includes('hopeadmin'), 'hopeadmin is not in ADMIN_TABS -- an admin would not see it either');
+  assert.ok(EXTRA_TABS.includes('hopeadmin'), 'hopeadmin is not in EXTRA_TABS -- the role editor could not offer it');
+  assert.ok(!USER_TABS.includes('hopeadmin'), 'hopeadmin should start admin-only, ticked onto a role like accomrep');
+  const app = appSrc();
+  const nav = app.slice(app.indexOf("{ id:'accomrep',"), app.indexOf("{ id:'legal',"));
+  assert.ok(/\{ id:'hopeadmin',/.test(nav), 'hopeadmin sits directly after accomrep, before legal');
+  assert.ok(/hopeadmin:'hopeadmin'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'maps to its own module, not accom\'s');
+  const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
+  const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2200);
+  for (const fn of ['hopeAdminList', 'hopeAdminLetterGet', 'hopeAdminUploadLetter', 'hopeAdminConfirmTraining']) {
+    assert.ok(new RegExp('\\b' + fn + '\\b').test(fnMap), fn + ' is not in the FN dispatch map');
+  }
+  assert.ok(/hopeAdminList: \['hopeadmin'\], hopeAdminLetterGet: \['hopeadmin'\], hopeAdminUploadLetter: \['hopeadmin'\], hopeAdminConfirmTraining: \['hopeadmin'\],/.test(pc),
+    'the list, the letter read and both writes are each gated on the one tab');
+  const auditSrc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'audit.js'), 'utf8');
+  for (const fn of ['hopeAdminUploadLetter', 'hopeAdminConfirmTraining']) {
+    assert.ok(new RegExp("'" + fn + "'").test(auditSrc), fn + ' is not in AUDITED -- a view-only code could write it');
+  }
+  for (const fn of ['hopeAdminList', 'hopeAdminLetterGet']) {
+    assert.ok(!new RegExp("'" + fn + "'").test(auditSrc), fn + ' is a read and must not be in AUDITED (the two writes above are)');
+  }
 });
 
 /* "clicking name on omba likizo - Imeshindikana / Could not load. Cannot set properties of null

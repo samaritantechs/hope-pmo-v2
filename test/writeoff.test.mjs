@@ -491,7 +491,7 @@ test('NOTHING OF THIS IS ON THE UPLOAD OR THE CALL APP, and the module is loaded
   for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/call-core.js', 'api/_lib/notify.js']) assert.ok(!/writeoff/i.test(strip(rd(f))), f + ' knows nothing of the write-off tab');
   const core = strip(rd('api/_lib/portal-core.js'));
   assert.ok(!/from '\.\/writeoff\.js'/.test(core), 'no static import: api/upload.js imports portal-core.js and must not pay for this module');
-  assert.equal((core.match(/import\('\.\/writeoff\.js'\)/g) || []).length, 13, 'thirteen lazy imports, one for each function (the six of part 1, the admin\'s two and the staff\'s five of Part 177)');
+  assert.equal((core.match(/import\('\.\/writeoff\.js'\)/g) || []).length, 14, 'fourteen lazy imports, one for each function (the six of part 1, the admin\'s two and the staff\'s five of Part 177, and hopeAdminUploadLetter\'s own reuse of decodePaper, Part 219)');
 });
 
 test('WHAT THE TAB COSTS THE DATABASE: the list is one read of the day, one of the cases and one of the papers\' names for every sixty; a card is three; no deck is read twice', async () => {

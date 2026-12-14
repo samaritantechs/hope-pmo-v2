@@ -2886,6 +2886,20 @@
    "advance report inaonyesha account ya zamani hata nimebadilisha kwenye staff data kwn",
    "bank acount inaonyesha blank kwenye payroll ya advance nifanyeje"
   ],
+  "admin-leader-onboarding": [
+   "What is the Hope Admin tab for?",
+   "Kwa nini meneja mpya amezuiwa kwenye malazi?",
+   "How long is the grace period before onboarding blocks accommodation?",
+   "Je, nahitaji kupakia hati ya uteuzi kwa viongozi wote?",
+   "Does a long-standing GMO need an appointment letter uploaded?",
+   "Nimempandisha meneja mpya wiki hii, lini atazuiwa kama hajakamilisha?",
+   "Who confirms the training for a new manager?",
+   "Mbona uandikishaji hausemi chochote kuhusu meneja wa zamani?",
+   "What counts as a new leader for onboarding purposes?",
+   "Nikiweka hati ya uteuzi, je uthibitisho wa mafunzo utafutika?",
+   "Is Hope Admin the same tab as Settings?",
+   "Kiongozi akizuiwa kwenye ripoti ya malazi, hilo linamaanisha nini?"
+  ],
   "hr-accommodation-leader": [
    "Je, nimefuzu kwa malazi ya wiki hii?",
    "What does the Malazi / Accommodation tab show me?",

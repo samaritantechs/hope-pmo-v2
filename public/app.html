@@ -970,7 +970,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-14-a';
+var BUILD = '2026-12-14-b';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1263,6 +1263,11 @@ var NAV = [
      the admin, the benchmark settings card. public/mod/accom.js. */
   { id:'accom',       div:'mgmt', label:'Malazi / Accommodation', ic:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/>' },
   { id:'accomrep',    div:'mgmt', label:'Ripoti ya malazi / Accommodation report', ic:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/><path d="M9 21v-4h2v4"/>' },
+  /* HOPE ADMIN (handbook Part 219) -- "new managers/GMOs need an appointment-letter PDF + training confirmation via a NEW 'Hope Admin'
+     tab (distinct from the existing system Admin: 'because its not system admin'), 2-Monday grace before it blocks Accommodation"
+     (the owner, 12 Dec 2026, the tasking, item 10). Leadership onboarding for every role Accommodation can enrol, not the system's
+     own Settings/usermgmt screens: a leader in place before 14 Dec 2026 is exempt and never asked for either paper. public/mod/hopeadmin.js. */
+  { id:'hopeadmin',   div:'mgmt', label:'Hope Admin', ic:'<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9.5 12l1.8 1.8L15 10"/>' },
   { id:'legal',       label:'Legal / Demand Notices', ic:'<path d="M3 6l9-3 9 3"/><path d="M6 9v7a6 6 0 0 0 12 0V9"/><path d="M3 6l3 3M21 6l-3 3"/>' },
   /* THE FRAUD DETECTOR -- "every approved loan with a number or name among customer, guarantor
      or receiver that still exists in an another approved of the three columns or in the current
@@ -1406,7 +1411,7 @@ var HIDDEN_VIEWS = ['findcust', 'monthreport', 'cmmonth', 'teamtrend'];
    by the working day the HOPE PMO list follows). Nothing else about them changes: same ids,
    same ticks on Roles & access (in their own list there too), same gate, same screens. A tab
    that is not here is HOPE PMO's. To move one, flag it and place it here. */
-var MGMT_ORDER = ['teams', 'advstaff', 'advreq', 'advappr', 'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'deduct',
+var MGMT_ORDER = ['teams', 'advstaff', 'advreq', 'advappr', 'advrep', 'leavereq', 'leaveappr', 'leaverep', 'accom', 'accomrep', 'hopeadmin', 'impreq', 'impappr', 'imprep', 'deduct',
   'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
 function isMgmtId_(id){ var n = NAV.filter(function(x){ return x.id===id; })[0]; return !!(n && n.div === 'mgmt'); }
 
@@ -1560,7 +1565,7 @@ function buildNav(){
    opened; the three places that could run earlier are guarded (window.wireDevices, bpWire_,
    presStop). */
 var MOD_OF = { deduct:'deduct', advreq:'advance', advappr:'advance', advrep:'advance', advstaff:'advance',
-  leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom',
+  leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom', hopeadmin:'hopeadmin',
   legal:'legal', fraud:'fraud', writeoff:'writeoff', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest',
   devlock:'devices', devunlock:'devices', teams:'admin', settings:'admin', usermgmt:'admin', bonusplan:'bonusplan', checklist:'checklist', present:'present',
   /* THE REPORTS AND ANALYSIS SCREENS -- read, not worked: the month report and team trend,
