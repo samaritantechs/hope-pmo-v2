@@ -208,6 +208,8 @@ export const TAB_NOTES = {
   legal: ['Legal / Demand Notices', 'Issue and reprint demand notices; recovery by week, per lawyer.'],
   fraud: ['Fraud Detector', 'Parties of approved loans against each other and against the defaults sheet.'],
   writeoff: ['Write-off', 'Defaulters 18+ months past chronic date. Everyone ticks the Extra followup checklist on the card (death, disability, notice, broker, court, bankruptcy, disappeared); this tab reads it. Death, disability or 3 reasons: direct list. Admin confirms.'],
+  accom: ['Malazi / Accommodation', 'A leader\'s own weekly accommodation benchmark: last full week\'s sales, collection and recovery against the admin\'s own threshold for their role, and whether they qualify for Monday\'s payout. A role with no benchmark set is not enrolled.'],
+  accomrep: ['Ripoti ya malazi / Accommodation report', 'Finance\'s automated weekly list: every leader of every role the admin has given an accommodation benchmark, last full week\'s figures against it, and Mark as paid.'],
   restructure: ['Loan Restructuring', 'Restructure requests, who is eligible and the decisions.'],
   credit: ['Credit Analysts', 'The credit analysts\' book and statistics.'],
   reports: ['Leader Reports', 'Reports by leader.'],

@@ -107,8 +107,17 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // 447 to 460, and the reason is Part 215's again: in eleven of the new card's twelve questions its sibling of the same screen is put first (a question about complaints says
   // "lalamiko" or "complaint", which are that card's keys) and BOTH cards are sent. No older question lost a card (tools/claudian-cards-compare.mjs: 4 of 15,084 pairs differ,
   // all four the sibling's own questions about the window and the team box, which now get the new card as well; none pushed out, no weight moved).
-  assert.ok(M.wrongFirst <= 460, M.wrongFirst + ' had another card first (measured 455; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 72, M.none + ' found no card at all (measured 68)');
+  // Part 218 (14 Dec): the two Weekly Accommodation cards (hr-accommodation-leader, hr-accommodation-report) and their 24 questions were added. Measured before them, on 1,320
+  // questions of 110 cards: 1,023 found, 796 first, 455 with another card first, 69 with none. With them, on 1,344 of 112: 1,033 found (their own 6 and 4 of 12), 801 first, 470
+  // with another card first, 73 with none. BOTH ceilings moved: a brand-new topic has no sibling card of the same screen to share the load with (every other recent addition did),
+  // so several of its own questions are won outright by an existing report/weekly/imprest card whose ordinary words ("report", "weekly", "paid") it also carries, and four of the
+  // twenty-four carry no keyed topic word of their own at all and find nothing. tools/claudian-cards-compare.mjs --baseline <the file as it stood before this Part>: 2,526
+  // questions x 6 personas = 15,156 pairs; 7 differ, and NONE of the 7 is toward or because of either new card -- adding any card raises N, the card count the weight formula
+  // divides by, which alone can tip an existing close tie between two UNRELATED older cards: six of the seven are hr-imprest-request and hr-imprest-retire swapping which comes
+  // first for the same two Swahili retirement questions (both still returned, just reordered), and one is hr-advance-closed alone where hr-imprest-retire used to ride with it too
+  // (for "ni advance ngapi zimelipwa mwezi uliopita"); hr-advance-closed's own place as the first card is unchanged in all seven.
+  assert.ok(M.wrongFirst <= 470, M.wrongFirst + ' had another card first (measured 470; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 73, M.none + ' found no card at all (measured 73; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });

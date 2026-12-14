@@ -1,0 +1,391 @@
+/* WEEKLY ACCOMMODATION (handbook Part 218). The owner, 12 Dec 2026, the tasking:
+
+     "Managers request weekly accommodation but that must be on performance conditions benchmark so when a role marked for weekly
+      accommodation user, they'll always see their progress and can automatically go to weekly accommodation report if they meet
+      set targets unless they don't -- so finance manager will be granted accommodation tab and only get weekly list there that is
+      automated like from gmos and managers who achieved the last week benchmark set for accommodation -- they pay that every
+      Monday using last week report."
+
+   TWO SCREENS, ONE RULE (accomMet, api/_lib/accommodation.js, never worked out twice): the leader's own Malazi / Accommodation tab
+   (accommodationMine) and Finance's Ripoti ya malazi / Accommodation report (accommodationReport) both judge the SAME week --
+   last FULL week, the Monday that is not this week's -- against the SAME per-role benchmark, read off the SAME performance_records
+   rows stars.js's leaderStarsDetail already trusts. Held here:
+     - the pure rule (accomBenchRolesOf, accomBenchForRole, accomBenchCheck, accomMet, accomRoleKey): tolerant of a row edited by
+       hand, a role with no benchmark is simply not enrolled, a metric with no stored record reads null (never a false pass);
+     - accomWeekOf: the one week both screens read, the Monday leaderStarsDetail would derive from `nowMs` on its own;
+     - accommodationMine: a leader's own role against their own teams, through the real door;
+     - accommodationReport: every enrolled leader company-wide, cached, merged with accommodation_payouts when that table exists
+       and gracefully degraded (payoutsReady: false, a note) when db/RUN-ME-104 has not been run yet;
+     - accommodationMarkPaid: Finance's one write (mark paid / take it back), refused the same way when the table is missing;
+     - accommodationBenchGet/Save/Clear: the admin's own card, the exact freshness/unreadable-row guard advAmountsSave already
+       uses for a per-role setting, so two servers cannot write one another's save away;
+     - THE REGRESSION this file exists to pin: accommodationReport and accommodationMine must read the SAME week for the SAME
+       leader. The report used to re-derive "now" from the already-subtracted week string and hand it back into leaderStarsDetail,
+       which subtracts a week AGAIN -- so Finance's list quietly read two weeks ago while the leader's own tab read one. Fixed by
+       threading the real nowMs through unchanged; this test seeds performance_records on ONE week only and would fail on either
+       screen reading the wrong one. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeDb } from './fake-db.mjs';
+
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+const A = await import('../api/_lib/accommodation.js');
+const { portalApi, PORTAL_FUNCTIONS, accomWeekOf } = await import('../api/_lib/portal-core.js');
+const { AUDITED } = await import('../api/_lib/audit.js');
+
+const NOW = Date.parse('2026-12-16T09:00:00Z');           // a Wednesday; this week began Monday 14 Dec, so the LAST FULL week is 7-13 Dec
+const LAST_WEEK = '2026-12-07';
+const PM = (metric, name, value, basis, week = LAST_WEEK) => ({ period: 'week', period_start: week, metric, scope: 'team', name, value, basis, pct: null });
+
+const book = (overrides = {}) => ({
+  settings: [], accommodation_payouts: [],
+  teams: [
+    { team: 'KONGOWE', zone: 'DAR EAST', team_code: 'KON 1', gmo: 'GRACE GMO', manager: 'MUSA MANAGER', opm: null, recovery: null, credit: null, expected: null, bike: null },
+    { team: 'MBEZI', zone: 'DAR EAST', team_code: 'MBZ 1', gmo: 'GRACE GMO', manager: 'MUSA MANAGER', opm: null, recovery: null, credit: null, expected: null, bike: null },
+    { team: 'TEGETA', zone: 'DAR EAST', team_code: 'TEG 1', gmo: null, manager: 'PILI PMO', opm: null, recovery: null, credit: null, expected: null, bike: null },
+  ],
+  access_codes: [], staff_registry: [], call_agents: [],
+  performance_records: [], advance_requests: [], leave_requests: [], audit_log: [],
+  ...overrides,
+});
+const ADMIN = { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings', 'accomrep'], allTabs: true };
+const FINANCE = { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['accomrep'] };
+const GMO = { code: 'GD', name: 'GRACE GMO', role: 'GMO', teams: ['KONGOWE', 'MBEZI'], tabs: ['accom'] };
+const MANAGER = { code: 'MM', name: 'MUSA MANAGER', role: 'MANAGER', teams: ['KONGOWE', 'MBEZI'], tabs: ['accom'] };
+const OFFICER = { code: 'FO', name: 'AN OFFICER', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['accom'] };
+const OUTSIDER = { code: 'OUT', name: 'NOBODY HERE', role: 'MANAGER', teams: ['NOWHERE'], tabs: ['accom'] };
+const VIEW = { code: 'VW', name: 'THE VIEWER', role: 'MANAGEMENT', teams: null, tabs: ['accomrep', 'settings'], readOnly: true };
+const BYSTANDER = { code: 'BY', name: 'A BYSTANDER', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: [] };
+
+/* ---------------- the pure rule ---------------- */
+
+test('ACCOM_ROLE_KEY: trimmed and upper-cased, blank reads blank', () => {
+  assert.equal(A.accomRoleKey(' gmo '), 'GMO');
+  assert.equal(A.accomRoleKey(null), '');
+  assert.equal(A.accomRoleKey(undefined), '');
+});
+
+test('ACCOMBENCHROLESOF: a role\'s full benchmark, read tolerantly; a HALF benchmark is no benchmark at all', () => {
+  const full = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 100, amount: 40000 } });
+  assert.deepEqual(A.accomBenchRolesOf(full), {
+    GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 },
+    MANAGER: { sales: 90, collection: 90, recovery: 100, amount: 40000 },
+  });
+  // a role compared trimmed and upper-cased, named twice: the second wins (the same convention adv-amounts.js uses for a role's own list)
+  assert.deepEqual(Object.keys(A.accomBenchRolesOf(JSON.stringify({ ' gmo ': { sales: 1, collection: 1, recovery: 1, amount: 1 }, GMO: { sales: 2, collection: 2, recovery: 2, amount: 2 } }))), ['GMO']);
+  // one field missing drops the WHOLE entry -- a half-set benchmark is treated as none, never as "zero target"
+  assert.deepEqual(A.accomBenchRolesOf(JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110 } })), {});
+  assert.deepEqual(A.accomBenchRolesOf(JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: -1 } })), {}, 'a field out of range drops the entry too');
+  for (const junk of [null, undefined, '', '   ', 'not json', '[1,2]', '"text"', '{"GMO":"soon"}', '{"GMO":[1,2,3]}']) {
+    assert.deepEqual(A.accomBenchRolesOf(junk), {}, JSON.stringify(junk) + ' reads as no role enrolled');
+  }
+});
+
+test('ACCOMBENCHFORROLE: the role\'s own benchmark, or null -- NEVER a fallback to a general one, since accommodation is opt-in per role', () => {
+  const stored = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  assert.deepEqual(A.accomBenchForRole(stored, 'GMO'), { sales: 100, collection: 95, recovery: 110, amount: 50000 });
+  assert.deepEqual(A.accomBenchForRole(stored, ' gmo '), { sales: 100, collection: 95, recovery: 110, amount: 50000 }, 'trimmed and upper-cased');
+  assert.equal(A.accomBenchForRole(stored, 'MANAGER'), null, 'a role with none is null, not the GMO\'s list');
+  assert.equal(A.accomBenchForRole(stored, ''), null);
+  assert.equal(A.accomBenchForRole(stored, null), null);
+  assert.equal(A.accomBenchForRole('broken json', 'GMO'), null, 'a setting that cannot be read gives nobody a benchmark');
+});
+
+test('ACCOMBENCHSOURCE: none / saved / invalid -- for the admin\'s card to say whether a hand-edited row is still readable', () => {
+  assert.equal(A.accomBenchSource(undefined), 'none');
+  assert.equal(A.accomBenchSource(''), 'none');
+  assert.equal(A.accomBenchSource('{}'), 'saved');
+  assert.equal(A.accomBenchSource(JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } })), 'saved');
+  assert.equal(A.accomBenchSource('not json at all'), 'invalid');
+  assert.equal(A.accomBenchSource('[1,2,3]'), 'invalid', 'valid JSON, but not an object of roles');
+});
+
+test('ACCOMBENCHCHECK: validates one role\'s benchmark before it is saved; a bilingual reason when it does not pass', () => {
+  assert.deepEqual(A.accomBenchCheck({ sales: 100, collection: 95, recovery: 110, amount: 50000 }), { bench: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  assert.deepEqual(A.accomBenchCheck({ sales: '100', collection: '95', recovery: '110', amount: '50,000' }), { bench: { sales: 100, collection: 95, recovery: 110, amount: 50000 } }, 'numeric strings and comma thousands read');
+  assert.ok(A.accomBenchCheck({ sales: 100, collection: 95, recovery: 110 }).why, 'amount missing');
+  assert.ok(A.accomBenchCheck({ sales: -1, collection: 95, recovery: 110, amount: 50000 }).why, 'sales below the floor');
+  assert.ok(A.accomBenchCheck({ sales: 501, collection: 95, recovery: 110, amount: 50000 }).why, 'sales over the ceiling');
+  assert.ok(A.accomBenchCheck({ sales: 100, collection: 95, recovery: 110, amount: 10000001 }).why, 'amount over the ceiling');
+  assert.ok(A.accomBenchCheck(null).why);
+  assert.ok(A.accomBenchCheck('not an object').why);
+  for (const r of ['why', A.accomBenchCheck({ sales: 100, collection: 95, recovery: 110, amount: 50000 }).why]) assert.ok(typeof r === 'string' || r === undefined);
+});
+
+test('ACCOMMET: all three met is met=true; ONE explicit miss is met=false whatever the others read; nothing short of a miss is met=null, never a false pass', () => {
+  const bench = { sales: 100, collection: 95, recovery: 110, amount: 50000 };
+  assert.deepEqual(A.accomMet({ sales: 100, collection: 95, recovery: 110 }, bench).met, true, 'exactly at target counts');
+  assert.deepEqual(A.accomMet({ sales: 120, collection: 100, recovery: 115 }, bench).met, true);
+  assert.deepEqual(A.accomMet({ sales: 99, collection: 100, recovery: 115 }, bench).met, false, 'one real miss fails it outright');
+  // a metric the register has no stored record for yet is UNKNOWN, not a miss -- met stays null (not measured) rather than reading as a pass or a fail
+  assert.equal(A.accomMet({ sales: null, collection: 100, recovery: 115 }, bench).met, null, 'nothing has failed yet, but sales is not known either');
+  assert.equal(A.accomMet({ sales: null, collection: null, recovery: null }, bench).met, null);
+  // a real miss still wins even beside an unmeasured metric
+  assert.equal(A.accomMet({ sales: 50, collection: null, recovery: 115 }, bench).met, false);
+  const judged = A.accomMet({ sales: 120, collection: 50, recovery: null }, bench);
+  assert.deepEqual(judged.per, { sales: true, collection: false, recovery: null }, 'the per-metric breakdown for the card');
+});
+
+/* ---------------- accomWeekOf: the one week both screens read ---------------- */
+
+test('ACCOMWEEKOF: the Monday that is not this week\'s -- the same arithmetic leaderStarsDetail does internally from the real "now"', () => {
+  assert.equal(accomWeekOf(NOW), LAST_WEEK);
+  // a Monday itself: still last week's Monday, never itself
+  assert.equal(accomWeekOf(Date.parse('2026-12-14T06:00:00Z')), LAST_WEEK);
+});
+
+/* ---------------- accommodationMine: a leader's own tab ---------------- */
+
+test('ACCOMMODATIONMINE: a role with no leader-column mapping at all is simply not enrolled, no benchmark needed to say so', async () => {
+  const db = fakeDb(book());
+  assert.deepEqual(await portalApi(db, OFFICER, 'accommodationMine', {}, NOW), { enrolled: false });
+});
+
+test('ACCOMMODATIONMINE: the role maps to a column, but the admin has set no benchmark for it -- not enrolled, the role is still named', async () => {
+  const db = fakeDb(book());
+  assert.deepEqual(await portalApi(db, GMO, 'accommodationMine', {}, NOW), { enrolled: false, role: 'GMO' });
+});
+
+test('ACCOMMODATIONMINE: enrolled, with the leader\'s own week against the benchmark -- the exact performance_records read leaderStarsDetail already makes', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  const pr = [PM('sales', 'KONGOWE', 100, 100), PM('collection', 'KONGOWE', 95, 100), PM('recovery', 'KONGOWE', 120, 100),
+    PM('sales', 'MBEZI', 100, 100), PM('collection', 'MBEZI', 95, 100), PM('recovery', 'MBEZI', 100, 100)];
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: pr }));
+  const r = await portalApi(db, GMO, 'accommodationMine', {}, NOW);
+  assert.equal(r.enrolled, true);
+  assert.equal(r.role, 'GMO');
+  assert.equal(r.week, LAST_WEEK);
+  assert.deepEqual(r.bench, { sales: 100, collection: 95, recovery: 110, amount: 50000 });
+  assert.equal(r.sales, 100);
+  assert.equal(r.collection, 95);
+  // recovery: (120+100)/(100+100) = 110, to within the usual floating-point slack (220/200 is not exactly 1.1 in binary)
+  assert.ok(Math.abs(r.recovery - 110) < 1e-9, 'recovery is ' + r.recovery);
+  assert.equal(r.met, true);
+  assert.deepEqual(r.per, { sales: true, collection: true, recovery: true });
+  assert.deepEqual(r.teams, ['KONGOWE', 'MBEZI']);
+});
+
+test('ACCOMMODATIONMINE: a week the register has nothing stored for yet reads not-measured, never a false pass or a thrown error', async () => {
+  const bench = JSON.stringify({ MANAGER: { sales: 100, collection: 95, recovery: 110, amount: 40000 } });
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: [] }));
+  const r = await portalApi(db, MANAGER, 'accommodationMine', {}, NOW);
+  assert.equal(r.enrolled, true);
+  assert.equal(r.sales, null); assert.equal(r.collection, null); assert.equal(r.recovery, null);
+  assert.equal(r.met, null);
+});
+
+test('ACCOMMODATIONMINE: a leader whose teams have no row on the sheet at all still answers cleanly', async () => {
+  const bench = JSON.stringify({ MANAGER: { sales: 100, collection: 95, recovery: 110, amount: 40000 } });
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }] }));
+  const r = await portalApi(db, OUTSIDER, 'accommodationMine', {}, NOW);
+  assert.equal(r.enrolled, true);
+  assert.equal(r.met, null);
+});
+
+/* ---------------- accommodationReport: Finance's automated list ---------------- */
+
+test('ACCOMMODATIONREPORT: nobody enrolled is an empty list, not an error, and costs no team read at all', async () => {
+  const db = fakeDb(book());
+  const n = {}; const from = db.from.bind(db); db.from = t => { n[t] = (n[t] || 0) + 1; return from(t); };
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.deepEqual(r.rows, []);
+  assert.equal(r.week, LAST_WEEK);
+  assert.ok(!n.teams, 'no benchmark at all: the teams table is never asked for');
+});
+
+test('ACCOMMODATIONREPORT: every enrolled leader, company-wide, one row a person -- grouped exactly as leaderReportsCompute_ groups the same teams', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 100, amount: 40000 } });
+  const pr = [
+    PM('sales', 'KONGOWE', 100, 100), PM('collection', 'KONGOWE', 95, 100), PM('recovery', 'KONGOWE', 110, 100),
+    PM('sales', 'MBEZI', 100, 100), PM('collection', 'MBEZI', 95, 100), PM('recovery', 'MBEZI', 110, 100),
+    PM('sales', 'TEGETA', 50, 100), PM('collection', 'TEGETA', 95, 100), PM('recovery', 'TEGETA', 110, 100),
+  ];
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: pr }));
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.equal(r.rows.length, 3, 'GRACE GMO once (her whole load, not once per team), MUSA MANAGER once, PILI PMO once');
+  const byName = Object.fromEntries(r.rows.map(x => [x.name, x]));
+  assert.equal(byName['GRACE GMO'].role, 'GMO');
+  assert.equal(byName['GRACE GMO'].teams, 'KONGOWE, MBEZI');
+  assert.equal(byName['GRACE GMO'].met, true);
+  assert.equal(byName['GRACE GMO'].amount, 50000);
+  assert.equal(byName['MUSA MANAGER'].teams, 'KONGOWE, MBEZI');
+  assert.equal(byName['MUSA MANAGER'].met, true, 'sales (100+100)/200=100 >= 90, met');
+  assert.equal(byName['PILI PMO'].teams, 'TEGETA');
+  assert.equal(byName['PILI PMO'].met, false, 'sales 50/100 = 50% < 90, a real miss');
+});
+
+test('THE REGRESSION THIS FILE EXISTS TO PIN: accommodationReport and accommodationMine read the SAME week for the SAME leader -- performance_records is seeded on ONE week only, so either screen reading the wrong one fails here', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  const pr = [PM('sales', 'KONGOWE', 70, 100), PM('collection', 'KONGOWE', 70, 100), PM('recovery', 'KONGOWE', 70, 100),
+    PM('sales', 'MBEZI', 70, 100), PM('collection', 'MBEZI', 70, 100), PM('recovery', 'MBEZI', 70, 100)];
+  const db1 = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: pr }));
+  const mine = await portalApi(db1, GMO, 'accommodationMine', {}, NOW);
+  const db2 = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: pr }));
+  const report = await portalApi(db2, FINANCE, 'accommodationReport', {}, NOW);
+  const row = report.rows.find(r => r.name === 'GRACE GMO');
+  assert.ok(row, 'the report must find her at all -- it would not if it read a week with no performance_records rows');
+  assert.equal(mine.sales, row.sales, 'the leader\'s own tab and Finance\'s report agree on sales to the point');
+  assert.equal(mine.collection, row.collection);
+  assert.equal(mine.recovery, row.recovery);
+  assert.equal(mine.met, row.met);
+  assert.equal(mine.week, LAST_WEEK);
+});
+
+test('ACCOMMODATIONREPORT: without db/RUN-ME-104, the rows still answer in full -- only "paid" degrades, with a note naming the file', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  const pr = [PM('sales', 'KONGOWE', 100, 100), PM('collection', 'KONGOWE', 95, 100), PM('recovery', 'KONGOWE', 110, 100),
+    PM('sales', 'MBEZI', 100, 100), PM('collection', 'MBEZI', 95, 100), PM('recovery', 'MBEZI', 110, 100)];
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: pr }), { missingTables: ['accommodation_payouts'] });
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.equal(r.payoutsReady, false);
+  assert.ok(r.note && r.note.includes('RUN-ME-104'), 'the note names the exact file to run');
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].met, true, 'the benchmark figures are unaffected by the missing table');
+  assert.equal(r.rows[0].paid, false);
+});
+
+test('ACCOMMODATIONREPORT: once a payout is marked paid, the row says so, who and when', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  const pr = [PM('sales', 'KONGOWE', 100, 100), PM('collection', 'KONGOWE', 95, 100), PM('recovery', 'KONGOWE', 110, 100),
+    PM('sales', 'MBEZI', 100, 100), PM('collection', 'MBEZI', 95, 100), PM('recovery', 'MBEZI', 110, 100)];
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }], performance_records: pr,
+    accommodation_payouts: [{ id: 'p1', period_start: LAST_WEEK, role: 'GMO', name: 'GRACE GMO', paid_at: '2026-12-15T06:00:00Z', paid_by: 'THE FINANCE MANAGER' }] }));
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.equal(r.payoutsReady, true);
+  assert.equal(r.note, null);
+  assert.equal(r.rows[0].paid, true);
+  assert.equal(r.rows[0].paidBy, 'THE FINANCE MANAGER');
+  assert.equal(r.rows[0].paidAt, '2026-12-15T06:00:00Z');
+});
+
+test('ACCOMMODATIONREPORT: refused to a role with neither the report tab nor Settings, gated at the one door', async () => {
+  const db = fakeDb(book());
+  await assert.rejects(portalApi(db, OFFICER, 'accommodationReport', {}, NOW), /not open to your role|Ukurasa huu/);
+});
+
+/* ---------------- accommodationMarkPaid ---------------- */
+
+test('ACCOMMODATIONMARKPAID: marks a week paid, who and when; taking it back removes the row entirely', async () => {
+  const db = fakeDb(book());
+  const marked = await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'gmo', name: 'GRACE GMO' }, NOW);
+  assert.deepEqual(marked, { week: LAST_WEEK, role: 'GMO', name: 'GRACE GMO', paid: true });
+  const row = db._dump('accommodation_payouts').find(r => r.role === 'GMO' && r.name === 'GRACE GMO');
+  assert.ok(row);
+  assert.equal(row.paid_by, FINANCE.name);
+  const taken = await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'gmo', name: 'GRACE GMO', paid: false }, NOW);
+  assert.deepEqual(taken, { week: LAST_WEEK, role: 'GMO', name: 'GRACE GMO', paid: false });
+  assert.equal(db._dump('accommodation_payouts').find(r => r.role === 'GMO' && r.name === 'GRACE GMO'), undefined);
+});
+
+test('ACCOMMODATIONMARKPAID: a second mark for the same week, role and name REPLACES the first (one payout a week, never a growing table)', async () => {
+  const db = fakeDb(book());
+  await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW);
+  await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW);
+  assert.equal(db._dump('accommodation_payouts').filter(r => r.role === 'GMO' && r.name === 'GRACE GMO').length, 1);
+});
+
+test('ACCOMMODATIONMARKPAID: a bad week, or no role/name, refuses and writes nothing', async () => {
+  const db = fakeDb(book());
+  await assert.rejects(portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: 'not-a-date', role: 'GMO', name: 'X' }, NOW), /si sahihi|valid week/);
+  await assert.rejects(portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: '', name: 'X' }, NOW), /vinahitajika|required/);
+  await assert.rejects(portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: '' }, NOW), /vinahitajika|required/);
+  assert.deepEqual(db._dump('accommodation_payouts'), []);
+});
+
+test('ACCOMMODATIONMARKPAID: refuses, by name, when db/RUN-ME-104 has not been run -- never a raw database error', async () => {
+  const db = fakeDb(book(), { missingTables: ['accommodation_payouts'] });
+  await assert.rejects(portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW), /RUN-ME-104/);
+});
+
+test('ACCOMMODATIONMARKPAID: a view-only code is refused at the one door, before the table is ever touched', async () => {
+  const db = fakeDb(book());
+  await assert.rejects(portalApi(db, VIEW, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW), /view-only|kuangalia tu/);
+  assert.deepEqual(db._dump('accommodation_payouts'), []);
+});
+
+test('ACCOMMODATIONMARKPAID: refused to a role with neither the report tab nor Settings', async () => {
+  const db = fakeDb(book());
+  await assert.rejects(portalApi(db, OFFICER, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW), /not open to your role|Ukurasa huu/);
+});
+
+/* ---------------- the admin's benchmark card ---------------- */
+
+test('ACCOMMODATIONBENCHGET: every role named, each with its benchmark or null, and whether the row itself can be read', async () => {
+  const db = fakeDb(book());
+  const r0 = await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW);
+  assert.equal(r0.source, 'none');
+  assert.ok(r0.roles.includes('GMO') && r0.roles.includes('MANAGER') && r0.roles.includes('BIKE OFFICER'));
+  assert.equal(r0.bench.GMO, null);
+
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+  const db2 = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }] }));
+  const r1 = await portalApi(db2, ADMIN, 'accommodationBenchGet', {}, NOW);
+  assert.equal(r1.source, 'saved');
+  assert.deepEqual(r1.bench.GMO, { sales: 100, collection: 95, recovery: 110, amount: 50000 });
+  assert.equal(r1.bench.MANAGER, null);
+
+  // Finance (accomrep, no Settings) may also read it, to show what is currently enrolled
+  assert.equal((await portalApi(db2, FINANCE, 'accommodationBenchGet', {}, NOW)).source, 'saved');
+});
+
+test('ACCOMMODATIONBENCHSAVE: saves one role\'s benchmark, touches no other role, and is admin-only -- refused to Finance and a view-only code alike', async () => {
+  const db = fakeDb(book());
+  const saved = await portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'GMO', bench: { sales: 100, collection: 95, recovery: 110, amount: 50000 } }, NOW);
+  assert.deepEqual(saved, { role: 'GMO', bench: { sales: 100, collection: 95, recovery: 110, amount: 50000 }, saved: true, startedAfresh: undefined });
+  const row1 = db._dump('settings').find(r => r.key === 'ACCOMMODATION_BENCHMARKS');
+  assert.deepEqual(JSON.parse(row1.value), { GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } });
+
+  await portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'MANAGER', bench: { sales: 90, collection: 90, recovery: 100, amount: 40000 } }, NOW);
+  const row2 = db._dump('settings').find(r => r.key === 'ACCOMMODATION_BENCHMARKS');
+  assert.deepEqual(JSON.parse(row2.value).GMO, { sales: 100, collection: 95, recovery: 110, amount: 50000 }, 'the GMO row is untouched by the MANAGER save');
+
+  await assert.rejects(portalApi(fakeDb(book()), FINANCE, 'accommodationBenchSave', { role: 'GMO', bench: { sales: 1, collection: 1, recovery: 1, amount: 1 } }, NOW), /Settings|admin/i);
+  await assert.rejects(portalApi(fakeDb(book()), VIEW, 'accommodationBenchSave', { role: 'GMO', bench: { sales: 1, collection: 1, recovery: 1, amount: 1 } }, NOW), /view-only|kuangalia tu/);
+});
+
+test('ACCOMMODATIONBENCHSAVE: an invalid bench, or an unknown role, is refused and nothing is written', async () => {
+  const db = fakeDb(book());
+  await assert.rejects(portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'GMO', bench: { sales: -1, collection: 1, recovery: 1, amount: 1 } }, NOW));
+  await assert.rejects(portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'NOT A REAL ROLE', bench: { sales: 1, collection: 1, recovery: 1, amount: 1 } }, NOW), /Chagua wadhifa|Pick a role/);
+  assert.equal(db._dump('settings').find(r => r.key === 'ACCOMMODATION_BENCHMARKS'), undefined);
+});
+
+test('ACCOMMODATIONBENCHSAVE: a row that cannot be read is said, and not silently started afresh, unless the admin agreed', async () => {
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: 'not json at all' }] }));
+  await assert.rejects(portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'GMO', bench: { sales: 1, collection: 1, recovery: 1, amount: 1 } }, NOW), /haisomeki|cannot be read/);
+  assert.equal(db._dump('settings').find(r => r.key === 'ACCOMMODATION_BENCHMARKS').value, 'not json at all', 'nothing overwritten');
+  const saved = await portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'GMO', bench: { sales: 1, collection: 1, recovery: 1, amount: 1 }, overwriteUnreadable: true }, NOW);
+  assert.equal(saved.startedAfresh, true);
+  assert.deepEqual(JSON.parse(db._dump('settings').find(r => r.key === 'ACCOMMODATION_BENCHMARKS').value), { GMO: { sales: 1, collection: 1, recovery: 1, amount: 1 } });
+});
+
+test('ACCOMMODATIONBENCHCLEAR: takes one role off the program; the others, and an unknown role, are untouched', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 100, amount: 40000 } });
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }] }));
+  const cleared = await portalApi(db, ADMIN, 'accommodationBenchClear', { role: 'GMO' }, NOW);
+  assert.deepEqual(cleared, { role: 'GMO', bench: null, saved: true });
+  const left = JSON.parse(db._dump('settings').find(r => r.key === 'ACCOMMODATION_BENCHMARKS').value);
+  assert.equal(left.GMO, undefined);
+  assert.deepEqual(left.MANAGER, { sales: 90, collection: 90, recovery: 100, amount: 40000 });
+  await assert.rejects(portalApi(fakeDb(book()), FINANCE, 'accommodationBenchClear', { role: 'GMO' }, NOW), /Settings|admin/i);
+});
+
+/* ---------------- the door, the audit, the registry ---------------- */
+
+test('THE DOOR: all six functions are registered, and the three that write are audited -- a view-only code can try every one of them and change nothing', () => {
+  for (const fn of ['accommodationMine', 'accommodationReport', 'accommodationMarkPaid', 'accommodationBenchGet', 'accommodationBenchSave', 'accommodationBenchClear']) {
+    assert.ok(PORTAL_FUNCTIONS.includes(fn), fn + ' is registered');
+  }
+  for (const fn of ['accommodationMarkPaid', 'accommodationBenchSave', 'accommodationBenchClear']) {
+    assert.ok(AUDITED.has(fn), fn + ' writes and must be in AUDITED');
+  }
+  for (const fn of ['accommodationMine', 'accommodationReport', 'accommodationBenchGet']) {
+    assert.ok(!AUDITED.has(fn), fn + ' is a read and must not be in AUDITED');
+  }
+});
+
+test('AN UNKNOWN NAME IS REFUSED, NEVER DISPATCHED, THE SAME DOOR EVERY FUNCTION PASSES THROUGH', async () => {
+  const db = fakeDb(book());
+  await assert.rejects(portalApi(db, ADMIN, 'accommodationDoesNotExist', {}, NOW), /Unknown portal function/);
+});
