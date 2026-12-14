@@ -213,6 +213,49 @@ function imprestPhotosDrawer_(id){
    row on any of the three panes. `opts.canRetire` (the requester's own approved, unretired
    trip) and `opts.canFund` (an accountant holding imprep, on an approved row) each add one
    more control at the bottom; neither assumes the other. */
+/* THE PURPOSE/SCOPE LINE AND THE FROZEN FOLLOW-UP LIST, on a request's own detail drawer
+   (handbook Part 222). Nothing on an old request, or one that named no purpose. A FOLLOWUP
+   request's scope opens a small panel below, fetched once on the tap (imprestFollowupRefs):
+   never on the drawer's own open, which every drawer already costs nothing extra to show. */
+function imprestPurposeLabel_(k){ return k === 'TRAINING' ? 'Mafunzo / Training' : k === 'BOOSTING' ? 'Kuchochea / Boosting' : k === 'FOLLOWUP' ? 'Ufuatiliaji wa wateja / Customer followup' : ''; }
+/** The purpose/scope words and, for a FOLLOWUP request, the button that fetches the frozen list on a tap. */
+function imprestScopeInnerHtml_(r){
+  var bits = [];
+  if (r.purposeKind) bits.push(imprestPurposeLabel_(r.purposeKind));
+  if (r.scopeKind) bits.push((IMP_SCOPE_LABELS[r.scopeKind] || r.scopeKind) + ': ' + esc(r.scopeValue || '—'));
+  return bits.join(' · ')
+    + (r.purposeKind === 'FOLLOWUP' && r.scopeKind
+      ? '<div style="margin-top:4px"><button class="btn sm ghost" onclick="imprestFollowupShow_(\'' + esc(r.id) + '\', this)">Orodha ya ufuatiliaji / Follow-up list &rarr;</button>'
+        + '<div class="imp-fu-list" style="margin-top:6px"></div></div>'
+      : '');
+}
+/** For the table-row drawer (imprestDetailsDrawer_'s own kv()). Nothing on an old request, or one naming no purpose. */
+function imprestScopeLine_(r){
+  if (!r.purposeKind && !r.scopeKind) return '';
+  return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">Madhumuni na upeo / Purpose and scope</td><td>' + imprestScopeInnerHtml_(r) + '</td></tr>';
+}
+/** For the two div-style drawers (imprestConfirmDrawer_, imprestDecideDrawer_). */
+function imprestScopeDivHtml_(r){
+  if (!r.purposeKind && !r.scopeKind) return '';
+  return '<div style="margin:8px 0"><b>Madhumuni na upeo / Purpose and scope:</b> ' + imprestScopeInnerHtml_(r) + '</div>';
+}
+function imprestFollowupListHtml_(d){
+  if (d && d.notReady) return '<div class="note">Jedwali halijatengenezwa bado -- endesha db/RUN-ME-107-imprest-scope.sql. / Not set up yet -- run that migration.</div>';
+  var rows = (d && d.rows) || [];
+  if (!rows.length) return '<div class="note">Hakuna wateja walioambatanishwa (au orodha ilikuwa tupu wakati huo). / No customers attached (or the list was empty at the time).</div>';
+  return '<div class="scroll"><table><thead><tr><th>Ref</th><th>Jina / Name</th><th>Timu / Team</th><th>Kiongozi / Leader</th></tr></thead><tbody>'
+    + rows.map(function(x){ return '<tr><td>' + esc(x.ref) + '</td><td>' + esc(x.name||'—') + '</td><td>' + esc(x.team||'—') + '</td><td>' + esc(x.leader||'—') + '</td></tr>'; }).join('')
+    + '</tbody></table></div><div class="mut" style="font-size:10.5px;margin-top:4px">Orodha hii ni ya siku ombi lilipotumwa: haibadiliki tena. / This list is from the day the request was filed; it never changes afterward.</div>';
+}
+function imprestFollowupShow_(id, btn){
+  var box = btn.parentNode.querySelector('.imp-fu-list');
+  if (!box) return;
+  btn.disabled = true;
+  box.innerHTML = '<div class="mut">Inapakia... / Loading...</div>';
+  srv('imprestFollowupRefs', { id: id }).then(function(d){ btn.disabled = false; box.innerHTML = imprestFollowupListHtml_(d); })
+    .catch(function(e){ btn.disabled = false; box.innerHTML = '<div class="note bad">' + esc(String((e && e.message) || e)) + '</div>'; });
+}
+
 function imprestDetailsDrawer_(r, opts){
   opts = opts || {};
   var kv = function(k,v){ return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>'; };
@@ -228,6 +271,7 @@ function imprestDetailsDrawer_(r, opts){
     + kv('Malipo / Pay mode', esc(r.payMode||'—')+' · '+esc(r.accountNo||'—'))
     + kv('Safari / Travel', esc(r.travelDate||'—')+' · '+esc(r.destination||'—'))
     + kv('Madhumuni / Purpose', '<div style="white-space:pre-wrap">'+esc(r.purpose||'—')+'</div>')
+    + imprestScopeLine_(r)
     + '</tbody></table>'
     + '<h4 style="margin:12px 0 4px">Gharama / Costing</h4>'+imprestCostingHtml_(r)
     + imprestOpmHtml_(r)
@@ -411,6 +455,7 @@ function imprestConfirmDrawer_(id){
   drawer('<h3>Thibitisha ombi la ' + esc(r.fullName || r.staffName || '—') + ' / Confirm request</h3>'
     + '<div class="sub">' + esc(r.staffName || '') + ' · ' + esc(r.staffRole || r.imprestRole || '') + ' · safari ' + esc(r.travelDate || '—') + ' · ' + esc(r.destination || '') + '</div>'
     + '<div style="margin:8px 0"><b>Madhumuni / Purpose:</b><div style="white-space:pre-wrap;font-size:12.5px">' + esc(r.purpose || '—') + '</div></div>'
+    + imprestScopeDivHtml_(r)
     + imprestCostingHtml_(r)
     + '<div class="fld"><label>Kiasi cha kuthibitisha / Amount you confirm (≤ ' + money(r.total) + ')</label>'
     + '<input id="imcAmt" type="number" min="1" max="' + (r.total || 0) + '" step="1" value="' + (r.total || 0) + '"></div>'
@@ -436,6 +481,123 @@ function imprestConfirmDrawer_(id){
 }
 
 /* ---------- OMBA IMPREST: the requester's own dashboard, the form, then their history ---------- */
+/* ---------------------------------------------------- PURPOSE AND SCOPE (handbook Part 222)
+     "Imprest overhaul: mark purpose (training/boosting/followup), auto-assigned never-shrinking
+      followup customer lists, destination from ANY zone/team/single-staff, training scope
+      whole-zone/team/single." -- the owner, 12 Dec 2026.
+   ONE scope (ZONE/TEAM/STAFF), read twice over because the owner names the same three words
+   for two things: who/where the trip is for in general, and who is trained when it is a
+   training trip. Neither purpose nor scope is required -- the form opens exactly as it always
+   has, and only the purpose box being set to Training or Followup opens the scope row at all.
+   The zone/team options are fetched ONCE, on first need, and kept for the rest of the visit
+   (IMPREST_SCOPE_OPTS); the STAFF box is the existing HR search (dedStaffFind), wired here the
+   same way deduct.js already wires it for the accused-staff box -- one implementation, read
+   twice, never a second definition of "find a person by name". Inline handlers throughout, like
+   every other live bit of this screen's own HEAD: a table search below repaints the whole
+   screen from HEAD and would drop anything wireForms attached instead. */
+var IMPREST_SCOPE_OPTS = null, IMPREST_SCOPE_OPTS_ASKED = false;
+var IMP_SCOPE_LABELS = { ZONE: 'Zone nzima / Whole zone', TEAM: 'Timu / Team', STAFF: 'Mfanyakazi mmoja / Single staff' };
+function imprestScopeValueBoxHtml_(kind, value){
+  if (kind === 'ZONE' || kind === 'TEAM') {
+    var opts = (IMPREST_SCOPE_OPTS && IMPREST_SCOPE_OPTS[kind === 'ZONE' ? 'zones' : 'teams']) || [];
+    return '<select id="imqScopeValue">'
+      + '<option value="">— chagua / choose —</option>'
+      + opts.map(function(x){ return '<option value="' + esc(x) + '"' + (x === value ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('')
+      + '</select>'
+      + (opts.length ? '' : '<div class="mut" style="font-size:10.5px;margin-top:3px">Haijapatikana bado — subiri kidogo au jaribu tena. / Not loaded yet — wait a moment or try again.</div>');
+  }
+  if (kind === 'STAFF') {
+    return '<input id="imqScopeValue" placeholder="Andika jina / Type a name" autocomplete="off" value="' + esc(value || '') + '">'
+      + '<div id="imqScopeStaffList" style="display:none;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-top:4px;max-height:220px;overflow:auto"></div>';
+  }
+  return '<div class="mut" style="font-size:11px">Chagua upeo kwanza. / Choose a scope first.</div>';
+}
+function imprestScopeRowHtml_(){
+  return '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
+    + '<div style="flex:1;min-width:150px" class="fld"><label>Upeo / Scope</label>'
+    + '<select id="imqScopeKind" onchange="imprestScopeKindChange_(this.value)">'
+    + '<option value="">— chagua / choose —</option>'
+    + ['ZONE', 'TEAM', 'STAFF'].map(function(k){ return '<option value="' + k + '">' + IMP_SCOPE_LABELS[k] + '</option>'; }).join('')
+    + '</select></div>'
+    + '<div style="flex:2;min-width:220px" class="fld" id="imqScopeValueBox"><label>&nbsp;</label>'
+    + imprestScopeValueBoxHtml_('', '') + '</div></div>'
+    + '<div id="imqFollowupNote" class="mut" style="font-size:10.5px;display:none;margin:-2px 0 6px">Orodha ya wateja wa ufuatiliaji wa huu upeo, ya LEO, itaambatanishwa na ombi hili mara litakapotumwa -- orodha hiyo haitapungua baadaye hata wateja wakibadilika. / Today\'s follow-up customer list for this scope will be attached to the request when it is sent -- that list will not shrink later even as customers change.</div>';
+}
+/** The purpose box flips the scope row open (Training, Followup) or shut (blank, Boosting). */
+function imprestPurposeKindChange_(v){
+  var box = document.getElementById('imqScopeBox'), note = document.getElementById('imqFollowupNote');
+  var show = v === 'TRAINING' || v === 'FOLLOWUP';
+  if (box) box.style.display = show ? 'block' : 'none';
+  if (note) note.style.display = v === 'FOLLOWUP' ? 'block' : 'none';
+  if (show && !IMPREST_SCOPE_OPTS_ASKED) imprestScopeOptsAsk_();
+}
+function imprestScopeOptsAsk_(){
+  IMPREST_SCOPE_OPTS_ASKED = true;
+  srv('imprestScopeOptions', {}).then(function(d){ IMPREST_SCOPE_OPTS = d; imprestScopeKindChange_(imprestCurScopeKind_()); })
+    .catch(function(){ IMPREST_SCOPE_OPTS = { zones: [], teams: [] }; });
+}
+function imprestCurScopeKind_(){ var sel = document.getElementById('imqScopeKind'); return sel ? sel.value : ''; }
+/** The scope kind box redraws the value box beneath it: a zone/team select from IMPREST_SCOPE_OPTS (asking for it
+    the first time it is needed, same as the Followup note above), or the HR name search for a single staff. */
+function imprestScopeKindChange_(kind){
+  var sel = document.getElementById('imqScopeKind');
+  if (sel && kind != null && sel.value !== kind) sel.value = kind;
+  var holder = document.getElementById('imqScopeValueBox');
+  if (!holder) return;
+  var k = kind == null ? imprestCurScopeKind_() : kind;
+  if ((k === 'ZONE' || k === 'TEAM') && !IMPREST_SCOPE_OPTS) { imprestScopeOptsAsk_(); return; }    // the ask redraws once it answers
+  holder.innerHTML = '<label>&nbsp;</label>' + imprestScopeValueBoxHtml_(k, '');
+  if (k === 'STAFF') imprestScopeStaffWire_();
+}
+/* THE STAFF SEARCH -- the same debounced lookup deduct.js wires for its accused-staff box (dedStaffFind, widened
+   to this tab in FN_TAB), adapted to this form's one single box rather than a repeatable row. A pause of three
+   characters or more asks; a tap fills the name exactly as HR spells it; a late answer never paints over a
+   later one (a ticket); a name the registry does not hold can still be typed by hand, same as deduct.js's own. */
+var IMPREST_STAFF_TIMER = null, IMPREST_STAFF_TICKET = 0;
+function imprestScopeStaffHtml_(r, rows){
+  if (!r || r.on === false || r.noZone) return '<div class="note" style="margin:0">' + esc((r && r.note) || '') + '</div>';
+  if (!rows.length) return '<div class="note" style="margin:0">Hakuna jina kama hili kwenye rejista ya HR — unaweza kuliandika kwa mkono. / No match in HR\'s registry — you can still type the name by hand.</div>';
+  return rows.map(function(x, i){
+    return '<button type="button" class="impStaffPick" data-i="' + i + '" style="display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer">'
+      + '<b>' + esc(x.name) + '</b> <span style="color:var(--mut);font-size:12px">' + esc([x.role, x.zone].filter(Boolean).join(' · ')) + (x.active ? '' : ' · Inactive') + '</span></button>';
+  }).join('') + (r.capped ? '<div class="sub" style="padding:6px 12px">Endelea kuandika ili kupunguza orodha. / Keep typing to narrow the list.</div>' : '');
+}
+function imprestScopeStaffWire_(){
+  var inp = document.getElementById('imqScopeValue'), box = document.getElementById('imqScopeStaffList');
+  if (!inp || !box) return;
+  var shown = [];
+  var hide = function(){ box.innerHTML = ''; box.style.display = 'none'; shown = []; };
+  var pick = function(ev){
+    var b = ev && ev.target;
+    while (b && b !== box && !(b.getAttribute && b.getAttribute('data-i') != null)) b = b.parentNode;
+    if (!b || b === box) return;
+    var x = shown[Number(b.getAttribute('data-i'))];
+    if (!x) return;
+    if (ev.preventDefault) ev.preventDefault();
+    inp.value = x.name; hide();
+  };
+  box.onmousedown = pick; box.onclick = pick;
+  inp.oninput = function(){
+    if (IMPREST_STAFF_TIMER) clearTimeout(IMPREST_STAFF_TIMER);
+    var v = String(inp.value || '').replace(/\s+/g, ' ').trim();
+    var my = ++IMPREST_STAFF_TICKET;
+    if (v.length < 3) { hide(); return; }
+    IMPREST_STAFF_TIMER = setTimeout(function(){
+      srv('dedStaffFind', { q: v }).then(function(r){
+        if (my !== IMPREST_STAFF_TICKET) return;
+        shown = (r && r.rows) || [];
+        box.innerHTML = imprestScopeStaffHtml_(r, shown); box.style.display = 'block';
+      }).catch(function(){
+        if (my !== IMPREST_STAFF_TICKET) return;
+        shown = [];
+        box.innerHTML = '<div class="note" style="margin:0">Orodha ya HR haipatikani sasa — andika jina kwa mkono. / HR\'s list is not available now — type the name by hand.</div>';
+        box.style.display = 'block';
+      });
+    }, 350);
+  };
+  inp.onkeydown = function(ev){ if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) hide(); };
+}
+
 VIEWS.impreq = function(){
   return srv('imprestMine', {}).then(function(d){
     if (d.notReady) { HEAD = imprestNotReady_(); S.rows=[]; S.cols=[]; ONROW=null; return; }
@@ -532,7 +694,14 @@ VIEWS.impreq = function(){
         + '</div><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">'
         + '<div style="flex:1;min-width:140px" class="fld"><label>Tarehe ya safari / Travel date *</label><input id="imqDate" type="date" value="'+esc(today())+'"></div>'
         + '<div style="flex:2;min-width:200px" class="fld"><label>Mahali / Destination</label><input id="imqDest"></div>'
-        + '</div>'
+        + '</div><div class="row" style="display:flex;gap:8px;flex-wrap:wrap">'
+        + '<div style="flex:1;min-width:180px" class="fld"><label>Madhumuni / Purpose</label><select id="imqPurposeKind" onchange="imprestPurposeKindChange_(this.value)">'
+          + '<option value="">— jumla / general —</option>'
+          + '<option value="TRAINING">Mafunzo / Training</option>'
+          + '<option value="BOOSTING">Kuchochea / Boosting</option>'
+          + '<option value="FOLLOWUP">Ufuatiliaji wa wateja / Customer followup</option>'
+          + '</select></div>'
+        + '</div><div id="imqScopeBox" style="display:none">' + imprestScopeRowHtml_() + '</div>'
         + '<h4 style="margin:10px 0 4px">Gharama / Expense items</h4>'
         + '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
         + '<div style="flex:1;min-width:110px" class="fld"><label>Nauli: idadi ya safari / Fare trips</label><input id="imqTrips" type="number" min="0" step="1" value="0"></div>'
@@ -754,6 +923,7 @@ function imprestDecideDrawer_(r){
     + '<div class="sub">'+esc(r.staffName||'')+' · '+esc(r.imprestRole||'')+' · safari '+esc(r.travelDate||'—')+' · '+esc(r.destination||'')+'</div>'
     + (r.mine ? '<div class="mut" style="font-size:11.5px;margin:6px 0 2px">Hili ni ombi lako mwenyewe. / This is your own request.</div>' : '')
     + '<div style="margin:8px 0"><b>Madhumuni / Purpose:</b><div style="white-space:pre-wrap;font-size:12.5px">'+esc(r.purpose||'—')+'</div></div>'
+    + imprestScopeDivHtml_(r)
     + imprestCostingHtml_(r)
     + imprestOpmHtml_(r)
     + '<div class="mut" style="font-size:11px">Malipo: '+esc(r.payMode||'—')+' · '+esc(r.accountNo||'—')+' · '+esc(r.recipientName||r.fullName||'')+'</div>'

@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-14-c';
+var BUILD = '2026-12-14-d';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -8283,6 +8283,7 @@ function wireForms(){
         fareTrips: g('imqTrips'), farePerTrip: g('imqTrip'), accomDays: g('imqDays'),
         other1Desc: g('imqO1d'), other1Amount: g('imqO1a'), other2Desc: g('imqO2d'), other2Amount: g('imqO2a'),
         other3Desc: g('imqO3d'), other3Amount: g('imqO3a'), purpose: g('imqPurpose'),
+        purposeKind: g('imqPurposeKind'), scopeKind: g('imqScopeKind'), scopeValue: g('imqScopeValue'),
       }).then(function(d){
         /* The two nudges, reported side by side: the email, and the phones that buzzed (api/_lib/push.js). */
         /* THE CONFIRMATION MUST SURVIVE THE REDRAW. render() below repaints the whole screen off a
@@ -8299,7 +8300,12 @@ function wireForms(){
           + (!waits && d.routed && d.routed.note ? ' \u00B7 ' + d.routed.note : '')
           + (d.routingNote ? ' \u00B7 ' + d.routingNote : '')
           + (d.pushed ? ' \u00B7 simu ' + d.pushed + ' imearifiwa / phone(s) buzzed' : '')
-          + (d.pushNote ? ' \u00B7 arifa ya simu: ' + d.pushNote : '');
+          + (d.pushNote ? ' \u00B7 arifa ya simu: ' + d.pushNote : '')
+          /* THE FOLLOW-UP SNAPSHOT (handbook Part 222): said here too, not only on the drawer later, since this
+             is the one moment the request was actually filed with a scope. */
+          + (d.followup && d.followup.ok && d.followup.count ? ' \u00B7 wateja ' + d.followup.count + ' wa ufuatiliaji wameambatanishwa' + (d.followup.capped ? ' (orodha imepunguzwa)' : '') + ' / ' + d.followup.count + ' follow-up customer(s) attached' + (d.followup.capped ? ' (list capped)' : '')
+            : d.followup && !d.followup.ok ? ' \u00B7 \u26A0\uFE0F orodha ya ufuatiliaji haikupatikana: ombi bado limetumwa / the follow-up list could not be made: the request still went through'
+            : '');
         var flashBad = !waits && !d.emailed;
         say(html, flashBad);
         S.imqFlash = { html: html, bad: flashBad };
