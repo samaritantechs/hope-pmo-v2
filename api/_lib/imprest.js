@@ -39,7 +39,8 @@ import { fetchAll, runQuery } from './supabase.js';
 import { num } from './recovery.js';
 import { sendMail, noticeHtml, noticeButton } from './mail.js';
 import { pushTopic, pushCode, pushNoteOf } from './push.js';
-import { sameName } from './expdf.js';
+import { sameName, expdfTodayRows } from './expdf.js';
+import { teamsZoned, zonesOfTeams } from './zone.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 function bad(msg) { const e = new Error(msg); e.status = 400; throw e; }
@@ -75,6 +76,62 @@ const intNN = v => {
 };
 const MONEY_MAX = 2000000000;
 const S_ = (v, n) => String(v == null ? '' : v).trim().slice(0, n || 200);
+
+/* --------------------------------------------------------------------- PURPOSE, AND THE SCOPE
+   "mark purpose (training/boosting/followup) ... destination from ANY zone/team/single-staff,
+   training scope whole-zone/team/single" -- the owner, 12 Dec 2026 (handbook Part 222). Read as
+   ONE scope, reused for both asks (the owner's own words name the same three things twice): who
+   or where this trip is for, a zone, a team, or one named person. Neither is required -- an old
+   request, and a new one that names no purpose, carries neither and reads exactly as before.
+   scopeValue is kept as the text the client offered (never re-validated against a live list on
+   every submission, which would be a new read on a request this cheap has never needed): the
+   picker on the form is what constrains it in practice, and nothing downstream trusts it for
+   anything but display and the follow-up snapshot below. */
+const PURPOSE_KINDS = ['TRAINING', 'BOOSTING', 'FOLLOWUP'];
+const SCOPE_KINDS = ['ZONE', 'TEAM', 'STAFF'];
+function purposeScopeOf_(a) {
+  const purposeKind = K(a.purposeKind);
+  if (purposeKind && !PURPOSE_KINDS.includes(purposeKind)) bad('Chagua madhumuni: Mafunzo, Kuchochea au Ufuatiliaji. / Choose a purpose: Training, Boosting or Followup.');
+  const scopeKind = K(a.scopeKind);
+  if (scopeKind && !SCOPE_KINDS.includes(scopeKind)) bad('Chagua upeo: Zone, Timu au Mfanyakazi. / Choose a scope: Zone, Team or Staff.');
+  const scopeValue = scopeKind ? S_(a.scopeValue, 120) : '';
+  if (scopeKind && !scopeValue) bad('Taja ' + (scopeKind === 'ZONE' ? 'zone' : scopeKind === 'TEAM' ? 'timu' : 'mfanyakazi') + '. / Name the ' + (scopeKind === 'ZONE' ? 'zone' : scopeKind === 'TEAM' ? 'team' : 'staff member') + '.');
+  return { purposeKind: purposeKind || null, scopeKind: scopeKind || null, scopeValue: scopeValue || null };
+}
+
+/* THE FOLLOW-UP SNAPSHOT -- "auto-assigned never-shrinking followup customer lists". When a
+   FOLLOWUP request names a scope, the customers that scope's Expected Defaulters rotation hands
+   out TODAY are copied, once, into imprest_followup_refs the moment the request is filed --
+   never read again, never recomputed, never written to a second time. "Never-shrinking" is true
+   by construction: nothing here ever deletes or re-filters a row once it is in. It is purely
+   informational (who this trip was funded to visit) and touches NOTHING of the real rotation or
+   ownership -- not a write to defaulter_snapshots, not a read any other screen depends on. A
+   failure here (the migration not yet run, a slow database, an unknown scope) never fails the
+   request itself: the imprest is the thing that must go through; the list is attached to it,
+   not a condition of it. STAFF is read as the person named wherever the rotation holds them,
+   across every team and every one of the three recycling roles -- expdfTodayRows(..., {teams:
+   null}) finds them company-wide and sameName (the rotation's own leader-matching rule) picks
+   out their rows, rather than this file guessing which teams they sit on a second way. */
+const FOLLOWUP_CAP = 500;           // a ceiling on one request's own snapshot; said on the row when it is reached, never silently
+async function followupScopeTeams_(db, scopeKind, scopeValue) {
+  if (scopeKind === 'TEAM') return [scopeValue];
+  if (scopeKind !== 'ZONE') return null;              // STAFF: every team, found by name below
+  let teamRows = [];
+  try { teamRows = await fetchAll(() => db.from('teams').select('team, zone, gmo')); } catch (e) { return []; }
+  return teamsZoned(teamRows).filter(t => K(t.zone) === K(scopeValue)).map(t => t.team).filter(Boolean);
+}
+async function followupSnapshot_(db, scopeKind, scopeValue, nowMs) {
+  if (!scopeKind || !scopeValue) return { rows: [], capped: false, ok: true, note: '' };
+  try {
+    const teams = await followupScopeTeams_(db, scopeKind, scopeValue);
+    if (Array.isArray(teams) && !teams.length) return { rows: [], capped: false, ok: true, note: 'ZONE haina timu. / The zone has no teams.' };
+    const rows = await expdfTodayRows(db, { teams }, nowMs);
+    const out = scopeKind === 'STAFF' ? rows.filter(r => sameName(r.leader, scopeValue)) : rows;
+    return { rows: out.slice(0, FOLLOWUP_CAP), capped: out.length > FOLLOWUP_CAP, ok: true, note: '' };
+  } catch (e) {
+    return { rows: [], capped: false, ok: false, note: String((e && e.message) || e || '') };
+  }
+}
 
 /* ---------------------------------------------------------------- READ IT ONCE, PER REQUEST
    The rate table is read by impreq (the form's preview), impappr (the owner) and imprep (the
@@ -171,6 +228,11 @@ const IMP_COLS = 'id, requested_at, staff_code, staff_name, staff_role, full_nam
    GM. `readRows_` below asks for the wide list first and falls back to the narrow one, remembering the answer. */
 const RT_COLS = 'stage, routed_via, routed_names, routed_teams, routed_note, opm_by, opm_at, opm_amount, opm_comment';
 const IMP_COLS_RT = IMP_COLS + ', ' + RT_COLS;
+/* THE SCOPE COLUMNS (RUN-ME-107-imprest-scope.sql), independently optional of the routing
+   columns above -- a book can have one migration run and not the other, in either order, and
+   each still reads exactly what it has. */
+const SCOPE_COLS = 'purpose_kind, scope_kind, scope_value';
+const IMP_COLS_RT_SCOPE = IMP_COLS_RT + ', ' + SCOPE_COLS;
 const IMP_RET_COLS = 'request_id, filed_at, filed_by_name, fare_actual, accom_actual, '
   + 'other1_actual, other2_actual, other3_actual, total_actual, notes, photo_count';
 
@@ -210,6 +272,8 @@ const impRow = (r, me) => ({
   routedVia: r.routed_via || '', routedNames: r.routed_names || '', routedNote: r.routed_note || '',
   opmBy: r.opm_by || '', opmAt: r.opm_at ? Date.parse(r.opm_at) : null,
   opmAmount: r.opm_amount == null ? null : Number(r.opm_amount), opmComment: r.opm_comment || '',
+  /* PURPOSE AND SCOPE (RUN-ME-107): both null on a plain request, or one made before the migration ran. */
+  purposeKind: r.purpose_kind || null, scopeKind: r.scope_kind || null, scopeValue: r.scope_value || '',
 });
 
 /* ONE IMPREST AT A TIME: NO NEW REQUEST WHILE AN APPROVED ONE IS UNRETIRED.
@@ -290,8 +354,26 @@ const rtMissing_ = e => {
   return /column\s+\S*\b(stage|routed_\w+|opm_\w+)\b\S*\s+does not exist/i.test(s) || /Could not find the '(stage|routed_\w+|opm_\w+)' column/i.test(s);
 };
 const rtNotReady_ = db => { const st = rtState.get(db); return !!(st && st.ready === false && Date.now() - st.at < RT_RETRY_MS); };
-/** Imprest rows with the routing columns when the database has them, without when it has not. `build(cols)` makes the query. */
+/* THE SCOPE COLUMNS' OWN memory, the same shape as the routing columns' above and kept apart on purpose: a
+   book can have run RUN-ME-2026-11-05-imprest-opm-step.sql and not RUN-ME-107, or the other way round, and
+   either column group then degrades on its own, never dragging the other down with it. */
+const spState = new WeakMap(), SP_RETRY_MS = 60 * 1000;
+const spMissing_ = e => {
+  const s = String((e && (e.message || e.code)) || e || '');
+  return /column\s+\S*\b(purpose_kind|scope_kind|scope_value)\b\S*\s+does not exist/i.test(s) || /Could not find the '(purpose_kind|scope_kind|scope_value)' column/i.test(s);
+};
+const spNotReady_ = db => { const st = spState.get(db); return !!(st && st.ready === false && Date.now() - st.at < SP_RETRY_MS); };
+/** Imprest rows with the routing and scope columns when the database has them, narrowing on its own as each
+    migration is found missing. `build(cols)` makes the query. */
 async function readRows_(db, build) {
+  if (!rtNotReady_(db) && !spNotReady_(db)) {
+    try { const rows = await fetchAll(() => build(IMP_COLS_RT_SCOPE)); rtState.set(db, { ready: true }); spState.set(db, { ready: true }); return rows; }
+    catch (e) {
+      if (spMissing_(e)) spState.set(db, { ready: false, at: Date.now() });
+      else if (rtMissing_(e)) rtState.set(db, { ready: false, at: Date.now() });
+      else throw e;
+    }
+  }
   if (!rtNotReady_(db)) {
     try { const rows = await fetchAll(() => build(IMP_COLS_RT)); rtState.set(db, { ready: true }); return rows; }
     catch (e) { if (!rtMissing_(e)) throw e; rtState.set(db, { ready: false, at: Date.now() }); }
@@ -382,6 +464,19 @@ async function nudgeGm_(db, q, nowMs) {
   return { mail, push };
 }
 
+/** THE SCOPE PICKER'S OPTIONS -- zones and teams, for "destination from ANY zone/team/single-staff" and the
+    training scope that names the same three words (handbook Part 222: one reusable idea, not two). ONE lean
+    read of the teams table (team, zone and gmo only), through the SAME zone rule the advance desk and the
+    name line already use (teamsZoned) -- never a second definition of which zone a team is in. Staff are the
+    existing HR search, dedStaffFind, widened to this tab in FN_TAB below: no third way to find a person by
+    name is built here. */
+export async function imprestScopeOptions(db) {
+  let rows = [];
+  try { rows = await fetchAll(() => db.from('teams').select('team, zone, gmo')); } catch (e) { return { zones: [], teams: [] }; }
+  const zoned = teamsZoned(rows);
+  return { zones: zonesOfTeams(zoned), teams: [...new Set(zoned.map(t => String(t.team || '').trim()).filter(Boolean))].sort() };
+}
+
 /** THE ROUTING CARD'S DATA: the rules, the role names to pick from, and whether the migration has been run. */
 export async function imprestRoutes(db, user) {
   const [routes, all] = await Promise.all([readRoutes_(db), readRoleNames_(db)]);
@@ -446,6 +541,7 @@ export async function imprestRequest(db, user, args, nowMs) {
   if (!isDay(travelDate)) bad('Weka tarehe ya safari. / Pick a travel date.');
   const purpose = S_(a.purpose, 2000);
   if (!purpose) bad('Andika madhumuni ya safari. / Describe the purpose of the trip.');
+  const sp = purposeScopeOf_(a);
 
   const rateRows = await readRoles_(db);
   if (rateRows === null) bad(IMP_NOT_READY);
@@ -511,17 +607,43 @@ export async function imprestRequest(db, user, args, nowMs) {
   const waiting = !!(route && !route.note);
   const routing = route ? { stage: waiting ? 'opm' : 'gm', routed_via: route.via, routed_names: route.names.join(', ') || null,
     routed_teams: route.teams.join(', ') || null, routed_note: route.note || null } : null;
-  let ins = await db.from('imprest_requests').insert([routing ? { ...row, ...routing } : row]).select('id').maybeSingle();
-  let routedOk = !!routing;
-  if (ins.error && routing && rtMissing_(ins.error)) {
-    // the migration is not run: remember it, and send the request the old way rather than lose it
+  // PURPOSE AND SCOPE (RUN-ME-107): one object, written when either half was given -- degrades the same way routing does,
+  // independently of it, if the migration has not been run; never the reason a request fails to go through.
+  const scope = (sp.purposeKind || sp.scopeKind) ? { purpose_kind: sp.purposeKind, scope_kind: sp.scopeKind, scope_value: sp.scopeValue } : null;
+  const tryRouting = !!routing && !rtNotReady_(db), tryScope = !!scope && !spNotReady_(db);
+  let ins = await db.from('imprest_requests').insert([{ ...row, ...(tryRouting ? routing : {}), ...(tryScope ? scope : {}) }]).select('id').maybeSingle();
+  let routedOk = tryRouting, scopedOk = tryScope;
+  if (ins.error && tryScope && spMissing_(ins.error)) {
+    // the scope migration is not run: remember it, drop just the scope columns, and send the request through regardless
+    spState.set(db, { ready: false, at: Date.now() }); scopedOk = false;
+    ins = await db.from('imprest_requests').insert([{ ...row, ...(tryRouting ? routing : {}) }]).select('id').maybeSingle();
+  }
+  if (ins.error && tryRouting && rtMissing_(ins.error)) {
+    // the routing migration is not run: remember it, drop just the routing columns, and send the request through regardless
     rtState.set(db, { ready: false, at: Date.now() }); routedOk = false;
-    ins = await db.from('imprest_requests').insert([row]).select('id').maybeSingle();
+    ins = await db.from('imprest_requests').insert([{ ...row, ...(scopedOk ? scope : {}) }]).select('id').maybeSingle();
   }
   const { data, error } = ins;
   if (error) { if (tableMissing(error)) bad(IMP_NOT_READY); throw new Error(error.message); }
   const id = data && data.id;
   const q = { id, fullName, imprestRole, travelDate, destination: row.destination, total, purpose };
+
+  /* THE FOLLOW-UP SNAPSHOT, after the request exists, best-effort: a failure here is reported on the row (followup.ok)
+     and never thrown -- the imprest itself has already gone through by this point and that is what must not be undone.
+     THE INSERT'S OWN {error} IS CHECKED, not just caught: PostgREST-style clients RESOLVE with {data:null, error} on a
+     missing table, they do not reject, so a bare try/catch around the call alone would have let a failed write read as
+     a success (caught by the deliberate-break pass's own graceful-fallback test). */
+  let followup = null;
+  if (scopedOk && sp.purposeKind === 'FOLLOWUP' && sp.scopeKind) {
+    const snap = await followupSnapshot_(db, sp.scopeKind, sp.scopeValue, nowMs);
+    followup = { ok: snap.ok, count: snap.rows.length, capped: snap.capped, note: snap.note };
+    if (snap.ok && snap.rows.length) {
+      try {
+        const put = await db.from('imprest_followup_refs').insert(snap.rows.map(r => ({ imprest_id: id, ref: r.ref, full_name: r.full_name || null, team: r.team || null, leader: r.leader || null })));
+        if (put && put.error) followup = { ok: false, count: 0, capped: false, note: String(put.error.message || put.error) };
+      } catch (e) { followup = { ok: false, count: 0, capped: false, note: String((e && e.message) || e || '') }; }
+    }
+  }
 
   if (routedOk && waiting) {
     /* THE OPM'S NUDGE, not the GM's: the request waits for them. Each OPM sign-in that may confirm it hears on its
@@ -534,14 +656,15 @@ export async function imprestRequest(db, user, args, nowMs) {
       pushed += pr.sent; if (pushNoteOf(pr)) notes.push(pushNoteOf(pr));
     }
     return { ok: true, id, total, accomRate, routed: { stage: 'opm', via: route.via, names: route.names }, emailed: false, emailNote: '',
-      pushed, pushNote: notes.join(' · ') };
+      pushed, pushNote: notes.join(' · '), followup };
   }
   const nudge = await nudgeGm_(db, q, nowMs);
   // pushNote says so whenever a phone was NOT reached -- even when another one was.
   return { ok: true, id, total, accomRate, emailed: nudge.mail.sent, emailNote: nudge.mail.sent ? '' : nudge.mail.reason,
     pushed: nudge.push.sent, pushNote: pushNoteOf(nudge.push),
     routed: route && route.note ? { stage: 'gm', via: route.via, note: route.note } : null,
-    routingNote: notSwitchedOn || (routing && !routedOk) ? 'Njia ya OPM haijawashwa (endesha db/RUN-ME-2026-11-05-imprest-opm-step.sql). / OPM routing is not switched on yet (run db/RUN-ME-2026-11-05-imprest-opm-step.sql).' : '' };
+    routingNote: notSwitchedOn || (routing && !routedOk) ? 'Njia ya OPM haijawashwa (endesha db/RUN-ME-2026-11-05-imprest-opm-step.sql). / OPM routing is not switched on yet (run db/RUN-ME-2026-11-05-imprest-opm-step.sql).' : '',
+    followup };
 }
 /* The deep link every imprest push carries: the portal lands on whichever imprest pane the
    code holds and opens the row (imprestOpenDeepLink_ in app.html). */
@@ -952,6 +1075,35 @@ export async function imprestPhotos(db, user, args) {
   }
   return { ok: true, photos: rows.map(p => ({ seq: num(p.seq), data: p.data, bytes: num(p.bytes) }))
     .sort((x, y) => x.seq - y.seq) };
+}
+
+/** THE FROZEN FOLLOW-UP LIST for ONE request -- a requester sees only their own; a holder of impappr or imprep
+    sees any, the exact same shape imprestPhotos already uses for a request's other attachment. Read-only, and
+    it is read-only in the fullest sense: nothing it returns was ever meant to change again (handbook Part 222). */
+export async function imprestFollowupRefs(db, user, args) {
+  const id = String((args && args.id) || '').trim();
+  if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
+  const reviewer = (user.tabs || []).includes('impappr') || (user.tabs || []).includes('imprep');
+  if (!reviewer) {
+    let own;
+    try {
+      own = await fetchAll(() => db.from('imprest_requests').select('id, staff_code').eq('id', id));
+    } catch (e) {
+      if (!tableMissing(e)) throw e;
+      return { ok: true, rows: [], notReady: true };
+    }
+    const r = own.find(x => String(x.id) === id);
+    if (!r || String(r.staff_code || '') !== String(user.code || '')) bad('Ombi halipo. / That request no longer exists.');
+  }
+  let rows;
+  try {
+    rows = await fetchAll(() => db.from('imprest_followup_refs').select('ref, full_name, team, leader, taken_at').eq('imprest_id', id));
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    return { ok: true, rows: [], notReady: true };
+  }
+  return { ok: true, rows: rows.map(r => ({ ref: r.ref, name: r.full_name || '', team: r.team || '', leader: r.leader || '' }))
+    .sort((x, y) => (x.team + x.name).localeCompare(y.team + y.name)) };
 }
 
 /** THE REPORT: every request in a period, with its retirement beside it -- filtered on TRAVEL

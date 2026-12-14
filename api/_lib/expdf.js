@@ -540,6 +540,19 @@ function periodRows_(core, { daily, day, keepUndated = true }) {
   return assigned.filter(r => r.onToday || (keepUndated && r.primary === 0));
 }
 
+/** TODAY'S ROWS, FLAT, UNAGGREGATED -- what expdfReport's own sections are built from before they are grouped by
+    leader. Exported for the imprest follow-up snapshot (handbook Part 222): a request for a zone/team/staff's
+    current Expected Defaulters list needs the individual customer rows, never a report's per-leader totals.
+    Scoped by user.teams exactly as every other reader here is (teamAllowed, via buildRows_'s own scoped()); a
+    caller that wants every team passes { teams: null }, the same "admin" shape used throughout this codebase.
+    Costs exactly what expdfCore already costs on a daily reading (its own doc comment above: one or two round
+    trips depending on which of the day's two decks exist) -- no new read, no new rule, nothing of the rotation
+    touched or duplicated. */
+export async function expdfTodayRows(db, user, nowMs) {
+  const core = await expdfCore(db, user, nowMs, {});
+  return periodRows_(core, { daily: true });
+}
+
 /** What each day of a week recovered over a list of week rows: { 'YYYY-MM-DD': recovered }. Empty for a day or a month. */
 function dayTotals_(list) {
   const out = {};

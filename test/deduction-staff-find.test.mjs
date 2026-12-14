@@ -119,7 +119,8 @@ test('THE COST: one read of one table for a code over every team; for a code ove
   assert.deepEqual(g.names.slice(before), ['staff_registry'], 'the next search of the same person costs the registry read alone: the teams read is kept');
   for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/call-core.js']) assert.ok(!/dedStaffFind/.test(read(f)), f + ' knows nothing of the registry search (the upload of the staff registry FILE is another thing: it writes, this reads)');
   const core = read('api/_lib/portal-core.js');
-  assert.match(core, /dedStaffFind: \['deduct'\]/, 'FN_TAB names exactly the one tab');
+  // Widened in handbook Part 222 to serve the imprest request form's own STAFF scope picker -- one HR search, two tabs, never a second definition of it.
+  assert.match(core, /dedStaffFind: \['deduct', 'impreq'\]/, 'FN_TAB names exactly the two tabs');
   assert.ok(!/dedStaffFind/.test(read('api/_lib/audit.js')), 'a read is not audited');
 });
 

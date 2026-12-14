@@ -46,7 +46,8 @@ import { adjReceived_, writeoffForWeek_, withAdj_, withAdjDef_, adjCountableRefs
    own tables, not a helper this file's other logic reaches into. */
 import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, imprestMine,
   imprestQueue, imprestDecide, imprestRetire, imprestPhotos, imprestReport, imprestFund,
-  imprestRoutes, imprestRoutesSave, imprestConfirm, imprestRelease } from './imprest.js';
+  imprestRoutes, imprestRoutesSave, imprestConfirm, imprestRelease,
+  imprestScopeOptions, imprestFollowupRefs } from './imprest.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -12713,6 +12714,8 @@ const FN = {
   imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, imprestMine,
   imprestQueue, imprestDecide, imprestRetire, imprestPhotos, imprestReport, imprestFund, imprestRoutes, imprestConfirm, imprestRelease,
   imprestRoutesSave: (db, user, a, now) => imprestRoutesSave(db, user, a, now, { noteSettingsWritten }),
+  // The scope picker's options and the frozen follow-up list (handbook Part 222).
+  imprestScopeOptions, imprestFollowupRefs,
   /* THE DAILY CHECKLIST -- the plan (per role, per weekday) and a leader's own day. See _lib/checklist.js. */
   checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet,
   /* PHONE NOTIFICATIONS -- turned on and off from the bell. See _lib/push.js. */
@@ -13093,7 +13096,9 @@ const FN_TAB = {
   abnormal: ['abnormal'], received: ['abnormal'],
   // PMO Deduction: the form, the register and HR's column, one tab. Who may record a
   // deduction is narrowed further inside hrDeduction (DEDUCTION_HR_ROLES).
-  deductions: ['deduct'], dedStaffFind: ['deduct'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
+  // dedStaffFind also serves the imprest request form's STAFF scope picker (handbook Part 222): one HR name search, two tabs,
+  // never a second definition of it.
+  deductions: ['deduct'], dedStaffFind: ['deduct', 'impreq'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
   // The week's deduction cases per team, for the Presentation's Abnormal card: the same tab as the register it counts (handbook Part 164, addendum 6).
   deductionsWeek: ['deduct'],
   // Salary advance: four panes, four authorities.
@@ -13133,11 +13138,15 @@ const FN_TAB = {
   imprestRoles: ['impreq', 'impappr', 'imprep'],
   imprestRoleSave: ['impappr'], imprestRoleDelete: ['impappr'],
   imprestRequest: ['impreq'], imprestMine: ['impreq'],
+  // The scope picker's own options (handbook Part 222): the requester's form is the only one that asks.
+  imprestScopeOptions: ['impreq'],
   imprestQueue: ['impappr'], imprestDecide: ['impappr'],
   // The OPM step: the routing card and the GM's release are the approvals pane's; the OPM confirms from the Requests pane (the function also checks it is theirs to confirm).
   imprestRoutes: ['impappr'], imprestRoutesSave: ['impappr'], imprestRelease: ['impappr'], imprestConfirm: ['impreq'],
   imprestRetire: ['impreq'],
   imprestPhotos: ['impreq', 'impappr', 'imprep'],
+  // The frozen follow-up list (handbook Part 222): a requester's own, or any reviewer's -- the function narrows further, same shape as imprestPhotos just above.
+  imprestFollowupRefs: ['impreq', 'impappr', 'imprep'],
   /* THE DAILY CHECKLIST. The plan is managed where the bonus is (bonusplan); the day is worked
      on its own tab (checklist); a photo opens for its owner from the tab, and for the GM from
      the board -- so either tab opens it, and the function itself checks whose it is. */
