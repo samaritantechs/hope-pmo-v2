@@ -14830,7 +14830,8 @@ recommendation workflow (that is item 21, still open); not read by a second read
 > (CHAT.md section 2, ledger A078).
 
 Read as two steps, in the order the owner's own words give them, and built both in this one
-commit: **db/RUN-ME-112-imprest-check.sql** (new; pasted in the chat; NOT YET RUN), a new section
+commit: **db/RUN-ME-112-imprest-check.sql** (new; pasted in the chat; RUN by the owner on 14 Dec, the same
+afternoon -- both columns confirmed present), a new section
 of `api/_lib/imprest.js`, the usual nav/dispatch/gate wiring across `public/app.html`,
 `public/mod/imprest.js`, `api/_lib/portal-core.js`, `api/_lib/audit.js`, `api/_lib/auth.js` and
 `api/_lib/push.js`, a new dedicated test file (`test/imprest-check.test.mjs`) and six small,
@@ -14961,9 +14962,10 @@ this Part's own doc-sync lines), all pass, confirmed with the auth.js placement 
 test anywhere happened to pin a brand-new tab's own default-grant status; that gap is now closed by
 this entry's own dedicated test, for the next tab too.
 
-**Not done, said plainly:** `db/RUN-ME-112` is not run; nothing seen on a live phone or the live
-portal -- this chat holds no database and no browser-driven check was built; the SQL migration
-file, though lint-clean and proven against the real Monaco-editor harness in all four ways a paste
-can arrive, has not yet been pasted to the owner in this reply's own text (it is, immediately
-below); not read by a second reader. **The backlog continues without a pause, per the owner's own
+**`db/RUN-ME-112` WAS RUN the same afternoon (14 Dec): the owner pasted its one printed row with no
+words, `officer_feedback_column_exists | checked_at_column_exists` both `true`.** The feedback gate
+and the Imprest check tab are both live on the real columns from that moment; nothing more needed
+running. **Not done, said plainly:** nothing seen on a live phone or the live portal -- this chat
+holds no database and no browser-driven check was built; not read by a second reader. **The backlog
+continues without a pause, per the owner's own
 order: the next genuinely-unbuilt item of the 12 Dec tasking follows.**
