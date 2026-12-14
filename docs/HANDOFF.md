@@ -14474,3 +14474,72 @@ Whole suite: 3505 tests, all pass.
 - No real-browser check of the new sheet, its fields, or the submit flow (no database to sign in with from here); the unit tests above prove the server side and the module's own structure, never the pixels.
 - `tin` was considered as a card key and dropped (three letters, not on the fixed `SHORT_KEYS` allowlist, and genuinely ambiguous against the English word for the metal) -- the card still states TIN in its text and is found by its other, more specific keys.
 - Not read by a second reader.
+
+## Part 226 -- the analysis SQL item 25 asked for: a one-row-a-file check of what is still NOT YET RUN (14 Dec)
+
+     "By next week you'll give analysis sql to check progress of all what you need to see"
+                                                              -- the owner, 12 Dec 2026, item 25
+     of the standing order (CHAT.md section 2); the owed piece of the earlier items' own "not yet
+     run" trail -- `db/RUN-ME-104` (Accommodation payouts), `RUN-ME-105` (leader onboarding),
+     `RUN-ME-106` (followup photos) and `RUN-ME-107` (imprest scope) had each been handed over and
+     each still read NOT YET RUN in CHAT.md's own section 4, four files stacking up with nothing
+     to say which of them the owner has actually got to.
+
+### 1. What it is
+
+`db/RUN-ME-109-pending-migrations-read-only.sql`: one read-only statement, one row for each of
+the four files, naming what it adds and whether that object is `APPLIED` or `STILL PENDING: run
+this file`, read straight off `information_schema.tables`/`information_schema.columns` for the
+exact table or column each file's own `create table if not exists` / `alter table ... add column
+if not exists` line creates -- `accommodation_payouts`, `leader_onboarding`, `followup_photos`,
+and `imprest_requests.purpose_kind`/`scope_kind`/`scope_value` plus `imprest_followup_refs`
+together (RUN-ME-107 touches four objects at once, so it reads APPLIED only when all four are).
+
+**Not a second copy of a business rule, on purpose** (CLAUDE.md section 2, "one definition of a
+rule, in one place"): the earlier instinct here was to also count how many `staff_registry` rows
+still have a column `missingStaffFields` (`api/_lib/staff-fill.js`, #921) would call blank, as a
+second headline next to the migration check. Read `blank_()` first: every column but `birth_date`
+is tested with `nameOrNull`, which treats a dash, `N/A`, `NONE`, `HAKUNA` and a bare `0` as blank
+too, not only a true SQL `NULL` -- a raw `is null` count in this file would UNDERCOUNT against
+what the phone's own dialog actually offers, and would be exactly the kind of second, driftable
+definition CLAUDE.md warns against. Left out rather than built wrong: this file stays to schema
+introspection alone, which carries no business rule to drift.
+
+### 2. Checked
+
+`tools/db-checks/pending-migrations.mjs`, a scratch PostgreSQL made fresh for each of the 16
+on/off combinations of the four pending objects (a bitmask over the four files): every one of the
+16 answers against a model built straight from the owner's own words, never from the file's own
+SQL text, plus a 17th check that a write spliced in just before the file's own `commit;` is
+refused by the `begin read only` wrapper itself. **One real mistake caught by the check, before
+it shipped:** the first form of `sh()` ran `psql -At ...` with no `-X -q`, so `BEGIN` and `COMMIT`
+-- psql's own command-status echo for every non-`SELECT` statement run through `-c`/`-f`, which
+`-At` alone does not suppress -- came back as two extra "rows" on top of the real four, failing
+every combination that happened to print a longer line after them (`row count: got 6 want 4`).
+Found by comparing the unaligned output against a plain-separator debug run and reading psql's own
+behaviour, not guessed at; fixed by adding `-X -q` to the `sh()` helper, matching the exact flags
+`tools/db-checks/gmo-zone-parity.mjs` and `desk-decided-zones-read-only.mjs` already use for the
+same reason. Five deliberate breaks of the file (a wrong table name, a wrong column name, the
+`APPLIED`/`PENDING` words swapped, an `union all` deleted, `begin read only` weakened to a plain
+`begin`) each change the check's verdict or make the file fail to run at all. Lint-clean
+(`tools/paste-checks/lint.mjs`, zero problems) and proven in the real Monaco-editor harness
+(`tools/paste-checks/typed-paste.mjs`): pasted, typed in one burst, typed line by line, typed by
+character, all four identical, for both the chat-text form and the file form. A new pinning test,
+`test/pending-migrations-sql.test.mjs` (7 tests), holds the read-only wrapper, the no-write-verb
+sweep, the 10,000-character/flush-left/END-line shape, the lint result, the exact table and
+column names against what each of the four real migration files still creates today, and that
+`tools/db-checks/pending-migrations.mjs` names this file and proves it across all 16 states.
+
+Whole suite: 3519 tests, all pass. Server/tooling only -- no front-end file touched, `BUILD`
+and `CALL_BUILD` both unchanged.
+
+### 3. Not done, said plainly
+
+- Nothing run on the live book from here -- the owner runs the file and pastes back which of the
+  four rows still read STILL PENDING.
+- A fifth pending file, if one is ever handed over before these four are run, needs this file
+  (and its pinning test's object-name table) extended by hand; nothing here watches CHAT.md's own
+  "NOT YET RUN" markers automatically.
+- No staff-data-completeness headline, on purpose (section 1 above): that number belongs to
+  `missingStaffFields` alone, never to a second SQL definition of "blank".
+- Not read by a second reader.
