@@ -101,7 +101,8 @@ test('WHAT A CARD ASKS FOR: its own REF, the customer\'s docket (digits, and wit
 function tables() {
   const cust = (ref, team, c, g) => ({ ref, full_name: 'MTEJA ' + ref, contact: c, guarantor_name: 'MDHAMINI ' + ref, guarantor_contact: g, team, payment_expected: 1000, arrears: 0,
     todays_status: 'UNPAID', due_summary: '2/6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'b1', created_at: TODAY + 'T03:00:00Z' });
-  const cx = (id, ref, who, extra = {}) => ({ id, ref, team: 'KONGOWE', complainant: who, phone: null, category: null, channel: null, details: 'lalamiko ' + id, status: 'Open',
+  // details carries the label (who the complaint is about, not who filed it) so a row stays identifiable after the card's privacy scrub strips complainant/who.
+  const cx = (id, ref, who, extra = {}) => ({ id, ref, team: 'KONGOWE', complainant: who, phone: null, category: null, channel: null, details: who, status: 'Open',
     resolution: null, logged_by: 'DESK', created_at: '2026-12-0' + (1 + (Number(id.slice(1)) % 9)) + 'T08:00:00Z', ...extra });
   return {
     teams: [{ team: 'KONGOWE', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123' },
@@ -155,20 +156,23 @@ test('THE PHONE\'S CARD shows the customer\'s complaints whichever number they w
   for (const ref of [A1, A2, A10]) {
     const r = await callApi(db, 'api_callComments', ['dA', ref], NOW);
     assert.equal(r.ok, true);
-    assert.deepEqual(r.complaints.map(c => c.who).sort(), [...MINE].sort(), 'the card of ' + ref);
-    for (const c of r.complaints) assert.deepEqual(Object.keys(c).sort(), ['at', 'status', 'what', 'who'], 'the shape the page draws is what it was');
+    assert.deepEqual(r.complaints.map(c => c.what).sort(), [...MINE].sort(), 'the card of ' + ref);
+    /* NEVER WHO FILED IT (the owner, 14 Dec: "Comment of rejesho limeliwa and complaints must
+       never show who put that at customer card to keep reporting privacy"): the field is gone
+       from the shape entirely, not merely emptied. */
+    for (const c of r.complaints) { assert.deepEqual(Object.keys(c).sort(), ['at', 'status', 'what'], 'the shape the page draws'); assert.ok(!('who' in c) && !('complainant' in c)); }
   }
   const mine = await callApi(db, 'api_callComments', ['dA', A1], NOW);
   // newest first, as before
   const order = mine.complaints.map(c => c.at); assert.deepEqual(order, [...order].sort().reverse(), 'newest first');
-  assert.equal(mine.complaints.find(c => c.who === 'UNDER THE DOCKET WITH DASHES').status, 'Resolved');
+  assert.equal(mine.complaints.find(c => c.what === 'UNDER THE DOCKET WITH DASHES').status, 'Resolved');
   // the next customer's card has the next customer's two, and the far customer's the one
-  assert.deepEqual((await callApi(db, 'api_callComments', ['dA', B1], NOW)).complaints.map(c => c.who).sort(), ['THE NEXT CUSTOMER', 'THE NEXT CUSTOMER BY DOCKET']);
-  assert.deepEqual((await callApi(db, 'api_callComments', ['dA', C1], NOW)).complaints.map(c => c.who), ['A FAR CUSTOMER']);
+  assert.deepEqual((await callApi(db, 'api_callComments', ['dA', B1], NOW)).complaints.map(c => c.what).sort(), ['THE NEXT CUSTOMER', 'THE NEXT CUSTOMER BY DOCKET']);
+  assert.deepEqual((await callApi(db, 'api_callComments', ['dA', C1], NOW)).complaints.map(c => c.what), ['A FAR CUSTOMER']);
   // a complaint with no number, or with words in the box, is on no card
   for (const ref of [A1, A2, A10, B1, C1]) {
-    const who = (await callApi(db, 'api_callComments', ['dA', ref], NOW)).complaints.map(c => c.who);
-    assert.ok(!who.includes('NO NUMBER AT ALL') && !who.includes('WORDS IN THE BOX'), ref);
+    const what = (await callApi(db, 'api_callComments', ['dA', ref], NOW)).complaints.map(c => c.what);
+    assert.ok(!what.includes('NO NUMBER AT ALL') && !what.includes('WORDS IN THE BOX'), ref);
   }
 });
 
@@ -187,10 +191,10 @@ test('IT IS THE ONE READ THE CARD ALREADY MADE: the complaints table is asked on
   await callApi(db, 'api_callBoot', ['dA'], NOW);
   assert.equal(quiet.n, 0, 'a list, the sync and the start-up read no complaint');
   // more than ten: the ten newest, across all the numbers
-  for (let i = 0; i < 9; i++) db._dump('complaints').push({ id: 'x' + i, ref: i % 2 ? A_DOCKET : A2, team: 'KONGOWE', complainant: 'LATER ' + i, details: 'd', status: 'Open', created_at: '2026-12-10T0' + i + ':00:00Z' });
+  for (let i = 0; i < 9; i++) db._dump('complaints').push({ id: 'x' + i, ref: i % 2 ? A_DOCKET : A2, team: 'KONGOWE', complainant: 'LATER ' + i, details: 'LATER ' + i, status: 'Open', created_at: '2026-12-10T0' + i + ':00:00Z' });
   const many = await callApi(db, 'api_callComments', ['dA', A1], NOW);
   assert.equal(many.complaints.length, 10);
-  assert.deepEqual(many.complaints.slice(0, 9).map(c => c.who), ['LATER 8', 'LATER 7', 'LATER 6', 'LATER 5', 'LATER 4', 'LATER 3', 'LATER 2', 'LATER 1', 'LATER 0']);
+  assert.deepEqual(many.complaints.slice(0, 9).map(c => c.what), ['LATER 8', 'LATER 7', 'LATER 6', 'LATER 5', 'LATER 4', 'LATER 3', 'LATER 2', 'LATER 1', 'LATER 0']);
 });
 
 /* =================================== the portal's drawer and its save, through the real portal door =================================== */
@@ -198,11 +202,13 @@ test('THE PORTAL\'S CARD shows the same complaints as the phone\'s, for every lo
   const db = await book();
   for (const ref of [A1, A2, A10]) {
     const r = await portalApi(db, ADMIN, 'comments', { ref }, NOW);
-    assert.deepEqual(r.complaints.map(c => c.complainant).sort(), [...MINE].sort(), 'the drawer of ' + ref);
+    assert.deepEqual(r.complaints.map(c => c.details).sort(), [...MINE].sort(), 'the drawer of ' + ref);
+    // NEVER WHO FILED IT, in the portal drawer either (the owner's order names both cards).
+    for (const c of r.complaints) assert.ok(!('complainant' in c) && !('who' in c));
   }
   const seen = watch(db, 'complaints');
   const r = await portalApi(db, ADMIN, 'comments', { ref: B1 }, NOW);
-  assert.deepEqual(r.complaints.map(c => c.complainant).sort(), ['THE NEXT CUSTOMER', 'THE NEXT CUSTOMER BY DOCKET']);
+  assert.deepEqual(r.complaints.map(c => c.details).sort(), ['THE NEXT CUSTOMER', 'THE NEXT CUSTOMER BY DOCKET']);
   assert.equal(seen.n, 1, 'one read'); assert.deepEqual([...seen.ins[0][1]].sort(), [...D.customerRefKeys(B1)].sort());
 });
 
@@ -212,15 +218,15 @@ test('THE SAVE STORES THE NUMBER BY THE RULE AND SAYS WHETHER IT WILL BE ON A CA
   assert.equal(saved.action, 'registered'); assert.equal(saved.ref, A_DOCKET); assert.equal(saved.onCard, true);
   assert.equal(db._dump('complaints').find(c => c.complainant === 'MAMA WA DAWATI').ref, A_DOCKET, 'stored as the digits');
   const card = await callApi(db, 'api_callComments', ['dA', A2], NOW);
-  const mine = card.complaints.find(c => c.who === 'MAMA WA DAWATI');
-  assert.ok(mine, 'on the card of the customer\'s second loan'); assert.equal(mine.what, 'hakupata risiti'); assert.equal(mine.status, 'Open');
-  assert.ok(!(await callApi(db, 'api_callComments', ['dA', B1], NOW)).complaints.some(c => c.who === 'MAMA WA DAWATI'), 'and not on the next customer\'s');
+  const mine = card.complaints.find(c => c.what === 'hakupata risiti');
+  assert.ok(mine, 'on the card of the customer\'s second loan'); assert.equal(mine.status, 'Open'); assert.ok(!('complainant' in mine) && !('who' in mine));
+  assert.ok(!(await callApi(db, 'api_callComments', ['dA', B1], NOW)).complaints.some(c => c.what === 'hakupata risiti'), 'and not on the next customer\'s');
   // a REF typed with a label in front
-  const byRef = await portalApi(db, ADMIN, 'saveComplaint', { complainant: 'BABA WA REF', ref: 'REF# ' + B1 }, NOW);
+  const byRef = await portalApi(db, ADMIN, 'saveComplaint', { complainant: 'BABA WA REF', ref: 'REF# ' + B1, details: 'barua ya baba' }, NOW);
   assert.equal(byRef.ref, B1); assert.equal(byRef.onCard, true);
-  assert.ok((await portalApi(db, ADMIN, 'comments', { ref: B1 }, NOW)).complaints.some(c => c.complainant === 'BABA WA REF'));
+  assert.ok((await portalApi(db, ADMIN, 'comments', { ref: B1 }, NOW)).complaints.some(c => c.details === 'barua ya baba'));
   // words in the box: saved as typed, on no card, and the answer says so
-  const words = await portalApi(db, ADMIN, 'saveComplaint', { complainant: 'MGENI', ref: ' hana  namba ' }, NOW);
+  const words = await portalApi(db, ADMIN, 'saveComplaint', { complainant: 'MGENI', ref: ' hana  namba ', details: 'maoni ya mgeni' }, NOW);
   assert.equal(words.ref, 'hana namba'); assert.equal(words.onCard, false);
   // no number: saved, on no card
   const none = await portalApi(db, ADMIN, 'saveComplaint', { complainant: 'MPITA NJIA', ref: '   ' }, NOW);
@@ -231,11 +237,35 @@ test('THE SAVE STORES THE NUMBER BY THE RULE AND SAYS WHETHER IT WILL BE ON A CA
   assert.equal(two.onCard, false); assert.equal(two.ref, A1 + ' / ' + B1);
   // an edit goes through the same rule (a wrong number corrected at the desk moves the complaint to the right card), and so does the older page's resolve
   const id = db._dump('complaints').find(c => c.complainant === 'MGENI').id;
-  const edited = await portalApi(db, ADMIN, 'saveComplaint', { id, complainant: 'MGENI', ref: '8-144-097721-3'.replace(/-3$/, '3') }, NOW);
+  const edited = await portalApi(db, ADMIN, 'saveComplaint', { id, complainant: 'MGENI', ref: '8-144-097721-3'.replace(/-3$/, '3'), details: 'maoni ya mgeni' }, NOW);
   assert.equal(edited.action, 'edited'); assert.equal(edited.ref, C1); assert.equal(edited.onCard, true);
-  assert.ok((await callApi(db, 'api_callComments', ['dA', C1], NOW)).complaints.some(c => c.who === 'MGENI'), 'the corrected complaint is on the right card');
+  assert.ok((await callApi(db, 'api_callComments', ['dA', C1], NOW)).complaints.some(c => c.what === 'maoni ya mgeni'), 'the corrected complaint is on the right card');
   const res = await portalApi(db, ADMIN, 'resolveComplaint', { id, resolution: 'imetatuliwa' }, NOW);
   assert.equal(res.action, 'resolved'); assert.equal(db._dump('complaints').find(c => c.id === id).ref, C1, 'resolving leaves the number as it is');
+});
+
+/* ================================= privacy: who put it never shows at the customer card ================================= */
+/* "Comment of rejesho limeliwa and complaints must never show who put that at customer card to keep reporting privacy"
+   -- the owner, 14 Dec 2026. A complaint's complainant is covered above, on every status, both cards. This is the
+   follow-up comment's half: ONLY the "Rejesho limeliwa" status drops the officer's name; every other status still
+   carries it (the owner named that one status, not the whole history). */
+test('PRIVACY: a "Rejesho limeliwa" comment names no officer, on either card -- every other status still does', async () => {
+  const db = await book();
+  db._dump('followup_comments').push(
+    { id: 'fc1', ref: A1, team: 'KONGOWE', full_name: 'MTEJA ' + A1, comment: 'amelipa yote', fu_status: 'REJESHO LIMELIWA', created_by: 'JUMA ISSA', created_at: TODAY + 'T06:00:00Z' },
+    { id: 'fc2', ref: A1, team: 'KONGOWE', full_name: 'MTEJA ' + A1, comment: 'ataleta kesho', fu_status: 'AMETOA AHADI', promise_date: TODAY, promise_amt: 500, created_by: 'JUMA ISSA', created_at: TODAY + 'T05:00:00Z' },
+  );
+  const phone = await callApi(db, 'api_callComments', ['dA', A1], NOW);
+  const fed = phone.items.find(i => i.fu === 'REJESHO LIMELIWA'), kept = phone.items.find(i => i.fu === 'AMETOA AHADI');
+  assert.ok(fed && kept, 'both comments are on the phone\'s card');
+  assert.equal(fed.by, '', 'Rejesho limeliwa names no officer on the phone');
+  assert.equal(kept.by, 'JUMA ISSA', 'every other status still does');
+
+  const drawer = await portalApi(db, ADMIN, 'comments', { ref: A1 }, NOW);
+  const fedP = drawer.rows.find(r => r.fu_status === 'REJESHO LIMELIWA'), keptP = drawer.rows.find(r => r.fu_status === 'AMETOA AHADI');
+  assert.ok(fedP && keptP, 'both comments are in the portal drawer');
+  assert.equal(fedP.created_by, '', 'Rejesho limeliwa names no officer in the portal drawer');
+  assert.equal(keptP.created_by, 'JUMA ISSA', 'every other status still does');
 });
 
 test('THE OTHER TWO PLACES A COMPLAINT IS TYPED STORE THE NUMBER THE SAME WAY: HOPE Loan\'s customer-service screen and the register\'s upload', async () => {

@@ -2274,7 +2274,7 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
   const [hist, compRes, locRes, photoRes] = await Promise.all([
     commentsOf(db, { ref, cols: 'comment, fu_status, created_by, created_at, new_number, promise_date, promise_amt', limit: COMMENT_LIMIT }, nowMs),
     runQuery(() => db.from('complaints')
-      .select('complainant, category, details, status, created_at')
+      .select('category, details, status, created_at')
       .in('ref', customerRefKeys(ref)).order('created_at', { ascending: false }).limit(10)),
     skipLoc ? null : withDocketKey(db, nowMs, key, k => withHist_(db, nowMs, on => runQuery(() => {
       let q = db.from('customer_locations')
@@ -2296,7 +2296,11 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
     /* Which loan the note was written about. Same ref as the card: this loan; another: an earlier
        (or later) loan of the same customer, which the card says beside the note. */
     ref: String(c.ref == null ? '' : c.ref),
-    by: c.created_by || '', at: c.created_at ? eatStamp(Date.parse(c.created_at)) : '',
+    /* WHO PUT THIS NEVER SHOWS AT THE CUSTOMER CARD for "Rejesho limeliwa" (the owner, 14 Dec:
+       "Comment of rejesho limeliwa and complaints must never show who put that at customer
+       card to keep reporting privacy"): every other status still names the officer. */
+    by: c.fu_status === 'REJESHO LIMELIWA' ? '' : (c.created_by || ''),
+    at: c.created_at ? eatStamp(Date.parse(c.created_at)) : '',
     fu: c.fu_status || '', comment: c.comment || '',
     /* The number an "Ana namba nyingine" recorded. It was written into the log and never
        shown anywhere on the phone -- the one fact that changes which number to dial next. */
@@ -2306,8 +2310,10 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
     promiseDate: c.promise_date ? String(c.promise_date).slice(0, 10) : '',
     promiseAmt: c.promise_amt == null ? null : num(c.promise_amt),
   }));
+  /* NEVER who filed it -- the same privacy rule as the comment above, for every complaint,
+     whatever its status (the owner's order names complaints by themselves, with no "except"). */
   const complaints = ((compRes && !compRes.error && compRes.data) ? compRes.data : []).map(c => ({
-    who: c.complainant || '', what: String(c.details || c.category || '').slice(0, 200),
+    what: String(c.details || c.category || '').slice(0, 200),
     status: c.status || '', at: c.created_at ? eatStamp(Date.parse(c.created_at)) : '',
   }));
   let locReady = true, loc = null, gloc = null;
