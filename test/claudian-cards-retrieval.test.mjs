@@ -145,8 +145,20 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // toward the new card, 0 pushed out: the SAME pre-existing admin-access-codes / admin-team-code-handsets order-swap Parts 218,
   // 219 and 220 already explain; no older question lost a card. The card still clears the "at least 3 of its own 12" floor below,
   // by exactly 3.
-  assert.ok(M.wrongFirst <= 495, M.wrongFirst + ' had another card first (measured 495; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 75, M.none + ' found no card at all (measured 75; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
+  // 14 Dec 2026 (the HR-data-completion prompt, handbook Part 224): the card calls-hr-data-prompt and its twelve questions were
+  // added. The first draft's keys included a bare "missing" and a bare "kamilisha" -- both words another card already held as its
+  // own ("missing" is hr-request-name-missing's own trigger; "kamilisha" is inside the Swahili "hajakamilisha", a verb form of an
+  // unrelated hr-advance-closed question), and sharing either lowered its weight enough to push the older card's own questions
+  // below MIN_CARD_SCORE: the SAME mistake Part 196's own lesson warns against ("a word the siblings of one screen share cannot
+  // send any of them alone... never give to a NEW card a plain word that an OLDER card holds as its own trigger"), caught by
+  // tools/claudian-cards-compare.mjs before it shipped (it showed two older questions losing a card they used to find) and fixed
+  // by dropping both words -- neither was needed by any of this card's own twelve questions in the first place. Measured before
+  // it, on 1,380 questions of 115 cards: 1,045 found, 810 first, 495 with another card first, 75 with none. With it, on 1,392 of
+  // 116: 1,053 found (its own 8 of 12), 818 first, 495 with another card first (unchanged), 79 with none. tools/claudian-cards-
+  // compare.mjs --baseline <the file before this card>: 15,516 pairs x 6 personas, 2 differ, both the new card joining an
+  // existing answer, 0 pushed out, 0 weight-shift side effects at all -- the cleanest addition of the run.
+  assert.ok(M.wrongFirst <= 495, M.wrongFirst + ' had another card first (measured 495, unchanged by the card of handbook Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 79, M.none + ' found no card at all (measured 79; 75 before the card of handbook Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });

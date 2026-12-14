@@ -556,6 +556,28 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
   </div>
 </div>
 
+<!-- THE HR-DATA-COMPLETION PROMPT (handbook Part 224). "As we prompt users to allow permissions at
+     open ... for those with incomplete hr staff data always prompt them a form filling dialog for
+     only the missing data column values and submittion without any compulsory field." -- the
+     owner, 14 Dec 2026. The fields drawn here are never fixed in this markup: hrFillFields_
+     builds only what the server's own boot answer (d.missingStaffFields) named as blank, so an
+     officer with nothing missing never sees this at all, and nothing here is marked required. -->
+<div class="sheet-backdrop" id="hrPrompt" style="align-items:center;justify-content:center">
+  <div class="sheet-card" style="max-width:360px;margin:0 24px;padding:22px;border-radius:16px;max-height:85vh;overflow:auto">
+    <div style="font-size:17px;font-weight:800;line-height:1.35;margin-bottom:8px">&#128221; Kamilisha taarifa zako / Complete your details</div>
+    <div style="font-size:13px;color:var(--mut);line-height:1.5;margin-bottom:14px">
+      Baadhi ya taarifa zako hazipo bado kwenye kumbukumbu za HR. Jaza unazozijua -- hakuna
+      inayolazimika, na unaweza kuruka hii. / Some of your details are still missing from HR's
+      records. Fill in what you know -- nothing here is required, and you can skip this.
+    </div>
+    <div id="hrFillFields"></div>
+    <div style="display:flex;gap:10px;margin-top:6px">
+      <button type="button" class="btn btn-ghost" id="hrFillLater">Baadaye / Skip</button>
+      <button type="button" class="btn btn-pri" id="hrFillSave">Hifadhi / Save</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-backdrop" id="confirmModal" style="align-items:center;justify-content:center">
   <div class="sheet-card" style="max-width:320px;margin:0 24px;padding:20px;border-radius:16px">
     <div id="confirmMsg" style="font-size:15px;font-weight:700;line-height:1.4;margin-bottom:18px"></div>
@@ -1115,6 +1137,65 @@ function wireBackgroundPrompt_(){
   $('#bgPrompt').onclick = function(e){ if (e.target === $('#bgPrompt')) close(); };
 }
 
+/* ---------------------------------------------------------------- HR-DATA-COMPLETION PROMPT (handbook Part 224)
+ * Drawn from d.missingStaffFields alone (call-core.js boot(), staff-fill.js STAFF_FILL_COLS): a leader, a lost
+ * phone, and an officer whose own row already has everything never get this list at all, so this whole block
+ * is simply never shown for them -- askStaffFill_ is called unconditionally from enterApp and itself checks
+ * for an empty or absent list before doing anything. Asked once a sign-in, like the permissions prompt beside
+ * it, never throttled across days: an officer who skips it is asked again next time they open the app, and
+ * whatever they fill in that way is one less question the next ask has to carry (boot's own list shrinks). */
+var HR_FILL_LABELS_ = [
+  ['phone',            'Simu / Phone',                     'tel'],
+  ['phone2',           'Simu ya pili / Second phone',      'tel'],
+  ['residence',        'Makazi / Residence',                'text'],
+  ['bank',             'Benki / Bank',                      'text'],
+  ['account',          'Akaunti ya benki / Bank account',  'text'],
+  ['nida',             'Namba ya NIDA / NIDA number',      'text'],
+  ['birth_date',       'Tarehe ya kuzaliwa / Birth date',  'date'],
+  ['guarantor1',       'Jina la mdhamini / Guarantor name', 'text'],
+  ['guarantor1_phone', 'Simu ya mdhamini / Guarantor’s phone', 'tel'],
+  ['guarantor2',       'Mdhamini wa pili / Second guarantor', 'text'],
+  ['guarantor2_phone', 'Simu ya mdhamini wa pili / 2nd guarantor’s phone', 'tel'],
+  ['tin',              'TIN',                               'text'],
+  ['nssf',             'NSSF',                              'text'],
+];
+function askStaffFill_(fields){
+  if (!fields || !fields.length) return;
+  var set = {}; fields.forEach(function(f){ set[f] = true; });
+  var wrap = $('#hrFillFields');
+  wrap.innerHTML = HR_FILL_LABELS_.filter(function(row){ return set[row[0]]; }).map(function(row){
+    return '<div class="fld" style="margin-bottom:10px"><label>' + esc(row[1]) + '</label>'
+      + '<input data-col="' + row[0] + '" type="' + row[2] + '"></div>';
+  }).join('');
+  $('#hrPrompt').style.display = 'flex';
+}
+function wireStaffFillPrompt_(){
+  var close = function(){ $('#hrPrompt').style.display = 'none'; };
+  $('#hrFillLater').onclick = close;
+  $('#hrPrompt').onclick = function(e){ if (e.target === $('#hrPrompt')) close(); };
+  $('#hrFillSave').onclick = function(){
+    // Only what was actually typed goes to the server -- an untouched field is simply absent
+    // from the payload, never sent as '', so "no compulsory field" holds all the way through.
+    var patch = {};
+    $all('#hrFillFields input').forEach(function(inp){
+      var v = (inp.value || '').trim();
+      if (v) patch[inp.getAttribute('data-col')] = v;
+    });
+    if (!Object.keys(patch).length){ close(); return; }
+    var btn = $('#hrFillSave'); btn.disabled = true;
+    srv('api_callStaffFillMissing', DEV, patch).then(function(r){
+      btn.disabled = false;
+      if (r && r.ok){
+        close();
+        toast((r.saved && r.saved.length) ? 'Asante, zimehifadhiwa / Saved, thank you' : 'Sawa / OK');
+        // The boot answer that opened this prompt is now stale by exactly what was just saved --
+        // ask again so the next open (or a re-mount) never nags for what was just filled in.
+        if (S.boot) S.boot.missingStaffFields = (S.boot.missingStaffFields || []).filter(function(c){ return !patch[c]; });
+      } else toast('Haikuhifadhika / Not saved: ' + ((r && r.error) || '?'), true);
+    }).catch(function(e){ btn.disabled = false; toast('Haikuhifadhika / Not saved: ' + e, true); });
+  };
+}
+
 /* ================= boot / register ================= */
 /** Data lives on the device now, not tied to a shared wall-clock hour. Each device tracks its
     OWN last-synced-at per source; a source is trusted for CACHE_COOLDOWN_MS after that device's
@@ -1132,7 +1213,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-14-a';
+var CALL_BUILD = '2026-12-14-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1773,6 +1854,9 @@ function enterApp(d){
      it opens. Behind the first draw so the officer sees their customers underneath it and knows
      what the app is, rather than being met by a dialog on a blank screen. */
   setTimeout(function(){ if (S.entered) askBackground_(); }, 900);
+  // The HR-data-completion prompt, right beside the permissions one (handbook Part 224):
+  // d.missingStaffFields is empty for a leader, a lost phone, or a row with nothing blank.
+  setTimeout(function(){ if (S.entered && S.boot) askStaffFill_(S.boot.missingStaffFields); }, 1400);
   startSyncLoop();
   locInit_();                                               // the officer's position, its own slow request (see LOC_EVERY_MS)
   loadDaySummary(!S.bike);                                  // team % strip -- load once on entry (a bike officer's bar is their list: asked for only if it is not fresh)
@@ -3572,6 +3656,7 @@ $('#bootRetry').onclick = function(){
 /* Bound at page load, not inside whichever screen happens to open first. Binding a dialog's own
    close buttons somewhere else is exactly how the bell once opened with no way out of it. */
 wireBackgroundPrompt_();
+wireStaffFillPrompt_();
 boot();
 </script>
 <script>window.HOPE_NO_BRAND_FETCH = true;</script>
