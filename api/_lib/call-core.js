@@ -3,6 +3,7 @@ import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from
 import { teamAllowed, isReadOnly, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
+import { missingStaffFields, staffFillMissing } from './staff-fill.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
 import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCollected } from './snapshot-totals.js';
@@ -333,6 +334,14 @@ async function boot(db, [dev], nowMs, ctx) {
      whole process and kept five minutes (stars.js officersReachAsk: a process that holds nothing waits 300 ms at most, and a failure or a
      function that is not installed is simply no stars). Never per handset, never on a list, the sync or the bell. */
   const reachAsked = (!cu.is_leader && !isLostRole(cu.role)) ? officersReachAsk(db, nowMs, today, minSecs) : null;
+  /* THE HR-DATA-COMPLETION PROMPT, AT OPEN (handbook Part 224): "As we prompt users to allow permissions at open ... always prompt them a form
+     filling dialog for only the missing data column values" -- the owner, 14 Dec 2026. A field officer alone, found by the staff ID their own
+     registration carries (Part 215's staff-ID sign-in; a leader signs in by access code and has none here, and a lost phone is told nothing, like
+     every other prompt it meets). Started HERE so it runs beside the phone's own day below and the officers' yardstick above, awaited once near
+     the return: ONE small read by primary key, never on a list, the sync or the bell -- boot only, the same cadence as the permissions prompt it
+     is shown beside. */
+  const staffRowAsked = (!cu.is_leader && !isLostRole(cu.role) && cu.staff_id)
+    ? runQuery(() => db.from('staff_registry').select('*').eq('id', String(cu.staff_id).trim()).limit(1)) : null;
   const logs = await fetchAll(() => db.from('call_logs').select('phone, duration, portfolio, outcome').eq('user_id', cu.user_id).eq('call_date', today));
   const syncSec = parseInt(setting('CALL_SYNC_SECONDS'), 10);
   const logoutSetting = K(setting('CALL_LOGOUT_ENABLED'));
@@ -378,6 +387,16 @@ async function boot(db, [dev], nowMs, ctx) {
         starsCollection: leaderDetail.collection == null ? null : Math.round(leaderDetail.collection * 10) / 10,
         starsRecovery: leaderDetail.recovery == null ? null : Math.round(leaderDetail.recovery * 10) / 10 }
       : { ...officerStarsOf(callPortfolioFigures(roll).pfCalls, reachAsked ? await reachAsked : null), starsBasis: 'avg' };
+  /* A failed or missing read is simply no prompt -- never a nag built from a guess, and never
+     anything that could hold up the rest of boot (the same "falls back, never fails" promise
+     api_callCustPin already keeps). */
+  let missingStaff = [];
+  if (staffRowAsked) {
+    try {
+      const res = await staffRowAsked;
+      if (!res.error) missingStaff = missingStaffFields((res.data && res.data[0]) || null);
+    } catch (e) { /* the permissions prompt still shows; this one simply does not */ }
+  }
   /* THE LINK RULE, AT HOPE CALLS' OWN LOGIN (link-gate.js, handbook Part 182).
 
        "I want to choose roles that cant access the sytem nor app through link - so detect that at login"      -- the owner, 30 Nov 2026
@@ -486,6 +505,10 @@ async function boot(db, [dev], nowMs, ctx) {
        each metric's own percentage of target for the week (null where that metric has no record), so the tapped card can say what made up the
        average. Null throughout means "not measured": drawn as nothing. */
     ...starsOut,
+    /* THE HR-DATA-COMPLETION PROMPT (handbook Part 224, above): which of the 13 self-fillable staff_registry columns this officer's own row has
+       nothing in -- empty for a leader, a lost phone, a staff ID the registry does not hold, or a staff row with everything already on file (the
+       commonest answer, and the correct one for a reader the dialog must not nag). */
+    missingStaffFields: missingStaff,
   };
 }
 
@@ -3958,6 +3981,18 @@ function extraPhone_(name) {
   };
 }
 
+/** api_callStaffFillMissing([dev, args]) -- the HR-data-completion dialog's own Submit (handbook Part 224). `args` carries only the columns the
+    officer actually typed into, each a key of STAFF_FILL_COLS (staff-fill.js); an untyped field is simply absent, never sent as ''. No team scope
+    is needed (the row is the officer's own, found by the staff ID their registration carries), and a leader or a lost phone -- which never saw the
+    dialog in the first place, since boot() never gave either one a missingStaffFields list -- is answered the one error staffFillMissing itself
+    gives a handset with no staff_id at all. */
+async function staffFillMissing_(db, [dev, p], nowMs) {
+  const cu = await userByDeviceSoft(db, dev);
+  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);
+  return staffFillMissing(db, { staffId: cu.staff_id, name: cu.name, role: cu.role }, p && typeof p === 'object' ? p : {}, nowMs);
+}
+
 const HANDLERS = {
   api_brand: brand,
   api_teamCode: teamCode,
@@ -3986,6 +4021,7 @@ const HANDLERS = {
   api_callExtraFileAdd: extraPhone_('extraFileAdd'),
   api_callExtraFile: extraPhone_('extraFile'),
   api_callExtraFileRemove: extraPhone_('extraFileRemove'),
+  api_callStaffFillMissing: staffFillMissing_,
 };
 /** Every name the call door answers to: for the tests that sweep the whole door (a lost phone's handset, for one). */
 export const CALL_FUNCTIONS = Object.keys(HANDLERS);

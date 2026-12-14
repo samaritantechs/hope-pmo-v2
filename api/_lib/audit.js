@@ -108,6 +108,11 @@ export const AUDITED = new Set([
   /* Leadership onboarding / Hope Admin (handbook Part 219): the appointment letter and the training confirmation are the two facts that decide whether
      Accommodation blocks a leader -- both are writes against a named person and both are audited. */
   'hopeAdminUploadLetter', 'hopeAdminConfirmTraining',
+  /* An officer filling in their own missing HR details, at open (handbook Part 224): staff_registry is somebody's identity and bank account, the same
+     reasoning advStaffSave/advStaffStatus are logged under above -- it makes no difference that the person filling it in is the subject of the row.
+     None of the 13 self-fillable columns (a phone, an account, a NIDA...) is in KEEP, so the record shows who did it, when, and whether it succeeded --
+     never the fields or the values typed. */
+  'staffFillMissing',
 ]);
 
 /** The ONLY argument fields that ever reach the table. Anything not named here is dropped --
