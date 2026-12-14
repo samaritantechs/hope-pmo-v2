@@ -86,6 +86,12 @@ export const CARDS = [
   { id: "calls-bell-reminders", tabs: [], where: "both", leader: false,
     keys: ["bell_reminder", "bell_reminders", "promise_reminder", "promise_reminders", "kumbusho_la_ahadi", "every_three_hours", "kila_saa_tatu", "ahadi_ya_leo", "bell_repeats", "repeat_notification", "reminding_me", "keep_reminding", "bell_repeat", "overdue_promise", "promise_bell", "inanikumbusha", "zinakumbushwa", "kukumbusha_ahadi", "ahadi_za_leo", "kengele_ya_ahadi", "tena_na_tena", "keep_showing"],
     text: "A promise due today comes back on the bell every three hours while it is open: the customer was not spoken to today (no grey Amepigiwa leo tick) and no payment was typed for them today. An earlier day's promise is told at 09:00, 12:00, 15:00, 18:00 and 21:00; one logged today is new at once, then every three hours. Nothing repeats after 21:00; overdue promises do not repeat." },
+  { id: "calls-training-feedback", tabs: [], where: "phone", leader: false,
+    keys: ["mafunzo", "training_tab", "training_notes", "feedback_form", "toa_maoni", "tuma_maoni", "send_feedback", "training_and_feedback", "mafunzo_na_maoni", "give_feedback", "training_screen"],
+    text: "Mafunzo / Training is every officer's own tab: short notes management has posted, newest first, and a form to send feedback back (a category, a message, and which note it was about, if any). Nothing is required reading; a note stays until the office takes it off, and feedback is kept, never overwritten." },
+  { id: "hr-fo-feedbacks", tabs: ["fofeedback"], where: "web", leader: false,
+    keys: ["fo_feedbacks", "fo_feedback_tab", "officer_feedback", "maoni_ya_maafisa", "mark_feedback_read", "weka_kama_imesomwa", "post_training_note", "weka_somo_la_mafunzo", "training_note_editor"],
+    text: "FO Feedbacks lists what field officers sent back from their own Mafunzo tab, team-scoped, newest first; mark one read once it has been looked at. The training notes themselves are posted from the admin card under the list -- a note reaches every field officer the moment it is saved, so only the admin may post one." },
   { id: "calls-app-update", tabs: [], where: "phone", leader: false,
     keys: ["app_update", "update_the_app", "new_version", "toleo_jipya", "sasisha_app", "kusasisha_app", "update_available", "install_update", "reinstall", "apk_update", "installer", "sasisho", "update_hope_calls", "keeps_asking", "kila_nikiifungua", "inaomba_permission", "bonyeza_later", "kwenye_installer", "nikibonyeza_later", "ukibonyeza_later", "press_later", "update_the_hope", "update_hope_calls_app", "tap_later"],
     text: "When a newer app version exists HOPE Calls offers it at launch (Update or Later); it never installs by itself. After Update tap Install, then Open; if you go back before it finishes the app stays the old version and asks again. Later only closes the question until the next launch. Each launch also re-asks for a missing call-log, location, camera or notification permission." },
@@ -429,4 +435,5 @@ export const TAB_KEYS = {
   accomrep: { sw: ["malazi", "ripoti", "imelipwa", "kulipwa"], en: ["accommodation", "report", "paid", "payout"] },
   hopeadmin: { sw: ["uandikishaji", "mafunzo", "uteuzi", "kiongozi"], en: ["onboarding", "training", "appointment", "newleader"] },
   finsum: { sw: ["fedha", "muhtasari"], en: ["finance", "summary"] },
+  fofeedback: { sw: ["mafunzo", "maoni", "afisa"], en: ["training", "feedback", "officer"] },
 };

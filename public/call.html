@@ -469,6 +469,10 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
       <button data-v="def">Def</button>
       <button data-v="exp">Exp</button>
       <button data-v="chr">Chr</button>
+      <!-- Training and Feedback (handbook Part 227): "new 'Training and Feedback' tab for FOs" -- the owner, 12 Dec 2026, the tasking,
+           item 5. Visible to every officer, like Leo/Kesho/Def/Exp/Chr: this is not a program somebody is enrolled in, it is a place to
+           read a short training note and send something back. -->
+      <button data-v="training" id="tabTraining">Mafunzo</button>
       <button data-v="expdf" id="tabExpdf" class="hide">Exp.Def</button>
       <button data-v="reports" id="tabReports" class="hide">Ripoti</button>
     </div>
@@ -1213,7 +1217,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-14-b';
+var CALL_BUILD = '2026-12-14-c';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2359,6 +2363,7 @@ function setView(v){
     renderReports();
     return;
   }
+  if (v === 'training') { renderTraining_(); return; }
   var src = LIST_SOURCE[v];
   if (!src) return;
   // An EMPTY cached source is not data, it is the absence of it -- and it was being served
@@ -2868,6 +2873,35 @@ function fpScript_(){
     document.head.appendChild(sc);
   });
   return FP_LOADING_;
+}
+/* TRAINING AND FEEDBACK (handbook Part 227, db/RUN-ME-110): "new 'Training and Feedback' tab for FOs" -- the owner, 12 Dec 2026, the
+   tasking, item 5. Its own tab (data-v="training", setView above), lazily loaded like the checklist and the camera: the first time an
+   officer opens it, /mod/footrain.js is fetched and asked for the training notes and the feedback form; nothing on sync, boot, the bell
+   or any list pays for this screen that never opens it. */
+var FT_LOADING_ = null;
+function ftScript_(){
+  if (window.FT && FT.open) return Promise.resolve();
+  if (FT_LOADING_) return FT_LOADING_;
+  FT_LOADING_ = new Promise(function(res, rej){
+    var sc = document.createElement('script');
+    sc.src = (window.HC_API_BASE || '') + '/mod/footrain.js?v=' + encodeURIComponent(CALL_BUILD);
+    sc.onload = function(){ if (window.FT && FT.open) res(); else { FT_LOADING_ = null; rej('Imeshindikana kufungua sehemu hii. / Could not open this section.'); } };
+    sc.onerror = function(){ FT_LOADING_ = null; rej('Imeshindikana kupakia sehemu hii; angalia mtandao kisha jaribu tena. / Could not load this section: check the connection and try again.'); };
+    document.head.appendChild(sc);
+  });
+  return FT_LOADING_;
+}
+function renderTraining_(){
+  var myId = ++S.reqId;
+  $('#body').innerHTML = '<div class="center" style="padding:60px 0"><div class="sk"></div></div>';
+  ftScript_().then(function(){
+    if (myId !== S.reqId || S.view !== 'training') return;
+    return FT.open($('#body'), DEV);
+  }).catch(function(e){
+    if (myId !== S.reqId || S.view !== 'training') return;
+    $('#body').innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b> ' + esc(String((e && e.message) || e)) + '</div>'
+      + '<button type="button" class="btn w" style="margin-top:10px" onclick="renderTraining_()">Jaribu tena / Try again</button>';
+  });
 }
 function fpListHtml_(items){
   if (!items || !items.length) return '';

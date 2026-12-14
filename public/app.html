@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-14-d';
+var BUILD = '2026-12-14-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1276,6 +1276,11 @@ var NAV = [
      (the owner, 12 Dec 2026, the tasking, item 10). Leadership onboarding for every role Accommodation can enrol, not the system's
      own Settings/usermgmt screens: a leader in place before 14 Dec 2026 is exempt and never asked for either paper. public/mod/hopeadmin.js. */
   { id:'hopeadmin',   div:'mgmt', label:'Hope Admin', ic:'<path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9.5 12l1.8 1.8L15 10"/>' },
+  /* FO FEEDBACKS (handbook Part 227) -- "new 'Training and Feedback' tab for FOs + a separate 'FO Feedbacks' tab" (the owner, 12 Dec 2026,
+     the tasking, item 5). The FO-facing half ("Mafunzo / Training") lives inside HOPE Calls, reached from its own tab there, not here --
+     every field officer uses that app, never this one. This tab is leadership's: the register of what officers sent back, and, admin only,
+     the training notes themselves. public/mod/fofeedback.js. */
+  { id:'fofeedback',  div:'mgmt', label:'FO Feedbacks', ic:'<path d="M21 12c0 4-4 7-9 7a10 10 0 0 1-3-.4L4 20l1.1-3.6A6.6 6.6 0 0 1 3 12c0-4 4-7 9-7s9 3 9 7z"/><path d="M8 11h.01M12 11h.01M16 11h.01"/>' },
   { id:'legal',       label:'Legal / Demand Notices', ic:'<path d="M3 6l9-3 9 3"/><path d="M6 9v7a6 6 0 0 0 12 0V9"/><path d="M3 6l3 3M21 6l-3 3"/>' },
   /* THE FRAUD DETECTOR -- "every approved loan with a number or name among customer, guarantor
      or receiver that still exists in an another approved of the three columns or in the current
@@ -1425,7 +1430,7 @@ var HIDDEN_VIEWS = ['findcust', 'monthreport', 'cmmonth', 'teamtrend'];
    just before them, ungrouped on purpose ("a SEPARATE 'Finance' tab" -- the owner's own word). leave and hopeadmin move past the
    funds block rather than sit inside it: neither is a fund. */
 var MGMT_ORDER = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep',
-  'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'deduct',
+  'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct',
   'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
 function isMgmtId_(id){ var n = NAV.filter(function(x){ return x.id===id; })[0]; return !!(n && n.div === 'mgmt'); }
 
@@ -1591,7 +1596,7 @@ function buildNav(){
    opened; the three places that could run earlier are guarded (window.wireDevices, bpWire_,
    presStop). */
 var MOD_OF = { deduct:'deduct', advreq:'advance', advappr:'advance', advrep:'advance', advstaff:'advance',
-  leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom', hopeadmin:'hopeadmin', finsum:'finance',
+  leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom', hopeadmin:'hopeadmin', fofeedback:'fofeedback', finsum:'finance',
   legal:'legal', fraud:'fraud', writeoff:'writeoff', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest',
   devlock:'devices', devunlock:'devices', teams:'admin', settings:'admin', usermgmt:'admin', bonusplan:'bonusplan', checklist:'checklist', present:'present',
   /* THE REPORTS AND ANALYSIS SCREENS -- read, not worked: the month report and team trend,
@@ -8024,6 +8029,12 @@ function wireForms(){
   if (acs) acs.onclick = function(){ accomBenchSave_(); };
   var acc = document.getElementById('accomBenchClear');
   if (acc) acc.onclick = function(){ accomBenchClear_(); };
+  // FO Feedbacks (Part 227): the admin's own training-note editor, under the register (S.tail, the same hook as the two blocks above).
+  var fta = document.getElementById('fofTrainingAdd');
+  if (fta) fta.onclick = function(){ fofTrainingForm_(null); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-fof-edit]'), function(el){
+    el.onclick = function(){ fofTrainingForm_(el.getAttribute('data-fof-edit')); };
+  });
   // Salary advance: the ask, the GMO's bulk decision, HR's new-staff form.
   var asb = document.getElementById('advSubmit');
   if (asb) asb.onclick = function(){ advSubmit(); };

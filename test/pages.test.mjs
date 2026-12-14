@@ -33,7 +33,7 @@ const PUBLIC = new URL('../public/', import.meta.url).pathname;
    core first, so every slice that starts and ends inside one module still works; a slice that
    starts in a module and ends in the core bounds itself with page('name') instead. */
 const appCore = () => readFileSync(join(PUBLIC, 'app.html'), 'utf-8');
-const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
+const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff'];
 const page = name => readFileSync(join(PUBLIC, 'mod', name + '.js'), 'utf-8');
 const appSrc = () => appCore() + '\n' + MODS.map(page).join('\n');
 const scratch = mkdtempSync(join(tmpdir(), 'pages-'));
@@ -1264,7 +1264,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   const nav = JSON.parse(JSON.stringify(ctx.NAV)), order = JSON.parse(JSON.stringify(ctx.MGMT_ORDER));
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
   const expected = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep',
-    'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'deduct',
+    'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
   for (const id of expected) assert.ok(mgmt.includes(id), id + ' is flagged div:mgmt');
@@ -2554,8 +2554,8 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   assert.ok(/leavereq:'leave', leaveappr:'leave', leaverep:'leave'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'all three map to the one leave module');
   // Part 220 (14 Dec) moved the SIDEBAR order (MGMT_ORDER) so advance/accom/imprest sit contiguously under one "Funds" grouping --
   // leave now renders after imprest, before hopeadmin, rather than between advance and accom. NAV's own physical declaration order
-  // (the slice above) is untouched; only this rendering order moved.
-  assert.ok(/'imprep',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest, before hopeadmin and deduct');
+  // (the slice above) is untouched; only this rendering order moved. Part 227 (14 Dec) then placed fofeedback right after hopeadmin.
+  assert.ok(/'imprep',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest, before hopeadmin and deduct');
   // FN (the dispatch map) and FN_TAB (the permission gate) are both in portal-core.js, not app.html.
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2000);
@@ -2608,7 +2608,9 @@ test('hopeadmin: granted like accom\'s own tab -- admin from the start, a role w
   assert.ok(/\{ id:'hopeadmin',/.test(nav), 'hopeadmin sits directly after accomrep, before legal');
   assert.ok(/hopeadmin:'hopeadmin'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'maps to its own module, not accom\'s');
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
-  const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2200);
+  // Part 227 (14 Dec) added the four FO Feedbacks functions right before hopeAdminList's own line in the FN map, pushing everything
+  // after them further along it -- the slice is widened rather than narrowed, so the NEXT such insertion does not have to repeat this.
+  const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2400);
   for (const fn of ['hopeAdminList', 'hopeAdminLetterGet', 'hopeAdminUploadLetter', 'hopeAdminConfirmTraining']) {
     assert.ok(new RegExp('\\b' + fn + '\\b').test(fnMap), fn + ' is not in the FN dispatch map');
   }
@@ -2725,7 +2727,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The extra followup checklist (extra.js, handbook Part 177) is the same kind of module: fetched by modLoad_('extra') when a defaulter card opens, no VIEWS, no tab.
   // The checklist on the PHONE's sheet (callextra.js, handbook Part 180) is a helper module of the call page, fetched by hxScript_ in public/call.html on an officer's tap: no VIEWS, no tab. test/call-extra-page.test.mjs reads it.
   // The follow-up camera (followupphoto.js, handbook Part 221) is the same kind of module: fetched by fpScript_ in public/call.html the first time either camera button on a sheet is pressed, no VIEWS, no tab.
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto'];
+  // Training and Feedback (footrain.js, handbook Part 227) is the same kind of module too: fetched by ftScript_ in public/call.html the first time the Mafunzo tab opens, no VIEWS, no tab.
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'footrain'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');

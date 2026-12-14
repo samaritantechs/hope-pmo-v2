@@ -157,8 +157,17 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // 116: 1,053 found (its own 8 of 12), 818 first, 495 with another card first (unchanged), 79 with none. tools/claudian-cards-
   // compare.mjs --baseline <the file before this card>: 15,516 pairs x 6 personas, 2 differ, both the new card joining an
   // existing answer, 0 pushed out, 0 weight-shift side effects at all -- the cleanest addition of the run.
-  assert.ok(M.wrongFirst <= 495, M.wrongFirst + ' had another card first (measured 495, unchanged by the card of handbook Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 79, M.none + ' found no card at all (measured 79; 75 before the card of handbook Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
+  // 14 Dec 2026 (the FO Training and Feedback tabs, handbook Part 227, the 12 Dec tasking's item 5): the cards calls-training-
+  // feedback (the phone side, Mafunzo) and hr-fo-feedbacks (the portal side) and their 24 questions were added -- a brand-new
+  // topic with no sibling card of the same screen to divide the load with, exactly the Part 218/220/224 pattern: most of its own
+  // validation questions lose to an existing card that already owns an ordinary word they also carry ("report", "update",
+  // "feedback" and the like). Measured before them, on 1,392 questions of 116 cards: 1,053 found, 818 first, 495 with another
+  // card first, 79 with none. With them, on 1,416 of 118: 1,062 found (their own 5 and 4 of 12), 821 first, 508 with another card
+  // first, 87 with none. tools/claudian-cards-compare.mjs --baseline <the file before these two cards>: 15,588 pairs x 6
+  // personas, 12 differ, ALL 12 toward the new cards, 0 pushed out, 0 weight-shift side effects (no older question lost a card or
+  // changed which one came first).
+  assert.ok(M.wrongFirst <= 508, M.wrongFirst + ' had another card first (measured 508, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 87, M.none + ' found no card at all (measured 87, by the cards of handbook Part 227; 79 before them; 75 before the card of Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });
