@@ -81,6 +81,13 @@ export const USER_TABS = ['dashboard', 'apps', 'followup', 'assignments', 'promi
      accommodation-rate table); imprep is the review copy, and now also where the accountant
      writes the funded amount -- "they will just update funded amount in imprest report tab". */
   'impreq', 'impappr', 'imprep'];
+/* IMPREST CHECK is NOT here, unlike its three siblings above: the owner's own words call it
+   "a new 'Imprest check' ADMIN-APPROVAL tab" (item 7 of the 12 Dec 2026 standing order), so it
+   starts admin-only and is ticked onto a role the ordinary way, in EXTRA_TABS below -- the same
+   mechanism leavereq/leaveappr/leaverep, accom/accomrep and hopeadmin already use, not USER_TABS'
+   own "every role gets this by default". Every retirement is gated on two feedback boxes
+   (imprestRetire, once db/RUN-ME-112 is run); impchk is where a holder marks a filed retirement
+   checked, or flags it with a comment. */
 /* `audit` is deliberately NOT in USER_TABS: it starts admin-only, and is opened to a role the
    ordinary way -- tick it on that role in Teams & Staff and both the nav item and the function
    follow. One mechanism, the same one every other tab uses. */
@@ -135,7 +142,7 @@ export const USER_TABS = ['dashboard', 'apps', 'followup', 'assignments', 'promi
    list (ADMIN_TABS derived from this, not duplicated beside it) is what stops the two drifting
    apart the way they did until this same change: a tab added to one and not the other. */
 export const EXTRA_TABS = ['upload', 'settings', 'usermgmt', 'audit', 'adjust', 'bonusplan', 'auditrep', 'deduct',
-  'advreq', 'advappr', 'advrep', 'advstaff', 'advfinal', 'leavereq', 'leaveappr', 'leaverep', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'accom', 'accomrep', 'hopeadmin', 'finsum', 'fofeedback'];
+  'advreq', 'advappr', 'advrep', 'advstaff', 'advfinal', 'leavereq', 'leaveappr', 'leaverep', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'accom', 'accomrep', 'hopeadmin', 'finsum', 'fofeedback', 'impchk'];
 export const ADMIN_TABS = USER_TABS.concat(EXTRA_TABS);
 
 /* HOPE LOAN'S OWN SEVEN, alongside HOPE PMO's -- named here, once, rather than typed by hand

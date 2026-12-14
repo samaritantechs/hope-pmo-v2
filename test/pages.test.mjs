@@ -1263,7 +1263,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   // Out of the vm realm (its Array is not this realm's Array, and strict deepEqual minds).
   const nav = JSON.parse(JSON.stringify(ctx.NAV)), order = JSON.parse(JSON.stringify(ctx.MGMT_ORDER));
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
-  const expected = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep',
+  const expected = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'impchk',
     'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
@@ -2555,7 +2555,9 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   // Part 220 (14 Dec) moved the SIDEBAR order (MGMT_ORDER) so advance/accom/imprest sit contiguously under one "Funds" grouping --
   // leave now renders after imprest, before hopeadmin, rather than between advance and accom. NAV's own physical declaration order
   // (the slice above) is untouched; only this rendering order moved. Part 227 (14 Dec) then placed fofeedback right after hopeadmin.
-  assert.ok(/'imprep',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest, before hopeadmin and deduct');
+  // Item 7 of the 12 Dec standing order (handbook Part -- see CHAT.md section 4) then placed impchk right after imprep, still
+  // inside the same imprest group, before leave.
+  assert.ok(/'imprep', 'impchk',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest/impchk, before hopeadmin and deduct');
   // FN (the dispatch map) and FN_TAB (the permission gate) are both in portal-core.js, not app.html.
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2000);
@@ -2851,8 +2853,8 @@ test('phone notifications: the bell offers the switch to the approval pane, the 
   const sw = readFileSync(join(PUBLIC, 'push-sw.js'), 'utf-8');
   const vercel = JSON.parse(readFileSync(join(PUBLIC, '..', 'vercel.json'), 'utf-8'));
   assert.ok(/function pushOffer_\(\)\{\s*return !!\(window\.PushManager && navigator\.serviceWorker && S\.me && impTab_\(\)\);/.test(app)
-    && /function impTab_\(\)\{ return allowed\('impappr'\) \? 'impappr' : allowed\('imprep'\) \? 'imprep' : allowed\('impreq'\) \? 'impreq' : null; \}/.test(app),
-    'offered only where it can work, to whoever holds an imprest pane');
+    && /function impTab_\(\)\{ return allowed\('impappr'\) \? 'impappr' : allowed\('imprep'\) \? 'imprep' : allowed\('impreq'\) \? 'impreq' : allowed\('impchk'\) \? 'impchk' : null; \}/.test(app),
+    'offered only where it can work, to whoever holds an imprest pane (impchk added, item 7 of the 12 Dec standing order)');
   assert.ok(/navigator\.serviceWorker\.register\('\/push-sw\.js', \{ scope: PUSH_SCOPE \}\)/.test(app) && /var PUSH_SCOPE = '\/push\/';/.test(app), 'its own scope, never the crisis worker\'s');
   assert.ok(/\+ \(pushOffer_\(\) \? pushBlock_\(undefined, ''\) : ''\)/.test(app) && /if \(pushOffer_\(\)\) pushState_\(\);/.test(app), 'in the bell, the state read from the phone itself');
   assert.ok(/Notification\.requestPermission\(\)/.test(app) && /userVisibleOnly: true, applicationServerKey: b64uToBytes_\(k\.publicKey\)/.test(app)

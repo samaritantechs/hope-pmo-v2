@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-14-f';
+var BUILD = '2026-12-14-g';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1322,6 +1322,11 @@ var NAV = [
     ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M9 15l2 2 4-4"/><path d="M8 19h.01M12 19h.01"/>' },
   { id:'imprep',      div:'mgmt', group:'Fedha / Funds', label:'Ripoti ya Imprest / Imprest report',
     ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M7 14h4M7 17h7"/>' },
+  /* IMPREST CHECK -- a fourth pane, granted like the three above: the owner's item 7 of the
+     12 Dec standing order. Every retired request sits here until a holder marks it checked or
+     flags it, with a comment, for the GM and the requester to see. */
+  { id:'impchk',      div:'mgmt', group:'Fedha / Funds', label:'Ukaguzi wa Imprest / Imprest check',
+    ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5v1.5l1 1"/>' },
   { id:'teams',       div:'mgmt', label:'Teams & Staff', ic:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>' },
   /* USER MANAGEMENT -- access codes, roles & access and field officer accounts, carved out of
      Settings onto a tab of their own ("settings is getting larger", handbook Part 212): the
@@ -1429,7 +1434,7 @@ var HIDDEN_VIEWS = ['findcust', 'monthreport', 'cmmonth', 'teamtrend'];
    grant -- only their ORDER moves, so buildNav() can draw them under one "Funds" sub-heading; `finsum`, the new landing tab, sits
    just before them, ungrouped on purpose ("a SEPARATE 'Finance' tab" -- the owner's own word). leave and hopeadmin move past the
    funds block rather than sit inside it: neither is a fund. */
-var MGMT_ORDER = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep',
+var MGMT_ORDER = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'impchk',
   'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct',
   'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
 function isMgmtId_(id){ var n = NAV.filter(function(x){ return x.id===id; })[0]; return !!(n && n.div === 'mgmt'); }
@@ -1597,7 +1602,7 @@ function buildNav(){
    presStop). */
 var MOD_OF = { deduct:'deduct', advreq:'advance', advappr:'advance', advrep:'advance', advstaff:'advance',
   leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom', hopeadmin:'hopeadmin', fofeedback:'fofeedback', finsum:'finance',
-  legal:'legal', fraud:'fraud', writeoff:'writeoff', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest',
+  legal:'legal', fraud:'fraud', writeoff:'writeoff', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest', impchk:'imprest',
   devlock:'devices', devunlock:'devices', teams:'admin', settings:'admin', usermgmt:'admin', bonusplan:'bonusplan', checklist:'checklist', present:'present',
   /* THE REPORTS AND ANALYSIS SCREENS -- read, not worked: the month report and team trend,
      PAR, the audit report, Reports, commission and its month, calls, the credit boards, Best
@@ -1863,7 +1868,7 @@ function bellCard_(el){
 var PUSH_SCOPE = '/push/';
 /* The imprest pane this code holds, if any -- the switch is offered to all three ("all imprest
    processes send browser / device notifications"); the server decides which steps each hears. */
-function impTab_(){ return allowed('impappr') ? 'impappr' : allowed('imprep') ? 'imprep' : allowed('impreq') ? 'impreq' : null; }
+function impTab_(){ return allowed('impappr') ? 'impappr' : allowed('imprep') ? 'imprep' : allowed('impreq') ? 'impreq' : allowed('impchk') ? 'impchk' : null; }
 function pushOffer_(){
   return !!(window.PushManager && navigator.serviceWorker && S.me && impTab_());
 }
@@ -2055,6 +2060,7 @@ function pushBarDraw_(kind, note){
   var tab = impTab_();
   var what = tab === 'impappr' ? ['kila ombi jipya la imprest', 'every new imprest request']
            : tab === 'imprep' ? ['kila imprest iliyoidhinishwa inayosubiri malipo', 'every approved imprest waiting to be paid']
+           : tab === 'impchk' ? ['kila retirement inayosubiri kukaguliwa', 'every retirement waiting to be checked']
            : ['kila hatua ya ombi lako la imprest', 'every step of your own imprest request'];
   var lead = '<b>Ruhusu arifa za imprest kwenye simu hii / Allow imprest alerts on this phone.</b> '
     + 'Utaarifiwa ' + what[0] + ' hata mfumo ukiwa umefungwa. / You will be told of ' + what[1] + ' even with the system closed.';
@@ -2256,7 +2262,7 @@ function start(me){
      only when the id names something the signed-in code can actually see; imprestOpenDeepLink_
      (below) does the actual opening once that tab's own data has loaded. */
   var impId = (function(){ try { return new URLSearchParams(location.search).get('imp') || ''; } catch (e) { return ''; } })();
-  var impTab = impId && (allowed('impappr') ? 'impappr' : allowed('imprep') ? 'imprep' : allowed('impreq') ? 'impreq' : null);
+  var impTab = impId && (allowed('impappr') ? 'impappr' : allowed('imprep') ? 'imprep' : allowed('impreq') ? 'impreq' : allowed('impchk') ? 'impchk' : null);
   IMPREST_DEEPLINK_ID = impTab ? impId : null;
   /* A DECK THAT RELOADED ITSELF FOR A NEW VERSION COMES BACK PLAYING -- see presCheckBuild_.
      The note names the slide, the seconds and the week; the present tab loads its figures as
@@ -7339,7 +7345,7 @@ function drawView_(){
    from a table that will never contain it). */
 function imprestOpenDeepLink_(){
   if (!IMPREST_DEEPLINK_ID) return;
-  if (['impappr','imprep','impreq'].indexOf(S.view) < 0) { IMPREST_DEEPLINK_ID = null; return; }
+  if (['impappr','imprep','impreq','impchk'].indexOf(S.view) < 0) { IMPREST_DEEPLINK_ID = null; return; }
   var row = (S.rows||[]).filter(function(r){ return String(r.id)===IMPREST_DEEPLINK_ID; })[0];
   /* A request WAITING FOR THIS PERSON (the OPM's push lands here) is not in their own history: it is in the confirm
      card above it, which the imprest module keeps in IMPREST_CONFIRM_ROWS. */
@@ -7352,6 +7358,7 @@ function imprestOpenDeepLink_(){
   var id = IMPREST_DEEPLINK_ID; IMPREST_DEEPLINK_ID = null;
   if (S.view==='impappr' && row.status==='pending' && row.stage==='opm') imprestDetailsDrawer_(row, { waiting:true });
   else if (S.view==='impappr' && row.status==='pending') imprestDecideDrawer_(row);
+  else if (S.view==='impchk') imprestCheckDrawer_(row);
   else imprestDetailsDrawer_(row, { canRetire: S.view==='impreq', canFund: S.view==='imprep' });
 }
 function render(opts){

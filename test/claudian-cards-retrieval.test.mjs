@@ -166,8 +166,16 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // first, 87 with none. tools/claudian-cards-compare.mjs --baseline <the file before these two cards>: 15,588 pairs x 6
   // personas, 12 differ, ALL 12 toward the new cards, 0 pushed out, 0 weight-shift side effects (no older question lost a card or
   // changed which one came first).
-  assert.ok(M.wrongFirst <= 508, M.wrongFirst + ' had another card first (measured 508, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 87, M.none + ' found no card at all (measured 87, by the cards of handbook Part 227; 79 before them; 75 before the card of Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
+  // 14 Dec 2026 (the Imprest check tab, item 7 of the 12 Dec standing order): the card hr-imprest-check and its twelve questions
+  // were added -- a fourth imprest screen, but a new RULE on that screen (an admin's review, never a lock on the next request)
+  // with no sibling card to share the load with, the Part 218/220/224/227 pattern again: several of its own questions lose to
+  // hr-imprest-retire or hr-imprest-request, which already own "imprest", "retirement" and feedback-adjacent words. Measured
+  // before it, on 1,416 questions of 118 cards: 1,062 found, 821 first, 508 with another card first, 87 with none. With it, on
+  // 1,428 of 119: 1,066 found (its own 4 of 12), 823 first, 518 with another card first, 87 with none (UNCHANGED -- every one
+  // of its twelve questions found at least one card, none lost outright). tools/claudian-cards-compare.mjs --baseline <the file
+  // before this card>: 15,732 pairs x 6 personas, 7 differ, ALL 7 toward the new card, 0 pushed out, 0 weight-shift side effects.
+  assert.ok(M.wrongFirst <= 518, M.wrongFirst + ' had another card first (measured 518, by the card hr-imprest-check; 508 before it, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 87, M.none + ' found no card at all (unchanged by the card hr-imprest-check; measured 87, by the cards of handbook Part 227; 79 before them; 75 before the card of Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });

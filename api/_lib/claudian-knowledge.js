@@ -224,6 +224,7 @@ export const TAB_NOTES = {
   impreq: ['Imprest request', 'Ask for an imprest (travel and field costs).'],
   impappr: ['Imprest approval', 'Decide imprest requests.'],
   imprep: ['Imprest report', 'Imprest requests and what was funded.'],
+  impchk: ['Imprest check', 'An admin reads a retired imprest\'s feedback and marks it checked, or flags it.'],
   teams: ['Teams & Staff', 'Teams, their leaders (GMO, manager, OPM and others) and zones; the leaders follow the access codes.'],
   devlock: ['Locking', 'Lock a leaver\'s company phone.'],
   devunlock: ['Unlocking', 'Give a company phone back.'],

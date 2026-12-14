@@ -37,8 +37,9 @@ export const PUSH_SUB_PREFIX = 'PUSH_SUB_';
     never be told about a screen its code cannot open.
       IMPREST       a new request, and a retirement filed      -> the approver (Idhini)
       IMPREST_FUND  approved and waiting to be paid out, and a retirement filed -> the accountant (Ripoti)
-      IMPREST_MINE  MY request decided or funded               -> the requester (Omba), own rows only */
-export const PUSH_TOPICS = { IMPREST: ['impappr'], IMPREST_FUND: ['imprep'], IMPREST_MINE: ['impreq'] };
+      IMPREST_MINE  MY request decided or funded               -> the requester (Omba), own rows only
+      IMPREST_CHECK a retirement is now waiting to be checked  -> the Imprest check tab (handbook, item 7 of the 12 Dec standing order) */
+export const PUSH_TOPICS = { IMPREST: ['impappr'], IMPREST_FUND: ['imprep'], IMPREST_MINE: ['impreq'], IMPREST_CHECK: ['impchk'] };
 const MAX_SUBS = 5;                 // handsets per code: a phone, a spare, a tablet -- not a history
 const SEND_TIMEOUT_MS = 6000;       // one push service that hangs must not hold the request open
 const FANOUT_BUDGET_MS = 9000;      // the whole round, after the row and after the email
@@ -162,7 +163,7 @@ async function writeSubs_(db, code, subs) {
     read of one settings row, memoised thirty seconds per database client; never on /api/upload
     or /api/call. */
 export const PUSH_POLICY_KEY = 'IMPREST_PUSH_ROLES';
-export const BROADCAST_TOPICS = ['IMPREST', 'IMPREST_FUND'];
+export const BROADCAST_TOPICS = ['IMPREST', 'IMPREST_FUND', 'IMPREST_CHECK'];
 const POLICY_TTL_MS = 30000;
 const policyCache = new WeakMap();
 export function parsePolicy(value) {
