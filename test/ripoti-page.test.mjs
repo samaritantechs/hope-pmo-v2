@@ -208,7 +208,11 @@ test('CALL REPORTS, BY TEAM: the table draws the team\'s manager where it drew t
   assert.ok(!board.includes("col('branch'"), 'and the branch is not drawn in this table any more');
   const core = bare(CORE);
   assert.ok(core.includes("import { leaderCell } from './parse.js';"), 'a role cell is read by the one definition of who it names');
-  assert.ok(!/zone\.js/.test(core), 'and never from the file that reads the sign-in zone, which the call app does not import');
+  // Narrowed 14 Dec 2026: call-core.js now carries ONE zone.js import of its own, teamsZoned --
+  // a pure fold of data register() already holds, never a read of its own (test/zone.test.mjs
+  // pins that). A bare /zone\.js/ test cannot tell that apart from the genuinely expensive,
+  // per-sign-in zoneOfSignIn this line was written against; forbid that one by name instead.
+  assert.ok(!/zoneOfSignIn/.test(core), 'and never from the file that reads the sign-in zone, which the call app does not import');
   assert.ok(core.includes('const teamManager = new Map(teamRows.map(t => [K(t.team), leaderCell(t.manager) || null]));'), 'from the teams the report already read');
   assert.ok(core.includes('manager: teamManager.get(K(t.team)) || null,'), 'each team\'s line carries it');
   assert.ok(core.includes('branch: teamBranch.get(K(t.team)) || null, manager:'), 'beside the branch, which is still sent');

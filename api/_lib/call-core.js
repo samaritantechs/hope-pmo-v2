@@ -3,6 +3,7 @@ import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from
 import { teamAllowed, isReadOnly, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
+import { teamsZoned } from './zone.js';
 import { missingStaffFields, staffFillMissing } from './staff-fill.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
@@ -30,6 +31,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
    exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
 import { starsFromPctOfTarget, leaderStarsDetail, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
+import { foFeedbackCategory, foFeedbackMissing, FO_FEEDBACK_MSG_MAX, FO_FEEDBACK_CATEGORIES } from './fo-feedback.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
     endpoints, same shapes, so call.html works against either system. Differences are all
@@ -698,17 +700,61 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
        of their current team" -- the owner. The code is what they were just handed to use TODAY,
        so it outranks a stale registry row; the row is corrected to match it rather than refusing
        a real officer over paperwork HR has not caught up with yet. Only the team changes here,
-       never the role word in front of it -- that is never guessed, only kept. */
+       never the role word in front of it -- that is never guessed, only kept.
+
+       "This login only applies to field officer role" -- the owner (handbook Part 210). A team
+       code is public, shared by every officer of that team, and this door asks for nothing but
+       a staff ID HR's own registry already holds -- so without a gate HERE, a Manager, GMO or
+       OPM who ever comes through it (by habit, by confusion, or because somebody else keys in
+       their own ID) has THEIR row rewritten too: a bare "Manager" (no team at all, exactly the
+       shape found 14 Dec on a staff record this registry already holds) becomes "Manager -
+       <whichever team's code they used>", and "GMO - DAR CENTER" -- a ZONE, never a team --
+       has its zone overwritten by a single team's name the moment they sign in anywhere. Neither
+       is a stale team to correct; it is this code mistaking a role that was never
+       "RoleWord - Team" shaped for one that is, and "fixing" something that was never wrong.
+       14 Dec 2026, reported live: field officers whose role already reads "Field Officer - X"
+       keep updating correctly; everybody else's name still resolves (that happens above,
+       unconditionally), but their OWN registry row was at risk of this same rewrite the moment
+       they ever used a team-code door. The cure is the one line below: only a role whose own
+       first word reads Field Officer is ever corrected here. */
     const roleParts = String(staffRow.role || '').split(' - ');
+    const roleWord = roleParts[0] ? roleParts[0].trim() : 'Field Officer';
     const curTeam = roleParts.length > 1 ? roleParts.slice(1).join(' - ').trim() : '';
-    if (K(curTeam) !== K(match.team)) {
-      const roleWord = roleParts[0] ? roleParts[0].trim() : 'Field Officer';
-      const { error: fixErr } = await db.from('staff_registry').update({
-        role: roleWord + ' - ' + match.team,
-        zone: match.zone || staffRow.zone,
-        updated_by: 'HOPE Calls', updated_at: new Date(nowMs).toISOString(),
-      }).eq('id', staffRow.id);
-      if (fixErr) throw new Error(fixErr.message);
+    if (K(roleWord) === 'FIELD OFFICER') {
+      /* The team's OWN zone cell is often empty -- "a team's zone is its GMO's" (teamsZoned,
+         zone.js) is the rule everywhere else in this system reads a team's zone by, and most
+         teams lean on it rather than carry their own cell (found 14 Dec, the same day as the
+         guard above: every team a staff batch needed to resolve that day had an empty own
+         cell). Reading match.zone bare, as this line did before, skipped that rule entirely --
+         so a brand-new officer added with no zone at all, placed on such a team, kept NO zone
+         even after a successful team correction here, because staffRow.zone was the only
+         fallback and it too was empty. teamsZoned is asked over every team (a GMO's other
+         teams can sit outside the ones this one handset's team code reaches), and the zone it
+         gives this team, if any, now wins over the team's own blank cell the same way it does
+         on Teams & Staff and in every staff script this chat has written today.
+
+         THE GUARD USED TO BE "only on a team mismatch" -- so an officer whose role already
+         correctly read "Field Officer - KONGOWE" and signed in through KONGOWE's own code
+         never reached this block at all, zone included: a team being right was no reason to
+         leave a zone blank for ever. "the important one so that gmo gives them IDs is zone so
+         any staff with missing zones for field officers?" -- the owner, 14 Dec, asked the very
+         next message after this fold was built. teamsZoned costs nothing more to run here
+         whether the team matches or not (teamRows is the same array either branch reads), so
+         the zone is healed on EVERY sign-in that can resolve one, team mismatch or not; only
+         the WRITE is skipped when neither the team nor the zone actually needs changing, so an
+         officer who is already correct in both does not churn updated_at on every login. */
+      const teamMismatch = K(curTeam) !== K(match.team);
+      const zoned = teamsZoned(teamRows).find(t => t && t.team === match.team);
+      const resolvedZone = (zoned && zoned.zone) || match.zone || '';
+      const zoneMissing = !staffRow.zone && !!resolvedZone;
+      if (teamMismatch || zoneMissing) {
+        const { error: fixErr } = await db.from('staff_registry').update({
+          role: roleWord + ' - ' + match.team,
+          zone: resolvedZone || staffRow.zone,
+          updated_by: 'HOPE Calls', updated_at: new Date(nowMs).toISOString(),
+        }).eq('id', staffRow.id);
+        if (fixErr) throw new Error(fixErr.message);
+      }
     }
 
     // An officer an admin switched off cannot walk back in on the team code -- that is what
@@ -2527,6 +2573,52 @@ async function followupPhotoList(db, [dev, p], nowMs) {
   }
   return { ok: true, items: (res.data || []).map(photoMetaOut_) };
 }
+/* =======================================================================================
+   TRAINING AND FEEDBACK -- the field officer's own screen (handbook Part 227, db/RUN-ME-110).
+
+     "new 'Training and Feedback' tab for FOs + a separate 'FO Feedbacks' tab." -- the owner, 12 Dec 2026, the tasking, item 5.
+
+   api_callFoTraining([dev]) -> the active training notes, newest first; every officer, no benchmark and no role gate, since this is not a
+   program somebody is enrolled in -- it is read material. api_callFoFeedbackAdd([dev, { category, message, trainingId }]) -> one new row of
+   fo_feedback, the officer's own team and name taken from the handset (never typed), never overwritten and never deleted by the app, the
+   same as followup_comments and followup_photos are kept.
+
+   READS ADDED TO /api/call: NONE on a list, a sync, the boot or the bell. Both are their own request, made only when an officer opens this
+   screen (the training read) or presses Send (the feedback write) -- never inside anything that already runs on every tab switch. Each
+   spends: the device lookup every call makes, and one small read or write of its own. FALLS BACK, NEVER FAILS: before db/RUN-ME-110 is run,
+   the training read answers an empty list with switchedOn:false and the feedback write answers { ok:true, stored:false, pending:'MIGRATION' },
+   the exact shape api_callFollowupPhotoAdd already uses for the same reason -- the screen says the office has not switched it on yet. */
+async function foTraining(db, [dev]) {
+  const cu = await userByDeviceSoft(db, dev);
+  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);
+  const res = await runQuery(() => db.from('fo_training').select('id, title, body, created_at')
+    .eq('is_on', true).order('created_at', { ascending: false }).limit(50));
+  if (res.error) {
+    if (foFeedbackMissing(res.error)) return { ok: true, rows: [], switchedOn: false, categories: FO_FEEDBACK_CATEGORIES };
+    throw new Error(res.error.message);
+  }
+  return { ok: true, rows: res.data || [], switchedOn: true, categories: FO_FEEDBACK_CATEGORIES };
+}
+async function foFeedbackAdd(db, [dev, p], nowMs) {
+  const cu = await userByDeviceSoft(db, dev);
+  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);
+  p = p || {};
+  const message = String(p.message == null ? '' : p.message).trim().slice(0, FO_FEEDBACK_MSG_MAX);
+  if (!message) return { ok: false, error: 'NO_MESSAGE' };
+  const category = foFeedbackCategory(p.category);
+  const trainingId = String(p.trainingId == null ? '' : p.trainingId).trim() || null;
+  const { error } = await db.from('fo_feedback').insert({
+    team: cu.team || null, officer_name: cu.name, category, message, training_id: trainingId,
+    created_at: new Date(nowMs).toISOString(),
+  });
+  if (error) {
+    if (foFeedbackMissing(error)) return { ok: true, stored: false, pending: 'MIGRATION' };
+    throw new Error(error.message);
+  }
+  return { ok: true, stored: true };
+}
 /** api_callFollowupPhotoGet([dev, { id }]) -> one photo's actual base64, on a tap. Scoped by the device lookup alone, the same minimal door api_callExtraFile
     and hopeAdminLetterGet already use for a single already-known id: an officer can only ever learn an id by it appearing on a sheet of theirs, which already
     passed the team-ownership check when the LIST was read (api_callComments / api_callFollowupPhotoList); the id itself is a random uuid, never guessable. */
@@ -4015,6 +4107,8 @@ const HANDLERS = {
   api_callFollowupPhotoAdd: followupPhotoAdd,
   api_callFollowupPhotoList: followupPhotoList,
   api_callFollowupPhotoGet: followupPhotoGet,
+  api_callFoTraining: foTraining,
+  api_callFoFeedbackAdd: foFeedbackAdd,
   api_callFind: find,
   api_callExtraCase: extraPhone_('extraCase'),
   api_callExtraSave: extraPhone_('extraSave'),

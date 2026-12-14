@@ -3627,6 +3627,34 @@
    "why does a team leader never see this hr data form",
    "fomu ya NIDA na mdhamini inatokea lini kwenye app?",
    "when exactly does the incomplete-hr-data dialog appear at open"
+  ],
+  "calls-training-feedback": [
+   "Mafunzo ni tab gani?",
+   "How do I send feedback about something?",
+   "Nikitoa maoni, nani atayasoma?",
+   "Is there a place to read training notes in the app?",
+   "Ninawezaje kutuma maoni kuhusu somo fulani?",
+   "Do training notes disappear after I read them?",
+   "Kuna kategoria gani za kutoa maoni?",
+   "What happens to the feedback I send?",
+   "Nilipotuma maoni jana, je yamehifadhiwa?",
+   "Is giving feedback required?",
+   "Mafunzo mapya yanaonekana wapi kwenye simu?",
+   "Can I comment on a specific training note?"
+  ],
+  "hr-fo-feedbacks": [
+   "FO Feedbacks inaonyesha nini?",
+   "How do I mark a piece of feedback as read?",
+   "Nani anaweza kuweka somo jipya la mafunzo?",
+   "Does the feedback register show every team or just mine?",
+   "Ninawezaje kuficha somo la mafunzo lililopitwa na wakati?",
+   "Is FO Feedbacks the same screen as Mafunzo in HOPE Calls?",
+   "Maoni mapya yanatofautishwaje na yale yaliyosomwa?",
+   "Who can post a training note that reaches every officer?",
+   "Je, naweza kuhariri somo la mafunzo baada ya kulituma?",
+   "Can any holder of the tab post a training note, or only the admin?",
+   "Maoni ya maafisa yanapangwa kwa tarehe gani?",
+   "What is the difference between FO Feedbacks and the Complaint Register?"
   ]
  }
 }

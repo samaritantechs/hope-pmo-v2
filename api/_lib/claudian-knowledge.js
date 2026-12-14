@@ -211,6 +211,7 @@ export const TAB_NOTES = {
   accom: ['Malazi / Accommodation', 'A leader\'s own weekly accommodation benchmark: last full week\'s sales, collection and recovery against the admin\'s own threshold for their role, and whether they qualify for Monday\'s payout. A role with no benchmark set is not enrolled.'],
   accomrep: ['Ripoti ya malazi / Accommodation report', 'Finance\'s automated weekly list: every leader of every role the admin has given an accommodation benchmark, last full week\'s figures against it, and Mark as paid.'],
   hopeadmin: ['Hope Admin', 'Leadership onboarding, apart from the Settings admin screens: each leader\'s state (exempt, grace, blocked, complete), their appointment letter, and training confirmation. Incomplete past a two-Monday grace period blocks Weekly Accommodation.'],
+  fofeedback: ['FO Feedbacks', 'The leadership side of the field officer\'s own Mafunzo / Training tab in HOPE Calls: a team-scoped register of the feedback officers send back, marked read once looked at, plus the admin\'s own card for posting the training notes officers read there.'],
   finsum: ['Fedha / Finance', 'One landing summary across advances, imprest and accommodation -- this month\'s advance and imprest totals, this week\'s accommodation payout, each figure reused from its own screen\'s own report, never worked out twice.'],
   restructure: ['Loan Restructuring', 'Restructure requests, who is eligible and the decisions.'],
   credit: ['Credit Analysts', 'The credit analysts\' book and statistics.'],

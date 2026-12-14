@@ -9,6 +9,7 @@ import { ADV_APPROVALS } from './importers.js';
 import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
+import { FO_FEEDBACK_CATEGORIES, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, FO_FEEDBACK_NOTE } from './fo-feedback.js';
 import { leaderStarsDetail } from './stars.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
@@ -6321,6 +6322,87 @@ async function accommodationBenchClear(db, user, p) {
 function accomRoleKeyFromLabel_(label) {
   const k = K(label);
   return Object.values(ACCOM_ROLE_LABEL).includes(k) ? k : null;
+}
+
+/* =======================================================================================
+   FO FEEDBACKS -- the leadership side of the field officer's "Training and Feedback" screen
+   (handbook Part 227, db/RUN-ME-110). The owner, 12 Dec 2026, the tasking, item 5:
+
+     "new 'Training and Feedback' tab for FOs + a separate 'FO Feedbacks' tab."
+
+   The FO-facing half lives in HOPE Calls (api_callFoTraining, api_callFoFeedbackAdd,
+   call-core.js): the fixed category words and the table-missing test are the one shared
+   definition (fo-feedback.js), never written twice. THIS half is the portal's: a team-scoped
+   register of what officers sent back (foFeedbackReport, the complaint register's own windowed
+   and team-scoped shape, complaints() above), marking one read (foFeedbackMarkRead), and the
+   training notes themselves -- posted ADMIN ONLY (requireAdmin, the same "Settings is what
+   makes somebody the admin" convention as writeoffConfirm and accommodationBenchSave), since a
+   training note reaches every field officer in the company and is not something every holder of
+   the register should be able to broadcast. Reading the register (foFeedbackReport) and reading
+   the training list for the editor (foTrainingAdminList) are both open to a holder of the
+   fofeedback tab; writing a training note needs Settings too. */
+const FO_FEEDBACK_WINDOW_DAYS = 30;
+async function foFeedbackReport(db, user, { from, to } = {}, nowMs) {
+  const fromKey = /^\d{4}-\d{2}-\d{2}$/.test(String(from)) ? from : addDaysKey(todayKey(nowMs), -FO_FEEDBACK_WINDOW_DAYS);
+  const toKey = /^\d{4}-\d{2}-\d{2}$/.test(String(to)) ? to : todayKey(nowMs);
+  let switchedOn = true, all = [];
+  try {
+    all = await fetchAll(() => onTeams(db.from('fo_feedback').select('*')
+      .gte('created_at', fromKey).lte('created_at', toKey + 'T23:59:59.999Z')
+      .order('created_at', { ascending: false }), user.teams));
+  } catch (e) {
+    if (!foFeedbackMissing(e)) throw e;
+    switchedOn = false;
+  }
+  const rows = scoped(user, all).filter(r => {
+    const d = dayOf(r.created_at);
+    return d >= fromKey && d <= toKey;
+  });
+  return { rows, count: rows.length, from: fromKey, to: toKey, switchedOn,
+    note: switchedOn ? null : FO_FEEDBACK_NOTE,
+    unread: rows.filter(r => r.status !== 'Read').length,
+    categories: FO_FEEDBACK_CATEGORIES };
+}
+/** Mark one piece of feedback as read -- open to any holder of the fofeedback tab, the same reach the register's own read has. */
+async function foFeedbackMarkRead(db, user, p, nowMs) {
+  const id = String((p && p.id) || '').trim();
+  if (!id) throw badRequest('id is required');
+  const { data: prev } = await db.from('fo_feedback').select('team').eq('id', id).maybeSingle();
+  if (!prev) throw badRequest('That feedback no longer exists.');
+  if (!teamAllowed(user, prev.team)) throw forbidden(`You do not have access to team ${prev.team}.`);
+  const { error } = await db.from('fo_feedback').update({ status: 'Read', ack_by: user.name, ack_at: new Date(nowMs).toISOString() }).eq('id', id);
+  if (error) throw new Error(error.message);
+  return { id, status: 'Read' };
+}
+/** Every training note, on and off, for the admin's own editor -- open to any holder of the fofeedback tab (reading is not the gate; posting is). */
+async function foTrainingAdminList(db) {
+  let switchedOn = true, rows = [];
+  try {
+    rows = await fetchAll(() => db.from('fo_training').select('*').order('created_at', { ascending: false }));
+  } catch (e) {
+    if (!foFeedbackMissing(e)) throw e;
+    switchedOn = false;
+  }
+  return { rows, switchedOn, note: switchedOn ? null : FO_FEEDBACK_NOTE };
+}
+/** One saver for both a new training note and an edit of an existing one (id present) -- saveComplaint's own shape. Admin only: a training
+    note reaches every field officer in the company the moment it is saved, so posting one is not the register's own, wider reach. */
+async function foTrainingSave(db, user, p, nowMs) {
+  requireAdmin(user);
+  const title = String((p && p.title) || '').trim().slice(0, FO_TRAINING_TITLE_MAX);
+  const body = String((p && p.body) || '').trim().slice(0, FO_TRAINING_BODY_MAX);
+  if (!title || !body) throw badRequest('Kichwa na maelezo vinahitajika. / A title and a body are required.');
+  const isOn = p && p.isOn === false ? false : true;
+  const at = new Date(nowMs).toISOString();
+  const id = (p && p.id) || null;
+  if (id) {
+    const { error } = await db.from('fo_training').update({ title, body, is_on: isOn, updated_by: user.name, updated_at: at }).eq('id', id);
+    if (error) { if (foFeedbackMissing(error)) throw badRequest(FO_FEEDBACK_NOTE); throw new Error(error.message); }
+    return { id, title, body, isOn, saved: true };
+  }
+  const { data, error } = await db.from('fo_training').insert({ title, body, is_on: isOn, created_by: user.name, updated_by: user.name, created_at: at, updated_at: at }).select('id');
+  if (error) { if (foFeedbackMissing(error)) throw badRequest(FO_FEEDBACK_NOTE); throw new Error(error.message); }
+  return { id: data && data[0] && data[0].id, title, body, isOn, saved: true };
 }
 
 /* =======================================================================================
@@ -12701,6 +12783,7 @@ const FN = {
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
+  foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave,
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, financeSummary,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
@@ -13180,6 +13263,9 @@ const FN_TAB = {
   // report and its Mark as paid action; the benchmark editor on the report, admin only (Settings is what makes somebody the admin, as the write-off confirm above).
   accommodationMine: ['accom'], accommodationReport: ['accomrep'], accommodationMarkPaid: ['accomrep'],
   accommodationBenchGet: ['accomrep', 'settings'], accommodationBenchSave: ['settings'], accommodationBenchClear: ['settings'],
+  // FO Feedbacks (portal-core.js, handbook Part 227): the register and the training editor's own list are open to a holder of the
+  // fofeedback tab; posting a training note (it reaches every field officer at once) is admin only, the write-off confirm's own rule.
+  foFeedbackReport: ['fofeedback'], foFeedbackMarkRead: ['fofeedback'], foTrainingAdminList: ['fofeedback'], foTrainingSave: ['settings'],
   // Leadership onboarding / Hope Admin (portal-core.js, handbook Part 219): the list is the hopeadmin tab's own (admin from the
   // start, a role when ticked); the two writes are admin only (requireAdmin inside each, the same as the write-off confirm).
   hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],

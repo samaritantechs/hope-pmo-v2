@@ -397,7 +397,21 @@ test('the page asks for the zone at sign-in only, and writes it beside the name 
 });
 
 test('neither the upload nor the call app reads a zone for anybody\'s name', () => {
-  for (const f of ['api/upload.js', 'api/call.js', 'api/_lib/call-core.js']) {
+  // zoneOfSignIn is the PER-REQUEST zone lookup of Part 46 ("everyone sees their zone beside
+  // their name"): it makes its own read of the teams table on every sign-in it is asked for,
+  // and neither sacred path may ever pay that (CLAUDE.md section 1). call-core.js is exempt
+  // from the broader "no zone.js at all" rule as of 14 Dec 2026: its one import is teamsZoned,
+  // a pure function with no read of its own, called only on teamRows -- the exact array
+  // register() already fetches unconditionally for the team-code match a line above (fetchAll
+  // over teams, read whether or not this correction ever fires) -- to resolve a Field Officer's
+  // zone by the GMO-fallback rule instead of trusting a team's own, often-blank cell. The next
+  // test pins that this import costs the sacred path nothing.
+  for (const f of ['api/upload.js', 'api/call.js']) {
     assert.ok(!/zone\.js|zoneOfSignIn/.test(read(f)), f + ' now reads the sign-in zone: count the read (CLAUDE.md section 1)');
   }
+  const core = read('api/_lib/call-core.js');
+  assert.ok(!/zoneOfSignIn/.test(core), 'call-core.js now reads the sign-in zone: count the read (CLAUDE.md section 1)');
+  assert.ok(/import \{ teamsZoned \} from '\.\/zone\.js';/.test(core), 'call-core.js\'s only zone.js import must stay exactly this one, pure function');
+  // That the fold costs no read of its own is pinned functionally, by counting table reads
+  // through a real register() call: test/call.test.mjs, "a team mismatch resolves the zone...".
 });

@@ -108,6 +108,10 @@ export const AUDITED = new Set([
   /* Leadership onboarding / Hope Admin (handbook Part 219): the appointment letter and the training confirmation are the two facts that decide whether
      Accommodation blocks a leader -- both are writes against a named person and both are audited. */
   'hopeAdminUploadLetter', 'hopeAdminConfirmTraining',
+  /* FO Feedbacks / Training and Feedback (handbook Part 227): marking one officer's feedback read is a status change against a named person's
+     message, and a training note reaches every field officer the moment it is posted -- both audited the same way, never the message or the
+     note's own text (KEEP keeps neither, the same reasoning as every other write logged above). */
+  'foFeedbackMarkRead', 'foTrainingSave',
   /* An officer filling in their own missing HR details, at open (handbook Part 224): staff_registry is somebody's identity and bank account, the same
      reasoning advStaffSave/advStaffStatus are logged under above -- it makes no difference that the person filling it in is the subject of the row.
      None of the 13 self-fillable columns (a phone, an account, a NIDA...) is in KEEP, so the record shows who did it, when, and whether it succeeded --

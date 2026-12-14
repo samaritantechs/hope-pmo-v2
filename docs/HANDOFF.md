@@ -14543,3 +14543,186 @@ and `CALL_BUILD` both unchanged.
 - No staff-data-completeness headline, on purpose (section 1 above): that number belongs to
   `missingStaffFields` alone, never to a second SQL definition of "blank".
 - Not read by a second reader.
+
+## Part 227 -- a new "Training and Feedback" tab for field officers, and a separate "FO Feedbacks" tab (14 Dec)
+
+     "new 'Training and Feedback' tab for FOs + a separate 'FO Feedbacks' tab" -- the owner,
+     12 Dec 2026, the tasking, item 5 (CHAT.md section 2).
+
+### 1. What it is
+
+Two small tables (`db/RUN-ME-110-fo-training-and-feedback.sql`, pasted in the chat, **not yet
+run**), two doors, no shared rule duplicated between them. `fo_training` is a short list of
+training notes management posts; every field officer reads it inside HOPE Calls, under a new
+**Mafunzo / Training** tab beside Def/Exp/Chr -- nobody is "enrolled", it is read material, no
+benchmark and no role gate (`api_callFoTraining`, `public/mod/footrain.js`, lazily fetched the
+first time the tab opens, the checklist's and the camera's own pattern). `fo_feedback` is one row
+for every piece of feedback an officer sends back from that same screen (`api_callFoFeedbackAdd`):
+a category from a fixed list, a message, and which training note it was about, if any; the
+officer's own **team and name come from the signed-in handset, never typed**, the same discipline
+every other write on this door already holds to.
+
+The portal's half is leadership's: a new **FO Feedbacks** tab (`fofeedback`, under Funds in
+`MGMT_ORDER`, `public/mod/fofeedback.js`) with a team-scoped, 30-day register of what officers
+sent back (`foFeedbackReport`), marking one read (`foFeedbackMarkRead`), and -- **admin only**,
+since one save reaches every field officer in the company at once, the write-off confirm's own
+reasoning -- the training notes themselves (`foTrainingSave`, `foTrainingAdminList`; a holder of
+the tab may read the editor's own list, only the admin may post or edit a note). The fixed
+category words, the two text limits and the one "the table is not there yet" test are the single
+shared definition neither door writes twice (`api/_lib/fo-feedback.js`): `foFeedbackMissing`
+reads the exact words PostgREST and Postgres use for no table and no schema-cache entry, the same
+test `writeoff.js`'s `tableMissing` and `accommodation.js`'s own guard already read by.
+
+**Falls back, never fails**, `api_callFollowupPhotoAdd`'s own shape: before `db/RUN-ME-110` is
+run, the training read answers an empty list with `switchedOn:false` and names the file; the
+feedback write answers `{ ok:true, stored:false, pending:'MIGRATION' }`; the portal's register and
+training editor answer the same empty-with-a-note shape. Both writes (`foFeedbackMarkRead`,
+`foTrainingSave`) are in `AUDITED`, so a view-only code is refused either at the one door.
+
+### 2. Checked
+
+**Reads added to `/api/call`: NONE on a list, a sync, boot or the bell** -- each of the two new
+call-door entries is its own request, paid only by the officer who opens the training tab or
+presses Send, proved by a dedicated test that spies on every table read across boot, every list,
+a sync and the strip and asserts neither `fo_training` nor `fo_feedback` is ever among them.
+
+A new test file, `test/fo-feedback.test.mjs` (16 tests), covers both doors: an unregistered
+device refused on each; the table-missing fallback on each, proved with `fakeDb`'s own
+`missingTables` option; a category outside the fixed four stored as `null`, never as free text; a
+message cut to its limit, never refused; the portal's register scoped to the person's own teams
+(a filter applied after the rows arrive is not a filter, it is a download -- CLAUDE.md section
+2) and windowed to 30 days **for everybody, admin included** (the window is a time filter, not a
+team filter: an early draft of this file's own test had that backwards and was corrected before
+it shipped); `foFeedbackMarkRead` refused outside the person's own teams and a view-only code
+refused at the door; `foTrainingSave` cutting its title and body to their limits and taking an
+`id` as an edit, its absence as a new row; and that a new feedback row's `status` starts at
+`'New'` by `db/RUN-ME-110`'s own column default, never a value the application layer writes
+itself (the fake database does not apply Postgres column defaults, so that guarantee is pinned
+against the migration's own text, not asserted on an inserted row).
+
+**Four deliberate breaks, each turning a test red**: dropping the team-ownership check in
+`foFeedbackMarkRead` (caught); adding a wasteful `fo_training` read to `boot()` (caught); dropping
+the table-missing fallback inside `foFeedbackAdd` so it throws instead (caught); and removing the
+`requireAdmin(user)` line inside `foTrainingSave` -- **not caught, and read before being written
+off**: `requireAdmin` is exactly `user.tabs.includes('settings')`, the same condition `FN_TAB`'s
+own `foTrainingSave: ['settings']` already gates the function behind at the one door, so by the
+time a caller has passed `tabGate_` the line can never fire differently -- an equivalent mutant,
+the same "a redundant guard is invisible from outside" pattern this handbook's own Part 219
+already names (`requireAdmin()` there, kept for stylistic consistency, not for what it guards).
+
+Whole suite: 3550 tests, all pass. A front-end change (`public/app.html`, `public/call.html`, two
+new `public/mod/*.js` files): `BUILD 2026-12-14-e`, `CALL_BUILD 2026-12-14-c`.
+
+### 3. Not done, said plainly
+
+- `db/RUN-ME-110` is not run: until it is, both screens say so and name the file.
+- Nothing seen on a live phone or the live portal.
+- The leader side (Teams & Staff, the access codes) is untouched: who is a field officer is
+  whatever the registry already says, no new per-role setting.
+- Not read by a second reader.
+
+## Part 228 -- the field-officer login fix reaches a blank zone even without a team mismatch, and a read-only list of who is still stuck (14 Dec)
+
+     "Each field officer now finds his names not picking since they logged in by ID, am told
+     they picking still for the Field officer role!" ... "the important one so that gmo gives
+     them IDs is zone so any staff with missing zones for field officers?" ... "no need to ask
+     of team since if one will login using code the team will fill - the most issue is zone and
+     if team is given with no zone - then zone automatically fills b/se all teams are known to
+     be in which zones" -- the owner, 14 Dec 2026.
+
+### 1. What it is
+
+**Two real bugs in `register()`'s team-mismatch correction** (`api/_lib/call-core.js`, the one
+built for "A team mismatch - update to new team" on 12 Dec), both found by reading the exact code
+the owner was asking about rather than guessing:
+
+1. **No guard restricted the correction to Field Officers.** It fired for any
+   `staff_registry.role` shape at all, so a bare `"Manager"` role (no team suffix -- exactly the
+   shape found live the same day on a real staff record) would have a team silently appended the
+   first time that person ever signed in through a team-code door, and a `"GMO - DAR CENTER"`
+   role (where the part after `" - "` is a ZONE, never a team) would have its zone silently
+   overwritten by whichever team's code was used. Fixed: the correction now fires only when the
+   role's own first word reads `FIELD OFFICER` (`K(roleWord) === 'FIELD OFFICER'`).
+2. **The zone fold (teamsZoned, "a team's zone is its GMO's") only ran on a team MISMATCH.** An
+   officer whose role already correctly read `"Field Officer - KONGOWE"`, signing in through
+   KONGOWE's own code -- the ordinary, ALREADY-CORRECT case -- never reached the fold at all, so
+   a blank `zone` cell stayed blank for ever however many times they logged in. Fixed: the zone
+   fold now runs on every Field Officer sign-in, team mismatch or not (`teamRows` is the same
+   array either way, so this costs no read of its own); only the WRITE is skipped when neither
+   the team nor the zone actually needs changing, so an ordinary, already-correct login still
+   costs no write and does not churn `updated_at`.
+
+**`db/RUN-ME-111-field-officers-missing-zone-read-only.sql`** (pasted in the chat; read-only;
+**not yet run**): every ACTIVE Field Officer whose `zone` is blank right now, with the team
+parsed off their own role word, and which of three states they are in -- `NO TEAM ON FILE`
+(cannot resolve a zone at all, needs the GMO to say the team), `STUCK` (the team itself has no
+zone and its GMO's other teams give none either -- the rule never chooses), or **will self-heal**
+at their own next sign-in, no reply needed, because of fix 2 above. Built on the same `sp`/`tm`/
+`gz`/`tz` CTE block `db/RUN-ME-108` already proved, extracted byte-exact (never retyped by hand,
+the `\uXXXX`-escape pitfall CHAT.md section 7 already names).
+
+**The owner's own answer, the first time it was run**: two rows, both `NO TEAM ON FILE`
+(Jefta Johnstone Kazenga, Saidi Imran Rutaha) -- nobody came back `STUCK` on the live book, which
+fits the owner's own words exactly ("all teams are known to be in which zones"): a team with a
+blank own cell almost always has a GMO whose other teams agree on one.
+
+### 2. Checked
+
+`test/call.test.mjs`: four new tests, each proven by a deliberate-break-and-restore cycle (revert
+the fix, confirm the test goes red; restore, confirm a byte-identical file and a green suite) --
+a bare `Manager` role is never touched, a `GMO - ZONE` role's zone is never overwritten, a bare
+Field Officer with no team still gets one, and the GMO-fallback zone wins over a team's own blank
+cell. A fifth test proves the zone fold costs no third read of `teams` (`register()` already
+reads it twice unconditionally: once in `teamList(db)` at the top, once more via the un-memoized
+`fetchAll` at the team-code match, "NOT THE MEMO" on purpose since a rotated code must take
+effect at once) -- counted by a `db.from` spy through the real door, not guessed at. Two more
+tests prove the "even without a mismatch" extension directly: a Field Officer already on the
+right team gets a blank zone healed, and one already correct in BOTH team and zone costs the
+registry no write at all, not even a timestamp (each proven red on its own deliberate break: the
+old mismatch-only guard restored, and the no-op-write guard removed).
+
+**`test/ripoti-page.test.mjs`'s own, independent copy of the same over-blunt assertion** ("and
+never from the file that reads the sign-in zone") was found colliding with the legitimate new
+`teamsZoned` import -- the same mistake `test/zone.test.mjs` had already made and been fixed for,
+written a second time in a different file. Narrowed the same way: forbid `zoneOfSignIn` by name,
+not the bare string `zone.js`; proven by a deliberate break that swaps `teamsZoned` for a genuine
+`zoneOfSignIn` call and confirms the narrowed test catches it.
+
+`tools/db-checks/field-officers-missing-zone.mjs` on a scratch PostgreSQL made from the whole of
+`db/schema.sql` plus the real zone migration: a team zoned on its own cell, a team with no own
+zone whose GMO's only other zoned team supplies one, a team under a GMO split across two zones
+(resolves nothing, the rule never chooses), a Field Officer with no team word at all, an officer
+already correct in both team and zone (must not appear), an Inactive officer (must not appear),
+and a Manager sharing a team with a real gap (must not appear, since the role word is not Field
+Officer) -- 11 checks, all pass, both tables unchanged afterwards. **Six deliberate breaks of the
+SQL file, every one caught**: the Field Officer role-word test dropped, the Active-only test
+dropped, the "nobody" pattern not asked (so a stored `'N/A'` reads as a real zone), an
+already-filled zone treated as blank too, the GMO fallback dropped (own zone only), and a write
+added to the file. `test/field-officers-missing-zone-sql.test.mjs` (9 pins) holds the file's
+shape (read-only, under 10,000 characters, flush-left, the END line, lint-clean) and its rule
+(the Field Officer and Active tests, the "nobody" pattern, the exact `teamsZoned` reading) against
+the real source text, every pinned pattern confirmed to match exactly once in live code, never a
+comment. Proven through the real Monaco-editor harness in all four ways a paste can arrive.
+
+`test/claudian-cards-retrieval.test.mjs`'s two moving ceilings (unrelated to this fix; they moved
+because Part 227's two new cards shipped in the same commit) re-measured before and after with
+`tools/claudian-cards-compare.mjs --baseline <the file before the two cards>`: 15,588 pairs across
+six personas, 12 differ, **all 12 toward the new cards, 0 pushed out, 0 weight-shift side
+effects** -- the same clean pattern Parts 218/220/224 already document for a brand-new topic with
+no sibling card of the same screen to share the load with.
+
+Whole suite: 3550 tests, all pass. Server/tooling only for this Part's own fix -- no front-end
+file changed by it; `BUILD`/`CALL_BUILD` are bumped by Part 227, landing in the same commit.
+
+### 3. Not done, said plainly
+
+- `db/RUN-ME-111` has been run once (the owner's own two-row answer above); the owner's to run
+  again whenever the list is wanted (a Field Officer healed by the fix above drops off it at
+  their own next login, with no further action).
+- The SONGWE-RUKWA team roster, the reinstatement of Baraka Matumizi Masumbuko (confirmed already
+  done, `BMM/0272/2026`, by the owner directly), and the two new full-intake forms (Almas Iddi
+  Kapama, Marko Kitenyi Mangobe) are the next, separate pieces of staff-registry work -- real
+  people's data, delivered as chat text only, never committed.
+- Managers, GMOs, OPMs and Bike Recovery do **not** self-correct the way a Field Officer now
+  does: their team and zone still need resolving by hand before they are added or moved.
+- Not read by a second reader.

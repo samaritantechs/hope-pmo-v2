@@ -325,6 +325,109 @@ test('a team mismatch moves the registry to the team the code just proved, never
     'nothing to correct a second time, nothing written a second time');
 });
 
+test('a team mismatch never touches a role that is not Field Officer: a bare "Manager" stays exactly as HR filed it', async () => {
+  // "This login only applies to field officer role" -- the owner (handbook Part 210). 14 Dec
+  // 2026: this exact shape -- a role with NO team at all, just the bare word -- is a real staff
+  // record this registry already holds. Before this test the correction above was keyed only
+  // on "does the trailing part match the team they used", with no check that the role is a
+  // Field Officer's at all -- so the moment such a person ever signed in on ANY team's code,
+  // their own role would have been silently rewritten to "Manager - <that team>".
+  const t = makeTables();
+  t.staff_registry.push({ id: 'MGR01/2026', name: 'A MANAGER', phone: '0788333444', status: 'Active', role: 'Manager' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dmg', '', '', '', '0788333444', 'KON123', 'MGR01/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(r.team, 'KONGOWE', 'the session itself still gets the right team');
+  const row = db._dump('staff_registry').find(s => s.id === 'MGR01/2026');
+  assert.equal(row.role, 'Manager', 'a role whose own word is not Field Officer is never corrected');
+  assert.equal(row.updated_by, undefined, 'no write to the registry at all, not even a timestamp');
+});
+
+test('a team mismatch never mistakes a "Word - ZONE" role for a stale team: a GMO keeps her own zone', async () => {
+  // "GMO - DAR CENTER" reads TEAM-shaped to a plain split on " - ", but DAR CENTER is a zone,
+  // never one of the teams a code is issued for -- so the mismatch test below would have fired
+  // on EVERY sign-in and overwritten her zone with whichever single team's code she used.
+  const t = makeTables();
+  t.staff_registry.push({ id: 'GMO01/2026', name: 'A GMO', phone: '0788444555', status: 'Active', role: 'GMO - DAR CENTER', zone: 'DAR CENTER' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dgm', '', '', '', '0788444555', 'KON123', 'GMO01/2026'], NOW);
+  assert.equal(r.ok, true);
+  const row = db._dump('staff_registry').find(s => s.id === 'GMO01/2026');
+  assert.equal(row.role, 'GMO - DAR CENTER', 'her role, zone word included, is never touched');
+  assert.equal(row.zone, 'DAR CENTER', 'nor is the zone cell itself');
+});
+
+test('a team mismatch still picks up a team for a Field Officer who has none on file yet', async () => {
+  // The one case this correction exists FOR: a Field Officer filed with no team at all (the
+  // bare word, same shape as the Manager above) is handed a team the first time they sign in
+  // -- the guard above must not also catch this, only-correct-role case.
+  const t = makeTables();
+  t.staff_registry.push({ id: 'FO01/2026', name: 'A NEW FO', phone: '0788555666', status: 'Active', role: 'Field Officer' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dfo', '', '', '', '0788555666', 'KON123', 'FO01/2026'], NOW);
+  assert.equal(r.ok, true);
+  const row = db._dump('staff_registry').find(s => s.id === 'FO01/2026');
+  assert.equal(row.role, 'Field Officer - KONGOWE', 'a bare Field Officer role still gets a team picked up');
+});
+
+test('a team mismatch resolves the zone through "a team\'s zone is its GMO\'s", not the team\'s own blank cell alone', async () => {
+  // Found 14 Dec 2026, the owner's own words: "the important one so that gmo gives them IDs
+  // is zone". MASWA's own ZONE cell is blank on this fixture; SOMBA, the GMO's other team, is
+  // zoned LAKE ZONE -- teamsZoned's own GMO-fallback rule gives MASWA that zone too, and this
+  // correction must use it, never read MASWA's own (blank) cell alone and stop there.
+  const t = makeTables();
+  t.teams.push({ team: 'MASWA', opm: null, recovery: null, gmo: 'ONE GMO', manager: null, credit: null, expected: null, bike: null, team_code: 'MAS000', zone: '' });
+  t.teams.push({ team: 'SOMBA', opm: null, recovery: null, gmo: 'ONE GMO', manager: null, credit: null, expected: null, bike: null, team_code: 'SOM000', zone: 'LAKE ZONE' });
+  t.staff_registry.push({ id: 'FO02/2026', name: 'A FRESH FO', phone: '0788666777', status: 'Active', role: 'Field Officer' });
+  const db = fakeDb(t);
+  // Counted, not guessed (test/zone.test.mjs's own source-slice check cannot actually see a new
+  // read -- it is fooled the moment a variable is renamed -- so the real guarantee lives here,
+  // against the real door). register() already reads 'teams' TWICE before this fold ever runs:
+  // once in teamList(db) at its very top (every branch pays this), once more via the explicit,
+  // un-memoized fetchAll at the team-code match (NOT THE MEMO, on purpose: a rotated code must
+  // take effect at once). teamsZoned folds THAT SECOND array in memory -- it must add no third.
+  const asked = [];
+  const origFrom = db.from.bind(db); db.from = (n) => { asked.push(n); return origFrom(n); };
+  const r = await callApi(db, 'api_callRegister', ['dfo2', '', '', '', '0788666777', 'MAS000', 'FO02/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(asked.filter(n => n === 'teams').length, 2, 'the GMO-fallback zone fold must cost no read of its own: the same two "teams" reads as before it existed, never a third');
+  const row = db._dump('staff_registry').find(s => s.id === 'FO02/2026');
+  assert.equal(row.role, 'Field Officer - MASWA');
+  assert.equal(row.zone, 'LAKE ZONE', 'the GMO-fallback zone, not MASWA\'s own blank cell');
+});
+
+test('a Field Officer whose team is already correct still has a blank zone healed: the old guard skipped this whole block on a team match, zone included', async () => {
+  // "the important one so that gmo gives them IDs is zone so any staff with missing zones for
+  // field officers?" -- the owner, the message right after the fix above. Found by re-reading
+  // the guard it was asking about: it fired ONLY on a team mismatch, so an officer whose role
+  // already read "Field Officer - KONGOWE" exactly and who signed in with KONGOWE's own code --
+  // the ordinary, correct case -- never reached the zone fold at all, however many times they
+  // logged in. teamsZoned costs nothing extra to run on a match: the fold happens every time,
+  // the write only when something is actually missing.
+  const t = makeTables();
+  t.teams.push({ team: 'KIBAHA', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KIB000', zone: 'PWANI ZONE' });
+  t.staff_registry.push({ id: 'FO03/2026', name: 'A FO WITH NO ZONE', phone: '0788777888', status: 'Active', role: 'Field Officer - KIBAHA' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dfo3', '', '', '', '0788777888', 'KIB000', 'FO03/2026'], NOW);
+  assert.equal(r.ok, true);
+  const row = db._dump('staff_registry').find(s => s.id === 'FO03/2026');
+  assert.equal(row.role, 'Field Officer - KIBAHA', 'the team did not need touching, and was not');
+  assert.equal(row.zone, 'PWANI ZONE', 'the zone, which WAS blank, must now be filled from the team\'s own cell');
+});
+
+test('a Field Officer who is already correct in both team and zone costs the registry no write at all: no churned updated_at on an ordinary, unremarkable login', async () => {
+  const t = makeTables();
+  t.teams.push({ team: 'KIBAHA', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KIB000', zone: 'PWANI ZONE' });
+  t.staff_registry.push({ id: 'FO04/2026', name: 'ALREADY RIGHT FO', phone: '0788888999', status: 'Active', role: 'Field Officer - KIBAHA', zone: 'PWANI ZONE' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dfo4', '', '', '', '0788888999', 'KIB000', 'FO04/2026'], NOW);
+  assert.equal(r.ok, true);
+  const row = db._dump('staff_registry').find(s => s.id === 'FO04/2026');
+  assert.equal(row.role, 'Field Officer - KIBAHA');
+  assert.equal(row.zone, 'PWANI ZONE');
+  assert.equal(row.updated_by, undefined, 'nothing to fix: no write, not even a timestamp');
+});
+
 test('register() still succeeds on a book where the staff_id column has not been added yet', async () => {
   // CLAUDE.md section 2: every code path that depends on a hand-run migration must work
   // without it. call_users.staff_id arrives by one; until it does, the ONE write every
