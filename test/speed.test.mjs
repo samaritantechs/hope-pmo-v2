@@ -826,8 +826,13 @@ const PHONE = [
      read run beside the history and the complaints (db/RUN-ME-2026-10-18b-location-party.sql),
      so a card now takes four trips (device, history, complaints, point), up from three. The old
      ceiling of six hid that: it had three trips of slack, which is exactly where a fifth read
-     would have gone unnoticed. Rule 1, counted and written down in call-core.js beside comments. */
-  ['Calls: one customer\'s comments', 'api_callComments', ['DEV1', 'R1'], 4, 200],
+     would have gone unnoticed. Rule 1, counted and written down in call-core.js beside comments.
+     4 -> 5 ON 2026-12-14 (handbook Part 221): the follow-up photo list rides on this SAME request
+     as a fourth parallel read, beside the history, the complaints and the location (db/RUN-ME-106)
+     -- "nothing is added to a list, the sync or the boot" (CLAUDE.md section 1) is kept by NOT
+     making a photo list a request of its own; this is the one trip it costs instead, written down
+     here as that trip, not left to grow the ceiling by accident later. */
+  ['Calls: one customer\'s comments', 'api_callComments', ['DEV1', 'R1'], 5, 200],
   /* THE SEARCH BOX'S REACH INTO THE BOOK (api_callFind): an officer-initiated request after a pause in
      typing, never on sync, boot or a list. The book the officer works comes off the phone index sync
      keeps warm; this fixture measures it COLD -- 12 trips, of which the five of the index rebuild are
