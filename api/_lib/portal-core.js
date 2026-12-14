@@ -48,7 +48,7 @@ import { adjReceived_, writeoffForWeek_, withAdj_, withAdjDef_, adjCountableRefs
 import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, imprestMine,
   imprestQueue, imprestDecide, imprestRetire, imprestPhotos, imprestReport, imprestFund,
   imprestRoutes, imprestRoutesSave, imprestConfirm, imprestRelease,
-  imprestScopeOptions, imprestFollowupRefs } from './imprest.js';
+  imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck } from './imprest.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -12859,6 +12859,8 @@ const FN = {
   imprestRoutesSave: (db, user, a, now) => imprestRoutesSave(db, user, a, now, { noteSettingsWritten }),
   // The scope picker's options and the frozen follow-up list (handbook Part 222).
   imprestScopeOptions, imprestFollowupRefs,
+  // The Imprest check tab: every retired request, checked or flagged (handbook, item 7 of the 12 Dec standing order).
+  imprestCheckQueue, imprestCheck,
   /* THE DAILY CHECKLIST -- the plan (per role, per weekday) and a leader's own day. See _lib/checklist.js. */
   checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet,
   /* PHONE NOTIFICATIONS -- turned on and off from the bell. See _lib/push.js. */
@@ -13287,9 +13289,11 @@ const FN_TAB = {
   // The OPM step: the routing card and the GM's release are the approvals pane's; the OPM confirms from the Requests pane (the function also checks it is theirs to confirm).
   imprestRoutes: ['impappr'], imprestRoutesSave: ['impappr'], imprestRelease: ['impappr'], imprestConfirm: ['impreq'],
   imprestRetire: ['impreq'],
-  imprestPhotos: ['impreq', 'impappr', 'imprep'],
+  imprestPhotos: ['impreq', 'impappr', 'imprep', 'impchk'],
   // The frozen follow-up list (handbook Part 222): a requester's own, or any reviewer's -- the function narrows further, same shape as imprestPhotos just above.
-  imprestFollowupRefs: ['impreq', 'impappr', 'imprep'],
+  imprestFollowupRefs: ['impreq', 'impappr', 'imprep', 'impchk'],
+  // The Imprest check tab (item 7 of the 12 Dec standing order): every retired request, until an admin checks or flags it.
+  imprestCheckQueue: ['impchk'], imprestCheck: ['impchk'],
   /* THE DAILY CHECKLIST. The plan is managed where the bonus is (bonusplan); the day is worked
      on its own tab (checklist); a photo opens for its owner from the tab, and for the GM from
      the board -- so either tab opens it, and the function itself checks whose it is. */

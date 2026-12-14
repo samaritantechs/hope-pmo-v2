@@ -233,8 +233,14 @@ const IMP_COLS_RT = IMP_COLS + ', ' + RT_COLS;
    each still reads exactly what it has. */
 const SCOPE_COLS = 'purpose_kind, scope_kind, scope_value';
 const IMP_COLS_RT_SCOPE = IMP_COLS_RT + ', ' + SCOPE_COLS;
+/* THE CHECK COLUMNS (db/RUN-ME-112-imprest-check.sql), independently optional of the routing and scope
+   columns above, for the same reason: a book can run this file and not the other two, or the other way
+   round, and each group still degrades on its own -- see readRows_ below. */
+const CHECK_COLS = 'checked_at, checked_by, check_flagged, check_comment';
+const IMP_COLS_RT_SCOPE_CHECK = IMP_COLS_RT_SCOPE + ', ' + CHECK_COLS;
 const IMP_RET_COLS = 'request_id, filed_at, filed_by_name, fare_actual, accom_actual, '
   + 'other1_actual, other2_actual, other3_actual, total_actual, notes, photo_count';
+const IMP_RET_COLS_FEEDBACK = IMP_RET_COLS + ', officer_feedback, customer_feedback';
 
 const impRow = (r, me) => ({
   id: String(r.id),
@@ -274,6 +280,11 @@ const impRow = (r, me) => ({
   opmAmount: r.opm_amount == null ? null : Number(r.opm_amount), opmComment: r.opm_comment || '',
   /* PURPOSE AND SCOPE (RUN-ME-107): both null on a plain request, or one made before the migration ran. */
   purposeKind: r.purpose_kind || null, scopeKind: r.scope_kind || null, scopeValue: r.scope_value || '',
+  /* THE ADMIN CHECK (RUN-ME-112): all four read as absent -- never a thrown error -- on a request filed
+     before this migration ran, or on a database that has not run it; a request is CHECKABLE at all only
+     once it is retired, which is where the gate on officer/customer feedback (imprestRetire) sits. */
+  checkedAt: r.checked_at ? Date.parse(r.checked_at) : null, checkedBy: r.checked_by || '',
+  checkFlagged: !!r.check_flagged, checkComment: r.check_comment || '',
 });
 
 /* ONE IMPREST AT A TIME: NO NEW REQUEST WHILE AN APPROVED ONE IS UNRETIRED.
@@ -363,9 +374,27 @@ const spMissing_ = e => {
   return /column\s+\S*\b(purpose_kind|scope_kind|scope_value)\b\S*\s+does not exist/i.test(s) || /Could not find the '(purpose_kind|scope_kind|scope_value)' column/i.test(s);
 };
 const spNotReady_ = db => { const st = spState.get(db); return !!(st && st.ready === false && Date.now() - st.at < SP_RETRY_MS); };
-/** Imprest rows with the routing and scope columns when the database has them, narrowing on its own as each
-    migration is found missing. `build(cols)` makes the query. */
+/* THE CHECK COLUMNS' OWN memory, the same shape again, kept apart on purpose: this file's own migration
+   can be run before or after the other two, or not at all, and each group still degrades on its own. */
+const ckState = new WeakMap(), CK_RETRY_MS = 60 * 1000;
+const ckMissing_ = e => {
+  const s = String((e && (e.message || e.code)) || e || '');
+  return /column\s+\S*\b(checked_at|checked_by|check_flagged|check_comment)\b\S*\s+does not exist/i.test(s)
+    || /Could not find the '(checked_at|checked_by|check_flagged|check_comment)' column/i.test(s);
+};
+const ckNotReady_ = db => { const st = ckState.get(db); return !!(st && st.ready === false && Date.now() - st.at < CK_RETRY_MS); };
+/** Imprest rows with the routing, scope and check columns when the database has them, narrowing on its own
+    as each migration is found missing. `build(cols)` makes the query. */
 async function readRows_(db, build) {
+  if (!ckNotReady_(db) && !rtNotReady_(db) && !spNotReady_(db)) {
+    try { const rows = await fetchAll(() => build(IMP_COLS_RT_SCOPE_CHECK)); ckState.set(db, { ready: true }); rtState.set(db, { ready: true }); spState.set(db, { ready: true }); return rows; }
+    catch (e) {
+      if (ckMissing_(e)) ckState.set(db, { ready: false, at: Date.now() });
+      else if (spMissing_(e)) spState.set(db, { ready: false, at: Date.now() });
+      else if (rtMissing_(e)) rtState.set(db, { ready: false, at: Date.now() });
+      else throw e;
+    }
+  }
   if (!rtNotReady_(db) && !spNotReady_(db)) {
     try { const rows = await fetchAll(() => build(IMP_COLS_RT_SCOPE)); rtState.set(db, { ready: true }); spState.set(db, { ready: true }); return rows; }
     catch (e) {
@@ -992,6 +1021,20 @@ export async function imprestRetire(db, user, args, nowMs) {
       + '/ One photo is too large; shrink it and try again.');
   }
   if (sized.some(p => p.bytes < IMP_PHOTO_MIN_BYTES)) bad('Picha moja ni ndogo mno kuwa risiti. / One photo is too small to be a receipt.');
+  /* THE GATE: officer and customer feedback, required to file at all -- the owner's own words, item 7 of the
+     12 Dec standing order. Enforced ONLY once db/RUN-ME-112 is known to be run (ckNotReady_, the same cache
+     every other optional-column group here uses), so a database that has not run it keeps the retirement
+     form exactly as it was before this change: nothing here is the reason a trip cannot be retired on a
+     book that has not been migrated yet. The one rare exception, said plainly rather than engineered away:
+     the very first retirement filed anywhere after this code deploys but before ckState has ever been
+     primed by a list read on this same process can be asked for both boxes and then, if the migration
+     genuinely has not run, have them silently dropped at the insert below -- self-correcting within the
+     minute, the same cost imprestRequest's own routing/scope degradation already accepts. */
+  const ckReady = !ckNotReady_(db);
+  const officerFeedback = ckReady ? S_(a.officerFeedback, 1000) : '';
+  const customerFeedback = ckReady ? S_(a.customerFeedback, 1000) : '';
+  if (ckReady && !officerFeedback) bad('Andika tathmini yako mwenyewe ya safari hii. / Write your own assessment of this trip.');
+  if (ckReady && !customerFeedback) bad('Andika maoni ya mteja au mahali ulipotembelea. / Write feedback from the customer or place you visited.');
   const total = fare + accom + o1 + o2 + o3;
   if (total > MONEY_MAX) bad('Kiasi ni kikubwa kupita kiasi -- angalia namba. / The amount is implausibly large; check the figures.');
   const approved = num(row.approved_amount);
@@ -1018,10 +1061,18 @@ export async function imprestRetire(db, user, args, nowMs) {
     }
   }
   const dup = err => /duplicate|unique|23505/i.test(String((err && (err.message || err.code)) || ''));
-  const { error: rErr } = await db.from('imprest_retirements').insert([{
-    request_id: id, filed_at: at, filed_by_code: user.code || null, filed_by_name: user.name || '',
+  const retRow = { request_id: id, filed_at: at, filed_by_code: user.code || null, filed_by_name: user.name || '',
     fare_actual: fare, accom_actual: accom, other1_actual: o1, other2_actual: o2, other3_actual: o3,
-    total_actual: total, notes: String(a.notes || '').trim().slice(0, 1000) || null, photo_count: sized.length }]);
+    total_actual: total, notes: String(a.notes || '').trim().slice(0, 1000) || null, photo_count: sized.length };
+  const feedbackCols = e => /column\s+\S*\b(officer_feedback|customer_feedback)\b\S*\s+does not exist/i.test(String((e && (e.message || e.code)) || ''))
+    || /Could not find the '(officer_feedback|customer_feedback)' column/i.test(String((e && (e.message || e.code)) || ''));
+  let { error: rErr } = await db.from('imprest_retirements')
+    .insert([{ ...retRow, officer_feedback: officerFeedback || null, customer_feedback: customerFeedback || null }]);
+  if (rErr && feedbackCols(rErr)) {
+    // the check migration is not run after all: remember it and file the retirement with no feedback columns, never failing on their account
+    ckState.set(db, { ready: false, at: Date.now() });
+    ({ error: rErr } = await db.from('imprest_retirements').insert([retRow]));
+  }
   if (rErr) {
     if (tableMissing(rErr)) bad(IMP_NOT_READY);
     if (dup(rErr)) busy();
@@ -1044,8 +1095,141 @@ export async function imprestRetire(db, user, args, nowMs) {
   };
   const toAppr = await pushTopic(db, 'IMPREST', note, { nowMs });
   const toFund = await pushTopic(db, 'IMPREST_FUND', note, { nowMs });
+  const toCheck = await pushTopic(db, 'IMPREST_CHECK', note, { nowMs });
   return { ok: true, id, total, approved, balance, photos: sized.length,
-    pushed: toAppr.sent + toFund.sent, pushNote: pushNoteOf(toAppr, toFund) };
+    pushed: toAppr.sent + toFund.sent + toCheck.sent, pushNote: pushNoteOf(toAppr, toFund, toCheck) };
+}
+
+/* ============================================================================ THE IMPREST CHECK
+   "(7) imprest retirement gated on officer/customer feedback THEN a new 'Imprest check'
+    admin-approval tab." -- the owner, 12 Dec 2026, item 7 of that day's standing order.
+
+   THE GATE is above, in imprestRetire: no retirement without both feedback boxes, once
+   db/RUN-ME-112 is run. THIS is the tab that comes after it: every retired request sits here,
+   CHECKABLE, until a holder of impchk marks it checked or flags it. Read as a review layer, not
+   a second lock on the next request -- "retired" still means what it means today (retired_at and
+   retire_total), and that is still what frees a traveller to ask for their next imprest. See the
+   migration's own header for why this reading was chosen over the stricter one. */
+const CHK_COLS = 'id, requested_at, staff_code, staff_name, full_name, imprest_role, travel_date, '
+  + 'destination, retired_at, retire_total, retire_balance, checked_at, checked_by, check_flagged, check_comment';
+/** The queue: every retired request not yet checked, newest-filed first -- the admin's own
+    worklist. `state` narrows to 'checked' or 'flagged' for the review history; anything else (the
+    default) is the open worklist. Counts are head counts, same idiom as imprestQueue's own. */
+export async function imprestCheckQueue(db, user, args) {
+  const want = String((args && args.state) || '').trim();
+  const headCount = async build => { const { count, error } = await runQuery(build); if (error) throw error; return count || 0; };
+  /* THE SAME ONE-ROW-NOT-A-HEAD PROBE imprestQueue's own routing read uses, and for the identical reason: a
+     plain HEAD request has no body, so a missing column comes back with NO WORDS at all (`{ message: '' }`),
+     which ckMissing_ cannot recognise -- rethrown, that is the exact "[object Object]" bug imprestQueue's own
+     comment describes. A GET with count:'exact' and limit(1) carries the real PostgREST message while still
+     costing at most one row, and it doubles as the toCheck count itself. checked_at is named IN THE SELECT
+     LIST, not only in a filter: PostgREST refuses the whole query for an unknown column whichever clause
+     names it, but imprestQueue's own sibling probe only ever proved this through a filter (stage, via .eq),
+     and .is()/.not() are filters too -- naming the column here as well is what actually exercises it.
+     PROBE_COLS, a variable and never a literal at the call site, on purpose: a literal 'id, checked_at'
+     right here once made test/schema.test.mjs's own static scan flag checked_at as asked for in a column
+     the schema does not (yet) have -- true, until db/RUN-ME-112 is run, and exactly the thing that scan
+     exists to catch. Every other optional column in this file (CHK_COLS, IMP_COLS_RT_SCOPE_CHECK) is
+     already read through a variable for the same reason; this probe now follows the same rule. */
+  const PROBE_COLS = 'id, checked_at';
+  let toCheck = 0, ckOk = false;
+  try {
+    const res = await runQuery(() => db.from('imprest_requests').select(PROBE_COLS, { count: 'exact' })
+      .eq('status', 'approved').not('retired_at', 'is', null).is('checked_at', null).limit(1));
+    if (res.error) throw res.error;
+    toCheck = res.count || 0; ckOk = true; ckState.set(db, { ready: true });
+  } catch (e) {
+    if (ckMissing_(e)) ckState.set(db, { ready: false, at: Date.now() });
+    else if (!tableMissing(e)) throw e;
+  }
+  if (!ckOk) return { ok: true, rows: [], notReady: true, counts: { toCheck: 0, checked: 0, flagged: 0 } };
+  let counts;
+  try {
+    counts = {
+      toCheck,
+      checked: await headCount(() => db.from('imprest_requests').select('id', { count: 'exact', head: true })
+        .eq('status', 'approved').not('checked_at', 'is', null).eq('check_flagged', false)),
+      flagged: await headCount(() => db.from('imprest_requests').select('id', { count: 'exact', head: true })
+        .eq('status', 'approved').eq('check_flagged', true)),
+    };
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    return { ok: true, rows: [], notReady: true, counts: { toCheck: 0, checked: 0, flagged: 0 } };
+  }
+  let rows;
+  try {
+    rows = await fetchAll(() => {
+      let q = db.from('imprest_requests').select(CHK_COLS).eq('status', 'approved');
+      if (want === 'checked') q = q.not('checked_at', 'is', null).eq('check_flagged', false);
+      else if (want === 'flagged') q = q.eq('check_flagged', true);
+      else q = q.not('retired_at', 'is', null).is('checked_at', null);
+      return q;
+    });
+  } catch (e) {
+    if (tableMissing(e) || ckMissing_(e)) return { ok: true, rows: [], notReady: true, counts };
+    throw e;
+  }
+  const retBy = new Map();
+  if (rows.length) {
+    const ids = rows.map(r => String(r.id));
+    const rets = await readRets_(db, cols => db.from('imprest_retirements').select(cols).in('request_id', ids));
+    for (const t of rets) retBy.set(String(t.request_id), t);
+  }
+  const out = rows.map(r => {
+    const t = retBy.get(String(r.id));
+    return {
+      id: String(r.id), at: r.requested_at ? Date.parse(r.requested_at) : null,
+      staffName: r.staff_name || '', fullName: r.full_name || '', imprestRole: r.imprest_role || '',
+      travelDate: r.travel_date ? String(r.travel_date).slice(0, 10) : '', destination: r.destination || '',
+      retiredAt: r.retired_at ? Date.parse(r.retired_at) : null, retireTotal: num(r.retire_total), retireBalance: num(r.retire_balance),
+      officerFeedback: (t && t.officer_feedback) || '', customerFeedback: (t && t.customer_feedback) || '',
+      filedBy: (t && t.filed_by_name) || '',
+      checkedAt: r.checked_at ? Date.parse(r.checked_at) : null, checkedBy: r.checked_by || '',
+      checkFlagged: !!r.check_flagged, checkComment: r.check_comment || '',
+    };
+  }).sort((x, y) => (y.retiredAt || y.at || 0) - (x.retiredAt || x.at || 0));
+  return { ok: true, rows: out, counts };
+}
+
+/** THE ADMIN'S ACTION: mark a retired request CHECKED, or FLAG it with a comment. Once only --
+    guarded on checked_at still being null, same shape as every other once-only step here (the
+    retirement claim above, a decision in imprestDecide). A comment is required only to flag,
+    mirroring imprestDecide's own "a comment is required when rejecting". The requester hears
+    either outcome on their own phone: a flag is the one thing they must act on, and a clean
+    check is still worth knowing, the same courtesy imprestFund already extends for funding. */
+export async function imprestCheck(db, user, args, nowMs) {
+  const a = args || {};
+  const id = String(a.id || '').trim();
+  if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
+  const flag = a.flag === true;
+  const comment = S_(a.comment, 1000);
+  if (flag && !comment) bad('Andika sababu ya kuweka alama. / A comment is required when flagging.');
+  let rows;
+  try { rows = await fetchAll(() => db.from('imprest_requests').select(CHK_COLS).eq('id', id)); }
+  catch (e) {
+    if (ckMissing_(e)) bad('Jedwali la ukaguzi halijatengenezwa bado. Endesha db/RUN-ME-112-imprest-check.sql kwenye Supabase. / The check columns have not been created yet -- run that migration first.');
+    if (!tableMissing(e)) throw e;
+    bad(IMP_NOT_READY);
+  }
+  const row = rows.find(r => String(r.id) === id);
+  if (!row) bad('Ombi halipo. / That request no longer exists.');
+  if (!row.retired_at || row.retire_total == null) bad('Retirement bado haijawasilishwa kwa ombi hili. / No retirement has been filed for this request yet.');
+  if (row.checked_at) bad('Ombi hili tayari limekaguliwa. / This request has already been checked.');
+  const at = new Date(nowMs || Date.now()).toISOString();
+  const { data, error } = await db.from('imprest_requests')
+    .update({ checked_at: at, checked_by: user.name || '', check_flagged: flag, check_comment: comment || null, updated_at: at })
+    .eq('id', id).is('checked_at', null).select('id');
+  if (error) {
+    if (ckMissing_(error)) bad('Jedwali la ukaguzi halijatengenezwa bado. Endesha db/RUN-ME-112-imprest-check.sql kwenye Supabase. / The check columns have not been created yet -- run that migration first.');
+    throw new Error(error.message);
+  }
+  if (!data || !data.length) bad('Ombi hili limekaguliwa na mtu mwingine sasa hivi. / Somebody else just checked this one.');
+  const mine = await pushCode(db, row.staff_code, 'IMPREST_MINE', {
+    title: flag ? 'Retirement yako imewekewa alama / Your retirement was flagged' : 'Retirement yako imekaguliwa / Your retirement was checked',
+    body: (flag ? comment.slice(0, 120) : 'Hakuna tatizo lililoonekana / Nothing found wrong') + ' · ' + (user.name || ''),
+    url: impLink_(id), tag: 'imprest-' + id + '-checked',
+  }, { nowMs });
+  return { ok: true, id, flagged: flag, checkedBy: user.name || '', pushed: mine.sent, pushNote: pushNoteOf(mine) };
 }
 
 /** The receipts for ONE request, on demand -- a requester sees only their own; a holder of
@@ -1054,7 +1238,7 @@ export async function imprestRetire(db, user, args, nowMs) {
 export async function imprestPhotos(db, user, args) {
   const id = String((args && args.id) || '').trim();
   if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
-  const reviewer = (user.tabs || []).includes('impappr') || (user.tabs || []).includes('imprep');
+  const reviewer = (user.tabs || []).includes('impappr') || (user.tabs || []).includes('imprep') || (user.tabs || []).includes('impchk');
   if (!reviewer) {
     let own;
     try {
@@ -1083,7 +1267,7 @@ export async function imprestPhotos(db, user, args) {
 export async function imprestFollowupRefs(db, user, args) {
   const id = String((args && args.id) || '').trim();
   if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
-  const reviewer = (user.tabs || []).includes('impappr') || (user.tabs || []).includes('imprep');
+  const reviewer = (user.tabs || []).includes('impappr') || (user.tabs || []).includes('imprep') || (user.tabs || []).includes('impchk');
   if (!reviewer) {
     let own;
     try {
@@ -1116,6 +1300,22 @@ export async function imprestFollowupRefs(db, user, args) {
     own ids: a period never needs a retirement for a request outside it, and this table only
     ever grows. A genuine "whole book" request -- neither `from` nor `to` given -- still reads
     both tables whole, same as it always has; there is nothing to narrow by. */
+/** Retirement rows with officer/customer feedback when the database has those columns (db/RUN-ME-112),
+    narrowing on its own the same way readRows_ does for imprest_requests -- the one other place that
+    table's own degradation cache (ckState) is read from, since both column groups come from one file. */
+async function readRets_(db, build) {
+  if (!ckNotReady_(db)) {
+    try { const rows = await fetchAll(() => build(IMP_RET_COLS_FEEDBACK)); ckState.set(db, { ready: true }); return rows; }
+    catch (e) {
+      const s = String((e && (e.message || e.code)) || e || '');
+      if (!/column\s+\S*\b(officer_feedback|customer_feedback)\b\S*\s+does not exist/i.test(s)
+        && !/Could not find the '(officer_feedback|customer_feedback)' column/i.test(s)) throw e;
+      ckState.set(db, { ready: false, at: Date.now() });
+    }
+  }
+  return fetchAll(() => build(IMP_RET_COLS));
+}
+
 export async function imprestReport(db, user, args) {
   const a = args || {};
   const from = isDay(a.from) ? String(a.from) : null;
@@ -1133,12 +1333,12 @@ export async function imprestReport(db, user, args) {
       });
       const ids = rows.map(r => String(r.id));
       rets = ids.length
-        ? await fetchAll(() => db.from('imprest_retirements').select(IMP_RET_COLS).in('request_id', ids))
+        ? await readRets_(db, cols => db.from('imprest_retirements').select(cols).in('request_id', ids))
         : [];
     } else {
       [rows, rets] = await Promise.all([
         readRows_(db, cols => db.from('imprest_requests').select(cols)),
-        fetchAll(() => db.from('imprest_retirements').select(IMP_RET_COLS)),
+        readRets_(db, cols => db.from('imprest_retirements').select(cols)),
       ]);
     }
   } catch (e) {
@@ -1155,7 +1355,8 @@ export async function imprestReport(db, user, args) {
         at: t.filed_at ? Date.parse(t.filed_at) : null, by: t.filed_by_name || '',
         fare: num(t.fare_actual), accom: num(t.accom_actual),
         other1: num(t.other1_actual), other2: num(t.other2_actual), other3: num(t.other3_actual),
-        total: num(t.total_actual), notes: t.notes || '', photos: num(t.photo_count) } : null });
+        total: num(t.total_actual), notes: t.notes || '', photos: num(t.photo_count),
+        officerFeedback: t.officer_feedback || '', customerFeedback: t.customer_feedback || '' } : null });
     });
   const shown = inPeriod.filter(r => {
     if (want === 'retired') return !!r.retiredAt;

@@ -176,7 +176,8 @@ test('a new request is refused while an approved imprest is unretired, and allow
     imprestRole: 'field officer', travelDate: TODAY, purpose: 'y', accomDays: 1 }, NOW);
 
   await portalApi(db, REP, 'imprestFund', { id: first.id, amount: 40000 }, NOW); // the retirement waits on Accounts (below)
-  await portalApi(db, STAFF, 'imprestRetire', { id: first.id, accomActual: 30000, photos: [RECEIPT] }, NOW);
+  await portalApi(db, STAFF, 'imprestRetire', { id: first.id, accomActual: 30000, photos: [RECEIPT],
+    officerFeedback: 'Trip went well.', customerFeedback: 'Customer was satisfied.' }, NOW);
   const third = await ask({ destination: 'TANGA' });
   assert.ok(third.id, 'retired: the gate opens again');
   mine = await portalApi(db, STAFF, 'imprestMine', {}, NOW);
@@ -314,7 +315,8 @@ test('an approved request is retired once, with a receipt, and its balance follo
     { id: r.id, accomActual: 40000, photos: [] }, NOW), /picha moja ya risiti|receipt photo/);
 
   const ret = await portalApi(db, STAFF, 'imprestRetire',
-    { id: r.id, accomActual: 30000, photos: [RECEIPT] }, NOW);
+    { id: r.id, accomActual: 30000, photos: [RECEIPT],
+      officerFeedback: 'Trip went well.', customerFeedback: 'Customer was satisfied.' }, NOW);
   assert.equal(ret.total, 30000);
   assert.equal(ret.balance, 10000, 'spent less than approved -- the traveller returns the difference');
 
@@ -365,7 +367,8 @@ test('a retirement waits on Accounts recording the funding: refused with the cou
   await assert.rejects(portalApi(db, STAFF, 'imprestRetire', { id: a.id, accomActual: 20000, photos: [] }, NOW), /unfunded/);
 
   await portalApi(db, REP, 'imprestFund', { id: a.id, amount: 0 }, NOW);
-  const ret = await portalApi(db, STAFF, 'imprestRetire', { id: a.id, accomActual: 20000, photos: [RECEIPT] }, NOW);
+  const ret = await portalApi(db, STAFF, 'imprestRetire', { id: a.id, accomActual: 20000, photos: [RECEIPT],
+    officerFeedback: 'Trip went well.', customerFeedback: 'Customer was satisfied.' }, NOW);
   assert.equal(ret.total, 20000, '0 is a recorded figure: the retirement goes through');
   mine = await portalApi(db, STAFF, 'imprestMine', {}, NOW);
   assert.deepEqual(mine.unfunded, [b.id]);
@@ -377,7 +380,8 @@ test('a retirement waits on Accounts recording the funding: refused with the cou
     imprestRole: 'field officer', travelDate: TODAY, purpose: 'y', accomDays: 1 }, NOW);
   await portalApi(db, GM, 'imprestDecide', { id: m.id, approve: true }, NOW);
   await portalApi(db, REP, 'imprestFund', { id: b.id, amount: 20000 }, NOW);
-  await portalApi(db, STAFF, 'imprestRetire', { id: b.id, accomActual: 20000, photos: [RECEIPT] }, NOW);
+  await portalApi(db, STAFF, 'imprestRetire', { id: b.id, accomActual: 20000, photos: [RECEIPT],
+    officerFeedback: 'Trip went well.', customerFeedback: 'Customer was satisfied.' }, NOW);
   mine = await portalApi(db, STAFF, 'imprestMine', {}, NOW);
   assert.deepEqual(mine.unfunded, []); assert.equal(mine.unfundedNote, '');
   mine = await portalApi(db, STAFF2, 'imprestMine', {}, NOW);
@@ -452,7 +456,7 @@ test('push keys: derived from the deployment when none are set -- stable, a P-25
   delete process.env.VAPID_PUBLIC_KEY; delete process.env.VAPID_PRIVATE_KEY; _resetKeys();
   assert.deepEqual(topicsFor(GM), ['IMPREST']); assert.deepEqual(topicsFor(REP), ['IMPREST_FUND']);
   assert.deepEqual(topicsFor(STAFF), ['IMPREST_MINE']); assert.deepEqual(topicsFor(NOTAB), []);
-  assert.deepEqual(topicsFor(ADMIN), ['IMPREST', 'IMPREST_FUND', 'IMPREST_MINE']);
+  assert.deepEqual(topicsFor(ADMIN), ['IMPREST', 'IMPREST_FUND', 'IMPREST_MINE', 'IMPREST_CHECK']);
 });
 
 test('push: whoever holds an imprest pane subscribes from the bell, and hears only that pane\'s steps', async () => {
@@ -571,7 +575,8 @@ test('push: the approver narrows a broadcast topic to the roles chosen -- honour
   const db = db_(t);
   const OPS = { code: 'OPS1', name: 'OPS LEAD', role: 'OPERATIONS', teams: null, tabs: ['impappr'] };
   // open by default: the GM, the operations lead and the admin all hear a new request
-  assert.deepEqual((await portalApi(db, GM, 'pushPolicy', {}, NOW)).policy, { IMPREST: null, IMPREST_FUND: null });
+  assert.deepEqual((await portalApi(db, GM, 'pushPolicy', {}, NOW)).policy,
+    { IMPREST: null, IMPREST_FUND: null, IMPREST_CHECK: null });
   await portalApi(db, GM, 'pushSubscribe', { sub: SUB(1) }, NOW);
   await portalApi(db, OPS, 'pushSubscribe', { sub: SUB(2) }, NOW);
   await portalApi(db, ADMIN, 'pushSubscribe', { sub: SUB(3) }, NOW);
@@ -580,10 +585,10 @@ test('push: the approver narrows a broadcast topic to the roles chosen -- honour
   pushes = [];
   // narrowed to the GM alone
   const saved = await portalApi(db, GM, 'pushPolicySave', { policy: { IMPREST: ['gm'], IMPREST_FUND: null } }, NOW);
-  assert.deepEqual(saved.policy, { IMPREST: ['GM'], IMPREST_FUND: null }, 'kept in the registry\'s spelling');
+  assert.deepEqual(saved.policy, { IMPREST: ['GM'], IMPREST_FUND: null, IMPREST_CHECK: null }, 'kept in the registry\'s spelling');
   assert.deepEqual((await portalApi(db, GM, 'pushKey', {}, NOW)).topics, ['IMPREST']);
   assert.deepEqual((await portalApi(db, OPS, 'pushKey', {}, NOW)).topics, [], 'a role left out is offered nothing');
-  assert.deepEqual((await portalApi(db, ADMIN, 'pushKey', {}, NOW)).topics, ['IMPREST_FUND', 'IMPREST_MINE'], 'ADMIN too is left out of a narrowed topic unless ticked');
+  assert.deepEqual((await portalApi(db, ADMIN, 'pushKey', {}, NOW)).topics, ['IMPREST_FUND', 'IMPREST_MINE', 'IMPREST_CHECK'], 'ADMIN too is left out of a narrowed topic unless ticked');
   await assert.rejects(portalApi(db, OPS, 'pushSubscribe', { sub: SUB(5) }, NOW), /Hakuna arifa|No notification topic/);
   assert.equal((await portalApi(db, OPS, 'pushPending', { since: 0 }, NOW)).interval, 0, 'the app stops polling for a role that hears nothing');
   const r = await askOne(db, STAFF2);
@@ -657,7 +662,8 @@ test('push: every step after the ask -- the decision and the funding reach the r
   assert.match(pushes[0].body.title, /imetolewa|funded/); assert.match(pushes[0].body.body, /15,000 TZS/);
   // the retirement reaches the approver and the accountant, not the requester
   pushes = [];
-  const ret = await portalApi(db, STAFF, 'imprestRetire', { id: r.id, accomActual: 12000, photos: [RECEIPT] }, NOW);
+  const ret = await portalApi(db, STAFF, 'imprestRetire', { id: r.id, accomActual: 12000, photos: [RECEIPT],
+    officerFeedback: 'Trip went well.', customerFeedback: 'Customer was satisfied.' }, NOW);
   assert.equal(ret.pushed, 2);
   assert.deepEqual(pushes.map(p => p.endpoint).sort(), [SUB(1).endpoint, SUB(2).endpoint].sort());
   assert.match(pushes[0].body.title, /Retirement/); assert.match(pushes[0].body.body, /12,000 TZS/); assert.match(pushes[0].body.body, /3,000 TZS/);

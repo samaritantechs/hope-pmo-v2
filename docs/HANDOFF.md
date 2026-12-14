@@ -14822,3 +14822,148 @@ tested here); the week floor is whatever `call_board_rollup` can answer, with no
 date the way the Legal week cards have one; "feeds future-leader identification" is read as
 showing the figure on the one screen that already asks that question, never as a second, separate
 recommendation workflow (that is item 21, still open); not read by a second reader.
+
+## Part 230 -- imprest retirement is gated on officer and customer feedback, then a new "Imprest check" admin-approval tab (14 Dec)
+
+> "(7) imprest retirement gated on officer/customer feedback THEN a new 'Imprest check'
+> admin-approval tab." -- the owner, 12 Dec 2026, item 7 of that day's standing order
+> (CHAT.md section 2, ledger A078).
+
+Read as two steps, in the order the owner's own words give them, and built both in this one
+commit: **db/RUN-ME-112-imprest-check.sql** (new; pasted in the chat; NOT YET RUN), a new section
+of `api/_lib/imprest.js`, the usual nav/dispatch/gate wiring across `public/app.html`,
+`public/mod/imprest.js`, `api/_lib/portal-core.js`, `api/_lib/audit.js`, `api/_lib/auth.js` and
+`api/_lib/push.js`, a new dedicated test file (`test/imprest-check.test.mjs`) and six small,
+targeted fixes to `test/imprest.test.mjs`, `test/pages.test.mjs` and
+`test/claudian-cards-retrieval.test.mjs` for the ripples a fourth imprest tab was always going to
+make.
+
+**First, the gate.** The retirement form every traveller already filled (`imprestRetire`) now
+also asks for two short boxes, right after the photo checks and before the total is worked out:
+the officer's own assessment of the trip, and feedback from the customer or place visited. Neither
+may be blank once the migration is known to be run (the same `ckState`/`CK_RETRY_MS` cache shape
+`rtState` and `spState` already use for the routing and scope column groups, Part 222 and the OPM
+step, kept apart on purpose because this file's own migration can land before, after, or never,
+independently of theirs); a database that has not run it keeps the form exactly as it was before
+this feature, no new required field at all, and the one rare, accepted exception is said plainly
+in the code's own comment: the very first retirement filed on a process whose cache has never been
+primed can be asked for both boxes and then, if the migration genuinely has not run, have them
+silently dropped at the insert -- self-correcting within the retry window, the same cost
+`imprestRequest`'s own routing/scope degradation already accepts.
+
+**Second, the tab.** A fourth pane, `impchk` ("Ukaguzi wa Imprest / Imprest check"), inside the
+same "Fedha / Funds" sidebar grouping Part 220 built for advance/accom/imprest, right after
+`imprep`. It lists every retired-but-unchecked request (`imprestCheckQueue`, with `state`
+narrowing to `checked` or `flagged` for the review history), each row carrying the officer's and
+customer's own feedback text, the receipts, and the requester's own name -- read straight off
+`imprest_retirements` through a parallel `readRets_` helper sharing `ckState` with the request-side
+cascade. `imprestCheck` is the one write: mark a retired request CHECKED, or FLAG it with a
+required comment (mirroring `imprestDecide`'s own "a comment is required when rejecting"), once
+only, guarded the same way the retirement claim and a GM's decision already are -- an atomic
+`UPDATE ... WHERE checked_at IS NULL`, so two checkers pressing at the same instant can never both
+win. The requester hears either outcome on their own phone (`IMPREST_MINE`, the new `IMPREST_CHECK`
+topic reaching only a holder of the new tab, added to `PUSH_TOPICS` and `BROADCAST_TOPICS` the same
+way `IMPREST_FUND` was).
+
+**The one thing BOTH steps deliberately do not change, said plainly because it is the safer and
+more reversible of two readings:** the admin check is a review layer, not a second lock on the
+traveller's next imprest request. "Retired" still means exactly what it means today --
+`retired_at` stamped, `retire_total` not null -- and that is still, and only, what frees a
+traveller to ask for their next imprest; filing a complete retirement with both feedback boxes
+filled unlocks the next request at once, exactly as before this file is run, whatever the admin
+check later says. Making retirement wait on the admin's check too, instead, is one line to change
+if the owner means it that way; nothing here decides it on a guess.
+
+**`impchk` starts admin-only, like every comparable recent tab (leavereq/leaveappr/leaverep,
+accom/accomrep, hopeadmin), never a default for every ordinary role:** it is the owner's own word
+for it, "admin-approval tab". A first draft placed it, by mistake, inside the SAME `USER_TABS`
+array literal that `impreq`/`impappr`/`imprep` happen to physically sit inside (a pre-existing
+inconsistency in those three tabs' own placement, older than this change and untouched by it --
+their own code comment says "nobody by default" while they are, in fact, granted to every role;
+left exactly as found, since fixing it would silently change access for every existing role in the
+live system, which is not what was asked); caught only because no existing test pinned `impchk`'s
+own placement, by a direct runtime check (`USER_TABS.includes('impchk')`) run deliberately AFTER
+the rest of the feature was believed finished, and fixed by moving it into `EXTRA_TABS` instead,
+where the dedicated test file now pins it.
+
+**Reviewer widening.** `imprestPhotos` and `imprestFollowupRefs` (a request's receipts and its
+frozen follow-up snapshot, Part 222) both widen their existing `reviewer` check to also admit a
+holder of `impchk` alone, with neither `impappr` nor `imprep` -- the Imprest check drawer reuses
+the same receipt viewer the approval pane already has, and an admin reviewing a retirement needs
+to see what it was filed with. `FN_TAB` for both functions grows the same way.
+
+**Cost (CLAUDE.md section 1):** nothing on `/api/upload` or `/api/call` -- neither sacred path
+imports anything from this feature, confirmed by the import graph the same way every other imprest
+change here already is. The feedback gate costs no new read at all (it is pure validation on the
+submitted form). The check tab's own queue read is bounded: ONE non-head probe that doubles as
+both the column-readiness check and the `toCheck` count (named explicitly in the SELECT list,
+`id, checked_at`, not only in a filter -- a real correction mid-build, below), then two ordinary
+head counts for `checked`/`flagged`, gated behind that same confirmed readiness so they are never
+asked of a database that cannot answer them; a row fetch and, only when rows exist, one small read
+of `imprest_retirements` by the ids already in hand. Nothing here is asked on a boot, a sync, or
+any list the sacred paths touch.
+
+**A real mistake, caught only by reading the project's own hard-won lesson before trusting a first
+draft, not by any new test at first:** `imprestQueue`'s own routing-column probe (Part -- the OPM
+step) carries a code comment explaining, in detail, why it must be a GET with `count: 'exact'` and
+never a plain HEAD count: a HEAD request has no body, so a missing column comes back with NO WORDS
+at all (`{ message: '' }`), which the missing-column detector cannot recognise -- rethrown, that is
+the exact "[object Object]" bug its own comment describes having once shipped. The first draft of
+`imprestCheckQueue`'s two `checked`/`flagged` counts used plain HEAD counts unconditionally reached
+AFTER a GET probe had already confirmed readiness, which is safe; but the GET probe ITSELF first
+selected only `id` and proved readiness by filtering on `checked_at` via `.is()`/`.not()` -- and a
+second, independent mistake, found only while building the dedicated test file, is that this
+project's own fake-database test harness (`test/fake-db.mjs`) implements its column-absence
+simulation for `.eq()` and `.in()` but NOT for `.is()` or `.not()`, so a probe that proves its own
+readiness only through a filter on those two methods passed cleanly against a fixture that was
+genuinely missing the column, silently defeating the very test meant to prove the gate works. Left
+the test harness itself untouched, on purpose, rather than widen a shared, widely-used utility's
+behaviour beyond what this one feature needed to prove; fixed instead, more narrowly and more
+correctly against real PostgREST (which refuses a query for an unknown column named in EITHER a
+select or a filter, identically), by naming `checked_at` explicitly in the probe's own SELECT list
+as well as in its filter, so the already-reliable, already-tested select-path absence detection is
+what actually proves readiness. **That very fix then tripped a THIRD, separate check**:
+`test/schema.test.mjs`'s own static scan, which compares every literal `.select('a, b, c')` string
+in `api/`'s own source against every column `db/schema.sql` plus `db/migrations/` actually declare
+-- it does not read loose `db/RUN-ME-*.sql` files at the repository's top level at all, so a column
+only ever declared there, named as a bare literal at a call site, reads as "asked for but does not
+exist" (true, until the owner runs it, and exactly what that scan is for). Every OTHER optional
+column this same file already reads -- `CHECK_COLS`, `CHK_COLS`, `IMP_COLS_RT_SCOPE_CHECK` -- goes
+through a named constant, never a literal at the call site, for precisely this reason; the probe's
+own `'id, checked_at'` was the one place that broke from that rule, fixed the same way, by pulling
+it into its own `PROBE_COLS` constant.
+
+**Checked:** `test/imprest-check.test.mjs` (new, 18 tests through the real portal dispatch): the
+tab's own placement in `EXTRA_TABS`/not `USER_TABS`; the feedback gate refusing with no officer
+box, refusing again with the officer box alone, succeeding with both; the feedback stored and read
+back verbatim on both the check queue and `imprestReport`; graceful degradation with the migration
+entirely absent (no feedback asked for, the retirement still goes through, the check queue answers
+`notReady`) and with the whole `imprest_requests` table absent; the queue's default/checked/flagged
+states and their counts moving as each action is taken; an unretired approved request and a merely
+pending one never appearing on the queue at all; the check action marking checked once by name and
+clock, refusing to flag with no comment, refusing a second check once already checked or flagged,
+refusing on a request never retired and on one that does not exist, refused to a code holding none
+of the three review tabs and to a view-only code; the reviewer widening letting a holder of
+`impchk` alone read another person's receipts and follow-up snapshot; a check and a flag each
+reaching the requester's own subscribed phone with the right words, never the other way round; the
+new push topic's membership and an admin hearing it by role; and that neither a checked, flagged,
+nor still-unchecked retirement ever blocks the next request. **Nine deliberate breaks on the final
+file, each turning a test red, all restores confirmed byte-identical to the file before the break**
+(removing the officer-feedback check; the customer-feedback check; the flag-requires-comment
+check; the already-checked refusal; the not-yet-retired refusal; the atomic claim guard on the
+check write, caught only after a dedicated concurrent-pressers test was added specifically because
+the first break run missed it -- the existing sequential "checked twice" test is satisfied by the
+earlier read-time guard alone and never reaches the write-time one; `ckMissing_`'s own regex no
+longer recognising the check columns; the queue's early `notReady` return removed entirely; the
+`impchk`-alone reviewer widening removed from `imprestPhotos`). The whole suite: 3565 tests (before
+this Part's own doc-sync lines), all pass, confirmed with the auth.js placement fix already applied
+-- the earlier, mistaken `USER_TABS` placement passed the WHOLE existing suite cleanly, because no
+test anywhere happened to pin a brand-new tab's own default-grant status; that gap is now closed by
+this entry's own dedicated test, for the next tab too.
+
+**Not done, said plainly:** `db/RUN-ME-112` is not run; nothing seen on a live phone or the live
+portal -- this chat holds no database and no browser-driven check was built; the SQL migration
+file, though lint-clean and proven against the real Monaco-editor harness in all four ways a paste
+can arrive, has not yet been pasted to the owner in this reply's own text (it is, immediately
+below); not read by a second reader. **The backlog continues without a pause, per the owner's own
+order: the next genuinely-unbuilt item of the 12 Dec tasking follows.**

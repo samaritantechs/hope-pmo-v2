@@ -757,6 +757,7 @@ var IMPQ_STATE = 'pending';
 var IMPREST_PUSH_TOPICS = [
   { key: 'IMPREST', label: 'Ombi jipya na retirement / New request and retirement', pane: 'Idhini ya imprest / Imprest approval' },
   { key: 'IMPREST_FUND', label: 'Imeidhinishwa, inasubiri malipo / Approved, awaiting payment', pane: 'Ripoti ya imprest / Imprest report' },
+  { key: 'IMPREST_CHECK', label: 'Retirement inasubiri kukaguliwa / Retirement waiting to be checked', pane: 'Ukaguzi wa imprest / Imprest check' },
 ];
 function imprestPushPolicyCard_(pp, allRoles, roles){
   if (!pp || !pp.policy) return '';   // a server without the policy yet: nothing to offer, nothing to break
@@ -998,3 +999,79 @@ VIEWS.imprep = function(){
     ONROW = function(r){ imprestDetailsDrawer_(r, { canFund:true }); };
   });
 };
+
+/* ========================================================================== THE IMPREST CHECK
+   Item 7 of the owner's 12 Dec 2026 standing order: every retirement is gated on two feedback
+   boxes (the retirement drawer above, once db/RUN-ME-112 is run), and then sits here until a
+   holder of this tab marks it checked or flags it with a comment. A clean worklist by default
+   (IMPCK_STATE 'toCheck'); the two chips page to the review history. */
+var IMPCK_STATE = 'toCheck';
+function imprestCheckChipCls_(r){ return r.checkFlagged ? 'bad' : r.checkedAt ? 'ok' : 'warn'; }
+function imprestCheckChipText_(r){ return r.checkFlagged ? 'Ina alama / Flagged' : r.checkedAt ? 'Imekaguliwa / Checked' : 'Inasubiri / To check'; }
+
+VIEWS.impchk = function(){
+  return srv('imprestCheckQueue', { state: IMPCK_STATE }).then(function(d){
+    if (d.notReady) { HEAD = imprestNotReady_().replace('db/RUN-ME-031-imprest.sql', 'db/RUN-ME-112-imprest-check.sql'); S.rows=[]; S.cols=[]; ONROW=null; return; }
+    var rows = d.rows||[], c = d.counts||{};
+    HEAD = '<div class="kpis">'
+      + kpi('Kukaguliwa / To check', money(c.toCheck||0), '', c.toCheck?'warn':'')
+      + kpi('Imekaguliwa / Checked', money(c.checked||0), '', 'good')
+      + kpi('Ina alama / Flagged', money(c.flagged||0), '', c.flagged?'bad':'')
+      + '</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">'
+      + ['toCheck','checked','flagged'].map(function(k){
+          var label = k==='toCheck'?'Kukaguliwa / To check':k==='checked'?'Imekaguliwa / Checked':'Ina alama / Flagged';
+          return '<button class="btn sm'+(IMPCK_STATE===k?'':' ghost')+'" data-impck="'+k+'">'+label+'</button>';
+        }).join('')
+      + '</div>'
+      + '<div class="mut" style="font-size:11px;margin-bottom:4px">Retirement haikaguliwi kiatomatiki inapowasilishwa: safari ya mwombaji inayofuata bado inafunguliwa na retirement iliyowasilishwa, kabla ya ukaguzi -- ukaguzi ni wa ziada, si kizuizi. '
+        + '/ A retirement does not check itself on filing: the travellers own next request is already unlocked by a FILED retirement, before any check -- this is an extra review, not a lock.</div>';
+    S.rows = rows;
+    S.cols = [col('retiredAt','Retirement','dt'), col('fullName','Jina / Name'), col('imprestRole','Wadhifa / Role'),
+      col('travelDate','Safari / Travel','date'), col('destination','Mahali / Destination'),
+      {key:'retireTotal', label:'Halisi / Actual', kind:'money'},
+      {key:'status', label:'Hali / Status', kind:'chip', chip:imprestCheckChipCls_, get:imprestCheckChipText_}];
+    ONROW = function(r){ imprestCheckDrawer_(r); };
+  }).catch(function(e){ HEAD = '<div class="msg bad">'+esc(String(e.message||e))+'</div>'; S.rows=[]; S.cols=[]; });
+};
+
+function imprestCheckDrawer_(r){
+  var kv = function(k,v){ return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>'; };
+  drawer('<h3>Ukaguzi — '+esc(r.fullName||r.staffName||'')+'</h3>'
+    + '<div class="sub"><span class="chip '+imprestCheckChipCls_(r)+'">'+esc(imprestCheckChipText_(r))+'</span></div>'
+    + '<table style="width:100%;margin-top:8px"><tbody>'
+    + kv('Aliyeomba / Requested by', esc(r.staffName||'—')+' <span class="mut">'+esc(r.imprestRole||'')+'</span>')
+    + kv('Safari / Travel', esc(r.travelDate||'—')+' · '+esc(r.destination||'—'))
+    + kv('Halisi / Actual', money(r.retireTotal||0))
+    + kv('Salio / Balance', '<span class="chip '+(r.retireBalance>0?'ok':r.retireBalance<0?'bad':'mut')+'">'+money(r.retireBalance>0?r.retireBalance:-r.retireBalance)+(r.retireBalance>0?' arudishe / refund':r.retireBalance<0?' alipwe / reimburse':'')+'</span>')
+    + kv('Aliyewasilisha / Filed by', esc(r.filedBy||'—'))
+    + '</tbody></table>'
+    + '<h4 style="margin:12px 0 4px">Tathmini ya afisa / Officer assessment</h4>'
+    + '<div style="white-space:pre-wrap;font-size:12.5px">'+esc(r.officerFeedback||'—')+'</div>'
+    + '<h4 style="margin:12px 0 4px">Maoni ya mteja / Customer feedback</h4>'
+    + '<div style="white-space:pre-wrap;font-size:12.5px">'+esc(r.customerFeedback||'—')+'</div>'
+    + '<button class="btn sm ghost" style="margin-top:8px" data-impp="'+esc(r.id)+'">Picha za risiti / Receipt photos</button>'
+    + (r.checkedAt
+      ? '<div class="note'+(r.checkFlagged?' bad':' good')+'" style="margin-top:10px;display:block">'
+        + esc(r.checkFlagged ? 'Ina alama / Flagged' : 'Imekaguliwa / Checked') + ' na / by ' + esc(r.checkedBy||'')
+        + (r.checkComment ? '<div style="white-space:pre-wrap;margin-top:4px">'+esc(r.checkComment)+'</div>' : '') + '</div>'
+      : '<div class="fld" style="margin-top:10px"><label>Maoni / Comment</label>'
+        + '<textarea id="ickCmt" rows="2" placeholder="Lazima ukiweka alama. / Required when flagging."></textarea></div>'
+        + '<button class="btn w" id="ickOk" style="margin-top:6px">Weka alama ya kukaguliwa / Mark as checked</button>'
+        + '<button class="btn w ghost danger" id="ickFlag" style="margin-top:6px">Weka alama / Flag</button>'));
+  var pb = $('#drawer [data-impp]'); if (pb) pb.onclick = function(){ imprestPhotosDrawer_(r.id); };
+  var send = function(flag){
+    if (flag && !$('#ickCmt').value.trim()) { toast('Andika sababu ya kuweka alama. / Enter the reason for flagging.', true); return; }
+    var ok=$('#ickOk'), fl=$('#ickFlag'); if (ok) ok.disabled=true; if (fl) fl.disabled=true;
+    srv('imprestCheck', { id:r.id, flag:flag, comment:$('#ickCmt').value })
+      .then(function(d){
+        toast((flag?'Imewekewa alama / Flagged':'Imekaguliwa / Checked')
+          + (d && d.pushed ? ' · simu ya mwombaji imearifiwa / requester\'s phone buzzed' : '')
+          + (d && d.pushNote ? ' · arifa ya simu: ' + d.pushNote : ''));
+        closeDrawer(); render({ force:true });
+      })
+      .catch(function(e){ if (ok) ok.disabled=false; if (fl) fl.disabled=false; toast(String(e.message||e), true); });
+  };
+  var ok = $('#ickOk'); if (ok) ok.onclick = function(){ send(false); };
+  var fl = $('#ickFlag'); if (fl) fl.onclick = function(){ send(true); };
+}
