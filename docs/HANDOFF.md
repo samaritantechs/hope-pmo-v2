@@ -14726,3 +14726,99 @@ file changed by it; `BUILD`/`CALL_BUILD` are bumped by Part 227, landing in the 
 - Managers, GMOs, OPMs and Bike Recovery do **not** self-correct the way a Field Officer now
   does: their team and zone still need resolving by hand before they are added or moved.
 - Not read by a second reader.
+
+## Part 229 -- the top-50 field-officer weekly leaderboard, company-wide, ranked by reach (14 Dec)
+
+> "(20) top-50 field-officer weekly leaderboard, reach across customer/guarantor/'ana namba
+> nyingine', switchable week, feeds future-leader identification."
+>                                                            -- the owner, 12 December 2026 (the tasking)
+
+Item 20 of the 12 Dec tasking (section 2, CHAT.md; ledger A078). No new SQL, no new database
+function: this is the first item of the whole tasking that is built from figures the system
+ALREADY trusts, with nothing left to migrate or run.
+
+**What "reach across customer/guarantor/ana namba nyingine" is**: `pfCalls`, the one definition
+every other screen that counts a portfolio call already uses (`callPortfolioFigures`,
+`call-core.js`, since `db/RUN-ME-092`, 29 Nov 2026 -- Part 172). A portfolio NUMBER (a customer's,
+a guarantor's, or one recorded under "Ana namba nyingine") spoken to for longer than the minimum
+seconds, counted once a day however often it was rung, added across the week. No second rule of
+"reach" is written for this: the SAME figure the Presentation's HOPE Calls slide, Ripoti and the
+Calls tab already rank officers by.
+
+**Where the figures come from**: `call_board_rollup` (`db/RUN-ME-078`, 20 Nov 2026 -- Part 116),
+the one function `officerBoards` already reads for the Dashboard's and the Presentation's call
+boards. Asked with `p_teams: null` it already answers COMPANY-WIDE, the same reading an
+unrestricted admin's own dashboard gets -- so a new, company-wide leaderboard costs nothing new
+to compute: it ranks the week's own rows, for nobody's teams. **It calls the function through
+`callBoardFromDb_`, not a second `db.rpc` of its own** -- the first draft called it directly and
+broke a pin (`test/call-board-rollup.test.mjs:695`) that holds `call_board_rollup` to exactly ONE
+call site in this file, on purpose, so two places asking it could never drift apart on argument
+names, error handling or the stale-answer fall-back. Passing a synthetic `{ teams: null }` scope
+gets the company-wide reading for free, and shares `callBoardFromDb_`'s own cache entry with an
+admin's `officerBoards` call for the same week -- the one place both are already asking the exact
+same question.
+
+**`hopeAdminLeaderboard(db, user, args, nowMs)`** (`api/_lib/portal-core.js`, gated on the
+`hopeadmin` tab, the same door `hopeAdminList` already stands behind): reads the chosen week
+(switchable via `args.weekOf`, `asOfWeek`'s own reading, the same the Legal week cards use),
+filters to officers whose week's `pfCalls > 0` (zero reach is excluded outright, not shown at the
+bottom), ranks by reach descending, then by portfolio talk time, then by name (never left to
+whatever order the database happened to return rows in), cross-references each name against
+`call_users` for its role (a name the roster does not carry still ranks, with no role shown: the
+leaderboard reads who actually called, not who is registered), and caps at the top 50 -- `total`
+and `cut` say when the real list was longer. **Withheld, by name, whenever `db/RUN-ME-092` has
+not been run**: a leaderboard ranked by raw dials or every number merely rung would be a worse
+answer than none, so the card names the file instead of ranking officers by the wrong figure (the
+same `CALL_PF_NOTE`/`callBoardPf_` fall-back the HOPE Calls slide already follows). A week that
+has not come yet is refused outright, with no call to the database at all -- there is nothing yet
+to rank. `thisWeek` rides on every answer (the server's own real current Monday, from `nowMs`,
+never pinned to whatever week was asked for) so the page's forward arrow and "this week" chip
+never drift from what the database actually has.
+
+**Lives on the Hope Admin tab**, beside the onboarding list, under it (`S.tail`, the same hook
+Weekly Accommodation's benchmark card and FO Feedbacks' training editor already use): the owner
+named no place of its own for this item, and Hope Admin is already where this company reads "who
+should lead next" for every other leadership-facing figure. A card with its own week arrows (◀ ▶
+and a "back to this week" link when on a past week), a ranked table (#, name, role, reach, dials,
+portfolio talk), and Excel/CSV buttons through the standard board registration (`BOARDS.hoaLbX`,
+`exportBoard`). Stepping the week re-reads and re-paints ONLY this card (`hoaLbLoad_`,
+`document.getElementById('hoaLbCard').outerHTML = ...`), never the whole screen's onboarding
+list; a ticket (`HOA_LB_.ticket`) guards against a late answer painting over a newer press, the
+same lesson every other week-bar card in this system already follows (Part 131).
+
+**Cost (CLAUDE.md section 1):** nothing on `/api/upload` or `/api/call`; no new database read for
+anybody who never opens the Hope Admin tab. A viewer who opens it pays the same `call_board_rollup`
+call `officerBoards` already makes elsewhere, cached per week (`cachedAnswer`, `'hopeAdminLeaderboard|'
++ mon`) so two requests for the same week share one answer; one more small read of `call_users`
+(name and role only) for the role column.
+
+**Checked:** `test/hopeadmin-leaderboard.test.mjs` (15 tests through the real portal dispatch,
+reusing `test/snapshot-totals-rpc.mjs`'s own `CALL_BOARD_RPC`/`CALL_BOARD_088_RPC`/
+`CALL_BOARD_OLD_RPC` stand-ins -- the real `boardRowsFromLogs` is what computes `pfCalls` under
+them, so the fixture is never a second copy of the rule): ranking by reach and not by talk time or
+dials, a redial of one number still counting once, the role cross-reference and its absence, the
+50-row cap and `cut`/`total`, tie-breaking by talk time then by name, company-wide regardless of
+the viewer's own teams, `p_teams: null` on the wire, the `db/RUN-ME-092`-not-run and
+`db/RUN-ME-078`-not-run withholdings, a missing/refused/malformed function answer, a future week
+refused with no database call at all, a past week read on its own range, the tab gate, that it is
+a read (not on the view-only wall), and that two requests for one week share one answer. Six
+deliberate breaks against the final, refactored file, each turning a test red (`p_teams` scoped to
+the viewer instead of company-wide; the 50-row cap removed; the sort reversed; the future-week
+guard removed; the `pf`-not-installed withholding removed; the role cross-reference removed); each
+restore confirmed byte-identical to the file before the break.
+
+**A real mistake, caught by the whole suite, not by this entry's own new tests:** the first draft
+called `call_board_rollup` through its own `db.rpc`, a second call site `test/call-board-
+rollup.test.mjs:695` exists specifically to forbid; `npm test` (3565 before this entry's doc-sync
+additions) failed on exactly that pin, and on two more that were real too, both caught the same
+way: `CHAT.md`'s own "As of" line, bumped for the `BUILD` change but edited before the Part
+number and the BUILD figure it was checked against were both final. All three are fixed in the
+same change, and the whole suite is green on the file as it now stands.
+
+**Not done, said plainly:** nothing seen on a live phone or the live portal -- this chat holds no
+database and no browser-driven check was built for this card (the same honest gap #914's, #915's
+and #918's own entries disclose for a comparable admin-tab card; the server side is the part
+tested here); the week floor is whatever `call_board_rollup` can answer, with no explicit "since"
+date the way the Legal week cards have one; "feeds future-leader identification" is read as
+showing the figure on the one screen that already asks that question, never as a second, separate
+recommendation workflow (that is item 21, still open); not read by a second reader.
