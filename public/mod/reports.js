@@ -488,12 +488,18 @@ VIEWS.auditrep = function(){
 
 /* Per-team numbers answer "how is this team doing". A leader report answers "how is this
    PERSON doing" — and most supervisors carry several teams, so their real performance is the
-   roll-up across all of them. The same teams appear under a different name in each section. */
+   roll-up across all of them. The same teams appear under a different name in each section.
+
+   FOLDED INTO WEEKLY REPORT (handbook Part 231): no nav tile of its own any more — reached by
+   the "Leo / Today's performance" button on the Weekly Report tab, which carries weekOf across;
+   this screen is TODAY'S half of the two content types the owner named ("Today's performance
+   and weekly"), the Orodha below it being the week's half. Nothing here changed. */
 VIEWS.reports = function(){
   return srv('leaderReports', { weekOf: S.args.weekOf || '' }).then(function(d){
     S.lrData = d; lrPicksInit_(d);
     var t = d.totals;
-    HEAD = weekBar(d) + (d.note ? '<div class="note">'+esc(d.note)+'</div>' : '')
+    HEAD = weekBar(d, '<button class="btn sm ghost" data-go="weekly" data-carry="weekOf" style="margin-left:8px">&#9666; Wiki / Weekly</button>')
+      + (d.note ? '<div class="note">'+esc(d.note)+'</div>' : '')
       + (d.recoveryNote ? '<div class="note">' + esc(d.recoveryNote) + '</div>' : '')
       + '<div class="kpis">'
       + kpi('Teams', money(t.teams), d.weekday+' · '+(d.date||''))

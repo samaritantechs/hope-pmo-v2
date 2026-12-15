@@ -14969,3 +14969,73 @@ running. **Not done, said plainly:** nothing seen on a live phone or the live po
 holds no database and no browser-driven check was built; not read by a second reader. **The backlog
 continues without a pause, per the owner's own
 order: the next genuinely-unbuilt item of the 12 Dec tasking follows.**
+
+## Part 231 -- Leader Reports folds into Weekly Report: a button each way, carrying the chosen week (15 Dec)
+
+> "Leader Reports folds into this tab ('as leader reports are the same thing as weekly then
+> just combine')." -- the owner, 12 Dec 2026, item 13 of that day's standing order (CHAT.md
+> section 2, ledger A078).
+>
+> "Yes.. and why did you stop? The new leader reports should have two content types in it.
+> Today's performance and weekly. But as described in revolution." -- the owner, 15 Dec 2026.
+
+Read before anything was touched, per the standing rule that a surprising instruction is checked
+against what already exists before it is called a gap: Leader Reports (`leaderReportsCompute_`,
+`api/_lib/portal-core.js`) ALREADY has both content types the owner named. Its `sections`
+(`teamProgress`, a single weekday's initial-versus-current deck compared by role: Recovery
+officer, Early Collection officer, PMO Collection officer and the rest) ARE today's performance.
+Its `segments` (`leaderSegments_`, an eight-day window keyed by leader, drawn as the Orodha's nine
+chipped tables -- "I need chipped table segments of 9 ... so one leader goes his teams, grand
+totals/averages row then start the other leader in the same table", an earlier, 23 Nov order) ARE
+the week, by leader. Neither server function needed to change: this is not a new report, it is the
+report the owner was already shown, moved. (`weeklyCompute_`'s own `weeklyLeaderBoards` -- "weekly
+report is intended to have reports of all leaders in the leaders' table", a DIFFERENT, earlier
+order -- is a simpler, separate by-leader rollup of the week's own team totals; it does not
+overlap with either of Leader Reports' two pieces and is untouched.)
+
+What item 13 actually asks for is WHERE it is opened from: "folds into this tab" means Leader
+Reports stops being its own sidebar tile and becomes reachable from inside Weekly Report. The
+mechanism already exists and is already used three times over (`monthreport`, `teamtrend`,
+`officerloc`, each `hidden: true` on its NAV entry, with the comment already on the file: "`hidden`
+keeps it out of the drawn nav while go() and the title lookup still know it"): a hidden view is
+still a real, directly navigable screen, reached by an ordinary `[data-go]` button that carries
+`weekOf` across (the generic `[data-go]`/`data-carry` wiring already live in `wireBar()`;
+`teamtrend` already has a return button to `weekly` on exactly this pattern, "<- Weekly Report",
+found while checking for a name collision with the one this change adds).
+
+**Built:** `reports`'s NAV entry (`public/app.html`) gets `hidden: true`; Weekly Report's week bar
+(`VIEWS.weekly`) gains a button, "Leo / Today's performance", `data-go="reports"
+data-carry="weekOf"`, beside the existing good-and-bad-teams dot; Leader Reports' own week bar
+(`VIEWS.reports`, `public/mod/reports.js`) gains the button back, "Wiki / Weekly", `data-go="weekly"
+data-carry="weekOf"`. Switching either way resets and re-fetches exactly as every other `go()`
+already does -- no new caching rule, no new piece of client state, no change to `viewKey_()` or the
+remembered-screen snapshot. The Claudian-PMO knowledge card for Leader Reports
+(`api/_lib/claudian-cards-data.js`) is reworded in the same commit to say where it is opened from
+now, under the standing rule that a change staff will see teaches the helper with it (its keys are
+untouched: the topic did not change, only where it is found).
+
+**Checked, not assumed:** before writing a line, the fork that mapped the rendering pipeline
+confirmed `weeklyCompute_`'s own response carries no field named `segments`, `segMetrics` or
+`segRoles` -- the two server functions are, today, fully separate, and remain so after this change.
+
+**Cost (CLAUDE.md section 1):** none. No read added or removed anywhere, on `/api/upload`,
+`/api/call` or either server function -- this is two buttons and one boolean on a client-side NAV
+array; both server functions are byte-for-byte unchanged.
+
+**Checked:** a new test (`test/pages.test.mjs`) that the NAV entry is hidden (and still has no
+`div`, so it has not drifted into HOPE Management by this), and that each screen's own source
+carries the other's button, carrying `weekOf`; three deliberate breaks (no `hidden:true`; the
+forward button missing; the back button missing), each turning the new test red on its own named
+assertion, each restored and the full suite re-run clean. Whole suite: 3584 tests, all pass.
+
+**Not done, said plainly:** the rest of item 13 (a switchable Mon-Sun week in place of today's
+Mon-Fri, by-role columns on the weekly team boards, red cells below average, and the eight
+detailed sub-reports -- early collection officers, PMO collection officers, PMO recovery
+officers, by team, by OPM, by GMO, by credit analyst with its own monthly progress table, each
+sortable with grand totals and PMO-average subtitles ranked best-to-worst) is not started: each is
+its own matter, reported on its own, per the owner's "ONE MATTER AT A TIME" rule and the order of
+this standing order itself (system first). Which pane Weekly Report opens on by default is
+unchanged (Wiki / Weekly, as before, so nobody's daily routine moves); the owner's own phrasing
+named "today's performance" first, so if the default should be the other way round, that is one
+line to change. Nothing seen on a live phone or the live portal -- this chat holds no database;
+not read by a second reader.
