@@ -15596,3 +15596,134 @@ un-grouped team rows the server returns, mirroring `d.rows`) is not read by the 
 the same as today's own `d.rows` is kept for completeness rather than rendered directly; by-role
 columns across the whole screen, carried forward unresolved from Part 233, untouched here; not
 read by a second reader.
+
+## Part 237 -- "all teams in the db have zones already... GMOs are complaining that data
+that was sent still staff ain't visible": a combined read-only diagnostic for every team
+name waiting on an answer since 10 Dec, and the leavers/mover/hire/role questions of the
+same message answered directly
+
+The owner's own words, 15 Dec 2026, over a WhatsApp forward: two staff moves (one naming
+only a destination zone, no team; one asking that a role reading Bike Recovery be
+corrected, with no target role given), four names to deactivate, eight names whose earlier
+PLACE/NEW attempts had come back "NOT ADDED: no zone could be found" against four teams
+(Maswa, Bariadi, Shinyanga, Masumbwe), three new hires for Team Muleba with full banking
+details, and the pointed question above, closing with "Please list me all staff you
+didn't add since 10th dec".
+
+**Read first, against the real code, not answered from memory.** `api/_lib/zone.js`'s
+`teamsZoned` is the one rule: a team's own ZONE cell wins when it is filled and is not one
+of the "nobody" words; failing that, the ONE zone shared by every OTHER zoned team of that
+team's own GMO -- and the rule never chooses, so a GMO named on teams of more than one
+zone gives neither that team nor its zoneless siblings anything. "NOT ADDED: no zone could
+be found" is therefore not one failure but several, and the owner's belief that "all teams
+already have zones" and the system's own answer are not necessarily in conflict: a team
+can fail this test for reasons that have nothing to do with its ZONE cell being blank --
+most plausibly, because the team is not a row on Teams & Staff AT ALL under the exact
+spelling a form gave it (a new or not-yet-registered branch), which prints the identical
+words as a filled-but-unresolvable zone.
+
+**`db/RUN-ME-113-team-zone-lookup-read-only.sql`** (pasted in full in the chat, read-only,
+changes nothing): extends the proven engine of `db/RUN-ME-108` (Part 224, PR #921 -- the
+SAME `tm`/`gz`/`tz` CTEs, copied, not rewritten) with one more diagnostic column, the
+team's own GMO name, so that "no team of that name exists at all" can be told apart from
+"the team exists but neither its own cell nor its GMO's other teams give it a zone" --
+which the owner's own words say is the one distinction most worth drawing here. Answers,
+for all NINE team names outstanding since 10 Dec in one sitting (today's four failing
+names, the new Team Muleba, and the three names of the 14 Dec batch, Part 224, whose own
+diagnostic was handed over then and never run or answered): the exact team row if one
+exists, its GMO, its resolved zone, how it was found (its own cell or its GMO's), the
+spread of zones when a GMO's own teams disagree, and up to five near-miss team names
+sharing a long run of the same letters, each with its own zone -- so a misspelling is
+told apart from a genuinely missing team at a glance.
+
+Built on a scratch PostgreSQL (`db/schema.sql` plus the real zone migration,
+`db/migrations/2026-08-09-team-contacts.sql`, the same book `tools/db-checks/
+team-zone-lookup.mjs` already builds): a made-up fixture exercising a team zoned on its
+own cell, a GMO-derived zone (case-folded, since a real GMO's name is not always typed the
+same way twice), a GMO split across two zones giving neither of its own unzoned teams a
+zone, a team that does not exist at all, more near-misses than the five-item cap can show,
+and twelve places a cut paste could stop short without changing anything (the file is
+wrapped in `begin read only; ... commit;`); 19 checks, every one of 6 deliberate breaks of
+the file caught at the final run (two were MISSED on the first run, both for the same
+reason -- the fixture never actually put the condition each break would affect under
+load, not because the break was no break: the near-miss cap was never approached by any
+candidate's siblings, and no GMO was ever written in two different cases across two of
+its own rows; both were fixed by strengthening the FIXTURE, never the test or the break,
+per the standing rule that a miss is run by hand before anything is called equivalent).
+`test/team-zone-lookup-113-sql.test.mjs` (10 tests) pins the file's shape against
+`tools/paste-checks/lint.mjs` and, new this time, asserts directly that the whole file is
+plain ASCII with no `\uXXXX` escape ever silently promoted to the raw character it names
+-- a real corruption caught and fixed while building this file (see the mistake below) --
+and that all nine candidate names are present. `CHROME=/opt/pw-browsers/chromium node
+tools/paste-checks/typed-paste.mjs` proves the file survives all four ways a paste can
+arrive, as chat text and as a file, byte for byte.
+
+**The leavers, the mover and the role question, and the three Team Muleba hires: handed to
+the owner as chat text only, never committed** (the house rule since the first staff-
+registry entry of this project: no real name, account, phone or NIDA ever enters the
+repository). Two short, hand-written, self-contained SQL statements -- not a filled copy of
+`db/TEMPLATE-staff-changes-from-gmo.sql`, which at 47,011 characters (38,556 even with its
+own long header stripped) is many times over the 10,000-character limit a block pasted to
+the owner must fit, and was never built to be pasted whole; its engine is a reference for
+building SHORT, bespoke statements from, the way the project's own history already
+describes doing for earlier batches ("short single statements of the typed-paste shape").
+One switches the four named leavers to Inactive by exact name, refusing (and saying so,
+never guessing) wherever a name matches nobody or more than one record. The other files the
+three Team Muleba hires: for each, if exactly one existing record matches the name, it
+fills only the fields that are currently empty (never overwrites a real phone, bank or
+account already on file) and reactivates/moves the record exactly the way the master
+template's own PLACE action does (role = the given role word, or the existing role's own
+word before the dash, or "Field Officer" as the final fallback, joined to " - Team
+Muleba"); if nobody matches and the team's own zone resolves, it inserts a brand-new
+record with a generated staff id in the house's own `<initials>/<serial>/<year>` shape,
+replicating the master template's own `newrows`/`newid`/`ins` logic by hand for this one
+team; if the team's zone does not resolve, or more than one existing record matches a
+name, nothing is written and the row says so in words. Both statements are safe to run
+again (a second run of either, the owner's own standing requirement for every staff
+script, reports "ALREADY OFF" / "ALREADY THERE: nothing changed" and changes nothing).
+
+Tested on a made-up registry+teams fixture (never real data) through every path: found/
+not-found/two-matches for the OFF names; a team zoned on its own cell, a team resolving
+via its GMO's shared zone, a GMO split across zones so nothing resolves, and no Team Muleba
+row at all, for the PLACE names; idempotency confirmed by running each script a second time
+and comparing a whole-table checksum before and after; 35 behavioural assertions; 8
+deliberate breaks of the two scripts, every one caught at the final run (one was MISSED at
+first for exactly the Part 113 reason above: the ambiguity-guard break for the OFF script
+was invisible because my own verification query, matching the SQL under test only by exact
+spacing, could not see the deliberately-double-spaced duplicate row it was meant to check;
+fixed by normalising the verification query's own whitespace the same way the script
+itself does, never by weakening the break). Both final files pass `tools/paste-checks/
+lint.mjs` clean and the full Monaco-editor `typed-paste.mjs` proof, every typing mode,
+both as chat text and as a file.
+
+**The two ASK items are answered with no SQL at all, because neither is a database
+question.** The mover (Mbeya to "Lake zone") named a zone but no destination TEAM, and the
+registry files a role and a team, never a zone directly -- without a team, nothing can be
+filed or zoned, and a script that guessed one would be exactly the guess CLAUDE.md section
+2 forbids. The role correction named the wrong-showing role (Bike Recovery on Team Buzwagi
+B) but not what it should read instead. Both are put to the owner in plain words, with
+nothing written.
+
+**A real mistake, found and fixed before anything was committed (the `\uXXXX`-becomes-the-
+character pitfall, CLAUDE.md section 7, for at least the seventh time this project's
+history records): the first draft of `db/RUN-ME-113`'s own character-class regex had every
+`\uXXXX` escape silently converted to the raw Unicode character it names by the file-
+writing tool, destroying a RANGE (` - `, meaning every codepoint in that span)
+into three unrelated literal characters including a bare hyphen -- a correctness bug, not
+only a cosmetic one.** Found by running the lint tool and seeing "a character that is not
+plain ASCII" where the known-good `RUN-ME-108` reads clean; confirmed by a byte-level diff
+pinpointing the first differing byte. Fixed by extracting the exact known-good literal
+substrings out of `RUN-ME-108` by a Python regex capture -- never retyping a `\u` escape by
+hand again -- asserting pure-ASCII on them before use, and asserting the whole final buffer
+is pure ASCII before writing it with `encoding='ascii'`, a second, independent guard.
+
+**Not done, said plainly:** the eight 10-Dec-named staff, and the three for Team Muleba,
+cannot be filed by team-and-zone alone until RUN-ME-113's own answer is back -- the two
+scripts above are ready to run the moment the owner has it; "list me all staff you didn't
+add since 10th dec" is answered honestly from what `CHAT.md`'s own committed record can
+say without ever having stored a name (Part 224: 14 Dec, four people against TEAM BUNDA,
+TEAM TEMEKE, TEAM KIHONDA B and an unnamed fourth team, whose own diagnostic was handed
+over and, as far as the record shows, never run) together with today's own eight names,
+given directly by the owner in this message and so nowhere committed either; nothing was
+run on the live book from here, so every reading above is the code's own promise, not a
+measurement of what Teams & Staff holds today.
