@@ -526,7 +526,36 @@ VIEWS.reports = function(){
          orodha". */
       + fold_('lrsegs', 'Orodha / List — ripoti kwa kiongozi / by leader',
           money((d.segments||[]).length) + ' zinapatikana / available',
-          lrPicksHtml_(d) + '<div id="lrSegs">' + lrSegsHtml_(d) + '</div>');
+          lrPicksHtml_(d) + '<div id="lrSegs">' + lrSegsHtml_(d) + '</div>')
+      /* THE THIRD CONTENT TYPE (handbook Part 236): "it should be today, week and monthly"
+         (the owner, 15 Dec 2026), settled as the SAME comparison as the boards above --
+         the calendar month's own 1st deck against the latest current one within it, by role.
+         Behind its own chip, closed by default like the Orodha, so a page that already stacks
+         today's boards and the week's Orodha does not open three dense sections at once. */
+      + fold_('lrmonth', 'Mwezi / Monthly — ripoti kwa kiongozi / by leader',
+          (d.month ? d.month + ' · ' : '') + (d.monthIniDate||'?') + ' \u2192 ' + (d.monthCurDate||'?'),
+          (d.monthNote ? '<div class="note">'+esc(d.monthNote)+'</div>' : '')
+          + '<div class="kpis">'
+          + kpi('Teams', money((d.monthTotals||{}).teams))
+          + kpi('Initial arrears', money((d.monthTotals||{}).initArrears))
+          + kpi('Current arrears', money((d.monthTotals||{}).curArrears),
+              (woLeftNote_({ writtenOff: { arrears: (d.monthTotals||{}).writtenOff, customers: (d.monthTotals||{}).writtenOffN } }) || '').replace(/^ · /, '') || null, 'bad')
+          + kpi('Recovered', money((d.monthTotals||{}).recovered), null, 'good')
+          + '</div>'
+          + (d.monthSections||[]).map(function(sec){
+              return board('lrm_'+sec.role, 'Kwa ' + sec.label + ' / By ' + sec.label,
+                money(sec.rows.length) + ' named · ' + money(sec.totals.teams) + ' teams'
+                  + (sec.unstaffed ? ' · ' + money(sec.unstaffed) + ' with nobody named' : ''),
+                sec.rows,
+                [{key:'leader', label:sec.label, cls:function(r){ return r.leader==='(unassigned)'?'bad':''; }},
+                 col('teams','Teams','num'), col('teamList','Which teams'),
+                 col('initArrears','Initial','money'), col('curArrears','Current','money'),
+                 {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }},
+                 col('progress','Progress %','pct'), col('cleared','Cleared','num')],
+                {leader:'', teams:sec.totals.teams, teamList:'',
+                 initArrears:sec.totals.initArrears, curArrears:sec.totals.curArrears,
+                 recovered:sec.totals.recovered, progress:sec.totals.progress, cleared:sec.totals.cleared});
+            }).join(''));
     S.rows = d.rows;
     S.cols = [col('branch','Branch'), col('team','Team'), col('recovery','Recovery officer'), col('gmo','GMO'), col('manager','Manager'),
       col('initArrears','Initial','money'), col('curArrears','Current','money'), col('recovered','Recovered','money'),
