@@ -149,6 +149,31 @@ function liftColourRule() {
   return new Function(code)();
 }
 
+/* weeklyLeaderBoards(d), lifted with board() stubbed to CAPTURE its arguments rather than
+   render HTML -- the real col()/money()/pct() so the figures in a captured board are the
+   real ones, never a stand-in that happens to pass. */
+function liftWeeklyLeaderBoards() {
+  const src = appSrc();
+  const grab = re => {
+    const m = src.match(re);
+    assert.ok(m, 'app.html no longer contains ' + re + ' -- the extractor needs updating');
+    return m[0];
+  };
+  const code = [
+    'var BOARDS_CAPTURED = [];',
+    'function board(id, title, sub, rows, cols, totalRow){ BOARDS_CAPTURED.push({id:id, title:title, sub:sub, rows:rows, cols:cols, totalRow:totalRow}); return ""; }',
+    // One line, with a nested object literal of its own -- [^\n]*\}, greedy, backtracks to
+    // the LAST brace on the line (the function's true close), not the first one it meets.
+    grab(/function col\(key, label, kind\)\{[^\n]*\}/),
+    grab(/function money\(n\)\{[\s\S]*?\}/),
+    grab(/function pct\(v\)\{[\s\S]*?\n\}/),
+    grab(/var LEAD_LABELS = \{[\s\S]*?\};/),
+    grab(/function weeklyLeaderBoards\(d\)\{[\s\S]*?\n\}/),
+    'return { weeklyLeaderBoards: weeklyLeaderBoards, captured: function(){ return BOARDS_CAPTURED; } };',
+  ].join('\n');
+  return new Function(code)();
+}
+
 test('a count column goes red below the AVERAGE TEAM, never below the grand total', () => {
   const M = liftFromApp(['colourCtx_', 'cellCls_']);
   // 6, 3 and 0 applications: the average team brought in three.
@@ -1449,6 +1474,56 @@ test('Weekly Report: the Team name goes red beside its own board\'s red percenta
     '95% is well above every real target this app has, but Success % has none, so still no green');
   assert.equal(M.cellCls_({ team: 'Y', success: 50 }, successCols[1], successCtx), 'bad',
     'a genuinely low value still goes red against the floor, so the board is not silently colourless');
+});
+
+/* PMO COLLECTION OFFICERS JOIN THE SEVEN -- handbook Part 234, the "eight sub-reports" clause
+   of item 13: weeklyCompute_ now lands a plain `collection` string on each teamRow (resolved
+   the same way Teams & Staff resolves it, portfolioByTeam_), and the client needed no new case
+   for it -- it is read by weeklyLeaderBoards exactly as any other role column would be. */
+test('weeklyLeaderBoards: PMO collection officers get an eighth board, labelled plainly, and every board carries a mean-of-named-rows average', () => {
+  const core = appCore();
+  const fn = core.slice(core.indexOf('function weeklyLeaderBoards'), core.indexOf('/* =====', core.indexOf('function weeklyLeaderBoards') + 100));
+  // leadCols' OWN fallback default (used only if the server ever sends nothing) now lists all
+  // eight, so a caller with no d.leadCols still gets the new board, not seven of eight.
+  assert.ok(/var cols = d\.leadCols \|\| \[.*'collection'\]/.test(fn), 'the fallback default also names collection');
+
+  const d = {
+    teamRows: [
+      { team: 'KONGOWE', opm: 'AN OPM', collection: 'HAPPY PMO' },
+      { team: 'MBAGALA', opm: 'AN OPM', collection: 'OTHER COLLECTOR' },
+      { team: 'LUGUMI', opm: '', collection: '' },             // nobody named -- falls under (hakuna)
+    ],
+    teams: [
+      { team: 'KONGOWE', sales: 1000, expected: 10000, collected: 9000, uncollected: 1000, recovered: 400 },
+      { team: 'MBAGALA', sales: 2000, expected: 20000, collected: 10000, uncollected: 10000, recovered: 1000 },
+      { team: 'LUGUMI', sales: 0, expected: 5000, collected: 0, uncollected: 5000, recovered: 0 },
+    ],
+    leadCols: ['opm', 'collection'],
+  };
+  const M = liftWeeklyLeaderBoards();
+  M.weeklyLeaderBoards(d);
+  const byId = Object.fromEntries(M.captured().map(b => [b.id, b]));
+  assert.ok(byId.wl_collection, 'an eighth board is built for the new role');
+  assert.equal(byId.wl_collection.title, 'Kwa PMO COL / By PMO COL', 'labelled plainly, not the bare key "COLLECTION"');
+  assert.equal(byId.wl_collection.cols[0].label, 'PMO COL', 'the leader column itself carries the same label');
+  // The two named PMO officers: 90% and 50% collected-of-expected. Their mean is 70%, never the
+  // ratio-of-sums (9000+10000)/(10000+20000) = 63.3%, which the grand total row answers instead.
+  assert.ok(/avg of those named: Col 70%/.test(byId.wl_collection.sub),
+    'the subtitle states the MEAN of the two named officers\' own percentages, not a company ratio');
+  // The grand total row sums ALL THREE teams (LUGUMI's included, under its own "(hakuna)" row)
+  // -- 19000 collected of 35000 expected -- untouched by this change, still a ratio of sums.
+  assert.equal(byId.wl_collection.totalRow.collPct, Math.round(1000 * 19000 / 35000) / 10);
+  // Three rows, not two: LUGUMI names no PMO collection officer, which buckets it under
+  // "(hakuna / nobody named)" -- the existing, unchanged rule for any blank role column, not
+  // a team silently dropped from the board.
+  assert.equal(byId.wl_collection.rows.length, 3);
+  assert.ok(byId.wl_collection.rows.some(r => r.leader === '(hakuna / nobody named)' && r.teamList === 'LUGUMI'),
+    'an un-PMO\'d team is named under the prompt-to-fill-it-in bucket, never quietly missing');
+
+  // The other, pre-existing role (opm) is UNCHANGED in shape -- same label rule as before
+  // (bare uppercase, no override), and it now carries the identical average clause too.
+  assert.equal(byId.wl_opm.title, 'Kwa OPM / By OPM', 'an ordinary role keeps its plain bare-key header');
+  assert.ok(/avg of those named: Col/.test(byId.wl_opm.sub), 'every board gets the same average clause, not only the new one');
 });
 
 /* "allow the pre-fillable info of loan recommendation at assessment plan and saving only -

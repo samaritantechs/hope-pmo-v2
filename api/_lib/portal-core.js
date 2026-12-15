@@ -5768,7 +5768,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
      Recovery and Ongezeko la deni (debt movement). The day strip above answers "how did the
      week go"; these answer "which team". Ongezeko compares Monday's initial deck against the
      week-end current one, so a positive change means debt FELL. */
-  const [teamRows, monIni, endCur] = await Promise.all([
+  const [teamRows, monIni, endCur, codeRows, pmoCfg] = await Promise.all([
     readTeamsAll(db),
     /* THE ONE PART OF THIS REPORT THAT IS NOT A SUM. "Ongezeko la deni" and Count 1-6 compare
        each CUSTOMER's Monday arrears against their arrears at the end of the week, so these two
@@ -5777,7 +5777,16 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
        columns that are actually read instead of select('*'). */
     latestSnapshot(db, 'defaulter_snapshots', { snapshot_type: 'initial', weekday: 'MON' }, { onDate: mon, columns: WEEK_CREDIT_COLS }),
     latestSnapshot(db, 'defaulter_snapshots', { snapshot_type: 'current' }, { notAfter: addDaysKey(mon, 6), columns: 'ref, team, arrears' }),
+    /* PMO COLLECTION OFFICERS -- the one leader role missing from TEAM_ROLE_COLS, because it
+       lives on the access code, not on the team's own row (the same reason `teams()`'s own
+       withPortfolio_ fills it in). `portfolioByTeam_` is the ONE existing definition of "who
+       holds this team" by code (teams() already answers Teams & Staff's own Collection column
+       from it), reused rather than re-derived -- both memoised, so this is free once warm. */
+    readCodesAll(db),
+    settingsMany(db, [PMO_ROLE_KEY]),
   ]);
+  const pmoRoleName = pmoCfg.get(PMO_ROLE_KEY, PMO_ROLE_DEFAULT);
+  const collByTeam = portfolioByTeam_(codeRows, r => isPmoRole(r, pmoRoleName));
   /* The day strip moves with the team table, for the reason spelled out in adjReceived_. */
   if (adj) {
     for (const d of days) {
@@ -5920,8 +5929,9 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
        them. */
     teamRows: teamRows
       .filter(t => teamAllowed(user, t.team))
-      .map(({ team_code, ...rest }) => rest),
-    leadCols: TEAM_ROLE_COLS.slice(),
+      .map(({ team_code, ...rest }) => ({ ...rest,
+        collection: (collByTeam.get(K(rest.team)) || {}).name || '' })),
+    leadCols: TEAM_ROLE_COLS.concat(['collection']),
     hasMonday: myMonIni.length > 0, hasWeekEnd: myEndCur.length > 0, weekEndDate: endCur.date,
     totals: {
       expected: days.reduce((s, d) => s + d.expected, 0),

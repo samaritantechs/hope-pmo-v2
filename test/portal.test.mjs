@@ -1136,6 +1136,32 @@ test('the weekly report never ships another team\'s leaders, and never ships a s
   assert.ok(all.teamRows.some(r => r.gmo || r.manager || r.bike), 'leader names still present');
 });
 
+/* PMO COLLECTION OFFICERS ON THE WEEKLY REPORT (item 13 of the 12 Dec tasking, handbook
+   Part 234): the one leader role missing from TEAM_ROLE_COLS because it lives on the access
+   code, not a column of the team's own row -- resolved the SAME way teams() resolves it for
+   Teams & Staff (portfolioByTeam_), so the two screens can never name a different PMO
+   collection officer for one team. */
+test('weekly names the PMO collection officer per team, from the access code, the same way Teams & Staff does', async () => {
+  const t = tables();
+  t.access_codes.push(
+    { code: 'P1', name: 'HAPPY PMO', role: 'PMO COLLECTION', teams: ['KONGOWE'], tabs: [] },
+    // A role that merely contains the word still counts -- hasCollectionWord, the fallback
+    // isPmoRole already offers for a differently-worded code.
+    { code: 'P2', name: 'OTHER COLLECTOR', role: 'ZONE COLLECTION OFFICER', teams: ['MBAGALA'], tabs: [] },
+  );
+  const d = await portalApi(fakeDb(t), ADMIN, 'weekly', {}, NOW);
+  assert.ok(d.leadCols.includes('collection'), 'the eighth role rides beside the other seven');
+  const kongowe = d.teamRows.find(r => r.team === 'KONGOWE');
+  const mbagala = d.teamRows.find(r => r.team === 'MBAGALA');
+  assert.equal(kongowe.collection, 'HAPPY PMO');
+  assert.equal(mbagala.collection, 'OTHER COLLECTOR', 'a role that only contains the word still resolves');
+  // A code with no role matching the PMO word, or no team at all, names nobody -- never a guess.
+  const t2 = tables();
+  t2.access_codes.push({ code: 'P3', name: 'WRONG ROLE', role: 'LEGAL', teams: ['KONGOWE'], tabs: [] });
+  const d2 = await portalApi(fakeDb(t2), ADMIN, 'weekly', {}, NOW);
+  assert.equal(d2.teamRows.find(r => r.team === 'KONGOWE').collection, '', 'an unrelated role never fills it in');
+});
+
 test('weekly lays out Mon-Fri with the week totals', async () => {
   const d = await run('weekly', {});
   assert.equal(d.weekOf, MON);
