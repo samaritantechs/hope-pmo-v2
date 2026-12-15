@@ -15837,14 +15837,38 @@ comment, written before the `dashboardFull` revert, still named the dropped `myS
 field after the revert -- found on a second read of the diff and fixed to name `myPhoneRole`
 instead, before anything was committed.
 
-**Not done, said plainly:** `db/RUN-ME-114` is not run (pasted to the owner, as every such
-file is, never committed); nothing seen on the live book or a live phone -- the first real
-link is the test; a leader whose code is re-spelt or re-made by `leadersSync` carries no
-staff-ID link of its own to lose, since the link lives on the code row itself, not on the
-team sheet; two people signing in on the same code within the same instant could both try
-to write a link (read-then-write, not a single atomic statement) -- the same shape every
-other single-row "correct my own record" write in this file already has, and no worse; and
-the HR-gap-filling form the owner separately asked about the same day (`missingStaffFields`,
-Part 224/225, PR #921) was checked against the real code and found to already fire on
-every app open with no change needed -- the Friday forced re-registration (Part 211) was
+**Part 238, addendum -- `db/RUN-ME-114`'s own comments, fixed before the owner ever saw
+them (PR #941).** The header comments quoted the owner's words with double quotes and
+parenthetical asides, the same style most of this project's earlier migration files use;
+the real-editor proof (`CHROME=/opt/pw-browsers/chromium node tools/paste-checks/
+typed-paste.mjs`) caught exactly what Part 215's own rule exists for -- typed line by line
+or by character, the editor's own auto-closing left one extra `)` on the file's last line,
+in both the "as chat text" and "as a file" forms. `tools/paste-checks/lint.mjs` passed the
+file clean regardless: it refuses a quote or a paren inside a STATEMENT, never inside a
+COMMENT, so a file can satisfy it and still fail the real editor. Fixed by rewriting every
+comment with neither quote marks nor parentheses at all -- the owner's words paraphrased,
+not quoted verbatim, "and" written out in place of a parenthetical aside -- matching the
+style `db/RUN-ME-112`'s own comments already use. Checked: both tools re-run clean on the
+fixed file; `npm test` unchanged at 3618 pass; no code changed, no `BUILD`/`CALL_BUILD`
+bump. **A gap in `lint.mjs` itself, named and not closed this round: it should refuse a
+quote or a paren inside a comment the same way it refuses one inside a statement, and does
+not** -- closing it would touch every `db/RUN-ME-*.sql` file already in the repository, and
+none of them was asked to be re-checked, so it is left as a known gap rather than a change
+nobody asked for.
+
+**`db/RUN-ME-114` RAN the same day it was pasted, with no words beyond the pasted answer:
+`staff_id_column_exists | true`.** The column is live on the book; a leader's first real
+link, and what it does to the name shown at their next sign-in, is the next thing to
+look at, and is not seen from here.
+
+**Not done, said plainly:** nothing seen on the live book or a live phone beyond that one
+confirmation -- the first real link is the test; a leader whose code is re-spelt or re-made
+by `leadersSync` carries no staff-ID link of its own to lose, since the link lives on the
+code row itself, not on the team sheet; two people signing in on the same code within the
+same instant could both try to write a link (read-then-write, not a single atomic
+statement) -- the same shape every other single-row "correct my own record" write in this
+file already has, and no worse; and the HR-gap-filling form the owner separately asked
+about the same day (`missingStaffFields`, Part 224/225, PR #921) was checked against the
+real code and found to already fire on every app open with no change needed -- the Friday
+forced re-registration (Part 211) was
 expected to surface it to more officers this week by itself, not a new build.
