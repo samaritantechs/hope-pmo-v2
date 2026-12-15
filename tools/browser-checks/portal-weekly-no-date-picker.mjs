@@ -3,7 +3,9 @@
    current/previous/next on their own. It also covers red cells below average (Part 233): that
    the REAL board() + tableSimple() wiring, not an isolated copy of the colour functions, really
    paints a Team name's own <td> red alongside its board's percentage, and really leaves Branch
-   and a team above the line uncoloured.
+   and a team above the line uncoloured. And PMO collection officers joining the leader boards
+   (Part 234): that the real weeklyLeaderBoards(d), fed server-shaped data, really renders an
+   eighth board on screen, titled plainly rather than by its bare key.
 
      "switchable week (current/previous/next, Mon-Sun, no date picker)" -- item 13 of the 12 Dec 2026
      standing order (handbook Part 232).
@@ -54,10 +56,21 @@ function weeklyFor(weekOf) {
                   collPct: 80, recovered: 150000, recToday: 50000, recPct: 75, mondayDebt: 300000, curDebt: 250000,
                   debtDelta: -50000, writtenOff: 0, writtenOffN: 0 },
     teams: [
-      { branch: 'B1', team: 'STRONG TEAM', sales: 700000, salesPct: 90, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50 },
-      { branch: 'B2', team: 'WEAK TEAM', sales: 300000, salesPct: 30, c16: 1, cleared: 0, reduced: 0, bad: 1, stat: 0, success: 50 },
+      { branch: 'B1', team: 'STRONG TEAM', sales: 700000, salesPct: 90, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50,
+        expected: 500000, collected: 450000, uncollected: 50000, recovered: 40000 },
+      { branch: 'B2', team: 'WEAK TEAM', sales: 300000, salesPct: 30, c16: 1, cleared: 0, reduced: 0, bad: 1, stat: 0, success: 50,
+        expected: 500000, collected: 350000, uncollected: 150000, recovered: 110000 },
     ],
-    days: [], leadCols: [], teamRows: [], segments: null, segMetrics: [], segRoles: [],
+    days: [],
+    // PMO COLLECTION OFFICERS (handbook Part 234, item 13's "eight sub-reports"): the one leader
+    // role that lives on the access code rather than a sheet column, now resolved server-side
+    // and landed here as a plain string, exactly like the other seven leadCols could be.
+    leadCols: ['collection'],
+    teamRows: [
+      { team: 'STRONG TEAM', collection: 'HAPPY PMO' },
+      { team: 'WEAK TEAM', collection: 'HAPPY PMO' },
+    ],
+    segments: null, segMetrics: [], segRoles: [],
   };
 }
 
@@ -156,6 +169,19 @@ const legendText = await page.evaluate(() => (document.querySelector('#view') ||
 check('the new legend explains the rule, in Swahili', legendText.includes('jina la Timu linakuwa nyekundu pamoja na asilimia'));
 check('and in English', legendText.includes('The Team name turns red along with that board’s own percentage'));
 check('and says plainly it is scoped to the viewer\'s own teams, never the whole company', legendText.includes('not the whole company'));
+
+// --- 5. PMO COLLECTION OFFICERS (Part 234): the eighth leader board, real-rendered, not a
+// stand-in -- both teams here share one PMO code's own name, so this is one grouped row.
+const pmoBoard = await page.$('#wl_collection');
+check('an eighth board renders for the PMO collection role', pmoBoard !== null);
+if (pmoBoard) {
+  const pmoText = await pmoBoard.evaluate(el => el.textContent || '');
+  check('titled plainly, not the bare key', pmoText.includes('Kwa PMO COL / By PMO COL'), pmoText.slice(0, 200));
+  check('the one named officer holds both teams, grouped under one row', pmoText.includes('HAPPY PMO'), pmoText.slice(0, 400));
+  // STRONG 450000/500000=90%, WEAK 350000/500000=70% individually, but grouped under one
+  // name this is ONE row -- combined 800000/1000000 = 80% -- so the mean of one row is 80%.
+  check('the subtitle states the mean figure, worded as an average of those named', /avg of those named: Col 80%/.test(pmoText), pmoText.slice(0, 400));
+}
 await page.close();
 
 check('no script error anywhere', errs.length === 0, errs.join(' | '));

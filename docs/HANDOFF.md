@@ -15267,3 +15267,86 @@ board on Weekly Report with no existing pattern to reuse, or the GM's own per-te
 `trendCols_`, re-keyed to analysts instead of teams, on or beside Month Report, which already has
 the matching week-by-week-column shape). Each of these is put to the owner plainly, in the chat
 that follows this one, rather than guessed at here.
+
+**The owner's own answer, the same session: "Always choose yourself ... Start with the subreports
+for now."** The eight sub-reports are read against the real code one at a time, each decision
+made and said rather than asked, exactly as told.
+
+## Part 234 -- PMO collection officers join the leader boards, and every one of the eight carries
+a mean-of-those-named average, worded so it is never mistaken for the grand total's ratio of sums
+
+**Read first, nothing guessed:** `leaderSegments_` (Leader Reports' own Orodha) already resolves
+"who is the PMO collection officer of this team" from the access code, through a small inline
+`colByTeam` built from `readCodesAll` + `isPmoRole`, crediting a team to EVERY code that holds it
+(so two overlapping codes could double a team). A SECOND, separate definition of the same
+question, `portfolioByTeam_` (`portal-core.js:9252`), already backs `teams()` -- the function that
+answers Teams & Staff's own Collection column -- and picks exactly ONE winner per team, first
+code found. Rather than write a THIRD definition for Weekly Report, or copy whichever of the two
+disagreed, `portfolioByTeam_` is the one reused here: it is the "official" picture, the one Teams &
+Staff itself shows, so a leader reading Weekly Report's new PMO-collection board now sees the same
+team-to-officer mapping Teams & Staff already shows them, never a disagreeing shadow copy built
+only for this screen.
+
+**Built, server side (`weeklyCompute_`):** `readCodesAll(db)` and `settingsMany(db, [PMO_ROLE_KEY])`
+join the existing `Promise.all` that already fetches `teamRows`/`monIni`/`endCur` -- both reads are
+memoised per request (the same cache `teams()` and `leaderSegments_` already warm), so this is
+free whenever another call on the same request has already asked, and at most one more small,
+single-table round trip each when it is the first to ask. `collByTeam =
+portfolioByTeam_(codeRows, r => isPmoRole(r, pmoRoleName))` is folded onto each `teamRows` entry
+sent to the client as a plain string, `collection`, exactly the same shape every other leader
+column (`opm`, `gmo`, `manager`, ...) already has -- so the CLIENT needed no new case to read it:
+`weeklyLeaderBoards` groups a team by `tr.collection` precisely as it groups one by `tr.gmo`, with
+zero change to its own grouping, sorting or subtotal logic. `leadCols` becomes
+`TEAM_ROLE_COLS.concat(['collection'])`.
+
+**Built, client side (`weeklyLeaderBoards`):** a small label map, `LEAD_LABELS = { collection:
+'PMO COL' }`, so the new board reads "Kwa PMO COL / By PMO COL" rather than the bare,
+easily-confused-with-the-Collection-board "Kwa COLLECTION / By COLLECTION" -- the other seven keep
+their plain bare-uppercase header exactly as before, unaffected. **The PMO-average subtitle**
+(item 13's own words, which matched nothing in the running code before this): every one of the
+eight boards' subtitles now ends with `· wastani wa waliotajwa / avg of those named: Col N% · Rec
+M%` -- the MEAN of each named leader's own `collPct`/`recPct` across the rows actually shown on
+THAT board, excluding the "(hakuna / nobody named)" bucket (it is not a real person). **Read as the
+mean of rows, never a second ratio of sums:** the grand total row directly below it is already the
+ratio-of-sums reading (collected over expected, added across every team on the board first), so a
+second figure with the same arithmetic would say nothing new; this one answers "how is the typical
+NAMED person on this board doing", which a leader holding one large team and one holding four
+small ones pull on equally -- worded in the subtitle itself so neither figure is ever mistaken for
+the other. Costs nothing new to compute: every row already carries `collPct`/`recPct`.
+
+**Cost (CLAUDE.md section 1):** at most two more small, memoised, single-table reads on Weekly
+Report's own request (`access_codes`, `settings`), often free when warm; no read on `/api/upload`
+or `/api/call`; the subtitle average is arithmetic over rows already fetched, nothing new read for
+it. `BUILD 2026-12-15-d`; one server file, `api/_lib/portal-core.js`.
+
+**Checked:** a new server test in `test/portal.test.mjs`, through the real `portalApi` dispatch,
+confirms `collection` resolves per team from an access code whose role is the exact default
+(`'PMO COLLECTION'`) AND from one that merely CONTAINS the word (`hasCollectionWord`'s own
+fallback, `isPmoRole`'s second half) -- not only the happy path -- and that a code with an
+unrelated role, or no code at all, never fills it in on a guess; two deliberate breaks (dropping
+`collection` from `leadCols`; emptying `collByTeam` outright) each caught, each restored, `git diff
+--stat` checked clean. A new client test in `test/pages.test.mjs` lifts the real
+`weeklyLeaderBoards` (with `board()` stubbed to CAPTURE its arguments rather than render HTML, so
+the real `col()`/`money()`/`pct()` still produce the real figures) and confirms the eighth board's
+title, its label on the leader column itself, the mean-of-two-named-officers average (70%, never
+the ratio-of-sums 63.3% the grand total answers instead), that a team naming nobody still lands
+under "(hakuna / nobody named)" rather than silently vanishing, and that an EXISTING role (`opm`)
+keeps its own plain bare-key header while gaining the identical average clause; three deliberate
+breaks (dropping the label override; dropping the average clause; leaving the fallback default
+list at the old seven) each caught, each restored clean. A real-browser check
+(`tools/browser-checks/portal-weekly-no-date-picker.mjs`, extended with a fifth section) drives the
+REAL rendered `#wl_collection` board against server-shaped fixture data -- **run and confirmed RED
+on the merged, pre-this-change code first** (2 of 22 points failing: the bare "Kwa COLLECTION / By
+COLLECTION" title and the missing average clause; the board rendering AT ALL, and the two teams
+correctly grouping under their shared officer's name, already passed even before this change,
+confirming that no change to the grouping logic itself was ever needed -- only the server's own
+resolve-and-supply, which the real browser cannot see without the server test alongside it), then
+green (22 of 22) after. Whole suite: 3,588 tests, all pass.
+
+**Not done, said plainly:** nothing seen on the live book -- the first real PMO-collection access
+code is the test; the averaging reading (mean of named rows) is mine, not the owner's exact words,
+stated clearly in both languages so it can be corrected with one line if another reading was
+meant; "by team" (the five main boards already existing) and the by-role-columns question are
+still open, carried forward unchanged from Part 233; not read by a second reader. **The credit
+analyst's own monthly progress table is the next piece, built without a pause in the same session
+per the owner's own "always choose yourself."**

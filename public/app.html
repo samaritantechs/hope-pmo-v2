@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-15-c';
+var BUILD = '2026-12-15-d';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -6203,8 +6203,13 @@ VIEWS.weekly = function(){
    already carries. No extra request, no second definition of what a week is -- these are the
    same numbers the boards above print, added up a different way, so the two can never
    disagree. */
+/* 'collection' (PMO Col officer) joins the six here by its own access code, not a sheet
+   column -- weeklyCompute_ already resolves it the one way teams() does (portfolioByTeam_)
+   and lands it on teamRows as a plain string, so this loop needs no second case for it: a
+   PMO collection officer's row looks exactly like a GMO's or a manager's to this function. */
+var LEAD_LABELS = { collection: 'PMO COL' };
 function weeklyLeaderBoards(d){
-  var cols = d.leadCols || ['opm','recovery','gmo','manager','credit','expected','bike'];
+  var cols = d.leadCols || ['opm','recovery','gmo','manager','credit','expected','bike','collection'];
   var byTeam = {};
   (d.teams||[]).forEach(function(t){ byTeam[String(t.team||'').trim().toUpperCase()] = t; });
   var any = false;
@@ -6235,11 +6240,24 @@ function weeklyLeaderBoards(d){
     any = true;
     var sum = function(f){ return rows.reduce(function(s,r){ return s + (Number(r[f])||0); }, 0); };
     var tExp = sum('expected'), tCol = sum('collected'), tUnc = sum('uncollected'), tRec = sum('recovered');
-    var named = rows.filter(function(r){ return r.leader.charAt(0) !== '('; }).length;
-    return board('wl_' + colKey, 'Kwa ' + colKey.toUpperCase() + ' / By ' + colKey.toUpperCase(),
-      money(named) + ' named · ' + money(sum('teams')) + ' teams · wiki nzima / the whole week',
+    var named = rows.filter(function(r){ return r.leader.charAt(0) !== '('; });
+    /* THE AVERAGE IS OF THE NAMED ROWS SHOWN HERE, NEVER A RATIO OF SUMS -- the grand total
+       row below is already that (collected/expected over every team put together); a second
+       figure with the same arithmetic would say nothing new. This one means "how is the
+       typical named person on THIS board doing" -- the mean of each one's own percentage,
+       which a big team and a small team pull on equally. Said that way in the subtitle so
+       neither figure is mistaken for the other. */
+    var meanPct_ = function(key){
+      var vs = named.map(function(r){ return r[key]; }).filter(function(v){ return v != null; });
+      return vs.length ? Math.round(10*vs.reduce(function(s,v){ return s+v; },0)/vs.length)/10 : null;
+    };
+    var label = LEAD_LABELS[colKey] || colKey.toUpperCase();
+    return board('wl_' + colKey, 'Kwa ' + label + ' / By ' + label,
+      money(named.length) + ' named · ' + money(sum('teams')) + ' teams · wiki nzima / the whole week'
+        + ' · wastani wa waliotajwa / avg of those named: Col ' + pct(meanPct_('collPct'))
+        + ' · Rec ' + pct(meanPct_('recPct')),
       rows,
-      [{key:'leader', label:colKey.toUpperCase(),
+      [{key:'leader', label:label,
         cls:function(r){ return r.leader.charAt(0)==='(' ? 'bad' : ''; }},
        col('teams','Teams','num'), col('teamList','Which teams'),
        col('sales','Sales','money'),
