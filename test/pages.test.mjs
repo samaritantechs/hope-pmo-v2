@@ -1280,6 +1280,34 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   assert.ok(/function isMgmtTab_\(t\)\{ return !isLoanTab_\(t\) && \(isMgmtId_\(t\) \|\| t === 'advfinal'\); \}/.test(page('admin')), 'Roles & access reads the same flag (advfinal, a permission with no nav, sits with the advance ticks)');
 });
 
+/* "Leader Reports folds into this tab (as leader reports are the same thing as weekly then
+   just combine)" (12 Dec 2026) ... "The new leader reports should have two content types in
+   it. Today's performance and weekly." (15 Dec 2026) -- the owner (handbook Part 231).
+   Leader Reports is unchanged (it already had both: `sections`, today's performance by role,
+   and the Orodha, the week by leader) -- folding it in means it is reached FROM Weekly Report
+   instead of from its own sidebar tile, the same mechanism teamtrend's dot already uses. */
+test('Leader Reports has no sidebar tile of its own; Weekly Report reaches it and it reaches back', async () => {
+  const vm = await import('node:vm');
+  const core = appCore();
+  const navSrc = core.match(/var NAV = \[[\s\S]*?\n\];/)[0];
+  const ctx = {}; vm.createContext(ctx);
+  vm.runInContext(navSrc, ctx);
+  const nav = JSON.parse(JSON.stringify(ctx.NAV));
+  const reports = nav.find(n => n.id === 'reports');
+  assert.ok(reports && reports.hidden === true, 'reports is hidden: no sidebar tile of its own');
+  assert.equal(reports.label, 'Leader Reports', 'go() and the title bar still know it when it is open');
+  assert.equal(reports.div, undefined, 'still HOPE PMO, not moved into HOPE Management by this');
+
+  const weekly = core.slice(core.indexOf('VIEWS.weekly = function'), core.indexOf('VIEWS.complaints = function'));
+  assert.ok(/data-go="reports" data-carry="weekOf"/.test(weekly),
+    "Weekly Report has a button to today's performance, carrying the chosen week across");
+
+  const rep = page('reports');
+  const view = rep.slice(rep.indexOf('VIEWS.reports = function'), rep.indexOf('VIEWS.commission = function'));
+  assert.ok(/data-go="weekly" data-carry="weekOf"/.test(view),
+    'Leader Reports has a button back to the weekly report, carrying the chosen week across');
+});
+
 /* "allow the pre-fillable info of loan recommendation at assessment plan and saving only -
    submitting will only happen at recommendation ... if assigned no = assessment plan number,
    merge both for the single customer into recommendation" -- the ONE recommendation form

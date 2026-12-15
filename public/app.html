@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-14-g';
+var BUILD = '2026-12-15-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1301,7 +1301,15 @@ var NAV = [
      Analysts tab rather than asking for a permission of its own -- see allowed(). */
   { id:'creditinfo',  label:'Credit Info · takwimu', tab:'credit',
     ic:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 12h8M8 16h5M8 8h8"/>' },
-  { id:'reports',     label:'Leader Reports', ic:'<path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>' },
+  /* FOLDED INTO WEEKLY (handbook Part 231, item 13 of the 12 Dec 2026 standing order):
+       "Leader Reports folds into this tab (as leader reports are the same thing as weekly
+        then just combine)" ... "The new leader reports should have two content types in it.
+        Today's performance and weekly." -- the owner, 12 and 15 Dec 2026.
+     `hidden` keeps it out of the drawn nav -- go() and the title lookup still know it, and
+     Weekly Report's own button reaches it, carrying weekOf, exactly the way teamtrend's dot
+     reaches the good-and-bad-teams board. The screen itself (sections = today's performance,
+     by role; the Orodha below it = the week, by leader) is untouched. */
+  { id:'reports',     label:'Leader Reports', hidden: true, ic:'<path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/>' },
   { id:'weekly',      label:'Weekly Report', ic:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/>' },
   { id:'par',         label:'Portfolio at Risk', ic:'<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/>' },
   /* THE AUDIT REPORT PANEL -- the internal audit questionnaire answered for a chosen month,
@@ -6047,6 +6055,10 @@ VIEWS.weekly = function(){
          month; unlabelled, like the other two, because the directors asked for the monthly
          boards to stay off the face of the screens. */
       + weekBar(d, '<button class="syncdot" data-go="teamtrend" data-carry="weekOf" title=""></button>'
+        /* THE WAY TO TODAY'S PERFORMANCE (handbook Part 231) -- Leader Reports, folded in:
+           "The new leader reports should have two content types in it. Today's performance
+            and weekly." Carries weekOf across, same as the dot beside it. */
+        + '<button class="btn sm ghost" data-go="reports" data-carry="weekOf" style="margin-left:8px">Leo / Today\u2019s performance \u25b8</button>'
         + '<button class="btn sm" id="wkStamp" style="margin-left:8px">\u2b07 Stamp report / Hifadhi wiki hii</button>'
         + '<span class="sub" id="wkStampOut" style="margin-left:8px;color:var(--mut);font-size:12px"></span>')
       + ((!d.hasMonday || !d.hasWeekEnd)
