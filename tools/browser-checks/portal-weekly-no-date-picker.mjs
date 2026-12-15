@@ -1,16 +1,25 @@
 /* Weekly Report's week bar, in the REAL public/app.html, in a real browser, against a stub /api/portal: the
    native date field is gone, and the step arrows, the chip and "back to this week" still carry
-   current/previous/next on their own.
+   current/previous/next on their own. It also covers red cells below average (Part 233): that
+   the REAL board() + tableSimple() wiring, not an isolated copy of the colour functions, really
+   paints a Team name's own <td> red alongside its board's percentage, and really leaves Branch
+   and a team above the line uncoloured.
 
      "switchable week (current/previous/next, Mon-Sun, no date picker)" -- item 13 of the 12 Dec 2026
      standing order (handbook Part 232).
+     "team names column or officers names column below gen average should be on red" -- the same
+     order's earlier words, quoted again at app.html:2494 -- the rule behind red cells below
+     average (handbook Part 233).
 
    What a source-only test (test/pages.test.mjs) cannot say: that the REAL page, asked to draw Weekly
    Report, really omits <input type="date"> from the rendered DOM rather than merely from the regex's
-   idea of the source; and that the arrows still WORK (a click still moves the week, with no input to
-   lean on). That the shared weekBar() keeps its native date field on every OTHER screen is proved
-   there instead, exhaustively, by counting every call site across the whole app rather than by
-   spot-checking one more of them here -- pages.test.mjs's own job, not this one's.
+   idea of the source; that the arrows still WORK (a click still moves the week, with no input to
+   lean on); and that board()'s own plumbing -- not a hand-built cols/rows array run against the
+   colour functions in isolation, which is all pages.test.mjs's unit test can do -- really applies
+   avgKey's verdict to the right <td> on the real, rendered table. That the shared weekBar() keeps
+   its native date field on every OTHER screen is proved there instead, exhaustively, by counting
+   every call site across the whole app rather than by spot-checking one more of them here --
+   pages.test.mjs's own job, not this one's.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -35,14 +44,19 @@ function weeklyFor(weekOf) {
     ok: true, recoveryNote: '',
     weekOf: shown, weekRequested: shown, weekEnd: shown, weekEndDate: shown,
     pastWeek: shown < TODAY_MONDAY, weekFuture: shown > TODAY_MONDAY, asOfDate: TODAY_MONDAY,
-    hasMonday: true, hasWeekEnd: true, teamCount: 1,
+    hasMonday: true, hasWeekEnd: true, teamCount: 2,
     totals: { expected: 1000000, collected: 800000, uncollected: 200000, recovered: 150000, recoveredToday: 50000,
               received: 900000, salesAmount: 500000, salesCount: 3, isCurrentWeek: shown === TODAY_MONDAY },
-    teamTotals: { companyTarget: 2000000, sales: 500000, salesPct: 25, c16: 2, cleared: 1, reduced: 1, bad: 0,
+    // The JUMLA floor for salesPct is 50 -- below sales' own 100% target either way, so
+    // neither team can go green, but ABOVE it is still "not red" and BELOW it is.
+    teamTotals: { companyTarget: 2000000, sales: 500000, salesPct: 50, c16: 2, cleared: 1, reduced: 1, bad: 0,
                   stat: 0, success: 50, expected: 1000000, collected: 800000, adjusted: 0, uncollected: 200000,
                   collPct: 80, recovered: 150000, recToday: 50000, recPct: 75, mondayDebt: 300000, curDebt: 250000,
                   debtDelta: -50000, writtenOff: 0, writtenOffN: 0 },
-    teams: [{ branch: 'B1', team: 'TEAM A', sales: 500000, salesPct: 25, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50 }],
+    teams: [
+      { branch: 'B1', team: 'STRONG TEAM', sales: 700000, salesPct: 90, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50 },
+      { branch: 'B2', team: 'WEAK TEAM', sales: 300000, salesPct: 30, c16: 1, cleared: 0, reduced: 0, bad: 1, stat: 0, success: 50 },
+    ],
     days: [], leadCols: [], teamRows: [], segments: null, segMetrics: [], segRoles: [],
   };
 }
@@ -118,6 +132,30 @@ await page.click('#view [data-week-set=""]');
 await page.waitForTimeout(500);
 afterStep = await barText(page);
 check('"back to this week" returns to the admin\'s own Monday', /2026-12-14/.test(afterStep) && !/2026-12-07/.test(afterStep), afterStep.slice(0, 160));
+
+// --- 4. RED CELLS BELOW AVERAGE (Part 233): the real board()/tableSimple wiring, on the real
+// rendered #wSales table -- not an isolated copy of the colour functions run on hand-built data.
+const salesRows = () => page.$$eval('#wSales table tbody tr', trs => trs
+  .filter(tr => !tr.classList.contains('totrow'))
+  .map(tr => {
+    const tds = [...tr.querySelectorAll('td')];
+    return { branchCls: tds[1] && tds[1].className, teamCls: tds[2] && tds[2].className,
+             salesPctCls: tds[4] && tds[4].className, text: tr.textContent };
+  }));
+const rows4 = await salesRows();
+const strong = rows4.find(r => /STRONG TEAM/.test(r.text));
+const weak = rows4.find(r => /WEAK TEAM/.test(r.text));
+check('the weaker team\'s own percentage cell is red (90% real cells found)', rows4.length === 2, JSON.stringify(rows4));
+check('STRONG TEAM (90%, above the 50% JUMLA floor) is NOT painted red on its percentage', strong && !/bad/.test(strong.salesPctCls || ''), JSON.stringify(strong));
+check('STRONG TEAM\'s own name is not painted either -- only WHO is below the line is marked', strong && !/bad/.test(strong.teamCls || ''), JSON.stringify(strong));
+check('WEAK TEAM (30%, below the 50% JUMLA floor) IS painted red on its own percentage', weak && /bad/.test(weak.salesPctCls || ''), JSON.stringify(weak));
+check('and WEAK TEAM\'s own name turns red WITH it -- avgKey, wired through the real board() call', weak && /bad/.test(weak.teamCls || ''), JSON.stringify(weak));
+check('Branch stays uncoloured on both rows, whatever the percentage does', [strong, weak].every(r => r && !/bad/.test(r.branchCls || '') && !/good/.test(r.branchCls || '')), JSON.stringify([strong, weak]));
+
+const legendText = await page.evaluate(() => (document.querySelector('#view') || {}).textContent || '');
+check('the new legend explains the rule, in Swahili', legendText.includes('jina la Timu linakuwa nyekundu pamoja na asilimia'));
+check('and in English', legendText.includes('The Team name turns red along with that board’s own percentage'));
+check('and says plainly it is scoped to the viewer\'s own teams, never the whole company', legendText.includes('not the whole company'));
 await page.close();
 
 check('no script error anywhere', errs.length === 0, errs.join(' | '));

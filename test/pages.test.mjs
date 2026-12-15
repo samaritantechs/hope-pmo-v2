@@ -125,6 +125,30 @@ function liftFromApp(names) {
   return new Function(code)();
 }
 
+/* The REAL colour rule, with the REAL NAME_KEYS/AVG_KEYS/targetOf_ -- liftFromApp() above
+   stubs all three out (NAME_KEYS = {}, targetOf_ => null) to isolate colourCtx_/cellCls_ from
+   the rest of the page, which is wrong for proving that a NAME column actually reddens: that
+   depends on NAME_KEYS really holding the key, and on targetOf_ really resolving a target. */
+function liftColourRule() {
+  const src = appSrc();
+  const grab = re => {
+    const m = src.match(re);
+    assert.ok(m, 'app.html no longer contains ' + re + ' -- the extractor needs updating');
+    return m[0];
+  };
+  const code = [
+    'var S = { targets: { col: 90, rec: 120, ecol: 95 } };',
+    grab(/var NAME_KEYS = \{[\s\S]*?\};/),
+    grab(/var AVG_KEYS = \[[\s\S]*?\];/),
+    grab(/function targetOf_\(c\)\{[\s\S]*?\n\}/),
+    grab(/function colourCtx_\(cols, tot, rows\)\{[\s\S]*?\n\}/),
+    grab(/function pctClass_\(r, c, ctx\)\{[\s\S]*?\n\}/),
+    grab(/function cellCls_\(r, c, ctx\)\{[\s\S]*?\n\}/),
+    'return { colourCtx_: colourCtx_, pctClass_: pctClass_, cellCls_: cellCls_, targetOf_: targetOf_, NAME_KEYS: NAME_KEYS };',
+  ].join('\n');
+  return new Function(code)();
+}
+
 test('a count column goes red below the AVERAGE TEAM, never below the grand total', () => {
   const M = liftFromApp(['colourCtx_', 'cellCls_']);
   // 6, 3 and 0 applications: the average team brought in three.
@@ -1348,6 +1372,83 @@ test('Weekly Report\'s week bar drops the date picker; every other screen\'s kee
   assert.equal((presentJs.match(/noDatePicker/g) || []).length, 0, 'the Presentation never asks for it');
   assert.equal((reportsJs.match(/noDatePicker/g) || []).length, 0, 'neither Commission nor Leader Reports (both in reports.js) ask for it');
   assert.equal((core.match(/weekBar\(/g) || []).length, 4, 'the shared function has exactly these callers in app.html: the def itself, Dashboard, the Expected tab, Weekly Report');
+});
+
+/* "red cells below average" -- item 13 of the 12 Dec 2026 standing order (handbook Part 233).
+   RESEARCHED FIRST, not guessed: the generic colour rule (colourCtx_/pctClass_/cellCls_,
+   quoted at app.html:2494-2520 in the owner's own earlier words -- "those below average are
+   red ... team names column or officers names column below gen average should be on red ...
+   current settings to apply everywhere") was ALREADY wired into every board() table, Weekly
+   Report's percentage columns among them, the moment a kind:'pct' column and a total row
+   exist. It was never missing a RULE here -- it was missing the one thing that makes a NAME
+   go red alongside its own figure (avgKey, the same mechanism the dashboard's Orodha already
+   uses), and a sentence on screen saying so. Both are added; nothing new is computed.
+
+   SCOPED ON PURPOSE, and said on screen: the floor is d.teamTotals, the teams THIS viewer can
+   see, never the whole company's -- the costlier, company-wide reading Orodha was built for
+   on a LATER, separate order would need its own cached, unrestricted re-run, and nobody has
+   asked for that on Weekly Report. */
+test('Weekly Report: the Team name goes red beside its own board\'s red percentage, and says so', () => {
+  const core = appCore();
+  const weekly = core.slice(core.indexOf('VIEWS.weekly = function'), core.indexOf('VIEWS.complaints = function'));
+
+  // SOURCE PINS: one wrapper, applied to exactly the four target-based boards, each answering
+  // to its OWN percentage; Branch and wDebt (its own fell/rose rule) are deliberately untouched.
+  assert.ok(/var byAvg_ = function\(key\)\{ return function\(c\)\{ c\.avgKey = key; return c; \}; \};/.test(weekly),
+    'one small wrapper, defined once, the same shape as the dashboard\'s own byMonth helper');
+  assert.ok(/\[col\('branch','Branch'\), byAvg_\('salesPct'\)\(col\('team','Team'\)\)/.test(weekly), 'wSales: Team answers to salesPct');
+  assert.ok(/\[col\('branch','Branch'\), byAvg_\('success'\)\(col\('team','Team'\)\)/.test(weekly), 'wC16: Team answers to Success %');
+  assert.ok(/\[col\('branch','Branch'\), byAvg_\('collPct'\)\(col\('team','Team'\)\)/.test(weekly), 'wColl: Team answers to Collection %');
+  assert.ok(/\[col\('branch','Branch'\), byAvg_\('recPct'\)\(col\('team','Team'\)\)/.test(weekly), 'wRec: Team answers to Recovery %');
+  const wDebt = weekly.slice(weekly.indexOf("board('wDebt'"));
+  assert.ok(/\[col\('branch','Branch'\), col\('team','Team'\), col\('mondayDebt'/.test(wDebt),
+    'wDebt keeps its own fell/rose rule, untouched -- no avgKey, on purpose');
+  assert.equal((weekly.match(/byAvg_\(/g) || []).length, 4, 'exactly the four target-based boards opt in, none twice');
+
+  // THE LEGEND: what red/green/black mean is said on screen now, in both languages, and says
+  // plainly that the line is this viewer's own teams -- never the whole company's.
+  assert.ok(/Rangi \/ Colours: jina la Timu linakuwa nyekundu pamoja na asilimia ya bodi hiyo/.test(weekly));
+  assert.ok(weekly.includes('The Team name turns red along with that board’s own percentage'));
+  assert.ok(/not the whole company/.test(weekly), 'and says it is scoped, never the costlier company-wide reading');
+  // The Swahili sentence runs across two adjacent string literals in the source (joined by +
+  // at the JS level, so the two glue into one sentence only once the page actually runs) --
+  // matched here as the two fragments the source really holds, not as one continuous run.
+  assert.ok(weekly.includes('Success % (Count 1–6)\''), 'the Swahili sentence names Count 1–6\'s own percentage');
+  assert.ok(weekly.includes('haina lengo lililowekwa Settings, kwa hiyo haiwezi kuwa kijani'),
+    'and says it can only stay black or go red, in Swahili');
+  assert.ok(weekly.includes('Success % (Count 1–6) has no target set'),
+    'and names the one board whose percentage can only ever be black or red, never green, in English (one contiguous string literal)');
+
+  // RUN the real rule end to end (NAME_KEYS and targetOf_ for real, not stubbed) on a
+  // wSales-shaped table -- the floor is this one answer's own total row.
+  const M = liftColourRule();
+  assert.equal(M.NAME_KEYS.team, 1, '\'team\' is in the shared list the rule may redden');
+  assert.equal(M.NAME_KEYS.branch, undefined,
+    '\'branch\' is deliberately not -- widening that shared, global list for a reddening nobody asked to extend company-wide is a bigger change than this one');
+  const cols = [{ key: 'branch', label: 'Branch' }, { key: 'team', label: 'Team', avgKey: 'salesPct' },
+    { key: 'sales', label: 'Sales', kind: 'money' }, { key: 'salesPct', label: '% of target', kind: 'pct' }];
+  const rows = [{ branch: 'A', team: 'STRONG', sales: 20000000, salesPct: 133 },
+    { branch: 'B', team: 'WEAK', sales: 3000000, salesPct: 20 }];
+  const tot = { team: '', sales: 23000000, salesPct: 100 };   // the JUMLA: this week's own ratio-of-sums, nothing company-wide
+  const ctx = M.colourCtx_(cols, tot, rows);
+  assert.equal(ctx.floors.salesPct, 100, 'the floor is this one answer\'s own total row, never a separate company read');
+  assert.equal(M.cellCls_(rows[0], cols[3], ctx), 'good', 'at or over the 100% sales target: green');
+  assert.equal(M.cellCls_(rows[0], cols[1], ctx), '', 'a name is never painted green for being above the line -- only WHO is below it is marked');
+  assert.equal(M.cellCls_(rows[1], cols[3], ctx), 'bad', 'below the JUMLA of these two teams: red');
+  assert.equal(M.cellCls_(rows[1], cols[1], ctx), 'bad',
+    'and the Team name goes red WITH it -- the owner\'s own words ("team names column ... should be on red"), run rather than taken on faith');
+  assert.equal(M.cellCls_(rows[1], cols[0], ctx), '', 'Branch stays uncoloured either way, matching NAME_KEYS');
+
+  // Success % (Count 1-6): no target matches it (targetOf_ only recognises sales/ecol/col/rec
+  // in a key), so it can only ever be black or red, never green -- exactly what the legend
+  // above says, proved here rather than asserted on faith.
+  assert.equal(M.targetOf_({ key: 'success' }), null, 'Count 1-6\'s own percentage column has no target');
+  const successCols = [{ key: 'team', label: 'Team', avgKey: 'success' }, { key: 'success', label: 'Success %', kind: 'pct' }];
+  const successCtx = M.colourCtx_(successCols, { team: '', success: 80 }, [{ team: 'X', success: 95 }]);
+  assert.equal(M.cellCls_({ team: 'X', success: 95 }, successCols[1], successCtx), '',
+    '95% is well above every real target this app has, but Success % has none, so still no green');
+  assert.equal(M.cellCls_({ team: 'Y', success: 50 }, successCols[1], successCtx), 'bad',
+    'a genuinely low value still goes red against the floor, so the board is not silently colourless');
 });
 
 /* "allow the pre-fillable info of loan recommendation at assessment plan and saving only -

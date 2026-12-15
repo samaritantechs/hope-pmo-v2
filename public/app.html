@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-15-b';
+var BUILD = '2026-12-15-c';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -6014,6 +6014,18 @@ VIEWS.weekly = function(){
   var weekOf = S.args.weekOf || '';
   return srv('weekly', {weekOf:weekOf}).then(function(d){
     var t=d.totals;
+    /* RED NAMES BESIDE RED FIGURES (handbook Part 233) -- "team names column or officers
+       names column below gen average should be on red": the generic colour rule
+       (colourCtx_/pctClass_, already wired into every board() table) already paints a
+       percentage cell red the moment it is below that board's own total row -- it just never
+       made the Team name go red WITH it, because the Team column never carried the avgKey
+       that tells the rule which percentage a name answers to. avgKey is the exact mechanism
+       the dashboard's Orodha already uses (its own byMonth helper) to redden OPM/Team beside
+       M.Avg; nothing new is computed here, a name is just told which of this board's own
+       figures it stands for. Branch is left alone -- NAME_KEYS (the global list of columns
+       the rule may redden) names `team`, never `branch`, and widening that shared constant
+       for a reddening nobody asked to extend company-wide is a bigger change than this one. */
+    var byAvg_ = function(key){ return function(c){ c.avgKey = key; return c; }; };
     HEAD = (d.recoveryNote ? '<div class="note">' + esc(d.recoveryNote) + '</div>' : '')
       + '<div class="kpis">'
       + kpi('Expected', money(t.expected), d.weekOf+' → '+d.weekEnd)
@@ -6080,13 +6092,28 @@ VIEWS.weekly = function(){
           : '<div class="note">Msingi / baseline: <b>Monday initial</b> · mwisho wa wiki / week-end: <b>'
             + esc(d.weekEndDate) + '</b> · lengo la kampuni / company target TZS '
             + money(d.teamTotals.companyTarget) + ' (' + d.teamCount + ' teams).</div>')
+      /* SCOPED, not company-wide, and said so: the floor below is this week's own total row
+         for the teams THIS viewer can see (d.teamTotals) -- never the whole company's. The
+         costlier, company-wide reading (Orodha's own, built on a LATER, separate order --
+         "the red conditional format from the whole company is what they see ... not their
+         own pivot") would need its own cached, unrestricted re-run of this same week; nobody
+         has asked for that here, so it is not built. */
+      + '<div class="note">Rangi / Colours: jina la Timu linakuwa nyekundu pamoja na asilimia ya bodi hiyo'
+        + ' inapokuwa chini ya JUMLA ya timu zako wiki hii (si kampuni nzima) — kijani ni kufikia au kuzidi'
+        + ' lengo (Mauzo 100%, Col/Rec kama ilivyowekwa Settings); nyeusi ni katikati. Success % (Count 1–6)'
+        + ' haina lengo lililowekwa Settings, kwa hiyo haiwezi kuwa kijani, inabaki nyeusi au nyekundu tu.'
+        + ' / The Team name turns red along with that board’s own percentage when it is below the JUMLA of'
+        + ' your own teams this week — not the whole company; green means at or over target (Sales 100%,'
+        + ' Col/Rec as set in Settings); black is in between. Success % (Count 1–6) has no target set in'
+        + ' Settings, so it can never go green — only stay black or go red.</div>'
       /* The five sections the weekly meeting walks, per team, in this order. */
       + board('wSales','Mauzo / Sales','approved principal vs per-team target', d.teams,
-          [col('branch','Branch'), col('team','Team'), col('sales','Sales','money'), col('salesPct','% of target','pct')],
+          [col('branch','Branch'), byAvg_('salesPct')(col('team','Team')),
+           col('sales','Sales','money'), col('salesPct','% of target','pct')],
           {team:'', sales:d.teamTotals.sales, salesPct:d.teamTotals.salesPct})
       + board('wC16','Count 1–6 progress','defaulters paid ≤ 6 of 12 · cleared & reduced are the wins',
           d.teams.filter(function(r){ return r.c16>0; }),
-          [col('branch','Branch'), col('team','Team'), col('c16','Count 1–6','num'),
+          [col('branch','Branch'), byAvg_('success')(col('team','Team')), col('c16','Count 1–6','num'),
            {key:'cleared', label:'Cleared', kind:'num', cls:function(){ return 'good'; }},
            {key:'reduced', label:'Reduced', kind:'num', cls:function(){ return 'good'; }},
            {key:'bad', label:'Bad', kind:'num', cls:function(){ return 'bad'; }},
@@ -6104,7 +6131,8 @@ VIEWS.weekly = function(){
       + board('wColl','Makusanyo / Collection (Mon–Fri expected)',
           d.teamTotals.adjusted ? 'collected vs expected · Collected includes Iliyonasia'
                                 : 'collected vs expected', d.teams,
-          [col('branch','Branch'), col('team','Team'), col('expected','Expected','money'), col('collected','Collected','money')]
+          [col('branch','Branch'), byAvg_('collPct')(col('team','Team')),
+           col('expected','Expected','money'), col('collected','Collected','money')]
           .concat(d.teamTotals.adjusted
             ? [{key:'adjusted', label:'Iliyonasia', kind:'money',
                 cls:function(r){ return r.adjusted ? 'good' : ''; }}]
@@ -6116,7 +6144,7 @@ VIEWS.weekly = function(){
            adjusted:d.teamTotals.adjusted,
            uncollected:d.teamTotals.uncollected, collPct:d.teamTotals.collPct})
       + board('wRec','Urejeshaji / Recovery','recovered ÷ the week’s uncollected', d.teams,
-          [col('branch','Branch'), col('team','Team'),
+          [col('branch','Branch'), byAvg_('recPct')(col('team','Team')),
            {key:'uncollected', label:'Uncollected', kind:'money', cls:function(){ return 'bad'; }},
            {key:'recovered', label:'Recovered (week)', kind:'money', cls:function(r){ return r.recovered>0?'good':(r.recovered<0?'bad':''); }},
            // Leo, per team, beside the week -- which team moved TODAY is the question a
