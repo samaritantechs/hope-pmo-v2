@@ -633,6 +633,33 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     const home = team || (leaderTeams && leaderTeams[0]) || '';
     team = teams.find(t => K(t) === K(home)) || null;
     name = u.name || name;
+    /* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the
+       owner's own next-in-order report, 15 Dec 2026, read against the 13 Dec standing order
+       (ledger A087): "the match between a code and an HR record is never guessed ... leaders
+       sign in by staff ID later, once the field officers' sign-ins are confirmed." A bulk,
+       fuzzy match of every access code's name against staff_registry is exactly the guess that
+       order rules out; what it does not rule out -- and what the officer branch below already
+       trusts for a field officer -- is a SIGNED-IN person typing their OWN staff ID. That act
+       is self-asserting, never a guess across the whole registry, and db/RUN-ME-114 is the
+       column it lands on (access_codes.staff_id). Optional and never blocks a sign-in: a
+       blank, unknown or Inactive id simply leaves this code exactly as before, and a stored
+       link from an earlier sign-in goes on winning even when nothing fresh is typed this time
+       -- "their names taken from HR" is kept true on every sign-in, not only the first. */
+    const typedStaffIdKey = K(staffId).replace(/\s+/g, '');
+    const effectiveStaffId = typedStaffIdKey || u.staff_id || null;
+    if (effectiveStaffId) {
+      const { data: leaderStaffRow } = await db.from('staff_registry').select('id, name, status').eq('id', effectiveStaffId).maybeSingle();
+      if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
+        name = leaderStaffRow.name;
+        staffIdResolved = leaderStaffRow.id;
+        if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id) {
+          // The write is allowed to fail in total silence: a database that has not yet run
+          // RUN-ME-114 has no such column, and that must never slow or block this sign-in --
+          // the link is pure enrichment, same spirit as upsertSheddingCol_ above.
+          await db.from('access_codes').update({ staff_id: leaderStaffRow.id }).eq('code', code);
+        }
+      }
+    }
     // A switched-off account must not be able to walk back in through the leader door. This
     // check existed only on the officer path, so a disabled handset re-registered happily and
     // then boot refused it -- which reached the user as "Registration did not complete. Try

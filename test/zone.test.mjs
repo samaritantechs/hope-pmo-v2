@@ -376,14 +376,33 @@ test('/api/me reads the zone only when the sign-in asks, and beside its other re
   assert.ok(me.indexOf('await zoneAsked') > me.indexOf('await isSystemOpen(supabase)'), 'and collected after them');
 });
 
+// "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" (15 Dec 2026):
+// linkedStaffName (auth.js) rides the SAME ?zone=1 gate as zoneAsked and starsAsked above --
+// the real sign-in moment, never the page's frequent version poll -- mirroring that test exactly.
+test('/api/me reads the HR-linked staff name only when the sign-in asks, beside the zone and the stars', () => {
+  const me = read('api/me.js');
+  const decl = "const staffNameAsked = String(req.query.zone || '') === '1' ? linkedStaffName(user.code, supabase) : null;";
+  assert.ok(me.includes(decl), 'started only behind ?zone=1, same as zoneAsked and starsAsked');
+  assert.ok(me.includes('import { authCodeResolvedPortal, linkedStaffName, withApi } from \'./_lib/auth.js\';'), 'imported from auth.js, not a second definition');
+  assert.ok(/const linkedName = staffNameAsked \? await staffNameAsked : null;/.test(me), 'collected once, not re-awaited twice');
+  assert.ok(/name: linkedName \|\| user\.name,/.test(me), 'the linked name wins, but the access code\'s own name is the fallback, never blank');
+  const at = me.indexOf(decl), firstOther = me.indexOf('withoutIdleApprovalTab(supabase, user, user.tabs)');
+  assert.ok(at >= 0 && firstOther >= 0 && at < firstOther, 'started after the other reads, beside the zone and the stars');
+});
+
 test('the page asks for the zone at sign-in only, and writes it beside the name as text', () => {
   const app = read('public/app.html');
   const asks = app.match(/fetch\('\/api\/me\?code='[^)]*\)[^)]*\)/g) || [];
-  const withZone = asks.filter(a => a.includes("'&zone=1&via='"));           // the two sign-ins also say where the page runs (handbook Part 182)
-  assert.equal(withZone.length, 2, 'the typed sign-in and the stored-code sign-in ask for the zone: ' + JSON.stringify(asks));
-  assert.ok(withZone.some(a => a.includes('encodeURIComponent(code)')) && withZone.some(a => a.includes('encodeURIComponent(saved)')));
+  const withZone = asks.filter(a => a.includes("'&zone=1&via='") || a.includes(" '&zone=1&via=' "));   // the sign-ins also say where the page runs (handbook Part 182)
+  // Three, not two, since leaderStaffIdSet's own Save (15 Dec 2026): the typed sign-in, the
+  // stored-code sign-in, and a leader's own link-then-refresh -- the SAME real identity moment
+  // as the other two (it asks for the zone so a changed name never drops the zone already shown
+  // beside it), never the frequent, zone-less version checks `plain` below counts.
+  assert.equal(withZone.length, 3, 'the typed sign-in, the stored-code sign-in and the staff-ID link refresh ask for the zone: ' + JSON.stringify(asks));
+  assert.ok(withZone.some(a => a.includes('encodeURIComponent(code)')) && withZone.some(a => a.includes('encodeURIComponent(saved)'))
+    && withZone.some(a => a.includes('encodeURIComponent(S.code)')));
   // the version checks (every fifteen minutes; every deck refetch) and the HOPE LOAN switch ask for the build alone
-  const plain = asks.filter(a => a.includes('encodeURIComponent(S.code)'));
+  const plain = asks.filter(a => a.includes('encodeURIComponent(S.code)') && !a.includes('zone=1'));
   assert.ok(plain.length >= 3 && plain.every(a => !a.includes('zone')), 'a version check now pays for the zone read: ' + JSON.stringify(plain));
   assert.ok(app.includes(`var zoneText = me.zone || (me.zoneAll ? 'ALL ZONES' : (me.zoneUnset ? 'NO ZONE SET' : ''));`),
     'no zone is no longer said: a name with nothing beside it cannot be told from a fault');

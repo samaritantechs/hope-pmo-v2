@@ -628,9 +628,11 @@ test('THE TWO PAGES DRAW THE NOTE, as text, and nothing else of theirs changed s
   assert.ok(!/staff_registry/.test(call), 'the phone page knows nothing of the registry');
   // nothing of this on the upload, and the call door's hot paths (a list, the sync, the bell) do not read the registry: only the report and the
   // sign-in name the table, and since handbook Part 224 one more, boot's own HR-data-completion read -- gated to an ordinary officer's own boot
-  // alone (staffRowAsked in call-core.js: never a leader, never lost, never a list/sync/bell), the same cadence as the permissions prompt beside it
+  // alone (staffRowAsked in call-core.js: never a leader, never lost, never a list/sync/bell), the same cadence as the permissions prompt beside it.
+  // And since 15 Dec 2026 (GM report, ledger A087) a fifth, the leader's own self-asserted Staff-ID link, the same act register()'s officer
+  // branch already trusts, never more than one read a sign-in (reused as both the look-up AND the resolved name: no second round trip for it).
   const core = fs.readFileSync(path.join(ROOT, 'api/_lib/call-core.js'), 'utf8');
-  assert.equal((core.match(/from\('staff_registry'\)/g) || []).length, 4, 'the sign-in (a read and the team correction), the report, and boot\'s own HR-completion read: four places, no more');
+  assert.equal((core.match(/from\('staff_registry'\)/g) || []).length, 5, 'the sign-in (a read and the team correction), the report, boot\'s own HR-completion read, and a leader\'s own staff-ID link: five places, no more');
   assert.match(core, /db\.from\('staff_registry'\)\.select\('id, name, status'\)/, 'and the report reads three columns of it: no number, no account, nothing of a person but their name');
   assert.ok(!/staffNamesAsk|staffOfRow|OLD_REG_LABEL/.test(fs.readFileSync(path.join(ROOT, 'api/upload.js'), 'utf8')));
 });

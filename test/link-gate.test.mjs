@@ -874,8 +874,11 @@ test('EVERY PAGE SAYS WHERE IT RUNS BY THE SAME ONE TEST (the app\'s bridge in t
   assert.ok((await pub('mod/claudian.js')).includes("via: " + VIA_EXPR), 'the helper says it by the same test');
   const app = strip(await pub('app.html'));
   assert.match(app, /body: JSON\.stringify\(\{ code:S\.code, fn:fn, args:args\|\|\{\}, workspace:S\.workspace, via:hopeVia_\(\) \}\)/, 'every portal request');
-  assert.equal((app.match(/\/api\/me\?code=/g) || []).length, 5, 'the portal page asks who it is in five places');
-  assert.equal((app.match(/\/api\/me\?code='\s*\+\s*encodeURIComponent\((?:code|saved|S\.code)\)\s*\+\s*'(?:&zone=1)?&via='\s*\+\s*hopeVia_\(\)/g) || []).length, 5, 'and each says where it runs');
+  // Six, not five, since leaderStaffIdSet's own Save (15 Dec 2026): the typed sign-in, the
+  // stored-code sign-in, the HOPE LOAN switch refetch, the version poll, the deck refetch, and
+  // now a leader's own link-then-refresh -- a real identity moment, so it says where it runs too.
+  assert.equal((app.match(/\/api\/me\?code=/g) || []).length, 6, 'the portal page asks who it is in six places');
+  assert.equal((app.match(/\/api\/me\?code='\s*\+\s*encodeURIComponent\((?:code|saved|S\.code)\)\s*\+\s*'(?:&zone=1)?&via='\s*\+\s*hopeVia_\(\)/g) || []).length, 6, 'and each says where it runs');
   const call = strip(await pub('call.html'));
   assert.match(call, /body: JSON\.stringify\(\{ fn: fn, args: args, workspace: S\.workspace, code: S\.wsCode, via: hopeVia_\(\) \}\)/, 'every call request says it (the installed app is never asked anything more)');
   const home = strip(await pub('home.html'));

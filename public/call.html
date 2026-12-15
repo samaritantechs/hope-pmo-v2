@@ -416,7 +416,7 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
     <div class="fld hide" id="regNameWrap"><label>Jina lako / Your name</label><input id="regName" placeholder="e.g. Juma Issa"></div>
     <div class="fld" id="regStaffIdWrap"><label>Namba ya utambulisho / Staff ID</label>
       <input id="regStaffId" placeholder="e.g. JJO/511/2026" autocomplete="off" data-upper>
-      <div class="note">Imetolewa na HR &#x2014; jina lako litajaa lenyewe. / Given by HR; your name fills in by itself.</div>
+      <div class="note" id="regStaffIdNote">Imetolewa na HR &#x2014; jina lako litajaa lenyewe. / Given by HR; your name fills in by itself.</div>
     </div>
     <div class="fld" id="regPassWrap"><label>Msimbo wa timu / Team code</label>
       <input id="regPass" placeholder="XXXXXX" autocomplete="off" data-secret data-upper>
@@ -1217,7 +1217,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-14-c';
+var CALL_BUILD = '2026-12-15-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1444,6 +1444,7 @@ function doLogout(){
   $all('.regToggleBtn').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-role')==='officer'); });
   $('#regNameWrap').classList.add('hide');
   $('#regStaffIdWrap').classList.remove('hide');
+  $('#regStaffIdNote').innerHTML = 'Imetolewa na HR &#x2014; jina lako litajaa lenyewe. / Given by HR; your name fills in by itself.';
   $('#regPassWrap').classList.remove('hide');
   $('#regCodeWrap').classList.add('hide');
   $('#regErr').innerHTML = '';
@@ -1477,7 +1478,15 @@ $all('.regToggleBtn').forEach(function(b){
     // Officers no longer type a name either -- it is read off HR's staff registry, resolved
     // from the staff ID below, the same way a leader's name is read off their access code.
     $('#regNameWrap').classList.add('hide');
-    $('#regStaffIdWrap').classList.toggle('hide', regRole==='leader');
+    /* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the
+       owner, 15 Dec 2026. The Staff ID field now stays open for a leader too -- never required
+       (regBtn's own check below is unchanged, officer only), and never hidden: typing one here
+       links the SAME way an officer's does (register()'s leader branch), so a leader's name is
+       taken from HR here too, not only on the portal's own Dashboard card. */
+    $('#regStaffIdWrap').classList.remove('hide');
+    $('#regStaffIdNote').innerHTML = regRole === 'leader'
+      ? 'Hiari &#x2014; ukijaza, jina lako litajaa kutoka HR. / Optional &#x2014; if filled, your name is taken from HR.'
+      : 'Imetolewa na HR &#x2014; jina lako litajaa lenyewe. / Given by HR; your name fills in by itself.';
     $('#regPassWrap').classList.toggle('hide', regRole==='leader');
     $('#regCodeWrap').classList.toggle('hide', regRole==='officer');
   };
@@ -1487,7 +1496,10 @@ $('#regBtn').onclick = function(){
   // (resolved from the staff ID + phone below), team from the code. Typing either was how
   // anyone with the APK gave themselves a team's whole portfolio.
   var phone = $('#regPhone').value.trim();
-  var staffId = regRole === 'officer' ? $('#regStaffId').value.trim() : '';
+  // Read regardless of role now: an officer's is still required below, a leader's is optional
+  // and, left blank, changes nothing (register()'s leader branch) -- "Leaders signing in by
+  // Staff ID, their names taken from HR".
+  var staffId = $('#regStaffId').value.trim();
   var pass = regRole === 'officer' ? $('#regPass').value.trim() : '';
   var code = regRole === 'leader' ? $('#regCode').value.trim() : '';
   if (!phone){ $('#regErr').innerHTML = '<div class="err">Andika namba yako ya simu.</div>'; return; }

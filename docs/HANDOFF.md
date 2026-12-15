@@ -15727,3 +15727,124 @@ over and, as far as the record shows, never run) together with today's own eight
 given directly by the owner in this message and so nowhere committed either; nothing was
 run on the live book from here, so every reading above is the code's own promise, not a
 measurement of what Teams & Staff holds today.
+
+## Part 238 -- "Leaders (GMOs and managers) signing in by Staff ID, their names taken from
+HR" -- the GM report of 15 Dec 2026, read against the 13 Dec standing order (ledger A087)
+
+The GM report's own next-in-order line, read beside the 13 Dec standing order it answers:
+"we'll shift login mode to use ID after We confirm all staff ones are the ones used at
+login codes ... But the right names are from hr staff data." A field officer has signed in
+by staff ID since Part 214; a leader has only ever signed in by access code, `name`/`role`/
+`teams`/`tabs` read verbatim off that one row, with nothing connecting it to `staff_registry`
+at all.
+
+**Read first, against the real code, not assumed.** `access_codes` and `staff_registry`
+share no column, no foreign key, not even a naming convention: `leadersSync` (Part 121)
+connects `access_codes` to the *team's own leader-name cells*, never to `staff_registry`.
+The 13 Dec order's own words rule out the obvious shortcut: "the match between a code and
+an HR record is never guessed" -- a bulk, fuzzy match of every code's name against the
+whole registry is exactly that guess. What the order does NOT rule out, because the
+officer branch of `register()` already does it, is a SIGNED-IN person typing their OWN
+staff ID -- self-asserting, never a guess across the registry.
+
+**What it is.** One new, nullable column, `access_codes.staff_id` (`db/RUN-ME-114`, no
+foreign key, the same shape as `call_users.staff_id` of `db/RUN-ME-2026-12-12-call-users-
+staff-id.sql`): a leader keeps signing in by code alone, exactly as before, with zero risk,
+unless they ALSO type their own staff ID -- at which point the link is made, ongoing (not a
+one-time override: a stored link goes on winning on every later sign-in even when nothing
+is typed again), and the NAME shown is read fresh from `staff_registry` from then on. Two
+places to type it, both optional and never blocking: (1) HOPE Calls' own leader sign-in
+(`register()`'s leader branch, `api/_lib/call-core.js`), reusing the 7th positional
+`staffId` argument the wire protocol already carried for officers -- a blank, unknown or
+Inactive id simply leaves the code's own name standing, exactly as before, and a fresh,
+different id re-links to the new one; (2) a new Dashboard card, "Staff ID yangu / My Staff
+ID" (`myStaffIdCard_`, `public/app.html`), the write-only twin of the existing `myPhoneCard_`
+/ `leaderPhoneSet` card right beside it, writing through a new function `leaderStaffIdSet`
+(`api/_lib/portal-core.js`). Unlike `leaderPhoneSet`, which needs `leaderColumnOf_`'s
+role-to-team-column map to know which cell to write, `leaderStaffIdSet` touches only the
+caller's OWN `access_codes` row by their own code, so it needs no such map and is open to
+ANY signed-in code, not narrowed to the seven `TEAM_ROLE_COLS` roles.
+
+**The one read of it, `linkedStaffName` (`api/_lib/auth.js`), is deliberately kept TOTALLY
+ISOLATED from `authCode()`'s own identity select.** A first draft started by adding
+`staff_id` to `authCode()`'s and `caseInsensitiveCode()`'s explicit column lists --
+caught and reverted before any test ran: PostgREST throws a hard error on an explicit
+`select()` naming a column that does not exist, and `authCode()` is the one function every
+single portal sign-in calls; doing this would have broken every sign-in on any database
+that has not yet run `db/RUN-ME-114`. `linkedStaffName` is its own small function instead,
+with its own two small reads, wrapped in a `try/catch` that fails soft to `null` on
+ANYTHING -- the column missing, the table missing, no link set, the linked record gone or
+Inactive -- so `authCode()` itself is untouched, byte for byte. It is called only from
+`api/me.js`, behind the SAME `?zone=1` flag the dashboard's own zone and stars reads
+already ride (the real sign-in moment, never the page's frequent version poll), and its
+resolved name overrides `user.name` only when it resolves to something, the access code's
+own name standing as the fallback otherwise.
+
+A second near-miss, caught while building the Dashboard card: a first draft added a
+`myStaffId` field to `dashboardFull`'s return, passing through `user.staff_id` so the card
+could show a "currently linked" readback. `user.staff_id` is always `undefined` there too,
+for the exact same reason `authCode()` was left untouched -- the field would have been
+dead on arrival. Dropped; the card is write-only, the same shape as `myPhoneCard_` beside
+it, for the same reason (`portal-core.js`'s own comment beside `myPhoneRole` says why
+there is no cheap value to show), and it reuses `myPhoneRole` as its gate rather than a
+field of its own.
+
+**Cost (CLAUDE.md section 1):** nothing on `/api/upload`. On `/api/call`, the new read sits
+inside `register()`'s LEADER branch only -- never on the officer branch, never on a list, a
+sync or the bell -- and even there it costs nothing for a leader who has never typed a
+staff ID and has none linked (`effectiveStaffId` is falsy, so nothing is read); for one who
+has, it is one small read by primary key, plus one more write only when the typed value is
+new. On the portal, `api/me.js` pays one more small read (`access_codes.staff_id` by code)
+on every sign-in, a second only when a link is found, both inside the sign-in's existing
+`?zone=1` wave, never on the page's periodic version poll.
+
+**Checked:** eleven new tests across `test/call.test.mjs` (five: a fresh typed id is
+verified, overrides the name and links both `access_codes.staff_id` and `call_users.
+staff_id`; a prior link keeps winning when nothing fresh is typed; blank, unknown and
+Inactive never block the sign-in and write nothing; typing a different id re-links to the
+fresh one; a database without `db/RUN-ME-114` still signs the leader in, with no link
+written) and `test/portal.test.mjs` (six: `leaderStaffIdSet` links and resolves the name;
+open to any signed-in code, not only the seven leader-mapped roles `leaderPhoneSet` needs;
+blank/unknown/Inactive all refused in words with nothing written; a view-only code refused
+403 at the one door; a missing column names the file rather than a bare 500;
+`linkedStaffName`'s own fail-soft behaviour across five states), plus a new pin in `test/
+zone.test.mjs` mirroring its own `zoneAsked`/`starsAsked` pin for `staffNameAsked`. Three
+older tests had to be brought up to the new fact rather than loosened: `test/zone.test.mjs`'s
+own count of the portal page's `&zone=1`-carrying sign-ins (2 to 3, the Dashboard card's own
+link-then-refresh being a real identity moment, not the frequent version poll); `test/link-
+gate.test.mjs`'s matching count (5 to 6); and `test/ripoti-names.test.mjs`'s pin on the
+number of `staff_registry` read sites in `call-core.js` (4 to 5). `db/schema.sql` gained the
+new column (the static reference `test/schema.test.mjs` checks every server-side `.select()`
+against) in the same commit. **Thirteen deliberate breaks on the final files, each turning
+a test red by itself, every restore confirmed byte-identical against a saved copy** (never
+`git checkout`, since nothing here was committed yet): the Inactive guard in both
+`linkedStaffName` and `leaderStaffIdSet`; the happy-path lookup key in `linkedStaffName`;
+the ongoing-link fallback and the `call_users.staff_id` write in `register()`'s leader
+branch; the missing-column error translation and the `FN` export entry for
+`leaderStaffIdSet`; its `AUDITED` membership (caught by two independent tests -- `test/
+portal.test.mjs`'s own and the generic `test/view-only-wall.test.mjs` sweep); the `?zone=1`
+gate and the name-override line in `api/me.js`; the Dashboard card's own `&zone=1` refetch;
+and the whole new `register()` block removed outright (catching four of the five new
+`call.test.mjs` tests and the `ripoti-names` count pin together -- the fifth passed
+trivially, since a blank/bad id with the whole feature gone still never blocks a sign-in
+or writes anything, exactly what it asserts).
+
+**Mistakes of mine, both caught before anything shipped (Part 238):** the `authCode()`
+select-list near-miss, above -- the single most safety-critical function in the system,
+nearly broken for want of reading PostgREST's own behaviour first; and the `dashboardFull`
+`myStaffId` dead field, caught the same way. A smaller one: `leaderStaffIdSet`'s own doc
+comment, written before the `dashboardFull` revert, still named the dropped `myStaffId`
+field after the revert -- found on a second read of the diff and fixed to name `myPhoneRole`
+instead, before anything was committed.
+
+**Not done, said plainly:** `db/RUN-ME-114` is not run (pasted to the owner, as every such
+file is, never committed); nothing seen on the live book or a live phone -- the first real
+link is the test; a leader whose code is re-spelt or re-made by `leadersSync` carries no
+staff-ID link of its own to lose, since the link lives on the code row itself, not on the
+team sheet; two people signing in on the same code within the same instant could both try
+to write a link (read-then-write, not a single atomic statement) -- the same shape every
+other single-row "correct my own record" write in this file already has, and no worse; and
+the HR-gap-filling form the owner separately asked about the same day (`missingStaffFields`,
+Part 224/225, PR #921) was checked against the real code and found to already fire on
+every app open with no change needed -- the Friday forced re-registration (Part 211) was
+expected to surface it to more officers this week by itself, not a new build.
