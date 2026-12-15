@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { supabase } from './_lib/supabase.js';
-import { authCodeResolvedPortal, withApi } from './_lib/auth.js';
+import { authCodeResolvedPortal, linkedStaffName, withApi } from './_lib/auth.js';
 import { isSystemOpen, isAdminUser } from './_lib/system-gate.js';
 import { requireLinkAllowed, evidenceOf } from './_lib/link-gate.js';
 import { canSwitchWorkspace } from './_lib/workspace.js';
@@ -50,6 +50,15 @@ export default withApi(async (req, res) => {
      same as anybody else with teams: null); the admin's own sidebar shows no stars. */
   const starsAsked = (String(req.query.zone || '') === '1' && !admin)
     ? leaderStarsOfSignIn(supabase, user) : null;
+  /* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" (the
+     owner's own next-in-order report, 15 Dec 2026). Rides the SAME ?zone=1 flag as the two
+     above, the real sign-in moment and never the page's frequent version poll: a leader who
+     has typed their own staff ID once (leaderStaffIdSet below, or HOPE Calls' own register())
+     has HR's current spelling shown here too, read fresh every sign-in so a correction on
+     either side never needs a second step. linkedStaffName fails soft to null on a database
+     that has not run db/RUN-ME-114, on no link, or on the linked record being gone or
+     Inactive -- then the access code's own name keeps showing, exactly as it always has. */
+  const staffNameAsked = String(req.query.zone || '') === '1' ? linkedStaffName(user.code, supabase) : null;
   /* The approval tab is for the people the routing makes approvers, whatever a role is ticked for
      (adv-approver.js): a department that has its own approver does not draw it for the rest.
      leaveappr reads the exact same routing (the owner's own order: the tunnels are advance's),
@@ -57,8 +66,9 @@ export default withApi(async (req, res) => {
   const tabs = admin ? user.tabs : await withoutIdleApprovalTab(supabase, user,
     await withoutIdleApprovalTab(supabase, user, user.tabs), 'leaveappr');
   const open = admin || await isSystemOpen(supabase);
+  const linkedName = staffNameAsked ? await staffNameAsked : null;
   return {
-    name: user.name,
+    name: linkedName || user.name,
     role: user.role,
     teams: user.teams,                       // null = every team
     teamCount: user.teams ? user.teams.length : null,

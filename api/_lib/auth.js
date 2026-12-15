@@ -54,6 +54,31 @@ async function caseInsensitiveCode(code, db) {
   return (data && data.length === 1) ? data[0] : null;
 }
 
+/** "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the
+    owner's own next-in-order report, 15 Dec 2026 (ledger A087, 13 Dec 2026: "the right names
+    are from hr staff data"). The HR name linked to this access code (db/RUN-ME-114's
+    access_codes.staff_id, set only by a signed-in leader typing their OWN staff id --
+    leaderStaffIdSet in portal-core.js, or HOPE Calls' own register() -- never a bulk, guessed
+    match of a code's name against the whole registry).
+
+    Deliberately TOTALLY ISOLATED from authCode()'s own identity select, which asks for none of
+    this: a database that has not run RUN-ME-114 signs every code in exactly as before, and
+    this one extra read -- asked only at the real sign-in moment (api/me.js, behind the same
+    ?zone=1 the dashboard's own zone and stars already ride, never the page's frequent version
+    poll) -- fails soft to null on ANYTHING: the column missing, the table missing, no link set,
+    the linked record gone or Inactive. A leader's sign-in must never be slowed or blocked by
+    this; at worst, the access code's own name keeps showing, exactly as it always has. */
+export async function linkedStaffName(code, db = supabase) {
+  try {
+    const { data: link, error: e1 } = await db.from('access_codes').select('staff_id').eq('code', code).maybeSingle();
+    if (e1 || !link || !link.staff_id) return null;
+    const { data: row, error: e2 } = await db.from('staff_registry').select('name, status').eq('id', link.staff_id).maybeSingle();
+    if (e2 || !row) return null;
+    if (String(row.status || '').trim().toUpperCase() === 'INACTIVE') return null;
+    return row.name || null;
+  } catch (e) { return null; }
+}
+
 /** Same as teamAllowed_() -- null teams (ALL access) always passes. */
 export function teamAllowed(user, team) {
   if (!user.teams) return true;

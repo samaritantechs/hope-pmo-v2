@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-15-f';
+var BUILD = '2026-12-15-g';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -4321,6 +4321,7 @@ VIEWS.dashboard = function(){
          right under the headline cards, so whoever can use it sees it without hunting for it;
          empty string (drawn nothing) for everybody d.myPhoneRole says has no field here. */
       + myPhoneCard_(d)
+      + myStaffIdCard_(d)
       /* THE PERFORMANCE STRIP -- "show average of sales%, col% and recovery% performance
          where in each one and the average have the rising constant or dropping arrow symbol
          to know progress". This week's three percentages and their average, each carrying
@@ -6620,6 +6621,24 @@ function myPhoneCard_(d){
       + '<button type="button" id="myPhoneSave" class="btn">Hifadhi / Save</button>'
     + '</div></div>';
 }
+/* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the GM
+   report of 15 Dec 2026 (ledger A087: "the right names are from hr staff data"). The same
+   self-asserted act register()'s officer branch already trusts, offered here to a leader who
+   may never open HOPE Calls. Write-only like myPhoneCard_ above (no cheap "on file" value to
+   show, portal-core.js's own comment says why); gated on d.myPhoneRole, the same seven roles,
+   for the same reach. Writes through leaderStaffIdSet, never saveAccessCode: only the ONE
+   column of the signed-in person's OWN code. */
+function myStaffIdCard_(d){
+  if (!d || !d.myPhoneRole) return '';
+  return '<div class="kpi" style="grid-column:1/-1">'
+    + '<div class="l">Staff ID yangu / My Staff ID</div>'
+    + '<div class="s">Andika namba yako ya utambulisho (Staff ID) ili jina lako liletwe kutoka HR kila mahali unapoingia.'
+      + ' / Type your Staff ID so your name is taken from HR every time you sign in.</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'
+      + '<input id="myStaffIdInput" type="text" placeholder="Staff ID" style="flex:1;min-width:160px">'
+      + '<button type="button" id="myStaffIdSave" class="btn">Hifadhi / Save</button>'
+    + '</div></div>';
+}
 /* THE GRAND RECOVERY CARD -- "Then add a total recovery card at the end that shows each leagl's grand recovery (Notice+Calls by amount
    and %)" (the owner, 24 Nov 2026; Part 149). One line a lawyer: what their customers under notices paid in the week (the dashboard
    board's own row), what the customers they SPOKE TO who had no notice yet recovered (the phone card's lines), and the two together,
@@ -8076,6 +8095,31 @@ function wireForms(){
           : (r.note || 'Hakuna timu bado. / No team yet.'), !(r.teams && r.teams.length));
       })
       .catch(function(e){ mps.disabled = false; toast(String(e.message||e), true); });
+  };
+  /* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" (see
+     myStaffIdCard_ above, and leaderStaffIdSet in portal-core.js). A save that succeeds asks
+     /api/me again WITH &zone=1 (the real sign-in flag -- the only thing that makes the server
+     ask staff_registry at all) and repaints #meName the exact way start() does at sign-in
+     (same zoneText formula: a changed name must never silently drop a zone the sidebar was
+     already showing). A failed re-ask leaves the sidebar as it was -- the link was still saved. */
+  var mss = document.getElementById('myStaffIdSave');
+  if (mss) mss.onclick = function(){
+    var inp = document.getElementById('myStaffIdInput'), val = (inp && inp.value || '').trim();
+    if (!val) { toast('Weka Staff ID. / Type a Staff ID.', true); return; }
+    mss.disabled = true;
+    srv('leaderStaffIdSet', { staffId: val })
+      .then(function(r){
+        mss.disabled = false;
+        if (inp) inp.defaultValue = inp.value;
+        toast('Imehifadhiwa: ' + (r && r.name || val) + ' / Saved: ' + (r && r.name || val));
+        return fetch('/api/me?code=' + encodeURIComponent(S.code) + '&zone=1&via=' + hopeVia_()).then(readJson_).then(function(x){
+          if (!(x && x.status >= 200 && x.status < 300 && x.body && x.body.ok !== false && x.body.name)) return;
+          S.me = x.body;
+          var zoneText = x.body.zone || (x.body.zoneAll ? 'ALL ZONES' : (x.body.zoneUnset ? 'NO ZONE SET' : ''));
+          $('#meName').textContent = x.body.name + (zoneText ? ' - "' + zoneText + '"' : '');
+        }).catch(function(){});
+      })
+      .catch(function(e){ mss.disabled = false; toast(String(e.message||e), true); });
   };
   /* "+ New team" on Teams & Staff was drawn for every admin and wired to nothing: the drawer
      already knew how to make a new team (a blank row is isNew) but no click ever opened it

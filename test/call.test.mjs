@@ -495,6 +495,64 @@ test('leader registration pulls name and scope from the access code', async () =
   assert.equal(d.leaderTeams, 'KONGOWE');
 });
 
+/* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the owner's
+   own next-in-order report, 15 Dec 2026, read against the 13 Dec standing order (ledger A087).
+   The SAME self-asserted act register()'s officer branch above already trusts for a field
+   officer: HOPE Calls' own leader sign-in, extended, not a second, fuzzy, guessed match of the
+   whole registry. Optional and never blocking: left blank, or wrong, or Inactive, the code's own
+   access_codes.name keeps showing exactly as before -- the existing test above is the proof that
+   nothing here changed the plain case. */
+test('leader registration: a staff ID typed fresh is verified, overrides the name, and links the code', async () => {
+  const db = fakeDb(makeTables());
+  db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', phone: '0788111222', status: 'Active', role: 'GMO' });
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', ' gmo/022/2026 '], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(r.name, 'ASHA JUMA KIBO', 'HR\'s spelling, not the access code\'s own');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/022/2026');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, 'GMO/022/2026', 'the code is linked for the portal\'s own sign-in too');
+  const b = await callApi(db, 'api_callBoot', ['dL'], NOW);
+  assert.equal(b.name, 'ASHA JUMA KIBO');
+});
+
+test('leader registration: a prior link keeps winning when nothing fresh is typed -- an ongoing state, not a one-time override', async () => {
+  const db = fakeDb(makeTables());
+  db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', status: 'Active', role: 'GMO' });
+  db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id = 'GMO/022/2026';   // linked by an earlier sign-in
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222'], NOW);   // nothing typed this time
+  assert.equal(r.ok, true);
+  assert.equal(r.name, 'ASHA JUMA KIBO');
+});
+
+test('leader registration: blank, unknown or Inactive staff ID never blocks the sign-in, and writes nothing', async () => {
+  const db = fakeDb(makeTables());
+  db._dump('staff_registry').push({ id: 'OLD/900/2026', name: 'OLD RECORD', status: 'Inactive' });
+  for (const bad of ['', 'NOPE/999/2026', 'OLD/900/2026']) {
+    const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', bad], NOW);
+    assert.equal(r.ok, true, 'never thrown');
+    assert.equal(r.name, 'ASHA JUMA', 'the code\'s own name stands -- nothing resolved');
+  }
+  assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, undefined, 'none of the three wrote a link');
+});
+
+test('leader registration: typing a DIFFERENT staff ID than the one already linked re-links to the fresh one', async () => {
+  const db = fakeDb(makeTables());
+  db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'ASHA OLD LINK', status: 'Active' });
+  db._dump('staff_registry').push({ id: 'GMO/033/2026', name: 'ASHA NEW LINK', status: 'Active' });
+  db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id = 'GMO/022/2026';
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/033/2026'], NOW);
+  assert.equal(r.name, 'ASHA NEW LINK');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, 'GMO/033/2026');
+});
+
+test('leader registration: a database that has not run db/RUN-ME-114 still signs the leader in, with no link written', async () => {
+  const t = makeTables();
+  t.staff_registry.push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', status: 'Active' });
+  const db = fakeDb(t, { missingColumns: { access_codes: ['staff_id'] } });
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(r.name, 'ASHA JUMA KIBO', 'this sign-in still resolves the name -- it is only the WRITE of the link that the missing column refuses');
+});
+
 test('ALL-teams admin registers: home team is NULL, not the literal "ALL"', async () => {
   // call_users.team is a FK into teams; writing 'ALL' there used to violate the constraint
   // and blocked admin registration outright ("violates foreign key constraint").

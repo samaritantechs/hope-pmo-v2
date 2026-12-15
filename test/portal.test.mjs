@@ -15970,6 +15970,97 @@ test('leaderPhoneSet: no phone is refused in words; a view-only code is refused 
   assert.equal(db._dump('teams').find(x => x.team === 'KONGOWE').gmo_no, undefined, 'the refused view-only call wrote nothing');
 });
 
+/* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the owner's own next-in-order
+   report, 15 Dec 2026, read against the 13 Dec standing order (ledger A087: "the match between a code and an HR
+   record is never guessed ... leaders sign in by staff ID later"). leaderStaffIdSet is the PORTAL's own door to it
+   (a card on the Dashboard, right beside myPhoneCard_/leaderPhoneSet): a signed-in access code links itself to ONE
+   staff_registry row it names, by the SAME self-asserted act register()'s officer branch already trusts for a
+   field officer -- never a bulk, fuzzy match of a code's name against the whole registry. Unlike leaderPhoneSet it
+   needs no role-to-column mapping (it only ever touches the caller's OWN access_codes row, by their own code), so
+   it is not narrowed to the seven TEAM_ROLE_COLS roles: any signed-in code may use it. */
+test('leaderStaffIdSet: a signed-in leader links their code to the staff ID they type, and the resolved name comes back', async () => {
+  const t = tables();
+  t.staff_registry = [{ id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' }];
+  t.access_codes.push({ code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
+  const db = fakeDb(t);
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
+  const r = await portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: ' gmo/011/2026 ' }, NOW);     // trimmed, case-blind
+  assert.equal(r.ok, true);
+  assert.equal(r.staffId, 'GMO/011/2026');
+  assert.equal(r.name, 'ASHA JUMA KIBO');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, 'GMO/011/2026');
+});
+
+test('leaderStaffIdSet: open to any signed-in code, not only the seven leader-mapped roles leaderPhoneSet needs', async () => {
+  const t = tables();
+  t.staff_registry = [{ id: 'LEG/004/2026', name: 'LEAH LEGAL', status: 'Active' }];
+  const db = fakeDb(t);
+  // ADMIN maps to no leaderColumnOf_ column at all -- leaderPhoneSet refuses it (400, above);
+  // leaderStaffIdSet does not care, because it writes no team column, only its own code's row.
+  const r = await portalApi(db, ADMIN, 'leaderStaffIdSet', { staffId: 'LEG/004/2026' }, NOW);
+  assert.equal(r.ok, true);
+  assert.equal(db._dump('access_codes').find(c => c.code === 'A').staff_id, 'LEG/004/2026');
+});
+
+test('leaderStaffIdSet: blank, unknown and Inactive are all refused in words, and nothing is written', async () => {
+  const t = tables();
+  t.staff_registry = [{ id: 'ST/900/2026', name: 'OLD RECORD', status: 'Inactive' }];
+  t.access_codes.push({ code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
+  const db = fakeDb(t);
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
+  await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', {}, NOW), e => e.status === 400 && /Staff ID/.test(e.message));
+  await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'NOPE/999/2026' }, NOW),
+    e => e.status === 400 && /haipo kwenye orodha/.test(e.message));
+  await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'ST/900/2026' }, NOW),
+    e => e.status === 400 && /si active/.test(e.message));
+  assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, undefined, 'every refusal wrote nothing');
+});
+
+test('leaderStaffIdSet: refused at the one door for a view-only code, as every write is', async () => {
+  const t = tables();
+  t.staff_registry = [{ id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' }];
+  t.access_codes.push({ code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
+  const db = fakeDb(t);
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
+  await assert.rejects(() => portalApi(db, { ...ASHA, readOnly: true }, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW),
+    e => e.status === 403);
+  assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, undefined, 'the refused view-only call wrote nothing');
+});
+
+test('leaderStaffIdSet: a database that has not run db/RUN-ME-114 names the file, never a bare 500', async () => {
+  const t = tables();
+  t.staff_registry = [{ id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' }];
+  const db = fakeDb(t, { missingColumns: { access_codes: ['staff_id'] } });
+  const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
+  await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW),
+    e => e.status === 400 && /RUN-ME-114/.test(e.message));
+});
+
+/* linkedStaffName (auth.js): api/me.js's own read of the SAME link, kept totally isolated from
+   authCode()'s identity select -- a database without the column, or an access code with no
+   link, or a link whose staff_registry row is gone or Inactive, all fail soft to null, so a
+   leader's sign-in is never slowed or blocked by any of it. */
+test('linkedStaffName: resolves the HR name a code is linked to, and fails soft to null on every other state', async () => {
+  const { linkedStaffName } = await import('../api/_lib/auth.js');
+  const t = tables();
+  t.access_codes.push({ code: 'LINKED1', name: 'OLD CODE NAME', role: 'GMO', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
+  t.access_codes.push({ code: 'NOLINK1', name: 'NO LINK', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
+  t.access_codes.push({ code: 'DEADLINK1', name: 'DEAD LINK', role: 'GMO', teams: ['KONGOWE'], tabs: [], staff_id: 'GONE/999/2026' });
+  t.access_codes.push({ code: 'OFFLINK1', name: 'INACTIVE LINK', role: 'GMO', teams: ['KONGOWE'], tabs: [], staff_id: 'OFF/900/2026' });
+  t.staff_registry = [
+    { id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' },
+    { id: 'OFF/900/2026', name: 'OLD RECORD', status: 'Inactive' },
+  ];
+  const db = fakeDb(t);
+  assert.equal(await linkedStaffName('LINKED1', db), 'ASHA JUMA KIBO');
+  assert.equal(await linkedStaffName('NOLINK1', db), null, 'no link set at all');
+  assert.equal(await linkedStaffName('DEADLINK1', db), null, 'linked id no longer in the registry');
+  assert.equal(await linkedStaffName('OFFLINK1', db), null, 'linked record now Inactive');
+  assert.equal(await linkedStaffName('NO-SUCH-CODE', db), null, 'not even a real code -- still fails soft');
+  const dbNoCol = fakeDb(tables(), { missingColumns: { access_codes: ['staff_id'] } });
+  assert.equal(await linkedStaffName('A', dbNoCol), null, 'db/RUN-ME-114 not run: fails soft, never throws');
+});
+
 test('dashboardFull: myPhoneRole is the CALLER\'s own role, fresh every time, even when the rest of the answer is one shared cache', async () => {
   const t = tables();
   t.teams[0] = { ...t.teams[0], gmo: 'ASHA A' };

@@ -13013,7 +13013,7 @@ const FN = {
   advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave, advAmountsRoleClear,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
-  dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, leaderPhoneSet, hints, officerBoards, legalWeekReport,
+  dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, leaderPhoneSet, leaderStaffIdSet, hints, officerBoards, legalWeekReport,
   staffRoster, saveStaffTeams,
   teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, linkRolesGet, linkRolesSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
@@ -14775,6 +14775,13 @@ async function dashboardFull(db, user, args, nowMs) {
      out per-caller is added here, after the cache, to a COPY, exactly the way the demand-notice `d` mark and the circled 18
      are (Parts 173, 179): never written into what the next viewer of the same cache is handed. */
   return { ...out, teamOptions: pick.teamOptions, teamsApplied: pick.teamsApplied, floorsScope: own ? 'own' : 'company',
+    /* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" (15 Dec
+       2026): the card this gates (myStaffIdCard_, app.html) is write-only, the same shape as
+       myPhoneCard_ right beside it -- an input and a Save button, no "currently on file"
+       readback, because authCode()'s own identity select deliberately never asks for
+       access_codes.staff_id (nothing may add risk to the one read every portal sign-in shares),
+       so there is no cheap, already-in-hand value to show here. Reusing myPhoneRole as the
+       gate, rather than a field of its own, costs nothing more and reaches the same audience. */
     myPhoneRole: leaderColumnOf_(user && user.role) || null };
 }
 /* THE COMPANY'S LINE FOR THE ORODHA'S COLOURS -- APPLIED HERE, NEVER SENT, AND NEVER ON THE DASHBOARD'S OWN CLOCK.
@@ -16633,6 +16640,41 @@ async function leaderPhoneSet(db, user, p) {
   return { ok: true, role: col, phone, teams: mine.map(t => t.team),
     note: mine.length ? null : 'Hakuna timu yenye jina lako kama ' + col + ' kwa sasa Teams & Staff. '
       + '/ No team names you as ' + col + ' on Teams & Staff yet.' };
+}
+/* "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the
+   owner's own next-in-order report, 15 Dec 2026, read against the 13 Dec standing order
+   (ledger A087): "the match between a code and an HR record is never guessed ... leaders sign
+   in by staff ID later." A bulk, fuzzy match of every access code's name against the whole
+   registry is exactly the guess that order rules out; this is the other half of it, the one it
+   does not rule out -- the SIGNED-IN person typing their OWN staff ID, the same self-asserted
+   act register()'s officer branch (call-core.js) already trusts for a field officer, and the
+   same one HOPE Calls' own leader sign-in now also accepts. This is the PORTAL's own door to
+   it: a card on the Dashboard (myStaffIdCard_, gated the same free way myPhoneCard_ already is
+   -- `dashboardFull`'s own myPhoneRole, reused rather than a field of its own, since authCode()
+   never reads access_codes.staff_id and so has none to pass through), for a leader who signs
+   in to the web portal and never opens HOPE Calls at all.
+
+   Open to ANY signed-in access code, not only the seven roles TEAM_ROLE_COLS maps a team
+   column to (unlike leaderPhoneSet, which NEEDS that mapping to know which cell to write):
+   this write touches only the caller's OWN access_codes row, by the code they are signed in
+   with, so there is no "which column" question to answer and no reason to narrow who may use
+   it. db/RUN-ME-114 is the column; a database that has not run it refuses here with words
+   naming the file, rather than writing silently into nothing. */
+async function leaderStaffIdSet(db, user, p) {
+  const staffIdKey = K(String((p && p.staffId) || '').trim()).replace(/\s+/g, '');
+  if (!staffIdKey) throw badRequest('Weka namba yako ya utambulisho (Staff ID). / Type your staff ID.');
+  const { data: staffRow, error: e1 } = await db.from('staff_registry').select('id, name, status').eq('id', staffIdKey).maybeSingle();
+  if (e1) throw new Error(e1.message);
+  if (!staffRow) throw badRequest('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
+  if (K(staffRow.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
+  const { error: e2 } = await db.from('access_codes').update({ staff_id: staffRow.id }).eq('code', user.code);
+  if (e2) {
+    if (/column .*staff_id.* does not exist/i.test(e2.message || '') || /Could not find the 'staff_id' column/i.test(e2.message || '')) {
+      throw badRequest('Hatua hii inahitaji db/RUN-ME-114 kuendeshwa kwanza. / This needs db/RUN-ME-114 run first. Ask the owner.');
+    }
+    throw new Error(e2.message);
+  }
+  return { ok: true, staffId: staffRow.id, name: staffRow.name };
 }
 /* WHAT HOLDS A TEAM IN PLACE.
    Five tables carry `team text references teams(team)`, and Postgres refuses to delete a row

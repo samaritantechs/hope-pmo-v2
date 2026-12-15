@@ -42,7 +42,15 @@ create table if not exists access_codes (
   last_loc_acc integer,           -- metres, as the handset reported
   last_loc_at timestamptz,        -- when the FIX was taken, not when it was sent
   -- RUN-ME-045: ONE named approver of this code's salary-advance requests (another code), or null.
-  supervisor text
+  supervisor text,
+  -- "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the GM
+  -- report of 15 Dec 2026, next in order. Same shape as call_users.staff_id above: plain text,
+  -- no foreign key, never the one thing a leader's code is matched to sign in. A leader keeps
+  -- signing in by code alone; typing their own Staff ID (HOPE Calls' own register(), or the
+  -- Dashboard's "My Staff ID" card) links it here, ongoing, so the NAME shown is read fresh
+  -- from staff_registry from then on. See db/RUN-ME-114-access-codes-staff-id.sql for the
+  -- ALTER an already-live database runs.
+  staff_id text
 );
 
 create table if not exists roles (
