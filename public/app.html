@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-15-d';
+var BUILD = '2026-12-15-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -6165,7 +6165,7 @@ VIEWS.weekly = function(){
           {team:'', mondayDebt:d.teamTotals.mondayDebt, curDebt:d.teamTotals.curDebt,
            debtDelta:(d.teamTotals.debtDelta>=0?'−':'+') + money(Math.abs(d.teamTotals.debtDelta))})
       /* "weekly report is intended to have reports of all leaders in the leaders' table" */
-      + weeklyLeaderBoards(d);
+      + weeklyLeaderBoards(d) + weeklyCreditMonthly(d);
     S.rows = d.days;
     // Same rule as the team board above: the day strip names its correction or has none.
     S.cols = [col('weekday','Day'), col('date','Date','date'), col('customers','Customers','num'),
@@ -6274,6 +6274,36 @@ function weeklyLeaderBoards(d){
        recPct: tUnc>0 ? Math.round(1000*tRec/tUnc)/10 : null});
   }).join('');
   return any ? out : '';
+}
+
+/* CREDIT ANALYSTS' OWN MONTHLY PROGRESS, week by week (item 13's own words: "the credit
+   analyst with its own monthly progress table"). One row an analyst, one MONEY column a week
+   of the calendar month the shown week falls in (the server already stopped at it -- never
+   past the week the bar is on), a Total and its % of the whole month's own target. The target
+   is the SAME per-team weekly figure every other board on this screen measures Sales against,
+   scaled by however many teams the analyst's name sits on today's credit column
+   (credit()'s own floor-at-one, Part 235) -- so a one-team analyst and a three-team analyst
+   are never compared on the same bar. Paging the week bar pages this table with it; there is
+   no second week to choose here.
+
+   The grand total is never an average of the rows' own percentages -- the same rule every
+   board on this screen already follows (fillPctTotals' own `from`): the week and month columns
+   carry their own target alongside the money, so the bar at the foot is the honest ratio of
+   the SUMS, not of what each analyst happened to score. */
+function weeklyCreditMonthly(d){
+  var cm = d.creditMonthly;
+  if (!cm || !cm.rows || !cm.rows.length) return '';
+  var cols = [col('analyst','Mchambuzi wa mikopo / Credit analyst'),
+    { key:'teams', label:'Teams', kind:'num', total:false }]
+    .concat((cm.weeks||[]).map(function(w, i){ return col('w'+i, w, 'money'); }))
+    .concat([col('total','Jumla / Total','money'),
+      { key:'totalPct', label:'% ya mwezi / % of month', kind:'pct', from:['total','monthTarget'] }]);
+  return board('wCreditMonth',
+    'Wachambuzi wa mikopo \u2014 maendeleo ya mwezi / Credit analysts \u2014 monthly progress',
+    'mauzo yaliyoidhinishwa, wiki kwa wiki, dhidi ya lengo la kila wiki \u00b7 jina kutoka Teams & Staff'
+      + ' kamwe si ID / approved sales, week by week, against each week\u2019s own target \u00b7 named from'
+      + ' Teams & Staff, never an ID',
+    cm.rows, cols);
 }
 
 /* ======================================================================================
