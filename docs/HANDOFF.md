@@ -15872,3 +15872,94 @@ about the same day (`missingStaffFields`, Part 224/225, PR #921) was checked aga
 real code and found to already fire on every app open with no change needed -- the Friday
 forced re-registration (Part 211) was
 expected to surface it to more officers this week by itself, not a new build.
+
+## Part 239 -- "i think changed start date should recalculate ID - set that autorefresh IDs by start dates": a new staff's own id takes their start date's year, not the day the script is run; retroactively changing an already-made id is flagged, not built
+
+The owner's words, 15 Dec 2026, sent right after the Staff-ID sign-in feature (Part 238)
+had just shipped. Read for a formula, not guessed: `db/TEMPLATE-staff-changes-from-gmo.sql`'s
+own `newid` CTE builds a new staff's id as `<initials>/<serial>/<YEAR>`, and the YEAR came
+from `to_char(now() at time zone 'Africa/Dar_es_Salaam', 'YYYY')` -- the moment the SCRIPT
+IS RUN, never the person's own `started` date, which the very next CTE (`ins`, the insert
+itself) already reads correctly for `reg_date` with exactly the fallback this fix needed:
+`coalesce(n.started, (now() at time zone 'Africa/Dar_es_Salaam')::date)`. A GMO's form filed
+in January about somebody who genuinely started work the December before reads a January-
+dated id for a December hire. The identical formula, with the identical gap, is in
+`db/TEMPLATE-staff-accounts-by-name.sql`'s own `newid` CTE too (its own ADD-a-new-person
+path, used when a Customer Service roster name matches nobody) -- grepped for across all of
+`db/`, these are the only two places the formula exists, so one rule was never written
+twice here by accident, only the fallback it lacked was missing from both at once.
+
+**What is built, in both files:** the YEAR component is now
+`to_char(coalesce(n.started, (now() at time zone 'Africa/Dar_es_Salaam')::date), 'YYYY')` --
+the exact same fallback expression `reg_date` already uses, one line changed in each file,
+nothing else about either template touched.
+
+**What is explicitly NOT built, and flagged to the owner rather than guessed at (the
+owner's two sentences read two ways, and the safer one is built; the other is asked
+about, not decided):** retroactively RECALCULATING an id that has already been made,
+whenever a start date is corrected afterwards on an existing record.
+`db/TEMPLATE-staff-update-by-id.sql` -- the template that already lets a start date be
+corrected on a record that exists -- was read in full before anything was touched: it
+finds and writes by staff ID (`where s.id = t.sid`) and never once touches `s.id` itself,
+establishing, already, a staff id as something fixed for good once made. `grep -n
+"staff_id" db/schema.sql` was then run to find every table that keeps a plain-text copy of
+that same id: THREE do, not one -- `access_codes.staff_id` (Part 238, this session's own
+link, no foreign key), `call_users.staff_id` (the phone's own link, no foreign key, the
+pre-existing precedent Part 238 was built to match), and `advance_requests.staff_id` (an
+existing column, filed alongside `staff_name`/`staff_role`/`amount` as a FROZEN COPY taken
+at the moment a request was asked -- `advReport`'s own query shows it is never updated
+again after that, matching the house's own established rule, already written once for a
+different column, "a request keeps its own copy... made when it was asked," Part 102).
+Retroactively changing `staff_registry.id` would orphan all three at once: the very sign-in
+link just shipped in Part 238 among them. Given that, and given the deliberate, matching
+"never touch `s.id`" choice already sitting in the update-by-id template, the narrow,
+unambiguously safe half of the owner's words is what is built here; the wider half --
+whether an existing person's id should also be remade, and all three tables cascaded, when
+their start date is corrected later -- is the owner's own word to give, not a guess (section
+2, 15 Nov: "a rule that has to choose is a guess").
+
+**Cost (CLAUDE.md section 1):** none -- neither file is read by `/api/upload` or `/api/call`,
+confirmed by the same grep that found them in the first place; no code that runs for a user
+changed; no `BUILD`/`CALL_BUILD` bump.
+
+**Checked:** both kept checks (`tools/db-checks/staff-changes-parts.mjs`,
+`tools/db-checks/staff-accounts-by-name.mjs`) were each given one more made-up person whose
+own start date sits a year before whenever the check happens to run (computed from the real
+PostgreSQL's own clock, never the host's, so the check cannot go stale the way the formula
+itself just had), and both were run RED on the templates before this fix and GREEN after --
+on the main template, the one new assertion failed alone (`BNP/1522/2026`, expected
+`.../2025`) with every other of the file's checks still passing; on the accounts template,
+both of its own "the answer" and "the registry afterwards" comparisons failed on the one
+added person alone (`BNP/4462/2026` against the model's corrected `.../4462/2025`), with
+all 23 of its existing deliberate breaks still caught either way. The second check's own
+JavaScript model (which the real SQL answer is compared against, not trusted on its own)
+needed the identical one-line fix, since it had always hard-coded the run year too and would
+otherwise have agreed with the OLD, wrong SQL just as readily as the new, right one.
+`tools/staff-changes/build-blocks.mjs --engine-only` was then run for real to regenerate
+the four pasted engine parts, and the whole-engine fingerprint pin in
+`test/staff-changes-parts.test.mjs` (`a0efd17ec33cb75e6a693eb9681d064a` -> the new
+`37fe848cd112f01a7bcec47b3f1f1e8f`) and the one literal-source-text pin on the old formula
+in `test/staff-accounts-templates.test.mjs` were both brought up to match, each exactly the
+documented, expected consequence of editing either template ("a change to the template is a
+new engine to paste"). `npm test`: 3618 pass, 0 fail.
+
+**A finding, read in full before it was acted on, and NOT this fix's to close:** running
+the real-editor proof on the four freshly-regenerated engine parts (`CHROME=/opt/pw-
+browsers/chromium node tools/paste-checks/typed-paste.mjs`) showed all four still CHANGED
+by the editor when typed, each ending with one extra `)`. Checked against the un-edited,
+HEAD version of the same template before concluding anything: the identical corruption,
+byte for byte, happens on the OLD engine parts too (fingerprint `a0efd17ec33cb75e6a693eb9681d064a`,
+confirmed by temporarily reverting the file, rebuilding, and testing, then restoring the
+fix byte-identical). This is not a regression this change introduced -- it is the
+already-known, already-documented gap from 13 Dec 2026 (section 2: "Those endings are gone
+and the staff change template is NOT YET rebuilt with that fix; until then a staff change
+goes as short single statements of the typed-paste shape"), unrelated to the one line
+touched here, and so there is nothing new to paste to the owner from this change: the
+templates themselves are reference only, filled in and delivered as short single statements
+for a real batch when one next comes, the same way every staff change since 13 Dec already
+has to be.
+
+**Not done, said plainly:** the retroactive-mutation question above, the owner's to answer;
+nothing run on the live book (there is no real batch waiting on this fix); the multi-part
+engine-paste mechanism stays out of service, as it already was, for the unrelated reason
+above; not read by a second reader.

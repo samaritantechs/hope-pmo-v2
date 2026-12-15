@@ -41,7 +41,7 @@ const md5 = s => crypto.createHash('md5').update(s, 'utf8').digest('hex');
 const TEMPLATE_TEXT = fs.readFileSync(TEMPLATE, 'utf8');
 
 /* The engine the owner holds since 9 Dec 2026 (four parts). SEE THE HEADER before changing either number. */
-const ENGINE_FINGERPRINT = 'a0efd17ec33cb75e6a693eb9681d064a';
+const ENGINE_FINGERPRINT = '37fe848cd112f01a7bcec47b3f1f1e8f';   // 15 Dec 2026: a new staff's id now takes their start date's year, not the day the script is run
 const ENGINE_PARTS = 4;
 
 /* Made-up people. Every act, a name with a quote in it, a details row. */

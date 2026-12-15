@@ -19,6 +19,12 @@
      7. EVERY BLOCK is under 10,000 characters, flush-left, and ends with its END line; a block cut at any line either fails whole or
         changes no staff.
      8. THE STORE IS PRIVATE: row security on, nothing granted to the API's roles.
+     9. A NEW STAFF'S ID TAKES THE YEAR OF THEIR OWN START DATE, NOT THE DAY THE SCRIPT IS RUN (handbook Part 239; the owner, 15 Dec
+        2026: "i think changed start date should recalculate ID - set that autorefresh IDs by start dates"). Read as the narrow, safe
+        half of that order: a hire filed in January about somebody who started the December before now reads that December's year in
+        their id, the same fallback reg_date already used. An ALREADY-FILED staff's own id is NOT touched by a later correction to
+        their start date -- that is the other half, and it is not built here: section 8 asks the owner which is meant before a
+        staff_registry id, once made, is ever changed again (three tables keep a plain-text copy of it that a change would orphan).
 
        PGHOST=/var/run/postgresql PGPORT=5440 PGUSER=postgres node tools/db-checks/staff-changes-parts.mjs
        ROWS=<rows.json> SEED=<seed.sql> BLOCKS=<folder outside the repository> ... node tools/db-checks/staff-changes-parts.mjs
@@ -39,6 +45,8 @@ const tryPaste = (sql, db) => { try { return { out: paste(sql, db) }; } catch (e
 let failed = 0;
 const check = (ok, what) => { if (!ok) { failed++; console.log('FAIL  ' + what); } else console.log('ok    ' + what); };
 const VERBOSE = !!process.env.SHOW;
+const BACKDATED_YEAR = new Date().getFullYear() - 1;   // whatever year the check happens to run in, a year earlier is never "now"
+const BACKDATED_START = BACKDATED_YEAR + '-10-15';
 
 /* ---------- the book: every row is made up ---------- */
 const q = s => (s == null ? 'null' : "'" + String(s).replace(/'/g, "''") + "'");
@@ -109,6 +117,8 @@ function madeUpRows() {
   more.push({ n: a, phone2: '0655000222', residence: 'MKOA, WILAYA, KATA', started: '2026-12-01', birth: '1998-07-07', kin1: 'KIN ONE (MDHAMINI)', kin1_phone: '071200033', kin2: 'KIN TWO (MAMA)', kin2_phone: '0712000333' });
   const b = add('NEW', 'SECOND NEW PERSON', { role: 'Manager', team: 'BETA', zone_else: 'LAKE', phone: '0714000222', nida: '1999123112345000012' });
   more.push({ n: b, residence: 'KIJIJI', started: '2026-11-09', birth: '1999-12-30' });
+  const c = add('NEW', 'BACKDATED NEW PERSON', { role: 'Field Officer', team: 'DELTA', phone: '0715000333' });
+  more.push({ n: c, residence: 'MKOA', started: BACKDATED_START, birth: '2000-01-01' });   // a start date a year before whenever this check is run
   add('NEW', 'HEAD OFFICE PERSON', { role: 'PMO RECOVERY', zone_else: 'LAKE', account: '11122233344' });
   add('PLACE', 'PLACED AND NEW PERSON', { role: 'Field Officer', team: 'IOTA', account: '22233344455' });
   add('ASK', 'ASKED ABOUT PERSON', { why: 'which team?' });
@@ -191,6 +201,13 @@ const bookA = psql(ROWSOF, BASE + '_a'), bookB = psql(ROWSOF, BASE + '_b'), book
 check(bookT === bookB && bookA === bookB, 'THE REGISTRY IS THE SAME afterwards on all three roads, every column of every staff');
 check(psql(DUMP, BASE + '_a').trim() !== before, 'and the batch did change the book (the comparison is not of two untouched books)');
 console.log('      one statement: ' + tMono + ' ms; the run block: ' + tRun + ' ms');
+
+/* 9. a new staff's id takes the start date's own year */
+if (!process.env.ROWS) {
+  const backdatedId = psql(`select id from staff_registry where name = 'BACKDATED NEW PERSON';`, BASE + '_b').trim();
+  check(new RegExp('/' + BACKDATED_YEAR + '$').test(backdatedId),
+    "a new staff's id takes the START DATE's year (" + BACKDATED_START + "), not the day the script is run: " + backdatedId + ' (expected it to end /' + BACKDATED_YEAR + ')');
+}
 
 /* 5. and 6. after a run */
 const left = psql(`select script, count(*) from public.sql_parts group by 1 order by 1;`, BASE + '_b').trim();
