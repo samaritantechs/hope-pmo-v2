@@ -15168,3 +15168,102 @@ Friday for the team boards' own figures) without re-opening this question -- eac
 matter, in its own change, per the owner's own "one matter at a time" rule.
 
 **Cost:** none. Words only; no file but this one and `CHAT.md` changed; no `BUILD` bump.
+
+## Part 233 -- red cells below average, the first slice: a Team name reddens with its own board's
+percentage, scoped to the viewer's own teams, and the screen says so (15 Dec)
+
+A background research pass was run first (four read-only agents, no implementation, told only to
+map item 13's remaining pieces -- by-role columns, red cells below average, the eight sub-reports,
+the credit analyst's own monthly table -- against the real code before anything was built, per the
+owner's own "a rule that has to choose is a guess"). Its findings on **red cells below average**
+turned out to point at something already true, not something missing a rule:
+
+**The colour rule the owner is asking for is ALREADY WIRED IN, company-wide, and was built for
+THIS exact order, worded almost the same way, on an earlier screen.** `colourCtx_`/`pctClass_`/
+`cellCls_` (`app.html:2494` on) carry the owner's own words in their header comment: *"at setting
+sales target I need to set early col, col and rec % targets so that those who hit targets the %
+turns green, those below average are red the rest stay black and team names column or officers
+names column below gen average should be on red ... current settings to apply everywhere so even
+reports in every pane presentations inclusive I'll find the red values."* It is wired into EVERY
+`board()` table in the app -- Weekly Report's own percentage cells (`salesPct`, `success`,
+`collPct`, `recPct`) have been colouring green/red/black by this rule since the day they were
+built, because each is a `kind:'pct'` column with a total row. **What was genuinely missing was
+one specific clause of the owner's own sentence: "team names column ... below gen average should
+be on red."** The Team column on Weekly Report's four percentage boards never carried `avgKey`,
+the one flag that tells the rule which percentage a name stands for -- so the figure went red and
+the name next to it did not, and nothing on screen said what red/green/black even mean here.
+
+**Built:** `byAvg_(key)`, one small wrapper defined once inside `VIEWS.weekly` (the exact shape of
+the dashboard Orodha's own `byMonth` helper, which already does this for OPM/Team beside `M.Avg`),
+applied to the Team column of `wSales` (`avgKey:'salesPct'`), `wC16` (`'success'`), `wColl`
+(`'collPct'`) and `wRec` (`'recPct'`) -- each board's Team name now reddens exactly when that
+board's own percentage does. **Branch is deliberately left untouched**: `NAME_KEYS`, the shared,
+global list of which column *keys* the rule may redden, names `team` and not `branch`; widening
+that constant company-wide for a reddening nobody asked to extend past Weekly Report is a bigger
+change than this one, so Branch stays as it was. `wDebt` is untouched for the same reason it
+always was its own thing: it colours by whether debt fell or rose against Monday, not against a
+target, and its own comment already says so.
+
+**SCOPED, not company-wide, and said on screen.** The floor every one of these four boards already
+colours against is `d.teamTotals` -- the total row for the teams THIS viewer can see, never the
+whole company's. The costlier, genuinely company-wide reading exists too, built on a LATER,
+separate order for the dashboard's Orodha (*"the red conditional format from the whole company is
+what they see ... not their own pivot"* -- a cached, unrestricted re-run of the whole dashboard,
+shared across every scoped viewer, with the company's real figures never reaching a scoped
+browser). Nobody has asked for that on Weekly Report, so it is not built here; a new legend note,
+in both languages, right above the four boards, says plainly which of the two this screen means
+("not the whole company"), so the choice is visible rather than silently assumed -- and names the
+one board, `wC16`'s Success %, that has no target at all (`targetOf_` only resolves a key that
+matches sales/ecol/col/rec) and so can only ever be black or red, never green.
+
+**Cost (CLAUDE.md section 1):** none. No read added or removed anywhere -- `avgKey` only changes
+how a figure the response already carries is PAINTED; no server file touched; nothing on
+`/api/upload` or `/api/call`. One client-side file, `public/app.html`; `BUILD 2026-12-15-c`.
+
+**Checked:** a new test in `test/pages.test.mjs` pins the source (the wrapper defined once, each
+of the four boards' own avgKey, Branch and `wDebt` untouched, the legend's own words in both
+languages) and separately RUNS the real `colourCtx_`/`cellCls_`/`pctClass_`/`targetOf_`/
+`NAME_KEYS` -- lifted from the real page, not stubbed, so `team`'s real membership in `NAME_KEYS`
+and `success`'s real lack of a target are proved rather than assumed -- against a `wSales`-shaped
+table: a team at or over target goes green on its percentage and is never painted for being above
+the line; a team below the JUMLA of the two teams in the table goes red on its percentage AND its
+Team name together; Branch stays uncoloured either way; Success % stays colourless at 95% (no
+target to beat) and goes red at 50% (still measured against the floor). A real-browser check
+(`tools/browser-checks/portal-weekly-no-date-picker.mjs`, extended with a fourth section rather
+than duplicated into a new file) drives the REAL `board()`/`tableSimple()` wiring against two real
+teams on the real, rendered `#wSales` table -- not a hand-built cols/rows array run against the
+colour functions alone -- and confirms the weaker team's own `<td>` for Team carries `bad` while
+the stronger one's does not, Branch stays uncoloured on both, and the legend's exact words appear
+on screen in both languages; **run and confirmed RED on the code as it stood before this change
+first** (4 of 18 points failing -- the Team cell and all three legend checks; the other 14,
+including the percentage cell's own colour, already passed, confirming the research's own finding
+that the RULE was never missing, only these four things were), then green again (18 of 18) on the
+restored file. Two deliberate breaks on the source (dropping `avgKey` from one board's Team
+column; dropping the wording that says the line is scoped, not company-wide), each caught by
+`test/pages.test.mjs`, each restored and `git diff --stat` checked clean before the real change
+was kept. Whole suite: 3,586 tests, 2 known-expected failures fixed in the same commit
+(`test/chat.test.mjs`'s own version-sync pins, `CHAT.md`'s "As of" line brought up to `BUILD
+2026-12-15-c` / Part 233) -- 3,586 pass.
+
+**Not done, said plainly, and the owner's to say:** whether the COMPANY-WIDE reading (Orodha's,
+costlier, the real figures never reaching a scoped viewer) is what "below average" should mean on
+Weekly Report instead of the scoped one that is already built here -- built unasked, that would be
+exactly the kind of guess the owner's own handbook already warns against (the row that produced
+Orodha's own rule, and Part 231's own history, both came from the owner correcting a chat's first
+guess); nothing seen on a live phone or the live portal, this chat holds no database; not read by
+a second reader. **Still open from the same research pass, in the owner's own words, not guessed
+at and not built:** by-role columns (name columns, or a role's own figure -- no coherent reading
+of the second exists for a team-level total shared across however many roles hold it; which
+board(s); which of the seven TEAM_ROLE_COLS roles); the eight sub-reports (four of the seven named
+-- early collection, PMO recovery, by OPM, by GMO -- already exist today, live, on Weekly Report's
+own screen, as the "By OPM / By GMO / By RECOVERY / By EXPECTED / By CREDIT / By MANAGER / By
+BIKE" boards `weeklyLeaderBoards` already draws beneath the main five, sortable with grand totals
+for free; PMO collection officers cannot be one of them without a genuinely new read, because
+those officers' teams live on access codes, not Teams & Staff; "PMO-average subtitle" matches no
+concept anywhere in the running code; "by team" may already be the five main boards or may want a
+single consolidated one; OPM has no percentage-ranked segment on Leader Reports' own Orodha where
+every other role does); the credit analyst's own MONTHLY progress table (no home yet -- a new
+board on Weekly Report with no existing pattern to reuse, or the GM's own per-team trend table,
+`trendCols_`, re-keyed to analysts instead of teams, on or beside Month Report, which already has
+the matching week-by-week-column shape). Each of these is put to the owner plainly, in the chat
+that follows this one, rather than guessed at here.
