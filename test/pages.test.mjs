@@ -169,7 +169,9 @@ function liftWeeklyLeaderBoards() {
     grab(/function pct\(v\)\{[\s\S]*?\n\}/),
     grab(/var LEAD_LABELS = \{[\s\S]*?\};/),
     grab(/function weeklyLeaderBoards\(d\)\{[\s\S]*?\n\}/),
-    'return { weeklyLeaderBoards: weeklyLeaderBoards, captured: function(){ return BOARDS_CAPTURED; } };',
+    grab(/function weeklyCreditMonthly\(d\)\{[\s\S]*?\n\}/),
+    'return { weeklyLeaderBoards: weeklyLeaderBoards, weeklyCreditMonthly: weeklyCreditMonthly,'
+      + ' captured: function(){ return BOARDS_CAPTURED; } };',
   ].join('\n');
   return new Function(code)();
 }
@@ -1524,6 +1526,54 @@ test('weeklyLeaderBoards: PMO collection officers get an eighth board, labelled 
   // (bare uppercase, no override), and it now carries the identical average clause too.
   assert.equal(byId.wl_opm.title, 'Kwa OPM / By OPM', 'an ordinary role keeps its plain bare-key header');
   assert.ok(/avg of those named: Col/.test(byId.wl_opm.sub), 'every board gets the same average clause, not only the new one');
+});
+
+/* "the credit analyst with its own monthly progress table" -- item 13's own words, the piece
+   that followed the PMO collection officers' board in the same session. One row an analyst,
+   one money column a week, Total and Total % -- the latter honestly summed from the real
+   per-row target fields, never averaged across analysts who can each hold a different
+   number of teams (handbook Part 235). */
+test('weeklyCreditMonthly: one money column a week, and a grand total summed HONESTLY, not averaged', () => {
+  const M = liftWeeklyLeaderBoards();
+  const d = {
+    creditMonthly: {
+      monthStart: '2026-07-01', weeks: ['2026-06-29', '2026-07-06', '2026-07-13', '2026-07-20'],
+      rows: [
+        // One team: a weekly target of 100.
+        { analyst: 'ANALYST A', teams: 1, weekTarget: 100, monthTarget: 400,
+          w0: 0, w1: 50, w2: 0, w3: 30, total: 80, totalPct: 20 },
+        // THREE teams: a weekly target three times the first's -- so a naive mean of the two
+        // rows' own percentages would read a different number from the ratio of the sums.
+        { analyst: '(unassigned)', teams: 3, weekTarget: 300, monthTarget: 1200,
+          w0: 0, w1: 0, w2: 0, w3: 60, total: 60, totalPct: 5 },
+      ],
+    },
+  };
+  M.weeklyCreditMonthly(d);
+  const byId = Object.fromEntries(M.captured().map(b => [b.id, b]));
+  assert.ok(byId.wCreditMonth, 'the board is registered under its own id');
+  const b = byId.wCreditMonth;
+  assert.ok(/Credit analysts/.test(b.title) && /monthly progress/.test(b.title));
+  // The week columns are labelled by their own Monday -- the server already stopped at the
+  // shown week, so there is nothing for the client to trim or choose between.
+  assert.deepEqual(b.cols.filter(c => /^w\d+$/.test(c.key)).map(c => c.label),
+    ['2026-06-29', '2026-07-06', '2026-07-13', '2026-07-20']);
+  const teamsCol = b.cols.find(c => c.key === 'teams');
+  assert.equal(teamsCol.total, false,
+    'Teams is a property of each analyst\'s own load, never summed across them -- the same ' +
+    'rule CMS_TEAMS_COL already states for the identical count on the Month Commission page');
+  const pctCol = b.cols.find(c => c.key === 'totalPct');
+  assert.deepEqual(pctCol.from, ['total', 'monthTarget'],
+    'the grand total\'s own % column names its two real parts, so fillPctTotals sums them ' +
+    'rather than averaging the two rows\' own percentages (20% and 5%, which would read 12.5% ' +
+    'or 13% -- not the honest 140/1600 = 8.75%, which rounds to 9%)');
+  assert.equal(b.rows.length, 2, 'both rows pass through untouched -- no second filter here');
+  assert.deepEqual(b.rows.map(r => r.analyst), ['ANALYST A', '(unassigned)'],
+    'the server\'s own sort order (best first) is kept, not re-sorted on the client');
+
+  assert.equal(M.weeklyCreditMonthly({ creditMonthly: { rows: [] } }), '',
+    'no board at all when nobody has a loan this month, rather than an empty card');
+  assert.equal(M.weeklyCreditMonthly({}), '', 'and the same when the server sent nothing to show');
 });
 
 /* "allow the pre-fillable info of loan recommendation at assessment plan and saving only -

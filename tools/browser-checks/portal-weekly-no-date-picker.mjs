@@ -5,7 +5,11 @@
    paints a Team name's own <td> red alongside its board's percentage, and really leaves Branch
    and a team above the line uncoloured. And PMO collection officers joining the leader boards
    (Part 234): that the real weeklyLeaderBoards(d), fed server-shaped data, really renders an
-   eighth board on screen, titled plainly rather than by its bare key.
+   eighth board on screen, titled plainly rather than by its bare key. And the credit analysts'
+   own monthly progress table (Part 235): that the real weeklyCreditMonthly(d), fed server-shaped
+   data, really renders a board with one money column a week and an HONEST grand total -- the
+   real board()/autoTotals()/fillPctTotals() wiring summing the real per-row week-target fields,
+   not a percentage averaged across analysts who may hold a different number of teams each.
 
      "switchable week (current/previous/next, Mon-Sun, no date picker)" -- item 13 of the 12 Dec 2026
      standing order (handbook Part 232).
@@ -70,6 +74,21 @@ function weeklyFor(weekOf) {
       { team: 'STRONG TEAM', collection: 'HAPPY PMO' },
       { team: 'WEAK TEAM', collection: 'HAPPY PMO' },
     ],
+    // CREDIT ANALYSTS' MONTHLY PROGRESS (handbook Part 235): two analysts holding a DIFFERENT
+    // number of teams, deliberately, so the grand total's own % column can only be told apart
+    // from a naive average of the two rows' own percentages (62% and 3%, averaging 32%) by
+    // actually summing the real per-row target fields (17.5% -- a 3-team analyst's own target
+    // is three times the 1-team one's, so the mean of the two percentages is not the ratio of
+    // the sums, and only the real `from` mechanism gets the second number).
+    creditMonthly: {
+      monthStart: '2026-12-01', weeks: ['2026-11-30', '2026-12-07', '2026-12-14'],
+      rows: [
+        { analyst: 'ANALYST A', teams: 1, weekTarget: 2000000, monthTarget: 6000000,
+          w0: 1000000, w1: 1500000, w2: 1200000, total: 3700000, totalPct: 61.7 },
+        { analyst: '(unassigned)', teams: 3, weekTarget: 6000000, monthTarget: 18000000,
+          w0: 200000, w1: 0, w2: 300000, total: 500000, totalPct: 2.8 },
+      ],
+    },
     segments: null, segMetrics: [], segRoles: [],
   };
 }
@@ -181,6 +200,32 @@ if (pmoBoard) {
   // STRONG 450000/500000=90%, WEAK 350000/500000=70% individually, but grouped under one
   // name this is ONE row -- combined 800000/1000000 = 80% -- so the mean of one row is 80%.
   check('the subtitle states the mean figure, worded as an average of those named', /avg of those named: Col 80%/.test(pmoText), pmoText.slice(0, 400));
+}
+
+// --- 6. CREDIT ANALYSTS' MONTHLY PROGRESS (Part 235): a NEW, real-rendered board, one money
+// column per week, an honest grand total summed from the real per-row target fields.
+const creditBoard = await page.$('#wCreditMonth');
+check('the credit analysts\' monthly table renders', creditBoard !== null);
+if (creditBoard) {
+  const creditText = await creditBoard.evaluate(el => el.textContent || '');
+  check('titled plainly', creditText.includes('Credit analysts') && creditText.includes('monthly progress'), creditText.slice(0, 200));
+  check('each week column is headed by its own Monday', /2026-11-30/.test(creditText) && /2026-12-07/.test(creditText) && /2026-12-14/.test(creditText), creditText.slice(0, 400));
+  check('both analysts are named, the unassigned bucket included -- a real sale is never dropped', creditText.includes('ANALYST A') && creditText.includes('(unassigned)'), creditText.slice(0, 400));
+  const creditCells = await page.$$eval('#wCreditMonth table tbody tr', trs => trs.map(tr =>
+    ({ isTotal: tr.classList.contains('totrow'), cells: [...tr.querySelectorAll('td')].map(td => td.textContent) })));
+  const totRow = creditCells.find(r => r.isTotal);
+  check('the week columns of the grand total are summed plainly (1,000,000 + 200,000)',
+    totRow && totRow.cells.some(c => /1,200,000/.test(c)), JSON.stringify(totRow));
+  // 3,700,000 + 500,000 = 4,200,000 over 6,000,000 + 18,000,000 = 24,000,000 -- 17.5%, which
+  // pct()'s own whole-number display rounds to 18% (the same rounding every other percentage
+  // column on this screen already shows). The naive mean of 61.7% and 2.8% is 32.25%, which
+  // would display as 32% -- a genuinely different number, because the second analyst's own
+  // target is three times the first's. Only the real `from` mechanism, summing the real
+  // target fields, gets 18%.
+  check('the grand total\'s own % column is the HONEST ratio of sums (18%), not a naive average of the rows (32%)',
+    totRow && totRow.cells.some(c => /\b18%/.test(c)) && !totRow.cells.some(c => /32%|~/.test(c)), JSON.stringify(totRow));
+  check('Teams is never added across analysts -- a count of each one\'s own load, not a whole',
+    totRow && !totRow.cells.some(c => /^\s*4\s*$/.test(c)), JSON.stringify(totRow));
 }
 await page.close();
 

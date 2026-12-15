@@ -15350,3 +15350,122 @@ meant; "by team" (the five main boards already existing) and the by-role-columns
 still open, carried forward unchanged from Part 233; not read by a second reader. **The credit
 analyst's own monthly progress table is the next piece, built without a pause in the same session
 per the owner's own "always choose yourself."**
+
+## Part 235 -- the credit analyst's own monthly progress table, week by week, through the SAME
+resolver credit() uses, with an HONEST grand total
+
+**Read first, nothing guessed:** `performance_records` (the one table built for exactly this kind
+of "best team and leader" history) tracks `LEADER_COL = { sales: 'gmo', collection: 'manager',
+recovery: 'recovery' }` -- **credit analysts are not in it at all**, so a month-by-week progress
+table for them cannot be sourced from that stamped history the way an earlier draft of this piece
+assumed; it has to be a genuinely new, bounded read on Weekly Report itself. Read `credit()` next,
+whole: its own analyst resolution (`analystNames`/`analystOf`/`analystForLoan`) is the one place
+this system decides who a sale belongs to -- the file's own words (`approved_by`) when they name
+somebody ALREADY on some team's credit column, else the team's own credit officer, never an ID.
+Reusing it exactly, rather than writing a second copy that could silently drift from it, is the
+whole point: an analyst named by this new table can never be a different person from the one
+`credit()` itself would name for the identical loan.
+
+**Built, server side:** `analystResolver_(teamBy)` is factored out of `credit()` (which still
+calls it, unchanged in every way a caller can see -- the whole existing suite of credit-analyst
+tests passes against the refactor untouched) and takes an already-built team map rather than
+rebuilding one, since every caller already has one by some name. `weeklyCompute_` works out
+`monthStart` (the calendar month the SHOWN week falls in, `mon.slice(0,7)+'-01'`) and
+`monthWeeks` (every Monday from the week containing `monthStart` through the shown week itself,
+inclusive, with no database access -- a week whose own Monday falls in the PREVIOUS month, when
+the 1st is not itself a Monday, still only accumulates the days of it that are actually inside the
+calendar month: the bucket is labelled by its Monday, the sum inside it is not). One more read,
+`creditLoans`, bounded by `monthStart` through the shown week's own end -- never past it, so
+paging the week bar back a few weeks pages this table with it rather than opening a second,
+disconnected navigation axis of its own. Each loan is bucketed into the latest `monthWeeks` entry
+not after its own date, resolved to an analyst through `analystResolver_`, and summed into
+`creditMonthly.rows`: `analyst`, `teams` (how many teams' own credit column names them, floored at
+one -- credit()'s own rule, so an analyst resolved only through the `(unassigned)` fallback, which
+no team's credit column literally spells, is still measurably ranked rather than silently
+dividing by zero), `weekTarget` and `monthTarget` (the SAME per-team weekly sales target every
+other board on this screen measures Sales against, scaled by `teams`), `w0`..`wN` (money, one a
+week), `total`, and `totalPct` -- sorted descending by `total`.
+
+**Why `weekTarget`/`monthTarget` ride on every row, not only the pre-computed percentages:** the
+house rule on this whole screen, stated at length beside every other board here, is that a column
+of percentages is NEVER added up for a grand total -- the honest answer sums the real numerator
+and denominator across every row and divides once. Since each analyst's own weekly target varies
+with how many teams they hold, the grand total's own denominator is not a fixed constant the
+client could hard-code; it has to be summed from a real field on each row. `weekTarget`/
+`monthTarget` are exactly that field, letting the client's `fillPctTotals` work out the grand
+`totalPct` the same honest way every other percentage total on this screen already is.
+
+**Built, client side (`weeklyCreditMonthly`, a new function, called right after
+`weeklyLeaderBoards(d)` in `VIEWS.weekly`):** one row an analyst, one MONEY column a week (headed
+by the week's own Monday, straight from the server -- no reformatting), `Teams` marked
+`total:false` (the identical rule `CMS_TEAMS_COL` already states on the Month Commission page: a
+count of each analyst's OWN load is not a part of a whole, and summing it across analysts would be
+nonsense -- three analysts of three teams each do not together hold nine), `Total` (money, summed
+plainly), and `% ya mwezi / % of month` naming its own two real parts, `from:['total',
+'monthTarget']`, so the real `fillPctTotals` machinery -- not a second, bespoke average -- produces
+the grand total's own honest ratio. No board at all when nobody sold anything this month, rather
+than an empty card nobody asked for.
+
+**Cost (CLAUDE.md section 1):** one more bounded read on Weekly Report's own request, overlapping
+in range with the existing week-scoped `loansAll` read (the month fully contains the week), so the
+same loans are genuinely read twice by two separate queries -- measured precisely, not guessed, on
+the speed test's own fixture: **18 round trips (was 16) and 4,771 rows (was under 3,500)**, both
+budgets raised in the same commit with the real numbers in the comment, per `test/speed.test.mjs`'s
+own printed instruction. A de-duplicating merge of the two reads was considered and deliberately
+NOT built here: `loansAll`'s own `select` does not carry `approved_by`, and widening an existing,
+heavily-tested read's own column shape was judged a bigger, riskier change than accepting the
+measured, documented duplicate-read cost on a screen that is not a sacred path -- left for a later
+chat if this grows further. Nothing added to `/api/upload` or `/api/call`.
+
+**Checked:** a new server test in `test/portal.test.mjs`, through the real `portalApi` dispatch,
+builds a three-team book (one team's own credit column, a second team whose analyst is named
+instead by an approval filed under a DIFFERENT team -- the cross-team-crediting rule `credit()`
+already enforces -- and a bare, unrecognised approver id on a team with no credit officer at all,
+landing under `(unassigned)`), with loans dated before the calendar month, inside two different
+weeks of it, exactly on a week's own Monday boundary, inside the shown week itself, and after the
+shown week ends. Confirms: the four-Monday week list (the first one straddling the previous
+month, on purpose); money correctly bucketed by week, including the exact-Monday-boundary case
+(caught a real gap in an EARLIER, weaker form of this same test: a fixture where no loan sat
+exactly on a bucket boundary could not tell a `>=` comparison from a `>` one, since neither
+differs for any date that is not itself a boundary -- strengthened by adding one); loans before
+the month and after the shown week excluded from every total; `weekTarget`/`monthTarget` correct
+per row; `totalPct` the honest ratio; the floor-at-one for `(unassigned)`; and the sort order BY
+POSITION, not merely by the values each name happens to carry (an earlier, weaker form of this
+assertion used `>=` comparisons between found rows, which a REVERSED sort order would still have
+satisfied by coincidence -- caught and rewritten to check `cm.rows.map(r => r.analyst)` directly
+against the exact expected order). Four deliberate breaks (ignoring `approved_by` entirely;
+dropping the floor-at-one; shifting the week-boundary comparison from `>=` to `>`; reversing the
+sort), each confirmed caught on the FINAL, strengthened test (two of them were silently missed by
+the test's own first draft, which is exactly why the test was strengthened before being trusted),
+each restored, `git diff --stat` checked clean.
+
+A new client test in `test/pages.test.mjs` extends `liftWeeklyLeaderBoards` to also grab
+`weeklyCreditMonthly` and confirms: the board's title; the week columns labelled by their own
+Monday, straight from the server; `Teams` carrying `total:false`; `totalPct` carrying
+`from:['total','monthTarget']` (so the grand total is never a naive average); the rows passed
+through untouched, in the server's own sort order; and no board at all for an empty or absent
+`creditMonthly`. Three deliberate breaks (dropping `total:false`; renaming the week label away from
+the real date; dropping the `weeklyCreditMonthly(d)` call from `VIEWS.weekly` entirely), each
+caught, each restored clean.
+
+A real-browser check (`tools/browser-checks/portal-weekly-no-date-picker.mjs`, extended with a
+sixth section) drives the REAL rendered `#wCreditMonth` board against server-shaped fixture data
+built with two analysts holding a DIFFERENT number of teams (one and three), so the grand total's
+honest ratio (18%, after `pct()`'s own whole-number rounding) and the naive mean of the two rows'
+own percentages (32%) are genuinely different numbers -- **run and confirmed RED on the
+true pre-this-change code first** (`git show HEAD:public/app.html`, not a scratchpad copy: the
+board does not exist there at all, so 1 of 24 points fails and the rest are skipped by the check's
+own `if (creditBoard)` guard), then green (29 of 29) after. Two deliberate breaks on the real page
+(dropping the `from` on `totalPct`, which produces a `~32%`-marked naive average instead of the
+honest `18%`; dropping `total:false` on `Teams`, which sums 1+3=4 nonsensically across the two
+analysts) plus the same call-dropped break as the unit test, each caught, each restored clean,
+confirmed byte-identical (`md5sum`) before being trusted.
+
+Whole suite: 3,590 tests, 3,588 pass (the two documentation-sync pins in `test/chat.test.mjs` fail
+until this same commit's `CHAT.md` catches up to `BUILD 2026-12-15-e`, exactly as that test is
+built to do).
+
+**Not done, said plainly:** nothing seen on the live book -- the first real credit analyst's
+approval naming a different analyst than the team's own column is the test; by-role columns and
+the credit analyst's own "by team" question are still open, carried forward from Part 233; not
+read by a second reader.

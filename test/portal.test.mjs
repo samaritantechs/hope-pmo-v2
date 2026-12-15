@@ -1162,6 +1162,69 @@ test('weekly names the PMO collection officer per team, from the access code, th
   assert.equal(d2.teamRows.find(r => r.team === 'KONGOWE').collection, '', 'an unrelated role never fills it in');
 });
 
+test('weekly builds the credit analysts\' own monthly progress, week by week, through the SAME resolver credit() uses', async () => {
+  const t = tables();
+  // A third team so a name honoured by the FILE'S OWN WORDS is already on a credit column
+  // somewhere -- the rule credit() itself enforces ("those words match somebody on that
+  // list"), never a bare ID becoming a new name out of nothing.
+  t.teams.push({ team: 'ZANZIBAR', opm: null, recovery: null, gmo: null, manager: null,
+    credit: 'ANALYST B', expected: null, bike: null });
+  t.loans = [
+    // An earlier week of the SAME month (07-06), resolved from KONGOWE's own credit column.
+    { id: 'm1', team: 'KONGOWE', stage: 'approved', principal_amt: 1000000, approved_date: '2026-07-08' },
+    // A later week (07-13), filed on KONGOWE but approved by ZANZIBAR's own analyst -- the
+    // file's words win, crediting the sale across the team boundary.
+    { id: 'm2', team: 'KONGOWE', stage: 'approved', principal_amt: 500000, approved_date: '2026-07-15', approved_by: 'ANALYST B' },
+    // The SHOWN week itself (07-20 to 07-26): ANALYST A again, on KONGOWE.
+    { id: 'm3', team: 'KONGOWE', stage: 'disbursed', principal_amt: 300000, approved_date: '2026-07-21' },
+    // Dated EXACTLY on that week's own Monday -- the boundary itself belongs to the week it
+    // starts, never the one before it.
+    { id: 'm3b', team: 'KONGOWE', stage: 'approved', principal_amt: 150000, approved_date: '2026-07-20' },
+    // Before the month starts -- excluded, whoever it would have named.
+    { id: 'm4', team: 'KONGOWE', stage: 'approved', principal_amt: 9000000, approved_date: '2026-06-30' },
+    // After the shown week ends -- excluded the same way.
+    { id: 'm5', team: 'KONGOWE', stage: 'approved', principal_amt: 9000000, approved_date: '2026-07-27' },
+    // A bare approver id nobody's credit column names, on a team with no credit officer --
+    // never printed as an id, and the sale is not lost: it is (unassigned), the one bucket
+    // teamsPerAnalyst can genuinely find at zero, which the floor-of-one keeps measurable.
+    { id: 'm6', team: 'MBAGALA', stage: 'approved', principal_amt: 200000, approved_date: '2026-07-10', approved_by: 'CA-777' },
+  ];
+  const d = await portalApi(dbWithRpc(t), ADMIN, 'weekly', {}, NOW);
+  const cm = d.creditMonthly;
+  assert.equal(cm.monthStart, '2026-07-01');
+  assert.deepEqual(cm.weeks, ['2026-06-29', '2026-07-06', '2026-07-13', '2026-07-20'],
+    'four Mondays, the first one straddling June, none of them past the shown week');
+
+  const perTarget = 100000000;   // SALES_TARGET_WEEKLY's own default, read earlier in the function
+
+  const a = cm.rows.find(r => r.analyst === 'ANALYST A');
+  assert.ok(a, 'named from KONGOWE\'s own credit column');
+  assert.equal(a.teams, 1);
+  assert.equal(a.w0, 0, 'the straddling week carries nothing: the one loan dated inside it (06-30) is before the month');
+  assert.equal(a.w1, 1000000, 'the 07-08 loan');
+  assert.equal(a.w2, 0, 'ANALYST B\'s own loan never lands on A, whatever team it was filed under');
+  assert.equal(a.w3, 450000, 'the shown week\'s own 07-21 loan, plus the one dated exactly on its Monday');
+  assert.equal(a.total, 1450000, 'the loans before the month and after the shown week never reach it');
+  assert.equal(a.w1Pct, Math.round((1000000 / perTarget) * 1000) / 10);
+  assert.equal(a.totalPct, Math.round((1450000 / (perTarget * 4)) * 1000) / 10);
+  assert.equal(a.weekTarget, perTarget, 'one team, one week\'s target, for the client\'s own honest grand total');
+  assert.equal(a.monthTarget, perTarget * 4, 'the same target, four weeks');
+
+  const b = cm.rows.find(r => r.analyst === 'ANALYST B');
+  assert.ok(b, 'the file\'s own words, honoured because they match a name Teams & Staff already holds');
+  assert.equal(b.w2, 500000);
+  assert.equal(b.teams, 1, 'ZANZIBAR\'s own seat, though the sale itself was filed under KONGOWE');
+
+  const un = cm.rows.find(r => r.analyst === '(unassigned)');
+  assert.ok(un, 'a real sale is never dropped for want of a name');
+  assert.equal(un.w1, 200000);
+  assert.equal(un.teams, 1, 'the floor -- no team spells its credit column "(unassigned)"');
+  assert.equal(cm.rows.some(r => r.analyst === 'CA-777'), false, 'no id reaches the screen, here either');
+
+  assert.deepEqual(cm.rows.map(r => r.analyst), ['ANALYST A', 'ANALYST B', '(unassigned)'],
+    'sorted best first -- by position, not merely by the value each name happens to carry');
+});
+
 test('weekly lays out Mon-Fri with the week totals', async () => {
   const d = await run('weekly', {});
   assert.equal(d.weekOf, MON);

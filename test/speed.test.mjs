@@ -389,7 +389,15 @@ const BUDGETS = [
      Iliyonasia register the week already reads, because the week's arrears books are corrected by the register and must leave
      the written-off customers out on the same terms (recovery does not move). One call, a minute's memory for each server, its own
      time limit; no deck row is read for it and none at all until an admin confirms a write-off. A portal screen: nothing on an upload or a call. */
-  ['Weekly report',           'weekly',        {}, ADMIN,   45,  90000,  16,  3500],
+  /* 16 -> 18 trips, 3,500 -> 5,000 rows (2026-12-15, handbook Part 235): the credit analyst's own monthly progress table
+     (item 13's own words) reads ONE more bounded range of loans, this calendar month through the shown week's own end,
+     never more -- the same filtered, date-and-team-scoped select every other figure on this screen already is, so there
+     is no cheaper way to ask the database for it. Measured on this fixture: 18 trips (the extra read pages in two, the
+     fixture's own loans table being large enough to split there) and 4,771 rows -- the month's own window fully contains
+     the week's, so the same loans the screen already reads once for `loansAll` are read a second time here, by a second
+     query; no cheaper shared read exists without threading the week-scoped loans into the month computation, which a
+     later chat may do if this grows further. The figures themselves cost nothing more to compute. */
+  ['Weekly report',           'weekly',        {}, ADMIN,   45,  90000,  18,  5000],
   ['The bell',                'notifications', {}, ADMIN,    6,    200,   6,   200],
   ['The bell (one team)',     'notifications', {}, OFFICER,  6,    200,   6,   200],
   /* =====================================================================================

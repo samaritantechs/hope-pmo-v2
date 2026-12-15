@@ -5702,7 +5702,15 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
   const asOf = asOfWeek(nowMs, weekOf);
   const mon = asOf.weekOf;
   const fri = addDaysKey(mon, 4);
-  const [expAll, defAll, loansAll, rcvAll, adj] = await Promise.all([
+  /* CREDIT ANALYSTS' OWN MONTHLY PROGRESS TABLE (item 13's own words). Bounded to the calendar
+     month the SHOWN week falls in, and never past that week -- paging the week bar back a few
+     weeks pages this table with it, rather than opening a second, disconnected navigation axis.
+     At most about five Mondays (a month can never hold more), computed with no database access. */
+  const monthStart = mon.slice(0, 7) + '-01';
+  const firstMonWeek = weekMondayKey(Date.parse(monthStart + 'T12:00:00Z'));
+  const monthWeeks = [];
+  for (let w = firstMonWeek; w <= mon; w = addDaysKey(w, 7)) monthWeeks.push(w);
+  const [expAll, defAll, loansAll, rcvAll, adj, creditLoans] = await Promise.all([
     expectedTotalsInRange(db, { type: 'today', from: mon, to: fri, teams: user.teams }),
     defaulterTotalsInRange(db, { from: mon, to: fri, teams: user.teams }),
     fetchAll(() => db.from('loans').select('team, principal_amt, loan_amt, approved_date').in('stage', SALES_STAGES).gte('approved_date', mon).lte('approved_date', addDaysKey(mon, 6))),
@@ -5712,6 +5720,11 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
        wave ever runs. Same one small read of a hand-typed register; it just has to arrive
        before the first figure is worked out rather than after it. */
     adjReceived_(db, user, { from: mon, to: addDaysKey(mon, 6), woWeek: mon, nowMs }),
+    // One month of loans, never more -- bounded by monthStart/the shown week's own end above.
+    fetchAll(() => onTeams(db.from('loans')
+      .select('team, approved_date, approved_by, created_by, principal_amt, loan_amt')
+      .in('stage', SALES_STAGES).gte('approved_date', monthStart).lte('approved_date', addDaysKey(mon, 6)),
+      user.teams)),
   ]);
   /* ONE DAY'S DECK, RESOLVED AND CORRECTED -- the shape every recovery figure is built from.
      Batch first, register second, for the reason in withAdj_; and the weekday is fixed by the
@@ -5860,6 +5873,47 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
   }
   const leadBy = {};
   for (const t of teamRows) leadBy[K(t.team)] = t;
+  /* CREDIT ANALYSTS' MONTHLY PROGRESS, week by week -- the SAME resolver credit() uses (a sale
+     belongs to whoever approved it, named from Teams & Staff, never an ID), so an analyst here
+     is never a different person from the one the Credit Analyst tab would name for the same
+     loan. Each week's own weekly sales target, times however many teams the analyst's name
+     sits on the credit column of today -- credit()'s own floor-at-one, so an analyst resolved
+     only through a file's own words (never on a team's own credit column) is still ranked. */
+  const { analystForLoan: caForLoan } = analystResolver_(leadBy);
+  const teamsPerAnalyst = {};
+  for (const t of Object.values(leadBy)) if (t.credit) {
+    const k = K(t.credit); teamsPerAnalyst[k] = (teamsPerAnalyst[k] || 0) + 1;
+  }
+  const CA = {};
+  const gca = name => bucket(CA, name, { byWeek: {} });
+  for (const l of creditLoans) {
+    const d = String(l.approved_date || '').slice(0, 10);
+    if (d < monthStart) continue;
+    let wk = monthWeeks[0];
+    for (const w of monthWeeks) if (d >= w) wk = w;
+    const a = gca(caForLoan(l));
+    a.byWeek[wk] = (a.byWeek[wk] || 0) + (num(l.principal_amt) || num(l.loan_amt));
+  }
+  const creditMonthly = {
+    monthStart, weeks: monthWeeks,
+    rows: Object.values(CA).map(a => {
+      const teams = Math.max(teamsPerAnalyst[K(a.key)] || 0, 1);
+      // ONE weekly target a row, the same every week (teams does not change mid-month) -- so
+      // the grand total's own week columns can be summed HONESTLY (fillPctTotals' own `from`),
+      // never averaged: a column of percentages added up is nonsense, the same rule every
+      // other board on this screen already follows.
+      const weekTarget = perTarget * teams;
+      const monthTarget = weekTarget * monthWeeks.length;
+      const total = monthWeeks.reduce((s, w) => s + (a.byWeek[w] || 0), 0);
+      const o = { analyst: a.key, teams, weekTarget, monthTarget,
+        total, totalPct: pctOf(total, monthTarget) };
+      monthWeeks.forEach((w, i) => {
+        o['w' + i] = a.byWeek[w] || 0;
+        o['w' + i + 'Pct'] = pctOf(a.byWeek[w] || 0, weekTarget);
+      });
+      return o;
+    }).sort((x, y) => y.total - x.total),
+  };
   const teamsOut = Object.values(T).map(b => {
     /* THE REGISTERED CORRECTION IS PART OF WHAT WAS RECEIVED, and is shown beside it rather
        than folded away: `adjusted` says how much of `collected` came from Iliyonasia, so the
@@ -5932,6 +5986,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
       .map(({ team_code, ...rest }) => ({ ...rest,
         collection: (collByTeam.get(K(rest.team)) || {}).name || '' })),
     leadCols: TEAM_ROLE_COLS.concat(['collection']),
+    creditMonthly,
     hasMonday: myMonIni.length > 0, hasWeekEnd: myEndCur.length > 0, weekEndDate: endCur.date,
     totals: {
       expected: days.reduce((s, d) => s + d.expected, 0),
@@ -8244,6 +8299,18 @@ function creditState(initArr, curArr, inCurrent) {
   if (curArr > initArr) return 'Bad';
   return 'Static';
 }
+/* ANALYSTS ARE NAMED, NEVER NUMBERED, AND A SALE BELONGS TO WHOEVER APPROVED IT -- factored out
+   of credit() (which it still is) so Weekly Report's own monthly progress table (Part 235) can
+   resolve the exact same analyst for the exact same loan, rather than a second, possibly
+   drifting definition. Takes a TEAM MAP already built (every caller already has one, by
+   whatever name), never rebuilds it. "I also wanted to display credit analysts by their names
+   everywhere since they are in the teams and staff table, dont use IDs in the approved report." */
+function analystResolver_(teamBy) {
+  const analystNames = {};
+  for (const t of Object.values(teamBy || {})) if (t.credit) analystNames[K(t.credit)] = String(t.credit).trim();
+  const analystOf = team => officerOf(teamBy, team, 'credit');
+  return { analystOf, analystForLoan: l => analystNames[K(l.approved_by || '')] || analystOf(l.team) };
+}
 async function credit(db, user, _args, nowMs) {
   const today = todayKey(nowMs), mon = weekMondayKey(nowMs);
   const wd = currentWeekday(nowMs);
@@ -8270,14 +8337,7 @@ async function credit(db, user, _args, nowMs) {
      words is honoured when those words match somebody on that list; anything else (a bare ID,
      a code nobody recognises) falls to the team's own credit officer. No screen in this
      system prints an analyst ID at any point. */
-  const analystNames = {};
-  for (const t of teamRows || []) {
-    if (t.credit) analystNames[K(t.credit)] = String(t.credit).trim();
-  }
-  const analystOf = team => officerOf(teamBy, team, 'credit');
-  /** The analyst a loan belongs to: the file's own words when they name a known analyst,
-      otherwise the team's credit officer. Never an ID, never the customer-care agent. */
-  const analystForLoan = l => analystNames[K(l.approved_by || '')] || analystOf(l.team);
+  const { analystOf, analystForLoan } = analystResolver_(teamBy);
 
   const defCur = scoped(user, curSnap.rows);
   // Until Monday's baseline is uploaded, fall back to today's initial rather than showing nothing.
