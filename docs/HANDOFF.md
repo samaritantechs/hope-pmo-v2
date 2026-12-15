@@ -15143,3 +15143,28 @@ answered, but the wrong guess would quietly change what every leader's own stars
 Accommodation benchmark reads, so it is asked rather than picked; the by-role columns, the red cells
 and the eight detailed sub-reports of item 13, untouched; nothing seen on a live phone or the live
 portal -- this chat holds no database; not read by a second reader.
+
+### Addendum 1 -- answered: stay Monday-Friday, matching Commission (15 Dec)
+
+> "The commissions were okay and doesn't need to be touched." -- the owner, 15 Dec 2026, answering
+> the question above.
+
+Read plainly, against the exact question asked (two buttons were offered: match Commission's own
+split, or widen Weekly Report's Collection figure past it to Sunday): Commission's own split --
+Recovery reaching Sunday, Collection staying Monday-Friday -- is fine as it stands and is the one to
+follow. Weekly Report's day-strip and its Collection figure (`expected`/`collected`/`uncollected`,
+and so `collPct`, and so what `recordPerformance` stamps into `performance_records` for the week)
+stay exactly as they are: Monday-Friday, unchanged. Recovery, which already reaches Sunday from an
+earlier, separate fix, is untouched either way -- nothing about it was in question.
+
+**Nothing to build**, because "stay as it is" is the status quo: no file changes, no `BUILD` bump.
+Said back here in full, in case this reading of a short reply is not what was meant -- if Collection
+should widen to Sunday after all, that is still one change away, and is now a plain yes/no rather
+than a choice with an unstated cost.
+
+**What this settles for the rest of item 13:** the by-role columns, the red cells below average and
+the eight sub-reports can each be built on top of the WEEKDAY RANGE AS IT STANDS TODAY (Monday to
+Friday for the team boards' own figures) without re-opening this question -- each remains its own
+matter, in its own change, per the owner's own "one matter at a time" rule.
+
+**Cost:** none. Words only; no file but this one and `CHAT.md` changed; no `BUILD` bump.
