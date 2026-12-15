@@ -1,0 +1,128 @@
+/* Weekly Report's week bar, in the REAL public/app.html, in a real browser, against a stub /api/portal: the
+   native date field is gone, and the step arrows, the chip and "back to this week" still carry
+   current/previous/next on their own.
+
+     "switchable week (current/previous/next, Mon-Sun, no date picker)" -- item 13 of the 12 Dec 2026
+     standing order (handbook Part 232).
+
+   What a source-only test (test/pages.test.mjs) cannot say: that the REAL page, asked to draw Weekly
+   Report, really omits <input type="date"> from the rendered DOM rather than merely from the regex's
+   idea of the source; and that the arrows still WORK (a click still moves the week, with no input to
+   lean on). That the shared weekBar() keeps its native date field on every OTHER screen is proved
+   there instead, exhaustively, by counting every call site across the whole app rather than by
+   spot-checking one more of them here -- pages.test.mjs's own job, not this one's.
+
+   Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
+
+       npm i --no-save playwright-core
+       node tools/browser-checks/portal-weekly-no-date-picker.mjs
+
+   CHROME overrides the browser path. Exit code 0 = everything passed. */
+import { chromium } from 'playwright-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
+const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+
+const TODAY_MONDAY = '2026-12-14';     // the stand-in "this week" the admin opens on
+function weeklyFor(weekOf) {
+  const shown = weekOf || TODAY_MONDAY;
+  return {
+    ok: true, recoveryNote: '',
+    weekOf: shown, weekRequested: shown, weekEnd: shown, weekEndDate: shown,
+    pastWeek: shown < TODAY_MONDAY, weekFuture: shown > TODAY_MONDAY, asOfDate: TODAY_MONDAY,
+    hasMonday: true, hasWeekEnd: true, teamCount: 1,
+    totals: { expected: 1000000, collected: 800000, uncollected: 200000, recovered: 150000, recoveredToday: 50000,
+              received: 900000, salesAmount: 500000, salesCount: 3, isCurrentWeek: shown === TODAY_MONDAY },
+    teamTotals: { companyTarget: 2000000, sales: 500000, salesPct: 25, c16: 2, cleared: 1, reduced: 1, bad: 0,
+                  stat: 0, success: 50, expected: 1000000, collected: 800000, adjusted: 0, uncollected: 200000,
+                  collPct: 80, recovered: 150000, recToday: 50000, recPct: 75, mondayDebt: 300000, curDebt: 250000,
+                  debtDelta: -50000, writtenOff: 0, writtenOffN: 0 },
+    teams: [{ branch: 'B1', team: 'TEAM A', sales: 500000, salesPct: 25, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50 }],
+    days: [], leadCols: [], teamRows: [], segments: null, segMetrics: [], segRoles: [],
+  };
+}
+
+function answer(fn, args) {
+  if (fn === 'weekly') return weeklyFor((args || {}).weekOf);
+  if (fn === 'notifications') return { ok: true, unseen: 0, seenAt: '', items: [] };
+  if (fn === 'settings') return { ok: true, rows: [] };
+  return { ok: true, rows: [] };
+}
+const srv = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/' || u.pathname.startsWith('/app') || u.pathname === '/dashboard') { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(APP); return; }
+  if (u.pathname.startsWith('/mod/')) {
+    const f = path.join(ROOT, 'public', u.pathname);
+    if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(fs.readFileSync(f)); return; }
+  }
+  if (u.pathname === '/api/me') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, build: null })); return; }
+  if (u.pathname === '/api/call') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true })); return; }
+  if (u.pathname === '/api/portal') {
+    let b = ''; req.on('data', c => b += c);
+    req.on('end', () => {
+      const { fn, args } = JSON.parse(b || '{}');
+      res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(answer(fn, args)));
+    });
+    return;
+  }
+  res.writeHead(404); res.end('');
+});
+await new Promise(r => srv.listen(0, r));
+const base = 'http://127.0.0.1:' + srv.address().port;
+
+const browser = await chromium.launch({ executablePath: CHROME });
+const ok = [], fail = [], errs = [];
+const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
+const BENIGN = /favicon|status of 404|ERR_FAILED|brand/;
+
+async function open() {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  page.on('pageerror', e => errs.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('console: ' + m.text()); });
+  page.on('dialog', d => d.accept());
+  await page.goto(base + '/');
+  const ADMIN = { name: 'THE ADMIN', role: 'ADMIN', teams: null, teamCount: null,
+    tabs: ['dashboard', 'weekly', 'settings'], can: { dashboard: true, weekly: true, upload: false, admin: true },
+    ui: { presentSeconds: 30, refreshSeconds: 600, hintIntervalSeconds: 3600, hintLifetimeSeconds: 5 } };
+  await page.evaluate(m => { S.code = 'ADM'; start(m); }, ADMIN);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => go('weekly'));
+  await page.waitForSelector('#view .bar', { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  return page;
+}
+const barText = page => page.evaluate(() => (document.querySelector('#view .bar') || {}).textContent || '');
+
+// --- 1. the native date field is gone; the arrows, the chip and "back to this week" are not.
+const page = await open();
+check('no native date input anywhere on the screen', (await page.$('#view input[type="date"]')) === null);
+check('the chosen Monday still shows, as plain text', /2026-12-14/.test(await barText(page)));
+check('the previous-week arrow is there', (await page.$('#view [data-week-step="-1"]')) !== null);
+check('the next-week arrow is there', (await page.$('#view [data-week-step="1"]')) !== null);
+check('the week label still says which day it counts from', /Week starting Monday/.test(await barText(page)));
+
+// --- 2. the arrow still moves the week with no input to lean on
+await page.click('#view [data-week-step="-1"]');
+await page.waitForTimeout(500);
+let afterStep = await barText(page);
+check('clicking back a week moves to the week before (no input, but the step still works)', /2026-12-07/.test(afterStep), afterStep.slice(0, 160));
+check('and it is now flagged a past week, with the "back to this week" jump offered', /Rudi wiki hii \/ Back to this week/.test(afterStep));
+
+// --- 3. "back to this week" is the third word of current/previous/next, with no input needed to get there either
+await page.click('#view [data-week-set=""]');
+await page.waitForTimeout(500);
+afterStep = await barText(page);
+check('"back to this week" returns to the admin\'s own Monday', /2026-12-14/.test(afterStep) && !/2026-12-07/.test(afterStep), afterStep.slice(0, 160));
+await page.close();
+
+check('no script error anywhere', errs.length === 0, errs.join(' | '));
+await browser.close();
+srv.close();
+console.log(ok.map(x => 'PASS ' + x).join('\n'));
+if (fail.length) { console.log(fail.map(x => 'FAIL ' + x).join('\n')); process.exit(1); }
+console.log('\n' + ok.length + ' points pass');

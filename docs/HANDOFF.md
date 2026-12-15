@@ -15070,3 +15070,76 @@ new buttons' markup side by side: no change needed, nothing in the code matched 
 asked to be undone.
 
 **Cost:** none. No file other than `CHAT.md` changed; no `BUILD` bump.
+
+## Part 232 -- Weekly Report drops the free-typed date picker; the Mon-Sun day count flagged, not guessed (15 Dec)
+
+> "Weekly Report overhaul: switchable week (current/previous/next, Mon-Sun, no date picker), by-role
+> columns, red cells below average, PLUS eight detailed sub-reports ..." -- item 13 of the 12 Dec
+> 2026 standing order (CHAT.md section 2, ledger A078), the one piece of it Part 231 left open.
+
+Read before anything was touched, the same way Part 231 was: the weekBar the Weekly Report screen
+already stands on (`public/app.html`, shared with Dashboard, the Expected tab, Commission, Leader
+Reports and the Presentation) ALREADY has `current/previous/next` -- a `◀` step back, a `▶`
+step forward, and a "Rudi wiki hii / Back to this week" jump that appears the moment the chosen week
+is not this one. What it also has, which the order names by itself as something to remove, is a
+native `<input type="date">` sitting between the two arrows: a person can type (or pick) any day at
+all, not only step by the week. "No date picker" is a literal, narrow, unambiguous instruction against
+exactly that one element, and it is the one piece of item 13 this change makes.
+
+**What it is not.** The other half of the same parenthetical, "Mon-Sun" (today's day-strip and
+Collection's team-level `expected`/`collected`/`uncollected` run Monday to Friday; Recovery's own
+sums already reach Sunday, the fix from an earlier, unrelated bug report), is NOT touched here.
+Reading `weeklyCompute_` end to end before writing a line turned up a real precedent that this
+screen's own neighbour, Commission, already answered the identical question differently for its two
+figures: its own recovery walk was widened to Sunday on purpose (`test/portal.test.mjs`'s own
+comment: "a finished week's recovery walk stopped at the Friday `today` is pinned to ... a finished
+week is walked all the way to its Sunday"), while its Collection % was never touched and stayed
+Monday-Friday. Widening Weekly Report's own Collection figure the same way Recovery already reaches
+Sunday would also widen what gets stamped into `performance_records` for the week (`api/_lib/
+performance.js`'s `METRICS`: `collection`'s `value` is `r.collected`, its `basis` is `r.expected`,
+both built only from the 5-day loop today) -- which six OTHER screens read from (`accommodation.js`,
+`call-core.js`, `claudian-data.js`, `claudian.js`, `stars.js`, and `weeklyCompute_` itself), among
+them the leader's own 5-star rating and Accommodation's weekly benchmark eligibility. A rule that
+has to choose between "match Commission's own precedent" and "widen everything, including what gets
+permanently stamped for stars and Accommodation" is a guess (CLAUDE.md section 2, 15 Nov: "a rule
+that has to choose is a guess"), and this one touches real pay-and-benefit-adjacent data -- so it is
+flagged for the owner's own word, below, rather than picked either way on a hunch. The by-role
+columns, the red cells and the eight sub-reports are each their own matter too, exactly as Part 231
+already said, and none of them is started.
+
+**Built:** `weekBar(d, extra, opts)` takes a third, optional argument; `opts.noDatePicker` drops the
+`<input type="date">` and draws the SAME chosen Monday in its place as plain, escaped text, so the
+one thing the input carried -- which week this is -- is not lost, only the way of setting it; the
+step arrows, the chip and "back to this week" are exactly as they were, since none of them ever
+depended on the input existing (`wireWeekBar()`'s own handlers read `S.args.weekOf`, never the DOM
+element). `VIEWS.weekly` is the ONLY caller that passes it; every other screen that shares this one
+function -- Dashboard, the Expected tab, Commission, Leader Reports, the Presentation -- calls it
+exactly as before and keeps its native date field, unasked and untouched.
+
+**Cost (CLAUDE.md section 1):** none. No read added or removed, no server file touched; this is a
+boolean and one conditional branch inside one client-side rendering function. Nothing on
+`/api/upload` or `/api/call`.
+
+**Checked:** a new test in `test/pages.test.mjs` proves the scope two ways -- by reading the source
+(the flag's name, the exact ternary, the one call site that sets it, a literal count of the word
+`noDatePicker` across `app.html` -- exactly two, where it is read and where Weekly Report alone sets
+it -- and a literal zero of it in `present.js` and `reports.js`, which both also print a week bar) and
+by RUNNING the real `weekBar` function with and without the option, on the same input, and reading
+the two different strings it returns; a kept real-browser check
+(`tools/browser-checks/portal-weekly-no-date-picker.mjs`) drives the real page against a stub server
+and confirms there is no `<input type="date">` anywhere on the rendered Weekly Report screen, that
+the chosen Monday still reads as plain text, that the step arrows and "back to this week" still
+genuinely move the week with no input to lean on, and that it fails on the code as it stood before
+this change (3 of 9 points, run and confirmed red before being believed). Four deliberate breaks on
+the real files (the call site losing its option; the flag read under the wrong key; the ternary
+always drawing the input; a second screen, Leader Reports, made to also pass the option by mistake),
+each turning the new `pages.test.mjs` test red on its own, each restored and `git diff --stat`
+checked clean afterwards. Whole suite: see the pull request for the count.
+
+**Not done, said plainly, and the owner's to say:** whether the day-strip, and Collection's own
+`expected`/`collected`/`uncollected`, should widen to Sunday the way Recovery already has, or stay
+at Monday-Friday the way Commission's own Collection figure was left -- each is one line once
+answered, but the wrong guess would quietly change what every leader's own stars card and every
+Accommodation benchmark reads, so it is asked rather than picked; the by-role columns, the red cells
+and the eight detailed sub-reports of item 13, untouched; nothing seen on a live phone or the live
+portal -- this chat holds no database; not read by a second reader.
