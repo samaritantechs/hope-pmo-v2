@@ -254,7 +254,8 @@ newid as (
   select n.*, coalesce(nullif(n.initials, ''), 'STF') || '/' || case when (select top from num) + row_number() over (order by n.n) < 1000
                                                                       then lpad(((select top from num) + row_number() over (order by n.n))::text, 3, '0')
                                                                       else ((select top from num) + row_number() over (order by n.n))::text end
-              || '/' || to_char(now() at time zone 'Africa/Dar_es_Salaam', 'YYYY') as id
+              || '/' || to_char(coalesce(n.started, (now() at time zone 'Africa/Dar_es_Salaam')::date), 'YYYY') as id
+     -- the ID's own year is the start date's year, same fallback as reg_date a few lines below: one rule, read twice, same as the other template
   from newrows n
   where n.zone is not null
 ),

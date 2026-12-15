@@ -2,15 +2,17 @@
 
      "Customer service staff accounts" -- the owner, 17 Nov 2026, twelve people with their bank and account
      "some info should be filled into their columns if missing or replace if existing since the provided is latest" -- the owner, 17 Nov 2026
+     "i think changed start date should recalculate ID - set that autorefresh IDs by start dates" -- the owner, 15 Dec 2026: a new person's own id
+       takes the YEAR OF THEIR START DATE, same fallback as reg_date already has, not the day the script happens to be run (handbook Part 239).
 
    The file writes the staff registry (HR's staff database, which payroll is paid from): the wrong person updated, a second person added for somebody the registry already holds, or a role rewritten is not
    undone by saying sorry. It is not believed on a reading.
 
    THE BOOK IS THE REAL ONE: the whole of db/schema.sql in a scratch database (staff_registry has the live book's columns and types), plus the one column the schema file does not create and the live
    Teams & Staff has: teams.zone (the zones filed are read from it and from the registry). No real name, staff ID or account is in this file: every person here is made up.
-   It passes only when: for each scenario the file's answer and the registry afterwards EQUAL a MODEL written again in JavaScript (a realistic list of twenty rows of every kind: a person added, updated by a typed
+   It passes only when: for each scenario the file's answer and the registry afterwards EQUAL a MODEL written again in JavaScript (a realistic list of twenty-one rows of every kind: a person added, updated by a typed
    ID in lower case with a blank, found by exact name with two blanks in the registry's, a mark in a name, an Inactive record alone, two Active records of one name, close records by the same account and by words
-   one letter apart, a name listed twice, an ID in no record, an ID that carries another name, a rename; no zone filed; marks in a name; a registry of 5,000 staff); a second run adds and updates nobody; the undo,
+   one letter apart, a name listed twice, an ID in no record, an ID that carries another name, a rename, a new person started a year before the script is run; no zone filed; marks in a name; a registry of 5,000 staff); a second run adds and updates nobody; the undo,
    run from the file's own comment lines, puts every staff back byte for byte and removes the staff added; THE REGISTRY IT LEAVES IS THE ONE TEMPLATE-staff-update-by-id.sql LEAVES for the same rows with the same
    IDs (full forms, a refused row, a name replaced); and EVERY ONE of a list of deliberate breaks changes an answer, the registry, the copy kept or the undo.
 
@@ -62,6 +64,8 @@ const reset = () => psqlIn('truncate public.staff_registry; drop table if exists
 const insReg = reg => psqlIn('insert into public.staff_registry (' + REGCOLS.join(', ') + ') values ' + reg.map(r => '(' + REGCOLS.map(c => r[c] == null ? 'null' : (c === 'birth_date' || c === 'reg_date') ? dlit(r[c]) : lit(r[c])).join(', ') + ')').join(',\n'));
 const snapshot = () => lines(psqlIn(`select ${REGCOLS.join(', ')}, created_by, updated_by from public.staff_registry order by id collate "C"`)).map(l => l.split('\t'));
 const YEAR = psqlIn("select to_char(now() at time zone 'Africa/Dar_es_Salaam', 'YYYY')").trim();
+const BACKDATED_YEAR = String(Number(YEAR) - 1);   // whatever year "now" is here, a year before it is never "now"
+const BACKDATED_START = BACKDATED_YEAR + '-10-15';
 
 // ---- the model
 const K = s => String(s == null ? '' : s).toUpperCase().replace(/['`\u2019]/g, '').replace(/[^A-Z0-9]+/g, ' ').trim();
@@ -133,7 +137,8 @@ function model(reg, rows, { label = LABEL, newRole = 'CALL AGENT', newZone = 'HQ
         added++;
         const initials = CU(r.cur).split(' ').map(w => w.replace(/[^A-Z]/g, '')).filter(Boolean).slice(0, 3).map(w => w[0]).join('');
         const serial = top + added;
-        const id = (initials || 'STF') + '/' + (serial < 1000 ? String(serial).padStart(3, '0') : String(serial)) + '/' + YEAR;
+        const idYear = r.started ? String(r.started).slice(0, 4) : YEAR;   // the start date's own year, the same fallback reg_date already has
+        const id = (initials || 'STF') + '/' + (serial < 1000 ? String(serial).padStart(3, '0') : String(serial)) + '/' + idYear;
         const aw = accountW(r.account);
         newRegs.push({ id, name: CU(r.cur), role: newRole, zone: CU(filedZone), status: 'Active', account: aw, bank: r.bank != null && String(r.bank).trim() !== '' ? String(r.bank).trim() : null, created_by: label });
         o.done = 'ADDED'; o.staff_id = id; o.name_in = CU(r.cur);
@@ -198,6 +203,7 @@ const scenarioRows = () => [
   R(18, 'BARAKA LUOGA', { account: '5555555555' }),                                                  // exact name of the shorter record: found, filled
   R(19, 'MUSSA KHAMIS LYIMO', { account: '1234567890', bank: 'NMB' }),                               // account the same, bank filled; the role is not touched
   R(20, 'YUSUPH ABASI', { account: '8888888888' }),                                                  // found by exact name in a field officer zone: filled
+  R(21, 'BACKDATED NEW PERSON', { account: '9999999999', started: BACKDATED_START }),                // nobody: added, with a start date a year before now
 ];
 
 console.log('D. the accounts template');
@@ -213,7 +219,9 @@ function scenario(label, reg, rows, text = D0, opts = {}) {
 }
 const rows0 = scenarioRows();
 const s1 = scenario('the realistic list', baseReg(), rows0);
-{ const added = s1.m.newRegs.map(r => r.id); need(added.length === 3 && new Set(added).size === 3, 'three people added with three different IDs: ' + added.join(',')); }
+{ const added = s1.m.newRegs.map(r => r.id); need(added.length === 4 && new Set(added).size === 4, 'four people added with four different IDs: ' + added.join(',')); }
+{ const bdp = s1.m.newRegs.find(r => r.name === 'BACKDATED NEW PERSON');
+  need(!!bdp && bdp.id.endsWith('/' + BACKDATED_YEAR), "a new staff's id takes the START DATE's year (" + BACKDATED_START + '), not the day the script is run: ' + (bdp && bdp.id) + ' (expected it to end /' + BACKDATED_YEAR + ')'); }
 // the kinds of row the fixture must hold, or the check proves nothing
 { const dones = new Set(s1.m.out.map(o => o.done.split(':')[0].replace(/ \(.*$/, '').trim())); for (const d of ['ADDED', 'UPDATED', 'NOTHING TO CHANGE', 'LISTED TWICE', 'NO STAFF WITH THAT ID', 'THAT ID CARRIES ANOTHER NAME', 'NOT CHANGED']) need([...dones].some(x => x.startsWith(d.split(':')[0])), 'the realistic list holds a row of the kind ' + d);
   need(s1.m.out.some(o => o.done.includes('ACTIVE RECORDS CARRY')) && s1.m.out.some(o => o.done.includes('INACTIVE')) && s1.m.out.some(o => o.look.includes('the same account')) && s1.m.out.some(o => o.look.includes('of its words')), 'ambiguous, inactive and both kinds of close record are in the list'); }

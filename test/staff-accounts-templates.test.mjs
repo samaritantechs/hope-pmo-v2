@@ -98,9 +98,9 @@ test('the accounts template adds a person only when nobody is close and the depa
   has(D, "'HQ - CUSTOMER SERVICE'::text as new_zone");
   has(SD, "when l.cnt > 0 then 'NOT CHANGED: NOT FOUND UNDER THIS NAME; THE CLOSE RECORDS ARE LISTED'");
   has(SD, "when ni.id is not null then 'ADDED' else 'NOT ADDED: no zone named '");
-  // the next staff ID: initials of up to three words / a number past every number in use and past the count of rows / the year in East Africa
+  // the next staff ID: initials of up to three words / a number past every number in use and past the count of rows / the START DATE's own year (15 Dec 2026: handbook Part 239)
   has(SD, "select greatest(count(*), coalesce(max(case when split_part(id, '/', 2) ~ '^\\d{1,6}$' then split_part(id, '/', 2)::int end), 0)) as top from staff_registry");
-  has(SD, "to_char(now() at time zone 'Africa/Dar_es_Salaam', 'YYYY') as id");
+  has(SD, "to_char(coalesce(n.started, (now() at time zone 'Africa/Dar_es_Salaam')::date), 'YYYY') as id", "the id's own year follows the start date, same fallback reg_date already has, not the day the script is run");
   has(SD, 'order by x.pos limit 3) w) as initials');
 });
 

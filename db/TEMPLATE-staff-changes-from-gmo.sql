@@ -453,7 +453,8 @@ newrows as (   -- a new staff: nobody in the registry could be them, and a zone 
 ),
 newid as (
   select n.*, coalesce(nullif(n.initials, ''), 'STF') || '/' || case when n.serial < 1000 then lpad(n.serial::text, 3, '0') else n.serial::text end
-              || '/' || to_char(now() at time zone 'Africa/Dar_es_Salaam', 'YYYY') as id
+              || '/' || to_char(coalesce(n.started, (now() at time zone 'Africa/Dar_es_Salaam')::date), 'YYYY') as id
+     -- the ID's own year is the start date's year, same fallback as reg_date two lines below: a form filed in January about someone who started in December reads that December
   from newrows n
 ),
 ins as (
