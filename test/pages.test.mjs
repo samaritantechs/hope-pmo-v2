@@ -2807,6 +2807,22 @@ test('advance routing: Roles & access takes the approver role, the code form the
      scrolling right": a tab sets S.fit, the main list wraps to the card's width on a laptop, and the flag dies with the tab. */
   const staffV = adv.slice(adv.indexOf('VIEWS.advstaff'), adv.indexOf('function advStaffForm'));
   assert.ok(/S\.fit = true;/.test(staffV), 'HR staff data asks for the fitted list');
+  /* "those of GMO show them like NORTH - SULEIMAN MPOKI so that i sort with either remembrance": the Zone column's
+     own get() is pulled out of the real file and RUN, not just pattern-matched -- a GMO's row reads ZONE - NAME, a
+     plain officer's reads the bare zone, and clicking Zone to sort still groups a zone's staff together since the
+     GMO's own string still starts with the plain zone text. */
+  {
+    const zoneGet = staffV.match(/\{ key:'zone', label:'Zone', get: function\(r\)\{([\s\S]*?)\n\s*\} \},/);
+    assert.ok(zoneGet, 'the zone column carries its own get()');
+    const get = new Function('r', zoneGet[1]);
+    assert.equal(get({ zone: 'NORTH', role: 'GMO', name: 'SULEIMAN MPOKI' }), 'NORTH - SULEIMAN MPOKI', "a bare GMO role");
+    assert.equal(get({ zone: 'NORTH', role: 'GMO KAGERA', name: 'SULEIMAN MPOKI' }), 'NORTH - SULEIMAN MPOKI', "GMO plus a qualifier, same as advRoleWords_'s own GMO/GMO KAGERA example");
+    assert.equal(get({ zone: 'NORTH', role: ' gmo ', name: 'SULEIMAN MPOKI' }), 'NORTH - SULEIMAN MPOKI', 'case and stray spaces do not matter');
+    assert.equal(get({ zone: 'NORTH', role: 'Field Officer', name: 'JUMA' }), 'NORTH', 'a plain officer keeps the bare zone');
+    assert.equal(get({ zone: 'NORTH', role: 'GM', name: 'SOMEBODY' }), 'NORTH', "GM is not GMO -- advRoleWords_'s own distinction holds here too");
+    assert.equal(get({ zone: '', role: 'GMO', name: 'NOBODY HAS A ZONE' }), '', 'no zone at all stays blank, name or not');
+    assert.equal(get({ zone: 'DAR CENTER', role: 'GMO', name: null }), 'DAR CENTER - ', 'a GMO row with no name on file still shows the zone (nothing throws)');
+  }
   /* READ-ONLY FOR A GMO -- "grant gmos the staff db, so they see only staff of their zones/teams ... they cant open staff card =
      read only list ... only role MANAGEMENT and I can make the alterations": no New button, no card on a row, the what-to-send line. */
   assert.ok(/var edit = d\.canEdit !== false;/.test(staffV) && /ONROW = edit \? advStaffForm : null;/.test(staffV), 'a row opens the card only for an editor');

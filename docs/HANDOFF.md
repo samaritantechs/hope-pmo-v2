@@ -15963,3 +15963,66 @@ has to be.
 nothing run on the live book (there is no real batch waiting on this fix); the multi-part
 engine-paste mechanism stays out of service, as it already was, for the unrelated reason
 above; not read by a second reader.
+
+## Part 240 -- "GMOs say they cant see their own IDs at HR staff data yet they in their zones already" and "Sorting zones at HR staff data, those of GMO show them like NORTH - SULEIMAN MPOKI so that i sort with either remembrance": a read-only cause-finder for the first, a display fix for the second
+
+Two of the owner's words, 15 Dec 2026, sent in quick succession about the one screen,
+Wafanyakazi (HR) / HR staff data (the `advstaff` tab, `advStaff` in portal-core.js, drawn by
+`VIEWS.advstaff` in public/mod/advance.js). Read apart, because they are two different asks
+even though they share a screen, and one of them cannot be answered without the live book.
+
+**The first ("cant see their own IDs"), read against the code, not guessed:** `advStaff`
+filters the registry through `advZoneOk_(zones, r.zone)`, where `zones` is worked out from
+the VIEWER'S OWN access code's teams (`advZones_`: `teamsZoned(teamRows).filter(t =>
+teamAllowed(user, t.team))`, then `zonesOfTeams`). A GMO who cannot see themself in that
+list can be explained two genuinely different ways, and only the live book says which: (a)
+the GMO's own ROLE does not carry the `advstaff` tab at all (`EXTRA_TABS` lists it as
+grantable, not granted by default to anything but an admin), so the screen is closed to them
+before any zone question is even asked; or (b) the tab IS open, but the GMO's OWN row in
+`staff_registry` -- a separate record from the TEAMS they lead, filed by the staff-change
+scripts, not derived from Teams & Staff -- carries no zone, or a zone that does not equal
+what their access code's own teams resolve to. The owner's own words ("they in their zones
+already") are read as meaning their TEAMS are correctly zoned on Teams & Staff; that is a
+fact about a different table (`teams`) from the one `advStaff` filters (`staff_registry`),
+so being right in one proves nothing about the other. `db/RUN-ME-115-gmo-staff-visibility-
+read-only.sql` (read-only; pasted in the chat) answers both for every GMO-named access code
+in one pass, naming no sign-in code, only the plain facts the screen itself would already
+show an admin. **Built, tested against a scratch PostgreSQL loaded from the whole real
+schema with two made-up GMO rows (one with the tab missing from its role, one with the tab
+present but a blank staff_registry zone): the query told the two apart correctly.** Checked
+with the static lint (`tools/paste-checks/lint.mjs`) and the real-editor proof
+(`tools/paste-checks/typed-paste.mjs`, all eight ways a paste can arrive: unchanged in every
+one). Nothing changed; nothing was guessed between the two causes.
+
+**The second ("Sorting zones ... show them like NORTH - SULEIMAN MPOKI"), built:** on the
+same list, a row whose role begins GMO (read the same simple way `advRoleWords_`'s own
+"GMO" / "GMO KAGERA" example in portal-core.js already reads it: the role's first word,
+`/^GMO\b/i` against the trimmed role text) now shows its Zone cell as `ZONE - NAME` instead
+of the bare zone -- a new `get()` function on the Zone column (`public/mod/advance.js`,
+`VIEWS.advstaff`), which both the cell renderer (`cellText`) and the click-to-sort
+comparator (`cmpOn`) already honour when a column carries one, so this needed no change to
+either. Clicking the Zone header to sort still groups a zone's own staff together, because
+the GMO's own string still STARTS with the plain zone text (a shorter string sorts before a
+longer one sharing its prefix), which puts the zone's own GMO first in their own cluster as
+a natural side effect -- found, not aimed for, and it fits the owner's own "sort with either
+remembrance" exactly: the eye lands on the GMO's row while scanning the Zone column itself,
+recognisable by the zone name or by the person's own name, without a second glance at the
+Name column three cells over. Client-only, no read added, no server file touched.
+
+**Cost (CLAUDE.md section 1):** nothing on `/api/upload` or `/api/call`; no read added
+anywhere; the Zone column's text is a few characters longer for a GMO's own row and
+unchanged for everybody else's. **Checked:** a new test in `test/pages.test.mjs` that pulls
+the real `get()` function's own source out of the real file and RUNS it (not a regex guess at
+its behaviour) on seven cases -- a bare GMO role, "GMO KAGERA" (the exact pairing
+`advRoleWords_`'s own comment already uses), stray case and spacing, a plain officer kept
+bare, "GM" correctly NOT matching GMO (the same distinction `advRoleWords_` itself draws, for
+a different reason, and never crossed here either), no zone at all staying blank whatever the
+role, and a GMO row with no name on file not throwing; two deliberate breaks on the real file
+(dropping the GMO test entirely; matching the role by exact equality with no trim or case
+folding) each turned exactly that one test red, and the file was restored byte-identical
+before the fix was put back. `npm test`: 3618 pass, unchanged in count (the new assertions
+joined an existing test rather than adding one). `BUILD 2026-12-15-h` (a module changed).
+**Not done, said plainly:** nothing seen on the live book (this chat holds no database);
+`db/RUN-ME-115` is not run; whether the same "ZONE - NAME" treatment should reach a Manager's
+or an OPM's own row too, beside a GMO's, was not asked and is not built; not read by a second
+reader.

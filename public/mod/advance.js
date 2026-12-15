@@ -680,7 +680,17 @@ VIEWS.advstaff = function(){
        scroll right -- "the table should autofit width so that hr sees to status of active and inactive". */
     S.fit = true;
     S.rows = d.rows || [];
-    S.cols = [col('id','ID'), col('name','Jina / Name'), col('role','Wadhifa / Role'), col('zone','Zone'), col('phone','Simu / Phone'),
+    S.cols = [col('id','ID'), col('name','Jina / Name'), col('role','Wadhifa / Role'),
+      /* "those of GMO show them like NORTH - SULEIMAN MPOKI so that i sort with either remembrance" -- a GMO's zone
+         cell carries their own name too (ZONE - NAME), so clicking Zone to sort still groups a zone's staff together
+         (the string still starts with the plain zone, so it still sorts right beside them) while the GMO's own row is
+         unmistakable, and findable either way the name or the zone is the one that comes to mind first. advRoleWords_'s
+         own "GMO" / "GMO KAGERA" example (portal-core.js) is read the same simple way here: the role's first word. */
+      { key:'zone', label:'Zone', get: function(r){
+          var z = r.zone || '';
+          return (z && /^GMO\b/i.test(String(r.role||'').trim())) ? z + ' - ' + (r.name || '') : z;
+        } },
+      col('phone','Simu / Phone'),
       col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Tarehe ya kuanza / Start date','date'),
       col('birth_date','Kuzaliwa / Birth date','date'),
       {key:'status', label:'Status', cls:function(r){ return String(r.status||'').toUpperCase()==='INACTIVE' ? 'bad' : 'good'; }}];
