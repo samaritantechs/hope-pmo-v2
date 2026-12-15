@@ -15039,3 +15039,34 @@ unchanged (Wiki / Weekly, as before, so nobody's daily routine moves); the owner
 named "today's performance" first, so if the default should be the other way round, that is one
 line to change. Nothing seen on a live phone or the live portal -- this chat holds no database;
 not read by a second reader.
+
+### Addendum 1 -- "No need to hide by dot" (15 Dec), nothing changed
+
+> "No need to hide by dot on leaders weekly report button or slide." -- the owner, 15 Dec 2026,
+> right after this PR merged.
+
+Read against the code before answering, per the standing rule that a surprising instruction is
+checked against the rule that already governs it before it is called a gap (CLAUDE.md section 2,
+14 Nov). `.syncdot` is not a general "this is how you reach a hidden screen" convention -- it is
+ONE specific, director-ordered rule for ONE thing, stated in the owner's own words at the CSS
+comment above its definition (`public/app.html:243-246`): *"the directors hate exposing data so
+keep monthly in the chip ... remove it's naming and just put a dot like the blinking
+synchronization at phone calls"*. No name, no tooltip, a quiet 13-pixel pulse -- because the thing
+behind it (a MONTHLY board) is something the directors specifically did not want on the face of a
+screen. It is used in exactly three places: Weekly Report's own unlabeled pulse to `monthreport`
+(line 4282), Weekly Report's own unlabeled pulse to `teamtrend`, the GM's good-and-bad-team trend
+(line 6057), and Commission's own blinking dot to Month Commission (the "Kamisheni ya Mwezi"
+screen, Part 150 and after). Nowhere else.
+
+The two buttons this Part built are not that, and were never built as that: "Leo / Today's
+performance ▸" on Weekly Report and "◂ Wiki / Weekly" on Leader Reports are both
+`class="btn sm ghost"` -- full width, their own text, their own border, a visible background on
+hover -- sitting on the same week bar as the dot but sharing none of its class, its title
+attribute, or its unlabeled intent. Leader Reports had its own named sidebar tile from the day it
+was built and was never under the directors' "stay off the face of the screens" order; folding it
+into Weekly Report moved WHERE you click to reach it (section 2's own standing order, "folds into
+this tab"), never WHETHER it is named. Confirmed by reading the dot's three call sites and the two
+new buttons' markup side by side: no change needed, nothing in the code matched what was being
+asked to be undone.
+
+**Cost:** none. No file other than `CHAT.md` changed; no `BUILD` bump.
