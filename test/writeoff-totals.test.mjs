@@ -278,7 +278,7 @@ test('A TEAM IS FOUND AS THE REST OF THE SYSTEM FINDS IT ON BOTH SIDES: a deck t
   assert.equal(c.arrears_amt, 98000000);
 });
 
-test('SCREENS THAT NEVER DRAW THE ARREARS STOCK DO NOT ASK FOR THE CELLS (the commission board, the month report, the Expected sheets), AND THE ONES THAT DO ASK FOR THEM: one read for the dashboard, one for the others', async () => {
+test('SCREENS THAT NEVER DRAW THE ARREARS STOCK DO NOT ASK FOR THE CELLS (the commission board, the month report, the Expected sheets), AND THE ONES THAT DO ASK FOR THEM: one read for the dashboard, one for the others, and leader reports two (its own monthly window too)', async () => {
   const day = '2026-11-27';
   const E = (ref, over = {}) => ({ ref, full_name: 'C' + ref, contact: '0712000000', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'PAID', due_summary: '2/6', nc: 0,
     snapshot_type: 'today', snapshot_date: day, weekday: 'FRI', upload_batch: 'be-' + (over.snapshot_type || 't'), created_at: day + 'T04:00:00Z', ...over });
@@ -296,10 +296,14 @@ test('SCREENS THAT NEVER DRAW THE ARREARS STOCK DO NOT ASK FOR THE CELLS (the co
     assert.equal(r.n, 0, fn + ' draws no arrears stock and does not ask for the cells');
     if (fn === 'expected' || fn === 'expectedDay') assert.equal(r.out.totals.collected, 1500, fn + ': the register\'s own 500 is still in the collection (the register is read; only the cells are not)');
   }
-  for (const [fn, args] of [['weekly', {}], ['dashboardFull', {}], ['officerBoards', {}], ['leaderReports', {}]]) {
+  for (const [fn, args] of [['weekly', {}], ['dashboardFull', {}], ['officerBoards', {}]]) {
     const r = await reads(fn, args);
     assert.equal(r.n, 1, fn + ' draws the arrears stock and asks for the cells, once');
   }
+  /* leaderReports now draws TWO arrears stocks, not one (handbook Part 236): today's own, exactly as
+     before, and the month's -- a different window, so the two cannot share one read. */
+  const lr = await reads('leaderReports', {});
+  assert.equal(lr.n, 2, 'leaderReports draws today\'s arrears stock and the month\'s, two windows, two reads');
 });
 
 /* ------------------------------------------------------------------------------ the dashboard, whole */
@@ -534,10 +538,15 @@ test('THE LEADER REPORTS LEAVE THEM OUT OF THE TEAM\'S ARREARS AND CUSTOMERS, on
   assert.equal(without.totals.writtenOff, 0);
 });
 
-test('THE LEADER REPORTS ASK THE DATABASE FOR THE CELLS ONCE (teamProgress), not for the segments\' own window too, and the officer boards and the weekly report share that one read', async () => {
+test('THE WEEKLY REPORT, THE OFFICER BOARDS AND THE DASHBOARD ASK THE DATABASE FOR THE CELLS ONCE (teamProgress), not for the segments\' own window too, and share that one read', async () => {
   const asked = fn => screen(fn, true).then(r => r.db._asked.filter(a => a[0] === 'writeoff_cells').map(a => [a[1].p_from, a[1].p_to]));
-  assert.deepEqual(await asked('leaderReports'), [['2026-11-20', DAY]], 'one read, by the one window rule (the leader segments read no cells: they use initial minus current only)');
-  assert.deepEqual(await asked('weekly'), [['2026-11-20', DAY]]);
+  assert.deepEqual(await asked('weekly'), [['2026-11-20', DAY]], 'one read, by the one window rule (the leader segments read no cells: they use initial minus current only)');
   assert.deepEqual(await asked('officerBoards'), [['2026-11-20', DAY]]);
-  assert.deepEqual(await asked('dashboardFull'), [['2026-11-20', DAY]], 'and so does the portal\'s dashboard: all four share one memory');
+  assert.deepEqual(await asked('dashboardFull'), [['2026-11-20', DAY]], 'and so does the portal\'s dashboard: all three share one memory');
+});
+
+test('THE LEADER REPORTS ASK FOR THE CELLS TWICE (handbook Part 236): today\'s own week (teamProgress) and, by its own window, the calendar month (teamProgressMonth_)', async () => {
+  const asked = fn => screen(fn, true).then(r => r.db._asked.filter(a => a[0] === 'writeoff_cells').map(a => [a[1].p_from, a[1].p_to]));
+  assert.deepEqual(await asked('leaderReports'), [['2026-11-20', DAY], ['2026-11-01', DAY]],
+    'the week\'s own window first (today\'s performance, unchanged), then the month\'s (the 1st of the month to today): two different spans, so one memory cannot answer both');
 });

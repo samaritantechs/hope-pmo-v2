@@ -15469,3 +15469,130 @@ built to do).
 approval naming a different analyst than the team's own column is the test; by-role columns and
 the credit analyst's own "by team" question are still open, carried forward from Part 233; not
 read by a second reader.
+
+## Part 236 -- Leader Reports' third content type: a calendar-month comparison, same shape as
+today's own, through the same role grouping
+
+**The owner's words, on the same screen Part 231 had just finished folding Leader Reports into:**
+"Infact at leaders report it should be today, week and monthly" (15 Dec 2026). "Today" and "week"
+already existed (the "Leo / Today's performance" boards, Part 229, and the Orodha's own eight-day
+window, Part 231's `segments`); "monthly" did not, and was genuinely ambiguous -- at least three
+shapes fit the one sentence equally well (a month-to-date rollup off `performance_records`, a
+month's own calendar-day Orodha, or a calendar month read the same way today's own figure already
+is). Asked with `AskUserQuestion` rather than guessed, since each shape differs in cost and in
+what it would even be able to answer: `performance_records`' own `LEADER_COL` stamps only three
+of the seven roles this screen groups by (Part 235 found the identical gap for credit analysts),
+so a history-based monthly rollup could never cover OPM/Expected/Bike/PMO-Collection at all. **The
+owner answered: "Same as today's performance, over a month."**
+
+**Built, server side (`teamProgressMonth_`, a new function beside `teamProgress`):** the exact
+same two-deck comparison today's own figure already is -- an INITIAL deck against a CURRENT one,
+`recovered = initArrears - curArrears`, `progress` to one decimal, never a fake percentage when
+unpaired -- over the calendar month the shown week falls in rather than over today's own weekday.
+The initial side is pinned to the month's own 1st EXACTLY (`latestSnapshot(..., { onDate:
+monthStart })`: there is only one 1st of a month, so there is nothing to search for); the current
+side is the LATEST current deck within `[monthStart, curBound]`, where `curBound = min(monthEnd,
+today)` -- a month that has not finished yet is read only up to today, never into days that have
+not happened, and `notBefore: monthStart` stops the search reaching back into the PREVIOUS month's
+own current deck when nothing has been uploaded yet this month at all. `paired` is true whenever
+BOTH sides found something, deliberately NOT requiring the two dates to match (today's own
+`teamProgress` does require that, because its two decks are a same-day pair by definition; the
+month's two decks are three weeks apart by design, and requiring them to share a date would make
+`paired` false every single month). The role grouping itself (`groupLeaderRows_`, factored out of
+what `leaderReportsCompute_` used to do inline) is called TWICE, once over `tp.rows` for `sections`
+and once over `tpMonth.rows` for the new `monthSections` -- the SAME function, so a leader named
+on a team's recovery/manager/GMO/... column can never be a different person on the monthly boards
+than on today's.
+
+**A real bug, found by the write-off test before it shipped:** the month's write-off correction
+first looked a cell up TWICE, once by `ini.date` (the month's 1st) and once by `cur.date` (the
+latest current deck) -- mirroring, wrongly, how it reads at first glance as if it should work.
+`writeoff-model.mjs`'s own rule is explicit: a cell is generated only "for each day with a CURRENT
+defaulters deck" -- never for an initial-only date -- so the month's 1st, which is virtually never
+also a current-deck day, would never have found a cell, and the written-off customer's fall in
+arrears would have stayed inside `recovered`, which is exactly the thing the owner's own rule
+forbids ("recovery does not move", Part 176). The weekly report's own correction (`endDay`,
+`b.mondayDebt -= w.amount; b.curDebt -= w.amount`) already solves this correctly: look the cell up
+ONCE, by the CURRENT deck's own date, and subtract that SAME amount from BOTH ends. `teamProgressMonth_`
+now follows that exact precedent. **A second bug in the same block, caught by the same test
+immediately after the first fix:** `writeoffCellsFor_` runs its answer through `woLookup_`
+internally, which renames the RPC's own `arrears` column to `amount` on the way through (the same
+reshape `writeoffForWeek_`'s `.of()` wrapper stands on) -- the first fix kept reading `.arrears`
+off the renamed cell, which is `undefined`, and every affected figure silently became `NaN`
+(`JSON.stringify`'s own `NaN -> null`, so the symptom read as a blank field rather than a thrown
+error). Fixed to read `.amount`, with a code comment naming the rename so the next reader does not
+make the same assumption from the property's own, misleadingly-familiar name.
+
+**Built, client side (`VIEWS.reports`, `public/mod/reports.js`):** a third fold, `fold_('lrmonth',
+...)`, stacked under the existing today's-own boards and the Orodha's own fold -- closed by
+default, like the Orodha, so a screen that already offers two dense sections does not open a third
+unasked. Its own chip names the month and the two dates it compares (`2026-12 · 2026-12-01 →
+2026-12-10`); inside, the identical KPI-tile and per-role-board shape today's own section already
+has, built from `d.monthTotals`/`d.monthSections` rather than `d.totals`/`d.sections` -- the same
+`woLeftNote_` call for the Current arrears tile's write-off note, the same column shape
+(Teams/Which teams/Initial/Current/Recovered/Progress %/Cleared), so a reader who already knows
+how to read today's boards needs nothing new to read the month's.
+
+**Cost (CLAUDE.md section 1):** three more round trips on Leader Reports' own request -- two more
+deck reads (the month's initial and current snapshots) and one more write-off-cells read, for the
+month's own window rather than the week's; the two write-off windows cannot share one memory, since
+a calendar week and a calendar month are genuinely different spans. Measured on `test/speed.test.mjs`'s
+own fixture, honestly, not guessed: **24 -> 27 trips (un-migrated world), 20 -> 23 trips (migrated
+world), both raised by exactly 3 in both worlds, matching the three new reads precisely; rows
+24,541 un-migrated (well inside the 26,000 already budgeted, left unraised) and 4,661 migrated
+(over the tighter 4,500, raised to 5,000)**. The two pre-existing tests that pinned "Leader Reports
+asks for the write-off cells ONCE" and grouped it with the other once-only screens were read,
+understood, and rewritten to state the new, correct invariant (Leader Reports now legitimately asks
+TWICE, for two different windows) rather than weakened or deleted -- `test/writeoff-totals.test.mjs`'s
+own two tests now assert the exact pair of windows, in the order they are actually asked for
+(`['2026-11-20', DAY]` then `['2026-11-01', DAY]`), and that the OTHER three screens (weekly,
+officerBoards, dashboardFull) still ask only once, unchanged. Nothing added to `/api/upload` or
+`/api/call`.
+
+**Checked:** five new tests in `test/portal.test.mjs`, through the real `portalApi` dispatch:
+the basic comparison (genuinely different numbers from today's own, on purpose, with a
+`assert.notEqual` against today's own figure so a future refactor that accidentally fed the wrong
+rows in cannot pass by coincidence; the SAME leader found under the SAME role on both `sections`
+and `monthSections`, proving the one shared grouping function); the two distinct "nothing to
+compare yet" notes (no deck on the 1st vs. no current deck within the month), each its own
+sentence, `recovered` and `progress` both held at zero/null rather than guessed; the write-off
+correction (confirmed above, including the real bug it caught); and the week bar moving the month
+with it across a calendar-month BOUNDARY (stepping back into June shows June's own month, not
+July's -- the real clock's month is never consulted once `nowMs` has been rewritten by `asOfWeek`).
+**A sixth test was added after the first full deliberate-break run: `curBound = min(monthEnd,
+today)` passed every other test unbroken when changed to `curBound = monthEnd` outright, because
+every test's own current-deck row was dated well before today regardless of which bound won --
+the gap was real, not a weak break, and a dedicated test (a current deck dated AFTER today, within
+the same month, that must never be read as "the latest") now holds it.** Eight deliberate breaks
+on the final, fixed code, each on its own copy restored byte-identical afterward: monthStart using
+today's own day instead of the 1st; curBound ignoring today (closed by the sixth test above);
+`paired` dropping its current-deck check; the write-off `.amount`/`.arrears` bug reintroduced on
+purpose; the write-off correction applied to only one end instead of both; the two unpaired notes
+swapped; `monthSections` fed today's rows instead of the month's own; `monthIniDate`/`monthCurDate`
+swapped in the returned answer -- all eight caught on the final test set, none missed.
+
+A new real-browser check, `tools/browser-checks/portal-leader-reports-month.mjs` (there was no
+existing one for this screen at all -- Part 231's own fold shipped without one), drives the REAL
+`public/app.html` + `public/mod/reports.js` against a stub `/api/portal`, server-shaped exactly
+like the real answer: the fold renders closed by default (the same remembered-`<details>` rule
+every other fold on this screen already follows), its chip names the month and the two dates, its
+KPI tiles show the month's own figures (not the week's, and the write-off note's wording), both
+role boards render with figures distinct from today's own boards above them, a total row is never
+summed across roles, and the unpaired-month case renders the "no deck on the 1st" sentence with no
+board at all. **Run and confirmed RED first, on a copy of the client file with the whole monthly
+fold block removed** (surgically, by exact line range, to simulate the client half of this change
+never having shipped): of the 17 total points, 9 are reached and FAIL by name; the other 6, each
+depending on an element the removed block no longer puts on the page (a board, a row inside one),
+sit behind their own `if (element)` guard and are never even asked rather than wrongly passing or
+crashing the script; the remaining 2 reached points (whether anything threw, and a figure-bleed
+check that is vacuously true on an empty tile) correctly read PASS either way. All 17 pass once
+the file is restored (confirmed byte-identical against the snapshot first).
+
+Whole suite: 3,596 tests, all pass.
+
+**Not done, said plainly:** nothing seen on the live book -- the first real month with a genuine
+write-off confirmed inside it is the test; the client's new `d.monthRows` field (the raw,
+un-grouped team rows the server returns, mirroring `d.rows`) is not read by the page at all today,
+the same as today's own `d.rows` is kept for completeness rather than rendered directly; by-role
+columns across the whole screen, carried forward unresolved from Part 233, untouched here; not
+read by a second reader.

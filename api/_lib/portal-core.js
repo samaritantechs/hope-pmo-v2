@@ -40,7 +40,7 @@ import { LINK_KEY, LINK_MAX_ROLES, parseLinkRoles, roleKey, clearLinkRolesCache 
 import { isAdvApprover } from './adv-approver.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. Its own
    file since the shared dashboard reads it too -- see the header of adjustments.js. */
-import { adjReceived_, writeoffForWeek_, withAdj_, withAdjDef_, adjCountableRefs_, noteAdjustmentsWritten, tAdjusted,
+import { adjReceived_, writeoffForWeek_, writeoffCellsFor_, withAdj_, withAdjDef_, adjCountableRefs_, noteAdjustmentsWritten, tAdjusted,
   ADJ_RECEIVED_TARGETS, ADJ_ARREARS_TARGETS, ADJ_ARREARS_REOPENED } from './adjustments.js';
 /* IMPREST -- request, GM decision (portal or one-tap email), accountant funding, retirement,
    report. Its own file for the same reason adjustments.js is: it is a whole feature with its
@@ -6080,6 +6080,117 @@ async function teamProgress(db, user, _args, nowMs) {
     note: paired ? null : `No matching initial ${wd} deck -- Recovered shows 0 rather than a whole-book figure.` };
 }
 
+/** LEADER REPORTS, MONTHLY (handbook Part 236) -- the third content type, "today, week and
+    monthly" (the owner, 15 Dec 2026), asked after a one-line note and settled with one
+    question: of three shapes offered, the owner chose "same as today's performance, over a
+    month" -- the month's own FIRST deck (exactly the 1st) against the latest current deck
+    within the month, never past `nowMs` (which asOfWeek has already pinned to the shown
+    week's own Friday, so paging the week bar back keeps this bounded to what that week could
+    actually see -- the same "never a second, disconnected navigation axis" rule credit's own
+    monthly table (Part 235) already follows). Two deck reads, the write-off correction
+    teamProgress already applies, nothing from `/api/upload` or `/api/call`.
+
+    NOT a search for the EARLIEST deck in the month: the owner's own words name the 1st, and a
+    month whose 1st fell on a day nobody uploaded (a Sunday, a holiday) says so plainly rather
+    than silently reaching for a different day -- the same "say what was not done" rule
+    teamProgress's own `note` already follows for an unpaired weekday. */
+async function teamProgressMonth_(db, user, nowMs) {
+  const today0 = todayKey(nowMs);
+  const monthStart = today0.slice(0, 7) + '-01';
+  const monthEnd = monthEndOf_(today0.slice(0, 7));
+  const curBound = monthEnd < today0 ? monthEnd : today0;
+  const [ini, cur, wo] = await Promise.all([
+    latestSnapshot(db, 'defaulter_snapshots', { snapshot_type: 'initial' }, { onDate: monthStart }),
+    // notBefore stops this reaching back into a PRIOR month's current deck when nothing has
+    // been uploaded yet this month -- latestSnapshot's own date search otherwise walks back
+    // as far as it has to.
+    latestSnapshot(db, 'defaulter_snapshots', { snapshot_type: 'current' }, { notBefore: monthStart, notAfter: curBound }),
+    writeoffCellsFor_(db, user, { from: monthStart, to: curBound, nowMs }),
+  ]);
+  const teamsRows = await readTeamsAll(db);
+  const paired = ini.rows.length > 0 && cur.rows.length > 0;
+  const by = {};
+  const bump = (team, field, v) => {
+    const t = team || '(no team)';
+    if (!by[t]) by[t] = { team: t, initArrears: 0, curArrears: 0, initCust: 0, curCust: 0, recovery: null, gmo: null, manager: null, branch: null };
+    by[t][field] += v;
+  };
+  for (const r of scoped(user, ini.rows)) { bump(r.team, 'initArrears', num(r.arrears)); bump(r.team, 'initCust', 1); }
+  for (const r of scoped(user, cur.rows)) { bump(r.team, 'curArrears', num(r.arrears)); bump(r.team, 'curCust', 1); }
+  // `writeoffCellsFor_` answers the flat, already-scoped cells -- it runs them through
+  // `woLookup_` internally too, the same reshape `writeoffForWeek_`'s own `.of()` wrapper
+  // stands on, so a cell here is `{ team, date, amount, n }` (`amount`, never `arrears`: the
+  // raw RPC column is renamed on the way through `woLookup_`, the one place that SCOPES a
+  // write-off; the name is not re-chosen here). `.of()` itself is not exported, so this is a
+  // plain find over the array rather than a second copy of that lookup.
+  //
+  // ONE CELL, OFF BOTH ENDS -- the same rule the weekly report's own correction follows
+  // (`endDay`, `b.mondayDebt -= w.amount; b.curDebt -= w.amount`), because a cell is never
+  // generated for an INITIAL-only date (writeoff-model.mjs: "only the current deck"), and the
+  // month's 1st almost never has its own current deck too. Looking the cell up twice, once by
+  // each end's own date, would find nothing on the initial side and so leave the written-off
+  // customer's fall in arrears inside `recovered` -- the exact thing the owner's rule forbids
+  // ("recovery does not move", handbook Part 176). The current deck's own cell, the newest and
+  // so the only one that matters, is subtracted from the month's initial AND current figures
+  // alike, cancelling the delta it would otherwise create.
+  const woOf = (team, date) => (wo.cells || []).find(c => K(c.team) === K(team) && c.date === date) || null;
+  for (const t of Object.keys(by)) {
+    const wc = woOf(t, String(cur.date || '').slice(0, 10));
+    if (!wc) continue;
+    by[t].initArrears -= wc.amount; by[t].initCust -= wc.n;
+    by[t].curArrears -= wc.amount; by[t].curCust -= wc.n;
+    by[t].writtenOff = wc.amount; by[t].writtenOffN = wc.n;
+  }
+  for (const t of teamsRows) {
+    if (!by[t.team]) continue;
+    by[t.team].recovery = t.recovery || null; by[t.team].gmo = t.gmo || null; by[t.team].manager = t.manager || null;
+    by[t.team].branch = t.branch || null;
+  }
+  const rows = Object.values(by).map(r => ({
+    ...r,
+    recovered: paired ? r.initArrears - r.curArrears : 0,
+    cleared: Math.max(0, r.initCust - r.curCust),
+    progress: paired && r.initArrears > 0 ? Math.round(((r.initArrears - r.curArrears) / r.initArrears) * 1000) / 10 : null,
+  })).sort((a, b) => b.recovered - a.recovered);
+  return { month: monthStart.slice(0, 7), monthStart, monthEnd: curBound, iniDate: ini.date, curDate: cur.date, paired, rows,
+    note: paired ? null
+      : (!ini.rows.length ? `Hakuna deki la tarehe 1 ya mwezi huu (${monthStart}) bado / no deck on the 1st of this month yet -- Recovered shows 0 rather than a whole-book figure.`
+        : `Hakuna deki la sasa la mwezi huu bado / no current deck within this month yet -- Recovered shows 0 rather than a whole-book figure.`) };
+}
+
+/** THE ROLE GROUPING, shared by today's performance and the monthly view (handbook Part 236):
+    one team-progress-shaped row list (team/initArrears/curArrears/recovered/initCust/
+    curCust/cleared), grouped under each of TEAM_ROLE_COLS by the name Teams & Staff carries
+    for that role -- "(unassigned)" when none, exactly as leaderReportsCompute_'s own `sections`
+    always grouped `tp.rows`. Factored out so a second calendar window (the month) is read by
+    the SAME grouping rule rather than a second, driftable copy of it. */
+function groupLeaderRows_(rows, teamBy) {
+  return TEAM_ROLE_COLS.map(roleCol => {
+    const by = {};
+    for (const r of rows) {
+      const who = officerOf(teamBy, r.team, roleCol);
+      const b = bucket(by, who, { teams: 0, teamList: [], initArrears: 0, curArrears: 0,
+        recovered: 0, initCust: 0, curCust: 0, cleared: 0 });
+      b.teams++; b.teamList.push(r.team);
+      b.initArrears += r.initArrears; b.curArrears += r.curArrears;
+      b.recovered += r.recovered; b.initCust += r.initCust; b.curCust += r.curCust;
+      b.cleared += r.cleared;
+    }
+    const grows = Object.values(by).map(b => ({
+      leader: b.key, teams: b.teams, teamList: b.teamList.sort().join(', '),
+      initArrears: b.initArrears, curArrears: b.curArrears, recovered: b.recovered,
+      initCust: b.initCust, curCust: b.curCust, cleared: b.cleared,
+      progress: pctOf(b.recovered, b.initArrears),
+    })).sort((a, b) => b.recovered - a.recovered);
+    const sum = f => grows.reduce((s, r) => s + (r[f] || 0), 0);
+    return { role: roleCol, label: roleCol.toUpperCase(), rows: grows,
+      totals: { teams: sum('teams'), initArrears: sum('initArrears'), curArrears: sum('curArrears'),
+        recovered: sum('recovered'), initCust: sum('initCust'), curCust: sum('curCust'),
+        cleared: sum('cleared'), progress: pctOf(sum('recovered'), sum('initArrears')) },
+      unstaffed: grows.filter(r => r.leader === '(unassigned)').reduce((s, r) => s + r.teams, 0) };
+  }).filter(s => s.rows.length);
+}
+
 /** Leader Reports. Per-team numbers answer "how is this team doing"; a leader report answers
     "how is this PERSON doing" -- and most supervisors carry several teams, so their real
     performance is the roll-up across all of them. The same teams therefore appear under a
@@ -6106,35 +6217,18 @@ async function leaderReports(db, user, args, nowMs) {
 async function leaderReportsCompute_(db, user, args, nowMs) {
   const asOf = asOfWeek(nowMs, args && args.weekOf);
   nowMs = asOf.ms;
-  const tp = await teamProgress(db, user, {}, nowMs);
+  // TODAY and THE MONTH read in the same breath -- two independent deck comparisons, neither
+  // waiting on the other (Part 236).
+  const [tp, tpMonth] = await Promise.all([
+    teamProgress(db, user, {}, nowMs),
+    teamProgressMonth_(db, user, nowMs),
+  ]);
   const teamRows = await readTeamsAll(db);
   const teamBy = {};
   for (const t of teamRows) teamBy[K(t.team)] = t;
 
-  const sections = TEAM_ROLE_COLS.map(roleCol => {
-    const by = {};
-    for (const r of tp.rows) {
-      const who = officerOf(teamBy, r.team, roleCol);
-      const b = bucket(by, who, { teams: 0, teamList: [], initArrears: 0, curArrears: 0,
-        recovered: 0, initCust: 0, curCust: 0, cleared: 0 });
-      b.teams++; b.teamList.push(r.team);
-      b.initArrears += r.initArrears; b.curArrears += r.curArrears;
-      b.recovered += r.recovered; b.initCust += r.initCust; b.curCust += r.curCust;
-      b.cleared += r.cleared;
-    }
-    const rows = Object.values(by).map(b => ({
-      leader: b.key, teams: b.teams, teamList: b.teamList.sort().join(', '),
-      initArrears: b.initArrears, curArrears: b.curArrears, recovered: b.recovered,
-      initCust: b.initCust, curCust: b.curCust, cleared: b.cleared,
-      progress: pctOf(b.recovered, b.initArrears),
-    })).sort((a, b) => b.recovered - a.recovered);
-    const sum = f => rows.reduce((s, r) => s + (r[f] || 0), 0);
-    return { role: roleCol, label: roleCol.toUpperCase(), rows,
-      totals: { teams: sum('teams'), initArrears: sum('initArrears'), curArrears: sum('curArrears'),
-        recovered: sum('recovered'), initCust: sum('initCust'), curCust: sum('curCust'),
-        cleared: sum('cleared'), progress: pctOf(sum('recovered'), sum('initArrears')) },
-      unstaffed: rows.filter(r => r.leader === '(unassigned)').reduce((s, r) => s + r.teams, 0) };
-  }).filter(s => s.rows.length);
+  const sections = groupLeaderRows_(tp.rows, teamBy);
+  const monthSections = groupLeaderRows_(tpMonth.rows, teamBy);
 
   /* A BLANK PAGE IS NOT AN ANSWER. Progress here is measured by comparing THIS weekday's
      initial deck against its current one -- both are needed, and if either is missing there is
@@ -6146,6 +6240,13 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
           + 'Progress compares the INITIAL deck against the CURRENT one, so both are needed before anything can be shown.'
         : 'Timu hazina majina ya viongozi / no leader names are set on the teams table, so there is '
           + 'nobody to group these teams under. Fill in the recovery / GMO / manager columns under Teams.');
+  // The same "blank page is not an answer" rule, for the month -- "no deck on the 1st" and "no
+  // leaders named" are two different reasons to say, and teamProgressMonth_'s own `note`
+  // already knows which deck is missing, so it is not re-derived here.
+  const monthWhy = monthSections.length ? (tpMonth.note || '')
+    : (!tpMonth.rows || !tpMonth.rows.length ? (tpMonth.note || '')
+        : 'Timu hazina majina ya viongozi / no leader names are set on the teams table, so there is '
+          + 'nobody to group these teams under. Fill in the recovery / GMO / manager columns under Teams.');
 
   const segments = await leaderSegments_(db, user, nowMs, teamBy);
 
@@ -6155,6 +6256,17 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
     weekOf: asOf.weekOf, weekEnd: addDaysKey(asOf.weekOf, 4), asOfDate: todayKey(nowMs),
     pastWeek: asOf.past, weekRequested: asOf.requested, weekFuture: asOf.future,
     rows: tp.rows, sections, ...segments,
+    // THE MONTH (Part 236): the calendar month the shown week falls in -- the 1st's deck
+    // against the latest current one within it, grouped the same way as `sections`.
+    month: tpMonth.month, monthStart: tpMonth.monthStart, monthEnd: tpMonth.monthEnd,
+    monthIniDate: tpMonth.iniDate, monthCurDate: tpMonth.curDate, monthPaired: tpMonth.paired,
+    monthNote: monthWhy, monthRows: tpMonth.rows, monthSections,
+    monthTotals: { teams: tpMonth.rows.length,
+      initArrears: tpMonth.rows.reduce((s, r) => s + r.initArrears, 0),
+      curArrears: tpMonth.rows.reduce((s, r) => s + r.curArrears, 0),
+      recovered: tpMonth.rows.reduce((s, r) => s + r.recovered, 0),
+      writtenOff: tpMonth.rows.reduce((s, r) => s + (r.writtenOff || 0), 0),
+      writtenOffN: tpMonth.rows.reduce((s, r) => s + (r.writtenOffN || 0), 0) },
     totals: { teams: tp.rows.length,
       initArrears: tp.rows.reduce((s, r) => s + r.initArrears, 0),
       curArrears: tp.rows.reduce((s, r) => s + r.curArrears, 0),

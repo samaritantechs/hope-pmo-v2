@@ -9,7 +9,7 @@ import { fakeDb } from './fake-db.mjs';
 /* The two aggregates from db/migrations/2026-08-10-upload-status.sql. They replaced four
    unbounded whole-table reads on the upload page; `db()` below is a database that HAS them,
    and a plain fakeDb(tables()) is one that does not -- both states are exercised. */
-import { UPLOAD_STATUS_RPC, SNAPSHOT_TOTALS_RPC, LOAN_MONTH_RPC, DEFAULTER_GHOST_ROWS_RPC, EXPDF_RECOVERY_RPC, EXTRA_FOLLOWUP_RPC } from './snapshot-totals-rpc.mjs';
+import { UPLOAD_STATUS_RPC, SNAPSHOT_TOTALS_RPC, LOAN_MONTH_RPC, DEFAULTER_GHOST_ROWS_RPC, EXPDF_RECOVERY_RPC, EXTRA_FOLLOWUP_RPC, WRITEOFF_CELLS_RPC } from './snapshot-totals-rpc.mjs';
 /* A database that HAS the migrations -- which now includes the team-day totals function, because
    the defaulter book asks it which date each team's own latest deck is on. A plain fakeDb() is
    still the un-migrated world, and several tests use it deliberately. */
@@ -4624,6 +4624,125 @@ test('leader reports compute a past week from that week, not from today', async 
   // week's Friday, not this week's, so a leader stepping back sees THAT week's day columns.
   assert.equal(last.segDays.IJ, LASTFRI);
   assert.notEqual(last.segDays.IJ, now.segDays.IJ);
+});
+
+/* THE MONTHLY VIEW (Part 236) -- "it should be today, week and monthly" (the owner, 15 Dec), on
+   the very same screen, answered: "Same as today's performance, over a month". A second,
+   independent deck comparison beside teamProgress's own -- the month's own 1st against the
+   latest current deck within it -- fed through the SAME role-grouping function, so a reader
+   leaving a Monday's own distribution finds the identical shape one scroll down, over a
+   different span. */
+test('leader reports\' monthly view: the 1st of the month against the latest current deck within it, numbers genuinely different from today\'s, through the same role grouping as sections', async () => {
+  const JUL1 = '2026-07-01', MID = '2026-07-10';
+  const book = tables();
+  book.defaulter_snapshots = [
+    D('K1', 'KONGOWE', 12000, 'initial', 45, JUL1, 'WED'), D('K2', 'KONGOWE', 8000, 'initial', 45, JUL1, 'WED'),
+    D('K1', 'KONGOWE', 9000, 'current', 45, MID, 'FRI'), D('K2', 'KONGOWE', 5000, 'current', 45, MID, 'FRI'),
+    D('M1', 'MBAGALA', 9000, 'initial', 45, JUL1, 'WED'),
+    D('M1', 'MBAGALA', 4000, 'current', 45, MID, 'FRI'),
+  ];
+  const d = await portalApi(dbWithRpc(book), ADMIN, 'leaderReports', {}, NOW);
+
+  assert.equal(d.month, '2026-07');
+  assert.equal(d.monthStart, JUL1);
+  assert.equal(d.monthIniDate, JUL1);
+  assert.equal(d.monthCurDate, MID, 'the latest current deck WITHIN the month, not today\'s own');
+  assert.equal(d.monthPaired, true);
+  assert.equal(d.monthNote, '', 'paired: no note, the same empty-string shape today\'s own `note` already has');
+
+  const kongowe = d.monthRows.find(r => r.team === 'KONGOWE');
+  assert.equal(kongowe.initArrears, 20000); assert.equal(kongowe.curArrears, 14000);
+  assert.equal(kongowe.recovered, 6000); assert.equal(kongowe.progress, 30);
+  const mbagala = d.monthRows.find(r => r.team === 'MBAGALA');
+  assert.equal(mbagala.initArrears, 9000); assert.equal(mbagala.curArrears, 4000);
+  assert.equal(mbagala.recovered, 5000); assert.equal(mbagala.progress, 55.6, '5000/9000, rounded to one decimal');
+
+  assert.equal(d.monthTotals.initArrears, 29000); assert.equal(d.monthTotals.curArrears, 18000);
+  assert.equal(d.monthTotals.recovered, 11000);
+
+  // Numbers genuinely unlike today's own -- not a reused read of the same rows under another name.
+  assert.notEqual(d.monthRows.find(r => r.team === 'KONGOWE').initArrears, d.rows.find(r => r.team === 'KONGOWE').initArrears);
+
+  // The SAME grouping function as `sections`: KONGOWE's leaders (set on the teams table in
+  // tables()) are found under the identical role keys and hold the identical team list,
+  // whatever the figures underneath say.
+  for (const role of ['recovery', 'manager']) {
+    const todaySec = d.sections.find(s => s.role === role), monthSec = d.monthSections.find(s => s.role === role);
+    assert.ok(todaySec && monthSec, role + ' grouped on both');
+    const name = role === 'recovery' ? 'JUMA G' : 'BOSS';
+    assert.equal(monthSec.rows.find(r => r.leader === name).teamList, todaySec.rows.find(r => r.leader === name).teamList);
+  }
+  // MBAGALA names nobody, in either view.
+  assert.ok(d.monthSections.find(s => s.role === 'recovery').rows.find(r => r.leader === '(unassigned)'));
+});
+
+test('leader reports\' monthly view never reads past TODAY, even when the month still has days to run: a later deck within the month is not "the latest" yet', async () => {
+  const JUL1 = '2026-07-01', FUTURE = '2026-07-28';     // after TODAY (24 July), still inside the month (ends the 31st)
+  const book = tables();
+  book.defaulter_snapshots = [
+    D('K1', 'KONGOWE', 12000, 'initial', 45, JUL1, 'WED'),
+    D('K1', 'KONGOWE', 9000, 'current', 45, TODAY, 'FRI'),
+    D('K1', 'KONGOWE', 1, 'current', 45, FUTURE, 'TUE'),  // dated after today: not uploaded yet, as far as "now" is concerned
+  ];
+  const d = await portalApi(dbWithRpc(book), ADMIN, 'leaderReports', {}, NOW);
+  assert.equal(d.monthEnd, TODAY, 'the month has not finished, so the window stops at today, not its own last day');
+  assert.equal(d.monthCurDate, TODAY, 'the latest current deck ON OR BEFORE today -- never one dated after it');
+  assert.equal(d.monthRows.find(r => r.team === 'KONGOWE').curArrears, 9000, 'today\'s 9000, not the future row\'s 1');
+});
+
+test('leader reports\' monthly view: no deck on the 1st reads differently from no current deck within the month, and recovery never guesses at zero', async () => {
+  const JUL1 = '2026-07-01', MID = '2026-07-10';
+  const noIni = tables();
+  noIni.defaulter_snapshots = [D('K1', 'KONGOWE', 9000, 'current', 45, MID, 'FRI')];
+  const a = await portalApi(dbWithRpc(noIni), ADMIN, 'leaderReports', {}, NOW);
+  assert.equal(a.monthPaired, false);
+  assert.ok(/no deck on the 1st/.test(a.monthNote), a.monthNote);
+  const ka = a.monthRows.find(r => r.team === 'KONGOWE');
+  assert.equal(ka.recovered, 0); assert.equal(ka.progress, null, 'unpaired: never a percentage pretending to be one');
+
+  const noCur = tables();
+  noCur.defaulter_snapshots = [D('K1', 'KONGOWE', 9000, 'initial', 45, JUL1, 'WED')];
+  const b = await portalApi(dbWithRpc(noCur), ADMIN, 'leaderReports', {}, NOW);
+  assert.equal(b.monthPaired, false);
+  assert.ok(/no current deck within this month/.test(b.monthNote), b.monthNote);
+  assert.notEqual(a.monthNote, b.monthNote, 'two different reasons, said as two different sentences');
+});
+
+test('leader reports\' monthly write-off: the same confirmed amount comes off BOTH the month\'s initial and current arrears, so recovered does not move (the weekly report\'s own rule, Part 176, applied to the month\'s span)', async () => {
+  const JUL1 = '2026-07-01', MID = '2026-07-10';
+  const book = tables();
+  book.defaulter_snapshots = [
+    D('K1', 'KONGOWE', 12000, 'initial', 45, JUL1, 'WED'), D('K2', 'KONGOWE', 8000, 'initial', 45, JUL1, 'WED'),
+    D('K1', 'KONGOWE', 9000, 'current', 45, MID, 'FRI'), D('K2', 'KONGOWE', 5000, 'current', 45, MID, 'FRI'),
+  ];
+  book.writeoff_cases = [{ ref: 'K2', team: 'KONGOWE', reasons: [1], confirmed_at: MID + 'T08:00:00Z' }];
+  const db = fakeDb(book, { rpc: { ...SNAPSHOT_TOTALS_RPC, ...UPLOAD_STATUS_RPC, ...WRITEOFF_CELLS_RPC } });
+  const d = await portalApi(db, ADMIN, 'leaderReports', {}, NOW);
+
+  const k = d.monthRows.find(r => r.team === 'KONGOWE');
+  // K2's 5000 (its current-deck figure, the day the write-off cell is drawn from) comes off
+  // BOTH ends: 20000-5000=15000 initial, 14000-5000=9000 current -- never K2's INITIAL 8000,
+  // which no cell exists for (writeoff-model.mjs generates cells only for a day with a current
+  // deck, and the month's 1st almost never has one).
+  assert.equal(k.initArrears, 15000); assert.equal(k.curArrears, 9000);
+  assert.equal(k.recovered, 6000, 'K1 alone: 12000-9000, exactly what it was without K2 at all');
+  assert.equal(k.writtenOff, 5000); assert.equal(k.writtenOffN, 1);
+  assert.equal(d.monthTotals.writtenOff, 5000); assert.equal(d.monthTotals.writtenOffN, 1);
+});
+
+test('leader reports\' monthly view moves with the week bar across a month boundary: stepping back into June shows June\'s own month, not July\'s', async () => {
+  const JUN1 = '2026-06-01', JUNMID = '2026-06-10', JUNMON = '2026-06-22';   // a Monday inside June
+  const book = tables();
+  book.defaulter_snapshots = [
+    D('K1', 'KONGOWE', 30000, 'initial', 45, JUN1, 'MON'),
+    D('K1', 'KONGOWE', 10000, 'current', 45, JUNMID, 'WED'),
+  ];
+  const d = await portalApi(dbWithRpc(book), ADMIN, 'leaderReports', { weekOf: JUNMON }, NOW);
+  assert.equal(d.pastWeek, true, 'a week before this one');
+  assert.equal(d.month, '2026-06', 'and the month it fell in moved with it, not July\'s (today\'s real month)');
+  assert.equal(d.monthStart, JUN1);
+  const k = d.monthRows.find(r => r.team === 'KONGOWE');
+  assert.equal(k.initArrears, 30000); assert.equal(k.curArrears, 10000); assert.equal(k.recovered, 20000);
 });
 
 /* "Start with empty accessible navs for all roles except all for ADMIN so that i go set well

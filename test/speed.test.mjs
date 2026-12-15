@@ -416,7 +416,16 @@ const BUDGETS = [
      table behind it takes ten seconds, every screen is slow whatever its shape. What they DO
      catch is the thing I did to the Applications tab -- three full reads of one table where
      one would do -- which is the only part of "slow everywhere" that is mine to fix. */
-  ['Leader reports',          'leaderReports',       {}, ADMIN, 24, 26000, 20, 4500],
+  /* 24 -> 27 trips, 20 -> 23 trips, 4,500 -> 5,000 rows (2026-12-15, handbook Part 236): "it should be today, week and monthly"
+     -- the owner, of this same screen. The monthly view mirrors today's own (the month's first deck against the latest
+     current deck within it, the SAME role grouping function, `groupLeaderRows_`, used for both), so it costs exactly what
+     today's own comparison already costs: two more deck reads (the month's initial and current snapshots) and one more
+     write-off-cells read, for the month's own window rather than the week's -- three more round trips in BOTH worlds,
+     measured on this fixture (27 and 23). The two write-off windows cannot share one read: a week and a calendar month
+     are different spans, so this screen now legitimately asks for the cells twice, once each. Rows: 24,541 un-migrated,
+     well inside the 26,000 already there (unraised); 4,661 migrated, over the tighter 4,500, raised to 5,000. The
+     figures themselves cost nothing more to compute than today's own. A portal screen: nothing on an upload or a call. */
+  ['Leader reports',          'leaderReports',       {}, ADMIN, 27, 26000, 23, 5000],
   ['Month report',            'monthReport',         {}, ADMIN, 16,  5000, 22, 5500],
   ['Credit analysts',         'credit',              {}, ADMIN, 14,  4000, 12, 4200],
   /* 6 -> 7 trips and 1,000 -> 1,100 rows (2026-11-02): the Orodha / List carries Initial arrears
