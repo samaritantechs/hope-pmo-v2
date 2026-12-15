@@ -1308,6 +1308,48 @@ test('Leader Reports has no sidebar tile of its own; Weekly Report reaches it an
     'Leader Reports has a button back to the weekly report, carrying the chosen week across');
 });
 
+/* "switchable week (current/previous/next, Mon-Sun, no date picker)" -- item 13 of the 12 Dec
+   2026 standing order (handbook Part 232). The step arrows and the back-to-this-week jump
+   already serve current/previous/next (weekBar); this is the one piece of item 13 that is
+   purely about the week BAR itself and needed no new data: the free-typed native date field is
+   dropped for Weekly Report alone, an opt-in on the one shared weekBar() every other screen
+   (Dashboard, Commission, the Expected tab, Leader Reports, the Presentation) still calls with
+   no third argument. */
+test('Weekly Report\'s week bar drops the date picker; every other screen\'s keeps it', () => {
+  const core = appCore();
+  const barFn = core.slice(core.indexOf('function weekBar(d, extra, opts){'), core.indexOf('function wireWeekBar(){'));
+  assert.ok(barFn.length > 200, 'the function is found whole');
+  assert.ok(/var noPicker = !!\(opts && opts\.noDatePicker\);/.test(barFn), 'one flag, read off the third argument');
+  assert.ok(/noPicker\s*\n\s*\? '<span class="chip" style="font-weight:600">' \+ esc\(shown\) \+ '<\/span>'\s*\n\s*: '<input type="date" data-week="1" value="' \+ esc\(shown\) \+ '">'/.test(barFn),
+    'the input is replaced by the same week, as plain escaped text, never dropped silently');
+
+  // RUN it both ways: the markup itself, not only the source, differs exactly where it should.
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const bar = html => '<div class="bar">' + html + '</div>';
+  const weekBar = new Function('esc', 'bar', barFn + '\nreturn weekBar;')(esc, bar);
+  const d = { weekOf: '2026-12-14', weekRequested: '', pastWeek: false, weekFuture: false };
+  const withPicker = weekBar(d, '', {});
+  assert.ok(/<input type="date" data-week="1" value="2026-12-14">/.test(withPicker), 'with no option (or an empty one), the input is exactly as it always was');
+  assert.ok(!/<span class="chip" style="font-weight:600">/.test(withPicker), 'and the plain-text stand-in is not drawn alongside it');
+  const noPicker = weekBar(d, '', { noDatePicker: true });
+  assert.ok(!/<input type="date"/.test(noPicker), 'asked for, the native date field is gone');
+  assert.ok(/<span class="chip" style="font-weight:600">2026-12-14<\/span>/.test(noPicker), 'and the chosen Monday still shows, as text, where it stood');
+  assert.ok(/data-week-step="-1"/.test(noPicker) && /data-week-step="1"/.test(noPicker), 'the previous/next arrows stay (current/previous/next does not depend on the input)');
+  const onPast = weekBar({ ...d, pastWeek: true, weekEnd: '2026-12-11', asOfDate: '2026-12-15' }, '', { noDatePicker: true });
+  assert.ok(/Rudi wiki hii \/ Back to this week/.test(onPast), 'and "back to this week" -- the third word of current/previous/next -- is unaffected');
+
+  // THE ONE CALLER: Weekly Report passes the option; it is the only screen that does.
+  const weekly = core.slice(core.indexOf('VIEWS.weekly = function'), core.indexOf('VIEWS.complaints = function'));
+  assert.ok(/weekBar\(d, '<button class="syncdot"[\s\S]*?\{ noDatePicker: true \}\)/.test(weekly), 'Weekly Report\'s own weekBar call carries the option');
+  assert.equal((core.match(/noDatePicker/g) || []).length, 2, 'the word appears exactly twice in app.html: where weekBar reads it, and where Weekly Report alone sets it');
+
+  // EVERY OTHER SCREEN: untouched, by a plain count across the files that also print a week bar.
+  const presentJs = page('present'), reportsJs = page('reports');
+  assert.equal((presentJs.match(/noDatePicker/g) || []).length, 0, 'the Presentation never asks for it');
+  assert.equal((reportsJs.match(/noDatePicker/g) || []).length, 0, 'neither Commission nor Leader Reports (both in reports.js) ask for it');
+  assert.equal((core.match(/weekBar\(/g) || []).length, 4, 'the shared function has exactly these callers in app.html: the def itself, Dashboard, the Expected tab, Weekly Report');
+});
+
 /* "allow the pre-fillable info of loan recommendation at assessment plan and saving only -
    submitting will only happen at recommendation ... if assigned no = assessment plan number,
    merge both for the single customer into recommendation" -- the ONE recommendation form
