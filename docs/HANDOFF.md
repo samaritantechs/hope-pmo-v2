@@ -16173,3 +16173,115 @@ the same way on the code before this change, so they are stale and not broken by
 form, written before the form closed itself on a request with no costs) and
 `portal-repaint-wiring.mjs` (1 of 51: "no script error anywhere -- Error: HTTP 200"). Each is
 to be brought up to the page as `upload-mode.mjs` was (Part 189). Not read by a second reader.
+
+### Part 241, addendum 1 -- "Checking is not only for gmo but all roles .. all staff with imprests to retire faced that": the fix is every role's; the GMO file that printed access codes is corrected; the shape checker gets a command line; the staff of 15 Dec are answered from the chat's own record (19 Dec)
+
+**The owner's words, 19 Dec, while #946 was deploying:** "Work while remembering the non-pausing
+rule. In case of any sql, I'll find them" and, a little later, "Checking is not only for gmo but
+all roles .. all staff with imprests to retire faced that".
+
+**1. The retirement fix is every role's.** The second message answered a status line of mine that
+said "finishing the corrected GMO check": the owner read "GMO check" as the imprest check being
+for GMOs. It was a different matter (the file of section 2 below). Read in the code before it was
+answered: there is ONE retirement form (`imprestRetireDrawer_`, `public/mod/imprest.js`: the only
+caller of `imprestRetire` in the pages, the server and the Android sources) and ONE gate
+(`imprestRetire`, `api/_lib/imprest.js`), and neither reads a role, a team or a zone; the Imprest
+check queue lists every retired request. So #946 opened retirements for every staff member with an
+imprest to retire. A status line names a thing in full from now on ("the GMO HR-visibility file"),
+never by two words that also name something the owner is waiting on.
+
+**2. `db/RUN-ME-115` printed access codes, and no longer does.** The file of #945 (Part 240)
+selected `ac.code as access_code` for every GMO, two days after the rule "a query for the owner
+never prints an access code" (13 Dec, CHAT.md section 7; CLAUDE.md section 2: a sign-in code never
+leaves the server), and its own header said it named nobody's code. It was pasted to the owner on
+15 Dec. Corrected: a code is named by its holder's name, role and teams (`ac.teams as gmo_teams`);
+the header says what the first form did, says not to paste or forward the table it printed, and
+says the file is optional since the owner's answer of the same day ("GMOs already have zones from
+access codes, just ask them thir missing pieces", ledger A109). `test/sql-no-access-code.test.mjs`
+(new, 4 tests) reads every `db/RUN-ME-NNN` file from 102 on that reads the codes table, comments
+taken out, and fails if the code column is named at all; it proves it can see the fault (the first
+form of this file and three other shapes are caught, four clean shapes pass); it holds the
+corrected file to what it prints, to read-only, to the paste shape and to its header. On a scratch
+PostgreSQL made from `db/schema.sql`, the team-contacts migration and RUN-ME-114, with made-up
+GMOs whose codes are marker words, the file answers its three findings and no marker is in the
+output; the real-editor proof passes in all four ways. **Found, not changed:** `db/RUN-ME-016` and
+`db/RUN-ME-053` (both older than the rule) also select the code; nobody is asked to run them.
+**If the first form was run and its table shared with anybody, those GMOs' access codes are
+changed (User management, Access codes): the owner's decision, said to the owner.**
+
+**3. `tools/paste-checks/lint.mjs` has a command line.** It exported `typedPasteProblems` and
+nothing else: `node tools/paste-checks/lint.mjs <file>` did nothing and exited 0. I had run it
+that way and written "lint-clean" of files it had never read: the first corrected RUN-ME-115 was
+indented (not the shape), and one staff script had a bracket in a comment. Found on 19 Dec by
+calling the function. Now the file, run as a program, prints one line a file ("shape OK" or the
+problems) and exits 0 when all are clean, 1 on a problem, 2 when no file was named or one could
+not be read; importing it still runs nothing. The fourth test of the new file runs it as a
+program in each of those states. **A check that prints nothing has checked nothing: a claim is
+written only from what a check printed.**
+
+**4. The staff of 15 Dec, answered from the chat's own record (no name is committed).** The
+owner's complaint of 15 Dec ("you always say just not added yet those are staff details that are
+a must") was right in a way the notes did not show: the eight new officers of four Lake Coast
+teams had come with FULL forms in the owner's message of 15 Dec (07:12 East Africa time). The
+script built that day asked for each team with the word TEAM in front, Teams & Staff files the
+four without it, and every row answered "no zone could be found"; RUN-ME-113 then showed the four
+teams and their zone; and I asked the owner TWICE to send the names again, because after a
+compaction the summary said they were "not in a form this chat can read back". They were in the
+session's record all along (`~/.claude/projects/<project>/<session>.jsonl`). On 19 Dec the record
+was searched for the names, the forms were read out of the owner's own message, and two blocks
+were built and pasted in the chat (never committed; both compared byte for byte with the tested
+files through the record before the owner was told to run them):
+- **the eight added** (one statement, 9,035 characters): the proven zone lines of RUN-ME-113
+  copied, not rewritten; a team found with or without the word TEAM; a zone only when every
+  matching row of Teams & Staff gives the same one; nobody added whose name, other spelling,
+  account or 20-digit NIDA is already in the registry (ALREADY, with the staff ID); the staff ID
+  by the template's own rule (the year of the start date, Part 239). Tried on the scratch
+  database in four states of the teams table and seven of the registry, 18 checks, a second run
+  changing nothing.
+- **the other seven names in ONE statement** (4,452 characters): four switched off, one role
+  corrected, one moved to the Lake zone with no team (the owner's item of 19 Dec: a staff may be
+  filed with a zone and no team), one only looked up. Found by exact name; none or more than one
+  record is left alone and said; the move acts only when exactly ONE zone of Teams & Staff has the
+  word LAKE in its name and the record is filed under Mbeya (a rule that has to choose is a
+  guess); the answer's `_before` columns are the record as it stood (the statement's own
+  snapshot), which is the undo; for a name not found, up to six records that share two of its
+  words are listed. Tried in four states, a second run changing nothing, bystanders untouched.
+
+**A bug of mine found while rebuilding the ID rule: `lpad` CUTS.** The hand-written Muleba script
+of 15 Dec built the ID's number as `lpad(serial::text, 3, '0')`. In PostgreSQL `lpad` truncates a
+longer string: a four-digit number lost its last digit, and the two staff that script added both
+carry the same three-digit number (the owner's pasted answer shows it; nobody read it for that).
+The IDs are unique as whole strings (the portal's own rule, `advNextId_`, only ever promised
+that) and the sign-in works with them; the owner was told, with the recommendation to leave them
+and the offer of a guarded renumbering (only where the ID is not yet used by a sign-in, a request
+or a code). The master template never had the fault (`case when serial < 1000 then lpad(...) else
+serial::text end`); the 15 Dec batch of eight had it and added nobody. **The ID rule is copied
+from the template, never retyped, and a check of an add asserts the ID it expects.**
+
+**Cost (CLAUDE.md section 1).** None to the system: a read-only SQL file corrected, a tool given
+a command line, a test. Nothing on `/api/upload` or `/api/call`; no page changed, so `BUILD` and
+`CALL_BUILD` are unchanged.
+
+**Checked.** `test/sql-no-access-code.test.mjs` (4 tests); 12 deliberate breaks on a copy of the
+repository (the code column put back; a line indented; a bracket in a comment; the END line gone;
+the warning gone; a write slipped in; a later file that prints a code; the command line always
+exiting 0, running on import, silent for no file, skipping an unreadable file, printing nothing
+for a problem): 12 caught. The corrected file and the two staff blocks through
+`tools/paste-checks/typed-paste.mjs` (the same in all four ways) and through the checker's new
+command line. The whole suite passes (the count is in the pull request).
+
+**Mistakes of mine.** (1) The file that printed codes, and a header that said it did not: a
+sentence about what a file prints is written from its select list. (2) "Lint-clean" written from
+a command that printed nothing. (3) Asking the owner twice for forms the record held: **before
+the owner is asked to send anything again, the session's record is searched for it; the summary
+written at a compaction is not the record.** (4) `lpad` used without reading what it does to a
+longer string, and an answer table read only for the question asked of it. (5) A status line
+("the GMO check") that named one thing in words that fit another.
+
+**Not done, said plainly.** Nothing was run on the live book from here: the two staff blocks'
+answers are the owner's to paste back. One of the nine names of the 15 Dec reminder has no form
+in anything sent: he is only looked up. One of the four to switch off is tagged in the same group
+as a GMO: switching a staff record off does not touch an access code or Teams & Staff (said to
+the owner). RUN-ME-016 and RUN-ME-053 still select the code. The two IDs with the cut number are
+left as they are unless the owner says otherwise. Ledger A109 (the registry taking a GMO's zone
+from the access code's teams, and leaders asked for their missing pieces) is not built yet.

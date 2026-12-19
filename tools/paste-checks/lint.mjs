@@ -49,3 +49,26 @@ export function typedPasteProblems(text, { maxChars = 10000, endLine = /^-- END\
   });
   return out;
 }
+
+/* THE COMMAND LINE:  node tools/paste-checks/lint.mjs <file> [<file> ...]
+   One line a file: "shape OK", or what is wrong with it. Exit 0 when every file is clean, 1 when any file has a problem, 2 when no file was named or
+   one could not be read. Until 19 December 2026 this file had no command line at all: run this way it did nothing and exited 0, and "lint-clean" was
+   written of files it had never read (docs/HANDOFF.md Part 241, addendum 1). A check that cannot say no is not a check; this one says no. It runs only
+   when the file is the program itself, so importing typedPasteProblems (the tests do) runs nothing. */
+if (typeof process !== 'undefined' && process.argv && process.argv[1]) {
+  const { pathToFileURL } = await import('node:url');
+  if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+    const fs = await import('node:fs');
+    const files = process.argv.slice(2);
+    let code = 0;
+    if (!files.length) { console.error('usage: node tools/paste-checks/lint.mjs <file> [<file> ...]'); code = 2; }
+    for (const f of files) {
+      let text = null;
+      try { text = fs.readFileSync(f, 'utf8'); } catch (e) { console.error(f + ': could not be read (' + ((e && e.code) || 'error') + ')'); code = 2; continue; }
+      const problems = typedPasteProblems(text);
+      console.log(f + ': ' + (problems.length ? problems.join(' | ') : 'shape OK'));
+      if (problems.length && code === 0) code = 1;
+    }
+    process.exitCode = code;
+  }
+}
