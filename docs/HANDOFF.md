@@ -16026,3 +16026,150 @@ joined an existing test rather than adding one). `BUILD 2026-12-15-h` (a module 
 `db/RUN-ME-115` is not run; whether the same "ZONE - NAME" treatment should reach a Manager's
 or an OPM's own row too, beside a GMO's, was not asked and is not built; not read by a second
 reader.
+
+## Part 241 -- "Imprest retirement is telling people to fill actual expense and there is nowhere to do so, they can't submit even after I checked them. (This is urgent - people have been stuck throughout the week)": the retirement form gets the two feedback boxes the server had been asking for since 14 Dec
+
+The owner's words, 19 Dec 2026, the first thing in a message that also carried the status
+report they had given the GM and eleven new matters (CHAT.md section 2; ledger A110 to A122).
+This Part is the urgent one only.
+
+**What was wrong, and it was mine.** Part 230 (#927, 14 Dec) built item 7 of the 12 Dec
+tasking, "imprest retirement gated on officer/customer feedback THEN a new Imprest check
+admin-approval tab". The SERVER half of the gate shipped: `imprestRetire`
+(`api/_lib/imprest.js`) refuses a retirement that carries no `officerFeedback` or no
+`customerFeedback`, once `db/RUN-ME-112` is run. The owner ran that file the same day. The
+PAGE half never shipped: the retirement form (`imprestRetireDrawer_`, `public/mod/imprest.js`)
+was not given the two boxes and never sent the two fields. #927's page change added the
+check tab and nothing to the form. So from 14 Dec every retirement, however carefully
+filled, was answered "Andika tathmini yako mwenyewe ya safari hii. / Write your own
+assessment of this trip." in a toast that is gone after three seconds, for a box that was
+nowhere on the screen. And an approved imprest that is not retired closes every new request
+of that person (one imprest at a time), so a traveller could neither retire nor ask again.
+The Imprest check tab, which is what the owner could "check", lists only retirements that
+were already filed: nothing done there could open the door. Five days.
+
+**How it got past everything.** (1) Every test of Part 230 called the server directly and
+passed the two fields itself, so the gate "worked". (2) The one browser check of the imprest
+screens (`portal-imprest.mjs`) answers the page from a stub, which cannot refuse anything,
+and it covers the request form, not the retirement. (3) Part 230's own notes, and CHAT.md's
+entry for #927, say "the existing retirement form now also asks for a short box of the
+officer's own assessment and one of the customer's": that sentence was written from the
+plan, not from the page, and it was false. (4) "Nothing seen on a live phone or the live
+portal" was said under Not done, and nothing walked a retirement from the form to the
+server anywhere else either.
+
+**Reproduced first** (CHAT.md section 2, 23 Nov: a report is replayed through the real code
+before anything is said). `tools/browser-checks/portal-imprest-retire.mjs` (new, kept): the
+REAL page and module in a real browser against the REAL `portalApi` over the test database,
+as the traveller: request, approval and funding made by the server's own functions, then the
+request tab, a tap on the row, "Jaza retirement / File retirement", a receipt photo, Send.
+On the code as merged: the form has no feedback box, the request IS sent, the server refuses
+it with the sentence above, the request stays unretired and the new-request button stays
+closed. Of the check's 31 points 7 pass and 24 fail there.
+
+**What changed.**
+
+*The form* (`imprestRetireDrawer_`): two boxes between the notes and the receipt photos,
+"Tathmini yako ya safari hii / Your own assessment of this trip *" (`#irOfb`) and "Maoni ya
+mteja au mahali ulipotembelea / Feedback from the customer or place you visited *"
+(`#irCfb`), each three lines, 1,000 characters (what the server keeps), each with one line
+of help under it; the line at the top of the form says the two boxes are required. Send
+refuses an empty box (blanks are empty) ON THE PAGE, in the server's own sentence, before
+the question about the photos and before anything is sent; the box is marked and given the
+cursor. Both texts are sent, trimmed. **A refusal now STAYS on the form** (`#irWhy`, under
+the Send button, for the page's refusals and the server's alike): a toast lasts 3.2 seconds,
+which is how a person ends up reporting "it is telling people to fill something" without
+being able to say what.
+
+*The server tells the page whether to draw the boxes.* `imprestMine` answers
+`feedbackRequired`, computed by the ONE test `imprestRetire` applies (`feedbackRequired_`);
+the request screen keeps it (`IMPREST_FEEDBACK_REQUIRED`) for the form, which is opened from
+that screen's rows and from an e-mail's deep link alike. A server that says nothing draws
+the boxes: a box nobody needed costs a sentence, a missing one cost a week. Where the boxes
+are not drawn the form sends NEITHER field.
+
+*The two sentences are one definition.* `NEED_OFFICER_FEEDBACK` and
+`NEED_CUSTOMER_FEEDBACK` (exported from `imprest.js`); the page's copies are held equal to
+them by a test.
+
+*A page from before the fix is told to reload.* A request that carries neither field cannot
+come from a form that has the boxes. It is answered `RETIRE_FORM_OLD`: close the app and
+open it again (or reload the page), the form now has two new boxes; never "write", which is
+what sent people looking for a box. The page reloads itself when it sees the new `BUILD`
+(within about fifteen minutes, or at the next opening), so this is the sentence a person
+meets in that gap.
+
+*A second fault in the same gate, found by reading it, not live on the owner's book.* The
+gate trusted a memory ("the check columns are missing") that each server process keeps for
+one minute and that a new process does not have. On a book that has NOT run `db/RUN-ME-112`
+a retirement sent more than a minute after the last list read, or answered by another
+process, was refused for the boxes too, although that book cannot store them (reproduced:
+test 9 of the new file fails on the code as merged with the same sentence). Now, only on the
+way to a refusal, the database itself is asked whether the two columns exist
+(`feedbackColsThere_`: one row, one small read); a book without them is never refused for
+them. A retirement that carries both texts never makes that read.
+
+*Where the texts are read.* The report's own drawer of a request now shows the two texts
+under the retirement's figures (it showed them on the Imprest check tab only), drawn as
+text.
+
+*The helper* (CHAT.md section 2, 1 Dec: a change staff will see teaches Claudian-PMO in the
+same commit): the card `hr-imprest-retire` says the retirement gives the actual costs, two
+required boxes and 1 to 3 receipt photos. 374 characters where it had 375; every stored
+question for six kinds of person gets the same cards before and after (0 changed).
+
+**What staff do.** Nothing to install and nothing to run. Open the portal (inside the app
+or in a browser); if it was already open, close it and open it again. Imprest request, tap
+the approved request in the list, "Jaza retirement / File retirement", type the actual
+costs, fill the two boxes, attach at least one receipt photo, Send. The new request opens as
+soon as the retirement is filed.
+
+**Cost (CLAUDE.md section 1).** Nothing on `/api/upload` or `/api/call`. `imprestMine`
+reads nothing more (the flag is what its own list read has just learnt; `test/speed.test.mjs`
+unchanged). A retirement that carries both texts costs no read it did not cost before
+(counted in a test). One one-row read is added only on the way to a refusal. Each browser
+reloads the portal page once (`BUILD 2026-12-19-a`); `CALL_BUILD` unchanged.
+
+**Checked.** `test/imprest-retire-form.test.mjs` (new, 13 tests): the form's own code RUN
+on stand-ins (the boxes, the order, the page's refusals, what is sent, a server refusal
+kept on the form, the no-box form); **a structural pin: every argument `imprestRetire` reads
+off its arguments is one the form sends** (the fault itself, as a test); the two sentences
+equal; `feedbackRequired` on both kinds of book; the cold process on a book without the
+migration; no read for a complete retirement; the old page's sentence; the order the boxes
+are asked for; texts cut to 1,000. **On a frozen copy of the code as merged 10 of the 13
+fail, each for the fault it is about; the 3 that pass there hold what did not change.** The
+older gate test of Part 230 is brought up to it (neither field: reload; both empty: the
+officer's sentence). The browser check: 31 points on the fix (the last two: with the retirement filed, a NEW
+request goes through the real request form, so the cycle closes), the pictures looked at (a
+phone, 390 pixels: the two boxes, the lasting note under the button). **Deliberate breaks on
+a copy of the repository: 26 (12 of the server, 14 of the form). The unit tests caught 25 at
+the first run; the 26th (the report's drawer drawing a typed text as markup) was seen only
+by the real browser, so a pin was added and it is caught by both now. The nine page-level breaks were also put to the real browser check: all nine fail a named point there.**
+The whole suite: 3,631 tests, all pass.
+
+**Mistakes of mine.** (1) The fault itself: a refusal was shipped for a field the form
+could not send, and the notes said the form had it. (2) A sentence about what a screen does
+was written from the plan. From now on (CHAT.md section 7): a server refusal for a missing
+field is tested FROM THE FORM, by running the page's own send and holding that every
+argument the server reads is one the form sends; and "the form asks for X" is written only
+after `grep` finds X in the page. (3) The gate's memory was one process's and a minute old,
+and Part 230 described that as a rare first-request case; it was most requests on a book
+without the migration. (4) In this change: my break runner cut a line in the middle of a
+character and crashed on the first browser run (it reads bytes now); the first form of the
+browser check crashed on the old page instead of failing a point (a missing box is a failed
+point now).
+
+**Not done, said plainly.** Nothing was seen on the live portal or on a phone: this chat
+holds no database, so that the block is gone is proved on the test database, in a real
+browser, against the real server code. The retirements refused during the five days were
+never stored: there is nothing to recover, staff file them again. Whether the two boxes
+should be required for every purpose of trip (training, boosting, follow-up) alike is the
+owner's; they are required for all, as Part 230 read the order. A sweep that holds EVERY
+form of the portal to the arguments its server function requires is not built (only the
+retirement is held); offered. The other forms' refusals are still toasts only. No `hints`
+tip (the form says what it needs). **Found, not changed: two older kept browser checks fail
+the same way on the code before this change, so they are stale and not broken by it:**
+`portal-imprest.mjs` (3 of 13 points: it expects the request form's Submit open on an empty
+form, written before the form closed itself on a request with no costs) and
+`portal-repaint-wiring.mjs` (1 of 51: "no script error anywhere -- Error: HTTP 200"). Each is
+to be brought up to the page as `upload-mode.mjs` was (Part 189). Not read by a second reader.

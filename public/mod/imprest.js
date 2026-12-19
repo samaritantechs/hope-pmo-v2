@@ -297,6 +297,8 @@ function imprestDetailsDrawer_(r, opts){
             + '<tr><td><b>JUMLA HALISI / ACTUAL</b></td><td class="r"><b>'+money(t.total)+'</b></td></tr>'
             + '</tbody></table>'
             + (t.notes?'<div style="white-space:pre-wrap;font-size:12px">'+esc(t.notes)+'</div>':'')
+            + (t.officerFeedback?'<div style="font-size:12px;margin-top:6px"><b>Tathmini ya afisa / Officer\'s own assessment</b><div style="white-space:pre-wrap">'+esc(t.officerFeedback)+'</div></div>':'')
+            + (t.customerFeedback?'<div style="font-size:12px;margin-top:6px"><b>Maoni ya mteja au mahali / Customer or place feedback</b><div style="white-space:pre-wrap">'+esc(t.customerFeedback)+'</div></div>':'')
           : '<div>Halisi / Actual: <b>'+money(r.retireTotal||0)+'</b></div>')
         + '<div>Salio / Balance: <span class="chip '+imprestBalanceCls_(r)+'">'+esc(imprestBalanceText_(r))+'</span></div>'
         + '<button class="btn sm ghost" style="margin-top:6px" data-impp="'+esc(r.id)+'">Picha za risiti / Receipt photos</button>'
@@ -348,16 +350,38 @@ function imprestDetailsDrawer_(r, opts){
 
 /* THE RETIREMENT DRAWER. Actuals start at what was asked for -- most trips cost about what
    they were costed at, and the traveller edits the lines that differed. Photos are shrunk AS
-   they are chosen, so the size is known before Send rather than discovered by a slow upload. */
+   they are chosen, so the size is known before Send rather than discovered by a slow upload.
+
+   THE TWO FEEDBACK BOXES (19 Dec 2026).
+     "Imprest retirement is telling people to fill actual expense and there is nowhere to do so,
+      they can't submit even after I checked them. (This is urgent - people have been stuck
+      throughout the week)" -- the owner.
+   The server has refused a retirement with no officer feedback and no customer feedback since
+   db/RUN-ME-112 was run (imprestRetire, Part 230), and this form was never given the boxes: every
+   Send was refused for something nobody could type, and an unretired imprest closes the next
+   request. The boxes are here now, drawn exactly when the server says a retirement needs them
+   (imprestMine -> feedbackRequired, kept in IMPREST_FEEDBACK_REQUIRED by the request screen; a
+   server that says nothing draws them: a box nobody needed costs a sentence, a missing one cost a
+   week). An empty box is refused HERE, in the server's own two sentences (held equal to the
+   server's by test/imprest-retire-form.test.mjs), before anything is sent and before the question
+   about the photos. And a refusal, the page's or the server's, STAYS under the Send button
+   (#irWhy): a toast is gone in three seconds, which is how a person ends up saying the form told
+   them something and they do not know what.
+   tools/browser-checks/portal-imprest-retire.mjs walks this form against the real server. */
 var IMPREST_RETIRE_INFLIGHT = {};
+var IMPREST_FEEDBACK_REQUIRED = true;
+var IMPREST_NEED_OFFICER_FEEDBACK = 'Andika tathmini yako mwenyewe ya safari hii. / Write your own assessment of this trip.';
+var IMPREST_NEED_CUSTOMER_FEEDBACK = 'Andika maoni ya mteja au mahali ulipotembelea. / Write feedback from the customer or place you visited.';
 
 function imprestRetireDrawer_(r){
   if (IMPREST_RETIRE_INFLIGHT[r.id]) { toast('Retirement ya safari hii inatumwa bado — subiri ijibiwe. / This retirement is still being sent; wait for the answer.', true); return; }
   var photos = [null,null,null], seq = [0,0,0], pending = 0, invalid = false;
+  var fb = IMPREST_FEEDBACK_REQUIRED !== false;
   drawer('<h3>Retirement — '+esc(r.destination||r.travelDate||'')+'</h3>'
     + '<div class="sub">Imeidhinishwa <b>'+money(r.approved||0)+'</b> · safari '+esc(r.travelDate||'')+'</div>'
-    + '<div class="mut" style="font-size:11px;margin:4px 0 8px">Andika gharama HALISI ulizotumia, kisha weka picha za risiti (hadi 3). '
-    + '/ Enter what you ACTUALLY spent, then attach receipt photos (up to 3).</div>'
+    + '<div class="mut" style="font-size:11px;margin:4px 0 8px">Andika gharama HALISI ulizotumia, '
+    + (fb ? 'jaza visanduku viwili vya tathmini (lazima), ' : '') + 'kisha weka picha za risiti (hadi 3). '
+    + '/ Enter what you ACTUALLY spent, ' + (fb ? 'fill the two feedback boxes (required), ' : '') + 'then attach receipt photos (up to 3).</div>'
     + '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">'
     + '<div style="flex:1;min-width:120px" class="fld"><label>Nauli / Fare (iliombwa '+money(r.fareAmount)+')</label><input id="irFare" type="number" min="0" step="1" value="'+(r.fareAmount||0)+'"></div>'
     + '<div style="flex:1;min-width:120px" class="fld"><label>Malazi / Accommodation (iliombwa '+money(r.accomAmount)+')</label><input id="irAccom" type="number" min="0" step="1" value="'+(r.accomAmount||0)+'"></div>'
@@ -370,16 +394,32 @@ function imprestRetireDrawer_(r){
     + '<div style="display:flex;justify-content:space-between;margin:8px 0 2px"><b>JUMLA HALISI / ACTUAL</b><b id="irTotal">0</b></div>'
     + '<div style="display:flex;justify-content:space-between;margin:0 0 8px"><span>Salio / Balance</span><span id="irBal">—</span></div>'
     + '<div class="fld"><label>Maelezo / Notes</label><textarea id="irNotes" rows="2"></textarea></div>'
+    + (fb
+      ? '<div class="fld"><label>Tathmini yako ya safari hii / Your own assessment of this trip *</label>'
+        + '<textarea id="irOfb" rows="3" maxlength="1000"></textarea>'
+        + '<div class="mut" style="font-size:11px;margin-top:3px">Ulifanya nini, nini kilifanikiwa, nini hakikwenda sawa. / What you did, what worked, what did not.</div></div>'
+        + '<div class="fld"><label>Maoni ya mteja au mahali ulipotembelea / Feedback from the customer or place you visited *</label>'
+        + '<textarea id="irCfb" rows="3" maxlength="1000"></textarea>'
+        + '<div class="mut" style="font-size:11px;margin-top:3px">Mteja au wenyeji walisema nini. / What the customer or the people there said.</div></div>'
+      : '')
     + [1,2,3].map(function(i){
         return '<div class="fld"><label>Picha ya risiti '+i+' / Receipt photo '+i+(i===1?' *':'')+'</label>'
           + '<input id="irP'+i+'" type="file" accept="image/*">'
           + '<div id="irV'+i+'" class="mut" style="font-size:11px;margin:-4px 0 6px"></div></div>';
       }).join('')
-    + '<button class="btn w" id="irSend" style="margin-top:10px">Wasilisha retirement / File retirement</button>');
+    + '<button class="btn w" id="irSend" style="margin-top:10px">Wasilisha retirement / File retirement</button>'
+    + '<div id="irWhy" class="note bad" role="alert" style="display:none;margin-top:8px"></div>');
   var num = function(id){ var el=$(id), v=el?el.value:''; if (v===''||v==null) return 0; var n=Number(v);
     if (!isFinite(n)||Math.floor(n)!==n||n<0){ invalid=true; if (el) el.style.borderColor='var(--bad)'; return 0; }
     if (el) el.style.borderColor=''; return n; };
   var gate = function(){ var b=$('#irSend'); if (b) b.disabled = pending>0||invalid; };
+  /* WHY NOT: the reason a Send did nothing, kept on the form until the next try (and toasted, as every
+     refusal here always was). `el` is the box to put right: marked, and given the cursor. */
+  var why = function(msg, el){
+    var w = $('#irWhy'); if (w) { w.textContent = msg || ''; w.style.display = msg ? 'block' : 'none'; }
+    if (msg) toast(msg, true);
+    if (el) { el.style.borderColor = 'var(--bad)'; try { el.focus(); } catch (e) {} }
+  };
   var recalc = function(){
     invalid = false;
     var t = num('#irFare')+num('#irAccom')+num('#irO1')+num('#irO2')+num('#irO3');
@@ -390,6 +430,7 @@ function imprestRetireDrawer_(r){
     gate();
   };
   ['#irFare','#irAccom','#irO1','#irO2','#irO3'].forEach(function(id){ var el=$(id); if (el) el.oninput=recalc; });
+  ['#irOfb','#irCfb'].forEach(function(id){ var el=$(id); if (el) el.oninput=function(){ el.style.borderColor=''; }; });
   recalc();
   [1,2,3].forEach(function(i){
     var inp = $('#irP'+i), v = $('#irV'+i);
@@ -413,19 +454,30 @@ function imprestRetireDrawer_(r){
   });
   $('#irSend').onclick = function(){
     var b = this;
+    why('');
+    /* The two boxes, in the order they stand on the form and before the photos are asked about: an
+       empty one is refused here, with the server's own sentence, and nothing is sent. */
+    var ofb = $('#irOfb'), cfb = $('#irCfb');
+    var ofbText = ofb ? String(ofb.value||'').trim() : '', cfbText = cfb ? String(cfb.value||'').trim() : '';
+    if (ofb && !ofbText) { why(IMPREST_NEED_OFFICER_FEEDBACK, ofb); return; }
+    if (cfb && !cfbText) { why(IMPREST_NEED_CUSTOMER_FEEDBACK, cfb); return; }
     var got = photos.filter(Boolean);
-    if (!got.length) { toast('Weka angalau picha moja ya risiti. / Attach at least one receipt photo.', true); return; }
+    if (!got.length) { why('Weka angalau picha moja ya risiti. / Attach at least one receipt photo.'); return; }
     if (got.length<3 && !confirm('Umeweka picha '+got.length+' kati ya 3. Wasilisha hivyo? / Only '+got.length+' of 3 photos. File anyway?')) return;
     b.disabled = true; IMPREST_RETIRE_INFLIGHT[r.id] = true;
-    srv('imprestRetire', { id:r.id, fareActual:$('#irFare').value, accomActual:$('#irAccom').value,
+    var send = { id:r.id, fareActual:$('#irFare').value, accomActual:$('#irAccom').value,
       other1Actual:$('#irO1').value, other2Actual:$('#irO2').value, other3Actual:$('#irO3').value,
-      notes:$('#irNotes').value, photos:got }).then(function(d){
+      notes:$('#irNotes').value, photos:got };
+    /* Sent only when the boxes are on the form: a form without them sends NEITHER field, which is how
+       the server tells a page that has no box (it says to reload) from a box left empty. */
+    if (ofb || cfb) { send.officerFeedback = ofbText; send.customerFeedback = cfbText; }
+    srv('imprestRetire', send).then(function(d){
         delete IMPREST_RETIRE_INFLIGHT[r.id];
         toast('Retirement imewasilishwa · halisi '+money(d.total)+' · salio '+money(d.balance)
           + (d.pushed ? ' · simu ' + d.pushed + ' imearifiwa / phone(s) buzzed' : '')
           + (d.pushNote ? ' · arifa ya simu: ' + d.pushNote : ''));
         closeDrawer(); render({ force:true });
-      }, function(e){ delete IMPREST_RETIRE_INFLIGHT[r.id]; b.disabled=false; toast(String(e.message||e), true); });
+      }, function(e){ delete IMPREST_RETIRE_INFLIGHT[r.id]; b.disabled=false; why(String(e.message||e)); });
   };
 }
 
@@ -620,6 +672,9 @@ VIEWS.impreq = function(){
     /* THE PERSONAL DASHBOARD -- "dashboards of applications per signed in user". Built here,
        from the same rows the history table below already holds: no second read for it. */
     IMPREST_CONFIRM_ROWS = d.confirm || [];
+    /* Whether a retirement needs its two feedback boxes: the server's word (imprestMine), kept for the
+       retirement form, which is opened from this screen's rows and from an e-mail's deep link alike. */
+    IMPREST_FEEDBACK_REQUIRED = d.feedbackRequired !== false;
     HEAD = imprestConfirmCard_(IMPREST_CONFIRM_ROWS)
       + '<div class="kpis">'
       + kpi('Maombi yangu / My requests', money(rows.length))
