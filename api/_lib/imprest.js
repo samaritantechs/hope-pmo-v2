@@ -383,6 +383,49 @@ const ckMissing_ = e => {
     || /Could not find the '(checked_at|checked_by|check_flagged|check_comment)' column/i.test(s);
 };
 const ckNotReady_ = db => { const st = ckState.get(db); return !!(st && st.ready === false && Date.now() - st.at < CK_RETRY_MS); };
+/* THE RETIREMENT'S TWO FEEDBACK TEXTS: whether they are required, and the sentences a retirement without
+   them is refused with. ONE definition of each, asked by imprestMine (so the form draws the two boxes
+   exactly when a Send without them would be refused: `feedbackRequired`) and by imprestRetire.
+
+     "Imprest retirement is telling people to fill actual expense and there is nowhere to do so, they
+      can't submit even after I checked them. (This is urgent - people have been stuck throughout the
+      week)" -- the owner, 19 Dec 2026.
+
+   Part 230 put the gate here and never put the two boxes on the retirement form (public/mod/imprest.js),
+   so from the day db/RUN-ME-112 was run every retirement was refused for a box the form did not have --
+   and an unretired imprest closes the next request. The page's own copies of the two sentences are held
+   equal to these by test/imprest-retire-form.test.mjs; tools/browser-checks/portal-imprest-retire.mjs
+   walks a retirement from the real form to this code. RETIRE_FORM_OLD is for a page from before the fix
+   (it sends NEITHER field, so there is no box to point at): it says to reload, never "write". */
+export const NEED_OFFICER_FEEDBACK = 'Andika tathmini yako mwenyewe ya safari hii. / Write your own assessment of this trip.';
+export const NEED_CUSTOMER_FEEDBACK = 'Andika maoni ya mteja au mahali ulipotembelea. / Write feedback from the customer or place you visited.';
+export const RETIRE_FORM_OLD = 'Fomu hii ya retirement ni ya zamani. Funga mfumo kisha ufungue tena (au pakia upya ukurasa), halafu jaza retirement: '
+  + 'sasa ina visanduku viwili vipya, tathmini yako ya safari na maoni ya mteja au mahali ulipotembelea. '
+  + '/ This retirement form is out of date. Close the app and open it again (or reload the page), then file the retirement: '
+  + 'it now has two new boxes, your own assessment of the trip and feedback from the customer or place you visited.';
+const feedbackRequired_ = db => !ckNotReady_(db);
+const feedbackColsMissing_ = e => {
+  const s = String((e && (e.message || e.code)) || e || '');
+  return /column\s+\S*\b(officer_feedback|customer_feedback)\b\S*\s+does not exist/i.test(s) || /Could not find the '(officer_feedback|customer_feedback)' column/i.test(s);
+};
+/* ASKED ONLY ON THE WAY TO A REFUSAL: are the two feedback columns really in the database? The memory
+   above (ckState) is kept by each server process and forgotten after a minute, so a process that has
+   not read a list lately believes the columns are there; refusing a retirement on that belief alone, on
+   a book where db/RUN-ME-112 was never run, would refuse it for a box the page was told not to draw.
+   One row of one column, by a variable and never a literal (test/schema.test.mjs: the columns are
+   declared in the migration, not in db/schema.sql). A read that fails for any other reason proves
+   nothing, and the memory's answer stands. A retirement that carries both texts never comes here. */
+const RET_FEEDBACK_PROBE = 'request_id, officer_feedback, customer_feedback';
+async function feedbackColsThere_(db) {
+  try {
+    const { error } = await db.from('imprest_retirements').select(RET_FEEDBACK_PROBE).limit(1);
+    if (error && feedbackColsMissing_(error)) { ckState.set(db, { ready: false, at: Date.now() }); return false; }
+    return true;
+  } catch (e) {
+    if (feedbackColsMissing_(e)) { ckState.set(db, { ready: false, at: Date.now() }); return false; }
+    return true;
+  }
+}
 /** Imprest rows with the routing, scope and check columns when the database has them, narrowing on its own
     as each migration is found missing. `build(cols)` makes the query. */
 async function readRows_(db, build) {
@@ -736,6 +779,10 @@ export async function imprestMine(db, user) {
     unretiredNote: owed.length ? unretiredNote_(owed) : '',
     unfunded: unfunded.map(r => String(r.id)),
     unfundedNote: unfunded.length ? unfundedNote_(unfunded) : '',
+    /* Whether a retirement must carry the two feedback texts, by the test imprestRetire applies
+       (feedbackRequired_), read off what the list read above has just learnt of the check columns:
+       the retirement form draws its two boxes on this and never decides it itself. */
+    feedbackRequired: feedbackRequired_(db),
     confirm,
     rows: rows.map(r => impRow(r, user.code)).sort((x, y) => (y.at || 0) - (x.at || 0)) };
 }
@@ -1022,19 +1069,30 @@ export async function imprestRetire(db, user, args, nowMs) {
   }
   if (sized.some(p => p.bytes < IMP_PHOTO_MIN_BYTES)) bad('Picha moja ni ndogo mno kuwa risiti. / One photo is too small to be a receipt.');
   /* THE GATE: officer and customer feedback, required to file at all -- the owner's own words, item 7 of the
-     12 Dec standing order. Enforced ONLY once db/RUN-ME-112 is known to be run (ckNotReady_, the same cache
-     every other optional-column group here uses), so a database that has not run it keeps the retirement
-     form exactly as it was before this change: nothing here is the reason a trip cannot be retired on a
-     book that has not been migrated yet. The one rare exception, said plainly rather than engineered away:
-     the very first retirement filed anywhere after this code deploys but before ckState has ever been
-     primed by a list read on this same process can be asked for both boxes and then, if the migration
-     genuinely has not run, have them silently dropped at the insert below -- self-correcting within the
-     minute, the same cost imprestRequest's own routing/scope degradation already accepts. */
-  const ckReady = !ckNotReady_(db);
-  const officerFeedback = ckReady ? S_(a.officerFeedback, 1000) : '';
-  const customerFeedback = ckReady ? S_(a.customerFeedback, 1000) : '';
-  if (ckReady && !officerFeedback) bad('Andika tathmini yako mwenyewe ya safari hii. / Write your own assessment of this trip.');
-  if (ckReady && !customerFeedback) bad('Andika maoni ya mteja au mahali ulipotembelea. / Write feedback from the customer or place you visited.');
+     12 Dec standing order. Required ONLY where db/RUN-ME-112 is run (feedbackRequired_: the memory every
+     other optional-column group here uses), so a book that has not run it keeps the retirement exactly as
+     it was: nothing here is the reason a trip cannot be retired there.
+     SINCE 19 DEC (the owner: "there is nowhere to do so ... people have been stuck throughout the week"): the
+     form HAS the two boxes, and imprestMine tells the page whether to draw them (feedbackRequired, the same
+     feedbackRequired_ asked here). Three things changed in this gate with that fix: (1) before a retirement
+     is refused for want of a text, the database itself is asked whether the columns exist
+     (feedbackColsThere_): the memory is one process's and a minute old, and a cold process on a book that
+     never ran the migration must not refuse for a box the page was told not to draw; (2) a request that
+     carries NEITHER field comes from a page older than the fix, which has no box to point at: it is told to
+     reload (RETIRE_FORM_OLD), never to "write"; (3) what the page typed is kept whenever it was sent, and
+     the insert below still falls back by itself where the columns are missing. A retirement that carries
+     both texts costs no read it did not cost before. */
+  let fbRequired = feedbackRequired_(db);
+  const officerFeedback = S_(a.officerFeedback, 1000);
+  const customerFeedback = S_(a.customerFeedback, 1000);
+  if (fbRequired && (!officerFeedback || !customerFeedback)) {
+    fbRequired = await feedbackColsThere_(db);
+    if (fbRequired) {
+      if (a.officerFeedback === undefined && a.customerFeedback === undefined) bad(RETIRE_FORM_OLD);
+      if (!officerFeedback) bad(NEED_OFFICER_FEEDBACK);
+      bad(NEED_CUSTOMER_FEEDBACK);
+    }
+  }
   const total = fare + accom + o1 + o2 + o3;
   if (total > MONEY_MAX) bad('Kiasi ni kikubwa kupita kiasi -- angalia namba. / The amount is implausibly large; check the figures.');
   const approved = num(row.approved_amount);
@@ -1064,11 +1122,9 @@ export async function imprestRetire(db, user, args, nowMs) {
   const retRow = { request_id: id, filed_at: at, filed_by_code: user.code || null, filed_by_name: user.name || '',
     fare_actual: fare, accom_actual: accom, other1_actual: o1, other2_actual: o2, other3_actual: o3,
     total_actual: total, notes: String(a.notes || '').trim().slice(0, 1000) || null, photo_count: sized.length };
-  const feedbackCols = e => /column\s+\S*\b(officer_feedback|customer_feedback)\b\S*\s+does not exist/i.test(String((e && (e.message || e.code)) || ''))
-    || /Could not find the '(officer_feedback|customer_feedback)' column/i.test(String((e && (e.message || e.code)) || ''));
   let { error: rErr } = await db.from('imprest_retirements')
     .insert([{ ...retRow, officer_feedback: officerFeedback || null, customer_feedback: customerFeedback || null }]);
-  if (rErr && feedbackCols(rErr)) {
+  if (rErr && feedbackColsMissing_(rErr)) {
     // the check migration is not run after all: remember it and file the retirement with no feedback columns, never failing on their account
     ckState.set(db, { ready: false, at: Date.now() });
     ({ error: rErr } = await db.from('imprest_retirements').insert([retRow]));

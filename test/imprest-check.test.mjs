@@ -63,8 +63,12 @@ test('impchk starts admin-only, in EXTRA_TABS like leavereq/accom/hopeadmin, nev
 test('retirement is refused without officer feedback, and without customer feedback, once the check migration is known to be present', async () => {
   const db = db_();
   const r = await readyToRetire(db);
+  /* Since Part 241 a request that carries NEITHER field is a page from before the form had its boxes: it is told to
+     reload (test/imprest-retire-form.test.mjs holds the sentence). A form that has the boxes always sends both. */
   await assert.rejects(portalApi(db, STAFF, 'imprestRetire', { id: r.id, accomActual: 20000, photos: [RECEIPT] }, NOW),
-    /tathmini yako mwenyewe|own assessment/, 'no feedback at all: refused for the officer\'s own box first');
+    /Fomu hii ya retirement ni ya zamani.*This retirement form is out of date/, 'neither field at all: an old page, told to reload');
+  await assert.rejects(portalApi(db, STAFF, 'imprestRetire', { id: r.id, accomActual: 20000, photos: [RECEIPT], officerFeedback: '', customerFeedback: '' }, NOW),
+    /Andika tathmini yako mwenyewe ya safari hii\. \/ Write your own assessment of this trip\.$/, 'both boxes left empty: refused for the officer\'s own box first');
   await assert.rejects(portalApi(db, STAFF, 'imprestRetire', { id: r.id, accomActual: 20000, photos: [RECEIPT], officerFeedback: FEEDBACK.officerFeedback }, NOW),
     /maoni ya mteja|customer|place you visited/, 'the officer box alone is not enough: the customer box is asked for too');
   const ret = await portalApi(db, STAFF, 'imprestRetire', { id: r.id, accomActual: 20000, photos: [RECEIPT], ...FEEDBACK }, NOW);
