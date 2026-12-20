@@ -3,10 +3,11 @@
 //   "the right names are from hr staff data"                                          -- the owner, 13 Dec 2026
 //   "GMOs already have zones from access codes, just ask them thir missing pieces"    -- the owner, 15 Dec 2026
 //
-// Two SQL files for the owner and one line of the phone's sign-in:
+// Three SQL files for the owner and one line of the phone's sign-in:
 //   db/RUN-ME-118  links each GMO code to the ONE Active HR record that fits and brings that record's zone or role into line
 //                  with the code (it never chooses: tools/db-checks/gmo-link.mjs runs it on thirty-eight made-up cases);
 //   db/RUN-ME-119  puts the access code's name back on a leader's phone registration (tools/db-checks/leader-reg-names.mjs);
+//   db/RUN-ME-120  read-only: the leader registrations RUN-ME-119 left, one row each (the same check file, at its foot);
 //   call-core.js   register(): a leader's registration keeps the access code's name, linked or not.
 // A database check cannot run inside `npm test`; these pins hold what the two checks stand on, so that an edit of either file is
 // seen here the same day.
@@ -24,7 +25,8 @@ const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const F118 = rd('db/RUN-ME-118-link-gmo-codes-to-hr-records.sql');
 const F119 = rd('db/RUN-ME-119-leader-registrations-keep-the-code-name.sql');
 const noComments = sql => sql.split('\n').filter(l => !l.startsWith('--')).join('\n');
-const S118 = noComments(F118), S119 = noComments(F119);
+const F120 = rd('db/RUN-ME-120-leader-registrations-left-read-only.sql');
+const S118 = noComments(F118), S119 = noComments(F119), S120 = noComments(F120);
 
 test('RUN-ME-118 and RUN-ME-119 have the shape a paste must have, and say what they are', () => {
   for (const [name, text] of [['118', F118], ['119', F119]]) {
@@ -109,7 +111,10 @@ test('RUN-ME-119 writes the code\'s name on a leader\'s registration and on the 
   assert.deepEqual(writes119, ['call_users.name', 'call_logs.officer'], 'the two writes of the file: a name on a registration, a name on a call log');
   assert.doesNotMatch(S119, /\b(insert|delete|alter|create|drop|truncate|grant)\b/i, 'it adds and removes nothing');
   assert.match(S119, /as leader_registrations_with_a_staff_id, .* as names_put_back, .* as left_no_single_code_carries_the_staff_id, \(select count\(\*\) from logs\) as call_logs_put_under_the_code_name;/, 'four counts, and no name');
-  const check = rd('tools/db-checks/leader-reg-names.mjs');
+  const checkAll = rd('tools/db-checks/leader-reg-names.mjs');
+  const cut120 = checkAll.indexOf('const BREAKS120 = [');
+  assert.ok(cut120 > 0, 'the check carries the breaks of RUN-ME-120 apart from those of RUN-ME-119');
+  const check = checkAll.slice(0, cut120);
   const anchors = [...check.matchAll(/rep\("((?:[^"\\]|\\.)*)",\s*"/g)].map(m => m[1].replace(/\\\\/g, '\\'));
   assert.ok(anchors.length >= 16, 'the check carries its deliberate breaks: ' + anchors.length);
   for (const a of anchors) assert.ok(F119.includes(a), 'the line a deliberate break cuts is in the file: ' + a.slice(0, 70));
@@ -119,6 +124,45 @@ test('RUN-ME-119 writes the code\'s name on a leader\'s registration and on the 
   assert.ok(/sh\(LOGSX, DB\)\) !== good\.all/.test(check) && !/sh\(LOGSQ, DB\)\) !== good\.all/.test(check), 'and it is the one the breaks are judged by');
   // the call log's own writer, so that the witness is what it says: a call log carries the registration's name at the sync
   assert.match(rd('api/_lib/call-core.js'), /id, user_id: cu\.user_id, officer: cu\.name, team: cu\.team/, 'a call log is stamped with the name on the registration when it is synced');
+});
+
+test('RUN-ME-120 only reads: the leader registrations RUN-ME-119 left, each by name, and no access code', () => {
+  assert.deepEqual(typedPasteProblems(F120), [], 'the typed-paste shape');
+  assert.ok(F120.length < 10000, 'under 10,000 characters: ' + F120.length);
+  assert.match(F120, /\n-- END OF RUN-ME-120\n$/, 'the END line is the last line');
+  assert.match(F120, /^-- RUN-ME-120: read-only\. The leader registrations of HOPE Calls that RUN-ME-119 left, one row each, and what each needs\./, 'what it is, in its first line');
+  assert.match(F120, /^-- It changes NOTHING and prints NO access code: a sign-in is named by its name and its role\.$/m, 'and that it changes nothing and prints no code');
+  assert.match(F120, /^-- HOW TO RUN: paste ALL of it, down to the END line, in a NEW SQL editor tab and press Run\./m, 'how it is run');
+  assert.equal((S120.match(/;/g) || []).length, 1, 'one statement');
+  assert.match(S120, /^with ac as \(select /, 'and it is a select');
+  assert.doesNotMatch(S120, /\b(insert|update|delete|alter|create|drop|truncate|grant)\b/i, 'it writes, adds and removes nothing');
+  assert.doesNotMatch(S120, /\b[a-z]+\.code\b/, 'the code column of a sign-in is never read');
+  // WHO IS "LEFT" is RUN-ME-119's own definition, word for word: a named sign-in that is not a lost phone's, a staff ID on exactly one
+  // of them, a leader's registration that carries a staff ID and is not a lost phone's
+  for (const [pat, what] of [
+    [/from access_codes a where nullif\(btrim\(coalesce\(a\.name, ''\)\), ''\) is not null and upper\(btrim\(coalesce\(a\.role, ''\)\)\) <> 'SIMU IMEPOTEA'\)/, 'a named sign-in, never a lost phone\'s'],
+    [/group by ac\.sid having count\(\*\) = 1\)/, 'a staff ID on exactly one of them is settled'],
+    [/from call_users u where u\.is_leader and nullif\(btrim\(coalesce\(u\.staff_id, ''\)\), ''\) is not null and upper\(btrim\(coalesce\(u\.role, ''\)\)\) <> 'SIMU IMEPOTEA'\)/, 'a leader\'s registration that carries a staff ID, never a lost phone\'s'],
+  ]) { assert.match(S120, pat, 'RUN-ME-120: ' + what); }
+  assert.match(S119, /nullif\(btrim\(coalesce\(a\.name, ''\)\), ''\) is not null and upper\(btrim\(coalesce\(a\.role, ''\)\)\) <> 'SIMU IMEPOTEA'\)/, 'RUN-ME-119 reads a sign-in the same way');
+  assert.match(S120, /lft as \(select lead\.\* from lead left join one on one\.sid = lead\.sid where one\.sid is null\)/, 'the ones no single sign-in carries the staff ID of: what RUN-ME-119 counts as left');
+  assert.equal((S120.match(new RegExp("<> '" + LOST_ROLE + "'", 'g')) || []).length, 2, 'a lost phone, by lost-phone.js\'s own word: never its registration, never its code');
+  // WHETHER THE PHONE FINDS ITS SIGN-IN is the phone's own test: every access code whose name, trimmed and in capitals, is the registration's
+  assert.match(S120, /\(select count\(\*\) from access_codes a where upper\(btrim\(coalesce\(a\.name, ''\)\)\) = lft\.nkey\) as n_name/, 'the sign-ins of the name on the phone: every access code, compared trimmed and in capitals');
+  assert.match(S120, /upper\(btrim\(coalesce\(u\.name, ''\)\)\) as nkey/, 'the name on the registration read the same way');
+  const core = rd('api/_lib/call-core.js');
+  assert.match(core, /^const K = s => String\(s == null \? '' : s\)\.trim\(\)\.toUpperCase\(\);$/m, 'the phone compares names trimmed and in capitals (K)');
+  assert.match(core, /const mine = \(src\.codes \|\| \[\]\)\.filter\(c => K\(c\.name\) === K\(cu\.name\)\);\n  if \(mine\.length !== 1\) return cu\.leader_teams \|\| null;/, 'and uses a sign-in\'s live teams only when exactly ONE carries the name: what the three answers of the last column say');
+  assert.match(S120, /case when x\.n_name = 1 then 'the phone finds its sign-in: nothing to do' when x\.n_name = 0 then 'the phone does NOT find its sign-in: the leader signs out of HOPE Calls and signs in again' else 'more than one sign-in carries this name: the phone uses the teams kept at its last sign-in' end as what_it_means/, 'the three answers');
+  assert.match(S120, /to_char\(x\.last_sync at time zone 'Africa\/Dar_es_Salaam', 'DD Mon HH24:MI'\)/, 'the last sync in East Africa time');
+  // the kept check runs it after RUN-ME-119, in a READ ONLY transaction, against rows worked out by hand, and breaks it on purpose
+  const checkAll = rd('tools/db-checks/leader-reg-names.mjs');
+  const part = checkAll.slice(checkAll.indexOf('const BREAKS120 = ['));
+  const anchors = [...part.matchAll(/rep\("((?:[^"\\]|\\.)*)",\s*"/g)].map(m => m[1].replace(/\\\\/g, '\\'));
+  assert.ok(anchors.length >= 13, 'the check carries the deliberate breaks of RUN-ME-120: ' + anchors.length);
+  for (const a of anchors) assert.ok(F120.includes(a), 'the line a deliberate break cuts is in RUN-ME-120: ' + a.slice(0, 70));
+  assert.match(checkAll, /sh\('begin read only;\\n' \+ LOOK \+ '\\ncommit;', DB\)/, 'the check runs it inside a READ ONLY transaction');
+  assert.match(checkAll, /String\(got\.length\) === left119/, 'and holds its rows to the number RUN-ME-119 counts as left');
 });
 
 test('the phone\'s sign-in keeps the access code\'s name on a leader\'s registration, linked or not', () => {

@@ -20,6 +20,8 @@
 
        sudo -u postgres env PGHOST=/var/run/postgresql PGPORT=5432 PGUSER=postgres node tools/db-checks/leader-reg-names.mjs
 
+   db/RUN-ME-120 (read-only: the registrations RUN-ME-119 left, one row each) is checked at the foot of this file, on the same book.
+
    It makes, uses and drops its own scratch database. NEVER point it at the live book. Every name, ID and code below is made up. */
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -178,6 +180,70 @@ for (const [what, cut] of BREAKS) {
   let caught = false;
   try { fresh(); const o = sh(broken, DB, true); caught = o !== good.o || (sh(ALL, DB) + '\n#\n' + sh(LOGSX, DB)) !== good.all; } catch (e) { caught = true; }
   check(caught, 'break caught: ' + what);
+}
+/* ---------------------------------------------------------------- db/RUN-ME-120: the read-only look at what RUN-ME-119 left
+   On 20 Dec 2026 the owner's run of RUN-ME-119 answered 36 | 20 | 4 | 8062: four leader registrations carry a staff ID that no
+   single named sign-in carries. RUN-ME-120 lists such registrations and says, for each, whether the phone still finds its sign-in
+   by the name on the registration (leaderTeamsLive_ in call-core.js: exactly ONE access code of that name, trimmed, in capitals).
+   It passes here only when every row it prints is the one worked out by hand, it changes nothing (it runs inside a READ ONLY
+   transaction), it prints no access code, it lists exactly the registrations RUN-ME-119 counts as left, and every break below
+   changes what it prints. */
+{
+  const LOOK = rd('db/RUN-ME-120-leader-registrations-left-read-only.sql');
+  /* five more rows, for the answers the four left registrations of the fixture cannot give:
+       U15  his staff ID is on no sign-in, but ONE sign-in carries his name (typed in small letters, a blank in front): the phone finds it
+       U16  her staff ID is on two sign-ins and two sign-ins carry her name: the phone uses the teams kept at its last sign-in
+       U17  an OFFICER whose staff ID is on no sign-in: an officer is never listed
+       U18  a LOST phone whose staff ID is on two sign-ins: a lost phone is never listed */
+  const EXTRA = [
+    `insert into access_codes (code, name, role, staff_id) values ('CODEMARK11', 'REHEMA JUMA', 'MANAGER', null), ('CODEMARK12', 'PACHA MMOJA', 'GMO', 'PM/8011/2026'), ('CODEMARK13', 'pacha mmoja ', 'OPM', 'PM/8011/2026');`,
+    `insert into call_users (user_id, name, role, is_leader, staff_id, phone, device_id, last_sync) values ('U15', ' rehema juma', 'MANAGER', true, 'RJ/8010/2026', '0719999915', 'DEV15', '2026-12-19 06:05:00+00'), ('U16', 'PACHA MMOJA', 'GMO', true, 'PM/8011/2026', '0719999916', 'DEV16', null), ('U17', 'OFISA MWINGINE', 'OFFICER', false, 'OM/8012/2026', '0719999917', 'DEV17', null), ('U18', 'MTU WA PILI (SIMU IMEPOTEA)', 'SIMU IMEPOTEA', true, 'HS/8004/2026', '0719999918', 'DEV18', null);`,
+  ].join('\n');
+  const build = () => { fresh(); sh(EXTRA, DB); return sh(FILE, DB, true); };   // RUN-ME-119 first, as on the owner's book
+  const left119 = build().trim().split(SEP)[2];
+  const dump = () => sh(ALL, DB) + '\n#\n' + sh(CODESQ, DB) + '\n#\n' + sh(STAFFQ, DB) + '\n#\n' + sh(LOGSQ, DB);
+  const before120 = dump();
+  const out120 = sh(LOOK, DB, true);
+  const got = out120.split('\n').filter(Boolean).map(l => l.split(SEP));
+  const NOT = 'the phone does NOT find its sign-in: the leader signs out of HOPE Calls and signs in again';
+  const WANT120 = [
+    [' rehema juma', 'MANAGER', 'RJ/8010/2026', 'not in the registry', '19 Dec 09:05', 'none', '1', 'the phone finds its sign-in: nothing to do'],
+    ['HALIMA SAIDI OMARI', 'GMO', 'HS/8004/2026', 'HALIMA SAIDI OMARI', 'never', '2: HALIMA / GMO, HALIMA S / ADMIN', '0', NOT],
+    ['NURU ISSA BAKARI', 'OPM', 'NI/8005/2026', 'NURU ISSA BAKARI', 'never', 'none', '0', NOT],
+    ['PACHA MMOJA', 'GMO', 'PM/8011/2026', 'not in the registry', 'never', '2: PACHA MMOJA / GMO, pacha mmoja  / OPM', '2', 'more than one sign-in carries this name: the phone uses the teams kept at its last sign-in'],
+    ['SALMA RASHIDI KOMBO', 'GMO', 'SR/8006/2026', 'SALMA RASHIDI KOMBO', 'never', 'none', '0', NOT],
+    ['YUSUFU ALLY MSUYA', 'GMO', 'YA/8007/2026', 'YUSUFU ALLY MSUYA', 'never', 'none', '0', NOT],
+  ];
+  check(JSON.stringify(got) === JSON.stringify(WANT120), 'RUN-ME-120: every row it prints is the one worked out by hand' + (JSON.stringify(got) === JSON.stringify(WANT120) ? '' : '\n        printed ' + JSON.stringify(got) + '\n        wanted  ' + JSON.stringify(WANT120)));
+  check(String(got.length) === left119, 'RUN-ME-120 lists exactly the registrations RUN-ME-119 counts as left: ' + got.length + ' rows, ' + left119 + ' counted');
+  check(dump() === before120, 'RUN-ME-120 changes nothing: every registration, access code, registry record and call log is the same afterwards');
+  let ro = true, roErr = '';
+  try { sh('begin read only;\n' + LOOK + '\ncommit;', DB); } catch (e) { ro = false; roErr = String(e.stderr || e.message).split('\n')[0]; }
+  check(ro, 'RUN-ME-120 runs inside a READ ONLY transaction' + (roErr ? ': ' + roErr : ''));
+  check(!/CODEMARK/.test(out120), 'RUN-ME-120 prints no access code');
+  check((() => { build(); return sh(LOOK, DB, true) === out120; })(), 'two builds of the scratch database print the same (the judge of its breaks holds still)');
+  const BREAKS120 = [
+    ['an officer is listed', rep("from call_users u where u.is_leader and nullif", "from call_users u where nullif")],
+    ['a lost phone is listed', rep(" and upper(btrim(coalesce(u.role, ''))) <> 'SIMU IMEPOTEA'),", "),")],
+    ['a lost phone code counts as a sign-in', rep(" and upper(btrim(coalesce(a.role, ''))) <> 'SIMU IMEPOTEA'),", "),")],
+    ['a code with no name counts as a sign-in', rep(" where nullif(btrim(coalesce(a.name, '')), '') is not null and upper", " where upper")],
+    ['the registrations RUN-ME-119 settled are listed too', rep(" where one.sid is null),", "),")],
+    ['a staff ID on two sign-ins is called settled', rep("group by ac.sid having count(*) = 1)", "group by ac.sid)")],
+    ['the name on the phone is compared as typed', rep("upper(btrim(coalesce(a.name, ''))) = lft.nkey", "coalesce(a.name, '') = lft.nkey")],
+    ['the staff ID is compared as typed', rep("upper(btrim(u.staff_id)) as sid", "u.staff_id as sid")],
+    ['two sign-ins of one name are called one', rep("case when x.n_name = 1 then", "case when x.n_name >= 1 then")],
+    ['no sign-in of the name is called found', rep("when x.n_name = 0 then 'the phone does NOT find", "when x.n_name < 0 then 'the phone does NOT find")],
+    ['the time is not East Africa time', rep(" at time zone 'Africa/Dar_es_Salaam'", " at time zone 'UTC'")],
+    ['the sign-ins that carry the staff ID are not named', rep("else x.n_sid || ': ' || x.sid_names end", "else x.n_sid || '' end")],
+    ['the registry name is not printed', rep("coalesce(nullif(btrim(x.hr_name), ''), 'not in the registry')", "'not in the registry'")],
+  ];
+  for (const [what, cut] of BREAKS120) {
+    const broken = cut(LOOK);
+    if (broken === LOOK) { failed++; console.log('FAIL  break could not be built: ' + what); continue; }
+    let caught = false;
+    try { build(); caught = sh(broken, DB, true) !== out120; } catch (e) { caught = true; }
+    check(caught, 'RUN-ME-120 break caught: ' + what);
+  }
 }
 sh(`drop database if exists ${DB};`, 'postgres');
 console.log(failed ? `\n${failed} FAILED` : '\nall checks passed');
