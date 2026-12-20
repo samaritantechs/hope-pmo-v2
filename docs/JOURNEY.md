@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 20 December 2026, after #956.**
+**As of 20 December 2026, after #957.**
 
 ## The twenty-eight tasks of the standing order of 12 December
 
@@ -51,7 +51,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | (a) | The camera only on a customer card opened from a follow-up imprest | DONE | #951 (Part 243) |
 | (b) | The Audit log by role first, then the users of that role | DONE | #954 (Part 245) |
 | (c) | The Weekly Report's by-role boards: each role's own criteria and columns | NOT STARTED (A113) | CHAT.md section 2 |
-| (d) | A sort on a by-role table never moves a subtotal or the grand total into the data rows | NOT STARTED: built and kept as a patch; it ships next (A114) | CHAT.md section 2 |
+| (d) | A sort on a by-role table never moves a subtotal or the grand total into the data rows | DONE | #957 (Part 248) |
 | (e) | HR staff data: "Start date" and the S/N column that no longer makes rows tall | DONE | #955 (Part 246) |
 | (f) | Add staff: a chosen team fills the zone; team OR zone is enough | NOT STARTED (A116) | CHAT.md section 2 |
 | (g) | HR staff data: the zone list says the GMO ("NORTH - [GMO name, left out here]"); the exported table keeps the plain zone | DONE | #956 (Part 247) |
