@@ -2301,6 +2301,35 @@ function advZoneGmos_(teamRows, zoneList) {
   }
   return out;
 }
+/* A TEAM OR A ZONE, AND A CHOSEN TEAM FILLS THE ZONE, ON THE ADD-STAFF FORM (handbook Part 249).
+     "Adding staff and choosing team should autofill zone - so put both team and zone where one of them must be compulsory and not strictly which so a staff can be
+     added with zone without team" -- the owner, 19 Dec 2026 (ledger A116)
+   The registry has no team column: the team is written into the ROLE, "Field Officer - KONGOWE", exactly as the staff scripts write it (the role word, " - ", the team
+   as Teams & Staff files it). So the form offers the teams, each with its zone, and the server composes the role from the team that was CHOSEN.
+   The zone of a team is the one rule of zone.js (teamsZoned: a team with an empty ZONE cell is in the zone its GMO's other teams carry), never worked out twice, and
+   only the teams in the zones the viewer may see are offered and accepted (an all-zones viewer is offered every team, one with no zone included, which then needs a
+   zone typed). No read: the teams are the rows advStaff and advStaffSave already have. */
+const advTeamKey_ = v => K(v).replace(/\s+/g, ' ');
+const advTeams_ = teamRows => teamsZoned(teamRows).map(t => ({ team: String((t && t.team) || '').trim(), zone: K(t && t.zone) })).filter(t => t.team);
+const advTeamInZones_ = (zones, t) => zones === null || (!!t.zone && advZoneOk_(zones, t.zone));
+function advTeamList_(teamRows, zones) {
+  return advTeams_(teamRows).filter(t => advTeamInZones_(zones, t)).sort((a, b) => (a.team < b.team ? -1 : a.team > b.team ? 1 : 0));
+}
+/** The team a person chose, as the form's list has it (the name as Teams & Staff files it, and its zone), or a plain refusal that says why. */
+function advTeamFor_(teamRows, zones, typed) {
+  const key = advTeamKey_(typed);
+  const hit = advTeams_(teamRows).find(t => advTeamKey_(t.team) === key);
+  if (!hit) throw badRequest('Timu hiyo haipo kwenye Teams & Staff. / That team is not on Teams & Staff.');
+  if (advTeamInZones_(zones, hit)) return hit;
+  if (!hit.zone) throw badRequest('Timu hii haina zone kwenye Teams & Staff: iwekewe zone huko kwanza. / This team has no zone on Teams & Staff: set it there first.');
+  throw forbidden(`You do not have access to team ${hit.team}.`);
+}
+/** The role the registry writes for a person on a team: the role word as it was typed (anything after " - " is the old team and goes), " - ", the team. */
+function advRoleWithTeam_(roleText, team) {
+  const word = String(roleText == null ? '' : roleText).replace(/\s+-\s+.*$/, '').trim();
+  if (!word) throw badRequest('Andika cheo: timu inaandikwa ndani ya cheo. / Give the role: the team is written into it.');
+  return `${word} - ${team}`;
+}
 
 /* =====================================================================================
    WHO APPROVES WHOSE ADVANCE -- routing by role and by named supervisor (RUN-ME-045).
@@ -2553,6 +2582,8 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   const zoneList = advZoneList_(teamRows, rows0, zones);
   return { rows, count: rows.length, on, note: on ? null : ADV_NOTE,
     zones: zoneList, zoneGmos: advZoneGmos_(teamRows, zoneList), noZoneTeams,
+    // the teams the add-staff form offers, each with its zone: only for a person who can open the form (Part 249)
+    teamZones: canEdit ? advTeamList_(teamRows, zones) : [],
     canEdit, editRoles: cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT), readOnlyNote: canEdit ? null : ADV_STAFF_READONLY,
     roleNames: [...new Set(roleRows.map(r => String(r.role || '').trim()).filter(Boolean))].sort(),
     active: (rows0 || []).filter(r => K(r.status) !== 'INACTIVE').length, total: (rows0 || []).length,
@@ -2565,18 +2596,21 @@ async function advStaffSave(db, user, p, nowMs = Date.now()) {
   if (!advStaffCanEdit_(user, await settingsMany(db, [ADV_STAFF_EDIT_KEY]))) throw forbidden(ADV_STAFF_READONLY);
   const name = advUpper_(p.name);
   if (!name) throw badRequest('Jina la staff linahitajika. / The staff name is required.');
-  const zone = advUpper_(p.zone);
-  if (!zone) throw badRequest('Chagua zone (chini ya GMO). / Pick the zone (under a GMO).');
+  /* A TEAM OR A ZONE (Part 249): a chosen team brings its zone and is written into the role; a zone typed wins over the team's; one of the two is needed. */
   const teamRows = await readTeamsAll(db, nowMs);
   const { zones } = advZones_(user, teamRows);
+  const team = textOrNull(p.team) ? advTeamFor_(teamRows, zones, p.team) : null;
+  const zone = advUpper_(p.zone) || (team && team.zone) || null;
+  if (!zone) throw badRequest(team ? 'Timu hii haina zone kwenye Teams & Staff: andika zone. / This team has no zone on Teams & Staff: type the zone.' : 'Chagua timu au zone (chini ya GMO). / Pick a team or a zone (under a GMO).');
   if (!advZoneOk_(zones, zone)) throw forbidden(`You do not have access to zone ${zone}.`);
+  const role = team ? advRoleWithTeam_(p.role, team.team) : textOrNull(p.role);
   const nida = digitsCell(p.nida);
   const birth = nidaBirth(nida) || advDate_(p.birthDate);
   const at = new Date(nowMs).toISOString();
   const fields = {
     reg_date: advDate_(p.regDate) || todayKey(nowMs), name,
     phone: phoneCell(p.phone), phone2: phoneCell(p.phone2),
-    role: textOrNull(p.role), residence: textOrNull(p.residence),
+    role, residence: textOrNull(p.residence),
     bank: textOrNull(p.bank), account: accountCell(p.account), zone,
     nida, birth_date: birth,
     guarantor1: textOrNull(p.guarantor1), guarantor1_phone: phoneCell(p.guarantor1Phone),
@@ -2593,12 +2627,12 @@ async function advStaffSave(db, user, p, nowMs = Date.now()) {
     if (!advZoneOk_(zones, existing.zone)) throw forbidden(`You do not have access to zone ${existing.zone}.`);
     const { error } = await db.from('staff_registry').update(fields).eq('id', existing.id);
     if (error) throw new Error(error.message);
-    return { id: existing.id, name, zone, birth_date: birth, created: false };
+    return { id: existing.id, name, zone, role, team: team ? team.team : null, birth_date: birth, created: false };
   }
   if (!id) id = advNextId_(all, name, nowMs);
   const { error } = await db.from('staff_registry').insert({ id, ...fields, created_by: user.name, created_at: at });
   if (error) { if (advMissing_(error)) throw badRequest(ADV_NOTE); throw new Error(error.message); }
-  return { id, name, zone, birth_date: birth, created: true };
+  return { id, name, zone, role, team: team ? team.team : null, birth_date: birth, created: true };
 }
 /** The Active / Inactive switch. An inactive staff is off every request list and keeps their history. */
 async function advStaffStatus(db, user, p, nowMs = Date.now()) {

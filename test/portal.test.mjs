@@ -14570,6 +14570,106 @@ test('HR staff data: each zone comes with its GMO (zoneGmos), worked out from th
   assert.ok(Object.values(reg.zoneGmos).every(v => /^[A-Z][A-Z .\/+0-9-]*$/.test(v)), 'upper-case names, " / " and a count, nothing else');
 });
 
+test('HR staff data, add staff: a chosen team brings its zone and is written into the role; a team or a zone is enough; only the teams of the viewer\'s zones are offered (Part 249)', async () => {
+  /* "Adding staff and choosing team should autofill zone - so put both team and zone where one of them must be compulsory and not strictly which so a staff can be added
+     with zone without team" (the owner, 19 Dec, ledger A116). The registry has no team column: the team is written into the ROLE, as the staff scripts write it
+     ("Field Officer - KONGOWE"). The zone of a team is the one rule of zone.js (Part 50): a team with an empty ZONE cell is in the zone its GMO's other teams carry. */
+  const t = tables();
+  t.teams = [
+    { team: 'KONGOWE', zone: 'DAR EAST', gmo: 'GMO D', team_code: 'TC-KON' },
+    { team: 'KIBAHA', zone: '', gmo: ' gmo  d ', team_code: 'TC-KIB' },           // no ZONE of its own: its GMO's other team is in DAR EAST
+    { team: 'MBAGALA', zone: 'MARA', gmo: 'GMO M', team_code: 'TC-MBA' },
+    { team: 'NOZONE', zone: '', gmo: null, team_code: 'TC-NOZ' },                  // no ZONE and no GMO
+    { team: 'S IN MARA', zone: 'MARA', gmo: 'GMO S', team_code: 'TC-SM' }, { team: 'S IN DAR', zone: 'DAR EAST', gmo: 'GMO S', team_code: 'TC-SD' },
+    { team: 'SPLIT', zone: '', gmo: 'gmo s', team_code: 'TC-SP' },                  // its GMO is named in two zones: the rule never guesses, so it has none
+  ];
+  t.staff_registry = [{ id: 'AAA/001/2026', name: 'ASHA ALI AMANI', role: 'Field Officer - KONGOWE', zone: 'DAR EAST', status: 'Active' }];
+  const db = fakeDb(t);
+  const hr = { code: 'H', name: 'HR PERSON', role: 'MANAGEMENT', teams: null, tabs: ['advstaff'] };
+  const save = (who, p) => portalApi(db, who, 'advStaffSave', p, NOW);
+  const row = id => db._dump('staff_registry').find(r => r.id === id);
+
+  // THE FORM'S LIST: every team with its zone (the derived one included, an empty one said empty) for a person who can open the form; names and zones, never a code
+  const reg = await portalApi(db, hr, 'advStaff', {}, NOW);
+  assert.deepEqual(reg.teamZones, [
+    { team: 'KIBAHA', zone: 'DAR EAST' }, { team: 'KONGOWE', zone: 'DAR EAST' }, { team: 'MBAGALA', zone: 'MARA' }, { team: 'NOZONE', zone: '' },
+    { team: 'S IN DAR', zone: 'DAR EAST' }, { team: 'S IN MARA', zone: 'MARA' }, { team: 'SPLIT', zone: '' }]);
+  assert.ok(reg.teamZones.every(x => Object.keys(x).join() === 'team,zone'), 'a team and its zone, nothing else');
+  assert.ok(!/TC-/.test(JSON.stringify(reg.teamZones)), 'no team code leaves the server');
+  // a viewer of one zone is offered the teams of her zone (the GMO-derived team too), none of another zone and none without a zone; a reader is offered nothing
+  const scoped = { code: 'S', name: 'SCOPED', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: ['advstaff'] };
+  assert.deepEqual((await portalApi(db, scoped, 'advStaff', {}, NOW)).teamZones.map(x => x.team), ['KIBAHA', 'KONGOWE', 'S IN DAR']);
+  const reader = { ...scoped, role: 'GMO' };
+  const rReg = await portalApi(db, reader, 'advStaff', {}, NOW);
+  assert.equal(rReg.canEdit, false); assert.deepEqual(rReg.teamZones, [], 'a reader opens no form, so is offered no teams');
+
+  // A ZONE ALONE IS ENOUGH, as it always was: the role is kept as typed, no team in it
+  const z1 = await save(hr, { name: 'zone only person', zone: 'mara', role: 'Field Officer' });
+  assert.equal(z1.zone, 'MARA'); assert.equal(z1.team, null); assert.equal(z1.role, 'Field Officer');
+  assert.equal(row(z1.id).role, 'Field Officer'); assert.equal(row(z1.id).zone, 'MARA');
+  // NEITHER IS REFUSED, in words, and nothing is written
+  await assert.rejects(() => save(hr, { name: 'neither person', role: 'Field Officer' }), e => e.status === 400 && /Chagua timu au zone/.test(e.message));
+  // A TEAM ALONE IS ENOUGH: its zone fills in and the team is written into the role as Teams & Staff files it
+  const k = await save(hr, { name: 'team only person', team: ' kongowe ', role: 'Field Officer' });
+  assert.equal(k.zone, 'DAR EAST'); assert.equal(k.team, 'KONGOWE'); assert.equal(k.role, 'Field Officer - KONGOWE');
+  assert.equal(row(k.id).zone, 'DAR EAST'); assert.equal(row(k.id).role, 'Field Officer - KONGOWE');
+  // a team whose ZONE cell is empty brings the zone its GMO's other teams carry: the one rule, never worked out twice
+  const kb = await save(hr, { name: 'derived zone person', team: 'KIBAHA', role: 'Field Officer' });
+  assert.equal(kb.zone, 'DAR EAST'); assert.equal(row(kb.id).role, 'Field Officer - KIBAHA');
+  // any case and runs of blanks find the team; it is written as Teams & Staff files it, never as typed
+  const sd = await save(hr, { name: 'spaced team person', team: ' s  in   dar ', role: 'Field Officer' });
+  assert.equal(sd.team, 'S IN DAR'); assert.equal(sd.zone, 'DAR EAST'); assert.equal(row(sd.id).role, 'Field Officer - S IN DAR');
+  // A ZONE TYPED BESIDE THE TEAM WINS over the team's own
+  const tw = await save(hr, { name: 'typed zone person', team: 'KONGOWE', zone: 'mara', role: 'Field Officer' });
+  assert.equal(tw.zone, 'MARA'); assert.equal(row(tw.id).zone, 'MARA'); assert.equal(row(tw.id).role, 'Field Officer - KONGOWE');
+  // THE ROLE: only its word is kept ("Word - OLD TEAM" loses the old team); a team needs a role to be written into
+  const rr = await save(hr, { name: 'old team person', team: 'MBAGALA', role: 'Field Officer - OLDTEAM' });
+  assert.equal(rr.role, 'Field Officer - MBAGALA'); assert.equal(row(rr.id).role, 'Field Officer - MBAGALA');
+  for (const role of [undefined, '', '   ']) {
+    await assert.rejects(() => save(hr, { name: 'no role person', team: 'MBAGALA', role }), e => e.status === 400 && /Andika cheo/.test(e.message));
+  }
+  assert.ok(!db._dump('staff_registry').some(r => /NO ROLE PERSON|NEITHER PERSON/.test(r.name)), 'nothing of a refused save was written');
+  // A TEAM WITH NO ZONE (an empty ZONE cell and no GMO, or a GMO of two zones) needs the zone typed; typed, it is taken
+  for (const nz of ['NOZONE', 'SPLIT']) {
+    await assert.rejects(() => save(hr, { name: 'no zone person', team: nz, role: 'Field Officer' }), e => e.status === 400 && /haina zone/.test(e.message) && /type the zone/.test(e.message));
+  }
+  const nzOk = await save(hr, { name: 'typed for no zone person', team: 'NOZONE', zone: 'dar east', role: 'Field Officer' });
+  assert.equal(nzOk.zone, 'DAR EAST'); assert.equal(row(nzOk.id).role, 'Field Officer - NOZONE');
+  // A TEAM THAT IS NOT ON TEAMS & STAFF is refused, never written into a role
+  await assert.rejects(() => save(hr, { name: 'ghost team person', team: 'NO SUCH TEAM', role: 'Field Officer' }), e => e.status === 400 && /not on Teams & Staff/.test(e.message));
+  assert.ok(!db._dump('staff_registry').some(r => /NO ZONE PERSON|GHOST TEAM/.test(r.name) && !/TYPED FOR/.test(r.name)), 'a refused team wrote nobody');
+
+  // A VIEWER OF ONE ZONE: the teams of her zone only, the zone check still holds, a reader still cannot save
+  const sOk = await save(scoped, { name: 'scoped derived person', team: 'KIBAHA', role: 'Field Officer' });
+  assert.equal(sOk.zone, 'DAR EAST'); assert.equal(row(sOk.id).role, 'Field Officer - KIBAHA');
+  await assert.rejects(() => save(scoped, { name: 'scoped other person', team: 'MBAGALA', role: 'Field Officer' }), e => e.status === 403 && /access to team MBAGALA/.test(e.message));
+  await assert.rejects(() => save(scoped, { name: 'scoped no zone person', team: 'NOZONE', role: 'Field Officer' }), e => e.status === 400 && /set it there first/.test(e.message));
+  await assert.rejects(() => save(scoped, { name: 'scoped zone person', team: 'KONGOWE', zone: 'MARA', role: 'Field Officer' }), e => e.status === 403 && /access to zone MARA/.test(e.message));
+  await assert.rejects(() => save(reader, { name: 'reader person', team: 'KONGOWE', role: 'Field Officer' }), e => e.status === 403 && /Read-only/.test(e.message));
+  assert.ok(!db._dump('staff_registry').some(r => /SCOPED (OTHER|NO ZONE|ZONE) PERSON|READER PERSON/.test(r.name)), 'nothing of a refused save was written');
+
+  // AN EDIT WITHOUT A TEAM LEAVES THE ROLE AS TYPED (the form's Team box starts empty on an edit); an edit WITH a team moves the person: role and zone
+  const ed = await save(hr, { id: k.id, name: 'TEAM ONLY PERSON', zone: 'DAR EAST', role: 'Bike Recovery' });
+  assert.equal(ed.created, false); assert.equal(ed.team, null); assert.equal(row(k.id).role, 'Bike Recovery'); assert.equal(row(k.id).zone, 'DAR EAST');
+  const mv = await save(hr, { id: k.id, name: 'TEAM ONLY PERSON', team: 'MBAGALA', role: 'Field Officer' });
+  assert.equal(mv.created, false); assert.equal(mv.zone, 'MARA'); assert.equal(row(k.id).role, 'Field Officer - MBAGALA'); assert.equal(row(k.id).zone, 'MARA');
+
+  // NO READ ADDED: a save asks for the teams at most once, as it always did, and for nothing else to find a team
+  const seen = []; const from0 = db.from.bind(db);
+  db.from = n => { seen.push(n); return from0(n); };
+  await save(hr, { name: 'counted person', team: 'KONGOWE', role: 'Field Officer' });
+  db.from = from0;
+  assert.ok(seen.filter(n => n === 'teams').length <= 1, 'the teams are read at most once for a save: ' + seen.join());
+  assert.ok(!seen.includes('roles') && !seen.includes('defaulter_snapshots') && !seen.includes('repayment_snapshots'), 'nothing else is asked for to find a team: ' + seen.join());
+
+  // a registry that is not there (RUN-ME-044 not run) still answers the form's list, and nothing throws
+  const db2 = fakeDb(tables());
+  const f2 = db2.from.bind(db2);
+  db2.from = n => { if (n === 'staff_registry') throw new Error('relation "public.staff_registry" does not exist'); return f2(n); };
+  const none = await portalApi(db2, ADMIN, 'advStaff', {}, NOW);
+  assert.equal(none.on, false); assert.ok(Array.isArray(none.teamZones));
+});
+
 test('advance approval tab: the person chosen holds it on their own code, the rest of the department does not', async () => {
   const { resolveTabs } = await import('../api/_lib/auth.js');
   const t = tables();
