@@ -1,0 +1,61 @@
+# JOURNEY.md — where the "revolution" stands
+
+> "Bullet list of accomplishment after every task done in the revolution system amendments so that am always aware where the journey is" — the owner, 20 December 2026
+
+**What this is.** The owner's standing order of 12 December 2026 (twenty-nine tasks, CHAT.md section 2, the row that begins "We're implementing everything but start with the login model") and the eleven matters of 19 December, as one list with where each stands. **After every task of it a chat finishes, it gives the owner this list as bullets in its report, with the task it just finished at the top, and updates this file in the same commit.** `test/journey.test.mjs` fails when a row has no valid status, when a DONE row names no pull request, or when a pull request named here has no entry in CHAT.md section 4.
+
+The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
+
+**As of 20 December 2026, after #956.**
+
+## The twenty-eight tasks of the standing order of 12 December
+
+The owner's own order of work was: the system's own matters first, the drivers and fleet last. Task 18 does not exist in the owner's list.
+
+| # | Task | Status | Where |
+|---|---|---|---|
+| 1 | A USER MANAGEMENT tab: Roles & access, Access codes and Field officer accounts move off Settings | DONE | #903 (Part 212) |
+| 2 | Gamification: five-star ratings | DONE | #904, #909, #911, #913 (Parts 213, 216) |
+| 2b | Gamification: medal tiers, points and the weekly bonus per tier | NOT STARTED: staged behind the owner's own points pilot ("we'll pilot earned points in the next week") | CHAT.md section 2 |
+| 3 | Imprest overhaul: purpose, never-shrinking follow-up customer list, scope by zone, team or staff | DONE: `db/RUN-ME-107` was run on 20 Dec | #919 (Part 222) |
+| 4 | Field officers sign in with team code, staff ID and phone, no password | DONE | #902, #906, #907, #908 (Parts 210, 211, 214, 215) |
+| 5 | Training and Feedback tab for field officers, and the FO Feedbacks tab | DONE (its "Mafunzo" tab on the call screen is to be renamed Training and moved: A120) | #923 (Part 227) |
+| 6 | Follow-up photos of a customer and a guarantor, with comments | DONE: moved on 20 Dec to the customer card opened from a follow-up imprest | #918, #951 (Parts 221, 243) |
+| 7 | Imprest retirement gated on feedback, then the Imprest check tab | DONE (the retirement form lacked its two boxes until 19 Dec) | #927, #946 (Parts 230, 241) |
+| 8 | Weekly Accommodation tab and the Accommodation report | DONE | #914 (Part 218) |
+| 9 | Drivers and fleet: the car-icon switch and the driver window | NOT STARTED: last, by the owner's order; the legacy app's source is filed as reference | #905 |
+| 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE | #915 (Part 219) |
+| 11 | Funds and Finance: the grouping and a Finance summary | DONE | #916 (Part 220) |
+| 12 | Interfaces beautiful, not mechanical (a standing principle); the stars' place; the HOPE Loan dot gone | DONE | #904, #909 (Parts 213, 216) |
+| 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: each role's OWN criteria and columns (A113) are not built | #929, #931, #932, #933, #934, #935, #936 (Parts 231 to 236) |
+| 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |
+| 15 | HR shift and inactivation workflow, per role, approved at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 16 | Imprest performance tied to points | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 17 | A Recommendations tab | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 19 | Warnings about under-performing managers, GMOs and OPMs, at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 20 | Top-50 field-officer weekly leaderboard | DONE | #926 (Part 229) |
+| 21 | Promotion-recommendation workflow | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 22 | Bundle Report: data usage, MB requests on the Advance request | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 23 | Who sees whose Ripoti, by role, set in Settings | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 24 | Photo-verification points for a leader's defaulter visit | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 25 | Analysis SQL, so the owner can check progress | PARTLY: `db/RUN-ME-109` says which of the files since 104 are run; it is to cover every file since 104 | #922 (Part 226) |
+| 26 | Every image the system receives is compressed to a low size | DONE as a standing rule: the camera code compresses before it sends | CHAT.md section 2 |
+| 27 | The WhatsApp announcement of what is live, in English and Swahili | PARTLY: two texts were given on 13 Dec; one for the whole journey is owed once a meaningful chunk is live | CHAT.md section 2 |
+| 28 | A complaint with a customer's REF or docket is on that customer's card | DONE | #912 (Part 217) |
+| 29 | Field officers' points feed a "recommended for termination" list at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+
+## The eleven matters of 19 December
+
+| Matter | Task | Status | Where |
+|---|---|---|---|
+| (a) | The camera only on a customer card opened from a follow-up imprest | DONE | #951 (Part 243) |
+| (b) | The Audit log by role first, then the users of that role | DONE | #954 (Part 245) |
+| (c) | The Weekly Report's by-role boards: each role's own criteria and columns | NOT STARTED (A113) | CHAT.md section 2 |
+| (d) | A sort on a by-role table never moves a subtotal or the grand total into the data rows | NOT STARTED: built and kept as a patch; it ships next (A114) | CHAT.md section 2 |
+| (e) | HR staff data: "Start date" and the S/N column that no longer makes rows tall | DONE | #955 (Part 246) |
+| (f) | Add staff: a chosen team fills the zone; team OR zone is enough | NOT STARTED (A116) | CHAT.md section 2 |
+| (g) | HR staff data: the zone list says the GMO ("NORTH - [GMO name, left out here]"); the exported table keeps the plain zone | DONE | #956 (Part 247) |
+| (h) | Naming a GMO on an access code writes those teams' zone into the staff registry | NOT STARTED (A118) | CHAT.md section 2 |
+| (i) | A NIDA already on file offers a merge into the existing staff card | NOT STARTED (A119) | CHAT.md section 2 |
+| (j) | HOPE Calls "Mafunzo" is called Training and leaves the calling screen | NOT STARTED (A120) | CHAT.md section 2 |
+| (k) | The Advance request page shows the person's own data and own past advances | NOT STARTED (A121) | CHAT.md section 2 |

@@ -14510,6 +14510,66 @@ test('salary advance: a team with an empty ZONE cell is in its GMO\'s zone, and 
   assert.deepEqual(sPage.noZoneTeams, ['SPLIT']); assert.deepEqual(sPage.staff, []);
 });
 
+test('HR staff data: each zone comes with its GMO (zoneGmos), worked out from the teams already read, only for the zones the viewer may see -- and the rows stay plain (Part 247)', async () => {
+  /* "I meant the select list to have zone and gmo not update in the data table. Since it's export should have everything" (the owner, 20 Dec): the GMO of a zone
+     is sent BESIDE the zones, for the dropdowns that choose one; no row of the table carries it. */
+  const t = tables();
+  t.teams = [
+    { team: 'KONGOWE', zone: 'DAR EAST', gmo: 'asha  kimaro', team_code: 'K1' },   // lower case and a doubled blank: the same GMO as the next one
+    { team: 'KIBAHA', zone: '', gmo: 'ASHA KIMARO', team_code: 'K2' },            // no ZONE of its own: counted in its GMO's zone (Part 50), which makes ASHA two teams, as many as JUMA
+    { team: 'TEMEKE', zone: 'DAR EAST', gmo: 'JUMA BAKARI', team_code: 'K4' },
+    { team: 'TEMEKE 2', zone: 'DAR EAST', gmo: 'JUMA BAKARI', team_code: 'K5' },
+    { team: 'MBAGALA', zone: 'MARA', gmo: 'OMARI SEIF', team_code: 'M1' },
+    { team: 'BUNDA', zone: 'MARA', gmo: '-', team_code: 'M2' },                   // a dash names nobody
+    { team: 'TARIME', zone: 'MARA', gmo: 'NO GMO', team_code: 'M3' },             // nor does "NO GMO"
+    { team: 'LAKEA', zone: 'LAKE', gmo: null, team_code: 'L1' },                  // a zone with no GMO at all
+    { team: 'B1', zone: 'BIG', gmo: 'R R', team_code: 'B1' }, { team: 'B2', zone: 'BIG', gmo: 'R R', team_code: 'B2' }, { team: 'B3', zone: 'BIG', gmo: 'R R', team_code: 'B3' },
+    { team: 'B4', zone: 'BIG', gmo: 'Q Q', team_code: 'B4' }, { team: 'B5', zone: 'BIG', gmo: 'Q Q', team_code: 'B5' },
+    { team: 'B6', zone: 'BIG', gmo: 'S S', team_code: 'B6' }, { team: 'B7', zone: 'BIG', gmo: 'P P', team_code: 'B7' },       // four GMOs: three are said and the rest counted
+    { team: 'SPL1', zone: 'ONE', gmo: 'SPLIT G', team_code: 'S1' }, { team: 'SPL2', zone: 'TWO', gmo: 'SPLIT G', team_code: 'S2' },
+    { team: 'SPL3', zone: '', gmo: 'SPLIT G', team_code: 'S3' },                  // a GMO of two zones gives this team none (the rule never guesses)
+  ];
+  t.staff_registry = [
+    { id: 'GGG/001/2026', name: 'ASHA KIMARO', role: 'GMO - DAR EAST', zone: 'DAR EAST', status: 'Active' },
+    { id: 'FFF/002/2026', name: 'JUMA FO', role: 'Field Officer - TEMEKE', zone: 'DAR EAST', status: 'Active' },
+    { id: 'CCC/003/2026', name: 'CHIKU C', role: 'Field Officer - MBAGALA', zone: 'MARA', status: 'Active' },
+    { id: 'III/004/2026', name: 'ISLA I', role: 'Field Officer', zone: 'ISLAND', status: 'Active' },                       // a zone only the registry knows
+  ];
+  const db = fakeDb(t);
+  const hr = { code: 'H', name: 'HR PERSON', role: 'MANAGEMENT', teams: null, tabs: ['advstaff'] };
+  const reg = await portalApi(db, hr, 'advStaff', {}, NOW);
+  assert.deepEqual(reg.zones, ['BIG', 'DAR EAST', 'ISLAND', 'LAKE', 'MARA', 'ONE', 'TWO']);
+  assert.deepEqual(reg.zoneGmos, {
+    'BIG': 'R R / Q Q / P P +1',                 // most teams first (R three, Q two), then A to Z among the one-team GMOs (P before S); the fourth is counted, not named
+    'DAR EAST': 'ASHA KIMARO / JUMA BAKARI',     // asha  kimaro and ASHA KIMARO are ONE GMO, and KIBAHA's derived zone makes two teams, a tie with JUMA's two: A to Z
+    'MARA': 'OMARI SEIF',                        // a dash and "NO GMO" name nobody
+    'ONE': 'SPLIT G', 'TWO': 'SPLIT G',          // a GMO is told beside every zone they are named in; SPL3 (no ZONE of its own) is in neither
+  }, 'a zone with no GMO (LAKE, and a zone only the registry holds) has no entry');
+  assert.ok(Object.keys(reg.zoneGmos).every(z => reg.zones.includes(z)), 'only zones that are listed');
+  // THE ROWS ARE THE REGISTRY'S, UNTOUCHED: a GMO's own row carries the plain zone (the table is exported and should have everything as it is held)
+  const gmoRow = reg.rows.find(r => r.id === 'GGG/001/2026');
+  assert.equal(gmoRow.zone, 'DAR EAST'); assert.equal(gmoRow.name, 'ASHA KIMARO');
+  assert.ok(reg.rows.every(r => !/ - /.test(String(r.zone || ''))), 'no row carries a worked-out zone text');
+  // A VIEWER WHO HOLDS ONE ZONE IS TOLD THAT ZONE'S GMO AND NO OTHER'S
+  const mara = { code: 'S', name: 'SCOPED', role: 'GMO', teams: ['MBAGALA'], tabs: ['advstaff'] };
+  const mReg = await portalApi(db, mara, 'advStaff', {}, NOW);
+  assert.deepEqual(mReg.zones, ['MARA']);
+  assert.deepEqual(mReg.zoneGmos, { 'MARA': 'OMARI SEIF' });
+  assert.ok(!/ASHA|JUMA BAKARI|SPLIT|P P|Q Q|R R/.test(JSON.stringify({ z: mReg.zones, g: mReg.zoneGmos })), "another zone's GMO is never told to a viewer who does not hold that zone");
+  // a viewer of a team that took its zone from its GMO reads that zone's GMO
+  const kib = { code: 'K', name: 'KIB', role: 'GMO', teams: ['KIBAHA'], tabs: ['advstaff'] };
+  const kReg = await portalApi(db, kib, 'advStaff', {}, NOW);
+  assert.deepEqual(kReg.zones, ['DAR EAST']); assert.deepEqual(kReg.zoneGmos, { 'DAR EAST': 'ASHA KIMARO / JUMA BAKARI' });
+  // a registry that is not there still answers the zones' GMOs (the teams were read all the same), and nothing throws
+  const db2 = fakeDb(tables());
+  const from = db2.from.bind(db2);
+  db2.from = n => { if (n === 'staff_registry') throw new Error('relation "public.staff_registry" does not exist'); return from(n); };
+  const none = await portalApi(db2, ADMIN, 'advStaff', {}, NOW);
+  assert.equal(none.on, false); assert.equal(typeof none.zoneGmos, 'object'); assert.ok(none.zoneGmos && !Array.isArray(none.zoneGmos));
+  // THE SERVER SAYS NO CODE AND NO PHONE: the map holds names only
+  assert.ok(Object.values(reg.zoneGmos).every(v => /^[A-Z][A-Z .\/+0-9-]*$/.test(v)), 'upper-case names, " / " and a count, nothing else');
+});
+
 test('advance approval tab: the person chosen holds it on their own code, the rest of the department does not', async () => {
   const { resolveTabs } = await import('../api/_lib/auth.js');
   const t = tables();

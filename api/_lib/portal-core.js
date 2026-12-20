@@ -2274,6 +2274,33 @@ function advZoneList_(teamRows, regRows, zones) {
   const all = [...new Set(teamRows.map(t => K(t.zone)).concat((regRows || []).map(r => K(r.zone))).filter(Boolean))].sort();
   return zones === null ? all : all.filter(z => zones.includes(z));
 }
+/* THE GMO BESIDE EACH ZONE, FOR THE SELECT LISTS OF THE HR STAFF SCREEN (handbook Part 247).
+     "those of GMO show them like NORTH - [GMO name, left out here] so that i sort with either remembrance" (15 Dec) and, said again on 20 Dec after the first reading
+     put the name into the table's Zone cell: "I meant the select list to have zone and gmo not update in the data table. Since it's export should have
+     everything" -- so the name belongs in the dropdowns that CHOOSE a zone, and the table, which is exported, keeps the plain zone.
+   Worked out from the teams the screen has already read (no read is added): a team with an empty ZONE cell is counted in its GMO's zone (teamsZoned,
+   the one rule of zone.js), a cell that names nobody (leaderCell: a dash, "NO GMO") names nobody, and only the zones the viewer may see get an entry,
+   so a GMO of another zone is never told to a viewer who does not hold that zone. The GMO with the most teams in a zone comes first (then A to Z), up to
+   ADV_ZONE_GMOS_SHOWN of them, the rest counted ("+2"). The key is the zone exactly as advZoneList_ lists it, so the page looks it up by that very string. */
+const ADV_ZONE_GMOS_SHOWN = 3;
+function advZoneGmos_(teamRows, zoneList) {
+  const per = new Map();                                    // zone (blanks as one) -> upper-cased GMO name -> { name, teams }
+  for (const t of teamsZoned(teamRows)) {
+    const z = K(t && t.zone).replace(/\s+/g, ' '), g = leaderCell(t && t.gmo).replace(/\s+/g, ' ').toUpperCase();
+    if (!z || !g) continue;
+    if (!per.has(z)) per.set(z, new Map());
+    const m = per.get(z);
+    m.set(g, { name: g, teams: (m.has(g) ? m.get(g).teams : 0) + 1 });
+  }
+  const out = {};
+  for (const zone of zoneList) {
+    const m = per.get(zone.replace(/\s+/g, ' '));
+    if (!m) continue;
+    const names = [...m.values()].sort((a, b) => b.teams - a.teams || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map(x => x.name);
+    out[zone] = names.slice(0, ADV_ZONE_GMOS_SHOWN).join(' / ') + (names.length > ADV_ZONE_GMOS_SHOWN ? ' +' + (names.length - ADV_ZONE_GMOS_SHOWN) : '');
+  }
+  return out;
+}
 
 /* =====================================================================================
    WHO APPROVES WHOSE ADVANCE -- routing by role and by named supervisor (RUN-ME-045).
@@ -2523,8 +2550,9 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   if (status) rows = rows.filter(r => K(r.status) === K(status));
   const needle = K(q);
   if (needle) rows = rows.filter(r => [r.name, r.id, r.phone, r.role, r.zone, r.bank].some(v => K(v).includes(needle)));
+  const zoneList = advZoneList_(teamRows, rows0, zones);
   return { rows, count: rows.length, on, note: on ? null : ADV_NOTE,
-    zones: advZoneList_(teamRows, rows0, zones), noZoneTeams,
+    zones: zoneList, zoneGmos: advZoneGmos_(teamRows, zoneList), noZoneTeams,
     canEdit, editRoles: cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT), readOnlyNote: canEdit ? null : ADV_STAFF_READONLY,
     roleNames: [...new Set(roleRows.map(r => String(r.role || '').trim()).filter(Boolean))].sort(),
     active: (rows0 || []).filter(r => K(r.status) !== 'INACTIVE').length, total: (rows0 || []).length,

@@ -646,6 +646,11 @@ VIEWS.advrep = function(){
   });
 };
 
+/** A zone as a person picks it: the zone, and the GMO of that zone when Teams & Staff names one ("NORTH - ASHA KIMARO"). The VALUE of the option is always the plain zone. */
+function advZoneLabel_(d, z){
+  var g = d && d.zoneGmos && Object.prototype.hasOwnProperty.call(d.zoneGmos, z) ? String(d.zoneGmos[z] || '') : '';
+  return g ? z + ' - ' + g : z;
+}
 /* HR'S REGISTRY: the sheet's DATABASE tab. Search is the card's own box; a row opens the form;
    New staff gets its ID generated (initials / running number / year) and its birth date read
    off the NIDA number. */
@@ -668,8 +673,12 @@ VIEWS.advstaff = function(){
       + (d.noZoneTeams && d.noZoneTeams.length
           ? '<div class="note bad">Timu bila zone kwenye Teams & Staff: ' + esc(d.noZoneTeams.join(', '))
             + '. / Teams with no zone on Teams & Staff: set it there so their officers find their names on the request tab.</div>' : '')
+      /* THE ZONE LIST SAYS WHO THE GMO IS, THE TABLE DOES NOT (handbook Part 247). "show them like NORTH - [GMO name, left out here] so that i sort with either
+         remembrance" (15 Dec) and, after the first reading put the name into the table's Zone cell: "I meant the select list to have zone and gmo not
+         update in the data table. Since it's export should have everything" (20 Dec). The option's VALUE stays the plain zone, so the filter, the
+         remembered choice and everything that compares a zone read exactly what they always read; only the words a person picks from carry the GMO. */
       + bar('<select data-filter="zone"><option value="">Zone zote / All zones</option>'
-        + (d.zones||[]).map(function(z){ return '<option' + (S.filters.zone===z?' selected':'') + '>' + esc(z) + '</option>'; }).join('') + '</select>'
+        + (d.zones||[]).map(function(z){ return '<option value="' + esc(z) + '"' + (S.filters.zone===z?' selected':'') + '>' + esc(advZoneLabel_(d, z)) + '</option>'; }).join('') + '</select>'
         + '<select data-filter="status"><option value="">Active + Inactive</option>'
           + '<option value="ACTIVE"' + (S.filters.status==='ACTIVE'?' selected':'') + '>Active</option>'
           + '<option value="INACTIVE"' + (S.filters.status==='INACTIVE'?' selected':'') + '>Inactive</option></select>'
@@ -681,15 +690,9 @@ VIEWS.advstaff = function(){
     S.fit = true;
     S.rows = d.rows || [];
     S.cols = [col('id','ID'), col('name','Jina / Name'), col('role','Wadhifa / Role'),
-      /* "those of GMO show them like NORTH - SULEIMAN MPOKI so that i sort with either remembrance" -- a GMO's zone
-         cell carries their own name too (ZONE - NAME), so clicking Zone to sort still groups a zone's staff together
-         (the string still starts with the plain zone, so it still sorts right beside them) while the GMO's own row is
-         unmistakable, and findable either way the name or the zone is the one that comes to mind first. advRoleWords_'s
-         own "GMO" / "GMO KAGERA" example (portal-core.js) is read the same simple way here: the role's first word. */
-      { key:'zone', label:'Zone', get: function(r){
-          var z = r.zone || '';
-          return (z && /^GMO\b/i.test(String(r.role||'').trim())) ? z + ' - ' + (r.name || '') : z;
-        } },
+      /* The Zone cell is the zone as the registry holds it, whoever the row is: the list is exported (Excel, JPG, CSV), and an export "should have
+         everything", not a name worked out for the screen. The GMO's name is in the zone dropdown above (advZoneLabel_), where a zone is CHOSEN. */
+      col('zone','Zone'),
       col('phone','Simu / Phone'),
       col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Start date','date'),
       col('birth_date','Kuzaliwa / Birth date','date'),
@@ -720,7 +723,7 @@ function advStaffForm(x){
     + fld('asRes', 'Residence', v('residence'))
     + fld('asBank', 'BANK NAME', v('bank')) + fld('asAcc', 'ACCOUNTS', v('account'))
     + '<div class="fld"><label>ZONE (chini ya GMO / under GMO) *</label><input id="asZone" list="asZones" value="' + esc(v('zone')) + '">'
-      + '<datalist id="asZones">' + (m.zones||[]).map(function(z){ return '<option value="' + esc(z) + '">'; }).join('') + '</datalist>'
+      + '<datalist id="asZones">' + (m.zones||[]).map(function(z){ var g = advZoneLabel_(m, z); return '<option value="' + esc(z) + '"' + (g !== z ? ' label="' + esc(g) + '"' : '') + '>'; }).join('') + '</datalist>'
       + '<div class="fldnote">Zone kama ilivyo kwenye Teams & Staff, ndiyo inayomfanya afisa aone jina lake. / The zone as Teams & Staff spells it: that is what lets an officer find this name.</div></div>'
     + fld('asNida', 'NIDA-No', v('nida'), 'text', ' inputmode="numeric"')
     + fld('asBirth', 'BIRTH DATE (kutoka NIDA / from the NIDA number)', v('birth_date') ? String(v('birth_date')).slice(0,10) : '', 'date')

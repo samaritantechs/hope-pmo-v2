@@ -2807,21 +2807,41 @@ test('advance routing: Roles & access takes the approver role, the code form the
      scrolling right": a tab sets S.fit, the main list wraps to the card's width on a laptop, and the flag dies with the tab. */
   const staffV = adv.slice(adv.indexOf('VIEWS.advstaff'), adv.indexOf('function advStaffForm'));
   assert.ok(/S\.fit = true;/.test(staffV), 'HR staff data asks for the fitted list');
-  /* "those of GMO show them like NORTH - SULEIMAN MPOKI so that i sort with either remembrance": the Zone column's
-     own get() is pulled out of the real file and RUN, not just pattern-matched -- a GMO's row reads ZONE - NAME, a
-     plain officer's reads the bare zone, and clicking Zone to sort still groups a zone's staff together since the
-     GMO's own string still starts with the plain zone text. */
+  /* "show them like NORTH - [GMO name, left out here] so that i sort with either remembrance" (15 Dec) -- and, after the first reading put the GMO's name into the
+     TABLE's Zone cell, "I meant the select list to have zone and gmo not update in the data table. Since it's export should have everything" (20 Dec;
+     handbook Part 247). So: the zone DROPDOWN and the form's zone list carry "ZONE - GMO" (their option VALUE stays the plain zone), and the table's Zone
+     cell is the plain column again. The helper and the option builders are pulled out of the real file and RUN, not only pattern-matched. */
   {
-    const zoneGet = staffV.match(/\{ key:'zone', label:'Zone', get: function\(r\)\{([\s\S]*?)\n\s*\} \},/);
-    assert.ok(zoneGet, 'the zone column carries its own get()');
-    const get = new Function('r', zoneGet[1]);
-    assert.equal(get({ zone: 'NORTH', role: 'GMO', name: 'SULEIMAN MPOKI' }), 'NORTH - SULEIMAN MPOKI', "a bare GMO role");
-    assert.equal(get({ zone: 'NORTH', role: 'GMO KAGERA', name: 'SULEIMAN MPOKI' }), 'NORTH - SULEIMAN MPOKI', "GMO plus a qualifier, same as advRoleWords_'s own GMO/GMO KAGERA example");
-    assert.equal(get({ zone: 'NORTH', role: ' gmo ', name: 'SULEIMAN MPOKI' }), 'NORTH - SULEIMAN MPOKI', 'case and stray spaces do not matter');
-    assert.equal(get({ zone: 'NORTH', role: 'Field Officer', name: 'JUMA' }), 'NORTH', 'a plain officer keeps the bare zone');
-    assert.equal(get({ zone: 'NORTH', role: 'GM', name: 'SOMEBODY' }), 'NORTH', "GM is not GMO -- advRoleWords_'s own distinction holds here too");
-    assert.equal(get({ zone: '', role: 'GMO', name: 'NOBODY HAS A ZONE' }), '', 'no zone at all stays blank, name or not');
-    assert.equal(get({ zone: 'DAR CENTER', role: 'GMO', name: null }), 'DAR CENTER - ', 'a GMO row with no name on file still shows the zone (nothing throws)');
+    assert.ok(/col\('zone','Zone'\),/.test(staffV), 'the table\'s Zone column is the plain column: the list is exported and carries everything as the registry holds it');
+    assert.ok(!/key:\s*'zone'\s*,\s*label:\s*'Zone'\s*,\s*get/.test(staffV) && !/\^GMO/.test(staffV), 'no worked-out Zone cell (no ZONE - NAME in the table) is left in the HR staff view');
+    assert.ok(/kpi\('Zone', money\(\(d\.zones\|\|\[\]\)\.length\), \(d\.zones\|\|\[\]\)\.join\(', '\)\)/.test(staffV), 'the Zone tile and the read-only note list the plain zones: the GMO\'s name is in the dropdowns that choose a zone, nowhere else');
+    const lab = adv.match(/function advZoneLabel_\(d, z\)\{([\s\S]*?)\n\}/);
+    assert.ok(lab, 'one helper makes the words a zone is picked by');
+    const label = new Function('d', 'z', lab[1]);
+    assert.equal(label({ zoneGmos: { NORTH: 'ASHA KIMARO' } }, 'NORTH'), 'NORTH - ASHA KIMARO', 'a zone with a GMO reads ZONE - GMO');
+    assert.equal(label({ zoneGmos: { NORTH: 'A / B +1' } }, 'NORTH'), 'NORTH - A / B +1', 'several GMOs are said as the server sent them');
+    assert.equal(label({ zoneGmos: { NORTH: 'ASHA KIMARO' } }, 'LAKE COAST'), 'LAKE COAST', 'a zone with no GMO reads bare');
+    assert.equal(label({ zoneGmos: { NORTH: '' } }, 'NORTH'), 'NORTH', 'an empty name is no name');
+    assert.equal(label({}, 'NORTH'), 'NORTH', 'an older answer with no map reads bare');
+    assert.equal(label(null, 'NORTH'), 'NORTH', 'no answer at all does not throw');
+    assert.equal(label({ zoneGmos: {} }, 'constructor'), 'constructor', 'a zone named like an object property is not looked up on the prototype');
+    // the dropdown's options: the VALUE is the plain zone (the filter compares it), the text says the GMO, and the chosen one is selected
+    const sel = staffV.match(/<select data-filter="zone"><option value="">Zone zote \/ All zones<\/option>'\s*\+ \(d\.zones\|\|\[\]\)\.map\(function\(z\)\{([\s\S]*?)\}\)\.join\(''\) \+ '<\/select>'/);
+    assert.ok(sel, 'the zone dropdown is built from d.zones, one option each');
+    const options = (d, S) => new Function('d', 'S', 'esc', 'advZoneLabel_', 'return (d.zones||[]).map(function(z){' + sel[1] + '}).join("");')(d, S,
+      s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), (d2, z) => label(d2, z));
+    const d0 = { zones: ['LAKE COAST', 'NORTH', 'A"B'], zoneGmos: { NORTH: 'ASHA KIMARO' } };
+    assert.equal(options(d0, { filters: {} }),
+      '<option value="LAKE COAST">LAKE COAST</option><option value="NORTH">NORTH - ASHA KIMARO</option><option value="A&quot;B">A&quot;B</option>',
+      'each option: value = the plain zone, text = ZONE - GMO where there is one; a quote in a zone cannot break the markup');
+    assert.ok(/<option value="NORTH" selected>NORTH - ASHA KIMARO<\/option>/.test(options(d0, { filters: { zone: 'NORTH' } })), 'the zone chosen before stays selected, by its plain value');
+    // the form's own zone list (a datalist): value = the plain zone, label = ZONE - GMO only where there is a GMO
+    const dl = adv.match(/<datalist id="asZones">' \+ \(m\.zones\|\|\[\]\)\.map\(function\(z\)\{([\s\S]*?)\}\)\.join\(''\) \+ '<\/datalist>'/);
+    assert.ok(dl, 'the form offers the zones as a datalist');
+    const list = m => new Function('m', 'esc', 'advZoneLabel_', 'return (m.zones||[]).map(function(z){' + dl[1] + '}).join("");')(m,
+      s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])), (m2, z) => label(m2, z));
+    assert.equal(list({ zones: ['LAKE COAST', 'NORTH'], zoneGmos: { NORTH: 'ASHA KIMARO' } }),
+      '<option value="LAKE COAST"><option value="NORTH" label="NORTH - ASHA KIMARO">', 'the typed or chosen value is the plain zone; the label says the GMO');
   }
   /* READ-ONLY FOR A GMO -- "grant gmos the staff db, so they see only staff of their zones/teams ... they cant open staff card =
      read only list ... only role MANAGEMENT and I can make the alterations": no New button, no card on a row, the what-to-send line. */
