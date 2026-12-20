@@ -28,6 +28,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -60,10 +61,10 @@ const db = fakeDb({
     { ref: '603', team: 'KONGOWE', full_name: 'MDAIWA WA MBALI', contact: '0714000603', guarantor_name: 'MDHAMINI WA 603', guarantor_contact: '0715000603',
       arrears: 48000, rejesho: 6000, status: 'Chronic', fu_status: 'AMETOA AHADI', ds: '4-12', days_elapsed: 140, disb_date: '2024-06-05',
       promise_date: TODAY, promise_amt: 5000, comment_by: 'JUMA ISSA', comment_at: ago(150), updated_at: ago(300) }],
-  loans: [], call_users: [], call_logs: [], received_payments: [], customer_locations: [],
+  loans: [], call_users: [], staff_registry: [{ id: 'CK01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', ...WHOLE_STAFF }], call_logs: [], received_payments: [], customer_locations: [],
 });
 const warn = console.warn; console.warn = () => {};
-await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+await callApi(db, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', 'CK01/2026'], NOW);
 
 /** Every request the page makes to the call door: { fn, a1 } (a1 = the first argument after the handset id: a list name, a REF, a search). */
 const REQS = [];
@@ -98,6 +99,7 @@ const SH = process.env.SHOTS;
 
 async function open(width) {
   const ctx = await browser.newContext({ viewport: { width: width || 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('console: ' + m.text()); });

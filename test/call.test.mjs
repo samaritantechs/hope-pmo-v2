@@ -11,7 +11,7 @@ import { CALL_REPORT_RPC, EXPECTED_PHONE_WINDOW_RPC, SNAPSHOT_TOTALS_RPC, DEFAUL
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
-const { callApi, pnorm, dsFmt, reportCoreForPortal, boardRowsFromLogs, callRollupRows } = await import('../api/_lib/call-core.js');
+const { callApi, pnorm, dsFmt, reportCoreForPortal, boardRowsFromLogs, callRollupRows, FOLLOWUP_PHOTO_MOVED, CALL_FUNCTIONS } = await import('../api/_lib/call-core.js');
 
 const NOW = Date.parse('2026-07-24T09:00:00Z');   // Friday noon EAT
 const T1 = Date.parse('2026-07-24T05:00:00Z');    // this morning EAT -- calls synced below
@@ -4704,162 +4704,58 @@ test('phone index: a customer AND a guarantor on today\'s or tomorrow\'s sheet a
 });
 
 /* =========================================================================================
-   FOLLOW-UP PHOTOS -- the two camera buttons on a sheet (handbook Part 221, db/RUN-ME-106).
-   "(6) followup photo capture (customer + guarantor, reusing HOPE Loan's own camera code) plus
-   comments." -- the owner, 12 Dec 2026, the tasking, item 6.
+   NO FOLLOW-UP PICTURES ON THE PHONE'S CUSTOMER SHEET (handbook Part 243).
+   "Photos capturing in customer cards shouldn't be there unless the card has been opened from /
+   during imprest filling" -- the owner, 19 Dec 2026.
 
-   api_callFollowupPhotoAdd stores one; api_callFollowupPhotoList is the small list of metadata
-   alone (for refreshing the sheet after a capture); api_callFollowupPhotoGet is the one full
-   photo, on a tap. The FIRST render of the list rides on api_callComments -- its fourth parallel
-   read, beside the history, the complaints and the location pin -- so opening a sheet never
-   pays a trip of its own for this unless a camera button is actually pressed. */
+   Part 221 put two camera buttons on every customer sheet, three functions on this door and a
+   fourth parallel read on the sheet's one call. All of it is gone from the phone: a picture is
+   taken on a card opened from a follow-up imprest, in the portal (test/imprest-followup-photos
+   .test.mjs). What is held here: the sheet's call reads no picture table and carries no picture;
+   the list and the single picture are no longer on the door; and a press from a page that has
+   not reloaded yet is refused IN WORDS, with nothing read and nothing written. */
 const PHOTO = 'data:image/jpeg;base64,' + Buffer.from('a tiny jpeg for the test').toString('base64');
-const PHOTO_G = 'data:image/png;base64,' + Buffer.from('a guarantor tiny png for the test').toString('base64');
-const BIG_PHOTO = 'data:image/jpeg;base64,' + Buffer.from('x'.repeat(400 * 1024)).toString('base64'); // 400KB decoded, over the 350KB backstop
 
-test('Photo: a customer photo is stored, and the card\'s own history carries it with who, when and how big', async () => {
+test('Photo (Part 243): opening a customer sheet reads no picture table and carries no picture; neither do boot, the lists, the sync or the strip', async () => {
   const db = await registeredDb();
-  const r = await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'C', photo: PHOTO }], NOW);
-  assert.equal(r.ok, true); assert.equal(r.stored, true); assert.equal(r.party, 'C');
-  const row = db._dump('followup_photos').find(x => x.ref === '111');
-  assert.equal(row.party, 'C'); assert.equal(row.team, 'KONGOWE'); assert.equal(row.taken_by, 'JUMA ISSA');
-  assert.equal(row.photo, PHOTO); assert.equal(row.photo_bytes, Buffer.from('a tiny jpeg for the test').length);
-  assert.equal(Date.parse(row.taken_at), NOW);
-  const c = await callApi(db, 'api_callComments', ['d1', '111'], NOW + 1000);
-  assert.equal(c.ok, true); assert.equal(c.photosReady, true);
-  assert.equal(c.photos.length, 1); assert.equal(c.photos[0].party, 'C'); assert.equal(c.photos[0].by, 'JUMA ISSA');
-  assert.equal(c.photos[0].bytes, row.photo_bytes);
-  assert.match(c.photos[0].at, /^2026-07-24 \d\d:\d\d$/, 'stamped on the EAT clock, like the history beside it');
-  assert.ok(!('photo' in c.photos[0]), 'the card\'s history carries only the metadata, never the picture itself');
-});
-
-test('Photo: a customer\'s and a guarantor\'s photos are SEPARATE rows, and a SECOND customer photo does not replace the first -- append-only, like the follow-up log', async () => {
-  const db = await registeredDb();
-  // Three DIFFERENT sizes, in a NON-palindromic order (1, 2, 3): a reversed read is distinguishable
-  // from the insertion order even though the party sequence (C, G, C) alone happens to read the
-  // same either way -- the first form of this test asserted only the party sequence and so could
-  // not actually see "newest first" broken into "oldest first" (handbook Part 221).
-  const p1 = 'data:image/jpeg;base64,' + Buffer.from('a').toString('base64');
-  const p2 = 'data:image/png;base64,' + Buffer.from('bb').toString('base64');
-  const p3 = 'data:image/jpeg;base64,' + Buffer.from('ccc').toString('base64');
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'C', photo: p1 }], NOW);
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'G', photo: p2 }], NOW + 1000);
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'C', photo: p3 }], NOW + 2000);
-  const rows = db._dump('followup_photos').filter(x => x.ref === '111');
-  assert.equal(rows.length, 3, 'three visits, three rows -- unlike the one-row-per-party location pin');
-  assert.deepEqual(rows.map(x => x.party).sort(), ['C', 'C', 'G']);
-  const c = await callApi(db, 'api_callComments', ['d1', '111'], NOW + 3000);
-  assert.equal(c.photos.length, 3);
-  assert.deepEqual(c.photos.map(p => p.party), ['C', 'G', 'C'], 'newest first, by party');
-  assert.deepEqual(c.photos.map(p => p.bytes), [3, 2, 1], 'newest first, by size -- proves the order itself, not only the party label');
-  const other = await callApi(db, 'api_callComments', ['d1', '222'], NOW + 4000);
-  assert.deepEqual(other.photos, [], 'another customer has none');
-});
-
-test('Photo: a party that is not C or G is read as the customer, as the location pin already does', async () => {
-  const db = await registeredDb();
-  const r = await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'X', photo: PHOTO }], NOW);
-  assert.equal(r.party, 'C');
-  assert.equal(db._dump('followup_photos')[0].party, 'C');
-});
-
-test('Photo: refused -- not a real photo, too big, no ref, not the officer\'s team, no registered handset -- and nothing refused is ever stored', async () => {
-  const db = await registeredDb();
-  for (const badPhoto of ['', 'not-a-data-url', 'data:image/gif;base64,QQ==', 'data:image/jpeg;base64,']) {
-    assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', photo: badPhoto }], NOW), { ok: false, error: 'BAD_PHOTO' });
-  }
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', photo: BIG_PHOTO }], NOW), { ok: false, error: 'PHOTO_TOO_LARGE' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '', team: 'KONGOWE', photo: PHOTO }], NOW), { ok: false, error: 'NO_REF' });
-  // Juma works KONGOWE; ref 333 belongs to MBAGALA, as the location pin's own test fixes it.
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '333', team: 'MBAGALA', photo: PHOTO }], NOW), { ok: false, error: 'NOT_YOUR_TEAM' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '333', team: '', photo: PHOTO }], NOW), { ok: false, error: 'NOT_YOUR_TEAM' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['nobody', { ref: '111', team: 'KONGOWE', photo: PHOTO }], NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', [], NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
-  assert.equal(db._dump('followup_photos').length, 0, 'nothing refused was stored');
-});
-
-test('Photo before the migration: the sheet opens as before, the list and a get both say pending or not found, never an error -- and it stops asking after five minutes', async () => {
-  const t = makeTables();
-  const db = fakeDb(t, { missingTables: ['followup_photos'] });
-  await callApi(db, 'api_callRegister', ['d1', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', photo: PHOTO }], NOW), { ok: true, stored: false, pending: 'MIGRATION' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoList', ['d1', { ref: '111' }], NOW), { ok: true, items: [] });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoGet', ['d1', { id: 'whatever' }], NOW), { ok: false, error: 'NOT_FOUND' });
-  const c = await callApi(db, 'api_callComments', ['d1', '111'], NOW);
-  assert.equal(c.ok, true, 'the history still loads'); assert.deepEqual(c.photos, []); assert.equal(c.photosReady, false);
-  // And it stops asking: the table is known to be absent, so the next card pays nothing for it.
-  const asked = [];
-  const from = db.from.bind(db); db.from = n => { asked.push(n); return from(n); };
-  await callApi(db, 'api_callComments', ['d1', '222'], NOW + 30000);
-  assert.ok(!asked.includes('followup_photos'), 'not asked again inside five minutes');
-  await callApi(db, 'api_callComments', ['d1', '222'], NOW + 6 * 60000);
-  assert.ok(asked.includes('followup_photos'), 'asked again after five, so the migration is noticed without a redeploy');
-});
-
-test('Photo: a camera button costs sync, boot and every list NOTHING -- opening a sheet pays exactly ONE read, as the fourth parallel read of the history call', async () => {
-  const db = await registeredDb();
+  db._dump('followup_photos').push({ id: 'p1', ref: '111', party: 'C', photo: PHOTO, photo_bytes: 24, taken_by: 'SOMEBODY', taken_at: '2026-07-24T08:00:00Z' });
   const asked = [];
   const from = db.from.bind(db); db.from = n => { asked.push(n); return from(n); };
   await callApi(db, 'api_callBoot', ['d1'], NOW);
   for (const v of ['today', 'tomorrow', 'defaulters']) await callApi(db, 'api_callList', ['d1', v], NOW);
   await callApi(db, 'api_callSync', ['d1', [{ phone: '0712000001', date: '2026-07-24', ts: 1, duration: 60, outcome: 'CONNECTED' }]], NOW);
   await callApi(db, 'api_callDailySummary', ['d1'], NOW);
-  assert.ok(!asked.includes('followup_photos'), 'boot, lists, sync and the strip never touch it');
-  await callApi(db, 'api_callComments', ['d1', '111'], NOW);
-  assert.equal(asked.filter(n => n === 'followup_photos').length, 1, 'one keyed read per card opening');
+  const c = await callApi(db, 'api_callComments', ['d1', '111'], NOW);
+  assert.equal(c.ok, true, 'the history still loads');
+  assert.ok(!asked.includes('followup_photos'), 'no call of the phone reads the pictures: ' + asked.filter(n => /photo/.test(n)).join(','));
+  assert.ok(!('photos' in c) && !('photosReady' in c), 'the sheet\'s answer has no picture list: ' + Object.keys(c).join(','));
+  assert.ok(!JSON.stringify(c).includes('SOMEBODY'), 'and nothing of a stored picture rides in it');
+  // The sheet's one call asks for the handset, the history, the complaints and the pinned point, and nothing else.
+  const asked2 = [];
+  db.from = n => { asked2.push(n); return from(n); };
+  await callApi(db, 'api_callComments', ['d1', '222'], NOW + 1000);
+  assert.deepEqual([...new Set(asked2)].sort(), ['call_users', 'complaints', 'customer_locations', 'followup_comments'], 'exactly the four tables a sheet has always needed');
 });
 
-test('api_callFollowupPhotoList on its own: just the metadata, never the picture, and no other table rides with it', async () => {
+test('Photo (Part 243): a camera press from a page that has not reloaded is refused in words, reads nothing and writes nothing; the list and the single picture have left the door', async () => {
   const db = await registeredDb();
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'C', photo: PHOTO }], NOW);
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'G', photo: PHOTO_G }], NOW + 1000);
   const asked = [];
   const from = db.from.bind(db); db.from = n => { asked.push(n); return from(n); };
-  const r = await callApi(db, 'api_callFollowupPhotoList', ['d1', { ref: '111' }], NOW + 2000);
-  assert.equal(r.ok, true); assert.equal(r.items.length, 2);
-  assert.deepEqual(r.items.map(x => x.party), ['G', 'C'], 'newest first');
-  assert.ok(!r.items.some(x => 'photo' in x), 'the list alone never carries the picture');
-  assert.ok(asked.includes('followup_photos'), 'reads the photos table');
-  for (const other of ['followup_comments', 'complaints', 'customer_locations']) {
-    assert.ok(!asked.includes(other), 'narrower than opening the card: no ' + other + ' read');
+  for (const args of [['d1', { ref: '111', team: 'KONGOWE', party: 'C', photo: PHOTO }], ['nobody', { ref: '111', photo: PHOTO }], []]) {
+    await assert.rejects(callApi(db, 'api_callFollowupPhotoAdd', args, NOW), e => {
+      assert.equal(e.status, 400, 'a refusal, never a server fault');
+      assert.equal(e.message, FOLLOWUP_PHOTO_MOVED, 'the one sentence, for everybody alike');
+      return true;
+    });
   }
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoList', ['d1', { ref: '' }], NOW), { ok: false, error: 'NO_REF' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoList', ['nobody', { ref: '111' }], NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
-});
-
-test('api_callFollowupPhotoGet: the one full photo comes back on a tap, by its id alone, exactly as it was sent', async () => {
-  const db = await registeredDb();
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: '111', team: 'KONGOWE', party: 'C', photo: PHOTO }], NOW);
-  const list = await callApi(db, 'api_callFollowupPhotoList', ['d1', { ref: '111' }], NOW + 1000);
-  const id = list.items[0].id;
-  assert.ok(id, 'the fake database still fills a generated id on insert');
-  const g = await callApi(db, 'api_callFollowupPhotoGet', ['d1', { id }], NOW + 2000);
-  assert.equal(g.ok, true); assert.equal(g.party, 'C'); assert.equal(g.photo, PHOTO); assert.equal(g.by, 'JUMA ISSA');
-  assert.match(g.at, /^2026-07-24 \d\d:\d\d$/, 'the moment it was TAKEN, not the moment it was viewed');
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoGet', ['d1', { id: '' }], NOW), { ok: false, error: 'NO_ID' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoGet', ['d1', {}], NOW), { ok: false, error: 'NO_ID' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoGet', ['d1', { id: 'gen-999999' }], NOW), { ok: false, error: 'NOT_FOUND' });
-  assert.deepEqual(await callApi(db, 'api_callFollowupPhotoGet', ['nobody', { id }], NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
-});
-
-test('Photo: follows the docket, like every note and pin on the same card -- taken on one loan of a customer, found on every loan of theirs', async () => {
-  const db = await docketDb_();
-  await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: L1, team: 'KONGOWE', party: 'C', photo: PHOTO }], NOW);
-  assert.equal(db._dump('followup_photos')[0].docket_key, '2217110984', 'filed under the customer\'s docket key, not the one loan\'s ref');
-  const c = await callApi(db, 'api_callComments', ['d1', L2], NOW + 1000);
-  assert.equal(c.photos.length, 1, 'the second loan\'s card has the photo taken on the first');
-  assert.equal(c.photos[0].party, 'C');
-  const otherRef = await callApi(db, 'api_callComments', ['d1', OTHER], NOW + 2000);
-  assert.deepEqual(otherRef.photos, [], 'another customer\'s docket has none');
-});
-
-test('Photo before the docket migration: stored and read by ref exactly as before, no error, no empty card', async () => {
-  const db = await docketDb_({ missingColumns: { followup_photos: ['docket_key'] } });
-  const r = await callApi(db, 'api_callFollowupPhotoAdd', ['d1', { ref: L1, team: 'KONGOWE', party: 'C', photo: PHOTO }], NOW);
-  assert.equal(r.ok, true); assert.equal(r.stored, true);
-  assert.equal(db._dump('followup_photos')[0].docket_key, undefined, 'the column is not written');
-  const c1 = await callApi(db, 'api_callComments', ['d1', L1], NOW + 1000);
-  assert.equal(c1.photos.length, 1, 'found by ref, as it always was');
-  const c2 = await callApi(db, 'api_callComments', ['d1', L2], NOW + 1000);
-  assert.deepEqual(c2.photos, [], 'and not yet across loans');
+  assert.match(FOLLOWUP_PHOTO_MOVED, /imprest ya ufuatiliaji/, 'Swahili: where pictures are taken now');
+  assert.match(FOLLOWUP_PHOTO_MOVED, /follow-up imprest/, 'English: the same');
+  assert.match(FOLLOWUP_PHOTO_MOVED, /Funga app kisha ifungue tena/, 'and what to do: close the app and open it again');
+  assert.deepEqual(asked, [], 'the refusal looks nothing up, not even the handset');
+  assert.equal(db._dump('followup_photos').length, 0, 'nothing was stored');
+  for (const fn of ['api_callFollowupPhotoList', 'api_callFollowupPhotoGet']) {
+    await assert.rejects(callApi(db, fn, ['d1', { ref: '111', id: 'x' }], NOW), /Unknown call API/, fn + ' is no longer answered');
+  }
+  assert.ok(!CALL_FUNCTIONS.some(k => /FollowupPhoto(List|Get)/.test(k)), 'neither is registered');
+  assert.ok(CALL_FUNCTIONS.includes('api_callFollowupPhotoAdd'), 'the one last answer is');
 });

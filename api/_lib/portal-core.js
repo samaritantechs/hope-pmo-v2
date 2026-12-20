@@ -48,7 +48,8 @@ import { adjReceived_, writeoffForWeek_, writeoffCellsFor_, withAdj_, withAdjDef
 import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, imprestMine,
   imprestQueue, imprestDecide, imprestRetire, imprestPhotos, imprestReport, imprestFund,
   imprestRoutes, imprestRoutesSave, imprestConfirm, imprestRelease,
-  imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck } from './imprest.js';
+  imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck,
+  imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto } from './imprest.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -13041,6 +13042,8 @@ const FN = {
   imprestRoutesSave: (db, user, a, now) => imprestRoutesSave(db, user, a, now, { noteSettingsWritten }),
   // The scope picker's options and the frozen follow-up list (handbook Part 222).
   imprestScopeOptions, imprestFollowupRefs,
+  // The pictures of a follow-up imprest (handbook Part 243): taken on a card opened from the imprest's own list, and nowhere else.
+  imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto,
   // The Imprest check tab: every retired request, checked or flagged (handbook, item 7 of the 12 Dec standing order).
   imprestCheckQueue, imprestCheck,
   /* THE DAILY CHECKLIST -- the plan (per role, per weekday) and a leader's own day. See _lib/checklist.js. */
@@ -13474,6 +13477,10 @@ const FN_TAB = {
   imprestPhotos: ['impreq', 'impappr', 'imprep', 'impchk'],
   // The frozen follow-up list (handbook Part 222): a requester's own, or any reviewer's -- the function narrows further, same shape as imprestPhotos just above.
   imprestFollowupRefs: ['impreq', 'impappr', 'imprep', 'impchk'],
+  /* The pictures of a follow-up imprest (handbook Part 243). Taking one is the requester's own act (the function also checks that the
+     imprest is theirs, that its trip is open and that the customer is on its list); reading them follows the list above. */
+  imprestFollowupPhotoAdd: ['impreq'],
+  imprestFollowupPhotos: ['impreq', 'impappr', 'imprep', 'impchk'], imprestFollowupPhoto: ['impreq', 'impappr', 'imprep', 'impchk'],
   // The Imprest check tab (item 7 of the 12 Dec standing order): every retired request, until an admin checks or flags it.
   imprestCheckQueue: ['impchk'], imprestCheck: ['impchk'],
   /* THE DAILY CHECKLIST. The plan is managed where the bonus is (bonusplan); the day is worked

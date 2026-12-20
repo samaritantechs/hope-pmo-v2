@@ -28,6 +28,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -57,10 +58,10 @@ const db = fakeDb({
     { ref: '603', team: 'KONGOWE', full_name: 'MDAIWA WA MBALI', contact: '0714000603', guarantor_name: 'MDHAMINI WA 603', guarantor_contact: '0715000603',
       arrears: 48000, rejesho: 6000, status: 'Chronic', fu_status: 'Ametoa Ahadi', ds: '4-12', days_elapsed: 140, disb_date: '2024-06-05', updated_at: TODAY + 'T05:00:00Z' },
   ],
-  loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+  loans: [], call_users: [], staff_registry: [{ id: 'CK01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', ...WHOLE_STAFF }], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
 });
 // two handsets: a field officer (the team's code) and a collection officer (an access code)
-await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+await callApi(db, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', 'CK01/2026'], NOW);
 await callApi(db, 'api_callRegister', ['dC', '', '', 'COL1', '0788111288'], NOW);
 let DEVICE = 'dF';
 const warn = console.warn; console.warn = () => {};
@@ -92,6 +93,7 @@ const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to fetch|boot failed|man
 async function open(device, label) {
   DEVICE = device;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(label + ' console: ' + m.text()); });
@@ -140,6 +142,9 @@ async function card(page, ref) {
   check('1 the card\'s Status line says not a defaulter now, never "in the defaulter register"', /Si mdaiwa kwa sasa/.test(c.facts['Hali / Status'] || '') && !/in the defaulter register/.test(c.text), JSON.stringify(c.facts));
   check('1 the card prints no Deni / Arrears line', !('Deni / Arrears' in c.facts), JSON.stringify(Object.keys(c.facts)));
   check('3 it can still be rung: the customer\'s and the guarantor\'s buttons', c.calls.length === 2 && /Mteja/.test(c.calls[0]) && /Mdhamini/.test(c.calls[1]), JSON.stringify(c.calls));
+  // NO CAMERA ON THE SHEET (handbook Part 243): a picture of a customer or a guarantor is taken from a follow-up imprest, in the portal, and nowhere else
+  const camera = await page.evaluate(() => { const c = document.querySelector('.sheet-card'); return { buttons: c.querySelectorAll('#fpBtnC, #fpBtnG, .fpBtn, .fpRow, #fpList').length, words: /Picha ya mteja|Customer photo|Picha ya mdhamini|Guarantor photo/.test(c.textContent), fn: typeof window.FP !== 'undefined' || typeof window.fpScript_ === 'function' }; });
+  check('3 the sheet has no camera button, no picture list and no camera code (Part 243)', camera.buttons === 0 && !camera.words && !camera.fn, JSON.stringify(camera));
   // 4. the owing customer is on this officer's own Def tab already: one row, from the phone's own list, with its debt
   await page.evaluate(() => { if (typeof closeSheet === 'function') closeSheet(); else history.back(); });
   await page.waitForTimeout(400);

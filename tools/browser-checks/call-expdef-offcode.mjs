@@ -16,6 +16,7 @@
 
    CHROME overrides the browser path. SHOTS=<dir> also saves a picture of the screen there. Exit code 0 = everything passed. */
 import { chromium } from 'playwright-core';
+import { signedInThisWeek } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -65,6 +66,7 @@ const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -
 
 async function openExpdf(viewport, label) {
   const ctx = await browser.newContext({ viewport });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(String(e)));

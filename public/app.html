@@ -971,7 +971,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-19-a';
+var BUILD = '2026-12-20-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -7763,6 +7763,7 @@ function openFollowup(r){
     + '</div>'
     /* THE EXTRA FOLLOWUP CHECKLIST (handbook Part 177): drawn for everybody who opens this card, for a customer who is old enough to have one (or already has one) and for nobody
        else -- public/mod/extra.js draws it, after this card is whole. Under it, for a person who holds the Write-off tab only, the audit's own block (public/mod/writeoff.js). */
+    + '<div id="ifBox"></div>'   // a follow-up imprest's pictures (Part 243): filled by mod/imprest.js, only on a card opened from an imprest's list (r.imp)
     + '<div id="xfBox"></div>'
     + '<div id="woBox"></div>'
     + '<div class="card" style="padding:12px"><b style="font-size:13px">Historia / History</b><div id="hist"><div class="sk" style="margin:14px auto"></div></div></div>'
@@ -7819,6 +7820,7 @@ function openFollowup(r){
   }).catch(function(){});
   /* The checklist: one more read when the card opens, after the card is drawn, silent on failure -- a card of a customer who is not old is asked about too, and answers with nothing.
      The audit's block under it is the tab's holders' alone, and nobody else so much as fetches its module. */
+  if (r.imp && window.impFuBox_) impFuBox_(r);
   modLoad_('extra').then(function(){ xfCard_(r); }, function(){});
   if (allowed('writeoff')) modLoad_('writeoff').then(function(){ woCard_(r); }, function(){});
   $('#fuStatus').onchange = function(){
