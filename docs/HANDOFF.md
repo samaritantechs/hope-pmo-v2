@@ -16965,3 +16965,96 @@ Part 221 (#918, 14 Dec) put two camera buttons, *Picha ya mteja / Customer photo
 - No ready answer for the helper (the card serves a typed question while the AI is on), and no `hints` tip.
 - The kept browser checks still run by hand only. Two older portal checks (`portal-imprest.mjs`, `portal-repaint-wiring.mjs`) are still stale (Part 241).
 - Not read by a second reader.
+
+## Part 244 -- "the match between a code and an HR record is never guessed": a staff ID belongs to one person, so a typed staff ID that another person's sign-in already carries is refused, at HOPE Calls' sign-in and on the Dashboard card (20 Dec)
+
+The order is the one of 13 Dec (ledger A087): leaders are linked to HR by what the person types and
+proves, never by a guess across the registry. Part 242 addendum 2 recorded what the owner's own
+answer of `db/RUN-ME-120` showed: two staff IDs that each sat on two sign-ins of DIFFERENT names,
+because a second manager had typed the first one's staff ID and nothing looked. `db/RUN-ME-121`
+takes the doubled ones off. This Part is the guard that stops a new one from being made.
+
+**1. What was wrong (read in the code).** A leader links their access code to their HR record by
+typing their own staff ID, in two places: `register()`'s leader branch in `api/_lib/call-core.js`
+(HOPE Calls' sign-in, the optional Staff ID box) and `leaderStaffIdSet` in
+`api/_lib/portal-core.js` (the Dashboard card "My Staff ID"). Both wrote the typed staff ID on the
+access code for ANY Active staff ID in the registry, with no look at whether another sign-in
+already carried it. Everything that then looks for "the one sign-in that carries this staff ID"
+(`db/RUN-ME-119`, the link by which a leader's registration is brought into line) refuses when
+there are two; and the registration of the second person's phone carried somebody else's staff
+ID.
+
+**2. What it is.** One definition in a new module, `api/_lib/staff-id-link.js`
+(`staffIdOnAnotherName`), asked just before the one write of the link in each place:
+
+- another sign-in carries the staff ID **under a different name** (trimmed, in capitals, runs of
+  blanks as one): refused;
+- a sign-in of the **same name** is the same person's other code (a GMO's PMO code and Legal code):
+  allowed; a **lost phone's** sign-in (`SIMU IMEPOTEA`, by `lost-phone.js`'s own word) and a
+  sign-in with **no name** are not counted. This is the way `db/RUN-ME-121` counts a doubled staff
+  ID, held to it by a test, so that what the file cleans up is exactly what the guard stops making;
+- the answer is `true`, `false` or `null`: a read that cannot be answered (a database that has not
+  run `db/RUN-ME-114` has no `staff_id` column; a failed read; a thrown fault) is `null`, and the
+  caller goes on as before the guard: **it never fails a request by itself**;
+- it never decides who a staff ID really belongs to, and never clears or moves a link that is
+  already there (that is `db/RUN-ME-121`, by the owner's hand).
+
+**What a person sees.**
+
+| Where | When | What |
+|---|---|---|
+| HOPE Calls' sign-in, a leader's code, the Staff ID box | the typed staff ID differs from the one the code carries and another person's sign-in carries it | the sign-in is refused, in red under the form: *Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine. Iache wazi au weka yako mwenyewe, kisha bonyeza Endelea; uliza PMO Data au Admin. / That staff ID is already linked to another person's sign-in. Leave the box empty or type your own, then press Continue; ask PMO Data or the Admin.* Nothing is written: no link, no registration. The box left empty signs the leader in as it always did |
+| the Dashboard card "My Staff ID" | Save, on the same condition | a red toast with the same sentences without the way on (*... Uliza PMO Data au Admin. / ... Ask PMO Data or the Admin.*), HTTP 400, nothing written |
+| the same staff ID the code already carries, nothing typed, a staff ID nobody else carries, a second code of the same name | any | exactly as before |
+
+**Why a refusal on the phone and not a note.** A leader's sign-in has always said nothing about a
+staff ID it ignored (blank, unknown, Inactive); that silence is what let a wrong ID stay. The
+refusal is the one place the person is looking at, it needs no new page (so no new `CALL_BUILD`
+and no reload of any handset), and the way on is one tap: the box empty. It is a refusal of the
+typed staff ID only: the code, the phone number and everything else are as before.
+
+**3. Cost (CLAUDE.md section 1).** Nothing on `/api/upload`. On `/api/call`: **one small read of
+the access codes by the staff ID, made only where the write of the link below it was about to
+happen** (a leader's first sign-in with a staff ID the code does not already carry); a sign-in
+that types nothing, or the staff ID the code already carries, reads nothing more (a test counts the
+reads: the code, the guard, the write = 3; the code alone = 1), and an officer's sign-in (team
+code and staff ID) never comes here. The reason is written beside the line in `register()`. On the
+portal one more small read on the card's own Save. The module imports only `lost-phone.js`, which
+the call door and the portal already import; the upload does not name it (a pin).
+
+**4. Checked.** Four new tests through the real doors (`test/call.test.mjs` three,
+`test/portal.test.mjs` one) and two pins (`test/staff-id-once.test.mjs`): a typed staff ID carried
+by another name is refused in words and nothing is written (no link, no registration), and the box
+left empty signs the same leader in; the same name typed in small letters with runs of blanks, a
+lost phone's sign-in and a sign-in with no name do not count; the guard reads once and only where a
+link is about to be written; the card refuses with a 400 and the same person's other code is
+allowed; the guard is asked of each case of RUN-ME-121's kept check and answers as it does (ten
+cases, a read that fails and a fault that is thrown are "not known"); the two words are in both
+languages and the phone's says how to go on; the upload names nothing of it. **Seventeen
+deliberate breaks of the three source files, each on a copy, all caught** (the guard not asked at
+either door; refusing when nobody carries it; the link written before the question; the question
+asked for every registration; a 500 instead of a 400; names compared as typed, without the blanks
+run together or in the case typed; the same name counted as another person; a lost phone counted;
+a nameless sign-in counted; a failed read and a thrown fault each refusing; the wrong staff ID
+asked about; the words losing whom to ask or the way on). The existing tests of the leader link
+(a first link, a stored link, a re-link, an Inactive id, a book without the column) pass
+unchanged. The whole suite: the count is in the pull request.
+
+**5. Mistakes of mine.** The first wording of the phone's sentence was built by chained
+`replace()` calls on the portal's: replaced by two plain strings before the first run. The first
+form of the "own row" case in the pin was an empty list that asserted nothing new.
+
+**6. Not done, said plainly.**
+
+- **Not seen on a real phone or the live book.** The first leader who types a staff ID that
+  another sign-in carries is the test; the red line is the server's own words.
+- **A leader whose own staff ID is on another person's sign-in** (the owner's two doubled cases,
+  until `db/RUN-ME-121` is run) types it and is refused too: the words say to ask PMO Data or the
+  Admin, and RUN-ME-121 is what clears it.
+- **No Claudian-PMO card for the leader's staff-ID link.** The link (Part 238) never had one, and
+  the standing order (A056) is that a change staff will see teaches the helper: one card for the
+  whole link (the phone's box, the Dashboard card, the refusal, whom to ask) is owed, with its
+  twelve questions and its measure; it is a card, not a change to this guard.
+- A person with two codes of different names (a nickname on one) who types the same staff ID on both
+  is refused on the second: the rule is one staff ID, one name.
+- Not read by a second reader.

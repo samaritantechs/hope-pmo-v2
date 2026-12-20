@@ -16,6 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { typedPasteProblems } from '../tools/paste-checks/lint.mjs';
 import { LOST_ROLE } from '../api/_lib/lost-phone.js';
+import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL } from '../api/_lib/staff-id-link.js';
+import { fakeDb } from './fake-db.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -105,4 +107,54 @@ test('the kept check runs the file on the real schema, against rows worked out b
   assert.match(CHECK, /a second run changes no sign-in and no record/, 'and that a second run changes nothing');
   assert.match(CHECK, /the undo puts every staff ID back as it was/, 'and that the undo restores the book');
   assert.match(CHECK, /two builds of the scratch database read the same after the file/, 'a break is judged by what it does, never by a time stamp');
+});
+
+/* THE GUARD (handbook Part 244): the sign-in refuses a typed staff ID that another sign-in under another name already carries. It counts "another
+   person's sign-in" the way RUN-ME-121 counts a doubled staff ID, so that what the file cleans up is exactly what the guard stops making. */
+test('the guard counts another person\'s sign-in the way RUN-ME-121 does, case by case', async () => {
+  const GUARD = rd('api/_lib/staff-id-link.js');
+  // the two readings of a name, written once in each language: trimmed, in capitals, runs of blanks as one
+  assert.match(GUARD, /const nameKey = s => String\(s == null \? '' : s\)\.trim\(\)\.toUpperCase\(\)\.replace\(\/\\s\+\/g, ' '\);/, 'the guard reads a name by its letters');
+  assert.match(SQL, /regexp_replace\(upper\(btrim\(a\.name\)\), '\\s\+', ' ', 'g'\) as nkey/, 'and so does the file');
+  assert.match(GUARD, /import \{ isLostRole \} from '\.\/lost-phone\.js';/, 'a lost phone is told by lost-phone.js\'s own word, as the file tells it by LOST_ROLE');
+  // the cases of the kept check, one for each way a second sign-in can carry a staff ID, asked of the guard on a made-up book
+  const book = rows => { const db = fakeDb({ access_codes: [{ code: 'MINE', name: 'ASHA JUMA', role: 'GMO', staff_id: null }, ...rows.map((r, i) => ({ code: 'X' + i, teams: [], tabs: [], staff_id: 'AA/1/2026', ...r }))] }); return db; };
+  const asked = async rows => staffIdOnAnotherName(book(rows), 'AA/1/2026', { code: 'MINE', name: 'ASHA JUMA' });
+  const CASES = [
+    ['nobody carries it', [], false],
+    ['another name carries it', [{ name: 'BETA LEADER', role: 'MANAGER' }], true],
+    ['the same name, another role: one person with two codes', [{ name: 'ASHA JUMA', role: 'LEGAL' }], false],
+    ['the same name typed in small letters with runs of blanks', [{ name: '  asha   juma ', role: 'LEGAL' }], false],
+    ['a name that only begins like it is another name', [{ name: 'ASHA JUMAA', role: 'MANAGER' }], true],
+    ['a lost phone\'s sign-in is not counted', [{ name: 'BETA LEADER', role: LOST_ROLE }], false],
+    ['a lost phone\'s sign-in in small letters is not counted either', [{ name: 'BETA LEADER', role: ' simu imepotea ' }], false],
+    ['a sign-in with no name is not counted', [{ name: '   ', role: 'MANAGER' }], false],
+    ['one other name among the same person\'s codes is enough', [{ name: 'ASHA JUMA', role: 'LEGAL' }, { name: 'BETA LEADER', role: 'MANAGER' }], true],
+  ];
+  for (const [what, rows, want] of CASES) assert.equal(await asked(rows), want, what);
+  assert.equal(await staffIdOnAnotherName(fakeDb({ access_codes: [{ code: 'MINE', name: 'ASHA JUMA', role: 'GMO', staff_id: 'AA/1/2026' }] }), 'AA/1/2026', { code: 'MINE', name: 'ASHA JUMA' }), false, 'a staff ID this sign-in\'s own row carries is its own');
+  // a read that cannot be answered is "not known", never a refusal: a book that has not run db/RUN-ME-114 has no staff_id column to take
+  const noColumn = fakeDb({ access_codes: [{ code: 'MINE', name: 'ASHA JUMA', role: 'GMO' }] }, { missingColumns: { access_codes: ['staff_id'] } });
+  assert.equal(await staffIdOnAnotherName(noColumn, 'AA/1/2026', { code: 'MINE', name: 'ASHA JUMA' }), null, 'not known');
+  assert.equal(await staffIdOnAnotherName({ from() { throw new Error('down'); } }, 'AA/1/2026', { code: 'MINE', name: 'ASHA JUMA' }), null, 'and a thrown fault is not known either');
+});
+
+test('the guard is written in the two places a typed staff ID is written, once, and says it in words', () => {
+  const call = rd('api/_lib/call-core.js'), portal = rd('api/_lib/portal-core.js');
+  assert.match(call, /if \(await staffIdOnAnotherName\(db, leaderStaffRow\.id, \{ code, name: u\.name \}\) === true\) throw new Error\(STAFF_ID_TAKEN_PHONE\);\n(?:.*\n){1,4}\s+await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
+    'the phone: asked just before the one write of the link, and a refusal is a thrown message');
+  assert.match(portal, /if \(await staffIdOnAnotherName\(db, staffRow\.id, \{ code: user\.code, name: user\.name \}\) === true\) throw badRequest\(STAFF_ID_TAKEN_PORTAL\);\n\s+const \{ error: e2 \} = await db\.from\('access_codes'\)\.update\(\{ staff_id: staffRow\.id \}\)\.eq\('code', user\.code\);/,
+    'the card: asked just before its one write, and a refusal is a 400');
+  assert.equal((call.match(/staffIdOnAnotherName\(/g) || []).length, 1, 'one use on the call door');
+  assert.equal((portal.match(/staffIdOnAnotherName\(/g) || []).length, 1, 'one use on the portal door');
+  // the sentences say what happened, what to do and whom to ask, in both languages
+  for (const w of [STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL]) {
+    assert.match(w, /^Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine\./, 'Swahili first');
+    assert.match(w, /\/ That staff ID is already linked to another person's sign-in\./, 'then English');
+    assert.match(w, /PMO Data au Admin/); assert.match(w, /PMO Data or the Admin/);
+  }
+  assert.match(STAFF_ID_TAKEN_PHONE, /Iache wazi au weka yako mwenyewe, kisha bonyeza Endelea/, 'the phone says how to go on');
+  assert.match(STAFF_ID_TAKEN_PHONE, /Leave the box empty or type your own, then press Continue/);
+  // nothing on the upload's request path: neither the upload function nor what it imports reads it by name
+  assert.doesNotMatch(rd('api/upload.js'), /staff-id-link/, 'the upload names nothing of it');
 });

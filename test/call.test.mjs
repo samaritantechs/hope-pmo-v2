@@ -554,6 +554,59 @@ test('leader registration: typing a DIFFERENT staff ID than the one already link
   assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/033/2026');
 });
 
+/* A STAFF ID BELONGS TO ONE PERSON (handbook Part 244, 20 Dec 2026). The owner's RUN-ME-120 answer showed two staff IDs that each sat on two
+   sign-ins of DIFFERENT names: this sign-in wrote any typed staff ID on the code with no look at who else carried it. Now a typed staff ID
+   that another sign-in under another name already carries is refused here, in words, with nothing written; the box left empty signs in as
+   before. Same name = the same person's other code; a lost phone's sign-in and a sign-in with no name are not counted (db/RUN-ME-121's rule). */
+test('leader registration: a typed staff ID that another person\'s sign-in already carries is refused in words, and nothing is written', async () => {
+  const db = fakeDb(makeTables());
+  db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'BETA LEADER ONE', status: 'Active', role: 'GMO' });
+  db._dump('access_codes').push({ code: 'OTHER1', name: 'BETA LEADER', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/022/2026' });
+  await assert.rejects(() => callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW),
+    e => /tayari imeunganishwa na msimbo wa mtu mwingine/.test(e.message) && /already linked to another person's sign-in/.test(e.message) && /Leave the box empty/.test(e.message) && /PMO Data or the Admin/.test(e.message));
+  assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, undefined, 'no link was written on the code');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'OTHER1').staff_id, 'GMO/022/2026', 'the sign-in that carries it is untouched');
+  assert.equal(db._dump('call_users').length, 0, 'and no registration was made: the person is told here, where they typed it');
+  // the box left empty signs the same leader in, as it always did, carrying no staff ID
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', ''], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, null, 'the registration carries none');
+});
+
+test('leader registration: the same person\'s other code (the same name) may carry the same staff ID; a lost phone\'s sign-in and a sign-in with no name are not counted', async () => {
+  const db = fakeDb(makeTables());
+  db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', status: 'Active', role: 'GMO' });
+  const codes = db._dump('access_codes');
+  codes.push({ code: 'LEAD2', name: '  asha   juma ', role: 'LEGAL', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/022/2026' });        // the same person: the same name read by its letters
+  codes.push({ code: 'LOSTX', name: 'SOMEBODY ELSE', role: 'SIMU IMEPOTEA', teams: [], tabs: [], staff_id: 'GMO/022/2026' });      // a lost phone's sign-in
+  codes.push({ code: 'NONAME', name: '   ', role: 'MANAGER', teams: [], tabs: [], staff_id: 'GMO/022/2026' });                    // no name
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(codes.find(c => c.code === 'LEAD1').staff_id, 'GMO/022/2026', 'linked');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/022/2026');
+});
+
+test('leader registration: the guard reads once, and only where a link is about to be written', async () => {
+  const mk = () => {
+    const db = fakeDb(makeTables());
+    db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', status: 'Active', role: 'GMO' });
+    const seen = [];
+    const from = db.from.bind(db);
+    db.from = t => { if (t === 'access_codes') seen.push(t); return from(t); };
+    return { db, seen };
+  };
+  const fresh = mk();                                           // a first link: the code, the guard, the write
+  await callApi(fresh.db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
+  assert.equal(fresh.seen.length, 3, 'the code read, ONE guard read, the link written');
+  const again = mk();                                           // the code already carries it: nothing typed matters, nothing more is read
+  again.db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id = 'GMO/022/2026';
+  await callApi(again.db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
+  assert.equal(again.seen.length, 1, 'a staff ID the code already carries reads nothing more than the code');
+  const none = mk();                                            // nothing typed
+  await callApi(none.db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', ''], NOW);
+  assert.equal(none.seen.length, 1, 'nothing typed reads nothing more than the code');
+});
+
 test('leader registration: a database that has not run db/RUN-ME-114 still signs the leader in, with no link written', async () => {
   const t = makeTables();
   t.staff_registry.push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', status: 'Active' });
