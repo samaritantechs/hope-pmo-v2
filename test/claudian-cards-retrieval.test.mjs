@@ -183,7 +183,16 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // hr-imprest-retire twice for a picture after the retirement, calls-followup-statuses for the follow-up list).
   // tools/claudian-cards-compare.mjs --baseline <the file before this card>: 15,804 pairs x 6 personas, 0 differ: no older
   // question changed its cards, none was pushed out and no weight moved.
-  assert.ok(M.wrongFirst <= 522, M.wrongFirst + ' had another card first (measured 522, by the card calls-followup-pictures; 518 before it, by the card hr-imprest-check; 508 before it, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  // 21 Dec 2026 (a NIDA belongs to one staff, handbook Part 252): the card hr-staff-nida and its twelve questions were added (what
+  // happens when a staff is added whose NIDA is already on a card, the merge prompt, why a card cannot be edited to another's NIDA).
+  // Measured before it, on 1,440 questions of 120 cards: 1,080 found, 834 first, 520 with another card first, 86 with none. With it,
+  // on 1,452 of 121: 1,090 found (its own 10 of 12), 838 first, 528 with another card first, 86 with none (UNCHANGED). The ONE
+  // ceiling that moved is "another card first", 522 to 528 (520 was the measure of the state before it, the ceiling carried two
+  // of slack): in eight of the new card's twelve questions the card of its own screen, hr-staff-register, which owns the words
+  // staff, nida and ongeza, is put first and BOTH are sent. tools/claudian-cards-compare.mjs --baseline <the file before this
+  // card>: 15,876 pairs x 6 personas, 0 differ, so no older question changed its cards and none was pushed out; and
+  // tools/claudian-cards-keyfp.mjs: no key of the new card touches a question written for another card.
+  assert.ok(M.wrongFirst <= 528, M.wrongFirst + ' had another card first (measured 528, by the card hr-staff-nida; 522 before it, by the card calls-followup-pictures; 518 before it, by the card hr-imprest-check; 508 before it, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
   assert.ok(M.none <= 87, M.none + ' found no card at all (unchanged by the card calls-followup-pictures and by the card hr-imprest-check; measured 87, by the cards of handbook Part 227; 79 before them; 75 before the card of Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));

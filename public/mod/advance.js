@@ -660,6 +660,45 @@ function advTeamPick_(d, text){
   for (var i = 0; i < list.length; i++) if (key(list[i].team) === k) return list[i];
   return null;
 }
+/* THE NIDA MERGE PROMPT (handbook Part 252). "am adding the same nida then prompt to merge staff details into existing staff card - NIDA no cant be on more than one
+   user" (the owner, 19 Dec). The server decides which boxes differ and which are ticked to begin with (advMergeBoxes_ in portal-core.js); the page only draws them,
+   as text, and sends the ticked ones back. */
+var ADV_BOX_LABELS_ = { name: 'Jina / Name', phone: 'Simu / Phone', phone2: 'Simu 2 / Phone 2', role: 'Wadhifa / Role', zone: 'Zone', residence: 'Makazi / Residence',
+  bank: 'Benki / Bank', account: 'Akaunti / Account', birth_date: 'Kuzaliwa / Birth date', guarantor1: 'Mdhamini / Guarantor', guarantor1_phone: 'Simu ya mdhamini / Guarantor phone',
+  guarantor2: 'Mdhamini 2 / Guarantor 2', guarantor2_phone: 'Simu ya mdhamini 2 / Guarantor 2 phone', tin: 'TIN', nssf: 'NSSF', reg_date: 'Start date', status: 'Status' };
+function advMergeHtml_(r){
+  var e = r.existing || {}, rows = '', same = 0, n = 0, dim = 'color:var(--mut)';
+  (r.boxes || []).forEach(function(b){
+    if (b.state === 'same') { same++; return; }
+    if (b.state === 'none') return;
+    n++;
+    rows += '<label style="display:block;padding:8px 0;border-top:1px solid var(--line)"><input type="checkbox" class="asTake" data-k="' + esc(b.key) + '"' + (b.take ? ' checked' : '') + '> <b>' + esc(ADV_BOX_LABELS_[b.key] || b.key) + '</b>'
+      + '<div style="margin-left:22px;font-size:12px"><span style="' + dim + '">Kwenye kadi / On the card:</span> ' + (b.was ? esc(b.was) : '<span style="' + dim + '">—</span>') + '</div>'
+      + '<div style="margin-left:22px;font-size:12px"><span style="' + dim + '">Ulichoandika / You typed:</span> <b>' + esc(b.typed) + '</b></div></label>';
+  });
+  return '<div class="note"><b>NIDA-No hii tayari iko kwa ' + esc(e.name) + ' (' + esc(e.id) + ')</b> · ' + esc(e.role || '—') + ' · ' + esc(e.zone || '—') + ' · ' + esc(e.status || '')
+    + '<br>Kumwongeza kungemweka mtu mmoja mara mbili. Unganisha ulichoandika kwenye kadi yake: chagua visanduku vya kuchukua. / This NIDA number is already on ' + esc(e.name) + ' (' + esc(e.id)
+    + '). Adding would put one person on the register twice. Merge what you typed into that card: tick the boxes to take.</div>'
+    + (n ? rows : '<div style="font-size:12px;' + dim + '">Kila ulichoandika kiko tayari kwenye kadi hiyo; hakuna cha kuchukua. / Everything you typed is already on that card; there is nothing to take.</div>')
+    + (same ? '<div style="font-size:12px;margin:6px 0;' + dim + '">' + same + ' visanduku ni sawa na kadi. / ' + same + ' boxes are the same as on the card.</div>' : '')
+    + (n ? '<button class="btn w" id="asMergeGo" type="button" style="margin-top:8px">Unganisha kwenye ' + esc(e.id) + ' / Merge into ' + esc(e.id) + '</button>' : '')
+    + '<button class="btn w ghost" id="asMergeBack" type="button" style="margin:8px 0 14px">Rudi kwenye fomu / Back to the form</button>';
+}
+function advMergeAsk_(r, again){
+  var box = $('#asMerge');
+  if (!box) return;
+  box.innerHTML = advMergeHtml_(r);
+  try { box.scrollIntoView({ block: 'start' }); } catch (err) {}
+  var back = $('#asMergeBack'); if (back) back.onclick = function(){ box.innerHTML = ''; };
+  var goBtn = $('#asMergeGo');
+  if (goBtn) goBtn.onclick = function(){
+    var take = [];
+    Array.prototype.forEach.call(box.querySelectorAll('.asTake'), function(c){ if (c.checked) take.push(c.getAttribute('data-k')); });
+    if (!take.length){ toast('Chagua angalau kisanduku kimoja cha kuchukua. / Tick at least one box to take.', true); return; }
+    goBtn.disabled = true;
+    again({ mergeInto: (r.existing || {}).id, take: take }).then(function(){ goBtn.disabled = false; });
+  };
+}
 /* HR'S REGISTRY: the sheet's DATABASE tab. Search is the card's own box; a row opens the form;
    New staff gets its ID generated (initials / running number / year) and its birth date read
    off the NIDA number. */
@@ -721,6 +760,7 @@ function advStaffForm(x){
     + '<div class="sub">' + (isNew
         ? 'ID itatengenezwa: herufi za kwanza za jina / namba ya mfululizo / mwaka (mf. JMM/001/2026). / The ID is generated: initials / running number / year.'
         : 'ID: <b>' + esc(x.id) + '</b> · ' + esc(x.status||'')) + '</div>'
+    + '<div id="asMerge"></div>'
     + fld('asReg', 'START DATE', v('reg_date') ? String(v('reg_date')).slice(0,10) : today(), 'date')
     + fld('asId', 'ID (acha wazi itengenezwe / leave blank to generate)', v('id'), 'text', isNew ? '' : ' readonly')
     + fld('asName', 'STAFF NAME *', v('name'))
@@ -764,13 +804,28 @@ function advStaffForm(x){
   $('#asSave').onclick = function(){
     if (!$('#asName').value.trim()){ toast('Jina linahitajika. / The name is required.', true); return; }
     if (!$('#asZone').value.trim() && !$('#asTeam').value.trim()){ toast('Chagua timu au zone. / Pick a team or a zone.', true); return; }
-    srv('advStaffSave', { id: $('#asId').value, regDate: $('#asReg').value, name: $('#asName').value, phone: $('#asPhone').value, phone2: $('#asPhone2').value,
-      role: $('#asRole').value, team: $('#asTeam').value, residence: $('#asRes').value, bank: $('#asBank').value, account: $('#asAcc').value, zone: $('#asZone').value,
-      nida: $('#asNida').value, birthDate: $('#asBirth').value, guarantor1: $('#asG1').value, guarantor1Phone: $('#asG1P').value,
-      guarantor2: $('#asG2').value, guarantor2Phone: $('#asG2P').value, tin: $('#asTin').value, nssf: $('#asNssf').value,
-      status: x ? x.status : 'Active' })
-      .then(function(r){ toast((r.created ? 'Imeongezwa / Added: ' : 'Imehifadhiwa / Saved: ') + r.id + (r.team ? ' · ' + r.role : '') + ' · ' + r.zone); closeDrawer(); render({ force:true }); })
-      .catch(function(e){ toast(String(e.message||e), true); });
+    /* A NIDA already on another card is not added twice (handbook Part 252): the server answers needsMerge, the card and each box beside what was typed, and the person
+       ticks what to take; the same body goes again with mergeInto and take. */
+    var body = function(extra){
+      var b = { id: $('#asId').value, regDate: $('#asReg').value, name: $('#asName').value, phone: $('#asPhone').value, phone2: $('#asPhone2').value,
+        role: $('#asRole').value, team: $('#asTeam').value, residence: $('#asRes').value, bank: $('#asBank').value, account: $('#asAcc').value, zone: $('#asZone').value,
+        nida: $('#asNida').value, birthDate: $('#asBirth').value, guarantor1: $('#asG1').value, guarantor1Phone: $('#asG1P').value,
+        guarantor2: $('#asG2').value, guarantor2Phone: $('#asG2P').value, tin: $('#asTin').value, nssf: $('#asNssf').value,
+        status: x ? x.status : 'Active' };
+      for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) b[k] = extra[k];
+      return b;
+    };
+    var done = function(r){
+      toast((r.merged ? 'Imeunganishwa / Merged into: ' : r.created ? 'Imeongezwa / Added: ' : 'Imehifadhiwa / Saved: ') + r.id + (r.team ? ' · ' + r.role : '') + ' · ' + r.zone);
+      closeDrawer(); render({ force:true });
+    };
+    var fail = function(e){ toast(String(e.message||e), true); };
+    srv('advStaffSave', body())
+      .then(function(r){
+        if (r && r.needsMerge) advMergeAsk_(r, function(extra){ return srv('advStaffSave', body(extra)).then(done).catch(fail); });
+        else done(r);
+      })
+      .catch(fail);
   };
   if (!isNew) {
     var setStatus = function(next){
