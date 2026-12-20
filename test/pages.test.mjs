@@ -3040,7 +3040,7 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // to map. It must still parse; test/claudian-ui.test.mjs reads what it does.
   // The extra followup checklist (extra.js, handbook Part 177) is the same kind of module: fetched by modLoad_('extra') when a defaulter card opens, no VIEWS, no tab.
   // The checklist on the PHONE's sheet (callextra.js, handbook Part 180) is a helper module of the call page, fetched by hxScript_ in public/call.html on an officer's tap: no VIEWS, no tab. test/call-extra-page.test.mjs reads it.
-  // The follow-up camera (followupphoto.js, handbook Part 221) is the same kind of module: fetched by fpScript_ in public/call.html the first time either camera button on a sheet is pressed, no VIEWS, no tab.
+  // The follow-up camera (followupphoto.js, handbook Parts 221 and 243) is a helper module of the PORTAL since Part 243: fetched by modLoad_('followupphoto') from mod/imprest.js the first time a camera button is pressed on a customer card that was opened from a follow-up imprest. The camera alone: no VIEWS, no tab, no request of its own. test/imprest-followup-photos.test.mjs reads it.
   // Training and Feedback (footrain.js, handbook Part 227) is the same kind of module too: fetched by ftScript_ in public/call.html the first time the Mafunzo tab opens, no VIEWS, no tab.
   const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'footrain'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();

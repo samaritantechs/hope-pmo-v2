@@ -41,7 +41,9 @@ import { sendMail, noticeHtml, noticeButton } from './mail.js';
 import { pushTopic, pushCode, pushNoteOf } from './push.js';
 import { sameName, expdfTodayRows } from './expdf.js';
 import { teamsZoned, zonesOfTeams } from './zone.js';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { docketKeyOf } from './docket.js';
+import { withDocketKey } from './history.js';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 function bad(msg) { const e = new Error(msg); e.status = 400; throw e; }
 const K = v => String(v == null ? '' : v).trim().toUpperCase();
@@ -1168,6 +1170,12 @@ export async function imprestRetire(db, user, args, nowMs) {
    migration's own header for why this reading was chosen over the stricter one. */
 const CHK_COLS = 'id, requested_at, staff_code, staff_name, full_name, imprest_role, travel_date, '
   + 'destination, retired_at, retire_total, retire_balance, checked_at, checked_by, check_flagged, check_comment';
+/* THE PURPOSE AND THE SCOPE RIDE WITH THE CHECK ROWS (handbook Part 243), so that the check drawer can open a
+   follow-up imprest's own customer list, and with it the pictures taken under it: the check is where they are
+   looked at. They are db/RUN-ME-107's columns (SCOPE_COLS), asked for only while that file is not known to be
+   missing (spNotReady_, the memory readRows_ keeps); a database that says they are missing is read again without
+   them, in the same request, and remembered for a minute. The queue never fails, and never empties, for them. */
+const CHK_COLS_SCOPE = CHK_COLS + ', ' + SCOPE_COLS;
 /** The queue: every retired request not yet checked, newest-filed first -- the admin's own
     worklist. `state` narrows to 'checked' or 'flagged' for the review history; anything else (the
     default) is the open worklist. Counts are head counts, same idiom as imprestQueue's own. */
@@ -1213,14 +1221,23 @@ export async function imprestCheckQueue(db, user, args) {
     return { ok: true, rows: [], notReady: true, counts: { toCheck: 0, checked: 0, flagged: 0 } };
   }
   let rows;
+  const build = cols => {
+    let q = db.from('imprest_requests').select(cols).eq('status', 'approved');
+    if (want === 'checked') q = q.not('checked_at', 'is', null).eq('check_flagged', false);
+    else if (want === 'flagged') q = q.eq('check_flagged', true);
+    else q = q.not('retired_at', 'is', null).is('checked_at', null);
+    return q;
+  };
   try {
-    rows = await fetchAll(() => {
-      let q = db.from('imprest_requests').select(CHK_COLS).eq('status', 'approved');
-      if (want === 'checked') q = q.not('checked_at', 'is', null).eq('check_flagged', false);
-      else if (want === 'flagged') q = q.eq('check_flagged', true);
-      else q = q.not('retired_at', 'is', null).is('checked_at', null);
-      return q;
-    });
+    if (spNotReady_(db)) rows = await fetchAll(() => build(CHK_COLS));
+    else {
+      try { rows = await fetchAll(() => build(CHK_COLS_SCOPE)); spState.set(db, { ready: true }); }
+      catch (e) {
+        if (!spMissing_(e)) throw e;
+        spState.set(db, { ready: false, at: Date.now() });
+        rows = await fetchAll(() => build(CHK_COLS));
+      }
+    }
   } catch (e) {
     if (tableMissing(e) || ckMissing_(e)) return { ok: true, rows: [], notReady: true, counts };
     throw e;
@@ -1242,6 +1259,7 @@ export async function imprestCheckQueue(db, user, args) {
       filedBy: (t && t.filed_by_name) || '',
       checkedAt: r.checked_at ? Date.parse(r.checked_at) : null, checkedBy: r.checked_by || '',
       checkFlagged: !!r.check_flagged, checkComment: r.check_comment || '',
+      purposeKind: r.purpose_kind || null, scopeKind: r.scope_kind || null, scopeValue: r.scope_value || '',
     };
   }).sort((x, y) => (y.retiredAt || y.at || 0) - (x.retiredAt || x.at || 0));
   return { ok: true, rows: out, counts };
@@ -1317,33 +1335,193 @@ export async function imprestPhotos(db, user, args) {
     .sort((x, y) => x.seq - y.seq) };
 }
 
-/** THE FROZEN FOLLOW-UP LIST for ONE request -- a requester sees only their own; a holder of impappr or imprep
+/* ------------------------------------------------------------- THE PICTURES OF A FOLLOW-UP IMPREST
+     "Photos capturing in customer cards shouldn't be there unless the card has been opened from /
+      during imprest filling" -- the owner, 19 Dec 2026 (handbook Part 243).
+     "So on assigned customers one must followup and submit pictures and comments where the pictures
+      of customer and guarantor will be taken by opening system camera" -- the owner, 12 Dec 2026.
+
+   A picture of a customer or of their guarantor is taken on a customer card that was OPENED FROM A
+   FOLLOW-UP IMPREST'S OWN LIST, by the person whose imprest it is, while the trip is open (approved,
+   not yet retired), and for a customer that list names. Nowhere else: the phone's ordinary customer
+   sheet has no camera button any more (public/call.html), and the call door takes no picture.
+
+   ONE DEFINITION OF "MAY TAKE A PICTURE" (fuAsker_ below: the requester's own code, status approved,
+   no retirement yet -- the very test imprestRetire applies to "may retire"), asked by the list (so
+   that the page draws the buttons only where a press will be accepted) and by the save itself.
+
+   WHERE A PICTURE IS KEPT: followup_photos, the table a visit's picture has had since Part 221
+   (append-only: one row a press, never replaced, never deleted by the app), with the imprest it
+   was taken under in imprest_id (db/RUN-ME-117). UNTIL THAT FILE IS RUN nothing is stored, the
+   save answers pending 'MIGRATION' with a sentence that names the file, the list says the same,
+   and everything else about an imprest works exactly as before.
+
+   WHAT LEAVES THE SERVER: a list carries who took a picture BY NAME (user.name, never a sign-in
+   code), when, and its size; the picture itself only when one is opened, by its id AND the imprest
+   it belongs to. A requester reads their own imprest's pictures; a holder of the approval, report
+   or check pane reads any (the rule imprestPhotos and the frozen list already follow). */
+const FU_PHOTO_MAX_BYTES = 350 * 1024;   // the camera shrinks to under this on the phone (public/mod/followupphoto.js); this refuses a client that did not
+const FU_PHOTO_MIN_BYTES = 1024;         // a real frame is never this small: the floor the receipts already have
+const FU_PHOTO_FILE = 'db/RUN-ME-117-imprest-followup-photos.sql';
+const FU_PHOTO_NOT_READY = 'Picha za ufuatiliaji bado hazijawashwa: endesha ' + FU_PHOTO_FILE + '. '
+  + '/ Follow-up pictures are not switched on yet: run ' + FU_PHOTO_FILE + '.';
+/** Decoded size of a JPEG or PNG data URL, or null when it is not one (the receipts' own reading, without webp: the camera makes JPEG). */
+function fuPhotoBytes_(s) {
+  const m = /^data:image\/(jpeg|jpg|png);base64,((?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)$/.exec(String(s || ''));
+  if (!m || !m[2]) return null;
+  const pad = m[2].endsWith('==') ? 2 : m[2].endsWith('=') ? 1 : 0;
+  return Math.floor(m[2].length * 3 / 4) - pad;
+}
+const fuReviewer_ = user => ['impappr', 'imprep', 'impchk'].some(t => (user.tabs || []).includes(t));
+/** WHO IS ASKING ABOUT REQUEST `id`, AND IS ITS TRIP OPEN. A person who is neither its requester nor a reviewer is told what a
+    missing request is told (so a stranger learns nothing of whose it is). `open` is imprestRetire's own test of a trip that can
+    still be retired: approved, and no retirement filed. One read of one row by its key. */
+async function fuAsker_(db, user, id) {
+  const reviewer = fuReviewer_(user);
+  let rows;
+  try {
+    rows = await fetchAll(() => db.from('imprest_requests').select('id, staff_code, staff_name, status, retire_total').eq('id', id));
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    return { notReady: true, reviewer, own: false, open: false, row: null };
+  }
+  const row = rows.find(x => String(x.id) === id) || null;
+  const own = !!row && String(row.staff_code || '') === String(user.code || '');
+  if (!reviewer && !own) bad('Ombi halipo. / That request no longer exists.');
+  return { notReady: false, reviewer, own, row, open: !!row && String(row.status) === 'approved' && row.retire_total == null };
+}
+const fuPhotoOut_ = p => ({ id: p.id, ref: String(p.ref == null ? '' : p.ref), party: p.party === 'G' ? 'G' : 'C',
+  by: p.taken_by || '', at: p.taken_at || '', bytes: p.photo_bytes == null ? null : num(p.photo_bytes) });
+
+/** THE FROZEN FOLLOW-UP LIST for ONE request -- a requester sees only their own; a holder of impappr, imprep or impchk
     sees any, the exact same shape imprestPhotos already uses for a request's other attachment. Read-only, and
-    it is read-only in the fullest sense: nothing it returns was ever meant to change again (handbook Part 222). */
+    it is read-only in the fullest sense: nothing it returns was ever meant to change again (handbook Part 222).
+    Since Part 243 it also says, for each customer, how many pictures this imprest holds of them and of their
+    guarantor (pc, pg: two columns of the pictures' rows, never a picture), whether the asker may take one now
+    (canShoot: fuAsker_), and, where db/RUN-ME-117 is not run, that pictures are not switched on (photosReady). */
 export async function imprestFollowupRefs(db, user, args) {
   const id = String((args && args.id) || '').trim();
   if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
-  const reviewer = (user.tabs || []).includes('impappr') || (user.tabs || []).includes('imprep') || (user.tabs || []).includes('impchk');
-  if (!reviewer) {
-    let own;
-    try {
-      own = await fetchAll(() => db.from('imprest_requests').select('id, staff_code').eq('id', id));
-    } catch (e) {
-      if (!tableMissing(e)) throw e;
-      return { ok: true, rows: [], notReady: true };
-    }
-    const r = own.find(x => String(x.id) === id);
-    if (!r || String(r.staff_code || '') !== String(user.code || '')) bad('Ombi halipo. / That request no longer exists.');
-  }
+  const who = await fuAsker_(db, user, id);
+  if (who.notReady) return { ok: true, rows: [], notReady: true };
   let rows;
+  const shots = fetchAll(() => db.from('followup_photos').select('ref, party').eq('imprest_id', id))
+    .then(list => ({ list }), e => ({ error: e }));
   try {
     rows = await fetchAll(() => db.from('imprest_followup_refs').select('ref, full_name, team, leader, taken_at').eq('imprest_id', id));
   } catch (e) {
     if (!tableMissing(e)) throw e;
+    await shots;
     return { ok: true, rows: [], notReady: true };
   }
-  return { ok: true, rows: rows.map(r => ({ ref: r.ref, name: r.full_name || '', team: r.team || '', leader: r.leader || '' }))
-    .sort((x, y) => (x.team + x.name).localeCompare(y.team + y.name)) };
+  const got = await shots;
+  if (got.error && !tableMissing(got.error)) throw got.error;
+  const photosReady = !got.error;
+  const count = new Map();
+  for (const p of (got.list || [])) {
+    const k = String(p.ref == null ? '' : p.ref);
+    const c = count.get(k) || { c: 0, g: 0 };
+    if (p.party === 'G') c.g++; else c.c++;
+    count.set(k, c);
+  }
+  return { ok: true, canShoot: who.own && who.open && photosReady, photosReady,
+    ...(photosReady ? {} : { photosNote: FU_PHOTO_NOT_READY }),
+    rows: rows.map(r => {
+      const c = count.get(String(r.ref == null ? '' : r.ref)) || { c: 0, g: 0 };
+      return { ref: r.ref, name: r.full_name || '', team: r.team || '', leader: r.leader || '', pc: c.c, pg: c.g };
+    }).sort((x, y) => (x.team + x.name).localeCompare(y.team + y.name)) };
+}
+
+/** ONE PICTURE, TAKEN ON A CARD OPENED FROM THE IMPREST: imprestFollowupPhotoAdd({ id, ref, party, photo, cameraLabel }).
+    Refused, with nothing written, unless ALL of these hold: the picture is a JPEG or PNG between the two sizes; the imprest
+    is the asker's own and its trip is open (fuAsker_); the customer is on this imprest's own list. The team stored is the
+    list's, never one the page sent. A write: named in AUDITED (api/_lib/audit.js), so a view-only code is refused at the door. */
+export async function imprestFollowupPhotoAdd(db, user, args, nowMs) {
+  const a = args || {};
+  const id = String(a.id || '').trim();
+  if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
+  const ref = S_(a.ref, 80);
+  if (!ref) bad('Mteja hajachaguliwa. / No customer chosen.');
+  const bytes = fuPhotoBytes_(a.photo);
+  if (bytes === null) bad('Picha si halali (JPEG au PNG). / That is not a valid picture (JPEG or PNG).');
+  if (bytes > FU_PHOTO_MAX_BYTES) bad('Picha ni kubwa mno (zaidi ya ' + Math.round(FU_PHOTO_MAX_BYTES / 1024) + 'KB). / The picture is too large.');
+  if (bytes < FU_PHOTO_MIN_BYTES) bad('Picha ni ndogo mno kuwa picha ya kamera. / The picture is too small to be a camera picture.');
+  const party = a.party === 'G' ? 'G' : 'C';
+  const who = await fuAsker_(db, user, id);
+  if (who.notReady) bad(IMP_NOT_READY);
+  if (!who.own) bad('Picha hupigwa na aliyeomba imprest hii tu. / Only the person whose imprest this is takes its pictures.');
+  if (!who.open) {
+    bad(who.row && who.row.retire_total != null
+      ? 'Imprest hii imeshafanyiwa retirement: picha zake zimefungwa. / This imprest is already retired: its pictures are closed.'
+      : 'Picha hupigwa baada ya imprest kuidhinishwa. / Pictures are taken once the imprest is approved.');
+  }
+  let listed;
+  try {
+    listed = await fetchAll(() => db.from('imprest_followup_refs').select('ref, team').eq('imprest_id', id).eq('ref', ref));
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    bad('Orodha ya ufuatiliaji haijatengenezwa bado: endesha db/RUN-ME-107-imprest-scope.sql. / The follow-up list is not set up yet: run that migration.');
+  }
+  const hit = listed.find(x => String(x.ref) === ref);
+  if (!hit) bad('Mteja huyu hayupo kwenye orodha ya imprest hii. / This customer is not on this imprest\'s list.');
+  // The id is made here (the column's own default still covers a row written straight through SQL): a picture is
+  // opened by its id, and an id that is not a uuid is refused before it can reach a uuid column as text.
+  const { error } = await withDocketKey(db, nowMs, docketKeyOf(ref), k => db.from('followup_photos').insert({
+    id: randomUUID(),
+    ref, team: hit.team || null, party, photo: String(a.photo), photo_bytes: bytes,
+    camera_label: a.cameraLabel ? S_(a.cameraLabel, 200) : null,
+    taken_by: String(user.name || who.row.staff_name || '').trim(), taken_at: new Date(nowMs).toISOString(),
+    imprest_id: id,
+    ...(k ? { docket_key: k } : {}),
+  }));
+  if (error) {
+    if (tableMissing(error)) return { ok: true, stored: false, pending: 'MIGRATION', note: FU_PHOTO_NOT_READY };
+    throw new Error(error.message);
+  }
+  return { ok: true, stored: true, party };
+}
+
+/** THE PICTURES ONE IMPREST HOLDS OF ONE CUSTOMER (or, with no ref, of all its customers): who, when, how big -- never a picture.
+    The requester's own, or any reviewer's. Newest first. */
+export async function imprestFollowupPhotos(db, user, args) {
+  const id = String((args && args.id) || '').trim();
+  if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
+  const ref = S_(args && args.ref, 80);
+  const who = await fuAsker_(db, user, id);
+  if (who.notReady) return { ok: true, items: [], notReady: true };
+  let rows;
+  try {
+    rows = await fetchAll(() => {
+      let q = db.from('followup_photos').select('id, ref, party, taken_by, taken_at, photo_bytes').eq('imprest_id', id);
+      if (ref) q = q.eq('ref', ref);
+      return q;
+    });
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    return { ok: true, items: [], photosReady: false, photosNote: FU_PHOTO_NOT_READY, canShoot: false };
+  }
+  return { ok: true, photosReady: true, canShoot: who.own && who.open,
+    items: rows.map(fuPhotoOut_).sort((x, y) => String(y.at).localeCompare(String(x.at))) };
+}
+
+/** ONE PICTURE ITSELF, on a tap: by its id AND the imprest it was taken under, so that an id learnt anywhere else opens nothing. */
+export async function imprestFollowupPhoto(db, user, args) {
+  const id = String((args && args.id) || '').trim();
+  if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
+  const photoId = String((args && args.photoId) || '').trim();
+  if (!isUuid(photoId)) bad('Picha haijachaguliwa. / No picture chosen.');
+  const who = await fuAsker_(db, user, id);
+  if (who.notReady) bad(IMP_NOT_READY);
+  let rows;
+  try {
+    rows = await fetchAll(() => db.from('followup_photos').select('id, ref, party, photo, taken_by, taken_at, photo_bytes').eq('id', photoId).eq('imprest_id', id));
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    bad(FU_PHOTO_NOT_READY);
+  }
+  const row = rows.find(x => String(x.id) === photoId);
+  if (!row) bad('Picha haipo. / That picture no longer exists.');
+  return { ok: true, ...fuPhotoOut_(row), photo: row.photo || '' };
 }
 
 /** THE REPORT: every request in a period, with its retirement beside it -- filtered on TRAVEL

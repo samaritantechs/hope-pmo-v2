@@ -28,6 +28,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -71,10 +72,10 @@ const book = () => fakeDb({
       stage: 'disbursed', principal_amt: 800000, requested_amt: 800000, approved_date: '2026-11-20', disb_date: '2026-11-21', created_at: '2026-11-18T03:00:00Z' },
     { loan_id: '7003', docket_no: 'D-7003', track_no: 'T-3', full_name: 'MKOPO ULIOIDHINISHWA TU', contact: '0716000703', guarantor_name: 'MDHAMINI 7003', guarantor_contact: '0717000703', team: 'KONGOWE',
       stage: 'approved', principal_amt: 600000, requested_amt: 600000, approved_date: TODAY, disb_date: null, created_at: '2026-11-25T03:00:00Z' }],
-  call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+  call_users: [], staff_registry: [{ id: 'CK01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', ...WHOLE_STAFF }], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
 });
 const phoneDb = book(), portalDb = book();
-await callApi(phoneDb, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+await callApi(phoneDb, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', 'CK01/2026'], NOW);
 const ADMIN = { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['followup'] };
 const CALLED = [], ASKED = [];                                     // every function the phone page and the portal page asked their servers for
 const warn = console.warn; console.warn = () => {};
@@ -138,6 +139,7 @@ function bodyOf(href) {
 
 async function openPhone(width) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('phone: ' + String(e)));
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !BENIGN.test(t)) errs.push('phone console: ' + t); });

@@ -25,6 +25,7 @@
 
    CHROME overrides the browser path. Exit code 0 = everything passed. */
 import { chromium } from 'playwright-core';
+import { signedInThisWeek } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -91,6 +92,7 @@ const base = 'http://127.0.0.1:' + srv.address().port;
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, geolocation: { latitude: -6.7924, longitude: 39.2083, accuracy: 8 }, permissions: ['geolocation'] });
+await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
 // The shell hands every window.open to the phone's Maps app; here we just record what was asked for.
 await ctx.addInitScript(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
 const page = await ctx.newPage();
@@ -272,6 +274,7 @@ await page.waitForTimeout(300);
 
 // --- 11. a phone with no GPS permission is told how to fix it
 const ctx2 = await browser.newContext();                      // no geolocation permission granted
+await signedInThisWeek(ctx2);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
 await ctx2.addInitScript(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return {}; }; });
 const p2 = await ctx2.newPage();
 await p2.goto(base + '/'); await openCard('R1', p2);

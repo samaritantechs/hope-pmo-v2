@@ -2316,12 +2316,6 @@ const COMMENT_LIMIT = 100;
 const custLocGone_ = new WeakMap();              // db client -> ms until which the table is known absent
 const CUSTLOC_RETRY_MS = 5 * 60 * 1000;
 const custLocMissing_ = e => /customer_locations|does not exist|schema cache|42P01|PGRST205/i.test(String((e && (e.message || e.code)) || e || ''));
-/* FOLLOW-UP PHOTOS (handbook Part 221, db/RUN-ME-106): the SAME graceful-before-the-migration pattern as the location read right above, one WeakMap and one
-   five-minute "known absent" cache of its own, so a missing table degrades this one side-dish of a card opening and nothing else. */
-const fuPhotosGone_ = new WeakMap();
-const FUPHOTO_RETRY_MS = 5 * 60 * 1000;
-const fuPhotoMissing_ = e => /followup_photos|does not exist|schema cache|42P01|PGRST205/i.test(String((e && (e.message || e.code)) || e || ''));
-const FUPHOTO_MAX_BYTES = 350 * 1024;   // the shrink-on-the-phone target is 300KB; this backstop only ever refuses a device that ignored it
 /* THE HISTORY OF A POINT -- so a fake pin cannot erase the real one.
      "Someone fraudulent could update real location into fake, so if there is more than one
       location, open location history once the button is clicked."
@@ -2363,7 +2357,6 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   lostStop_(cu);
   const skipLoc = (custLocGone_.get(db) || 0) > nowMs;
-  const skipPhotos = (fuPhotosGone_.get(db) || 0) > nowMs;
   /* The four columns this list draws, newest first, capped. A customer with three years of
      imported history has hundreds of notes and nobody scrolls past the last few dozen -- and
      select('*') carried the promise dates, docket numbers and phone numbers the screen never
@@ -2380,7 +2373,7 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
      customer) where the database has the key, by ref alone where it has not -- one read either
      way, one rule for the phone and the portal. The pinned points are keyed the same way. */
   const key = docketKeyOf(ref);
-  const [hist, compRes, locRes, photoRes] = await Promise.all([
+  const [hist, compRes, locRes] = await Promise.all([
     commentsOf(db, { ref, cols: 'comment, fu_status, created_by, created_at, new_number, promise_date, promise_amt', limit: COMMENT_LIMIT }, nowMs),
     runQuery(() => db.from('complaints')
       .select('category, details, status, created_at')
@@ -2391,14 +2384,9 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
       q = k ? q.eq('docket_key', k) : q.eq('ref', String(ref));
       return q.limit(2);
     }, 1))),
-    /* FOLLOW-UP PHOTOS, THE SAME ONE READ AS THE LOCATION ABOVE: metadata only (never the base64 photo column itself -- a base64 photo has no place inside an
-       answer every sheet-open reads in full), newest first, capped at ten so a customer photographed at every visit for years does not grow this answer without
-       bound. Nothing is added to sync, boot or any list: this rides on the SAME card-opening request the location and the history already cost. */
-    skipPhotos ? null : withDocketKey(db, nowMs, key, k => runQuery(() => {
-      let q = db.from('followup_photos').select('id, party, taken_by, taken_at, photo_bytes');
-      q = k ? q.eq('docket_key', k) : q.eq('ref', String(ref));
-      return q.order('taken_at', { ascending: false }).limit(10);
-    })),
+    /* NO PICTURES ARE READ HERE ANY MORE (handbook Part 243; the owner, 19 Dec 2026: "Photos capturing in customer cards shouldn't be there unless the card
+       has been opened from / during imprest filling"). Part 221 read the customer's follow-up pictures as a fourth parallel read of every sheet opening; a
+       picture is now taken, and looked at, from a follow-up imprest in the portal (api/_lib/imprest.js), so a sheet opening costs one read less. */
   ]);
   const data = hist.rows;
   const items = (data || []).map(c => ({
@@ -2436,16 +2424,8 @@ async function comments(db, [dev, ref], nowMs = Date.now()) {
       if (lr.party === 'G') gloc = pt; else loc = pt;
     }
   }
-  let photosReady = true, photos = [];
-  if (skipPhotos) photosReady = false;
-  else if (photoRes && photoRes.error) {
-    if (fuPhotoMissing_(photoRes.error)) { fuPhotosGone_.set(db, nowMs + FUPHOTO_RETRY_MS); photosReady = false; }
-  } else {
-    photos = ((photoRes && photoRes.data) || []).map(photoMetaOut_);
-  }
-  return { ok: true, items, complaints, capped: items.length >= COMMENT_LIMIT, loc, gloc, locReady, photos, photosReady, byDocket: hist.byDocket };
+  return { ok: true, items, complaints, capped: items.length >= COMMENT_LIMIT, loc, gloc, locReady, byDocket: hist.byDocket };
 }
-const photoMetaOut_ = p => ({ id: p.id, party: p.party === 'G' ? 'G' : 'C', by: p.taken_by || '', at: p.taken_at ? eatStamp(Date.parse(p.taken_at)) : '', bytes: p.photo_bytes == null ? null : num(p.photo_bytes) });
 
 /* =======================================================================================
    WHERE THE CUSTOMER IS -- the officer pins the point while standing at the door.
@@ -2539,79 +2519,24 @@ async function custPin(db, [dev, p], nowMs) {
     loc: { lat, lng, acc: row.acc, by: cu.name, at: eatStamp(nowMs), hist: (custHistGone_.get(db) || 0) > nowMs ? [] : histOut_(hist) } };
 }
 /* =======================================================================================
-   FOLLOW-UP PHOTOS -- the officer's camera evidence of a visit (handbook Part 221, db/RUN-ME-106).
+   FOLLOW-UP PICTURES ARE NO LONGER TAKEN ON THE PHONE'S CUSTOMER SHEET (handbook Part 243).
 
-     "(6) followup photo capture (customer + guarantor, reusing HOPE Loan's own camera code) plus comments." -- the owner, 12 Dec 2026, the tasking, item 6.
+     "Photos capturing in customer cards shouldn't be there unless the card has been opened from / during imprest filling" -- the owner, 19 Dec 2026.
 
-   api_callFollowupPhotoAdd([dev, { ref, team, party, name, photo, cameraLabel, docket }]) -> followup_photos: ONE NEW ROW a press, never overwritten and never
-   deleted by the app. The follow-up log (followup_comments) is already append-only, one row a visit; a photo is evidence of the SAME visit, kept the same way --
-   NOT api_callCustPin's "one current point, replaced" shape (that answers "where is this person", which has one honest current answer; this answers "what did
-   this visit look like", which every visit answers separately, on purpose).
+   Part 221 put two camera buttons on every customer sheet of HOPE Calls and three functions on this door (add, list, one picture). The buttons, the list
+   and the read are gone: a picture of a customer or of their guarantor is taken on a card opened from a follow-up imprest's own list, in the portal, and
+   kept by api/_lib/imprest.js (imprestFollowupPhotoAdd). The list and the single picture have left this door altogether.
 
-   READS ADDED TO /api/call: NONE on the hot paths. This is its own request, pressed a few times a day by an officer who uses it -- never inside sync, boot or a
-   list. It spends: the device lookup every call here makes, the team scope (cached a minute per instance), one insert. There is nothing to compare the new
-   photo against first, so unlike the location pin there is no extra read before the write.
-
-   THE SAME GUARDS api_callCustPin ALREADY USES, because a photo filed under the wrong team is as wrong as a pin in the wrong place:
-     - the party is 'C' or 'G' -- anything else is read as the customer, never stored as itself;
-     - the team the card claims must be one this officer may work -- else NOT_YOUR_TEAM;
-     - the photo must actually decode as a JPEG or PNG, under FUPHOTO_MAX_BYTES -- the shrink runs on the phone (public/mod/followupphoto.js); this is the backstop.
-
-   FALLS BACK, NEVER FAILS: before the table exists the answer is { ok:true, stored:false, pending:'MIGRATION' }, exactly as api_callCustPin already does for
-   customer_locations -- the page says the office has not switched this on.
+   ONE LAST ANSWER IS KEPT, for a call page that was already open when this went live and still shows the two buttons until it reloads itself: a press
+   there is REFUSED IN WORDS, nothing is written and nothing is read (not even the handset: the answer is the same for everybody). Without it the press
+   would be told "Unknown function". A chat may delete this entry, and its test, any time after the handsets have reloaded (January 2027).
    ======================================================================================= */
-async function followupPhotoAdd(db, [dev, p], nowMs) {
-  const cu = await userByDeviceSoft(db, dev);
-  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
-  lostStop_(cu);
-  p = p || {};
-  const ref = String(p.ref == null ? '' : p.ref).trim();
-  if (!ref) return { ok: false, error: 'NO_REF' };
-  const m = /^data:image\/(jpeg|jpg|png);base64,(.+)$/i.exec(String(p.photo || ''));
-  if (!m) return { ok: false, error: 'BAD_PHOTO' };
-  let bytes;
-  try { bytes = Buffer.from(m[2], 'base64'); } catch { return { ok: false, error: 'BAD_PHOTO' }; }
-  if (!bytes.length) return { ok: false, error: 'BAD_PHOTO' };
-  if (bytes.length > FUPHOTO_MAX_BYTES) return { ok: false, error: 'PHOTO_TOO_LARGE' };
-  const party = p.party === 'G' ? 'G' : 'C';
-  const team = String(p.team == null ? '' : p.team).trim();
-  const me = await scopedUser(db, cu, nowMs);
-  if (me.teams && (!team || !teamAllowed(me, team))) return { ok: false, error: 'NOT_YOUR_TEAM' };
-  const key = docketKeyOf(ref, p.docket);
-  const { error } = await withDocketKey(db, nowMs, key, k => db.from('followup_photos').insert({
-    ref, team: team || null, party, photo: p.photo, photo_bytes: bytes.length,
-    camera_label: p.cameraLabel ? String(p.cameraLabel).slice(0, 200) : null,
-    taken_by: cu.name, taken_at: new Date(nowMs).toISOString(),
-    ...(k ? { docket_key: k } : {}),
-  }));
-  if (error) {
-    if (fuPhotoMissing_(error)) return { ok: true, stored: false, pending: 'MIGRATION' };
-    throw new Error(error.message);
-  }
-  fuPhotosGone_.delete(db);
-  return { ok: true, stored: true, party };
-}
-/** api_callFollowupPhotoList([dev, { ref, docket }]) -> the small metadata list alone (handbook Part 221), for refreshing the sheet's own list right after a
-    capture without re-asking for the whole comments/history/location/complaints answer again -- the first render of this list rides on api_callComments
-    instead (comments(), above), which already reads this same table as its fourth parallel read. */
-async function followupPhotoList(db, [dev, p], nowMs) {
-  const cu = await userByDeviceSoft(db, dev);
-  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
-  lostStop_(cu);
-  p = p || {};
-  const ref = String(p.ref == null ? '' : p.ref).trim();
-  if (!ref) return { ok: false, error: 'NO_REF' };
-  const key = docketKeyOf(ref, p.docket);
-  const res = await withDocketKey(db, nowMs, key, k => runQuery(() => {
-    let q = db.from('followup_photos').select('id, party, taken_by, taken_at, photo_bytes');
-    q = k ? q.eq('docket_key', k) : q.eq('ref', ref);
-    return q.order('taken_at', { ascending: false }).limit(10);
-  }));
-  if (res.error) {
-    if (fuPhotoMissing_(res.error)) return { ok: true, items: [] };
-    throw new Error(res.error.message);
-  }
-  return { ok: true, items: (res.data || []).map(photoMetaOut_) };
+export const FOLLOWUP_PHOTO_MOVED = 'Picha za ufuatiliaji sasa hupigwa kutoka kwenye imprest ya ufuatiliaji tu (HOPE PMO, Imprest). Funga app kisha ifungue tena. '
+  + '/ Follow-up pictures are now taken from a follow-up imprest only (HOPE PMO, Imprest). Close the app and open it again.';
+async function followupPhotoAdd() {
+  const e = new Error(FOLLOWUP_PHOTO_MOVED);
+  e.status = 400;
+  throw e;
 }
 /* =======================================================================================
    TRAINING AND FEEDBACK -- the field officer's own screen (handbook Part 227, db/RUN-ME-110).
@@ -2658,24 +2583,6 @@ async function foFeedbackAdd(db, [dev, p], nowMs) {
     throw new Error(error.message);
   }
   return { ok: true, stored: true };
-}
-/** api_callFollowupPhotoGet([dev, { id }]) -> one photo's actual base64, on a tap. Scoped by the device lookup alone, the same minimal door api_callExtraFile
-    and hopeAdminLetterGet already use for a single already-known id: an officer can only ever learn an id by it appearing on a sheet of theirs, which already
-    passed the team-ownership check when the LIST was read (api_callComments / api_callFollowupPhotoList); the id itself is a random uuid, never guessable. */
-async function followupPhotoGet(db, [dev, p]) {
-  const cu = await userByDeviceSoft(db, dev);
-  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
-  lostStop_(cu);
-  const id = String((p && p.id) == null ? '' : p.id).trim();
-  if (!id) return { ok: false, error: 'NO_ID' };
-  const { data, error } = await db.from('followup_photos').select('party, photo, taken_by, taken_at').eq('id', id).limit(1);
-  if (error) {
-    if (fuPhotoMissing_(error)) return { ok: false, error: 'NOT_FOUND' };
-    throw new Error(error.message);
-  }
-  const row = data && data[0];
-  if (!row) return { ok: false, error: 'NOT_FOUND' };
-  return { ok: true, party: row.party === 'G' ? 'G' : 'C', photo: row.photo || '', by: row.taken_by || '', at: row.taken_at ? eatStamp(Date.parse(row.taken_at)) : '' };
 }
 async function addComment(db, [dev, p], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
@@ -4144,9 +4051,7 @@ const HANDLERS = {
   api_callNotifSeen: callNotifSeen,
   api_callBeat: callBeat,
   api_callCustPin: custPin,
-  api_callFollowupPhotoAdd: followupPhotoAdd,
-  api_callFollowupPhotoList: followupPhotoList,
-  api_callFollowupPhotoGet: followupPhotoGet,
+  api_callFollowupPhotoAdd: followupPhotoAdd,       // one last answer, in words: pictures are taken from a follow-up imprest now (Part 243)
   api_callFoTraining: foTraining,
   api_callFoFeedbackAdd: foFeedbackAdd,
   api_callFind: find,

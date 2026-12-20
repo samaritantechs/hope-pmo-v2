@@ -89,6 +89,8 @@ export const AUDITED = new Set([
      and a retirement are the ask and the receipt, not the decision, but are still worth the
      same line every other write here gets. */
   'imprestRequest', 'imprestDecide', 'imprestRetire', 'imprestFund',
+  // A picture taken under a follow-up imprest (handbook Part 243): the record keeps who and when, never the picture.
+  'imprestFollowupPhotoAdd',
   'imprestRoleSave', 'imprestRoleDelete',
   // The OPM step: who a role's requests pass through, the OPM's confirmation (and any change of amount), and the GM's release.
   'imprestRoutesSave', 'imprestConfirm', 'imprestRelease',

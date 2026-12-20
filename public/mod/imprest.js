@@ -218,46 +218,205 @@ function imprestPhotosDrawer_(id){
    request's scope opens a small panel below, fetched once on the tap (imprestFollowupRefs):
    never on the drawer's own open, which every drawer already costs nothing extra to show. */
 function imprestPurposeLabel_(k){ return k === 'TRAINING' ? 'Mafunzo / Training' : k === 'BOOSTING' ? 'Kuchochea / Boosting' : k === 'FOLLOWUP' ? 'Ufuatiliaji wa wateja / Customer followup' : ''; }
-/** The purpose/scope words and, for a FOLLOWUP request, the button that fetches the frozen list on a tap. */
-function imprestScopeInnerHtml_(r){
+/** Has this request a frozen follow-up list to open. */
+function imprestHasFuList_(r){ return r.purposeKind === 'FOLLOWUP' && !!r.scopeKind; }
+/** The purpose and the scope, in words. */
+function imprestScopeWords_(r){
   var bits = [];
   if (r.purposeKind) bits.push(imprestPurposeLabel_(r.purposeKind));
   if (r.scopeKind) bits.push((IMP_SCOPE_LABELS[r.scopeKind] || r.scopeKind) + ': ' + esc(r.scopeValue || '—'));
-  return bits.join(' · ')
-    + (r.purposeKind === 'FOLLOWUP' && r.scopeKind
-      ? '<div style="margin-top:4px"><button class="btn sm ghost" onclick="imprestFollowupShow_(\'' + esc(r.id) + '\', this)">Orodha ya ufuatiliaji / Follow-up list &rarr;</button>'
-        + '<div class="imp-fu-list" style="margin-top:6px"></div></div>'
-      : '');
+  return bits.join(' · ');
 }
-/** For the table-row drawer (imprestDetailsDrawer_'s own kv()). Nothing on an old request, or one naming no purpose. */
+/** The button that fetches the frozen list on a tap, and the box the list is drawn into (named by its request: data-fu). The pair is never wider than
+    the screen, and its words wrap: a table cell of the portal does not wrap by itself (td is nowrap), which made a card with an open list 900 px wide. */
+function imprestFuListHtml_(r){
+  return '<div style="margin-top:4px;white-space:normal;max-width:calc(100vw - 32px)">'
+    + '<button class="btn sm ghost imp-fu-open" onclick="imprestFollowupShow_(\'' + esc(r.id) + '\', this)">Orodha ya ufuatiliaji / Follow-up list &rarr;</button>'
+    + '<div class="imp-fu-list" data-fu="' + esc(r.id) + '" style="margin-top:6px"></div></div>';
+}
+/** The purpose/scope words and, for a FOLLOWUP request, the button and the box of its frozen list. */
+function imprestScopeInnerHtml_(r){
+  return imprestScopeWords_(r) + (imprestHasFuList_(r) ? imprestFuListHtml_(r) : '');
+}
+/** For the table-row drawer (imprestDetailsDrawer_'s own kv()). Nothing on an old request, or one naming no purpose. The follow-up list has a row of
+    its own, the whole width of the card: inside the value column it does not fit a phone. */
 function imprestScopeLine_(r){
   if (!r.purposeKind && !r.scopeKind) return '';
-  return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">Madhumuni na upeo / Purpose and scope</td><td>' + imprestScopeInnerHtml_(r) + '</td></tr>';
+  return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">Madhumuni na upeo / Purpose and scope</td><td style="white-space:normal">' + imprestScopeWords_(r) + '</td></tr>'
+    + (imprestHasFuList_(r) ? '<tr><td colspan="2" style="padding:0">' + imprestFuListHtml_(r) + '</td></tr>' : '');
 }
 /** For the two div-style drawers (imprestConfirmDrawer_, imprestDecideDrawer_). */
 function imprestScopeDivHtml_(r){
   if (!r.purposeKind && !r.scopeKind) return '';
   return '<div style="margin:8px 0"><b>Madhumuni na upeo / Purpose and scope:</b> ' + imprestScopeInnerHtml_(r) + '</div>';
 }
-function imprestFollowupListHtml_(d){
+/* A CUSTOMER OF A FOLLOW-UP IMPREST OPENS THEIR CARD FROM THIS LIST, AND A CARD OPENED FROM HERE IS THE ONE THAT CARRIES THE CAMERA (handbook Part 243).
+     "Photos capturing in customer cards shouldn't be there unless the card has been opened from / during imprest filling" -- the owner, 19 Dec 2026
+     "So on assigned customers one must followup and submit pictures and comments where the pictures of customer and guarantor will be taken by opening
+      system camera" -- the owner, 12 Dec 2026
+   Each row says how many pictures this imprest holds of the customer and of their guarantor and has an "open card" button. The card is the portal's own
+   customer card (openFollowup, in the core page): history, the follow-up form, everything it has from any other list -- and, because the row it is opened
+   with carries `imp`, the imprest's picture box (impFuBox_ below). A card opened from any other list carries no `imp`, so it draws no box and no camera.
+   WHO MAY TAKE A PICTURE is the server's word (canShoot on the list's answer: the requester's own imprest, approved and not yet retired); the page draws
+   the two buttons on it and never decides it. The rows are kept here by request id and a button names its row by NUMBER, never by a REF or a name written
+   into the markup: both are free text off a file. */
+var IMP_FU_LISTS_ = {};          // request id -> the list the server last answered for it
+var IMP_FU_BACK_ = null;         // redraws the imprest drawer the list was opened in
+/** "Mteja 1 - Mdhamini 0" for one row, or a dash where the pictures are not switched on. */
+function imprestFuCount_(x){
+  if (x.pc == null && x.pg == null) return '&mdash;';
+  return 'Mteja ' + (Number(x.pc) || 0) + ' &middot; Mdhamini ' + (Number(x.pg) || 0);
+}
+function imprestFollowupListHtml_(d, id){
   if (d && d.notReady) return '<div class="note">Jedwali halijatengenezwa bado -- endesha db/RUN-ME-107-imprest-scope.sql. / Not set up yet -- run that migration.</div>';
   var rows = (d && d.rows) || [];
   if (!rows.length) return '<div class="note">Hakuna wateja walioambatanishwa (au orodha ilikuwa tupu wakati huo). / No customers attached (or the list was empty at the time).</div>';
-  return '<div class="scroll"><table><thead><tr><th>Ref</th><th>Jina / Name</th><th>Timu / Team</th><th>Kiongozi / Leader</th></tr></thead><tbody>'
-    + rows.map(function(x){ return '<tr><td>' + esc(x.ref) + '</td><td>' + esc(x.name||'—') + '</td><td>' + esc(x.team||'—') + '</td><td>' + esc(x.leader||'—') + '</td></tr>'; }).join('')
-    + '</tbody></table></div><div class="mut" style="font-size:10.5px;margin-top:4px">Orodha hii ni ya siku ombi lilipotumwa: haibadiliki tena. / This list is from the day the request was filed; it never changes afterward.</div>';
+  var ready = d.photosReady !== false;
+  var withPic = rows.filter(function(x){ return (Number(x.pc) || 0) + (Number(x.pg) || 0) > 0; }).length;
+  var head = !ready
+    ? '<div class="note" style="max-width:none">' + esc(d.photosNote || 'Picha za ufuatiliaji bado hazijawashwa. / Follow-up pictures are not switched on yet.') + '</div>'
+    : '<div class="mut imp-fu-sum" style="font-size:11px;margin-bottom:4px">Picha: wateja ' + withPic + ' kati ya ' + rows.length + ' wana picha. Gusa &laquo;Fungua kadi&raquo; ya mteja'
+      + (d.canShoot ? ' kupiga picha zake' : ' kuona picha zake') + '. / Pictures: ' + withPic + ' of ' + rows.length + ' customers have one. Open a customer\'s card to '
+      + (d.canShoot ? 'take' : 'see') + ' their pictures.</div>';
+  /* ONE BLOCK A CUSTOMER, NOT A TABLE: the card this list sits in is at most 560 px wide and a phone's is 360, and the traveller who takes the pictures
+     is standing in the field with a phone. A six-column table pushed the Open card button off the screen (seen in the first picture of this screen). */
+  return head + '<div class="imp-fu-rows" style="border-top:1px solid var(--line)">'
+    + rows.map(function(x, i){
+        var sub = [esc(x.ref), esc(x.team || ''), x.leader ? 'Kiongozi / Leader: ' + esc(x.leader) : ''].filter(Boolean).join(' &middot; ');
+        return '<div class="imp-fu-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)">'
+          + '<div style="flex:1 1 170px;min-width:0">'
+          + '<div class="imp-fu-name" style="font-weight:600;overflow-wrap:anywhere">' + esc(x.name || '—') + '</div>'
+          + '<div class="mut imp-fu-sub" style="font-size:11px;overflow-wrap:anywhere">' + sub + '</div>'
+          + '<div class="mut imp-fu-n" style="font-size:11px">Picha / Pictures: ' + (ready ? imprestFuCount_(x) : '&mdash;') + '</div></div>'
+          + (id ? '<button type="button" class="btn sm ghost imp-fu-card" style="flex:0 0 auto;min-height:40px" onclick="imprestFuCard_(\'' + esc(id) + '\',' + i + ',this)">Fungua kadi / Open card</button>' : '')
+          + '</div>';
+      }).join('')
+    + '</div><div class="mut" style="font-size:10.5px;margin-top:4px">Orodha hii ni ya siku ombi lilipotumwa: haibadiliki tena. / This list is from the day the request was filed; it never changes afterward.</div>';
+}
+/** The list box of request `id` in the open drawer (it is named by the request, so it may sit anywhere in the card). */
+function imprestFuBoxOf_(id){
+  var all = document.querySelectorAll('#drawer .imp-fu-list');
+  for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-fu') === String(id)) return all[i];
+  return null;
 }
 function imprestFollowupShow_(id, btn){
-  var box = btn.parentNode.querySelector('.imp-fu-list');
+  var box = imprestFuBoxOf_(id);
   if (!box) return;
   btn.disabled = true;
   box.innerHTML = '<div class="mut">Inapakia... / Loading...</div>';
-  srv('imprestFollowupRefs', { id: id }).then(function(d){ btn.disabled = false; box.innerHTML = imprestFollowupListHtml_(d); })
+  srv('imprestFollowupRefs', { id: id }).then(function(d){ btn.disabled = false; IMP_FU_LISTS_[id] = d; box.innerHTML = imprestFollowupListHtml_(d, id); })
     .catch(function(e){ btn.disabled = false; box.innerHTML = '<div class="note bad">' + esc(String((e && e.message) || e)) + '</div>'; });
+}
+/** OPENS THE CARD OF ROW `i` OF REQUEST `id`'S LIST. The customer is looked for the way the bell looks for one (findCustomer: team-scoped at the database,
+    one read on the tap); a customer it does not return (on no current file, or of a team the person's code does not hold) still gets a card, from what
+    the list itself holds, because the pictures are the imprest's and the list is what says whose customers they are. */
+function imprestFuCard_(id, i, btn){
+  var d = IMP_FU_LISTS_[id], x = d && d.rows && d.rows[i];
+  if (!x) return;
+  var ref = String(x.ref == null ? '' : x.ref);
+  if (btn) btn.disabled = true;
+  var open = function(found){
+    var hit = null;
+    [].concat((found && found.decks) || [], (found && found.expected) || []).forEach(function(r){ if (!hit && String(r.ref) === ref) hit = r; });
+    var row = hit ? bellCardRow_(found, ref, x.team || '', x.name || '') : { team: x.team || '', ref: ref, full_name: x.name || '' };
+    row.imp = { id: id, canShoot: !!d.canShoot, photosReady: d.photosReady !== false, photosNote: d.photosNote || '' };
+    openFollowup(row);
+  };
+  srv('findCustomer', { q: ref }).then(open, function(){ open(null); });
+}
+/** One line of the box's own list: whose picture, who took it, when, how big, and a button that opens it. */
+function impFuItemsHtml_(m, items){
+  if (!items || !items.length) return '<div class="mut" style="font-size:12px">Hakuna picha bado. / No pictures yet.</div>';
+  return items.map(function(p){
+    var kb = Math.max(1, Math.round((Number(p.bytes) || 0) / 1024));
+    return '<div class="hist" style="display:flex;align-items:center;justify-content:space-between;gap:8px"><span>&#128247; '
+      + (p.party === 'G' ? 'Mdhamini / Guarantor' : 'Mteja / Customer') + ' &middot; ' + esc(p.by || '') + ' &middot; ' + esc(eatDt_(p.at)) + ' &middot; ' + kb + ' KB</span>'
+      + '<button type="button" class="btn sm ghost" onclick="impFuView_(\'' + esc(m.id) + '\',\'' + esc(p.id) + '\')">Ona / View</button></div>';
+  }).join('');
+}
+/** Reads the pictures this imprest holds of the card's customer and draws them in the box. A card that has been closed or replaced meanwhile is left alone. */
+function impFuList_(r){
+  var m = r.imp, box = document.getElementById('ifList');
+  if (!box || !m) return;
+  srv('imprestFollowupPhotos', { id: m.id, ref: r.ref }).then(function(d){
+    var b = document.getElementById('ifList');
+    if (!b || b.getAttribute('data-ref') !== String(r.ref)) return;
+    b.innerHTML = d && d.photosReady === false ? '<div class="note" style="max-width:none">' + esc(d.photosNote || '') + '</div>' : impFuItemsHtml_(m, (d && d.items) || []);
+  }).catch(function(e){
+    var b = document.getElementById('ifList');
+    if (b && b.getAttribute('data-ref') === String(r.ref)) b.innerHTML = '<div class="note bad" style="max-width:none">' + esc(String((e && e.message) || e)) + '</div>';
+  });
+}
+/** Opens ONE picture under the list, on a tap: it is asked for by its id AND the imprest's, and drawn only if it is a picture. */
+function impFuView_(id, photoId){
+  var v = document.getElementById('ifView'); if (!v) return;
+  v.innerHTML = '<div class="mut" style="font-size:12px;margin-top:6px">Inapakia... / Loading...</div>';
+  srv('imprestFollowupPhoto', { id: id, photoId: photoId }).then(function(d){
+    var w = document.getElementById('ifView'); if (!w) return;
+    var ok = /^data:image\/(jpeg|jpg|png);base64,/.test(String(d.photo || ''));
+    w.innerHTML = '<div class="mut" style="font-size:11.5px;margin-top:8px">' + (d.party === 'G' ? 'Mdhamini / Guarantor' : 'Mteja / Customer') + ' &middot; ' + esc(d.by || '') + ' &middot; ' + esc(eatDt_(d.at)) + '</div>'
+      + (ok ? '<img alt="picha" src="' + esc(d.photo) + '" style="max-width:100%;border-radius:8px;border:1px solid var(--line);margin-top:4px">'
+            : '<div class="note bad" style="max-width:none">Picha haikupatikana. / The picture could not be loaded.</div>')
+      + '<div><button type="button" class="btn sm ghost" id="ifViewClose" style="margin-top:6px">Funga picha / Close the picture</button></div>';
+    var c = document.getElementById('ifViewClose'); if (c) c.onclick = function(){ w.innerHTML = ''; };
+  }).catch(function(e){
+    var w = document.getElementById('ifView');
+    if (w) w.innerHTML = '<div class="note bad" style="max-width:none">' + esc(String((e && e.message) || e)) + '</div>';
+  });
+}
+/** A press of one of the two camera buttons: the camera module is fetched on the first press and never before, the shot is sent at once, and the answer
+    is said under the buttons -- a refusal in the server's own words, never as a success. */
+function impFuShoot_(r, party){
+  var say = function(t, badly){ var st = document.getElementById('ifStatus'); if (st) { st.textContent = t; st.style.color = badly ? 'var(--bad)' : ''; } };
+  var lock = function(on){ ['ifBtnC', 'ifBtnG'].forEach(function(k){ var b = document.getElementById(k); if (b) b.disabled = on; }); };
+  say('Inapakia kamera... / Loading the camera...');
+  modLoad_('followupphoto').then(function(){
+    say('');
+    FP.shoot({ who: (S.me && S.me.name) || '' }, function(dataUrl, cameraLabel){
+      say('Inatumwa... / Sending...'); lock(true);
+      srv('imprestFollowupPhotoAdd', { id: r.imp.id, ref: r.ref, party: party, photo: dataUrl, cameraLabel: cameraLabel }).then(function(a){
+        lock(false);
+        if (a && a.stored === false) { say(a.note || 'Haikuhifadhiwa. / NOT saved.', true); return; }
+        say('Imehifadhiwa / Saved'); toast('Picha imehifadhiwa / Photo saved');
+        impFuList_(r);
+      }).catch(function(e){ lock(false); say('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
+    });
+  }).catch(function(e){ say(String((e && e.message) || e), true); });
+}
+/** THE IMPREST'S PICTURE BOX, on a customer card that was opened from the imprest's list (openFollowup calls this when the row carries `imp`, and only
+    then). The two camera buttons are drawn only where the server said the person may take a picture now. */
+function impFuBox_(r){
+  var box = document.getElementById('ifBox'), m = r && r.imp;
+  if (!box || !m) return;
+  box.innerHTML = '<div class="card" style="padding:12px;margin:8px 0">'
+    + '<b style="font-size:13px">Picha za ufuatiliaji wa imprest / Imprest follow-up pictures</b>'
+    + (m.photosReady === false
+      ? '<div class="note" style="max-width:none;margin-top:6px">' + esc(m.photosNote || 'Picha za ufuatiliaji bado hazijawashwa. / Follow-up pictures are not switched on yet.') + '</div>'
+      : (m.canShoot
+          ? '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">'
+            + '<button type="button" class="btn ghost" id="ifBtnC" style="flex:1 1 150px;min-height:44px">&#128247; Picha ya mteja / Customer photo</button>'
+            + '<button type="button" class="btn ghost" id="ifBtnG" style="flex:1 1 150px;min-height:44px">&#128247; Picha ya mdhamini / Guarantor photo</button></div>'
+          : '<div class="mut" id="ifWhy" style="font-size:11.5px;margin-top:6px">Picha hupigwa na aliyeomba imprest hii, safari ikiwa wazi (imeidhinishwa, bado haijafanyiwa retirement). '
+            + '/ Pictures are taken by the person whose imprest this is, while the trip is open (approved, not yet retired).</div>')
+        + '<div id="ifStatus" class="mut" style="font-size:11.5px;margin-top:4px" aria-live="polite"></div>'
+        + '<div id="ifList" data-ref="' + esc(String(r.ref)) + '" style="margin-top:6px"><div class="mut" style="font-size:12px">Inapakia... / Loading...</div></div><div id="ifView"></div>')
+    + '<div><button type="button" class="btn sm ghost" id="ifBack" style="margin-top:8px">&larr; Rudi kwenye imprest / Back to the imprest</button></div>'
+    + '</div>';
+  var bc = document.getElementById('ifBtnC'), bg = document.getElementById('ifBtnG'), bk = document.getElementById('ifBack');
+  if (bc) bc.onclick = function(){ impFuShoot_(r, 'C'); };
+  if (bg) bg.onclick = function(){ impFuShoot_(r, 'G'); };
+  if (bk) bk.onclick = function(){
+    if (typeof IMP_FU_BACK_ !== 'function') { closeDrawer(); return; }
+    IMP_FU_BACK_();
+    var b = document.querySelector('#drawer .imp-fu-open');
+    if (b) imprestFollowupShow_(m.id, b);
+  };
+  if (m.photosReady !== false) impFuList_(r);
 }
 
 function imprestDetailsDrawer_(r, opts){
   opts = opts || {};
+  IMP_FU_BACK_ = function(){ imprestDetailsDrawer_(r, opts); };
   var kv = function(k,v){ return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>'; };
   var t = r.retirement;
   drawer('<h3>Imprest — '+esc(r.fullName||r.staffName||'')+'</h3>'
@@ -382,6 +541,12 @@ function imprestRetireDrawer_(r){
     + '<div class="mut" style="font-size:11px;margin:4px 0 8px">Andika gharama HALISI ulizotumia, '
     + (fb ? 'jaza visanduku viwili vya tathmini (lazima), ' : '') + 'kisha weka picha za risiti (hadi 3). '
     + '/ Enter what you ACTUALLY spent, ' + (fb ? 'fill the two feedback boxes (required), ' : '') + 'then attach receipt photos (up to 3).</div>'
+    /* A follow-up imprest's pictures close with its retirement (the server's own rule: imprestFollowupPhotoAdd), so the form says so BEFORE it is sent (Part 243). */
+    + (r.purposeKind === 'FOLLOWUP'
+      ? '<div class="note" id="irFuHint" style="max-width:none">Picha za wateja hupigwa KABLA ya retirement: fungua ombi lako, &laquo;Orodha ya ufuatiliaji&raquo;, kisha &laquo;Fungua kadi&raquo; ya mteja. '
+        + 'Ukishatuma retirement, picha zinafungwa. / Take the customers\' pictures BEFORE the retirement: open your request, the Follow-up list, then a customer\'s card. '
+        + 'Once the retirement is sent, the pictures are closed.</div>'
+      : '')
     + '<div class="row" style="display:flex;gap:8px;flex-wrap:wrap">'
     + '<div style="flex:1;min-width:120px" class="fld"><label>Nauli / Fare (iliombwa '+money(r.fareAmount)+')</label><input id="irFare" type="number" min="0" step="1" value="'+(r.fareAmount||0)+'"></div>'
     + '<div style="flex:1;min-width:120px" class="fld"><label>Malazi / Accommodation (iliombwa '+money(r.accomAmount)+')</label><input id="irAccom" type="number" min="0" step="1" value="'+(r.accomAmount||0)+'"></div>'
@@ -504,6 +669,7 @@ function imprestConfirmCard_(rows){
 function imprestConfirmDrawer_(id){
   var r = (IMPREST_CONFIRM_ROWS || []).filter(function(x){ return String(x.id) === String(id); })[0];
   if (!r) { toast('Ombi halionekani tena — huenda limethibitishwa. / That request is no longer waiting — it may already be confirmed.', true); return; }
+  IMP_FU_BACK_ = function(){ imprestConfirmDrawer_(id); };
   drawer('<h3>Thibitisha ombi la ' + esc(r.fullName || r.staffName || '—') + ' / Confirm request</h3>'
     + '<div class="sub">' + esc(r.staffName || '') + ' · ' + esc(r.staffRole || r.imprestRole || '') + ' · safari ' + esc(r.travelDate || '—') + ' · ' + esc(r.destination || '') + '</div>'
     + '<div style="margin:8px 0"><b>Madhumuni / Purpose:</b><div style="white-space:pre-wrap;font-size:12.5px">' + esc(r.purpose || '—') + '</div></div>'
@@ -975,6 +1141,7 @@ VIEWS.impappr = function(){
 /* ONE DRAWER, BOTH ANSWERS -- capped at what was asked; a comment is required to reject. The
    same imprestDecide the emailed one-tap link calls. */
 function imprestDecideDrawer_(r){
+  IMP_FU_BACK_ = function(){ imprestDecideDrawer_(r); };
   drawer('<h3>Ombi la '+esc(r.fullName||r.staffName||'—')+'</h3>'
     + '<div class="sub">'+esc(r.staffName||'')+' · '+esc(r.imprestRole||'')+' · safari '+esc(r.travelDate||'—')+' · '+esc(r.destination||'')+'</div>'
     + (r.mine ? '<div class="mut" style="font-size:11.5px;margin:6px 0 2px">Hili ni ombi lako mwenyewe. / This is your own request.</div>' : '')
@@ -1092,6 +1259,8 @@ VIEWS.impchk = function(){
 
 function imprestCheckDrawer_(r){
   var kv = function(k,v){ return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">'+k+'</td><td>'+v+'</td></tr>'; };
+  /* A follow-up imprest shows its own customer list here too (Part 243): the pictures taken under it are looked at where it is checked. */
+  IMP_FU_BACK_ = function(){ imprestCheckDrawer_(r); };
   drawer('<h3>Ukaguzi — '+esc(r.fullName||r.staffName||'')+'</h3>'
     + '<div class="sub"><span class="chip '+imprestCheckChipCls_(r)+'">'+esc(imprestCheckChipText_(r))+'</span></div>'
     + '<table style="width:100%;margin-top:8px"><tbody>'
@@ -1105,6 +1274,7 @@ function imprestCheckDrawer_(r){
     + '<div style="white-space:pre-wrap;font-size:12.5px">'+esc(r.officerFeedback||'—')+'</div>'
     + '<h4 style="margin:12px 0 4px">Maoni ya mteja / Customer feedback</h4>'
     + '<div style="white-space:pre-wrap;font-size:12.5px">'+esc(r.customerFeedback||'—')+'</div>'
+    + imprestScopeDivHtml_(r)
     + '<button class="btn sm ghost" style="margin-top:8px" data-impp="'+esc(r.id)+'">Picha za risiti / Receipt photos</button>'
     + (r.checkedAt
       ? '<div class="note'+(r.checkFlagged?' bad':' good')+'" style="margin-top:10px;display:block">'

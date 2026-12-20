@@ -107,7 +107,8 @@ test('TEAM scope: the snapshot is exactly that team\'s own today-cycle customers
     'C7 is assigned to the GMO slot on TEAM A exactly like C3 (same days_elapsed) -- excluded because their cycle day is not TODAY, ' +
     'not because they are on a different team or a different rotation slot. Proves the snapshot is a DAY filter, not only a team/role filter.');
   assert.ok(got.rows.every(x => x.team === 'TEAM A'));
-  assert.deepEqual(got.rows.find(x => x.ref === 'C3'), { ref: 'C3', name: 'CUSTOMER C3', team: 'TEAM A', leader: 'LEADER ONE' },
+  // Since Part 243 a row also says how many pictures this imprest holds of the customer (pc) and of their guarantor (pg): none yet.
+  assert.deepEqual(got.rows.find(x => x.ref === 'C3'), { ref: 'C3', name: 'CUSTOMER C3', team: 'TEAM A', leader: 'LEADER ONE', pc: 0, pg: 0 },
     'the leader stamped is the rotation\'s own named person (C3 lands on the GMO slot, LEADER ONE), not a guess');
 });
 

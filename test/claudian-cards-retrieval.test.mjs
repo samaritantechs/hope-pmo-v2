@@ -174,8 +174,17 @@ test('THE CARDS FIND THEIR OWN QUESTIONS, AND ANOTHER CARD IS NOT PUT FIRST TOO 
   // 1,428 of 119: 1,066 found (its own 4 of 12), 823 first, 518 with another card first, 87 with none (UNCHANGED -- every one
   // of its twelve questions found at least one card, none lost outright). tools/claudian-cards-compare.mjs --baseline <the file
   // before this card>: 15,732 pairs x 6 personas, 7 differ, ALL 7 toward the new card, 0 pushed out, 0 weight-shift side effects.
-  assert.ok(M.wrongFirst <= 518, M.wrongFirst + ' had another card first (measured 518, by the card hr-imprest-check; 508 before it, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
-  assert.ok(M.none <= 87, M.none + ' found no card at all (unchanged by the card hr-imprest-check; measured 87, by the cards of handbook Part 227; 79 before them; 75 before the card of Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
+  // 20 Dec 2026 (pictures only from a follow-up imprest, handbook Part 243): the card calls-followup-pictures and its twelve
+  // questions were added (where a picture of a customer or a guarantor is taken now, and why the phone's sheet has no camera).
+  // Measured before it, on 1,428 questions of 119 cards: 1,066 found, 823 first, 518 with another card first, 87 with none. With
+  // it, on 1,440 of 120: 1,078 found (its own 12 of 12), 831 first, 522 with another card first, 87 with none (UNCHANGED). The ONE
+  // ceiling that moved is "another card first", 518 to 522: in four of the new card's twelve questions an older card that owns a
+  // word of the question is put first and BOTH are sent (calls-customer-sheet for the camera buttons on the sheet,
+  // hr-imprest-retire twice for a picture after the retirement, calls-followup-statuses for the follow-up list).
+  // tools/claudian-cards-compare.mjs --baseline <the file before this card>: 15,804 pairs x 6 personas, 0 differ: no older
+  // question changed its cards, none was pushed out and no weight moved.
+  assert.ok(M.wrongFirst <= 522, M.wrongFirst + ' had another card first (measured 522, by the card calls-followup-pictures; 518 before it, by the card hr-imprest-check; 508 before it, by the cards of handbook Part 227; 495 unchanged by the card of Part 224; 485 before the card of Part 220\'s successor (the privacy order); 477 before the card of Part 220; 470 before the card of Part 219; 455 before the cards of Part 218; 443 before the card of Part 217; 435 before the card of Part 215; 405 at Part 196)');
+  assert.ok(M.none <= 87, M.none + ' found no card at all (unchanged by the card calls-followup-pictures and by the card hr-imprest-check; measured 87, by the cards of handbook Part 227; 79 before them; 75 before the card of Part 224; 74 before the card of the privacy order; 73 before the card of Part 220; unchanged by the card of Part 219; 69 before the cards of Part 218)');
   const weak = Object.entries(M.perCard).filter(([, n]) => n < 3);
   assert.deepEqual(weak, [], 'a card that finds fewer than three of its own twelve questions has keys nobody types: ' + JSON.stringify(weak));
 });

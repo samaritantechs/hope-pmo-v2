@@ -44,6 +44,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -80,7 +81,7 @@ const book = ({ fn = true, failFn = false, ticks = false } = {}) => {
     repayment_snapshots: [{ ref: '111', full_name: 'MTEJA WA LEO', contact: '0712000111', guarantor_name: '', guarantor_contact: '', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'UNPAID',
       due_summary: '2-6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'bt', created_at: TODAY + 'T04:00:00Z' }],
     demand_notices: [...(ticks ? TICK_SPEC.filter(t => t.variant === 'd' || t.variant === 'both').map(t => ({ id: 'nt' + t.ref, ref: t.ref, team: 'KONGOWE' })) : []), { id: 'n1', ref: ' 501 ', team: 'KONGOWE' }, { id: 'n3', ref: '503', team: 'KONGOWE' }, { id: 'n4', ref: '504', team: 'KONGOWE' }, { id: 'n5', ref: '111', team: 'KONGOWE' }],
-    loans: [], call_users: [], call_logs: ticks ? TICK_SPEC.map((t, i) => ({ id: 'cl' + i, phone: '0714000' + t.ref, call_date: TODAY, duration: 60, outcome: 'CONNECTED', user_id: 'x', team: 'KONGOWE' })) : [], received_payments: [], complaints: [], customer_locations: [],
+    loans: [], call_users: [], staff_registry: [{ id: 'CK01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', ...WHOLE_STAFF }], call_logs: ticks ? TICK_SPEC.map((t, i) => ({ id: 'cl' + i, phone: '0714000' + t.ref, call_date: TODAY, duration: 60, outcome: 'CONNECTED', user_id: 'x', team: 'KONGOWE' })) : [], received_payments: [], complaints: [], customer_locations: [],
   }, fn ? { rpc: EXTRA_FOLLOWUP_RPC } : {});
   if (failFn) {
     const real = db.rpc.bind(db);
@@ -95,7 +96,7 @@ const NAME_STOCK = 'JUMA ISSA MOHAMED ABDALLA OMARI HASSANI';       // made-up
 const tickName = len => { const n = NAME_STOCK.slice(0, len).replace(/\s+$/, ''); return n.length < len ? n + 'X'.repeat(len - n.length) : n; };
 /* A server process keeps the set against its database client. A world where the function is missing or failing is therefore a NEW database client (a process that has just started). */
 let phoneDb, portalDb;
-async function freshPhone(opts) { phoneDb = book(opts); await callApi(phoneDb, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW); }
+async function freshPhone(opts) { phoneDb = book(opts); await callApi(phoneDb, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', 'CK01/2026'], NOW); }
 const freshPortal = opts => { portalDb = book(opts); };
 await freshPhone({}); freshPortal({});
 const ADMIN = { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['followup', 'writeoff'] };
@@ -144,6 +145,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) { fs.mkdirSync(proce
 
 async function openPhone(width = 390) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('phone: ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('phone console: ' + m.text()); });

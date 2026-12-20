@@ -28,6 +28,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,7 +57,7 @@ const book = () => fakeDb({
   repayment_snapshots: [{ ref: '111', full_name: 'MTEJA WA LEO', contact: '0712000111', guarantor_name: '', guarantor_contact: '', team: 'KONGOWE', payment_expected: 1000, arrears: 0, todays_status: 'UNPAID',
     due_summary: '2-6', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 'bt', created_at: TODAY + 'T04:00:00Z' }],
   demand_notices: [{ id: 'n1', ref: ' 501 ', team: 'KONGOWE' }, { id: 'n2', ref: '503', team: 'KONGOWE' }, { id: 'n3', ref: '111', team: 'KONGOWE' }],
-  loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
+  loans: [], call_users: [], staff_registry: [{ id: 'CK01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', ...WHOLE_STAFF }], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
 });
 /** A database whose read of demand_notices can be made to fail. */
 function failing(db) {
@@ -70,7 +71,7 @@ function failing(db) {
 let phoneDb, portalDb;
 async function freshPhone(failNotices) {
   phoneDb = failing(book()); phoneDb.failNotices = !!failNotices;
-  await callApi(phoneDb, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+  await callApi(phoneDb, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', 'CK01/2026'], NOW);
 }
 const freshPortal = failNotices => { portalDb = failing(book()); portalDb.failNotices = !!failNotices; };
 await freshPhone(false); freshPortal(false);
@@ -120,6 +121,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) { fs.mkdirSync(proce
 
 async function openPhone() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('phone: ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('phone console: ' + m.text()); });

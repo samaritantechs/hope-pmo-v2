@@ -34,6 +34,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,7 +69,7 @@ const db = fakeDb({
   repayment_snapshots: [],
   defaulter_snapshots: [deck('501', OLD, 30000), deck('502', RECENT, 20000), deck('503', RECENT, 10000), deck('504', OLD, 40000)],
   followup_status: [reg('501', 30000), reg('502', 20000), reg('503', 10000), reg('504', 40000)],
-  followup_comments: [], demand_notices: [], loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [], audit_log: [],
+  followup_comments: [], demand_notices: [], loans: [], call_users: [], staff_registry: [{ id: 'CK01/2026', name: 'JUMA ISSA', phone: '0712999999', status: 'Active', ...WHOLE_STAFF }], call_logs: [], received_payments: [], complaints: [], customer_locations: [], audit_log: [],
   writeoff_cases: [
     { ref: '502', team: 'KONGOWE', full_name: 'MTEJA 502', reasons: [3], comment: 'Ana barua ya mahakama.', marked_by: 'ASHA JUMA', marked_at: TODAY + 'T06:00:00Z', updated_by: 'ASHA JUMA', updated_at: TODAY + 'T06:00:00Z' },
     { ref: '504', team: 'KONGOWE', full_name: 'MTEJA 504', reasons: [1], comment: 'Amefariki; cheti kipo.', marked_by: 'ASHA JUMA', marked_at: TODAY + 'T06:00:00Z', updated_by: 'ASHA JUMA', updated_at: TODAY + 'T06:00:00Z',
@@ -76,7 +77,7 @@ const db = fakeDb({
   ],
   writeoff_files: [{ id: PDF_ID, ref: '504', name: 'hukumu.pdf', mime: 'application/pdf', bytes: Buffer.from(PDF_B64, 'base64').length, data: PDF_B64, uploaded_by: 'ASHA JUMA', uploaded_at: TODAY + 'T06:30:00Z' }],
 }, { rpc: EXTRA_FOLLOWUP_RPC });
-await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+await callApi(db, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', 'CK01/2026'], NOW);
 const warn = console.warn; console.warn = () => {};
 
 /* THE REQUEST LOG: every function the page asked of /api/call, and every file it fetched, in order. */
@@ -121,6 +122,7 @@ const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: path.j
 
 async function open(label, viewport = { width: 390, height: 800 }, init = null) {
   const ctx = await browser.newContext({ viewport, acceptDownloads: true });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
