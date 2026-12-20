@@ -15752,7 +15752,11 @@ foreign key, the same shape as `call_users.staff_id` of `db/RUN-ME-2026-12-12-ca
 staff-id.sql`): a leader keeps signing in by code alone, exactly as before, with zero risk,
 unless they ALSO type their own staff ID -- at which point the link is made, ongoing (not a
 one-time override: a stored link goes on winning on every later sign-in even when nothing
-is typed again), and the NAME shown is read fresh from `staff_registry` from then on. Two
+is typed again), and the NAME shown is read fresh from `staff_registry` from then on.
+**[CORRECTED 20 Dec, Part 242: in the portal the name is only shown; on the PHONE this wrote
+HR's name over the name a leader is found by (the way across, the own Exp.Def list, the code's
+teams live, a lost phone's handsets), from 15 to 20 Dec. A leader's registration keeps the
+access code's name now, and `db/RUN-ME-119` puts back what took HR's spelling.]** Two
 places to type it, both optional and never blocking: (1) HOPE Calls' own leader sign-in
 (`register()`'s leader branch, `api/_lib/call-core.js`), reusing the 7th positional
 `staffId` argument the wire protocol already carried for officers -- a blank, unknown or
@@ -16374,3 +16378,224 @@ the GMO block carry real names and are not committed; a chat that needs the fill
 builds it from this description and proves it against the template as here. The spelling of the
 transferred GMO's name, the ninth name, and the leaver who is not in the registry wait on the
 owner.
+
+## Part 242 -- "GMOs say they cant see their own IDs at HR staff data yet they in their zones already" and "the right names are from hr staff data": a leader's phone registration keeps the access code's name (a fault of Part 238 put right), every GMO code is linked to its HR record by one block, and what took HR's spelling in the meantime is put back (20 Dec)
+
+The owner's words that govern this Part are already in CHAT.md section 2: 13 Dec, "look the
+least in access code (is the right one) and then find and update role in hr staff data, user
+in access code. But the right names are from hr staff data" (ledger A087); 12 Dec, "Use sql
+give me whatsapp list of GMO and managers IDs ... So that I always hand them their login ID
+and names they see are from HR registry" (A082); 15 Dec, "GMOs say they cant see their own IDs
+at HR staff data yet they in their zones already" (A106) and "GMOs already have zones from
+access codes, just ask them thir missing pieces" (A109). On 20 Dec the owner pasted, with no
+words, the answers of the three blocks of Part 241's addendum 2 and then of a fourth. **No
+name, staff ID or access code is written in this Part.**
+
+### 1. The owner's answers of 20 Dec (the second set)
+
+1. **Block A (the eight officers' form details, by staff ID): all eight UPDATED.** Four rows
+   also said that a relative was replaced and the old number cleared. That was a fault of the
+   block's ROWS, mine: for those four I had written the mother's name with the relation the
+   form gives after it, and the update template compares a relative's name as a whole string,
+   so the same person read as another person, the name was replaced and, because the row
+   carried no number for her, the number the registry held was cleared (the template's own
+   rule for a relative who is replaced). Nothing was lost: the template copies every row it
+   changes first (`staff_registry_update_before`).
+2. **Block D (the numbers put back; chat only, 3,866 characters, compared byte for byte with
+   the tested file).** For each of the eight and each of the two relatives: where the copy
+   holds a number, the registry holds none now, and the relative is the same person BY WORDS
+   (every word of the shorter name is in the longer), the number is put back; a number typed
+   since is left. The owner's answer: put back for three people; one has another number typed
+   since (left as it is, the old one stays in the copy table); the other four were never
+   touched. Closed.
+3. **Block B: the Lake Coast GMO's own HR record** now reads GMO in the zone of his code's
+   teams (it was a manager's record under the zone he left).
+4. **Block C (`db/RUN-ME-116`): eleven GMO codes have no HR record under exactly their name.**
+   Four of them already carry a staff ID (typed by the leaders themselves since Part 238).
+   Each of the other seven has exactly ONE Active GMO record in the zone of its code's teams
+   that carries every word of the code's name (for two of them one word is spelt one letter
+   apart). The five GMO codes that do have an exact-name record make sixteen.
+5. **The list the owner asked for on 12 Dec (the GMOs with their staff IDs, ready for the
+   WhatsApp group) was given in the chat on 20 Dec** from those two tables, with three things
+   to look at (two names one letter apart; one first name HR spells another way; a second GMO
+   record in one zone that may be a duplicate: flagged, never merged). The managers' half of
+   that list is not made yet.
+
+### 2. What was found on the way to the link block: HR's name had been written over the name a leader is found by
+
+Before a block that links twelve more codes went out, the consequences of ONE link were read
+through the real doors. Part 238 (#940, live since 15 Dec) made the phone's sign-in write
+HR's spelling of the name on a linked leader's registration (`register()`:
+`name = leaderStaffRow.name`). **That name is not a label on the phone: it is the key a leader
+is found by.** Read in the code, each of these compares the registration's name with the
+access code's name or with the name Teams & Staff carries (which follows the access codes,
+Part 121):
+
+| Where | What it finds by the name | What a linked leader got instead |
+|---|---|---|
+| `leaderTeamsLive_` | the ONE access code of that name: its teams, live | the copy of the teams made at sign-in |
+| `portalCode` | the code that opens the portal from HOPE Calls | `NO_CODE`: no way across |
+| `boot` (`expdfOwner`), `expdfMine` | the leader's own Exp.Def list (the name on the team's GMO, manager or bike cell) | the whole team scope, no own list |
+| `report()` | the teams the sheet names the leader on (Ripoti) | none found by name |
+| `callIsAdmin_`, `linkHandsetPicked_` | the code's tabs and its role NOW | the role stored at sign-in |
+| `lostHandsetsMove_` (`phoneLost`) | every handset signed in under the code's name | **not found: a press of "phone lost" on the code would have left the handset on its stored teams** |
+| `sync` | the name stamped on every call log (`officer: cu.name`) | call logs under a second name on the boards |
+
+A probe through the real call door, on the code as merged and on the fix (a made-up GMO whose
+code says two names and whose HR record says three): the name on the registration, HR's three
+names against the code's two; the way across, `NO_CODE` against the code; owns an Exp.Def
+list, false against true; teams after the code was given a second team, one against two.
+
+**Who was hit:** a leader whose access code carries a staff ID AND whose HR name is not the
+code's name, from the first HOPE Calls sign-in after the link (the stored link wins at every
+sign-in, and every handset signed in again on Friday 18 Dec, Part 211) until this fix is
+deployed and `db/RUN-ME-119` is run. At least the four GMOs of section 1 point 4. How many
+leaders of other roles linked is not known from here: the first count RUN-ME-119 prints says.
+**Had the link block gone out first, all sixteen GMOs would have joined them at their next
+sign-in.**
+
+### 3. The fix: a leader's registration keeps the access code's name
+
+One line of `register()`'s leader branch is gone (`api/_lib/call-core.js`); the registry is
+now asked for the ID and the status alone. The staff ID is what the sign-in proves and it is
+still written, on the code (`access_codes.staff_id`) and on the registration
+(`call_users.staff_id`). The NAME on the registration is the access code's, linked or not,
+as `namesOfRow` has always said ("a leader, whose name is the access code's"). HR's spelling
+is shown in the portal beside the sign-in (`api/me.js`: read and shown, never used to find
+anything: the page prints `me.name` in two places and compares it with nothing). **It reaches
+the phone only when the access code's own name is the HR one**: that is the other half of the
+owner's order of 13 Dec ("user in access code ... the right names are from hr staff data")
+and it is the next change, not this one (section 8).
+
+### 4. `db/RUN-ME-118`: every GMO code linked to the one HR record its rule proves
+
+The block reads the GMO access codes itself (a role that begins GMO), finds each by its row
+and never by its code, prints no access code, and answers one row for each code. For a code
+that carries no staff ID yet it looks for the Active HR records that FIT:
+
+- a record whose name is exactly the name on the code (capitals and blanks aside) fits when it
+  is a GMO record, or when it is in the zone of the code's teams;
+- a record whose name carries every word of the code's name (the same, or one letter apart
+  when both words have five letters or more) fits only when it is a GMO record AND in the zone
+  of the code's teams.
+
+"The zone of the code's teams" is the zone rule's own lines, copied from `db/RUN-ME-113`
+(a team's zone is its own, else its GMO's), and it exists only when every team on the code is
+on Teams & Staff with a zone and all carry the same one. **A code is linked only when exactly
+ONE record fits, no other GMO code carries the same name, no other GMO code leads to the same
+record, and no other sign-in already carries that staff ID.** Every other code is left and its
+row says why (`NOT LINKED: 3 records fit`, `... no Active GMO record of the zone fits`,
+`... two names lead to one record`, `... that staff ID is on another sign-in`).
+
+Then the record is brought into line with the code, for a code linked now or before, only
+where the two already agree on one of the two things: **a GMO record takes the zone of the
+code's teams; a record of that zone takes the role on the code.** A record that agrees on
+neither is left and the row says `LOOK`. A name in the registry is never written. A linked
+record that shares no word with the code's name, an Inactive one, and one that another sign-in
+also leads to are left, each with its `LOOK`. Every write is kept in `public.gmo_link_log`
+(private: row security on), the three undo lines are at the foot, and a second run changes
+nothing. **This is the answer to "GMOs cant see their own IDs": the HR staff screen lists a
+record when its zone is one of the viewer's zones, so a GMO whose own record sat under
+another zone, or under a manager's role, could not find himself.**
+
+What it is expected to print on the owner's book, from the two tables of section 1: four
+codes `ALREADY LINKED`, twelve `LINKED NOW` (five by the exact name, seven as the only GMO
+record of the zone with that name), and `ZONE NOW` on the records filed under another zone
+than their code's teams, where those teams give one zone. An expectation, not a result: the
+block's own answer is the result.
+
+### 5. `db/RUN-ME-119`: the registrations and call logs that took HR's spelling
+
+One statement, four counts, no name printed. A leader's registration that carries a staff ID
+gets back the name of the ONE named access code that carries the same staff ID, where the
+phone's own test (capitals, blanks at the ends) calls the two different. A staff ID on two
+codes, on none, on a lost phone's code alone or on a code with no name: left, and counted.
+An officer's registration and a lost phone's are never touched.
+
+It also puts that name on the call logs those phones synced under HR's spelling. **A call log
+is changed only when it belongs to such a registration, is dated 15 Dec 2026 or later, and
+carries EXACTLY the registry's name of that registration's staff ID** (the fault's own
+fingerprint, as a witness): an officer's logs carry the registry's name by design (Part 214)
+and are never touched, nor is a log under any other name. The update goes through the
+`(user_id, call_date)` index and writes one column.
+
+Run AFTER the deploy (before it, the next sign-in of a linked leader writes HR's name again).
+
+### 6. Cost (CLAUDE.md section 1)
+
+`/api/upload`: nothing. `/api/call`: no read added anywhere; the leader's sign-in asks the
+registry for two columns where it asked for three; a list, a sync, the boot and the bell are
+untouched. No page changed: `BUILD`, `CALL_BUILD` and the app version stay, nothing reloads.
+In the database: RUN-ME-118 reads the GMO codes (sixteen), the teams and the registry once
+and writes a few rows; RUN-ME-119 reads the leaders' registrations and writes their call logs
+of five days by index, once, by hand. **A linked leader's phone shows the access code's name
+again, not HR's**, until the next change (section 8); the helper's kept conversation on such
+a phone is forgotten once more (it is marked by the name).
+
+### 7. Checked
+
+- `test/call.test.mjs`: the five tests of the leader's sign-in brought up to the fact (the
+  registration's name is the code's; the staff ID is on the code and on the registration; a
+  blank, unknown or Inactive ID writes nothing; a different typed ID links again; a book
+  without RUN-ME-114 still signs in) and a new one that asks what the NEXT requests of that
+  leader get: the way across, the own Exp.Def list, the code's teams live (through a second
+  database client, because the codes are remembered a minute by the real clock) while the
+  stored copy still says one team. **On the code as merged five of those tests fail.** Five
+  deliberate breaks of the sign-in on a copy, each caught.
+- `tools/db-checks/gmo-link.mjs`, on a PostgreSQL made from the whole of `db/schema.sql`: 38
+  made-up cases, each printed row and each cell left compared with what was worked out by
+  hand; no access code printed; teams, names and statuses unchanged; the log one row for each
+  code written for; a second run; the three undo lines; **29 deliberate breaks of the file,
+  all caught**.
+- `tools/db-checks/leader-reg-names.mjs`: 14 made-up registrations, 10 codes, 16 call logs;
+  the four counts; every registration's name and every call log's officer name afterwards;
+  nothing but a name moved; a second run; a leader whose name is already back still has the
+  logs between put right; **16 deliberate breaks, all caught**, judged by a dump that carries
+  nothing the database stamps by itself.
+- Both blocks: the shape rule (`tools/paste-checks/lint.mjs`) and the real editor
+  (`typed-paste.mjs`: the same in all four ways of arriving, as chat text and as a file).
+- `test/gmo-link.test.mjs` (6 pins): the shape, the END lines, no code column, the three
+  writes of RUN-ME-118 and the two of RUN-ME-119 listed exactly, the zone lines equal to
+  RUN-ME-113's, every break anchor of both checks still in the files, the lost-phone word, the
+  sign-in's line, the call log's own writer.
+- The whole suite: 3,645 tests, all pass.
+
+### 8. Mistakes of mine
+
+1. **The fault itself (Part 238).** I wrote a name that is SHOWN over a name things are FOUND
+   by. Its tests asserted that the registration carried HR's name and none asked what the
+   phone does next with that name. It was live from 15 to 20 Dec.
+2. The relatives of Block A (section 1): a relation word added to a name in a fill-in row.
+3. In the link block: a linked code that another GMO code also fits was passed over and
+   nothing said why (found by reading; the row says `LOOK` now; a case and two breaks). One
+   of my hand expectations in its check was wrong (the file was right).
+4. In RUN-ME-119: a code with an EMPTY name could have lent it (excluded now); my first hand
+   counts were wrong; its first header lost its apostrophes ungrammatically.
+5. **The extended check of RUN-ME-119 judged its breaks by a dump that held `synced_at`**, so
+   every break read as caught whatever it did (the mistake of Part 144, again). Found because
+   one "caught" break could not have changed anything. The judge's dump is its own query now,
+   two builds of the scratch database are compared with each other before any break is tried,
+   and a pin holds both.
+6. A pin of mine ran across two steps of one statement (no semicolon between them) and failed
+   on a correct file; it lists the file's writes exactly now.
+7. The first start of the whole suite was cut off by my own wrapper (a subshell ended with an
+   ampersand inside a background command: the trap of 2 Dec).
+
+### 9. Not done, said plainly
+
+- **Nothing was run on the live book from here.** RUN-ME-118's table and RUN-ME-119's four
+  counts are the owner's to paste back.
+- **The name on an access code is not changed.** Bringing each linked code's own name into
+  line with HR (so that the phone, Teams & Staff and the boards all show HR's name) is a
+  rename, and a rename has to reach the leader's registration, Teams & Staff and the holder
+  history in the same step (the owner's rule of 13 Dec): the next change of this matter, with
+  a list for the owner's yes first.
+- **Managers are not linked** (the block reads GMO codes alone) and their staff ID list is
+  not made.
+- The comments a linked leader wrote from the phone between 15 and 20 Dec carry HR's name as
+  their author. That is a true name of the person and nothing finds anything by it: left.
+- The Dashboard card "Staff ID yangu / My Staff ID" still links any code to any Active staff
+  ID its holder types (Part 238): it does not check that the record fits the code.
+- Item (h) of the 19 Dec list (ledger A118: saving a GMO on an access code writes the zone to
+  the linked record by itself) is not built: RUN-ME-118 does it once, by hand.
+- Not read by a second reader.

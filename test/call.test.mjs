@@ -499,19 +499,26 @@ test('leader registration pulls name and scope from the access code', async () =
    own next-in-order report, 15 Dec 2026, read against the 13 Dec standing order (ledger A087).
    The SAME self-asserted act register()'s officer branch above already trusts for a field
    officer: HOPE Calls' own leader sign-in, extended, not a second, fuzzy, guessed match of the
-   whole registry. Optional and never blocking: left blank, or wrong, or Inactive, the code's own
-   access_codes.name keeps showing exactly as before -- the existing test above is the proof that
-   nothing here changed the plain case. */
-test('leader registration: a staff ID typed fresh is verified, overrides the name, and links the code', async () => {
+   whole registry. Optional and never blocking: left blank, or wrong, or Inactive, the sign-in is
+   exactly what it was.
+
+   THE NAME ON THE REGISTRATION IS THE ACCESS CODE'S, LINKED OR NOT (handbook Part 242, 20 Dec 2026).
+   From 15 to 20 Dec these tests held the opposite (the registration took HR's spelling), and that
+   name is the key the phone finds a leader by: the code that gives the handset its teams, the way
+   across to the portal, the leader's own Exp.Def list. The staff ID is what the sign-in proves,
+   and it is what is written, on the code and on the registration. */
+test('leader registration: a staff ID typed fresh is verified and links the code; the name the phone is found by stays the access code\'s', async () => {
   const db = fakeDb(makeTables());
   db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', phone: '0788111222', status: 'Active', role: 'GMO' });
   const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', ' gmo/022/2026 '], NOW);
   assert.equal(r.ok, true);
-  assert.equal(r.name, 'ASHA JUMA KIBO', 'HR\'s spelling, not the access code\'s own');
-  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/022/2026');
+  assert.equal(r.name, 'ASHA JUMA', 'the access code\'s own name: the one every screen of the phone finds this leader by');
+  const row = db._dump('call_users').find(u => u.user_id === r.userId);
+  assert.equal(row.name, 'ASHA JUMA');
+  assert.equal(row.staff_id, 'GMO/022/2026', 'what the sign-in proved is on the registration');
   assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, 'GMO/022/2026', 'the code is linked for the portal\'s own sign-in too');
   const b = await callApi(db, 'api_callBoot', ['dL'], NOW);
-  assert.equal(b.name, 'ASHA JUMA KIBO');
+  assert.equal(b.name, 'ASHA JUMA');
 });
 
 test('leader registration: a prior link keeps winning when nothing fresh is typed -- an ongoing state, not a one-time override', async () => {
@@ -520,7 +527,8 @@ test('leader registration: a prior link keeps winning when nothing fresh is type
   db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id = 'GMO/022/2026';   // linked by an earlier sign-in
   const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222'], NOW);   // nothing typed this time
   assert.equal(r.ok, true);
-  assert.equal(r.name, 'ASHA JUMA KIBO');
+  assert.equal(r.name, 'ASHA JUMA');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/022/2026', 'the stored link still writes the staff ID onto the registration');
 });
 
 test('leader registration: blank, unknown or Inactive staff ID never blocks the sign-in, and writes nothing', async () => {
@@ -529,7 +537,8 @@ test('leader registration: blank, unknown or Inactive staff ID never blocks the 
   for (const bad of ['', 'NOPE/999/2026', 'OLD/900/2026']) {
     const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', bad], NOW);
     assert.equal(r.ok, true, 'never thrown');
-    assert.equal(r.name, 'ASHA JUMA', 'the code\'s own name stands -- nothing resolved');
+    assert.equal(r.name, 'ASHA JUMA', 'the code\'s own name stands');
+    assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, null, 'and no staff ID is written on the registration');
   }
   assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, undefined, 'none of the three wrote a link');
 });
@@ -540,8 +549,9 @@ test('leader registration: typing a DIFFERENT staff ID than the one already link
   db._dump('staff_registry').push({ id: 'GMO/033/2026', name: 'ASHA NEW LINK', status: 'Active' });
   db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id = 'GMO/022/2026';
   const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/033/2026'], NOW);
-  assert.equal(r.name, 'ASHA NEW LINK');
+  assert.equal(r.name, 'ASHA JUMA');
   assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, 'GMO/033/2026');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/033/2026');
 });
 
 test('leader registration: a database that has not run db/RUN-ME-114 still signs the leader in, with no link written', async () => {
@@ -550,7 +560,35 @@ test('leader registration: a database that has not run db/RUN-ME-114 still signs
   const db = fakeDb(t, { missingColumns: { access_codes: ['staff_id'] } });
   const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
   assert.equal(r.ok, true);
-  assert.equal(r.name, 'ASHA JUMA KIBO', 'this sign-in still resolves the name -- it is only the WRITE of the link that the missing column refuses');
+  assert.equal(r.name, 'ASHA JUMA');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/022/2026', 'the registration still carries the staff ID: it is only the WRITE of the link on the code that the missing column refuses');
+});
+
+/* WHY THE NAME STAYS THE CODE'S (handbook Part 242): a leader whose HR record spells the name in full is still that leader on his own phone.
+   Each of the four things below is found by the name on the registration, and each was lost from the leader's next sign-in after a link while
+   the registration took HR's spelling (15 to 20 Dec 2026): reproduced on the code as merged, where this test fails on its first assertion. */
+test('a linked leader is still found on the phone by the access code\'s name: the way across, the code\'s teams live, the rotation and Ripoti', async () => {
+  const t = makeTables();
+  t.teams[0].gmo = 'ASHA JUMA';                                  // Teams & Staff follows the access codes (Part 121): the sheet names her as the code does
+  t.staff_registry.push({ id: 'GMO/022/2026', name: 'ASHA JUMA KIBO', status: 'Active', role: 'GMO' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
+  assert.equal(r.ok, true);
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).name, 'ASHA JUMA');
+  // 1. the way across to the portal hands over the code that carries the name on the registration
+  assert.deepEqual(await callApi(db, 'api_portalCode', ['dL'], NOW), { ok: true, code: 'LEAD1', kind: 'access' });
+  // 2. the rotation knows her: the boot says she owns an Exp.Def list (the sheet's GMO column carries the code's name)
+  assert.equal((await callApi(db, 'api_callBoot', ['dL'], NOW)).expdfOwner, true);
+  // 3. the code's teams, LIVE: a team added to the code in the portal reaches the phone with no new sign-in. A fresh database client over
+  //    the same book stands in for the memo's minute (the codes are remembered a minute for each client).
+  const t2 = {};
+  for (const name of [...new Set([...Object.keys(t), 'call_users'])]) t2[name] = db._dump(name);
+  const db2 = fakeDb(t2);
+  db2._dump('access_codes').find(c => c.code === 'LEAD1').teams = ['KONGOWE', 'MBAGALA'];
+  assert.deepEqual(db2._dump('call_users').find(u => u.user_id === r.userId).leader_teams, ['KONGOWE'], 'the copy made at sign-in still says one team');
+  const rep = await callApi(db2, 'api_callReport', ['dL', '2026-07-24', '2026-07-24'], NOW);
+  assert.equal(rep.ok, true);
+  assert.deepEqual([...rep.debugScope].sort(), ['KONGOWE', 'MBAGALA'], 'the teams the code holds NOW, not the copy made at sign-in');
 });
 
 test('ALL-teams admin registers: home team is NULL, not the literal "ALL"', async () => {

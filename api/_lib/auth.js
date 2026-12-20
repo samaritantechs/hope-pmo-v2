@@ -57,9 +57,16 @@ async function caseInsensitiveCode(code, db) {
 /** "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" -- the
     owner's own next-in-order report, 15 Dec 2026 (ledger A087, 13 Dec 2026: "the right names
     are from hr staff data"). The HR name linked to this access code (db/RUN-ME-114's
-    access_codes.staff_id, set only by a signed-in leader typing their OWN staff id --
-    leaderStaffIdSet in portal-core.js, or HOPE Calls' own register() -- never a bulk, guessed
+    access_codes.staff_id, set by a signed-in leader typing their OWN staff id --
+    leaderStaffIdSet in portal-core.js, or HOPE Calls' own register() -- or, for a GMO's code,
+    by the owner's own block db/RUN-ME-118 (handbook Part 242), which links a code only to the
+    ONE live HR record its rule proves and says every other code and why; never a guessed
     match of a code's name against the whole registry).
+
+    THE NAME THIS RETURNS IS FOR SHOWING, NEVER FOR FINDING (Part 242). The access code's own
+    name stays the key everything joins by -- Teams & Staff's leader cells, the rotation, the
+    call boards, a leader's HOPE Calls registration -- so nothing may write this name where a
+    screen or the phone looks a leader up by the code's name.
 
     Deliberately TOTALLY ISOLATED from authCode()'s own identity select, which asks for none of
     this: a database that has not run RUN-ME-114 signs every code in exactly as before, and
