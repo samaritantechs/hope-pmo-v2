@@ -16285,3 +16285,92 @@ as a GMO: switching a staff record off does not touch an access code or Teams & 
 the owner). RUN-ME-016 and RUN-ME-053 still select the code. The two IDs with the cut number are
 left as they are unless the owner says otherwise. Ledger A109 (the registry taking a GMO's zone
 from the access code's teams, and leaders asked for their missing pieces) is not built yet.
+
+### Part 241, addendum 2 -- the owner's three answer tables of 20 Dec: the eight officers were already in the registry; a fill-in block by staff ID; the Lake Coast GMO's own record; and why eleven GMOs cannot find their own ID (20 Dec)
+
+The owner ran the two staff blocks and the corrected `db/RUN-ME-115` and pasted the three
+tables with no words (20 Dec, about 06:00 East Africa time). **A note on dates:** the urgent
+message recorded in this Part as "19 Dec" arrived at 01:02 East Africa time on 20 Dec; 19 Dec is
+the UTC date (the build is `2026-12-19-a`). Nothing else changes by it.
+
+**What the tables say.** (No name or staff ID is written here.)
+
+1. **Block 1 (add the eight): all eight answered ALREADY IN THE REGISTRY.** Their staff IDs carry
+   numbers in the five hundreds, which is the portal's own numbering (`advNextId_`: the count of
+   the registry plus one), not a script's: between 15 and 19 Dec somebody added them on the HR
+   staff screen. The block found each by name, account or NIDA and added nobody. So the staff
+   "not added yet" were in fact in, and what remained was their form details.
+2. **Block 2 (the seven names):** three of the four leavers were already Inactive; the fourth is in
+   the registry under no name that shares two words with the name sent, so there is nothing to
+   switch off; the officer shown as bike recovery now reads Field Officer of his team; **the
+   transfer was not found under the name sent, and the one close record is the same man spelt one
+   letter apart, filed as a Manager under the zone he left**; the ninth name has one close record,
+   a head-office PMO whose middle name is an initial that fits (the same man, or a new officer of
+   the same first and last name: the owner's to say).
+3. **`db/RUN-ME-115` (corrected): 16 GMO access codes; every GMO role holds the HR staff tab; 5
+   have an HR record under exactly the code's name, with a zone; 11 have none under that name.**
+   The codes carry short names (a first name alone, or two names of three). **That, not zones,
+   is why a GMO cannot find his own ID:** the HR staff screen shows a GMO the staff of his
+   zones, and his own record is under another zone (the transferred GMO: the zone he left) or
+   under a fuller name the code does not carry.
+
+**What was handed over, in the chat, each proved first** (run on a scratch PostgreSQL made from
+`db/schema.sql`, the shape checker's command line, the real-editor proof in all four ways, and
+the pasted copy compared byte for byte with the tested file through the session's record):
+
+- **Block A, the fill-in by staff ID (9,844 characters, one statement after the copy table's own
+  create line).** For each of the eight: found by the staff ID the first block printed AND by a
+  witness (the name in either spelling the forms use, the account, or the NIDA); an empty box is
+  filled and a box that holds something else is replaced (the owner's order of 17 Nov: the
+  details brought are the latest); never the role, zone, status or name; no box emptied; no
+  value printed; every row changed is copied first to `staff_registry_update_before` under its
+  own label; a second run changes nothing; the answer also shows how each person is filed
+  (role / zone / status). **It is `db/TEMPLATE-staff-update-by-id.sql` written small enough to
+  paste** (the template is about 13,000 characters with its comments out): every text is made
+  comparable once, in arrays, and the boxes are compared through one `unnest`. **The proof that
+  it is the same rule: on a made-up registry in every state a box can be in, the registry after
+  the template and after the small block are equal row for row, and so is the copy table.**
+  Also tried: an ID not in the registry, an ID that is another person, a record found by the
+  NIDA alone under another name, a short account that must not count as a witness, a relative
+  replaced with no number (the old number is cleared and said), a form whose birth date is not
+  its NIDA's (the NIDA's is written and said), the undo (the registry byte for byte as it
+  began), bystanders untouched.
+- **Block B, the transferred GMO's own HR record (4,218 characters).** Found by staff ID and the
+  name the registry carries; the role becomes the role of his access code (the owner, 15 Dec: an
+  officer put on an access code as a manager or whatever role "thats auto promotion") and the
+  zone the ONE zone of the teams that code holds on Teams & Staff, by the zone rule's own lines
+  (copied from `db/RUN-ME-113`); it changes nothing when no code or two codes carry the name,
+  and leaves the zone when the code's teams do not give one zone; it prints no access code; its
+  `role_before` and `zone_before` are the undo. Nothing is re-spelt: the registry and the access
+  code spell one of his names one letter apart, and which is right is the owner's.
+- **Block C, read-only: `db/RUN-ME-116-gmo-codes-beside-hr-records-read-only.sql` (4,187
+  characters).** Every GMO access code that has no HR record under its exact name, beside up to
+  six HR records that share a word of four letters or more with the code's name (or the first
+  five letters of a word: a spelling one step apart), the best fit first, with role, zone and
+  status, the zone of the code's own teams, and the staff ID already linked on the code where
+  one is. It names no person in its text (it reads the codes itself), so it is kept in `db/`;
+  `test/gmo-codes-beside-hr.test.mjs` pins it (one read-only statement, the paste shape, no code
+  column, the zone lines byte for byte RUN-ME-113's, only the codes with no exact-name record,
+  six fits at most in their order). **11 of 12 deliberate breaks of the file were caught at the
+  first run; the miss was a pin of mine that a longer number satisfied (`<= 6` also matches
+  `<= 60`): the pin now reads to the end of the clause and catches it, and a thirteenth break
+  (the fits in another order) with it.**
+
+**What comes of Block C.** The owner says which record is whose; one small block then writes
+each GMO's staff ID onto their access code (`access_codes.staff_id`, Part 238), and the role
+and zone of the HR record from the code. That is the owner's order of 13 Dec for the leaders
+(ledger A087) and of 15 Dec (A109), and item (h) of the 19 Dec list (A118) makes it automatic
+from then on: saving a GMO on an access code writes the zone to the linked HR record.
+
+**Cost (CLAUDE.md section 1).** None to the system: one read-only file, one test, notes. Nothing
+on `/api/upload` or `/api/call`.
+
+**Not done, said plainly.** Nothing run on the live book from here: the answers of Blocks A, B
+and C are the owner's to paste back. A kept database check (`tools/db-checks/`) for RUN-ME-116
+was not built: its answers were checked by hand on a made-up book (exact-name codes left out;
+a non-GMO code left out; the fits in their order; a near fit by spelling; a code with no team;
+no code printed; a book with no `staff_id` column on the codes). The small fill-in block and
+the GMO block carry real names and are not committed; a chat that needs the fill-in again
+builds it from this description and proves it against the template as here. The spelling of the
+transferred GMO's name, the ninth name, and the leaver who is not in the registry wait on the
+owner.
