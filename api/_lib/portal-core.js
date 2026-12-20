@@ -2589,8 +2589,57 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
     active: (rows0 || []).filter(r => K(r.status) !== 'INACTIVE').length, total: (rows0 || []).length,
     nextSerial: (rows0 || []).length + 1, year: todayKey(nowMs).slice(0, 4) };
 }
+/* A NIDA NUMBER IS ONE STAFF'S, AND A SECOND KEY WHEN ADDING (handbook Part 252). "Nida no may act alternative primary key when adding staff it happens am adding the same
+   nida then prompt to merge staff details into existing staff card - NIDA no cant be on more than one user - but not compulsory field to fill as it is" (the owner,
+   19 Dec, ledger A119). A NIDA is compared by its digits, the way it is stored (digitsCell); a number with no digit but zeros is no number (a "nil" typed into the box)
+   and never collides. ADDING a staff whose NIDA another card holds adds nobody: the answer carries that card and each box beside what was typed, the person ticks the
+   boxes to take, and the save is sent again with `mergeInto` and `take`. EDITING a card to a NIDA another card holds is refused. A card that already shares a NIDA with
+   another is still editable while its NIDA is left alone: the rule is not turned on what the book already holds (db/RUN-ME-122 lists those, and prints no whole number). */
+const NIDA_MERGE_BOXES = ['name', 'phone', 'phone2', 'role', 'zone', 'residence', 'bank', 'account', 'birth_date', 'guarantor1', 'guarantor1_phone', 'guarantor2', 'guarantor2_phone', 'tin', 'nssf', 'reg_date', 'status'];
+const nidaKey_ = v => { const d = digitsCell(v); return d && /[1-9]/.test(d) ? d : null; };
+const NIDA_OTHER_ZONE = 'NIDA-No hii tayari iko kwenye kadi ya staff wa zone nyingine; muulize admin. / This NIDA number is already on a staff card in another zone: ask the admin.';
+const NIDA_CHANGED = 'Kadi hiyo imebadilika wakati ukiandika: hifadhi tena. / That card changed while you were typing: save again.';
+const NIDA_NOTHING_TICKED = 'Chagua angalau kisanduku kimoja cha kuchukua. / Tick at least one box to take.';
+const advNidaTaken_ = (zones, holder) => (advZoneOk_(zones, holder.zone)
+  ? badRequest(`NIDA-No hii tayari iko kwa ${holder.name} (${holder.id}); namba moja ya NIDA ni ya staff mmoja tu. / This NIDA number is already on ${holder.name} (${holder.id}): one NIDA number belongs to one staff only.`)
+  : forbidden(NIDA_OTHER_ZONE));
+/** Each box of the card beside what was typed, for the merge prompt. The one definition of what a box is, whether it is the same or empty, and what is ticked to begin with
+    (the page works nothing out): a box that holds nothing is filled; one that holds something else is replaced (what the owner brings is the latest, 17 Nov); the START DATE
+    the form always carries (today) is not a typed fact, so it fills an empty one and never replaces a start date already on the card. */
+function advMergeBoxes_(row, fields) {
+  const norm = v => (v == null ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? String(v).slice(0, 10) : String(v).replace(/\s+/g, ' ').trim());
+  return NIDA_MERGE_BOXES.map(key => {
+    const was = norm(row[key]), typed = norm(fields[key]);
+    const state = !typed ? 'none' : K(was) === K(typed) ? 'same' : !was ? 'fill' : 'differs';
+    return { key, was, typed, state, take: state === 'fill' || (state === 'differs' && key !== 'reg_date') };
+  });
+}
+/** The boxes ticked, taken from what was typed. A box that was typed empty is never taken: a merge fills and replaces, it never erases what the card holds. */
+function advMergePatch_(fields, take) {
+  const want = new Set((Array.isArray(take) ? take : []).map(String));
+  const patch = {};
+  for (const key of NIDA_MERGE_BOXES) if (want.has(key) && fields[key] != null && fields[key] !== '') patch[key] = fields[key];
+  return patch;
+}
+/** Adding a staff whose NIDA is on `holder`'s card: the prompt (no `mergeInto`), or the merge itself (`mergeInto` is that card's ID). */
+async function advStaffMerge_(db, user, p, { zones, holder, key, fields, team, at }) {
+  if (!advZoneOk_(zones, holder.zone)) throw forbidden(NIDA_OTHER_ZONE);
+  const { data: row, error } = await db.from('staff_registry').select('*').eq('id', holder.id).maybeSingle();
+  if (error) { if (advMissing_(error)) throw badRequest(ADV_NOTE); throw new Error(error.message); }
+  if (!row || nidaKey_(row.nida) !== key) throw badRequest(NIDA_CHANGED);
+  const into = String(p.mergeInto || '').trim().toUpperCase().replace(/\s+/g, '');
+  if (!into) return { needsMerge: true, created: false, merged: false, existing: { id: row.id, name: row.name, role: row.role, zone: row.zone, status: row.status }, boxes: advMergeBoxes_(row, fields) };
+  if (into !== K(row.id).replace(/\s+/g, '')) throw badRequest(NIDA_CHANGED);
+  const patch = advMergePatch_(fields, p.take);
+  if (!Object.keys(patch).length) throw badRequest(NIDA_NOTHING_TICKED);
+  const upd = await db.from('staff_registry').update({ ...patch, updated_by: user.name, updated_at: at }).eq('id', row.id);
+  if (upd.error) throw new Error(upd.error.message);
+  return { id: row.id, name: patch.name || row.name, zone: patch.zone || row.zone, role: patch.role || row.role, team: team ? team.team : null,
+    birth_date: patch.birth_date || row.birth_date, created: false, merged: true, took: Object.keys(patch) };
+}
 /** Add or edit one staff. The ID is generated when blank (advNextId_); an edit keeps it. The
-    birth date is read off the NIDA number, as asked, else taken as typed. */
+    birth date is read off the NIDA number, as asked, else taken as typed. A NIDA number that is
+    already on another card is a merge when adding and a refusal when editing (advStaffMerge_). */
 async function advStaffSave(db, user, p, nowMs = Date.now()) {
   if (!p) throw badRequest('Nothing to save.');
   if (!advStaffCanEdit_(user, await settingsMany(db, [ADV_STAFF_EDIT_KEY]))) throw forbidden(ADV_STAFF_READONLY);
@@ -2620,15 +2669,20 @@ async function advStaffSave(db, user, p, nowMs = Date.now()) {
     updated_by: user.name, updated_at: at,
   };
   let id = String(p.id || '').trim().toUpperCase().replace(/\s+/g, '');
-  const all = await advRead_(() => db.from('staff_registry').select('id, zone'));
+  const all = await advRead_(() => db.from('staff_registry').select('id, name, zone, nida'));
   if (all === null) throw badRequest(ADV_NOTE);
   const existing = id ? all.find(r => K(r.id) === id) : null;
+  const nidaK = nidaKey_(nida);
+  const holder = nidaK ? all.find(r => (!existing || K(r.id) !== K(existing.id)) && nidaKey_(r.nida) === nidaK) : null;
   if (existing) {
     if (!advZoneOk_(zones, existing.zone)) throw forbidden(`You do not have access to zone ${existing.zone}.`);
+    if (holder && nidaKey_(existing.nida) !== nidaK) throw advNidaTaken_(zones, holder);
     const { error } = await db.from('staff_registry').update(fields).eq('id', existing.id);
     if (error) throw new Error(error.message);
     return { id: existing.id, name, zone, role, team: team ? team.team : null, birth_date: birth, created: false };
   }
+  if (holder) return advStaffMerge_(db, user, p, { zones, holder, key: nidaK, fields, team, at });
+  if (String(p.mergeInto || '').trim()) throw badRequest(NIDA_CHANGED);   // asked to merge, and no card holds that NIDA now: never turned into an add
   if (!id) id = advNextId_(all, name, nowMs);
   const { error } = await db.from('staff_registry').insert({ id, ...fields, created_by: user.name, created_at: at });
   if (error) { if (advMissing_(error)) throw badRequest(ADV_NOTE); throw new Error(error.message); }
