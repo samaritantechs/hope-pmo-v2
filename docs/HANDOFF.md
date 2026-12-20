@@ -16599,3 +16599,164 @@ a phone is forgotten once more (it is marked by the name).
 - Item (h) of the 19 Dec list (ledger A118: saving a GMO on an access code writes the zone to
   the linked record by itself) is not built: RUN-ME-118 does it once, by hand.
 - Not read by a second reader.
+
+### Part 242, addendum 1 -- the owner's answers of RUN-ME-118 and RUN-ME-119: fourteen of sixteen GMO codes linked, twenty leaders' phones put right, a block for the two GMOs that were left and a read-only look at the four registrations left (20 Dec)
+
+No new order. On 20 Dec, at about 16:00 East Africa time, the owner pasted the answer tables of
+`db/RUN-ME-118` and `db/RUN-ME-119` with two words: "Continue bro". No name of those tables is
+written here.
+
+**1. RUN-ME-118's table.** Sixteen GMO codes, one row each:
+
+| What the row says | Codes |
+|---|---|
+| `ALREADY LINKED` | 5 |
+| `LINKED NOW: exact name` | 2 |
+| `LINKED NOW: the only GMO record of the zone with this name` | 7 |
+| `NOT LINKED: 1 of exactly this name, none a GMO record or in the zone` | 2 |
+
+Every linked row reads "role and zone as on the sign-in" and no row carries a note. So the block
+wrote nine links (the staff ID on the access code) and changed no HR record at all: the fourteen
+records were already GMO records in the zones of their codes' teams.
+
+**2. What that says about "GMOs cant see their own IDs".** The HR staff screen lists a record
+when its zone is one of the viewer's zones (`advStaff`, `advZoneOk_`), and the advance and leave
+request lists add the role test (`advRoleSame_`). Fourteen GMOs could therefore find their own
+row all along, under HR's spelling of the name (eleven of the codes carry a first name, or two
+names of three, where HR holds three). The two the block left are the two who cannot: HR holds
+exactly one Active record with each man's three names, and that record is filed under another
+zone than his code's teams and under a role that is not a GMO's. The owner's own RUN-ME-115
+table of the same morning shows both: the sign-ins' teams are in NORTH COAST and in NORTH WEST,
+and the two records are filed in NORTH and in MWANZA.
+
+Part 242 (section 4) and #949's notes called RUN-ME-118 "the cure" for the complaint. For the
+fourteen it had nothing to cure, and for the two it could not act: by its own rule an exact-name
+record links only when it is a GMO record or in the zone of the code's teams, because a record
+of another role in another zone may be a namesake (the check's case JASIRI). It printed the
+reason and changed nothing, which is what it is built to do. Saying that such a record IS the
+same man is the owner's (section 2, 13 Dec: "one candidate is proposed for the owner's yes").
+
+**3. Block E: the two GMOs, on the owner's yes (chat only; it names both men).** A small block,
+8,123 characters, pasted in the chat on 20 Dec and compared byte for byte with the tested file.
+A later chat that needs one rebuilds it from this description:
+
+- one line, `yes(code_name, sid)`, lists each sign-in by the name on it and the staff ID of the
+  HR record (read off the owner's own RUN-ME-115 table, never guessed);
+- the seven steps `sp, tm, gz, tz, ac, az, reg` are COPIED by a script from lines 11 to 17 of
+  `db/RUN-ME-118`, so the zone of a code's teams, the GMO codes and the registry are read exactly
+  as that file reads them;
+- a row is done only when ONE GMO sign-in carries the name, the record of that staff ID exists,
+  is Active and carries exactly that name (blanks run together, any case), no other Active
+  record carries it, the sign-in carries no other staff ID, no other sign-in carries this one,
+  the teams of the sign-in are in one zone, and the name is on the yes line once; anything else
+  prints `NOT DONE:` with the reason and changes nothing for that row;
+- it writes the staff ID on the sign-in (by the row's place, never by reading the code), and on
+  the record the role of the sign-in when the record is not a GMO's and the zone of the teams
+  when it differs; never a name, a status or anything else;
+- every change is a row of `public.gmo_link_log` marked `by_hand` (a boolean column the block
+  adds; RUN-ME-118's own rows stay unmarked), the three undo lines at its foot undo only the
+  by-hand rows, and a second run prints `ALREADY LINKED` and changes nothing;
+- it prints, for each name: the zone of the sign-in's teams, the staff ID, the name in the
+  registry, `LINKED NOW` or `ALREADY LINKED`, `ROLE NOW ..., it was ...` and `ZONE NOW ..., it
+  was ...`. No access code.
+
+Tested on a PostgreSQL made from the whole of `db/schema.sql` and the real zone migration, with
+made-up people: nineteen cases, one for each state a sign-in and a record can be in (a manager
+of another zone; a GMO record of another zone; a field officer of the zone; the name and the ID
+typed with other blanks and small letters, a record with no role and no zone; two GMO sign-ins
+of one name; the name on a manager's sign-in only; a staff ID in no record; an Inactive record;
+a record of another name; two Active records of exactly the name; an Inactive namesake, which
+does not count; a sign-in that carries another staff ID; a staff ID another sign-in carries;
+teams in two zones; a name listed twice; linked already and right; linked already with the
+record still wrong; a team whose empty ZONE cell takes its GMO's zone; a name on no sign-in).
+Every printed row and every cell left equals the one worked out by hand; no marker code is
+printed; the teams table and every bystander are untouched; a second run changes nothing; the
+undo puts every sign-in and every record back; it runs on a book where RUN-ME-118 already made
+the log table. Eighteen deliberate breaks of the text: seventeen caught at the first run, and
+the eighteenth (the log rows not marked by hand) after the judge was made to look at the mark.
+The shape rule (`tools/paste-checks/lint.mjs`), the real editor in all four ways
+(`typed-paste.mjs`), and the exact text handed over, run on a look-alike scratch book: two rows,
+`LINKED NOW`, `ROLE NOW GMO`, `ZONE NOW` the zone of the teams, and `ALREADY LINKED` on the
+second run.
+
+**4. RUN-ME-119's four counts: `36 | 20 | 4 | 8062`.**
+
+- **36** leader registrations of HOPE Calls carry a staff ID: GMOs, and managers and other
+  leaders who typed theirs at the phone's sign-in since 15 Dec (Part 238).
+- **20** of them carried HR's spelling of the name and have the access code's name back. So the
+  fault of #940 (Part 242, section 2) hit twenty leaders; "at least four GMOs" was what one
+  table showed that morning, not the size of it.
+- **8,062** call logs those phones synced under HR's spelling since 15 Dec are back under the
+  access code's name: the call boards add each of those leaders up under one name again.
+- **4** were left: their staff ID is on no named sign-in, or on more than one. The other twelve
+  already carried the code's name.
+
+**5. `db/RUN-ME-120`: a read-only look at the four.** One statement, 2,987 characters, pasted in
+the chat and compared byte for byte. One row for each leader registration that RUN-ME-119 counts
+as left (the definition is RUN-ME-119's, word for word: a named sign-in that is not a lost
+phone's; a staff ID on exactly one of them is settled; a leader's registration that carries a
+staff ID and is not a lost phone's): the name on the phone registration, its role, its staff ID,
+HR's name for that ID, when the phone last synced (East Africa time), the named sign-ins that
+carry the staff ID (by name and role), how many sign-ins carry the registration's own name, and
+what that means. The last column is the phone's own test (`leaderTeamsLive_`: every access code
+whose name, trimmed and in capitals, is the registration's):
+
+| Sign-ins with the name on the phone | What the row says |
+|---|---|
+| one | the phone finds its sign-in: nothing to do |
+| none | the phone does NOT find its sign-in: the leader signs out of HOPE Calls and signs in again |
+| several | more than one sign-in carries this name: the phone uses the teams kept at its last sign-in |
+
+A leader who signs in again gets the access code's name on the registration (the sign-in writes
+it since #949), and the weekly sign-out of Part 211 does that for everybody on Friday, so a row
+that says "does NOT find" heals by itself within the week; the look says who it is in the
+meantime.
+
+**6. Checked.** `tools/db-checks/leader-reg-names.mjs` has a new section at its foot: on its own
+scratch book, after RUN-ME-119 and with five more made-up rows (a leader whose staff ID is on no
+sign-in but whose name is on one; a leader whose staff ID and name are each on two; an officer
+and a lost phone that must never be listed), RUN-ME-120 prints six rows equal to the six worked
+out by hand, lists exactly the number RUN-ME-119 counts as left, changes nothing (it runs inside
+a READ ONLY transaction, and every registration, access code, registry record and call log is
+the same afterwards), prints no access code, and two builds print the same; thirteen deliberate
+breaks of the file, all caught at the first run. `test/gmo-link.test.mjs` (7 tests, one new)
+pins its shape, that it is one select with no write verb and no code column, that its "left" is
+RUN-ME-119's and its name test the phone's own, its three answers, its East Africa time, and
+that every break of the check cuts a line the file has; the older pin that read every break
+anchor of the check as a line of RUN-ME-119 now reads only the breaks of RUN-ME-119. Thirteen
+more breaks of the file against the pins and `test/sql-no-access-code.test.mjs`: all caught.
+The shape rule and the real editor in all four ways. The whole suite: the count is in the pull
+request.
+
+**7. Cost (CLAUDE.md section 1).** None to the system: SQL for the owner, a kept check, pins and
+words. Nothing on `/api/upload` or `/api/call`; no page changed; nothing reloads. Block E writes
+at most two access codes and two registry rows, once, by hand; RUN-ME-120 reads three small
+tables.
+
+**8. Mistakes of mine.**
+
+1. "It is the cure" was written before the answer. The owner's RUN-ME-116 table, pasted that
+   morning, held the role and zone of every candidate record: counting how many records the
+   block would change (none) and which codes it would refuse (the two) took ten minutes and was
+   not done. The lesson is in CHAT.md section 7.
+2. "At least four GMOs" for a fault that hit twenty leaders: a figure read off the one table in
+   hand, where RUN-ME-119's own first count was the place to ask.
+3. The expectation "four already linked, twelve linked now" was five, nine and two. It was said
+   as an expectation and the two refusals had been named as possible; the fifth "already" was an
+   exact-name code that carried a staff ID, which I had counted among the five exact names.
+4. The break judge of Block E's test compared the log's size and not its by-hand mark, so one
+   break of eighteen passed until the judge was made to look.
+
+**9. Not done, said plainly.**
+
+- Nothing was run on the live book from here. **Block E's two rows and RUN-ME-120's table are
+  the owner's to paste back.** Until Block E is run the two GMOs cannot find themselves on HR
+  staff data, nor on the advance and leave request lists.
+- Block E is not in the repository (it names two people); its engine is described above and its
+  test lived in the chat's scratch folder.
+- The name on an access code is still not changed, and the managers' codes are not linked by a
+  block. Many leaders linked themselves at the phone's sign-in (36 registrations carry a staff
+  ID); how many manager codes carry one is not known from the four counts.
+- The form that asks a leader for the missing pieces of their own HR record (ledger A109) is not
+  built.
+- Not read by a second reader.
