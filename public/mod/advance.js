@@ -691,7 +691,7 @@ VIEWS.advstaff = function(){
           return (z && /^GMO\b/i.test(String(r.role||'').trim())) ? z + ' - ' + (r.name || '') : z;
         } },
       col('phone','Simu / Phone'),
-      col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Tarehe ya kuanza / Start date','date'),
+      col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Start date','date'),
       col('birth_date','Kuzaliwa / Birth date','date'),
       {key:'status', label:'Status', cls:function(r){ return String(r.status||'').toUpperCase()==='INACTIVE' ? 'bad' : 'good'; }}];
     ONROW = edit ? advStaffForm : null;

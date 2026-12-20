@@ -17209,3 +17209,101 @@ shown (at most 300, today by default), not all time. "Arrange by role" is one pr
 remembered state, and the blank role sorts first in it (it sorts as text, as it does in the Access
 codes sorter). The log's other filters (action, dates) are as they were. The Hope Ai tab's chats are
 not touched. A person who acted as two roles is listed under both. Not read by a second reader.
+
+## Part 246 -- "Tarehe ya kuanza / startdte just call it start date, the sn column width isn't autofit leading to some rows height being huge": HR staff data says Start date, and its row numbers stay whole (20 Dec)
+
+The order is the 19 Dec message's fifth matter (ledger A115), about the Wafanyakazi (HR) / HR staff
+data screen (`VIEWS.advstaff`, `public/mod/advance.js`). Two small things, one with a real fault
+behind it.
+
+**1. The label (read in the code).** The list's date column was `Tarehe ya kuanza / Start date`; the
+single-staff form's field for the same box (`reg_date`) was already `START DATE`; the Leave request
+form has its own `Tarehe ya kuanza / Start date` (the day a leave begins: a different date, so it is
+left alone, and a test says so). The column now reads **Start date**, and only that.
+
+**2. The row numbers (measured, not guessed).** A list that sets `S.fit` is drawn to the card's width
+on a laptop: its cells wrap (`overflow-wrap:anywhere`) instead of the table scrolling sideways, so
+that the last column, Status, is in sight (the HR order of an earlier day). `anywhere` makes the
+smallest width a cell can have ONE character, and the S/N column is asked for the least width a
+table can give (`width:1%`), so the browser gave it a share of one or two digits. Measured in a real
+browser at 1366 x 800 on 1,300 made-up staff: the column was **24 px wide; 1,291 of the 1,300 row
+numbers (every one from 10 up) stood on two or more lines (a four-digit number on four); the header
+S/N stood on three lines; the tallest row was 71 px against a median of 57**. In a list filtered to
+a handful of rows the header still broke (nine rows: three lines). A row number is one token.
+
+**3. What it is.** One rule, inside the laptop-width media query beside the rules it overrides:
+`.scroll.fit .sn{white-space:nowrap;overflow-wrap:normal}` (three classes: it out-ranks the general
+rule's `.scroll.fit th` and `.scroll.fit td`, two classes and an element, whatever the order, and a
+test compares the two). `nowrap` is the half that
+does the work (it keeps every digit, and the header "S/N", which can break at its slash, whole);
+`overflow-wrap:normal` takes back `anywhere` beside it and is the belt: both are pinned (a break of
+the first is seen by the browser in the nine-row list, a break of the second is not). The class `sn` is the core's own S/N cell (`th.sn`, `td.sn` in `tableHtml`: nothing else
+in the portal carries it), and
+**the tick column of a list with ticks is the same class**, so it is kept whole by the same rule.
+Measured after: the S/N column is **45.8 px** (a four-digit number and its padding: as wide as its
+digits and no wider), the tallest row **45 px = the median**, the header one line, in the long
+list and in the nine-row list; at a phone's width (390 px) nothing changed (the list scrolls in its
+own box, as it always did); the Hope Ai list, the other list that sets `S.fit` (to `'words'`), keeps
+its S/N whole as before (a point holds it: a rule added to the core must not move another list).
+
+**4. Cost (CLAUDE.md section 1).** Client only: a CSS rule and a label. Nothing on `/api/upload` or
+`/api/call`; no read added or removed; no server file. `BUILD 2026-12-20-c`: each browser reloads
+the portal page once. **The core page is now 2 characters under its ceiling** (`core.length <
+620000` in `test/pages.test.mjs`, counted in UTF-16 units over the WHOLE file, CSS and comments
+included): the rule is as short as it can be and its comment is a tag, and the next change that adds
+anything to `public/app.html` has to move code into a module first.
+
+**5. Checked.** `test/hr-staff-columns.test.mjs` (4 tests): the label in the module and nowhere
+else of it, the form's field unchanged, the leave label unchanged, the rule inside the laptop media
+block with both declarations and the general rule it overrides still the wrapping one, and the
+markup the rule is aimed at (`th.sn` and `td.sn` of the S/N, the tick column, `width:1%`).
+`tools/browser-checks/portal-hr-staff-columns.mjs` (**12 points in a real browser** against the real
+server code, 1,300 staff and 24 Hope Ai chats; `APP_FILE` and `MOD_DIR` run it on another copy of the
+page): **on the page as merged it fails 5 (the label, 1,291 broken row numbers, the header on three
+lines, a row 71 px against a median of 57, and the header of a nine-row list on three lines) and
+passes 7; on the changed page it passes all 12, three runs each**; the pictures were looked at (the
+long list, the nine-row list, the Hope Ai list). The language audit has its row for the new
+English-only text (*Start date*: *Tarehe ya kuanza*). **Deliberate breaks on a copy: 17 of 17
+caught by the pins; the real-browser check alone sees 10 of them** (the rule removed, `nowrap`
+taken back, aimed at the body cells only, not scoped to a fitted list, a misspelt selector, a
+selector the general rule out-ranks, either cell losing its class, and the label reverted or made
+Usajili); the other 7 are pin-only for reasons that are properties of the change and not holes:
+`overflow-wrap:anywhere` left beside `nowrap` changes nothing in the browser, a rule made global
+changes nothing at a laptop's width (the base cell already does not wrap on a phone), the HR list
+has no tick column, the check does not open the form or the leave screen (two breaks), `width:1%`
+only asks for the least width, and the build stamp is held by the chat test.
+
+**6. Mistakes of mine.** (a) My first "old page" run of the new check failed every section with a
+timeout, and I read it as the check being broken: **a page older than the server reloads itself past
+the cache (`/api/me` reports the build), so a copy of the old page must carry the server's build
+string** and nothing else of the old page changed. (b) Point 3a (no tall rows) first allowed three
+lines and 24 px, and the old page (tallest 71 px) passed it: it is median plus half a line now. (c)
+The Hope Ai section waited for a table that the view does not draw on an empty book, and failed one
+run in four on the old page: found by counting runs, fixed by giving the book 24 chats so that it is
+a real list. (d) My first pin of the general rule removed blanks from the CSS and no longer matched
+`fit th`. (e) A pin that listed every `S.fit` assignment in the code was brittle and says nothing
+about this change: dropped. (f) **I wrote in my own notes that the core page's ceiling is "on the
+script, so CSS is free", and it is not: the test counts the whole file in UTF-16 units. My first rule
+came with a six-line comment (+647 characters) and the whole suite stopped at "the core page is
+620571 bytes"; the page had 75 characters to spare, not 'a rule's worth'.** The rule was cut to its
+shortest winning selector and the comment to a 12-character tag. **Python's `len()` counts the two
+characters of the page that lie outside the basic plane once where JavaScript counts them twice, so
+my own first measurement of the spare room said 77 when it was 75, and the first short form was one
+character over**: measured with node's `.length`, as the test does, the spare room is 2 now.
+
+**7. Not done, said plainly.**
+
+- **Not seen on the live portal** (this chat holds no database): the first real list is the test.
+- **The same squeeze splits other short values of this list at a laptop's width, and I did not
+  change them (the owner named only the S/N):** the ID (`AB1/0001/20` over `26`), a phone number, and
+  Status ("Activ" over "e" in a short list; its header "STATU" over "S"). They do not make rows
+  taller than the names do (two lines), but they read as broken words. **The cure is one word, and a
+  trade, measured:** `S.fit = 'words'` for this list (break at spaces only, as the Hope Ai list does
+  since Part 158) stops every one of these splits and fits the card with no sideways scroll at a
+  window of **1152 px and wider** (the list needs about 870 px of card; 1366: 1,103 px of card,
+  1280: 1,017, 1152: 889); **at a window of 1100 px the card is 837 and at 1024 it is 761, so the
+  list would scroll sideways by 33 and 110 px**, which is the thing the owner's first order for this
+  screen was against ("sees status of active and inactive without scrolling right"). The owner says which they prefer.
+- A phone keeps the sideways scroll (unchanged).
+- The Swahili of the one new audit row is mine.
+- Not read by a second reader.
