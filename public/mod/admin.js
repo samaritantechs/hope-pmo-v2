@@ -244,6 +244,16 @@ function leadersTold_(L){
   return { text: t, warn: !!L.conflicts };
 }
 
+/* A GMO's code also sets the GMO's zone in HR staff data (handbook Part 250): the zone of the teams the code holds, on the record the code is linked to.
+   It is a change to a screen the admin is not looking at, so the save says what it did, or why it did not (the server's own words). */
+function registryTold_(G){
+  if (!G) return { text: '', warn: false };
+  if (G.ok) return { text: G.changed
+      ? ' Zone ya mhusika kwenye HR staff data imewekwa: ' + (G.from || '-') + ' → ' + G.zone + '. / The HR staff data zone is set: ' + (G.from || '-') + ' → ' + G.zone + '.'
+      : ' Zone ya mhusika kwenye HR staff data tayari ni ' + G.zone + '. / The HR staff data zone is already ' + G.zone + '.', warn: false };
+  return { text: G.note ? ' ' + (G.warn ? '⚠️ ' : '') + G.note : '', warn: !!G.warn };
+}
+
 function agentForm(x){
   var isNew = !x;
   drawer('<h3>'+(isNew?'Call agent mpya / New agent':esc(x.user_id))+'</h3>'
@@ -1291,7 +1301,9 @@ function codeForm(x){
         if (r && r.note) msg += ' ⚠️ Msimamizi hajahifadhiwa / the supervisor was not saved: ' + r.note;
         var told = leadersTold_(r && r.leaders);          // and what the save did to every other team's leader (handbook Part 122)
         msg += told.text;
-        toast(msg, !!(r && r.note) || told.warn); closeDrawer(); render();
+        var zoned = registryTold_(r && r.registry);       // and, for a GMO's code, to the GMO's zone in HR staff data (handbook Part 250)
+        msg += zoned.text;
+        toast(msg, !!(r && r.note) || told.warn || zoned.warn); closeDrawer(); render();
       })
       .catch(function(e){ toast(String(e.message||e), true); });
   };

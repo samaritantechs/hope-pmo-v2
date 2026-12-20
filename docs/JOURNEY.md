@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 20 December 2026, after #958.**
+**As of 20 December 2026, after #959.**
 
 ## The twenty-eight tasks of the standing order of 12 December
 
@@ -55,7 +55,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | (e) | HR staff data: "Start date" and the S/N column that no longer makes rows tall | DONE | #955 (Part 246) |
 | (f) | Add staff: a chosen team fills the zone; team OR zone is enough | DONE | #958 (Part 249) |
 | (g) | HR staff data: the zone list says the GMO ("NORTH - [GMO name, left out here]"); the exported table keeps the plain zone | DONE | #956 (Part 247) |
-| (h) | Naming a GMO on an access code writes those teams' zone into the staff registry | NOT STARTED (A118) | CHAT.md section 2 |
+| (h) | Naming a GMO on an access code writes those teams' zone into the staff registry | DONE | #959 (Part 250) |
 | (i) | A NIDA already on file offers a merge into the existing staff card | NOT STARTED (A119) | CHAT.md section 2 |
 | (j) | HOPE Calls "Mafunzo" is called Training and leaves the calling screen | NOT STARTED (A120) | CHAT.md section 2 |
 | (k) | The Advance request page shows the person's own data and own past advances | NOT STARTED (A121) | CHAT.md section 2 |

@@ -10248,6 +10248,12 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
           last_loc_acc: wasRow.last_loc_acc == null ? null : wasRow.last_loc_acc, last_loc_at: wasRow.last_loc_at || null }).eq('code', code);
       } catch (e) { /* the position is a courtesy */ }
     }
+    /* THE LINK TO THE PERSON'S HR RECORD GOES WITH THE CODE (handbook Part 250): a change of code is an insert and a delete, and the new row was made
+       without the staff ID the old one carried, so the leader lost the name HR holds for them and the zone below stopped following. Quiet on failure
+       (a book without the column has nothing to carry): the change of code stands either way. */
+    if (wasRow && wasRow.staff_id) {
+      try { await db.from('access_codes').update({ staff_id: wasRow.staff_id }).eq('code', code); } catch (e) { /* the link is a courtesy */ }
+    }
     // Only after the new row exists -- a failure here leaves a duplicate, which an admin can
     // see and delete, rather than deleting the old one first and locking someone out entirely.
     const { error: dErr } = await db.from('access_codes').delete().eq('code', oldCode);
@@ -10266,13 +10272,21 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
     const r = await syncLeadersFromCodes_(db, user, nowMs);
     leaders = { changed: r.changed, conflicts: r.conflicts.length, held: r.held.length };
   } catch (e) { leaders = { error: String((e && e.message) || e).slice(0, 160) }; }
+  /* AND A GMO'S ZONE IN HR STAFF DATA (handbook Part 250): the zone of the teams this code holds, on the record the code is linked to. Quiet on failure for the
+     same reason: the code is saved either way, and the answer says what was not written. */
+  let registry = null;
+  try {
+    registry = await registryZoneFromCode_(db, user, { role: nextRole, teams: nextTeams, staffId: wasRow && wasRow.staff_id }, nowMs);
+  } catch (e) {
+    registry = { ok: false, why: 'error', warn: true, note: 'Zone ya HR haikuandikwa / The HR zone was not written: ' + String((e && e.message) || e).slice(0, 140) };
+  }
 
   const notes = [];
   if (hasSup && !supSaved) notes.push(ADV_ROUTE_NOTE);
   if (roleSup && !roleSup.saved) notes.push(ADV_DEPT_NOTE);
   // The supervisor named here (for this code, or for its whole role) gets the approval tab on their own code.
   const grantedTab = supervisor && supSaved && (!forRole || (roleSup && roleSup.saved)) ? await grantApprovalToCode_(db, supervisor) : null;
-  return { code, renamedFrom: (oldCode && oldCode !== code) ? oldCode : null, staff, leaders,
+  return { code, renamedFrom: (oldCode && oldCode !== code) ? oldCode : null, staff, leaders, registry,
     supervisor: supSaved ? (forRole ? null : supervisor) : undefined, roleSupervisor: roleSup,
     ...(grantedTab ? { grantedTab } : {}),
     note: notes.length ? notes.join(' ') : null };
@@ -10373,6 +10387,52 @@ async function syncStaffFromCode(db, user, { name, prevName, role, teams }) {
     }
   }
   return writes.length ? { role: roleCol, name: now, renamedOn, added, cleared } : null;
+}
+
+/* A GMO'S CODE GIVES THE GMO'S ZONE TO THEIR RECORD IN HR STAFF DATA (handbook Part 250).
+     "Filling GMO in access codes should automatically fill that/those team's zone from teams and staff table to their zone column in database too" -- the owner, 19 Dec 2026
+   The GMO's own record in HR staff data has a zone column, and the HR staff screen, the advance request list and the leave list show a person by it: a GMO whose record
+   carries no zone, or another one, does not find themself there. A GMO's zone is the zone of the teams their code holds (the owner, 15 Dec: "GMOs already have zones from
+   access codes"), and a team's zone is the one rule of zone.js (teamsZoned, Parts 50 and 52), so saving a GMO's code writes that zone on the record the code is LINKED to.
+   NEVER GUESSED (handbook Part 238, the owner's rule of 13 Dec): the record is the one whose staff ID is on the code (access_codes.staff_id, typed by the leader at their sign-in
+   or on the Dashboard card, or written by db/RUN-ME-118), never one found by a name. Everything that cannot be said for certain writes NOTHING and the answer says why in words,
+   for the screen: a code with no link, a record that is not there or is Inactive, a code that holds every team (there is no one zone), a team with no zone, teams of more than one
+   zone (a rule that has to choose is a guess), and a person who may not edit HR staff data or that zone (the same rule as the HR form, advStaffCanEdit_ and advZoneOk_).
+   Only the zone is written, and only when it differs. No read on any other path: only a GMO's code reaches it, and an admin's save is rare. */
+async function registryZoneFromCode_(db, user, { role, teams, staffId }, nowMs = Date.now()) {
+  if (roleColumnOf(role) !== 'gmo') return null;            // only a GMO's code names a zone
+  const no = (why, note, warn = true) => ({ ok: false, why, note, warn });
+  const id = String(staffId == null ? '' : staffId).trim();
+  if (!id) return no('unlinked', 'Msimbo huu haujaunganishwa na rekodi ya HR (Staff ID): zone ya HR haikuandikwa. / This code is not linked to an HR record (staff ID): the HR zone was not written.', false);
+  const held = Array.isArray(teams) ? teams.map(t => String(t == null ? '' : t).trim()).filter(Boolean) : [];
+  if (!held.length) return no('all-teams', 'Msimbo huu una timu zote, kwa hiyo hakuna zone moja: zone ya HR haikuandikwa. / This code holds every team, so there is no one zone: the HR zone was not written.', false);
+  const teamRows = await readTeamsAll(db, nowMs);
+  const zoneOf = new Map(advTeams_(teamRows).map(t => [K(t.team), advUpper_(t.zone)]));
+  const without = held.filter(t => !zoneOf.get(K(t)));
+  if (without.length) {
+    const names = without.slice(0, 3).join(', ') + (without.length > 3 ? ' ...' : '');
+    return no('no-zone', `Timu ${names} haina zone kwenye Teams & Staff: zone ya HR haikuandikwa. / Team ${names} has no zone on Teams & Staff: the HR zone was not written.`);
+  }
+  const zones = [...new Set(held.map(t => zoneOf.get(K(t))))].sort();
+  if (zones.length !== 1) {
+    const list = zones.join(', ');
+    return no('many-zones', `Timu za msimbo huu ziko kwenye zone zaidi ya moja (${list}): zone ya HR haikuandikwa. / The code's teams are in more than one zone (${list}): the HR zone was not written.`);
+  }
+  const zone = zones[0];
+  const cfg = await settingsMany(db, [ADV_STAFF_EDIT_KEY]);
+  const cannot = () => no('not-allowed', 'Huna ruhusa ya kubadilisha zone hii kwenye HR staff data: zone ya HR haikuandikwa. / You may not edit this zone in HR staff data: the HR zone was not written.');
+  if (!advStaffCanEdit_(user, cfg)) return cannot();
+  const { data: rec, error } = await db.from('staff_registry').select('id, name, zone, status').eq('id', id).maybeSingle();
+  if (error) { if (advMissing_(error)) return no('no-registry', ADV_NOTE); throw new Error(error.message); }
+  if (!rec) return no('not-found', 'Rekodi ya HR iliyounganishwa na msimbo huu haipo tena kwenye rejista: zone ya HR haikuandikwa. / The HR record this code is linked to is no longer in the registry: the HR zone was not written.');
+  if (K(rec.status) === 'INACTIVE') return no('inactive', 'Rekodi ya HR iliyounganishwa na msimbo huu ni Inactive: zone ya HR haikuandikwa. / The HR record this code is linked to is Inactive: the HR zone was not written.');
+  const { zones: mine } = advZones_(user, teamRows);
+  if (!advZoneOk_(mine, rec.zone) || !advZoneOk_(mine, zone)) return cannot();
+  const from = rec.zone == null ? null : String(rec.zone);
+  if (advUpper_(from) === zone) return { ok: true, changed: false, staffId: rec.id, name: rec.name, zone, from };
+  const { error: uErr } = await db.from('staff_registry').update({ zone, updated_by: user.name, updated_at: new Date(nowMs).toISOString() }).eq('id', rec.id);
+  if (uErr) throw new Error(uErr.message);
+  return { ok: true, changed: true, staffId: rec.id, name: rec.name, zone, from };
 }
 
 /* =======================================================================================
