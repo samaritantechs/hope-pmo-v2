@@ -1369,6 +1369,124 @@ VIEWS.perf = function(){
   });
 };
 
+/* THE AUDIT LOG IS BROWSED BY ROLE FIRST, THEN BY THE PEOPLE OF THAT ROLE (handbook Part 245; ledger A112).
+
+     "Auditlog tab shouldn't sort by users but roles, which next my continue to users in it" -- the owner, 19 Dec 2026.
+
+   The screen had one list of every person who had done anything in the window. It has the ROLES first now, each with the number of acts behind
+   it, and the person box follows the role the way the Expected Defaulters' person box follows its role box (xdSyncLeaders_): with a role chosen
+   it lists that role's people only, and a person who is not of the role just chosen is cleared, never left over an empty table; with no role
+   chosen the same people stand under their roles. A role is read the way the Access codes sorter reads one (Part 191): blanks run together, any
+   case, a blank role named. The role is a filter on the rows the server already answered (r.actor_role_g, made here), so nothing is asked of the
+   server and no row is rebuilt. "Panga kwa cheo / Arrange by role" stands the rows role by role and then person with the core's own two-level sort
+   (inside a person the order the server sent them in is kept: newest first). The log is NOT re-ordered unless the reader asks: it opens newest
+   first, as it always did. When the role changes the head is made again from the last answer (AU_D_) and the remembered screen is told, so a
+   repaint, a keystroke in the search box or a return to the tab keeps the choice. */
+var AU_NOROLE_ = '(hakuna cheo / no role)';
+var AU_D_ = null;
+function auRoleKey_(role){
+  var s = String(role == null ? '' : role).replace(/\s+/g, ' ').trim().toUpperCase();
+  return s || AU_NOROLE_;
+}
+/* The roles the rows carry and the people under each: [{ role, n, people: [{ name, n }] }], the roles A to Z (the named blank one sorts first, as in the
+   Access codes sorter), the people A to Z. The maps have no prototype: a person called "constructor" is a person like any other. */
+function auGroups_(rows){
+  var by = Object.create(null), order = [];
+  (rows || []).forEach(function(r){
+    var k = auRoleKey_(r.actor_role), g = by[k];
+    if (!g) { g = by[k] = { role: k, n: 0, who: Object.create(null) }; order.push(g); }
+    g.n++;
+    var w = String(r.actor_name == null ? '' : r.actor_name).trim();
+    if (w) g.who[w] = (g.who[w] || 0) + 1;
+  });
+  order.sort(function(a, b){ return a.role < b.role ? -1 : a.role > b.role ? 1 : 0; });
+  return order.map(function(g){
+    return { role: g.role, n: g.n, people: Object.keys(g.who).sort(function(a, b){
+      var x = a.toUpperCase(), y = b.toUpperCase();
+      return x < y ? -1 : x > y ? 1 : (a < b ? -1 : a > b ? 1 : 0);
+    }).map(function(w){ return { name: w, n: g.who[w] }; }) };
+  });
+}
+/* Is this person among the people of this role (any role when none is given)? */
+function auHas_(groups, role, name){
+  return groups.some(function(g){
+    return (!role || g.role === role) && g.people.some(function(p){ return p.name === name; });
+  });
+}
+/* A role or a person the window no longer holds is cleared, never left over an empty table (a screen drawn again for other dates comes back with
+   the boxes it had). */
+function auClamp_(groups){
+  var f = S.filters;
+  if (f.actor_role_g && !groups.some(function(g){ return g.role === f.actor_role_g; })) f.actor_role_g = '';
+  if (f.actor_name && !auHas_(groups, f.actor_role_g, f.actor_name)) f.actor_name = '';
+}
+/* The totals row the core adds under a table is not an act: it has no time and no action, so the two columns that are worked out from a row (the role,
+   the result) read blank on it, not "no role" and a red REFUSED. */
+function auIsAct_(r){ return r.at != null || r.action != null; }
+function auRoleBox_(groups){
+  var want = S.filters.actor_role_g || '';
+  return '<select id="auRole" title="Cheo / Role" aria-label="Cheo / Role" onchange="auRolePick_(this.value)">'
+    + '<option value="">Vyeo vyote / Every role</option>'
+    + groups.map(function(g){
+        return '<option value="' + esc(g.role) + '"' + (g.role === want ? ' selected' : '') + '>' + esc(g.role) + ' (' + g.n + ')</option>'; }).join('')
+    + '</select>';
+}
+/* The person box: the people of the chosen role, or, with no role chosen, every person under the role they acted as. A person who acted as two
+   roles stands under both and is marked once. */
+function auPersonOptions_(groups){
+  var f = S.filters, role = f.actor_role_g || '', marked = false;
+  function one(p){
+    var on = !marked && f.actor_name === p.name;
+    if (on) marked = true;
+    return '<option value="' + esc(p.name) + '"' + (on ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+  }
+  var out = '<option value="">Kila mtu / Everyone</option>';
+  if (role) {
+    groups.forEach(function(g){ if (g.role === role) out += g.people.map(one).join(''); });
+    return out;
+  }
+  groups.forEach(function(g){
+    if (g.people.length) out += '<optgroup label="' + esc(g.role) + '">' + g.people.map(one).join('') + '</optgroup>';
+  });
+  return out;
+}
+function auHead_(d){
+  var a = S.args || {}, rows = d.rows || [], groups = auGroups_(rows);
+  var bad = rows.filter(function(r){ return !r.ok; }).length;
+  return '<div class="kpis">'
+    + kpi('Matendo / Actions', money(d.count), d.available ? 'opens newest first' : 'not set up yet')
+    + kpi('Yaliyoshindwa / Refused', money(bad), 'attempts that were blocked or failed', bad?'bad':'good')
+    + kpi('Watu / People', money((d.actors||[]).length))
+    + kpi('Vyeo / Roles', money(groups.length))
+    + '</div>'
+    + (d.available ? '' : '<div class="note bad">' + esc(d.note) + '</div>')
+    + bar('<input type="date" data-arg="from" value="'+esc(a.from||'')+'">'
+      + '<input type="date" data-arg="to" value="'+esc(a.to||'')+'">'
+      + '<select data-filter="action"><option value="">Matendo yote / Every action</option>'
+      + (d.actions||[]).map(function(x){
+          return '<option'+(S.filters.action===x?' selected':'')+'>'+esc(x)+'</option>'; }).join('') + '</select>'
+      + auRoleBox_(groups)
+      + '<select data-filter="actor_name" title="Mtu / Person" aria-label="Mtu / Person">' + auPersonOptions_(groups) + '</select>'
+      + '<button class="btn sm ghost" type="button" onclick="auByRole_()">Panga kwa cheo / Arrange by role</button>');
+}
+/* A role is picked. It narrows the rows through the core's own filter (a data-filter box narrows on the row property of its name), the person box
+   is made again from the people of that role, and the head is put in the remembered screen too: what the reader chose is what a return finds. */
+function auRolePick_(v){
+  var f = S.filters;
+  f.actor_role_g = v || '';
+  if (f.actor_name && f.actor_role_g && !auHas_(auGroups_(S.rows || []), f.actor_role_g, f.actor_name)) f.actor_name = '';
+  if (AU_D_) HEAD = auHead_(AU_D_);
+  var snap = (typeof VC === 'object' && VC && VC.store) ? VC.store[VC.key] : null;
+  if (snap) { snap.head = HEAD; snap.filters = JSON.parse(JSON.stringify(S.filters)); }
+  paint(true);
+  var box = document.getElementById('auRole');
+  if (box) box.focus();
+}
+function auByRole_(){
+  S.sort = 'actor_role'; S.asc = true; S.sort2 = 'actor_name'; S.asc2 = true;
+  paint(true);
+}
+
 VIEWS.audit = function(){
   var a = S.args || {};
   /* First open shows TODAY's acts, not the whole history -- the question this screen usually
@@ -1378,26 +1496,18 @@ VIEWS.audit = function(){
   if (a.from === undefined && a.to === undefined) { a.from = today(); a.to = today(); S.args = a; }
   return srv('auditLog', { limit: 300, actor: a.actor || '', action: a.action || '',
                            from: a.from || '', to: a.to || '' }).then(function(d){
-    var bad = (d.rows || []).filter(function(r){ return !r.ok; }).length;
-    HEAD = '<div class="kpis">'
-      + kpi('Matendo / Actions', money(d.count), d.available ? 'newest first' : 'not set up yet')
-      + kpi('Yaliyoshindwa / Refused', money(bad), 'attempts that were blocked or failed', bad?'bad':'good')
-      + kpi('Watu / People', money((d.actors||[]).length))
-      + '</div>'
-      + (d.available ? '' : '<div class="note bad">' + esc(d.note) + '</div>')
-      + bar('<input type="date" data-arg="from" value="'+esc(a.from||'')+'">'
-        + '<input type="date" data-arg="to" value="'+esc(a.to||'')+'">'
-        + '<select data-filter="action"><option value="">Matendo yote / Every action</option>'
-        + (d.actions||[]).map(function(x){
-            return '<option'+(S.filters.action===x?' selected':'')+'>'+esc(x)+'</option>'; }).join('') + '</select>'
-        + '<select data-filter="actor_name"><option value="">Kila mtu / Everyone</option>'
-        + (d.actors||[]).map(function(x){
-            return '<option'+(S.filters.actor_name===x?' selected':'')+'>'+esc(x)+'</option>'; }).join('') + '</select>');
+    (d.rows || []).forEach(function(r){ r.actor_role_g = auRoleKey_(r.actor_role); });
+    AU_D_ = d;
+    auClamp_(auGroups_(d.rows));
+    HEAD = auHead_(d);
     S.rows = d.rows || [];
-    S.cols = [col('at','When','dt'), col('actor_name','Who'), col('actor_role','Role'),
+    /* The Role column reads the role the way the box does (r.actor_role_g: blanks run together, any case, a blank one named), so that the rows, the box and
+       "Arrange by role" agree on what a role is: sorted on the stored text a role typed with a leading blank would stand away from the same role without one. */
+    S.cols = [col('at','When','dt'), col('actor_name','Who'),
+      {key:'actor_role', label:'Role', kind:'text', get:function(r){ return auIsAct_(r) ? (r.actor_role_g || auRoleKey_(r.actor_role)) : ''; }},
       col('action','Action'),
       {key:'ok', label:'Result', kind:'chip', chip:function(r){ return r.ok?'ok':'bad'; },
-       get:function(r){ return r.ok ? 'OK' : 'REFUSED'; }},
+       get:function(r){ return !auIsAct_(r) ? '' : (r.ok ? 'OK' : 'REFUSED'); }},
       col('team','Team'), col('ref','REF'), col('subject','What'),
       col('error','Why not'), col('ms','ms','num')];
     S.foot = 'Kumbukumbu haihifadhi maudhui — majina, namba na maoni hayamo. '
