@@ -486,6 +486,120 @@ VIEWS.auditrep = function(){
   });
 };
 
+/* ======================================================================================
+   THE LEADER REPORTS' ORODHA -- nine tables, and the chip that picks which.
+
+     "I need chipped table segments of 9 ... so one leader goes his teams, grand
+      totals/averages row then start the other leader in the same table"
+     "Opening orodha chip should list the roles so that I tick the role(s) and get reports
+      (sales, col or recovery) that I need to spill. [TWO CHOICES - Roles and Report types]"
+
+   Two tick lists, and a table for every ticked pair the server emits. The nine open ticked;
+   sales and the credit analyst are one tick away. What is ticked is remembered on the device,
+   because whoever opens this screen opens it for the same reason every week.
+
+   J3..IJ are a LOOKUP of the latest occurrence of that weekday, not this week's -- see
+   leaderSegments_ in portal-core.js. The date each column actually read is on its tooltip. */
+function lrDayCol_(sec, k, subCls){
+  var when = (sec.dayDates && sec.dayDates[k]) || '';
+  if (sec.metric === 'sales'){
+    /* "for sales in the 6 days use format of 10c-10% to refer last achievied no of customers
+       and sales%" -- two facts in one column, because a count without its percentage does not
+       say whether the day was good. */
+    return { key:'d_'+k, label:k, kind:'text', title:'Wateja na % / customers and % · '+when,
+      get:function(r){ var c = r.d ? r.d[k] : null;
+        return c ? (money(c.n)+'c-'+(c.pct==null?'—':Math.round(c.pct)+'%')) : ''; }, cls:subCls };
+  }
+  return { key:'d_'+k, label:k, kind:'pct', title:when,
+    get:function(r){ return r.d ? r.d[k] : null; }, cls:subCls };
+}
+function lrCols_(sec){
+  var subCls = function(r){ return r.sub ? 'subrow' : ''; };
+  var cols = [ {key:'leader', label:'Kiongozi / Leader', kind:'text', cls:subCls},
+               {key:'team', label:'Timu / Team', kind:'text', cls:subCls} ];
+  if (sec.metric === 'rec'){
+    var bl = sec.basis === 'week' ? 'wiki / week' : sec.basis === 'mon' ? 'Jumatatu / Mon' : 'jana / yest';
+    cols.push({key:'uncol', label:'Uncol '+bl, kind:'money', cls:subCls});
+    cols.push({key:'recovered', label:'Recovered', kind:'money', cls:subCls});
+    cols.push({key:'pct', label:'Rec %', kind:'pct', target:'rec', cls:subCls});
+  } else if (sec.metric === 'sales'){
+    cols.push({key:'count', label:'Count', kind:'num', title:'Idadi ya wateja / number of customers', cls:subCls});
+    cols.push({key:'pct', label:'Sales %', kind:'pct', target:'sales', cls:subCls});
+  } else {
+    cols.push({key:'uncol', label:'Uncollected', kind:'money', cls:subCls});
+    cols.push({key:'pct', label:(sec.metric==='ecol'?'E.Col %':'Col %'), kind:'pct',
+      target:(sec.metric==='ecol'?'ecol':'col'), cls:subCls});
+  }
+  // The wall between today's figures and the same-day lookups beside them.
+  cols.push({key:'_gap', label:'', kind:'text', get:function(){ return ''; }, cls:function(){ return 'gapcol'; }});
+  (sec.dayKeys||[]).forEach(function(k){ cols.push(lrDayCol_(sec, k, subCls)); });
+  (sec.amtKeys||[]).forEach(function(k){
+    cols.push({key:'a_'+k, label:k, kind:'text',
+      title:'Kilichorejeshwa / recovered · '+((sec.dayDates&&sec.dayDates[k])||''),
+      get:function(r){ return m1_(r.a ? r.a[k] : null); }, cls:subCls});
+  });
+  return cols;
+}
+function lrSegHtml_(sec){
+  var rows = [];
+  (sec.groups||[]).forEach(function(g){
+    (g.rows||[]).forEach(function(r){ rows.push(Object.assign({}, r, {leader:g.leader})); });
+    rows.push(Object.assign({}, g.total, {leader:'JUMLA — '+g.leader, team:'', sub:true}));
+  });
+  var days = (sec.dayKeys||[]).concat(sec.amtKeys||[])
+    .map(function(k){ return k+' = '+((sec.dayDates&&sec.dayDates[k])||'—'); }).join(' · ');
+  return board('lrseg_'+sec.id, sec.label,
+    money((sec.groups||[]).length)+' viongozi / leaders · '+money(sec.teams||0)+' timu / teams'
+      + (sec.unstaffed ? ' · '+money(sec.unstaffed)+' bila jina / with nobody named' : '')
+      + (days ? ' · ' + days : ''),
+    rows, lrCols_(sec),
+    Object.assign({}, sec.totals, {leader:'JUMLA / TOTAL', team:'', sub:true}));
+}
+function lrSegsHtml_(d){
+  if (!d || !d.segments) return '<div class="msg">—</div>';
+  var segs = d.segments.filter(function(s){
+    return S.lrM.indexOf(s.metric) >= 0 && S.lrR.indexOf(s.role) >= 0; });
+  if (!segs.length) return '<div class="msg">Chagua angalau ripoti moja na nafasi moja hapo juu.'
+    + ' / Tick at least one report type and one role above.</div>';
+  return segs.map(lrSegHtml_).join('');
+}
+function lrPicksHtml_(d){
+  var box = function(cls, items, keyOf, labOf, have){
+    return items.map(function(x){
+      return '<label><input type="checkbox" class="'+cls+'" value="'+esc(keyOf(x))+'"'
+        + (have.indexOf(keyOf(x))>=0 ? ' checked' : '') + ' onchange="lrPick_()"> '+esc(labOf(x))+'</label>';
+    }).join('');
+  };
+  return '<div class="cleanbox">'
+    + '<div class="fld"><label>Ripoti / Report types</label><div class="checks">'
+    + box('lrM', d.segMetrics||[], function(x){ return x.metric; }, function(x){ return x.label; }, S.lrM)
+    + '</div></div>'
+    + '<div class="fld"><label>Nafasi / Roles</label><div class="checks">'
+    + box('lrR', d.segRoles||[], function(x){ return x.role; }, function(x){ return x.label; }, S.lrR)
+    + '</div></div></div>';
+}
+function lrPick_(){
+  var pick = function(cls){ return Array.prototype.filter.call(document.querySelectorAll('.'+cls),
+    function(c){ return c.checked; }).map(function(c){ return c.value; }); };
+  S.lrM = pick('lrM'); S.lrR = pick('lrR');
+  try { localStorage.setItem('hopeLrM', S.lrM.join(',')); localStorage.setItem('hopeLrR', S.lrR.join(',')); } catch(e){}
+  var host = document.getElementById('lrSegs');
+  if (host){ host.innerHTML = lrSegsHtml_(S.lrData); wireBar(); }
+}
+/** What was ticked last time, or the nine the report opened with. */
+function lrPicksInit_(d){
+  var read = function(key, dflt){
+    var v = null; try { v = localStorage.getItem(key); } catch(e){}
+    if (v == null) return dflt;
+    return String(v).split(',').filter(Boolean);
+  };
+  S.lrM = read('hopeLrM', (d.segMetrics||[]).filter(function(x){ return x.dflt; }).map(function(x){ return x.metric; }));
+  /* Every role opens ticked, including the credit analyst -- who has no early-col, col or rec
+     table of their own, so the default view is still exactly the nine, and ticking Sales shows
+     all three of its tables at once instead of one blank screen. */
+  S.lrR = read('hopeLrR', (d.segRoles || []).map(function(x){ return x.role; }));
+}
+
 /* Per-team numbers answer "how is this team doing". A leader report answers "how is this
    PERSON doing" — and most supervisors carry several teams, so their real performance is the
    roll-up across all of them. The same teams appear under a different name in each section.
