@@ -2866,6 +2866,55 @@ test('advance routing: Roles & access takes the approver role, the code form the
   assert.ok(sql.split('\n').length < 100, 'under 100 lines');
 });
 
+/* ADD STAFF: A TEAM OR A ZONE, AND A CHOSEN TEAM FILLS THE ZONE -- "Adding staff and choosing team should autofill zone - so put both team and zone where one of them must be
+   compulsory and not strictly which so a staff can be added with zone without team" (the owner, 19 Dec; handbook Part 249). The helper and the form's own handler are pulled
+   out of the real module and RUN on stand-ins; the real page does the same in a real browser (tools/browser-checks/portal-hr-staff-add-team.mjs). */
+test('HR staff form: a team beside the zone, the team fills the zone, one of the two is enough (Part 249)', () => {
+  const adv = page('advance');
+  const pick = adv.match(/function advTeamPick_\(d, text\)\{([\s\S]*?)\n\}/);
+  assert.ok(pick, 'one helper finds the team the person typed or picked');
+  const find = new Function('d', 'text', pick[1]);
+  const d = { teamZones: [{ team: 'KONGOWE', zone: 'DAR EAST' }, { team: 'S IN DAR', zone: 'DAR EAST' }, { team: 'NOZONE', zone: '' }] };
+  assert.deepEqual(find(d, 'KONGOWE'), { team: 'KONGOWE', zone: 'DAR EAST' }, 'the team and its zone, as the server sent them');
+  assert.equal(find(d, ' kongowe ').team, 'KONGOWE', 'any case and blanks round it');
+  assert.equal(find(d, 's   in dar').team, 'S IN DAR', 'runs of blanks inside a name are one');
+  assert.equal(find(d, 'NOZONE').zone, '', 'a team with no zone is found, and says so by its empty zone');
+  assert.equal(find(d, 'KONG'), null, 'a part of a name is no team: the form does not guess');
+  assert.equal(find(d, ''), null); assert.equal(find(d, '   '), null); assert.equal(find(d, null), null); assert.equal(find(d, undefined), null);
+  assert.equal(find({}, 'KONGOWE'), null, 'an older answer with no list finds nothing'); assert.equal(find(null, 'KONGOWE'), null, 'no answer at all does not throw');
+  assert.equal(find(d, 'constructor'), null, 'a word that is an object property is not a team');
+
+  const form = adv.slice(adv.indexOf('function advStaffForm(x)'), adv.indexOf('function advStatusBtns_(x)'));
+  assert.ok(/id="asTeam" list="asTeams"/.test(form), 'a Team box with a list of the teams');
+  assert.ok(/<datalist id="asTeams">' \+ \(m\.teamZones\|\|\[\]\)\.map\(function\(t\)\{ return '<option value="' \+ esc\(t\.team\) \+ '"' \+ \(t\.zone \? ' label="' \+ esc\(t\.zone\) \+ '"' : ''\) \+ '>'; \}\)\.join\(''\) \+ '<\/datalist>'/.test(form), 'each team is an option, its zone the label, escaped');
+  assert.ok(form.indexOf('id="asRole"') < form.indexOf('id="asTeam"') && form.indexOf('id="asTeam"') < form.indexOf('id="asZone"') && form.indexOf('id="asZone"') < form.indexOf("fld('asRes'"),
+    'Role, then Team, then Zone, then the rest: the zone is seen to fill in under the team');
+  assert.ok(/<label>ZONE \(chini ya GMO \/ under GMO\)<\/label>/.test(form) && !/under GMO\) \*/.test(form), 'the zone is no longer marked required on its own: a team is enough');
+  assert.ok(/<label>TIMU \/ TEAM \(hiari \/ optional\)<\/label>/.test(form), 'the team is said to be optional');
+  assert.ok(/if \(!\$\('#asZone'\)\.value\.trim\(\) && !\$\('#asTeam'\)\.value\.trim\(\)\)\{ toast\('Chagua timu au zone\. \/ Pick a team or a zone\.', true\); return; \}/.test(form), 'one of the two is needed, and either is enough');
+  assert.ok(/role: \$\('#asRole'\)\.value, team: \$\('#asTeam'\)\.value, /.test(form), 'the team goes to the server with the role');
+  assert.ok(/\(r\.team \? ' \u00B7 ' \+ r\.role : ''\) \+ ' \u00B7 ' \+ r\.zone/.test(form), 'the toast says what was written: the role with its team, and the zone');
+
+  // THE FORM'S OWN HANDLER, run on stand-ins: a team with a zone fills the zone; a team with none says so and leaves the zone; text that is no team changes nothing
+  const h = form.match(/\$\('#asTeam'\)\.oninput = function\(\)\{([\s\S]*?)\n  \};/);
+  assert.ok(h, 'the Team box fills the zone as it is typed or picked');
+  const run = (teamText, zoneBefore) => {
+    const els = { '#asTeam': { value: teamText }, '#asZone': { value: zoneBefore }, '#asTeamNote': { textContent: 'ORIGINAL NOTE' } };
+    new Function('m', '$', 'advTeamPick_', h[1])(d, sel => els[sel], find);
+    return els;
+  };
+  let r = run('kongowe', '');
+  assert.equal(r['#asZone'].value, 'DAR EAST', 'the zone fills in'); assert.match(r['#asTeamNote'].textContent, /Zone imejazwa: DAR EAST\. \/ Zone filled in: DAR EAST\./);
+  r = run('KONGOWE', 'MARA');
+  assert.equal(r['#asZone'].value, 'DAR EAST', 'a team picked after a zone was typed brings its own zone');
+  r = run('NOZONE', 'MARA');
+  assert.equal(r['#asZone'].value, 'MARA', 'a team with no zone leaves the zone alone'); assert.match(r['#asTeamNote'].textContent, /haina zone .* type the zone/);
+  r = run('KONG', 'MARA');
+  assert.equal(r['#asZone'].value, 'MARA', 'half a name changes nothing'); assert.equal(r['#asTeamNote'].textContent, 'ORIGINAL NOTE', 'and says nothing');
+  r = run('', 'DAR EAST');
+  assert.equal(r['#asZone'].value, 'DAR EAST', 'an emptied Team box leaves the zone as it was'); assert.equal(r['#asTeamNote'].textContent, 'ORIGINAL NOTE');
+});
+
 /* LEAVE / HOLIDAY -- "the tunnels and approvals must be the same to advances when people
    request leaves / holidays". Added right after the owner reported "am not seeing the new
    tabs": they were wired into NAV, MGMT_ORDER, MOD_OF and portal-core.js's FN / FN_TAB, but

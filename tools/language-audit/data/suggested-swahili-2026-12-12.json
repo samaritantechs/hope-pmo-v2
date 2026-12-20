@@ -4,7 +4,7 @@
     "c": 36,
     "k": 366,
     "n": 115,
-    "sure": 2241
+    "sure": 2242
   },
   "made": "2026-12-12",
   "rows": {
@@ -5389,6 +5389,12 @@
       "flag": "",
       "note": "",
       "sw": "ERR imeshindikana kuunda faili"
+    },
+    "EN-54a926": {
+      "en": "for someone already here, pick a team only to change it",
+      "flag": "",
+      "note": "",
+      "sw": "kwa aliyepo, chagua timu hapa ukitaka kuibadilisha tu"
     },
     "EN-54bdf5": {
       "en": "leaders",
@@ -16557,5 +16563,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2758
+  "total": 2759
 }

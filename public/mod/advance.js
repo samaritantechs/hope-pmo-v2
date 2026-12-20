@@ -651,6 +651,15 @@ function advZoneLabel_(d, z){
   var g = d && d.zoneGmos && Object.prototype.hasOwnProperty.call(d.zoneGmos, z) ? String(d.zoneGmos[z] || '') : '';
   return g ? z + ' - ' + g : z;
 }
+/** The team a person picked or typed, as the form's list has it ({ team, zone }: the name as Teams & Staff files it and its zone), or null. The list is the teams of the
+    viewer's zones that the server sent with the registry (handbook Part 249): "Adding staff and choosing team should autofill zone". */
+function advTeamPick_(d, text){
+  var key = function(v){ return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toUpperCase(); };
+  var k = key(text), list = (d && d.teamZones) || [];
+  if (!k) return null;
+  for (var i = 0; i < list.length; i++) if (key(list[i].team) === k) return list[i];
+  return null;
+}
 /* HR'S REGISTRY: the sheet's DATABASE tab. Search is the card's own box; a row opens the form;
    New staff gets its ID generated (initials / running number / year) and its birth date read
    off the NIDA number. */
@@ -720,11 +729,18 @@ function advStaffForm(x){
        so a role typed another way puts the person on nobody's list. Free text stays allowed. */
     + '<div class="fld"><label>ROLE (kama Nafasi na ruhusa inavyouita / as Roles &amp; access spells it)</label><input id="asRole" list="asRoles" value="' + esc(String(v('role'))) + '">'
       + '<datalist id="asRoles">' + (m.roleNames||[]).map(function(r){ return '<option value="' + esc(r) + '">'; }).join('') + '</datalist></div>'
-    + fld('asRes', 'Residence', v('residence'))
-    + fld('asBank', 'BANK NAME', v('bank')) + fld('asAcc', 'ACCOUNTS', v('account'))
-    + '<div class="fld"><label>ZONE (chini ya GMO / under GMO) *</label><input id="asZone" list="asZones" value="' + esc(v('zone')) + '">'
+    /* A TEAM OR A ZONE, AND A CHOSEN TEAM FILLS THE ZONE (handbook Part 249): "Adding staff and choosing team should autofill zone - so put both team and zone where
+       one of them must be compulsory and not strictly which so a staff can be added with zone without team". The two stand together so that the zone is seen to fill. */
+    + '<div class="fld"><label>TIMU / TEAM (hiari / optional)</label><input id="asTeam" list="asTeams" autocomplete="off" value="">'
+      + '<datalist id="asTeams">' + (m.teamZones||[]).map(function(t){ return '<option value="' + esc(t.team) + '"' + (t.zone ? ' label="' + esc(t.zone) + '"' : '') + '>'; }).join('') + '</datalist>'
+      + '<div class="fldnote" id="asTeamNote">Chagua timu, zone hujazwa yenyewe. Timu au zone: moja inatosha. Timu inaandikwa kwenye cheo (mf. Field Officer - JINA LA TIMU)'
+        + (isNew ? '' : '; kwa aliyepo, chagua timu hapa ukitaka kuibadilisha tu') + '. / Pick a team and the zone fills in. A team or a zone: one is enough. The team is written into the role (e.g. Field Officer - TEAM NAME)'
+        + (isNew ? '' : '; for someone already here, pick a team only to change it') + '.</div></div>'
+    + '<div class="fld"><label>ZONE (chini ya GMO / under GMO)</label><input id="asZone" list="asZones" value="' + esc(v('zone')) + '">'
       + '<datalist id="asZones">' + (m.zones||[]).map(function(z){ var g = advZoneLabel_(m, z); return '<option value="' + esc(z) + '"' + (g !== z ? ' label="' + esc(g) + '"' : '') + '>'; }).join('') + '</datalist>'
       + '<div class="fldnote">Zone kama ilivyo kwenye Teams & Staff, ndiyo inayomfanya afisa aone jina lake. / The zone as Teams & Staff spells it: that is what lets an officer find this name.</div></div>'
+    + fld('asRes', 'Residence', v('residence'))
+    + fld('asBank', 'BANK NAME', v('bank')) + fld('asAcc', 'ACCOUNTS', v('account'))
     + fld('asNida', 'NIDA-No', v('nida'), 'text', ' inputmode="numeric"')
     + fld('asBirth', 'BIRTH DATE (kutoka NIDA / from the NIDA number)', v('birth_date') ? String(v('birth_date')).slice(0,10) : '', 'date')
     + fld('asG1', 'JINA LA MDHAMINI', v('guarantor1')) + fld('asG1P', 'SIMU YA MDHAMINI', v('guarantor1_phone'), 'tel')
@@ -732,6 +748,14 @@ function advStaffForm(x){
     + fld('asTin', 'TIN-No', v('tin')) + fld('asNssf', 'NSSF-No', v('nssf'))
     + '<button class="btn w" id="asSave">Hifadhi / Save</button>'
     + (isNew ? '' : advStatusBtns_(x)));
+  // A team picked or typed fills the zone with the team's own zone (a zone typed afterwards stays: it wins); a team with no zone says so and leaves the zone alone.
+  $('#asTeam').oninput = function(){
+    var t = advTeamPick_(m, $('#asTeam').value), note = $('#asTeamNote');
+    if (!t) return;
+    if (t.zone) $('#asZone').value = t.zone;
+    note.textContent = t.zone ? 'Zone imejazwa: ' + t.zone + '. / Zone filled in: ' + t.zone + '.'
+      : 'Timu hii haina zone kwenye Teams & Staff: andika zone. / This team has no zone on Teams & Staff: type the zone.';
+  };
   // The birth date follows the NIDA number as it is typed: its first eight digits, YYYYMMDD.
   $('#asNida').oninput = function(){
     var dg = String($('#asNida').value).replace(/\D/g, '');
@@ -739,13 +763,13 @@ function advStaffForm(x){
   };
   $('#asSave').onclick = function(){
     if (!$('#asName').value.trim()){ toast('Jina linahitajika. / The name is required.', true); return; }
-    if (!$('#asZone').value.trim()){ toast('Chagua zone. / Pick the zone.', true); return; }
+    if (!$('#asZone').value.trim() && !$('#asTeam').value.trim()){ toast('Chagua timu au zone. / Pick a team or a zone.', true); return; }
     srv('advStaffSave', { id: $('#asId').value, regDate: $('#asReg').value, name: $('#asName').value, phone: $('#asPhone').value, phone2: $('#asPhone2').value,
-      role: $('#asRole').value, residence: $('#asRes').value, bank: $('#asBank').value, account: $('#asAcc').value, zone: $('#asZone').value,
+      role: $('#asRole').value, team: $('#asTeam').value, residence: $('#asRes').value, bank: $('#asBank').value, account: $('#asAcc').value, zone: $('#asZone').value,
       nida: $('#asNida').value, birthDate: $('#asBirth').value, guarantor1: $('#asG1').value, guarantor1Phone: $('#asG1P').value,
       guarantor2: $('#asG2').value, guarantor2Phone: $('#asG2P').value, tin: $('#asTin').value, nssf: $('#asNssf').value,
       status: x ? x.status : 'Active' })
-      .then(function(r){ toast((r.created ? 'Imeongezwa / Added: ' : 'Imehifadhiwa / Saved: ') + r.id); closeDrawer(); render({ force:true }); })
+      .then(function(r){ toast((r.created ? 'Imeongezwa / Added: ' : 'Imehifadhiwa / Saved: ') + r.id + (r.team ? ' · ' + r.role : '') + ' · ' + r.zone); closeDrawer(); render({ force:true }); })
       .catch(function(e){ toast(String(e.message||e), true); });
   };
   if (!isNew) {
