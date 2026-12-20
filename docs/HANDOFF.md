@@ -16880,6 +16880,42 @@ reads the access codes and the registry once and writes at most a few access cod
   that is not a word of HR's name is never "kept" and the row says LOOK (no sign-in fits).
 - Not read by a second reader.
 
+### Part 242, addendum 3 -- the owner's answers of RUN-ME-121 and of RUN-ME-119 run again: the two doubled staff IDs are settled, one registration took its code's name back with 503 call logs (20 Dec)
+
+No new order. On 20 Dec, in the evening, the owner pasted two answer tables with no words (and a
+third, Part 243, addendum 1). Nothing of the tables is written here beyond what they say: the
+names and staff IDs in them are the owner's and are in no file of the repository.
+
+**1. RUN-ME-121.** Four rows, exactly the four the reading of RUN-ME-120 predicted (addendum 2,
+section 3): two staff IDs, each on two sign-ins of different names; for each, the sign-in whose
+name shares a word with the name HR holds for the staff ID is `KEPT`, and the other manager's
+sign-in is `CLEARED`. So **two managers' sign-ins no longer carry a staff ID, and the one they
+had was another manager's.** Nothing was marked LOOK: each staff ID was in the registry, Active,
+with exactly one name that fits. The file does not say how a manager came to carry a
+colleague's staff ID (nothing checked it before Part 244).
+
+**2. RUN-ME-119, run again after it: `36 | 1 | 1 | 503`.** 36 leader registrations carry a staff
+ID. **One registration took its access code's name back** (by the counts, the third manager's
+of addendum 2: before RUN-ME-121 two sign-ins carried his staff ID and the file could not
+choose; now exactly one does), **and 503 call logs went with it** (the calls that phone synced
+under HR's spelling since 15 Dec: the call boards add the manager's calls up under one name
+again). **One registration is still left:** its staff ID is on no named sign-in. By the counts
+it is the first row of RUN-ME-120, a manager whose phone finds its sign-in by the name, so there
+is nothing to do; RUN-ME-120, which is read-only, names it again if it is wanted.
+
+**3. What is true now.** (a) No staff ID is on two sign-ins of different names, and the guard of
+Part 244 holds it for every new typing. (b) Every GMO is linked, and so is a part of the
+managers. (c) **The two managers whose sign-ins were cleared have no staff link:** each types
+their OWN staff ID at the phone's sign-in or on the Dashboard card (the guard refuses a staff ID
+another sign-in carries), and the list that gives them theirs is the managers' staff ID list of
+A082: a read-only list of the manager codes beside the HR records that fit (never an access code),
+for the owner's yes, the next change of the leaders' matter.
+
+**4. Not done, said plainly.** Nothing was changed because of the answers. The undo of RUN-ME-121
+is the one comment line at its foot; it puts the cleared staff IDs back, that is, the fault, so
+it is the owner's only if a clearance was wrong. The name on a code is still not changed; the
+managers' codes are not linked by a block; nothing was seen on a live phone.
+
 ## Part 243 -- "Photos capturing in customer cards shouldn't be there unless the card has been opened from / during imprest filling": the camera leaves the phone's customer sheet and lives on a card opened from a follow-up imprest's own list (20 Dec)
 
 ### 1. The owner's words
@@ -16965,6 +17001,33 @@ Part 221 (#918, 14 Dec) put two camera buttons, *Picha ya mteja / Customer photo
 - No ready answer for the helper (the card serves a typed question while the AI is on), and no `hints` tip.
 - The kept browser checks still run by hand only. Two older portal checks (`portal-imprest.mjs`, `portal-repaint-wiring.mjs`) are still stale (Part 241).
 - Not read by a second reader.
+
+### Part 243, addendum 1 -- the owner's answer of RUN-ME-117: the pictures table and its imprest column are in, the follow-up list's table is not, because RUN-ME-107 was never run (20 Dec)
+
+No new order. The owner pasted the answer of `db/RUN-ME-117` with no words:
+`true | true | false | 0`.
+
+- `pictures_table_exists` true and `imprest_id_column_exists` true: the file ran; a picture taken
+  on a follow-up imprest's customer card has a place to be kept.
+- `followup_list_table_exists` **false:** `imprest_followup_refs` is not there, so
+  `db/RUN-ME-107` (Part 222, item 3 of the 12 Dec tasking: an imprest's purpose and scope, and the
+  frozen follow-up list) was **never run**. The camera of Part 243 is drawn only on a customer
+  card opened from a follow-up imprest's own list; with no RUN-ME-107 no request can carry a
+  purpose or a scope, no imprest has a follow-up list, and the camera has nothing to attach to.
+  **That file, not the camera, is what stands between the owner and the feature.**
+- `pictures_so_far` 0: nothing was stored before, as expected: the camera could not be reached.
+
+What was done. RUN-ME-107 was put through the shape rule and the real editor before it was
+pasted again: three of its comment lines held brackets or quotes (it was written before the rule
+was applied to every file); they are plain now and the statements are untouched. It was tried on
+a PostgreSQL made from the whole of `db/schema.sql`, sent as one message the way the editor
+sends it, twice: it prints `t | t`, the second run changes nothing, row security is on and the
+server's role can select and insert. Its text is in the chat with this reading.
+
+**Not done, said plainly.** RUN-ME-107 is the owner's to run. **RUN-ME-104, 105 and 110 are
+still marked NOT YET RUN in CHAT.md and may be in the same state: `db/RUN-ME-109` (read-only) says
+which, and covers only the files up to 107; extending it to every file since 104 is the next
+small change (item 25 of the 12 Dec tasking, ledger A122).**
 
 ## Part 244 -- "the match between a code and an HR record is never guessed": a staff ID belongs to one person, so a typed staff ID that another person's sign-in already carries is refused, at HOPE Calls' sign-in and on the Dashboard card (20 Dec)
 
@@ -17058,3 +17121,91 @@ form of the "own row" case in the pin was an empty list that asserted nothing ne
 - A person with two codes of different names (a nickname on one) who types the same staff ID on both
   is refused on the second: the rule is one staff ID, one name.
 - Not read by a second reader.
+
+## Part 245 -- "Auditlog tab shouldn't sort by users but roles, which next my continue to users in it": the Audit log is browsed by role first, then by the people of that role (20 Dec)
+
+The order is the 19 Dec message's second matter (ledger A112). The owner's word for a chooser is
+"sort" (29 Nov: "Add team sort ... so that I can choose team(s)"; 1 Dec: "ROLE SORTER" on the
+Access codes, which Part 191 read both ways), so this is read the same way: the screen's one list of
+every person who had acted in the window ("Kila mtu / Everyone") becomes a **role box first**, and
+the **person box follows the role**.
+
+**1. What was there (read in the code).** `VIEWS.audit` (`public/mod/reports.js`) drew the log newest
+first with an action box and a flat A-to-Z list of every person in the window. Nothing offered a role
+as a way in; the Role column was the stored text, so `Legal`, ` legal ` and `LEGAL` read as three.
+
+**2. What it is.**
+
+- A **role box** ("Cheo / Role", before the person box) with every role the window's acts carry and
+  how many acts each has (`LEGAL (3)`), the blank role named (`(hakuna cheo / no role)`). A role is
+  read as the Access codes sorter reads one (Part 191): blanks run together, any case. It is the
+  core's own filter (`r.actor_role_g`, made on the rows when the answer arrives): nothing is asked
+  of the server and no row is rebuilt.
+- The **person box follows the role**, as the Expected Defaulters' person box follows its role box
+  (`xdSyncLeaders_`): with a role chosen it lists that role's people only; with none chosen the same
+  people stand under their roles (`<optgroup>`); a person who is not of the role just chosen is
+  cleared, never left over an empty table, and the same on a screen drawn again for other dates
+  (`auClamp_`). A person who acted as two roles stands under both and is marked once.
+- **"Panga kwa cheo / Arrange by role"** stands the acts role by role and then person, with the
+  core's own two-level sort (`S.sort`, `S.sort2`); a click on any header takes the order back.
+  The log still **opens newest first**, as it always did: the arrangement is one press, not the
+  default (one line makes it the default if the owner says so).
+- The **Role column** reads the role the way the box does, so the rows, the box and the arrangement
+  agree on what a role is (sorted on the stored text, ` legal ` would have stood away from `LEGAL`).
+- A tile says how many roles acted (`Vyeo / Roles`); the first tile's caption says the log
+  **opens** newest first (it was "newest first", which stops being true after the arrangement).
+- The head is made again from the last answer when the role changes, and the remembered screen is
+  told (`auRolePick_`), so a repaint, a keystroke in the search box or a return to the tab keeps the
+  choice; the focus goes back to the role box (the repaint makes a new one).
+- Claudian-PMO's card for this screen (`admin-audit-log`) says the role-first boxes and the button
+  (371 characters: the card's text may not grow, a longer one costs another card its third place:
+  the compare tool showed one question lose it at 376).
+
+**3. Two faults found on the way, both put right.**
+
+- **`auditLog` was not in the page's `READ_FNS`** (the list of reads a screen may be remembered
+  for). Every use of the Audit log therefore threw away EVERY remembered screen (`VC.store = {}`) and
+  the Audit log itself was never remembered, so a return to it always came back with the boxes
+  cleared. It is in the list now (12 characters in the core page). This is the second function found
+  missing from that list (`leadersCheck`, Part 122): a read that is not named there is treated as a
+  write.
+- **The totals row** the core adds under every table read **"(hakuna cheo / no role)"** under Role
+  (my first getter) and a red **REFUSED** under Result (the old getter: `r.ok` is absent on a totals
+  row). Neither is an act: both columns read blank on it now (`auIsAct_`), tested and seen in the
+  picture.
+
+**4. Cost (CLAUDE.md section 1).** Nothing on `/api/upload` or `/api/call`; no server file changed;
+no read added or removed (the roles and people are worked out in the browser from the rows already
+sent: at most 300). One effect that is a saving: the Audit log no longer empties every other
+screen's memory when it opens. `BUILD 2026-12-20-b`: each browser reloads the portal page once; the
+reports module grew by 6.7 KB (6,655 bytes) and the core page by 12 characters (the ceiling test passes).
+
+**5. Checked.** `test/audit-role-first.test.mjs` (17 tests): the module's own code RUN on stand-ins
+and FED THE REAL ANSWER of the real `auditLog` (`portalApi` over the fake database), including a
+person called `constructor`, a role typed three ways, a blank role, a person who acted as two roles,
+hostile text in every box, the role pick (filter, person cleared, head made again, remembered screen
+told, one repaint, focus, nothing asked of the server), a screen drawn again for other dates, the
+totals row, and pins (ES5 only, `auditLog` in `READ_FNS`, the card's words held to the page's button);
+`tools/browser-checks/portal-audit-role.mjs`: **28 points in a real browser** against the real
+server (the boxes, the opening, one role, a person then another role, the arrangement, a keystroke in
+the search box, a return to the tab, a code that may read the log but not see codes, a role that may
+not, 390 pixels), the pictures looked at; the helper compared on **15,876 question-and-person pairs,
+0 differences**; **41 deliberate breaks on a copy: the first run caught 38 of 41**; the three misses
+were run by hand: two were real gaps in my tests (people sorted without regard to case; the caption)
+and are closed, the third (the roles' map made with a prototype) is an equivalent mutant (a role is
+upper-cased, so no key of `Object.prototype` can collide) and is kept as the belt it is.
+
+**6. Mistakes of mine.** The first arrangement sorted on the stored role text and would have split
+` legal ` from `LEGAL` (seen while writing the browser check's expectation, before it ran); the
+first Role getter put "no role" on the totals row (seen only in the picture, with every unit test
+green); my first card text was 442 characters, then 408, 387, 383 (the ceiling is 380 and the old
+text was 373); the first "return to the tab" point failed and the cause was not the change at all
+but the missing `READ_FNS` entry (found by printing the page's snapshot store in a throwaway flow,
+not by guessing); a test of arrays made inside a `vm` context failed `deepEqual` across realms
+(`Array.from` first).
+
+**7. Not done, said plainly.** Not seen on the live portal. The role counts are acts in the window
+shown (at most 300, today by default), not all time. "Arrange by role" is one press and not a
+remembered state, and the blank role sorts first in it (it sorts as text, as it does in the Access
+codes sorter). The log's other filters (action, dates) are as they were. The Hope Ai tab's chats are
+not touched. A person who acted as two roles is listed under both. Not read by a second reader.
