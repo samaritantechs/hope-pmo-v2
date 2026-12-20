@@ -4,7 +4,7 @@
     "c": 36,
     "k": 366,
     "n": 115,
-    "sure": 2240
+    "sure": 2241
   },
   "made": "2026-12-12",
   "rows": {
@@ -16514,6 +16514,12 @@
       "note": "",
       "sw": "Tarehe katika sehemu hii ya faili zimesomwa kama SIKU/MWEZI kwa sababu hakuna kilichoonyesha faili inaziandika kwa mpangilio gani. Kagua chache dhidi ya mfumo wa mikopo."
     },
+    "EN-ff99f5": {
+      "en": "Start date",
+      "flag": "",
+      "note": "",
+      "sw": "Tarehe ya kuanza"
+    },
     "EN-ffa964": {
       "en": "GM: authorise (closes the contract)",
       "flag": "",
@@ -16551,5 +16557,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2757
+  "total": 2758
 }
