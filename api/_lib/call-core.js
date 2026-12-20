@@ -13,6 +13,7 @@ import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
+import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
@@ -666,6 +667,13 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
         staffIdResolved = leaderStaffRow.id;
         if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id) {
+          /* A STAFF ID BELONGS TO ONE PERSON (handbook Part 244, 20 Dec 2026). On the owner's RUN-ME-120 answer two staff IDs each sat on two
+             sign-ins of DIFFERENT names: a second manager had typed the first one's staff ID here and nothing looked. ONE small read of the
+             access codes by the staff ID, made only where the write below is about to happen (a sign-in that types nothing, or the staff ID
+             the code already carries, never gets here), and a refusal in words when another sign-in under another name already carries it:
+             the sign-in is the one place the person is looking at, so it is said HERE, and the box left empty signs them in as before.
+             `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself. */
+          if (await staffIdOnAnotherName(db, leaderStaffRow.id, { code, name: u.name }) === true) throw new Error(STAFF_ID_TAKEN_PHONE);
           // The write is allowed to fail in total silence: a database that has not yet run
           // RUN-ME-114 has no such column, and that must never slow or block this sign-in --
           // the link is pure enrichment, same spirit as upsertSheddingCol_ above.

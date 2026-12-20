@@ -55,6 +55,7 @@ import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPh
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
 import { fraudCases, fraudFind } from './fraud.js';
 import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, lostRowId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
+import { staffIdOnAnotherName, STAFF_ID_TAKEN_PORTAL } from './staff-id-link.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
@@ -16674,6 +16675,9 @@ async function leaderStaffIdSet(db, user, p) {
   if (e1) throw new Error(e1.message);
   if (!staffRow) throw badRequest('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
   if (K(staffRow.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
+  // A staff ID belongs to one person (handbook Part 244): refused in words when another sign-in under another name already carries it.
+  // One small read, made only here where the write below is about to happen; an answer that cannot be had goes on as before the guard.
+  if (await staffIdOnAnotherName(db, staffRow.id, { code: user.code, name: user.name }) === true) throw badRequest(STAFF_ID_TAKEN_PORTAL);
   const { error: e2 } = await db.from('access_codes').update({ staff_id: staffRow.id }).eq('code', user.code);
   if (e2) {
     if (/column .*staff_id.* does not exist/i.test(e2.message || '') || /Could not find the 'staff_id' column/i.test(e2.message || '')) {
