@@ -643,14 +643,27 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
        is self-asserting, never a guess across the whole registry, and db/RUN-ME-114 is the
        column it lands on (access_codes.staff_id). Optional and never blocks a sign-in: a
        blank, unknown or Inactive id simply leaves this code exactly as before, and a stored
-       link from an earlier sign-in goes on winning even when nothing fresh is typed this time
-       -- "their names taken from HR" is kept true on every sign-in, not only the first. */
+       link from an earlier sign-in goes on winning even when nothing fresh is typed this time.
+
+       THE NAME ON A LEADER'S REGISTRATION STAYS THE ACCESS CODE'S (handbook Part 242, 20 Dec 2026).
+       From 15 to 20 Dec a linked leader's registration took HR's spelling of the name here, and
+       that name is the KEY the phone finds a leader by: the access code that gives the handset
+       its teams, live (leaderTeamsLive_), the admin test, the way across to the portal
+       (portalCode), a lost phone's handsets, and the leader's own Exp.Def list and Ripoti teams,
+       which are found by the name Teams & Staff carries, and Teams & Staff follows the access
+       codes (Part 121). A GMO whose code says two names and whose HR record says three was
+       therefore nobody's leader on his own phone from his next sign-in on: his own list fell
+       back to the whole team's, his teams to the copy made at sign-in, the way across to
+       "no code". The staff ID is what the sign-in proves and it is still written, on the code
+       and on the registration; the NAME the phone is found by is the code's, as namesOfRow
+       below has always said ("a leader, whose name is the access code's"). HR's spelling is
+       shown in the portal beside the sign-in (api/me.js, display only); it reaches the phone
+       when the access code's own name is the HR one. */
     const typedStaffIdKey = K(staffId).replace(/\s+/g, '');
     const effectiveStaffId = typedStaffIdKey || u.staff_id || null;
     if (effectiveStaffId) {
-      const { data: leaderStaffRow } = await db.from('staff_registry').select('id, name, status').eq('id', effectiveStaffId).maybeSingle();
+      const { data: leaderStaffRow } = await db.from('staff_registry').select('id, status').eq('id', effectiveStaffId).maybeSingle();
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
-        name = leaderStaffRow.name;
         staffIdResolved = leaderStaffRow.id;
         if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id) {
           // The write is allowed to fail in total silence: a database that has not yet run
