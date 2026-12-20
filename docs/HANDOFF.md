@@ -16761,6 +16761,125 @@ tables.
   built.
 - Not read by a second reader.
 
+### Part 242, addendum 2 -- the owner's answers of Block E and RUN-ME-120: all sixteen GMO sign-ins are linked, two staff IDs each sit on two sign-ins of different names, and one block takes a staff ID off the sign-in that does not fit it (RUN-ME-121) (20 Dec)
+
+No new order. On 20 Dec, in the afternoon, the owner pasted the answer tables of Block E and
+`db/RUN-ME-120` with no words. Nothing of those tables is written here beyond what they say.
+
+**1. Block E.** Both rows read `LINKED NOW`, `ROLE NOW GMO` and the zone of the code's teams. So
+**all sixteen GMO sign-ins are linked to their HR records** (five already were, nine by RUN-ME-118,
+two by Block E), and both records the two men could not find themselves on now read GMO in the
+zone of their teams: they can find themselves on HR staff data and on the advance and leave
+request lists. Nothing is left to run for the GMOs.
+
+**2. RUN-ME-120's four rows** (the leader registrations RUN-ME-119 left):
+
+| Row | What the table says | What it needs |
+|---|---|---|
+| a manager, one registration | the staff ID is on no named sign-in; exactly one sign-in carries the name on the phone | nothing: the phone finds its sign-in |
+| a manager, two registrations (two phones) | the staff ID is on TWO sign-ins, the manager's own and another manager's; the phone finds its sign-in | nothing for the phones |
+| a manager, one registration | the staff ID is on TWO sign-ins, one under his first name and one under another manager's name; NO sign-in carries the name on the phone (HR's three-word name) | signs out of HOPE Calls and in again |
+
+**So two staff IDs each sit on two sign-ins of different names.** RUN-ME-119 settles a leader's
+registration only when exactly ONE named sign-in carries the staff ID, so it had to leave these.
+In both cases one sign-in is the person's own (its name shares a word with HR's name for the ID)
+and the other is another manager's, under another name.
+
+**3. How that can happen (read in the code, not seen on the book).** A leader who types a staff
+ID at the phone's sign-in has it written on the access code they signed in with
+(`register()`'s leader branch, `typedStaffIdKey`), and the Dashboard card "My Staff ID"
+(`leaderStaffIdSet`) does the same: for ANY Active staff ID, with no look at whether another
+sign-in already carries it. So a manager who typed a colleague's staff ID (or his own, wrong by a
+digit) put a second sign-in on it. Which way it happened is not known; the sign-in whose name
+fits HR's name is the likelier owner of the ID. What it costs: everything that finds "the one
+sign-in that carries this staff ID" (RUN-ME-119, the link a leader's registration is brought into
+line by) refuses when there are two.
+
+**4. `db/RUN-ME-121`: a staff ID may sit on the sign-ins of ONE name only.** One statement
+(with its log table), 4,153 characters, pasted in the chat. For every staff ID found on sign-ins
+of two or more DIFFERENT names (blanks run together and any case read as one name, so one person
+with two codes of one name is never "doubled"; a lost phone's sign-in and a sign-in with no name
+are not counted) it reads the name HR holds for that ID:
+
+- a sign-in name **fits** when it shares a whole word of three or more letters with the HR name
+  (words are split on every character that is not a letter; the words must be EQUAL, never
+  contained one in the other, so SAIDIA is not SAIDI; a word of two letters never fits);
+- when the HR record is found, Active (every record of that ID is Active) and **exactly ONE name
+  fits**, the staff ID stays on that name and is taken off the other sign-ins (by their row, never
+  by name alone) and every sign-in cleared is a row of `public.staff_id_dedupe_log` (name, role,
+  staff ID, the name it was kept on; row level security on);
+- anything else changes nothing and the row says why: `LOOK: the staff ID is not in the
+  registry`, `the record is Inactive`, `no sign-in name shares a word with the registry name`, or
+  `more than one name shares a word with the registry name` (two namesakes: it never chooses);
+- it prints one row for each sign-in of each doubled staff ID: the staff ID, the registry name,
+  the sign-in as name and role, and `KEPT`, `CLEARED` or `LOOK`; where nothing is doubled it prints
+  the single row `NO STAFF ID IS ON SIGN-INS OF TWO DIFFERENT NAMES: nothing to do` (the SQL
+  editor shows only the last statement's result);
+- it never writes a staff ID anywhere (it only sets one to nothing) and prints no access code: a
+  sign-in is named by its name and its role, reached by its row; the undo is one comment line at
+  the foot (the staff ID goes back only to a sign-in that carries none now); a second run changes
+  nothing.
+
+On the owner's own RUN-ME-120 answer it would take the staff ID off the other manager's sign-in
+in both cases. **That is a reading of one table, not of the book:** the file reads EVERY
+sign-in, so it can list more doubled staff IDs than RUN-ME-120's four registrations showed; each
+one it does not decide says LOOK and why.
+
+**5. After it: RUN-ME-119 again, so that the third manager's phone finds its sign-in at once.**
+Once the staff ID is on ONE sign-in, RUN-ME-119 (idempotent) gives that leader's registration the
+name of that sign-in, so the phone finds its teams by name with no sign-out. Without it the
+leader signs out of HOPE Calls and in again, or waits for Friday's sign-out (Part 211): the
+sign-in writes the access code's name since #949.
+
+**6. Checked.** `tools/db-checks/staff-id-once.mjs` runs the file on a PostgreSQL made from the
+whole of `db/schema.sql`, with made-up people: nineteen cases, one for each state a doubled
+staff ID can be in (two names with one fit, the fit a first name only, three sign-ins with one
+fit, two namesakes that both fit, no name that fits, a staff ID not in the registry, an Inactive
+record, one person with two codes of one name, a lost phone beside the right sign-in, a sign-in
+with no name, the staff ID and the name typed with blanks and small letters, a shared word of two
+letters only, a longer word that does not fit by its beginning, a staff ID on one sign-in only,
+names typed in small letters, a registry id typed with a blank, a cleared name that has another
+sign-in with its own staff ID, two registry records of one id with one Inactive, a name joined by
+a dash). Every printed row (32), every cell left, every log row and the table's row level
+security equal what was worked out by hand; no marker code is printed; no HR record is different
+afterwards; a second run changes nothing and its only rows are LOOK; the undo puts every staff ID
+back; a book with nothing doubled prints the one line and writes nothing; two builds of the
+scratch database read the same after the file (so a break is caught by what it does, never by a
+time stamp); **twenty-four deliberate breaks of the text, all caught**, each judged on two
+books (the main one and one with nothing doubled, which is the only place the "nothing to do" row
+shows). `test/staff-id-once.test.mjs` (6 tests) pins the shape, that no access code column is
+named, what counts and what fits, how it decides and what it says, its two writes, the log, the
+row level security and the undo line, and that every line the check's breaks cut is in the file.
+The shape rule (`tools/paste-checks/lint.mjs`) and the real editor in all four ways
+(`typed-paste.mjs`): the same. The whole suite: the count is in the pull request.
+
+**7. Cost (CLAUDE.md section 1).** None to the system: SQL for the owner, a kept check, pins and
+words. Nothing on `/api/upload` or `/api/call`; no page changed; nothing reloads. The statement
+reads the access codes and the registry once and writes at most a few access codes, by hand.
+
+**8. Mistakes of mine.**
+
+1. The break list of the check was first judged on one book. The break "the row does not say it
+   is nothing to do" is visible only on a book where nothing is doubled, so it passed; the judge
+   reads two books now. The lesson is the one of Part 144 again: a break of a rule that shows
+   only where something is ABSENT needs that book in the judge.
+2. The pin test's first extractor of the check's breaks took `out.split('\n')` for a break
+   (`t.split` matched the end of `out`): found at its first run, anchored at a word boundary.
+3. Two of the check's break entries were first written as an odd `... .constructor === Function
+   ? ... : null` expression; they are plain functions now.
+
+**9. Not done, said plainly.**
+
+- Nothing was run on the live book from here. **RUN-ME-121's answer is the owner's to paste
+  back.** Until it is run the two doubled staff IDs stay doubled.
+- **The guard is not built yet** (the next change): the phone's sign-in and the Dashboard card
+  still write a typed staff ID on a sign-in when another sign-in already carries it.
+- The managers' codes are not linked by a block (they link themselves when they type their staff
+  ID); the name on a code is not changed; the missing-pieces form (A109) is not built.
+- A fit is a shared whole word of three letters or more: a manager whose sign-in is a nickname
+  that is not a word of HR's name is never "kept" and the row says LOOK (no sign-in fits).
+- Not read by a second reader.
+
 ## Part 243 -- "Photos capturing in customer cards shouldn't be there unless the card has been opened from / during imprest filling": the camera leaves the phone's customer sheet and lives on a card opened from a follow-up imprest's own list (20 Dec)
 
 ### 1. The owner's words
