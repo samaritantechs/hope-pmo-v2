@@ -59,7 +59,7 @@ const db = fakeDb({
     { code: 'GMO5', name: 'KOMBO FAKI', role: 'GMO', teams: ['KIGOMA'], tabs: [], supervisor: null, staff_id: 'ZZZ/999/2026' },
     { code: 'MGR1', name: 'NURU MGR', role: 'MANAGER', teams: ['HIMO'], tabs: [], supervisor: null, staff_id: 'MMM/005/2026' },
   ],
-  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'HELPER', tabs: ['usermgmt', 'teams'] }, { role: 'GMO', tabs: [] }, { role: 'MANAGER', tabs: [] }],
+  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'HELPER', tabs: ['usermgmt'] }, { role: 'GMO', tabs: [] }, { role: 'MANAGER', tabs: [] }],
   staff_registry: [
     person('GGG/001/2026', 'ASHA KIMARO HASSAN', 'GMO', 'OLD ZONE'),
     person('GGG/003/2026', 'JUMA BAKARI', 'GMO', 'OLD ZONE', 'Inactive'),
@@ -214,8 +214,8 @@ await section('4. a change of code', async () => {
 });
 
 /* ---------------------------------------------------------------------------------------------- 5. a person who may not edit HR staff data
-   (the helper holds User management AND Teams & Staff: the User management screen also reads the Teams list, which that tab alone does not unlock; found while building
-   this and recorded in Part 250, not changed here) */
+   (the helper holds User management and NOTHING else; it held Teams & Staff too until Part 251, because the screen read the Teams list, which that tab alone does not
+   unlock: found while building this, recorded in Part 250 and put right in Part 251) */
 await section('5. a person who may not edit HR staff data', async () => {
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const helper = await pageOf(ctx, 'helper');

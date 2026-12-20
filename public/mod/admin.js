@@ -775,12 +775,15 @@ function wireAcRole_(){
 }
 
 VIEWS.settings = function(){
-  /* accessCodes, officerAccounts and the team count moved to VIEWS.usermgmt (above):
-     this screen no longer fetches any of the three. */
+  /* accessCodes and officerAccounts moved to VIEWS.usermgmt (above): this screen no longer fetches either. THE TEAM COUNT STAYS HERE (handbook Part 251): it is what the
+     sales-target line under the weekly target multiplies by, so it is read with this screen, whichever screen the session opened first (the one list the page remembers
+     for a while, srvTeams_). A list that cannot be read is no reason for Settings not to open: the line then counts one team. */
   return Promise.all([srv('settings'), srv('systemOpenGet'),
       // The roles that sign in through the app only (handbook Part 182). Its failure is drawn on its own card: it never takes Settings down.
-      srv('linkRolesGet').catch(function(e){ return { failed: String((e && e.message) || e) }; })]).then(function(r){
-    var st=r[0], so=r[1], lr=r[2];
+      srv('linkRolesGet').catch(function(e){ return { failed: String((e && e.message) || e) }; }),
+      srvTeams_().catch(function(){ return null; })]).then(function(r){
+    var st=r[0], so=r[1], lr=r[2], tm=r[3];
+    if (tm && tm.rows) S.teamCount = tm.rows.length;
     var sg = S.storage || null;
     if (!sg){
       /* Fired, not awaited: the tab paints now and this fills the storage panel when it
@@ -1004,10 +1007,11 @@ VIEWS.settings = function(){
    these exactly as before; a role ticked for usermgmt alone now ALSO reaches them, without
    being handed the business settings, the system switch or the AI configuration too. */
 VIEWS.usermgmt = function(){
-  return Promise.all([srv('accessCodes'), srv('officerAccounts'), srvTeams_()]).then(function(r){
-    var ac=r[0], cu=r[1], tm=r[2];
+  /* TWO READS, BOTH ITS OWN (handbook Part 251). The screen also asked for the Teams list, only to count the teams for Settings' sales-target line, and that list answers to
+     Teams, Settings and Adjust: a person who holds User management and nothing else was refused it and never saw the screen. The count is Settings' business (below). */
+  return Promise.all([srv('accessCodes'), srv('officerAccounts')]).then(function(r){
+    var ac=r[0], cu=r[1];
     S.officers = cu;
-    S.teamCount = (tm.rows||[]).length;
     S.roles = ac.roles || [];
     // The roles card and its drawer read S.roleMeta, as they did on Settings.
     S.roleMeta = { roles: ac.roles || [], allTabs: ac.allTabs || [] };

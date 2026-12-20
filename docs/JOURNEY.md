@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 20 December 2026, after #959.**
+**As of 20 December 2026, after #960.**
 
 ## The twenty-eight tasks of the standing order of 12 December
 
@@ -14,7 +14,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 
 | # | Task | Status | Where |
 |---|---|---|---|
-| 1 | A USER MANAGEMENT tab: Roles & access, Access codes and Field officer accounts move off Settings | DONE | #903 (Part 212) |
+| 1 | A USER MANAGEMENT tab: Roles & access, Access codes and Field officer accounts move off Settings | DONE | #903 (Part 212), #960 (Part 251) |
 | 2 | Gamification: five-star ratings | DONE | #904, #909, #911, #913 (Parts 213, 216) |
 | 2b | Gamification: medal tiers, points and the weekly bonus per tier | NOT STARTED: staged behind the owner's own points pilot ("we'll pilot earned points in the next week") | CHAT.md section 2 |
 | 3 | Imprest overhaul: purpose, never-shrinking follow-up customer list, scope by zone, team or staff | DONE: `db/RUN-ME-107` was run on 20 Dec | #919 (Part 222) |

@@ -997,7 +997,8 @@ test('THE SETTINGS CARD DRAWS THE SERVER\'S ANSWER AND DECIDES NOTHING: a tick f
     assert.match(h, /could not be read for now/); assert.ok(!/id="lrSave"/.test(h), 'no Save on a card that could not be read'); assert.ok(!/<haijibu>/.test(h));
   }
   // loaded beside the other answers, and its failure never takes Settings down
-  assert.match(admin, /srv\('linkRolesGet'\)\.catch\(function\(e\)\{ return \{ failed: String\(\(e && e\.message\) \|\| e\) \}; \}\)\]\)\.then\(function\(r\)\{/);
+  // (the pin is on the read and its catch, not on what stands after it in the wave: Settings also reads the teams, handbook Part 251)
+  assert.match(admin, /srv\('linkRolesGet'\)\.catch\(function\(e\)\{ return \{ failed: String\(\(e && e\.message\) \|\| e\) \}; \}\)[,\]]/);
   assert.match(admin, /\+ linkRolesCard_\(lr\)/);
   const app = await readFile(new URL('../public/app.html', import.meta.url), 'utf8');
   assert.match(app, /var lrSave = document\.getElementById\('lrSave'\);\n  if \(lrSave\) lrSave\.onclick = function\(\)\{/, 'wired by wireForms on every paint, an on-handler only');
