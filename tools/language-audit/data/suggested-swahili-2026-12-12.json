@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 380,
+    "k": 381,
     "n": 117,
-    "sure": 2251
+    "sure": 2260
   },
   "made": "2026-12-12",
   "rows": {
@@ -433,6 +433,12 @@
       "flag": "",
       "note": "",
       "sw": "Anwani ya API (si lazima)"
+    },
+    "EN-0593ac": {
+      "en": "the role's team and the zone change.",
+      "flag": "",
+      "note": "",
+      "sw": "timu ya cheo na zone vinabadilika."
     },
     "EN-059a13": {
       "en": "owed at notice",
@@ -2702,6 +2708,12 @@
       "note": "",
       "sw": "Mauzo kwa mwezi"
     },
+    "EN-27ebb4": {
+      "en": "anakuwa Inactive.",
+      "flag": "k",
+      "note": "already Swahili; Inactive is the staff registry's own status word and stays as the registry spells it",
+      "sw": "anakuwa Inactive."
+    },
     "EN-27eeb7": {
       "en": "Rejected",
       "flag": "",
@@ -3836,6 +3848,12 @@
       "note": "",
       "sw": "Bike"
     },
+    "EN-3a204b": {
+      "en": "How do I ask that a staff be moved to another team or switched off?",
+      "flag": "",
+      "note": "",
+      "sw": "Naombaje mfanyakazi ahamishwe timu au atolewe kazini?"
+    },
     "EN-3a2303": {
       "en": "not yet",
       "flag": "",
@@ -4927,6 +4945,12 @@
       "flag": "",
       "note": "",
       "sw": "Ripoti ya siku ya mkoa imewekwa"
+    },
+    "EN-4b7ced": {
+      "en": "Open Staff changes, tap the staff, choose Move to another team or Switch off, write a short reason and send. Nothing changes until Hope Admin says yes. Your requests and their answers are under the list; a waiting one can be taken back. A manager reaches the staff of their own teams; a GMO the whole zone, and may ask to move one to another zone.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua Mabadiliko ya wafanyakazi, gusa jina la mfanyakazi, chagua Hamisha kwenda timu nyingine au Mtoe kazini, andika sababu fupi kisha Tuma. Hakuna kinachobadilika hadi Hope Admin akubali. Maombi yako na majibu yake yako chini ya orodha; ombi linalosubiri unaweza kulirudisha. Meneja anafikia wafanyakazi wa timu zake; GMO wa zone nzima, na anaweza kuomba mtu ahamie zone nyingine."
     },
     "EN-4b8544": {
       "en": "Open window",
@@ -9278,6 +9302,12 @@
       "note": "",
       "sw": "Chagua faili kwanza."
     },
+    "EN-8ebc38": {
+      "en": "they become Inactive.",
+      "flag": "",
+      "note": "",
+      "sw": "wanakuwa Inactive."
+    },
     "EN-8ecda2": {
       "en": "Recovery — mwezi",
       "flag": "n",
@@ -12272,6 +12302,12 @@
       "note": "",
       "sw": "mf. Mali za biashara na za nyumbani"
     },
+    "EN-ba15df": {
+      "en": "You see the staff of your own teams only (those whose HR card names a team).",
+      "flag": "",
+      "note": "",
+      "sw": "Unaona wafanyakazi wa timu zako tu (wale ambao kadi yao ya HR inataja timu)."
+    },
     "EN-baa5fb": {
       "en": "Wanaostahili / eligible: defaulters with {1}+ missed installments (DC)",
       "flag": "n",
@@ -14162,6 +14198,12 @@
       "note": "",
       "sw": "Timu kwa mkoa"
     },
+    "EN-d7fd71": {
+      "en": "The top card of Hope Admin lists the requests waiting, oldest first. Tap a row, read the reason (and the out-of-zone flag), then Approve or Decline; a decline needs a reason. Approve changes HR's register at once: they become Inactive, or the team and zone change. Access codes are not touched. The admin, or a role named in Settings under Staff changes, decides.",
+      "flag": "",
+      "note": "",
+      "sw": "Kadi ya juu ya Hope Admin inaorodhesha maombi yanayosubiri, ya zamani juu. Gusa safu, soma sababu (na alama ya nje ya zone), kisha Kubali au Kataa; ukikataa andika sababu. Kubali kunabadilisha rejista ya HR mara moja: anakuwa Inactive, au timu na zone vinabadilika. Misimbo ya kuingia haiguswi. Admin, au wadhifa ulioandikwa kwenye Settings chini ya Mabadiliko ya wafanyakazi, ndio wanaoamua."
+    },
     "EN-d802d2": {
       "en": "No data",
       "flag": "",
@@ -15758,6 +15800,12 @@
       "note": "name, unit or abbreviation: keep as it is",
       "sw": "HOPE Live"
     },
+    "EN-f2bf38": {
+      "en": "(yours: take it back under \"My requests\")",
+      "flag": "",
+      "note": "",
+      "sw": "(ni lako: lirudishe chini ya \"Maombi yangu\")"
+    },
     "EN-f304e6": {
       "en": "and {1} of them opened in {2} or later",
       "flag": "",
@@ -16142,6 +16190,12 @@
       "note": "",
       "sw": "simu {1} (mipigo {2})"
     },
+    "EN-f84078": {
+      "en": "You see every staff of your zones; you may also ask to move someone to a team of another zone (Hope Admin sees it as out of zone).",
+      "flag": "",
+      "note": "",
+      "sw": "Unaona wafanyakazi wote wa zone zako; unaweza pia kuomba mtu ahamie timu ya zone nyingine (Hope Admin ataiona kama ya nje ya zone)."
+    },
     "EN-f85bdc": {
       "en": "figure",
       "flag": "k",
@@ -16405,6 +16459,12 @@
       "flag": "",
       "note": "",
       "sw": "Maelezo ya ufunguo: pengo"
+    },
+    "EN-fc5d35": {
+      "en": "How do I approve or decline a staff change request at Hope Admin?",
+      "flag": "",
+      "note": "",
+      "sw": "Nakubali au kukataa vipi maombi ya mabadiliko kwenye Hope Admin?"
     },
     "EN-fc7d9e": {
       "en": "{1} rows live",
@@ -16713,5 +16773,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2784
+  "total": 2794
 }

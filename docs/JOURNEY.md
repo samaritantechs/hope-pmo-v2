@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #974.**
+**As of 21 December 2026, after #975.**
 
 ## In plain words
 
@@ -22,7 +22,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Field officers sign in with the team code, their staff ID and phone; the call reports list only officers who signed in that way, under the name HR holds.
 - Training and Feedback is a tab of the system and no longer a tab of the calling screen of HOPE Calls, and leaders have a feedback register.
 - Weekly accommodation has a leader's own tab, a Finance report and one benchmark for each role.
-- New leaders upload an appointment letter and confirm training under a Hope Admin tab, with two Mondays' grace.
+- A Hope Admin tab lists each new leader's onboarding state, with two Mondays' grace before it blocks the weekly Accommodation.
 - Funds and Finance are one menu tab each: Funds holds the advance request, the imprest request and accommodation; Finance holds the summary page (the month's advances and imprest and the week's accommodation), the approvals, the reports and the imprest check; a person sees only the services their role holds, as buttons at the top of the tab.
 - The phone's report screen (Ripoti) has thin widgets and counts customers talked to; the top fifty field officers of the week are ranked by how many customers they reached.
 - A complaint filed with a customer's reference or docket shows on that customer's card.
@@ -34,17 +34,20 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Sorting a table of leaders keeps each leader's subtotal under their own teams.
 - Photos the system receives are made small before they are kept.
 - The helper (Claudian-PMO) explains the leader staff-ID link: what the Dashboard card where a team leader types their own staff ID is for, what the optional staff-ID box at the leader sign-in of HOPE Calls is for, what typing the ID changes (the portal shows the name as HR spells it) and what it does not (the access code still signs in), and what to do when an ID is not on HR's list, is inactive or is already linked to another person.
+- The owner ran the list of who holds which Funds and Finance service, and it was read: nothing had to be moved into the new tabs, and nobody holds a Funds or Finance service by a private tick alone (Accommodation, the Finance summary, the imprest check and the reports belong to Management and the admin, the Advance approval desk to eight roles).
+- The owner ran the list of which database files are already run, and it was read: ten are in the book, one can only be told by its rows, and two were still to run, which the owner then ran the same day (next bullet).
+- The two small database files that were still to run were run on 21 December: the table that marks a weekly accommodation payout as paid and the table that keeps a leader's appointment letter and training confirmation are in the book, so Finance can mark a payout paid in the Accommodation report and the Hope Admin tab can keep a leader's letter and training confirmation; a leader who took up a team on or after 14 December and has neither kept by the second Monday after the start now reads as not meeting the Accommodation benchmark.
 
 **Begun, not finished**
 
-- A read-only list of which Funds and Finance services each role and each person holds is built, and it waits for the owner to run it and bring the answer back: it changes nothing, it prints no access code, and it is read the way the sign-in reads it, so nothing has to be moved into the new tabs (a tab is only ever shown to somebody who holds one of its services).
+- The HR shift and inactivation workflow is built: a leader opens the new Staff changes tab, taps one of their staff and asks that they be moved to another team or switched off (a manager within their own teams; a GMO across the zone, and out of it); every request waits at the top of the Hope Admin tab for the admin's yes or no, and only a yes changes the HR register. It waits for the owner to run one small database file, to tick the new tab for the roles that may ask and to name any other roles in Settings; the helper already knows both screens.
 - The Points report, a Finance tab: for one week it shows what each person earned from daily tasks, portfolio calls, follow-up customers and a leader's weekly performance, the level and bonus that a ladder the owner types would give, a blacklist and a pilot card, and Finance can mark a person paid. Its two small tables are in the book and each finished week's calls are kept every night; it waits for the owner to type the bonus for each level: until a ladder is saved nobody is given a level and nothing is paid.
 - One NIDA on one card: the staff upload and the SQL staff scripts do not look at the NIDA yet, and the four numbers the register already holds twice wait for each person's real NIDA, which the owner supplies.
 - Leaders signing in by staff ID: most GMOs are linked to their HR record, managers are not, and the name on a leader's access code is not yet brought into line with HR.
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
-- The progress-check SQL now says, for each of the thirteen migration files since the first of these that change the book, whether it is run, not run or only partly run, and what is missing; it changes nothing and prints no name or code, and it waits for the owner to run it and bring the answer back (a file written after it is added to it at once, and a test fails until it is).
+- The progress-check SQL now says, for each of the fourteen migration files since the first of these that change the book, whether it is run, not run or only partly run, and what is missing; it changes nothing and prints no name or code, and it waits for the owner to run it once more, after the staff-change file, and bring the answer back (a file written after it is added to it at once, and a test fails until it is).
 - The WhatsApp announcement of everything that is live.
 
 **Next, in this order**
@@ -53,7 +56,6 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Ordered, not started**
 
-- The HR shift and inactivation workflow, approved at Hope Admin.
 - Imprest requests tied to performance and points.
 - A Recommendations tab, warnings about under-performing managers, GMOs and OPMs, and the promotion-recommendation workflow.
 - A Bundle Report for data usage, with data requests on the Advance request.
@@ -75,14 +77,14 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 5 | Training and Feedback tab for field officers, and the FO Feedbacks tab | PARTLY: built, and its "Mafunzo" tab has left the calling screen (A120); `db/RUN-ME-110` was run (21 Dec); its review is fixed (A133); it waits for the owner's tick of Training for the role FIELD OFFICER on Roles & access | #923, #964, #968 (Parts 227, 254, 257) |
 | 6 | Follow-up photos of a customer and a guarantor, with comments | DONE: moved on 20 Dec to the customer card opened from a follow-up imprest | #918, #951 (Parts 221, 243) |
 | 7 | Imprest retirement gated on feedback, then the Imprest check tab | DONE (the retirement form lacked its two boxes until 19 Dec) | #927, #946 (Parts 230, 241) |
-| 8 | Weekly Accommodation tab and the Accommodation report | DONE | #914 (Part 218) |
+| 8 | Weekly Accommodation tab and the Accommodation report | DONE: built and merged; `db/RUN-ME-104` (the table that marks a payout) was run by the owner on 21 Dec (its own check row read true), so the report can mark a payout paid | #914 (Part 218) |
 | 9 | Drivers and fleet: the car-icon switch and the driver window | NOT STARTED: last, by the owner's order; the legacy app's source is filed as reference | #905 |
-| 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE | #915 (Part 219) |
-| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | PARTLY: the Finance summary (#916) and, after the owner's correction of 21 Dec (A130), Funds and Finance as ONE menu tab each with the services as buttons at the top (#966) are done; the read-only list of who holds which service (A134) is built and waits for the owner to run it | #916 (Part 220); #966 (Part 256); #971 (Part 259) |
+| 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE: built and merged; `db/RUN-ME-105` (the table that keeps a letter and a training confirmation) was run by the owner on 21 Dec (its own check row read true), so the tab can keep both | #915 (Part 219) |
+| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | DONE: the Finance summary (#916) and, after the owner's correction of 21 Dec (A130), Funds and Finance as ONE menu tab each with the services as buttons at the top (#966) are done; the read-only list of who holds which service (A134, #971) was run by the owner on 21 Dec and read: nothing had to be moved into the new tabs | #916 (Part 220); #966 (Part 256); #971 (Part 259) |
 | 12 | Interfaces beautiful, not mechanical (a standing principle); the stars' place; the HOPE Loan dot gone | DONE | #904, #909 (Parts 213, 216) |
 | 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: the by-role boards are built (A113) on the measures the system already gives each role and wait for the owner's look, because the 12 Dec paragraph could not be read again word for word; the early collection and PMO recovery officers' boards keep the plain columns | #929, #931, #932, #933, #934, #935, #936, #972 (Parts 231 to 236, 260) |
 | 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |
-| 15 | HR shift and inactivation workflow, per role, approved at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 15 | HR shift and inactivation workflow, per role, approved at Hope Admin | PARTLY: built; no request can be kept until the owner runs db/RUN-ME-126 and ticks the new tab for the roles that may ask; every request waits for Hope Admin's yes | #975 (Part 263) |
 | 16 | Imprest performance tied to points | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 17 | A Recommendations tab | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 19 | Warnings about under-performing managers, GMOs and OPMs, at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
@@ -91,7 +93,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 22 | Bundle Report: data usage, MB requests on the Advance request | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 23 | Who sees whose Ripoti, by role, set in Settings | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 24 | Photo-verification points for a leader's defaulter visit | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
-| 25 | Analysis SQL, so the owner can check progress | PARTLY: `db/RUN-ME-109` says, for each of the thirteen files since 104 that change the book, whether it is run, partly run or not run, and what is missing; it waits for the owner to run it and paste the answer back | #922, #973 (Parts 226, 261) |
+| 25 | Analysis SQL, so the owner can check progress | DONE: `db/RUN-ME-109` says, for each of the files since 104 that change the book, whether it is run, partly run or not run, and what is missing; the owner ran it on 21 Dec and the answer was read (ten applied, 119 cannot be told by looking, 104 and 105 not run) | #922, #973 (Parts 226, 261) |
 | 26 | Every image the system receives is compressed to a low size | DONE as a standing rule: the camera code compresses before it sends | CHAT.md section 2 |
 | 27 | The WhatsApp announcement of what is live, in English and Swahili | PARTLY: two texts were given on 13 Dec; one for the whole journey is owed once a meaningful chunk is live | CHAT.md section 2 |
 | 28 | A complaint with a customer's REF or docket is on that customer's card | DONE | #912 (Part 217) |

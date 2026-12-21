@@ -295,7 +295,10 @@ test('THE HELPER STILL READS NOTHING THE TWO PATHS THAT NEVER SLOW DOWN COULD FE
 test('NO STAFF NAME, PHONE NUMBER OR CODE IS WRITTEN INTO ANY FILE OF THIS CHANGE: the two names are typed in Settings', () => {
   const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
   const admin = src('public/mod/admin.js');
-  const grp = admin.slice(admin.indexOf("id:'claudianContacts'"), admin.indexOf("id:'rotation'"));
+  // The group ends where the NEXT group begins, whichever group that is: it used to end at the one named 'rotation', which counted in any group
+  // placed between the two (the Staff changes group of Part 263 did, and its blank approvers box read as a third blank name).
+  const from = admin.indexOf("id:'claudianContacts'");
+  const grp = admin.slice(from, admin.indexOf("{ id:'", from + 1));
   assert.ok(grp.includes("key:'CLAUDIAN_CONTACT_PMO_DATA'") && grp.includes("key:'CLAUDIAN_CONTACT_ADMIN'"), 'the two rows are on the Settings page');
   assert.equal((grp.match(/dflt:''/g) || []).length, 2, 'both start blank: the owner types the names');
   for (const e of FAQ.filter(x => x.id === 'code-contacts')) assert.ok(!/PMO Data \(|Admin \(/.test(e.sw.a + e.en.a), 'no name in the ready answer');

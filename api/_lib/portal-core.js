@@ -80,6 +80,9 @@ import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
 import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing, looseSame } from './holders.js';
 import { ONBOARDING_STARTS, onboardingState } from './onboarding.js';
+import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY, STAFF_CHANGE_ZONE_DEFAULT, STAFF_CHANGE_APPROVER_KEY, STAFF_CHANGE_APPROVER_DEFAULT,
+  STAFF_CHANGE_KEYS, STAFF_CHANGE_FILE, STAFF_CHANGE_NOLEVEL, STAFF_CHANGE_DECIDE_WHO, STAFF_CHANGE_KEEP_DAYS, STAFF_CHANGE_DECIDED_SHOWN, STAFF_CHANGE_MINE_SHOWN,
+  levelOf, canDecide, teamOfRole, cleanText, askProblem } from './staff-change.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
@@ -7464,6 +7467,218 @@ async function hopeAdminConfirmTraining(db, user, p) {
 }
 
 /* =======================================================================================
+   STAFF CHANGES -- the HR shift and inactivation workflow (handbook Part 263; the rules are api/_lib/staff-change.js).
+   The owner, 12 Dec 2026, the tasking, item 15: "HR shift/inactivation workflow, settings-configurable per role (manager within own
+   teams; GMO same or request-out-of-zone; routes to Hope Admin for approval; GMO-over-manager-equivalent roles likewise)."
+
+   Two screens, one table. A leader opens the Staff changes tab (staffchg), picks one of their staff and ASKS: move them to another team,
+   or switch them off. The request waits in staff_change_requests; the Hope Admin tab lists what is waiting and an approver says yes or no.
+   Only a yes changes the HR registry, and only what the owner's own staff script (db/TEMPLATE-staff-changes-from-gmo.sql) changes:
+     OFF  = status Inactive (off every request list, history kept, nothing deleted);
+     MOVE = the role's team follows the move ("Field Officer - OLD" becomes "Field Officer - NEW") and the zone becomes the new team's zone,
+            the one rule of zone.js (its own ZONE on Teams & Staff, else its GMO's); the person stays Active.
+   The access codes, and the teams that decide commission, are never touched. The row asked about is copied into the request when it is
+   decided (before_role, before_zone, before_status), so a wrong yes is put back by hand from what the request says.
+   Until RUN-ME-126 is run the screens say so and name the file; the registry is never touched without a request row to say why. */
+/* A refusal that names the table is not always a missing table: the database's own index message ("duplicate key ... staff_change_requests_one_waiting") names it too, and a second ask in the same second
+   must be told "a request is already waiting", never "the table is not there" (found by test/staff-change.test.mjs the day it was written). */
+const staffChangeDuplicate_ = e => /duplicate key|unique constraint/i.test(String((e && e.message) || e || ''));
+const staffChangeMissing_ = e => !staffChangeDuplicate_(e) && /staff_change_requests|does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const STAFF_CHANGE_NOTE = 'Jedwali la maombi ya mabadiliko ya wafanyakazi bado halipo (' + STAFF_CHANGE_FILE + '): maombi hayawezi kuhifadhiwa bado.'
+  + ' / The staff-change requests table is not there yet (' + STAFF_CHANGE_FILE + '): requests cannot be kept yet.';
+const STAFF_CHANGE_ONE_WAITING = 'Ombi la mfanyakazi huyu tayari linasubiri Hope Admin. / A request for this staff is already waiting at Hope Admin.';
+const STAFF_CHANGE_DEALT = 'Ombi hili limeshashughulikiwa. / This request has already been dealt with.';
+const staffChangeCfg_ = db => settingsMany(db, STAFF_CHANGE_KEYS);
+const staffChangeLevel_ = (user, cfg) => levelOf({ role: user && user.role, admin: isAdminUser(user),
+  zoneRoles: cfg.get(STAFF_CHANGE_ZONE_KEY, STAFF_CHANGE_ZONE_DEFAULT), teamRoles: cfg.get(STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT) });
+const staffChangeCanDecide_ = (user, cfg) => canDecide({ role: user && user.role, admin: isAdminUser(user),
+  approverRoles: cfg.get(STAFF_CHANGE_APPROVER_KEY, STAFF_CHANGE_APPROVER_DEFAULT) });
+/** The team on Teams & Staff that a registry row's role names ("Field Officer - KONGOWE"), or null: a role with no team, or a team the book does not file. */
+function staffChangeTeamOf_(teamRows, row) {
+  const t = teamOfRole(row && row.role);
+  return t ? (advTeams_(teamRows).find(x => advTeamKey_(x.team) === advTeamKey_(t)) || null) : null;
+}
+/** What this person's role reaches of one registry row: { team } (the row's team, or null) when it does, null when it does not.
+    Never the person's own row, and never a staff who is already Inactive. A role that reaches TEAMS reaches only a staff whose card names one of its teams
+    (a card with no team is in nobody's teams: a rule that had to choose would be a guess); a role that reaches a ZONE reaches every staff of the zone. */
+function staffChangeReaches_(level, user, zones, teamRows, row) {
+  if (!row || K(row.status) === 'INACTIVE') return null;
+  if (K(row.name) === K(user && user.name)) return null;
+  const team = staffChangeTeamOf_(teamRows, row);
+  if (level === 'team') return team && teamAllowed(user, team.team) ? { team: team.team } : null;
+  return advZoneOk_(zones, row.zone) ? { team: team ? team.team : null } : null;
+}
+const staffChangeWire_ = r => ({ id: r.id, created_at: r.created_at, kind: r.kind, staff_id: r.staff_id, staff_name: r.staff_name, staff_role: r.staff_role,
+  staff_zone: r.staff_zone, to_team: r.to_team, to_zone: r.to_zone, out_of_zone: !!r.out_of_zone, reason: r.reason, asked_by: r.asked_by, asked_role: r.asked_role,
+  status: r.status, decided_by: r.decided_by, decided_at: r.decided_at, decision_note: r.decision_note });
+
+/** THE STAFF CHANGES TAB: the staff this person's role reaches (active ones, with a flag for one who already has a request waiting), the teams a
+    staff may be moved to, and this person's own requests with their answers. One read of the registry, two of the requests, none of the call app. */
+async function staffChangeMine(db, user, args, nowMs = Date.now()) {
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), staffChangeCfg_(db)]);
+  const level = staffChangeLevel_(user, cfg);
+  // canAsk: a view-only code reads the screen and is handed no form and no button (the door refuses the writes anyway; a button that does not work is the worst kind of supervision).
+  const out = { level, canAsk: !!level && !user.readOnly, ready: true, note: null, staff: [], teams: [], noZoneTeams: [], mine: [], waiting: 0 };
+  if (!level) return { ...out, note: STAFF_CHANGE_NOLEVEL };
+  const { zones } = advZones_(user, teamRows);
+  const reg = await advRead_(() => onZones_(db.from('staff_registry').select('id, name, role, zone, status').order('name', { ascending: true }), level === 'zone' ? zones : null));
+  if (reg === null) return { ...out, ready: false, note: ADV_NOTE };
+  let pending = [], mine = [];
+  try {
+    [pending, mine] = await Promise.all([
+      fetchAll(() => db.from('staff_change_requests').select('id, staff_id, asked_by').eq('status', 'pending')),
+      fetchAll(() => db.from('staff_change_requests').select('*').eq('asked_by', user.name).order('created_at', { ascending: false })),
+    ]);
+  } catch (e) { if (!staffChangeMissing_(e)) throw e; out.ready = false; out.note = STAFF_CHANGE_NOTE; }
+  const waiting = new Map(pending.map(r => [String(r.staff_id), r]));
+  for (const r of reg) {
+    const reach = staffChangeReaches_(level, user, zones, teamRows, r);
+    if (!reach) continue;
+    const w = waiting.get(String(r.id));
+    out.staff.push({ id: r.id, name: r.name, role: r.role, zone: r.zone || null, team: reach.team, waiting: !!w, waitingMine: !!(w && K(w.asked_by) === K(user.name)) });
+  }
+  const teams = advTeams_(teamRows).filter(t => level === 'zone' || teamAllowed(user, t.team));
+  out.teams = teams.filter(t => t.zone).map(t => ({ team: t.team, zone: t.zone, out: !advTeamInZones_(zones, t) })).sort((a, b) => (a.team < b.team ? -1 : a.team > b.team ? 1 : 0));
+  out.noZoneTeams = teams.filter(t => !t.zone).map(t => t.team).sort();
+  out.mine = mine.slice(0, STAFF_CHANGE_MINE_SHOWN).map(staffChangeWire_);
+  out.waiting = mine.filter(r => r.status === 'pending').length;
+  return out;
+}
+
+/** ASK: one request for one staff, kept as it stands now (name, role and zone copied), waiting for Hope Admin. Nothing else is written. */
+async function staffChangeAsk(db, user, p, nowMs = Date.now()) {
+  const id = String((p && p.key) || '').trim();
+  if (!id) throw badRequest('Chagua mfanyakazi. / Choose a staff.');
+  const kind = String((p && p.what) || '').trim().toLowerCase();
+  const reason = cleanText(p && p.reason);
+  const problem = askProblem({ kind, reason });
+  if (problem) throw badRequest(problem);
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), staffChangeCfg_(db)]);
+  const level = staffChangeLevel_(user, cfg);
+  if (!level) throw forbidden(STAFF_CHANGE_NOLEVEL);
+  const { zones } = advZones_(user, teamRows);
+  const { data: row, error: rErr } = await db.from('staff_registry').select('id, name, role, zone, status').eq('id', id).maybeSingle();
+  if (rErr) { if (advMissing_(rErr)) throw badRequest(ADV_NOTE); throw new Error(rErr.message); }
+  if (!row) throw badRequest('Mfanyakazi huyo hayuko tena kwenye rejista. / That staff is no longer in the registry.');
+  if (K(row.status) === 'INACTIVE') throw badRequest('Mfanyakazi huyu tayari yuko Inactive. / This staff is already Inactive.');
+  if (K(row.name) === K(user.name)) throw forbidden('Huwezi kujiombea mabadiliko mwenyewe: mwombe kiongozi wako. / You cannot ask for a change to yourself: ask your own leader.');
+  const reach = staffChangeReaches_(level, user, zones, teamRows, row);
+  if (!reach) {
+    throw forbidden(level === 'team'
+      ? 'Mfanyakazi huyu hayuko kwenye timu zako (au kadi yake haina timu). / This staff is not on one of your teams (or their card names no team).'
+      : `You do not have access to zone ${row.zone || '—'}.`);
+  }
+  let toTeam = null, toZone = null, out = false;
+  if (kind === 'move') {
+    const hit = advTeams_(teamRows).find(t => advTeamKey_(t.team) === advTeamKey_(p && p.team));
+    if (!hit) throw badRequest('Timu hiyo haipo kwenye Teams & Staff. / That team is not on Teams & Staff.');
+    if (level === 'team' && !teamAllowed(user, hit.team)) throw forbidden(`You do not have access to team ${hit.team}.`);
+    if (!hit.zone) throw badRequest('Timu hii haina zone kwenye Teams & Staff: iwekewe zone huko kwanza. / This team has no zone on Teams & Staff: set it there first.');
+    if (reach.team && advTeamKey_(reach.team) === advTeamKey_(hit.team)) throw badRequest('Mfanyakazi huyu tayari yuko kwenye timu hii. / This staff is already on that team.');
+    toTeam = hit.team; toZone = hit.zone; out = !advTeamInZones_(zones, hit);
+  }
+  let waiting;
+  try { waiting = await fetchAll(() => db.from('staff_change_requests').select('id').eq('staff_id', row.id).eq('status', 'pending')); }
+  catch (e) { if (staffChangeMissing_(e)) throw badRequest(STAFF_CHANGE_NOTE); throw e; }
+  if (waiting.length) throw badRequest(STAFF_CHANGE_ONE_WAITING);
+  const { error } = await db.from('staff_change_requests').insert({ kind, staff_id: row.id, staff_name: row.name, staff_role: row.role, staff_zone: row.zone || null,
+    to_team: toTeam, to_zone: toZone, out_of_zone: out, reason, asked_by: user.name, asked_role: user.role || null, status: 'pending' });
+  if (error) {
+    if (staffChangeDuplicate_(error)) throw badRequest(STAFF_CHANGE_ONE_WAITING);
+    if (staffChangeMissing_(error)) throw badRequest(STAFF_CHANGE_NOTE);
+    throw new Error(error.message);
+  }
+  return { kind, staff: row.name, toTeam, outOfZone: out, status: 'pending' };
+}
+
+/** TAKE BACK: the person who asked takes their own waiting request back. The row stays, marked withdrawn. */
+async function staffChangeWithdraw(db, user, p, nowMs = Date.now()) {
+  const id = String((p && p.key) || '').trim();
+  if (!id) throw badRequest('id is required');
+  const { data: req, error: rErr } = await db.from('staff_change_requests').select('id, asked_by, status').eq('id', id).maybeSingle();
+  if (rErr) { if (staffChangeMissing_(rErr)) throw badRequest(STAFF_CHANGE_NOTE); throw new Error(rErr.message); }
+  if (!req) throw badRequest('Ombi hilo halipo. / That request is not there.');
+  if (K(req.asked_by) !== K(user.name)) throw forbidden('Unaweza kurudisha maombi yako mwenyewe tu. / You can take back only your own requests.');
+  if (req.status !== 'pending') throw badRequest(STAFF_CHANGE_DEALT);
+  const { data: hit, error } = await db.from('staff_change_requests').update({ status: 'withdrawn', decided_by: user.name, decided_at: new Date(nowMs).toISOString() })
+    .eq('id', id).eq('status', 'pending').select('id');
+  if (error) throw new Error(error.message);
+  if (!hit || !hit.length) throw badRequest(STAFF_CHANGE_DEALT);
+  return { id, status: 'withdrawn' };
+}
+
+/** THE HOPE ADMIN CARD'S LIST: every request still waiting (the oldest first, so the longest wait is on top) and the last two months' decisions. */
+async function hopeAdminChanges(db, user, args, nowMs = Date.now()) {
+  const cfg = await staffChangeCfg_(db);
+  const out = { ready: true, note: null, canDecide: staffChangeCanDecide_(user, cfg) && !user.readOnly, pending: [], decided: [], keepDays: STAFF_CHANGE_KEEP_DAYS };
+  const since = new Date(nowMs - STAFF_CHANGE_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    const [pending, decided] = await Promise.all([
+      fetchAll(() => db.from('staff_change_requests').select('*').eq('status', 'pending').order('created_at', { ascending: true })),
+      fetchAll(() => db.from('staff_change_requests').select('*').neq('status', 'pending').gte('decided_at', since).order('decided_at', { ascending: false })),
+    ]);
+    out.pending = pending.map(staffChangeWire_);
+    out.decided = decided.slice(0, STAFF_CHANGE_DECIDED_SHOWN).map(staffChangeWire_);
+  } catch (e) { if (!staffChangeMissing_(e)) throw e; out.ready = false; out.note = STAFF_CHANGE_NOTE; }
+  return out;
+}
+
+/** DECIDE: an approver says yes or no. A no needs its reason. A yes is the one step that changes the HR registry: the request is marked approved
+    first (only while it still waits, so two approvers cannot both apply it), then the registry is changed for exactly what was asked; if the
+    registry refuses, the request goes back to waiting and the refusal is said. */
+async function hopeAdminChangeDecide(db, user, p, nowMs = Date.now()) {
+  const cfg = await staffChangeCfg_(db);
+  if (!staffChangeCanDecide_(user, cfg)) throw forbidden(STAFF_CHANGE_DECIDE_WHO);
+  const id = String((p && p.key) || '').trim();
+  if (!id) throw badRequest('id is required');
+  const what = String((p && p.what) || '').trim().toLowerCase();
+  if (what !== 'approve' && what !== 'decline') throw badRequest('Chagua kukubali au kukataa. / Choose approve or decline.');
+  const note = cleanText(p && p.note);
+  if (what === 'decline' && !note) throw badRequest('Andika sababu ya kukataa. / Write the reason for declining.');
+  const { data: req, error: rErr } = await db.from('staff_change_requests').select('*').eq('id', id).maybeSingle();
+  if (rErr) { if (staffChangeMissing_(rErr)) throw badRequest(STAFF_CHANGE_NOTE); throw new Error(rErr.message); }
+  if (!req) throw badRequest('Ombi hilo halipo. / That request is not there.');
+  if (req.status !== 'pending') throw badRequest(STAFF_CHANGE_DEALT);
+  const at = new Date(nowMs).toISOString();
+  if (what === 'decline') {
+    const { data: hit, error } = await db.from('staff_change_requests').update({ status: 'declined', decided_by: user.name, decided_at: at, decision_note: note })
+      .eq('id', id).eq('status', 'pending').select('id');
+    if (error) throw new Error(error.message);
+    if (!hit || !hit.length) throw badRequest(STAFF_CHANGE_DEALT);
+    return { id, status: 'declined' };
+  }
+  const { data: row, error: sErr } = await db.from('staff_registry').select('id, name, role, zone, status').eq('id', req.staff_id).maybeSingle();
+  if (sErr) { if (advMissing_(sErr)) throw badRequest(ADV_NOTE); throw new Error(sErr.message); }
+  if (!row) throw badRequest('Mfanyakazi huyo hayuko tena kwenye rejista: kataa ombi hili. / That staff is no longer in the registry: decline this request.');
+  if (K(row.status) === 'INACTIVE') throw badRequest('Mfanyakazi huyu tayari yuko Inactive: kataa ombi hili. / This staff is already Inactive: decline this request.');
+  let patch;
+  if (req.kind === 'off') {
+    patch = { status: 'Inactive' };
+  } else if (req.kind === 'move') {
+    if (K(row.role) !== K(req.staff_role) || K(row.zone) !== K(req.staff_zone)) {
+      throw badRequest('Kadi ya mfanyakazi huyu imebadilika tangu ombi hili: kataa na uombe tena. / This staff\'s card has changed since the request: decline it and ask again.');
+    }
+    const team = advTeams_(await readTeamsAll(db, nowMs)).find(t => advTeamKey_(t.team) === advTeamKey_(req.to_team));
+    if (!team) throw badRequest('Timu hiyo haipo tena kwenye Teams & Staff: kataa ombi hili. / That team is no longer on Teams & Staff: decline this request.');
+    if (!team.zone) throw badRequest('Timu hii haina zone kwenye Teams & Staff: iwekewe zone huko kwanza. / This team has no zone on Teams & Staff: set it there first.');
+    patch = { role: advRoleWithTeam_(row.role, team.team), zone: team.zone };
+  } else {
+    throw badRequest('Ombi hili halieleweki. / This request is not understood.');
+  }
+  const mark = await db.from('staff_change_requests').update({ status: 'approved', decided_by: user.name, decided_at: at, decision_note: note || null,
+    before_role: row.role, before_zone: row.zone || null, before_status: row.status || null }).eq('id', id).eq('status', 'pending').select('id');
+  if (mark.error) throw new Error(mark.error.message);
+  if (!mark.data || !mark.data.length) throw badRequest(STAFF_CHANGE_DEALT);   // a second approver got there first: nothing is applied twice
+  const { error } = await db.from('staff_registry').update({ ...patch, updated_by: user.name, updated_at: at }).eq('id', row.id);
+  if (error) {
+    await db.from('staff_change_requests').update({ status: 'pending', decided_by: null, decided_at: null, decision_note: null, before_role: null, before_zone: null, before_status: null }).eq('id', id);
+    throw new Error(error.message);
+  }
+  noteAnswersChanged(db);
+  return { id, status: 'approved', changed: Object.keys(patch) };
+}
+
+/* =======================================================================================
    FINANCE -- one landing tab that consolidates Advances, Imprests and Accommodation into a
    single company-wide summary (handbook Part 220). The owner, 12 Dec 2026, the tasking, item
    11: "consolidate Advances/Imprests/Accommodations under 'Funds', a separate 'Finance' tab,
@@ -13712,6 +13927,7 @@ const FN = {
   pointsReport, pointsMarkPaid, pointsKeepCalls, pointsConfigSave, pointsConfigClear,
   foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave, foTraining, foFeedbackSend,
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, financeSummary,
+  staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -14211,6 +14427,10 @@ const FN_TAB = {
   hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],
   // The top-50 field-officer weekly leaderboard (item 20 of the 12 Dec tasking): a read, so the hopeadmin tab's own gate (above) is enough.
   hopeAdminLeaderboard: ['hopeadmin'],
+  // Staff changes (portal-core.js, handbook Part 263): a leader asks to move a staff to another team or switch them off, on the staffchg tab (granted by role in Roles & access;
+  // how far the role reaches is two Settings rows); Hope Admin lists what waits and an approver says yes or no there (the admin, or a role a third Settings row names).
+  staffChangeMine: ['staffchg'], staffChangeAsk: ['staffchg'], staffChangeWithdraw: ['staffchg'],
+  hopeAdminChanges: ['hopeadmin'], hopeAdminChangeDecide: ['hopeadmin'],
   // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.

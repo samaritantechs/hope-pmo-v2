@@ -1,4 +1,4 @@
-/* WHAT THE THIRTEEN MIGRATION FILES SINCE RUN-ME-104 LEAVE BEHIND -- the model that db/RUN-ME-109 is held to (docs/HANDOFF.md Part 261).
+/* WHAT THE FOURTEEN MIGRATION FILES SINCE RUN-ME-104 LEAVE BEHIND -- the model that db/RUN-ME-109 is held to (docs/HANDOFF.md Part 261).
 
      "By next week you'll give analysis sql to check progress of all what you need to see" -- the owner, 12 Dec 2026, item 25
 
@@ -41,6 +41,7 @@ export const FILES = [
   { n: '121', file: 'RUN-ME-121-staff-id-on-sign-ins-of-one-name-only.sql', makes: ['table staff_id_dedupe_log'] },
   { n: '123', file: 'RUN-ME-123-points.sql', makes: ['table points_call_weeks', 'table points_payouts'] },
   { n: '124', file: 'RUN-ME-124-points-keep-calls-nightly.sql', makes: ['function points_keep_calls', 'function points_keep_last_week', 'job points-keep-calls'] },
+  { n: '126', file: 'RUN-ME-126-staff-change-requests.sql', makes: ['table staff_change_requests'] },
 ];
 
 /** Every object named above, in file order. */
