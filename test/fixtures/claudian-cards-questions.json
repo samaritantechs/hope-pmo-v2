@@ -3739,6 +3739,48 @@
    "Nimeshatuma retirement, mbona siwezi kupiga picha tena?",
    "What is the Open card button on the follow-up list for?",
    "Guarantor photo button iko wapi?"
+  ],
+  "hr-points-report": [
+   "Ripoti ya pointi inaonyesha nini kila wiki?",
+   "How are a person's points worked out in the points report?",
+   "Kwa nini sioni kiwango wala bonasi kwa mtu yeyote kwenye ripoti ya pointi?",
+   "What does Premium mean in the finance report, why is there a word and not an amount?",
+   "Naweza kuweka imelipwa kwa wiki ambayo bado haijaisha kwenye ripoti ya pointi?",
+   "Which people are listed on the points report, only leaders or officers too?",
+   "Pointi za simu za afisa zinatoka wapi kwenye ripoti ya pointi?",
+   "Does a follow-up photo taken on an imprest trip count as points?",
+   "Why does Gold show as locked for someone who has enough points?",
+   "Can I look at last week's points report and the week before it?",
+   "Nini maana ya bronze, silver, gold na titanium kwenye ripoti ya pointi?",
+   "Who marks a person's points bonus as paid, and what does the mark record?"
+  ],
+  "hr-points-setup": [
+   "Where do I change the weights, how much each source is worth in points?",
+   "Ninawezaje kuweka ladder ya pointi kwa kila cheo?",
+   "How do I make a level need a task before it can be held?",
+   "Can I set a different ladder for field officers than for managers?",
+   "Naweza kumzuia mtu asipate bonasi huku pointi zake zikionekana, kwenye orodha ya waliozuiwa?",
+   "What does the pilot card show and what is it for?",
+   "Pilot inapendekeza ladder gani na inatokana na nini?",
+   "Can one ladder cover all roles or must I set one for each role?",
+   "Naweza kuweka Premium kama neno badala ya kiasi cha pesa?",
+   "If I change a weight, does last week's report change too?",
+   "How much would the ladder cost the company for a week and where do I see it?",
+   "Uzito wa pointi unaanza na thamani gani na naweza kuurudisha?"
+  ],
+  "hr-points-calls-kept": [
+   "Why are the call points missing for a week from last month?",
+   "Kitufe cha kuhifadhi simu za wiki kwenye ripoti ya pointi kinafanya nini?",
+   "How long do the call logs last and what happens to the call points after that?",
+   "Naweza kuhifadhi simu za wiki ambayo bado haijaisha?",
+   "Does the points report show zero calls for a week that was not kept?",
+   "Kwa nini simu za wiki iliyopita zinasema zimefutwa?",
+   "Is there a nightly job that keeps the calls for the points by itself?",
+   "What does it mean when the report says the calls of a week are gone?",
+   "Naweza kurudisha simu zilizofutwa za wiki ya zamani kwenye pointi?",
+   "Which numbers does the kept week store for each officer?",
+   "Who can press the button that keeps the calls?",
+   "Call logs zinafutwa lini na pointi za simu za wiki hiyo zinabaki?"
   ]
  }
 }

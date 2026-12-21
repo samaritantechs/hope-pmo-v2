@@ -109,6 +109,7 @@ export const AUDITED = new Set([
   /* Weekly Accommodation (handbook Part 218): marking a week's payout paid or taking that back is money against a named leader, and the role benchmark that
      decides who is enrolled at all (and the weekly amount) is a setting exactly like the advance amounts above -- both audited the same way. */
   'accommodationMarkPaid', 'accommodationBenchSave', 'accommodationBenchClear',
+  'pointsMarkPaid', 'pointsKeepCalls', 'pointsConfigSave', 'pointsConfigClear',
   /* Leadership onboarding / Hope Admin (handbook Part 219): the appointment letter and the training confirmation are the two facts that decide whether
      Accommodation blocks a leader -- both are writes against a named person and both are audited. */
   'hopeAdminUploadLetter', 'hopeAdminConfirmTraining',
@@ -130,7 +131,8 @@ export const AUDITED = new Set([
     which is the point, and is why this is a list of what is kept rather than a list of what is
     stripped. A new argument nobody thought about is excluded by default. */
 // amounts: the salary-advance list, numbers only (see subjectOf); overwriteUnreadable: a role's amounts saved over a row that could not be read (handbook Part 206, addendum 1)
-const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts', 'overwriteUnreadable', 'periodStart'];
+// weekOf, what, paid: the points' writes (handbook Part 258): which week, which setting card and whether a person was marked paid or taken back (also the accommodation list's own paid flag)
+const KEEP = ['ref', 'team', 'key', 'code', 'role', 'name', 'stage', 'date', 'weekday', 'amounts', 'overwriteUnreadable', 'periodStart', 'weekOf', 'what', 'paid'];
 
 /** One short line describing WHICH thing was acted on, or null. Never an amount, never a phone
     number, never free text. Capped hard, because a caller can put anything in a field. */
