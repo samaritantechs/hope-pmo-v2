@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #972.**
+**As of 21 December 2026, after #973.**
 
 ## In plain words
 
@@ -43,12 +43,12 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
-- The progress-check SQL tells which of the older migration files were run, but not yet every file since the first of these.
+- The progress-check SQL now says, for each of the thirteen migration files since the first of these that change the book, whether it is run, not run or only partly run, and what is missing; it changes nothing and prints no name or code, and it waits for the owner to run it and bring the answer back (a file written after it is added to it at once, and a test fails until it is).
 - The WhatsApp announcement of everything that is live.
 
 **Next, in this order**
 
-- The progress-check SQL extended to every migration file written since it was made, then a helper card for the leader staff-ID link, then the rest of the ordered list, with the drivers and fleet last.
+- A helper card for the leader staff-ID link, then the rest of the ordered list, with the drivers and fleet last.
 
 **Ordered, not started**
 
@@ -90,7 +90,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 22 | Bundle Report: data usage, MB requests on the Advance request | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 23 | Who sees whose Ripoti, by role, set in Settings | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 24 | Photo-verification points for a leader's defaulter visit | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
-| 25 | Analysis SQL, so the owner can check progress | PARTLY: `db/RUN-ME-109` says which of the files since 104 are run; it is to cover every file since 104 | #922 (Part 226) |
+| 25 | Analysis SQL, so the owner can check progress | PARTLY: `db/RUN-ME-109` says, for each of the thirteen files since 104 that change the book, whether it is run, partly run or not run, and what is missing; it waits for the owner to run it and paste the answer back | #922, #973 (Parts 226, 261) |
 | 26 | Every image the system receives is compressed to a low size | DONE as a standing rule: the camera code compresses before it sends | CHAT.md section 2 |
 | 27 | The WhatsApp announcement of what is live, in English and Swahili | PARTLY: two texts were given on 13 Dec; one for the whole journey is owed once a meaningful chunk is live | CHAT.md section 2 |
 | 28 | A complaint with a customer's REF or docket is on that customer's card | DONE | #912 (Part 217) |
