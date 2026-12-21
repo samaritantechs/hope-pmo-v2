@@ -1,11 +1,11 @@
 -- RUN-ME-110: two small tables, fo_training and fo_feedback. They change no other row and no figure anywhere.
 -- The owner, 12 Dec 2026, the tasking, item 5: a new Training and Feedback tab for field officers, plus a separate FO Feedbacks tab.
--- fo_training is managements short training notes, read by every field officer inside HOPE Calls, under a new Mafunzo / Training tab there.
+-- fo_training is managements short training notes, read by every field officer on the Training tab of the system. Until 21 Dec 2026 that screen was a Mafunzo tab of HOPE Calls.
 -- fo_feedback is one row for every piece of feedback an officer sends back from that same screen: their own team and name, from the handset
 -- they are signed in on, never typed, a short category, their message, and which training note it was about, when there was one. Never
 -- overwritten and never deleted by the app, the same as followup_comments and followup_photos are kept. status starts as New and is set to
 -- Read only when a holder of the portals new FO Feedbacks tab opens it there.
--- UNTIL THIS FILE IS RUN the call apps Training and Feedback screen says so and names this file; nothing else on the phone or the portal changes.
+-- UNTIL THIS FILE IS RUN the Training tab says so and names this file; nothing else on the phone or the portal changes.
 -- HOW TO RUN: paste ALL of it, down to the END line, in a NEW tab of the SQL editor, and press Run. It prints two rows saying the tables exist.
 create table if not exists public.fo_training (id uuid primary key default gen_random_uuid(), title text not null, body text not null, is_on boolean not null default true, created_by text, created_at timestamptz not null default now(), updated_by text, updated_at timestamptz not null default now());
 create index if not exists idx_fo_training_on on public.fo_training(is_on, created_at desc);

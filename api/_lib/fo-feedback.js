@@ -2,7 +2,9 @@
    "new 'Training and Feedback' tab for FOs + a separate 'FO Feedbacks' tab."
 
    TWO TABLES, TWO PLAIN WRITES, NO SHARED RULE TO DUPLICATE. fo_training is a short list of training notes management posts; every field
-   officer reads it inside HOPE Calls, under a new tab there (public/mod/footrain.js). fo_feedback is one row for every piece of feedback an
+   officer reads it on the Training screen (a tab of HOPE Calls when this was built; since handbook Part 254, 21 Dec 2026, a tab of the SYSTEM,
+   VIEWS.footrain in public/mod/fofeedback.js, served by foTraining and foFeedbackSend in portal-core.js; the call door's own two functions below
+   are kept as they were for a page that has not reloaded). fo_feedback is one row for every piece of feedback an
    officer sends back from that same screen -- never a second definition of a category or a limit, since neither side of this feature reads
    or writes the SAME operation the other side does (the phone writes feedback and reads training; the portal writes training and reads
    feedback), so there is nothing here for call-extra.js's own wrapper pattern to earn its keep on. This file holds only what both doors would
