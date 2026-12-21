@@ -791,6 +791,37 @@ test('speed: the Exp.Def week with all five days filed stays within 13 trips and
   assert.ok(again.rows - rows <= 200, `the second open read ${(again.rows - rows).toLocaleString()} more rows (budget 200).`);
 });
 
+/* THE RECOMMENDATIONS SCREEN (the owner, 12 Dec 2026, item 17; handbook Part 265): the teams-and-codes read every screen makes (kept in memory), the one Settings row of the weakness
+   boxes (kept in memory), and ONE read of the recommendations table for the last ninety days, narrowed to the viewer's zones AT THE DATABASE and fetched whole because the training
+   needs are counted over all of the window (the list shows the newest hundred). Four hundred entries is far more than a few designated staff log in ninety days. A portal screen:
+   nothing on /api/upload or /api/call reads it. */
+test('speed: the Recommendations screen costs the teams and codes, one Settings row and ONE read of the window, however many entries; a viewer with no zone reads no entries', async () => {
+  const t = bigBook();
+  for (const x of t.teams.slice(0, 3)) { x.zone = 'DAR EAST'; x.gmo = 'GMO ONE'; }
+  t.recommendations = Array.from({ length: 400 }, (_, i) => ({ id: 'RC' + i, created_at: new Date(NOW - (i + 1) * 3600000).toISOString(), subject_kind: 'person', subject_id: 'S' + (i % 50),
+    subject_name: 'STAFF ' + (i % 50), subject_role: 'Field Officer - ' + TEAMS[0], zone: i % 4 ? 'DAR EAST' : 'DAR WEST', team: TEAMS[0], weaknesses: ['Box one / Box one', 'Box two / Box two'], remarks: 'x',
+    logged_by: 'LOGGER', logged_role: 'GMO', status: 'active' }));
+  const c = counting(t, undefined);
+  const r = await portalApi(c.db, ADMIN, 'recommMine', {}, NOW);
+  const a = c.stat();
+  assert.equal(r.totals.entries, 400, 'the needs and the totals count ALL of the window');
+  assert.equal(r.entries.length, 100, 'the list shows the newest hundred');
+  assert.ok(a.trips <= 5, `the Recommendations screen took ${a.trips} round trips (budget 5).`);          // measured 4: teams, codes, the Settings row, the window's entries
+  assert.ok(a.rows <= 480, `the Recommendations screen read ${a.rows.toLocaleString()} rows (budget 480) in ${a.trips} trips.`);   // measured 441: 400 entries and the 41 small rows
+  // a zone-limited viewer: the other zone's entries never leave the database
+  const c2 = counting(t, undefined);
+  const g = await portalApi(c2.db, { code: 'G1', name: 'GMO ONE', role: 'GMO', teams: [TEAMS[0]], tabs: ['recomm'] }, 'recommMine', {}, NOW);
+  const b = c2.stat();
+  assert.equal(g.totals.entries, 300, 'only the zone\'s three hundred');
+  assert.ok(b.trips <= 5 && b.rows <= 380, `a zone's viewer: ${b.trips} trips and ${b.rows} rows (budget 5 and 380).`);   // measured 4 / 341
+  assert.ok(b.rows < a.rows - 90, 'the zone is narrowed AT THE DATABASE: the hundred entries of the other zone were not downloaded');
+  // a viewer whose teams carry no zone sees nothing, and the table is not read at all
+  const c3 = counting(t, undefined);
+  const z = await portalApi(c3.db, { code: 'G2', name: 'NO ZONE', role: 'MANAGER', teams: [TEAMS[10]], tabs: ['recomm'] }, 'recommMine', {}, NOW);
+  assert.equal(z.noZone, true);
+  assert.ok(c3.stat().trips <= 3 && c3.stat().rows <= 60, `no zone: ${c3.stat().trips} trips and ${c3.stat().rows} rows (budget 3 and 60): the table is not read.`);   // measured 3 / 41
+});
+
 /* THE ANNUAL REPORT, WARM. The cold budget above is a year nobody has opened: every finished
    month's ledger is filled and STORED on that first open. The second open -- a minute later, the
    answer cache expired -- reads the stamps, the registry, the year's sales, the adjustments, the

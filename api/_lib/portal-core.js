@@ -83,6 +83,7 @@ import { ONBOARDING_STARTS, onboardingState } from './onboarding.js';
 import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY, STAFF_CHANGE_ZONE_DEFAULT, STAFF_CHANGE_APPROVER_KEY, STAFF_CHANGE_APPROVER_DEFAULT,
   STAFF_CHANGE_KEYS, STAFF_CHANGE_FILE, STAFF_CHANGE_NOLEVEL, STAFF_CHANGE_DECIDE_WHO, STAFF_CHANGE_KEEP_DAYS, STAFF_CHANGE_DECIDED_SHOWN, STAFF_CHANGE_MINE_SHOWN,
   levelOf, canDecide, teamOfRole, cleanText, askProblem } from './staff-change.js';
+import { RECOMM_WEAKNESSES_KEY, RECOMM_KINDS, RECOMM_WINDOW_DAYS, RECOMM_SHOWN, RECOMM_FILE, RECOMM_NOZONE, boxesOf, checkTicks, cleanRemarks, addProblem, sidOf, needsOf, totalsOf } from './recommendations.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
@@ -6885,9 +6886,10 @@ async function pointsReport(db, user, args, nowMs) {
   const w = pointsWeek_(args, nowMs);
   const base = { weekOf: w.weekOf, weekEnd: w.weekEnd, lastFull: w.lastFull, thisWeek: w.thisWeek, current: w.current, future: w.future, callsKeptUntil: w.callsKeptUntil, file: POINTS_FILE };
   if (w.future) return { ...base, rows: [], kpis: null, note: 'Wiki hiyo bado haijaanza. / That week has not begun yet.', sources: null };
-  const [facts, settings] = await Promise.all([
+  const [facts, settings, weak] = await Promise.all([
     cachedAnswer(db, 'pointsFacts|' + w.weekOf, user, nowMs, () => pointsFactsCompute_(db, w.weekOf, nowMs)),
     readSettings(db),
+    recommWeekCounts_(db, w.weekOf),   // the weaknesses logged on the Recommendations tab (handbook Part 265): shown beside each person, never counted in the points
   ]);
   const cfg = pointsConfigOf_(settings);
   // What was marked paid is read fresh every time (a Finance clerk marks a row and sees it at once), never kept with the facts.
@@ -6898,8 +6900,9 @@ async function pointsReport(db, user, args, nowMs) {
     for (const r of rows) paid.set(pointsRoleKey(r.role) + '|' + pointsNameKey(r.name), { at: r.paid_at, by: r.paid_by, level: r.level, points: r.points, amount: r.amount, word: r.word });
   } catch (e) { if (!pointsTableMissing_(e)) throw e; payoutsReady = false; }
   const a = pointsAssemble_(facts, cfg, paid);
+  for (const r of a.rows) r.weak = weak.state === 'ok' ? (weak.counts.get(r.key) || 0) : null;
   const roles = [...new Set(['GMO', 'OPM', 'MANAGER', 'CREDIT ANALYST', 'RECOVERY OFFICER', 'EXPECTED OFFICER', 'BIKE OFFICER', 'PMO COLLECTION', 'LEGAL', 'FIELD OFFICER'].concat(a.rows.map(r => r.role).filter(Boolean)))];
-  return { ...base, ...a, payoutsReady, note: payoutsReady ? null : POINTS_NOTE, sources: facts.sources, roles,
+  return { ...base, ...a, payoutsReady, note: payoutsReady ? null : POINTS_NOTE, sources: { ...facts.sources, recommendations: { state: weak.state } }, roles,
     config: { weights: cfg.weights, ladders: cfg.ladders, blacklist: cfg.blacklist, source: cfg.source, defaults: POINTS_WEIGHT_DEFAULTS, levels: POINTS_LEVELS, sourcesList: POINTS_SOURCES } };
 }
 
@@ -7676,6 +7679,136 @@ async function hopeAdminChangeDecide(db, user, p, nowMs = Date.now()) {
   }
   noteAnswersChanged(db);
   return { id, status: 'approved', changed: Object.keys(patch) };
+}
+
+/* =======================================================================================
+   RECOMMENDATIONS -- what a designated staff has seen to be weak in a person, a team or a zone (handbook Part 265; the rules are api/_lib/recommendations.js).
+   The owner, 12 Dec 2026, the tasking, item 17: "new 'Recommendations' tab: a designated staff picks a person/zone/team, logs weaknesses by
+   checkbox+comment, feeds points and training needs."
+
+   One tab (recomm), one table (recommendations, db/RUN-ME-128). Whoever holds the tab picks ONE subject, ticks the weakness boxes seen and may add a
+   comment; the entry is kept as it was said (a person's name, role and zone as the card read then; who logged it by name, never an access code). It is a
+   record and not a decision: nothing is approved, reduced, refused or paid by it. The Training needs card at the top of the tab counts, for each weakness,
+   the people, teams and zones named in the last RECOMM_WINDOW_DAYS days; the Points report (pointsReport) shows beside each person the weaknesses logged
+   against them that week, as information only: a weight on them is a pay number and the owner's to give.
+   REACH is the advance desk's own rule (advZones_): the admin and a code over every team reach every zone; any other code reaches the zones of its teams,
+   AT THE DATABASE (the zone column is filtered in the query, never after the rows arrive). A subject that carries no zone is for those who reach every zone.
+   ONE PRESS OF SAVE IS ONE ENTRY: the page sends one number for each opening of its form (`sid`); the id of the row is made from it and the logger's name
+   (the way a deduction case's id is) and the write ignores a repeat, so a double tap, or a retry after a slow answer, is the same row.
+   Until RUN-ME-128 is run the tab says so and names the file; nothing else is touched. COST: the tab reads the teams (memoised), one Settings row (memoised)
+   and one table, bounded by the window; nothing on /api/upload or /api/call. */
+/* A refusal that names the table is only a missing table when it says the table is not there: a refusal about a value ("null value in column ... of relation
+   recommendations") names it too (the lesson of test/staff-change.test.mjs, the day it was written). */
+const recommMissing_ = e => { const m = String((e && e.message) || e || ''); return /recommendations/i.test(m) && /does not exist|schema cache/i.test(m); };
+const RECOMM_NOTE = 'Jedwali la mapendekezo bado halipo (' + RECOMM_FILE + '): mapendekezo hayawezi kuhifadhiwa bado.'
+  + ' / The recommendations table is not there yet (' + RECOMM_FILE + '): recommendations cannot be kept yet.';
+const recommCfg_ = db => settingsMany(db, [RECOMM_WEAKNESSES_KEY]);
+const recommWire_ = (r, user) => ({ id: r.id, created_at: r.created_at, kind: r.subject_kind, key: r.subject_id || null, name: r.subject_name || '', role: r.subject_role || null,
+  zone: r.zone || null, team: r.team || null, weaknesses: Array.isArray(r.weaknesses) ? r.weaknesses : [], remarks: r.remarks || '', by: r.logged_by || '', byRole: r.logged_role || null,
+  mine: K(r.logged_by) === K(user && user.name), canTakeBack: !(user && user.readOnly) && (isAdminUser(user) || K(r.logged_by) === K(user && user.name)) });
+/** The teams and the zones this person may pick: the teams of the zones they reach (every team for a code over every team), and those zones. */
+function recommPickers_(teamRows, zones) {
+  const all = advTeams_(teamRows);
+  const teams = all.filter(t => advTeamInZones_(zones, t)).map(t => ({ team: t.team, zone: t.zone || null })).sort((a, b) => (a.team < b.team ? -1 : a.team > b.team ? 1 : 0));
+  const known = [...new Set(all.map(t => t.zone).filter(Boolean))].sort();
+  return { teams, zones: zones === null ? known : zones.slice().sort() };
+}
+
+/** THE RECOMMENDATIONS TAB: the boxes on offer, the teams and zones that may be picked, the entries of the window within reach (the newest, with whether each
+    may be taken back) and the training needs counted over all of the window's entries within reach. A person is picked with dedStaffFind, HR's own search. */
+async function recommMine(db, user, args, nowMs = Date.now()) {
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), recommCfg_(db)]);
+  const { zones } = advZones_(user, teamRows);
+  const { boxes, custom } = boxesOf(cfg.get(RECOMM_WEAKNESSES_KEY, ''));
+  // canLog: a view-only code reads the screen and is handed no form and no button (the door refuses the writes anyway; a button that does not work is the worst kind of supervision).
+  const out = { ready: true, note: null, canLog: !user.readOnly, boxes, customBoxes: custom, windowDays: RECOMM_WINDOW_DAYS, shown: RECOMM_SHOWN, noZone: false,
+    teams: [], zones: [], entries: [], needs: [], totals: totalsOf([]) };
+  if (zones !== null && !zones.length) return { ...out, noZone: true, canLog: false, note: RECOMM_NOZONE };
+  Object.assign(out, recommPickers_(teamRows, zones));
+  const since = new Date(nowMs - RECOMM_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  let rows;
+  try {
+    rows = await fetchAll(() => onZones_(db.from('recommendations').select('*').eq('status', 'active').gte('created_at', since).order('created_at', { ascending: false }), zones));
+  } catch (e) { if (!recommMissing_(e)) throw e; return { ...out, ready: false, canLog: false, note: RECOMM_NOTE }; }
+  const wire = rows.map(r => recommWire_(r, user));
+  out.entries = wire.slice(0, RECOMM_SHOWN);
+  out.needs = needsOf(wire);
+  out.totals = totalsOf(wire);
+  return out;
+}
+
+/** LOG: one entry about one subject, kept as it stands now. Nothing else is written. */
+async function recommAdd(db, user, p, nowMs = Date.now()) {
+  const kind = String((p && p.kind) || '').trim().toLowerCase();
+  const key = String((p && p.key) || '').trim();
+  const shape = addProblem({ kind, key });
+  if (shape) throw badRequest(shape);
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), recommCfg_(db)]);
+  const ticks = checkTicks(boxesOf(cfg.get(RECOMM_WEAKNESSES_KEY, '')).boxes, p && p.weaknesses);
+  if (ticks.why) throw badRequest(ticks.why);
+  const remarks = cleanRemarks(p && p.remarks);
+  const { zones } = advZones_(user, teamRows);
+  if (zones !== null && !zones.length) throw forbidden(RECOMM_NOZONE);
+  let subject;
+  if (kind === 'person') {
+    const { data: reg, error: rErr } = await db.from('staff_registry').select('id, name, role, zone, status').eq('id', key).maybeSingle();
+    if (rErr) { if (advMissing_(rErr)) throw badRequest(ADV_NOTE); throw new Error(rErr.message); }
+    if (!reg) throw badRequest('Mfanyakazi huyo hayuko tena kwenye rejista. / That staff is no longer in the registry.');
+    if (K(reg.status) === 'INACTIVE') throw badRequest('Mfanyakazi huyu yuko Inactive. / This staff is Inactive.');
+    if (K(reg.name) === K(user.name)) throw forbidden('Huwezi kujiandikia pendekezo mwenyewe. / You cannot log a recommendation about yourself.');
+    if (!advZoneOk_(zones, reg.zone)) throw forbidden(`You do not have access to zone ${reg.zone || '—'}.`);
+    subject = { subject_id: String(reg.id), subject_name: reg.name, subject_role: reg.role || null, zone: K(reg.zone) || null, team: teamOfRole(reg.role) };
+  } else if (kind === 'team') {
+    const t = advTeams_(teamRows).find(x => advTeamKey_(x.team) === advTeamKey_(key));
+    if (!t) throw badRequest('Timu hiyo haipo kwenye Teams & Staff. / That team is not on Teams & Staff.');
+    if (!advTeamInZones_(zones, t)) throw forbidden(`You do not have access to team ${t.team}.`);
+    subject = { subject_id: null, subject_name: t.team, subject_role: null, zone: t.zone || null, team: t.team };
+  } else {
+    const z = K(key);
+    if (!recommPickers_(teamRows, zones).zones.includes(z)) {
+      throw (zones === null || !advTeams_(teamRows).some(t => t.zone === z))
+        ? badRequest('Zone hiyo haipo kwenye Teams & Staff. / That zone is not on Teams & Staff.') : forbidden(`You do not have access to zone ${z}.`);
+    }
+    subject = { subject_id: null, subject_name: z, subject_role: null, zone: z, team: null };
+  }
+  const sid = sidOf(p && p.sid);
+  const id = sid ? dedUuid_('recomm|' + K(user.name) + '|' + sid) : ((globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : dedUuid_('recomm|' + K(user.name) + '|' + nowMs + '|' + Math.random()));
+  const row = { id, subject_kind: kind, ...subject, weaknesses: ticks.labels, remarks: remarks || null, logged_by: user.name, logged_role: user.role || null, status: 'active' };
+  const { data, error } = await db.from('recommendations').upsert(row, { onConflict: 'id', ignoreDuplicates: true }).select('id');
+  if (error) { if (recommMissing_(error)) throw badRequest(RECOMM_NOTE); throw new Error(error.message); }
+  return { id, kind, subject: subject.subject_name, boxes: ticks.labels.length, again: !data || !data.length };
+}
+
+/** TAKE BACK: the person who logged an entry takes it back; the admin may take back any. The row stays, marked withdrawn, and counts for nothing. */
+async function recommWithdraw(db, user, p, nowMs = Date.now()) {
+  const id = String((p && p.key) || '').trim();
+  if (!id) throw badRequest('id is required');
+  const { data: row, error: rErr } = await db.from('recommendations').select('id, logged_by, status').eq('id', id).maybeSingle();
+  if (rErr) { if (recommMissing_(rErr)) throw badRequest(RECOMM_NOTE); throw new Error(rErr.message); }
+  if (!row) throw badRequest('Pendekezo hilo halipo. / That recommendation is not there.');
+  if (!isAdminUser(user) && K(row.logged_by) !== K(user.name)) throw forbidden('Unaweza kurudisha mapendekezo yako mwenyewe tu. / You can take back only your own recommendations.');
+  if (row.status !== 'active') throw badRequest('Pendekezo hili limesharudishwa. / This recommendation is already taken back.');
+  const { data: hit, error } = await db.from('recommendations').update({ status: 'withdrawn', withdrawn_by: user.name, withdrawn_at: new Date(nowMs).toISOString() })
+    .eq('id', id).eq('status', 'active').select('id');
+  if (error) throw new Error(error.message);
+  if (!hit || !hit.length) throw badRequest('Pendekezo hili limesharudishwa. / This recommendation is already taken back.');
+  return { id, status: 'withdrawn' };
+}
+
+/** THE WEAKNESSES LOGGED AGAINST EACH PERSON IN ONE WEEK, for the Points report: { state: 'ok' | 'missing' | 'failed', counts: name key -> boxes ticked }. Never throws:
+    a table that is not there (RUN-ME-128) or cannot be read is told, never read as "nothing was logged". A person is matched by the name the entry kept. */
+async function recommWeekCounts_(db, week) {
+  const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
+  const to = new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
+  const counts = new Map();
+  try {
+    const rows = await fetchAll(() => db.from('recommendations').select('subject_name, weaknesses').eq('subject_kind', 'person').eq('status', 'active').gte('created_at', from).lt('created_at', to));
+    for (const r of rows) {
+      const k = pointsNameKey(r.subject_name);
+      if (k) counts.set(k, (counts.get(k) || 0) + (Array.isArray(r.weaknesses) ? r.weaknesses.length : 0));
+    }
+  } catch (e) { return { state: recommMissing_(e) ? 'missing' : 'failed', counts: new Map() }; }
+  return { state: 'ok', counts };
 }
 
 /* =======================================================================================
@@ -13928,6 +14061,7 @@ const FN = {
   foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave, foTraining, foFeedbackSend,
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, financeSummary,
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
+  recommMine, recommAdd, recommWithdraw,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -14335,7 +14469,7 @@ const FN_TAB = {
   // deduction is narrowed further inside hrDeduction (DEDUCTION_HR_ROLES).
   // dedStaffFind also serves the imprest request form's STAFF scope picker (handbook Part 222): one HR name search, two tabs,
   // never a second definition of it.
-  deductions: ['deduct'], dedStaffFind: ['deduct', 'impreq'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
+  deductions: ['deduct'], dedStaffFind: ['deduct', 'impreq', 'recomm'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
   // The week's deduction cases per team, for the Presentation's Abnormal card: the same tab as the register it counts (handbook Part 164, addendum 6).
   deductionsWeek: ['deduct'],
   // Salary advance: four panes, four authorities.
@@ -14435,6 +14569,8 @@ const FN_TAB = {
   // how far the role reaches is two Settings rows); Hope Admin lists what waits and an approver says yes or no there (the admin, or a role a third Settings row names).
   staffChangeMine: ['staffchg'], staffChangeAsk: ['staffchg'], staffChangeWithdraw: ['staffchg'],
   hopeAdminChanges: ['hopeadmin'], hopeAdminChangeDecide: ['hopeadmin'],
+  // Recommendations (portal-core.js, handbook Part 265): the tab's own three; the person is picked with dedStaffFind, HR's one name search, widened above.
+  recommMine: ['recomm'], recommAdd: ['recomm'], recommWithdraw: ['recomm'],
   // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.

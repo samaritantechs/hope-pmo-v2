@@ -293,3 +293,23 @@ test('THE NUMBERS A CARD STATES ARE THE CODE\'S OWN: the demand notice\'s D.C, t
   // the two figures of the earners' card and the Legal tab, as the screens print them
   assert.match(LEGALMOD, /Recovered|Imerejeshwa/);
 });
+
+import { RECOMM_WINDOW_DAYS, RECOMM_BOXES_MAX, RECOMM_DEFAULT_BOXES } from '../api/_lib/recommendations.js';
+import { findWords } from './staff-words.mjs';
+import { FAQ as READY } from '../api/_lib/claudian-faq.js';
+test('THE RECOMMENDATIONS TEACHING STATES THE CODE\'S OWN NUMBERS: the days the Training needs reach back, the most boxes of the Settings line, the twelve boxes a book starts with (handbook Part 265)', () => {
+  const ready = id => { const e = READY.find(x => x.id === id); assert.ok(e, 'the ready answer ' + id); return e; };
+  assert.equal(RECOMM_WINDOW_DAYS, 90); assert.equal(RECOMM_BOXES_MAX, 30); assert.equal(RECOMM_DEFAULT_BOXES.length, 12);
+  assert.match(card('hr-recomm-log'), new RegExp('over ' + RECOMM_WINDOW_DAYS + ' days'), 'the card says how far back the Training needs reach');
+  assert.match(card('admin-recomm-boxes'), new RegExp('up to ' + RECOMM_BOXES_MAX + '\\)'), 'the card says how many boxes the line may hold');
+  assert.match(card('admin-recomm-boxes'), /the twelve built-in boxes/, 'the card says what a blank line gives');
+  assert.match(ready('recomm-needs').en.a, new RegExp('last ' + RECOMM_WINDOW_DAYS + ' days')); assert.match(ready('recomm-needs').sw.a, new RegExp('siku ' + RECOMM_WINDOW_DAYS + '\\b'));
+  // the Settings key the card is about, as the code names it, and the screen's own word for the group
+  const ADMINJS = src('public/mod/admin.js'), RECOMMJS = src('api/_lib/recommendations.js');
+  assert.match(RECOMMJS, /RECOMM_WEAKNESSES_KEY = 'RECOMMENDATION_WEAKNESSES'/); assert.match(ADMINJS, /key:'RECOMMENDATION_WEAKNESSES'/);
+  assert.match(card('admin-recomm-boxes'), /group Mapendekezo \/ Recommendations/); assert.match(ADMINJS, /title:'Mapendekezo \/ Recommendations'/);
+  // a staff is never told of the write-off by what is taught here (the order of 30 Nov 2026)
+  for (const text of [card('hr-recomm-log'), card('admin-recomm-boxes'), ...['recomm-log', 'recomm-needs'].flatMap(id => [ready(id).sw.q, ready(id).sw.a, ready(id).en.q, ready(id).en.a])]) {
+    assert.deepEqual(findWords(text), [], 'a word of the write-off in the Recommendations teaching: ' + text.slice(0, 60));
+  }
+});
