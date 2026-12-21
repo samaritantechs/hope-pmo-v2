@@ -55,3 +55,16 @@ test('a new chat is pointed at the journey, and the owner\'s order for it is on 
   assert.match(journey, /^# JOURNEY\.md/m);
   assert.match(journey, /As of \d{1,2} December 2026, after #\d{3,}\./, 'the file says as of when');
 });
+
+test('the list the owner reads is in PLAIN WORDS (their order of 21 December): a section with the four headings, bullets of real sentences, and not one task number, matter letter, ledger id, Part or pull request in it', () => {
+  const plain = journey.slice(journey.indexOf('## In plain words'), journey.indexOf('## The twenty-eight tasks'));
+  assert.ok(journey.indexOf('## In plain words') > 0 && journey.indexOf('## In plain words') < journey.indexOf('## The twenty-eight tasks'), 'the plain list comes first, above the tables');
+  for (const heading of ['**Done and live**', '**Begun, not finished**', '**Next, in this order**', '**Ordered, not started**']) assert.ok(plain.includes(heading), 'the plain list has "' + heading + '"');
+  const bullets = plain.split('\n').filter(l => l.startsWith('- '));
+  assert.ok(bullets.length >= 25, 'it is a real list: ' + bullets.length + ' bullets');
+  for (const b of bullets) assert.ok(b.length > 40, 'a bullet says what a thing is, not a label: ' + b.slice(0, 60));
+  // the filing system's numbers are the chats' and are not the owner's: none of them stands in the plain list in place of words
+  const numbers = [/#\d{2,}/, /\bPart \d/i, /\bA\d{3}\b/, /\b[Tt]asks? \d/, /\b[Mm]atters? \(/, /\(\w\)/, /\bRUN-ME-\d/i, /\bBUILD\b/];
+  for (const b of bullets) for (const re of numbers) assert.ok(!re.test(b), 'a number or a letter is standing in for words (' + re + '): ' + b.slice(0, 100));
+  assert.ok(chat.includes('Please bullet point what really something is not referring numbers'), 'the owner\'s words are in CHAT.md section 2');
+});

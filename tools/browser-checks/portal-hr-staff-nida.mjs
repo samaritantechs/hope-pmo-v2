@@ -16,7 +16,10 @@
         or the network answer;
      6. TEXT, NEVER MARKUP: a card whose name and bank are markup, and a form whose bank is markup, are drawn in the prompt as the text they are (no element made);
      7. THE PHONE'S WIDTH: the prompt fits (no sideways scroll), the Merge and Back buttons are on the screen and at least 44 pixels tall;
-     8. no page error anywhere.
+     8. A NIDA ALREADY ON SEVERAL CARDS (the live book held four on 21 Dec): adding it is merged into none of them; a red note IN THE FORM (it stays: the toast goes) names every card
+        the viewer may see (the Inactive one too), as text; a viewer of one zone is told the cards of her zone and how many are elsewhere and nothing of those; the note fits a
+        phone; a second press leaves one note; and once the admin has cleared the duplicate's number and corrected the other person's, the single-holder prompt is back;
+     9. no page error anywhere.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -266,7 +269,91 @@ await section('7. the phone\'s width', async () => {
   await ctx3.close();
 });
 
-check('8. no page error anywhere', errs.length === 0, errs.slice(0, 3).join(' | '));
+await section('8. a NIDA already on SEVERAL cards is merged into none of them: the refusal names every card, in the form, as text', async () => {
+  const SHARED = '19770909666660000000', FIXED = '19780101888880000000';       // made up
+  const X3 = 'SHARED <i id="xthree">THREE</i>';
+  for (const r of [person('SH1/101/2026', 'SHARED ONE', 'Field Officer - KONGOWE', 'DAR CENTER', { nida: SHARED, birth_date: '1977-09-09' }),
+    person('SH2/102/2026', 'SHARED TWO', 'Field Officer - KONGOWE', 'DAR CENTER', { nida: SHARED, birth_date: '1977-09-09', status: 'Inactive' }),
+    person('SH3/103/2026', X3, 'Field Officer - HIMO', 'NORTH', { nida: SHARED, birth_date: '1977-09-09' })]) await db.from('staff_registry').insert(r);
+  const typeShared = async p => {
+    await p.fill('#asName', 'a person who is not on file'); await p.fill('#asRole', 'Field Officer'); await p.fill('#asTeam', 'KONGOWE'); await p.fill('#asNida', '1977 0909 6666 6000 0000');
+  };
+  const noteShown = p => p.waitForFunction(() => { const n = document.getElementById('asNote'); return !!n && !!n.querySelector('.note.bad'); });
+  const before = JSON.stringify(staffRows());
+  await openNew(page); await typeShared(page);
+  await page.click('#asSave'); await noteShown(page);
+  const n = await page.evaluate(() => ({ note: document.getElementById('asNote').textContent.replace(/\s+/g, ' ').trim(), merge: document.getElementById('asMerge').innerHTML, go: !!document.getElementById('asMergeGo'), made: !!document.getElementById('xthree') }));
+  check('8a. a red note in the form says the NIDA is on 3 cards and names each: the Inactive one too, nobody preferred',
+    /3 cards/.test(n.note) && /SHARED ONE \(SH1\/101\/2026\)/.test(n.note) && /SHARED TWO \(SH2\/102\/2026\)/.test(n.note) && /SHARED <i id="xthree">THREE<\/i> \(SH3\/103\/2026\)/.test(n.note), n.note.slice(0, 420));
+  check('8b. the names are drawn as the text they are, never as markup', !n.made);
+  check('8c. no merge prompt and no Merge button: nothing was chosen between the cards', n.merge === '' && !n.go, n.merge.slice(0, 80));
+  check('8d. nothing was written: nobody added, nobody merged', JSON.stringify(staffRows()) === before);
+  const t = await toastNow(page);
+  check('8e. the red toast says it too (and goes: the note stays)', !!t && t.bad && /3 cards/.test(t.text), t && t.text);
+  await shot(page, 'nida-8-several.png');
+  // a second press starts from a clean form: ONE note, not two
+  await page.click('#asSave'); await noteShown(page);
+  check('8f. a second press leaves one note', (await page.$$eval('#asNote .note', ns => ns.length)) === 1);
+
+  // THE ADMIN SETTLES THE CARDS BEHIND THE OPEN FORM (the same drawer, never reopened): a new press takes the old refusal off the form and brings the prompt
+  await db.from('staff_registry').update({ nida: null }).eq('id', 'SH2/102/2026');
+  await db.from('staff_registry').update({ nida: FIXED }).eq('id', 'SH3/103/2026');
+  await page.click('#asSave'); await page.waitForSelector('#asMergeGo');
+  const afterSettle = await page.evaluate(() => ({ note: document.getElementById('asNote').innerHTML, go: !!document.getElementById('asMergeGo') }));
+  check('8f2. settled behind the open form: a new press brings the single-holder prompt and the old refusal is gone from the form', afterSettle.go && afterSettle.note === '', afterSettle.note.slice(0, 80));
+  // AND THE OTHER WAY ROUND: another card takes the number while the prompt is on the screen: the new press is refused and the old prompt, with its Merge button, is gone
+  await db.from('staff_registry').update({ nida: SHARED }).eq('id', 'SH3/103/2026');
+  await page.click('#asSave'); await noteShown(page);
+  const afterTaken = await page.evaluate(() => ({ merge: document.getElementById('asMerge').innerHTML, go: !!document.getElementById('asMergeGo'), n: document.querySelectorAll('#asNote .note').length }));
+  check('8f3. a card took the number while the prompt was on the screen: the new press is refused and the old prompt and its Merge button are gone', afterTaken.merge === '' && !afterTaken.go && afterTaken.n === 1, JSON.stringify(afterTaken).slice(0, 120));
+  await db.from('staff_registry').update({ nida: SHARED }).eq('id', 'SH2/102/2026');           // the three cards hold the number again for the viewer of one zone, below
+
+  // A VIEWER OF ONE ZONE is told the two cards of her zone, that one more is elsewhere, and nothing of it
+  const ctx2 = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const p2 = await pageOf(ctx2, 'dar-only-several');
+  const bodies = [];
+  p2.on('response', async r => { try { if (r.request().method() === 'POST' && /advStaffSave/.test(r.request().postData() || '')) bodies.push(await r.text()); } catch (e) { /* closed */ } });
+  await signInTo(p2, 'MGM1', 'advstaff', '#view tbody tr');
+  await p2.click('#newAdvStaff'); await p2.waitForSelector('#asZone');
+  await p2.fill('#asName', 'somebody new'); await p2.fill('#asZone', 'DAR CENTER'); await p2.fill('#asNida', SHARED);
+  await p2.click('#asSave'); await noteShown(p2);
+  const v = await p2.evaluate(() => ({ note: document.getElementById('asNote').textContent.replace(/\s+/g, ' ').trim(), html: document.documentElement.outerHTML }));
+  check('8g. a viewer of one zone is told the two cards of her zone and that one more is in another zone',
+    /SHARED ONE \(SH1\/101\/2026\)/.test(v.note) && /SHARED TWO \(SH2\/102\/2026\)/.test(v.note) && /and 1 in other zones/.test(v.note), v.note.slice(0, 420));
+  check('8h. nothing of the third card (name, ID, zone, team) is on her page or in the server\'s answer', !/xthree|SH3\/103|HIMO|NORTH/.test(v.html) && bodies.length === 1 && !/THREE|xthree|SH3\/103|HIMO|NORTH/.test(bodies[0]), bodies[0] && bodies[0].slice(0, 260));
+  await ctx2.close();
+
+  // THE PHONE'S WIDTH: the note fits the drawer, no sideways scroll
+  const ctx3 = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true });
+  const p3 = await pageOf(ctx3, 'phone-several');
+  await signInTo(p3, 'ADM1', 'advstaff', '#view tbody tr');
+  await p3.click('#newAdvStaff'); await p3.waitForSelector('#asZone'); await typeShared(p3);
+  await p3.click('#asSave'); await noteShown(p3);
+  const m = await p3.evaluate(() => { const d = document.getElementById('drawer'), r = document.getElementById('asNote').getBoundingClientRect(); return { docW: document.documentElement.scrollWidth, winW: window.innerWidth, dW: d.scrollWidth, dC: d.clientWidth, l: Math.round(r.left), r: Math.round(r.right) }; });
+  check('8i. at a phone\'s width the note fits: no sideways scroll of the page or of the drawer, and it sits inside the screen', m.docW <= m.winW + 1 && m.dW <= m.dC + 1 && m.l >= 0 && m.r <= m.winW + 1, JSON.stringify(m));
+  await shot(p3, 'nida-8-several-phone.png');
+  await ctx3.close();
+
+  // THE ADMIN SETTLES THEM, and the rule is the single-holder prompt again: the Inactive duplicate's number is cleared, the other person's number is corrected
+  await page.evaluate(() => { closeDrawer(); render({ force: true }); });
+  await page.waitForSelector('#view tbody tr:has-text("SH2/102/2026")');
+  await page.click('#view tbody tr:has-text("SH2/102/2026")'); await page.waitForSelector('#asNida');
+  await page.fill('#asNida', ''); await page.click('#asSave'); await drawerClosed(page);
+  check('8j. an emptied NIDA box clears the number on the Inactive duplicate', rowOf('SH2/102/2026').nida === null && rowOf('SH2/102/2026').status === 'Inactive', JSON.stringify(rowOf('SH2/102/2026').nida));
+  await page.waitForSelector('#view tbody tr:has-text("SH3/103/2026")');
+  await page.click('#view tbody tr:has-text("SH3/103/2026")'); await page.waitForSelector('#asNida');
+  await page.fill('#asNida', FIXED); await page.click('#asSave'); await drawerClosed(page);
+  check('8k. the other person\'s number is corrected (no card holds it: allowed), and the birth date follows', rowOf('SH3/103/2026').nida === FIXED && rowOf('SH3/103/2026').birth_date === '1978-01-01', JSON.stringify(rowOf('SH3/103/2026').nida));
+  await openNew(page); await typeShared(page);
+  await page.click('#asSave'); await page.waitForSelector('#asMergeGo');
+  const one = await promptOf(page);
+  const noteNow = await page.evaluate(() => document.getElementById('asNote').innerHTML);
+  check('8l. one card holds the number now: the single-holder prompt is back, naming that card', !!one && /SHARED ONE/.test(one.text) && /SH1\/101\/2026/.test(one.text), one && one.text.slice(0, 200));
+  check('8m. and no refusal note is left over', noteNow === '', noteNow.slice(0, 80));
+  await page.evaluate(() => closeDrawer());
+});
+
+check('9. no page error anywhere', errs.length === 0, errs.slice(0, 3).join(' | '));
 await browser.close();
 server.close();
 for (const f of ok) console.log('  ok   ' + f);

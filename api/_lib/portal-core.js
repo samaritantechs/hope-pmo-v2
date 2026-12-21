@@ -2594,15 +2594,24 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
    19 Dec, ledger A119). A NIDA is compared by its digits, the way it is stored (digitsCell); a number with no digit but zeros is no number (a "nil" typed into the box)
    and never collides. ADDING a staff whose NIDA another card holds adds nobody: the answer carries that card and each box beside what was typed, the person ticks the
    boxes to take, and the save is sent again with `mergeInto` and `take`. EDITING a card to a NIDA another card holds is refused. A card that already shares a NIDA with
-   another is still editable while its NIDA is left alone: the rule is not turned on what the book already holds (db/RUN-ME-122 lists those, and prints no whole number). */
+   another is still editable while its NIDA is left alone: the rule is not turned on what the book already holds (db/RUN-ME-122 lists those, and prints no whole number).
+   A NIDA that is ALREADY ON SEVERAL CARDS (the book held four such on 21 Dec) is not merged into any of them: adding is refused and names every card the viewer may see,
+   because choosing one of them would be a guess; the admin settles them first. */
 const NIDA_MERGE_BOXES = ['name', 'phone', 'phone2', 'role', 'zone', 'residence', 'bank', 'account', 'birth_date', 'guarantor1', 'guarantor1_phone', 'guarantor2', 'guarantor2_phone', 'tin', 'nssf', 'reg_date', 'status'];
 const nidaKey_ = v => { const d = digitsCell(v); return d && /[1-9]/.test(d) ? d : null; };
 const NIDA_OTHER_ZONE = 'NIDA-No hii tayari iko kwenye kadi ya staff wa zone nyingine; muulize admin. / This NIDA number is already on a staff card in another zone: ask the admin.';
 const NIDA_CHANGED = 'Kadi hiyo imebadilika wakati ukiandika: hifadhi tena. / That card changed while you were typing: save again.';
 const NIDA_NOTHING_TICKED = 'Chagua angalau kisanduku kimoja cha kuchukua. / Tick at least one box to take.';
-const advNidaTaken_ = (zones, holder) => (advZoneOk_(zones, holder.zone)
-  ? badRequest(`NIDA-No hii tayari iko kwa ${holder.name} (${holder.id}); namba moja ya NIDA ni ya staff mmoja tu. / This NIDA number is already on ${holder.name} (${holder.id}): one NIDA number belongs to one staff only.`)
-  : forbidden(NIDA_OTHER_ZONE));
+/** The refusal for a NIDA another card holds. ONE holder: the card is named (to a viewer who may see its zone). SEVERAL holders (the book may already hold a NIDA twice:
+    db/RUN-ME-122 listed four on 21 Dec): every card the viewer may see is named, the rest are counted and never named, and nobody is chosen between them. */
+const advNidaTaken_ = (zones, holders) => {
+  const all = Array.isArray(holders) ? holders : [holders];
+  const seen = all.filter(h => advZoneOk_(zones, h.zone));
+  if (!seen.length) return forbidden(NIDA_OTHER_ZONE);
+  if (all.length === 1) return badRequest(`NIDA-No hii tayari iko kwa ${seen[0].name} (${seen[0].id}); namba moja ya NIDA ni ya staff mmoja tu. / This NIDA number is already on ${seen[0].name} (${seen[0].id}): one NIDA number belongs to one staff only.`);
+  const who = seen.map(h => `${h.name} (${h.id})`).join(', '), other = all.length - seen.length;
+  return badRequest(`NIDA-No hii tayari iko kwenye kadi ${all.length}: ${who}${other ? ' na ' + other + ' za zone nyingine' : ''}; namba moja ya NIDA ni ya staff mmoja tu, kwa hiyo hakuna anayeongezwa wala kuunganishwa hadi admin azitatue (sahihisha namba isiyo sahihi). / This NIDA number is already on ${all.length} cards: ${who}${other ? ' and ' + other + ' in other zones' : ''}. One NIDA number belongs to one staff only, so nobody is added or merged until the admin settles them (correct the wrong number).`);
+};
 /** Each box of the card beside what was typed, for the merge prompt. The one definition of what a box is, whether it is the same or empty, and what is ticked to begin with
     (the page works nothing out): a box that holds nothing is filled; one that holds something else is replaced (what the owner brings is the latest, 17 Nov); the START DATE
     the form always carries (today) is not a typed fact, so it fills an empty one and never replaces a start date already on the card. */
@@ -2673,15 +2682,16 @@ async function advStaffSave(db, user, p, nowMs = Date.now()) {
   if (all === null) throw badRequest(ADV_NOTE);
   const existing = id ? all.find(r => K(r.id) === id) : null;
   const nidaK = nidaKey_(nida);
-  const holder = nidaK ? all.find(r => (!existing || K(r.id) !== K(existing.id)) && nidaKey_(r.nida) === nidaK) : null;
+  const holders = nidaK ? all.filter(r => (!existing || K(r.id) !== K(existing.id)) && nidaKey_(r.nida) === nidaK) : [];
   if (existing) {
     if (!advZoneOk_(zones, existing.zone)) throw forbidden(`You do not have access to zone ${existing.zone}.`);
-    if (holder && nidaKey_(existing.nida) !== nidaK) throw advNidaTaken_(zones, holder);
+    if (holders.length && nidaKey_(existing.nida) !== nidaK) throw advNidaTaken_(zones, holders);
     const { error } = await db.from('staff_registry').update(fields).eq('id', existing.id);
     if (error) throw new Error(error.message);
     return { id: existing.id, name, zone, role, team: team ? team.team : null, birth_date: birth, created: false };
   }
-  if (holder) return advStaffMerge_(db, user, p, { zones, holder, key: nidaK, fields, team, at });
+  if (holders.length > 1) throw advNidaTaken_(zones, holders);   // the NIDA is on several cards: a merge would be a guess between them, so nobody is added or merged
+  if (holders.length === 1) return advStaffMerge_(db, user, p, { zones, holder: holders[0], key: nidaK, fields, team, at });
   if (String(p.mergeInto || '').trim()) throw badRequest(NIDA_CHANGED);   // asked to merge, and no card holds that NIDA now: never turned into an add
   if (!id) id = advNextId_(all, name, nowMs);
   const { error } = await db.from('staff_registry').insert({ id, ...fields, created_by: user.name, created_at: at });

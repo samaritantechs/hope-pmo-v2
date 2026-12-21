@@ -23,11 +23,12 @@ test('the card says a NIDA is one staff\'s, optional, that adding it again adds 
   assert.ok(card, 'the card exists');
   assert.ok(card.text.length <= K.MAX_CARD_CHARS, 'inside the ceiling: ' + card.text.length);
   for (const part of [
-    /A NIDA number is one staff's and may be left empty\./,
+    /A NIDA is one staff's and optional\./,
     /whose NIDA is already on a card adds nobody/,
     /you tick the boxes to take, then Merge/,
     /empty boxes fill, others are replaced, the start date only if empty/,
-    /A card cannot be edited to a NIDA another card has\./,
+    /A card cannot be edited to another's NIDA\./,
+    /A NIDA on two cards: fix the wrong number\./,
   ]) assert.ok(part.test(card.text), 'says ' + part);
   assert.deepEqual(card.tabs, ['advstaff'], 'for the people who hold the HR staff tab, and nobody else');
   assert.equal(card.where, 'web', 'the portal\'s screen: no phone is sent it');
@@ -75,12 +76,14 @@ test('what the card says is what the form and the server do', () => {
   assert.ok(/const nidaKey_ = v => \{ const d = digitsCell\(v\); return d && \/\[1-9\]\/\.test\(d\) \? d : null; \};/.test(core), 'a NIDA with no non-zero digit is no NIDA');
   assert.ok(!/id="asNida"[^>]*required/.test(adv), 'the form does not mark the NIDA box required');
   // "adds nobody": an add whose NIDA is on a card goes to the merge, which answers the prompt and writes nothing until the person says
-  assert.ok(/if \(holder\) return advStaffMerge_\(db, user, p, \{ zones, holder, key: nidaK, fields, team, at \}\);/.test(core), 'a holder sends the add to the merge');
+  assert.ok(/if \(holders\.length === 1\) return advStaffMerge_\(db, user, p, \{ zones, holder: holders\[0\], key: nidaK, fields, team, at \}\);/.test(core), 'one holder sends the add to the merge');
+  // "On two cards, nothing merges": a NIDA that is already on several cards is merged into none of them (choosing one would be a guess), and the refusal names every card the viewer may see
+  assert.ok(/if \(holders\.length > 1\) throw advNidaTaken_\(zones, holders\);/.test(core), 'several holders refuse the add');
   assert.ok(/if \(!into\) return \{ needsMerge: true, created: false, merged: false,/.test(core), 'without mergeInto the answer is the prompt, nothing written');
   // "you tick the boxes to take, then Merge": a box for each, and a button that sends the ticked ones
   assert.ok(/class="asTake"/.test(adv) && /id="asMergeGo"/.test(adv) && /Unganisha kwenye ' \+ esc\(e\.id\) \+ ' \/ Merge into '/.test(adv), 'the page draws a box for each and the Merge button');
   // "empty boxes fill, others are replaced, the start date only if empty"
   assert.ok(/take: state === 'fill' \|\| \(state === 'differs' && key !== 'reg_date'\)/.test(core), 'a box that holds nothing fills, one that differs is replaced, the start date only fills');
   // "A card cannot be edited to a NIDA another card has": an edit to another card's NIDA is refused unless the card kept its own
-  assert.ok(/if \(holder && nidaKey_\(existing\.nida\) !== nidaK\) throw advNidaTaken_\(zones, holder\);/.test(core), 'an edit onto another card\'s NIDA is refused');
+  assert.ok(/if \(holders\.length && nidaKey_\(existing\.nida\) !== nidaK\) throw advNidaTaken_\(zones, holders\);/.test(core), 'an edit onto another card\'s NIDA is refused');
 });

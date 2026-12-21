@@ -7,6 +7,8 @@
 //   * what a box is, when it is the same, empty or different, and the START DATE rule, is decided by the server (advMergeBoxes_), the page only draws it;
 //   * EDITING a card to a NIDA another card holds is refused, naming the holder only to a viewer who may see that holder's zone; a card that already shares its NIDA
 //     with another is still editable while its NIDA is left alone;
+//   * a NIDA that is ALREADY ON SEVERAL CARDS (the live book held four such on 21 Dec, db/RUN-ME-122) is merged into none of them: adding is refused naming every card the
+//     viewer may see and counting the rest, and the form writes that refusal into itself as text (handbook Part 253);
 //   * a NIDA is optional, a number of nothing but zeros is no number, and two numbers are the same when their digits are (spaces, dashes, ".00", an exponent);
 //   * the cost: no read is added to a save that collides with nobody;
 //   * the page's prompt (advMergeHtml_, advMergeAsk_) is RUN, with hostile text in every box.
@@ -186,6 +188,73 @@ test('EDITING a card to a NIDA another card holds is refused (naming the holder 
   await assert.rejects(() => save(dup, HR, { id: 'P3/003/2026', name: 'PAIR THREE', zone: 'DAR EAST', nida: ASHA }), e => e.status === 400);
 });
 
+/* A NIDA ALREADY ON SEVERAL CARDS (handbook Part 253). The owner ran db/RUN-ME-122 on the live book on 21 Dec: four numbers, each on two cards (one person filed twice, three pairs
+   of two different people one of whom has a wrong number). Which card such a number "really" belongs to is not for the code to guess, so adding it merges into NONE of them. */
+const multi = () => fakeDb({ ...Object.fromEntries(['settings', 'teams', 'access_codes', 'roles', 'call_users', 'audit_log'].map(t => [t, book()._dump(t)])),
+  staff_registry: [
+    person('M1/001/2026', 'MULTI ONE', 'Field Officer - KONGOWE', 'DAR EAST', { nida: ASHA, phone: '655111111' }),
+    person('M2/002/2026', 'MULTI TWO', 'Field Officer - KONGOWE', 'DAR EAST', { nida: ASHA, status: 'Inactive' }),
+    person('M3/003/2026', 'MULTI THREE', 'Field Officer - MBAGALA', 'MARA', { nida: ASHA }),
+    person('S1/004/2026', 'SINGLE ONE', 'Field Officer - KONGOWE', 'DAR EAST', { nida: JUMA }),
+    person('N1/005/2026', 'NO NIDA', 'Field Officer - KONGOWE', 'DAR EAST', {}),
+  ] });
+
+test('A NIDA ALREADY ON SEVERAL CARDS is merged into none of them: adding is refused naming every card the viewer may see, counting the rest, and writing nothing', async () => {
+  const db = multi();
+  const before = rowsJson(db);
+  // a viewer of every zone: all three cards are named (the Inactive one too: no card is preferred), and how many there are
+  await assert.rejects(() => save(db, HR, asAsha()), e => e.status === 400 && /3 cards/.test(e.message) && /kadi 3/.test(e.message)
+    && /MULTI ONE \(M1\/001\/2026\)/.test(e.message) && /MULTI TWO \(M2\/002\/2026\)/.test(e.message) && /MULTI THREE \(M3\/003\/2026\)/.test(e.message)
+    && /nobody is added or merged/.test(e.message) && /hakuna anayeongezwa wala kuunganishwa/.test(e.message), 'every holder is named and nobody is chosen');
+  assert.equal(rowsJson(db), before, 'nothing was written: nobody added, nobody merged');
+  // a merge asked for into one of the holders is refused the same way: the choice between them is not made by the code
+  for (const into of ['M1/001/2026', 'M2/002/2026', 'M3/003/2026']) {
+    await assert.rejects(() => save(db, HR, asAsha({ mergeInto: into, take: ['bank', 'phone2'] })), e => e.status === 400 && /3 cards/.test(e.message));
+  }
+  assert.equal(rowsJson(db), before, 'no merge was made into any of them');
+  // a viewer of DAR EAST only: the two cards of her zone are named, the third is counted and never named
+  await assert.rejects(() => save(db, DAR_ONLY, asAsha()), e => e.status === 400 && /3 cards/.test(e.message) && /MULTI ONE \(M1\/001\/2026\)/.test(e.message) && /MULTI TWO \(M2\/002\/2026\)/.test(e.message)
+    && /and 1 in other zones/.test(e.message) && /na 1 za zone nyingine/.test(e.message) && !/MULTI THREE|M3\/003|MARA/i.test(e.message), 'the card of another zone is counted, not named');
+  // a viewer who may see NONE of the cards: the same words as for one card of another zone, naming nobody and counting nothing
+  const far = fakeDb({ ...Object.fromEntries(['settings', 'teams', 'access_codes', 'roles', 'call_users', 'audit_log'].map(t => [t, book()._dump(t)])),
+    staff_registry: [person('X1/001/2026', 'FAR ONE', 'Field Officer - MBAGALA', 'MARA', { nida: ASHA }), person('X2/002/2026', 'FAR TWO', 'Field Officer - MBAGALA', 'MARA', { nida: ASHA })] });
+  await assert.rejects(() => save(far, DAR_ONLY, asAsha()), e => e.status === 403 && /another zone/.test(e.message) && !/FAR|X1|X2|MARA|2 cards|kadi 2/i.test(e.message), 'nothing of those cards, not even how many');
+  // one holder is as it was: the prompt
+  const one = await save(db, HR, asAsha({ nida: JUMA }));
+  assert.equal(one.needsMerge, true); assert.equal(one.existing.id, 'S1/004/2026');
+  // a refusal reads the registry once and writes nothing (counted)
+  const calls = [];
+  const from = db.from.bind(db);
+  db.from = n => { if (n === 'staff_registry') calls.push(n); return from(n); };
+  await assert.rejects(() => save(db, HR, asAsha()), e => e.status === 400);
+  assert.equal(calls.length, 1, 'the one read of every card, and no second read of a card by its key');
+});
+
+test('SEVERAL CARDS ON ONE NIDA: editing a card onto it is refused naming every holder; a holder keeps saving while its NIDA is left alone; correcting a wrong number brings the single-holder prompt back', async () => {
+  const db = multi();
+  // a card with no NIDA given that number: refused, all three named, nothing written
+  const before = rowsJson(db);
+  await assert.rejects(() => save(db, HR, { id: 'N1/005/2026', name: 'NO NIDA', zone: 'DAR EAST', nida: ASHA }), e => e.status === 400 && /3 cards/.test(e.message) && /MULTI TWO \(M2\/002\/2026\)/.test(e.message));
+  assert.equal(rowsJson(db), before);
+  // a viewer of one zone editing onto it is told the same as at an add: the cards of her zone, and how many are elsewhere
+  await assert.rejects(() => save(db, DAR_ONLY, { id: 'N1/005/2026', name: 'NO NIDA', zone: 'DAR EAST', nida: ASHA }), e => e.status === 400 && /and 1 in other zones/.test(e.message) && !/MULTI THREE|M3\/003|MARA/i.test(e.message));
+  // the number is on three cards, and each of them keeps saving while its NIDA is left alone: the rule is not turned on what the book already holds
+  assert.equal((await save(db, HR, { id: 'M1/001/2026', name: 'MULTI ONE', zone: 'DAR EAST', nida: ASHA, bank: 'CRDB' })).created, false);
+  assert.equal(row(db, 'M1/001/2026').bank, 'CRDB');
+  // the admin settles them: the Inactive duplicate has its number cleared (an empty box writes nothing: no NIDA), the card of another person gets her own number
+  await save(db, HR, { id: 'M2/002/2026', name: 'MULTI TWO', zone: 'DAR EAST', status: 'Inactive' });
+  assert.equal(row(db, 'M2/002/2026').nida, null, 'a NIDA box left empty clears the number');
+  // two cards still hold it: still refused, with two named
+  await assert.rejects(() => save(db, HR, asAsha()), e => e.status === 400 && /2 cards/.test(e.message) && /MULTI ONE/.test(e.message) && /MULTI THREE/.test(e.message) && !/MULTI TWO/.test(e.message));
+  const fixed = await save(db, HR, { id: 'M3/003/2026', name: 'MULTI THREE', zone: 'MARA', nida: '1991 0303 7777 7000 0000' });
+  assert.equal(fixed.created, false); assert.equal(fixed.birth_date, '1991-03-03', 'the corrected number brings its birth date');
+  // one card holds it now: the add is the single-holder prompt again, naming that card
+  const prompt = await save(db, HR, asAsha());
+  assert.equal(prompt.needsMerge, true); assert.equal(prompt.existing.id, 'M1/001/2026');
+  const merged = await save(db, HR, asAsha({ mergeInto: 'M1/001/2026', take: ['phone2'] }));
+  assert.equal(merged.merged, true); assert.equal(row(db, 'M1/001/2026').phone2, '755000111');
+});
+
 test('A NIDA IS OPTIONAL, NOTHING BUT ZEROS IS NO NUMBER, AND TWO NUMBERS ARE THE SAME WHEN THEIR DIGITS ARE', async () => {
   const db = book();
   // no NIDA at all, twice: two cards (it is not compulsory)
@@ -307,4 +376,28 @@ test('THE FORM sends mergeInto and take through the one body builder, and handle
   assert.match(m, /r && r\.needsMerge\) advMergeAsk_\(r, function\(extra\)\{ return srv\('advStaffSave', body\(extra\)\)/);
   assert.match(m, /r\.merged \? 'Imeunganishwa \/ Merged into: '/);
   assert.match(advance, /<div id="asMerge"><\/div>/);
+});
+
+test('THE FORM writes every refusal into the form as TEXT (a NIDA on several cards names each of them, and a toast does not stay long enough to read them) and a new press starts clean', () => {
+  const m = advance.slice(advance.indexOf('$(\'#asSave\').onclick'), advance.indexOf('if (!isNew) {'));
+  const f = m.match(/var fail = function\(e\)\{([\s\S]*?)\n    \};/);
+  assert.ok(f, 'the form has one handler for a refusal');
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const els = { '#asNote': { innerHTML: '', scrolled: 0, scrollIntoView() { this.scrolled++; } } };
+  const toasts = [];
+  const fail = new Function('toast', '$', 'esc', 'return function(e){' + f[1] + '\n};')((t, bad) => toasts.push({ t, bad: !!bad }), sel => els[sel] || null, esc);
+  fail(new Error('NIDA-No hii tayari iko kwenye kadi 3: MULTI <b>ONE</b> (M1/001/2026) / This NIDA number is already on 3 cards.'));
+  assert.equal(toasts.length, 1); assert.equal(toasts[0].bad, true, 'still a red toast');
+  assert.match(els['#asNote'].innerHTML, /^<div class="note bad">/, 'and a red note in the form');
+  assert.ok(/MULTI &lt;b&gt;ONE&lt;\/b&gt; \(M1\/001\/2026\)/.test(els['#asNote'].innerHTML) && !/<b>ONE/.test(els['#asNote'].innerHTML), 'the words are text, never markup');
+  assert.equal(els['#asNote'].scrolled, 1, 'the note is brought into view');
+  fail('an answer that is only text');
+  assert.match(els['#asNote'].innerHTML, /an answer that is only text/, 'a refusal that is not an Error is drawn too');
+  // an older drawer with no note box still toasts and does not throw
+  delete els['#asNote'];
+  fail(new Error('plain'));
+  assert.equal(toasts.length, 3);
+  // a new press starts from a clean form: the old prompt and the old refusal are emptied before the request is made
+  assert.match(m, /if \(mg\) mg\.innerHTML = ''; if \(nt0\) nt0\.innerHTML = '';[^\n]*\n    srv\('advStaffSave', body\(\)\)/, 'cleared right before the request');
+  assert.match(advance, /<div id="asMerge"><\/div><div id="asNote"><\/div>/, 'the note box sits right under the prompt box');
 });
