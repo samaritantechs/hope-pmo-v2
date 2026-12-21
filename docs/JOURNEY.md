@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #970.**
+**As of 21 December 2026, after #971.**
 
 ## In plain words
 
@@ -35,7 +35,8 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Begun, not finished**
 
-- The Points report, a Finance tab: for one week it shows what each person earned from daily tasks, portfolio calls, follow-up customers and a leader's weekly performance, the level and bonus that a ladder the owner types would give, a blacklist and a pilot card, and Finance can mark a person paid. It waits for the owner to run the file that makes its two small tables and to type the bonus for each level: until a ladder is saved nobody is given a level and nothing is paid.
+- A read-only list of which Funds and Finance services each role and each person holds is built, and it waits for the owner to run it and bring the answer back: it changes nothing, it prints no access code, and it is read the way the sign-in reads it, so nothing has to be moved into the new tabs (a tab is only ever shown to somebody who holds one of its services).
+- The Points report, a Finance tab: for one week it shows what each person earned from daily tasks, portfolio calls, follow-up customers and a leader's weekly performance, the level and bonus that a ladder the owner types would give, a blacklist and a pilot card, and Finance can mark a person paid. Its two small tables are in the book and each finished week's calls are kept every night; it waits for the owner to type the bonus for each level: until a ladder is saved nobody is given a level and nothing is paid.
 - One NIDA on one card: the staff upload and the SQL staff scripts do not look at the NIDA yet, and the four numbers the register already holds twice wait for each person's real NIDA, which the owner supplies.
 - Leaders signing in by staff ID: most GMOs are linked to their HR record, managers are not, and the name on a leader's access code is not yet brought into line with HR.
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
@@ -46,8 +47,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- A read-only list, for the owner to read before anything is changed, of which Funds and Finance services each role will show.
-- The Weekly Report's boards for each role, then the rest of the ordered list, with the drivers and fleet last.
+- The Weekly Report's boards for each role, then the progress-check SQL extended to every migration file written since it was made, then a helper card for the leader staff-ID link, then the rest of the ordered list, with the drivers and fleet last.
 
 **Ordered, not started**
 
@@ -67,7 +67,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 |---|---|---|---|
 | 1 | A USER MANAGEMENT tab: Roles & access, Access codes and Field officer accounts move off Settings | DONE | #903 (Part 212), #960 (Part 251) |
 | 2 | Gamification: five-star ratings | DONE | #904, #909, #911, #913 (Parts 213, 216) |
-| 2b | Gamification: medal tiers, points and the weekly bonus per tier | PARTLY: built as the Points report, a Finance tab (A131); it waits for the owner to run `db/RUN-ME-123` and to type the bonus for each level into the ladder: until then nobody is given a level and nothing is paid | #970 (Part 258) |
+| 2b | Gamification: medal tiers, points and the weekly bonus per tier | PARTLY: built as the Points report, a Finance tab (A131); `db/RUN-ME-123` and `db/RUN-ME-124` were run on 21 Dec; it waits for the owner to type the bonus for each level into the ladder: until then nobody is given a level and nothing is paid | #970 (Part 258) |
 | 3 | Imprest overhaul: purpose, never-shrinking follow-up customer list, scope by zone, team or staff | DONE: `db/RUN-ME-107` was run on 20 Dec | #919 (Part 222) |
 | 4 | Field officers sign in with team code, staff ID and phone, no password | DONE | #902, #906, #907, #908 (Parts 210, 211, 214, 215) |
 | 5 | Training and Feedback tab for field officers, and the FO Feedbacks tab | PARTLY: built, and its "Mafunzo" tab has left the calling screen (A120); `db/RUN-ME-110` was run (21 Dec); its review is fixed (A133); it waits for the owner's tick of Training for the role FIELD OFFICER on Roles & access | #923, #964, #968 (Parts 227, 254, 257) |
@@ -76,7 +76,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 8 | Weekly Accommodation tab and the Accommodation report | DONE | #914 (Part 218) |
 | 9 | Drivers and fleet: the car-icon switch and the driver window | NOT STARTED: last, by the owner's order; the legacy app's source is filed as reference | #905 |
 | 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE | #915 (Part 219) |
-| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | DONE: the Finance summary (#916) and, after the owner's correction of 21 Dec (A130), Funds and Finance as ONE menu tab each with the services as buttons at the top (#966) | #916 (Part 220); #966 (Part 256) |
+| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | PARTLY: the Finance summary (#916) and, after the owner's correction of 21 Dec (A130), Funds and Finance as ONE menu tab each with the services as buttons at the top (#966) are done; the read-only list of who holds which service (A134) is built and waits for the owner to run it | #916 (Part 220); #966 (Part 256); #971 (Part 259) |
 | 12 | Interfaces beautiful, not mechanical (a standing principle); the stars' place; the HOPE Loan dot gone | DONE | #904, #909 (Parts 213, 216) |
 | 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: each role's OWN criteria and columns (A113) are not built | #929, #931, #932, #933, #934, #935, #936 (Parts 231 to 236) |
 | 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |
