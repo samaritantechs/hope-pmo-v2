@@ -65,8 +65,13 @@ VIEWS.hopeadmin = function(){
     // "loading" until hoaLbLoad_'s own fetch resolves and replaces it; its own ticket (bumped inside hoaLbLoad_) keeps a
     // stale fetch from an earlier visit to this tab from ever painting over this one.
     HOA_LB_.week = null; HOA_LB_.thisWeek = null;
-    S.tail = '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
+    // The performance watch (handbook Part 266) opens closed on every visit: nothing is read for it until its button is pressed. A late answer of an earlier visit
+    // is dropped (its ticket is bumped here). Both cards of the tail are KEPT in HOA_TAIL_, so a repaint (a search, a sort) draws them again as they are now.
+    HOA_WATCH_.ticket++; HOA_WATCH_.data = null; HOA_WATCH_.busy = false; HOA_WATCH_.err = null; HOA_WATCH_.role = '';
+    HOA_TAIL_.watch = hoaWatchCard_();
+    HOA_TAIL_.lb = '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
       + '<div class="note mut">Inapakia... / Loading...</div></div>';
+    S.tail = hoaTail_();
     hoaLbLoad_(null);
   });
 };
@@ -169,8 +174,7 @@ function hoaLbLoad_(weekOf){
     HOA_LB_.week = d.weekOf || weekOf || null;
     HOA_LB_.thisWeek = d.thisWeek || null;
     BOARDS.hoaLbX = hoaLbBoard_(d);
-    var host = document.getElementById('hoaLbCard');
-    if (host) host.outerHTML = hoaLbCard_(d);
+    hoaTailSet_('lb', hoaLbCard_(d), 'hoaLbCard');
   });
 }
 function hoaLbBoard_(d){
@@ -224,6 +228,195 @@ function hoaLbStep_(n, ev){
   var target = addDays(mon, 7 * n);
   if (n > 0 && thisMon && target >= thisMon) target = thisMon;    // this week is the last week there is to rank
   hoaLbLoad_(target);
+  return false;
+}
+
+/* =====================================================================================
+   THE PERFORMANCE WATCH -- items 19 and 29 of the owner's 12 Dec 2026 tasking (handbook Part 266):
+     "underperformer warnings for managers/GMOs/OPMs by consistency/points, at Hope Admin"
+     "field officers get points for portfolio calls and performance too, feeding a 'worst performers, recommended for termination' list at Hope Admin"
+   A card under the onboarding list, closed until its button is pressed (nothing is read when the tab opens). The page works out nothing: it draws what hopeAdminWatch answers
+   (api/_lib/portal-core.js; the rules are api/_lib/watch.js): for the last finished weeks, each GMO, OPM, manager and field officer with the points of each week as the Points report
+   gives them, the average, the weeks under the bar typed in Settings (blank until typed: with none, nobody is flagged) and where that leaves them, the lowest first. It is a list to
+   read: it warns, switches off and pays nobody. A flag on a field officer reads "Recommended: termination" and on a leader "Warning", both only a recommendation to a person.
+   THE TAIL IS KEPT: both cards of the tail are held in HOA_TAIL_ and S.tail is rebuilt from them, so a repaint (a search in the list above, a sort) draws them again as they are now. */
+var HOA_WATCH_ = { ticket: 0, data: null, busy: false, err: null, role: '' };
+var HOA_TAIL_ = { watch: '', lb: '' };
+function hoaTail_(){ return HOA_TAIL_.watch + HOA_TAIL_.lb; }
+/** Replace one card of the tail: kept for the next repaint, and drawn now where its element is on the page. An answer that arrives after the person has gone to another
+    screen is kept here but never written into THAT screen's tail (go() clears the tail on every switch, and the other screen's own cards are not ours to replace). */
+function hoaTailSet_(part, html, id){
+  HOA_TAIL_[part] = html;
+  if (S.view === 'hopeadmin') S.tail = hoaTail_();
+  var host = document.getElementById(id);
+  if (host) host.outerHTML = html;
+}
+function hoaWatchDay_(iso){ return String(iso || '').slice(8, 10) + '/' + String(iso || '').slice(5, 7); }
+function hoaWatchChip_(r){
+  var fo = r.role === 'FIELD OFFICER';
+  if (r.status === 'under') return '<span class="chip bad">' + (fo ? 'Apendekezwa kuachishwa kazi / Recommended: termination' : 'Onyo / Warning') + '</span>';
+  if (r.status === 'some') return '<span class="chip warn">Chini ya kiwango wiki ' + r.below + ' kati ya ' + r.measured + ' / Under the bar ' + r.below + ' of ' + r.measured + ' weeks</span>';
+  if (r.status === 'ok') return '<span class="chip ok">Sawa / Fine</span>';
+  if (r.status === 'nobar') return '<span class="chip mut">Hakuna kiwango / No bar</span>';
+  if (r.status === 'few') return '<span class="chip mut">Wiki chache mno / Too few weeks</span>';
+  return '<span class="chip mut">Haijapimwa / Not measured</span>';
+}
+function hoaWatchStateWord_(s){
+  return s === 'measured' ? 'Imepimwa / Measured' : s === 'unmeasured' ? 'Haikupimwa / Not measured' : s === 'before' ? 'Kabla ya kuanza wadhifa / Before they started' : 'Hayupo wiki hii / Not on that week';
+}
+function hoaWatchAvg_(r){ return r.avg == null ? '—' : String(r.avg); }
+/** The rows on show: all, or one role's. */
+function hoaWatchShown_(){
+  var d = HOA_WATCH_.data; if (!d) return [];
+  var role = HOA_WATCH_.role;
+  return (d.rows || []).filter(function(r){ return !role || r.role === role; });
+}
+function hoaWatchCell_(r, x){
+  if (x.s === 'measured') {
+    var low = r.bar != null && x.t < r.bar;
+    return '<td class="num"' + (low ? ' style="color:var(--bad,#c0392b);font-weight:600"' : '') + '>' + money(x.t) + '</td>';
+  }
+  if (x.s === 'before') return '<td class="mut" title="Kabla ya kuanza wadhifa / Before they started the role">·</td>';
+  if (x.s === 'unmeasured') return '<td class="mut" title="Haikupimwa wiki hii / Not measured that week">—</td>';
+  return '<td class="mut" title="Hayupo wiki hii / Not on that week">—</td>';
+}
+function hoaWatchBoard_(d, rows){
+  var cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'), col('teams', 'Timu / Teams')];
+  (d.weeks || []).forEach(function(w, k){ cols.push({ key: 'w' + k, label: 'Wiki ya / Week of ' + w, kind: 'money' }); });
+  cols.push(col('avg', 'Wastani / Average'), col('under', 'Chini ya kiwango / Under the bar'), col('state', 'Hali / State'));
+  return { title: 'Ufuatiliaji wa utendaji / Performance watch ' + (d.weeks || [])[0] + ' - ' + (d.weekInfo || [])[(d.weekInfo || []).length - 1].end, xls: { blank: true }, cols: cols,
+    rows: rows.map(function(r){
+      var o = { name: r.name, role: r.role, teams: r.teams || '', avg: hoaWatchAvg_(r), under: r.bar != null && r.measured ? r.below + '/' + r.measured : '', state: hoaWatchStateText_(r) };
+      r.w.forEach(function(x, k){ o['w' + k] = x.s === 'measured' ? x.t : null; });
+      return o;
+    }) };
+}
+function hoaWatchStateText_(r){
+  var fo = r.role === 'FIELD OFFICER';
+  return r.status === 'under' ? (fo ? 'Recommended: termination' : 'Warning') : r.status === 'some' ? 'Under the bar ' + r.below + ' of ' + r.measured
+    : r.status === 'ok' ? 'Fine' : r.status === 'nobar' ? 'No bar' : r.status === 'few' ? 'Too few weeks' : 'Not measured';
+}
+function hoaWatchCard_(){
+  var w = HOA_WATCH_, d = w.data;
+  var head = '<h3>Ufuatiliaji wa utendaji / Performance watch</h3>';
+  var intro = '<div class="note mut">Viongozi (GMO, OPM, meneja) na maafisa wa shambani wenye pointi chache zaidi katika wiki zilizoisha, kwa pointi zile zile za ripoti ya Pointi. '
+    + 'Mfumo unapima na kupendekeza tu: hakuna anayeonywa, kutolewa kazini wala kulipwa tofauti kwa orodha hii; mtu ndiye anayeamua. '
+    + '/ The leaders (GMO, OPM, manager) and field officers with the fewest points over the last finished weeks, by the very points the Points report gives. '
+    + 'The system only measures and recommends: nobody is warned, switched off or paid differently by this list; a person decides.</div>';
+  var open = function(inner){ return '<div class="card" id="hoaWatchCard" style="margin-top:14px">' + head + intro + inner + '</div>'; };
+  if (w.busy) return open('<div class="note mut">Inapakia... / Loading...</div>');
+  var go = function(label){ return '<button class="btn sm" type="button" onclick="return hoaWatchLoad_()">' + label + '</button>'; };
+  if (w.err) return open('<div class="note bad">⚠ ' + esc(w.err) + '</div>' + go('Jaribu tena / Try again'));
+  if (!d) return open(go('Angalia wiki zilizopita / Look at the last weeks'));
+  var info = d.weekInfo || [], weeks = d.weeks || [];
+  var rows = hoaWatchShown_();
+  var bars = d.bars || {}, barText = [];
+  (d.roles || []).forEach(function(r){ if (bars[r] != null) barText.push(r + ' ' + money(bars[r])); });
+  var lines = '';
+  lines += d.barsSource === 'none'
+    ? '<div class="note mut">Hakuna kiwango kilichowekwa kwenye Settings (WATCH_BARS): orodha inaonyesha wenye pointi chache zaidi tu, na hakuna anayewekewa alama ya onyo. '
+      + '/ No bar is typed in Settings (WATCH_BARS): the list only shows who has the fewest points, and nobody is flagged.</div>'
+    : '<div class="note mut">Viwango vya pointi kwa wiki / The bars, points a week: ' + esc(barText.join(' · ') || '—')
+      + '. Alama ya onyo: chini ya kiwango katika kila wiki iliyopimwa, na wiki mbili au zaidi. / Flagged: under the bar in every measured week, and at least two weeks.</div>';
+  if ((d.barsIgnored || []).length) lines += '<div class="note warn">⚠ Sehemu zisizosomeka za WATCH_BARS / Parts of WATCH_BARS not read: ' + esc(d.barsIgnored.join(' ; ')) + '</div>';
+  if (d.weeksSetting && d.weeksSetting.source === 'invalid') lines += '<div class="note warn">⚠ WATCH_WEEKS haisomeki: wiki ' + d.weeksSetting.weeks + ' zinatumika. / WATCH_WEEKS is not read: ' + d.weeksSetting.weeks + ' weeks are used.</div>';
+  (d.notes || []).forEach(function(n){ lines += '<div class="note warn">⚠ ' + esc(n) + '</div>'; });
+  var chips = '<div class="bar" style="margin-top:8px;gap:6px;flex-wrap:wrap">';
+  var chip = function(role, label, n, under){
+    var on = (w.role || '') === role;
+    return '<button type="button" class="btn sm ' + (on ? '' : 'ghost') + '" onclick="return hoaWatchRole_(\'' + role + '\')">' + esc(label) + ' · ' + money(n)
+      + (under ? ' · <b style="color:var(--bad,#c0392b)">' + money(under) + '</b>' : '') + '</button>';
+  };
+  var total = 0, flagged = 0;
+  (d.roles || []).forEach(function(r){ var c = (d.counts && d.counts.byRole && d.counts.byRole[r]) || { people: 0, under: 0 }; total += c.people; flagged += c.under; });
+  chips += chip('', 'Wote / All', total, flagged);
+  (d.roles || []).forEach(function(r){ var c = (d.counts && d.counts.byRole && d.counts.byRole[r]) || { people: 0, under: 0 }; chips += chip(r, r, c.people, c.under); });
+  chips += '<span style="flex:1"></span>'
+    + '<button class="btn sm ghost" type="button" onclick="return hoaWatchLoad_()" title="Soma upya / Read again">↻</button>'
+    + '<button class="btn sm ghost" type="button" onclick="exportBoard(\'hoaWatchX\',\'xls\')">Excel</button>'
+    + '<button class="btn sm ghost" type="button" onclick="exportBoard(\'hoaWatchX\',\'csv\')">CSV</button></div>';
+  var body;
+  if (!rows.length) {
+    body = '<div class="note mut" style="margin-top:8px">Hakuna mtu kwenye orodha hii. / Nobody is on this list.</div>';
+  } else {
+    body = '<table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th><th>Timu / Teams</th>'
+      + weeks.map(function(wk, k){
+          var gone = info[k] && info[k].calls === 'gone';
+          return '<th title="' + esc(wk + ' - ' + (info[k] ? info[k].end : '') + (gone ? ' · simu za wiki hii zimeondolewa / this week\'s calls are gone' : '')) + '">' + hoaWatchDay_(wk) + (gone ? ' *' : '') + '</th>';
+        }).join('')
+      + '<th>Wastani / Avg</th><th>Chini / Under</th><th>Hali / State</th></tr></thead><tbody>'
+      + rows.map(function(r, i){
+          var idx = d.rows.indexOf(r);
+          return '<tr style="cursor:pointer" onclick="return hoaWatchOpen_(' + idx + ')"><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role) + '</td><td>' + esc(r.teams || '—') + '</td>'
+            + r.w.map(function(x){ return hoaWatchCell_(r, x); }).join('')
+            + '<td class="num">' + esc(hoaWatchAvg_(r)) + '</td><td>' + (r.bar != null && r.measured ? r.below + '/' + r.measured : '—') + '</td><td>' + hoaWatchChip_(r) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+  }
+  var foot = '<div class="note mut" style="margin-top:6px">Wiki (tarehe ya Jumatatu, siku/mwezi) / Weeks (the Monday, day/month): ' + weeks.map(hoaWatchDay_).join(' · ')
+    + '. — = haikupimwa au hayupo / not measured or not on that week · · = kabla ya kuanza wadhifa/usajili / before they took the role or registered. '
+    + 'Wiki isiyopimwa haihesabiwi kuwa sifuri wala mbaya. / A week that was not measured is never counted as nought, nor as a bad week.</div>';
+  var gone = info.filter(function(x){ return x.calls === 'gone'; }).map(function(x){ return hoaWatchDay_(x.week); });
+  if (gone.length) foot += '<div class="note mut">* Simu za wiki ya ' + esc(gone.join(', ')) + ' zimeondolewa kwenye kumbukumbu: maafisa hawapimwi kwa wiki hizo. / The calls of the week of ' + esc(gone.join(', ')) + ' are deleted from the call log: officers are not measured for those weeks.</div>';
+  var bad = info.filter(function(x){ return x.performance !== 'ok'; }).map(function(x){ return hoaWatchDay_(x.week); });
+  if (bad.length) foot += '<div class="note warn">⚠ Matokeo ya timu ya wiki ya ' + esc(bad.join(', ')) + ' hayakusomeka: viongozi hawapimwi kwa wiki hizo. / The team results of the week of ' + esc(bad.join(', ')) + ' could not be read: leaders are not measured for those weeks.</div>';
+  var cutKeys = Object.keys(d.cut || {});
+  if (cutKeys.length) foot += '<div class="note mut">Orodha imekatwa kwenye ' + d.shownPerRole + ' wa chini zaidi kwa kila wadhifa: ' + esc(cutKeys.map(function(k){ return k + ' +' + d.cut[k]; }).join(', '))
+    + '. / Cut to the lowest ' + d.shownPerRole + ' of each role: ' + esc(cutKeys.map(function(k){ return k + ' +' + d.cut[k]; }).join(', ')) + '.</div>';
+  foot += '<div class="note mut">Gusa safu kuona kila wiki. Mtu aliye likizo, mgonjwa, mpya au ambaye simu yake haikutuma data anaweza kuonekana chini: soma wiki zake kabla ya kuamua. '
+    + '/ Tap a row to see each week. Somebody on leave, sick, new, or whose phone did not send its data can read low: read their weeks before deciding.</div>';
+  return open(lines + chips + body + foot);
+}
+function hoaWatchLoad_(){
+  var my = ++HOA_WATCH_.ticket;
+  HOA_WATCH_.busy = true; HOA_WATCH_.err = null;
+  hoaTailSet_('watch', hoaWatchCard_(), 'hoaWatchCard');
+  srv('hopeAdminWatch', {}).then(function(d){
+    if (my !== HOA_WATCH_.ticket) return;          // another press, or another visit to this tab, has taken over
+    HOA_WATCH_.busy = false; HOA_WATCH_.data = d;
+    BOARDS.hoaWatchX = hoaWatchBoard_(d, hoaWatchShown_());
+    hoaTailSet_('watch', hoaWatchCard_(), 'hoaWatchCard');
+  }).catch(function(e){
+    if (my !== HOA_WATCH_.ticket) return;
+    HOA_WATCH_.busy = false; HOA_WATCH_.err = String((e && e.message) || e);
+    hoaTailSet_('watch', hoaWatchCard_(), 'hoaWatchCard');
+  });
+  return false;
+}
+function hoaWatchRole_(role){
+  HOA_WATCH_.role = role || '';
+  if (HOA_WATCH_.data) BOARDS.hoaWatchX = hoaWatchBoard_(HOA_WATCH_.data, hoaWatchShown_());
+  hoaTailSet_('watch', hoaWatchCard_(), 'hoaWatchCard');
+  return false;
+}
+function hoaWatchOpen_(i){
+  var d = HOA_WATCH_.data, r = d && d.rows ? d.rows[i] : null;
+  if (!r) return false;
+  var info = d.weekInfo || [];
+  var fo = r.role === 'FIELD OFFICER';
+  var lines = r.w.map(function(x, k){
+    var wk = (d.weeks || [])[k];
+    var pct = function(v){ return v == null ? '—' : String(Math.round(v * 10) / 10) + '%'; };
+    var n = function(v){ return v == null ? '—' : money(v); };
+    return '<tr><td>' + esc(hoaWatchDay_(wk)) + ' → ' + esc(hoaWatchDay_(info[k] ? info[k].end : '')) + '</td><td>' + esc(hoaWatchStateWord_(x.s)) + '</td>'
+      + (x.s === 'measured'
+          ? '<td class="num"><b>' + money(x.t) + '</b></td><td class="num">' + n(x.c) + '</td><td class="num">' + n(x.pp) + '</td><td class="num">' + n(x.ck) + '</td><td class="num">' + n(x.fu) + '</td>'
+            + '<td>' + (fo ? '—' : pct(x.sa) + ' · ' + pct(x.co) + ' · ' + pct(x.re)) + '</td>'
+          : '<td colspan="6" class="mut">—</td>')
+      + '</tr>';
+  }).join('');
+  drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(r.role) + ' · ' + esc(r.teams || '—') + '</div>'
+    + '<div class="facts">'
+      + '<div class="frow"><span>Hali / State</span>' + hoaWatchChip_(r) + '</div>'
+      + '<div class="frow"><span>Kiwango cha wiki (Settings) / Weekly bar (Settings)</span><b>' + (r.bar != null ? money(r.bar) : 'Hakuna / None') + '</b></div>'
+      + '<div class="frow"><span>Wiki zilizopimwa / Weeks measured</span><b>' + r.measured + ' / ' + r.w.length + '</b></div>'
+      + '<div class="frow"><span>Wastani wa pointi / Average points</span><b>' + esc(hoaWatchAvg_(r)) + '</b></div>'
+      + (r.bar != null && r.measured ? '<div class="frow"><span>Chini ya kiwango / Under the bar</span><b>' + r.below + ' / ' + r.measured + '</b></div>' : '')
+    + '</div>'
+    + '<table class="tbl" style="margin-top:10px"><thead><tr><th>Wiki / Week</th><th>Hali / State</th><th>Pointi / Points</th><th>Simu / Calls</th><th>Utendaji / Performance</th><th>Kazi / Tasks</th><th>Ufuatiliaji / Follow-up</th><th>'
+    + (fo ? '' : 'Mauzo · Ukusanyaji · Urejeshaji / Sales · Collection · Recovery') + '</th></tr></thead><tbody>' + lines + '</tbody></table>'
+    + '<div class="note" style="margin-top:8px">Pointi ni zile za ripoti ya Pointi (simu za portfolio, utendaji wa timu, kazi za kila siku, ufuatiliaji). '
+    + 'Pendekezo hili halimwonyi, halimtoi kazini wala kubadilisha malipo ya mtu: aliyepewa mamlaka ndiye anayeamua. '
+    + '/ The points are the Points report\'s (portfolio calls, team results, daily tasks, follow-up). This recommendation warns, switches off and pays nobody differently: the person with the authority decides.</div>');
   return false;
 }
 

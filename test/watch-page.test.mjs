@@ -1,0 +1,324 @@
+/* THE PERFORMANCE WATCH, THE PAGE (handbook Part 266) -- the module public/mod/hopeadmin.js is RUN here in an empty window against stand-ins for the core page's helpers, with the
+   REAL answers of the real portal door for the watch (test/watch.test.mjs holds the server's side, and the book both read is test/watch-fixture.mjs).
+
+     "underperformer warnings for managers/GMOs/OPMs by consistency/points, at Hope Admin"
+     "field officers get points for portfolio calls and performance too, feeding a 'worst performers, recommended for termination' list at Hope Admin"
+                                                                                          -- the owner, 12 Dec 2026, the tasking, items 19 and 29
+
+   What is held:
+     - the module is plain ES5 (the Android app's older web views read it);
+     - OPENING the tab reads nothing for the watch: the card is there, closed, with ONE button wired inline (so a repaint cannot lose it); pressing it asks the server once;
+     - THE TAIL IS KEPT: whatever the watch and the Top-50 card show now is what S.tail holds, so a repaint (a search, a sort) draws them again as they are, not as "Loading...";
+       an answer that arrives after the person has gone to another screen is never written into that screen's tail; an answer of an earlier visit paints nothing;
+     - the table: the weeks oldest first with the day and the month of each Monday, the lowest first, a flag only where the server flagged, a week that was not measured is a dash
+       (never a nought), the role chips filter and count, a row opens the person's weeks, the Excel and CSV rows are the card's rows with an empty cell for a week not measured;
+     - a failed ask is said on the card with a button to try again; every name a book holds is drawn as TEXT;
+     - the card says what it is not: nobody is warned, switched off or paid differently by it; and no word of the write-off is in anything it draws.
+   Every name below is made up. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { findWords, STAFF_WORDS } from './staff-words.mjs';
+import { NOW, W1, W2, W3, W4, book, mk, ADMIN } from './watch-fixture.mjs';
+
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+const { portalApi } = await import('../api/_lib/portal-core.js');
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SRC = fs.readFileSync(path.join(ROOT, 'public/mod/hopeadmin.js'), 'utf8');
+const require = createRequire(import.meta.url);
+const J = x => JSON.parse(JSON.stringify(x === undefined ? null : x));
+const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); await new Promise(r => setImmediate(r)); };
+
+const LIST = { ok: true, ready: true, onboardingStarts: '2026-12-14', rows: [
+  { role: 'MANAGER', name: 'MUSA MANAGER', teams: 'KONGOWE', state: 'exempt', startDay: null, deadline: null, letterPresent: false, trained: false },
+] };
+const LB = (week, o = {}) => ({ ok: true, weekOf: week, weekEnd: '2026-12-20', thisWeek: '2026-12-21', rows: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER', reach: 130, dials: 140, talk: 3600 }], total: 1, cut: false, ...o });
+
+/** The module run in an empty window, with stand-ins for what the core page gives it. The watch is answered by the REAL door (as `user`) unless `opts.answer` says otherwise;
+    the other three reads of the tab are small stand-ins. `S.view` is the open screen, which the test turns by hand. */
+function load(db, user, opts) {
+  opts = opts || {};
+  const calls = [], toasts = [], drawers = [], renders = [], replaced = [], exported = [];
+  const S = { args: {}, filters: {}, view: 'hopeadmin', tail: '', rows: [], cols: [] };
+  const win = {
+    S, VIEWS: {}, HEAD: '', ONROW: null, BOARDS: {},
+    esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    money: n => (n == null || n === '' ? '' : String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')),
+    col: (key, label, kind) => ({ key, label, kind }),
+    kpi: (label, value, sub, cls) => '<kpi>' + label + '|' + value + '|' + (sub || '') + '|' + (cls || '') + '</kpi>',
+    fmtDur: s => Math.round(s / 60) + 'm',
+    addDays: (key, n) => { const d = new Date(key + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); },
+    allowed: () => true,
+    srv: (fn, args) => {
+      calls.push([fn, J(args)]);
+      if (opts.answer) { const a = opts.answer(fn, args); if (a !== undefined) return a instanceof Error ? Promise.reject(a) : (a && typeof a.then === 'function' ? a : Promise.resolve(a)); }
+      if (fn === 'hopeAdminList') return Promise.resolve(LIST);
+      if (fn === 'hopeAdminChanges') return Promise.resolve(null);
+      if (fn === 'hopeAdminLeaderboard') return Promise.resolve(LB((args && args.weekOf) || '2026-12-21'));
+      return portalApi(db, user, fn, args || {}, NOW);
+    },
+    toast: (m, bad) => toasts.push([m, !!bad]),
+    drawer: h => drawers.push(h),
+    closeDrawer: () => drawers.push('closed'),
+    render: o => renders.push(o || {}),
+    exportBoard: (id, kind) => exported.push([id, kind]),
+    // an element is on the page while its id is in the tail as drawn now; replacing it is recorded (the page does it in place, with no repaint)
+    document: { getElementById: id => (S.tail.indexOf('id="' + id + '"') >= 0 ? { set outerHTML(h) { replaced.push([id, h]); } } : null) },
+  };
+  vm.createContext(win);
+  vm.runInContext(SRC, win);
+  const run = code => vm.runInContext(code, win);
+  return { win, S, calls, toasts, drawers, renders, replaced, exported, run, settle };
+}
+/** Open the tab. The tail is kept in S.tail, as the core page's own paintHeadOnly reads it. */
+async function open(h) { await h.win.VIEWS.hopeadmin(); await settle(); }
+const watchCalls = h => h.calls.filter(c => c[0] === 'hopeAdminWatch');
+const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ');
+
+test('THE MODULE IS PLAIN ES5 (the Android app\'s older web views read it) and defines the watch\'s functions', () => {
+  require('acorn').parse(SRC, { ecmaVersion: 5 });
+  const h = load(mk(), ADMIN);
+  for (const f of ['hoaWatchCard_', 'hoaWatchLoad_', 'hoaWatchRole_', 'hoaWatchOpen_', 'hoaWatchBoard_', 'hoaTailSet_', 'hoaTail_']) assert.equal(h.run('typeof ' + f), 'function', f);
+});
+
+test('OPENING THE TAB reads nothing for the watch: the card is there, closed, with one button wired INLINE; the Top-50 card is still its own', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h);
+  assert.deepEqual(watchCalls(h), [], 'nothing is asked for the watch until its button is pressed');
+  assert.match(h.S.tail, /id="hoaWatchCard"/);
+  assert.match(h.S.tail, /onclick="return hoaWatchLoad_\(\)"/, 'the button is wired inline, so a repaint cannot lose it');
+  assert.ok(h.S.tail.indexOf('hoaWatchCard') < h.S.tail.indexOf('hoaLbCard'), 'the watch is above the Top 50');
+  assert.match(h.S.tail, /id="hoaLbCard"/);
+  assert.ok(!/<table/.test(h.S.tail.split('id="hoaLbCard"')[0]), 'no table before it is asked for');
+});
+
+test('THE PRESS asks the server once, says it is loading, then draws the table; the tail holds the card AS DRAWN, so a repaint does not lose it', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h);
+  const p = h.run('hoaWatchLoad_()');
+  assert.equal(p, false, 'the handler returns false: no link is followed');
+  assert.match(h.S.tail, /Inapakia/, 'loading is said at once');
+  assert.deepEqual(watchCalls(h), [['hopeAdminWatch', {}]], 'one request, no arguments');
+  await settle();
+  assert.equal(watchCalls(h).length, 1, 'and no other');
+  assert.match(h.S.tail, /<table class="tbl"/, 'the table is in the tail: a repaint draws it again');
+  assert.ok(!/id="hoaWatchCard"[^]*Inapakia[^]*id="hoaLbCard"/.test(h.S.tail), 'the watch card no longer says loading');
+  assert.ok(h.replaced.some(r => r[0] === 'hoaWatchCard'), 'and it was drawn in place now');
+  const html = h.S.tail;
+  const names = [...html.matchAll(/<tr style="cursor:pointer"[^>]*><td>\d+<\/td><td>([^<]*)<\/td>/g)].map(m => m[1]);
+  assert.deepEqual(names, ['MUSA MANAGER', 'FARAJA OFFICER', 'BAKARI OFFICER', 'MARY MANAGER', 'GRACE GMO', 'OLGA OPM', 'ASHA OFFICER', 'PETRO MANAGER', 'WANDA GMO', 'CHARLES OFFICER'], 'the server\'s order, lowest first');
+  const head = html.match(/<thead>[^]*?<\/thead>/)[0];
+  const days = [...head.matchAll(/<th title="[^"]*">(\d\d\/\d\d)[^<]*<\/th>/g)].map(m => m[1]);
+  assert.deepEqual(days, ['23/11', '30/11', '07/12', '14/12'], 'the weeks oldest first, by their Mondays');
+  assert.match(head, /14\/12<\/th>/); assert.match(head, /23\/11 \*<\/th>/, 'the week whose calls are gone is starred');
+});
+
+test('A REPAINT (a search, a sort) draws the watch AND the Top-50 card as they are now: the tail is built from what is kept, in either order of arrival', async () => {
+  for (const order of ['watch-first', 'top-first']) {
+    let release;
+    const gate = new Promise(r => { release = r; });
+    const h = load(mk(), ADMIN, order === 'top-first' ? {} : { answer: fn => (fn === 'hopeAdminLeaderboard' ? gate.then(() => LB('2026-12-21')) : undefined) });
+    await open(h);
+    if (order === 'watch-first') { h.run('hoaWatchLoad_()'); await settle(); assert.match(h.S.tail, /<table class="tbl"[^]*Top 50[^]*Inapakia/, 'the Top 50 is still loading beside the finished watch'); release(); await settle(); }
+    else { h.run('hoaWatchLoad_()'); await settle(); }
+    const tail = h.S.tail;
+    assert.match(tail, /id="hoaWatchCard"[^]*MUSA MANAGER[^]*id="hoaLbCard"[^]*ASHA OFFICER/, order + ': both cards, as answered');
+    assert.ok(!/id="hoaLbCard"[^]*Inapakia/.test(tail), order + ': the Top 50 is not back to "Loading..." (the latent fault of the card as first built)');
+    assert.equal((tail.match(/id="hoaWatchCard"/g) || []).length, 1); assert.equal((tail.match(/id="hoaLbCard"/g) || []).length, 1);
+  }
+});
+
+test('AN ANSWER OF AN EARLIER VISIT PAINTS NOTHING; an answer that comes after the person has gone to another screen is kept but never written into that screen\'s tail', async () => {
+  // (a) a press, then the tab opened again before the answer: the old answer is dropped
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const slow = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminWatch' ? gate.then(() => portalApi(mk(), ADMIN, 'hopeAdminWatch', {}, NOW)) : undefined) });
+  await open(slow);
+  slow.run('hoaWatchLoad_()');
+  await open(slow);
+  release(); await settle();
+  assert.ok(!/<table class="tbl"[^]*MUSA/.test(slow.S.tail.split('id="hoaLbCard"')[0]), 'the second visit starts closed, and the first visit\'s answer did not paint over it');
+  assert.match(slow.S.tail, /Angalia wiki zilizopita/, 'the button is back');
+  // (b) the person goes to another screen while the answer is on its way
+  let release2;
+  const gate2 = new Promise(r => { release2 = r; });
+  const away = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminWatch' ? gate2.then(() => portalApi(mk(), ADMIN, 'hopeAdminWatch', {}, NOW)) : undefined) });
+  await open(away);
+  away.run('hoaWatchLoad_()');
+  away.S.view = 'dashboard'; away.S.tail = '<div id="other">the other screen\'s own tail</div>';
+  const before = away.replaced.length;
+  release2(); await settle();
+  assert.equal(away.S.tail, '<div id="other">the other screen\'s own tail</div>', 'the other screen\'s tail is untouched');
+  assert.equal(away.replaced.length, before, 'and nothing on the other screen was replaced');
+  assert.match(away.run('HOA_TAIL_.watch'), /<table class="tbl"/, 'the answer is kept for the next visit\'s repaint of this card, not lost');
+});
+
+test('A FAILED ASK is said on the card with a button to try again, and no table; the next press asks again', async () => {
+  let n = 0;
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminWatch' ? (++n === 1 ? new Error('Hakuna mawasiliano / the server did not answer') : undefined) : undefined) });
+  await open(h);
+  h.run('hoaWatchLoad_()'); await settle();
+  assert.match(h.S.tail, /Hakuna mawasiliano \/ the server did not answer/);
+  assert.match(h.S.tail, /Jaribu tena \/ Try again/);
+  assert.ok(!/<table class="tbl"[^]*MUSA/.test(h.S.tail.split('id="hoaLbCard"')[0]));
+  h.run('hoaWatchLoad_()'); await settle();
+  assert.equal(watchCalls(h).length, 2);
+  assert.match(h.S.tail, /MUSA MANAGER/, 'the second press drew the list');
+});
+
+test('THE FLAGS ARE THE SERVER\'S: a leader under the bar reads "Warning", an officer "Recommended: termination", the ones with some weeks under read "K of M", no bar reads "No bar"; nothing else carries a flag word', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h); h.run('hoaWatchLoad_()'); await settle();
+  const rows = [...h.S.tail.matchAll(/<tr style="cursor:pointer"[^>]*>([^]*?)<\/tr>/g)].map(m => m[1]);
+  const byName = n => rows.find(r => r.indexOf('<td>' + n + '</td>') >= 0);
+  assert.match(byName('MUSA MANAGER'), /chip bad">Onyo \/ Warning</);
+  assert.match(byName('MARY MANAGER'), /chip bad">Onyo \/ Warning</);
+  assert.match(byName('FARAJA OFFICER'), /chip bad">Apendekezwa kuachishwa kazi \/ Recommended: termination</);
+  assert.match(byName('BAKARI OFFICER'), /chip bad">Apendekezwa kuachishwa kazi \/ Recommended: termination</);
+  assert.match(byName('GRACE GMO'), /chip warn">[^<]*2 kati ya 4[^<]*Under the bar 2 of 4/);
+  assert.match(byName('OLGA OPM'), /chip mut">Hakuna kiwango \/ No bar</);
+  assert.match(byName('ASHA OFFICER'), /chip ok">Sawa \/ Fine</);
+  assert.match(byName('CHARLES OFFICER'), /chip mut">Wiki chache mno \/ Too few weeks</);
+  for (const n of ['GRACE GMO', 'OLGA OPM', 'ASHA OFFICER', 'PETRO MANAGER', 'WANDA GMO', 'CHARLES OFFICER']) assert.ok(!/Recommended: termination|Onyo \/ Warning/.test(byName(n)), n + ' carries a flag word');
+  assert.ok(!/Recommended: termination/.test(byName('MUSA MANAGER') + byName('MARY MANAGER')), 'a leader is warned, never "recommended for termination"');
+  // the cells: the figure, a dash where it was not measured, a dot before they started; under the bar in red
+  assert.match(byName('MARY MANAGER'), /<td class="mut" title="Kabla[^>]*">·<\/td><td class="mut" title="Kabla[^>]*">·<\/td><td class="num" style="[^"]*">60<\/td><td class="num" style="[^"]*">90<\/td>/);
+  assert.match(byName('PETRO MANAGER'), /<td class="num">300<\/td><td class="mut" title="Haikupimwa[^>]*">—<\/td><td class="num">300<\/td><td class="num">300<\/td>/, 'a week not measured is a dash, never a nought');
+  assert.ok(!/<td class="num"[^>]*>0<\/td>/.test(byName('PETRO MANAGER')));
+  assert.match(byName('FARAJA OFFICER'), /<td class="mut"[^>]*>—<\/td><td class="num" style="[^"]*">0<\/td><td class="num" style="[^"]*">0<\/td><td class="num" style="[^"]*">0<\/td>/, 'a registered officer who rang nobody is a measured nought, and the week the calls are gone is a dash');
+});
+
+test('THE ROLE CHIPS count and filter, the rows follow, the Excel and CSV are the card\'s rows with an empty cell where a week was not measured', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h); h.run('hoaWatchLoad_()'); await settle();
+  const chips = [...h.S.tail.matchAll(/onclick="return hoaWatchRole_\('([^']*)'\)">([^<]*)(?:<b[^>]*>([^<]*)<\/b>)?/g)].map(m => [m[1], m[2].replace(/\s+/g, ' ').trim(), m[3] || '']);
+  assert.deepEqual(chips, [['', 'Wote / All · 10 ·', '4'], ['GMO', 'GMO · 2', ''], ['OPM', 'OPM · 1', ''], ['MANAGER', 'MANAGER · 3 ·', '2'], ['FIELD OFFICER', 'FIELD OFFICER · 4 ·', '2']],
+    'the chips: all, then each role with how many are on it and (in red) how many are flagged');
+});
+
+test('AN EXPORT: the board holds the rows on show, each week a number or an empty cell', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h); h.run('hoaWatchLoad_()'); await settle();
+  let b = h.win.BOARDS.hoaWatchX;
+  assert.equal(b.xls.blank, true, 'a week not measured goes out as an empty cell, never as a nought');
+  assert.equal(b.rows.length, 10);
+  assert.deepEqual(J(b.cols.map(c => c.label)), ['Jina / Name', 'Wadhifa / Role', 'Timu / Teams', 'Wiki ya / Week of 2026-11-23', 'Wiki ya / Week of 2026-11-30', 'Wiki ya / Week of 2026-12-07', 'Wiki ya / Week of 2026-12-14', 'Wastani / Average', 'Chini ya kiwango / Under the bar', 'Hali / State']);
+  const petro = b.rows.find(r => r.name === 'PETRO MANAGER');
+  assert.deepEqual([petro.w0, petro.w1, petro.w2, petro.w3], [300, null, 300, 300]);
+  assert.equal(petro.state, 'Fine');
+  assert.equal(b.rows.find(r => r.name === 'FARAJA OFFICER').state, 'Recommended: termination');
+  assert.equal(b.rows.find(r => r.name === 'MUSA MANAGER').state, 'Warning');
+  assert.equal(b.rows.find(r => r.name === 'MUSA MANAGER').under, '4/4');
+  // one role: the card and its board are one list
+  h.run('hoaWatchRole_("FIELD OFFICER")');
+  b = h.win.BOARDS.hoaWatchX;
+  assert.deepEqual(b.rows.map(r => r.name), ['FARAJA OFFICER', 'BAKARI OFFICER', 'ASHA OFFICER', 'CHARLES OFFICER']);
+  const shown = [...h.S.tail.matchAll(/<tr style="cursor:pointer"[^>]*><td>\d+<\/td><td>([^<]*)<\/td>/g)].map(m => m[1]);
+  assert.deepEqual(shown, ['FARAJA OFFICER', 'BAKARI OFFICER', 'ASHA OFFICER', 'CHARLES OFFICER']);
+  assert.match(h.S.tail, /<button type="button" class="btn sm " onclick="return hoaWatchRole_\('FIELD OFFICER'\)">/, 'the chosen chip is the filled one');
+  assert.equal(watchCalls(h).length, 1, 'choosing a role reads nothing');
+  h.run('hoaWatchRole_("")');
+  assert.equal(h.win.BOARDS.hoaWatchX.rows.length, 10);
+});
+
+test('A ROW OPENS THE PERSON\'S WEEKS: the points of each week and what they were made of; a leader\'s percentages, an officer\'s none', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h); h.run('hoaWatchLoad_()'); await settle();
+  const d = h.run('HOA_WATCH_.data');
+  const i = d.rows.findIndex(r => r.name === 'GRACE GMO');
+  h.run('hoaWatchOpen_(' + i + ')');
+  const dr = h.drawers.filter(x => x !== 'closed').pop();
+  assert.match(dr, /GRACE GMO/); assert.match(dr, /KONGOWE, MBEZI/);
+  assert.match(dr, /Wastani wa pointi[^]*175\.5/);
+  assert.match(dr, /Chini ya kiwango \/ Under the bar<\/span><b>2 \/ 4<\/b>/);
+  const t = text(dr);
+  assert.match(t, /14\/12 → 20\/12/); assert.match(t, /Imepimwa \/ Measured/);
+  assert.match(dr, /<b>162<\/b>/, 'the last week\'s total');
+  assert.match(t, /50% · 50% · 50%/, 'her teams\' percentages of target that week');
+  const j = d.rows.findIndex(r => r.name === 'ASHA OFFICER');
+  h.run('hoaWatchOpen_(' + j + ')');
+  const dr2 = h.drawers.filter(x => x !== 'closed').pop();
+  assert.match(dr2, /ASHA OFFICER/); assert.match(text(dr2), /Hayupo wiki hii \/ Not on that week/, 'the week the calls are gone');
+  assert.ok(!/%/.test(text(dr2).replace(/50% · 50%/g, '')), 'an officer has no percentages of team targets in it');
+  const k = d.rows.findIndex(r => r.name === 'MARY MANAGER');
+  h.run('hoaWatchOpen_(' + k + ')');
+  assert.match(text(h.drawers.filter(x => x !== 'closed').pop()), /Kabla ya kuanza wadhifa \/ Before they started/);
+  assert.equal(h.run('hoaWatchOpen_(999)'), false, 'a row that is not there opens nothing');
+});
+
+test('EVERY NAME IS DRAWN AS TEXT: a name or a team with markup in it is escaped on the card, in the drawer and is not a tag in the sheet', async () => {
+  const evil = '<img src=x onerror=alert(1)>';
+  const b = book();
+  b.teams.push({ team: 'KIGAMBONI', zone: 'DAR EAST', team_code: 'KIG 1', gmo: null, manager: evil + ' MGR', opm: null, recovery: null, credit: null, expected: null, bike: null });
+  b.performance_records.push(...['sales', 'collection', 'recovery'].flatMap(metric => [W3, W4].map(w => ({ period: 'week', period_start: w, metric, scope: 'team', name: 'KIGAMBONI', value: 5, basis: 100, pct: null }))));
+  const { fakeDb } = await import('./fake-db.mjs');
+  const db = fakeDb(b, { rpc: { call_board_rollup: () => ({ w: [], t: [], min: 5, pf: true }) } });
+  const h = load(db, ADMIN);
+  await open(h); h.run('hoaWatchLoad_()'); await settle();
+  assert.ok(h.S.tail.indexOf(evil) < 0, 'the markup is not in the page as a tag');
+  assert.match(h.S.tail, /&lt;img src=x onerror=alert\(1\)&gt; MGR/);
+  const d = h.run('HOA_WATCH_.data');
+  h.run('hoaWatchOpen_(' + d.rows.findIndex(r => r.name.indexOf('MGR') >= 0) + ')');
+  assert.ok(h.drawers.filter(x => x !== 'closed').pop().indexOf(evil) < 0, 'nor in the drawer');
+});
+
+test('THE CARD SAYS WHAT IT IS NOT, in both languages, and no word of the write-off is in anything it draws; a person who is not told of it reads nothing of it', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h);
+  const closed = h.S.tail.split('id="hoaLbCard"')[0];
+  assert.match(text(closed), /Mfumo unapima na kupendekeza tu: hakuna anayeonywa, kutolewa kazini wala kulipwa tofauti/);
+  assert.match(text(closed), /The system only measures and recommends: nobody is warned, switched off or paid differently by this list; a person decides/);
+  h.run('hoaWatchLoad_()'); await settle();
+  const open_ = h.S.tail.split('id="hoaLbCard"')[0];
+  assert.deepEqual(findWords(text(open_), STAFF_WORDS), [], 'the open card names the write-off');
+  assert.match(text(open_), /somebody on leave, sick, new, or whose phone did not send its data can read low|Somebody on leave, sick, new, or whose phone did not send its data can read low/);
+  assert.match(text(open_), /A week that was not measured is never counted as nought, nor as a bad week/);
+  const d = h.run('HOA_WATCH_.data');
+  for (const r of d.rows) { h.run('hoaWatchOpen_(' + d.rows.indexOf(r) + ')'); assert.deepEqual(findWords(text(h.drawers.filter(x => x !== 'closed').pop()), STAFF_WORDS), [], r.name + '\'s drawer names the write-off'); }
+  // the module's own source (everything the page can ever draw) holds none
+  const block = SRC.slice(SRC.indexOf('THE PERFORMANCE WATCH --'), SRC.indexOf('STAFF CHANGES -- the HR shift'));
+  assert.ok(block.length > 5000);
+  assert.deepEqual(findWords(block, STAFF_WORDS), [], 'the watch\'s own code and words name the write-off');
+});
+
+test('NO BAR TYPED: the card says so and nobody wears a flag; a part of the bars that was not read, and a weeks setting that was not read, are said on the card', async () => {
+  const none = load(mk({ settings: [] }), ADMIN);
+  await open(none); none.run('hoaWatchLoad_()'); await settle();
+  assert.match(text(none.S.tail), /Hakuna kiwango kilichowekwa kwenye Settings \(WATCH_BARS\)/);
+  assert.ok(!/chip bad/.test(none.S.tail.split('id="hoaLbCard"')[0]), 'no flag with no bar');
+  const odd = load(mk({ settings: [{ key: 'WATCH_BARS', value: 'MANAGER=250; PILOT=3' }, { key: 'WATCH_WEEKS', value: '12' }] }), ADMIN);
+  await open(odd); odd.run('hoaWatchLoad_()'); await settle();
+  assert.match(text(odd.S.tail), /Sehemu zisizosomeka za WATCH_BARS \/ Parts of WATCH_BARS not read: PILOT=3/);
+  assert.match(text(odd.S.tail), /WATCH_WEEKS haisomeki: wiki 4 zinatumika\. \/ WATCH_WEEKS is not read: 4 weeks are used/);
+});
+
+test('WHAT COULD NOT BE READ is said under the table: a week whose calls are gone, a week whose team results could not be read, a register that could not be read', async () => {
+  const gone = load(mk(), ADMIN);
+  await open(gone); gone.run('hoaWatchLoad_()'); await settle();
+  assert.match(text(gone.S.tail), /\* Simu za wiki ya 23\/11 zimeondolewa kwenye kumbukumbu[^]*are deleted from the call log: officers are not measured for those weeks/);
+  const noPerf = load(mk({}, { missingTables: ['performance_records'] }), ADMIN);
+  await open(noPerf); noPerf.run('hoaWatchLoad_()'); await settle();
+  assert.match(text(noPerf.S.tail), /Matokeo ya timu ya wiki ya 23\/11, 30\/11, 07\/12, 14\/12 hayakusomeka/);
+  const noReg = load(mk({}, { missingTables: ['call_users'] }), ADMIN);
+  await open(noReg); noReg.run('hoaWatchLoad_()'); await settle();
+  assert.match(text(noReg.S.tail), /⚠ [^⚠]*(waliosajiliwa|registered officers)/);
+});
+
+test('THE WATCH IS ASKED FOR ONLY BY ITS OWN BUTTONS: opening, a role chip and a drawer never ask; the refresh button asks again', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h);
+  assert.equal(watchCalls(h).length, 0);
+  h.run('hoaWatchLoad_()'); await settle();
+  h.run('hoaWatchRole_("GMO")'); h.run('hoaWatchOpen_(0)'); h.run('hoaWatchRole_("")');
+  assert.equal(watchCalls(h).length, 1);
+  assert.match(h.S.tail, /onclick="return hoaWatchLoad_\(\)" title="Soma upya/);
+  h.run('hoaWatchLoad_()'); await settle();
+  assert.equal(watchCalls(h).length, 2);
+  assert.match(h.S.tail, /onclick="exportBoard\('hoaWatchX','xls'\)"/); assert.match(h.S.tail, /onclick="exportBoard\('hoaWatchX','csv'\)"/);
+});

@@ -1690,6 +1690,19 @@ var SETTINGS_GROUPS = [
         note:'Mwidhinishaji anaona rekodi ya mwombaji kando ya ombi. Wastani ukiwa chini ya namba hii (1 hadi 100) skrini inasema "fikiria kuidhinisha kidogo"; juu yake inasema hakuna sababu ya kupunguza. Wazi = rekodi inaonyeshwa bila ushauri. Haidhinishi wala kupunguza chochote yenyewe. '
           + '/ The approver sees the requester\'s record beside the request. Below this average (1 to 100) the screen says "consider approving less"; on or above it, that the record gives no reason to approve less. Blank = the record is shown with no advice. It approves and reduces nothing by itself.' },
     ] },
+  /* THE PERFORMANCE WATCH'S TWO ROWS (handbook Part 266, items 19 and 29 of the 12 Dec order: "underperformer warnings for managers/GMOs/OPMs by consistency/points" and "field officers get
+     points for portfolio calls and performance too, feeding a 'worst performers, recommended for termination' list", both at Hope Admin). The bar, in points a week, of each role, and how many
+     finished weeks the list looks at. With no bar typed the list only ranks the lowest averages and flags nobody: no number is invented here. A person is flagged only when EVERY week that was
+     measured was under the bar and at least two were. The list warns, switches off and pays nobody: a person decides. */
+  { id:'performanceWatch', title:'Ufuatiliaji wa utendaji / Performance watch', sub:'kiwango cha pointi na wiki zinazotazamwa / the points bar and the weeks looked at',
+    fields:[
+      { key:'WATCH_BARS', label:'Viwango vya pointi kwa wiki / Weekly points bars', type:'text', dflt:'',
+        note:'Kiwango cha pointi kwa wiki cha kila wadhifa (GMO, OPM, MANAGER, FIELD OFFICER), kikiandikwa ROLE=pointi na kutenganishwa kwa ; (namba ni zako, hakuna iliyopendekezwa). Mtu anawekewa alama tu akiwa chini ya kiwango katika kila wiki iliyopimwa, na wiki mbili au zaidi. Wadhifa usio na kiwango hauwekewi alama. Wazi = hakuna anayewekewa alama; orodha inaonyesha wenye pointi chache tu. Haionyi, haitoi kazini wala kubadilisha malipo ya mtu. '
+          + '/ The points a week that each role should reach (GMO, OPM, MANAGER, FIELD OFFICER), written ROLE=points and separated by ; (the numbers are yours: none is suggested). Somebody is flagged only when under the bar in every week that was measured, and at least two. A role with no bar is never flagged. Blank = nobody is flagged; the list only shows who has the fewest points. It warns, switches off and pays nobody.' },
+      { key:'WATCH_WEEKS', label:'Wiki zinazotazamwa / Weeks looked at', type:'number', dflt:'4',
+        note:'Idadi ya wiki zilizoisha zinazotazamwa kwenye orodha: kuanzia 2 hadi 8. Wazi = 4. Kila wiki ya ziada inasomwa mara moja kwa dakika moja inapobonyezwa kitufe kwenye Hope Admin. '
+          + '/ How many finished weeks the list looks at: from 2 to 8. Blank = 4. Each extra week is read once a minute when the button on Hope Admin is pressed.' },
+    ] },
   { id:'rotation', title:'Mzunguko wa kufuatilia wadaiwa / Recycling rotation',
     sub:'nani anamiliki mdaiwa wiki hii / who owns a defaulter this week', fields:[
       { key:'ASSIGN_ACTIVE', label:'Hai / Active -- mfululizo, ukitenganisha kwa mkato',
