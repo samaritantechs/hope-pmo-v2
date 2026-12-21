@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #973.**
+**As of 21 December 2026, after #974.**
 
 ## In plain words
 
@@ -33,6 +33,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - A NIDA number belongs to one staff card: adding the same number offers to merge into that card, editing a card onto another's number is refused, and a number that is already on several cards is refused with every card named.
 - Sorting a table of leaders keeps each leader's subtotal under their own teams.
 - Photos the system receives are made small before they are kept.
+- The helper (Claudian-PMO) explains the leader staff-ID link: what the Dashboard card where a team leader types their own staff ID is for, what the optional staff-ID box at the leader sign-in of HOPE Calls is for, what typing the ID changes (the portal shows the name as HR spells it) and what it does not (the access code still signs in), and what to do when an ID is not on HR's list, is inactive or is already linked to another person.
 
 **Begun, not finished**
 
@@ -48,7 +49,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- A helper card for the leader staff-ID link, then the rest of the ordered list, with the drivers and fleet last.
+- The rest of the ordered list, with the drivers and fleet last.
 
 **Ordered, not started**
 
