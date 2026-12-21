@@ -6,7 +6,57 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #962.**
+**As of 21 December 2026, after #963.**
+
+## In plain words
+
+The owner's order of 21 December: a list of where the work stands says what each thing IS, never a task number, a matter letter, a ledger id or a pull request. This section is that list; the tables below are the chats' record, and `test/journey.test.mjs` fails when this section holds a number or a letter in place of words.
+
+**Done and live**
+
+- A "User management" tab holds the access codes, the roles and the field officer accounts that crowded Settings; a role given only that tab can open it.
+- Five-star ratings stand beside a leader's name (last full week against target) and a field officer's name (customers talked to today against the average officer).
+- Imprest requests have a purpose (training, boosting, follow-up) and a scope (a zone, a team or one staff); a follow-up request keeps a customer list that is frozen when it is filed and never shrinks.
+- Retiring an imprest asks for the officer's own assessment and the customer's feedback, and an admin "Imprest check" tab reviews the retirements.
+- The camera for follow-up pictures (customer and guarantor) opens only on a customer card reached from the person's own follow-up imprest while the trip is open.
+- Field officers sign in with the team code, their staff ID and phone; the call reports list only officers who signed in that way, under the name HR holds.
+- Field officers have a Training and Feedback area, and leaders have a feedback register.
+- Weekly accommodation has a leader's own tab, a Finance report and one benchmark for each role.
+- New leaders upload an appointment letter and confirm training under a Hope Admin tab, with two Mondays' grace.
+- Advances, imprests and accommodation stand together under Funds, with a Finance summary page.
+- The phone's report screen (Ripoti) has thin widgets and counts customers talked to; the top fifty field officers of the week are ranked by how many customers they reached.
+- A complaint filed with a customer's reference or docket shows on that customer's card.
+- The Weekly Report reaches Leader Reports (today and the month) from its own week bar, colours teams against the viewer's own average, has a table for credit analysts by week of the month and lists PMO collection officers; its week bar has no date picker.
+- The Audit log can be browsed by role first, then by the people in that role.
+- HR staff data: the date column reads Start date and the S/N column never wraps; Add staff fills the zone from the team; the zone lists name the GMO; saving a GMO's access code writes their teams' zone into their HR record.
+- A NIDA number belongs to one staff card: adding the same number offers to merge into that card, editing a card onto another's number is refused, and a number that is already on several cards is refused with every card named.
+- Sorting a table of leaders keeps each leader's subtotal under their own teams.
+- Photos the system receives are made small before they are kept.
+
+**Begun, not finished**
+
+- One NIDA on one card: the staff upload and the SQL staff scripts do not look at the NIDA yet, and the four numbers the register already holds twice wait for each person's real NIDA, which the owner supplies.
+- Leaders signing in by staff ID: most GMOs are linked to their HR record, managers are not, and the name on a leader's access code is not yet brought into line with HR.
+- The Weekly Report's boards for each role (their own criteria and columns).
+- The progress-check SQL tells which of the older migration files were run, but not yet every file since the first of these.
+- The WhatsApp announcement of everything that is live.
+
+**Next, in this order**
+
+- The Training area leaves the calling screen of HOPE Calls and becomes part of the system's navigation.
+- The Advance request page shows the person's own details and their past advances at the top.
+- The Weekly Report's boards for each role, then the rest of the ordered list, with the drivers and fleet last.
+
+**Ordered, not started**
+
+- Medals, points and the weekly bonus for each level (waiting for the owner's own points pilot).
+- The HR shift and inactivation workflow, approved at Hope Admin.
+- Imprest requests tied to performance and points.
+- A Recommendations tab, warnings about under-performing managers, GMOs and OPMs, and the promotion-recommendation workflow.
+- A Bundle Report for data usage, with data requests on the Advance request.
+- Who sees whose Ripoti, set by role in Settings.
+- Points for a leader's verified defaulter visit, and field officers' points feeding a list recommended for termination.
+- The drivers and fleet window with the car-icon switch.
 
 ## The twenty-eight tasks of the standing order of 12 December
 
@@ -56,6 +106,6 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | (f) | Add staff: a chosen team fills the zone; team OR zone is enough | DONE | #958 (Part 249) |
 | (g) | HR staff data: the zone list says the GMO ("NORTH - [GMO name, left out here]"); the exported table keeps the plain zone | DONE | #956 (Part 247) |
 | (h) | Naming a GMO on an access code writes those teams' zone into the staff registry | DONE | #959 (Part 250) |
-| (i) | A NIDA already on file offers a merge into the existing staff card; one NIDA is never on two cards | PARTLY: built on the HR staff screen (adding offers the merge, editing onto another's NIDA is refused); the staff upload and the SQL staff scripts are not covered, and the NIDAs the book may already hold twice wait for the owner's read-only `db/RUN-ME-122` (A119) | #962 (Part 252) |
+| (i) | A NIDA already on file offers a merge into the existing staff card; one NIDA is never on two cards | PARTLY: built on the HR staff screen (adding offers the merge, editing onto another's NIDA is refused, and a NIDA on several cards is refused with every card named); the staff upload and the SQL staff scripts are not covered, and the four NIDAs the book holds twice (`db/RUN-ME-122`, run on 21 Dec) wait for each person's real NIDA, which the owner supplies (A119) | #962, #963 (Parts 252, 253) |
 | (j) | HOPE Calls "Mafunzo" is called Training and leaves the calling screen | NOT STARTED (A120) | CHAT.md section 2 |
 | (k) | The Advance request page shows the person's own data and own past advances | NOT STARTED (A121) | CHAT.md section 2 |

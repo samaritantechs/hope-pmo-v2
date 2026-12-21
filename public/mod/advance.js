@@ -760,7 +760,7 @@ function advStaffForm(x){
     + '<div class="sub">' + (isNew
         ? 'ID itatengenezwa: herufi za kwanza za jina / namba ya mfululizo / mwaka (mf. JMM/001/2026). / The ID is generated: initials / running number / year.'
         : 'ID: <b>' + esc(x.id) + '</b> · ' + esc(x.status||'')) + '</div>'
-    + '<div id="asMerge"></div>'
+    + '<div id="asMerge"></div><div id="asNote"></div>'
     + fld('asReg', 'START DATE', v('reg_date') ? String(v('reg_date')).slice(0,10) : today(), 'date')
     + fld('asId', 'ID (acha wazi itengenezwe / leave blank to generate)', v('id'), 'text', isNew ? '' : ' readonly')
     + fld('asName', 'STAFF NAME *', v('name'))
@@ -819,7 +819,15 @@ function advStaffForm(x){
       toast((r.merged ? 'Imeunganishwa / Merged into: ' : r.created ? 'Imeongezwa / Added: ' : 'Imehifadhiwa / Saved: ') + r.id + (r.team ? ' · ' + r.role : '') + ' · ' + r.zone);
       closeDrawer(); render({ force:true });
     };
-    var fail = function(e){ toast(String(e.message||e), true); };
+    /* A refusal is also written into the form, as text: a NIDA that is on several cards names each of them, and a person has to read, copy and act on those names, which a
+       toast does not stay long enough for (handbook Part 253). */
+    var fail = function(e){
+      var msg = String((e && e.message) || e);
+      toast(msg, true);
+      var nt = $('#asNote');
+      if (nt){ nt.innerHTML = '<div class="note bad">' + esc(msg) + '</div>'; try { nt.scrollIntoView({ block: 'start' }); } catch (err) {} }
+    };
+    var mg = $('#asMerge'), nt0 = $('#asNote'); if (mg) mg.innerHTML = ''; if (nt0) nt0.innerHTML = '';   // a new press starts from a clean form: no old prompt, no old refusal
     srv('advStaffSave', body())
       .then(function(r){
         if (r && r.needsMerge) advMergeAsk_(r, function(extra){ return srv('advStaffSave', body(extra)).then(done).catch(fail); });
