@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #965.**
+**As of 21 December 2026, after #966.**
 
 ## In plain words
 
@@ -23,7 +23,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Training and Feedback is a tab of the system and no longer a tab of the calling screen of HOPE Calls, and leaders have a feedback register.
 - Weekly accommodation has a leader's own tab, a Finance report and one benchmark for each role.
 - New leaders upload an appointment letter and confirm training under a Hope Admin tab, with two Mondays' grace.
-- A Finance summary page shows the month's advances and imprest and the week's accommodation in one place.
+- Funds and Finance are one menu tab each: Funds holds the advance request, the imprest request and accommodation; Finance holds the summary page (the month's advances and imprest and the week's accommodation), the approvals, the reports and the imprest check; a person sees only the services their role holds, as buttons at the top of the tab.
 - The phone's report screen (Ripoti) has thin widgets and counts customers talked to; the top fifty field officers of the week are ranked by how many customers they reached.
 - A complaint filed with a customer's reference or docket shows on that customer's card.
 - The Weekly Report reaches Leader Reports (today and the month) from its own week bar, colours teams against the viewer's own average, has a table for credit analysts by week of the month and lists PMO collection officers; its week bar has no date picker.
@@ -45,7 +45,6 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- Funds becomes one tab in the left menu, with advances, imprest and accommodation inside it (the owner's correction of 21 December).
 - The points pilot: points earned from activity, weekly levels from bronze to premium with a bonus for each level set in Settings, and what each person earned in the weeks already recorded.
 - The Weekly Report's boards for each role, then the rest of the ordered list, with the drivers and fleet last.
 
@@ -76,7 +75,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 8 | Weekly Accommodation tab and the Accommodation report | DONE | #914 (Part 218) |
 | 9 | Drivers and fleet: the car-icon switch and the driver window | NOT STARTED: last, by the owner's order; the legacy app's source is filed as reference | #905 |
 | 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE | #915 (Part 219) |
-| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | PARTLY: the Finance summary is done; Funds was built as a heading in the left menu and the owner (21 Dec) wants it as ONE tab (A130): built next | #916 (Part 220) |
+| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | DONE: the Finance summary (#916) and, after the owner's correction of 21 Dec (A130), Funds and Finance as ONE menu tab each with the services as buttons at the top (#966) | #916 (Part 220); #966 (Part 256) |
 | 12 | Interfaces beautiful, not mechanical (a standing principle); the stars' place; the HOPE Loan dot gone | DONE | #904, #909 (Parts 213, 216) |
 | 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: each role's OWN criteria and columns (A113) are not built | #929, #931, #932, #933, #934, #935, #936 (Parts 231 to 236) |
 | 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |

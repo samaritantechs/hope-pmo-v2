@@ -972,7 +972,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-21-d';
+var BUILD = '2026-12-21-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1244,16 +1244,23 @@ var NAV = [
      into the app too"), four navs so each can be granted on its own on Roles & access: the
      ask (field officers, on their team's code -- the FIELD OFFICER role), the GMO's desk, the
      report with the bank accounts, HR's staff registry. */
-  /* FINANCE (handbook Part 220) -- "a separate 'Finance' tab" (the owner, 12 Dec 2026, the tasking, item 11), deliberately
-     UNGROUPED (its own word, "separate"): one read-only landing summary across advances, imprest and accommodation this
-     month/week, each figure reused from its own screen's report function, never a second copy of its rule. public/mod/finance.js.
-     THE ID IS finsum, NOT finance: HOPE Loan's own role word, finance, already names a tab there (see ln_finance below and
-     LOAN_TABS in api/_lib/auth.js) -- test/pages.test.mjs's own "no HOPE Loan tab word is also a HOPE PMO tab" catches exactly
-     this collision, so the label the owner asked for stays "Fedha / Finance" while the internal id stays out of that word. */
-  { id:'finsum',      div:'mgmt', label:'Fedha / Finance', ic:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2.5 0 0 1 2.5-1h.3a2.2 2.2 0 0 1 0 4.4h-.6a2.2 2.2 0 0 0 0 4.4h.3a2.5 2.5 0 0 0 2.5-1"/>' },
-  { id:'advreq',      div:'mgmt', group:'Fedha / Funds', label:'Omba advance / Advance request', ic:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>' },
-  { id:'advappr',     div:'mgmt', group:'Fedha / Funds', label:'Idhini ya advance / Advance approval', ic:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
-  { id:'advrep',      div:'mgmt', group:'Fedha / Funds', label:'Ripoti ya advance / Advance report', ic:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>' },
+  /* FUNDS AND FINANCE, ONE MENU ENTRY EACH (handbook Part 256; the owner, 14 and 21 Dec 2026: "literally taking all services into a single
+     tab in the nav pane ... the objective was to reduce no of tabs"). `panes` are the services a group holds, in the order its bar draws
+     them: still tabs of their own (same ids, gates and grants on Roles & access), flagged `pane:` and left out of the menu. FUNDS is
+     what a person asks for, FINANCE what is decided and read (12 Dec). A group is never a grant: allowed() when one of its services is. */
+  { id:'grp_funds',   div:'mgmt', label:'Fedha / Funds', panes:['advreq', 'impreq', 'accom'],
+    ic:'<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>' },
+  { id:'grp_finance', div:'mgmt', label:'Fedha / Finance', panes:['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep'],
+    ic:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2.5 0 0 1 2.5-1h.3a2.2 2.2 0 0 1 0 4.4h-.6a2.2 2.2 0 0 0 0 4.4h.3a2.5 2.5 0 0 0 2.5-1"/>' },
+  /* FINANCE SUMMARY (handbook Part 220) -- the first service of Finance: one read-only landing summary across advances, imprest and
+     accommodation this month/week, each figure reused from its own screen's report function, never a second copy of its rule.
+     public/mod/finance.js. THE ID IS finsum, NOT finance: HOPE Loan's own role word, finance, already names a tab there (see
+     ln_finance below and LOAN_TABS in api/_lib/auth.js) -- test/pages.test.mjs's own "no HOPE Loan tab word is also a HOPE PMO tab"
+     catches exactly this collision; the group's id is grp_finance for the same reason. */
+  { id:'finsum',      div:'mgmt', pane:'grp_finance', label:'Muhtasari wa fedha / Finance summary', ic:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2.5 0 0 1 2.5-1h.3a2.2 2.2 0 0 1 0 4.4h-.6a2.2 2.2 0 0 0 0 4.4h.3a2.5 2.5 0 0 0 2.5-1"/>' },
+  { id:'advreq',      div:'mgmt', pane:'grp_funds', label:'Omba advance / Advance request', ic:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>' },
+  { id:'advappr',     div:'mgmt', pane:'grp_finance', label:'Idhini ya advance / Advance approval', ic:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
+  { id:'advrep',      div:'mgmt', pane:'grp_finance', label:'Ripoti ya advance / Advance report', ic:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/>' },
   { id:'advstaff',    div:'mgmt', label:'Wafanyakazi (HR) / HR staff data', ic:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>' },
   /* LEAVE / HOLIDAY -- the FOMU YA RUHUSA NA LIKIZO Google Form moved in, directly under the
      advance block it reuses the approval routing of: "the tunnels and approvals must be the
@@ -1270,8 +1277,8 @@ var NAV = [
      progress against their role's benchmark (granted like any screen, by role, via Roles & access -- never officers, since a role with no benchmark
      simply reads "not enrolled" and costs nothing); `accomrep` is Finance's automated weekly list of everyone enrolled, with Mark as paid and, for
      the admin, the benchmark settings card. public/mod/accom.js. */
-  { id:'accom',       div:'mgmt', group:'Fedha / Funds', label:'Malazi / Accommodation', ic:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/>' },
-  { id:'accomrep',    div:'mgmt', group:'Fedha / Funds', label:'Ripoti ya malazi / Accommodation report', ic:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/><path d="M9 21v-4h2v4"/>' },
+  { id:'accom',       div:'mgmt', pane:'grp_funds', label:'Malazi / Accommodation', ic:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/>' },
+  { id:'accomrep',    div:'mgmt', pane:'grp_finance', label:'Ripoti ya malazi / Accommodation report', ic:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V10"/><path d="M9 21v-4h2v4"/>' },
   /* HOPE ADMIN (handbook Part 219) -- "new managers/GMOs need an appointment-letter PDF + training confirmation via a NEW 'Hope Admin'
      tab (distinct from the existing system Admin: 'because its not system admin'), 2-Monday grace before it blocks Accommodation"
      (the owner, 12 Dec 2026, the tasking, item 10). Leadership onboarding for every role Accommodation can enrol, not the system's
@@ -1329,16 +1336,16 @@ var NAV = [
      impreq asks (and sees their own history); impappr is the GM's desk -- decide, and the
      accommodation-rate table; imprep is the review copy, where the accountant also writes the
      funded amount once the GM has decided. */
-  { id:'impreq',      div:'mgmt', group:'Fedha / Funds', label:'Omba Imprest / Imprest request',
+  { id:'impreq',      div:'mgmt', pane:'grp_funds', label:'Omba Imprest / Imprest request',
     ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 15.5l2 2 4-4"/>' },
-  { id:'impappr',     div:'mgmt', group:'Fedha / Funds', label:'Idhini ya Imprest / Imprest approval',
+  { id:'impappr',     div:'mgmt', pane:'grp_finance', label:'Idhini ya Imprest / Imprest approval',
     ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M9 15l2 2 4-4"/><path d="M8 19h.01M12 19h.01"/>' },
-  { id:'imprep',      div:'mgmt', group:'Fedha / Funds', label:'Ripoti ya Imprest / Imprest report',
+  { id:'imprep',      div:'mgmt', pane:'grp_finance', label:'Ripoti ya Imprest / Imprest report',
     ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M7 14h4M7 17h7"/>' },
   /* IMPREST CHECK -- a fourth pane, granted like the three above: the owner's item 7 of the
      12 Dec standing order. Every retired request sits here until a holder marks it checked or
      flags it, with a comment, for the GM and the requester to see. */
-  { id:'impchk',      div:'mgmt', group:'Fedha / Funds', label:'Ukaguzi wa Imprest / Imprest check',
+  { id:'impchk',      div:'mgmt', pane:'grp_finance', label:'Ukaguzi wa Imprest / Imprest check',
     ic:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15" r="3"/><path d="M12 13.5v1.5l1 1"/>' },
   { id:'teams',       div:'mgmt', label:'Teams & Staff', ic:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>' },
   /* USER MANAGEMENT -- access codes, roles & access and field officer accounts, carved out of
@@ -1442,12 +1449,9 @@ var HIDDEN_VIEWS = ['findcust', 'monthreport', 'cmmonth', 'teamtrend'];
    by the working day the HOPE PMO list follows). Nothing else about them changes: same ids,
    same ticks on Roles & access (in their own list there too), same gate, same screens. A tab
    that is not here is HOPE PMO's. To move one, flag it and place it here. */
-/* FUNDS (handbook Part 220) -- "consolidate Advances/Imprests/Accommodations under 'Funds', a separate 'Finance' tab" (the owner,
-   12 Dec 2026, the tasking, item 11). The eight tabs below are untouched -- same ids, same FN_TAB gate, same per-role/per-code
-   grant -- only their ORDER moves, so buildNav() can draw them under one "Funds" sub-heading; `finsum`, the new landing tab, sits
-   just before them, ungrouped on purpose ("a SEPARATE 'Finance' tab" -- the owner's own word). leave and hopeadmin move past the
-   funds block rather than sit inside it: neither is a fund. */
-var MGMT_ORDER = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'impchk',
+/* FUNDS AND FINANCE (handbook Parts 220, 256): the two group entries stand here; the nine services they hold are flagged `pane:` in
+   NAV and not listed. leave and hopeadmin follow them: neither is a fund. */
+var MGMT_ORDER = ['teams', 'advstaff', 'grp_funds', 'grp_finance',
   'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
   'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
 function isMgmtId_(id){ var n = NAV.filter(function(x){ return x.id===id; })[0]; return !!(n && n.div === 'mgmt'); }
@@ -1524,6 +1528,7 @@ function allowed(id){
      that is the honest gate: it needs no permission of its own, so nobody has to be re-ticked
      for a view of what they could already read, and the server gate names the same tab. */
   var n = NAV.filter(function(x){ return x.id===id; })[0];
+  if (n && n.panes) return n.panes.some(allowed);   // a group (Funds, Finance) is a menu entry, never a grant
   if (n && n.tab) return (S.me.tabs||[]).indexOf(n.tab)>=0;
   return (S.me.tabs||[]).indexOf(id)>=0;
 }
@@ -1547,13 +1552,16 @@ function firstAllowed_(){
 function buildNav(){
   var el = $('#nav'); el.innerHTML='';
   function drawItem(n){
+    /* A group (Funds, Finance) holding ONE service of this person's shows that service's own name and icon, as before; two or more, its own. */
+    var ps = n.panes ? groupPanes_(n) : [];
+    var sh = ps.length === 1 ? NAV.filter(function(x){ return x.id === ps[0]; })[0] : n;
     var b = document.createElement('button');
     // The icon is how people find a tab in a list of 23 -- they recognise the shape before
     // they read the word, which is the whole reason v1 had them.
-    b.innerHTML = (n.ic
+    b.innerHTML = (sh.ic
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
-        + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + n.ic + '</svg>'
-      : '') + '<span>' + esc(n.label) + '</span>';
+        + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + sh.ic + '</svg>'
+      : '') + '<span>' + esc(sh.label) + '</span>';
     b.setAttribute('data-v', n.id);
     b.onclick = function(){ go(n.id); };
     el.appendChild(b);
@@ -1573,7 +1581,7 @@ function buildNav(){
   if (pmoItems.length) sections.push({ label: 'HOPE PMO', items: pmoItems });
   var mgmtItems = MGMT_ORDER.map(function(id){ return NAV.filter(function(n){ return n.id===id; })[0]; })
     .concat(NAV.filter(function(n){ return n.div === 'mgmt' && MGMT_ORDER.indexOf(n.id) < 0; }))   // flagged but not placed: last
-    .filter(function(n){ return n && n.div === 'mgmt' && allowed(n.id) && !n.hidden; });
+    .filter(function(n){ return n && n.div === 'mgmt' && allowed(n.id) && !n.hidden && !n.pane; });
   if (mgmtItems.length) sections.push({ label: 'HOPE Management', items: mgmtItems });
   sections.forEach(function(s){
     if (sections.length > 1) {
@@ -1582,20 +1590,26 @@ function buildNav(){
       head.textContent = s.label;
       el.appendChild(head);
     }
-    /* Part 220's own "Funds" grouping, a sub-heading drawn above the first item of a run of
-       items that share one n.group, never repeated for the rest of that run -- a presentation
-       label only (MGMT_ORDER decides which items are adjacent; a tab's own id, FN_TAB gate and
-       grant are all untouched by this). */
-    s.items.forEach(function(n, i){
-      if (n.group && n.group !== (s.items[i - 1] && s.items[i - 1].group)) {
-        var sub = document.createElement('div');
-        sub.className = 'navhead sub';
-        sub.textContent = n.group;
-        el.appendChild(sub);
-      }
-      drawItem(n);
-    });
+    s.items.forEach(drawItem);
   });
+}
+/* THE GROUPS IN THE LEFT MENU (Part 256): the services inside Funds and Finance are tabs of their own, reached by a bar at the top of
+   each, drawn for a person who holds two or more of the group. allowed() decides who may open what; nothing here grants anything. */
+function groupPanes_(g){ return g.panes.filter(allowed); }
+function paneGroup_(view){ return NAV.filter(function(n){ return n.panes && n.panes.indexOf(view) >= 0; })[0] || null; }
+function paneLand_(view){                                      // a tap on Funds or Finance lands on the service last open in it, else the first held; any other view is itself
+  var g = NAV.filter(function(n){ return n.id === view && n.panes; })[0];
+  if (!g) return view;
+  var ps = groupPanes_(g), last = S.paneLast && S.paneLast[g.id];
+  return ps.indexOf(last) >= 0 ? last : (ps[0] || 'noaccess');
+}
+function groupBar_(){
+  var g = paneGroup_(S.view), ps = g ? groupPanes_(g) : [];
+  if (ps.length < 2) return '';
+  return '<div class="pills grpbar">' + ps.map(function(id){
+    var n = NAV.filter(function(x){ return x.id === id; })[0];
+    return '<button type="button" class="pill' + (id === S.view ? ' on' : '') + '" onclick="go(\'' + id + '\')">' + esc(n.label) + '</button>';
+  }).join('') + '</div>';
 }
 /* =====================================================================================
    SCREENS THAT LOAD WHEN THEIR TAB OPENS.
@@ -1673,8 +1687,11 @@ function lastView_(){
   return v && !NO_LANDING_[v] && allowed(v) ? v : null;
 }
 function go(view, args){
+  view = paneLand_(view);                                      // Funds / Finance: the service last open in it, else the first held
   // A new version noted by buildWatch_ is applied here, where the screen changes anyway: the reload lands on the tab asked for.
   if (S.buildBehind && view !== 'upload' && buildApply_({ view: view, args: args || {} })) return;
+  var pg = paneGroup_(view);
+  if (pg) (S.paneLast = S.paneLast || {})[pg.id] = view;
   S.view = view; S.q=''; S.sort=null; S.sort2=null; S.asc=true; S.asc2=false;
   /* args is only ever passed by a [data-go] button that CARRIES something across the switch
      (the month-report chip carries the chosen week); everything else still starts clean. */
@@ -1711,7 +1728,7 @@ function go(view, args){
     : (view === 'noaccess' ? 'Ruhusa hazijawekwa / Access not set yet' : view);
   if (t && !NO_LANDING_[view]) store('hopeLastView', view);   // where the next opening lands -- lastView_
   Array.prototype.forEach.call(document.querySelectorAll('#nav button'), function(b){
-    b.classList.toggle('on', b.getAttribute('data-v')===view);
+    b.classList.toggle('on', b.getAttribute('data-v')===(pg ? pg.id : view));
   });
   if (view==='upload'){ location.href='/upload'; return; }
   render();
@@ -3477,7 +3494,7 @@ function paintNow_(){
   /* S.tail: what a screen draws UNDER its list (Part 152: the PMO Deduction tab's earners' table and, for the admin, its commission
      settings). Cleared in go(), kept with a remembered screen, drawn by both painters; the buttons in it are wired by wireBar() (the
      boards' Excel / JPG / CSV) and wireForms() (a screen's own buttons), on every paint like the rest. */
-  $('#view').innerHTML = HEAD + (S.foldMain
+  $('#view').innerHTML = groupBar_() + HEAD + (S.foldMain
     ? fold_(S.foldMain, S.foldLabel || 'Orodha / List', rows.length + ' / ' + S.rows.length, main, S.foldDot || '')
     : main) + (S.tail || '');
   wireTable(rows, ONROW);
@@ -3486,7 +3503,7 @@ function paintNow_(){
   wireOfficerFind();
   wireForms();
 }
-function paintHeadOnly(){ $('#view').innerHTML = HEAD + (S.tail || ''); wireBar(); wireForms(); }
+function paintHeadOnly(){ $('#view').innerHTML = groupBar_() + HEAD + (S.tail || ''); wireBar(); wireForms(); }
 /* THE OFFICER SEARCH. Asks the database, not the browser's copy of everybody.
 
    Typed at, it waits a moment and then asks -- a request per keystroke on a laptop is a request
@@ -3932,7 +3949,7 @@ function legalWeekReport_(btn){
     toast('Ripoti haikupatikana / the report did not load: ' + String((e && e.message) || e), true);
   });
 }
-function loading(){ $('#view').innerHTML = '<div class="sk"></div>'; }
+function loading(){ $('#view').innerHTML = groupBar_() + '<div class="sk"></div>'; }
 /** A failure has to READ like a failure. This printed the raw server payload straight onto the
     screen, so a backend error came out as a page of JSON -- unreadable, alarming, and it leaked
     customer names and phone numbers onto a screen anyone nearby could see. The message is now
@@ -3946,7 +3963,7 @@ function failed(e){
     : raw;
   var view = $('#view');
   if (!view) return;        // the page was replaced by a last word (signed out, app only, system closed): there is no screen left to draw a failure on
-  view.innerHTML = '<div class="msg bad"><b>Imeshindikana / Could not load.</b><br>' + esc(msg) + '</div>';
+  view.innerHTML = groupBar_() + '<div class="msg bad"><b>Imeshindikana / Could not load.</b><br>' + esc(msg) + '</div>';   // the bar stays: a service that fails never traps a person on it
   if (looksLikeData && window.console) console.error('[hope] raw failure:', raw.slice(0, 2000));
   /* THE DASHBOARD DIAGNOSES ITSELF. A timeout says only that it timed out; the probe times
      each of the dashboard's reads on its own and lists them, slowest in red, so the picture of
