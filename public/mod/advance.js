@@ -21,6 +21,44 @@ function advApprCls_(r){ var a = String(r.approval||'').toUpperCase(); return a 
 function advExpired_(r){ return String((r && r.approval) || '').toUpperCase() === 'EXPIRED'; }
 var ADV_EXPIRED_NOTE = 'Muda umeisha: halikuamuliwa kabla ya mwezi wake kuisha, haliwezi kuamuliwa tena. Mhusika anaweza kuomba tena mwezi huu. / Expired: nobody decided it before its month ended, so it can no longer be decided. The staff can ask again this month.';
 
+/* "Advance page must show user data on top when requesting since they are in their own profile already and even rows of their own past advances" -- the owner,
+   19 Dec 2026 (handbook Part 255). A person the SERVER proved (d.mine: a handset HOPE Calls registered by staff ID, or a personal access code linked to an HR record) gets a
+   locked name and their own details ABOVE the form: staff ID, role, zone, the bank and the account as its LAST FOUR DIGITS (the server never sends the whole number: d.mineData),
+   and, when the registry holds no real account, a plain red line saying so before the request is made. Everything is drawn as text (esc). Nobody but the proved person is
+   shown any of it, and the page decides nothing: who is proved is the server's answer. */
+function advProfile_(d){
+  var c = d.chosen || {}, m = d.mineData || {};
+  var how = d.mineBy === 'code'
+    ? 'Imetambuliwa kiotomatiki kutoka msimbo wako wa kuingia, ulioungwa na rekodi yako ya HR. / Identified automatically from your sign-in, which is linked to your HR record.'
+    : 'Imetambuliwa kiotomatiki kutoka kifaa chako. / Identified automatically from your device.';
+  return '<div class="facts" id="advProfile" style="margin:10px 14px 0">'
+    + '<div class="frow"><span>Jina lako / Your name</span><b>✅ ' + esc(c.name || '') + '</b></div>'
+    + '<div class="fldnote" style="margin:2px 0 8px;font-size:12px;color:var(--mut)">' + esc(how) + '</div>'
+    + '<div class="frow"><span>Staff ID</span><b>' + esc(c.id || '—') + '</b></div>'
+    + '<div class="frow"><span>Wadhifa / Role</span><span>' + esc(c.role || '—') + '</span></div>'
+    + '<div class="frow"><span>Zone</span><span>' + esc(c.zone || '—') + '</span></div>'
+    + '<div class="frow"><span>Benki / Bank</span><span>' + esc(m.bank || '—') + '</span></div>'
+    + '<div class="frow"><span>Akaunti / Account</span><span>' + (m.hasAccount ? '**** ' + esc(m.accountLast4 || '') : '—') + '</span></div>'
+    + (m.hasAccount === false
+        ? '<div class="note bad" style="margin:8px 0 0">⚠ Hakuna akaunti kwenye rejista yako ya HR. Mwambie HR aiweke ili malipo yafanyike. / No account on your HR record. Ask HR to add it so the payment can be made.</div>'
+        : '')
+    + '</div>';
+}
+/* WHY YOU PICK YOUR NAME, when the server could not prove who is asking (d.mineWhy), and what to do about it: said under the picker, in words, so that a person who still has
+   to choose a name is never left to guess why a colleague does not. Nothing is said when the server did not know (a book without the link column, an admin, customer service, a view-only code). */
+function advWhyHint_(d){
+  var w = d && d.mineWhy;
+  if (!w) return '';                                  // drawn only inside the picker, which a proved person never gets
+  var t = w === 'unlinked'
+    ? 'Msimbo wako haujaunganishwa na rekodi yako ya HR. Andika Staff ID yako kwenye kadi ya "Staff ID yangu / My Staff ID" kwenye Dashboard (au mwambie PMO Data au Admin akuunganishe), kisha utatambuliwa kiotomatiki na hutachagua jina tena. / Your code is not linked to your HR record. Type your Staff ID on the "Staff ID yangu / My Staff ID" card on the Dashboard (or ask PMO Data or the Admin to link it) and you will be recognised automatically, with no name to pick.'
+    : w === 'unusable'
+    ? 'Rekodi ya HR iliyoungwa na msimbo wako haitumiki (imewekwa Inactive au haipo). Mwambie HR aikague. / The HR record linked to your code cannot be used (Inactive, or not there). Ask HR to look at it.'
+    : w === 'roster'
+    ? 'Rekodi ya HR iliyoungwa na msimbo wako ina wadhifa au zone tofauti na msimbo huu, kwa hiyo hukutambuliwa kiotomatiki. Mwambie HR aweke wadhifa na zone sahihi. / The HR record linked to your code has another role or zone than this code, so you were not recognised automatically. Ask HR to set the right role and zone.'
+    : 'Hujatambuliwa kwa Staff ID. Fungua HOPE Calls kwenye simu yako, ingia kwa msimbo wa timu na Staff ID yako, kisha urudi hapa kwa kitufe cha kubadili mfumo; ndipo jina lako litaonekana kiotomatiki. / You are not recognised by Staff ID. Open HOPE Calls on your phone, sign in with your team code and your Staff ID, then come back here with the switch button, and your name appears automatically.';
+  return '<div class="fldnote" style="color:var(--ink)">' + esc(t) + '</div>';
+}
+
 /* THE ASK. Pick your own name (your zone's list), the date, one of the amounts; the month's
    rule and the amounts come from the server (the amounts are the role's: handbook Part 206). The history of the role's requests sits below for approvers and report holders only. */
 VIEWS.advreq = function(){
@@ -45,6 +83,7 @@ VIEWS.advreq = function(){
            FOs" -- and the subtitle says which role and which zone that is. */
         + '<span class="sub">' + esc((d.role ? 'wadhifa / role: ' + d.role + ' · ' : 'wadhifa zote / every role · ')
           + (d.zones && d.zones.length ? 'zone: ' + d.zones.join(', ') : 'zone zote / every zone')) + '</span></div>'
+      + (d.mine ? advProfile_(d) : '')
       + (d.roleNote ? '<div class="note bad" style="margin:10px 14px 0">⚠️ ' + esc(d.roleNote) + '</div>' : '')
       /* WHO WILL SEE IT, said before it is sent (advRouteOf_ on the server): the approver role
          in the zone, the named supervisor, or -- by name -- nobody but an admin, so a request
@@ -56,14 +95,12 @@ VIEWS.advreq = function(){
       + (d.monthClosed
           ? '<div class="note bad" style="margin:10px 14px 14px">🔒 ' + esc(d.monthClosed.note || '') + (d.monthClosed.by ? ' (' + esc(d.monthClosed.by) + (d.monthClosed.at ? ', ' + eatDt_(d.monthClosed.at) + ' EAT' : '') + ')' : '') + '</div>'
           : '<div class="cleanbox">'
-      /* "staff cant choose name they find their name" -- the owner. A device the server has
-         verified (advDeviceIdentity_) draws a LOCKED line, no select at all -- nothing the
-         page does can change who the request is filed for. Everyone else (no device match yet,
-         a leader's own code, an admin, customer service) keeps the picker exactly as before. */
+      /* "staff cant choose name they find their name" -- the owner. A person the server has PROVED (d.mine: a device it verified, advDeviceIdentity_, or a
+         personal access code linked to an HR record, advLinkedIdentity_) has their details drawn at the top (advProfile_) and no select at all -- nothing the
+         page does can change who the request is filed for. Everyone else (nothing proved: a leader's code not linked yet, an admin, customer service) keeps
+         the picker exactly as before, with the reason under it (advWhyHint_). */
       + (d.mine
-          ? '<div class="fld"><label>Jina lako / Your name</label>'
-            + '<div class="fldnote" style="font-size:15px;color:var(--ink)">✅ ' + esc(c ? c.name : '') + '</div>'
-            + '<div class="fldnote">Imetambuliwa kiotomatiki kutoka kifaa chako. / Identified automatically from your device.</div></div>'
+          ? ''
           : '<div class="fld"><label>Jina lako / Your name *</label>'
         + '<select data-arg="' + (byName ? 'staffName' : 'staffId') + '"><option value="">— chagua jina lako / pick your name —</option>'
         + (d.staff || []).map(function(s){
@@ -72,6 +109,7 @@ VIEWS.advreq = function(){
               + (s.onRegistry === false ? ' ⚠ si kwenye rejista ya HR / not on HR registry' : '')
               + (s.role && !byName ? ' · ' + esc(s.role) : '') + (manyZones && s.zone ? ' (' + esc(s.zone) + ')' : '') + '</option>'; }).join('')
         + '</select>'
+        + advWhyHint_(d)
         + '<div class="fldnote">' + (byName
             ? 'Majina kutoka orodha ya mawakala wa simu (Settings → Call agents). Jina lisilo kwenye rejista ya HR bado linaweza kuomba; HR aliongeze ili akaunti ya benki ipatikane. / Names from the call-agents roster (Settings → Call agents). A name not on the HR registry can still ask; HR should add it so the bank account is there.'
             : 'Majina ya wadhifa wako katika zone yako tu; hakuna taarifa nyingine ya mtu inayoonyeshwa. / Only your role\'s names in your zone; nothing else about anyone is shown.') + '</div>'
@@ -81,11 +119,11 @@ VIEWS.advreq = function(){
           + 'Utaonekana baada ya HR kuweka wadhifa sahihi na zone ya timu yako. / Can\'t find your name? Ask your GMO or HR to send: <b>full name (as at the bank) · role · team · phone · bank + account · TIN</b>. '
           + 'You appear once HR has set your role and your team\'s zone.</div>') + '</div>')
       + (c
-          ? '<div class="facts">'
+          ? (d.mine ? '' : '<div class="facts">'
               + '<div class="frow"><span>Staff ID</span><b>' + esc(c.id || '— (si kwenye rejista ya HR / not on HR registry)') + '</b></div>'
               + '<div class="frow"><span>Jina / Name</span><b>' + esc(c.name) + '</b></div>'
               + '<div class="frow"><span>Wadhifa / Role</span><span>' + esc(c.role || '—') + '</span></div>'
-              + '<div class="frow"><span>Zone</span><span>' + esc(c.zone || '—') + '</span></div></div>'
+              + '<div class="frow"><span>Zone</span><span>' + esc(c.zone || '—') + '</span></div></div>')
             /* No amount, no decision, no history on this shared screen -- "Only approvers see
                that". Just the one fact the month's rule needs: a request already went in. */
             + (d.monthTaken

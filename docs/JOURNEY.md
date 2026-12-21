@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #964.**
+**As of 21 December 2026, after #965.**
 
 ## In plain words
 
@@ -23,7 +23,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Training and Feedback is a tab of the system and no longer a tab of the calling screen of HOPE Calls, and leaders have a feedback register.
 - Weekly accommodation has a leader's own tab, a Finance report and one benchmark for each role.
 - New leaders upload an appointment letter and confirm training under a Hope Admin tab, with two Mondays' grace.
-- Advances, imprests and accommodation stand together under Funds, with a Finance summary page.
+- A Finance summary page shows the month's advances and imprest and the week's accommodation in one place.
 - The phone's report screen (Ripoti) has thin widgets and counts customers talked to; the top fifty field officers of the week are ranked by how many customers they reached.
 - A complaint filed with a customer's reference or docket shows on that customer's card.
 - The Weekly Report reaches Leader Reports (today and the month) from its own week bar, colours teams against the viewer's own average, has a table for credit analysts by week of the month and lists PMO collection officers; its week bar has no date picker.
@@ -37,19 +37,20 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 - One NIDA on one card: the staff upload and the SQL staff scripts do not look at the NIDA yet, and the four numbers the register already holds twice wait for each person's real NIDA, which the owner supplies.
 - Leaders signing in by staff ID: most GMOs are linked to their HR record, managers are not, and the name on a leader's access code is not yet brought into line with HR.
-- Training and Feedback is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role, and for the two tables it keeps if those were never created.
+- Training and Feedback is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role, and a review of it found defects (the switch button asks an officer to sign in to the system again, and the form can send an old note) that are being fixed first.
+- The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role (their own criteria and columns).
 - The progress-check SQL tells which of the older migration files were run, but not yet every file since the first of these.
 - The WhatsApp announcement of everything that is live.
 
 **Next, in this order**
 
-- The Advance request page shows the person's own details and their past advances at the top.
+- Funds becomes one tab in the left menu, with advances, imprest and accommodation inside it (the owner's correction of 21 December).
+- The points pilot: points earned from activity, weekly levels from bronze to premium with a bonus for each level set in Settings, and what each person earned in the weeks already recorded.
 - The Weekly Report's boards for each role, then the rest of the ordered list, with the drivers and fleet last.
 
 **Ordered, not started**
 
-- Medals, points and the weekly bonus for each level (waiting for the owner's own points pilot).
 - The HR shift and inactivation workflow, approved at Hope Admin.
 - Imprest requests tied to performance and points.
 - A Recommendations tab, warnings about under-performing managers, GMOs and OPMs, and the promotion-recommendation workflow.
@@ -66,16 +67,16 @@ The owner's own order of work was: the system's own matters first, the drivers a
 |---|---|---|---|
 | 1 | A USER MANAGEMENT tab: Roles & access, Access codes and Field officer accounts move off Settings | DONE | #903 (Part 212), #960 (Part 251) |
 | 2 | Gamification: five-star ratings | DONE | #904, #909, #911, #913 (Parts 213, 216) |
-| 2b | Gamification: medal tiers, points and the weekly bonus per tier | NOT STARTED: staged behind the owner's own points pilot ("we'll pilot earned points in the next week") | CHAT.md section 2 |
+| 2b | Gamification: medal tiers, points and the weekly bonus per tier | NOT STARTED: the owner's order of 21 Dec is that the points pilot must be complete (A131); it is built after the Funds tab | CHAT.md section 2 |
 | 3 | Imprest overhaul: purpose, never-shrinking follow-up customer list, scope by zone, team or staff | DONE: `db/RUN-ME-107` was run on 20 Dec | #919 (Part 222) |
 | 4 | Field officers sign in with team code, staff ID and phone, no password | DONE | #902, #906, #907, #908 (Parts 210, 211, 214, 215) |
-| 5 | Training and Feedback tab for field officers, and the FO Feedbacks tab | PARTLY: built, and its "Mafunzo" tab has left the calling screen (A120); it waits for the owner: the tick of Training for the role FIELD OFFICER on Roles & access, and `db/RUN-ME-110` if it was never run | #923, #964 (Parts 227, 254) |
+| 5 | Training and Feedback tab for field officers, and the FO Feedbacks tab | PARTLY: built, and its "Mafunzo" tab has left the calling screen (A120); `db/RUN-ME-110` was run (21 Dec); a review found defects being fixed next; it waits for the owner's tick of Training for the role FIELD OFFICER on Roles & access | #923, #964 (Parts 227, 254) |
 | 6 | Follow-up photos of a customer and a guarantor, with comments | DONE: moved on 20 Dec to the customer card opened from a follow-up imprest | #918, #951 (Parts 221, 243) |
 | 7 | Imprest retirement gated on feedback, then the Imprest check tab | DONE (the retirement form lacked its two boxes until 19 Dec) | #927, #946 (Parts 230, 241) |
 | 8 | Weekly Accommodation tab and the Accommodation report | DONE | #914 (Part 218) |
 | 9 | Drivers and fleet: the car-icon switch and the driver window | NOT STARTED: last, by the owner's order; the legacy app's source is filed as reference | #905 |
 | 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE | #915 (Part 219) |
-| 11 | Funds and Finance: the grouping and a Finance summary | DONE | #916 (Part 220) |
+| 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | PARTLY: the Finance summary is done; Funds was built as a heading in the left menu and the owner (21 Dec) wants it as ONE tab (A130): built next | #916 (Part 220) |
 | 12 | Interfaces beautiful, not mechanical (a standing principle); the stars' place; the HOPE Loan dot gone | DONE | #904, #909 (Parts 213, 216) |
 | 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: each role's OWN criteria and columns (A113) are not built | #929, #931, #932, #933, #934, #935, #936 (Parts 231 to 236) |
 | 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |
@@ -107,5 +108,5 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | (g) | HR staff data: the zone list says the GMO ("NORTH - [GMO name, left out here]"); the exported table keeps the plain zone | DONE | #956 (Part 247) |
 | (h) | Naming a GMO on an access code writes those teams' zone into the staff registry | DONE | #959 (Part 250) |
 | (i) | A NIDA already on file offers a merge into the existing staff card; one NIDA is never on two cards | PARTLY: built on the HR staff screen (adding offers the merge, editing onto another's NIDA is refused, and a NIDA on several cards is refused with every card named); the staff upload and the SQL staff scripts are not covered, and the four NIDAs the book holds twice (`db/RUN-ME-122`, run on 21 Dec) wait for each person's real NIDA, which the owner supplies (A119) | #962, #963 (Parts 252, 253) |
-| (j) | HOPE Calls "Mafunzo" is called Training and leaves the calling screen | PARTLY (A120): built; waits for the owner's tick of Training for the role FIELD OFFICER on Roles & access (no SQL), and `db/RUN-ME-110` if it was never run | #964 (Part 254) |
-| (k) | The Advance request page shows the person's own data and own past advances | NOT STARTED (A121) | CHAT.md section 2 |
+| (j) | HOPE Calls "Mafunzo" is called Training and leaves the calling screen | PARTLY (A120): built; `db/RUN-ME-110` was run (21 Dec); a review found defects being fixed next; waits for the owner's tick of Training for the role FIELD OFFICER on Roles & access (no SQL) | #964 (Part 254) |
+| (k) | The Advance request page shows the person's own data and own past advances | PARTLY (A121): a field officer's registered phone and a leader's linked access code are recognised (details, the account's last four digits, own past requests, no name to pick); managers' codes are mostly not linked yet, so they still pick | #965 (Part 255) |
