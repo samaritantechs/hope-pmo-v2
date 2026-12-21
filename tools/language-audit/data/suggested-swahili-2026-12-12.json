@@ -4,7 +4,7 @@
     "c": 36,
     "k": 381,
     "n": 117,
-    "sure": 2272
+    "sure": 2276
   },
   "made": "2026-12-12",
   "rows": {
@@ -4309,6 +4309,12 @@
       "flag": "n",
       "note": "an uppercase status chip that already carries its Swahili before the slash: the tool read it as English",
       "sw": "AI IMEWASHWA, HAKUNA UFUNGUO"
+    },
+    "EN-41a8ac": {
+      "en": "How do I log a weakness for a person, a team or a zone?",
+      "flag": "",
+      "note": "",
+      "sw": "Naandikaje pendekezo la udhaifu wa mtu, timu au zone?"
     },
     "EN-41aca1": {
       "en": "Upload files",
@@ -9728,6 +9734,12 @@
       "note": "",
       "sw": "hajatajwa"
     },
+    "EN-9409fa": {
+      "en": "Open Recommendations, press New recommendation, pick a person from HR's registry (or a team, or a zone), tick the weaknesses seen, add a short comment and Save. A double press is one entry, and you can take back your own. It is a record only: it changes no points and no pay.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua Mapendekezo, bonyeza Pendekezo jipya, chagua mtu kutoka rejista ya HR (au timu, au zone), weka alama kwenye udhaifu ulioonekana, andika maoni mafupi kisha Hifadhi. Kubonyeza mara mbili ni pendekezo moja. Pendekezo ulilolandika unaweza kulirudisha. Ni kumbukumbu tu: haibadilishi pointi wala malipo."
+    },
     "EN-941544": {
       "en": "General is the average of sales, collection and recovery over the months a team has been selling ({1} or more). Recovery passes 100% where the uncollected amount was small, which lifts the top of this list; read the recovery column beside it.",
       "flag": "",
@@ -14186,6 +14198,12 @@
       "note": "",
       "sw": "Nini kinatokea nikigusa arifa?"
     },
+    "EN-d724d9": {
+      "en": "The Training needs card above the list counts, for each weakness, the different people, teams and zones named in the last 90 days; each counts once per weakness however often it is named. Entries taken back do not count. The Points report shows only a count of the week's weaknesses beside a name; it changes no points.",
+      "flag": "",
+      "note": "",
+      "sw": "Kadi ya Mahitaji ya mafunzo juu ya orodha inahesabu, kwa kila udhaifu, watu, timu na zone tofauti zilizotajwa ndani ya siku 90; kila mmoja anahesabiwa mara moja kwa udhaifu, hata akitajwa mara nyingi. Yaliyorudishwa hayahesabiwi. Ripoti ya pointi inaonyesha idadi tu ya udhaifu wa wiki: haibadilishi pointi."
+    },
     "EN-d726c7": {
       "en": "Lent (M)",
       "flag": "",
@@ -16214,6 +16232,12 @@
       "note": "",
       "sw": "Mistari iliyopo ilisasishwa mahali pake (iliyolingana kwa {1}). Kupakia tena kunarekebisha badala ya kujirudia."
     },
+    "EN-f76db2": {
+      "en": "How are the training needs on Recommendations counted?",
+      "flag": "",
+      "note": "",
+      "sw": "Mahitaji ya mafunzo kwenye Mapendekezo yanahesabiwaje?"
+    },
     "EN-f77624": {
       "en": "success & sales averaged — this ranks the analyst",
       "flag": "",
@@ -16845,5 +16869,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2806
+  "total": 2810
 }

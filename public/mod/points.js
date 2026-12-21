@@ -144,6 +144,7 @@ function ptRow_(r){
       + line('Utendaji / Performance', perf + (p.performance != null ? ' → ' + ptNum_(p.performance) : ''))
       + line('Kazi za kila siku / Daily tasks', tasks + (p.checklist != null ? ' → ' + ptNum_(p.checklist) : ''))
       + line('Ufuatiliaji / Follow-up', follow + (p.followup != null ? ' → ' + ptNum_(p.followup) : ''))
+      + (r.weak > 0 ? line('Udhaifu ulioandikwa / Weaknesses logged', money(r.weak) + ' <span class="mut">(habari tu: haubadilishi pointi / information only: it changes no points)</span>') : '')
       + line('Jumla ya pointi / Total points', r.total == null ? '—' : money(r.total))
       + line('Kiwango / Level', level)
       + line('Ngazi iliyotumika / Ladder used', ladder)
@@ -200,6 +201,7 @@ VIEWS.pointsrep = function(){
       for (k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
       o.pcalls = p.calls == null ? null : p.calls; o.pperf = p.performance == null ? null : p.performance;
       o.ptasks = p.checklist == null ? null : p.checklist; o.pfollow = p.followup == null ? null : p.followup;
+      o.weak = r.weak > 0 ? r.weak : null;     // the weaknesses logged on the Recommendations tab (handbook Part 265): information, never part of a total
       return o;
     });
     /* The columns that only a ladder fills (level, bonus, word, paid) are drawn only once a ladder is set: before it, the screen is what the pilot is for (what each person
@@ -208,6 +210,9 @@ VIEWS.pointsrep = function(){
     S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
       col('pcalls', 'Simu / Calls', 'num'), col('pperf', 'Utendaji / Performance', 'num'), col('ptasks', 'Kazi / Tasks', 'num'), col('pfollow', 'Ufuatiliaji / Follow-up', 'num'),
       col('total', 'Jumla / Total', 'num')];
+    /* THE WEAKNESSES LOGGED AGAINST A PERSON THAT WEEK, on the Recommendations tab (handbook Part 265; the owner's "feeds points"): a column of its own after the total, drawn only when
+       somebody has one. It is information: it is in no source, no weight and no total, so no person's points, level or bonus moves by it until the owner gives it a number. */
+    if (S.rows.some(function(r){ return r.weak > 0; })) S.cols.push(col('weak', 'Udhaifu / Weaknesses', 'num'));
     if (hasLadder) S.cols.push(
       { key: 'level', label: 'Kiwango / Level', kind: 'chip', get: function(r){ return r.blacklisted ? '' : (r.level || ''); }, chip: function(r){ return r.locked && r.locked.length ? 'warn' : r.level ? 'ok' : 'mut'; } },
       col('amount', 'Bonasi (TZS) / Bonus', 'money'),

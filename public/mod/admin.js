@@ -1675,6 +1675,13 @@ var SETTINGS_GROUPS = [
       { key:'STAFF_CHANGE_APPROVER_ROLES', label:'Wadhifa wanaokubali (mbali na admin) / Roles that approve (besides the admin)', type:'text', dflt:'',
         note:'Wadhifa wanaoweza kukubali au kukataa maombi kwenye Hope Admin, mbali na admin; lazima pia wawe na tabo ya Hope Admin kwenye Roles & access. Wazi = admin pekee. / Roles that may approve or decline at Hope Admin besides the admin; they must also hold the Hope Admin tab in Roles & access. Blank = the admin alone.' },
     ] },
+  /* THE RECOMMENDATIONS' BOXES (handbook Part 265, item 17 of the 12 Dec order): the weakness boxes the Recommendations tab offers. One line, boxes separated by a semicolon; blank = the twelve
+     built-in boxes. The words of a box are kept on each entry as they were shown, so a box renamed here is a new box and earlier entries keep their words. */
+  { id:'recommendations', title:'Mapendekezo / Recommendations', sub:'visanduku vya udhaifu / the weakness boxes',
+    fields:[
+      { key:'RECOMMENDATION_WEAKNESSES', label:'Visanduku vya udhaifu (tenganisha kwa ;) / Weakness boxes (separate with ;)', type:'text', dflt:'',
+        note:'Visanduku vinavyotolewa kwenye tabo ya Mapendekezo, vimetenganishwa kwa alama ya ; (hadi 30, kila kimoja hadi herufi 80). Wazi = visanduku 12 vilivyojengwa. Kisanduku kikibadilishwa jina kinahesabiwa kama kipya; mapendekezo ya zamani yanabaki na maneno yake. / The boxes the Recommendations tab offers, separated by ; (up to 30, each up to 80 characters). Blank = the 12 built-in boxes. A box you rename counts as a new box; earlier entries keep their words.' },
+    ] },
   /* THE IMPREST RECORD'S LINE (handbook Part 264, item 16 of the 12 Dec order): the one number the owner types. The approver is shown the requester's record beside every request; below this
      average the screen also says "consider approving less", above it "no reason to approve less"; blank = the record is shown with no verdict. It approves, reduces and refuses nothing. */
   { id:'imprestRecord', title:'Rekodi ya imprest / Imprest record', sub:'wastani wa safari za mwombaji / the requester\'s average over past trips',

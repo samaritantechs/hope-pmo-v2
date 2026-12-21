@@ -3,9 +3,9 @@
 
      "By next week you'll give analysis sql to check progress of all what you need to see" -- the owner, 12 Dec 2026, item 25
 
-   The file is handed to the owner to run on the live book, and it answers one row for each of the fifteen migration files since RUN-ME-104 that
+   The file is handed to the owner to run on the live book, and it answers one row for each of the sixteen migration files since RUN-ME-104 that
    change the book: APPLIED, STILL PENDING, PARTLY or CANNOT TELL, and what is missing. It passes here only when:
-     1. ITS ANSWER IS THE MODEL'S, in a hand-worked book and an empty one (both written out below, line by line) and in eighty-one books of a
+     1. ITS ANSWER IS THE MODEL'S, in a hand-worked book and an empty one (both written out below, line by line) and in eighty-three books of a
         scratch database in all: nothing made, everything made, each file made alone, each object left out of an otherwise finished book (and the
         columns that hang on it), the nightly job under six states of the job table (no job table, an empty one, only other jobs, the job, the job
         twice, the job spelt in another case), a second schema that holds every one of the names and must not count, and thirty books of objects
@@ -123,6 +123,7 @@ const HAND_WANT = [
   ['124', PARTLY, 'job points-keep-calls'],                       // both functions are there and the job table holds only other jobs
   ['126', PENDING, 'table staff_change_requests'],
   ['127', PENDING, 'table imprest_self_ticks'],
+  ['128', PENDING, 'table recommendations'],
 ];
 const EMPTY_WANT = [
   ['104', PENDING, 'table accommodation_payouts'],
@@ -140,6 +141,7 @@ const EMPTY_WANT = [
   ['124', PENDING, 'function points_keep_calls, function points_keep_last_week, job points-keep-calls'],
   ['126', PENDING, 'table staff_change_requests'],
   ['127', PENDING, 'table imprest_self_ticks'],
+  ['128', PENDING, 'table recommendations'],
 ];
 const literal = list => list.map(([n, state, missing], i) => ({ n, file: FILES[i].file, state, missing }));
 

@@ -117,6 +117,9 @@ export const AUDITED = new Set([
      changes the HR registry on somebody else's say. The record shows who and when and which kind (what), the destination team (team) and the request (key);
      never the reason, which is free text (KEEP keeps no free text). */
   'staffChangeAsk', 'staffChangeWithdraw', 'hopeAdminChangeDecide',
+  /* Recommendations (handbook Part 265): logging what is weak in a named person, a team or a zone, and taking an entry back. The record shows who and when and
+     which subject (key: the staff's registry id, or the team or zone) or which entry; never the boxes ticked or the comment, which KEEP does not hold. */
+  'recommAdd', 'recommWithdraw',
   /* FO Feedbacks / Training and Feedback (handbook Part 227): marking one officer's feedback read is a status change against a named person's
      message, and a training note reaches every field officer the moment it is posted -- both audited the same way, never the message or the
      note's own text (KEEP keeps neither, the same reasoning as every other write logged above). */
