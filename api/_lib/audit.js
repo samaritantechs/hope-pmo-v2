@@ -113,6 +113,10 @@ export const AUDITED = new Set([
   /* Leadership onboarding / Hope Admin (handbook Part 219): the appointment letter and the training confirmation are the two facts that decide whether
      Accommodation blocks a leader -- both are writes against a named person and both are audited. */
   'hopeAdminUploadLetter', 'hopeAdminConfirmTraining',
+  /* Staff changes (handbook Part 263): asking to move a staff or switch them off, taking that back, and the approver's yes or no -- a yes is the one write that
+     changes the HR registry on somebody else's say. The record shows who and when and which kind (what), the destination team (team) and the request (key);
+     never the reason, which is free text (KEEP keeps no free text). */
+  'staffChangeAsk', 'staffChangeWithdraw', 'hopeAdminChangeDecide',
   /* FO Feedbacks / Training and Feedback (handbook Part 227): marking one officer's feedback read is a status change against a named person's
      message, and a training note reaches every field officer the moment it is posted -- both audited the same way, never the message or the
      note's own text (KEEP keeps neither, the same reasoning as every other write logged above). */

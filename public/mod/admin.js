@@ -1662,6 +1662,19 @@ var SETTINGS_GROUPS = [
       { key:'CLAUDIAN_CONTACT_ADMIN', label:'Admin (jina la kwanza) / Admin (first name)', type:'text', dflt:'',
         note:'Admin anayeulizwa msimbo. Wazi = jina halitajwi. / The admin people are sent to for a code. Blank = no name is given.' },
     ] },
+  /* WHO MAY ASK FOR A STAFF CHANGE, AND WHO MAY SAY YES (handbook Part 263). "HR shift/inactivation workflow, settings-configurable per role (manager within own teams; GMO same or
+     request-out-of-zone; routes to Hope Admin for approval; GMO-over-manager-equivalent roles likewise)" (the owner, 12 Dec 2026, item 15). Three lists of roles, each a comma list matched
+     whole like the advance desk's: the roles that reach the staff of their own TEAMS, the roles that reach the staff of their whole ZONE (and may ask to move one out of it), and the roles
+     besides the admin that may approve (they must also hold the Hope Admin tab). A role in none of the first two cannot ask, whatever tabs it holds. A blank box is the default shown. */
+  { id:'staffChanges', title:'Mabadiliko ya wafanyakazi / Staff changes', sub:'nani anaomba, nani anakubali / who may ask, who may approve',
+    fields:[
+      { key:'STAFF_CHANGE_TEAM_ROLES', label:'Wadhifa unaoomba kwa timu zake / Roles that ask within their own teams', type:'text', dflt:'MANAGER',
+        note:'Wadhifa (tenganisha kwa mkato) wanaoweza kuomba mfanyakazi wa timu zao ahamishwe kati ya timu zao au atolewe kazini. Kila ombi linasubiri Hope Admin. / Roles (comma list) that may ask that a staff of their own teams be moved between their own teams or switched off. Every request waits for Hope Admin.' },
+      { key:'STAFF_CHANGE_ZONE_ROLES', label:'Wadhifa unaoomba kwa zone yake / Roles that ask across their whole zone', type:'text', dflt:'GMO',
+        note:'Wadhifa wanaoona wafanyakazi wote wa zone zao na wanaweza pia kuomba mtu ahamie timu ya zone nyingine (Hope Admin ataiona kama ombi la nje ya zone). / Roles that reach every staff of their zone and may also ask to move one into a team of another zone (Hope Admin sees it as an out-of-zone request).' },
+      { key:'STAFF_CHANGE_APPROVER_ROLES', label:'Wadhifa wanaokubali (mbali na admin) / Roles that approve (besides the admin)', type:'text', dflt:'',
+        note:'Wadhifa wanaoweza kukubali au kukataa maombi kwenye Hope Admin, mbali na admin; lazima pia wawe na tabo ya Hope Admin kwenye Roles & access. Wazi = admin pekee. / Roles that may approve or decline at Hope Admin besides the admin; they must also hold the Hope Admin tab in Roles & access. Blank = the admin alone.' },
+    ] },
   { id:'rotation', title:'Mzunguko wa kufuatilia wadaiwa / Recycling rotation',
     sub:'nani anamiliki mdaiwa wiki hii / who owns a defaulter this week', fields:[
       { key:'ASSIGN_ACTIVE', label:'Hai / Active -- mfululizo, ukitenganisha kwa mkato',

@@ -1315,7 +1315,8 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
   // Part 256 (21 Dec): Funds and Finance are ONE entry each (grp_funds, grp_finance); the nine services they hold are tabs of their own, reached by a bar of buttons
   // at the top of each, and carry pane: instead of a place in this order.
-  const expected = ['teams', 'advstaff', 'grp_funds', 'grp_finance',
+  // Part 263 (21 Dec): the Staff changes tab (the HR shift and inactivation workflow) sits right after the advance desk's staff register.
+  const expected = ['teams', 'advstaff', 'staffchg', 'grp_funds', 'grp_finance',
     'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');

@@ -33,8 +33,11 @@ function hoaStateWord_(s){
 function hoaBoolChip_(v, yes, no){ return '<span class="chip ' + (v ? 'ok' : 'mut') + '">' + (v ? yes : no) + '</span>'; }
 
 VIEWS.hopeadmin = function(){
-  return srv('hopeAdminList', {}).then(function(d){
-    S.hoa = d;
+  // The staff-change requests (handbook Part 263) are read beside the onboarding list; if that one read fails, the list below it is still drawn
+  // and the card says it could not be read.
+  return Promise.all([srv('hopeAdminList', {}), srv('hopeAdminChanges', {}).catch(function(){ return null; })]).then(function(both){
+    var d = both[0], ch = both[1];
+    S.hoa = d; S.hoaCh = ch;
     var rows = d.rows || [];
     var blocked = rows.filter(function(r){ return r.state === 'blocked'; });
     var grace = rows.filter(function(r){ return r.state === 'grace'; });
@@ -44,8 +47,10 @@ VIEWS.hopeadmin = function(){
       + kpi('Wamezuiwa / Blocked', money(blocked.length), 'malazi hayatolewi / Accommodation withheld', blocked.length ? 'bad' : '')
       + kpi('Bado kwenye neema / In grace', money(grace.length), 'wiki mbili za Jumatatu / two-Monday grace', grace.length ? 'warn' : '')
       + kpi('Wamekamilisha / Complete', money(complete.length), 'hati + mafunzo / letter + training')
+      + hoaChKpi_(ch)
       + '</div>'
-      + (d.ready === false ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '');
+      + (d.ready === false ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '')
+      + hoaChCard_(ch);
     S.rows = rows;
     S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
       { key: 'state', label: 'Hali / State', kind: 'chip', get: function(r){ return hoaStateWord_(r.state); }, chip: function(r){ return hoaStateCls_(r.state); } },
@@ -219,5 +224,200 @@ function hoaLbStep_(n, ev){
   var target = addDays(mon, 7 * n);
   if (n > 0 && thisMon && target >= thisMon) target = thisMon;    // this week is the last week there is to rank
   hoaLbLoad_(target);
+  return false;
+}
+
+/* =====================================================================================
+   STAFF CHANGES -- the HR shift and inactivation workflow (item 15 of the owner's 12 Dec 2026 tasking, handbook Part 263):
+     "HR shift/inactivation workflow, settings-configurable per role (manager within own teams; GMO same or request-out-of-zone; routes to
+      Hope Admin for approval; GMO-over-manager-equivalent roles likewise)."
+   TWO SCREENS, ONE LIST OF REQUESTS. A leader opens the Staff changes tab (staffchg: granted by role on Roles & access), taps one of THEIR
+   staff and asks: move to another team, or switch off. The request waits. Hope Admin (the card at the top of its tab, below) lists what waits,
+   and an approver says yes or no; only a yes changes the HR registry, and only what the owner's own staff script already changes (a team and
+   its zone, or Active/Inactive). How far a role reaches is two Settings rows (the group "Staff changes"); the server decides every one of them,
+   the page works out nothing: it draws what staffChangeMine, hopeAdminChanges and the two writes answer.
+   Server side: staffChangeMine / staffChangeAsk / staffChangeWithdraw / hopeAdminChanges / hopeAdminChangeDecide in api/_lib/portal-core.js;
+   the pure rules in api/_lib/staff-change.js; the table is db/RUN-ME-126-staff-change-requests.sql. */
+function schWord_(r){ return r.kind === 'off' ? 'Mtoe kazini / Switch off' : 'Hamisha kwenda / Move to ' + (r.to_team || '—'); }
+function schStatusWord_(s){
+  return s === 'approved' ? 'Imekubaliwa / Approved' : s === 'declined' ? 'Imekataliwa / Declined'
+    : s === 'withdrawn' ? 'Imerudishwa / Taken back' : 'Inasubiri / Waiting';
+}
+function schStatusCls_(s){ return s === 'approved' ? 'ok' : s === 'declined' ? 'bad' : s === 'withdrawn' ? 'mut' : 'warn'; }
+function schAt_(v){ return v ? String(v).replace('T', ' ').slice(0, 16) : '—'; }
+function schOut_(r){ return r.out_of_zone ? ' <span class="chip warn">Nje ya zone / Out of zone</span>' : ''; }
+
+VIEWS.staffchg = function(){
+  return srv('staffChangeMine', {}).then(function(d){
+    S.sch = d;
+    var staff = d.staff || [];
+    HEAD = '<div class="kpis">'
+      + kpi('Wafanyakazi wako / Your staff', money(staff.length), d.level === 'zone' ? 'zone zako / your zones' : d.level === 'team' ? 'timu zako / your teams' : '—')
+      + kpi('Maombi yanayosubiri / Waiting', money(d.waiting || 0), 'kwa Hope Admin / at Hope Admin', d.waiting ? 'warn' : '')
+      + '</div>'
+      + (d.note ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '')
+      + (d.level
+          ? '<div class="note">Gusa mfanyakazi kuomba ahamishwe timu au atolewe kazini. Hakuna kinachobadilika hadi Hope Admin akubali. '
+            + (d.level === 'zone'
+                ? 'Unaona wafanyakazi wote wa zone zako; unaweza pia kuomba mtu ahamie timu ya zone nyingine (Hope Admin ataiona kama ya nje ya zone). '
+                : 'Unaona wafanyakazi wa timu zako tu (wale ambao kadi yao ya HR inataja timu). ')
+            + '/ Tap a staff to ask that they be moved to another team or switched off. Nothing changes until Hope Admin says yes. '
+            + (d.level === 'zone'
+                ? 'You see every staff of your zones; you may also ask to move someone to a team of another zone (Hope Admin sees it as out of zone).'
+                : 'You see the staff of your own teams only (those whose HR card names a team).')
+            + '</div>' : '')
+      + ((d.noZoneTeams || []).length
+          ? '<div class="note mut">Timu zisizo na zone kwenye Teams & Staff (haziwezi kuchaguliwa): ' + esc(d.noZoneTeams.join(', '))
+            + '. / Teams with no zone on Teams & Staff (cannot be chosen): ' + esc(d.noZoneTeams.join(', ')) + '.</div>' : '');
+    S.rows = staff;
+    S.cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'), col('team', 'Timu / Team', 'text'), col('zone', 'Zone'),
+      { key: 'waiting', label: 'Ombi / Request', kind: 'chip', get: function(r){ return r.waiting ? 'Inasubiri / Waiting' : '—'; }, chip: function(r){ return r.waiting ? 'warn' : 'mut'; } }];
+    ONROW = d.level && d.canAsk && d.ready !== false ? schRow_ : null;
+    S.foot = money(staff.length) + ' wafanyakazi / staff';
+    S.tail = schMineCard_(d);
+  });
+};
+
+function schRow_(r){
+  var d = S.sch || {};
+  var form = '';
+  if (r.waiting) {
+    form = '<div class="note warn">Ombi la mfanyakazi huyu tayari linasubiri Hope Admin'
+      + (r.waitingMine ? ' (ni lako: lirudishe chini ya "Maombi yangu")' : '') + '. / A request for this staff is already waiting at Hope Admin'
+      + (r.waitingMine ? ' (yours: take it back under "My requests")' : '') + '.</div>';
+  } else {
+    var opts = (d.teams || []).filter(function(t){ return !r.team || String(t.team).toUpperCase() !== String(r.team).toUpperCase(); }).map(function(t){
+      return '<option value="' + esc(t.team) + '" data-out="' + (t.out ? '1' : '') + '">' + esc(t.team) + ' · ' + esc(t.zone)
+        + (t.out ? ' — nje ya zone yako / outside your zone' : '') + '</option>';
+    }).join('');
+    form = '<div class="fld"><label for="schKind">Kitendo / Action</label><select id="schKind">'
+        + '<option value="move">Hamisha kwenda timu nyingine / Move to another team</option>'
+        + '<option value="off">Mtoe kazini (Inactive) / Switch off (Inactive)</option></select></div>'
+      + '<div class="fld" id="schToBox"><label for="schTo">Timu mpya / New team</label><select id="schTo">' + opts + '</select>'
+        + '<div class="fldnote" id="schToNote"></div></div>'
+      + '<div class="fld"><label for="schWhy">Sababu / Reason *</label><textarea id="schWhy" rows="3" maxlength="300" placeholder="Maneno machache / A few words"></textarea></div>'
+      + '<button class="btn w" type="button" id="schSend">Tuma ombi kwa Hope Admin / Send the request to Hope Admin</button>'
+      + '<div class="note" style="margin-top:8px">Hakuna kinachobadilika hadi Hope Admin akubali. / Nothing changes until Hope Admin says yes.</div>';
+  }
+  drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(r.role || '—') + ' · ' + esc(r.zone || '—') + '</div>' + form);
+  var kind = document.getElementById('schKind');
+  if (!kind) return;
+  var sync = function(){
+    var move = kind.value === 'move', to = document.getElementById('schTo'), note = document.getElementById('schToNote');
+    document.getElementById('schToBox').style.display = move ? '' : 'none';
+    var opt = to && to.options[to.selectedIndex];
+    if (note) note.textContent = move && opt && opt.getAttribute('data-out')
+      ? 'Timu hii iko nje ya zone yako: Hope Admin ataiona kama ombi la nje ya zone. / This team is outside your zone: Hope Admin will see this as an out-of-zone request.' : '';
+  };
+  kind.onchange = sync;
+  document.getElementById('schTo').onchange = sync;
+  sync();
+  document.getElementById('schSend').onclick = function(){
+    var btn = this, move = kind.value === 'move', why = document.getElementById('schWhy').value;
+    if (move && !document.getElementById('schTo').value) { toast('Chagua timu mpya. / Choose the new team.', true); return; }
+    if (!String(why).replace(/\s+/g, '').length) { toast('Andika sababu fupi. / Write a short reason.', true); return; }
+    btn.disabled = true;
+    srv('staffChangeAsk', { key: r.id, what: kind.value, team: move ? document.getElementById('schTo').value : '', reason: why })
+      .then(function(){ toast('Ombi limetumwa kwa Hope Admin. / The request is sent to Hope Admin.'); closeDrawer(); render({ force: true }); })
+      .catch(function(e){ btn.disabled = false; toast('Halikutumwa / NOT sent: ' + String((e && e.message) || e), true); });
+  };
+}
+
+/** THE PERSON'S OWN REQUESTS, under the list: what they asked, how it stands, what Hope Admin said; a waiting one can be taken back. */
+function schMineCard_(d){
+  var mine = d.mine || [];
+  var body = !mine.length
+    ? '<div class="note mut" style="margin-top:8px">Bado hujaomba chochote. / You have not asked for anything yet.</div>'
+    : '<table class="tbl" style="margin-top:8px"><thead><tr><th>Tarehe / Date</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Hali / State</th><th>Jibu / Answer</th><th></th></tr></thead><tbody>'
+      + mine.map(function(r){
+          return '<tr><td>' + esc(schAt_(r.created_at)) + '</td><td>' + esc(r.staff_name || '—') + '</td><td>' + esc(schWord_(r)) + schOut_(r) + '</td>'
+            + '<td><span class="chip ' + schStatusCls_(r.status) + '">' + esc(schStatusWord_(r.status)) + '</span></td>'
+            + '<td>' + esc(r.decision_note || (r.status === 'approved' ? 'Imekubaliwa na ' + (r.decided_by || '—') : '—')) + '</td>'
+            + '<td>' + (r.status === 'pending' && d.canAsk ? '<button class="btn sm ghost" type="button" onclick="return schWithdraw_(\'' + esc(r.id) + '\', event)">Rudisha / Take back</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+  return '<div class="card" id="schMineCard" style="margin-top:14px"><h3>Maombi yangu / My requests</h3>' + body + '</div>';
+}
+function schWithdraw_(id, ev){
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  if (!confirm('Rudisha ombi hili? / Take this request back?')) return false;
+  srv('staffChangeWithdraw', { key: id })
+    .then(function(){ toast('Ombi limerudishwa. / The request is taken back.'); render({ force: true }); })
+    .catch(function(e){ toast('Halikurudishwa / NOT taken back: ' + String((e && e.message) || e), true); });
+  return false;
+}
+
+/* THE REQUESTS ON THE HOPE ADMIN TAB: what waits (the oldest first), and the last two months' decisions. Drawn into HEAD, above the onboarding list,
+   because a request is a person waiting. A row opens the whole request and, for an approver, the two buttons. */
+function hoaChKpi_(ch){
+  return ch && ch.ready !== false
+    ? kpi('Maombi ya wafanyakazi / Staff requests', money((ch.pending || []).length), 'yanasubiri uamuzi / waiting for a decision', (ch.pending || []).length ? 'warn' : '') : '';
+}
+function hoaChCard_(ch){
+  if (!ch) return '<div class="note bad">⚠ Maombi ya mabadiliko ya wafanyakazi hayakusomeka. / The staff change requests could not be read.</div>';
+  if (ch.ready === false) return '<div class="note bad">⚠ ' + esc(ch.note || '') + '</div>';
+  var pend = ch.pending || [], done = ch.decided || [];
+  var head = '<h3>Maombi ya mabadiliko ya wafanyakazi / Staff change requests</h3>';
+  if (!pend.length && !done.length) return '<div class="card" id="hoaChCard">' + head + '<div class="note mut">Hakuna maombi bado. / No requests yet.</div></div>';
+  var waiting = !pend.length ? '<div class="note mut" style="margin-top:8px">Hakuna ombi linalosubiri. / Nothing is waiting.</div>'
+    : '<table class="tbl" style="margin-top:8px"><thead><tr><th>Tarehe / Date</th><th>Aliyeomba / Asked by</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Sababu / Reason</th></tr></thead><tbody>'
+      + pend.map(function(r){
+          return '<tr style="cursor:pointer" onclick="return hoaChOpen_(\'' + esc(r.id) + '\')"><td>' + esc(schAt_(r.created_at)) + '</td>'
+            + '<td>' + esc(r.asked_by || '—') + ' · ' + esc(r.asked_role || '—') + '</td>'
+            + '<td>' + esc(r.staff_name || '—') + '<div style="font-size:11px;opacity:.7">' + esc(r.staff_role || '—') + '</div></td>'
+            + '<td>' + esc(schWord_(r)) + schOut_(r) + '</td><td>' + esc(r.reason || '—') + '</td></tr>';
+        }).join('') + '</tbody></table>'
+      + '<div class="note mut">' + (ch.canDecide ? 'Gusa safu kuona ombi lote na kukubali au kukataa. / Tap a row to see the whole request and approve or decline.'
+          : 'Admin au wadhifa uliotajwa kwenye Settings pekee ndio wanaweza kukubali au kukataa. / Only the admin, or a role named in Settings, may approve or decline.') + '</div>';
+  var decided = !done.length ? ''
+    : '<h4 style="margin:14px 0 4px">Maamuzi ya hivi karibuni / Recent decisions <span class="mut">(siku ' + esc(String(ch.keepDays || 60)) + ' / ' + esc(String(ch.keepDays || 60)) + ' days)</span></h4>'
+      + '<table class="tbl"><thead><tr><th>Tarehe / Date</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Hali / State</th><th>Na / By</th><th>Maelezo / Note</th></tr></thead><tbody>'
+      + done.map(function(r){
+          return '<tr><td>' + esc(schAt_(r.decided_at)) + '</td><td>' + esc(r.staff_name || '—') + '</td><td>' + esc(schWord_(r)) + schOut_(r) + '</td>'
+            + '<td><span class="chip ' + schStatusCls_(r.status) + '">' + esc(schStatusWord_(r.status)) + '</span></td>'
+            + '<td>' + esc(r.decided_by || '—') + '</td><td>' + esc(r.decision_note || '—') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+  return '<div class="card" id="hoaChCard" style="margin-bottom:14px">' + head + waiting + decided + '</div>';
+}
+function hoaChOpen_(id){
+  var ch = S.hoaCh || {}, r = (ch.pending || []).filter(function(x){ return x.id === id; })[0];
+  if (!r) return false;
+  var can = !!ch.canDecide;
+  drawer('<h3>Ombi la kubadilisha mfanyakazi / Staff change request</h3>'
+    + '<div class="facts">'
+      + '<div class="frow"><span>Mfanyakazi / Staff</span><b>' + esc(r.staff_name || '—') + ' (' + esc(r.staff_id) + ')</b></div>'
+      + '<div class="frow"><span>Wadhifa na zone sasa / Role and zone now</span><b>' + esc(r.staff_role || '—') + ' · ' + esc(r.staff_zone || '—') + '</b></div>'
+      + '<div class="frow"><span>Kitendo / Action</span><b>' + esc(schWord_(r)) + (r.kind === 'move' ? ' (' + esc(r.to_zone || '—') + ')' : '') + '</b></div>'
+      + (r.out_of_zone ? '<div class="frow"><span>Zone</span><span class="chip warn">Nje ya zone ya aliyeomba / Out of the asker\'s zone</span></div>' : '')
+      + '<div class="frow"><span>Aliyeomba / Asked by</span><b>' + esc(r.asked_by || '—') + ' · ' + esc(r.asked_role || '—') + '</b></div>'
+      + '<div class="frow"><span>Tarehe / Date</span><b>' + esc(schAt_(r.created_at)) + '</b></div>'
+      + '<div class="frow"><span>Sababu / Reason</span><b>' + esc(r.reason || '—') + '</b></div>'
+    + '</div>'
+    + (can
+        ? '<div class="fld" style="margin-top:12px"><label for="hoaChNote">Maelezo (lazima ukikataa) / Note (needed to decline)</label>'
+          + '<textarea id="hoaChNote" rows="3" maxlength="300"></textarea></div>'
+          + '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn w good" type="button" id="hoaChYes" style="flex:1">✓ Kubali / Approve</button>'
+          + '<button class="btn w danger" type="button" id="hoaChNo" style="flex:1">✕ Kataa / Decline</button></div>'
+          + '<div class="note" style="margin-top:8px">Ukikubali, rejista ya HR inabadilika mara moja: '
+          + (r.kind === 'off' ? 'anakuwa Inactive.' : 'timu na zone ya cheo vinabadilika.')
+          + ' Misimbo ya kuingia na timu za kamisheni hazibadilishwi. / If you approve, the HR registry changes at once: '
+          + (r.kind === 'off' ? 'they become Inactive.' : 'the role\'s team and the zone change.')
+          + ' Access codes and the commission teams are not touched.</div>'
+        : '<div class="note" style="margin-top:10px">Admin au wadhifa uliotajwa kwenye Settings pekee ndio wanaweza kukubali au kukataa. / Only the admin, or a role named in Settings, may approve or decline.</div>'));
+  if (can) {
+    var decide = function(what){
+      var note = document.getElementById('hoaChNote').value;
+      if (what === 'decline' && !String(note).replace(/\s+/g, '').length) { toast('Andika sababu ya kukataa. / Write the reason for declining.', true); return; }
+      if (what === 'approve' && !confirm('Kubali ombi hili? Rejista ya HR itabadilika mara moja. / Approve this request? The HR registry changes at once.')) return;
+      var yes = document.getElementById('hoaChYes'), no = document.getElementById('hoaChNo'); yes.disabled = true; no.disabled = true;
+      srv('hopeAdminChangeDecide', { key: id, what: what, note: note })
+        .then(function(){
+          toast(what === 'approve' ? 'Imekubaliwa: rejista imebadilika. / Approved: the registry is changed.' : 'Imekataliwa. / Declined.');
+          closeDrawer(); render({ force: true });
+        })
+        .catch(function(e){ yes.disabled = false; no.disabled = false; toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
+    };
+    document.getElementById('hoaChYes').onclick = function(){ decide('approve'); };
+    document.getElementById('hoaChNo').onclick = function(){ decide('decline'); };
+  }
   return false;
 }
