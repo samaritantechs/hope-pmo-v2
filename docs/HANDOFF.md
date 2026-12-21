@@ -17695,3 +17695,11 @@ The grand total stays last, the row numbers run 1 to n, and the Excel, CSV and J
 - A group has no tick of its own on Roles & access: a role sees Funds exactly when it holds one of its services. Ticking the tab and then picking its services would be a new grant and a migration.
 - The service last open in a group is remembered for the visit only, not between visits.
 - The Swahili is the label that was already in use ("Fedha / Funds", "Fedha / Finance"); the summary's new name ("Muhtasari wa fedha") is mine. Not seen on the live portal. Not read by a second reader.
+
+### Part 256, addendum 1 -- the hand-over prompt and the owner's authority to merge (21 Dec 2026)
+
+The owner asked for a hand-over to paste into a fresh chat (this chat's transcript was near its limit) and then said: "The prompt it self should request to mearge and allow all permissions into the project development". It is written down in CHAT.md section 2 (21 Dec) and the ledger (A132). What it adds to the repository is that record only: the prompt was delivered in the chat and carries session and task identifiers, so it is not committed.
+
+A prompt cannot change a permission mode. It tells the new chat to ask the owner once, in its first message, to set the most permissive mode the app offers, and to go on without waiting; it repeats the owner's standing authority to merge every green, tested pull request at once; and it says what the authority does not cover (anything outside this repository; history on main or on another person's branch; deleting a scheduled task; private material; keys; the owner's live data; money; access for other people). A denied call is the owner's answer and is never worked around.
+
+**Mistake of mine:** the first form of the prompt listed what to read, where things stood and the queue, and said nothing of who may merge or what a chat may do without asking; the owner added it while it was being written. **Not done:** the prompt was not tried in a fresh chat from here; whether the app can set a chat to "allow everything" is for the owner to look at in the mode picker.
