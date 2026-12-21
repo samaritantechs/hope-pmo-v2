@@ -188,8 +188,8 @@ const SHORT_KEYS = new Set(['def', 'exp', 'chr', 'leo', 'par', 'dsc', 'dcc', 'hr
 /** The portal screens a phone does not show, by the label staff read ("Credit Analysts" is left out: a card says "credit analysts" for the ROLE, whose lists the phone narrows). */
 /* THE ONE PORTAL SCREEN A PHONE CARD MAY NAME (handbook Part 254): Training is every field officer's OWN screen (the Mafunzo tab of HOPE Calls moved into the system), so telling a phone
    officer where it went names nothing they cannot open -- the audience of that card and of the screen is the same. Any other screen stays unnamed. */
-const PHONE_MAY_NAME = new Set(['footrain']);
-const RESTRICTED_LABELS = Object.keys(TAB_NOTES).filter(id => !K.PHONE_TABS.has(id) && id !== 'credit' && !PHONE_MAY_NAME.has(id)).map(id => TAB_NOTES[id][0]);
+const PHONE_MAY_NAME = { 'calls-training-feedback': 'footrain' };   // ONE card may name ONE screen: not every phone card (a second card that named Training would fail below)
+const RESTRICTED_LABELS = Object.keys(TAB_NOTES).filter(id => !K.PHONE_TABS.has(id) && id !== 'credit').map(id => [id, TAB_NOTES[id][0]]);
 /** A card names a screen when it writes its label: a label of several words in any case ("teams & staff"), a one-word label as it is written ("Settings", never the ordinary word "settings"). */
 const names = (text, label) => (/\s/.test(label) ? text.toLowerCase().includes(label.toLowerCase()) : text.includes(label));
 
@@ -228,7 +228,7 @@ test('WHAT REACHES A PHONE NAMES NO SCREEN THE PHONE DOES NOT SHOW: a card with 
   const phoneReach = c => c.where !== 'web' && c.tabs.every(t => K.PHONE_TABS.has(t));
   const reach = K.CARDS.filter(phoneReach);
   assert.ok(reach.length >= 15, 'the phone is sent ' + reach.length + ' cards');
-  for (const c of reach) for (const lab of RESTRICTED_LABELS) assert.ok(!names(c.text, lab), c.id + ' (reaches the phone) names the screen "' + lab + '"');
+  for (const c of reach) for (const [sid, lab] of RESTRICTED_LABELS) if (PHONE_MAY_NAME[c.id] !== sid) assert.ok(!names(c.text, lab), c.id + ' (reaches the phone) names the screen "' + lab + '"');
   for (const c of K.CARDS.filter(x => x.where === 'phone')) assert.ok(c.tabs.every(t => K.PHONE_TABS.has(t)), c.id + ': a phone card about a portal screen');
   // and the engine really does hold a portal-only card back from a phone, whatever its words
   for (const c of K.CARDS.filter(x => x.tabs.some(t => !K.PHONE_TABS.has(t)))) assert.equal(K.cardAllowed(c, { source: 'call', leader: true }), false, c.id);

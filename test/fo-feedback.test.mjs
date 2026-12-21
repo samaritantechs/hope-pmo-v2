@@ -272,10 +272,14 @@ test('foFeedbackSend is a WRITE: audited, so a view-only code reads Training and
   assert.ok(!AUDITED.has('foTraining'), 'a read is never audited');
   const t = trainingTables();
   const viewer = { ...OFFICER_CODE, readOnly: true };
-  const read = await portalApi(fakeDb(t), viewer, 'foTraining', { dev: 'dev1' }, NOW);
+  const db = fakeDb(t);   // ONE database for every call below: a fresh fakeDb copies the rows, so a count read from another copy could never fail
+  const read = await portalApi(db, viewer, 'foTraining', { dev: 'dev1' }, NOW);
   assert.equal(read.switchedOn, true, 'a view-only code can open Training and read it');
-  await assert.rejects(portalApi(fakeDb(t), viewer, 'foFeedbackSend', { dev: 'dev1', message: 'hi' }, NOW), refused(403, /view-only/i));
-  assert.equal(fakeDb(t)._dump('fo_feedback').length, 0);
+  await assert.rejects(portalApi(db, viewer, 'foFeedbackSend', { dev: 'dev1', message: 'hi' }, NOW), refused(403, /view-only/i));
+  assert.equal(db._dump('fo_feedback').length, 0);
+  const ok = await portalApi(db, OFFICER_CODE, 'foFeedbackSend', { dev: 'dev1', message: 'hi' }, NOW);
+  assert.equal(ok.stored, true);
+  assert.equal(db._dump('fo_feedback').length, 1, 'the same count DOES move when a send is let through: the assertion above can fail');
 });
 
 test('foTraining: the visible notes only, newest first, at most fifty; an off note is withheld; the fixed categories are sent with them', async () => {
@@ -355,6 +359,27 @@ test('foTraining: a real database failure is a failure (never "no notes"), and a
   const r = await portalApi(noPhones, OFFICER_CODE, 'foTraining', { dev: 'dev1' }, NOW);
   assert.equal(r.rows.length, 1, 'the notes come');
   assert.equal(r.canSend, false, 'and the form says it cannot tell who is asking, instead of guessing');
+  /* A database fault is not the person's own mistake: it is said as "could not check, try again", never as "open it from HOPE Calls". */
+  assert.equal(r.lookupFailed, true);
+  assert.match(r.sendNote, /try again in a moment/);
+  assert.doesNotMatch(r.sendNote, /open the system from HOPE Calls/);
+  const none = await portalApi(fakeDb(trainingTables()), OFFICER_CODE, 'foTraining', {}, NOW);
+  assert.equal(none.lookupFailed, false, 'no handset named is the person\'s own case and keeps its own words');
+  assert.match(none.sendNote, /open the system from HOPE Calls/);
+});
+
+test('Training, the page side: the form\'s chosen note is never replayed from a remembered screen, and the switch button stamps the portal\'s week key with the code it hands over', () => {
+  const app = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+  assert.match(app, /var VC_SKIP = \{[^}]*footrain:1[^}]*\}/, 'footrain is outside the remembered-screen snapshot (S.ftn.chosen is not part of it)');
+  const mod = fs.readFileSync(path.join(ROOT, 'public/mod/fofeedback.js'), 'utf8');
+  assert.ok(mod.includes('id="ftnMessage" rows="4" maxlength="' + FF.FO_FEEDBACK_MSG_MAX + '"'), 'the message box\'s limit is the server\'s own FO_FEEDBACK_MSG_MAX, typed nowhere else');
+  const call = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8');
+  const handler = call.slice(call.indexOf("$('#swapBtn').onclick"), call.indexOf("if (canSwap) {"));
+  assert.match(handler, /setItem\('hopeCodeWeek', lastFridayKey_\(\)\)/, 'the portal discards a stored code unless hopeCodeWeek is this week\'s key');
+  assert.match(handler, /getItem\('hopeCodeWeek'\)/, 'a code with a stale or missing stamp is asked for again, not trusted');
+  // Stale words that earlier text claimed: the helper card promised a note "reaches every field officer the moment it is saved".
+  const cards = fs.readFileSync(path.join(ROOT, 'api/_lib/claudian-cards-data.js'), 'utf8');
+  assert.doesNotMatch(cards, /reaches every field officer the moment it is saved/);
 });
 
 test('foFeedbackSend: the team and the name on the row are the REGISTERED HANDSET\'s, whatever the form sent; the category is one of the four words or null; the message is trimmed and cut; the time is the server\'s', async () => {
@@ -450,12 +475,10 @@ test('COST: opening Training reads the notes and ONE handset row and nothing of 
   await portalApi(db, OFFICER_CODE, 'foTraining', { dev: 'dev1' }, NOW);
   const heavy = ['defaulter_snapshots', 'repayment_snapshots', 'followup_status', 'followup_comments', 'call_logs', 'performance_records', 'advance_requests', 'leave_requests'];
   assert.ok(heavy.every(h => !asked.includes(h)), 'Training reads none of the books: ' + asked.join(','));
-  assert.equal(asked.filter(n => n === 'fo_training').length, 1);
-  assert.equal(asked.filter(n => n === 'call_users').length, 1, 'one handset row, by its device id');
+  assert.deepEqual(asked.slice().sort(), ['call_users', 'fo_training', 'teams'], 'exactly three: the notes, ONE handset row by its device id, and the door\'s own one read of the team list that every portal call makes; any other read fails here');
   asked.length = 0;
   await portalApi(db, OFFICER_CODE, 'foFeedbackSend', { dev: 'dev1', message: 'hello' }, NOW);
-  assert.equal(asked.filter(n => n === 'call_users').length, 1);
-  assert.equal(asked.filter(n => n === 'fo_feedback').length, 1, 'one insert');
+  assert.deepEqual(asked.slice().sort(), ['audit_log', 'call_users', 'fo_feedback'], 'a send is ONE handset read and ONE insert, plus the audit line the door adds to every write (the team list is already held from the first call); nothing else');
   assert.ok(heavy.every(h => !asked.includes(h)));
 });
 

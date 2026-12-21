@@ -972,7 +972,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-21-e';
+var BUILD = '2026-12-21-f';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2875,9 +2875,11 @@ function appOnlyPage_(msg){
 /* THE HANDSET THIS PORTAL IS OPEN ON -- "the legal phone number should be the one used at
    current login". HOPE Calls keeps its device id beside this page: the app's bridge inside the
    APK, or the same-origin localStorage key (hcDev) in a browser where the call app has been
-   opened. Sent with the Legal calls only, and only ever used to look up the number a letter
-   carries -- never as authority: the access code decides everything else. A computer that has
-   never opened HOPE Calls sends nothing, and the letter falls back to the code's name. */
+   opened. Sent with the Legal calls (to look up the number a letter carries) and with the
+   Training tab (to say which handset, so which officer and team, a piece of feedback is from)
+   -- never as authority: the access code decides everything else. A computer that has never
+   opened HOPE Calls sends nothing: the letter falls back to the code's name and the Training
+   form says to open the system from HOPE Calls. */
 function hcDevice_(){
   var nb = androidBridge_();
   if (nb) { try { var id = nb.getDeviceId(); if (id) return String(id); } catch(e){} }
@@ -7334,7 +7336,7 @@ function applyCadences(ui){
   S.hintEverySec = Number(ui.hintIntervalSeconds) || 240;
   S.hintHoldSec = Number(ui.hintLifetimeSeconds) || 7;
 }
-var VC_SKIP = { present:1, bonusplan:1, checklist:1 }; // the slideshow runs its own timers; the two with live boxes are never replayed
+var VC_SKIP = { present:1, bonusplan:1, checklist:1, footrain:1 }; // the slideshow runs its own timers; the three with live boxes (the Training form's chosen note too) are never replayed
 function viewKey_(){
   var a = S.args || {};
   return S.view + '|' + Object.keys(a).sort().map(function(k){ return k + '=' + a[k]; }).join('&');
