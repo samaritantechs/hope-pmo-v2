@@ -1314,12 +1314,14 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   // Out of the vm realm (its Array is not this realm's Array, and strict deepEqual minds).
   const nav = JSON.parse(JSON.stringify(ctx.NAV)), order = JSON.parse(JSON.stringify(ctx.MGMT_ORDER));
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
-  const expected = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'impchk',
+  // Part 256 (21 Dec): Funds and Finance are ONE entry each (grp_funds, grp_finance); the nine services they hold are tabs of their own, reached by a bar of buttons
+  // at the top of each, and carry pane: instead of a place in this order.
+  const expected = ['teams', 'advstaff', 'grp_funds', 'grp_finance',
     'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
   for (const id of expected) assert.ok(mgmt.includes(id), id + ' is flagged div:mgmt');
-  for (const id of mgmt) assert.ok(order.includes(id) || nav.find(n => n.id === id).hidden, id + ' is flagged but not placed (hidden ones ride on their screen)');
+  for (const id of mgmt) assert.ok(order.includes(id) || nav.find(n => n.id === id).hidden || nav.find(n => n.id === id).pane, id + ' is flagged but not placed (hidden ones ride on their screen, a service of Funds or Finance rides in its group)');
   for (const id of ['dashboard', 'apps', 'followup', 'expected', 'weekly', 'legal', 'calls', 'upload', 'present', 'credit', 'par', 'reports']) {
     assert.ok(!mgmt.includes(id), id + ' stays HOPE PMO: it is portfolio work');
   }
@@ -2358,7 +2360,7 @@ test('every paint wires the whole screen: wireForms runs from paintNow_ and pain
   const paintNow = /function paintNow_\(\)\{[\s\S]*?\n\}\n/.exec(app);
   assert.ok(paintNow, 'paintNow_ is where it was');
   assert.match(paintNow[0], /wireTable\(rows, ONROW\);\s*\n\s*wireTableSearch\(\);\s*\n\s*wireBar\(\);\s*\n\s*wireOfficerFind\(\);\s*\n\s*wireForms\(\);/, 'the table repaint wires the head too, after the bar');
-  assert.match(app, /function paintHeadOnly\(\)\{ \$\('#view'\)\.innerHTML = HEAD \+ \(S\.tail \|\| ''\); wireBar\(\); wireForms\(\); \}/, 'a screen with no table too (and what a screen draws under its list, Part 152)');
+  assert.match(app, /function paintHeadOnly\(\)\{ \$\('#view'\)\.innerHTML = groupBar_\(\) \+ HEAD \+ \(S\.tail \|\| ''\); wireBar\(\); wireForms\(\); \}/, 'a screen with no table too (what a screen draws under its list, Part 152, and the buttons of a group it is a service of, Part 256)');
   const draw = /function drawView_\(\)\{[\s\S]*?\n\}\n/.exec(app);
   assert.ok(draw && !/wireForms/.test(draw[0]), 'drawView_ does not wire a second time (paint already did)');
   assert.match(draw[0], /if \(S\.cols && S\.cols\.length\) paint\(\); else paintHeadOnly\(\);\s*\n\s*if \(window\.bpWire_\) bpWire_\(\);[^\n]*\n\s*imprestOpenDeepLink_\(\);/, 'and keeps the two once-only hooks after the paint');
@@ -2933,12 +2935,11 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   const nav = app.slice(app.indexOf("{ id:'advstaff',"), app.indexOf("{ id:'legal',"));
   for (const id of ['leavereq', 'leaveappr', 'leaverep']) assert.ok(new RegExp("\\{ id:'" + id + "',").test(nav), id + ' sits in the advance-to-legal block (its own physical place in NAV is untouched by the Part 220 reorder below)');
   assert.ok(/leavereq:'leave', leaveappr:'leave', leaverep:'leave'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'all three map to the one leave module');
-  // Part 220 (14 Dec) moved the SIDEBAR order (MGMT_ORDER) so advance/accom/imprest sit contiguously under one "Funds" grouping --
-  // leave now renders after imprest, before hopeadmin, rather than between advance and accom. NAV's own physical declaration order
-  // (the slice above) is untouched; only this rendering order moved. Part 227 (14 Dec) then placed fofeedback right after hopeadmin, and Part 254 (21 Dec) placed the Training tab, footrain, between them.
-  // Item 7 of the 12 Dec standing order (handbook Part -- see CHAT.md section 4) then placed impchk right after imprep, still
-  // inside the same imprest group, before leave.
-  assert.ok(/'imprep', 'impchk',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest/impchk, before hopeadmin, Training and deduct');
+  // Part 220 (14 Dec) moved the SIDEBAR order (MGMT_ORDER) so advance/accom/imprest sit contiguously -- leave renders after them, before hopeadmin, rather than
+  // between advance and accom. NAV's own physical declaration order (the slice above) is untouched; only this rendering order moved. Part 227 (14 Dec) then
+  // placed fofeedback right after hopeadmin, and Part 254 (21 Dec) placed the Training tab, footrain, between them. Part 256 (21 Dec) then made Funds and
+  // Finance ONE entry each (grp_funds, grp_finance), so leave renders right after the two.
+  assert.ok(/'grp_funds', 'grp_finance',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after Funds and Finance, before hopeadmin, Training and deduct');
   // FN (the dispatch map) and FN_TAB (the permission gate) are both in portal-core.js, not app.html.
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2000);
@@ -3910,17 +3911,18 @@ test('RUN: a full draw and a repaint each wire the screen exactly once, in the o
     S: { cols: [{ key: 'a' }], rows: [{ a: 1 }], foldMain: '', foot: '' }, HEAD: '<p>head</p>', ONROW: null,
     $: () => ({ set innerHTML(v) { log.push('innerHTML'); } }), sorted: r => r, filtered: () => [{ a: 1 }], tableSearchHtml_: () => '', tableHtml: () => '', fold_: () => '', esc: String,
     wireTable: rec('wireTable'), wireTableSearch: rec('wireTableSearch'), wireBar: rec('wireBar'), wireOfficerFind: rec('wireOfficerFind'), wireForms: rec('wireForms'),
+    groupBar_: () => { log.push('groupBar_'); return ''; },
     bpWire_: rec('bpWire_'), imprestOpenDeepLink_: rec('imprestOpenDeepLink_'),
     document: { querySelector: () => null }, window: { bpWire_: true, scrollY: 0, scrollTo() {} },
   };
   vm.createContext(ctx); vm.runInContext(src, ctx);
-  const LIST = ['innerHTML', 'wireTable', 'wireTableSearch', 'wireBar', 'wireOfficerFind', 'wireForms'];
+  const LIST = ['groupBar_', 'innerHTML', 'wireTable', 'wireTableSearch', 'wireBar', 'wireOfficerFind', 'wireForms'];   // the bar of a group (Part 256) is asked for once per paint, before the screen is written
   const seq = f => { log.length = 0; f(); return log.slice(); };
   assert.deepEqual(seq(() => ctx.paint(true)), LIST, 'a repaint (a keystroke in the table search, a sort, the hints) wires the whole screen again, forms last');
   assert.deepEqual(seq(() => ctx.paint()), LIST, 'and so does a paint that keeps no scroll position');
   assert.deepEqual(seq(() => ctx.drawView_()), LIST.concat(['bpWire_', 'imprestOpenDeepLink_']), 'a full draw of a screen with a table wires once and then runs what it always ran');
   ctx.S.cols = [];
-  assert.deepEqual(seq(() => ctx.drawView_()), ['innerHTML', 'wireBar', 'wireForms', 'bpWire_', 'imprestOpenDeepLink_'], 'a full draw of a screen with no table: the head, the bar, the forms');
+  assert.deepEqual(seq(() => ctx.drawView_()), ['groupBar_', 'innerHTML', 'wireBar', 'wireForms', 'bpWire_', 'imprestOpenDeepLink_'], 'a full draw of a screen with no table: the head, the bar, the forms');
 });
 
 /* wireForms() on a stand-in page, built from what the function itself looks up. The calls that START something (a timer, a request, a
@@ -4631,7 +4633,7 @@ test('the earners\' table is drawn under the list by BOTH painters and kept with
   const app = appCore(), view = page('deduct');
   assert.match(app, /S\.args = args \|\| \{\}; S\.filters=\{\}; S\.foot=''; S\.foldMain=''; S\.foldLabel=''; S\.foldDot=''; S\.tail='';/, 'go() starts every tab with nothing under its list');
   assert.match(app, /\? fold_\(S\.foldMain[\s\S]{0,160}: main\) \+ \(S\.tail \|\| ''\);/, 'the table painter draws it under the list');
-  assert.match(app, /function paintHeadOnly\(\)\{ \$\('#view'\)\.innerHTML = HEAD \+ \(S\.tail \|\| ''\);/, 'and the head-only painter too');
+  assert.match(app, /function paintHeadOnly\(\)\{ \$\('#view'\)\.innerHTML = groupBar_\(\) \+ HEAD \+ \(S\.tail \|\| ''\);/, 'and the head-only painter too');
   assert.match(app, /foldDot:S\.foldDot \|\| '', tail:S\.tail \|\| ''/, 'a remembered screen keeps it');
   assert.match(app, /S\.foldDot = s\.foldDot \|\| ''; S\.tail = s\.tail \|\| '';/, 'and brings it back');
   assert.match(app, /var drs = document\.getElementById\('dedRateSave'\);\s*\n\s*if \(drs\) drs\.onclick = function\(\)\{ dedRateSave_\(\); \};/, 'Save is wired by wireForms, which every paint runs');

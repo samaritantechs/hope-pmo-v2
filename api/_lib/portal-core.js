@@ -7103,9 +7103,10 @@ async function hopeAdminConfirmTraining(db, user, p) {
    granting relate: "So some tabs are getting combined but finding the service still depends
    on granting at access code, so the services may stay the same at access codes uncombined."
 
-   READ AS: "Funds" is a NAVIGATION grouping only -- a sub-heading in HOPE Management drawing
-   the advance, accommodation and imprest families together (public/app.html's buildNav). Every
-   one of those eight tabs keeps its own id, its own FN_TAB gate and its own grant, at the role
+   READ AS: "Funds" is a NAVIGATION grouping only (public/app.html's buildNav: since Part 256 ONE menu
+   entry each for Funds and Finance, the services inside reached by a bar of buttons at the top of
+   each; Part 220 had drawn a sub-heading, which is not what the owner asked for). Every one of the
+   nine service tabs keeps its own id, its own FN_TAB gate and its own grant, at the role
    and at the access-code level, EXACTLY as today -- nothing about who may open which screen
    changes. "Per-role per-service granularity in Settings" is therefore not a new feature to
    build: it is the existing tab-by-tab grant (Roles & access, and an access code's own tabs

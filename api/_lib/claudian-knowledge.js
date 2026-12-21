@@ -213,7 +213,7 @@ export const TAB_NOTES = {
   hopeadmin: ['Hope Admin', 'Leadership onboarding, apart from the Settings admin screens: each leader\'s state (exempt, grace, blocked, complete), their appointment letter, and training confirmation. Incomplete past a two-Monday grace period blocks Weekly Accommodation.'],
   footrain: ['Training', 'The field officer\'s own screen in the system (it was a tab of HOPE Calls): the training notes management has posted, newest first, and a form to send feedback back. The sender is named by their registered phone, never typed.'],
   fofeedback: ['FO Feedbacks', 'The leadership side of the field officer\'s Training screen: a team-scoped register of the feedback officers send back, marked read once looked at, plus the admin\'s own card for posting the training notes officers read there.'],
-  finsum: ['Fedha / Finance', 'One landing summary across advances, imprest and accommodation -- this month\'s advance and imprest totals, this week\'s accommodation payout, each figure reused from its own screen\'s own report, never worked out twice.'],
+  finsum: ['Muhtasari wa fedha / Finance summary', 'First service of the Fedha / Finance tab: one summary across advances, imprest and accommodation -- this month\'s advance and imprest totals, this week\'s accommodation payout, each reused from its own report, never worked out twice.'],
   restructure: ['Loan Restructuring', 'Restructure requests, who is eligible and the decisions.'],
   credit: ['Credit Analysts', 'The credit analysts\' book and statistics.'],
   reports: ['Leader Reports', 'Reports by leader.'],

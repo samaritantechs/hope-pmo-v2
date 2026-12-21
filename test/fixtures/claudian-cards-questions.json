@@ -2802,6 +2802,20 @@
    "the advance page says my sign-in code is not linked to my HR record",
    "Staff ID yangu niiweke wapi ili advance ijue mimi ni nani"
   ],
+  "hr-funds-finance-tabs": [
+   "tab ya advance imeenda wapi kwenye menu",
+   "where did the advance request tab go, I only see Funds now",
+   "kwa nini naona Fedha / Funds badala ya Omba Imprest",
+   "sioni tena Ripoti ya advance kwenye menu iko wapi",
+   "where is the imprest approval tab now",
+   "why are the finance tabs combined into one",
+   "nimeona vitufe juu ya skrini vya advance na imprest ni vya nini",
+   "how do I switch between advance and imprest requests",
+   "I only see one button at the top of Funds why can't I see the others",
+   "naomba kuona accommodation iko wapi kwenye menu mpya",
+   "who decides which Finance services a role sees",
+   "admin anawezaje kuniongezea Imprest check kwenye Finance"
+  ],
   "hr-request-decide": [
    "nimekubali ombi kimakosa naweza kulibadilisha baadaye",
    "kwn mfumo unadai maoni nikikataa ombi la advance",
