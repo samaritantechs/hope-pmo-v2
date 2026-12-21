@@ -92,6 +92,24 @@ test('EACH NEW CARD IS FOR THE PEOPLE IT WAS WRITTEN FOR: the 24 cards of Part 1
   }
 });
 
+/** THE POINTS CARDS (handbook Part 258), written down once more as the 24 above are, so that moving one is a decision with a reason in the commit and not a typo every other test would read as just
+    another valid card: all three are for the holders of the Points report, on the portal, and for nobody else. */
+const POINTS_REACH = { 'hr-points-report': [['pointsrep'], 'web', false], 'hr-points-setup': [['pointsrep'], 'web', false], 'hr-points-calls-kept': [['pointsrep'], 'web', false] };
+
+test('THE POINTS CARDS ARE FOR THE HOLDERS OF THE POINTS REPORT: its screen, the portal, no leader flag; sent to them and to the admin, never to the phone or to a person of another screen', () => {
+  assert.deepEqual(K.CARDS.filter(c => c.tabs.length && c.tabs.every(t => t === 'pointsrep')).map(c => c.id).sort(), Object.keys(POINTS_REACH).sort(), 'the three cards below are the only ones about the Points report alone (the Funds and Finance menu card names it among the group\'s tabs)');
+  for (const [id, [tabs, where, leader]] of Object.entries(POINTS_REACH)) {
+    const c = byId.get(id);
+    assert.ok(c, id + ' is not a card any more');
+    assert.deepEqual(c.tabs, tabs, id + ' is for the holders of ' + JSON.stringify(tabs));
+    assert.equal(c.where, where, id + ' is for the ' + where);
+    assert.equal(!!c.leader, leader, id + ' leader flag');
+    assert.equal(K.cardAllowed(c, portal('pointsrep')), true, id + ' is not sent to a holder of the Points report');
+    assert.equal(K.cardAllowed(c, ADMIN), true, id + ' is not sent to the admin');
+    for (const who of [PHONE_OFFICER, PHONE_LEADER, portal(), portal('advreq', 'advrep', 'accomrep', 'settings', 'dashboard', 'weekly')]) assert.equal(K.cardAllowed(c, who), false, id + ' is sent to a person who does not hold the Points report: ' + JSON.stringify(who));
+  }
+});
+
 test('PER JURISDICTION: a phone person is sent the phone\'s new cards and not one portal card, whatever the question', () => {
   for (const who of [PHONE_OFFICER, PHONE_LEADER]) {
     const got = new Set(reach(who));

@@ -5,11 +5,11 @@
      "Funds grouping was meant for those I stated to be in a single tab not making another division in the left nav"            -- the owner, 21 Dec 2026
 
    Part 220 had drawn a sub-heading, "Fedha / Funds", with the services listed beneath it: nine entries in the menu where there were nine. Now the menu has
-   TWO entries, Funds (advance request, imprest request, accommodation) and Finance (summary, advance and imprest approval, the three reports, imprest check), and
+   TWO entries, Funds (advance request, imprest request, accommodation) and Finance (summary, advance and imprest approval, the three reports, imprest check, the points report), and
    the services are the buttons of a bar at the top of each screen. They are still tabs of their own: the same ids, the same gates, the same ticks on Roles &
    access; a group is never a grant (allowed() is true for a group when one of its services is).
 
-   What is run here is the page's OWN code (the menu, the group helpers, allowed()) over every one of the 1,024 combinations of the ten services a role can hold;
+   What is run here is the page's OWN code (the menu, the group helpers, allowed()) over every one of the 2,048 combinations of the eleven services a role can hold;
    what the browser draws is held by tools/browser-checks/portal-funds-one-tab.mjs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +23,7 @@ const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 const ADMIN_MOD = fs.readFileSync(path.join(ROOT, 'public/mod/admin.js'), 'utf8');
 
 const FUNDS = ['advreq', 'impreq', 'accom'];
-const FINANCE = ['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep'];
+const FINANCE = ['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep', 'pointsrep'];
 const SERVICES = FUNDS.concat(FINANCE);
 
 /** Text of the page between two markers; each marker must be there exactly once. */
@@ -59,7 +59,7 @@ function world(held, role) {
 }
 const labelOf = id => /* the NAV label of an id, read out of the page */ new RegExp("\\{ id:'" + id + "',[^\\n]*?label:'([^']*)'").exec(NAV_SRC)[1];
 
-test('THE MENU HAS TWO ENTRIES FOR NINE SERVICES: no sub-heading, no service drawn as an entry of its own, and the old divider code is gone', () => {
+test('THE MENU HAS TWO ENTRIES FOR ELEVEN SERVICES: no sub-heading, no service drawn as an entry of its own, and the old divider code is gone', () => {
   assert.ok(!/\bgroup:\s*'/.test(NAV_SRC), 'no NAV entry carries the Part 220 group: label any more');
   const build = NAVFN_SRC;
   assert.ok(!/\.group\b|subhead|navsub/.test(build), 'buildNav has no sub-heading renderer');
@@ -85,7 +85,7 @@ test('THE MENU HAS TWO ENTRIES FOR NINE SERVICES: no sub-heading, no service dra
   assert.deepEqual(nav.find(x => x.id === 'grp_finance').panes, FINANCE);
 });
 
-test('EVERY ONE OF THE 1,024 COMBINATIONS OF SERVICES: a person sees an entry for a group exactly when they hold a service of it, and reaches each service they hold, and none they do not', () => {
+test('EVERY ONE OF THE 2,048 COMBINATIONS OF SERVICES: a person sees an entry for a group exactly when they hold a service of it, and reaches each service they hold, and none they do not', () => {
   for (let mask = 0; mask < 1 << SERVICES.length; mask++) {
     const held = SERVICES.filter((_, i) => mask & (1 << i));
     const w = world(held);
@@ -136,7 +136,7 @@ test('A GROUP IS NEVER A GRANT: allowed() is true for Funds or Finance only thro
   assert.equal(admin.win.allowed('grp_funds'), true); assert.equal(admin.win.allowed('grp_finance'), true);
 });
 
-test('A GROUP HAS NO TICK ON ROLES & ACCESS: the server knows the nine services as tab words and neither group id, so nothing can be granted to a group', async () => {
+test('A GROUP HAS NO TICK ON ROLES & ACCESS: the server knows the eleven services as tab words and neither group id, so nothing can be granted to a group', async () => {
   process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
   process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
   const { ADMIN_TABS, EXTRA_TABS, USER_TABS } = await import('../api/_lib/auth.js');
@@ -195,19 +195,19 @@ test('ROLES & ACCESS STILL NAMES EACH SERVICE\'S SCREEN, WITH THE TAB IT IS IN: 
   assert.equal(nameOf('dashboard').includes('['), false, 'a screen that is in no group is named as it always was');
 });
 
-test('THE HELPER KNOWS WHERE THE SERVICES WENT: its card is sent to the holder of ANY of the ten services and to nobody on the phone, says ONE tab each, states the same members as the menu, and the summary\'s note names the screen as the menu does', async () => {
+test('THE HELPER KNOWS WHERE THE SERVICES WENT: its card is sent to the holder of ANY of the eleven services and to nobody on the phone, says ONE tab each, states the same members as the menu, and the summary\'s note names the screen as the menu does', async () => {
   process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
   process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
   const K = await import('../api/_lib/claudian-cards.js');
   const { TAB_NOTES } = await import('../api/_lib/claudian-knowledge.js');
   const card = K.CARDS.find(c => c.id === 'hr-funds-finance-tabs');
   assert.ok(card, 'the card exists');
-  assert.deepEqual([...card.tabs].sort(), [...SERVICES].sort(), 'it is for the holders of the ten services, and of nothing else');
+  assert.deepEqual([...card.tabs].sort(), [...SERVICES].sort(), 'it is for the holders of the eleven services, and of nothing else');
   assert.equal(card.where, 'web');
   assert.match(card.text, /ONE menu tab each/, 'it says each is one tab');
   // the card states the same members as the menu: each service is named by the words the card uses for it
   const WORDS = { advreq: 'advance request', impreq: 'imprest request', accom: 'accommodation', finsum: 'summary', advappr: 'advance and imprest approval', impappr: 'advance and imprest approval',
-    advrep: 'the advance, imprest and accommodation reports', imprep: 'the advance, imprest and accommodation reports', accomrep: 'the advance, imprest and accommodation reports', impchk: 'imprest check' };
+    advrep: 'the advance, imprest and accommodation reports', imprep: 'the advance, imprest and accommodation reports', accomrep: 'the advance, imprest and accommodation reports', impchk: 'imprest check', pointsrep: 'points report' };
   const nav = JSON.parse(JSON.stringify(vm.runInNewContext(NAV_SRC + '; NAV')));
   const say = id => [...new Set(nav.find(n => n.id === id).panes.map(p => WORDS[p]))].join(', ');
   assert.ok(card.text.includes('Funds: ' + say('grp_funds') + '. Finance: ' + say('grp_finance') + '.'), 'the card names the services of each tab as the menu holds them: ' + card.text);

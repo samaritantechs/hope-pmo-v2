@@ -8,9 +8,8 @@
    as ADVANCE_AMOUNTS_BY_ROLE) to that role's benchmark -- sales/collection/recovery percentages of target, and the weekly amount paid when
    all three are met. "The last week benchmark set for accommodation" is read here as a single combined bar across the three performance
    metrics this system already tracks (performance_records: the same three leaderStarsPct already averages), not the separate tiered medal
-   ladder (bronze/silver/gold/titanium/premium) the owner's own tasking describes elsewhere -- that is a SEPARATE, later mechanism, explicitly
-   staged behind a pilot that has not run yet ("we'll pilot earned points in the next week to determine what amount of bonus to set per
-   points"). A role with no benchmark set is simply not enrolled: there is no sensible default to fall back to, since accommodation is not
+   ladder (bronze/silver/gold/titanium/premium) the owner's own tasking describes elsewhere -- that is a SEPARATE mechanism, the earned-points
+   levels of api/_lib/points.js (the Points report, handbook Part 258), with a ladder of its own that Accommodation does not read. A role with no benchmark set is simply not enrolled: there is no sensible default to fall back to, since accommodation is not
    offered to everyone. This file is read by both the leader's own card and the Finance report, so neither can drift from the other. */
 
 export const ACCOM_BENCH_KEY = 'ACCOMMODATION_BENCHMARKS';

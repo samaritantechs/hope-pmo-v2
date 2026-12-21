@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 366,
-    "n": 115,
-    "sure": 2242
+    "k": 380,
+    "n": 117,
+    "sure": 2251
   },
   "made": "2026-12-12",
   "rows": {
@@ -841,6 +841,12 @@
       "flag": "",
       "note": "",
       "sw": "Urejeshaji unalinganisha Awali dhidi ya Sasa za tarehe na siku ya wiki ile ile: awali 108,781,206 kisha sasa 108,771,206 → kilichorejeshwa 10,000."
+    },
+    "EN-0c9735": {
+      "en": "T.Rec",
+      "flag": "k",
+      "note": "",
+      "sw": "T.Rec"
     },
     "EN-0c9bb7": {
       "en": "Company sales ≥ 80%",
@@ -1838,6 +1844,12 @@
       "note": "",
       "sw": "meneja"
     },
+    "EN-1aafbf": {
+      "en": "Excellent",
+      "flag": "",
+      "note": "",
+      "sw": "Bora"
+    },
     "EN-1acc64": {
       "en": "Betri",
       "flag": "k",
@@ -1897,6 +1909,12 @@
       "flag": "",
       "note": "",
       "sw": "portfolio dhidi ya isiyo ya portfolio kwa kila timu"
+    },
+    "EN-1ba2b4": {
+      "en": "FO Feedbacks",
+      "flag": "n",
+      "note": "FO = field officer (afisa wa uwandani); kept short as a tab name",
+      "sw": "Maoni ya FO"
     },
     "EN-1bd395": {
       "en": "nothing needed moving.",
@@ -2221,6 +2239,12 @@
       "flag": "k",
       "note": "already the Swahili abbreviation (Kumbukumbu Namba) used on the payment-steps SMS",
       "sw": "Kumb No. {ref}"
+    },
+    "EN-216b8c": {
+      "en": "M.Rec",
+      "flag": "k",
+      "note": "",
+      "sw": "M.Rec"
     },
     "EN-217a68": {
       "en": "Collection and recovery for {1} were not ready when this was exported, so they are blank. Export again shortly.",
@@ -4130,6 +4154,12 @@
       "note": "",
       "sw": "Viongozi: uzito wa orodha ya kazi (40%), muda wa neema wa kuchelewa (dakika 30, nusu ya alama), “siku isiyojazwa inapotea”, na vipengele vya lazima kwa kila cheo."
     },
+    "EN-3f5fe6": {
+      "en": "{1}word",
+      "flag": "k",
+      "note": "",
+      "sw": "{1}word"
+    },
     "EN-3f6605": {
       "en": "From",
       "flag": "",
@@ -4352,6 +4382,12 @@
       "note": "",
       "sw": "Imechelewa"
     },
+    "EN-431506": {
+      "en": "T.Col",
+      "flag": "k",
+      "note": "",
+      "sw": "T.Col"
+    },
     "EN-431826": {
       "en": "Principal left",
       "flag": "",
@@ -4501,6 +4537,12 @@
       "flag": "",
       "note": "",
       "sw": "timu {1}, kila moja ni nukta moja"
+    },
+    "EN-45e5d9": {
+      "en": "This role has no ladder of its own: it uses the general one, if there is one.",
+      "flag": "",
+      "note": "",
+      "sw": "Wadhifa huu hauna ngazi yake: unatumia ngazi ya wote, kama ipo."
     },
     "EN-45f3e6": {
       "en": "I agree to repay the balance shown above on the dates shown. If any installment is missed, this agreement may be cancelled and normal recovery action, including a demand notice, may continue.",
@@ -4699,6 +4741,12 @@
       "flag": "",
       "note": "weekday, short form (the full name is Jumapili if there is room)",
       "sw": "Jpili"
+    },
+    "EN-48d737": {
+      "en": "Hope Admin",
+      "flag": "k",
+      "note": "",
+      "sw": "Hope Admin"
     },
     "EN-48f096": {
       "en": "OCTOBER",
@@ -6176,6 +6224,12 @@
       "note": "\"Count 1–6\" kept as a named stage; if it has a Swahili name say it",
       "sw": "Maendeleo ya Count 1–6"
     },
+    "EN-61dedc": {
+      "en": "Good",
+      "flag": "",
+      "note": "",
+      "sw": "Nzuri"
+    },
     "EN-61e2ee": {
       "en": "IMEFUNGULIWA / OPEN",
       "flag": "n",
@@ -6362,6 +6416,12 @@
       "note": "a column name of the SMS file",
       "sw": "Contact Person"
     },
+    "EN-64b985": {
+      "en": "Fair",
+      "flag": "",
+      "note": "",
+      "sw": "Wastani"
+    },
     "EN-64c87b": {
       "en": "BRANCH",
       "flag": "",
@@ -6445,6 +6505,12 @@
       "flag": "",
       "note": "",
       "sw": "Iendeshe kwa mkono kutoka kwenye bao zilizopo: mfumo tayari unajua makusanyo, mauzo na urejeshaji wa kila timu kwa siku. Weka kipimo kwenye kundi kila jioni. Hakuna cha kujenga bado."
+    },
+    "EN-668492": {
+      "en": "M.Col",
+      "flag": "k",
+      "note": "",
+      "sw": "M.Col"
     },
     "EN-66a729": {
       "en": "early list",
@@ -6673,6 +6739,12 @@
       "flag": "",
       "note": "",
       "sw": "Bado hakuna kilichokopeshwa"
+    },
+    "EN-69adf2": {
+      "en": "Very low",
+      "flag": "",
+      "note": "",
+      "sw": "Chini sana"
     },
     "EN-69b00e": {
       "en": "MIN:{1}",
@@ -6961,6 +7033,12 @@
       "flag": "",
       "note": "",
       "sw": "ziliuza {1}% ya jumla."
+    },
+    "EN-6d62e1": {
+      "en": "T.ECol",
+      "flag": "k",
+      "note": "",
+      "sw": "T.ECol"
     },
     "EN-6d710e": {
       "en": "Installments",
@@ -7267,6 +7345,12 @@
       "flag": "",
       "note": "",
       "sw": "Imekubaliwa {1}"
+    },
+    "EN-71c772": {
+      "en": "PREMIUM",
+      "flag": "k",
+      "note": "",
+      "sw": "PREMIUM"
     },
     "EN-7203d9": {
       "en": "closed out",
@@ -10298,6 +10382,12 @@
       "note": "",
       "sw": "ID ya mhudumu"
     },
+    "EN-9f4c41": {
+      "en": "it needs {1} points from {2}",
+      "flag": "",
+      "note": "",
+      "sw": "inahitaji pointi {1} kutoka {2}"
+    },
     "EN-9fabcb": {
       "en": "% ÷ that day’s uncollected",
       "flag": "",
@@ -10435,6 +10525,12 @@
       "flag": "",
       "note": "",
       "sw": "Chini ya wastani"
+    },
+    "EN-a12494": {
+      "en": "Low",
+      "flag": "",
+      "note": "",
+      "sw": "Chini"
     },
     "EN-a13dfb": {
       "en": "{1} was the best month overall",
@@ -10675,6 +10771,12 @@
       "flag": "",
       "note": "",
       "sw": "Hamisha kwenda REF#"
+    },
+    "EN-a55cc6": {
+      "en": "{1}min",
+      "flag": "k",
+      "note": "",
+      "sw": "{1}min"
     },
     "EN-a5654a": {
       "en": "Cleared",
@@ -11972,6 +12074,12 @@
       "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
       "sw": "Kwa kila afisa: simu, muda wa mazungumzo ya portfolio, simu nje ya portfolio, asilimia ya portfolio na Reached %."
     },
+    "EN-b6fe7f": {
+      "en": "Training",
+      "flag": "",
+      "note": "",
+      "sw": "Mafunzo"
+    },
     "EN-b70bf1": {
       "en": "Lini",
       "flag": "k",
@@ -12169,6 +12277,12 @@
       "flag": "n",
       "note": "already a Swahili / English pair: the Swahili side, with the English tail translated",
       "sw": "Wanaostahili: wadaiwa waliokosa marejesho {1}+ (DC)"
+    },
+    "EN-bab0b8": {
+      "en": "rgba(255,255,255,.22)",
+      "flag": "k",
+      "note": "",
+      "sw": "rgba(255,255,255,.22)"
     },
     "EN-babe30": {
       "en": "Manager",
@@ -12427,6 +12541,12 @@
       "flag": "k",
       "note": "",
       "sw": "TARGET_REC_PCT"
+    },
+    "EN-be14b4": {
+      "en": "M.Sales",
+      "flag": "k",
+      "note": "",
+      "sw": "M.Sales"
     },
     "EN-be34bc": {
       "en": "TIGO PESA",
@@ -13304,6 +13424,12 @@
       "note": "",
       "sw": "Simu {1} zimefungwa."
     },
+    "EN-ce040e": {
+      "en": "M.ECol",
+      "flag": "k",
+      "note": "",
+      "sw": "M.ECol"
+    },
     "EN-ce1aef": {
       "en": "Sales trend (Mon–Sat)",
       "flag": "",
@@ -13549,6 +13675,12 @@
       "flag": "",
       "note": "",
       "sw": "Inaandaa deki…"
+    },
+    "EN-d2305e": {
+      "en": "{1}bonus",
+      "flag": "k",
+      "note": "",
+      "sw": "{1}bonus"
     },
     "EN-d23613": {
       "en": "Approved+",
@@ -14246,6 +14378,12 @@
       "note": "the column names the importer accepts",
       "sw": "TEAM / ROLE"
     },
+    "EN-dabc93": {
+      "en": "The general ladder is not set.",
+      "flag": "",
+      "note": "",
+      "sw": "Ngazi ya wote haijawekwa."
+    },
     "EN-dac6ee": {
       "en": "Disburse (authorise)",
       "flag": "",
@@ -14563,6 +14701,12 @@
       "flag": "",
       "note": "",
       "sw": "Majalada hadi sasa dhidi ya 3+ kwa kila timu"
+    },
+    "EN-dfe2db": {
+      "en": "general",
+      "flag": "n",
+      "note": "said before 'ladder' (ngazi ya wote): the ladder that holds for every role with none of its own",
+      "sw": "wote"
     },
     "EN-dfe4ce": {
       "en": "Unassessed Applications",
@@ -15355,6 +15499,12 @@
       "flag": "",
       "note": "",
       "sw": "Simu ya portfolio ni nini?"
+    },
+    "EN-ee21f9": {
+      "en": "T.Sales",
+      "flag": "k",
+      "note": "",
+      "sw": "T.Sales"
     },
     "EN-ee3ee6": {
       "en": "of {1} due.",
@@ -16563,5 +16713,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2759
+  "total": 2784
 }

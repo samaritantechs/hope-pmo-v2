@@ -14,7 +14,8 @@
       performance."                                    -- the owner, 12 December 2026 (the tasking)
 
    The owner's much larger gamification order (medal tiers, points, weekly bonus amounts) is
-   explicitly staged behind a pilot that has not run yet; the 5-star piece alone is not, since
+   built apart, in api/_lib/points.js and the Points report (handbook Part 258), which reads the
+   same stored weeks through perfOfTeamRows below; the 5-star piece alone needs no pilot, since
    it "already has its setting" -- it reads figures the system already trusts, against targets
    already configured, with nothing new to tune. This file is that piece (handbook Part 213).
 
@@ -70,6 +71,28 @@ function teamMatchList_(teams) {
   return [...out];
 }
 
+/** THE ARITHMETIC OF A LEADER'S WEEK, from the stored team rows (performance_records, scope 'team': metric, name, value, basis) and the teams
+    the leader holds (null = every team): each of sales, collection and recovery as the ratio of the SUMS over those teams, as a percentage of
+    target (null where no team of the week has a basis for it), and pct the plain average of whichever of the three are not null. Pure: no
+    database, no clock. leaderStarsRead_ below and the Points report (api/_lib/portal-core.js, pointsReport) both call THIS, so the stars and
+    the points can never judge one leader's week two ways (handbook Part 258). */
+export function perfOfTeamRows(rows, teams) {
+  const mine = teams ? new Set(teams.map(K)) : null;
+  const by = {};
+  for (const r of rows || []) {
+    if (mine && !mine.has(K(r.name))) continue;
+    const m = String(r.metric);
+    if (m !== 'sales' && m !== 'collection' && m !== 'recovery') continue;
+    const x = by[m] || (by[m] = { value: 0, basis: 0 });
+    x.value += Number(r.value) || 0; x.basis += Number(r.basis) || 0;
+  }
+  const of_ = m => (by[m] && by[m].basis > 0 ? (by[m].value / by[m].basis) * 100 : null);
+  const sales = of_('sales'), collection = of_('collection'), recovery = of_('recovery');
+  const have = [sales, collection, recovery].filter(v => v != null);
+  const pct = have.length ? have.reduce((s, v) => s + v, 0) / have.length : null;
+  return { pct, sales, collection, recovery };
+}
+
 /** The one read behind leaderStarsPct AND leaderStarsDetail (never two): budgeted and
     soft-failed exactly as the sign-in's own zone read (zone.js) -- a failure or a timeout is
     simply null, never thrown, never held up. Returns null on any failure, else
@@ -87,20 +110,7 @@ async function leaderStarsRead_(db, teams, nowMs, budgetMs) {
     })()).catch(() => null);
     const res = await Promise.race([read, late]);
     if (!res || res.error || !res.data) return null;
-    const mine = teams ? new Set(teams.map(K)) : null;
-    const by = {};
-    for (const r of res.data) {
-      if (mine && !mine.has(K(r.name))) continue;
-      const m = String(r.metric);
-      if (m !== 'sales' && m !== 'collection' && m !== 'recovery') continue;
-      const x = by[m] || (by[m] = { value: 0, basis: 0 });
-      x.value += Number(r.value) || 0; x.basis += Number(r.basis) || 0;
-    }
-    const of_ = m => (by[m] && by[m].basis > 0 ? (by[m].value / by[m].basis) * 100 : null);
-    const sales = of_('sales'), collection = of_('collection'), recovery = of_('recovery');
-    const have = [sales, collection, recovery].filter(v => v != null);
-    const pct = have.length ? have.reduce((s, v) => s + v, 0) / have.length : null;
-    return { pct, sales, collection, recovery };
+    return perfOfTeamRows(res.data, teams);
   } catch (e) {
     return null;
   } finally {

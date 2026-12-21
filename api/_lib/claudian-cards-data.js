@@ -386,9 +386,9 @@ export const CARDS = [
   { id: "hr-finance-summary", tabs: ["finsum"], where: "web", leader: false,
     keys: ["fedha", "finance", "muhtasari", "finance_summary", "muhtasari_wa_fedha", "funds_tab", "kundi_la_fedha", "finance_landing"],
     text: "The Finance summary is the first service of the Fedha / Finance tab: this month's advances and imprest, this week's accommodation payout, each figure read from its own screen's own report -- an advance figure is the whole company's only for Finance or an admin, your own desk's otherwise." },
-  { id: "hr-funds-finance-tabs", tabs: ["advreq", "impreq", "accom", "advappr", "advrep", "impappr", "imprep", "impchk", "accomrep", "finsum"], where: "web", leader: false,
+  { id: "hr-funds-finance-tabs", tabs: ["advreq", "impreq", "accom", "advappr", "advrep", "impappr", "imprep", "impchk", "accomrep", "finsum", "pointsrep"], where: "web", leader: false,
     keys: ["funds", "fedha_funds", "fedha_finance", "imeenda_wapi", "tab_go", "tab_gone", "tab_missing", "tabs_combined", "vitufe_juu_ya", "juu_ya_skrini", "button_at_the", "buttons_at_the", "finance_services", "menu_mpya", "sioni_tena", "sioni_tab", "kwenye_funds", "switch_between"],
-    text: "Funds and Finance are ONE menu tab each; the services inside are the buttons at the top of the screen, and you see only the ones your role holds. Funds: advance request, imprest request, accommodation. Finance: summary, advance and imprest approval, the advance, imprest and accommodation reports, imprest check. The admin ticks each service on Roles & access." },
+    text: "Funds and Finance are ONE menu tab each; the services inside are the buttons at the top of the screen, and you see only the ones your role holds. Funds: advance request, imprest request, accommodation. Finance: summary, advance and imprest approval, the advance, imprest and accommodation reports, imprest check, points report. The admin ticks each service on Roles & access." },
   // ---- weekly accommodation (handbook Part 218) ----
   { id: "hr-accommodation-leader", tabs: ["accom"], where: "web", leader: false,
     keys: ["malazi", "accommodation", "kiwango_cha_malazi", "accom_benchmark", "kufuzu_malazi", "qualify_for_accom", "enrolled_in_accom", "haijaandikishwa", "not_enrolled", "weekly_accom", "malazi_ya_wiki"],
@@ -396,6 +396,16 @@ export const CARDS = [
   { id: "hr-accommodation-report", tabs: ["accomrep"], where: "web", leader: false,
     keys: ["ripoti_ya_malazi", "accom_report", "mark_as_paid", "imelipwa", "kulipa_malazi", "weekly_accom_list", "who_is_enrolled", "nani_amefuzu", "accom_benchmark_settings", "role_benchmark"],
     text: "Ripoti ya malazi / Accommodation report lists every leader of every role the admin has given a benchmark, last full week's sales, collection and recovery against it, and whether all three were met. Mark as paid records who and when; taking it back removes the mark. The admin's own card on this tab sets each role's benchmark and weekly payout amount." },
+  // ---- earned points, weekly levels and the bonus ladder (handbook Part 258) ----
+  { id: "hr-points-report", tabs: ["pointsrep"], where: "web", leader: false,
+    keys: ["pointi", "points", "points_report", "ripoti_ya_pointi", "premium", "bronze", "silver", "gold", "titanium", "medal", "tier", "bonasi_ya_wiki", "count_as_points", "points_bonus"],
+    text: "The Points report (Finance) shows each person's points for a week: customers talked to, performance against target, daily tasks and imprest follow-up photos. Level and bonus come only from the ladder the admin set; a level may be locked until its task is done. Premium shows a word, not an amount. A finished week can be marked paid." },
+  { id: "hr-points-setup", tabs: ["pointsrep"], where: "web", leader: false,
+    keys: ["weight", "uzito", "blacklist", "waliozuiwa", "pilot", "ladder", "points_ladder", "ladder_ya_pointi", "suggested_ladder", "need_a_task", "hold_a_level", "different_ladder", "one_ladder", "ladder_cost"],
+    text: "Under the Points report an admin sets Weights (what each source is worth), a Ladder for each role or for all (where each level begins, its bonus or Premium's word, a task needed to hold it) and a Blacklist (points shown, no level). The pilot card shows how points spread, suggests a first ladder and what the ladder set would cost a week." },
+  { id: "hr-points-calls-kept", tabs: ["pointsrep"], where: "web", leader: false,
+    keys: ["keep_calls", "keep_the_calls", "hifadhi_simu", "kuhifadhi_simu", "call_points", "simu_za_wiki", "nightly_job", "not_kept", "kept_week"],
+    text: "Call points come from the call logs, which the system keeps for about two weeks. For a finished week, Keep this week's calls stores each officer's customers talked to, so the points last; an optional nightly job does it by itself. A week not kept before the logs were cleared shows its calls as gone, never as zero." },
 ];
 
 /* What staff type when they ask about a SCREEN, in Swahili and English: added to the English-only match of claudian.js, so that a question in Swahili
@@ -454,6 +464,7 @@ export const TAB_KEYS = {
   accomrep: { sw: ["malazi", "ripoti", "imelipwa", "kulipwa"], en: ["accommodation", "report", "paid", "payout"] },
   hopeadmin: { sw: ["uandikishaji", "mafunzo", "uteuzi", "kiongozi"], en: ["onboarding", "training", "appointment", "newleader"] },
   finsum: { sw: ["fedha", "muhtasari"], en: ["finance", "summary"] },
+  pointsrep: { sw: ["pointi", "medali"], en: ["points", "medal"] },
   fofeedback: { sw: ["mafunzo", "maoni", "afisa"], en: ["training", "feedback", "officer"] },
   footrain: { sw: ["mafunzo", "somo", "maoni"], en: ["training", "notes", "feedback"] },
 };
