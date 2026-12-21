@@ -1207,7 +1207,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-21-a';
+var CALL_BUILD = '2026-12-21-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1799,11 +1799,14 @@ function enterApp(d){
      goes. A handset that already holds one, or a server that cannot answer, just goes -- the
      portal's own sign-in is still there behind it. One request, on the press, never at boot. */
   $('#swapBtn').onclick = function(ev){
-    var have = null; try { have = localStorage.getItem('hopeCode'); } catch(e){}
-    if (have) return;
+    var have = null, wk = null; try { have = localStorage.getItem('hopeCode'); wk = localStorage.getItem('hopeCodeWeek'); } catch(e){}
+    /* The portal throws a stored code away unless hopeCodeWeek is this week's key (weekStillOk_ in app.html), which only the portal's own
+       sign-in writes: a code left from an earlier week, or one with no stamp, is asked for again and stamped here. This handset is inside
+       its own week check (hcWeek) when the button shows, so stamping the portal's key for the code it hands over is true. */
+    if (have && wk === lastFridayKey_()) return;
     ev.preventDefault();
     srv('api_portalCode', DEV)
-      .then(function(r){ if (r && r.ok && r.code) { try { localStorage.setItem('hopeCode', r.code); } catch(e){} } })
+      .then(function(r){ if (r && r.ok && r.code) { try { localStorage.setItem('hopeCode', r.code); localStorage.setItem('hopeCodeWeek', lastFridayKey_()); } catch(e){} } })
       .catch(function(){})
       .then(function(){ location.href = '/dashboard'; });
   };

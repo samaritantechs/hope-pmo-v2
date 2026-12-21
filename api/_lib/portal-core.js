@@ -6698,7 +6698,12 @@ function accomRoleKeyFromLabel_(label) {
    training note reaches every field officer in the company and is not something every holder of
    the register should be able to broadcast. Reading the register (foFeedbackReport) and reading
    the training list for the editor (foTrainingAdminList) are both open to a holder of the
-   fofeedback tab; writing a training note needs Settings too. */
+   fofeedback tab; writing a training note needs Settings too.
+
+   The FIELD OFFICER's half is the Training tab of the SYSTEM (foTraining and foFeedbackSend below,
+   gated by the footrain tab; since 21 Dec it is no longer a screen of HOPE Calls, which keeps only
+   the two door functions api_callFoTraining and api_callFoFeedbackAdd for a call page that had
+   already loaded the old module). A note is read by the roles that hold the Training tab. */
 const FO_FEEDBACK_WINDOW_DAYS = 30;
 async function foFeedbackReport(db, user, { from, to } = {}, nowMs) {
   const fromKey = /^\d{4}-\d{2}-\d{2}$/.test(String(from)) ? from : addDaysKey(todayKey(nowMs), -FO_FEEDBACK_WINDOW_DAYS);
@@ -6791,6 +6796,7 @@ async function foTrainingSave(db, user, p, nowMs) {
 const FO_TRAINING_SHOWN = 50;
 const FO_SEND_NEEDS_PHONE = 'Maoni hutumwa na afisa kutoka kwenye simu yake iliyosajiliwa: fungua mfumo kupitia HOPE Calls kisha jaribu tena.'
   + ' / Feedback is sent by a field officer from their registered phone: open the system from HOPE Calls and try again.';
+const FO_SEND_LOOKUP_FAILED = 'Imeshindwa kuangalia simu yako sasa hivi: jaribu tena baadaye. / Could not check your phone just now: try again in a moment.';
 const FO_SEND_OTHER_TEAM = 'Simu hii ni ya timu nyingine, si ya msimbo ulioingia nao. / This phone belongs to another team than the code you signed in with.';
 /** Who a handset is, for a piece of feedback: { ok:true, name, team } or { ok:false, why }. The row is looked up the way the call door looks a handset
     up (by device id, one row), a database failure is a failure and never a refusal, and a lost phone's handset is answered the outage words. */
@@ -6815,11 +6821,12 @@ async function foTraining(db, user, p) {
     if (!foFeedbackMissing(res.error)) throw new Error(res.error.message);
     switchedOn = false;
   } else rows = res.data || [];
-  // The sender is a courtesy for the form: a lookup that fails reads as "cannot say who you are" and the notes still come; a lost phone is never told more.
+  // The sender is a courtesy for the form: the notes still come when the lookup fails, but a failed lookup is said as a failure ("could not check, try
+  // again"), never as the person's own mistake ("open it from HOPE Calls"); a lost phone is never told more.
   let who = { ok: false, why: FO_SEND_NEEDS_PHONE };
-  try { who = await foSenderOf_(db, user, p && p.dev); } catch (e) { if (e && e.lostWall) throw e; }
+  try { who = await foSenderOf_(db, user, p && p.dev); } catch (e) { if (e && e.lostWall) throw e; who = { ok: false, why: FO_SEND_LOOKUP_FAILED, failed: true }; }
   return { rows, switchedOn, note: switchedOn ? null : FO_FEEDBACK_NOTE, categories: FO_FEEDBACK_CATEGORIES,
-    canSend: who.ok, sendNote: who.ok ? null : who.why, who: who.ok ? { name: who.name, team: who.team } : null };
+    canSend: who.ok, sendNote: who.ok ? null : who.why, lookupFailed: !!who.failed, who: who.ok ? { name: who.name, team: who.team } : null };
 }
 /** One piece of feedback from the Training tab: one new row of fo_feedback, the officer's team and name taken from the handset (never typed), never
     overwritten and never deleted by the app. Falls back, never fails: before db/RUN-ME-110 it answers { ok:true, stored:false, pending:'MIGRATION' }. */

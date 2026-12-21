@@ -313,6 +313,14 @@ await section('8 the calling screen', async () => {
   check('8 it fetched no training module and asked the call door for no training (the door\'s two old functions are only for a page that has not reloaded)', !urls.some(u => /footrain/.test(u)) && !phoneReqs.some(f => /FoTraining|FoFeedback/.test(f)), JSON.stringify([urls.filter(u => /footrain/.test(u)), phoneReqs.filter(f => /Fo/.test(f))]));
   const swap = await page.evaluate(() => { const a = document.getElementById('swapBtn'); return a ? a.getAttribute('href') : null; });
   check('8 the way into the system stays the switch button at the top (it leads to /dashboard)', swap === '/dashboard', String(swap));
+  /* THE SWITCH BUTTON IS PRESSED (the review of 21 Dec): a code left from an EARLIER week, with no stamp for this one, is asked for again and the stamp
+     of this week goes with it, or the portal throws the code away and meets the person with its sign-in box. */
+  await page.route('**/dashboard', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<html><body>portal</body></html>' }));
+  await page.evaluate(() => { localStorage.setItem('hopeCode', 'OLDCODE'); localStorage.setItem('hopeCodeWeek', '1999-01-01'); document.getElementById('swapBtn').classList.remove('hide'); });
+  const week = await page.evaluate(() => lastFridayKey_());
+  await Promise.all([page.waitForURL('**/dashboard'), page.evaluate(() => document.getElementById('swapBtn').click())]);
+  const kept = await page.evaluate(() => [localStorage.getItem('hopeCode'), localStorage.getItem('hopeCodeWeek')]);
+  check('8 pressing the switch with a code from an earlier week fetches the registered code and stamps THIS week\'s key, so the portal keeps it', kept[0] === 'KON123' && kept[1] === week, JSON.stringify(kept) + ' vs ' + week);
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'call-tabs.png') });
   await ctx.close();
 });
