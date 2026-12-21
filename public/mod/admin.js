@@ -1675,6 +1675,14 @@ var SETTINGS_GROUPS = [
       { key:'STAFF_CHANGE_APPROVER_ROLES', label:'Wadhifa wanaokubali (mbali na admin) / Roles that approve (besides the admin)', type:'text', dflt:'',
         note:'Wadhifa wanaoweza kukubali au kukataa maombi kwenye Hope Admin, mbali na admin; lazima pia wawe na tabo ya Hope Admin kwenye Roles & access. Wazi = admin pekee. / Roles that may approve or decline at Hope Admin besides the admin; they must also hold the Hope Admin tab in Roles & access. Blank = the admin alone.' },
     ] },
+  /* THE IMPREST RECORD'S LINE (handbook Part 264, item 16 of the 12 Dec order): the one number the owner types. The approver is shown the requester's record beside every request; below this
+     average the screen also says "consider approving less", above it "no reason to approve less"; blank = the record is shown with no verdict. It approves, reduces and refuses nothing. */
+  { id:'imprestRecord', title:'Rekodi ya imprest / Imprest record', sub:'wastani wa safari za mwombaji / the requester\'s average over past trips',
+    fields:[
+      { key:'IMPREST_RECORD_LOW_PCT', label:'Mstari wa chini wa wastani (%) / Lowest average line (%)', type:'number', dflt:'',
+        note:'Mwidhinishaji anaona rekodi ya mwombaji kando ya ombi. Wastani ukiwa chini ya namba hii (1 hadi 100) skrini inasema "fikiria kuidhinisha kidogo"; juu yake inasema hakuna sababu ya kupunguza. Wazi = rekodi inaonyeshwa bila ushauri. Haidhinishi wala kupunguza chochote yenyewe. '
+          + '/ The approver sees the requester\'s record beside the request. Below this average (1 to 100) the screen says "consider approving less"; on or above it, that the record gives no reason to approve less. Blank = the record is shown with no advice. It approves and reduces nothing by itself.' },
+    ] },
   { id:'rotation', title:'Mzunguko wa kufuatilia wadaiwa / Recycling rotation',
     sub:'nani anamiliki mdaiwa wiki hii / who owns a defaulter this week', fields:[
       { key:'ASSIGN_ACTIVE', label:'Hai / Active -- mfululizo, ukitenganisha kwa mkato',

@@ -42,6 +42,7 @@ import { pushTopic, pushCode, pushNoteOf } from './push.js';
 import { sameName, expdfTodayRows } from './expdf.js';
 import { teamsZoned, zonesOfTeams } from './zone.js';
 import { docketKeyOf } from './docket.js';
+import { SELF_TICKS, RECORD_TRIPS, ticksOf, recordOf, lowOf, verdictOf } from './imprest-record.js';
 import { withDocketKey } from './history.js';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
@@ -385,6 +386,22 @@ const ckMissing_ = e => {
     || /Could not find the '(checked_at|checked_by|check_flagged|check_comment)' column/i.test(s);
 };
 const ckNotReady_ = db => { const st = ckState.get(db); return !!(st && st.ready === false && Date.now() - st.at < CK_RETRY_MS); };
+/* THE SELF-ASSESSMENT BOXES' OWN memory (db/RUN-ME-127, the table imprest_self_ticks; item 16, handbook Part 264), the same shape again and kept apart on purpose: a table of its own, run
+   before or after the others, or never. READY is remembered for the process; NOT READY for a minute. One probe (a row of one column) when nothing is known; a failure that is not a missing
+   table proves nothing and is not remembered. */
+const tkState = new WeakMap(), TK_RETRY_MS = 60 * 1000;
+const tkNotReady_ = db => { const st = tkState.get(db); return !!(st && st.ready === false && Date.now() - st.at < TK_RETRY_MS); };
+async function ticksReady_(db) {
+  const st = tkState.get(db);
+  if (st && st.ready) return true;
+  if (tkNotReady_(db)) return false;
+  try {
+    const { error } = await db.from('imprest_self_ticks').select('imprest_id').limit(1);
+    if (error) { if (tableMissing(error)) tkState.set(db, { ready: false, at: Date.now() }); return false; }
+    tkState.set(db, { ready: true });
+    return true;
+  } catch (e) { if (tableMissing(e)) tkState.set(db, { ready: false, at: Date.now() }); return false; }
+}
 /* THE RETIREMENT'S TWO FEEDBACK TEXTS: whether they are required, and the sentences a retirement without
    them is refused with. ONE definition of each, asked by imprestMine (so the form draws the two boxes
    exactly when a Send without them would be refused: `feedbackRequired`) and by imprestRetire.
@@ -776,7 +793,12 @@ export async function imprestMine(db, user) {
         .map(r => impRow(r, user.code)).sort((x, y) => (x.at || 0) - (y.at || 0));
     } catch (e) { if (!tableMissing(e) && !rtMissing_(e)) throw e; }
   }
+  /* THE SELF-ASSESSMENT BOXES (item 16, Part 264): drawn on the retirement form exactly when the table that keeps them is known to be there, in the words the server holds
+     (SELF_TICKS), so the page has no second copy of them. A retirement form can be opened only for an approved request that is not retired (`owed`, above), so the table is
+     asked about only then: a person with nothing to retire pays nothing for the boxes, and once the table is known to be there it is remembered for the process. */
+  const ticksOn = owed.length ? await ticksReady_(db) : false;
   return { ok: true, roles: roles.roles || [],
+    selfTicks: ticksOn, selfTickList: ticksOn ? SELF_TICKS : [],
     unretired: owed.map(r => String(r.id)),
     unretiredNote: owed.length ? unretiredNote_(owed) : '',
     unfunded: unfunded.map(r => String(r.id)),
@@ -1144,6 +1166,20 @@ export async function imprestRetire(db, user, args, nowMs) {
     .eq('id', id).eq('retired_at', at).select('id');
   if (uErr) throw new Error(uErr.message);
   if (!done || !done.length) busy();
+  /* THE SELF-ASSESSMENT BOXES (item 16, Part 264): kept now that the retirement is whole, and never a reason to refuse it, to wait or to fail. Nothing is read or written when the form sent none
+     ticked (ticksOf), and a book that has not run db/RUN-ME-127 keeps none (ticksReady_ says so from memory). One insert when there are boxes to keep; the answer says whether they were kept. */
+  const ticks = ticksOf(a.selfTicks);
+  let ticksNote = null;
+  if (ticks) {
+    ticksNote = 'not kept';
+    if (await ticksReady_(db)) {
+      try {
+        const { error: kErr } = await db.from('imprest_self_ticks').insert([{ imprest_id: id, ticks, filed_by: user.code || null }]);
+        if (!kErr) ticksNote = 'kept';
+        else if (tableMissing(kErr)) tkState.set(db, { ready: false, at: Date.now() });
+      } catch (e) { /* the retirement is whole; the boxes are the one thing that may be lost, and the answer says so */ }
+    }
+  }
   /* THE PHONES: a retirement is the approver's to review and the accountant's to reconcile. */
   const note = {
     title: 'Retirement ya imprest imewasilishwa / Imprest retirement filed',
@@ -1154,8 +1190,79 @@ export async function imprestRetire(db, user, args, nowMs) {
   const toAppr = await pushTopic(db, 'IMPREST', note, { nowMs });
   const toFund = await pushTopic(db, 'IMPREST_FUND', note, { nowMs });
   const toCheck = await pushTopic(db, 'IMPREST_CHECK', note, { nowMs });
-  return { ok: true, id, total, approved, balance, photos: sized.length,
+  return { ok: true, id, total, approved, balance, photos: sized.length, selfTicks: ticksNote,
     pushed: toAppr.sent + toFund.sent + toCheck.sent, pushNote: pushNoteOf(toAppr, toFund, toCheck) };
+}
+
+/* ============================================================================ THE IMPREST RECORD
+   "(16) imprest performance tied to points: weekly ticks, self-assessment checkboxes, customer-performance factoring, admin's approval-time recommendation, an average shown
+   to the requester as a note that funding may be reduced." -- the owner, 12 Dec 2026, item 16 (handbook Part 264; the pure rules, how they were read and what was not built are
+   in imprest-record.js).
+
+   imprestRecord({ id? }): no id is the signed-in person's own record, shown to them on the request page; an id names a request, and the record of whoever asked it is given to a
+   holder of a review pane (impappr, imprep or impchk) or to the requester themself, and to nobody else (an unknown request and somebody else's read the same). What is read: that
+   person's own imprest rows of the last RECORD_DAYS days (one read, the columns the screens already read), the boxes of the trips that have them (one read, only when db/RUN-ME-127 is
+   known to be there), and, for a reviewer only, the one Settings row that holds the owner's line (IMPREST_RECORD_LOW_PCT, kept for fifteen seconds). It writes nothing, it
+   approves, reduces and refuses nothing, and a failure to read the boxes leaves the record to the admin check alone. */
+const RECORD_DAYS = 400;
+const LOW_KEY = 'IMPREST_RECORD_LOW_PCT';
+const lowCache = new WeakMap(), LOW_TTL_MS = 15 * 1000;
+async function readLow_(db) {
+  const hit = lowCache.get(db);
+  if (hit && Date.now() - hit.at < LOW_TTL_MS) return hit.value;
+  let value = null;
+  try {
+    const { data } = await db.from('settings').select('value').eq('key', LOW_KEY).maybeSingle();
+    value = lowOf(data && data.value);
+  } catch (e) { value = null; }
+  lowCache.set(db, { at: Date.now(), value });
+  return value;
+}
+export async function imprestRecord(db, user, args, nowMs) {
+  const id = String((args && args.id) || '').trim();
+  const tabs = user.tabs || [];
+  const reviewer = tabs.includes('impappr') || tabs.includes('imprep') || tabs.includes('impchk');
+  const empty = extra => ({ ok: true, who: 'own', name: '', n: 0, avg: null, trips: [], low: null, verdict: null, ...extra });
+  let code = String(user.code || ''), who = 'own', name = user.name || '';
+  if (id) {
+    if (!isUuid(id)) bad('Ombi halijachaguliwa. / No request chosen.');
+    let one;
+    try {
+      one = await fetchAll(() => db.from('imprest_requests').select('id, staff_code, staff_name, full_name').eq('id', id));
+    } catch (e) {
+      if (!tableMissing(e)) throw e;
+      return empty({ notReady: true });
+    }
+    const r = one.find(x => String(x.id) === id);
+    if (!r) bad('Ombi halipo. / That request no longer exists.');
+    if (String(r.staff_code || '') !== code) {
+      if (!reviewer) bad('Ombi halipo. / That request no longer exists.');
+      who = 'requester';
+    }
+    code = String(r.staff_code || '');
+    name = r.full_name || r.staff_name || '';
+  }
+  if (!code) return empty({ who, name });
+  const since = new Date((nowMs || Date.now()) - RECORD_DAYS * 86400000).toISOString().slice(0, 10);
+  let rows;
+  try {
+    rows = await readRows_(db, cols => db.from('imprest_requests').select(cols).eq('staff_code', code).gte('travel_date', since));
+  } catch (e) {
+    if (!tableMissing(e)) throw e;
+    return empty({ who, name, notReady: true });
+  }
+  const trips = rows.map(r => impRow(r, user.code)).filter(r => r.retiredAt);
+  const ticks = {};
+  let ticksOn = await ticksReady_(db);
+  if (trips.length && ticksOn) {
+    try {
+      const got = await fetchAll(() => db.from('imprest_self_ticks').select('imprest_id, ticks').in('imprest_id', trips.map(t => t.id)));
+      for (const g of got) ticks[String(g.imprest_id)] = g.ticks;
+    } catch (e) { ticksOn = false; if (tableMissing(e)) tkState.set(db, { ready: false, at: Date.now() }); }
+  }
+  const rec = recordOf(trips, ticks, RECORD_TRIPS);
+  const low = reviewer ? await readLow_(db) : null;
+  return { ok: true, who, name, n: rec.n, avg: rec.avg, trips: rec.trips, low, verdict: verdictOf(rec.avg, low), ticksOn };
 }
 
 /* ============================================================================ THE IMPREST CHECK

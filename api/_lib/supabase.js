@@ -353,6 +353,8 @@ export const PAGE_KEY = {
   // devices most of all, since byToken() reads it on every handset's heartbeat.
   devices: 'imei',
   imprest_roles: 'role',
+  // The imprest record's self-assessment boxes (RUN-ME-127, handbook Part 264): one row for each retirement, keyed by the request it belongs to.
+  imprest_self_ticks: 'imprest_id',
   // The notice payment ledger (RUN-ME-041a) keys on (notice, payment): the same payment sits
   // under every notice a customer was served, so no single column is unique.
   notice_payment_ledger: ['ref', 'since', 'payment_id'],

@@ -4,7 +4,7 @@
     "c": 36,
     "k": 381,
     "n": 117,
-    "sure": 2260
+    "sure": 2272
   },
   "made": "2026-12-12",
   "rows": {
@@ -950,6 +950,12 @@
       "note": "",
       "sw": "Kufikia {1}{2}"
     },
+    "EN-0dfea3": {
+      "en": "not kept",
+      "flag": "",
+      "note": "",
+      "sw": "haikuhifadhiwa"
+    },
     "EN-0e48bc": {
       "en": "Expired: {3} (grace {4} wiki)",
       "flag": "",
@@ -1723,6 +1729,12 @@
       "flag": "",
       "note": "",
       "sw": "kinachosemwa na takwimu na zinakotoka"
+    },
+    "EN-18808c": {
+      "en": "The requester's",
+      "flag": "",
+      "note": "",
+      "sw": "Ya mwombaji"
     },
     "EN-1893f7": {
       "en": "Could not check which customers already exist: {1}",
@@ -3727,6 +3739,12 @@
       "flag": "n",
       "note": "the setting name is kept",
       "sw": "RECOVERY_TARGET_MONTHLY haijawekwa"
+    },
+    "EN-3848e7": {
+      "en": "The trip brought results I can point to.",
+      "flag": "",
+      "note": "",
+      "sw": "Safari hii ilileta matokeo ninayoweza kuyaonyesha."
     },
     "EN-385a97": {
       "en": "rudisha tarehe ya kuanzia nyuma kuona kesi zao / move the from-date back to see their cases",
@@ -6146,6 +6164,12 @@
       "note": "",
       "sw": "(upakiaji ulishindwa kwa kukosa muda -- kwa kawaida upakiaji unaofuata wa tarehe hii huyajenga)"
     },
+    "EN-6078a6": {
+      "en": "It is the average of your last 5 scored imprest trips, shown above the request form. A trip is scored from the five optional quick self-assessment boxes you tick at retirement and from the admin's check (Checked 100, Flagged 0, not yet checked is left out). If the average is low, funding on your next request may be reduced; the system itself never reduces or refuses anything.",
+      "flag": "",
+      "note": "",
+      "sw": "Ni wastani wa safari zako 5 za mwisho za imprest zilizopimwa, unaoonekana juu ya fomu ya Omba imprest. Safari hupimwa kwa visanduku vitano vya hiari vya tathmini ya haraka unavyotia alama kwenye retirement, na kwa ukaguzi wa admin (Imekaguliwa 100, Imealamishwa 0, ambayo haijakaguliwa haihesabiwi). Wastani ukiwa mdogo, ufadhili wa ombi lako lijalo unaweza kupunguzwa; mfumo wenyewe haupunguzi wala hauzuii chochote."
+    },
     "EN-608110": {
       "en": "How do I approve advance requests?",
       "flag": "",
@@ -6835,6 +6859,12 @@
       "flag": "",
       "note": "",
       "sw": "Jina la mtandao wa simu linahitajika."
+    },
+    "EN-6a4627": {
+      "en": "I reached the customers I planned to.",
+      "flag": "",
+      "note": "",
+      "sw": "Niliwafikia wateja niliopanga kuwafikia."
     },
     "EN-6a5fc2": {
       "en": "received today",
@@ -9524,6 +9554,12 @@
       "note": "",
       "sw": "Uncol {1}"
     },
+    "EN-918950": {
+      "en": "How does the requester's record on Imprest approval help me decide?",
+      "flag": "",
+      "note": "",
+      "sw": "Rekodi ya mwombaji kwenye idhini ya imprest inanisaidiaje kuamua?"
+    },
     "EN-9192af": {
       "en": "FUND-{1}",
       "flag": "k",
@@ -9625,6 +9661,12 @@
       "flag": "",
       "note": "",
       "sw": "Alama ya d kwenye wateja inamaanisha nini?"
+    },
+    "EN-930108": {
+      "en": "I stayed within the amount approved.",
+      "flag": "",
+      "note": "",
+      "sw": "Nilitumia ndani ya kiasi kilichoidhinishwa."
     },
     "EN-930bea": {
       "en": "{1} of {2} teams sold under TZS {3} in the period{4}.",
@@ -11024,6 +11066,12 @@
       "note": "",
       "sw": "Toa mkopo"
     },
+    "EN-a898e8": {
+      "en": "I did what this trip was asked for.",
+      "flag": "",
+      "note": "",
+      "sw": "Nilifanya kazi ambayo safari hii iliombewa."
+    },
     "EN-a8a42b": {
       "en": "{1} to {2}",
       "flag": "",
@@ -11971,6 +12019,12 @@
       "flag": "",
       "note": "",
       "sw": "Akaunti hiyo haipo tena."
+    },
+    "EN-b598ca": {
+      "en": "Every cost I wrote has a receipt.",
+      "flag": "",
+      "note": "",
+      "sw": "Kila gharama niliyoandika ina risiti."
     },
     "EN-b5b429": {
       "en": "✓ Today’s Expected and {1} current defaulters are loaded.",
@@ -13418,6 +13472,12 @@
       "note": "",
       "sw": "Dhaifu"
     },
+    "EN-ccf679": {
+      "en": "What is the imprest record?",
+      "flag": "",
+      "note": "",
+      "sw": "Rekodi ya imprest ni nini?"
+    },
     "EN-cd1334": {
       "en": "Passcode",
       "flag": "",
@@ -13993,6 +14053,12 @@
       "flag": "n",
       "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
       "sw": "D.C = idadi ya malipo yaliyokosekana. D.S = malipo yaliyolipwa kati ya yaliyotakiwa (3-6 ni 3 kati ya 6)."
+    },
+    "EN-d5d844": {
+      "en": "Your own",
+      "flag": "",
+      "note": "",
+      "sw": "Yako mwenyewe"
     },
     "EN-d5db61": {
       "en": "offset must be a whole number from 0.",
@@ -14875,6 +14941,12 @@
       "flag": "",
       "note": "",
       "sw": "Imeshindikana kutengeneza deki: {1}"
+    },
+    "EN-e1efc1": {
+      "en": "On Imprest approval the request's drawer shows the requester's record: the average of their last 5 scored trips, each trip with its own ticks and the admin's check. It is advice only. If the admin typed a lowest average (%) in Settings, group Imprest record, an average under it adds the line consider approving less; left blank, only the facts show. The decision is yours.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye Idhini ya imprest, droo ya ombi inaonyesha rekodi ya mwombaji: wastani wa safari zake 5 za mwisho zilizopimwa, kila safari na tathmini yake na ukaguzi wa admin. Ni ushauri tu. Admin akiandika mstari wa chini wa wastani (%) kwenye Settings, kikundi cha Rekodi ya imprest, wastani ulio chini yake unaongeza mstari wa fikiria kuidhinisha kidogo; ukiwa tupu, ukweli tu unaonekana. Uamuzi ni wako."
     },
     "EN-e1fd4c": {
       "en": "MKOPO CHAP CHAP",
@@ -16773,5 +16845,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2794
+  "total": 2806
 }

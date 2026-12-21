@@ -959,7 +959,7 @@ var READ_FNS = { pointsReport:1, dashboardFull:1, orodhaJudge:1, dashboardProbe:
   csSearch:1, managerQueue:1, teamQueue:1, seniorQueue:1, creditQueue:1, disburseQueue:1,
   disburseWindowStatus:1, financeBankReport:1, carriersList:1, adjustmentsList:1, pipelineSummary:1,
   reversalsList:1, paymentsList:1, complaintsList:1, adjustments:1,
-  imprestRoles:1, imprestRoutes:1, imprestMine:1, imprestQueue:1, imprestReport:1, imprestPhotos:1,
+  imprestRoles:1, imprestRoutes:1, imprestMine:1, imprestRecord:1, imprestQueue:1, imprestReport:1, imprestPhotos:1,
   contractPhotosForShare:1, planPhotosForShare:1 };
 // key = which remembered screen is on display right now. Views fill in their own defaults as
 // they load (Expected decides the weekday, for one), so the key a screen is FILED under is not
@@ -972,7 +972,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-21-i';
+var BUILD = '2026-12-21-j';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation

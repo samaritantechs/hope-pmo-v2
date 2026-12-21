@@ -631,6 +631,11 @@ const BUDGETS = [
      fixture request is OFFICER's own (90 of 900), plus the rate table and its two-table name
      union for the "add a rate" autocomplete. Measured: 5 trips / 135 rows. */
   ['Imprest: my history',     'imprestMine',   {}, OFFICER, 6,  200,  6,  200],
+  /* THE IMPREST RECORD (the owner, 12 Dec 2026, item 16; handbook Part 264): the requester's own average, asked by the request page beside imprestMine. A person's own requests, scoped by
+     staff_code and 400 days at the query (their retirement and the admin's check are columns of the same row), the one-row probe and the read of the quick ticks of the retired ones (a
+     table that may not exist yet: it is asked about once a minute while it is missing), the Settings line (a reviewer's only: the OFFICER fixture holds the approval tab) and the
+     teams-scope read every OFFICER call pays. Measured: 5 trips / 117 rows, the order of imprestMine's own 5 to 6 trips / 135 rows. A portal screen: nothing on /api/upload or /api/call. */
+  ['Imprest: my record',      'imprestRecord', {}, OFFICER, 5, 150,  5, 150],
   /* THE DAILY CHECKLIST: the plan (one settings row) and the person's own handful of entries;
      the admin also reads the day's entries for everybody. Measured on this fixture, which has
      no entries yet: the cost is the shape, not the size. */

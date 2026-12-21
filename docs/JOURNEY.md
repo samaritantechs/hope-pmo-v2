@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #975.**
+**As of 21 December 2026, after #976.**
 
 ## In plain words
 
@@ -40,6 +40,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Begun, not finished**
 
+- The imprest record is built: a person's last five scored imprest trips make an average that the requester sees above the request form with a note that funding may be reduced if it is low, and that the approver sees beside the request as advice only; a trip is scored from five optional self-assessment boxes on the retirement form and from the admin's check, and a part nobody measured is never counted as a nought; nothing is approved, reduced or refused by the system, and a retirement is never held for the boxes. It waits for the owner to run one small database file (the boxes cannot be kept until then; the average works from the admin's check alone); one number in Settings, blank until the owner types it, makes the approver also read "consider approving less". Not built, and asked of the owner: the weekly ticks, the customers' performance after a trip, and the average feeding the Points report.
 - The HR shift and inactivation workflow is built: a leader opens the new Staff changes tab, taps one of their staff and asks that they be moved to another team or switched off (a manager within their own teams; a GMO across the zone, and out of it); every request waits at the top of the Hope Admin tab for the admin's yes or no, and only a yes changes the HR register. It waits for the owner to run one small database file, to tick the new tab for the roles that may ask and to name any other roles in Settings; the helper already knows both screens.
 - The Points report, a Finance tab: for one week it shows what each person earned from daily tasks, portfolio calls, follow-up customers and a leader's weekly performance, the level and bonus that a ladder the owner types would give, a blacklist and a pilot card, and Finance can mark a person paid. Its two small tables are in the book and each finished week's calls are kept every night; it waits for the owner to type the bonus for each level: until a ladder is saved nobody is given a level and nothing is paid.
 - One NIDA on one card: the staff upload and the SQL staff scripts do not look at the NIDA yet, and the four numbers the register already holds twice wait for each person's real NIDA, which the owner supplies.
@@ -47,7 +48,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
-- The progress-check SQL now says, for each of the fourteen migration files since the first of these that change the book, whether it is run, not run or only partly run, and what is missing; it changes nothing and prints no name or code, and it waits for the owner to run it once more, after the staff-change file, and bring the answer back (a file written after it is added to it at once, and a test fails until it is).
+- The progress-check SQL now says, for each of the fifteen migration files since the first of these that change the book, whether it is run, not run or only partly run, and what is missing; it changes nothing and prints no name or code, and it waits for the owner to run it once more, after the staff-change file and the imprest-record file, and bring the answer back (a file written after it is added to it at once, and a test fails until it is).
 - The WhatsApp announcement of everything that is live.
 
 **Next, in this order**
@@ -56,7 +57,6 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Ordered, not started**
 
-- Imprest requests tied to performance and points.
 - A Recommendations tab, warnings about under-performing managers, GMOs and OPMs, and the promotion-recommendation workflow.
 - A Bundle Report for data usage, with data requests on the Advance request.
 - Who sees whose Ripoti, set by role in Settings.
@@ -85,7 +85,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: the by-role boards are built (A113) on the measures the system already gives each role and wait for the owner's look, because the 12 Dec paragraph could not be read again word for word; the early collection and PMO recovery officers' boards keep the plain columns | #929, #931, #932, #933, #934, #935, #936, #972 (Parts 231 to 236, 260) |
 | 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |
 | 15 | HR shift and inactivation workflow, per role, approved at Hope Admin | PARTLY: built; no request can be kept until the owner runs db/RUN-ME-126 and ticks the new tab for the roles that may ask; every request waits for Hope Admin's yes | #975 (Part 263) |
-| 16 | Imprest performance tied to points | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 16 | Imprest performance tied to points | PARTLY: the imprest record is built (A137): five optional self-assessment boxes on the retirement form and the average of a person's last five scored trips, shown to the requester and, as advice only, to the approver; it waits for the owner to run db/RUN-ME-127 (until then the average is the admin's check alone); not built, asked of the owner: the weekly ticks, customer-performance factoring and the feed into the Points report | #976 (Part 264) |
 | 17 | A Recommendations tab | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 19 | Warnings about under-performing managers, GMOs and OPMs, at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 20 | Top-50 field-officer weekly leaderboard | DONE | #926 (Part 229) |
