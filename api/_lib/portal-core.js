@@ -5998,9 +5998,11 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
   const perTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', 100000000));
   const T = {};
   const gt = team => bucket(T, String(team || '(no team)').trim() || '(no team)',
-    { sales: 0, expected: 0, collected: 0, uncollected: 0, recovered: 0, recToday: 0,
+    { sales: 0, salesN: 0, expected: 0, collected: 0, uncollected: 0, recovered: 0, recToday: 0,
       mondayDebt: 0, curDebt: 0, c16: 0, cleared: 0, reduced: 0, bad: 0, stat: 0 });
-  for (const r of sales) gt(r.team).sales += num(r.principal_amt) || num(r.loan_amt);
+  /* `salesN` is how many loans made the team's sales figure: the same rows, counted as they are added (no read of its own). The by-role
+     boards of the Weekly Report show it as "Loans" beside Sales for the roles that are judged on sales (public/mod/wkroles.js). */
+  for (const r of sales) { const b = gt(r.team); b.sales += num(r.principal_amt) || num(r.loan_amt); b.salesN++; }
   for (const d of days) {
     const dayRows = scoped(user, expAll.filter(r => String(r.snapshot_date) === d.date));
     for (const r of pickLatestBatchRows(dayRows)) {
@@ -6113,7 +6115,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
     const uncollected = Math.max(0, b.uncollected - adjAmt);
     return {
     team: b.key, branch: (leadBy[K(b.key)] || {}).branch || null, lead: leadBy[K(b.key)] || {},
-    sales: b.sales, salesPct: pctOf(b.sales, perTarget),
+    sales: b.sales, salesN: b.salesN, salesPct: pctOf(b.sales, perTarget),
     expected: b.expected, collected, adjusted: adjAmt, uncollected,
     collPct: pctOf(collected, b.expected),
     recovered: b.recovered, recPct: pctOf(b.recovered, uncollected),
@@ -6125,7 +6127,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
   }; }).sort((a, b) => b.sales - a.sales);
   const sum = f => teamsOut.reduce((s, r) => s + (r[f] || 0), 0);
   const teamTotals = {
-    sales: sum('sales'), expected: sum('expected'), collected: sum('collected'),
+    sales: sum('sales'), salesN: sum('salesN'), expected: sum('expected'), collected: sum('collected'),
     adjusted: sum('adjusted'),
     uncollected: sum('uncollected'), recovered: sum('recovered'), recToday: sum('recToday'),
     mondayDebt: sum('mondayDebt'), curDebt: sum('curDebt'),

@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #971.**
+**As of 21 December 2026, after #972.**
 
 ## In plain words
 
@@ -27,6 +27,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - The phone's report screen (Ripoti) has thin widgets and counts customers talked to; the top fifty field officers of the week are ranked by how many customers they reached.
 - A complaint filed with a customer's reference or docket shows on that customer's card.
 - The Weekly Report reaches Leader Reports (today and the month) from its own week bar, colours teams against the viewer's own average, has a table for credit analysts by week of the month and lists PMO collection officers; its week bar has no date picker.
+- The Weekly Report ends with a board for each leader role on that role's own measures: GMOs are ranked on sales against their target, managers on collection, credit analysts on sales and the Count 1 to 6 progress with an overall figure, bike officers on recovery and OPMs on the average of sales, collection and recovery; each board is best first, the teams with nobody named come last, a name below the board's total turns red, the totals are worked out from the sums, the screen says so when the boards cannot load, and the helper can explain them.
 - The Audit log can be browsed by role first, then by the people in that role.
 - HR staff data: the date column reads Start date and the S/N column never wraps; Add staff fills the zone from the team; the zone lists name the GMO; saving a GMO's access code writes their teams' zone into their HR record.
 - A NIDA number belongs to one staff card: adding the same number offers to merge into that card, editing a card onto another's number is refused, and a number that is already on several cards is refused with every card named.
@@ -41,13 +42,13 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Leaders signing in by staff ID: most GMOs are linked to their HR record, managers are not, and the name on a leader's access code is not yet brought into line with HR.
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
-- The Weekly Report's boards for each role (their own criteria and columns).
+- The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
 - The progress-check SQL tells which of the older migration files were run, but not yet every file since the first of these.
 - The WhatsApp announcement of everything that is live.
 
 **Next, in this order**
 
-- The Weekly Report's boards for each role, then the progress-check SQL extended to every migration file written since it was made, then a helper card for the leader staff-ID link, then the rest of the ordered list, with the drivers and fleet last.
+- The progress-check SQL extended to every migration file written since it was made, then a helper card for the leader staff-ID link, then the rest of the ordered list, with the drivers and fleet last.
 
 **Ordered, not started**
 
@@ -78,7 +79,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 10 | Leadership onboarding: the Hope Admin tab, letter and training, two-Monday grace | DONE | #915 (Part 219) |
 | 11 | Funds and Finance: ONE Funds tab holding advances, imprest and accommodation, and a Finance summary | PARTLY: the Finance summary (#916) and, after the owner's correction of 21 Dec (A130), Funds and Finance as ONE menu tab each with the services as buttons at the top (#966) are done; the read-only list of who holds which service (A134) is built and waits for the owner to run it | #916 (Part 220); #966 (Part 256); #971 (Part 259) |
 | 12 | Interfaces beautiful, not mechanical (a standing principle); the stars' place; the HOPE Loan dot gone | DONE | #904, #909 (Parts 213, 216) |
-| 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: each role's OWN criteria and columns (A113) are not built | #929, #931, #932, #933, #934, #935, #936 (Parts 231 to 236) |
+| 13 | Weekly Report overhaul: week bar, Leader Reports folded in, red cells, PMO collection and the credit analyst's monthly table, the leaders' monthly view | PARTLY: the by-role boards are built (A113) on the measures the system already gives each role and wait for the owner's look, because the 12 Dec paragraph could not be read again word for word; the early collection and PMO recovery officers' boards keep the plain columns | #929, #931, #932, #933, #934, #935, #936, #972 (Parts 231 to 236, 260) |
 | 14 | Ripoti redesign: two columns, three thin rows | DONE | #909 (Part 216) |
 | 15 | HR shift and inactivation workflow, per role, approved at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 16 | Imprest performance tied to points | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
@@ -101,7 +102,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 |---|---|---|---|
 | (a) | The camera only on a customer card opened from a follow-up imprest | DONE | #951 (Part 243) |
 | (b) | The Audit log by role first, then the users of that role | DONE | #954 (Part 245) |
-| (c) | The Weekly Report's by-role boards: each role's own criteria and columns | NOT STARTED (A113) | CHAT.md section 2 |
+| (c) | The Weekly Report's by-role boards: each role's own criteria and columns | PARTLY (A113): built on the measures the system already gives each role; it waits for the owner's look, because the 12 Dec paragraph could not be read again word for word | #972 (Part 260) |
 | (d) | A sort on a by-role table never moves a subtotal or the grand total into the data rows | DONE | #957 (Part 248) |
 | (e) | HR staff data: "Start date" and the S/N column that no longer makes rows tall | DONE | #955 (Part 246) |
 | (f) | Add staff: a chosen team fills the zone; team OR zone is enough | DONE | #958 (Part 249) |

@@ -972,7 +972,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-21-g';
+var BUILD = '2026-12-21-h';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -6064,7 +6064,10 @@ function creditRecoveryBoard(metrics){
 
 VIEWS.weekly = function(){
   var weekOf = S.args.weekOf || '';
-  return srv('weekly', {weekOf:weekOf}).then(function(d){
+  /* THE BY-ROLE BOARDS LIVE IN THEIR OWN MODULE (public/mod/wkroles.js), fetched beside the weekly answer -- the two travel together, so
+     the module costs the screen no extra wait; a module that cannot be fetched is said on the screen, never a blank page. */
+  return Promise.all([srv('weekly', {weekOf:weekOf}), modLoad_('wkroles').then(function(){ return true; }, function(){ return false; })]).then(function(got){
+    var d = got[0], roles = got[1];
     var t=d.totals;
     /* RED NAMES BESIDE RED FIGURES (handbook Part 233) -- "team names column or officers
        names column below gen average should be on red": the generic colour rule
@@ -6154,10 +6157,12 @@ VIEWS.weekly = function(){
         + ' inapokuwa chini ya JUMLA ya timu zako wiki hii (si kampuni nzima) — kijani ni kufikia au kuzidi'
         + ' lengo (Mauzo 100%, Col/Rec kama ilivyowekwa Settings); nyeusi ni katikati. Success % (Count 1–6)'
         + ' haina lengo lililowekwa Settings, kwa hiyo haiwezi kuwa kijani, inabaki nyeusi au nyekundu tu.'
+        + ' Kwenye bodi za viongozi, jina la kiongozi linafuata sheria hiyo hiyo dhidi ya JUMLA ya bodi hiyo.'
         + ' / The Team name turns red along with that board’s own percentage when it is below the JUMLA of'
         + ' your own teams this week — not the whole company; green means at or over target (Sales 100%,'
         + ' Col/Rec as set in Settings); black is in between. Success % (Count 1–6) has no target set in'
-        + ' Settings, so it can never go green — only stay black or go red.</div>'
+        + ' Settings, so it can never go green — only stay black or go red. On the boards by leader, a leader’s'
+        + ' name follows the same rule against that board’s own JUMLA.</div>'
       /* The five sections the weekly meeting walks, per team, in this order. */
       + board('wSales','Mauzo / Sales','approved principal vs per-team target', d.teams,
           [col('branch','Branch'), byAvg_('salesPct')(col('team','Team')),
@@ -6217,7 +6222,8 @@ VIEWS.weekly = function(){
           {team:'', mondayDebt:d.teamTotals.mondayDebt, curDebt:d.teamTotals.curDebt,
            debtDelta:(d.teamTotals.debtDelta>=0?'−':'+') + money(Math.abs(d.teamTotals.debtDelta))})
       /* "weekly report is intended to have reports of all leaders in the leaders' table" */
-      + weeklyLeaderBoards(d) + weeklyCreditMonthly(d);
+      + (roles ? weeklyLeaderBoards(d) + weeklyCreditMonthly(d)
+               : '<div class="note">Bodi za viongozi hazikupakia. Angalia mtandao kisha fungua tena. / The boards by leader did not load. Check the connection and open this tab again.</div>');
     S.rows = d.days;
     // Same rule as the team board above: the day strip names its correction or has none.
     S.cols = [col('weekday','Day'), col('date','Date','date'), col('customers','Customers','num'),
@@ -6235,128 +6241,8 @@ VIEWS.weekly = function(){
   });
 };
 
-/* =====================================================================================
-   EVERY LEADER IN THE LEADERS' TABLE, ON THE WEEKLY REPORT.
-
-     "weekly report is intended to have reports of all leaders in the leaders' table"
-
-   The weekly report answered "how is each TEAM doing". A director asks the other question --
-   "how is each PERSON doing" -- and most supervisors carry several teams, so their real week
-   is the roll-up across all of them. That roll-up existed nowhere on this screen: the leader
-   columns were carried on every row and never added up.
-
-   ALL of them, not just the ones with figures. Somebody named in the table whose teams
-   produced nothing appears with zeros, because "this GMO sold nothing this week" is precisely
-   what a Monday meeting needs to see, and dropping them would make the report quietly
-   flattering. A team whose column is blank is grouped under (hakuna / nobody named), which is
-   the prompt to go and fill it in.
-
-   COMPUTED ON THIS SCREEN, from the team rows and the leaders table the weekly response
-   already carries. No extra request, no second definition of what a week is -- these are the
-   same numbers the boards above print, added up a different way, so the two can never
-   disagree. */
-/* 'collection' (PMO Col officer) joins the six here by its own access code, not a sheet
-   column -- weeklyCompute_ already resolves it the one way teams() does (portfolioByTeam_)
-   and lands it on teamRows as a plain string, so this loop needs no second case for it: a
-   PMO collection officer's row looks exactly like a GMO's or a manager's to this function. */
-var LEAD_LABELS = { collection: 'PMO COL' };
-function weeklyLeaderBoards(d){
-  var cols = d.leadCols || ['opm','recovery','gmo','manager','credit','expected','bike','collection'];
-  var byTeam = {};
-  (d.teams||[]).forEach(function(t){ byTeam[String(t.team||'').trim().toUpperCase()] = t; });
-  var any = false;
-  var out = cols.map(function(colKey){
-    var by = {};
-    (d.teamRows||[]).forEach(function(tr){
-      var who = String(tr[colKey]==null?'':tr[colKey]).trim();
-      var k = who ? who.toUpperCase() : ' ';        // blank sorts last, under one heading
-      if (!by[k]) by[k] = { leader: who || '(hakuna / nobody named)', teams:0, teamList:[],
-        sales:0, expected:0, collected:0, uncollected:0, recovered:0 };
-      var b = by[k];
-      b.teams++; b.teamList.push(tr.team);
-      var t = byTeam[String(tr.team||'').trim().toUpperCase()];
-      if (t){
-        b.sales += Number(t.sales)||0;             b.expected += Number(t.expected)||0;
-        b.collected += Number(t.collected)||0;     b.uncollected += Number(t.uncollected)||0;
-        b.recovered += Number(t.recovered)||0;
-      }
-    });
-    var rows = Object.keys(by).map(function(k){
-      var b = by[k];
-      b.teamList = b.teamList.slice().sort().join(', ');
-      b.collPct = b.expected > 0 ? Math.round(1000*b.collected/b.expected)/10 : null;
-      b.recPct = b.uncollected > 0 ? Math.round(1000*b.recovered/b.uncollected)/10 : null;
-      return b;
-    }).sort(function(a,b){ return (b.collected - a.collected) || (b.sales - a.sales); });
-    if (!rows.length) return '';
-    any = true;
-    var sum = function(f){ return rows.reduce(function(s,r){ return s + (Number(r[f])||0); }, 0); };
-    var tExp = sum('expected'), tCol = sum('collected'), tUnc = sum('uncollected'), tRec = sum('recovered');
-    var named = rows.filter(function(r){ return r.leader.charAt(0) !== '('; });
-    /* THE AVERAGE IS OF THE NAMED ROWS SHOWN HERE, NEVER A RATIO OF SUMS -- the grand total
-       row below is already that (collected/expected over every team put together); a second
-       figure with the same arithmetic would say nothing new. This one means "how is the
-       typical named person on THIS board doing" -- the mean of each one's own percentage,
-       which a big team and a small team pull on equally. Said that way in the subtitle so
-       neither figure is mistaken for the other. */
-    var meanPct_ = function(key){
-      var vs = named.map(function(r){ return r[key]; }).filter(function(v){ return v != null; });
-      return vs.length ? Math.round(10*vs.reduce(function(s,v){ return s+v; },0)/vs.length)/10 : null;
-    };
-    var label = LEAD_LABELS[colKey] || colKey.toUpperCase();
-    return board('wl_' + colKey, 'Kwa ' + label + ' / By ' + label,
-      money(named.length) + ' named · ' + money(sum('teams')) + ' teams · wiki nzima / the whole week'
-        + ' · wastani wa waliotajwa / avg of those named: Col ' + pct(meanPct_('collPct'))
-        + ' · Rec ' + pct(meanPct_('recPct')),
-      rows,
-      [{key:'leader', label:label,
-        cls:function(r){ return r.leader.charAt(0)==='(' ? 'bad' : ''; }},
-       col('teams','Teams','num'), col('teamList','Which teams'),
-       col('sales','Sales','money'),
-       col('expected','Expected','money'),
-       {key:'collected', label:'Collected', kind:'money', cls:function(){ return 'good'; }},
-       col('collPct','Collection %','pct'),
-       {key:'uncollected', label:'Uncollected', kind:'money', cls:function(){ return 'bad'; }},
-       {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }},
-       col('recPct','Recovery %','pct')],
-      {leader:'', teams:sum('teams'), teamList:'', sales:sum('sales'),
-       expected:tExp, collected:tCol,
-       collPct: tExp>0 ? Math.round(1000*tCol/tExp)/10 : null,
-       uncollected:tUnc, recovered:tRec,
-       recPct: tUnc>0 ? Math.round(1000*tRec/tUnc)/10 : null});
-  }).join('');
-  return any ? out : '';
-}
-
-/* CREDIT ANALYSTS' OWN MONTHLY PROGRESS, week by week (item 13's own words: "the credit
-   analyst with its own monthly progress table"). One row an analyst, one MONEY column a week
-   of the calendar month the shown week falls in (the server already stopped at it -- never
-   past the week the bar is on), a Total and its % of the whole month's own target. The target
-   is the SAME per-team weekly figure every other board on this screen measures Sales against,
-   scaled by however many teams the analyst's name sits on today's credit column
-   (credit()'s own floor-at-one, Part 235) -- so a one-team analyst and a three-team analyst
-   are never compared on the same bar. Paging the week bar pages this table with it; there is
-   no second week to choose here.
-
-   The grand total is never an average of the rows' own percentages -- the same rule every
-   board on this screen already follows (fillPctTotals' own `from`): the week and month columns
-   carry their own target alongside the money, so the bar at the foot is the honest ratio of
-   the SUMS, not of what each analyst happened to score. */
-function weeklyCreditMonthly(d){
-  var cm = d.creditMonthly;
-  if (!cm || !cm.rows || !cm.rows.length) return '';
-  var cols = [col('analyst','Mchambuzi wa mikopo / Credit analyst'),
-    { key:'teams', label:'Teams', kind:'num', total:false }]
-    .concat((cm.weeks||[]).map(function(w, i){ return col('w'+i, w, 'money'); }))
-    .concat([col('total','Jumla / Total','money'),
-      { key:'totalPct', label:'% ya mwezi / % of month', kind:'pct', from:['total','monthTarget'] }]);
-  return board('wCreditMonth',
-    'Wachambuzi wa mikopo \u2014 maendeleo ya mwezi / Credit analysts \u2014 monthly progress',
-    'mauzo yaliyoidhinishwa, wiki kwa wiki, dhidi ya lengo la kila wiki \u00b7 jina kutoka Teams & Staff'
-      + ' kamwe si ID / approved sales, week by week, against each week\u2019s own target \u00b7 named from'
-      + ' Teams & Staff, never an ID',
-    cm.rows, cols);
-}
+/* MODULE: wkroles -- the Weekly Report's boards by leader role (weeklyLeaderBoards, weeklyCreditMonthly) live in public/mod/wkroles.js
+   and are fetched beside the weekly answer by VIEWS.weekly above (modLoad_('wkroles')). */
 
 VIEWS.complaints = function(){
   var from = S.args.from || '', to = S.args.to || '';

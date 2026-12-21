@@ -43,14 +43,19 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 
-const TODAY_MONDAY = '2026-12-14';     // the stand-in "this week" the admin opens on
+/* THE STAND-IN "THIS WEEK" THE ADMIN OPENS ON is the Monday of the REAL week, worked out the way the page's own today() and mondayOf() do (East
+   Africa time): the page steps the week from its own clock when no week was chosen, so a Monday written into this file goes stale the day the
+   week turns and every arrow check after it fails for the wrong reason. (It was '2026-12-14' until 21 Dec 2026, when exactly that happened.) */
+const mondayKey = key => { const d = new Date(key + 'T09:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+const TODAY_MONDAY = mondayKey(new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10));
+const PREV_MONDAY = (() => { const d = new Date(TODAY_MONDAY + 'T09:00:00Z'); d.setUTCDate(d.getUTCDate() - 7); return d.toISOString().slice(0, 10); })();
 function weeklyFor(weekOf) {
   const shown = weekOf || TODAY_MONDAY;
   return {
     ok: true, recoveryNote: '',
     weekOf: shown, weekRequested: shown, weekEnd: shown, weekEndDate: shown,
     pastWeek: shown < TODAY_MONDAY, weekFuture: shown > TODAY_MONDAY, asOfDate: TODAY_MONDAY,
-    hasMonday: true, hasWeekEnd: true, teamCount: 2,
+    hasMonday: true, hasWeekEnd: true, teamCount: 2, perTarget: 1000000,
     totals: { expected: 1000000, collected: 800000, uncollected: 200000, recovered: 150000, recoveredToday: 50000,
               received: 900000, salesAmount: 500000, salesCount: 3, isCurrentWeek: shown === TODAY_MONDAY },
     // The JUMLA floor for salesPct is 50 -- below sales' own 100% target either way, so
@@ -60,19 +65,20 @@ function weeklyFor(weekOf) {
                   collPct: 80, recovered: 150000, recToday: 50000, recPct: 75, mondayDebt: 300000, curDebt: 250000,
                   debtDelta: -50000, writtenOff: 0, writtenOffN: 0 },
     teams: [
-      { branch: 'B1', team: 'STRONG TEAM', sales: 700000, salesPct: 90, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50,
+      { branch: 'B1', team: 'STRONG TEAM', sales: 700000, salesN: 5, salesPct: 90, c16: 1, cleared: 0, reduced: 1, bad: 0, stat: 0, success: 50,
         expected: 500000, collected: 450000, uncollected: 50000, recovered: 40000 },
-      { branch: 'B2', team: 'WEAK TEAM', sales: 300000, salesPct: 30, c16: 1, cleared: 0, reduced: 0, bad: 1, stat: 0, success: 50,
+      { branch: 'B2', team: 'WEAK TEAM', sales: 300000, salesN: 2, salesPct: 30, c16: 1, cleared: 0, reduced: 0, bad: 1, stat: 0, success: 50,
         expected: 500000, collected: 350000, uncollected: 150000, recovered: 110000 },
     ],
     days: [],
     // PMO COLLECTION OFFICERS (handbook Part 234, item 13's "eight sub-reports"): the one leader
     // role that lives on the access code rather than a sheet column, now resolved server-side
     // and landed here as a plain string, exactly like the other seven leadCols could be.
-    leadCols: ['collection'],
+    // The GMO column rides beside it (handbook Part 260): two GMOs, one a team, so the board has two rows to rank.
+    leadCols: ['gmo', 'collection'],
     teamRows: [
-      { team: 'STRONG TEAM', collection: 'HAPPY PMO' },
-      { team: 'WEAK TEAM', collection: 'HAPPY PMO' },
+      { team: 'STRONG TEAM', gmo: 'GMO STRONG', collection: 'HAPPY PMO' },
+      { team: 'WEAK TEAM', gmo: 'GMO WEAK', collection: 'HAPPY PMO' },
     ],
     // CREDIT ANALYSTS' MONTHLY PROGRESS (handbook Part 235): two analysts holding a DIFFERENT
     // number of teams, deliberately, so the grand total's own % column can only be told apart
@@ -126,8 +132,9 @@ const ok = [], fail = [], errs = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
 const BENIGN = /favicon|status of 404|ERR_FAILED|brand/;
 
-async function open() {
+async function open(beforeGoto) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+  if (beforeGoto) await beforeGoto(page);
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('console: ' + m.text()); });
   page.on('dialog', d => d.accept());
@@ -147,7 +154,7 @@ const barText = page => page.evaluate(() => (document.querySelector('#view .bar'
 // --- 1. the native date field is gone; the arrows, the chip and "back to this week" are not.
 const page = await open();
 check('no native date input anywhere on the screen', (await page.$('#view input[type="date"]')) === null);
-check('the chosen Monday still shows, as plain text', /2026-12-14/.test(await barText(page)));
+check('the chosen Monday still shows, as plain text', (await barText(page)).includes(TODAY_MONDAY));
 check('the previous-week arrow is there', (await page.$('#view [data-week-step="-1"]')) !== null);
 check('the next-week arrow is there', (await page.$('#view [data-week-step="1"]')) !== null);
 check('the week label still says which day it counts from', /Week starting Monday/.test(await barText(page)));
@@ -156,14 +163,14 @@ check('the week label still says which day it counts from', /Week starting Monda
 await page.click('#view [data-week-step="-1"]');
 await page.waitForTimeout(500);
 let afterStep = await barText(page);
-check('clicking back a week moves to the week before (no input, but the step still works)', /2026-12-07/.test(afterStep), afterStep.slice(0, 160));
+check('clicking back a week moves to the week before (no input, but the step still works)', afterStep.includes(PREV_MONDAY), afterStep.slice(0, 160));
 check('and it is now flagged a past week, with the "back to this week" jump offered', /Rudi wiki hii \/ Back to this week/.test(afterStep));
 
 // --- 3. "back to this week" is the third word of current/previous/next, with no input needed to get there either
 await page.click('#view [data-week-set=""]');
 await page.waitForTimeout(500);
 afterStep = await barText(page);
-check('"back to this week" returns to the admin\'s own Monday', /2026-12-14/.test(afterStep) && !/2026-12-07/.test(afterStep), afterStep.slice(0, 160));
+check('"back to this week" returns to the admin\'s own Monday', afterStep.includes(TODAY_MONDAY) && !afterStep.includes(PREV_MONDAY), afterStep.slice(0, 160));
 
 // --- 4. RED CELLS BELOW AVERAGE (Part 233): the real board()/tableSimple wiring, on the real
 // rendered #wSales table -- not an isolated copy of the colour functions run on hand-built data.
@@ -227,7 +234,36 @@ if (creditBoard) {
   check('Teams is never added across analysts -- a count of each one\'s own load, not a whole',
     totRow && !totRow.cells.some(c => /^\s*4\s*$/.test(c)), JSON.stringify(totRow));
 }
+// --- 7. BOARDS BY LEADER ROLE, EACH ROLE ON ITS OWN MEASURES (Part 260): a real-rendered GMO board from the new module, fetched beside the answer.
+const gmoBoard = await page.$('#wl_gmo');
+check('a board for the GMO renders (the role module was fetched beside the weekly answer)', gmoBoard !== null);
+if (gmoBoard) {
+  const heads = await gmoBoard.$$eval('thead th', ths => ths.map(t => t.textContent.replace(/[\u2191\u2193]/g, '').trim()));
+  check('its columns are the GMO\'s own measures: loans, sales, target, Sales %, then collection and recovery beside them',
+    JSON.stringify(heads) === JSON.stringify(['S/N', 'GMO', 'Teams', 'Which teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Collection %', 'Recovery %']), JSON.stringify(heads));
+  const gmoRows = await gmoBoard.$$eval('tbody tr', trs => trs.map(tr => ({ isTotal: tr.classList.contains('totrow'),
+    nameCls: (tr.querySelectorAll('td')[1] || {}).className, cells: [...tr.querySelectorAll('td')].map(td => td.textContent.trim()) })));
+  const people = gmoRows.filter(r => !r.isTotal), tot = gmoRows.find(r => r.isTotal);
+  check('ranked best Sales % first: the stronger GMO above the weaker', people.length === 2 && /GMO STRONG/.test(people[0].cells[1]) && /GMO WEAK/.test(people[1].cells[1]), JSON.stringify(people));
+  // 700,000 of 1,000,000 is 70% and 300,000 of 1,000,000 is 30%; together 1,000,000 of 2,000,000 is 50% -- not the 50% that happens to equal a mean here,
+  // so the loans (5 + 2 = 7) and the money are what show the total is summed, not averaged.
+  check('the weaker GMO\'s own NAME is red (30% is below the board\'s 50% total row), the stronger one\'s is not',
+    people.length === 2 && /bad/.test(people[1].nameCls || '') && !/bad/.test(people[0].nameCls || ''), JSON.stringify(people.map(p => p.nameCls)));
+  check('the total row adds the loans (7) and the sales (1,000,000) and gives the HONEST Sales % of the sums (50%)',
+    tot && tot.cells.includes('7') && tot.cells.some(c => /1,000,000/.test(c)) && tot.cells.some(c => /\b50%/.test(c)), JSON.stringify(tot));
+  const gmoText = await gmoBoard.evaluate(el => el.textContent || '');
+  check('the subtitle says what the board is judged on, in both languages', /kipimo \/ judged on: mauzo dhidi ya lengo/.test(gmoText) && /sales against target/.test(gmoText), gmoText.slice(0, 300));
+}
+check('the leader boards that were not asked about are still drawn beside it (PMO COL keeps its generic board)', (await page.$('#wl_collection')) !== null);
 await page.close();
+
+// --- 8. THE MODULE CANNOT BE FETCHED: the screen says so, in both languages, and everything else on it still draws.
+const noMod = await open(p => p.route(/\/mod\/wkroles\.js/, r => r.abort()));
+const viewText = await noMod.evaluate(() => (document.querySelector('#view') || {}).textContent || '');
+check('with the role module unreachable the screen SAYS so (Swahili and English)', /Bodi za viongozi hazikupakia/.test(viewText) && /The boards by leader did not load/.test(viewText));
+check('and the by-team boards above it are still there', (await noMod.$('#wSales')) !== null && (await noMod.$('#wColl')) !== null);
+check('and no leader board is drawn half-way', (await noMod.$('#wl_gmo')) === null && (await noMod.$('#wl_collection')) === null);
+await noMod.close();
 
 check('no script error anywhere', errs.length === 0, errs.join(' | '));
 await browser.close();
