@@ -2773,10 +2773,45 @@ async function advDeviceIdentity_(db, dev) {
     if (!d) return null;
     const { data: cu } = await db.from('call_users').select('staff_id, is_leader, active').eq('device_id', d).maybeSingle();
     if (!cu || cu.is_leader || cu.active === false || !cu.staff_id) return null;
-    const { data: s } = await db.from('staff_registry').select('id, name, role, zone, status').eq('id', cu.staff_id).maybeSingle();
+    const { data: s } = await db.from('staff_registry').select('id, name, role, zone, status, bank, account').eq('id', cu.staff_id).maybeSingle();
     if (!s || K(s.status) === 'INACTIVE') return null;
-    return { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '' };
+    return { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '', bank: s.bank || '', account: s.account || '' };
   } catch (e) { return null; }
+}
+/** A PERSONAL ACCESS CODE, THE ONLY OTHER PROOF OF WHO IS ASKING (handbook Part 255) -- "Advance page must show user data on top when requesting since they are in their own
+    profile already and even rows of their own past advances" (the owner, 19 Dec 2026). A team's code is a shared secret and an admin's, customer service's and a view-only
+    code do not name one person, so none of those is read here; every other code is one person's, and the person it is can be PROVED when the code is linked to an HR record
+    (access_codes.staff_id, db/RUN-ME-114: typed by the person themself at HOPE Calls' sign-in or on the Dashboard card, or set by the owner's own block for a GMO's code).
+    A name is never matched to the registry by its spelling: that would be a guess, and a rule that has to choose is a guess (A087).
+    Answers { state: 'ok', row } (the Active record, with its bank and account for the screen to say what it holds), { state: 'unlinked' } (the code names no record),
+    { state: 'unusable' } (it names one that is Inactive or that the registry no longer holds), or null (NOT KNOWN: the column is not there, a read failed): the caller
+    then does exactly what it did before this existed. Never throws; asked only for a personal code, one small read of the code's own row by its key and, when linked, one of
+    the record by its key. Nothing on /api/upload or /api/call. */
+async function advLinkedIdentity_(db, user) {
+  try {
+    if (!user || !user.code) return null;
+    const { data: link, error: e1 } = await db.from('access_codes').select('staff_id').eq('code', user.code).maybeSingle();
+    if (e1) return null;
+    const id = link && String(link.staff_id || '').trim();
+    if (!id) return { state: 'unlinked' };
+    const { data: s, error: e2 } = await db.from('staff_registry').select('id, name, role, zone, status, bank, account').eq('id', id).maybeSingle();
+    if (e2) return null;
+    if (!s || K(s.status) === 'INACTIVE') return { state: 'unusable' };
+    return { state: 'ok', row: { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '', bank: s.bank || '', account: s.account || '' } };
+  } catch (e) { return null; }
+}
+/** Whose code can be read for a link: not a team's shared code, not an admin, not customer service's one shared code, not a view-only code and not a lost phone's. */
+const advPersonalCode_ = (user, admin, cs) => !!user && !!user.code && !user.teamCode && !admin && !cs && !user.readOnly && !user.lost;
+/** Whether the record a code is linked to is one this role may file for: the two rules the roster is drawn by (the role's words, and the viewer's zones or a department),
+    asked of the one record. The page and the request ask this one function, so what the screen showed is what the request does. */
+const advLinkedOk_ = (row, user, zones) => advRoleSame_(row.role, user.role) && (advZoneOk_(zones, row.zone) || advDeptZone_(row.zone));
+/** What the screen may say of a proved person's bank and account: the bank as the registry spells it, and the account as its LAST FOUR DIGITS (the whole number never leaves
+    the server), or plainly that no real account is on file (hasAccount, parse.js: the owner's own definition, none when there is no digit or only zeros). */
+function advMineData_(row) {
+  const bank = String((row && row.bank) || '').trim() || null;
+  const real = hasAccount(row && row.account);
+  const digits = real ? String(row.account).replace(/\D+/g, '') : '';
+  return { bank, accountLast4: real && digits ? digits.slice(-4) : null, hasAccount: real };
 }
 /** The request tab: the names of the viewer's ROLE in their zone(s) -- "each role see list of
     names under their roles in the zone only, credit can't be choosing names mixed with FOs"
@@ -2785,10 +2820,12 @@ async function advDeviceIdentity_(db, dev) {
     code sees its zone's field officers' requests and a credit officer the zone's credit ones.
     An admin sees every name and every request. */
 async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs = Date.now()) {
-  const [teamRows, cfg, routing] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [ADV_AMOUNTS_KEY]), advRouting_(db)]);
-  const { zones, noZoneTeams } = advZones_(user, teamRows);
   const admin = isAdminUser(user);
   const cs = advCustomerService_(user);
+  // A personal code asks for the link of its own row in the same wave as the other reads (advLinkedIdentity_); nobody else pays for it.
+  const personal = advPersonalCode_(user, admin, cs);
+  const [teamRows, cfg, routing, link0] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [ADV_AMOUNTS_KEY]), advRouting_(db), personal ? advLinkedIdentity_(db, user) : null]);
+  const { zones, noZoneTeams } = advZones_(user, teamRows);
   // Who will see the request this sign-in files -- said before it is sent, so "nobody" is
   // never found out from silence.
   const route = advRouteOf_(routing, { req_role: user.role, req_code: user.code });
@@ -2847,7 +2884,7 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
   const hist = advExpireView_((history0 || []).concat(deptHist0 || []).filter(r => !r.zone || advZoneOk_(zones, r.zone)), month);
   if (hist.stale) await advExpireOld_(db, month);
   const history = hist.rows.sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
-  let chosen = null, monthTaken = null, mine = false;
+  let chosen = null, monthTaken = null, mine = false, mineBy = null, mineWhy = null, mineRow = null;
   /* A FIELD OFFICER'S SHARED TEAM CODE NEVER PICKS A NAME. "staff cant choose name they find
      their name... for roles that login with their ID they can see their requests history too"
      -- the owner. The device that is actually asking is looked up and, if HR's own registry
@@ -2859,9 +2896,17 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
      service, a browser that has never opened HOPE Calls) is untouched: mine stays false and the
      picker below runs exactly as it always has. */
   if (user.teamCode) {
-    const mineRow = await advDeviceIdentity_(db, dev);
-    if (mineRow && staff.some(s => s.id === mineRow.id)) { chosen = mineRow; mine = true; }
+    const dev0 = await advDeviceIdentity_(db, dev);
+    if (dev0 && staff.some(s => s.id === dev0.id)) { mineRow = dev0; mineBy = 'device'; }
+    else mineWhy = dev0 ? 'roster' : 'device';       // nothing proved it, or the proved person is not on this role's roster: said on the screen
+  } else if (personal && link0) {
+    /* A PERSONAL CODE LINKED TO AN HR RECORD IS ITS HOLDER, PROVED (handbook Part 255): the same locked screen as the device gives, for the people who sign in with a code of
+       their own. The linked record has to be one this role may file for (advLinkedOk_, the roster's own two rules): a record of another role or zone is a defensive no, never
+       an identity, and the picker runs as it always has. Every failure of the link says which it was, so that the screen can say what to do. */
+    if (link0.state === 'ok') { if (advLinkedOk_(link0.row, user, zones)) { mineRow = link0.row; mineBy = 'code'; } else mineWhy = 'roster'; }
+    else mineWhy = link0.state;                       // 'unlinked' | 'unusable'
   }
+  if (mineRow) { chosen = { id: mineRow.id, name: mineRow.name, role: mineRow.role, zone: mineRow.zone }; mine = true; }
   const wantId = K(staffId), wantName = K(staffName);
   if (!mine && (wantId || wantName)) {
     chosen = staff.find(s => (wantId && s.id && K(s.id) === wantId) || (wantName && K(s.name) === wantName)) || null;
@@ -2894,8 +2939,9 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
   return { on, note: on ? null : ADV_NOTE, zones: zones === null ? advZoneList_(teamRows, staff0, null) : zones, noZoneTeams,
     staff, count: staff.length, amounts: amt.list, amountsRole: amtRole, amountsOwn: amt.own, month, chosen, monthTaken,
     monthClosed: monthState.closed ? { month, by: monthState.by, at: monthState.at, note: ADV_MONTH_CLOSED } : null,
-    role: admin ? null : (user.role || ''), roleNote, history: seesHistory ? history : [], canHistory: seesHistory, csAgents: cs,
-    requester: user.name, teamCode: !!user.teamCode, mine, myHistory,
+    role: admin ? null : (user.role || ''), roleNote, history: seesHistory && !mine ? history : [], canHistory: seesHistory, csAgents: cs,
+    // a proved person is shown their OWN requests in place of the zone's (a narrower disclosure), so the zone's rows are not sent to them
+    requester: user.name, teamCode: !!user.teamCode, mine, myHistory, mineBy, mineWhy, mineData: mine ? advMineData_(mineRow) : null,
     route: { kind: routing.on ? route.kind : 'legacy', label: routing.on ? advRouteLabel_(route, zones && zones.length === 1 ? zones[0] : null) : advRouteLabel_({ kind: 'legacy' }) },
     routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
 }
@@ -2930,6 +2976,13 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   // Read FRESH, not from the 20-second memo (settingFresh_, Part 135): closed means closed on every server the second it is pressed.
   if (advMonthState_(monthsRaw, todayKey(nowMs).slice(0, 7), nowMs).closed) throw badRequest(ADV_MONTH_CLOSED);
   const { zones } = advZones_(user, teamRows);
+  /* A LINKED PERSONAL CODE FILES FOR ITS OWN RECORD (handbook Part 255), as a device files for its owner: whatever the form sent is overridden by what the code proves, when the
+     page would have shown that proof (advLinkedOk_: the same test, so the screen and the request cannot differ). A code that proves nothing, or whose record is not on this
+     role's roster, files for the picked name exactly as before. */
+  if (advPersonalCode_(user, isAdminUser(user), cs)) {
+    const lk = await advLinkedIdentity_(db, user);
+    if (lk && lk.state === 'ok' && advLinkedOk_(lk.row, user, zones)) staffId = String(lk.row.id).trim().toUpperCase();   // only the ID: the name stored is the registry row's own, read below by it
+  }
   let s;
   if (cs && !staffId) {
     // A roster name with no registry row (advCustomerService_): the name is the identity.

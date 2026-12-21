@@ -2788,6 +2788,20 @@
    "request yangu ya advance inaenda kwa supervisor gani",
    "nimeomba leave lkn hakuna approver kwenye zone yangu admin tu ndio anaiona"
   ],
+  "hr-request-own-profile": [
+   "kwa nini kwenye omba advance sichagui jina langu tena",
+   "why does the advance request page already show my name and my bank details",
+   "naona akaunti yangu ya benki imeandikwa nne za mwisho tu kwa nini",
+   "how can I see my own past advance requests",
+   "maombi yangu ya advance ya zamani naweza kuyaona wapi",
+   "ombi la advance linaniambia hakuna akaunti kwenye rejista ya HR nifanyeje",
+   "mfumo haunitambui kwenye advance naona orodha ya majina ya kuchagua",
+   "how do I get recognised on the advance request page",
+   "I am a manager and the advance page makes me pick my name from a list why",
+   "nimeingia kwa msimbo wangu naona orodha ya kuchagua jina la advance nifanyeje nitambuliwe",
+   "the advance page says my sign-in code is not linked to my HR record",
+   "Staff ID yangu niiweke wapi ili advance ijue mimi ni nani"
+  ],
   "hr-request-decide": [
    "nimekubali ombi kimakosa naweza kulibadilisha baadaye",
    "kwn mfumo unadai maoni nikikataa ombi la advance",

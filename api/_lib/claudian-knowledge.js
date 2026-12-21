@@ -197,7 +197,7 @@ export const TAB_NOTES = {
   calls: ['Call Reports', 'Calls by officer: dials, calls, portfolio talk time, portfolio share and Reached %.'],
   abnormal: ['Abnormal Payments', 'Payments that look out of pattern.'],
   deduct: ['PMO Deduction', 'Cases of staff who took a customer\'s money: amounts, HR\'s deduction column, and the earners\' table (reporter, role and zone, unique cases, earnings).'],
-  advreq: ['Advance request', 'Ask for a salary advance: pick your name from your zone\'s list and one of the amounts; one request a month.'],
+  advreq: ['Advance request', 'Ask for a salary advance: when the system knows who you are (your HOPE Calls phone or your linked access code) your details and past requests are on top, else pick your name; one request a month.'],
   advappr: ['Advance approval', 'Approve or disapprove advance requests routed to you, one by one or ticked in bulk, with a comment.'],
   advrep: ['Advance report', 'Approved advances with bank accounts for payroll.'],
   advfinal: ['Advance Finalize', 'Finance closes the month for requests and approvals (Finalize) or opens it again (Reopen).'],
