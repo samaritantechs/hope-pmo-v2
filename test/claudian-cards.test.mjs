@@ -186,7 +186,10 @@ const { TAB_NOTES } = await import('../api/_lib/claudian-knowledge.js');
 const AREAS = ['calls', 'defaulters', 'reports', 'legal', 'deduct', 'hr', 'admin'];
 const SHORT_KEYS = new Set(['def', 'exp', 'chr', 'leo', 'par', 'dsc', 'dcc', 'hr', 'tv', 'gmo', 'opm', 'ppt', 'gps']);
 /** The portal screens a phone does not show, by the label staff read ("Credit Analysts" is left out: a card says "credit analysts" for the ROLE, whose lists the phone narrows). */
-const RESTRICTED_LABELS = Object.keys(TAB_NOTES).filter(id => !K.PHONE_TABS.has(id) && id !== 'credit').map(id => TAB_NOTES[id][0]);
+/* THE ONE PORTAL SCREEN A PHONE CARD MAY NAME (handbook Part 254): Training is every field officer's OWN screen (the Mafunzo tab of HOPE Calls moved into the system), so telling a phone
+   officer where it went names nothing they cannot open -- the audience of that card and of the screen is the same. Any other screen stays unnamed. */
+const PHONE_MAY_NAME = new Set(['footrain']);
+const RESTRICTED_LABELS = Object.keys(TAB_NOTES).filter(id => !K.PHONE_TABS.has(id) && id !== 'credit' && !PHONE_MAY_NAME.has(id)).map(id => TAB_NOTES[id][0]);
 /** A card names a screen when it writes its label: a label of several words in any case ("teams & staff"), a one-word label as it is written ("Settings", never the ordinary word "settings"). */
 const names = (text, label) => (/\s/.test(label) ? text.toLowerCase().includes(label.toLowerCase()) : text.includes(label));
 

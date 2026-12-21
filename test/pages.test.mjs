@@ -1315,7 +1315,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   const nav = JSON.parse(JSON.stringify(ctx.NAV)), order = JSON.parse(JSON.stringify(ctx.MGMT_ORDER));
   const mgmt = nav.filter(n => n.div === 'mgmt').map(n => n.id);
   const expected = ['teams', 'advstaff', 'finsum', 'advreq', 'advappr', 'advrep', 'accom', 'accomrep', 'impreq', 'impappr', 'imprep', 'impchk',
-    'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct',
+    'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
   for (const id of expected) assert.ok(mgmt.includes(id), id + ' is flagged div:mgmt');
@@ -2144,7 +2144,7 @@ test('the Legal calls send the handset id, and the print frame fits the letter b
   assert.ok(/srv\('addDemandNotice', \{[^}]*device: hcDevice_\(\) \}\)/.test(app));
   assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(app), 'the request screen asks the server to resolve the device, never asserts its own identity');
   assert.ok(/srv\('advRequest', \{ staffId: c\.id \|\| '', staffName: c\.name, appDate: date, amount: amount, dev: hcDevice_\(\) \}\)/.test(app));
-  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 6, 'its definition, the three Legal calls, and the Advance request screen\'s two -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
+  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 8, 'its definition, the three Legal calls, the Advance request screen\'s two and the Training screen\'s two (handbook Part 254) -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
   const print = app.slice(app.indexOf('function printHtml'), app.indexOf('/* ILIYONASIA -- the manual'));
   assert.ok(/if \(f\.contentWindow\.hopeFit\) f\.contentWindow\.hopeFit\(\);/.test(print), 'fitted with every image in, right before print()');
   assert.ok(print.indexOf('hopeFit') < print.indexOf('f.contentWindow.print()'), 'and before, not after');
@@ -2935,10 +2935,10 @@ test('leavereq / leaveappr / leaverep: granted like advance\'s own tabs -- admin
   assert.ok(/leavereq:'leave', leaveappr:'leave', leaverep:'leave'/.test(app.match(/var MOD_OF = \{([\s\S]*?)\};/)[1]), 'all three map to the one leave module');
   // Part 220 (14 Dec) moved the SIDEBAR order (MGMT_ORDER) so advance/accom/imprest sit contiguously under one "Funds" grouping --
   // leave now renders after imprest, before hopeadmin, rather than between advance and accom. NAV's own physical declaration order
-  // (the slice above) is untouched; only this rendering order moved. Part 227 (14 Dec) then placed fofeedback right after hopeadmin.
+  // (the slice above) is untouched; only this rendering order moved. Part 227 (14 Dec) then placed fofeedback right after hopeadmin, and Part 254 (21 Dec) placed the Training tab, footrain, between them.
   // Item 7 of the 12 Dec standing order (handbook Part -- see CHAT.md section 4) then placed impchk right after imprep, still
   // inside the same imprest group, before leave.
-  assert.ok(/'imprep', 'impchk',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest/impchk, before hopeadmin and deduct');
+  assert.ok(/'imprep', 'impchk',\s*'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct'/.test(app.match(/var MGMT_ORDER = \[[\s\S]*?\];/)[0]), 'placed in the sidebar order right after imprest/impchk, before hopeadmin, Training and deduct');
   // FN (the dispatch map) and FN_TAB (the permission gate) are both in portal-core.js, not app.html.
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2000);
@@ -3110,8 +3110,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The extra followup checklist (extra.js, handbook Part 177) is the same kind of module: fetched by modLoad_('extra') when a defaulter card opens, no VIEWS, no tab.
   // The checklist on the PHONE's sheet (callextra.js, handbook Part 180) is a helper module of the call page, fetched by hxScript_ in public/call.html on an officer's tap: no VIEWS, no tab. test/call-extra-page.test.mjs reads it.
   // The follow-up camera (followupphoto.js, handbook Parts 221 and 243) is a helper module of the PORTAL since Part 243: fetched by modLoad_('followupphoto') from mod/imprest.js the first time a camera button is pressed on a customer card that was opened from a follow-up imprest. The camera alone: no VIEWS, no tab, no request of its own. test/imprest-followup-photos.test.mjs reads it.
-  // Training and Feedback (footrain.js, handbook Part 227) is the same kind of module too: fetched by ftScript_ in public/call.html the first time the Mafunzo tab opens, no VIEWS, no tab.
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'footrain'];
+  // (Training's own module, footrain.js, was a helper module of the call page too until handbook Part 254: the screen is a tab of the portal now, VIEWS.footrain in mod/fofeedback.js, and the file is gone.)
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');

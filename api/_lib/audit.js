@@ -116,6 +116,9 @@ export const AUDITED = new Set([
      message, and a training note reaches every field officer the moment it is posted -- both audited the same way, never the message or the
      note's own text (KEEP keeps neither, the same reasoning as every other write logged above). */
   'foFeedbackMarkRead', 'foTrainingSave',
+  /* The Training tab of the system (handbook Part 254): an officer sending feedback from there is one more write against a named person's own message, audited
+     the same way and kept out of KEEP the same way (the record shows who and when, never the message). */
+  'foFeedbackSend',
   /* An officer filling in their own missing HR details, at open (handbook Part 224): staff_registry is somebody's identity and bank account, the same
      reasoning advStaffSave/advStaffStatus are logged under above -- it makes no difference that the person filling it in is the subject of the row.
      None of the 13 self-fillable columns (a phone, an account, a NIDA...) is in KEEP, so the record shows who did it, when, and whether it succeeded --

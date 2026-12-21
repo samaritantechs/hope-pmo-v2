@@ -9,7 +9,7 @@ import { ADV_APPROVALS } from './importers.js';
 import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
-import { FO_FEEDBACK_CATEGORIES, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, FO_FEEDBACK_NOTE } from './fo-feedback.js';
+import { FO_FEEDBACK_CATEGORIES, FO_FEEDBACK_MSG_MAX, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, foFeedbackCategory, FO_FEEDBACK_NOTE } from './fo-feedback.js';
 import { leaderStarsDetail } from './stars.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
@@ -6711,6 +6711,84 @@ async function foTrainingSave(db, user, p, nowMs) {
 }
 
 /* =======================================================================================
+   THE TRAINING TAB OF THE SYSTEM (handbook Part 254). The owner, 19 Dec 2026, matter (j) of the
+   status list:
+
+     "The new mafunzo column at calls interface rename it to training, and infact its reducing
+      work intensity - first just take it as navigation into the system not on the calling
+      interface"
+
+   The field officer's Training and Feedback screen (handbook Part 227) was a tab of HOPE Calls. It
+   is a tab of the system now, called Training (`footrain`, granted like every other screen: an
+   admin has it, a role has it when ticked on Roles & access, and the role a team code signs in
+   under is FIELD OFFICER), and the call page no longer has such a tab. The call door's own two
+   functions (api_callFoTraining, api_callFoFeedbackAdd) are left exactly as they were: a page that
+   has not reloaded yet still finds them, and nothing is taken off or added to /api/call.
+
+   It reads and writes the SAME two tables (fo_training, fo_feedback) and uses the SAME fixed words
+   and limits (fo-feedback.js): a note posted on FO Feedbacks reaches this tab, and what is sent from
+   here is a row of the register that tab reads. Nothing is defined twice.
+
+   WHO IS SENDING is read off the HANDSET, the way the advance request tab reads its asker and for
+   the same reason (a team code is the team, not the person): the device id HOPE Calls registered
+   names the officer and the team (foSenderOf_), never anything the form typed. A device nobody
+   registered, one an admin switched off, or one of another team than the code that signed in is
+   refused in plain words; a lost phone's is answered the outage words and nothing else
+   (lost-phone.js). Reading the notes needs no handset: they are for whoever holds the tab. */
+const FO_TRAINING_SHOWN = 50;
+const FO_SEND_NEEDS_PHONE = 'Maoni hutumwa na afisa kutoka kwenye simu yake iliyosajiliwa: fungua mfumo kupitia HOPE Calls kisha jaribu tena.'
+  + ' / Feedback is sent by a field officer from their registered phone: open the system from HOPE Calls and try again.';
+const FO_SEND_OTHER_TEAM = 'Simu hii ni ya timu nyingine, si ya msimbo ulioingia nao. / This phone belongs to another team than the code you signed in with.';
+/** Who a handset is, for a piece of feedback: { ok:true, name, team } or { ok:false, why }. The row is looked up the way the call door looks a handset
+    up (by device id, one row), a database failure is a failure and never a refusal, and a lost phone's handset is answered the outage words. */
+async function foSenderOf_(db, user, dev) {
+  const d = String(dev || '').trim();
+  if (!d) return { ok: false, why: FO_SEND_NEEDS_PHONE };
+  const { data, error } = await db.from('call_users').select('name, team, role, active').eq('device_id', d).limit(1);
+  if (error) throw new Error(error.message);
+  const cu = (data && data[0]) || null;
+  if (!cu || cu.active === false || !String(cu.name || '').trim()) return { ok: false, why: FO_SEND_NEEDS_PHONE };
+  if (isLostRole(cu.role)) throw lostWall();
+  if (!teamAllowed(user, cu.team)) return { ok: false, why: FO_SEND_OTHER_TEAM };
+  return { ok: true, name: cu.name, team: cu.team || null };
+}
+/** The Training tab's one read: the visible notes, newest first, the fixed categories, and whether THIS person can send feedback from here (a handset
+    that names them). A table not yet switched on (db/RUN-ME-110) is an empty list with switchedOn false, never a thrown error. */
+async function foTraining(db, user, p) {
+  let rows = [], switchedOn = true;
+  const res = await runQuery(() => db.from('fo_training').select('id, title, body, created_at')
+    .eq('is_on', true).order('created_at', { ascending: false }).limit(FO_TRAINING_SHOWN));
+  if (res.error) {
+    if (!foFeedbackMissing(res.error)) throw new Error(res.error.message);
+    switchedOn = false;
+  } else rows = res.data || [];
+  // The sender is a courtesy for the form: a lookup that fails reads as "cannot say who you are" and the notes still come; a lost phone is never told more.
+  let who = { ok: false, why: FO_SEND_NEEDS_PHONE };
+  try { who = await foSenderOf_(db, user, p && p.dev); } catch (e) { if (e && e.lostWall) throw e; }
+  return { rows, switchedOn, note: switchedOn ? null : FO_FEEDBACK_NOTE, categories: FO_FEEDBACK_CATEGORIES,
+    canSend: who.ok, sendNote: who.ok ? null : who.why, who: who.ok ? { name: who.name, team: who.team } : null };
+}
+/** One piece of feedback from the Training tab: one new row of fo_feedback, the officer's team and name taken from the handset (never typed), never
+    overwritten and never deleted by the app. Falls back, never fails: before db/RUN-ME-110 it answers { ok:true, stored:false, pending:'MIGRATION' }. */
+async function foFeedbackSend(db, user, p, nowMs) {
+  p = p || {};
+  const message = String(p.message == null ? '' : p.message).trim().slice(0, FO_FEEDBACK_MSG_MAX);
+  if (!message) throw badRequest('Andika ujumbe. / Type a message.');
+  const who = await foSenderOf_(db, user, p.dev);
+  if (!who.ok) throw badRequest(who.why);
+  const trainingId = String(p.trainingId == null ? '' : p.trainingId).trim() || null;
+  const { error } = await db.from('fo_feedback').insert({
+    team: who.team, officer_name: who.name, category: foFeedbackCategory(p.category), message, training_id: trainingId,
+    created_at: new Date(nowMs).toISOString(),
+  });
+  if (error) {
+    if (foFeedbackMissing(error)) return { ok: true, stored: false, pending: 'MIGRATION', note: FO_FEEDBACK_NOTE };
+    throw new Error(error.message);
+  }
+  return { ok: true, stored: true };
+}
+
+/* =======================================================================================
    LEADERSHIP ONBOARDING / "Hope Admin" (handbook Part 219). The owner, 12 Dec 2026, item 10 of
    the tasking: "leadership onboarding: new managers/GMOs need an appointment-letter PDF +
    training confirmation via a NEW 'Hope Admin' tab (distinct from the existing system Admin:
@@ -13208,7 +13286,7 @@ const FN = {
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
-  foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave,
+  foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave, foTraining, foFeedbackSend,
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, financeSummary,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
@@ -13701,6 +13779,8 @@ const FN_TAB = {
   // FO Feedbacks (portal-core.js, handbook Part 227): the register and the training editor's own list are open to a holder of the
   // fofeedback tab; posting a training note (it reaches every field officer at once) is admin only, the write-off confirm's own rule.
   foFeedbackReport: ['fofeedback'], foFeedbackMarkRead: ['fofeedback'], foTrainingAdminList: ['fofeedback'], foTrainingSave: ['settings'],
+  // The Training tab (Part 254): the field officer's own screen, in the system. Granted by role like any other tab; the send names the officer from the handset, never the form.
+  foTraining: ['footrain'], foFeedbackSend: ['footrain'],
   // Leadership onboarding / Hope Admin (portal-core.js, handbook Part 219): the list is the hopeadmin tab's own (admin from the
   // start, a role when ticked); the two writes are admin only (requireAdmin inside each, the same as the write-off confirm).
   hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],

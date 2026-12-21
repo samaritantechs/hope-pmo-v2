@@ -3670,6 +3670,20 @@
    "Mafunzo mapya yanaonekana wapi kwenye simu?",
    "Can I comment on a specific training note?"
   ],
+  "hr-fo-training": [
+   "Where did the Mafunzo tab of HOPE Calls go?",
+   "Is Training in the system the same as the old Mafunzo tab?",
+   "Training kwenye mfumo inaonekana kwa nani?",
+   "Which role has to be ticked so that field officers see Training?",
+   "Why can't I send feedback from Training on my computer?",
+   "Kwa nini Training kwenye mfumo inasema nifungue kupitia HOPE Calls?",
+   "Jina langu linatoka wapi ninapotuma maoni kwenye Training?",
+   "Tab ya Training haionekani kwa afisa wa timu, nifanyeje?",
+   "How do I read training notes and give feedback in the system?",
+   "Does Training in the system show what the admin switched off?",
+   "Mafunzo kwenye mfumo yanasomwa na maafisa wote?",
+   "Can a field officer open Training with the team code?"
+  ],
   "hr-fo-feedbacks": [
    "FO Feedbacks inaonyesha nini?",
    "How do I mark a piece of feedback as read?",
