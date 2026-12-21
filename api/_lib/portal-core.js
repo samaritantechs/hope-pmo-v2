@@ -85,6 +85,7 @@ import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY
   levelOf, canDecide, teamOfRole, cleanText, askProblem } from './staff-change.js';
 import { RECOMM_WEAKNESSES_KEY, RECOMM_KINDS, RECOMM_WINDOW_DAYS, RECOMM_SHOWN, RECOMM_FILE, RECOMM_NOZONE, boxesOf, checkTicks, cleanRemarks, addProblem, sidOf, needsOf, totalsOf } from './recommendations.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
+import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH_SHOWN, watchBarsOf, watchWeeksOf, watchAssemble } from './watch.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
     team-scoped through the same teamAllowed the rest of the system uses. Ported from the
@@ -7389,6 +7390,79 @@ async function hopeAdminLeaderboard(db, user, args, nowMs) {
   });
 }
 
+/* =======================================================================================
+   THE PERFORMANCE WATCH (handbook Part 266; the rules are api/_lib/watch.js). The owner, 12 Dec 2026, the tasking, items 19 and 29:
+     "underperformer warnings for managers/GMOs/OPMs by consistency/points, at Hope Admin"
+     "field officers get points for portfolio calls and performance too, feeding a 'worst performers, recommended for termination' list at Hope Admin"
+   A card on the Hope Admin tab, asked for only when the person presses its button (nothing is read when the tab opens). For the last few finished weeks (Settings
+   WATCH_WEEKS, four unless the owner types another) it lists each GMO, OPM, manager and field officer with the points of each week AS THE POINTS REPORT GIVES THEM
+   (pointsFactsCompute_ and pointsEarn: never a second way to score a week), the average, how many weeks were under the bar typed in Settings (WATCH_BARS: blank until the owner
+   types it) and where that leaves them. It is a list for a person to read: it approves, refuses, pays, warns and switches off nothing.
+   WHAT COUNTS (watch.js): a week is a person's only where their own main figure was measured; a leader is judged from the week they took up the role (team_holders); an officer
+   from the week they registered; a registered, switched-on officer with no call in a week whose calls the book still holds is a measured zero.
+   COST: nothing on /api/upload or /api/call. Pressed: the facts of each finished week through the Points report's own cache name (so a week Finance just opened is already
+   here; cold, one week is the Points report's own six or seven trips, one week after another, never together), one read of the registered call users and one of team_holders
+   (both small; either failing only means the list says so), and the Settings memo. Warm: those two. Nothing is written. */
+const WATCH_NOTE_ROSTER = 'Orodha ya maafisa waliosajiliwa haikusomeka: afisa asiyepiga simu hata moja hataonekana kwenye orodha. / The list of registered officers could not be read: an officer who made no call at all is not on this list.';
+const WATCH_NOTE_STARTS = 'Tarehe ambazo viongozi walianza wadhifa hazikusomeka: wiki zote zinahesabiwa kwa kila kiongozi. / The days leaders took up their role could not be read: every week is counted for every leader.';
+async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
+  const settings = await readSettings(db);
+  const wk = watchWeeksOf(settings[WATCH_WEEKS_KEY]);
+  const sb = watchBarsOf(settings[WATCH_BARS_KEY]);
+  const weights = pointsConfigOf_(settings).weights;
+  const last = accomWeekOf(nowMs);
+  const weeks = [];                                   // the finished weeks, oldest first
+  for (let i = wk.weeks - 1; i >= 0; i--) weeks.push(addDaysKey(last, -7 * i));
+  // One week after another: the Points report's own reads, through its own cache name, never several weeks of them at once.
+  const facts = [];
+  for (const w of weeks) facts.push(await cachedAnswer(db, 'pointsFacts|' + w, user, nowMs, () => pointsFactsCompute_(db, w, nowMs)));
+  const [rosterRead, startsRead] = await Promise.all([
+    (async () => {
+      try {
+        const rows = await fetchAll(() => db.from('call_users').select('name, team, role, is_leader, active, registered_at'));
+        const roster = [], off = [];
+        for (const r of rows) {
+          if (r.is_leader || isLostRole(r.role) || pointsIsNobody(r.name)) continue;
+          if (r.active === false) { off.push(pointsNameKey(r.name)); continue; }       // switched off: not on the list at all
+          const at = r.registered_at ? Date.parse(r.registered_at) : NaN;
+          roster.push({ key: pointsNameKey(r.name), name: String(r.name).trim().replace(/\s+/g, ' '), team: r.team ? String(r.team).trim() : null, since: Number.isFinite(at) ? todayKey(at) : null });
+        }
+        return { ok: true, roster, off };
+      } catch (e) { return { ok: false, roster: [], off: [] }; }
+    })(),
+    (async () => {
+      try {
+        const rows = await fetchAll(() => db.from('team_holders').select('role, name, from_date').in('role', ['gmo', 'opm', 'manager']));
+        const starts = {};
+        for (const r of rows) {
+          const day = String(r.from_date || '').slice(0, 10);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !pointsNameKey(r.name)) continue;
+          const k = String(r.role || '').trim().toUpperCase() + '|' + pointsNameKey(r.name);
+          if (!starts[k] || day < starts[k]) starts[k] = day;
+        }
+        return { ok: true, starts };
+      } catch (e) { return { ok: false, starts: {} }; }
+    })(),
+  ]);
+  const inWeeks = facts.map((f, i) => ({
+    week: weeks[i],
+    callsState: f.sources && f.sources.calls ? f.sources.calls.state : 'gone',
+    people: f.people.map(p => {
+      const e = pointsEarn(p.facts, weights);
+      return { key: p.key, name: p.name, role: p.role, teams: p.teams, parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup },
+        total: e.total, facts: { calls: p.facts.calls, perf: p.facts.perf } };
+    }),
+  }));
+  const a = watchAssemble({ weeks: inWeeks, roster: rosterRead.roster, off: rosterRead.off, starts: startsRead.starts, bars: sb.bars });
+  const notes = [];
+  if (!rosterRead.ok) notes.push(WATCH_NOTE_ROSTER);
+  if (!startsRead.ok) notes.push(WATCH_NOTE_STARTS);
+  return { ok: true, weeks, weekInfo: facts.map((f, i) => ({ week: weeks[i], end: addDaysKey(weeks[i], 6), calls: f.sources.calls.state,
+      performance: f.sources.performance.state, performanceRows: f.sources.performance.rows })),
+    rows: a.rows, cut: a.cut, counts: a.counts, roles: WATCH_ROLES, shownPerRole: WATCH_SHOWN, minMeasured: WATCH_MIN_MEASURED,
+    bars: sb.bars, barsIgnored: sb.ignored, barsSource: sb.source, weeksSetting: wk, notes };
+}
+
 /** The LOWERCASE column word (gmo, manager, opm, ...) team_holders and leader_onboarding both key by -- never the uppercase
     human label (GMO, MANAGER) accommodation.js's own role strings use. A mistake here (reading this with K(), which upper-cases)
     would silently store and look up two different values for the one role, so every one of the three functions below validates
@@ -14059,7 +14133,7 @@ const FN = {
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
   pointsReport, pointsMarkPaid, pointsKeepCalls, pointsConfigSave, pointsConfigClear,
   foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave, foTraining, foFeedbackSend,
-  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, financeSummary,
+  hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, hopeAdminWatch, financeSummary,
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
   recommMine, recommAdd, recommWithdraw,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
@@ -14564,7 +14638,7 @@ const FN_TAB = {
   // start, a role when ticked); the two writes are admin only (requireAdmin inside each, the same as the write-off confirm).
   hopeAdminList: ['hopeadmin'], hopeAdminLetterGet: ['hopeadmin'], hopeAdminUploadLetter: ['hopeadmin'], hopeAdminConfirmTraining: ['hopeadmin'],
   // The top-50 field-officer weekly leaderboard (item 20 of the 12 Dec tasking): a read, so the hopeadmin tab's own gate (above) is enough.
-  hopeAdminLeaderboard: ['hopeadmin'],
+  hopeAdminLeaderboard: ['hopeadmin'], hopeAdminWatch: ['hopeadmin'],
   // Staff changes (portal-core.js, handbook Part 263): a leader asks to move a staff to another team or switch them off, on the staffchg tab (granted by role in Roles & access;
   // how far the role reaches is two Settings rows); Hope Admin lists what waits and an approver says yes or no there (the admin, or a role a third Settings row names).
   staffChangeMine: ['staffchg'], staffChangeAsk: ['staffchg'], staffChangeWithdraw: ['staffchg'],

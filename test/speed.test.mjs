@@ -822,6 +822,40 @@ test('speed: the Recommendations screen costs the teams and codes, one Settings 
   assert.ok(c3.stat().trips <= 3 && c3.stat().rows <= 60, `no zone: ${c3.stat().trips} trips and ${c3.stat().rows} rows (budget 3 and 60): the table is not read.`);   // measured 3 / 41
 });
 
+/* THE PERFORMANCE WATCH (the owner, 12 Dec 2026, items 19 and 29; handbook Part 266): asked for only when the button on the Hope Admin tab is pressed, never when the tab opens. Cold, it reads each of
+   the four finished weeks' facts exactly as the Points report does (the same kept answer: a week the report has just opened costs nothing here), one week after another, and two small tables of
+   its own (the register of officers, who took up which role and when); a press in the next minute reads those two tables and nothing else. Three hundred officers, forty teams, five days of daily
+   tasks for every officer in every week. A portal screen for the admin: nothing on /api/upload or /api/call reads it. */
+test('speed: the Performance watch costs the Points report\'s reads for each of four weeks and two small tables, a press in the next minute only the two tables, and nothing is written', async () => {
+  const t = bigBook();
+  const WEEKS = ['2026-06-22', '2026-06-29', '2026-07-06', '2026-07-13'];
+  t.teams.forEach((x, i) => { x.zone = 'DAR EAST'; x.manager = 'MANAGER ' + (i + 1); x.gmo = 'GMO ' + (1 + (i % 8)); x.opm = 'OPM ' + (1 + (i % 4)); });
+  t.performance_records = WEEKS.flatMap(w => TEAMS.flatMap(tm => ['sales', 'collection', 'recovery'].map(metric => ({ period: 'week', period_start: w, metric, scope: 'team', name: tm, value: 80, basis: 100, pct: null }))));
+  const officers = Array.from({ length: 300 }, (_, i) => 'OFFICER ' + i);
+  t.call_users = officers.map(n => ({ user_id: 'U' + n, name: n, team: TEAMS[0], role: 'FIELD OFFICER', is_leader: false, active: true, registered_at: '2026-01-05T06:00:00Z' }));
+  t.points_call_weeks = WEEKS.slice(0, 3).flatMap(w => officers.map(n => ({ week_start: w, name: n, team: TEAMS[0], pf_calls: 120, pf_dials: 140, talk_secs: 7200 })));
+  t.team_holders = TEAMS.map((_, i) => ({ role: 'manager', name: 'MANAGER ' + (i + 1), from_date: '2025-01-05' }));
+  const days = w => [0, 1, 2, 3, 4].map(k => new Date(Date.parse(w + 'T00:00:00Z') + k * 86400000).toISOString().slice(0, 10));
+  t.checklist_entries = WEEKS.flatMap(w => days(w).flatMap(day => officers.map((n, i) => ({ day, weekday: 'Mon', code: 'C' + i, name: n, role: 'FIELD OFFICER', item_id: 'T1', activity: 'ACT', cutoff: '10:00',
+    ticked_at: day + 'T08:00:00.000Z', late: false, photo: null, photo_bytes: 0, photo_at: null, created_at: day + 'T07:00:00.000Z' }))));
+  t.followup_photos = [];
+  const rpc = { call_board_rollup: () => ({ w: officers.map(n => ({ name: n, team: TEAMS[0], dials: 10, calls: 5, duration: 600, otherDuration: 0, portfolio: 8, nonPortfolio: 2, connected: 5, customers: 5, pfDials: 9, pfCalls: 5 })), t: [], min: 5, pf: true }) };
+  const c = counting(t, { rpc });
+  const r = await portalApi(c.db, ADMIN, 'hopeAdminWatch', {}, NOW);
+  const a = c.stat();
+  assert.deepEqual(r.weeks, WEEKS, 'the four finished weeks');
+  assert.equal(r.counts.byRole['FIELD OFFICER'].people, 300, 'every officer is counted'); assert.equal(r.counts.byRole.MANAGER.people, 40);
+  assert.equal(r.rows.filter(x => x.role === 'FIELD OFFICER').length, 80, 'the lowest eighty officers are sent'); assert.deepEqual(r.cut, { 'FIELD OFFICER': 220 }, 'and the rest are counted and said');
+  assert.equal(r.rows.filter(x => x.role === 'MANAGER').length, 40, 'every manager is sent');
+  assert.ok(a.trips <= 30, `the cold press took ${a.trips} round trips (budget 30).`);          // measured 26: the Points report's own reads for each of the four weeks, the register of officers and the holders
+  assert.ok(a.rows <= 9500, `the cold press read ${a.rows.toLocaleString()} rows (budget 9,500) in ${a.trips} trips.`);   // measured 8,961: 6,000 daily ticks (300 officers, five days, four weeks), the weeks' calls and the small tables
+  // the same press again inside the minute: the register of officers and the holders, nothing else; the four weeks come from memory
+  await portalApi(c.db, ADMIN, 'hopeAdminWatch', {}, NOW + 5000);
+  const b = c.stat();
+  assert.ok(b.trips - a.trips <= 3, `the second press took ${b.trips - a.trips} more trips (budget 3): the weeks must come from memory.`);   // measured 2
+  assert.ok(b.rows - a.rows <= 400, `the second press read ${(b.rows - a.rows).toLocaleString()} more rows (budget 400).`);   // measured 340: the register of officers and the holders
+});
+
 /* THE ANNUAL REPORT, WARM. The cold budget above is a year nobody has opened: every finished
    month's ledger is filled and STORED on that first open. The second open -- a minute later, the
    answer cache expired -- reads the stamps, the registry, the year's sales, the adjustments, the

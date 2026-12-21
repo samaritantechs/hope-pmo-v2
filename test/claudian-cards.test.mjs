@@ -313,3 +313,39 @@ test('THE RECOMMENDATIONS TEACHING STATES THE CODE\'S OWN NUMBERS: the days the 
     assert.deepEqual(findWords(text), [], 'a word of the write-off in the Recommendations teaching: ' + text.slice(0, 60));
   }
 });
+
+import { WATCH_WEEKS_DEFAULT, WATCH_WEEKS_MIN, WATCH_WEEKS_MAX, WATCH_MIN_MEASURED, WATCH_BARS_KEY, WATCH_WEEKS_KEY } from '../api/_lib/watch.js';
+test('THE PERFORMANCE WATCH TEACHING STATES THE CODE\'S OWN NUMBERS AND WORDS: the weeks looked at, the two measured weeks a flag needs, the Settings group, the flag words, and it reaches the holders of Hope Admin alone (handbook Part 266)', () => {
+  const ready = id => { const e = READY.find(x => x.id === id); assert.ok(e, 'the ready answer ' + id); return e; };
+  assert.equal(WATCH_WEEKS_DEFAULT, 4); assert.equal(WATCH_WEEKS_MIN, 2); assert.equal(WATCH_WEEKS_MAX, 8); assert.equal(WATCH_MIN_MEASURED, 2);
+  assert.match(card('admin-performance-watch'), new RegExp('\\(' + WATCH_WEEKS_DEFAULT + '; ' + WATCH_WEEKS_MIN + ' to ' + WATCH_WEEKS_MAX + ' in Settings\\)'), 'the card says the four weeks and the two to eight');
+  assert.match(card('admin-performance-watch'), /at least two/, 'the card says the weeks a flag needs');
+  assert.match(ready('watch-read').en.a, new RegExp('\\(' + WATCH_WEEKS_DEFAULT + ', or ' + WATCH_WEEKS_MIN + ' to ' + WATCH_WEEKS_MAX + ' in Settings\\)'));
+  assert.match(ready('watch-read').sw.a, new RegExp('\\(' + WATCH_WEEKS_DEFAULT + ', au ' + WATCH_WEEKS_MIN + ' hadi ' + WATCH_WEEKS_MAX + ' kwenye Settings\\)'));
+  assert.match(ready('watch-flag').en.a, /at least two/); assert.match(ready('watch-flag').sw.a, /wiki mbili au zaidi/);
+  // the Settings rows and the group's title, as the Settings screen names them
+  const ADMINJS = src('public/mod/admin.js'), HOAJS = src('public/mod/hopeadmin.js');
+  assert.equal(WATCH_BARS_KEY, 'WATCH_BARS'); assert.equal(WATCH_WEEKS_KEY, 'WATCH_WEEKS');
+  assert.match(ADMINJS, /title:'Ufuatiliaji wa utendaji \/ Performance watch'/);
+  assert.match(card('admin-performance-watch'), /Settings \(Performance watch\)/); assert.match(ready('watch-flag').en.a, /Settings, Performance watch/); assert.match(ready('watch-flag').sw.a, /Settings, Ufuatiliaji wa utendaji/);
+  // the flag words the page prints for a leader and for an officer
+  assert.match(HOAJS, /Onyo \/ Warning/); assert.match(HOAJS, /Apendekezwa kuachishwa kazi \/ Recommended: termination/);
+  assert.match(ready('watch-flag').en.a, /a leader reads Warning, an officer Recommended: termination/);
+  assert.match(ready('watch-flag').sw.a, /kiongozi anaonyesha Onyo, afisa Apendekezwa kuachishwa kazi/);
+  // and the card's own button and heading, as the page draws them
+  assert.match(HOAJS, /Ufuatiliaji wa utendaji \/ Performance watch/);
+  // it is for the holders of Hope Admin alone (privacy as mechanism): never a phone, never another screen's holder
+  for (const id of ['admin-performance-watch']) {
+    const c = K.CARDS.find(x => x.id === id);
+    assert.deepEqual(c.tabs, ['hopeadmin']); assert.equal(c.where, 'web');
+    assert.equal(K.cardAllowed(c, { source: 'portal', allTabs: false, tabs: ['dashboard', 'weekly'], leader: false }), false, 'a person without Hope Admin is not sent it');
+    assert.equal(K.cardAllowed(c, { source: 'portal', allTabs: false, tabs: ['hopeadmin'], leader: false }), true);
+    assert.equal(K.cardAllowed(c, { source: 'call', allTabs: false, tabs: [], leader: true }), false, 'the phone is never sent it');
+  }
+  for (const id of ['watch-read', 'watch-flag']) assert.deepEqual(ready(id).tabs, ['hopeadmin'], id);
+  // no figure of the owner's is suggested for a bar, and no word of the write-off is taught
+  for (const text of [card('admin-performance-watch'), ...['watch-read', 'watch-flag'].flatMap(id => [ready(id).sw.q, ready(id).sw.a, ready(id).en.q, ready(id).en.a])]) {
+    assert.deepEqual(findWords(text), [], 'a word of the write-off in the Performance watch teaching: ' + text.slice(0, 60));
+    assert.ok(!/=\s*\d/.test(text), 'a number is suggested for a bar: ' + text.slice(0, 60));
+  }
+});

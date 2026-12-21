@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 21 December 2026, after #978.**
+**As of 21 December 2026, after #979.**
 
 ## In plain words
 
@@ -40,6 +40,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Begun, not finished**
 
+- The Performance watch is built, a card on the Hope Admin tab: press its button and it lists every GMO, OPM, manager and field officer for the last four finished weeks (two to eight, set in Settings), the ones with the fewest points first, by the very points the Points report gives; each week shows as a number, or a dash where it could not be measured, and a tap on a row shows the weeks one by one. It flags a person only when a bar the owner types in Settings for their role is missed in every measured week, and at least two weeks were measured: a leader reads Warning, a field officer reads Recommended for termination, and with no bar typed nobody is flagged. It only recommends: nobody is told, warned, switched off or paid differently by it. Nothing is to be run; it waits for the owner to type the bars, and the owner is asked once whether that reading of consistency is what was meant.
 - The Recommendations tab is built: whoever holds it picks one person from HR's list, a team or a zone, ticks the weaknesses seen from a list of boxes and writes a one-line comment; a Training needs card above the list counts, for each weakness, the different people, teams and zones named in the last ninety days, and the Points report shows a count of the weaknesses logged beside each person, as information only: a logged weakness takes no points off and changes no pay, and the owner is asked once whether it should. It waits for the owner to run one small database file (until then the tab says so) and to tick the new tab for the roles that are to log; the list of boxes can be changed in Settings; the helper already knows it.
 - The imprest record is built: a person's last five scored imprest trips make an average that the requester sees above the request form with a note that funding may be reduced if it is low, and that the approver sees beside the request as advice only; a trip is scored from five optional self-assessment boxes on the retirement form and from the admin's check, and a part nobody measured is never counted as a nought; nothing is approved, reduced or refused by the system, and a retirement is never held for the boxes. It waits for the owner to run one small database file (the boxes cannot be kept until then; the average works from the admin's check alone); one number in Settings, blank until the owner types it, makes the approver also read "consider approving less". Not built, and asked of the owner: the weekly ticks, the customers' performance after a trip, and the average feeding the Points report.
 - The HR shift and inactivation workflow is built: a leader opens the new Staff changes tab, taps one of their staff and asks that they be moved to another team or switched off (a manager within their own teams; a GMO across the zone, and out of it); every request waits at the top of the Hope Admin tab for the admin's yes or no, and only a yes changes the HR register. The owner ran its small database file on 21 December; it waits for the owner to tick the new tab for the roles that may ask and to name any other roles in Settings; the helper already knows both screens.
@@ -58,10 +59,10 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Ordered, not started**
 
-- Warnings about under-performing managers, GMOs and OPMs, and the promotion-recommendation workflow.
+- The promotion-recommendation workflow, where the admin notifies the chosen roles, they comment, and an average of what they rate is shown.
 - A Bundle Report for data usage, with data requests on the Advance request.
 - Who sees whose Ripoti, set by role in Settings.
-- Points for a leader's verified defaulter visit, and field officers' points feeding a list recommended for termination.
+- Points for a leader's verified defaulter visit.
 - The drivers and fleet window with the car-icon switch.
 
 ## The twenty-eight tasks of the standing order of 12 December
@@ -88,7 +89,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 15 | HR shift and inactivation workflow, per role, approved at Hope Admin | PARTLY: built; db/RUN-ME-126 was run on 21 Dec (its own check row read true), so a request can be kept; it waits for the owner to tick the new tab for the roles that may ask; every request waits for Hope Admin's yes | #975 (Part 263) |
 | 16 | Imprest performance tied to points | PARTLY: the imprest record is built (A137): five optional self-assessment boxes on the retirement form and the average of a person's last five scored trips, shown to the requester and, as advice only, to the approver; it waits for the owner to run db/RUN-ME-127 (until then the average is the admin's check alone); not built, asked of the owner: the weekly ticks, customer-performance factoring and the feed into the Points report | #976 (Part 264) |
 | 17 | A Recommendations tab | PARTLY: the tab is built (A138): whoever holds it picks a person, a team or a zone, ticks weaknesses and writes a comment; a Training needs card counts them over ninety days and the Points report shows a count beside each person, as information only; it waits for the owner to run db/RUN-ME-128 and tick the tab for the roles that are to log; not built, asked of the owner: whether a logged weakness takes points off, and how many | #978 (Part 265) |
-| 19 | Warnings about under-performing managers, GMOs and OPMs, at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 19 | Warnings about under-performing managers, GMOs and OPMs, at Hope Admin | PARTLY: built as the Performance watch (A139), a card at Hope Admin: GMOs, OPMs, managers and field officers by their points over the last finished weeks, flagged only when under a bar the owner types in Settings in every measured week (a leader reads Warning); nothing is sent, switched off or paid; it waits for the owner to type the bars (none is typed, so nobody is flagged yet); asked of the owner: the bars and whether that reading of consistency fits; not built: a recorded or sent warning | #979 (Part 266) |
 | 20 | Top-50 field-officer weekly leaderboard | DONE | #926 (Part 229) |
 | 21 | Promotion-recommendation workflow | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 22 | Bundle Report: data usage, MB requests on the Advance request | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
@@ -98,7 +99,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 26 | Every image the system receives is compressed to a low size | DONE as a standing rule: the camera code compresses before it sends | CHAT.md section 2 |
 | 27 | The WhatsApp announcement of what is live, in English and Swahili | PARTLY: two texts were given on 13 Dec; one for the whole journey is owed once a meaningful chunk is live | CHAT.md section 2 |
 | 28 | A complaint with a customer's REF or docket is on that customer's card | DONE | #912 (Part 217) |
-| 29 | Field officers' points feed a "recommended for termination" list at Hope Admin | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 29 | Field officers' points feed a "recommended for termination" list at Hope Admin | PARTLY: built as the same card (A139): a field officer under the bar in every measured week, at least two, reads "Recommended: termination"; it only recommends (nobody is told, switched off or paid by it); it waits for the owner to type the bars; not built: a recorded or sent recommendation | #979 (Part 266) |
 
 ## The eleven matters of 19 December
 

@@ -4,7 +4,7 @@
     "c": 36,
     "k": 381,
     "n": 117,
-    "sure": 2276
+    "sure": 2288
   },
   "made": "2026-12-12",
   "rows": {
@@ -3728,6 +3728,12 @@
       "note": "",
       "sw": "Faili ya matengenezo ya magari (inasubiri)"
     },
+    "EN-38130e": {
+      "en": "measured",
+      "flag": "",
+      "note": "",
+      "sw": "imepimwa"
+    },
     "EN-381932": {
       "en": "Open the customer in Defaulters Followup, set the follow-up status and write the comment; if they promised to pay, enter the promise date and amount. Promises show on Promise to Pay.",
       "flag": "n",
@@ -4093,6 +4099,12 @@
       "flag": "",
       "note": "",
       "sw": "Jumla iliyotiliwa shaka: TZS {1}"
+    },
+    "EN-3db03f": {
+      "en": "When is somebody flagged with a warning or recommended for termination?",
+      "flag": "",
+      "note": "",
+      "sw": "Mtu anawekewa alama ya onyo au ya kuachishwa lini?"
     },
     "EN-3db0dd": {
       "en": "Assessment plan reviewed (who to visit, max loans marked)",
@@ -4489,6 +4501,12 @@
       "flag": "",
       "note": "",
       "sw": "Imekubaliwa"
+    },
+    "EN-43be48": {
+      "en": "Too few weeks",
+      "flag": "",
+      "note": "",
+      "sw": "Wiki chache mno"
     },
     "EN-43cc16": {
       "en": "South Pemba",
@@ -5198,6 +5216,12 @@
       "note": "",
       "sw": "iliyokusanywa {2}"
     },
+    "EN-50447f": {
+      "en": "Under the bar {1} of {2}",
+      "flag": "",
+      "note": "",
+      "sw": "Chini ya kiwango wiki {1} kati ya {2}"
+    },
     "EN-509779": {
       "en": "Collected includes Iliyonasia",
       "flag": "",
@@ -5269,6 +5293,12 @@
       "flag": "",
       "note": "",
       "sw": "inaonyeshwa kwenye ukurasa wa Orodha ya Kazi za Siku kwa kila kiongozi wa cheo hicho"
+    },
+    "EN-51de2b": {
+      "en": "before",
+      "flag": "",
+      "note": "",
+      "sw": "kabla ya kuanza wadhifa"
     },
     "EN-51df13": {
       "en": "Reason (required)",
@@ -5437,6 +5467,12 @@
       "flag": "",
       "note": "",
       "sw": "Kamisheni ya makusanyo"
+    },
+    "EN-540b30": {
+      "en": "No bar",
+      "flag": "",
+      "note": "",
+      "sw": "Hakuna kiwango"
     },
     "EN-540c44": {
       "en": "Authorised by manager -- awaiting funding",
@@ -5701,6 +5737,12 @@
       "flag": "",
       "note": "",
       "sw": "Duara dogo jekundu lenye + ndani, kando ya jina la mteja (mara nyingi baada ya d), linaonyesha mteja wa Ufuatiliaji wa ziada (Extra followup): mteja wa zamani, au mwenye orodha ya ufuatiliaji wa ziada. Iko kwenye kadi ya mteja: weka alama kwenye kifo, ulemavu wa kudumu, notisi ya madai, broker, kesi mahakamani, kufilisika au hajulikani alipo, andika maoni na viambatisho, hifadhi. Endelea kumfuatilia kama kawaida."
+    },
+    "EN-58ace4": {
+      "en": "How do I see the leaders and officers with the fewest points?",
+      "flag": "",
+      "note": "",
+      "sw": "Naonaje viongozi na maafisa wenye pointi chache zaidi?"
     },
     "EN-58bbca": {
       "en": "Debt crisis",
@@ -7207,6 +7249,12 @@
       "flag": "",
       "note": "",
       "sw": "Wasilisho"
+    },
+    "EN-6e95bd": {
+      "en": "Not measured",
+      "flag": "",
+      "note": "",
+      "sw": "Haijapimwa"
     },
     "EN-6e9d56": {
       "en": "recovered {4} ({5})",
@@ -9566,6 +9614,12 @@
       "note": "",
       "sw": "Rekodi ya mwombaji kwenye idhini ya imprest inanisaidiaje kuamua?"
     },
+    "EN-918ed6": {
+      "en": "Recommended: termination",
+      "flag": "",
+      "note": "",
+      "sw": "Apendekezwa kuachishwa kazi"
+    },
     "EN-9192af": {
       "en": "FUND-{1}",
       "flag": "k",
@@ -10849,6 +10903,12 @@
       "flag": "",
       "note": "",
       "sw": "Anaishi na familia"
+    },
+    "EN-a53c53": {
+      "en": "Type each role's weekly points bar in Settings, Performance watch (ROLE=points, separated by ;). Somebody is flagged only when under the bar in every week that was measured, and at least two: a leader reads Warning, an officer Recommended: termination. With no bar nobody is flagged. It is a recommendation only: a person decides.",
+      "flag": "",
+      "note": "",
+      "sw": "Andika kiwango cha pointi kwa wiki cha kila wadhifa kwenye Settings, Ufuatiliaji wa utendaji (ROLE=pointi, tenganisha kwa ;). Mtu anawekewa alama akiwa chini ya kiwango katika kila wiki iliyopimwa, na wiki mbili au zaidi: kiongozi anaonyesha Onyo, afisa Apendekezwa kuachishwa kazi. Bila kiwango hakuna anayewekewa alama. Ni pendekezo tu: mtu ndiye anayeamua."
     },
     "EN-a54429": {
       "en": "Move to REF#",
@@ -15410,6 +15470,12 @@
       "note": "",
       "sw": "Mauzo (yaliyoidhinishwa)"
     },
+    "EN-e9c455": {
+      "en": "Warning",
+      "flag": "",
+      "note": "",
+      "sw": "Onyo"
+    },
     "EN-e9d2ef": {
       "en": "Recovered",
       "flag": "",
@@ -15595,6 +15661,12 @@
       "flag": "",
       "note": "",
       "sw": "Makusanyo: {4}{5}"
+    },
+    "EN-ed2281": {
+      "en": "At Hope Admin, the Performance watch card: press its button. It lists GMOs, OPMs, managers and field officers for the last finished weeks (4, or 2 to 8 in Settings), fewest points first, by the Points report's own points. A week that was not measured shows a dash, not nought. It only recommends: it warns and switches off nobody.",
+      "flag": "",
+      "note": "",
+      "sw": "Hope Admin, kadi ya Ufuatiliaji wa utendaji: bonyeza kitufe chake. Inaorodhesha GMO, OPM, meneja na maafisa wa shambani kwa wiki zilizoisha (4, au 2 hadi 8 kwenye Settings), mwenye pointi chache kwanza, kwa pointi zile zile za ripoti ya Pointi. Wiki isiyopimwa inaonyesha mstari, si sifuri. Inapendekeza tu: haionyi wala kumtoa mtu kazini."
     },
     "EN-ed2602": {
       "en": "expected snapshot(s): {3}",
@@ -16869,5 +16941,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2810
+  "total": 2822
 }
