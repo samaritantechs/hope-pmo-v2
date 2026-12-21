@@ -52,7 +52,7 @@ import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, impre
   imprestQueue, imprestDecide, imprestRetire, imprestPhotos, imprestReport, imprestFund,
   imprestRoutes, imprestRoutesSave, imprestConfirm, imprestRelease,
   imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck,
-  imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto } from './imprest.js';
+  imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto, imprestRecord } from './imprest.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -13951,6 +13951,8 @@ const FN = {
   imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto,
   // The Imprest check tab: every retired request, checked or flagged (handbook, item 7 of the 12 Dec standing order).
   imprestCheckQueue, imprestCheck,
+  // The imprest record (handbook Part 264, item 16 of the 12 Dec order): how a person's past trips went, read only.
+  imprestRecord,
   /* THE DAILY CHECKLIST -- the plan (per role, per weekday) and a leader's own day. See _lib/checklist.js. */
   checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet,
   /* PHONE NOTIFICATIONS -- turned on and off from the bell. See _lib/push.js. */
@@ -14388,6 +14390,8 @@ const FN_TAB = {
   imprestFollowupPhotos: ['impreq', 'impappr', 'imprep', 'impchk'], imprestFollowupPhoto: ['impreq', 'impappr', 'imprep', 'impchk'],
   // The Imprest check tab (item 7 of the 12 Dec standing order): every retired request, until an admin checks or flags it.
   imprestCheckQueue: ['impchk'], imprestCheck: ['impchk'],
+  // The imprest record (handbook Part 264): a requester's own, or any reviewer's -- the function narrows further (a requester is given their own and nobody else's), same shape as imprestPhotos above. It writes nothing.
+  imprestRecord: ['impreq', 'impappr', 'imprep', 'impchk'],
   /* THE DAILY CHECKLIST. The plan is managed where the bonus is (bonusplan); the day is worked
      on its own tab (checklist); a photo opens for its owner from the tab, and for the GM from
      the board -- so either tab opens it, and the function itself checks whose it is. */

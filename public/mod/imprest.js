@@ -529,6 +529,68 @@ function imprestDetailsDrawer_(r, opts){
    tools/browser-checks/portal-imprest-retire.mjs walks this form against the real server. */
 var IMPREST_RETIRE_INFLIGHT = {};
 var IMPREST_FEEDBACK_REQUIRED = true;
+/* THE IMPREST RECORD AND THE SELF-ASSESSMENT BOXES (handbook Part 264, item 16 of the 12 Dec order). The server works the record out (imprestRecord, api/_lib/imprest.js: the plain
+   average of the latest five scored retired trips; a trip is scored from the five boxes the traveller ticked on the retirement form and from the admin's check) and holds the words
+   of the boxes (imprestMine -> selfTickList), so this page has no second copy of either. The record is a NOTE for the requester and a RECOMMENDATION beside the decision for the
+   approver: nothing here approves, reduces or refuses anything. The boxes are OPTIONAL and never hold a retirement back. IMPREST_SELF_TICKS is empty when the book does not keep
+   them yet, and the form then shows no block. */
+var IMPREST_SELF_TICKS = [];
+function imprestSelfTicksHtml_(list){
+  if (!list || !list.length) return '';
+  return '<div class="fld" id="irTicks"><label>Tathmini ya haraka (si lazima) / Quick self-assessment (optional)</label>'
+    + list.map(function(t, i){
+        return '<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:5px 0;font-weight:normal">'
+          + '<input type="checkbox" id="irTk'+i+'" style="margin-top:3px"> <span>'+esc(t.sw)+' <span class="mut">/ '+esc(t.en)+'</span></span></label>';
+      }).join('')
+    + '<div class="mut" style="font-size:11px;margin-top:3px">Si lazima, na haizuii retirement. Wastani wa safari zako unaonekana kwa mwidhinishaji. '
+    + '/ Optional, and it never holds a retirement back. The average of your trips is seen by the approver.</div></div>';
+}
+/** One character a box in the order they are drawn, 1 ticked and 0 not; '' when none is ticked (nothing is sent then). */
+function imprestSelfTicksRead_(list){
+  if (!list || !list.length) return '';
+  var s = '', any = false;
+  list.forEach(function(t, i){ var el = $('#irTk'+i), on = !!(el && el.checked); if (on) any = true; s += on ? '1' : '0'; });
+  return any ? s : '';
+}
+/** The requester's own note above the request form: their average, and that funding may be reduced when it is low. Nothing when they have no scored trip yet. */
+function imprestRecordNote_(rec){
+  if (!rec || !rec.ok || !rec.n || rec.avg == null) return '';
+  return '<div class="note" id="imqRecord" style="margin:8px 0;display:block"><b>Rekodi yako ya imprest / Your imprest record: '+esc(String(rec.avg))+'%</b> '
+    + '<span style="font-size:12px">&mdash; wastani wa safari zako '+esc(String(rec.n))+' za mwisho zilizopimwa. Ufadhili wa ombi lako lijalo unaweza kupunguzwa ikiwa wastani huu ni mdogo. '
+    + '/ the average of your last '+esc(String(rec.n))+' scored trips. Funding for your next request may be reduced if this average is low.</span></div>';
+}
+/** The record of whoever asked, beside the approver's decision: the facts, trip by trip, and the owner's line only when the owner typed one in Settings. */
+function imprestRecordCard_(d){
+  if (!d || !d.ok || d.notReady) return '';
+  var own = d.who === 'own';
+  var h = '<div class="note" id="imdRecordCard" style="margin:8px 0;display:block;max-width:none"><b>Rekodi ya imprest ya '+(own ? 'yako mwenyewe' : 'mwombaji')
+    + ' / '+(own ? 'Your own' : 'The requester\'s')+' imprest record</b>';
+  if (!d.n || d.avg == null) {
+    return h + '<div style="font-size:12px;margin-top:3px">Hakuna safari iliyopimwa bado (retirement iliyokaguliwa, au yenye tathmini ya mhusika). '
+      + '/ No scored trip yet (a retirement that was checked, or that carries the traveller\'s own assessment).</div></div>';
+  }
+  h += ': <b>'+esc(String(d.avg))+'%</b> <span class="mut" style="font-size:11.5px">katika safari '+esc(String(d.n))+' za mwisho zilizopimwa / over the last '+esc(String(d.n))+' scored trips</span>'
+    + '<div style="font-size:11.5px;margin-top:4px">' + (d.trips || []).map(function(t){
+        return '<div>'+esc(t.travelDate || '—')+' · '+esc(t.destination || '—')
+          + ' — kujitathmini / own '+(t.own == null ? '—' : esc(String(t.own))+'%')
+          + ' · ukaguzi / check '+(t.check == null ? '—' : esc(String(t.check))+'%')
+          + ' → <b>'+esc(String(t.score))+'%</b></div>';
+      }).join('') + '</div>';
+  if (d.ticksOn === false) {
+    h += '<div class="mut" style="font-size:11px;margin-top:4px">Tathmini za wasafiri (visanduku vya kujitathmini) bado hazihifadhiwi kwenye mfumo huu; rekodi hii ni ya ukaguzi wa admin pekee. '
+      + '/ Travellers\' self-assessments are not kept in this system yet; this record is the admin\'s check alone.</div>';
+  }
+  h += '</div>';
+  if (d.verdict === 'below') {
+    h += '<div class="note bad" style="margin:0 0 8px;display:block;max-width:none">Wastani ('+esc(String(d.avg))+'%) uko chini ya mstari wa '+esc(String(d.low))+'% uliowekwa kwenye Settings &mdash; fikiria kuidhinisha kiasi kidogo kuliko kilichoombwa. '
+      + 'Huu ni ushauri tu; uamuzi ni wako. / The average ('+esc(String(d.avg))+'%) is under the '+esc(String(d.low))+'% line set in Settings &mdash; consider approving less than was asked. '
+      + 'This is advice only; the decision is yours.</div>';
+  } else if (d.verdict === 'ok') {
+    h += '<div class="note" style="margin:0 0 8px;display:block;max-width:none">Wastani ('+esc(String(d.avg))+'%) uko sawa au juu ya mstari wa '+esc(String(d.low))+'%: rekodi haitoi sababu ya kupunguza. '
+      + '/ The average ('+esc(String(d.avg))+'%) is on or over the '+esc(String(d.low))+'% line: the record gives no reason to approve less.</div>';
+  }
+  return h;
+}
 var IMPREST_NEED_OFFICER_FEEDBACK = 'Andika tathmini yako mwenyewe ya safari hii. / Write your own assessment of this trip.';
 var IMPREST_NEED_CUSTOMER_FEEDBACK = 'Andika maoni ya mteja au mahali ulipotembelea. / Write feedback from the customer or place you visited.';
 
@@ -567,6 +629,7 @@ function imprestRetireDrawer_(r){
         + '<textarea id="irCfb" rows="3" maxlength="1000"></textarea>'
         + '<div class="mut" style="font-size:11px;margin-top:3px">Mteja au wenyeji walisema nini. / What the customer or the people there said.</div></div>'
       : '')
+    + imprestSelfTicksHtml_(IMPREST_SELF_TICKS)
     + [1,2,3].map(function(i){
         return '<div class="fld"><label>Picha ya risiti '+i+' / Receipt photo '+i+(i===1?' *':'')+'</label>'
           + '<input id="irP'+i+'" type="file" accept="image/*">'
@@ -636,9 +699,12 @@ function imprestRetireDrawer_(r){
     /* Sent only when the boxes are on the form: a form without them sends NEITHER field, which is how
        the server tells a page that has no box (it says to reload) from a box left empty. */
     if (ofb || cfb) { send.officerFeedback = ofbText; send.customerFeedback = cfbText; }
+    /* The optional quick self-assessment (Part 264): sent only when at least one box is ticked, and nothing about it ever stops the filing. */
+    var tk = imprestSelfTicksRead_(IMPREST_SELF_TICKS); if (tk) send.selfTicks = tk;
     srv('imprestRetire', send).then(function(d){
         delete IMPREST_RETIRE_INFLIGHT[r.id];
         toast('Retirement imewasilishwa · halisi '+money(d.total)+' · salio '+money(d.balance)
+          + (d.selfTicks === 'not kept' ? ' · tathmini ya haraka haikuhifadhiwa / the quick self-assessment was not kept' : '')
           + (d.pushed ? ' · simu ' + d.pushed + ' imearifiwa / phone(s) buzzed' : '')
           + (d.pushNote ? ' · arifa ya simu: ' + d.pushNote : ''));
         closeDrawer(); render({ force:true });
@@ -817,7 +883,9 @@ function imprestScopeStaffWire_(){
 }
 
 VIEWS.impreq = function(){
-  return srv('imprestMine', {}).then(function(d){
+  /* The record is asked in the same wave as the page and is only a note: a failure of it (an older server, a gate) leaves the note out and never the page. */
+  return Promise.all([srv('imprestMine', {}), srv('imprestRecord', {}).catch(function(){ return null; })]).then(function(both){
+    var d = both[0], rec = both[1];
     if (d.notReady) { HEAD = imprestNotReady_(); S.rows=[]; S.cols=[]; ONROW=null; return; }
     var rows = d.rows||[], roles = d.roles||[];
     /* The signed-in code's own role, and whether the approver has priced it. It is on the box
@@ -841,6 +909,7 @@ VIEWS.impreq = function(){
     /* Whether a retirement needs its two feedback boxes: the server's word (imprestMine), kept for the
        retirement form, which is opened from this screen's rows and from an e-mail's deep link alike. */
     IMPREST_FEEDBACK_REQUIRED = d.feedbackRequired !== false;
+    IMPREST_SELF_TICKS = d.selfTicks ? (d.selfTickList || []) : [];
     HEAD = imprestConfirmCard_(IMPREST_CONFIRM_ROWS)
       + '<div class="kpis">'
       + kpi('Maombi yangu / My requests', money(rows.length))
@@ -868,6 +937,7 @@ VIEWS.impreq = function(){
          (imprestMine → unfundedNote, the one imprestRetire refuses with), said up front. */
       + (unfunded.length ? '<div class="note bad" style="margin:8px 0;display:block">⛔ <b>Retirement imefungwa / Retirement is closed.</b> '
         + esc(d.unfundedNote || '') + '</div>' : '')
+      + imprestRecordNote_(rec)
       + '<div class="card"><div class="card-h">Ombi jipya / New imprest request'
         + '<span class="sub">chanya = gharama halisi / positive costs, seva inahesabu upya kwa kiwango cha wadhifa / the server recomputes at the role\'s own rate</span></div>'
         + '<div class="cleanbox">'
@@ -1149,6 +1219,7 @@ function imprestDecideDrawer_(r){
     + imprestScopeDivHtml_(r)
     + imprestCostingHtml_(r)
     + imprestOpmHtml_(r)
+    + '<div id="imdRec" data-id="'+esc(r.id)+'"></div>'
     + '<div class="mut" style="font-size:11px">Malipo: '+esc(r.payMode||'—')+' · '+esc(r.accountNo||'—')+' · '+esc(r.recipientName||r.fullName||'')+'</div>'
     /* The box starts at what the OPM confirmed, which may be less than was asked; the ceiling is still what was asked. */
     + '<div class="fld"><label>Kiasi cha kuidhinisha / Amount to approve (≤ '+money(r.total)+')'+(r.opmAmount!=null && r.opmAmount!==r.total ? ' · OPM: '+money(r.opmAmount) : '')+'</label>'
@@ -1156,6 +1227,11 @@ function imprestDecideDrawer_(r){
     + '<div class="fld"><label>Maoni / Comment</label><textarea id="imdCmt" rows="3" placeholder="Lazima ukikataa. / Required when rejecting."></textarea></div>'
     + '<button class="btn w" id="imdOk" style="margin-top:8px">Idhinisha / Approve</button>'
     + '<button class="btn w ghost danger" id="imdNo" style="margin-top:6px">Kataa / Reject</button>');
+  /* The requester's record, beside the decision (Part 264): asked once the drawer is up, never holding it back; an answer that comes after another request's drawer
+     replaced this one is dropped (the slot carries the request it was made for). */
+  srv('imprestRecord', { id: r.id }).then(function(d){
+    var box = $('#imdRec'); if (box && box.getAttribute('data-id') === String(r.id)) box.innerHTML = imprestRecordCard_(d);
+  }, function(){});
   var send = function(approve){
     if (approve){ var amt=$('#imdAmt').value; if (amt===''||!(Number(amt)>0)){ toast('Andika kiasi cha kuidhinisha. / Enter the amount to approve.', true); return; } }
     var b=$('#imdOk'), n=$('#imdNo'); if (b) b.disabled=true; if (n) n.disabled=true;

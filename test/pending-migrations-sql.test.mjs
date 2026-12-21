@@ -3,7 +3,7 @@
      "By next week you'll give analysis sql to check progress of all what you need to see"
                                                                    -- the owner, 12 Dec 2026, item 25
 
-   The file is pasted into the owner's SQL editor on the live book, and it answers one row for each of the fourteen migration files since
+   The file is pasted into the owner's SQL editor on the live book, and it answers one row for each of the fifteen migration files since
    RUN-ME-104 that change the book: run, not run, or only partly run. So this test holds what must stay true of it, and of the list it is read
    against (tools/db-checks/pending-migrations-model.mjs):
      - it is one read only transaction, it names no write, it fits in one paste (under 10,000 characters: CHAT.md section 7), it is flush-left,
@@ -60,11 +60,11 @@ test('the objects it looks for are exactly the model\'s, file by file and in the
   const got = [...w.matchAll(/\('(\d{3})', '([^']+)'\)/g)].map(m => [m[1], m[2]]);
   const want = FILES.flatMap(f => f.makes.map(n => [f.n, n]));
   assert.deepEqual(got, want);
-  assert.equal(want.length, 25, 'twenty-five objects are looked for (RUN-ME-119 has none; RUN-ME-126 adds one, Part 263)');
+  assert.equal(want.length, 26, 'twenty-six objects are looked for (RUN-ME-119 has none; RUN-ME-126 and RUN-ME-127 add one each, Parts 263 and 264)');
   assert.equal(new Set(got.map(g => g[1])).size, got.length, 'no object is named twice');
 });
 
-test('the rows it prints are the model\'s fourteen files in order, and each row\'s words name what the file adds', () => {
+test('the rows it prints are the model\'s fifteen files in order, and each row\'s words name what the file adds', () => {
   const d = line('d(file, name, adds) as (values ');
   assert.ok(d, 'the list of rows (d) is one line of the file');
   const got = [...d.matchAll(/\('(\d{3})', '(RUN-ME-[^']+\.sql)', '([^']+)'\)/g)].map(m => ({ n: m[1], file: m[2], adds: m[3] }));
@@ -138,9 +138,9 @@ test('the model: a column needs its table, a closure drops what hangs on a missi
   assert.deepEqual([...expand(new Set(['column followup_photos.imprest_id']))].sort(), ['column followup_photos.imprest_id', 'table followup_photos']);
   const none = expectedRows(new Set());
   const all = expectedRows(new Set(ALL));
-  assert.equal(none.length, 14);
-  assert.deepEqual(none.map(r => r.state).filter((s, i) => FILES[i].makes.length > 0), Array(13).fill(WORDS.pending));
-  assert.deepEqual(all.map(r => r.state).filter((s, i) => FILES[i].makes.length > 0), Array(13).fill(WORDS.applied));
+  assert.equal(none.length, 15);
+  assert.deepEqual(none.map(r => r.state).filter((s, i) => FILES[i].makes.length > 0), Array(14).fill(WORDS.pending));
+  assert.deepEqual(all.map(r => r.state).filter((s, i) => FILES[i].makes.length > 0), Array(14).fill(WORDS.applied));
   assert.equal(none.find(r => r.n === '119').state, WORDS.cannot);
   assert.equal(all.find(r => r.n === '119').state, WORDS.cannot, 'RUN-ME-119 leaves nothing to read, whatever else the book holds');
   const half = expectedRows(new Set(['table fo_training']));

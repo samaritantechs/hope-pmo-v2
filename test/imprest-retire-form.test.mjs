@@ -31,6 +31,7 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const { portalApi } = await import('../api/_lib/portal-core.js');
 const { NEED_OFFICER_FEEDBACK, NEED_CUSTOMER_FEEDBACK, RETIRE_FORM_OLD } = await import('../api/_lib/imprest.js');
+const { SELF_TICKS } = await import('../api/_lib/imprest-record.js');
 
 const read = f => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
 const MOD = read('../public/mod/imprest.js');
@@ -113,6 +114,8 @@ function formWorld(opts = {}) {
   vm.createContext(ctx);
   vm.runInContext(FORM_SRC, ctx);
   if (opts.required === false) vm.runInContext('IMPREST_FEEDBACK_REQUIRED = false;', ctx);
+  /* The five optional boxes of the quick self-assessment (item 16, handbook Part 264): the words the server hands the page (imprestMine -> selfTickList). */
+  if (opts.ticks) vm.runInContext('IMPREST_SELF_TICKS = ' + JSON.stringify(opts.ticks) + ';', ctx);
   w.open = () => vm.runInContext('imprestRetireDrawer_', ctx)({ id: 'req-1', destination: 'MOROGORO', travelDate: TODAY, approved: 20000,
     fareAmount: 0, accomAmount: 20000, other1Amount: 0, other2Amount: 0, other3Amount: 0 });
   w.photo = async () => { w.els.irP1.files = [{ size: 900000 }]; w.els.irP1.onchange(); await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r)); };
@@ -176,7 +179,11 @@ test('with both boxes filled the form sends ONE retirement carrying both texts, 
   assert.ok(a > 0 && b > a);
   const reads = [...new Set([...SERVER.slice(a, b).matchAll(/\ba\.([A-Za-z_]\w*)/g)].map(m => m[1]))].sort();
   assert.ok(reads.includes('officerFeedback') && reads.includes('customerFeedback') && reads.includes('photos') && reads.length >= 10, 'the server\'s own reads were found: ' + reads.join(', '));
-  const missing = reads.filter(k => !(k in args));
+  /* The one argument the form sends only when it has something to say: the quick self-assessment (item 16), which is optional and never a reason to refuse
+     a retirement. It is named here so that the list cannot quietly grow: any other argument the server reads must be one the form always sends. */
+  const OPTIONAL = ['selfTicks'];
+  assert.ok(reads.includes('selfTicks'), 'the server reads the optional boxes (the pin below would otherwise name a field nobody reads)');
+  const missing = reads.filter(k => !(k in args) && !OPTIONAL.includes(k));
   assert.deepEqual(missing, [], 'the server reads these arguments and the retirement form does not send them: ' + missing.join(', '));
 });
 
@@ -198,6 +205,49 @@ test('where the server says the boxes are not needed, the form draws none and se
   await w.send();
   assert.equal(w.sent.length, 1, 'the retirement goes as it always did');
   assert.ok(!('officerFeedback' in w.sent[0][1]) && !('customerFeedback' in w.sent[0][1]), 'neither field: that is how the server tells a form with no box from a box left empty');
+});
+
+test('the quick self-assessment (item 16): five OPTIONAL boxes after the two feedback boxes; none ticked sends no selfTicks at all, ticked ones go as one character a box in order', async () => {
+  const w = formWorld({ ticks: SELF_TICKS }); w.open(); await w.photo();
+  assert.equal(SELF_TICKS.length, 5);
+  for (let i = 0; i < SELF_TICKS.length; i++) assert.ok(w.els['irTk' + i], 'box ' + i + ' is on the form');
+  assert.match(w.html, /Tathmini ya haraka \(si lazima\) \/ Quick self-assessment \(optional\)/, 'the block says in both languages that it is optional');
+  for (const t of SELF_TICKS) assert.ok(w.html.includes(t.sw) && w.html.includes(t.en), 'the words the server holds are the words drawn: ' + t.id);
+  const at = id => w.html.indexOf('id="' + id + '"');
+  assert.ok(at('irCfb') < at('irTicks') && at('irTicks') < at('irP1') && at('irP1') < at('irSend'), 'after the two feedback boxes, before the receipts');
+  w.type('irOfb', 'Went well.'); w.type('irCfb', 'Satisfied.');
+  await w.send();
+  assert.equal(w.sent.length, 1, 'nothing ticked is no reason to hold the retirement back');
+  assert.ok(!('selfTicks' in w.sent[0][1]), 'and a form with no box ticked sends NO answer');
+
+  const w2 = formWorld({ ticks: SELF_TICKS }); w2.open(); await w2.photo();
+  w2.type('irOfb', 'Went well.'); w2.type('irCfb', 'Satisfied.');
+  w2.els.irTk0.checked = true; w2.els.irTk2.checked = true; w2.els.irTk3.checked = true;
+  await w2.send();
+  assert.equal(w2.sent.length, 1);
+  assert.equal(w2.sent[0][1].selfTicks, '10110', 'boxes one, three and four, in the order they stand on the form');
+});
+
+test('a server that keeps no boxes: the form draws none, sends none, and the retirement goes as it always did', async () => {
+  const w = formWorld(); w.open(); await w.photo();
+  assert.equal(w.els.irTicks, undefined); assert.equal(w.els.irTk0, undefined);
+  assert.doesNotMatch(w.html, /self-assessment \(optional\)/);
+  w.type('irOfb', 'a'); w.type('irCfb', 'b');
+  await w.send();
+  assert.equal(w.sent.length, 1);
+  assert.ok(!('selfTicks' in w.sent[0][1]));
+});
+
+test('when the boxes could not be kept the filing says so, in the toast, and the retirement is still filed', async () => {
+  const w = formWorld({ ticks: SELF_TICKS, srv: () => Promise.resolve({ total: 20000, balance: 0, selfTicks: 'not kept' }) }); w.open(); await w.photo();
+  w.type('irOfb', 'a'); w.type('irCfb', 'b'); w.els.irTk1.checked = true;
+  await w.send();
+  assert.equal(w.closed, 1, 'filed');
+  assert.match(w.toasts.at(-1)[0], /tathmini ya haraka haikuhifadhiwa \/ the quick self-assessment was not kept/);
+  const ok = formWorld({ ticks: SELF_TICKS, srv: () => Promise.resolve({ total: 20000, balance: 0, selfTicks: 'kept' }) }); ok.open(); await ok.photo();
+  ok.type('irOfb', 'a'); ok.type('irCfb', 'b'); ok.els.irTk1.checked = true;
+  await ok.send();
+  assert.doesNotMatch(ok.toasts.at(-1)[0], /haikuhifadhiwa/, 'nothing is said when they were kept');
 });
 
 test('with no photo the form still refuses, and that reason stays on the form as well', async () => {
