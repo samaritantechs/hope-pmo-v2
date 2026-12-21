@@ -377,6 +377,8 @@ test('Training, the page side: the form\'s chosen note is never replayed from a 
   const handler = call.slice(call.indexOf("$('#swapBtn').onclick"), call.indexOf("if (canSwap) {"));
   assert.match(handler, /setItem\('hopeCodeWeek', lastFridayKey_\(\)\)/, 'the portal discards a stored code unless hopeCodeWeek is this week\'s key');
   assert.match(handler, /getItem\('hopeCodeWeek'\)/, 'a code with a stale or missing stamp is asked for again, not trusted');
+  // The REGISTRATION keeps the code for the portal too (so the switch never asks twice), so it stamps the same week key beside it.
+  assert.match(call, /setItem\('hopeCode', regRole === 'officer' \? pass : code\); localStorage\.setItem\('hopeCodeWeek', lastFridayKey_\(\)\);/, 'a code kept at registration carries this week\'s stamp, or the portal drops it at its first load');
   // Stale words that earlier text claimed: the helper card promised a note "reaches every field officer the moment it is saved".
   const cards = fs.readFileSync(path.join(ROOT, 'api/_lib/claudian-cards-data.js'), 'utf8');
   assert.doesNotMatch(cards, /reaches every field officer the moment it is saved/);
