@@ -151,7 +151,8 @@ function liftColourRule() {
 
 /* weeklyLeaderBoards(d), lifted with board() stubbed to CAPTURE its arguments rather than
    render HTML -- the real col()/money()/pct() so the figures in a captured board are the
-   real ones, never a stand-in that happens to pass. */
+   real ones, never a stand-in that happens to pass. The builders live in their own module
+   (public/mod/wkroles.js, handbook Part 260), which is RUN whole on those helpers. */
 function liftWeeklyLeaderBoards() {
   const src = appSrc();
   const grab = re => {
@@ -167,9 +168,7 @@ function liftWeeklyLeaderBoards() {
     grab(/function col\(key, label, kind\)\{[^\n]*\}/),
     grab(/function money\(n\)\{[\s\S]*?\}/),
     grab(/function pct\(v\)\{[\s\S]*?\n\}/),
-    grab(/var LEAD_LABELS = \{[\s\S]*?\};/),
-    grab(/function weeklyLeaderBoards\(d\)\{[\s\S]*?\n\}/),
-    grab(/function weeklyCreditMonthly\(d\)\{[\s\S]*?\n\}/),
+    page('wkroles'),
     'return { weeklyLeaderBoards: weeklyLeaderBoards, weeklyCreditMonthly: weeklyCreditMonthly,'
       + ' captured: function(){ return BOARDS_CAPTURED; } };',
   ].join('\n');
@@ -1485,11 +1484,11 @@ test('Weekly Report: the Team name goes red beside its own board\'s red percenta
    the same way Teams & Staff resolves it, portfolioByTeam_), and the client needed no new case
    for it -- it is read by weeklyLeaderBoards exactly as any other role column would be. */
 test('weeklyLeaderBoards: PMO collection officers get an eighth board, labelled plainly, and every board carries a mean-of-named-rows average', () => {
-  const core = appCore();
-  const fn = core.slice(core.indexOf('function weeklyLeaderBoards'), core.indexOf('/* =====', core.indexOf('function weeklyLeaderBoards') + 100));
+  const mod = page('wkroles');
+  const fn = mod.slice(mod.indexOf('function weeklyLeaderBoards'), mod.indexOf('/* CREDIT ANALYSTS'));
   // leadCols' OWN fallback default (used only if the server ever sends nothing) now lists all
   // eight, so a caller with no d.leadCols still gets the new board, not seven of eight.
-  assert.ok(/var cols = d\.leadCols \|\| \[.*'collection'\]/.test(fn), 'the fallback default also names collection');
+  assert.ok(/var colKeys = d\.leadCols \|\| \[.*'collection'\]/.test(fn), 'the fallback default also names collection');
 
   const d = {
     teamRows: [
@@ -1524,10 +1523,10 @@ test('weeklyLeaderBoards: PMO collection officers get an eighth board, labelled 
   assert.ok(byId.wl_collection.rows.some(r => r.leader === '(hakuna / nobody named)' && r.teamList === 'LUGUMI'),
     'an un-PMO\'d team is named under the prompt-to-fill-it-in bucket, never quietly missing');
 
-  // The other, pre-existing role (opm) is UNCHANGED in shape -- same label rule as before
-  // (bare uppercase, no override), and it now carries the identical average clause too.
+  // The other role in this data (opm) has its OWN measures since handbook Part 260 (test/weekly-role-boards.test.mjs reads them), but keeps
+  // the same label rule as before (bare uppercase, no override) and the same average clause, its own percentages first.
   assert.equal(byId.wl_opm.title, 'Kwa OPM / By OPM', 'an ordinary role keeps its plain bare-key header');
-  assert.ok(/avg of those named: Col/.test(byId.wl_opm.sub), 'every board gets the same average clause, not only the new one');
+  assert.ok(/avg of those named: Sales /.test(byId.wl_opm.sub), 'every board gets the same average clause, not only the new one');
 });
 
 /* "the credit analyst with its own monthly progress table" -- item 13's own words, the piece
@@ -3112,7 +3111,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The checklist on the PHONE's sheet (callextra.js, handbook Part 180) is a helper module of the call page, fetched by hxScript_ in public/call.html on an officer's tap: no VIEWS, no tab. test/call-extra-page.test.mjs reads it.
   // The follow-up camera (followupphoto.js, handbook Parts 221 and 243) is a helper module of the PORTAL since Part 243: fetched by modLoad_('followupphoto') from mod/imprest.js the first time a camera button is pressed on a customer card that was opened from a follow-up imprest. The camera alone: no VIEWS, no tab, no request of its own. test/imprest-followup-photos.test.mjs reads it.
   // (Training's own module, footrain.js, was a helper module of the call page too until handbook Part 254: the screen is a tab of the portal now, VIEWS.footrain in mod/fofeedback.js, and the file is gone.)
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto'];
+  // The Weekly Report's boards by leader role (wkroles.js, handbook Part 260) are a helper module of the PORTAL too: fetched by modLoad_('wkroles') beside the weekly answer (VIEWS.weekly stays in the core), no VIEWS, no tab. test/weekly-role-boards.test.mjs reads what it does.
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');

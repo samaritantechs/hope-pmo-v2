@@ -166,6 +166,12 @@ const ENTRIES = [
   { id: 'calls-report', tabs: ['calls'],
     sw: { q: 'Call Reports inaonyesha nini?', a: 'Kwa kila afisa: simu, muda wa mazungumzo ya portfolio, simu nje ya portfolio, asilimia ya portfolio na Reached % (kwa simu zilizozidi sekunde {minSecs}).' },
     en: { q: 'What do the Call Reports show?', a: 'For each officer: calls, portfolio talk time, non-portfolio calls, the portfolio share and Reached % (for calls longer than {minSecs} seconds).' } },
+  /* THE WEEKLY REPORT'S BOARDS BY LEADER ROLE (the owner, 19 Dec 2026: "weekly reports tab - on by roles - by OPM, by gmo, by manager, by credit and by bike all had their criteria and columns";
+     handbook Part 260). For the holders of the Weekly Report: what each board at its foot is ranked on, where "nobody named" comes and what it asks for, and the red name against the board's own JUMLA.
+     The plan is public/mod/wkroles.js (WK_PLAN): a role changed there is changed here in the same commit. No figure of a person or of the company. */
+  { id: 'weekly-by-role', tabs: ['weekly'],
+    sw: { q: 'Bodi za viongozi chini ya Weekly Report zinaonyesha nini?', a: 'Weekly Report inaisha na bodi ya kila cheo, bora kwanza: GMO kwa Sales % dhidi ya lengo; Manager kwa Collection %; Credit kwa Overall % (Sales na Count 1-6); Bike kwa Recovery %; OPM kwa wastani wa Sales, Collection, Recovery. PMO COL, RECOVERY, EXPECTED zina bodi moja ya kawaida. \'hakuna / nobody named\' ni ya mwisho: timu zisizo na mtu wa cheo hicho kwenye Teams & Staff. Chini ya JUMLA ya bodi jina au % ni nyekundu.' },
+    en: { q: 'What do the boards by leader at the foot of the Weekly Report show?', a: 'The Weekly Report ends with a board per leader role, best first: GMO on Sales % against target; Manager on Collection %; Credit on Overall % (Sales and Count 1-6); Bike on Recovery %; OPM on the average of Sales, Collection and Recovery %. PMO COL, RECOVERY and EXPECTED keep one plain board. \'nobody named\' is last: teams with that role blank on Teams & Staff. Below its board\'s JUMLA a name or % is red.' } },
   /* THE COMPLAINT REGISTER, AND WHAT PUTS A COMPLAINT ON THE CUSTOMER'S CARD (the owner, 12 Dec 2026, handbook Part 217: "if it is filled with customer ref no or docket no - the complaint goes to customer card
      too"). For the holders of the Complaint Register (customer service): the number box is what attaches a complaint to a customer, and the answer says so in the words the form uses. No figure. */
   { id: 'complaint-register', tabs: ['complaints'],

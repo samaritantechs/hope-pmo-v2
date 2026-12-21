@@ -1241,6 +1241,18 @@ test('weekly lays out Mon-Fri with the week totals', async () => {
   // reflecting okay", the bug SALES_STAGES fixes. l1 and l2 (still at 'approved') count as
   // before; only l4 (never reached approval) sits out.
   assert.equal(d.totals.salesCount, 3);
+  /* THE LOANS COUNT OF EACH TEAM -- the rows that made its Sales figure, counted as they are added (handbook Part 260): the Weekly Report's
+     boards by leader role print it as "Loans" beside Sales. KONGOWE's two (l1 approved, l3 already disbursed) and MBAGALA's one; the
+     company's count is the same 3 the totals strip has always said. */
+  assert.equal(d.teams.find(r => r.team === 'KONGOWE').salesN, 2);
+  assert.equal(d.teams.find(r => r.team === 'MBAGALA').salesN, 1);
+  assert.equal(d.teamTotals.salesN, d.totals.salesCount, 'the teams\' counts add up to the strip\'s own count');
+  // And every figure the role boards roll a leader up from is a field the team rows carry (the module's own list, read from its source).
+  const wk = await readFile(new URL('../public/mod/wkroles.js', import.meta.url), 'utf8');
+  const sums = [...wk.match(/var WK_SUMS = \[([\s\S]*?)\];/)[1].matchAll(/'(\w+)'/g)].map(m => m[1]).filter(f => f !== 'target');
+  assert.ok(sums.length >= 12, 'the module\'s list of rolled-up fields was found');
+  for (const f of sums) assert.ok(f in d.teams[0], 'the weekly answer\'s team rows carry ' + f + ', which the role boards add up');
+  assert.ok('perTarget' in d && d.perTarget > 0, 'and the per-team weekly target the role boards multiply by the teams a leader holds');
 });
 
 test('team progress pairs initial and current decks per team', async () => {
