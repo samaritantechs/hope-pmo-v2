@@ -14370,12 +14370,19 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
   // zone is named to them. A zone-scoped MANAGEMENT holder still cannot write into another zone.
   const scopedHr = { code: 'S', name: 'SCOPED', role: 'GMO', teams: ['KONGOWE', 'NOZONE'], tabs: ['advstaff'] };
   const gReg = await portalApi(db, scopedHr, 'advStaff', {}, NOW);
-  assert.equal(gReg.canEdit, false); assert.match(gReg.readOnlyNote, /Read-only list: staff changes are made by MANAGEMENT or an admin/);
+  // SINCE 22 DEC 2026 (handbook Part 274) the list says the ONE thing a GMO may do on it: "GMO should be able to deactivate field officer ... at hr and staff nav i gave
+  // them (GMO)". It is still read-only in every other way (no save below, and no switch on a card that is not a Field Officer of her zones); test/staff-deactivate.test.mjs
+  // holds the switch itself.
+  assert.equal(gReg.canEdit, false); assert.equal(gReg.canDeactivate, true);
+  assert.match(gReg.readOnlyNote, /Read-only list, with one exception: you may switch off \(Inactive\) a Field Officer of your zones who has left\. Every other change, and bringing somebody back, is made by MANAGEMENT or an admin\./);
   assert.deepEqual(gReg.noZoneTeams, ['NOZONE']);
   assert.deepEqual(gReg.rows.map(r => r.zone), ['DAR EAST', 'DAR EAST', 'DAR EAST']);
   await assert.rejects(() => portalApi(db, scopedHr, 'advStaffSave', { name: 'X Y', zone: 'DAR EAST' }, NOW), e => e.status === 403 && /Read-only/.test(e.message), 'own zone, still read-only');
   await assert.rejects(() => portalApi(db, scopedHr, 'advStaffSave', { name: 'X Y', zone: 'MARA' }, NOW), e => e.status === 403);
-  await assert.rejects(() => portalApi(db, scopedHr, 'advStaffStatus', { id: 'CCC/003/2026', status: 'Inactive' }, NOW), e => e.status === 403 && /Read-only/.test(e.message));
+  // a manager of another zone: refused as before, in the words of the one switch she holds (Part 274: a card of another zone and a card that is not there are one answer)
+  await assert.rejects(() => portalApi(db, scopedHr, 'advStaffStatus', { id: 'CCC/003/2026', status: 'Inactive' }, NOW), e => e.status === 403 && /That staff is not on the list of your zones/.test(e.message));
+  // and a role the Settings row does not name is refused in the old words, on the same card
+  await assert.rejects(() => portalApi(db, { ...scopedHr, role: 'OPM' }, 'advStaffStatus', { id: 'CCC/003/2026', status: 'Inactive' }, NOW), e => e.status === 403 && /Read-only list: staff changes are made by MANAGEMENT or an admin/.test(e.message));
   assert.equal(db._dump('staff_registry').find(r => r.id === 'CCC/003/2026').status, 'Active', 'nothing was written');
   const scopedMgmt = { ...scopedHr, role: 'MANAGEMENT' };
   await assert.rejects(() => portalApi(db, scopedMgmt, 'advStaffSave', { name: 'X Y', zone: 'MARA' }, NOW), e => e.status === 403 && /access to zone MARA/.test(e.message));

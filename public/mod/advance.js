@@ -747,6 +747,9 @@ VIEWS.advstaff = function(){
        they see only staff of their zones/teams - this will help them always say what to update - they cant open staff
        card": the list of their zones, no New button, no card on a row, and the line that says what to send for a change. */
     var edit = d.canEdit !== false;
+    /* ONE THING A READER MAY DO (handbook Part 274): "GMO should be able to deactivate field officer ... at hr and staff nav i gave them (GMO)" -- the owner, 22 Dec 2026.
+       The server says who (d.canDeactivate) and which rows (canOff on the row): the list stays read-only, and a row of theirs opens the small card with the red button alone. */
+    var off = !edit && d.canDeactivate === true;
     HEAD = '<div class="kpis">'
       + kpi('Wafanyakazi / Staff', money(d.total), money(d.active) + ' active')
       + kpi('Zone', money((d.zones||[]).length), (d.zones||[]).join(', '))
@@ -755,6 +758,8 @@ VIEWS.advstaff = function(){
       + (edit ? '' : '<div class="note">🔒 Orodha ya kusoma tu ya wafanyakazi wa zone zako (' + esc((d.zones||[]).join(', ') || '—') + '). Ukiona jina linalokosekana, wadhifa, timu, simu au benki isiyo sahihi, tuma kwa HR / admin: '
           + '<b>JINA KAMILI (kama benki) · WADHIFA · TIMU · SIMU · BENKI + AKAUNTI · TIN</b>. Marekebisho hufanywa na ' + esc(d.editRoles || 'MANAGEMENT') + ' au admin.'
           + ' / Read-only list of your zones\' staff. A missing name or a wrong role, team, phone or bank: send HR / admin <b>full name (as at the bank) · role · team · phone · bank + account · TIN</b>. Changes are made by ' + esc(d.editRoles || 'MANAGEMENT') + ' or an admin.</div>')
+      + (off ? '<div class="note"><b>Field Officer aliyeondoka kazini:</b> bofya jina lake kwenye orodha, kisha kitufe chekundu, kumtoa (Inactive). Ni Field Officer wa zone zako tu; kumrudisha ni kazi ya ' + esc(d.editRoles || 'MANAGEMENT') + ' au admin.'
+          + ' / <b>A Field Officer who has left:</b> tap the name in the list, then the red button, to switch them off (Inactive). Only a Field Officer of your zones; bringing one back is for ' + esc(d.editRoles || 'MANAGEMENT') + ' or an admin.</div>' : '')
       + (d.on === false ? '<div class="note">⚠ ' + esc(d.note || '') + '</div>' : '')
       + (d.noZoneTeams && d.noZoneTeams.length
           ? '<div class="note bad">Timu bila zone kwenye Teams & Staff: ' + esc(d.noZoneTeams.join(', '))
@@ -783,8 +788,9 @@ VIEWS.advstaff = function(){
       col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Start date','date'),
       col('birth_date','Kuzaliwa / Birth date','date'),
       {key:'status', label:'Status', cls:function(r){ return String(r.status||'').toUpperCase()==='INACTIVE' ? 'bad' : 'good'; }}];
-    ONROW = edit ? advStaffForm : null;
-    S.foot = money(d.count) + ' staff · ' + money(d.active) + ' active' + (edit ? '' : ' · kusoma tu / read-only');
+    ONROW = edit ? advStaffForm : off ? advStaffOff : null;
+    S.foot = money(d.count) + ' staff · ' + money(d.active) + ' active' + (edit ? '' : ' · kusoma tu / read-only')
+      + (off ? ' · bofya Field Officer aliyeondoka kumtoa / tap a Field Officer who left to switch them off' : '');
   });
 };
 
@@ -896,6 +902,31 @@ function advStatusBtns_(x){
     + '<button class="btn w good" id="asActive" style="flex:1"' + (inactive ? '' : ' disabled') + '>✓ Active / Anafanya kazi</button>'
     + '<button class="btn w danger" id="asInactive" style="flex:1"' + (inactive ? ' disabled' : '') + '>✕ Inactive / Ameondoka</button>'
     + '</div><div class="fldnote">Bofya nyekundu kumtoa aliyeondoka: anatoka kwenye orodha za maombi, historia inabaki. Kijani humrudisha. / Tap red for someone who left: off every request list, history kept. Green brings them back.</div></div>';
+}
+/* A GMO'S ONE BUTTON ON THE HR STAFF LIST (handbook Part 274): "GMO should be able to deactivate field officer ... at hr and staff nav i gave them (GMO)" -- the owner,
+   22 Dec 2026. The list stays read-only. A row the SERVER marked (x.canOff: an Active card whose role reads as Field Officer, in the viewer's own zones) opens this small
+   card: the name, the ID, the role and the zone the list already shows, and the red button alone. Any other row says in a toast why it opens nothing. Nothing here decides
+   who may: the server refuses everything else (advStaffStatus), and bringing somebody back stays with the people who change the registry. */
+function advStaffOff(x){
+  if (!x) return;
+  if (!x.canOff){
+    toast(String(x.status||'').toUpperCase() === 'INACTIVE'
+      ? 'Tayari Inactive. Kumrudisha (Active) ni kazi ya HR / admin. / Already Inactive. Bringing them back (Active) is for HR / admin.'
+      : 'Unaweza kumtoa Field Officer tu. Kwa mwingine yeyote tuma kwa HR / admin. / You may switch off a Field Officer only. For anyone else, send HR / admin.', true);
+    return;
+  }
+  drawer('<h3>' + esc(x.name) + '</h3>'
+    + '<div class="sub">ID: <b>' + esc(x.id) + '</b> · ' + esc(x.role||'') + ' · ' + esc(x.zone||'') + '</div>'
+    + '<div class="note">Bofya nyekundu kama Field Officer huyu ameondoka kazini: anatoka kwenye orodha za maombi, na hawezi kuingia tena HOPE Calls kwa Staff ID hii; historia yake inabaki. Kumrudisha (Active) hufanywa na HR / admin.'
+      + ' / Tap red if this Field Officer has left: off every request list, and a new sign-in to HOPE Calls with this staff ID is refused; their history is kept. Bringing them back (Active) is done by HR / admin.</div>'
+    + '<button class="btn w danger" id="asOff">✕ Inactive / Ameondoka</button>');
+  $('#asOff').onclick = function(){
+    if (!confirm('Mtoe ' + x.name + ' (Inactive)? Anatoka kwenye orodha za maombi; historia yake inabaki. Kumrudisha ni kazi ya HR / admin.\n\nSet ' + x.name + ' Inactive? Off every request list; their history is kept. Bringing them back is for HR / admin.')) return;
+    var b = $('#asOff'); b.disabled = true;                       // one tap, one ask
+    srv('advStaffStatus', { id: x.id, status: 'Inactive' })
+      .then(function(){ toast(x.name + ' → Inactive'); closeDrawer(); render({ force:true }); })
+      .catch(function(e){ b.disabled = false; toast(String(e.message||e), true); });
+  };
 }
 
 /* =====================================================================================

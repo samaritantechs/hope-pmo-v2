@@ -2848,7 +2848,12 @@ test('advance routing: Roles & access takes the approver role, the code form the
   }
   /* READ-ONLY FOR A GMO -- "grant gmos the staff db, so they see only staff of their zones/teams ... they cant open staff card =
      read only list ... only role MANAGEMENT and I can make the alterations": no New button, no card on a row, the what-to-send line. */
-  assert.ok(/var edit = d\.canEdit !== false;/.test(staffV) && /ONROW = edit \? advStaffForm : null;/.test(staffV), 'a row opens the card only for an editor');
+  assert.ok(/var edit = d\.canEdit !== false;/.test(staffV) && /ONROW = edit \? advStaffForm : off \? advStaffOff : null;/.test(staffV), 'a row opens the card only for an editor');
+  /* ... AND ONE THING SINCE 22 DEC 2026 (handbook Part 274): "GMO should be able to deactivate field officer ... at hr and staff nav i gave them (GMO)". A reader the SERVER
+     names (d.canDeactivate, the word true and nothing else) is handed the small card with the red button alone, never the form; everybody else still gets nothing on a row.
+     test/staff-deactivate.test.mjs runs that card. */
+  assert.ok(/var off = !edit && d\.canDeactivate === true;/.test(staffV), 'the switch-off card only on the server\'s word, and never for an editor');
+  assert.ok(!/advStaffForm/.test(adv.slice(adv.indexOf('function advStaffOff(x)'), adv.indexOf('THE MINUTES / MB REQUEST'))), 'the small card never opens the form');
   assert.ok(/edit \? '<button class="btn sm" id="newAdvStaff">/.test(staffV) && /kusoma tu \/ read-only<\/span>/.test(staffV), 'no New button for a reader');
   /* ACTIVE / INACTIVE AS TWO BUTTONS, green left, red right, the current one dead -- "activate and deactivate are confusing madam
      hr, have it to left and right button green and red, not the single gray one". */

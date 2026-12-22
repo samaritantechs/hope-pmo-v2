@@ -1612,6 +1612,30 @@
 "how do I change the minimum seconds that count as a call",
 "where do I switch the helper on and off"
 ]
+},
+"staff-gmo-switch-off": {
+"direct": [
+"gmo anamtoaje field officer aliyeondoka kazini",
+"how does a gmo switch off a field officer who has left",
+"nawezaje kumtoa field officer aliyeondoka",
+"can a gmo deactivate a field officer who left",
+"field officer ameacha kazi nawezaje kumfanya inactive",
+"how do I switch off a field officer on hr staff data",
+"kitufe chekundu cha kumtoa field officer kiko wapi",
+"where is the red button to switch off a field officer",
+"kwa nini siwezi kumrudisha field officer niliyemtoa",
+"who can bring back a field officer I switched off",
+"naweza kumtoa meneja au ni field officer tu",
+"why can I only switch off field officers",
+"naweza kumtoa dereva aliyeondoka kazini",
+"can a gmo switch off a driver who left"
+],
+"near": [
+"naombaje mfanyakazi ahamishwe timu nyingine",
+"how do I add a new staff to hr staff data",
+"nani anakubali maombi ya mabadiliko ya wafanyakazi",
+"how do I merge two staff cards with the same nida"
+]
 }
 },
 "uncovered": [

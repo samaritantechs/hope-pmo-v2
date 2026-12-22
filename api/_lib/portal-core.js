@@ -2570,13 +2570,44 @@ function advStaffCanEdit_(user, cfg) {
   return !!r && String(cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT)).split(',').map(dedWord_).filter(Boolean).some(w => w === r);
 }
 const ADV_STAFF_READONLY = 'Orodha ya kusoma tu: marekebisho ya wafanyakazi hufanywa na MANAGEMENT au admin. / Read-only list: staff changes are made by MANAGEMENT or an admin.';
+/* A GMO SWITCHES OFF A FIELD OFFICER WHO LEFT, ON THE HR STAFF SCREEN ITSELF (handbook Part 274).
+     "GMO should be able to deactivate field officer ... at hr and staff nav i gave them (GMO)" -- the owner, 22 Dec 2026
+   The list stays the read-only list it was for everybody but MANAGEMENT and an admin, with ONE thing added for the roles named in ADV_STAFF_DEACTIVATE_ROLES
+   (Settings; GMO alone by default, matched whole like the row above; a dash names nobody): the switch to Inactive of a FIELD OFFICER of the viewer's own zones.
+   READ AS, each one line to change:
+     - "deactivate" is the one switch to Inactive. Bringing somebody back, and every other change of a card, stay with MANAGEMENT and the admin, so a
+       mistaken switch-off is put right by them and by nobody else;
+     - "field officer" is the registry role the request tab already reads as Field Officer (advRoleSame_: Field Officer, FO, TEAM, LOAN OFFICER, OFFICER,
+       with or without a team after it), and a Driver, whom the owner filed with the Field Officers the same day ("I said drivers have same role to role officer bro", read as field officer);
+     - the zones are the viewer's own, exactly as the list is (advZones_): a card of another zone is refused, and so that the switch is no way to ask
+       whether a staff ID exists somewhere else, a card that is not there and a card of another zone are refused in the same words;
+     - a card that is already Inactive is left exactly as it is (no write: the name of whoever switched it off stays on it).
+   NO READ IS ADDED: the Settings row comes from the memo the screen already reads, and the card's role in the one read of the card that was always made.
+   The switch is in the audit log like every other use of it (audit.js). */
+const ADV_STAFF_OFF_KEY = 'ADV_STAFF_DEACTIVATE_ROLES', ADV_STAFF_OFF_DEFAULT = 'GMO';
+function advStaffCanOff_(user, cfg) {
+  const r = dedWord_(user.role);
+  return !!r && String(cfg.get(ADV_STAFF_OFF_KEY, ADV_STAFF_OFF_DEFAULT)).split(',').map(dedWord_).filter(Boolean).some(w => w === r);
+}
+const ADV_DRIVER_WORDS = ['DRIVER', 'DRIVERS', 'DEREVA', 'MADEREVA'];
+/** A registry role that reads as Field Officer for the switch above. advRoleSame_ and advRoleWords_ are declared further down: both are functions, so they are there when this runs. */
+const advStaffIsFo_ = role => advRoleSame_(role, 'FIELD OFFICER') || ADV_DRIVER_WORDS.includes(advRoleWords_(role)[0]);
+const advStaffOffRow_ = r => K(r && r.status) !== 'INACTIVE' && advStaffIsFo_(r && r.role);
+const ADV_STAFF_OFF_NOTE = 'Orodha ya kusoma tu, isipokuwa jambo moja: unaweza kumtoa (Inactive) Field Officer wa zone zako aliyeondoka. Marekebisho mengine yote, na kumrudisha mtu, hufanywa na MANAGEMENT au admin. '
+  + '/ Read-only list, with one exception: you may switch off (Inactive) a Field Officer of your zones who has left. Every other change, and bringing somebody back, is made by MANAGEMENT or an admin.';
+const ADV_STAFF_OFF_ONLY = 'Unaweza kumtoa mfanyakazi (Inactive) tu: kumrudisha (Active) hufanywa na MANAGEMENT au admin. / You may only switch a staff off (Inactive): bringing one back (Active) is done by MANAGEMENT or an admin.';
+const ADV_STAFF_OFF_FO = 'Unaweza kumtoa Field Officer tu. Kwa mfanyakazi mwingine yeyote tuma kwa MANAGEMENT au admin. / You may switch off a Field Officer only. For any other staff, send MANAGEMENT or an admin.';
+const ADV_STAFF_OFF_NOT_YOURS = 'Mfanyakazi huyo hayumo kwenye orodha ya zone zako. / That staff is not on the list of your zones.';
 /** HR's registry: everybody in the zones the viewer may see, searchable; the zone list the
     form offers (Teams & Staff's zones plus any already in the registry); the next serial. */
 async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) {
   // The role names as Roles & access spells them, for the form's ROLE picker: the request
   // tab lists a name only under its own role (advRoleSame_), so the first words have to agree.
-  const [teamRows, roleRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), fetchAll(() => db.from('roles').select('role')), settingsMany(db, [ADV_STAFF_EDIT_KEY])]);
+  const [teamRows, roleRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), fetchAll(() => db.from('roles').select('role')), settingsMany(db, [ADV_STAFF_EDIT_KEY, ADV_STAFF_OFF_KEY])]);
   const canEdit = advStaffCanEdit_(user, cfg);
+  // the one switch of handbook Part 274. A person who can change everything needs no second answer, and a view-only code reads the list and is handed no button
+  // (the door refuses its writes anyway; a button that does not work is the worst kind of supervision).
+  const canOff = !canEdit && !user.readOnly && advStaffCanOff_(user, cfg);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   /* ACTIVE FIRST, INACTIVE LAST -- "auto default deactivated staff to be below on the staff
      list". Sorted by status ascending, then by name: 'Active' sorts before 'Inactive' in
@@ -2593,11 +2624,14 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   const needle = K(q);
   if (needle) rows = rows.filter(r => [r.name, r.id, r.phone, r.role, r.zone, r.bank].some(v => K(v).includes(needle)));
   const zoneList = advZoneList_(teamRows, rows0, zones);
+  // WHICH ROWS THE ONE SWITCH REACHES is the server's word (canOff on the row), never the page's guess: an Active card whose role reads as Field Officer.
+  if (canOff) rows = rows.map(r => (advStaffOffRow_(r) ? { ...r, canOff: true } : r));
   return { rows, count: rows.length, on, note: on ? null : ADV_NOTE,
     zones: zoneList, zoneGmos: advZoneGmos_(teamRows, zoneList), noZoneTeams,
     // the teams the add-staff form offers, each with its zone: only for a person who can open the form (Part 249)
     teamZones: canEdit ? advTeamList_(teamRows, zones) : [],
-    canEdit, editRoles: cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT), readOnlyNote: canEdit ? null : ADV_STAFF_READONLY,
+    canEdit, editRoles: cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT), readOnlyNote: canEdit ? null : canOff ? ADV_STAFF_OFF_NOTE : ADV_STAFF_READONLY,
+    canDeactivate: canOff,
     roleNames: [...new Set(roleRows.map(r => String(r.role || '').trim()).filter(Boolean))].sort(),
     active: (rows0 || []).filter(r => K(r.status) !== 'INACTIVE').length, total: (rows0 || []).length,
     nextSerial: (rows0 || []).length + 1, year: todayKey(nowMs).slice(0, 4) };
@@ -2711,16 +2745,27 @@ async function advStaffSave(db, user, p, nowMs = Date.now()) {
   if (error) { if (advMissing_(error)) throw badRequest(ADV_NOTE); throw new Error(error.message); }
   return { id, name, zone, role, team: team ? team.team : null, birth_date: birth, created: true };
 }
-/** The Active / Inactive switch. An inactive staff is off every request list and keeps their history. */
+/** The Active / Inactive switch. An inactive staff is off every request list and keeps their history.
+    Whoever may change the registry may switch either way, inside their zones, as always. A role named in ADV_STAFF_DEACTIVATE_ROLES (a GMO; handbook Part 274) may
+    only switch a Field Officer of their own zones to Inactive: asked for anything else it is refused, before a card is read when the ask itself says so. */
 async function advStaffStatus(db, user, p, nowMs = Date.now()) {
   if (!p || !p.id) throw badRequest('id is required');
-  if (!advStaffCanEdit_(user, await settingsMany(db, [ADV_STAFF_EDIT_KEY]))) throw forbidden(ADV_STAFF_READONLY);
-  const { data: prev, error: rErr } = await db.from('staff_registry').select('id, zone, status').eq('id', String(p.id).trim()).maybeSingle();
-  if (rErr) { if (advMissing_(rErr)) throw badRequest(ADV_NOTE); throw new Error(rErr.message); }
-  if (!prev) throw badRequest('That staff is no longer in the registry.');
-  const { zones } = advZones_(user, await readTeamsAll(db, nowMs));
-  if (!advZoneOk_(zones, prev.zone)) throw forbidden(`You do not have access to zone ${prev.zone}.`);
+  const cfg = await settingsMany(db, [ADV_STAFF_EDIT_KEY, ADV_STAFF_OFF_KEY]);
+  const canEdit = advStaffCanEdit_(user, cfg);
+  const offOnly = !canEdit && advStaffCanOff_(user, cfg);
+  if (!canEdit && !offOnly) throw forbidden(ADV_STAFF_READONLY);
   const status = K(p.status) === 'INACTIVE' ? 'Inactive' : 'Active';
+  if (offOnly && status !== 'Inactive') throw forbidden(ADV_STAFF_OFF_ONLY);
+  const { data: prev, error: rErr } = await db.from('staff_registry').select('id, zone, status, role').eq('id', String(p.id).trim()).maybeSingle();
+  if (rErr) { if (advMissing_(rErr)) throw badRequest(ADV_NOTE); throw new Error(rErr.message); }
+  if (!prev && !offOnly) throw badRequest('That staff is no longer in the registry.');
+  const { zones } = advZones_(user, await readTeamsAll(db, nowMs));
+  if (offOnly) {
+    // not there and not in the viewer's zones are one answer: the switch must not say whether a staff ID exists in a zone the viewer cannot see
+    if (!prev || !advZoneOk_(zones, prev.zone)) throw forbidden(ADV_STAFF_OFF_NOT_YOURS);
+    if (!advStaffIsFo_(prev.role)) throw forbidden(ADV_STAFF_OFF_FO);
+    if (K(prev.status) === 'INACTIVE') return { id: prev.id, status: 'Inactive', already: true };      // nothing is written over the card of somebody already off
+  } else if (!advZoneOk_(zones, prev.zone)) throw forbidden(`You do not have access to zone ${prev.zone}.`);
   const { error } = await db.from('staff_registry').update({ status, updated_by: user.name, updated_at: new Date(nowMs).toISOString() }).eq('id', prev.id);
   if (error) throw new Error(error.message);
   return { id: prev.id, status };
