@@ -911,10 +911,20 @@ var DEV = deviceId();
 var S = { boot:null, view:'today', cache:{}, cacheAt:{}, fetching:{}, reqId:0, isAdmin:false, rows:[], q:'', curRef:null, comments:[], repData:null, repCacheAt:0, repCacheKey:null, repFrom:todayKeyLocal_(), repTo:todayKeyLocal_(), repTeam:'', repLeader:'', repRole:'', syncEverySec:300, permOk:null,
           /* THE REAL BOOK, ALWAYS: the phone has no way into the HOPE Loan sandbox since 13 Dec 2026 (handbook Part 216). */
           workspace:'hopepmo', wsCode:'',
-  /* Which of the three recycling roles the Exp.Def list is narrowed to, remembered across
-     restarts the same way the scope and the open/shut summary are. Somebody who works the
-     bike officers' book works it every day. */
-  expdfRole: (function(){ try { return localStorage.getItem('hcXdRole') || ''; } catch(e){ return ''; } })() };
+  /* THE TWO SWITCHES OF THE EXP.DEF LIST. Both live inside the collapsible Muhtasari and NEITHER
+     is remembered: the list opens on EVERYBODY every time the tab is entered and every time the
+     app is opened (the owner, 22 Dec 2026: "at expected defaulter always open wote as default
+     since some staff dont notice the muhtasari and after all the assigned ones already have
+     their names on customer cards").
+     - expdfScope: '' is the whole team ("Timu yote"); 'mine' only after "Zangu" was pressed in
+       this visit. A GMO's or a manager's list used to open on Zangu, so a leader who never
+       noticed the Muhtasari never saw the rest of the team's customers. Every card names the
+       leader it is assigned to, so a leader still tells their own apart. xdScope_() reads it.
+     - expdfRole: '' is Wote; a role only after its pill (GMO, Manager, Bike) was pressed in this
+       visit. A pill left on from an earlier visit quietly hid the other customers.
+     A bike officer is narrowed by xdRole_() and xdScope_() themselves and depends on neither. */
+  expdfScope: '', expdfRole: '' };
+try { localStorage.removeItem('hcXdRole'); } catch(e){}   // the role an older version remembered for good: nothing reads it any more
 var LIST_SOURCE = { today:'today', tomorrow:'tomorrow', def:'defaulters', exp:'defaulters', chr:'defaulters', expdf:'expdf' };
 /* THE BIKE OFFICER'S FOUR LISTS -- "for that only specific role - they should find only 4 default lists in call app view.
    1 - the bike expected defaulters list of today (gmo and manager excluded) 2 - the second is from defaulters to expired but
@@ -927,7 +937,7 @@ var LIST_SOURCE = { today:'today', tomorrow:'tomorrow', def:'defaulters', exp:'d
    else's by a stray tap. ONE place decides each of these, so no path is left drawing the old screen. */
 function homeView_(){ return S.bike ? 'expdf' : 'today'; }
 function xdRole_(){ return S.bike ? 'BIKE' : (S.expdfRole || ''); }            // which role's customers Exp.Def shows
-function xdScope_(){ return S.bike ? 'auto' : (S.expdfScope || 'auto'); }      // a bike officer's list is always their own
+function xdScope_(){ return S.bike ? 'auto' : (S.expdfScope === 'mine' ? 'mine' : 'team'); }   // everybody's, unless Zangu was pressed in this visit; a bike officer's list is always their own
 function searchSources_(){ return S.bike ? ['defaulters'] : ['today','tomorrow','defaulters']; }
 function bikeMode_(on){
   S.bike = on === true;
@@ -1207,7 +1217,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-b';
+var CALL_BUILD = '2026-12-22-c';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1277,7 +1287,19 @@ function saveCacheToDevice_(){
   catch (e) { /* quota or storage unavailable -- app still works, just without persistence this session */ }
 }
 function sourceFresh_(src){
+  if (src === 'expdf' && xdHeldOther_()) return false;   // the list in hand is not the one that would be asked for now
   return !!(S.cache[src] && S.cacheAt[src] && (Date.now() - S.cacheAt[src] < CACHE_COOLDOWN_MS));
+}
+/* THE EXP.DEF LIST IN HAND IS THE OTHER SCOPE'S. A leader's list is one of two (their own, or the
+   whole team's) and the answer says which (S.expdf.scope). When that is not the one xdScope_()
+   would ask for now -- "Zangu" was pressed in an earlier visit to the tab, or the list was kept
+   on the handset by a version of this page that opened a leader on their own -- the list is
+   still SHOWN at once (an officer with no signal keeps a list) and setView asks for the right
+   one behind it, exactly as it does for a list past its hour. Only somebody who has the switch
+   (canSwitch) can hold the other scope's list; a bike officer never does. */
+function xdHeldOther_(){
+  var x = S.expdf;
+  return !!(!S.bike && x && x.canSwitch && (x.scope === 'mine' || x.scope === 'team') && x.scope !== xdScope_());
 }
 /* AN HOUR IS RIGHT FOR A BAD CONNECTION AND WRONG FOR A CORRECTED BOOK.
 
@@ -1582,9 +1604,13 @@ function crisisSave_(){
   var jobs = searchSources_().map(function(s){
     return srv('api_callList', DEV, s).then(function(x){ S.cache[s] = x.rows || []; S.cacheAt[s] = Date.now(); });
   });
-  jobs.push(srv('api_callList', DEV, 'expdf', xdScope_()).then(function(x){
+  // The copy is for a day with no network, so it takes the WIDEST list (the whole team's), whatever was pressed in an earlier visit.
+  jobs.push(srv('api_callList', DEV, 'expdf', S.bike ? 'auto' : 'team').then(function(x){
     S.cache.expdf = x.rows || []; S.cacheAt.expdf = Date.now(); if (x.expdf) S.expdf = x.expdf;
+    S.asOf.expdf = { date: x.asOf || null, stale: !!x.stale, dnOk: x.dnOk !== false, xOk: x.xOk !== false };
+    S.expdfScope = '';                              // the switch says what is held now
     drawBikeStrip_();
+    if (LIST_SOURCE[S.view] === 'expdf' && !S.q.trim()){ S.rows = filterForView_(S.cache.expdf, S.view); drawList(); drawExpdfStrip_(); }
   }).catch(function(){ /* not every account has a rotation list */ }));
   Promise.all(jobs).then(function(){
     saveCacheToDevice_();
@@ -2212,7 +2238,10 @@ function drawExpdfStrip_(){
   el.classList.toggle('shut', !S.expdfOpen);
   el.innerHTML =
     '<button class="xtoggle" data-xtog="1">' + (S.expdfOpen ? '\u25B4' : '\u25BE') + ' Muhtasari'
-      + (S.expdfOpen ? '' : ' \u00B7 ' + (t.customers||0) + ' \u00B7 ' + m(t.arrears)) + '</button>'
+      /* Folded, the switches are out of sight: the label says when the list is the leader's own or one role's. */
+      + (S.expdfOpen ? '' : (S.expdf.canSwitch && S.expdf.scope === 'mine' ? ' \u00B7 Zangu' : '')
+          + (S.expdfRole ? ' \u00B7 ' + ({ GMO: 'GMO', MANAGER: 'Manager', BIKE: 'Bike' }[S.expdfRole] || S.expdfRole) : '')
+          + ' \u00B7 ' + (t.customers||0) + ' \u00B7 ' + m(t.arrears)) + '</button>'
     + (!S.expdfOpen ? '' :
     ((S.expdf.canSwitch && !S.bike)
       ? '<div class="xscope">'
@@ -2250,8 +2279,7 @@ function drawExpdfStrip_(){
   });
   $all('#expdfStrip [data-xr]').forEach(function(b){
     b.onclick = function(){
-      S.expdfRole = b.getAttribute('data-xr') || '';
-      try { localStorage.setItem('hcXdRole', S.expdfRole); } catch(e){}
+      S.expdfRole = b.getAttribute('data-xr') || '';   // for this visit only: opensOnDefaults_ puts Wote back on the next entry
       /* "switching bike, gmo or manager at the muhtasari should also switch the whole expdf
          customer list to be of the selected role only"
 
@@ -2271,11 +2299,18 @@ function drawExpdfStrip_(){
   });
   $all('#expdfStrip [data-xs]').forEach(function(b){
     b.onclick = function(){
-      S.expdfScope = b.getAttribute('data-xs');
-      delete S.cache.expdf; delete S.cacheAt.expdf;   // a different scope is different data
-      fetchSource_('expdf', true);
+      S.expdfScope = b.getAttribute('data-xs');       // for this visit only: opensOnDefaults_ puts "Timu yote" back on the next entry
+      /* The list in hand stays until the other one has arrived: with no signal a press used to throw it away and leave an error. */
+      fetchSource_('expdf', true, xdBackToHeld_);
     };
   });
+}
+/* A press of the scope switch whose question failed: the list in hand is put back, the switch says what it is, and the officer is told. */
+function xdBackToHeld_(){
+  S.expdfScope = (S.expdf && S.expdf.scope === 'mine') ? 'mine' : '';
+  S.rows = S.q.trim() ? globalSearchRows_(S.q) : filterForView_(S.cache.expdf || [], 'expdf');
+  drawList(); drawExpdfStrip_();
+  toast('Hakuna mtandao \u2014 orodha haijabadilika. / No connection \u2014 the list has not changed.', true);
 }
 /* "Orodha hii iko wazi" told an officer nothing they could act on. Each list is empty for a
    specific reason -- almost always a report nobody has uploaded yet -- so say which one. */
@@ -2346,6 +2381,13 @@ function emptyWhy_(v){
     // A bike officer has no "Timu yote" to press: the book to look in is Def, Exp and Chr.
     if (S.bike) return 'Hakuna mteja wako wa leo. Wateja wote wa timu zako wapo kwenye Def, Exp na Chr — '
       + 'au andika jina au namba hapo juu kumtafuta.';
+    // A role pill narrowed the list to nobody: say that, not a reason about the whole list.
+    var pill = { GMO: 'GMO', MANAGER: 'Manager', BIKE: 'Bike' }[S.expdfRole || ''];
+    var held = (S.cache.expdf || []).length;
+    if (pill && held) return 'Hakuna mteja wa ' + pill + ' leo. Bonyeza "Wote" kuona wote (' + held + ').';
+    // The whole team's list (what the tab opens on): nobody to press "Timu yote" for, and the count is the team's.
+    if (S.expdf && S.expdf.scope === 'team') return 'Hakuna anayeangukia leo: wateja ' + g.mine
+      + ' waliopangwa wapo kwenye siku nyingine za mzunguko. Subiri siku yao.';
     if (!g.mine) return 'Hakuna aliyepangwa kwako. Bonyeza "Timu yote" kuona wa timu nzima (' + g.assigned + ').';
     return 'Hakuna anayeangukia leo — wateja wako ' + g.mine + ' wapo kwenye siku nyingine za mzunguko. '
       + 'Bonyeza "Timu yote" au subiri siku yao.';
@@ -2359,10 +2401,34 @@ function exitSearch_(){
   S.q = '';
   var el = $('#listQ'); if (el) el.value = '';
 }
+/* TWO SCREENS OPEN ON THEIR DEFAULT EVERY TIME THEY ARE ENTERED (the owner, 22 Dec 2026):
+   - Exp.Def opens on EVERYBODY ("at expected defaulter always open wote as default since some
+     staff dont notice the muhtasari and after all the assigned ones already have their names on
+     customer cards"): the whole team and not the leader's own ("Timu yote", not "Zangu"), and
+     the Wote pill and not a role. Both switches live inside the collapsible Muhtasari; a leader's
+     list used to open on Zangu, and a pill pressed once was remembered on the handset for good,
+     so a list could be narrowed with nothing on the screen to say so.
+   - Ripoti opens with its staff list by the Simu column, most customers talked to first
+     ("always open the staff list at ripoti ... default sort by simu column many to lower - not
+     by names"): a header an officer or leader pressed in an earlier visit does not carry over.
+   This runs only when the tab is ENTERED FROM ANOTHER TAB. setView(S.view) is also how the page
+   redraws itself in place (a cleared search box, a tab that appeared or went), and Zangu, a pill
+   or a header pressed during THIS visit must survive that. It only puts three fields of the
+   page's own state back: it asks the server for nothing and stores nothing. A leader who pressed
+   Zangu and comes back holds their OWN list: setView shows it at once and asks for the whole
+   team's behind it (xdHeldOther_), which is the one request a press of "Timu yote" makes. */
+function opensOnDefaults_(v){
+  if (v === 'expdf'){ S.expdfScope = ''; S.expdfRole = ''; }
+  if (v === 'reports') S.repSort = null;    // null is "the default": repDefaultSort_()
+}
 function setView(v){
+  var was = S.view;
   S.view = v;
+  if (v !== was) opensOnDefaults_(v);
   $all('#tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-v')===v); });
   saveUi_();
+  // The Exp.Def summary stays on its own tab: every other tab hides it at once. It used to stay over Ripoti, where a press of its switch blanked the report.
+  if (v !== 'expdf') drawExpdfStrip_();
   if (v === 'reports') {
     if (reportsFresh_()) { drawReports(); return; }   // same filters, still within cooldown -- no re-ask
     renderReports();
@@ -2384,16 +2450,19 @@ function setView(v){
 /** myId + the S.view check together mean a slow response from a tab you've since swapped away
     from gets thrown away instead of rendering on top of whatever tab you're actually looking at
     now -- that swap-and-overlap glitch was two in-flight fetches racing to paint #body last. */
-function fetchSource_(src, showSpinner){
+function fetchSource_(src, showSpinner, onFail){
   var myId = ++S.reqId;
   if (showSpinner) {
     $('#body').innerHTML = '<div class="center" style="padding:60px 0"><div class="sk"></div></div>';
   }
-  var asked = srv('api_callList', DEV, src, src === 'expdf' ? xdScope_() : '');
+  var want = src === 'expdf' ? xdScope_() : '';
+  var asked = srv('api_callList', DEV, src, want);
   // The bike officer's bar reads this same list (bikeStripLoad_): while it is on the wire the bar does not ask for it again.
   if (src === 'expdf'){ S.xdBusy = true; var free = function(){ S.xdBusy = false; }; asked.then(free, free); }
   asked.then(function(d){
     if (myId !== S.reqId) return;
+    // An answer for a choice no longer made (the tab was entered again while it travelled) does not replace the list in hand.
+    if (src === 'expdf' && !S.bike && want !== xdScope_() && S.cache.expdf) return;
     S.cache[src] = d.rows || [];
     S.asOf[src] = { date: d.asOf || null, stale: !!d.stale, dnOk: d.dnOk !== false, xOk: d.xOk !== false };
     S.narrowed = S.narrowed || {};
@@ -2411,6 +2480,7 @@ function fetchSource_(src, showSpinner){
     drawExpdfStrip_();
   }).catch(function(e){
     if (myId !== S.reqId || LIST_SOURCE[S.view] !== src) return;
+    if (onFail && S.cache[src]){ if (want === xdScope_()) onFail(); return; }
     if (showSpinner) $('#body').innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>';
   });
 }
@@ -3267,10 +3337,12 @@ function renderReports(){
     S.repCacheAt = Date.now();
     // A new range, team or leader is a new question -- last question's sort order carried
     // over would be an accident, not a choice, so it resets here rather than in drawReports,
-    // which also runs on a plain re-sort click and must NOT clear itself.
+    // which also runs on a plain re-sort click and must NOT clear itself. Null is the default
+    // order: the staff list by Simu, most first (repDefaultSort_).
     S.repSort = null;
-    drawReports();
-  }).catch(function(e){ body.innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>'; });
+    // An answer that arrives after the person has gone to another tab is kept for the next visit, never drawn over the tab they are on.
+    if (S.view === 'reports') drawReports();
+  }).catch(function(e){ if (S.view === 'reports') body.innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>'; });
 }
 var CALL_CAT_LABEL_ = { EXPECTED:'Expected', DEFAULTER:'Defaulter', UNCATEGORIZED:'Uncategorized', OTHER:'Nje ya portfolio' };
 /* CLICK A HEADER, SORT BY IT. "Sometime i want to know bussiest through there" -- finding who
@@ -3282,24 +3354,38 @@ var CALL_CAT_LABEL_ = { EXPECTED:'Expected', DEFAULTER:'Defaulter', UNCATEGORIZE
    same data (changing the date range or team re-fetches, which resets it -- a new question
    deserves a fresh default, not last question's sort order carried over by accident). */
 var REP_SORT_KEYS_ = { name:1, pfCalls:0, duration:0, pfExpected:0, pfDefaulter:0, nonPortfolio:0, ratio:0 };
+/* THE ORDER THE STAFF LIST OPENS IN: the Simu column, the officer who talked to the most
+   customers first ("always open the staff list at ripoti in calls interface default sort by simu
+   column many to lower - not by names", the owner, 22 Dec 2026). It used to open in the server's
+   order, which is by name, so the busiest and the idle stood anywhere in the list. S.repSort stays
+   null until a header is pressed and null now means THIS order; a press of any header, Simu's own
+   included (it turns the order over), is the person's own choice and replaces it. One definition:
+   the rows, the arrow on the header and the next press all read it through repSortNow_. */
+function repDefaultSort_(){ return { key: 'pfCalls', dir: 'desc' }; }
+function repSortNow_(){ return S.repSort || repDefaultSort_(); }
 function sortReportRows_(rows){
-  var s = S.repSort; if (!s || !rows) return rows;
+  var s = repSortNow_(); if (!rows) return rows;
   var out = rows.slice();
   out.sort(function(a, b){
     var av = a[s.key], bv = b[s.key];
     var cmp = REP_SORT_KEYS_[s.key] ? String(av||'').localeCompare(String(bv||'')) : (Number(av)||0) - (Number(bv)||0);
-    return s.dir === 'desc' ? -cmp : cmp;
+    if (cmp) return s.dir === 'desc' ? -cmp : cmp;
+    /* Equal on the column: by name A to Z, then by team, whichever way the column runs. A tie is
+       common (a nought is the commonest Simu), and the equal rows should stand where a person
+       looks for them, not in whatever order the engine leaves them: the older web views the app
+       can run in do not keep the order the rows arrived in when they sort equal ones. */
+    return String(a.name||'').localeCompare(String(b.name||'')) || String(a.team||'').localeCompare(String(b.team||''));
   });
   return out;
 }
 function toggleReportSort_(key){
-  var s = S.repSort;
-  S.repSort = (s && s.key === key) ? { key: key, dir: s.dir === 'desc' ? 'asc' : 'desc' }
-                                    : { key: key, dir: key === 'name' ? 'asc' : 'desc' };  // numbers default busiest-first
+  var s = repSortNow_();
+  S.repSort = (s.key === key) ? { key: key, dir: s.dir === 'desc' ? 'asc' : 'desc' }
+                              : { key: key, dir: key === 'name' ? 'asc' : 'desc' };  // numbers default busiest-first
   drawReports();
 }
 function repSortArrow_(key){
-  var s = S.repSort; if (!s || s.key !== key) return '';
+  var s = repSortNow_(); if (s.key !== key) return '';
   return ' ' + (s.dir === 'desc' ? '▼' : '▲');
 }
 function repTh_(key, label, cls){

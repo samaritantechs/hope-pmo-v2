@@ -8162,6 +8162,12 @@
       "note": "",
       "sw": "Hifadhi sehemu hii"
     },
+    "EN-7ab11c": {
+      "en": "Leo: customers expected to pay today. Kesho: the next working day's. Def: defaulters. Exp: expired loans. Chr: chronic. Exp.Def is the day's expected-defaulters list; every officer has it. Leaders: it opens on the whole team; Zangu (inside Muhtasari) shows only yours.",
+      "flag": "",
+      "note": "",
+      "sw": "Leo: wateja wanaotarajiwa kulipa leo. Kesho: wa siku ya kazi inayofuata. Def: waliochelewa kulipa. Exp: mikopo iliyokwisha muda. Chr: ya muda mrefu. Exp.Def ni orodha ya wateja wa mzunguko wa siku; kila afisa anayo. Viongozi: inafunguka kwa timu nzima; Zangu (ndani ya Muhtasari) inaonyesha wako tu."
+    },
     "EN-7ab232": {
       "en": "OPM No",
       "flag": "",
@@ -13196,6 +13202,12 @@
       "note": "the technical word, kept as the Settings card and the other screens keep it",
       "sw": "Token"
     },
+    "EN-c38e8f": {
+      "en": "Exp.Def now opens on your whole team (Timu yote, Wote), and each card names who it is assigned to. Inside Muhtasari press Zangu to see only your own; the GMO, Manager and Bike pills narrow it further. Leaving the tab and coming back returns it to the whole team.",
+      "flag": "",
+      "note": "",
+      "sw": "Exp.Def sasa inafunguka kwa timu nzima (Timu yote, Wote), na kila kadi inataja anayehusika. Ndani ya Muhtasari bonyeza Zangu kuona wateja wako tu; vidonge GMO, Manager na Bike vinachuja zaidi. Ukienda tab nyingine na kurudi, inarudi kwa timu nzima."
+    },
     "EN-c3a72f": {
       "en": "Paid since notice",
       "flag": "",
@@ -16585,6 +16597,12 @@
       "flag": "",
       "note": "",
       "sw": "Unaona wafanyakazi wote wa zone zako; unaweza pia kuomba mtu ahamie timu ya zone nyingine (Hope Admin ataiona kama ya nje ya zone)."
+    },
+    "EN-f846ec": {
+      "en": "How do I see only my own customers (the Zangu button)?",
+      "flag": "",
+      "note": "",
+      "sw": "Nitaonaje wateja wangu tu (kitufe cha Zangu)?"
     },
     "EN-f85bdc": {
       "en": "figure",

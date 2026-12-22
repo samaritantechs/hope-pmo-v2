@@ -599,6 +599,8 @@ export async function expdfMine(db, user, { all = false, weekly = false, scope =
   // defaults to their OWN list because that is the work in front of them; anyone else (an
   // officer, a supervisor, an admin) sees the whole scope, since a list of nobody's customers
   // would be no list at all.
+  // This default is what the phone's TOP BAR asks ('auto'). The phone's LIST does not: it asks for 'team' unless the leader pressed
+  // Zangu in this visit, so that nobody meets a narrowed list on opening it (handbook Part 276).
   const isLeaderOfSome = own.length > 0;
   const useOwn = scope === 'mine' ? true : (scope === 'team' ? false : isLeaderOfSome);
   const mine = useOwn ? own : assigned;

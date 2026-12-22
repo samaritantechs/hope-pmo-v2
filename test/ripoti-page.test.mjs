@@ -349,7 +349,8 @@ test('THE PICTURE SAYS WHAT RED MEANS ITSELF: the WhatsApp group has no foot to 
 });
 
 test('THE SERVER SENDS THE MARK AND THE AVERAGES THE PAGE DRAWS, AND THE PHONE PAGE\'S BUILD MOVED SO THE INSTALLED APP TAKES THE NEW PAGE', () => {
-  assert.match(CALL, /var CALL_BUILD = '2026-12-22-b';/, 'the page changed: its build moved');
+  const callBuild = /var CALL_BUILD = '([^']+)';/.exec(CALL)[1];
+  assert.ok(callBuild > '2026-12-22-a', 'the page changed: its build moved on from the one before the red roles (' + callBuild + ')');
   assert.ok(read('api/_lib/role-reach.js').includes('reachLow'), 'the one place that decides sets the mark');
   for (const w of ['roleAvg', 'roleNote']) assert.ok(CORE.includes(w), 'the report answers ' + w);
   assert.ok(/out\.roleAvg = legendOf\(out\.users, avgs, lostLine_\)/.test(CORE) && /out\.roleNote = ROLE_NOTE/.test(CORE), 'the averages and the note come from the one place');
