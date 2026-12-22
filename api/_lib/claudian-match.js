@@ -48,7 +48,15 @@ export const FAQ_COMMON = new Set(['change', 'badili', 'record', 'rekodi', 'comm
   'alama',
   // "notification" and "arifa" are the bell, an imprest alert and the month's strip on the bar alike (handbook Part 190): alone they offer the strip's answer as a choice; with one of the
   // bar's own words (the bar, its line, ECol, Inasasisha data) they answer.
-  'notif', 'kwenye_arifa', 'arifa_yangu']);
+  'notif', 'kwenye_arifa', 'arifa_yangu',
+  // THE PROMOTION ANSWERS (handbook Part 267): three answers about one thing, told apart by ordinary words (open, recommend, ratings, average, close, my rating, the portal's bell). Each of those words alone only offers
+  // the answer as a choice; with the topic word (promotion, kupandishwa) it answers. None is a word another entry uses as a key.
+  'mpendekeza', 'kupendekeza', 'recommend_somebody', 'recommend_someone', 'recommend_an_officer', 'recommend_a_person', 'funguliw', 'kuulizwa', 'wadhifa_fulani',
+  'wadhifa_gani_wa', 'wadhifa_wa_kuulizwa', 'ask_a_certain', 'ask_the_roles', 'ask_certain_roles', 'chosen_roles', 'roles_are_asked', 'which_roles_are', 'kesi_mbili',
+  'anaarifiwa', 'who_is_told', 'put_forward', 'weka_mbele', 'nominate', 'viwango', 'ratings', 'wastani', 'average', 'funga', 'fungw', 'close', 'closing', 'kipimo',
+  'scale', 'nani_alitoa', 'naona_viwango', 'who_gave_which', 'who_gave_what', 'nimeletewa', 'nimeulizwa', 'nimeombwa', 'wanaoulizwa', 'badilisha_kiwango',
+  'kubadilisha_kiwango', 'nilichotoa', 'nilichompa', 'nilichokwisha', 'already_gave', 'wengine_wanaona', 'others_see', 'other_people_asked', 'toa_kiwango',
+  'kutoa_kiwango', 'give_a_rating', 'give_rating', 'i_gave', 'kengele_ya_tovuti', 'portal_s_bell', 'portal_bell', 'my_bell', 'high_rating']);
 export const FAQ_COMMON_FACTOR = 0.5;
 
 const cardsOf = new WeakMap();

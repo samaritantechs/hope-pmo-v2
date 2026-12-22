@@ -377,7 +377,7 @@ test('THE FAQ CATALOGUE IS SOUND: unique ids, both languages, short answers, onl
   const known = new Set(['minSecs', 'salesCust', 'salesAmt', 'ecolPct', 'colPct', 'recPct', 'recAmt', 'callsDay', 'advAmounts', 'advAmountsGeneral', 'advAmountsMineSw', 'advAmountsMineEn', 'contactsSw', 'contactsEn']);
   const tabs = new Set(ADMIN_TABS);
   for (const e of FAQ) {
-    assert.ok(e.any || e.call || (e.tabs && e.tabs.length), e.id + ' says who it is for');
+    assert.ok(e.any || e.portal || e.call || (e.tabs && e.tabs.length), e.id + ' says who it is for');
     for (const l of ['sw', 'en']) {
       // the explanation is short (420 characters); the instruction the owner ordered to go with a concern (handbook Part 165: ALWAYS_HINT, with a link) is on top of it, never inside the count
       const hintLen = ALWAYS_HINT[e.id] ? ALWAYS_HINT[e.id][l].length + 2 : 0;
@@ -389,6 +389,7 @@ test('THE FAQ CATALOGUE IS SOUND: unique ids, both languages, short answers, onl
     }
     for (const t of e.tabs || []) assert.ok(tabs.has(t), e.id + ' names a screen that does not exist: ' + t);
     assert.ok(!(e.tabs && e.call), e.id + ' is for the portal or the phone, not both');
+    assert.ok(!(e.portal && (e.any || e.call || e.tabs)), e.id + ' says who it is for once: portal alone');
   }
   for (const id of Object.keys(TAB_NOTES)) assert.ok(tabs.has(id), 'TAB_NOTES names a real screen: ' + id);
   for (const [id, [label, note]] of Object.entries(TAB_NOTES)) { assert.ok(label && note.length <= 260, id + ' has a label and a short note'); assert.ok(!/\d{7,}/.test(note)); }

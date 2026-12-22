@@ -57,6 +57,15 @@
   /* An unread row reaches 16px past the list on each side (margin:0 -16px) and #notifList clips what lies beyond its own box: the chevron and the text keep clear of that edge. */
   .nrow.new.tap{padding-right:46px}
   .nrow.new.tap::after{right:24px}
+  /* A PROMOTION ITEM (handbook Part 267) answers a tap like a customer's item does: it opens the rating drawer. The same look, under its own class, so the customer rules above are not touched. */
+  .nrow.promo{cursor:pointer;position:relative;padding-right:30px}
+  .nrow.promo::after{content:"\203A";position:absolute;right:8px;top:50%;margin-top:-14px;font-size:24px;line-height:28px;color:var(--soft)}
+  .nrow.promo:hover{background:var(--b50)}
+  .nrow.promo:focus-visible{outline:2px solid var(--b600);outline-offset:-2px}
+  .nrow.promo.nbusy{opacity:.55}
+  .nrow.promo.nbusy::after{content:"\2026"}
+  .nrow.new.promo{padding-right:46px}
+  .nrow.new.promo::after{right:24px}
   .busy{height:2px;background:transparent;overflow:hidden;flex:0 0 auto}
   /* The imprest-alerts ask, under the title bar, on every opening until the phone is ON (pushAsk_). */
   .pushBar{display:none;margin:10px 16px 0;padding:10px 12px;border:1px solid var(--warnline);background:var(--warnbg);color:var(--ink);border-radius:10px;font-size:13px;line-height:1.45;flex:0 0 auto}
@@ -947,7 +956,7 @@ var S = { code:'', me:null, view:'dashboard', data:null, rows:[], cols:[], q:'',
    numbers on any other, so it is never safe to keep showing what we had.
    Fails safe on purpose: a name nobody listed here is assumed to write, so the worst a
    forgotten entry can do is bring back the old behaviour of always asking the server. */
-var READ_FNS = { pointsReport:1, recommMine:1, staffChangeMine:1, hopeAdminChanges:1, hopeAdminWatch:1, dashboardFull:1, orodhaJudge:1, dashboardProbe:1, officerBoards:1, expectedDay:1, expdfReport:1,
+var READ_FNS = { pointsReport:1, recommMine:1, staffChangeMine:1, hopeAdminChanges:1, hopeAdminWatch:1, promoAdminList:1, promoAdminDetail:1, promoMine:1, dashboardFull:1, orodhaJudge:1, dashboardProbe:1, officerBoards:1, expectedDay:1, expdfReport:1,
   expectedDefaulters:1, assignments:1, followup:1, followupReport:1, promises:1, par:1,
   weekly:1, leaderReports:1, reports:1, commission:1, callReport:1, callAgents:1,
   complaints:1, complaintLog:1, restructures:1, restructureEligible:1, legalPreview:1,
@@ -972,7 +981,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-21-l';
+var BUILD = '2026-12-21-m';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1841,13 +1850,16 @@ function bellOpen(){
         /* AN ITEM THAT NAMES A CUSTOMER OPENS THAT CUSTOMER'S CARD WHEN IT IS CLICKED (handbook Part 194). Nothing is asked here: the list the bell already drew carries the REF of each
            item; the card is asked for by the click (bellCard_), and an item with no REF is only read. */
         var oref = String(i.ref == null ? '' : i.ref).trim();
-        return '<div class="nrow' + (i.unseen ? ' new' : '') + (oref ? ' tap' + (BELL_CARD_BUSY_[oref] ? ' nbusy' : '') : '') + '"'
+        /* A PROMOTION ITEM (handbook Part 267) is not a customer's: its id is the letter q and the case's id, and a tap opens the rating drawer (bellPromo_), never a customer card. */
+        var promo = i.kind === 'promo';
+        return '<div class="nrow' + (i.unseen ? ' new' : '') + (oref ? ' tap' + (BELL_CARD_BUSY_[oref] ? ' nbusy' : '') : '') + (promo ? ' promo' + (BELL_PROMO_BUSY_ ? ' nbusy' : '') : '') + '"'
           + (oref ? ' data-ref="' + esc(oref) + '" data-team="' + esc(i.team || '') + '" data-kind="' + esc(i.kind || '') + '" data-who="' + esc(i.who || '')
-            + '" role="button" tabindex="0" aria-label="Fungua kadi ya mteja / Open the customer card"' : '') + '>'
-          + '<b>' + esc(i.kind === 'complaint' ? 'Lalamiko / Complaint' : 'Maoni / Follow-up') + '</b> — '
+            + '" role="button" tabindex="0" aria-label="Fungua kadi ya mteja / Open the customer card"' : '')
+          + (promo ? ' data-case="' + esc(String(i.id || '').slice(1)) + '" role="button" tabindex="0" aria-label="Fungua pendekezo / Open the promotion recommendation"' : '') + '>'
+          + '<b>' + esc(promo ? 'Pendekezo la kupandishwa cheo / Promotion recommendation' : i.kind === 'complaint' ? 'Lalamiko / Complaint' : 'Maoni / Follow-up') + '</b> — '
           + esc(i.who || i.ref || '')
           + '<div>' + esc(i.what) + '</div>'
-          + '<div class="m">' + esc(i.team || '') + ' · ' + esc(i.by || '')
+          + '<div class="m">' + (promo ? 'Imefunguliwa na / Opened by ' + esc(i.by || '') : esc(i.team || '') + ' · ' + esc(i.by || ''))
             /* Same rule as every When column: stored UTC, read in East Africa. */
             + ' · ' + esc(eatDt_(i.at)) + '</div></div>';
       }).join('') : '<div class="hint">Hakuna kipya. / Nothing new.</div>') + '</div>'
@@ -1859,11 +1871,26 @@ function bellOpen(){
     el.onclick = function(){ bellCard_(el); };
     el.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bellCard_(el); } };
   });
+  /* A promotion item answers the same click, Enter and Space, and opens the rating drawer. */
+  Array.prototype.forEach.call(document.querySelectorAll('#notifList .nrow.promo'), function(el){
+    el.onclick = function(){ bellPromo_(el); };
+    el.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bellPromo_(el); } };
+  });
   var b = $('#notifSeen');
   if (b) b.onclick = function(){
     srv('notifSeen', {}).then(function(){ closeDrawer(); bellRefresh(); })
       .catch(function(e){ toast(String(e.message||e), true); });
   };
+}
+/* A TAP ON A PROMOTION ITEM OPENS ITS RATING DRAWER (handbook Part 267). The item says that a promotion recommendation is asked of this person; the drawer is the helper module's (public/mod/promo.js,
+   fetched by this tap and never before), which asks the server what is asked of them (promoMine) and takes a rating and a comment. A second tap while it is being fetched does nothing. */
+var BELL_PROMO_BUSY_ = false;
+function bellPromo_(el){
+  var id = String(el.getAttribute('data-case') || '').trim();
+  if (!id || BELL_PROMO_BUSY_) return;
+  BELL_PROMO_BUSY_ = true; el.classList.add('nbusy');
+  var done = function(){ BELL_PROMO_BUSY_ = false; el.classList.remove('nbusy'); };
+  modLoad_('promo').then(function(){ return promoOpen_(id); }).then(done, function(e){ done(); toast(String((e && e.message) || e), true); });
 }
 /* A CLICK ON A NOTIFICATION OPENS THE CUSTOMER'S CARD (handbook Part 194).
      "Clicking a notification should open customer card" -- the owner, 2 Dec 2026

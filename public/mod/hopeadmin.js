@@ -66,9 +66,12 @@ VIEWS.hopeadmin = function(){
     // stale fetch from an earlier visit to this tab from ever painting over this one.
     HOA_LB_.week = null; HOA_LB_.thisWeek = null;
     // The performance watch (handbook Part 266) opens closed on every visit: nothing is read for it until its button is pressed. A late answer of an earlier visit
-    // is dropped (its ticket is bumped here). Both cards of the tail are KEPT in HOA_TAIL_, so a repaint (a search, a sort) draws them again as they are now.
+    // is dropped (its ticket is bumped here). The cards of the tail are KEPT in HOA_TAIL_, so a repaint (a search, a sort) draws them again as they are now.
     HOA_WATCH_.ticket++; HOA_WATCH_.data = null; HOA_WATCH_.busy = false; HOA_WATCH_.err = null; HOA_WATCH_.role = '';
     HOA_TAIL_.watch = hoaWatchCard_();
+    // The promotion recommendations (handbook Part 267) are the same: closed on every visit, nothing read until the button, a late answer of an earlier visit dropped.
+    HOA_PROMO_.ticket++; HOA_PROMO_.data = null; HOA_PROMO_.busy = false; HOA_PROMO_.err = null; HOA_PROMO_.picked = null;
+    HOA_TAIL_.promo = hoaPromoCard_();
     HOA_TAIL_.lb = '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
       + '<div class="note mut">Inapakia... / Loading...</div></div>';
     S.tail = hoaTail_();
@@ -239,10 +242,11 @@ function hoaLbStep_(n, ev){
    (api/_lib/portal-core.js; the rules are api/_lib/watch.js): for the last finished weeks, each GMO, OPM, manager and field officer with the points of each week as the Points report
    gives them, the average, the weeks under the bar typed in Settings (blank until typed: with none, nobody is flagged) and where that leaves them, the lowest first. It is a list to
    read: it warns, switches off and pays nobody. A flag on a field officer reads "Recommended: termination" and on a leader "Warning", both only a recommendation to a person.
-   THE TAIL IS KEPT: both cards of the tail are held in HOA_TAIL_ and S.tail is rebuilt from them, so a repaint (a search in the list above, a sort) draws them again as they are now. */
+   THE TAIL IS KEPT: the cards of the tail (this one, the promotion recommendations below it, the leaderboard) are held in HOA_TAIL_ and S.tail is rebuilt from them, so a repaint (a search in
+   the list above, a sort) draws them again as they are now. */
 var HOA_WATCH_ = { ticket: 0, data: null, busy: false, err: null, role: '' };
-var HOA_TAIL_ = { watch: '', lb: '' };
-function hoaTail_(){ return HOA_TAIL_.watch + HOA_TAIL_.lb; }
+var HOA_TAIL_ = { watch: '', promo: '', lb: '' };
+function hoaTail_(){ return HOA_TAIL_.watch + HOA_TAIL_.promo + HOA_TAIL_.lb; }
 /** Replace one card of the tail: kept for the next repaint, and drawn now where its element is on the page. An answer that arrives after the person has gone to another
     screen is kept here but never written into THAT screen's tail (go() clears the tail on every switch, and the other screen's own cards are not ours to replace). */
 function hoaTailSet_(part, html, id){
@@ -417,6 +421,235 @@ function hoaWatchOpen_(i){
     + '<div class="note" style="margin-top:8px">Pointi ni zile za ripoti ya Pointi (simu za portfolio, utendaji wa timu, kazi za kila siku, ufuatiliaji). '
     + 'Pendekezo hili halimwonyi, halimtoi kazini wala kubadilisha malipo ya mtu: aliyepewa mamlaka ndiye anayeamua. '
     + '/ The points are the Points report\'s (portfolio calls, team results, daily tasks, follow-up). This recommendation warns, switches off and pays nobody differently: the person with the authority decides.</div>');
+  return false;
+}
+
+/* =====================================================================================
+   PROMOTION RECOMMENDATIONS -- item 21 of the owner's 12 Dec 2026 tasking (handbook Part 267):
+     "admin promotion-recommendation workflow: notifies chosen roles, comments, an average checkrate/scale result."
+   A card under the performance watch, closed until its button is pressed (nothing is read when the tab opens). The page works out nothing: it draws what promoAdminList answers
+   (api/_lib/portal-core.js; the rules are api/_lib/promotion.js; the tables are db/RUN-ME-129): the open cases first and the closed ones of the last half year, each with how many
+   have rated and the average on the case's own scale. A tap on a case reads it in full (promoAdminDetail): who rated what, with their comments, and the mean of each role, and
+   closes it with one of four words. "New case" puts one person from HR's registry forward and chooses the roles asked: those roles find an item on the bell and rate from there
+   (public/mod/promo.js). It is a record of opinions: it promotes nobody and changes no role, pay, points or access; a role is changed on the access code in Settings, as before.
+   THE CARD IS KEPT IN HOA_TAIL_ (as the watch is), and what a drawer wires is wired by id after the drawer is drawn. */
+var HOA_PROMO_ = { ticket: 0, data: null, busy: false, err: null, picked: null, timer: null, find: 0, sid: '', det: 0, saving: false };
+
+function hoaPromoSid_(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+function hoaPromoAt_(v){ return v ? String(v).replace('T', ' ').slice(0, 16) : '—'; }
+function hoaPromoOutcome_(o){
+  return o === 'recommended' ? 'Inapendekezwa / Recommended' : o === 'not_yet' ? 'Bado / Not yet' : o === 'no' ? 'Hapana / No' : o === 'withdrawn' ? 'Imeondolewa / Withdrawn' : '—';
+}
+function hoaPromoChip_(c){
+  if (c.status === 'open') return '<span class="chip warn">Wazi / Open</span>';
+  return '<span class="chip ' + (c.outcome === 'recommended' ? 'ok' : c.outcome === 'no' ? 'bad' : 'mut') + '">' + esc(hoaPromoOutcome_(c.outcome)) + '</span>';
+}
+function hoaPromoAvg_(c){ return c.average == null ? '—' : String(c.average) + ' / ' + c.scaleMax; }
+
+function hoaPromoCard_(){
+  var p = HOA_PROMO_, d = p.data;
+  var head = '<h3>Mapendekezo ya kupandishwa cheo / Promotion recommendations</h3>';
+  var intro = '<div class="note mut">Weka mtu mbele, chagua vyeo vitakavyoulizwa maoni, kisha soma wastani wa viwango walivyotoa. '
+    + 'Ni kumbukumbu ya maoni tu: haimpandishi mtu cheo wala kubadilisha malipo, pointi au ruhusa; cheo hubadilishwa kwenye msimbo wake kule Settings. '
+    + '/ Put a person forward, choose the roles whose opinion is asked, and read the average of what they rate. '
+    + 'It records opinions only: it promotes nobody and changes no pay, points or access; a role is changed on the access code in Settings.</div>';
+  var open = function(inner){ return '<div class="card" id="hoaPromoCard" style="margin-top:14px">' + head + intro + inner + '</div>'; };
+  var go = function(label){ return '<button class="btn sm" type="button" onclick="return hoaPromoLoad_()">' + label + '</button>'; };
+  if (p.busy) return open('<div class="note mut">Inapakia... / Loading...</div>');
+  if (p.err) return open('<div class="note bad">⚠ ' + esc(p.err) + '</div>' + go('Jaribu tena / Try again'));
+  if (!d) return open(go('Fungua mapendekezo / Open the recommendations'));
+  if (d.ready === false) return open('<div class="note bad">⚠ ' + esc(d.note) + '</div>' + go('Soma upya / Read again'));
+  if (d.noZone) return open('<div class="note bad">⚠ ' + esc(d.note) + '</div>');
+  var cases = d.cases || [];
+  var bar = '<div class="bar" style="margin-top:8px;gap:6px;flex-wrap:wrap">'
+    + (d.canWrite ? '<button class="btn sm" type="button" onclick="return hoaPromoNew_()">Kesi mpya / New case</button>' : '')
+    + '<span style="flex:1"></span>'
+    + '<button class="btn sm ghost" type="button" onclick="return hoaPromoLoad_()" title="Soma upya / Read again">↻</button></div>';
+  var body;
+  if (!cases.length) {
+    body = '<div class="note mut" style="margin-top:8px">Hakuna kesi bado. / No case yet.</div>';
+  } else {
+    body = '<table class="tbl" style="margin-top:8px"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Anapendekezwa / Proposed</th><th>Wanaoulizwa / Asked</th>'
+      + '<th>Wamejibu / Rated</th><th>Wastani / Average</th><th>Hali / State</th></tr></thead><tbody>'
+      + cases.map(function(c, i){
+          return '<tr style="cursor:pointer" onclick="return hoaPromoOpen_(' + i + ')"><td>' + esc(c.name) + '</td><td>' + esc(c.role || '—') + '</td><td>' + esc(c.proposed || '—') + '</td>'
+            + '<td>' + esc((c.roles || []).join(', ') || '—') + '</td><td class="num">' + money(c.count) + '</td><td class="num"><b>' + esc(hoaPromoAvg_(c)) + '</b></td><td>' + hoaPromoChip_(c) + '</td></tr>';
+        }).join('') + '</tbody></table>';
+  }
+  var foot = '<div class="note mut" style="margin-top:6px">Wazi / Open: ' + money(d.open || 0) + (d.cut ? ' · kesi ' + money(d.cut) + ' za zamani hazionyeshwi / ' + money(d.cut) + ' older cases are not shown' : '')
+    + '. Kila mwenye wadhifa uliochaguliwa anaona kipengee kwenye kengele (Taarifa) hadi kesi ifungwe, na anaweza kubadilisha kiwango chake hadi hapo. '
+    + 'Wadhifa unaotumia programu ya HOPE Calls pekee haujulishwi: kengele ni ya tovuti. Kipimo ni safu ya Settings PROMOTION_SCALE (sasa 1 hadi ' + (d.scale ? d.scale.max : 5) + '). '
+    + '/ Everybody who holds a chosen role finds an item on the bell (Notifications) until the case is closed, and may change their rating until then. '
+    + 'A role that works only in the HOPE Calls app is not told: the bell is the portal\'s. The scale is the Settings row PROMOTION_SCALE (now 1 to ' + (d.scale ? d.scale.max : 5) + '). '
+    + 'Hakuna bar: wastani ni taarifa kwa admin, ambaye ndiye anayeamua. / There is no bar: the average is information, and the admin decides.</div>';
+  return open(bar + body + foot);
+}
+function hoaPromoLoad_(){
+  var my = ++HOA_PROMO_.ticket;
+  HOA_PROMO_.busy = true; HOA_PROMO_.err = null;
+  hoaTailSet_('promo', hoaPromoCard_(), 'hoaPromoCard');
+  srv('promoAdminList', {}).then(function(d){
+    if (my !== HOA_PROMO_.ticket) return;          // another press, or another visit to this tab, has taken over
+    HOA_PROMO_.busy = false; HOA_PROMO_.data = d;
+    hoaTailSet_('promo', hoaPromoCard_(), 'hoaPromoCard');
+  }).catch(function(e){
+    if (my !== HOA_PROMO_.ticket) return;
+    HOA_PROMO_.busy = false; HOA_PROMO_.err = String((e && e.message) || e);
+    hoaTailSet_('promo', hoaPromoCard_(), 'hoaPromoCard');
+  });
+  return false;
+}
+
+/** THE PERSON SEARCH of the new-case form: HR's own (dedStaffFind), the same lookup the Recommendations form uses: a pause of three letters asks, a tap picks, a late answer never paints
+    over a later one (a ticket). An Inactive person is not offered: the server refuses one. */
+function hoaPromoFoundHtml_(r, rows){
+  if (!r || r.on === false || r.noZone) return '<div class="note" style="margin:0">' + esc((r && r.note) || '') + '</div>';
+  if (!rows.length) return '<div class="note" style="margin:0">Hakuna jina kama hili kwenye rejista ya HR. / No match in HR\'s registry.</div>';
+  return rows.map(function(x, i){
+    return '<button type="button" class="hoaPrPick" data-i="' + i + '" style="display:block;width:100%;text-align:left;padding:9px 12px;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;cursor:pointer">'
+      + '<b>' + esc(x.name) + '</b> <span style="color:var(--mut);font-size:12px">' + esc([x.role, x.zone].filter(Boolean).join(' · ')) + '</span></button>';
+  }).join('') + (r.capped ? '<div class="sub" style="padding:6px 12px">Endelea kuandika ili kupunguza orodha. / Keep typing to narrow the list.</div>' : '');
+}
+function hoaPromoFindWire_(){
+  var inp = document.getElementById('hoaPrFind'), box = document.getElementById('hoaPrFound'), got = document.getElementById('hoaPrPicked');
+  if (!inp || !box) return;
+  var shown = [];
+  var hide = function(){ box.innerHTML = ''; box.style.display = 'none'; shown = []; };
+  var pick = function(ev){
+    var b = ev && ev.target;
+    while (b && b !== box && !(b.getAttribute && b.getAttribute('data-i') != null)) b = b.parentNode;
+    if (!b || b === box) return;
+    var x = shown[Number(b.getAttribute('data-i'))];
+    if (!x) return;
+    if (ev.preventDefault) ev.preventDefault();
+    HOA_PROMO_.picked = x; inp.value = ''; hide();
+    got.style.display = 'block';
+    got.innerHTML = 'Umemchagua / Chosen: <b>' + esc(x.name) + '</b> · ' + esc([x.role, x.zone].filter(Boolean).join(' · '));
+  };
+  box.onmousedown = pick; box.onclick = pick;
+  inp.oninput = function(){
+    if (HOA_PROMO_.timer) clearTimeout(HOA_PROMO_.timer);
+    var v = String(inp.value || '').replace(/\s+/g, ' ').trim();
+    var my = ++HOA_PROMO_.find;
+    if (v.length < 3) { hide(); return; }
+    HOA_PROMO_.timer = setTimeout(function(){
+      srv('dedStaffFind', { q: v }).then(function(r){
+        if (my !== HOA_PROMO_.find) return;
+        shown = ((r && r.rows) || []).filter(function(x){ return x.active; });
+        box.innerHTML = hoaPromoFoundHtml_(r, shown); box.style.display = 'block';
+      }).catch(function(){
+        if (my !== HOA_PROMO_.find) return;
+        shown = [];
+        box.innerHTML = '<div class="note" style="margin:0">Orodha ya HR haipatikani sasa. / HR\'s list is not available now.</div>';
+        box.style.display = 'block';
+      });
+    }, 350);
+  };
+  inp.onkeydown = function(ev){ if (ev && (ev.key === 'Escape' || ev.keyCode === 27)) hide(); };
+}
+
+/** THE NEW-CASE FORM, in a drawer: one person from HR, the roles asked, the role proposed (optional) and a note (optional). One number (`sid`) is made when the form is opened and sent with
+    every press, so a double tap is one case. */
+function hoaPromoNew_(){
+  var d = HOA_PROMO_.data;
+  if (!d || !d.canWrite) return false;
+  HOA_PROMO_.picked = null; HOA_PROMO_.sid = hoaPromoSid_(); HOA_PROMO_.find++; HOA_PROMO_.saving = false;
+  var roles = d.roles || [];
+  var asks = roles.map(function(r){
+    return '<label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;cursor:pointer"><input type="checkbox" class="hoaPrRole" value="' + esc(r) + '" style="margin-top:3px"><span>' + esc(r) + '</span></label>';
+  }).join('');
+  var opts = '<option value="">— Hakuna / None —</option>' + roles.map(function(r){ return '<option value="' + esc(r) + '">' + esc(r) + '</option>'; }).join('');
+  drawer('<h3>Kesi mpya ya kupandishwa cheo / New promotion case</h3>'
+    + '<div class="fld"><label for="hoaPrFind">Tafuta mtu kwenye rejista ya HR / Find the person in HR\'s registry *</label>'
+      + '<input id="hoaPrFind" type="text" autocomplete="off" placeholder="Andika herufi 3 au zaidi / Type 3 or more letters">'
+      + '<div id="hoaPrFound" style="display:none;border:1px solid var(--line);border-radius:8px;margin-top:4px;max-height:220px;overflow:auto"></div>'
+      + '<div id="hoaPrPicked" class="note" style="display:none;margin-top:6px"></div></div>'
+    + '<div class="fld"><label for="hoaPrTo">Wadhifa anaopendekezwa kuupata (si lazima) / The role proposed (optional)</label><select id="hoaPrTo">' + opts + '</select></div>'
+    + '<div class="fld"><label>Wadhifa utakaoulizwa maoni (wote wenye wadhifa huo wataona kwenye kengele) / The roles asked (everybody who holds one finds it on the bell) *</label>'
+      + (asks || '<div class="note mut">Hakuna wadhifa. / No roles.</div>') + '</div>'
+    + '<div class="fld"><label for="hoaPrNote">Kwa nini anapendekezwa / Why (optional)</label><textarea id="hoaPrNote" rows="3" maxlength="' + (d.noteMax || 400) + '" placeholder="Maneno machache / A few words"></textarea></div>'
+    + '<button class="btn w" type="button" id="hoaPrSave">Fungua kesi / Open the case</button>'
+    + '<div class="note" style="margin-top:8px">Kipimo cha viwango kitakuwa 1 hadi ' + (d.scale ? d.scale.max : 5) + ' (Settings, PROMOTION_SCALE) na kitabaki hivyo kwa kesi hii. Kesi hii haibadilishi cheo, malipo, pointi wala ruhusa. '
+    + 'Mtu mmoja ana kesi moja iliyo wazi kwa wakati mmoja. '
+    + '/ The rating scale will be 1 to ' + (d.scale ? d.scale.max : 5) + ' (Settings, PROMOTION_SCALE) and stays so for this case. The case changes no role, pay, points or access. '
+    + 'A person has one open case at a time.</div>');
+  hoaPromoFindWire_();
+  document.getElementById('hoaPrSave').onclick = function(){
+    var btn = this;
+    if (HOA_PROMO_.saving) return;
+    var key = HOA_PROMO_.picked ? String(HOA_PROMO_.picked.id) : '';
+    if (!key) { toast('Chagua mtu kutoka kwenye orodha ya HR. / Choose a person from HR\'s list.', true); return; }
+    var asked = [].slice.call(document.querySelectorAll('.hoaPrRole')).filter(function(c){ return c.checked; }).map(function(c){ return c.value; });
+    if (!asked.length) { toast('Chagua angalau wadhifa mmoja wa kuuliza. / Choose at least one role to ask.', true); return; }
+    HOA_PROMO_.saving = true; btn.disabled = true;
+    srv('promoAdminOpen', { key: key, roles: asked, proposed: document.getElementById('hoaPrTo').value, note: document.getElementById('hoaPrNote').value, sid: HOA_PROMO_.sid })
+      .then(function(r){
+        HOA_PROMO_.saving = false;
+        toast('Kesi imefunguliwa: ' + String((r && r.name) || '') + '. Wadhifa ' + String((r && r.roles) || asked.length) + ' wataona kwenye kengele. / Case opened. ' + String((r && r.roles) || asked.length) + ' role(s) will find it on the bell.');
+        closeDrawer(); hoaPromoLoad_();
+      })
+      .catch(function(e){ HOA_PROMO_.saving = false; btn.disabled = false; toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
+  };
+  return false;
+}
+
+/** ONE CASE IN FULL, in a drawer: who it is about, the roles asked, every rating with the name and role of who gave it and the comment, the mean of each role, and (while it is open) the way to close it. */
+function hoaPromoDetailHtml_(r, c){
+  var cs = r.case || c;
+  var byRole = (r.byRole || []).map(function(x){ return '<tr><td>' + esc(x.role) + '</td><td class="num">' + money(x.count) + '</td><td class="num">' + esc(String(x.average)) + '</td></tr>'; }).join('');
+  var rows = (r.ratings || []).map(function(x){
+    return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.role) + '</td><td class="num"><b>' + esc(String(x.rating)) + '</b></td><td>' + esc(x.comment || '—') + '</td><td>' + esc(hoaPromoAt_(x.at)) + '</td></tr>';
+  }).join('');
+  return '<div class="facts">'
+    + '<div class="frow"><span>Wastani / Average</span><b>' + esc(hoaPromoAvg_(cs)) + '</b></div>'
+    + '<div class="frow"><span>Wamejibu / Rated</span><b>' + money(cs.count) + (cs.count ? ' · chini / lowest ' + esc(String(cs.lowest)) + ' · juu / highest ' + esc(String(cs.highest)) : '') + '</b></div>'
+    + '</div>'
+    + (byRole ? '<table class="tbl" style="margin-top:10px"><thead><tr><th>Wadhifa / Role</th><th>Wamejibu / Rated</th><th>Wastani / Average</th></tr></thead><tbody>' + byRole + '</tbody></table>' : '')
+    + (rows ? '<table class="tbl" style="margin-top:10px"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Kiwango / Rating</th><th>Maoni / Comment</th><th>Lini / When</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      : '<div class="note mut" style="margin-top:10px">Hakuna aliyetoa kiwango bado. / Nobody has rated yet.</div>');
+}
+function hoaPromoOpen_(i){
+  var d = HOA_PROMO_.data, c = d && d.cases ? d.cases[i] : null;
+  if (!c) return false;
+  var my = ++HOA_PROMO_.det;
+  var closed = c.status !== 'open';
+  drawer('<h3>' + esc(c.name) + '</h3><div class="sub">' + esc(c.role || '—') + ' · ' + esc(c.zone || '—') + '</div>'
+    + '<div class="facts">'
+      + '<div class="frow"><span>Hali / State</span>' + hoaPromoChip_(c) + '</div>'
+      + '<div class="frow"><span>Anapendekezwa kuwa / Proposed role</span><b>' + esc(c.proposed || '—') + '</b></div>'
+      + '<div class="frow"><span>Wadhifa walioulizwa / Roles asked</span><b>' + esc((c.roles || []).join(', ') || '—') + '</b></div>'
+      + '<div class="frow"><span>Kipimo / Scale</span><b>1 hadi / to ' + esc(String(c.scaleMax)) + '</b></div>'
+      + '<div class="frow"><span>Imefunguliwa na / Opened by</span><b>' + esc(c.by || '—') + ' · ' + esc(hoaPromoAt_(c.created_at)) + '</b></div>'
+      + (closed ? '<div class="frow"><span>Imefungwa na / Closed by</span><b>' + esc(c.closedBy || '—') + ' · ' + esc(hoaPromoAt_(c.closedAt)) + '</b></div>' : '')
+    + '</div>'
+    + (c.note ? '<div class="note" style="margin-top:8px"><b>Maelezo / Why:</b> ' + esc(c.note) + '</div>' : '')
+    + (closed && c.outcomeNote ? '<div class="note" style="margin-top:8px"><b>Maelezo ya kufunga / Closing note:</b> ' + esc(c.outcomeNote) + '</div>' : '')
+    + '<div id="hoaPrDetail" style="margin-top:8px"><div class="note mut">Inapakia... / Loading...</div></div>'
+    + (!closed && d.canWrite
+      ? '<div class="fld" style="margin-top:14px"><label for="hoaPrHow">Funga kesi / Close the case</label><select id="hoaPrHow">'
+        + '<option value="recommended">Inapendekezwa / Recommended</option><option value="not_yet">Bado / Not yet</option><option value="no">Hapana / No</option><option value="withdrawn">Imeondolewa / Withdrawn</option></select></div>'
+        + '<div class="fld"><label for="hoaPrWhy">Maelezo ya kufunga (si lazima) / Closing note (optional)</label><textarea id="hoaPrWhy" rows="2" maxlength="' + (d.noteMax || 400) + '"></textarea></div>'
+        + '<button class="btn w" type="button" id="hoaPrClose">Funga kesi / Close the case</button>'
+        + '<div class="note" style="margin-top:8px">Kufunga hakubadilishi cheo wala malipo: cheo hubadilishwa kwenye msimbo wake kule Settings. Kiwango hakiwezi kutolewa tena baada ya kufunga. '
+        + '/ Closing changes no role or pay: a role is changed on the access code in Settings. No rating can be given once it is closed.</div>'
+      : ''));
+  srv('promoAdminDetail', { key: c.id }).then(function(r){
+    if (my !== HOA_PROMO_.det) return;
+    var host = document.getElementById('hoaPrDetail');
+    if (host) host.innerHTML = hoaPromoDetailHtml_(r, c);
+  }).catch(function(e){
+    if (my !== HOA_PROMO_.det) return;
+    var host = document.getElementById('hoaPrDetail');
+    if (host) host.innerHTML = '<div class="note bad">⚠ ' + esc(String((e && e.message) || e)) + '</div>';
+  });
+  var cb = document.getElementById('hoaPrClose');
+  if (cb) cb.onclick = function(){
+    if (HOA_PROMO_.saving) return;
+    HOA_PROMO_.saving = true; cb.disabled = true;
+    srv('promoAdminClose', { key: c.id, what: document.getElementById('hoaPrHow').value, note: document.getElementById('hoaPrWhy').value })
+      .then(function(){ HOA_PROMO_.saving = false; toast('Kesi imefungwa. / The case is closed.'); closeDrawer(); hoaPromoLoad_(); })
+      .catch(function(e){ HOA_PROMO_.saving = false; cb.disabled = false; toast('Haikufungwa / NOT closed: ' + String((e && e.message) || e), true); });
+  };
   return false;
 }
 

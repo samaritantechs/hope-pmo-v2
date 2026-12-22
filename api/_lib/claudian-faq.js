@@ -9,7 +9,8 @@
    Claudian-PMO while the switch in Settings is OFF, and it is the first thing shown while the
    switch is ON (a person who taps a choice costs nothing; one who types costs a question).
 
-   WHO SEES WHICH. An entry is for everybody (`any`), for the holders of a screen (`tabs`: any one
+   WHO SEES WHICH. An entry is for everybody (`any`), for everybody signed in to the portal and never the phone (`portal`: a bell item
+   the phone does not carry), for the holders of a screen (`tabs`: any one
    of them), or for the phone app (`call`: 'any', or 'leader' only). The admin holds every screen,
    so sees every screen's entries. This is the same rule the model is held to: a person is told
    about the screens they may open and no others.
@@ -230,6 +231,17 @@ const ENTRIES = [
   { id: 'watch-flag', tabs: ['hopeadmin'],
     sw: { q: 'Mtu anawekewa alama ya onyo au ya kuachishwa lini?', a: 'Andika kiwango cha pointi kwa wiki cha kila wadhifa kwenye Settings, Ufuatiliaji wa utendaji (ROLE=pointi, tenganisha kwa ;). Mtu anawekewa alama akiwa chini ya kiwango katika kila wiki iliyopimwa, na wiki mbili au zaidi: kiongozi anaonyesha Onyo, afisa Apendekezwa kuachishwa kazi. Bila kiwango hakuna anayewekewa alama. Ni pendekezo tu: mtu ndiye anayeamua.' },
     en: { q: 'When is somebody flagged with a warning or recommended for termination?', a: 'Type each role\'s weekly points bar in Settings, Performance watch (ROLE=points, separated by ;). Somebody is flagged only when under the bar in every week that was measured, and at least two: a leader reads Warning, an officer Recommended: termination. With no bar nobody is flagged. It is a recommendation only: a person decides.' } },
+  /* THE PROMOTION RECOMMENDATIONS (the owner, 12 Dec 2026, item 21; handbook Part 267). For the holder of Hope Admin: how to put somebody forward and what the roles asked see, and how to read the average and close a case. For
+     everybody: what the item on the portal's bell is and what to do with it. No figure of a person, not a word of the write-off; the scale is the Settings row's, said as it is (2 to 10, 5 if blank). */
+  { id: 'promo-open', tabs: ['hopeadmin'],
+    sw: { q: 'Nampendekezaje mtu apandishwe cheo?', a: 'Hope Admin, kadi ya Mapendekezo ya kupandishwa cheo: bonyeza kitufe chake, kisha Kesi mpya. Tafuta mtu kwenye rejista ya HR, tia alama wadhifa unaotaka kuulizwa maoni (na wadhifa anaopendekezwa, si lazima), andika maelezo kisha Fungua kesi. Kila mwenye wadhifa huo anaona kipengee kwenye kengele ya tovuti na kutoa kiwango. Mtu mmoja ana kesi moja wazi. Haimpandishi mtu: cheo kinabadilishwa Settings.' },
+    en: { q: 'How do I recommend someone for promotion?', a: 'At Hope Admin, the Promotion recommendations card: press its button, then New case. Find the person in HR\'s register, tick the roles whose opinion you want (and, if you like, the role proposed), add a note and Open the case. Everybody who holds a chosen role finds an item on the portal\'s bell and rates. A person has one open case at a time. It promotes nobody: the role is changed on the access code in Settings.' } },
+  { id: 'promo-read', tabs: ['hopeadmin'],
+    sw: { q: 'Nasomaje wastani wa viwango na kufunga kesi ya kupandishwa cheo?', a: 'Fungua kadi ya Mapendekezo ya kupandishwa cheo, kisha gusa safu ya kesi: unaona kila kiwango na maoni pamoja na jina la aliyetoa, na wastani wa kila wadhifa. Wastani wa kesi ni wastani wa viwango vyote kwenye kipimo cha kesi (Settings, Mapendekezo ya kupandishwa cheo; 2 hadi 10, 5 ukiacha wazi). Hakuna kiwango cha kupita: wewe unaamua. Funga kesi kwa Inapendekezwa, Bado, Hapana au Imeondolewa.' },
+    en: { q: 'How do I read the average and close a promotion case?', a: 'Open the Promotion recommendations card and tap a case: you see every rating with the name of who gave it and the comment, each role\'s average and the case\'s average, on the case\'s own scale (Settings, Promotion recommendations; 2 to 10, 5 if blank). There is no bar to pass: you decide. Close the case with Recommended, Not yet, No or Withdrawn.' } },
+  { id: 'promo-rate', portal: true,
+    sw: { q: 'Nimeulizwa kutoa kiwango kwa mtu anayependekezwa kupandishwa: nifanye nini?', a: 'Gusa kipengee kwenye kengele ya tovuti: unaona jina la mtu, wadhifa wake na maelezo ya aliyefungua. Chagua kiwango kuanzia 1 hadi kipimo cha kesi, andika maoni mafupi, kisha Hifadhi. Unaweza kubadilisha hadi kesi ifungwe. Ni maoni yako tu: hakuna anayepandishwa wala malipo, pointi au ruhusa kubadilika, na wengine wanaoulizwa hawaoni kiwango chako. Hutaulizwa kuhusu wewe mwenyewe.' },
+    en: { q: 'I have a promotion recommendation on my bell: what do I do?', a: 'Tap the item on the portal\'s bell: you see the person\'s name, role and why they were put forward. Pick a rating from 1 up to the case\'s scale, add a short comment and Save. You can change it until the case is closed. It is only your opinion: nobody is promoted, no pay, points or access change, and the others who are asked do not see your rating. You are never asked about yourself.' } },
   /* THE IMPREST RECORD (the owner, 12 Dec 2026, item 16; handbook Part 264). For the requester: what the average above the request form is, where it comes from (the five optional quick ticks at retirement and the admin's check), and that funding may be reduced. For the approver: what the record beside a request is, that it is advice only, and the one number in Settings. No figure of a person, not a word of the write-off. */
   { id: 'imprest-record-mine', tabs: ['impreq'],
     sw: { q: 'Rekodi ya imprest ni nini?', a: 'Ni wastani wa safari zako 5 za mwisho za imprest zilizopimwa, unaoonekana juu ya fomu ya Omba imprest. Safari hupimwa kwa visanduku vitano vya hiari vya tathmini ya haraka unavyotia alama kwenye retirement, na kwa ukaguzi wa admin (Imekaguliwa 100, Imealamishwa 0, ambayo haijakaguliwa haihesabiwi). Wastani ukiwa mdogo, ufadhili wa ombi lako lijalo unaweza kupunguzwa; mfumo wenyewe haupunguzi wala hauzuii chochote.' },
@@ -259,6 +271,7 @@ const langOf = l => (String(l || '').toLowerCase().startsWith('en') ? 'en' : 'sw
 export function faqAllowed(entry, subject) {
   if (entry.any) return true;
   if (!subject) return false;
+  if (entry.portal) return subject.source !== 'call';
   if (subject.source === 'call') {
     if (!entry.call) return false;
     return entry.call === 'any' || (entry.call === 'leader' && !!subject.leader);

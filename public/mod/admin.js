@@ -1703,6 +1703,12 @@ var SETTINGS_GROUPS = [
         note:'Idadi ya wiki zilizoisha zinazotazamwa kwenye orodha: kuanzia 2 hadi 8. Wazi = 4. Kila wiki ya ziada inasomwa mara moja kwa dakika moja inapobonyezwa kitufe kwenye Hope Admin. '
           + '/ How many finished weeks the list looks at: from 2 to 8. Blank = 4. Each extra week is read once a minute when the button on Hope Admin is pressed.' },
     ] },
+  { id:'promotion', title:'Mapendekezo ya kupandishwa cheo / Promotion recommendations', sub:'kipimo cha viwango / the rating scale',
+    fields:[
+      { key:'PROMOTION_SCALE', label:'Kipimo cha juu cha kiwango / Highest rating', type:'number', dflt:'5',
+        note:'Kiwango cha juu ambacho mtu aliyeulizwa anaweza kutoa kwenye kesi ya kupandishwa cheo: namba nzima kuanzia 2 hadi 10. Wazi = 5. Kila kesi inaweka kipimo cha wakati ilipofunguliwa na kinabaki nacho, kwa hiyo kubadilisha hapa hakubadilishi wastani wa kesi za zamani. '
+          + '/ The highest rating somebody who is asked can give on a promotion case: a whole number from 2 to 10. Blank = 5. Each case keeps the scale of the day it was opened, so changing it here never moves the average of an older case.' },
+    ] },
   { id:'rotation', title:'Mzunguko wa kufuatilia wadaiwa / Recycling rotation',
     sub:'nani anamiliki mdaiwa wiki hii / who owns a defaulter this week', fields:[
       { key:'ASSIGN_ACTIVE', label:'Hai / Active -- mfululizo, ukitenganisha kwa mkato',

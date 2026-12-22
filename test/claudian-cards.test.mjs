@@ -349,3 +349,52 @@ test('THE PERFORMANCE WATCH TEACHING STATES THE CODE\'S OWN NUMBERS AND WORDS: t
     assert.ok(!/=\s*\d/.test(text), 'a number is suggested for a bar: ' + text.slice(0, 60));
   }
 });
+
+import { PROMO_SCALE_KEY, PROMO_SCALE_DEFAULT, PROMO_SCALE_MIN, PROMO_SCALE_MAX, PROMO_OUTCOMES } from '../api/_lib/promotion.js';
+import { faqAllowed } from '../api/_lib/claudian-faq.js';
+test('THE PROMOTION TEACHING STATES THE CODE\'S OWN NUMBERS AND WORDS: the scale and where it is typed, the buttons and the four ways to close, one open case a person, and who is told what (handbook Part 267)', () => {
+  const ready = id => { const e = READY.find(x => x.id === id); assert.ok(e, 'the ready answer ' + id); return e; };
+  // the scale: the Settings key, its group's title, the default and the limits, in the card and in both languages of the answer that reads
+  assert.equal(PROMO_SCALE_KEY, 'PROMOTION_SCALE'); assert.equal(PROMO_SCALE_DEFAULT, 5); assert.equal(PROMO_SCALE_MIN, 2); assert.equal(PROMO_SCALE_MAX, 10);
+  const ADMINJS = src('public/mod/admin.js'), HOAJS = src('public/mod/hopeadmin.js'), PROMOJS = src('public/mod/promo.js'), SQL = src('db/RUN-ME-129-promotion-cases.sql');
+  assert.match(ADMINJS, /title:'Mapendekezo ya kupandishwa cheo \/ Promotion recommendations'/); assert.ok(ADMINJS.includes("'" + PROMO_SCALE_KEY + "'") || ADMINJS.includes('"' + PROMO_SCALE_KEY + '"'), 'the Settings group holds the scale line');
+  assert.match(card('admin-promotion-cases'), new RegExp('\\(Settings; ' + PROMO_SCALE_DEFAULT + ' if blank\\)'));
+  assert.match(ready('promo-read').en.a, new RegExp('\\(Settings, Promotion recommendations; ' + PROMO_SCALE_MIN + ' to ' + PROMO_SCALE_MAX + ', ' + PROMO_SCALE_DEFAULT + ' if blank\\)'));
+  assert.match(ready('promo-read').sw.a, new RegExp('\\(Settings, Mapendekezo ya kupandishwa cheo; ' + PROMO_SCALE_MIN + ' hadi ' + PROMO_SCALE_MAX + ', ' + PROMO_SCALE_DEFAULT + ' ukiacha wazi\\)'));
+  // the card's title and the buttons, as the page draws them
+  assert.match(HOAJS, /Mapendekezo ya kupandishwa cheo \/ Promotion recommendations/); assert.match(HOAJS, /Kesi mpya \/ New case/); assert.match(HOAJS, /Fungua kesi \/ Open the case/);
+  assert.match(ready('promo-open').en.a, /Promotion recommendations card: press its button, then New case/); assert.match(ready('promo-open').en.a, /Open the case/);
+  assert.match(ready('promo-open').sw.a, /Mapendekezo ya kupandishwa cheo: bonyeza kitufe chake, kisha Kesi mpya/); assert.match(ready('promo-open').sw.a, /Fungua kesi/);
+  assert.match(PROMOJS, /Hifadhi \/ Save/); assert.match(ready('promo-rate').en.a, /and Save\./); assert.match(ready('promo-rate').sw.a, /kisha Hifadhi\./);
+  // the four ways to close, in the order the code holds them and as the page names them
+  assert.deepEqual(PROMO_OUTCOMES, ['recommended', 'not_yet', 'no', 'withdrawn']);
+  for (const w of ['Inapendekezwa / Recommended', 'Bado / Not yet', 'Hapana / No', 'Imeondolewa / Withdrawn']) assert.ok(HOAJS.includes(w), 'the page names the outcome ' + w);
+  assert.match(ready('promo-read').en.a, /Close the case with Recommended, Not yet, No or Withdrawn\./); assert.match(ready('promo-read').sw.a, /Funga kesi kwa Inapendekezwa, Bado, Hapana au Imeondolewa\./);
+  // one open case a person: the database's own unique index and the words
+  assert.match(SQL, /create unique index if not exists promotion_cases_one_open on public\.promotion_cases \(staff_id\) where status = 'open'/);
+  assert.match(ready('promo-open').en.a, /A person has one open case at a time\./); assert.match(ready('promo-open').sw.a, /Mtu mmoja ana kesi moja wazi\./);
+  // it promotes nobody, in every text that says what it does
+  assert.match(card('admin-promotion-cases'), /It promotes nobody and changes no pay, points or access\./); assert.match(card('admin-promotion-asked'), /It changes nobody's role, pay, points or access\./);
+  assert.match(ready('promo-open').en.a, /It promotes nobody: the role is changed on the access code in Settings\./); assert.match(ready('promo-open').sw.a, /Haimpandishi mtu: cheo kinabadilishwa Settings\./);
+  assert.match(ready('promo-rate').en.a, /nobody is promoted, no pay, points or access change/); assert.match(ready('promo-rate').sw.a, /hakuna anayepandishwa wala malipo, pointi au ruhusa kubadilika/);
+  // the asked person is never asked about themselves, and the others do not see the rating
+  assert.match(card('admin-promotion-asked'), /You are never asked about yourself\./); assert.match(ready('promo-rate').en.a, /You are never asked about yourself\./); assert.match(ready('promo-rate').sw.a, /Hutaulizwa kuhusu wewe mwenyewe\./);
+  assert.match(ready('promo-rate').en.a, /the others who are asked do not see your rating/); assert.match(ready('promo-rate').sw.a, /wengine wanaoulizwa hawaoni kiwango chako/);
+  // who is sent what: the Hope Admin card to its holders alone, the asked person's card to every portal user and no phone, the ready answers the same
+  const cases = K.CARDS.find(x => x.id === 'admin-promotion-cases'), asked = K.CARDS.find(x => x.id === 'admin-promotion-asked');
+  const phoneLeader = { source: 'call', allTabs: false, tabs: [], leader: true }, phoneOfficer = { source: 'call', allTabs: false, tabs: [], leader: false };
+  const plain = { source: 'portal', allTabs: false, tabs: [], leader: false }, holder = { source: 'portal', allTabs: false, tabs: ['hopeadmin'], leader: false }, admin = { source: 'portal', allTabs: true, tabs: [], leader: false };
+  assert.deepEqual(cases.tabs, ['hopeadmin']); assert.equal(cases.where, 'web'); assert.deepEqual(asked.tabs, []); assert.equal(asked.where, 'web');
+  assert.equal(K.cardAllowed(cases, plain), false, 'a person without Hope Admin is not sent the card that reads the ratings'); assert.equal(K.cardAllowed(cases, holder), true); assert.equal(K.cardAllowed(cases, admin), true);
+  assert.equal(K.cardAllowed(asked, plain), true, 'every signed-in portal user may be asked'); assert.equal(K.cardAllowed(asked, holder), true);
+  for (const c of [cases, asked]) for (const s of [phoneLeader, phoneOfficer]) assert.equal(K.cardAllowed(c, s), false, 'the phone is never sent ' + c.id);
+  for (const id of ['promo-open', 'promo-read']) { assert.deepEqual(ready(id).tabs, ['hopeadmin'], id); assert.ok(!ready(id).any && !ready(id).portal && !ready(id).call, id + ' says who it is for once'); }
+  assert.equal(ready('promo-rate').portal, true); assert.ok(!ready('promo-rate').any && !ready('promo-rate').call && !(ready('promo-rate').tabs && ready('promo-rate').tabs.length), 'promo-rate says who it is for once: the portal');
+  assert.equal(faqAllowed(ready('promo-rate'), plain), true); assert.equal(faqAllowed(ready('promo-rate'), holder), true);
+  assert.equal(faqAllowed(ready('promo-rate'), phoneOfficer), false, 'the phone has no bell item to explain'); assert.equal(faqAllowed(ready('promo-rate'), phoneLeader), false);
+  for (const id of ['promo-open', 'promo-read']) { assert.equal(faqAllowed(ready(id), plain), false, id + ' is not for a person without Hope Admin'); assert.equal(faqAllowed(ready(id), holder), true); assert.equal(faqAllowed(ready(id), phoneLeader), false); }
+  // no word of the write-off is taught, and no figure is suggested for the scale beyond the code's own
+  for (const text of [card('admin-promotion-cases'), card('admin-promotion-asked'), ...['promo-open', 'promo-read', 'promo-rate'].flatMap(id => [ready(id).sw.q, ready(id).sw.a, ready(id).en.q, ready(id).en.a])]) {
+    assert.deepEqual(findWords(text), [], 'a word of the write-off in the promotion teaching: ' + text.slice(0, 60));
+  }
+});

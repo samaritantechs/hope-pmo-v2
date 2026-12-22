@@ -355,6 +355,8 @@ export const PAGE_KEY = {
   imprest_roles: 'role',
   // The imprest record's self-assessment boxes (RUN-ME-127, handbook Part 264): one row for each retirement, keyed by the request it belongs to.
   imprest_self_ticks: 'imprest_id',
+  // The promotion cases' ratings (RUN-ME-129, handbook Part 267): one row for each person asked and case, so no single column is unique and the table has no `id`. The cases table has its own `id`.
+  promotion_ratings: ['case_id', 'rater_key'],
   // The notice payment ledger (RUN-ME-041a) keys on (notice, payment): the same payment sits
   // under every notice a customer was served, so no single column is unique.
   notice_payment_ledger: ['ref', 'since', 'payment_id'],
