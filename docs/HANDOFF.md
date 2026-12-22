@@ -18898,6 +18898,35 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A form not yet sent is held in the phone's memory only: closing the app loses it.
 - Not tried on a real handset with its own camera: the browser check used a pretend one.
 
+## Part 280 -- "I want role sorter at Akaunti za maafisa / Field officer accounts too": the role dropdown on the officer accounts card (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec 2026: "I want role sorter at Akaunti za maafisa / Field officer accounts too" and, under it, "In user management tab".
+- The sorter on the access codes card was ordered on 2 Dec: "ROLE SORTER AT (Misimbo ya kuingia / Access codes) please." (Part 191).
+
+**2. How the words were read (each one line to change).**
+- **R1. "Too" is the same sorter, not a new one:** all roles by name (how it opens), all roles by role, or one role at a time.
+- **R2. "In user management tab" is the Field officer accounts card of User management** (the cards moved there on 12 Dec, Part 212).
+- **R3. Each card keeps its own choice, for the visit only,** as the access codes card does.
+- **R4. A lost phone's account (Part 181) stands last** under its own words, never under its mark.
+- **R5. The S/N of the officers' card counts the rows as they stand,** so a list filtered or re-ordered still reads 1, 2, 3.
+
+**3. What it is.**
+- **`public/mod/admin.js`:** `RSORT_CARDS` names the two cards (the dropdown, the count, the body of rows, the attributes each row carries and where the choice is kept); `acSortSelect_`, `acApplyOne_` and `wireAcRole_` serve both; `ofCard_` draws the officers' card with the dropdown in its head. Rows are hidden and moved, never rebuilt, so each Manage button still opens its own account.
+- **`api/_lib/portal-core.js`:** `officerAccounts` marks a lost phone's account (`lost: true`) by `isLostRole`, the one definition of it.
+- Portal `BUILD 2026-12-22-g`; the call app is unchanged. No helper card: an admin screen.
+
+**4. Cost (CLAUDE.md section 1).** Client only, apart from that one flag on rows the server already sends: no read added or removed; nothing on `/api/upload` or `/api/call`. The admin module grew 2,120 bytes (743 compressed) and is fetched with User management; each browser reloads the portal page once.
+
+**5. Checked.**
+- `test/officer-role-sorter.test.mjs` (new, 5 tests): the module's own code RUN on stand-ins (the dropdown and its counts, one role, by role, the S/N, rows moved and never rebuilt, everything an account holds escaped, the two cards keeping their own choices, the view drawing each id once) and the server's answer through the real door (only a lost handset marked; no passcode or device leaves).
+- `tools/browser-checks/portal-officer-role-sorter.mjs` (new, kept): 14 points in a real browser against the real server: choosing asks the server nothing, the Manage button of a moved row opens that account, a repaint and a save keep the choice, the access codes card keeps its own, 390 pixels, no page errors; the pictures looked at.
+- `tools/browser-checks/portal-access-role-sorter.mjs`: it opened Settings, where the card stood until 12 Dec (Part 212), and had been failing since; it opens User management now (20 points pass). `portal-usermgmt-alone.mjs`: 17 points.
+- 21 deliberate breaks, all caught. The first run of 20 missed two, both gaps of mine: a function left dead by the change to two cards, and an escaping test that looked for small letters while the role's key is written in capitals.
+- The full suite: 4,431 tests, all pass.
+
+**6. Not done, said plainly.** One role at a time, not several ticked together. The Roles & access card above is not filtered by it. The choice is not remembered between visits. Not seen on the live portal. Not read by a second reader.
+
 ## Part 281 -- "as admin I should see that gateway too": the Fleet tick and the supervisor's look at the cars (22 Dec 2026)
 
 **1. The owner's words.**
@@ -18921,7 +18950,7 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - **`db/schema.sql`:** `staff_registry.driver_of` is written down. `db/RUN-ME-132` had added it to the live book; the schema file did not hold it, and the column test failed the first read that selected it.
 - **The helper (Claudian-PMO), taught in the same commit:** the card `calls-car-watch`, the ready answers `car-watch` (a leader, on the phone) and `car-watch-tick` (whoever holds User management), and the screen line `fleet`.
 - Portal `BUILD 2026-12-22-h`; call app `CALL_BUILD 2026-12-22-f`. No new database file and no Android file.
-- Part 280 and portal `BUILD 2026-12-22-g` are claimed by the other change open at the same time (the role dropdown on the officer accounts card), so this one takes the next.
+- Part 280 and portal `BUILD 2026-12-22-g` went to the role dropdown on the officer accounts card (#995), merged just before this one, so this takes Part 281 and `-h`.
 
 **4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`, a sync, a list or the bell; nothing is written.
 - The phone's start: no new read. A leader's start already reads the access codes and the roles (kept a minute and shared by everybody) for their teams; the tick is read off the same answer. An officer's start reads nothing for this.
@@ -18933,7 +18962,7 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - `test/fleet-watch.test.mjs` (new): 10 tests through the phone's real door over a made-up book: who is offered the tick and who holds it, the start's `carWatch` with the access codes and roles read once, every refusal, a look writing nothing, the team scoping and no phone or staff numbers in the answer, photos of the person's own teams only, the day window and an earlier car, a team with no car or no driver, and before `db/RUN-ME-132`.
 - `tools/browser-checks/call-driver.mjs`: now 44 checks (27 before): a leader without the tick has no car button; one with it sees the car, its driver and what was sent, has no send button anywhere, opens the photos, goes a day back and forward, and signing out takes the button away; 390 and 360 pixels, no page errors.
 - The helper: 152 cards where there were 151, the new card finds all 12 of its own questions, and the two new ready answers have their keys; four suggested Swahili lines added to the language audit.
-- The full suite: 4,436 tests, all passing (121 seconds).
+- The full suite: 4,441 tests, all passing (107 seconds), run on the tree with #995 merged in.
 
 **6. Not done, said plainly.**
 - The portal still has no fleet screen (the next step): on a computer nobody can look at the pictures yet.

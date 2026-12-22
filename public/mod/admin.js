@@ -687,8 +687,21 @@ function linkRolesCard_(lr){
    no timer, no request, no listener, no focus).
 
    A role is compared as Roles & access compares it (blanks aside, any case). A lost phone's code (the server says `lost`) stands
-   under the words its chip prints, never under its mark: its key is lower-case, which no role's key can be. */
+   under the words its chip prints, never under its mark: its key is lower-case, which no role's key can be.
+
+   THE SAME SORTER ON THE FIELD OFFICER ACCOUNTS CARD (handbook Part 280)
+     "I want role sorter at Akaunti za maafisa / Field officer accounts too / In user management tab" -- the owner, 22 Dec 2026.
+   One set of functions draws both dropdowns and applies both (RSORT_CARDS says which card is which); only the choice each card
+   keeps for the visit is its own (S.acRole, S.ofRole). wireAcRole_() wires whichever of the two cards is on the page. */
 var AC_ALL = '', AC_BY_ROLE = '*', AC_LOST = 'lost';
+/* The two cards that carry a role sorter: the dropdown, the count beside it, the body of rows, the two attributes each row
+   carries (its place as the list arrived, and its role key) and where the visit's choice is kept in S. */
+var RSORT_CARDS = [
+  { sel: 'acRole', shown: 'acShown', body: 'acBody', i: 'data-aci', r: 'data-acr', keep: 'acRole',
+    tip: 'Chagua cheo kuona misimbo yake tu, au panga yote kwa cheo / Choose a role to see its codes only, or stand them all by role' },
+  { sel: 'ofRole', shown: 'ofShown', body: 'ofBody', i: 'data-ofi', r: 'data-ofr', keep: 'ofRole', sn: true,
+    tip: 'Chagua cheo kuona akaunti zake tu, au panga zote kwa cheo / Choose a role to see its accounts only, or stand them all by role' },
+];
 function acRoleKey_(x){ return x && x.lost ? AC_LOST : String(x && x.role != null ? x.role : '').replace(/\s+/g, ' ').trim().toUpperCase(); }
 function acRoleLabel_(x){
   return x && x.lost ? 'Simu imepotea / Lost phone'
@@ -708,23 +721,28 @@ function acRoleOpts_(rows){
   });
 }
 /** What the dropdown should stand on: the visit's choice while it is still one of the card's options, else every role by name. */
-function acWant_(sel){
-  var want = S.acRole, has = false, i;                 // anything that is not one of the options' own values is not a choice
+function acWant_(sel, choice){
+  var want = choice, has = false, i;                   // anything that is not one of the options' own values is not a choice
   for (i = 0; i < sel.options.length; i++) if (sel.options[i].value === want) has = true;
   return has ? want : AC_ALL;
 }
+/** The dropdown in a card's head: the two ways to see every role first, then each role the card's rows carry with its count. */
+function acSortSelect_(card, rows){
+  var opts = acRoleOpts_(rows);
+  return '<label for="' + card.sel + '">Cheo / Role</label> '
+    + '<select id="' + card.sel + '" style="max-width:260px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"'
+      + ' title="' + card.tip + '">'
+      + '<option value="' + AC_ALL + '">Vyeo vyote, kwa jina / All roles, by name (' + money(rows.length) + ')</option>'
+      + '<option value="' + AC_BY_ROLE + '">Vyeo vyote, kwa cheo / All roles, by role (' + money(rows.length) + ')</option>'
+      + opts.map(function(o){ return '<option value="R:' + esc(o.key) + '">' + esc(o.label) + ' (' + money(o.n) + ')</option>'; }).join('')
+    + '</select>'
+    + ' <span id="' + card.shown + '"></span>';
+}
 function acCard_(ac){
-  var rows = (ac && ac.rows) || [], opts = acRoleOpts_(rows);
+  var rows = (ac && ac.rows) || [];
   return '<div class="card"><div class="card-h">Misimbo ya kuingia / Access codes'
       + '<span class="sub">'
-        + '<label for="acRole">Cheo / Role</label> '
-        + '<select id="acRole" style="max-width:260px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit"'
-          + ' title="Chagua cheo kuona misimbo yake tu, au panga yote kwa cheo / Choose a role to see its codes only, or stand them all by role">'
-          + '<option value="' + AC_ALL + '">Vyeo vyote, kwa jina / All roles, by name (' + money(rows.length) + ')</option>'
-          + '<option value="' + AC_BY_ROLE + '">Vyeo vyote, kwa cheo / All roles, by role (' + money(rows.length) + ')</option>'
-          + opts.map(function(o){ return '<option value="R:' + esc(o.key) + '">' + esc(o.label) + ' (' + money(o.n) + ')</option>'; }).join('')
-        + '</select>'
-        + ' <span id="acShown"></span>'
+        + acSortSelect_(RSORT_CARDS[0], rows)
         + ' <button class="btn sm" id="newCode" style="margin-left:8px">+ Msimbo mpya / New code</button>'
         + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
       + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody id="acBody">'
@@ -738,21 +756,21 @@ function acCard_(ac){
             + '<td class="r"><button class="btn sm ghost" data-code="'+esc(x.code)+'">Badili / Edit</button></td></tr>';
         }).join('') + '</tbody></table></div></div>';
 }
-/** Put the visit's choice on the card that is on the page now: the dropdown's value, which rows show, their order, and how many show.
-    Rows are hidden and moved, never rebuilt; a card already in that state is left untouched. */
-function acApply_(){
-  var body = document.getElementById('acBody'), sel = document.getElementById('acRole');
+/** Put the visit's choice on ONE card that is on the page now: the dropdown's value, which rows show, their order, their S/N where
+    the card has one, and how many show. Rows are hidden and moved, never rebuilt; a card already in that state is left untouched. */
+function acApplyOne_(card){
+  var body = document.getElementById(card.body), sel = document.getElementById(card.sel);
   if (!body || !sel) return;
-  var want = acWant_(sel);
+  var want = acWant_(sel, S[card.keep]);
   if (sel.value !== want) sel.value = want;
   var one = want.indexOf('R:') === 0 ? want.slice(2) : null, byRole = want === AC_BY_ROLE;
-  var trs = Array.prototype.slice.call(body.querySelectorAll('tr[data-aci]'));
-  var idx = function(tr){ return Number(tr.getAttribute('data-aci')) || 0; };
-  var lost = function(tr){ return (tr.getAttribute('data-acr') || '') === AC_LOST ? 1 : 0; };
+  var trs = Array.prototype.slice.call(body.querySelectorAll('tr[' + card.i + ']'));
+  var idx = function(tr){ return Number(tr.getAttribute(card.i)) || 0; };
+  var lost = function(tr){ return (tr.getAttribute(card.r) || '') === AC_LOST ? 1 : 0; };
   var order = trs.slice().sort(function(a, b){
     if (byRole){
       if (lost(a) !== lost(b)) return lost(a) - lost(b);                  // the lost phones last: they are not a role
-      var ka = a.getAttribute('data-acr') || '', kb = b.getAttribute('data-acr') || '';
+      var ka = a.getAttribute(card.r) || '', kb = b.getAttribute(card.r) || '';
       if (ka !== kb) return ka < kb ? -1 : 1;
     }
     return idx(a) - idx(b);
@@ -761,19 +779,53 @@ function acApply_(){
   for (i = 0; i < order.length; i++) if (order[i] !== trs[i]) moved = true;
   if (moved) order.forEach(function(tr){ body.appendChild(tr); });
   order.forEach(function(tr){
-    var ok = one == null || (tr.getAttribute('data-acr') || '') === one, disp = ok ? '' : 'none';
+    var ok = one == null || (tr.getAttribute(card.r) || '') === one, disp = ok ? '' : 'none';
     if (tr.style.display !== disp) tr.style.display = disp;
-    if (ok) shown++;
+    if (!ok) return;
+    shown++;
+    /* A card with an S/N column (the officers') numbers the rows as they stand now: a list filtered or re-ordered still reads 1, 2, 3. */
+    if (card.sn){ var cell = tr.querySelector('td.sn'); if (cell && cell.textContent !== String(shown)) cell.textContent = String(shown); }
   });
-  var out = document.getElementById('acShown');
+  var out = document.getElementById(card.shown);
   var txt = one == null ? '' : 'inaonyesha / showing ' + money(shown) + ' / ' + money(order.length);
   if (out && out.textContent !== txt) out.textContent = txt;
 }
+function acApply_(){ RSORT_CARDS.forEach(acApplyOne_); }
 function wireAcRole_(){
-  var sel = document.getElementById('acRole');
-  if (!sel) return;
-  sel.onchange = function(){ S.acRole = sel.value; acApply_(); };
+  RSORT_CARDS.forEach(function(card){
+    var sel = document.getElementById(card.sel);
+    if (sel) sel.onchange = function(){ S[card.keep] = sel.value; acApplyOne_(card); };
+  });
   acApply_();
+}
+
+/** The Field officer accounts card: its role sorter (the same one as the access codes card), the note about accounts that have no
+    passcode, and a row for each account. */
+function ofCard_(cu){
+  var rows = (cu && cu.rows) || [];
+  return '<div class="card"><div class="card-h">Akaunti za maafisa / Field officer accounts'
+      + '<span class="sub">'
+        + acSortSelect_(RSORT_CARDS[1], rows)
+        + ' <button class="btn sm" id="newOfficer" style="margin-left:8px">+ Afisa mpya / New officer</button></span></div>'
+    + (cu && cu.withoutPasscode
+        ? '<div class="note bad" style="margin:10px 14px"><b>'+money(cu.withoutPasscode)+'</b> akaunti bado zinatumia usajili wa zamani bila nenosiri.'
+          + ' / accounts are still signed in from the old passcode-free registration.'
+          + ' Issue each one a passcode to close it.</div>'
+        : '')
+    + '<div class="scroll"><table><thead><tr><th class="sn">S/N</th><th>Name</th><th>Team</th><th>Phone</th><th>Role</th>'
+      + '<th>Passcode</th><th>Status</th><th class="r">Calls</th><th></th></tr></thead><tbody id="ofBody">'
+    + (rows.length ? rows.map(function(u, i){
+        return '<tr data-ofi="' + i + '" data-ofr="' + esc(acRoleKey_(u)) + '"><td class="sn">'+(i+1)+'</td><td><b>'+esc(u.name||'')+'</b></td><td>'+esc(u.team||'')+'</td>'
+          + '<td>'+esc(u.phone||'')+'</td>'
+          + '<td>'+esc(u.role||'')+(u.is_leader?' <span class="chip">leader</span>':'')+'</td>'
+          + '<td>'+(u.hasPasscode?'<span class="chip ok">set</span>':'<span class="chip bad">none</span>')+'</td>'
+          + '<td>'+(!u.active ? '<span class="chip bad">off</span>'
+                    : u.signedIn ? '<span class="chip ok">signed in</span>'
+                    : '<span class="chip mut">not signed in</span>')+'</td>'
+          + '<td class="r">'+money(u.calls)+'</td>'
+          + '<td class="r"><button class="btn sm ghost" data-user="'+esc(u.user_id)+'">Simamia / Manage</button></td></tr>';
+      }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--mut);padding:20px">Hakuna akaunti bado. / No accounts yet.</td></tr>')
+    + '</tbody></table></div></div>';
 }
 
 VIEWS.settings = function(){
@@ -1106,28 +1158,7 @@ VIEWS.usermgmt = function(){
          the officer's phone number with a passcode, and can switch it off or re-issue the
          passcode at any moment -- both of which release the handset immediately. */
       + fold_('officers', 'Akaunti za maafisa / Field officer accounts',
-              cu.count + ' akaunti / accounts',
-        '<div class="card"><div class="card-h">Akaunti za maafisa / Field officer accounts'
-        + '<span class="sub"><button class="btn sm" id="newOfficer">+ Afisa mpya / New officer</button></span></div>'
-      + (cu.withoutPasscode
-          ? '<div class="note bad" style="margin:10px 14px"><b>'+money(cu.withoutPasscode)+'</b> akaunti bado zinatumia usajili wa zamani bila nenosiri.'
-            + ' / accounts are still signed in from the old passcode-free registration.'
-            + ' Issue each one a passcode to close it.</div>'
-          : '')
-      + '<div class="scroll"><table><thead><tr><th class="sn">S/N</th><th>Name</th><th>Team</th><th>Phone</th><th>Role</th>'
-        + '<th>Passcode</th><th>Status</th><th class="r">Calls</th><th></th></tr></thead><tbody>'
-      + (cu.rows.length ? cu.rows.map(function(u, i){
-          return '<tr><td class="sn">'+(i+1)+'</td><td><b>'+esc(u.name||'')+'</b></td><td>'+esc(u.team||'')+'</td>'
-            + '<td>'+esc(u.phone||'')+'</td>'
-            + '<td>'+esc(u.role||'')+(u.is_leader?' <span class="chip">leader</span>':'')+'</td>'
-            + '<td>'+(u.hasPasscode?'<span class="chip ok">set</span>':'<span class="chip bad">none</span>')+'</td>'
-            + '<td>'+(!u.active ? '<span class="chip bad">off</span>'
-                      : u.signedIn ? '<span class="chip ok">signed in</span>'
-                      : '<span class="chip mut">not signed in</span>')+'</td>'
-            + '<td class="r">'+money(u.calls)+'</td>'
-            + '<td class="r"><button class="btn sm ghost" data-user="'+esc(u.user_id)+'">Simamia / Manage</button></td></tr>';
-        }).join('') : '<tr><td colspan="9" style="text-align:center;color:var(--mut);padding:20px">Hakuna akaunti bado. / No accounts yet.</td></tr>')
-      + '</tbody></table></div></div>');
+              cu.count + ' akaunti / accounts', ofCard_(cu));
     S.acRows = ac.rows; S.cuRows = cu.rows;
     S.rows = []; S.cols = null;
     ONROW = null;
