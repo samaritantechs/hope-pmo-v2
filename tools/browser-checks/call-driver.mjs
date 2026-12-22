@@ -1,5 +1,5 @@
 /* THE CAR SCREENS ON THE PHONE: the REAL public/call.html, public/mod/fleetdriver.js and public/mod/followupphoto.js in a real browser with a pretend camera, talking to the
-   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Parts 279 and 281.
+   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Parts 279, 281 and 289.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
 
@@ -14,6 +14,9 @@
      8. a fault report with two faults writes two rows with the same report;
     12. (Part 286) a tyre exchange, an accident (a fourth photo added), the equipment check and a licence each write their row with what was asked, the last two with no photo;
      9. signing out takes the car button away;
+    13. (Part 289) the car button opens a screen of its own, the whole height, with a menu down the left ("go into like its inide system with left navs as the system switch does", 22 Dec): the menu
+        slides in from the \u2630 button on a phone and stands on a wide screen; its entries are the driver's pages (and, for somebody who looks after the cars, the day's reports by kind); the
+        phone's back button closes the menu first and the screen second; "Simu / Calls" goes back to the calls.
     10. no horizontal overflow at 390 and 360 pixels and every button at least 44 pixels high; no page error.
      11. (Part 281) a leader without the Fleet tick has no car button; one with it sees their teams' cars, drivers and reports, with no send button anywhere, opens a report's photos and
          goes a day back and forward.
@@ -119,7 +122,7 @@ async function shoot(page, i) {
 const layout = (page) => page.evaluate(() => ({
   over: document.documentElement.scrollWidth - window.innerWidth,
   panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })(),
-  small: [...document.querySelectorAll('#fdRoot button:not(.linkbtn), #fdRoot input:not([type=checkbox]), #fdRoot select')].filter(x => x.getBoundingClientRect().height < 44).map(x => x.outerHTML.slice(0, 60)),
+  small: [...document.querySelectorAll('#fdShell button:not(.linkbtn), #fdRoot input:not([type=checkbox]), #fdRoot select')].filter(x => x.getBoundingClientRect().height < 44).map(x => x.outerHTML.slice(0, 60)),
 }));
 
 // ============ 1. who sees the car
@@ -142,6 +145,57 @@ const home = await text(page);
 check('2 the sheet shows the team, the plate and the kilometres', (await sheetShown(page)) && /KONGOWE/.test(home) && /T123ABC/.test(home) && /45,000/.test(home), home.slice(0, 200));
 check('2 one button a report, and the screen\'s file fetched once', (await page.locator('#fdRoot [data-kind]').count()) === 9 && files.filter(f => f === '/mod/fleetdriver.js').length === 1, JSON.stringify(files));
 check('2 the car was asked for once', reqs.slice(atStart).filter(r => r.fn === 'api_callFleetMine').length === 1);
+
+// ============ 13. a screen of its own with a menu down the left
+const menuState = () => page.evaluate(() => { const sh = document.getElementById('fdShell'), side = sh && sh.querySelector('.fdside');
+  return { open: !!sh && sh.classList.contains('fdnavopen'), left: side ? Math.round(side.getBoundingClientRect().left) : null, right: side ? Math.round(side.getBoundingClientRect().right) : null,
+    seen: side ? getComputedStyle(side).visibility : '', title: (document.getElementById('fdTitle') || {}).textContent || '',
+    items: [...document.querySelectorAll('#fdNav [data-go]')].map(b => b.getAttribute('data-go')), groups: [...document.querySelectorAll('#fdNav .fdgroup')].map(g => g.textContent) }; });
+const shape = await page.evaluate(() => { const r = document.querySelector('#sheet .sheet-panel').getBoundingClientRect(); const m = document.getElementById('fdMenu').getBoundingClientRect();
+  return { top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), vh: window.innerHeight, vw: window.innerWidth, menu: Math.round(m.width) }; });
+let ms = await menuState();
+check('13 the car is a screen of its own: the whole height and width of the phone', shape.top === 0 && shape.h === shape.vh && shape.w === shape.vw, JSON.stringify(shape));
+check('13 on a phone the menu is away, behind a button at least 44 pixels wide, and the page is named', !ms.open && ms.right <= 0 && ms.seen === 'hidden' && shape.menu >= 44 && ms.title === 'Gari / My car', JSON.stringify(ms));
+await page.click('#fdMenu');
+await page.waitForTimeout(400);
+ms = await menuState();
+check('13 the button brings the menu in from the left', ms.open && ms.left === 0 && ms.seen === 'visible', JSON.stringify(ms));
+check('13 a driver\'s menu: today and one entry a report, under one heading', JSON.stringify(ms.items) === JSON.stringify(['today', 'morning', 'evening', 'fuel', 'wash', 'fault', 'tyre', 'accident', 'equipment', 'licence'])
+  && JSON.stringify(ms.groups) === JSON.stringify(['Gari langu / My car']), JSON.stringify(ms));
+await shot(page, 'driver-2b-menu.png');
+await page.evaluate(() => history.back());
+await page.waitForTimeout(400);
+ms = await menuState();
+check('13 the back button closes the menu first and leaves the screen', !ms.open && (await sheetShown(page)), JSON.stringify(ms));
+await page.click('#fdMenu');
+await page.waitForTimeout(350);
+await page.mouse.click(370, 420);
+await page.waitForTimeout(400);
+check('13 a tap beside the menu closes it too', !(await menuState()).open && (await sheetShown(page)));
+await page.evaluate(() => history.back());
+await page.waitForTimeout(400);
+check('13 and one more back closes the screen: the menu left nothing behind', !(await sheetShown(page)));
+await page.click('#carBtn');
+await page.waitForTimeout(500);
+await page.click('#fdMenu');
+await page.waitForTimeout(350);
+await page.click('#fdCalls');
+await page.waitForTimeout(500);
+check('13 "Simu / Calls" goes back to the calls, leaving no history entry behind', !(await sheetShown(page)) && await page.evaluate(() => !(history.state && (history.state.hopeSheet || history.state.fdMenu))));
+await page.click('#carBtn');
+await page.waitForTimeout(500);
+const asked = reqs.length;
+await page.click('#fdMenu');
+await page.waitForTimeout(350);
+await page.click('#fdNav [data-go="fuel"]');
+await page.waitForTimeout(400);
+ms = await menuState();
+check('13 an entry of the menu opens its page and puts the menu away', !ms.open && ms.title === 'Mafuta / Fuel' && (await page.locator('#fdLitres').count()) === 1, JSON.stringify(ms));
+check('13 and going to a report asks the server nothing', reqs.length === asked, JSON.stringify(reqs.slice(asked).map(r => r.fn)));
+check('13 the menu marks the page open', (await page.locator('#fdNav [data-go="fuel"].on').count()) === 1);
+await page.click('#fdBack');
+await page.waitForTimeout(400);
+check('13 and the form\'s own back is today again', (await menuState()).title === 'Gari / My car' && (await page.locator('#fdRoot [data-kind]').count()) === 9);
 let l = await layout(page);
 check('10 the car page fits 390 pixels, buttons at least 44 high', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
 await shot(page, 'driver-2-home.png');
@@ -199,6 +253,14 @@ check('7 each request carries three small photos', sends[0].size < 900000, Strin
 await page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="morning"][disabled]'), null, { timeout: 9000 }).catch(() => {});
 const after = await text(page);
 check('7 the car page shows the morning sent, and its button can no longer be pressed', /Imetumwa \/ Sent/.test(after) && /45,210/.test(after), after.slice(0, 300));
+await page.click('#fdMenu');
+await page.waitForTimeout(350);
+check('13 the menu ticks what was sent today', (await page.locator('#fdNav [data-go="morning"] .fdtick').count()) === 1 && (await page.locator('#fdNav [data-go="evening"] .fdtick').count()) === 0);
+await page.click('#fdNav [data-go="morning"]');
+await page.waitForTimeout(400);
+check('13 and a once-a-day report already sent is said, not asked again', /Imetumwa leo/.test(await text(page)) && (await page.locator('#fdSend').count()) === 0, await text(page));
+await page.click('#fdBack');
+await page.waitForTimeout(400);
 await shot(page, 'driver-5-sent.png');
 
 // ============ 8. two faults, one report
@@ -307,6 +369,29 @@ await ctx.close();
   check('11 nothing can be sent from it: no send button, no camera', (await sp.locator('#fwRoot #fdSend, #fwRoot [data-kind], #fwRoot [data-shot]').count()) === 0);
   check('12 the supervisor sees the new reports: the tyre and its cost, the accident and when', /Nyuma kushoto \/ Rear left/.test(t) && /150,000/.test(t) && /08:30/.test(t), t.slice(0, 900));
   check('11 one request for the look', reqs.slice(s0).filter(r => r.fn === 'api_callFleetWatch').length === 1);
+  await sp.click('#fdMenu');
+  await sp.waitForTimeout(400);
+  const wm = await sp.evaluate(() => ({ groups: [...document.querySelectorAll('#fdNav .fdgroup')].map(g => g.textContent), items: [...document.querySelectorAll('#fdNav [data-go]')].map(b => b.getAttribute('data-go')),
+    n: Object.fromEntries([...document.querySelectorAll('#fdNav [data-go]')].map(b => [b.getAttribute('data-go'), (b.querySelector('.fdn') || {}).textContent || ''])) }));
+  check('13 a supervisor\'s menu: the day\'s reports by kind, and no driver\'s page', JSON.stringify(wm.groups) === JSON.stringify(['Magari ya timu / Teams\u2019 cars'])
+    && JSON.stringify(wm.items) === JSON.stringify(['watch:', 'watch:km', 'watch:fuel', 'watch:wash', 'watch:fault', 'watch:tyre', 'watch:accident', 'watch:equipment', 'watch:licence']), JSON.stringify(wm));
+  check('13 with how many of each the day holds', wm.n['watch:km'] === '1' && wm.n['watch:fault'] === '1' && wm.n['watch:tyre'] === '1' && wm.n['watch:fuel'] === '' && wm.n['watch:'] === '', JSON.stringify(wm.n));
+  await shot(sp, 'watch-1b-menu.png');
+  await sp.click('#fdNav [data-go="watch:fault"]');
+  await sp.waitForTimeout(400);
+  const only = await fw();
+  check('13 one kind shows that kind alone', /Breki \/ Brakes/.test(only) && !/Nyuma kushoto/.test(only) && !/150,000/.test(only) && (await sp.locator('#fwRoot .fwrep').count()) === 1
+    && (await sp.evaluate(() => document.getElementById('fdTitle').textContent)) === 'Hitilafu / Faults', only.slice(0, 400));
+  await sp.click('#fdMenu');
+  await sp.waitForTimeout(350);
+  await sp.click('#fdNav [data-go="watch:fuel"]');
+  await sp.waitForTimeout(400);
+  check('13 a kind with nothing that day says so', /Hakuna ripoti ya aina hii/.test(await fw()));
+  await sp.click('#fdMenu');
+  await sp.waitForTimeout(350);
+  await sp.click('#fdNav [data-go="watch:"]');
+  await sp.waitForTimeout(400);
+  check('13 and all cars again, the server asked nothing more', /45,210/.test(await fw()) && reqs.slice(s0).filter(r => r.fn === 'api_callFleetWatch').length === 1);
   let sl = await sp.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })(),
     small: [...document.querySelectorAll('#fwRoot button:not(.linkbtn)')].filter(x => x.getBoundingClientRect().height < 44).length }));
   check('11 it fits 390 pixels, the day buttons at least 44 high', sl.over <= 0 && sl.panel <= 0 && sl.small === 0, JSON.stringify(sl));
@@ -333,6 +418,14 @@ await ctx.close();
   await sp.waitForTimeout(300);
   sl = await sp.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })() }));
   check('11 it fits 360 pixels', sl.over <= 0 && sl.panel <= 0, JSON.stringify(sl));
+  await sp.setViewportSize({ width: 1180, height: 820 });
+  await sp.waitForTimeout(500);
+  const wide = await sp.evaluate(() => { const side = document.querySelector('#fdShell .fdside').getBoundingClientRect(), main = document.querySelector('#fdShell .fdmain').getBoundingClientRect();
+    return { side: [Math.round(side.left), Math.round(side.width)], main: Math.round(main.left), button: getComputedStyle(document.getElementById('fdMenu')).display, over: document.documentElement.scrollWidth - window.innerWidth }; });
+  check('13 on a wide screen the menu stands beside the page and needs no button', wide.side[0] === 0 && wide.side[1] >= 200 && wide.main >= wide.side[1] && wide.button === 'none' && wide.over <= 0, JSON.stringify(wide));
+  await shot(sp, 'watch-3-wide.png');
+  await sp.setViewportSize({ width: 360, height: 760 });
+  await sp.waitForTimeout(300);
   await sp.evaluate(() => history.back());
   await sp.waitForTimeout(400);
   check('11 the back button closes it', !(await sheetShown(sp)));
