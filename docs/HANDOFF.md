@@ -19043,3 +19043,46 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The old app's charts (fuel cost by day, faults by month, the five cars that used the most): the table's sorting stands in for the last.
 - A report cannot be corrected or deleted from the portal.
 - Nobody is told when a report arrives.
+
+## Part 284 -- "add guarantor's with pretext": the second SMS button on the customer card, for the guarantor, with the arrears and the loan balance (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec: "In customer cards- We need sms button to be two, the customer's is already okay - add guarantor's with pretext \"Habari #G.name, unakumbushwa kufuatilia marejesho ya #Customername. Deni lake la Sasa ni #arreas na mkopo uliobaki ni #balance. (Since both expected and defaulters sheets got both areass and balance columns)"
+
+**2. How the words were read (each one line to change).**
+- **R1. Where.** The customer card: the phone's sheet (HOPE Calls) and the portal's customer card (where the customer's SMS button is: on a phone only, the installed app or an Android browser). The customer's button (the payment steps, Part 201) is unchanged.
+- **R2. The words are the owner's**, letter for letter, with the four places filled: the guarantor's name, the customer's, the arrears, what is left of the loan. No currency word is added.
+- **R3. The amounts are rounded up to the next 500**, the owner's rule for every amount sent in a message ("all amounts sent in the messages must be capped 500", August 2026).
+- **R4. What is not there is left out.** No guarantor name: the greeting stands alone. No balance: the sentence "na mkopo uliobaki ni" is left out. No button when nothing is owed and nothing is left, when there is no arrears figure or no customer name, or when the guarantor's number is not one +255 number of nine digits (the customer's button's rule). Arrears nought with a balance still reads "Deni lake la Sasa ni 0".
+- **R5. Nothing is sent** until the officer presses send in the phone's message app.
+
+**3. What it is.**
+- **`public/call.html`:** the words, the rounding and an SMS button beside the guarantor's call button on the card: an `sms:` link with the message ready, the same form as the customer's button, so no new Android app.
+- **`public/mod/gsms.js` (new, fetched when a card opens on a phone):** the portal's row *Ukumbusho kwa mdhamini / Guarantor reminder*. The card's own row wins; the follow-up register's answer fills what the row does not have.
+- **`public/app.html`:** the box in `openFollowup`; and, found on the way, a follow-up card's slow history answer is now written only into the card that asked for it (it could be written into the next card opened).
+- **`api/_lib/register-balance.js` (new):** the one place for "the register has no balance column yet": the read that asks for it and, refused, asks again without it, and remembers that for five minutes.
+- **`api/_lib/call-core.js`, `expdf.js`:** the balance rides on Exp.Def, Def, Leo, Kesho, the near-wins and a search card that owes (a cleared customer carries none).
+- **`api/_lib/portal-core.js`:** the card's history answer also hands the register row's guarantor, arrears and balance, behind the same team wall as before; the two register repair buttons keep the balance and blank it with the rest.
+- **`api/upload.js`:** a Current deck writes the balance into the register and blanks it when a customer leaves the file.
+- **`db/RUN-ME-133-followup-balance.sql` (new, the owner's to run):** the column, filled from the newest Current defaulters file of the last seven days; `db/schema.sql`, the progress list (`RUN-ME-109`) and its model.
+- **The helper (Claudian-PMO), taught in the same commit:** the card `calls-guarantor-sms`, a ready answer `guarantor-sms` for the phone's people, and one sentence of the glossary.
+- Portal `BUILD 2026-12-22-k`, `CALL_BUILD 2026-12-22-g`. No Android file.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`: no read added. The register write carries one more column. Before the file is run, the first Current deck after a server starts pays one refused write and one retry, then remembers for five minutes.
+- `/api/call`: no read added. The lists ask one more column in reads they already make. Before the file is run, a list that reads the register pays one refused read and one retry once in five minutes for a server process.
+- Portal: the card's history answer read the customer's team; it reads the guarantor, the arrears and the balance with it, in the same read. No speed budget was raised.
+
+**5. Checked.**
+- `test/guarantor-sms.test.mjs` (new): 23 tests that run the server through the real doors and the page functions.
+- `tools/browser-checks/guarantor-sms.mjs` (new, kept): 64 points in a real browser on the phone page and the portal page against the real server, pictures looked at; on the pages as they were it fails.
+- `tools/db-checks/followup-balance.mjs` (new, kept): RUN-ME-133 on a scratch PostgreSQL made from the schema, its 9 breaks all caught; `tools/db-checks/pending-migrations.mjs` with the new row, all passing; the block through the paste-shape check and the SQL editor in every way a paste arrives.
+- 62 deliberate breaks of the server, the pages, the module and the helper on a copy of the repository, all caught (the first run missed three: two tests were added and one guard that no test could see was taken out).
+- The helper compared on every stored question before and after: only questions about the new button changed.
+- The full suite: 4471 tests, all passing.
+
+**6. Not done, said plainly.**
+- The old "Defaulters Followup" sheet upload (the legacy sheet, not the Current deck) writes no balance.
+- Not tried on a real phone.
+- No review agents were run on this change (the project's rule: none while work is owed to the owner).
+- Not changed, seen: the blue number links of the portal's card are hard to read in the dark theme (older than this change).
