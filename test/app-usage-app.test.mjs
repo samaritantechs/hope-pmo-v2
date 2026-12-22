@@ -234,14 +234,9 @@ test('THE VERSION WENT UP, AND THE KEPT CHECK OF THE APP\'S RULES IS THERE: merg
   assert.match(String(v.versionName), /^\d+\.\d+\.\d+$/);
   if (v.versionCode === 21) {
     assert.equal(v.versionName, '1.12.0');
-    assert.match(v.notes, /Usage access/, 'the release note names the switch the person turns on');
-    assert.match(v.notes, / \/ /, 'and says it in both languages');
-    const [sw, en] = v.notes.split(' / ');
-    assert.ok(sw && en, 'the Swahili first and the English after it');
-    assert.match(sw, /Usage access/, 'the Swahili half names the switch (a person who reads only the Swahili must find it on the phone)');
-    assert.match(en, /Usage access/, 'and so does the English half');
-    assert.match(sw, /MB/); assert.match(en, /MB/);
-    for (const w of ['MB', 'Advance request']) assert.ok(v.notes.includes(w), 'and names ' + w);
+    // The owner, 22 Dec 2026: "Never tell them what the update is!!!!" and "Just request them to update". The notice says NOTHING of the reading: test/update-notice.test.mjs holds the whole rule.
+    assert.match(v.notes, / \/ /, 'the notice is in both languages');
+    assert.ok(!/Usage access|MB|Advance request|data/i.test(v.notes), 'and says nothing of what the update does: ' + v.notes);
   }
   assert.equal(v.apkUrl, 'https://github.com/samaritantechs/hope-pmo-v2/releases/download/hope-calls-apk/HOPE-Calls.apk');
   assert.match(await read('android/app/build.gradle'), /versionCode appVersion\.versionCode\s+versionName appVersion\.versionName/);
