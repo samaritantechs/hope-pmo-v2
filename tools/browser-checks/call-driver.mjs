@@ -1,0 +1,236 @@
+/* THE DRIVER'S SCREEN ON THE PHONE: the REAL public/call.html, public/mod/fleetdriver.js and public/mod/followupphoto.js in a real browser with a pretend camera, talking to the
+   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Part 279.
+
+     "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
+
+   What it proves, on the phone's own viewport:
+     1. the car button is in the header of a driver's phone and of nobody else's, and opening the app asks nothing about cars and fetches nothing for it;
+     2. a tap on the car shows the team's car in the sheet: plate, kilometres, today's reports and one button a report; the screen's file is fetched once;
+     3. a report without its three photos is not sent, and says so;
+     4. a photo is TAKEN BY THE CAMERA: the camera opens over the sheet, the shot comes back as a small picture on the form, and the sheet stays open behind it;
+     5. the phone's back button closes the camera and leaves the sheet; a second back closes the sheet;
+     6. closing the sheet keeps what was typed and photographed until it is sent;
+     7. A SEND WHOSE ANSWER IS LOST is sent again by the page and writes ONE report, and the screen says it had arrived; the once-a-day button then reads sent;
+     8. a fault report with two faults writes two rows with the same report;
+     9. signing out takes the car button away;
+    10. no horizontal overflow at 390 and 360 pixels and every button at least 44 pixels high; no page error.
+
+   Lives OUTSIDE test/ on purpose: it needs a browser. To run it:  npm i --no-save playwright-core && node tools/browser-checks/call-driver.mjs
+   CHROME overrides the browser path; APP_FILE runs it against another copy of the call page; SHOTS=<dir> saves pictures. Exit code 0 = everything passed. Made-up people only. */
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+import { chromium } from 'playwright-core';
+import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
+const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
+const { callApi } = await import(path.join(ROOT, 'api/_lib/call-core.js'));
+const PAGE = fs.readFileSync(process.env.APP_FILE || path.join(ROOT, 'public/call.html'), 'utf8');
+const MODS = { '/mod/fleetdriver.js': path.join(ROOT, 'public/mod/fleetdriver.js'), '/mod/followupphoto.js': path.join(ROOT, 'public/mod/followupphoto.js') };
+const NOW = Date.now();
+
+const db = fakeDb({
+  teams: [{ team: 'KONGOWE', zone: 'DAR CENTER', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123' }],
+  access_codes: [], roles: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
+  repayment_snapshots: [], defaulter_snapshots: [], followup_status: [], followup_comments: [], demand_notices: [], loans: [], complaints: [],
+  call_users: [], call_logs: [], performance_records: [], received_payments: [], audit_log: [],
+  staff_registry: [
+    { id: 'DV01/2026', name: 'DEREVA MFANO', phone: '0712999999', status: 'Active', driver_of: 'KONGOWE', ...WHOLE_STAFF },
+    { id: 'FO02/2026', name: 'AFISA MFANO', phone: '0712999998', status: 'Active', ...WHOLE_STAFF },
+  ],
+  fleet_vehicles: [{ plate: 'T123ABC', team: 'KONGOWE', active: true, odometer: 45000 }],
+  fleet_logs: [],
+});
+await callApi(db, 'api_callRegister', ['dD', '', '', '', '0712999999', 'KON123', 'DV01/2026'], NOW);
+await callApi(db, 'api_callRegister', ['dN', '', '', '', '0712999998', 'KON123', 'FO02/2026'], NOW);
+const warn = console.warn; console.warn = () => {};
+
+const reqs = [], files = [];
+const trouble = { loseSave: 0 };     // the next N saves reach the server and their answer is never heard
+function server(dev) {
+  return http.createServer((req, res) => {
+    const url = req.url.split('?')[0];
+    if (url === '/' || url.startsWith('/call')) { res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(PAGE); return; }
+    if (MODS[url]) { files.push(url); res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(fs.readFileSync(MODS[url])); return; }
+    if (url === '/api/call') {
+      let b = ''; req.on('data', c => b += c);
+      req.on('end', async () => {
+        const { fn, args } = JSON.parse(b || '{}');
+        const a = (args || []).slice(1);
+        reqs.push({ fn, size: b.length, args: a });
+        let out, status = 200;
+        try { out = await callApi(db, fn, [dev].concat(a), NOW); }
+        catch (e) { out = { ok: false, error: String((e && e.message) || e) }; status = e && e.status ? e.status : 500; }
+        if (fn === 'api_callFleetSave' && trouble.loseSave > 0) { trouble.loseSave--; req.socket.destroy(); return; }
+        res.writeHead(status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(status === 200 ? (out == null ? { ok: true } : (out.ok === false ? out : { ok: true, ...out })) : out));
+      });
+      return;
+    }
+    res.writeHead(404); res.end('');
+  });
+}
+const srvD = server('dD'), srvN = server('dN');
+await new Promise(r => srvD.listen(0, r));
+await new Promise(r => srvN.listen(0, r));
+const baseOf = s => 'http://127.0.0.1:' + s.address().port;
+
+const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+const ok = [], fail = [], errs = [];
+const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
+const BENIGN = /favicon|status of 404|ERR_FAILED|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js|Failed to load resource|ERR_EMPTY_RESPONSE/i;
+const shot = (page, name) => (process.env.SHOTS ? page.screenshot({ path: path.join(process.env.SHOTS, name) }) : null);
+
+async function open(label, srv, viewport = { width: 390, height: 800 }) {
+  const ctx = await browser.newContext({ viewport, permissions: ['camera', 'geolocation'], geolocation: { latitude: -6.8, longitude: 39.28 }, deviceScaleFactor: 1 });
+  await signedInThisWeek(ctx);
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errs.push(label + ': ' + String(e)));
+  page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(label + ' console: ' + m.text()); });
+  page.setDefaultTimeout(9000);
+  await page.goto(baseOf(srv) + '/');
+  await page.waitForFunction(() => !!document.getElementById('listQ') && typeof S === 'object' && !!S.boot, null, { timeout: 9000 }).catch(() => {});
+  await page.waitForTimeout(900);
+  return { page, ctx };
+}
+const sheetShown = page => page.evaluate(() => document.getElementById('sheet').style.display === 'flex');
+const text = page => page.evaluate(() => { const r = document.getElementById('fdRoot'); return r ? r.innerText : ''; });
+const toastText = page => page.evaluate(() => { const t = document.getElementById('toast'); return t && t.style.display !== 'none' ? t.textContent : ''; });
+const camOpen = page => page.evaluate(() => !!document.querySelector('video'));
+async function shoot(page, i) {
+  await page.click('#fdRoot [data-shot="' + i + '"]');
+  await page.waitForFunction(() => { const v = document.querySelector('video'); return !!v && v.videoWidth > 0; }, null, { timeout: 9000 });
+  await page.getByText('Piga / Capture').click();
+  await page.waitForFunction(k => !!document.querySelector('#fdRoot [data-shot="' + k + '"] img'), i, { timeout: 9000 });
+  await page.waitForTimeout(250);
+  // the sheet must still be open behind the camera; said as a failure, then reopened so that the rest of the run can be read
+  if (!(await sheetShown(page))) { fail.push('4 the sheet closed when the camera closed (photo ' + (i + 1) + ')'); await page.click('#carBtn'); await page.waitForTimeout(500); }
+}
+const layout = (page) => page.evaluate(() => ({
+  over: document.documentElement.scrollWidth - window.innerWidth,
+  panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })(),
+  small: [...document.querySelectorAll('#fdRoot button:not(.linkbtn), #fdRoot input:not([type=checkbox]), #fdRoot select')].filter(x => x.getBoundingClientRect().height < 44).map(x => x.outerHTML.slice(0, 60)),
+}));
+
+// ============ 1. who sees the car
+{
+  const { page, ctx } = await open('not a driver', srvN);
+  check('1 a phone of an officer who is no driver has no car button', await page.evaluate(() => document.getElementById('carBtn').classList.contains('hide')));
+  await ctx.close();
+}
+const { page, ctx } = await open('driver', srvD);
+const atStart = reqs.length;
+check('1 a driver\'s phone has the car button in the header', await page.evaluate(() => { const b = document.getElementById('carBtn'); const r = b.getBoundingClientRect(); return !b.classList.contains('hide') && r.width >= 30 && r.top < 80; }));
+check('1 and opening the app asks nothing about cars and fetches nothing for it', !reqs.some(r => /Fleet/.test(r.fn)) && files.length === 0, JSON.stringify({ fns: reqs.map(r => r.fn), files }));
+await shot(page, 'driver-1-header.png');
+
+// ============ 2. the car's page
+await page.click('#carBtn');
+await page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="morning"]'), null, { timeout: 9000 }).catch(() => {});
+await page.waitForTimeout(300);
+const home = await text(page);
+check('2 the sheet shows the team, the plate and the kilometres', (await sheetShown(page)) && /KONGOWE/.test(home) && /T123ABC/.test(home) && /45,000/.test(home), home.slice(0, 200));
+check('2 one button a report, and the screen\'s file fetched once', (await page.locator('#fdRoot [data-kind]').count()) === 5 && files.filter(f => f === '/mod/fleetdriver.js').length === 1, JSON.stringify(files));
+check('2 the car was asked for once', reqs.slice(atStart).filter(r => r.fn === 'api_callFleetMine').length === 1);
+let l = await layout(page);
+check('10 the car page fits 390 pixels, buttons at least 44 high', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
+await shot(page, 'driver-2-home.png');
+
+// ============ 3. no photos, no send
+await page.click('#fdRoot [data-kind="morning"]');
+await page.fill('#fdKm', '45210');
+await page.check('#fdRoot [data-val="fdOil"]');
+await page.fill('#fdNote', 'kioo kimepasuka');
+const saves0 = reqs.filter(r => r.fn === 'api_callFleetSave').length;
+await page.click('#fdSend');
+check('3 without the three photos nothing is sent and the form says so', /Piga picha 3 kwanza/.test(await text(page)) && reqs.filter(r => r.fn === 'api_callFleetSave').length === saves0);
+
+// ============ 4. the camera
+await page.click('#fdRoot [data-shot="0"]');
+await page.waitForFunction(() => { const v = document.querySelector('video'); return !!v && v.videoWidth > 0; }, null, { timeout: 9000 }).catch(() => {});
+check('4 the camera opens over the sheet', await camOpen(page));
+await shot(page, 'driver-3-camera.png');
+// ============ 5. back closes the camera, not the sheet
+await page.evaluate(() => history.back());
+await page.waitForTimeout(500);
+check('5 the back button closes the camera and leaves the sheet with the form', !(await camOpen(page)) && (await sheetShown(page)) && /Kilomita/.test(await text(page)), await text(page));
+if (!(await sheetShown(page))) { await page.click('#carBtn'); await page.waitForTimeout(500); }     // (so that a failure above does not stop the rest of the run)
+await shoot(page, 0);
+check('4 the shot comes back as a picture on the form, the camera gone and the sheet still open', !(await camOpen(page)) && (await sheetShown(page)));
+await shoot(page, 1); await shoot(page, 2);
+const shots = await page.evaluate(() => [...document.querySelectorAll('#fdRoot .fdshot img')].map(i => i.src.length));
+check('4 three pictures, each small', shots.length === 3 && shots.every(n => n < 250000), JSON.stringify(shots));
+check('4 the camera file was fetched once', files.filter(f => f === '/mod/followupphoto.js').length === 1, JSON.stringify(files));
+await shot(page, 'driver-4-form.png');
+
+// ============ 6. closing the sheet keeps the form
+await page.click('#sheetClose');
+await page.waitForTimeout(400);
+check('5 the sheet closes on its own X', !(await sheetShown(page)));
+await page.click('#carBtn');
+await page.waitForTimeout(500);
+const kept = await page.evaluate(() => ({ km: (document.getElementById('fdKm') || {}).value, oil: (document.querySelector('#fdRoot [data-val="fdOil"]') || {}).checked, note: (document.getElementById('fdNote') || {}).value, imgs: document.querySelectorAll('#fdRoot .fdshot img').length }));
+check('6 what was typed and photographed is still there', kept.km === '45210' && kept.oil === true && kept.note === 'kioo kimepasuka' && kept.imgs === 3, JSON.stringify(kept));
+l = await layout(page);
+check('10 the form fits 390 pixels', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
+
+// ============ 7. a lost answer, sent again, one report
+trouble.loseSave = 1;
+const m7 = reqs.length;
+await page.click('#fdSend');
+await page.waitForFunction(() => { const t = document.getElementById('toast'); return !!t && t.style.display !== 'none' && /imeshafika|already arrived/.test(t.textContent); }, null, { timeout: 15000 }).catch(() => {});
+const toast7 = await toastText(page);
+const sends = reqs.slice(m7).filter(r => r.fn === 'api_callFleetSave');
+check('7 the page sent it again after the lost answer, with the same report', sends.length === 2 && sends[0].args[0].report === sends[1].args[0].report, sends.length + ' sends');
+check('7 ONE report is written, with what was typed and three photos', db._dump('fleet_logs').length === 1 && db._dump('fleet_logs')[0].odometer === 45210 && db._dump('fleet_logs')[0].oil_ok === true
+  && Object.keys(db._storageDump('fleet-photos')).length === 3, JSON.stringify(db._dump('fleet_logs')));
+check('7 and the screen says it had arrived', /imeshafika|already arrived/.test(toast7), toast7);
+check('7 each request carries three small photos', sends[0].size < 900000, String(sends[0].size));
+await page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="morning"][disabled]'), null, { timeout: 9000 }).catch(() => {});
+const after = await text(page);
+check('7 the car page shows the morning sent, and its button can no longer be pressed', /Imetumwa \/ Sent/.test(after) && /45,210/.test(after), after.slice(0, 300));
+await shot(page, 'driver-5-sent.png');
+
+// ============ 8. two faults, one report
+await page.click('#fdRoot [data-kind="fault"]');
+await page.selectOption('#fdRoot select[data-fault="0"]', 'Brakes');
+await page.fill('#fdRoot textarea[data-fault="0"][data-key="description"]', 'breki laini');
+await page.click('#fdMore');
+await page.selectOption('#fdRoot select[data-fault="1"]', 'Tyres');
+await page.fill('#fdRoot textarea[data-fault="1"][data-key="description"]', 'tairi la nyuma limeisha');
+check('8 the first fault kept what was typed when another was added', (await page.inputValue('#fdRoot textarea[data-fault="0"][data-key="description"]')) === 'breki laini');
+await shoot(page, 0); await shoot(page, 1); await shoot(page, 2);
+await shot(page, 'driver-6-fault.png');
+await page.click('#fdSend');
+await page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="fault"]'), null, { timeout: 9000 }).catch(() => {});
+const faults = db._dump('fleet_logs').filter(r => r.kind === 'fault');
+check('8 two faults are two rows of one report', faults.length === 2 && faults[0].report === faults[1].report && faults[0].note === 'Brakes - breki laini' && faults[1].note === 'Tyres - tairi la nyuma limeisha', JSON.stringify(faults.map(f => f.note)));
+
+// ============ 10. a narrow phone
+await page.setViewportSize({ width: 360, height: 760 });
+await page.waitForTimeout(400);
+l = await layout(page);
+check('10 the car page fits 360 pixels', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
+await page.click('#fdRoot [data-kind="fuel"]');
+l = await layout(page);
+check('10 the fuel form fits 360 pixels', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
+await page.click('#sheetClose');
+await page.waitForTimeout(400);
+await shot(page, 'driver-7-header-360.png');
+
+// ============ 9. signing out
+await page.evaluate(() => doLogout());
+await page.waitForTimeout(400);
+check('9 signing out takes the car button away', await page.evaluate(() => document.getElementById('carBtn').classList.contains('hide')));
+check('10 no page error', errs.length === 0, errs.join(' | '));
+await ctx.close();
+
+await browser.close(); srvD.close(); srvN.close(); console.warn = warn;
+for (const f of fail) console.log('FAIL  ' + f);
+console.log(ok.length + ' passed, ' + fail.length + ' failed');
+process.exit(fail.length ? 1 : 0);

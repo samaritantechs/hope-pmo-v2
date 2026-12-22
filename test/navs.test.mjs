@@ -38,8 +38,10 @@ const core = readFileSync(new URL('../public/app.html', import.meta.url), 'utf8'
    asks the CALL door (api_callExtra*), never the portal's registry. It is read with the phone page below, so its names are held to the call door's registry by the
    phone's own test. public/mod/footrain.js (Mafunzo / Training and Feedback, handbook Part 227) WAS another, and is gone since Part 254: the Training screen is the
    portal's now (public/mod/fofeedback.js, VIEWS.footrain, asking foTraining and foFeedbackSend). public/mod/followupphoto.js (the camera) WAS one of them (handbook
-   Part 221) and is the portal's since Part 243: the imprest module fetches it, it sends nothing of its own, and it is read with the portal's modules here. */
-const PHONE_MODS = ['callextra.js'];
+   Part 221) and is the portal's since Part 243: the imprest module fetches it, it sends nothing of its own, and it is read with the portal's modules here.
+   public/mod/fleetdriver.js (the driver's screen, handbook Part 279) is a module of the call page too: fetched by public/call.html at the car button, asking the CALL door
+   (api_callFleet*); the camera it uses is the one above. */
+const PHONE_MODS = ['callextra.js', 'fleetdriver.js'];
 const app = core + '\n' + readdirSync(new URL('../public/mod/', import.meta.url)).sort().filter(f => !PHONE_MODS.includes(f))
   .map(f => readFileSync(new URL('../public/mod/' + f, import.meta.url), 'utf8')).join('\n');
 const phone = readFileSync(new URL('../public/call.html', import.meta.url), 'utf8') + '\n'

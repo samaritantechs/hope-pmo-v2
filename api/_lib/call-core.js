@@ -5,6 +5,7 @@ import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
 import { teamsZoned } from './zone.js';
 import { missingStaffFields, staffFillMissing } from './staff-fill.js';
+import { driverTeamOf } from './fleet.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
 import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCollected } from './snapshot-totals.js';
@@ -344,7 +345,7 @@ async function boot(db, [dev], nowMs, ctx) {
      registration carries (Part 215's staff-ID sign-in; a leader signs in by access code and has none here, and a lost phone is told nothing, like
      every other prompt it meets). Started HERE so it runs beside the phone's own day below and the officers' yardstick above, awaited once near
      the return: ONE small read by primary key, never on a list, the sync or the bell -- boot only, the same cadence as the permissions prompt it
-     is shown beside. */
+     is shown beside. The same card says whether this officer drives a team's car (db/RUN-ME-132; handbook Part 279): the header's car button, no read added. */
   const staffRowAsked = (!cu.is_leader && !isLostRole(cu.role) && cu.staff_id)
     ? runQuery(() => db.from('staff_registry').select('*').eq('id', String(cu.staff_id).trim()).limit(1)) : null;
   const logs = await fetchAll(() => db.from('call_logs').select('phone, duration, portfolio, outcome').eq('user_id', cu.user_id).eq('call_date', today));
@@ -395,11 +396,15 @@ async function boot(db, [dev], nowMs, ctx) {
   /* A failed or missing read is simply no prompt -- never a nag built from a guess, and never
      anything that could hold up the rest of boot (the same "falls back, never fails" promise
      api_callCustPin already keeps). */
-  let missingStaff = [];
+  let missingStaff = [], driverOf = '';
   if (staffRowAsked) {
     try {
       const res = await staffRowAsked;
-      if (!res.error) missingStaff = missingStaffFields((res.data && res.data[0]) || null);
+      if (!res.error) {
+        const card = (res.data && res.data[0]) || null;
+        missingStaff = missingStaffFields(card);
+        driverOf = driverTeamOf(card);
+      }
     } catch (e) { /* the permissions prompt still shows; this one simply does not */ }
   }
   /* THE LINK RULE, AT HOPE CALLS' OWN LOGIN (link-gate.js, handbook Part 182).
@@ -514,6 +519,7 @@ async function boot(db, [dev], nowMs, ctx) {
        nothing in -- empty for a leader, a lost phone, a staff ID the registry does not hold, or a staff row with everything already on file (the
        commonest answer, and the correct one for a reader the dialog must not nag). */
     missingStaffFields: missingStaff,
+    ...(driverOf ? { driverOf } : {}),
   };
 }
 
@@ -4160,6 +4166,19 @@ async function staffFillMissing_(db, [dev, p], nowMs) {
   return staffFillMissing(db, { staffId: cu.staff_id, name: cu.name, role: cu.role }, p && typeof p === 'object' ? p : {}, nowMs);
 }
 
+/* THE DRIVER'S SCREEN ON THE PHONE (handbook Part 279). The car button's two functions: what the screen shows, and one report with its photos. Run for the officer this handset is registered to by
+   api/_lib/fleet-phone.js, which holds the rules and checks the driver's mark on their own staff card. It is loaded by a dynamic import only when one of the two is called, so nothing on a boot,
+   a list, a sync or /api/upload ever meets it. */
+function fleetPhone_(name) {
+  return async function api_callFleet(db, [dev, p], nowMs) {
+    const cu = await userByDeviceSoft(db, dev);
+    if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+    lostStop_(cu);
+    const F = await import('./fleet-phone.js');
+    return F[name](db, cu, p && typeof p === 'object' ? p : {}, nowMs);
+  };
+}
+
 const HANDLERS = {
   api_brand: brand,
   api_teamCode: teamCode,
@@ -4189,6 +4208,8 @@ const HANDLERS = {
   api_callExtraFile: extraPhone_('extraFile'),
   api_callExtraFileRemove: extraPhone_('extraFileRemove'),
   api_callStaffFillMissing: staffFillMissing_,
+  api_callFleetMine: fleetPhone_('fleetMine'),
+  api_callFleetSave: fleetPhone_('fleetSave'),
 };
 /** Every name the call door answers to: for the tests that sweep the whole door (a lost phone's handset, for one). */
 export const CALL_FUNCTIONS = Object.keys(HANDLERS);

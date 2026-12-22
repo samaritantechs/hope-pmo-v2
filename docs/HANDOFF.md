@@ -18853,3 +18853,47 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Mistakes of mine.** The first break run missed four breaks: the tests never asked that a chosen list be marked (two of them), that the picture be serialised as XML, or that the ready answer lose ALL its keys (the other keys carried the questions); each has an assertion now. A fifth break, on the card's keys, was mis-written and had to be rebuilt before it could be judged. My first ready-answer keys took questions about other things and were cut back.
 
 **7. Not done, said plainly.** Not seen on a live phone or the live book. A very long name in a list may clip on a small phone. At 320 pixels the officers' table is tight, as it was before. The helper's test questions were written by me.
+
+## Part 279 -- "now we add a car icon one that will only appear on driver roles": the car button in HOPE Calls and the driver's screen (22 Dec 2026)
+
+**1. The owner's words.**
+- 12 Dec 2026, item 9 of the tasking (CHAT.md section 2): "START WITH THE SYSTEM ISSUES then finish with the drivers switch for those selected as drivers as I had my loan app switch - so the current switch cycle is of system now we add a car icon one that will only appear on driver roles." The window it opens is the old fleet app rebuilt: the morning and evening mileage with three compulsory photos, the fuel log, the car wash and the fault reports (its source is filed at `docs/reference/fleet-legacy-Code.gs`).
+- 22 Dec: "So drivers are field officers - the difference with field officers marked as drivers is the access theyll be autogranted into the fleet mantainance build in the future" and "So role shouldn't change in db".
+- The standing order on pictures (CHAT.md section 2): "Remember anywhere our system receives an image we always compress them to low size".
+- CLAUDE.md section 1: uploading and the call app never go down and never slow down. This step is in the call app, so its cost is written in section 4.
+
+**2. How the words were read (each one line to change).**
+- **R1. "Driver roles" is the mark on the staff card, not a role.** The car button stands in the header only on a phone registered with the staff ID of an Active card that names a team the person drives for. A leader's phone, an officer registered without a staff ID and a card switched off never show it.
+- **R2. The car icon is its own button beside the switch to the system.** It opens the car's page in the sheet; Back closes it to the list. It does not take the person out of HOPE Calls.
+- **R3. The car is the team's one active car** (the plate chosen with the driver on HR staff data). The driver types no plate and chooses no car.
+- **R4. The reports and their rules are the old app's:** morning kilometres (with engine oil, coolant water and tyres ticked), evening kilometres, fuel (litres and cost), car wash (cost) and faults (one to five, each a kind and words); three photos for each report; morning, evening and car wash once a day for a car, fuel and faults as often as needed; the evening's kilometres become the car's (no check that they only go up: the old app had none).
+- **R5. A photo is taken by the camera only**, stamped with the driver's name, the plate, the date and the position (when the phone gives it), and made small (at most 180 KB each).
+
+**3. What it is.**
+- **`api/_lib/fleet-phone.js` (new):** what the screen shows (the team, the car, today's reports) and one report at a time. It refuses a phone that is not a driver's, checks every figure and every picture (JPEG, at most 200 KB each), stores the pictures in the private bucket `fleet-photos` under the day and the report's id, then writes the rows to `fleet_logs`. The screen makes one report id for one form and the rows' ids are made from it, so a lost answer or a second press writes nothing new. The audit line says who sent what for which car, never a figure or a word.
+- **`api/_lib/call-core.js`:** the two names `api_callFleetMine` and `api_callFleetSave`, both behind the lost-phone stop; the phone's start now also says `driverOf`, from the officer's own staff card it already read.
+- **`api/_lib/fleet.js`:** one definition of who drives (`driverTeamOf`: the card names a team and is not switched off). **`api/_lib/audit.js`:** `fleetReportSave`.
+- **`public/call.html`:** the car button, shown only with `driverOf` (the header closes up a little for it, so that the name still reads); the screen's file is fetched on the first press; signing out forgets what was typed; the phone's Back with the camera open closes only the camera (the page's Back rule as it stood would have closed the sheet with it); sending a report may take 90 seconds before the phone gives up.
+- **`public/mod/fleetdriver.js` (new):** the car's page (today's reports, one button a report; a once-a-day report that is sent reads *Imetumwa / Sent*) and the forms. What is typed and photographed is kept until it is sent, also when the sheet is closed. **`public/mod/followupphoto.js`** (the one camera of the system) takes a smaller size on request; the follow-up visit's pictures are as before.
+- **The helper (Claudian-PMO), taught in the same commit:** the card `calls-driver-car` and the ready answer `driver-car`.
+- Portal `BUILD 2026-12-22-f` (a module changed); call app `CALL_BUILD 2026-12-22-e`. No Android file: the app already allows the camera. No new database file: the tables and the bucket are `db/RUN-ME-132`'s, which the owner ran on 22 Dec (it answered 1, 2, 1).
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`, a sync, a list or the bell.
+- The phone's start: no new read (the officer's staff card was already read).
+- Pressing the car: 4 reads (the phone's registration, the card, the team's car, today's reports).
+- Sending a report: the same 4 reads, 3 photo uploads, 1 insert and the audit line (9 round trips; the evening report writes the car's kilometres too: 10). The same report sent again: 4 reads, nothing written. Nothing kept in memory is dropped.
+- The two screen files (about 28 KB) are fetched only when the car is pressed; a report's pictures are at most about 0.5 MB.
+
+**5. Checked.**
+- `test/fleet-phone.test.mjs` (new): 9 tests through the phone's real door over a made-up book: the start's `driverOf` and no extra read, every refusal writing nothing, a car not yet set, a report with its rows, pictures and audit line, once a day and a second send, the evening's kilometres, fuel (a comma read as the decimal point of the litres) and two faults, before the database file is run, and the page's own wiring.
+- `tools/browser-checks/call-driver.mjs` (new, kept): 27 checks in a real browser with a pretend camera: the button on a driver's phone and on no other, the car's page, no send without the three photos, the camera over the sheet, Back closing the camera and not the sheet (run against the page's old Back rule, this fails), the form kept when the sheet closes, a lost answer sent again writing one report, two faults, sign-out, 390 and 360 pixels, no page errors.
+- The helper: 150 cards where there were 149; the new card finds all 12 of its own questions; the independent questions find the same 71 of 109 and no ceiling moved. The first draft's bare words (*gari*, *dereva*, *driver*, *lita*) took eight questions from two web cards, and *lita* touched *litabadilika*: every key is a phrase or a word of its own now.
+- The language audit: two suggested Swahili lines added for the new ready answer.
+- The full suite: 4,408 tests, all passing (130 seconds).
+
+**6. Not done, said plainly.**
+- The portal's fleet screens (the reports, the kilometres, fuel and washes, the faults and their pictures): the next step. Until then nobody can look at the pictures from the portal.
+- Accidents, licences, the equipment check, fuel cards (the old app took each fuel cost off a card's balance: not yet) and tyre exchange: after that.
+- Neither the driver nor the GMO is told of a report (no notification).
+- A form not yet sent is held in the phone's memory only: closing the app loses it.
+- Not tried on a real handset with its own camera: the browser check used a pretend one.

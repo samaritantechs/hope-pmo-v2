@@ -65,6 +65,8 @@ export const AUDITED = new Set([
   // Salary advance: a staff record is somebody's identity and bank account; a request and a
   // decision are money against a salary.
   'advStaffSave', 'advStaffStatus', 'advDriverSet', 'advRequest', 'advDecide',
+  // ... and a driver's report from the phone (handbook Part 279): the car's kilometres, fuel, wash or fault, sent by the officer under the marker HOPE CALLS.
+  'fleetReportSave',
   // ... and the amounts a staff member may ask for (handbook Part 204): a setting that decides what a request may be for. Since Part 206 the amounts
   // are set for each role: the save names the role (KEEP holds `role`), and taking a role's own list off is a write of its own.
   'advAmountsSave', 'advAmountsRoleClear',
