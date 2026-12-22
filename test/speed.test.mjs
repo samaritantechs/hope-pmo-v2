@@ -1062,6 +1062,53 @@ test('speed: the annual report, warm -- a year whose ledgers are stored costs th
   assert.ok(rows <= 2600, `the warm annual report read ${rows} rows (budget 2,600).`);
 });
 
+/* A CODE LIMITED TO NAMED TEAMS OPENS THE ANNUAL REPORT (the owner, 22 Dec 2026: "will his annual report data and ppt be of their access only?"; handbook Part 273).
+   Its answer is the answer of a book that holds only its teams (annualppt.test.mjs proves that against an oracle). THE COST of getting there is one thing: the stamped months
+   are filed under the WORKBOOK'S spelling, which is not always the registry's (a case, a stray blank, another dash), so a limited code cannot ask for its teams by name; it
+   asks first for the year's stamped spellings, ONE column (~1,100 rows a year on the live book, two pages of the 1,000-row ceiling), and then for the rows of the spellings
+   that are its own. An ALL-teams code reads the year in one go, as before. The report is a portal screen: nothing on /api/upload or /api/call reads it. This book stamps all
+   forty teams for Jan-Jul 2026 and 2025, half of them in lower case, so the spelling path is really taken; measured below, ceilings with a little headroom; and NO other team's
+   FIGURES are read (a read that carries more than the team name is a figure). */
+for (const [world, opts] of WORLDS) {
+  test(`speed [${world}]: the annual report for a code limited to two teams reads its own stamped months in two small steps, and no other team's figures`, async () => {
+    const book = () => {
+      const t = annualBook();
+      t.team_months = [];
+      TEAMS.forEach((team, n) => {
+        const filed = n % 2 ? team : team.toLowerCase();      // the sheet's spelling is not always the registry's
+        for (let m = 1; m <= 7; m++) t.team_months.push({ team: filed, ym: '2026-' + String(m).padStart(2, '0'), source: 'sheet', expected: 10000000 + n * 100000, collected: 8500000, uncollected: 1500000, ecol_pct: 70 + (n % 20), recovered: 600000 });
+        t.team_months.push({ team: filed, ym: '2025', source: 'sheet', col_pct: 88 + (n % 10), total_def: 20000000 + n * 1000000, par_pct: 4 + (n % 9), gmo: 'GMO ' + (n % 5) });
+      });
+      return t;
+    };
+    const LIMITED2 = { code: 'N', name: 'ANNUAL LIMITED', role: 'GMO', teams: [TEAMS[0], TEAMS[1]], tabs: ['annual'] };
+    const c = counting(book(), opts);
+    const stampReads = [];
+    const spy = q => new Proxy(q, { get(o, p2) {
+      if (p2 === 'then') return (res, rej) => o.then(r => { stampReads.push(r.data || []); return res(r); }, rej);
+      const v = o[p2];
+      return typeof v === 'function' ? (...a) => { const out = v.apply(o, a); return out && typeof out.then === 'function' ? spy(out) : out; } : v;
+    } });
+    const db = { from: n => (n === 'team_months' ? spy(c.db.from(n)) : c.db.from(n)), rpc: (n, a) => c.db.rpc(n, a), _dump: n => c.db._dump(n) };
+    const r = await portalApi(db, LIMITED2, 'annual', { year: 2026 }, NOW);
+    assert.ok(r && Array.isArray(r.teams) && r.teams.length === 2, 'the answer holds the two teams of the code and nobody else');
+    const own = new Set(TEAMS.slice(0, 2).map(x => x.toUpperCase()));
+    let figuresOfOthers = 0, nameOnly = 0;
+    for (const page of stampReads) for (const row of page) {
+      const keys = Object.keys(row);
+      if (keys.length === 1 && keys[0] === 'team') { nameOnly++; continue; }       // the spelling step: the name and nothing else
+      if (!own.has(String(row.team).trim().toUpperCase())) figuresOfOthers++;
+    }
+    assert.equal(figuresOfOthers, 0, `a limited code was handed ${figuresOfOthers} stamped rows of other teams' figures.`);
+    assert.ok(nameOnly >= 280 && nameOnly <= 360, `the spelling step read ${nameOnly} one-column rows (expected about 320: the year's stamped months of all forty teams).`);
+    const { trips, rows } = c.stat();
+    // Measured: 9 trips / 436 rows un-migrated, 8 / 338 migrated (the 280 are the spelling step's one-column names); a trip of headroom each.
+    const TRIPS = world === 'migration not run yet' ? 10 : 9, ROWS = world === 'migration not run yet' ? 480 : 380;
+    assert.ok(trips <= TRIPS, `the limited annual report took ${trips} round trips (budget ${TRIPS}).`);
+    assert.ok(rows <= ROWS, `the limited annual report read ${rows.toLocaleString()} rows (budget ${ROWS.toLocaleString()}) in ${trips} trips.`);
+  });
+}
+
 /* THE ONE-TIME LOAD of the workbooks' leaders (the first admin to open the tab, once, ever): the
    stretches go up in chunks of 500 with ignoreDuplicates, plus the flag, and nothing else. It must
    stay a handful of writes -- never a write per stretch -- and a second open must not repeat it. */
