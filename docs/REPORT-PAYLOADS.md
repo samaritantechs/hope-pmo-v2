@@ -262,6 +262,10 @@ the answer carries **`xOk: false`** when that set could not be had in time (the 
 (`api_callList`, `api_callFind`) carry the same two fields. **`writeoffList`** (the audit's tab) answers **`extraMark`**: `{ on: true, customers }`, or `{ on: false, why: 'missing' | 'failed', file, note }`
 (`missing`: db/RUN-ME-096 is not run, the note names the file; `failed`: the function is there and did not answer: look again, not "run the file").
 
+**The guarantor's SMS (handbook Part 284).** A phone customer row (`api_callList`: the defaulters, Exp.Def, Leo, Kesho and a collection officer's near-wins; `api_callFind` for a customer who owes) carries **`bal`**, what is left of the loan, only where its source holds it
+(the defaulters and Expected sheets; the follow-up register once `db/RUN-ME-133` is run); a row whose source holds none carries no `bal`. **`comments`** (the portal's card) answers **`reg`**: `{ name, gName, gContact, arrears, balance }` from the customer's follow-up register row,
+or `null` when the register names no guarantor; the portal's card reads `reg` to draw the guarantor's SMS button. The message text is written by the page (`public/call.html`, `public/mod/gsms.js`), not by the server.
+
 ### writeoffList · writeoffCase · writeoffSave · writeoffFileAdd · writeoffFile · writeoffFileRemove — the Write-off tab (handbook Part 175)
 All gated on the tab `writeoff`; the last three of `Save`, `FileAdd`, `FileRemove` write (audited, refused to a view-only code). **`writeoffList`** (no arguments) answers `on` (false, with `note`
 naming `db/RUN-ME-094`, where the tables are not there), `today`, `cutoff` (the same day eighteen months ago: a chronic date BEFORE it is "more than 18 months"), `months` (18), `date` (the latest

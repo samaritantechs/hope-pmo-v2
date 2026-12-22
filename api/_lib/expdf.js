@@ -138,7 +138,8 @@ async function monthFirstInitial_(db, user, from, to) {
 function buildRows_(user, book, baseBy, teamBy, strat, ms, closing, only) {
   const dayIdx = isoWeekday(ms);
   const onBase = closing && closing.length ? new Set(closing.map(d => K(d.ref))) : null;
-  const make = (d, over) => {
+  // `gone`: a customer the later file no longer names, built off the morning row -- their balance then is not their balance now.
+  const make = (d, over, gone) => {
       const raw = d.disb_date ? isoWeekday(Date.parse(String(d.disb_date) + 'T00:00:00Z')) : 0;
       const primary = raw;
       const secondary = primary ? ((primary - 1 + 3) % 7) + 1 : 0;
@@ -166,6 +167,8 @@ function buildRows_(user, book, baseBy, teamBy, strat, ms, closing, only) {
         // distinct from what has been recovered.
         rejesho: num(d.other_inst),
         ds: d.ds, dc: d.dc, disb_date: d.disb_date,
+        // What is left of the loan, for the guarantor's SMS: only where the deck row holds it, never a nought made up.
+        ...(gone || d.balance == null || d.balance === '' ? {} : { balance: num(d.balance) }),
         status,
         // role/phase/cycle/leader are UNCHANGED for a CLEARED row -- still the rotation slot
         // this customer sits in, same as any other day. That is what lets periodRows_ and
@@ -204,7 +207,7 @@ function buildRows_(user, book, baseBy, teamBy, strat, ms, closing, only) {
       seen.add(ref);
       const initial = Object.prototype.hasOwnProperty.call(baseBy, ref) ? baseBy[ref] : num(r.arrears);
       // The rotation reads the BASELINE row (make's own assignFor, before `over`): where it places the customer is where it placed them.
-      rows.push(make(r, { arrears: 0, initial, recovered: initial, status: 'CLEARED' }));
+      rows.push(make(r, { arrears: 0, initial, recovered: initial, status: 'CLEARED' }, true));
     }
   }
   return { rows, left };

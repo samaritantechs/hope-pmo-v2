@@ -11,8 +11,9 @@
        customer's REF stands in the Kumb No. line, whatever characters it has;
      - the button is a LINK, sms:<number>?body=<text>, that reads the same however an SMS app reads it: the number in the form the call button dials, the text percent-encoded once (the # of
        *150*01# included: a bare one would cut the message there);
-     - it is on the customer's sheet only, in the customer's own call row right after the call button; the guarantor's row, the rows of the list, a customer with no number, a customer with
-       no REF and a search result that is only a loan (src LOAN) have none;
+     - it is on the customer's sheet only, in the customer's own call row right after the call button; the guarantor's row (which since 22 Dec has a reminder button of its own, handbook
+       Part 284, test/guarantor-sms.test.mjs), the rows of the list, a customer with no number, a customer with no REF and a search result that is only a loan (src LOAN) have no
+       payment-steps button;
      - the portal's customer card has the same row where there is an SMS app that reads that link (the installed app, an Android phone's browser), and not on a computer or an iPhone;
      - both pages carry the same six lines and build the same link;
      - the installed app hands an sms: link to the phone's SMS app (MainActivity), in every version, so no new app is needed;
@@ -169,7 +170,9 @@ test('ON THE SHEET THE BUTTON IS IN THE CUSTOMER\'S OWN CALL ROW, RIGHT AFTER TH
   const tel = rows[0].indexOf('href="tel:+255714000501"'), sms = rows[0].indexOf('<a class="btn smsbtn"');
   assert.ok(tel >= 0 && sms > tel, 'the customer\'s row: the call button, then the message button');
   assert.ok(rows[0].includes(SPEECH + ' SMS</a>'), 'it reads SMS, with the speech bubble');
-  assert.ok(rows[1].includes('href="tel:+255715000501"') && !/sms/i.test(rows[1]), 'the guarantor\'s row has the call button and no message button');
+  assert.ok(rows[1].includes('href="tel:+255715000501"'), 'the guarantor\'s row has the call button');
+  // the guarantor's own reminder (handbook Part 284) stands in their own row: it is a different message, never the customer's payment steps
+  assert.ok(rows[1].includes('class="btn smsbtn gsms"') && !rows[1].includes('373337') && !rows[1].includes('JINSI'), 'and the reminder button, never the payment steps');
   const a = /<a class="btn smsbtn" href="([^"]*)" title="([^"]*)" aria-label="([^"]*)">/.exec(html);
   assert.ok(a, 'the anchor has its link, its title and its aria-label');
   assert.equal(unesc(a[1]), P.paySmsHref_(ROW()), 'the link is the one the page builds');
@@ -193,7 +196,7 @@ test('A CUSTOMER WITH NO NUMBER, NO REF, OR ONLY A LOAN HAS NO MESSAGE BUTTON, A
   assert.equal(new URL(unesc(m[1])).searchParams.get('body'), textFor('5"01<b>&'));
 });
 
-test('THE ROWS OF THE LIST AND THE GUARANTOR\'S LINE ARE AS THEY WERE: ONE CALL BUTTON, NO MESSAGE BUTTON', () => {
+test('THE ROWS OF THE LIST ARE AS THEY WERE (ONE CALL BUTTON, NO MESSAGE BUTTON) AND THE GUARANTOR\'S LINE HAS NO PAYMENT STEPS', () => {
   const list = CALL.slice(CALL.indexOf('function rowHtml'), CALL.indexOf('/* ================= bottom sheet'));
   assert.ok(list.startsWith('function rowHtml') && list.includes('class="callbtn"'), 'the slice holds the list row\'s builder');
   assert.ok(!/sms|paySms/i.test(list), 'a row of a list carries no message button (a second button would cut the name and the "Amepigiwa leo" tick)');

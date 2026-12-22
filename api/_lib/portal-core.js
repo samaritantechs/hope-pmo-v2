@@ -4,6 +4,7 @@ import { docketKeyOf, customerRefKeys, complaintRefClean, complaintRefDigits } f
 import { commentsOf, withDocketKey } from './history.js';
 import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
+import { balanceColMissing, withBalance } from './register-balance.js';
 import { nameOrNull, leaderCell, textOrNull, digitsCell, accountCell, hasAccount, phoneCell, nidaBirth, staffIdFor } from './parse.js';
 import { ADV_APPROVALS } from './importers.js';
 import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX, ADV_AMOUNTS_MAX_COUNT, advAmountsFrom, advAmountsSource, advAmountsCheck, advAmountsText,
@@ -794,7 +795,7 @@ async function rebuildFollowup(db, user, args, nowMs) {
   const today = todayKey(nowMs);
   const [deck, have] = await Promise.all([
     defaulterBook(db, user, { type: 'current', notAfter: today, columns: 'ref, full_name, contact, guarantor_name, guarantor_contact, '
-        + 'disb_date, last_trans_date, status, ds, dc, days_elapsed, other_inst, arrears, team, weekday' }),
+        + 'disb_date, last_trans_date, status, ds, dc, days_elapsed, other_inst, arrears, balance, team, weekday' }),
     /* THREE COLUMNS, NOT ONE, and the two extra are the whole repair.
        Reading keys alone could only answer "is this customer in the register at all", so a
        customer who was PRESENT BUT BLANKED looked like nothing to do -- which is why rebuilding
@@ -821,6 +822,7 @@ async function rebuildFollowup(db, user, args, nowMs) {
      columns, so fu_status, the promise, the comment trail and who wrote it are not in the
      statement at all and cannot be touched. That is what makes restoring safe enough to be a
      button rather than a migration. */
+  let noBal = false;       // the register has no balance column yet (db/RUN-ME-133): every other column is written as ever
   const shape = d => ({
     ref: String(d.ref), team: d.team || null, full_name: d.full_name || null,
     contact: d.contact || null,
@@ -830,14 +832,17 @@ async function rebuildFollowup(db, user, args, nowMs) {
     days_elapsed: d.days_elapsed == null ? null : d.days_elapsed,
     rejesho: d.other_inst == null ? null : d.other_inst,
     arrears: d.arrears == null ? null : d.arrears,
+    ...(noBal ? {} : { balance: d.balance == null ? null : d.balance }),
     updated_at: new Date(nowMs).toISOString(),
   });
   const write = async (list, ignoreDuplicates) => {
     let n = 0;
     for (let i = 0; i < list.length; i += FU_REPAIR_CHUNK) {
-      const slice = list.slice(i, i + FU_REPAIR_CHUNK).map(shape);
-      const { error } = await runQuery(() =>
-        db.from('followup_status').upsert(slice, { onConflict: 'ref', ignoreDuplicates }), 2);
+      const slice = list.slice(i, i + FU_REPAIR_CHUNK);
+      const put = () => runQuery(() =>
+        db.from('followup_status').upsert(slice.map(shape), { onConflict: 'ref', ignoreDuplicates }), 2);
+      let { error } = await put();
+      if (error && !noBal && balanceColMissing(error)) { noBal = true; ({ error } = await put()); }
       if (error) throw new Error(error.message);
       n += slice.length;
     }
@@ -1338,9 +1343,21 @@ async function followup(db, user0, args = {}, nowMs = Date.now()) {
   };
 }
 
-async function comments(db, user, { ref }) {
+/* The customer's register row for the card: the team (the drawer's wall) and, for the guarantor's SMS, the guarantor, the arrears
+   and the balance the register holds. Before db/RUN-ME-133 there is no balance column: the same read without it (register-balance.js,
+   which remembers that for five minutes); and when the wider read fails for any other reason the team alone is read, exactly as the
+   wall read it before -- the wall is never skipped for the SMS. */
+async function registerRow_(db, ref, nowMs) {
+  const wide = 'team, full_name, guarantor_name, guarantor_contact, arrears';
+  const one = cols => db.from('followup_status').select(cols).eq('ref', ref).maybeSingle();
+  let { data, error } = await withBalance(db, nowMs, bal => one(wide + (bal ? ', balance' : '')));
+  if (error) ({ data } = await one('team'));
+  return data || null;
+}
+
+async function comments(db, user, { ref }, nowMs = Date.now()) {
   if (!ref) throw badRequest('ref is required');
-  const { data: st } = await db.from('followup_status').select('team').eq('ref', String(ref)).maybeSingle();
+  const st = await registerRow_(db, String(ref), nowMs);
   if (st && !teamAllowed(user, st.team)) throw forbidden(`You do not have access to team ${st.team}.`);
   /* The columns this drawer draws, newest first, capped -- the same reasoning as the phone's
      copy in call-core.js. A customer with an imported history has hundreds of notes.
@@ -1367,7 +1384,9 @@ async function comments(db, user, { ref }) {
      already carries no complainant at all, because the select above never asks for one. */
   const rows = (hist.rows || []).map(r => r.fu_status === 'REJESHO LIMELIWA' ? { ...r, created_by: '' } : r);
   return { rows, byDocket: hist.byDocket,
-    complaints: (compRes && !compRes.error && compRes.data) ? compRes.data : [] };
+    complaints: (compRes && !compRes.error && compRes.data) ? compRes.data : [],
+    reg: st && (st.guarantor_name || st.guarantor_contact) ? { name: st.full_name || '', gName: st.guarantor_name || '',
+      gContact: st.guarantor_contact || '', arrears: st.arrears == null ? null : st.arrears, balance: st.balance == null ? null : st.balance } : null };
 }
 
 const FU_NEED_DATE = ['AMETOA AHADI'];
@@ -12908,16 +12927,19 @@ async function followupClean(db, user, p, nowMs) {
     return { ok: true, checked: rows.length, stale: stale.length, retired: 0, cutoff, days, asked,
       sample, capped, note, applied: true };
   }
-  let retired = 0;
+  let retired = 0, noBal = false;       // the balance column is blanked with the rest, when the register has it (db/RUN-ME-133)
   for (let i = 0; i < stale.length; i += 500) {
-    const batch = stale.slice(i, i + 500).map(r => ({
+    const part = stale.slice(i, i + 500);
+    const put = () => db.from('followup_status').upsert(part.map(r => ({
       ref: r.ref, status: null, arrears: null,
+      ...(noBal ? {} : { balance: null }),
       ...(stamped ? { deck_date: null } : {}),
       updated_at: new Date(nowMs).toISOString(),
-    }));
-    const { error } = await db.from('followup_status').upsert(batch, { onConflict: 'ref' });
+    })), { onConflict: 'ref' });
+    let { error } = await put();
+    if (error && !noBal && balanceColMissing(error)) { noBal = true; ({ error } = await put()); }
     if (error) throw new Error(error.message);
-    retired += batch.length;
+    retired += part.length;
   }
   return { ok: true, checked: rows.length, stale: stale.length, retired, cutoff, days, asked,
     sample, note, applied: true };

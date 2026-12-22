@@ -981,7 +981,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-22-j';
+var BUILD = '2026-12-22-k';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -7628,6 +7628,7 @@ function openFollowup(r){
     + (r.contact?'<div class="frow"><span>Contact</span><a href="tel:'+esc(telHref_(r.contact))+'">'+esc(r.contact)+'</a></div>':'')
     + paySmsRow_(r)                // the payment steps by SMS, under the customer's number (Part 201): on a phone only, and only with a number and a REF
     + (r.guarantor_contact?'<div class="frow"><span>Guarantor</span><a href="tel:'+esc(telHref_(r.guarantor_contact))+'">'+esc(r.guarantor_name||r.guarantor_contact)+'</a></div>':'')
+    + '<div id="gsmsBox"></div>'   // the guarantor's reminder by SMS (Part 284), drawn by mod/gsms.js on a phone
     + (r.status?'<div class="frow"><span>Status</span><span>'+esc(r.status)+'</span></div>':'')
     + (r.ds?'<div class="frow"><span>D.S</span><span>'+esc(r.ds)+'</span></div>':'')
     + '</div>'
@@ -7652,6 +7653,10 @@ function openFollowup(r){
       + '<div style="display:flex;gap:8px"><button class="btn ghost" id="dmWa" style="flex:1">WhatsApp</button>'
       + '<button class="btn ghost" id="dmSms" style="flex:1">SMS</button></div>'
       + '<div class="fldnote" id="dmNote">Inaandaliwa\u2026 / preparing\u2026</div></div>');
+  /* drawer() makes new nodes for every card, so an answer that comes back after another card was opened must find THIS card's own nodes or draw nothing. */
+  var gb0 = document.getElementById('gsmsBox'), h0 = document.getElementById('hist');
+  var gs = function(reg){ if (gb0 && smsCan_()) modLoad_('gsms').then(function(){ gb0.innerHTML = gSmsRow_(r, reg); }, function(){}); };
+  gs();
   (function(){
     var wa = document.getElementById('dmWa'), sms = document.getElementById('dmSms'),
         note = document.getElementById('dmNote');
@@ -7672,7 +7677,8 @@ function openFollowup(r){
     });
   })();
   srv('comments', {ref:r.ref}).then(function(d){
-    var h = $('#hist'); if (!h) return;
+    var h = $('#hist'); if (!h || h !== h0) return;
+    gs(d.reg);
     /* Registered complaints first, marked apart -- an open complaint changes how the next
        call should go, so it cannot sit below three screens of history. */
     var cx = (d.complaints||[]).map(function(c){

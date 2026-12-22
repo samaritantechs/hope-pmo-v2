@@ -1,4 +1,4 @@
-/* WHAT THE EIGHTEEN MIGRATION FILES SINCE RUN-ME-104 LEAVE BEHIND -- the model that db/RUN-ME-109 is held to (docs/HANDOFF.md Part 261).
+/* WHAT THE MIGRATION FILES SINCE RUN-ME-104 LEAVE BEHIND -- the model that db/RUN-ME-109 is held to (docs/HANDOFF.md Part 261).
 
      "By next week you'll give analysis sql to check progress of all what you need to see" -- the owner, 12 Dec 2026, item 25
 
@@ -11,7 +11,7 @@
    Both the pinning test and the kept check (tools/db-checks/pending-migrations.mjs) read this one list. Nothing here runs a database. */
 
 /** The tables the book always had before RUN-ME-104: the files add columns to them, so they are in every scratch book. */
-export const BASE_TABLES = ['imprest_requests', 'imprest_retirements', 'access_codes', 'staff_registry'];
+export const BASE_TABLES = ['imprest_requests', 'imprest_retirements', 'access_codes', 'staff_registry', 'followup_status'];
 
 /** The files from RUN-ME-104 up that only READ (each begins a read only transaction): they change nothing, are never pending, and have no row. */
 export const READ_ONLY = ['108', '109', '111', '113', '115', '116', '120', '122', '125'];
@@ -48,6 +48,7 @@ export const FILES = [
   { n: '130', file: 'RUN-ME-130-bundle-requests.sql', makes: ['table bundle_requests'] },
   { n: '131', file: 'RUN-ME-131-visit-checks.sql', makes: ['table followup_visit_checks'] },
   { n: '132', file: 'RUN-ME-132-drivers-and-cars.sql', makes: ['column staff_registry.driver_of', 'table fleet_vehicles', 'table fleet_logs'] },
+  { n: '133', file: 'RUN-ME-133-followup-balance.sql', makes: ['column followup_status.balance'] },
   { n: '134', file: 'RUN-ME-134-starting-targets-and-amounts.sql', makes: [] },
 ];
 

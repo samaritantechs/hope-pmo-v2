@@ -4,7 +4,7 @@
     "c": 36,
     "k": 389,
     "n": 122,
-    "sure": 2333
+    "sure": 2335
   },
   "made": "2026-12-12",
   "rows": {
@@ -2917,6 +2917,12 @@
       "flag": "",
       "note": "",
       "sw": "Ubao wa jana umepitiwa: asilimia ya kila kitengo cha PMO"
+    },
+    "EN-29f65a": {
+      "en": "How do I send the guarantor a reminder by SMS?",
+      "flag": "",
+      "note": "",
+      "sw": "Nimtumieje mdhamini ukumbusho wa deni kwa SMS?"
     },
     "EN-2a0b2a": {
       "en": "follow-up records",
@@ -10003,6 +10009,12 @@
       "flag": "",
       "note": "month",
       "sw": "APRILI"
+    },
+    "EN-945b21": {
+      "en": "On the customer's card in HOPE Calls (tap their name) press the SMS button beside \"Mdhamini\". Your message app opens to the guarantor with the reminder written: their name, the customer's name, the arrears now and the loan left (rounded up to 500). You press send yourself; the system sends nothing. No button if there is no single valid number or nothing is owed.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye kadi ya mteja ya HOPE Calls (gusa jina lake) bonyeza kitufe cha SMS kando ya \"Mdhamini\". Programu ya ujumbe ya simu yako inafunguka kwa namba ya mdhamini na ujumbe tayari: jina lake, jina la mteja, deni la sasa na mkopo uliobaki (vimezungushwa juu hadi 500). Unabonyeza tuma wewe mwenyewe; mfumo haututumii kitu. Hakuna kitufe kama hana namba moja sahihi au hakuna deni."
     },
     "EN-9463db": {
       "en": "Perf",
@@ -17289,5 +17301,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2880
+  "total": 2882
 }

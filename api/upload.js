@@ -14,6 +14,7 @@ import { deckKindOfTable, unmarkDeckTotals, buildDeckTotals, topUpDeckTotals } f
    open the dashboard next and least able to tell a stale figure from a lost file. One line,
    no read, no write -- it throws away a map. */
 import { noteAnswersChanged } from './_lib/answer-cache.js';
+import { balanceColMissing, balanceKnownGone, noteBalanceGone } from './_lib/register-balance.js';
 import { noteDeviceSettingsWritten } from './_lib/device-core.js';
 import { weekdayOfKey } from './_lib/time.js';
 import {
@@ -1858,7 +1859,12 @@ const FU_RETIRE_CAP = 0.9;
  *  Dropping that read is what makes this safe to run on EVERY slice: the cost is proportional
  *  to the slice, not to the register, so a nine-part upload no longer pays for nine full reads
  *  of the largest current-state table in the system. */
+/* followup_status.balance arrives in a migration run by hand (db/RUN-ME-133): the guarantor's SMS needs the loan's balance
+   beside its arrears, and the register is what the Def tab reads. Until the file is run the register is written WITHOUT it --
+   never refused -- and this process remembers for five minutes that the column is missing (register-balance.js), so that an
+   upload of several slices pays for one refusal and not one for each. */
 export async function writeFollowupFromDeck(db, records, deckDate) {
+  const noBal = balanceKnownGone(db, Date.now());
   const rows = (records || []).filter(d => d && d.ref).map(d => ({
     ref: String(d.ref), team: d.team || null, full_name: d.full_name || null,
     contact: d.contact || null,
@@ -1868,19 +1874,25 @@ export async function writeFollowupFromDeck(db, records, deckDate) {
     days_elapsed: d.days_elapsed == null ? null : d.days_elapsed,
     rejesho: d.other_inst == null ? null : d.other_inst,
     arrears: d.arrears == null ? null : d.arrears,
+    ...(noBal ? {} : { balance: d.balance == null ? null : d.balance }),
     deck_date: deckDate || null,
     updated_at: new Date().toISOString(),
   }));
   if (!rows.length) return 0;
-  try {
-    return await writeInChunks(db, 'followup_status', rows, 'ref');
-  } catch (e) {
-    /* deck_date arrived in a migration that is run by hand. A database without it must still
-       get its register written -- the stamp is what the retirement clock reads, and losing the
-       stamp is a smaller failure than losing the customer. */
-    if (!/deck_date/.test(String((e && e.message) || e))) throw e;
-    for (const r of rows) delete r.deck_date;
-    return writeInChunks(db, 'followup_status', rows, 'ref');
+  /* TWO columns arrived in migrations that are run by hand, and a database without one must still get its register written:
+     deck_date (the stamp the retirement clock reads: losing the stamp is a smaller failure than losing the customer) and
+     balance. PostgREST names one unknown column at a time, in either order, so the refused one is taken out and the write
+     sent again; only these two are ever taken out, and anything else fails the way it always did. */
+  for (;;) {
+    try {
+      return await writeInChunks(db, 'followup_status', rows, 'ref');
+    } catch (e) {
+      const col = rows[0].balance !== undefined && balanceColMissing(e) ? 'balance'
+        : rows[0].deck_date !== undefined && /deck_date/.test(String((e && e.message) || e)) ? 'deck_date' : null;
+      if (!col) throw e;
+      if (col === 'balance') noteBalanceGone(db, Date.now());
+      for (const r of rows) delete r[col];
+    }
   }
 }
 
@@ -1978,10 +1990,21 @@ export async function retireFollowupAfterDeck(db, weekday, uploadBatch, deckDate
   let capped = 0, retire = departed;
   if (liveRows.length && departed.length > capAt) { capped = departed.length; retire = []; }
 
+  const noBal = balanceKnownGone(db, Date.now());
   const gone = retire.map(r => ({ ref: r.ref, status: null, arrears: null,
+    ...(noBal ? {} : { balance: null }),
     ...(stamped ? { deck_date: null } : {}),
     updated_at: new Date().toISOString() }));
-  if (gone.length) await writeInChunks(db, 'followup_status', gone, 'ref');
+  if (gone.length) {
+    try {
+      await writeInChunks(db, 'followup_status', gone, 'ref');
+    } catch (e) {
+      if (noBal || !balanceColMissing(e)) throw e;       // only the balance column (db/RUN-ME-133) is ever left out
+      noteBalanceGone(db, Date.now());
+      for (const r of gone) delete r.balance;
+      await writeInChunks(db, 'followup_status', gone, 'ref');
+    }
+  }
   return { retired: gone.length, capped };
 }
 
