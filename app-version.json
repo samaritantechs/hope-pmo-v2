@@ -1,6 +1,6 @@
 {
-  "versionCode": 20,
-  "versionName": "1.11.0",
-  "notes": "Mstari wa HOPE PMO kwenye upau wa arifa sasa unaonyesha utendaji wa mwezi wa timu zako: Sales, ECol, Col na Rec. / The HOPE PMO line in the notification bar now shows your teams' month so far: Sales, ECol, Col and Rec.",
+  "versionCode": 21,
+  "versionName": "1.12.0",
+  "notes": "Programu sasa inaweza kusoma data ya simu ambayo kila programu imetumia mwezi huu, ukiruhusu Usage access, kwa ombi la MB kwenye Omba advance. / The app can now read how much mobile data each app used this month, once you allow Usage access, for an MB request on Advance request.",
   "apkUrl": "https://github.com/samaritantechs/hope-pmo-v2/releases/download/hope-calls-apk/HOPE-Calls.apk"
 }

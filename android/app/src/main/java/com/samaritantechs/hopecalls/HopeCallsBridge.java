@@ -33,6 +33,9 @@ import java.util.UUID;
  *   getManufacturer()                for the OEM battery-settings guidance
  *   isIgnoringBatteryOptimizations() / requestIgnoreBatteryOptimizations()
  *   setOfficerCode(code)             starts/stops OfficerLocationService for whoever is signed in
+ *   hasUsageAccess()                 true when the page may go on and read this month's data use (UsageReader.hasAccess says when)
+ *   requestUsageAccess()             opens Android's Usage access screen (the person turns the switch on there)
+ *   getAppUsage(sinceMs, untilMs, max)  JSON {"apps":[{pkg,app,mb}]} of the apps that used the most mobile data, or {"error":"permission"|"range"|"unavailable"}
  * Everything returns strings/primitives -- the WebView bridge marshals nothing fancier.
  */
 public class HopeCallsBridge {
@@ -119,6 +122,27 @@ public class HopeCallsBridge {
             activity.startActivity(i);
         } catch (Exception ignored) {}
     }
+
+    /* ---- THE BUNDLE REPORT (handbook Part 269): this month's mobile data use of each app, for the request card on the Advance request screen
+       (public/mod/advance.js). The rules are AppUsage.java, the Android half is UsageReader.java; nothing here decides anything, and nothing here throws. ---- */
+
+    /** True when the page may go on and read (the person switched Usage access on, or this Android cannot give the reading at all). A boolean: the page tests it with !!. */
+    @JavascriptInterface
+    public boolean hasUsageAccess() { return UsageReader.hasAccess(activity); }
+
+    /** Opens Android's Usage access screen; if the phone has none, the person is told so. */
+    @JavascriptInterface
+    public void requestUsageAccess() {
+        if (UsageReader.openSettings(activity)) return;
+        try {
+            activity.runOnUiThread(() ->
+                    Toast.makeText(activity, "Haikufungua mipangilio. / Could not open the settings.", Toast.LENGTH_LONG).show());
+        } catch (Throwable ignored) { /* a message that cannot be shown is not worth a crash */ }
+    }
+
+    /** The apps that used the most mobile data between the two moments, as a JSON string: see UsageReader.read. */
+    @JavascriptInterface
+    public String getAppUsage(double sinceMs, double untilMs, int max) { return UsageReader.read(activity, sinceMs, untilMs, max); }
 
     /**
      * SAVE A FILE THE PAGE BUILT ITSELF.

@@ -1474,6 +1474,26 @@
 "how does the system know which app uses the most data on my phone"
 ]
 },
+"bundle-usage-access": {
+"direct": [
+"ruhusa ya kusoma matumizi ya data naitoa wapi kwenye simu",
+"where do I allow the app to read my data usage",
+"kitufe cha toa ruhusa kinanipeleka wapi",
+"what does the Give permission button open",
+"nimebonyeza toa ruhusa sasa nifanyeje",
+"I pressed give permission what do I do next",
+"sioni hope calls kwenye orodha ya usage access",
+"I can not find HOPE Calls in the usage access list",
+"nimewasha usage access lakini bado inasema ruhusa haijatolewa",
+"I switched on usage access but it still says the permission is not given",
+"kwa nini programu inaomba usage access",
+"why does the app ask for usage access",
+"simu yangu ni ya zamani android 8 inaweza kusoma matumizi ya data",
+"my phone is on android 8 can it read the data usage",
+"usage access iko wapi kwenye settings za simu",
+"where is usage access in my phone settings"
+]
+},
 "bundle-serve": {
 "direct": [
 "nahudumiaje maombi ya bando kwenye ripoti",
