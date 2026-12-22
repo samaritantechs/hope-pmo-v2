@@ -22,6 +22,8 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ||
 const { portalApi, PORTAL_FUNCTIONS, myPoints } = await import('../api/_lib/portal-core.js');
 const { AUDITED, subjectOf } = await import('../api/_lib/audit.js');
 const { EXTRA_TABS } = await import('../api/_lib/auth.js');
+const { recordsFor } = await import('../api/_lib/performance.js');
+const { perfOfTeamRows } = await import('../api/_lib/stars.js');
 
 const NOW = Date.parse('2026-12-16T09:00:00Z');       // a Wednesday: this week began Monday 14 Dec, so the LAST FULL week is 7-13 Dec
 const WEEK = '2026-12-07', WEEK_END = '2026-12-13';
@@ -478,6 +480,31 @@ test('NAMES THAT COULD BE TWO PEOPLE STAY APART: a short name inside two longer 
   assert.deepEqual(zed(two), ['ZED ALFA KILO', 'ZED BRAVO KILO', 'ZED KILO']);
   const officer = await report(spelt([{ user_id: 'u9', name: 'ZED KILO', role: 'OFFICER' }], [BR('ZED KILO', 'KONGOWE', { pfCalls: 3 })], [T('KONGOWE', { gmo: 'ZED ALFA KILO' })]));
   assert.deepEqual(zed(officer), ['ZED ALFA KILO', 'ZED KILO']);
+});
+
+test('A TEAM THAT SOLD OR RECOVERED NOTHING IS PART OF ITS LEADER\'S WEEK: the week\'s record keeps it at nought, so one good team and one empty one read as half, not as the whole', async () => {
+  const rows = recordsFor([
+    { team: 'KONGOWE', sales: 100, collected: 100, expected: 100, recovered: 100, uncollected: 100 },
+    { team: 'MBEZI', sales: 0, collected: 0, expected: 100, recovered: 0, uncollected: 100 },
+  ], { KONGOWE: { manager: 'MUSA MANAGER' }, MBEZI: { manager: 'MUSA MANAGER' } }, '2026-12-07', 100);
+  const week = rows.filter(r => r.period === 'week' && r.scope === 'team');
+  assert.deepEqual(week.filter(r => r.name === 'MBEZI').map(r => [r.metric, r.value, r.basis]), [['sales', 0, 100], ['collection', 0, 100], ['recovery', 0, 100]]);
+  assert.equal(perfOfTeamRows(week, ['KONGOWE', 'MBEZI']).pct, 50);
+  assert.deepEqual(rows.filter(r => r.name === 'MBEZI' && r.period !== 'week'), [], 'the month and the year keep what they had');
+});
+
+test('LAST WEEK IS THE WHOLE WEEK: a record written in the middle of it is worked out again from the book, nothing is written; one written after it stands', async () => {
+  const loans = [{ team: 'KONGOWE', principal_amt: 300, loan_amt: 300, approved_date: '2026-12-12', stage: 'disbursed' }];
+  const at = stamp => [PM('sales', 'KONGOWE', 100, 100), PM('sales', 'MBEZI', 100, 100)].map(r => ({ ...r, recorded_at: stamp }));
+  const settings = [{ key: 'SALES_TARGET_WEEKLY', value: '100' }];
+  const early = mk({ performance_records: at('2026-12-09T10:00:00.000Z'), loans, settings });
+  await saveLadder(early, '*', LADDER_GENERAL);
+  const r = await report(early);
+  assert.equal(row(r, 'MUSA MANAGER').parts.performance, 150, 'the book\'s own week: 300 of one team\'s target of 100, capped; the Wednesday record said 100');
+  assert.deepEqual(early._dump('performance_records').map(x => x.recorded_at), ['2026-12-09T10:00:00.000Z', '2026-12-09T10:00:00.000Z'], 'reading writes nothing');
+  const after = mk({ performance_records: at('2026-12-14T07:00:00.000Z'), loans, settings });
+  await saveLadder(after, '*', LADDER_GENERAL);
+  assert.equal(row(await report(after), 'MUSA MANAGER').parts.performance, 100, 'written after the week was over: it stands');
 });
 
 test('A FINISHED WEEK IS ITS OWN LEADERS\': a change of leader afterwards does not move last week to the new one, so nobody is paid for it twice; the running week is today\'s', async () => {

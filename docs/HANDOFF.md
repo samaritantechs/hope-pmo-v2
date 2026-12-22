@@ -19479,3 +19479,25 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A change made by SQL reaches the record when Teams & Staff or an access code is next saved or opened (the record's own way).
 - Other screens' past weeks are not changed.
 - Not seen on the live book. No tip row in the hints table.
+
+## Part 296 -- "Postipone the checks until all system updates are done": a leader's percentage counts every team, and last week's points use the whole week (22 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): the second reading of the Points report, finding by finding. This one: a leader's performance was not the week's figure.
+
+**2. Replayed, and found true, two ways.**
+- The week's record (`performance_records`, written when the Weekly report is worked out) left a team out when a figure was nought. Its leader's percentage was then worked over the other teams only: one team at target and four with nothing read 100%, where the Weekly report and the dashboard count the five (20%).
+- The record is stamped with what the week looked like when it was last opened. A week nobody opened after it ended still held a day in the middle of it: Saturday's sales missing from a payout.
+
+**3. What it is now.**
+- A WEEK's team record keeps a team at nought whenever there was something to measure (a sales target, money expected, arrears to recover). The month and year records are as they were.
+- For the week being paid (the last full one), when a team's newest line is from before the week ended, or there is none, the Points report works the week out again from the book the Weekly report's own way, and writes nothing. A line written after the week ended stands. Older weeks are not worked out again: payments are kept two weeks, so the book no longer holds them whole.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** The record read takes one more column (`recorded_at`). Only for the last full week, and only when its record is stale: one Weekly report computation (its own budget in `test/speed.test.mjs`) when the week's figures are first worked out, then kept with them for a minute. The Performance watch does the same for its newest week. A stamp writes a few more rows (at most three a team). Nothing on `/api/upload` or `/api/call`; no SQL; no portal or app build.
+
+**5. Checked.** Two new tests in `test/points-report.test.mjs` fail on the old code; the watch, speed, stars, portal and helper tests pass with their budgets unchanged; the full suite, 4548 tests, all passing.
+
+**6. Not done, said plainly.**
+- A week before the last one keeps the record it has.
+- A leader's stars can read lower where one of their teams had nothing at all that week.
+- The Weekly report's own leader lines (the history tab) are as they were: opening an old week there still adds lines under today's leaders.
+- Not seen on the live book. No tip row in the hints table.

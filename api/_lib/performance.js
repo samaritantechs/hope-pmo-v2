@@ -69,8 +69,10 @@ export function recordsFor(teams, leadBy, dateKey, salesTarget) {
       // Teams.
       for (const t of teams) {
         const v = m.value(t);
-        if (!v) continue;                       // a zero is not an achievement worth a row
         const b = m.basis(t, salesTarget);
+        /* A zero is not an achievement worth a row -- except in the WEEK's record when there was something to measure: the stars, the helper and the Points report add each team's figure and basis from these
+           rows, so a team that sold or recovered nothing has to be there at nought, or its leader reads as if the team had not been theirs (handbook Part 296). Month and year stay as they were. */
+        if (!v && !(p.period === 'week' && b > 0)) continue;
         out.push({ ...p, metric: m.metric, scope: 'team', name: t.team, position: null,
           value: v, basis: b, pct: b > 0 ? Math.round((v / b) * 10000) / 100 : null });
       }

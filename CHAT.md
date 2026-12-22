@@ -14,7 +14,7 @@ it falls behind the code.
 carry on. Do not ask the owner to repeat anything that is written here.**
 
 **As of 22 December 2026** — portal `BUILD 2026-12-22-q` · call app `CALL_BUILD 2026-12-22-m` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 295**.
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 296**.
 
 ---
 
@@ -256,6 +256,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1014 — a leader's percentage counts every team, and last week's points use the whole week (22 Dec; handbook Part 296; ledger A135; `api/_lib/performance.js`, `api/_lib/portal-core.js`, the helper's stars card; no SQL, no `BUILD` change).** A team at nought was left out of the week's record, and a week nobody opened after it ended still held a mid-week figure. **Next: the last finding.**
 - **#1013 — a finished week of the Points report belongs to who led the team then (22 Dec; handbook Part 295; ledger A135; `api/_lib/portal-core.js`, the helper's card; no SQL, no `BUILD` change).** A change of leader moved last week's performance, and bonus, to the newcomer. A finished week now reads the record of who held what (team_holders), by the yearly report's rule; the Performance watch shares the same read. **Next: the other findings.**
 - **#1012 — one person written two ways is one row of the Points report (22 Dec; handbook Part 294; ledger A135; `api/_lib/portal-core.js`, the helper's card; no SQL, no `BUILD` change).** A leader the sheet writes out in full and the access code (so the phone) writes shorter, or a curly apostrophe, was two people: two bonuses, and a blacklisted one payable under the other spelling. Now the system's own reading of a name (holders.js) joins them (two words or more, exactly one longer candidate; a field officer never folded), for the report, the blacklist, the paid mark and the phone's card. **Next: the other findings.**
 - **#1011 — money first from the end-of-queue checks: field officers are judged on their own bonus table, and a paid mark stays with the person (22 Dec; handbook Part 293; ledger A135; `api/_lib/points.js`, `portal-core.js`, the helper's card; no SQL, no `BUILD` change).** A second reader of the Points report named six money faults; replayed and found true: a field officer's phone is recorded as `OFFICER`, so no field officer was judged on the FIELD OFFICER ladder (a lower level in the report and on the star card): `pointsRoleKey` reads OFFICER as FIELD OFFICER. A paid mark followed today's role (after a promotion the person showed unpaid and could be marked again), a second press wrote over it, and it recorded short when a figure could not be read: now one mark a week by name, refused if already there, and refused while calls are late or a source failed. **Next: the other findings, one at a time.**
@@ -2787,9 +2788,11 @@ point), disables the old one, and tells the owner. Disable, never delete: the hi
 - **A test fixture writes the value the real writer writes** (22 Dec, handbook Part 293). The points tests gave call-board users the role `FIELD OFFICER`; the phone's registration writes `OFFICER`. So no test could see that the field officers' bonus table was never used. For money, take the value from the code that writes it.
 - **Money keyed by a name uses the system's rule for the same person** (22 Dec, handbook Part 294). The sheet, the access code and the phone write one leader three ways; keyed by exact spelling, one person was paid twice. Before keying anything on a name from two writers, reach for holders.js (canonNames, wordsOf).
 - **A past period is judged by who held the job then** (22 Dec, handbook Part 295). The Points report named today's leaders for last week; the record of who held what (team_holders) was already there and the yearly report already used it. A new report over past weeks reads it too.
+- **A figure written down when somebody reads it is as old as the reading** (22 Dec, handbook Part 296). The week's record is stamped by the Weekly report, so a payout from it could hold a Wednesday. Money read from such a record checks the stamp against the period it describes.
 
 ## 8. Waiting on someone
 
+- **The owner: a leader's percentage now counts a team with nothing as nothing, so some leaders' stars may read lower; last week's points use the whole week (22 Dec; section 4, #1014; Part 296; ledger A135). Nothing to run.**
 - **The owner: last week of the Points report now belongs to the leader who led the team then, even after a change (22 Dec; section 4, #1013; Part 295; ledger A135). Nothing to run or reload.**
 - **The owner: one person written two ways is one row of the Points report now (22 Dec; section 4, #1012; Part 294; ledger A135). Nothing to run or reload.** **Only if Finance already marked anybody paid for last week:** run the read-only list of last week's marks (pasted in the chat) and look for one person listed twice.
 - **The owner: field officers' points are now measured on their own bonus table, and a paid mark stays with the person (22 Dec; section 4, #1011; Part 293; ledger A135). Nothing to run, nothing to reload.** **To look at, only if Finance already marked a field officer paid for last week:** open that person's row in the Points report: it says if the level or the amount is different now.
