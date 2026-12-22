@@ -246,6 +246,7 @@ create table if not exists followup_status (
   days_elapsed integer,
   rejesho numeric(14,2),
   arrears numeric(14,2),
+  balance numeric(14,2),      -- what is left of the loan, for the guarantor SMS button, added to a live book by db/RUN-ME-133
   fu_status text,
   promise_date date,
   promise_amt numeric(14,2),

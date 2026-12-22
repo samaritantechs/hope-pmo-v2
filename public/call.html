@@ -844,6 +844,35 @@ function paySmsBtn_(r){
   return h ? '<a class="btn smsbtn" href="' + esc(h) + '" title="' + esc(PAY_SMS_TITLE) + '" aria-label="' + esc(PAY_SMS_TITLE) + '">\uD83D\uDCAC SMS</a>' : '';
 }
 
+/* THE GUARANTOR'S REMINDER, BY SMS, BESIDE THE GUARANTOR'S CALL BUTTON (handbook Part 284).
+     "In customer cards- We need sms button to be two, the customer's is already okay - add guarantor's with pretext "Habari #G.name, unakumbushwa kufuatilia marejesho ya #Customername.
+      Deni lake la Sasa ni #arreas na mkopo uliobaki ni #balance. (Since both expected and defaulters sheets got both areass and balance columns)" -- the owner, 22 Dec 2026
+   The words are the owner's own, filled from the row the sheet already holds (the arrears `amt` and the loan balance `bal`), a figure sent in a message rounded up to the next 500
+   like every other ("all amounts sent in the messages must be capped 500"). A link the phone's SMS app opens with the message ready: nothing is sent until the officer presses
+   send, and the page asks the server for nothing. No button without ONE +255 number of the guarantor, a customer's name, a figure that is known and something owed or left to
+   pay. The portal's card says the same words (public/mod/gsms.js: test/guarantor-sms.test.mjs holds the two equal). */
+var GSMS_TEXT = 'Habari {g}, unakumbushwa kufuatilia marejesho ya {c}. Deni lake la Sasa ni {a} na mkopo uliobaki ni {b}.';
+var GSMS_TITLE = 'Mtumie mdhamini ukumbusho kwa SMS / Send the guarantor a reminder by SMS';
+function up500_(v){ var n = Number(v) || 0; return n > 0 ? Math.ceil(n / 500) * 500 : 0; }
+/* The names go in as TEXT, in one pass, so a name that holds a placeholder is printed and never filled. With no guarantor name the greeting stands alone; with no loan balance
+   on the row the sentence about it is left out, never written as nought. */
+function gSmsText_(gName, cName, arrears, balance){
+  var tidy = function(x){ return String(x == null ? '' : x).replace(/\s+/g, ' ').trim(); }, g = tidy(gName), b = up500_(balance);
+  var v = { g: g, c: tidy(cName), a: money(up500_(arrears)), b: money(b) };
+  return GSMS_TEXT.replace(' {g}', g ? ' {g}' : '').replace(' na mkopo uliobaki ni {b}', b > 0 ? ' na mkopo uliobaki ni {b}' : '')
+    .replace(/\{([gcab])\}/g, function(m, k){ return v[k]; });
+}
+function gSmsHref_(r){
+  if (!r) return '';
+  var to = paySmsTo_(r.gContact), c = String(r.name == null ? '' : r.name).trim();
+  if (!to || !c || r.amt == null || r.amt === '' || !(up500_(r.amt) > 0 || up500_(r.bal) > 0)) return '';
+  try { return 'sms:' + to + '?body=' + encodeURIComponent(gSmsText_(r.gName, r.name, r.amt, r.bal)); } catch (e) { return ''; }
+}
+function gSmsBtn_(r){
+  var h = gSmsHref_(r);
+  return h ? '<a class="btn smsbtn gsms" href="' + esc(h) + '" title="' + esc(GSMS_TITLE) + '" aria-label="' + esc(GSMS_TITLE) + '">\uD83D\uDCAC SMS</a>' : '';
+}
+
 /* ================= native bridge (Android WebView JS interface, absent in a plain browser) =================
    Contract implemented by com.samaritantechs.hopecalls.HopeCallsBridge:
      getDeviceId()            -> String, stable per install
@@ -1234,7 +1263,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-f';
+var CALL_BUILD = '2026-12-22-g';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3051,7 +3080,7 @@ function sheetSkeleton(r){
     + (cHref!=='#' ? '<a class="btn btn-pri" href="tel:'+cHref+'" data-ref="' + esc(r.ref) + '">\uD83D\uDCDE Mteja \u00B7 ' + esc(r.contact) + '</a>' : '<span class="btn btn-ghost">Hana namba</span>')
     + paySmsBtn_(r)                // the payment steps by SMS, beside the customer's own call button (Part 201); nothing when there is no number or no REF
     + '</div>'
-    + (gHref!=='#' ? '<div class="callrow"><a class="btn btn-ghost" href="tel:'+gHref+'" data-ref="' + esc(r.ref) + '">\uD83D\uDCDE Mdhamini \u00B7 ' + esc(r.gContact) + '</a></div>' : '')
+    + (gHref!=='#' ? '<div class="callrow"><a class="btn btn-ghost" href="tel:'+gHref+'" data-ref="' + esc(r.ref) + '">\uD83D\uDCDE Mdhamini \u00B7 ' + esc(r.gContact) + '</a>' + gSmsBtn_(r) + '</div>' : '')
     + '</div>'
     + (r.x18 ? hxCard_(r) : '')
     + '<div class="sheet-card"><div class="sheet-title" style="font-size:14px">Historia / History</div>'

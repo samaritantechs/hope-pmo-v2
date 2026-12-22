@@ -12,6 +12,7 @@ import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCo
 import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
 import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
+import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
 import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE } from './staff-id-link.js';
@@ -158,6 +159,9 @@ export function disbOf_(v) {
 }
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 const num = v => (typeof v === 'number' ? v : Number(v) || 0);
+/* WHAT IS LEFT OF THE LOAN, for the guarantor's SMS (Part 284). On a row only where the source holds it: a customer whose row has no balance
+   gets no "mkopo uliobaki" clause, never a nought made up -- and a list on a book without db/RUN-ME-133 is exactly the list it was. */
+const balOf_ = r => (r && r.balance != null && r.balance !== '' ? { bal: num(r.balance) } : {});
 function eatStamp(ms) {                          // 'yyyy-mm-dd HH:MM' on the EAT clock
   const d = new Date(ms + TZ_OFFSET_MS);
   return d.toISOString().slice(0, 10) + ' ' + d.toISOString().slice(11, 16);
@@ -1181,7 +1185,7 @@ async function roleLimits(db) {
    honours the projection, so a forgotten one is a red test rather than a customer on somebody's
    phone with no name and nothing to tap -- which is exactly how that happened once before. */
 const CALL_EXPECTED_COLS = 'ref, full_name, contact, guarantor_name, guarantor_contact, '
-  + 'arrears, payment_expected, todays_status, due_summary, disb_date, team';
+  + 'arrears, payment_expected, todays_status, due_summary, disb_date, team, balance';
 
 /* =====================================================================================
    THE TEAMS SOMEBODY HOLDS, NOT THE ONE THEY REGISTERED FROM.
@@ -1552,6 +1556,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       recovered: r.recovered,
       ds: dsFmt(r.ds), days: r.dc == null ? '' : r.dc, team: r.team,
       disb: disbOf_(r.disb_date),                  // already on the deck row the rotation reads: no read, one more field (Part 178)
+      ...balOf_(r),                                // and the loan's balance, for the guarantor's SMS (Part 284)
       called: hit(r.contact, r.guarantor_contact),
       leader: r.leader, role: r.role,
     })), expdf: { totals: d.totals, byCycle: d.byCycle, byLeader: d.byLeader, dayName: d.dayName,
@@ -1571,12 +1576,15 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
     // this matches exactly what the JS filter below would have kept -- it just no longer
     // downloads the other thirty-nine teams first.
     dn.start();                                    // the demand-notice mark (Part 173): read beside the register's own read
-    const fu = await fetchAll(() => {
+    // The balance column arrives in db/RUN-ME-133: withBalance reads without it until it is run. The first list of a server process is refused twice (fetchAll tries again
+    // without its sort) and then asks without the column for five minutes, so the cost is two refused statements every five minutes per process until the file is run, and none after.
+    const fu = await withBalance(db, nowMs, bal => fetchAll(() => {
       let q = db.from('followup_status').select(
-        'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, team, updated_at');
+        'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, team, updated_at'
+        + (bal ? ', balance' : ''));
       if (user.teams && user.teams.length) q = q.in('team', teamMatchList(user.teams));
       return q;
-    });
+    }));
     // Skip pure FK stubs (created so an EXPECTED customer's comment can reference
     // followup_status) -- a real defaulter row always carries status/arrears from its upload.
     /* A DEFAULTER WHO HAS PAID SAYS SO. Some rows arrive with zero or negative arrears and
@@ -1590,6 +1598,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       amt: num(r.arrears), installment: num(r.rejesho), custStatus: paidChip(r), fuStatus: r.fu_status || '',
       ds: dsFmt(r.ds), days: r.days_elapsed == null ? '' : r.days_elapsed, team: r.team,
       disb: disbOf_(r.disb_date),                  // a column more on the register read that is made anyway (Part 178)
+      ...balOf_(r),
       called: hit(r.contact, r.guarantor_contact),
     }));
     rows.sort((a, b) => b.amt - a.amt);
@@ -1656,6 +1665,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
       fuStatus: fuChip[String(r.ref)] || '',
       ds: dsFmt(r.due_summary), days: '', team: r.team,
       disb: disbOf_(r.disb_date),                  // the sheet's own DISB DATE column: one more column of the read that is made anyway (Part 178)
+      ...balOf_(r),                                // and the sheet's own BALANCE column (Part 284)
       called: hit(r.contact, r.guarantor_contact),
     }));
     rows.sort((a, b) => {
@@ -1694,12 +1704,13 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
        Defaulter chip, so it cannot be mistaken for a customer due today. */
     if ((kind === 'EXPECTED' || kind === 'COLLECTION') && (which === 'today' || which === 'tomorrow')) {
       dn.start();                                  // the near-wins ARE defaulters: the demand-notice mark (Part 173) is read beside their own read
-      const fu = await fetchAll(() => {
+      const fu = await withBalance(db, nowMs, bal => fetchAll(() => {
         let q = db.from('followup_status').select(
-          'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, team');
+          'ref, full_name, contact, guarantor_name, guarantor_contact, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, team'
+          + (bal ? ', balance' : ''));
         if (user.teams && user.teams.length) q = q.in('team', teamMatchList(user.teams));
         return q;
-      });
+      }));
       const have = new Set(rows.map(r => String(r.ref)));
       const behindMax = Math.max(1, limits.earlyMaxBehind);
       const add = fu.filter(r => {
@@ -1718,6 +1729,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
         fuStatus: r.fu_status || '',
         ds: dsFmt(r.ds), days: r.days_elapsed == null ? '' : r.days_elapsed, team: r.team,
         disb: disbOf_(r.disb_date),
+        ...balOf_(r),
         called: hit(r.contact, r.guarantor_contact), sc: true,
       })).sort((a, b) => b.amt - a.amt);
       singles = add.length;
@@ -4110,8 +4122,9 @@ async function find(db, [dev, q], nowMs) {
   const [loansRes, regRes] = await Promise.all([
     loansP.p,
     defRows.length
-      ? runQuery(() => db.from('followup_status').select('ref, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date')
-          .in('ref', defRows.map(r => r.ref)), 1)
+      ? withBalance(db, nowMs, bal => runQuery(() => db.from('followup_status')
+          .select('ref, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date' + (bal ? ', balance' : ''))
+          .in('ref', defRows.map(r => r.ref)), 1))
       : null,
   ]);
   if (defRows.length && regRes && !regRes.error && Array.isArray(regRes.data)) {
@@ -4124,6 +4137,7 @@ async function find(db, [dev, q], nowMs) {
         r.custStatus = statusWithPaid(x.arrears, x.status, ''); r.fuStatus = x.fu_status || '';
         r.ds = dsFmt(x.ds); r.days = x.days_elapsed == null ? '' : x.days_elapsed;
         r.disb = disbOf_(x.disb_date);             // the Def tab's own row, field for field (Part 178)
+        Object.assign(r, balOf_(x));
         r.noBook = false; r.note = '';
       } else {
         r.fuStatus = (x && x.fu_status) || '';
