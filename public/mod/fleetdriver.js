@@ -1,4 +1,4 @@
-/* fleetdriver -- the car screens on the phone (handbook Parts 279 and 281). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/fleetdriver.js?v=CALL_BUILD the first
+/* fleetdriver -- the car screens on the phone (handbook Parts 279, 281 and 286). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/fleetdriver.js?v=CALL_BUILD the first
    time the car button in the header is pressed, and never before. Bump `var CALL_BUILD` in public/call.html whenever this file changes.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
@@ -6,8 +6,9 @@
       build in the future"                                                                                             -- the owner, 22 Dec 2026
 
    WHAT IT IS. The car of the officer's team and what it has sent today, and one form for each report the old fleet app took: morning and evening kilometres, fuel,
-   car wash and faults, each with three photos taken by the camera (public/mod/followupphoto.js, the one camera of the system). THIS FILE decides nothing about who
-   may send what: the call door does (api_callFleetMine, api_callFleetSave), and every refusal is shown in the server's own words.
+   car wash and faults, each with three photos taken by the camera (public/mod/followupphoto.js, the one camera of the system); and (Part 286, once db/RUN-ME-135 is
+   run) a tyre exchange (3 invoice photos), an accident (3 to 6 photos), the equipment check (once a day) and the licence, the last two without photos. THIS FILE
+   decides nothing about who may send what: the call door does (api_callFleetMine, api_callFleetSave), and every refusal is shown in the server's own words.
 
    FOR A HANDSET ON A SLOW LINE. A form keeps what was typed and photographed until it is sent, also when the sheet is closed or the phone's back button is pressed;
    each form carries one report id, so a second press or a lost answer never writes a report twice.
@@ -31,13 +32,26 @@
     fuel:    { icon: '⛽', label: 'Mafuta / Fuel', short: 'Mafuta / Fuel', once: false },
     wash:    { icon: '🧽', label: 'Kuosha gari / Car wash', short: 'Kuosha / Car wash', once: true },
     fault:   { icon: '🔧', label: 'Hitilafu ya gari / Car fault', short: 'Hitilafu / Fault', once: false },
+    /* the old app's other reports: offered only when the server says it can keep them (`more`, db/RUN-ME-135) */
+    tyre:      { icon: '🔄', label: 'Ununuzi wa tairi / Tyre exchange', short: 'Tairi / Tyre', once: false, more: true },
+    accident:  { icon: '💥', label: 'Ripoti ya ajali / Accident report', short: 'Ajali / Accident', once: false, more: true },
+    equipment: { icon: '🧰', label: 'Vifaa vya gari / Equipment check', short: 'Vifaa / Equipment', once: true, more: true },
+    licence:   { icon: '📄', label: 'Taarifa za leseni / Licence', short: 'Leseni / Licence', once: false, more: true },
   };
-  var ORDER_ = ['morning', 'evening', 'fuel', 'wash', 'fault'];
+  var ORDER_ = ['morning', 'evening', 'fuel', 'wash', 'fault', 'tyre', 'accident', 'equipment', 'licence'];
   var FAULTS_ = { Engine: 'Injini / Engine', Brakes: 'Breki / Brakes', Tyres: 'Matairi / Tyres', Battery: 'Betri / Battery', Lights: 'Taa na umeme / Lights', Body: 'Bodi / Body', Other: 'Nyingine / Other' };
+  /* the server's words (api/_lib/fleet.js: a test holds them equal) */
+  var TYRES_ = { FL: 'Mbele kushoto / Front left', FR: 'Mbele kulia / Front right', RL: 'Nyuma kushoto / Rear left', RR: 'Nyuma kulia / Rear right' };
+  var ITEMS_ = { spareTyre: 'Spare tyre ipo / Spare tyre', wheelSpanner: 'Spana ya gurudumu / Wheel spanner', triangle: 'Triangle', fireExtinguisher: 'Kizima moto / Fire extinguisher' };
+  var LICENCE_ = { valid: 'Halali / Valid', expiring: 'Inakaribia kuisha / Expiring', expired: 'Imeisha / Expired' };
+  var PHOTOLESS_ = { equipment: true, licence: true };
+  var SLOTS_MOST = 6;      // the most photos a report takes: an accident's
 
   function say_(e) { return String((e && e.message) || e || ''); }
   function num_(v) { return Number(v || 0).toLocaleString('en-US'); }
   function time_(iso) { var d = new Date(iso); if (isNaN(d.getTime())) return ''; return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+  /** A day key ("2027-06-05") as words, the year said. */
+  function date_(key) { var p = String(key || '').split('-'); return p.length === 3 ? Number(p[2]) + ' ' + MONTHS_[Number(p[1]) - 1] + ' ' + p[0] : ''; }
   /** One report id for one form, a v4 shape. */
   function uuid_() {
     var b = [], i, c = window.crypto || window.msCrypto;
@@ -118,9 +132,12 @@
 
   /* ------------------------------------------------------------------ the car's page */
   function sentOf_(kind) { var out = [], rows = (ST.mine && ST.mine.sent) || []; for (var i = 0; i < rows.length; i++) if (rows[i].kind === kind) out.push(rows[i]); return out; }
+  function offered_(kind) { return !KINDS_[kind].more || !!(ST.mine && ST.mine.more); }
   function line_(kind) {
     var rows = sentOf_(kind);
     if (!rows.length) return '<span style="color:var(--mut)">—</span>';
+    if (kind === 'tyre') { var t = 0; for (var k = 0; k < rows.length; k++) t += rows[k].cost || 0; return rows.length + ' · TZS ' + num_(t); }
+    if (kind === 'accident' || kind === 'equipment' || kind === 'licence') return '✓ ' + time_(rows[rows.length - 1].at) + (rows.length > 1 ? ' · ' + rows.length : '');
     if (kind === 'morning' || kind === 'evening') return '✓ ' + time_(rows[0].at) + ' · km ' + num_(rows[0].odometer);
     if (kind === 'wash') return '✓ ' + time_(rows[0].at) + ' · TZS ' + num_(rows[0].cost);
     if (kind === 'fuel') { var l = 0, c = 0; for (var i = 0; i < rows.length; i++) { l += rows[i].litres || 0; c += rows[i].cost || 0; } return rows.length + ' · ' + num_(l) + ' L · TZS ' + num_(c); }
@@ -137,10 +154,17 @@
     var out = head + '<div class="sheet-sub">Timu / Team ' + esc(m.team) + ' · ' + esc(m.car.plate) + (m.car.odometer == null ? '' : ' · km ' + num_(m.car.odometer)) + '</div>'
       + (ST.err ? '<div class="err">' + esc(ST.err) + '</div>' : '')
       + '<div class="sheet-card" style="margin-top:12px"><div class="hxnote" style="margin:0 0 4px">Leo / Today</div>';
-    for (var i = 0; i < ORDER_.length; i++) out += '<div class="factrow"><span>' + esc(KINDS_[ORDER_[i]].short) + '</span><span>' + line_(ORDER_[i]) + '</span></div>';
+    for (var i = 0; i < ORDER_.length; i++) {
+      var kk = ORDER_[i];
+      // the daily ones are always listed; a tyre, an accident or a licence only when one was sent today
+      if (!offered_(kk) || ((kk === 'tyre' || kk === 'accident' || kk === 'licence') && !sentOf_(kk).length)) continue;
+      out += '<div class="factrow"><span>' + esc(KINDS_[kk].short) + '</span><span>' + line_(kk) + '</span></div>';
+    }
     out += '</div><div class="fdgrid">';
     for (var j = 0; j < ORDER_.length; j++) {
-      var k = ORDER_[j], done = KINDS_[k].once && sentOf_(k).length > 0, draft = ST.drafts[k] && (ST.drafts[k].shots.filter(Boolean).length > 0);
+      var k = ORDER_[j];
+      if (!offered_(k)) continue;
+      var done = KINDS_[k].once && sentOf_(k).length > 0, draft = ST.drafts[k] && (ST.drafts[k].shots.filter(Boolean).length > 0);
       out += '<button type="button" class="btn" data-kind="' + k + '"' + (done ? ' disabled' : '') + '><span class="fdico">' + KINDS_[k].icon + '</span><span>' + esc(KINDS_[k].short) + '</span>'
         + (done ? '<span>✓ Imetumwa / Sent</span>' : draft ? '<span style="color:var(--warn)">Haijatumwa / Not sent yet</span>' : '') + '</button>';
     }
@@ -150,21 +174,42 @@
   /* ------------------------------------------------------------------ the forms */
   function draft_(kind) {
     var d = ST.drafts[kind];
-    if (!d) d = ST.drafts[kind] = { report: uuid_(), vals: {}, shots: [], faults: [{ type: 'Engine', description: '' }], err: '' };
+    if (!d) d = ST.drafts[kind] = { report: uuid_(), vals: kind === 'accident' ? { fdDate: (ST.mine && ST.mine.day) || '' } : {}, shots: [], faults: [{ type: 'Engine', description: '' }], err: '', slots: 3 };
     return d;
   }
   function field_(id, label, val, mode, note) {
     return '<div class="fld"><label for="' + id + '">' + label + '</label><input id="' + id + '" data-val="' + id + '" type="text" inputmode="' + mode + '" autocomplete="off" value="' + esc(val || '') + '">'
       + (note ? '<div class="note">' + note + '</div>' : '') + '</div>';
   }
-  function shotsHtml_(d) {
-    var out = '<div class="fld"><label>Picha 3 za kamera / 3 camera photos</label><div class="fdshots">';
-    for (var i = 0; i < 3; i++) {
+  function typed_(id, label, val, type) {
+    return '<div class="fld"><label for="' + id + '">' + label + '</label><input id="' + id + '" data-val="' + id + '" type="' + type + '" value="' + esc(val || '') + '"></div>';
+  }
+  function area_(id, label, val, max) {
+    return '<div class="fld"><label for="' + id + '">' + label + '</label><textarea id="' + id + '" rows="2" maxlength="' + max + '" data-val="' + id + '">' + esc(val || '') + '</textarea></div>';
+  }
+  function choose_(id, label, words, val) {
+    var out = '<div class="fld"><label for="' + id + '">' + label + '</label><select id="' + id + '" data-val="' + id + '"><option value="">Chagua / Choose</option>';
+    for (var k in words) out += '<option value="' + k + '"' + (val === k ? ' selected' : '') + '>' + esc(words[k]) + '</option>';
+    return out + '</select></div>';
+  }
+  function ticks_(list, v) {
+    var out = '<div class="fld">';
+    for (var i = 0; i < list.length; i++) out += '<label class="fdchk"><input type="checkbox" data-val="' + list[i][0] + '"' + (v[list[i][0]] ? ' checked' : '') + '><span>' + esc(list[i][1]) + '</span></label>';
+    return out + '</div>';
+  }
+  function shotsHtml_(kind, d) {
+    if (PHOTOLESS_[kind]) return '';
+    var n = kind === 'accident' ? d.slots : 3;
+    var say = kind === 'accident' ? 'Picha 3 hadi 6 za ajali / 3 to 6 photos of the accident' : kind === 'tyre' ? 'Picha 3 za ankara ya tairi / 3 photos of the tyre invoice' : 'Picha 3 za kamera / 3 camera photos';
+    var out = '<div class="fld"><label>' + say + '</label><div class="fdshots">';
+    for (var i = 0; i < n; i++) {
       out += '<button type="button" class="fdshot" data-shot="' + i + '">' + (d.shots[i]
         ? '<img alt="Picha / Photo ' + (i + 1) + '" src="' + esc(d.shots[i]) + '"><span class="fdagain">Piga tena / Retake</span>'
         : '<span style="font-size:22px">📷</span><span>Picha / Photo ' + (i + 1) + '</span>') + '</button>';
     }
-    return out + '</div></div>';
+    out += '</div></div>';
+    if (kind === 'accident' && n < SLOTS_MOST) out += '<button type="button" class="btn btn-ghost hxtry" id="fdMoreShot">+ Ongeza picha / Add a photo</button>';
+    return out;
   }
   function formHtml_(kind) {
     var d = draft_(kind), v = d.vals, m = ST.mine, car = m && m.car;
@@ -173,11 +218,24 @@
       + '<div class="sheet-title">' + KINDS_[kind].icon + ' ' + esc(KINDS_[kind].label) + '</div>'
       + (car ? '<div class="sheet-sub">' + esc(car.plate) + '</div>' : '');
     if (kind === 'morning' || kind === 'evening') out += field_('fdKm', 'Kilomita kwenye gari / Kilometres on the car', v.fdKm, 'numeric', last);
-    if (kind === 'morning') {
-      var checks = [['fdOil', 'Mafuta ya injini sawa / Engine oil OK'], ['fdWater', 'Maji ya rejeta sawa / Coolant water OK'], ['fdTyres', 'Matairi sawa / Tyres OK']];
-      out += '<div class="fld">';
-      for (var i = 0; i < checks.length; i++) out += '<label class="fdchk"><input type="checkbox" data-val="' + checks[i][0] + '"' + (v[checks[i][0]] ? ' checked' : '') + '><span>' + esc(checks[i][1]) + '</span></label>';
-      out += '</div>';
+    if (kind === 'morning') out += ticks_([['fdOil', 'Mafuta ya injini sawa / Engine oil OK'], ['fdWater', 'Maji ya rejeta sawa / Coolant water OK'], ['fdTyres', 'Matairi sawa / Tyres OK']], v);
+    if (kind === 'tyre') out += choose_('fdSide', 'Tairi lipi / Which tyre', TYRES_, v.fdSide) + field_('fdCost', 'Gharama ya tairi / Tyre cost (TZS)', v.fdCost, 'numeric', '');
+    if (kind === 'accident') {
+      // the old app asked who reports and their position: the driver, as signed in
+      out += '<div class="hxnote">Dereva / Driver: ' + esc((S.boot && S.boot.name) || '') + '</div>'
+        + typed_('fdDate', 'Tarehe ya ajali / Date of the accident', v.fdDate, 'date') + typed_('fdTime', 'Saa ya ajali / Time of the accident', v.fdTime, 'time')
+        + field_('fdPlace', 'Mahali pa ajali / Place', v.fdPlace, 'text', '') + field_('fdActivity', 'Ulikuwa unafanya nini / What you were doing', v.fdActivity, 'text', '')
+        + field_('fdType', 'Aina ya ajali / Kind of accident', v.fdType, 'text', '') + area_('fdStory', 'Kilichotokea / What happened', v.fdStory, 1000)
+        + area_('fdCause', 'Chanzo cha ajali / Cause', v.fdCause, 300) + area_('fdDamage', 'Majeraha au uharibifu / Injury or damage', v.fdDamage, 300)
+        + ticks_([['fdMedical', 'Matibabu yametolewa / Medical treatment given'], ['fdPolice', 'Polisi wamearifiwa / Police told']], v)
+        + area_('fdWitness', 'Mashahidi / Witnesses', v.fdWitness, 300);
+    }
+    if (kind === 'equipment') { var items = []; for (var e in ITEMS_) items.push(['fd_' + e, ITEMS_[e]]); out += ticks_(items, v); }
+    if (kind === 'licence') {
+      var lic = m && m.licence;
+      if (lic) out += '<div class="hxnote">Iliyoandikwa / On file: ' + esc(lic.number) + ' · ' + esc(date_(lic.expiry)) + ' · ' + esc(LICENCE_[lic.status] || '') + '</div>';
+      out += field_('fdLic', 'Namba ya leseni / Licence number', v.fdLic, 'text', '') + typed_('fdExpiry', 'Tarehe ya mwisho / Expiry date', v.fdExpiry, 'date')
+        + choose_('fdStatus', 'Hali ya leseni / Licence status', LICENCE_, v.fdStatus);
     }
     if (kind === 'fuel') out += field_('fdLitres', 'Lita / Litres', v.fdLitres, 'decimal', '') + field_('fdCost', 'Gharama / Cost (TZS)', v.fdCost, 'numeric', '');
     if (kind === 'wash') out += field_('fdCost', 'Gharama ya kuosha / Wash cost (TZS)', v.fdCost, 'numeric', '');
@@ -188,10 +246,10 @@
         out += '</select></div><div class="fld"><label>Maelezo / Description</label><textarea rows="2" maxlength="300" data-fault="' + f + '" data-key="description">' + esc(d.faults[f].description) + '</textarea></div></div>';
       }
       if (d.faults.length < 5) out += '<button type="button" class="btn btn-ghost hxtry" id="fdMore">+ Ongeza hitilafu / Add a fault</button>';
-    } else {
-      out += '<div class="fld"><label for="fdNote">Maoni / Comments</label><textarea id="fdNote" rows="2" maxlength="300" data-val="fdNote">' + esc(v.fdNote || '') + '</textarea></div>';
+    } else if (kind !== 'accident' && kind !== 'licence') {
+      out += area_('fdNote', 'Maoni / Comments', v.fdNote, 300);
     }
-    out += shotsHtml_(d)
+    out += shotsHtml_(kind, d)
       + (d.err ? '<div class="err">' + esc(d.err) + '</div>' : '')
       + '<button type="button" class="btn btn-pri" id="fdSend" style="margin-top:14px"' + (ST.sending[kind] ? ' disabled' : '') + '>' + (ST.sending[kind] ? 'Inatuma… / Sending…' : 'Tuma / Send') + '</button>';
     return out;
@@ -231,8 +289,35 @@
     if (kind === 'fuel' && !(Number(digits(v.fdCost)) > 0)) return 'Andika gharama kwa TZS. / Type the cost in TZS.';
     if (kind === 'wash' && !/^\d+$/.test(digits(v.fdCost))) return 'Andika gharama kwa TZS. / Type the cost in TZS.';
     if (kind === 'fault') for (var f = 0; f < d.faults.length; f++) if (!String(d.faults[f].description || '').trim()) return 'Andika maelezo ya hitilafu. / Describe the fault.';
-    if (d.shots.filter(Boolean).length < 3) return 'Piga picha 3 kwanza. / Take the 3 photos first.';
-    var p = { report: d.report, kind: kind, photos: d.shots.slice(0, 3), note: v.fdNote || '' };
+    var said = function (x) { return !!String(x == null ? '' : x).trim(); };
+    if (kind === 'tyre') {
+      if (!said(v.fdSide)) return 'Chagua tairi lililobadilishwa. / Choose the tyre that was changed.';
+      if (!(Number(digits(v.fdCost)) > 0)) return 'Andika gharama kwa TZS. / Type the cost in TZS.';
+    }
+    if (kind === 'accident') {
+      if (!said(v.fdDate)) return 'Weka tarehe ya ajali. / Enter the date of the accident.';
+      if (!said(v.fdTime)) return 'Weka saa ya ajali. / Enter the time of the accident.';
+      if (!said(v.fdPlace)) return 'Andika mahali pa ajali. / Say where the accident happened.';
+      if (!said(v.fdActivity)) return 'Andika ulikuwa unafanya nini. / Say what you were doing.';
+      if (!said(v.fdType)) return 'Andika aina ya ajali. / Say what kind of accident it was.';
+      if (!said(v.fdStory)) return 'Eleza kilichotokea. / Describe what happened.';
+    }
+    if (kind === 'licence') {
+      if (!said(v.fdLic)) return 'Andika namba ya leseni. / Type the licence number.';
+      if (!said(v.fdExpiry)) return 'Weka tarehe ya mwisho ya leseni. / Enter the date the licence expires.';
+      if (!said(v.fdStatus)) return 'Chagua hali ya leseni. / Choose the licence status.';
+    }
+    var shots = d.shots.filter(Boolean);
+    if (!PHOTOLESS_[kind] && shots.length < 3) return 'Piga picha 3 kwanza. / Take the 3 photos first.';
+    var p = { report: d.report, kind: kind, note: v.fdNote || '' };
+    if (!PHOTOLESS_[kind]) p.photos = shots.slice(0, kind === 'accident' ? SLOTS_MOST : 3);
+    if (kind === 'tyre') { p.side = v.fdSide; p.cost = v.fdCost; }
+    if (kind === 'equipment') for (var e in ITEMS_) p[e] = v['fd_' + e] === true;
+    if (kind === 'licence') { p.number = v.fdLic; p.expiry = v.fdExpiry; p.status = v.fdStatus; delete p.note; }
+    if (kind === 'accident') {
+      p.date = v.fdDate; p.time = v.fdTime; p.location = v.fdPlace; p.activity = v.fdActivity; p.type = v.fdType; p.note = v.fdStory;
+      p.cause = v.fdCause; p.damage = v.fdDamage; p.witnesses = v.fdWitness; p.medical = v.fdMedical === true; p.police = v.fdPolice === true;
+    }
     if (kind === 'morning' || kind === 'evening') p.odometer = v.fdKm;
     if (kind === 'morning') { p.oilOk = v.fdOil === true; p.waterOk = v.fdWater === true; p.tyresOk = v.fdTyres === true; }
     if (kind === 'fuel') p.litres = v.fdLitres;
@@ -283,6 +368,8 @@
     for (i = 0; i < faults.length; i++) faults[i].oninput = faults[i].onchange = function () { draft_(kind).faults[Number(this.getAttribute('data-fault'))][this.getAttribute('data-key')] = this.value; };
     var more = document.getElementById('fdMore');
     if (more) more.onclick = function () { draft_(kind).faults.push({ type: 'Engine', description: '' }); draw_(); };
+    var moreShot = document.getElementById('fdMoreShot');
+    if (moreShot) moreShot.onclick = function () { var x = draft_(kind); if (x.slots < SLOTS_MOST) x.slots++; draw_(); };
     var shots = root.querySelectorAll('[data-shot]');
     for (i = 0; i < shots.length; i++) shots[i].onclick = function () { shoot_(kind, Number(this.getAttribute('data-shot'))); };
     var send = document.getElementById('fdSend');
@@ -344,13 +431,33 @@
     if (p && p.err) out += '<div class="err">' + esc(p.err) + '</div><button type="button" class="linkbtn" data-pics="' + esc(r.report) + '" data-n="' + r.photos + '">Jaribu tena / Try again</button>';
     return out + '<button type="button" class="linkbtn" data-shut="' + esc(r.report) + '">Funga picha / Close the photos</button></div>';
   }
+  /** What a tyre, accident, equipment or licence report said, in lines. */
+  function moreHtml_(r) {
+    var x = r.details, out = '', line = function (words) { if (words) out += '<div class="fwnote">' + esc(words) + '</div>'; };
+    if (!x) return '';
+    if (r.kind === 'accident') {
+      line([x.type, x.location].filter(Boolean).join(' · '));
+      line(x.activity && 'Alikuwa / Was: ' + x.activity);
+      line(x.cause && 'Chanzo / Cause: ' + x.cause);
+      line(x.damage && 'Majeraha au uharibifu / Injury or damage: ' + x.damage);
+      line('Matibabu / Medical ' + (x.medical ? '✓' : '—') + ' · Polisi / Police ' + (x.police ? '✓' : '—'));
+      line(x.witnesses && 'Mashahidi / Witnesses: ' + x.witnesses);
+    }
+    if (r.kind === 'equipment') { var all = []; for (var e in ITEMS_) all.push(ITEMS_[e] + (x[e] ? ' ✓' : ' ✗')); line(all.join(' · ')); }
+    if (r.kind === 'licence') line([x.number, date_(x.expiry), LICENCE_[x.status] || ''].filter(Boolean).join(' · '));
+    return out;
+  }
   function reportHtml_(r, car) {
     var k = KINDS_[r.kind] || { icon: '•', short: r.kind };
+    var x = r.details || {};
     var fig = r.kind === 'morning' || r.kind === 'evening' ? 'km ' + num_(r.odometer)
       : r.kind === 'fuel' ? num_(r.litres) + ' L · TZS ' + num_(r.cost)
-        : r.kind === 'wash' ? 'TZS ' + num_(r.cost) : '';
+        : r.kind === 'wash' ? 'TZS ' + num_(r.cost)
+          : r.kind === 'tyre' ? esc(TYRES_[x.side] || '') + ' · TZS ' + num_(r.cost)
+            : r.kind === 'accident' ? esc(date_(x.date) + ' ' + (x.time || '')) : '';
     var out = '<div class="fwrep"><div class="factrow"><span>' + k.icon + ' ' + esc(k.short) + ' · ' + time_(r.at) + '</span><span>' + fig + '</span></div>';
     if (r.checks) out += '<div class="fwsub">Mafuta ya injini / Oil ' + (r.checks.oil ? '✓' : '—') + ' · Maji / Water ' + (r.checks.water ? '✓' : '—') + ' · Matairi / Tyres ' + (r.checks.tyres ? '✓' : '—') + '</div>';
+    out += moreHtml_(r);
     for (var i = 0; i < (r.notes || []).length; i++) out += '<div class="fwnote">' + esc(r.kind === 'fault' ? faultWords_(r.notes[i]) : r.notes[i]) + '</div>';
     if (r.by && r.by !== car.driver) out += '<div class="fwsub">' + esc(r.by) + '</div>';
     return out + picsHtml_(r) + '</div>';

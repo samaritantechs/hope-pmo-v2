@@ -19130,3 +19130,47 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The drivers' tyre, accident, equipment and licence reports are not built (the next step), nor the old app's garage bill document.
 - The fault keeps only its current status: the audit record holds who changed which car's fault and to what, not the cost.
 - No review agents were run (the project's rule: none while work is owed to the owner).
+
+
+## Part 286 -- "finish with the drivers switch": the driver's tyre, accident, equipment and licence reports, and their screens on the computer (22 Dec 2026)
+
+**1. The owner's words.**
+- 12 Dec 2026, item 9 of the tasking (CHAT.md section 2): "START WITH THE SYSTEM ISSUES then finish with the drivers switch for those selected as drivers as I had my loan app switch - so the current switch cycle is of system now we add a car icon one that will only appear on driver roles." The window it opens is the old fleet app rebuilt (its source is filed at `docs/reference/fleet-legacy-Code.gs`): besides kilometres, fuel, wash and faults it took a tyre exchange, an accident report, an equipment check and a licence record.
+- 22 Dec: "So drivers are field officers - the difference with field officers marked as drivers is the access theyll be autogranted into the fleet mantainance build in the future".
+
+**2. How the words were read (each one line to change).**
+- **R1. Tyre:** which wheel (front left, front right, rear left, rear right: my reading of the old "tyre side"), the cost and the 3 invoice photos; one tyre to a report, so two tyres are two reports.
+- **R2. Accident:** the old app's form: date and time of the accident (today or up to a year back), place, what the driver was doing, the kind, what happened, then cause, injury or damage, witnesses, treatment given and police told, with 3 to 6 photos. The driver and the car are the report's own, never typed.
+- **R3. The old form also held corrective action, repair cost and who paid.** Those three are the office's and are written on the computer by the admin after the report, not by the driver.
+- **R4. Equipment:** spare tyre, wheel spanner, triangle, fire extinguisher, ticked, once a day, no photos (as before).
+- **R5. Licence:** number, expiry date and status (valid, expiring, expired), no photos. The same number, date and status twice within a day is refused, as the old app did.
+- **R6. A licence ending within 30 days is listed first and marked**, ended ones before all, then cars with no licence on file.
+- **R7. The new reports are offered only once the database can keep them** (db/RUN-ME-135). Before that the car screen shows the first five, as it did.
+
+**3. What it is.**
+- **HOPE Calls, the car button:** four more buttons (Tairi / Tyre, Ajali / Accident, Vifaa / Equipment, Leseni / Licence). Today's card gains their lines, and the licence form shows the one already on file. The supervisor view of the phone shows the new reports with what they say.
+- **The computer, Magari / Cars:** four more parts (Matairi / Tyres, Ajali / Accidents, Vifaa / Equipment, Leseni / Licences), two tiles (tyre money, accidents), and a tapped accident opens what the driver wrote with its photos. There the admin writes the corrective action, the repair cost and who paid (audited; a view-only code stops at `fleetAccidentSet`).
+- **Server:** `api/_lib/fleet.js` holds the kinds and their words; `fleet-phone.js` checks and stores a report (the fields in the row's `details` box); `fleet-watch.js` hands the details to the looking views and counts the tyres and accidents; `fleet-records.js` has the licence list and the office's half of an accident; `portal-core.js` the two doors. The words on the two screens are held equal to the server's by a test.
+- **`db/RUN-ME-135-car-records.sql`** (of Part 285, the owner's to run) now also has the licence index and a second tip for the Magari screen.
+- **The helper (Claudian-PMO), taught in the same commit:** the cards `calls-car-more` and `calls-driver-more`, the ready answer `driver-accident`, updated answers and the screen note.
+- Portal `BUILD 2026-12-22-m`, `CALL_BUILD 2026-12-22-h`. No Android file.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`, `/api/call`'s sync, lists, boot and bell, and the portal's start: nothing added.
+- The car screen, when opened: one read more (the car's latest licence), in the same wave as the day's reports. Before the file is run it pays one refused read and reads again without the new column.
+- A report sent: as a fuel report (the staff card, the car, the day's reports, the photos, one write, the audit record). A licence report reads the last day's licences once more.
+- The cars screen and the phone's supervisor view: the same reads, one column more (details). The licence list: two reads, one after the other (the cars, then their licence rows, through the new index). An accident saved: one read, one write, the audit record.
+- No server memory holds car data, so a save clears none.
+
+**5. Checked.**
+- `test/fleet-phone.test.mjs` (7 new), `test/fleet-watch.test.mjs` (1 new), `test/fleet-board.test.mjs` (1 new), `test/fleet-records.test.mjs` (4 new); the helper's questions (24 new, all found).
+- `tools/browser-checks/call-driver.mjs`: the four forms and the supervisor view in a real browser, 54 points, pictures looked at. `tools/browser-checks/portal-fleet.mjs`: the four new parts, the accident editor, before and after the database file, 46 points, pictures looked at (an empty box in the accident window was found there and removed).
+- `tools/db-checks/car-records.mjs` on a scratch PostgreSQL: the file twice, two tips once each, the licence index; the file through the paste-shape check and as typed.
+- The helper compared over every stored question before and after: no other question's picks changed.
+- The full suite: 4494 tests, all passing.
+
+**6. Not done, said plainly.**
+- `db/RUN-ME-135` is not run on the real database; until the owner runs it, the new reports are not offered.
+- The old app's garage bill over several faults is not rebuilt.
+- A licence report cannot be edited or removed; a newer one stands instead.
+- No review agents were run (the project's rule: none while work is owed to the owner).

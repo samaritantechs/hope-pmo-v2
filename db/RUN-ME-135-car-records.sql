@@ -1,7 +1,7 @@
 -- RUN-ME-135: the rest of the car records. A status and the garage cost on each fault, a fuel card for each team, and room for tyre, accident, equipment and licence reports.
 -- The owner, 12 Dec 2026, the tasking, item 9: the old fleet app is rebuilt in this system. These are the records it kept that were not yet built.
--- It adds five columns to fleet_logs, one small table of fuel cards, one function that adds up what each card has spent since its balance was set, and one tip on the Magari screen.
--- It changes no figure anywhere. Until it is run the cars show as they do now, and the fault and fuel card screens say this file is waiting.
+-- It adds five columns to fleet_logs, one small table of fuel cards, one function that adds up what each card has spent since its balance was set, and two tips on the Magari screen.
+-- It changes no figure anywhere. Until it is run the cars show as they do now, and the new fault, fuel card and licence screens say this file is waiting.
 -- It needs RUN-ME-132 first. Safe to run again: nothing is changed twice.
 -- HOW TO RUN: paste ALL of it, down to the END line, in a NEW tab of the SQL editor, and press Run. It prints one row reading 5, true, true.
 alter table public.fleet_logs add column if not exists details jsonb;
@@ -14,6 +14,7 @@ alter table public.fleet_logs add constraint fleet_logs_kind_check check (kind i
 create unique index if not exists fleet_logs_equipment_once on public.fleet_logs (plate, day) where kind = 'equipment';
 create index if not exists fleet_logs_open_faults on public.fleet_logs (day) where kind = 'fault' and status in ('pending', 'garage');
 create index if not exists fleet_logs_fuel_by_team on public.fleet_logs (team, at) where kind = 'fuel';
+create index if not exists fleet_logs_licences on public.fleet_logs (plate, at) where kind = 'licence';
 create table if not exists public.fleet_fuel_cards (team text primary key, card_number text, balance numeric not null default 0, balance_at timestamptz not null default now(), updated_by text, updated_at timestamptz not null default now());
 alter table public.fleet_fuel_cards enable row level security;
 grant select, insert, update, delete on table public.fleet_fuel_cards to service_role;
@@ -21,6 +22,7 @@ create or replace function public.fleet_card_spend(p_teams text[]) returns table
 revoke execute on function public.fleet_card_spend(text[]) from public, anon, authenticated;
 grant execute on function public.fleet_card_spend(text[]) to service_role;
 insert into public.hints (tab, message, sw_message) select 'fleet', 'Magari / Cars: Not repaired lists every fault still open, of any date, and Fuel cards shows what is left on each team card. The admin changes them.', 'Magari: Hazijarekebishwa inaonyesha kila hitilafu isiyorekebishwa ya tarehe yoyote, na Kadi za mafuta inaonyesha kilichobaki kwa kila timu. Admin pekee anabadilisha.' where not exists (select 1 from public.hints where tab = 'fleet' and message like 'Magari / Cars: Not repaired%');
+insert into public.hints (tab, message, sw_message) select 'fleet', 'Magari / Cars: Licences shows each car and when its licence ends, those ending within 30 days first. Tap an accident to read it with its photos.', 'Magari: Leseni inaonyesha kila gari na lini leseni inaisha, zinazoisha ndani ya siku 30 kwanza. Gusa ajali kuisoma na picha zake.' where not exists (select 1 from public.hints where tab = 'fleet' and message like 'Magari / Cars: Licences%');
 select (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'fleet_logs' and column_name in ('details', 'status', 'repair_cost', 'closed_by', 'closed_at')) as new_columns,
 to_regclass('public.fleet_fuel_cards') is not null as fuel_card_table,
 to_regprocedure('public.fleet_card_spend(text[])') is not null as fuel_card_sum;

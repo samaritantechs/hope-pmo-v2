@@ -12,6 +12,7 @@
      6. closing the sheet keeps what was typed and photographed until it is sent;
      7. A SEND WHOSE ANSWER IS LOST is sent again by the page and writes ONE report, and the screen says it had arrived; the once-a-day button then reads sent;
      8. a fault report with two faults writes two rows with the same report;
+    12. (Part 286) a tyre exchange, an accident (a fourth photo added), the equipment check and a licence each write their row with what was asked, the last two with no photo;
      9. signing out takes the car button away;
     10. no horizontal overflow at 390 and 360 pixels and every button at least 44 pixels high; no page error.
      11. (Part 281) a leader without the Fleet tick has no car button; one with it sees their teams' cars, drivers and reports, with no send button anywhere, opens a report's photos and
@@ -139,7 +140,7 @@ await page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="m
 await page.waitForTimeout(300);
 const home = await text(page);
 check('2 the sheet shows the team, the plate and the kilometres', (await sheetShown(page)) && /KONGOWE/.test(home) && /T123ABC/.test(home) && /45,000/.test(home), home.slice(0, 200));
-check('2 one button a report, and the screen\'s file fetched once', (await page.locator('#fdRoot [data-kind]').count()) === 5 && files.filter(f => f === '/mod/fleetdriver.js').length === 1, JSON.stringify(files));
+check('2 one button a report, and the screen\'s file fetched once', (await page.locator('#fdRoot [data-kind]').count()) === 9 && files.filter(f => f === '/mod/fleetdriver.js').length === 1, JSON.stringify(files));
 check('2 the car was asked for once', reqs.slice(atStart).filter(r => r.fn === 'api_callFleetMine').length === 1);
 let l = await layout(page);
 check('10 the car page fits 390 pixels, buttons at least 44 high', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
@@ -215,6 +216,60 @@ await page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="f
 const faults = db._dump('fleet_logs').filter(r => r.kind === 'fault');
 check('8 two faults are two rows of one report', faults.length === 2 && faults[0].report === faults[1].report && faults[0].note === 'Brakes - breki laini' && faults[1].note === 'Tyres - tairi la nyuma limeisha', JSON.stringify(faults.map(f => f.note)));
 
+// ============ 12. the old app's other reports (Part 286)
+const home9 = () => page.waitForFunction(() => !!document.querySelector('#fdRoot [data-kind="tyre"]'), null, { timeout: 9000 }).catch(() => {});
+const rowsOf = k => db._dump('fleet_logs').filter(r => r.kind === k);
+await home9();
+await page.click('#fdRoot [data-kind="tyre"]');
+await page.click('#fdSend');
+check('12 a tyre with nothing chosen says so', /Chagua tairi/.test(await text(page)));
+await page.selectOption('#fdSide', 'RL');
+await page.fill('#fdCost', '150,000');
+await shoot(page, 0); await shoot(page, 1); await shoot(page, 2);
+await page.click('#fdSend');
+await home9();
+check('12 the tyre is written with which one, its cost and three photos', rowsOf('tyre').length === 1 && rowsOf('tyre')[0].details.side === 'RL' && rowsOf('tyre')[0].cost === 150000 && rowsOf('tyre')[0].photos === 3,
+  JSON.stringify(rowsOf('tyre')));
+await page.click('#fdRoot [data-kind="accident"]');
+await page.fill('#fdTime', '08:30');
+await page.fill('#fdPlace', 'Kariakoo, barabara ya mfano');
+await page.fill('#fdActivity', 'Kurudi ofisini');
+await page.fill('#fdType', 'Kugongana');
+await page.fill('#fdStory', 'Gari liligongwa nyuma');
+await page.check('#fdRoot [data-val="fdPolice"]');
+await page.click('#fdMoreShot');
+check('12 another photo can be added, the form keeping what was typed', (await page.locator('#fdRoot [data-shot]').count()) === 4 && (await page.inputValue('#fdPlace')) === 'Kariakoo, barabara ya mfano');
+await shoot(page, 0); await shoot(page, 1); await shoot(page, 2); await shoot(page, 3);
+l = await layout(page);
+check('12 the accident form fits 390 pixels, buttons and boxes at least 44 high', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
+await shot(page, 'driver-8-accident.png');
+await page.click('#fdSend');
+await home9();
+const acc = rowsOf('accident')[0] || { details: {} };
+check('12 the accident is written with its form and four photos', acc.note === 'Gari liligongwa nyuma' && acc.photos === 4 && acc.details.time === '08:30' && acc.details.police === true && acc.details.medical === false
+  && acc.details.location === 'Kariakoo, barabara ya mfano' && /^\d{4}-\d{2}-\d{2}$/.test(acc.details.date), JSON.stringify(acc));
+await page.click('#fdRoot [data-kind="equipment"]');
+check('12 the equipment check asks no photo', (await page.locator('#fdRoot [data-shot]').count()) === 0);
+await page.check('#fdRoot [data-val="fd_spareTyre"]');
+await page.check('#fdRoot [data-val="fd_fireExtinguisher"]');
+await page.click('#fdSend');
+await home9();
+check('12 and writes each item, once a day', rowsOf('equipment').length === 1 && rowsOf('equipment')[0].details.spareTyre === true && rowsOf('equipment')[0].details.triangle === false
+  && (await page.locator('#fdRoot [data-kind="equipment"][disabled]').count()) === 1, JSON.stringify(rowsOf('equipment')));
+await page.click('#fdRoot [data-kind="licence"]');
+await page.fill('#fdLic', 'TZ 1234 ABC');
+await page.fill('#fdExpiry', '2027-06-05');
+await page.selectOption('#fdStatus', 'valid');
+l = await layout(page);
+check('12 the licence form fits 390 pixels', l.over <= 0 && l.panel <= 0 && l.small.length === 0, JSON.stringify(l));
+await page.click('#fdSend');
+await home9();
+await page.click('#fdRoot [data-kind="licence"]');
+check('12 the licence is written, and the form then shows what is on file', rowsOf('licence').length === 1 && rowsOf('licence')[0].photos === 0 && /On file: TZ 1234 ABC · 5 Jun 2027/.test(await text(page)), await text(page));
+await shot(page, 'driver-9-licence.png');
+await page.click('#fdBack');
+await shot(page, 'driver-10-home-all.png');
+
 // ============ 10. a narrow phone
 await page.setViewportSize({ width: 360, height: 760 });
 await page.waitForTimeout(400);
@@ -250,6 +305,7 @@ await ctx.close();
   const t = await fw();
   check('11 the team\'s car with its driver and what the driver sent', /KONGOWE · T123ABC/.test(t) && /Dereva \/ Driver: DEREVA MFANO/.test(t) && /45,210/.test(t) && /Breki \/ Brakes: breki laini/.test(t), t.slice(0, 500));
   check('11 nothing can be sent from it: no send button, no camera', (await sp.locator('#fwRoot #fdSend, #fwRoot [data-kind], #fwRoot [data-shot]').count()) === 0);
+  check('12 the supervisor sees the new reports: the tyre and its cost, the accident and when', /Nyuma kushoto \/ Rear left/.test(t) && /150,000/.test(t) && /08:30/.test(t), t.slice(0, 900));
   check('11 one request for the look', reqs.slice(s0).filter(r => r.fn === 'api_callFleetWatch').length === 1);
   let sl = await sp.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })(),
     small: [...document.querySelectorAll('#fwRoot button:not(.linkbtn)')].filter(x => x.getBoundingClientRect().height < 44).length }));

@@ -69,8 +69,8 @@ test('yesterday and today unless chosen: the cars and their totals, one row for 
   assert.deepEqual(d.cars[0], { plate: 'T123ABC', team: 'Kongowe', zone: 'DAR CENTER', driver: 'DEREVA MFANO', odometer: 45100, morning: 1, evening: 1, litres: 30.5, fuelCost: 90000, washCost: 5000, faults: 2, open: 2, repairCost: 0, last: DAY + 'T03:00:00Z' });
   assert.equal(d.cars[1].driver, null);                                      // a switched-off card is no driver
   assert.equal(d.cars[1].zone, 'DAR CENTER');                                // TimuB has no zone cell: its GMO's
-  assert.deepEqual(d.totals, { cars: 2, noDriver: 1, reports: 6, litres: 30.5, fuelCost: 90000, washCost: 5000, washes: 1, faults: 2, open: 2, repairCost: 0 });
-  assert.deepEqual([d.repairs, d.admin], [true, true]);             // the fault statuses and costs (Part 284) are in test/fleet-records.test.mjs
+  assert.deepEqual(d.totals, { cars: 2, noDriver: 1, reports: 6, litres: 30.5, fuelCost: 90000, washCost: 5000, washes: 1, faults: 2, open: 2, repairCost: 0, tyres: 0, tyreCost: 0, accidents: 0 });
+  assert.deepEqual([d.repairs, d.admin], [true, true]);             // the fault statuses and costs (Part 285) are in test/fleet-records.test.mjs
   assert.deepEqual(d.rows.map(r => r.kind + ' ' + r.at.slice(0, 13)), ['morning 2026-12-22T06', 'fault 2026-12-22T03', 'fault 2026-12-22T03', 'fuel 2026-12-22T02', 'morning 2026-12-22T01', 'evening 2026-12-21T15', 'wash 2026-12-21T14']);
   const am = d.rows.find(r => r.report === uuid(1));
   assert.deepEqual([am.oil, am.water, am.tyres, am.odometer, am.note, am.photos, am.driver, am.zone], [true, false, true, 45000, 'poa', 3, 'DEREVA MFANO', 'DAR CENTER']);
@@ -142,4 +142,22 @@ test('the page asks both names as reads (a remembered screen is not thrown away 
   assert.match(reads, /\bfleetBoard:1/);
   assert.match(reads, /\bfleetBoardPhoto:1/);
   assert.deepEqual(calendarRange({ from: '2026-02-31', to: DAY }, NOW, 31), { from: DAY_BEFORE, to: DAY, swapped: false, capped: false });
+});
+
+test('the old app\'s other reports (Part 286): each row carries what it said, an accident its repair cost, and the totals count tyres and accidents', async () => {
+  const more = [
+    log(8, { kind: 'tyre', cost: 150000, details: { side: 'FL' } }),
+    log(9, { kind: 'accident', note: 'Gari liligongwa', repair_cost: 90000, details: { date: DAY, time: '08:30', location: 'Kariakoo', type: 'Kugongana', police: true } }),
+    log(10, { kind: 'equipment', photos: 0, details: { spareTyre: true, triangle: false } }),
+    log(11, { kind: 'licence', photos: 0, details: { number: 'TZ 1234', expiry: '2027-06-05', status: 'valid' } }),
+  ];
+  const d = await board(fakeDb({ ...tables(), fleet_logs: [...tables().fleet_logs, ...more] }), ADMIN);
+  assert.deepEqual([d.totals.tyres, d.totals.tyreCost, d.totals.accidents, d.totals.repairCost], [1, 150000, 1, 0], 'an accident\'s repair is not a fault\'s');
+  const by = k => d.rows.find(r => r.kind === k);
+  assert.deepEqual([by('tyre').cost, by('tyre').details], [150000, { side: 'FL' }]);
+  assert.deepEqual([by('accident').note, by('accident').repairCost, by('accident').id, by('accident').details.location], ['Gari liligongwa', 90000, uuid(109), 'Kariakoo']);
+  assert.deepEqual([by('equipment').details.spareTyre, by('equipment').photos], [true, 0]);
+  assert.equal(by('licence').details.number, 'TZ 1234');
+  const old = await board(fakeDb(tables(), { missingColumns: { fleet_logs: ['details', 'status', 'repair_cost', 'closed_by', 'closed_at'] } }), ADMIN);
+  assert.ok(old.rows.every(r => !('details' in r)), 'no details before the file');
 });

@@ -4159,6 +4159,34 @@
    "What does Needs garage mean for a car?",
    "Salio la kadi ya mafuta linahesabiwaje?",
    "Where do I write what the garage charged for the repair?"
+  ],
+  "calls-car-more": [
+   "Ripoti za ajali za magari naziona wapi kwenye kompyuta?",
+   "Where do I read the drivers' accident reports on the computer?",
+   "Naandika wapi nani alilipa matengenezo baada ya ajali?",
+   "Where do I write what the accident repair cost?",
+   "Ni magari yapi leseni zake zinakaribia kuisha?",
+   "Which cars have licences about to expire?",
+   "Matairi yaliyonunuliwa naona wapi?",
+   "Where can I see the tyres the drivers bought?",
+   "Ukaguzi wa vifaa vya magari unaonekana wapi ofisini?",
+   "Can I see who checked the spare tyre and triangle?",
+   "Admin anaandika wapi hatua ya kurekebisha ya ajali?",
+   "Is there a list of every car's licence and days left?"
+  ],
+  "calls-driver-more": [
+   "Nimepata ajali na gari, naripoti vipi kwenye simu?",
+   "How do I report an accident from my phone?",
+   "Nimebadilisha tairi, naandika wapi?",
+   "Where do I record a tyre I just bought?",
+   "Napiga picha ngapi za ajali?",
+   "How many photos does an accident need?",
+   "Ukaguzi wa vifaa vya gari unafanywa vipi?",
+   "Do I need photos for the equipment check?",
+   "Naandika wapi namba ya leseni na tarehe ya kuisha?",
+   "How do I save a licence and its expiry date?",
+   "Mbona sioni sehemu ya ajali kwenye kitufe cha gari?",
+   "Can I send the fire extinguisher check twice today?"
   ]
  }
 }

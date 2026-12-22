@@ -9,19 +9,28 @@
      "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it.
       For supervisory purposes"                                                                                                  -- the owner
    The phone's car button has had it since Part 281; here it is a screen of the portal (the tab `fleet`, the same tick): two dates (yesterday to today unless chosen), the cars
-   with what each did in them, and the drivers' reports (kilometres, fuel, car wash, faults), a row opening its photos. The page works out nothing: it draws what the server
-   answered. Choosing a part asks nothing again, except the two that have their own answer (the faults not repaired, the fuel cards), asked the first time they are opened.
-   Server side: api/_lib/fleet-watch.js (fleetBoard, fleetPhoto) and api/_lib/fleet-records.js (the fault's status and cost, the fuel cards; handbook Part 284). (The
-   phone's own screens are public/mod/fleetdriver.js.)
+   with what each did in them, and the drivers' reports (kilometres, fuel, car wash, faults, and since Part 286 tyres, accidents and equipment checks), a row opening its
+   photos. The page works out nothing: it draws what the server answered. Choosing a part asks nothing again, except the three that have their own answer (the faults not
+   repaired, the fuel cards, the licences), asked the first time they are opened.
+   Server side: api/_lib/fleet-watch.js (fleetBoard, fleetPhoto) and api/_lib/fleet-records.js (the fault's status and cost, the fuel cards, the licences and what the
+   office adds to an accident; handbook Parts 285 and 286). (The phone's own screens are public/mod/fleetdriver.js.)
 
-   THE REST OF THE OLD FLEET APP'S RECORDS (Part 284, db/RUN-ME-135): a fault is Pending, Needs garage or Resolved, with what the garage charged; each team has a fuel card
-   whose left is what was set less the fuel reported since. Looking is the tick's; changing either is the admin's, and the server says who is the admin (`admin`).
+   THE REST OF THE OLD FLEET APP'S RECORDS (Parts 285 and 286, db/RUN-ME-135): a fault is Pending, Needs garage or Resolved, with what the garage charged; each team has a
+   fuel card whose left is what was set less the fuel reported since; each car's latest licence with its days left; an accident takes the office's corrective action,
+   repair cost and who paid. Looking is the tick's; changing any of these is the admin's, and the server says who is the admin (`admin`).
    ===================================================================================== */
-var FL_ = { part: 'cars', shot: 0, faults: [], card: null };
+var FL_ = { part: 'cars', shot: 0, faults: [], card: null, accident: null };
 var FL_PARTS_ = [['cars', 'Magari / Cars'], ['km', 'Kilomita / Kilometres'], ['fuel', 'Mafuta / Fuel'], ['wash', 'Kuosha gari / Car wash'], ['fault', 'Hitilafu / Faults'],
-  ['open', 'Hazijarekebishwa / Not repaired'], ['cards', 'Kadi za mafuta / Fuel cards']];
-var FL_ASK_ = { open: 'fleetFaultsOpen', cards: 'fleetCards' };      // the parts with their own answer
-var FL_KINDS_ = { morning: 'Asubuhi / Morning', evening: 'Jioni / Evening', fuel: 'Mafuta / Fuel', wash: 'Kuosha gari / Car wash', fault: 'Hitilafu / Fault' };
+  ['open', 'Hazijarekebishwa / Not repaired'], ['cards', 'Kadi za mafuta / Fuel cards'], ['tyre', 'Matairi / Tyres'], ['accident', 'Ajali / Accidents'],
+  ['equipment', 'Vifaa / Equipment'], ['licence', 'Leseni / Licences']];
+var FL_ASK_ = { open: 'fleetFaultsOpen', cards: 'fleetCards', licence: 'fleetLicences' };      // the parts with their own answer
+var FL_KINDS_ = { morning: 'Asubuhi / Morning', evening: 'Jioni / Evening', fuel: 'Mafuta / Fuel', wash: 'Kuosha gari / Car wash', fault: 'Hitilafu / Fault',
+  tyre: 'Tairi / Tyre', accident: 'Ajali / Accident', equipment: 'Vifaa / Equipment', licence: 'Leseni / Licence' };
+/* the server's words (api/_lib/fleet.js: a test holds them equal) */
+var FL_TYRES_ = { FL: 'Mbele kushoto / Front left', FR: 'Mbele kulia / Front right', RL: 'Nyuma kushoto / Rear left', RR: 'Nyuma kulia / Rear right' };
+var FL_ITEMS_ = { spareTyre: 'Spare tyre ipo / Spare tyre', wheelSpanner: 'Spana ya gurudumu / Wheel spanner', triangle: 'Triangle', fireExtinguisher: 'Kizima moto / Fire extinguisher' };
+var FL_LICENCE_ = { valid: 'Halali / Valid', expiring: 'Inakaribia kuisha / Expiring', expired: 'Imeisha / Expired' };
+var FL_STATE_ = { expired: ['Imeisha / Expired', 'bad'], soon: ['Inakaribia / Ends soon', 'warn'], none: ['Hakuna kumbukumbu / None on file', 'warn'], ok: ['Halali / Valid', 'ok'] };
 var FL_STATUS_ = { pending: 'Inasubiri / Pending', garage: 'Inahitaji gereji / Needs garage', fixed: 'Imerekebishwa / Resolved' };   // the server's FAULT_STATUS (a test holds them equal)
 
 function flPills_(){
@@ -36,6 +45,8 @@ function flDates_(d){
 /** Litres as they were typed (the money format would round a half litre away). */
 function flLitres_(v){ return (Math.round((Number(v) || 0) * 100) / 100).toLocaleString('en-US'); }
 function flTick_(v){ return v == null ? '' : (v ? '\u2713' : '\u2717'); }
+/** What a report's details box says under a key ('' when there is none). */
+function flD_(r, k){ return r && r.details && r.details[k] != null ? r.details[k] : ''; }
 
 /** The figures and notes above every part. */
 function flHead_(d){
@@ -53,13 +64,15 @@ function flHead_(d){
     + kpi('Kuosha gari / Car wash (TZS)', money(t.washCost || 0), money(t.washes || 0) + ' mara / times')
     + kpi('Hitilafu / Faults', money(t.faults || 0), d.repairs && t.faults ? 'kati ya hizo / of these: ' + money(t.open || 0) + ' hazijarekebishwa / not repaired'
         + (t.repairCost ? ' \u00B7 gereji / garage TZS ' + money(t.repairCost) : '') : '', t.faults ? 'warnc' : '')
+    + (d.repairs && (t.tyres || t.accidents) ? kpi('Matairi / Tyres (TZS)', money(t.tyreCost || 0), money(t.tyres || 0) + ' ripoti / reports')
+        + kpi('Ajali / Accidents', money(t.accidents || 0), (d.from || '') + ' \u2192 ' + (d.to || ''), t.accidents ? 'warnc' : '') : '')
     + '</div>' + flPills_() + flPartNote_(d);
 }
 
 /** What the part chosen has to say for itself: its own answer on the way, a failure, or a file the database has not been given. */
 function flPartNote_(d){
   var k = FL_.part, say = function(words){ return '<div class="note bad">\u26A0 ' + esc(words) + '</div>'; };
-  if (k === 'fault') return d.repairs === false && d.repairNote ? say(d.repairNote) : '';
+  if (k === 'fault' || k === 'tyre' || k === 'accident' || k === 'equipment') return d.repairs === false && d.repairNote ? say(d.repairNote) : '';
   if (!FL_ASK_[k]) return '';
   var a = d[k];
   if (!a) return '<div class="note">Inapakia\u2026 / Loading\u2026</div>';
@@ -96,19 +109,41 @@ function flReports_(d){
   S.rows = (d.rows || []).filter(function(r){ return part === 'km' ? (r.kind === 'morning' || r.kind === 'evening') : r.kind === part; });
   var cols = [{ key: 'at', label: 'Wakati / When', kind: 'dt' }];
   if (part === 'km') cols.push({ key: 'kind', label: 'Aina / Entry', get: function(r){ return FL_KINDS_[r.kind] || r.kind; } });
+  if (part === 'accident') cols.push({ key: 'accidentAt', label: 'Ajali ilitokea / Happened', get: function(r){ return [flD_(r, 'date'), flD_(r, 'time')].join(' ').trim(); } });
   cols.push(col('plate', 'Gari / Plate'), col('team', 'Timu / Team'), col('zone', 'Zone'), col('driver', 'Dereva / Driver'));
   if (part === 'km') cols.push({ key: 'odometer', label: 'Km', kind: 'money', total: false },
     { key: 'oil', label: 'Mafuta ya injini / Oil', get: function(r){ return flTick_(r.oil); } },
     { key: 'water', label: 'Maji / Water', get: function(r){ return flTick_(r.water); } },
     { key: 'tyres', label: 'Matairi / Tyres', get: function(r){ return flTick_(r.tyres); } });
   if (part === 'fuel') cols.push({ key: 'litres', label: 'Lita / Litres', kind: 'num', total: false });
-  if (part === 'fuel' || part === 'wash') cols.push({ key: 'cost', label: 'Gharama / Cost (TZS)', kind: 'money' });
+  if (part === 'tyre') cols.push({ key: 'side', label: 'Tairi / Which tyre', get: function(r){ return FL_TYRES_[flD_(r, 'side')] || ''; } });
+  if (part === 'fuel' || part === 'wash' || part === 'tyre') cols.push({ key: 'cost', label: 'Gharama / Cost (TZS)', kind: 'money' });
   if (part === 'fault') cols.push({ key: 'fault', label: 'Aina ya hitilafu / Fault', get: function(r){ return r.fault || '\u2014'; } });
-  cols.push(col('note', 'Maelezo / Note'));
+  if (part === 'accident') cols.push({ key: 'location', label: 'Mahali / Place', get: function(r){ return flD_(r, 'location'); } },
+    { key: 'type', label: 'Aina / Kind', get: function(r){ return flD_(r, 'type'); } });
+  if (part === 'equipment') Object.keys(FL_ITEMS_).forEach(function(k){
+    cols.push({ key: k, label: FL_ITEMS_[k], get: function(r){ return r.details ? flTick_(!!r.details[k]) : ''; } }); });
+  cols.push(col('note', part === 'accident' ? 'Kilichotokea / What happened' : 'Maelezo / Note'));
+  if (part === 'accident') cols.push({ key: 'police', label: 'Polisi / Police', get: function(r){ return r.details ? flTick_(!!r.details.police) : ''; } },
+    { key: 'repairCost', label: 'Gharama ya matengenezo / Repair (TZS)', kind: 'money' },
+    { key: 'paidBy', label: 'Aliyelipa / Paid by', get: function(r){ return flD_(r, 'paidBy'); } });
   if (part === 'fault' && d.repairs) cols.push.apply(cols, flRepairCols_());
   S.cols = cols;
   ONROW = flReport_;
-  S.foot = money(S.rows.length) + ' ripoti / reports \u00B7 gusa safu kuona picha / tap a row for the photos';
+  S.foot = money(S.rows.length) + ' ripoti / reports \u00B7 ' + (part === 'equipment' ? 'gusa safu kuona ripoti / tap a row for the report' : 'gusa safu kuona picha / tap a row for the photos');
+}
+
+/** THE LICENCES: each car's latest, ended and ending first; a car with none says so. Looking only. */
+function flLicences_(d){
+  S.rows = (d.licence || {}).rows || [];
+  S.cols = [col('team', 'Timu / Team'), col('zone', 'Zone'), col('plate', 'Gari / Plate'), col('number', 'Namba ya leseni / Licence no.'),
+    col('expiry', 'Inaisha / Expires'), { key: 'daysLeft', label: 'Siku zilizobaki / Days left', kind: 'num', total: false },
+    { key: 'state', label: 'Hali / State', kind: 'chip', get: function(r){ return (FL_STATE_[r.state] || [''])[0]; }, chip: function(r){ return (FL_STATE_[r.state] || ['', 'warn'])[1]; } },
+    { key: 'status', label: 'Alichosema dereva / Driver said', get: function(r){ return FL_LICENCE_[r.status] || ''; } },
+    col('by', 'Aliyeandika / Recorded by'), { key: 'at', label: 'Lini / When', kind: 'dt' }];
+  ONROW = null;
+  S.foot = money(S.rows.length) + ' magari / cars \u00B7 zinazoisha ndani ya siku ' + ((d.licence || {}).soonDays || 30) + ' zimewekwa mbele / the ones ending within '
+    + ((d.licence || {}).soonDays || 30) + ' days come first';
 }
 
 function flChip_(r){ return r.status === 'fixed' ? 'ok' : r.status === 'garage' ? 'bad' : 'warn'; }
@@ -150,6 +185,7 @@ function flDraw_(){
   if (FL_.part === 'cars') flCars_(d);
   else if (FL_.part === 'open') flOpen_(d);
   else if (FL_.part === 'cards') flCards_(d);
+  else if (FL_.part === 'licence') flLicences_(d);
   else flReports_(d);
 }
 
@@ -219,10 +255,51 @@ function flReport_(r){
       + flFact_('Lita / Litres', r.litres == null ? '' : flLitres_(r.litres))
       + flFact_('Gharama / Cost (TZS)', r.cost == null ? '' : money(r.cost))
       + flFact_('Mafuta ya injini / Oil', flTick_(r.oil)) + flFact_('Maji / Water', flTick_(r.water)) + flFact_('Matairi / Tyres', flTick_(r.tyres))
+      + flMore_(r)
     + '</div>'
     + same.map(function(x, i){ return flFault_(x, i, !!from.admin); }).join('')
+    + flAccident_(r, !!from.admin)
     + (r.photos ? '<h4 style="margin:14px 0 4px">Picha / Photos (' + r.photos + ')</h4><div id="' + id + '"><div class="sub">Inapakia picha\u2026 / Loading the photos\u2026</div></div>' : ''));
   if (r.photos) flPics_(id, r.report, r.photos, []);
+}
+
+/** What a tyre, accident or equipment report said. */
+function flMore_(r){
+  if (!r.details) return '';
+  if (r.kind === 'tyre') return flFact_('Tairi / Which tyre', FL_TYRES_[flD_(r, 'side')] || '');
+  if (r.kind === 'equipment') return Object.keys(FL_ITEMS_).map(function(k){ return flFact_(FL_ITEMS_[k], flTick_(!!r.details[k])); }).join('');
+  if (r.kind !== 'accident') return '';
+  return flFact_('Ajali ilitokea / Happened', [flD_(r, 'date'), flD_(r, 'time')].join(' ').trim()) + flFact_('Mahali / Place', flD_(r, 'location'))
+    + flFact_('Alikuwa / Was doing', flD_(r, 'activity')) + flFact_('Aina / Kind', flD_(r, 'type')) + flFact_('Chanzo / Cause', flD_(r, 'cause'))
+    + flFact_('Majeraha au uharibifu / Injury or damage', flD_(r, 'damage')) + flFact_('Mashahidi / Witnesses', flD_(r, 'witnesses'))
+    + flFact_('Matibabu / Medical treatment', flTick_(!!r.details.medical)) + flFact_('Polisi / Police told', flTick_(!!r.details.police));
+}
+
+/** AN ACCIDENT'S SECOND HALF: what the office adds (corrective action, repair cost, who paid), and, for the admin, the way to write it. */
+function flAccident_(r, admin){
+  FL_.accident = null;
+  if (r.kind !== 'accident' || !r.id) return '';
+  FL_.accident = r;
+  var cost = r.repairCost == null ? '' : r.repairCost, action = flD_(r, 'action'), paidBy = flD_(r, 'paidBy'), by = flD_(r, 'actionBy');
+  var wrote = flFact_('Aliyeandika / Written by', by ? by + (flD_(r, 'actionAt') ? ' \u00B7 ' + eatDt_(flD_(r, 'actionAt')) : '') : '');
+  var box = function(x){ return x ? '<div class="facts">' + x + '</div>' : ''; };
+  // the admin reads it in the boxes below; anybody else reads it as facts, and nothing where nothing is written yet
+  if (!admin) return box(flFact_('Hatua ya kurekebisha / Corrective action', action) + flFact_('Gharama ya matengenezo / Repair cost (TZS)', cost === '' ? '' : money(cost))
+    + flFact_('Aliyelipa / Paid by', paidBy) + wrote);
+  return box(wrote) + '<div class="facts"><div class="fld"><label>Hatua ya kurekebisha / Corrective action</label><textarea id="flAct" rows="2" maxlength="500">' + esc(action) + '</textarea></div>'
+    + '<div class="fld"><label>Gharama ya matengenezo (TZS) / Repair cost</label><input id="flAccCost" type="text" inputmode="numeric" value="' + esc(cost) + '"></div>'
+    + '<div class="fld"><label>Aliyelipa / Paid by</label><input id="flPaidBy" type="text" maxlength="80" value="' + esc(paidBy) + '"></div>'
+    + '<button class="btn" type="button" id="flAccSave" onclick="return flAccidentSave_()">Hifadhi / Save</button></div>';
+}
+function flAccidentSave_(){
+  var r = FL_.accident;
+  if (!r) return false;
+  var b = $('#flAccSave');
+  if (b) b.disabled = true;
+  srv('fleetAccidentSet', { id: r.id, action: ($('#flAct') || {}).value, cost: ($('#flAccCost') || {}).value, paidBy: ($('#flPaidBy') || {}).value, key: r.plate, what: 'accident', team: r.team })
+    .then(function(){ toast('Imehifadhiwa. / Saved.'); closeDrawer(); render({ force: true }); })
+    .catch(function(e){ if (b) b.disabled = false; toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
+  return false;
 }
 
 /** ONE TEAM'S CARD: what it holds, and, for the admin, a top-up, a new balance or its number. */

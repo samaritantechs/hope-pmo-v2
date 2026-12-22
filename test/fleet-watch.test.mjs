@@ -195,3 +195,19 @@ test('before db/RUN-ME-132: said in words, and nothing else fails', async () => 
   assert.equal((await boot(db, 'dA')).ok, true);
   await refused(watch(db, 'dA'), /RUN-ME-132/);
 });
+
+test('the old app\'s other reports reach the supervisor with what each said (Part 286); before db/RUN-ME-135 the day reads as before', async () => {
+  const db = await book();
+  await save(db, 'd1', { kind: 'tyre', report: uuid(8), side: 'FL', cost: '150,000', photos: photos(60) }, NOW - 1000);
+  await save(db, 'd1', { kind: 'equipment', report: uuid(9), spareTyre: true, triangle: true }, NOW - 500);
+  const sentNow = (await watch(db, 'dS')).cars[0].sent;
+  assert.deepEqual(sentNow.map(s => [s.kind, s.details, s.photos]),
+    [['tyre', { side: 'FL' }, 3], ['equipment', { spareTyre: true, wheelSpanner: false, triangle: true, fireExtinguisher: false }, 0]]);
+  _clearWidgetCache();
+  const old = fakeDb(tables(), { missingColumns: { fleet_logs: ['details', 'status', 'repair_cost', 'closed_by', 'closed_at'] } });
+  for (const [dev, name, phone, team, id] of OFFICERS.slice(0, 1)) await callApi(old, 'api_callRegister', [dev, name, '', '', phone, team, id], NOW);
+  await callApi(old, 'api_callRegister', ['dA', '', '', 'ADM1', '0788111221'], NOW);
+  await save(old, 'd1', { kind: 'morning', report: uuid(1), odometer: 45010, photos: photos(10) }, NOW - 1000);
+  const w = await watch(old, 'dA');
+  assert.deepEqual(w.cars[0].sent.map(s => [s.kind, 'details' in s]), [['morning', false]]);
+});
