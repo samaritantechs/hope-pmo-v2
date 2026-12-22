@@ -1329,7 +1329,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-l';
+var CALL_BUILD = '2026-12-22-m';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3685,7 +3685,10 @@ function ripotiJpg_(){
       try { Array.prototype.forEach.call(sh.cssRules, function(r){ css += r.cssText; }); } catch(e){}
     });
     var bgCol = getComputedStyle(document.body).backgroundColor || '#F6F8FC';
-    var html = '<div xmlns="http://www.w3.org/1999/xhtml" class="' + document.body.className + '">'
+    // THE PICTURE'S FONT IS THE PAGE'S, SAID OUTRIGHT, as the portal's exporter does: inside the drawing there is no body, so the page's font rule matched nothing and the picture was drawn in the browser's serif (handbook Part 292)
+    var bs = getComputedStyle(document.body);
+    var fontCss = 'font-family:' + bs.fontFamily + ';font-size:' + bs.fontSize + ';line-height:' + bs.lineHeight + ';color:' + bs.color + ';';
+    var html = '<div xmlns="http://www.w3.org/1999/xhtml" class="' + document.body.className + '" style="' + esc(fontCss) + '">'
       + '<style>' + css + '</style><style>' + RJPG_CSS + '</style>'
       + '<div style="background:' + bgCol + ';padding:10px;box-sizing:content-box;width:' + w + 'px">'
       // Serialised as XML, not as HTML: a picture is an SVG, and one <br> (the role under a name, since 13 Dec) is not XML -- the image then failed to load

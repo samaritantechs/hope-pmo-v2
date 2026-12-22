@@ -212,7 +212,7 @@ await section('1', async () => {
   check('1a. the menu has Finance as ONE entry and the report is no entry of its own', ids.includes('grp_finance') && !ids.includes('pointsrep'), ids.join(','));
   await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page);
   const bar = await page.evaluate(() => [...document.querySelectorAll('#view .grpbar .pill')].map(b => ({ text: b.innerText.trim(), on: b.classList.contains('on') })));
-  check('1b. Finance\'s bar now has eight buttons and the Points report is the last one', bar.length === 8 && /Points report/.test(bar[7].text), JSON.stringify(bar.map(b => b.text)));
+  check('1b. Finance\'s bar has nine buttons, the Points report before the Bundle requests', bar.length === 9 && /Points report/.test(bar[7].text) && /Bundle requests/.test(bar[8].text), JSON.stringify(bar.map(b => b.text)));
   await page.locator('#view .grpbar .pill', { hasText: 'Points report' }).first().click();
   await waitScreen(page);
   adminOpen = true;

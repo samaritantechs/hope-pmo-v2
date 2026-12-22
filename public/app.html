@@ -193,6 +193,8 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px}
   .card-h{padding:11px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:13.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .card-h .sub{font-weight:400;color:var(--mut);font-size:12px;margin-left:auto}
+  .card.pad{padding:12px 14px}.card.pad>h3:first-child,.card.pad>h4:first-child{margin:0 0 8px;font-size:14px}   /* cards with a bare heading */
+  #rcNeeds td:first-child{white-space:normal;min-width:150px}
   /* THE PER-TABLE SEARCH -- distinct from the magnifier (Tafuta mteja) up in the top bar. That
      one is company-wide and opens the full customer insight; this one only narrows whatever
      list is already on screen, in ANY of its columns, exactly the way sorting or a dropdown
@@ -610,6 +612,7 @@
   .fld label{display:block;font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:5px}
   .fld input,.fld select,.fld textarea{width:100%;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
   .fld input:focus,.fld select:focus,.fld textarea:focus{outline:none;border-color:var(--b500)}
+  .fldnote{font-size:12px;line-height:1.45;color:var(--mut);margin-top:5px}
   .facts{background:#fff;border:1px solid var(--line);border-radius:11px;padding:12px;margin-bottom:12px}
   .frow{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:12.5px}
   .frow:last-child{border-bottom:0}
@@ -644,6 +647,8 @@
     .top h1{font-size:15px}
     .top .q{min-width:0;flex:1}
   }
+
+  @media (max-width:560px){ .top{flex-wrap:wrap;gap:6px 8px} .top h1{order:2;flex:0 0 100%} .top #langBtn{margin-left:auto} }   /* a narrow phone: the screen's name has its own line */
 
   /* =====================================================================================
      GLASS EDGES -- the outline of every panel, and nothing else.
@@ -981,7 +986,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-22-p';
+var BUILD = '2026-12-22-q';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1052,17 +1057,8 @@ function srv(fn, args){
       /* The admin closed the system while this page was open. Every tab from here on would
          answer the same way, so a red message on each one teaches nothing -- say it once and
          go back to the launcher, which knows how to explain what is still available. */
-      /* A CODE THAT IS NO LONGER CURRENT IS A SIGN-OUT, NOT A RED MESSAGE.
-
-           "always logout all devices signed in with non current app codes"
-
-         Every request already re-checks the code against the table, so rotating or deleting
-         one does stop it working the moment it is saved. What was missing was this side: the
-         401 came back and was drawn as "Imeshindikana / could not load" on whatever screen
-         the person was looking at, so the device sat there still holding a dead code and
-         offering it again on every tap. The stored code goes and the session ends, on every
-         device, the next time any of them asks the server for anything -- which is what
-         "logged out" has to mean when there is no way to reach a handset directly. */
+      /* A CODE THAT IS NO LONGER CURRENT IS A SIGN-OUT, NOT A RED MESSAGE ("always logout all devices signed in with non current app codes"). The server refuses a rotated or deleted code at
+         once; without this the 401 was drawn as "could not load" and the device kept offering the dead code. The stored code goes and the session ends at its next request. */
       if (x.status === 401){
         helperForget_();
         store('hopeCode', null);
@@ -1086,7 +1082,7 @@ function srv(fn, args){
           + '<a class="btn" href="/">Rudi / Back</a></div>';
         throw new Error(x.body.error);
       }
-      throw new Error((x.body && x.body.error) || ('HTTP '+x.status));
+      throw Object.assign(new Error(x.body && (x.body.error || x.body.note) || ('HTTP '+x.status)), { body: x.body });   // the reason travels on the error, for a card to draw
     });
 }
 /* THE TEAMS ROSTER, SHARED ACROSS TABS. Adjust, Teams and Settings each ask for the whole

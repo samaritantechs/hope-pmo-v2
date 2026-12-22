@@ -322,3 +322,23 @@ test('THE WATCH IS ASKED FOR ONLY BY ITS OWN BUTTONS: opening, a role chip and a
   assert.equal(watchCalls(h).length, 2);
   assert.match(h.S.tail, /onclick="exportBoard\('hoaWatchX','xls'\)"/); assert.match(h.S.tail, /onclick="exportBoard\('hoaWatchX','csv'\)"/);
 });
+
+test('THE TOP-50 SAYS WHY IT IS EMPTY: an answer of ok:false (the call figures cannot be had) reaches the page as an error, and the card is still drawn with the server\'s reason, never a bare HTTP number', async () => {
+  const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+  assert.match(APP, /x\.body\.error \|\| x\.body\.note/, 'the page\'s caller puts the server\'s reason on the error');
+  assert.match(APP, /throw Object\.assign\(new Error\(.*\), \{ body: x\.body \}\)/, 'and hands the whole answer on');
+  const withheld = { ok: false, pf: false, rows: [], weekOf: '2026-12-21', weekEnd: '2026-12-27', thisWeek: '2026-12-21', note: 'MADE-UP REASON: the call figures are not there yet.' };
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? Object.assign(new Error(withheld.note), { body: withheld }) : undefined) });
+  await open(h);
+  await settle();
+  const card = h.S.tail.slice(h.S.tail.indexOf('id="hoaLbCard"'));
+  assert.match(card, /MADE-UP REASON: the call figures are not there yet\./, 'the server\'s own words are on the card');
+  assert.match(card, /2026-12-21 → 2026-12-27/, 'with the week they are about');
+  assert.ok(!/HTTP \d/.test(h.S.tail) && !/Inapakia/.test(card), 'no bare HTTP number and no card left loading');
+
+  const down = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? new Error('the server did not answer') : undefined) });
+  await open(down);
+  await settle();
+  const c2 = down.S.tail.slice(down.S.tail.indexOf('id="hoaLbCard"'));
+  assert.match(c2, /Could not load: the server did not answer/, 'a plain failure is said on the card too');
+});

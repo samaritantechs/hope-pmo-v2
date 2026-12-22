@@ -19386,3 +19386,33 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not tried on a real Android phone.
 - No tip row in the hints table.
 - A person who holds two manager codes under two different names can link one staff ID to one of them only (the guard of Part 244): the names are to be made the same.
+
+## Part 292 -- "Postipone the checks until all system updates are done": the end-of-queue checks, screens first (22 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): the real-browser and break runs of the new work were held until the queue of updates was done. It was done, so they ran: the kept browser checks, the break-the-code runs of the points work, and a tour of the new screens in a real browser at 1366 and 390 pixels, the phone's Ripoti among them.
+
+**2. Found and fixed.**
+- The Top 50 card of Hope Admin vanished with a bare "HTTP 200" error when its figures could not be had. The server answers ok:false with a reason, the page's srv() turns that into an error, and the card had no catch. The reason now travels on the error and the card is drawn with it.
+- Cards added lately with a bare heading had no inside space (heading and notes touched the border) and their tables were cut off on a phone: they are `.card.pad` now and every small table of those modules sits in a sideways-scrolling box. The weakness column of the training-needs table wraps.
+- The class `.fldnote` (58 places: Settings, advance, leave, reports, write-off) had no rule at all, so the explanations showed in full-size letters. It is small grey print now.
+- On a narrow phone the screen's name was squeezed into a sliver beside the six buttons of the top bar: under 560 pixels it takes a line of its own.
+- The phone's Ripoti picture was drawn in the browser's serif: inside the drawing there is no body, so the page's font rule matched nothing. The root of the drawing now carries the page's font, the cure the portal's exporter has had since long ago.
+- Two kept browser checks listed eight Finance services; there are nine since the Bundle requests tab.
+
+**3. Looked at and left.** The HR list's word cutting is the trade Part 246 offered the owner; the "Pick your name" line and the large "No routes yet" line are ordinary body text.
+
+**4. What it is.** `public/app.html` (`BUILD 2026-12-22-q`), `public/call.html` (`CALL_BUILD 2026-12-22-m`), `public/mod/hopeadmin.js`, `recomm.js`, `bundle.js`, `bundlerep.js`, `advance.js`; tests and two browser checks. No server file, no SQL.
+
+**5. Cost (CLAUDE.md section 1 and the Postgres budget).** No round trip, row, write or memo change anywhere: page styles and drawing only. `/api/upload` and `/api/call` untouched.
+
+**6. Checked.**
+- Real browser: red roles and the "who you can see" line on the phone's Ripoti work, its picture included; the GMO's switch-off button and the three Settings boxes; the recommendations, staff changes, promotion rating, bundle and watch screens at both widths.
+- New test: the Top 50 draws the server's reason (it fails on the old module). Added: the picture's font (test and browser check).
+- Break runs of the points work: the last three, and the browser-layer points, each seen red by the right test.
+- The full suite: 4540 tests, all passing.
+
+**7. Not done, said plainly.**
+- Not tried on a real phone.
+- No helper card: nothing about how anything is done changed.
+- The reading of the Points report by a second reader found money defects; they are checked and put right in the parts that follow.
+- No tip row in the hints table.

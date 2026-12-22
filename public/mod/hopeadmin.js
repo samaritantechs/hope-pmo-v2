@@ -72,7 +72,7 @@ VIEWS.hopeadmin = function(){
     // The promotion recommendations (handbook Part 267) are the same: closed on every visit, nothing read until the button, a late answer of an earlier visit dropped.
     HOA_PROMO_.ticket++; HOA_PROMO_.data = null; HOA_PROMO_.busy = false; HOA_PROMO_.err = null; HOA_PROMO_.picked = null;
     HOA_TAIL_.promo = hoaPromoCard_();
-    HOA_TAIL_.lb = '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
+    HOA_TAIL_.lb = '<div class="card pad" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
       + '<div class="note mut">Inapakia... / Loading...</div></div>';
     S.tail = hoaTail_();
     hoaLbLoad_(null);
@@ -172,12 +172,18 @@ var HOA_LB_ = { ticket: 0, week: null };
 
 function hoaLbLoad_(weekOf){
   var my = ++HOA_LB_.ticket;
-  return srv('hopeAdminLeaderboard', weekOf ? { weekOf: weekOf } : {}).then(function(d){
+  var show = function(d){
     if (my !== HOA_LB_.ticket) return;     // a newer press already asked for a different week
     HOA_LB_.week = d.weekOf || weekOf || null;
-    HOA_LB_.thisWeek = d.thisWeek || null;
+    HOA_LB_.thisWeek = d.thisWeek || HOA_LB_.thisWeek || null;
     BOARDS.hoaLbX = hoaLbBoard_(d);
     hoaTailSet_('lb', hoaLbCard_(d), 'hoaLbCard');
+  };
+  /* A week whose figures cannot be had is answered ok:false with the reason, which the page's caller turns into an error: the card is still drawn, with that reason (it was left out, with a bare "HTTP 200" error). */
+  return srv('hopeAdminLeaderboard', weekOf ? { weekOf: weekOf } : {}).then(show, function(e){
+    var b = e && e.body;
+    var wk = weekOf || HOA_LB_.week || '';
+    show(b && b.ok === false && b.weekOf ? b : { ok: false, rows: [], weekOf: wk, weekEnd: wk ? addDays(wk, 6) : '', note: 'Haikupatikana / Could not load: ' + String((e && e.message) || e) });
   });
 }
 function hoaLbBoard_(d){
@@ -213,15 +219,15 @@ function hoaLbCard_(d){
   } else if (!d.rows || !d.rows.length) {
     body = '<div class="note mut" style="margin-top:8px">Hakuna afisa aliyefika kwa mteja wa portfolio wiki hiyo. / No officer reached a portfolio customer that week.</div>';
   } else {
-    body = '<table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th>'
+    body = '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th>'
       + '<th>Waliofikiwa / Reach</th><th>Simu zote / Dials</th><th>Muda wa maongezi / Portfolio talk</th></tr></thead><tbody>'
       + d.rows.map(function(r, i){
           return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role || '—') + '</td>'
             + '<td>' + money(r.reach) + '</td><td>' + money(r.dials) + '</td><td>' + esc(fmtDur(r.talk)) + '</td></tr>';
-        }).join('') + '</tbody></table>'
+        }).join('') + '</tbody></table></div>'
       + (d.cut ? '<div class="note mut">Orodha imekatwa kwenye 50 ya kwanza, kati ya ' + money(d.total) + ' walioonekana. / Cut to the top 50, out of ' + money(d.total) + ' seen.</div>' : '');
   }
-  return '<div class="card" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>' + head + body + '</div>';
+  return '<div class="card pad" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>' + head + body + '</div>';
 }
 function hoaLbStep_(n, ev){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
@@ -307,7 +313,7 @@ function hoaWatchCard_(){
     + 'Mfumo unapima na kupendekeza tu: hakuna anayeonywa, kutolewa kazini wala kulipwa tofauti kwa orodha hii; mtu ndiye anayeamua. '
     + '/ The leaders (GMO, OPM, manager) and field officers with the fewest points over the last finished weeks, by the very points the Points report gives. '
     + 'The system only measures and recommends: nobody is warned, switched off or paid differently by this list; a person decides.</div>';
-  var open = function(inner){ return '<div class="card" id="hoaWatchCard" style="margin-top:14px">' + head + intro + inner + '</div>'; };
+  var open = function(inner){ return '<div class="card pad" id="hoaWatchCard" style="margin-top:14px">' + head + intro + inner + '</div>'; };
   if (w.busy) return open('<div class="note mut">Inapakia... / Loading...</div>');
   var go = function(label){ return '<button class="btn sm" type="button" onclick="return hoaWatchLoad_()">' + label + '</button>'; };
   if (w.err) return open('<div class="note bad">⚠ ' + esc(w.err) + '</div>' + go('Jaribu tena / Try again'));
@@ -343,7 +349,7 @@ function hoaWatchCard_(){
   if (!rows.length) {
     body = '<div class="note mut" style="margin-top:8px">Hakuna mtu kwenye orodha hii. / Nobody is on this list.</div>';
   } else {
-    body = '<table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th><th>Timu / Teams</th>'
+    body = '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th><th>Timu / Teams</th>'
       + weeks.map(function(wk, k){
           var gone = info[k] && info[k].calls === 'gone';
           return '<th title="' + esc(wk + ' - ' + (info[k] ? info[k].end : '') + (gone ? ' · simu za wiki hii zimeondolewa / this week\'s calls are gone' : '')) + '">' + hoaWatchDay_(wk) + (gone ? ' *' : '') + '</th>';
@@ -354,7 +360,7 @@ function hoaWatchCard_(){
           return '<tr style="cursor:pointer" onclick="return hoaWatchOpen_(' + idx + ')"><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role) + '</td><td>' + esc(r.teams || '—') + '</td>'
             + r.w.map(function(x){ return hoaWatchCell_(r, x); }).join('')
             + '<td class="num">' + esc(hoaWatchAvg_(r)) + '</td><td>' + (r.bar != null && r.measured ? r.below + '/' + r.measured : '—') + '</td><td>' + hoaWatchChip_(r) + '</td></tr>';
-        }).join('') + '</tbody></table>';
+        }).join('') + '</tbody></table></div>';
   }
   var foot = '<div class="note mut" style="margin-top:6px">Wiki (tarehe ya Jumatatu, siku/mwezi) / Weeks (the Monday, day/month): ' + weeks.map(hoaWatchDay_).join(' · ')
     + '. — = haikupimwa au hayupo / not measured or not on that week · · = kabla ya kuanza wadhifa/usajili / before they took the role or registered. '
@@ -416,8 +422,8 @@ function hoaWatchOpen_(i){
       + '<div class="frow"><span>Wastani wa pointi / Average points</span><b>' + esc(hoaWatchAvg_(r)) + '</b></div>'
       + (r.bar != null && r.measured ? '<div class="frow"><span>Chini ya kiwango / Under the bar</span><b>' + r.below + ' / ' + r.measured + '</b></div>' : '')
     + '</div>'
-    + '<table class="tbl" style="margin-top:10px"><thead><tr><th>Wiki / Week</th><th>Hali / State</th><th>Pointi / Points</th><th>Simu / Calls</th><th>Utendaji / Performance</th><th>Kazi / Tasks</th><th>Ufuatiliaji / Follow-up</th><th>'
-    + (fo ? '' : 'Mauzo · Ukusanyaji · Urejeshaji / Sales · Collection · Recovery') + '</th></tr></thead><tbody>' + lines + '</tbody></table>'
+    + '<div class="scroll"><table class="tbl" style="margin-top:10px"><thead><tr><th>Wiki / Week</th><th>Hali / State</th><th>Pointi / Points</th><th>Simu / Calls</th><th>Utendaji / Performance</th><th>Kazi / Tasks</th><th>Ufuatiliaji / Follow-up</th><th>'
+    + (fo ? '' : 'Mauzo · Ukusanyaji · Urejeshaji / Sales · Collection · Recovery') + '</th></tr></thead><tbody>' + lines + '</tbody></table></div>'
     + '<div class="note" style="margin-top:8px">Pointi ni zile za ripoti ya Pointi (simu za portfolio, utendaji wa timu, kazi za kila siku, ufuatiliaji). '
     + 'Pendekezo hili halimwonyi, halimtoi kazini wala kubadilisha malipo ya mtu: aliyepewa mamlaka ndiye anayeamua. '
     + '/ The points are the Points report\'s (portfolio calls, team results, daily tasks, follow-up). This recommendation warns, switches off and pays nobody differently: the person with the authority decides.</div>');
@@ -453,7 +459,7 @@ function hoaPromoCard_(){
     + 'Ni kumbukumbu ya maoni tu: haimpandishi mtu cheo wala kubadilisha malipo, pointi au ruhusa; cheo hubadilishwa kwenye msimbo wake kule Settings. '
     + '/ Put a person forward, choose the roles whose opinion is asked, and read the average of what they rate. '
     + 'It records opinions only: it promotes nobody and changes no pay, points or access; a role is changed on the access code in Settings.</div>';
-  var open = function(inner){ return '<div class="card" id="hoaPromoCard" style="margin-top:14px">' + head + intro + inner + '</div>'; };
+  var open = function(inner){ return '<div class="card pad" id="hoaPromoCard" style="margin-top:14px">' + head + intro + inner + '</div>'; };
   var go = function(label){ return '<button class="btn sm" type="button" onclick="return hoaPromoLoad_()">' + label + '</button>'; };
   if (p.busy) return open('<div class="note mut">Inapakia... / Loading...</div>');
   if (p.err) return open('<div class="note bad">⚠ ' + esc(p.err) + '</div>' + go('Jaribu tena / Try again'));
@@ -469,12 +475,12 @@ function hoaPromoCard_(){
   if (!cases.length) {
     body = '<div class="note mut" style="margin-top:8px">Hakuna kesi bado. / No case yet.</div>';
   } else {
-    body = '<table class="tbl" style="margin-top:8px"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Anapendekezwa / Proposed</th><th>Wanaoulizwa / Asked</th>'
+    body = '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Anapendekezwa / Proposed</th><th>Wanaoulizwa / Asked</th>'
       + '<th>Wamejibu / Rated</th><th>Wastani / Average</th><th>Hali / State</th></tr></thead><tbody>'
       + cases.map(function(c, i){
           return '<tr style="cursor:pointer" onclick="return hoaPromoOpen_(' + i + ')"><td>' + esc(c.name) + '</td><td>' + esc(c.role || '—') + '</td><td>' + esc(c.proposed || '—') + '</td>'
             + '<td>' + esc((c.roles || []).join(', ') || '—') + '</td><td class="num">' + money(c.count) + '</td><td class="num"><b>' + esc(hoaPromoAvg_(c)) + '</b></td><td>' + hoaPromoChip_(c) + '</td></tr>';
-        }).join('') + '</tbody></table>';
+        }).join('') + '</tbody></table></div>';
   }
   var foot = '<div class="note mut" style="margin-top:6px">Wazi / Open: ' + money(d.open || 0) + (d.cut ? ' · kesi ' + money(d.cut) + ' za zamani hazionyeshwi / ' + money(d.cut) + ' older cases are not shown' : '')
     + '. Kila mwenye wadhifa uliochaguliwa anaona kipengee kwenye kengele (Taarifa) hadi kesi ifungwe, na anaweza kubadilisha kiwango chake hadi hapo. '
@@ -604,8 +610,8 @@ function hoaPromoDetailHtml_(r, c){
     + '<div class="frow"><span>Wastani / Average</span><b>' + esc(hoaPromoAvg_(cs)) + '</b></div>'
     + '<div class="frow"><span>Wamejibu / Rated</span><b>' + money(cs.count) + (cs.count ? ' · chini / lowest ' + esc(String(cs.lowest)) + ' · juu / highest ' + esc(String(cs.highest)) : '') + '</b></div>'
     + '</div>'
-    + (byRole ? '<table class="tbl" style="margin-top:10px"><thead><tr><th>Wadhifa / Role</th><th>Wamejibu / Rated</th><th>Wastani / Average</th></tr></thead><tbody>' + byRole + '</tbody></table>' : '')
-    + (rows ? '<table class="tbl" style="margin-top:10px"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Kiwango / Rating</th><th>Maoni / Comment</th><th>Lini / When</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + (byRole ? '<div class="scroll"><table class="tbl" style="margin-top:10px"><thead><tr><th>Wadhifa / Role</th><th>Wamejibu / Rated</th><th>Wastani / Average</th></tr></thead><tbody>' + byRole + '</tbody></table></div>' : '')
+    + (rows ? '<div class="scroll"><table class="tbl" style="margin-top:10px"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Kiwango / Rating</th><th>Maoni / Comment</th><th>Lini / When</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : '<div class="note mut" style="margin-top:10px">Hakuna aliyetoa kiwango bado. / Nobody has rated yet.</div>');
 }
 function hoaPromoOpen_(i){
@@ -754,14 +760,14 @@ function schMineCard_(d){
   var mine = d.mine || [];
   var body = !mine.length
     ? '<div class="note mut" style="margin-top:8px">Bado hujaomba chochote. / You have not asked for anything yet.</div>'
-    : '<table class="tbl" style="margin-top:8px"><thead><tr><th>Tarehe / Date</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Hali / State</th><th>Jibu / Answer</th><th></th></tr></thead><tbody>'
+    : '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>Tarehe / Date</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Hali / State</th><th>Jibu / Answer</th><th></th></tr></thead><tbody>'
       + mine.map(function(r){
           return '<tr><td>' + esc(schAt_(r.created_at)) + '</td><td>' + esc(r.staff_name || '—') + '</td><td>' + esc(schWord_(r)) + schOut_(r) + '</td>'
             + '<td><span class="chip ' + schStatusCls_(r.status) + '">' + esc(schStatusWord_(r.status)) + '</span></td>'
             + '<td>' + esc(r.decision_note || (r.status === 'approved' ? 'Imekubaliwa na ' + (r.decided_by || '—') : '—')) + '</td>'
             + '<td>' + (r.status === 'pending' && d.canAsk ? '<button class="btn sm ghost" type="button" onclick="return schWithdraw_(\'' + esc(r.id) + '\', event)">Rudisha / Take back</button>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table>';
-  return '<div class="card" id="schMineCard" style="margin-top:14px"><h3>Maombi yangu / My requests</h3>' + body + '</div>';
+        }).join('') + '</tbody></table></div>';
+  return '<div class="card pad" id="schMineCard" style="margin-top:14px"><h3>Maombi yangu / My requests</h3>' + body + '</div>';
 }
 function schWithdraw_(id, ev){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }
@@ -783,26 +789,26 @@ function hoaChCard_(ch){
   if (ch.ready === false) return '<div class="note bad">⚠ ' + esc(ch.note || '') + '</div>';
   var pend = ch.pending || [], done = ch.decided || [];
   var head = '<h3>Maombi ya mabadiliko ya wafanyakazi / Staff change requests</h3>';
-  if (!pend.length && !done.length) return '<div class="card" id="hoaChCard">' + head + '<div class="note mut">Hakuna maombi bado. / No requests yet.</div></div>';
+  if (!pend.length && !done.length) return '<div class="card pad" id="hoaChCard">' + head + '<div class="note mut">Hakuna maombi bado. / No requests yet.</div></div>';
   var waiting = !pend.length ? '<div class="note mut" style="margin-top:8px">Hakuna ombi linalosubiri. / Nothing is waiting.</div>'
-    : '<table class="tbl" style="margin-top:8px"><thead><tr><th>Tarehe / Date</th><th>Aliyeomba / Asked by</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Sababu / Reason</th></tr></thead><tbody>'
+    : '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>Tarehe / Date</th><th>Aliyeomba / Asked by</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Sababu / Reason</th></tr></thead><tbody>'
       + pend.map(function(r){
           return '<tr style="cursor:pointer" onclick="return hoaChOpen_(\'' + esc(r.id) + '\')"><td>' + esc(schAt_(r.created_at)) + '</td>'
             + '<td>' + esc(r.asked_by || '—') + ' · ' + esc(r.asked_role || '—') + '</td>'
             + '<td>' + esc(r.staff_name || '—') + '<div style="font-size:11px;opacity:.7">' + esc(r.staff_role || '—') + '</div></td>'
             + '<td>' + esc(schWord_(r)) + schOut_(r) + '</td><td>' + esc(r.reason || '—') + '</td></tr>';
-        }).join('') + '</tbody></table>'
+        }).join('') + '</tbody></table></div>'
       + '<div class="note mut">' + (ch.canDecide ? 'Gusa safu kuona ombi lote na kukubali au kukataa. / Tap a row to see the whole request and approve or decline.'
           : 'Admin au wadhifa uliotajwa kwenye Settings pekee ndio wanaweza kukubali au kukataa. / Only the admin, or a role named in Settings, may approve or decline.') + '</div>';
   var decided = !done.length ? ''
     : '<h4 style="margin:14px 0 4px">Maamuzi ya hivi karibuni / Recent decisions <span class="mut">(siku ' + esc(String(ch.keepDays || 60)) + ' / ' + esc(String(ch.keepDays || 60)) + ' days)</span></h4>'
-      + '<table class="tbl"><thead><tr><th>Tarehe / Date</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Hali / State</th><th>Na / By</th><th>Maelezo / Note</th></tr></thead><tbody>'
+      + '<div class="scroll"><table class="tbl"><thead><tr><th>Tarehe / Date</th><th>Mfanyakazi / Staff</th><th>Kitendo / Action</th><th>Hali / State</th><th>Na / By</th><th>Maelezo / Note</th></tr></thead><tbody>'
       + done.map(function(r){
           return '<tr><td>' + esc(schAt_(r.decided_at)) + '</td><td>' + esc(r.staff_name || '—') + '</td><td>' + esc(schWord_(r)) + schOut_(r) + '</td>'
             + '<td><span class="chip ' + schStatusCls_(r.status) + '">' + esc(schStatusWord_(r.status)) + '</span></td>'
             + '<td>' + esc(r.decided_by || '—') + '</td><td>' + esc(r.decision_note || '—') + '</td></tr>';
-        }).join('') + '</tbody></table>';
-  return '<div class="card" id="hoaChCard" style="margin-bottom:14px">' + head + waiting + decided + '</div>';
+        }).join('') + '</tbody></table></div>';
+  return '<div class="card pad" id="hoaChCard" style="margin-bottom:14px">' + head + waiting + decided + '</div>';
 }
 function hoaChOpen_(id){
   var ch = S.hoaCh || {}, r = (ch.pending || []).filter(function(x){ return x.id === id; })[0];
