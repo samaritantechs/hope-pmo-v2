@@ -13413,6 +13413,15 @@ Nobody asked for this. #897 was merged on its pull request's green test run. The
 
 **The lesson** (CHAT.md section 7): a test that needs two readings of a clock to differ waits for the clock, never for a timer; and a merge is followed to the END of its run on `main` before anybody is told what is deployed.
 
+## Part 207, addendum 2 — `db/RUN-ME-101` could not be pasted as typing: re-shaped, the query unchanged (22 Dec)
+
+Nobody asked for this. The owner's standing order of 23 Nov is that SQL waiting on them is handed over in full whenever a chat answers, and the rule of section 7 is that a pending file is linted again on the day it is pasted. `db/RUN-ME-101` was written on 9 Dec, before the 13 Dec rule about a paste that arrives as typing (Part 215), and it had never been answered. The day it was to be pasted again it failed both checks: `tools/paste-checks/lint.mjs` refused its comments (brackets and apostrophes) and three lines of its statement (a bracket left open), and `tools/paste-checks/typed-paste.mjs` left one `))` too many under it.
+
+**Now.** The same statement, the same four lines of answer. Each of its two working tables is on one line, so that every bracket closes where it opens, and the comments hold no bracket and no quote. Checked: the shape rule, the real editor in all four ways a paste arrives, the kept database check on a PostgreSQL made from the whole schema (every check passes, its 13 deliberate breaks each caught), and the six pinning tests.
+
+**Cost.** None: an owner-run read-only file. Nothing on `/api/upload` or `/api/call`; no `BUILD` change.
+
+
 ## Part 208 — The staff script is pasted in parts that check themselves (9 Dec)
 
 > "Staff changes in db" — the owner, 9 Dec 2026, above four lists from the WhatsApp group and two new-staff forms
