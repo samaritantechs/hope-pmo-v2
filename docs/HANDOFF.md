@@ -19002,3 +19002,5 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The sales target is not changed. Unless a figure was typed it is TZS 100,000,000 a week for each team (20,000,000 a day); the owner's own daily target of 25 Nov is 5,000,000 (25,000,000 a week of five days). Sales percentages, the accommodation benchmark and the performance points all divide by it.
 - The figures are a proposal. The Points report's pilot card shows what a ladder would cost this week and suggests starting points from the real spread. With the top at 50,000, 300 field officers all at Titanium would be TZS 15,000,000 in one week.
 - A weekly bonus that was deleted or set to 0 on purpose is written again by the file (neither can be told from one never set). The Disable switch beside each bonus is not touched.
+
+**7. Run (22 Dec 2026).** The owner ran `db/RUN-ME-134` the same day and pasted its answer: all thirteen settings hold a figure. Two that they had typed earlier were kept as they were (`TARGET_COL_PCT` 96, `CMS_OVER_TZS` 100); the rest are the figures above.
