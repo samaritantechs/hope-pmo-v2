@@ -48,6 +48,7 @@ export const FILES = [
   { n: '130', file: 'RUN-ME-130-bundle-requests.sql', makes: ['table bundle_requests'] },
   { n: '131', file: 'RUN-ME-131-visit-checks.sql', makes: ['table followup_visit_checks'] },
   { n: '132', file: 'RUN-ME-132-drivers-and-cars.sql', makes: ['column staff_registry.driver_of', 'table fleet_vehicles', 'table fleet_logs'] },
+  { n: '134', file: 'RUN-ME-134-starting-targets-and-amounts.sql', makes: [] },
 ];
 
 /** Every object named above, in file order. */
