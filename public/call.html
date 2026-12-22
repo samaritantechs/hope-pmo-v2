@@ -460,8 +460,9 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
            customer on their round, or that a colleague had left a note, except by being
            telephoned about it. Same updates the portal shows, scoped to this handset's teams. -->
       <button type="button" class="bellBtn" id="bellBtn" title="Taarifa / Updates">&#128276;<span class="bdot hide" id="bellDot"></span></button>
-      <!-- THE CAR (handbook Part 279): "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles" -- the owner, 12 Dec 2026. Shown only to an officer
-           whose own staff card makes them a driver (the start-up's driverOf); it opens their car's page in the sheet (public/mod/fleetdriver.js). -->
+      <!-- THE CAR (handbook Part 279): "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles" -- the owner, 12 Dec 2026. Shown to an officer
+           whose own staff card makes them a driver (the start-up's driverOf): their car's page. And (Part 281) to the admin and to a leader with the Fleet tick (carWatch), for supervision:
+           their teams' cars, to look at. Both in the sheet (public/mod/fleetdriver.js). -->
       <button type="button" class="swapBtn hide" id="carBtn" title="Gari / My car" aria-label="Gari / My car">&#128663;</button>
       <!-- Swap into the portal. Sits right after the sync pill so the two "mode" controls are
            together, and before logout so it is never mistaken for one. -->
@@ -1233,7 +1234,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-e';
+var CALL_BUILD = '2026-12-22-f';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1860,9 +1861,13 @@ function enterApp(d){
       : 'Mfumo umefungwa kwa sasa — utahitaji msimbo wa admin. '
         + '/ The system is closed for now — an admin code is needed.';
   }
-  /* The car, for a driver alone (handbook Part 279). Set both ways round: a GMO who takes the mark off has taken the button off at the next start. */
-  $('#carBtn').classList.toggle('hide', !d.driverOf);
-  $('#carBtn').parentNode.classList.toggle('hasCar', !!d.driverOf);        // one button more: the row closes up so that the name still reads
+  /* The car: a driver's own page (handbook Part 279), or the teams' cars to look at for the admin and a Fleet tick (Part 281). Set both ways round: a mark or a tick taken off has taken the button off
+     at the next start. */
+  var hasCar = !!(d.driverOf || d.carWatch);
+  $('#carBtn').classList.toggle('hide', !hasCar);
+  $('#carBtn').parentNode.classList.toggle('hasCar', hasCar);        // one button more: the row closes up so that the name still reads
+  $('#carBtn').title = d.driverOf ? 'Gari / My car' : 'Magari / Cars';
+  $('#carBtn').setAttribute('aria-label', $('#carBtn').title);
   $('#carBtn').onclick = carOpen_;
   crisisSync_(d);
   if (S.entered) {
@@ -2915,10 +2920,12 @@ $('#sheet').addEventListener('focusin', function(e){
    (a few small reads by key: test/speed.test.mjs holds them), nothing for any other sheet, nothing for a sheet closed inside that moment, and never a second one for the same drawing of the card. A handset that cannot fetch
    the file, or whose request fails, says so ON THE CARD with a Try again button, and the rest of the sheet goes on working. */
 var HX_LOADING_ = null;
-/* THE DRIVER'S SCREEN (handbook Part 279): its file is fetched at the first press of the car button (public/mod/fleetdriver.js, ?v=CALL_BUILD: once for a page load), and nothing before. */
+/* THE CAR SCREENS (handbook Parts 279 and 281): their file is fetched at the first press of the car button (public/mod/fleetdriver.js, ?v=CALL_BUILD: once for a page load), and nothing before. */
 var FD_LOADING_ = null;
+/* A driver's own car, or (not a driver) the teams' cars to look at. */
+function carShow_(){ if (S.boot && !S.boot.driverOf && S.boot.carWatch) FD.watch(); else FD.open(); }
 function carOpen_(){
-  if (window.FD && FD.open) { FD.open(); return; }
+  if (window.FD && FD.open) { carShow_(); return; }
   if (FD_LOADING_) return;
   FD_LOADING_ = new Promise(function(res, rej){
     var sc = document.createElement('script');
@@ -2927,7 +2934,7 @@ function carOpen_(){
     sc.onerror = rej;
     document.head.appendChild(sc);
   });
-  FD_LOADING_.then(function(){ FD_LOADING_ = null; FD.open(); }).catch(function(){
+  FD_LOADING_.then(function(){ FD_LOADING_ = null; carShow_(); }).catch(function(){
     FD_LOADING_ = null;
     toast('Imeshindikana kupakia skrini ya gari; angalia mtandao kisha jaribu tena. / Could not open the car screen: check the connection and try again.', true);
   });

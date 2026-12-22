@@ -536,6 +536,8 @@ create table if not exists staff_registry (
   residence text, bank text, account text, zone text, nida text, birth_date date,
   guarantor1 text, guarantor1_phone text, guarantor2 text, guarantor2_phone text, tin text, nssf text,
   status text not null default 'Active',
+  -- RUN-ME-132: whom this person drives for (a name on Teams & Staff). A driver stays a Field Officer: this mark changes no role.
+  driver_of text,
   created_by text, created_at timestamptz not null default now(), updated_by text, updated_at timestamptz,
   upload_date date, upload_batch uuid
 );

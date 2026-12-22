@@ -4,7 +4,7 @@
     "c": 36,
     "k": 389,
     "n": 122,
-    "sure": 2326
+    "sure": 2330
   },
   "made": "2026-12-12",
   "rows": {
@@ -5732,6 +5732,12 @@
       "note": "",
       "sw": "Imerekodiwa"
     },
+    "EN-56cbbf": {
+      "en": "How does a supervisor who does not drive see the teams' cars?",
+      "flag": "",
+      "note": "",
+      "sw": "Msimamizi asiyeendesha anaonaje magari ya timu zake?"
+    },
     "EN-56cebe": {
       "en": "To disburse",
       "flag": "",
@@ -6997,6 +7003,12 @@
       "flag": "",
       "note": "month",
       "sw": "Agosti"
+    },
+    "EN-69e14c": {
+      "en": "On Roles & access, tick fleet for their role: the next time they open HOPE Calls they get the car button and see their own teams' cars, to look at. The admin has it already. A driver is chosen on HR staff data, not here.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye Roles & access, weka alama ya fleet kwa cheo chake: akifungua HOPE Calls tena ataona alama ya gari na magari ya timu zake tu, kwa kuangalia. Admin anayo bila kuweka. Dereva huchaguliwa kwenye HR staff data, si hapa."
     },
     "EN-69e20d": {
       "en": "Collection, %",
@@ -8611,6 +8623,12 @@
       "flag": "",
       "note": "",
       "sw": "Mauzo kwa kila timu"
+    },
+    "EN-809de9": {
+      "en": "A leader whose role is ticked fleet (Roles & access), and the admin, see the car button at the top of HOPE Calls: their teams' cars, each driver, the reports sent today or up to 30 days back, and their photos. Looking only. No car button? Close HOPE Calls and open it again, or ask the Admin for the tick.",
+      "flag": "",
+      "note": "",
+      "sw": "Msimamizi ambaye cheo chake kina alama ya fleet (Roles & access), na admin, wanaona alama ya gari juu ya HOPE Calls: magari ya timu zao, dereva, ripoti zilizotumwa leo au hadi siku 30 nyuma, na picha zake. Ni kuangalia tu. Kama hakuna alama ya gari, funga HOPE Calls kisha ifungue tena, au muombe Admin akupe alama."
     },
     "EN-80a563": {
       "en": "of {1} on the initial list{2}",
@@ -16598,6 +16616,12 @@
       "note": "",
       "sw": "Mistari iliyopo ilisasishwa mahali pake (iliyolingana kwa {1}). Kupakia tena kunarekebisha badala ya kujirudia."
     },
+    "EN-f74f9c": {
+      "en": "How do I let a supervisor see the cars?",
+      "flag": "",
+      "note": "",
+      "sw": "Nampaje msimamizi ruhusa ya kuona magari?"
+    },
     "EN-f76db2": {
       "en": "How are the training needs on Recommendations counted?",
       "flag": "",
@@ -17247,5 +17271,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2873
+  "total": 2877
 }

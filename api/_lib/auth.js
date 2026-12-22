@@ -161,6 +161,9 @@ export const USER_TABS = ['dashboard', 'apps', 'followup', 'assignments', 'promi
 /* `auditrep` (the audit report panel) is granted the same way: admins from the start, PMO Data
    when it is ticked on their role. It reads the whole book as at a month end, which is not a
    screen every code should carry.
+/* `fleet` (Magari / Fleet): who LOOKS at the teams' cars without driving one -- "as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't
+   drivers who can have it. For supervisory purposes" (the owner, 22 Dec 2026). No screen of the portal yet: its holders get the car button in HOPE Calls (call-core.js callFleetWatch_).
+   Admins from the start, a role or a code when ticked. It reads; only a driver sends. */
 /* Tabs an admin holds that are not in USER_TABS, so a role-editing screen can offer them
    without inventing its own list -- and the ONE place a brand-new tab is named, now that
    ADMIN_TABS is computed from this rather than carrying a second, separately-typed copy of it.
@@ -174,7 +177,7 @@ export const USER_TABS = ['dashboard', 'apps', 'followup', 'assignments', 'promi
    list (ADMIN_TABS derived from this, not duplicated beside it) is what stops the two drifting
    apart the way they did until this same change: a tab added to one and not the other. */
 export const EXTRA_TABS = ['upload', 'settings', 'usermgmt', 'audit', 'adjust', 'bonusplan', 'auditrep', 'deduct',
-  'advreq', 'advappr', 'advrep', 'advstaff', 'advfinal', 'leavereq', 'leaveappr', 'leaverep', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'accom', 'accomrep', 'hopeadmin', 'finsum', 'fofeedback', 'footrain', 'impchk', 'pointsrep', 'staffchg', 'recomm', 'visitchk', 'bundle'];
+  'advreq', 'advappr', 'advrep', 'advstaff', 'advfinal', 'leavereq', 'leaveappr', 'leaverep', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'accom', 'accomrep', 'hopeadmin', 'finsum', 'fofeedback', 'footrain', 'impchk', 'pointsrep', 'staffchg', 'recomm', 'visitchk', 'bundle', 'fleet'];
 export const ADMIN_TABS = USER_TABS.concat(EXTRA_TABS);
 
 /* HOPE LOAN'S OWN SEVEN, alongside HOPE PMO's -- named here, once, rather than typed by hand

@@ -53,6 +53,9 @@ export const CARDS = [
   { id: "calls-driver-car", tabs: [], where: "phone", leader: false,
     keys: ["kitufe_cha_gari", "alama_ya_gari", "car_button", "car_icon", "my_car", "gari_langu", "kilomita", "kilometres", "kilometers", "mileage", "odometer", "mafuta_ya_gari", "kwenye_gari", "fuel", "car_wash", "nimeosha", "kuosha_gari", "car_fault", "hitilafu_ya_gari", "dereva_anatuma", "driver_send"],
     text: "A driver sees a car button at the top of HOPE Calls: the team's car, today's reports and forms for morning and evening kilometres, fuel, car wash and fault. Each takes 3 camera photos; kilometres and wash once a day. MANAGEMENT, an admin or the zone's GMO marks who drives (on the web); they stay a Field Officer. No button? Reopen the app, or sign in again with the staff ID." },
+  { id: "calls-car-watch", tabs: ["fleet"], where: "both", leader: true,
+    keys: ["angalia_magari", "kuona_magari", "magari_ya_timu", "magari_ya_madereva", "picha_za_gari", "ripoti_za_dereva", "ripoti_za_madereva", "gari_la_dereva", "team_cars", "teams_cars", "see_the_cars", "supervis", "driver_reports", "fleet", "alama_ya_fleet", "msimamizi", "driver_sent", "drivers_sent", "kuangalia_magari", "fleet_tick", "dereva_alituma"],
+    text: "Cars for supervisors: an admin, and a leader whose role is ticked fleet in Roles & access, see the car button at the top of HOPE Calls: each car of their teams, its driver, what was sent (kilometres, fuel, wash, faults) with the photos, today or up to 30 days back. They only look; only a driver sends. No button? Close HOPE Calls and open it again." },
   { id: "calls-leader-staff-id-box", tabs: [], where: "phone", leader: true,
     keys: ["staff_id_box", "kisanduku_cha_staff", "utambulisho_staff_id", "unganish", "linked", "staff_id_optional", "hiari_staff_id", "another_person", "mtu_mwingine", "staff_id_ya_mtu", "staff_id_empty", "staff_id_wazi", "staff_id_baadaye", "staff_id_later", "kuweka_staff_id", "kuandika_staff_id", "add_my_staff_id", "type_my_staff_id", "staff_id_kwenye_simu", "staff_id_kwenye_login", "staff_id_login", "staff_id_sign_in", "staff_id_ya_kiongozi", "name_on_the_phone"],
     text: "HOPE Calls' leader sign-in has an optional Staff ID box. Empty: you sign in with your access code as always. Your own Staff ID typed there is linked to your code, so the portal shows your name as HR spells it; the phone keeps your code's name and teams. An unknown or inactive ID is ignored. One linked to another person is refused: empty the box, or ask PMO Data or the Admin." },
@@ -543,5 +546,6 @@ export const TAB_KEYS = {
   finsum: { sw: ["fedha", "muhtasari"], en: ["finance", "summary"] },
   pointsrep: { sw: ["pointi", "medali"], en: ["points", "medal"] },
   fofeedback: { sw: ["mafunzo", "maoni", "afisa"], en: ["training", "feedback", "officer"] },
+  fleet: { sw: ["magari"], en: ["fleet", "cars"] },
   footrain: { sw: ["mafunzo", "somo", "maoni"], en: ["training", "notes", "feedback"] },
 };
