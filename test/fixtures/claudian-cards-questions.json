@@ -4047,6 +4047,20 @@
    "does the ripoti limit apply to the administrator",
    "kikomo cha ripoti kinaanza kutumika baada ya muda gani",
    "what happens if a part of the ripoti visibility line is mistyped"
+  ],
+  "hr-staff-gmo-switch-off": [
+   "gmo anawezaje kumtoa field officer aliyeondoka kazini",
+   "field officer ameacha kazi nawezaje kumfanya inactive",
+   "kitufe chekundu cha kumtoa field officer kiko wapi",
+   "kwa nini siwezi kumrudisha field officer niliyemtoa",
+   "naweza kumtoa meneja au ni field officer tu",
+   "dereva aliyeondoka naweza kumtoa mwenyewe",
+   "how does a gmo switch off a field officer who has left",
+   "can a gmo deactivate a field officer who left",
+   "why can i only switch off field officers and not a manager",
+   "who can bring back a field officer i switched off",
+   "can i switch off a field officer of another zone",
+   "can a gmo switch off a driver who left"
   ]
  }
 }
