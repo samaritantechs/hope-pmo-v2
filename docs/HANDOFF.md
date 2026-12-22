@@ -19537,3 +19537,11 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - No helper card: the helper says that the status and any reason for a refusal show on the card, which is still true.
 - Only this screen adds to its head after a second answer. On other screens an older answer that arrives late can still write over what is kept for a repaint; nothing of that was changed.
 - No tip row in the hints table.
+
+## Part 299 -- figures already filled in are no longer asked for (23 Dec 2026)
+
+**1. Why.** The owner ran `db/RUN-ME-134` on 22 December (every empty target and amount was given a proposed figure), but the progress page, the ledger and two old waiting notes still said the owner had to type the points ladder, the performance-watch bars and the visit-then-paid points. The owner reads the progress page to know where things stand (20 Dec order), so it must not ask for what is done.
+
+**2. Changed, records only.** `docs/JOURNEY.md`, `docs/LEDGER.md` and `CHAT.md`: the ladder, the bars, the visit-then-paid extra and the imprest line now say they were filled on 22 December and are the owner's to change. The note that the points pilot's last checks were held now says they ran (Part 292). No status changed: what still waits is the owner's look and the readings asked of them.
+
+**3. Not done, said plainly.** Whether the saved values have been edited since the run was not read (nothing here reaches the database).
