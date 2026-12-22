@@ -18833,6 +18833,27 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The new driver is not told (no notification).
 - Re-uploading the staff file with Replace on the day it was first uploaded would rebuild those cards from the file and lose the marks, with any other change typed on screen: that is how the upload has always behaved, not changed here.
 
+## Part 278 -- "Ati ripoti in phone interface - add zone": a Zone list on the phone's Ripoti beside Timu and the user type, five controls in one row, and the picture button that had failed since 13 Dec (22 Dec 2026)
+
+**1. The words.** "Ati ripoti in phone interface - add zone, so there is timu, zone and usetype. drop list choices. the 5 widgets dats inclusive should stay in the same row" and "Thats because e.g i sometime need to check perfromance per zone of a gmo" (the owner, 22 Dec).
+
+**2. How they were read (each one line to change).** (a) The screen is the leader's Ripoti on the phone. (b) "Drop list choices" is a drop-down, like Timu and the user type. (c) "The 5 widgets dats inclusive" are the five controls, the two dates included (From, To, Timu, Zone, user type), and they stay in one row; the six tiles are not meant. (d) The zones offered are those of the leader's own teams, never all the company's: the page never shows more than the leader may already see. (e) A team's zone is the one rule of Parts 50 and 52 (its own cell, else its GMO's when all that GMO's teams share one): nothing new is worked out, and a team with none is not offered.
+
+**3. What it is.**
+- `api/_lib/call-core.js`, `report()`: a sixth argument, the zone; the zones of the leader's own teams are sent back with the zone applied; choosing one narrows the scope (after a chosen leader, before a chosen team), so every figure of the report follows; a zone nobody offered is ignored (the report as without it), a team outside the chosen zone is not applied, the levels the viewer is not given stay hidden (Part 272) and the red roles are still measured by the company's averages (Part 270). The narrowed report reads the company's averages as any narrowed report does.
+- `public/call.html` (`CALL_BUILD 2026-12-22-d`): one row of five: two small date chips (dd/mm, the year only when it is not this one, the real date box over each), *Timu*, *Zone*, user type; a chosen list is given room; choosing a zone drops a chosen team; the line under the table and the picture (JPG) with its file name say the zone.
+- **The picture button had been failing since 13 Dec.** `ripotiJpg_` put the report into an SVG with `outerHTML`; the role under a name is a `<br>` (added 13 Dec), which is HTML and not XML, so the image never loaded and the button only said it could not build the picture. The clone is serialised with `XMLSerializer` now.
+- `api/_lib/claudian-match.js`: a question's score was rounded to two decimals BEFORE it was compared with the thresholds, so a pair at the edge of the clear ratio could turn a list of choices into a direct answer when any entry was added (adding the team-driver answer earlier the same day had flipped 38 question-and-person pairs). The scores are exact for the decisions and rounded only in the answer.
+- The helper (Claudian-PMO): the card `calls-ripoti-zone` and the ready answer `ripoti-zone`, for phone leaders.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`. On `/api/call` no read added: the zone list is worked out from the team rows the report already reads, and choosing a zone costs exactly what choosing a team costs (the company's averages, which any narrowed report needs); a test counts the reads of all three.
+
+**5. Checked.** `test/ripoti-zone.test.mjs` (17 tests: the zones offered, the narrowing of every figure, what a zone never widens, the reads counted, and the page's own functions run on stand-ins); `tools/browser-checks/call-ripoti-zone.mjs` (77 points in a real browser at 390, 360, 412 and 320 pixels against the real call API, the pictures looked at) and `call-ripoti.mjs` (98); 39 deliberate breaks on a copy, all caught in the end; the whole suite green.
+
+**6. Mistakes of mine.** The first break run missed four breaks: the tests never asked that a chosen list be marked (two of them), that the picture be serialised as XML, or that the ready answer lose ALL its keys (the other keys carried the questions); each has an assertion now. A fifth break, on the card's keys, was mis-written and had to be rebuilt before it could be judged. My first ready-answer keys took questions about other things and were cut back.
+
+**7. Not done, said plainly.** Not seen on a live phone or the live book. A very long name in a list may clip on a small phone. At 320 pixels the officers' table is tight, as it was before. The helper's test questions were written by me.
+
 ## Part 279 -- "now we add a car icon one that will only appear on driver roles": the car button in HOPE Calls and the driver's screen (22 Dec 2026)
 
 **1. The owner's words.**

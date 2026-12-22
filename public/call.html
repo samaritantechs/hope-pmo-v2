@@ -294,6 +294,15 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .rangebar input,.rangebar select{flex:1;min-width:0;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;font-size:13px;-webkit-appearance:none;appearance:none}
 /* Three controls on one narrow phone row: the dates are fixed-width by their own content, so
    the team name gets whatever is left rather than squeezing the dates into unreadable stubs. */
+/* RIPOTI'S FIVE CONTROLS IN ONE ROW (the owner, 22 Dec 2026: "add zone, so there is timu, zone and usetype. drop list choices. the 5 widgets dats
+   inclusive should stay in the same row"): the two dates as small chips with the real date box over them, the three lists sharing the rest. */
+.rangebar .datechip{position:relative;flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:9px 7px;border:1.5px solid var(--line);border-radius:11px;background:#fff;font-size:13px;white-space:nowrap}
+.rangebar .datechip input{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px}
+.rangebar.five{gap:5px}
+.rangebar.five .datechip{padding:9px 5px;font-size:12.5px}
+.rangebar.five select{flex:1 1 0;padding-left:6px;padding-right:13px;font-size:12px;background-position:calc(100% - 8px) 52%,calc(100% - 4px) 52%;background-size:4px 4px,4px 4px}
+/* a list with something chosen is given more of the row than the empty ones, so that what was chosen can be read */
+.rangebar.five select.set{flex-grow:1.7}
 .rangebar select{flex:1.2;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:24px}
 .otable{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 /* THE OFFICERS' TABLE FITS A PHONE (handbook Part 216). Eight columns with ten pixels each side of every cell were 412 px wide on a 360 px screen,
@@ -915,7 +924,7 @@ var DEV = deviceId();
 // date to todays date unles the dates altered". Only the DEFAULT moved; repFrom/repTo are
 // still two independent boxes an officer can widen back out to a week (or any range) at will,
 // and once touched they stay exactly what was typed -- see the onchange handlers below.
-var S = { boot:null, view:'today', cache:{}, cacheAt:{}, fetching:{}, reqId:0, isAdmin:false, rows:[], q:'', curRef:null, comments:[], repData:null, repCacheAt:0, repCacheKey:null, repFrom:todayKeyLocal_(), repTo:todayKeyLocal_(), repTeam:'', repLeader:'', repRole:'', syncEverySec:300, permOk:null,
+var S = { boot:null, view:'today', cache:{}, cacheAt:{}, fetching:{}, reqId:0, isAdmin:false, rows:[], q:'', curRef:null, comments:[], repData:null, repCacheAt:0, repCacheKey:null, repFrom:todayKeyLocal_(), repTo:todayKeyLocal_(), repTeam:'', repZone:'', repLeader:'', repRole:'', syncEverySec:300, permOk:null,
           /* THE REAL BOOK, ALWAYS: the phone has no way into the HOPE Loan sandbox since 13 Dec 2026 (handbook Part 216). */
           workspace:'hopepmo', wsCode:'',
   /* THE TWO SWITCHES OF THE EXP.DEF LIST. Both live inside the collapsible Muhtasari and NEITHER
@@ -3351,10 +3360,10 @@ function locSave_(r, party, fix, replace){
 }
 
 /* ================= leader reports ================= */
-// Same cooldown the list tabs use (CACHE_COOLDOWN_MS), keyed to the four inputs that change
+// Same cooldown the list tabs use (CACHE_COOLDOWN_MS), keyed to the five inputs that change
 // the answer -- so switching to Ripoti and straight back with nothing changed redraws what is
 // already in hand instead of re-asking the server the same question.
-function reportsKey_(){ return S.repFrom + '|' + S.repTo + '|' + S.repTeam + '|' + S.repLeader; }
+function reportsKey_(){ return S.repFrom + '|' + S.repTo + '|' + S.repTeam + '|' + S.repLeader + '|' + S.repZone; }
 function reportsFresh_(){
   return !!(S.repData && S.repCacheKey === reportsKey_() && S.repCacheAt && (Date.now() - S.repCacheAt < CACHE_COOLDOWN_MS));
 }
@@ -3362,11 +3371,11 @@ function renderReports(){
   var body = $('#body');
   body.innerHTML = '<div class="center" style="padding:60px 0"><div class="sk"></div></div>';
   var key = reportsKey_();
-  srv('api_callReport', DEV, S.repFrom, S.repTo, S.repTeam, S.repLeader).then(function(d){
+  srv('api_callReport', DEV, S.repFrom, S.repTo, S.repTeam, S.repLeader, S.repZone).then(function(d){
     S.repData = d;
     S.repCacheKey = key;
     S.repCacheAt = Date.now();
-    // A new range, team or leader is a new question -- last question's sort order carried
+    // A new range, team, zone or leader is a new question -- last question's sort order carried
     // over would be an accident, not a choice, so it resets here rather than in drawReports,
     // which also runs on a plain re-sort click and must NOT clear itself. Null is the default
     // order: the staff list by Simu, most first (repDefaultSort_).
@@ -3376,6 +3385,17 @@ function renderReports(){
   }).catch(function(e){ if (S.view === 'reports') body.innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>'; });
 }
 var CALL_CAT_LABEL_ = { EXPECTED:'Expected', DEFAULTER:'Defaulter', UNCATEGORIZED:'Uncategorized', OTHER:'Nje ya portfolio' };
+/* A DATE AS A SMALL CHIP: dd/mm (with the year only when it is not this year), and the real date box laid over it, unseen, so that a tap opens the
+   phone's own calendar. Five controls have to share one row of a narrow phone (the owner, 22 Dec 2026). */
+function dateShort_(k){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(k || ''));
+  if (!m) return '\u2014';
+  return m[3] + '/' + m[2] + (m[1] === String(new Date().getFullYear()) ? '' : '/' + m[1].slice(2));
+}
+function dateChip_(id, value, label){
+  return '<label class="datechip" title="' + label + '"><span>' + dateShort_(value) + '</span>'
+    + '<input type="date" id="' + id + '" value="' + esc(value) + '" aria-label="' + label + '"></label>';
+}
 /* CLICK A HEADER, SORT BY IT. "Sometime i want to know bussiest through there" -- finding who
    made the most calls, or who has the worst % pf, used to mean reading every row by eye. This
    is a pure client-side re-sort of the ONE page of officers already on screen: zero extra
@@ -3514,8 +3534,9 @@ function ripotiJpg_(){
     });
     clone.classList.add('jpgshot');
     // The caption says what this picture IS -- the WhatsApp group has no pickers to look at.
-    var teamSel = $('#repTeam'), roleSel = $('#repRole');
+    var teamSel = $('#repTeam'), zoneSel = $('#repZone'), roleSel = $('#repRole');
     var capBits = ['Ripoti ' + S.repFrom + (S.repTo !== S.repFrom ? ' → ' + S.repTo : '')];
+    if (zoneSel && zoneSel.value) capBits.push('Zone ' + zoneSel.value);
     if (teamSel && teamSel.value) capBits.push(teamSel.selectedOptions[0].textContent);
     if (roleSel && roleSel.value) capBits.push(roleSel.selectedOptions[0].textContent);
     var cap = document.createElement('div');
@@ -3562,7 +3583,8 @@ function ripotiJpg_(){
     var html = '<div xmlns="http://www.w3.org/1999/xhtml" class="' + document.body.className + '">'
       + '<style>' + css + '</style><style>' + RJPG_CSS + '</style>'
       + '<div style="background:' + bgCol + ';padding:10px;box-sizing:content-box;width:' + w + 'px">'
-      + clone.outerHTML + '</div></div>';
+      // Serialised as XML, not as HTML: a picture is an SVG, and one <br> (the role under a name, since 13 Dec) is not XML -- the image then failed to load
+      + new XMLSerializer().serializeToString(clone) + '</div></div>';
     var W = w + 20, H = h + 20;
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '"'
       + ' viewBox="0 0 ' + W + ' ' + H + '"><foreignObject width="' + W + '" height="' + H + '">'
@@ -3578,6 +3600,7 @@ function ripotiJpg_(){
       cv.toBlob(function(b){
         if (!b){ toast('Imeshindikana kutengeneza picha. / Could not build the picture.', true); return; }
         var name = 'ripoti-' + S.repFrom + (S.repTo !== S.repFrom ? '_' + S.repTo : '')
+          + (S.repZone ? '-' + S.repZone.toLowerCase().replace(/[^a-z0-9]+/g, '') : '')
           + (S.repRole ? '-' + S.repRole.toLowerCase().replace(/[^a-z0-9]+/g, '') : '') + '.jpg';
         saveJpgBlob_(b, name);
       }, 'image/jpeg', 0.94);
@@ -3592,7 +3615,10 @@ function ripotiJpg_(){
 function drawReports(){
   var d = S.repData;
   var body = $('#body');
-  var scopeTxt = d.debugScope === 'ALL' ? 'Timu zote / All teams' : (Array.isArray(d.debugScope) ? d.debugScope.join(', ') : String(d.debugScope||''));
+  // a list that has something chosen is marked, so the row can give it more room than the empty ones
+  var set_ = function(v){ return v ? ' class="set"' : ''; };
+  var scopeTxt = (d.zone ? 'Zone ' + d.zone + ' \u00B7 ' : '')
+    + (d.debugScope === 'ALL' ? 'Timu zote / All teams' : (Array.isArray(d.debugScope) ? d.debugScope.join(', ') : String(d.debugScope||'')));
   /* GROUPED BY ROLE, NOT BY NAME.
      "grouping viongozi should be by roles not by names.. so we group all system user types
       officers inclusive" -- the picker used to list individual leaders (Catherine \u00B7 Recovery \u00B7
@@ -3684,12 +3710,16 @@ function drawReports(){
     // the role averages could not be had in time (the server's words): nothing is red for that reason, and the screen says so rather than read as if nobody were below
     + (d.roleNote ? '<div class="hint" id="repRoleNote" style="color:var(--warn);font-size:11px;margin-bottom:8px">' + esc(d.roleNote) + '</div>' : '')
     + (d.staffIdRule ? '' : namesHtml)
-    + '<div class="rangebar"><input type="date" id="repFrom" value="' + S.repFrom + '"><input type="date" id="repTo" value="' + S.repTo + '">'
-    + '<select id="repTeam"><option value="">Timu zote</option>'
+    + '<div class="rangebar five">' + dateChip_('repFrom', S.repFrom, 'Kuanzia / From') + dateChip_('repTo', S.repTo, 'Hadi / To')
+    + '<select id="repTeam" title="Timu / Team"' + set_(d.team) + '><option value="">Timu</option>'
     + (d.teamChoices || []).map(function(tm){
         return '<option value="' + esc(tm) + '"' + (K_(tm) === K_(d.team) ? ' selected' : '') + '>' + esc(tm) + '</option>';
       }).join('') + '</select>'
-    + '<select id="repRole"><option value="">Aina zote / All user types</option>'
+    + '<select id="repZone" title="Zone"' + set_(d.zone) + '><option value="">Zone</option>'
+    + (d.zoneChoices || []).map(function(z){
+        return '<option value="' + esc(z) + '"' + (z === d.zone ? ' selected' : '') + '>' + esc(z) + '</option>';
+      }).join('') + '</select>'
+    + '<select id="repRole" title="Aina ya mtumiaji / User type"' + set_(role) + '><option value="">Aina</option>'
     + roleKeys.map(function(k){
         return '<option value="' + esc(k) + '"' + (k === role ? ' selected' : '') + '>'
           + esc(roleLabel[k]) + ' (' + money(roleCount[k]) + ')</option>';
@@ -3744,6 +3774,10 @@ function drawReports(){
   $('#repFrom').onchange = function(){ S.repFrom = this.value; renderReports(); };
   $('#repTo').onchange = function(){ S.repTo = this.value; renderReports(); };
   $('#repTeam').onchange = function(){ S.repTeam = this.value; renderReports(); };
+  // A zone is a new set of teams: a team chosen before is dropped with it
+  $('#repZone').onchange = function(){ S.repZone = this.value; S.repTeam = ''; renderReports(); };
+  // Where a tap on the date box does not open the phone's calendar by itself (a computer's browser), ask for it
+  ['repFrom', 'repTo'].forEach(function(id){ $('#' + id).onclick = function(){ try { if (this.showPicker) this.showPicker(); } catch(e){} }; });
   // A role is a client-side narrowing of rows already in hand -- redraw, never refetch.
   $('#repRole').onchange = function(){ S.repRole = this.value; drawReports(); };
   $('#repJpg').onclick = ripotiJpg_;

@@ -589,7 +589,7 @@ test('THE READ IS WHERE IT IS SAID TO BE: one table, one row, only the leader-on
   assert.ok(at > 0, 'the report starts the read');
   const before = core.slice(Math.max(0, at - 1100), at);
   assert.ok(/THE READ ADDED TO \/api\/call, AND WHY/.test(before) && /leader's tap on Ripoti/.test(before), 'the reason is written beside the read (CLAUDE.md section 1)');
-  const rest = core.slice(core.indexOf('async function report(db, [dev, from, to, team, leader], nowMs) {'), at);
+  const rest = core.slice(core.indexOf('async function report(db, [dev, from, to, team, leader, zone], nowMs) {'), at);
   assert.ok(/if \(!cu\.is_leader\) throw new Error\('Leader access only\.'\);/.test(rest), 'and it is asked for after the leader check, so an officer is refused first');
   for (const f of ['api/upload.js', 'api/call.js']) assert.ok(!/ripoti/i.test(read(f)), f + ' knows nothing of it');
   // who imports the module: the call core (the report) and the portal core (the Settings row), nobody else
