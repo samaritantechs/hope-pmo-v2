@@ -452,6 +452,34 @@ test('NOTHING IS MARKED PAID WHILE A FIGURE CANNOT BE READ: the person would be 
   assert.equal(db._dump('points_payouts').length, 0);
 });
 
+const spelt = (users, board, teams) => mk({ teams, call_users: users }, { rpc: { call_board_rollup: () => ({ w: board, t: [], min: 5, pf: true }) } });
+const zed = r => r.rows.filter(x => /^ZED/.test(x.name)).map(x => x.name).sort();
+
+test('ONE PERSON UNDER TWO SPELLINGS (Teams & Staff writes the name out, the phone does not; a curly apostrophe): one row, one bonus, one blacklist, one paid mark, and their own phone counts both', async () => {
+  const db = spelt([{ user_id: 'u9', name: 'ZED KILO', role: 'GMO' }],
+    [BR('ZED KILO', 'KONGOWE', { pfCalls: 300 }), BR('ZED NG\u2019ECHO', 'MBEZI', { pfCalls: 300 })],
+    [T('KONGOWE', { gmo: 'ZED ALFA KILO' }), T('MBEZI', { gmo: "ZED BRAVO NG'ECHO" })]);
+  await saveLadder(db, '*', LADDER_GENERAL);
+  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'blacklist', list: 'ZED KILO' }, NOW);
+  const r = await report(db);
+  assert.deepEqual(zed(r), ["ZED BRAVO NG'ECHO", 'ZED ALFA KILO'].sort(), 'the sheet\'s spelling names the one row');
+  assert.ok(row(r, 'ZED ALFA KILO').blacklisted, 'the blacklist holds under both spellings');
+  const echo = row(r, "ZED BRAVO NG'ECHO");
+  assert.equal(echo.parts.calls, 300); assert.ok(echo.parts.performance > 0); assert.ok(echo.level);
+  db._dump('points_payouts').push({ week_start: WEEK, role: 'GMO', name: 'ZED NG\u2019ECHO', level: echo.level, points: echo.total, amount: echo.amount, word: null, paid_at: 'x', paid_by: 'x' });
+  assert.ok(row(await report(db), "ZED BRAVO NG'ECHO").paid, 'a mark under the other spelling is this person\'s');
+  await assert.rejects(portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'GMO', name: "ZED BRAVO NG'ECHO" }, NOW), /Already marked paid/);
+  const mine = await myPoints(db, { name: 'ZED KILO', role: 'GMO', userId: 'u9' }, NOW);
+  assert.ok(mine.leader, 'the phone finds the teams under the sheet\'s fuller spelling');
+});
+
+test('NAMES THAT COULD BE TWO PEOPLE STAY APART: a short name inside two longer ones, and a field officer whose name sits inside a leader\'s', async () => {
+  const two = await report(spelt([], [BR('ZED KILO', 'KONGOWE', { pfCalls: 3 })], [T('KONGOWE', { gmo: 'ZED ALFA KILO' }), T('MBEZI', { gmo: 'ZED BRAVO KILO' })]));
+  assert.deepEqual(zed(two), ['ZED ALFA KILO', 'ZED BRAVO KILO', 'ZED KILO']);
+  const officer = await report(spelt([{ user_id: 'u9', name: 'ZED KILO', role: 'OFFICER' }], [BR('ZED KILO', 'KONGOWE', { pfCalls: 3 })], [T('KONGOWE', { gmo: 'ZED ALFA KILO' })]));
+  assert.deepEqual(zed(officer), ['ZED ALFA KILO', 'ZED KILO']);
+});
+
 test('MARK PAID: a PREMIUM person is recorded with the word and no amount', async () => {
   const db = mk();
   await saveLadder(db, '*', [{ level: 'BRONZE', min: 10, bonus: 1000 }, { level: 'PREMIUM', min: 220, word: 'Legend' }]);

@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #1011.**
+**As of 22 December 2026, after #1012.**
 
 ## In plain words
 
@@ -68,6 +68,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
 - The Points report's money: field officers are now measured on their own bonus table (their phones are recorded under another word, so it was never used for them), and a paid mark stays with the person: it is not written over or made twice, and nothing is marked while some figures cannot be read.
+- One person written two ways (a shorter name on the phone, a curly apostrophe) is one row of the Points report, so nobody is paid twice and the blacklist holds.
 
 **Next, in this order**
 
