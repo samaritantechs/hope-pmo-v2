@@ -12355,6 +12355,8 @@ async function officerAccounts(db, user) {
     hasPasscode: !!u.passcode_hash,
     passcode_set_at: u.passcode_set_at, registered_at: u.registered_at,
     signedIn: !!u.device_id, calls: counts[u.user_id] || 0, created_by: u.created_by,
+    // A lost phone's account is marked by the one definition of it (lost-phone.js): the card's role sorter stands it last.
+    ...(isLostRole(u.role) ? { lost: true } : {}),
   }));
   return { rows: out, count: out.length,
     teams: teamRows.map(t => t.team).filter(Boolean).sort(),

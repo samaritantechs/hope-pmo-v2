@@ -3,6 +3,8 @@
 
      "ROLE SORTER AT (Misimbo ya kuingia / Access codes) please." -- the owner, 1 Dec 2026 (handbook Part 191)
 
+   The card was on Settings; since 12 Dec it is on User management (handbook Part 212), so this check opens it there.
+
    What it proves:
 
      1. THE DROPDOWN is in the card's head and offers every role the codes carry with its count, the lost phones last;
@@ -73,7 +75,7 @@ const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -
 const BENIGN = /favicon|status of 40[0134]|status of 50[03]|ERR_FAILED|Failed to fetch|boot failed|manifest|serviceWorker|sw\.js|Failed to load resource|brand/i;
 const shot = async (page, name) => {
   if (!process.env.SHOTS) return;
-  await page.evaluate(() => { const h = document.getElementById('acRole').closest('.card'); h.scrollIntoView({ block: 'start' }); });      // the card itself, not the top of Settings
+  await page.evaluate(() => { const h = document.getElementById('acRole').closest('.card'); h.scrollIntoView({ block: 'start' }); });      // the card itself, not the top of the screen
   await page.screenshot({ path: path.join(process.env.SHOTS, name), fullPage: false });
 };
 async function pageOf(ctx, label) {
@@ -89,7 +91,7 @@ async function signIn(page, c) {
   await page.fill('#code', c);
   await page.click('#inBtn');
   await page.waitForFunction(() => typeof S === 'object' && !!S.me);
-  await page.evaluate(() => go('settings'));
+  await page.evaluate(() => go('usermgmt'));
   await page.waitForSelector('#acRole');
 }
 /** What the card shows now: the dropdown's value and options, the names showing in order, the count line. */
