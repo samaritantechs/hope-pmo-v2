@@ -83,7 +83,7 @@ import { noticeRefsAsk, noticeSetWithin, markedCopy, noticeKey, NOTICE_PORTAL_WA
 import { extraRefsAsk, extraSetWithin, extraMarkedCopy, EXTRA_PORTAL_WAIT_MS } from './extra-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
-import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing, looseSame, canonNames, wordsOf } from './holders.js';
+import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing, looseSame, canonNames, wordsOf, readHolders, holderIndex } from './holders.js';
 import { ONBOARDING_STARTS, onboardingState } from './onboarding.js';
 import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY, STAFF_CHANGE_ZONE_DEFAULT, STAFF_CHANGE_APPROVER_KEY, STAFF_CHANGE_APPROVER_DEFAULT,
   STAFF_CHANGE_KEYS, STAFF_CHANGE_FILE, STAFF_CHANGE_NOLEVEL, STAFF_CHANGE_DECIDE_WHO, STAFF_CHANGE_KEEP_DAYS, STAFF_CHANGE_DECIDED_SHOWN, STAFF_CHANGE_MINE_SHOWN,
@@ -6967,7 +6967,18 @@ function pointsSameAs_(names, officers = new Set()) {
   const canon = canonNames([...new Set(names.filter(n => !officers.has(pointsNameKey(n))).map(words).filter(w => w.includes(' ')))]);
   return name => { const w = words(name); return w ? canon.get(w) || w : pointsNameKey(name); };
 }
-async function pointsFactsCompute_(db, week, nowMs, only = null) {
+/* A FINISHED WEEK IS ITS OWN LEADERS' (handbook Part 295): who held each team then is on the record (team_holders, Part 121), and the yearly report judges a past month by it (annual.js): the holder at the end of
+   the period, Teams & Staff's name where the record is silent, nobody where it says nobody. Without this, a change of leader moved last week to the new one, who could be paid for it a second time. */
+function pointsTeamsThen_(teamRows, held, on) {
+  if (!held || !held.ok || !held.rows.length) return teamRows;
+  const hist = holderIndex(held.rows);
+  return teamRows.map(t => {
+    const row = { ...t };
+    for (const col of TEAM_ROLE_COLS) { const h = hist.holderAt(t.team, col, on); if (h !== undefined) row[col] = h || null; }
+    return row;
+  });
+}
+async function pointsFactsCompute_(db, week, nowMs, only = null, history = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const to = new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
@@ -6977,7 +6988,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
   const perfRead = () => db.from('performance_records').select('metric, name, value, basis').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
   const visitsRead = () => visitWeekFacts(db, { week, weekEnd, from, to, nowMs });   // the week's follow-up photos, or (from the week checking began) the verified visits
   const teamsRead = readTeamsAll(db);
-  const [teamRows, perf, kept, list, visits, users] = await Promise.all([
+  const [teamRows, perf, kept, list, visits, users, held] = await Promise.all([
     teamsRead,
     // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none. A leader the sheet writes out in full (their phone is shorter) is found by the same
     // reading of a name, so their card makes the one read every other leader's card makes (the one read this adds to /api/call, for them only: without it their performance points are missing).
@@ -6992,6 +7003,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
     // Follow-up visits are small and company-wide: the phone's own points share one reading of them for a minute.
     only ? cachedAnswer(db, 'pointsVisits|' + week, null, nowMs, visitsRead) : visitsRead(),
     pointsRead_(() => named(db.from('call_users').select(only ? 'user_id, name, role' : 'name, role'))),
+    !only && weekEnd < today ? history || readHolders(db, weekEnd, weekEnd) : null,   // one read, for a finished week's report only (the phone's card is always this week; the watch hands its own in)
   ]);
 
   /* CALLS: the kept row of the week if there is one (it is the record that outlives the call logs), else the live board while the logs still
@@ -7021,7 +7033,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
   if (callsState === 'gone' && kept.ok === false && !kept.missing) callsState = 'late';
 
   // One row a person, however their name is spelt (pointsSameAs_).
-  const leaders = allLeaderEntries_(teamRows);
+  const leaders = allLeaderEntries_(pointsTeamsThen_(teamRows, held, weekEnd));
   const onSheet = new Set(leaders.map(e => pointsNameKey(e.name)));
   const userRows = users.ok ? users.rows : [], taskRows = list.ok ? list.rows : [];
   const officers = new Set(userRows.concat(taskRows).filter(r => pointsRoleKey(r.role) === 'FIELD OFFICER' && !onSheet.has(pointsNameKey(r.name))).map(r => pointsNameKey(r.name)));
@@ -7705,37 +7717,40 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
   const last = accomWeekOf(nowMs);
   const weeks = [];                                   // the finished weeks, oldest first
   for (let i = wk.weeks - 1; i >= 0; i--) weeks.push(addDaysKey(last, -7 * i));
+  // The record of who held what, once: it says who led each finished week (pointsTeamsThen_) and when each leader took up their role.
+  const history = await fetchAll(() => db.from('team_holders').select('team, role, name, from_date, to_date'))
+    .then(rows => ({ ok: true, rows }), e => ({ ok: false, rows: [], failed: !holdersTableMissing(e) }));
   // One week after another: the Points report's own reads, through its own cache name, never several weeks of them at once.
   const facts = [];
-  for (const w of weeks) facts.push(await cachedAnswer(db, 'pointsFacts|' + w, user, nowMs, () => pointsFactsCompute_(db, w, nowMs)));
-  const [rosterRead, startsRead] = await Promise.all([
-    (async () => {
-      try {
-        const rows = await fetchAll(() => db.from('call_users').select('name, team, role, is_leader, active, registered_at'));
-        const roster = [], off = [];
-        for (const r of rows) {
-          if (r.is_leader || isLostRole(r.role) || pointsIsNobody(r.name)) continue;
-          if (r.active === false) { off.push(pointsNameKey(r.name)); continue; }       // switched off: not on the list at all
-          const at = r.registered_at ? Date.parse(r.registered_at) : NaN;
-          roster.push({ key: pointsNameKey(r.name), name: String(r.name).trim().replace(/\s+/g, ' '), team: r.team ? String(r.team).trim() : null, since: Number.isFinite(at) ? todayKey(at) : null });
-        }
-        return { ok: true, roster, off };
-      } catch (e) { return { ok: false, roster: [], off: [] }; }
-    })(),
-    (async () => {
-      try {
-        const rows = await fetchAll(() => db.from('team_holders').select('role, name, from_date').in('role', ['gmo', 'opm', 'manager']));
-        const starts = {};
-        for (const r of rows) {
-          const day = String(r.from_date || '').slice(0, 10);
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !pointsNameKey(r.name)) continue;
-          const k = String(r.role || '').trim().toUpperCase() + '|' + pointsNameKey(r.name);
-          if (!starts[k] || day < starts[k]) starts[k] = day;
-        }
-        return { ok: true, starts };
-      } catch (e) { return { ok: false, starts: {} }; }
-    })(),
-  ]);
+  for (const w of weeks) {
+    const compute = () => pointsFactsCompute_(db, w, nowMs, null, history);
+    // A week worked out while the record could not be read is not kept: the report must never meet a week credited without it.
+    facts.push(history.failed ? await compute() : await cachedAnswer(db, 'pointsFacts|' + w, user, nowMs, compute));
+  }
+  const startsRead = (() => {
+    if (!history.ok) return { ok: false, starts: {} };
+    const starts = {};
+    for (const r of history.rows) {
+      const day = String(r.from_date || '').slice(0, 10);
+      if (!['gmo', 'opm', 'manager'].includes(r.role) || !/^\d{4}-\d{2}-\d{2}$/.test(day) || !pointsNameKey(r.name)) continue;
+      const k = String(r.role || '').trim().toUpperCase() + '|' + pointsNameKey(r.name);
+      if (!starts[k] || day < starts[k]) starts[k] = day;
+    }
+    return { ok: true, starts };
+  })();
+  const rosterRead = await (async () => {
+    try {
+      const rows = await fetchAll(() => db.from('call_users').select('name, team, role, is_leader, active, registered_at'));
+      const roster = [], off = [];
+      for (const r of rows) {
+        if (r.is_leader || isLostRole(r.role) || pointsIsNobody(r.name)) continue;
+        if (r.active === false) { off.push(pointsNameKey(r.name)); continue; }       // switched off: not on the list at all
+        const at = r.registered_at ? Date.parse(r.registered_at) : NaN;
+        roster.push({ key: pointsNameKey(r.name), name: String(r.name).trim().replace(/\s+/g, ' '), team: r.team ? String(r.team).trim() : null, since: Number.isFinite(at) ? todayKey(at) : null });
+      }
+      return { ok: true, roster, off };
+    } catch (e) { return { ok: false, roster: [], off: [] }; }
+  })();
   const inWeeks = facts.map((f, i) => ({
     week: weeks[i],
     callsState: f.sources && f.sources.calls ? f.sources.calls.state : 'gone',

@@ -480,6 +480,17 @@ test('NAMES THAT COULD BE TWO PEOPLE STAY APART: a short name inside two longer 
   assert.deepEqual(zed(officer), ['ZED ALFA KILO', 'ZED KILO']);
 });
 
+test('A FINISHED WEEK IS ITS OWN LEADERS\': a change of leader afterwards does not move last week to the new one, so nobody is paid for it twice; the running week is today\'s', async () => {
+  const held = (name, from, to) => ({ team: 'KONGOWE', role: 'gmo', name, from_date: from, to_date: to, source: 'app' });
+  const db = mk({ teams: [T('KONGOWE', { gmo: 'ZED KILO' })], team_holders: [held('GRACE GMO', '2026-11-01', WEEK_END), held('ZED KILO', '2026-12-14', '9999-12-31')] });
+  await saveLadder(db, '*', LADDER_GENERAL);
+  const r = await report(db);
+  assert.ok(row(r, 'GRACE GMO').parts.performance > 0, 'the week is the leader\'s who held the team then');
+  assert.deepEqual(r.rows.filter(x => x.name === 'ZED KILO' && x.parts.performance != null), [], 'the newcomer gets none of a week they did not lead');
+  const running = await portalApi(db, FINANCE, 'pointsReport', { weekOf: '2026-12-14' }, NOW);
+  assert.equal(row(running, 'ZED KILO').teams, 'KONGOWE', 'the running week is today\'s leader');
+});
+
 test('MARK PAID: a PREMIUM person is recorded with the word and no amount', async () => {
   const db = mk();
   await saveLadder(db, '*', [{ level: 'BRONZE', min: 10, bonus: 1000 }, { level: 'PREMIUM', min: 220, word: 'Legend' }]);
