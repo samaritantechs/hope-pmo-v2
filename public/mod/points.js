@@ -77,6 +77,14 @@ function ptSources_(d){
     var x = s[p[0]];
     if (x && x.state && x.state !== 'ok') out.push(p[1] + ': chanzo ' + (x.state === 'missing' ? 'hakipo' : 'hakikusomeka') + ', pointi zake hazikupimwa. / the source is ' + (x.state === 'missing' ? 'missing' : 'unreadable') + ', its points were not measured.');
   });
+  // the follow-up visits (handbook Part 275): photos count unchecked until the table is there and somebody checks, and in the weeks before that; the extra for a
+  // customer who paid needs the payments of that week
+  var fu = s.followup || {}, extra = d.config && d.config.weights && d.config.weights.followupPaid > 0;
+  if (fu.state === 'ok' && fu.ready === false) out.push('Ufuatiliaji: picha zinahesabiwa bila kuhakikiwa hadi ' + esc(fu.file) + ' iendeshwe. / Follow-up: photos count without being verified until ' + esc(fu.file) + ' is run.');
+  if (fu.state === 'ok' && fu.ready && !fu.since) out.push('Ufuatiliaji: picha zinahesabiwa bila kuhakikiwa mpaka ziara ya kwanza ihakikiwe kwenye kichupo cha Ukaguzi wa ziara. / Follow-up: photos count without being verified until the first visit is checked on the Visit check tab.');
+  if (fu.state === 'ok' && fu.ready && fu.since && !fu.verified) out.push('Ufuatiliaji: wiki hii ni ya kabla ya ukaguzi kuanza (wiki ya ' + esc(fu.since) + '), kwa hiyo picha zinahesabiwa bila kuhakikiwa. / Follow-up: this week is from before checking began (week of ' + esc(fu.since) + '), so photos count without being verified.');
+  if (fu.state === 'ok' && fu.ready && extra && fu.paid === 'gone') out.push('Ufuatiliaji: malipo ya wiki hiyo hayapo tena, kwa hiyo nyongeza ya aliyelipa haikuhesabiwa. / Follow-up: the payments of that week are no longer kept, so the extra for a customer who paid was not worked out.');
+  if (fu.state === 'ok' && fu.ready && extra && fu.paid === 'failed') out.push('Ufuatiliaji: malipo hayakusomeka sasa, kwa hiyo nyongeza ya aliyelipa haikuhesabiwa. / Follow-up: the payments could not be read just now, so the extra for a customer who paid was not worked out.');
   return out;
 }
 
@@ -117,6 +125,8 @@ function ptRow_(r){
     : money(f.calls) + ' wateja / customers' + (f.dials != null ? ' · ' + money(f.dials) + ' majaribio / dials' : '') + (f.talkSecs != null ? ' · ' + fmtDur(Math.round(f.talkSecs)) : '');
   var tasks = f.onTime == null && f.late == null ? 'haijapimwa / not measured' : money(f.onTime || 0) + ' kwa wakati / on time · ' + money(f.late || 0) + ' kuchelewa / late';
   var follow = f.followup == null ? 'haijapimwa / not measured' : money(f.followup) + ' wateja / customers';
+  if (f.followupPaid) follow += ' · ' + money(f.followupPaid) + ' walilipa baada ya ziara / paid after the visit';
+  if (f.followupWaiting) follow += ' · ' + money(f.followupWaiting) + ' zinasubiri ukaguzi / waiting to be checked';
   var level = r.blacklisted ? '—' : r.level ? esc(r.level) + (r.level === 'PREMIUM' ? ' · ' + esc(r.word || '') : r.amount != null ? ' · TZS ' + money(r.amount) : '') : '—';
   var ladder = r.ladder === '*' ? 'ngazi ya wote / the general ladder' : r.ladder ? 'ngazi ya ' + esc(r.ladder) + ' / the ' + esc(r.ladder) + ' ladder' : 'hakuna ngazi / no ladder';
   var locked = (r.locked || []).map(function(x){
@@ -245,7 +255,8 @@ var PT_WLABELS_ = [['calls', 'Simu: pointi kwa kila mteja / Calls: points for ea
   ['performance', 'Utendaji: pointi kwa kila asilimia / Performance: points for each percentage point'],
   ['perfCap', 'Kikomo cha asilimia moja ya utendaji / The most one measure may count (%)'],
   ['checklist', 'Kazi kwa wakati / A daily task on time'], ['checklistLate', 'Kazi kwa kuchelewa / A daily task late'],
-  ['followup', 'Mteja wa ufuatiliaji wa imprest / A follow-up customer photographed']];
+  ['followup', 'Mteja wa ziara ya ufuatiliaji wa imprest / An imprest follow-up customer visited'],
+  ['followupPaid', 'Nyongeza: mteja aliyelipa baada ya ziara iliyohakikiwa / Extra: a verified visit whose customer then paid']];
 function ptWeightsCard_(d){
   var w = d.config.weights || {}, def = d.config.defaults || {};
   return '<div class="card" id="ptWeightsCard"><div class="card-h">Uzito wa pointi / Point weights<span class="sub">admin pekee / admin only</span></div><div style="padding:12px 14px">'

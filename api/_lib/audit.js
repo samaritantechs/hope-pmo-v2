@@ -120,6 +120,9 @@ export const AUDITED = new Set([
   /* Recommendations (handbook Part 265): logging what is weak in a named person, a team or a zone, and taking an entry back. The record shows who and when and
      which subject (key: the staff's registry id, or the team or zone) or which entry; never the boxes ticked or the comment, which KEEP does not hold. */
   'recommAdd', 'recommWithdraw',
+  /* The Visit check (handbook Part 275): verifying or rejecting a leader's visit photos, or undoing it. A verified visit earns points, so it is on the record: who and when,
+     the REF, the trip (key) and the verdict (what); never the note, which KEEP does not hold. */
+  'visitCheckDecide',
   /* Promotion recommendations (handbook Part 267): putting a named person forward, closing a case, and an asked person giving a rating on one. The record shows who and when and which
      case or person (key); the outcome of a closing (what: one of four fixed words); never a note, a comment or the rating, which KEEP does not hold. */
   'promoAdminOpen', 'promoAdminClose', 'promoRate',

@@ -269,11 +269,11 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   const db = mkdb();
   const m = load(db, { holds: ['settings', 'pointsrep'], answer });
   await m.win.VIEWS.pointsrep();
-  // the weights: the six boxes, in the server's keys
-  for (const [k, v] of [['calls', '2'], ['performance', '1'], ['perfCap', '120'], ['checklist', '5'], ['checklistLate', '2'], ['followup', '10']]) m.box('ptW_' + k, v);
+  // the weights: the seven boxes, in the server's keys
+  for (const [k, v] of [['calls', '2'], ['performance', '1'], ['perfCap', '120'], ['checklist', '5'], ['checklistLate', '2'], ['followup', '10'], ['followupPaid', '3']]) m.box('ptW_' + k, v);
   m.win.ptWeightsSave_();
   await new Promise(r => setImmediate(r));
-  assert.deepEqual(J(sent[0]), ['pointsConfigSave', { what: 'weights', weights: { calls: '2', performance: '1', perfCap: '120', checklist: '5', checklistLate: '2', followup: '10' } }]);
+  assert.deepEqual(J(sent[0]), ['pointsConfigSave', { what: 'weights', weights: { calls: '2', performance: '1', perfCap: '120', checklist: '5', checklistLate: '2', followup: '10', followupPaid: '3' } }]);
   assert.ok(/Imehifadhiwa: uzito/.test(m.toasts[m.toasts.length - 1][0]));
   // the ladder: only a level with something typed is sent; PREMIUM sends the word and no bonus
   for (const [L, min, bonus] of [['BRONZE', '50', '5000'], ['SILVER', '', ''], ['GOLD', '', ''], ['TITANIUM', '', '']]) { m.box('ptL_' + L + '_min', min); m.box('ptL_' + L + '_bonus', bonus); m.box('ptL_' + L + '_src', ''); m.box('ptL_' + L + '_nmin', ''); }
@@ -308,14 +308,14 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   const bad = load(db, { holds: ['settings', 'pointsrep'], confirm: false, answer: (fn, a) => { if (fn === 'pointsReport') return portalApi(db, ADMIN, fn, a, NOW).then(r => { r.config.source = { ...r.config.source, weights: 'invalid' }; return r; }); sent.push([fn, a]); return { ok: true }; } });
   await bad.win.VIEWS.pointsrep();
   const before = sent.length;
-  for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup']) bad.box('ptW_' + k, '1');
+  for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid']) bad.box('ptW_' + k, '1');
   bad.win.ptWeightsSave_();
   assert.equal(sent.length, before, 'refused to start the row afresh: nothing was sent');
   assert.equal(bad.confirms.length, 1);
   assert.ok(/The weights|uzito/i.test(bad.win.S.tail) || /points weights/.test(bad.win.S.tail), 'the card says in red that the row cannot be read');
   const agree = load(db, { holds: ['settings', 'pointsrep'], confirm: true, answer: (fn, a) => { if (fn === 'pointsReport') return portalApi(db, ADMIN, fn, a, NOW).then(r => { r.config.source = { ...r.config.source, weights: 'invalid' }; return r; }); sent.push([fn, a]); return { ok: true }; } });
   await agree.win.VIEWS.pointsrep();
-  for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup']) agree.box('ptW_' + k, '1');
+  for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid']) agree.box('ptW_' + k, '1');
   agree.win.ptWeightsSave_();
   await new Promise(r => setImmediate(r));
   assert.equal(sent[sent.length - 1][1].overwriteUnreadable, true, 'agreed: the server is told it may start the row afresh');
@@ -325,7 +325,7 @@ test('A REFUSAL IS SAID, NEVER SWALLOWED, BY EVERY ACTION OF THE SCREEN: the thr
   const refusal = 'the server says no';
   const m = load(mkdb(), { holds: ['settings', 'pointsrep'], answer: (fn) => (fn === 'pointsReport' ? undefined : new Error(refusal)) });
   await m.win.VIEWS.pointsrep();
-  for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup']) m.box('ptW_' + k, '1');
+  for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid']) m.box('ptW_' + k, '1');
   for (const L of ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM']) for (const f of ['min', 'bonus', 'word', 'src', 'nmin']) m.box('ptL_' + L + '_' + f, L === 'BRONZE' && f === 'min' ? '50' : L === 'BRONZE' && f === 'bonus' ? '5000' : '');
   m.box('ptBlackText', 'x');
   m.win.S.ptOpen = { role: 'GMO', name: 'GRACE GMO' };

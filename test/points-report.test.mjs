@@ -32,6 +32,8 @@ const PM = (metric, name, value, basis, week = WEEK) => ({ period: 'week', perio
 const BR = (name, team, o = {}) => ({ name, team, dials: 10, calls: 5, duration: 600, otherDuration: 0, portfolio: 8, nonPortfolio: 2, connected: 5, customers: 5, pfDials: 9, pfCalls: 5, ...o });
 const CK = (name, role, day, item, ticked, late, o = {}) => ({ day, weekday: 'Mon', code: 'SECRET-CODE-' + name, name, role, item_id: item, activity: 'ACT', cutoff: '10:00', ticked_at: ticked ? day + 'T08:00:00.000Z' : null, late, photo: 'SECRET-PHOTO-DATA', photo_bytes: 99, photo_at: null, created_at: day + 'T07:00:00.000Z', ...o });
 const FP = (by, ref, at, imprest) => ({ id: by + ref + at, ref, docket_key: null, team: 'KONGOWE', party: 'C', photo: 'PIC', taken_by: by, taken_at: at, imprest_id: imprest });
+/* A visit somebody verified (handbook Part 275): only verified visits count once the table is there. */
+const VC = (ref, day, o = {}) => ({ imprest_id: 'imp1', ref, verdict: 'verified', note: null, taken_by: 'ASHA OFFICER', team: 'KONGOWE', visit_day: day, checked_by: 'PILI PMO', checked_at: day + 'T12:00:00.000Z', ...o });
 
 /* THE WEEK, BY HAND (default weights: a call 1, a percentage point 1 up to 150, a task on time 4, late 2, a follow-up customer 10):
      GRACE GMO   leads KONGOWE + MBEZI: sales (80+100)/(100+100) = 90, collection (90+70)/200 = 80, recovery 60/100 = 60 -> 230; 12 calls -> 242
@@ -60,6 +62,7 @@ const book = (o = {}) => ({
     FP('ASHA OFFICER', 'R3', '2026-12-09T11:00:00.000Z', null),             // not on an imprest trip: nothing
     FP('ASHA OFFICER', 'R4', '2026-12-15T11:00:00.000Z', 'imp2'),           // the next week
   ],
+  followup_visit_checks: [VC('R1', '2026-12-08'), VC('R2', '2026-12-09')],
   ...o,
 });
 const BOARD = [BR('GRACE GMO', 'KONGOWE', { pfCalls: 12 }), BR('ASHA OFFICER', 'KONGOWE', { pfCalls: 40, pfDials: 55, duration: 1200 }), BR('BAKARI OFFICER', 'MBEZI', { pfCalls: 0, pfDials: 6, duration: 30 })];
@@ -144,8 +147,8 @@ test('THE SOURCES: every figure of the hand-worked week, each part adding up to 
   const p = row(r, 'PILI PMO');
   assert.deepEqual(p.parts, { calls: null, performance: 150, checklist: null, followup: null }, 'a metric counts up to the cap: 200% reads 150'); assert.deepEqual(p.facts.perf, { sales: 200, collection: null, recovery: null });
   const a = row(r, 'ASHA OFFICER');
-  assert.deepEqual(a.parts, { calls: 40, performance: null, checklist: 14, followup: 20 }, '3 on time x 4 + 1 late x 2; two customers (a customer once however many pictures); the unticked and the next week and the picture off a trip are nothing');
-  assert.equal(a.role, 'FIELD OFFICER'); assert.deepEqual(a.facts, { calls: 40, dials: 55, talkSecs: 1200, perf: null, onTime: 3, late: 1, followup: 2 });
+  assert.deepEqual(a.parts, { calls: 40, performance: null, checklist: 14, followup: 20 }, '3 on time x 4 + 1 late x 2; two verified customers (a customer once however many pictures); the unticked and the next week and the picture off a trip are nothing');
+  assert.equal(a.role, 'FIELD OFFICER'); assert.deepEqual(a.facts, { calls: 40, dials: 55, talkSecs: 1200, perf: null, onTime: 3, late: 1, followup: 2, followupPaid: 0, followupWaiting: 0 });
   const b = row(r, 'BAKARI OFFICER');
   assert.deepEqual(b.parts, { calls: 0, performance: null, checklist: null, followup: null }, 'rang and spoke to nobody: a MEASURED nought, the others not measured');
   assert.equal(b.total, 0); assert.equal(b.measured, 1);
@@ -200,7 +203,8 @@ test('THE COST: one read of each source, the call board through its ONE function
   for (const t of ['call_logs', 'defaulter_snapshots', 'repayment_snapshots', 'followup_status', 'loans']) assert.ok(!log.tables.includes(t), t + ' is not read');
   const count = t => log.tables.filter(x => x === t).length;
   assert.equal(count('performance_records'), 1, 'the second report inside the minute is the first one\'s facts');
-  assert.equal(count('checklist_entries'), 1); assert.equal(count('followup_photos'), 1); assert.equal(count('points_call_weeks'), 1);
+  assert.equal(count('checklist_entries'), 1); assert.equal(count('followup_photos'), 1); assert.equal(count('followup_visit_checks'), 2);        // when checking began (one row, by its index), and the week's checks assert.equal(count('points_call_weeks'), 1);
+  assert.equal(count('received_payments'), 1, 'the verified customers\' payments, once');
   assert.equal(count('points_payouts'), 2, 'what was marked paid is read fresh every time');
 });
 
@@ -338,7 +342,7 @@ test('THE PILOT LEAVES THE BLACKLISTED OUT of the spread and of the ladder it su
 
 test('THE WEIGHTS: saved in Settings they change every figure; cleared they are the starting values again', async () => {
   const db = mk();
-  const w = { calls: 2, performance: 0, perfCap: 100, checklist: 1, checklistLate: 0, followup: 5 };
+  const w = { calls: 2, performance: 0, perfCap: 100, checklist: 1, checklistLate: 0, followup: 5, followupPaid: 3 };
   const s = await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights: w }, NOW);
   assert.deepEqual(s.weights, w);
   const r = await report(db);

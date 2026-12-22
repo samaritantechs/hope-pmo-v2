@@ -4061,6 +4061,20 @@
    "who can bring back a field officer i switched off",
    "can i switch off a field officer of another zone",
    "can a gmo switch off a driver who left"
+  ],
+  "hr-visit-check": [
+   "Picha nilizopiga za ziara ya mteja zinahesabiwaje kwenye pointi?",
+   "Nani anahakiki picha za ziara ya ufuatiliaji?",
+   "Where is the visit check tab and what is it for?",
+   "Kwa nini ziara yangu inasoma Inasubiri?",
+   "Can I verify my own visit?",
+   "Mbona picha zangu za ufuatiliaji hazijahesabiwa kwenye pointi?",
+   "What happens when a visit is rejected?",
+   "Mteja akilipa baada ya ziara napata pointi za ziada?",
+   "Why can't I check my own follow-up visit photo?",
+   "Ukaguzi wa ziara upo wapi kwenye menu?",
+   "Who verifies a leader's defaulter visit photo?",
+   "Nawezaje kuhakiki ziara ya afisa wangu?"
   ]
  }
 }

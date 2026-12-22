@@ -33,7 +33,7 @@ const PUBLIC = new URL('../public/', import.meta.url).pathname;
    core first, so every slice that starts and ends inside one module still works; a slice that
    starts in a module and ends in the core bounds itself with page('name') instead. */
 const appCore = () => readFileSync(join(PUBLIC, 'app.html'), 'utf-8');
-const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'points', 'recomm', 'bundle', 'bundlerep'];
+const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'points', 'recomm', 'visitchk', 'bundle', 'bundlerep'];
 const page = name => readFileSync(join(PUBLIC, 'mod', name + '.js'), 'utf-8');
 const appSrc = () => appCore() + '\n' + MODS.map(page).join('\n');
 const scratch = mkdtempSync(join(tmpdir(), 'pages-'));
@@ -1317,7 +1317,8 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   // at the top of each, and carry pane: instead of a place in this order.
   // Part 263 (21 Dec): the Staff changes tab (the HR shift and inactivation workflow) sits right after the advance desk's staff register.
   // Part 271 (22 Dec): the Bundle Reports tab (usage only) stands where the request tab stood; the requests are a service of Finance (a pane: no place of its own in this order).
-  const expected = ['teams', 'advstaff', 'staffchg', 'recomm', 'bundlerep', 'grp_funds', 'grp_finance',
+  // Part 275 (22 Dec): the Visit check tab (a leader's follow-up visit photos, verified or rejected) sits right after Recommendations.
+  const expected = ['teams', 'advstaff', 'staffchg', 'recomm', 'visitchk', 'bundlerep', 'grp_funds', 'grp_finance',
     'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');

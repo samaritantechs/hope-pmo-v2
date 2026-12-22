@@ -53,6 +53,7 @@ import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, impre
   imprestRoutes, imprestRoutesSave, imprestConfirm, imprestRelease,
   imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck,
   imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto, imprestRecord } from './imprest.js';
+import { visitCheckList, visitCheckPhoto, visitCheckDecide, visitWeekFacts, VISIT_FILE } from './visits.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -6764,7 +6765,8 @@ function accomRoleKeyFromLabel_(label) {
      performance  performance_records (the weekly report's stamped weeks), through perfOfTeamRows, the
                   SAME arithmetic the five stars use (stars.js).
      checklist    checklist_entries: the tasks ticked on time and late (never the code or the photo).
-     follow-up    followup_photos taken on an imprest follow-up trip (imprest_id), a customer once a week.
+     follow-up    followup_photos taken on an imprest follow-up trip (imprest_id), a customer once a week; from the week of the first visit check (the table of
+                  db/RUN-ME-131) only the VERIFIED visits count, and a customer who then paid earns the followupPaid weight besides (visits.js, handbook Part 275).
    A source that cannot be read is null for everybody and the report says which and why (a missing table
    names its file): silence would read as "nobody earned any", the thing the owner asked never to see.
    THERE IS NO DEFAULT LADDER: until the owner saves one nobody is given a level or a bonus, and this
@@ -6807,12 +6809,12 @@ async function pointsFactsCompute_(db, week, nowMs) {
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const to = new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const today = todayKey(nowMs);
-  const [teamRows, perf, kept, list, photos, users] = await Promise.all([
+  const [teamRows, perf, kept, list, visits, users] = await Promise.all([
     readTeamsAll(db),
     pointsRead_(() => db.from('performance_records').select('metric, name, value, basis').eq('period', 'week').eq('period_start', week).eq('scope', 'team')),
     pointsRead_(() => db.from('points_call_weeks').select('name, team, pf_calls, pf_dials, talk_secs').eq('week_start', week)),
     pointsRead_(() => db.from('checklist_entries').select('day, name, role, ticked_at, late').gte('day', week).lte('day', weekEnd).not('ticked_at', 'is', null)),
-    pointsRead_(() => db.from('followup_photos').select('taken_by, ref, taken_at').not('imprest_id', 'is', null).gte('taken_at', from).lt('taken_at', to)),
+    visitWeekFacts(db, { week, weekEnd, from, to, nowMs }),                 // the week's follow-up photos, or (from the week checking began) the verified visits
     pointsRead_(() => db.from('call_users').select('name, role')),
   ]);
 
@@ -6866,20 +6868,15 @@ async function pointsFactsCompute_(db, week, nowMs) {
     list_.set(key, x);
   }
   for (const [key, x] of list_) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size) p.roles.add(roleOfUser.get(key) || pointsRoleKey(x.role)); }
-  // Follow-up: customers photographed on an imprest trip, a customer once however many pictures.
-  const trips = new Map();
-  if (photos.ok) for (const r of photos.rows) {
-    const key = pointsNameKey(r.taken_by), ref = String(r.ref == null ? '' : r.ref).trim(); if (!key || !ref) continue;
-    const x = trips.get(key) || { name: r.taken_by, refs: new Set() };
-    x.refs.add(ref); trips.set(key, x);
-  }
-  for (const [key, x] of trips) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
+  // Follow-up: customers photographed on an imprest trip (a verified visit from the week checking began), a customer once however many pictures.
+  for (const [key, x] of visits.byKey) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {
     const teams = [...p.teams].sort();
-    const c = callsBy.get(p.key), l = list_.get(p.key), t = trips.get(p.key);
+    const c = callsBy.get(p.key), l = list_.get(p.key), t = visits.byKey.get(p.key);
+    const seen = t && !(visits.verified && !t.decided && t.waiting.size);       // only photos nobody has looked at: not measured yet, never a nought
     const lw = p.leader && perfRows ? perfOfTeamRows(perfRows, teams) : null;
     const haveWeek = lw && (lw.sales != null || lw.collection != null || lw.recovery != null);
     out.push({
@@ -6888,7 +6885,9 @@ async function pointsFactsCompute_(db, week, nowMs) {
         calls: c ? c.calls : null, dials: c ? c.dials : null, talkSecs: c ? c.talk : null,
         perf: haveWeek ? { sales: lw.sales, collection: lw.collection, recovery: lw.recovery } : null,
         onTime: l ? l.onTime : null, late: l ? l.late : null,
-        followup: t ? t.refs.size : null,
+        followup: seen ? t.refs.size : null,
+        followupPaid: seen && visits.paid === 'ok' ? t.paidRefs.size : null,
+        followupWaiting: t && visits.verified ? t.waiting.size : null,
       },
     });
   }
@@ -6897,7 +6896,7 @@ async function pointsFactsCompute_(db, week, nowMs) {
     week, weekEnd, people: out,
     sources: { calls: { state: callsState, keptRows: callsState === 'kept' ? kept.rows.length : 0, tableReady: !(kept.ok === false && kept.missing) },
       performance: { ...pointsSet_(perf), rows: perf.ok ? perf.rows.length : 0 },
-      checklist: pointsSet_(list), followup: pointsSet_(photos), people: pointsSet_(users) },
+      checklist: pointsSet_(list), followup: { state: visits.state, ready: visits.ready, verified: visits.verified, since: visits.since, paid: visits.paid, file: VISIT_FILE }, people: pointsSet_(users) },
   };
 }
 
@@ -14726,6 +14725,7 @@ const FN = {
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, hopeAdminWatch, financeSummary,
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
   recommMine, recommAdd, recommWithdraw,
+  visitCheckList, visitCheckPhoto, visitCheckDecide,
   promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
   bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen, bundleUsage,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
@@ -15237,6 +15237,8 @@ const FN_TAB = {
   hopeAdminChanges: ['hopeadmin'], hopeAdminChangeDecide: ['hopeadmin'],
   // Recommendations (portal-core.js, handbook Part 265): the tab's own three; the person is picked with dedStaffFind, HR's one name search, widened above.
   recommMine: ['recomm'], recommAdd: ['recomm'], recommWithdraw: ['recomm'],
+  /* THE VISIT CHECK (handbook Part 275): the visits, one photo and the verify or reject, for whoever holds the tab. */
+  visitCheckList: ['visitchk'], visitCheckPhoto: ['visitchk'], visitCheckDecide: ['visitchk'],
   // Promotion recommendations (portal-core.js, handbook Part 267): the admin's card on Hope Admin, four functions behind the hopeadmin tab's gate; the person is picked with dedStaffFind (widened above).
   // promoMine and promoRate are the ASKED people's: they have NO entry here on purpose, because a role that is asked may hold no tab at all. Each decides for itself (the case is open, it names the
   // person's role, it is not about the person), and promoRate is on the wall of a view-only code (AUDITED).

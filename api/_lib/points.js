@@ -27,7 +27,10 @@
                   performance_records (perfOfTeamRows), never worked out a second time.
      checklist    4 for each daily task ticked on time, 2 for each ticked late (checklist_entries).
      followup     10 for each customer photographed on an imprest follow-up trip (followup_photos with an
-                  imprest id), a customer once a week however many pictures.
+                  imprest id), a customer once a week however many pictures. From the week of the first visit
+                  check only a visit somebody has VERIFIED counts (the Visit check tab, handbook Part 275).
+     followupPaid extra for each of those customers who then paid (visits.js: from the visit day up to seven
+                  days after). 0 until the owner types a number: it is a pay number.
    A source that was NOT MEASURED is null and is never a nought: nothing came from it, and the report
    says so ("—"). A person with nothing measured at all has total null, not 0.
 
@@ -52,8 +55,8 @@ export const POINTS_PREMIUM_WORD = 'PREMIUM';
 export const POINTS_SOURCES = ['calls', 'performance', 'checklist', 'followup'];
 export const POINTS_GENERAL = '*';
 
-export const POINTS_WEIGHT_DEFAULTS = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10 };
-const WEIGHT_LIMITS = { calls: [0, 1000], performance: [0, 100], perfCap: [50, 1000], checklist: [0, 1000], checklistLate: [0, 1000], followup: [0, 1000] };
+export const POINTS_WEIGHT_DEFAULTS = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 };
+const WEIGHT_LIMITS = { calls: [0, 1000], performance: [0, 100], perfCap: [50, 1000], checklist: [0, 1000], checklistLate: [0, 1000], followup: [0, 1000], followupPaid: [0, 1000] };
 export const POINTS_MIN_MAX = 1000000;
 export const POINTS_BONUS_MAX = 10000000;
 export const POINTS_BLACKLIST_MAX = 200;
@@ -105,7 +108,7 @@ export function pointsSource(stored, kind) {
   return (kind === 'list' ? Array.isArray(o) : plainObject_(o)) ? 'saved' : 'invalid';
 }
 
-/** The six weights, every one of them a number: what the row holds where it holds a valid number, the starting value where it does not.
+/** The seven weights, every one of them a number: what the row holds where it holds a valid number, the starting value where it does not.
     Never throws. */
 export function pointsWeightsOf(stored) {
   const o = parse_(stored);
@@ -119,11 +122,12 @@ export function pointsWeightsOf(stored) {
   }
   return out;
 }
-/** What the Settings card saves: all six, each inside its limits. { weights } or { why } (the words to show). */
+/** What the Settings card saves: all seven, each inside its limits. { weights } or { why } (the words to show). */
 export function pointsWeightsCheck(raw) {
   if (!plainObject_(raw)) return { why: 'Uzito unahitajika. / The weights are required.' };
   const labels = { calls: 'Simu / Calls', performance: 'Utendaji / Performance', perfCap: 'Kikomo cha utendaji (%) / Performance cap (%)',
-    checklist: 'Kazi kwa wakati / Task on time', checklistLate: 'Kazi kwa kuchelewa / Task late', followup: 'Mteja wa ufuatiliaji / Follow-up customer' };
+    checklist: 'Kazi kwa wakati / Task on time', checklistLate: 'Kazi kwa kuchelewa / Task late', followup: 'Mteja wa ufuatiliaji / Follow-up customer',
+    followupPaid: 'Mteja aliyelipa baada ya ziara / Visited customer who then paid' };
   const weights = {};
   for (const k of Object.keys(POINTS_WEIGHT_DEFAULTS)) {
     const [min, max] = WEIGHT_LIMITS[k];
@@ -143,7 +147,7 @@ export function pointsWeightsText(weights) {
    THE POINTS A PERSON EARNED
    ------------------------------------------------------------------------------------------------ */
 
-/** A week's points from its figures. `facts` is { calls, perf: { sales, collection, recovery } | null, onTime, late, followup }: a number where
+/** A week's points from its figures. `facts` is { calls, perf: { sales, collection, recovery } | null, onTime, late, followup, followupPaid }: a number where
     the source was measured, null where it was not. Returns each source's points (null = not measured), `total` (the sum of the parts as
     shown, so the parts always add up to it; null when nothing was measured) and `measured` (how many sources had a figure). */
 export function pointsEarn(facts, weights) {
@@ -157,7 +161,7 @@ export function pointsEarn(facts, weights) {
   }
   const onTime = n(f.onTime), late = n(f.late);
   const checklist = onTime == null && late == null ? null : Math.round((onTime || 0) * w.checklist + (late || 0) * w.checklistLate);
-  const followup = n(f.followup) == null ? null : Math.round(n(f.followup) * w.followup);
+  const followup = n(f.followup) == null ? null : Math.round(n(f.followup) * w.followup + (n(f.followupPaid) || 0) * w.followupPaid);
   const parts = { calls, performance, checklist, followup };
   const have = POINTS_SOURCES.map(k => parts[k]).filter(v => v != null);
   return { ...parts, total: have.length ? have.reduce((s, v) => s + v, 0) : null, measured: have.length };
