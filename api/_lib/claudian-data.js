@@ -34,7 +34,7 @@
 import { wordsOf, keyHit } from './claudian-cards.js';
 import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { wholePct } from './recovery.js';
-import { reportCoreForPortal, scopedUser, scopeFor } from './call-core.js';
+import { reportCoreForPortal, scopedUser, scopeFor, ripotiSeeOf } from './call-core.js';
 import { portalApi } from './portal-core.js';
 
 /** The raw gated user of a portal person (their ACCESS CODE is in it): kept BESIDE the subject, never on it, so nothing can stringify, log or send it. The portal's own door is asked as
@@ -237,9 +237,12 @@ const scopeKey = teams => (teams ? teams.map(K).filter(Boolean).sort().join(',')
 const pair = (n, p) => n + '/' + p;
 
 /** TODAY'S AND THIS WEEK'S CALLS BY TEAM, from the Calls report of the person's own teams (every registered active officer is listed, at zero). */
-async function readCalls(db, teams, nowMs, fmt) {
+async function readCalls(db, teams, nowMs, fmt, subject, see) {
   const today = todayKey(nowMs), mon = weekMondayKey(nowMs);
-  const rep = await reportCoreForPortal(db, { teams }, { from: mon, to: today }, nowMs);
+  /* A PHONE LEADER READS THE CALLS OF THE LEVELS THEIR RIPOTI GIVES THEM, NO MORE (the owner, 12 Dec 2026: "no cross-level visibility without an explicit grant"; handbook Part 272):
+     `see` is the allowance the phone's own Ripoti works by (ripotiSeeOf), null for everybody else, and the report leaves out every line it does not give, so the teams' counts and the
+     names of who made no call are those of the levels the person may see. It is the server's own argument, never the browser's. */
+  const rep = await reportCoreForPortal(db, { teams }, { from: mon, to: today }, nowMs, see ? { see } : undefined);
   const T = new Map();
   const team = name => { const k = K(name) || '(no team)'; if (!T.has(k)) T.set(k, { name: clean(name) || '(no team)', officers: 0, none: 0, callsToday: 0, pfToday: 0, callsWeek: 0, pfWeek: 0, noneNames: [] }); return T.get(k); };
   const todayBy = new Map();
@@ -698,12 +701,15 @@ async function readOne(db, subject, id, nowMs, fmt, clock) {
   const perPerson = id === 'mine' || id === 'advance' || id === 'leave';
   const teams = perPerson ? null : await teamsOf(db, subject, nowMs);
   if (Array.isArray(teams) && !teams.length) return { lines: ['No teams are in this person\'s scope, so there is nothing to report.'], teams, ms: 0 };
-  const key = id + '|' + todayKey(nowMs) + '|' + (perPerson ? ownKey(subject) + '|' + scopeSigOf(subject) : scopeKey(teams)) + '|' + (id === 'standing' ? fmt.std.sales + '/' + fmt.std.col + '/' + fmt.std.rec : '');
+  /* The calls of a phone leader are read for the levels their Ripoti gives them, and a reading is shared only between people given the same levels: the allowance is in the key. The three
+     reads it needs (the rule, the teams' positions, the administrator test) are the ones the phone's report keeps (a minute, a few seconds, shared while in flight): a leader's second question pays none. */
+  const see = (id === 'calls' && subject && subject.source === 'call' && subject.cu) ? await ripotiSeeOf(db, subject.cu, nowMs) : null;
+  const key = id + '|' + todayKey(nowMs) + '|' + (perPerson ? ownKey(subject) + '|' + scopeSigOf(subject) : scopeKey(teams)) + '|' + (id === 'standing' ? fmt.std.sales + '/' + fmt.std.col + '/' + fmt.std.rec : (see ? 'see:' + see.sig + ':' + see.selfUid : ''));
   const c = kept.get(key);
   // A finished reading is kept for the view's own time (TTL); one still being made is shared (twelve people asking in the same minute are one read), unless it has outlived the host's own sixty seconds: that one is dead.
   if (c && nowMs - c.at < (c.done ? c.ttl : DATA_STUCK_MS)) return c.done ? c.p.then(v => ({ ...v, kept: true })) : c.p;
   const t0 = clock();
-  const p = Promise.resolve().then(() => READ[id](db, teams, nowMs, fmt, subject)).then(lines => ({ lines, teams, ms: clock() - t0 }));
+  const p = Promise.resolve().then(() => READ[id](db, teams, nowMs, fmt, subject, see)).then(lines => ({ lines, teams, ms: clock() - t0 }));
   const e = { at: nowMs, p, done: false, ttl: TTL[id] || DATA_TTL_MS };
   kept.set(key, e);
   // a reading that failed is not kept: the next question tries again (and a dead one replaced by a newer reading is not taken out from under it)

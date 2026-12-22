@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #985.**
+**As of 22 December 2026, after #986.**
 
 ## In plain words
 
@@ -42,6 +42,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - The app's update notice only asks people to update: the dialog a phone shows when a newer version exists no longer says what the version does, and a test fails if it ever does.
 - On the phone's Ripoti a person's role turns red when the customers they talked to are fewer than the average of everybody in their own role across the whole company over the same days: an officer is measured by the officers and a manager by the managers; people who rang nobody are red too and are not in the average, a role with fewer than two people who rang is not measured, and a leader who sees only some teams is still measured by the company's averages; under the table a line says what red means and the averages, the picture of the report carries it too, and the portal's Call Reports tab is not coloured. Nothing of it has been tried on a real phone.
 - One Bundle Reports screen in the Management part of the menu, with the talk minutes and the mobile data in two parts: it opens for whoever may open Call Reports (nothing new to tick), shows the teams that person holds, and has a row for each person: the talk minutes of today and of the week, the portfolio part and the dials, and the month's mobile data as the phone sent it with a request, with the apps that used the most (a tap on a row); a blank means not known. A request filed under a leader's own code carries no team, so only someone who sees every team finds it in the data part. The accountants' requests moved under Fedha / Finance, ticked by the same box as before. Call Reports itself is where it was. Nothing of it has been looked at in a real browser.
+- On the phone's Ripoti a leader now sees only the roles their own role is given, set in Settings: a manager sees themselves and the field officers, and a GMO sees themselves, the managers, the field officers and the bike leaders; nobody sees another role, another manager or another GMO unless Settings grants it, and a role left out is missing from the list, the team table, the totals and the choice of leader. In Settings one box takes a line for each role (the word all gives a role every role, a dash switches the whole rule off, and a line the page cannot read is refused with nothing saved), and a change reaches the phones within a minute. One line under the table says which roles are shown. Anyone who can open Settings is never limited, a lost phone's line stays, and the red roles are still measured against the whole company. The other leaders (OPM, credit, recovery, expected and bike) are not limited until the owner says so. The helper follows the same limit. Nothing of it has been tried on a real phone.
 
 **Begun, not finished**
 
@@ -65,7 +66,6 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Ordered, not started**
 
-- Who sees whose Ripoti, set by role in Settings.
 - Points for a leader's verified defaulter visit.
 - The drivers and fleet window with the car-icon switch.
 
@@ -97,7 +97,7 @@ The owner's own order of work was: the system's own matters first, the drivers a
 | 20 | Top-50 field-officer weekly leaderboard | DONE | #926 (Part 229) |
 | 21 | Promotion-recommendation workflow | PARTLY: built (A140): the admin puts one person forward at Hope Admin and ticks the roles to ask, every holder of a chosen role finds an item on the bell and gives a rating and a comment, and the admin reads the average and closes the case; it promotes nobody and sets no bar; its tables (db/RUN-ME-129) were run on 22 Dec; it waits for the owner to tick Hope Admin for whoever may open and close cases; asked of the owner: whether the readings fit; not built: anything sent outside the bell, a reminder, an automatic closing | #980 (Part 267) |
 | 22 | Bundle Report: data usage, MB requests on the Advance request | PARTLY: built (A141, A142): on the Advance request screen a person asks for minutes, MB or both; a Finance button shows the accountants the requests, who tick them served or refuse them; a Bundle Reports screen in the Management part of the menu, opening with Call Reports, shows the usage (talk minutes and mobile data); the new Android app (version 21) reads each app's mobile data once the person switches Usage access on; one rule refuses an MB request when the biggest app of the month is on the owner's list; its table (db/RUN-ME-130) was run on 22 Dec; it waits for the owner to tick the Finance button for the accountants and install the app; the usage screen and the move of the requests under Finance were built on 22 Dec (A143); not tried on a real phone; not built: a month of minutes; asked of the owner: whether the readings fit | #981 (Part 268), #982 (Part 269), #985 (Part 271) |
-| 23 | Who sees whose Ripoti, by role, set in Settings | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
+| 23 | Who sees whose Ripoti, by role, set in Settings | DONE: built (A146): a manager sees themselves and the field officers, a GMO themselves, the managers, the field officers and the bike leaders, and nobody of another role is in any figure of the phone's Ripoti; one Settings row grants more, role by role; the other leader roles are not limited (asked of the owner) | #986 (Part 272) |
 | 24 | Photo-verification points for a leader's defaulter visit | NOT STARTED: ordered, nothing built yet | CHAT.md section 2 |
 | 25 | Analysis SQL, so the owner can check progress | DONE: `db/RUN-ME-109` says, for each of the files since 104 that change the book, whether it is run, partly run or not run, and what is missing; the owner ran it on 21 Dec and the answer was read (ten applied, 119 cannot be told by looking, 104 and 105 not run); run again after 104, 105 and 126 it read thirteen applied and 119 cannot be told | #922, #973 (Parts 226, 261) |
 | 26 | Every image the system receives is compressed to a low size | DONE as a standing rule: the camera code compresses before it sends | CHAT.md section 2 |

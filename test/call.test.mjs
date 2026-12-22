@@ -1366,6 +1366,12 @@ const REPORT_ASKS = ['from:call_users', 'from:teams', 'from:access_codes', 'from
    waited for two seconds at most. The registrations, the teams and HR's registry it needs are the ones the report is reading in the same breath (shared while in
    flight), so the extra is that one grouped read and no other. A leader who holds EVERY team asks nothing more: test/role-reach.test.mjs pins that list too. */
 const ROLE_ASKS = ['rpc:call_report_rollup'];
+/* SINCE 22 DEC 2026 (WHO SEES WHOSE LINE, api/_lib/ripoti-view.js; handbook Part 272) ONE MORE, AND THE REASON IT IS HERE: the rule the owner types in Settings (the row
+   RIPOTI_VISIBILITY) is ONE row of the settings table, asked for only by the leader-only report, by a tap, started beside the report's own reads, kept a minute for the whole
+   process and shared by every leader in flight (this spy is a database of its own, so it pays it cold), and waited for 1.5 seconds at most. Never the upload, the sync, a list,
+   the boot or the bell. The administrator test it needs is the access-code read the report's scope has just made (a kept reading), so the extra is that one row and no other:
+   test/ripoti-visibility.test.mjs pins that a second report inside the minute asks for no more. */
+const VIEW_ASKS = ['from:settings'];
 test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the database function installed the customers-talked-to figures are read off the one grouped answer the report already asked for, and they equal the row road\'s', async () => {
   const slowDb = await registeredDb();
   await callApi(slowDb, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
@@ -1394,8 +1400,8 @@ test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the dat
   assert.ok(!names.some(n => /call_board_rollup|followup_status|repayment_snapshots|defaulter_snapshots/.test(n)), 'and nothing of the books or the slide\'s function: ' + names.join(', '));
   assert.equal(asks.filter(a => a === 'rpc:call_report_rollup').length, 2, 'asked twice: the report\'s own and, since this leader holds one team and not every team, the whole company\'s for the role averages');
   // THE WHOLE LIST OF WHAT A REPORT ASKS, pinned: the manager's name and the two new figures came from what was already read, so the list is exactly what it was before 1 Dec 2026,
-  // plus the one the role averages of 22 Dec 2026 ask (ROLE_ASKS above: one more ask anywhere here is a read added to the call app's report: CLAUDE.md section 1)
-  assert.deepEqual(asks.slice().sort(), [...REPORT_ASKS, ...ROLE_ASKS].sort(), 'the report asks: ' + JSON.stringify(asks));
+  // plus the one the role averages of 22 Dec 2026 ask (ROLE_ASKS above) and the one settings row of the same day's visibility rule (VIEW_ASKS above): one more ask anywhere here is a read added to the call app's report: CLAUDE.md section 1
+  assert.deepEqual(asks.slice().sort(), [...REPORT_ASKS, ...ROLE_ASKS, ...VIEW_ASKS].sort(), 'the report asks: ' + JSON.stringify(asks));
 });
 
 test('CALL REPORTS, BY TEAM: each team\'s line names its MANAGER as Teams & Staff holds it, a cell that names nobody is nobody, and the branch is still sent', async () => {

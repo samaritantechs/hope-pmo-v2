@@ -86,6 +86,7 @@ import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY
 import { RECOMM_WEAKNESSES_KEY, RECOMM_KINDS, RECOMM_WINDOW_DAYS, RECOMM_SHOWN, RECOMM_FILE, RECOMM_NOZONE, boxesOf, checkTicks, cleanRemarks, addProblem, sidOf, needsOf, totalsOf } from './recommendations.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
 import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH_SHOWN, watchBarsOf, watchWeeksOf, watchAssemble } from './watch.js';
+import { RIPOTI_VIEW_KEY, viewRulesProblems, clearRipotiRule } from './ripoti-view.js';
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
 import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_LIMITS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, BUNDLE_USAGE_WHY,
@@ -11353,9 +11354,18 @@ async function settingsList(db, user) {
 async function settingSet(db, user, p) {
   requireAdmin(user);
   if (!p || !p.key) throw badRequest('key is required');
+  /* WHO SEES WHOSE LINE ON THE PHONE'S RIPOTI (the owner, 12 Dec 2026; api/_lib/ripoti-view.js) is typed here as text, and the screen that obeys it is a leader's, not the
+     administrator's (who is never limited by it). So a part that cannot be read is REFUSED, by name, with nothing saved, instead of being dropped where only the people it
+     was meant for would feel it (the first the owner would hear of a typing mistake would be a manager with an empty report). */
+  if (p.key === RIPOTI_VIEW_KEY) {
+    const bad = viewRulesProblems(p.value);
+    if (bad.length) throw badRequest('Sehemu hizi hazisomeki: ' + bad.map(b => '"' + b + '"').join(' ; ') + '. Andika kila sehemu kama "cheo: vyeo anavyoona", mfano Manager: Officer, Bike. Hakuna kilichohifadhiwa. '
+      + '/ These parts cannot be read: ' + bad.map(b => '"' + b + '"').join(' ; ') + '. Write each part as "role: the roles it sees", for example Manager: Officer, Bike. Nothing was saved.');
+  }
   const { error } = await db.from('settings').upsert({ key: p.key, value: String(p.value == null ? '' : p.value) }, { onConflict: 'key' });
   noteSettingsWritten(db);
   if (error) throw new Error(error.message);
+  if (p.key === RIPOTI_VIEW_KEY) clearRipotiRule(db);          // the next report reads the row typed, not the one kept for a minute
   /* The open/closed switch is read from a half-minute cache on every request. An admin who
      flips it and then goes to check must see the effect, not wonder for thirty seconds
      whether it took -- so writing any setting drops the cache. */

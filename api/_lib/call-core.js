@@ -33,6 +33,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
 import { starsFromPctOfTarget, leaderStarsDetail, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
 import { roleAverages, markLow, legendOf, roleKeep, roleBaselineBegin, roleBaselineEnd, ROLE_NOTE } from './role-reach.js';
+import { ripotiRuleAsk, allowOf, levelOf, viewNoteOf, allowSigOf } from './ripoti-view.js';
 import { foFeedbackCategory, foFeedbackMissing, FO_FEEDBACK_MSG_MAX, FO_FEEDBACK_CATEGORIES } from './fo-feedback.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
@@ -2684,6 +2685,39 @@ export function positionOf(posOf, name, role) {
   if (up.indexOf('EXPECTED') >= 0) return POS_LABEL.expected;
   return role.charAt(0).toUpperCase() + role.slice(1).toLowerCase();
 }
+/** THE LEVELS A LEADER HOLDS, as the report names them: every position Teams & Staff gives their name (a person named in two columns holds both), else the one their
+    registration says (positionOf). The levels are levelOf's own folding, the same one the lines of the list and the words of the rule go through. */
+function levelsHeldBy_(posOf, cu) {
+  const held = posOf[K(cu && cu.name)];
+  const keys = held ? POS_ORDER.filter(p => held[p]).map(p => levelOf(POS_LABEL[p])) : [];
+  return keys.length ? keys : [levelOf(positionOf(posOf, cu && cu.name, cu && cu.role))];
+}
+/** WHO A LEADER MAY SEE ON RIPOTI (ripoti-view.js says the rule and what it costs): null when they have no limit, else { allow, selfUid, selfName, sig, note } --
+    the levels they are given, who they are (never limited: always on their own report), a stamp of the allowance for a reading kept per allowance, and the words the
+    screen says of it. An administrator is never limited (anyone who can open Settings can change the rule), and a lost phone is never asked (it sees nothing: lostStop_).
+    `pre` may carry what the caller already holds ({ rule, posOf }): the rule is the process's kept reading, and the position map is the report's own, so nothing is read
+    twice. The test of an administrator is the one the report's scope has just made (adminTabsSource_: a kept reading), asked only of a leader the rule limits. */
+export async function ripotiSeeOf(db, cu, nowMs, pre) {
+  if (!cu || !cu.is_leader || isLostRole(cu.role)) return null;
+  const rule = (pre && pre.rule) || await ripotiRuleAsk(db, nowMs);
+  const posOf = (pre && pre.posOf) || buildLeaderMaps(await readTeamsAll(db)).posOf;
+  const allow = allowOf(rule, levelsHeldBy_(posOf, cu));
+  if (!allow) return null;
+  if (await callSystemAdmin_(db, cu, nowMs)) return null;
+  return { allow, selfUid: String(cu.user_id), selfName: K(cu.name), sig: allowSigOf(allow), note: viewNoteOf(allow) };
+}
+/** The lines of a report that its viewer may not see, as the keys of the lines. Everything a person may see stays: themselves (by their registration or by their name),
+    a lost phone (it is not a level), and every line whose level the viewer is given. `cur` is the report's own map of registrations, and posOf its own positions. */
+function hiddenLinesOf_(see, cur, posOf) {
+  const self = see.selfUid && cur[see.selfUid] ? cur[see.selfUid].key : null;
+  const hidden = new Set();
+  for (const uid of Object.keys(cur)) {
+    const c = cur[uid];
+    if (c.key === self || (see.selfName && K(c.name) === see.selfName) || isLostRole(c.role)) continue;
+    if (!see.allow.has(levelOf(positionOf(posOf, c.name, c.role)))) hidden.add(c.key);
+  }
+  return hidden;
+}
 const categoryOf = r => (!r.portfolio ? 'OTHER' : (K(r.category) === 'EXPECTED' || K(r.category) === 'DEFAULTER') ? K(r.category) : 'UNCATEGORIZED');
 /* WHAT BECAME OF ONE DIAL -- one definition, and since 23 Nov 2026 it reads the call's length.
 
@@ -3084,7 +3118,7 @@ function windowOf_(from, to, nowMs) {
   const toKey = /^\d{4}-\d{2}-\d{2}$/.test(String(to)) ? to : todayKey(nowMs);
   return { fromKey, toKey };
 }
-async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, rollupOnly) {
+async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, rollupOnly, see) {
   const { fromKey, toKey } = windowOf_(from, to, nowMs);
   let scope = null;
   if (scopeTeams) {
@@ -3160,6 +3194,14 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
   /* The team's MANAGER, as Teams & Staff names them (a cell that names nobody -- a dash, N/A, "NO MANAGER" -- is nobody: leaderCell, the one reading of a role cell). The Call Reports
      tab's By team table shows it where it showed the branch (the owner, 1 Dec 2026). From the teams this report already read: no read added. */
   const teamManager = new Map(teamRows.map(t => [K(t.team), leaderCell(t.manager) || null]));
+  /* A viewer who is not given the Manager level is not told who a team's manager is either (the owner, 12 Dec 2026, Part 272): the cell names a person of that level, so it is
+     left blank for them unless the manager is the viewer. Nothing else about the table changes. */
+  if (see && see.allow && !see.allow.has('MANAGER')) for (const [k, m] of teamManager) if (m && !(see.selfName && K(m) === see.selfName)) teamManager.set(k, null);
+  /* WHO THE VIEWER MAY NOT SEE (`see`: ripotiSeeOf, the phone's leader-only report and the helper's own view of it alone; the company-wide pass of the role averages and the portal's
+     Call Reports tab ask for none). A line the viewer is not given is left out of EVERYTHING below, at the walk: the list, the team table, the days, the categories, the
+     outcomes and the totals are all built from it, so what is left adds up to its own totals and nothing of a hidden level is in any figure. */
+  const hide = see && see.allow ? hiddenLinesOf_(see, cur, posOf) : null;
+  const hideNobody = !!(see && see.allow && !see.allow.has('OFFICER'));          // a call whose registration is gone is a line with no name or role: an Officer's, as the report reads it
 
   /* ONE WALK, WHICHEVER ROAD THE ROWS CAME BY. The database's rollup and callRollupRows --
      the same counting in JavaScript, over the row read -- hand back the same three kinds of
@@ -3188,6 +3230,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     const c = Object.prototype.hasOwnProperty.call(cur, uid) ? cur[uid] : null;      // null: a call whose registration is gone keeps a line of its own, as before
     const team = c ? c.team : (g.team || '');
     if (scope && !scope[K(team)] && uid !== alwaysUid) continue;
+    if (hide && (c ? hide.has(c.key) : hideNobody)) continue;
     const key = c ? c.key : 'U:' + uid;
     const day = String(g.day).slice(0, 10), officer = c ? c.name : '';
     const n = num(g.calls), dur = num(g.dur), isPf = !!g.portfolio, cat = g.category;
@@ -3252,6 +3295,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     if (u.active === false) continue;
     if (scope && !scope[K(c.team)] && uid !== alwaysUid) continue;
     if (c.old) continue;
+    if (hide && hide.has(c.key)) continue;
     if (c.s) named++;
     if (users[c.key]) continue;
     if (c.gone) continue;
@@ -3259,7 +3303,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     users[c.key] = newUser(c, c.name, c.team);
   }
   const hasLine = Object.keys(users).some(k => users[k].old);
-  const officersInView = ruleOn && users0.some(u => { const c = cur[String(u.user_id)]; return (c.old || c.s) && u.active !== false && !(scope && !scope[K(c.team)] && String(u.user_id) !== alwaysUid); });
+  const officersInView = ruleOn && users0.some(u => { const c = cur[String(u.user_id)]; return (c.old || c.s) && u.active !== false && !(scope && !scope[K(c.team)] && String(u.user_id) !== alwaysUid) && !(hide && hide.has(c.key)); });
   const namesNote = namesNoteOf({ colMissing, hasLine, nobody: officersInView && !named });
 
   const CAT_ORDER = { EXPECTED: 1, DEFAULTER: 2, UNCATEGORIZED: 3, OTHER: 4 };
@@ -3333,6 +3377,11 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   lostStop_(cu);                                          // the report lists the handset's own row, name and all: a lost phone is not shown it
   if (!cu.is_leader) throw new Error('Leader access only.');
+  /* WHO SEES WHOSE LINE (the owner, 12 Dec 2026; ripoti-view.js says the rule and what it costs). THE READ ADDED TO /api/call, AND WHY: ONE small read of one settings row
+     (the rule the owner types), asked for only here, by a leader's tap on Ripoti (never an officer's handset, a list, the sync, the boot, the bell or an upload), started now
+     so that it runs beside the reads below, kept a minute for the whole process, shared while in flight, waited for 1.5 seconds at most, and the owner's two lists when it
+     cannot be had. */
+  const ruleP = ripotiRuleAsk(db, nowMs);
   const teamRows = await readTeamsAll(db);
   const { teamsOf, posOf } = buildLeaderMaps(teamRows);
   const live = Object.keys(teamsOf[K(cu.name)] || {});
@@ -3344,6 +3393,8 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
      A code that says ALL, or a leader registered without one, still reads the sheet's teams as
      before. Registry spellings, so the Team dropdown says Tunduru the way the book does. */
   const lt = await leaderTeamsLive_(db, cu, nowMs);
+  // The levels this leader may see (null: all of them), asked after the scope's own read of the access codes so that the administrator test is the same kept reading
+  const see = await ripotiSeeOf(db, cu, nowMs, { rule: await ruleP, posOf });
   const explicit = lt && lt.length && !lt.some(t => K(t) === 'ALL') ? registrySpellings(lt, teamRows) : null;
   /* AN ALL CODE IS ALL, here as on the lists. The sheet used to NARROW an all-teams leader's
      report to the teams it named them on, so the same handset showed the whole book on its
@@ -3379,7 +3430,9 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
      showing you somebody else's book. A leader filter must not become a way round team scoping,
      and on the phone that matters more, not less. */
   const wantLead = String(leader == null ? '' : leader).trim();
-  const leadName = (wantLead && Object.keys(teamsOf).find(n => K(n) === K(wantLead))) || '';
+  /* A leader of a level this viewer is not given (ripoti-view.js) is not a leader they may choose either: the name is ignored, as an unrecognised one is, so that choosing
+     one cannot be asked whether somebody is there, and the answer never repeats the name. */
+  const leadName = (wantLead && Object.keys(teamsOf).find(n => K(n) === K(wantLead) && (!see || n === see.selfName || see.allow.has(levelOf(positionOf(posOf, n, '')))))) || '';
   let scope = full;
   if (leadName) {
     const theirs = Object.keys(teamsOf[K(leadName)] || {});
@@ -3405,13 +3458,17 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
      averages of each role are made from its lines, with nothing asked and nothing read. A report that holds fewer teams is measured by the company's averages
      for the same days, asked of the process's kept reading, started BESIDE the report's own reads and waited for only after them, for two seconds at most. */
   const win = windowOf_(from, to, nowMs), winKey = win.fromKey + '|' + win.toKey;
-  const begun = scope == null ? null
+  /* A report that holds every team AND every level is the company's own. One that leaves a level out (the rule above) is measured by the company's averages like one that
+     holds fewer teams: the company's, never those of the lines it was given, and the company pass is made with no level left out. */
+  const own = scope == null && !see;
+  const begun = own ? null
     : roleBaselineBegin(db, winKey, nowMs, async () => roleAverages((await reportCore(db, null, win.fromKey, win.toKey, null, nowMs, null, true)).users, lostLine_));
-  const out = await reportCore(db, scope, from, to, alwaysUid, nowMs);
+  const out = await reportCore(db, scope, from, to, alwaysUid, nowMs, null, false, see);
   out.ok = true;
+  if (see) out.viewNote = see.note;          // what this leader is shown, in both languages (never a person)
   if (out.reachKnown !== false) {          // where the database is behind the counting rule nobody's Simu is known and the report already says which file to run
-    const avgs = scope == null ? roleAverages(out.users, lostLine_) : await roleBaselineEnd(begun);
-    if (scope == null && avgs) roleKeep(db, winKey, nowMs, avgs);
+    const avgs = own ? roleAverages(out.users, lostLine_) : await roleBaselineEnd(begun);
+    if (own && avgs) roleKeep(db, winKey, nowMs, avgs);
     if (avgs) { markLow(out.users, avgs, lostLine_); out.roleAvg = legendOf(out.users, avgs, lostLine_); }
     else out.roleNote = ROLE_NOTE;
   }
@@ -3423,6 +3480,7 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
   const mine = full ? new Set(full.map(K)) : null;
   out.leaderChoices = Object.keys(teamsOf)
     .filter(n => !mine || Object.keys(teamsOf[n]).some(t => mine.has(K(t))))
+    .filter(n => !see || n === see.selfName || see.allow.has(levelOf(positionOf(posOf, n, ''))))          // a level this leader is not given is not offered to pick either
     .sort()
     .map(n => ({ name: n, position: positionOf(posOf, n, ''), teams: Object.keys(teamsOf[n]).length }));
   out.leader = leadName;
@@ -3477,7 +3535,7 @@ export async function reportCoreForPortal(db, user, { from, to, team, leader, us
   }
   /* `inner` is the server's own (the helper's own-calls view): NEVER the browser's arguments, which are the third parameter and are not read for it. It names
      one registration whose line the answer then points at (out.who), so that a person's own figures are found by who they are, not by a spelling. */
-  const out = await reportCore(db, scope, from, to, null, nowMs, inner && inner.whoUid ? String(inner.whoUid) : null);
+  const out = await reportCore(db, scope, from, to, null, nowMs, inner && inner.whoUid ? String(inner.whoUid) : null, false, inner && inner.see ? inner.see : null);
 
   /* SORTING BY A USER, AND GETTING THEIR TEAMS' USERS WITH THEM.
      "sort call ripoti by user and their assigned teams' users"
