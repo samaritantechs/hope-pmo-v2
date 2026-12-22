@@ -345,7 +345,7 @@ async function boot(db, [dev], nowMs, ctx) {
      registration carries (Part 215's staff-ID sign-in; a leader signs in by access code and has none here, and a lost phone is told nothing, like
      every other prompt it meets). Started HERE so it runs beside the phone's own day below and the officers' yardstick above, awaited once near
      the return: ONE small read by primary key, never on a list, the sync or the bell -- boot only, the same cadence as the permissions prompt it
-     is shown beside. The same card says whether this officer drives a team's car (db/RUN-ME-132; handbook Part 278): the header's car button, no read added. */
+     is shown beside. The same card says whether this officer drives a team's car (db/RUN-ME-132; handbook Part 279): the header's car button, no read added. */
   const staffRowAsked = (!cu.is_leader && !isLostRole(cu.role) && cu.staff_id)
     ? runQuery(() => db.from('staff_registry').select('*').eq('id', String(cu.staff_id).trim()).limit(1)) : null;
   const logs = await fetchAll(() => db.from('call_logs').select('phone, duration, portfolio, outcome').eq('user_id', cu.user_id).eq('call_date', today));
@@ -4145,7 +4145,7 @@ async function staffFillMissing_(db, [dev, p], nowMs) {
   return staffFillMissing(db, { staffId: cu.staff_id, name: cu.name, role: cu.role }, p && typeof p === 'object' ? p : {}, nowMs);
 }
 
-/* THE DRIVER'S SCREEN ON THE PHONE (handbook Part 278). The car button's two functions: what the screen shows, and one report with its photos. Run for the officer this handset is registered to by
+/* THE DRIVER'S SCREEN ON THE PHONE (handbook Part 279). The car button's two functions: what the screen shows, and one report with its photos. Run for the officer this handset is registered to by
    api/_lib/fleet-phone.js, which holds the rules and checks the driver's mark on their own staff card. It is loaded by a dynamic import only when one of the two is called, so nothing on a boot,
    a list, a sync or /api/upload ever meets it. */
 function fleetPhone_(name) {

@@ -1,5 +1,5 @@
 /* THE DRIVER'S SCREEN ON THE PHONE: the REAL public/call.html, public/mod/fleetdriver.js and public/mod/followupphoto.js in a real browser with a pretend camera, talking to the
-   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Part 278.
+   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Part 279.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
 

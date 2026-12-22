@@ -1,4 +1,4 @@
-/* fleetdriver -- the driver's screen on the phone (handbook Part 278). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/fleetdriver.js?v=CALL_BUILD the first time
+/* fleetdriver -- the driver's screen on the phone (handbook Part 279). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/fleetdriver.js?v=CALL_BUILD the first time
    the car button in the header is pressed, and never before. Bump `var CALL_BUILD` in public/call.html whenever this file changes.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026

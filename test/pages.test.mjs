@@ -3120,7 +3120,7 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The follow-up camera (followupphoto.js, handbook Parts 221 and 243) is a helper module of the PORTAL since Part 243: fetched by modLoad_('followupphoto') from mod/imprest.js the first time a camera button is pressed on a customer card that was opened from a follow-up imprest. The camera alone: no VIEWS, no tab, no request of its own. test/imprest-followup-photos.test.mjs reads it.
   // (Training's own module, footrain.js, was a helper module of the call page too until handbook Part 254: the screen is a tab of the portal now, VIEWS.footrain in mod/fofeedback.js, and the file is gone.)
   // The Weekly Report's boards by leader role (wkroles.js, handbook Part 260) are a helper module of the PORTAL too: fetched by modLoad_('wkroles') beside the weekly answer (VIEWS.weekly stays in the core), no VIEWS, no tab. test/weekly-role-boards.test.mjs reads what it does.
-  // The driver's screen on the PHONE (fleetdriver.js, handbook Part 278) is a helper module of the call page too, fetched when the car button is pressed: no VIEWS, no tab.
+  // The driver's screen on the PHONE (fleetdriver.js, handbook Part 279) is a helper module of the call page too, fetched when the car button is pressed: no VIEWS, no tab.
   const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');

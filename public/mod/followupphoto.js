@@ -1,6 +1,6 @@
 /* followupphoto -- the live camera for a follow-up visit's picture (handbook Parts 221 and 243). A plain ES5 script, no build step. The PORTAL's imprest
    module (public/mod/imprest.js) fetches it as /mod/followupphoto.js?v=BUILD the first time a camera button is pressed on a customer card that was opened
-   from a follow-up imprest, and never before. HOPE Calls' driver screen (public/mod/fleetdriver.js, handbook Part 278) fetches it as ?v=CALL_BUILD for the
+   from a follow-up imprest, and never before. HOPE Calls' driver screen (public/mod/fleetdriver.js, handbook Part 279) fetches it as ?v=CALL_BUILD for the
    photos of a driver's report. Bump `var BUILD` in public/app.html and `var CALL_BUILD` in public/call.html whenever this file changes.
 
      "Photos capturing in customer cards shouldn't be there unless the card has been opened from / during imprest filling" -- the owner, 19 Dec 2026.

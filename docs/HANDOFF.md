@@ -18833,7 +18833,7 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The new driver is not told (no notification).
 - Re-uploading the staff file with Replace on the day it was first uploaded would rebuild those cards from the file and lose the marks, with any other change typed on screen: that is how the upload has always behaved, not changed here.
 
-## Part 278 -- "now we add a car icon one that will only appear on driver roles": the car button in HOPE Calls and the driver's screen (22 Dec 2026)
+## Part 279 -- "now we add a car icon one that will only appear on driver roles": the car button in HOPE Calls and the driver's screen (22 Dec 2026)
 
 **1. The owner's words.**
 - 12 Dec 2026, item 9 of the tasking (CHAT.md section 2): "START WITH THE SYSTEM ISSUES then finish with the drivers switch for those selected as drivers as I had my loan app switch - so the current switch cycle is of system now we add a car icon one that will only appear on driver roles." The window it opens is the old fleet app rebuilt: the morning and evening mileage with three compulsory photos, the fuel log, the car wash and the fault reports (its source is filed at `docs/reference/fleet-legacy-Code.gs`).
@@ -18855,7 +18855,7 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - **`public/call.html`:** the car button, shown only with `driverOf` (the header closes up a little for it, so that the name still reads); the screen's file is fetched on the first press; signing out forgets what was typed; the phone's Back with the camera open closes only the camera (the page's Back rule as it stood would have closed the sheet with it); sending a report may take 90 seconds before the phone gives up.
 - **`public/mod/fleetdriver.js` (new):** the car's page (today's reports, one button a report; a once-a-day report that is sent reads *Imetumwa / Sent*) and the forms. What is typed and photographed is kept until it is sent, also when the sheet is closed. **`public/mod/followupphoto.js`** (the one camera of the system) takes a smaller size on request; the follow-up visit's pictures are as before.
 - **The helper (Claudian-PMO), taught in the same commit:** the card `calls-driver-car` and the ready answer `driver-car`.
-- Portal `BUILD 2026-12-22-f` (a module changed); call app `CALL_BUILD 2026-12-22-d`. No Android file: the app already allows the camera. No new database file: the tables and the bucket are `db/RUN-ME-132`'s; until it is run no phone shows the button.
+- Portal `BUILD 2026-12-22-f` (a module changed); call app `CALL_BUILD 2026-12-22-e`. No Android file: the app already allows the camera. No new database file: the tables and the bucket are `db/RUN-ME-132`'s, which the owner ran on 22 Dec (it answered 1, 2, 1).
 
 **4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`, a sync, a list or the bell.
 - The phone's start: no new read (the officer's staff card was already read).
