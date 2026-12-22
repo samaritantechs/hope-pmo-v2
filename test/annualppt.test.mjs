@@ -17,6 +17,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { fakeDb } from './fake-db.mjs';
+import { LOAN_MONTH_RPC } from './snapshot-totals-rpc.mjs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
@@ -794,4 +795,186 @@ test('a closed year\'s stamped PAR is not in the deck at all: no slide, no conte
   assert.ok(!/as the year closed it/.test(r.slides.find(x => x.text.includes('What this report covers')).text), 'nor a contents line for it');
   const named = r.slides.filter(x => /\bPAR\b/.test(x.text.replace(/all-time PAR/gi, ''))).map(x => x.text.slice(0, 60) + ' => ' + (x.text.replace(/all-time PAR/gi, '').match(/.{0,30}\bPAR\b.{0,20}/) || [''])[0]);
   assert.deepEqual(named, [], 'a closed year\'s deck names no PAR but the all-time one');
+});
+
+/* ---------------------------------------------------------------------------- a code limited to named teams
+     "whatif i give a user annual report tab - that user has a scope of teams in access code which is
+      not "all" but identified - will his annual report data and ppt be of their access only?"
+                                                                  -- the owner, 22 Dec 2026
+
+   The proof is an ORACLE, not a list of fields to look at: whatever a limited code is given, on the
+   WHOLE book, must equal what an admin is given on a copy of the book that holds ONLY that code's
+   teams. A field nobody thought to look at cannot leak, because the whole answer is compared. The
+   same chain is then run through the REAL deck code: every slide of the limited code's deck must
+   read as the deck of a book that holds only its teams. */
+const onlyTeams = (tables, teams) => {
+  const keep = new Set(teams.map(x => x.trim().toUpperCase())), out = {};
+  for (const [name, rows] of Object.entries(tables))
+    out[name] = Array.isArray(rows) ? rows.filter(r => !('team' in r) || keep.has(String(r.team).trim().toUpperCase())) : rows;
+  return out;
+};
+const LIMITED = (teams, tabs = ['annual', 'par', 'expected', 'legal']) => ({ code: 'L', name: 'LIMITED', role: 'GMO', teams, tabs });
+/** The first place two answers differ, as a path and the two values; null when they are the same. */
+function firstDiff(a, b, path = '') {
+  if (a === b) return null;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return path + ': ' + JSON.stringify(a) + ' against ' + JSON.stringify(b);
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = firstDiff(a[k], b[k], path + '/' + k); if (d) return d; }
+  return null;
+}
+const as = (t, user, fn, year) => portalApi(fakeDb(t), user, fn, { year }, NOW);
+
+test('a code limited to named teams is given the annual report, the books and the deck of those teams only', async () => {
+  const mine = ['TEAM03', 'TEAM04'];
+  const t = withBooks(book());
+  // a team in Teams & Staff that sold nothing this year but has a GMO: the report lists such teams (they are in no figure), so a limited code must not be told of it
+  t.teams.push({ team: 'IDLE TEAM', region: 'NORTH', opm: 'IDLE OPM', recovery: null, gmo: 'IDLE GMO', manager: 'IDLE MANAGER', credit: null, expected: null, bike: null, collection: null, legal: null });
+  const alone = onlyTeams(t, mine), user = LIMITED(mine);
+  // the whole book as an admin sees it, so that the comparison is not between two small things
+  const full = await annual(t, 2026), fullBook = await annualBook(t, 2026);
+  assert.equal(full.teams.length, 24); assert.equal(fullBook.par.totals.customers, 72);
+  for (const year of [2026, 2025]) {
+    const got = await as(t, user, 'annual', year), want = await annual(alone, year);
+    assert.equal(got.teams.length, 2, 'the code\'s two teams');
+    assert.equal(firstDiff(got, want), null, year + ': the year as an admin reads it on a book of those teams only');
+    assert.ok(got.totals.sales < full.totals.sales, 'and the company line is theirs, not the company\'s');
+  }
+  const got = await as(t, user, 'annual', 2026), gotBook = await annualBook(t, 2026, user);
+  const wantBook = await annualBook(alone, 2026);
+  assert.equal(gotBook.par.totals.customers, 6, 'three defaulters a team, two teams');
+  assert.equal(firstDiff(gotBook, wantBook), null, 'the books beside the year (PAR, the active portfolio, the legal register) the same way');
+  assert.ok(gotBook.portfolio.customers < fullBook.portfolio.customers && gotBook.legal.notices < fullBook.legal.notices, 'none of them the company\'s');
+  // the whole answer, as text: no other team, none of their customers, no leader who holds none of these teams
+  const text = JSON.stringify([got, await as(t, user, 'annual', 2025), gotBook]);
+  const others = t.teams.filter(x => !mine.includes(x.team));
+  const mineLeaders = new Set();
+  for (const x of t.teams.filter(x => mine.includes(x.team))) for (const k of ['opm', 'gmo', 'manager', 'credit', 'collection', 'legal']) mineLeaders.add(x[k]);
+  for (const o of others) assert.ok(!text.includes(o.team), o.team + ' is not in a limited code\'s answers');
+  const quoted = new Set();
+  for (const rows of [t.defaulter_snapshots, t.repayment_snapshots, t.demand_notices]) for (const r of rows) if (!mine.includes(r.team)) { quoted.add(r.ref); quoted.add(r.full_name); }
+  for (const o of others) for (const k of ['opm', 'gmo', 'manager', 'credit', 'collection', 'legal']) if (o[k] && !mineLeaders.has(o[k])) quoted.add(o[k]);
+  assert.ok(quoted.size > 100, 'a real list of other people to look for: ' + quoted.size);
+  for (const v of quoted) assert.ok(!text.includes(JSON.stringify(v)), 'not in the limited code\'s answers: ' + v);
+  // the deck, made by the real deck code from the limited code's own answers (this year and the year before)
+  const deckGot = await slidesOf(got, await as(t, user, 'annual', 2025), gotBook);
+  const deckWant = await slidesOf(await annual(alone, 2026), await annual(alone, 2025), wantBook);
+  const deckFull = await slidesOf(full, await annual(t, 2025), fullBook);
+  assert.ok(deckGot.slides.length >= 20, 'a real deck: ' + deckGot.slides.length + ' slides');
+  assert.deepEqual(deckGot.slides.map(s => s.text), deckWant.slides.map(s => s.text), 'every slide reads as the deck of a book that holds only those teams');
+  assert.notDeepEqual(deckGot.slides.map(s => s.text), deckFull.slides.map(s => s.text), 'and that is not the company\'s deck');
+  const deckText = deckGot.slides.map(s => s.text).join('\n');
+  for (const o of others) assert.ok(!deckText.includes(o.team), o.team + ' is on no slide of the limited code\'s deck');
+});
+
+test('a code limited to teams written in another case, or with a space, is given the same teams (never nothing, never everything)', async () => {
+  const t = withBooks(book());
+  const want = await as(t, LIMITED(['TEAM03', 'TEAM04']), 'annual', 2026);
+  const got = await as(t, LIMITED(['team03 ', ' Team04']), 'annual', 2026);
+  assert.deepEqual(got.teams.map(x => x.team).sort(), ['TEAM03', 'TEAM04']);
+  assert.equal(firstDiff(got, want), null);
+  const b = await annualBook(t, 2026, LIMITED(['team03 ', ' Team04']));
+  assert.equal(firstDiff(b, await annualBook(t, 2026, LIMITED(['TEAM03', 'TEAM04']))), null);
+});
+
+test('a code limited to a team that has nothing is given nothing, and a code with no team list at all is given everything: the box must be filled', async () => {
+  const t = withBooks(book());
+  const none = await as(t, LIMITED(['NO SUCH TEAM']), 'annual', 2026);
+  assert.equal(none.teams.length, 0); assert.equal(none.totals.sales, 0);
+  const b = await annualBook(t, 2026, LIMITED(['NO SUCH TEAM']));
+  assert.equal(b.par.totals.customers, 0); assert.equal(b.legal.notices, 0);
+  // the sign-in turns an EMPTY team list into "all teams": that is the door, and the one thing to know
+  const { authCode } = await import('../api/_lib/auth.js');
+  const row = teams => fakeDb({ access_codes: [{ code: 'Z', name: 'Z', role: 'GMO', teams, tabs: ['annual'] }] });
+  assert.equal((await authCode('Z', row([]))).teams, null, 'an empty team box reads as every team');
+  assert.equal((await authCode('Z', row(null))).teams, null);
+  assert.deepEqual((await authCode('Z', row(['TEAM03', 'TEAM04']))).teams, ['TEAM03', 'TEAM04']);
+});
+
+/* WHAT THE DATABASE HANDS THE SERVER, not what the answer says. "Team scoping happens at the database": a filter applied
+   after the rows arrive is a download. The oracle above proves the ANSWER; this proves the READS: every table that holds
+   a team's figures is asked for the code's teams only, so another team's loans, decks, notices and stamped months are
+   never read at all. The one step that reads names beyond the code's teams is the stamped months' spelling lookup, and it
+   reads ONE column (the spelling), never a figure -- the test says so by the shape of the rows it is handed. */
+function recording(tables, opts) {
+  const db0 = fakeDb(tables, opts), seen = {};
+  const wrap = (q, name) => new Proxy(q, { get(o, p) {
+    if (p === 'then') return (res, rej) => o.then(r => { if (r && Array.isArray(r.data)) (seen[name] = seen[name] || []).push(...r.data); return res(r); }, rej);
+    const v = o[p];
+    return typeof v === 'function' ? (...x) => { const out = v.apply(o, x); return out === o ? wrap(o, name) : out; } : v;
+  } });
+  return { db: { from: n => wrap(db0.from(n), n), rpc: (n, x) => wrap(db0.rpc(n, x), 'rpc:' + n), _dump: n => db0._dump(n) }, seen };
+}
+
+test('the database hands a limited code the rows of its own teams only: another team\'s figures are never read', async () => {
+  const mine = new Set(['TEAM03', 'TEAM04']), t = withBooks(book());
+  const read = async (user, fn, opts) => { const r = recording(t, opts); await portalApi(r.db, user, fn, { year: 2026 }, NOW); return r.seen; };
+  const isFigures = r => r && 'team' in r && Object.keys(r).length > 1;               // a row of data, not a bare spelling
+  const outside = rows => (rows || []).filter(r => isFigures(r) && !mine.has(String(r.team).trim().toUpperCase()));
+  const TABLES = ['loans', 'team_months', 'defaulter_snapshots', 'repayment_snapshots', 'demand_notices', 'rpc:loan_month_totals_by_team'];
+  const adminSaw = new Set(), limitedSaw = new Set();
+  for (const [world, opts] of [['the sales summed here', {}], ['the sales summed by the database', { rpc: LOAN_MONTH_RPC }]]) {
+    for (const fn of ['annual', 'annualBook']) {
+      const lim = await read(LIMITED(['TEAM03', 'TEAM04']), fn, opts), adm = await read(ADMIN, fn, opts);
+      for (const table of TABLES) {
+        assert.equal(outside(lim[table]).length, 0, `${world}, ${fn}: ${table} handed a limited code ${outside(lim[table]).length} rows of other teams`);
+        if (outside(adm[table]).length) adminSaw.add(table);
+        if ((lim[table] || []).some(r => isFigures(r))) limitedSaw.add(table);
+      }
+      // the spelling lookup: the names of the year's stamped months, ONE column, and nothing beside it
+      const names = (lim.team_months || []).filter(r => !isFigures(r));
+      for (const r of names) assert.deepEqual(Object.keys(r), ['team'], 'a bare spelling carries no figure');
+    }
+  }
+  // the test can SEE a leak (an admin's reads do carry other teams) and a limited code did read its own rows (not "nothing at all")
+  for (const table of ['loans', 'team_months', 'defaulter_snapshots', 'repayment_snapshots', 'demand_notices', 'rpc:loan_month_totals_by_team'])
+    assert.ok(adminSaw.has(table), 'an admin\'s read of ' + table + ' carries other teams, so the check could have seen one');
+  for (const table of ['loans', 'team_months', 'defaulter_snapshots', 'repayment_snapshots', 'demand_notices', 'rpc:loan_month_totals_by_team'])
+    assert.ok(limitedSaw.has(table), 'the limited code read its own rows of ' + table);
+});
+
+test('a limited code finds its team\'s stamped months under the sheet\'s own spelling: another case, a stray space, another dash', async () => {
+  const t = withBooks(book());
+  // The workbook and the registry spell teams differently (the real ones: "TENGERU- USARIVER " against TENGERU-USARIVER, "Tunduru" against TUNDURU).
+  // TENGERU-USARIVER is added to the registry with its own sales; its stamped months are filed under the sheet's spelling, with the odd space.
+  const dash = { team: 'TENGERU-USARIVER', region: 'NORTH', opm: 'OPM 1', recovery: null, gmo: 'GMO 1', manager: 'MANAGER 1', credit: null, expected: null, bike: null, collection: 'PMO 1', legal: 'LEGAL 1' };
+  t.teams.push(dash);
+  for (let m = 1; m <= 7; m++) {
+    const ym = '2026-0' + m;
+    t.loans.push({ id: 'tg' + m, team: dash.team, stage: 'approved', principal_amt: 7500000, loan_amt: 10200000, approved_date: ym + '-10', track_no: '1' });
+    t.team_months.push({ team: 'TENGERU- USARIVER ', ym, source: 'sheet', expected: 9000000, collected: 7200000, uncollected: 1800000, ecol_pct: 60, recovered: 900000 });
+  }
+  t.team_months = t.team_months.map(r => r.team === 'TEAM03' ? { ...r, team: 'Team 03 ' } : r.team === 'TEAM04' ? { ...r, team: 'team-04' } : r);
+  const mine = ['TEAM03', 'TEAM04', 'TENGERU-USARIVER'];
+  // the book of those teams only, with every sheet spelling put back to the registry's (which is what the join is for)
+  const registryOf = s => ({ 'TEAM 03': 'TEAM03', 'TEAM-04': 'TEAM04', 'TENGERU- USARIVER': 'TENGERU-USARIVER' }[String(s).trim().toUpperCase()] || s);
+  const alone = { ...onlyTeams(t, mine), team_months: t.team_months.filter(r => mine.includes(registryOf(r.team))).map(r => ({ ...r, team: registryOf(r.team) })) };
+  const want = await annual(alone, 2026);
+  const got = await as(t, LIMITED(mine), 'annual', 2026);
+  const admin = await annual(t, 2026);
+  const stampedMonths = a => a.months.filter(m => m.state === 'sheet').length;
+  assert.ok(stampedMonths(admin) > 0, 'a book with stamped months to find');
+  assert.deepEqual(got.teams.map(x => x.team).sort(), ['TEAM03', 'TEAM04', 'TENGERU-USARIVER'], 'the registry\'s spelling, whatever the sheet wrote');
+  const tg = got.teams.find(x => x.team === 'TENGERU-USARIVER');
+  assert.equal(tg.m['2026-02'].src, 'sheet', 'February is the sheet\'s, found under "TENGERU- USARIVER "');
+  assert.equal(tg.m['2026-02'].colPct, 80, 'and its collection is the stamped 7.2 of 9.0');
+  assert.equal(stampedMonths(got), stampedMonths(want), 'the limited code reads the same stamped months as a book that holds only its teams');
+  assert.equal(firstDiff(got, want), null, 'and the whole year is the same');
+  // never somebody else's: the sheet's spelling of any other team is not matched by the code's
+  const text = JSON.stringify(got);
+  for (const o of t.teams.filter(x => !mine.includes(x.team))) assert.ok(!text.includes(o.team), o.team + ' is not in the answer');
+});
+
+test('what is kept for one set of teams is never handed to another: the company, a code of two teams, a code of two others, the company again, on ONE database', async () => {
+  const t = withBooks(book()), db = fakeDb(t);
+  const ask = (user, fn) => portalApi(db, user, fn, { year: 2026 }, NOW);
+  const a = await ask(ADMIN, 'annual'), aBook = await ask(ADMIN, 'annualBook');
+  const one = await ask(LIMITED(['TEAM03', 'TEAM04']), 'annual'), oneBook = await ask(LIMITED(['TEAM03', 'TEAM04']), 'annualBook');
+  const two = await ask(LIMITED(['TEAM10', 'TEAM11']), 'annual'), twoBook = await ask(LIMITED(['TEAM10', 'TEAM11']), 'annualBook');
+  assert.deepEqual(one.teams.map(x => x.team).sort(), ['TEAM03', 'TEAM04']);
+  assert.deepEqual(two.teams.map(x => x.team).sort(), ['TEAM10', 'TEAM11'], 'another code, other teams: never the first code\'s answer');
+  assert.equal(oneBook.par.totals.customers, 6); assert.equal(twoBook.par.totals.customers, 6);
+  assert.equal(firstDiff(one, await annual(onlyTeams(t, ['TEAM03', 'TEAM04']), 2026)), null);
+  assert.equal(firstDiff(two, await annual(onlyTeams(t, ['TEAM10', 'TEAM11']), 2026)), null);
+  // and the company is still the company after limited codes have asked (a limited code's answer is never kept under the company's name)
+  assert.equal(firstDiff(await ask(ADMIN, 'annual'), a), null); assert.equal(a.teams.length, 24);
+  assert.equal(firstDiff(await ask(ADMIN, 'annualBook'), aBook), null); assert.equal(aBook.par.totals.customers, 72);
 });

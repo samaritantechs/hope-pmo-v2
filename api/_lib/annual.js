@@ -116,11 +116,29 @@ export function annualYear(v, today) {
 }
 
 /* ---------------------------------------------------------------------------- the reads */
+/* THE STAMPED MONTHS, FOR A CODE THAT HOLDS NAMED TEAMS ("whatif i give a user annual report tab - that user has a scope of
+   teams in access code which is not "all" but identified - will his annual report data and ppt be of their access only?").
+   A stamped row is filed under the WORKBOOK'S spelling ("TENGERU- USARIVER ", "Tunduru"), not under the registry's: the rows
+   came in by SQL (RUN-ME-049b to e), not through the upload that re-files every row under the registry's name. The scope on
+   the code is the registry's spelling (the portal's one door resolves it), and a database filter compares exactly, so
+   `.in('team', ...)` on that scope lost a stamped month whose sheet wrote the name another way -- the team showed with a
+   "live" ledger month where its own sheet had the figures. So a limited code asks in two steps, both narrow: first which
+   spellings the year's stamped rows use for ITS teams (one column, the names only: the same K2 key every other join here
+   uses), then the rows of exactly those spellings at the database. Another team's stamped figures are never read. A code
+   with no team list (ALL) reads the year in one step, as before. */
 async function readStamps_(db, user, year) {
+  const inYear = q => q.gte('ym', String(year)).lte('ym', year + '-12');
   try {
-    const rows = await fetchAll(() => onTeams(db.from('team_months').select('*')
-      .gte('ym', String(year)).lte('ym', year + '-12'), user.teams));
-    return { rows: (rows || []).filter(r => r && r.team && teamAllowed(user, r.team)), ok: true };
+    if (!(user.teams && user.teams.length)) {
+      const rows = await fetchAll(() => inYear(db.from('team_months').select('*')));
+      return { rows: (rows || []).filter(r => r && r.team), ok: true };
+    }
+    const want = new Set(user.teams.map(K2).filter(Boolean));
+    const names = await fetchAll(() => inYear(db.from('team_months').select('team')));
+    const spellings = [...new Set((names || []).map(r => r && r.team).filter(t => t != null && want.has(K2(t))).map(String))];
+    if (!spellings.length) return { rows: [], ok: true };
+    const rows = await fetchAll(() => inYear(db.from('team_months').select('*')).in('team', spellings));
+    return { rows: (rows || []).filter(r => r && r.team && want.has(K2(r.team))), ok: true };
   } catch (e) {
     if (tableMissing(e)) return { rows: [], ok: false };
     throw e;

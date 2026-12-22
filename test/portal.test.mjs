@@ -15991,6 +15991,58 @@ test('the annual report is team-scoped at the database and gated on its own tab'
   assert.equal(mean([]), null);
 });
 
+/* "whatif i give a user annual report tab - that user has a scope of teams in access code which is not "all"
+    but identified - will his annual report data and ppt be of their access only?" -- the owner, 22 Dec 2026.
+   An ORACLE: what a limited code is given on the WHOLE book must equal what an admin is given on a copy of the
+   book that holds only that code's teams -- the stamped months, the live month's LEDGER (the one read that is
+   company-wide on the server and cut to the code's teams before the answer is built), the sales sums done in the
+   database, and the three books beside the year. (The deck, and the same proof on a larger book, are in
+   annualppt.test.mjs.) */
+test('the annual report of a code limited to named teams equals the report of a book that holds only those teams, the live month\'s ledger included', async () => {
+  const onlyTeams = (tb, teams) => {
+    const keep = new Set(teams.map(x => x.trim().toUpperCase())), out = {};
+    for (const [name, rows] of Object.entries(tb)) out[name] = Array.isArray(rows) ? rows.filter(r => !('team' in r) || keep.has(String(r.team).trim().toUpperCase())) : rows;
+    return out;
+  };
+  const firstDiff = (a, b, path = '') => {
+    if (a === b) return null;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return path + ': ' + JSON.stringify(a) + ' against ' + JSON.stringify(b);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) { const d = firstDiff(a[k], b[k], path + '/' + k); if (d) return d; }
+    return null;
+  };
+  const worlds = {
+    'the migrated database': { ledger: true, open: t => fakeDb(t, { rpc: { ...SNAPSHOT_TOTALS_RPC, ...UPLOAD_STATUS_RPC, ...LOAN_MONTH_RPC } }) },
+    'the migrated database without the sales function': { ledger: true, open: t => dbWithRpc(t) },
+    'a database without the aggregates': { ledger: false, open: t => fakeDb(t) },
+  };
+  const mine = ['KONGOWE'];
+  const limited = { ...GMO, teams: mine, tabs: ['annual', 'par', 'expected', 'legal'] };
+  for (const [world, { ledger, open }] of Object.entries(worlds)) {
+    const t = annualTables(), alone = onlyTeams(t, mine);
+    const full = await portalApi(open(t), ADMIN, 'annual', { year: 2026 }, NOW);
+    const got = await portalApi(open(t), limited, 'annual', { year: 2026 }, NOW);
+    const want = await portalApi(open(alone), ADMIN, 'annual', { year: 2026 }, NOW);
+    assert.equal(firstDiff(got, want), null, world + ': the year as an admin reads it on a book of that team only');
+    assert.equal(got.totals.teams, 1); assert.equal(full.totals.teams, 2);
+    if (ledger) {
+      // not a vacuous comparison: the company's July is both teams' (18.5), this code's is its own team's (26.3)
+      assert.equal(full.months[6].colPct, 18.5, world + ': the whole book reads 18.5 in July');
+      assert.equal(got.months[6].colPct, 26.3, world + ': a limited code reads its own team\'s July');
+      assert.equal(got.months[6].state, 'live');
+    }
+    for (const year of [2025]) assert.equal(firstDiff(await portalApi(open(t), limited, 'annual', { year }, NOW), await portalApi(open(alone), ADMIN, 'annual', { year }, NOW)), null, world + ' ' + year);
+    // the books beside the year: the register's notice and the other team's customers are not in them
+    const gotBook = await portalApi(open(t), limited, 'annualBook', { year: 2026 }, NOW);
+    const wantBook = await portalApi(open(alone), ADMIN, 'annualBook', { year: 2026 }, NOW);
+    assert.equal(firstDiff(gotBook, wantBook), null, world + ': PAR, the active portfolio and the legal register');
+    const fullBook = await portalApi(open(t), ADMIN, 'annualBook', { year: 2026 }, NOW);
+    assert.ok(fullBook.par.totals.customers > gotBook.par.totals.customers, 'the company has the other team\'s defaulters, the limited code has not');
+    assert.equal(fullBook.legal.notices, 1); assert.equal(gotBook.legal.notices, 0, 'the one notice in the register is the other team\'s');
+    const text = JSON.stringify([got, gotBook]);
+    for (const other of ['MBAGALA', '"333"', '"999"', 'C333', 'C999']) assert.ok(!text.includes(other), world + ': ' + other + ' is nowhere in a KONGOWE-only answer');
+  }
+});
+
 /* ===================================================================================
    THE LEADER HISTORY -- who held each team, when.
      "backfill the leaders, then from the current ones whenever I change a name of code holder,
