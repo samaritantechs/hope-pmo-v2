@@ -4187,6 +4187,20 @@
    "How do I save a licence and its expiry date?",
    "Mbona sioni sehemu ya ajali kwenye kitufe cha gari?",
    "Can I send the fire extinguisher check twice today?"
+  ],
+  "reports-approved-app-card": [
+   "Nawezaje kufungua kadi ya mteja kwa ombi lililoidhinishwa?",
+   "How do I leave a follow-up on an approved loan application?",
+   "Nikibonyeza ombi lenye approved kwenye Loan Applications nini kinafunguka?",
+   "Can I see the guarantor number of an approved application?",
+   "Naweza kuandika maoni kwenye ombi lililoidhinishwa?",
+   "Where can I comment on an approved loan before it is paid out?",
+   "Maoni niliyoandika kwenye maombi approved yataonekana kwenye expected?",
+   "Does the follow-up on an approved application show later on the Expected list?",
+   "Naona kadi ya maombi kwenye Loan Applications wapi?",
+   "Why can I only tap the approved rows on the applications list?",
+   "Nawezaje kufanya ufuatiliaji wa ombi lililopitishwa?",
+   "Is there a customer card for approved applications?"
   ]
  }
 }

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { fetchAll, runQuery , rpcAll, isBusyFailure, STALE_OK_MS, errWords } from './supabase.js';
-import { docketKeyOf, customerRefKeys, complaintRefClean, complaintRefDigits } from './docket.js';
+import { docketKeyOf, customerRefKeys, complaintRefClean, complaintRefDigits, loanRefOf } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
 import { teamAllowed, ADMIN_TABS, ALL_TABS, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
@@ -414,6 +414,29 @@ async function appsTab(db, user, args, nowMs = Date.now()) {
     list: listFrom_(rows, { stage: a.stage, from: a.from, to: a.to }, nowMs),
     weekly: weeklyFrom_(rows, teamRows, user, mon, days, days[6].date),
   };
+}
+
+/* THE CARD OF AN APPROVED APPLICATION (handbook Part 287).
+     "At loan applications tab, approved apps should be clickable for customer card with guarantor and followup comments allowed so that if the granted user leaves followup there..
+      it lives into the expected because we already have both ref and docket no in the approved sheet"                                                   -- the owner, 22 Dec 2026
+   ONE row of the loans book, read by its key when an approved row is tapped; the list itself stays as narrow as it was (LOAN_TAB_COLS), so opening the tab costs what it cost.
+   The viewer's teams narrow it AT THE DATABASE, the wall is asked again on the row, and a row that is not there and a row of another team are refused in the same words. The
+   REF is loanRefOf's, the one the phone's search uses, so a comment left on this card (by REF and by the customer's docket: history.js) is on the Expected card later. */
+const APP_CARD_COLS = 'stage, docket_no, loan_id, track_no, full_name, contact, guarantor_name, guarantor_contact, team, product, principal_amt, loan_amt, approved_date';
+const APP_CARD_GONE = 'Maombi haya hayapatikani. / This application was not found.';
+async function appCard(db, user, args) {
+  const id = String((args && args.id) || '').trim();
+  if (!id) throw badRequest('Chagua maombi. / Choose an application.');
+  const { data: row, error } = await onTeams(db.from('loans').select(APP_CARD_COLS).eq('id', id), user.teams).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!row || !teamAllowed(user, row.team)) throw badRequest(APP_CARD_GONE);
+  if (String(row.stage || '') !== 'approved') throw badRequest('Ni maombi yaliyoidhinishwa pekee yana kadi hii. / Only an approved application opens this card.');
+  const ref = loanRefOf(row);
+  if (!ref) throw badRequest('Maombi haya hayana REF, hivyo hayana kadi. / This application has no REF, so it has no card.');
+  return { appr: true, ref, docket_no: row.docket_no || '', full_name: row.full_name || '', contact: row.contact || '', team: row.team || '',
+    guarantor_name: row.guarantor_name || '', guarantor_contact: row.guarantor_contact || '', product: row.product || '',
+    principal_amt: row.principal_amt == null ? null : row.principal_amt, loan_amt: row.loan_amt == null ? null : row.loan_amt,
+    approved_date: row.approved_date ? String(row.approved_date).slice(0, 10) : '' };
 }
 
 
@@ -14818,7 +14841,7 @@ const FN = {
   dashboard: (db, user, a, now) => buildDashboard(db, user, now),
   annual: (db, user, a, now) => annualReport(db, user, a, now, ANNUAL_DEPS),
   annualBook: (db, user, a, now) => annualBook(db, user, a, now, ANNUAL_DEPS),
-  loans, loanPipeline, appsWeekly, appsTab, expected, defaulters, expectedDefaulters,
+  loans, loanPipeline, appsWeekly, appsTab, appCard, expected, defaulters, expectedDefaulters,
   followup, comments, addComment, promises, followupReport,
   complaints, addComplaint, saveComplaint, complaintLog, resolveComplaint, deleteComplaint,
   restructures, addRestructure, decideRestructure, restructureEligible, restructureContract,
@@ -15225,7 +15248,7 @@ const FN_TAB = {
   /* The month report answers TWO dots now -- the dashboard's, and the weekly tab's, which
      opens the GM's team trend off this same answer. Whoever holds either screen may open it. */
   monthReport: ['dashboard', 'weekly'],
-  loans: ['apps'], loanPipeline: ['apps'], appsWeekly: ['apps'], appsTab: ['apps'],
+  loans: ['apps'], loanPipeline: ['apps'], appsWeekly: ['apps'], appsTab: ['apps'], appCard: ['apps'],
   expected: ['expected'], expectedDay: ['expected'],
   expectedDefaulters: ['defexp'],
   expdfReport: ['expdfrep'], expdfMine: ['expdfrep'], emailWeeklyExpdf: ['expdfrep'],

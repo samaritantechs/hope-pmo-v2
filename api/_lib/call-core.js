@@ -22,7 +22,7 @@ import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjust
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
 import { statusWithPaid } from './settled.js';
 /* The docket is the key under every comment and pinned point -- see docket.js and history.js. */
-import { docketKeyOf, refFor, customerRefKeys } from './docket.js';
+import { docketKeyOf, loanRefOf, customerRefKeys } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
 /* The collection role has ONE definition in this system and it lives here -- a setting, not a
    constant, because it is typed by a person. Asking the same question the PMO board asks is
@@ -4147,7 +4147,7 @@ async function find(db, [dev, q], nowMs) {
   }
   const loans = (loansRes && !loansRes.error && Array.isArray(loansRes.data)) ? loansRes.data : [];
   for (const l of loans) {
-    const ref = String(l.loan_id || '').trim() || (l.docket_no && l.track_no ? refFor(l.docket_no, l.track_no) : '');
+    const ref = loanRefOf(l);
     if (!ref || seen.has(ref)) continue;
     seen.add(ref);
     const stage = String(l.stage || '').toLowerCase();

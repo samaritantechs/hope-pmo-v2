@@ -330,8 +330,9 @@ test('THE CORE PAGE: the tab is in the nav, mapped to its module, its reads are 
   const fu = APP.slice(APP.indexOf('function openFollowup(r){'), APP.indexOf('function openComplaint(r){'));
   assert.ok(fu.includes('<div id="xfBox"></div>') && fu.includes('<div id="woBox"></div>'), 'both boxes are in the normal defaulter card');
   assert.ok(fu.indexOf('id="xfBox"') < fu.indexOf('id="woBox"') && fu.indexOf('id="woBox"') < fu.indexOf('id="hist"'), 'the checklist, then the audit\'s block, above the history');
-  assert.ok(/if \(allowed\('writeoff'\)\) modLoad_\('writeoff'\)\.then\(function\(\)\{ woCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the audit\'s block is asked for, and its module fetched, by a holder of the tab only, after the card is drawn; a failed module is silent');
+  assert.ok(/if \(!r\.appr && allowed\('writeoff'\)\) modLoad_\('writeoff'\)\.then\(function\(\)\{ woCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the audit\'s block is asked for, and its module fetched, by a holder of the tab only, after the card is drawn; a failed module is silent');
   assert.ok(/modLoad_\('extra'\)\.then\(function\(\)\{ xfCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the checklist is asked for by everybody who opens the card');
+  assert.ok(/if \(!r\.appr\) modLoad_\('extra'\)/.test(fu), 'but not by an approved application\'s card, which is no defaulter card (handbook Part 287)');
   assert.ok(fu.indexOf("allowed('writeoff')") > fu.indexOf("srv('comments'"), 'after the card\'s own reads were started');
   assert.ok(fu.indexOf("modLoad_('extra')") < fu.indexOf("allowed('writeoff')"), 'the checklist first: the block follows it');
   const bld = /var BUILD = '([^']+)'/.exec(APP)[1];

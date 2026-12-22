@@ -3123,7 +3123,7 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The Weekly Report's boards by leader role (wkroles.js, handbook Part 260) are a helper module of the PORTAL too: fetched by modLoad_('wkroles') beside the weekly answer (VIEWS.weekly stays in the core), no VIEWS, no tab. test/weekly-role-boards.test.mjs reads what it does.
   // The driver's screen on the PHONE (fleetdriver.js, handbook Part 279) is a helper module of the call page too, fetched when the car button is pressed: no VIEWS, no tab.
   // The guarantor's reminder by SMS on a customer card (gsms.js, handbook Part 284) is a helper module of the portal: fetched by modLoad_('gsms') when a card opens on a phone, no VIEWS, no tab. test/guarantor-sms.test.mjs reads it.
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver', 'gsms'];
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver', 'gsms', 'apprcard'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');

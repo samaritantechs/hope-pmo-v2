@@ -225,6 +225,10 @@ const ENTRIES = [
   { id: 'followup-record', tabs: ['followup', 'promises'],
     sw: { q: 'Nirekodije ufuatiliaji wa mteja?', a: 'Fungua mteja kwenye Defaulters Followup, weka hali ya ufuatiliaji na maoni; kama ameahidi kulipa, weka tarehe na kiasi cha ahadi. Ahadi zinaonekana kwenye Promise to Pay.' },
     en: { q: 'How do I record a follow-up?', a: 'Open the customer in Defaulters Followup, set the follow-up status and write the comment; if they promised to pay, enter the promise date and amount. Promises show on Promise to Pay.' } },
+  /* AN APPROVED APPLICATION'S CARD (the owner, 22 Dec 2026; handbook Part 287): a tap on an Approved row opens the customer card, and what is written there follows the loan. */
+  { id: 'approved-app-card', tabs: ['apps'],
+    sw: { q: 'Naandikaje ufuatiliaji kwa ombi la mkopo lililoidhinishwa?', a: 'Fungua Loan Applications, gusa safu ya ombi lenye hali approved. Kadi ya mteja inafunguka: namba za mteja na mdhamini, na sehemu ya ufuatiliaji. Chagua hali au andika maoni, kisha Hifadhi. Yanakaa chini ya REF na docket ya mkopo huo, hivyo baadaye yanaonekana kwenye kadi yake ya Expected, kwenye mfumo na HOPE Calls. Ombi lisilo na REF halina kadi.' },
+    en: { q: 'How do I leave a follow-up on an approved loan application?', a: 'Open Loan Applications and tap a row whose stage is approved. The customer card opens with the customer\'s and guarantor\'s numbers and a follow-up form. Pick a status or write a comment, then Save. It is kept under the loan\'s REF and docket, so it shows later on their Expected card, in the portal and in HOPE Calls. A row with no REF has no card.' } },
   { id: 'calls-report', tabs: ['calls'],
     sw: { q: 'Call Reports inaonyesha nini?', a: 'Kwa kila afisa: simu, muda wa mazungumzo ya portfolio, simu nje ya portfolio, asilimia ya portfolio na Reached % (kwa simu zilizozidi sekunde {minSecs}).' },
     en: { q: 'What do the Call Reports show?', a: 'For each officer: calls, portfolio talk time, non-portfolio calls, the portfolio share and Reached % (for calls longer than {minSecs} seconds).' } },
