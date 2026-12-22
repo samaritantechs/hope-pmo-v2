@@ -93,7 +93,7 @@ test('RIPOTI IS SIX WIDGETS IN THREE ROWS OF TWO, IN THE OWNER\'S ORDER (the pag
   assert.ok(r.html.includes('<td class="r">3<div style="color:var(--soft);font-size:10px">11 maj.</div></td>'), 'Simu with the portfolio dials under it');
   assert.ok(r.html.includes('<td class="r" style="color:var(--ok)">2</td><td class="r">1</td>'), 'COL and REC are the customers talked to by list');
   assert.ok(r.html.includes('Expected: 2 ' + String.fromCharCode(0xB7) + ' 67% walipatikana') && r.html.includes('Defaulter: 1 ' + String.fromCharCode(0xB7) + ' 50% walipatikana'), 'the two list chips');
-  assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo'], 'the pickers and the picture button are wired as before');
+  assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo', '#repZone'], 'the pickers and the picture button are wired as before');
 });
 
 test('WHAT EXPLAINS THE SCREEN STANDS UNDER THE TABLE ("Take these to the bottom" -- the owner, 13 Dec 2026); only what says a figure is NOT known, or that something is still to be done, stands above the widgets', () => {
@@ -270,7 +270,7 @@ test('A ROLE IS RED WHEN THE SERVER SAYS THE PERSON IS BELOW THEIR ROLE\'S AVERA
   assert.ok(none.at('rolelow') < 0 && none.at('repRoleRule') < 0 && none.at('repRoleAvg') < 0 && none.at('repRoleNote') < 0, 'nothing is drawn where the server said nothing');
   // the colour is the page\'s own red (the one the arrears use), the title says what red means in both languages, and nothing else is changed by it
   assert.match(CALL, /var ROLE_LOW_TITLE_ = 'Simu chini ya wastani wa cheo hiki \/ Fewer customers talked to than the average of this role';/);
-  assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo'], 'the same pickers are wired');
+  assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo', '#repZone'], 'the same pickers are wired');
   // a role's name is drawn as TEXT, red or not
   const evil = '<img src=x onerror=alert(1)>';
   const x = drawn({ ...ANSWER, users: [{ ...OFFICER, name: 'A', position: evil, reachLow: true }, { ...OFFICER, name: 'B', phone: '0712999998', position: evil }], roleAvg: [{ role: evil, n: 2, avg: 3 }] });

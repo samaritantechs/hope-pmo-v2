@@ -3374,7 +3374,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
 }
 /** A lost phone's line is nobody's work: it is neither part of a role's average nor ever marked. */
 const lostLine_ = u => isLostRole(u && u.position);
-async function report(db, [dev, from, to, team, leader], nowMs) {
+async function report(db, [dev, from, to, team, leader, zone], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   lostStop_(cu);                                          // the report lists the handset's own row, name and all: a lost phone is not shown it
@@ -3413,6 +3413,22 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
     .filter((t, i, a) => a.findIndex(x => K(x) === K(t)) === i)
     .sort();
 
+  /* THE ZONE DROPDOWN (the owner, 22 Dec 2026: "add zone, so there is timu, zone and usetype" ... "i sometime need to check perfromance per zone of a gmo").
+     A zone is the ONE rule's (teamsZoned: a team's zone is its GMO's), asked over EVERY team of the book so that a GMO's other teams can give the zone,
+     and then cut to the teams this leader may see: the list holds only the zones of their own teams. No read: it is the teams already read above. */
+  const zonesOfTeam = new Map();                                   // K(team) -> the zones its rows carry
+  for (const t of teamsZoned(teamRows)) {
+    const z = K(t && t.zone).replace(/\s+/g, ' ');
+    if (!z) continue;
+    if (!zonesOfTeam.has(K(t.team))) zonesOfTeam.set(K(t.team), new Set());
+    zonesOfTeam.get(K(t.team)).add(z);
+  }
+  const zoneChoices = [...new Set(choices.flatMap(t => [...(zonesOfTeam.get(K(t)) || [])]))].sort();
+  // A zone nobody offered this leader is ignored, as an unrecognised team or leader is
+  const wantZone = K(zone).replace(/\s+/g, ' ');
+  const zonePicked = zoneChoices.find(z => z === wantZone) || '';
+  const inZone = t => !zonePicked || !!(zonesOfTeam.get(K(t)) || new Set()).has(zonePicked);
+
   /* SORTING BY A LEADER, ON THE PHONE TOO.
 
        "Add leader drop down after team selection in Ripoti, so if I choose leader from a
@@ -3440,19 +3456,22 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
     const theirs = Object.keys(teamsOf[K(leadName)] || {});
     scope = scope ? theirs.filter(t => scope.some(s => K(s) === K(t))) : theirs;
   }
+  // A zone narrows what is being looked at to the teams of that zone, inside whatever the scope already is -- never wider
+  if (zonePicked) scope = (scope || choices).filter(inZone);
 
   // A team picked in the dropdown narrows the scope further, but only to a team they could
   // already see. An unrecognised or out-of-scope name is ignored rather than obeyed, so the
   // dropdown can never be used to read a team the leader has no business reading -- and with a
   // leader chosen, "in scope" means inside THAT leader's teams as well.
   const want = String(team == null ? '' : team).trim();
-  const picked = want && choices.find(t => K(t) === K(want)) || '';
+  // ... and a team outside the zone chosen is not applied (nor shown as chosen): the phone's own list of teams is already the zone's
+  const picked = want && choices.find(t => K(t) === K(want) && inZone(t)) || '';
   if (picked && (!scope || scope.some(t => K(t) === K(picked)))) scope = [picked];
 
   /* While looking at somebody else's book, the leader's own calls stay out of it unless their
      own team is inside what is being looked at. Otherwise a manager filtering to Catherine
      would see their own Team A calls mixed in and read them as hers. */
-  const filtered = !!(picked || leadName);
+  const filtered = !!(picked || leadName || zonePicked);
   const alwaysUid = !filtered ? cu.user_id
     : ((scope && scope.some(t => K(t) === K(cu.team))) ? cu.user_id : null);
 
@@ -3474,8 +3493,10 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
     if (avgs) { markLow(out.users, avgs, lostLine_); out.roleAvg = legendOf(out.users, avgs, lostLine_); }
     else out.roleNote = ROLE_NOTE;
   }
-  out.teamChoices = choices;
+  out.teamChoices = zonePicked ? choices.filter(inZone) : choices;          // a zone chosen: the team list is that zone's teams
   out.team = picked;
+  out.zoneChoices = zoneChoices;
+  out.zone = zonePicked;
   /* Only the leaders this person may actually look at -- somebody holding four teams should not
      be handed a dropdown of forty names, thirty-six of which answer "nothing". Built from the
      same map the scoping uses, so the list and the rule can never disagree. */

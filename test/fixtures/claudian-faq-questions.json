@@ -1670,6 +1670,32 @@
 "Muhtasari imejificha, nitaifunguaje na namba zake zinamaanisha nini?",
 "one of my customers on exp def already paid but still showing, why?"
 ]
+},
+"ripoti-zone": {
+"direct": [
+"naonaje utendaji wa zone moja kwenye ripoti",
+"nataka kuona zone moja tu kwenye ripoti",
+"how do I see one zone's performance",
+"ripoti kwa zone",
+"filter the report by zone",
+"zone iko wapi kwenye ripoti",
+"where is the zone filter on ripoti",
+"nataka performance ya gmo kwa kila zone",
+"how can I check performance per zone of a gmo",
+"naweza kuchagua zone?",
+"kuna sehemu ya zone kwenye ripoti",
+"ripoti ya zone ya kusini",
+"chagua zone kwenye simu",
+"sort the ripoti by zone"
+],
+"near": [
+"kwa nini sina zone pembeni ya jina langu",
+"what zone am I in",
+"ripoti inaonyesha nini",
+"how do I change a team's zone",
+"nawezaje kubadili zone ya timu",
+"staff wangu yuko zone gani kwenye HR data"
+]
 }
 },
 "uncovered": [

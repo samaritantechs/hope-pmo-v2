@@ -93,13 +93,16 @@ export function matchFrom(entries, allowed, question) {
   entries.forEach((e, i) => {
     if (!e || !allowed(e)) return;
     const score = cardScore(tokens, cards[i], weights);
-    if (score >= NEAR_MIN) scored.push({ id: e.id, score: Math.round(score * 100) / 100, i });
+    // the DECISION is made on the exact score and only what is reported is rounded: rounded first, a 1.2452 read as 1.25 and a tie became an answer, which a new entry anywhere in the list
+    // could cause by moving every shared key's weight in the fourth decimal
+    if (score >= NEAR_MIN) scored.push({ id: e.id, score, i });
   });
   scored.sort((a, b) => b.score - a.score || a.i - b.i);
   const top = scored[0], next = scored[1];
-  const strip = list => list.map(({ id, score }) => ({ id, score }));
+  const two = n => Math.round(n * 100) / 100;
+  const strip = list => list.map(({ id, score }) => ({ id, score: two(score) }));
   if (top && top.score >= MATCH_MIN && !(next && top.score < next.score * CLEAR_RATIO)) {
-    out.best = { id: top.id, score: top.score };
+    out.best = { id: top.id, score: two(top.score) };
     out.near = strip(scored.slice(1, 1 + MAX_NEAR_WITH));
     return out;
   }
