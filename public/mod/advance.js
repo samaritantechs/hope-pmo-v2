@@ -779,7 +779,11 @@ VIEWS.advstaff = function(){
     /* Eleven columns: on a laptop the list wraps to the card's width so Status (the last one) is in sight without a
        scroll right -- "the table should autofit width so that hr sees to status of active and inactive". */
     S.fit = true;
-    S.rows = d.rows || [];
+    // who drives for a team, on the rows that are still Active (handbook Part 277): the mark stays on a card that left, and is not shown for it
+    S.rows = (d.rows || []).map(function(r){
+      if (!r.driver_of || String(r.status||'').toUpperCase() === 'INACTIVE') return r;
+      var o = {}; for (var k in r) o[k] = r[k]; o.drives = r.driver_of; return o;
+    });
     S.cols = [col('id','ID'), col('name','Jina / Name'), col('role','Wadhifa / Role'),
       /* The Zone cell is the zone as the registry holds it, whoever the row is: the list is exported (Excel, JPG, CSV), and an export "should have
          everything", not a name worked out for the screen. The GMO's name is in the zone dropdown above (advZoneLabel_), where a zone is CHOSEN. */
@@ -788,6 +792,8 @@ VIEWS.advstaff = function(){
       col('bank','Benki / Bank'), col('account','Akaunti / Account'), col('reg_date','Start date','date'),
       col('birth_date','Kuzaliwa / Birth date','date'),
       {key:'status', label:'Status', cls:function(r){ return String(r.status||'').toUpperCase()==='INACTIVE' ? 'bad' : 'good'; }}];
+    // a column only once somebody drives: until then the eleven that fit a laptop stay as they are
+    if (S.rows.some(function(r){ return r.drives; })) { S.cols.splice(4, 0, col('drives', 'Dereva / Driver')); S.fit = 'words'; }     // whole words only: a squeezed column must not cut NORTH in two
     ONROW = edit ? advStaffForm : off ? advStaffOff : null;
     S.foot = money(d.count) + ' staff · ' + money(d.active) + ' active' + (edit ? '' : ' · kusoma tu / read-only')
       + (off ? ' · bofya Field Officer aliyeondoka kumtoa / tap a Field Officer who left to switch them off' : '');
@@ -831,7 +837,8 @@ function advStaffForm(x){
     + fld('asG2', 'JINA LA MDHAMINI 2', v('guarantor2')) + fld('asG2P', 'SIMU YA MDHAMINI 2', v('guarantor2_phone'), 'tel')
     + fld('asTin', 'TIN-No', v('tin')) + fld('asNssf', 'NSSF-No', v('nssf'))
     + '<button class="btn w" id="asSave">Hifadhi / Save</button>'
-    + (isNew ? '' : advStatusBtns_(x)));
+    + (isNew ? '' : advStatusBtns_(x) + advDriverHtml_(x, m)));
+  if (!isNew) advDriverWire_(x, m);
   // A team picked or typed fills the zone with the team's own zone (a zone typed afterwards stays: it wins); a team with no zone says so and leaves the zone alone.
   $('#asTeam').oninput = function(){
     var t = advTeamPick_(m, $('#asTeam').value), note = $('#asTeamNote');
@@ -903,6 +910,55 @@ function advStatusBtns_(x){
     + '<button class="btn w danger" id="asInactive" style="flex:1"' + (inactive ? ' disabled' : '') + '>✕ Inactive / Ameondoka</button>'
     + '</div><div class="fldnote">Bofya nyekundu kumtoa aliyeondoka: anatoka kwenye orodha za maombi, historia inabaki. Kijani humrudisha. / Tap red for someone who left: off every request list, history kept. Green brings them back.</div></div>';
 }
+/* A TEAM'S DRIVER AND THE CAR (handbook Part 277): "GMO assigns a driver per team (HR tab)" -- the owner, 12 Dec 2026. The server says who may choose (canDrive on the
+   row, driverTeams of the viewer's zones, the car in use of each) and refuses everything else; this draws the choice and asks. One team, one driver: the answer says
+   whose mark came off. */
+var advTeamWord_ = function(t){ return String(t == null ? '' : t).trim().replace(/\s+/g, ' ').toUpperCase(); };
+function advDriverHtml_(x, m){
+  if (!x || (!x.canDrive && !x.driver_of)) return '';
+  var box = '<div class="fld" style="margin-top:10px"><label>🚗 Dereva wa timu / Team driver</label>';
+  if (m.driversReady === false) return box + '<div class="note">' + esc(m.driverNote || '') + '</div></div>';
+  var mine = x.driver_of ? advTeamWord_(x.driver_of) : '', want = mine || advTeamWord_(x.roleTeam), picked = '';
+  var opts = (m.driverTeams || []).map(function(t){
+    var on = advTeamWord_(t) === want; if (on) picked = t;
+    return '<option value="' + esc(t) + '"' + (on ? ' selected' : '') + '>' + esc(t) + '</option>';
+  }).join('');
+  var active = String(x.status||'').toUpperCase() !== 'INACTIVE';
+  if (mine) box += '<div class="note">' + (active ? 'Sasa ni dereva wa <b>' + esc(x.driver_of) + '</b>' : 'Alikuwa dereva wa <b>' + esc(x.driver_of) + '</b>')
+    + ((m.cars || {})[x.driver_of] ? ' · gari ' + esc(m.cars[x.driver_of]) : '') + (active ? '. / Drives for ' : '. / Drove for ') + esc(x.driver_of) + '.</div>';
+  if (x.canDrive) box += '<select id="asDrvTeam"><option value="">— chagua timu / pick a team —</option>' + opts + '</select>'
+    + '<input id="asDrvPlate" autocomplete="off" autocapitalize="characters" placeholder="Namba ya gari / Car plate (T123ABC)" value="' + esc((m.cars || {})[picked] || '') + '" style="margin-top:6px">'
+    + '<button class="btn w" id="asDrvSet" type="button" style="margin-top:6px">🚗 ' + (mine ? 'Hifadhi dereva / Save driver' : 'Mfanye dereva / Make driver') + '</button>';
+  if (mine) box += '<button class="btn w ghost" id="asDrvOff" type="button" style="margin-top:6px">Ondoa udereva / Remove as driver</button>';
+  return box + '<div class="fldnote" style="font-size:12px;color:var(--mut);margin-top:6px">Timu moja, dereva mmoja: ukimchagua huyu, dereva wa awali wa timu hiyo anaondolewa. / One team, one driver: choosing this person takes the mark off the team\'s earlier driver.</div></div>';
+}
+function advDriverSaid_(x, r){
+  var s = x.name + ' ni dereva wa ' + r.team + ' · ' + r.plate;
+  if (r.replaced && r.replaced.length) s += '. Ameondolewa / Taken off: ' + r.replaced.join(', ');
+  if (r.leftTeam) s += '. ' + r.leftTeam + ' haina dereva sasa / now has no driver';
+  if (r.movedFrom && r.movedFrom !== r.leftTeam) s += '. Gari limetoka / Car moved from ' + r.movedFrom;
+  return s + '.';
+}
+function advDriverWire_(x, m){
+  var sel = $('#asDrvTeam'), plate = $('#asDrvPlate'), go = $('#asDrvSet'), off = $('#asDrvOff'), typed = false;
+  if (plate) plate.oninput = function(){ typed = true; };
+  if (sel) sel.onchange = function(){ if (!typed && plate) plate.value = (m.cars || {})[sel.value] || ''; };     // a team's own car fills itself in; a typed plate stays
+  if (go) go.onclick = function(){
+    if (!sel.value){ toast('Chagua timu. / Pick a team.', true); return; }
+    if (!plate.value.trim()){ toast('Andika namba ya gari. / Type the car\'s plate.', true); return; }
+    go.disabled = true;                              // one press, one ask
+    srv('advDriverSet', { id: x.id, key: x.id, what: 'driver', team: sel.value, plate: plate.value })
+      .then(function(r){ toast(advDriverSaid_(x, r)); closeDrawer(); render({ force:true }); })
+      .catch(function(e){ go.disabled = false; toast(String(e.message||e), true); });
+  };
+  if (off) off.onclick = function(){
+    if (!confirm('Ondoa udereva wa ' + x.name + '?\n\nRemove ' + x.name + ' as a team\'s driver?')) return;
+    off.disabled = true;
+    srv('advDriverSet', { id: x.id, key: x.id, what: 'driver-off', on: false })
+      .then(function(){ toast(x.name + ': si dereva tena / no longer a driver'); closeDrawer(); render({ force:true }); })
+      .catch(function(e){ off.disabled = false; toast(String(e.message||e), true); });
+  };
+}
 /* A GMO'S ONE BUTTON ON THE HR STAFF LIST (handbook Part 274): "GMO should be able to deactivate field officer ... at hr and staff nav i gave them (GMO)" -- the owner,
    22 Dec 2026. The list stays read-only. A row the SERVER marked (x.canOff: an Active card whose role reads as Field Officer, in the viewer's own zones) opens this small
    card: the name, the ID, the role and the zone the list already shows, and the red button alone. Any other row says in a toast why it opens nothing. Nothing here decides
@@ -917,9 +973,11 @@ function advStaffOff(x){
   }
   drawer('<h3>' + esc(x.name) + '</h3>'
     + '<div class="sub">ID: <b>' + esc(x.id) + '</b> · ' + esc(x.role||'') + ' · ' + esc(x.zone||'') + '</div>'
+    + advDriverHtml_(x, S.advStaffMeta || {})
     + '<div class="note">Bofya nyekundu kama Field Officer huyu ameondoka kazini: anatoka kwenye orodha za maombi, na hawezi kuingia tena HOPE Calls kwa Staff ID hii; historia yake inabaki. Kumrudisha (Active) hufanywa na HR / admin.'
       + ' / Tap red if this Field Officer has left: off every request list, and a new sign-in to HOPE Calls with this staff ID is refused; their history is kept. Bringing them back (Active) is done by HR / admin.</div>'
     + '<button class="btn w danger" id="asOff">✕ Inactive / Ameondoka</button>');
+  advDriverWire_(x, S.advStaffMeta || {});
   $('#asOff').onclick = function(){
     if (!confirm('Mtoe ' + x.name + ' (Inactive)? Anatoka kwenye orodha za maombi; historia yake inabaki. Kumrudisha ni kazi ya HR / admin.\n\nSet ' + x.name + ' Inactive? Off every request list; their history is kept. Bringing them back is for HR / admin.')) return;
     var b = $('#asOff'); b.disabled = true;                       // one tap, one ask

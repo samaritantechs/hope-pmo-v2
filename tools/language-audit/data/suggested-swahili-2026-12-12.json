@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 386,
-    "n": 118,
-    "sure": 2320
+    "k": 388,
+    "n": 120,
+    "sure": 2323
   },
   "made": "2026-12-12",
   "rows": {
@@ -12590,6 +12590,12 @@
       "note": "",
       "sw": "KIONGOZI"
     },
+    "EN-b9f936": {
+      "en": "Open HR staff data, tap the Field Officer's name, pick the team, type the car's plate, then Make driver. A team has one driver: choosing another takes the mark off the old one. The role does not change: they stay a Field Officer. MANAGEMENT, an admin or the zone's GMO may choose.",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Fungua Wafanyakazi (HR), bofya jina la Field Officer, chagua timu, andika namba ya gari, kisha Mfanye dereva. Timu moja ina dereva mmoja: ukimchagua mwingine, wa awali anaondolewa. Cheo chake hakibadiliki: anabaki Field Officer. MANAGEMENT, admin au GMO wa zone ndio wanaochagua."
+    },
     "EN-ba0cb9": {
       "en": "e.g. Business & household assets",
       "flag": "",
@@ -12991,6 +12997,12 @@
       "flag": "",
       "note": "",
       "sw": "Haimo kwenye kundi hili"
+    },
+    "EN-c00541": {
+      "en": ". / Drives for",
+      "flag": "k",
+      "note": "the English half of a line that already says it in Swahili, not a phrase",
+      "sw": ". / Drives for"
     },
     "EN-c02329": {
       "en": "Grant",
@@ -14936,6 +14948,12 @@
       "note": "",
       "sw": "Kinachotumiwa na meneja kugawa timu"
     },
+    "EN-dd5931": {
+      "en": "How do I make a Field Officer the driver of a team?",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Nawezaje kumfanya Field Officer kuwa dereva wa timu?"
+    },
     "EN-dd61dc": {
       "en": "All-time PAR by region",
       "flag": "",
@@ -16508,6 +16526,12 @@
       "note": "",
       "sw": "Malipo yaliyotiliwa shaka"
     },
+    "EN-f7029b": {
+      "en": ". / Drove for",
+      "flag": "k",
+      "note": "the English half of a line that already says it in Swahili, not a phrase",
+      "sw": ". / Drove for"
+    },
     "EN-f703f4": {
       "en": "Expected — {1}",
       "flag": "",
@@ -17187,5 +17211,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2860
+  "total": 2867
 }

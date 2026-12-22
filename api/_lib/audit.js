@@ -64,7 +64,7 @@ export const AUDITED = new Set([
   'dedRateSet', 'dedRateDelete',
   // Salary advance: a staff record is somebody's identity and bank account; a request and a
   // decision are money against a salary.
-  'advStaffSave', 'advStaffStatus', 'advRequest', 'advDecide',
+  'advStaffSave', 'advStaffStatus', 'advDriverSet', 'advRequest', 'advDecide',
   // ... and the amounts a staff member may ask for (handbook Part 204): a setting that decides what a request may be for. Since Part 206 the amounts
   // are set for each role: the save names the role (KEEP holds `role`), and taking a role's own list off is a write of its own.
   'advAmountsSave', 'advAmountsRoleClear',

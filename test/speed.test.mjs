@@ -534,6 +534,8 @@ const BUDGETS = [
      trips: the teams and the codes laid over them), the amounts setting where the form needs
      it, and one or two reads of the two RUN-ME-044 tables, each zone-scoped at the database. */
   // +1 trip (2026-10-14): the role names, for the form's ROLE picker.
+  // +1 trip on the real book (22 Dec 2026, handbook Part 277), not measured here because this fixture's register is empty: the cars of the viewer's teams, one narrow read, only for a
+  // person who may choose a driver and only when somebody on the list can be one, after db/RUN-ME-132 (test/fleet-driver.test.mjs holds that it is read only then).
   ['Advance: HR registry',    'advStaff',            {}, ADMIN,  5,  1520,  5, 1520],
   /* +2 trips each (RUN-ME-045, 2026-10-14): the roles and the codes, which are the routing
      table -- who approves which role, who supervises which code (advRouting_). The ask reads

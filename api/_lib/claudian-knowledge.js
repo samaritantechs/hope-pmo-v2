@@ -201,7 +201,7 @@ export const TAB_NOTES = {
   advappr: ['Advance approval', 'Approve or disapprove advance requests routed to you, one by one or ticked in bulk, with a comment.'],
   advrep: ['Advance report', 'Approved advances with bank accounts for payroll.'],
   advfinal: ['Advance Finalize', 'Finance closes the month for requests and approvals (Finalize) or opens it again (Reopen).'],
-  advstaff: ['HR staff data', 'HR\'s staff register.'],
+  advstaff: ['HR staff data', 'HR\'s staff register; a team\'s driver is chosen on a Field Officer\'s card.'],
   leavereq: ['Leave request', 'Ask for leave or a holiday: dates and reason.'],
   leaveappr: ['Leave approval', 'Approve or disapprove leave routed to you.'],
   leaverep: ['Leave report', 'Leave taken and balances.'],
