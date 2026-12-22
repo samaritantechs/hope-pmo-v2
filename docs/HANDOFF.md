@@ -18969,3 +18969,33 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A supervisor is not told when a driver sends something (no notification).
 - A phone whose HOPE Calls was already open shows the button after the app is closed and opened again.
 - Not tried on a real handset.
+
+## Part 282 -- "insert all pre targets and earning amounts": starting figures for every empty box (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec 2026, while the computer's car screens were being built: "Insert all pre targets and earning amounts per ratings and points per your view.. I'll edit where I see fit"
+
+**2. How the words were read (each one line to change).**
+- **R1. "Insert" is saved in the system, by a file the owner runs** (a chat changes no live data): `db/RUN-ME-134-starting-targets-and-amounts.sql`. It writes only an empty box (no row, an empty one, or a cleared `{}`): what was typed stays. The one exception: a 0 in the commission screen's two weekly bonus boxes and two per-customer boxes counts as empty, because that screen saves every box on every Save (an untouched one as 0) and reads 0 as not set.
+- **R2. "Ratings" are the five levels of the points ladder** (Bronze to Premium) and "points" is where each level begins. The stars beside names carry no money and were not touched.
+- **R3. "Pre targets" is every target that was empty:** the three percentage targets (the owner's own of 25 Nov), the points bars of the Performance watch, the accommodation benchmark, the imprest record's line and the monthly recovery target.
+- **R4. "Earning amounts" is every amount that was empty:** the level bonuses, the extra for a visited customer who then paid, the accommodation amounts, the two weekly-leader commission bonuses and the two per-customer amounts of early collection. Amounts the system already has (the collection, early and recovery pay bands, the deduction reporter's amount) are as they were.
+
+**3. The figures (mine, from the code and the rules on file; no figure of the live book was seen).**
+- Percentage targets: early collection 90, collection 100, recovery 120.
+- Points: the weights as they were, plus 10 for each visited customer who then paid. Two ladders, a week: field officers Bronze 150 points TZS 5,000, Silver 225 / 10,000, Gold 300 / 15,000, Titanium 375 / 20,000, Premium 450 (the word); everybody else 250 / 10,000, 325 / 20,000, 400 / 30,000, 500 / 40,000, 600. No activity lock. A field officer's points are mostly calls, and 300 is a sixth of the team's 300 a day over six officers: a guess to be corrected from the report.
+- Performance watch: MANAGER 180, GMO 180, OPM 180, FIELD OFFICER 120 points a week. Low on purpose: a flag needs every measured week under it, and the list is read for termination.
+- Accommodation: MANAGER and GMO, sales 80%, collection 95%, recovery 100%, TZS 50,000 a week.
+- Weekly leader bonus: PMO collection 30,000, early collection 30,000. Each goes to the one officer who leads the week and beats their own week before; the early one is paid only while the early scheme is in its performance mode. Recovery has no weekly bonus.
+- Early collection per customer, used in the counting mode (the mode unless Performance was chosen): TZS 100 a paid customer, 150 an overpaid one.
+- Premium pays no amount: it shows the word, as ordered on 12 Dec.
+- Imprest record line: 70. Monthly recovery target: TZS 700,000 x the number of teams x 22 days.
+
+**4. What changed and what it costs (CLAUDE.md section 1).** The monthly recovery target had no box on any screen, so it could not be edited: Settings gets one card for it (`public/mod/admin.js`; portal `BUILD 2026-12-22-i`). No read is added (the screen already reads every settings row), nothing on `/api/upload` or `/api/call`, the call app is untouched. The file is one statement and safe to run again. The progress list (`db/RUN-ME-109` and `tools/db-checks/pending-migrations-model.mjs`) names it: it only changes rows, so it reads CANNOT TELL.
+
+**5. Checked.** `tools/paste-checks/lint.mjs` and `typed-paste.mjs`; a scratch PostgreSQL run twice (the second run writes nothing; typed figures kept, a typed 0 outside the four commission boxes included; a 0 in them, a cleared ladder and an empty bonus filled); `pointsLaddersOf`, `pointsWeightsCheck`, `watchBarsOf` and `accomBenchRolesOf` read every figure; the progress list's own database check; the new card saved a figure in a real browser over the test database; full suite 4441 of 4441.
+
+**6. Not done, said plainly.**
+- The sales target is not changed. Unless a figure was typed it is TZS 100,000,000 a week for each team (20,000,000 a day); the owner's own daily target of 25 Nov is 5,000,000 (25,000,000 a week of five days). Sales percentages, the accommodation benchmark and the performance points all divide by it.
+- The figures are a proposal. The Points report's pilot card shows what a ladder would cost this week and suggests starting points from the real spread.
+- A weekly bonus that was deleted or set to 0 on purpose is written again by the file (neither can be told from one never set). The Disable switch beside each bonus is not touched.

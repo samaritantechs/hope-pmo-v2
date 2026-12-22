@@ -1685,6 +1685,12 @@ var SETTINGS_GROUPS = [
       { key:'TARGET_CALLS_DAILY', label:'Lengo la simu za portfolio kwa siku / Portfolio calls per day', type:'number', dflt:'300',
         note:'Simu 300 au zaidi kwa siku. Claudian-PMO pekee. / 300 or more a day. Claudian-PMO only.' },
     ] },
+  /* THE MONTH'S RECOVERY TARGET (handbook Part 282): the Settings row the Audit report has always read, given a box so that it can be typed and changed. */
+  { id:'recoveryTarget', title:'Lengo la urejeshaji la mwezi / Monthly recovery target', sub:'kampuni nzima / the whole company',
+    fields:[
+      { key:'RECOVERY_TARGET_MONTHLY', label:'Kwa mwezi / Per month, TZS', type:'number', dflt:'',
+        note:'Ripoti ya ukaguzi inalinganisha urejeshaji wa mwezi na lengo hili. Wazi = hakuna lengo. / The Audit report compares the month\'s recovery with this. Blank = no target.' },
+    ] },
   /* WHOM CLAUDIAN-PMO SENDS A PERSON TO FOR A CODE (handbook Part 174). "If one needs a team or leader code - tell them to check PMO Data or Admin" (the owner, 29 Nov 2026).
      Two FIRST NAMES, typed here and nowhere else: they are in no file of the repository. A row left blank leaves the name out of the answer ("PMO Data or the Admin"); the helper
      reads both with its other settings, so a change shows within about twenty seconds. Letters only: a digit typed here is dropped before the helper hands it on. */
