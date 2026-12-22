@@ -19501,3 +19501,15 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A leader's stars can read lower where one of their teams had nothing at all that week.
 - The Weekly report's own leader lines (the history tab) are as they were: opening an old week there still adds lines under today's leaders.
 - Not seen on the live book. No tip row in the hints table.
+
+## Part 297 -- "Postipone the checks until all system updates are done": the last Points finding needs no change, and the 8-hourly check is back (22 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): hold the checks until the system updates are done, then switch the 8-hourly change check on again, run it once and e-mail it.
+
+**2. The last finding of the second reading.** Once a week's calls are kept in `points_call_weeks`, the Points report reads them instead of the call log, so a call a phone sends late would not count. Read against the rule that governs it, this is not a fault: the kept row is the record (`test/points-report.test.mjs`, "a kept row outlives the log and wins"), and the nightly keeper the owner installed (`db/RUN-ME-124`, answered with its job) writes the last finished week again every night for a week, so a late call is in by the next morning. Only a call arriving on the day somebody is paid could wait one night. Nothing changed.
+
+**3. The rest of the end-of-queue checks** are Parts 292 to 296 (#1010 to #1014).
+
+**4. The 8-hourly change check is on again**, run once on 22 Dec at 23:42 East Africa time: 44 changes since its last run, all from this chat and the earlier one, every test and deploy run green, both sites answering with app version 21, the two books still different. The e-mail task was fired with the report. Last checked up to 57038d9e.
+
+**5. Not done, said plainly.** Whether the nightly job ran last night was not read (nothing here reaches the database). The list of people with access could not be read from this container this time.
