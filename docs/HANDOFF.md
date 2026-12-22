@@ -19228,3 +19228,40 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - No review agents were run (the project's rule: none while work is owed to the owner).
 
 **A mistake of mine.** To shorten the new ready answer's key list I changed the matcher's keys in a running process and ran the questions again; the matcher keeps each entry's keys after the first use, so every variant scored alike and I wrote that 12 keys were redundant. Fresh processes showed all of them are needed; they are all back.
+
+## Part 288 -- "points update should show there too": the week's points under the stars in HOPE Calls (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec: "At opening the star reating details - points update should show there too".
+- (Part 287 is the other chat's change, merged as #1003 while this one was being made.)
+
+**2. How the words were read (each one line to change).**
+- **R1.** The star details are the card that opens when a person taps their stars in HOPE Calls. The computer's stars open no card, so nothing is added there.
+- **R2.** The points shown are THIS week's so far (Monday to Sunday), not a finished week and not last week.
+- **R3.** A person sees only their own points: calls, daily tasks and follow-up visits (a leader also performance), the level reached, the next one and what it needs. No money is shown or sent to the phone, and nothing about the blacklist (a blacklisted name is shown points and no level).
+- **R4.** A person with no stars has no card to tap (for example an officer early in the day before anybody has called): the stars' own rule, unchanged.
+- **R5.** The points are worked out by the same facts and rules as the Points report, one definition: the phone's figure equals the report's row for the running week, and a test holds it.
+
+**3. What it is.**
+- `public/call.html`: a "Pointi wiki hii / Points this week" block under the card's star lines; `api_callMyPoints` is asked when the card opens, the answer kept in the page for a minute and forgotten at sign-out. A card taller than the screen scrolls. `CALL_BUILD 2026-12-22-i`.
+- `api/_lib/call-core.js`: `api_callMyPoints`, by the handset; an unregistered handset is told to sign in and a lost phone is refused like every name that answers by name. It loads the portal's code only when asked.
+- `api/_lib/portal-core.js`: `myPoints`, and `pointsFactsCompute_` takes one person: it reads their own calls to customers' numbers (by their own handsets), their ticked tasks and their registrations (by name), performance only for the teams that name them as a leader, the week's follow-up visits (kept a minute for everybody) and the settings.
+- The helper (Claudian-PMO), taught in the same commit: the card `calls-points-under-stars` and the ready answer `my-points`.
+- No SQL, no Android file, portal `BUILD` unchanged.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`: nothing. `/api/call`'s sync, lists, boot and bell: nothing. One new request, only when a person taps their stars.
+- First tap on the speed book: 9 trips and 498 rows, 450 of them the officer's own calls of the week; a second tap within a minute: 1 trip, 1 row (who is asking). Held by `test/speed.test.mjs` (10 trips and 520 rows; 1 and 2).
+- Shared between people: the week's follow-up visits (kept a minute) and the settings (kept twenty seconds, as every screen reads them). Writes: none. Memo busting: none (the person's answer is kept a minute).
+- The first such request after a server instance starts also loads the portal's code (about 50 ms, once).
+
+**5. Checked.**
+- `test/my-points.test.mjs` (12 new): the phone's figure equal to the report's row; two handsets of one name; a number once a day; a short, a missed and an other-number call counted nothing; a leader's performance only from the teams that name them; nothing measured against nought; the blacklist; no ladder; the calls and tasks read are the person's own, and nothing is read again for a minute; an unregistered and a lost phone; a call log that cannot be read; the page's own code run on a stand-in (asked once, kept a minute, forgotten at sign-out, a late answer ignored, a failure said).
+- `tools/browser-checks/portal-call-stars.mjs` in a real browser at 390 and 360 pixels, an officer and a leader, and the real call API: 85 points, pictures looked at.
+- The helper: the new card's twelve questions all find it; `tools/claudian-cards-compare.mjs` against the cards as they were: no older question lost or changed a card and no weight moved; the "another card first" ceiling is raised from 655 to 658 with its reason. A key of the new ready answer first turned a question about a star word into a choice of two; found by running both lists side by side and removed.
+- The full suite: 4521 tests, all passing.
+
+**6. Not done, said plainly.**
+- Last week's and finished weeks' points are not on the card (this week only).
+- No tip row in the hints table: tips show on the computer only and this is on the phone; the helper says it instead.
+- Nothing to run.

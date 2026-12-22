@@ -126,6 +126,11 @@ const ENTRIES = [
     sw: { q: 'Nyota kando ya jina langu zinamaanisha nini?', a: 'Ngazi tano, kila moja na rangi na neno lake: Chini sana (chini ya 50%), Chini (kuanzia 50%), Wastani (kuanzia 75%), Nzuri (kuanzia 95%), Bora (kuanzia 120%). Afisa kwenye HOPE Calls hupimwa kwa wateja alioongea nao leo dhidi ya wastani wa maafisa wanaopiga leo (100% ni wastani); kiongozi kwa wiki kamili iliyopita dhidi ya malengo. Kwenye simu, gusa nyota kuona namba. Bila nyota: bado haijapimwa.' },
     en: { q: 'What do the stars beside my name mean?', a: 'Five levels, each with its own colour and word: Chini sana (under 50%), Chini (from 50%), Wastani (from 75%), Nzuri (from 95%), Bora (from 120%). A field officer in HOPE Calls is measured on the customers talked to today against the average of the officers calling today (100% is the average); a leader on last full week against target. On the phone, tap the stars for the numbers. No stars: not measured yet.' } },
 
+  /* THE WEEK'S POINTS UNDER THE STARS (the owner, 22 Dec 2026, handbook Part 287). For everybody: the phone is where most people ask. It states no figure of anybody's. */
+  { id: 'my-points', any: true,
+    sw: { q: 'Naonaje pointi zangu za wiki hii?', a: 'Kwenye HOPE Calls gusa nyota zako juu ya skrini: chini yake kuna pointi zako za wiki hii hadi sasa (simu, kazi za kila siku, ufuatiliaji; kiongozi pia utendaji), ngazi uliyofikia na inayofuata. Kistari maana yake bado hakijapimwa; wiki inaisha Jumapili. Ni pointi zako tu, bila pesa. Bila nyota hakuna kadi ya kugusa.' },
+    en: { q: 'Where do I see my points this week?', a: 'In HOPE Calls tap your stars at the top of the screen: under them are your own points this week so far (calls, daily tasks, follow-up; a leader also performance), the level reached and the next one. A dash means not measured yet; the week ends on Sunday. Only your own points, and no money. With no stars there is no card to tap.' } },
+
   // ---- the phone app ----
 
   /* THE PAYMENT STEPS BY SMS, FROM THE CUSTOMER'S CARD (the owner, 3 Dec 2026, handbook Part 201). For EVERYBODY, the phone included: the button is on the phone's customer card (and on the portal's

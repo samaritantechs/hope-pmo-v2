@@ -4204,6 +4204,17 @@ async function staffFillMissing_(db, [dev, p], nowMs) {
   return staffFillMissing(db, { staffId: cu.staff_id, name: cu.name, role: cu.role }, p && typeof p === 'object' ? p : {}, nowMs);
 }
 
+/* THE PERSON'S OWN POINTS, ON THE STAR CARD (handbook Part 287): "At opening the star reating details - points update should show there too". Asked only when an officer taps their stars:
+   never a boot, a sync, a list or the bell. The points report's own rules make it (myPoints, portal-core.js), loaded by a dynamic import on the first tap, so nothing on /api/upload or on the
+   call app's hot paths meets them. The person is the one the handset is registered to; nothing is asked for by name from outside. */
+async function myPoints_(db, [dev], nowMs) {
+  const cu = await userByDeviceSoft(db, dev);
+  if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
+  lostStop_(cu);
+  const P = await import('./portal-core.js');
+  return P.myPoints(db, { userId: cu.user_id, name: cu.name, role: cu.role }, nowMs);
+}
+
 /* THE DRIVER'S SCREEN ON THE PHONE (handbook Part 279). The car button's two functions: what the screen shows, and one report with its photos. Run for the officer this handset is registered to by
    api/_lib/fleet-phone.js, which holds the rules and checks the driver's mark on their own staff card. It is loaded by a dynamic import only when one of the two is called, so nothing on a boot,
    a list, a sync or /api/upload ever meets it. */
@@ -4265,6 +4276,7 @@ const HANDLERS = {
   api_callFleetSave: fleetPhone_('fleetSave'),
   api_callFleetWatch: fleetWatchFn_('fleetWatch'),
   api_callFleetPhoto: fleetWatchFn_('fleetPhoto'),
+  api_callMyPoints: myPoints_,
 };
 /** Every name the call door answers to: for the tests that sweep the whole door (a lost phone's handset, for one). */
 export const CALL_FUNCTIONS = Object.keys(HANDLERS);

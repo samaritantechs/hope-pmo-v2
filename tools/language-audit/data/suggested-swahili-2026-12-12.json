@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 394,
-    "n": 122,
-    "sure": 2360
+    "k": 395,
+    "n": 124,
+    "sure": 2361
   },
   "made": "2026-12-12",
   "rows": {
@@ -17479,7 +17479,31 @@
       "flag": "k",
       "note": "kept as it is",
       "sw": "BLOCKED"
+    },
+    "EN-57da0d": {
+      "en": "Inayofuata: {1} ukifika {2}{3}{4} Next: {1} at {2}{5}{4}",
+      "flag": "k",
+      "note": "Swahili and English are already shown together on this line; kept as it is",
+      "sw": "Inayofuata: {1} ukifika {2}{3}{4} Next: {1} at {2}{5}{4}"
+    },
+    "EN-b4d265": {
+      "en": "({1} to go)",
+      "flag": "",
+      "note": "",
+      "sw": "(bado {1})"
+    },
+    "EN-6977b5": {
+      "en": "Where do I see my points this week?",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready question: this is the Swahili the helper shows, written by Claude. Read it once and correct it.",
+      "sw": "Naonaje pointi zangu za wiki hii?"
+    },
+    "EN-8c6dde": {
+      "en": "In HOPE Calls tap your stars at the top of the screen: under them are your own points this week so far (calls, daily tasks, follow-up; a leader also performance), the level reached and the next one. A dash means not measured yet; the week ends on Sunday. Only your own points, and no money. With no stars there is no card to tap.",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Kwenye HOPE Calls gusa nyota zako juu ya skrini: chini yake kuna pointi zako za wiki hii hadi sasa (simu, kazi za kila siku, ufuatiliaji; kiongozi pia utendaji), ngazi uliyofikia na inayofuata. Kistari maana yake bado hakijapimwa; wiki inaisha Jumapili. Ni pointi zako tu, bila pesa. Bila nyota hakuna kadi ya kugusa."
     }
   },
-  "total": 2912
+  "total": 2916
 }
