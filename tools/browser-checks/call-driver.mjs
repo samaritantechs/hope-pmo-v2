@@ -42,7 +42,8 @@ const NOW = Date.now();
 
 const db = fakeDb({
   teams: [{ team: 'KONGOWE', zone: 'DAR CENTER', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123' }],
-  access_codes: [{ code: 'SUP1', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'] }, { code: 'LEAD1', name: 'MENEJA MFANO', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: [] }],
+  access_codes: [{ code: 'SUP1', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'] }, { code: 'PRT1', name: 'MHASIBU MFANO', role: 'FUELDESK', teams: ['KONGOWE'], tabs: ['fleet_fuel', 'fleet_fault'] },
+    { code: 'LST1', name: 'MLINZI MFANO', role: 'YARD', teams: ['KONGOWE'], tabs: ['fleet_cars'] }, { code: 'LEAD1', name: 'MENEJA MFANO', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: [] }],
   roles: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
   repayment_snapshots: [], defaulter_snapshots: [], followup_status: [], followup_comments: [], demand_notices: [], loans: [], complaints: [],
   call_users: [], call_logs: [], performance_records: [], received_payments: [], audit_log: [],
@@ -57,6 +58,8 @@ await callApi(db, 'api_callRegister', ['dD', '', '', '', '0712999999', 'KON123',
 await callApi(db, 'api_callRegister', ['dN', '', '', '', '0712999998', 'KON123', 'FO02/2026'], NOW);
 await callApi(db, 'api_callRegister', ['dS', '', '', 'SUP1', '0788111222'], NOW);
 await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111224'], NOW);
+await callApi(db, 'api_callRegister', ['dP', '', '', 'PRT1', '0788111225'], NOW);
+await callApi(db, 'api_callRegister', ['dC', '', '', 'LST1', '0788111226'], NOW);
 const warn = console.warn; console.warn = () => {};
 
 const reqs = [], files = [];
@@ -84,8 +87,8 @@ function server(dev) {
     res.writeHead(404); res.end('');
   });
 }
-const srvD = server('dD'), srvN = server('dN'), srvS = server('dS'), srvL = server('dL');
-for (const s of [srvD, srvN, srvS, srvL]) await new Promise(r => s.listen(0, r));
+const srvD = server('dD'), srvN = server('dN'), srvS = server('dS'), srvL = server('dL'), srvP = server('dP'), srvC = server('dC');
+for (const s of [srvD, srvN, srvS, srvL, srvP, srvC]) await new Promise(r => s.listen(0, r));
 const baseOf = s => 'http://127.0.0.1:' + s.address().port;
 
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -396,14 +399,17 @@ await ctx.close();
     small: [...document.querySelectorAll('#fwRoot button:not(.linkbtn)')].filter(x => x.getBoundingClientRect().height < 44).length }));
   check('11 it fits 390 pixels, the day buttons at least 44 high', sl.over <= 0 && sl.panel <= 0 && sl.small === 0, JSON.stringify(sl));
   await shot(sp, 'watch-1-cars.png');
-  await sp.locator('#fwRoot [data-pics]').first().click();
+  // a three-photo report named by its id: the reports of one day share a time, so which comes first is chance (an accident carries four)
+  const amId = db._dump('fleet_logs').find(r => r.kind === 'morning').report;
+  const picsBtn = () => sp.locator('#fwRoot [data-pics="' + amId + '"]');
+  await picsBtn().click();
   await sp.waitForFunction(() => document.querySelectorAll('#fwRoot .fwpics img').length === 3, null, { timeout: 9000 }).catch(() => {});
   const pics = await sp.evaluate(() => [...document.querySelectorAll('#fwRoot .fwpics img')].map(i => i.naturalWidth));
   check('11 the three photos of a report open, one request each', pics.length === 3 && pics.every(w => w > 0) && reqs.slice(s0).filter(r => r.fn === 'api_callFleetPhoto').length === 3, JSON.stringify(pics));
   await shot(sp, 'watch-2-photos.png');
   await sp.click('#fwRoot [data-shut]');
   check('11 and close again', (await sp.locator('#fwRoot .fwpics img').count()) === 0);
-  await sp.locator('#fwRoot [data-pics]').first().click();
+  await picsBtn().click();
   await sp.waitForTimeout(300);
   check('11 opened a second time, nothing is fetched again', reqs.slice(s0).filter(r => r.fn === 'api_callFleetPhoto').length === 3);
   check('11 the next-day button is off on today', await sp.locator('#fwNext').isDisabled());
@@ -436,7 +442,39 @@ await ctx.close();
   await sc.close();
 }
 
-await browser.close(); srvD.close(); srvN.close(); srvS.close(); srvL.close(); console.warn = warn;
+/* ONE PART AT A TIME (Part 290): the menu, the page it opens on and what is shown follow the ticks */
+{
+  const { page: pp, ctx: pc } = await open('part holder', srvP);
+  const fw = () => pp.evaluate(() => { const r = document.getElementById('fwRoot'); return r ? r.innerText : ''; });
+  await pp.click('#carBtn');
+  await pp.waitForFunction(() => { const r = document.getElementById('fwRoot'); return !!r && /ripoti|report|Fuel/i.test(r.innerText); }, null, { timeout: 9000 }).catch(() => {});
+  check('14 a person ticked for fuel and faults lands on the fuel', (await pp.evaluate(() => document.getElementById('fdTitle').textContent)) === 'Mafuta / Fuel');
+  await pp.click('#fdMenu');
+  await pp.waitForTimeout(400);
+  const items = await pp.evaluate(() => [...document.querySelectorAll('#fdNav [data-go]')].map(b => b.getAttribute('data-go')));
+  check('14 and the menu holds those two alone', JSON.stringify(items) === JSON.stringify(['watch:fuel', 'watch:fault']), JSON.stringify(items));
+  await shot(pp, 'watch-4-two-parts-menu.png');
+  await pp.click('#fdNav [data-go="watch:fault"]');
+  await pp.waitForTimeout(400);
+  const t = await fw();
+  check('14 the faults show, and nothing of the other kinds reaches the phone', /Breki \/ Brakes/.test(t) && !/Nyuma kushoto|150,000|45,210|08:30/.test(t), t.slice(0, 500));
+  await shot(pp, 'watch-5-two-parts.png');
+  await pc.close();
+  const { page: cp, ctx: cc } = await open('list holder', srvC);
+  await cp.click('#carBtn');
+  await cp.waitForFunction(() => { const r = document.getElementById('fwRoot'); return !!r && /T123ABC/.test(r.innerText); }, null, { timeout: 9000 }).catch(() => {});
+  const list = await cp.evaluate(() => document.getElementById('fwRoot').innerText);
+  check('14 somebody ticked for the list alone sees the car and its driver, and no report or odometer', /KONGOWE · T123ABC/.test(list) && /DEREVA MFANO/.test(list) && !/Hakuna kilichotumwa|Yaliyotuma|Last km|45,/.test(list), list.slice(0, 500));
+  await cp.click('#fdMenu');
+  await cp.waitForTimeout(400);
+  const one = await cp.evaluate(() => [...document.querySelectorAll('#fdNav [data-go]')].map(b => b.getAttribute('data-go')));
+  check('14 and their menu holds that one page', JSON.stringify(one) === JSON.stringify(['watch:']), JSON.stringify(one));
+  await shot(cp, 'watch-6-list-only.png');
+  await cc.close();
+  check('14 no page error', errs.length === 0, errs.join(' | '));
+}
+
+await browser.close(); srvD.close(); srvN.close(); srvS.close(); srvL.close(); srvP.close(); srvC.close(); console.warn = warn;
 for (const f of fail) console.log('FAIL  ' + f);
 console.log(ok.length + ' passed, ' + fail.length + ' failed');
 process.exit(fail.length ? 1 : 0);

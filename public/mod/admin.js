@@ -288,7 +288,7 @@ function loanTabSet_(){
 function isLoanTab_(t){ return !!loanTabSet_()[t]; }
 /* Which tick words belong to HOPE Management -- read off NAV's own div flags (isMgmtId_ in
    the core), so the third list here and the third division of the sidebar are one definition. */
-function isMgmtTab_(t){ return !isLoanTab_(t) && (isMgmtId_(t) || t === 'advfinal'); }   // advfinal has no nav of its own: with the management ticks
+function isMgmtTab_(t){ return !isLoanTab_(t) && (isMgmtId_(t) || t === 'advfinal' || !!FLEET_TICK_WORDS_[t]); }   // advfinal and the cars' parts have no nav of their own: with the management ticks
 
 /* The screens a tick word opens, named beside the word, so "gmo" reads as "GMO Review" and
    not as whatever the admin assumed. */
@@ -306,11 +306,19 @@ function tabScreens_(t){
        whole book there (so give advrep with it). */
     if (t === 'advfinal') names.push('Kamilisha mwezi kwenye Ripoti ya advance (Meneja wa Fedha; pamoja na advrep) / Finalize the month on the Advance report (finance manager; with advrep)');
     // the car screen for somebody who does not drive (handbook Part 281): on the phone, to look at, for the teams the person holds
-    if (t === 'fleet') names.push('Magari, kuangalia tu: kwenye mfumo na HOPE Calls (timu zake) / The cars, to look at: on the portal and in HOPE Calls (their own teams)');
+    if (t === 'fleet') names.push('Magari YOTE, kuangalia tu: kwenye mfumo na HOPE Calls (timu zake); au tiki sehemu moja moja hapa chini / EVERY part of the cars, to look at: on the portal and in HOPE Calls (their own teams); or tick the parts one by one below');
+    if (FLEET_TICK_WORDS_[t]) names.push(FLEET_TICK_WORDS_[t]);
   }
   return names;
 }
 
+/* THE CARS, PART BY PART (handbook Part 290): "as the widgets or navs in magari - ill allow different roles per access". One tick each, in the words of the menus they open, on the phone and on the
+   computer; the faults not repaired and the fuel cards are on the computer only. The server's list of them is fleet.js's FLEET_PARTS (a test holds them equal). */
+var FLEET_TICK_WORDS_ = {
+  fleet_cars: 'Magari: orodha ya magari na madereva / Cars: the list of cars and drivers', fleet_km: 'Magari: kilomita / Cars: kilometres', fleet_fuel: 'Magari: mafuta / Cars: fuel',
+  fleet_wash: 'Magari: kuosha gari / Cars: car wash', fleet_fault: 'Magari: hitilafu / Cars: faults', fleet_open: 'Magari: hazijarekebishwa (kompyuta) / Cars: not repaired (computer)',
+  fleet_cards: 'Magari: kadi za mafuta (kompyuta) / Cars: fuel cards (computer)', fleet_tyre: 'Magari: matairi / Cars: tyres', fleet_accident: 'Magari: ajali / Cars: accidents',
+  fleet_equipment: 'Magari: vifaa / Cars: equipment', fleet_licence: 'Magari: leseni / Cars: licences' };
 function tabTick_(t, have){
   var screens = tabScreens_(t);
   return '<label><input type="checkbox" class="rTab" value="'+esc(t)+'"'

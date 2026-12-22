@@ -5,7 +5,7 @@ import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
 import { teamsZoned } from './zone.js';
 import { missingStaffFields, staffFillMissing } from './staff-fill.js';
-import { driverTeamOf } from './fleet.js';
+import { driverTeamOf, fleetPartsOf, PHONE_PARTS } from './fleet.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
 import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCollected } from './snapshot-totals.js';
@@ -379,7 +379,7 @@ async function boot(db, [dev], nowMs, ctx) {
   const bikeView = !holds_('gmo') && !holds_('manager') && (holds_('bike') || hasWord(normRole(cu.role), ['BIKE']));
   // Asked the portal's way -- see callSystemAdmin_. Free for an ordinary officer. The leader's
   // live scope comes off the same read, in the same breath (leaderTeamsLive_), and so does whether they may look at the cars (fleetWatcher_).
-  const [systemAdmin, lt, carWatch] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs), fleetWatcher_(db, cu, nowMs)]);
+  const [systemAdmin, lt, carParts] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs), fleetWatcher_(db, cu, nowMs)]);
   const lost = isLostRole(cu.role);
   // ONE more small, budgeted read (performance_records), leaders only, off the live team scope
   // just resolved above: the same figure the portal sidebar shows that leader (handbook Part 213),
@@ -524,7 +524,7 @@ async function boot(db, [dev], nowMs, ctx) {
        commonest answer, and the correct one for a reader the dialog must not nag). */
     missingStaffFields: missingStaff,
     ...(driverOf ? { driverOf } : {}),
-    ...(carWatch ? { carWatch: true } : {}),
+    ...(carParts.length ? { carWatch: true, carParts } : {}),
   };
 }
 
@@ -1382,22 +1382,25 @@ export function callIsAdmin_(cu, codes, roles) {
       "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it. For supervisory purposes"
                                                                                                                                  -- the owner, 22 Dec 2026
 
-    A leader's handset (signed in with an access code) whose code or role holds the Fleet tick, and the admin: the portal's own rule for ticks (resolveTabs), so a view-only
-    code gets what the portal gives it. A team-code officer is never one (a driver has their own screen, by the mark on their card), nor a lost phone. Exported for the tests. */
-export function callFleetWatch_(cu, codes, roles) {
-  if (!cu || !cu.is_leader || isLostRole(cu.role)) return false;
-  if (K(cu.role) === 'ADMIN') return true;
+    A leader's handset (signed in with an access code) whose code or role holds the Fleet tick, or a tick for one part of the cars (Part 290: fleet.js), and the admin: the
+    portal's own rule for ticks (resolveTabs), so a view-only code gets what the portal gives it. A team-code officer is never one (a driver has their own screen, by the mark
+    on their card), nor a lost phone. The faults not repaired and the fuel cards are the computer's alone, so ticking only those shows no car button. Exported for the tests. */
+export function callFleetParts_(cu, codes, roles) {
+  if (!cu || !cu.is_leader || isLostRole(cu.role)) return [];
+  if (K(cu.role) === 'ADMIN') return PHONE_PARTS.slice();
   const mine = (codes || []).find(c => K(c.name) === K(cu.name));
   const role = (mine && mine.role) || cu.role;
   const roleRow = (roles || []).find(r => K(r.role) === K(role));
-  return resolveTabs({ role, tabs: (mine && mine.tabs) || [] }, (roleRow && roleRow.tabs) || []).includes('fleet');
+  const held = fleetPartsOf(resolveTabs({ role, tabs: (mine && mine.tabs) || [] }, (roleRow && roleRow.tabs) || []), false);
+  return PHONE_PARTS.filter(p => held.includes(p));
 }
+export function callFleetWatch_(cu, codes, roles) { return callFleetParts_(cu, codes, roles).length > 0; }
 
 async function fleetWatcher_(db, cu, nowMs) {
-  if (!cu || !cu.is_leader || isLostRole(cu.role)) return false;   // no read at all for an officer
-  if (K(cu.role) === 'ADMIN') return true;
+  if (!cu || !cu.is_leader || isLostRole(cu.role)) return [];      // no read at all for an officer
+  if (K(cu.role) === 'ADMIN') return PHONE_PARTS.slice();
   const src = await adminTabsSource_(db, nowMs);                  // the minute's memo of codes and roles, shared with the admin test and the leader's live teams
-  return callFleetWatch_(cu, src.codes, src.roles);
+  return callFleetParts_(cu, src.codes, src.roles);
 }
 
 async function callSystemAdmin_(db, cu, nowMs) {
@@ -4236,10 +4239,12 @@ function fleetWatchFn_(name) {
     const cu = await userByDeviceSoft(db, dev);
     if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
     lostStop_(cu);
-    if (!(await fleetWatcher_(db, cu, nowMs))) { const e = new Error(NOT_A_WATCHER); e.status = 400; throw e; }
+    const parts = await fleetWatcher_(db, cu, nowMs);
+    if (!parts.length) { const e = new Error(NOT_A_WATCHER); e.status = 400; throw e; }
     const teams = await leaderTeamsLive_(db, cu, nowMs);
     const F = await import('./fleet-watch.js');
-    return F[name](db, teams, p && typeof p === 'object' ? p : {}, nowMs);
+    const args = p && typeof p === 'object' ? p : {};
+    return name === 'fleetPhoto' ? F.fleetPhoto(db, teams, args, parts) : F.fleetWatch(db, teams, args, nowMs, parts);
   };
 }
 

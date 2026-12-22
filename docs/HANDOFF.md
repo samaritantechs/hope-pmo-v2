@@ -19306,3 +19306,43 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not tried on a real Android phone: the check uses Chromium's phone size, and it presses back with `history.back()`.
 - No tip row in the hints table: tips show on the computer only and this is on the phone; the helper says it instead.
 - Nothing to run.
+
+## Part 290 -- "ill allow different roles per access": each menu of Magari has its own tick (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec: "as the widgets or navs in magari - ill allow different roles per access".
+
+**2. How the words were read (each one line to change).**
+- **R1.** "Widgets or navs in magari" = each entry of the Magari menu (the left menu on the phone, the buttons at the top of the screen on the computer) with its figures. Eleven ticks: the list of cars, kilometres, fuel, car wash, faults, faults not repaired (computer only), fuel cards (computer only), tyres, accidents, equipment, licences.
+- **R2.** The tick `fleet` stays and means every part: nobody who holds it loses anything.
+- **R3.** The admin and a view-only code see all; every other role sees what is ticked.
+- **R4.** A part not held is not sent by the server at all: no rows, no figures, no photos. A figure of it is not shown as a nought.
+- **R5.** The cars with their plates and drivers are the frame of every view on the phone, so a holder of one kind of report sees them (without the odometer). On the computer the list of cars is its own tick; a report row there still names its plate, team and driver.
+- **R6.** A tick for only the two computer parts gives no car button on the phone.
+- **R7.** A driver's own screens are not behind any tick: the mark on their staff card gives them.
+- **R8.** Changing a fault's status or cost, a fuel card or an accident stays the admin's alone.
+
+**3. What it is.**
+- `api/_lib/fleet.js`: the one list of parts and which kinds of report belong to each; `api/_lib/auth.js`: the eleven `fleet_<part>` words in EXTRA_TABS, so Roles & access offers them and the admin holds them.
+- `api/_lib/fleet-watch.js`: the reports are read for the kinds held only, at the database; a list-only holder reads no report; a photo is given only for a kind held (a fault's photo also opens for the faults not repaired).
+- `api/_lib/portal-core.js`: the board and its photos open for any part; the faults not repaired, the fuel cards and the licences each need their own tick (or `fleet`).
+- `api/_lib/call-core.js`: the phone's start-up names the parts (`carParts`); the watch and the photo answer by them. No read added.
+- `public/app.html` (`BUILD 2026-12-22-o`): the menu entry opens for any part. `public/mod/fleet.js`: only the held parts' buttons, figures and columns. `public/mod/fleetdriver.js` and `public/call.html` (`CALL_BUILD 2026-12-22-k`): only the held parts' menu entries, and the car button lands on the first of them. `public/mod/admin.js`: each tick says in words which menu it opens.
+- The helper (Claudian-PMO): a tick for one part counts as holding the cars screen; its cars card and two ready answers say each part can be ticked on its own.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`: nothing. Writes: none. Memo busting: none. No new table, no SQL.
+- The phone's start-up: no read added (the codes and roles it already reads decide the parts).
+- `api_callFleetWatch`: the same round trips for a full holder; a partial holder reads fewer rows (`.in('kind', ...)`), and a list-only holder one read fewer. `api_callFleetPhoto`: the same one read (it now takes the report's kind too).
+- The computer's board: the same for a full holder; a partial holder reads fewer rows, no car list without that tick and no report without a report tick.
+
+**5. Checked.**
+- `test/fleet-parts.test.mjs` (new, 9 tests): one list of parts in the server, Roles & access, the computer and the phone; the phone and the computer answered by the parts held, including what is not even read; photos; the gates; the menu entry.
+- `tools/browser-checks/portal-fleet.mjs`: 52 points in a real browser, among them a role ticked for two parts (only those two, only their figures, only their data) and the eleven ticks on Roles & access; pictures looked at.
+- `tools/browser-checks/call-driver.mjs`: 80 points in a real browser, among them a person ticked for fuel and faults and one ticked for the list alone; pictures looked at. Its old photo check picked "the first" report of reports sent at the same instant and so passed or failed by chance (the accident carries four photos): it now names the report it means.
+- The full suite: 4531 tests, all passing.
+
+**6. Not done, said plainly.**
+- Not tried on a real Android phone: the check uses Chromium's phone size.
+- No tip row in the hints table: each box on Roles & access says what it opens.
+- Nothing to run.

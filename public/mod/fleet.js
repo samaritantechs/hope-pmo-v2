@@ -33,8 +33,14 @@ var FL_LICENCE_ = { valid: 'Halali / Valid', expiring: 'Inakaribia kuisha / Expi
 var FL_STATE_ = { expired: ['Imeisha / Expired', 'bad'], soon: ['Inakaribia / Ends soon', 'warn'], none: ['Hakuna kumbukumbu / None on file', 'warn'], ok: ['Halali / Valid', 'ok'] };
 var FL_STATUS_ = { pending: 'Inasubiri / Pending', garage: 'Inahitaji gereji / Needs garage', fixed: 'Imerekebishwa / Resolved' };   // the server's FAULT_STATUS (a test holds them equal)
 
+/* The parts of the cars this person holds (handbook Part 290: Roles & access ticks them one by one; the server answers only those, and names them in `parts`). */
+function flHas_(k){ var d = S.fl || {}; return !d.parts || d.parts.indexOf(k) >= 0; }
+function flHeld_(){ return FL_PARTS_.filter(function(p){ return flHas_(p[0]); }); }
+/** True when the person holds at least one kind of report (not only the list of cars, the faults not repaired or the fuel cards). */
+function flReads_(){ return ['km', 'fuel', 'wash', 'fault', 'tyre', 'accident', 'equipment', 'licence'].some(flHas_); }
+
 function flPills_(){
-  return '<div style="margin:10px 0">' + FL_PARTS_.map(function(p){
+  return '<div style="margin:10px 0">' + flHeld_().map(function(p){
     return '<button class="btn sm' + (FL_.part === p[0] ? '' : ' ghost') + '" type="button" onclick="return flPart_(\'' + p[0] + '\')" style="margin:0 6px 6px 0">' + p[1] + '</button>';
   }).join('') + '</div>';
 }
@@ -57,16 +63,16 @@ function flHead_(d){
     + (d.note ? '<div class="note bad">\u26A0 ' + esc(d.note) + '</div>' : '');
   if (d.noTeam) return head + '<div class="note bad">\u26A0 Msimbo wako hauna timu, kwa hiyo hakuna cha kuonyesha. / Your code holds no teams, so there is nothing to show.</div>';
   if (d.ready === false) return head;
-  return head + '<div class="kpis">'
-    + kpi('Magari / Cars', money(t.cars || 0), t.noDriver ? money(t.noDriver) + ' bila dereva / without a driver' : 'yaliyo na dereva / with a driver: ' + money(t.cars || 0), t.noDriver ? 'warnc' : '')
-    + kpi('Ripoti / Reports', money(t.reports || 0), (d.from || '') + ' \u2192 ' + (d.to || ''))
-    + kpi('Mafuta / Fuel (TZS)', money(t.fuelCost || 0), flLitres_(t.litres) + ' L')
-    + kpi('Kuosha gari / Car wash (TZS)', money(t.washCost || 0), money(t.washes || 0) + ' mara / times')
-    + kpi('Hitilafu / Faults', money(t.faults || 0), d.repairs && t.faults ? 'kati ya hizo / of these: ' + money(t.open || 0) + ' hazijarekebishwa / not repaired'
-        + (t.repairCost ? ' \u00B7 gereji / garage TZS ' + money(t.repairCost) : '') : '', t.faults ? 'warnc' : '')
-    + (d.repairs && (t.tyres || t.accidents) ? kpi('Matairi / Tyres (TZS)', money(t.tyreCost || 0), money(t.tyres || 0) + ' ripoti / reports')
-        + kpi('Ajali / Accidents', money(t.accidents || 0), (d.from || '') + ' \u2192 ' + (d.to || ''), t.accidents ? 'warnc' : '') : '')
-    + '</div>' + flPills_() + flPartNote_(d);
+  // a tile is drawn only for a part held: a nought for a part not held would read as "none"
+  var tiles = (flHas_('cars') ? kpi('Magari / Cars', money(t.cars || 0), t.noDriver ? money(t.noDriver) + ' bila dereva / without a driver' : 'yaliyo na dereva / with a driver: ' + money(t.cars || 0), t.noDriver ? 'warnc' : '') : '')
+    + (flReads_() ? kpi('Ripoti / Reports', money(t.reports || 0), (d.from || '') + ' \u2192 ' + (d.to || '')) : '')
+    + (flHas_('fuel') ? kpi('Mafuta / Fuel (TZS)', money(t.fuelCost || 0), flLitres_(t.litres) + ' L') : '')
+    + (flHas_('wash') ? kpi('Kuosha gari / Car wash (TZS)', money(t.washCost || 0), money(t.washes || 0) + ' mara / times') : '')
+    + (flHas_('fault') ? kpi('Hitilafu / Faults', money(t.faults || 0), d.repairs && t.faults ? 'kati ya hizo / of these: ' + money(t.open || 0) + ' hazijarekebishwa / not repaired'
+        + (t.repairCost ? ' \u00B7 gereji / garage TZS ' + money(t.repairCost) : '') : '', t.faults ? 'warnc' : '') : '')
+    + (d.repairs && (t.tyres || t.accidents) ? (flHas_('tyre') ? kpi('Matairi / Tyres (TZS)', money(t.tyreCost || 0), money(t.tyres || 0) + ' ripoti / reports') : '')
+        + (flHas_('accident') ? kpi('Ajali / Accidents', money(t.accidents || 0), (d.from || '') + ' \u2192 ' + (d.to || ''), t.accidents ? 'warnc' : '') : '') : '');
+  return head + (tiles ? '<div class="kpis">' + tiles + '</div>' : '') + flPills_() + flPartNote_(d);
 }
 
 /** What the part chosen has to say for itself: its own answer on the way, a failure, or a file the database has not been given. */
@@ -88,19 +94,17 @@ function flCars_(d){
     col('team', 'Timu / Team'),
     col('zone', 'Zone'),
     // the total row has no plate: it names nobody
-    { key: 'driver', label: 'Dereva / Driver', get: function(r){ return !r.plate ? '' : r.earlier ? 'Gari la awali / An earlier car' : (r.driver || 'Hakuna / None'); } },
-    { key: 'odometer', label: 'Km', kind: 'money', total: false },
-    { key: 'morning', label: 'Asubuhi / Morning', kind: 'num' },
-    { key: 'evening', label: 'Jioni / Evening', kind: 'num' },
-    { key: 'litres', label: 'Lita / Litres', kind: 'num', total: false },
-    { key: 'fuelCost', label: 'Mafuta / Fuel (TZS)', kind: 'money' },
-    { key: 'washCost', label: 'Kuosha / Wash (TZS)', kind: 'money' },
-    { key: 'faults', label: 'Hitilafu / Faults', kind: 'num' }];
-  if (d.repairs) S.cols.push({ key: 'open', label: 'Hazijarekebishwa / Not repaired', kind: 'num' }, { key: 'repairCost', label: 'Gereji / Garage (TZS)', kind: 'money' });
-  S.cols.push({ key: 'last', label: 'Ripoti ya mwisho / Last report', kind: 'dt' });
+    { key: 'driver', label: 'Dereva / Driver', get: function(r){ return !r.plate ? '' : r.earlier ? 'Gari la awali / An earlier car' : (r.driver || 'Hakuna / None'); } }];
+  // a column of a part not held is not drawn (handbook Part 290)
+  if (flHas_('km')) S.cols.push({ key: 'odometer', label: 'Km', kind: 'money', total: false }, { key: 'morning', label: 'Asubuhi / Morning', kind: 'num' }, { key: 'evening', label: 'Jioni / Evening', kind: 'num' });
+  if (flHas_('fuel')) S.cols.push({ key: 'litres', label: 'Lita / Litres', kind: 'num', total: false }, { key: 'fuelCost', label: 'Mafuta / Fuel (TZS)', kind: 'money' });
+  if (flHas_('wash')) S.cols.push({ key: 'washCost', label: 'Kuosha / Wash (TZS)', kind: 'money' });
+  if (flHas_('fault')) { S.cols.push({ key: 'faults', label: 'Hitilafu / Faults', kind: 'num' });
+    if (d.repairs) S.cols.push({ key: 'open', label: 'Hazijarekebishwa / Not repaired', kind: 'num' }, { key: 'repairCost', label: 'Gereji / Garage (TZS)', kind: 'money' }); }
+  if (flReads_()) S.cols.push({ key: 'last', label: 'Ripoti ya mwisho / Last report', kind: 'dt' });
   ONROW = null;
-  S.foot = money((d.cars || []).length) + ' magari / cars \u00B7 Asubuhi na Jioni ni ripoti za kilomita zilizotumwa / Morning and Evening are the kilometre reports sent'
-    + ' \u00B7 Km ni ya mwisho ya jioni / Km is the last evening figure';
+  S.foot = money((d.cars || []).length) + ' magari / cars' + (flHas_('km') ? ' \u00B7 Asubuhi na Jioni ni ripoti za kilomita zilizotumwa / Morning and Evening are the kilometre reports sent'
+    + ' \u00B7 Km ni ya mwisho ya jioni / Km is the last evening figure' : '');
 }
 
 /** ONE KIND OF REPORT: a row each, newest first; a tap opens its photos. */
@@ -198,6 +202,7 @@ function flAsk_(k){
 VIEWS.fleet = function(){
   return srv('fleetBoard', { from: S.args.from || '', to: S.args.to || '' }).then(function(d){
     S.fl = d;
+    if (!flHas_(FL_.part)) FL_.part = (flHeld_()[0] || FL_PARTS_[0])[0];
     var k = FL_.part;
     if (!FL_ASK_[k] || d.noTeam || d.ready === false) { flDraw_(); return; }
     return flAsk_(k).then(function(){ if (S.view === 'fleet' && S.fl === d) flDraw_(); });
@@ -206,7 +211,7 @@ VIEWS.fleet = function(){
 
 /** A part was tapped: the same answer, another part (or the part's own, the first time). */
 function flPart_(k){
-  FL_.part = FL_PARTS_.some(function(p){ return p[0] === k; }) ? k : 'cars';
+  FL_.part = flHeld_().some(function(p){ return p[0] === k; }) ? k : (flHeld_()[0] || FL_PARTS_[0])[0];
   var d = S.fl || {}, part = FL_.part, ask = !!FL_ASK_[part] && !d.noTeam && d.ready !== false && (!d[part] || !!d[part].error);
   if (ask) delete d[part];
   flDraw_();
