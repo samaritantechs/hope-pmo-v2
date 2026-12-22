@@ -26,6 +26,16 @@ export function faultParts(note) {
 /** True when an error says the file has not been run: its column, one of its two tables or its photo bucket is not there. */
 export const fleetMissing_ = e => /driver_of|fleet_vehicles|fleet_logs|fleet-photos|bucket not found/i.test(String((e && e.message) || e || ''));
 
+/* THE REST OF THE CAR RECORDS (handbook Part 284): a fault's repair status and cost, and each team's fuel card (db/RUN-ME-135). */
+export const CARS_FILE = 'db/RUN-ME-135-car-records.sql';
+export const CARS_NOTE = 'Inasubiri admin aendeshe ' + CARS_FILE + '. / This waits for the admin to run ' + CARS_FILE + '.';
+/** True when an error says that file has not been run: one of its columns, its table or its function is not there. Ask this BEFORE fleetMissing_, whose words a column of fleet_logs also holds. */
+export const carsMissing_ = e => /fleet_fuel_cards|fleet_card_spend|column [^ ]*(details|status|repair_cost|closed_by|closed_at)[^ ]*( of relation [^ ]+)? does not exist|Could not find the '(details|status|repair_cost|closed_by|closed_at)' column/i
+  .test(String((e && e.message) || e || ''));
+/** How a fault stands, in the old app's three words. A row with none is pending. */
+export const FAULT_STATUS = Object.freeze({ pending: 'Inasubiri / Pending', garage: 'Inahitaji gereji / Needs garage', fixed: 'Imerekebishwa / Resolved' });
+export const faultStatusOf = v => (Object.prototype.hasOwnProperty.call(FAULT_STATUS, v) ? v : 'pending');
+
 /** A plate as one key, capitals and digits only, so that "T 123 abc" and "T123ABC" are one car. Null unless it is 4 to 12 of them with a letter and a digit. */
 export function plateKey(v) {
   const s = String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, '');

@@ -1,5 +1,6 @@
-/* THE CARS SCREEN ON THE PORTAL, IN A REAL BROWSER (handbook Part 283): the real page, module and server over the repository's fake database, with made-up cars, drivers and
-   reports and three pictures a report. Run: node tools/browser-checks/portal-fleet.mjs [--shots DIR]. It prints a line per check and exits 1 on the first that fails. */
+/* THE CARS SCREEN ON THE PORTAL, IN A REAL BROWSER (handbook Parts 283 and 284): the real page, module and server over the repository's fake database, with made-up cars,
+   drivers, reports, faults and fuel cards and three pictures a report. Run: node tools/browser-checks/portal-fleet.mjs [--shots DIR]. It prints a line per check and exits 1
+   on the first that fails. */
 process.env.SUPABASE_URL = 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-key';
 import path from 'node:path';
@@ -21,25 +22,34 @@ const today = todayKey(Date.now()), yday = addDaysKey(today, -1);
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
 const log = (n, over) => ({ id: uuid(100 + n), report: uuid(n), kind: 'morning', day: today, at: today + 'T04:1' + (n % 9) + ':00Z', staff_id: 'ST001/2026', driver: 'DEREVA MFANO', plate: 'T123ABC', team: 'KONGOWE', photos: 3,
   odometer: null, litres: null, cost: null, oil_ok: null, water_ok: null, tyres_ok: null, note: null, ...over });
-const db = fakeDb({
+const old = addDaysKey(today, -23);
+const tables = {
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
   teams: [{ team: 'KONGOWE', zone: 'DAR CENTER', gmo: null }, { team: 'MBEZI', zone: 'DAR NORTH', gmo: null }],
   access_codes: [{ code: 'ADM1', name: 'ADMIN MFANO', role: 'ADMIN', teams: [], tabs: [], supervisor: null },
-    { code: 'NOF1', name: 'MKUU MFANO', role: 'OPM', teams: ['MBEZI'], tabs: ['calls'], supervisor: null }],
-  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'OPM', tabs: ['calls'] }],
+    { code: 'NOF1', name: 'MKUU MFANO', role: 'OPM', teams: ['MBEZI'], tabs: ['calls'], supervisor: null },
+    { code: 'SUP1', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'], supervisor: null }],
+  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'OPM', tabs: ['calls'] }, { role: 'GMO', tabs: ['fleet'] }],
   staff_registry: [{ id: 'ST001/2026', name: 'DEREVA MFANO', status: 'Active', role: 'Field Officer - KONGOWE', driver_of: 'KONGOWE' }],
   fleet_vehicles: [{ plate: 'T123ABC', team: 'KONGOWE', active: true, odometer: 45120 }, { plate: 'T555BBB', team: 'MBEZI', active: true, odometer: 70000 }],
   fleet_logs: [
     log(1, { odometer: 45000, oil_ok: true, water_ok: false, tyres_ok: true, note: 'Gari iko sawa' }),
     log(2, { kind: 'fuel', litres: 30.5, cost: 92000 }),
-    log(3, { kind: 'fault', note: 'Tyres - tairi la mbele limeisha', id: uuid(303) }),
-    log(3, { kind: 'fault', note: 'Lights - taa moja haiwaki', id: uuid(304) }),
+    log(3, { kind: 'fault', note: 'Tyres - tairi la mbele limeisha', id: uuid(303), status: 'pending' }),
+    log(3, { kind: 'fault', note: 'Lights - taa moja haiwaki', id: uuid(304), status: 'pending' }),
+    log(6, { kind: 'fault', note: 'Brakes - breki zinalia', id: uuid(306), status: 'garage', repair_cost: 80000, day: old, at: old + 'T08:00:00Z', plate: 'T555BBB', team: 'MBEZI' }),
     log(4, { kind: 'wash', cost: 5000, day: yday, at: yday + 'T14:00:00Z' }),
     log(5, { kind: 'evening', odometer: 45120, day: yday, at: yday + 'T15:00:00Z' }),
   ],
   audit_log: [], call_users: [], call_logs: [], followup_status: [], followup_comments: [], repayment_snapshots: [], defaulter_snapshots: [], demand_notices: [], loans: [],
   received_payments: [], complaints: [], customer_locations: [], hints: [], performance_records: [], team_holders: [], claudian_chats: [],
-});
+  fleet_fuel_cards: [{ team: 'KONGOWE', card_number: '7001 2233 4455', balance: 500000, balance_at: yday + 'T00:00:00Z', updated_by: 'ADMIN MFANO' }],
+};
+const rpc = { fleet_card_spend: (store, a) => store.fleet_fuel_cards.rows.filter(c => !a.p_teams || a.p_teams.includes(c.team)).map(c => {
+  const mine = store.fleet_logs.rows.filter(l => l.kind === 'fuel' && l.team === c.team && String(l.at) > String(c.balance_at));
+  return { team: c.team, fills: mine.length, spent: mine.reduce((s, l) => s + Number(l.cost || 0), 0) };
+}) };
+const db = fakeDb(tables, { rpc });
 supabase.from = db.from; supabase.rpc = db.rpc; supabase.storage = db.storage;
 console.warn = () => {}; console.error = () => {};
 const server = createServer();
@@ -112,6 +122,95 @@ try {
   const wide = await narrow.evaluate(() => document.documentElement.scrollWidth);
   ok(wide <= 390, 'at phone width the page does not scroll sideways (' + wide + ')');
   if (shots) await narrow.screenshot({ path: shots + '/fleet-phone.png' });
+  for (const part of ['Hazijarekebishwa / Not repaired', 'Kadi za mafuta / Fuel cards']) {
+    await narrow.click('button:has-text("' + part + '")');
+    await narrow.waitForFunction(() => !/Inapakia/.test(document.querySelector('#view').textContent));
+    const w = await narrow.evaluate(() => document.documentElement.scrollWidth);
+    ok(w <= 390, 'at phone width "' + part + '" does not scroll sideways (' + w + ')');
+    if (shots) await narrow.screenshot({ path: shots + '/fleet-phone-' + part.split(' ')[0] + '.png' });
+  }
+
+  /* THE FAULTS NOT REPAIRED AND THE FUEL CARDS (Part 284) */
+  await page.click('button:has-text("Magari / Cars")');
+  await page.fill('#flFrom', yday);
+  await page.dispatchEvent('#flFrom', 'change');
+  await page.waitForFunction(d => S.fl && S.fl.from === d, yday);
+  ok(/of these: 2 hazijarekebishwa/.test((await text(page, '.kpis')).replace(/\s+/g, ' ')), 'the faults tile says how many of them are not repaired');
+  await page.click('button:has-text("Hazijarekebishwa / Not repaired")');
+  await page.waitForFunction(() => S.fl && S.fl.open && document.querySelector('.scroll tbody tr'));
+  r = await rows();
+  ok(r.length === 3 && /23/.test(r[0]) && /Breki \/ Brakes/.test(r[0]) && /Inahitaji gereji/.test(r[0]) && /80,000/.test(r[0]) && /Inasubiri \/ Pending/.test(r[1]), 'the faults not repaired, the longest waiting first: ' + r[0])
+  if (shots) await page.screenshot({ path: shots + '/fleet-open.png' });
+  await page.click('.scroll tbody tr[data-i="1"]');
+  await page.waitForSelector('#flSt0');
+  ok((await page.$$('#drawer select')).length === 2 && /tairi la mbele/.test(await text(page, '#drawer')), 'the admin is given a status and a cost for each fault of the report');
+  if (shots) await page.screenshot({ path: shots + '/fleet-fault.png' });
+  await page.selectOption('#flSt0', 'fixed');
+  await page.fill('#flCost0', '45,000');
+  await page.click('#flSave0');
+  await page.waitForFunction(() => /Imehifadhiwa/.test(document.querySelector('#toast').textContent));
+  await page.waitForFunction(() => S.fl && S.fl.open && S.fl.open.rows.length === 2);
+  const fixed = db._dump('fleet_logs').filter(l => l.status === 'fixed');
+  ok(fixed.length === 1 && fixed[0].repair_cost === 45000 && fixed[0].closed_by === 'ADMIN MFANO', 'resolved: saved under the admin\'s name, and gone from the list');
+  ok(db._dump('audit_log').some(a => a.action === 'fleetFaultSet' && a.ok === true && /key=T123ABC/.test(a.subject)), 'on the audit record');
+  await page.click('button:has-text("Hitilafu / Faults")');
+  ok((await rows()).some(x => /Imerekebishwa \/ Resolved/.test(x) && /45,000/.test(x)), 'the faults of these days show each status and cost');
+  await page.click('button:has-text("Kadi za mafuta / Fuel cards")');
+  await page.waitForFunction(() => S.fl && S.fl.cards && document.querySelector('.scroll tbody tr'));
+  r = await rows();
+  ok(r.length === 2 && /KONGOWE/.test(r[0]) && /7001 2233 4455/.test(r[0]) && /500,000/.test(r[0]) && /408,000/.test(r[0]) && /Hakuna \/ None/.test(r[1]), 'a card a team, what is left after the fuel: ' + r[0])
+  if (shots) await page.screenshot({ path: shots + '/fleet-cards.png' });
+  await page.click('.scroll tbody tr[data-i="1"]');
+  await page.waitForSelector('#flMode');
+  await page.fill('#flAmt', '100,000');
+  await page.fill('#flNo', '1234 5678');
+  if (shots) await page.screenshot({ path: shots + '/fleet-card.png' });
+  await page.click('#flCardSave');
+  await page.waitForFunction(() => /Kilichobaki TZS 100,000/.test(document.querySelector('#toast').textContent));
+  await page.waitForFunction(() => S.fl && S.fl.cards && S.fl.cards.rows.some(x => x.team === 'MBEZI' && x.card));
+  r = await rows();
+  ok(/1234 5678/.test(r[1]) && /100,000/.test(r[1]), 'a team\'s first top-up makes its card');
+  await page.click('.scroll tbody tr[data-i="0"]');
+  await page.selectOption('#flMode', 'set');
+  await page.fill('#flAmt', '');
+  await page.click('#flCardSave');
+  await page.waitForFunction(() => /NOT saved/.test(document.querySelector('#toast').textContent));
+  ok((await page.$eval('#flCardSave', b => b.disabled)) === false, 'a refusal is said and the button is given back');
+  await page.click('#drawer button:has-text("Funga / Close")');
+
+  const sup = await signIn('SUP1', 1280);
+  await sup.click('#nav button[data-v="fleet"]');
+  await sup.waitForSelector('#flFrom');
+  await sup.click('button:has-text("Kadi za mafuta / Fuel cards")');
+  await sup.waitForFunction(() => S.fl && S.fl.cards && document.querySelector('.scroll tbody tr'));
+  const supText = (await text(sup, '#view')).replace(/\s+/g, ' ');
+  ok(/•••• 4455/.test(supText) && !/7001/.test(supText) && !/MBEZI/.test(supText), 'a supervisor sees their own team\'s card, its last four only');
+  await sup.click('.scroll tbody tr[data-i="0"]');
+  await sup.waitForSelector('#drawer .frow');
+  ok(!(await sup.$('#flMode')) && !(await sup.$('#drawer select')), 'and is offered no change');
+  await sup.click('#drawer button:has-text("Funga / Close")');
+  await sup.click('button:has-text("Hitilafu / Faults")');
+  await sup.click('.scroll tbody tr[data-i="0"]');
+  ok(!(await sup.$('#drawer select')) && /Hali \/ Status/.test(await text(sup, '#drawer')), 'a fault opens to read for the supervisor, with no editor');
+
+  // BEFORE db/RUN-ME-135: the cars read as before, and the screen names the file where the new records are looked for
+  const t2 = structuredClone(tables);
+  delete t2.fleet_fuel_cards;
+  t2.fleet_logs = t2.fleet_logs.map(({ status, repair_cost, ...l }) => l);
+  const db2 = fakeDb(t2, { missingColumns: { fleet_logs: ['details', 'status', 'repair_cost', 'closed_by', 'closed_at'] }, missingTables: ['fleet_fuel_cards'] });
+  supabase.from = db2.from; supabase.rpc = db2.rpc;
+  const early = await signIn('ADM1', 1280);
+  await early.click('#nav button[data-v="fleet"]');
+  await early.waitForSelector('#flFrom');
+  ok(/Hitilafu \/ Faults\s*2/.test(await text(early, '.kpis')) && !/RUN-ME/.test(await text(early, '#view')), 'before the file the cars open as they did, with no note');
+  await early.click('button:has-text("Hitilafu / Faults")');
+  ok(/RUN-ME-135/.test(await text(early, '#view')), 'the faults say which file the statuses wait for');
+  for (const part of ['Hazijarekebishwa / Not repaired', 'Kadi za mafuta / Fuel cards']) {
+    await early.click('button:has-text("' + part + '")');
+    await early.waitForFunction(() => !/Inapakia/.test(document.querySelector('#view').textContent));
+    ok(/RUN-ME-135/.test(await text(early, '#view')), part + ' says which file it waits for');
+  }
+  supabase.from = db.from; supabase.rpc = db.rpc;
 
   const other = await signIn('NOF1', 1280);
   ok(!(await other.$('#nav button[data-v="fleet"]')), 'a role without the tick has no Cars in the menu');

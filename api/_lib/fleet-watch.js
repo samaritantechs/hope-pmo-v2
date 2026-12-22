@@ -14,7 +14,7 @@
    their drivers); a photo is one read and one download from the private bucket. This file is loaded only when one of the two functions is called. */
 import { fetchAll } from './supabase.js';
 import { teamMatchList } from './snapshots.js';
-import { FLEET_NOTE, FLEET_PHOTOS, fleetMissing_, driverTeamOf, faultParts } from './fleet.js';
+import { FLEET_NOTE, FLEET_PHOTOS, fleetMissing_, driverTeamOf, faultParts, CARS_NOTE, carsMissing_, faultStatusOf } from './fleet.js';
 import { todayKey, calendarRange } from './time.js';
 import { teamsZoned } from './zone.js';
 
@@ -24,12 +24,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NOT_YOURS = 'Ripoti hii si ya timu zako. / That report is not one of your teams\'.';
 const NO_PHOTO = 'Picha haikupatikana. / The photo could not be found.';
 
-const bad = msg => { const e = new Error(msg); e.status = 400; return e; };
-function fleetError_(error) {
+export const bad = msg => { const e = new Error(msg); e.status = 400; return e; };
+export function fleetError_(error) {
+  if (carsMissing_(error)) return bad(CARS_NOTE);      // asked first: a column of fleet_logs that is not there also names fleet_logs
   if (fleetMissing_(error)) return bad(FLEET_NOTE);
   return new Error((error && error.message) || String(error));
 }
-async function rows_(make) {
+export async function rows_(make) {
   try { return await fetchAll(make); }
   catch (e) { throw fleetError_(e); }
 }
@@ -42,7 +43,7 @@ export function watchDay_(asked, nowMs) {
   return /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= first && d <= today ? d : today;
 }
 
-const num_ = v => (v == null || v === '' ? null : Number(v));
+export const num_ = v => (v == null || v === '' ? null : Number(v));
 
 /** The rows of one report (a fault report is a row for each fault) as one entry, oldest report first. */
 function reportsOf_(logs) {
@@ -91,24 +92,50 @@ export async function fleetWatch(db, teams, p, nowMs = Date.now()) {
   };
 }
 
+/** The zone of a team by Teams & Staff (its own ZONE cell, else its GMO's one zone), as a function of the team's name. */
+export function zoneReader(teamRows) {
+  const zones = new Map();
+  for (const t of teamsZoned(teamRows)) zones.set(String((t && t.team) || '').trim().toUpperCase(), String((t && t.zone) || '').trim().toUpperCase());
+  return team => zones.get(String(team || '').trim().toUpperCase()) || '';
+}
+
+/* The columns a report is read with; the second list holds what db/RUN-ME-135 added. */
+export const REPORT_COLS = 'id, report, kind, day, at, odometer, oil_ok, water_ok, tyres_ok, litres, cost, note, photos, driver, plate, team';
+export const REPAIR_COLS = REPORT_COLS + ', status, repair_cost, closed_by, closed_at';
+
+/** One report row as the computer's screen shows it. `repairs` is true when db/RUN-ME-135 has been run: only then does a fault carry how it stands. */
+export function reportRow(l, zoneOf, repairs) {
+  const morning = l.kind === 'morning', parts = l.kind === 'fault' ? faultParts(l.note) : { fault: '', words: String(l.note || '') };
+  const row = {
+    report: l.report, kind: l.kind, at: l.at, plate: l.plate, team: l.team || '', zone: zoneOf(l.team), driver: l.driver || '',
+    odometer: num_(l.odometer), litres: num_(l.litres), cost: num_(l.cost),
+    oil: morning ? l.oil_ok === true : null, water: morning ? l.water_ok === true : null, tyres: morning ? l.tyres_ok === true : null,
+    fault: parts.fault, note: parts.words, photos: Number(l.photos) || 0,
+  };
+  if (repairs && l.kind === 'fault') Object.assign(row, { id: l.id, status: faultStatusOf(l.status), repairCost: num_(l.repair_cost), closedBy: l.closed_by || '', closedAt: l.closed_at || null });
+  return row;
+}
+
 /* THE SAME LOOK ON THE COMPUTER (handbook Part 283): the portal's Magari / Cars screen, over two dates (yesterday and today unless chosen, at most WATCH_DAYS long). It answers the
    cars with what each did in those days, and every report as one row (a fault report is a row for each fault), newest first; the photos are asked one at a time (fleetPhoto). The
    zone is Teams & Staff's (teamsZoned), read off the rows the portal's door already read. WHAT IT COSTS: nothing on /api/upload, /api/call or the start; a look is three reads
    (the cars, the days' reports, their drivers), paged by the thousand; it writes nothing. */
-const EMPTY_TOTALS = Object.freeze({ cars: 0, noDriver: 0, reports: 0, litres: 0, fuelCost: 0, washCost: 0, washes: 0, faults: 0 });
-const round2 = v => Math.round(v * 100) / 100;
+const EMPTY_TOTALS = Object.freeze({ cars: 0, noDriver: 0, reports: 0, litres: 0, fuelCost: 0, washCost: 0, washes: 0, faults: 0, open: 0, repairCost: 0 });
+export const round2 = v => Math.round(v * 100) / 100;
 
 export async function fleetBoard(db, teams, teamRows, p, nowMs = Date.now()) {
   const win = calendarRange(p, nowMs, WATCH_DAYS);
   const head = { ok: true, ready: true, from: win.from, to: win.to, swapped: win.swapped, capped: win.capped, days: WATCH_DAYS };
   const list = teams ? teamMatchList(teams) : null;
   const mine = q => (list ? q.in('team', list) : q);
-  let cars, logs, drivers;
+  let cars, logs, drivers, repairs = true;
+  const logsWith = cols => rows_(() => mine(db.from('fleet_logs').select(cols).gte('day', win.from).lte('day', win.to))
+    .order('day', { ascending: false }).order('at', { ascending: false }).order('id', { ascending: true }));
   try {
     [cars, logs] = await Promise.all([
       rows_(() => mine(db.from('fleet_vehicles').select('plate, team, odometer').eq('active', true)).order('plate', { ascending: true })),
-      rows_(() => mine(db.from('fleet_logs').select('id, report, kind, day, at, odometer, oil_ok, water_ok, tyres_ok, litres, cost, note, photos, driver, plate, team').gte('day', win.from).lte('day', win.to))
-        .order('day', { ascending: false }).order('at', { ascending: false }).order('id', { ascending: true })),
+      // before db/RUN-ME-135 the repair columns are not there: the reports are read without them, and the screen says which file
+      logsWith(REPAIR_COLS).catch(e => { if (!e || e.message !== CARS_NOTE) throw e; repairs = false; return logsWith(REPORT_COLS); }),
     ]);
     // a plate that sent something in these days and is not a team's car any more is still shown, so that a report is never hidden by a later change of car
     const active = new Set(cars.map(c => c.plate));
@@ -123,44 +150,42 @@ export async function fleetBoard(db, teams, teamRows, p, nowMs = Date.now()) {
   }
   const driverByTeam = new Map();
   for (const card of drivers) { const t = driverTeamOf(card); if (t) driverByTeam.set(t, card.name || ''); }
-  const zones = new Map();
-  for (const t of teamsZoned(teamRows)) zones.set(String((t && t.team) || '').trim().toUpperCase(), String((t && t.zone) || '').trim().toUpperCase());
-  const zoneOf = team => zones.get(String(team || '').trim().toUpperCase()) || '';
+  const zoneOf = zoneReader(teamRows);
 
   const did = new Map();
   const totals = { ...EMPTY_TOTALS };
   const reports = new Set();
   const rows = logs.map(l => {
     let d = did.get(l.plate);
-    if (!d) { d = { morning: 0, evening: 0, litres: 0, fuelCost: 0, washCost: 0, faults: 0, last: null }; did.set(l.plate, d); }
+    if (!d) { d = { morning: 0, evening: 0, litres: 0, fuelCost: 0, washCost: 0, faults: 0, open: 0, repairCost: 0, last: null }; did.set(l.plate, d); }
     if (!d.last || String(l.at) > String(d.last)) d.last = l.at;
     reports.add(l.report);
     const litres = num_(l.litres), cost = num_(l.cost);
     if (l.kind === 'morning' || l.kind === 'evening') d[l.kind]++;
     else if (l.kind === 'fuel') { d.litres += litres || 0; d.fuelCost += cost || 0; totals.litres += litres || 0; totals.fuelCost += cost || 0; }
     else if (l.kind === 'wash') { d.washCost += cost || 0; totals.washCost += cost || 0; totals.washes++; }
-    else if (l.kind === 'fault') { d.faults++; totals.faults++; }
-    const morning = l.kind === 'morning', parts = l.kind === 'fault' ? faultParts(l.note) : { fault: '', words: String(l.note || '') };
-    return {
-      report: l.report, kind: l.kind, at: l.at, plate: l.plate, team: l.team || '', zone: zoneOf(l.team), driver: l.driver || '',
-      odometer: num_(l.odometer), litres, cost,
-      oil: morning ? l.oil_ok === true : null, water: morning ? l.water_ok === true : null, tyres: morning ? l.tyres_ok === true : null,
-      fault: parts.fault, note: parts.words, photos: Number(l.photos) || 0,
-    };
+    else if (l.kind === 'fault') {
+      d.faults++; totals.faults++;
+      // what was repaired counts its money once it is closed: a figure on a fault still at the garage is a quote
+      if (repairs && faultStatusOf(l.status) !== 'fixed') { d.open++; totals.open++; }
+      else if (repairs) { const c = num_(l.repair_cost) || 0; d.repairCost += c; totals.repairCost += c; }
+    }
+    return reportRow(l, zoneOf, repairs);
   });
   const carRows = cars.map(c => {
-    const d = did.get(c.plate) || { morning: 0, evening: 0, litres: 0, fuelCost: 0, washCost: 0, faults: 0, last: null };
+    const d = did.get(c.plate) || { morning: 0, evening: 0, litres: 0, fuelCost: 0, washCost: 0, faults: 0, open: 0, repairCost: 0, last: null };
     return {
       plate: c.plate, team: c.team || '', zone: zoneOf(c.team), ...(c.earlier ? { earlier: true } : {}),
       driver: c.earlier ? null : (driverByTeam.get(c.team) || null), odometer: num_(c.odometer),
-      morning: d.morning, evening: d.evening, litres: round2(d.litres), fuelCost: round2(d.fuelCost), washCost: round2(d.washCost), faults: d.faults, last: d.last,
+      morning: d.morning, evening: d.evening, litres: round2(d.litres), fuelCost: round2(d.fuelCost), washCost: round2(d.washCost), faults: d.faults,
+      ...(repairs ? { open: d.open, repairCost: round2(d.repairCost) } : {}), last: d.last,
     };
   }).sort((a, b) => a.team.localeCompare(b.team) || a.plate.localeCompare(b.plate));
   totals.cars = carRows.filter(c => !c.earlier).length;
   totals.noDriver = carRows.filter(c => !c.earlier && !c.driver).length;
   totals.reports = reports.size;
-  for (const k of ['litres', 'fuelCost', 'washCost']) totals[k] = round2(totals[k]);
-  return { ...head, cars: carRows, rows, totals };
+  for (const k of ['litres', 'fuelCost', 'washCost', 'repairCost']) totals[k] = round2(totals[k]);
+  return { ...head, repairs, ...(repairs ? {} : { repairNote: CARS_NOTE }), cars: carRows, rows, totals };
 }
 
 /** One photo of one report, for a report of the person's own teams. */

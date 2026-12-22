@@ -67,6 +67,9 @@ export const AUDITED = new Set([
   'advStaffSave', 'advStaffStatus', 'advDriverSet', 'advRequest', 'advDecide',
   // ... and a driver's report from the phone (handbook Part 279): the car's kilometres, fuel, wash or fault, sent by the officer under the marker HOPE CALLS.
   'fleetReportSave',
+  // ... and the admin's two changes to the car records (handbook Part 284): a fault's status and garage cost, and a team's fuel card (topped up, set, or renumbered). The record says
+  // which car or team and what was done (key, what, team); never the cost, the amount or the card number.
+  'fleetFaultSet', 'fleetCardSave',
   // ... and the amounts a staff member may ask for (handbook Part 204): a setting that decides what a request may be for. Since Part 206 the amounts
   // are set for each role: the save names the role (KEEP holds `role`), and taking a role's own list off is a write of its own.
   'advAmountsSave', 'advAmountsRoleClear',

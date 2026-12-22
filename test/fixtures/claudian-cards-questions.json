@@ -4145,6 +4145,20 @@
    "What does the fleet tick in Roles & access do?",
    "Jana dereva alituma ripoti gani za gari? Msimamizi anaangaliaje?",
    "Can I see yesterday's fuel reports of the teams' cars?"
+  ],
+  "calls-car-records": [
+   "Gari lilipelekwa gereji, naandika wapi gharama yake?",
+   "How do I mark a car fault as repaired?",
+   "Hitilafu za magari ambazo hazijarekebishwa naziona wapi?",
+   "Where can I see the car faults that are still not fixed?",
+   "Kadi ya mafuta ya timu yangu imebaki shilingi ngapi?",
+   "How much is left on our team's fuel card?",
+   "Nani anaweza kuongeza pesa kwenye kadi ya mafuta?",
+   "Who can change the number of a fuel card?",
+   "Naweka hali gani kama gari linahitaji kwenda gereji?",
+   "What does Needs garage mean for a car?",
+   "Salio la kadi ya mafuta linahesabiwaje?",
+   "Where do I write what the garage charged for the repair?"
   ]
  }
 }

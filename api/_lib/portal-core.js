@@ -20,6 +20,7 @@ import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekda
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
 import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel } from './zone.js';
 import { fleetBoard, fleetPhoto, WATCH_DAYS } from './fleet-watch.js';
+import { fleetFaultsOpen, fleetFaultSet, fleetCards, fleetCardSave } from './fleet-records.js';
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
   totalsAggSlice, monthSummaryRows,
   tCustomers, tExpected, tCollected, tUncollected, tArrears, tPaidOver,
@@ -2870,11 +2871,25 @@ async function advDriverSet(db, user, p, nowMs = Date.now()) {
     replaced: (before || []).filter(b => b.id !== prev.id && advZoneOk_(zones, b.zone)).map(b => b.name) };
 }
 /* THE CARS ON THE COMPUTER (handbook Part 283; the phone's view is Part 281). "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who
-   aren't drivers who can have it. For supervisory purposes" (the owner, 22 Dec 2026). Behind the tab `fleet` (FN_TAB; the admin always), the person's own teams, read only. */
+   aren't drivers who can have it. For supervisory purposes" (the owner, 22 Dec 2026). Behind the tab `fleet` (FN_TAB; the admin always), the person's own teams.
+   THE REST OF THE OLD APP'S RECORDS (Part 284, db/RUN-ME-135): the faults not resolved and each team's fuel card. LOOKING is the tab's; CHANGING a fault's status or cost, or a
+   card, is the admin's alone, and both are on the audit record. A card's number is read whole by the admin only; everybody else is handed its last four. */
+const FLEET_ADMIN = 'Kubadilisha hali, gharama au kadi ni kwa admin. / Changing a status, a cost or a card is for admin.';
+/* a code that holds a list of no team at all reads nobody: an empty list is never "every team" */
+const fleetNoTeam_ = user => !!(user.teams && !user.teams.length);
+const fleetAdmin_ = user => isAdminUser(user) && !user.readOnly;
+function fleetAdminOnly_(user) { if (!isAdminUser(user)) throw forbidden(FLEET_ADMIN); }
 async function fleetBoardScreen_(db, user, args, nowMs) {
-  // a code that holds a list of no team at all reads nobody: an empty list is never "every team"
-  if (user.teams && !user.teams.length) return { ok: true, ready: true, noTeam: true, ...calendarRange(args, nowMs, WATCH_DAYS), days: WATCH_DAYS, cars: [], rows: [], totals: null };
-  return fleetBoard(db, user.teams, await readTeamsRawMemo_(db), args, nowMs);
+  if (fleetNoTeam_(user)) return { ok: true, ready: true, noTeam: true, ...calendarRange(args, nowMs, WATCH_DAYS), days: WATCH_DAYS, cars: [], rows: [], totals: null, admin: false };
+  return { ...(await fleetBoard(db, user.teams, await readTeamsRawMemo_(db), args, nowMs)), admin: fleetAdmin_(user) };
+}
+async function fleetFaultsScreen_(db, user, nowMs) {
+  if (fleetNoTeam_(user)) return { ok: true, ready: true, noTeam: true, rows: [], admin: false };
+  return { ...(await fleetFaultsOpen(db, user.teams, await readTeamsRawMemo_(db), nowMs)), admin: fleetAdmin_(user) };
+}
+async function fleetCardsScreen_(db, user) {
+  if (fleetNoTeam_(user)) return { ok: true, ready: true, noTeam: true, rows: [], admin: false };
+  return { ...(await fleetCards(db, user.teams, await readTeamsRawMemo_(db), fleetAdmin_(user))), admin: fleetAdmin_(user) };
 }
 
 /** A role as the registry and Roles & access may each spell it -- "Field Officer", "FIELD
@@ -14824,6 +14839,9 @@ const FN = {
   promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
   bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen, bundleUsage,
   fleetBoard: fleetBoardScreen_, fleetBoardPhoto: (db, user, a) => fleetPhoto(db, user.teams, a),
+  fleetFaultsOpen: (db, user, a, nowMs) => fleetFaultsScreen_(db, user, nowMs), fleetCards: (db, user) => fleetCardsScreen_(db, user),
+  fleetFaultSet: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetFaultSet(db, user.teams, user.name, a, nowMs); },
+  fleetCardSave: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetCardSave(db, user.teams, user.name, a, nowMs); },
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -15350,6 +15368,7 @@ const FN_TAB = {
   financeSummary: ['finsum'],
   // The cars on the computer (handbook Part 283): the same tick that gives the car button in HOPE Calls to somebody who does not drive (Part 281).
   fleetBoard: ['fleet'], fleetBoardPhoto: ['fleet'],
+  fleetFaultsOpen: ['fleet'], fleetCards: ['fleet'], fleetFaultSet: ['fleet'], fleetCardSave: ['fleet'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the

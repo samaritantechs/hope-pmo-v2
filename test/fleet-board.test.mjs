@@ -52,7 +52,7 @@ const tables = () => ({
   ],
   access_codes: [], roles: [], settings: [], audit_log: [],
 });
-const ADMIN = { code: 'ADM', name: 'ADMIN ONE', role: 'ADMIN', teams: null, tabs: [] };
+const ADMIN = { code: 'ADM', name: 'ADMIN ONE', role: 'ADMIN', teams: null, tabs: ['settings'] };   // as a sign-in makes an admin: Settings is what an admin is
 const SUPER = { code: 'SUP', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'] };
 const NONE = { code: 'NON', name: 'MTU MFANO', role: 'GMO', teams: [], tabs: ['fleet'] };
 const WITHOUT = { code: 'WO', name: 'MKUU MFANO', role: 'OPM', teams: ['TimuB'], tabs: ['calls'] };
@@ -66,10 +66,11 @@ test('yesterday and today unless chosen: the cars and their totals, one row for 
   const d = await board(book(), ADMIN);
   assert.deepEqual([d.ok, d.ready, d.from, d.to, d.swapped, d.capped, d.days], [true, true, DAY_BEFORE, DAY, false, false, 31]);
   assert.deepEqual(d.cars.map(c => c.plate), ['T123ABC', 'T555BBB']);       // the car that sent nothing in these days and is nobody's now is not here
-  assert.deepEqual(d.cars[0], { plate: 'T123ABC', team: 'Kongowe', zone: 'DAR CENTER', driver: 'DEREVA MFANO', odometer: 45100, morning: 1, evening: 1, litres: 30.5, fuelCost: 90000, washCost: 5000, faults: 2, last: DAY + 'T03:00:00Z' });
+  assert.deepEqual(d.cars[0], { plate: 'T123ABC', team: 'Kongowe', zone: 'DAR CENTER', driver: 'DEREVA MFANO', odometer: 45100, morning: 1, evening: 1, litres: 30.5, fuelCost: 90000, washCost: 5000, faults: 2, open: 2, repairCost: 0, last: DAY + 'T03:00:00Z' });
   assert.equal(d.cars[1].driver, null);                                      // a switched-off card is no driver
   assert.equal(d.cars[1].zone, 'DAR CENTER');                                // TimuB has no zone cell: its GMO's
-  assert.deepEqual(d.totals, { cars: 2, noDriver: 1, reports: 6, litres: 30.5, fuelCost: 90000, washCost: 5000, washes: 1, faults: 2 });
+  assert.deepEqual(d.totals, { cars: 2, noDriver: 1, reports: 6, litres: 30.5, fuelCost: 90000, washCost: 5000, washes: 1, faults: 2, open: 2, repairCost: 0 });
+  assert.deepEqual([d.repairs, d.admin], [true, true]);             // the fault statuses and costs (Part 284) are in test/fleet-records.test.mjs
   assert.deepEqual(d.rows.map(r => r.kind + ' ' + r.at.slice(0, 13)), ['morning 2026-12-22T06', 'fault 2026-12-22T03', 'fault 2026-12-22T03', 'fuel 2026-12-22T02', 'morning 2026-12-22T01', 'evening 2026-12-21T15', 'wash 2026-12-21T14']);
   const am = d.rows.find(r => r.report === uuid(1));
   assert.deepEqual([am.oil, am.water, am.tyres, am.odometer, am.note, am.photos, am.driver, am.zone], [true, false, true, 45000, 'poa', 3, 'DEREVA MFANO', 'DAR CENTER']);

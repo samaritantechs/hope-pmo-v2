@@ -19086,3 +19086,47 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not tried on a real phone.
 - No review agents were run on this change (the project's rule: none while work is owed to the owner).
 - Not changed, seen: the blue number links of the portal's card are hard to read in the dark theme (older than this change).
+
+## Part 285 -- "For supervisory purposes": the faults not repaired (a status and the garage cost) and each team's fuel card, on the computer (22 Dec 2026)
+
+**1. The owner's words.**
+- 12 Dec 2026, item 9 of the tasking (CHAT.md section 2): "START WITH THE SYSTEM ISSUES then finish with the drivers switch for those selected as drivers as I had my loan app switch - so the current switch cycle is of system now we add a car icon one that will only appear on driver roles." The window it opens is the old fleet app rebuilt (its source is filed at `docs/reference/fleet-legacy-Code.gs`): it marked each fault Pending, Needs Garage or Resolved, made a garage bill of what had been repaired, and kept a fuel card for each team.
+- 22 Dec: "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it. For supervisory purposes".
+
+**2. How the words were read (each one line to change).**
+- **R1. Who.** Looking is the Fleet tick's (and the admin's), as the cars screen is. Changing a fault's status or cost, or a card, is the admin's alone (whoever can open Settings), never a view-only code.
+- **R2. A fault is Pending, Needs garage or Resolved.** What the garage charged is one figure typed on the fault. The old app's garage bill (one document over several faults, with its own number) is not rebuilt.
+- **R3. A cost on a fault not yet resolved is a quote:** it is shown on the fault and counts in no total. Resolved closes the fault under the name of the admin who saved it.
+- **R4. A fuel card's left is the balance last set less the fuel the drivers reported for that team since that moment.** The old app took each fuel report off the stored balance; this one adds them up when the cards are opened, so nothing is added to what a driver sends.
+- **R5. Three changes.** Top up adds to what is left and starts the count again from now; Set states what the card holds now; Change the number only leaves the balance and its date.
+- **R6. A card number is whole for the admin only;** everybody else is handed its last four.
+- **R7. The list has a row for every team with a car or a card.**
+
+**3. What it is.**
+- **Magari / Cars has two parts more:** *Hazijarekebishwa / Not repaired* (every fault not resolved, of any date, the longest waiting first, with the days since it was reported) and *Kadi za mafuta / Fuel cards*. The cars table gains Not repaired and Garage (TZS) columns, the faults tile says how many of the dates' faults are not repaired and what the garage charged, and a tapped fault shows its status, cost and who closed it. The admin changes them there, and tops up, sets or renumbers a card by tapping its row.
+- **`api/_lib/fleet-records.js` (new):** the faults not resolved, the status save, the cards and their save. **`api/_lib/fleet-watch.js`** reads the repair columns with the reports (without them before the file is run); **`api/_lib/fleet.js`** holds the three statuses and the waiting note; **`api/_lib/portal-core.js`** has the four doors (two looks on the tab, two saves for the admin); **`api/_lib/audit.js`** names the two saves (a view-only code stops there; the record keeps which car or team and what was done, never a cost, an amount or a card number).
+- **`public/mod/fleet.js`** draws them; **`public/app.html`** names the two looks as reads.
+- **`db/RUN-ME-135-car-records.sql` (new, the owner's to run):** five columns on `fleet_logs` (details, status, repair_cost, closed_by, closed_at), the kinds a later step needs (tyre, accident, equipment, licence) in its check, three indexes, the table `fleet_fuel_cards`, the function `fleet_card_spend` and one tip on the Magari screen. `db/RUN-ME-109` and its model know its seven objects. Until it is run the cars read as before and the faults and cards say which file they wait for.
+- **The helper (Claudian-PMO), taught in the same commit:** the card `calls-car-records`, the ready answer `car-records`, the note of the Magari / Cars screen, and the card of the phone's car view now says it is looking only.
+- Portal `BUILD 2026-12-22-l`. No `CALL_BUILD` change, no Android file, nothing on the phone.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`, `/api/call` and the start: nothing added.
+- The cars screen: the same reads as before; its read of the reports asks five columns more (before the file is run each look pays one refused read and one read again without them).
+- Not repaired: one read. Fuel cards: three reads in one wave (the cards, the cars, and `fleet_card_spend`, which adds each card's fuel up in the database and stops itself at three seconds). Both take the teams list the portal already keeps.
+- A fault saved: one write and the audit record's. A card saved: three reads in one wave, one write and the audit record's.
+- No server memory holds car data, so a save clears none; the page's own screen cache is cleared, as after any save.
+
+**5. Checked.**
+- `test/fleet-records.test.mjs` (new): 10 tests through the real portal door; `test/fleet-board.test.mjs` brought up to date.
+- `tools/db-checks/car-records.mjs` (new, kept): RUN-ME-135 on a scratch PostgreSQL made from the schema, 19 points; 10 deliberate breaks of the file, all caught (one was missed at first and a point was added). `tools/db-checks/pending-migrations.mjs` with the new row, all passing; both files through the paste-shape check and as typed.
+- `tools/browser-checks/portal-fleet.mjs` (extended): 32 points in a real browser against the real server, before and after the database file, pictures looked at.
+- 9 deliberate breaks of the server on a copy, all caught (two were missed at first and a test was added).
+- The helper compared over every stored question before and after: no other question's picks changed.
+- The full suite: 4481 tests, all passing.
+
+**6. Not done, said plainly.**
+- `db/RUN-ME-135` is not run on the real database; until the owner runs it, the faults and cards say so.
+- The drivers' tyre, accident, equipment and licence reports are not built (the next step), nor the old app's garage bill document.
+- The fault keeps only its current status: the audit record holds who changed which car's fault and to what, not the cost.
+- No review agents were run (the project's rule: none while work is owed to the owner).
