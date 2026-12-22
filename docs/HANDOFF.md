@@ -19461,3 +19461,21 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A name that shares only one word, or has a letter mistyped, is not joined: correct it on Teams & Staff or on the access code.
 - Nothing already marked is rewritten.
 - Not seen on the live book. No tip row in the hints table.
+
+## Part 295 -- "Postipone the checks until all system updates are done": a finished week belongs to who led the team then (22 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): the second reading of the Points report, finding by finding. This one: a finished week is credited to whoever leads the team today.
+
+**2. Replayed, and found true.** A team changed its GMO on the Monday after a week: the report of that week gave the team's performance, and the bonus, to the newcomer. The leader who had already been paid for it kept the mark, so the same team's week could be paid twice.
+
+**3. What it is now.** For a finished week, each team's leaders are read from the record of who held what (`team_holders`, Part 121), the record and the rule the yearly report already uses (`annual.js`): the holder on the week's last day; Teams & Staff's name where the record is silent; nobody where it records nobody. The running week is today's. The Performance watch, which scores past weeks by the same function, reads the record once and hands it to every week; a week worked out while the record cannot be read is not kept, so the report never meets it. The helper's card says a past week counts for who led then.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** A finished week's Points report reads one thing more (the stretches covering the week's last day), kept with the week's figures. The watch makes the same number of reads as before: the one read of the record is now the whole record (every role) instead of three roles. The phone's card is always this week, so nothing is added to `/api/call`; nothing on `/api/upload`. No write, no memo busting, no SQL, no portal or app build.
+
+**5. Checked.** A new test in `test/points-report.test.mjs` fails on the old code; the watch, speed, points and helper tests pass with their budgets unchanged; the full suite, 4546 tests, all passing.
+
+**6. Not done, said plainly.**
+- A leader changed in the middle of a week takes the whole week (the yearly report's rule for a month).
+- A change made by SQL reaches the record when Teams & Staff or an access code is next saved or opened (the record's own way).
+- Other screens' past weeks are not changed.
+- Not seen on the live book. No tip row in the hints table.
