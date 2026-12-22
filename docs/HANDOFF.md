@@ -19513,3 +19513,27 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **4. The 8-hourly change check is on again**, run once on 22 Dec at 23:42 East Africa time: 44 changes since its last run, all from this chat and the earlier one, every test and deploy run green, both sites answering with app version 21, the two books still different. The e-mail task was fired with the report. Last checked up to 57038d9e.
 
 **5. Not done, said plainly.** Whether the nightly job ran last night was not read (nothing here reaches the database). The list of people with access could not be read from this container this time.
+
+## Part 298 -- "Postipone the checks until all system updates are done": the data-bundle request card drew twice, and its list hid the status on a phone (23 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): hold the screen checks until the updates are done. Part 292 ran them, but its tour looked at the Advance request screen only before a name was picked, so the request card's form, and what the installed app adds to it, were never drawn in a browser. This is that look.
+
+**2. What was found, on a phone's screen with a stand-in for the installed app's bridge.**
+- On a slow line, one more tap on the refresh button, or on the menu entry, while the screen was still coming drew the card two and three times, and only the first copy answered a tap. The card was ADDED to whatever the screen's head held when the card's own answer came, and a second load had built the form again by then. The form had the same weakness: an older answer could replace what Submit sends.
+- "Your latest requests" was five columns of one line each: on a 360 pixel screen the status was off the side, and the reason of a refusal ran about 2,500 pixels. A long app name pushed its MB off the screen.
+
+**3. Put right** (`public/mod/advance.js`, `BUILD 2026-12-23-a`). The form and the card write only when no newer load has started, and the card is SET beneath the form it was built with, never added to what is there. The list is two columns that wrap (the request with its day under it, the status with the reason of a refusal under it), and an app's name wraps.
+
+**4. Cost** (CLAUDE.md section 1 and the Postgres budget). No request, row, write or memo change: the page only. `/api/upload` and `/api/call` untouched.
+
+**5. Checked.**
+- New tests: one card after two loads, in both orders; an older load writes nothing, on the form and on the card; the two columns and the wrapping names. The new ones fail on the old page.
+- A kept browser check, `tools/browser-checks/portal-bundle-request.mjs`: 14 points at 360 pixels; 4 of them fail on the old page (three cards after one tap, and the list 2,571 pixels wider than the card).
+- The other advance-screen checks (own profile, amounts, amounts by role) and the Training one pass.
+- The full suite: 4550 tests, all passing.
+
+**6. Not done, said plainly.**
+- Not tried on a real phone. The app's own reading of the phone's data use is unchanged and has still never run on a phone (Part 269).
+- No helper card: the helper says that the status and any reason for a refusal show on the card, which is still true.
+- Only this screen adds to its head after a second answer. On other screens an older answer that arrives late can still write over what is kept for a repaint; nothing of that was changed.
+- No tip row in the hints table.

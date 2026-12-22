@@ -63,11 +63,15 @@ function advWhyHint_(d){
    rule and the amounts come from the server (the amounts are the role's: handbook Part 206). The history of the role's requests sits below for approvers and report holders only. */
 VIEWS.advreq = function(){
   var staffId = S.args.staffId || '', staffName = S.args.staffName || '';
+  // THE NEWEST LOAD ONLY (handbook Part 298). load_ moves S.rid on before every load; an answer that comes after a newer one has started writes nothing, so
+  // that what Submit sends (S.advReq) is what the screen shows.
+  var rid = S.rid;
   // dev: the device id HOPE Calls already registered (hcDevice_, app.html -- the same key the
   // Legal calls' own letter lookup reads, never trusted as authority there either). A field
   // officer's shared team code can never pick a name off a list again: the server resolves
   // this device's own verified identity and the picker never even draws (handbook Part N).
   return srv('advRequestPage', { staffId: staffId, staffName: staffName, dev: hcDevice_() }).then(function(d){
+    if (S.rid !== rid) return;
     S.advReq = d;
     var c = d.chosen;
     var manyZones = !(d.zones && d.zones.length === 1);
@@ -1072,7 +1076,7 @@ function bnrUsageHtml_(d){
     var apps = (BNR_.usage && BNR_.usage.apps) || [];
     body = apps.length
       ? '<div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
-        + apps.slice(0, 5).map(function(a){ return '<tr><td>' + esc(a.app || a.pkg || '') + '</td><td>' + money(a.mb) + '</td></tr>'; }).join('')
+        + apps.slice(0, 5).map(function(a){ return '<tr><td style="white-space:normal;overflow-wrap:anywhere">' + esc(a.app || a.pkg || '') + '</td><td>' + money(a.mb) + '</td></tr>'; }).join('')
         + '</tbody></table></div><div class="fldnote">Hizi ndizo programu 5 zilizotumia data nyingi zaidi kwenye simu hii mwezi huu. Majina na MB za programu zilizosomwa zinatumwa pamoja na ombi la MB; wahasibu wanaona 5 za juu. '
         + '/ These are the 5 apps that used the most data on this phone this month. The names and MB of the apps that were read are sent with an MB request; the accountants see the top 5.</div>'
       : '<div class="fldnote">Hakuna matumizi ya data ya simu yaliyosomwa mwezi huu. / No mobile data use was read this month.</div>';
@@ -1106,14 +1110,17 @@ function bnrResultHtml_(r){
     + (r.again ? '<div class="note" style="margin:10px 14px 0">Ombi hili lilishatumwa. / This request was already sent.</div>' : '')
     + (r.usageNote ? '<div class="note" style="margin:10px 14px 0">' + esc(r.usageNote) + '</div>' : '');
 }
-/** The person's own latest requests, drawn only when the server proved who they are (it sends nobody else's). */
+/** The person's own latest requests, drawn only when the server proved who they are (it sends nobody else's). Two columns that wrap: as five columns of one line
+    each, the status and the reason of a refusal were off the side of a phone, the reason some 2,500 pixels long (handbook Part 298). */
 function bnrMineHtml_(d){
   var m = d.mine || [];
   if (!m.length) return '';
+  var cell = '<td style="white-space:normal;vertical-align:top">';
   return '<div style="margin:14px 14px 0"><b>Maombi yako ya karibuni / Your latest requests</b></div>'
-    + '<div class="scroll" style="margin:6px 14px 14px"><table class="tbl"><thead><tr><th>Tarehe / Date</th><th>Aina / Kind</th><th>Kiasi / Amount</th><th>Hali / Status</th><th>Sababu / Reason</th></tr></thead><tbody>'
+    + '<div class="scroll" style="margin:6px 14px 14px"><table class="tbl"><thead><tr><th>Ombi / Request</th><th>Hali / Status</th></tr></thead><tbody>'
     + m.map(function(x){
-        return '<tr><td>' + esc(eatDt_(x.at)) + '</td><td>' + esc(bnrKindWord_(x.kind)) + '</td><td>' + money(x.amount) + '</td><td>' + esc(x.statusText || x.status) + '</td><td>' + esc(x.why || '') + '</td></tr>';
+        return '<tr>' + cell + '<b>' + money(x.amount) + ' ' + esc(bnrKindWord_(x.kind)) + '</b><div class="fldnote">' + esc(eatDt_(x.at)) + '</div></td>'
+          + cell + esc(x.statusText || x.status) + (x.why ? '<div class="fldnote">' + esc(x.why) + '</div>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
 }
 /** THE CARD: what the server said (bundleMine), what was typed (BNR_), what the phone gave. */
@@ -1183,11 +1190,16 @@ function bnrSend_(){
 var advReqBase_ = VIEWS.advreq;
 VIEWS.advreq = function(){
   var who = { staffId: S.args.staffId || '', staffName: S.args.staffName || '', dev: hcDevice_() };
+  var rid = S.rid;
   return Promise.all([
-    advReqBase_(),
+    /* The form is taken the moment it is built, and the card is SET beneath it. It was ADDED to whatever HEAD held when the card's answer came: a second load of
+       this screen (a tap on the refresh button, or on the menu, while the first was still coming) had built the form again by then, and the card was drawn two
+       and three times, only the first of them answering a tap (handbook Part 298). */
+    advReqBase_().then(function(){ return HEAD; }),
     srv('bundleMine', who).catch(function(){ return null; })
   ]).then(function(both){
+    if (S.rid !== rid) return;
     BNR_.d = both[1]; BNR_.probed = false; BNR_.usageState = '';
-    S.bnrBase = HEAD; HEAD += bnrCard_(); bnrSoon_();
+    S.bnrBase = both[0]; HEAD = both[0] + bnrCard_(); bnrSoon_();
   });
 };
