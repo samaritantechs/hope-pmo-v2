@@ -13422,6 +13422,14 @@ Nobody asked for this. The owner's standing order of 23 Nov is that SQL waiting 
 **Cost.** None: an owner-run read-only file. Nothing on `/api/upload` or `/api/call`; no `BUILD` change.
 
 
+## Part 207, addendum 3 — the owner's answer of `db/RUN-ME-101`: no access code needs changing (22 Dec)
+
+The owner ran the file on 22 Dec and pasted its four lines with no words: **171** access codes in the book; **0** with no name; **0** view-only codes; **0** codes that can open the Audit log and are neither an admin nor view-only.
+
+**What it means.** The two groups that could have read other people's sign-in codes before 9 Dec, a view-only code and a role ticked for the Audit log, are empty today, so by the file's own rule no code has to be changed. **What it does not say:** the counts are of the codes as they are now, so a code that had one of those rights then and has since been changed or removed is not counted, and nothing records who read the log. The three questions of this Part (a view-only code and a phone's enrol token, the weekly Exp.Def e-mail, a code with no name) are still the owner's.
+
+**Cost.** None: words only.
+
 ## Part 208 — The staff script is pasted in parts that check themselves (9 Dec)
 
 > "Staff changes in db" — the owner, 9 Dec 2026, above four lists from the WhatsApp group and two new-staff forms
