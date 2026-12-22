@@ -57,7 +57,7 @@ import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, impre
   imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck,
   imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto, imprestRecord } from './imprest.js';
 import { visitCheckList, visitCheckPhoto, visitCheckDecide, visitWeekFacts, VISIT_FILE } from './visits.js';
-import { FLEET_NOTE, fleetMissing_, plateKey } from './fleet.js';
+import { FLEET_NOTE, fleetMissing_, plateKey, fleetPartsOf, FLEET_ANY_TAB } from './fleet.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -2900,11 +2900,14 @@ async function advDriverSet(db, user, p, nowMs = Date.now()) {
 const FLEET_ADMIN = 'Kubadilisha hali, gharama au kadi ni kwa admin. / Changing a status, a cost or a card is for admin.';
 /* a code that holds a list of no team at all reads nobody: an empty list is never "every team" */
 const fleetNoTeam_ = user => !!(user.teams && !user.teams.length);
+/* The parts of the cars this person holds (handbook Part 290; fleet.js): the admin and the view-only reader hold all, everybody else what Roles & access ticks. */
+const fleetParts_ = user => fleetPartsOf(user.tabs, isAdminUser(user) || !!user.readOnly);
 const fleetAdmin_ = user => isAdminUser(user) && !user.readOnly;
 function fleetAdminOnly_(user) { if (!isAdminUser(user)) throw forbidden(FLEET_ADMIN); }
 async function fleetBoardScreen_(db, user, args, nowMs) {
-  if (fleetNoTeam_(user)) return { ok: true, ready: true, noTeam: true, ...calendarRange(args, nowMs, WATCH_DAYS), days: WATCH_DAYS, cars: [], rows: [], totals: null, admin: false };
-  return { ...(await fleetBoard(db, user.teams, await readTeamsRawMemo_(db), args, nowMs)), admin: fleetAdmin_(user) };
+  const parts = fleetParts_(user);
+  if (fleetNoTeam_(user)) return { ok: true, ready: true, noTeam: true, ...calendarRange(args, nowMs, WATCH_DAYS), days: WATCH_DAYS, parts, cars: [], rows: [], totals: null, admin: false };
+  return { ...(await fleetBoard(db, user.teams, await readTeamsRawMemo_(db), args, nowMs, parts)), admin: fleetAdmin_(user) };
 }
 async function fleetFaultsScreen_(db, user, nowMs) {
   if (fleetNoTeam_(user)) return { ok: true, ready: true, noTeam: true, rows: [], admin: false };
@@ -14929,7 +14932,7 @@ const FN = {
   visitCheckList, visitCheckPhoto, visitCheckDecide,
   promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
   bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen, bundleUsage,
-  fleetBoard: fleetBoardScreen_, fleetBoardPhoto: (db, user, a) => fleetPhoto(db, user.teams, a),
+  fleetBoard: fleetBoardScreen_, fleetBoardPhoto: (db, user, a) => fleetPhoto(db, user.teams, a, fleetParts_(user)),
   fleetFaultsOpen: (db, user, a, nowMs) => fleetFaultsScreen_(db, user, nowMs), fleetCards: (db, user) => fleetCardsScreen_(db, user),
   fleetFaultSet: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetFaultSet(db, user.teams, user.name, a, nowMs); },
   fleetLicences: (db, user, a, nowMs) => fleetLicencesScreen_(db, user, nowMs),
@@ -15460,8 +15463,10 @@ const FN_TAB = {
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.
   financeSummary: ['finsum'],
   // The cars on the computer (handbook Part 283): the same tick that gives the car button in HOPE Calls to somebody who does not drive (Part 281).
-  fleetBoard: ['fleet'], fleetBoardPhoto: ['fleet'],
-  fleetFaultsOpen: ['fleet'], fleetCards: ['fleet'], fleetFaultSet: ['fleet'], fleetCardSave: ['fleet'], fleetLicences: ['fleet'], fleetAccidentSet: ['fleet'],
+  // the cars: any of their parts opens the board and the photos (which answer by the parts held); the three parts with their own answer ask their own (Part 290)
+  fleetBoard: FLEET_ANY_TAB, fleetBoardPhoto: FLEET_ANY_TAB,
+  fleetFaultsOpen: ['fleet', 'fleet_open'], fleetCards: ['fleet', 'fleet_cards'], fleetLicences: ['fleet', 'fleet_licence'],
+  fleetFaultSet: ['fleet'], fleetCardSave: ['fleet'], fleetAccidentSet: ['fleet'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the

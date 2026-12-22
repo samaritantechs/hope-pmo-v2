@@ -301,8 +301,11 @@ export function cleanReply(text, opts) {
 /** A person signed in to the portal. `key` is a one-way fingerprint of the access code (the code is a password: never logged, never stored). */
 export function portalSubject(user) {
   const all = K(user.role) === 'ADMIN' || !!user.readOnly;
+  // a tick for one part of the cars (Part 290) is the cars' screen to the helper: its cards and its note explain the screen, they hold no figure
+  const tabs = (user.tabs || []).map(String);
+  if (tabs.some(t => t.startsWith('fleet_')) && !tabs.includes('fleet')) tabs.push('fleet');
   const s = { source: 'portal', key: 'p:' + hash(user.code), name: user.name || '', role: user.role || '', teams: user.teams && user.teams.length ? user.teams : null,
-    tabs: (user.tabs || []).map(String), allTabs: all, leader: false, readOnly: !!user.readOnly };
+    tabs, allTabs: all, leader: false, readOnly: !!user.readOnly };
   // The raw user (it holds the access code) is kept BESIDE the subject, never on it: the data views ask the portal's own door as this person (claudian-data.js, handbook Part 166).
   return rememberUser(s, user);
 }

@@ -28,8 +28,9 @@ const tables = {
   teams: [{ team: 'KONGOWE', zone: 'DAR CENTER', gmo: null }, { team: 'MBEZI', zone: 'DAR NORTH', gmo: null }],
   access_codes: [{ code: 'ADM1', name: 'ADMIN MFANO', role: 'ADMIN', teams: [], tabs: [], supervisor: null },
     { code: 'NOF1', name: 'MKUU MFANO', role: 'OPM', teams: ['MBEZI'], tabs: ['calls'], supervisor: null },
-    { code: 'SUP1', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'], supervisor: null }],
-  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'OPM', tabs: ['calls'] }, { role: 'GMO', tabs: ['fleet'] }],
+    { code: 'SUP1', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'], supervisor: null },
+    { code: 'PRT1', name: 'MHASIBU MFANO', role: 'FUELDESK', teams: ['KONGOWE', 'MBEZI'], tabs: [], supervisor: null }],
+  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'OPM', tabs: ['calls'] }, { role: 'GMO', tabs: ['fleet'] }, { role: 'FUELDESK', tabs: ['fleet_fuel', 'fleet_open'] }],
   staff_registry: [{ id: 'ST001/2026', name: 'DEREVA MFANO', status: 'Active', role: 'Field Officer - KONGOWE', driver_of: 'KONGOWE' }],
   fleet_vehicles: [{ plate: 'T123ABC', team: 'KONGOWE', active: true, odometer: 45120 }, { plate: 'T555BBB', team: 'MBEZI', active: true, odometer: 70000 }],
   fleet_logs: [
@@ -274,8 +275,33 @@ try {
   }
   supabase.from = db.from; supabase.rpc = db.rpc;
 
+  /* ONE PART AT A TIME (Part 290): a role ticked for the fuel and the faults not repaired sees those two and nothing else */
+  const part = await signIn('PRT1', 1280);
+  await part.click('#nav button[data-v="fleet"]');
+  await part.waitForSelector('#flFrom');
+  const pills = await part.$$eval('#view button[onclick*="flPart_"]', bs => bs.map(b => b.textContent.trim()));
+  ok(JSON.stringify(pills) === JSON.stringify(['Mafuta / Fuel', 'Hazijarekebishwa / Not repaired']), 'only the two ticked parts are offered: ' + pills.join(' | '));
+  const partKpis = (await text(part, '.kpis')).replace(/\s+/g, ' ');
+  ok(/Mafuta \/ Fuel/.test(partKpis) && /92,000/.test(partKpis) && !/Magari \/ Cars|Kuosha|Hitilafu \/ Faults|Matairi|Ajali/.test(partKpis), 'and only their figures: ' + partKpis);
+  const partRows = await part.$$eval('.scroll tbody tr:not(.totrow):not(.hdr2)', trs => trs.map(tr => tr.textContent.replace(/\s+/g, ' ')));
+  ok(partRows.length === 1 && /30\.5/.test(partRows[0]), 'the fuel is what it opens on: ' + partRows.join(' || '));
+  if (shots) await part.screenshot({ path: shots + '/fleet-part.png' });
+  const handed = await part.evaluate(() => ({ parts: S.fl.parts, cars: S.fl.cars.length, kinds: [...new Set(S.fl.rows.map(r => r.kind))] }));
+  ok(JSON.stringify(handed) === JSON.stringify({ parts: ['fuel', 'open'], cars: 0, kinds: ['fuel'] }), 'the page is handed nothing of the other parts: ' + JSON.stringify(handed));
+  await part.click('button:has-text("Hazijarekebishwa / Not repaired")');
+  await part.waitForFunction(() => S.fl && S.fl.open && document.querySelector('.scroll tbody tr'));
+  ok((await part.$$('.scroll tbody tr:not(.totrow):not(.hdr2)')).length === 2, 'and the faults not repaired, its other part');
+
   const other = await signIn('NOF1', 1280);
   ok(!(await other.$('#nav button[data-v="fleet"]')), 'a role without the tick has no Cars in the menu');
+  await page.evaluate(() => go('usermgmt'));
+  await page.waitForSelector('button:has-text("Wadhifa mpya")');
+  await page.click('button:has-text("Wadhifa mpya")');
+  await page.waitForSelector('#drawer input.rTab[value="fleet_fuel"]');
+  const ticks = await page.$$eval('#drawer input.rTab[value^="fleet"]', els => els.map(e => e.value + ': ' + e.parentNode.textContent.replace(/\s+/g, ' ').trim()));
+  ok(ticks.length === 12 && ticks.some(t => /^fleet: .*EVERY part/.test(t)) && ticks.some(t => /^fleet_km: .*Cars: kilometres/.test(t)), 'Roles & access offers a tick for every part, in words: ' + ticks.join(' // '));
+  await page.$eval('#drawer input.rTab[value="fleet"]', e => e.parentNode.scrollIntoView({ block: 'center' }));
+  if (shots) await page.screenshot({ path: shots + '/fleet-ticks.png' });
   ok(errs.length === 0, 'no page errors ' + errs.join(' | '));
 } finally {
   await browser.close();

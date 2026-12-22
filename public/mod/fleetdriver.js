@@ -165,6 +165,14 @@
     ['fault', '🔧', 'Hitilafu / Faults'], ['tyre', '🔄', 'Tairi / Tyres'], ['accident', '💥', 'Ajali / Accidents'], ['equipment', '🧰', 'Vifaa / Equipment'], ['licence', '📄', 'Leseni / Licences']];
   function driver_() { return !!(S.boot && S.boot.driverOf); }
   function watcher_() { return !!(S.boot && S.boot.carWatch); }
+  /* The menus of the teams' cars a person holds (handbook Part 290: Roles & access ticks them one by one): the start-up's carParts, and the answer's own parts once it has come. */
+  function partsHeld_() { return (WT.data && WT.data.parts) || (S.boot && S.boot.carParts) || null; }
+  function watchNav_() {
+    var held = partsHeld_();
+    if (!held) return WNAV_;
+    return WNAV_.filter(function (n) { return held.indexOf(n[0] || 'cars') >= 0; });
+  }
+  function watchFirst_() { var w = watchNav_(); return 'watch:' + (w.length ? w[0][0] : ''); }
   function shellHtml_() {
     var b = S.boot || {};
     var who = driver_() ? 'Dereva / Driver · ' + b.driverOf : (b.role || '');
@@ -193,9 +201,10 @@
     }
     if (watcher_()) {
       out += '<div class="fdgroup">Magari ya timu / Teams’ cars</div>';
-      for (i = 0; i < WNAV_.length; i++) {
-        var n = countOf_(WNAV_[i][0]);
-        out += navItem_('watch:' + WNAV_[i][0], WNAV_[i][1], WNAV_[i][2], SH.page === 'watch' && WT.kind === WNAV_[i][0], n ? '<span class="fdn">' + n + '</span>' : '');
+      var mine = watchNav_();
+      for (i = 0; i < mine.length; i++) {
+        var n = countOf_(mine[i][0]);
+        out += navItem_('watch:' + mine[i][0], mine[i][1], mine[i][2], SH.page === 'watch' && WT.kind === mine[i][0], n ? '<span class="fdn">' + n + '</span>' : '');
       }
     }
     nav.innerHTML = out;
@@ -547,7 +556,7 @@
      only under that day's own date: while another day is being fetched, or when it could not be, the last day's cars are not shown under the new one. */
   var WT = { data: null, err: '', day: '', kind: '', tok: 0, loading: false, shown: {}, pics: {} };
   var MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  FD.watch = function () { enter_('watch:'); };
+  FD.watch = function () { enter_(watchFirst_()); };
   function kindsOf_(f) { if (!f) return null; var o = {}; if (f === 'km') { o.morning = 1; o.evening = 1; } else o[f] = 1; return o; }
   /** How many reports of a kind the day on screen holds (the menu's little number). */
   function countOf_(f) {
@@ -571,6 +580,10 @@
       if (tok !== WT.tok) return;
       if (!d || d.ok === false) throw new Error((d && d.error) || 'Haikufaulu / It did not work');
       WT.data = d; WT.day = d.day; WT.loading = false;
+      // a tick taken off since the start: the menu shown is one the person still holds
+      var held = watchNav_();
+      if (held.length && !held.some(function (n) { return n[0] === WT.kind; })) WT.kind = held[0][0];
+      titleDraw_();
       watchDraw_();
       navDraw_();
     }).catch(function (e) {
@@ -630,6 +643,8 @@
     if (r.by && r.by !== car.driver) out += '<div class="fwsub">' + esc(r.by) + '</div>';
     return out + picsHtml_(r) + '</div>';
   }
+  /* true when the person holds at least one kind of report (not only the list of cars) */
+  function reads_() { var held = partsHeld_(); return !held || held.some(function (p) { return p !== 'cars'; }); }
   function watchHtml_() {
     var d = WT.data, head = '';
     var err = WT.err ? '<div class="err">' + esc(WT.err) + '</div><button type="button" class="btn btn-ghost hxtry" id="fwTry">Jaribu tena / Try again</button>' : '';
@@ -659,7 +674,7 @@
     } else {
       var sent = 0;
       for (var s = 0; s < cars.length; s++) if (cars[s].sent.length) sent++;
-      out += '<div class="hxnote">Magari / Cars: ' + cars.length + ' · Yaliyotuma / Sent: ' + sent + '</div>';
+      out += '<div class="hxnote">Magari / Cars: ' + cars.length + (reads_() ? ' · Yaliyotuma / Sent: ' + sent : '') + '</div>';
     }
     for (var c = 0; c < cars.length; c++) {
       var car = cars[c];
@@ -667,7 +682,7 @@
         + '<div class="fwwho">' + (car.earlier ? 'Gari la awali / An earlier car' : car.driver ? 'Dereva / Driver: ' + esc(car.driver) : 'Hakuna dereva / No driver chosen')
         // the car's own kilometres follow its evening reports: said as the last known figure, never as today's
         + (car.odometer == null ? '' : ' · Mwisho / Last km ' + num_(car.odometer)) + '</div>';
-      if (!car.sent.length) out += '<div class="fwsub">Hakuna kilichotumwa / Nothing sent</div>';
+      if (!car.sent.length && reads_()) out += '<div class="fwsub">Hakuna kilichotumwa / Nothing sent</div>';
       for (var r = 0; r < car.sent.length; r++) out += reportHtml_(car.sent[r], car);
       out += '</div>';
     }

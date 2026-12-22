@@ -21,6 +21,7 @@ const C = await import('../api/_lib/claudian.js');
 const { FAQ, faqChoices, faqAnswer, faqAllowed, fill, ALWAYS_HINT } = await import('../api/_lib/claudian-faq.js');
 const { TAB_NOTES, TAB_RIDES, GLOSSARY, TARGETS_DEFAULT, CALL_NOTES } = await import('../api/_lib/claudian-knowledge.js');
 const { ADMIN_TABS } = await import('../api/_lib/auth.js');
+const { FLEET_PART_TABS } = await import('../api/_lib/fleet.js');
 const { callMinSecsOf } = await import('../api/_lib/call-core.js');
 
 const NOW = Date.parse('2026-11-25T09:00:00Z');          // Wednesday 25 Nov 2026, noon in East Africa
@@ -597,7 +598,8 @@ test('HOW HOPE WORKS: a question no card touches sends no heading and logs no ca
 test('NO PERSON IS SENT A CARD ABOUT A SCREEN THEY DO NOT HOLD: every card bound to screens, asked with its own keys by a person who holds every OTHER screen, never reaches the model', async () => {
   let asked = 0;
   for (const c of KC.CARDS.filter(x => x.tabs.length)) {
-    const others = ADMIN_TABS.filter(t => !c.tabs.includes(t));
+    // a tick for one part of the cars is part of the `fleet` screen (handbook Part 290), so somebody holding one does hold that screen
+    const others = ADMIN_TABS.filter(t => !c.tabs.includes(t) && !(c.tabs.includes('fleet') && FLEET_PART_TABS.includes(t)));
     const { msg, r } = await sentTo(holding(others, { role: 'MANAGER' }), askText(c));
     assert.equal(r.mode, 'ai', c.id);
     assert.ok(!msg.includes(c.text), c.id + ' (' + c.tabs.join(', ') + ') reached a person who does not hold it');
@@ -608,6 +610,14 @@ test('NO PERSON IS SENT A CARD ABOUT A SCREEN THEY DO NOT HOLD: every card bound
   const some = KC.CARDS.find(c => c.id === 'legal-fine');
   const admin = C.portalSubject({ code: 'A', name: 'ADMIN', role: 'ADMIN', teams: null, tabs: ADMIN_TABS });
   assert.ok(KC.pickCards(admin, askText(some)).some(p => p.id === some.id));
+});
+
+test('A TICK FOR ONE PART OF THE CARS IS THE CARS SCREEN TO THE HELPER (handbook Part 290), and no part tick is none of it', async () => {
+  const card = KC.CARDS.find(c => c.id === 'calls-car-records');
+  const one = C.portalSubject({ code: 'F', name: 'F', role: 'MANAGER', teams: ['KONGOWE'], tabs: ['fleet_fuel'] });
+  const none = C.portalSubject({ code: 'G', name: 'G', role: 'MANAGER', teams: ['KONGOWE'], tabs: ['dashboard'] });
+  assert.equal(KC.cardAllowed(card, one), true);
+  assert.equal(KC.cardAllowed(card, none), false);
 });
 
 test('NO PHONE IS SENT A CARD ABOUT THE PORTAL: every card that is not written for the phone, asked with its own keys on an officer\'s and a leader\'s phone, stays out of the request', async () => {

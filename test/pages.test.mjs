@@ -1333,7 +1333,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   assert.ok(/label: 'HOPE Loan'/.test(build) && /label: 'HOPE PMO'/.test(build) && /label: 'HOPE Management'/.test(build), 'three sections');
   assert.ok(/n\.div !== 'mgmt' && allowed\(n\.id\) && !n\.hidden/.test(build), 'HOPE PMO is everything not flagged');
   assert.ok(/MGMT_ORDER\.map\(/.test(build) && /if \(sections\.length > 1\)/.test(build), 'drawn in MGMT_ORDER, headings only when more than one division shows');
-  assert.ok(/function isMgmtTab_\(t\)\{ return !isLoanTab_\(t\) && \(isMgmtId_\(t\) \|\| t === 'advfinal'\); \}/.test(page('admin')), 'Roles & access reads the same flag (advfinal, a permission with no nav, sits with the management ticks)');
+  assert.ok(/function isMgmtTab_\(t\)\{ return !isLoanTab_\(t\) && \(isMgmtId_\(t\) \|\| t === 'advfinal' \|\| !!FLEET_TICK_WORDS_\[t\]\); \}/.test(page('admin')), 'Roles & access reads the same flag (advfinal and the cars\' parts, permissions with no nav of their own, sit with the management ticks)');
 });
 
 /* "Leader Reports folds into this tab (as leader reports are the same thing as weekly then

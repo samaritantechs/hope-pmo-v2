@@ -24,6 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const K = await import('../api/_lib/claudian-cards.js');
 const { TAB_NOTES } = await import('../api/_lib/claudian-knowledge.js');
 const { ADMIN_TABS } = await import('../api/_lib/auth.js');
+const { FLEET_PART_TABS } = await import('../api/_lib/fleet.js');
 const { STAFF_WORDS, findWords } = await import('./staff-words.mjs');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const byId = new Map(K.CARDS.map(c => [c.id, c]));
@@ -38,10 +39,12 @@ const reach = subject => K.CARDS.filter(c => K.cardAllowed(c, subject)).map(c =>
    1. EVERY SCREEN HAS A CARD
    --------------------------------------------------------------------------------------------------------------------------------------- */
 test('EVERY PORTAL SCREEN HAS A NOTE AND AT LEAST ONE KNOWLEDGE CARD (a new screen without its card fails here, in the commit that adds it)', () => {
-  const noNote = ADMIN_TABS.filter(t => !TAB_NOTES[t]);
+  // a tick for one part of the cars (handbook Part 290) is not a screen of its own: it is a part of `fleet`, whose note and cards it rides on
+  const SCREENS = ADMIN_TABS.filter(t => !FLEET_PART_TABS.includes(t));
+  const noNote = SCREENS.filter(t => !TAB_NOTES[t]);
   assert.deepEqual(noNote, [], 'screens the helper has no one-line note for: add them to TAB_NOTES in api/_lib/claudian-knowledge.js and their words to TAB_KEYS');
   const named = new Set(K.CARDS.flatMap(c => c.tabs));
-  const noCard = ADMIN_TABS.filter(t => !named.has(t));
+  const noCard = SCREENS.filter(t => !named.has(t));
   assert.deepEqual(noCard, [], 'screens no knowledge card is about: write the card (api/_lib/claudian-cards-data.js) in the same commit that adds the screen: ' + noCard.join(', '));
   assert.ok(K.CARDS.length >= 100, 'the set is ' + K.CARDS.length + ' cards');
 });

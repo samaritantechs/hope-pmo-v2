@@ -6,6 +6,33 @@
    A driver is a Field Officer with `driver_of` on their own staff card: the team they drive for (db/RUN-ME-132). The team's car is a row of fleet_vehicles named by
    its plate. Here is what the portal's assignment and the phone's driver window share, so that there is one definition of a plate and of "the file has not been run". */
 
+/* THE PARTS OF THE CARS, EACH WITH ITS OWN TICK (handbook Part 290).
+
+     "as the widgets or navs in magari - ill allow different roles per access"                                        -- the owner, 22 Dec 2026
+
+   One part for each menu of the cars, on the phone and on the computer: the list of cars and their drivers, each kind of report, the faults not repaired and the fuel
+   cards (those two are the computer's alone). The tick `fleet` is every part; `fleet_<part>` is that part alone, and a role may hold several. The admin, and a view-only
+   code (which reads everything), hold every part. A driver's own screen is NOT gated by any of this: the mark on their staff card is the access ("they'll be
+   autogranted"). The ONE definition: the portal's gate and answers, the phone's watcher screen and the photo downloads ask it, so a part that is not ticked never
+   leaves the server. */
+export const FLEET_PARTS = Object.freeze(['cars', 'km', 'fuel', 'wash', 'fault', 'open', 'cards', 'tyre', 'accident', 'equipment', 'licence']);
+export const PHONE_PARTS = Object.freeze(FLEET_PARTS.filter(p => p !== 'open' && p !== 'cards'));
+export const FLEET_PART_TABS = Object.freeze(FLEET_PARTS.map(p => 'fleet_' + p));
+export const FLEET_ANY_TAB = Object.freeze(['fleet', ...FLEET_PART_TABS]);
+/** The parts a set of ticks opens; `everything` is the admin and the view-only reader. */
+export function fleetPartsOf(tabs, everything) {
+  const have = new Set(tabs || []);
+  return FLEET_PARTS.filter(p => everything || have.has('fleet') || have.has('fleet_' + p));
+}
+/** The part a kind of report belongs to: the morning's and the evening's kilometres are one. */
+export const partOfKind = kind => (kind === 'morning' || kind === 'evening' ? 'km' : String(kind || ''));
+const KINDS_OF_PART = Object.freeze({ km: ['morning', 'evening'], fuel: ['fuel'], wash: ['wash'], fault: ['fault'], tyre: ['tyre'], accident: ['accident'], equipment: ['equipment'], licence: ['licence'] });
+/** Every kind of report the given parts read (the faults not repaired and the fuel cards have their own answers). */
+export const kindsOfParts = parts => (parts || []).flatMap(p => KINDS_OF_PART[p] || []);
+/** True when parts read every kind: then the reports are read as they always were, with no filter by kind. */
+export const readsEveryKind = parts => kindsOfParts(parts).length === Object.values(KINDS_OF_PART).flat().length;
+export const NOT_YOUR_PART = 'Huna alama ya sehemu hii ya magari. Uliza Admin. / You do not have the tick for this part of the cars. Ask the Admin.';
+
 export const FLEET_FILE = 'db/RUN-ME-132-drivers-and-cars.sql';
 export const FLEET_PHOTOS = 'fleet-photos';
 export const FLEET_NOTE = 'Madereva na magari yanasubiri admin aendeshe ' + FLEET_FILE + '. / Drivers and cars wait for the admin to run ' + FLEET_FILE + '.';

@@ -981,7 +981,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-22-n';
+var BUILD = '2026-12-22-o';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1561,6 +1561,7 @@ function allowed(id){
      for a view of what they could already read, and the server gate names the same tab. */
   var n = NAV.filter(function(x){ return x.id===id; })[0];
   if (n && n.panes) return n.panes.some(allowed);   // a group (Funds, Finance) is a menu entry, never a grant
+  if (id === 'fleet') return (S.me.tabs||[]).some(function(t){ return /^fleet(_|$)/.test(t); });   // any part of Magari opens it (Part 290)
   if (n && n.tab) return (S.me.tabs||[]).indexOf(n.tab)>=0;
   return (S.me.tabs||[]).indexOf(id)>=0;
 }
