@@ -6917,6 +6917,24 @@ async function pointsRead_(make) {
 }
 const pointsSet_ = r => ({ state: r.ok ? 'ok' : r.missing ? 'missing' : 'failed' });
 const pointsNum_ = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+/** A name as an exact ilike pattern: the case is set aside, nothing else is a wildcard. */
+const pointsLikeName_ = s => String(s).replace(/[%_\\]/g, m => '\\' + m);
+
+/** ONE PERSON'S CALL LINES OF A WEEK, for the phone's own points: the rows of their own handsets (by user id and date, never the company's),
+    made into the lines the call board draws by the board's own function (boardRowsFromLogs), so their Calls are the report's Calls. Only
+    calls to customers' numbers count for points, so only those come over; a week of calls that were all to other numbers is a nought, not
+    "not measured", and one row says which. null when the call log could not be read. */
+async function pointsOwnCalls_(db, userIds, week, weekEnd) {
+  if (!userIds.length) return [];
+  try {
+    const min = callMinSecsOf(await settingGet(db, 'CALL_MIN_SECS').catch(() => null));
+    const mine = () => db.from('call_logs').select('officer, team, duration, portfolio, ref, phone, outcome, call_date')
+      .in('user_id', userIds).gte('call_date', week).lte('call_date', weekEnd);
+    let rows = await fetchAll(() => mine().eq('portfolio', true));
+    if (!rows.length) { const any = await runQuery(() => mine().limit(1)); if (any.error) return null; rows = any.data || []; }
+    return boardRowsFromLogs(rows, week, weekEnd, min);
+  } catch (e) { return null; }
+}
 
 /** THE WEEK A POINTS REQUEST IS ABOUT. With no week asked: LAST FULL WEEK (the one a Monday payout is made from, accomWeekOf). Any day of a
     week names it. A week that has not begun is `future` (the report answers it without reading anything); the running week is `current`
@@ -6935,19 +6953,31 @@ const pointsCallsKept_ = (week, nowMs) => week >= addDaysKey(weekMondayKey(nowMs
 
 /** EVERY FACT OF ONE WEEK, for every person, once (cachedAnswer keeps it a minute per set of teams): who they are, and for each source the
     figure or null. Nothing here depends on the ladders, the weights or the blacklist, so a change in Settings shows at once without the cache
-    being thrown away. The answer is shared between people: it is never changed after it is made. */
-async function pointsFactsCompute_(db, week, nowMs) {
+    being thrown away. The answer is shared between people: it is never changed after it is made.
+    With `only` ({ name, userId }) the same facts are made for ONE person (the phone's own points, myPoints below): every read that can be
+    narrowed to them is narrowed at the database, and the rules that turn rows into facts are these same ones. */
+async function pointsFactsCompute_(db, week, nowMs, only = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const to = new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const today = todayKey(nowMs);
+  const mineKey = only ? pointsNameKey(only.name) : '';
+  const named = q => (only ? q.ilike('name', pointsLikeName_(only.name)) : q);
+  const perfRead = () => db.from('performance_records').select('metric, name, value, basis').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
+  const visitsRead = () => visitWeekFacts(db, { week, weekEnd, from, to, nowMs });   // the week's follow-up photos, or (from the week checking began) the verified visits
+  const teamsRead = readTeamsAll(db);
   const [teamRows, perf, kept, list, visits, users] = await Promise.all([
-    readTeamsAll(db),
-    pointsRead_(() => db.from('performance_records').select('metric, name, value, basis').eq('period', 'week').eq('period_start', week).eq('scope', 'team')),
-    pointsRead_(() => db.from('points_call_weeks').select('name, team, pf_calls, pf_dials, talk_secs').eq('week_start', week)),
-    pointsRead_(() => db.from('checklist_entries').select('day, name, role, ticked_at, late').gte('day', week).lte('day', weekEnd).not('ticked_at', 'is', null)),
-    visitWeekFacts(db, { week, weekEnd, from, to, nowMs }),                 // the week's follow-up photos, or (from the week checking began) the verified visits
-    pointsRead_(() => db.from('call_users').select('name, role')),
+    teamsRead,
+    // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none.
+    only ? teamsRead.then(rows => {
+      const mine = [...new Set(allLeaderEntries_(rows).filter(e => pointsNameKey(e.name) === mineKey).flatMap(e => e.teams))];
+      return mine.length ? pointsRead_(() => perfRead().in('name', teamMatchList(mine))) : { ok: true, rows: [] };
+    }) : pointsRead_(perfRead),
+    only ? { ok: true, rows: [] } : pointsRead_(() => db.from('points_call_weeks').select('name, team, pf_calls, pf_dials, talk_secs').eq('week_start', week)),
+    pointsRead_(() => named(db.from('checklist_entries').select('day, name, role, ticked_at, late').gte('day', week).lte('day', weekEnd).not('ticked_at', 'is', null))),
+    // Follow-up visits are small and company-wide: the phone's own points share one reading of them for a minute.
+    only ? cachedAnswer(db, 'pointsVisits|' + week, null, nowMs, visitsRead) : visitsRead(),
+    pointsRead_(() => named(db.from('call_users').select(only ? 'user_id, name, role' : 'name, role'))),
   ]);
 
   /* CALLS: the kept row of the week if there is one (it is the record that outlives the call logs), else the live board while the logs still
@@ -6964,6 +6994,11 @@ async function pointsFactsCompute_(db, week, nowMs) {
   if (kept.ok && kept.rows.length) {
     callsState = 'kept';
     for (const r of kept.rows) addCall(callKey(r), r.name, r.team, pointsNum_(r.pf_calls), pointsNum_(r.pf_dials), pointsNum_(r.talk_secs));
+  } else if (only) {
+    const ids = [only.userId].concat(users.ok ? users.rows.filter(u => pointsNameKey(u.name) === mineKey).map(u => u.user_id) : []);
+    const lines = await pointsOwnCalls_(db, [...new Set(ids.filter(Boolean))], week, weekEnd);
+    callsState = lines ? 'live' : 'late';
+    for (const r of lines || []) addCall(callKey(r), r.name, r.team, pointsNum_(r.pfCalls), pointsNum_(r.pfDials), pointsNum_(r.duration));
   } else if (pointsCallsKept_(week, nowMs)) {
     const day = today < week ? week : today > weekEnd ? weekEnd : today;
     const src = await callBoardFromDb_(db, { teams: null }, week, weekEnd, day);
@@ -7064,6 +7099,35 @@ function pointsAssemble_(facts, cfg, paid) {
       blacklisted: rows.filter(r => r.blacklisted).length, paid: rows.filter(r => r.paid).length, cost },
     distribution: pointsDistribution(rows.map(r => ({ role: r.role, total: r.blacklisted ? null : r.total }))),
     suggest: pointsSuggestLadder(rows.filter(r => !r.blacklisted).map(r => r.total)) };
+}
+
+/** THE PHONE'S OWN POINTS, ON THE STAR CARD (handbook Part 287): "At opening the star reating details - points update should show there
+    too" (the owner, 22 Dec 2026). THIS WEEK so far, for the person the handset is registered to, by the SAME facts and rules as the Points
+    report (pointsFactsCompute_ narrowed to them, then pointsAssemble_): the report's row, never a second sum. Asked only when the card is
+    opened, kept a minute for the person. No money, nothing about anybody else, and nothing about the blacklist: a name on it is simply shown
+    no level. */
+export async function myPoints(db, me, nowMs = Date.now()) {
+  const name = String((me && me.name) || '').trim().replace(/\s+/g, ' ');
+  const key = pointsNameKey(name);
+  if (!key || pointsIsNobody(name)) return { ok: false, error: 'Jina la simu hii halijulikani. / This phone carries no name.' };
+  const week = weekMondayKey(nowMs);
+  return cachedAnswer(db, 'myPoints|' + week + '|' + (me.userId || key), null, nowMs, async () => {
+    const [facts, settings] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId }), readSettings(db)]);
+    const cfg = pointsConfigOf_(settings);
+    const role = pointsRoleKey(me.role);
+    const person = facts.people.find(p => p.key === key) || { key, name, role, roles: role ? [role] : [], teams: [],
+      facts: { calls: null, dials: null, talkSecs: null, perf: null, onTime: null, late: null, followup: null, followupPaid: null, followupWaiting: null } };
+    const row = pointsAssemble_({ people: [person] }, cfg, new Map()).rows[0];
+    const lad = pointsLadderFor(cfg.ladders, row.role);
+    // Nothing measured yet: the first level is still what is ahead.
+    const next = row.blacklisted || !lad ? null : row.total == null ? pointsLevelOf(0, {}, lad.levels).next : row.next;
+    return {
+      ok: true, weekOf: week, weekEnd: facts.weekEnd, total: row.total, parts: row.parts, level: row.level,
+      locked: row.blacklisted ? [] : row.locked, next,
+      leader: person.teams.length > 0,      // performance points are a leader's: the card shows that line to them only
+      states: { calls: facts.sources.calls.state, performance: facts.sources.performance.state, checklist: facts.sources.checklist.state, followup: facts.sources.followup.state },
+    };
+  });
 }
 
 /** THE POINTS REPORT, gated (FN_TAB below) to the pointsrep tab or an admin: one week, everybody, company-wide. */

@@ -1336,6 +1336,37 @@ test('speed: the checklist on the phone is its own request of a few small reads 
   console.log('  [speed] the checklist on the phone: ' + line);
 });
 
+/* THE POINTS UNDER THE STARS (handbook Part 287; the owner, 22 Dec 2026: "At opening the star reating details - points update should show there too"). One request of the call door, the officer's own
+   tap on their stars -- never a boot, a sync, a list or the bell. It reads the device, the registry of teams (kept), their OWN calls of this week by user id (only calls to customers' numbers come
+   over), their OWN ticked tasks by name, their call_users rows, the week's follow-up visits (company-wide and small: kept a minute for everyone) and the settings. Never another officer's calls:
+   this book holds 5,000 of them in the week, and the row ceiling is what keeps them out.
+   Measured on this book: 9 trips / 498 rows on the first tap (450 of them the officer's own calls), 1 / 1 on a second within a minute. A ceiling, not a target. */
+test('speed: the points under the stars read the person\'s own week and nothing of the company\'s', async () => {
+  const t = bigBook();
+  t.call_users.push({ user_id: 'U1', name: 'PILI G', team: TEAMS[0], role: 'OFFICER', device_id: 'DEV1', active: true });
+  const days = ['2026-07-20', '2026-07-21', '2026-07-22', '2026-07-23', '2026-07-24'];
+  const call = (id, uid, officer, day, n, portfolio) => ({ id, user_id: uid, officer, team: TEAMS[0], phone: '2557' + String(n).padStart(8, '0'), direction: 'OUT', call_date: day,
+    call_time: '10:00:00', duration: 30, portfolio, match_type: portfolio ? 'CUSTOMER' : null, ref: portfolio ? 'R' + n : null, customer: null, synced_at: day + 'T10:00:00.000Z', outcome: 'CONNECTED', category: null });
+  t.call_logs = [];
+  days.forEach((d, i) => {
+    for (let n = 0; n < 150; n++) t.call_logs.push(call('M' + i + '-' + n, 'U1', 'PILI G', d, n, n % 5 < 3));       // 90 customers' numbers and 60 others a day
+    for (let n = 0; n < 1000; n++) t.call_logs.push(call('O' + i + '-' + n, 'U9', 'OTHER OFFICER', d, 1000 + n, true));
+  });
+  t.checklist_entries = days.flatMap(d => [{ day: d, name: 'PILI G', role: 'OFFICER', ticked_at: d + 'T08:00:00.000Z', late: false }, { day: d, name: 'OTHER OFFICER', role: 'OFFICER', ticked_at: d + 'T08:00:00.000Z', late: false }]);
+  _clearWidgetCache();
+  const c = counting(t);
+  const out = await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
+  assert.equal(out.parts.calls, 450, 'their own 90 customers\' numbers a day over five days, and nobody else\'s');
+  const cold = c.stat();
+  await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
+  const warm = { trips: c.stat().trips - cold.trips, rows: c.stat().rows - cold.rows };
+  const line = `${cold.trips}/${cold.rows} cold, ${warm.trips}/${warm.rows} a second tap (trips/rows)`;
+  const advice = `\n  This one runs on a PHONE, on mobile data, and is the officer's own tap. Ask the database to do more before asking the handset to wait longer.\n  Measured: ${line}`;
+  assert.ok(cold.trips <= 10 && cold.rows <= 520, `the first tap took ${cold.trips} trips and ${cold.rows} rows (ceilings 10 and 520).` + advice);
+  assert.ok(warm.trips <= 1 && warm.rows <= 2, `a second tap within a minute took ${warm.trips} trips and ${warm.rows} rows (ceilings 1 and 2: who is asking).` + advice);
+  console.log('  [speed] the points under the stars: ' + line);
+});
+
 /* THE BELL WITH A PROMISE DUE TODAY (handbook Part 161). The owner's order (25 Nov): a promise due today, with no recovery and no "Amepigiwa leo", is
    told again every three hours. Whether anybody has acted on it is asked of the day's called numbers and the typed payments, ONCE for all of the reader's
    promises due today and only when there is one: a reader with none pays exactly what the two bells above are budgeted at. The day's called numbers are

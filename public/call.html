@@ -88,7 +88,7 @@ header.top .row1{flex-wrap:wrap;row-gap:6px}
   .callStars .in{flex-direction:column;gap:2px;padding:0;border:0;background:none}
   .callStars .sub{font-size:8.5px;letter-spacing:.04em}
 }
-.starsPop{position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:rgba(8,28,74,.45);display:flex;align-items:flex-start;justify-content:center;padding:calc(96px + env(safe-area-inset-top,0px)) 16px 16px}
+.starsPop{position:fixed;left:0;right:0;top:0;bottom:0;z-index:60;background:rgba(8,28,74,.45);display:flex;align-items:flex-start;justify-content:center;padding:calc(96px + env(safe-area-inset-top,0px)) 16px 16px;overflow-y:auto}
 .sp-card{position:relative;width:100%;max-width:380px;background:var(--card);color:var(--ink);border-radius:16px;padding:16px 16px 12px;box-shadow:0 18px 44px -16px rgba(8,28,74,.55)}
 .sp-stars{font-size:30px;letter-spacing:4px;text-align:center;line-height:1.1}
 .sp-level{font-size:17px;font-weight:800;text-align:center;margin:4px 0 12px}
@@ -111,6 +111,20 @@ header.top .row1{flex-wrap:wrap;row-gap:6px}
 .sp-aspect .ab{position:relative;height:6px;border-radius:999px;background:var(--line);margin-top:3px;overflow:visible}
 .sp-aspect .ab i{display:block;height:100%;border-radius:999px;max-width:100%}
 .sp-aspect .ab em{position:absolute;top:-3px;width:2px;height:12px;background:var(--ink);border-radius:2px;font-style:normal;opacity:.45}
+/* The week's points under the stars (handbook Part 287): the total and its level, one line a source, and what is next. */
+.sp-pts{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.sp-pts-h{font-size:13px;font-weight:800;text-align:center;margin-bottom:4px}
+.sp-pts-h span{font-weight:700;color:var(--mut)}
+.sp-pts-t{text-align:center}
+.sp-pts-t b{font-size:26px}
+.sp-pts-t em{font-style:normal;font-weight:800;font-size:13px;letter-spacing:.06em;margin-left:6px}
+.sp-pbar{height:6px;border-radius:999px;background:var(--line);margin:4px 0 8px}
+.sp-pbar i{display:block;height:100%;border-radius:999px;max-width:100%}
+.sp-pt{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--mut);padding:1px 0}
+.sp-pt b{color:var(--ink);font-size:13px}
+.sp-pl{font-size:12.5px;line-height:1.35;margin-top:6px}
+.sp-pl b{font-size:14px}
+.sp-pl span{display:block;color:var(--mut);font-size:11px}
 .pill{display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);cursor:pointer;
   border-radius:50%;width:30px;height:30px;flex:0 0 auto}
 .pill .dot{width:9px;height:9px;border-radius:50%;background:var(--soft)}
@@ -664,7 +678,7 @@ function starsAspectsHtml_(d, colour){
     + '</div>';
 }
 /* WHAT THE STARS ARE, SAID WHEN THEY ARE TAPPED: the level, the numbers behind it and a bar with a mark where the yardstick stands (the average for an
-   officer, the target for a leader). Built from the figures the server sent with the stars; nothing is asked of the server by a tap. */
+   officer, the target for a leader). Built from the figures the server sent with the stars; the week's points under them are asked for by the tap (pointsShow_, below). */
 function starsCardHtml_(d){
   var n = d.stars, L = STAR_LEVELS_[n], lines = '', aspects = '', fill = 0, mark = 50, markLbl = '';
   var num1 = function(v){ return (Math.round(Number(v) * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }); };
@@ -688,6 +702,7 @@ function starsCardHtml_(d){
     + (lines ? '<div class="sp-bar"><i style="width:' + fill.toFixed(1) + '%;background:' + L.k + '"></i><b style="left:' + mark.toFixed(1) + '%"></b></div>'
         + '<div class="sp-mark" style="left:' + mark.toFixed(1) + '%">' + markLbl + '</div>' : '')
     + aspects
+    + '<div class="sp-pts" id="spPts"></div>'
     + '<div class="sp-foot">Gusa popote kufunga / Tap anywhere to close</div></div>';
 }
 function starsCardOpen_(d){
@@ -696,6 +711,7 @@ function starsCardOpen_(d){
   bg.innerHTML = starsCardHtml_(d);
   bg.classList.remove('hide');
   bg.onclick = function(){ bg.classList.add('hide'); bg.innerHTML = ''; };
+  if (typeof pointsShow_ === 'function') pointsShow_(STAR_LEVELS_[d.stars].k);
 }
 /* Stored UTC, shown EAT (+3h) -- the bell's timestamps come raw from the server. */
 function eatDt_(v){
@@ -703,6 +719,55 @@ function eatDt_(v){
   if (isFinite(t)) return new Date(t + 3*3600*1000).toISOString().replace('T',' ').slice(0,16);
   return String(v).replace('T',' ').slice(0,16);
 }
+/* THE PERSON'S POINTS UNDER THE STARS (handbook Part 287).
+
+     "At opening the star reating details - points update should show there too"        -- the owner, 22 Dec 2026
+
+   The card opens at once with the stars; the points are asked for by that tap (api_callMyPoints) and by nothing else, and drawn underneath when they
+   come. They are THIS WEEK so far, worked out by the server with the Points report's own rules. Kept a minute on the page, so looking again asks
+   nothing; an answer that arrives after the card was closed or opened again is not drawn into it. No amounts of money. */
+var PT_ = { at: 0, data: null, seq: 0 };
+var PT_SOURCES_ = [['calls', 'Simu / Calls'], ['checklist', 'Kazi / Tasks'], ['followup', 'Ufuatiliaji / Follow-up'], ['performance', 'Utendaji / Performance']];
+function ptName_(src){ for (var i = 0; i < PT_SOURCES_.length; i++) if (PT_SOURCES_[i][0] === src) return PT_SOURCES_[i][1]; return String(src); }
+function ptNum_(v){ return v == null || !isFinite(Number(v)) ? '\u2014' : money(v); }
+function ptNeed_(need){ return need ? ptName_(need.source) + ' ' + ptNum_(need.min) + '+' : ''; }
+function pointsHtml_(p, colour){
+  var head = '<div class="sp-pts-h">Pointi wiki hii <span>/ Points this week</span></div>';
+  if (!p) return head + '<div class="sp-pl"><span>Inapakia... / Loading...</span></div>';
+  if (p.err) return head + '<div class="sp-pl"><span>Pointi hazikupatikana. Funga, kisha gusa nyota tena. / Your points could not be loaded. Close this, then tap the stars again.</span></div>';
+  var i, src, rows = '', bar = '', next = '';
+  var top = p.total == null ? '<div class="sp-pl"><span>Bado hakuna kilichopimwa wiki hii / Nothing measured yet this week</span></div>'
+    : '<div class="sp-pts-t"><b>' + money(p.total) + '</b>' + (p.level ? ' <em>' + esc(p.level) + '</em>' : '') + '</div>';
+  for (i = 0; i < PT_SOURCES_.length; i++) {
+    src = PT_SOURCES_[i][0];
+    if (src === 'performance' && !p.leader) continue;                  // performance points are a leader's
+    rows += '<div class="sp-pt"><span>' + PT_SOURCES_[i][1] + '</span><b>' + ptNum_(p.parts ? p.parts[src] : null) + '</b></div>';
+  }
+  var n = p.next;
+  if (n && (n.gap > 0 || !n.need)) {
+    var more = n.need ? ' + ' + ptNeed_(n.need) : '', far = n.gap > 0;
+    if (p.total != null) bar = '<div class="sp-pbar"><i style="width:' + Math.max(0, Math.min(100, 100 * (Number(p.total) || 0) / (Number(n.min) || 1))).toFixed(1) + '%;background:' + colour + '"></i></div>';
+    next = '<div class="sp-pl">Inayofuata: <b>' + esc(n.level) + '</b> ukifika ' + money(n.min) + (far ? ' (bado ' + money(n.gap) + ')' : '') + esc(more)
+      + ' <span>Next: ' + esc(n.level) + ' at ' + money(n.min) + (far ? ' (' + money(n.gap) + ' to go)' : '') + esc(more) + '</span></div>';
+  }
+  var locked = (p.locked || []).map(function(l){
+    return '<div class="sp-pl"><span>' + esc(l.level) + ' inahitaji pia ' + esc(ptNeed_(l.need)) + ' / ' + esc(l.level) + ' also needs ' + esc(ptNeed_(l.need)) + '</span></div>';
+  }).join('');
+  var late = p.states && p.states.calls === 'late' ? '<div class="sp-pl"><span>Simu hazikuhesabika sasa hivi / Calls could not be counted just now</span></div>' : '';
+  return head + top + bar + rows + next + locked + late + '<div class="sp-pl"><span>Wiki hii hadi sasa; inaisha Jumapili. / This week so far; it ends on Sunday.</span></div>';
+}
+function pointsShow_(colour){
+  var seq = ++PT_.seq;
+  var draw = function(p){ var el = $('#spPts'); if (el && seq === PT_.seq) el.innerHTML = pointsHtml_(p, colour); };
+  if (PT_.data && Date.now() - PT_.at < 60000) { draw(PT_.data); return; }
+  draw(null);
+  srv('api_callMyPoints', DEV).then(function(p){
+    if (!p || p.ok === false || p.error) { draw({ err: 1 }); return; }
+    PT_.data = p; PT_.at = Date.now(); draw(p);
+  }, function(){ draw({ err: 1 }); });
+}
+/* A sign-out forgets them: the next person on this handset is not this one. */
+function pointsForget_(){ PT_.data = null; PT_.at = 0; PT_.seq++; }
 /* Team names are typed by hand in several places, so 'Kariakoo' and ' KARIAKOO ' are the same
    team. Compare the tidied-up form, the way the server does, or the dropdown loses its tick. */
 function K_(s){ return String(s==null?'':s).trim().toUpperCase(); }
@@ -1263,7 +1328,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-h';
+var CALL_BUILD = '2026-12-22-i';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1480,6 +1545,7 @@ function doLogout(){
   if (S.syncTimer) { clearInterval(S.syncTimer); S.syncTimer = null; }
   S.boot = null; S.entered = false; S.cache = {}; S.cacheAt = {}; S.fetching = {}; S.rows = []; S.q = ''; S.view = 'today'; S.repData = null; S.curRef = null;
   try { if (window.FD && FD.forget) FD.forget(); } catch(e){}             // the next person on this handset is not this driver
+  try { pointsForget_(); var _sp = $('#starsPop'); if (_sp) { _sp.classList.add('hide'); _sp.innerHTML = ''; } } catch(e){}   // nor shown their points
   $('#carBtn').classList.add('hide');
   /* SIGNING OUT IS THE ONLY THING THAT TAKES THE STRIP AWAY, and it must take the saved copy
      with it -- one team's figures must not be sitting there when the next officer signs in on

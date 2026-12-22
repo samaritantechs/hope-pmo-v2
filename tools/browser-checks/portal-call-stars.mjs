@@ -20,6 +20,8 @@
         the sync pill, the header no taller than without them; the card a tap opens, for an officer (the average) and for a leader (the target),
         inside a 360-pixel screen, closed by a tap; null and an answer with no stars at all hidden; an answer from before the card existed still drawn;
      C. the HOPE Loan switch is gone from the phone's header;
+     D2. the week's points under the stars (handbook Part 287; the owner, 22 Dec 2026: "At opening the star reating details - points update should show there
+        too"): drawn under the stars on a tap, a leader's with a performance line, what is next with its bar, a failure said; on a small phone the card scrolls;
      D. the real call API: three officers of two teams and a leader ring customers; each officer's handset shows their own customers talked to
         against the average of the three (the leader's calls count for nobody's average), the leader's handset shows last week against target,
         and on a database where db/RUN-ME-103 has not been run an officer's handset shows no stars and works as before.
@@ -75,7 +77,7 @@ function book(withFn) {
     teams: [{ team: 'KONGOWE', opm: null, recovery: null, gmo: null, manager: 'ASHA JUMA', credit: null, expected: null, bike: null, team_code: 'KON123' },
       { team: 'MBAGALA', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'MBA456' }],
     access_codes: [{ code: 'LEAD1', name: 'ASHA JUMA', role: 'MANAGER', teams: ['KONGOWE'], tabs: [] }],
-    settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
+    settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'POINTS_LADDERS', value: JSON.stringify({ '*': [{ level: 'BRONZE', min: 10, bonus: 1000 }] }) }],
     repayment_snapshots: [cust('111', 'KONGOWE', '0712000001', '0713000001'), cust('112', 'KONGOWE', '0712000002', '0713000002'), cust('113', 'KONGOWE', '0712000003', '0713000003'),
       cust('114', 'KONGOWE', '0712000004', '0713000004'), cust('211', 'MBAGALA', '0722000001', '0723000001'), cust('212', 'MBAGALA', '0722000002', '0723000002')],
     defaulter_snapshots: [], followup_comments: [], followup_status: [], loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [],
@@ -104,6 +106,12 @@ const DB_WITH = NEAR_MIDNIGHT ? null : await fill(book(true)), DB_WITHOUT = NEAR
 let REAL = null;                                                  // null = the stand-in answers /api/call; a book = the real call API over it
 
 const meAsks = [];
+/* What the stand-in answers for the points under the stars (api_callMyPoints): set by each check before it taps. */
+let POINTS = null;
+const POINTS_LEADER = { ok: true, weekOf: '2026-12-21', total: 171, parts: { calls: 1, performance: 170, checklist: null, followup: 0 }, level: 'GOLD', locked: [],
+  next: { level: 'TITANIUM', min: 200, gap: 29, need: { source: 'checklist', min: 20 } }, leader: true, states: { calls: 'live' } };
+const POINTS_OFFICER = { ...POINTS_LEADER, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false };
+const askedPoints = [];
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/' || u.pathname.startsWith('/app') || u.pathname === '/dashboard') {
@@ -133,6 +141,7 @@ const srv = http.createServer((req, res) => {
         try { out = await callApi(REAL, parsed.fn, parsed.args || [], NOW); } catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
         res.end(JSON.stringify(out == null ? { ok: true } : out)); return;
       }
+      if (parsed.fn === 'api_callMyPoints') { askedPoints.push(parsed.args); res.end(JSON.stringify(POINTS || { ok: false, error: 'x' })); return; }
       const p = PEOPLE.LEADER1;
       res.end(JSON.stringify({ ok: true, name: p.name, role: p.role, team: 'ALPHA', leader: true, leaderTeams: 'ALL',
         teams: ['ALPHA'], expdfLeader: true, expdfOwner: false, bikeView: false, build: BUILD, callBuild: CALL_BUILD, brand: 'HOPE',
@@ -289,6 +298,10 @@ const cardState = page => page.evaluate(() => {
     starColors: Array.prototype.map.call(card.querySelectorAll('.sp-stars span'), x => x.style.color),
     fill: fill ? fill.style.width : '', mark: mark ? mark.style.left : '', markLbl: txt(card.querySelector('.sp-mark')), foot: txt(card.querySelector('.sp-foot')),
     aspects, aspectsBlock: !!card.querySelector('.sp-aspects'),
+    pts: txt(card.querySelector('.sp-pts')), ptRows: Array.prototype.map.call(card.querySelectorAll('.sp-pt'), txt),
+    ptBar: card.querySelector('.sp-pbar i') ? card.querySelector('.sp-pbar i').style.width : '',
+    ptCut: Array.prototype.filter.call(card.querySelectorAll('.sp-pl, .sp-pt, .sp-pts-t, .sp-pts-h'), e => e.scrollWidth > e.clientWidth + 1).length,
+    scrolls: bg.scrollHeight > bg.clientHeight + 1, top: Math.round(b.top), height: Math.round(b.height),
     inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5,
     cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-mark, .sp-aspect .al'), e => e.scrollWidth > e.clientWidth + 1).length };
 });
@@ -387,6 +400,41 @@ await c.page.waitForTimeout(150);
 card = await cardState(c.page);
 check('B an answer from before the card existed (stars and nothing else) is still drawn, and its card says the level alone', !cst.hidden && cst.sub === 'Chini' && card.open && card.level === 'Chini / Low' && card.lines.length === 0 && card.fill === '', JSON.stringify([cst.sub, card]));
 
+/* ---------------- D2. the week's points under the stars ---------------- */
+for (const [width, height] of [[390, 780], [360, 640]]) {
+  for (const [who, extra, answer] of [['officer', { leader: false, role: 'Officer', leaderTeams: '', stars: 4, starsPct: 104, starsBasis: 'avg', starsOwn: 26, starsAvg: 25, starsN: 12 }, POINTS_OFFICER],
+    ['leader', { stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: 80, starsCollection: 95.5, starsRecovery: 87 }, POINTS_LEADER]]) {
+    const x = await enterAppDirect('points-' + who + '-' + width, extra, width);
+    await x.page.setViewportSize({ width, height });
+    POINTS = answer; const before = askedPoints.length;
+    await x.page.click('#callStars');
+    await x.page.waitForTimeout(300);
+    const k = await cardState(x.page);
+    const P = 'D2 ' + width + ' px ' + who + ': ';
+    check(P + 'the tap asked for the points once, for this handset', askedPoints.length === before + 1 && askedPoints[before].length === 1 && !!askedPoints[before][0], JSON.stringify(askedPoints.slice(before)));
+    check(P + 'the week\'s total and its level under the stars', k.open && k.pts.startsWith('Pointi wiki hii / Points this week') && k.pts.includes(answer.total + ' ' + answer.level), k.pts);
+    check(P + 'one line a source, performance for a leader only', k.ptRows.length === (who === 'leader' ? 4 : 3) && /^Simu \/ Calls/.test(k.ptRows[0]) && /Kazi \/ Tasks/.test(k.ptRows[1])
+      && (who === 'leader') === k.ptRows.some(r => /^Utendaji \/ Performance/.test(r)), JSON.stringify(k.ptRows));
+    check(P + 'what is next, with a bar towards it', k.pts.includes('Next: ' + answer.next.level + ' at ' + answer.next.min + ' (' + answer.next.gap + ' to go)') && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
+    check(P + 'nothing of the points is cut', k.ptCut === 0 && k.cut === 0, JSON.stringify([k.ptCut, k.cut]));
+    const reach = await x.page.evaluate(() => { const bg = document.getElementById('starsPop'); bg.scrollTop = bg.scrollHeight;
+      const f = bg.querySelector('.sp-foot').getBoundingClientRect(); return { foot: f.bottom <= window.innerHeight + 0.5 && f.top >= 0, scrolled: bg.scrollTop }; });
+    check(P + 'the whole card can be reached: a card taller than the screen scrolls', reach.foot && (!k.scrolls || reach.scrolled > 0), JSON.stringify([k.scrolls, k.height, reach]));
+    await x.page.evaluate(() => { document.getElementById('starsPop').scrollTop = 0; });
+    await keep(x.page, 'call-stars-points-' + who + '-' + width + '.png');
+    await x.ctx.close();
+  }
+}
+{
+  const x = await enterAppDirect('points-failed', { stars: 3, starsPct: 87.5, starsBasis: 'week' });
+  POINTS = null;
+  await x.page.click('#callStars');
+  await x.page.waitForTimeout(300);
+  const k = await cardState(x.page);
+  check('D2 a failure is said on the card, and the stars stay', k.open && k.stars === 5 && k.pts.includes('Your points could not be loaded'), JSON.stringify(k.pts));
+  await x.ctx.close();
+}
+
 /* ---------------- C. the HOPE Loan switch is gone from the phone's header ---------------- */
 const head = await c.page.evaluate(() => ({ ws: !!document.getElementById('wsBtn'), bar: !!document.getElementById('wsBar'), fn: typeof window.toggleCallWorkspace_,
   beforePower: (document.getElementById('logoutBtn').previousElementSibling || {}).id || '', text: document.querySelector('header.top').textContent }));
@@ -423,7 +471,12 @@ if (NEAR_MIDNIGHT) {
       && k.lines[0] === 'Leo umeongea na wateja ' + own + ' Today you talked to ' + own + ' customers'
       && k.lines[1] === 'Wastani wa maafisa 3 wanaopiga leo: 2 The average of the 3 officers calling today: 2'
       && k.lines[2] === 'Uko ' + pct + '% ya wastani You are at ' + pct + '% of the average' && k.inside && k.cut === 0, JSON.stringify(k));
-    if (dev === 'dA') await keep(x.page, 'call-real-officer-card.png');
+    if (dev === 'dA') {
+      await x.page.waitForTimeout(400);
+      const pk = await cardState(x.page);
+      check('D dA: the points under the stars are their own week: 3 customers called, 7 to go to the first level', pk.pts.includes('Simu / Calls3') && pk.pts.includes('Next: BRONZE at 10 (7 to go)'), pk.pts);
+      await keep(x.page, 'call-real-officer-card.png');
+    }
     await x.ctx.close();
   }
   const l = await openAs('dL');
