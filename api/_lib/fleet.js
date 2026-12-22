@@ -13,6 +13,16 @@ export const FLEET_NOTE = 'Madereva na magari yanasubiri admin aendeshe ' + FLEE
 /** THE DRIVER'S TEAM, off their own staff card: the team they drive for, and none for a card that is switched off (a driver who left is no driver). */
 export const driverTeamOf = card => (card && card.driver_of && String(card.status || '').trim().toUpperCase() !== 'INACTIVE') ? String(card.driver_of) : '';
 
+/** The kinds of fault a driver chooses from, in both languages (the phone's buttons, public/mod/fleetdriver.js, hold the same words: a test holds the two equal). A fault is kept as
+    "Tyres - what the driver typed" (fleet-phone.js). */
+export const FAULT_LABELS = Object.freeze({ Engine: 'Injini / Engine', Brakes: 'Breki / Brakes', Tyres: 'Matairi / Tyres', Battery: 'Betri / Battery',
+  Lights: 'Taa na umeme / Lights', Body: 'Bodi / Body', Other: 'Nyingine / Other' });
+/** A fault's kept note as its two parts: the kind in both languages ('' when the note names none) and the words. */
+export function faultParts(note) {
+  const s = String(note == null ? '' : note), at = s.indexOf(' - '), key = at > 0 ? s.slice(0, at) : '';
+  return Object.prototype.hasOwnProperty.call(FAULT_LABELS, key) ? { fault: FAULT_LABELS[key], words: s.slice(at + 3) } : { fault: '', words: s };
+}
+
 /** True when an error says the file has not been run: its column, one of its two tables or its photo bucket is not there. */
 export const fleetMissing_ = e => /driver_of|fleet_vehicles|fleet_logs|fleet-photos|bucket not found/i.test(String((e && e.message) || e || ''));
 

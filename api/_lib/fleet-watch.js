@@ -14,8 +14,9 @@
    their drivers); a photo is one read and one download from the private bucket. This file is loaded only when one of the two functions is called. */
 import { fetchAll } from './supabase.js';
 import { teamMatchList } from './snapshots.js';
-import { FLEET_NOTE, FLEET_PHOTOS, fleetMissing_, driverTeamOf } from './fleet.js';
-import { todayKey } from './time.js';
+import { FLEET_NOTE, FLEET_PHOTOS, fleetMissing_, driverTeamOf, faultParts } from './fleet.js';
+import { todayKey, calendarRange } from './time.js';
+import { teamsZoned } from './zone.js';
 
 /** How far back a look may go, today included: the same 31 days everywhere in this file and on the phone. */
 export const WATCH_DAYS = 31;
@@ -88,6 +89,78 @@ export async function fleetWatch(db, teams, p, nowMs = Date.now()) {
       sent: reportsOf_(byPlate.get(c.plate) || []),
     })).sort((a, b) => a.team.localeCompare(b.team) || a.plate.localeCompare(b.plate)),
   };
+}
+
+/* THE SAME LOOK ON THE COMPUTER (handbook Part 283): the portal's Magari / Cars screen, over two dates (yesterday and today unless chosen, at most WATCH_DAYS long). It answers the
+   cars with what each did in those days, and every report as one row (a fault report is a row for each fault), newest first; the photos are asked one at a time (fleetPhoto). The
+   zone is Teams & Staff's (teamsZoned), read off the rows the portal's door already read. WHAT IT COSTS: nothing on /api/upload, /api/call or the start; a look is three reads
+   (the cars, the days' reports, their drivers), paged by the thousand; it writes nothing. */
+const EMPTY_TOTALS = Object.freeze({ cars: 0, noDriver: 0, reports: 0, litres: 0, fuelCost: 0, washCost: 0, washes: 0, faults: 0 });
+const round2 = v => Math.round(v * 100) / 100;
+
+export async function fleetBoard(db, teams, teamRows, p, nowMs = Date.now()) {
+  const win = calendarRange(p, nowMs, WATCH_DAYS);
+  const head = { ok: true, ready: true, from: win.from, to: win.to, swapped: win.swapped, capped: win.capped, days: WATCH_DAYS };
+  const list = teams ? teamMatchList(teams) : null;
+  const mine = q => (list ? q.in('team', list) : q);
+  let cars, logs, drivers;
+  try {
+    [cars, logs] = await Promise.all([
+      rows_(() => mine(db.from('fleet_vehicles').select('plate, team, odometer').eq('active', true)).order('plate', { ascending: true })),
+      rows_(() => mine(db.from('fleet_logs').select('id, report, kind, day, at, odometer, oil_ok, water_ok, tyres_ok, litres, cost, note, photos, driver, plate, team').gte('day', win.from).lte('day', win.to))
+        .order('day', { ascending: false }).order('at', { ascending: false }).order('id', { ascending: true })),
+    ]);
+    // a plate that sent something in these days and is not a team's car any more is still shown, so that a report is never hidden by a later change of car
+    const active = new Set(cars.map(c => c.plate));
+    const earlier = new Map();
+    for (const l of logs) if (!active.has(l.plate) && !earlier.has(l.plate)) earlier.set(l.plate, { plate: l.plate, team: l.team, odometer: null, earlier: true });
+    cars = cars.concat([...earlier.values()]);
+    const carTeams = [...new Set(cars.map(c => c.team).filter(Boolean))];
+    drivers = carTeams.length ? await rows_(() => db.from('staff_registry').select('id, name, driver_of, status').in('driver_of', carTeams).order('id', { ascending: true })) : [];
+  } catch (e) {
+    if (e && e.message === FLEET_NOTE) return { ...head, ready: false, note: FLEET_NOTE, cars: [], rows: [], totals: { ...EMPTY_TOTALS } };
+    throw e;
+  }
+  const driverByTeam = new Map();
+  for (const card of drivers) { const t = driverTeamOf(card); if (t) driverByTeam.set(t, card.name || ''); }
+  const zones = new Map();
+  for (const t of teamsZoned(teamRows)) zones.set(String((t && t.team) || '').trim().toUpperCase(), String((t && t.zone) || '').trim().toUpperCase());
+  const zoneOf = team => zones.get(String(team || '').trim().toUpperCase()) || '';
+
+  const did = new Map();
+  const totals = { ...EMPTY_TOTALS };
+  const reports = new Set();
+  const rows = logs.map(l => {
+    let d = did.get(l.plate);
+    if (!d) { d = { morning: 0, evening: 0, litres: 0, fuelCost: 0, washCost: 0, faults: 0, last: null }; did.set(l.plate, d); }
+    if (!d.last || String(l.at) > String(d.last)) d.last = l.at;
+    reports.add(l.report);
+    const litres = num_(l.litres), cost = num_(l.cost);
+    if (l.kind === 'morning' || l.kind === 'evening') d[l.kind]++;
+    else if (l.kind === 'fuel') { d.litres += litres || 0; d.fuelCost += cost || 0; totals.litres += litres || 0; totals.fuelCost += cost || 0; }
+    else if (l.kind === 'wash') { d.washCost += cost || 0; totals.washCost += cost || 0; totals.washes++; }
+    else if (l.kind === 'fault') { d.faults++; totals.faults++; }
+    const morning = l.kind === 'morning', parts = l.kind === 'fault' ? faultParts(l.note) : { fault: '', words: String(l.note || '') };
+    return {
+      report: l.report, kind: l.kind, at: l.at, plate: l.plate, team: l.team || '', zone: zoneOf(l.team), driver: l.driver || '',
+      odometer: num_(l.odometer), litres, cost,
+      oil: morning ? l.oil_ok === true : null, water: morning ? l.water_ok === true : null, tyres: morning ? l.tyres_ok === true : null,
+      fault: parts.fault, note: parts.words, photos: Number(l.photos) || 0,
+    };
+  });
+  const carRows = cars.map(c => {
+    const d = did.get(c.plate) || { morning: 0, evening: 0, litres: 0, fuelCost: 0, washCost: 0, faults: 0, last: null };
+    return {
+      plate: c.plate, team: c.team || '', zone: zoneOf(c.team), ...(c.earlier ? { earlier: true } : {}),
+      driver: c.earlier ? null : (driverByTeam.get(c.team) || null), odometer: num_(c.odometer),
+      morning: d.morning, evening: d.evening, litres: round2(d.litres), fuelCost: round2(d.fuelCost), washCost: round2(d.washCost), faults: d.faults, last: d.last,
+    };
+  }).sort((a, b) => a.team.localeCompare(b.team) || a.plate.localeCompare(b.plate));
+  totals.cars = carRows.filter(c => !c.earlier).length;
+  totals.noDriver = carRows.filter(c => !c.earlier && !c.driver).length;
+  totals.reports = reports.size;
+  for (const k of ['litres', 'fuelCost', 'washCost']) totals[k] = round2(totals[k]);
+  return { ...head, cars: carRows, rows, totals };
 }
 
 /** One photo of one report, for a report of the person's own teams. */

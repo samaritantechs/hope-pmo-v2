@@ -15,9 +15,10 @@ import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LE
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
   pointsLadderFor, pointsLevelOf, pointsBlacklistOf, pointsBlacklistCheck, pointsBlacklistText, pointsPrimaryRole, pointsDistribution, pointsSuggestLadder, pointsCostOf } from './points.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
-import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS } from './time.js';
+import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
 import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel } from './zone.js';
+import { fleetBoard, fleetPhoto, WATCH_DAYS } from './fleet-watch.js';
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
   totalsAggSlice, monthSummaryRows,
   tCustomers, tExpected, tCollected, tUncollected, tArrears, tPaidOver,
@@ -2849,6 +2850,14 @@ async function advDriverSet(db, user, p, nowMs = Date.now()) {
     leftTeam: prev.driver_of && prev.driver_of !== team ? prev.driver_of : null,
     replaced: (before || []).filter(b => b.id !== prev.id && advZoneOk_(zones, b.zone)).map(b => b.name) };
 }
+/* THE CARS ON THE COMPUTER (handbook Part 283; the phone's view is Part 281). "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who
+   aren't drivers who can have it. For supervisory purposes" (the owner, 22 Dec 2026). Behind the tab `fleet` (FN_TAB; the admin always), the person's own teams, read only. */
+async function fleetBoardScreen_(db, user, args, nowMs) {
+  // a code that holds a list of no team at all reads nobody: an empty list is never "every team"
+  if (user.teams && !user.teams.length) return { ok: true, ready: true, noTeam: true, ...calendarRange(args, nowMs, WATCH_DAYS), days: WATCH_DAYS, cars: [], rows: [], totals: null };
+  return fleetBoard(db, user.teams, await readTeamsRawMemo_(db), args, nowMs);
+}
+
 /** A role as the registry and Roles & access may each spell it -- "Field Officer", "FIELD
     OFFICER", "F.O", the sheet's "TEAM", "LOAN OFFICER" -- reduced to words, so a credit
     officer's list is credit names only and a team code's is the zone's field officers.
@@ -5423,25 +5432,9 @@ export function isAbnormalAmount(amount, step) {
    the sixty days the tab has always looked through (ABN_WINDOW_DAYS) is cut at its far end (said in the answer); a date that does not exist
    (2026-02-31) is a blank one. Every other caller (`date`: 'all', 'latest' or a day, or nothing) gets exactly the answer it had: this branch is only
    taken for `range`. The uploaded abnormal sheet carries no date of its own, so its rows are placed by the day they were uploaded, as in a day. */
-const abnRealDay_ = v => {
-  const s = String(v == null ? '' : v).trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
-  const d = new Date(s + 'T00:00:00Z');
-  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
-};
 async function abnormalDay_(db, user, args, nowMs) {
-  if (args && args.range) {
-    const today = todayKey(nowMs);
-    // A blank END is today; a blank START is the day before the end (yesterday, when both are blank): a person who moves only the end date
-    // does not get a start the far side of it.
-    const to0 = abnRealDay_(args.to) || today;
-    let from = abnRealDay_(args.from) || addDaysKey(to0, -1), to = to0;
-    let swapped = false, capped = false;
-    if (from > to) { const t = from; from = to; to = t; swapped = true; }
-    const floor = addDaysKey(to, -(ABN_WINDOW_DAYS - 1));
-    if (from < floor) { from = floor; capped = true; }
-    return { from, to, mode: 'range', latest: null, swapped, capped };
-  }
+  // the two calendars' rule is calendarRange (time.js): a person who moves only the end date does not get a start the far side of it
+  if (args && args.range) return { ...calendarRange(args, nowMs, ABN_WINDOW_DAYS), mode: 'range', latest: null };
   const day = String((args && args.date) || '').trim();
   if (day === 'all') return { ...abnormalWindow(nowMs, args), mode: 'all', latest: null };
   if (/^\d{4}-\d{2}-\d{2}$/.test(day)) return { from: day, to: day, mode: 'day', latest: null };
@@ -14808,6 +14801,7 @@ const FN = {
   visitCheckList, visitCheckPhoto, visitCheckDecide,
   promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
   bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen, bundleUsage,
+  fleetBoard: fleetBoardScreen_, fleetBoardPhoto: (db, user, a) => fleetPhoto(db, user.teams, a),
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -15332,6 +15326,8 @@ const FN_TAB = {
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.
   financeSummary: ['finsum'],
+  // The cars on the computer (handbook Part 283): the same tick that gives the car button in HOPE Calls to somebody who does not drive (Part 281).
+  fleetBoard: ['fleet'], fleetBoardPhoto: ['fleet'],
 };
 
 /** Which tab, if any, this function needs -- and whether this person holds it. ADMIN and the

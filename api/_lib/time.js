@@ -51,6 +51,27 @@ export function addDaysKey(key, n) {
   return d.toISOString().slice(0, 10);
 }
 
+/** A real calendar day written yyyy-mm-dd, else null: 2026-02-31 is no day. */
+export function realDayKey(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  const d = new Date(s + 'T00:00:00Z');
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : null;
+}
+
+/** TWO CALENDARS, FROM AND TO (handbook Part 171, "just put 2 start and end date calendars with default date of start from yesterday to todays date"; Abnormal
+    Payments and the car screen read it): a blank END is today on the East Africa clock and a blank START is the day before the end (yesterday, when both are
+    blank), a start after the end is swapped, and a window longer than `most` days is cut at its far end. The answer says when it did either. */
+export function calendarRange(args, nowMs, most) {
+  const to0 = realDayKey(args && args.to) || todayKey(nowMs);
+  let from = realDayKey(args && args.from) || addDaysKey(to0, -1), to = to0;
+  let swapped = false, capped = false;
+  if (from > to) { const t = from; from = to; to = t; swapped = true; }
+  const floor = addDaysKey(to, -(most - 1));
+  if (from < floor) { from = floor; capped = true; }
+  return { from, to, swapped, capped };
+}
+
 /** Monday of the current EAT week -- the anchor for every 'week' aggregate (weekend
     dashboard, week-bounded sales, the Sat/Sun recovery denominator). */
 export function weekMondayKey(nowMs) { return addDaysKey(todayKey(nowMs), 1 - isoWeekday(nowMs)); }

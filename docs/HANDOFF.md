@@ -19004,3 +19004,42 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A weekly bonus that was deleted or set to 0 on purpose is written again by the file (neither can be told from one never set). The Disable switch beside each bonus is not touched.
 
 **7. Run (22 Dec 2026).** The owner ran `db/RUN-ME-134` the same day and pasted its answer: all thirteen settings hold a figure. Two that they had typed earlier were kept as they were (`TARGET_COL_PCT` 96, `CMS_OVER_TZS` 100); the rest are the figures above.
+
+## Part 283 -- "For supervisory purposes": the cars on the computer, a Magari / Cars screen over two dates with the drivers' reports and their photos (22 Dec 2026)
+
+**1. The owner's words.**
+- 12 Dec 2026, item 9 of the tasking (CHAT.md section 2): "START WITH THE SYSTEM ISSUES then finish with the drivers switch for those selected as drivers as I had my loan app switch - so the current switch cycle is of system now we add a car icon one that will only appear on driver roles." The window it opens is the old fleet app rebuilt (its source is filed at `docs/reference/fleet-legacy-Code.gs`); that app had an office view beside the driver's forms.
+- 22 Dec: "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it. For supervisory purposes".
+- Part 279 (the driver's screen) and Part 281 (the phone's view for supervisors) left the computer's screens as the next step: until now nobody could see the pictures from the portal.
+
+**2. How the words were read (each one line to change).**
+- **R1. The same tick opens it.** *Magari, kuangalia tu* (`fleet`, Roles & access) now gives the portal screen as well as the car button in HOPE Calls; the admin holds it without a tick. A field officer is not given it by being a driver.
+- **R2. Two dates, yesterday to today unless chosen** (the owner's date rule of 29 Nov), at most 31 days at once; a start after the end is swapped; the screen says when it did either.
+- **R3. The old app's reports, in five parts:** Cars (one row a car: driver, last kilometres, how many morning and evening reports, litres, fuel cost, wash cost, faults, last report), Kilometres (with engine oil, coolant water and tyres), Fuel, Car wash, Faults (a row for each fault). A tap on a report shows it and its photos.
+- **R4. Looking only.** Nothing is sent or changed from the screen, so a view-only code may look.
+
+**3. What it is.**
+- **`public/mod/fleet.js` (new):** the screen, fetched the first time its tab opens; Excel, JPG and CSV come from the table as on every screen. Menu entry *Magari / Cars* under HOPE Management, after the visit check.
+- **`api/_lib/fleet-watch.js`:** `fleetBoard` (the cars with what each did in the days, and every report, newest first) beside the phone's `fleetWatch`; the zone is Teams & Staff's; a car that sent something and is no longer a team's is still shown; before `db/RUN-ME-132` it says so.
+- **`api/_lib/portal-core.js`:** the two names `fleetBoard` and `fleetBoardPhoto` behind the tab `fleet`; a code that holds no team sees nothing. **`api/_lib/time.js`:** `calendarRange`, the two calendars' one rule (Abnormal Payments reads it too, and answers as it did).
+- **`api/_lib/fleet.js`:** the kinds of fault in both languages, held equal to the phone's by a test.
+- **The helper (Claudian-PMO), taught in the same commit:** the card `calls-car-watch` says the computer's screen too, a ready answer `car-board` for the portal, and the screen's note.
+- Portal `BUILD 2026-12-22-j`. No database file, no Android file, no change to the call app.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`, `/api/call`, the start or the bell.
+- A look: the door's own teams read (kept in memory, so usually nothing), then three reads: the cars (one row each), the reports of the days (a few a car a day, a thousand a page) and the cars' drivers. 31 days of 100 cars at 5 reports a day would be about 16,000 rows in 16 pages: only when somebody asks for the longest window.
+- A photo: one read and one download from the private bucket; a report's three photos are asked one at a time, only when its row is tapped.
+- Nothing is written; nothing kept in memory is dropped.
+
+**5. Checked.**
+- `test/fleet-board.test.mjs` (new): 7 tests through the portal's own door over a made-up book: the dates, the totals, the faults, team scope (a team spelt in capitals on the code), a code with no team, a role without the tick, photos byte for byte and only of one's own team, nothing written, before the database file, and the page's read list.
+- `tools/browser-checks/portal-fleet.mjs` (new, kept): 14 checks in a real browser: the dates, the figures, each part, a fault report with its three pictures, a date chosen, no staff ID or code handed to the page, phone width, no menu entry without the tick, no page errors.
+- The helper's tests (352) pass with no floor moved.
+- The full suite: 4448 tests, all passing.
+
+**6. Not done, said plainly.**
+- Accidents, licences, the equipment check, fuel cards (the old app took each fuel cost off a card's balance) and tyre exchange.
+- A fault has no status here: the old app marked each one pending, needs garage or resolved, and its garage mechanic's screen kept the bills.
+- The old app's charts (fuel cost by day, faults by month, the five cars that used the most): the table's sorting stands in for the last.
+- A report cannot be corrected or deleted from the portal.
+- Nobody is told when a report arrives.
