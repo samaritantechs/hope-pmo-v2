@@ -120,6 +120,9 @@ export const AUDITED = new Set([
   /* Recommendations (handbook Part 265): logging what is weak in a named person, a team or a zone, and taking an entry back. The record shows who and when and
      which subject (key: the staff's registry id, or the team or zone) or which entry; never the boxes ticked or the comment, which KEEP does not hold. */
   'recommAdd', 'recommWithdraw',
+  /* Promotion recommendations (handbook Part 267): putting a named person forward, closing a case, and an asked person giving a rating on one. The record shows who and when and which
+     case or person (key); the outcome of a closing (what: one of four fixed words); never a note, a comment or the rating, which KEEP does not hold. */
+  'promoAdminOpen', 'promoAdminClose', 'promoRate',
   /* FO Feedbacks / Training and Feedback (handbook Part 227): marking one officer's feedback read is a status change against a named person's
      message, and a training note reaches every field officer the moment it is posted -- both audited the same way, never the message or the
      note's own text (KEEP keeps neither, the same reasoning as every other write logged above). */

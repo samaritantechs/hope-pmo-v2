@@ -1383,6 +1383,60 @@
 "alama ya onyo inamtoa mtu kazini?",
 "is a flagged officer switched off automatically"
 ]
+},
+"promo-open": {
+"direct": [
+"nawezaje kumpendekeza mtu apandishwe cheo",
+"how do I recommend somebody for promotion",
+"kesi mpya ya kupandishwa cheo inafunguliwaje",
+"how do I open a new promotion case",
+"naomba maoni ya wadhifa fulani kuhusu mtu anayestahili kupandishwa",
+"can I ask a certain role what they think about somebody's promotion",
+"nachagua wadhifa gani wa kuulizwa kwenye kesi ya kupandishwa cheo",
+"how do I choose which roles are asked about a promotion",
+"mtu mmoja anaweza kuwa na kesi mbili za kupandishwa cheo kwa wakati mmoja",
+"can one person have two promotion cases open at once",
+"kitufe cha kuanzisha kesi ya kupandishwa kiko wapi kwenye hope admin",
+"where is the button for a new promotion case at hope admin",
+"nikifungua kesi ya kupandishwa cheo nani anaarifiwa",
+"when I open a promotion case who is told"
+]
+},
+"promo-read": {
+"direct": [
+"naona wapi viwango walivyotoa watu kwenye kesi ya kupandishwa cheo",
+"where do I see the ratings people gave on a promotion case",
+"wastani wa viwango unahesabiwaje kwenye pendekezo la kupandishwa",
+"how is the average rating worked out on a promotion recommendation",
+"nafungaje kesi ya kupandishwa cheo",
+"how do I close a promotion case",
+"kesi ya kupandishwa ikifungwa inamaanisha nini",
+"what does closing a promotion case mean",
+"kuna kiwango cha kupita ili mtu apandishwe",
+"is there a pass mark for a promotion recommendation",
+"naweza kujua nani alitoa kiwango gani kwenye kesi ya kupandishwa",
+"can I see who gave which rating on a promotion case",
+"kipimo cha viwango vya kupandishwa cheo naweka wapi",
+"where do I set the rating scale for promotion cases"
+]
+},
+"promo-rate": {
+"direct": [
+"nimeletewa pendekezo la kupandishwa cheo kwenye kengele nifanyeje",
+"a promotion recommendation came to my bell what do I do",
+"natoa vipi kiwango kwa mtu anayependekezwa kupandishwa",
+"how do I give a rating to somebody being put forward for promotion",
+"naweza kubadilisha kiwango nilichokwisha toa kwenye pendekezo la kupandishwa",
+"can I change a rating I already gave on a promotion recommendation",
+"wengine wanaona kiwango nilichompa mtu kwenye kupandishwa cheo",
+"do others see the rating I gave someone for promotion",
+"kwa nini nimepata pendekezo la kupandishwa cheo kwenye kengele ya tovuti",
+"why did I get a promotion recommendation on the portal bell",
+"nikitoa kiwango cha juu mtu anapandishwa mara moja",
+"if I give a high rating does the person get promoted straight away",
+"ninaweza kujipa kiwango mimi mwenyewe kwenye kesi ya kupandishwa",
+"can I rate myself on a promotion case"
+]
 }
 },
 "uncovered": [

@@ -4,7 +4,7 @@
     "c": 36,
     "k": 381,
     "n": 117,
-    "sure": 2288
+    "sure": 2295
   },
   "made": "2026-12-12",
   "rows": {
@@ -5276,6 +5276,12 @@
       "note": "",
       "sw": "Suluhisho"
     },
+    "EN-517708": {
+      "en": "Open the Promotion recommendations card and tap a case: you see every rating with the name of who gave it and the comment, each role's average and the case's average, on the case's own scale (Settings, Promotion recommendations; 2 to 10, 5 if blank). There is no bar to pass: you decide. Close the case with Recommended, Not yet, No or Withdrawn.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua kadi ya Mapendekezo ya kupandishwa cheo, kisha gusa safu ya kesi: unaona kila kiwango na maoni pamoja na jina la aliyetoa, na wastani wa kila wadhifa. Wastani wa kesi ni wastani wa viwango vyote kwenye kipimo cha kesi (Settings, Mapendekezo ya kupandishwa cheo; 2 hadi 10, 5 ukiacha wazi). Hakuna kiwango cha kupita: wewe unaamua. Funga kesi kwa Inapendekezwa, Bado, Hapana au Imeondolewa."
+    },
     "EN-518137": {
       "en": "meneja, GMO, OPM, PMO supervisor, CS agent supervisor, PMO manager",
       "flag": "",
@@ -6349,6 +6355,12 @@
       "flag": "",
       "note": "",
       "sw": "Kilichorejeshwa: TZS {5}"
+    },
+    "EN-624478": {
+      "en": "(to be promoted to {1})",
+      "flag": "",
+      "note": "",
+      "sw": "(kupandishwa kuwa {1})"
     },
     "EN-624808": {
       "en": "registered",
@@ -8528,6 +8540,12 @@
       "note": "",
       "sw": "3. Mhusika anapata msimbo mpya wenye cheo na timu zilezile."
     },
+    "EN-816fae": {
+      "en": "How do I recommend someone for promotion?",
+      "flag": "",
+      "note": "",
+      "sw": "Nampendekezaje mtu apandishwe cheo?"
+    },
     "EN-818a86": {
       "en": "Save adjustment",
       "flag": "",
@@ -9997,6 +10015,12 @@
       "flag": "k",
       "note": "a column name of Google's contacts file: it must stay in English",
       "sw": "Given Name"
+    },
+    "EN-972585": {
+      "en": "At Hope Admin, the Promotion recommendations card: press its button, then New case. Find the person in HR's register, tick the roles whose opinion you want (and, if you like, the role proposed), add a note and Open the case. Everybody who holds a chosen role finds an item on the portal's bell and rates. A person has one open case at a time. It promotes nobody: the role is changed on the access code in Settings.",
+      "flag": "",
+      "note": "",
+      "sw": "Hope Admin, kadi ya Mapendekezo ya kupandishwa cheo: bonyeza kitufe chake, kisha Kesi mpya. Tafuta mtu kwenye rejista ya HR, tia alama wadhifa unaotaka kuulizwa maoni (na wadhifa anaopendekezwa, si lazima), andika maelezo kisha Fungua kesi. Kila mwenye wadhifa huo anaona kipengee kwenye kengele ya tovuti na kutoa kiwango. Mtu mmoja ana kesi moja wazi. Haimpandishi mtu: cheo kinabadilishwa Settings."
     },
     "EN-973056": {
       "en": "Shift payment",
@@ -13466,6 +13490,12 @@
       "note": "already a Swahili / English pair (ZIMEZIMWA / OFF): the Swahili side only",
       "sw": "ZIMEZIMWA"
     },
+    "EN-cbb8ed": {
+      "en": "I have a promotion recommendation on my bell: what do I do?",
+      "flag": "",
+      "note": "",
+      "sw": "Nimeulizwa kutoa kiwango kwa mtu anayependekezwa kupandishwa: nifanye nini?"
+    },
     "EN-cbc236": {
       "en": "PAR = arrears over balance for the rows in hand (as on the Portfolio at Risk tab). PAR > 30 = balance of rows more than 30 days overdue, over the total disbursed in that month from the loans table.",
       "flag": "",
@@ -13561,6 +13591,12 @@
       "flag": "",
       "note": "",
       "sw": "deni la awali − deni la sasa"
+    },
+    "EN-cd6628": {
+      "en": "How do I read the average and close a promotion case?",
+      "flag": "",
+      "note": "",
+      "sw": "Nasomaje wastani wa viwango na kufunga kesi ya kupandishwa cheo?"
     },
     "EN-cd6fb9": {
       "en": "Rec % (today)",
@@ -15800,6 +15836,12 @@
       "note": "",
       "sw": "utoaji unasubiri"
     },
+    "EN-ef78dd": {
+      "en": "Tap the item on the portal's bell: you see the person's name, role and why they were put forward. Pick a rating from 1 up to the case's scale, add a short comment and Save. You can change it until the case is closed. It is only your opinion: nobody is promoted, no pay, points or access change, and the others who are asked do not see your rating. You are never asked about yourself.",
+      "flag": "",
+      "note": "",
+      "sw": "Gusa kipengee kwenye kengele ya tovuti: unaona jina la mtu, wadhifa wake na maelezo ya aliyefungua. Chagua kiwango kuanzia 1 hadi kipimo cha kesi, andika maoni mafupi, kisha Hifadhi. Unaweza kubadilisha hadi kesi ifungwe. Ni maoni yako tu: hakuna anayepandishwa wala malipo, pointi au ruhusa kubadilika, na wengine wanaoulizwa hawaoni kiwango chako. Hutaulizwa kuhusu wewe mwenyewe."
+    },
     "EN-ef88a6": {
       "en": "Abnormal payments reviewed today (reviewed count)",
       "flag": "",
@@ -16941,5 +16983,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2822
+  "total": 2829
 }

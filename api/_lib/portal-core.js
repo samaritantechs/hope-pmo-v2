@@ -86,6 +86,8 @@ import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY
 import { RECOMM_WEAKNESSES_KEY, RECOMM_KINDS, RECOMM_WINDOW_DAYS, RECOMM_SHOWN, RECOMM_FILE, RECOMM_NOZONE, boxesOf, checkTicks, cleanRemarks, addProblem, sidOf, needsOf, totalsOf } from './recommendations.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
 import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH_SHOWN, watchBarsOf, watchWeeksOf, watchAssemble } from './watch.js';
+import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
+  promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
     team-scoped through the same teamAllowed the rest of the system uses. Ported from the
@@ -4986,7 +4988,10 @@ async function announceSave(db, user, p = {}, nowMs = Date.now()) {
 const NOTIF_LIMIT = 60;
 async function notifications(db, user, _args, nowMs) {
   // The promise reminder (Part 161) is asked the same question the phone's bell asks it: call-core's promiseSkipsToday, one definition for both doors.
-  return notifCore(db, user, notifKey_(user), nowMs, { skipToday: rows => promiseSkipsToday(db, user, rows, nowMs) });
+  const bell = await notifCore(db, user, notifKey_(user), nowMs, { skipToday: rows => promiseSkipsToday(db, user, rows, nowMs) });
+  // THE PROMOTION CASES ASKED OF THIS PERSON (handbook Part 267) ride on the PORTAL's bell only: notifCore, shared with the phone's door, is not touched. A person who is asked of
+  // none gets the bell's own answer back untouched.
+  return promoBellMerge(bell, await promoBellItems_(db, user, nowMs));
 }
 const notifKey_ = user => notifKeyFor(user.code || user.name);
 /** Marks everything currently visible as read, for THIS code only. */
@@ -7883,6 +7888,239 @@ async function recommWeekCounts_(db, week) {
     }
   } catch (e) { return { state: recommMissing_(e) ? 'missing' : 'failed', counts: new Map() }; }
   return { state: 'ok', counts };
+}
+
+/* =======================================================================================
+   PROMOTION RECOMMENDATIONS -- an admin puts one person forward, asks chosen roles what they think and reads the average (handbook Part 267; the rules are
+   api/_lib/promotion.js; the two tables are db/RUN-ME-129). The owner, 12 Dec 2026, the tasking, item 21: "admin promotion-recommendation workflow: notifies chosen
+   roles, comments, an average checkrate/scale result."
+
+   TWO SIDES. THE ADMIN'S is a card on the Hope Admin tab (FN_TAB hopeadmin: promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose): the cases, the ratings and
+   comments of each with the name and role of whoever gave them, the average, and the admin's one decision, how a case is closed. THE ASKED PEOPLE'S has no tab, because a role
+   that is asked may hold none: promoMine and promoRate are open to every signed-in person and decide for themselves (the case is open, it names this person's role, it is not
+   about this person), and a person is told by an item on the portal's bell (notifications): one small read of the open cases for the whole process, kept for a moment and
+   dropped by the two writes below.
+   It changes no role, pay, points or access (a person is promoted by changing the role on the access code in Settings, as before), and no number decides anything.
+   REACH is the advance desk's own rule (advZones_), as the Recommendations tab's: whoever holds the tab sees and opens the cases of the zones they reach, AT THE DATABASE; the admin
+   and a code over every team reach every zone; a person who carries no zone is seen by those who reach every zone only. The people asked are every holder of a chosen role,
+   whatever their teams. ONE PRESS OF SAVE IS ONE CASE (`sid`, the way a deduction case's id is made), and a person has one open case at a time (a partial unique index of
+   RUN-ME-129 holds that, whoever presses). Until RUN-ME-129 is run the card says so and names the file, and the bell reads nothing it cannot find.
+   COST: nothing on /api/upload or /api/call (the phone's bell is not touched). The portal's bell gains ONE memoised read of the open cases (fifteen seconds, shared by everybody
+   on the process; a table that is not there is a miss that is remembered too, so it is not asked again at every ring); the card reads the teams and the codes (memoised), the roles,
+   one Settings row (memoised) and the cases with the ratings of the cases it lists, only when its button is pressed. */
+/* A refusal that names a table is only a missing table when it says the table is not there (the lesson of test/staff-change.test.mjs). */
+const promoMissing_ = e => { const m = String((e && e.message) || e || ''); return /promotion_(cases|ratings)/i.test(m) && /does not exist|schema cache/i.test(m); };
+const PROMO_NOTE = 'Majedwali ya mapendekezo ya kupandishwa cheo bado hayapo (' + PROMO_FILE + '): kesi haziwezi kufunguliwa wala kupimwa bado.'
+  + ' / The promotion tables are not there yet (' + PROMO_FILE + '): cases cannot be opened or rated yet.';
+const PROMO_GONE = 'Kesi hiyo haipo. / That case is not there.';
+const PROMO_SHUT = 'Kesi hii imefungwa. / This case is closed.';
+const PROMO_ONE_OPEN = 'Mtu huyu tayari ana kesi iliyo wazi: ifunge kwanza. / This person already has an open case: close it first.';
+const promoCfg_ = db => settingsMany(db, [PROMO_SCALE_KEY]);
+const PROMO_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A case id as the book makes it, or '' (a value that is not one is never sent to the database: a uuid column refuses it with an error nobody can read). */
+const promoIdOf_ = v => { const t = String(v == null ? '' : v).trim(); return PROMO_ID_RE.test(t) ? t.toLowerCase() : ''; };
+/** The roles the book knows, as Roles & access lists them (a role made on an access code counts, the mark of a lost phone is none). */
+async function promoKnownRoles_(db, nowMs) {
+  const [roleRows, codes] = await Promise.all([fetchAll(() => db.from('roles').select('role')), readCodesAll(db, nowMs)]);
+  return mergeRoles_(roleRows, codes).map(r => K(r.role)).filter(Boolean);
+}
+const promoCaseWire_ = (c, sum) => ({ id: c.id, created_at: c.created_at, key: c.staff_id || null, name: c.staff_name || '', role: c.staff_role || null, zone: c.zone || null,
+  proposed: c.proposed_role || null, roles: Array.isArray(c.roles) ? c.roles : [], scaleMax: c.scale_max, note: c.note || '', by: c.opened_by || '', byRole: c.opened_role || null,
+  status: c.status || 'open', outcome: c.outcome || null, outcomeNote: c.outcome_note || '', closedBy: c.closed_by || null, closedAt: c.closed_at || null,
+  count: sum.count, average: sum.average, lowest: sum.lowest, highest: sum.highest });
+/** The registry ids this person is, as far as the book says: the staff ID linked to their access code (RUN-ME-114). A code with no link, a book without the column and a
+    team code say none, and an error is none: the name check still stands. One read by the primary key, only on the two asked-side functions and the admin's open. */
+async function promoSelfIds_(db, user) {
+  const ids = new Set();
+  try {
+    if (user && user.code) {
+      const { data, error } = await db.from('access_codes').select('staff_id').eq('code', user.code).maybeSingle();
+      if (!error && data && data.staff_id) ids.add(String(data.staff_id));
+    }
+  } catch (e) { /* the name check still stands */ }
+  return ids;
+}
+
+/** THE OPEN CASES, kept for the whole process for a moment (the bell asks at every ring of every signed-in person). Dropped by the two writes below, so the person who writes sees it
+    at once on this server; another server takes up to the memo's own time. A table that is not there reads as no cases, and that is kept too. */
+const promoOpenCache = new WeakMap();
+const PROMO_BELL_ROWS = 100;
+function promoOpenRows_(db, nowMs) {
+  return memoRead_(promoOpenCache, db, nowMs || Date.now(), async () => {
+    /* ONE TRIP, ONE TRY, BOUNDED: the newest PROMO_BELL_ROWS open cases (a hundred open cases at once is not a thing an admin keeps), no second plainer attempt and no wait for a
+       database that is busy (the bell is a background ask: a failure here is a bell with no promotion item, and is asked again at the next ring, since a failure is not remembered). */
+    const { data, error } = await runQuery(() => db.from('promotion_cases').select('id, staff_id, staff_name, staff_role, proposed_role, roles, opened_by, status, created_at')
+      .eq('status', 'open').order('created_at', { ascending: false }).limit(PROMO_BELL_ROWS), 1);
+    if (error) { if (promoMissing_(error)) return []; throw new Error(error.message || String(error)); }
+    return data || [];
+  });
+}
+/** THE BELL'S ITEMS FOR THIS PERSON: the open cases that ask their role and are not about them (the bell checks the name; the rating itself also checks the linked staff ID). Never throws:
+    the bell is never the reason a screen fails, and a read that failed is asked again at the next ring. */
+async function promoBellItems_(db, user, nowMs) {
+  try {
+    const open = await promoOpenRows_(db, nowMs);
+    return open.filter(c => promoAskedOf(c, user)).map(promoBellItem);
+  } catch (e) { return []; }
+}
+
+/** THE ADMIN'S CARD: the open cases and the ones closed in the last PROMO_KEEP_DAYS, the open ones first, each with how many ratings it has, their average, the lowest and the highest;
+    the roles that may be asked, the scale a new case will be rated on, and whether this person may write (a view-only code reads and is handed no button). The ratings themselves
+    (names, comments) are read by promoAdminDetail, for one case. */
+async function promoAdminList(db, user, args, nowMs = Date.now()) {
+  const [teamRows, cfg, known] = await Promise.all([readTeamsAll(db, nowMs), promoCfg_(db), promoKnownRoles_(db, nowMs)]);
+  const { zones } = advZones_(user, teamRows);
+  const out = { ready: true, note: null, canWrite: !user.readOnly, scale: promoScaleOf(cfg.get(PROMO_SCALE_KEY, '')), roles: known, rolesMax: PROMO_ROLES_MAX, noteMax: PROMO_NOTE_MAX,
+    commentMax: PROMO_COMMENT_MAX, keepDays: PROMO_KEEP_DAYS, shown: PROMO_SHOWN, noZone: false, cases: [], open: 0, cut: 0 };
+  if (zones !== null && !zones.length) return { ...out, noZone: true, canWrite: false, note: PROMO_NOZONE };
+  const since = new Date(nowMs - PROMO_KEEP_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  let open, closed;
+  try {
+    [open, closed] = await Promise.all([
+      fetchAll(() => onZones_(db.from('promotion_cases').select('*').eq('status', 'open').order('created_at', { ascending: false }), zones)),
+      fetchAll(() => onZones_(db.from('promotion_cases').select('*').neq('status', 'open').gte('closed_at', since).order('closed_at', { ascending: false }), zones)),
+    ]);
+  } catch (e) { if (!promoMissing_(e)) throw e; return { ...out, ready: false, canWrite: false, note: PROMO_NOTE }; }
+  const all = [...open, ...closed];
+  const shown = all.slice(0, PROMO_SHOWN);
+  out.open = open.length;
+  out.cut = all.length - shown.length;
+  const by = new Map();
+  if (shown.length) {
+    const ratings = await fetchAll(() => db.from('promotion_ratings').select('case_id, rater_role, rating').in('case_id', shown.map(c => c.id)));
+    for (const r of ratings) { const a = by.get(r.case_id) || []; a.push(r); by.set(r.case_id, a); }
+  }
+  out.cases = shown.map(c => promoCaseWire_(c, promoSummarise(by.get(c.id) || [])));
+  return out;
+}
+
+/** ONE CASE IN FULL, for the admin's drawer: every rating with the name and role of who gave it, the comment, and the mean of each role. */
+async function promoAdminDetail(db, user, p, nowMs = Date.now()) {
+  const id = promoIdOf_(p && p.key);
+  if (!id) throw badRequest(PROMO_GONE);
+  const teamRows = await readTeamsAll(db, nowMs);
+  const { zones } = advZones_(user, teamRows);
+  if (zones !== null && !zones.length) throw forbidden(PROMO_NOZONE);
+  const got = await db.from('promotion_cases').select('*').eq('id', id).maybeSingle();
+  if (got.error) { if (promoMissing_(got.error)) throw badRequest(PROMO_NOTE); throw new Error(got.error.message); }
+  const c = got.data;
+  if (!c) throw badRequest(PROMO_GONE);
+  if (!advZoneOk_(zones, c.zone)) throw forbidden(`You do not have access to zone ${c.zone || '—'}.`);
+  const ratings = await fetchAll(() => db.from('promotion_ratings').select('rater_name, rater_role, rating, comment, rated_at').eq('case_id', id));
+  const sum = promoSummarise(ratings);
+  return { ready: true, canWrite: !user.readOnly, case: promoCaseWire_(c, sum), byRole: sum.byRole,
+    ratings: ratings.map(r => ({ name: r.rater_name || '', role: r.rater_role || '', rating: r.rating, comment: r.comment || '', at: r.rated_at || null }))
+      .sort((a, b) => (a.role < b.role ? -1 : a.role > b.role ? 1 : a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) };
+}
+
+/** OPEN A CASE: one person from HR's registry (not Inactive, not the one opening it, in a zone this person reaches), the roles to ask, the role proposed (optional) and a note
+    (optional). The scale is the Settings row's now and is kept on the case. Nothing else is written: nobody is told but through the bell. */
+async function promoAdminOpen(db, user, p, nowMs = Date.now()) {
+  const key = String((p && p.key) || '').trim();
+  const shape = promoOpenProblem({ key });
+  if (shape) throw badRequest(shape);
+  const [teamRows, cfg, known] = await Promise.all([readTeamsAll(db, nowMs), promoCfg_(db), promoKnownRoles_(db, nowMs)]);
+  const asked = promoRolesChosen(p && p.roles, known);
+  if (asked.why) throw badRequest(asked.why);
+  const prop = K(p && p.proposed);
+  if (prop && !known.includes(prop)) {
+    const shown = promoText(p.proposed, 40);
+    throw badRequest('Wadhifa uliopendekezwa "' + shown + '" haupo kwenye Nafasi na ruhusa. / The proposed role "' + shown + '" is not on Roles & access.');
+  }
+  const note = promoText(p && p.note, PROMO_NOTE_MAX);
+  const { zones } = advZones_(user, teamRows);
+  if (zones !== null && !zones.length) throw forbidden(PROMO_NOZONE);
+  const { data: reg, error: rErr } = await db.from('staff_registry').select('id, name, role, zone, status').eq('id', key).maybeSingle();
+  if (rErr) { if (advMissing_(rErr)) throw badRequest(ADV_NOTE); throw new Error(rErr.message); }
+  if (!reg) throw badRequest('Mfanyakazi huyo hayuko tena kwenye rejista. / That staff is no longer in the registry.');
+  if (K(reg.status) === 'INACTIVE') throw badRequest('Mfanyakazi huyu yuko Inactive. / This staff is Inactive.');
+  if (promoSameName(reg.name, user.name) || (await promoSelfIds_(db, user)).has(String(reg.id))) throw forbidden('Huwezi kujiweka mbele mwenyewe. / You cannot put yourself forward.');
+  if (!advZoneOk_(zones, reg.zone)) throw forbidden(`You do not have access to zone ${reg.zone || '—'}.`);
+  const sc = promoScaleOf(cfg.get(PROMO_SCALE_KEY, ''));
+  const sid = sidOf(p && p.sid);
+  // The id is made from who opens it, the person and the submission: the same press again is the same case, and the same number put to another person is another one.
+  const id = sid ? dedUuid_('promo|' + K(user.name) + '|' + String(reg.id) + '|' + sid) : ((globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : dedUuid_('promo|' + K(user.name) + '|' + String(reg.id) + '|' + nowMs + '|' + Math.random()));
+  // One open case for a person at a time. The same press again (the same submission) is the case it made, not a second one.
+  const { data: openNow, error: oErr } = await db.from('promotion_cases').select('id').eq('staff_id', String(reg.id)).eq('status', 'open');
+  if (oErr) { if (promoMissing_(oErr)) throw badRequest(PROMO_NOTE); throw new Error(oErr.message); }
+  if ((openNow || []).length) {
+    if (openNow.some(x => String(x.id) === id)) return { id, again: true, name: reg.name, roles: asked.roles.length, scaleMax: sc.max };
+    throw badRequest(PROMO_ONE_OPEN);
+  }
+  const row = { id, staff_id: String(reg.id), staff_name: reg.name, staff_role: reg.role || null, zone: K(reg.zone) || null, proposed_role: prop || null, roles: asked.roles,
+    scale_max: sc.max, note: note || null, opened_by: user.name, opened_role: K(user.role) || null, status: 'open' };
+  const { data, error } = await db.from('promotion_cases').upsert(row, { onConflict: 'id', ignoreDuplicates: true }).select('id');
+  if (error) {
+    if (promoMissing_(error)) throw badRequest(PROMO_NOTE);
+    if (/duplicate key|23505/i.test(String(error.code || '') + ' ' + String(error.message || '')) && /one_open/i.test(String(error.message || ''))) throw badRequest(PROMO_ONE_OPEN);
+    throw new Error(error.message);
+  }
+  promoOpenCache.delete(db);
+  return { id, again: !data || !data.length, name: reg.name, roles: asked.roles.length, scaleMax: sc.max };
+}
+
+/** CLOSE A CASE: how it ended (recommended, not yet, no, or withdrawn) and a note. The ratings stay as they were. Only while it is still open, so two people closing it cannot both do it. */
+async function promoAdminClose(db, user, p, nowMs = Date.now()) {
+  const id = promoIdOf_(p && p.key);
+  if (!id) throw badRequest(PROMO_GONE);
+  const outcome = promoOutcomeOf(p && p.what);
+  if (!outcome) throw badRequest('Chagua jinsi ya kufunga kesi. / Choose how to close the case.');
+  const note = promoText(p && p.note, PROMO_NOTE_MAX);
+  const teamRows = await readTeamsAll(db, nowMs);
+  const { zones } = advZones_(user, teamRows);
+  if (zones !== null && !zones.length) throw forbidden(PROMO_NOZONE);
+  const { data: c, error: cErr } = await db.from('promotion_cases').select('id, zone, status').eq('id', id).maybeSingle();
+  if (cErr) { if (promoMissing_(cErr)) throw badRequest(PROMO_NOTE); throw new Error(cErr.message); }
+  if (!c) throw badRequest(PROMO_GONE);
+  if (!advZoneOk_(zones, c.zone)) throw forbidden(`You do not have access to zone ${c.zone || '—'}.`);
+  if (c.status !== 'open') throw badRequest(PROMO_SHUT);
+  const { data: hit, error } = await db.from('promotion_cases').update({ status: 'closed', outcome, outcome_note: note || null, closed_by: user.name, closed_at: new Date(nowMs).toISOString() })
+    .eq('id', id).eq('status', 'open').select('id');
+  if (error) throw new Error(error.message);
+  if (!hit || !hit.length) throw badRequest(PROMO_SHUT);
+  promoOpenCache.delete(db);
+  return { id, status: 'closed', outcome };
+}
+
+/** THE ASKED PERSON'S READ: the open cases that ask their role and are not about them, each with their own rating if they have given one. Nobody else's rating is ever in it. */
+async function promoMine(db, user, args, nowMs = Date.now()) {
+  const out = { ready: true, note: null, canRate: !user.readOnly, cases: [] };
+  let rows;
+  try {
+    rows = await fetchAll(() => db.from('promotion_cases').select('*').eq('status', 'open').order('created_at', { ascending: false }));
+  } catch (e) { if (!promoMissing_(e)) throw e; return { ...out, ready: false, canRate: false, note: PROMO_NOTE }; }
+  const asked = rows.filter(c => promoAskedOf(c, user)).slice(0, PROMO_SHOWN);
+  if (!asked.length) return out;
+  const self = await promoSelfIds_(db, user);
+  const mine = asked.filter(c => !self.has(String(c.staff_id)));
+  if (!mine.length) return out;
+  const given = await fetchAll(() => db.from('promotion_ratings').select('case_id, rating, comment, rated_at').eq('rater_key', promoRaterKey(user)).in('case_id', mine.map(c => c.id)));
+  const by = new Map(given.map(r => [r.case_id, r]));
+  out.cases = mine.map(c => { const g = by.get(c.id);
+    return { id: c.id, name: c.staff_name || '', role: c.staff_role || null, zone: c.zone || null, proposed: c.proposed_role || null, note: c.note || '', scaleMax: c.scale_max,
+      at: c.created_at, by: c.opened_by || '', mine: g ? { rating: g.rating, comment: g.comment || '', at: g.rated_at || null } : null }; });
+  return out;
+}
+
+/** GIVE A RATING: one whole number from 1 to the case's scale and an optional comment, kept under the person's role and name (never their access code), replaced if they give another
+    while the case is open. The case must be open, ask their role, and not be about them. */
+async function promoRate(db, user, p, nowMs = Date.now()) {
+  const id = promoIdOf_(p && p.key);
+  if (!id) throw badRequest(PROMO_GONE);
+  if (!K(user && user.name)) throw forbidden('Jina lako halionekani: huwezi kutoa kiwango. / Your name is not there: you cannot give a rating.');
+  const { data: c, error: cErr } = await db.from('promotion_cases').select('*').eq('id', id).maybeSingle();
+  if (cErr) { if (promoMissing_(cErr)) throw badRequest(PROMO_NOTE); throw new Error(cErr.message); }
+  if (!c) throw badRequest(PROMO_GONE);
+  if (String(c.status || 'open') !== 'open') throw badRequest(PROMO_SHUT + ' ' + 'Haipokei tena viwango. / It takes no more ratings.');
+  if (!promoRoleAsked(c, user)) throw forbidden('Kesi hii haikuombwa kwa wadhifa wako. / This case was not asked of your role.');
+  if (promoSameName(c.staff_name, user.name) || (await promoSelfIds_(db, user)).has(String(c.staff_id))) throw forbidden('Huwezi kujipa kiwango mwenyewe. / You cannot rate yourself.');
+  const r = promoRatingOf(p && p.rating, c.scale_max);
+  if (r.why) throw badRequest(r.why);
+  const comment = promoText(p && p.comment, PROMO_COMMENT_MAX);
+  const row = { case_id: c.id, rater_key: promoRaterKey(user), rater_name: user.name, rater_role: K(user.role), rating: r.rating, comment: comment || null, rated_at: new Date(nowMs).toISOString() };
+  const { error } = await db.from('promotion_ratings').upsert(row, { onConflict: 'case_id,rater_key' });
+  if (error) { if (promoMissing_(error)) throw badRequest(PROMO_NOTE); throw new Error(error.message); }
+  return { id: c.id, rating: r.rating };
 }
 
 /* =======================================================================================
@@ -14136,6 +14374,7 @@ const FN = {
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, hopeAdminWatch, financeSummary,
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
   recommMine, recommAdd, recommWithdraw,
+  promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -14541,9 +14780,9 @@ const FN_TAB = {
   abnormal: ['abnormal'], received: ['abnormal'],
   // PMO Deduction: the form, the register and HR's column, one tab. Who may record a
   // deduction is narrowed further inside hrDeduction (DEDUCTION_HR_ROLES).
-  // dedStaffFind also serves the imprest request form's STAFF scope picker (handbook Part 222): one HR name search, two tabs,
-  // never a second definition of it.
-  deductions: ['deduct'], dedStaffFind: ['deduct', 'impreq', 'recomm'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
+  // dedStaffFind also serves the imprest request form's STAFF scope picker (handbook Part 222), the Recommendations tab's person picker (Part 265) and the Hope Admin promotion card's (Part 267): one HR name search,
+  // four tabs, never a second definition of it.
+  deductions: ['deduct'], dedStaffFind: ['deduct', 'impreq', 'recomm', 'hopeadmin'], addDeduction: ['deduct'], hrDeduction: ['deduct'], dedRateSet: ['deduct'], dedRateDelete: ['deduct'],
   // The week's deduction cases per team, for the Presentation's Abnormal card: the same tab as the register it counts (handbook Part 164, addendum 6).
   deductionsWeek: ['deduct'],
   // Salary advance: four panes, four authorities.
@@ -14645,6 +14884,10 @@ const FN_TAB = {
   hopeAdminChanges: ['hopeadmin'], hopeAdminChangeDecide: ['hopeadmin'],
   // Recommendations (portal-core.js, handbook Part 265): the tab's own three; the person is picked with dedStaffFind, HR's one name search, widened above.
   recommMine: ['recomm'], recommAdd: ['recomm'], recommWithdraw: ['recomm'],
+  // Promotion recommendations (portal-core.js, handbook Part 267): the admin's card on Hope Admin, four functions behind the hopeadmin tab's gate; the person is picked with dedStaffFind (widened above).
+  // promoMine and promoRate are the ASKED people's: they have NO entry here on purpose, because a role that is asked may hold no tab at all. Each decides for itself (the case is open, it names the
+  // person's role, it is not about the person), and promoRate is on the wall of a view-only code (AUDITED).
+  promoAdminList: ['hopeadmin'], promoAdminDetail: ['hopeadmin'], promoAdminOpen: ['hopeadmin'], promoAdminClose: ['hopeadmin'],
   // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.

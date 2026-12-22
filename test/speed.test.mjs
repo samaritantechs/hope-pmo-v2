@@ -398,6 +398,9 @@ const BUDGETS = [
      query; no cheaper shared read exists without threading the week-scoped loans into the month computation, which a
      later chat may do if this grows further. The figures themselves cost nothing more to compute. */
   ['Weekly report',           'weekly',        {}, ADMIN,   45,  90000,  18,  5000],
+  /* Handbook Part 267 (2026-12-21): the bell carries the open promotion cases that ask the person's role, so it pays ONE more read, cold: the newest hundred open cases, one trip, one
+     try, kept for fifteen seconds for the whole process and shared by everybody who rings it (a second ring inside the fifteen seconds pays nothing for it; a write of a case drops it).
+     Measured on this fixture: 4 -> 5 round trips for the admin and 5 -> 6 for one team, cold, and the same warm; the ceilings below are unchanged and hold. */
   ['The bell',                'notifications', {}, ADMIN,    6,    200,   6,   200],
   ['The bell (one team)',     'notifications', {}, OFFICER,  6,    200,   6,   200],
   /* =====================================================================================
@@ -854,6 +857,60 @@ test('speed: the Performance watch costs the Points report\'s reads for each of 
   const b = c.stat();
   assert.ok(b.trips - a.trips <= 3, `the second press took ${b.trips - a.trips} more trips (budget 3): the weeks must come from memory.`);   // measured 2
   assert.ok(b.rows - a.rows <= 400, `the second press read ${(b.rows - a.rows).toLocaleString()} more rows (budget 400).`);   // measured 340: the register of officers and the holders
+});
+
+/* THE PROMOTION RECOMMENDATIONS (the owner, 12 Dec 2026, item 21; handbook Part 267): the Hope Admin card asks for the cases when its button is pressed, never when the tab opens; the asked person's
+   drawer asks for what is asked of them; the BELL carries one more read for everybody who rings it. Three hundred cases of forty teams in two zones, a few ratings each. A portal screen:
+   nothing on /api/upload or /api/call reads it. */
+test('speed: the promotion card costs the teams, the codes, the roles, the Settings row, ONE read of the open cases, ONE of the closed and ONE of the shown cases\' ratings, however many cases; the asked person\'s read is the cases and their own ratings; the bell pays one kept read', async () => {
+  const t = bigBook();
+  for (const x of t.teams.slice(0, 3)) { x.zone = 'DAR EAST'; x.gmo = 'GMO ONE'; }
+  const uuid = i => '00000000-0000-4000-8000-' + String(i).padStart(12, '0');
+  t.promotion_cases = Array.from({ length: 300 }, (_, i) => ({ id: uuid(i), created_at: new Date(NOW - (i + 1) * 3600000).toISOString(), staff_id: 'S' + i, staff_name: 'STAFF ' + i, staff_role: 'Field Officer - ' + TEAMS[0],
+    zone: i % 4 ? 'DAR EAST' : 'DAR WEST', proposed_role: 'MANAGER', roles: ['GMO', 'MANAGER'], scale_max: 5, note: 'x', opened_by: 'ADMIN', opened_role: 'ADMIN', status: i < 20 ? 'open' : 'closed',
+    outcome: i < 20 ? null : 'not_yet', outcome_note: null, closed_by: i < 20 ? null : 'ADMIN', closed_at: i < 20 ? null : new Date(NOW - (i + 1) * 3600000).toISOString() }));
+  t.promotion_ratings = t.promotion_cases.flatMap(c => ['A', 'B', 'C'].map((k, j) => ({ case_id: c.id, rater_key: 'GMO|RATER ' + k, rater_name: 'RATER ' + k, rater_role: 'GMO', rating: 3 + (j % 3), comment: 'x', rated_at: c.created_at })));
+  const c = counting(t, undefined);
+  const r = await portalApi(c.db, ADMIN, 'promoAdminList', {}, NOW);
+  const a = c.stat();
+  assert.equal(r.cases.length, 60, 'the card shows the newest sixty'); assert.equal(r.open, 20); assert.equal(r.cut, 240);
+  assert.ok(a.trips <= 8, `the promotion card took ${a.trips} round trips (budget 8).`);          // measured 7: teams, codes, the Settings row, the roles, the open cases, the closed ones, the shown cases' ratings
+  assert.ok(a.rows <= 600, `the promotion card read ${a.rows.toLocaleString()} rows (budget 600) in ${a.trips} trips.`);   // measured 521: the 300 cases of the window, the 180 ratings of the sixty shown and the 41 small rows
+  // a zone-limited viewer: the other zone's cases never leave the database
+  const c2 = counting(t, undefined);
+  const g = await portalApi(c2.db, { code: 'G1', name: 'GMO ONE', role: 'GMO', teams: [TEAMS[0]], tabs: ['hopeadmin'] }, 'promoAdminList', {}, NOW);
+  const b = c2.stat();
+  assert.ok(g.cases.every(x => x.zone === 'DAR EAST'), 'only the zone\'s own cases');
+  assert.ok(b.trips <= 8 && b.rows <= 500, `a zone's viewer: ${b.trips} trips and ${b.rows} rows (budget 8 and 500).`);   // measured 7 / 446
+  assert.ok(b.rows < a.rows - 50, 'the zone is narrowed AT THE DATABASE: the other zone\'s cases were not downloaded');
+  // a viewer whose teams carry no zone sees nothing, and the tables are not read at all
+  const c3 = counting(t, undefined);
+  const z = await portalApi(c3.db, { code: 'G2', name: 'NO ZONE', role: 'MANAGER', teams: [TEAMS[10]], tabs: ['hopeadmin'] }, 'promoAdminList', {}, NOW);
+  assert.equal(z.noZone, true);
+  assert.ok(c3.stat().trips <= 5 && c3.stat().rows <= 60, `no zone: ${c3.stat().trips} trips and ${c3.stat().rows} rows (budget 5 and 60): the cases are not read.`);   // measured 4 / 41
+  // one case in full: the case, its ratings, the teams: no scan of the others
+  const c4 = counting(t, undefined);
+  await portalApi(c4.db, ADMIN, 'promoAdminDetail', { key: uuid(3) }, NOW);
+  assert.ok(c4.stat().trips <= 5 && c4.stat().rows <= 60, `one case in full: ${c4.stat().trips} trips and ${c4.stat().rows} rows (budget 5 and 60).`);   // measured 4 / 43: the teams, the codes, the case and its ratings
+  // the asked person: the open cases, their own link, their own ratings of the cases asked of them
+  const c5 = counting(t, undefined);
+  const m = await portalApi(c5.db, { code: 'R1', name: 'RATER A', role: 'GMO', teams: null, tabs: [] }, 'promoMine', {}, NOW);
+  assert.equal(m.cases.length, 20, 'the open cases that ask their role');
+  assert.ok(c5.stat().trips <= 4 && c5.stat().rows <= 60, `the asked person's read: ${c5.stat().trips} trips and ${c5.stat().rows} rows (budget 4 and 60).`);   // measured 3 / 40: the open cases, their own link, their own ratings of the twenty
+  // the bell: ONE read of the open cases for the whole process, kept for fifteen seconds, whoever rings it
+  const c6 = counting(t, undefined);
+  let caseReads = 0;
+  const from6 = c6.db.from;
+  c6.db.from = n => { if (n === 'promotion_cases') caseReads++; return from6(n); };
+  const bell = await portalApi(c6.db, { code: 'R1', name: 'RATER A', role: 'GMO', teams: null, tabs: [] }, 'notifications', {}, NOW);
+  assert.equal(bell.items.filter(x => x.kind === 'promo').length, 10, 'at most ten promotion items on the bell');
+  assert.equal(caseReads, 1, 'the first ring reads the open cases once');
+  const cold = c6.stat();
+  await portalApi(c6.db, { code: 'R2', name: 'RATER B', role: 'GMO', teams: null, tabs: [] }, 'notifications', {}, NOW + 5000);
+  assert.equal(caseReads, 1, 'a second person\'s ring inside the fifteen seconds reads them from memory: shared by the whole process');
+  assert.ok(c6.stat().rows - cold.rows <= 160, `a second person's bell read ${c6.stat().rows - cold.rows} more rows (budget 160); measured 120, none of them the cases'.`);
+  await portalApi(c6.db, { code: 'R1', name: 'RATER A', role: 'GMO', teams: null, tabs: [] }, 'notifications', {}, NOW + 20000);
+  assert.equal(caseReads, 2, 'and once the fifteen seconds are over it reads them again');
 });
 
 /* THE ANNUAL REPORT, WARM. The cold budget above is a year nobody has opened: every finished
@@ -1544,7 +1601,7 @@ const WRITERS = new Set(['addComment', 'addComplaint', 'saveComplaint', 'resolve
   'systemOpenSet', 'saveAccessCode', 'deleteAccessCode', 'commissionSave', 'saveStaffTeams',
   'purgeSnapshots', 'cleanFollowup', 'removeCallUser', 'changeMyCode', 'fuStatusesSave',
   'stampWeek', 'teamsImport', 'purgeSuperseded', 'retireUploads', 'saveHint', 'deleteHint',
-  'rotateAccessCode', 'saveSettings', 'announcementSave', 'demandMessage', 'leadersSync', 'leadersSyncUndo']);
+  'rotateAccessCode', 'saveSettings', 'announcementSave', 'demandMessage', 'leadersSync', 'leadersSyncUndo', 'promoAdminOpen', 'promoAdminClose', 'promoRate']);
 
 test('speed: NO screen lets one officer read the whole company book', async () => {
   const { PORTAL_FUNCTIONS } = await import('../api/_lib/portal-core.js');
