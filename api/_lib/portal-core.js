@@ -7012,6 +7012,8 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
       for (const r of src.w) addCall(callKey(r), r.name, r.team, pointsNum_(r.pfCalls), pointsNum_(r.pfDials), pointsNum_(r.duration));
     }
   }
+  // A kept week that could not be read just now is not a week whose calls are gone.
+  if (callsState === 'gone' && kept.ok === false && !kept.missing) callsState = 'late';
 
   const people = new Map();
   const person = (name, role, teams) => {
@@ -7087,7 +7089,7 @@ function pointsAssemble_(facts, cfg, paid) {
     const lad = pointsLadderFor(cfg.ladders, p.role);
     const b = black.get(p.key) || null;
     const lv = b ? pointsLevelOf(null, bySource, null) : pointsLevelOf(e.total, bySource, lad && lad.levels);
-    const pay = paid.get(p.role + '|' + p.key) || null;
+    const pay = paid.get(p.key) || null;      // by name alone: one person, one mark a week, whatever role they hold today (handbook Part 293)
     const status = b ? 'blacklisted' : e.total == null ? 'unmeasured' : !lad ? 'noladder' : lv.level ? (lv.locked.length ? 'locked' : 'ok') : lv.locked.length ? 'locked' : 'below';
     return { key: p.key, name: p.name, role: p.role, roles: p.roles, teams: p.teams.join(', '), facts: p.facts,
       parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured,
@@ -7149,7 +7151,7 @@ async function pointsReport(db, user, args, nowMs) {
   let payoutsReady = true;
   try {
     const rows = await fetchAll(() => db.from('points_payouts').select('role, name, level, points, amount, word, paid_at, paid_by').eq('week_start', w.weekOf));
-    for (const r of rows) paid.set(pointsRoleKey(r.role) + '|' + pointsNameKey(r.name), { at: r.paid_at, by: r.paid_by, level: r.level, points: r.points, amount: r.amount, word: r.word });
+    for (const r of rows) paid.set(pointsNameKey(r.name), { at: r.paid_at, by: r.paid_by, level: r.level, points: r.points, amount: r.amount, word: r.word });
   } catch (e) { if (!pointsTableMissing_(e)) throw e; payoutsReady = false; }
   const a = pointsAssemble_(facts, cfg, paid);
   for (const r of a.rows) r.weak = weak.state === 'ok' ? (weak.counts.get(r.key) || 0) : null;
@@ -7168,35 +7170,39 @@ async function pointsMarkPaid(db, user, p, nowMs = Date.now()) {
   const w = pointsWeek_(p, nowMs);
   const name = String((p && p.name) || '').trim(), role = pointsRoleKey(p && p.role);
   if (!name || !role) throw badRequest('Wadhifa na jina vinahitajika. / A role and a name are required.');
-  /* The rows already marked for this person, under whatever spelling of the name they were written (the key is the normalised name, as the
-     report matches them): taking a mark back removes every one, and a new mark replaces them, so a respelt name is never paid twice. */
+  /* THE MARKS ALREADY ON FILE FOR THIS PERSON this week, whatever role or spelling they were written under: one person, one mark a week. A mark already there is never written over (a second press,
+     or a screen loaded before somebody else marked, would change who was paid what): it is refused, and taking it back removes every one (handbook Part 293). */
   let have;
-  try { have = await fetchAll(() => db.from('points_payouts').select('name').eq('week_start', w.weekOf).eq('role', role)); }
+  try { have = await fetchAll(() => db.from('points_payouts').select('role, name, paid_by').eq('week_start', w.weekOf)); }
   catch (e) { if (pointsTableMissing_(e)) throw badRequest(POINTS_NOTE); throw e; }
-  const same = have.filter(r => pointsNameKey(r.name) === pointsNameKey(name)).map(r => r.name);
-  const drop = async keep => {
-    for (const n of same) {
-      if (n === keep) continue;
-      const { error } = await db.from('points_payouts').delete().eq('week_start', w.weekOf).eq('role', role).eq('name', n);
+  const mine = have.filter(r => pointsNameKey(r.name) === pointsNameKey(name));
+  if (p && p.paid === false) {
+    for (const r of mine) {
+      const { error } = await db.from('points_payouts').delete().eq('week_start', w.weekOf).eq('role', r.role).eq('name', r.name);
       if (error) throw new Error(error.message);
     }
-  };
-  if (p && p.paid === false) {
-    await drop(null);
     noteAnswersChanged(db);
     return { weekOf: w.weekOf, role, name, paid: false };
   }
   if (w.current || w.future) throw badRequest('Wiki bado haijaisha: haiwezi kuwekwa "imelipwa". / That week is not over: it cannot be marked paid yet.');
+  if (mine.length) throw badRequest('Tayari imewekwa "imelipwa"' + (mine[0].paid_by ? ' na ' + mine[0].paid_by : '') + ': batilisha kwanza kama kuna kosa. / Already marked paid' + (mine[0].paid_by ? ' by ' + mine[0].paid_by : '') + ': take it back first if it is wrong.');
   const report = await pointsReport(db, user, { weekOf: w.weekOf }, nowMs);
+  /* A source that did not answer just now would leave the person short of points, and what is marked is kept: nothing is written until every figure can be read. (Calls that are gone for good, or a table
+     that was never installed, are the week as it stands and are not held back.) */
+  const src = report.sources || {};
+  if ((src.calls && src.calls.state === 'late') || ['performance', 'checklist', 'followup', 'people'].some(k => src[k] && src[k].state === 'failed')
+    || (report.config.weights.followupPaid > 0 && src.followup && src.followup.paid === 'failed')) {
+    throw badRequest('Baadhi ya takwimu hazikusomeka sasa hivi, kwa hiyo haikuwekwa "imelipwa": jaribu tena baada ya dakika moja. / Some figures could not be read just now, so nothing was marked: try again in a minute.');
+  }
   const row = (report.rows || []).find(r => pointsRoleKey(r.role) === role && pointsNameKey(r.name) === pointsNameKey(name));
   if (!row) throw badRequest('Mtu huyu hayupo kwenye wiki hii. / That person is not in this week.');
   if (row.blacklisted) throw badRequest('Mtu huyu yuko kwenye orodha ya waliozuiwa: hakuna cha kulipa. / That person is on the blacklist: there is nothing to pay.');
   if (!row.level) throw badRequest('Mtu huyu hana kiwango wiki hii: hakuna cha kulipa. / That person has no level this week: there is nothing to pay.');
-  await drop(row.name);
+  // ignoreDuplicates: of two presses in the same instant the first one stands
   const { error } = await db.from('points_payouts').upsert(
     { week_start: w.weekOf, role, name: row.name, level: row.level, points: row.total, amount: row.amount, word: row.word,
       paid_at: new Date().toISOString(), paid_by: (user && user.name) || null },
-    { onConflict: 'week_start,role,name' });
+    { onConflict: 'week_start,role,name', ignoreDuplicates: true });
   if (error) { if (pointsTableMissing_(error)) throw badRequest(POINTS_NOTE); throw new Error(error.message); }
   noteAnswersChanged(db);
   return { weekOf: w.weekOf, role, name: row.name, paid: true, level: row.level, points: row.total, amount: row.amount, word: row.word };

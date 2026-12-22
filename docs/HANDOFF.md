@@ -19416,3 +19416,30 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - No helper card: nothing about how anything is done changed.
 - The reading of the Points report by a second reader found money defects; they are checked and put right in the parts that follow.
 - No tip row in the hints table.
+
+## Part 293 -- "Postipone the checks until all system updates are done": money first -- field officers are judged on their own bonus table, and a paid mark stays with the person (22 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): the end-of-queue checks included a second reading of the Points report, asked whether money could be wrong. It named six ways. Each is replayed before it is fixed; this part is the first (the field officers' ladder) and the weaknesses of the paid mark.
+
+**2. Replayed, and found true.**
+- A field officer registered in HOPE Calls with a team code is written on the call board with the role OFFICER (`api/_lib/call-core.js`, the registration). The ladders are keyed by the report's roles, where that person is a FIELD OFFICER (the starting amounts, `db/RUN-ME-134`, set a FIELD OFFICER ladder with lower bars). So every such officer was judged on the everybody ladder: a lower level or none, a smaller bonus, and the star card on their phone named the wrong next level. The tests missed it because their call-board users wrote FIELD OFFICER.
+- A paid mark was looked up by the person's role today and their name: after a promotion the person read unpaid, could be marked a second time, and taking the mark back removed nothing.
+- A second press (a second clerk with an old screen) wrote over the first mark.
+- If the call board did not answer at the moment of the press, the mark recorded the smaller figure.
+- A kept week that could not be read just then was read as "calls gone".
+
+**3. What it is now.**
+- `pointsRoleKey` (`api/_lib/points.js`) reads OFFICER as FIELD OFFICER: one definition, so the report, the phone's star card, the saved ladders and the paid mark say one thing. A ladder saved under the old word is the FIELD OFFICER's and never replaces one saved under the role's own name.
+- `pointsMarkPaid`: one person, one mark a week, found by name whatever role it was written under. A mark already there is refused in words (take it back first); taking back removes every mark of the person; nothing is written while the calls are late, while performance, tasks, follow-up or the roster could not be read, or (where the extra for a customer who then paid is set) while the payments could not be read. Two presses in the same instant keep the first.
+- A kept week that cannot be read is "late", not "gone".
+- The helper's card about the report says a finished week is marked once.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** No new round trip: the mark reads the week's payouts (the one read it already made, now without the role filter) and the report as before, and a mark no longer deletes anything first. Nothing on `/api/upload` or `/api/call` changes (the phone's card makes the same reads). No memo busting added, no SQL, no portal or app build.
+
+**5. Checked.** Four new or changed tests in `test/points-report.test.mjs` fail on the old code and pass now; the points, page and helper tests pass; the full suite, 4543 tests, all passing.
+
+**6. Not done, said plainly.**
+- Nothing already written is rewritten. A mark written for a field officer under the old word is found by name now; if Finance marked a field officer paid for last week, their row says whether the level or the amount has changed since.
+- Not seen on the live book.
+- The other findings (one person under two spellings of their name, a past week credited to today's leader, a week's performance stamped only when the Weekly report is opened, calls kept early and never refreshed) are being replayed next, one at a time.
+- No tip row in the hints table.

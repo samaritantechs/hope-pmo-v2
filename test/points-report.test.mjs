@@ -19,7 +19,7 @@ import { fakeDb } from './fake-db.mjs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
-const { portalApi, PORTAL_FUNCTIONS } = await import('../api/_lib/portal-core.js');
+const { portalApi, PORTAL_FUNCTIONS, myPoints } = await import('../api/_lib/portal-core.js');
 const { AUDITED, subjectOf } = await import('../api/_lib/audit.js');
 const { EXTRA_TABS } = await import('../api/_lib/auth.js');
 
@@ -408,13 +408,48 @@ test('MARK PAID: what is stored is WORKED OUT on the server from the same report
   assert.deepEqual({ ...stored[0], paid_at: 'x' }, { week_start: WEEK, role: 'MANAGER', name: 'MUSA MANAGER', level: 'TITANIUM', points: 230, amount: 20000, word: null, paid_at: 'x', paid_by: 'THE FINANCE MANAGER' });
   const r = await report(db, {}, FINANCE);
   assert.equal(row(r, 'MUSA MANAGER').paid.level, 'TITANIUM'); assert.equal(r.kpis.paid, 1);
-  // a second press replaces, never doubles; a respelt row already on file is removed in the same breath
+  // ONE PERSON, ONE MARK A WEEK: a second press writes nothing over the first (who was paid and how much stays), and taking it back removes every spelling
   db._dump('points_payouts').push({ week_start: WEEK, role: 'MANAGER', name: 'Musa Manager', level: 'GOLD', points: 1, amount: 1, word: null, paid_at: 'x', paid_by: 'x' });
-  await portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'MANAGER', name: 'MUSA MANAGER' }, NOW);
-  assert.equal(db._dump('points_payouts').length, 1, 'one person, one mark');
+  await assert.rejects(portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'MANAGER', name: 'MUSA MANAGER' }, NOW), /Already marked paid/);
+  assert.deepEqual(db._dump('points_payouts').map(r => r.amount).sort(), [1, 20000], 'nothing was written over');
   await portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'MANAGER', name: 'MUSA MANAGER', paid: false }, NOW);
-  assert.equal(db._dump('points_payouts').length, 0);
+  assert.equal(db._dump('points_payouts').length, 0, 'every mark of the person for the week is gone');
   assert.equal(row(await report(db, {}, FINANCE), 'MUSA MANAGER').paid, null);
+});
+
+test('A FIELD OFFICER REGISTERED WITH A TEAM CODE (the phone writes the role OFFICER) IS JUDGED ON THE FIELD OFFICER LADDER, on the report and on their own phone', async () => {
+  const db = mk({ call_users: [{ user_id: 'u1', name: 'ASHA OFFICER', role: 'OFFICER' }] });
+  await saveLadder(db, '*', [{ level: 'BRONZE', min: 100, bonus: 3000 }]);
+  await saveLadder(db, 'FIELD OFFICER', [{ level: 'BRONZE', min: 50, bonus: 20000 }]);
+  const r = await report(db);
+  const asha = row(r, 'ASHA OFFICER');
+  assert.equal(asha.role, 'FIELD OFFICER'); assert.equal(asha.ladder, 'FIELD OFFICER'); assert.equal(asha.level, 'BRONZE'); assert.equal(asha.amount, 20000);
+  assert.ok(!r.roles.includes('OFFICER'), 'one name for the role: the report and the ladder boxes know no second officer');
+  const done = await portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'OFFICER', name: 'ASHA OFFICER' }, NOW);   // a page loaded before still sends the old word
+  assert.equal(done.amount, 20000);
+  // the phone's own star card, this week: the same ladder
+  const mine = await myPoints(db, { name: 'ASHA OFFICER', role: 'OFFICER', userId: 'u1' }, NOW);
+  assert.equal(mine.next.level, 'BRONZE'); assert.equal(mine.next.min, 50);
+});
+
+test('A MARK FOLLOWS THE PERSON: paid before a promotion is still paid after it, cannot be paid a second time, and is taken back by any role', async () => {
+  // marked while a manager; Teams & Staff now names the same person OPM of the teams
+  const db = mk({ teams: [T('KONGOWE', { gmo: 'GRACE GMO', opm: 'MUSA MANAGER' }), T('MBEZI', { gmo: 'GRACE GMO', opm: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI PMO' })],
+    points_payouts: [{ week_start: WEEK, role: 'MANAGER', name: 'MUSA MANAGER', level: 'TITANIUM', points: 230, amount: 20000, word: null, paid_at: 'x', paid_by: 'x' }] });
+  await saveLadder(db, '*', LADDER_GENERAL);
+  const r = await report(db);
+  assert.equal(row(r, 'MUSA MANAGER').role, 'OPM'); assert.ok(row(r, 'MUSA MANAGER').paid, 'still paid');
+  await assert.rejects(portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'OPM', name: 'MUSA MANAGER' }, NOW), /Already marked paid/);
+  await portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'OPM', name: 'MUSA MANAGER', paid: false }, NOW);
+  assert.equal(db._dump('points_payouts').length, 0, 'the mark written under the old role is the one taken back');
+});
+
+test('NOTHING IS MARKED PAID WHILE A FIGURE CANNOT BE READ: the person would be recorded short, so it is refused until the calls answer', async () => {
+  const db = fakeDb(book());          // the call board's function does not answer: calls are not measured just now
+  await saveLadder(db, '*', LADDER_GENERAL);
+  assert.equal((await report(db)).sources.calls.state, 'late');
+  await assert.rejects(portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW), /could not be read just now/);
+  assert.equal(db._dump('points_payouts').length, 0);
 });
 
 test('MARK PAID: a PREMIUM person is recorded with the word and no amount', async () => {

@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #1010.**
+**As of 22 December 2026, after #1011.**
 
 ## In plain words
 
@@ -67,6 +67,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
+- The Points report's money: field officers are now measured on their own bonus table (their phones are recorded under another word, so it was never used for them), and a paid mark stays with the person: it is not written over or made twice, and nothing is marked while some figures cannot be read.
 
 **Next, in this order**
 

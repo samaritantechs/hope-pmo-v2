@@ -74,8 +74,9 @@ const text_ = v => String(v == null ? '' : v);
 /** A person's name as the points are keyed: trimmed, upper-cased, runs of blanks as one -- the same key leaderKey (leader-scope.js) makes,
     held equal to it by a test (this file stays dependency-free). */
 export const pointsNameKey = s => text_(s).trim().toUpperCase().replace(/\s+/g, ' ');
-/** A role as the ladders are keyed: trimmed, upper-cased (accomRoleKey's own rule). */
-export const pointsRoleKey = v => text_(v).trim().toUpperCase();
+/** A role as the ladders are keyed: trimmed, upper-cased (accomRoleKey's own rule). A phone registered with a team code writes its role as OFFICER (call-core's registration): that is the FIELD OFFICER of
+    the ladders, of Roles & access and of the Performance watch, so the two are one here (they were not, and every field officer was judged on the everybody ladder; handbook Part 293). */
+export const pointsRoleKey = v => { const k = text_(v).trim().toUpperCase(); return k === 'OFFICER' ? 'FIELD OFFICER' : k; };
 /** The call board's own name for a call whose handset had no officer name (boardRowsFromLogs in call-core.js, and RUN-ME-078 and RUN-ME-092 in the database):
     it is nobody, so it earns no points and is no row of the report. A blank name is nobody too. */
 export const POINTS_NOBODY = '(unknown)';
@@ -178,7 +179,9 @@ export function pointsLaddersOf(stored) {
   const o = parse_(stored);
   const out = {};
   if (!plainObject_(o)) return out;
-  for (const k of Object.keys(o)) {
+  // A ladder saved under the phone's old word for a field officer (OFFICER) is the FIELD OFFICER's, and never replaces one saved under the role's own name.
+  const named = k => k === POINTS_GENERAL || pointsRoleKey(k) === text_(k).trim().toUpperCase();
+  for (const k of Object.keys(o).sort((a, b) => named(b) - named(a))) {
     const role = k === POINTS_GENERAL ? POINTS_GENERAL : pointsRoleKey(k);
     if (!role || own_(out, role)) continue;
     const c = pointsLadderCheck(o[k]);
