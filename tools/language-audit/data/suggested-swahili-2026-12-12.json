@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 389,
+    "k": 390,
     "n": 122,
-    "sure": 2335
+    "sure": 2336
   },
   "made": "2026-12-12",
   "rows": {
@@ -5060,6 +5060,12 @@
       "note": "",
       "sw": "Wamepunguza"
     },
+    "EN-4a874e": {
+      "en": "Rejesho TZS {1}",
+      "flag": "k",
+      "note": "already Swahili",
+      "sw": "Rejesho TZS {1}"
+    },
     "EN-4af581": {
       "en": "recovered ÷ the week’s uncollected",
       "flag": "",
@@ -7819,6 +7825,12 @@
       "flag": "",
       "note": "",
       "sw": "TIMU"
+    },
+    "EN-74f897": {
+      "en": "Where do I see faults not yet repaired and the fuel cards?",
+      "flag": "",
+      "note": "",
+      "sw": "Naona wapi hitilafu ambazo hazijarekebishwa na kadi za mafuta?"
     },
     "EN-750485": {
       "en": "Rec",
@@ -17301,5 +17313,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2882
+  "total": 2884
 }

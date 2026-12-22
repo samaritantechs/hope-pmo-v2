@@ -105,7 +105,7 @@ function problems(rows, want) {
    finished, the job table with only other jobs); the second is an empty book, where every list of what is missing is in full and in order. */
 const HAND_NAMES = ['table accommodation_payouts', 'table followup_photos', 'column imprest_requests.purpose_kind', 'column imprest_requests.scope_kind', 'table imprest_followup_refs',
   'table fo_training', 'column imprest_retirements.officer_feedback', 'column imprest_retirements.customer_feedback', 'column imprest_requests.checked_at',
-  'column imprest_requests.checked_by', 'column imprest_requests.check_comment', 'table gmo_link_log', 'table points_call_weeks', 'function points_keep_calls', 'function points_keep_last_week'];
+  'column imprest_requests.checked_by', 'column imprest_requests.check_comment', 'table gmo_link_log', 'table points_call_weeks', 'function points_keep_calls', 'function points_keep_last_week', 'table fleet_fuel_cards'];
 const PENDING = 'STILL PENDING: run this file', PARTLY = 'PARTLY: run this file again', CANNOT = 'CANNOT TELL: it only changes rows, safe to run again';
 const HAND_WANT = [
   ['104', 'APPLIED', '-'],
@@ -130,6 +130,7 @@ const HAND_WANT = [
   ['132', PENDING, 'column staff_registry.driver_of, table fleet_logs, table fleet_vehicles'],
   ['133', PENDING, 'column followup_status.balance'],
   ['134', CANNOT, '-'],
+  ['135', PARTLY, 'column fleet_logs.closed_at, column fleet_logs.closed_by, column fleet_logs.details, column fleet_logs.repair_cost, column fleet_logs.status, function fleet_card_spend'],
 ];
 const EMPTY_WANT = [
   ['104', PENDING, 'table accommodation_payouts'],
@@ -154,6 +155,7 @@ const EMPTY_WANT = [
   ['132', PENDING, 'column staff_registry.driver_of, table fleet_logs, table fleet_vehicles'],
   ['133', PENDING, 'column followup_status.balance'],
   ['134', CANNOT, '-'],
+  ['135', PENDING, 'column fleet_logs.closed_at, column fleet_logs.closed_by, column fleet_logs.details, column fleet_logs.repair_cost, column fleet_logs.status, function fleet_card_spend, table fleet_fuel_cards'],
 ];
 const literal = list => list.map(([n, state, missing], i) => ({ n, file: FILES[i].file, state, missing }));
 
