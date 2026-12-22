@@ -6074,7 +6074,11 @@ async function weekly(db, user, args, nowMs) {
   return cachedAnswer(db, 'weekly|' + asOf0.weekOf + '|' + String((args && args.weekOf) || ''),
     user, nowMs, () => weeklyCompute_(db, user, { weekOf: args && args.weekOf }, nowMs));
 }
-async function weeklyCompute_(db, user, { weekOf }, nowMs) {
+/* The Weekly report: the figures (weeklyBook_), and the record of them written down as they stand (recordPerformance). A reader that only needs the figures asks weeklyBook_ and writes nothing. */
+async function weeklyCompute_(db, user, args, nowMs) {
+  return weeklyBook_(db, user, args, nowMs, (teams, teamRows, mon, perTarget) => recordPerformance(db, teams, teamRows, mon, nowMs, perTarget));
+}
+async function weeklyBook_(db, user, { weekOf }, nowMs, stamp = null) {
   // Snapped to its Monday rather than trusted to be one, so a date arrived at any other way
   // reads as the week it falls in instead of as a week starting mid-way through.
   const asOf = asOfWeek(nowMs, weekOf);
@@ -6340,7 +6344,7 @@ async function weeklyCompute_(db, user, { weekOf }, nowMs) {
      attention -- which are the weeks worth having. This report is opened constantly, so every
      time it is, the week, month and year it falls in are stamped with what they look like now,
      copying each leader's NAME AND POSITION as text. See api/_lib/performance.js. */
-  recordPerformance(db, teamsOut, teamRows, mon, nowMs, perTarget);
+  if (stamp) stamp(teamsOut, teamRows, mon, perTarget);
 
   return { weekOf: mon, weekEnd: fri, days, ...recoveryRuleOf_(stand, db),
     // What was ASKED for, so the week bar can say when a choice was overruled and why.
@@ -6978,6 +6982,20 @@ function pointsTeamsThen_(teamRows, held, on) {
     return row;
   });
 }
+/* LAST WEEK'S PERFORMANCE IS THE WHOLE WEEK'S (handbook Part 296). The weekly record is written when the Weekly report is worked out. If nobody has opened last week since it ended, the record still holds some
+   day in the middle of it, or nothing. So when a team's newest line for the week being paid was written before the week was over, the week is worked out again from the book, the Weekly report's own way, and
+   nothing is written. Only that week: the ones before it are no longer whole in the book (payments are kept two weeks). */
+function pointsPerfStale_(rows, over) {
+  const newest = new Map();
+  for (const r of rows) { const at = Date.parse(r.recorded_at || ''); if (Number.isFinite(at) && !(newest.get(K(r.name)) >= at)) newest.set(K(r.name), at); }
+  return !rows.length || [...newest.values()].some(at => at < Date.parse(over));
+}
+async function pointsPerfAfresh_(db, week, nowMs) {
+  try {
+    const w = await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs);
+    return { ok: true, rows: recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team') };
+  } catch (e) { return { ok: false, missing: pointsTableMissing_(e), why: errWords(e) }; }
+}
 async function pointsFactsCompute_(db, week, nowMs, only = null, history = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
@@ -6985,10 +7003,10 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   const today = todayKey(nowMs);
   const mineKey = only ? pointsNameKey(only.name) : '';
   const named = q => (only ? q.ilike('name', pointsLikeName_(only.name)) : q);
-  const perfRead = () => db.from('performance_records').select('metric, name, value, basis').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
+  const perfRead = () => db.from('performance_records').select('metric, name, value, basis, recorded_at').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
   const visitsRead = () => visitWeekFacts(db, { week, weekEnd, from, to, nowMs });   // the week's follow-up photos, or (from the week checking began) the verified visits
   const teamsRead = readTeamsAll(db);
-  const [teamRows, perf, kept, list, visits, users, held] = await Promise.all([
+  const [teamRows, perfKept, kept, list, visits, users, held] = await Promise.all([
     teamsRead,
     // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none. A leader the sheet writes out in full (their phone is shorter) is found by the same
     // reading of a name, so their card makes the one read every other leader's card makes (the one read this adds to /api/call, for them only: without it their performance points are missing).
@@ -7087,6 +7105,8 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   }
   for (const [key, x] of seenBy) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
+  // The week being paid, worked out again when its record is from before it ended (pointsPerfStale_ above; never for the phone's card, which is this week).
+  const perf = !only && week === accomWeekOf(nowMs) && perfKept.ok && pointsPerfStale_(perfKept.rows, to) ? await pointsPerfAfresh_(db, week, nowMs) : perfKept;
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {
