@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #1015.**
+**As of 23 December 2026, after #1016.**
 
 ## In plain words
 
@@ -54,6 +54,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - One person written two ways (a shorter name on the phone, a curly apostrophe) is one row of the Points report, so nobody is paid twice and the blacklist holds.
 - A finished week of the Points report belongs to whoever led the team that week, even if the leader has since changed.
 - A leader's percentage counts every team they hold, a team with nothing as nothing, and last week's points are worked from the whole week.
+- The card that asks for minutes or MB no longer draws twice on a slow line, and on a phone the list of your own requests shows the status and the reason of a refusal.
 
 **Begun, not finished**
 

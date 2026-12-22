@@ -264,6 +264,19 @@ test('THE PAGE, RUN: no real account is said in words, in red, before the reques
   assert.ok(evil.HEAD.includes('&lt;img src=x'), 'escaped, not dropped');
 });
 
+test('THE PAGE, RUN: an older load that answers after a newer one writes nothing, so what Submit sends is what the screen shows (handbook Part 298)', async () => {
+  const waiting = [];
+  const S = { args: {}, filters: {}, rid: 1 };
+  const env = { S, srv: () => new Promise(r => waiting.push(r)), hcDevice_: () => 'dev1', today: () => '2026-12-21', eatDt_: v => String(v), col: (key, label, kind) => ({ key, label, kind }), advApprCls_: () => '' };
+  const screen = new Function(...Object.keys(env), 'var HEAD = "", ONROW = null;\n' + PAGE_FNS + '\nvar VIEWS = {};\n' + VIEW_FN + '\nreturn { view: VIEWS.advreq, head: function(){ return HEAD; } };')(...Object.values(env));
+  const first = screen.view(); S.rid = 2; const second = screen.view();
+  waiting[1](pageAnswer({ role: 'GMO' })); await second;
+  const drawnNow = screen.head();
+  waiting[0](pageAnswer({ role: 'MANAGER' })); await first;
+  assert.equal(screen.head(), drawnNow, 'the screen is the newer one');
+  assert.equal(S.advReq.role, 'GMO', 'and so is what Submit would send');
+});
+
 test('THE PAGE, RUN: everyone else keeps the picker and is told why, in words that say what to do', async () => {
   const unlinked = await drawn(pageAnswer({ mineWhy: 'unlinked', staff: [{ id: M1, name: 'DEMO MANAGER ONE', role: 'Manager', zone: DAR }] }));
   assert.ok(/<select[^>]*data-arg="staffId"/.test(unlinked.HEAD), 'the picker, as before');

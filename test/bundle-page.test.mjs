@@ -269,7 +269,8 @@ async function openCard(h) {
 const cardOf = head => head.slice(head.indexOf('<div class="card" id="bnrHost"'));
 
 test('THE CARD IS ASKED BESIDE THE UNCHANGED SCREEN AND DRAWN UNDER IT: one more ask for the same person, HEAD is the screen and then the card, and the screen\'s own head is kept apart for a redraw', async () => {
-  const db = mkdb({ bundle_requests: [row({ id: 'm1', kind: 'mb', amount: 400, status: 'served', decided_by: 'DEMO ACCOUNTANT ONE', created_at: iso(NOW - DAY) }), row({ id: 'm2', created_at: iso(NOW - HOUR) })] });
+  const db = mkdb({ bundle_requests: [row({ id: 'm1', kind: 'mb', amount: 400, status: 'served', decided_by: 'DEMO ACCOUNTANT ONE', created_at: iso(NOW - DAY) }), row({ id: 'm2', created_at: iso(NOW - HOUR) }),
+    row({ id: 'm3', kind: 'mb', amount: 250, status: 'rejected', auto: true, reject_reason: 'DEMO REASON <b>x</b>', created_at: iso(NOW - 2 * DAY) })] });
   const h = load(ADV_SRC, db, FO, { view: 'advreq', args: { staffId: 'IGNORED' } });
   const head = await openCard(h);
   assert.deepEqual(h.calls, [['bundleMine', { staffId: 'IGNORED', staffName: '', dev: 'dev1' }]], 'one more ask, the same three words the form is asked with');
@@ -280,11 +281,42 @@ test('THE CARD IS ASKED BESIDE THE UNCHANGED SCREEN AND DRAWN UNDER IT: one more
   assert.match(card, /<span>Kwa \/ For<\/span><b>DEMO OFFICER ONE<\/b>/); assert.match(card, /<span>Zone<\/span><span>DAR EAST<\/span>/);
   assert.match(card, /Una ombi ambalo halijahudumiwa: dakika \/ minutes\./, 'the open kind is told');
   assert.match(card, /<select id="bnrKind" onchange="return bnrKind_\(this\.value\)">/); assert.match(card, /<button class="btn w" type="button" onclick="return bnrSend_\(\)">Tuma ombi \/ Send request<\/button>/);
-  assert.match(card, /Maombi yako ya karibuni \/ Your latest requests/); assert.match(card, /<td>MB<\/td><td>400<\/td><td>✅ Imehudumiwa \/ Served<\/td>/);
+  // two columns that wrap: the request with its day under it, the status with the reason of a refusal under it (handbook Part 298)
+  assert.match(card, /Maombi yako ya karibuni \/ Your latest requests/); assert.match(card, /<th>Ombi \/ Request<\/th><th>Hali \/ Status<\/th><\/tr><\/thead>/);
+  const TD = '<td style="white-space:normal;vertical-align:top">';
+  assert.ok(card.includes(TD + '<b>400 MB</b><div class="fldnote">EAT '), 'the request and its day');
+  assert.ok(card.includes('</div></td>' + TD + '✅ Imehudumiwa / Served</td></tr>'), 'its status');
+  assert.ok(card.includes(TD + '<b>30 dakika / minutes</b>'), 'minutes read as minutes');
+  assert.ok(card.includes('<div class="fldnote">DEMO REASON &lt;b&gt;x&lt;/b&gt;</div></td></tr>'), 'the reason of a refusal is under its status, as text');
   assert.match(card, /hadi \/ up to 10,000/, 'the ceilings are the server\'s');
   assert.ok(!/undefined|NaN|\bnull\b/.test(card), 'no stray word');
   // every control is an inline handler: nothing is wired once and lost by a repaint
   for (const id of ['bnrKind', 'bnrMin', 'bnrNote']) assert.ok(new RegExp('id="' + id + '"[^>]*\\bon(change|input)=').test(card), id + ' is inline');
+});
+
+test('A SECOND LOAD OF THE SCREEN DRAWS ONE CARD: a tap on the refresh button or the menu while the first load is still coming leaves the card once, and an older answer that arrives last changes nothing (handbook Part 298)', async () => {
+  const waiting = [];
+  const h = load(ADV_SRC, mkdb(), FO, { view: 'advreq', answer: fn => fn === 'bundleMine' ? new Promise(r => waiting.push(r)) : undefined });
+  // the form of each load is built at once; the card's own answer is slower, as it is on a phone line
+  h.run("advReqBase_ = function(){ return Promise.resolve().then(function(){ HEAD = '<div id=\"base\">FORM</div>'; }); };");
+  const load_ = async () => { h.win.S.rid = (h.win.S.rid || 0) + 1; const p = h.win.VIEWS.advreq(); await settle(); return p; };
+  const start = () => { h.win.S.rid = (h.win.S.rid || 0) + 1; return h.win.VIEWS.advreq(); };
+  const answer = name => ({ ready: true, who: { name, id: 'DEMO/1', role: 'FIELD OFFICER', zone: 'DAR EAST' }, canAsk: true, limits: {}, open: {}, mine: [], social: [] });
+  const cards = () => (h.win.HEAD.match(/id="bnrHost"/g) || []).length;
+  // the older answer first
+  const first = start(); await settle(); const second = start(); await settle();
+  assert.equal(waiting.length, 2);
+  waiting[0](answer('DEMO OLDER LOAD')); await first;
+  waiting[1](answer('DEMO NEWER LOAD')); await second;
+  assert.equal(cards(), 1, 'one card');
+  assert.ok(h.win.HEAD.includes('DEMO NEWER LOAD') && !h.win.HEAD.includes('DEMO OLDER LOAD'));
+  // the older answer last
+  const third = start(); await settle(); const fourth = start(); await settle();
+  waiting[3](answer('DEMO FOURTH LOAD')); await fourth;
+  waiting[2](answer('DEMO THIRD LOAD')); await third;
+  assert.equal(cards(), 1, 'one card');
+  assert.ok(h.win.HEAD.includes('DEMO FOURTH LOAD') && !h.win.HEAD.includes('DEMO THIRD LOAD'), 'the older answer writes nothing');
+  assert.equal(h.run('BNR_.d.who.name'), 'DEMO FOURTH LOAD', 'nor does it change who the card would send for');
 });
 
 test('WHAT WAS TYPED SURVIVES A REPAINT: the boxes write into the card\'s own state, and the card drawn again shows them; changing the kind keeps the note', async () => {
@@ -347,7 +379,7 @@ test('SENDING: the confirmation names the person and the amounts, the ask carrie
   const card = cardOf(h.win.HEAD);
   assert.match(card, /✅ 30 dakika \/ min: limetumwa kwa wahasibu/); assert.match(card, /Una ombi ambalo halijahudumiwa: dakika \/ minutes/);
   assert.match(card, /Maombi yako ya karibuni/); assert.ok(!/id="bnrMin"[^>]*value="30"/.test(card), 'the boxes are empty again after a request');
-  assert.match(card, /<td>dakika \/ minutes<\/td><td>30<\/td><td>⬜ Haijahudumiwa \/ Not served<\/td>/);
+  assert.match(card, /<b>30 dakika \/ minutes<\/b><div class="fldnote">[^<]*<\/div><\/td><td style="white-space:normal;vertical-align:top">⬜ Haijahudumiwa \/ Not served<\/td>/);
   // the same press sent twice at once: one request, and the card says it was already sent
   const sid = sent[1].sid;
   const r2 = await portalApiTwice(db, FO, { dev: 'dev1', mb: '200', sid });
@@ -371,7 +403,7 @@ test('INSIDE THE INSTALLED APP THE PHONE\'S APPS GO WITH AN MB REQUEST: read a m
   await h.pause();
   assert.deepEqual(h.bridgeCalls.map(c => c[0]), ['hasUsageAccess', 'getAppUsage']);
   assert.deepEqual(h.bridgeCalls[1].slice(1), [MONTH_START, NOW, 60], 'the first of this month (East Africa time) to now, the biggest sixty');
-  assert.match(h.win.HEAD, /<tr><td>Instagram<\/td><td>3,200<\/td><\/tr>/); assert.match(h.win.HEAD, /Hizi ndizo programu 5 zilizotumia data nyingi/);
+  assert.match(h.win.HEAD, /<tr><td style="white-space:normal;overflow-wrap:anywhere">Instagram<\/td><td>3,200<\/td><\/tr>/); assert.match(h.win.HEAD, /Hizi ndizo programu 5 zilizotumia data nyingi/);
   h.fire(cardOf(h.win.HEAD), 'bnrMbIn', 'oninput', '1500');
   h.win.bnrSend_(); await settle();
   const sent = h.calls.find(c => c[0] === 'bundleRequest')[1];
@@ -381,7 +413,7 @@ test('INSIDE THE INSTALLED APP THE PHONE\'S APPS GO WITH AN MB REQUEST: read a m
   assert.equal(w.status, 'rejected'); assert.equal(w.auto, true); assert.equal(w.top_app, 'Instagram');
   const card = cardOf(h.win.HEAD);
   assert.match(card, /⛔ 1,500 MB: Ombi la MB limekataliwa kiotomatiki.*Instagram \(3,200 MB\)/s, 'the person reads why, on the card, where a toast would be gone');
-  assert.match(card, /<td>MB<\/td><td>1,500<\/td><td>⛔ Imekataliwa na mfumo \/ Refused by the system<\/td>/);
+  assert.match(card, /<b>1,500 MB<\/b><div class="fldnote">[^<]*<\/div><\/td><td style="white-space:normal;vertical-align:top">⛔ Imekataliwa na mfumo \/ Refused by the system<div class="fldnote">/, 'refused, with the reason under it');
   assert.match(card, /Ombi la MB linakataliwa kiotomatiki programu yako kubwa ikiwa ni mojawapo ya: <b>Instagram, Telegram, Facebook, TikTok<\/b>/, 'the rule is told before the person asks');
 });
 
@@ -431,8 +463,9 @@ test('THE CARD DRAWS THE FIVE BIGGEST APPS THE PHONE READ, and sends every app t
   h.fire(cardOf(head), 'bnrKind', 'onchange', 'mb'); await h.pause();
   const panel = h.win.HEAD.slice(h.win.HEAD.indexOf('id="bnrUsage"'));
   const table = panel.slice(0, panel.indexOf('</table>'));
-  assert.equal((table.match(/<tr><td>/g) || []).length, 5, 'five rows');
-  for (let i = 0; i < 5; i++) assert.ok(table.includes('<td>App' + i + '</td>'), 'App' + i);
+  assert.equal((table.match(/<tr><td[ >]/g) || []).length, 5, 'five rows');
+  // an app's name wraps, so that its MB stays on a phone's screen
+  for (let i = 0; i < 5; i++) assert.ok(table.includes('<td style="white-space:normal;overflow-wrap:anywhere">App' + i + '</td><td>'), 'App' + i);
   assert.ok(!table.includes('App5') && !table.includes('App8'), 'the sixth and the ones after it are not drawn');
   h.fire(cardOf(h.win.HEAD), 'bnrMbIn', 'oninput', '100'); h.win.bnrSend_(); await settle();
   assert.equal(h.calls.find(c => c[0] === 'bundleRequest')[1].usage.apps.length, 9, 'all nine go: the server keeps what it keeps');
