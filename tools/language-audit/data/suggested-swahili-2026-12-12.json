@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 390,
+    "k": 394,
     "n": 122,
-    "sure": 2336
+    "sure": 2358
   },
   "made": "2026-12-12",
   "rows": {
@@ -17311,7 +17311,163 @@
       "flag": "k",
       "note": "already Swahili",
       "sw": "Februari"
+    },
+    "EN-bf2426": {
+      "en": "every retirement waiting to be checked",
+      "flag": "",
+      "note": "",
+      "sw": "kila retirement inayosubiri kukaguliwa"
+    },
+    "EN-67e70c": {
+      "en": "Advance",
+      "flag": "k",
+      "note": "kept as it is",
+      "sw": "Advance"
+    },
+    "EN-76e8d8": {
+      "en": "Imprest",
+      "flag": "k",
+      "note": "kept as it is",
+      "sw": "Imprest"
+    },
+    "EN-73d3ae": {
+      "en": "Triangle",
+      "flag": "k",
+      "note": "kept as it is",
+      "sw": "Triangle"
+    },
+    "EN-c32bed": {
+      "en": "fill the two feedback boxes (required)",
+      "flag": "",
+      "note": "",
+      "sw": "jaza visanduku viwili vya maoni (lazima)"
+    },
+    "EN-607347": {
+      "en": "the month is the sum",
+      "flag": "",
+      "note": "",
+      "sw": "mwezi ni jumla yake"
+    },
+    "EN-bb09eb": {
+      "en": "opens newest first",
+      "flag": "",
+      "note": "",
+      "sw": "mpya zaidi hufunguliwa kwanza"
+    },
+    "EN-6725ad": {
+      "en": "No officer of these teams has signed in with a staff ID yet.",
+      "flag": "",
+      "note": "",
+      "sw": "Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado."
+    },
+    "EN-cd232f": {
+      "en": "An officer appears here under their HR name once they sign in with the team code and their staff ID.",
+      "flag": "",
+      "note": "",
+      "sw": "Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake."
+    },
+    "EN-3a5bfd": {
+      "en": "the grouped answer is not available",
+      "flag": "",
+      "note": "",
+      "sw": "jibu lililopangwa kwa makundi halipatikani"
+    },
+    "EN-d66769": {
+      "en": "What do the stars beside my name mean?",
+      "flag": "",
+      "note": "",
+      "sw": "Nyota kando ya jina langu zinamaanisha nini?"
+    },
+    "EN-3c2fb5": {
+      "en": "Press the car button at the top of HOPE Calls. Choose Morning, Evening, Fuel, Car wash, Fault, Tyre, Accident, Equipment or Licence, fill it in, take the camera photos (none for equipment or licence) and Send. Kilometres, wash and equipment are once a day. No car button? Close and reopen the app; still none, ask the GMO.",
+      "flag": "",
+      "note": "",
+      "sw": "Bonyeza kitufe cha gari juu ya HOPE Calls. Chagua Asubuhi, Jioni, Mafuta, Kuosha, Hitilafu, Tairi, Ajali, Vifaa au Leseni, jaza, piga picha za kamera (Vifaa na Leseni hazihitaji) kisha Tuma. Kilomita, kuosha na vifaa ni mara moja kwa siku. Hakuna kitufe cha gari? Funga app uifungue tena; bado hakipo, muulize GMO."
+    },
+    "EN-391483": {
+      "en": "In the menu, under HOPE Management, open Magari / Cars. It shows yesterday and today, or up to 31 days: your teams' cars, drivers, kilometres, fuel, washes, faults, tyres, accidents and equipment; Licences shows each car's licence. Tap a report for its photos. Excel, JPG and CSV are there.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye menyu, chini ya HOPE Management, fungua Magari / Cars. Inaonyesha jana na leo, au hadi siku 31: magari ya timu zako, madereva, kilomita, mafuta, kuosha, hitilafu, matairi, ajali na vifaa; Leseni inaonyesha leseni ya kila gari. Gusa ripoti kuona picha zake. Excel, JPG na CSV zipo."
+    },
+    "EN-42bb23": {
+      "en": "How does a driver report a car accident?",
+      "flag": "",
+      "note": "",
+      "sw": "Dereva anaripotije ajali ya gari?"
+    },
+    "EN-de6963": {
+      "en": "First make sure people are safe. In HOPE Calls press the car button, then Accident: the date, time, place, what you were doing, the kind and what happened, with 3 to 6 photos, then Send. Tell your GMO as well.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwanza hakikisha watu wako salama. Kwenye HOPE Calls bonyeza kitufe cha gari, kisha Ajali: tarehe, saa, mahali, ulichokuwa unafanya, aina na kilichotokea, pamoja na picha 3 hadi 6, kisha Tuma. Mjulishe GMO wako pia."
+    },
+    "EN-9ecb22": {
+      "en": "Why is a person's role red on Ripoti?",
+      "flag": "",
+      "note": "",
+      "sw": "Kwa nini cheo cha mtu ni chekundu kwenye Ripoti?"
+    },
+    "EN-6a0319": {
+      "en": "What is the Staff ID box on the leader sign-in for?",
+      "flag": "",
+      "note": "",
+      "sw": "Kisanduku cha Staff ID kwenye kuingia kwa kiongozi ni cha nini?"
+    },
+    "EN-525383": {
+      "en": "What is the Staff ID yangu / My Staff ID card on the Dashboard for?",
+      "flag": "",
+      "note": "",
+      "sw": "Kadi ya Staff ID yangu / My Staff ID kwenye Dashboard ni ya nini?"
+    },
+    "EN-279be9": {
+      "en": "What do the boards by leader at the foot of the Weekly Report show?",
+      "flag": "",
+      "note": "",
+      "sw": "Mbao za viongozi chini ya Ripoti ya Wiki zinaonyesha nini?"
+    },
+    "EN-3f6242": {
+      "en": "How do I register a customer's complaint?",
+      "flag": "",
+      "note": "",
+      "sw": "Ninaandikishaje malalamiko ya mteja?"
+    },
+    "EN-9281a6": {
+      "en": "How does a GMO switch off a Field Officer who has left?",
+      "flag": "",
+      "note": "",
+      "sw": "GMO anamzimaje Field Officer aliyeondoka?"
+    },
+    "EN-10ac6e": {
+      "en": "How do I give HOPE Calls the Usage access permission?",
+      "flag": "",
+      "note": "",
+      "sw": "Ninaipaje HOPE Calls ruhusa ya Usage access?"
+    },
+    "EN-610881": {
+      "en": "That feedback no longer exists.",
+      "flag": "",
+      "note": "",
+      "sw": "Maoni hayo hayapo tena."
+    },
+    "EN-9eece1": {
+      "en": "Settings or User management permission required.",
+      "flag": "",
+      "note": "",
+      "sw": "Inahitaji ruhusa ya Mipangilio au ya usimamizi wa watumiaji."
+    },
+    "EN-f3d0bc": {
+      "en": "the settings row could not be read",
+      "flag": "",
+      "note": "",
+      "sw": "mstari wa mipangilio haukuweza kusomwa"
+    },
+    "EN-fcc4cc": {
+      "en": "BLOCKED",
+      "flag": "k",
+      "note": "kept as it is",
+      "sw": "BLOCKED"
     }
   },
-  "total": 2884
+  "total": 2910
 }

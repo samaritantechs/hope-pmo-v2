@@ -221,3 +221,114 @@ test('the page: the car button is hidden until the start-up says driver or car w
   const max = Number(/maxBytes: (\d+) \* 1024/.exec(mod)[1]) * 1024;
   assert.ok(max < F.PHOTO_MAX_BYTES, 'the camera shrinks below the server\'s ceiling');
 });
+
+/* THE OLD APP'S OTHER REPORTS (handbook Part 286): tyre exchange, accident, equipment check and licence. */
+const ACCIDENT = { date: DAY, time: '08:30', location: ' Kariakoo, barabara ya mfano ', activity: 'Kurudi ofisini', type: 'Kugongana', note: 'Gari liligongwa nyuma', cause: 'Breki za ghafla',
+  damage: 'Taa ya nyuma', witnesses: 'Abiria mmoja', medical: false, police: true };
+const LICENCE = { number: 'TZ 1234 ABC', expiry: '2027-06-05', status: 'valid' };
+
+test('the car screen offers the other reports and shows the car\'s licence on file, once the file is run', async () => {
+  const db = await book();
+  const d = await mine(db, 'd1');
+  assert.deepEqual([d.more, d.licence], [true, null]);
+  for (const k of ['tyre', 'accident', 'equipment', 'licence']) assert.ok(F.FLEET_KINDS.includes(k), k);
+  await save(db, 'd1', { kind: 'licence', report: uuid(1), ...LICENCE, photos: [] });
+  assert.deepEqual((await mine(db, 'd1')).licence, { number: 'TZ 1234 ABC', expiry: '2027-06-05', status: 'valid' });
+  // the newest is the one on file, whoever wrote it
+  await save(db, 'd1', { kind: 'licence', report: uuid(2), number: 'TZ 9999 XYZ', expiry: '2028-01-01', status: 'valid' }, NOW + 1000);
+  assert.equal((await mine(db, 'd1', NOW + 2000)).licence.number, 'TZ 9999 XYZ');
+});
+
+test('a tyre exchange: which tyre and its cost, with the invoice photos', async () => {
+  const db = await book();
+  await refused(save(db, 'd1', { kind: 'tyre', report: uuid(1), side: 'XX', cost: 5000 }), /Choose the tyre/);
+  await refused(save(db, 'd1', { kind: 'tyre', report: uuid(1), side: 'FL', cost: 0 }), /cost/);
+  await refused(save(db, 'd1', { kind: 'tyre', report: uuid(1), side: 'FL', cost: 5000, photos: [] }), /Take the 3 photos/);
+  await save(db, 'd1', { kind: 'tyre', report: uuid(1), side: 'RR', cost: '150,000', note: 'tairi jipya' });
+  const [r] = db._dump('fleet_logs');
+  assert.deepEqual([r.kind, r.cost, r.note, r.details, r.photos], ['tyre', 150000, 'tairi jipya', { side: 'RR' }, 3]);
+  assert.equal(stored(db).length, 3);
+  assert.deepEqual((await mine(db, 'd1')).sent.map(s => [s.kind, s.cost, s.details]), [['tyre', 150000, { side: 'RR' }]]);
+  // not once a day: a second tyre the same day is a second report
+  await save(db, 'd1', { kind: 'tyre', report: uuid(2), side: 'FL', cost: 100000 });
+  assert.equal(db._dump('fleet_logs').length, 2);
+});
+
+test('an accident: the old app\'s form, three to six photos; the driver\'s own day shows the time and place alone', async () => {
+  const db = await book();
+  const bad = async (p, words) => refused(save(db, 'd1', { kind: 'accident', report: uuid(1), ...ACCIDENT, ...p }), words);
+  await bad({ date: '' }, /date of the accident/);
+  await bad({ date: '2026-12-23' }, /date of the accident/);      // not in the future
+  await bad({ date: '2025-12-01' }, /date of the accident/);      // not more than a year back
+  await bad({ date: '2026-02-30' }, /date of the accident/);      // a day that is not
+  await bad({ time: '25:00' }, /time of the accident/);
+  await bad({ location: ' ' }, /where the accident happened/);
+  await bad({ activity: '' }, /what you were doing/);
+  await bad({ type: '' }, /kind of accident/);
+  await bad({ note: '' }, /Describe what happened/);
+  await bad({ photos: [PHOTO, PHOTO] }, /Take the 3 photos/);
+  await bad({ photos: Array(7).fill(PHOTO) }, /could not be read or is too big/);
+  assert.deepEqual([db._dump('fleet_logs').length, stored(db).length], [0, 0]);
+  await save(db, 'd1', { kind: 'accident', report: uuid(1), ...ACCIDENT, time: '8:30', photos: [PHOTO, PHOTO, PHOTO, PHOTO] });
+  const [r] = db._dump('fleet_logs');
+  assert.deepEqual([r.kind, r.note, r.photos, r.driver, r.plate], ['accident', 'Gari liligongwa nyuma', 4, 'DEREVA MFANO', 'T123ABC']);
+  assert.deepEqual(r.details, { date: DAY, time: '08:30', location: 'Kariakoo, barabara ya mfano', activity: 'Kurudi ofisini', type: 'Kugongana', cause: 'Breki za ghafla', damage: 'Taa ya nyuma',
+    witnesses: 'Abiria mmoja', medical: false, police: true });
+  assert.equal(stored(db).length, 4);
+  // what the office adds later is never shown to the phone
+  Object.assign(r.details, { action: 'onyo', paidBy: 'Ofisi', actionBy: 'ADMIN ONE' });
+  r.repair_cost = 90000;
+  const m = await mine(db, 'd1');
+  assert.deepEqual(m.sent[0].details, { time: '08:30', location: 'Kariakoo, barabara ya mfano' });
+  assert.ok(!/onyo|Ofisi|90000|ADMIN ONE/.test(JSON.stringify(m)), JSON.stringify(m));
+});
+
+test('the equipment check: once a day, no photos, each item its own tick', async () => {
+  const db = unique(await book());
+  await save(db, 'd1', { kind: 'equipment', report: uuid(1), spareTyre: true, wheelSpanner: false, triangle: true, fireExtinguisher: true, note: 'spana haipo', photos: THREE });
+  const [r] = db._dump('fleet_logs');
+  assert.deepEqual([r.kind, r.note, r.details, r.photos], ['equipment', 'spana haipo', { spareTyre: true, wheelSpanner: false, triangle: true, fireExtinguisher: true }, 0]);
+  assert.equal(stored(db).length, 0, 'whatever is sent, the check stores no photo');
+  await refused(save(db, 'd1', { kind: 'equipment', report: uuid(2) }), /already been sent today/);
+  assert.equal((await save(db, 'd1', { kind: 'equipment', report: uuid(3) }, NOW + 86400000)).already, false);
+});
+
+test('a licence: number, expiry and status; the same one is refused within a day, however it is spaced', async () => {
+  const db = await book();
+  const bad = async (p, words) => refused(save(db, 'd1', { kind: 'licence', report: uuid(1), ...LICENCE, ...p }), words);
+  await bad({ number: ' ' }, /licence number/);
+  await bad({ expiry: '05/06/2027' }, /date the licence expires/);
+  await bad({ expiry: '1999-12-31' }, /date the licence expires/);
+  await bad({ status: 'fine' }, /licence status/);
+  await save(db, 'd1', { kind: 'licence', report: uuid(1), ...LICENCE, photos: THREE });
+  assert.equal(stored(db).length, 0, 'a licence carries no photo');
+  await refused(save(db, 'd1', { kind: 'licence', report: uuid(2), ...LICENCE, number: 'tz1234abc' }), /already been recorded/);
+  assert.deepEqual(await save(db, 'd1', { kind: 'licence', report: uuid(1), ...LICENCE }), { ok: true, kind: 'licence', already: true });
+  // a changed status is a new record, and after a day the same one may be filed again
+  await save(db, 'd1', { kind: 'licence', report: uuid(3), ...LICENCE, status: 'expiring' });
+  assert.equal((await save(db, 'd1', { kind: 'licence', report: uuid(4), ...LICENCE }, NOW + 2 * 86400000)).already, false);
+});
+
+test('before db/RUN-ME-135: the five reports as before, the other four refused by the file\'s name, and nothing stored', async () => {
+  const gone = { missingColumns: { fleet_logs: ['details', 'status', 'repair_cost', 'closed_by', 'closed_at'] } };
+  const db = await book({}, gone);
+  const d = await mine(db, 'd1');
+  assert.deepEqual([d.ok, d.more, d.licence, d.car.plate], [true, undefined, undefined, 'T123ABC']);
+  for (const p of [{ kind: 'tyre', side: 'FL', cost: 5 }, { kind: 'accident', ...ACCIDENT }, { kind: 'equipment' }, { kind: 'licence', ...LICENCE }])
+    await refused(save(db, 'd1', { report: uuid(1), ...p }), /RUN-ME-135/);
+  assert.deepEqual([db._dump('fleet_logs').length, stored(db).length], [0, 0]);
+  await save(db, 'd1', { kind: 'morning', report: uuid(2), odometer: 45100 });
+  await save(db, 'd1', { kind: 'fault', report: uuid(3), faults: [{ type: 'Lights', description: 'taa' }] });
+  assert.equal(db._dump('fleet_logs').length, 2);
+  assert.deepEqual((await mine(db, 'd1')).sent.map(s => s.kind), ['morning', 'fault']);
+});
+
+test('the phone page\'s words for the tyres, the equipment and the licence are the server\'s', async () => {
+  const mod = fs.readFileSync(new URL('../public/mod/fleetdriver.js', import.meta.url), 'utf8');
+  const { TYRE_SIDES, EQUIPMENT_ITEMS, LICENCE_STATUS, MORE_KINDS } = await import('../api/_lib/fleet.js');
+  const object = name => Function('return ' + new RegExp('var ' + name + ' = (\\{[^\\n]*?\\});').exec(mod)[1])();
+  assert.deepEqual(object('TYRES_'), { ...TYRE_SIDES });
+  assert.deepEqual(object('ITEMS_'), { ...EQUIPMENT_ITEMS });
+  assert.deepEqual(object('LICENCE_'), { ...LICENCE_STATUS });
+  for (const k of MORE_KINDS) assert.match(mod, new RegExp('\\b' + k + ':\\s+\\{'), 'the screen knows the kind ' + k);
+});

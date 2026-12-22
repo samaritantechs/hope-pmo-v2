@@ -1,4 +1,4 @@
-/* THE REST OF THE CAR RECORDS -- db/RUN-ME-135 (docs/HANDOFF.md Part 284).
+/* THE REST OF THE CAR RECORDS -- db/RUN-ME-135 (docs/HANDOFF.md Part 285).
 
    The file is handed to the owner to run on the live book. It passes here only when:
 
@@ -62,7 +62,8 @@ check(!first.err && first.out === '5|t|t'.replace(/\|/g, '\t'), 'the file runs a
 const second = asEditor(FILE);
 check(!second.err && second.out === first.out, 'run a second time it answers the same and fails nothing (got ' + JSON.stringify(second) + ')');
 check(sh('select id, kind, day, cost, note, team from public.fleet_logs order by id;') === beforeRows, 'the reports from before are as they were');
-check(sh("select tab, message <> '', sw_message <> '' from public.hints where tab = 'fleet';").trim() === 'fleet\tt\tt', 'run twice, the Magari screen has its one tip in both languages');
+check(sh("select count(*), count(distinct message), bool_and(sw_message <> '') from public.hints where tab = 'fleet';").trim() === '2\t2\tt', 'run twice, the Magari screen has its two tips, each once and in both languages');
+check(sh("select count(*) from pg_indexes where indexname = 'fleet_logs_licences';").trim() === '1', 'the licence lookup has its index');
 check(sh("select string_agg(distinct coalesce(status, 'NULL'), ',') from public.fleet_logs;").trim() === 'pending', 'every report from before reads pending');
 
 // the kinds
