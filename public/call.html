@@ -1207,7 +1207,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-a';
+var CALL_BUILD = '2026-12-22-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3533,6 +3533,9 @@ function drawReports(){
   var scopeHtml = '<div class="hint" id="repScope" style="color:var(--soft)">Wigo / Scope: ' + esc(scopeTxt) + ' \u00B7 Timu yako / Your team: ' + esc(d.debugHomeTeam||'\u2014') + '</div>';
   /* THE CALL COUNTING RULE: the server states it (d.rulePf; d.rule on the screens that count numbers rung), so nobody reads one figure as the other. */
   var ruleHtml = (d.rulePf || d.rule) ? '<div class="hint" id="repRule" style="color:var(--soft)">' + esc(d.rulePf || d.rule) + '</div>' : '';
+  /* WHICH ROLES THIS LIST HOLDS (the owner, 12 Dec 2026: "Ripoti visibility hierarchy by role, settings-configurable"; handbook Part 272). The SERVER leaves out the lines a leader is
+     not given (api/_lib/ripoti-view.js) and says so here (d.viewNote), so that a short list is not read as a team with nobody on it. Drawn as text, only where it limited this leader. */
+  var viewHtml = d.viewNote ? '<div class="hint" id="repView" style="color:var(--soft)">' + esc(d.viewNote) + '</div>' : '';
   /* WHO IS ON THIS LIST (handbook Part 215). An officer is listed only once they have signed in with their staff ID, under the name HR holds for it; a
      registration with no staff ID is never named, and its calls of the period sit on one "Usajili wa zamani" line a team. The server says so when there is
      something to say (d.namesNote): what that line is, that nobody of these teams has signed in by staff ID yet, or which file the database still
@@ -3620,7 +3623,7 @@ function drawReports(){
           + '<td class="r">' + (oHref !== '#' ? '<a class="callbtn" href="tel:' + oHref + '" title="' + esc(u.phone) + '">\uD83D\uDCDE</a>' : '<span class="callbtn" style="opacity:.3">\uD83D\uDCDE</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>'
     /* UNDER THE TABLE: what the screen covers, what it counts, and who is on it. The JPG leaves these out, as it always left every hint out. */
-    + '<div class="rpfoot">' + scopeHtml + ruleHtml + (d.staffIdRule ? namesHtml : '') + roleFootHtml_(d, users) + '</div>';
+    + '<div class="rpfoot">' + scopeHtml + ruleHtml + viewHtml + (d.staffIdRule ? namesHtml : '') + roleFootHtml_(d, users) + '</div>';
   $('#repFrom').onchange = function(){ S.repFrom = this.value; renderReports(); };
   $('#repTo').onchange = function(){ S.repTo = this.value; renderReports(); };
   $('#repTeam').onchange = function(){ S.repTeam = this.value; renderReports(); };

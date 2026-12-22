@@ -311,6 +311,26 @@ test('WHAT RED MEANS, AND THE AVERAGES, STAND UNDER THE TABLE IN THE FOOT, AFTER
   assert.ok(!x.html.includes('<img') && x.html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'the server\'s words are drawn as text');
 });
 
+test('WHICH ROLES A LEADER IS GIVEN IS SAID IN THE FOOT, ONCE, AFTER WHAT A CALL IS AND BEFORE WHO IS ON THE LIST, DRAWN AS TEXT, AND NEVER WHEN THE SERVER SENT NOTHING (handbook Part 272)', () => {
+  const note = 'Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / In Ripoti you see yourself and these roles only: Officer. The limit is set in Settings by an administrator.';
+  const r = drawn({ ...RA, viewNote: note, namesNote: 'Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili / The line is calls made under registrations' });
+  const foot = r.at('<div class="rpfoot">');
+  assert.ok(foot > 0 && r.at('id="repScope"') > foot && r.at('id="repRule"') > r.at('id="repScope"') && r.at('id="repView"') > r.at('id="repRule"')
+    && r.at('id="repNames"') > r.at('id="repView"') && r.at('id="repRoleRule"') > r.at('id="repNames"'), 'the scope, what a call is, the roles you are given, who is on the list, and last what red means');
+  assert.match(r.html, /<div class="hint" id="repView" style="color:var\(--soft\)">Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer\./, 'a hint like the others');
+  assert.equal(r.html.split('id="repView"').length - 1, 1, 'said once');
+  assert.ok(r.html.includes('In Ripoti you see yourself and these roles only: Officer.'), 'both languages, as the server wrote them');
+  // where the server sent no note nothing is drawn: a leader with no limit is told nothing of one
+  assert.ok(drawn(RA).at('id="repView"') < 0 && drawn(RA).at('In Ripoti you see') < 0);
+  assert.ok(drawn({ ...RA, viewNote: '' }).at('id="repView"') < 0, 'an empty note draws nothing');
+  // the server's words are drawn as text
+  const evil = '<img src=x onerror=alert(1)>';
+  const x = drawn({ ...RA, viewNote: evil });
+  assert.ok(!x.html.includes('<img') && x.html.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  // the page decides nothing: it holds no list of levels and no rule, only the note it was sent
+  assert.ok(!/RIPOTI_VISIBILITY|allowOf|viewRulesOf/.test(RIPOTI), 'the page knows nothing of the rule');
+});
+
 test('THE PICTURE SAYS WHAT RED MEANS ITSELF: the WhatsApp group has no foot to read, so one line (and the averages of the roles in it) goes under the caption, only when somebody in it is red', () => {
   const i = CALL.indexOf('function $(s,r)'), j = CALL.indexOf('function isoToday('), k = CALL.indexOf('var CALL_CAT_LABEL_ ='), l = CALL.indexOf('/* ================= Ripoti -> JPG');
   const sb = vm.createContext({ console }); vm.runInContext(CALL.slice(i, j) + '\n' + CALL.slice(k, l), sb, { filename: 'call.html (Ripoti helpers)' });
@@ -329,7 +349,7 @@ test('THE PICTURE SAYS WHAT RED MEANS ITSELF: the WhatsApp group has no foot to 
 });
 
 test('THE SERVER SENDS THE MARK AND THE AVERAGES THE PAGE DRAWS, AND THE PHONE PAGE\'S BUILD MOVED SO THE INSTALLED APP TAKES THE NEW PAGE', () => {
-  assert.match(CALL, /var CALL_BUILD = '2026-12-22-a';/, 'the page changed: its build moved');
+  assert.match(CALL, /var CALL_BUILD = '2026-12-22-b';/, 'the page changed: its build moved');
   assert.ok(read('api/_lib/role-reach.js').includes('reachLow'), 'the one place that decides sets the mark');
   for (const w of ['roleAvg', 'roleNote']) assert.ok(CORE.includes(w), 'the report answers ' + w);
   assert.ok(/out\.roleAvg = legendOf\(out\.users, avgs, lostLine_\)/.test(CORE) && /out\.roleNote = ROLE_NOTE/.test(CORE), 'the averages and the note come from the one place');

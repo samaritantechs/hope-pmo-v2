@@ -4019,6 +4019,34 @@
    "what happens if I leave the list of apps that refuse MB blank",
    "naweza kuongeza programu nyingine kwenye orodha ya kukataa",
    "can I add another app to the refusing list"
+  ],
+  "calls-ripoti-who-sees-whom": [
+   "kwa nini ripoti yangu inaonyesha maafisa tu",
+   "kwa nini sioni meneja kwenye ripoti",
+   "nani anaona nani kwenye ripoti ya simu",
+   "vyeo gani ninavyoona kwenye ripoti",
+   "kwa nini gmo mwingine hayupo kwenye ripoti yangu",
+   "nawezaje kuona vyeo vingine kwenye ripoti",
+   "why can't I see the managers on ripoti",
+   "which roles can a manager see on ripoti",
+   "who sees whom on the calls report",
+   "why does my ripoti only show officers",
+   "can a gmo see other gmos on ripoti",
+   "who decides which roles I see on ripoti"
+  ],
+  "admin-ripoti-visibility": [
+   "nawezaje kuchagua nani anaona nani kwenye ripoti",
+   "wapi ninaweka kikomo cha ripoti kwa kila cheo",
+   "how do i let a manager see the gmo on ripoti",
+   "where in settings do i choose who sees whom on ripoti",
+   "nataka gmo aone vyeo vyote kwenye ripoti",
+   "how do i switch off the limit on ripoti",
+   "what format does the ripoti visibility setting take",
+   "inakuwaje nikiandika kistari kwenye mipaka ya ripoti",
+   "can a manager be allowed to see every role on ripoti",
+   "does the ripoti limit apply to the administrator",
+   "kikomo cha ripoti kinaanza kutumika baada ya muda gani",
+   "what happens if a part of the ripoti visibility line is mistyped"
   ]
  }
 }

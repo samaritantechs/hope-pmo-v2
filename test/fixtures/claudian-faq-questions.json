@@ -1567,6 +1567,51 @@
 "programu za kukataa MB zimewekwa wapi kwenye settings",
 "where in settings are the apps that refuse MB set"
 ]
+},
+"ripoti-who-sees-whom": {
+"direct": [
+"kwa nini siwaoni vyeo vingine kwenye ripoti",
+"why can't I see some roles on ripoti",
+"mbona ripoti yangu ina maafisa tu",
+"why does my ripoti only show officers",
+"sioni meneja wala gmo kwenye ripoti yangu",
+"I cannot see the managers on ripoti",
+"vyeo gani ninavyoona kwenye ripoti",
+"which roles do I see on ripoti",
+"nani anaona nani kwenye ripoti",
+"who sees whom on ripoti",
+"kwa nini gmo mwenzangu hayupo kwenye ripoti",
+"why is the other gmo not on my ripoti",
+"maafisa wa bike hawaonekani kwenye ripoti yangu",
+"can a manager see a gmo on ripoti"
+],
+"near": [
+"ripoti inaonyesha nini",
+"why is a role red on ripoti",
+"how do I download ripoti as a picture",
+"timu zangu zinaonekana wapi kwenye ripoti"
+]
+},
+"ripoti-visibility-setting": {
+"direct": [
+"ninachaguaje nani anaona nani kwenye ripoti",
+"how do I choose who sees whom on ripoti",
+"nawezaje kumruhusu meneja kuona gmo kwenye ripoti",
+"how can I let a manager see the gmo on ripoti",
+"wapi ninaweka kikomo cha ripoti kwa kila cheo",
+"where do I set the limit of ripoti for each role",
+"nataka meneja aone vyeo vyote kwenye ripoti",
+"I want a gmo to see every role on ripoti",
+"ninawezaje kuzima kikomo cha ripoti",
+"how do I switch off the ripoti visibility rule",
+"mpangilio wa nani anaona nani kwenye ripoti uko wapi",
+"where is the setting of who sees whom on ripoti"
+],
+"near": [
+"ninabadilishaje nambari ya chini ya simu kwenye settings",
+"how do I change the minimum seconds that count as a call",
+"where do I switch the helper on and off"
+]
 }
 },
 "uncovered": [

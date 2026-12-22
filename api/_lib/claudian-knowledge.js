@@ -235,7 +235,7 @@ export const TAB_NOTES = {
   devlock: ['Locking', 'Lock a leaver\'s company phone.'],
   devunlock: ['Unlocking', 'Give a company phone back.'],
   upload: ['Upload Reports', 'Upload the day\'s files (defaulters initial and current, expected, payments, approvals).'],
-  settings: ['Settings', 'Business settings, the system open/closed switch, app-only roles, the announcement, cleaning old reports, and the Claudian-PMO switch. Roles & access, Access codes and Field officer accounts moved to User management.'],
+  settings: ['Settings', 'Business settings, the system open/closed switch, app-only roles, who sees whom on Ripoti, the announcement, cleaning old reports, and the Claudian-PMO switch. Roles & access, Access codes and Field officer accounts moved to User management.'],
   usermgmt: ['User management', 'Roles & access (which screens a role sees), Access codes (the sign-in) and Field officer accounts: carved off Settings onto a tab of their own 12 Dec, since Settings was getting large. Change my code stays on Settings.'],
   perf: ['Best of / Rekodi', 'Best teams and leaders by week, month and year.'],
   audit: ['Audit log', 'Who changed what, and when.'],

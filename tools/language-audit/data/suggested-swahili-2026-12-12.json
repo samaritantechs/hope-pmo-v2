@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 385,
+    "k": 386,
     "n": 118,
-    "sure": 2313
+    "sure": 2317
   },
   "made": "2026-12-12",
   "rows": {
@@ -1418,6 +1418,12 @@
       "note": "",
       "sw": "Je, Jumamosi inahesabiwa? Sikukuu na siku zisizo za uwandani: ondoa siku hiyo na ugawe upya mfuko kwa zilizobaki."
     },
+    "EN-14ad07": {
+      "en": "Why can't I see some roles on Ripoti?",
+      "flag": "",
+      "note": "",
+      "sw": "Kwa nini siwaoni vyeo vingine kwenye Ripoti?"
+    },
     "EN-14c8d1": {
       "en": "Active portfolio",
       "flag": "",
@@ -1957,6 +1963,12 @@
       "flag": "n",
       "note": "FO = field officer (afisa wa uwandani); kept short as a tab name",
       "sw": "Maoni ya FO"
+    },
+    "EN-1bccab": {
+      "en": "Settings, the card \"Who sees whom on Ripoti\". Each part is \"role: the roles it sees\", separated by ; for example Manager: Officer; GMO: Manager, Officer, Bike. The word all lets a role see every role; a dash (-) switches the whole rule off; blank = Manager sees Officer, GMO sees Manager, Officer and Bike. An administrator is never limited. It takes effect within a minute.",
+      "flag": "",
+      "note": "",
+      "sw": "Settings, kadi \"Ripoti: nani anaona nani\". Kila sehemu ni \"cheo: vyeo anavyoona\", ikitenganishwa kwa ; mfano Manager: Officer; GMO: Manager, Officer, Bike. Neno all linampa cheo kuona vyeo vyote; kistari (-) kinazima sheria yote; wazi = Manager anaona Officer, GMO anaona Manager, Officer na Bike. Msimamizi hapunguzwi kamwe. Inaanza ndani ya dakika moja."
     },
     "EN-1bd395": {
       "en": "nothing needed moving.",
@@ -3391,6 +3403,12 @@
       "flag": "",
       "note": "",
       "sw": "Aliyeamua"
+    },
+    "EN-31e99d": {
+      "en": "On Ripoti a leader sees themselves and only the roles their own role is given: a Manager sees Officer; a GMO sees Manager, Officer and Bike. A role with no limit sees every role of its teams. The line under the table names the roles you see. Roles left out are not in the list, the team table or the totals. The administrator changes it: ask {contactsEn}.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye Ripoti kiongozi anaona yeye mwenyewe na vyeo ambavyo cheo chake kimepewa tu: Manager anaona Officer; GMO anaona Manager, Officer na Bike. Cheo kisichowekewa kikomo kinaona vyeo vyote vya timu zake. Mstari wa chini ya jedwali unataja vyeo unavyoona. Vyeo vilivyoachwa havimo kwenye orodha, jedwali la timu wala jumla. Mabadiliko yanafanywa na msimamizi: muulize {contactsSw}."
     },
     "EN-320005": {
       "en": "LEGAL No",
@@ -12506,6 +12524,12 @@
       "note": "",
       "sw": "Dirisha la utoaji liko wazi tayari."
     },
+    "EN-b8d6a7": {
+      "en": "[call] the Ripoti visibility row could not be read: {1}",
+      "flag": "k",
+      "note": "a line for the log, never shown to a person",
+      "sw": "[call] the Ripoti visibility row could not be read: {1}"
+    },
     "EN-b907e5": {
       "en": "{1}: {2} / {3} lines",
       "flag": "",
@@ -16688,6 +16712,12 @@
       "note": "",
       "sw": "Ni mkopo tu ambao meneja ameuidhinisha lakini fedha HAZIJATOLEWA na idara ya fedha unaoweza kubatilishwa -- pesa haijahama, kwa hiyo hakuna cha kurudisha benki."
     },
+    "EN-fa8df6": {
+      "en": "How do I choose who sees whom on Ripoti?",
+      "flag": "",
+      "note": "",
+      "sw": "Ninachaguaje nani anaona nani kwenye Ripoti?"
+    },
     "EN-faaa0b": {
       "en": "{1} days, {2} to {3}",
       "flag": "",
@@ -17121,5 +17151,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2852
+  "total": 2857
 }
