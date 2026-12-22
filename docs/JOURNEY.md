@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #1014.**
+**As of 22 December 2026, after #1015.**
 
 ## In plain words
 
@@ -50,6 +50,10 @@ The owner's order of 21 December: a list of where the work stands says what each
 - When a person taps their stars in HOPE Calls, their points for this week now show under them: calls, daily tasks and follow-up visits (a leader also performance), the level reached and what the next one needs. No money is shown.
 - Managers now sign in to HOPE Calls with their staff ID, as field officers do: a wrong ID, for either, tells the person to check with their GMO, and so does a manager who types none while HR holds their card. A manager HR holds no single card for signs in as before until the card is there; a box in Settings can switch it off.
 - The screens built lately were looked through on a phone: the cards no longer cut off their tables, the explanations under boxes are small print, the screen's name is no longer squeezed by the buttons, the Top 50 card says why when it cannot load, and a picture of the phone's report now uses the same letters as the screen.
+- The Points report's money: field officers are now measured on their own bonus table (their phones are recorded under another word, so it was never used for them), and a paid mark stays with the person: it is not written over or made twice, and nothing is marked while some figures cannot be read.
+- One person written two ways (a shorter name on the phone, a curly apostrophe) is one row of the Points report, so nobody is paid twice and the blacklist holds.
+- A finished week of the Points report belongs to whoever led the team that week, even if the leader has since changed.
+- A leader's percentage counts every team they hold, a team with nothing as nothing, and last week's points are worked from the whole week.
 
 **Begun, not finished**
 
@@ -67,14 +71,10 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
-- The Points report's money: field officers are now measured on their own bonus table (their phones are recorded under another word, so it was never used for them), and a paid mark stays with the person: it is not written over or made twice, and nothing is marked while some figures cannot be read.
-- One person written two ways (a shorter name on the phone, a curly apostrophe) is one row of the Points report, so nobody is paid twice and the blacklist holds.
-- A finished week of the Points report belongs to whoever led the team that week, even if the leader has since changed.
-- A leader's percentage counts every team they hold, a team with nothing as nothing, and last week's points are worked from the whole week.
 
 **Next, in this order**
 
-- The checks held until the end of this list of work: the screens are done; money faults found in the Points report by a second reader are being checked and put right, one at a time; then the 8-hourly check is switched on again.
+- Nothing of mine is in hand: the checks held until the end of this list of work are done and the 8-hourly change report is on again. What waits is yours: the ticks for the new tabs, the managers' staff ID fixes and the few questions asked of you.
 
 **Ordered, not started**
 
