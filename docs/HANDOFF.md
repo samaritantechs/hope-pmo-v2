@@ -18974,6 +18974,7 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **1. The owner's words.**
 - 22 Dec 2026, while the computer's car screens were being built: "Insert all pre targets and earning amounts per ratings and points per your view.. I'll edit where I see fit"
+- 22 Dec 2026, a few minutes later, before the figures were handed over: "Average max amounts of 100,000 or 50,000" and then "Per week per person"
 
 **2. How the words were read (each one line to change).**
 - **R1. "Insert" is saved in the system, by a file the owner runs** (a chat changes no live data): `db/RUN-ME-134-starting-targets-and-amounts.sql`. It writes only an empty box (no row, an empty one, or a cleared `{}`): what was typed stays. The one exception: a 0 in the commission screen's two weekly bonus boxes and two per-customer boxes counts as empty, because that screen saves every box on every Save (an untouched one as 0) and reads 0 as not set.
@@ -18981,12 +18982,14 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - **R3. "Pre targets" is every target that was empty:** the three percentage targets (the owner's own of 25 Nov), the points bars of the Performance watch, the accommodation benchmark, the imprest record's line and the monthly recovery target.
 - **R4. "Earning amounts" is every amount that was empty:** the level bonuses, the extra for a visited customer who then paid, the accommodation amounts, the two weekly-leader commission bonuses and the two per-customer amounts of early collection. Amounts the system already has (the collection, early and recovery pay bands, the deduction reporter's amount) are as they were.
 
+- **R5. "Average max amounts of 100,000 or 50,000 / Per week per person" is the most one person can be given in a week by these amounts: TZS 100,000 for a GMO, OPM or manager, TZS 50,000 for anyone else.** A GMO or manager: 50,000 from points and 50,000 accommodation. The OPM (no accommodation): 100,000 from points. Anyone else: 50,000 from points. The one exception is the week's best PMO collection and early collection officer, who get the 50,000 winner bonus on top. Not counted: the daily commission rates (the owner's own, unchanged, up to 60,000 a day) and the per-customer rates, which have no ceiling. The steps below a top are quarters of it.
+
 **3. The figures (mine, from the code and the rules on file; no figure of the live book was seen).**
 - Percentage targets: early collection 90, collection 100, recovery 120.
-- Points: the weights as they were, plus 10 for each visited customer who then paid. Two ladders, a week: field officers Bronze 150 points TZS 5,000, Silver 225 / 10,000, Gold 300 / 15,000, Titanium 375 / 20,000, Premium 450 (the word); everybody else 250 / 10,000, 325 / 20,000, 400 / 30,000, 500 / 40,000, 600. No activity lock. A field officer's points are mostly calls, and 300 is a sixth of the team's 300 a day over six officers: a guess to be corrected from the report.
+- Points: the weights as they were, plus 10 for each visited customer who then paid. Three ladders, a week: field officers Bronze 150 points TZS 12,500, Silver 225 / 25,000, Gold 300 / 37,500, Titanium 375 / 50,000, Premium 450 (the word); the OPM 250 / 25,000, 325 / 50,000, 400 / 75,000, 500 / 100,000, 600; everybody else 250 / 12,500, 325 / 25,000, 400 / 37,500, 500 / 50,000, 600. No activity lock. A field officer's points are mostly calls, and 300 is a sixth of the team's 300 a day over six officers: a guess to be corrected from the report.
 - Performance watch: MANAGER 180, GMO 180, OPM 180, FIELD OFFICER 120 points a week. Low on purpose: a flag needs every measured week under it, and the list is read for termination.
 - Accommodation: MANAGER and GMO, sales 80%, collection 95%, recovery 100%, TZS 50,000 a week.
-- Weekly leader bonus: PMO collection 30,000, early collection 30,000. Each goes to the one officer who leads the week and beats their own week before; the early one is paid only while the early scheme is in its performance mode. Recovery has no weekly bonus.
+- Weekly winner bonus: PMO collection 50,000, early collection 50,000. Each goes to the one officer who leads the week and beats their own week before; the early one is paid only while the early scheme is in its performance mode. Recovery has no weekly bonus.
 - Early collection per customer, used in the counting mode (the mode unless Performance was chosen): TZS 100 a paid customer, 150 an overpaid one.
 - Premium pays no amount: it shows the word, as ordered on 12 Dec.
 - Imprest record line: 70. Monthly recovery target: TZS 700,000 x the number of teams x 22 days.
@@ -18997,5 +19000,5 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **6. Not done, said plainly.**
 - The sales target is not changed. Unless a figure was typed it is TZS 100,000,000 a week for each team (20,000,000 a day); the owner's own daily target of 25 Nov is 5,000,000 (25,000,000 a week of five days). Sales percentages, the accommodation benchmark and the performance points all divide by it.
-- The figures are a proposal. The Points report's pilot card shows what a ladder would cost this week and suggests starting points from the real spread.
+- The figures are a proposal. The Points report's pilot card shows what a ladder would cost this week and suggests starting points from the real spread. With the top at 50,000, 300 field officers all at Titanium would be TZS 15,000,000 in one week.
 - A weekly bonus that was deleted or set to 0 on purpose is written again by the file (neither can be told from one never set). The Disable switch beside each bonus is not touched.
