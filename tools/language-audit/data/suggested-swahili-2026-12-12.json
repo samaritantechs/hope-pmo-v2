@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 381,
-    "n": 117,
-    "sure": 2295
+    "k": 382,
+    "n": 118,
+    "sure": 2308
   },
   "made": "2026-12-12",
   "rows": {
@@ -127,6 +127,12 @@
       "flag": "",
       "note": "",
       "sw": "Kilichorejeshwa TZS {1}{2}"
+    },
+    "EN-021710": {
+      "en": "month",
+      "flag": "",
+      "note": "",
+      "sw": "mwezi"
     },
     "EN-022068": {
       "en": "collected today",
@@ -265,6 +271,12 @@
       "flag": "",
       "note": "",
       "sw": "inahusu timu {1} ambazo bado hazina namba kwenye rekodi: {3}"
+    },
+    "EN-036a00": {
+      "en": "call logs",
+      "flag": "",
+      "note": "",
+      "sw": "kumbukumbu za simu"
     },
     "EN-036b18": {
       "en": "Portfolio",
@@ -1352,6 +1364,12 @@
       "note": "",
       "sw": "Mikopo ya wakati wote"
     },
+    "EN-14100f": {
+      "en": "Instagram, Telegram, Facebook, TikTok",
+      "flag": "k",
+      "note": "names of apps",
+      "sw": "Instagram, Telegram, Facebook, TikTok"
+    },
     "EN-141b7d": {
       "en": "early {2}",
       "flag": "",
@@ -1993,6 +2011,12 @@
       "flag": "",
       "note": "",
       "sw": "maombi {1}"
+    },
+    "EN-1cb806": {
+      "en": "Open Advance request; under the form there is a card, Ask for minutes or MB. Choose minutes, MB or both, type whole numbers, add a note if you like, then press Send request. Minutes and MB are two requests to the accountants, and you can have one open request of each kind. The status and any reason for a refusal show on that card.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua Omba advance; chini ya fomu kuna kadi ya Omba dakika au MB. Chagua dakika, MB au zote mbili, andika namba nzima, andika maelezo ukitaka, kisha bonyeza Tuma ombi. Dakika na MB ni maombi mawili kwa wahasibu, na unaweza kuwa na ombi moja wazi kwa kila aina. Hali na sababu ya kukataliwa zinaonekana kwenye kadi hiyo."
     },
     "EN-1cd00d": {
       "en": "{1} of 31 regions",
@@ -3152,6 +3176,12 @@
       "note": "already Swahili",
       "sw": "Kaskazini Unguja"
     },
+    "EN-2d8a4a": {
+      "en": "In Settings, group Vifurushi / Bundle Report, the first line is the list of apps, separated by commas. Blank means Instagram, Telegram, Facebook and TikTok; a dash (-) switches the rule off. The second line is a minimum of MB: a listed app that used less does not refuse the request. Blank means no minimum.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye Settings, kikundi cha Vifurushi / Bundle Report, mstari wa kwanza ni orodha ya programu, ukitenganisha kwa mkato. Tupu ni Instagram, Telegram, Facebook na TikTok; kistari (-) kinazima sheria. Mstari wa pili ni MB za chini: programu ya orodha iliyotumia chache kuliko hizo haikatazi ombi. Tupu ni bila kiwango cha chini."
+    },
     "EN-2dd2be": {
       "en": "today",
       "flag": "",
@@ -3271,6 +3301,12 @@
       "flag": "k",
       "note": "",
       "sw": "COLLECTION"
+    },
+    "EN-301e1c": {
+      "en": "MFUMO / SYSTEM",
+      "flag": "n",
+      "note": "already both languages: the Swahili half alone",
+      "sw": "MFUMO"
     },
     "EN-3051c9": {
       "en": "Dar",
@@ -3763,6 +3799,12 @@
       "flag": "",
       "note": "",
       "sw": "Jedwali la maafisa wa sheria"
+    },
+    "EN-38ba8c": {
+      "en": "{1} minutes",
+      "flag": "",
+      "note": "",
+      "sw": "dakika {1}"
     },
     "EN-38c99d": {
       "en": "{1} loans, {2} to first-time customers",
@@ -8522,6 +8564,12 @@
       "note": "",
       "sw": "mikoa minane mikubwa imetajwa, mingine imekusanywa pamoja."
     },
+    "EN-814737": {
+      "en": "Open Bundle Report, choose a filter (Not served, Served, Refused or All) and tap a person's row: you see their talk minutes today and this week, and the apps that used the most data this month. Press Tick as served, or write a reason and press Refuse the request; the person sees the reason. A refused request, even one the system refused, can be opened again.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua Ripoti ya vifurushi, chagua chujio (Haijahudumiwa, Imehudumiwa, Imekataliwa au Zote) na ugonge safu ya mtu: unaona dakika zake za maongezi leo na wiki hii, na programu zilizotumia data nyingi mwezi huu. Bonyeza Weka alama ya imehudumiwa, au andika sababu kisha Kataa ombi; mtu anaona sababu. Ombi lililokataliwa, hata na mfumo, unaweza Kulifungua tena."
+    },
     "EN-815caf": {
       "en": "KAWAIDA / READY",
       "flag": "k",
@@ -9067,6 +9115,12 @@
       "flag": "",
       "note": "",
       "sw": "Mauzo (TZS)"
+    },
+    "EN-898f3d": {
+      "en": "You do not have access to this request.",
+      "flag": "",
+      "note": "",
+      "sw": "Huna ruhusa ya kufungua ombi hili."
     },
     "EN-899ed5": {
       "en": "on {1} teams.",
@@ -9740,6 +9794,12 @@
       "note": "",
       "sw": "Alama ya d kwenye wateja inamaanisha nini?"
     },
+    "EN-92ea32": {
+      "en": "How do I serve or refuse a bundle request?",
+      "flag": "",
+      "note": "",
+      "sw": "Nahudumiaje au kukataaje maombi ya vifurushi?"
+    },
     "EN-930108": {
       "en": "I stayed within the amount approved.",
       "flag": "",
@@ -10135,6 +10195,12 @@
       "flag": "",
       "note": "",
       "sw": "Andika msimbo wako wa kuingia."
+    },
+    "EN-98dc43": {
+      "en": "How do I change the list of apps that refuse an MB request?",
+      "flag": "",
+      "note": "",
+      "sw": "Nabadilishaje orodha ya programu zinazokataza ombi la MB?"
     },
     "EN-990479": {
       "en": "arrears at the start",
@@ -10903,6 +10969,12 @@
       "flag": "n",
       "note": "already a Swahili / English pair (KWA NAMBA / BY NUMBER): the Swahili side only",
       "sw": "KWA NAMBA"
+    },
+    "EN-a4e976": {
+      "en": "stale",
+      "flag": "",
+      "note": "",
+      "sw": "imepitwa na wakati"
     },
     "EN-a4fcb5": {
       "en": "Followup Report",
@@ -12566,6 +12638,12 @@
       "note": "",
       "sw": "Funga"
     },
+    "EN-bc0683": {
+      "en": "Why was my MB request refused?",
+      "flag": "",
+      "note": "",
+      "sw": "Kwa nini ombi langu la MB limekataliwa?"
+    },
     "EN-bc2573": {
       "en": "Carriers",
       "flag": "c",
@@ -12607,6 +12685,12 @@
       "flag": "",
       "note": "",
       "sw": "Malipo yaliyopokelewa"
+    },
+    "EN-bc8743": {
+      "en": "The system refuses an MB request when the app that used the most data on your phone this month is on the company's list. The HOPE Calls app reads that with the Usage access permission you give in the phone's settings; without it the request goes with no usage data and the accountants decide. The reason shows on the Ask for minutes or MB card. If it looks wrong, ask the accountants: they can open it again.",
+      "flag": "",
+      "note": "",
+      "sw": "Mfumo unakataa ombi la MB ikiwa programu iliyotumia data nyingi zaidi kwenye simu yako mwezi huu iko kwenye orodha ya kampuni. Programu ya HOPE Calls inasoma hilo kwa ruhusa ya Usage access unayotoa kwenye mipangilio ya simu; bila hiyo ombi linakwenda bila data hii na wahasibu wanaamua. Sababu inaonekana kwenye kadi ya Omba dakika au MB. Ukiona si sahihi, waulize wahasibu: wanaweza kulifungua tena."
     },
     "EN-bc8cf6": {
       "en": "{2} teams{3}",
@@ -15572,6 +15656,12 @@
       "note": "",
       "sw": "Urejeshaji"
     },
+    "EN-eab95f": {
+      "en": "How do I ask for minutes or MB?",
+      "flag": "",
+      "note": "",
+      "sw": "Naombaje dakika au MB?"
+    },
     "EN-eac758": {
       "en": "{1}: decided by somebody else a moment ago -- a request is decided once",
       "flag": "",
@@ -16983,5 +17073,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2829
+  "total": 2844
 }

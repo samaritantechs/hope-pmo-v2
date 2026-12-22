@@ -33,7 +33,7 @@ const PUBLIC = new URL('../public/', import.meta.url).pathname;
    core first, so every slice that starts and ends inside one module still works; a slice that
    starts in a module and ends in the core bounds itself with page('name') instead. */
 const appCore = () => readFileSync(join(PUBLIC, 'app.html'), 'utf-8');
-const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'points', 'recomm'];
+const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'points', 'recomm', 'bundle'];
 const page = name => readFileSync(join(PUBLIC, 'mod', name + '.js'), 'utf-8');
 const appSrc = () => appCore() + '\n' + MODS.map(page).join('\n');
 const scratch = mkdtempSync(join(tmpdir(), 'pages-'));
@@ -1316,7 +1316,7 @@ test('the sidebar has three divisions: HOPE Loan, HOPE PMO and HOPE Management, 
   // Part 256 (21 Dec): Funds and Finance are ONE entry each (grp_funds, grp_finance); the nine services they hold are tabs of their own, reached by a bar of buttons
   // at the top of each, and carry pane: instead of a place in this order.
   // Part 263 (21 Dec): the Staff changes tab (the HR shift and inactivation workflow) sits right after the advance desk's staff register.
-  const expected = ['teams', 'advstaff', 'staffchg', 'recomm', 'grp_funds', 'grp_finance',
+  const expected = ['teams', 'advstaff', 'staffchg', 'recomm', 'bundle', 'grp_funds', 'grp_finance',
     'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
     'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
   assert.deepEqual(order, expected, 'the management division, in its own order');
@@ -2146,7 +2146,7 @@ test('the Legal calls send the handset id, and the print frame fits the letter b
   assert.ok(/srv\('addDemandNotice', \{[^}]*device: hcDevice_\(\) \}\)/.test(app));
   assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(app), 'the request screen asks the server to resolve the device, never asserts its own identity');
   assert.ok(/srv\('advRequest', \{ staffId: c\.id \|\| '', staffName: c\.name, appDate: date, amount: amount, dev: hcDevice_\(\) \}\)/.test(app));
-  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 8, 'its definition, the three Legal calls, the Advance request screen\'s two and the Training screen\'s two (handbook Part 254) -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
+  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 10, 'its definition, the three Legal calls, the Advance request screen\'s two and the Training screen\'s two (handbook Part 254) and the minutes and MB card\'s two (handbook Part 268: the one asked beside the screen, the one sent with a request) -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
   const print = app.slice(app.indexOf('function printHtml'), app.indexOf('/* ILIYONASIA -- the manual'));
   assert.ok(/if \(f\.contentWindow\.hopeFit\) f\.contentWindow\.hopeFit\(\);/.test(print), 'fitted with every image in, right before print()');
   assert.ok(print.indexOf('hopeFit') < print.indexOf('f.contentWindow.print()'), 'and before, not after');
