@@ -18898,7 +18898,7 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - A form not yet sent is held in the phone's memory only: closing the app loses it.
 - Not tried on a real handset with its own camera: the browser check used a pretend one.
 
-## Part 280 -- "as admin I should see that gateway too": the Fleet tick and the supervisor's look at the cars (22 Dec 2026)
+## Part 281 -- "as admin I should see that gateway too": the Fleet tick and the supervisor's look at the cars (22 Dec 2026)
 
 **1. The owner's words.**
 - 22 Dec 2026, given with the answer of `db/RUN-ME-132` (1, 2, 1), after the driver's car button: "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it. For supervisory purposes"
@@ -18920,7 +18920,8 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - **`public/mod/admin.js`:** the tick reads *Magari kwenye HOPE Calls, kuangalia tu (timu zake) / The cars in HOPE Calls, to look at (their own teams)*, among the management ticks.
 - **`db/schema.sql`:** `staff_registry.driver_of` is written down. `db/RUN-ME-132` had added it to the live book; the schema file did not hold it, and the column test failed the first read that selected it.
 - **The helper (Claudian-PMO), taught in the same commit:** the card `calls-car-watch`, the ready answers `car-watch` (a leader, on the phone) and `car-watch-tick` (whoever holds User management), and the screen line `fleet`.
-- Portal `BUILD 2026-12-22-g`; call app `CALL_BUILD 2026-12-22-f`. No new database file and no Android file.
+- Portal `BUILD 2026-12-22-h`; call app `CALL_BUILD 2026-12-22-f`. No new database file and no Android file.
+- Part 280 and portal `BUILD 2026-12-22-g` are claimed by the other change open at the same time (the role dropdown on the officer accounts card), so this one takes the next.
 
 **4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`, a sync, a list or the bell; nothing is written.
 - The phone's start: no new read. A leader's start already reads the access codes and the roles (kept a minute and shared by everybody) for their teams; the tick is read off the same answer. An officer's start reads nothing for this.

@@ -100,7 +100,7 @@ test('WHO MAY BE SENT A CARD, on the phone: never a portal-only card; a leader\'
   assert.equal(K.cardAllowed(EXPDEF, FO), false, 'a leader\'s card, an officer asked');
   assert.equal(K.cardAllowed(EXPDEF, GMO), true, 'Exp.Def is a screen the phone shows a leader too');
   assert.equal(K.cardAllowed(C('x', ['a'], 'x', { tabs: ['legal'], where: 'both' }), GMO), false, 'a card about a restricted screen never reaches the phone, even marked both');
-  // fleet: the teams' cars in HOPE Calls, for the admin and a ticked supervisor (handbook Part 280)
+  // fleet: the teams' cars in HOPE Calls, for the admin and a ticked supervisor (handbook Part 281)
   assert.ok([...K.PHONE_TABS].every(t => ['calls', 'followup', 'promises', 'defexp', 'expdfrep', 'fleet'].includes(t)), 'the phone shows only these');
 });
 

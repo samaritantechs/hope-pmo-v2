@@ -210,7 +210,7 @@ test('the page: the car button is hidden until the start-up says driver or car w
   const call = fs.readFileSync(new URL('../public/call.html', import.meta.url), 'utf8');
   assert.match(call, /<button type="button" class="swapBtn hide" id="carBtn"/);
   assert.match(call, /var hasCar = !!\(d\.driverOf \|\| d\.carWatch\);\s*\n\s*\$\('#carBtn'\)\.classList\.toggle\('hide', !hasCar\);/);
-  // a driver opens their own car's page; somebody who only looks opens the list of the teams' cars (handbook Part 280)
+  // a driver opens their own car's page; somebody who only looks opens the list of the teams' cars (handbook Part 281)
   assert.match(call, /function carShow_\(\)\{ if \(S\.boot && !S\.boot\.driverOf && S\.boot\.carWatch\) FD\.watch\(\); else FD\.open\(\); \}/);
   assert.match(call, /sc\.src = \(window\.HC_API_BASE \|\| ''\) \+ '\/mod\/fleetdriver\.js\?v=' \+ encodeURIComponent\(CALL_BUILD\);/);
   assert.equal((call.match(/'\/mod\/fleetdriver\.js\?v='/g) || []).length, 1, 'one place fetches it: the car button\'s own loader');

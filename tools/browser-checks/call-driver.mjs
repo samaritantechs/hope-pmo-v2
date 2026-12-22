@@ -1,5 +1,5 @@
 /* THE CAR SCREENS ON THE PHONE: the REAL public/call.html, public/mod/fleetdriver.js and public/mod/followupphoto.js in a real browser with a pretend camera, talking to the
-   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Parts 279 and 280.
+   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Parts 279 and 281.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
 
@@ -14,7 +14,7 @@
      8. a fault report with two faults writes two rows with the same report;
      9. signing out takes the car button away;
     10. no horizontal overflow at 390 and 360 pixels and every button at least 44 pixels high; no page error.
-     11. (Part 280) a leader without the Fleet tick has no car button; one with it sees their teams' cars, drivers and reports, with no send button anywhere, opens a report's photos and
+     11. (Part 281) a leader without the Fleet tick has no car button; one with it sees their teams' cars, drivers and reports, with no send button anywhere, opens a report's photos and
          goes a day back and forward.
 
    Lives OUTSIDE test/ on purpose: it needs a browser. To run it:  npm i --no-save playwright-core && node tools/browser-checks/call-driver.mjs
@@ -234,7 +234,7 @@ check('9 signing out takes the car button away', await page.evaluate(() => docum
 check('10 no page error', errs.length === 0, errs.join(' | '));
 await ctx.close();
 
-// ============ 11. somebody who looks after the cars (handbook Part 280)
+// ============ 11. somebody who looks after the cars (handbook Part 281)
 {
   const l1 = await open('leader without the tick', srvL);
   check('11 a leader without the Fleet tick has no car button', await l1.page.evaluate(() => document.getElementById('carBtn').classList.contains('hide')));

@@ -1373,7 +1373,7 @@ export function callIsAdmin_(cu, codes, roles) {
   return tabs.includes('settings');
 }
 
-/** WHO LOOKS AT THE TEAMS' CARS ON THE PHONE WITHOUT DRIVING ONE (db/RUN-ME-132; handbook Part 280).
+/** WHO LOOKS AT THE TEAMS' CARS ON THE PHONE WITHOUT DRIVING ONE (db/RUN-ME-132; handbook Part 281).
 
       "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it. For supervisory purposes"
                                                                                                                                  -- the owner, 22 Dec 2026
@@ -4203,7 +4203,7 @@ function fleetPhone_(name) {
   };
 }
 
-/* THE CARS, TO LOOK AT (handbook Part 280): the same button for somebody who does not drive. Who may is fleetWatcher_ above (the admin, or the Fleet tick); the teams are the
+/* THE CARS, TO LOOK AT (handbook Part 281): the same button for somebody who does not drive. Who may is fleetWatcher_ above (the admin, or the Fleet tick); the teams are the
    leader's own as the code reads now (leaderTeamsLive_). api/_lib/fleet-watch.js reads only, loaded when one of the two is called. */
 const NOT_A_WATCHER = 'Huna ruhusa ya kuona magari. Uliza Admin akupe alama ya Fleet. / You may not look at the cars. Ask the Admin for the Fleet tick.';
 function fleetWatchFn_(name) {

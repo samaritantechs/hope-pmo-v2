@@ -1,4 +1,4 @@
-/* fleetdriver -- the car screens on the phone (handbook Parts 279 and 280). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/fleetdriver.js?v=CALL_BUILD the first
+/* fleetdriver -- the car screens on the phone (handbook Parts 279 and 281). A plain ES5 script, no build step: HOPE Calls fetches it as /mod/fleetdriver.js?v=CALL_BUILD the first
    time the car button in the header is pressed, and never before. Bump `var CALL_BUILD` in public/call.html whenever this file changes.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
@@ -289,7 +289,7 @@
     if (send) send.onclick = function () { send_(kind); };
   }
 
-  /* ------------------------------------------------------------------ the teams' cars, to look at (handbook Part 280) */
+  /* ------------------------------------------------------------------ the teams' cars, to look at (handbook Part 281) */
   /* `data` is the server's last answer, `day` the day asked for ('' is today), `shown` the reports whose photos are open and `pics` what has been fetched of them. A day's cars are drawn
      only under that day's own date: while another day is being fetched, or when it could not be, the last day's cars are not shown under the new one. */
   var WT = { data: null, err: '', day: '', tok: 0, loading: false, shown: {}, pics: {} };

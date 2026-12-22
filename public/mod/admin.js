@@ -305,7 +305,7 @@ function tabScreens_(t){
     /* A permission with no screen of its own: the finance manager's Finalize / Reopen buttons on the Advance report, and the
        whole book there (so give advrep with it). */
     if (t === 'advfinal') names.push('Kamilisha mwezi kwenye Ripoti ya advance (Meneja wa Fedha; pamoja na advrep) / Finalize the month on the Advance report (finance manager; with advrep)');
-    // the car screen for somebody who does not drive (handbook Part 280): on the phone, to look at, for the teams the person holds
+    // the car screen for somebody who does not drive (handbook Part 281): on the phone, to look at, for the teams the person holds
     if (t === 'fleet') names.push('Magari kwenye HOPE Calls, kuangalia tu (timu zake) / The cars in HOPE Calls, to look at (their own teams)');
   }
   return names;

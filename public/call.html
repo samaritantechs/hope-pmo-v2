@@ -461,7 +461,7 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
            telephoned about it. Same updates the portal shows, scoped to this handset's teams. -->
       <button type="button" class="bellBtn" id="bellBtn" title="Taarifa / Updates">&#128276;<span class="bdot hide" id="bellDot"></span></button>
       <!-- THE CAR (handbook Part 279): "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles" -- the owner, 12 Dec 2026. Shown to an officer
-           whose own staff card makes them a driver (the start-up's driverOf): their car's page. And (Part 280) to the admin and to a leader with the Fleet tick (carWatch), for supervision:
+           whose own staff card makes them a driver (the start-up's driverOf): their car's page. And (Part 281) to the admin and to a leader with the Fleet tick (carWatch), for supervision:
            their teams' cars, to look at. Both in the sheet (public/mod/fleetdriver.js). -->
       <button type="button" class="swapBtn hide" id="carBtn" title="Gari / My car" aria-label="Gari / My car">&#128663;</button>
       <!-- Swap into the portal. Sits right after the sync pill so the two "mode" controls are
@@ -1861,7 +1861,7 @@ function enterApp(d){
       : 'Mfumo umefungwa kwa sasa — utahitaji msimbo wa admin. '
         + '/ The system is closed for now — an admin code is needed.';
   }
-  /* The car: a driver's own page (handbook Part 279), or the teams' cars to look at for the admin and a Fleet tick (Part 280). Set both ways round: a mark or a tick taken off has taken the button off
+  /* The car: a driver's own page (handbook Part 279), or the teams' cars to look at for the admin and a Fleet tick (Part 281). Set both ways round: a mark or a tick taken off has taken the button off
      at the next start. */
   var hasCar = !!(d.driverOf || d.carWatch);
   $('#carBtn').classList.toggle('hide', !hasCar);
@@ -2920,7 +2920,7 @@ $('#sheet').addEventListener('focusin', function(e){
    (a few small reads by key: test/speed.test.mjs holds them), nothing for any other sheet, nothing for a sheet closed inside that moment, and never a second one for the same drawing of the card. A handset that cannot fetch
    the file, or whose request fails, says so ON THE CARD with a Try again button, and the rest of the sheet goes on working. */
 var HX_LOADING_ = null;
-/* THE CAR SCREENS (handbook Parts 279 and 280): their file is fetched at the first press of the car button (public/mod/fleetdriver.js, ?v=CALL_BUILD: once for a page load), and nothing before. */
+/* THE CAR SCREENS (handbook Parts 279 and 281): their file is fetched at the first press of the car button (public/mod/fleetdriver.js, ?v=CALL_BUILD: once for a page load), and nothing before. */
 var FD_LOADING_ = null;
 /* A driver's own car, or (not a driver) the teams' cars to look at. */
 function carShow_(){ if (S.boot && !S.boot.driverOf && S.boot.carWatch) FD.watch(); else FD.open(); }
