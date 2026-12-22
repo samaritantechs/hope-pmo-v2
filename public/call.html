@@ -476,7 +476,8 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
       <button type="button" class="bellBtn" id="bellBtn" title="Taarifa / Updates">&#128276;<span class="bdot hide" id="bellDot"></span></button>
       <!-- THE CAR (handbook Part 279): "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles" -- the owner, 12 Dec 2026. Shown to an officer
            whose own staff card makes them a driver (the start-up's driverOf): their car's page. And (Part 281) to the admin and to a leader with the Fleet tick (carWatch), for supervision:
-           their teams' cars, to look at. Both in the sheet (public/mod/fleetdriver.js). -->
+           their teams' cars, to look at. Since Part 289 both are a screen of their own with a menu down the left ("go into like its inide system with left navs as the system switch does", 22 Dec),
+           drawn by public/mod/fleetdriver.js in the sheet made full height. -->
       <button type="button" class="swapBtn hide" id="carBtn" title="Gari / My car" aria-label="Gari / My car">&#128663;</button>
       <!-- Swap into the portal. Sits right after the sync pill so the two "mode" controls are
            together, and before logout so it is never mistaken for one. -->
@@ -1328,7 +1329,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-i';
+var CALL_BUILD = '2026-12-22-j';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2920,7 +2921,9 @@ function rowHtml(r, showSeg){
    phone's own Back gesture has something to consume; closing it by hand takes that entry away
    again, so Back never has to be pressed twice to leave a screen. */
 var SHEET_STATE = false;
-function sheetShow(){
+/* `full` (the cars' screen, handbook Part 289): the panel takes the whole height; every other sheet is as it was. */
+function sheetShow(full){
+  var sp = $('#sheet').querySelector('.sheet-panel'); if (sp) sp.classList.toggle('fdfull', full === true);
   $('#sheet').style.display = 'flex';
   if (!SHEET_STATE){ SHEET_STATE = true; try { history.pushState({ hopeSheet: 1 }, ''); } catch(e){} }
   fitSheetToKeyboard_();
@@ -2975,7 +2978,7 @@ function fitSheetToKeyboard_(){
      -- and how that overflow lands varies by WebView; on some, the form at its bottom ended
      up behind the keyboard anyway. Capped, everything scrolls INSIDE the visible box. */
   var p = bg.querySelector('.sheet-panel');
-  if (p) p.style.maxHeight = Math.max(200, vv.height - 10) + 'px';
+  if (p) p.style.maxHeight = (p.classList.contains('fdfull') ? vv.height : Math.max(200, vv.height - 10)) + 'px';
 }
 (function(){
   var vv = window.visualViewport;

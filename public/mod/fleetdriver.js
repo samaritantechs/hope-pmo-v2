@@ -5,6 +5,11 @@
      "So drivers are field officers - the difference with field officers marked as drivers is the access theyll be autogranted into the fleet mantainance
       build in the future"                                                                                             -- the owner, 22 Dec 2026
 
+   WHERE IT STANDS (Part 289; the owner, 22 Dec 2026: "Magari icon should  go into like its inide system with left navs as the system switch does"). The car button opens the cars as a screen of their
+   own, the whole height of the phone, with a menu down the left as the computer system has it: the driver's reports, and for somebody who looks after the cars the day's reports by kind. On a narrow
+   screen the menu slides in from the ☰ button; the phone's back button closes the menu first, then the screen. It is the sheet made full height, so the sheet's own back, camera and reload
+   rules hold.
+
    WHAT IT IS. The car of the officer's team and what it has sent today, and one form for each report the old fleet app took: morning and evening kilometres, fuel,
    car wash and faults, each with three photos taken by the camera (public/mod/followupphoto.js, the one camera of the system); and (Part 286, once db/RUN-ME-135 is
    run) a tyre exchange (3 invoice photos), an accident (3 to 6 photos), the equipment check (once a day) and the licence, the last two without photos. THIS FILE
@@ -17,7 +22,7 @@
    FD.watch(), the admin's and a Fleet tick's page: every car of their teams, who drives it, what it sent on a day (arrows go back up to 30 days) and a report's photos when asked
    for. It reads only (api_callFleetWatch, api_callFleetPhoto).
 
-   The page this file runs in provides: srv, DEV, esc, toast, sheetShow, S, BELL_OPEN, CALL_BUILD, $ and document. It adds one global, window.FD. */
+   The page this file runs in provides: srv, DEV, esc, toast, sheetShow, sheetHide, S, BELL_OPEN, CALL_BUILD, $ and document. It adds one global, window.FD. */
 (function () {
   'use strict';
   var FD = window.FD = {};
@@ -88,7 +93,46 @@
       '#fwRoot .fwsub{font-size:12px;color:var(--mut)}' +
       '#fwRoot .fwnote{font-size:13px;margin:2px 0;overflow-wrap:anywhere}' +
       '#fwRoot .fwrep .linkbtn{min-height:36px}' +
-      '#fwRoot .fwpics img{display:block;width:100%;border-radius:10px;margin-top:8px}'
+      '#fwRoot .fwpics img{display:block;width:100%;border-radius:10px;margin-top:8px}' +
+      /* the cars as a screen of their own: the sheet made full height, the menu down the left (the computer system's own dark bar), a top bar with the page's name */
+      '.sheet-panel.fdfull{position:relative;height:100%;max-height:100%;border-radius:0;padding:0;overflow:hidden;display:flex;flex-direction:column}' +
+      '.sheet-panel.fdfull .sheet-handle{display:none}' +
+      '.sheet-panel.fdfull .close-sheet{top:calc(11px + env(safe-area-inset-top,0px));right:12px;z-index:1}' +
+      '.sheet-panel.fdfull #sheetBody{flex:1 1 auto;min-height:0;display:flex}' +
+      '#fdShell{position:relative;flex:1 1 auto;min-width:0;display:flex;min-height:0}' +
+      '#fdShell .fdside{width:244px;flex:0 0 auto;box-sizing:border-box;background:var(--b900);color:#cfe0ff;display:flex;flex-direction:column;' +
+        'padding:calc(16px + env(safe-area-inset-top,0px)) 12px calc(14px + env(safe-area-inset-bottom,0px))}' +
+      '#fdShell .fdbrand{color:#fff;font-weight:800;font-size:14px;line-height:1.35}' +
+      '#fdShell .fdbrand small{display:block;color:var(--b300);font-weight:500;font-size:11px;margin-top:2px}' +
+      '#fdShell .fdnav{margin-top:12px;display:flex;flex-direction:column;gap:2px;flex:1 1 auto;overflow-y:auto;min-height:0}' +
+      '#fdShell .fdnav button{display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;min-height:44px;flex:0 0 auto;text-align:left;background:transparent;border:0;color:#cfe0ff;' +
+        'padding:8px 11px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}' +
+      '#fdShell .fdnav button.on{background:#fff;color:var(--b800)}' +
+      '#fdShell .fdi{flex:0 0 20px;text-align:center}' +
+      '#fdShell .fdw{flex:1 1 auto;min-width:0}' +
+      '#fdShell .fdtick{color:#4ADE80;font-weight:800}' +
+      '#fdShell .fddraft{color:#FBBF24;font-size:11px}' +
+      '#fdShell .fdn{min-width:19px;padding:0 5px;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;font-size:11px;line-height:19px;text-align:center}' +
+      '#fdShell .fdnav button.on .fdtick{color:var(--ok)}' +
+      '#fdShell .fdnav button.on .fdn{background:var(--b50);color:var(--b800)}' +
+      '#fdShell .fdgroup{padding:14px 11px 4px;font-size:10px;font-weight:700;letter-spacing:.06em;color:var(--b300);text-transform:uppercase}' +
+      '#fdShell .fdfoot{border-top:1px solid rgba(255,255,255,.12);padding-top:11px;margin-top:10px}' +
+      '#fdShell .fdfoot b{display:block;color:#fff;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '#fdShell .fdfoot span{display:block;font-size:11px;color:var(--b300)}' +
+      '#fdShell .fdfoot button{display:block;width:100%;min-height:44px;margin-top:8px;border:0;border-radius:9px;background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer}' +
+      '#fdShell .fdscrim{display:none;position:absolute;inset:0;background:rgba(8,17,34,.45);z-index:2}' +
+      '#fdShell .fdmain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}' +
+      '#fdShell .fdtop{display:flex;align-items:center;gap:10px;background:var(--card);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top,0px)) 54px 8px 10px}' +
+      '#fdShell .fdtop h1{flex:1 1 auto;min-width:0;margin:0;font-size:15.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '#fdShell .fdmenu{display:none;flex:0 0 auto;width:44px;height:44px;padding:0;border-radius:10px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:19px;line-height:1;cursor:pointer;align-items:center;justify-content:center}' +
+      '#fdShell .fdbody{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 16px calc(28px + env(safe-area-inset-bottom,0px))}' +
+      '#fdShell .fdbody>div{max-width:560px;margin:0 auto}' +
+      '@media (max-width:820px){' +
+        '#fdShell .fdside{position:absolute;left:0;top:0;bottom:0;z-index:3;transform:translateX(-101%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s;box-shadow:0 0 40px rgba(0,0,0,.35)}' +
+        '#fdShell.fdnavopen .fdside{transform:none;visibility:visible;transition:transform .2s ease}' +
+        '#fdShell.fdnavopen .fdscrim{display:block}' +
+        '#fdShell .fdmenu{display:flex}' +
+      '}'
     ));
     document.head.appendChild(s);
   }
@@ -100,20 +144,140 @@
     wire_();
     return true;
   }
-  function draw_() { return paint_(ST.form ? formHtml_(ST.form) : homeHtml_()); }
+  function pageHtml_() {
+    // a form before the car's page has arrived shows the loading line (or the fault and its retry), and is drawn when the car is known
+    if (!ST.form || !ST.mine) return homeHtml_();
+    if (KINDS_[ST.form].once && sentOf_(ST.form).length && !ST.sending[ST.form]) return doneHtml_(ST.form);
+    return formHtml_(ST.form);
+  }
+  function draw_() { return paint_(pageHtml_()); }
+  /** A once-a-day report already sent today: said, not asked again (the server would refuse it). */
+  function doneHtml_(kind) {
+    return '<button type="button" class="linkbtn fdback" id="fdBack">← Rudi / Back</button><div class="sheet-card"><div class="sheet-title">' + KINDS_[kind].icon + ' ' + esc(KINDS_[kind].label) + '</div>'
+      + '<div class="hxnote">✓ Imetumwa leo / Sent today · ' + line_(kind) + '</div></div>';
+  }
 
-  /** Signing out: what one driver typed and saw is not the next person's, nor the cars a supervisor looked at. */
-  FD.forget = function () { ST.tok++; ST.mine = null; ST.err = ''; ST.form = null; ST.drafts = {}; ST.sending = {}; WT.tok++; WT.data = null; WT.err = ''; WT.day = ''; WT.loading = false; WT.shown = {}; WT.pics = {}; };
-
-  /** Opens the car's page in the sheet; a form that was not sent is shown again as it was left. */
-  FD.open = function () {
+  /* ------------------------------------------------------------------ the cars' own screen and its menu (handbook Part 289) */
+  /* `page` is what is shown: 'today', a report kind, or 'watch' (the teams' cars); `menu` the side menu slid in (narrow screens); `watched` the teams' cars have been asked for in this visit. */
+  var SH = { page: '', menu: false, watched: false };
+  /* the teams' cars by kind of report, for somebody who looks after them: the same day's answer, drawn by kind (nothing more is asked of the server) */
+  var WNAV_ = [['', '🚗', 'Magari yote / All cars'], ['km', '🛣️', 'Kilomita / Kilometres'], ['fuel', '⛽', 'Mafuta / Fuel'], ['wash', '🧽', 'Kuosha / Car wash'],
+    ['fault', '🔧', 'Hitilafu / Faults'], ['tyre', '🔄', 'Tairi / Tyres'], ['accident', '💥', 'Ajali / Accidents'], ['equipment', '🧰', 'Vifaa / Equipment'], ['licence', '📄', 'Leseni / Licences']];
+  function driver_() { return !!(S.boot && S.boot.driverOf); }
+  function watcher_() { return !!(S.boot && S.boot.carWatch); }
+  function shellHtml_() {
+    var b = S.boot || {};
+    var who = driver_() ? 'Dereva / Driver · ' + b.driverOf : (b.role || '');
+    return '<div id="fdShell"><aside class="fdside"><div class="fdbrand">HOPE MICROCREDIT<small>Magari / Cars</small></div><nav class="fdnav" id="fdNav"></nav>'
+      + '<div class="fdfoot"><b>' + esc(b.name || '') + '</b><span>' + esc(who) + '</span><button type="button" id="fdCalls">📞 Simu / Calls</button></div></aside>'
+      + '<div class="fdscrim" id="fdScrim"></div>'
+      + '<div class="fdmain"><div class="fdtop"><button type="button" class="fdmenu" id="fdMenu" title="Menyu / Menu" aria-label="Menyu / Menu">☰</button><h1 id="fdTitle"></h1></div>'
+      + '<div class="fdbody" id="fdBody"></div></div></div>';
+  }
+  function navItem_(go, icon, words, on, mark) {
+    return '<button type="button" data-go="' + go + '"' + (on ? ' class="on" aria-current="page"' : '') + '><span class="fdi">' + icon + '</span><span class="fdw">' + esc(words) + '</span>' + mark + '</button>';
+  }
+  function navDraw_() {
+    var nav = document.getElementById('fdNav');
+    if (!nav) return;
+    var out = '', i, k;
+    if (driver_() || !watcher_()) {
+      out += '<div class="fdgroup">Gari langu / My car</div>' + navItem_('today', '🚗', 'Leo / Today', SH.page === 'today', '');
+      for (i = 0; (!ST.mine || ST.mine.car) && i < ORDER_.length; i++) {
+        k = ORDER_[i];
+        if (!offered_(k)) continue;
+        var draft = ST.drafts[k] && ST.drafts[k].shots.filter(Boolean).length > 0;
+        out += navItem_(k, KINDS_[k].icon, KINDS_[k].short, SH.page === k,
+          sentOf_(k).length ? '<span class="fdtick" title="Imetumwa / Sent">✓</span>' : draft ? '<span class="fddraft" title="Haijatumwa / Not sent yet">●</span>' : '');
+      }
+    }
+    if (watcher_()) {
+      out += '<div class="fdgroup">Magari ya timu / Teams’ cars</div>';
+      for (i = 0; i < WNAV_.length; i++) {
+        var n = countOf_(WNAV_[i][0]);
+        out += navItem_('watch:' + WNAV_[i][0], WNAV_[i][1], WNAV_[i][2], SH.page === 'watch' && WT.kind === WNAV_[i][0], n ? '<span class="fdn">' + n + '</span>' : '');
+      }
+    }
+    nav.innerHTML = out;
+    var taps = nav.querySelectorAll('[data-go]');
+    for (i = 0; i < taps.length; i++) taps[i].onclick = function () { menuShut_(); go_(this.getAttribute('data-go')); };
+  }
+  function titleDraw_() {
+    var h = document.getElementById('fdTitle'), i, words = '';
+    if (!h) return;
+    if (SH.page === 'today') words = 'Gari / My car';
+    else if (SH.page === 'watch') { for (i = 0; i < WNAV_.length; i++) if (WNAV_[i][0] === WT.kind) words = WT.kind ? WNAV_[i][2] : 'Magari / Cars'; }
+    else if (KINDS_[SH.page]) words = KINDS_[SH.page].short;
+    h.textContent = words;
+  }
+  /** One page of the cars' screen: 'today', a report kind, or 'watch:<kind>' (the teams' cars, all or one kind). */
+  function go_(page) {
+    var body = document.getElementById('fdBody');
+    if (!body) return;
+    if (page.indexOf('watch') === 0) {
+      SH.page = 'watch'; ST.form = null; WT.kind = page.split(':')[1] || '';
+      body.innerHTML = '<div id="fwRoot"></div>';
+      titleDraw_(); navDraw_();
+      if (SH.watched) watchDraw_(); else { SH.watched = true; watchLoad_(); }
+    } else {
+      SH.page = page; ST.form = page === 'today' ? null : page;
+      body.innerHTML = '<div id="fdRoot"></div>';
+      titleDraw_(); navDraw_();
+      draw_();
+      if (page === 'today' || !ST.mine) load_();
+    }
+    body.scrollTop = 0;
+  }
+  /* The menu slides in over the page on a narrow screen. Its own history entry (still marked as the sheet's) lets the phone's back button close it first. */
+  function menuOpen_() {
+    var sh = document.getElementById('fdShell');
+    if (!sh || SH.menu) return;
+    SH.menu = true;
+    sh.classList.add('fdnavopen');
+    try { history.pushState({ hopeSheet: 1, fdMenu: 1 }, ''); } catch (e) {}
+  }
+  function menuHide_() {
+    SH.menu = false;
+    var sh = document.getElementById('fdShell');
+    if (sh) sh.classList.remove('fdnavopen');
+  }
+  /** Closed by a tap: the history entry the menu added is taken away again. */
+  function menuShut_() {
+    if (!SH.menu) return;
+    menuHide_();
+    try { history.back(); } catch (e) {}
+  }
+  window.addEventListener('popstate', function (e) { if (SH.menu && !(e && e.state && e.state.fdMenu)) menuHide_(); });
+  /** Back to the calls: the whole screen closes, with the menu's history entry and the sheet's own. */
+  function leave_() {
+    if (!SH.menu) { sheetHide(); return; }
+    menuHide_();
+    sheetHide(true);
+    try { history.go(-2); } catch (e) {}
+  }
+  function enter_(page) {
     css_();
     BELL_OPEN = false;
     S.curRef = null;
-    $('#sheetBody').innerHTML = '<div id="fdRoot"></div>';
-    sheetShow();
-    draw_();
-    load_();
+    SH.page = ''; SH.menu = false; SH.watched = false;
+    // a new visit looks at the teams' cars of today again (a photo already fetched stays fetched); an answer still on its way from the last visit is dropped
+    WT.tok++; WT.day = ''; WT.data = null; WT.err = ''; WT.loading = false; WT.kind = '';
+    $('#sheetBody').innerHTML = shellHtml_();
+    sheetShow(true);
+    document.getElementById('fdMenu').onclick = menuOpen_;
+    document.getElementById('fdScrim').onclick = menuShut_;
+    document.getElementById('fdCalls').onclick = leave_;
+    go_(page);
+  }
+
+  /** Signing out: what one driver typed and saw is not the next person's, nor the cars a supervisor looked at. */
+  FD.forget = function () { ST.tok++; ST.mine = null; ST.err = ''; ST.form = null; ST.drafts = {}; ST.sending = {}; SH.page = ''; SH.menu = false; SH.watched = false; WT.tok++; WT.data = null; WT.err = ''; WT.day = ''; WT.kind = ''; WT.loading = false; WT.shown = {}; WT.pics = {}; };
+
+  /** Opens the driver's car screen; a form that was not sent is shown again as it was left. */
+  FD.open = function () {
+    var page = ST.form || 'today';
+    enter_(page);
+    if (page !== 'today' && ST.mine) load_();
   };
   function load_() {
     var tok = ++ST.tok;
@@ -121,12 +285,14 @@
     srv('api_callFleetMine', DEV).then(function (d) {
       if (tok !== ST.tok) return;
       if (!d || d.ok === false) throw new Error((d && d.error) || 'Haikufaulu / It did not work');
+      var first = !ST.mine;
       ST.mine = d;
-      if (!ST.form) draw_();
+      if (!ST.form || first) draw_();
+      navDraw_();
     }).catch(function (e) {
       if (tok !== ST.tok) return;
       ST.err = say_(e);
-      if (!ST.form) draw_();
+      if (!ST.form || !ST.mine) draw_();
     });
   }
 
@@ -144,7 +310,7 @@
     return String(rows.length);
   }
   function homeHtml_() {
-    var m = ST.mine, head = '<div class="sheet-title">🚗 Gari / My car</div>';
+    var m = ST.mine, head = '';
     if (!m) {
       return head + (ST.err
         ? '<div class="err">' + esc(ST.err) + '</div><button type="button" class="btn btn-ghost hxtry" id="fdTry">Jaribu tena / Try again</button>'
@@ -337,7 +503,7 @@
       ST.sending[kind] = false;
       delete ST.drafts[kind];
       toast(out.already ? 'Ripoti hii ilikuwa imeshafika ✓ / This report had already arrived' : 'Imetumwa ✓ / Sent');
-      if (ST.form === kind) ST.form = null;
+      if (ST.form === kind) { go_('today'); return; }
       draw_();
       load_();
     }).catch(function (e) {
@@ -356,9 +522,9 @@
     var t = document.getElementById('fdTry');
     if (t) t.onclick = function () { ST.mine = null; ST.err = ''; draw_(); load_(); };
     var tiles = root.querySelectorAll('[data-kind]');
-    for (i = 0; i < tiles.length; i++) tiles[i].onclick = function () { ST.form = this.getAttribute('data-kind'); draw_(); };
+    for (i = 0; i < tiles.length; i++) tiles[i].onclick = function () { go_(this.getAttribute('data-kind')); };
     var back = document.getElementById('fdBack');
-    if (back) back.onclick = function () { ST.form = null; draw_(); load_(); };
+    if (back) back.onclick = function () { go_('today'); };
     var vals = root.querySelectorAll('[data-val]');
     for (i = 0; i < vals.length; i++) {
       el = vals[i];
@@ -379,17 +545,17 @@
   /* ------------------------------------------------------------------ the teams' cars, to look at (handbook Part 281) */
   /* `data` is the server's last answer, `day` the day asked for ('' is today), `shown` the reports whose photos are open and `pics` what has been fetched of them. A day's cars are drawn
      only under that day's own date: while another day is being fetched, or when it could not be, the last day's cars are not shown under the new one. */
-  var WT = { data: null, err: '', day: '', tok: 0, loading: false, shown: {}, pics: {} };
+  var WT = { data: null, err: '', day: '', kind: '', tok: 0, loading: false, shown: {}, pics: {} };
   var MONTHS_ = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  FD.watch = function () {
-    css_();
-    BELL_OPEN = false;
-    S.curRef = null;
-    WT.day = ''; WT.data = null; WT.err = ''; WT.loading = false;
-    $('#sheetBody').innerHTML = '<div id="fwRoot"></div>';
-    sheetShow();
-    watchLoad_();
-  };
+  FD.watch = function () { enter_('watch:'); };
+  function kindsOf_(f) { if (!f) return null; var o = {}; if (f === 'km') { o.morning = 1; o.evening = 1; } else o[f] = 1; return o; }
+  /** How many reports of a kind the day on screen holds (the menu's little number). */
+  function countOf_(f) {
+    var want = kindsOf_(f), d = WT.data, n = 0, i, j;
+    if (!want || !d || WT.loading || d.day !== (WT.day || d.day)) return 0;
+    for (i = 0; i < (d.cars || []).length; i++) for (j = 0; j < d.cars[i].sent.length; j++) if (want[d.cars[i].sent[j].kind]) n++;
+    return n;
+  }
   function watchDraw_() {
     var root = document.getElementById('fwRoot');
     if (!root) return;
@@ -400,11 +566,13 @@
     var tok = ++WT.tok;
     WT.err = ''; WT.loading = true;
     watchDraw_();
+    navDraw_();
     srv('api_callFleetWatch', DEV, WT.day ? { day: WT.day } : {}).then(function (d) {
       if (tok !== WT.tok) return;
       if (!d || d.ok === false) throw new Error((d && d.error) || 'Haikufaulu / It did not work');
       WT.data = d; WT.day = d.day; WT.loading = false;
       watchDraw_();
+      navDraw_();
     }).catch(function (e) {
       if (tok !== WT.tok) return;
       WT.err = say_(e); WT.loading = false;
@@ -463,7 +631,7 @@
     return out + picsHtml_(r) + '</div>';
   }
   function watchHtml_() {
-    var d = WT.data, head = '<div class="sheet-title">🚗 Magari / Cars</div>';
+    var d = WT.data, head = '';
     var err = WT.err ? '<div class="err">' + esc(WT.err) + '</div><button type="button" class="btn btn-ghost hxtry" id="fwTry">Jaribu tena / Try again</button>' : '';
     if (!d) return head + (err || '<div class="hxnote">Inapakia… / Loading…</div>');
     var day = WT.day || d.day, first = dayAdd_(d.today, 1 - d.days);
@@ -474,9 +642,25 @@
     if (d.day !== day) return out;
     var cars = d.cars || [];
     if (!cars.length) return out + '<div class="hxnote">Hakuna gari lililowekwa kwa timu zako bado. / No car has been set for your teams yet.</div>';
-    var sent = 0;
-    for (var s = 0; s < cars.length; s++) if (cars[s].sent.length) sent++;
-    out += '<div class="hxnote">Magari / Cars: ' + cars.length + ' · Yaliyotuma / Sent: ' + sent + '</div>';
+    var want = kindsOf_(WT.kind);
+    if (want) {
+      var kept = [], n = 0;
+      for (var a = 0; a < cars.length; a++) {
+        var some = [], only = {}, key;
+        for (var b = 0; b < cars[a].sent.length; b++) if (want[cars[a].sent[b].kind]) some.push(cars[a].sent[b]);
+        if (!some.length) continue;
+        for (key in cars[a]) only[key] = cars[a][key];
+        only.sent = some;
+        kept.push(only); n += some.length;
+      }
+      if (!kept.length) return out + '<div class="hxnote">Hakuna ripoti ya aina hii siku hii. / No report of this kind on this day.</div>';
+      out += '<div class="hxnote">Magari / Cars: ' + kept.length + ' · Ripoti / Reports: ' + n + '</div>';
+      cars = kept;
+    } else {
+      var sent = 0;
+      for (var s = 0; s < cars.length; s++) if (cars[s].sent.length) sent++;
+      out += '<div class="hxnote">Magari / Cars: ' + cars.length + ' · Yaliyotuma / Sent: ' + sent + '</div>';
+    }
     for (var c = 0; c < cars.length; c++) {
       var car = cars[c];
       out += '<div class="sheet-card fwcar"><div class="fwhead"><span>' + esc(car.team) + ' · ' + esc(car.plate) + '</span></div>'

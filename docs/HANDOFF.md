@@ -19265,3 +19265,36 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Last week's and finished weeks' points are not on the card (this week only).
 - No tip row in the hints table: tips show on the computer only and this is on the phone; the helper says it instead.
 - Nothing to run.
+
+## Part 289 -- "go into like its inide system with left navs": the car button opens the cars as a screen of their own, with a menu down the left (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec: "Magari icon should  go into like its inide system with left navs as the system switch does".
+
+**2. How the words were read (each one line to change).**
+- **R1.** The "Magari icon" is the car button at the top of HOPE Calls (a driver, or a supervisor who looks after the cars). "Go into ... inside system" = a tap goes into a screen of its own, the whole height of the phone, not a sheet from the bottom.
+- **R2.** "Left navs as the system switch does" = a dark menu down the left, the computer system's own look (the system switch button leads there): on a phone it slides in from a menu button; on a wide screen it stands beside the page.
+- **R3.** A driver's menu: Leo / Today, then one entry a report (what was sent today ticked, a started form marked with a dot). A supervisor's menu: the teams' cars, all or one kind of report, with how many of each on the day shown. No person has both (the server gives the driver mark to officers and the looking mark to leaders).
+- **R4.** "Simu / Calls" at the foot of the menu goes back to the calls, and so do the X and the phone's back button. Back closes the menu first.
+- **R5.** It stays inside HOPE Calls, where the drivers are (field officers on team codes). The computer system's Magari / Cars screen is as it was.
+- **R6.** No report, rule or photo changed. Opening a once-a-day report already sent today now says it was sent (before, its button was simply greyed on the page, and the menu has no greyed buttons).
+
+**3. What it is.**
+- `public/mod/fleetdriver.js`: the screen (menu, top bar, page), the menu's own history entry so that back closes it, the full-height sheet, the supervisor's view by kind drawn from the one day's answer, and the counts. A supervisor's visit starts at today's cars again.
+- `public/call.html`: `sheetShow(full)`: only this screen is full height; every other sheet is as it was. `CALL_BUILD 2026-12-22-j`.
+- The helper (Claudian-PMO), taught in the same commit: the cards `calls-driver-car` and `calls-car-watch`, the ready answers `driver-car` and `car-watch`, two more keys (the car menu).
+- `tools/browser-checks/call-driver.mjs`: the new screen's checks.
+- No SQL, no server rule changed (the only files under `api/` are the helper's words), no Android file, portal `BUILD` unchanged.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`: nothing. `/api/call`: nothing added. The driver's page is asked for on opening and on going back to Today, as before; a supervisor's look is one `api_callFleetWatch` a visit and one a day stepped to; choosing a kind asks nothing; moving between the report pages asks nothing. The screen's file is fetched once, on the first tap of the car button. Writes: none. Memo busting: none.
+
+**5. Checked.**
+- `tools/browser-checks/call-driver.mjs` in a real browser on the phone's viewport with a pretend camera and the real call API: 74 points (the old ones and the new screen's: full height, the menu in and out, back closing the menu before the screen, nothing left in the history, "Simu / Calls", a once-a-day report said as sent, the supervisor's kinds and counts from one request, the wide screen), pictures looked at.
+- The helper: its tests pass; `tools/claudian-cards-compare.mjs` against the cards as they were: no question picked a different card. A first pair of new keys ("back to calls") would have answered a person who drives nothing; found by asking and removed.
+- The full suite: 4521 tests, all passing.
+
+**6. Not done, said plainly.**
+- Not tried on a real Android phone: the check uses Chromium's phone size, and it presses back with `history.back()`.
+- No tip row in the hints table: tips show on the computer only and this is on the phone; the helper says it instead.
+- Nothing to run.
