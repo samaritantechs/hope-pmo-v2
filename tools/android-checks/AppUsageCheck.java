@@ -199,8 +199,15 @@ public final class AppUsageCheck {
         check("two uids of one package are ONE app, added before the rounding (two of 0.39 MB are one of 1 MB)", clones.size() == 1 && clones.get(0).mb() == 1 && AppUsage.mbOf(400 * 1024) == 0);
         check("an app that rounds to nought is left out, one that rounds to one is kept", AppUsage.rank(list(new AppUsage.App("a", "A", 524287), new AppUsage.App("b", "B", 524288)), 60).size() == 1
             && AppUsage.rank(list(new AppUsage.App("a", "A", 524287), new AppUsage.App("b", "B", 524288)), 60).get(0).app.equals("B"));
-        check("ranked by MB, then name without regard to case, then package name",
-            joined(AppUsage.rank(list(app("p1", "bravo", 50), app("p2", "Alpha", 50), app("p3", "Zulu", 60), app("p4", "alpha", 50)), 60)).equals("Zulu,Alpha,alpha,bravo"));
+        check("ranked by MB, then name without regard to case, then package name, whatever order they came in",
+            joined(AppUsage.rank(list(app("p1", "bravo", 50), app("p4", "alpha", 50), app("p3", "Zulu", 60), app("p2", "Alpha", 50)), 60)).equals("Zulu,Alpha,alpha,bravo")
+            && joined(AppUsage.rank(list(app("p2", "Alpha", 50), app("p4", "alpha", 50), app("p3", "Zulu", 60), app("p1", "bravo", 50)), 60)).equals("Zulu,Alpha,alpha,bravo"));
+        check("the name is compared without regard to case: alpha comes before Beta, though a capital letter sorts first by its code",
+            joined(AppUsage.rank(list(app("p1", "Beta", 50), app("p2", "alpha", 50)), 60)).equals("alpha,Beta")
+            && joined(AppUsage.rank(list(app("p2", "alpha", 50), app("p1", "Beta", 50)), 60)).equals("alpha,Beta"));
+        List<AppUsage.App> sameName = AppUsage.rank(list(app("b.twin", "Twin", 50), app("a.twin", "Twin", 50)), 60);
+        check("two apps of one name and one size are told apart by their package name, the smaller first, whichever came first",
+            sameName.size() == 2 && sameName.get(0).pkg.equals("a.twin") && sameName.get(1).pkg.equals("b.twin"));
         List<AppUsage.App> eight = new ArrayList<>();
         for (int i = 1; i <= 8; i++) eight.add(app("p" + i, "A" + i, i * 10));
         check("the first max are kept: 5 of 8, 1 of 8, all 8 when more are asked", joined(AppUsage.rank(eight, 5)).equals("A8,A7,A6,A5,A4") && AppUsage.rank(eight, 1).size() == 1 && AppUsage.rank(eight, 50).size() == 8);
@@ -217,7 +224,7 @@ public final class AppUsageCheck {
         check("the shape the page reads", AppUsage.json(list(app("com.a", "A", 5))).equals("{\"apps\":[{\"pkg\":\"com.a\",\"app\":\"A\",\"mb\":5}]}")
             && AppUsage.json(list(app("com.a", "A", 5), app("", "B b", 2))).equals("{\"apps\":[{\"pkg\":\"com.a\",\"app\":\"A\",\"mb\":5},{\"pkg\":\"\",\"app\":\"B b\",\"mb\":2}]}"));
         check("no apps, and no list, are an empty list", AppUsage.json(new ArrayList<AppUsage.App>()).equals("{\"apps\":[]}") && AppUsage.json(null).equals("{\"apps\":[]}"));
-        String nasty = "q\"uo\\te" + (char) 7 + "x" + (char) 0x2028 + "y" + (char) 0x7F + "z" + (char) 0xE9 + smile;
+        String nasty = "q\"uo\\te" + (char) 7 + "x" + (char) 0x2028 + (char) 0x2029 + "y" + (char) 0x7F + "z" + (char) 0xE9 + smile;
         String nastyJson = AppUsage.json(list(new AppUsage.App("com.n.n", nasty, 9 * MB)));
         boolean rawControl = false;
         for (int i = 0; i < nastyJson.length(); i++) { char c = nastyJson.charAt(i); if (c < 0x20 || c == 0x7F || c == 0x2028 || c == 0x2029) rawControl = true; }

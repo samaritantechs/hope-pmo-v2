@@ -63,7 +63,8 @@ if (c1.status === 0) {
 console.log('\nWHAT THE PHONE WRITES, READ BY THE SERVER\'S OWN RULE (api/_lib/bundle.js)');
 if (samples) {
   const { cleanUsage, mbDecision, socialList, BUNDLE_APPS_KEPT } = await import(pathToFileURL(path.join(ROOT, 'api/_lib/bundle.js')).href);
-  check('the phone printed every sample it should', JSON.stringify(Object.keys(samples).sort()) === JSON.stringify(['crowd', 'empty', 'nasty', 'permission', 'typical', 'twins', 'unavailable', 'unnamed'].sort()), Object.keys(samples).join(', '));
+  const printed = JSON.stringify(Object.keys(samples).sort()) === JSON.stringify(['crowd', 'empty', 'nasty', 'permission', 'typical', 'twins', 'unavailable', 'unnamed'].sort());
+  check('the phone printed every sample it should', printed, Object.keys(samples).join(', '));
   const NOW = Date.parse('2026-12-22T09:00:00Z');
   const since = Date.parse('2026-12-01T00:00:00+03:00'), until = NOW - 60000;
   for (const [name, text] of Object.entries(samples)) {
@@ -84,12 +85,14 @@ if (samples) {
       check(name + ': and the total is every app\'s MB added', got.usage.total === raw.apps.reduce((n, a) => n + a.mb, 0));
     }
   }
+  if (printed) {
   // the rule that matters: what the owner's list does with what the phone wrote
   const take = name => cleanUsage({ since, until, apps: JSON.parse(samples[name]).apps }, NOW).usage;
   const list = socialList('');
   check('a phone whose biggest app is Instagram is refused by the default list (the owner\'s rule, on what the phone wrote)', mbDecision(take('typical'), list, null).state === 'refused' && mbDecision(take('typical'), list, null).top.app === 'Instagram');
   check('a phone whose biggest app nobody could name is never refused', mbDecision(take('unnamed'), list, null).state === 'ok' && mbDecision(take('twins'), list, null).state === 'ok' && mbDecision(take('crowd'), list, null).state === 'ok');
   check('and an empty list from the phone refuses nothing', mbDecision(cleanUsage({ since, until, apps: JSON.parse(samples.empty).apps }, NOW).usage, list, null).state === 'ok');
+  } else check('the owner\'s list was not tried on what the phone wrote: the phone printed too few samples', false, 'see above');
 
   // the file the regular run reads
   const text = JSON.stringify(samples, null, 2) + '\n';
