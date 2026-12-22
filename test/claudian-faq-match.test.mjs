@@ -265,3 +265,15 @@ test('THE TWO ANSWERS SAY WHAT THE OWNER SAID, in both languages, and the names 
   assert.ok(!/\b(PMO Data|Admin)\b\s*\(/.test(c.en.a + c.sw.a), 'no name is written in the answer');
   assert.ok(f.any === true && c.any === true, 'both are for everybody');
 });
+
+test('A DECISION IS MADE ON THE EXACT SCORE, NOT THE ROUNDED ONE: a tie stays a tie when rounding would have made it look clear (an entry added anywhere in the list moves every shared key by a hair)', () => {
+  // 33 entries, 7 of them holding the common word "change": its weight is 0.5 x ln(1 + 33/7) / ln(34) = 0.2471, so entry a scores 1.2471 and entry b 1.0: 1.2471 is under 1.25 x 1.0, a tie,
+  // while the rounded 1.25 would have been read as a clear winner
+  const entries = [{ id: 'a', keys: ['alphaword', 'change'] }, { id: 'b', keys: ['bravoword'] },
+    ...Array.from({ length: 6 }, (_, i) => ({ id: 'c' + i, keys: ['change'] })), ...Array.from({ length: 25 }, (_, i) => ({ id: 'f' + i, keys: ['zzfiller' + i] }))];
+  assert.equal(entries.length, 33);
+  const r = M.matchFrom(entries, () => true, 'change alphaword bravoword');
+  assert.equal(r.best, null, 'a tie stays a tie');
+  assert.equal(r.tie, true);
+  assert.deepEqual(r.near.map(n => [n.id, n.score]), [['a', 1.25], ['b', 1]], 'the numbers shown are rounded, the decision is not');
+});

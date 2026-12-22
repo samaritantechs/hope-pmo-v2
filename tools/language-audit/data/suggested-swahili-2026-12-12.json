@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 388,
+    "k": 389,
     "n": 120,
-    "sure": 2323
+    "sure": 2326
   },
   "made": "2026-12-12",
   "rows": {
@@ -3020,6 +3020,12 @@
       "note": "a column name of the SMS file",
       "sw": "Contact No"
     },
+    "EN-2b28e8": {
+      "en": "On Ripoti choose Zone in the top row, between Team and user type. The officers and the totals are those of that zone's teams only (among your own), and the line under the table names it. A team's zone is the one written on it, or its GMO's when all that GMO's teams share one. Choosing a zone drops a team chosen before.",
+      "flag": "",
+      "note": "",
+      "sw": "Kwenye Ripoti chagua Zone katika safu ya juu, kati ya Timu na aina ya mtumiaji. Maafisa na jumla ni za timu za zone hiyo tu (kati ya zako), na mstari chini ya jedwali unaitaja. Zone ya timu ni ile iliyoandikwa juu yake, au ya GMO wake pale timu zote za GMO huyo zikiwa na zone moja. Ukichagua zone, timu uliyoichagua kabla inaondolewa."
+    },
     "EN-2b347c": {
       "en": "Which Expected?",
       "flag": "",
@@ -3691,6 +3697,12 @@
       "flag": "",
       "note": "",
       "sw": "Urejeshaji wa kampuni ≥ 120%"
+    },
+    "EN-36acf1": {
+      "en": "Zone {1}",
+      "flag": "",
+      "note": "",
+      "sw": "Zone {1}"
     },
     "EN-36c71e": {
       "en": "Loan",
@@ -8180,6 +8192,12 @@
       "note": "",
       "sw": "Rec % ÷ kisichokusanywa cha leo (cha wiki Jms/Jpl), kama kwenye ubao wa kamisheni"
     },
+    "EN-7acb95": {
+      "en": "How do I see one zone's performance on Ripoti?",
+      "flag": "",
+      "note": "",
+      "sw": "Naonaje utendaji wa zone moja kwenye Ripoti?"
+    },
     "EN-7b213a": {
       "en": "Uncollected today",
       "flag": "",
@@ -12349,6 +12367,12 @@
       "flag": "",
       "note": "",
       "sw": "Hali ya makusanyo ya mapema imeulizwa kwa kiongozi"
+    },
+    "EN-b6931b": {
+      "en": "zone",
+      "flag": "k",
+      "note": "already Swahili",
+      "sw": "zone"
     },
     "EN-b6a5a4": {
       "en": "Staff headcount and turnover",
@@ -17211,5 +17235,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2867
+  "total": 2871
 }

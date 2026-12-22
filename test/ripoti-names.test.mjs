@@ -253,7 +253,7 @@ test('NOTHING IS READ OFF A DEVICE ID OR A PHONE NUMBER: the same list whatever 
   assert.deepEqual(namesOf(d), namesOf(base));
   // the report's own code reads neither
   const core = fs.readFileSync(path.join(ROOT, 'api/_lib/call-core.js'), 'utf8');
-  const from = core.indexOf('/* ---------- WHO IS ON RIPOTI'), to = core.indexOf('async function report(db, [dev, from, to, team, leader], nowMs)');
+  const from = core.indexOf('/* ---------- WHO IS ON RIPOTI'), to = core.indexOf('async function report(db, [dev, from, to, team, leader, zone], nowMs)');
   assert.ok(from > 0 && to > from);
   const code = core.slice(from, to).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(!/device_id/.test(code), 'no device id anywhere in the report');
