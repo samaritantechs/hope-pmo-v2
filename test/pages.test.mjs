@@ -3542,7 +3542,8 @@ test('the call app gives a bike officer four lists: their own Exp.Def of today f
   // The phone: one place for each decision.
   assert.ok(/function homeView_\(\)\{ return S\.bike \? 'expdf' : 'today'; \}/.test(call), 'a bike officer\'s phone opens on Exp.Def');
   assert.ok(/function xdRole_\(\)\{ return S\.bike \? 'BIKE' : \(S\.expdfRole \|\| ''\); \}/.test(call), 'Exp.Def is the bike customers only: the GMO\'s and the manager\'s are left out');
-  assert.ok(/function xdScope_\(\)\{ return S\.bike \? 'auto' : \(S\.expdfScope \|\| 'auto'\); \}/.test(call), 'and always their own list');
+  // Everybody else's Exp.Def opens on the whole team (the owner, 22 Dec 2026); a bike officer's stays their own ('auto').
+  assert.ok(/function xdScope_\(\)\{ return S\.bike \? 'auto' : \(S\.expdfScope === 'mine' \? 'mine' : 'team'\); \}/.test(call), 'and always their own list');
   assert.ok(/function searchSources_\(\)\{ return S\.bike \? \['defaulters'\] : \['today','tomorrow','defaulters'\]; \}/.test(call), 'the search looks through the defaulter book; Leo and Kesho are never fetched for them');
   const mode = call.slice(call.indexOf('function bikeMode_(on){'), call.indexOf('/** Monday 00:00 of the current week'));
   assert.ok(/S\.bike = on === true;/.test(mode) && /\['today','tomorrow'\]\.forEach/.test(mode) && /b\.classList\.toggle\('hide', S\.bike\)/.test(mode) && /t\.classList\.toggle\('bike', S\.bike\)/.test(mode),

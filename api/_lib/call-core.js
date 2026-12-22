@@ -1505,6 +1505,8 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
     // actually work it could not see it -- the rotation existed on paper and the follow-up
     // did not happen.
     dn.start();                                    // the demand-notice mark (Part 173): read beside the rotation's own reads
+    // 'team' is what the page asks on every entry of the tab (Part 276); 'mine' (Zangu, this visit) and a bike officer's 'auto' take
+    // the server's own default. Either way the same reads: the scope picks rows out of what was already read.
     const d = await expdfMine(db, user, { scope: which2 === 'team' ? 'team' : 'auto' }, nowMs);
     return { ok: true, rows: d.rows.map(r => ({
       ref: r.ref, name: r.full_name, contact: r.contact,
@@ -1887,8 +1889,8 @@ async function summaryCompute(db, user, nowMs) {
   const wCol = tCollected(wRows);
 
   /* EXP.DEF % -- what has come back off the day's expected defaulters against what they owed
-     at the start of it. A recycling leader sees their own book; everyone else sees the team's,
-     exactly as the Exp.Def tab below does. */
+     at the start of it. A recycling leader sees their own book; everyone else sees the team's.
+     The BAR stays the leader's own book; the Exp.Def tab below opens on the whole team's (Part 276). */
   let expdf = { pct: null, num: 0, den: 0, customers: 0 };
   try {
     const x = await expdfMine(db, user, { scope: 'auto' }, nowMs);

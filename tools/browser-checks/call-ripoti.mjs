@@ -25,7 +25,9 @@
         rung on those lists), and the two list chips under the widgets count those same customers (Expected 2 of 3 rung, Defaulter 1 of 2);
      5. the lines that EXPLAIN the screen (its scope, what a call is, in both languages with the minimum seconds) stand UNDER the table, in that
         order, and nothing but the date and team pickers stands above the widgets while the figures are known;
-     6. a tap on the Simu header sorts by it, and the arrow shows;
+     6. the staff list OPENS by the Simu column, the officer who talked to the most customers first, with the arrow on that header (the owner,
+        22 Dec 2026: "default sort by simu column many to lower - not by names"); a tap on Simu turns it round and a second tap back, another
+        column starts its own way, and leaving the tab and coming back opens on Simu again;
      7. where the server does not know the spoken-to figures (the database behind the rule) the widget and the cells are a DASH, never a nought, the
         dials are still shown, Reached is not printed, and the red line that names the file stands ABOVE the widgets;
      8. at 390 and 360 pixels no line of any widget is cut off, and the table does not push the page sideways;
@@ -95,6 +97,7 @@ await callApi(db, 'api_callSync', ['dF', [
   { ts: T1 - 86400000, dur: 12, dir: 'out', num: '0712000001' },
 ]], NOW);
 const warn = console.warn; console.warn = () => {};
+const ASKED = {};
 let CLOCK = NOW;                                                    // the server's clock: moved on by a minute for section 10 (the registry is read once a minute)
 
 const srv = http.createServer((req, res) => {
@@ -103,6 +106,7 @@ const srv = http.createServer((req, res) => {
     let b = ''; req.on('data', c => b += c);
     req.on('end', async () => {
       const { fn, args } = JSON.parse(b || '{}');
+      ASKED[fn] = (ASKED[fn] || 0) + 1;                              // what the page asks of the server, by name (section 6: coming back to the tab asks for nothing)
       let out;
       try { out = await callApi(db, fn, ['dL'].concat((args || []).slice(1)), CLOCK); }
       catch (e) { out = { ok: false, error: String((e && e.message) || e) }; }
@@ -250,15 +254,35 @@ for (const width of [390, 360, 412, 320]) {
     if (SHOTS && pic.data.indexOf('base64,') > 0) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, 'ripoti-picture.jpg'), Buffer.from(pic.data.slice(pic.data.indexOf('base64,') + 7), 'base64')); }
     check('12 the picture holds the six widgets and the officers\' table', pic.made && NAMES.every(n => pic.body.indexOf(n) >= 0) && /class="otable/.test(pic.body) && /JUMA ISSA/.test(pic.body), pic.made ? pic.body.slice(0, 160) : 'no picture was built');
     check('12 and none of the explaining lines: no scope, no rule, no empty foot', pic.made && !/Wigo \/ Scope/.test(pic.body) && !/Simu = mteja/.test(pic.body) && !/class="rpfoot/.test(pic.body) && !/class="hint/.test(pic.body), '');
-    // 6. sort by Simu
+    // 6. the staff list OPENS by Simu, most customers talked to first (the owner, 22 Dec 2026); a press is the person's own choice
+    //    (`r` is the screen as it opened, read above before anything was pressed)
+    const arrows = h => h.map((x, i) => (x.indexOf(UP) >= 0 || x.indexOf(DOWN) >= 0) ? i : -1).filter(i => i >= 0);
+    check('6 the staff list OPENS by Simu, most first: the arrow is on the Simu header and JUMA ISSA (3) stands above ASHA JUMA (0), not in the server\'s order by name',
+      r.heads[1] === 'Simu ' + DOWN && /^JUMA ISSA/.test((r.rows[0] || [])[0] || '') && /^ASHA JUMA/.test((r.rows[1] || [])[0] || ''), JSON.stringify([r.heads, r.rows.map(x => x[0])]));
+    check('6 and no other header carries an arrow', arrows(r.heads).join() === '1', JSON.stringify(r.heads));
     await page.click('.otable thead th[data-sort-key="pfCalls"]');
     await page.waitForTimeout(250);
     const s1 = await read(page);
-    check('6 a tap on Simu sorts by it, most first, and the arrow shows', s1.heads[1] === 'Simu ' + DOWN && /^JUMA ISSA/.test((s1.rows[0] || [])[0] || ''), JSON.stringify([s1.heads, s1.rows.map(x => x[0])]));
+    check('6 the first tap on Simu turns the open order round: fewest first, the arrow up', s1.heads[1] === 'Simu ' + UP && /^ASHA JUMA/.test((s1.rows[0] || [])[0] || ''), JSON.stringify([s1.heads, s1.rows.map(x => x[0])]));
     await page.click('.otable thead th[data-sort-key="pfCalls"]');
     await page.waitForTimeout(250);
     const s2 = await read(page);
-    check('6 a second tap turns it round', s2.heads[1] === 'Simu ' + UP && /^ASHA JUMA/.test((s2.rows[0] || [])[0] || ''), JSON.stringify([s2.heads, s2.rows.map(x => x[0])]));
+    check('6 a second tap turns it back: most first, the arrow down', s2.heads[1] === 'Simu ' + DOWN && /^JUMA ISSA/.test((s2.rows[0] || [])[0] || ''), JSON.stringify([s2.heads, s2.rows.map(x => x[0])]));
+    await page.click('.otable thead th[data-sort-key="name"]');
+    await page.waitForTimeout(250);
+    const s3 = await read(page);
+    check('6 another column starts its own way (the name, A to Z) and the Simu header loses its arrow', s3.heads[0] === 'Afisa ' + UP && arrows(s3.heads).join() === '0' && /^ASHA JUMA/.test((s3.rows[0] || [])[0] || ''), JSON.stringify([s3.heads, s3.rows.map(x => x[0])]));
+    // away and back: what was pressed in the earlier visit does not carry over, and the report is not asked for again (it is still within its cooldown)
+    const asked0 = ASKED.api_callReport || 0;
+    await page.click('#tabs button[data-v="today"]');
+    await page.waitForTimeout(250);
+    await page.click('#tabReports');
+    await page.waitForFunction(() => !!document.querySelector('.otable'), null, { timeout: 9000 }).catch(() => {});
+    await page.waitForTimeout(250);
+    const s4 = await read(page);
+    check('6 leaving the tab and coming back opens on Simu again, most first (a header pressed in the earlier visit does not stay)', s4.heads[1] === 'Simu ' + DOWN && arrows(s4.heads).join() === '1' && /^JUMA ISSA/.test((s4.rows[0] || [])[0] || ''), JSON.stringify([s4.heads, s4.rows.map(x => x[0])]));
+    check('6 and coming back asked the server for nothing (the report is still within its cooldown: only the order was put back)', (ASKED.api_callReport || 0) === asked0, 'asked ' + asked0 + ' before, ' + (ASKED.api_callReport || 0) + ' after');
+    await shot(page, 'ripoti-opens-by-simu.png');
     check('6 COL and REC sort by the customers talked to as well', await page.evaluate(() => !!document.querySelector('.otable thead th[data-sort-key="pfExpected"]') && !!document.querySelector('.otable thead th[data-sort-key="pfDefaulter"]') && !document.querySelector('.otable thead th[data-sort-key="calls"]')), '');
     // 7. the server does not know the spoken-to figures: what the page draws for the answer the server gives then
     await page.evaluate(() => {
