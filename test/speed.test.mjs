@@ -825,6 +825,80 @@ test('speed: the Recommendations screen costs the teams and codes, one Settings 
   assert.ok(c3.stat().trips <= 3 && c3.stat().rows <= 60, `no zone: ${c3.stat().trips} trips and ${c3.stat().rows} rows (budget 3 and 60): the table is not read.`);   // measured 3 / 41
 });
 
+/* THE BUNDLE REPORT (the owner, 12 Dec 2026, item 22; handbook Part 268): two portal screens, and nothing on /api/upload or /api/call reads either (test/bundle.test.mjs holds that). The ACCOUNTANTS'
+   REPORT reads the teams and codes (kept in memory), ONE Settings row pair (kept in memory), the OPEN requests of the viewer's zones (any age) and the DECIDED ones of the last forty-five days (each ONE read,
+   narrowed to the zones AT THE DATABASE, newest first) and ONE rollup of the call board, which every accountant shares for a minute: a second look in the next minute reads the two request lists and
+   nothing else. THE REQUEST CARD on the Advance request screen reads, for a person on a registered phone, what an advance request reads to know who it is (the device's row, the registry row), the
+   person's OPEN requests (a handful of rows) and their own latest fifteen. A request writes its one or two rows in ONE upsert; a decision reads one row and writes one, guarded by its status. Four
+   hundred requests asked in a week is far more than a company of this size makes; five hundred rows sit in the table, a hundred of them decided long before the window. */
+test('speed: the Bundle Report costs the teams and codes, one Settings read, the open requests and the window\'s decided ones (ONE read each, narrowed to the zone at the database) and ONE call-board rollup, however many requests; the next minute only the two request reads', async () => {
+  const t = bigBook();
+  t.teams.slice(0, 3).forEach(x => { x.zone = 'DAR EAST'; x.gmo = 'GMO ONE'; });
+  t.teams.slice(3, 6).forEach(x => { x.zone = 'MBEYA'; x.gmo = 'GMO TWO'; });
+  const req = (i, over = {}) => ({ id: 'B' + i, created_at: new Date(NOW - (i + 1) * 3600000).toISOString(), staff_id: 'S' + (i % 50), staff_name: 'STAFF ' + (i % 50), staff_role: 'Field Officer - ' + TEAMS[0],
+    zone: i % 4 ? 'DAR EAST' : 'MBEYA', team: TEAMS[0], kind: i % 2 ? 'mb' : 'minutes', amount: 30, note: null, asked_by: 'TEAM01 · F.O', asked_role: 'FIELD OFFICER', status: 'open', auto: false, reject_reason: null,
+    decided_by: null, decided_at: null, data_usage: null, top_app: null, top_app_mb: null, ...over });
+  t.bundle_requests = [
+    ...Array.from({ length: 100 }, (_, i) => req(i)),                                                                          // open
+    ...Array.from({ length: 200 }, (_, i) => req(100 + i, { status: i % 3 ? 'served' : 'rejected', decided_by: 'ACCOUNTANT ONE', decided_at: new Date(NOW - i * 60000).toISOString() })),   // decided in the window
+    ...Array.from({ length: 100 }, (_, i) => req(300 + i, { status: 'served', decided_by: 'ACCOUNTANT ONE', created_at: new Date(NOW - (50 + i) * 86400000).toISOString() })),   // decided long ago
+  ];
+  const ACCOUNTANT = { code: 'Z1', name: 'ACCOUNTANT ONE', role: 'ACCOUNTANT', teams: null, tabs: ['bundle'] };
+  const board = { call_board_rollup: () => ({ w: Array.from({ length: 300 }, (_, i) => ({ name: 'STAFF ' + i, dials: 5, calls: 3, duration: 600, otherDuration: 60, portfolio: 4, nonPortfolio: 1, connected: 3, customers: 3 })), t: [] }) };
+  const c = counting(t, { rpc: board });
+  const r = await portalApi(c.db, ACCOUNTANT, 'bundleList', {}, NOW);
+  const a = c.stat();
+  assert.equal(r.rows.length, 300, 'the open ones and the decided ones of the window; the hundred decided long ago stay in the database');
+  assert.ok(a.trips <= 7, `the Bundle Report took ${a.trips} round trips (budget 7).`);                 // measured 6: teams, codes, the Settings row, the open requests, the decided ones, the call board
+  assert.ok(a.rows <= 380, `the Bundle Report read ${a.rows.toLocaleString()} rows (budget 380) in ${a.trips} trips.`);     // measured 341: the 300 requests, the 40 teams and the Settings read (the rollup is one answer, not rows)
+  // a second accountant in the next minute: the board and the settings and the teams are kept; the two request lists are read again, and nothing else
+  await portalApi(c.db, { ...ACCOUNTANT, code: 'Z2', name: 'ACCOUNTANT TWO' }, 'bundleList', {}, NOW + 5000);
+  const again = c.stat();
+  assert.ok(again.trips - a.trips <= 2, `the second accountant took ${again.trips - a.trips} more trips (budget 2): the board, the settings and the teams come from memory.`);
+  assert.ok(again.rows - a.rows <= 300, `the second accountant read ${(again.rows - a.rows).toLocaleString()} more rows (budget 300).`);
+  // a zone's accountant: the other zone's requests never leave the database
+  const c2 = counting(t, { rpc: board });
+  const z = await portalApi(c2.db, { code: 'Z3', name: 'ACCOUNTANT THREE', role: 'ACCOUNTANT', teams: [TEAMS[0]], tabs: ['bundle'] }, 'bundleList', {}, NOW);
+  const b = c2.stat();
+  assert.ok(z.rows.length > 200 && z.rows.length < 300 && z.rows.every(x => x.zone === 'DAR EAST'), 'only the zone\'s requests: ' + z.rows.length);
+  assert.ok(b.trips <= 7 && b.rows < a.rows - 60, `a zone's accountant: ${b.trips} trips and ${b.rows} rows (budget 7, and under the whole company's ${a.rows} by the other zone's requests).`);   // measured 6 / 266: the zone's 225 requests
+  // a viewer whose teams carry no zone: the table is not read at all
+  const c3 = counting(t, { rpc: board });
+  const nz = await portalApi(c3.db, { code: 'Z4', name: 'ACCOUNTANT FOUR', role: 'ACCOUNTANT', teams: [TEAMS[10]], tabs: ['bundle'] }, 'bundleList', {}, NOW);
+  assert.equal(nz.noZone, true);
+  assert.ok(c3.stat().trips <= 3 && c3.stat().rows <= 60, `no zone: ${c3.stat().trips} trips and ${c3.stat().rows} rows (budget 3 and 60): the table is not read.`);
+});
+
+test('speed: the request card costs the device\'s two small reads (as an advance request pays them), the person\'s open requests and their own latest fifteen; a request is ONE write and a decision is one read and ONE guarded write', async () => {
+  const t = bigBook();
+  t.teams.slice(0, 3).forEach(x => { x.zone = 'DAR EAST'; x.gmo = 'GMO ONE'; });
+  t.roles = [{ role: 'FIELD OFFICER', tabs: ['advreq'], approver_role: 'GMO' }];
+  t.staff_registry = [{ id: 'S1', name: 'STAFF ONE', role: 'Field Officer - ' + TEAMS[0], zone: 'DAR EAST', status: 'Active' }];
+  t.call_users = [{ user_id: 'U1', name: 'STAFF ONE', team: TEAMS[0], role: 'OFFICER', is_leader: false, device_id: 'dev1', phone: '711000111', staff_id: 'S1', active: true }];
+  t.bundle_requests = Array.from({ length: 60 }, (_, i) => ({ id: 'B' + i, created_at: new Date(NOW - (i + 1) * 86400000).toISOString(), staff_id: 'S1', staff_name: 'STAFF ONE', staff_role: 'Field Officer - ' + TEAMS[0], zone: 'DAR EAST', team: TEAMS[0],
+    kind: i % 2 ? 'mb' : 'minutes', amount: 30, note: null, asked_by: 'TEAM01 · F.O', asked_role: 'FIELD OFFICER', status: i === 1 ? 'open' : 'served', auto: false, reject_reason: null, decided_by: i === 1 ? null : 'ACCOUNTANT ONE',
+    decided_at: null, data_usage: null, top_app: null, top_app_mb: null }));
+  const FIELD = { code: 'TEAM01 CODE', name: 'TEAM01 · F.O', role: 'FIELD OFFICER', teams: [TEAMS[0]], tabs: ['advreq'], teamCode: true };
+  const c = counting(t, undefined);
+  const m = await portalApi(c.db, FIELD, 'bundleMine', { dev: 'dev1' }, NOW);
+  const a = c.stat();
+  assert.equal(m.who.id, 'S1'); assert.equal(m.mine.length, 15, 'the latest fifteen of sixty');
+  assert.ok(a.trips <= 9, `the request card took ${a.trips} round trips (budget 9).`);            // measured 8: teams, codes, the Settings row, the device's row, the registry row (twice, as an advance request reads it), the open requests, the latest fifteen
+  assert.ok(a.rows <= 80, `the request card read ${a.rows.toLocaleString()} rows (budget 80) in ${a.trips} trips.`);   // measured 57: the latest fifteen, the one open request, the 40 teams and the device's row
+  const c2 = counting(t, undefined);
+  await portalApi(c2.db, FIELD, 'bundleRequest', { dev: 'dev1', minutes: '30', sid: 'sp1' }, NOW);
+  const w = c2.stat();
+  assert.ok(w.trips <= 10, `a request took ${w.trips} round trips (budget 10).`);                // measured 9 trips and 43 rows: the card's reads without the latest fifteen, the one upsert, and the audit line
+  assert.ok(w.rows <= 60, `a request read ${w.rows.toLocaleString()} rows (budget 60) in ${w.trips} trips.`);
+  assert.equal(c2.db._dump('bundle_requests').length, 61, 'one row written, in one write');
+  const ACCOUNTANT = { code: 'Z1', name: 'ACCOUNTANT ONE', role: 'ACCOUNTANT', teams: null, tabs: ['bundle'] };
+  const c3 = counting(t, undefined);
+  await portalApi(c3.db, ACCOUNTANT, 'bundleServe', { key: 'B1' }, NOW);
+  const d = c3.stat();
+  assert.ok(d.trips <= 6, `a decision took ${d.trips} round trips (budget 6).`);                  // measured 5 trips and 41 rows: teams, codes, the row, the guarded update, the audit line
+  assert.ok(d.rows <= 50, `a decision read ${d.rows.toLocaleString()} rows (budget 50) in ${d.trips} trips.`);
+});
+
 /* THE PERFORMANCE WATCH (the owner, 12 Dec 2026, items 19 and 29; handbook Part 266): asked for only when the button on the Hope Admin tab is pressed, never when the tab opens. Cold, it reads each of
    the four finished weeks' facts exactly as the Points report does (the same kept answer: a week the report has just opened costs nothing here), one week after another, and two small tables of
    its own (the register of officers, who took up which role and when); a press in the next minute reads those two tables and nothing else. Three hundred officers, forty teams, five days of daily
@@ -1601,7 +1675,7 @@ const WRITERS = new Set(['addComment', 'addComplaint', 'saveComplaint', 'resolve
   'systemOpenSet', 'saveAccessCode', 'deleteAccessCode', 'commissionSave', 'saveStaffTeams',
   'purgeSnapshots', 'cleanFollowup', 'removeCallUser', 'changeMyCode', 'fuStatusesSave',
   'stampWeek', 'teamsImport', 'purgeSuperseded', 'retireUploads', 'saveHint', 'deleteHint',
-  'rotateAccessCode', 'saveSettings', 'announcementSave', 'demandMessage', 'leadersSync', 'leadersSyncUndo', 'promoAdminOpen', 'promoAdminClose', 'promoRate']);
+  'rotateAccessCode', 'saveSettings', 'announcementSave', 'demandMessage', 'leadersSync', 'leadersSyncUndo', 'promoAdminOpen', 'promoAdminClose', 'promoRate', 'bundleRequest', 'bundleServe', 'bundleReject', 'bundleReopen']);
 
 test('speed: NO screen lets one officer read the whole company book', async () => {
   const { PORTAL_FUNCTIONS } = await import('../api/_lib/portal-core.js');

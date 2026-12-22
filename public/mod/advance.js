@@ -897,3 +897,208 @@ function advStatusBtns_(x){
     + '<button class="btn w danger" id="asInactive" style="flex:1"' + (inactive ? ' disabled' : '') + '>✕ Inactive / Ameondoka</button>'
     + '</div><div class="fldnote">Bofya nyekundu kumtoa aliyeondoka: anatoka kwenye orodha za maombi, historia inabaki. Kijani humrudisha. / Tap red for someone who left: off every request list, history kept. Green brings them back.</div></div>';
 }
+
+/* =====================================================================================
+   THE MINUTES / MB REQUEST (item 22 of the owner's 12 Dec 2026 tasking, handbook Part 268):
+     "Advance request also requests minutes/MB/both, routed to accountants' own Bundle Report tab ...
+      the month's top-5 app MB usage; auto-rejects an MB request when the #1 app is
+      Instagram/Telegram/Facebook/TikTok."
+   A CARD UNDER THE ADVANCE FORM, for the same person the form is for (the server decides who it is, exactly as it does for an
+   advance: bundleMine / bundleRequest in api/_lib/portal-core.js). Minutes, MB or both, a whole number each and a note. The
+   request goes to the accountants' Bundle Report tab (bundle.js); a request for both is two requests there.
+   THE ADVANCE FORM ITSELF IS NOT TOUCHED: VIEWS.advreq above is the one that has always been; this file ends by wrapping it,
+   so the card is asked beside it and drawn under it, and a card that could not be read says so on itself and never in its way.
+   WHAT THE APP ADDS. Inside the installed HOPE Calls app this page can read the month's MOBILE DATA of each app on the phone
+   (window.HopeCalls.getAppUsage, behind Android's own "usage access" permission, which the person gives in the phone's settings).
+   The top apps are shown to the person and sent WITH an MB request, so the accountants see what the data was spent on and the
+   server can refuse a request whose biggest app is on the owner's list. In a browser, in an older app or before the permission
+   is given there is nothing to read: the request is sent without it and says so. The page decides nothing: the server cleans
+   what it is sent, applies the rule and says what became of each request.
+   What a repaint must keep: the card is the LAST thing in HEAD (S.bnrBase is HEAD without it) and is drawn again from BNR_,
+   which holds what was typed, so a repaint of the screen never loses it; every control is an inline handler, as the other
+   screens' are. A late answer (the phone's reading, a request that comes back) touches the screen only while this screen is
+   the one open. */
+var BNR_ = { d: null, kind: 'minutes', minutes: '', mb: '', note: '', sid: '', busy: false, usage: null, usageState: '', result: null, probed: false };
+
+function bnrSid_(){ return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+/** The phone bridge, only when this build of the app can read usage (an older app has the bridge and not these methods). */
+function bnrBridge_(){
+  var b = typeof androidBridge_ === 'function' ? androidBridge_() : null;
+  return b && typeof b.getAppUsage === 'function' && typeof b.hasUsageAccess === 'function' ? b : null;
+}
+/** Read the month's usage from the phone: the first day of this month (East Africa time, 00:00) to now, the apps with the most first. */
+function bnrRead_(){
+  var b = bnrBridge_();
+  if (!b) { BNR_.usageState = 'nobridge'; BNR_.usage = null; return; }
+  var since = Date.parse(today().slice(0, 7) + '-01T00:00:00+03:00'), until = Date.now();
+  try {
+    var raw = JSON.parse(String(b.getAppUsage(since, until, 60)));
+    if (raw && raw.error === 'permission') { BNR_.usageState = 'nopermission'; BNR_.usage = null; }
+    else if (!raw || raw.error || Object.prototype.toString.call(raw.apps) !== '[object Array]') { BNR_.usageState = 'error'; BNR_.usage = null; }
+    else { BNR_.usage = { since: since, until: until, apps: raw.apps }; BNR_.usageState = 'read'; }
+  } catch (e) { BNR_.usageState = 'error'; BNR_.usage = null; }
+}
+/** Ask the phone whether the permission is given and, when it is, read. Never throws: a phone that cannot answer is the browser's case. */
+function bnrProbe_(){
+  var b = bnrBridge_();
+  if (!b) { BNR_.usageState = 'nobridge'; BNR_.usage = null; return; }
+  var ok = false;
+  try { ok = !!b.hasUsageAccess(); } catch (e) { ok = false; }
+  if (!ok) { BNR_.usageState = 'nopermission'; BNR_.usage = null; return; }
+  bnrRead_();
+}
+/** The first look at the phone is taken a moment AFTER the screen is drawn (reading every app's data is not something to hold a paint for), and only when an MB request is being made. */
+function bnrSoon_(){
+  if (BNR_.probed || BNR_.kind === 'minutes' || !bnrBridge_()) return;
+  BNR_.probed = true;
+  BNR_.usageState = 'reading';
+  setTimeout(function(){ bnrProbe_(); bnrRedraw_(true); }, 80);
+}
+/** Draw the card again where it stands, and in HEAD, so that a later repaint of the whole screen draws the same card. `onlyUsage` swaps just the phone's panel (a person may be typing in the boxes beside it). Nothing is touched when another screen is open: HEAD is that screen's then. */
+function bnrRedraw_(onlyUsage){
+  if (S.view !== 'advreq') return;
+  if (typeof S.bnrBase === 'string') HEAD = S.bnrBase + bnrCard_();
+  var u = document.getElementById('bnrUsage');
+  if (onlyUsage && u && BNR_.d && BNR_.d.who) { u.outerHTML = bnrUsageHtml_(BNR_.d); return; }
+  var h = document.getElementById('bnrHost');
+  if (h) h.outerHTML = bnrCard_();
+}
+function bnrKind_(v){ BNR_.kind = v === 'mb' || v === 'both' ? v : 'minutes'; bnrSoon_(); bnrRedraw_(); return false; }
+function bnrGrant_(){
+  var b = bnrBridge_();
+  if (b && typeof b.requestUsageAccess === 'function') { try { b.requestUsageAccess(); } catch (e) { toast('Haikufungua mipangilio. / Could not open the settings.', true); } }
+  return false;
+}
+function bnrRecheck_(){ BNR_.probed = true; BNR_.usageState = 'reading'; bnrRedraw_(true); setTimeout(function(){ bnrProbe_(); bnrRedraw_(true); }, 80); return false; }
+
+function bnrKindWord_(k){ return k === 'mb' ? 'MB' : 'dakika / minutes'; }
+/** What the page can say of the phone's usage, in the person's own words. */
+function bnrUsageHtml_(d){
+  var st = BNR_.usageState || (bnrBridge_() ? 'reading' : 'nobridge');
+  var social = (d.social || []).join(', ');
+  var rule = social ? '<div class="fldnote">Ombi la MB linakataliwa kiotomatiki programu yako kubwa ikiwa ni mojawapo ya: <b>' + esc(social) + '</b>. '
+    + '/ An MB request is refused automatically when your biggest app is one of: <b>' + esc(social) + '</b>.</div>' : '';
+  var body;
+  if (st === 'read') {
+    var apps = (BNR_.usage && BNR_.usage.apps) || [];
+    body = apps.length
+      ? '<table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
+        + apps.slice(0, 5).map(function(a){ return '<tr><td>' + esc(a.app || a.pkg || '') + '</td><td>' + money(a.mb) + '</td></tr>'; }).join('')
+        + '</tbody></table><div class="fldnote">Hizi ndizo programu 5 zilizotumia data nyingi zaidi kwenye simu hii mwezi huu; zinatumwa pamoja na ombi la MB, wahasibu wanaziona. '
+        + '/ These are the 5 apps that used the most data on this phone this month; they are sent with an MB request and the accountants see them.</div>'
+      : '<div class="fldnote">Hakuna matumizi ya data ya simu yaliyosomwa mwezi huu. / No mobile data use was read this month.</div>';
+  } else if (st === 'nopermission') {
+    body = '<div class="note" style="margin:6px 0">Ruhusa ya kusoma matumizi ya data haijatolewa. Bila hiyo ombi la MB linatumwa bila data hii na wahasibu wataona hilo. '
+      + '/ The permission to read data usage is not given. Without it an MB request goes without this data and the accountants see that.</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" onclick="return bnrGrant_()">Toa ruhusa / Give permission</button>'
+      + '<button class="btn sm ghost" type="button" onclick="return bnrRecheck_()">Nimetoa ruhusa / I have given it</button></div>'
+      + '<div class="fldnote">Programu inasoma majina ya programu na MB zake za mwezi huu tu, hakuna kingine. / The app reads only the names of the apps and their MB this month, nothing else.</div>';
+  } else if (st === 'error') {
+    body = '<div class="note" style="margin:6px 0">Matumizi ya data hayakusomeka. Ombi litatumwa bila hayo. / The data usage could not be read. The request will go without it.</div>'
+      + '<button class="btn sm ghost" type="button" onclick="return bnrRecheck_()">Jaribu tena / Try again</button>';
+  } else if (st === 'reading') {
+    body = '<div class="fldnote">Inasoma matumizi ya data ya mwezi huu… / Reading this month\'s data usage…</div>';
+  } else {
+    body = '<div class="note" style="margin:6px 0">Ombi hili litatumwa bila data ya matumizi ya simu (unatumia kivinjari au programu ya zamani). Wahasibu wataona kwamba haikusomwa. '
+      + '/ This request will go without the phone\'s data usage (you are in a browser or an older app). The accountants will see that it was not read.</div>';
+  }
+  return '<div class="fld" id="bnrUsage"><label>Matumizi ya data ya simu mwezi huu / This month\'s data use on the phone</label>' + body + rule + '</div>';
+}
+/** What became of the last request, kept on the card until the next one (a toast is gone before it is read). */
+function bnrResultHtml_(r){
+  if (!r) return '';
+  var lines = (r.requests || []).map(function(x){
+    var amount = money(x.amount) + (x.kind === 'mb' ? ' MB' : ' dakika / min');
+    return x.status === 'rejected'
+      ? '<div class="note bad" style="margin:10px 14px 0">⛔ ' + esc(amount) + ': ' + esc(x.why || 'Imekataliwa. / Refused.') + '</div>'
+      : '<div class="note" style="margin:10px 14px 0">✅ ' + esc(amount) + ': limetumwa kwa wahasibu. / sent to the accountants.</div>';
+  }).join('');
+  return lines
+    + (r.again ? '<div class="note" style="margin:10px 14px 0">Ombi hili lilishatumwa. / This request was already sent.</div>' : '')
+    + (r.usageNote ? '<div class="note" style="margin:10px 14px 0">' + esc(r.usageNote) + '</div>' : '');
+}
+/** The person's own latest requests, drawn only when the server proved who they are (it sends nobody else's). */
+function bnrMineHtml_(d){
+  var m = d.mine || [];
+  if (!m.length) return '';
+  return '<div style="margin:14px 14px 0"><b>Maombi yako ya karibuni / Your latest requests</b></div>'
+    + '<div class="scroll" style="margin:6px 14px 14px"><table class="tbl"><thead><tr><th>Tarehe / Date</th><th>Aina / Kind</th><th>Kiasi / Amount</th><th>Hali / Status</th><th>Sababu / Reason</th></tr></thead><tbody>'
+    + m.map(function(x){
+        return '<tr><td>' + esc(eatDt_(x.at)) + '</td><td>' + esc(bnrKindWord_(x.kind)) + '</td><td>' + money(x.amount) + '</td><td>' + esc(x.statusText || x.status) + '</td><td>' + esc(x.why || '') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+}
+/** THE CARD: what the server said (bundleMine), what was typed (BNR_), what the phone gave. */
+function bnrCard_(){
+  var d = BNR_.d;
+  var head = '<div class="card" id="bnrHost" style="margin-top:14px"><div class="card-h">📶 Omba dakika au MB / Ask for minutes or MB</div>';
+  if (!d) return head + '<div class="note bad" style="margin:10px 14px 14px">Ombi la dakika au MB haliwezi kupakiwa sasa. Fungua ukurasa tena. / The minutes and MB request cannot be loaded now. Open the page again.</div></div>';
+  if (d.ready === false) return head + '<div class="note bad" style="margin:10px 14px 14px">⚠ ' + esc(d.note || '') + '</div></div>';
+  if (!d.who) {
+    return head + '<div class="sub" style="margin:10px 14px 14px">'
+      + (d.whyNote ? esc(d.whyNote) : 'Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or MB.') + '</div></div>';
+  }
+  var kind = BNR_.kind, o = d.open || {};
+  var lim = d.limits || {};
+  var opt = function(v, w){ return '<option value="' + v + '"' + (kind === v ? ' selected' : '') + '>' + w + '</option>'; };
+  var who = '<div class="facts"><div class="frow"><span>Kwa / For</span><b>' + esc(d.who.name) + '</b></div>'
+    + '<div class="frow"><span>Wadhifa / Role</span><span>' + esc(d.who.role || '—') + '</span></div>'
+    + '<div class="frow"><span>Zone</span><span>' + esc(d.who.zone || '—') + '</span></div></div>';
+  var openNote = (o.minutes || o.mb)
+    ? '<div class="note" style="margin:10px 14px 0">Una ombi ambalo halijahudumiwa: ' + (o.minutes ? 'dakika / minutes' : '') + (o.minutes && o.mb ? ' na / and ' : '') + (o.mb ? 'MB' : '')
+      + '. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.</div>' : '';
+  var form = d.canAsk === false
+    ? '<div class="note" style="margin:10px 14px 14px">Msimbo wa kutazama tu hauwezi kuomba. / A view-only code cannot ask.</div>'
+    : '<div class="cleanbox">'
+      + '<div class="fld"><label for="bnrKind">Unaomba nini / What are you asking for</label><select id="bnrKind" onchange="return bnrKind_(this.value)">'
+        + opt('minutes', 'Dakika / Minutes') + opt('mb', 'MB') + opt('both', 'Dakika na MB / Minutes and MB') + '</select></div>'
+      + (kind !== 'mb' ? '<div class="fld"><label for="bnrMin">Dakika / Minutes (hadi / up to ' + money(lim.minutes || 0) + ')</label>'
+        + '<input id="bnrMin" type="number" inputmode="numeric" min="1" step="1" value="' + esc(BNR_.minutes) + '" oninput="BNR_.minutes=this.value"></div>' : '')
+      + (kind !== 'minutes' ? '<div class="fld"><label for="bnrMbIn">MB (hadi / up to ' + money(lim.mb || 0) + ')</label>'
+        + '<input id="bnrMbIn" type="number" inputmode="numeric" min="1" step="1" value="' + esc(BNR_.mb) + '" oninput="BNR_.mb=this.value"></div>' + bnrUsageHtml_(d) : '')
+      + '<div class="fld"><label for="bnrNote">Maelezo / Note (hiari / optional)</label>'
+        + '<input id="bnrNote" type="text" maxlength="200" value="' + esc(BNR_.note) + '" oninput="BNR_.note=this.value"></div>'
+      + '<button class="btn w" type="button" onclick="return bnrSend_()"' + (BNR_.busy ? ' disabled' : '') + '>' + (BNR_.busy ? 'Inatuma… / Sending…' : 'Tuma ombi / Send request') + '</button>'
+      + '<div class="fldnote">Ombi la dakika na la MB ni maombi mawili kwa wahasibu: wanaweza kuhudumia moja na kukataa jingine. '
+      + '/ A request for minutes and MB is two requests to the accountants: they can serve one and refuse the other.</div></div>';
+  return head + who + bnrResultHtml_(BNR_.result) + openNote + form + bnrMineHtml_(d) + '</div>';
+}
+
+function bnrSend_(){
+  var d = BNR_.d;
+  if (!d || !d.who || BNR_.busy) return false;
+  var kind = BNR_.kind;
+  var mins = kind === 'mb' ? '' : String(BNR_.minutes || '').trim(), mb = kind === 'minutes' ? '' : String(BNR_.mb || '').trim();
+  if (!mins && !mb) { toast('Andika dakika au MB. / Write the minutes or the MB.', true); return false; }
+  if (!BNR_.sid) BNR_.sid = bnrSid_();
+  // The phone is read again at the moment of sending, so that what goes is what it holds now.
+  var usage = null;
+  if (mb && bnrBridge_()) { bnrRead_(); usage = BNR_.usageState === 'read' ? BNR_.usage : null; }
+  var what = (mins ? 'dakika ' + money(mins) : '') + (mins && mb ? ' na ' : '') + (mb ? 'MB ' + money(mb) : '');
+  var whatEn = (mins ? money(mins) + ' minutes' : '') + (mins && mb ? ' and ' : '') + (mb ? money(mb) + ' MB' : '');
+  if (!confirm('Tuma ombi la ' + what + ' kwa ' + d.who.name + '? / Send a request for ' + whatEn + ' for ' + d.who.name + '?')) return false;
+  BNR_.busy = true; bnrRedraw_();
+  var who = { staffId: S.args.staffId || '', staffName: S.args.staffName || '', dev: hcDevice_() };
+  srv('bundleRequest', { staffId: d.who.id || who.staffId, staffName: d.who.name, dev: who.dev, minutes: mins, mb: mb, note: BNR_.note, sid: BNR_.sid, usage: usage })
+    .then(function(r){
+      BNR_.busy = false; BNR_.result = r; BNR_.minutes = ''; BNR_.mb = ''; BNR_.note = ''; BNR_.sid = bnrSid_();
+      toast('✅ Ombi limetumwa. / The request is sent.');
+      return srv('bundleMine', who).then(function(m){ BNR_.d = m; }).catch(function(){ /* the list is refreshed at the next open */ });
+    })
+    .then(function(){ bnrRedraw_(); })
+    .catch(function(e){ BNR_.busy = false; bnrRedraw_(); toast(String((e && e.message) || e), true); });
+  return false;
+}
+
+/** THE ADVANCE REQUEST SCREEN WITH ITS CARD. The screen above is wrapped, not changed: it is asked exactly as it was, and the card's own answer is asked beside it
+    (one more call in the same wave, for the same person). A card that cannot be had is drawn as such and nothing else on the screen moves. */
+var advReqBase_ = VIEWS.advreq;
+VIEWS.advreq = function(){
+  var who = { staffId: S.args.staffId || '', staffName: S.args.staffName || '', dev: hcDevice_() };
+  return Promise.all([
+    advReqBase_(),
+    srv('bundleMine', who).catch(function(){ return null; })
+  ]).then(function(both){
+    BNR_.d = both[1]; BNR_.probed = false; BNR_.usageState = '';
+    S.bnrBase = HEAD; HEAD += bnrCard_(); bnrSoon_();
+  });
+};

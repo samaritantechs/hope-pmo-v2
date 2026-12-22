@@ -123,6 +123,9 @@ export const AUDITED = new Set([
   /* Promotion recommendations (handbook Part 267): putting a named person forward, closing a case, and an asked person giving a rating on one. The record shows who and when and which
      case or person (key); the outcome of a closing (what: one of four fixed words); never a note, a comment or the rating, which KEEP does not hold. */
   'promoAdminOpen', 'promoAdminClose', 'promoRate',
+  /* The Bundle Report (handbook Part 268): asking for minutes or MB, and the accountants' three decisions. The record shows who and when and which request (key); the words of a refusal are the
+     requester's to read and KEEP does not hold them, nor the apps a request carried. */
+  'bundleRequest', 'bundleServe', 'bundleReject', 'bundleReopen',
   /* FO Feedbacks / Training and Feedback (handbook Part 227): marking one officer's feedback read is a status change against a named person's
      message, and a training note reaches every field officer the moment it is posted -- both audited the same way, never the message or the
      note's own text (KEEP keeps neither, the same reasoning as every other write logged above). */

@@ -1,0 +1,186 @@
+/* BUNDLE REPORT -- what a person asks for in minutes or megabytes on the Advance request screen, and the one rule that refuses a request for data (handbook Part 268).
+
+     "(22) Bundle Report: Call Reports renamed/extended to Bundle Report when data-usage permission is granted; Advance request also requests minutes/MB/both,
+      routed to accountants' own Bundle Report tab (served/not-served tick); shows minutes usage (as Ripoti does) and the month's top-5 app MB usage;
+      auto-rejects an MB request when the #1 app is Instagram/Telegram/Facebook/TikTok."
+                                                  -- the owner, 12 Dec 2026, the tasking, item 22 (their own words are not kept; this line is)
+
+   READ AS (each one the owner's to change, in one place):
+     - A REQUEST is asked on the Advance request screen, by the person it is for (proved by the device or the linked code exactly as an advance is: bundleWho_ in
+       portal-core.js), for MINUTES, for MB, or for both. A request for both is TWO rows, so the accountants can serve the minutes and refuse the MB. Free whole
+       numbers, within a ceiling (BUNDLE_LIMITS) that only stops a typing mistake. One OPEN request of each kind for a person at a time; a month's Finalize on the
+       advance closes nothing here, and nothing here is paid by the system: it is a list of what people asked and what the accountants did.
+     - "ROUTED TO ACCOUNTANTS' OWN BUNDLE REPORT TAB": a tab of its own (id bundle), in the Management part of the menu (after Recommendations), ticked on Roles & access for the accountants (the admin holds it). It lists
+       the requests of the viewer's zones (a request that carries no zone is seen by those who reach every zone), newest first, with a tick for served and a way to refuse.
+     - "SHOWS MINUTES USAGE (AS RIPOTI DOES)": the person's talk minutes of today and of this week, read from the call board's own company-wide rows (callBoardFromDb_),
+       matched by the name. A month of minutes cannot be shown: call logs are kept about two weeks. A name the board does not hold reads a dash, never a nought.
+     - "THE MONTH'S TOP-5 APP MB USAGE" can only come from the phone: the installed app reads the month's MOBILE DATA of each app (Android's usage access permission) and the
+       Advance request screen, which runs inside the app, sends that read WITH the request. The server keeps the top apps on the request (one snapshot, no table of its
+       own, no daily upload, nothing on /api/upload or /api/call). A request made from a browser, from an older app or before the permission is given carries no usage: it
+       is filed, said so on the report, and never refused for it.
+     - "AUTO-REJECTS AN MB REQUEST WHEN THE #1 APP IS ...": an MB request whose month's biggest data user is on the list is filed REFUSED, with the reason in words, by the
+       system. The list is the owner's four names (Settings BUNDLE_SOCIAL_APPS holds it; blank = Instagram, Telegram, Facebook, TikTok; a dash switches the rule off). The app is
+       matched by the name the phone shows for it (Instagram Lite is Instagram; Messenger is not Facebook), by the package name only where the phone sent no name. A minimum
+       (Settings BUNDLE_AUTO_REJECT_MIN_MB, blank = none) lets the owner say the rule only applies once that app has used that many MB. An accountant may open a refused
+       request again, so a wrong match is never final. A minutes request is never touched by this rule.
+     - WHAT IT CANNOT DO, said on the screen: a person who forges the request from a browser sends no (or false) usage; the report shows where the usage was read.
+   Pure rules only, no imports (the same shape as recommendations.js): the functions that read the book are in portal-core.js. */
+
+/** The migration that makes the table the requests are kept in. Until it is run nothing can be asked, and the screens say so and name it. */
+export const BUNDLE_FILE = 'db/RUN-ME-130-bundle-requests.sql';
+
+/** The Settings rows: the owner's list of apps, and the optional minimum. */
+export const BUNDLE_SOCIAL_KEY = 'BUNDLE_SOCIAL_APPS';
+export const BUNDLE_MIN_MB_KEY = 'BUNDLE_AUTO_REJECT_MIN_MB';
+export const BUNDLE_SOCIAL_DEFAULT = 'Instagram, Telegram, Facebook, TikTok';
+
+export const BUNDLE_KINDS = ['minutes', 'mb'];
+export const BUNDLE_STATUSES = ['open', 'served', 'rejected'];
+/** The most a single request may ask. They only stop a slip of the finger; the accountants decide what is reasonable. */
+export const BUNDLE_LIMITS = { minutes: 10000, mb: 100000 };
+export const BUNDLE_NOTE_MAX = 200;
+export const BUNDLE_REASON_MAX = 200;
+/** The apps kept on a request's snapshot, and the apps the screens draw. */
+export const BUNDLE_APPS_KEPT = 10;
+export const BUNDLE_APPS_SHOWN = 5;
+/** How far back the decided requests are read (the open ones are read whatever their age). */
+export const BUNDLE_WINDOW_DAYS = 45;
+/** A request's own list on the requester's screen. */
+export const BUNDLE_MINE_SHOWN = 15;
+
+const EAT_MS = 3 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const monthOf = ms => new Date(ms + EAT_MS).toISOString().slice(0, 7);
+/** One line of plain text: control characters and runs of blanks become one space, then cut. */
+const one = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const words = s => String(s == null ? '' : s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const fmt = n => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** The owner's list of apps, as the labels they typed (at most 20, at most 40 characters each). Blank (nothing typed) is the owner's four names; something typed that holds no
+    name at all (a dash) is an EMPTY list, which switches the rule off. */
+export function socialList(raw) {
+  const given = String(raw == null ? '' : raw);
+  const text = given.trim() ? given : BUNDLE_SOCIAL_DEFAULT;
+  const seen = new Set(), out = [];
+  for (const part of text.split(/[,;\n|]+/)) {
+    const label = one(part, 40);
+    const key = words(label).join('');
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(label);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+/** The minimum MB the app must have used before the rule applies: a whole number above nought, or null (no minimum). Anything else typed is no minimum. */
+export function minMbOf(raw) {
+  const t = String(raw == null ? '' : raw).replace(/[,\s]/g, '');
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isInteger(n) && n > 0 && n <= 10000000 ? n : null;
+}
+
+/** Whether the list's entry names this app. By the name the phone shows: every word of the entry, in order, begins the app's name ("Instagram" is "Instagram Lite" and "Telegram X";
+    "Messenger" is not "Facebook"), or the two read the same with the blanks taken out ("Tik Tok" is "TikTok"). Where the phone sent no name the package name is read instead: the
+    entry, whole, is one of the package's words ("com.instagram.android"). */
+export function appMatches(app, entry) {
+  const ew = words(entry);
+  if (!ew.length || !app) return false;
+  const lw = words(app.app);
+  if (lw.length) return (ew.length <= lw.length && ew.every((w, i) => lw[i] === w)) || lw.join('') === ew.join('');
+  return words(app.pkg).includes(ew.join(''));
+}
+
+/** A request, as the page sent it: minutes, MB or both (whole numbers, within the ceilings) and a note. Answers { ok, asks: [{ kind, amount }], note } or { ok: false, why } (the
+    words are said to the person as they stand). */
+export function cleanAsk(p) {
+  const q = p || {};
+  const num = v => {
+    const t = String(v == null ? '' : v).replace(/[,\s]/g, '');
+    if (!t) return 0;
+    const x = Number(t);
+    return Number.isInteger(x) ? x : NaN;
+  };
+  const minutes = num(q.minutes), mb = num(q.mb);
+  if (Number.isNaN(minutes) || minutes < 0) return { ok: false, why: 'Andika dakika kwa namba nzima. / Write the minutes as a whole number.' };
+  if (Number.isNaN(mb) || mb < 0) return { ok: false, why: 'Andika MB kwa namba nzima. / Write the MB as a whole number.' };
+  if (!minutes && !mb) return { ok: false, why: 'Andika dakika au MB (au vyote viwili). / Write the minutes or the MB (or both).' };
+  if (minutes > BUNDLE_LIMITS.minutes) return { ok: false, why: 'Dakika ni nyingi mno (juu ni ' + fmt(BUNDLE_LIMITS.minutes) + '). / Too many minutes (the most is ' + fmt(BUNDLE_LIMITS.minutes) + ').' };
+  if (mb > BUNDLE_LIMITS.mb) return { ok: false, why: 'MB ni nyingi mno (juu ni ' + fmt(BUNDLE_LIMITS.mb) + '). / Too many MB (the most is ' + fmt(BUNDLE_LIMITS.mb) + ').' };
+  const asks = [];
+  if (minutes) asks.push({ kind: 'minutes', amount: minutes });
+  if (mb) asks.push({ kind: 'mb', amount: mb });
+  return { ok: true, asks, note: one(q.note, BUNDLE_NOTE_MAX) || null };
+}
+
+/** WHY A USAGE READ WAS NOT TAKEN, in the words the person is told. */
+export const BUNDLE_USAGE_WHY = {
+  shape: 'Data ya matumizi kutoka kwenye simu haikueleweka, kwa hiyo ombi limetumwa bila hiyo. / The usage read from the phone was not understood, so the request went without it.',
+  stale: 'Data ya matumizi ni ya zamani au ya wakati usio sahihi, kwa hiyo ombi limetumwa bila hiyo. / The usage read is old or from the wrong time, so the request went without it.',
+  month: 'Data ya matumizi haikuwa ya mwezi huu, kwa hiyo ombi limetumwa bila hiyo. / The usage read was not for this month, so the request went without it.',
+};
+
+/** THE USAGE THE PHONE READ, as it arrives: { since, until, apps: [{ pkg, app, mb }] } (epoch milliseconds; MB of mobile data each app used between them). Taken only when it covers
+    THIS month (East Africa time) up to a moment within the last day, so a snapshot of another month, or an old one, is not read as this month's. Each app is cleaned (a short plain name,
+    a package name of letters, digits, dots, dashes and underscores, a number of MB), the same app counted once, those that used under one MB left out, the rest ranked by MB
+    (ties by name) and the first BUNDLE_APPS_KEPT kept; `total` is every accepted app's MB, kept or not. Answers { ok: true, usage } or { ok: false, why }: 'none' (nothing was sent: the
+    request simply carries no usage), 'shape', 'stale' or 'month' (BUNDLE_USAGE_WHY). */
+export function cleanUsage(raw, nowMs) {
+  if (raw == null || raw === '' || raw === false) return { ok: false, why: 'none' };
+  if (typeof raw !== 'object' || !Array.isArray(raw.apps)) return { ok: false, why: 'shape' };
+  const since = Number(raw.since), until = Number(raw.until);
+  if (!Number.isFinite(since) || !Number.isFinite(until) || since > until) return { ok: false, why: 'shape' };
+  if (until > nowMs + 30 * 60 * 1000 || until < nowMs - DAY_MS) return { ok: false, why: 'stale' };
+  if (monthOf(until) !== monthOf(nowMs)) return { ok: false, why: 'month' };
+  const monthStart = Date.parse(monthOf(nowMs) + '-01T00:00:00Z') - EAT_MS;
+  if (Math.abs(since - monthStart) > 2 * DAY_MS) return { ok: false, why: 'month' };
+  const by = new Map();
+  for (const a of raw.apps.slice(0, 300)) {
+    if (!a || typeof a !== 'object') continue;
+    const mb = Number(a.mb);
+    if (!Number.isFinite(mb) || mb < 0.5 || mb > 10000000) continue;
+    const pkg = /^[A-Za-z0-9._-]{1,120}$/.test(String(a.pkg == null ? '' : a.pkg)) ? String(a.pkg) : '';
+    const app = one(a.app, 40);
+    const key = pkg || app.toLowerCase();
+    if (!key) continue;
+    const cur = by.get(key);
+    if (cur) cur.mb += mb; else by.set(key, { app, pkg, mb });
+  }
+  const all = [...by.values()].map(a => ({ app: a.app, pkg: a.pkg, mb: Math.round(a.mb) })).filter(a => a.mb >= 1)
+    .sort((x, y) => y.mb - x.mb || String(x.app || x.pkg).localeCompare(String(y.app || y.pkg)));
+  return { ok: true, usage: { since: Math.round(since), until: Math.round(until), total: all.reduce((s, a) => s + a.mb, 0), apps: all.slice(0, BUNDLE_APPS_KEPT) } };
+}
+
+/** THE ONE RULE: should an MB request be refused for what the phone read? `usage` is cleanUsage's (or null: nothing read), `list` is socialList's, `minMb` is minMbOf's.
+    Answers { state: 'none' | 'ok' | 'refused', top: the biggest app or null, why: the words when refused }. Nothing is refused when no usage was read, when the biggest app is not on the list,
+    or when it used less than the minimum. */
+export function mbDecision(usage, list, minMb) {
+  if (!usage || !Array.isArray(usage.apps)) return { state: 'none', top: null, why: null };
+  const top = usage.apps[0] || null;
+  if (!top) return { state: 'ok', top: null, why: null };
+  const hit = (list || []).some(e => appMatches(top, e));
+  if (!hit || (minMb != null && top.mb < minMb)) return { state: 'ok', top, why: null };
+  const name = top.app || top.pkg;
+  return { state: 'refused', top, why: 'Ombi la MB limekataliwa kiotomatiki: programu iliyotumia data nyingi zaidi kwenye simu yako mwezi huu ni ' + name + ' (' + fmt(top.mb) + ' MB), na iko kwenye orodha ya programu zinazokataza ombi la MB. '
+    + '/ The MB request was refused automatically: the app that used the most data on your phone this month is ' + name + ' (' + fmt(top.mb) + ' MB), which is on the list of apps that refuse an MB request.' };
+}
+
+/** A manual refusal's words: three characters at least, a line, cut. Answers the words or null. */
+export function cleanReason(v) {
+  const t = one(v, BUNDLE_REASON_MAX);
+  return t.length >= 3 ? t : null;
+}
+
+/** Talk seconds as whole minutes for the report (a half minute counts up); null stays null (not known), never nought. */
+export function secsToMinutes(s) {
+  if (s == null || !Number.isFinite(Number(s))) return null;
+  return Math.round(Number(s) / 60);
+}
+
+/** The words a status is shown by on the requester's screen and the report; the page draws them as they stand. */
+export function statusWords(status, auto) {
+  if (status === 'served') return '✅ Imehudumiwa / Served';
+  if (status === 'rejected') return '⛔ ' + (auto ? 'Imekataliwa na mfumo / Refused by the system' : 'Imekataliwa / Refused');
+  return '⬜ Haijahudumiwa / Not served';
+}

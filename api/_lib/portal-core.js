@@ -88,6 +88,8 @@ import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders
 import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH_SHOWN, watchBarsOf, watchWeeksOf, watchAssemble } from './watch.js';
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
+import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_LIMITS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, BUNDLE_USAGE_WHY,
+  socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords } from './bundle.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
     team-scoped through the same teamAllowed the rest of the system uses. Ported from the
@@ -8124,6 +8126,246 @@ async function promoRate(db, user, p, nowMs = Date.now()) {
 }
 
 /* =======================================================================================
+   THE BUNDLE REPORT -- minutes and MB asked for on the Advance request screen, served or refused on a tab of the accountants' own (handbook Part 268; the rules are api/_lib/bundle.js;
+   the table is db/RUN-ME-130). The owner, 12 Dec 2026, the tasking, item 22: "Advance request also requests minutes/MB/both, routed to accountants' own Bundle Report tab (served/not-served
+   tick); shows minutes usage (as Ripoti does) and the month's top-5 app MB usage; auto-rejects an MB request when the #1 app is Instagram/Telegram/Facebook/TikTok."
+
+   TWO SIDES. THE REQUESTER'S is a card on the Advance request screen (FN_TAB advreq: bundleMine, bundleRequest): who the request is for is decided exactly as an advance request decides it
+   (bundleWho_ asks the same helpers in the same order, and a test holds the two to the same answer for every kind of sign-in), then the ask is cleaned, the apps that used the most data this month
+   (read by the installed app and sent with the request) are cleaned, and one row is written for each kind asked: a request for both is two rows. THE ACCOUNTANTS' is the `bundle` tab
+   (bundleList, bundleServe, bundleReject, bundleReopen): the requests of the viewer's zones with the person's talk minutes of today and of the week, the month's top apps the request carried,
+   a tick for served and a way to refuse or to open a refused one again.
+
+   WHAT IT COSTS (CLAUDE.md section 1, ARCHITECTURE.md "Postgres budget"). Nothing on /api/upload or /api/call: the phone's usage read rides on the portal request the person presses Send on.
+   bundleMine (opening the Advance request screen, asked beside advRequestPage): the teams and the one settings row from their memos, the identity as the advance page asks it (a team code: one or
+   two reads of the handset; a personal code: one or two of the link), one read of the person's open rows and, for a proved person, one of their last fifteen: three or four trips warm, bounded rows.
+   bundleRequest: the same identity, the registry row by its key (and the roster for customer service), one read of the open rows and ONE insert of one or two rows. bundleList: the teams memo, the
+   settings memo, the open rows and the decided rows of the window in one wave (paged by fetchAll, bounded by BUNDLE_WINDOW_DAYS for the decided ones), and the call board's company-wide week kept
+   for a minute for everybody (cachedAnswer) so that a crowd of accountants costs one rollup. The three decisions: the teams memo, one read of the row by its key, one guarded update. No memo is
+   busted by them (nothing else reads the table); a decision drops the answer cache as every audited write does. */
+const BUNDLE_NOTE = 'Jedwali la maombi ya vifurushi halipo bado: endesha ' + BUNDLE_FILE + ' kwenye SQL editor. / The bundle requests table is not there yet: run ' + BUNDLE_FILE + ' in the SQL editor.';
+const BUNDLE_NOZONE = 'Timu zako hazina zone, kwa hiyo hakuna ombi la kuonyesha. / Your teams carry no zone, so there is no request to show.';
+const BUNDLE_COLS = 'id, created_at, staff_id, staff_name, staff_role, zone, team, kind, amount, note, asked_by, asked_role, status, auto, reject_reason, decided_by, decided_at, data_usage, top_app, top_app_mb';
+const bundleMissing_ = e => { const m = String((e && e.message) || e || ''); return /bundle_requests/i.test(m) && /does not exist|schema cache|relation/i.test(m); };
+const bundleDuplicate_ = e => /bundle_requests_one_open|duplicate key|23505/i.test(String((e && (e.message || '') + ' ' + (e.code || '')) || e || ''));
+const bundleOpenWords_ = kinds => 'Tayari una ombi la ' + kinds.map(k => (k === 'mb' ? 'MB' : 'dakika')).join(' na ') + ' ambalo halijahudumiwa. Subiri lihudumiwe au likataliwe. '
+  + '/ You already have an open request for ' + kinds.map(k => (k === 'mb' ? 'MB' : 'minutes')).join(' and ') + '. Wait until it is served or refused.';
+
+/** WHO A BUNDLE REQUEST IS FOR, decided exactly as an advance request is (advRequest): a team code's handset (HOPE Calls, proved by the staff ID the sign-in checked) and a personal code linked
+    to an HR record override whatever the form sent; otherwise the form's staff ID is read from the registry (customer service picks off the call-agents roster by name), and the same four checks
+    refuse: not in the registry, Inactive, a zone out of reach, a role that is not the viewer's (an admin and customer service are exempt from the role check). Answers
+    { who, zones, proved, why, note, forbid }: `who` is { id, name, role, zone, team } or null; `why` is 'pick' when nobody is chosen yet, else which check refused, `note` its words and
+    `forbid` whether it is the 403 kind. Throws only for a read that failed. The team that is kept is the code's own, never the person's: it says which shared code filed the request. */
+async function bundleWho_(db, user, p, teamRows) {
+  const admin = isAdminUser(user), cs = advCustomerService_(user);
+  const { zones } = advZones_(user, teamRows);
+  let staffId = String((p && p.staffId) || '').trim().toUpperCase();
+  const staffName = String((p && p.staffName) || '').trim();
+  let proved = null;
+  if (user.teamCode) {
+    const row = await advDeviceIdentity_(db, p && p.dev);
+    if (row) { staffId = row.id; proved = 'device'; }
+  } else if (advPersonalCode_(user, admin, cs)) {
+    const lk = await advLinkedIdentity_(db, user);
+    if (lk && lk.state === 'ok' && advLinkedOk_(lk.row, user, zones)) { staffId = String(lk.row.id).trim().toUpperCase(); proved = 'code'; }
+  }
+  const no = (why, note, forbid) => ({ who: null, zones, proved, why, note, forbid: !!forbid });
+  if (!staffId && !(cs && staffName)) return no('pick', null);
+  let s;
+  if (cs && !staffId) {
+    const agents = await advRead_(() => db.from('call_agents').select('names'));
+    const hit = advAgentNames_(agents).find(n => K(n) === K(staffName));
+    if (!hit) return no('roster', ADV_NOT_ON_ROSTER);
+    const reg = (await advRead_(() => db.from('staff_registry').select('*').ilike('name', hit).limit(2))) || [];
+    s = reg.find(r => K(r.status) !== 'INACTIVE') || { id: null, name: hit, role: 'CUSTOMER SERVICE', zone: null, status: 'Active' };
+  } else {
+    const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(), cs ? advRead_(() => db.from('call_agents').select('names')) : null]);
+    if (got.error) { if (advMissing_(got.error)) return no('registry', ADV_NOTE); throw new Error(got.error.message); }
+    s = got.data;
+    if (cs && s && !advOnRoster_(agents, s.name)) return no('roster', ADV_NOT_ON_ROSTER);
+  }
+  if (!s) return no('notfound', 'Jina hilo halipo kwenye orodha ya wafanyakazi. / That staff is not in the registry.');
+  if (K(s.status) === 'INACTIVE') return no('inactive', 'Staff huyu si active. / This staff is marked inactive.');
+  if (s.zone && !advDeptZone_(s.zone) && !advZoneOk_(zones, s.zone)) return no('zone', `You do not have access to zone ${s.zone}.`, true);
+  if (!admin && !cs && !advRoleSame_(s.role, user.role)) return no('role', `Jina hilo si la wadhifa wako (${user.role}). / That name is not of your role (${user.role}).`, true);
+  return { who: { id: s.id || null, name: s.name, role: s.role || '', zone: cs || advDeptZone_(s.zone) ? null : (K(s.zone) || null), team: user.teamCode ? (user.teams || [])[0] || null : null },
+    zones, proved, why: null, note: null, forbid: false };
+}
+
+/** The requests of one person that are open, as [{ id, kind }], or null when the table is not there (RUN-ME-130). By the staff ID, and by the name for a person who has none. */
+async function bundleOpenOf_(db, who) {
+  try {
+    const rows = await fetchAll(() => { const q = db.from('bundle_requests').select('id, kind').eq('status', 'open'); return who.id ? q.eq('staff_id', who.id) : q.ilike('staff_name', who.name); });
+    return rows.map(r => ({ id: r.id, kind: r.kind }));
+  } catch (e) { if (bundleMissing_(e)) return null; throw e; }
+}
+const bundleMineWire_ = r => ({ id: r.id, at: r.created_at, kind: r.kind, amount: r.amount, note: r.note || null, status: r.status, statusText: statusWords(r.status, r.auto), auto: !!r.auto, why: r.reject_reason || null,
+  by: r.decided_by || null, decidedAt: r.decided_at || null, topApp: r.top_app || null, topMb: r.top_app_mb == null ? null : r.top_app_mb });
+
+/** THE CARD ON THE ADVANCE REQUEST SCREEN: who the request would be for (decided as advRequestPage decides it), the person's open kinds, their own latest requests when the server PROVED who they are
+    (never another person's list to somebody who only picked a name), the ceilings and the apps that refuse an MB request. Read only. */
+async function bundleMine(db, user, p, nowMs = Date.now()) {
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [BUNDLE_SOCIAL_KEY])]);
+  const out = { ready: true, note: null, canAsk: !user.readOnly, who: null, why: null, whyNote: null, proved: null, open: { minutes: false, mb: false }, mine: [],
+    limits: BUNDLE_LIMITS, social: socialList(cfg.get(BUNDLE_SOCIAL_KEY, '')), shown: BUNDLE_MINE_SHOWN };
+  const w = await bundleWho_(db, user, p, teamRows);
+  out.proved = w.proved; out.why = w.why; out.whyNote = w.note;
+  if (!w.who) return out;
+  out.who = { id: w.who.id, name: w.who.name, role: w.who.role, zone: w.who.zone };
+  const open = await bundleOpenOf_(db, w.who);
+  if (open === null) return { ...out, ready: false, canAsk: false, note: BUNDLE_NOTE };
+  out.open = { minutes: open.some(o => o.kind === 'minutes'), mb: open.some(o => o.kind === 'mb') };
+  if (w.proved) {
+    const { data, error } = await db.from('bundle_requests').select(BUNDLE_COLS).eq('staff_id', w.who.id).order('created_at', { ascending: false }).limit(BUNDLE_MINE_SHOWN);
+    if (error) { if (bundleMissing_(error)) return { ...out, ready: false, canAsk: false, note: BUNDLE_NOTE }; throw new Error(error.message); }
+    out.mine = (data || []).map(bundleMineWire_);
+  }
+  return out;
+}
+
+/** THE ASK: minutes, MB or both for the person bundleWho_ names, one row for each kind, one open request of a kind at a time. The apps the phone read are cleaned and kept on the row; an MB request
+    whose biggest app is on the owner's list is written REFUSED by the system, with the reason; a request that carries no usage (a browser, an older app, no permission) is written open and says
+    so. One press is one request: the screen sends one number for each opening of its form and the ids are made from it. */
+async function bundleRequest(db, user, p, nowMs = Date.now()) {
+  const ask = cleanAsk(p);
+  if (!ask.ok) throw badRequest(ask.why);
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY])]);
+  const w = await bundleWho_(db, user, p, teamRows);
+  if (!w.who) {
+    if (w.why === 'pick') throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
+    throw (w.forbid ? forbidden(w.note) : badRequest(w.note));
+  }
+  const s = w.who;
+  const open = await bundleOpenOf_(db, s);
+  if (open === null) throw badRequest(BUNDLE_NOTE);
+  const clash = ask.asks.map(a => a.kind).filter(k => open.some(o => o.kind === k));
+  if (clash.length) throw badRequest(bundleOpenWords_(clash));
+  const u = cleanUsage(p && p.usage, nowMs);
+  const usage = u.ok ? u.usage : null;
+  const decision = mbDecision(usage, socialList(cfg.get(BUNDLE_SOCIAL_KEY, '')), minMbOf(cfg.get(BUNDLE_MIN_MB_KEY, '')));
+  const at = new Date(nowMs).toISOString();
+  const sid = sidOf(p && p.sid);
+  const rows = ask.asks.map(a => {
+    const refused = a.kind === 'mb' && decision.state === 'refused';
+    // The id is made from who asked, WHO IT IS FOR, the press and the kind: officers who share one team code share its name, and two of them must never make one id between them.
+    const id = sid ? dedUuid_('bundle|' + K(user.name) + '|' + K(s.id || s.name) + '|' + sid + '|' + a.kind) : ((globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : dedUuid_('bundle|' + K(user.name) + '|' + nowMs + '|' + a.kind + '|' + Math.random()));
+    return { id, created_at: at, staff_id: s.id, staff_name: s.name, staff_role: s.role || null, zone: s.zone, team: s.team, kind: a.kind, amount: a.amount, note: ask.note,
+      asked_by: user.name, asked_role: user.role || null, status: refused ? 'rejected' : 'open', auto: refused, reject_reason: refused ? decision.why : null,
+      decided_by: refused ? 'MFUMO / SYSTEM' : null, decided_at: refused ? at : null, data_usage: usage, top_app: decision.top ? (decision.top.app || decision.top.pkg || null) : null,
+      top_app_mb: decision.top ? decision.top.mb : null };
+  });
+  const { data, error } = await db.from('bundle_requests').upsert(rows, { onConflict: 'id', ignoreDuplicates: true }).select('id, kind');
+  if (error) {
+    if (bundleMissing_(error)) throw badRequest(BUNDLE_NOTE);
+    if (bundleDuplicate_(error)) throw badRequest(bundleOpenWords_(ask.asks.map(a => a.kind)));
+    throw new Error(error.message);
+  }
+  const wrote = new Set((data || []).map(r => r.id));
+  return { name: s.name, requests: rows.map(r => ({ id: r.id, kind: r.kind, amount: r.amount, status: r.status, auto: r.auto, why: r.reject_reason })),
+    again: rows.some(r => !wrote.has(r.id)), usage: u.ok ? (usage.apps.length ? 'read' : 'read-empty') : u.why, usageNote: BUNDLE_USAGE_WHY[u.why] || null };
+}
+
+/** THE PEOPLE'S TALK MINUTES, company-wide, as the call board holds them: today's and this week's, for each name, all talk (portfolio and the rest) and the portfolio part of the week. Kept for a
+    minute for everybody (cachedAnswer under one scope: every accountant reads the same board), and never throws: a board that cannot be read is { ok: false } and the report draws dashes. */
+async function bundleTalk_(db, nowMs) {
+  try {
+    return await cachedAnswer(db, 'bundleTalk', { teams: null }, nowMs, async () => {
+      const today = todayKey(nowMs), mon = weekMondayKey(nowMs), sun = addDaysKey(mon, 6);
+      const src = await callBoardFromDb_(db, { teams: null }, mon, sun, today);
+      const rows = new Map();
+      if (!src || !Array.isArray(src.w) || !Array.isArray(src.t)) return { ok: false, rows };
+      const at = r => { const k = pointsNameKey(r.name); if (!k || pointsIsNobody(r.name)) return null; if (!rows.has(k)) rows.set(k, { today: 0, week: 0, pfWeek: 0 }); return rows.get(k); };
+      for (const r of src.w) { const t = at(r); if (t) { t.week += num(r.duration) + num(r.otherDuration); t.pfWeek += num(r.duration); } }
+      for (const r of src.t) { const t = at(r); if (t) t.today += num(r.duration) + num(r.otherDuration); }
+      return { ok: true, rows };
+    });
+  } catch (e) { return { ok: false, rows: new Map() }; }
+}
+
+function bundleWire_(r, talk) {
+  const t = talk.ok ? talk.rows.get(pointsNameKey(r.staff_name)) : null;
+  const du = r.data_usage && typeof r.data_usage === 'object' ? r.data_usage : null;
+  return { id: r.id, at: r.created_at, name: r.staff_name, role: r.staff_role || null, zone: r.zone || null, team: r.team || null, kind: r.kind, amount: r.amount, note: r.note || null,
+    status: r.status, statusText: statusWords(r.status, r.auto), auto: !!r.auto, why: r.reject_reason || null, by: r.asked_by || null, byRole: r.asked_role || null, decidedBy: r.decided_by || null, decidedAt: r.decided_at || null,
+    // the usage the request carried: the top apps (name and MB), the month's total and the moment the phone read it; null when none was read
+    apps: du && Array.isArray(du.apps) ? du.apps.slice(0, BUNDLE_APPS_SHOWN).map(a => ({ name: String(a.app || a.pkg || ''), mb: num(a.mb) })) : null,
+    monthMb: du && Number.isFinite(du.total) ? du.total : null, readUntil: du && Number.isFinite(du.until) ? new Date(du.until).toISOString() : null,
+    topApp: r.top_app || null, topMb: r.top_app_mb == null ? null : r.top_app_mb,
+    // talk minutes (a dash when the board cannot be read or does not hold the name: never a nought that was not measured)
+    talkToday: t ? secsToMinutes(t.today) : null, talkWeek: t ? secsToMinutes(t.week) : null, talkPfWeek: t ? secsToMinutes(t.pfWeek) : null };
+}
+function bundleTotals_(rows) {
+  const t = { open: 0, served: 0, rejected: 0, openMinutes: 0, openMb: 0, noUsage: 0 };
+  for (const r of rows) {
+    if (r.status === 'served') t.served++; else if (r.status === 'rejected') t.rejected++;
+    else { t.open++; if (r.kind === 'minutes') t.openMinutes += num(r.amount); else t.openMb += num(r.amount); if (r.kind === 'mb' && !r.apps) t.noUsage++; }
+  }
+  return t;
+}
+
+/** THE BUNDLE REPORT: the open requests of the viewer's zones (whatever their age) and the decided ones of the last BUNDLE_WINDOW_DAYS days, newest first, each with the person's talk minutes
+    and the apps it carried; the totals; the list of apps that refuse an MB request. A request that carries no zone is seen by those who reach every zone only. Read only. */
+async function bundleList(db, user, _args, nowMs = Date.now()) {
+  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY])]);
+  const { zones } = advZones_(user, teamRows);
+  const out = { ready: true, note: null, canAct: !user.readOnly, noZone: false, windowDays: BUNDLE_WINDOW_DAYS, rows: [], totals: bundleTotals_([]),
+    talk: { ok: true }, social: socialList(cfg.get(BUNDLE_SOCIAL_KEY, '')), minMb: minMbOf(cfg.get(BUNDLE_MIN_MB_KEY, '')) };
+  if (zones !== null && !zones.length) return { ...out, noZone: true, canAct: false, note: BUNDLE_NOZONE };
+  const since = new Date(nowMs - BUNDLE_WINDOW_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  let open, decided, talk;
+  try {
+    [open, decided, talk] = await Promise.all([
+      fetchAll(() => onZones_(db.from('bundle_requests').select(BUNDLE_COLS).eq('status', 'open').order('created_at', { ascending: false }), zones)),
+      fetchAll(() => onZones_(db.from('bundle_requests').select(BUNDLE_COLS).neq('status', 'open').gte('created_at', since).order('created_at', { ascending: false }), zones)),
+      bundleTalk_(db, nowMs),
+    ]);
+  } catch (e) { if (!bundleMissing_(e)) throw e; return { ...out, ready: false, canAct: false, note: BUNDLE_NOTE }; }
+  const rows = open.concat(decided).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map(r => bundleWire_(r, talk));
+  return { ...out, rows, totals: bundleTotals_(rows), talk: { ok: talk.ok } };
+}
+
+/** ONE DECISION ON ONE REQUEST: the row must be one the viewer's zones reach and must stand in the status the decision starts from; the update is guarded by that status too, so two accountants
+    pressing at once make one decision and the second is told. The unique index of RUN-ME-130 refuses to open a request of a kind a person already has open. */
+async function bundleMove_(db, user, id, from, patch, nowMs) {
+  if (!id) throw badRequest('id is required');
+  const teamRows = await readTeamsAll(db, nowMs);
+  const { zones } = advZones_(user, teamRows);
+  if (zones !== null && !zones.length) throw forbidden(BUNDLE_NOZONE);
+  const { data: row, error: rErr } = await db.from('bundle_requests').select('id, staff_name, kind, zone, status').eq('id', id).maybeSingle();
+  if (rErr) { if (bundleMissing_(rErr)) throw badRequest(BUNDLE_NOTE); throw new Error(rErr.message); }
+  if (!row) throw badRequest('Ombi hilo halipo. / That request is not there.');
+  if (zones !== null && !(row.zone && advZoneOk_(zones, row.zone))) throw forbidden('You do not have access to this request.');
+  const changed = 'Ombi hili limeshabadilishwa na mtu mwingine. / This request was already changed by someone else.';
+  if (row.status !== from) throw badRequest(changed);
+  const { data: hit, error } = await db.from('bundle_requests').update(patch).eq('id', id).eq('status', from).select('id');
+  if (error) {
+    if (bundleDuplicate_(error)) throw badRequest(bundleOpenWords_([row.kind]));
+    throw new Error(error.message);
+  }
+  if (!hit || !hit.length) throw badRequest(changed);
+  return { id, status: patch.status, name: row.staff_name, kind: row.kind };
+}
+/** SERVED: the tick. `served: false` takes the tick off a served request (it is open again). */
+async function bundleServe(db, user, p, nowMs = Date.now()) {
+  const id = String((p && p.key) || '').trim();
+  const on = !(p && (p.served === false || p.served === 'false'));
+  const at = new Date(nowMs).toISOString();
+  return bundleMove_(db, user, id, on ? 'open' : 'served', on
+    ? { status: 'served', auto: false, reject_reason: null, decided_by: user.name, decided_at: at }
+    : { status: 'open', decided_by: null, decided_at: null }, nowMs);
+}
+/** REFUSED by hand, with the reason in words (the person reads it on their own screen). */
+async function bundleReject(db, user, p, nowMs = Date.now()) {
+  const reason = cleanReason(p && p.reason);
+  if (!reason) throw badRequest('Andika sababu ya kukataa (angalau herufi 3). / Write the reason for refusing (at least 3 characters).');
+  return bundleMove_(db, user, String((p && p.key) || '').trim(), 'open', { status: 'rejected', auto: false, reject_reason: reason, decided_by: user.name, decided_at: new Date(nowMs).toISOString() }, nowMs);
+}
+/** A REFUSED REQUEST OPENED AGAIN, the system's included: a wrong match is never final. */
+async function bundleReopen(db, user, p, nowMs = Date.now()) {
+  return bundleMove_(db, user, String((p && p.key) || '').trim(), 'rejected', { status: 'open', auto: false, reject_reason: null, decided_by: null, decided_at: null }, nowMs);
+}
+
+/* =======================================================================================
    FINANCE -- one landing tab that consolidates Advances, Imprests and Accommodation into a
    single company-wide summary (handbook Part 220). The owner, 12 Dec 2026, the tasking, item
    11: "consolidate Advances/Imprests/Accommodations under 'Funds', a separate 'Finance' tab,
@@ -14375,6 +14617,7 @@ const FN = {
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
   recommMine, recommAdd, recommWithdraw,
   promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
+  bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -14888,6 +15131,9 @@ const FN_TAB = {
   // promoMine and promoRate are the ASKED people's: they have NO entry here on purpose, because a role that is asked may hold no tab at all. Each decides for itself (the case is open, it names the
   // person's role, it is not about the person), and promoRate is on the wall of a view-only code (AUDITED).
   promoAdminList: ['hopeadmin'], promoAdminDetail: ['hopeadmin'], promoAdminOpen: ['hopeadmin'], promoAdminClose: ['hopeadmin'],
+  // The Bundle Report (portal-core.js, handbook Part 268): the request is asked on the Advance request screen (bundleMine and bundleRequest sit behind the advreq tab, as advRequestPage does); the
+  // accountants' list and its three decisions sit behind the tab of their own, `bundle`.
+  bundleMine: ['advreq'], bundleRequest: ['advreq'], bundleList: ['bundle'], bundleServe: ['bundle'], bundleReject: ['bundle'], bundleReopen: ['bundle'],
   // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.

@@ -1720,6 +1720,15 @@ var SETTINGS_GROUPS = [
       { key:'ASSIGN_BUCKET_DAYS', label:'Siku kabla ya kuzunguka (Hai) / Days before rotating (Active)',
         type:'number', dflt:'2' },
     ] },
+  { id:'bundle', title:'Vifurushi: dakika na MB / Bundle Report', sub:'ombi la dakika na MB / minutes and MB requests',
+    fields:[
+      { key:'BUNDLE_SOCIAL_APPS', label:'Programu zinazokataza ombi la MB / Apps that refuse an MB request', type:'text', dflt:'',
+        note:'Majina ya programu, yakitenganishwa kwa mkato. Ombi la MB linakataliwa kiotomatiki ikiwa programu iliyotumia data nyingi zaidi kwenye simu ya mwombaji mwezi huu inaanza na jina mojawapo kati ya haya. Wazi = Instagram, Telegram, Facebook, TikTok. Andika kistari (-) kuzima sheria hii. '
+          + '/ App names, separated by commas. An MB request is refused automatically when the app that used the most data on the requester\'s phone this month starts with one of these names. Blank = Instagram, Telegram, Facebook, TikTok. Type a dash (-) to switch the rule off.' },
+      { key:'BUNDLE_AUTO_REJECT_MIN_MB', label:'MB za chini kabla ya kukataa / Minimum MB before refusing', type:'number', dflt:'',
+        note:'Programu ya orodha ikitumia MB chache kuliko hizi, ombi halikataliwi kiotomatiki; wahasibu wanaliamua. Wazi = hakuna kiwango cha chini. '
+          + '/ When the listed app used fewer MB than this, the request is not refused automatically; the accountants decide it. Blank = no minimum.' },
+    ] },
   { id:'restructure', title:'Marekebisho ya mikopo / Loan restructuring', sub:'sifa na masharti / eligibility and terms',
     fields:[
       { key:'RESTRUCTURE_MIN_DC', label:'Malipo ya chini yaliyokosekana kustahili / Min missed installments (DC) to qualify',
