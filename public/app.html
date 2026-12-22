@@ -956,7 +956,7 @@ var S = { code:'', me:null, view:'dashboard', data:null, rows:[], cols:[], q:'',
    numbers on any other, so it is never safe to keep showing what we had.
    Fails safe on purpose: a name nobody listed here is assumed to write, so the worst a
    forgotten entry can do is bring back the old behaviour of always asking the server. */
-var READ_FNS = { pointsReport:1, bundleMine:1, bundleList:1, recommMine:1, staffChangeMine:1, hopeAdminChanges:1, hopeAdminWatch:1, promoAdminList:1, promoAdminDetail:1, promoMine:1, dashboardFull:1, orodhaJudge:1, dashboardProbe:1, officerBoards:1, expectedDay:1, expdfReport:1,
+var READ_FNS = { pointsReport:1, bundleMine:1, bundleList:1, bundleUsage:1, recommMine:1, staffChangeMine:1, hopeAdminChanges:1, hopeAdminWatch:1, promoAdminList:1, promoAdminDetail:1, promoMine:1, dashboardFull:1, orodhaJudge:1, dashboardProbe:1, officerBoards:1, expectedDay:1, expdfReport:1,
   expectedDefaulters:1, assignments:1, followup:1, followupReport:1, promises:1, par:1,
   weekly:1, leaderReports:1, reports:1, commission:1, callReport:1, callAgents:1,
   complaints:1, complaintLog:1, restructures:1, restructureEligible:1, legalPreview:1,
@@ -981,7 +981,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-21-o';
+var BUILD = '2026-12-22-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1259,7 +1259,7 @@ var NAV = [
      what a person asks for, FINANCE what is decided and read (12 Dec). A group is never a grant: allowed() when one of its services is. */
   { id:'grp_funds',   div:'mgmt', label:'Fedha / Funds', panes:['advreq', 'impreq', 'accom'],
     ic:'<path d="M20 12V8H6a2 2 0 0 1 0-4h12v4"/><path d="M4 6v12a2 2 0 0 0 2 2h14v-4"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>' },
-  { id:'grp_finance', div:'mgmt', label:'Fedha / Finance', panes:['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep', 'pointsrep'],
+  { id:'grp_finance', div:'mgmt', label:'Fedha / Finance', panes:['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep', 'pointsrep', 'bundle'],
     ic:'<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5a2.5 2.5 0 0 1 2.5-1h.3a2.2 2.2 0 0 1 0 4.4h-.6a2.2 2.2 0 0 0 0 4.4h.3a2.5 2.5 0 0 0 2.5-1"/>' },
   /* FINANCE SUMMARY (handbook Part 220) -- the first service of Finance: one read-only landing summary across advances, imprest and
      accommodation this month/week, each figure reused from its own screen's report function, never a second copy of its rule.
@@ -1302,7 +1302,15 @@ var NAV = [
      Granted per role on Roles & access (admin from the start); the screen lives in public/mod/hopeadmin.js beside the approvals card. */
   { id:'staffchg',    div:'mgmt', label:'Mabadiliko ya wafanyakazi / Staff changes', ic:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 8h5m0 0l-2-2m2 2l-2 2"/>' },
   { id:'recomm',      div:'mgmt', label:'Mapendekezo / Recommendations', ic:'<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/>' },
-  { id:'bundle',      div:'mgmt', label:'Ripoti ya vifurushi / Bundle Report', ic:'<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>' },
+  /* BUNDLE REPORTS and BUNDLE REQUESTS (handbook Parts 268 and 271) -- "Then I wanted the tab to be "bundle reports" Inside have both calls and mbs reports." and "at fedha or finance is where the
+     accountants find to deal with bundle requests to pay off.. but at bundle pannel there is just both usage of minutes and mbs", and the same day: "Call ripoti and repori ya vifurushi are the same thing
+     but one is for minutes another one for internet usage. That's what I meant that's why i said I to a single nav called bundle report in management division. Use call report granted access for the bundle
+     reports new tab" (the owner, 22 Dec 2026). THE USAGE (talk minutes and mobile data, nothing to decide) is the entry `bundlerep`, in the Management part of the menu after Recommendations, and IT RIDES ON
+     THE CALL REPORTS TAB exactly as Credit Info rides on Credit Analysts (see allowed()): whoever holds Call Reports sees it, nobody is ticked for it (it is not in EXTRA_TABS) and the server gate names the
+     same tab (FN_TAB: bundleUsage -> calls); it shows the teams the code holds, as Call Reports does (public/mod/bundlerep.js). Call Reports itself is where it was. THE REQUESTS (the list, the tick, the
+     refusal, the way back) are a service of Fedha / Finance, still the tab `bundle`: its id did not change, so every role and code that held it keeps it and now reaches it from Finance (public/mod/bundle.js). */
+  { id:'bundlerep',   div:'mgmt', label:'Ripoti za vifurushi / Bundle Reports', tab:'calls', ic:'<path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/>' },
+  { id:'bundle',      div:'mgmt', pane:'grp_finance', label:'Maombi ya vifurushi / Bundle requests', ic:'<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>' },
   /* TRAINING (handbook Part 254) -- the field officer's own screen, once a tab of HOPE Calls ("The new mafunzo column at calls interface
      rename it to training ... first just take it as navigation into the system not on the calling interface": the owner, 19 Dec 2026).
      The notes management posts and a form to send feedback back; a team code signs in as FIELD OFFICER and sees it when Roles & access
@@ -1468,9 +1476,9 @@ var HIDDEN_VIEWS = ['findcust', 'monthreport', 'cmmonth', 'teamtrend'];
    by the working day the HOPE PMO list follows). Nothing else about them changes: same ids,
    same ticks on Roles & access (in their own list there too), same gate, same screens. A tab
    that is not here is HOPE PMO's. To move one, flag it and place it here. */
-/* FUNDS AND FINANCE (handbook Parts 220, 256): the two group entries stand here; the nine services they hold are flagged `pane:` in
+/* FUNDS AND FINANCE (handbook Parts 220, 256, 271): the two group entries stand here; the ten services they hold (the Bundle requests among them) are flagged `pane:` in
    NAV and not listed. leave and hopeadmin follow them: neither is a fund. */
-var MGMT_ORDER = ['teams', 'advstaff', 'staffchg', 'recomm', 'bundle', 'grp_funds', 'grp_finance',
+var MGMT_ORDER = ['teams', 'advstaff', 'staffchg', 'recomm', 'bundlerep', 'grp_funds', 'grp_finance',
   'leavereq', 'leaveappr', 'leaverep', 'hopeadmin', 'footrain', 'fofeedback', 'deduct',
   'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
 function isMgmtId_(id){ var n = NAV.filter(function(x){ return x.id===id; })[0]; return !!(n && n.div === 'mgmt'); }
@@ -1647,7 +1655,7 @@ function groupBar_(){
    opened; the three places that could run earlier are guarded (window.wireDevices, bpWire_,
    presStop). */
 var MOD_OF = { deduct:'deduct', advreq:'advance', advappr:'advance', advrep:'advance', advstaff:'advance',
-  leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom', pointsrep:'points', hopeadmin:'hopeadmin', staffchg:'hopeadmin', recomm:'recomm', bundle:'bundle', fofeedback:'fofeedback', footrain:'fofeedback', finsum:'finance',
+  leavereq:'leave', leaveappr:'leave', leaverep:'leave', accom:'accom', accomrep:'accom', pointsrep:'points', hopeadmin:'hopeadmin', staffchg:'hopeadmin', recomm:'recomm', bundle:'bundle', bundlerep:'bundlerep', fofeedback:'fofeedback', footrain:'fofeedback', finsum:'finance',
   legal:'legal', fraud:'fraud', writeoff:'writeoff', adjust:'adjust', impreq:'imprest', impappr:'imprest', imprep:'imprest', impchk:'imprest',
   devlock:'devices', devunlock:'devices', teams:'admin', settings:'admin', usermgmt:'admin', bonusplan:'bonusplan', checklist:'checklist', present:'present',
   /* THE REPORTS AND ANALYSIS SCREENS -- read, not worked: the month report and team trend,

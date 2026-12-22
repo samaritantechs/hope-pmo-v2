@@ -807,7 +807,8 @@ test('THE WALL AND THE DOOR NAME THE SIX: the four writes are on the audit list 
   const readFns = /var READ_FNS = \{([^}]*)\}/.exec(app)[1];
   for (const fn of ['bundleMine', 'bundleList']) assert.match(readFns, new RegExp('\\b' + fn + ':1'), fn + ' is a read for the page');
   for (const fn of WRITES) assert.ok(!new RegExp('\\b' + fn + ':1').test(readFns), fn + ' is a write for the page');
-  assert.match(app, /\{ id:'bundle',\s+div:'mgmt', label:'Ripoti ya vifurushi \/ Bundle Report'/);
+  // Part 271 (22 Dec 2026): the requests are a service of Fedha / Finance (a pane of grp_finance: same id, same gate, same ticks); the usage is the menu entry bundlerep, on Call Reports' tab and with no tick of its own (test/bundle-usage.test.mjs)
+  assert.match(app, /\{ id:'bundle',\s+div:'mgmt', pane:'grp_finance', label:'Maombi ya vifurushi \/ Bundle requests'/);
 });
 
 test('THE AUDIT RECORD SAYS WHO AND WHEN AND WHICH REQUEST, AND NOTHING OF THE WORDS: no reason, no note, no app is kept in it', async () => {
@@ -925,7 +926,8 @@ test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS, AND THE NUMBER
   assert.deepEqual(faq('bundle-ask').tabs, ['advreq']); assert.deepEqual(faq('bundle-refused').tabs, ['advreq']); assert.deepEqual(faq('bundle-serve').tabs, ['bundle']); assert.deepEqual(faq('bundle-settings').tabs, ['settings']);
   for (const id of fids) for (const k of ['any', 'call', 'portal']) assert.ok(!faq(id)[k], id + ' names the screen that holds it and is not "' + k + '"');
   assert.ok(TAB_KEYS.bundle && TAB_KEYS.bundle.sw.length >= 1 && TAB_KEYS.bundle.en.length >= 2, 'the screen has its own words');
-  assert.ok(TAB_NOTES.bundle[0] === 'Ripoti ya vifurushi / Bundle Report' && read('public/app.html').includes("label:'" + TAB_NOTES.bundle[0] + "'"), 'the note names the tab as the menu does');
+  assert.ok(TAB_NOTES.bundle[0] === 'Maombi ya vifurushi / Bundle requests' && read('public/app.html').includes("label:'" + TAB_NOTES.bundle[0] + "'"), 'the note names the tab as the menu does');
+  assert.ok(/Fedha \/ Finance/.test(TAB_NOTES.bundle[1]) && /Fedha \/ Finance/.test(card('admin-bundle-report').text) && /Fedha \/ Finance/.test(faq('bundle-serve').en.a) && /Fedha \/ Finance/.test(faq('bundle-serve').sw.a), 'the helper says where the requests are now: under Fedha / Finance');
   // the apps the owner named, said as the code says them
   const four = B.socialList('');
   for (const text of [card('admin-bundle-settings').text, faq('bundle-settings').en.a, faq('bundle-settings').sw.a, card('admin-bundle-request').text]) {

@@ -19,7 +19,7 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const C = await import('../api/_lib/claudian.js');
 const { FAQ, faqChoices, faqAnswer, faqAllowed, fill, ALWAYS_HINT } = await import('../api/_lib/claudian-faq.js');
-const { TAB_NOTES, GLOSSARY, TARGETS_DEFAULT, CALL_NOTES } = await import('../api/_lib/claudian-knowledge.js');
+const { TAB_NOTES, TAB_RIDES, GLOSSARY, TARGETS_DEFAULT, CALL_NOTES } = await import('../api/_lib/claudian-knowledge.js');
 const { ADMIN_TABS } = await import('../api/_lib/auth.js');
 const { callMinSecsOf } = await import('../api/_lib/call-core.js');
 
@@ -391,7 +391,8 @@ test('THE FAQ CATALOGUE IS SOUND: unique ids, both languages, short answers, onl
     assert.ok(!(e.tabs && e.call), e.id + ' is for the portal or the phone, not both');
     assert.ok(!(e.portal && (e.any || e.call || e.tabs)), e.id + ' says who it is for once: portal alone');
   }
-  for (const id of Object.keys(TAB_NOTES)) assert.ok(tabs.has(id), 'TAB_NOTES names a real screen: ' + id);
+  // a screen that rides on another tab (Bundle Reports on Call Reports' tab: Part 271) is a real screen when the tab it rides on is
+  for (const id of Object.keys(TAB_NOTES)) assert.ok(tabs.has(id) || (TAB_RIDES[id] && tabs.has(TAB_RIDES[id])), 'TAB_NOTES names a real screen: ' + id);
   for (const [id, [label, note]] of Object.entries(TAB_NOTES)) { assert.ok(label && note.length <= 260, id + ' has a label and a short note'); assert.ok(!/\d{7,}/.test(note)); }
   void faqAllowed;
 });

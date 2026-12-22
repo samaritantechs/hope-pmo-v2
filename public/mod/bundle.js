@@ -10,6 +10,9 @@
       Bundle Report tab (served/not-served tick); shows minutes usage (as Ripoti does) and the
       month's top-5 app MB usage; auto-rejects an MB request when the #1 app is
       Instagram/Telegram/Facebook/TikTok."
+   SPLIT ON 22 DEC 2026 (handbook Part 271). The owner: "at fedha or finance is where the accountants find to deal with bundle requests to pay off.. but at bundle pannel there is just both usage of
+   minutes and mbs". This screen is the Finance service "Maombi ya vifurushi / Bundle requests" now (a button of Fedha / Finance: the same tab id `bundle`, the same gate and the same ticks as before); the
+   usage (talk minutes and mobile data, nothing to tick) is the menu entry `bundlerep`, which rides on Call Reports' tab `calls` (no tick of its own), in bundlerep.js.
    ONE TAB, `bundle`, ticked on Roles & access for the accountants (the admin holds it). It lists what people
    asked for on the Advance request screen: a request for both minutes and MB is two rows, so the minutes can
    be served and the MB refused. The tick is the drawer's button, one tap on the row and one on the button.

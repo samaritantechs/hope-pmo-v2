@@ -905,7 +905,7 @@ function advStatusBtns_(x){
       Instagram/Telegram/Facebook/TikTok."
    A CARD UNDER THE ADVANCE FORM, for the same person the form is for (the server decides who it is, exactly as it does for an
    advance: bundleMine / bundleRequest in api/_lib/portal-core.js). Minutes, MB or both, a whole number each and a note. The
-   request goes to the accountants' Bundle Report tab (bundle.js); a request for both is two requests there.
+   request goes to the accountants' Bundle requests service under Fedha / Finance (bundle.js); a request for both is two requests there.
    THE ADVANCE FORM ITSELF IS NOT TOUCHED: VIEWS.advreq above is the one that has always been; this file ends by wrapping it,
    so the card is asked beside it and drawn under it, and a card that could not be read says so on itself and never in its way.
    WHAT THE APP ADDS. Inside the installed HOPE Calls app this page can read the month's MOBILE DATA of each app on the phone

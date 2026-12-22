@@ -68,7 +68,7 @@ import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { registrySpellings } from './snapshots.js';
 import { wholePct } from './recovery.js';
 import { ADV_AMOUNTS_DEFAULT, ADV_AMOUNTS_ROLES_KEY, advAmountsFrom, advAmountsValid, advAmountsShow, advAmountsForRole } from './adv-amounts.js';
-import { SYSTEM_PROMPT, CTX, TAB_NOTES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
+import { SYSTEM_PROMPT, CTX, TAB_NOTES, TAB_RIDES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
 import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.js';
 import { faqMatch, concernHint } from './claudian-match.js';
 import { pickCards, tabKeyScore, wordsOf as questionWords } from './claudian-cards.js';
@@ -456,7 +456,7 @@ function noteScore(q, id) {
 }
 /** The screens this person may open: labels, and the notes of the few the question is about. Admin holds every screen. */
 export function screensOf(subject, question) {
-  const ids = Object.keys(TAB_NOTES).filter(id => subject.allTabs || (subject.tabs || []).includes(id));
+  const ids = Object.keys(TAB_NOTES).filter(id => subject.allTabs || (subject.tabs || []).includes(TAB_RIDES[id] || id));   // a screen that rides on a tab is told to whoever holds that tab
   const labels = ids.map(id => TAB_NOTES[id][0]);
   const scored = ids.map(id => [id, noteScore(question, id)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, MAX_NOTES);
   return { labels, notes: scored.map(([id]) => '- ' + TAB_NOTES[id][0] + ': ' + TAB_NOTES[id][1]) };

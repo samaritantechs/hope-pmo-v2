@@ -59,18 +59,21 @@ test('it prints no access code and no team code: only the name, the role and cou
   assert.match(CODE, /select f\.part, f\.a, f\.b, f\.c, f\.d, f\.e, f\.f from fin f order by f\.o1, f\.o2, f\.k1 collate "C", f\.k2 collate "C", f\.a collate "C";/, 'the answer has seven columns and nothing else leaves');
 });
 
-test('THE SERVICES ARE THE MENU\'S: the eleven of Funds and Finance in the order of their groups, then the power to finalize', () => {
-  assert.equal(SERVICES.length, 12, 'twelve rows in the file\'s own list');
-  assert.deepEqual(SERVICES.map(s => s.ord), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+test('THE SERVICES ARE THE MENU\'S: those of Funds and Finance in the order of their groups, then the power to finalize', () => {
   const funds = entry('grp_funds').panes, finance = entry('grp_finance').panes;
+  const N = funds.length + finance.length;   // twelve since the bundle requests became the last button of Finance (Part 271)
+  assert.equal(N, 12, 'the menu holds twelve services in the two groups');
+  assert.equal(SERVICES.length, N + 1, 'one row for each, and the power to finalize');
+  assert.deepEqual(SERVICES.map(s => s.ord), SERVICES.map((s, i) => i + 1));
+  assert.equal(SERVICES[N - 1].id, 'bundle', 'the bundle requests are the last button of Finance');
   assert.deepEqual(SERVICES.filter(s => s.grp === 'Funds').map(s => s.id), funds, 'Funds: the file lists exactly the panes of grp_funds, in its order');
   assert.deepEqual(SERVICES.filter(s => s.grp === 'Finance').map(s => s.id), finance, 'Finance: exactly the panes of grp_finance, in its order');
   assert.deepEqual(SERVICES.slice(0, funds.length).map(s => s.grp), funds.map(() => 'Funds'), 'Funds first');
-  assert.deepEqual(SERVICES.slice(0, 11).map(s => s.id), [...funds, ...finance], 'then Finance');
-  const power = SERVICES[11];
+  assert.deepEqual(SERVICES.slice(0, N).map(s => s.id), [...funds, ...finance], 'then Finance');
+  const power = SERVICES[N];
   assert.deepEqual([power.grp, power.id], ['Power', 'advfinal'], 'the finance manager\'s power to finalize: not a button of either group');
   assert.ok(!funds.includes('advfinal') && !finance.includes('advfinal') && !entry('advfinal'), 'it is no pane and no entry of the menu');
-  for (const s of SERVICES.slice(0, 11)) {
+  for (const s of SERVICES.slice(0, N)) {
     assert.equal(s.label, english(s.id), s.id + ': the file says what the menu says (the English half of its label)');
     assert.equal(entry(s.id).pane, s.grp === 'Funds' ? 'grp_funds' : 'grp_finance', s.id + ' is a pane of its own group');
   }
@@ -83,7 +86,7 @@ test('IT READS WHO HOLDS WHAT AS THE SIGN-IN DOES: the admin, the four view-only
   const ids = SERVICES.map(s => s.id);
   // an admin holds everything, the power included
   for (const id of ids) assert.ok(ADMIN_TABS.includes(id), id + ' is a tab an admin holds');
-  // a view-only code holds the base list and three more: of the twelve it holds exactly the three the file names
+  // a view-only code holds the base list and three more: of the thirteen it holds exactly the three the file names
   const viewHolds = ids.filter(id => USER_TABS.includes(id));
   assert.deepEqual(viewHolds, ['impreq', 'impappr', 'imprep'].sort((a, b) => ids.indexOf(a) - ids.indexOf(b)));
   assert.ok(CODE.includes("s.id in ('impreq', 'impappr', 'imprep')"), 'the three, in the file, for the view-only roles');

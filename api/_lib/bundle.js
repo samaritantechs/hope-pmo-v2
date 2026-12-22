@@ -5,12 +5,17 @@
       auto-rejects an MB request when the #1 app is Instagram/Telegram/Facebook/TikTok."
                                                   -- the owner, 12 Dec 2026, the tasking, item 22 (their own words are not kept; this line is)
 
+   SPLIT IN TWO ON 22 DEC 2026 (handbook Part 271): "Then I wanted the tab to be "bundle reports" Inside have both calls and mbs reports." and "at fedha or finance is where the accountants
+   find to deal with bundle requests to pay off.. but at bundle pannel there is just both usage of minutes and mbs" (the owner). The REQUESTS (the list, the tick, the refusal, the way back)
+   are a service of Fedha / Finance, still the tab `bundle`, so every role and code that holds it keeps it; the menu entry "Ripoti za vifurushi / Bundle Reports" (`bundlerep`, riding on Call Reports' tab `calls`, so with no tick of its own) holds ONLY the usage, in two
+   parts: the talk minutes (the call board's own rollup) and the mobile data (the month's readings the phones sent with their requests: dataReadings below).
+
    READ AS (each one the owner's to change, in one place):
      - A REQUEST is asked on the Advance request screen, by the person it is for (proved by the device or the linked code exactly as an advance is: bundleWho_ in
        portal-core.js), for MINUTES, for MB, or for both. A request for both is TWO rows, so the accountants can serve the minutes and refuse the MB. Free whole
        numbers, within a ceiling (BUNDLE_LIMITS) that only stops a typing mistake. One OPEN request of each kind for a person at a time; a month's Finalize on the
        advance closes nothing here, and nothing here is paid by the system: it is a list of what people asked and what the accountants did.
-     - "ROUTED TO ACCOUNTANTS' OWN BUNDLE REPORT TAB": a tab of its own (id bundle), in the Management part of the menu (after Recommendations), ticked on Roles & access for the accountants (the admin holds it). It lists
+     - "ROUTED TO ACCOUNTANTS' OWN BUNDLE REPORT TAB": a screen of its own (id bundle), since 22 Dec 2026 a service of Fedha / Finance (it was a tab of the Management part of the menu), ticked on Roles & access for the accountants (the admin holds it). It lists
        the requests of the viewer's zones (a request that carries no zone is seen by those who reach every zone), newest first, with a tick for served and a way to refuse.
      - "SHOWS MINUTES USAGE (AS RIPOTI DOES)": the person's talk minutes of today and of this week, read from the call board's own company-wide rows (callBoardFromDb_),
        matched by the name. A month of minutes cannot be shown: call logs are kept about two weeks. A name the board does not hold reads a dash, never a nought.
@@ -150,6 +155,59 @@ export function cleanUsage(raw, nowMs) {
   const all = [...by.values()].map(a => ({ app: a.app, pkg: a.pkg, mb: Math.round(a.mb) })).filter(a => a.mb >= 1)
     .sort((x, y) => y.mb - x.mb || String(x.app || x.pkg).localeCompare(String(y.app || y.pkg)));
   return { ok: true, usage: { since: Math.round(since), until: Math.round(until), total: all.reduce((s, a) => s + a.mb, 0), apps: all.slice(0, BUNDLE_APPS_KEPT) } };
+}
+
+/** How many of the whole list's apps the Mobile data part draws, biggest first. */
+export const BUNDLE_USE_APPS_SHOWN = 10;
+
+/** The first moment of the month `nowMs` is in (East Africa time), as the text the table is asked from. */
+export function monthStartIso(nowMs) {
+  return new Date(Date.parse(monthOf(nowMs) + '-01T00:00:00Z') - EAT_MS).toISOString();
+}
+
+/** THE MONTH'S MOBILE DATA, ONE READING A PERSON (the Bundle Reports tab, handbook Part 271). `rows` are the requests of the month that carry a reading, as the table keeps them (staff_id, staff_name,
+    staff_role, zone, team, created_at, data_usage). A person's reading is the LATEST one the phone sent (the moment it was read, then the moment the request was made): an older reading of the same
+    person never stands beside it, and the same person asking twice is one person. A person is the registry ID the request names, else the name with its blanks and capitals taken out. The apps are
+    the ten kept on the request (cleanUsage), biggest first; the person's month is the total the phone's whole read came to (what was kept, when the request carries no total).
+    Answers { people, apps, totals }: people biggest month first (ties by name), `apps` the whole list's apps added up over those readings (an app is the package name, else the name), biggest first,
+    BUNDLE_USE_APPS_SHOWN of them, with how many people it was in; `totals` the number of people, the month's MB added up, the average a person and the biggest app. Nothing here reads anything else:
+    a person who asked for no MB, or whose phone sent no reading, is not in it, and the screen says so. */
+export function dataReadings(rows) {
+  const latest = new Map();
+  for (const r of rows || []) {
+    const du = r && r.data_usage && typeof r.data_usage === 'object' ? r.data_usage : null;
+    if (!du || !Array.isArray(du.apps) || !Number.isFinite(Number(du.until))) continue;
+    const name = one(r.staff_name, 80);
+    const key = r.staff_id ? 'id:' + String(r.staff_id) : 'name:' + words(name).join('');
+    if (key === 'name:') continue;
+    const at = Number(du.until), made = String(r.created_at || '');
+    const cur = latest.get(key);
+    if (cur && (cur.at > at || (cur.at === at && cur.made >= made))) continue;
+    latest.set(key, { at, made, r, du, name });
+  }
+  const people = [], byApp = new Map();
+  let all = 0;
+  for (const { at, r, du, name } of latest.values()) {
+    const apps = du.apps.filter(a => a && typeof a === 'object' && Number.isFinite(Number(a.mb)) && Number(a.mb) > 0)
+      .map(a => ({ name: one(a.app, 40) || one(a.pkg, 120), pkg: one(a.pkg, 120), mb: Math.round(Number(a.mb)) }))
+      .filter(a => a.name)
+      .sort((x, y) => y.mb - x.mb || x.name.localeCompare(y.name));
+    const kept = apps.reduce((t, a) => t + a.mb, 0);
+    const month = Number.isFinite(Number(du.total)) && Number(du.total) > 0 ? Math.round(Number(du.total)) : kept;
+    for (const a of apps) {
+      const k = (a.pkg || a.name).toLowerCase();
+      const cur = byApp.get(k) || { name: a.name, mb: 0, people: 0 };
+      cur.mb += a.mb; cur.people += 1;
+      byApp.set(k, cur);
+    }
+    all += month;
+    people.push({ name, role: r.staff_role || null, zone: r.zone || null, team: r.team || null, monthMb: month, readUntil: new Date(at).toISOString(),
+      topApp: apps[0] ? apps[0].name : null, topMb: apps[0] ? apps[0].mb : null, apps: apps.slice(0, BUNDLE_APPS_SHOWN).map(a => ({ name: a.name, mb: a.mb })) });
+  }
+  people.sort((x, y) => y.monthMb - x.monthMb || x.name.localeCompare(y.name));
+  const list = [...byApp.values()].sort((x, y) => y.mb - x.mb || x.name.localeCompare(y.name));
+  return { people, apps: list.slice(0, BUNDLE_USE_APPS_SHOWN),
+    totals: { people: people.length, totalMb: all, avgMb: people.length ? Math.round(all / people.length) : null, top: list[0] || null } };
 }
 
 /** THE ONE RULE: should an MB request be refused for what the phone read? `usage` is cleanUsage's (or null: nothing read), `list` is socialList's, `minMb` is minMbOf's.

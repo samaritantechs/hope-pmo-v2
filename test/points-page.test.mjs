@@ -392,6 +392,6 @@ test('THE PAGE KNOWS THE SCREEN: its module, its read, its place under Finance a
   assert.ok(/var READ_FNS = \{[^}]*\bpointsReport:1/.test(app), 'pointsReport is a read the page may remember');
   assert.ok(!/READ_FNS = \{[^}]*\bpointsMarkPaid\b|READ_FNS = \{[^}]*\bpointsKeepCalls\b|READ_FNS = \{[^}]*\bpointsConfig/.test(app), 'and no write of the points is');
   assert.ok(/pointsrep:'points'/.test(app), 'the tab loads its module');
-  assert.ok(/id:'grp_finance'[^\n]*'accomrep', 'pointsrep'\]/.test(app), 'it stands among the Finance services');
+  assert.ok(/id:'grp_finance'[^\n]*'accomrep', 'pointsrep'(?:, '[a-z]+')*\]/.test(app), 'it stands among the Finance services (others may follow it)');
   assert.ok(/id:'pointsrep',\s+div:'mgmt', pane:'grp_finance', label:'Ripoti ya pointi \/ Points report'/.test(app), 'its menu entry is a service of Finance, with its own name');
 });

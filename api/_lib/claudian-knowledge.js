@@ -212,7 +212,8 @@ export const TAB_NOTES = {
   accomrep: ['Ripoti ya malazi / Accommodation report', 'Finance\'s automated weekly list: every leader of every role the admin has given an accommodation benchmark, last full week\'s figures against it, and Mark as paid.'],
   hopeadmin: ['Hope Admin', 'Leadership onboarding, not Settings: each leader\'s state (exempt, grace, blocked, complete), letter and training; past a two-Monday grace, incomplete blocks Weekly Accommodation. Cards: staff changes, Performance watch, Promotion recommendations, Top 50.'],
   staffchg: ['Mabadiliko ya wafanyakazi / Staff changes', 'A leader\'s own staff: ask that one be moved to another team or switched off, with a reason. Nothing changes until Hope Admin says yes. Your requests and answers are under the list; a waiting one can be taken back.'],
-  bundle: ['Ripoti ya vifurushi / Bundle Report', 'The requests for minutes and MB asked on the Advance request screen, to tick served or refuse, with the person\'s talk minutes and the apps that used the most data.'],
+  bundle: ['Maombi ya vifurushi / Bundle requests', 'The requests for minutes and MB asked on the Advance request screen, under Fedha / Finance: tick served or refuse, with the person\'s talk minutes and the apps that used the most data.'],
+  bundlerep: ['Ripoti za vifurushi / Bundle Reports', 'Usage only, in two parts: talk minutes (today and this week) and the month\'s mobile data the phones sent with requests, for the teams the person holds. It opens for whoever may open Call Reports. Nothing to decide here.'],
   recomm: ['Mapendekezo / Recommendations', 'Log what is weak in a person, a team or a zone: tick the boxes, add a comment. The tab counts the training needs; the Points report only shows the count.'],
   footrain: ['Training', 'The field officer\'s own screen in the system (it was a tab of HOPE Calls): the training notes management has posted, newest first, and a form to send feedback back. The sender is named by their registered phone, never typed.'],
   fofeedback: ['FO Feedbacks', 'The leadership side of the field officer\'s Training screen: a team-scoped register of the feedback officers send back, marked read once looked at, plus the admin\'s own card for posting the training notes officers read there.'],
@@ -240,6 +241,10 @@ export const TAB_NOTES = {
   audit: ['Audit log', 'Who changed what, and when.'],
   hopeai: ['Hope Ai', 'What people asked Claudian-PMO: a row for each chat (one person, one day) with role, zone, teams, questions by kind and tokens; open a row to read it; boards by role, team and day. For the admin or a ticked role.'],
 };
+
+/** A screen with no tick of its own, that rides on a tab a person already holds (public/app.html: `tab:` on the menu entry, and the server gate names the same tab): the helper tells a person about it when they
+    hold the tab it rides on. Bundle Reports rides on Call Reports (the owner, 22 Dec 2026, handbook Part 271). */
+export const TAB_RIDES = { bundlerep: 'calls' };
 
 /** HOPE Calls: what each of its screens is. Told to every person in the phone app. */
 export const CALL_NOTES = 'HOPE Calls screens: Leo (today\'s expected-to-pay customers), Kesho (the next working day\'s), Def (defaulters), Exp (expired loans), Chr (chronic), '
