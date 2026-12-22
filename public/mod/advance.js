@@ -1071,9 +1071,9 @@ function bnrUsageHtml_(d){
   if (st === 'read') {
     var apps = (BNR_.usage && BNR_.usage.apps) || [];
     body = apps.length
-      ? '<table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
+      ? '<div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
         + apps.slice(0, 5).map(function(a){ return '<tr><td>' + esc(a.app || a.pkg || '') + '</td><td>' + money(a.mb) + '</td></tr>'; }).join('')
-        + '</tbody></table><div class="fldnote">Hizi ndizo programu 5 zilizotumia data nyingi zaidi kwenye simu hii mwezi huu. Majina na MB za programu zilizosomwa zinatumwa pamoja na ombi la MB; wahasibu wanaona 5 za juu. '
+        + '</tbody></table></div><div class="fldnote">Hizi ndizo programu 5 zilizotumia data nyingi zaidi kwenye simu hii mwezi huu. Majina na MB za programu zilizosomwa zinatumwa pamoja na ombi la MB; wahasibu wanaona 5 za juu. '
         + '/ These are the 5 apps that used the most data on this phone this month. The names and MB of the apps that were read are sent with an MB request; the accountants see the top 5.</div>'
       : '<div class="fldnote">Hakuna matumizi ya data ya simu yaliyosomwa mwezi huu. / No mobile data use was read this month.</div>';
   } else if (st === 'nopermission') {

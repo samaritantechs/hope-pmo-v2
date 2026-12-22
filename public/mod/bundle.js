@@ -109,9 +109,9 @@ function bnFilter_(f){
 function bnRow_(r){
   var d = S.bn || {};
   var apps = r.apps && r.apps.length
-    ? '<table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
+    ? '<div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
       + r.apps.map(function(a){ return '<tr><td>' + esc(a.name) + '</td><td>' + money(a.mb) + '</td></tr>'; }).join('')
-      + '</tbody></table>'
+      + '</tbody></table></div>'
       + '<div class="sub" style="margin-top:4px">Jumla ya MB za programu zilizosomwa mwezi huu / Total MB of the apps read this month: <b>' + money(r.monthMb || 0) + ' MB</b>'
       + (r.readUntil ? ' · ilisomwa / read ' + esc(bnAt_(r.readUntil)) + ' EAT' : '') + '</div>'
     : '<div class="note mut">Hakuna data ya matumizi iliyosomwa kwenye simu wakati wa ombi (kivinjari, programu ya zamani, au ruhusa haijatolewa). '

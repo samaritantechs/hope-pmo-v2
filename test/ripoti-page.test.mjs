@@ -343,6 +343,8 @@ test('THE PICTURE SAYS WHAT RED MEANS ITSELF: the WhatsApp group has no foot to 
   const jpg = fnText(CALL, 'ripotiJpg_');
   assert.ok(/var redWords = roleJpgLine_\(S\.repData \|\| \{\}, repShown_\(\(S\.repData && S\.repData\.users\) \|\| \[\], roleSel && roleSel\.value \? roleSel\.value : ''\)\);/.test(jpg), 'read from the rows in view, the role picked included');
   assert.ok(/redEl\.textContent = redWords;/.test(jpg) && /clone\.insertBefore\(redEl, cap\.nextSibling\);/.test(jpg), 'as text, under the caption');
+  // THE PICTURE IS DRAWN IN THE PAGE'S FONT (handbook Part 292): the drawing has no body, so the root carries the body's computed font itself; without it the picture came out in the browser's serif
+  assert.ok(/var bs = getComputedStyle\(document\.body\);/.test(jpg) && /var fontCss = 'font-family:' \+ bs\.fontFamily/.test(jpg) && /style="' \+ esc\(fontCss\) \+ '"/.test(jpg), 'the root of the drawing says the page\'s font');
   assert.ok(jpg.indexOf("['.rangebar', 'button', '.hint', '.rpfoot']") < jpg.indexOf('var redWords'), 'the hints and the foot are dropped first, so the line is the one thing of the kind in the picture');
   // and the rows of the picture are the same rows as the screen\'s (one place filters by role)
   assert.ok(/var users = repShown_\(usersAll, role\);/.test(fnText(CALL, 'drawReports')) && /function repShown_\(rows, role\)/.test(CALL), 'one filter for the screen and the picture');

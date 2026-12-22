@@ -67,14 +67,14 @@ function rcNeedsCard_(d){
   var n = d.needs || [], days = d.windowDays || 90;
   var head = '<h3>Mahitaji ya mafunzo / Training needs <span class="mut">(siku ' + days + ' / last ' + days + ' days)</span></h3>';
   if (!n.length) {
-    return '<div class="card" id="rcNeeds" style="margin-bottom:14px">' + head
+    return '<div class="card pad" id="rcNeeds" style="margin-bottom:14px">' + head
       + '<div class="note mut">Hakuna mapendekezo bado. / Nothing is logged yet.</div></div>';
   }
-  return '<div class="card" id="rcNeeds" style="margin-bottom:14px">' + head
-    + '<table class="tbl" style="margin-top:8px"><thead><tr><th>Udhaifu / Weakness</th><th>Watu / People</th><th>Timu / Teams</th><th>Zone</th><th>Mara / Entries</th><th>Wa mwisho / Last</th></tr></thead><tbody>'
+  return '<div class="card pad" id="rcNeeds" style="margin-bottom:14px">' + head
+    + '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>Udhaifu / Weakness</th><th>Watu / People</th><th>Timu / Teams</th><th>Zone</th><th>Mara / Entries</th><th>Wa mwisho / Last</th></tr></thead><tbody>'
     + n.map(function(x){
         return '<tr><td>' + esc(x.label) + '</td><td>' + money(x.people) + '</td><td>' + money(x.teams) + '</td><td>' + money(x.zones) + '</td><td>' + money(x.entries) + '</td><td>' + esc(rcAt_(x.last).slice(0, 10)) + '</td></tr>';
-      }).join('') + '</tbody></table>'
+      }).join('') + '</tbody></table></div>'
     + '<div class="note mut">Kila mtu, timu au zone inahesabiwa mara moja kwa kila udhaifu. Haibadilishi pointi wala malipo. '
     + '/ Each person, team or zone counts once for each weakness. It changes no points and no pay.</div></div>';
 }

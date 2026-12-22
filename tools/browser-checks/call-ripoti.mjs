@@ -249,10 +249,12 @@ for (const width of [390, 360, 412, 320]) {
     const pic = await page.evaluate(() => {
       // the picture's markup is everything after the two style blocks: the styles themselves name every class of the page
       const s = window.__svg || '', body = s.slice(s.lastIndexOf('</style>') + 8);
-      return { made: !!s, body, jpg: window.__jpg || null, data: window.__jpgData || '' };
+      const rootAt = s.indexOf('<foreignObject'), root = s.slice(rootAt, s.indexOf('<style>', rootAt));   // the drawing's own root: there is no body inside it, so the font is said on it
+      return { made: !!s, body, root, font: getComputedStyle(document.body).fontFamily, jpg: window.__jpg || null, data: window.__jpgData || '' };
     });
     if (SHOTS && pic.data.indexOf('base64,') > 0) { fs.mkdirSync(SHOTS, { recursive: true }); fs.writeFileSync(path.join(SHOTS, 'ripoti-picture.jpg'), Buffer.from(pic.data.slice(pic.data.indexOf('base64,') + 7), 'base64')); }
     check('12 the picture holds the six widgets and the officers\' table', pic.made && NAMES.every(n => pic.body.indexOf(n) >= 0) && /class="otable/.test(pic.body) && /JUMA ISSA/.test(pic.body), pic.made ? pic.body.slice(0, 160) : 'no picture was built');
+    check('12 the picture is drawn in the page\'s font, not the browser\'s serif', pic.made && /font-family:/.test(pic.root) && /Inter/.test(pic.font) && /Inter/.test(pic.root), JSON.stringify([pic.font, pic.root.slice(0, 200)]));
     check('12 and none of the explaining lines: no scope, no rule, no empty foot', pic.made && !/Wigo \/ Scope/.test(pic.body) && !/Simu = mteja/.test(pic.body) && !/class="rpfoot/.test(pic.body) && !/class="hint/.test(pic.body), '');
     // 6. the staff list OPENS by Simu, most customers talked to first (the owner, 22 Dec 2026); a press is the person's own choice
     //    (`r` is the screen as it opened, read above before anything was pressed)

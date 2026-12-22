@@ -65,10 +65,10 @@ function brCalls_(d){
 /** MOBILE DATA: the figures, the apps of the whole list, the people. */
 function brApps_(apps){
   if (!apps || !apps.length) return '';
-  return '<div class="card" style="margin:10px 0"><h4 style="margin:0 0 6px">Programu zilizotumia data nyingi / Apps that used the most data</h4>'
-    + '<table class="tbl"><thead><tr><th>Programu / App</th><th>MB</th><th>Watu / People</th></tr></thead><tbody>'
+  return '<div class="card pad" style="margin:10px 0"><h4>Programu zilizotumia data nyingi / Apps that used the most data</h4>'
+    + '<div class="scroll"><table class="tbl"><thead><tr><th>Programu / App</th><th>MB</th><th>Watu / People</th></tr></thead><tbody>'
     + apps.map(function(a){ return '<tr><td>' + esc(a.name) + '</td><td>' + money(a.mb) + '</td><td>' + money(a.people) + '</td></tr>'; }).join('')
-    + '</tbody></table></div>';
+    + '</tbody></table></div></div>';
 }
 function brData_(d){
   var m = d.data || {}, t = m.totals || {}, top = t.top || null;
@@ -126,9 +126,9 @@ function brPart_(k){
 /** ONE PERSON'S READING: who, when it was read, the month's MB and the apps that used the most. */
 function brRow_(r){
   var apps = r.apps && r.apps.length
-    ? '<table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
+    ? '<div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>Programu / App</th><th>MB</th></tr></thead><tbody>'
       + r.apps.map(function(a){ return '<tr><td>' + esc(a.name) + '</td><td>' + money(a.mb) + '</td></tr>'; }).join('')
-      + '</tbody></table>'
+      + '</tbody></table></div>'
     : '<div class="note mut">Hakuna programu iliyosomwa. / No app was read.</div>';
   drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(money(r.monthMb || 0)) + ' MB \u00B7 mwezi huu / this month</div>'
     + '<div class="facts">'

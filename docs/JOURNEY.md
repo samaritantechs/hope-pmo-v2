@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #1009.**
+**As of 22 December 2026, after #1010.**
 
 ## In plain words
 
@@ -49,6 +49,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - Every target and amount that was empty now has a figure: you ran them on 22 December. The most one person is given in a week by them is TZS 100,000 for a GMO, OPM or manager and 50,000 for everyone else; you change any of them on its own screen, and the monthly recovery target has its own box on Settings. The sales target is still yours to decide.
 - When a person taps their stars in HOPE Calls, their points for this week now show under them: calls, daily tasks and follow-up visits (a leader also performance), the level reached and what the next one needs. No money is shown.
 - Managers now sign in to HOPE Calls with their staff ID, as field officers do: a wrong ID, for either, tells the person to check with their GMO, and so does a manager who types none while HR holds their card. A manager HR holds no single card for signs in as before until the card is there; a box in Settings can switch it off.
+- The screens built lately were looked through on a phone: the cards no longer cut off their tables, the explanations under boxes are small print, the screen's name is no longer squeezed by the buttons, the Top 50 card says why when it cannot load, and a picture of the phone's report now uses the same letters as the screen.
 
 **Begun, not finished**
 
@@ -69,7 +70,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- The checks held until the end of this list of work.
+- The checks held until the end of this list of work: the screens are done; money faults found in the Points report by a second reader are being checked and put right, one at a time; then the 8-hourly check is switched on again.
 
 **Ordered, not started**
 

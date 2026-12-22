@@ -35,7 +35,7 @@ const { supabase } = await import(path.join(ROOT, 'api/_lib/supabase.js'));
 const { createServer } = await import(path.join(ROOT, 'server.js'));
 
 const FUNDS = ['advreq', 'impreq', 'accom'];
-const FINANCE = ['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep'];
+const FINANCE = ['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep', 'pointsrep', 'bundle'];
 const SERVICES = FUNDS.concat(FINANCE);
 const DAR = 'DAR EAST';
 const db = fakeDb({
@@ -153,7 +153,7 @@ await section('1', async () => {
 
   await entry(page, 'grp_finance').click(); await settle(page);
   sc = await screenOf(page);
-  check('1j. a tap on Finance opens its first service, the summary, with seven buttons', sc.view === 'finsum' && sc.bar.length === 7 && sc.bar[0].on, JSON.stringify(sc));
+  check('1j. a tap on Finance opens its first service, the summary, with nine buttons', sc.view === 'finsum' && sc.bar.length === 9 && sc.bar[0].on, JSON.stringify(sc));
   check('1k. now only Finance is lit in the menu', sc.lit.length === 1 && sc.lit[0] === 'grp_finance', JSON.stringify(sc.lit));
   await shot(page, 'finance-admin.png');
 
@@ -170,7 +170,7 @@ await section('1', async () => {
   if (hasBox) {
     await page.fill('#tblQ', 'STAFF ONE'); await page.waitForTimeout(250);
     sc = await screenOf(page);
-    check('1o. a search typed into the table repaints the screen and keeps the bar', sc.bar.length === 7 && sc.barFirst, JSON.stringify(sc.bar.length));
+    check('1o. a search typed into the table repaints the screen and keeps the bar', sc.bar.length === 9 && sc.barFirst, JSON.stringify(sc.bar.length));
     await page.click('#view .grpbar .pill:nth-child(5)'); await settle(page);
     sc = await screenOf(page);
     check('1p. and the bar still works after that repaint (the fifth button is the Imprest report)', sc.view === 'imprep', sc.view);
@@ -250,7 +250,7 @@ await section('3', async () => {
   let sc = await screenOf(page);
   const msg = await page.evaluate(() => (document.querySelector('#view .msg.bad') || {}).innerText || '');
   check('3a. the failed service says so', /Could not load/.test(msg), msg);
-  check('3b. and its bar is still there, with the failed service marked', sc.bar.length === 7 && sc.barFirst && sc.bar.some(b => b.on && /ripoti|report/i.test(b.text)), JSON.stringify(sc));
+  check('3b. and its bar is still there, with the failed service marked', sc.bar.length === 9 && sc.barFirst && sc.bar.some(b => b.on && /ripoti|report/i.test(b.text)), JSON.stringify(sc));
   await pill(page, 'Finance summary').click().catch(async () => { await page.click('#view .grpbar .pill:nth-child(1)'); });
   await settle(page);
   sc = await screenOf(page);
@@ -272,7 +272,7 @@ await section('4', async () => {
       bodyCW: document.getElementById('body') ? document.getElementById('body').clientWidth : 0, n: pills.length,
     };
   });
-  check('4a. seven buttons on a phone\'s width wrap onto more than one line', r.n === 7 && r.rows >= 2, JSON.stringify(r));
+  check('4a. nine buttons on a phone\'s width wrap onto more than one line', r.n === 9 && r.rows >= 2, JSON.stringify(r));
   check('4b. the bar does not run past its own box, and the page does not slide sideways', r.barW <= r.barCW + 1 && r.docW <= r.winW + 1 && r.bodyW <= r.bodyCW + 1, JSON.stringify(r));
   await shot(page, 'finance-phone.png');
   await ctx.close();
