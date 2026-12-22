@@ -4089,6 +4089,20 @@
    "Does marking a driver change their role?",
    "Ukimfanya dereva anabaki Field Officer au cheo kinabadilika?",
    "Gari la timu linabadilishwaje?"
+  ],
+  "calls-driver-car": [
+   "Dereva anatuma wapi kilomita za asubuhi?",
+   "Where does a driver send the morning mileage?",
+   "Alama ya gari juu ya HOPE Calls ni ya nini?",
+   "What is the car button at the top of the calls app?",
+   "Nawezaje kuripoti mafuta niliyoweka kwenye gari?",
+   "How do I log the fuel I put in the car?",
+   "Nimeosha gari leo, naripoti wapi?",
+   "How many photos does a car fault report need?",
+   "Gari langu lina hitilafu, naandika wapi?",
+   "Can I send the evening kilometres twice in one day?",
+   "Mbona sioni kitufe cha gari kwenye simu yangu?",
+   "I am a driver but there is no car icon, what do I do?"
   ]
  }
 }

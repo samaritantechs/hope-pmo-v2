@@ -1,6 +1,7 @@
 /* followupphoto -- the live camera for a follow-up visit's picture (handbook Parts 221 and 243). A plain ES5 script, no build step. The PORTAL's imprest
    module (public/mod/imprest.js) fetches it as /mod/followupphoto.js?v=BUILD the first time a camera button is pressed on a customer card that was opened
-   from a follow-up imprest, and never before. Bump `var BUILD` in public/app.html whenever this file changes.
+   from a follow-up imprest, and never before. HOPE Calls' driver screen (public/mod/fleetdriver.js, handbook Part 278) fetches it as ?v=CALL_BUILD for the
+   photos of a driver's report. Bump `var BUILD` in public/app.html and `var CALL_BUILD` in public/call.html whenever this file changes.
 
      "Photos capturing in customer cards shouldn't be there unless the card has been opened from / during imprest filling" -- the owner, 19 Dec 2026.
      "the pictures of customer and guarantor will be taken by opening system camera as we developed such in hope loan customer onboarding" -- 12 Dec 2026.
@@ -40,7 +41,7 @@
     ctx.fillStyle = '#fff'; ctx.font = fontSize + 'px sans-serif'; ctx.textBaseline = 'middle';
     ctx.fillText(line, 10, h - barH / 2, w - 20);
   }
-  function openOverlay_(name, onCapture) {
+  function openOverlay_(name, onCapture, opts) {
     var overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center';
     var video = document.createElement('video');
@@ -83,7 +84,8 @@
       /* ONE SHOT AT THE SAME DIMENSION HOPE LOAN'S OWN CAPTURE USES (1280px long side, JPEG 0.7): a controlled capture dimension needs no iterative shrink-and-
          retry loop the way an arbitrary already-existing file would -- it is the live frame itself drawn straight onto a canvas of that size. A step-down is
          kept only as a backstop (never seen at this dimension in practice) in case one device's encoder makes an unusually large frame. */
-      var steps = [[1280, 0.7], [960, 0.6], [720, 0.5]];
+      var steps = (opts && opts.steps) || [[1280, 0.7], [960, 0.6], [720, 0.5]];
+      var most = (opts && opts.maxBytes) || FP.MAX_BYTES;
       var vw = video.videoWidth || 1280, vh = video.videoHeight || 1280;
       var out = null;
       for (var i = 0; i < steps.length; i++) {
@@ -91,7 +93,7 @@
         var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(vw * scale)); c.height = Math.max(1, Math.round(vh * scale));
         var ctx = c.getContext('2d'); ctx.drawImage(video, 0, 0, c.width, c.height); stamp_(ctx, c.width, c.height, geo, name);
         var u = c.toDataURL('image/jpeg', steps[i][1]);
-        if (FP.bytes_(u) <= FP.MAX_BYTES) { out = u; break; }
+        if (FP.bytes_(u) <= most) { out = u; break; }
       }
       if (!out) { toast('Picha ni kubwa mno. / The photo is too large.', true); return; }
       var track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
@@ -101,8 +103,9 @@
     };
   }
   /** Opens the camera and hands the one shrunk, stamped shot to `onShot(dataUrl, cameraLabel)`. `opts.who` is the name burned into the picture beside the
-      date and the place. A camera that cannot be opened is said in a toast, and onShot is never called. */
+      date and the place; `opts.steps` ([longest side, JPEG quality] pairs) and `opts.maxBytes` make the shot smaller than the imprest's where the caller
+      stores many of them (the driver's screen on the phone). A camera that cannot be opened is said in a toast, and onShot is never called. */
   FP.shoot = function (opts, onShot) {
-    openOverlay_(opts && opts.who, function (dataUrl, cameraLabel) { onShot(dataUrl, cameraLabel); });
+    openOverlay_(opts && opts.who, function (dataUrl, cameraLabel) { onShot(dataUrl, cameraLabel); }, opts);
   };
 })();

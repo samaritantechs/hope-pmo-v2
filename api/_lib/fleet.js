@@ -10,6 +10,9 @@ export const FLEET_FILE = 'db/RUN-ME-132-drivers-and-cars.sql';
 export const FLEET_PHOTOS = 'fleet-photos';
 export const FLEET_NOTE = 'Madereva na magari yanasubiri admin aendeshe ' + FLEET_FILE + '. / Drivers and cars wait for the admin to run ' + FLEET_FILE + '.';
 
+/** THE DRIVER'S TEAM, off their own staff card: the team they drive for, and none for a card that is switched off (a driver who left is no driver). */
+export const driverTeamOf = card => (card && card.driver_of && String(card.status || '').trim().toUpperCase() !== 'INACTIVE') ? String(card.driver_of) : '';
+
 /** True when an error says the file has not been run: its column, one of its two tables or its photo bucket is not there. */
 export const fleetMissing_ = e => /driver_of|fleet_vehicles|fleet_logs|fleet-photos|bucket not found/i.test(String((e && e.message) || e || ''));
 

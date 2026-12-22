@@ -3,7 +3,7 @@
   "counts": {
     "c": 36,
     "k": 388,
-    "n": 120,
+    "n": 122,
     "sure": 2323
   },
   "made": "2026-12-12",
@@ -5287,6 +5287,12 @@
       "flag": "",
       "note": "",
       "sw": "kati ya TZS {1} zilizobaki bila kukusanywa baada ya tarehe za malipo."
+    },
+    "EN-4f46c5": {
+      "en": "Press the car button at the top of HOPE Calls. Choose Morning, Evening, Fuel, Car wash or Fault, fill it in, take the 3 camera photos and press Send. Kilometres and wash are once a day. No car button? Close the app and open it again; if it is still not there, ask the GMO whether you are marked as a driver.",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Gusa alama ya gari juu ya HOPE Calls. Chagua Asubuhi, Jioni, Mafuta, Kuosha au Hitilafu, jaza, piga picha 3 za kamera, kisha Tuma. Kilomita na kuosha ni mara moja kwa siku. Huoni alama ya gari? Funga app na uifungue tena; bado haipo, muulize GMO kama amekuweka dereva."
     },
     "EN-4fc0e2": {
       "en": "Current",
@@ -12044,6 +12050,12 @@
       "note": "HOPE's own name for a loan by its size, as the owner says it",
       "sw": "Medium loan"
     },
+    "EN-b2fbbc": {
+      "en": "How does a driver send the car's kilometres, fuel or a fault on HOPE Calls?",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Dereva anatumaje kilomita, mafuta au hitilafu za gari kwenye HOPE Calls?"
+    },
     "EN-b2fd69": {
       "en": "Day report to the GM posted",
       "flag": "",
@@ -17211,5 +17223,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2867
+  "total": 2869
 }

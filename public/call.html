@@ -121,6 +121,8 @@ header.top .row1{flex-wrap:wrap;row-gap:6px}
 .swapBtn{flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);
   border:1px solid rgba(255,255,255,.16);color:#fff;font-size:15px;line-height:1;text-decoration:none;
   display:flex;align-items:center;justify-content:center}
+#carBtn{cursor:pointer;padding:0;font-size:17px}
+header.top .row1.hasCar{gap:6px}
 .bellBtn{position:relative;flex:0 0 auto;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);
   border:0;color:#fff;font-size:15px;line-height:1;cursor:pointer}
 /* The dot is the whole point: it has to be visible at arm's length, on a bright phone, outdoors. */
@@ -449,6 +451,9 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
            customer on their round, or that a colleague had left a note, except by being
            telephoned about it. Same updates the portal shows, scoped to this handset's teams. -->
       <button type="button" class="bellBtn" id="bellBtn" title="Taarifa / Updates">&#128276;<span class="bdot hide" id="bellDot"></span></button>
+      <!-- THE CAR (handbook Part 278): "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles" -- the owner, 12 Dec 2026. Shown only to an officer
+           whose own staff card makes them a driver (the start-up's driverOf); it opens their car's page in the sheet (public/mod/fleetdriver.js). -->
+      <button type="button" class="swapBtn hide" id="carBtn" title="Gari / My car" aria-label="Gari / My car">&#128663;</button>
       <!-- Swap into the portal. Sits right after the sync pill so the two "mode" controls are
            together, and before logout so it is never mistaken for one. -->
       <a class="swapBtn hide" id="swapBtn" href="/dashboard" title="Nenda kwenye mfumo / Switch to the system">&#128260;</a>
@@ -726,6 +731,8 @@ function readJson_(r){
 /* THE HOPE LOAN SWITCH ON THE PHONE WAS HERE (a leader's handset could enter the HOPE Loan sandbox with an admin code) and was taken out on 13 Dec 2026:
    "also kill the testing dot of hope loan before power button" -- the owner (handbook Part 216). This page works the real book only; the two fields a
    request still carries (workspace, code) say so, and the server needs no change. */
+/* A request that carries photos is given longer before it is given up: a driver's report is three pictures over a field line (handbook Part 278). Everything else keeps 25 seconds. */
+var SRV_SLOW_ = { api_callFleetSave: 90000 };
 function srv(fn){
   var args = Array.prototype.slice.call(arguments, 1);
   // v2 transport: same fn names the GAS google.script.run bridge used, POSTed to this
@@ -737,7 +744,7 @@ function srv(fn){
       // minutes with nothing to press. If the server is not answering, say so and let them
       // try again -- waiting silently forever is never the right behaviour in the field.
       var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 25000);
+      var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, SRV_SLOW_[fn] || 25000);
       fetch((window.HC_API_BASE || '') + '/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1217,7 +1224,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-22-c';
+var CALL_BUILD = '2026-12-22-d';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1433,6 +1440,8 @@ function doLogout(){
   try { if (window.HOPESession) HOPESession.clearPortal(); else localStorage.removeItem('hopeCode'); } catch(e){}
   if (S.syncTimer) { clearInterval(S.syncTimer); S.syncTimer = null; }
   S.boot = null; S.entered = false; S.cache = {}; S.cacheAt = {}; S.fetching = {}; S.rows = []; S.q = ''; S.view = 'today'; S.repData = null; S.curRef = null;
+  try { if (window.FD && FD.forget) FD.forget(); } catch(e){}             // the next person on this handset is not this driver
+  $('#carBtn').classList.add('hide');
   /* SIGNING OUT IS THE ONLY THING THAT TAKES THE STRIP AWAY, and it must take the saved copy
      with it -- one team's figures must not be sitting there when the next officer signs in on
      the same handset. */
@@ -1842,6 +1851,10 @@ function enterApp(d){
       : 'Mfumo umefungwa kwa sasa — utahitaji msimbo wa admin. '
         + '/ The system is closed for now — an admin code is needed.';
   }
+  /* The car, for a driver alone (handbook Part 278). Set both ways round: a GMO who takes the mark off has taken the button off at the next start. */
+  $('#carBtn').classList.toggle('hide', !d.driverOf);
+  $('#carBtn').parentNode.classList.toggle('hasCar', !!d.driverOf);        // one button more: the row closes up so that the name still reads
+  $('#carBtn').onclick = carOpen_;
   crisisSync_(d);
   if (S.entered) {
     // Tabs can appear or disappear here, and the one they are standing on may have just gone.
@@ -2812,7 +2825,8 @@ function sheetHide(fromBack){
   else SHEET_STATE = false;
   saveUi_();                    // a deliberately closed card must not reopen on the next launch
 }
-window.addEventListener('popstate', function(){ if (SHEET_STATE) sheetHide(true); });
+/* Only a step back OFF the sheet's own entry closes it: the camera (the driver's screen) puts an entry of its own above the sheet, and leaving it lands back on the sheet. */
+window.addEventListener('popstate', function(e){ if (SHEET_STATE && !(e && e.state && e.state.hopeSheet)) sheetHide(true); });
 /* Bound at LOAD, not at sign-in. The sheet is part of the page from the first byte, so its way
    out should be too -- bound inside enterApp, a sheet opened before or after a sign-in bounce
    had no working X at all. */
@@ -2892,6 +2906,23 @@ $('#sheet').addEventListener('focusin', function(e){
    (a few small reads by key: test/speed.test.mjs holds them), nothing for any other sheet, nothing for a sheet closed inside that moment, and never a second one for the same drawing of the card. A handset that cannot fetch
    the file, or whose request fails, says so ON THE CARD with a Try again button, and the rest of the sheet goes on working. */
 var HX_LOADING_ = null;
+/* THE DRIVER'S SCREEN (handbook Part 278): its file is fetched at the first press of the car button (public/mod/fleetdriver.js, ?v=CALL_BUILD: once for a page load), and nothing before. */
+var FD_LOADING_ = null;
+function carOpen_(){
+  if (window.FD && FD.open) { FD.open(); return; }
+  if (FD_LOADING_) return;
+  FD_LOADING_ = new Promise(function(res, rej){
+    var sc = document.createElement('script');
+    sc.src = (window.HC_API_BASE || '') + '/mod/fleetdriver.js?v=' + encodeURIComponent(CALL_BUILD);
+    sc.onload = function(){ if (window.FD && FD.open) res(); else rej(); };
+    sc.onerror = rej;
+    document.head.appendChild(sc);
+  });
+  FD_LOADING_.then(function(){ FD_LOADING_ = null; FD.open(); }).catch(function(){
+    FD_LOADING_ = null;
+    toast('Imeshindikana kupakia skrini ya gari; angalia mtandao kisha jaribu tena. / Could not open the car screen: check the connection and try again.', true);
+  });
+}
 var HX_AFTER_MS = 300;
 var HX_WAIT_ = '<div class="hxnote">Inapakia orodha\u2026 / Loading the checklist\u2026</div>';
 function hxCard_(r){
