@@ -4075,6 +4075,20 @@
    "Ukaguzi wa ziara upo wapi kwenye menu?",
    "Who verifies a leader's defaulter visit photo?",
    "Nawezaje kuhakiki ziara ya afisa wangu?"
+  ],
+  "hr-team-driver": [
+   "Nawezaje kumfanya Field Officer kuwa dereva wa timu?",
+   "How do I assign a driver to a team?",
+   "Where do I type the car plate of a team driver?",
+   "Namba ya gari la timu naiandika wapi?",
+   "GMO anachagua dereva wa timu wapi?",
+   "Where do I mark a driver on the staff register?",
+   "What happens to the old driver when I choose another one?",
+   "Nikimweka dereva mpya, dereva wa zamani anakuwaje?",
+   "Nafanyaje kuondoa udereva, ondoa udereva iko wapi?",
+   "Does marking a driver change their role?",
+   "Ukimfanya dereva anabaki Field Officer au cheo kinabadilika?",
+   "Gari la timu linabadilishwaje?"
   ]
  }
 }

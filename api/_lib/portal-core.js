@@ -54,6 +54,7 @@ import { imprestRoles, imprestRoleSave, imprestRoleDelete, imprestRequest, impre
   imprestScopeOptions, imprestFollowupRefs, imprestCheckQueue, imprestCheck,
   imprestFollowupPhotoAdd, imprestFollowupPhotos, imprestFollowupPhoto, imprestRecord } from './imprest.js';
 import { visitCheckList, visitCheckPhoto, visitCheckDecide, visitWeekFacts, VISIT_FILE } from './visits.js';
+import { FLEET_NOTE, fleetMissing_, plateKey } from './fleet.js';
 import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPhoto, checklistPhotoGet } from './checklist.js';
 /* PHONE NOTIFICATIONS -- the bell's switch and the subscription it keeps. See _lib/push.js. */
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
@@ -2609,6 +2610,8 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   // the one switch of handbook Part 274. A person who can change everything needs no second answer, and a view-only code reads the list and is handed no button
   // (the door refuses its writes anyway; a button that does not work is the worst kind of supervision).
   const canOff = !canEdit && !user.readOnly && advStaffCanOff_(user, cfg);
+  // who may choose a team's driver (handbook Part 277): whoever may change the register, and whoever holds the one switch; never a view-only code
+  const canAssign = !user.readOnly && (canEdit || canOff);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   /* ACTIVE FIRST, INACTIVE LAST -- "auto default deactivated staff to be below on the staff
      list". Sorted by status ascending, then by name: 'Active' sorts before 'Inactive' in
@@ -2627,12 +2630,19 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   const zoneList = advZoneList_(teamRows, rows0, zones);
   // WHICH ROWS THE ONE SWITCH REACHES is the server's word (canOff on the row), never the page's guess: an Active card whose role reads as Field Officer.
   if (canOff) rows = rows.map(r => (advStaffOffRow_(r) ? { ...r, canOff: true } : r));
+  if (canAssign) rows = rows.map(r => (advStaffOffRow_(r) ? { ...r, canDrive: true, roleTeam: teamOfRole(r.role) } : r));
+  // driver_of comes with the register's own select; when db/RUN-ME-132 has not been run it is absent and the drawer says so. The cars are ONE small read
+  // of the teams this person holds, asked only when somebody on the list can be made a driver, on this screen alone; nothing on the upload or the call door.
+  const driversReady = !(rows0 || []).length || Object.prototype.hasOwnProperty.call(rows0[0], 'driver_of');
+  const driverTeams = canAssign ? advTeamList_(teamRows, zones).map(t => t.team) : [];
+  const cars = canAssign && driversReady && rows.some(r => r.canDrive) ? await fleetCars_(db, driverTeams) : {};
   return { rows, count: rows.length, on, note: on ? null : ADV_NOTE,
     zones: zoneList, zoneGmos: advZoneGmos_(teamRows, zoneList), noZoneTeams,
     // the teams the add-staff form offers, each with its zone: only for a person who can open the form (Part 249)
     teamZones: canEdit ? advTeamList_(teamRows, zones) : [],
     canEdit, editRoles: cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT), readOnlyNote: canEdit ? null : canOff ? ADV_STAFF_OFF_NOTE : ADV_STAFF_READONLY,
     canDeactivate: canOff,
+    driversReady, driverNote: driversReady ? null : FLEET_NOTE, driverTeams, cars,
     roleNames: [...new Set(roleRows.map(r => String(r.role || '').trim()).filter(Boolean))].sort(),
     active: (rows0 || []).filter(r => K(r.status) !== 'INACTIVE').length, total: (rows0 || []).length,
     nextSerial: (rows0 || []).length + 1, year: todayKey(nowMs).slice(0, 4) };
@@ -2770,6 +2780,74 @@ async function advStaffStatus(db, user, p, nowMs = Date.now()) {
   const { error } = await db.from('staff_registry').update({ status, updated_by: user.name, updated_at: new Date(nowMs).toISOString() }).eq('id', prev.id);
   if (error) throw new Error(error.message);
   return { id: prev.id, status };
+}
+/* WHO DRIVES FOR A TEAM (item 9 of the 12 Dec tasking, handbook Part 277).
+     "GMO assigns a driver per team (HR tab)"                                                              -- the owner, 12 Dec 2026
+   READ AS, each one line to change:
+     - the driver is a Field Officer (the owner, 22 Dec: "drivers have same role to role officer"), Active, whose card is in the viewer's zones;
+     - one team, one driver: choosing a new one takes the mark off the old one, and the answer says whose;
+     - the car is named by its plate and kept for the team (fleet_vehicles); the team's earlier car is set aside, never deleted; a plate that is another
+       team's car moves only when that team is the viewer's own too;
+     - who may choose: whoever may change the register, and the roles that may switch a Field Officer off on this screen (GMO unless Settings says otherwise).
+   Nothing is added to the upload or the call door: the phone's start already reads the officer's own staff card, and the mark is on it. */
+const ADV_DRIVER_NOT_YOURS = 'Huyu si staff wa zone zako. / That is not a staff of your zones.';
+const ADV_DRIVER_FO = 'Dereva ni Field Officer anayefanya kazi (Active). / A driver is a Field Officer who is Active.';
+const ADV_DRIVER_TEAM = 'Chagua timu ambayo atakuwa dereva wake. / Choose the team they will drive for.';
+const ADV_DRIVER_PLATE = 'Andika namba ya gari (mf. T123ABC). / Type the car\'s plate (e.g. T123ABC).';
+const ADV_DRIVER_CAR_ELSEWHERE = 'Gari hilo liko kwa timu nyingine isiyo yako: muulize admin. / That car is with a team outside yours: ask the admin.';
+const ADV_DRIVER_JUST_CHOSEN = 'Mtu mwingine amechagua dereva wa timu hiyo sasa hivi: fungua ukurasa upya. / Somebody else chose that team\'s driver just now: reload the page.';
+async function fleetDo_(q) {
+  const { data, error } = await q;
+  if (error) {
+    // the database keeps one driver per team (an index of db/RUN-ME-132): two choices made at the same moment cannot both stand
+    if (error.code === '23505' && /one_driver_per_team/.test(String(error.message))) throw badRequest(ADV_DRIVER_JUST_CHOSEN);
+    if (fleetMissing_(error)) throw badRequest(FLEET_NOTE);
+    if (advMissing_(error)) throw badRequest(ADV_NOTE);
+    throw new Error(error.message);
+  }
+  return data;
+}
+/** { TEAM: plate } of the teams named, the car in use. Empty when there is nothing to read or the file has not been run: a car is never worth a failed screen. */
+async function fleetCars_(db, teams) {
+  if (!teams.length) return {};
+  try {
+    const { data, error } = await db.from('fleet_vehicles').select('plate, team').eq('active', true).in('team', teams);
+    return error ? {} : Object.fromEntries((data || []).map(v => [v.team, v.plate]));
+  } catch (e) { return {}; }
+}
+async function advDriverSet(db, user, p, nowMs = Date.now()) {
+  if (!p || !p.id) throw badRequest('id is required');
+  const cfg = await settingsMany(db, [ADV_STAFF_EDIT_KEY, ADV_STAFF_OFF_KEY]);
+  if (!advStaffCanEdit_(user, cfg) && !advStaffCanOff_(user, cfg)) throw forbidden(ADV_STAFF_READONLY);
+  const { data: prev, error: rErr } = await db.from('staff_registry').select('*').eq('id', String(p.id).trim()).maybeSingle();
+  if (rErr) { if (advMissing_(rErr)) throw badRequest(ADV_NOTE); throw new Error(rErr.message); }
+  const teamRows = await readTeamsAll(db, nowMs);
+  const { zones } = advZones_(user, teamRows);
+  // a card that is not there and a card of another zone are refused in the same words, as the switch-off does
+  if (!prev || !advZoneOk_(zones, prev.zone)) throw forbidden(ADV_DRIVER_NOT_YOURS);
+  const stamp = { updated_by: user.name, updated_at: new Date(nowMs).toISOString() };
+  if (p.on === false) {
+    await fleetDo_(db.from('staff_registry').update({ driver_of: null, ...stamp }).eq('id', prev.id));
+    return { id: prev.id, on: false };
+  }
+  if (K(prev.status) === 'INACTIVE' || !advStaffIsFo_(prev.role)) throw badRequest(ADV_DRIVER_FO);
+  const typed = String(p.team || teamOfRole(prev.role) || '').trim();
+  if (!typed) throw badRequest(ADV_DRIVER_TEAM);
+  const team = advTeamFor_(teamRows, zones, typed).team;
+  const plate = plateKey(p.plate);
+  if (!plate) throw badRequest(ADV_DRIVER_PLATE);
+  // whose mark comes off, and whether the plate is another team's car: both read before anything is written
+  const before = await fleetDo_(db.from('staff_registry').select('id, name, zone').eq('driver_of', team));
+  const car = await fleetDo_(db.from('fleet_vehicles').select('team, active').eq('plate', plate).maybeSingle());
+  const movedFrom = car && car.active && car.team && car.team !== team ? car.team : null;
+  if (movedFrom && !advTeamList_(teamRows, zones).some(t => t.team === movedFrom)) throw forbidden(ADV_DRIVER_CAR_ELSEWHERE);
+  await fleetDo_(db.from('staff_registry').update({ driver_of: null, ...stamp }).eq('driver_of', team).neq('id', prev.id));
+  await fleetDo_(db.from('staff_registry').update({ driver_of: team, ...stamp }).eq('id', prev.id));
+  await fleetDo_(db.from('fleet_vehicles').upsert({ plate, team, active: true, ...stamp }, { onConflict: 'plate' }));
+  await fleetDo_(db.from('fleet_vehicles').update({ active: false, ...stamp }).eq('team', team).neq('plate', plate));
+  return { id: prev.id, on: true, team, plate, movedFrom,
+    leftTeam: prev.driver_of && prev.driver_of !== team ? prev.driver_of : null,
+    replaced: (before || []).filter(b => b.id !== prev.id && advZoneOk_(zones, b.zone)).map(b => b.name) };
 }
 /** A role as the registry and Roles & access may each spell it -- "Field Officer", "FIELD
     OFFICER", "F.O", the sheet's "TEAM", "LOAN OFFICER" -- reduced to words, so a credit
@@ -14710,7 +14788,7 @@ const FN = {
   restructures, addRestructure, decideRestructure, restructureEligible, restructureContract,
   demandNotices, addDemandNotice, demandNoticePrint, demandMessage, legalPreview, legalFind, legalRecoveries, abnormal, received, findCustomer, rebuildFollowup,
   deductions, deductionsWeek, dedStaffFind, addDeduction, hrDeduction, dedRateSet, dedRateDelete,
-  advStaff, advStaffSave, advStaffStatus, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave, advAmountsRoleClear,
+  advStaff, advStaffSave, advStaffStatus, advDriverSet, advRequestPage, advRequest, advQueue, advDecide, advReport, advFinalize, advReopen, advAmountsSave, advAmountsRoleClear,
   leaveRequestPage, leaveRequest, leaveQueue, leaveDecide, leaveReport, leaveSetAnnualDays,
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
   dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, leaderPhoneSet, leaderStaffIdSet, hints, officerBoards, legalWeekReport,
@@ -15139,7 +15217,7 @@ const FN_TAB = {
   // The week's deduction cases per team, for the Presentation's Abnormal card: the same tab as the register it counts (handbook Part 164, addendum 6).
   deductionsWeek: ['deduct'],
   // Salary advance: four panes, four authorities.
-  advStaff: ['advstaff'], advStaffSave: ['advstaff'], advStaffStatus: ['advstaff'],
+  advStaff: ['advstaff'], advStaffSave: ['advstaff'], advStaffStatus: ['advstaff'], advDriverSet: ['advstaff'],
   advRequestPage: ['advreq'], advRequest: ['advreq'],
   advQueue: ['advappr'], advDecide: ['advappr'],
   /* FINANCE, OR AN ADMIN: the four below are "the advfinal tab, or an admin" by their own rule (advRequireFinance_) and by what the report tells a person they may press

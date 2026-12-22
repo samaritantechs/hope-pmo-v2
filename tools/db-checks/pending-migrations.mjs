@@ -3,7 +3,7 @@
 
      "By next week you'll give analysis sql to check progress of all what you need to see" -- the owner, 12 Dec 2026, item 25
 
-   The file is handed to the owner to run on the live book, and it answers one row for each of the nineteen migration files since RUN-ME-104 that
+   The file is handed to the owner to run on the live book, and it answers one row for each of the twenty migration files since RUN-ME-104 that
    change the book: APPLIED, STILL PENDING, PARTLY or CANNOT TELL, and what is missing. It passes here only when:
      1. ITS ANSWER IS THE MODEL'S, in a hand-worked book and an empty one (both written out below, line by line) and in eighty-eight books of a
         scratch database in all: nothing made, everything made, each file made alone, each object left out of an otherwise finished book (and the
@@ -57,7 +57,7 @@ const book = (name, names, cron, { decoy = false, literal = null } = {}) => {
 const setupSql = c => {
   const out = ['drop schema if exists public cascade', 'create schema public', 'drop schema if exists cron cascade', 'drop schema if exists decoy cascade',
     'create table public.access_codes (code text, name text)', "insert into public.access_codes (code, name) values ('XQ-CODE-1', 'XQ-NAME-1')",
-    'create table public.imprest_requests (id int)', 'create table public.imprest_retirements (id int)'];
+    'create table public.imprest_requests (id int)', 'create table public.imprest_retirements (id int)', 'create table public.staff_registry (id int)'];
   const objs = [...c.present];
   for (const n of objs) if (kindOf(n) === 'table') out.push(`create table public.${restOf(n)} (id int)`);
   for (const n of objs) if (kindOf(n) === 'column') { const [t, col] = restOf(n).split('.'); out.push(`alter table public.${t} add column ${col} text`); }
@@ -127,6 +127,7 @@ const HAND_WANT = [
   ['129', PENDING, 'table promotion_cases, table promotion_ratings'],
   ['130', PENDING, 'table bundle_requests'],
   ['131', PENDING, 'table followup_visit_checks'],
+  ['132', PENDING, 'column staff_registry.driver_of, table fleet_logs, table fleet_vehicles'],
 ];
 const EMPTY_WANT = [
   ['104', PENDING, 'table accommodation_payouts'],
@@ -148,6 +149,7 @@ const EMPTY_WANT = [
   ['129', PENDING, 'table promotion_cases, table promotion_ratings'],
   ['130', PENDING, 'table bundle_requests'],
   ['131', PENDING, 'table followup_visit_checks'],
+  ['132', PENDING, 'column staff_registry.driver_of, table fleet_logs, table fleet_vehicles'],
 ];
 const literal = list => list.map(([n, state, missing], i) => ({ n, file: FILES[i].file, state, missing }));
 

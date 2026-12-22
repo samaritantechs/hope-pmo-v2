@@ -18788,3 +18788,47 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Mistakes of mine.** The first reading of "wote" reset only the pill; reading the whole strip showed that Zangu / Timu yote narrows the list as much. A browser point read `document.body.textContent`, which includes the scripts. The first keys of the new ready answer were too broad, and then its question lost to the lists answer (`exp`, `def`). A second reader found four faults of mine, all put right: a press with no signal deleted the held list, the offline copy could keep only the own list, the folded summary did not say Zangu or the role, and a list a pill had emptied gave the whole list's reason. One of my breaks of the scope switch slipped (nothing asserted that the handset stores nothing) and one of the review fixes (a first load that fails just after an upload dropped the list would have claimed the list had not changed): a test holds each now. The new answer's first keys found 4 of the 18 questions written by somebody else.
 
 **7. Not done, said plainly.** The portal is unchanged. Not seen on a live phone. A Zone drop-down on Ripoti was ordered the same morning and is built next, on its own. Nothing was seen on a live handset or the live book; the helper's new answer is tried on made-up questions, not on staff's.
+
+## Part 277 -- "GMO assigns a driver per team (HR tab)": a team's driver is chosen on a Field Officer's card (22 Dec 2026)
+
+**1. The owner's words.**
+- 12 Dec 2026, the tasking, item 9 (CHAT.md section 2): "GMO assigns a driver per team (HR tab)", with a car switch only drivers see that opens a fleet window built from the legacy app; and the order of work: "START WITH THE SYSTEM ISSUES then finish with the drivers switch for those selected as drivers as I had my loan app switch - so the current switch cycle is of system now we add a car icon one that will only appear on driver roles."
+- 22 Dec: "put all drivers as Field officers in their respective teams first" (done by SQL the owner ran, Part 274, section 8).
+- 22 Dec: "So drivers are field officers - the difference with field officers marked as drivers is the access theyll be autogranted into the fleet mantainance build in the future"
+- 22 Dec: "So role shouldn't change in db"
+- CLAUDE.md section 1: uploading and the call app never go down and never slow down. Nothing here is on either.
+
+**2. How the words were read (each one line to change).**
+- **R1. A driver is a Field Officer whose staff card names the team they drive for** (`staff_registry.driver_of`). The role, the status, the zone and the team written in the role are not touched (the two sentences of 22 Dec).
+- **R2. One team, one driver.** Choosing another takes the mark off the old one and says whose. The database holds it too (a unique index), so two choices made at the same moment cannot both stand.
+- **R3. The car is named by its plate and kept for the team** (`fleet_vehicles`): the team's earlier car is set aside, never deleted; a plate that is another team's car moves only if that team is one of the chooser's own.
+- **R4. Who chooses:** whoever may change the register (an admin, and the roles of `ADV_STAFF_EDIT_ROLES`, MANAGEMENT by default) and whoever holds the one switch of Part 274 (`ADV_STAFF_DEACTIVATE_ROLES`, GMO by default), each only for cards and teams of their own zones; a view-only code never. The tasking says "GMO assigns"; the others already edit the whole card.
+- **R5. The mark alone is the access** ("autogranted"): no role box, no tab. The car switch and the driver window are the next step and are not in this one.
+- **R6. "in the future"** read as: the fleet screens are still to be built by this work (the order of 12 Dec: finish with the drivers), after this step.
+
+**3. What it is.**
+- **`db/RUN-ME-132-drivers-and-cars.sql` (the owner runs it):** the column `staff_registry.driver_of` and a unique index on it; the tables `fleet_vehicles` (plate, team, active, odometer) and `fleet_logs` (a driver's reports: the phone writes them in the next step), with row level security and grants to the service role alone; the private photo bucket `fleet-photos`. It answers one row: 1, 2, 1. Until it is run no driver can be chosen, the card says which file is waited for, and nothing else changes.
+- **`api/_lib/fleet.js` (new):** the one definition of a plate (capitals and digits, 4 to 12, with a letter and a digit) and of "the file has not been run".
+- **`api/_lib/portal-core.js`:** `advStaff` says which rows can be made a driver (Active Field Officers: `canDrive`, with the team written in their role), the teams of the viewer's zones and the car of each; `advDriverSet` writes `driver_of` (with `updated_by` and `updated_at`) on the cards and the car's row, under the HR staff data tab, named in `AUDITED`; the audit line says who was made the driver of which team.
+- **`public/mod/advance.js`:** a "Dereva wa timu / Team driver" box on the card (the form of MANAGEMENT and the admin, and the GMO's small card of Part 274); a column "Dereva / Driver" that appears once somebody drives. With it the list keeps words whole: an extra column had cut NORTH in two at laptop widths.
+- **The helper (Claudian-PMO), taught in the same commit:** the screen line, the card `hr-team-driver` and the ready answer `team-driver`.
+- **`db/RUN-ME-109`** (the progress check) names the new file: twenty files now, with its model and checks.
+- Portal `BUILD 2026-12-22-e`. No Android file; nothing on the call app.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget). Nothing is added to `/api/upload` or `/api/call`.**
+- Opening HR staff data: one more read, the cars of the viewer's teams, only for a person who may choose, only when somebody on the list can be made a driver, only after the file is run (5 round trips become 6 for them).
+- Pressing "Make driver": 6 reads and 4 writes plus the audit line (11 round trips). Removing a driver: 4 reads, 1 write and the audit line (6). No kept answer holds the mark, so nothing is dropped from memory.
+- The phone's start already reads the officer's own staff card, so the car switch of the next step needs no new read.
+
+**5. Checked.**
+- `test/fleet-driver.test.mjs` (new): 9 tests through the portal's real door over a made-up register: the plate, the list and its marks, choose, replace and move, the team read from the role, removal, every refusal writing nothing (another zone's card and car included), before the file is run, two choices at once, the cost and the audit line.
+- `test/staff-deactivate.test.mjs`: one comparison now sets aside the two marks the list adds to a row.
+- `tools/browser-checks/portal-team-driver.mjs` (kept): 21 checks in a real browser (the GMO's card, the plate asked for, make driver, replace, remove, the admin's form, a phone width, the list with the column at four laptop widths, before the file is run, no page errors). The two older HR staff checks still pass (12 and 33).
+- The database file: the two paste checks, run twice on a throwaway database; a second driver for a team and a second morning report for a car refused.
+- The helper: 149 cards where there were 148; its 12 questions all find the new card (five have an older card first, the retrieval ceiling moved from 638 to 643 with the reason); no older question lost a card; the independent questions find the same 71 of 109.
+- The full suite: 4,399 tests, all passing (129 seconds).
+
+**6. Not done, said plainly.**
+- The car switch on the phone, the driver window (morning and evening mileage with photos, fuel, car wash, faults), the portal's fleet screens, accidents, licences, equipment checks, fuel cards and tyre exchange: the next steps.
+- The new driver is not told (no notification).
+- Re-uploading the staff file with Replace on the day it was first uploaded would rebuild those cards from the file and lose the marks, with any other change typed on screen: that is how the upload has always behaved, not changed here.

@@ -115,8 +115,9 @@ test('THE LIST, FOR A GMO: still the read-only list of her zones, and it says th
   assert.deepEqual(d.rows.filter(r => r.canOff === true).map(r => r.id).sort(), OFFABLE.slice().sort(), 'an Active card whose role reads as Field Officer, a Driver included');
   for (const r of d.rows.filter(x => !OFFABLE.includes(x.id))) assert.ok(!('canOff' in r), r.id + ' carries no mark at all');
   // the rows are the registry's own, with nothing taken away: the list is exported and carries everything
-  const s1 = d.rows.find(r => r.id === 'S1');
-  assert.deepEqual({ ...s1, canOff: undefined }, { ...REGISTRY()[0], canOff: undefined });
+  // the marks the server adds (the switch here, the driver choice of Part 277) are not the registry's boxes: taken off, the row is the registry's own
+  const { canOff, canDrive, roleTeam, ...s1 } = d.rows.find(r => r.id === 'S1');
+  assert.deepEqual(s1, REGISTRY()[0]);
 });
 
 test('THE LIST, FOR EVERYBODY ELSE, is what it was: nobody who changes the registry, and no reader whose role is not named, is handed the switch', async () => {
