@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 382,
+    "k": 385,
     "n": 118,
-    "sure": 2308
+    "sure": 2313
   },
   "made": "2026-12-12",
   "rows": {
@@ -535,6 +535,12 @@
       "flag": "",
       "note": "",
       "sw": "Kwa maoni hiyo inamaanisha sentensi ile ile kuhusu mteja yule yule kwa dakika ile ile -- maoni moja, yaliyohamishwa mara mbili."
+    },
+    "EN-071ee1": {
+      "en": "Open Bundle Reports: it has two parts, Talk minutes and Mobile data (MB). Talk minutes shows each person of your teams today and this week, the portfolio part and the dials. Mobile data shows the month's reading a phone sent with a request, one row a person (tap a row for the apps that used the most data); someone who sent no reading is not listed. A blank cell means not known. The requests are under Fedha / Finance.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua Ripoti za vifurushi: ina sehemu mbili, Dakika za maongezi na Data ya simu (MB). Dakika zinaonyesha kila mtu wa timu zako leo na wiki hii, za portfolio na majaribio. Data inaonyesha usomaji wa mwezi huu uliotumwa na simu pamoja na ombi, mtu mmoja safu moja (gonga safu kuona programu zilizotumia data nyingi); aliyetuma ombi bila usomaji hayupo. Seli tupu haijulikani. Maombi yako chini ya Fedha / Finance."
     },
     "EN-07217c": {
       "en": "Overdue",
@@ -2558,6 +2564,12 @@
       "note": "",
       "sw": "imetumwa na {4}"
     },
+    "EN-24fca5": {
+      "en": "name:{1}",
+      "flag": "k",
+      "note": "a key the code builds to tell people apart, never shown",
+      "sw": "name:{1}"
+    },
     "EN-251c56": {
       "en": "Rec %{1}",
       "flag": "k",
@@ -4442,6 +4454,12 @@
       "note": "",
       "sw": "→ wiki hii"
     },
+    "EN-42a8f6": {
+      "en": "Success",
+      "flag": "",
+      "note": "",
+      "sw": "Imefanikiwa"
+    },
     "EN-42cb3f": {
       "en": "Who audits, what a false entry costs, the pay date and the window to dispute a day.",
       "flag": "",
@@ -5641,6 +5659,12 @@
       "flag": "",
       "note": "",
       "sw": "timu walizonazo"
+    },
+    "EN-560040": {
+      "en": "AI",
+      "flag": "k",
+      "note": "an abbreviation",
+      "sw": "AI"
     },
     "EN-5640b1": {
       "en": "Lowest all-time PAR",
@@ -11168,6 +11192,12 @@
       "note": "the helper's own styles (CSS in a string), not language",
       "sw": "host{all:initial;position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;font-family:system-ui,-apple-system,\"Segoe UI\",Roboto,\"Helvetica Neue\",Arial,sans-serif}"
     },
+    "EN-a75671": {
+      "en": "Where do I see the talk minutes and mobile data of staff?",
+      "flag": "",
+      "note": "",
+      "sw": "Naona wapi dakika za maongezi na data ya simu za wafanyakazi?"
+    },
     "EN-a7670a": {
       "en": "{1} apps",
       "flag": "",
@@ -13706,6 +13736,12 @@
       "note": "",
       "sw": "Urejeshaji kwa mwezi"
     },
+    "EN-cdc931": {
+      "en": "Avg",
+      "flag": "",
+      "note": "",
+      "sw": "Wastani"
+    },
     "EN-cde50e": {
       "en": "{1} phone(s) were locked.",
       "flag": "",
@@ -14479,6 +14515,12 @@
       "flag": "",
       "note": "",
       "sw": "Mikopo {1} katika {2}, {3} kati yake kwa wateja wa mara ya kwanza."
+    },
+    "EN-d8034d": {
+      "en": "Avg %",
+      "flag": "",
+      "note": "",
+      "sw": "Wastani %"
     },
     "EN-d80814": {
       "en": "A plan is required.",
@@ -15529,6 +15571,12 @@
       "flag": "",
       "note": "",
       "sw": "Maombi Yasiyogawiwa"
+    },
+    "EN-e90bfa": {
+      "en": "{1} MB",
+      "flag": "k",
+      "note": "a figure and its unit",
+      "sw": "{1} MB"
     },
     "EN-e90e0f": {
       "en": "E.Col %",
@@ -17073,5 +17121,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2844
+  "total": 2852
 }

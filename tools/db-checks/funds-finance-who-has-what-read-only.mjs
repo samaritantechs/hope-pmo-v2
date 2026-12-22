@@ -39,7 +39,7 @@ const lines = out => out.split('\n').filter(Boolean).map(l => l.replace(/[ |]+$/
 const SERVICES = [['advreq', 'Funds', 'Advance request'], ['impreq', 'Funds', 'Imprest request'], ['accom', 'Funds', 'Accommodation'],
   ['finsum', 'Finance', 'Finance summary'], ['advappr', 'Finance', 'Advance approval'], ['advrep', 'Finance', 'Advance report'], ['impappr', 'Finance', 'Imprest approval'],
   ['imprep', 'Finance', 'Imprest report'], ['impchk', 'Finance', 'Imprest check'], ['accomrep', 'Finance', 'Accommodation report'], ['pointsrep', 'Finance', 'Points report'],
-  ['advfinal', 'Power', 'Finalize an advance month']];
+  ['bundle', 'Finance', 'Bundle requests'], ['advfinal', 'Power', 'Finalize an advance month']];
 
 const q = s => "'" + String(s).replace(/'/g, "''") + "'";
 const arr = a => (a == null ? 'null' : "'{" + a.map(x => '"' + x + '"').join(',') + "}'");
@@ -84,14 +84,14 @@ const ROLES_B = [];
 const CODES_B = [['XQ-B1', 'ONLY ADMIN', 'ADMIN', []], ['XQ-B2', 'SOLO', 'OPM', ['advreq', 'impreq']]];
 const TEAMS_B = ['T1', 'T2'];
 
-const FIN_ALL = 'Finance summary, Advance approval, Advance report, Imprest approval, Imprest report, Imprest check, Accommodation report, Points report';
+const FIN_ALL = 'Finance summary, Advance approval, Advance report, Imprest approval, Imprest report, Imprest check, Accommodation report, Points report, Bundle requests';
 const FIN_FM = 'Finance summary, Advance report, Imprest approval, Imprest report, Imprest check, Accommodation report, Points report';
 const P1_HEAD = '1 | SERVICE | TAB | ROLES THAT HOLD IT | ACCESS CODES THAT HOLD IT | OF THOSE, TICKED ON THEIR OWN ROW | TEAM CODES THAT HOLD IT';
 const P2_HEAD = '2 | ROLE | FUNDS SERVICES | FINANCE SERVICES | ACCESS CODES | TEAM CODES | NOTE';
 const P3_HEAD = '3 | NAME | ROLE | TICKED ON THEIR OWN ROW | FUNDS SERVICES IN ALL | FINANCE SERVICES IN ALL | NOTE';
 
 /* THE ANSWER FOR BOOK A, WORKED OUT BY HAND. 17 codes, 10 role rows, 3 team codes, 2 ticks spelt with a capital (Accom on a code, Advreq on a role).
-   Who holds what: the two admins hold all twelve; G1 holds Advance request and Advance approval, G2 and G3 those and what they tick; F1 the Finance Manager's nine
+   Who holds what: the two admins hold all thirteen (Bundle requests, the last button of Finance, is nobody's but theirs: no role and no code of this book ticks it); G1 holds Advance request and Advance approval, G2 and G3 those and what they tick; F1 the Finance Manager's nine
    (F2 and Advance request besides); C1 and C2 Advance report and Imprest check (both rows of the two that differ in capitals); V1 and V2 the three of the rule;
    L1 and L2 nothing; M1 its two ticks; X1 Imprest check; X2 Finance summary; P1 nothing. */
 const EXPECTED_A = [
@@ -109,6 +109,7 @@ const EXPECTED_A = [
   '1 | Finance / Imprest check | impchk | AUDIT COMMITTEE, Finance Manager, ADMIN by rule | 7 | 1 | 0',
   '1 | Finance / Accommodation report | accomrep | Finance Manager, ADMIN by rule | 5 | 1 | 0',
   '1 | Finance / Points report | pointsrep | Finance Manager, ADMIN by rule | 5 | 1 | 0',
+  '1 | Finance / Bundle requests | bundle | ADMIN by rule | 2 | 0 | 0',
   '1 | Power / Finalize an advance month | advfinal | Finance Manager, ADMIN by rule | 5 | 1 | 0',
   P2_HEAD,
   '2 | (no role) | - | - | 1 | 0 | no row in Roles and access',
@@ -148,6 +149,7 @@ const EXPECTED_B = [
   '1 | Finance / Imprest check | impchk | ADMIN by rule | 1 | 0 | 0',
   '1 | Finance / Accommodation report | accomrep | ADMIN by rule | 1 | 0 | 0',
   '1 | Finance / Points report | pointsrep | ADMIN by rule | 1 | 0 | 0',
+  '1 | Finance / Bundle requests | bundle | ADMIN by rule | 1 | 0 | 0',
   '1 | Power / Finalize an advance month | advfinal | ADMIN by rule | 1 | 0 | 0',
   P2_HEAD,
   '2 | ADMIN | Advance request, Imprest request, Accommodation | ' + FIN_ALL + ' | 1 | 0 | holds everything by rule; no row in Roles and access; can finalize an advance month',
@@ -248,7 +250,9 @@ const BREAKS = [
   ['only one of two role rows that differ in capitals is read', s => s.replace('from public.roles ro left join lateral', 'from (select distinct on (upper(btrim(role))) * from public.roles order by upper(btrim(role)), role) ro left join lateral')],
   ['a Funds service is listed under Finance', s => s.replace("where s.grp = 'Finance' and s.id = any(rr.got)", "where s.grp <> 'Power' and s.id = any(rr.got)")],
   ['the services of a role are listed in another order', s => s.replace("string_agg(s.label, ', ' order by s.ord) from svc s where s.grp = 'Funds' and s.id = any(rr.got)", "string_agg(s.label, ', ' order by s.label) from svc s where s.grp = 'Funds' and s.id = any(rr.got)")],
-  ['the power to finalize is listed as a Finance service', s => s.replace("(12, 'Power', 'advfinal'", "(12, 'Finance', 'advfinal'")],
+  ['the power to finalize is listed as a Finance service', s => s.replace("(13, 'Power', 'advfinal'", "(13, 'Finance', 'advfinal'")],
+  ['the bundle requests are left out of the list', s => s.replace("(12, 'Finance', 'bundle', 'Bundle requests'), ", '')],
+  ['the bundle requests are listed under Funds', s => s.replace("(12, 'Finance', 'bundle'", "(12, 'Funds', 'bundle'")],
   ['a service id is spelt wrong', s => s.replace("'accomrep', 'Accommodation report'", "'accomrp', 'Accommodation report'")],
   ['team codes are counted for services the field officers do not hold', s => s.replace("(case when exists (select 1 from rr where rr.rk = 'FIELD OFFICER' and s.id = any(rr.got)) then (select n from tc) else 0 end)::text from svc s", '(select n from tc)::text from svc s')],
   ['a team with no team code is counted', s => s.replace(" where btrim(coalesce(to_jsonb(t) ->> 'team_code', '')) <> ''", '')],

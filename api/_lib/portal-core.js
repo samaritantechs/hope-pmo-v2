@@ -89,7 +89,7 @@ import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
 import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_LIMITS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, BUNDLE_USAGE_WHY,
-  socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords } from './bundle.js';
+  socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords, dataReadings, monthStartIso } from './bundle.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
     team-scoped through the same teamAllowed the rest of the system uses. Ported from the
@@ -8126,7 +8126,8 @@ async function promoRate(db, user, p, nowMs = Date.now()) {
 }
 
 /* =======================================================================================
-   THE BUNDLE REPORT -- minutes and MB asked for on the Advance request screen, served or refused on a tab of the accountants' own (handbook Part 268; the rules are api/_lib/bundle.js;
+   THE BUNDLE REPORT -- minutes and MB asked for on the Advance request screen, served or refused by the accountants (since 22 Dec 2026 a service of Fedha / Finance, still the tab id `bundle`; the usage is the
+   menu entry `bundlerep`, which rides on Call Reports' tab `calls`: THE BUNDLE REPORTS TAB further down) (handbook Parts 268 and 271; the rules are api/_lib/bundle.js;
    the table is db/RUN-ME-130). The owner, 12 Dec 2026, the tasking, item 22: "Advance request also requests minutes/MB/both, routed to accountants' own Bundle Report tab (served/not-served
    tick); shows minutes usage (as Ripoti does) and the month's top-5 app MB usage; auto-rejects an MB request when the #1 app is Instagram/Telegram/Facebook/TikTok."
 
@@ -8145,6 +8146,7 @@ async function promoRate(db, user, p, nowMs = Date.now()) {
    busted by them (nothing else reads the table); a decision drops the answer cache as every audited write does. */
 const BUNDLE_NOTE = 'Jedwali la maombi ya vifurushi halipo bado: endesha ' + BUNDLE_FILE + ' kwenye SQL editor. / The bundle requests table is not there yet: run ' + BUNDLE_FILE + ' in the SQL editor.';
 const BUNDLE_NOZONE = 'Timu zako hazina zone, kwa hiyo hakuna ombi la kuonyesha. / Your teams carry no zone, so there is no request to show.';
+const BUNDLE_NOTEAM = 'Msimbo wako hauna timu, kwa hiyo hakuna cha kuonyesha. / Your code holds no teams, so there is nothing to show.';
 const BUNDLE_COLS = 'id, created_at, staff_id, staff_name, staff_role, zone, team, kind, amount, note, asked_by, asked_role, status, auto, reject_reason, decided_by, decided_at, data_usage, top_app, top_app_mb';
 const bundleMissing_ = e => { const m = String((e && e.message) || e || ''); return /bundle_requests/i.test(m) && /does not exist|schema cache|relation/i.test(m); };
 const bundleDuplicate_ = e => /bundle_requests_one_open|duplicate key|23505/i.test(String((e && (e.message || '') + ' ' + (e.code || '')) || e || ''));
@@ -8322,6 +8324,59 @@ async function bundleList(db, user, _args, nowMs = Date.now()) {
   } catch (e) { if (!bundleMissing_(e)) throw e; return { ...out, ready: false, canAct: false, note: BUNDLE_NOTE }; }
   const rows = open.concat(decided).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).map(r => bundleWire_(r, talk));
   return { ...out, rows, totals: bundleTotals_(rows), talk: { ok: talk.ok } };
+}
+
+/* THE BUNDLE REPORTS TAB (22 Dec 2026, handbook Part 271) -- USAGE ONLY, in two parts, and it is CALL REPORTS' TAB UNDER ANOTHER NAME. "Then I wanted the tab to be "bundle reports" Inside have both calls and mbs
+   reports." and "at bundle pannel there is just both usage of minutes and mbs", and then: "Call ripoti and repori ya vifurushi are the same thing but one is for minutes another one for internet usage. That's
+   what I meant that's why i said I to a single nav called bundle report in management division. Use call report granted access for the bundle reports new tab" (the owner). So THE DOOR IS CALL REPORTS' OWN:
+   bundleUsage is gated on the tab `calls` (FN_TAB below), the menu entry rides on `calls` as Credit Info rides on `credit` (public/app.html), and there is no tick of its own; THE SCOPE IS CALL REPORTS' TOO: the
+   teams of the code (reportCoreForPortal: "THE CODE'S TEAMS ARE THE SCOPE ... A code with no teams is ALL"; a code that holds a list of no team at all reads nobody, as callBoardSource_ does). The requests are
+   the Fedha / Finance service above (bundleList and its three decisions). READ AS, each one line to change: the CALLS part is the call board's own rollup (the Ripoti's: callBoardFromDb_, asked for the viewer's teams
+   AT THE DATABASE, never the call rows) as talk minutes a person, today and this week, the portfolio part of the week beside, and the dials; the MOBILE DATA part is what the phones sent with a request this month
+   (one reading a person, the latest: dataReadings in bundle.js), narrowed to the viewer's teams at the database by the request's own `team`, which is the TEAM CODE the request was filed under (bundleWho_: a field
+   officer's shared code carries its team, a leader's own code carries none), so a leader's own request is seen by a viewer who reaches every team and by nobody else; a person who asked for no MB has no reading
+   and the screen says so. Read only. COST: ONE call-board rollup and ONE read of the month's requests that carry a reading, both narrowed to the teams at the database (the usage reads no teams and no codes of its own: the door's own kept read of the teams,
+   which every screen shares, is all it finds), the whole answer kept a minute for the same teams (cachedAnswer). Nothing on /api/upload or /api/call, and no write. */
+const BUNDLE_USE_COLS = 'created_at, staff_id, staff_name, staff_role, zone, team, data_usage';
+/** The talk part from a call board's two lists: one row a person (by the name the call was filed under), minutes whole, the call board's own "nobody" line never a person. { ok: false } when the board could not be read. */
+function bundleCalls_(src) {
+  if (!src || !Array.isArray(src.w) || !Array.isArray(src.t)) return { ok: false, rows: [], totals: { people: 0, today: null, week: null, pfWeek: null, dials: null } };
+  const by = new Map();
+  const at = r => {
+    const k = pointsNameKey(r.name);
+    if (!k || pointsIsNobody(r.name)) return null;
+    let p = by.get(k);
+    if (!p) by.set(k, p = { name: String(r.name).trim(), team: '', today: 0, week: 0, pf: 0, dials: 0 });
+    if (!p.team && r.team) p.team = String(r.team);
+    return p;
+  };
+  for (const r of src.w) { const p = at(r); if (p) { p.week += num(r.duration) + num(r.otherDuration); p.pf += num(r.duration); p.dials += num(r.dials); } }
+  for (const r of src.t) { const p = at(r); if (p) p.today += num(r.duration) + num(r.otherDuration); }
+  const list = [...by.values()].sort((a, b) => b.week - a.week || a.name.localeCompare(b.name));
+  const tot = list.reduce((t, p) => ({ today: t.today + p.today, week: t.week + p.week, pf: t.pf + p.pf, dials: t.dials + p.dials }), { today: 0, week: 0, pf: 0, dials: 0 });
+  return { ok: true,
+    rows: list.map(p => ({ name: p.name, team: p.team || null, today: secsToMinutes(p.today), week: secsToMinutes(p.week), pfWeek: secsToMinutes(p.pf), otherWeek: secsToMinutes(p.week - p.pf), dials: p.dials })),
+    totals: { people: list.length, today: secsToMinutes(tot.today), week: secsToMinutes(tot.week), pfWeek: secsToMinutes(tot.pf), dials: tot.dials } };
+}
+async function bundleUsageCompute_(db, user, nowMs) {
+  const today = todayKey(nowMs), mon = weekMondayKey(nowMs), sun = addDaysKey(mon, 6);
+  const none = { ok: false, rows: [], totals: { people: 0, today: null, week: null, pfWeek: null, dials: null } };
+  const out = { ready: true, note: null, noTeam: false, month: new Date(nowMs + 3 * 60 * 60 * 1000).toISOString().slice(0, 7), from: mon, to: sun, today,
+    calls: none, data: { ready: true, note: null, people: [], apps: [], totals: { people: 0, totalMb: 0, avgMb: null, top: null } } };
+  // a code that holds a list of no team at all reads nobody (callBoardSource_'s own rule). An empty list handed to the board, or to .in(), would read as EVERY team, so nothing is asked.
+  if (user.teams && !user.teams.length) return { ...out, noTeam: true, note: BUNDLE_NOTEAM, calls: { ...none, ok: true } };
+  const [src, readings] = await Promise.all([
+    callBoardFromDb_(db, user, mon, sun, today).catch(() => null),
+    fetchAll(() => onTeams(db.from('bundle_requests').select(BUNDLE_USE_COLS).not('data_usage', 'is', null).gte('created_at', monthStartIso(nowMs)).order('created_at', { ascending: false }), user.teams))
+      .catch(e => { if (bundleMissing_(e)) return null; throw e; }),
+  ]);
+  const calls = bundleCalls_(src);
+  if (readings === null) return { ...out, calls, data: { ...out.data, ready: false, note: BUNDLE_NOTE } };
+  return { ...out, calls, data: { ready: true, note: null, ...dataReadings(readings) } };
+}
+/** THE BUNDLE REPORTS: the usage of the teams the viewer holds, in its two parts (Call Reports' own door and scope). Kept a minute for everybody on the same teams. Read only. */
+async function bundleUsage(db, user, _args, nowMs = Date.now()) {
+  return cachedAnswer(db, 'bundleUsage', user, nowMs, () => bundleUsageCompute_(db, user, nowMs));
 }
 
 /** ONE DECISION ON ONE REQUEST: the row must be one the viewer's zones reach and must stand in the status the decision starts from; the update is guarded by that status too, so two accountants
@@ -14617,7 +14672,7 @@ const FN = {
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
   recommMine, recommAdd, recommWithdraw,
   promoAdminList, promoAdminDetail, promoAdminOpen, promoAdminClose, promoMine, promoRate,
-  bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen,
+  bundleMine, bundleRequest, bundleList, bundleServe, bundleReject, bundleReopen, bundleUsage,
   accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
@@ -15132,8 +15187,10 @@ const FN_TAB = {
   // person's role, it is not about the person), and promoRate is on the wall of a view-only code (AUDITED).
   promoAdminList: ['hopeadmin'], promoAdminDetail: ['hopeadmin'], promoAdminOpen: ['hopeadmin'], promoAdminClose: ['hopeadmin'],
   // The Bundle Report (portal-core.js, handbook Part 268): the request is asked on the Advance request screen (bundleMine and bundleRequest sit behind the advreq tab, as advRequestPage does); the
-  // accountants' list and its three decisions sit behind the tab of their own, `bundle`.
-  bundleMine: ['advreq'], bundleRequest: ['advreq'], bundleList: ['bundle'], bundleServe: ['bundle'], bundleReject: ['bundle'], bundleReopen: ['bundle'],
+  // accountants' list and its three decisions sit behind the tab `bundle` (a service of Fedha / Finance since 22 Dec 2026, Part 271: the id did not change, so nobody who held it lost it). The usage
+  // alone (talk minutes and mobile data, bundleUsage) sits behind CALL REPORTS' tab, `calls` -- "Use call report granted access for the bundle reports new tab" (the owner, 22 Dec 2026, Part 271): the menu
+  // entry `bundlerep` rides on `calls` as Credit Info rides on `credit`, so whoever may open Call Reports may read the usage of the same teams, nobody is ticked for it, and the accountants' tab `bundle` is not asked.
+  bundleMine: ['advreq'], bundleRequest: ['advreq'], bundleList: ['bundle'], bundleServe: ['bundle'], bundleReject: ['bundle'], bundleReopen: ['bundle'], bundleUsage: ['calls'],
   // Finance (portal-core.js, handbook Part 220): one read, gated on its own tab (finsum, not finance -- HOPE Loan's own role
   // word "finance" already names a tab there: see the NAV comment in app.html). It internally reads whatever each reused
   // report function would already give the SAME user on advrep/imprep/accomrep, never a wider look than that.
