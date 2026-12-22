@@ -245,7 +245,7 @@ test('THE POINTS ARE THE POINTS REPORT\'S: the same week, the same person, the s
 test('THE WEIGHTS ARE THE POINTS REPORT\'S: what the admin saves on the Points report changes the watch\'s points the same way, and clearing them brings the starting values back', async () => {
   const db = mk();
   const before = rowOf(await run(db), 'ASHA OFFICER').w[3].t;
-  const weights = { calls: 2, performance: 0, perfCap: 100, checklist: 1, checklistLate: 0, followup: 5 };
+  const weights = { calls: 2, performance: 0, perfCap: 100, checklist: 1, checklistLate: 0, followup: 5, followupPaid: 0 };   // every weight is sent: the seventh came with the visit check
   await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights }, NOW);
   const w = await run(db);
   const rep = await portalApi(db, ADMIN, 'pointsReport', { weekOf: W4 }, NOW);

@@ -34,7 +34,7 @@ test('POINTSNAMEKEY is leaderKey: one key for a name on every screen, so a perso
 /* ---------------- the weights ---------------- */
 
 test('WEIGHTS: the starting values when nothing is set, and whatever a damaged row holds reads as nothing set', () => {
-  const d = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10 };
+  const d = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 };
   assert.deepEqual(P.POINTS_WEIGHT_DEFAULTS, d);
   for (const junk of [undefined, null, '', '   ', 'not json', '[1,2]', '"x"', '12']) assert.deepEqual(P.pointsWeightsOf(junk), d, JSON.stringify(junk));
   assert.equal(P.pointsSource('', 'object'), 'none');
@@ -47,23 +47,23 @@ test('WEIGHTS: the starting values when nothing is set, and whatever a damaged r
 
 test('WEIGHTS: a valid number is kept, an invalid one falls back to its own starting value (never to zero), a zero is a real weight', () => {
   const w = P.pointsWeightsOf(JSON.stringify({ calls: 2.5, performance: '0.5', perfCap: 5, checklist: 0, checklistLate: -3, followup: 'many' }));
-  assert.deepEqual(w, { calls: 2.5, performance: 0.5, perfCap: 150, checklist: 0, checklistLate: 2, followup: 10 }, 'perfCap 5 is under its floor of 50, so it stays 150');
+  assert.deepEqual(w, { calls: 2.5, performance: 0.5, perfCap: 150, checklist: 0, checklistLate: 2, followup: 10, followupPaid: 0 }, 'perfCap 5 is under its floor of 50, so it stays 150');
   assert.equal(P.pointsWeightsOf('{"calls": ""}').calls, 1, 'a blank is not a typed zero');
 });
 
-test('WEIGHTSCHECK: all six, each inside its limits; the reason is bilingual; the text written reads back to the same weights', () => {
-  const good = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10 };
+test('WEIGHTSCHECK: all seven, each inside its limits; the reason is bilingual; the text written reads back to the same weights', () => {
+  const good = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 };
   assert.deepEqual(P.pointsWeightsCheck(good), { weights: good });
-  assert.deepEqual(P.pointsWeightsCheck({ calls: '2', performance: '1.5', perfCap: '200', checklist: '0', checklistLate: '0', followup: '1,000' }).weights,
-    { calls: 2, performance: 1.5, perfCap: 200, checklist: 0, checklistLate: 0, followup: 1000 });
+  assert.deepEqual(P.pointsWeightsCheck({ calls: '2', performance: '1.5', perfCap: '200', checklist: '0', checklistLate: '0', followup: '1,000', followupPaid: '25' }).weights,
+    { calls: 2, performance: 1.5, perfCap: 200, checklist: 0, checklistLate: 0, followup: 1000, followupPaid: 25 });
   for (const bad of [null, 'x', [], { ...good, calls: '' }, { ...good, calls: null }, { ...good, calls: -1 }, { ...good, calls: 1001 }, { ...good, perfCap: 49 }, { ...good, perfCap: 1001 },
-    { ...good, followup: 'lots' }, { ...good, performance: 101 }, (() => { const x = { ...good }; delete x.checklist; return x; })()]) {
+    { ...good, followup: 'lots' }, { ...good, followupPaid: 1001 }, { ...good, performance: 101 }, (() => { const x = { ...good }; delete x.checklist; return x; })()]) {
     const r = P.pointsWeightsCheck(bad);
     assert.ok(r.why && !r.weights, JSON.stringify(bad));
     assert.match(r.why, / \/ /, 'both languages');
   }
   assert.deepEqual(P.pointsWeightsOf(P.pointsWeightsText(good)), good);
-  assert.deepEqual(Object.keys(JSON.parse(P.pointsWeightsText({ ...good, junk: 1 }))).sort(), Object.keys(good).sort(), 'only the six are written');
+  assert.deepEqual(Object.keys(JSON.parse(P.pointsWeightsText({ ...good, junk: 1 }))).sort(), Object.keys(good).sort(), 'only the seven are written');
 });
 
 /* ---------------- the points a person earned ---------------- */

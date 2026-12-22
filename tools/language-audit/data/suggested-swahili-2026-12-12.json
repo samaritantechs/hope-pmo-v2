@@ -4,7 +4,7 @@
     "c": 36,
     "k": 386,
     "n": 118,
-    "sure": 2317
+    "sure": 2320
   },
   "made": "2026-12-12",
   "rows": {
@@ -859,6 +859,12 @@
       "flag": "n",
       "note": "if {3} already carries the \"TZS\" sign remove the second TZS",
       "sw": "TZS {1} katika {2} dhidi ya TZS {3} katika {4}{5}"
+    },
+    "EN-0c360e": {
+      "en": "How do follow-up visit photos count for points?",
+      "flag": "",
+      "note": "",
+      "sw": "Picha za ziara ya ufuatiliaji zinahesabiwaje kwenye pointi?"
     },
     "EN-0c37cb": {
       "en": "Recovery pairs Initial against Current of the same date and weekday: initial 108,781,206 then current 108,771,206 → recovered 10,000.",
@@ -7490,6 +7496,12 @@
       "note": "",
       "sw": "Laha kwenye kitabu hiki cha kazi"
     },
+    "EN-70c79d": {
+      "en": "Reject / Return for refilling",
+      "flag": "",
+      "note": "",
+      "sw": "Kataa / Rudisha ijazwe upya"
+    },
     "EN-70cf10": {
       "en": "919000001, 34000, CI250920.1234.A12345, 0715000001",
       "flag": "k",
@@ -12914,6 +12926,12 @@
       "note": "",
       "sw": "Bado hakuna data kwa chaguo hili."
     },
+    "EN-bef43f": {
+      "en": "The photos of one customer on one imprest trip are one visit. Whoever holds the Visit check tab (under Management) verifies or rejects it, never their own visit. From the week of the first check only a verified visit counts for points; until it is checked it reads Waiting. If the customer pays after the visit there can be extra points, if the admin set that weight.",
+      "flag": "",
+      "note": "",
+      "sw": "Picha za mteja mmoja katika safari moja ya imprest ni ziara moja. Mwenye kichupo cha Ukaguzi wa ziara (chini ya Management) anaihakiki au kuikataa, ila si ziara yake mwenyewe. Kuanzia wiki ya ukaguzi wa kwanza, ziara iliyohakikiwa tu ndiyo inahesabiwa kwenye pointi; mpaka ikaguliwe inasoma Inasubiri. Mteja akilipa baada ya ziara unaweza kupata pointi za ziada, ikiwa admin ameweka uzito huo."
+    },
     "EN-bef745": {
       "en": "Count 1 on the presentation is the sheet's N.C, so it stays blank until db/RUN-ME-039a is run in the SQL editor and this same sheet is uploaded again.",
       "flag": "",
@@ -17151,5 +17169,5 @@
       "sw": "Februari"
     }
   },
-  "total": 2857
+  "total": 2860
 }
