@@ -141,7 +141,7 @@ test('the guard counts another person\'s sign-in the way RUN-ME-121 does, case b
 
 test('the guard is written in the two places a typed staff ID is written, once, and says it in words', () => {
   const call = rd('api/_lib/call-core.js'), portal = rd('api/_lib/portal-core.js');
-  assert.match(call, /if \(await staffIdOnAnotherName\(db, leaderStaffRow\.id, \{ code, name: u\.name \}\) === true\) throw new Error\(STAFF_ID_TAKEN_PHONE\);\n(?:.*\n){1,4}\s+await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
+  assert.match(call, /if \(await staffIdOnAnotherName\(db, leaderStaffRow\.id, \{ code, name: u\.name \}\) === true\) throw new Error\(await idRequired_\(db, u\.role\) \? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE\);\n(?:.*\n){1,4}\s+await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
     'the phone: asked just before the one write of the link, and a refusal is a thrown message');
   assert.match(portal, /if \(await staffIdOnAnotherName\(db, staffRow\.id, \{ code: user\.code, name: user\.name \}\) === true\) throw badRequest\(STAFF_ID_TAKEN_PORTAL\);\n\s+const \{ error: e2 \} = await db\.from\('access_codes'\)\.update\(\{ staff_id: staffRow\.id \}\)\.eq\('code', user\.code\);/,
     'the card: asked just before its one write, and a refusal is a 400');

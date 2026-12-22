@@ -440,7 +440,7 @@ test('THE MENU: the usage is ONE entry of the Management part that RIDES ON CALL
   assert.match(APP, /bundle:'bundle', bundlerep:'bundlerep'/, 'the screen loads from its own module');
   assert.match(/var READ_FNS = \{([^}]*)\}/.exec(APP)[1], /\bbundleUsage:1\b/, 'a read for the page');
   assert.ok(fs.existsSync(new URL('../public/mod/bundlerep.js', import.meta.url)));
-  assert.match(APP, /var BUILD = '2026-12-22-o'/);
+  assert.match(APP, /var BUILD = '2026-12-22-p'/);
   // who sees what, by the page's own rule
   const sees = (role, tabs, id) => allowedFor(role, tabs)(id);
   assert.equal(sees('MANAGER', ['calls'], 'bundlerep'), true, 'whoever holds Call Reports sees the usage');

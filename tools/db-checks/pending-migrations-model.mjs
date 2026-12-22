@@ -14,7 +14,7 @@
 export const BASE_TABLES = ['imprest_requests', 'imprest_retirements', 'access_codes', 'staff_registry', 'followup_status'];
 
 /** The files from RUN-ME-104 up that only READ (each begins a read only transaction): they change nothing, are never pending, and have no row. */
-export const READ_ONLY = ['108', '109', '111', '113', '115', '116', '120', '122', '125'];
+export const READ_ONLY = ['108', '109', '111', '113', '115', '116', '120', '122', '125', '136'];
 
 /** The four things a row can say. The file prints exactly these words. */
 export const WORDS = {

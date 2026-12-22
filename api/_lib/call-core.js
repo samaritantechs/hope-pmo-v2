@@ -15,7 +15,7 @@ import { expdfMine } from './expdf.js';
 import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
-import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE } from './staff-id-link.js';
+import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
@@ -613,6 +613,45 @@ async function upsertSheddingCol_(db, table, row, col, onConflict) {
   const { error: e2 } = await db.from(table).upsert(r2, { onConflict });
   return e2 || null;
 }
+/* WHO MUST SIGN IN WITH THEIR STAFF ID (handbook Part 291).
+     "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to check their GMO" -- the owner, 22 Dec 2026
+   The roles are a Settings row (CALL_ID_ROLES), the managers by default; a blank row is the default and a dash names nobody, as every list of roles in Settings reads.
+   A role is matched by the level it reads as (ripoti-view.js levelOf: "Manager - Alfa" and "MENEJA" are MANAGER; MANAGEMENT and an Operations Manager are not).
+   A field officer's sign-in always asked for the staff ID; what changes for them is only whom the words send them to. */
+export const CALL_ID_KEY = 'CALL_ID_ROLES';
+export const CALL_ID_DEFAULT = 'MANAGER, BRANCH MANAGER';
+export function idRoleOf(role, rowText) {
+  const text = String(rowText == null ? '' : rowText).trim() || CALL_ID_DEFAULT;
+  const named = text.split(/[,;\n]+/).filter(w => /[A-Za-z]/.test(w)).map(levelOf);
+  return !!String(role == null ? '' : role).trim() && named.includes(levelOf(role));
+}
+/* MUST THIS LEADER SIGN IN WITH THEIR STAFF ID? Asked ONLY when a leader's sign-in would otherwise fail that test (no ID
+   typed, one that is not in HR staff data, an inactive one, one another person's sign-in carries), so a sign-in with a good ID reads nothing more: one Settings row,
+   and only then. A row that cannot be read refuses nobody: the call app never goes down over this (CLAUDE.md section 1). */
+async function idRequired_(db, role) {
+  try {
+    const cfg = await settingsMany(db, [CALL_ID_KEY]);
+    return idRoleOf(role, cfg(CALL_ID_KEY));
+  } catch (e) {
+    return false;
+  }
+}
+/* IS THERE A CARD WHOSE ID THEY COULD BE GIVEN? "as long as gmo see manager details at hr data" -- the owner, 22 Dec 2026: the block is for a manager
+   HR's staff data holds. Exactly ONE card must carry every word of the access code's name (a fuller name on HR counts); none, or several that could be
+   theirs, and a manager who types nothing signs in as before, because nobody could tell them which ID. It only decides whether to ASK: it links nothing
+   and takes no name from anywhere. One read, made only where a sign-in with nothing typed and no stored card is about to be refused; a failed read asks nobody. */
+async function cardUnderName_(db, name) {
+  try {
+    const words = K(name).split(/[^A-Z]+/).filter(w => w.length >= 3);
+    if (!words.length) return false;
+    let q = db.from('staff_registry').select('id');
+    for (const w of words) q = q.ilike('name', '%' + w + '%');
+    const { data, error } = await q.limit(2);
+    return !error && (data || []).length === 1;
+  } catch (e) {
+    return false;
+  }
+}
 async function register(db, [dev, name, team, accessCode, phone, passcode, staffId], nowMs, ctx) {
   dev = String(dev == null ? '' : dev).trim();
   if (!dev) throw new Error('Missing device id.');
@@ -675,8 +714,13 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
        when the access code's own name is the HR one. */
     const typedStaffIdKey = K(staffId).replace(/\s+/g, '');
     const effectiveStaffId = typedStaffIdKey || u.staff_id || null;
+    // what is wrong with what was TYPED, for a role that must type it: nothing typed is wrong even where an earlier sign-in left a link on the code (Part 291)
+    let typedFault = typedStaffIdKey ? null : CALL_ID_BLANK;
+    let linkedCard = false;                       // nothing typed, and the code already carries a card HR holds
     if (effectiveStaffId) {
-      const { data: leaderStaffRow } = await db.from('staff_registry').select('id, status').eq('id', effectiveStaffId).maybeSingle();
+      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, status').eq('id', effectiveStaffId).maybeSingle();
+      if (typedStaffIdKey && !staffErr && !(leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE')) typedFault = leaderStaffRow ? CALL_ID_INACTIVE : CALL_ID_UNKNOWN;
+      linkedCard = !typedStaffIdKey && !!leaderStaffRow;
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
         staffIdResolved = leaderStaffRow.id;
         if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id) {
@@ -686,7 +730,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
              the code already carries, never gets here), and a refusal in words when another sign-in under another name already carries it:
              the sign-in is the one place the person is looking at, so it is said HERE, and the box left empty signs them in as before.
              `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself. */
-          if (await staffIdOnAnotherName(db, leaderStaffRow.id, { code, name: u.name }) === true) throw new Error(STAFF_ID_TAKEN_PHONE);
+          if (await staffIdOnAnotherName(db, leaderStaffRow.id, { code, name: u.name }) === true) throw new Error(await idRequired_(db, u.role) ? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE);
           // The write is allowed to fail in total silence: a database that has not yet run
           // RUN-ME-114 has no such column, and that must never slow or block this sign-in --
           // the link is pure enrichment, same spirit as upsertSheddingCol_ above.
@@ -694,6 +738,9 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
         }
       }
     }
+    // A role that must sign in with its staff ID is refused here, before anything of the handset is written; every other leader goes on as before.
+    // A WRONG ID is always said to them; NOTHING typed only where there is a card to take an ID from (cardUnderName_).
+    if (typedFault && await idRequired_(db, u.role) && (typedStaffIdKey || linkedCard || await cardUnderName_(db, u.name))) throw new Error(typedFault);
     // A switched-off account must not be able to walk back in through the leader door. This
     // check existed only on the officer path, so a disabled handset re-registered happily and
     // then boot refused it -- which reached the user as "Registration did not complete. Try
@@ -737,10 +784,10 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
        what the handset is registered under and what a supervisor rings from Ripoti, and it is
        never compared with the registry's. The registry's own phone is not written from here. */
     const staffIdKey = K(staffId).replace(/\s+/g, '');
-    if (!staffIdKey) throw new Error('Weka namba yako ya utambulisho (Staff ID). / Enter your staff ID.');
+    if (!staffIdKey) throw new Error(CALL_ID_BLANK);
     const { data: staffRow } = await db.from('staff_registry').select('*').eq('id', staffIdKey).maybeSingle();
-    if (!staffRow) throw new Error('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
-    if (K(staffRow.status) === 'INACTIVE') throw new Error('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
+    if (!staffRow) throw new Error(CALL_ID_UNKNOWN);
+    if (K(staffRow.status) === 'INACTIVE') throw new Error(CALL_ID_INACTIVE);
     // A team code is the FIELD OFFICER role (auth.js teamCodeUser): picked in Settings, it signs in through the installed app only.
     await linkGateAtSignIn_(db, FIELD_OFFICER_ROLE, null, ctx, dev, nowMs);
     team = match.team;
