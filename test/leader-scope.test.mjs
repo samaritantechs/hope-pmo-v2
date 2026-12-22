@@ -219,7 +219,7 @@ test('on the phone: a leader on an access code is told; a team-code handset is w
   const db = fakeDb(tablesFor(b, codes));
 
   // MARY signs the handset in with her ACCESS code: her scope is the code's two teams, as the owner set it.
-  await callApi(db, 'api_callRegister', ['dMARY', '', '', 'M', '0712999801'], NOW);
+  await callApi(db, 'api_callRegister', ['dMARY', '', '', 'M', '0712999801', '', 'ST802/2026'], NOW);   // a manager types their staff ID (Part 291)
   const mine = await callApi(db, 'api_callList', ['dMARY', 'expdf'], NOW);
   assert.equal(mine.ok, true);
   assert.equal(mine.rows.length, 4);

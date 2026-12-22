@@ -1726,6 +1726,14 @@ var SETTINGS_GROUPS = [
       { key:'ADV_STAFF_DEACTIVATE_ROLES', label:'Wadhifa wanaomtoa Field Officer wenyewe / Roles that switch off a Field Officer themselves', type:'text', dflt:'GMO',
         note:'Wadhifa (tenganisha kwa mkato) wanaoweza kumtoa (Inactive) Field Officer wa zone zao moja kwa moja kwenye Wafanyakazi (HR), bila kusubiri Hope Admin. Hawawezi kumrudisha mtu wala kubadilisha kadi: hayo yanabaki kwa MANAGEMENT na admin. Wazi = GMO; kistari (-) = hakuna. / Roles (comma list) that may switch off (Inactive) a Field Officer of their own zones directly on HR staff data, without waiting for Hope Admin. They cannot bring anyone back or change a card: that stays with MANAGEMENT and the admin. Blank = GMO; a dash (-) = nobody.' },
     ] },
+  /* WHO SIGNS IN TO HOPE CALLS WITH THEIR STAFF ID (handbook Part 291). "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to
+     check their GMO" (the owner, 22 Dec 2026). Field officers always did; this row names the leaders who must too. The phone's form names the managers, so a role added here is told by the
+     refusal and not by the form. */
+  { id:'callStaffId', title:'HOPE Calls: nani anaingia na Staff ID / Who signs in with a staff ID', sub:'maafisa wa field huingia nayo daima / field officers always do',
+    fields:[
+      { key:'CALL_ID_ROLES', label:'Wadhifa wa viongozi wanaolazimika kuweka Staff ID / Leader roles that must type their staff ID', type:'text', dflt:'MANAGER, BRANCH MANAGER',
+        note:'Wadhifa (tenganisha kwa mkato) wanaotakiwa kuingia HOPE Calls na Staff ID yao iliyo kwenye Wafanyakazi (HR). Wakiandika isiyo sahihi, au wasiandike wakati HR ina kadi yenye jina lao, wanaambiwa waangalie na GMO wao. Asiye na kadi ya jina lake anaingia kama zamani. Wazi = MANAGER, BRANCH MANAGER; dashi (-) = hakuna mtu. / Roles (comma list) asked to sign in to HOPE Calls with the staff ID HR staff data holds. A wrong ID, or none while HR holds a card under their name, is told to check with their GMO. With no card under their name they sign in as before. Blank = MANAGER, BRANCH MANAGER; a dash (-) = nobody.' },
+    ] },
   /* THE RECOMMENDATIONS' BOXES (handbook Part 265, item 17 of the 12 Dec order): the weakness boxes the Recommendations tab offers. One line, boxes separated by a semicolon; blank = the twelve
      built-in boxes. The words of a box are kept on each entry as they were shown, so a box renamed here is a new box and earlier entries keep their words. */
   { id:'recommendations', title:'Mapendekezo / Recommendations', sub:'visanduku vya udhaifu / the weakness boxes',

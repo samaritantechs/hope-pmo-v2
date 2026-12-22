@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #1008.**
+**As of 22 December 2026, after #1009.**
 
 ## In plain words
 
@@ -48,6 +48,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - The WhatsApp announcement of what is live was given on 22 December: for staff in Swahili and English and for the GM in English; it asks people to update the app without saying what a new version reads, and tells Customer Service to write every complaint into the Complaint Register with the customer's reference.
 - Every target and amount that was empty now has a figure: you ran them on 22 December. The most one person is given in a week by them is TZS 100,000 for a GMO, OPM or manager and 50,000 for everyone else; you change any of them on its own screen, and the monthly recovery target has its own box on Settings. The sales target is still yours to decide.
 - When a person taps their stars in HOPE Calls, their points for this week now show under them: calls, daily tasks and follow-up visits (a leader also performance), the level reached and what the next one needs. No money is shown.
+- Managers now sign in to HOPE Calls with their staff ID, as field officers do: a wrong ID, for either, tells the person to check with their GMO, and so does a manager who types none while HR holds their card. A manager HR holds no single card for signs in as before until the card is there; a box in Settings can switch it off.
 
 **Begun, not finished**
 
@@ -61,14 +62,13 @@ The owner's order of 21 December: a list of where the work stands says what each
 - The HR shift and inactivation workflow is built: a leader opens the new Staff changes tab, taps one of their staff and asks that they be moved to another team or switched off (a manager within their own teams; a GMO across the zone, and out of it); every request waits at the top of the Hope Admin tab for the admin's yes or no, and only a yes changes the HR register. The owner ran its small database file on 21 December; it waits for the owner to tick the new tab for the roles that may ask and to name any other roles in Settings; the helper already knows both screens.
 - The Points report, a Finance tab: for one week it shows what each person earned from daily tasks, portfolio calls, follow-up customers and a leader's weekly performance, the level and bonus that a ladder the owner types would give, a blacklist and a pilot card, and Finance can mark a person paid. Its two small tables are in the book and each finished week's calls are kept every night; it waits for the owner to type the bonus for each level: until a ladder is saved nobody is given a level and nothing is paid.
 - One NIDA on one card: the staff upload and the SQL staff scripts do not look at the NIDA yet, and the four numbers the register already holds twice wait for each person's real NIDA, which the owner supplies.
-- Leaders signing in by staff ID: most GMOs are linked to their HR record, managers are not, and the name on a leader's access code is not yet brought into line with HR.
+- Leaders signing in by staff ID: most GMOs are linked to their HR record and managers are now asked for theirs at sign-in; thirteen manager sign-ins have no single HR card under their name yet, and the name on a leader's access code is not yet brought into line with HR.
 - Training and Feedback is built and its review is fixed (the switch no longer asks an officer to sign in again, the form cannot send an old note, a fault is told as a fault); it is not yet switched on for field officers: it waits for the owner's one tick of that tab for their role.
 - The Advance request page recognises a field officer's registered phone and a leader whose access code is linked to their HR record, and shows their details and their own past requests at the top; managers still pick their name until their codes are linked.
 - The Weekly Report's boards for each role are live on the measures the system already gives each role; they wait for the owner to look at them and say whether those are the criteria and columns meant on 12 December, because that paragraph could not be read again word for word (the measures are one table, changed at once when the owner says them).
 
 **Next, in this order**
 
-- Managers signing in to HOPE Calls with their staff ID, as field officers do, after making sure a GMO sees their managers' details on HR staff data; a wrong or missing ID will tell the person to check with their GMO.
 - The checks held until the end of this list of work.
 
 **Ordered, not started**

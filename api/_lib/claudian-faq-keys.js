@@ -50,7 +50,9 @@ export const FAQ_KEYS = {
   'expdef-phone-own': ['wateja_wangu_tu', 'nataka_wangu_tu', 'nione_wangu', 'bila_wa_timu', 'wa_maofisa_wengine', 'kitufe_zangu', 'kitufe_cha_zangu', 'bonyeza_zangu', 'zangu_button', 'press_zangu', 'zangu_inafanya', 'does_zangu', 'my_own_customers', 'see_only_my_own', 'ones_assigned_to_me', 'rest_of_the_team', 'filter_expected_defaulters', 'naona_wateja_wote', 'naona_timu_nzima', 'naona_wote_kwenye', 'see_the_whole_team'],
   'call-report': ['ripoti_ya_simu', 'ripoti_za_simu', 'call_report', 'calls_report', 'call_reports', 'ripoti', 'report', 'talk_time', 'muda_wa_mazungumzo', 'maafisa', 'officers', 'ripoti_ya_viongozi', 'ripoti_ya_maafisa', 'report_ya_simu', 'report_ya_maafisa'],
   // Part 262 (21 Dec): the optional Staff ID box of a leader's HOPE Calls sign-in. Its own words, in both languages; the dashboard card below shares most of them.
-  'leader-staff-id-box': ['staff_id_box', 'kisanduku_cha_staff', 'staff_id', 'unganish', 'linked', 'staff_id_optional', 'hiari_staff_id', 'another_person', 'mtu_mwingine', 'staff_id_empty'],
+  'leader-staff-id-box': ['staff_id_box', 'kisanduku_cha_staff', 'staff_id', 'unganish', 'linked', 'staff_id_optional', 'hiari_staff_id', 'another_person', 'mtu_mwingine', 'staff_id_empty', 'manager_staff_id', 'meneja_staff_id'],
+  // Part 291 (22 Dec): where a GMO reads the Staff ID somebody was told to ask them about.
+  'staff-id-for-sign-in': ['staff_id', 'anaambiwa', 'check_with_gmo', 'muulize_gmo', 'safu_ya_id', 'id_column', 'find_staff_id', 'nitaipata', 'where_is_the_id', 'find_it', 'pata_id', 'id_ya_meneja', 'managers_staff_id', 'officers_staff_id'],
   'dash-arrows': ['mshale', 'arrow', 'dashboard', 'dashibodi', 'dashbodi', 'triangle', 'wiki_iliyopita', 'last_week', 'hafifu', 'faint', 'juu_na_chini', 'up_and_down'],
   // Part 262 (21 Dec): the Dashboard card Staff ID yangu / My Staff ID.
   'my-staff-id-card': ['staff_id_yangu', 'my_staff_id', 'kadi_ya_staff_id', 'staff_id_card', 'staff_id', 'unganish', 'linked', 'another_person', 'mtu_mwingine', 'not_in_registry', 'haipo_kwenye_orodha', 'si_active', 'marked_inactive', 'instead_of_my', 'bila_msimbo'],

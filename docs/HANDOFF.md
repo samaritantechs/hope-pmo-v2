@@ -19346,3 +19346,43 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not tried on a real Android phone: the check uses Chromium's phone size.
 - No tip row in the hints table: each box on Roles & access says what it opens.
 - Nothing to run.
+
+## Part 291 -- "The managers - they should also use ID": managers sign in to HOPE Calls with their staff ID (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec: "as long as gmo see manager details at hr data - lets move to block single role now".
+- 22 Dec: "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to check their GMO".
+
+**2. What was looked at first.** The owner ran `db/RUN-ME-136` (read only: each manager's sign-in beside the HR card it points at, and which GMO sees that card). 56 manager sign-ins: for 33 their own GMO sees an active card; 3 cards are Inactive; 7 cards sit in a zone their own GMO does not hold (3 of them in a zone no GMO holds); for 13 no single card carries the sign-in's name (one of them is a code that is not a person). Names are not kept in the repository.
+
+**3. How the words were read (each one line to change).**
+- **R1.** "Managers" = access codes whose role reads MANAGER or BRANCH MANAGER ("Manager - Alfa", MENEJA and MAMENEJA too; not MANAGEMENT, not an Operations Manager). The Settings row `CALL_ID_ROLES` changes the list; a dash switches it off.
+- **R2.** The staff ID is typed at each sign-in, even where the code is already linked. The Friday sign-out brings everybody through it on 25 Dec; nothing signs anybody out early.
+- **R3.** "Wrong" = not in HR staff data, Inactive, or already linked to another person's sign-in. A manager who types another active ID that nobody is linked to is not caught, as with field officers.
+- **R4.** "As long as gmo see manager details": a manager is refused for typing NOTHING only where there is an ID they could be given: the code already carries a card, or exactly one HR card carries every word of the code's name (a fuller name on HR counts). No card, or several that could be theirs: they sign in as before, until the card is there. A WRONG ID is refused for every manager.
+- **R5.** Field officers: the same rule as before; their three messages now say to check with their GMO.
+- **R6.** HOPE Calls only. The web system, and every other leader, are unchanged.
+- **R7.** A settings row or a staff list that cannot be read refuses nobody.
+
+**4. What it is.**
+- `api/_lib/call-core.js`: `idRoleOf`, the Settings row, `cardUnderName_`, and the leader door's refusal; the officer door's messages.
+- `api/_lib/staff-id-link.js`: the four messages, one definition.
+- `public/call.html` (`CALL_BUILD 2026-12-22-l`): the note under Staff ID on the leader sign-in, and the officer's message.
+- `public/mod/admin.js` (`BUILD 2026-12-22-p`): the Settings card "HOPE Calls: who signs in with a staff ID".
+- The helper (Claudian-PMO): the leader sign-in card and ready answer say it; a new ready answer for a GMO asked for a staff ID.
+- `db/RUN-ME-136-managers-a-gmo-can-see-read-only.sql`: the look in section 2, kept to run again after the cards are put right.
+
+**5. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`: nothing.
+- `/api/call`, at sign-in only (no list, sync, boot or bell): a good sign-in reads nothing more. A leader sign-in that would otherwise be refused or ignored reads one Settings row; a manager with nothing typed and no stored card costs one more read of the staff register by name (two rows at most).
+- Writes: none added. Memo busting: none. No new table, no migration.
+
+**6. Checked.**
+- `test/call-staff-id.test.mjs` (new, 8 tests): blank, wrong, inactive and taken IDs; the stored link; the fuller name, no card, two cards; other leaders; the Settings row; reads that fail.
+- Real browser, the phone page at 360 and 390 pixels: blank and wrong ID are refused with the GMO words, the right ID gets in, nothing overflows.
+- The full suite: 4539 tests, all passing.
+
+**7. Not done, said plainly.**
+- Not tried on a real Android phone.
+- No tip row in the hints table.
+- A person who holds two manager codes under two different names can link one staff ID to one of them only (the guard of Part 244): the names are to be made the same.

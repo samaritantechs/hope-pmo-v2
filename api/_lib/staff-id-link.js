@@ -28,6 +28,14 @@ export const STAFF_ID_TAKEN_PHONE = 'Staff ID hiyo tayari imeunganishwa na msimb
 export const STAFF_ID_TAKEN_PORTAL = 'Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine. Uliza PMO Data au Admin. '
   + '/ That staff ID is already linked to another person\'s sign-in. Ask PMO Data or the Admin.';
 
+/* THE WORDS OF A SIGN-IN THAT ASKS FOR A STAFF ID (handbook Part 291; the rule of who is asked is call-core.js idRoleOf).
+     "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to check their GMO" -- the owner, 22 Dec 2026 */
+/** The words, Swahili first. Each sends the person to their GMO, who sees their card on HR staff data. */
+export const CALL_ID_BLANK = 'Weka namba yako ya utambulisho (Staff ID). Ukiwa huijui, muulize GMO wako. / Enter your staff ID. If you do not know it, check with your GMO.';
+export const CALL_ID_UNKNOWN = 'Staff ID haipo kwenye orodha ya wafanyakazi. Angalia na GMO wako. / That staff ID is not in the registry. Check with your GMO.';
+export const CALL_ID_INACTIVE = 'Staff ID hiyo imezimwa (si active). Angalia na GMO wako. / That staff ID is marked inactive. Check with your GMO.';
+export const CALL_ID_TAKEN = 'Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine. Angalia na GMO wako. / That staff ID is already linked to another person\'s sign-in. Check with your GMO.';
+
 /** true  = another sign-in under a DIFFERENT name already carries `staffId`; the caller does not link it.
  *  false = none does (the sign-ins that carry it, if any, are this person's own other codes).
  *  null  = not known (the read failed): the caller goes on exactly as it did before this guard existed.

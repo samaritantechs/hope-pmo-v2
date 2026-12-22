@@ -633,8 +633,10 @@ test('THE TWO PAGES DRAW THE NOTE, as text, and nothing else of theirs changed s
   // alone (staffRowAsked in call-core.js: never a leader, never lost, never a list/sync/bell), the same cadence as the permissions prompt beside it.
   // And since 15 Dec 2026 (GM report, ledger A087) a fifth, the leader's own self-asserted Staff-ID link, the same act register()'s officer
   // branch already trusts, never more than one read a sign-in (reused as both the look-up AND the resolved name: no second round trip for it).
+  // And since Part 291 (the owner, 22 Dec 2026: managers sign in with their ID) a sixth, cardUnderName_: the sign-in only, and only for a manager who typed
+  // nothing and whose code carries no card, when the sign-in is about to be refused: is there a card whose ID they could be given. Two rows at most.
   const core = fs.readFileSync(path.join(ROOT, 'api/_lib/call-core.js'), 'utf8');
-  assert.equal((core.match(/from\('staff_registry'\)/g) || []).length, 5, 'the sign-in (a read and the team correction), the report, boot\'s own HR-completion read, and a leader\'s own staff-ID link: five places, no more');
+  assert.equal((core.match(/from\('staff_registry'\)/g) || []).length, 6, 'the sign-in (a read and the team correction), the report, boot\'s own HR-completion read, a leader\'s own staff-ID link and the look for a manager\'s card: six places, no more');
   assert.match(core, /db\.from\('staff_registry'\)\.select\('id, name, status'\)/, 'and the report reads three columns of it: no number, no account, nothing of a person but their name');
   assert.ok(!/staffNamesAsk|staffOfRow|OLD_REG_LABEL/.test(fs.readFileSync(path.join(ROOT, 'api/upload.js'), 'utf8')));
 });
