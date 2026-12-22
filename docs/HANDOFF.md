@@ -19174,3 +19174,48 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The old app's garage bill over several faults is not rebuilt.
 - A licence report cannot be edited or removed; a newer one stands instead.
 - No review agents were run (the project's rule: none while work is owed to the owner).
+
+## Part 287 -- "approved apps should be clickable for customer card": an approved application on Loan applications opens the card, with the guarantor and a follow-up that stays with the loan (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec: "At loan applications tab, approved apps should be clickable for customer card with guarantor and followup comments allowed so that if the granted user leaves followup there.. it lives into the expected because we already have both ref and docket no in the approved sheet"
+
+**2. How the words were read (each one line to change).**
+- **R1.** "Loan applications tab" is the portal's Loan applications screen. The phone has no list of applications.
+- **R2.** "approved apps": only a row whose stage is approved opens a card; a tap on any other row does nothing; a row with no REF says it has no card.
+- **R3.** "customer card" is the card every defaulter opens, with the loan's own facts (docket, product, principal, loan, approval date) where a defaulter's arrears stand, the customer's and the guarantor's numbers, the history and the follow-up form.
+- **R4.** Left off an application's card: the demand message (nothing is owed) and the extra followup and write-off blocks (only for old defaulters). The guarantor reminder shows only when the follow-up register holds figures for that REF (Part 284). The payment steps button stays (the 3 Dec order: every customer card has it).
+- **R5.** "followup comments allowed": anybody who holds the Loan applications tab, for the teams their code holds. A view-only code reads the card and cannot save (the door's own wall).
+- **R6.** "it lives into the expected": the comment is kept under the loan's REF and the customer's docket number from the approved sheet, so the Expected card (portal and phone), the Defaulters card and the customer's later loans read it.
+- **R7.** "ref and docket no": the REF is the LOAN ID of the approved sheet, else the docket's digits with the loan's track (one definition, `loanRefOf`, shared with the phone's search).
+
+**3. What it is.**
+- `public/app.html`: the Loan applications list takes a tap on approved rows only (`ONROW.can`), and its foot says so; `openFollowup` draws an application's facts in place of the arrears and leaves out the demand message and the two old-defaulter blocks; `addComment` sends the docket number for an application; `appCard` is named in `READ_FNS`.
+- `public/mod/apprcard.js` (new, fetched at the first tap): asks for the one application, drops a late answer and an answer that arrives on another screen, opens the card.
+- `api/_lib/portal-core.js`: `appCard` (gate: the `apps` tab; ONE `loans` row by its key, narrowed to the viewer's teams at the database and walled again on the row; only stage approved; REF by `loanRefOf`, else a refusal; a row that is not there and another team's row are refused in the same words). `api/_lib/docket.js`: `loanRefOf`; the phone's search in `call-core.js` uses it (same behaviour).
+- The helper (Claudian-PMO), in the same change: the card `reports-approved-app-card`, the ready answer `approved-app-card`, the screen's note, one key on the applications card and one on the codes answer.
+- Portal `BUILD 2026-12-22-n`. No SQL. No `CALL_BUILD` change. No Android file.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).**
+- `/api/upload`: nothing. `/api/call`: nothing added (the search's one definition moved; the same reads).
+- The portal: opening the tab costs what it cost (the list's columns are unchanged); a tap on an approved row is one `loans` row by its key, then the history read every card already makes. No speed budget raised.
+- The card's module (2 KB) is fetched at the first tap only. The core page has 348 characters of room left under its ceiling.
+
+**5. Checked.**
+- `test/approved-card.test.mjs` (14 tests): the card through the real portal door, the tab gate, the teams at the database and the second wall, every stage, a row with no REF, the docket on a saved comment, the comment read again by REF, the late answer, and the helper's reach (who is given the card and the answer, and who is not).
+- `tools/browser-checks/portal-approved-card.mjs`: 28 points in a real browser; 11 of them fail on the page as it was.
+- Deliberate breaks on a copy of the repository: 31, 30 caught; the one that passes is "the second wall gone", expected, because the database filter stands.
+- The helper, compared with main over every stored question: ready answers 23,366 pairs, 48 differ (29 had no answer and have the new one, 16 had the follow-up record answer and have the new one, 2 questions on the annual report now tie with the same first offer, 1 had a wrong answer); no right answer lost. Cards: 20,916 pairs, 27 differ (22 involve the new card), the independent suite finds 71 before and 71 after. One ceiling moved on purpose: "another card first" 655 to 664, its reason beside the test.
+- The full suite: 4508 tests, all passing.
+
+**6. Not done, said plainly.**
+- The phone has no list of applications, so no card for them there.
+- The stage box's "All stages" still shows approved only (`var stage = S.args.stage || 'approved'`): found, not changed.
+- The folded list of undated applications is not clickable.
+- The page does not remember the Loan applications and Find customer screens (their reads are not named in `READ_FNS`), older than this change.
+- `addComment` takes the team the page sends for a customer not yet in the follow-up register (older; only a hand-made request could abuse it).
+- For a loan on track 11 or higher the card reads the history under a docket worked out from the REF (an older rule), so earlier notes under the customer's other loans may not show there; what is written on this card is kept by REF and shows.
+- Not looked at on the live portal.
+- No review agents were run (the project's rule: none while work is owed to the owner).
+
+**A mistake of mine.** To shorten the new ready answer's key list I changed the matcher's keys in a running process and ran the questions again; the matcher keeps each entry's keys after the first use, so every variant scored alike and I wrote that 12 keys were redundant. Fresh processes showed all of them are needed; they are all back.

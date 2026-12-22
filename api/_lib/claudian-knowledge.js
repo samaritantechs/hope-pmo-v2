@@ -181,7 +181,7 @@ export const SYSTEM_PROMPT = [
 /** One line about each screen, by tab id: [label, note]. Sent only for the screens the person holds. */
 export const TAB_NOTES = {
   dashboard: ['Dashboard', 'This week\'s sales, collection, recovery and calls per day against the targets; an arrow compares with last week (the faint figure beside it is last week\'s own); cards for applications, legal recovery and calls.'],
-  apps: ['Loan Applications', 'Applications received and the stage each is at.'],
+  apps: ['Loan Applications', 'Applications received and the stage each is at; an approved one opens the customer card, with the guarantor and a follow-up.'],
   complaints: ['Complaint Register', 'Customer complaints: add, follow up, resolve.'],
   expected: ['Expected Repayment', 'Customers expected to pay on a day, by team, with what was collected.'],
   adjust: ['Iliyonasia / Adjustments', 'Signed manual adjustments (Miamala); one entry counts in both the initial and the current expected books.'],

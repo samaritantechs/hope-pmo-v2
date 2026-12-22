@@ -288,7 +288,8 @@ test('NO WORD OF WHAT STAFF MUST NOT READ IN ANYTHING THE PAGE SAYS AROUND IT: e
   assert.ok(fu.includes('<div id="xfBox"></div>'), 'the card has the checklist\'s box');
   assert.ok(fu.indexOf('id="xfBox"') < fu.indexOf('id="woBox"') && fu.indexOf('id="woBox"') < fu.indexOf('id="hist"'), 'the checklist, then the other block\'s box, above the history');
   assert.ok(/modLoad_\('extra'\)\.then\(function\(\)\{ xfCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'EVERYBODY who opens the card is given the checklist, after the card is drawn, a failed module is silent');
-  assert.ok(/if \(allowed\('writeoff'\)\) modLoad_\('writeoff'\)\.then\(function\(\)\{ woCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the other block is asked for, and its module fetched, by a holder of the tab alone');
+  assert.ok(/if \(!r\.appr\) modLoad_\('extra'\)/.test(fu), 'the card of an approved application is not a defaulter card: it asks for no checklist (handbook Part 287)');
+  assert.ok(/if \(!r\.appr && allowed\('writeoff'\)\) modLoad_\('writeoff'\)\.then\(function\(\)\{ woCard_\(r\); \}, function\(\)\{\}\);/.test(fu), 'the other block is asked for, and its module fetched, by a holder of the tab alone');
   assert.ok(!/writeoff/i.test(fu.slice(0, fu.indexOf("modLoad_('extra')"))) || /id="woBox"/.test(fu), 'nothing else of the other module before the checklist is asked for');
   assert.match(APP, /extraCase:1, extraFile:1,/, 'the two staff reads are reads, so a card opened does not clear the remembered screens');
   assert.ok(!/extraSave:1|extraFileAdd:1|extraFileRemove:1/.test(APP), 'and the three writes are not');

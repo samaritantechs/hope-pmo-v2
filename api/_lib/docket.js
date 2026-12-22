@@ -28,6 +28,15 @@ export function refFor(docket, track) {
   return digits + String(track);
 }
 
+/** THE REF OF A LOAN, ONE DEFINITION: the LOAN ID the approved report carries, else the docket's digits with the loan's track (refFor). Empty when the book says neither:
+    nothing is guessed. The phone's search and the portal's card of an approved application both read it, so a comment left on either is kept where the Expected and
+    Defaulters cards look for it. */
+export function loanRefOf(l) {
+  const id = String((l && l.loan_id) || '').trim();
+  if (id) return id;
+  return l && l.docket_no && l.track_no ? refFor(l.docket_no, l.track_no) : '';
+}
+
 /** The inverse, for the ONE report that carries a reference with no docket column at all --
     the expected report; every other report (defaulters, approved) carries DOCKET# outright and
     should be read from that column directly, never decoded. See the note above on tracks 11-19. */

@@ -4,7 +4,7 @@
     "c": 36,
     "k": 394,
     "n": 122,
-    "sure": 2358
+    "sure": 2360
   },
   "made": "2026-12-12",
   "rows": {
@@ -2893,6 +2893,12 @@
       "flag": "k",
       "note": "a technical failure state on the admin-only Test the AI button, not ordinary staff UI",
       "sw": "the provider rejected our request"
+    },
+    "EN-297d47": {
+      "en": "How do I leave a follow-up on an approved loan application?",
+      "flag": "",
+      "note": "",
+      "sw": "Naandikaje ufuatiliaji kwa ombi la mkopo lililoidhinishwa?"
     },
     "EN-298248": {
       "en": "What this report covers",
@@ -6085,6 +6091,12 @@
       "flag": "",
       "note": "",
       "sw": "Andika msimbo wako wa kuingia kwenye mfumo"
+    },
+    "EN-5bcb1e": {
+      "en": "Open Loan Applications and tap a row whose stage is approved. The customer card opens with the customer's and guarantor's numbers and a follow-up form. Pick a status or write a comment, then Save. It is kept under the loan's REF and docket, so it shows later on their Expected card, in the portal and in HOPE Calls. A row with no REF has no card.",
+      "flag": "",
+      "note": "",
+      "sw": "Fungua Loan Applications, gusa safu ya ombi lenye hali approved. Kadi ya mteja inafunguka: namba za mteja na mdhamini, na sehemu ya ufuatiliaji. Chagua hali au andika maoni, kisha Hifadhi. Yanakaa chini ya REF na docket ya mkopo huo, hivyo baadaye yanaonekana kwenye kadi yake ya Expected, kwenye mfumo na HOPE Calls. Ombi lisilo na REF halina kadi."
     },
     "EN-5bd4f5": {
       "en": "{1} not on the roster",
@@ -17469,5 +17481,5 @@
       "sw": "BLOCKED"
     }
   },
-  "total": 2910
+  "total": 2912
 }
