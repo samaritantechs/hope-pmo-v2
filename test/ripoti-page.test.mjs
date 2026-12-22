@@ -246,3 +246,92 @@ test('THE HELPER IS TOLD THE SAME (the standing order of 1 Dec: a change staff s
   assert.ok(data.includes("today customers talked to ' + talked(ofDay('pfCalls')) + ', portfolio dials ' + said(ofDay('pfDials'))"), 'the helper\'s own-calls line reads the report\'s own two figures');
   assert.ok(data.includes("const talked = v => (rk ? said(v) : 'not known');"), 'and never says a figure the report says is not known');
 });
+
+/* ---------------- RED ROLES (the owner, 22 Dec 2026; handbook Part 270; api/_lib/role-reach.js decides, the page only draws) ---------------- */
+const RED = { ...OFFICER, name: 'ASHA JUMA', pfCalls: 1, reachLow: true };
+const REDM = { ...OFFICER, name: 'MENEJA M', position: 'Manager', pfCalls: 4, reachLow: true };
+const FINE = { ...OFFICER, name: 'ZAWADI OK', pfCalls: 9 };
+const AVGS = [{ role: 'Officer', n: 6, avg: 5.3 }, { role: 'Manager', n: 2, avg: 6 }, { role: 'GMO', n: 3, avg: 7.5 }];
+const RA = { ...ANSWER, users: [RED, REDM, FINE], roleAvg: AVGS };
+const redCount = html => (html.match(/class="rolelow"/g) || []).length;
+const cellOf = (html, name) => { const i = html.indexOf('<td>' + name + '<div'); assert.ok(i > 0, name + ' has a row'); return html.slice(i, html.indexOf('</td>', i)); };
+
+test('A ROLE IS RED WHEN THE SERVER SAYS THE PERSON IS BELOW THEIR ROLE\'S AVERAGE, AND ONLY THEN: the page marks what it is told and works nothing out (the page\'s own drawing, RUN)', () => {
+  const r = drawn(RA);
+  assert.equal(redCount(r.html), 2, 'the two the server marked, not the third');
+  assert.match(cellOf(r.html, 'ASHA JUMA'), /KONGOWE<br><span class="rolelow" style="color:var\(--bad\);font-weight:700" title="[^"]+">Officer<\/span>/, 'the ROLE under the name is the red thing, not the name or the figure');
+  assert.match(cellOf(r.html, 'MENEJA M'), /<span class="rolelow"[^>]*>Manager<\/span>/);
+  assert.ok(!/rolelow/.test(cellOf(r.html, 'ZAWADI OK')) && /KONGOWE<br>Officer<\/div>/.test(cellOf(r.html, 'ZAWADI OK')), 'a person the server did not mark reads as before');
+  // the page works NOTHING out: a line that is far below the average but unmarked stays plain, and a marked one stays red whatever its figure says
+  const dumb = drawn({ ...ANSWER, users: [{ ...OFFICER, name: 'CHINI SANA', pfCalls: 0 }, { ...OFFICER, name: 'JUU SANA', pfCalls: 99, reachLow: true }], roleAvg: AVGS });
+  assert.ok(!/rolelow/.test(cellOf(dumb.html, 'CHINI SANA')) && /rolelow/.test(cellOf(dumb.html, 'JUU SANA')), 'the mark is the server\'s alone');
+  // no mark and no averages (an older server, or a database behind the counting rule): the screen is exactly what it was
+  const none = drawn(ANSWER);
+  assert.ok(none.at('rolelow') < 0 && none.at('repRoleRule') < 0 && none.at('repRoleAvg') < 0 && none.at('repRoleNote') < 0, 'nothing is drawn where the server said nothing');
+  // the colour is the page\'s own red (the one the arrears use), the title says what red means in both languages, and nothing else is changed by it
+  assert.match(CALL, /var ROLE_LOW_TITLE_ = 'Simu chini ya wastani wa cheo hiki \/ Fewer customers talked to than the average of this role';/);
+  assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo'], 'the same pickers are wired');
+  // a role's name is drawn as TEXT, red or not
+  const evil = '<img src=x onerror=alert(1)>';
+  const x = drawn({ ...ANSWER, users: [{ ...OFFICER, name: 'A', position: evil, reachLow: true }, { ...OFFICER, name: 'B', phone: '0712999998', position: evil }], roleAvg: [{ role: evil, n: 2, avg: 3 }] });
+  assert.ok(!x.html.includes('<img') && x.html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'never as markup');
+});
+
+test('WHAT RED MEANS, AND THE AVERAGES, STAND UNDER THE TABLE IN THE FOOT, AFTER WHO IS ON THE LIST, FOR THE ROLES IN VIEW ONLY; WHAT COULD NOT BE HAD STANDS ABOVE, ONCE, IN AMBER', () => {
+  const r = drawn(RA);
+  const foot = r.at('<div class="rpfoot">');
+  assert.ok(foot > 0 && r.at('id="repScope"') > foot && r.at('id="repRule"') > r.at('id="repScope"') && r.at('id="repNames"') > r.at('id="repRule"') ||
+            r.at('id="repScope"') > foot && r.at('id="repRule"') > r.at('id="repScope"'), 'the scope, then the sentence that says what a call is');
+  const order = ['id="repScope"', 'id="repRule"', 'id="repRoleRule"', 'id="repRoleAvg"'].map(k => r.at(k));
+  assert.ok(order[0] > foot && order[1] > order[0] && order[2] > order[1] && order[3] > order[2], 'in the foot: the scope, what a call is, what red means, the averages: ' + order.join(','));
+  const withNames = drawn({ ...RA, namesNote: 'Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili / The line is calls made under registrations' });
+  assert.ok(withNames.at('id="repNames"') > withNames.at('id="repRule"') && withNames.at('id="repRoleRule"') > withNames.at('id="repNames"'), 'who is on the list stands before what red means: red is the last explanation');
+  assert.match(r.html, /<div class="hint" id="repRoleRule" style="color:var\(--soft\)">Cheo chekundu = Simu/, 'the sentence is a hint like the others');
+  assert.ok(r.html.includes('A red role = fewer customers talked to (Simu) than the average of that role across the whole company, over the same days; the average is of those who rang at least one portfolio number, and a role with fewer than two of them is not measured.'));
+  // the averages: the roles in view only, each with how many people it is made of; the GMO role has an average but nobody of it is on this list
+  assert.ok(r.html.includes('Wastani wa vyeo (idadi ya watu) / Role averages (people): Officer 5.3 (6) \u00B7 Manager 6 (2)'), 'the officers and the managers, as the server counted them');
+  assert.ok(!/GMO 7\.5/.test(r.html), 'no average of a role nobody of whom is in the list');
+  // a role picked in the dropdown narrows the rows and the averages with them
+  const mgr = drawn(RA, { repRole: 'MANAGER' });
+  assert.equal(redCount(mgr.html), 1, 'one manager, red'); assert.ok(mgr.html.includes('Manager 6 (2)') && !/Officer 5\.3/.test(mgr.html.slice(mgr.at('id="repRoleAvg"'))), 'the managers\' average alone');
+  // nobody is red and there are averages: the foot still says what a red role would mean, never a line about nobody
+  const calm = drawn({ ...RA, users: [FINE] });
+  assert.ok(calm.at('id="repRoleRule"') > 0 && calm.at('id="repRoleAvg"') > calm.at('id="repRoleRule"') && redCount(calm.html) === 0);
+  // an answer with no average of a role in view (every role alone or at nought callers): no foot line at all
+  const lone = drawn({ ...RA, roleAvg: [{ role: 'GMO', n: 3, avg: 7.5 }] });
+  assert.ok(lone.at('repRoleRule') < 0 && lone.at('repRoleAvg') < 0, 'the foot says nothing of averages that are not on this list');
+  // NOT KNOWN stands above the widgets, in amber, once, never in the foot; nothing is red for it
+  const note = drawn({ ...ANSWER, users: [FINE], roleNote: 'Wastani wa vyeo haukupatikana kwa wakati / The role averages could not be had in time' });
+  assert.ok(note.at('id="repRoleNote"') > 0 && note.at('id="repRoleNote"') < note.at('id="repTiles"'), 'above the widgets');
+  assert.equal(note.html.split('Wastani wa vyeo haukupatikana').length - 1, 1, 'said once');
+  assert.match(note.html, /<div class="hint" id="repRoleNote" style="color:var\(--warn\);[^"]*">Wastani wa vyeo/, 'amber: something that could not be had, not a figure that is wrong');
+  assert.ok(note.html.slice(note.at('<div class="rpfoot">')).indexOf('repRoleNote') < 0 && redCount(note.html) === 0);
+  const evil = '<img src=x onerror=alert(1)>';
+  const x = drawn({ ...ANSWER, users: [FINE], roleNote: evil });
+  assert.ok(!x.html.includes('<img') && x.html.includes('&lt;img src=x onerror=alert(1)&gt;'), 'the server\'s words are drawn as text');
+});
+
+test('THE PICTURE SAYS WHAT RED MEANS ITSELF: the WhatsApp group has no foot to read, so one line (and the averages of the roles in it) goes under the caption, only when somebody in it is red', () => {
+  const i = CALL.indexOf('function $(s,r)'), j = CALL.indexOf('function isoToday('), k = CALL.indexOf('var CALL_CAT_LABEL_ ='), l = CALL.indexOf('/* ================= Ripoti -> JPG');
+  const sb = vm.createContext({ console }); vm.runInContext(CALL.slice(i, j) + '\n' + CALL.slice(k, l), sb, { filename: 'call.html (Ripoti helpers)' });
+  const line = (d, users) => vm.runInContext('roleJpgLine_(' + JSON.stringify(d) + ', ' + JSON.stringify(users) + ')', sb);
+  assert.equal(line({ roleAvg: AVGS }, [FINE]), '', 'nobody red: no line');
+  assert.equal(line({}, [RED]), 'Cheo chekundu = Simu chini ya wastani wa cheo hicho / Red role = fewer customers talked to than the average of that role', 'red but no averages sent: the meaning alone');
+  assert.equal(line({ roleAvg: AVGS }, [RED, REDM, FINE]), 'Cheo chekundu = Simu chini ya wastani wa cheo hicho / Red role = fewer customers talked to than the average of that role \u00B7 Officer 5.3 (6) \u00B7 Manager 6 (2)');
+  assert.equal(line({ roleAvg: AVGS }, [REDM]), 'Cheo chekundu = Simu chini ya wastani wa cheo hicho / Red role = fewer customers talked to than the average of that role \u00B7 Manager 6 (2)', 'the roles in the picture only');
+  // the picture function: the line is put in beside the caption, as text, from the rows in view; hints and the foot stay out of it
+  const jpg = fnText(CALL, 'ripotiJpg_');
+  assert.ok(/var redWords = roleJpgLine_\(S\.repData \|\| \{\}, repShown_\(\(S\.repData && S\.repData\.users\) \|\| \[\], roleSel && roleSel\.value \? roleSel\.value : ''\)\);/.test(jpg), 'read from the rows in view, the role picked included');
+  assert.ok(/redEl\.textContent = redWords;/.test(jpg) && /clone\.insertBefore\(redEl, cap\.nextSibling\);/.test(jpg), 'as text, under the caption');
+  assert.ok(jpg.indexOf("['.rangebar', 'button', '.hint', '.rpfoot']") < jpg.indexOf('var redWords'), 'the hints and the foot are dropped first, so the line is the one thing of the kind in the picture');
+  // and the rows of the picture are the same rows as the screen\'s (one place filters by role)
+  assert.ok(/var users = repShown_\(usersAll, role\);/.test(fnText(CALL, 'drawReports')) && /function repShown_\(rows, role\)/.test(CALL), 'one filter for the screen and the picture');
+});
+
+test('THE SERVER SENDS THE MARK AND THE AVERAGES THE PAGE DRAWS, AND THE PHONE PAGE\'S BUILD MOVED SO THE INSTALLED APP TAKES THE NEW PAGE', () => {
+  assert.match(CALL, /var CALL_BUILD = '2026-12-22-a';/, 'the page changed: its build moved');
+  assert.ok(read('api/_lib/role-reach.js').includes('reachLow'), 'the one place that decides sets the mark');
+  for (const w of ['roleAvg', 'roleNote']) assert.ok(CORE.includes(w), 'the report answers ' + w);
+  assert.ok(/out\.roleAvg = legendOf\(out\.users, avgs, lostLine_\)/.test(CORE) && /out\.roleNote = ROLE_NOTE/.test(CORE), 'the averages and the note come from the one place');
+  assert.ok(!/reachLow|roleAvg/.test(REPORTS), 'the portal\'s Call Reports tab is not coloured (the owner said Ripoti of the calls interface)');
+});

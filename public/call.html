@@ -1207,7 +1207,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-21-c';
+var CALL_BUILD = '2026-12-22-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3306,6 +3306,43 @@ function repTh_(key, label, cls){
   return '<th' + (cls ? ' class="' + cls + '"' : '') + ' data-sort-key="' + key + '" style="cursor:pointer;user-select:none" title="Bofya kupanga / Click to sort">'
     + esc(label) + repSortArrow_(key) + '</th>';
 }
+/* RED ROLES (the owner, 22 Dec 2026; handbook Part 270):
+     "In ripoti of calls interface, all staff underperforming on customer reached no of calls by average - by roles should have their roles red ... So an fo or pmo or
+      manager etc are measured from existing average of all users in their own role"
+   The SERVER decides (api/_lib/role-reach.js): a line that is below the average of its role carries reachLow, and the averages of the roles in view come as d.roleAvg
+   (the role, how many people it is made of, the average). The page only draws them: the role under the name in red, what red means and the averages under the table,
+   what could not be had (d.roleNote) above it, and the picture says what red means because the group it is sent to has no foot to read. */
+var ROLE_LOW_TITLE_ = 'Simu chini ya wastani wa cheo hiki / Fewer customers talked to than the average of this role';
+var ROLE_RULE_WORDS_ = 'Cheo chekundu = Simu (wateja walioongea) ni chini ya wastani wa cheo hicho katika kampuni nzima, kwa siku zilezile; wastani ni wa wale waliopiga angalau namba moja ya portfolio, na cheo chenye watu chini ya wawili hakipimwi. '
+  + '/ A red role = fewer customers talked to (Simu) than the average of that role across the whole company, over the same days; the average is of those who rang at least one portfolio number, and a role with fewer than two of them is not measured.';
+function repShown_(rows, role){
+  return role ? (rows || []).filter(function(u){ return K_(String(u.position || 'Officer')) === role; }) : (rows || []);
+}
+function roleText_(u){
+  return u.reachLow ? '<span class="rolelow" style="color:var(--bad);font-weight:700" title="' + ROLE_LOW_TITLE_ + '">' + esc(u.position) + '</span>' : esc(u.position);
+}
+function roleBits_(d, users){
+  var present = {}, any = false;
+  for (var i = 0; i < users.length; i++){
+    present[K_(String(users[i].position || 'Officer'))] = 1;
+    if (users[i].reachLow) any = true;
+  }
+  return { any: any, avgs: ((d && d.roleAvg) || []).filter(function(a){ return present[K_(String(a.role || ''))]; }) };
+}
+function roleAvgText_(avgs){
+  return avgs.map(function(a){ return a.role + ' ' + a.avg + ' (' + a.n + ')'; }).join(' \u00B7 ');
+}
+function roleFootHtml_(d, users){
+  var b = roleBits_(d, users);
+  if (!b.avgs.length) return '';
+  return '<div class="hint" id="repRoleRule" style="color:var(--soft)">' + esc(ROLE_RULE_WORDS_) + '</div>'
+    + '<div class="hint" id="repRoleAvg" style="color:var(--soft)">' + esc('Wastani wa vyeo (idadi ya watu) / Role averages (people): ' + roleAvgText_(b.avgs)) + '</div>';
+}
+function roleJpgLine_(d, users){
+  var b = roleBits_(d, users);
+  if (!b.any) return '';
+  return 'Cheo chekundu = Simu chini ya wastani wa cheo hicho / Red role = fewer customers talked to than the average of that role' + (b.avgs.length ? ' \u00B7 ' + roleAvgText_(b.avgs) : '');
+}
 /* ================= Ripoti -> JPG =================
    "Enable the JPG downloading button since we need to download and ask responsibility in
    whatsapp groups." A compact port of the portal's exporter, which already fought and won
@@ -3368,6 +3405,14 @@ function ripotiJpg_(){
     cap.style.cssText = 'font-weight:800;font-size:15px;margin:0 0 10px';
     cap.textContent = ((S.boot && S.boot.brand) || 'HOPE') + ' Calls · ' + capBits.join(' · ');
     clone.insertBefore(cap, clone.firstChild);
+    // A red role means nothing to somebody who only has the picture: the line that says what it means (and the averages of the roles in it) goes in the picture, beside the caption
+    var redWords = roleJpgLine_(S.repData || {}, repShown_((S.repData && S.repData.users) || [], roleSel && roleSel.value ? roleSel.value : ''));
+    if (redWords) {
+      var redEl = document.createElement('div');
+      redEl.style.cssText = 'font-size:11.5px;color:#475569;margin:0 0 8px';
+      redEl.textContent = redWords;
+      clone.insertBefore(redEl, cap.nextSibling);
+    }
 
     // Laid out for real at the report's on-screen width, then measured from the painted ink.
     probe = document.createElement('div');
@@ -3457,7 +3502,7 @@ function drawReports(){
   });
   var role = S.repRole || '';
   if (role && !roleCount[role]) role = '';               // a role that vanished with a new range resets quietly
-  var users = role ? usersAll.filter(function(u){ return K_(String(u.position || 'Officer')) === role; }) : usersAll;
+  var users = repShown_(usersAll, role);
   // Totals follow the group: server totals for everybody, recomputed in hand for one role.
   var t = d.totals || {dials:0,calls:0,duration:0,otherDuration:0,portfolio:0,nonPortfolio:0,connected:0,ratio:0,pfCalls:0,pfDials:0};
   if (role) {
@@ -3516,6 +3561,8 @@ function drawReports(){
     ((d.ruleNotePf || d.ruleNote) ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.ruleNotePf || d.ruleNote) + '</div>' : '')
     + (d.prunedNote ? '<div class="hint" style="color:var(--bad);font-size:11px;margin-bottom:8px">' + esc(d.prunedNote) + '</div>' : '')
     + (d.starsNote ? '<div class="hint" id="repStars" style="color:var(--warn);font-size:11px;margin-bottom:8px">' + esc(d.starsNote) + '</div>' : '')
+    // the role averages could not be had in time (the server's words): nothing is red for that reason, and the screen says so rather than read as if nobody were below
+    + (d.roleNote ? '<div class="hint" id="repRoleNote" style="color:var(--warn);font-size:11px;margin-bottom:8px">' + esc(d.roleNote) + '</div>' : '')
     + (d.staffIdRule ? '' : namesHtml)
     + '<div class="rangebar"><input type="date" id="repFrom" value="' + S.repFrom + '"><input type="date" id="repTo" value="' + S.repTo + '">'
     + '<select id="repTeam"><option value="">Timu zote</option>'
@@ -3561,7 +3608,7 @@ function drawReports(){
     + '</tr></thead><tbody>'
     + sortReportRows_(users).map(function(u){
         var oHref = telHref(u.phone);
-        return '<tr><td>' + esc(u.name) + '<div style="color:var(--soft);font-size:10.5px">' + esc(u.team) + (u.position ? '<br>' + esc(u.position) : '') + '</div></td>'
+        return '<tr><td>' + esc(u.name) + '<div style="color:var(--soft);font-size:10.5px">' + esc(u.team) + (u.position ? '<br>' + roleText_(u) : '') + '</div></td>'
           /* Simu are the customers talked to (portfolio numbers spoken to, once a day); the portfolio dials sit under them in grey so a column of 12 calls
              from 60 dials reads as what it is. COL and REC are the same customers by list (the collection list, the defaulters book). Talk time is portfolio
              talk time; the other talk sits under it the same way. */
@@ -3573,7 +3620,7 @@ function drawReports(){
           + '<td class="r">' + (oHref !== '#' ? '<a class="callbtn" href="tel:' + oHref + '" title="' + esc(u.phone) + '">\uD83D\uDCDE</a>' : '<span class="callbtn" style="opacity:.3">\uD83D\uDCDE</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>'
     /* UNDER THE TABLE: what the screen covers, what it counts, and who is on it. The JPG leaves these out, as it always left every hint out. */
-    + '<div class="rpfoot">' + scopeHtml + ruleHtml + (d.staffIdRule ? namesHtml : '') + '</div>';
+    + '<div class="rpfoot">' + scopeHtml + ruleHtml + (d.staffIdRule ? namesHtml : '') + roleFootHtml_(d, users) + '</div>';
   $('#repFrom').onchange = function(){ S.repFrom = this.value; renderReports(); };
   $('#repTo').onchange = function(){ S.repTo = this.value; renderReports(); };
   $('#repTeam').onchange = function(){ S.repTeam = this.value; renderReports(); };

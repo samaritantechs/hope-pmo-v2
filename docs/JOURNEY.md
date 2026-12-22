@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 22 December 2026, after #983.**
+**As of 22 December 2026, after #984.**
 
 ## In plain words
 
@@ -40,6 +40,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - The two small database files that were still to run were run on 21 December: the table that marks a weekly accommodation payout as paid and the table that keeps a leader's appointment letter and training confirmation are in the book, so Finance can mark a payout paid in the Accommodation report and the Hope Admin tab can keep a leader's letter and training confirmation; a leader who took up a team on or after 14 December and has neither kept by the second Monday after the start now reads as not meeting the Accommodation benchmark.
 - The progress-check SQL says, for each of the eighteen migration files since the first of these that change the book, whether it is run, not run or only partly run, and what is missing; it changes nothing and prints no name or code, and the owner ran its eighteen-row form on 22 December: every file read as run (the one that can only be told by its rows aside); a file written after it is added to it at once, and a test fails until it is.
 - The app's update notice only asks people to update: the dialog a phone shows when a newer version exists no longer says what the version does, and a test fails if it ever does.
+- On the phone's Ripoti a person's role turns red when the customers they talked to are fewer than the average of everybody in their own role across the whole company over the same days: an officer is measured by the officers and a manager by the managers; people who rang nobody are red too and are not in the average, a role with fewer than two people who rang is not measured, and a leader who sees only some teams is still measured by the company's averages; under the table a line says what red means and the averages, the picture of the report carries it too, and the portal's Call Reports tab is not coloured. Nothing of it has been tried on a real phone.
 
 **Begun, not finished**
 
@@ -59,7 +60,6 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- The red roles on the phone's Ripoti: a person's role turns red when the customers they talked to are below the average of their own role in the whole company; it is written and tested and goes live next.
 - A usage tab called Bundle Reports, with the calls and the mobile data in two parts, and the accountants' requests moved under Fedha / Finance.
 - The rest of the ordered list, with the drivers and fleet last.
 

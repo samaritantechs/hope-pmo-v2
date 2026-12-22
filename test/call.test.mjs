@@ -1359,6 +1359,13 @@ test('RIPOTI, THE MINIMUM AND THE UNKNOWN: the setting decides what "talked to" 
    names at ripoti of staff who login by ID", the owner). It is kept a minute for the whole process, so a second report inside the minute asks six again (the test below
    counts both). The report is a leader's tap; nothing was added to a list, the sync, the boot or the bell. */
 const REPORT_ASKS = ['from:call_users', 'from:teams', 'from:access_codes', 'from:roles', 'from:call_users', 'rpc:call_report_rollup', 'from:staff_registry'];
+/* SINCE 22 DEC 2026 (RED ROLES, api/_lib/role-reach.js; handbook Part 270) ONE MORE, AND THE REASON IT IS HERE: a leader who holds fewer teams than the whole company has each
+   person's role coloured by the average of ALL the people of that role, over the same days, so the report asks the grouped answer once more, for every team
+   (the one an all-teams leader's own report already is). Only the leader's report, never the upload, the sync, a list or the bell; kept five minutes for the whole
+   process and shared by every leader in flight (this spy is a database of its own, so it pays it cold); beside the report's own reads, not after them, and
+   waited for two seconds at most. The registrations, the teams and HR's registry it needs are the ones the report is reading in the same breath (shared while in
+   flight), so the extra is that one grouped read and no other. A leader who holds EVERY team asks nothing more: test/role-reach.test.mjs pins that list too. */
+const ROLE_ASKS = ['rpc:call_report_rollup'];
 test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the database function installed the customers-talked-to figures are read off the one grouped answer the report already asked for, and they equal the row road\'s', async () => {
   const slowDb = await registeredDb();
   await callApi(slowDb, 'api_callSync', ['d1', RIPOTI_CALLS], NOW);
@@ -1381,14 +1388,14 @@ test('THE CALLS REPORT COSTS WHAT IT COST, AND THE TWO ROADS AGREE: with the dat
   const spy = { ...db, from: t => { asks.push('from:' + t); return db.from(t); }, rpc: (n, a) => { asks.push('rpc:' + n); return db.rpc(n, a); } };
   await callApi(spy, 'api_callReport', ['d2', '2026-07-23', '2026-07-24'], NOW + 600000);
   const names = [...new Set(asks)].sort();
+  if (process.env.SHOW_ASKS) console.log('ASKS ' + JSON.stringify(asks));
   assert.ok(names.includes('rpc:call_report_rollup'), 'the one grouped answer is what it reads: ' + names.join(', '));
   assert.ok(!names.includes('from:call_logs'), 'never the call rows themselves where the function answers');
   assert.ok(!names.some(n => /call_board_rollup|followup_status|repayment_snapshots|defaulter_snapshots/.test(n)), 'and nothing of the books or the slide\'s function: ' + names.join(', '));
-  assert.equal(asks.filter(a => a === 'rpc:call_report_rollup').length, 1, 'asked once');
-  // THE WHOLE LIST OF WHAT A REPORT ASKS, pinned: the manager's name and the two new figures came from what was already read, so the list is exactly what it was before 1 Dec 2026
-  // (one more ask anywhere here is a read added to the call app's report: CLAUDE.md section 1)
-  if (process.env.SHOW_ASKS) console.log('ASKS ' + JSON.stringify(asks));
-  assert.deepEqual(asks.slice().sort(), REPORT_ASKS.slice().sort(), 'the report asks: ' + JSON.stringify(asks));
+  assert.equal(asks.filter(a => a === 'rpc:call_report_rollup').length, 2, 'asked twice: the report\'s own and, since this leader holds one team and not every team, the whole company\'s for the role averages');
+  // THE WHOLE LIST OF WHAT A REPORT ASKS, pinned: the manager's name and the two new figures came from what was already read, so the list is exactly what it was before 1 Dec 2026,
+  // plus the one the role averages of 22 Dec 2026 ask (ROLE_ASKS above: one more ask anywhere here is a read added to the call app's report: CLAUDE.md section 1)
+  assert.deepEqual(asks.slice().sort(), [...REPORT_ASKS, ...ROLE_ASKS].sort(), 'the report asks: ' + JSON.stringify(asks));
 });
 
 test('CALL REPORTS, BY TEAM: each team\'s line names its MANAGER as Teams & Staff holds it, a cell that names nobody is nobody, and the branch is still sent', async () => {

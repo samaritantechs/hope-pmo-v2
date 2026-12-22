@@ -32,6 +32,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
    exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
 import { starsFromPctOfTarget, leaderStarsDetail, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
+import { roleAverages, markLow, legendOf, roleKeep, roleBaselineBegin, roleBaselineEnd, ROLE_NOTE } from './role-reach.js';
 import { foFeedbackCategory, foFeedbackMissing, FO_FEEDBACK_MSG_MAX, FO_FEEDBACK_CATEGORIES } from './fo-feedback.js';
 
 /** The HOPE Calls backend, ported from the api_call* family in the live Code.gs -- same
@@ -3061,9 +3062,30 @@ export function namesNoteOf({ colMissing = false, hasLine = false, nobody = fals
   return sw.join(' ') + ' / ' + en.join(' ');
 }
 
-async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid) {
+/** EVERY REGISTRATION, read once for the reports that ask at the same moment. The phone's report is made twice at once when it is measured by the company's
+    role averages (role-reach.js: its own pass and the company's), and both need the whole table; a read that is still in flight is shared, so the second pass
+    costs the database its grouped answer and no second scan of this table. Nothing is kept: a read that has ended is forgotten, and a failed one is not shared.
+    **A read is joined only by one asked within three seconds of it, by the report's own clock** (the two passes of one report begin in the same moment): a read that
+    never ends is never waited on by a report asked later, which makes its own (a dead reading is not waited on for ever: the data tests of the portal's helper hold it). */
+const callUsersFlight = new WeakMap();
+const CALL_USERS_SHARE_MS = 3000;
+function callUsersAll_(db, nowMs) {
+  const at = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const f = callUsersFlight.get(db);
+  if (f && at >= f.at && at - f.at < CALL_USERS_SHARE_MS) return f.p;
+  const p = fetchAll(() => db.from('call_users').select('*')).finally(() => { const g = callUsersFlight.get(db); if (g && g.p === p) callUsersFlight.delete(db); });
+  callUsersFlight.set(db, { p, at });
+  return p;
+}
+/** The days a report is made for: the two dates as typed when each is a date, else the last seven days up to today. ONE reading, for the report and for the
+    role averages that are kept for the same days (role-reach.js), so that the two can never be asked about different days. */
+function windowOf_(from, to, nowMs) {
   const fromKey = /^\d{4}-\d{2}-\d{2}$/.test(String(from)) ? from : addDaysKey(todayKey(nowMs), -7);
   const toKey = /^\d{4}-\d{2}-\d{2}$/.test(String(to)) ? to : todayKey(nowMs);
+  return { fromKey, toKey };
+}
+async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, rollupOnly) {
+  const { fromKey, toKey } = windowOf_(from, to, nowMs);
   let scope = null;
   if (scopeTeams) {
     scope = {};
@@ -3081,7 +3103,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid) {
   const scopeKeys = scopeTeams && Object.keys(scope || {}).length ? Object.keys(scope) : null;
   let rollup = null;
   const [users0, teamRows, , staff] = await Promise.all([
-    fetchAll(() => db.from('call_users').select('*')),
+    callUsersAll_(db, nowMs),
     readTeamsAll(db),
     (async () => {
       const { data, error } = await rpcAll(db, 'call_report_rollup',
@@ -3093,6 +3115,9 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid) {
     staffNamesAsk(db, nowMs),
   ]);
   let logs = [], rowMin = CALL_MIN_SECS_DEFAULT;
+  /* `rollupOnly` is the role averages' company-wide pass (role-reach.js): where the grouped answer is missing or failed it is NOT made from the call rows, which for
+     every team of the company is the whole call log of the window. It gives up (the caller keeps no reading and does not ask again for a minute). */
+  if (!rollup && rollupOnly) throw new Error('the grouped answer is not available');
   if (!rollup) {
     /* The row road counts "reached" itself, so it reads the minimum seconds: ONE read of one settings row, made only here, where the
        database function is not installed -- not the state of the live book, where the function reads the same cell itself. */
@@ -3301,6 +3326,8 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid) {
     totals: { ...totals, connected: reachedOr(totals.connected), pfCalls: reachedOr(totals.pfCalls) },
   };
 }
+/** A lost phone's line is nobody's work: it is neither part of a role's average nor ever marked. */
+const lostLine_ = u => isLostRole(u && u.position);
 async function report(db, [dev, from, to, team, leader], nowMs) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
@@ -3374,8 +3401,20 @@ async function report(db, [dev, from, to, team, leader], nowMs) {
   const alwaysUid = !filtered ? cu.user_id
     : ((scope && scope.some(t => K(t) === K(cu.team))) ? cu.user_id : null);
 
+  /* RED ROLES (the owner, 22 Dec 2026; role-reach.js says what is measured and what it costs). A report that holds EVERY team is the company's own: the
+     averages of each role are made from its lines, with nothing asked and nothing read. A report that holds fewer teams is measured by the company's averages
+     for the same days, asked of the process's kept reading, started BESIDE the report's own reads and waited for only after them, for two seconds at most. */
+  const win = windowOf_(from, to, nowMs), winKey = win.fromKey + '|' + win.toKey;
+  const begun = scope == null ? null
+    : roleBaselineBegin(db, winKey, nowMs, async () => roleAverages((await reportCore(db, null, win.fromKey, win.toKey, null, nowMs, null, true)).users, lostLine_));
   const out = await reportCore(db, scope, from, to, alwaysUid, nowMs);
   out.ok = true;
+  if (out.reachKnown !== false) {          // where the database is behind the counting rule nobody's Simu is known and the report already says which file to run
+    const avgs = scope == null ? roleAverages(out.users, lostLine_) : await roleBaselineEnd(begun);
+    if (scope == null && avgs) roleKeep(db, winKey, nowMs, avgs);
+    if (avgs) { markLow(out.users, avgs, lostLine_); out.roleAvg = legendOf(out.users, avgs, lostLine_); }
+    else out.roleNote = ROLE_NOTE;
+  }
   out.teamChoices = choices;
   out.team = picked;
   /* Only the leaders this person may actually look at -- somebody holding four teams should not
