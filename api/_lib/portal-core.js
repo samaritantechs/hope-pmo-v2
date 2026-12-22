@@ -83,7 +83,7 @@ import { noticeRefsAsk, noticeSetWithin, markedCopy, noticeKey, NOTICE_PORTAL_WA
 import { extraRefsAsk, extraSetWithin, extraMarkedCopy, EXTRA_PORTAL_WAIT_MS } from './extra-marks.js';
 import { leaderKey, teamsOutsideScope } from './leader-scope.js';
 import { annualReport, annualBook } from './annual.js';
-import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing, looseSame } from './holders.js';
+import { HOLDER_FNS, syncHolders, tableMissing as holdersTableMissing, looseSame, canonNames, wordsOf } from './holders.js';
 import { ONBOARDING_STARTS, onboardingState } from './onboarding.js';
 import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY, STAFF_CHANGE_ZONE_DEFAULT, STAFF_CHANGE_APPROVER_KEY, STAFF_CHANGE_APPROVER_DEFAULT,
   STAFF_CHANGE_KEYS, STAFF_CHANGE_FILE, STAFF_CHANGE_NOLEVEL, STAFF_CHANGE_DECIDE_WHO, STAFF_CHANGE_KEEP_DAYS, STAFF_CHANGE_DECIDED_SHOWN, STAFF_CHANGE_MINE_SHOWN,
@@ -6959,6 +6959,14 @@ const pointsCallsKept_ = (week, nowMs) => week >= addDaysKey(weekMondayKey(nowMs
     being thrown away. The answer is shared between people: it is never changed after it is made.
     With `only` ({ name, userId }) the same facts are made for ONE person (the phone's own points, myPoints below): every read that can be
     narrowed to them is narrowed at the database, and the rules that turn rows into facts are these same ones. */
+/* ONE PERSON, TWO SPELLINGS (handbook Part 294). Teams & Staff writes a leader's name out in full where the access code, and so the phone, is shorter, and a phone keyboard writes a curly apostrophe: one person read as two,
+   two bonuses, and a blacklisted one still payable under the other spelling. The system's own reading of a name (holders.js): the same words are one person (accents and apostrophes aside), and a name of two words or
+   more whose words are all in exactly one longer name is that person too (canonNames; two candidates and it stays as it is). A field officer's name is HR's own, so it is never folded into another. */
+function pointsSameAs_(names, officers = new Set()) {
+  const words = n => wordsOf(n).join(' ');
+  const canon = canonNames([...new Set(names.filter(n => !officers.has(pointsNameKey(n))).map(words).filter(w => w.includes(' ')))]);
+  return name => { const w = words(name); return w ? canon.get(w) || w : pointsNameKey(name); };
+}
 async function pointsFactsCompute_(db, week, nowMs, only = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
@@ -6971,9 +6979,12 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
   const teamsRead = readTeamsAll(db);
   const [teamRows, perf, kept, list, visits, users] = await Promise.all([
     teamsRead,
-    // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none.
+    // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none. A leader the sheet writes out in full (their phone is shorter) is found by the same
+    // reading of a name, so their card makes the one read every other leader's card makes (the one read this adds to /api/call, for them only: without it their performance points are missing).
     only ? teamsRead.then(rows => {
-      const mine = [...new Set(allLeaderEntries_(rows).filter(e => pointsNameKey(e.name) === mineKey).flatMap(e => e.teams))];
+      const entries = allLeaderEntries_(rows);
+      const id = pointsSameAs_([only.name, ...entries.map(e => e.name)], new Set(pointsRoleKey(only.role) === 'FIELD OFFICER' ? [mineKey] : []));
+      const mine = [...new Set(entries.filter(e => id(e.name) === id(only.name)).flatMap(e => e.teams))];
       return mine.length ? pointsRead_(() => perfRead().in('name', teamMatchList(mine))) : { ok: true, rows: [] };
     }) : pointsRead_(perfRead),
     only ? { ok: true, rows: [] } : pointsRead_(() => db.from('points_call_weeks').select('name, team, pf_calls, pf_dials, talk_secs').eq('week_start', week)),
@@ -6985,23 +6996,17 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
 
   /* CALLS: the kept row of the week if there is one (it is the record that outlives the call logs), else the live board while the logs still
      hold the week, else nothing -- and which of these it was is part of the answer. */
-  const callsBy = new Map();
+  const lines = [];                     // the week's call lines, by the name on the handset
+  const line = (r, c, d, t) => lines.push({ name: r.name, team: r.team, c: pointsNum_(c), d: pointsNum_(d), t: pointsNum_(t) });
   let callsState = 'gone';
-  const callKey = r => pointsNameKey(r.name);
-  const addCall = (key, name, team, c, d, t) => {
-    if (pointsIsNobody(name)) return;                                // a call with no officer name (the board's (unknown)) is nobody's
-    const x = callsBy.get(key) || { name: String(name || '').trim(), team: team || null, calls: 0, dials: 0, talk: 0 };
-    x.calls += c; x.dials += d; x.talk += t; if (!x.team && team) x.team = team;
-    callsBy.set(key, x);
-  };
   if (kept.ok && kept.rows.length) {
     callsState = 'kept';
-    for (const r of kept.rows) addCall(callKey(r), r.name, r.team, pointsNum_(r.pf_calls), pointsNum_(r.pf_dials), pointsNum_(r.talk_secs));
+    for (const r of kept.rows) line(r, r.pf_calls, r.pf_dials, r.talk_secs);
   } else if (only) {
     const ids = [only.userId].concat(users.ok ? users.rows.filter(u => pointsNameKey(u.name) === mineKey).map(u => u.user_id) : []);
-    const lines = await pointsOwnCalls_(db, [...new Set(ids.filter(Boolean))], week, weekEnd);
-    callsState = lines ? 'live' : 'late';
-    for (const r of lines || []) addCall(callKey(r), r.name, r.team, pointsNum_(r.pfCalls), pointsNum_(r.pfDials), pointsNum_(r.duration));
+    const own = await pointsOwnCalls_(db, [...new Set(ids.filter(Boolean))], week, weekEnd);
+    callsState = own ? 'live' : 'late';
+    for (const r of own || []) line(r, r.pfCalls, r.pfDials, r.duration);
   } else if (pointsCallsKept_(week, nowMs)) {
     const day = today < week ? week : today > weekEnd ? weekEnd : today;
     const src = await callBoardFromDb_(db, { teams: null }, week, weekEnd, day);
@@ -7009,50 +7014,77 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
     else if (!callBoardPf_(src)) callsState = 'nopf';
     else {
       callsState = 'live';
-      for (const r of src.w) addCall(callKey(r), r.name, r.team, pointsNum_(r.pfCalls), pointsNum_(r.pfDials), pointsNum_(r.duration));
+      for (const r of src.w) line(r, r.pfCalls, r.pfDials, r.duration);
     }
   }
   // A kept week that could not be read just now is not a week whose calls are gone.
   if (callsState === 'gone' && kept.ok === false && !kept.missing) callsState = 'late';
 
+  // One row a person, however their name is spelt (pointsSameAs_).
+  const leaders = allLeaderEntries_(teamRows);
+  const onSheet = new Set(leaders.map(e => pointsNameKey(e.name)));
+  const userRows = users.ok ? users.rows : [], taskRows = list.ok ? list.rows : [];
+  const officers = new Set(userRows.concat(taskRows).filter(r => pointsRoleKey(r.role) === 'FIELD OFFICER' && !onSheet.has(pointsNameKey(r.name))).map(r => pointsNameKey(r.name)));
+  if (only && pointsRoleKey(only.role) === 'FIELD OFFICER') officers.add(mineKey);
+  const visitors = [...visits.byKey.values()];
+  const idOf = pointsSameAs_([].concat(leaders, lines, visitors, userRows, taskRows, only ? [only] : []).map(x => x.name), officers);
+
+  const callsBy = new Map();
+  for (const l of lines) {
+    if (pointsIsNobody(l.name)) continue;                              // a call with no officer name (the board's (unknown)) is nobody's
+    const key = idOf(l.name);
+    const x = callsBy.get(key) || { name: String(l.name || '').trim(), team: l.team || null, calls: 0, dials: 0, talk: 0 };
+    x.calls += l.c; x.dials += l.d; x.talk += l.t; if (!x.team && l.team) x.team = l.team;
+    callsBy.set(key, x);
+  }
+
   const people = new Map();
   const person = (name, role, teams) => {
-    const key = pointsNameKey(name);
+    const key = idOf(name), clean = String(name || '').trim().replace(/\s+/g, ' ');
     if (!key) return null;
     let p = people.get(key);
-    if (!p) { p = { key, name: String(name).trim().replace(/\s+/g, ' '), roles: new Set(), teams: new Set(), leader: false }; people.set(key, p); }
+    if (!p) { p = { id: key, name: clean, roles: new Set(), teams: new Set(), leader: false }; people.set(key, p); }
+    else if (!p.leader && wordsOf(clean).length > wordsOf(p.name).length) p.name = clean;      // the fuller spelling names the row
     if (role) p.roles.add(pointsRoleKey(role));
     for (const t of teams || []) p.teams.add(t);
     return p;
   };
   // Leaders: whoever Teams & Staff names on a team, for each of the seven roles, with the teams that are theirs (the leader-reports grouping).
-  for (const e of allLeaderEntries_(teamRows)) { const p = person(e.name, accomRoleLabel_(e.col), e.teams); if (p) p.leader = true; }
+  for (const e of leaders) { const p = person(e.name, accomRoleLabel_(e.col), e.teams); if (p) p.leader = true; }
   const roleOfUser = new Map();
-  if (users.ok) for (const u of users.rows) { const k = pointsNameKey(u.name); if (k && !roleOfUser.has(k) && u.role) roleOfUser.set(k, pointsRoleKey(u.role)); }
+  for (const u of userRows) { const k = idOf(u.name); if (k && !roleOfUser.has(k) && u.role) roleOfUser.set(k, pointsRoleKey(u.role)); }
   for (const [key, c] of callsBy) { const p = person(c.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
   // Checklist: tasks ticked on time / late, by the name the entry was ticked under; the role the entry carried stands in for a person with none.
   const list_ = new Map();
-  if (list.ok) for (const r of list.rows) {
-    const key = pointsNameKey(r.name); if (!key) continue;
+  for (const r of taskRows) {
+    const key = idOf(r.name); if (!key) continue;
     const x = list_.get(key) || { name: r.name, role: r.role, onTime: 0, late: 0 };
     if (r.late === true) x.late++; else x.onTime++;
     list_.set(key, x);
   }
   for (const [key, x] of list_) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size) p.roles.add(roleOfUser.get(key) || pointsRoleKey(x.role)); }
-  // Follow-up: customers photographed on an imprest trip (a verified visit from the week checking began), a customer once however many pictures.
-  for (const [key, x] of visits.byKey) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
+  // Follow-up: customers photographed on an imprest trip (a verified visit from the week checking began), a customer once however many pictures. Copies: the visits are shared.
+  const seenBy = new Map();
+  for (const v of visitors) {
+    const key = idOf(v.name); if (!key) continue;
+    const x = seenBy.get(key) || { name: v.name, refs: new Set(), paidRefs: new Set(), waiting: new Set(), decided: 0 };
+    for (const k of ['refs', 'paidRefs', 'waiting']) for (const ref of v[k]) x[k].add(ref);
+    x.decided += v.decided;
+    seenBy.set(key, x);
+  }
+  for (const [key, x] of seenBy) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {
     const teams = [...p.teams].sort();
-    const c = callsBy.get(p.key), l = list_.get(p.key), t = visits.byKey.get(p.key);
+    const c = callsBy.get(p.id), l = list_.get(p.id), t = seenBy.get(p.id);
     const seen = t && !(visits.verified && !t.decided && t.waiting.size);       // only photos nobody has looked at: not measured yet, never a nought
     const lw = p.leader && perfRows ? perfOfTeamRows(perfRows, teams) : null;
     const haveWeek = lw && (lw.sales != null || lw.collection != null || lw.recovery != null);
     out.push({
-      key: p.key, name: p.name, roles: [...p.roles].sort(), role: pointsPrimaryRole([...p.roles]), teams,
+      key: pointsNameKey(p.name), id: p.id, officer: !p.leader && p.roles.size === 1 && p.roles.has('FIELD OFFICER'), name: p.name, roles: [...p.roles].sort(), role: pointsPrimaryRole([...p.roles]), teams,
       facts: {
         calls: c ? c.calls : null, dials: c ? c.dials : null, talkSecs: c ? c.talk : null,
         perf: haveWeek ? { sales: lw.sales, collection: lw.collection, recovery: lw.recovery } : null,
@@ -7065,7 +7097,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null) {
   }
   out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return {
-    week, weekEnd, people: out,
+    week, weekEnd, people: out, myId: only ? idOf(only.name) : null,
     sources: { calls: { state: callsState, keptRows: callsState === 'kept' ? kept.rows.length : 0, tableReady: !(kept.ok === false && kept.missing) },
       performance: { ...pointsSet_(perf), rows: perf.ok ? perf.rows.length : 0 },
       checklist: pointsSet_(list), followup: { state: visits.state, ready: visits.ready, verified: visits.verified, since: visits.since, paid: visits.paid, file: VISIT_FILE }, people: pointsSet_(users) },
@@ -7082,14 +7114,16 @@ function pointsConfigOf_(settings) {
 /** THE WEEK'S ROWS from the facts and the settings: points, level, bonus, status. Pure over its arguments (the facts are shared and are not
     changed). The cost and the spread are of the same rows, so the cards and the table cannot disagree. */
 function pointsAssemble_(facts, cfg, paid) {
-  const black = new Map(cfg.blacklist.map(e => [pointsNameKey(e.name), e]));
+  const id = pointsSameAs_(facts.people.map(p => p.name).concat(cfg.blacklist.map(e => e.name), [...paid.keys()]), new Set(facts.people.filter(p => p.officer).map(p => p.key)));
+  const black = new Map(cfg.blacklist.map(e => [id(e.name), e]));
+  const paidBy = new Map([...paid].map(([name, v]) => [id(name), v]));
   const rows = facts.people.map(p => {
     const e = pointsEarn(p.facts, cfg.weights);
     const bySource = { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup };
     const lad = pointsLadderFor(cfg.ladders, p.role);
-    const b = black.get(p.key) || null;
+    const b = black.get(id(p.name)) || null;
     const lv = b ? pointsLevelOf(null, bySource, null) : pointsLevelOf(e.total, bySource, lad && lad.levels);
-    const pay = paid.get(p.key) || null;      // by name alone: one person, one mark a week, whatever role they hold today (handbook Part 293)
+    const pay = paidBy.get(id(p.name)) || null;      // by name alone: one person, one mark a week, whatever role they hold today (handbook Part 293)
     const status = b ? 'blacklisted' : e.total == null ? 'unmeasured' : !lad ? 'noladder' : lv.level ? (lv.locked.length ? 'locked' : 'ok') : lv.locked.length ? 'locked' : 'below';
     return { key: p.key, name: p.name, role: p.role, roles: p.roles, teams: p.teams.join(', '), facts: p.facts,
       parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured,
@@ -7117,10 +7151,10 @@ export async function myPoints(db, me, nowMs = Date.now()) {
   if (!key || pointsIsNobody(name)) return { ok: false, error: 'Jina la simu hii halijulikani. / This phone carries no name.' };
   const week = weekMondayKey(nowMs);
   return cachedAnswer(db, 'myPoints|' + week + '|' + (me.userId || key), null, nowMs, async () => {
-    const [facts, settings] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId }), readSettings(db)]);
+    const [facts, settings] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role }), readSettings(db)]);
     const cfg = pointsConfigOf_(settings);
     const role = pointsRoleKey(me.role);
-    const person = facts.people.find(p => p.key === key) || { key, name, role, roles: role ? [role] : [], teams: [],
+    const person = facts.people.find(p => p.id === facts.myId) || { key, name, officer: role === 'FIELD OFFICER', role, roles: role ? [role] : [], teams: [],
       facts: { calls: null, dials: null, talkSecs: null, perf: null, onTime: null, late: null, followup: null, followupPaid: null, followupWaiting: null } };
     const row = pointsAssemble_({ people: [person] }, cfg, new Map()).rows[0];
     const lad = pointsLadderFor(cfg.ladders, row.role);
@@ -7175,7 +7209,8 @@ async function pointsMarkPaid(db, user, p, nowMs = Date.now()) {
   let have;
   try { have = await fetchAll(() => db.from('points_payouts').select('role, name, paid_by').eq('week_start', w.weekOf)); }
   catch (e) { if (pointsTableMissing_(e)) throw badRequest(POINTS_NOTE); throw e; }
-  const mine = have.filter(r => pointsNameKey(r.name) === pointsNameKey(name));
+  const same = pointsSameAs_([name, ...have.map(r => r.name)], new Set(role === 'FIELD OFFICER' ? [pointsNameKey(name)] : []));
+  const mine = have.filter(r => same(r.name) === same(name));
   if (p && p.paid === false) {
     for (const r of mine) {
       const { error } = await db.from('points_payouts').delete().eq('week_start', w.weekOf).eq('role', r.role).eq('name', r.name);

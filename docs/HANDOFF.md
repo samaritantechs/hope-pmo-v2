@@ -19443,3 +19443,21 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not seen on the live book.
 - The other findings (one person under two spellings of their name, a past week credited to today's leader, a week's performance stamped only when the Weekly report is opened, calls kept early and never refreshed) are being replayed next, one at a time.
 - No tip row in the hints table.
+
+## Part 294 -- "Postipone the checks until all system updates are done": one person written two ways is one row of the Points report (22 Dec 2026)
+
+**1. The order** (21 Dec, ledger A135): the second reading of the Points report, finding by finding. This one: a person is whatever their name is spelt.
+
+**2. Replayed, and found true.** Teams & Staff writes a leader's name out in full and keeps it (the access codes never shorten it), while the access code, and so the phone, has a shorter form; a phone keyboard may also write a curly apostrophe. The report read two people: performance under the sheet's name, calls and tasks under the phone's. Each could reach a level, so one person drew two bonuses, and a name blacklisted under one spelling stayed payable under the other. The same leader's own phone card showed no performance points at all.
+
+**3. What it is now.** `pointsSameAs_` (`api/_lib/portal-core.js`) reads a name as the system already reads it (`api/_lib/holders.js`, the rule of the boards and of the Teams & Staff sync): the same words are one person, accents and apostrophes aside; a name of two words or more whose words are all in exactly one longer name is that person too; two candidates and it stays as it is. A field officer's name is HR's own, so it is never folded into another. The report's calls, tasks, follow-up, performance, blacklist and paid marks, the paid mark itself and the phone's own card all use it, and the fuller spelling names the row. The helper's card says a name written two ways is one row.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** No new query on the report or the mark: the names are matched in memory (a screen read on demand). On `/api/call` one read is added for one kind of person only: a leader whose phone is shorter than the sheet's name now gets the performance read every other leader's card already makes. Nothing on `/api/upload`. No write, no memo busting, no SQL, no portal or app build.
+
+**5. Checked.** Two new tests in `test/points-report.test.mjs`: the first fails on the old code; the second, names that could be two people stay apart, fails if the field officer's guard is taken out. The points, helper and speed tests pass; the full suite, 4545 tests, all passing.
+
+**6. Not done, said plainly.**
+- Two different people with exactly the same name are still one row: a name is all the sources carry.
+- A name that shares only one word, or has a letter mistyped, is not joined: correct it on Teams & Staff or on the access code.
+- Nothing already marked is rewritten.
+- Not seen on the live book. No tip row in the hints table.
