@@ -621,7 +621,8 @@ test('THE TWO PAGES DRAW THE NOTE, as text, and nothing else of theirs changed s
   // WHERE IT STANDS (handbook Part 216; the owner, 13 Dec 2026: "Take these to the bottom"): under the table, after the scope and the rule, once the
   // staff-ID rule is on (it explains the list); above the widgets while it still names a file to run (it is something to do)
   assert.match(call, /\+ \(d\.staffIdRule \? '' : namesHtml\)\n/, 'above the widgets only while the rule is not on');
-  assert.match(call, /\+ '<div class="rpfoot">' \+ scopeHtml \+ ruleHtml \+ \(d\.staffIdRule \? namesHtml : ''\) \+ '<\/div>';/, 'under the table, after the scope and the rule, once it is');
+  // (the red roles' two lines of handbook Part 270 come last: red is the last thing the foot explains)
+  assert.match(call, /\+ '<div class="rpfoot">' \+ scopeHtml \+ ruleHtml \+ \(d\.staffIdRule \? namesHtml : ''\) \+ roleFootHtml_\(d, users\) \+ '<\/div>';/, 'under the table, after the scope and the rule, once it is, and before nothing but the red roles\' lines');
   assert.match(rep, /\+ \(d\.namesNote \? '<div class="note" id="clNames">' \+ esc\(d\.namesNote\) \+ '<\/div>' : ''\)/);
   for (const src of [call, rep]) assert.equal((src.match(/d\.namesNote/g) || []).length >= 2, true);
   // neither page decides who is named: no page reads the registry or the old-registration flag to hide a row
