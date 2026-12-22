@@ -18897,3 +18897,32 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Neither the driver nor the GMO is told of a report (no notification).
 - A form not yet sent is held in the phone's memory only: closing the app loses it.
 - Not tried on a real handset with its own camera: the browser check used a pretend one.
+
+## Part 280 -- "I want role sorter at Akaunti za maafisa / Field officer accounts too": the role dropdown on the officer accounts card (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec 2026: "I want role sorter at Akaunti za maafisa / Field officer accounts too" and, under it, "In user management tab".
+- The sorter on the access codes card was ordered on 2 Dec: "ROLE SORTER AT (Misimbo ya kuingia / Access codes) please." (Part 191).
+
+**2. How the words were read (each one line to change).**
+- **R1. "Too" is the same sorter, not a new one:** all roles by name (how it opens), all roles by role, or one role at a time.
+- **R2. "In user management tab" is the Field officer accounts card of User management** (the cards moved there on 12 Dec, Part 212).
+- **R3. Each card keeps its own choice, for the visit only,** as the access codes card does.
+- **R4. A lost phone's account (Part 181) stands last** under its own words, never under its mark.
+- **R5. The S/N of the officers' card counts the rows as they stand,** so a list filtered or re-ordered still reads 1, 2, 3.
+
+**3. What it is.**
+- **`public/mod/admin.js`:** `RSORT_CARDS` names the two cards (the dropdown, the count, the body of rows, the attributes each row carries and where the choice is kept); `acSortSelect_`, `acApplyOne_` and `wireAcRole_` serve both; `ofCard_` draws the officers' card with the dropdown in its head. Rows are hidden and moved, never rebuilt, so each Manage button still opens its own account.
+- **`api/_lib/portal-core.js`:** `officerAccounts` marks a lost phone's account (`lost: true`) by `isLostRole`, the one definition of it.
+- Portal `BUILD 2026-12-22-g`; the call app is unchanged. No helper card: an admin screen.
+
+**4. Cost (CLAUDE.md section 1).** Client only, apart from that one flag on rows the server already sends: no read added or removed; nothing on `/api/upload` or `/api/call`. The admin module grew 2,120 bytes (743 compressed) and is fetched with User management; each browser reloads the portal page once.
+
+**5. Checked.**
+- `test/officer-role-sorter.test.mjs` (new, 5 tests): the module's own code RUN on stand-ins (the dropdown and its counts, one role, by role, the S/N, rows moved and never rebuilt, everything an account holds escaped, the two cards keeping their own choices, the view drawing each id once) and the server's answer through the real door (only a lost handset marked; no passcode or device leaves).
+- `tools/browser-checks/portal-officer-role-sorter.mjs` (new, kept): 14 points in a real browser against the real server: choosing asks the server nothing, the Manage button of a moved row opens that account, a repaint and a save keep the choice, the access codes card keeps its own, 390 pixels, no page errors; the pictures looked at.
+- `tools/browser-checks/portal-access-role-sorter.mjs`: it opened Settings, where the card stood until 12 Dec (Part 212), and had been failing since; it opens User management now (20 points pass). `portal-usermgmt-alone.mjs`: 17 points.
+- 21 deliberate breaks, all caught. The first run of 20 missed two, both gaps of mine: a function left dead by the change to two cards, and an escaping test that looked for small letters while the role's key is written in capitals.
+- The full suite: 4,431 tests, all pass.
+
+**6. Not done, said plainly.** One role at a time, not several ticked together. The Roles & access card above is not filtered by it. The choice is not remembered between visits. Not seen on the live portal. Not read by a second reader.
