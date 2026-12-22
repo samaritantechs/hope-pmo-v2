@@ -206,10 +206,12 @@ test('with the database file not run, the screen says so and the start-up is as 
   await refused(save(later, 'd1', { kind: 'morning', report: uuid(1), odometer: 5 }), /RUN-ME-132/);
 });
 
-test('the page: the car button is hidden until the start-up says driver; its screen is fetched on a press and never before', () => {
+test('the page: the car button is hidden until the start-up says driver or car watcher; its screen is fetched on a press and never before', () => {
   const call = fs.readFileSync(new URL('../public/call.html', import.meta.url), 'utf8');
   assert.match(call, /<button type="button" class="swapBtn hide" id="carBtn"/);
-  assert.match(call, /\$\('#carBtn'\)\.classList\.toggle\('hide', !d\.driverOf\);/);
+  assert.match(call, /var hasCar = !!\(d\.driverOf \|\| d\.carWatch\);\s*\n\s*\$\('#carBtn'\)\.classList\.toggle\('hide', !hasCar\);/);
+  // a driver opens their own car's page; somebody who only looks opens the list of the teams' cars (handbook Part 280)
+  assert.match(call, /function carShow_\(\)\{ if \(S\.boot && !S\.boot\.driverOf && S\.boot\.carWatch\) FD\.watch\(\); else FD\.open\(\); \}/);
   assert.match(call, /sc\.src = \(window\.HC_API_BASE \|\| ''\) \+ '\/mod\/fleetdriver\.js\?v=' \+ encodeURIComponent\(CALL_BUILD\);/);
   assert.equal((call.match(/'\/mod\/fleetdriver\.js\?v='/g) || []).length, 1, 'one place fetches it: the car button\'s own loader');
   const mod = fs.readFileSync(new URL('../public/mod/fleetdriver.js', import.meta.url), 'utf8');

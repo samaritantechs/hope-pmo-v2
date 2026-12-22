@@ -45,7 +45,7 @@ export const MAX_CARDS = 3;
 export const MAX_CARD_CHARS = 380;
 export const MAX_CARDS_CHARS = 1100;
 /** The portal screens whose subject the phone app shows too: a card about one of them may reach a phone user (a leader's Exp.Def list and Ripoti, the follow-up lists, the call reports). */
-export const PHONE_TABS = new Set(['calls', 'followup', 'promises', 'defexp', 'expdfrep']);
+export const PHONE_TABS = new Set(['calls', 'followup', 'promises', 'defexp', 'expdfrep', 'fleet']);
 
 /** The marks that sit on a letter (the accent of "cafe" written with a mark): built from escapes, because the file tool turns an escape typed in a regex into the invisible character itself. */
 const MARKS = new RegExp('[\\u0300-\\u036f]', 'g');

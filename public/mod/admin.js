@@ -288,7 +288,7 @@ function loanTabSet_(){
 function isLoanTab_(t){ return !!loanTabSet_()[t]; }
 /* Which tick words belong to HOPE Management -- read off NAV's own div flags (isMgmtId_ in
    the core), so the third list here and the third division of the sidebar are one definition. */
-function isMgmtTab_(t){ return !isLoanTab_(t) && (isMgmtId_(t) || t === 'advfinal'); }   // advfinal has no nav of its own; it belongs with the advance ticks
+function isMgmtTab_(t){ return !isLoanTab_(t) && (isMgmtId_(t) || t === 'advfinal' || t === 'fleet'); }   // advfinal and fleet have no nav of their own: with the management ticks
 
 /* The screens a tick word opens, named beside the word, so "gmo" reads as "GMO Review" and
    not as whatever the admin assumed. */
@@ -305,6 +305,8 @@ function tabScreens_(t){
     /* A permission with no screen of its own: the finance manager's Finalize / Reopen buttons on the Advance report, and the
        whole book there (so give advrep with it). */
     if (t === 'advfinal') names.push('Kamilisha mwezi kwenye Ripoti ya advance (Meneja wa Fedha; pamoja na advrep) / Finalize the month on the Advance report (finance manager; with advrep)');
+    // the car screen for somebody who does not drive (handbook Part 280): on the phone, to look at, for the teams the person holds
+    if (t === 'fleet') names.push('Magari kwenye HOPE Calls, kuangalia tu (timu zake) / The cars in HOPE Calls, to look at (their own teams)');
   }
   return names;
 }

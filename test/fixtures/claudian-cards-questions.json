@@ -4117,6 +4117,20 @@
    "Can I send the evening kilometres twice in one day?",
    "Mbona sioni kitufe cha gari kwenye simu yangu?",
    "I am a driver but there is no car icon, what do I do?"
+  ],
+  "calls-car-watch": [
+   "Nataka kuona magari ya timu zangu, naangalia wapi?",
+   "Where can I see my teams' cars?",
+   "Admin anaweza kuona ripoti za madereva?",
+   "As a supervisor how do I check what the drivers sent today?",
+   "Naona wapi picha za gari alizotuma dereva?",
+   "How do I look at the photos a driver sent?",
+   "Mimi si dereva, naweza kuangalia magari?",
+   "I am not a driver, can I get the car screen to supervise?",
+   "Alama ya fleet kwenye Roles & access inafanya nini?",
+   "What does the fleet tick in Roles & access do?",
+   "Jana dereva alituma ripoti gani za gari? Msimamizi anaangaliaje?",
+   "Can I see yesterday's fuel reports of the teams' cars?"
   ]
  }
 }

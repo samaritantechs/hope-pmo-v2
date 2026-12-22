@@ -1,5 +1,5 @@
-/* THE DRIVER'S SCREEN ON THE PHONE: the REAL public/call.html, public/mod/fleetdriver.js and public/mod/followupphoto.js in a real browser with a pretend camera, talking to the
-   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Part 279.
+/* THE CAR SCREENS ON THE PHONE: the REAL public/call.html, public/mod/fleetdriver.js and public/mod/followupphoto.js in a real browser with a pretend camera, talking to the
+   REAL call API (api/_lib/call-core.js) over the repository's own fake database. Handbook Parts 279 and 280.
 
      "so the current switch cycle is of system now we add a car icon one that will only appear on driver roles"      -- the owner, 12 Dec 2026
 
@@ -14,6 +14,8 @@
      8. a fault report with two faults writes two rows with the same report;
      9. signing out takes the car button away;
     10. no horizontal overflow at 390 and 360 pixels and every button at least 44 pixels high; no page error.
+     11. (Part 280) a leader without the Fleet tick has no car button; one with it sees their teams' cars, drivers and reports, with no send button anywhere, opens a report's photos and
+         goes a day back and forward.
 
    Lives OUTSIDE test/ on purpose: it needs a browser. To run it:  npm i --no-save playwright-core && node tools/browser-checks/call-driver.mjs
    CHROME overrides the browser path; APP_FILE runs it against another copy of the call page; SHOTS=<dir> saves pictures. Exit code 0 = everything passed. Made-up people only. */
@@ -36,7 +38,8 @@ const NOW = Date.now();
 
 const db = fakeDb({
   teams: [{ team: 'KONGOWE', zone: 'DAR CENTER', opm: null, recovery: null, gmo: null, manager: null, credit: null, expected: null, bike: null, team_code: 'KON123' }],
-  access_codes: [], roles: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
+  access_codes: [{ code: 'SUP1', name: 'MSIMAMIZI MFANO', role: 'GMO', teams: ['KONGOWE'], tabs: ['fleet'] }, { code: 'LEAD1', name: 'MENEJA MFANO', role: 'MANAGEMENT', teams: ['KONGOWE'], tabs: [] }],
+  roles: [], settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
   repayment_snapshots: [], defaulter_snapshots: [], followup_status: [], followup_comments: [], demand_notices: [], loans: [], complaints: [],
   call_users: [], call_logs: [], performance_records: [], received_payments: [], audit_log: [],
   staff_registry: [
@@ -48,6 +51,8 @@ const db = fakeDb({
 });
 await callApi(db, 'api_callRegister', ['dD', '', '', '', '0712999999', 'KON123', 'DV01/2026'], NOW);
 await callApi(db, 'api_callRegister', ['dN', '', '', '', '0712999998', 'KON123', 'FO02/2026'], NOW);
+await callApi(db, 'api_callRegister', ['dS', '', '', 'SUP1', '0788111222'], NOW);
+await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111224'], NOW);
 const warn = console.warn; console.warn = () => {};
 
 const reqs = [], files = [];
@@ -75,9 +80,8 @@ function server(dev) {
     res.writeHead(404); res.end('');
   });
 }
-const srvD = server('dD'), srvN = server('dN');
-await new Promise(r => srvD.listen(0, r));
-await new Promise(r => srvN.listen(0, r));
+const srvD = server('dD'), srvN = server('dN'), srvS = server('dS'), srvL = server('dL');
+for (const s of [srvD, srvN, srvS, srvL]) await new Promise(r => s.listen(0, r));
 const baseOf = s => 'http://127.0.0.1:' + s.address().port;
 
 const browser = await chromium.launch({ executablePath: CHROME, args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
@@ -230,7 +234,60 @@ check('9 signing out takes the car button away', await page.evaluate(() => docum
 check('10 no page error', errs.length === 0, errs.join(' | '));
 await ctx.close();
 
-await browser.close(); srvD.close(); srvN.close(); console.warn = warn;
+// ============ 11. somebody who looks after the cars (handbook Part 280)
+{
+  const l1 = await open('leader without the tick', srvL);
+  check('11 a leader without the Fleet tick has no car button', await l1.page.evaluate(() => document.getElementById('carBtn').classList.contains('hide')));
+  await l1.ctx.close();
+  const { page: sp, ctx: sc } = await open('supervisor', srvS);
+  const s0 = reqs.length;
+  const title = await sp.evaluate(() => { const x = document.getElementById('carBtn'); return x.classList.contains('hide') ? '' : x.title; });
+  check('11 a supervisor\'s phone has the car button, named for the cars', title === 'Magari / Cars', title);
+  check('11 opening the app asks nothing about cars', !reqs.slice(s0).some(r => /Fleet/.test(r.fn)));
+  await sp.click('#carBtn');
+  await sp.waitForFunction(() => { const r = document.getElementById('fwRoot'); return !!r && /T123ABC/.test(r.innerText); }, null, { timeout: 9000 }).catch(() => {});
+  const fw = () => sp.evaluate(() => { const r = document.getElementById('fwRoot'); return r ? r.innerText : ''; });
+  const t = await fw();
+  check('11 the team\'s car with its driver and what the driver sent', /KONGOWE · T123ABC/.test(t) && /Dereva \/ Driver: DEREVA MFANO/.test(t) && /45,210/.test(t) && /Breki \/ Brakes: breki laini/.test(t), t.slice(0, 500));
+  check('11 nothing can be sent from it: no send button, no camera', (await sp.locator('#fwRoot #fdSend, #fwRoot [data-kind], #fwRoot [data-shot]').count()) === 0);
+  check('11 one request for the look', reqs.slice(s0).filter(r => r.fn === 'api_callFleetWatch').length === 1);
+  let sl = await sp.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })(),
+    small: [...document.querySelectorAll('#fwRoot button:not(.linkbtn)')].filter(x => x.getBoundingClientRect().height < 44).length }));
+  check('11 it fits 390 pixels, the day buttons at least 44 high', sl.over <= 0 && sl.panel <= 0 && sl.small === 0, JSON.stringify(sl));
+  await shot(sp, 'watch-1-cars.png');
+  await sp.locator('#fwRoot [data-pics]').first().click();
+  await sp.waitForFunction(() => document.querySelectorAll('#fwRoot .fwpics img').length === 3, null, { timeout: 9000 }).catch(() => {});
+  const pics = await sp.evaluate(() => [...document.querySelectorAll('#fwRoot .fwpics img')].map(i => i.naturalWidth));
+  check('11 the three photos of a report open, one request each', pics.length === 3 && pics.every(w => w > 0) && reqs.slice(s0).filter(r => r.fn === 'api_callFleetPhoto').length === 3, JSON.stringify(pics));
+  await shot(sp, 'watch-2-photos.png');
+  await sp.click('#fwRoot [data-shut]');
+  check('11 and close again', (await sp.locator('#fwRoot .fwpics img').count()) === 0);
+  await sp.locator('#fwRoot [data-pics]').first().click();
+  await sp.waitForTimeout(300);
+  check('11 opened a second time, nothing is fetched again', reqs.slice(s0).filter(r => r.fn === 'api_callFleetPhoto').length === 3);
+  check('11 the next-day button is off on today', await sp.locator('#fwNext').isDisabled());
+  await sp.click('#fwPrev');
+  await sp.waitForFunction(() => /Jana \/ Yesterday/.test(document.getElementById('fwRoot').innerText) && /Nothing sent/.test(document.getElementById('fwRoot').innerText), null, { timeout: 9000 }).catch(() => {});
+  const y = await fw();
+  check('11 a day back: yesterday, with nothing sent', /Jana \/ Yesterday/.test(y) && /Nothing sent/.test(y) && !/45,210/.test(y), y.slice(0, 300));
+  await sp.click('#fwNext');
+  await sp.waitForFunction(() => /45,210/.test(document.getElementById('fwRoot').innerText), null, { timeout: 9000 }).catch(() => {});
+  check('11 and forward again: today', /Leo \/ Today/.test(await fw()) && /45,210/.test(await fw()));
+  await sp.setViewportSize({ width: 360, height: 760 });
+  await sp.waitForTimeout(300);
+  sl = await sp.evaluate(() => ({ over: document.documentElement.scrollWidth - window.innerWidth, panel: (() => { const p = document.querySelector('#sheet .sheet-panel'); return p ? p.scrollWidth - p.clientWidth : 0; })() }));
+  check('11 it fits 360 pixels', sl.over <= 0 && sl.panel <= 0, JSON.stringify(sl));
+  await sp.evaluate(() => history.back());
+  await sp.waitForTimeout(400);
+  check('11 the back button closes it', !(await sheetShown(sp)));
+  await sp.evaluate(() => doLogout());
+  await sp.waitForTimeout(400);
+  check('11 signing out takes the button away', await sp.evaluate(() => document.getElementById('carBtn').classList.contains('hide')));
+  check('11 no page error', errs.length === 0, errs.join(' | '));
+  await sc.close();
+}
+
+await browser.close(); srvD.close(); srvN.close(); srvS.close(); srvL.close(); console.warn = warn;
 for (const f of fail) console.log('FAIL  ' + f);
 console.log(ok.length + ' passed, ' + fail.length + ' failed');
 process.exit(fail.length ? 1 : 0);

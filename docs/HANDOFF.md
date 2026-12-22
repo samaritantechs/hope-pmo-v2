@@ -18897,3 +18897,45 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Neither the driver nor the GMO is told of a report (no notification).
 - A form not yet sent is held in the phone's memory only: closing the app loses it.
 - Not tried on a real handset with its own camera: the browser check used a pretend one.
+
+## Part 280 -- "as admin I should see that gateway too": the Fleet tick and the supervisor's look at the cars (22 Dec 2026)
+
+**1. The owner's words.**
+- 22 Dec 2026, given with the answer of `db/RUN-ME-132` (1, 2, 1), after the driver's car button: "But as admin I should see that gateway too.. or we should have it at role access so that I allow those who aren't drivers who can have it. For supervisory purposes"
+- The standing order of 12 Nov 2026 (CHAT.md section 2): "always Auto default grant all tabs to admin role. i dont have to go manually grant all new tabs i create".
+- CLAUDE.md section 1: the call app never goes down and never slows down. This change is in the call app, so its cost is written in section 4.
+
+**2. How the words were read (each one line to change).**
+- **R1. "That gateway" is the car button in HOPE Calls.** The admin has it with no tick. Anyone else who registers a phone with an access code (a leader) has it when *Magari / Fleet* is ticked for their role on Roles & access. A field officer is not given it by the tick (they sign in with the team code and staff ID), so an officer's phone has the car button only when the officer is a driver.
+- **R2. "For supervisory purposes" is looking only:** the cars of the person's own teams, who drives each, what was sent on a day and the photos. Nothing can be sent or changed from it.
+- **R3. The teams are the ones the access code holds now** (every team for a code with no team limit), read by the server. The phone chooses none.
+- **R4. A day is today or any of the 30 before it.** The old app had no such view to copy.
+
+**3. What it is.**
+- **`api/_lib/auth.js`:** `fleet` is named in `EXTRA_TABS`, so Roles & access offers the tick and the admin holds it.
+- **`api/_lib/call-core.js`:** `callFleetWatch_` is who may (a leader's handset that is not a lost phone, ADMIN or a role or code holding `fleet`); the phone's start says `carWatch`; two names, `api_callFleetWatch` and `api_callFleetPhoto`, behind the lost-phone stop and the same gate, with the teams from the access code as it reads now.
+- **`api/_lib/fleet-watch.js` (new):** the day's look (the active cars of those teams, what each sent, the driver's name; a plate that sent something that day and is not the team's car any more is shown as an earlier car) and one photo at a time, only of a report of those teams. It writes nothing. No phone number, staff ID or access code is in an answer.
+- **`public/call.html`:** the car button also stands for `carWatch`, titled *Magari / Cars*; a watcher opens the list, a driver their own car's page.
+- **`public/mod/fleetdriver.js`:** `FD.watch()`: a day bar with arrows, one card for each car, each report with its figures and words, photos opened on a tap, one request each; signing out forgets it.
+- **`public/mod/admin.js`:** the tick reads *Magari kwenye HOPE Calls, kuangalia tu (timu zake) / The cars in HOPE Calls, to look at (their own teams)*, among the management ticks.
+- **`db/schema.sql`:** `staff_registry.driver_of` is written down. `db/RUN-ME-132` had added it to the live book; the schema file did not hold it, and the column test failed the first read that selected it.
+- **The helper (Claudian-PMO), taught in the same commit:** the card `calls-car-watch`, the ready answers `car-watch` (a leader, on the phone) and `car-watch-tick` (whoever holds User management), and the screen line `fleet`.
+- Portal `BUILD 2026-12-22-g`; call app `CALL_BUILD 2026-12-22-f`. No new database file and no Android file.
+
+**4. Cost (CLAUDE.md section 1 and the Postgres budget).** Nothing on `/api/upload`, a sync, a list or the bell; nothing is written.
+- The phone's start: no new read. A leader's start already reads the access codes and the roles (kept a minute and shared by everybody) for their teams; the tick is read off the same answer. An officer's start reads nothing for this.
+- A look: the phone's registration, then the cars and the day's reports together, then their drivers (4 reads; the access codes and roles only when their minute is over).
+- A photo: the registration, the report's row and one download from the private bucket.
+- The screen's file (the same as the driver's) is fetched only when the car is pressed.
+
+**5. Checked.**
+- `test/fleet-watch.test.mjs` (new): 10 tests through the phone's real door over a made-up book: who is offered the tick and who holds it, the start's `carWatch` with the access codes and roles read once, every refusal, a look writing nothing, the team scoping and no phone or staff numbers in the answer, photos of the person's own teams only, the day window and an earlier car, a team with no car or no driver, and before `db/RUN-ME-132`.
+- `tools/browser-checks/call-driver.mjs`: now 44 checks (27 before): a leader without the tick has no car button; one with it sees the car, its driver and what was sent, has no send button anywhere, opens the photos, goes a day back and forward, and signing out takes the button away; 390 and 360 pixels, no page errors.
+- The helper: 152 cards where there were 151, the new card finds all 12 of its own questions, and the two new ready answers have their keys; four suggested Swahili lines added to the language audit.
+- The full suite: 4,436 tests, all passing (121 seconds).
+
+**6. Not done, said plainly.**
+- The portal still has no fleet screen (the next step): on a computer nobody can look at the pictures yet.
+- A supervisor is not told when a driver sends something (no notification).
+- A phone whose HOPE Calls was already open shows the button after the app is closed and opened again.
+- Not tried on a real handset.
