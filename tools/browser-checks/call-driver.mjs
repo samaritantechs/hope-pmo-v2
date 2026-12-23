@@ -158,6 +158,7 @@ const shape = await page.evaluate(() => { const r = document.querySelector('#she
   return { top: Math.round(r.top), h: Math.round(r.height), w: Math.round(r.width), vh: window.innerHeight, vw: window.innerWidth, menu: Math.round(m.width) }; });
 let ms = await menuState();
 check('13 the car is a screen of its own: the whole height and width of the phone', shape.top === 0 && shape.h === shape.vh && shape.w === shape.vw, JSON.stringify(shape));
+check('13 under the company name the screen says Fleet Maintenance', await page.evaluate(() => (document.querySelector('#fdShell .fdbrand small') || {}).textContent === 'Fleet Maintenance'));
 check('13 on a phone the menu is away, behind a button at least 44 pixels wide, and the page is named', !ms.open && ms.right <= 0 && ms.seen === 'hidden' && shape.menu >= 44 && ms.title === 'Gari / My car', JSON.stringify(ms));
 await page.click('#fdMenu');
 await page.waitForTimeout(400);

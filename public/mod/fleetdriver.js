@@ -176,7 +176,7 @@
   function shellHtml_() {
     var b = S.boot || {};
     var who = driver_() ? 'Dereva / Driver · ' + b.driverOf : (b.role || '');
-    return '<div id="fdShell"><aside class="fdside"><div class="fdbrand">HOPE MICROCREDIT<small>Magari / Cars</small></div><nav class="fdnav" id="fdNav"></nav>'
+    return '<div id="fdShell"><aside class="fdside"><div class="fdbrand">HOPE MICROCREDIT<small>Fleet Maintenance</small></div><nav class="fdnav" id="fdNav"></nav>'
       + '<div class="fdfoot"><b>' + esc(b.name || '') + '</b><span>' + esc(who) + '</span><button type="button" id="fdCalls">📞 Simu / Calls</button></div></aside>'
       + '<div class="fdscrim" id="fdScrim"></div>'
       + '<div class="fdmain"><div class="fdtop"><button type="button" class="fdmenu" id="fdMenu" title="Menyu / Menu" aria-label="Menyu / Menu">☰</button><h1 id="fdTitle"></h1></div>'

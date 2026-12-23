@@ -323,6 +323,12 @@ test('before db/RUN-ME-135: the five reports as before, the other four refused b
   assert.deepEqual((await mine(db, 'd1')).sent.map(s => s.kind), ['morning', 'fault']);
 });
 
+test('under the company name on the cars screen of the phone: Fleet Maintenance (handbook Part 303)', () => {
+  const mod = fs.readFileSync(new URL('../public/mod/fleetdriver.js', import.meta.url), 'utf8');
+  assert.equal((mod.match(/<div class="fdbrand">HOPE MICROCREDIT<small>Fleet Maintenance<\/small><\/div>/g) || []).length, 1);
+  assert.ok(!/<small>Magari \/ Cars<\/small>/.test(mod));
+});
+
 test('the phone page\'s words for the tyres, the equipment and the licence are the server\'s', async () => {
   const mod = fs.readFileSync(new URL('../public/mod/fleetdriver.js', import.meta.url), 'utf8');
   const { TYRE_SIDES, EQUIPMENT_ITEMS, LICENCE_STATUS, MORE_KINDS } = await import('../api/_lib/fleet.js');
