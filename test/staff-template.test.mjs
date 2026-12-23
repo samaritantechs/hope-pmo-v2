@@ -129,7 +129,7 @@ test('a team\'s zone is its GMO\'s, in the script as in the portal, and the row 
     'a GMO is no longer one person however the name was typed (capitals, runs of blanks)');
   // A DASH IS NOT A PERSON, AND NOT A ZONE: the cells are read by the repository's one definition of "nobody named". The
   // list is parse.js's, with the two ways a sheet says it in words: if parse.js changes its list, this says where the copy is.
-  assert.ok(s.includes(String.raw`'^([-\u2010-\u2015_.\u00B7]+|n/?a|none|nil|null|hakuna|0|no[ -].*|\(unassigned\).*)$'::text as nobody`),
+  assert.ok(s.includes(String.raw`'^([-\u2010-\u2015_.\u00B7]+|n/?a|none|nil|null|hakuna|0|no[ -].*|\(unassigned\).*|.*\yvacant\y.*|(.*\ynafasi (iko )?)?wazi)$'::text as nobody`),
     LIST + ' no longer reads a dash, N/A, NONE or "NO GMO" as nobody: teams with the same placeholder in the GMO cell become one GMO\'s teams');
   assert.ok(read('api/_lib/parse.js').includes(String.raw`const NOBODY = /^(?:[-\u2010-\u2015_.\u00B7]+|n\/?a|none|nil|null|hakuna|0)$/i;`),
     'nameOrNull\'s list of what names nobody has changed: carry the change into the `nobody` pattern of ' + LIST + ' and into this test');
@@ -179,10 +179,10 @@ test('a team\'s zone is its GMO\'s, in the script as in the portal, and the row 
   assert.ok(/export function teamsZoned\(teamRows\)/.test(zone) && zone.includes('if (of && of.size === 1) return { ...t, zone: of.values().next().value, zoneFromGmo: true };'),
     'teamsZoned in api/_lib/zone.js is gone, or takes a zone from a GMO whose teams carry more than one: the template names it as the same rule');
   assert.ok(zone.includes(String.raw`const Z = s => cell(s).toUpperCase().replace(/\s+/g, ' ');`), 'zone.js compares a zone without treating runs of blanks as one: the script does');
-  // the one reading of what a cell names lives in parse.js beside nameOrNull since 1 Dec 2026 (handbook Part 186); zone.js asks it and nothing else
+  // the one reading of what a cell names lives in parse.js beside nameOrNull since 1 Dec 2026 (handbook Part 186; the vacant words Part 308); zone.js asks it and nothing else
   const parse = read('api/_lib/parse.js');
-  assert.ok(parse.includes(String.raw`const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))/i;`) && parse.includes("export function leaderCell(v) { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; }"),
-    'a cell is no longer read through nameOrNull and the two words: the script\'s `nobody` pattern is the same list');
+  assert.ok(parse.includes(String.raw`const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))|\bVACANT\b|(?:^|\bNAFASI (?:IKO )?)WAZI$/i;`) && parse.includes("export function leaderCell(v) { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; }"),
+    'a cell is no longer read through nameOrNull and the words for nobody: the script\'s `nobody` pattern is the same list');
   assert.ok(zone.includes("import { leaderCell } from './parse.js';") && /\nconst cell = leaderCell;/.test(zone) && !/NO_ONE|nameOrNull\(/.test(zone.replace(/\/\*[\s\S]*?\*\//g, '')),
     'zone.js reads a cell by a rule of its own again: the template\'s `nobody` would no longer be the same list');
   assert.ok(whole.includes('teamsZoned in api/_lib/zone.js'), LIST + ' no longer points at the portal\'s side of the rule');

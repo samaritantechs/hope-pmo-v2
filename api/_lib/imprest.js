@@ -36,6 +36,7 @@
  *  mechanism every other screen in this system uses -- nothing here re-invents a door.
  */
 import { fetchAll, runQuery } from './supabase.js';
+import { leaderCell } from './parse.js';
 import { num } from './recovery.js';
 import { sendMail, noticeHtml, noticeButton } from './mail.js';
 import { pushTopic, pushCode, pushNoteOf } from './push.js';
@@ -505,9 +506,9 @@ async function resolveRoute_(db, user, routes) {
   let mine = col ? teamRows.filter(t => holder_(t[col], user.name)) : [];
   if (!mine.length && user.teams && user.teams.length) { const own = new Set(user.teams.map(K)); mine = teamRows.filter(t => own.has(K(t.team))); }
   const teams = [...new Set(mine.map(t => String(t.team || '').trim()).filter(Boolean))];
-  const names = [...new Set(mine.map(t => String(t.opm == null ? '' : t.opm).trim()).filter(n => n && !/^(NO[ -]|NONE$|N\/A$|-$|\(UNASSIGNED\))/i.test(n)))];
+  const names = [...new Set(mine.map(t => leaderCell(t.opm)).filter(Boolean))];                // nobody and vacant seats name no confirmer (Part 308)
   let codes = [];
-  try { codes = (await fetchAll(() => db.from('access_codes').select('code, name, role, teams'))).filter(c => K(c.role) === rule.via); }
+  try { codes = (await fetchAll(() => db.from('access_codes').select('code, name, role, teams'))).filter(c => K(c.role) === rule.via && leaderCell(c.name)); }
   catch (e) { codes = []; }
   const mineSet = new Set(teams.map(K));
   const confirmers = codes.filter(c => names.some(n => holder_(c.name, n))

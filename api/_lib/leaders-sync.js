@@ -1,4 +1,5 @@
 import { looseSame, canonNames, wordsOf, cleanName } from './holders.js';
+import { leaderCell } from './parse.js';
 
 /* =======================================================================================
    THE ACCESS CODES HOLD THE LATEST LEADER OF EACH TEAM, AND TEAMS & STAFF FOLLOWS THEM.
@@ -145,7 +146,7 @@ export function planLeaderSync({ teams, codes, cols, colOf, phoneOf = {}, idOf =
   let allTeamsCodes = 0;
   const byName = (a, b) => K(a.name).localeCompare(K(b.name)) || K(a.role).localeCompare(K(b.role))
     || String(a.name).localeCompare(String(b.name)) || String(a.role).localeCompare(String(b.role));   // equal after K: still one order
-  const ordered = (codes || []).filter(c => c && cleanName(c.name)).slice().sort(byName);
+  const ordered = (codes || []).filter(c => c && leaderCell(cleanName(c.name))).slice().sort(byName);   // a vacant seat's code claims nothing (Part 308)
   for (const c of ordered) {
     const name = cleanName(c.name);
     const col = colOf(c.role);

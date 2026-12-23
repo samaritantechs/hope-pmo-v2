@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 23 December 2026** — portal `BUILD 2026-12-23-e` · call app `CALL_BUILD 2026-12-23-d` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 307**.
+**As of 23 December 2026** — portal `BUILD 2026-12-23-f` · call app `CALL_BUILD 2026-12-23-d` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 308**.
 
 ---
 
@@ -235,6 +235,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 23 Dec 2026 | "People should know what level they are at . Not just next level" | **A person is told the level they are at, in plain words, not only the next one.** Said after the stars work (ledger A173). BUILT (#1023, Part 305): a box under the star word with the level held, or below BRONZE before the first. |
 | 23 Dec 2026 | "Zone sorter at report should include gmo name like we did to the sorter in hr" | **The zone choice on the report shows each zone's GMO name, as the HR sorter does.** BUILT (#1024, Part 306, ledger A174): the zone list on the phone's calls report reads ZONE - GMO by HR's own rule (`zoneGmos`, `api/_lib/zone.js`), for every leader who has the list; a name only, never a figure of the GMO. |
 | 23 Dec 2026 | "At user management remove that start over and clearing access. The system is already big and we can't bear that accident.. only new role is advantageous there" | **Roles & access has no button that empties or clears everything.** Said with the card's header pasted. BUILT (#1025, Part 307, ledger A175): Start empty and Clear approvals, their Undo and their server actions are removed; New role alone stays. A chat does not bring a bulk clear back to that card unasked. |
+| 23 Dec 2026 | "At access codes, sometimes the role is vacant I need that opt since I saw writing text No-PMO still takes that leader to admin" | **An empty seat is never a person, anywhere.** BUILT (#1026, Part 308, ledger A167): a Vacant tick on the access code (it writes VACANT); "NO ...", VACANT, WAZI and NAFASI WAZI name nobody to every reader (`leaderCell`, `api/_lib/parse.js`: the one rule; a chat never reads a seat cell by another); saving a code as vacant takes the last holder off Teams & Staff and off the code's HR link. Read as: Hope Admin's list was the "admin"; the vacant code still signs in. |
 | 23 Dec 2026 | "Dakika and mbs they request without filling how much.. they just make a request but accountant should see weekly usage of minutes and bundle before granting which will predict how to serve those who passed" | **A request for minutes or MB carries no amount: the person only asks; before granting, the accountant sees that person's weekly usage of minutes and of mobile data and decides from it.** BUILT (#1019, handbook Part 301, ledger A171). The week is read as the last seven days, today included (one line to change if the owner wants Monday to Sunday). |
 | 23 Dec 2026 | "At accountant those weekly usage of minutes should also show percentage of minutes used into portifolio calls . We could set limit like 50%+ must be portfolio but that's for the future let's first observe the passed requests" | **The accountant's view shows what share of the week's talk minutes went to portfolio customers. No limit is set: a floor such as 50% is for the future, after the requests have been observed; a chat does not add one unasked.** BUILT (#1019, handbook Part 301, ledger A172). |
 
@@ -263,6 +264,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1026 — A vacant seat (23 Dec; handbook Part 308; ledger A167; `api/_lib/parse.js`, `api/_lib/portal-core.js`, `api/_lib/leaders-sync.js`, `api/_lib/imprest.js`, `public/mod/admin.js`; `BUILD 2026-12-23-f`; no SQL).** A Vacant tick on the access code; empty seats (also "No-PMO") are never people; the last holder leaves Teams & Staff and the HR link. The staff-changes template reads the same words (`db/TEMPLATE-staff-changes-from-gmo.sql`, so its engine has a new fingerprint; the parts tool is not in use since 13 Dec, nothing to paste).
 - **#1025 — Start empty and Clear approvals are gone from Roles & access (23 Dec; handbook Part 307; ledger A175; `public/mod/admin.js`, `public/app.html`, `api/_lib/portal-core.js`, `api/_lib/audit.js`; `BUILD 2026-12-23-e`; no SQL).** Their Undo and server actions went too; only New role stays on the card.
 - **#1024 — the calls report's zone list names each zone's GMO (23 Dec; handbook Part 306; ledger A174; `api/_lib/zone.js`, `api/_lib/call-core.js`, `public/call.html`, `CALL_BUILD 2026-12-23-d`; no SQL).** "ZONE - GMO" as HR's list reads it; the value stays the plain zone. No read added to the call app.
 - **#1023 — the star card says the level a person is at (23 Dec; handbook Part 305; ledger A173; `public/call.html`, `CALL_BUILD 2026-12-23-c`; no SQL).** A box under the star word: the level held, or "Chini ya BRONZE / Below BRONZE". The word under the stars at the top of the screen is unchanged.
@@ -2817,6 +2819,7 @@ point), disables the old one, and tells the owner. Disable, never delete: the hi
 
 ## 8. Waiting on someone
 
+- **The owner: an access code now has a Vacant tick (User management, the code, under the name); tick it and save (23 Dec; section 4, #1026; Part 308). The vacant code still signs in: change it if the person who left knows it. Nothing to run; reload the portal once.**
 - **The owner: User management's Roles & access now has only New role; Start empty and Clear approvals are gone (23 Dec; section 4, #1025; Part 307). Nothing to run; reload the portal once.**
 - **The owner: the zone list on the calls report now names each zone's GMO (23 Dec; section 4, #1024; Part 306). Nothing to run.** A manager sees the GMO's name there too, never that GMO's figures: say so if only those who see the GMO's line should see the name.
 - **The owner: the star card now shows the level a person is at in a box, "Chini ya BRONZE / Below BRONZE" before the first level (23 Dec; section 4, #1023; Part 305). Nothing to run.** Give a name for the people below BRONZE and it can be used.

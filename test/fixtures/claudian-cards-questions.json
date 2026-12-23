@@ -4215,6 +4215,20 @@
    "Why can I only tap the approved rows on the applications list?",
    "Nawezaje kufanya ufuatiliaji wa ombi lililopitishwa?",
    "Is there a customer card for approved applications?"
+  ],
+  "admin-vacant-seat": [
+   "kuna nafasi wazi ya meneja, nifanyeje kwenye msimbo wake",
+   "tunaandika No-PMO kwenye jina ila bado inaonekana kama kiongozi, kwanini",
+   "nawekaje msimbo ambao hauna mtu kwa sasa",
+   "GMO ameacha kazi na bado hakuna mbadala, niweke nini kwenye msimbo wake",
+   "How do I mark a role as vacant on an access code?",
+   "the manager seat is empty, how do I stop Hope Admin listing it as a new leader",
+   "nafasi iko wazi, je inahesabiwa kwenye bodi za viongozi",
+   "jina la aliyeondoka bado linaonekana kwenye timu na wafanyakazi ingawa nafasi ni wazi",
+   "vacant position, what happens to the old leader name on Teams and Staff",
+   "hakuna mtu kwenye nafasi ya recovery, niandike nini kwenye msimbo",
+   "does a vacant code still let someone sign in",
+   "nikiweka vacant, rekodi ya HR ya aliyeondoka inabadilika"
   ]
  }
 }

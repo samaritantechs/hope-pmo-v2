@@ -67,9 +67,9 @@ const rnd = n => {
 };
 const pick = a => a[rnd(a.length)];
 const ZONES = ['ZONE A', 'ZONE B', 'ZONE C-D', 'Zone E', 'zone f', 'ZONE AA', 'NORTH WEST', 'NONE SUCH'];
-const GMOS = ['GMO ONE', 'GMO  TWO', 'Gmo Three', 'G. FOUR', 'GMO ÉLISE', 'NOEL NOBODY'];
+const GMOS = ['GMO ONE', 'GMO  TWO', 'Gmo Three', 'G. FOUR', 'GMO ÉLISE', 'NOEL NOBODY', 'WAZIRI SAMPLE', 'WAZI SAMPLE'];
 // what a cell can hold instead of a name: these name nobody (nameOrNull in api/_lib/parse.js, and the words a sheet uses)
-const NOBODY = ['-', '--', '\u2014', '_', '.', 'N/A', 'na', 'None', 'NIL', 'null', 'hakuna', '0', 'NO GMO', 'no-one', '(unassigned)', '(Unassigned) yet'];
+const NOBODY = ['-', '--', '\u2014', '_', '.', 'N/A', 'na', 'None', 'NIL', 'null', 'hakuna', '0', 'NO GMO', 'no-one', '(unassigned)', '(Unassigned) yet', 'VACANT', 'Vacant - PMO', 'PMO VACANT', 'wazi', 'NAFASI WAZI', 'Nafasi iko wazi'];
 // the blanks a cell pasted from Excel or WhatsApp carries: a no-break space, a tab, a line break
 const BLANKS = [' ', '  ', '\u00A0', '\t', '\n', ' \u00A0 ', '\u2009', '\u3000'];
 const dressGmo = s => {
