@@ -40,7 +40,7 @@ import { fetchAll, runQuery } from './supabase.js';
 export const AUDITED = new Set([
   // teams & staff
   'saveTeam', 'deleteTeam', 'leaderPhoneSet', 'leaderStaffIdSet', 'saveStaffTeams', 'saveRole', 'deleteRole',
-  'saveAccessCode', 'deleteAccessCode', 'changeMyCode', 'phoneLost', 'phoneLostRow', 'leadersSync', 'leadersSyncUndo',
+  'saveAccessCode', 'deleteAccessCode', 'unlinkStaffId', 'changeMyCode', 'phoneLost', 'phoneLostRow', 'leadersSync', 'leadersSyncUndo',
   'saveCallAgent', 'removeCallUser', 'saveOfficerAccount', 'deleteOfficerAccount',
   // settings & the system switch
   'settingSet', 'settingDelete', 'systemOpenSet', 'linkRolesSet', 'commissionSave', 'announceSave',

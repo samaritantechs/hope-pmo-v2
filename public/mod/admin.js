@@ -746,6 +746,12 @@ function acSortSelect_(card, rows){
     + '</select>'
     + ' <span id="' + card.shown + '"></span>';
 }
+/* WHOSE HR RECORD A SIGN-IN CARRIES (handbook Part 314), under its name; the red chip says HR's name for it has nothing in common with the sign-in's. */
+function acHrLine_(x){
+  if (!x || !x.hr) return '';
+  return '<div class="fldnote">HR: ' + esc(x.hr.name || '—') + ' · ' + esc(x.hr.id)
+    + (x.hr.odd ? ' <span class="chip bad">jina haliendani / name does not match</span>' : '') + '</div>';
+}
 function acCard_(ac){
   var rows = (ac && ac.rows) || [];
   return '<div class="card"><div class="card-h">Misimbo ya kuingia / Access codes'
@@ -755,7 +761,7 @@ function acCard_(ac){
         + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
       + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody id="acBody">'
       + rows.map(function(x, i){
-          return '<tr data-aci="' + i + '" data-acr="' + esc(acRoleKey_(x)) + '"><td>'+esc(x.name)+(x.vacant ? ' <span class="chip mut">nafasi wazi / vacant</span>' : '')+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
+          return '<tr data-aci="' + i + '" data-acr="' + esc(acRoleKey_(x)) + '"><td>'+esc(x.name)+(x.vacant ? ' <span class="chip mut">nafasi wazi / vacant</span>' : '')+acHrLine_(x)+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
             // A code with no team list, or an EMPTY one, holds every team (auth.js reads both that way): the cell says ALL for both, never a blank.
             + '<td>'+(x.lost ? '&mdash;' : esc(x.teams && x.teams.length ? x.teams.join(', ') : 'ALL'))+'</td>'
             // The supervisor as a NAME -- the code it is stored as is a password.
@@ -1278,6 +1284,10 @@ function codeForm(x){
       + '<label class="chk" style="margin-top:6px"><input type="checkbox" id="kVacant"'+(x && x.vacant ? ' checked' : '')+'> Nafasi iko wazi, hakuna mtu / Vacant: nobody holds this seat</label>'
       + '<div class="fldnote">Hahesabiwi kama kiongozi popote; jina la aliyeondoka linaondoka kwenye Timu na Wafanyakazi. Msimbo bado unafungua mfumo: ubadilishe kama aliyeondoka anaujua.'
         + ' / Counted as nobody anywhere; the last holder\'s name comes off Teams &amp; Staff. The code still opens the system: change it if the person who left knows it.</div></div>'
+    + (x && x.hr ? '<div class="fld"><label>Rekodi ya HR / HR record</label>' + acHrLine_(x)
+      + (x.code === '••••' ? '' : '<button class="btn sm ghost" id="kUnlink" style="margin-top:6px">Ondoa Staff ID / Remove Staff ID</button>'
+        + '<div class="fldnote">Ondoa ikiwa si ya mtu huyu: ataweka yake mwenyewe akiingia tena. / Remove it if it is not this person\'s: they type their own at their next sign-in.</div>')
+      + '</div>' : '')
     + '<div class="fld"><label>Wadhifa / Role</label><input id="kRole" list="roleList" value="'+esc(x?x.role:'')+'">'
       + '<datalist id="roleList">'+roles.map(function(r){ return '<option value="'+esc(r)+'">'; }).join('')+'</datalist></div>'
     + '<div class="fld"><label>Timu / Teams (ALL au orodha)</label><input id="kTeams" value="'+esc(x&&x.teams?x.teams.join(', '):'ALL')+'">'
@@ -1352,8 +1362,16 @@ function codeForm(x){
         var zoned = registryTold_(r && r.registry);       // and, for a GMO's code, to the GMO's zone in HR staff data (handbook Part 250)
         msg += zoned.text;
         if (r && r.vacant) msg += ' Nafasi iko wazi: hahesabiwi kama mtu. / Vacant seat: counted as nobody.';
-        toast(msg, !!(r && r.note) || told.warn || zoned.warn); closeDrawer(); render();
+        if (r && r.linkRemoved) msg += ' Staff ID ya mwenye msimbo wa zamani imeondolewa: jina jipya si la mtu huyo. / The last holder\'s Staff ID was removed: the new name is not that person.';
+        toast(msg, !!(r && r.note) || !!(r && r.linkRemoved) || told.warn || zoned.warn); closeDrawer(); render();
       })
+      .catch(function(e){ toast(String(e.message||e), true); });
+  };
+  var un = document.getElementById('kUnlink');
+  if (un) un.onclick = function(){
+    if (!confirm('Ondoa Staff ID ' + x.hr.id + ' kwenye msimbo wa ' + x.name + '?\n\nRemove staff ID ' + x.hr.id + ' from this sign-in? The code stays.')) return;
+    srv('unlinkStaffId', { code:x.code, name:x.name })
+      .then(function(){ toast('Staff ID imeondolewa. / Staff ID removed.'); closeDrawer(); render(); })
       .catch(function(e){ toast(String(e.message||e), true); });
   };
   var del = document.getElementById('kDel');

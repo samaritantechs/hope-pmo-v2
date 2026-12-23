@@ -15,7 +15,7 @@ import { expdfMine } from './expdf.js';
 import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
-import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN } from './staff-id-link.js';
+import { staffIdClaim, takeStaffId, STAFF_ID_TAKEN_PHONE, STAFF_ID_NAME_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN, CALL_ID_NAME } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
@@ -722,7 +722,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     let typedFault = typedStaffIdKey ? null : CALL_ID_BLANK;
     let linkedCard = false;                       // nothing typed, and the code already carries a card HR holds
     if (effectiveStaffId) {
-      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, status').eq('id', effectiveStaffId).maybeSingle();
+      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, name, status').eq('id', effectiveStaffId).maybeSingle();
       if (typedStaffIdKey && !staffErr && !(leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE')) typedFault = leaderStaffRow ? CALL_ID_INACTIVE : CALL_ID_UNKNOWN;
       linkedCard = !typedStaffIdKey && !!leaderStaffRow;
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
@@ -733,8 +733,14 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
              access codes by the staff ID, made only where the write below is about to happen (a sign-in that types nothing, or the staff ID
              the code already carries, never gets here), and a refusal in words when another sign-in under another name already carries it:
              the sign-in is the one place the person is looking at, so it is said HERE, and the box left empty signs them in as before.
-             `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself. */
-          if (await staffIdOnAnotherName(db, leaderStaffRow.id, { code, name: u.name }) === true) throw new Error(await idRequired_(db, u.role) ? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE);
+             `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself.
+             WHOSE IT IS (handbook Part 314): HR's name for the ID is read too. A name with nothing in common is refused; a wrong link on a sign-in
+             that could not be that person is taken off when this one clearly is, so the owner of an ID is never stopped by somebody else's mistake. */
+          const claim = await staffIdClaim(db, leaderStaffRow, { code, name: u.name, role: u.role });
+          if (claim && !(claim.ok && (!claim.take || await takeStaffId(db, leaderStaffRow.id, claim.take, u.name)))) {
+            const must = await idRequired_(db, u.role);
+            throw new Error(claim.why === 'name' ? (must ? CALL_ID_NAME : STAFF_ID_NAME_PHONE) : (must ? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE));
+          }
           // The write is allowed to fail in total silence: a database that has not yet run
           // RUN-ME-114 has no such column, and that must never slow or block this sign-in --
           // the link is pure enrichment, same spirit as upsertSheddingCol_ above.

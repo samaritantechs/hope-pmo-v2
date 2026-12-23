@@ -253,7 +253,7 @@ test('the page says what the save did to the GMO\'s zone, or why it did not (reg
   // the save of a code says it, in the one toast, and a skipped zone can turn the toast red
   assert.ok(/registryTold_\(r && r\.registry\)/.test(admin), 'the save asks the helper for the registry line');
   assert.ok(/msg \+= zoned\.text;/.test(admin), 'and puts the line into the message');
-  assert.ok(/toast\(msg, !!\(r && r\.note\) \|\| told\.warn \|\| zoned\.warn\)/.test(admin), 'and the toast turns red for a skipped zone as it does for the other warnings');
+  assert.ok(/toast\(msg, !!\(r && r\.note\) \|\| !!\(r && r\.linkRemoved\) \|\| told\.warn \|\| zoned\.warn\)/.test(admin), 'and the toast turns red for a skipped zone as it does for the other warnings');
 });
 
 test('the save of a code does it in this order: the sheet, the other leaders, then the HR zone; and only there', () => {
