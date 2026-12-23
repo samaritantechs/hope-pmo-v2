@@ -290,7 +290,7 @@ test('THE NUMBERS A CARD STATES ARE THE CODE\'S OWN: the demand notice\'s D.C, t
   assert.match(PORTAL, /if \(newCode\.length < 6\)/); assert.match(card('admin-access-codes'), /\(6\+ letters or digits\)/);
   assert.match(PORTAL, /codeKeyOf\(code\)\.length < 4/); assert.match(card('admin-team-code-handsets'), /needs 4\+ letters or digits/);
   // the phone's minimum seconds, as the glossary and the answers say it
-  assert.equal(num(/export const CALL_MIN_SECS_DEFAULT = (\d+);/, CALLC, 'CALL_MIN_SECS_DEFAULT'), 5);
+  assert.equal(num(/export const CALL_MIN_SECS_DEFAULT = (\d+);/, src('api/_lib/reached.js'), 'CALL_MIN_SECS_DEFAULT'), 5);
   // the two figures of the earners' card and the Legal tab, as the screens print them
   assert.match(LEGALMOD, /Recovered|Imerejeshwa/);
 });

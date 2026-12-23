@@ -986,7 +986,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-23-h';
+var BUILD = '2026-12-23-i';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -5021,6 +5021,8 @@ function chipFor(s){
 var XD_WORDS = { day:   { pill: 'Leo / Daily',    cur: 'Leo / today',         of: 'siku ya / day',    base: 'orodha ya awali ya siku / the day’s initial deck',           rec: 'Marejesho ya leo / Daily recovered' },
                  week:  { pill: 'Wiki / Weekly',  cur: 'Wiki hii / this week', of: 'wiki ya / week of', base: 'jumla ya siku / the sum of the days',                        rec: 'Marejesho ya wiki / Weekly recovered' },
                  month: { pill: 'Mwezi / Monthly', cur: 'Mwezi huu / this month', of: 'mwezi wa / month', base: 'orodha ya kwanza ya mwezi / the month’s first deck',      rec: 'Marejesho ya mwezi / Monthly recovered' } };
+/* A CALL IS A NUMBER TALKED TO (23 Dec): the minimum a call must pass, in words, from the figure the server counted by (none when it read no calls). */
+function xdMin_(d){ var n = d && d.minSecs; return n == null ? { sw: 'kiwango cha chini cha sekunde', en: 'the minimum seconds' } : { sw: 'sekunde ' + n, en: n + ' seconds' }; }
 function xdSpan_(d){ var p = XD_WORDS[d.period] || XD_WORDS.day; return p.of + ' ' + (d.period === 'month' ? String(d.from||'').slice(0,7) : (d.from||'')) + (d.period === 'day' ? '' : ' → ' + (d.to||'')); }
 /* THE WEEK IS THE SUM OF ITS DAYS ("the weekly expected def report ain't summing right by officer for what they
    added up during the days in the week"): say so under the cards, and say which days were added and which were not
@@ -5165,9 +5167,10 @@ VIEWS.expdfrep = function(){
              {key:'offCode', label:'Off code', kind:'text', title:'Timu za kitabu chake ambazo code yake ya kuingia haizioni, kwa hiyo hawezi kuona wateja hao. / Teams of this leader\u2019s book that their own access code does not hold, so they cannot see those customers.',
               get:function(r){ var a = r.offCode || []; return a.length ? a.length + ' · ' + a.slice(0, 3).join(', ') + (a.length > 3 ? ' +' + (a.length - 3) : '') : ''; },
               cls:function(r){ return r.offCode && r.offCode.length ? 'bad' : ''; }},
-             {key:'calls', label:'Calls', kind:'num', title:'Simu za portfolio wiki hii kwa wateja wa orodha yake, wadhamini wao na namba nyingine zilizorekodiwa (ANA NAMBA NYINGINE); namba moja kwa siku ni simu moja. / Portfolio calls this week to the customers on their list, their guarantors and the other numbers recorded under ANA NAMBA NYINGINE; one number per day is one call.',
+             {key:'calls', label:'Calls', kind:'num', title:'Namba za portfolio zilizozungumzwa nazo zaidi ya ' + xdMin_(d).sw + ' (wateja wa orodha yake, wadhamini wao na ANA NAMBA NYINGINE); namba moja kwa siku mara moja. / Portfolio numbers talked to for longer than ' + xdMin_(d).en + ' (the customers on their list, their guarantors and ANA NAMBA NYINGINE); a number once a day.',
               cls:function(r){ return r.inCalls===false ? 'mut' : (r.calls>0 ? 'good' : ''); }},
-             {key:'talk', label:'Talk', kind:'dur', title:'Muda wa simu hizo / Talk time of those calls'},
+             {key:'dials', label:'Majaribio', kind:'num', title:'Kila jaribio la namba hizo, likipokelewa au la / Every dial to those portfolio numbers, answered or not'},
+             {key:'talk', label:'Talk', kind:'dur', title:'Muda wa majaribio hayo yote / Talk time of all those dials'},
              {key:'comments', label:'Comments', kind:'num', title:'Maoni yaliyoandikwa kwa jina lake wiki hii kwa wateja hao / Follow-up comments written under this name this week on those customers',
               cls:function(r){ return r.comments>0 ? 'good' : ''; }},
              col('initial','Initial','money'),
@@ -5175,7 +5178,7 @@ VIEWS.expdfrep = function(){
             .concat(xdDayCols_(d)).concat([
              {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }},
              col('pct','Rec %','pct')]),
-            xdDayTotals_(d, sec.totals, {opm:'', leader:'', teams:'', customers:sec.totals.customers, calls:sec.totals.calls, talk:sec.totals.talk, comments:sec.totals.comments,
+            xdDayTotals_(d, sec.totals, {opm:'', leader:'', teams:'', customers:sec.totals.customers, calls:sec.totals.calls, dials:sec.totals.dials, talk:sec.totals.talk, comments:sec.totals.comments,
              initial:sec.totals.initial, arrears:sec.totals.arrears, recovered:sec.totals.recovered, pct:sec.totals.pct}));
         }).join('')
       /* A week only: a customer on some day's own initial deck, missing that same day's own
@@ -5192,7 +5195,7 @@ VIEWS.expdfrep = function(){
            {key:'primaryName', label:'Siku / Day', kind:'text', title:'Siku ya mzunguko kwa tarehe ya awali ya mkopo / Cycle day, from the loan’s own disbursement date'},
            col('initial','Initial','money'),
            {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }}]) : '')
-      + '<div class="mut" style="font-size:11.5px;margin:6px 0">Simu = namba moja kwa siku, za portfolio tu, kwa wateja, wadhamini na namba nyingine zilizorekodiwa za orodha yake, katika kipindi hiki; jina lisilosajiliwa HOPE Calls linasoma 0 (kijivu). Maoni = yaliyoandikwa kwa jina lake katika kipindi hiki kwa wateja hao. / A call is one number per day, portfolio only, to the customers, guarantors and recorded other numbers of their list, in this period; a name not registered in HOPE Calls reads 0 (grey). Comments are those written under this name in this period on these customers.</div>';
+      + '<div class="mut" style="font-size:11.5px;margin:6px 0">Simu = namba za portfolio zilizozungumzwa nazo zaidi ya ' + xdMin_(d).sw + ', namba moja kwa siku mara moja; Majaribio = kila jaribio la namba hizo. Kwa wateja, wadhamini na namba nyingine zilizorekodiwa za orodha yake, katika kipindi hiki; jina lisilosajiliwa HOPE Calls linasoma 0 (kijivu). Maoni = yaliyoandikwa kwa jina lake katika kipindi hiki kwa wateja hao. / A call is a portfolio number talked to for longer than ' + xdMin_(d).en + ', a number once a day; Majaribio are every dial to them. To the customers, guarantors and recorded other numbers of their list, in this period; a name not registered in HOPE Calls reads 0 (grey). Comments are those written under this name in this period on these customers.</div>';
     // The whole book behind the three boards, so a leader's row can be opened to the customer.
     S.rows = [];
     S.cols = [];
@@ -5223,16 +5226,16 @@ function xdLeaderOpen_(role, leader, weekOf, wantDay){
           + (d.pastWeek ? ' · kama ilivyokuwa / as it stood ' + esc(d.asOfDate||'') : '') + '</div>');
     var html = '<div class="kpis">'
       + kpi('Wateja / Customers', money(t.customers), 'kwenye mzunguko wake katika kipindi hiki / in their rotation this period')
-      + kpi('Simu za portfolio / Portfolio calls', money(t.calls), money(t.dials)+' dials · '+money(t.reached)+' wateja / customers · '+mins(t.talk)+' talk', t.calls?'good':'bad')
+      + kpi('Simu za portfolio / Portfolio calls', money(t.calls), money(t.dials)+' majaribio / dials · '+money(t.reached)+' wateja waliopatikana / customers reached · '+mins(t.talk)+' talk', t.calls?'good':'bad')
       + kpi('Maoni / Comments', money(t.comments), money(t.commented)+' wateja / customers', t.comments?'good':'bad')
       + kpi('Marejesho / Recovered', money(t.recovered), (t.pct==null?'—':t.pct+'%')+' ya awali / of initial · '+money(t.recoveredCustomers)+' wateja / customers', t.recovered>0?'good':'')
       + '</div>'
       + (d.inCalls ? '' : '<div class="note">Hakuna afisa wa HOPE Calls aliyelinganishwa na <b>'+esc(d.leader)+'</b> — kwa namba yake ya Teams &amp; Staff ('+esc(d.role)+' NO), wala kwa jina — hivyo simu zinasoma 0. Weka namba yake kwenye Teams &amp; Staff ili alinganishwe kwa namba. / Nobody in HOPE Calls matches <b>'+esc(d.leader)+'</b> — by the number on Teams &amp; Staff ('+esc(d.role)+' NO) or by name — so calls read 0. Put the leader’s number on Teams &amp; Staff and the match is by number.</div>')
       + (d.hasBaseline ? '' : '<div class="note">Orodha ya awali ya kipindi hiki haipo — marejesho yanasoma 0. / No initial deck for this period, so recovery reads 0.</div>')
       + xdLaterNote_(d)
-      + '<div class="mut" style="font-size:11.5px;margin:6px 0">Simu = namba moja kwa siku (dials kando yake), za portfolio tu, kwa wateja, wadhamini na namba nyingine zilizorekodiwa (ANA NAMBA NYINGINE) za orodha hii, katika kipindi hiki. Maoni = yaliyoandikwa kwa jina lake katika kipindi hiki kwa wateja hao. / A call is one number per day (dials beside it), portfolio calls only, to the customers, guarantors and recorded other numbers on this list, in this period. Comments are those written under this name in this period on these customers.</div>';
+      + '<div class="mut" style="font-size:11.5px;margin:6px 0">Simu = namba za portfolio zilizozungumzwa nazo zaidi ya ' + xdMin_(d).sw + ', namba moja kwa siku mara moja; Majaribio = kila jaribio la namba hizo, za wateja, wadhamini na namba nyingine zilizorekodiwa (ANA NAMBA NYINGINE) za orodha hii, katika kipindi hiki. Maoni = yaliyoandikwa kwa jina lake katika kipindi hiki kwa wateja hao. / A call is a portfolio number talked to for longer than ' + xdMin_(d).en + ', a number once a day; Majaribio are every dial to the customers, guarantors and recorded other numbers on this list, in this period. Comments are those written under this name in this period on these customers.</div>';
     var cols = [col('full_name','Customer'), col('ref','REF'), col('team','Team'), col('cycle','Cycle'),
-          col('calls','Calls','num'), col('dials','Dials','num'), col('lastCall','Last call','date'),
+          col('calls','Calls','num'), col('dials','Majaribio','num'), col('lastCall','Last call','date'),
           col('comments','Comments','num'), col('lastStatus','Last status'), col('lastComment','Last comment'),
           col('initial','Initial','money'), {key:'arrears', label:'Arrears now', kind:'money', cls:function(){ return 'bad'; }}]
           .concat(xdDayCols_(d))
@@ -5313,7 +5316,7 @@ function xdDayBody_(d, x){
   var t = x.totals || {};
   var html = '<div class="kpis">'
     + kpi('Wateja / Customers', money(t.customers), 'kwenye orodha yake ' + dt + ' / on their list that day')
-    + kpi('Simu za portfolio / Portfolio calls', money(t.calls), money(t.dials)+' dials \u00b7 '+money(t.reached)+' wateja / customers \u00b7 '+xdMins_(t.talk)+' talk', t.calls?'good':'bad')
+    + kpi('Simu za portfolio / Portfolio calls', money(t.calls), money(t.dials)+' majaribio / dials \u00b7 '+money(t.reached)+' wateja waliopatikana / customers reached \u00b7 '+xdMins_(t.talk)+' talk', t.calls?'good':'bad')
     + kpi('Maoni / Comments', money(t.comments), money(t.commented)+' wateja / customers', t.comments?'good':'bad')
     + kpi('Marejesho / Recovered', money(t.recovered), (t.pct==null?'\u2014':t.pct+'%')+' ya awali / of initial \u00b7 '+money(t.recoveredCustomers)+' wateja / customers', t.recovered>0?'good':'')
     + '</div>'
@@ -5321,7 +5324,7 @@ function xdDayBody_(d, x){
     + '<div class="mut" style="font-size:11.5px;margin:6px 0">Hii ni kadi ya siku ' + esc(nm) + ': wateja wa mzunguko wa siku hiyo, orodha yake ya awali dhidi ya ya mwisho wa siku hiyo, na simu na maoni ya siku hiyo kwa wateja hao. Kazi ya siku nyingine kwa mteja huyu ipo kwenye Wiki. / '
     + 'This is the daily card for ' + esc(nm) + ': that day\u2019s rotation list, the day\u2019s own initial deck against its own current one, and that day\u2019s calls and comments on those customers. Work done on another day counts in the Week tab.</div>';
   var cols = [col('full_name','Customer'), col('ref','REF'), col('team','Team'), col('cycle','Cycle'), col('status','Status'),
-    col('calls','Calls','num'), col('dials','Dials','num'), col('lastCall','Last call','date'),
+    col('calls','Calls','num'), col('dials','Majaribio','num'), col('lastCall','Last call','date'),
     col('comments','Comments','num'), col('lastStatus','Last status'), col('lastComment','Last comment'),
     col('initial','Initial','money'), {key:'arrears', label:'Arrears', kind:'money', cls:function(){ return 'bad'; }},
     {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }}];

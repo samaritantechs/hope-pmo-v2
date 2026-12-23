@@ -470,7 +470,8 @@ const BUDGETS = [
      week, the replacement numbers recorded under ANA NAMBA NYINGINE (only when there are
      calls to match), and the leaders' comments of the week. Never one read per leader. This
      fixture names no leader with a book, so none of the four is made here; the ceiling is the
-     live shape. */
+     live shape. Since 23 Dec 2026 (Part 312) a fifth, one row, beside the calls when there are
+     calls to read: the minimum seconds that make a dial a call. */
   ['Rotation report (expdf)', 'expdfReport',         {}, ADMIN, 13,  2000,  12, 1700],
   /* The same report for a week (Monday's deck is one more read) and for a month (the month's
      first deck: one date query and one deck read more). The day, the default, reads neither. */

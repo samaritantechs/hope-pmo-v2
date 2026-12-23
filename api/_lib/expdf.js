@@ -3,6 +3,7 @@ import { teamAllowed } from './auth.js';
 import { todayKey, currentWeekday, weekMondayKey, isoWeekday, addDaysKey, weekdayOfKey } from './time.js';
 import { latestSnapshot, latestSnapshotDate } from './snapshots.js';
 import { num } from './recovery.js';
+import { outcomeOf, callMinSecsOf, CALL_MIN_SECS_DEFAULT } from './reached.js';
 import { cachedAnswer } from './answer-cache.js';
 import { isSettled } from './settled.js';
 
@@ -667,16 +668,20 @@ export async function expdfMine(db, user, { all = false, weekly = false, scope =
      "Add columns of No of calls + duration (calls among the assigned expected customer,
       guarantor & ana namba nyingine in them), and no of comments"
 
-   A CALL is one number per day (the Calls report's own rule; the dials sit beside it),
-   portfolio only, made from the HOPE Calls account(s) registered under the leader's name, to
-   one of the book's customers: by the REF the sync stamped, or by the number dialled -- the
-   customer's, the guarantor's, or a replacement number an officer recorded under ANA NAMBA
-   NYINGINE (followup_comments.new_number). A COMMENT is one written under the leader's name
-   in the week on one of those customers. A call to somebody else's customer counts nowhere.
+   A CALL IS A NUMBER TALKED TO (23 Dec 2026: "same as Ripoti or pmo calls in presentation / We count reachability bro",
+   "Reached is the no of calls / On customers, guarantor and ana no nyingine"): a portfolio number spoken to for longer than the minimum
+   seconds (reached.js), once a day however often it was rung. MAJARIBIO ("portifolio dials as majaribio") are every dial to those
+   numbers, answered or not; talk time is that of all of them; the customers reached are the ones with a call, and "Last call" is the last
+   time they were talked to. A dial counts when it is
+   portfolio, made from the HOPE Calls account(s) registered under the leader's name, to one of the book's customers: by the REF the sync
+   stamped, or by the number dialled -- the customer's, the guarantor's, or a replacement number an officer recorded under ANA NAMBA
+   NYINGINE (followup_comments.new_number). A COMMENT is one written under the leader's name in the week on one of those customers. A call
+   to somebody else's customer counts nowhere.
 
-   Four reads for the whole report, whatever its size: the HOPE Calls roster (three columns),
-   the leaders' portfolio calls of the week, the replacement numbers (only when there are
-   calls to match), and the leaders' comments of the week.
+   Five reads for the whole report, whatever its size: the HOPE Calls roster (three columns),
+   the leaders' portfolio calls of the week, the setting "Minimum seconds to count a call" (one row,
+   beside the calls), the replacement numbers (only when there are calls to match), and the leaders'
+   comments of the week.
 
    WHO IS WHO. "Hakuna afisa wa HOPE Calls aliyesajiliwa kwa jina SULEIMAN MPOKI MWASUNGA" --
    he was registered, under another spelling of the same name. Teams & Staff and the HOPE
@@ -701,9 +706,14 @@ export function sameName(a, b) {
 function bad_(msg) { const e = new Error(msg); e.status = 400; throw e; }
 const per_ = () => ({ calls: new Set(), dials: 0, talk: 0, lastCall: null, comments: 0, lastComment: null, lastStatus: null, lastAt: null });
 
+/* The setting "Minimum seconds to count a call", by its own key; what cannot be read is the setting's default, as everywhere else. */
+async function minSecs_(db) {
+  try { const { data } = await db.from('settings').select('value').eq('key', 'CALL_MIN_SECS').maybeSingle(); return callMinSecsOf(data && data.value); }
+  catch (e) { return CALL_MIN_SECS_DEFAULT; }
+}
 export async function weekWork(db, books, weekOf, weekEnd, { perDay = false } = {}) {
   const work = {};
-  for (const b of books) work[b.key] = { dayNums: new Set(), dials: 0, talk: 0, connected: new Set(), called: new Set(),
+  for (const b of books) work[b.key] = { dayNums: new Set(), dials: 0, talk: 0, reached: new Set(),
     comments: 0, commented: new Set(), per: {}, recent: [], days: {} };
   const named = books.filter(b => b.leader && b.leader !== '(unassigned)' && b.rows.length);
   for (const b of named) b.phones = new Set((b.phones ? [...b.phones] : []).concat(b.rows.map(r => nine_(r.leaderPhone))).filter(Boolean));
@@ -745,13 +755,14 @@ export async function weekWork(db, books, weekOf, weekEnd, { perDay = false } = 
   }
   const ids = Object.keys(idBooks);
 
-  // 2. Their portfolio calls of the week.
-  let calls = [];
+  // 2. Their portfolio calls of the week, and beside them the minimum a call must last to have reached its number.
+  let calls = [], min = null;
   if (ids.length) {
-    try {
-      calls = await fetchAll(() => db.from('call_logs').select('user_id, phone, ref, call_date, duration, outcome')
-        .in('user_id', ids).gte('call_date', weekOf).lte('call_date', weekEnd).eq('portfolio', true));
-    } catch (e) { calls = []; }
+    [calls, min] = await Promise.all([
+      fetchAll(() => db.from('call_logs').select('user_id, phone, ref, call_date, duration, outcome')
+        .in('user_id', ids).gte('call_date', weekOf).lte('call_date', weekEnd).eq('portfolio', true)).catch(() => []),
+      minSecs_(db),
+    ]);
   }
   // 3. The replacement numbers officers recorded (ANA NAMBA NYINGINE), so a call to one counts
   //    for the customer it was recorded under even where the sync did not stamp the REF.
@@ -774,9 +785,10 @@ export async function weekWork(db, books, weekOf, weekEnd, { perDay = false } = 
      and a call or a comment counts on a day only for them, by the same matching, so a day tab reads what the daily card for that day reads.
      Same rows, same two reads as the week: nothing here asks the database for more. */
   const dayIndex = (b, day) => { b._didx = b._didx || {}; return b._didx[day] || (b._didx[day] = indexOf(b.rows.filter(r => r.byDay && r.byDay[day]))); };
-  const dayWork = (w, day) => w.days[day] || (w.days[day] = { dayNums: new Set(), dials: 0, talk: 0, connected: new Set(), called: new Set(),
+  const dayWork = (w, day) => w.days[day] || (w.days[day] = { dayNums: new Set(), dials: 0, talk: 0, reached: new Set(),
     comments: 0, commented: new Set(), per: {}, recent: [] });
   for (const c of calls) {
+    const talked = outcomeOf(c, min) === 'CONNECTED';          // every dial is a try (majaribio); only this is a call
     for (const b of (idBooks[c.user_id] || [])) {
       const { refSet, byPhone } = index(b);
       const ref = refSet.has(K(c.ref)) ? K(c.ref) : (byPhone[nine_(c.phone)] || null);
@@ -785,19 +797,23 @@ export async function weekWork(db, books, weekOf, weekEnd, { perDay = false } = 
         const dref = di.refSet.has(K(c.ref)) ? K(c.ref) : (di.byPhone[nine_(c.phone)] || null);
         if (dref) {
           const dw = dayWork(work[b.key], day), dk = day + '|' + nine_(c.phone), dp = dw.per[dref] || (dw.per[dref] = per_());
-          dp.calls.add(dk); dp.dials++; dp.talk += num(c.duration);
-          if (!dp.lastCall || String(c.call_date) > dp.lastCall) dp.lastCall = String(c.call_date);
-          dw.dayNums.add(dk); dw.dials++; dw.talk += num(c.duration); dw.called.add(dref);
-          if (K(c.outcome) === 'CONNECTED') dw.connected.add(dk);
+          dp.dials++; dp.talk += num(c.duration);
+          dw.dials++; dw.talk += num(c.duration);
+          if (talked) {
+            dp.calls.add(dk); dw.dayNums.add(dk); dw.reached.add(dref);
+            if (!dp.lastCall || String(c.call_date) > dp.lastCall) dp.lastCall = String(c.call_date);
+          }
         }
       }
       if (!ref) continue;
       const w = work[b.key], key = String(c.call_date) + '|' + nine_(c.phone);
       const p = w.per[ref] || (w.per[ref] = per_());
-      p.calls.add(key); p.dials++; p.talk += num(c.duration);
-      if (!p.lastCall || String(c.call_date) > p.lastCall) p.lastCall = String(c.call_date);
-      w.dayNums.add(key); w.dials++; w.talk += num(c.duration); w.called.add(ref);
-      if (K(c.outcome) === 'CONNECTED') w.connected.add(key);
+      p.dials++; p.talk += num(c.duration);
+      w.dials++; w.talk += num(c.duration);
+      if (talked) {
+        p.calls.add(key); w.dayNums.add(key); w.reached.add(ref);
+        if (!p.lastCall || String(c.call_date) > p.lastCall) p.lastCall = String(c.call_date);   // the last time they were talked to
+      }
     }
   }
 
@@ -837,7 +853,7 @@ export async function weekWork(db, books, weekOf, weekEnd, { perDay = false } = 
         promise_date: c.promise_date || null, promise_amt: c.promise_amt == null ? null : num(c.promise_amt), created_at: c.created_at });
     }
   }
-  return { work: finish_(work), inCalls, codeOf };
+  return { work: finish_(work), inCalls, codeOf, minSecs: min };
 }
 function finish_(work) {
   const out = {};
@@ -847,10 +863,10 @@ function finish_(work) {
     const days = {};
     for (const [d, x] of Object.entries(w.days)) {
       x.recent.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-      days[d] = { calls: x.dayNums.size, dials: x.dials, talk: x.talk, connected: x.connected.size, reached: x.called.size,
+      days[d] = { calls: x.dayNums.size, dials: x.dials, talk: x.talk, reached: x.reached.size,
         comments: x.comments, commented: x.commented.size, per: x.per, recent: x.recent };
     }
-    out[k] = { calls: w.dayNums.size, dials: w.dials, talk: w.talk, connected: w.connected.size, reached: w.called.size,
+    out[k] = { calls: w.dayNums.size, dials: w.dials, talk: w.talk, reached: w.reached.size,
       comments: w.comments, commented: w.commented.size, per: w.per, recent: w.recent, days };
   }
   return out;
@@ -887,7 +903,7 @@ export async function expdfReport(db, user, { weekly = false, monthly = false, d
     for (const b of Object.values(by)) books.push({ key: role + '|' + LK(b.leader), leader: b.leader, rows: b.rows });
     return { role, by, mine };
   });
-  const { work, inCalls, codeOf } = await weekWork(db, books, win.weekOf, win.weekEnd);
+  const { work, inCalls, codeOf, minSecs } = await weekWork(db, books, win.weekOf, win.weekEnd);
   const sections = built.map(({ role, by, mine }) => {
     const rows = Object.values(by).map(b => { const w = work[role + '|' + LK(b.leader)] || {};
       /* "that manager in their code ain't seeing them": the teams of this leader's book that their
@@ -917,7 +933,7 @@ export async function expdfReport(db, user, { weekly = false, monthly = false, d
     ...(core.baseline === 'day' && core.stage ? { stage: core.stage } : {}),          // a day reading only: on 'morning' the page says the day's later file is not in yet (Part 140)     // a day reading: were the day's two decks the same date (Part 87), and how many customers entered default after the morning deck and so are not on the day (Part 88)
     dayName: DAY_NAMES[core.dayIdx] || '', hasBaseline: core.hasBaseline,
     days: core.days || null,                                   // a week: which days were added, and which were not filed
-    sections, totals: sumExpdf(all),
+    sections, totals: sumExpdf(all), minSecs,                  // how long a call must pass to be a call (null: no calls were read)
     unassignedCleared: unassignedCleared.length ? { customers: unassignedCleared.length,
       initial: unassignedCleared.reduce((s, r) => s + r.initial, 0),
       recovered: unassignedCleared.reduce((s, r) => s + r.recovered, 0),
@@ -946,7 +962,7 @@ export async function expdfLeader(db, user, { role, leader, weekOf, weekEnd, per
   const win = bookWeek_(nowMs, weekOf, weekEnd);
   const core = weekly ? await expdfWeekCore(db, user, nowMs, { from: win.weekOf, to: win.weekEnd }) : await expdfCore(db, user, nowMs, { weekly, monthly });
   const rows = periodRows_(core, { daily: !weekly && !monthly, day }).filter(r => r.role === R && LK(r.leader) === LK(L));
-  const { work, inCalls } = await weekWork(db, [{ key: 'one', leader: L, rows }], win.weekOf, win.weekEnd, { perDay: weekly });
+  const { work, inCalls, minSecs } = await weekWork(db, [{ key: 'one', leader: L, rows }], win.weekOf, win.weekEnd, { perDay: weekly });
   const w = work.one;
   const out = rows.map(r => { const p = w.per[K(r.ref)] || per_(); return {
     ref: r.ref, full_name: r.full_name, contact: r.contact, team: r.team, cycle: r.cycle, status: r.status,
@@ -973,15 +989,15 @@ export async function expdfLeader(db, user, { role, leader, weekOf, weekEnd, per
     return { date: x.date, weekday: x.weekday, measured: true, rows: list,
       totals: { customers: list.length, initial: sum('initial'), arrears: sum('arrears'), recovered: sum('recovered'), pct: pctOf(sum('recovered'), sum('initial')),
         recoveredCustomers: list.filter(r => r.recovered > 0).length,
-        calls: dw.calls || 0, dials: dw.dials || 0, talk: dw.talk || 0, connected: dw.connected || 0, reached: dw.reached || 0,
+        calls: dw.calls || 0, dials: dw.dials || 0, talk: dw.talk || 0, reached: dw.reached || 0,
         comments: dw.comments || 0, commented: dw.commented || 0 },
       recent: (dw.recent || []).slice(0, 10) };
   }) : null;
-  return { role: R, leader: L, period: core.baseline, weekOf: win.weekOf, weekEnd: win.weekEnd, inCalls: !!inCalls[K(L)], hasBaseline: core.hasBaseline,
+  return { role: R, leader: L, period: core.baseline, weekOf: win.weekOf, weekEnd: win.weekEnd, inCalls: !!inCalls[K(L)], hasBaseline: core.hasBaseline, minSecs,
     ...(core.baseline === 'day' && core.stage ? { stage: core.stage } : {}),          // a day reading only (Part 140)
     days: core.days || null, ...(dayTabs ? { dayTabs } : {}),
     totals: { ...t, recoveredCustomers: rows.filter(r => r.recovered > 0).length,
-      calls: w.calls, dials: w.dials, talk: w.talk, connected: w.connected,
+      calls: w.calls, dials: w.dials, talk: w.talk,
       reached: w.reached, comments: w.comments, commented: w.commented },
     rows: out, recent: w.recent.slice(0, 10) };
 }

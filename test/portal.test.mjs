@@ -15616,7 +15616,7 @@ test('expdf leader card: the leader\'s own calls and comments on their own custo
   assert.equal(t2.recovered, 500); assert.equal(t2.pct, 25); assert.equal(t2.recoveredCustomers, 1);
   // Calls: today's two dials to A2 are ONE call; yesterday's call to the guarantor's number counts
   // by the number dialled; BIKE's customer, last week, the non-portfolio call and Juma's call do not.
-  assert.equal(t2.calls, 2); assert.equal(t2.dials, 3); assert.equal(t2.talk, 210); assert.equal(t2.connected, 2);
+  assert.equal(t2.calls, 2); assert.equal(t2.dials, 3); assert.equal(t2.talk, 210);
   assert.equal(t2.reached, 1);
   assert.equal(d.rows[0].calls, 2); assert.equal(d.rows[0].dials, 3); assert.equal(d.rows[0].lastCall, TODAY);
   // Comments: two of BOSS's on A2 this week; the newest is carried on the row.
