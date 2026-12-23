@@ -50,6 +50,10 @@ test('two names: could be the same person, and clearly is', () => {
   assert.equal(ID.couldBe('ASHA A', 'ANNA A'), false, 'an initial says nothing');
   assert.equal(ID.clearlyIs('', 'ANNA'), false);
   assert.equal(ID.couldBe('', ''), false);
+  // a short form signs in as the person, and is never enough to TAKE an ID off somebody else (the strict reading keeps whole words)
+  assert.equal(ID.couldBe('ZAWA MBWANA', 'RASHIDI OMARI ZAWADI'), true, 'one word begins the other');
+  assert.equal(ID.couldBe('ZAW', 'RASHIDI OMARI ZAWADI'), false, 'three letters is not a short form');
+  assert.equal(ID.clearlyIs('ZAWA', 'RASHIDI OMARI ZAWADI'), false, 'the strict reading is not widened');
 });
 
 test('the manager the ID belongs to signs in and it moves to them, off the wrong sign-in and off that handset, and the move is kept', async () => {

@@ -44,10 +44,12 @@ const sameWord = (a, b) => {
   while (i < a.length && a[i] === b[i]) i++;
   return a.slice(i + 1) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i) || a.slice(i) === b.slice(i + 1);
 };
-/** Could this sign-in be the person HR names? One word in common. */
+/* A short form, for the lenient reading ONLY: one word begins the other, four letters or more in both (ZAWA for ZAWADI). People sign in under one. */
+const shortOf = (a, b) => a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a));
+/** Could this sign-in be the person HR names? One word in common, or the short form of one. */
 export function couldBe(signInName, hrName) {
   const theirs = nameWords(hrName);
-  return nameWords(signInName).some(a => theirs.some(b => sameWord(a, b)));
+  return nameWords(signInName).some(a => theirs.some(b => sameWord(a, b) || shortOf(a, b)));
 }
 /** Is this sign-in clearly that person? Every word of the shorter name is in the longer. */
 export function clearlyIs(signInName, hrName) {
