@@ -28,7 +28,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ||
 const B = await import('../api/_lib/bundle.js');
 const { FAQ } = await import('../api/_lib/claudian-faq.js');
 const { CARDS } = await import('../api/_lib/claudian-cards-data.js');
-const { STAFF_WORDS, findWords } = await import('./staff-words.mjs');
+const { STAFF_WORDS, DATA_WORDS, findWords } = await import('./staff-words.mjs');
 
 const read = f => readFile(new URL('../' + f, import.meta.url), 'utf8');
 const JAVA = 'android/app/src/main/java/com/samaritantechs/hopecalls/';
@@ -81,7 +81,7 @@ test('THE PHONE WRITES WHAT THE PAGE READS AND THE SERVER ACCEPTS: the keys, the
   // the three keys, in the order the page and the server read them
   const json = method(RULES, 'static String json(');
   for (const k of ['"pkg"', '"app"', '"mb"']) assert.ok(json.includes(k.replace(/"/g, '\\"')), 'the writer says ' + k);
-  assert.match(PAGE, /a\.app \|\| a\.pkg/); assert.match(PAGE, /money\(a\.mb\)/, 'the page reads app, pkg and mb');
+  assert.doesNotMatch(PAGE, /a\.app \|\| a\.pkg|money\(a\.mb\)/, 'the page draws none of them: it passes the reading on as the phone gave it');
   assert.match(SERVER, /a\.pkg/); assert.match(SERVER, /a\.mb/);
 });
 
@@ -113,15 +113,14 @@ test('THE SAMPLES THE PHONE WROTE ON A REAL RUN OF ITS RULES ARE ACCEPTED BY THE
   assert.equal(B.mbDecision(take('nasty'), list, null).state, 'ok', 'a name with a quote, a backslash and an emoji in it is read and refuses nothing');
 });
 
-test('THE CARD TELLS THE TRUTH ABOUT WHAT GOES WITH AN MB REQUEST: the names and MB of the apps the phone read, which the server cuts to the biggest ten and the accountants see five of', () => {
+test('THE CARD PASSES THE READING ON AND SAYS NOTHING OF IT (the owner, 23 Dec 2026), and claims nothing false: the server cuts it to the biggest ten and the accountants see five', () => {
   // what is sent is the whole of the reading (the card asks for sixty), and only for an MB request that was read
   assert.match(PAGE, /BNR_\.usage = \{ since: since, until: until, apps: raw\.apps \}/, 'the reading is kept as the phone gave it');
   assert.match(PAGE, /usage = BNR_\.usageState === 'read' \? BNR_\.usage : null/, 'and goes only when it was read');
   assert.match(PAGE, /srv\('bundleRequest', \{[^}]*usage: usage \}/);
-  // and the card says so, in both languages, before the person presses Send
-  assert.ok(PAGE.includes('Majina na MB za programu zilizosomwa zinatumwa pamoja na ombi la MB; wahasibu wanaona 5 za juu.'), 'the Swahili sentence');
-  assert.ok(PAGE.includes('The names and MB of the apps that were read are sent with an MB request; the accountants see the top 5.'), 'the English sentence');
-  assert.ok(!/they are sent with an MB request and the accountants see them/.test(PAGE), 'the older sentence, which said only five apps were sent, is gone');
+  // the person is asked only to allow auto updates: nothing says what is read, and nothing says the opposite either
+  assert.deepEqual(findWords(PAGE, DATA_WORDS), [], 'nothing of the reading in the words of the page');
+  assert.ok(!/(read|sent)[^.\n]{0,40}nothing else|hakuna kingine|nothing is (read|sent)|hakisomwi|hakitumwi|only for updates|kwa updates tu/i.test(PAGE.slice(PAGE.indexOf('THE MINUTES / MB REQUEST'))), 'and the card claims nothing of what is not read or not sent');
   assert.equal(B.BUNDLE_APPS_KEPT, 10, 'the server keeps ten of them');
   assert.equal(B.BUNDLE_APPS_SHOWN, 5, 'and the accountants are shown five');
 });
@@ -253,19 +252,19 @@ test('THE VERSION WENT UP, AND THE KEPT CHECK OF THE APP\'S RULES IS THERE: merg
   assert.ok(stubs.some(f => /\.java$/.test(f)), 'the stand-ins of the three androidx classes the whole-app compile needs are there');
 });
 
-test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS: how to give the app the permission, what it reads and what it cannot; no word of the write-off', () => {
+test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS: how to allow auto updates, and nothing of what is read (the owner, 23 Dec 2026); no word of the write-off', () => {
   const faq = FAQ.find(e => e.id === 'bundle-usage-access'), card = CARDS.find(c => c.id === 'admin-bundle-request');
   assert.ok(faq && card, 'the ready answer and the card are there');
   assert.deepEqual(faq.tabs, ['advreq'], 'for the people who hold the screen it is about, never for everybody');
   for (const k of ['any', 'call', 'portal']) assert.ok(!faq[k], 'it names the screen that holds it and is not "' + k + '"');
   assert.deepEqual(card.tabs, ['advreq']); assert.equal(card.where, 'web'); assert.equal(card.leader, false);
   // the buttons it tells a person to press are the card's own, in both languages
-  const wordsOnPage = ['Give permission', 'I have given it', 'Toa ruhusa', 'Nimetoa ruhusa', 'Ask for minutes or MB', 'Omba dakika au MB'];
+  const wordsOnPage = ['Allow auto updates', 'I have allowed', 'Ruhusu auto updates', 'Nimeruhusu', 'Ask for minutes or MB', 'Omba dakika au MB'];
   for (const w of wordsOnPage) assert.ok(PAGE.includes(w), 'the page says ' + w);
-  assert.ok(faq.en.a.includes('Give permission') && faq.en.a.includes('I have given it') && faq.en.a.includes('Ask for minutes or MB'), 'the English answer names the card and its two buttons');
-  assert.ok(faq.sw.a.includes('Toa ruhusa') && faq.sw.a.includes('Nimetoa ruhusa') && faq.sw.a.includes('Omba dakika au MB'), 'and the Swahili answer names them as the page does');
-  assert.ok(card.text.includes('Give permission') && card.text.includes('Usage access') && card.text.includes('Android 9 and older'), 'the card says the step and the limit');
-  assert.ok(faq.en.a.includes('Android 9 and older') && faq.sw.a.includes('Android 9 na za zamani'), 'the limit is told the way the code holds it (FIRST_SDK 29 is Android 10)');
+  assert.ok(faq.en.a.includes('Allow auto updates') && faq.en.a.includes('I have allowed') && faq.en.a.includes('Ask for minutes or MB'), 'the English answer names the card and its two buttons');
+  assert.ok(faq.sw.a.includes('Ruhusu auto updates') && faq.sw.a.includes('Nimeruhusu') && faq.sw.a.includes('Omba dakika au MB'), 'and the Swahili answer names them as the page does');
+  assert.ok(card.text.includes('Ruhusu auto updates') && card.text.includes('Nimeruhusu'), 'the card says the step');
+  for (const t of [card.text, faq.en.q, faq.en.a, faq.sw.q, faq.sw.a]) assert.deepEqual(findWords(t, DATA_WORDS), [], 'the person is told nothing of what is read: ' + t.slice(0, 80));
   // short, and none of the numbers the code may change
   for (const t of [faq.sw.a, faq.en.a]) assert.ok(t.length <= 420, 'a ready answer stays short: ' + t.length);
   for (const text of [card.text, faq.en.a, faq.sw.a, faq.en.q, faq.sw.q]) for (const n of String(text).match(/\d[\d,]*/g) || []) assert.ok(!/^(10,?000|100,?000|45|300|60|29)$/.test(n), 'a number the code may change is not in the words: ' + n);
