@@ -276,7 +276,7 @@ tm as (   -- Teams & Staff as it stands: each team, its own ZONE cell, its GMO. 
           -- (cells pasted from Excel or WhatsApp carry them); in capitals; runs of blanks as one, in a GMO's name and in a
           -- zone alike (a doubled space inside one ZONE cell must not make its GMO "a GMO over two zones").
           -- A DASH IS NOT A PERSON, AND NOT A ZONE: a cell holding only dashes, N/A, NONE, NIL, HAKUNA, 0, "NO ..." or
-          -- "(unassigned)" names nobody (nameOrNull in api/_lib/parse.js), so two teams whose GMO cell says "-" are not
+          -- "(unassigned)", VACANT, WAZI or NAFASI WAZI names nobody (leaderCell in api/_lib/parse.js), so two teams whose GMO cell says "-" are not
           -- one GMO's teams.
   select t.team, regexp_replace(upper(t.team), '[^A-Z0-9]', '', 'g') as tkey,
          case when c.g_named then c.g end as gmo,
@@ -284,7 +284,7 @@ tm as (   -- Teams & Staff as it stands: each team, its own ZONE cell, its GMO. 
          case when c.z_named then upper(regexp_replace(c.z, sp.blank || '+', ' ', 'g')) end as own
   from teams t
   cross join (select '[\s\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]'::text as blank,
-                     '^([-\u2010-\u2015_.\u00B7]+|n/?a|none|nil|null|hakuna|0|no[ -].*|\(unassigned\).*)$'::text as nobody) sp
+                     '^([-\u2010-\u2015_.\u00B7]+|n/?a|none|nil|null|hakuna|0|no[ -].*|\(unassigned\).*|.*\yvacant\y.*|(.*\ynafasi (iko )?)?wazi)$'::text as nobody) sp
   cross join lateral (select regexp_replace(coalesce(t.gmo, ''), '^' || sp.blank || '+|' || sp.blank || '+$', '', 'g') as g,
                              regexp_replace(coalesce(t.zone, ''), '^' || sp.blank || '+|' || sp.blank || '+$', '', 'g') as z) c0
   cross join lateral (select c0.g, c0.z, c0.g <> '' and c0.g !~* sp.nobody as g_named, c0.z <> '' and c0.z !~* sp.nobody as z_named) c

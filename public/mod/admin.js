@@ -755,7 +755,7 @@ function acCard_(ac){
         + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
       + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody id="acBody">'
       + rows.map(function(x, i){
-          return '<tr data-aci="' + i + '" data-acr="' + esc(acRoleKey_(x)) + '"><td>'+esc(x.name)+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
+          return '<tr data-aci="' + i + '" data-acr="' + esc(acRoleKey_(x)) + '"><td>'+esc(x.name)+(x.vacant ? ' <span class="chip mut">nafasi wazi / vacant</span>' : '')+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
             // A code with no team list, or an EMPTY one, holds every team (auth.js reads both that way): the cell says ALL for both, never a blank.
             + '<td>'+(x.lost ? '&mdash;' : esc(x.teams && x.teams.length ? x.teams.join(', ') : 'ALL'))+'</td>'
             // The supervisor as a NAME -- the code it is stored as is a password.
@@ -1249,7 +1249,7 @@ function codeForm(x){
      role -- "even select codeuser as the supervisor ... At their code I have to choose one
      credit as supervisor". A read-only admin's list carries no codes (they are masked), so
      the picker is shown disabled rather than offering a choice that cannot be saved. */
-  var others = (S.acRows||[]).filter(function(c){ return !x || c.code !== x.code; })
+  var others = (S.acRows||[]).filter(function(c){ return (!x || c.code !== x.code) && (!c.vacant || c.code === (x && x.supervisor)); })   // nobody approves from an empty seat
     .sort(function(a, b){ return (String(a.role||'') + ' ' + String(a.name||'')).localeCompare(String(b.role||'') + ' ' + String(b.name||'')); });
   var masked = others.some(function(c){ return c.code === '••••'; });
   var sup = String((x && x.supervisor) || '');
@@ -1273,7 +1273,11 @@ function codeForm(x){
       + '<input id="kFind" placeholder="jina, ID, simu au wadhifa / name, ID, phone or role" autocomplete="off">'
       + '<div id="kHits"></div>'
       + '<div class="fldnote" id="kPicked">Andika herufi 2+: majina na ID kutoka Wafanyakazi (HR). Jina na wadhifa vinajazwa; ID na zone vinaonekana ili uchukue mtu sahihi. / Type 2+ letters: names and IDs from HR staff data. Name and role fill in; the ID and zone show so you take the right one.</div></div>'
-    + '<div class="fld"><label>Jina / Name</label><input id="kName" value="'+esc(x?x.name:'')+'"></div>'
+    + '<div class="fld"><label>Jina / Name</label><input id="kName" value="'+esc(x?x.name:'')+'"'+(x && x.vacant ? ' disabled' : '')+'>'
+      /* A VACANT SEAT (handbook Part 308): "sometimes the role is vacant I need that opt". The tick writes VACANT, which the one rule of a seat cell reads as nobody. */
+      + '<label class="chk" style="margin-top:6px"><input type="checkbox" id="kVacant"'+(x && x.vacant ? ' checked' : '')+'> Nafasi iko wazi, hakuna mtu / Vacant: nobody holds this seat</label>'
+      + '<div class="fldnote">Hahesabiwi kama kiongozi popote; jina la aliyeondoka linaondoka kwenye Timu na Wafanyakazi. Msimbo bado unafungua mfumo: ubadilishe kama aliyeondoka anaujua.'
+        + ' / Counted as nobody anywhere; the last holder\'s name comes off Teams &amp; Staff. The code still opens the system: change it if the person who left knows it.</div></div>'
     + '<div class="fld"><label>Wadhifa / Role</label><input id="kRole" list="roleList" value="'+esc(x?x.role:'')+'">'
       + '<datalist id="roleList">'+roles.map(function(r){ return '<option value="'+esc(r)+'">'; }).join('')+'</datalist></div>'
     + '<div class="fld"><label>Timu / Teams (ALL au orodha)</label><input id="kTeams" value="'+esc(x&&x.teams?x.teams.join(', '):'ALL')+'">'
@@ -1306,6 +1310,16 @@ function codeForm(x){
         + '<div class="fldnote">Msimbo huu hautafungua chochote tena, lakini simu itaendelea kuripoti mahali ilipo. Mhusika anapewa msimbo mpya. / This code will open nothing any more, and the phone goes on reporting where it is. The person gets a new code.</div>')
     + (isNew ? '' : '<button class="btn ghost w" style="margin-top:8px;color:var(--bad);border-color:var(--badline)" id="kDel">Futa msimbo / Delete code</button>'));
   codeFindWire_(roles);
+  var vac = document.getElementById('kVacant'), find = document.getElementById('kFind');
+  if (vac) {
+    if (find) find.disabled = vac.checked;
+    vac.onchange = function(){
+      var name = document.getElementById('kName');
+      name.value = vac.checked ? 'VACANT' : (x && !x.vacant ? x.name : ''); name.disabled = vac.checked;
+      if (find) { find.disabled = vac.checked; if (vac.checked) find.value = ''; }
+      var hits = document.getElementById('kHits'); if (hits && vac.checked) hits.innerHTML = '';
+    };
+  }
   var lostBtn = document.getElementById('kLost');
   if (lostBtn) lostBtn.onclick = function(){ lostAskForm_(x); };
   document.getElementById('kSave').onclick = function(){
@@ -1337,6 +1351,7 @@ function codeForm(x){
         msg += told.text;
         var zoned = registryTold_(r && r.registry);       // and, for a GMO's code, to the GMO's zone in HR staff data (handbook Part 250)
         msg += zoned.text;
+        if (r && r.vacant) msg += ' Nafasi iko wazi: hahesabiwi kama mtu. / Vacant seat: counted as nobody.';
         toast(msg, !!(r && r.note) || told.warn || zoned.warn); closeDrawer(); render();
       })
       .catch(function(e){ toast(String(e.message||e), true); });

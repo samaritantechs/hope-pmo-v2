@@ -1178,7 +1178,7 @@ async function expectedDefaulters(db, user, _args, nowMs) {
       primary, secondary,
       primaryName: DAY_NAMES[primary] || '—', secondaryName: DAY_NAMES[secondary] || '—',
       phase: a.phase, role: a.role, cycle: a.label,
-      leader: nameOrNull(team[ROLE_COLS[a.role]]) || '(unassigned)', ...(over || {}) };
+      leader: leaderCell(team[ROLE_COLS[a.role]]) || '(unassigned)', ...(over || {}) };
   };
   /* THE BOOK'S OWN ROWS: every customer in default on it, and (with today's morning file in) every
      customer of that morning file whatever their status reads now -- "same for the rest defaulters
@@ -8965,7 +8965,7 @@ async function leaderSegments_(db, user, nowMs, teamBy) {
   const holdersOf = (teamKey, role) => {
     if (role === 'collection' && colByTeam[teamKey] && colByTeam[teamKey].length) return colByTeam[teamKey];
     const t = teamBy[teamKey];
-    const v = t ? nameOrNull(t[role]) : null;
+    const v = t ? leaderCell(t[role]) || null : null;
     return [v || '(unassigned)'];
   };
 
@@ -9593,7 +9593,7 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
   const officerTeamsOf_ = roleCol => {
     const m = new Map();
     for (const t of teamRows) {
-      const name = nameOrNull(t[roleCol]) || '(unassigned)';
+      const name = leaderCell(t[roleCol]) || '(unassigned)';
       if (!m.has(name)) m.set(name, new Set());
       m.get(name).add(K(t.team));
     }
@@ -10242,7 +10242,7 @@ async function assignments(db, user, _args, nowMs) {
     const f = byRef[String(r.ref)] || {};
     const a = assignFor(r, strat, nowMs);
     const team = teamBy[K(r.team)] || {};
-    const leader = nameOrNull(team[ROLE_COLS[a.role]]) || '';
+    const leader = leaderCell(team[ROLE_COLS[a.role]]) || '';
     return { ref: r.ref, full_name: r.full_name, contact: r.contact, guarantor_contact: r.guarantor_contact,
       team: r.team, branch: team.branch || null, arrears: num(r.arrears), status: r.status, ds: r.ds, dc: r.dc,
       days_elapsed: r.days_elapsed, phase: a.phase, role: a.role, cycle: a.label,
@@ -11077,7 +11077,7 @@ async function staffRoster(db, user) {
   for (const roleCol of STAFF_TEAM_ROLES) {
     const by = new Map();
     for (const t of mine) {
-      const who = nameOrNull(t[roleCol]) || '';
+      const who = leaderCell(t[roleCol]) || '';
       if (!who) continue;
       if (!by.has(K(who))) by.set(K(who), { name: who, teams: [], no: null });
       const v = by.get(K(who));
@@ -11104,7 +11104,7 @@ async function staffRoster(db, user) {
     }
   }
   for (const c of codeRows) {
-    if (!isPmoRole(c.role, pmoRoleName)) continue;
+    if (!isPmoRole(c.role, pmoRoleName) || (c.name && !leaderCell(c.name))) continue;
     if (!c.teams || !c.teams.length) continue;
     const held = upperTeams(c.teams).filter(t => teamAllowed(user, t));
     out.push(withPhone({ name: c.name || (codes ? c.code : NO_NAME), role: STAFF_COLLECTION_ROLE,
@@ -11322,7 +11322,7 @@ function portfolioByTeam_(codeRows, roleMatches) {
     /* A code with no NAME names nobody. It used to fall back to the code itself, which is a password: laid over
        every team the code holds (the code now wins over what the row says), every viewer of the Teams tab,
        a view-only supervisor included, would have read it in the Collection or Legal column (handbook Part 122). */
-    const name = String(c.name == null ? '' : c.name).trim();
+    const name = leaderCell(c.name);        // a vacant seat's code names nobody either (Part 308)
     if (!name) continue;
     for (const t of upperTeams(c.teams)) if (!byTeam.has(t)) byTeam.set(t, { name, code: c.code });
   }
@@ -11820,7 +11820,7 @@ async function accessCodes(db, user) {
   // The supervisor as a NAME beside the code that holds it -- the code itself is a secret.
   const nameOf = new Map(rows.map(r => [K(r.code), r.name || (user.readOnly ? CODE_HIDDEN : r.code)]));      // a view-only reader is never shown a code, as a name either
   // `lost`: a lost phone's code (lost-phone.js), said by the server so the page never decides it from the role's spelling.
-  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}) }));
+  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}), ...(leaderCell(r.name) ? {} : { vacant: true }) }));
   /* A code IS a password. A read-only supervisor sees who holds access and with what role and
      scope -- never the secrets themselves. Checking the system and collecting its keys are
      different jobs, and this screen only serves the first to them. */
@@ -11872,6 +11872,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
      key on a table of a few dozen rows, and only when there is something for it to feed. */
   const nextName = String(p.name).trim();
   const nextRole = String(p.role).trim();
+  const vacant = !leaderCell(nextName);      // the seat is empty (Part 308): no sheet entry, no HR link, no HR zone
   /* The list as the REGISTRY spells each team -- "Tunduru", "KONGOWE " with its space -- not as
      the admin typed it. The code's list is the scope every query is filtered on, exactly. */
   const typed = list(p.teams);
@@ -11924,13 +11925,17 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
     /* THE LINK TO THE PERSON'S HR RECORD GOES WITH THE CODE (handbook Part 250): a change of code is an insert and a delete, and the new row was made
        without the staff ID the old one carried, so the leader lost the name HR holds for them and the zone below stopped following. Quiet on failure
        (a book without the column has nothing to carry): the change of code stands either way. */
-    if (wasRow && wasRow.staff_id) {
+    if (wasRow && wasRow.staff_id && !vacant) {
       try { await db.from('access_codes').update({ staff_id: wasRow.staff_id }).eq('code', code); } catch (e) { /* the link is a courtesy */ }
     }
     // Only after the new row exists -- a failure here leaves a duplicate, which an admin can
     // see and delete, rather than deleting the old one first and locking someone out entirely.
     const { error: dErr } = await db.from('access_codes').delete().eq('code', oldCode);
     if (dErr) throw new Error(dErr.message);
+  }
+  /* A VACANT SEAT HAS NO PERSON TO BE LINKED TO: the HR record the last holder typed at their sign-in comes off, or their name would go on showing (Part 308). */
+  if (vacant && wasRow && wasRow.staff_id && !(oldCode && oldCode !== code)) {
+    try { await db.from('access_codes').update({ staff_id: null }).eq('code', code); } catch (e) { /* a book without the column has no link to clear */ }
   }
   /* AND NOW THE OTHER HALF OF THE SAME FACT. After the code is safely saved, never before: if
      this throws, the admin has still got the code change they asked for and a message saying
@@ -11948,7 +11953,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   /* AND A GMO'S ZONE IN HR STAFF DATA (handbook Part 250): the zone of the teams this code holds, on the record the code is linked to. Quiet on failure for the
      same reason: the code is saved either way, and the answer says what was not written. */
   let registry = null;
-  try {
+  if (!vacant) try {
     registry = await registryZoneFromCode_(db, user, { role: nextRole, teams: nextTeams, staffId: wasRow && wasRow.staff_id }, nowMs);
   } catch (e) {
     registry = { ok: false, why: 'error', warn: true, note: 'Zone ya HR haikuandikwa / The HR zone was not written: ' + String((e && e.message) || e).slice(0, 140) };
@@ -11961,7 +11966,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   const grantedTab = supervisor && supSaved && (!forRole || (roleSup && roleSup.saved)) ? await grantApprovalToCode_(db, supervisor) : null;
   return { code, renamedFrom: (oldCode && oldCode !== code) ? oldCode : null, staff, leaders, registry,
     supervisor: supSaved ? (forRole ? null : supervisor) : undefined, roleSupervisor: roleSup,
-    ...(grantedTab ? { grantedTab } : {}),
+    ...(grantedTab ? { grantedTab } : {}), ...(vacant ? { vacant: true } : {}),
     note: notes.length ? notes.join(' ') : null };
 }
 /* =======================================================================================
@@ -12021,6 +12026,7 @@ async function syncStaffFromCode(db, user, { name, prevName, role, teams }) {
   const now = String(name || '').trim();
   if (!now) return null;
   const before = String(prevName || '').trim();
+  if (!leaderCell(now)) return vacateSeat_(db, user, roleCol, now, before);
   const renamed = before && K(before) !== K(now);
   const explicit = Array.isArray(teams) && teams.length;  // rule 2
   if (!renamed && !explicit) return null;
@@ -12051,7 +12057,12 @@ async function syncStaffFromCode(db, user, { name, prevName, role, teams }) {
       cleared++;
     }
   }
-  // rows that carry different keys go in different statements: a missing key is NULL on a conflict, which would blank the cell
+  await writeTeamPatches_(db, writes);
+  return writes.length ? { role: roleCol, name: now, renamedOn, added, cleared } : null;
+}
+
+/* rows that carry different keys go in different statements: a missing key is NULL on a conflict, which would blank the cell */
+async function writeTeamPatches_(db, writes) {
   for (const group of groupPatches(writes, null)) {
     for (const batch of chunk_(group, 200)) {
       const { error } = await db.from('teams').upsert(batch, { onConflict: 'team' });
@@ -12059,7 +12070,17 @@ async function syncStaffFromCode(db, user, { name, prevName, role, teams }) {
       if (error) throw new Error(error.message);
     }
   }
-  return writes.length ? { role: roleCol, name: now, renamedOn, added, cleared } : null;
+}
+
+/* A SEAT MARKED VACANT (Part 308) leaves the sheet: each cell of its column that still holds the person who held the code, or the vacant words themselves, is emptied.
+   Nobody else's name is touched, "VACANT" is never written to a team, and a team another code of this role still claims is filled again by the sync that follows. */
+async function vacateSeat_(db, user, roleCol, now, before) {
+  const gone = new Set([K(now), ...(before ? [K(before)] : [])]);
+  const writes = (await readTeamsRaw(db))
+    .filter(t => teamAllowed(user, t.team) && String(t[roleCol] == null ? '' : t[roleCol]).trim() && gone.has(K(String(t[roleCol]).trim())))
+    .map(t => ({ team: t.team, patch: { [roleCol]: null } }));
+  await writeTeamPatches_(db, writes);
+  return writes.length ? { role: roleCol, name: now, renamedOn: 0, added: 0, cleared: writes.length } : null;
 }
 
 /* A GMO'S CODE GIVES THE GMO'S ZONE TO THEIR RECORD IN HR STAFF DATA (handbook Part 250).
@@ -14989,7 +15010,7 @@ async function staffExport(db, user) {
   for (const cd of codeRows) {
     const isColl = isPmoRole(cd.role, pmoRoleName), isLegal = !isColl && isLegalRole(cd.role, legalRoleName);
     if (!isColl && !isLegal) continue;
-    if (!cd.teams || !cd.teams.length) continue;
+    if (!cd.teams || !cd.teams.length || (cd.name && !leaderCell(cd.name))) continue;
     const name = String(cd.name || cd.code).trim();
     const hit = book.get(K(name));
     const label = isColl ? ROLE_LABELS.collection : ROLE_LABELS.legal;
@@ -15668,9 +15689,12 @@ function overlayCodes_(rows, codes) {
   const by = new Map();
   const out = rows.map(t => ({ ...t }));
   for (const t of out) if (t.team) by.set(K(t.team), t);
+  /* AN EMPTY SEAT IS EMPTY TO EVERY READER (Part 308): a cell that only says the seat is vacant ("No-PMO", "VACANT") reads as blank off this memo, which feeds the boards
+     and never a writer (readTeamsRaw) or the Teams & Staff screen, which show what is typed. */
+  for (const t of out) for (const col of [...TEAM_ROLE_COLS, 'collection', 'legal']) if (t[col] != null && !leaderCell(t[col])) t[col] = null;
   for (const c of codes || []) {
     const col = codeColumn_(c.role);
-    const name = String(c.name || '').trim();
+    const name = leaderCell(c.name);
     if (!col || !name || !Array.isArray(c.teams) || !c.teams.length) continue;
     for (const team of c.teams) {
       const t = by.get(K(team));
@@ -15723,7 +15747,8 @@ export function noteCodesWritten(db) { codesCache.delete(db); teamsCache.delete(
 async function readCodesAll(db, nowMs) {
   const at = nowMs || Date.now();
   // `tabs` rides along for the legal roster (legalBoard_): the same memoised read, one more column.
-  return memoRead_(codesCache, db, at, () => fetchAll(() => db.from('access_codes').select('name, code, role, teams, tabs')));
+  // A VACANT SEAT'S CODE NAMES NOBODY (Part 308), and every reader of this list is looking for people, so it is left out here, once.
+  return memoRead_(codesCache, db, at, async () => (await fetchAll(() => db.from('access_codes').select('name, code, role, teams, tabs'))).filter(c => leaderCell(c.name)));
 }
 
 const SETTINGS_TTL_MS = 20000;
@@ -18831,7 +18856,7 @@ async function pctTargets(db) {
 
 function officerOf(teamBy, team, roleCol) {
   const t = teamBy[K(team)];
-  return (t && nameOrNull(t[roleCol])) || '(unassigned)';
+  return (t && leaderCell(t[roleCol])) || '(unassigned)';
 }
 
 /* =======================================================================================
@@ -19839,7 +19864,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
   const teamsHeld = {};
   for (const t of teamRows || []) {
     if (!teamAllowed(user, t.team)) continue;
-    const who = K(nameOrNull(t.credit) || '(unassigned)');
+    const who = K(leaderCell(t.credit) || '(unassigned)');
     teamsHeld[who] = (teamsHeld[who] || 0) + 1;
   }
 
@@ -20232,7 +20257,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
      on these boards, so a team-restricted code never learns another team is unmanned. */
   const myTeamRows = teamRows.filter(t => teamAllowed(user, t.team));
   // nameOrNull, not a blank test: a dash on the sheet is nobody (see parse.js).
-  const noOne = col => myTeamRows.filter(t => !nameOrNull(t[col])).map(t => t.team).sort();
+  const noOne = col => myTeamRows.filter(t => !leaderCell(t[col])).map(t => t.team).sort();
   const unassignedTeams = { early: noOne('expected'), col: loose.slice().sort(), rec: noOne('recovery') };
 
   return { weekday: wd, weekOf: mon, today, deckWarning, unassignedTeams,

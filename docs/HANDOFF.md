@@ -19686,3 +19686,24 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** Two settings reads fewer when User management opens. Nothing on `/api/upload` or `/api/call`.
 
 **7. Checked.** A test that both names are refused even to an admin and the book is untouched; the card's header holds New role alone; the kept browser checks `portal-usermgmt-alone` (17 of 17) and `portal-access-role-sorter` (20 of 20), and the card looked at.
+
+## Part 308 -- A vacant seat: the access code's tick, and empty seats are never people (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "At access codes, sometimes the role is vacant I need that opt since I saw writing text No-PMO still takes that leader to admin".
+
+**2. What happened.** A code whose name read "No-PMO" (nobody) was still a person to most of the system: the save wrote the words into the team's seat on Teams & Staff, Hope Admin listed them as a leader to onboard, the boards counted them as an officer. Some readers already read "NO ..." as nobody (`leaderCell`, `api/_lib/parse.js`: the zone, the calls report's manager, the helper); most used the narrower `nameOrNull`.
+
+**3. Put right** (`BUILD 2026-12-23-f`; no SQL):
+- **One rule of a seat** (`leaderCell`): besides the dashes and "NO ...", the words VACANT (anywhere), WAZI (the whole cell) and NAFASI (IKO) WAZI name nobody; "Waziri" and "Wazi Sample" are people.
+- **The access code form** has a tick *Nafasi iko wazi / Vacant*: it writes VACANT as the name. The list shows a chip *nafasi wazi / vacant*, and an empty seat is not offered as an advance approver.
+- **Saving a code as vacant** takes the last holder's name off their teams on Teams & Staff (nobody else's), writes no name there, takes the HR link off the code and writes no HR zone. The teams another code still claims are filled again by the sync that follows.
+- **The staff-changes template** (`db/TEMPLATE-staff-changes-from-gmo.sql`) reads a GMO's or zone cell by the same words (held by `tools/db-checks/gmo-zone-parity.mjs` on PostgreSQL); its engine fingerprint is new, and the parts tool is not in use.
+- **Every reading of a seat** asks that rule: Hope Admin's leaders, the codes laid over the sheet (`overlayCodes_`, `readCodesAll`, `portfolioByTeam_`), the sync from the codes (`leaders-sync.js`), the boards, commission, the staff lists, and the imprest's OPM confirmer. A vacant code claims nothing.
+
+**4. Read as, and the owner's to change.** "Takes that leader to admin" is read as Hope Admin counting it as a leader. **The vacant code still signs in as before** (the tick says so: change the code if the person who left knows it). A seat marked vacant that is named as a supervisor on another code or role keeps being named: nothing is re-routed by itself.
+
+**5. Helper.** A card (`admin-vacant-seat`) and a line on the access codes card.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. The boards read the same rows; the seat rule is a string test on them. Saving a vacant code is one read of the teams and their write.
+
+**7. Checked.** `test/vacant-seat.test.mjs` and a routing test in `test/imprest.test.mjs` (red without the change), the helper's cards with the new one's twelve questions, `tools/browser-checks/portal-vacant-seat.mjs` (8 of 8, the form looked at) and the parity check on 1,500 random tables (read alike).

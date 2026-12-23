@@ -841,6 +841,13 @@ test('OPM step: two OPMs confirming one request cannot both win', async () => {
   assert.deepEqual([a, b].map(x => x.status).sort(), ['fulfilled', 'rejected']);
 });
 
+test('OPM step: an empty OPM seat confirms nothing -- the sheet\'s words name nobody and a vacant code is no confirmer (handbook Part 308)', async () => {
+  const db = await routed(db_(opmTables(t => { t.teams.forEach(x => { x.opm = 'No-PMO'; }); t.access_codes.forEach(c => { if (c.role === 'OPM') { c.name = 'VACANT'; c.teams = ['KONGWE', 'MIKOCHENI']; } }); })));
+  const r = await askAs(db, GMO);
+  assert.equal(r.routed.stage, 'gm');
+  assert.doesNotMatch(String(r.routed.note), /VACANT|No-PMO/);
+});
+
 test('OPM step: no OPM to be found is never a dead end -- it goes straight to the GM with the reason on it', async () => {
   // a GMO whose teams name an OPM who has no sign-in
   const db = await routed(db_(opmTables(t => { t.teams.forEach(x => { x.opm = 'ROGUE OPM'; }); })));

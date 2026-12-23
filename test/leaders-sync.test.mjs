@@ -247,7 +247,7 @@ test('two codes naming one person with punctuation apart are ONE claimant; a nam
   const one = plan([team('T1')], [code("NG'SAMPLE ALPHA", 'GMO', ['T1']), code('NGSAMPLE ALPHA', 'GMO', ['T1'])]);
   assert.equal(one.conflicts.length, 0);
   assert.equal(one.changes.length, 1);
-  const symbols = plan([team('T1', { gmo: '???' })], [code('---', 'GMO', ['T1'])]);
+  const symbols = plan([team('T1', { gmo: '???' })], [code('!!!', 'GMO', ['T1'])]);   // not dashes: a dash names an empty seat (handbook Part 308)
   assert.equal(symbols.changes.length, 1, 'two different symbol-only names are not the same person');
   assert.equal(symbols.changes[0].why, 'replaced');
   const cyr = (...c) => String.fromCharCode(...c);

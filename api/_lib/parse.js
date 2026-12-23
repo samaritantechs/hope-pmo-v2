@@ -379,8 +379,11 @@ export function nameOrNull(v) {
    says it in words, which the annual deck already reads so ("NO GMO", "NO MANAGER", "(unassigned)"). ONE reading of what a cell names: the rule that a team's zone is its
    GMO's (zone.js, which re-exports it), the helper's who-is-who (claudian-people.js) and the calls report's manager column (call-core.js) all ask this.
    It lived in zone.js until 1 Dec 2026 and moved here, unchanged, so that the call app's report can name a team's manager without importing the file that reads the sign-in
-   zone: test/zone.test.mjs holds that the upload and the call app never import that file (handbook Part 186). */
-const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))/i;
+   zone: test/zone.test.mjs holds that the upload and the call app never import that file (handbook Part 186).
+   A VACANT SEAT NAMES NOBODY TOO -- "sometimes the role is vacant I need that opt since I saw writing text No-PMO still takes that leader to admin" (the owner, 23 Dec 2026,
+   handbook Part 308): the words VACANT, WAZI and NAFASI WAZI say it, and so does the access code form's "vacant" tick, which writes VACANT. WAZI only as the whole cell
+   (or after NAFASI), so that a person called Wazi or Waziri is still a person. */
+const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))|\bVACANT\b|(?:^|\bNAFASI (?:IKO )?)WAZI$/i;
 export function leaderCell(v) { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; }
 
 /** Team names are identifiers used for matching and foreign keys, not free text -- "Tunduru"
