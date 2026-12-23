@@ -10598,10 +10598,10 @@ test('a record carries the leader\'s name and position as text', () => {
   assert.equal(rec.basis, 600);
   assert.equal(rec.pct, 50);
 
-  // All three metrics, both scopes, all three periods.
+  // All three metrics, both scopes; the week only (the month and the year are added up from the books, never stored).
   assert.deepEqual([...new Set(rows.map(r => r.metric))].sort(), ['collection', 'recovery', 'sales']);
   assert.deepEqual([...new Set(rows.map(r => r.scope))].sort(), ['leader', 'team']);
-  assert.deepEqual([...new Set(rows.map(r => r.period))].sort(), ['month', 'week', 'year']);
+  assert.deepEqual([...new Set(rows.map(r => r.period))].sort(), ['week']);
 });
 
 test('a leader holding several teams is one record, added up', () => {

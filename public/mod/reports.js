@@ -1447,22 +1447,28 @@ VIEWS.perf = function(){
     };
     var bestSub = function(scope, metric){
       var top = (d.rows||[]).filter(function(r){ return r.scope===scope && r.metric===metric; })[0];
-      return top ? ('TZS ' + money(top.value) + (top.basis ? ' / ' + money(top.basis) : '')) : 'best leader, newest period';
+      // In the month and year views the cards say which one they speak of: the newest period of one metric need not be another's.
+      return top ? ('TZS ' + money(top.value) + (top.basis ? ' / ' + money(top.basis) : '') + (d.books ? ' · ' + String(top.period_start).slice(0, period === 'year' ? 4 : 7) : '')) : 'best leader, newest period';
     };
+    // The month and the year come added up from the books, the Annual report's figures; the week is what was recorded at the time (handbook Part 310).
+    var books = !!d.books;
     HEAD = '<div class="kpis">'
       + kpi('Rekodi / Records', money(d.count), d.available ? (d.periods||[]).length + ' periods' : 'not set up yet')
       + kpi('Sales %', best('leader','sales'), bestSub('leader','sales'))
       + kpi('Collection %', best('leader','collection'), bestSub('leader','collection'), 'good')
       + kpi('Recovery %', best('leader','recovery'), bestSub('leader','recovery'), 'good')
       + '</div>'
-      + (d.available ? '' : '<div class="note bad">' + esc(d.note) + '</div>')
-      + '<div class="note" style="display:block">Majina hapa ni ya WAKATI ULE. Ukibadilisha viongozi kesho, '
-      + 'rekodi za nyuma hazibadiliki.<br><i>The names here are as they were AT THE TIME. Reassign a leader '
-      + 'tomorrow and every live board re-points with them — these records do not, which is the only thing '
-      + 'that makes a year of them worth keeping.</i></div>'
-      + bar(['week','month','year'].map(function(p){
+      + (d.note ? '<div class="note bad">' + esc(d.note) + '</div>' : '')
+      + '<div class="note" style="display:block">' + (books
+        ? 'Majina ni ya aliyeshika timu mwishoni mwa kila mwezi (mwezi unaoendelea: sasa). Ukibadilisha viongozi, miezi iliyopita haibadiliki.<br>'
+          + '<i>The names are who held each team at the end of each month (the running month: now). Reassign a leader and the finished months do not move.</i>'
+        : 'Majina hapa ni ya WAKATI ULE. Ukibadilisha viongozi kesho, '
+          + 'rekodi za nyuma hazibadiliki.<br><i>The names here are as they were AT THE TIME. Reassign a leader '
+          + 'tomorrow and every live board re-points with them — these records do not, which is the only thing '
+          + 'that makes a year of them worth keeping.</i>') + '</div>'
+      + bar('<span class="pills" style="margin:0">' + ['week','month','year'].map(function(p){
           return '<button class="pill'+(p===period?' on':'')+'" data-arg="period" data-val="'+p+'">'
-            + (p==='week'?'Wiki / Weekly':p==='month'?'Mwezi / Monthly':'Mwaka / Yearly') + '</button>'; }).join('')
+            + (p==='week'?'Wiki / Weekly':p==='month'?'Mwezi / Monthly':'Mwaka / Yearly') + '</button>'; }).join('') + '</span>'
         + '<select data-filter="metric" style="margin-left:auto"><option value="">Vyote / All three</option>'
         + ['sales','collection','recovery'].map(function(m){
             return '<option'+(S.filters.metric===m?' selected':'')+'>'+m+'</option>'; }).join('') + '</select>'
@@ -1475,11 +1481,13 @@ VIEWS.perf = function(){
         return r.metric==='recovery'?'ok':(r.metric==='sales'?'warn':'mut'); }},
       {key:'scope', label:'Team or leader', kind:'chip', chip:function(r){ return r.scope==='leader'?'ok':'mut'; }},
       col('name','Name'), col('position','Position then'),
-      // The percentage is the record; the amounts explain it. Order says so.
-      col('pct','Perf %','pct'),
-      col('value','Value','money'), col('basis','Out of','money'),
-      col('recorded_at','Recorded','dt')];
-    S.foot = 'Imehifadhiwa wakati ripoti ya wiki ilipofunguliwa. / Written when the weekly report is opened.';
+      // The percentage is the record; the amounts explain it. Order says so. A ranking is not added up: a team's shillings are its leader's too.
+      {key:'pct', label:'Perf %', kind:'pct', total:false},
+      {key:'value', label:'Value', kind:'money', total:false}, {key:'basis', label:'Out of', kind:'money', total:false}]
+      .concat(books ? [] : [col('recorded_at','Recorded','dt')]);
+    S.foot = books
+      ? 'Imejumlishwa kutoka vitabuni, kama Ripoti ya Mwaka; mwaka ni wastani wa asilimia za miezi yake. / Added up from the books, as the Annual report; a year\'s % is the average of its months.'
+      : 'Imehifadhiwa wakati ripoti ya wiki ilipofunguliwa. / Written when the weekly report is opened.';
   });
 };
 

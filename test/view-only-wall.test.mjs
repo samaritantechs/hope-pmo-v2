@@ -174,6 +174,9 @@ const HOUSEKEEPING = {
   leadersCheck: ['putSettings_ -> settings.upsert', 'syncLeadersFromCodes_ -> teams.upsert'],
   // the annual deck loads the list of who held each team in which month ONCE, from the file the repository carries, and stamps that it did (and reads the month ledger)
   annual: ['annualCompute_ -> settings.upsert', 'loadWorkbookHolders -> team_holders.upsert', 'monthLedgerDays_ -> settings.upsert'],
+  // Best of's month and year are the Annual report's own answer (handbook Part 310), asked as a view-only admin, so the holder load never runs (annualCompute_'s mayLoad wants the Settings tab and a code that
+  // may write: pinned in test/best-of.test.mjs); the month ledger notes which days it has built, as above. The sweep is static and cannot see the first.
+  perfHistory: ['annualCompute_ -> settings.upsert', 'loadWorkbookHolders -> team_holders.upsert', 'monthLedgerDays_ -> settings.upsert'],
   // the reader's own bell: when they last looked at it
   notifSeen: ['notifSeenCore -> settings.upsert'],
   // a test alert to the asker's OWN phone: it is queued for that code's own handsets, and a dead subscription of theirs is tidied away

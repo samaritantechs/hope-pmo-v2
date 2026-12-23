@@ -19721,3 +19721,17 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **5. Cost.** Nothing on `/api/upload` or `/api/call`. The list reads the record once for each enrolled leader, as before; only a half-saved week pays one working-out (the Weekly report's reads for that week), shared by everyone for a minute.
 
 **6. Checked.** `test/accommodation.test.mjs` (5 new: the whole week; a finished record stands; a week that cannot be worked out is blank and said; the card and the list agree; one working-out for several leaders), the points and speed tests, and `tools/browser-checks/portal-accom-whole-week.mjs` (real page, real server code, made-up people).
+
+## Part 310 -- Best of's Monthly and Yearly are added up from the books (23 Dec 2026)
+
+**1. The order.** The same order as Part 309: this is the second fault.
+
+**2. What was wrong.** `recordsFor` wrote the figures of the week being opened as the month's and the year's too, so *Monthly* and *Yearly* showed the last week anybody had opened, not a total. The weekly figures were right.
+
+**3. Built** (`api/_lib/performance.js`, `api/_lib/portal-core.js`, `public/mod/reports.js`; `BUILD 2026-12-23-h`; no SQL). The record writes the WEEK only (`recordsFor`). The month and the year are made from the Annual report's own answer (`recordsFromBooks`, `booksHistory`): a month's % is sales / (weekly target x 4), collected / expected, recovered / uncollected; a year's % is the average of its months'; a leader is the average of the teams they held, by who held them then (`team_holders`), so a finished month does not move when a leader is reassigned. Company-wide, as the weekly record is; asked the way opening Annual Rep asks (shared for a minute, it may fill the same month ledger), and never loading the old workbooks' holder names (read as a view-only admin). From 2026 (2025's workbooks carry no monthly collection or recovery; Annual Rep shows that year). The stored month and year rows are no longer read; nothing is deleted. On the screen: the note says whose names these are and says when a month is still being worked out or the holder table cannot be read; the cards say which month or year they speak of; there is no Recorded column and no bottom row (a ranking is not added up, the weekly view included); the period buttons now show which one is chosen (they were unstyled).
+
+**4. Read as, and the owner's to change.** A month's and a year's figures are the Annual report's, not a sum of the weekly records. The running month is the month so far. Sales is the GMO's, Collection the Manager's, Recovery the recovery officer's, as in the week. A leader with nothing at all is left out.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`. The Monthly and Yearly views cost what opening Annual Rep costs (kept a minute and shared); the weekly view reads as before. The weekly report now writes about a third of the rows it did.
+
+**6. Checked.** `test/best-of.test.mjs` (6 new; all six fail on the old code), `tools/browser-checks/portal-best-of.mjs` (real page, real server code, made-up people), and the whole suite.

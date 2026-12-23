@@ -490,7 +490,7 @@ test('A TEAM THAT SOLD OR RECOVERED NOTHING IS PART OF ITS LEADER\'S WEEK: the w
   const week = rows.filter(r => r.period === 'week' && r.scope === 'team');
   assert.deepEqual(week.filter(r => r.name === 'MBEZI').map(r => [r.metric, r.value, r.basis]), [['sales', 0, 100], ['collection', 0, 100], ['recovery', 0, 100]]);
   assert.equal(perfOfTeamRows(week, ['KONGOWE', 'MBEZI']).pct, 50);
-  assert.deepEqual(rows.filter(r => r.name === 'MBEZI' && r.period !== 'week'), [], 'the month and the year keep what they had');
+  assert.deepEqual(rows.filter(r => r.name === 'MBEZI' && r.period !== 'week'), [], 'only the week is written: the month and the year are added up from the books');
 });
 
 test('LAST WEEK IS THE WHOLE WEEK: a record written in the middle of it is worked out again from the book, nothing is written; one written after it stands', async () => {
