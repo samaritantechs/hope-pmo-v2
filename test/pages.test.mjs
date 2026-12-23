@@ -2728,7 +2728,10 @@ test('advance routing: Roles & access takes the approver role, the code form the
   assert.ok(/querySelector\('\.rTab\[value="advappr"\]'\)/.test(admin) && /if \(c\.checked && apprTick\) apprTick\.checked = true;/.test(admin), 'ticking a role to approve ticks the approval tab by itself');
   assert.ok(!/style="display:none"/.test(admin.slice(admin.indexOf('id="rApprovesWrap"'), admin.indexOf('id="rApprovesWrap"') + 80)), 'the list is always open');
   assert.ok(/sasa \/ now: '\+esc\(r\.approver_role\)/.test(admin), 'a role already pointing elsewhere says so');
-  assert.ok(/id="resetApprovals"/.test(admin) && /id="undoApprovals"/.test(admin) && /function wireApprovalsReset_\(\)/.test(admin) && /srv\('resetApprovals', \{ undo: true \}\)/.test(admin), 'the clean slate and its undo');
+  // Only New role on the card since 23 Dec 2026 ("we can't bear that accident"): no Start empty, no Clear approvals, no Undo of either, in the page or its module.
+  for (const src of [admin, readFileSync(join(PUBLIC, 'app.html'), 'utf-8')]) assert.ok(!/resetRoles|undoRoles|resetApprovals|undoApprovals|resetRoleTabs|wireApprovalsReset_|Clear approvals<|Start empty<\/button>/.test(src), 'the two clean slates and their undo are gone from the page');
+  const head = admin.slice(admin.indexOf('<div class="card" id="rolesCard">'), admin.indexOf('<div class="note"', admin.indexOf('<div class="card" id="rolesCard">')));
+  assert.deepEqual([...head.matchAll(/<button[^>]*id="([A-Za-z]+)"/g)].map(m => m[1]), ['newRole'], 'the card\'s header holds New role alone');
   // "I expected to choose gmo role not a single person user ... Not just field officer, and
   // the rest": the role's own approver, as a role, on every role's form -- and sent on save.
   assert.ok(/id="rApproverRole"/.test(admin) && /approverRole: \$\('#rApproverRole'\)\.value/.test(admin), 'the role form names its own approver as a role, and sends it');
@@ -3176,7 +3179,7 @@ test('the upload page defers its spreadsheet library and waits for it; the brand
   assert.ok(/if \(window\.HOPE_NO_BRAND_FETCH\) return;/.test(brand), 'the call app still opts out entirely');
   const core = appCore();
   assert.ok(/wireStampWeek\(\);\s*\/\/ the Weekly report's own button: core/.test(core), 'the Weekly report\'s stamp button is wired from the core');
-  assert.ok(/if \(window\.wireClean\) \{ wireClean\(\); wireTeamsDownload\(\); wireApprovalsReset_\(\); if \(window\.wireLeadersSync_\) wireLeadersSync_\(\); \}/.test(core), 'Settings and Teams & Staff wiring waits for the admin module (the leaders card\'s two buttons too)');
+  assert.ok(/if \(window\.wireClean\) \{ wireClean\(\); wireTeamsDownload\(\); if \(window\.wireLeadersSync_\) wireLeadersSync_\(\); \}/.test(core), 'Settings and Teams & Staff wiring waits for the admin module (the leaders card\'s two buttons too)');
   for (const n of ['function wireClean(', 'var SETTINGS_GROUPS', 'function settingsGroupCard_(', 'function wireTeamsDownload(', 'function wireLeadersSync_(']) {
     assert.ok(!core.includes(n), n + ' is still in the core');
     assert.ok(page('admin').includes(n), n + ' is not in the admin module');
@@ -3973,7 +3976,7 @@ function wireFormsStandIn_() {
 
 test('RUN: wireForms() attaches every head button and box, attaches them again the same on a rebuilt page, and starts nothing (Part 133)', () => {
   const w = wireFormsStandIn_();
-  const clickable = ['newAgent', 'newRole', 'newTeam', 'resetRoles', 'undoRoles', 'newComplaint', 'newDeduction', 'dedReport', 'advSubmit', 'newAdvStaff', 'newRestructure',
+  const clickable = ['newAgent', 'newRole', 'newTeam', 'newComplaint', 'newDeduction', 'dedReport', 'advSubmit', 'newAdvStaff', 'newRestructure',
     'newNotice', 'lgLogo', 'lgStamp', 'lgSign', 'lgWho', 'lgTitle', 'lgPhone', 'sgOfficerLoc', 'soToggle', 'hlToggle', 'newSetting', 'newCode', 'adjSave', 'newOfficer', 'imqSend', 'imqSetRateBtn', 'rlAdd', 'ppSave'];
   for (const id of clickable) assert.ok(w.ids.includes(id), id + ' is still looked up by wireForms()');
   assert.ok(w.sels.length >= 9, 'and so are its attribute selectors (the agent, role, code, officer and setting rows; the imprest chips and rates)');

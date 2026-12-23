@@ -4757,56 +4757,19 @@ test('leader reports\' monthly view moves with the week bar across a month bound
   assert.equal(k.initArrears, 30000); assert.equal(k.curArrears, 10000); assert.equal(k.recovered, 20000);
 });
 
-/* "Start with empty accessible navs for all roles except all for ADMIN so that i go set well
-   now : i fear running into errors" -- so the clean slate has to be reversible, and ADMIN has
-   to survive it, or the fear is justified. */
-test('the clean slate empties every role but ADMIN, clears code extras, and undoes exactly', async () => {
-  const t = tables();
-  t.roles = [
-    { role: 'ADMIN', tabs: ['upload'] },              // a thin ADMIN row: it must come back full
-    { role: 'GMO', tabs: ['dashboard', 'followup', 'par'] },
-    { role: 'MANAGEMENT', tabs: ['dashboard', 'weekly'] },
-  ];
-  t.access_codes = t.access_codes.concat([
-    { code: 'G1', name: 'JUMA G', role: 'GMO', teams: ['KONGOWE'], tabs: ['audit'] },
-    { code: 'M1', name: 'BOSS', role: 'MANAGEMENT', teams: null, tabs: [] },
-  ]);
-  const db = dbWithRpc(t);
-
-  const before = await run('accessCodes', {}, ADMIN, db);
-  assert.equal(before.roleBackupAt, null, 'nothing saved until something is emptied');
-
-  const r = await run('resetRoleTabs', {}, ADMIN, db);
-  assert.equal(r.emptied, 2, 'GMO and MANAGEMENT');
-  assert.equal(r.codesCleared, 2, 'only the codes that actually carried extras: A and G1');
-  assert.ok(r.adminKept > 20);
-
-  const after = await run('accessCodes', {}, ADMIN, db);
-  const roleOf = (d, name) => d.roles.find(x => x.role === name);
-  assert.deepEqual(roleOf(after, 'GMO').tabs, []);
-  assert.deepEqual(roleOf(after, 'MANAGEMENT').tabs, []);
-  assert.ok(roleOf(after, 'ADMIN').tabs.includes('settings'), 'ADMIN is written out in full');
-  assert.ok(roleOf(after, 'ADMIN').tabs.includes('dashboard'));
-  assert.deepEqual(after.rows.find(x => x.code === 'G1').tabs, [], 'the code carries nothing of its own now');
-  /* The ADMIN CODE loses its per-code extras too, and that is safe: every enforcement point
-     grants an ADMIN role every tab whatever its row says, so the admin who presses this
-     cannot shut themselves out with it. */
-  assert.deepEqual(after.rows.find(x => x.code === 'A').tabs, []);
-  assert.ok(after.roleBackupAt, 'and there is something to undo back to');
-
-  const u = await run('resetRoleTabs', { undo: true }, ADMIN, db);
-  assert.equal(u.undone, true);
-  const back = await run('accessCodes', {}, ADMIN, db);
-  assert.deepEqual(roleOf(back, 'GMO').tabs, ['dashboard', 'followup', 'par'], 'exactly as it was');
-  assert.deepEqual(roleOf(back, 'MANAGEMENT').tabs, ['dashboard', 'weekly']);
-  assert.deepEqual(roleOf(back, 'ADMIN').tabs, ['upload'], 'even the thin ADMIN row is restored as it was');
-  assert.deepEqual(back.rows.find(x => x.code === 'G1').tabs, ['audit']);
-  assert.deepEqual(back.rows.find(x => x.code === 'A').tabs, ['upload', 'settings']);
-});
-
-test('an undo with nothing saved refuses rather than emptying anything', async () => {
+/* "At user management remove that start over and clearing access. The system is already big and we can't bear that accident.. only new role is advantageous there" (the owner,
+   23 Dec 2026). Start empty and Clear approvals are gone with their Undo: not a function of the system, so no screen and no request can do either. */
+test('THE TWO CLEAN SLATES ARE GONE: neither emptying every role nor clearing every approval is a function any more, and the book is untouched by asking', async () => {
   const db = dbWithRpc(tables());
-  await assert.rejects(() => run('resetRoleTabs', { undo: true }, ADMIN, db), e => e.status === 400);
+  const snap = () => JSON.stringify(['roles', 'access_codes', 'settings'].map(t => db._dump(t)));
+  const before = snap();
+  for (const [fn, args] of [['resetRoleTabs', {}], ['resetRoleTabs', { undo: true }], ['resetApprovals', {}], ['resetApprovals', { undo: true }]]) {
+    assert.ok(!PORTAL_FUNCTIONS.includes(fn), fn + ' is not dispatched');
+    await assert.rejects(() => run(fn, args, ADMIN, db), undefined, fn + ' is refused even to an admin');
+  }
+  assert.equal(snap(), before);
+  const d = await run('accessCodes', {}, ADMIN, db);
+  assert.ok(!('roleBackupAt' in d) && !('approvalsBackupAt' in d), 'and the screen is told of no saved state to go back to');
 });
 
 /* =====================================================================================
@@ -4952,11 +4915,6 @@ test('a role row and a code that spell the role differently are ONE role, and it
   const listed = d.roles.filter(r => String(r.role).toUpperCase() === 'PMO COLLECTION');
   assert.equal(listed.length, 1, 'one role, not two rows saying the same thing');
   assert.deepEqual(listed[0].tabs, ['followup', 'par'], 'and it is the row with the tabs on it');
-});
-
-test('only an admin may empty the roles', async () => {
-  const db = dbWithRpc(tables());
-  await assert.rejects(() => run('resetRoleTabs', {}, GMO, db));
 });
 
 test('loan applications default to the whole pipeline, not one stage', async () => {
@@ -14724,15 +14682,6 @@ test('advance approval tab: the person chosen holds it on their own code, the re
   // A role that approves ANOTHER role still holds the tab as a whole: every GMO decides the F.O.s of their zone.
   const gm = await portalApi(db, ADMIN, 'saveRole', { role: 'pmo manager', tabs: 'advreq', approves: 'PMO COLLECTION' }, NOW);
   assert.deepEqual(gm.tabs, ['advreq', 'advappr']);
-  // THE CLEAN SLATE takes the tab off the codes it was given to, and Undo puts every one back exactly.
-  const before = JSON.stringify(db._dump('access_codes').map(c => ({ code: c.code, tabs: c.tabs || [] })));
-  const cleared = await portalApi(db, ADMIN, 'resetApprovals', {}, NOW);
-  assert.equal(cleared.codeTabsCleared, 3, 'C2, C3 and PM held it on their own codes');
-  assert.ok(db._dump('access_codes').every(c => !(c.tabs || []).includes('advappr')));
-  assert.ok(tabsOf('C2').includes('advreq'), 'the other tabs on the code stay');
-  const undone = await portalApi(db, ADMIN, 'resetApprovals', { undo: true }, NOW);
-  assert.equal(undone.grants, 3);
-  assert.equal(JSON.stringify(db._dump('access_codes').map(c => ({ code: c.code, tabs: c.tabs || [] }))), before, 'every code exactly as it was');
 });
 /* THE SIDEBAR OFFERS THE APPROVAL TAB TO APPROVERS, WHATEVER A ROLE IS TICKED FOR -- "It's not just
    credit but roles that have their own approver ... Behave so". One rule (adv-approver.js). */
@@ -15369,7 +15318,6 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   assert.equal(ac.routingOn, true);
   assert.equal(ac.rows.find(c => c.code === 'C1').supervisorName, 'CREDIT TWO');
   assert.equal(ac.roles.find(r => r.role === 'CREDIT').approver_role, 'CREDIT');
-  assert.equal(ac.approvalsBackupAt, null, 'nothing cleared yet, so nothing to undo');
 
   // FROM THE APPROVER'S SIDE -- "granting someone approval tab I choose which roles they can
   // approve": the form sends the roles this role approves; each gets this role as its
@@ -15406,28 +15354,6 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   assert.equal(byRole().CREDIT, null, 'the select wins over the list on the role\'s own line');
   await portalApi(db, ADMIN, 'saveRole', { role: 'credit', tabs: 'advreq, advappr', approverRole: 'credit' }, NOW);
 
-  // THE CLEAN SLATE -- "Clear all approval granted roles so that I start granting and choosing
-  // what they govern": the tab, the approvers and the supervisors off every role and code but
-  // ADMIN, saved first; undo puts every one of them back.
-  // Compared with the columns spelled out: a fixture row that never carried approver_role and
-  // a restored row holding null are the same row to Postgres.
-  const snap = () => ({
-    roles: JSON.stringify(db._dump('roles').map(r => ({ role: r.role, tabs: r.tabs || [], approver_role: r.approver_role || null }))),
-    codes: JSON.stringify(db._dump('access_codes').map(c => ({ ...c, supervisor: c.supervisor || null }))) });
-  const before = snap();
-  const cleared = await portalApi(db, ADMIN, 'resetApprovals', {}, NOW);
-  assert.equal(cleared.tabsCleared, 3, 'GMO, CREDIT, PMO MANAGER held advappr'); assert.ok(cleared.approversCleared >= 3); assert.equal(cleared.codesCleared, 2, 'C1 and C3');
-  assert.equal(cleared.note, null);
-  assert.ok(db._dump('roles').every(r => r.role === 'ADMIN' || (!(r.tabs || []).includes('advappr') && !r.approver_role)), 'every role but ADMIN cleared');
-  assert.ok(db._dump('access_codes').every(c => !c.supervisor), 'every supervisor cleared');
-  assert.deepEqual(db._dump('roles').find(r => r.role === 'GMO').tabs, ['advreq'], 'the other tabs stay');
-  assert.ok((await portalApi(db, ADMIN, 'accessCodes', {}, NOW)).approvalsBackupAt, 'and Undo is offered');
-  assert.deepEqual((await portalApi(db, user('GD', { tabs: ['advappr'] }), 'advQueue', {}, NOW)).pending.map(r => r.staff_name), [], 'a desk with nothing routed to it sees nothing');
-  const undone = await portalApi(db, ADMIN, 'resetApprovals', { undo: true }, NOW);
-  assert.equal(undone.undone, true); assert.equal(undone.codes, 2);
-  assert.equal(snap().roles, before.roles, 'every role exactly as it was');
-  assert.equal(snap().codes, before.codes, 'every code exactly as it was');
-  await assert.rejects(() => portalApi(db, user('GD'), 'resetApprovals', {}, NOW), e => e.status === 403, 'admins only');
   const ro = await portalApi(db, { ...ADMIN, readOnly: true }, 'accessCodes', {}, NOW);
   assert.equal(ro.rows.find(c => c.name === 'CREDIT ONE').supervisor, '••••', 'a read-only admin never sees a code, the supervisor\'s included');
 
@@ -15473,12 +15399,6 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   const ac2 = await portalApi(db, ADMIN, 'accessCodes', {}, NOW);
   assert.equal(ac2.roles.find(r => r.role === 'CREDIT').approverName, 'CREDIT TWO');
   assert.equal((await portalApi(db, { ...ADMIN, readOnly: true }, 'accessCodes', {}, NOW)).roles.find(r => r.role === 'CREDIT').approver_code, '••••');
-  // The clean slate takes it too, and undo brings it back.
-  await portalApi(db, ADMIN, 'resetApprovals', {}, NOW);
-  assert.ok(db._dump('roles').every(r => r.role === 'ADMIN' || !r.approver_code), 'cleared');
-  await portalApi(db, ADMIN, 'resetApprovals', { undo: true }, NOW);
-  assert.equal(db._dump('roles').find(r => r.role === 'CREDIT').approver_code, 'C2', 'restored');
-
   // WITHOUT RUN-ME-045: the old zone rule everywhere, and every screen says the routing is not in.
   const t2 = tables();
   t2.teams[0] = { ...t2.teams[0], zone: 'DAR EAST' };
@@ -15502,9 +15422,6 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   assert.equal(oldAc.routingOn, false); assert.match(oldAc.routingNote, /RUN-ME-045/);
   const oldAppr = await portalApi(old, ADMIN, 'saveRole', { role: 'gmo', tabs: 'advappr', approves: 'credit' }, NOW);
   assert.equal(oldAppr.approves, undefined); assert.match(oldAppr.note, /RUN-ME-045/);
-  const oldReset = await portalApi(old, ADMIN, 'resetApprovals', {}, NOW);
-  assert.equal(oldReset.routingOn, false); assert.match(oldReset.note, /RUN-ME-045/);
-  assert.ok(!(old._dump('roles').find(r => r.role === 'GMO').tabs || []).includes('advappr'), 'the tab still comes off');
   // WITHOUT RUN-ME-046: the whole-role supervisor is not saved, the tabs are, and the answer names the file.
   const oldDept = await portalApi(old, ADMIN, 'saveRole', { role: 'credit', tabs: 'advreq', approverCode: 'A' }, NOW);
   assert.equal(oldDept.approverCode, undefined); assert.deepEqual(oldDept.tabs, ['advreq']); assert.match(oldDept.note, /RUN-ME-046/);

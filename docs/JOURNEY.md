@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 23 December 2026, after #1024.**
+**As of 23 December 2026, after #1025.**
 
 ## In plain words
 
@@ -14,6 +14,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Done and live**
 
+- Roles & access on User management has only New role: Start empty and Clear approvals are gone, so nothing there can wipe everybody's access.
 - The zone list on the calls report names each zone's GMO, as the HR one does.
 - The star card on the phone says the level a person is at, in a box: a level name, or below the first one.
 - The visit check is on the imprest card too: whoever holds Visit check opens a follow-up imprest and verifies that trip's visits there.

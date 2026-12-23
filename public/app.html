@@ -986,7 +986,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-23-d';
+var BUILD = '2026-12-23-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -3903,7 +3903,7 @@ function wireBar(){
   };
   wireStampWeek();                               // the Weekly report's own button: core
   // Settings' cards and Teams & Staff's downloads: the admin module, once one of its tabs has opened
-  if (window.wireClean) { wireClean(); wireTeamsDownload(); wireApprovalsReset_(); if (window.wireLeadersSync_) wireLeadersSync_(); }
+  if (window.wireClean) { wireClean(); wireTeamsDownload(); if (window.wireLeadersSync_) wireLeadersSync_(); }
   if (window.wireDevices) wireDevices();        // the devices module, once one of its tabs has opened
   if (window.wireAdvDesk) wireAdvDesk();        // the advance module's approval desk, once its tab has opened
   if (window.wireLeaveDesk) wireLeaveDesk();    // the leave module's desk, once its tab has opened
@@ -8002,34 +8002,6 @@ function wireForms(){
      that way, so a team could only be created by uploading the leaders sheet. */
   var nteam = document.getElementById('newTeam');
   if (nteam) nteam.onclick = function(){ teamForm(null); };
-  /* The clean slate, and the way back from it. Both confirm in words, because both change what
-     every person in the company can open. */
-  var rreset = document.getElementById('resetRoles');
-  if (rreset) rreset.onclick = function(){
-    if (!confirm('Ondoa tabs zote kwa nafasi zote? ADMIN inabaki na zote, na hali ya sasa inahifadhiwa ili uweze kurudisha.'
-      + '\n\nClear every role\'s tabs? ADMIN keeps all of them. The current state is saved first, so Undo can put it back.')) return;
-    rreset.disabled = true;
-    srv('resetRoleTabs', {})
-      .then(function(r){
-        toast('Nafasi ' + money(r.emptied) + ' zimeanzishwa upya; misimbo ' + money(r.codesCleared) + ' imesafishwa.'
-          + ' / ' + money(r.emptied) + ' role(s) emptied, ' + money(r.codesCleared) + ' code(s) cleared. ADMIN keeps all.');
-        render();
-      })
-      .catch(function(e){ rreset.disabled = false; toast(String(e.message||e), true); });
-  };
-  var rundo = document.getElementById('undoRoles');
-  if (rundo) rundo.onclick = function(){
-    if (!confirm('Rudisha tabs zote kama zilivyokuwa kabla ya "Anza upya"?'
-      + '\n\nPut every role and code back exactly as it was before "Start empty"?')) return;
-    rundo.disabled = true;
-    srv('resetRoleTabs', { undo: true })
-      .then(function(r){
-        toast('Imerudishwa: nafasi ' + money(r.roles) + ', misimbo ' + money(r.codes)
-          + '. / Restored ' + money(r.roles) + ' role(s) and ' + money(r.codes) + ' code(s).');
-        render();
-      })
-      .catch(function(e){ rundo.disabled = false; toast(String(e.message||e), true); });
-  };
   Array.prototype.forEach.call(document.querySelectorAll('[data-role]'), function(el){
     el.onclick = function(){
       var r = ((S.roleMeta && S.roleMeta.roles) || []).filter(function(x){ return x.role === el.getAttribute('data-role'); })[0];

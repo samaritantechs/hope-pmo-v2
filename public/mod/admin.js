@@ -1063,7 +1063,7 @@ VIEWS.settings = function(){
    drawers (codeForm, roleForm, officerForm, below) and the same admin.js module Settings
    and Teams & Staff already load -- opening whichever of the three is opened first is what
    fetches it, so no screen pays twice. Server-side, accessCodes/officerAccounts/saveRole/
-   deleteRole/resetApprovals/resetRoleTabs/saveAccessCode/deleteAccessCode/saveOfficerAccount/
+   deleteRole/saveAccessCode/deleteAccessCode/saveOfficerAccount/
    deleteOfficerAccount/removeCallUser/phoneLost/phoneLostRow moved from requireAdmin to
    requireUserMgmt (portal-core.js): everyone who already holds Settings keeps every one of
    these exactly as before; a role ticked for usermgmt alone now ALSO reaches them, without
@@ -1098,28 +1098,17 @@ VIEWS.usermgmt = function(){
          is decided and no code can quietly hold a set nobody remembers granting. */
       + '<div class="card" id="rolesCard"><div class="card-h">Nafasi na ruhusa / Roles &amp; access'
         + '<span class="sub">'
-        + '<button class="btn sm ghost" id="resetRoles">Anza upya / Start empty</button>'
-        + (ac.roleBackupAt ? ' <button class="btn sm ghost" id="undoRoles">Rudisha / Undo</button>' : '')
-        /* "Clear all approval granted roles so that I start granting and choosing what they
-           govern" -- the approval tab, the approvers and the supervisors, off every role and
-           code but ADMIN, saved first so it can be put back. */
-        + ' <button class="btn sm ghost" id="resetApprovals">Futa uidhinishaji / Clear approvals</button>'
-        + (ac.approvalsBackupAt ? ' <button class="btn sm ghost" id="undoApprovals">Rudisha uidhinishaji / Undo approvals</button>' : '')
-        + ' <button class="btn sm" id="newRole">+ Wadhifa mpya / New role</button></span></div>'
+        /* Only New role: "remove that start over and clearing access ... we can't bear that accident" (the owner, 23 Dec 2026). */
+        + '<button class="btn sm" id="newRole">+ Wadhifa mpya / New role</button></span></div>'
         + '<div class="note" style="margin:10px 14px">Bofya wadhifa kuchagua tabs zake. Kila msimbo wenye wadhifa huu hurithi orodha hii.'
         + ' / Tap a role to tick its tabs. Every access code with that role inherits this list.'
-        /* "Start with empty accessible navs for all roles except all for ADMIN so that i go
-           set well now : i fear running into errors" -- so the button says what it does, what
-           it keeps, and that it can be taken back, before it is pressed. */
-        + '<br><b>Anza upya</b> huondoa tabs zote kwa nafasi zote (ADMIN inabaki na zote) ili uanze kupanga upya &mdash; hali ya sasa inahifadhiwa na <b>Rudisha</b> inairejesha.'
-        + ' / <b>Start empty</b> clears every role\'s tabs (ADMIN keeps all of them) so you can set them deliberately. The current state is saved first, and <b>Undo</b> puts it back.</div>'
         /* WHO APPROVES WHOSE ADVANCE, set here and on the code form (RUN-ME-045): "choose role
            credit choose supervisor from role credit ... choose role pmo collection choose their
            approver as role pmo manager ... this also sounds neat for me to setup not you in bg".
            The sheet routed by department zone codes with approver codes; the portal routes on
            the role that asks (this column) and, where named, the code's own supervisor. */
-        + '<br><b>Uidhinishaji wa advance</b>: unapompa wadhifa tab ya <b>advappr</b>, tiki wadhifa anazoidhinisha (GMO: F.O, MANAGER, BIKE; PMO MANAGER: PMO COLLECTION). Ukitiki wadhifa uleule (CREDIT → CREDIT), kila msimbo huchaguliwa msimamizi wake kwenye fomu ya msimbo. <b>Futa uidhinishaji</b> huondoa tab hiyo, waidhinishaji na wasimamizi wote (ADMIN inabaki) ili uanze kupanga — <b>Rudisha</b> inairejesha.'
-        + ' / <b>Advance approvals</b>: when you grant a role the <b>advappr</b> tab, tick the roles it approves (GMO: F.O, MANAGER, BIKE; PMO MANAGER: PMO COLLECTION). Tick the SAME role (credit → credit) and each code then names its supervisor on the code form. <b>Clear approvals</b> takes that tab, every approver and every supervisor off (ADMIN keeps it) so you grant from empty; <b>Undo</b> puts them back.'
+        + '<br><b>Uidhinishaji wa advance</b>: unapompa wadhifa tab ya <b>advappr</b>, tiki wadhifa anazoidhinisha (GMO: F.O, MANAGER, BIKE; PMO MANAGER: PMO COLLECTION). Ukitiki wadhifa uleule (CREDIT → CREDIT), kila msimbo huchaguliwa msimamizi wake kwenye fomu ya msimbo.'
+        + ' / <b>Advance approvals</b>: when you grant a role the <b>advappr</b> tab, tick the roles it approves (GMO: F.O, MANAGER, BIKE; PMO MANAGER: PMO COLLECTION). Tick the SAME role (credit → credit) and each code then names its supervisor on the code form.'
         + (ac.routingOn === false ? '<br>⚠️ ' + esc(ac.routingNote || '') : '')
         + '</div>'
         + '<div class="scroll"><table><thead><tr><th class="sn">S/N</th><th>Wadhifa / Role</th>'
@@ -1983,33 +1972,6 @@ function wireTeamsDownload(){
    functions remain for the API. */
 /* Cleaning old reports deletes a DAY OF HISTORY, so the flow is deliberately two-step: Check
    counts the rows without touching anything, Clean asks once more and names the number. */
-/* The approvals' clean slate and its way back -- wired like the roles' own (resetRoles /
-   undoRoles in the core), called from wireForms once this module is in. */
-function wireApprovalsReset_(){
-  var b = document.getElementById('resetApprovals');
-  if (b) b.onclick = function(){
-    if (!confirm('Ondoa tab ya advappr, waidhinishaji na wasimamizi wote kwa nafasi na misimbo yote? ADMIN inabaki, na hali ya sasa inahifadhiwa ili uweze kurudisha.'
-      + '\n\nTake the advappr tab, every approver and every supervisor off every role and code? ADMIN keeps the tab. The current state is saved first, so Undo can put it back.')) return;
-    b.disabled = true;
-    srv('resetApprovals', {})
-      .then(function(r){
-        toast('Imefutwa: tab kwa nafasi ' + money(r.tabsCleared) + ', waidhinishaji ' + money(r.approversCleared) + ', wasimamizi ' + money(r.codesCleared)
-          + '. / Cleared: the tab off ' + money(r.tabsCleared) + ' role(s), ' + money(r.approversCleared) + ' approver(s), ' + money(r.codesCleared) + ' supervisor(s).'
-          + (r.note ? ' ⚠️ ' + r.note : ''), !!r.note);
-        render();
-      })
-      .catch(function(e){ b.disabled = false; toast(String(e.message||e), true); });
-  };
-  var u = document.getElementById('undoApprovals');
-  if (u) u.onclick = function(){
-    if (!confirm('Rudisha uidhinishaji wote kama ulivyokuwa kabla ya "Futa uidhinishaji"?\n\nPut every approval, approver and supervisor back as it was before "Clear approvals"?')) return;
-    u.disabled = true;
-    srv('resetApprovals', { undo: true })
-      .then(function(r){ toast('Imerudishwa: nafasi ' + money(r.roles) + ', misimbo ' + money(r.codes) + '. / Restored ' + money(r.roles) + ' role(s) and ' + money(r.codes) + ' code(s).'); render(); })
-      .catch(function(e){ u.disabled = false; toast(String(e.message||e), true); });
-  };
-}
-
 function wireClean(){
   var run = document.getElementById('clRun'), chk = document.getElementById('clCheck');
   if (!run && !chk) return;

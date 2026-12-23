@@ -19670,3 +19670,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** Nothing on `/api/upload`. On `/api/call` no read added: a little work in memory over the teams the leader's report already reads, and a few bytes in its answer.
 
 **7. Checked.** Tests of the names by viewer (all teams, a Manager, a zone-limited leader), the order, the plain value and the escaping; the kept browser check `tools/browser-checks/call-ripoti-zone.mjs` at 320, 360, 390 and 412 pixels: 81 of 81, and the pictures looked at.
+
+## Part 307 -- Start empty and Clear approvals are gone from Roles & access (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026, pasting the card's header (the two buttons beside "+ Wadhifa mpya / New role"): "At user management remove that start over and clearing access. The system is already big and we can't bear that accident.. only new role is advantageous there".
+
+**2. What there was.** On User management, Roles & access: "Anza upya / Start empty" (every role's tabs but ADMIN's, and every code's extra tabs) and "Futa uidhinishaji / Clear approvals" (the approval tab, every approver and supervisor), each with an Undo once used.
+
+**3. Put right** (`public/mod/admin.js`, `public/app.html`, `api/_lib/portal-core.js`, `api/_lib/audit.js`; `BUILD 2026-12-23-e`; no SQL). The card's header holds New role alone. The two buttons, their Undo, the note's lines about them and the functions behind them (`resetRoleTabs`, `resetApprovals`) are removed: no press and no request can do either any more. The card's table now sits inside the card (a stray closing tag had left it outside).
+
+**4. Read as, and the owner's to change.** "Start over" is Start empty, "clearing access" is Clear approvals. Undo went with them: the header pasted showed no Undo button, so no saved state was waiting. Deleting one role stays (it refuses a role still in use). Either can be brought back from the history if asked.
+
+**5. Helper.** No card or ready answer spoke of either button.
+
+**6. Cost.** Two settings reads fewer when User management opens. Nothing on `/api/upload` or `/api/call`.
+
+**7. Checked.** A test that both names are refused even to an admin and the book is untouched; the card's header holds New role alone; the kept browser checks `portal-usermgmt-alone` (17 of 17) and `portal-access-role-sorter` (20 of 20), and the card looked at.
