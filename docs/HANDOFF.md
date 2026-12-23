@@ -19654,3 +19654,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** None on the server.
 
 **7. Checked.** Tests of the box in each state; the kept browser check `tools/browser-checks/portal-call-stars.mjs` at 390 and 360 pixels: 90 of 90, and the picture looked at.
+
+## Part 306 -- the calls report's zone list names each zone's GMO (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "Zone sorter at report should include gmo name like we did to the sorter in hr", then "At ripoti of calls I mean".
+
+**2. What there was.** The zone list on the phone's Ripoti (the report screen of HOPE Calls) gave the plain zone names; the HR staff screens give "ZONE - GMO" (Part 247).
+
+**3. Put right.** The list reads "ZONE - GMO" (up to three GMOs, the one with most teams first, then "+N"). The value chosen stays the plain zone, so the line under the table, the picture and its file name are unchanged. ONE rule now, `zoneGmos` in `api/_lib/zone.js` (moved there from `portal-core.js`): the HR screens and the report both ask it. The report sends `zoneGmos` beside `zoneChoices`, from the teams it already reads. A chosen zone's box gets a little more room and a cut name ends with dots. `CALL_BUILD 2026-12-23-d`; no SQL; no portal page file changed.
+
+**4. Read as, and the owner's to change.** Every leader who has the zone list sees the GMO names, a Manager too, who still sees no line and no figure of that GMO (who sees whose line, Part 272, is unchanged; its "nothing of a level not given is in the answer" has this one exception, by the owner's order). A zone held is named with all its GMOs, as on HR's screens. A zone with no GMO named stays plain. The portal's Call Reports tab has no zone list and was not changed.
+
+**5. Helper.** The card about the zone on Ripoti and the ready answer `ripoti-zone` say the list names each zone's GMO.
+
+**6. Cost.** Nothing on `/api/upload`. On `/api/call` no read added: a little work in memory over the teams the leader's report already reads, and a few bytes in its answer.
+
+**7. Checked.** Tests of the names by viewer (all teams, a Manager, a zone-limited leader), the order, the plain value and the escaping; the kept browser check `tools/browser-checks/call-ripoti-zone.mjs` at 320, 360, 390 and 412 pixels: 81 of 81, and the pictures looked at.

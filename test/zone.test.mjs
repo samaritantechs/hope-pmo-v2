@@ -294,7 +294,8 @@ test('the name line follows it: the team\'s officers, its manager and its GMO se
 test('the advance desk reads the teams through the same rule, before it filters by team, and it costs no read', async () => {
   const core = read('api/_lib/portal-core.js');
   // (Part 154 imports zoneAnswer and zoneLabel beside them, for the earners' ROLE.BRANCH column: the same rule, never a second one.)
-  assert.ok(/import \{ zonesOfTeams, teamsZoned(, zoneAnswer, zoneLabel)? \} from '\.\/zone\.js';/.test(core));
+  // (and zoneGmos since Part 306: the GMO beside a zone moved into zone.js, so that the calls report names it by the same rule)
+  assert.ok(/import \{ zonesOfTeams, teamsZoned(, zoneAnswer, zoneLabel)?(, zoneGmos)? \} from '\.\/zone\.js';/.test(core));
   assert.ok(/function advZones_\(user, teamRows\) \{[\s\S]{0,560}const mine = teamsZoned\(teamRows\)\.filter\(t => teamAllowed\(user, t\.team\)\);\s*\n\s*const zones = zonesOfTeams\(mine\);/.test(core),
     'advZones_ no longer reads the teams through teamsZoned BEFORE filtering by team: a team with an empty ZONE cell would hold no zone on the '
     + 'advance desk while the name line shows its GMO\'s, and its officers could not find their own names');
@@ -425,12 +426,14 @@ test('neither the upload nor the call app reads a zone for anybody\'s name', () 
   // over teams, read whether or not this correction ever fires) -- to resolve a Field Officer's
   // zone by the GMO-fallback rule instead of trusting a team's own, often-blank cell. The next
   // test pins that this import costs the sacred path nothing.
+  // zoneGmos (Part 306, the owner's order of 23 Dec: the GMO's name in the report's zone list) is the second: pure as well, and called
+  // only on the teamRows the leader's report has already read.
   for (const f of ['api/upload.js', 'api/call.js']) {
     assert.ok(!/zone\.js|zoneOfSignIn/.test(read(f)), f + ' now reads the sign-in zone: count the read (CLAUDE.md section 1)');
   }
   const core = read('api/_lib/call-core.js');
   assert.ok(!/zoneOfSignIn/.test(core), 'call-core.js now reads the sign-in zone: count the read (CLAUDE.md section 1)');
-  assert.ok(/import \{ teamsZoned \} from '\.\/zone\.js';/.test(core), 'call-core.js\'s only zone.js import must stay exactly this one, pure function');
+  assert.ok(/import \{ teamsZoned, zoneGmos \} from '\.\/zone\.js';/.test(core), 'call-core.js\'s only zone.js import must stay exactly these two, pure functions');
   // That the fold costs no read of its own is pinned functionally, by counting table reads
   // through a real register() call: test/call.test.mjs, "a team mismatch resolves the zone...".
 });

@@ -135,6 +135,34 @@ export function zonesOfTeams(teamRows) {
   return [...new Set((teamRows || []).map(t => K(t && t.zone).replace(/\s+/g, ' ')).filter(Boolean))].sort();
 }
 
+/* THE GMO BESIDE A ZONE, FOR THE LISTS A ZONE IS PICKED FROM: the HR staff screens (handbook Part 247) and the phone's Ripoti (Part 306).
+     "those of GMO show them like NORTH - [GMO name, left out here] so that i sort with either remembrance" (15 Dec) and, said again on 20 Dec after the first reading put
+     the name into the table's Zone cell: "I meant the select list to have zone and gmo not update in the data table. Since it's export should have everything";
+     and on 23 Dec: "Zone sorter at report should include gmo name like we did to the sorter in hr" ... "At ripoti of calls I mean".
+   So the name belongs in the lists that CHOOSE a zone, and the value chosen (and any table or export) keeps the plain zone. Worked out from team rows the screen has
+   already read (no read is added): a team with an empty ZONE cell is counted in its GMO's zone (teamsZoned), a cell that names nobody (leaderCell: a dash, "NO GMO")
+   names nobody, and only the zones asked for get an entry, so a GMO of another zone is never told to a viewer who does not hold that zone. The GMO with the most
+   teams in a zone comes first (then A to Z), up to ZONE_GMOS_SHOWN of them, the rest counted ("+2"). The key is the zone exactly as the list holds it. */
+export const ZONE_GMOS_SHOWN = 3;
+export function zoneGmos(teamRows, zoneList) {
+  const per = new Map();                                    // zone (blanks as one) -> GMO name in capitals -> { name, teams }
+  for (const t of teamsZoned(teamRows)) {
+    const z = K(t && t.zone).replace(/\s+/g, ' '), g = G(t && t.gmo);
+    if (!z || !g) continue;
+    if (!per.has(z)) per.set(z, new Map());
+    const m = per.get(z);
+    m.set(g, { name: g, teams: (m.has(g) ? m.get(g).teams : 0) + 1 });
+  }
+  const out = {};
+  for (const zone of zoneList) {
+    const m = per.get(zone.replace(/\s+/g, ' '));
+    if (!m) continue;
+    const names = [...m.values()].sort((a, b) => b.teams - a.teams || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map(x => x.name);
+    out[zone] = names.slice(0, ZONE_GMOS_SHOWN).join(' / ') + (names.length > ZONE_GMOS_SHOWN ? ' +' + (names.length - ZONE_GMOS_SHOWN) : '');
+  }
+  return out;
+}
+
 /** The rule above, over rows already read. */
 export function zonesOfUser(user, teamRows) { return zonesOver_(user, teamsZoned(teamRows)); }
 /** ... over rows that already carry their GMO's zone. */

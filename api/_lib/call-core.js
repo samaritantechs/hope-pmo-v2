@@ -3,7 +3,7 @@ import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from
 import { teamAllowed, isReadOnly, resolveTabs, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
-import { teamsZoned } from './zone.js';
+import { teamsZoned, zoneGmos } from './zone.js';
 import { missingStaffFields, staffFillMissing } from './staff-fill.js';
 import { driverTeamOf, fleetPartsOf, PHONE_PARTS } from './fleet.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
@@ -3588,6 +3588,7 @@ async function report(db, [dev, from, to, team, leader, zone], nowMs) {
   out.teamChoices = zonePicked ? choices.filter(inZone) : choices;          // a zone chosen: the team list is that zone's teams
   out.team = picked;
   out.zoneChoices = zoneChoices;
+  out.zoneGmos = zoneGmos(teamRows, zoneChoices);                        // the words of the list name each zone's GMO, as the HR one does (no read: the teams above)
   out.zone = zonePicked;
   /* Only the leaders this person may actually look at -- somebody holding four teams should not
      be handed a dropdown of forty names, thirty-six of which answer "nothing". Built from the
