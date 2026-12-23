@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 23 December 2026** — portal `BUILD 2026-12-23-i` · call app `CALL_BUILD 2026-12-23-e` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 312**.
+**As of 23 December 2026** — portal `BUILD 2026-12-23-j` · call app `CALL_BUILD 2026-12-23-e` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 313**.
 
 ---
 
@@ -241,6 +241,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 23 Dec 2026 | "(yes fix both the accommodation and Best of faults bro) Everything before I study bro" | **Both faults found while the explanations were checked against the code are to be fixed before the owner studies them.** The accommodation week: BUILT (#1029, Part 309). Best of's Monthly and Yearly: BUILT (#1030, Part 310). Ledger A176. |
 | 23 Dec 2026 | "yes change it, same as Ripoti or pmo calls in presentation / We count reachability bro" · "You may put portifolio dials as majaribio / Reached is the no of calls / On customers, guarantor and ana no nyingine" | **We count reachability: on the Expected Defaulter report a Call is a portfolio number (customer, guarantor, *Ana namba nyingine*) talked to for longer than the minimum seconds, once a day; Majaribio are every dial to those numbers.** BUILT (#1032, Part 312, ledger A178). |
 | 23 Dec 2026 | "At gmo name list in ripoti, you put name, team and role instead or name, zone and role" | **On the phone's Ripoti a GMO's line reads name, ZONE, role (every other line keeps its team).** BUILT (#1031, Part 311, ledger A177). |
+| 23 Dec 2026 | "Yes both tabs of the presentation" (to the chat's question: "Do you want the **Call Reports** tab and the legal calls slide in the presentation to count the same way? Both still count every number dialled.") | **Call Reports and the Presentation's Legal calls slide count as Ripoti does: a Call is a portfolio number (customer, guarantor, *Ana namba nyingine*) talked to for longer than the minimum seconds, once a day; Majaribio are every dial to those numbers; Reached % is Calls out of the portfolio numbers rung.** BUILT (#1033, Part 313, ledger A179). |
 
 ## 3. What a chat can and cannot reach
 
@@ -267,6 +268,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1033 — Call Reports and the Legal calls slide count reachability (23 Dec; handbook Part 313; ledger A179; `api/_lib/call-core.js`, `api/_lib/portal-core.js`, `public/mod/reports.js`, `public/mod/present.js`, the helper's files; `BUILD 2026-12-23-j`; no SQL).** *Calls* = portfolio numbers talked to for longer than the minimum seconds, once a day; *Majaribio* = every dial to them; *Reached %* = Calls out of the portfolio numbers rung. Call Reports: the tiles, the three boards and the officer table (Portfolio, Non-portfolio and Portfolio % stay numbers rung and say so). Legal calls slide: still nine columns, *Majaribio* where today's count of portfolio numbers stood. Nothing on `/api/upload` or `/api/call`, no read added. The helper quotes the same figures. The phone's Ripoti, the HOPE Calls slide and the Exp.Def Report already counted this way.
 - **#1032 — The Exp.Def report counts reachability (23 Dec; handbook Part 312; ledger A178; `api/_lib/expdf.js`, `api/_lib/reached.js`, `public/app.html`; `BUILD 2026-12-23-i`; no SQL).** *Calls* = portfolio numbers talked to for longer than the minimum seconds, once a day; a new *Majaribio* column carries every dial; the card's customers are those reached and *Last call* is the last time talked to. Nothing on `/api/upload` or `/api/call`. The reached-call rule now lives in `api/_lib/reached.js` (`call-core` hands it on). **Not changed:** the Call Reports tab and the Legal calls slide still count numbers rung.
 - **#1031 — A GMO's line on the phone's Ripoti names their zone (23 Dec; handbook Part 311; ledger A177; `api/_lib/call-core.js`, `public/call.html`; `CALL_BUILD 2026-12-23-e`; no SQL).** The zone is the one beside their name at sign-in (the teams that name them, else their registered team's, else NO ZONE SET); no read added to `/api/call`.
 - **#1030 — Best of's Monthly and Yearly are added up from the books (23 Dec; handbook Part 310; ledger A176; `api/_lib/performance.js`, `api/_lib/portal-core.js`, `public/mod/reports.js`; `BUILD 2026-12-23-h`; no SQL).** The record is written for the WEEK only; the month and the year are the Annual report's figures by who held each team then, so both screens agree; the stored month and year rows are not read any more (nothing deleted).
@@ -2826,7 +2828,9 @@ point), disables the old one, and tells the owner. Disable, never delete: the hi
 
 ## 8. Waiting on someone
 
-- **The owner: on the Exp.Def Report, *Calls* now counts customers talked to and *Majaribio* counts every try (23 Dec; section 4, #1032; Part 312). Nothing to run; reload the portal once.** The Call Reports tab and the Presentation's legal calls slide still count numbers rung: say if they should change too.
+- **The owner: Call Reports and the Presentation's legal calls slide now count customers talked to (23 Dec; section 4, #1033; Part 313). Nothing to run; reload the portal once.**
+- **The owner: a HOPE Calls sign-in refused with "That staff ID is already linked to another person's sign-in" (asked 23 Dec). WAITING for the result of the read-only query given in the chat** (who holds the staff ID; it prints no access code). Two causes, both seen by replaying it: the same person's two sign-ins are spelt two ways, or a code whose name was changed to another person keeps the old person's staff ID (`saveAccessCode` does not drop it). Then one UPDATE frees the ID, or the two names are made to match. Whether a name change should drop the old link is put to the owner, not built.
+- **The owner: on the Exp.Def Report, *Calls* now counts customers talked to and *Majaribio* counts every try (23 Dec; section 4, #1032; Part 312). Nothing to run; reload the portal once.** Call Reports and the legal calls slide were then changed too, on your word (#1033).
 - **The owner: an access code now has a Vacant tick (User management, the code, under the name); tick it and save (23 Dec; section 4, #1026; Part 308). The vacant code still signs in: change it if the person who left knows it. Nothing to run; reload the portal once.**
 - **The owner: User management's Roles & access now has only New role; Start empty and Clear approvals are gone (23 Dec; section 4, #1025; Part 307). Nothing to run; reload the portal once.**
 - **The owner: the zone list on the calls report now names each zone's GMO (23 Dec; section 4, #1024; Part 306). Nothing to run.** A manager sees the GMO's name there too, never that GMO's figures: say so if only those who see the GMO's line should see the name.

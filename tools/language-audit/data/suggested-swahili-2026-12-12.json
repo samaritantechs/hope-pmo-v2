@@ -3,8 +3,8 @@
   "counts": {
     "c": 36,
     "k": 395,
-    "n": 124,
-    "sure": 2361
+    "n": 126,
+    "sure": 2370
   },
   "made": "2026-12-12",
   "rows": {
@@ -17503,7 +17503,73 @@
       "flag": "n",
       "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
       "sw": "Kwenye HOPE Calls gusa nyota zako juu ya skrini: chini yake kuna pointi zako za wiki hii hadi sasa (simu, kazi za kila siku, ufuatiliaji; kiongozi pia utendaji), ngazi uliyofikia na inayofuata. Kistari maana yake bado hakijapimwa; wiki inaisha Jumapili. Ni pointi zako tu, bila pesa. Bila nyota hakuna kadi ya kugusa."
+    },
+    "EN-81aa3f": {
+      "en": "customers talked to",
+      "flag": "",
+      "note": "",
+      "sw": "wateja walioongea"
+    },
+    "EN-747608": {
+      "en": "{1}% of numbers rung",
+      "flag": "",
+      "note": "",
+      "sw": "{1}% ya namba zilizopigwa"
+    },
+    "EN-165f45": {
+      "en": "of portfolio numbers rung",
+      "flag": "",
+      "note": "",
+      "sw": "kati ya namba za portfolio zilizopigwa"
+    },
+    "EN-73de7e": {
+      "en": "portfolio numbers by their list: talked to, dials, share reached",
+      "flag": "",
+      "note": "",
+      "sw": "namba za portfolio kwa orodha yake: walioongea, majaribio, asilimia waliofikiwa"
+    },
+    "EN-48ded5": {
+      "en": "every dial to a portfolio number: CONNECTED was spoken on, NO ANSWER only rang or ended at once",
+      "flag": "",
+      "note": "",
+      "sw": "kila upigaji kwa namba ya portfolio: CONNECTED waliongea, NO ANSWER iliita tu au ilikatika mara moja"
+    },
+    "EN-12b08d": {
+      "en": "customers talked to and portfolio dials; Portfolio and Non-portfolio are numbers rung",
+      "flag": "",
+      "note": "",
+      "sw": "wateja walioongea na majaribio ya portfolio; Portfolio na Non-portfolio ni namba zilizopigwa"
+    },
+    "EN-d7db47": {
+      "en": "Customers rung",
+      "flag": "",
+      "note": "",
+      "sw": "Wateja waliopigiwa"
+    },
+    "EN-99aea8": {
+      "en": "{1} calls ({2} majaribio)",
+      "flag": "",
+      "note": "",
+      "sw": "simu {1} (majaribio {2})"
+    },
+    "EN-d75bb7": {
+      "en": "{4} portfolio numbers rung ({5}%)",
+      "flag": "",
+      "note": "",
+      "sw": "namba {4} za portfolio zilizopigwa ({5}%)"
+    },
+    "EN-2b440f": {
+      "en": "The share of the numbers you rang that you spoke to for longer than {minSecs} seconds. On the Ripoti of HOPE Calls, on Call Reports and on the calls slides it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang. A call that rang out, or ended inside that time, does not count as reached.",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Ni asilimia ya namba ulizopigia ambazo mlizungumza kwa zaidi ya sekunde {minSecs}. Kwenye Ripoti ya HOPE Calls, Call Reports na slaidi za simu inahesabiwa kwa namba za portfolio pekee: wateja ulioongea nao kati ya namba za portfolio ulizopigia. Simu iliyoita bila kupokelewa, au iliyokatika ndani ya sekunde hizo, haihesabiwi kuwa imefikiwa."
+    },
+    "EN-20fdc6": {
+      "en": "For each officer: Calls (customers talked to: portfolio numbers spoken to for longer than {minSecs} seconds, once a day), Majaribio (every dial to a portfolio number), portfolio talk time, numbers outside the portfolio, the portfolio share and Reached % (Calls out of the portfolio numbers rung).",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Kwa kila afisa: Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku), Majaribio (kila upigaji kwa namba za portfolio), muda wa mazungumzo ya portfolio, namba nje ya portfolio, asilimia ya portfolio na Reached % (Simu kati ya namba za portfolio zilizopigiwa)."
     }
   },
-  "total": 2916
+  "total": 2927
 }

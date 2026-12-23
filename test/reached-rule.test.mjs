@@ -128,6 +128,8 @@ test('Ripoti and the Calls tab: with db/RUN-ME-088 run, Reached is the numbers s
   assert.deepEqual([asha.calls, asha.connected], [7, 2]);
   assert.ok(Math.abs(asha.connectRatio - 2 / 7) < 1e-9, 'Reached % is reached numbers over numbers rung: 28.6%, not 85.7%');
   assert.deepEqual(d.byOutcome.map(o => [o.outcome, o.dials]), [['CONNECTED', 3], [NO_ANSWER, 6], ['MISSED', 1]], 'the dials by what became of them, NO ANSWER second');
+  assert.deepEqual(d.byOutcome.map(o => [o.outcome, o.pfDials, o.pfDuration]), [['CONNECTED', 2, 65], [NO_ANSWER, 6, 14], ['MISSED', 1, 60]],
+    'and the portfolio dials of each with their talk: the Call Reports board counts these alone (BEN\'s one call, off the book, is left out)');
   assert.deepEqual(d.byCategory.map(c => [c.category, c.connected]), [['EXPECTED', 2], ['OTHER', 1]]);
   assert.equal(d.reachKnown, true); assert.equal(d.reachMin, 5);
   assert.match(d.rule, /Reached = a number spoken to for longer than 5 seconds; a dial that only rang, or ended within them, is NO ANSWER\./);
@@ -289,13 +291,14 @@ test('the portal\'s totals: a figure that is "not known" on every row totals to 
 
 test('the pages print a dash or a blank for a reached figure that is not known, and say what Reached means', () => {
   // Ripoti and the Calls tab
-  assert.match(REPORTS, /\(t\.connected == null \? kpi\('Reached', '\\u2014', 'inasubiri \/ waits for db\/RUN-ME-088'\)\n\s+: kpi\('Reached', money\(t\.connected\), t\.calls \? Math\.round\(100\*t\.connected\/t\.calls\)\+'% of numbers' : ''\)\)/);
-  assert.equal((REPORTS.match(/get:function\(r\)\{ return r\.connectRatio == null \? null : Math\.round\(\(r\.connectRatio\|\|0\)\*1000\)\/10; \}/g) || []).length, 2, 'both Reached % columns print nothing for "not known"');
-  assert.ok(!/get:function\(r\)\{ return Math\.round\(\(r\.connectRatio\|\|0\)/.test(REPORTS), 'no column turns "not known" into 0%');
-  assert.match(REPORTS, /\(d\.ruleNote \? '<div class="note bad">' \+ esc\(d\.ruleNote\) \+ '<\/div>' : ''\)/, 'the red line that names the file is printed');
+  // Since 23 Dec 2026 the tab counts as Ripoti does: Calls = the customers talked to (pfCalls), Reached % = Calls out of the portfolio numbers rung
+  assert.match(REPORTS, /\(t\.pfCalls == null \? kpi\('Calls', '\\u2014', 'inasubiri \/ waits for db\/RUN-ME-088 · ' \+ money\(t\.pfDials\) \+ ' majaribio'\)/, 'a dash, never a nought, and never the old count');
+  assert.match(REPORTS, /var reach_ = function\(talked, rung\)\{ return talked == null \|\| !rung \? null : Math\.round\(1000\*talked\/rung\)\/10; \};/, 'not known stays not known: pct() draws it as a dash');
+  assert.ok(!/connectRatio/.test(REPORTS), 'no column of the tab is the old share of every number rung');
+  assert.match(REPORTS, /\(\(d\.ruleNotePf \|\| d\.ruleNote\) \? '<div class="note bad">' \+ esc\(d\.ruleNotePf \|\| d\.ruleNote\) \+ '<\/div>' : ''\)/, 'the red line that names the file is printed');
   assert.match(REPORTS, /CONNECTED was spoken on, NO ANSWER only rang or ended at once/, 'the outcome board says what its two words mean');
   // the Presentation
-  assert.match(PRESENT, /\(b\.callsReachNote \? ' · Reached % inasubiri \/ waits for db\/RUN-ME-088'\n\s+: b\.callsReachMin != null \? ' · Reached = waliongea zaidi ya sek ' \+ b\.callsReachMin \+ ' \/ spoken to for over ' \+ b\.callsReachMin \+ ' s' : ''\)/);
+  assert.match(PRESENT, /\(b\.callsPfNote \? '<div>⚠ Calls, Majaribio na Reached zinasubiri db\/RUN-ME-092 \/ wait for db\/RUN-ME-092<\/div>' : ''\)/);
   // the HOPE Calls slide's Reached % is the portfolio one since 29 Nov (Part 172): null, so blank, until db/RUN-ME-092, with the title naming that file
   assert.match(PRESENT, /col\('pfPct','Reached %','pct'\)/);
   assert.match(APP, /function cellText\(r, c\)\{\n  var v = r\[c\.key\];\n  if \(c\.get\) v = c\.get\(r\);\n  if \(v==null \|\| v===''\) return '';/, 'a null cell is printed as nothing, on every table');

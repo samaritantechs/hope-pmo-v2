@@ -19146,13 +19146,16 @@ function legalPhoneByOfficer_(lines, today) {
     WHO: every phone whose role, read as above, is a legal role (isLegalRole: the one test, the Legal boards' and the phone
     card's) and that is not switched off -- THE SILENT ONES TOO, at nought: they are the names the meeting most needs. And anybody
     a phone-recovery line names who is not among them (a phone switched off since), so that the rows always add up to the card.
-    WHAT: today's and the week's call figures are the call boards' own rows for that name (callBoard: one counting rule, Ripoti's);
+    WHAT: today's and the week's call figures are the call boards' own rows for that name (callBoard), counted as the HOPE Calls slide counts them since 23 Dec 2026
+    ("Yes both tabs of the presentation"; "We count reachability bro"): `calls` = the portfolio numbers talked to for longer than the minimum seconds, a number once a
+    day; `dials` = every dial to a portfolio number (Majaribio); the week's Reached % = its calls out of its portfolio numbers rung (wPortfolio). Where the database
+    is not db/RUN-ME-092 yet (`pfKnown` false) they are null, never the old figures under the new words. A silent phone is one that sent no dial of any kind;
     the customers at D.C 2 and above spoken to this week and what they recovered today and this week are the Legal tab's own
     lines (legalPhoneLines_: the lawyer who spoke longest is credited, the day's recovery once), added up per lawyer by
     legalPhoneByOfficer_, the boards' own sum (`rec`). Null, not nought, where recovery
     by phone cannot be read (db/RUN-ME-089 not run): a dash on the slide.
     Arithmetic over what the boards already hold: no read. */
-function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek, phoneCard, rec) {
+function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek, phoneCard, rec, pfKnown) {
   const on = !!phoneCard && phoneCard.on === true;
   const own = on && phoneCard.own ? phoneCard.own : null;       // a lawyer reading her OWN calls is given another lawyer's phone figures as a dash (Part 195)
   const tBy = new Map((callToday || []).map(r => [K(r.agent), r])), wBy = new Map((callWeek || []).map(r => [K(r.agent), r]));
@@ -19166,14 +19169,16 @@ function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek
   for (const o of rec.values()) if (!names.has(K(o.officer))) names.set(K(o.officer), o.officer);
   return [...names.entries()].map(([k, name]) => {
     const t = tBy.get(k) || {}, w = wBy.get(k) || {}, o = rec.get(k), here = on && (!own || k === own);
+    const pf = (r, f) => (pfKnown ? Number(r[f]) || 0 : null);
+    const wCalls = pf(w, 'pfCalls'), wPortfolio = Number(w.portfolio) || 0;
     return { officer: name, team: t.team || w.team || '',
-      calls: t.calls || 0, dials: t.dials || 0, connected: t.connected == null ? null : t.connected, connectPct: t.connectPct == null ? null : t.connectPct,
-      portfolio: t.portfolio || 0, duration: t.duration || 0,
-      wCalls: w.calls || 0, wDials: w.dials || 0, wConnected: w.connected == null ? null : w.connected, wConnectPct: w.connectPct == null ? null : w.connectPct,
-      // What the slide marks in red: a legal phone that has sent no call through HOPE Calls this week.
+      calls: pf(t, 'pfCalls'), dials: pf(t, 'pfDials'), duration: t.duration || 0,
+      wCalls, wDials: pf(w, 'pfDials'), wPortfolio, wReachPct: wCalls == null ? null : pctOf(wCalls, wPortfolio),
+      // What the slide marks in red: a legal phone that has sent no call of any kind through HOPE Calls this week.
       silent: !(w.dials || 0),
       spoken: here ? (o ? o.n : 0) : null, phToday: here ? (o ? o.t : 0) : null, phWeek: here ? (o ? o.w : 0) : null };
-  }).sort((a, b) => (b.phWeek || 0) - (a.phWeek || 0) || b.wCalls - a.wCalls || b.wDials - a.wDials || String(a.officer).localeCompare(String(b.officer)));
+  }).sort((a, b) => (b.phWeek || 0) - (a.phWeek || 0) || (b.wCalls || 0) - (a.wCalls || 0) || (b.wDials || 0) - (a.wDials || 0)
+    || (b.duration || 0) - (a.duration || 0) || (a.silent ? 1 : 0) - (b.silent ? 1 : 0) || String(a.officer).localeCompare(String(b.officer)));
 }
 /** One line a customer a day, from the stamped rows: lawyers only, D.C 2 and above only; the lawyer who spoke longest is named
     (a tie goes to the name), the calls and the seconds are every lawyer's, the day's recovery is the customer's, once.
@@ -20084,7 +20089,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
      disagree about the same week would be worse than no board at all. */
   const callWeekWorst = callWeek.slice().reverse();
   // The legal officers' phones for their own slide (Part 141): the call boards' rows and the phone-recovery lines, by name. No read.
-  const legalCalls = legalCallRows_(myPhoneUsers, codeRows, cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT), callToday, callWeek, legalPhone, legalPhoneBy);
+  const legalCalls = legalCallRows_(myPhoneUsers, codeRows, cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT), callToday, callWeek, legalPhone, legalPhoneBy, pfKnown);
 
   /* ---- PMO COLLECTION OFFICERS ----
 

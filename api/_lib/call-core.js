@@ -3337,8 +3337,10 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     if (g.kind === 'g') {
       totals.dials += n; bd.dials += n; u.dials += n; tm.dials += n; bc.dials += n;
       const outc = g.outcome;
-      if (!byOutcome[outc]) byOutcome[outc] = { outcome: outc, dials: 0, dur: 0 };
+      if (!byOutcome[outc]) byOutcome[outc] = { outcome: outc, dials: 0, dur: 0, pfDials: 0, pfDur: 0 };
       byOutcome[outc].dials += n; byOutcome[outc].dur += dur;
+      // The Call Reports tab counts portfolio dials (Majaribio) and their talk on this board, as on the rest (23 Dec 2026).
+      byOutcome[outc].pfDials += pfig.pfDials; if (isPf) byOutcome[outc].pfDur += dur;
       continue;
     }
     // A number rung that day, counted once; its talk time lands on the side the number is on.
@@ -3452,7 +3454,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     teams: Object.keys(teams).sort().map(k => { const t = teams[k]; return { team: t.team, branch: teamBranch.get(K(t.team)) || null, manager: teamManager.get(K(t.team)) || null, dials: t.dials, calls: t.calls, duration: t.dur, otherDuration: t.odur, portfolio: t.pf, nonPortfolio: t.npf, ratio: ratioOf(t.pf, t.calls), pfCalls: reachedOr(t.pfCalls), pfDials: t.pfDials }; }),
     byCategory: Object.keys(byCategory).sort((a, b) => (CAT_ORDER[a] || 9) - (CAT_ORDER[b] || 9)).map(k => { const c = byCategory[k]; return { category: c.category, dials: c.dials, calls: c.calls, duration: c.dur, connected: reachedOr(c.connected), connectRatio: reachedOr(ratioOf(c.connected, c.calls)) }; }),
     // Outcomes belong to dials: the same number can be missed four times and reached once.
-    byOutcome: Object.keys(byOutcome).sort((a, b) => (OUT_ORDER[a] || 9) - (OUT_ORDER[b] || 9)).map(k => { const o = byOutcome[k]; return { outcome: o.outcome, dials: o.dials, duration: o.dur }; }),
+    byOutcome: Object.keys(byOutcome).sort((a, b) => (OUT_ORDER[a] || 9) - (OUT_ORDER[b] || 9)).map(k => { const o = byOutcome[k]; return { outcome: o.outcome, dials: o.dials, duration: o.dur, pfDials: o.pfDials, pfDuration: o.pfDur }; }),
     totals: { ...totals, connected: reachedOr(totals.connected), pfCalls: reachedOr(totals.pfCalls) },
   };
 }

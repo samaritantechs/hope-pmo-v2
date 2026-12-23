@@ -76,7 +76,7 @@ test('THE CALLS VIEW IS THE CALLS REPORT, BY TEAM: the teams with no call today 
   assert.equal(notes.length, 1); assert.match(notes[0], /^calls by team \d+\.\ds$/, 'the note names the report and the seconds it took');
   assert.match(text, /CALLS BY TEAM, today \(2026-11-25\) and this week so far \(2026-11-23 to 2026-11-25\)/);
   assert.match(text, /a team can read 0 early in the day or when its officers have not opened the app/);
-  assert.match(text, /\(The phone's Ripoti counts another way: its "Simu" is a customer talked to, a portfolio number spoken to for longer than the minimum seconds; these team figures are numbers rung\.\)/, 'the two counts are told apart for the model');
+  assert.match(text, /As on the Call Reports screen and the phone's Ripoti, a call is a customer talked to \(a portfolio number spoken to for longer than the minimum seconds, once a day\) and "Majaribio" are all dials to portfolio numbers\. Figures are calls\/majaribio\./, 'one count on the screen, the phone and here (23 Dec 2026)');
   assert.match(text, /Teams in view: 3; registered active officers: 4; officers with no call today: 3\./, 'the switched-off account is not an officer to be chased');
   assert.match(text, /Teams with NO call today: 2: BETA \(1 officers\), GAMMA \(1 officers\)\./);
   assert.match(text, /Every team, today, lowest first: BETA 0\/0, GAMMA 0\/0, ALPHA 1\/1\./);
@@ -84,6 +84,19 @@ test('THE CALLS VIEW IS THE CALLS REPORT, BY TEAM: the teams with no call today 
   assert.match(text, /Officers with no call today: BEN \(ALPHA\), CECI \(BETA\), DENIS \(GAMMA\)\./);
   assert.ok(!/OFFED/.test(text), 'a switched-off account is left out');
   assert.ok(!/0700000|0711000|R01|R2|R3/.test(text), 'no phone number and no customer reference reaches the model');
+});
+
+test('THE CALLS VIEW ON AN OLDER DATABASE (no db/RUN-ME-088): who was talked to is not known, so the figures are majaribio and are called dials, never the old count of numbers rung', async () => {
+  const old = () => [
+    { kind: 'g', day: TODAY, user_id: 'u01', team: 'ALPHA', category: 'EXPECTED', outcome: 'CONNECTED', portfolio: true, calls: 3, dur: 100, uniq: null },
+    { kind: 'd', day: TODAY, user_id: 'u01', team: 'ALPHA', category: 'EXPECTED', outcome: null, portfolio: true, calls: 1, dur: 100, uniq: 1 },
+  ];
+  const { lines } = await D.readViews(fakeDb(book(), { rpc: { call_report_rollup: old } }), ADMIN, ['calls'], NOW, fmt);
+  const text = lines.join('\n');
+  assert.match(text, /Who was talked to cannot be counted yet \(the database is behind the rule\), so these figures are majaribio, all dials to portfolio numbers\./);
+  assert.match(text, /Teams with NO dial today: 2: BETA \(1 officers\), GAMMA \(1 officers\)\./);
+  assert.match(text, /Every team, today, lowest first: BETA 0, GAMMA 0, ALPHA 3\./);
+  assert.ok(!/customer talked to \(/.test(text) && !/calls\/majaribio/.test(text), 'nothing claims a count it does not have: ' + text);
 });
 
 test('THE CALLS VIEW IS THE PERSON\'S OWN TEAMS: a leader of one team is told that team and no other, in every line', async () => {

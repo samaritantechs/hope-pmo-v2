@@ -132,6 +132,8 @@ const book = (rpc, more = {}) => fakeDb({
   ],
   call_logs: [
     CL('k1', 'LAWYER ONE', 'KONGOWE', '0712000100', TODAY, { duration: 130, portfolio: true, ref: '100', category: 'DEFAULTER' }),
+    CL('k1b', 'LAWYER ONE', 'KONGOWE', '0712000100', TODAY, { duration: 0, portfolio: true, ref: '100', category: 'DEFAULTER' }),
+    CL('k1c', 'LAWYER ONE', 'KONGOWE', '0712000101', TODAY, { duration: 0, portfolio: true, ref: '101', category: 'DEFAULTER' }),
     CL('k2', 'LAWYER ONE', 'KONGOWE', '0799000001', TODAY, { duration: 400 }),
     CL('k3', 'LAWYER ONE', 'KONGOWE', '0799000002', TODAY, { duration: 2 }),
     CL('k4', 'LAWYER TWO', 'MBAGALA', '0755000100', TODAY, { duration: 300, ref: '100' }),
@@ -428,10 +430,10 @@ if (process.env.SHOTS) {
 check('9 the legal officers\' calls slide is built, right after the Legal slide', !!lc && !!slide && lc.at === slide.at + 1 && /Legal calls/.test(lc.title) && /recovery by phone/.test(lc.title), lc ? lc.title : 'no slide');
 if (lc) {
   const H = re => lc.head.findIndex(h => re.test(h));
-  const iOff = H(/^Legal officer$/i), iCalls = H(/^Calls today$/i), iTalk = H(/^Portfolio talk$/i), iPf = H(/^Portfolio$/i), iWk = H(/^Calls week$/i), iRw = H(/^Reached week$/i),
+  const iOff = H(/^Legal officer$/i), iCalls = H(/^Calls today$/i), iMaj = H(/^Majaribio$/i), iTalk = H(/^Portfolio talk$/i), iWk = H(/^Calls week$/i), iRw = H(/^Reached week$/i),
     iSp = H(/^DC 2\+ spoken$/i), iT = H(/^By phone today$/i), iW = H(/^By phone week$/i);
-  check('9 nine columns after the row number, in the order the room reads them: today, the week, then the phone',
-    lc.head.length === 10 && [iOff, iCalls, iTalk, iPf, iWk, iRw, iSp, iT, iW].join() === '1,2,3,4,5,6,7,8,9' && !lc.head.some(h => /Reached today/i.test(h)), JSON.stringify(lc.head));
+  check('9 nine columns after the row number, in the order the room reads them: today (Calls, Majaribio, talk), the week, then the phone',
+    lc.head.length === 10 && [iOff, iCalls, iMaj, iTalk, iWk, iRw, iSp, iT, iW].join() === '1,2,3,4,5,6,7,8,9' && !lc.head.some(h => /Reached today/i.test(h)), JSON.stringify(lc.head));
   // On the TV: no text leaves its own column and neighbours keep a gap, from a small projector's width to a full-HD screen's.
   for (const w of [1024, 1280, 1366, 1500, 1920]) {
     await page.setViewportSize({ width: w, height: Math.round(w * 9 / 16) });
@@ -447,14 +449,14 @@ if (lc) {
   const names = rows.map(r => r[iOff].replace(/\s.\skimya\s\/\ssilent$/, ''));
   check('9 it lists the four legal phones, the one that rings as a field officer too, and not the recovery officer', JSON.stringify(names) === JSON.stringify(['LAWYER TWO', 'LAWYER ALL', 'LAWYER ONE', 'LAWYER SILENT']), JSON.stringify(names));
   const R9 = n => rows[names.indexOf(n)] || [];
-  check('9 LAWYER TWO: two numbers rung today, one of them a customer of the lawyer\'s own teams, four customers at DC 2+ spoken to, 41,000 by phone today and this week',
-    R9('LAWYER TWO')[iCalls] === '2' && R9('LAWYER TWO')[iPf] === '1' && R9('LAWYER TWO')[iSp] === '4' && R9('LAWYER TWO')[iT] === '41,000' && R9('LAWYER TWO')[iW] === '41,000', JSON.stringify(R9('LAWYER TWO')));
-  check('9 LAWYER ONE: three numbers rung, two of them spoken to this week; nothing by phone (the other lawyer spoke longest)',
-    R9('LAWYER ONE')[iCalls] === '3' && /^6[67]/.test(R9('LAWYER ONE')[iRw] || '') && R9('LAWYER ONE')[iW] === '0', JSON.stringify(R9('LAWYER ONE')));
+  check('9 LAWYER TWO: one customer of the lawyer\'s own teams talked to (the other number is none of theirs), one majaribio, four customers at DC 2+ spoken to, 41,000 by phone today and this week',
+    R9('LAWYER TWO')[iCalls] === '1' && R9('LAWYER TWO')[iMaj] === '1' && R9('LAWYER TWO')[iWk] === '1' && R9('LAWYER TWO')[iSp] === '4' && R9('LAWYER TWO')[iT] === '41,000' && R9('LAWYER TWO')[iW] === '41,000', JSON.stringify(R9('LAWYER TWO')));
+  check('9 LAWYER ONE: one customer talked to in three majaribio (rung again, and a second customer rung once, nobody answering), reached 1 of 2 numbers; the two numbers off the book count nowhere; nothing by phone',
+    R9('LAWYER ONE')[iCalls] === '1' && R9('LAWYER ONE')[iMaj] === '3' && R9('LAWYER ONE')[iWk] === '1' && R9('LAWYER ONE')[iRw] === '50%' && R9('LAWYER ONE')[iW] === '0', JSON.stringify(R9('LAWYER ONE')));
   /* THE THIRD COLUMN IS TODAY'S PORTFOLIO TALK (Part 143): the talk time of today's calls to customers of the officer's own teams,
      as the HOPE Calls slide prints it. LAWYER ONE spoke 130 s with one such customer (the 400 s call was to a number of no
      customer: it is not portfolio talk); LAWYER TWO 20 s; LAWYER ALL 33 s; the silent phone nothing; the total is their sum. */
-  check('9 the third column is today\'s portfolio talk: 2:10, 0:20 and 0:33, the silent phone 0:00',
+  check('9 the fourth column is today\'s portfolio talk: 2:10, 0:20 and 0:33, the silent phone 0:00',
     R9('LAWYER ONE')[iTalk] === '2:10' && R9('LAWYER TWO')[iTalk] === '0:20' && R9('LAWYER ALL')[iTalk] === '0:33' && R9('LAWYER SILENT')[iTalk] === '0:00',
     JSON.stringify(['LAWYER ONE', 'LAWYER TWO', 'LAWYER ALL', 'LAWYER SILENT'].map(n => R9(n)[iTalk])));
   const si = names.indexOf('LAWYER SILENT');
@@ -465,7 +467,7 @@ if (lc) {
   check('9 the total row adds the phone columns up to the card: 46,000', tot[iT] === '46,000' && tot[iW] === '46,000', JSON.stringify(tot));
   check('9 and the portfolio talk up to 3:03 (130 + 20 + 33 seconds)', tot[iTalk] === '3:03', JSON.stringify(tot));
   check('9 the caption carries the phone line, with nobody "without a row"', /By phone:/.test(lc.caption) && /TZS 46,000/.test(lc.caption) && !/with no row here/.test(lc.caption), lc.caption.slice(0, 260));
-  check('9 and it says what the third column is: the talk time of today\'s portfolio calls', /Portfolio talk = [^<]*the talk time of those calls today/.test(lc.caption) && !/Reached today/.test(lc.caption), lc.caption.slice(-420, -200));
+  check('9 and it says what a Call, a Majaribio and the talk are', /Calls = [^<]*spoken to for over 5 s/.test(lc.caption) && /Majaribio = [^<]*every dial to a portfolio number/.test(lc.caption) && /Portfolio talk = [^<]*the talk time on them today/.test(lc.caption) && !/Reached today/.test(lc.caption), lc.caption);
   check('9 it says one customer waits for the later file and one legal phone is silent', /waiting for the later file/.test(lc.caption) && /1 legal phone has sent no call through HOPE Calls this week/.test(lc.caption), lc.caption.slice(-330));
 }
 // The wall draws a column's own mark on every slide that has one: the HOPE Calls slide's "Busiest" is green and "Least active" red
@@ -486,7 +488,7 @@ if (lcOff) {
   const iOff = H(/^Legal officer$/i), iCalls = H(/^Calls today$/i), iSp = H(/^DC 2\+ spoken$/i), iT = H(/^By phone today$/i), iW = H(/^By phone week$/i);
   const rows = lcOff.cells.filter(r => !/JUMLA/.test(r.join(' ')));
   check('9 not run: the slide names the file', /db\/RUN-ME-089/.test(lcOff.caption), lcOff.caption.slice(0, 200));
-  check('9 not run: the phones and their calls are shown all the same', rows.length === 4 && (rows.find(r => r[iOff] === 'LAWYER ONE') || [])[iCalls] === '3', JSON.stringify(rows.map(r => [r[iOff], r[iCalls]])));
+  check('9 not run: the phones and their calls are shown all the same', rows.length === 4 && (rows.find(r => r[iOff] === 'LAWYER ONE') || [])[iCalls] === '1', JSON.stringify(rows.map(r => [r[iOff], r[iCalls]])));
   check('9 not run: nothing under the three phone columns, on the rows or the total', iSp > 0 && iT > 0 && iW > 0 && lcOff.cells.every(r => r[iSp] === '' && r[iT] === '' && r[iW] === ''), JSON.stringify(lcOff.cells.map(r => [r[iSp], r[iT], r[iW]])));
 } else check('9 not run: the legal calls slide is built', false);
 await page.close();
