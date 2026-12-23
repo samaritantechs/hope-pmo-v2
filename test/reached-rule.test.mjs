@@ -328,7 +328,10 @@ test('one definition: every rollup is given the minimum, the outcome is decided 
   assert.match(CORE, /for \(const r of callRollupRows\(inRange, nameOf, min\)\) \{/, 'the boards\' rows');
   assert.match(CORE, /legacyRollup_\(rollup \|\| callRollupRows\(logs, undefined, rowMin\)\);/, 'the report\'s row road');
   assert.equal((CORE.match(/outcomeOf\(/g) || []).length, 1, 'the outcome is decided where the rollup is built, and nowhere else');
-  assert.match(CORE, /\? o : \(num\(r\.duration\) > min \? 'CONNECTED' : NO_ANSWER\);/, 'longer than the minimum, never "at least"');
+  // since 23 Dec 2026 (Part 312) the rule is in a file of its own (the Exp.Def report asks it too); call-core takes it from there
+  assert.match(jsCode(read('api/_lib/reached.js')), /\? o : \(num\(r\.duration\) > min \? 'CONNECTED' : NO_ANSWER\);/, 'longer than the minimum, never "at least"');
+  assert.match(CORE, /from '\.\/reached\.js';/);
+  assert.ok(!/const outcomeOf =|function callMinSecsOf/.test(CORE), 'and no second copy beside it');
   assert.equal((CORE.match(/replace\(\/\[\^0-9\]\/g, ''\), 10\)/g) || []).filter(Boolean).length >= 1, true);
   assert.match(CORE, /const min = callMinSecsOf\(await settingGet\(db, 'CALL_MIN_SECS'\)\);/, 'the called-today tick reads the setting through the same function');
   assert.match(CORE, /rowMin = await settingGet\(db, 'CALL_MIN_SECS'\)\.then\(callMinSecsOf, \(\) => CALL_MIN_SECS_DEFAULT\);/);

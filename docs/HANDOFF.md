@@ -19747,3 +19747,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **4. Cost.** Nothing on `/api/upload`; on `/api/call` no read is added (the teams the report had already read).
 
 **5. Checked.** `test/ripoti-zone.test.mjs`, `test/ripoti-page.test.mjs`, `tools/browser-checks/call-ripoti-zone.mjs` (a GMO signs in on a phone and the leader's list is read in a real browser), and the whole suite.
+
+## Part 312 -- The Exp.Def report counts reachability (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026, asked first whether the Expected Defaulter report's *Calls* were dials or numbers reached, then: "yes change it, same as Ripoti or pmo calls in presentation / We count reachability bro" and "You may put portifolio dials as majaribio / Reached is the no of calls / On customers, guarantor and ana no nyingine".
+
+**2. What it did.** *Calls* was the numbers RUNG, once a day, answered or not (a replay of the real code over made-up calls read 2 for one number talked to and one that only rang). The dials showed on the leader's card only, and the card's "customers" were customers rung. Ripoti (Part 186) and the Presentation's HOPE Calls slide (Part 172) already counted numbers talked to; this report was not changed with them.
+
+**3. Built** (`api/_lib/expdf.js` `weekWork`, `api/_lib/reached.js` new, `public/app.html`; `BUILD 2026-12-23-i`; no SQL). **Calls** = the portfolio numbers (customer, guarantor, *Ana namba nyingine*, matched as before) talked to for longer than the minimum seconds, a number once a day. **Majaribio** = every dial to them, now a column on the three boards as well as on the card. The card's customers are those **reached**, and *Last call* is the last time they were talked to. Talk time (all those dials), comments, money and matching are as they were. The page says the seconds in words. **The rule of a reached call** (`outcomeOf`, `callMinSecsOf`) moved from `call-core.js` into `api/_lib/reached.js`, which `call-core.js` hands on: `call-core` imports `expdf.js`, so the report asking `call-core` would have been an import loop.
+
+**4. Read as, and the owner's to change.** Exactly the minimum is not reached ("longer than"). The minimum is the Settings row `CALL_MIN_SECS`, 5 when blank.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call` (the phone's Exp.Def list counts no calls). The report and the card read one more small row (the minimum), beside the calls they already read.
+
+**6. Checked.** `test/expdf-reached.test.mjs` (5 new: the count, the card, the week and its day tab, the same figures as `callPortfolioFigures`, the setting), four older tests moved to the new rule, `tools/browser-checks/portal-expdef-calls.mjs` (real page, real server code, made-up data), and the whole suite.
+
+**7. Not changed.** The **Call Reports** tab and the Presentation's **Legal calls** slide still count numbers rung: not asked.

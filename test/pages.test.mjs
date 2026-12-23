@@ -1943,7 +1943,7 @@ test('the exp.def report: a leader\'s name opens their card of calls, comments a
 /* "At Exp.Def Report: Have sort headers of By OPM, Add columns of No of calls + duration (calls
    among the assigned expected customer, guarantor & ana namba nyingine in them), and no of
    comments : Between customers and initial columns" */
-test('the Exp.Def Report boards carry Calls, Talk and Comments between Customers and Initial, and a By OPM board', () => {
+test('the Exp.Def Report boards carry Calls, Majaribio, Talk and Comments between Customers and Initial, and a By OPM board', () => {
   const app = appSrc();
   const view = app.slice(app.indexOf('VIEWS.expdfrep = function'), app.indexOf('VIEWS.defexp = function'));
   const cols = view.slice(view.indexOf("col('teams','Teams','num')"), view.indexOf("col('pct','Rec %','pct')"));
@@ -1952,7 +1952,9 @@ test('the Exp.Def Report boards carry Calls, Talk and Comments between Customers
     && at("key:'comments', label:'Comments', kind:'num'") >= 0 && at("col('initial','Initial','money')") >= 0, 'the five columns exist');
   assert.ok(at("col('customers','Customers','num')") < at("key:'calls'") && at("key:'calls'") < at("key:'talk'") && at("key:'talk'") < at("key:'comments'")
     && at("key:'comments'") < at("col('initial','Initial','money')"), 'in that order: Customers, Calls, Talk, Comments, Initial');
-  assert.ok(/calls:sec\.totals\.calls, talk:sec\.totals\.talk, comments:sec\.totals\.comments/.test(view), 'the total row carries the three');
+  assert.ok(/calls:sec\.totals\.calls, dials:sec\.totals\.dials, talk:sec\.totals\.talk, comments:sec\.totals\.comments/.test(view), 'the total row carries the four');
+  // 23 Dec 2026: "You may put portifolio dials as majaribio / Reached is the no of calls" -- every try stands beside Calls.
+  assert.ok(at("key:'dials', label:'Majaribio', kind:'num'") > at("key:'calls'") && at("key:'dials', label:'Majaribio'") < at("key:'talk'"), 'Majaribio between Calls and Talk');
   assert.ok(/r\.inCalls===false \? 'mut'/.test(view), 'a name not registered in HOPE Calls reads grey');
   assert.ok(/ANA NAMBA NYINGINE/.test(cols), 'the Calls header says what a call is, replacement numbers included');
   // Three boards, drawn by board(), so their headers sort. The By OPM board was tried and dropped: "Drop - Kwa OPM / By OPM".

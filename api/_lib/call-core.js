@@ -21,6 +21,10 @@ import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
 import { statusWithPaid } from './settled.js';
+/* WHEN A CALL REACHED SOMEBODY is reached.js's (the Expected Defaulters report asks it too, and expdf.js cannot import this file: this file
+   imports it). Handed on from here to everything that asks call-core for it. */
+import { CALL_MIN_SECS_DEFAULT, CALL_MIN_SECS_MAX, callMinSecsOf, NO_ANSWER, outcomeOf } from './reached.js';
+export { CALL_MIN_SECS_DEFAULT, CALL_MIN_SECS_MAX, callMinSecsOf, NO_ANSWER, outcomeOf };
 /* The docket is the key under every comment and pinned point -- see docket.js and history.js. */
 import { docketKeyOf, loanRefOf, customerRefKeys } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
@@ -905,15 +909,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     tiny duration. Ticking those off marked customers as done who had never been spoken to,
     and the officer moved on. Anything at or under CALL_MIN_SECS seconds is a dial attempt,
     not a call, and no longer counts. */
-export const CALL_MIN_SECS_DEFAULT = 5;
-/** The setting "Minimum seconds to count a call" (CALL_MIN_SECS) as a number: the ONE reading of it in JavaScript. Digits only; nothing
-    readable is the default; never above two thousand million, so that the number is the same one db/RUN-ME-088 reads from the same
-    cell and fits the integer the database functions take. Used by the called-today tick and by what "reached" means (outcomeOf). */
-export const CALL_MIN_SECS_MAX = 2000000000;
-export function callMinSecsOf(v) {
-  const raw = parseInt(String(v || '').replace(/[^0-9]/g, ''), 10);
-  return (isNaN(raw) || raw < 0) ? CALL_MIN_SECS_DEFAULT : Math.min(raw, CALL_MIN_SECS_MAX);
-}
+/* The minimum (CALL_MIN_SECS_DEFAULT) and its one reading (callMinSecsOf) are in reached.js. */
 /* "AMEPIGIWA LEO" -- THE SECOND WHOLE-TABLE READ ON A HOT PATH, and the one that gets worse
    as the day goes on.
 
@@ -2826,11 +2822,7 @@ const categoryOf = r => (!r.portfolio ? 'OTHER' : (K(r.category) === 'EXPECTED' 
    rang out, or was taken and dropped inside the minimum, is NO ANSWER. A number is REACHED on a day when one of its dials was
    CONNECTED. db/RUN-ME-088 is the same rule in the two database functions (call_report_rollup, call_board_rollup), held to this one by
    tools/db-checks/reached-rule.mjs; with `min` = -1 the rule is the one it was before (a length is never negative). */
-export const NO_ANSWER = 'NO ANSWER';
-export const outcomeOf = (r, min) => {
-  const o = K(r.outcome);
-  return (o === 'MISSED' || o === 'REJECTED' || o === 'BLOCKED') ? o : (num(r.duration) > min ? 'CONNECTED' : NO_ANSWER);
-};
+/* The rule itself is outcomeOf in reached.js. */
 /* WHICH RULE A ROLLUP'S REACHED NUMBERS WERE COUNTED BY. Every 'd' row says it in its `outcome` cell, which a 'd' row never used:
    'MIN:5' = reached means a call longer than five seconds. A 'd' row with no mark came from a database function older than
    db/RUN-ME-088 and counted every dial that was not missed: its reached figure is NOT shown (reachOf_ answers known: false, the
