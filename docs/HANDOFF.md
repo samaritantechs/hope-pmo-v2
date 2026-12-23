@@ -19610,3 +19610,15 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Checked.** Tests of the level line in each state (held, the top, below the first, nothing measured, held back by a condition, no ladder, loading, a failure). The kept browser check `tools/browser-checks/portal-call-stars.mjs` at 390 and 360 pixels, with a new case below the first level: 90 of 90.
 
 **7. Not done, said plainly.** The small word under the five stars at the top of the phone's screen stays the star word alone: naming the level there would mean working the points out each time any phone opens the app. The portal's sidebar shows the stars with no level, as before (the portal does not ask for points).
+
+## Part 303 -- "Fleet Maintenance" under the company name on the phone's cars screen (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "Under company name in cars window rename that magari / cars into Fleet Mantainance" (spelled Maintenance on the screen).
+
+**2. Put right** (`public/mod/fleetdriver.js`, `CALL_BUILD 2026-12-23-b`; no SQL). The line under HOPE MICROCREDIT in the side menu of the phone's cars screen reads "Fleet Maintenance". The menu items, the page titles and the computer's menu name (Magari / Cars) are as they were: only that line was named.
+
+**3. Helper.** The two cards about the cars screen call it the Fleet Maintenance screen.
+
+**4. Cost.** None on the server. A handset fetches the new page once, as for any phone change.
+
+**5. Checked.** A test of the line; the kept browser check `tools/browser-checks/call-driver.mjs` with the new check: 81 of 81.
