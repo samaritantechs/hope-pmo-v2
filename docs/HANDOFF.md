@@ -19735,3 +19735,15 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **5. Cost.** Nothing on `/api/upload` or `/api/call`. The Monthly and Yearly views cost what opening Annual Rep costs (kept a minute and shared); the weekly view reads as before. The weekly report now writes about a third of the rows it did.
 
 **6. Checked.** `test/best-of.test.mjs` (6 new; all six fail on the old code), `tools/browser-checks/portal-best-of.mjs` (real page, real server code, made-up people), and the whole suite.
+
+## Part 311 -- A GMO's line on Ripoti names their zone (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "At gmo name list in ripoti, you put name, team and role instead or name, zone and role".
+
+**2. Read as.** In the officers' list of the phone's Ripoti, a GMO's line reads name, ZONE, role. Every other line keeps its team.
+
+**3. Built** (`api/_lib/call-core.js` `report`, `public/call.html`; `CALL_BUILD 2026-12-23-e`; no SQL). The server gives each GMO line a `zone`: the zones of the teams Teams & Staff names them on (the zone rule of the name beside a sign-in, `zonesOfUser`: two are both written, more are counted), else the zone of the team they registered on, else NO ZONE SET. The page prints it where the team stood, so the picture (JPG) follows. The figures, the order of the list and the totals are unchanged. The helper's card about the Zone list says it. The web portal's Call Reports tab was not asked and is unchanged.
+
+**4. Cost.** Nothing on `/api/upload`; on `/api/call` no read is added (the teams the report had already read).
+
+**5. Checked.** `test/ripoti-zone.test.mjs`, `test/ripoti-page.test.mjs`, `tools/browser-checks/call-ripoti-zone.mjs` (a GMO signs in on a phone and the leader's list is read in a real browser), and the whole suite.

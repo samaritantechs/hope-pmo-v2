@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 23 December 2026** — portal `BUILD 2026-12-23-h` · call app `CALL_BUILD 2026-12-23-d` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 310**.
+**As of 23 December 2026** — portal `BUILD 2026-12-23-h` · call app `CALL_BUILD 2026-12-23-e` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 311**.
 
 ---
 
@@ -239,6 +239,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 23 Dec 2026 | "Dakika and mbs they request without filling how much.. they just make a request but accountant should see weekly usage of minutes and bundle before granting which will predict how to serve those who passed" | **A request for minutes or MB carries no amount: the person only asks; before granting, the accountant sees that person's weekly usage of minutes and of mobile data and decides from it.** BUILT (#1019, handbook Part 301, ledger A171). The week is read as the last seven days, today included (one line to change if the owner wants Monday to Sunday). |
 | 23 Dec 2026 | "At accountant those weekly usage of minutes should also show percentage of minutes used into portifolio calls . We could set limit like 50%+ must be portfolio but that's for the future let's first observe the passed requests" | **The accountant's view shows what share of the week's talk minutes went to portfolio customers. No limit is set: a floor such as 50% is for the future, after the requests have been observed; a chat does not add one unasked.** BUILT (#1019, handbook Part 301, ledger A172). |
 | 23 Dec 2026 | "(yes fix both the accommodation and Best of faults bro) Everything before I study bro" | **Both faults found while the explanations were checked against the code are to be fixed before the owner studies them.** The accommodation week: BUILT (#1029, Part 309). Best of's Monthly and Yearly: BUILT (#1030, Part 310). Ledger A176. |
+| 23 Dec 2026 | "At gmo name list in ripoti, you put name, team and role instead or name, zone and role" | **On the phone's Ripoti a GMO's line reads name, ZONE, role (every other line keeps its team).** BUILT (#1031, Part 311, ledger A177). |
 
 ## 3. What a chat can and cannot reach
 
@@ -265,6 +266,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1031 — A GMO's line on the phone's Ripoti names their zone (23 Dec; handbook Part 311; ledger A177; `api/_lib/call-core.js`, `public/call.html`; `CALL_BUILD 2026-12-23-e`; no SQL).** The zone is the one beside their name at sign-in (the teams that name them, else their registered team's, else NO ZONE SET); no read added to `/api/call`.
 - **#1030 — Best of's Monthly and Yearly are added up from the books (23 Dec; handbook Part 310; ledger A176; `api/_lib/performance.js`, `api/_lib/portal-core.js`, `public/mod/reports.js`; `BUILD 2026-12-23-h`; no SQL).** The record is written for the WEEK only; the month and the year are the Annual report's figures by who held each team then, so both screens agree; the stored month and year rows are not read any more (nothing deleted).
 - **#1029 — Accommodation judges the whole of last week (23 Dec; handbook Part 309; ledger A176; `api/_lib/portal-core.js`, `public/mod/accom.js`; `BUILD 2026-12-23-g`; no SQL).** A week saved before it ended is worked out again from the books (the Points report's rule, now one function), nothing written; a leader's card and Finance's list read it the same way; a week that cannot be worked out is blank and said; the list's bottom row adds no percentages. (The open `hope-pull` change from Demit's chat also says Part 309 and -g: it renumbers when it is rebased.)
 - **#1026 — A vacant seat (23 Dec; handbook Part 308; ledger A167; `api/_lib/parse.js`, `api/_lib/portal-core.js`, `api/_lib/leaders-sync.js`, `api/_lib/imprest.js`, `public/mod/admin.js`; `BUILD 2026-12-23-f`; no SQL).** A Vacant tick on the access code; empty seats (also "No-PMO") are never people; the last holder leaves Teams & Staff and the HR link. The staff-changes template reads the same words (`db/TEMPLATE-staff-changes-from-gmo.sql`, so its engine has a new fingerprint; the parts tool is not in use since 13 Dec, nothing to paste).

@@ -18,6 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
+| A177 | 23 Dec 2026 | "At gmo name list in ripoti, you put name, team and role instead or name, zone and role" | DONE (23 Dec): a GMO's line on the phone's Ripoti reads name, zone, role | #1031; handbook Part 311; `api/_lib/call-core.js`, `public/call.html` |
 | A176 | 23 Dec 2026 | "(yes fix both the accommodation and Best of faults bro) Everything before I study bro" | DONE (23 Dec): accommodation judges the whole of last week, on the leader's card and Finance's list; Best of's Monthly and Yearly are added up from the books | #1029, #1030; handbook Parts 309, 310; `api/_lib/portal-core.js`, `api/_lib/performance.js`, `public/mod/accom.js`, `public/mod/reports.js` |
 | A175 | 23 Dec 2026 | "At user management remove that start over and clearing access. The system is already big and we can't bear that accident.. only new role is advantageous there" | DONE (#1025, 23 Dec): Start empty and Clear approvals, their Undo and the actions behind them are gone from Roles & access; only New role stays | #1025; handbook Part 307; `public/mod/admin.js`, `api/_lib/portal-core.js` |
 | A174 | 23 Dec 2026 | "Zone sorter at report should include gmo name like we did to the sorter in hr" | DONE (#1024, 23 Dec): the zone list on the phone's calls report names each zone's GMO, as the HR list does; a name only, never a figure of the GMO | #1024; handbook Part 306; `api/_lib/zone.js`, `public/call.html` |
