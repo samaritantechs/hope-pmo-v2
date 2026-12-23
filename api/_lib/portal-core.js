@@ -40,7 +40,7 @@ import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
    lock -- so there is one function, and this side imports it rather than restating it. */
 import { commandFor, noteDeviceSettingsWritten } from './device-core.js';
 import { audited, auditList, AUDITED } from './audit.js';
-import { recordPerformance, performanceHistory, recordsFor } from './performance.js';
+import { recordPerformance, performanceHistory, booksHistory, recordsFor } from './performance.js';
 import { isSystemOpen, clearSystemOpenCache, readsAsOpen, isAdminUser } from './system-gate.js';
 import { LINK_KEY, LINK_MAX_ROLES, parseLinkRoles, roleKey, clearLinkRolesCache } from './link-gate.js';
 import { isAdvApprover } from './adv-approver.js';
@@ -15174,11 +15174,20 @@ async function stampWeek(db, user, args, nowMs) {
   };
 }
 
-/** THE PERFORMANCE HISTORY TAB. A read of what was recorded, never a recomputation -- the
-    whole point is that these figures are NOT re-derived from a teams table that has since
-    changed. */
-async function perfHistory(db, user, args) {
-  return performanceHistory(db, args || {});
+/** THE PERFORMANCE HISTORY TAB. The WEEK is what was recorded at the time, never a recomputation: the whole point is that those names are not re-derived from a teams table that has since
+    changed. The MONTH and the YEAR are added up from the books the way the Annual report does them (handbook Part 310), company-wide as the weekly record is, by who held each team then. */
+async function perfHistory(db, user, args, nowMs) {
+  const a = args || {};
+  if (a.period !== 'month' && a.period !== 'year') return performanceHistory(db, a);
+  // Whoever holds this tab reads the whole company, as the weekly record does. A reader only: this ask loads and writes nothing of the report's.
+  const whole = { name: '', role: 'ADMIN', teams: null, tabs: [], readOnly: true };
+  const thisYear = await annualReport(db, whole, {}, nowMs, ANNUAL_DEPS);
+  // From 2026: 2025's workbooks carry no monthly collection or recovery, and the Annual Rep tab shows that year. The month view: this year and last. The year view: every year.
+  const from = Math.max(2026, a.period === 'year' ? 2026 : thisYear.year - 1);
+  const years = (thisYear.years || []).filter(y => y >= from && y < thisYear.year);
+  const reports = [thisYear];
+  for (const y of years) reports.push(await annualReport(db, whole, { year: y }, nowMs, ANNUAL_DEPS));
+  return booksHistory(reports, a);
 }
 
 /* THE FOLLOW-UP STATUS LIST. Read by anyone signed in -- every screen with a follow-up form

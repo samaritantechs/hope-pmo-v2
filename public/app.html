@@ -986,7 +986,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-23-g';
+var BUILD = '2026-12-23-h';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -3910,8 +3910,9 @@ function wireBar(){
 }
 
 function wireStampWeek(){
-  /* STAMP THIS WEEK. Writes the week, month and year it falls in, copying each leader's name
-     and position as text -- so a reassignment tomorrow cannot rewrite what this week was. */
+  /* STAMP THIS WEEK. Writes the week it falls in, copying each leader's name and position as
+     text -- so a reassignment tomorrow cannot rewrite what this week was. (Best of's month and
+     year are added up from the books, not stored: handbook Part 310.) */
   var wkStamp = document.getElementById('wkStamp'), wkStampOut = document.getElementById('wkStampOut');
   if (wkStamp) wkStamp.onclick = function(){
     wkStamp.disabled = true;
