@@ -13047,6 +13047,27 @@ const UPLOAD_EXPECTED_TYPES = ['today', 'tomorrow', 'yesterday', 'initial'];
    dragging a million rows to find them. Missing information is a smaller failure than a page
    that cannot load, and the screen says which file to run.
    ===================================================================================== */
+/* WHEN HOPE'S OWN REPORTS LAST ARRIVED BY THEMSELVES (jobs/hope-pull.mjs -> api/ingest.js), and whether they have gone quiet.
+   The pull runs every two hours from 06:00 to 20:00; two and a half hours without one in that stretch is `late`. Old figures look
+   exactly like new ones, so the page has to say it. One read of a few settings by key; null where the pull has never run. */
+const PULL_LATE_MS = 150 * 60 * 1000;
+async function pulledStatus_(db, nowMs) {
+  try {
+    const { data, error } = await db.from('settings').select('key, value').in('key', ['INGEST_expected-today', 'INGEST_defaulters-current']);
+    if (error || !data || !data.length) return null;
+    const read = key => { try { return JSON.parse((data.find(r => r.key === key) || {}).value); } catch (e) { return null; } };
+    const eat = new Date(nowMs + 3 * 3600 * 1000), mins = eat.getUTCHours() * 60 + eat.getUTCMinutes();
+    const watched = mins >= 6 * 60 + 30 && mins <= 22 * 60 + 30;
+    const one = (label, key) => {
+      const v = read(key), t = v && Number(v.at);
+      // Before 08:30 the last one may be last night's 20:00: only the 06:00 one has been due.
+      const due = mins < 8 * 60 + 30 ? nowMs - (mins - 6 * 60) * 60000 : nowMs - PULL_LATE_MS;
+      return { label, at: t || null, rows: v ? num(v.rows) : null, late: watched && !(t >= due) };
+    };
+    return [one('Expected', 'INGEST_expected-today'), one('Defaulters', 'INGEST_defaulters-current')];
+  } catch (e) { return null; }
+}
+
 async function uploadStatus(db, user, { date } = {}, nowMs) {
   if (!(user.tabs || []).includes('upload')) throw forbidden('Upload permission is required.');
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date)) ? date : todayKey(nowMs);
@@ -13105,6 +13126,7 @@ async function uploadStatus(db, user, { date } = {}, nowMs) {
     byKey['calls||'] = { latest: calls.length ? day : null, total: null, today: calls.length, uploads: 0 };
   }
 
+  const pulled = await pulledStatus_(db, nowMs);
   const at = k => byKey[k] || { latest: null, total: lifetime ? 0 : null, today: 0, uploads: 0 };
   const items = [];
   for (const t of UPLOAD_EXPECTED_TYPES) {
@@ -13131,7 +13153,7 @@ async function uploadStatus(db, user, { date } = {}, nowMs) {
   const wdToday = currentWeekday(nowMs);
   const required = items.filter(i =>
     i.key === 'expected-today' || i.key === `defaulters-current-${wdToday}`);
-  return { date: day, weekday: wdToday, items,
+  return { date: day, weekday: wdToday, items, pulled,
     // Whether the lifetime columns are real. False means the migration has not been run and
     // the page is answering from the chosen day alone -- which is the whole point of it.
     lifetime,

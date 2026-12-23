@@ -19707,3 +19707,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** Nothing on `/api/upload` or `/api/call`. The boards read the same rows; the seat rule is a string test on them. Saving a vacant code is one read of the teams and their write.
 
 **7. Checked.** `test/vacant-seat.test.mjs` and a routing test in `test/imprest.test.mjs` (red without the change), the helper's cards with the new one's twelve questions, `tools/browser-checks/portal-vacant-seat.mjs` (8 of 8, the form looked at) and the parity check on 1,500 random tables (read alike).
+
+## Part 309 -- Expected and Defaulters are pulled from Hope every two hours (23 Dec 2026)
+
+**1. The order.** Demit's chat, 23 Dec 2026: "the managment suggest the pull of data from hope after each 2 hour" and "let use pull".
+
+**2. What there was.** Somebody exported each report from Hope to Excel and uploaded it here. A cell reading 3/6 could arrive as a date, and a sheet or a day could be picked wrongly.
+
+**3. Built** (`jobs/hope-pull.mjs` with its timer, `api/ingest.js`, `api/upload.js`, `api/_lib/portal-core.js`, `public/upload.html`; `BUILD 2026-12-23-g`; no SQL). A job of its own on our server asks Hope for each report whole and hands it to `POST /api/ingest`, which runs the upload's own code (`runUpload`). Initial once in the morning, Today and Current every two hours from 06:00 to 20:00, Tomorrow at 20:00. A row's id is made from its batch and customer, so a part sent twice is stored once. The Upload page says when each report last came and when one is late.
+
+**4. What it refuses.** A report that does not match Hope's own count, no defaulters at all, a fall of more than 30% in defaulters (until somebody accepts it), and a last part that comes before the others. Initial is not taken after 10:00: it would hide the morning's recovery.
+
+**5. NOT SWITCHED ON.** It needs Hope's side deployed (`/pmo/expected`, `/pmo/defaulters`), two keys and the timer: `docs/HOPE-PULL.md`. It feeds one site, and the two sites are two books (Part 44): Demit's chat chose `recovery-app.sync-book.net` on 23 Dec. Nobody is messaged when a pull fails.
+
+**6. Cost.** `/api/upload`: no read and no write added. `/api/call`: nothing on the path, but each pull moves `DATA_VERSION`, as any upload does, so the phones ask for new figures eight times a day: to be watched in the trial. `/api/ingest`: one count when a report comes in several parts, one settings write when it is whole. The Upload page's status: one read of two settings.
+
+**7. Checked.** `test/ingest.test.mjs` and `test/hope-pull.test.mjs`, the second running the real ingest on the end of a made-up Hope. Not run against Hope or a real database.

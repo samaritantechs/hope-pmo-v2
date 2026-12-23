@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 23 December 2026** — portal `BUILD 2026-12-23-f` · call app `CALL_BUILD 2026-12-23-d` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 308**.
+**As of 23 December 2026** — portal `BUILD 2026-12-23-g` · call app `CALL_BUILD 2026-12-23-d` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 309**.
 
 ---
 
@@ -264,6 +264,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **Expected and Defaulters pulled from Hope every two hours (23 Dec; handbook Part 309; Demit's chat, branch `hope-pull`; `jobs/hope-pull.mjs`, `api/ingest.js`, `BUILD 2026-12-23-g`; no SQL).** Built and tested, NOT switched on: `docs/HOPE-PULL.md` has the steps. Excel uploads work as before.
 - **#1026 — A vacant seat (23 Dec; handbook Part 308; ledger A167; `api/_lib/parse.js`, `api/_lib/portal-core.js`, `api/_lib/leaders-sync.js`, `api/_lib/imprest.js`, `public/mod/admin.js`; `BUILD 2026-12-23-f`; no SQL).** A Vacant tick on the access code; empty seats (also "No-PMO") are never people; the last holder leaves Teams & Staff and the HR link. The staff-changes template reads the same words (`db/TEMPLATE-staff-changes-from-gmo.sql`, so its engine has a new fingerprint; the parts tool is not in use since 13 Dec, nothing to paste).
 - **#1025 — Start empty and Clear approvals are gone from Roles & access (23 Dec; handbook Part 307; ledger A175; `public/mod/admin.js`, `public/app.html`, `api/_lib/portal-core.js`, `api/_lib/audit.js`; `BUILD 2026-12-23-e`; no SQL).** Their Undo and server actions went too; only New role stays on the card.
 - **#1024 — the calls report's zone list names each zone's GMO (23 Dec; handbook Part 306; ledger A174; `api/_lib/zone.js`, `api/_lib/call-core.js`, `public/call.html`, `CALL_BUILD 2026-12-23-d`; no SQL).** "ZONE - GMO" as HR's list reads it; the value stays the plain zone. No read added to the call app.
@@ -2819,6 +2820,7 @@ point), disables the old one, and tells the owner. Disable, never delete: the hi
 
 ## 8. Waiting on someone
 
+- **The owner and Demit: the Hope pull is to feed `recovery-app.sync-book.net` (Demit's chat, 23 Dec; section 4; Part 309), which is still a book of its own: what it pulls is not on Vercel.** Say which book staff work on before it is switched on. Then Hope's side is deployed, two keys are placed and the timer started: `docs/HOPE-PULL.md`.
 - **The owner: TWO FAULTS found on 23 Dec while the explanations were checked against the code; asked in the chat whether to fix both, nothing changed yet.** (1) **The Accommodation report and the leader's own accommodation card judge last week on `performance_records` as stored**, and only the Weekly report writes those (when it is opened, or by its *Hifadhi wiki hii* button): a week nobody opened after it ended is judged on part of a week. The Points report already works such a week out again (Part 296, `pointsPerfStale_`); accommodation does not. Meanwhile: open the Weekly report on last week and press *Hifadhi wiki hii* before paying. (2) **Best of's Monthly and Yearly are not totals:** `recordsFor` (`api/_lib/performance.js`) writes the opened week's own figures as the month's and the year's, so each shows the last week opened.
 - **The owner: an access code now has a Vacant tick (User management, the code, under the name); tick it and save (23 Dec; section 4, #1026; Part 308). The vacant code still signs in: change it if the person who left knows it. Nothing to run; reload the portal once.**
 - **The owner: User management's Roles & access now has only New role; Start empty and Clear approvals are gone (23 Dec; section 4, #1025; Part 307). Nothing to run; reload the portal once.**

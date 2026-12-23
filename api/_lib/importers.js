@@ -908,7 +908,7 @@ export function importDemandNotices(csvRows) {
    AMOUNT. One row per accused staff; the rows of one submission share a TIMESTAMP, which is
    what makes them one case (the sheet's own caseKey). Keyed on the row's own facts, so the
    register can be uploaded again after a correction without doubling. */
-const md5Uuid_ = s => {
+export const md5Uuid_ = s => {
   const hex = createHash('md5').update(s).digest('hex');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
