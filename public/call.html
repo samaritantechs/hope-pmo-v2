@@ -320,9 +320,10 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .rangebar .datechip input{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;border:0;opacity:0;font-size:16px}
 .rangebar.five{gap:5px}
 .rangebar.five .datechip{padding:9px 5px;font-size:12.5px}
-.rangebar.five select{flex:1 1 0;padding-left:6px;padding-right:13px;font-size:12px;background-position:calc(100% - 8px) 52%,calc(100% - 4px) 52%;background-size:4px 4px,4px 4px}
+.rangebar.five select{flex:1 1 0;text-overflow:ellipsis;padding-left:6px;padding-right:13px;font-size:12px;background-position:calc(100% - 8px) 52%,calc(100% - 4px) 52%;background-size:4px 4px,4px 4px}
 /* a list with something chosen is given more of the row than the empty ones, so that what was chosen can be read */
 .rangebar.five select.set{flex-grow:1.7}
+.rangebar.five select#repZone.set{flex-grow:2.2}   /* the zone's own name whole before the dots; its GMO's follows in the list */
 .rangebar select{flex:1.2;background-image:linear-gradient(45deg,transparent 50%,var(--soft) 50%),linear-gradient(135deg,var(--soft) 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:24px}
 .otable{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 /* THE OFFICERS' TABLE FITS A PHONE (handbook Part 216). Eight columns with ten pixels each side of every cell were 412 px wide on a 360 px screen,
@@ -1356,7 +1357,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-23-c';
+var CALL_BUILD = '2026-12-23-d';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3517,6 +3518,12 @@ function renderReports(){
   }).catch(function(e){ if (S.view === 'reports') body.innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>'; });
 }
 var CALL_CAT_LABEL_ = { EXPECTED:'Expected', DEFAULTER:'Defaulter', UNCATEGORIZED:'Uncategorized', OTHER:'Nje ya portfolio' };
+/* A ZONE AS A LEADER PICKS IT: the zone, and its GMO when Teams & Staff names one ("NORTH - ASHA KIMARO"), as the HR screens show it (handbook Part 306).
+   The VALUE of the choice is always the plain zone. */
+function zoneLabel_(d, z){
+  var g = d && d.zoneGmos && Object.prototype.hasOwnProperty.call(d.zoneGmos, z) ? String(d.zoneGmos[z] || '') : '';
+  return g ? z + ' - ' + g : z;
+}
 /* A DATE AS A SMALL CHIP: dd/mm (with the year only when it is not this year), and the real date box laid over it, unseen, so that a tap opens the
    phone's own calendar. Five controls have to share one row of a narrow phone (the owner, 22 Dec 2026). */
 function dateShort_(k){
@@ -3852,7 +3859,7 @@ function drawReports(){
       }).join('') + '</select>'
     + '<select id="repZone" title="Zone"' + set_(d.zone) + '><option value="">Zone</option>'
     + (d.zoneChoices || []).map(function(z){
-        return '<option value="' + esc(z) + '"' + (z === d.zone ? ' selected' : '') + '>' + esc(z) + '</option>';
+        return '<option value="' + esc(z) + '"' + (z === d.zone ? ' selected' : '') + '>' + esc(zoneLabel_(d, z)) + '</option>';
       }).join('') + '</select>'
     + '<select id="repRole" title="Aina ya mtumiaji / User type"' + set_(role) + '><option value="">Aina</option>'
     + roleKeys.map(function(k){

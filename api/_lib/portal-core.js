@@ -18,7 +18,7 @@ import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LE
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
-import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel } from './zone.js';
+import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel, zoneGmos } from './zone.js';
 import { fleetBoard, fleetPhoto, WATCH_DAYS } from './fleet-watch.js';
 import { fleetFaultsOpen, fleetFaultSet, fleetCards, fleetCardSave, fleetLicences, fleetAccidentSet } from './fleet-records.js';
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
@@ -2333,33 +2333,7 @@ function advZoneList_(teamRows, regRows, zones) {
   const all = [...new Set(teamRows.map(t => K(t.zone)).concat((regRows || []).map(r => K(r.zone))).filter(Boolean))].sort();
   return zones === null ? all : all.filter(z => zones.includes(z));
 }
-/* THE GMO BESIDE EACH ZONE, FOR THE SELECT LISTS OF THE HR STAFF SCREEN (handbook Part 247).
-     "those of GMO show them like NORTH - [GMO name, left out here] so that i sort with either remembrance" (15 Dec) and, said again on 20 Dec after the first reading
-     put the name into the table's Zone cell: "I meant the select list to have zone and gmo not update in the data table. Since it's export should have
-     everything" -- so the name belongs in the dropdowns that CHOOSE a zone, and the table, which is exported, keeps the plain zone.
-   Worked out from the teams the screen has already read (no read is added): a team with an empty ZONE cell is counted in its GMO's zone (teamsZoned,
-   the one rule of zone.js), a cell that names nobody (leaderCell: a dash, "NO GMO") names nobody, and only the zones the viewer may see get an entry,
-   so a GMO of another zone is never told to a viewer who does not hold that zone. The GMO with the most teams in a zone comes first (then A to Z), up to
-   ADV_ZONE_GMOS_SHOWN of them, the rest counted ("+2"). The key is the zone exactly as advZoneList_ lists it, so the page looks it up by that very string. */
-const ADV_ZONE_GMOS_SHOWN = 3;
-function advZoneGmos_(teamRows, zoneList) {
-  const per = new Map();                                    // zone (blanks as one) -> upper-cased GMO name -> { name, teams }
-  for (const t of teamsZoned(teamRows)) {
-    const z = K(t && t.zone).replace(/\s+/g, ' '), g = leaderCell(t && t.gmo).replace(/\s+/g, ' ').toUpperCase();
-    if (!z || !g) continue;
-    if (!per.has(z)) per.set(z, new Map());
-    const m = per.get(z);
-    m.set(g, { name: g, teams: (m.has(g) ? m.get(g).teams : 0) + 1 });
-  }
-  const out = {};
-  for (const zone of zoneList) {
-    const m = per.get(zone.replace(/\s+/g, ' '));
-    if (!m) continue;
-    const names = [...m.values()].sort((a, b) => b.teams - a.teams || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).map(x => x.name);
-    out[zone] = names.slice(0, ADV_ZONE_GMOS_SHOWN).join(' / ') + (names.length > ADV_ZONE_GMOS_SHOWN ? ' +' + (names.length - ADV_ZONE_GMOS_SHOWN) : '');
-  }
-  return out;
-}
+/* The GMO beside each zone, for the lists a zone is picked from, is zoneGmos in zone.js (handbook Parts 247 and 306). */
 /* A TEAM OR A ZONE, AND A CHOSEN TEAM FILLS THE ZONE, ON THE ADD-STAFF FORM (handbook Part 249).
      "Adding staff and choosing team should autofill zone - so put both team and zone where one of them must be compulsory and not strictly which so a staff can be
      added with zone without team" -- the owner, 19 Dec 2026 (ledger A116)
@@ -2681,7 +2655,7 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   const driverTeams = canAssign ? advTeamList_(teamRows, zones).map(t => t.team) : [];
   const cars = canAssign && driversReady && rows.some(r => r.canDrive) ? await fleetCars_(db, driverTeams) : {};
   return { rows, count: rows.length, on, note: on ? null : ADV_NOTE,
-    zones: zoneList, zoneGmos: advZoneGmos_(teamRows, zoneList), noZoneTeams,
+    zones: zoneList, zoneGmos: zoneGmos(teamRows, zoneList), noZoneTeams,
     // the teams the add-staff form offers, each with its zone: only for a person who can open the form (Part 249)
     teamZones: canEdit ? advTeamList_(teamRows, zones) : [],
     canEdit, editRoles: cfg.get(ADV_STAFF_EDIT_KEY, ADV_STAFF_EDIT_DEFAULT), readOnlyNote: canEdit ? null : canOff ? ADV_STAFF_OFF_NOTE : ADV_STAFF_READONLY,

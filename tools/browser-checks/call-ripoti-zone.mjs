@@ -11,7 +11,7 @@
      2. the two dates read dd/mm and are not cut, and each is a tap target over a real date box;
      3. each list shows its chosen words whole where the screen has room, and how many are cut at the narrowest is printed (a list keeps the whole text
         inside it, and the line under the table names the zone);
-     4. choosing a zone narrows the officers to that zone, the Timu list to its teams, and the line under the table begins with the zone; choosing a
+     4. each zone in the list is named with its GMO (handbook Part 306), its value staying the plain zone; choosing a zone narrows the officers to that zone, the Timu list to its teams, and the line under the table begins with the zone; choosing a
         team inside it keeps the zone; choosing another zone drops the team;
      5. a tap on a date opens that date box (showPicker is asked for), and a new date asks the server again;
      6. the picture's file name carries the zone;
@@ -112,7 +112,7 @@ const read = page => page.evaluate(() => {
   const bar = els[0].closest('.rangebar'), B = document.getElementById('body');
   return { controls, bar: bar ? [bar.scrollWidth, bar.clientWidth] : null, body: [B.scrollWidth, B.clientWidth], w: window.innerWidth,
     page: document.documentElement.scrollWidth, scope: (document.getElementById('repScope') || {}).textContent || '',
-    teams: [...document.getElementById('repTeam').options].map(o => o.value), zones: [...document.getElementById('repZone').options].map(o => o.value),
+    teams: [...document.getElementById('repTeam').options].map(o => o.value), zones: [...document.getElementById('repZone').options].map(o => o.value), zoneWords: [...document.getElementById('repZone').options].map(o => o.textContent),
     names: [...document.querySelectorAll('.otable tbody tr td:first-child')].map(td => td.textContent.replace(/\s+/g, ' ').trim()) };
 });
 const wait = (page, fn, arg) => page.waitForFunction(fn, arg, { timeout: 9000 }).then(() => true).catch(() => false);
@@ -151,6 +151,7 @@ try {
     const cutNow = C.slice(2).filter(c => !whole(c)).map(c => c.id + ':' + c.words + ' (' + c.need + ' of ' + c.room + ')');
     check('3 ' + P + 'the three lists show their own words whole', !cutNow.length, cutNow.join(', '));
     check('4 ' + P + 'the zones offered are the leader\'s, by the zone rule', r.zones.join('|') === '|DAR CENTER|LAKE ZONE|SOUTHERN HIGHLANDS', JSON.stringify(r.zones));
+    check('4 ' + P + 'each zone is named with its GMO, as the HR lists do', r.zoneWords.join('|') === 'Zone|DAR CENTER - GMO ONE|LAKE ZONE - GMO THREE / GMO TWO|SOUTHERN HIGHLANDS - GMO THREE', JSON.stringify(r.zoneWords));
     await page.selectOption('#repZone', 'LAKE ZONE');
     await wait(page, () => /^Wigo \/ Scope: Zone LAKE ZONE/.test((document.getElementById('repScope') || {}).textContent || ''));
     r = await read(page);

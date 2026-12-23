@@ -77,9 +77,10 @@ const addsUp = (d, why) => {
   for (const k of ['calls', 'dials', 'pfCalls', 'pfDials']) assert.equal(d.totals[k], sum(d.users, k), why + ': totals.' + k + ' is the lines added up');
   assert.equal(sum(d.teams, 'calls'), d.totals.calls, why + ': the team table adds up to the totals');
 };
-/** Nothing of the people who are not in this answer: not a name anywhere in it. The leader list is the one exception: it is who may be CHOSEN (by the viewer's own permission, not by
- *  the choice made), it was already so when a team is chosen, and the page offers no leader box. */
-const nobodyElse = (d, shown, why) => { const { leaderChoices, ...rest } = d; const blob = JSON.stringify(rest); for (const n of everyone) if (!shown.includes(n)) assert.ok(!blob.includes(n), why + ': "' + n + '" is not in the answer at all'); };
+/** Nothing of the people who are not in this answer: not a name anywhere in it. Two lists of CHOICES are the exceptions, made by the viewer's own permission and not by the choice made: the
+ *  leader list (it was already so when a team is chosen, and the page offers no leader box) and the words of the zone list, which name each zone's GMO as the HR lists do (Part 306, the
+ *  owner's order of 23 Dec): a name on a zone, never a figure or a line of that GMO; a test above holds exactly what those words say. */
+const nobodyElse = (d, shown, why) => { const { leaderChoices, zoneGmos, ...rest } = d; const blob = JSON.stringify(rest); for (const n of everyone) if (!shown.includes(n)) assert.ok(!blob.includes(n), why + ': "' + n + '" is not in the answer at all'); };
 
 /* ================================================================ WHICH ZONES ARE OFFERED ================================================================ */
 test('THE ZONES OFFERED ARE THOSE OF THE LEADER\'S OWN TEAMS, BY THE ONE ZONE RULE: an empty cell takes its GMO\'s zone, a GMO over two zones gives none, a dash is no zone', async () => {
@@ -89,6 +90,18 @@ test('THE ZONES OFFERED ARE THOSE OF THE LEADER\'S OWN TEAMS, BY THE ONE ZONE RU
   assert.deepEqual((await rep(open(), DEV.G1)).zoneChoices, ['DAR CENTER'], 'MBAGALA has no cell of its own and reads DAR CENTER through its GMO');
   assert.deepEqual((await rep(open(), DEV.T)).zoneChoices, ['LAKE ZONE'], 'TEMEKE and MWANZA: only the zones their own teams have');
   assert.deepEqual((await rep(open(), DEV.M1)).zoneChoices, ['DAR CENTER']);
+});
+
+test('EACH ZONE IS NAMED WITH ITS GMO, AS THE HR LISTS DO (Part 306): only the zones offered, the busiest GMO first, never a GMO of a zone the leader does not hold', async () => {
+  assert.deepEqual((await rep(open(), DEV.ZOTE)).zoneGmos, { 'DAR CENTER': 'GMO G1', 'LAKE ZONE': 'GMO G2 / GMO G3', WEST: 'GMO G3' });
+  assert.deepEqual((await rep(open(), DEV.M1)).zoneGmos, { 'DAR CENTER': 'GMO G1' }, 'the GMOs of other zones are not told');
+  assert.deepEqual((await rep(open(), DEV.T)).zoneGmos, { 'LAKE ZONE': 'GMO G2 / GMO G3' });
+  const m = await rep(fakeDb(book(), { rpc: CALL_REPORT_RPC }), DEV.M1);          // the rule at its default: a Manager is not given the GMO's LINE
+  assert.deepEqual(m.zoneGmos, { 'DAR CENTER': 'GMO G1' }, 'the zone is still named with its GMO, as the owner asked');
+  assert.ok(!m.users.some(u => u.name === 'GMO G1'), 'and the GMO has no line, so no figure of theirs is shown');
+  const d = await rep(open(), DEV.ZOTE, { zone: 'WEST' });
+  assert.equal(d.zone, 'WEST', 'the value chosen stays the plain zone');
+  assert.deepEqual(d.zoneGmos, { 'DAR CENTER': 'GMO G1', 'LAKE ZONE': 'GMO G2 / GMO G3', WEST: 'GMO G3' }, 'every zone stays offered with its GMO');
 });
 
 /* ================================================================ WHAT A CHOICE DOES ======================================================================== */
@@ -219,6 +232,14 @@ function drawn(d, state = {}) {
 }
 const ANSWER = { totals: { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, ratio: 0, pfCalls: 0, pfDials: 0 }, users: [], byCategory: [], debugScope: ['KONGOWE'],
   teamChoices: ['KONGOWE', 'MBAGALA'], team: '', zoneChoices: ['DAR CENTER', 'LAKE ZONE'], zone: '', reachKnown: true, staffIdRule: true, rulePf: 'x' };
+
+test('THE ZONE LIST SAYS WHO THE GMO IS; the value stays the plain zone and a name is drawn as text', () => {
+  const gmos = { 'DAR CENTER': 'GMO G1', 'LAKE ZONE': '<img src=x onerror=1>' };
+  const r = drawn({ ...ANSWER, zoneGmos: gmos, zone: 'DAR CENTER' });
+  assert.match(r.html, /<option value="DAR CENTER" selected>DAR CENTER - GMO G1<\/option>/);
+  assert.ok(r.html.includes('<option value="LAKE ZONE">LAKE ZONE - &lt;img src=x onerror=1&gt;</option>') && !r.html.includes('<img src=x'), 'escaped');
+  assert.match(drawn({ ...ANSWER, zoneGmos: {} }).html, /<option value="LAKE ZONE">LAKE ZONE<\/option>/, 'no GMO named: the plain zone');
+});
 
 test('FIVE CONTROLS IN ONE ROW, IN THE OWNER\'S ORDER: the two dates, Timu, Zone, the kind of user; the zones are the server\'s, the chosen one is shown', () => {
   const r = drawn(ANSWER);
