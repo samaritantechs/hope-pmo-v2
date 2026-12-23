@@ -1357,7 +1357,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-23-d';
+var CALL_BUILD = '2026-12-23-e';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3900,7 +3900,7 @@ function drawReports(){
     + '</tr></thead><tbody>'
     + sortReportRows_(users).map(function(u){
         var oHref = telHref(u.phone);
-        return '<tr><td>' + esc(u.name) + '<div style="color:var(--soft);font-size:10.5px">' + esc(u.team) + (u.position ? '<br>' + roleText_(u) : '') + '</div></td>'
+        return '<tr><td>' + esc(u.name) + '<div style="color:var(--soft);font-size:10.5px">' + esc(u.zone || u.team) + (u.position ? '<br>' + roleText_(u) : '') + '</div></td>'
           /* Simu are the customers talked to (portfolio numbers spoken to, once a day); the portfolio dials sit under them in grey so a column of 12 calls
              from 60 dials reads as what it is. COL and REC are the same customers by list (the collection list, the defaulters book). Talk time is portfolio
              talk time; the other talk sits under it the same way. */

@@ -148,6 +148,12 @@ test('A FIGURE NOBODY KNOWS IS A DASH WITH NOTHING UNDER IT, AND A DAY WITH NO C
   assert.deepEqual([roleUnknown.tiles[1].v, roleUnknown.tiles[1].s], [DASH, '']);
 });
 
+test('A GMO\'S LINE SHOWS THEIR ZONE WHERE A TEAM STOOD (the page\'s own drawing, RUN): the zone the server sent, every other line its team', () => {
+  const r = drawn({ ...ANSWER, users: [OFFICER, { ...OFFICER, name: 'GMO ONE', position: 'GMO', team: 'KONGOWE', zone: 'DAR CENTER' }] });
+  assert.ok(r.html.includes('<td>GMO ONE<div style="color:var(--soft);font-size:10.5px">DAR CENTER<br>GMO</div></td>'), 'name, zone, role');
+  assert.ok(r.html.includes('<td>' + OFFICER.name + '<div style="color:var(--soft);font-size:10.5px">KONGOWE<br>Officer</div></td>'), 'an officer keeps the team');
+});
+
 test('RIPOTI DRAWS THE CUSTOMERS TALKED TO AS SIMU AND THE PORTFOLIO DIALS AS MAJARIBIO: in the widgets and in every officer\'s row, never the dials of every kind or the numbers reached of every kind', () => {
   assert.ok(a > 0 && b > a && RIPOTI.length > 4000, 'the Ripoti drawing code is found');
   // the widgets (handbook Part 216): Majaribio first, then Simu, as the owner listed them

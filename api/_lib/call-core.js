@@ -3,7 +3,7 @@ import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from
 import { teamAllowed, isReadOnly, resolveTabs, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
-import { teamsZoned, zoneGmos } from './zone.js';
+import { teamsZoned, zoneGmos, zonesOfUser, zoneLabel } from './zone.js';
 import { missingStaffFields, staffFillMissing } from './staff-fill.js';
 import { driverTeamOf, fleetPartsOf, PHONE_PARTS } from './fleet.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
@@ -3579,6 +3579,14 @@ async function report(db, [dev, from, to, team, leader, zone], nowMs) {
   const out = await reportCore(db, scope, from, to, alwaysUid, nowMs, null, false, see);
   out.ok = true;
   if (see) out.viewNote = see.note;          // what this leader is shown, in both languages (never a person)
+  /* A GMO'S LINE NAMES THEIR ZONE (the owner, 23 Dec 2026: "At gmo name list in ripoti, you put name, team and role instead or name, zone and role"): a GMO runs a
+     zone, so one team under the name said the wrong thing. The zone is the one the portal writes beside a name at sign-in (zone.js: the teams that name the person,
+     else the registered team's; NO ZONE SET where there is none). No read: the teams above. */
+  for (const u of out.users) {
+    if (levelOf(u.position) !== 'GMO') continue;
+    const named = zonesOfUser({ name: u.name, teams: null }, teamRows);
+    u.zone = zoneLabel(named.length ? named : zonesOfUser({ name: u.name, teams: [u.team] }, teamRows)) || 'NO ZONE SET';
+  }
   if (out.reachKnown !== false) {          // where the database is behind the counting rule nobody's Simu is known and the report already says which file to run
     const avgs = own ? roleAverages(out.users, lostLine_) : await roleBaselineEnd(begun);
     if (own && avgs) roleKeep(db, winKey, nowMs, avgs);
