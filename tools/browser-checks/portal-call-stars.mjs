@@ -415,7 +415,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
     const P = 'D2 ' + width + ' px ' + who + ': ';
     check(P + 'the tap asked for the points once, for this handset', askedPoints.length === before + 1 && askedPoints[before].length === 1 && !!askedPoints[before][0], JSON.stringify(askedPoints.slice(before)));
     check(P + 'the week\'s total and its level under the stars', k.open && k.pts.startsWith('Pointi wiki hii / Points this week') && k.pts.includes(answer.total + ' ' + answer.level), k.pts);
-    check(P + 'the level is named under the star word', k.lvl === 'Ngazi wiki hii: ' + answer.level + ' / Level this week', JSON.stringify([k.level, k.lvl]));
+    check(P + 'the level the person is at is said under the star word', k.lvl === 'Ngazi yako wiki hii / Your level this week ' + answer.level, JSON.stringify([k.level, k.lvl]));
     check(P + 'one line a source, performance for a leader only', k.ptRows.length === (who === 'leader' ? 4 : 3) && /^Simu \/ Calls/.test(k.ptRows[0]) && /Kazi \/ Tasks/.test(k.ptRows[1])
       && (who === 'leader') === k.ptRows.some(r => /^Utendaji \/ Performance/.test(r)), JSON.stringify(k.ptRows));
     check(P + 'what is next, with a bar towards it', k.pts.includes('Next: ' + answer.next.level + ' at ' + answer.next.min + ' (' + answer.next.gap + ' to go)') && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
@@ -435,7 +435,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
   await x.page.click('#callStars');
   await x.page.waitForTimeout(300);
   const k = await cardState(x.page);
-  check('D2 360 px below the first level: the star word, and under it which level is not reached yet', k.level === 'Chini / Low' && k.lvl === 'Bado hujafikia BRONZE / Not at BRONZE yet' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
+  check('D2 360 px below the first level: the star word, and under it the level the person is at', k.level === 'Chini / Low' && k.lvl === 'Ngazi yako wiki hii / Your level this week Chini ya BRONZE Below BRONZE' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
   await keep(x.page, 'call-stars-points-not-yet-360.png');
   await x.ctx.close();
 }

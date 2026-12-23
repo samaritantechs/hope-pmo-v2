@@ -94,10 +94,11 @@ header.top .row1{flex-wrap:wrap;row-gap:6px}
 .sp-level{font-size:17px;font-weight:800;text-align:center;margin:4px 0 12px}
 .sp-level span{font-weight:700;color:var(--mut)}
 /* the level by name, under the star word (handbook Part 302): filled when the week's points come */
-.sp-lvl{font-size:13px;text-align:center;margin:-8px 0 12px}
+.sp-lvl{text-align:center;margin:-4px 0 14px;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
 .sp-lvl:empty{display:none}
-.sp-lvl b{font-weight:800;letter-spacing:.04em}
-.sp-lvl span{color:var(--mut);font-weight:700;font-size:11.5px}
+.sp-lvl span{display:block;color:var(--mut);font-weight:700;font-size:11px}
+.sp-lvl b{display:block;margin-top:2px;font-size:19px;font-weight:900;letter-spacing:.03em;overflow-wrap:anywhere}
+.sp-lvl b small{display:block;font-size:12px;font-weight:700;color:var(--mut);letter-spacing:0}
 .sp-l{font-size:13px;line-height:1.35;margin-bottom:7px}
 .sp-l b{font-size:15px}
 .sp-l span{display:block;color:var(--mut);font-size:11.5px}
@@ -763,17 +764,20 @@ function pointsHtml_(p, colour){
   var late = p.states && p.states.calls === 'late' ? '<div class="sp-pl"><span>Simu hazikuhesabika sasa hivi / Calls could not be counted just now</span></div>' : '';
   return head + top + bar + rows + next + locked + late + '<div class="sp-pl"><span>Wiki hii hadi sasa; inaisha Jumapili. / This week so far; it ends on Sunday.</span></div>';
 }
-/* THE LEVEL BY NAME, UNDER THE STAR WORD (handbook Part 302).
+/* THE LEVEL THE PERSON IS AT, UNDER THE STAR WORD (handbook Parts 302 and 305).
 
-     "On stars you just showed low without name of the level"        -- the owner, 23 Dec 2026
+     "On stars you just showed low without name of the level"                 -- the owner, 23 Dec 2026
+     "People should know what level they are at . Not just next level"        -- the owner, 23 Dec 2026
 
-   The star word (Chini, Wastani ...) is not the level: the level is the points ladder's (BRONZE to PREMIUM), and before the first one the card named none.
-   Drawn from the same answer as the points (nothing more is asked). Silent with no ladder and for a name that is held back: the card cannot tell the two apart. */
+   The star word (Chini, Wastani ...) is not the level: the level is the points ladder's (BRONZE to PREMIUM). A box says the one the person is AT this week, and before the
+   first one says that too ("chini ya BRONZE / below BRONZE"); what comes next stays with the points below. Drawn from the same answer as the points (nothing more is asked).
+   Silent with no ladder and for a name that is held back: the card cannot tell the two apart. */
 function ptLevelHtml_(p){
   if (!p || p.err) return '';
-  if (p.level) return 'Ngazi wiki hii: <b>' + esc(p.level) + '</b> <span>/ Level this week</span>';
-  var n = p.next;
-  return n && n.level ? '<b>Bado hujafikia ' + esc(n.level) + '</b> <span>/ Not at ' + esc(n.level) + ' yet</span>' : '';
+  var first = !p.level && p.next && p.next.level;
+  if (!p.level && !first) return '';
+  return '<span>Ngazi yako wiki hii / Your level this week</span> <b>'
+    + (p.level ? esc(p.level) : 'Chini ya ' + esc(first) + ' <small>Below ' + esc(first) + '</small>') + '</b>';
 }
 function pointsShow_(colour){
   var seq = ++PT_.seq;
@@ -1352,7 +1356,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-23-b';
+var CALL_BUILD = '2026-12-23-c';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer

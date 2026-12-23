@@ -172,7 +172,7 @@ test('THE CARD: asked once on the tap, drawn when it comes, kept a minute, and f
   assert.ok(p.box.innerHTML.includes('Inapakia... / Loading...'));
   p.waiting[0].res(ANSWER); await p.tick();
   assert.ok(p.box.innerHTML.includes('<b>23</b> <em>BRONZE</em>'), p.box.innerHTML);
-  assert.equal(p.level.innerHTML, 'Ngazi wiki hii: <b>BRONZE</b> <span>/ Level this week</span>', 'and the level is named under the star word');
+  assert.equal(p.level.innerHTML, '<span>Ngazi yako wiki hii / Your level this week</span> <b>BRONZE</b>', 'and the level is named under the star word');
   assert.ok(p.box.innerHTML.includes('<span>Simu / Calls</span><b>3</b>') && p.box.innerHTML.includes('<span>Kazi / Tasks</span><b>10</b>'));
   assert.ok(!p.box.innerHTML.includes('Utendaji'), 'an officer is shown no performance line');
   assert.ok(p.box.innerHTML.includes('Inayofuata: <b>SILVER</b> ukifika 100 (bado 77)') && p.box.innerHTML.includes('Next: SILVER at 100 (77 to go)'));
@@ -214,14 +214,14 @@ test('THE CARD: a leader sees performance, a locked level says what it needs, no
   assert.ok(!/<img|<script/.test(p.html({ ...ANSWER, level: '<img src=x onerror=1>', next: { level: '<script>', min: 5, gap: 1, need: { source: '<img>', min: 1 } } })));
 });
 
-test('THE LEVEL IS NAMED UNDER THE STAR WORD, the one held or the first one not yet reached', async () => {
+test('THE LEVEL THE PERSON IS AT is said under the star word, also before the first one', async () => {
   const p = phone();
   const FIRST = { level: 'BRONZE', min: 20, gap: 7, need: null };
-  const NOT_YET = '<b>Bado hujafikia BRONZE</b> <span>/ Not at BRONZE yet</span>';
+  const NOT_YET = '<span>Ngazi yako wiki hii / Your level this week</span> <b>Chini ya BRONZE <small>Below BRONZE</small></b>';
   assert.equal(p.name({ ...ANSWER, level: null, total: 13, next: FIRST }), NOT_YET, 'below the first level');
   assert.equal(p.name({ ...ANSWER, level: null, total: null, parts: {}, next: { ...FIRST, gap: 20 } }), NOT_YET, 'nothing measured yet');
   assert.equal(p.name({ ...ANSWER, level: null, total: 90, locked: [{ level: 'BRONZE', need: { source: 'checklist', min: 20 } }], next: { level: 'BRONZE', min: 20, gap: 0, need: { source: 'checklist', min: 20 } } }), NOT_YET, 'reached in points but held back by its condition');
-  assert.equal(p.name({ ...ANSWER, level: 'PREMIUM', next: null }), 'Ngazi wiki hii: <b>PREMIUM</b> <span>/ Level this week</span>', 'the top has no next and is still named');
+  assert.equal(p.name({ ...ANSWER, level: 'PREMIUM', next: null }), '<span>Ngazi yako wiki hii / Your level this week</span> <b>PREMIUM</b>', 'the top has no next and is still named');
   assert.equal(p.name({ ...ANSWER, level: null, next: null }), '', 'no ladder, or a name that is held back: nothing is said, and the two look the same');
   assert.equal(p.name(null), ''); assert.equal(p.name({ err: 1 }), '');
   assert.ok(!/<img|<script/.test(p.name({ ...ANSWER, level: '<img src=x onerror=1>' }) + p.name({ ...ANSWER, level: null, next: { level: '<script>', min: 5, gap: 1, need: null } })));
