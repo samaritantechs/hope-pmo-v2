@@ -19707,3 +19707,17 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** Nothing on `/api/upload` or `/api/call`. The boards read the same rows; the seat rule is a string test on them. Saving a vacant code is one read of the teams and their write.
 
 **7. Checked.** `test/vacant-seat.test.mjs` and a routing test in `test/imprest.test.mjs` (red without the change), the helper's cards with the new one's twelve questions, `tools/browser-checks/portal-vacant-seat.mjs` (8 of 8, the form looked at) and the parity check on 1,500 random tables (read alike).
+
+## Part 309 -- Accommodation judges the whole of last week (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "(yes fix both the accommodation and Best of faults bro) Everything before I study bro": the two faults found while the explanations were checked against the code. This Part is the first; Best of is the next.
+
+**2. What was wrong.** The leader's card and Finance's list judged last week on `performance_records` as stored, and only the Weekly report writes those (when it is worked out, or by *Hifadhi wiki hii*). A week saved on its Wednesday and not opened again was judged on Monday to Wednesday, so a leader could be judged wrongly (shown short of a benchmark they had met, for one). The Points report has worked such a week out again since Part 296; accommodation never did. The list's bottom row also added the leaders' percentages together.
+
+**3. Built** (`api/_lib/portal-core.js`, `public/mod/accom.js`; `BUILD 2026-12-23-g`; no SQL). `lastWeekTeamRows_(db, week, nowMs, teams)` is the one read of last week, and the Points report's rule is now that same code (`weekRowsStale_`: a team's newest line written before Monday 00:00 East Africa time after the week, or no line at all; then `weekRowsAfresh_`: the Weekly report's own `weeklyBook_` and `recordsFor`, company-wide, kept a minute and shared, **nothing written**). The card reads the leader's own teams, and the list reads each leader's teams with the same call, so the two cannot disagree. When the week cannot be worked out, the percentages are blank and both screens say so (`weekNote`): never a verdict on part of a week. The list's three percentage columns say `total: false`.
+
+**4. Not changed, and one limit.** The benchmarks, who is enrolled, onboarding, Mark as paid, the stars and the record itself. A file of last week uploaded AFTER the week's figures were saved since it ended is not picked up (the Part 296 rule: saved after the week is over, it stands); opening the Weekly report on last week saves them again.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`. The list reads the record once for each enrolled leader, as before; only a half-saved week pays one working-out (the Weekly report's reads for that week), shared by everyone for a minute.
+
+**6. Checked.** `test/accommodation.test.mjs` (5 new: the whole week; a finished record stands; a week that cannot be worked out is blank and said; the card and the list agree; one working-out for several leaders), the points and speed tests, and `tools/browser-checks/portal-accom-whole-week.mjs` (real page, real server code, made-up people).

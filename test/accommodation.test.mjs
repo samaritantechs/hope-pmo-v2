@@ -9,10 +9,13 @@
    TWO SCREENS, ONE RULE (accomMet, api/_lib/accommodation.js, never worked out twice): the leader's own Malazi / Accommodation tab
    (accommodationMine) and Finance's Ripoti ya malazi / Accommodation report (accommodationReport) both judge the SAME week --
    last FULL week, the Monday that is not this week's -- against the SAME per-role benchmark, read off the SAME performance_records
-   rows stars.js's leaderStarsDetail already trusts. Held here:
+   rows through stars.js's perfOfTeamRows, the week worked out again when its record is from before it ended (handbook Part 309,
+   the Points report's own rule). Held here:
      - the pure rule (accomBenchRolesOf, accomBenchForRole, accomBenchCheck, accomMet, accomRoleKey): tolerant of a row edited by
        hand, a role with no benchmark is simply not enrolled, a metric with no stored record reads null (never a false pass);
-     - accomWeekOf: the one week both screens read, the Monday leaderStarsDetail would derive from `nowMs` on its own;
+     - accomWeekOf: the one week both screens read, the Monday before this week's;
+     - THE WHOLE WEEK: a record saved in the middle of it is worked out again from the book (nothing written); one saved after it
+       stands; a week that cannot be worked out is left blank and said; the team lines are read once for the whole report;
      - accommodationMine: a leader's own role against their own teams, through the real door;
      - accommodationReport: every enrolled leader company-wide, cached, merged with accommodation_payouts when that table exists
        and gracefully degraded (payoutsReady: false, a note) when db/RUN-ME-104 has not been run yet;
@@ -262,6 +265,72 @@ test('ACCOMMODATIONREPORT: once a payout is marked paid, the row says so, who an
 test('ACCOMMODATIONREPORT: refused to a role with neither the report tab nor Settings, gated at the one door', async () => {
   const db = fakeDb(book());
   await assert.rejects(portalApi(db, OFFICER, 'accommodationReport', {}, NOW), /not open to your role|Ukurasa huu/);
+});
+
+/* ---------------- the whole week (handbook Part 309) ---------------- */
+
+const SOLD = (team, amt, day = '2026-12-12') => ({ team, principal_amt: amt, loan_amt: amt, approved_date: day, stage: 'disbursed' });
+const SAVED = at => ['KONGOWE', 'MBEZI'].map(t => ({ ...PM('sales', t, 10, 100), recorded_at: at }));
+const GMO_BENCH = { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 } }) };
+const WEEKLY_TARGET = { key: 'SALES_TARGET_WEEKLY', value: '100' };
+const weekBook = (at, extra = {}) => book({ settings: [GMO_BENCH, WEEKLY_TARGET], performance_records: SAVED(at), loans: [SOLD('KONGOWE', 100), SOLD('MBEZI', 90)], ...extra });
+
+test('LAST WEEK IS THE WHOLE WEEK: a record saved on its Wednesday is worked out again from the book for both screens, and nothing is written', async () => {
+  const db = fakeDb(weekBook('2026-12-09T10:00:00.000Z'));
+  const mine = await portalApi(db, GMO, 'accommodationMine', {}, NOW);
+  assert.equal(mine.sales, 95, 'Saturday\'s sales count: 190 of the two teams\' 200; the Wednesday record said 20');
+  assert.equal(mine.per.sales, true);
+  assert.equal(mine.met, null, 'no collection or recovery in this book: not measured, never a false miss');
+  assert.equal(mine.weekNote, null);
+  const report = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.equal(report.rows.find(r => r.name === 'GRACE GMO').sales, 95, 'Finance\'s list judges the same week');
+  assert.equal(report.weekNote, null);
+  assert.deepEqual(db._dump('performance_records').map(r => [r.value, r.recorded_at]), [[10, '2026-12-09T10:00:00.000Z'], [10, '2026-12-09T10:00:00.000Z']], 'reading writes nothing');
+});
+
+test('A RECORD SAVED AFTER THE WEEK ENDED STANDS: it is not worked out again and the book is not read for it', async () => {
+  const db = fakeDb(weekBook('2026-12-14T07:00:00.000Z'));
+  const n = {}; const from = db.from.bind(db); db.from = t => { n[t] = (n[t] || 0) + 1; return from(t); };
+  const report = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  const row = report.rows.find(r => r.name === 'GRACE GMO');
+  assert.equal(row.sales, 10);
+  assert.equal(row.met, false);
+  assert.ok(!n.loans, 'no re-working: the sales book is not read');
+});
+
+test('A WEEK THAT CANNOT BE WORKED OUT IS LEFT BLANK AND SAID, never judged on part of it', async () => {
+  const db = fakeDb(weekBook('2026-12-09T10:00:00.000Z'), { missingTables: ['loans'] });
+  const mine = await portalApi(db, GMO, 'accommodationMine', {}, NOW);
+  assert.deepEqual([mine.sales, mine.collection, mine.recovery, mine.met], [null, null, null, null]);
+  assert.match(mine.weekNote, /wiki nzima/);
+  const report = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.match(report.weekNote, /in full/);
+  assert.deepEqual(report.rows.map(r => [r.name, r.sales, r.met]), [['GRACE GMO', null, null]]);
+});
+
+test('THE CARD AND THE LIST CANNOT DISAGREE: each leader is judged on their own teams, so another team\'s half-saved week changes nothing for them', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 90, amount: 40000 } });
+  const performance_records = [...SAVED('2026-12-14T07:00:00.000Z'), { ...PM('sales', 'TEGETA', 10, 100), recorded_at: '2026-12-09T10:00:00.000Z' }];
+  const loans = [SOLD('KONGOWE', 100), SOLD('MBEZI', 90), SOLD('TEGETA', 80)];
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }, WEEKLY_TARGET], performance_records, loans }));
+  const report = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  const by = Object.fromEntries(report.rows.map(r => [r.name, r.sales]));
+  assert.deepEqual(by, { 'GRACE GMO': 10, 'MUSA MANAGER': 10, 'PILI PMO': 80 }, 'only the team whose week was half saved is worked out again');
+  assert.equal((await portalApi(db, GMO, 'accommodationMine', {}, NOW)).sales, by['GRACE GMO']);
+});
+
+test('SEVERAL LEADERS WAITING ON THE SAME HALF-SAVED WEEK SHARE ONE WORKING OUT', async () => {
+  const bench = JSON.stringify({ GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 90, amount: 40000 } });
+  const reads = async (user, fn) => {
+    const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: bench }, WEEKLY_TARGET], performance_records: SAVED('2026-12-09T10:00:00.000Z'), loans: [SOLD('KONGOWE', 100)] }));
+    const n = {}; const from = db.from.bind(db); db.from = t => { n[t] = (n[t] || 0) + 1; return from(t); };
+    const r = await portalApi(db, user, fn, {}, NOW);
+    return { r, loans: n.loans };
+  };
+  const one = await reads(GMO, 'accommodationMine'), many = await reads(FINANCE, 'accommodationReport');
+  assert.equal(many.r.rows.length, 3);
+  assert.ok(one.loans > 0, 'the week was worked out');
+  assert.equal(many.loans, one.loans, 'the sales book is read as often for three leaders as for one');
 });
 
 /* ---------------- accommodationMarkPaid ---------------- */

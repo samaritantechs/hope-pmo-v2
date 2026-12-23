@@ -11,7 +11,7 @@ import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
 import { FO_FEEDBACK_CATEGORIES, FO_FEEDBACK_MSG_MAX, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, foFeedbackCategory, FO_FEEDBACK_NOTE } from './fo-feedback.js';
-import { leaderStarsDetail, perfOfTeamRows } from './stars.js';
+import { perfOfTeamRows } from './stars.js';
 import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LEVELS, POINTS_PREMIUM, POINTS_SOURCES, POINTS_GENERAL, POINTS_WEIGHT_DEFAULTS,
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
   pointsLadderFor, pointsLevelOf, pointsBlacklistOf, pointsBlacklistCheck, pointsBlacklistText, pointsPrimaryRole, pointsDistribution, pointsSuggestLadder, pointsCostOf } from './points.js';
@@ -6647,8 +6647,9 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
    TWO SCREENS, ONE RULE (accomMet, accommodation.js, never worked out twice):
      * the leader's own "Malazi / Accommodation" tab (accommodationMine): their own role's
        benchmark, if the admin has set one, against last FULL week's sales/collection/recovery
-       for their own teams -- the exact read Part 213's stars already trust (leaderStarsDetail,
-       never a second definition of "a leader's week");
+       for their own teams -- the weekly record through perfOfTeamRows, the stars' own arithmetic,
+       the week worked out again when the record is from before it ended (lastWeekTeamRows_,
+       the Points report's rule; handbook Parts 296 and 309);
      * Finance's "Ripoti ya malazi / Accommodation report" (accommodationReport): every leader
        of every role the admin has given a benchmark, company-wide, the same way, with a
        Mark as paid action (accommodation_payouts, db/RUN-ME-104 -- the ONE new table this adds,
@@ -6681,15 +6682,17 @@ const accomPayoutsMissing_ = e => /does not exist|schema cache/i.test(String((e 
 const ACCOM_PAYOUTS_FILE = 'db/RUN-ME-104-accommodation-payouts.sql';
 const ACCOM_PAYOUTS_NOTE = 'Hali ya "imelipwa" bado hairekodiwi: jedwali halijawekwa kwenye hifadhidata (' + ACCOM_PAYOUTS_FILE + '). Kiwango na uhai wa wiki bado vinaonekana sahihi.'
   + ' / Whether a payout was marked paid is not recorded yet: the table is not in the database (' + ACCOM_PAYOUTS_FILE + '). The benchmark and the week itself still read correctly.';
+const ACCOM_WEEK_NOTE = 'Takwimu za wiki nzima iliyopita hazikuweza kukamilishwa sasa hivi, kwa hiyo asilimia zimeachwa wazi; fungua tena baada ya dakika moja.'
+  + ' / Last week\'s figures could not be worked out in full just now, so the percentages are left blank; open it again in a minute.';
 
-/** LAST FULL WEEK, the one period both screens judge by -- the Monday that is not this week's (weekMondayKey minus 7 days), the exact
-    key leaderStarsDetail already reads performance_records by. Exported so the report and a test can both name it without re-deriving
+/** LAST FULL WEEK, the one period both screens judge by -- the Monday that is not this week's (weekMondayKey minus 7 days), the key
+    the weekly record files that week under. Exported so the report and a test can both name it without re-deriving
     the arithmetic; not a parameter a screen can change, since the owner's own words name ONE week, the one that decided Monday's pay. */
 export function accomWeekOf(nowMs) { return addDaysKey(weekMondayKey(nowMs || Date.now()), -7); }
 
 /** A LEADER'S OWN ACCOMMODATION TAB: not enrolled (their role has no benchmark set), or their week against it. Never thrown: a
-    leader with no teams, or a week performance_records has nothing stored for yet, reads as "not measured", the same as the stars
-    card reads it, never a false pass or fail. */
+    leader with no teams, or a week with no figures, reads as "not measured", the same as the stars card reads it, never a false
+    pass or fail. THE WEEK IS THE WHOLE WEEK (lastWeekTeamRows_): a record written before it ended is worked out again first. */
 async function accommodationMine(db, user, args, nowMs) {
   const col = user && leaderColumnOf_(user.role);
   const label = col && accomRoleLabel_(col);
@@ -6698,7 +6701,9 @@ async function accommodationMine(db, user, args, nowMs) {
   const bench = accomBenchForRole(stored, label);
   if (!bench) return { enrolled: false, role: label };
   const week = accomWeekOf(nowMs);
-  const perf = await leaderStarsDetail(db, (user.teams && user.teams.length) ? user.teams : null, nowMs);
+  const teams = (user.teams && user.teams.length) ? user.teams : null;
+  const whole = await lastWeekTeamRows_(db, week, nowMs, teams);
+  const perf = perfOfTeamRows(whole.ok ? whole.rows : [], teams);
   const judged = accomMet(perf, bench);
   // Leadership onboarding (Part 219): a leader "blocked" by it reads met:false here regardless of their own figures, never a silent
   // pass -- the same one call Finance's own report makes for this exact pair, so neither screen can ever disagree about why.
@@ -6706,19 +6711,19 @@ async function accommodationMine(db, user, args, nowMs) {
   const onboarding = onb.get(col + '|' + (user.name || '')) || { state: 'exempt', startDay: null, deadline: null };
   const blocked = onboarding.state === 'blocked';
   return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
-    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding };
+    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding, weekNote: whole.ok ? null : ACCOM_WEEK_NOTE };
 }
 
 /** EVERY ENROLLED LEADER, COMPANY-WIDE, for the given week -- the same grouping leaderReportsCompute_ already makes (TEAM_ROLE_COLS,
     officerOf, one name may hold a role-column's teams split across many rows of Teams & Staff), so this cannot drift from what the
     sidebar's own Leader Reports screen calls the same person's teams. Only a role the admin has given a benchmark is read at all --
     a role with none costs nothing here, the same promise advAmountsForRole makes for a role with no amounts of its own.
-    `nowMs` is the REAL current moment, passed straight to leaderStarsDetail exactly as accommodationMine passes its own -- that
-    function does its own single week-minus-7-days subtraction (stars.js, leaderStarsRead_). Re-deriving it from the already-
-    subtracted `week` string and reparsing that as a fake "now" would subtract a second time and read two weeks ago, not one. */
-async function accommodationRows_(db, benchByRole, nowMs) {
+    `week` is accomWeekOf(nowMs), the one the leader's own tab judges. Each leader is read by the SAME call their own tab makes
+    (lastWeekTeamRows_ of their teams), so the list and the card cannot disagree; a week that has to be worked out again is worked
+    out once and shared (weekRowsAfresh_ keeps it). */
+async function accommodationRows_(db, benchByRole, week, nowMs) {
   const cols = Object.keys(benchByRole);
-  if (!cols.length) return [];
+  if (!cols.length) return { rows: [], weekOk: true };
   const teamRows = await readTeamsAll(db);
   const teamBy = {};
   for (const t of teamRows) teamBy[K(t.team)] = t;
@@ -6735,12 +6740,12 @@ async function accommodationRows_(db, benchByRole, nowMs) {
     }
     for (const name of Object.keys(by)) entries.push({ role: label, col, name, teams: by[name].teams.sort(), bench });
   }
-  const [perfs, onboard] = await Promise.all([
-    Promise.all(entries.map(e => leaderStarsDetail(db, e.teams, nowMs))),
+  const [wholes, onboard] = await Promise.all([
+    Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
     onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), nowMs),
   ]);
-  return entries.map((e, i) => {
-    const perf = perfs[i];
+  const rows = entries.map((e, i) => {
+    const perf = perfOfTeamRows(wholes[i].ok ? wholes[i].rows : [], e.teams);
     const judged = accomMet(perf, e.bench);
     // Leadership onboarding (Part 219): the SAME check accommodationMine makes for this exact pair, read once for the whole report
     // rather than once per row -- a blocked leader reads met:false here too, never a figure-only verdict that disagrees with their
@@ -6749,6 +6754,7 @@ async function accommodationRows_(db, benchByRole, nowMs) {
     return { role: e.role, name: e.name, teams: e.teams.join(', '), sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
       amount: e.bench.amount, met: onboarding.state === 'blocked' ? false : judged.met, metByFigures: judged.met, per: judged.per, onboarding };
   });
+  return { rows, weekOk: wholes.every(w => w.ok) };
 }
 
 /** FINANCE'S AUTOMATED WEEKLY LIST, gated (FN_TAB, below) to the accomrep tab or an admin. Cached like every other company-wide report
@@ -6766,7 +6772,7 @@ async function accommodationReportCompute_(db, week, nowMs) {
     const bench = accomBenchForRole(stored, accomRoleLabel_(col));
     if (bench) benchByRoleCol[col] = bench;
   }
-  const rows = await accommodationRows_(db, benchByRoleCol, nowMs);
+  const { rows, weekOk } = await accommodationRows_(db, benchByRoleCol, week, nowMs);
   let payoutsReady = true, paidBy = {};
   try {
     const { data, error } = await db.from('accommodation_payouts').select('role, name, paid_at, paid_by').eq('period_start', week);
@@ -6778,7 +6784,7 @@ async function accommodationReportCompute_(db, week, nowMs) {
   }
   const out = rows.map(r => ({ ...r, paid: !!paidBy[r.role + '|' + r.name], paidAt: (paidBy[r.role + '|' + r.name] || {}).at || null,
     paidBy: (paidBy[r.role + '|' + r.name] || {}).by || null }));
-  return { week, rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, bench: benchByRoleCol };
+  return { week, rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, weekNote: weekOk ? null : ACCOM_WEEK_NOTE, bench: benchByRoleCol };
 }
 
 /** MARK (OR UNMARK) ONE WEEK'S PAYOUT -- Finance's own write, audited. `paid: true` upserts the row (who, when); `paid: false` deletes
@@ -6956,28 +6962,44 @@ function pointsTeamsThen_(teamRows, held, on) {
     return row;
   });
 }
-/* LAST WEEK'S PERFORMANCE IS THE WHOLE WEEK'S (handbook Part 296). The weekly record is written when the Weekly report is worked out. If nobody has opened last week since it ended, the record still holds some
+/* LAST WEEK'S PERFORMANCE IS THE WHOLE WEEK'S (handbook Parts 296 and 309). The weekly record is written when the Weekly report is worked out. If nobody has opened last week since it ended, the record still holds some
    day in the middle of it, or nothing. So when a team's newest line for the week being paid was written before the week was over, the week is worked out again from the book, the Weekly report's own way, and
-   nothing is written. Only that week: the ones before it are no longer whole in the book (payments are kept two weeks). */
-function pointsPerfStale_(rows, over) {
+   nothing is written. Only that week: the ones before it are no longer whole in the book (payments are kept two weeks). The Points report and Weekly Accommodation both ask this and nothing else. */
+/** The record's team lines of one week. */
+function weekTeamRows_(db, week) {
+  return db.from('performance_records').select('metric, name, value, basis, recorded_at').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
+}
+/** The instant a week is over: midnight after its Sunday, East Africa time. */
+function weekOver_(week) { return new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString(); }
+function weekRowsStale_(rows, over) {
   const newest = new Map();
   for (const r of rows) { const at = Date.parse(r.recorded_at || ''); if (Number.isFinite(at) && !(newest.get(K(r.name)) >= at)) newest.set(K(r.name), at); }
   return !rows.length || [...newest.values()].some(at => at < Date.parse(over));
 }
-async function pointsPerfAfresh_(db, week, nowMs) {
+/** The week worked out again, company-wide, and kept a minute for everyone who asks (a write drops it, as it drops every kept answer). */
+async function weekRowsAfresh_(db, week, nowMs) {
   try {
-    const w = await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs);
-    return { ok: true, rows: recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team') };
+    const rows = await cachedAnswer(db, 'weekAfresh|' + week, null, nowMs, async () => {
+      const w = await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs);
+      return recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team');
+    });
+    return { ok: true, rows };
   } catch (e) { return { ok: false, missing: pointsTableMissing_(e), why: errWords(e) }; }
+}
+/** LAST WEEK'S TEAM LINES, THE WHOLE WEEK'S: the record's, or the week worked out again when they are from before it ended. `teams` cuts the
+    read to a leader's own (null: every team). Writes nothing. { ok: true, rows } or { ok: false }. */
+async function lastWeekTeamRows_(db, week, nowMs, teams = null) {
+  const kept = await pointsRead_(() => (teams ? weekTeamRows_(db, week).in('name', teamMatchList(teams)) : weekTeamRows_(db, week)));
+  return kept.ok && weekRowsStale_(kept.rows, weekOver_(week)) ? weekRowsAfresh_(db, week, nowMs) : kept;
 }
 async function pointsFactsCompute_(db, week, nowMs, only = null, history = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
-  const to = new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
+  const to = weekOver_(week);
   const today = todayKey(nowMs);
   const mineKey = only ? pointsNameKey(only.name) : '';
   const named = q => (only ? q.ilike('name', pointsLikeName_(only.name)) : q);
-  const perfRead = () => db.from('performance_records').select('metric, name, value, basis, recorded_at').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
+  const perfRead = () => weekTeamRows_(db, week);
   const visitsRead = () => visitWeekFacts(db, { week, weekEnd, from, to, nowMs });   // the week's follow-up photos, or (from the week checking began) the verified visits
   const teamsRead = readTeamsAll(db);
   const [teamRows, perfKept, kept, list, visits, users, held] = await Promise.all([
@@ -7079,8 +7101,8 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   }
   for (const [key, x] of seenBy) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
-  // The week being paid, worked out again when its record is from before it ended (pointsPerfStale_ above; never for the phone's card, which is this week).
-  const perf = !only && week === accomWeekOf(nowMs) && perfKept.ok && pointsPerfStale_(perfKept.rows, to) ? await pointsPerfAfresh_(db, week, nowMs) : perfKept;
+  // The week being paid, worked out again when its record is from before it ended (weekRowsStale_ above; never for the phone's card, which is this week).
+  const perf = !only && week === accomWeekOf(nowMs) && perfKept.ok && weekRowsStale_(perfKept.rows, to) ? await weekRowsAfresh_(db, week, nowMs) : perfKept;
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {

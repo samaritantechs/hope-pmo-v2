@@ -489,10 +489,10 @@ export const CARDS = [
   // ---- weekly accommodation (handbook Part 218) ----
   { id: "hr-accommodation-leader", tabs: ["accom"], where: "web", leader: false,
     keys: ["malazi", "accommodation", "kiwango_cha_malazi", "accom_benchmark", "kufuzu_malazi", "qualify_for_accom", "enrolled_in_accom", "haijaandikishwa", "not_enrolled", "weekly_accom", "malazi_ya_wiki"],
-    text: "The Malazi / Accommodation tab shows a leader's own role benchmark: last FULL week's sales, collection and recovery against target, for their own teams. A role with no benchmark set by the admin reads not enrolled. A metric with no stored record for that week reads not measured, never a false pass or fail. Meeting all three is what qualifies for Monday's payout." },
+    text: "The Malazi / Accommodation tab shows a leader's last FULL week, the whole of it: sales, collection and recovery of their own teams against their role's benchmark. A role with no benchmark reads not enrolled. A figure with nothing to measure reads not measured, never a false pass or fail. Meeting all three qualifies for Monday's payout." },
   { id: "hr-accommodation-report", tabs: ["accomrep"], where: "web", leader: false,
     keys: ["ripoti_ya_malazi", "accom_report", "mark_as_paid", "imelipwa", "kulipa_malazi", "weekly_accom_list", "who_is_enrolled", "nani_amefuzu", "accom_benchmark_settings", "role_benchmark"],
-    text: "Ripoti ya malazi / Accommodation report lists every leader of every role the admin has given a benchmark, last full week's sales, collection and recovery against it, and whether all three were met. Mark as paid records who and when; taking it back removes the mark. The admin's own card on this tab sets each role's benchmark and weekly payout amount." },
+    text: "Ripoti ya malazi / Accommodation report lists every leader of every role with a benchmark: the whole of last week's sales, collection and recovery against it, and whether all three were met. Mark as paid records who and when; taking it back removes the mark. The admin's card on this tab sets each role's benchmark and weekly amount." },
   // ---- earned points, weekly levels and the bonus ladder (handbook Part 258) ----
   { id: "hr-points-report", tabs: ["pointsrep"], where: "web", leader: false,
     keys: ["pointi", "points", "points_report", "ripoti_ya_pointi", "premium", "bronze", "silver", "gold", "titanium", "medal", "tier", "bonasi_ya_wiki", "count_as_points", "points_bonus"],
