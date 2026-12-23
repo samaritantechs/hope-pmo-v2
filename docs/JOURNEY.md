@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 23 December 2026, after #1019.**
+**As of 23 December 2026, after #1020.**
 
 ## In plain words
 
@@ -55,6 +55,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 - A finished week of the Points report belongs to whoever led the team that week, even if the leader has since changed.
 - A leader's percentage counts every team they hold, a team with nothing as nothing, and last week's points are worked from the whole week.
 - The card that asks for minutes or MB no longer draws twice on a slow line, and on a phone the list of your own requests shows the status and the reason of a refusal.
+- On the phone, the card the stars open now names the level under the star word, Bronze to Premium, or which one is not reached yet.
 - A request for minutes or MB asks for no amount now: before granting, the accountants see that person's last seven days of talk, the share of it spent on portfolio customers, and the phone data.
 - Staff are told nothing about phone data any more: the minutes and MB card only asks them to allow auto updates, or to update the app, a refused MB request just says to see the accountants, and the helper says the same. The office screens still show the detail.
 
@@ -77,7 +78,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- Four fixes, one at a time: the stars show a level without its name; the cars screen reads Fleet Maintenance; Visit check moves inside the imprest card if that is right; and a vacant role can be marked on an access code.
+- Three fixes, one at a time: the cars screen reads Fleet Maintenance; Visit check moves inside the imprest card if that is right; and a vacant role can be marked on an access code.
 - Then short explanations of how points and stars, onboarding, imprests, accommodation, the daily lists, Best of, the drivers screen, the accountants' work, Hope Admin and HR work.
 - Nothing is asked of you while you read them; testing steps come after your feedback.
 
