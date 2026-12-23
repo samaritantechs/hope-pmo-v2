@@ -53,7 +53,7 @@ const book = () => ({
 });
 const TABLES = ['settings', 'pmo_adjustments', 'leave_requests', 'roles', 'advance_requests', 'teams', 'access_codes', 'staff_registry'];
 const snap = db => JSON.stringify(TABLES.map(t => db._dump(t)));
-const EIGHT = [
+const EIGHT = [       // (seven since 23 Dec 2026: emptying every role's tabs is no longer a function at all, handbook Part 307)
   ['advFinalize', {}],
   ['advReopen', {}],
   ['adjustmentRecord', { amount: 9000, target: 'expected-current', date: '2026-12-08', team: 'KONGOWE', note: 'a payment' }],
@@ -61,7 +61,6 @@ const EIGHT = [
   ['adjustmentDelete', { id: 'a1' }],
   ['leaveRequest', { staffId: 'S1', startDate: '2026-12-14', endDate: '2026-12-15', reason: 'LIKIZO' }],
   ['leaveDecide', { updates: [{ id: 'l1', approval: 'Approved', comment: 'ok' }] }],
-  ['resetRoleTabs', {}],
 ];
 
 test('THE EIGHT WRITES THAT WERE NOT ON THE WALL: a view-only code is refused each of them in the wall\'s own words and the book is as it was; a person who may write still does them', async () => {

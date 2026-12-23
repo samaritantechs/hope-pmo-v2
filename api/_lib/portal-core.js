@@ -11479,153 +11479,9 @@ async function saveRole(db, user, p) {
   if (codeSaved) out.approverCode = approverCode;
   return out;
 }
-/* A CLEAN SLATE FOR THE APPROVALS, AND A WAY BACK -- "Clear all approval granted roles so
-   that I start granting and choosing what they govern. That's all about privacy of all
-   company departments and units". Every role but ADMIN loses the approval tab and its
-   approver; every code loses its supervisor. The exact state is written to settings first,
-   and `undo` puts it back, the same way resetRoleTabs works. ADMIN keeps the tab -- it holds
-   every tab whatever its row says -- and nothing else about any role is touched. */
-const ADV_APPROVALS_BACKUP_KEY = 'ADV_APPROVALS_BACKUP';
-async function resetApprovals(db, user, p, nowMs = Date.now()) {
-  requireUserMgmt(user);
-  const roleRows = await fetchAll(() => db.from('roles').select('*'));
-  let codeRows, on = true;
-  try { codeRows = await fetchAll(() => db.from('access_codes').select('code, supervisor, tabs')); }
-  catch (e) { if (!advColMissing_(e, ['supervisor'])) throw e; on = false; codeRows = await fetchAll(() => db.from('access_codes').select('code, tabs')); }
-  // The whole row, routing columns included; rolesUpsert_ drops whichever the database lacks.
-  const roleRow = r => ({ role: r.role, tabs: r.tabs || [], approver_role: r.approver_role || null, approver_code: r.approver_code || null });
-
-  if (p && p.undo) {
-    let saved = null;
-    try { saved = JSON.parse((await settingGet(db, ADV_APPROVALS_BACKUP_KEY)) || 'null'); } catch (e) {}
-    if (!saved || !Array.isArray(saved.roles)) {
-      throw badRequest('Hakuna nakala ya kurudisha. / There is no saved state to restore — the approvals have not been cleared yet.');
-    }
-    if (saved.roles.length) await rolesUpsert_(db, saved.roles.map(roleRow));
-    let codes = 0;
-    if (on) for (const c of (saved.codes || [])) {
-      const { error } = await db.from('access_codes').update({ supervisor: c.supervisor || null }).eq('code', c.code);
-      if (error) throw new Error(error.message);
-      codes++;
-    }
-    // The approval tab a person was given on their own code (the supervisor chosen): exactly as it was.
-    for (const g of (saved.grants || [])) {
-      const { error } = await db.from('access_codes').update({ tabs: g.tabs || [] }).eq('code', g.code);
-      if (error) throw new Error(error.message);
-    }
-    if ((saved.grants || []).length) noteCodesWritten(db);
-    return { undone: true, roles: saved.roles.length, codes, grants: (saved.grants || []).length, at: saved.at };
-  }
-
-  const at = new Date(nowMs).toISOString();
-  const backup = {
-    at, by: user.name || user.code,
-    roles: roleRows.map(roleRow),
-    codes: codeRows.filter(c => c.supervisor).map(c => ({ code: c.code, supervisor: c.supervisor })),
-    grants: codeRows.filter(c => (c.tabs || []).includes('advappr')).map(c => ({ code: c.code, tabs: c.tabs || [] })),   // the tab held on a code itself
-  };
-  const { error: bErr } = await db.from('settings')
-    .upsert({ key: ADV_APPROVALS_BACKUP_KEY, value: JSON.stringify(backup) }, { onConflict: 'key' });
-  if (bErr) throw new Error('Nakala haikuhifadhika, kwa hivyo hakuna kilichofutwa. / The backup could not be saved, so nothing was cleared: ' + bErr.message);
-  noteSettingsWritten(db);
-  const others = roleRows.filter(r => K(r.role) !== 'ADMIN');
-  const wanted = others.map(r => roleRow({ role: r.role, tabs: (r.tabs || []).filter(t => t !== 'advappr') }));
-  if (wanted.length) await rolesUpsert_(db, wanted);
-  let codesCleared = 0;
-  if (on) for (const c of backup.codes) {
-    const { error } = await db.from('access_codes').update({ supervisor: null }).eq('code', c.code);
-    if (error) throw new Error(error.message);
-    codesCleared++;
-  }
-  for (const g of backup.grants) {
-    const { error } = await db.from('access_codes').update({ tabs: g.tabs.filter(t => t !== 'advappr') }).eq('code', g.code);
-    if (error) throw new Error(error.message);
-  }
-  if (backup.grants.length) noteCodesWritten(db);
-  return { tabsCleared: others.filter(r => (r.tabs || []).includes('advappr')).length,
-    approversCleared: others.filter(r => r.approver_role || r.approver_code).length, codesCleared, codeTabsCleared: backup.grants.length, at,
-    routingOn: on, note: on ? null : ADV_ROUTE_NOTE };
-}
-/* A CLEAN SLATE TO SET THE ROLES FROM, AND A WAY BACK.
-
-     "Start with empty accessible navs for all roles except all for ADMIN so that i go set
-      well now : i fear running into errors while setting the new role assignment setting"
-
-   Deciding access one role at a time is only honest if you can see what each role holds, and
-   what they hold today is years of accumulated ticks plus whatever individual codes were
-   granted on the side. So this empties every role but ADMIN and clears the per-code extras,
-   leaving one blank page to fill in deliberately.
-
-   IT IS NOT A ONE-WAY DOOR. The exact state of every role and every code is written to the
-   settings table first, and `undo` puts all of it back untouched. That is the whole reason
-   this is a button rather than a paragraph of SQL: the fear in the sentence above is of a
-   mistake that cannot be walked back, and this one can.
-
-   ADMIN IS NEVER EMPTIED. Both the UI and every enforcement point already treat the ADMIN
-   role as holding every tab whatever its row says (see resolveTabs and can() in auth.js), so
-   an admin cannot lock themselves out with this -- but the row is written out in full anyway,
-   so the table on screen says what is true instead of showing a blank next to ADMIN.
-
-   The ALWAYS navs -- the handful every signed-in person keeps -- are untouched by this. An
-   emptied role is not a locked-out person; it is a person with the basics and nothing else,
-   which is exactly the state to start granting from. */
-const ROLE_TABS_BACKUP_KEY = 'ROLE_TABS_BACKUP';
-async function resetRoleTabs(db, user, p, nowMs = Date.now()) {
-  requireUserMgmt(user);
-  const [roleRows, codeRows] = await Promise.all([
-    fetchAll(() => db.from('roles').select('*')),
-    fetchAll(() => db.from('access_codes').select('code, tabs')),
-  ]);
-
-  if (p && p.undo) {
-    let saved = null;
-    try { saved = JSON.parse((await settingGet(db, ROLE_TABS_BACKUP_KEY)) || 'null'); } catch (e) {}
-    if (!saved || !Array.isArray(saved.roles)) {
-      throw badRequest('Hakuna nakala ya kurudisha. / There is no saved state to restore — nothing has been emptied yet.');
-    }
-    if (saved.roles.length) {
-      const { error } = await db.from('roles').upsert(
-        saved.roles.map(r => ({ role: r.role, tabs: r.tabs || [] })), { onConflict: 'role' });
-      if (error) throw new Error(error.message);
-    }
-    for (const c of (saved.codes || [])) {
-      const { error } = await db.from('access_codes').update({ tabs: c.tabs || [] }).eq('code', c.code);
-      if (error) throw new Error(error.message);
-    }
-    return { undone: true, roles: saved.roles.length, codes: (saved.codes || []).length, at: saved.at };
-  }
-
-  const at = new Date(nowMs).toISOString();
-  const backup = {
-    at, by: user.name || user.code,
-    roles: roleRows.map(r => ({ role: r.role, tabs: r.tabs || [] })),
-    // Only the codes that actually carry extras -- the rest have nothing to put back.
-    codes: codeRows.filter(c => (c.tabs || []).length).map(c => ({ code: c.code, tabs: c.tabs || [] })),
-  };
-  const { error: bErr } = await db.from('settings')
-    .upsert({ key: ROLE_TABS_BACKUP_KEY, value: JSON.stringify(backup) }, { onConflict: 'key' });
-  if (bErr) throw new Error('Nakala haikuhifadhika, kwa hivyo hakuna kilichofutwa. / The backup could not be saved, so nothing was emptied: ' + bErr.message);
-  noteSettingsWritten(db);
-
-  /* ADMIN gets the full list written out even if it had no row at all: a deployment whose
-     roles table never carried one would otherwise show an empty page with no way back in. */
-  const wanted = roleRows.map(r => ({ role: r.role,
-    tabs: K(r.role) === 'ADMIN' ? ALL_TABS.slice() : [] }));
-  if (!wanted.some(r => K(r.role) === 'ADMIN')) wanted.push({ role: 'ADMIN', tabs: ALL_TABS.slice() });
-  if (wanted.length) {
-    const { error } = await db.from('roles').upsert(wanted, { onConflict: 'role' });
-    if (error) throw new Error(error.message);
-  }
-  let cleared = 0;
-  for (const c of backup.codes) {
-    const { error } = await db.from('access_codes').update({ tabs: [] }).eq('code', c.code);
-    if (error) throw new Error(error.message);
-    cleared += 1;
-  }
-  return { emptied: wanted.filter(r => K(r.role) !== 'ADMIN').length, adminKept: ALL_TABS.length,
-    codesCleared: cleared, at };
-}
-
+/* THE TWO CLEAN SLATES ARE GONE. The owner, 23 Dec 2026: "At user management remove that start over and clearing access. The system is already big and we can't bear that
+   accident.. only new role is advantageous there". `resetRoleTabs` (Start empty: every role's tabs) and `resetApprovals` (Clear approvals: every approval tab, approver and
+   supervisor) are removed with their Undo, from the screen and from here: no press and no request can do either any more (handbook Part 307). */
 async function deleteRole(db, user, p) {
   requireUserMgmt(user);
   const role = String((p && p.role) || '').trim().toUpperCase();
@@ -11969,17 +11825,6 @@ async function accessCodes(db, user) {
      scope -- never the secrets themselves. Checking the system and collecting its keys are
      different jobs, and this screen only serves the first to them. */
   const out = user.readOnly ? rows.map(r => ({ ...r, code: '••••', supervisor: r.supervisor ? '••••' : null })) : rows;
-  /* Whether there is a saved state to undo back to -- the Roles card offers the button only
-     when pressing it would actually restore something. */
-  let backupAt = null, approvalsBackupAt = null;
-  try {
-    const saved = JSON.parse((await settingGet(db, ROLE_TABS_BACKUP_KEY)) || 'null');
-    if (saved && Array.isArray(saved.roles)) backupAt = saved.at || true;
-  } catch (e) {}
-  try {
-    const saved = JSON.parse((await settingGet(db, ADV_APPROVALS_BACKUP_KEY)) || 'null');
-    if (saved && Array.isArray(saved.roles)) approvalsBackupAt = saved.at || true;
-  } catch (e) {}
   // allTabs rides along so the role tab list on this screen can be a checkbox list instead of
   // free text -- "ticking the nav pannels ... because writing could error".
   // A role's whole-role supervisor (RUN-ME-046) as a NAME beside it; the code is a secret.
@@ -11987,7 +11832,7 @@ async function accessCodes(db, user) {
     approverName: r.approver_code ? (nameOf.get(K(r.approver_code)) || null) : null,
     approver_code: user.readOnly && r.approver_code ? '••••' : (r.approver_code || null) }));
   return { rows: out, count: rows.length, roles,
-    allTabs: ALL_TABS.slice(), roleBackupAt: backupAt, approvalsBackupAt,
+    allTabs: ALL_TABS.slice(),
     routingOn, routingNote: routingOn ? null : ADV_ROUTE_NOTE };
 }
 /** Add or edit one code from the UI, so a new officer does not require an upload or SQL.
@@ -14972,7 +14817,7 @@ const FN = {
   par, auditReport, weekly, teamProgress, leaderReports, commission, commissionSave, assignments, credit, creditInfo,
   dashboardFull, orodhaJudge, monthStrip, dashboardProbe, monthReport, recoveryCustomers, expectedDay, saveTeam, deleteTeam, leaderPhoneSet, leaderStaffIdSet, hints, officerBoards, legalWeekReport,
   staffRoster, saveStaffTeams,
-  teams, saveRole, deleteRole, resetRoleTabs, resetApprovals, callAgents, saveCallAgent, settings: settingsList, settingSet,
+  teams, saveRole, deleteRole, callAgents, saveCallAgent, settings: settingsList, settingSet,
   systemOpenGet, systemOpenSet, linkRolesGet, linkRolesSet, settingDelete, claudianStatus, claudianSet, claudianTest, claudianChats, claudianThread, claudianChatsExport, claudianChatsClear,
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
