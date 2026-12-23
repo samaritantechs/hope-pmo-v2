@@ -19594,3 +19594,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not tried on a real phone.
 - A person whose phone has not allowed auto updates, or who asks from a browser, sends no data reading: the accountant sees a blank.
 - A name the call board does not hold has no minutes to show.
+
+## Part 302 -- the star card names the points level (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "On stars you just showed low without name of the level".
+
+**2. What was seen.** The card that the stars open in HOPE Calls said the star word (Chini / Low) and named no level: the level is the points ladder's (BRONZE to PREMIUM), and before the first one nothing on the card named it, only "next: BRONZE" far below, or nothing when its condition held it back.
+
+**3. Put right** (`public/call.html`, `CALL_BUILD 2026-12-23-a`; no SQL). Under the star word the card says the level of this week's points: "Ngazi wiki hii: BRONZE / Level this week", or before the first level "Bado hujafikia BRONZE / Not at BRONZE yet" (`ptLevelHtml_`). It is read off the answer the card already asks for, so nothing more is asked of the server. With no ladder set, or for a name held back on the blacklist, the line is empty: the two look the same, as they did (Part 287).
+
+**4. Helper.** The card about the points under the stars and the ready answer `my-points` say that the level is named under the star word.
+
+**5. Cost.** None on the server: no new round trip, read, row or write; nothing on `/api/upload` or `/api/call`. A handset fetches the new page once, as for any phone change.
+
+**6. Checked.** Tests of the level line in each state (held, the top, below the first, nothing measured, held back by a condition, no ladder, loading, a failure). The kept browser check `tools/browser-checks/portal-call-stars.mjs` at 390 and 360 pixels, with a new case below the first level: 90 of 90.
+
+**7. Not done, said plainly.** The small word under the five stars at the top of the phone's screen stays the star word alone: naming the level there would mean working the points out each time any phone opens the app. The portal's sidebar shows the stars with no level, as before (the portal does not ask for points).

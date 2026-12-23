@@ -153,15 +153,15 @@ function phone() {
   const i = call.indexOf("/* THE PERSON'S POINTS UNDER THE STARS"), j = call.indexOf('/* Team names are typed by hand', i);
   assert.ok(i > 0 && j > i, 'the points code is where it has been');
   const one = re => { const m = re.exec(call); assert.ok(m, String(re)); return m[0]; };
-  const box = { innerHTML: '' };
+  const box = { innerHTML: '' }, level = { innerHTML: '' };
   const asked = [], waiting = [];
   const clock = { t: 1000000 };
-  const sb = vm.createContext({ $: s => (s === '#spPts' ? box : null), DEV: 'DEV-A', Date: { now: () => clock.t },
+  const sb = vm.createContext({ $: s => (s === '#spPts' ? box : s === '#spLvl' ? level : null), DEV: 'DEV-A', Date: { now: () => clock.t },
     srv: (fn, dev) => { asked.push([fn, dev]); return new Promise((res, rej) => waiting.push({ res, rej })); } });
   vm.runInContext(one(/^function esc\(s\)\{.*$/m) + '\n' + one(/^function money\(n\)\{.*$/m) + '\n' + call.slice(i, j), sb, { filename: 'call.html (points)' });
   const run = s => vm.runInContext(s, sb);
   const tick = () => new Promise(r => setImmediate(r));
-  return { box, asked, waiting, clock, run, tick, html: p => run('pointsHtml_')(p, '#4D7C0F'), show: () => run('pointsShow_')('#4D7C0F'), forget: () => run('pointsForget_')() };
+  return { box, level, asked, waiting, clock, run, tick, html: p => run('pointsHtml_')(p, '#4D7C0F'), name: p => run('ptLevelHtml_')(p), show: () => run('pointsShow_')('#4D7C0F'), forget: () => run('pointsForget_')() };
 }
 const ANSWER = { ok: true, weekOf: WEEK, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', locked: [], next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false, states: { calls: 'live' } };
 
@@ -172,6 +172,7 @@ test('THE CARD: asked once on the tap, drawn when it comes, kept a minute, and f
   assert.ok(p.box.innerHTML.includes('Inapakia... / Loading...'));
   p.waiting[0].res(ANSWER); await p.tick();
   assert.ok(p.box.innerHTML.includes('<b>23</b> <em>BRONZE</em>'), p.box.innerHTML);
+  assert.equal(p.level.innerHTML, 'Ngazi wiki hii: <b>BRONZE</b> <span>/ Level this week</span>', 'and the level is named under the star word');
   assert.ok(p.box.innerHTML.includes('<span>Simu / Calls</span><b>3</b>') && p.box.innerHTML.includes('<span>Kazi / Tasks</span><b>10</b>'));
   assert.ok(!p.box.innerHTML.includes('Utendaji'), 'an officer is shown no performance line');
   assert.ok(p.box.innerHTML.includes('Inayofuata: <b>SILVER</b> ukifika 100 (bado 77)') && p.box.innerHTML.includes('Next: SILVER at 100 (77 to go)'));
@@ -211,6 +212,26 @@ test('THE CARD: a leader sees performance, a locked level says what it needs, no
   const none = p.html({ ...ANSWER, total: null, level: null, parts: { calls: null }, next: { level: 'BRONZE', min: 20, gap: 20, need: null }, states: { calls: 'late' } });
   assert.ok(none.includes('Nothing measured yet this week') && none.includes('Calls could not be counted just now') && !none.includes('sp-pbar'));
   assert.ok(!/<img|<script/.test(p.html({ ...ANSWER, level: '<img src=x onerror=1>', next: { level: '<script>', min: 5, gap: 1, need: { source: '<img>', min: 1 } } })));
+});
+
+test('THE LEVEL IS NAMED UNDER THE STAR WORD, the one held or the first one not yet reached', async () => {
+  const p = phone();
+  const FIRST = { level: 'BRONZE', min: 20, gap: 7, need: null };
+  const NOT_YET = '<b>Bado hujafikia BRONZE</b> <span>/ Not at BRONZE yet</span>';
+  assert.equal(p.name({ ...ANSWER, level: null, total: 13, next: FIRST }), NOT_YET, 'below the first level');
+  assert.equal(p.name({ ...ANSWER, level: null, total: null, parts: {}, next: { ...FIRST, gap: 20 } }), NOT_YET, 'nothing measured yet');
+  assert.equal(p.name({ ...ANSWER, level: null, total: 90, locked: [{ level: 'BRONZE', need: { source: 'checklist', min: 20 } }], next: { level: 'BRONZE', min: 20, gap: 0, need: { source: 'checklist', min: 20 } } }), NOT_YET, 'reached in points but held back by its condition');
+  assert.equal(p.name({ ...ANSWER, level: 'PREMIUM', next: null }), 'Ngazi wiki hii: <b>PREMIUM</b> <span>/ Level this week</span>', 'the top has no next and is still named');
+  assert.equal(p.name({ ...ANSWER, level: null, next: null }), '', 'no ladder, or a name that is held back: nothing is said, and the two look the same');
+  assert.equal(p.name(null), ''); assert.equal(p.name({ err: 1 }), '');
+  assert.ok(!/<img|<script/.test(p.name({ ...ANSWER, level: '<img src=x onerror=1>' }) + p.name({ ...ANSWER, level: null, next: { level: '<script>', min: 5, gap: 1, need: null } })));
+  p.show();
+  assert.equal(p.level.innerHTML, '', 'while loading, nothing');
+  p.waiting[0].res({ ...ANSWER, level: null, next: FIRST }); await p.tick();
+  assert.equal(p.level.innerHTML, NOT_YET);
+  const card = read('public/call.html');
+  const at = card.indexOf("+ '<div class=\"sp-level\"");
+  assert.ok(at > 0 && card.indexOf("+ '<div class=\"sp-lvl\" id=\"spLvl\"></div>'", at) - at < 200, 'the card holds the place for it right under the star word');
 });
 
 test('ONLY A TAP ASKS: the page asks for points nowhere but in the card the stars open', () => {

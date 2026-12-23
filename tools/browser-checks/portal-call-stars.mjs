@@ -111,6 +111,8 @@ let POINTS = null;
 const POINTS_LEADER = { ok: true, weekOf: '2026-12-21', total: 171, parts: { calls: 1, performance: 170, checklist: null, followup: 0 }, level: 'GOLD', locked: [],
   next: { level: 'TITANIUM', min: 200, gap: 29, need: { source: 'checklist', min: 20 } }, leader: true, states: { calls: 'live' } };
 const POINTS_OFFICER = { ...POINTS_LEADER, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false };
+/* before the first level: no level held, BRONZE ahead (handbook Part 302: "On stars you just showed low without name of the level") */
+const POINTS_NOT_YET = { ...POINTS_OFFICER, total: 7, parts: { calls: 3, performance: null, checklist: 4, followup: null }, level: null, next: { level: 'BRONZE', min: 20, gap: 13, need: null } };
 const askedPoints = [];
 const srv = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
@@ -294,7 +296,7 @@ const cardState = page => page.evaluate(() => {
     return { label: txt(el.querySelector('.al span')), pct: txt(el.querySelector('.al b, .al small')), fill: afill ? afill.style.width : '', mark: amark ? amark.style.left : '',
       colour: afill ? afill.style.backgroundColor : '', inside: rect.left >= 0 && rect.right <= window.innerWidth + 0.5 };
   });
-  return { open: true, level: txt(card.querySelector('.sp-level')), lines: Array.prototype.map.call(card.querySelectorAll('.sp-l'), txt), stars: card.querySelectorAll('.sp-stars span').length,
+  return { open: true, level: txt(card.querySelector('.sp-level')), lvl: txt(card.querySelector('.sp-lvl')), lines: Array.prototype.map.call(card.querySelectorAll('.sp-l'), txt), stars: card.querySelectorAll('.sp-stars span').length,
     starColors: Array.prototype.map.call(card.querySelectorAll('.sp-stars span'), x => x.style.color),
     fill: fill ? fill.style.width : '', mark: mark ? mark.style.left : '', markLbl: txt(card.querySelector('.sp-mark')), foot: txt(card.querySelector('.sp-foot')),
     aspects, aspectsBlock: !!card.querySelector('.sp-aspects'),
@@ -303,7 +305,7 @@ const cardState = page => page.evaluate(() => {
     ptCut: Array.prototype.filter.call(card.querySelectorAll('.sp-pl, .sp-pt, .sp-pts-t, .sp-pts-h'), e => e.scrollWidth > e.clientWidth + 1).length,
     scrolls: bg.scrollHeight > bg.clientHeight + 1, top: Math.round(b.top), height: Math.round(b.height),
     inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5,
-    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-mark, .sp-aspect .al'), e => e.scrollWidth > e.clientWidth + 1).length };
+    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-lvl, .sp-mark, .sp-aspect .al'), e => e.scrollWidth > e.clientWidth + 1).length };
 });
 
 let c = await enterAppDirect('none', { stars: null });
@@ -413,6 +415,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
     const P = 'D2 ' + width + ' px ' + who + ': ';
     check(P + 'the tap asked for the points once, for this handset', askedPoints.length === before + 1 && askedPoints[before].length === 1 && !!askedPoints[before][0], JSON.stringify(askedPoints.slice(before)));
     check(P + 'the week\'s total and its level under the stars', k.open && k.pts.startsWith('Pointi wiki hii / Points this week') && k.pts.includes(answer.total + ' ' + answer.level), k.pts);
+    check(P + 'the level is named under the star word', k.lvl === 'Ngazi wiki hii: ' + answer.level + ' / Level this week', JSON.stringify([k.level, k.lvl]));
     check(P + 'one line a source, performance for a leader only', k.ptRows.length === (who === 'leader' ? 4 : 3) && /^Simu \/ Calls/.test(k.ptRows[0]) && /Kazi \/ Tasks/.test(k.ptRows[1])
       && (who === 'leader') === k.ptRows.some(r => /^Utendaji \/ Performance/.test(r)), JSON.stringify(k.ptRows));
     check(P + 'what is next, with a bar towards it', k.pts.includes('Next: ' + answer.next.level + ' at ' + answer.next.min + ' (' + answer.next.gap + ' to go)') && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
@@ -424,6 +427,17 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
     await keep(x.page, 'call-stars-points-' + who + '-' + width + '.png');
     await x.ctx.close();
   }
+}
+{
+  const x = await enterAppDirect('points-not-yet', { leader: false, role: 'Officer', leaderTeams: '', stars: 2, starsPct: 61, starsBasis: 'avg', starsOwn: 11, starsAvg: 18, starsN: 12 }, 360);
+  await x.page.setViewportSize({ width: 360, height: 640 });
+  POINTS = POINTS_NOT_YET;
+  await x.page.click('#callStars');
+  await x.page.waitForTimeout(300);
+  const k = await cardState(x.page);
+  check('D2 360 px below the first level: the star word, and under it which level is not reached yet', k.level === 'Chini / Low' && k.lvl === 'Bado hujafikia BRONZE / Not at BRONZE yet' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
+  await keep(x.page, 'call-stars-points-not-yet-360.png');
+  await x.ctx.close();
 }
 {
   const x = await enterAppDirect('points-failed', { stars: 3, starsPct: 87.5, starsBasis: 'week' });
