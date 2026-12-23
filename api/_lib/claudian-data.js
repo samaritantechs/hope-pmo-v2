@@ -243,17 +243,21 @@ async function readCalls(db, teams, nowMs, fmt, subject, see) {
      `see` is the allowance the phone's own Ripoti works by (ripotiSeeOf), null for everybody else, and the report leaves out every line it does not give, so the teams' counts and the
      names of who made no call are those of the levels the person may see. It is the server's own argument, never the browser's. */
   const rep = await reportCoreForPortal(db, { teams }, { from: mon, to: today }, nowMs, see ? { see } : undefined);
+  /* THE SAME COUNT AS THE CALL REPORTS SCREEN AND RIPOTI (23 Dec 2026, "We count reachability bro"): a call is a portfolio number talked to (pfCalls), majaribio are the
+     portfolio dials (pfDials). Where the database cannot say who was talked to (db/RUN-ME-088 not run), only the dials are given and called dials: never the old count. */
+  const talked = rep.reachKnown !== false;
+  const of_ = r => ({ calls: Number(talked ? r.pfCalls : r.pfDials) || 0, dials: Number(r.pfDials) || 0 });
   const T = new Map();
-  const team = name => { const k = K(name) || '(no team)'; if (!T.has(k)) T.set(k, { name: clean(name) || '(no team)', officers: 0, none: 0, callsToday: 0, pfToday: 0, callsWeek: 0, pfWeek: 0, noneNames: [] }); return T.get(k); };
+  const team = name => { const k = K(name) || '(no team)'; if (!T.has(k)) T.set(k, { name: clean(name) || '(no team)', officers: 0, none: 0, callsToday: 0, dialsToday: 0, callsWeek: 0, dialsWeek: 0, noneNames: [] }); return T.get(k); };
   const todayBy = new Map();
-  for (const r of rep.byDay || []) if (String(r.day).slice(0, 10) === today) todayBy.set(K(r.team) + '|' + K(r.officer), { calls: Number(r.calls) || 0, pf: Number(r.pf) || 0 });
+  for (const r of rep.byDay || []) if (String(r.day).slice(0, 10) === today) todayBy.set(K(r.team) + '|' + K(r.officer), of_(r));
   let officers = 0, officersNone = 0;
   const noOne = [];
   for (const u of rep.users || []) {
-    const t = team(u.team);
-    t.callsWeek += Number(u.calls) || 0; t.pfWeek += Number(u.portfolio) || 0;
-    const td = todayBy.get(K(u.team) + '|' + K(u.name)) || { calls: 0, pf: 0 };
-    t.callsToday += td.calls; t.pfToday += td.pf;
+    const t = team(u.team), week = of_(u);
+    t.callsWeek += week.calls; t.dialsWeek += week.dials;
+    const td = todayBy.get(K(u.team) + '|' + K(u.name)) || { calls: 0, dials: 0 };
+    t.callsToday += td.calls; t.dialsToday += td.dials;
     /* A team's OLD-REGISTRATIONS line (handbook Part 215: calls made under registrations with no staff ID, kept on one unnamed line a team) is work, so it is in the
        team's figures above; it is not a person, so it is not counted as an officer and never named among the officers with no call. */
     if (u.old) continue;
@@ -262,22 +266,26 @@ async function readCalls(db, teams, nowMs, fmt, subject, see) {
   }
   const rows = [...T.values()];
   if (!rows.length) return ['CALLS BY TEAM: no registered officer is in this person\'s teams, so there is nothing to report.'];
-  const byToday = [...rows].sort((a, b) => a.callsToday - b.callsToday || a.pfToday - b.pfToday || a.name.localeCompare(b.name));
+  const byToday = [...rows].sort((a, b) => a.callsToday - b.callsToday || a.dialsToday - b.dialsToday || a.name.localeCompare(b.name));
+  const word = talked ? 'call' : 'dial';
+  const figure = (calls, dials) => (talked ? pair(calls, dials) : String(dials));
   const zero = byToday.filter(r => r.callsToday === 0), zeroWeek = rows.filter(r => r.callsWeek === 0).sort((a, b) => a.name.localeCompare(b.name));
   const L = [];
-  L.push('CALLS BY TEAM, today (' + today + ') and this week so far (' + mon + ' to ' + today + '). A call is one number rung in a day; portfolio is a call to a customer of the team. Figures are calls/portfolio. They reach the system when an officer\'s phone syncs, so a team can read 0 early in the day or when its officers have not opened the app. '
-    + '(The phone\'s Ripoti counts another way: its "Simu" is a customer talked to, a portfolio number spoken to for longer than the minimum seconds; these team figures are numbers rung.)');
-  L.push('Teams in view: ' + rows.length + '; registered active officers: ' + officers + '; officers with no call today: ' + officersNone + '.');
-  L.push('Teams with NO call today: ' + (zero.length ? zero.length + ': ' + zero.slice(0, SHOW_ZERO).map(r => r.name + ' (' + r.officers + ' officers)').join(', ') + (zero.length > SHOW_ZERO ? ', and ' + (zero.length - SHOW_ZERO) + ' more' : '') : 'none') + '.');
-  if (rows.length <= SHOW_ALL_UP_TO) L.push('Every team, today, lowest first: ' + byToday.map(r => r.name + ' ' + pair(r.callsToday, r.pfToday)).join(', ') + '.');
+  L.push('CALLS BY TEAM, today (' + today + ') and this week so far (' + mon + ' to ' + today + '). '
+    + (talked ? 'As on the Call Reports screen and the phone\'s Ripoti, a call is a customer talked to (a portfolio number spoken to for longer than the minimum seconds, once a day) and "Majaribio" are all dials to portfolio numbers. Figures are calls/majaribio. '
+      : 'Who was talked to cannot be counted yet (the database is behind the rule), so these figures are majaribio, all dials to portfolio numbers. ')
+    + 'They reach the system when an officer\'s phone syncs, so a team can read 0 early in the day or when its officers have not opened the app.');
+  L.push('Teams in view: ' + rows.length + '; registered active officers: ' + officers + '; officers with no ' + word + ' today: ' + officersNone + '.');
+  L.push('Teams with NO ' + word + ' today: ' + (zero.length ? zero.length + ': ' + zero.slice(0, SHOW_ZERO).map(r => r.name + ' (' + r.officers + ' officers)').join(', ') + (zero.length > SHOW_ZERO ? ', and ' + (zero.length - SHOW_ZERO) + ' more' : '') : 'none') + '.');
+  if (rows.length <= SHOW_ALL_UP_TO) L.push('Every team, today, lowest first: ' + byToday.map(r => r.name + ' ' + figure(r.callsToday, r.dialsToday)).join(', ') + '.');
   else {
-    L.push('Lowest ' + SHOW_LOW + ' teams today: ' + byToday.slice(0, SHOW_LOW).map(r => r.name + ' ' + pair(r.callsToday, r.pfToday)).join(', ') + '.');
-    L.push('Highest ' + SHOW_HIGH + ' teams today: ' + byToday.slice(-SHOW_HIGH).reverse().map(r => r.name + ' ' + pair(r.callsToday, r.pfToday)).join(', ') + '.');
+    L.push('Lowest ' + SHOW_LOW + ' teams today: ' + byToday.slice(0, SHOW_LOW).map(r => r.name + ' ' + figure(r.callsToday, r.dialsToday)).join(', ') + '.');
+    L.push('Highest ' + SHOW_HIGH + ' teams today: ' + byToday.slice(-SHOW_HIGH).reverse().map(r => r.name + ' ' + figure(r.callsToday, r.dialsToday)).join(', ') + '.');
   }
-  const byWeek = [...rows].sort((a, b) => a.callsWeek - b.callsWeek || a.pfWeek - b.pfWeek || a.name.localeCompare(b.name));
-  L.push('This week: teams with NO call all week: ' + (zeroWeek.length ? zeroWeek.length + ': ' + zeroWeek.slice(0, SHOW_ZERO).map(r => r.name).join(', ') : 'none') + '; lowest ' + Math.min(SHOW_HIGH + 2, rows.length) + ' teams: '
-    + byWeek.slice(0, SHOW_HIGH + 2).map(r => r.name + ' ' + pair(r.callsWeek, r.pfWeek)).join(', ') + '.');
-  if (noOne.length) L.push('Officers with no call today' + (noOne.length > SHOW_NAMES ? ' (first ' + SHOW_NAMES + ' of ' + noOne.length + ')' : '') + ': ' + noOne.slice(0, SHOW_NAMES).join(', ') + '.');
+  const byWeek = [...rows].sort((a, b) => a.callsWeek - b.callsWeek || a.dialsWeek - b.dialsWeek || a.name.localeCompare(b.name));
+  L.push('This week: teams with NO ' + word + ' all week: ' + (zeroWeek.length ? zeroWeek.length + ': ' + zeroWeek.slice(0, SHOW_ZERO).map(r => r.name).join(', ') : 'none') + '; lowest ' + Math.min(SHOW_HIGH + 2, rows.length) + ' teams: '
+    + byWeek.slice(0, SHOW_HIGH + 2).map(r => r.name + ' ' + figure(r.callsWeek, r.dialsWeek)).join(', ') + '.');
+  if (noOne.length) L.push('Officers with no ' + word + ' today' + (noOne.length > SHOW_NAMES ? ' (first ' + SHOW_NAMES + ' of ' + noOne.length + ')' : '') + ': ' + noOne.slice(0, SHOW_NAMES).join(', ') + '.');
   return L;
 }
 

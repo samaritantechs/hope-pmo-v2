@@ -169,7 +169,8 @@ test('WHO IS ON THE SLIDE: every phone that reads legal, the silent ones too, an
   assert.deepEqual([kimya.calls, kimya.dials, kimya.wCalls, kimya.wDials, kimya.silent, kimya.spoken, kimya.phToday, kimya.phWeek], [0, 0, 0, 0, true, 0, 0, 0],
     'a legal phone that sent no call this week is on the slide at nought, and marked: last week\'s call is not this week\'s');
   assert.equal(row(b, 'TWIN NAME').silent, false, 'a dial that only rang is still a phone that is used');
-  assert.deepEqual([row(b, 'TWIN NAME').wCalls, row(b, 'TWIN NAME').wDials, row(b, 'TWIN NAME').calls], [1, 1, 0]);
+  assert.deepEqual([row(b, 'TWIN NAME').wCalls, row(b, 'TWIN NAME').wDials, row(b, 'TWIN NAME').calls], [0, 0, 0],
+    'its one dial was to no customer\'s number: no call and no majaribio (23 Dec 2026), but the phone is not silent');
   // The setting names another role as the legal one: its phones join, by the one test of a legal role.
   const adv = await boards(withFn(tables({ settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'LEGAL_ROLE', value: 'Advocate - HQ' }] })));
   assert.ok(row(adv, 'ADV ONE'), 'the advocate is a lawyer when the LEGAL_ROLE setting says so');
@@ -182,13 +183,13 @@ test('WHAT A ROW CARRIES: the call boards\' own figures for that name, today and
   for (const name of ['WAKILI ONE', 'wakili two', 'WAKILI ALL', 'TWIN NAME', 'WAKILI KIMYA']) {
     const r = row(b, name), t = b.callToday.find(x => x.agent === name), w = b.callWeek.find(x => x.agent === name);
     assert.ok(t && w, name + ' is on both call boards');
-    assert.deepEqual([r.calls, r.dials, r.connected, r.connectPct, r.portfolio, r.duration], [t.calls, t.dials, t.connected, t.connectPct, t.portfolio, t.duration], name + ': today is the call board\'s row');
-    assert.deepEqual([r.wCalls, r.wDials, r.wConnected, r.wConnectPct], [w.calls, w.dials, w.connected, w.connectPct], name + ': the week is the call board\'s row');
+    assert.deepEqual([r.calls, r.dials, r.duration], [t.pfCalls, t.pfDials, t.duration], name + ': today is the call board\'s row, the portfolio figures the HOPE Calls slide reads');
+    assert.deepEqual([r.wCalls, r.wDials, r.wPortfolio, r.wReachPct], [w.pfCalls, w.pfDials, w.portfolio, w.pfPct], name + ': the week is the call board\'s row');
   }
   const one = row(b, 'WAKILI ONE');
-  assert.deepEqual([one.calls, one.dials, one.connected, one.portfolio, one.duration], [3, 4, 2, 1, 133],
-    'three numbers rung with four dials; two of the numbers spoken to (130 s and 400 s: the 3 s and the 2 s only rang); one of them a customer of her own team, 133 s on the line with her in two dials');
-  assert.deepEqual([one.wCalls, one.wDials, one.wConnected], [5, 6, 4], 'the week adds Tuesday\'s and Wednesday\'s numbers');
+  assert.deepEqual([one.calls, one.dials, one.duration], [1, 2, 133],
+    'one customer of her own team talked to (130 s), rung twice (two majaribio, 133 s on the line); the two numbers off the book count for neither (23 Dec 2026)');
+  assert.deepEqual([one.wCalls, one.wDials, one.wPortfolio, one.wReachPct], [3, 4, 3, 100], 'the week adds Tuesday\'s and Wednesday\'s customers, each talked to');
   assert.equal(one.team, 'KONGOWE');
 });
 
@@ -228,12 +229,21 @@ test('A DASH, NOT A NOUGHT, where recovery by phone cannot be read: the calls ar
   assert.match(off.legalPhone.note, /RUN-ME-089/);
   assert.deepEqual(off.legalCalls.map(r => r.officer).sort(), ['TWIN NAME', 'WAKILI ALL', 'WAKILI KIMYA', 'WAKILI ONE', 'wakili two'], 'the phones are listed all the same');
   for (const r of off.legalCalls) assert.deepEqual([r.spoken, r.phToday, r.phWeek], [null, null, null], r.officer + ': nothing is known, so nothing is shown');
-  assert.deepEqual([row(off, 'WAKILI ONE').calls, row(off, 'WAKILI ONE').wCalls], [3, 5], 'and the calls do not wait for the file');
+  assert.deepEqual([row(off, 'WAKILI ONE').calls, row(off, 'WAKILI ONE').wCalls], [1, 3], 'and the calls do not wait for the file');
   // The function is there and fails: the same.
   const failing = fakeDb(tables(), { rpc: { ...NP, legal_phone_week: () => { throw new Error('canceling statement due to statement timeout'); } } });
   const bad = await quiet(() => boards(failing));
   assert.equal(bad.legalPhone.on, null);
   assert.ok(bad.legalCalls.length === 5 && bad.legalCalls.every(r => r.phWeek === null && r.spoken === null));
+});
+
+test('NOT KNOWN IS BLANK, never the old count: a database whose call board has no portfolio figures (no db/RUN-ME-092) gives the slide none, and it says which file', async () => {
+  const older = () => ({ w: [], t: [] });                            // the board function as it stood before RUN-ME-092: it answers, with no portfolio mark
+  const b = await quiet(() => boards(fakeDb(tables(), { rpc: { ...NP, ...LEGAL_PHONE_RPC, call_board_rollup: older } })));
+  assert.match(b.callsPfNote, /RUN-ME-092/);
+  assert.ok(b.legalCalls.length === 5 && b.legalCalls.every(r => r.calls === null && r.dials === null && r.wCalls === null && r.wDials === null && r.wReachPct === null),
+    'every call figure is blank; the recovery by phone still stands: ' + JSON.stringify(b.legalCalls[0]));
+  assert.equal(b.legalCalls.reduce((s, r) => s + r.phWeek, 0), b.legalPhone.recovered);
 });
 
 test('a code that holds one team sees the legal phones of that team only', async () => {
@@ -256,7 +266,7 @@ test('IT COSTS THE DATABASE NOTHING: the rows are arithmetic over what the board
   const core = read('api/_lib/portal-core.js');
   const fn = core.slice(core.indexOf('function legalCallRows_('), core.indexOf('/** One line a customer a day, from the stamped rows'));
   assert.ok(fn.length > 500 && !/\bdb\b|await /.test(fn), 'the builder never touches the database');
-  assert.match(core, /const legalCalls = legalCallRows_\(myPhoneUsers, codeRows, cfgS\.get\(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT\), callToday, callWeek, legalPhone, legalPhoneBy\);/);
+  assert.match(core, /const legalCalls = legalCallRows_\(myPhoneUsers, codeRows, cfgS\.get\(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT\), callToday, callWeek, legalPhone, legalPhoneBy, pfKnown\);/);
   // ONE sum per lawyer for the boards and the slide: the line that adds a phone line up exists once, and both read its map.
   assert.equal(core.split('o.w += l.recovered; o.n += 1; if (l.day === today) o.t += l.recovered;').length - 1, 1, 'the per-lawyer sum is written once');
   assert.match(core, /const legalPhoneBy = legalPhoneByOfficer_\(legalPhoneLines, today\);/);
@@ -280,12 +290,14 @@ test('THE PRESENTATION: the demand-recovery slide is as it was, and the legal of
   assert.match(slide, /cols:\[\{ key:'who', label:'Legal officer', cls:function\(r\)\{ return r\.silent \? 'bad' : ''; \} \},/, 'in red');
   /* "replace (reached today %) column with Duration of todays portifolio talk" (the owner, 24 Nov 2026; Part 143): the third column is
      the row's own `duration` (today's talk with customers of the officer's own teams), printed as the HOPE Calls slide prints it. */
-  assert.match(slide, /col\('calls','Calls today','num'\), col\('duration','Portfolio talk','dur'\), col\('portfolio','Portfolio','num'\),/);
+  // 23 Dec 2026: Majaribio (every dial to a portfolio number) took the place of today's count of portfolio numbers rung
+  assert.match(slide, /col\('calls','Calls today','num'\), col\('dials','Majaribio','num'\), col\('duration','Portfolio talk','dur'\),/);
   assert.doesNotMatch(slide, /Reached today|col\('connectPct'/, 'today\'s Reached % is off this slide');
-  assert.match(slide, /Portfolio talk = muda wa maongezi hayo leo \/ the talk time of those calls today/, 'and the caption says what the new column is');
+  assert.match(slide, /Portfolio talk = muda wa maongezi hayo leo \/ the talk time on them today/, 'and the caption says what the column is');
+  assert.match(slide, /Majaribio = kila upigaji kwa namba za portfolio \/ every dial to a portfolio number/);
   // 29 Nov 2026 (Part 172): the HOPE Calls slide keeps its Portfolio talk and Portfolio columns, and its Reached % is the portfolio one (Calls out of Portfolio)
   assert.ok(pres.includes("col('duration','Portfolio talk','dur'), col('portfolio','Portfolio','num'), col('pfPct','Reached %','pct')] });"), 'the HOPE Calls slide keeps its own three, Reached % now from the portfolio figures');
-  assert.match(slide, /col\('wCalls','Calls week','num'\), \{key:'wConnectPct', label:'Reached week', kind:'pct', from:\['wConnected','wCalls'\]\},/, 'the week\'s Reached % total is the totals\' ratio');
+  assert.match(slide, /col\('wCalls','Calls week','num'\), \{key:'wReachPct', label:'Reached week', kind:'pct', from:\['wCalls','wPortfolio'\]\},/, 'the week\'s Reached % total is the totals\' ratio');
   assert.match(slide, /col\('spoken','DC 2\+ spoken','num'\), col\('phToday','By phone today','money'\), col\('phWeek','By phone week','money'\)\] \}\);/);
   assert.match(slide, /caption: lcCap, rows: lcRows,\n/, 'every legal phone is a row: no cap, so the rows add up to the card');
   // Nine columns and short headers: the wall's figure columns do not wrap, and thirteen collided on the screen.

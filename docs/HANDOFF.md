@@ -19763,3 +19763,21 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Checked.** `test/expdf-reached.test.mjs` (5 new: the count, the card, the week and its day tab, the same figures as `callPortfolioFigures`, the setting), four older tests moved to the new rule, `tools/browser-checks/portal-expdef-calls.mjs` (real page, real server code, made-up data), and the whole suite.
 
 **7. Not changed.** The **Call Reports** tab and the Presentation's **Legal calls** slide still count numbers rung: not asked.
+
+## Part 313 -- Call Reports and the Legal calls slide count reachability (23 Dec 2026)
+
+**1. The order.** After Part 312 the chat asked the owner: "Do you want the **Call Reports** tab and the legal calls slide in the presentation to count the same way? Both still count every number dialled." The owner, 23 Dec 2026: "Yes both tabs of the presentation". Read as the two things named; the Presentation's HOPE Calls slide already counts this way (Part 172).
+
+**2. Built.** One rule, the one Ripoti uses (`callPortfolioFigures`): **Calls** = the portfolio numbers (customer, guarantor, *Ana namba nyingine*) talked to for longer than the minimum seconds, a number once a day; **Majaribio** = every dial to them; **Reached %** = Calls out of the portfolio numbers rung.
+- **Call Reports** (`public/mod/reports.js`, `VIEWS.calls`): tiles Calls (with the majaribio), Talk time, Portfolio, Non-portfolio, **Reached %**; By category is the portfolio lists only (the server files every other number under OTHER) with Calls, Majaribio, talk time and Reached %; By outcome is portfolio dials only (`reportCore`'s `byOutcome` now also carries `pfDials` and `pfDuration`); By team and the officer table show Calls and Majaribio. Portfolio, Non-portfolio and Portfolio % stay numbers rung, and say so. Where db/RUN-ME-088 has not been run, Calls and Reached % are a dash or blank (never the old count), Majaribio is still counted and the red line names the file.
+- **The Legal calls slide** (`legalCallRows_`, `api/_lib/portal-core.js`; `public/mod/present.js`): Calls today, Majaribio (it stands where today's count of portfolio numbers stood, so the slide stays at nine columns, Part 141), Portfolio talk, Calls week, Reached week (Calls out of the portfolio numbers rung), DC 2+ spoken, by phone today and week. The rank is recovery by phone, then the week's Calls, Majaribio and talk, silent phones last. "Silent" still means no dial of any kind this week. Where db/RUN-ME-092 has not been run the call figures are blank and the caption names the file.
+- **The helper** quotes the same figures: the card `calls-count-and-reached`, the glossary, the ready answers `reached` and `calls-report`, and its team view of calls (calls/majaribio; majaribio alone when who was talked to cannot be counted).
+- Suggested Swahili for the eleven new phrases, in `tools/language-audit/data/`.
+
+**3. Read as, and the owner's to change.** "Both" = the two things named. Reached % is over the portfolio numbers rung, as on the HOPE Calls slide. The Majaribio column took the place of today's count of numbers on the legal slide.
+
+**4. Cost.** Nothing on `/api/upload` or `/api/call`; no read added anywhere (the outcome board's portfolio figures come from rows already read; the legal slide reads the call board's figures the HOPE Calls slide already had).
+
+**5. Checked.** Tests moved to the new counting, two added (the Legal slide and the helper on a database that cannot say who was talked to), `tools/browser-checks/portal-reached.mjs` (43 checks) and `portal-legal-phone.mjs` (147, the slide measured at five widths; a redial and an unanswered customer added so that Majaribio and Calls differ), and the whole suite.
+
+**6. Not changed.** The phone's Ripoti, the HOPE Calls slide and the Exp.Def Report (already counting this way). The foot of *By team* shows a dash under Portfolio % as it did before.

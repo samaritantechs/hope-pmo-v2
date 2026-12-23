@@ -612,7 +612,7 @@ test('THE HELPER: a person\'s own figures are found by who they are; a handset o
   assert.match(calls, /registered active officers: 6;/, 'AMBELE, BARAKA, CHAUSIKU, ESTER, the leader and the lost phone: six lines that are people');
   assert.ok(!calls.includes('Usajili wa zamani'), 'the unnamed line is never named among the officers');
   assert.match(calls, /Every team, today, lowest first: MBAGALA 0\/0, KONGOWE 1\/1\./);
-  assert.match(calls, /lowest \d teams: MBAGALA 3\/2, KONGOWE 7\/7\./, 'and the week\'s team figures hold every call, the old registrations\' among them');
+  assert.match(calls, /lowest \d teams: MBAGALA 2\/2, KONGOWE 6\/7\./, 'and the week\'s team figures hold every customer talked to and every portfolio dial, the old registrations\' among them');
 });
 
 test('THE TWO PAGES DRAW THE NOTE, as text, and nothing else of theirs changed shape', () => {
