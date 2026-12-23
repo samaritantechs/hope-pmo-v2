@@ -6,7 +6,7 @@
 
 The words of the status are the ledger's (`docs/LEDGER.md`): DONE, PARTLY, NOT STARTED, ASKED, SUPERSEDED.
 
-**As of 23 December 2026, after #1022.**
+**As of 23 December 2026, after #1023.**
 
 ## In plain words
 
@@ -14,6 +14,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Done and live**
 
+- The star card on the phone says the level a person is at, in a box: a level name, or below the first one.
 - The visit check is on the imprest card too: whoever holds Visit check opens a follow-up imprest and verifies that trip's visits there.
 - A "User management" tab holds the access codes, the roles and the field officer accounts that crowded Settings; a role given only that tab can open it.
 - Five-star ratings stand beside a leader's name (last full week against target) and a field officer's name (customers talked to today against the average officer).
@@ -80,7 +81,7 @@ The owner's order of 21 December: a list of where the work stands says what each
 
 **Next, in this order**
 
-- Each person sees the points level they are at now, not only the next one.
+- The zone choice on the report shows each zone's GMO, as the HR one does.
 - Then: a vacant role can be marked on an access code.
 - Then short explanations of how points and stars, onboarding, imprests, accommodation, the daily lists, Best of, the drivers screen, the accountants' work, Hope Admin and HR work.
 - Nothing is asked of you while you read them; testing steps come after your feedback.

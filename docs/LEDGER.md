@@ -18,7 +18,8 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
-| A173 | 23 Dec 2026 | "People should know what level they are at . Not just next level" | NOT STARTED: a person is to see the level they are at, in plain words, not only the next one; next in line after the visit check | CHAT.md section 2 |
+| A174 | 23 Dec 2026 | "Zone sorter at report should include gmo name like we did to the sorter in hr" | NOT STARTED: the zone choice on the report is to show each zone's GMO name, as the one in HR does | CHAT.md section 2 |
+| A173 | 23 Dec 2026 | "People should know what level they are at . Not just next level" | DONE (#1023, 23 Dec): the star card has a box with the level the person is at this week, a level name or "below BRONZE" | #1023; handbook Part 305; `public/call.html` |
 | A172 | 23 Dec 2026 | "At accountant those weekly usage of minutes should also show percentage of minutes used into portifolio calls . We could set limit like 50%+ must be portfolio but that's for the future let's first observe the passed requests" | DONE (#1019, 23 Dec): the list and the person's drawer show the share of the week's talk that went to portfolio customers; no limit is set, on the owner's word | #1019; CHAT.md sections 2 and 4; handbook Part 301 |
 | A171 | 23 Dec 2026 | "Dakika and mbs they request without filling how much.. they just make a request but accountant should see weekly usage of minutes and bundle before granting which will predict how to serve those who passed" | DONE (#1019, 23 Dec): no amount is typed; before granting, the accountant sees the last seven days of talk minutes and phone data (today included); nothing to run | #1019; CHAT.md sections 2 and 4; handbook Part 301 |
 | A170 | 23 Dec 2026 | "Hr? And pmo deductions report is meant for hr too." | NOT STARTED: to be checked (who can open the deductions report today) and answered with the twelve explanations | CHAT.md section 2 |

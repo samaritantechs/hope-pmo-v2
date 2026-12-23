@@ -19638,3 +19638,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** Nothing on `/api/upload` or `/api/call`. Only on the button: the visit list of one trip (the reads the tab makes, narrowed to that trip, so fewer rows). No writes added, no cache touched.
 
 **7. Checked.** Tests of the one-trip list (teams, another trip, a bad id, a person without the tab), of when the button shows and of open, verify and back; the kept browser check `tools/browser-checks/portal-visit-check.mjs` with the imprest card on a computer and at 390 pixels: 37 of 37.
+
+## Part 305 -- the star card says the level a person is at (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026, after the level was named (Part 302): "People should know what level they are at . Not just next level".
+
+**2. What was seen.** Before the first level the card said only "Bado hujafikia BRONZE / Not at BRONZE yet", then "Next: BRONZE": both lines spoke of the level ahead, none of where the person was. With a level held it was a small line under the star word.
+
+**3. Put right** (`public/call.html`, `CALL_BUILD 2026-12-23-c`; no SQL). Under the star word a box: "Ngazi yako wiki hii / Your level this week", and large, the level held (BRONZE to PREMIUM) or "Chini ya BRONZE / Below BRONZE". What comes next stays with the points below. Same answer as the points, nothing more asked. With no ladder, or a name held back, the box is not drawn (as before).
+
+**4. Read as, and the owner's to change.** "Level" is the points level of this week so far (it starts again each Monday). No name was given for people below BRONZE, so none was made up: the box says below BRONZE. The small word under the stars at the top of the phone stays the star word.
+
+**5. Helper.** The card about the points under the stars and the ready answer `my-points` say the level is shown under the star word, or below Bronze.
+
+**6. Cost.** None on the server.
+
+**7. Checked.** Tests of the box in each state; the kept browser check `tools/browser-checks/portal-call-stars.mjs` at 390 and 360 pixels: 90 of 90, and the picture looked at.
