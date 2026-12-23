@@ -55,6 +55,7 @@ VIEWS.accom = function(){
       + '<div style="padding:12px 14px">'
       + '<div class="note' + (d.met === true ? '' : d.met === false ? ' bad' : '') + '">' + accomMetWord_(d.met)
         + (d.met === true ? ' — malazi ya TZS ' + money(b.amount) + ' yanatarajiwa Jumatatu. / accommodation of TZS ' + money(b.amount) + ' is expected Monday.' : '') + '</div>'
+      + (d.weekNote ? '<div class="note bad" style="margin-top:8px">⚠ ' + esc(d.weekNote) + '</div>' : '')
       + '<div class="kpis" style="margin-top:10px">'
         + kpi('Mauzo / Sales', d.sales == null ? '—' : d.sales.toFixed(1) + '%', 'kiwango / target ' + b.sales + '%', accomMetCls_(per.sales) === 'ok' ? 'good' : accomMetCls_(per.sales) === 'bad' ? 'bad' : '')
         + kpi('Makusanyo / Collection', d.collection == null ? '—' : d.collection.toFixed(1) + '%', 'kiwango / target ' + b.collection + '%', accomMetCls_(per.collection) === 'ok' ? 'good' : accomMetCls_(per.collection) === 'bad' ? 'bad' : '')
@@ -105,12 +106,13 @@ VIEWS.accomrep = function(){
       + kpi('Kiasi cha wiki / This week\'s payout', 'TZS ' + money(owed), 'ikiwa wote waliofikia wamelipwa / if everyone who met it is paid')
       + kpi('Imelipwa / Marked paid', money(rows.filter(function(r){ return r.paid; }).length), null)
       + '</div>'
-      + (d.payoutsReady === false ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '');
+      + (d.payoutsReady === false ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '')
+      + (d.weekNote ? '<div class="note bad">⚠ ' + esc(d.weekNote) + '</div>' : '');
     S.rows = rows;
     S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
-      {key: 'sales', label: 'Mauzo / Sales', kind: 'num', get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
-      {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
-      {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
+      {key: 'sales', label: 'Mauzo / Sales', kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
+      {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
+      {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
       {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
       col('amount', 'Kiasi / Amount', 'money'),
       {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }}];
