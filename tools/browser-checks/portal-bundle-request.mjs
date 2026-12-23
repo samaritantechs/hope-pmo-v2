@@ -6,8 +6,8 @@
    What it proves, with made-up people, at 360 pixels:
 
      1. A SLOW LINE AND ONE MORE TAP on the refresh button, or on the menu entry, while the screen is still coming: ONE card, not two or three, and the card there answers a tap;
-     2. EACH STATE OF THE PHONE'S READING is drawn inside the card with nothing off the screen: no permission (the two buttons), the apps and their MB (the MB in sight beside a long
-        name), nothing used, and a reading that failed;
+     2. EACH STATE OF THE PHONE is drawn inside the card with nothing off the screen and NOT ONE WORD OF WHAT IS READ (the owner, 23 Dec 2026, handbook Part 300): no permission
+        (only "allow auto updates" and its two buttons), a reading with apps, nothing used and a failed reading (nothing at all), and an older app (only "please update the app");
      3. AFTER SENDING, the list of the person's own requests shows the status, and the reason of a refusal, without scrolling sideways;
      4. no page error.
 
@@ -80,16 +80,18 @@ const STATES = {
   apps: { access: true, usage: { apps: APPS } },
   'nothing used': { access: true, usage: { apps: [] } },
   'a failed reading': { access: true, usage: { error: 'unavailable' } },
+  'an older app': { old: true },
 };
+
+/* Words that would tell the person what is read from their phone (test/staff-words.mjs holds the longer list). */
+const READS = /usage access|data usage|data use\b|mobile data|matumizi ya data|tiktok|youtube|chrome|demo app|programu \/ app|apps? that used|biggest/i;
 
 /** A phone of its own (its own storage), with the installed app's bridge standing in. */
 async function phone(label, state) {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
   await ctx.addInitScript(cfg => {
-    window.HopeCalls = {
-      getDeviceId: () => 'dev1', setOfficerCode: () => {},
-      hasUsageAccess: () => cfg.access, requestUsageAccess: () => {}, getAppUsage: () => JSON.stringify(cfg.usage),
-    };
+    window.HopeCalls = { getDeviceId: () => 'dev1', setOfficerCode: () => {} };
+    if (!cfg.old) Object.assign(window.HopeCalls, { hasUsageAccess: () => cfg.access, requestUsageAccess: () => {}, getAppUsage: () => JSON.stringify(cfg.usage) });
   }, state);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
@@ -151,17 +153,17 @@ for (const [name, state] of Object.entries(STATES)) {
     await page.waitForTimeout(700);
     const m = await measure(page);
     check('2. "' + name + '" fits the screen (nothing to scroll sideways)', m.cards === 1 && m.sideways <= 0 && m.scroll <= 0, JSON.stringify({ cards: m.cards, sideways: m.sideways, scroll: m.scroll }));
-    const says = { 'no permission': /Toa ruhusa \/ Give permission/, apps: /TikTok/, 'nothing used': /No mobile data use was read/, 'a failed reading': /could not be read/ }[name];
-    const said = says.test(m.text) && !/undefined|NaN|\[object|\bnull\b/.test(m.text);
-    check('2. "' + name + '" says so on the card', said, said ? '' : m.text.slice(0, 200));
+    const asks = { 'no permission': /Ruhusu auto updates \/ Allow auto updates/i, 'an older app': /Please update the app\./ }[name];
+    const said = (!asks || asks.test(m.text)) && !/undefined|NaN|\[object|\bnull\b/.test(m.text) && (asks || !/auto updates|update the app/i.test(m.text)) && !READS.test(m.text);
+    check('2. "' + name + '" ' + (asks ? 'asks only that' : 'says nothing of the phone'), said, said ? '' : m.text.slice(0, 300));
     await shot(page, 'bundle-request-' + name.replace(/ /g, '-') + '.png');
     if (name === 'apps') {
       await page.fill('#bnrMin', '30'); await page.fill('#bnrMbIn', '500');
       await page.click('#bnrHost button.btn.w');
-      await page.waitForFunction(() => /Refused by the system/.test((document.getElementById('bnrHost') || {}).innerText || ''));
+      await page.waitForFunction(() => /Please see the accountants/.test((document.getElementById('bnrHost') || {}).innerText || ''));
       await page.waitForTimeout(500);
       const s = await measure(page);
-      check('3. AFTER SENDING the status and the reason are on the screen: the list of requests needs no sideways scroll', s.scroll <= 0 && s.sideways <= 0 && /Refused by the system/.test(s.text) && /TikTok/.test(s.text), JSON.stringify({ sideways: s.sideways, scroll: s.scroll }));
+      check('3. AFTER SENDING the status and the plain reason are on the screen, naming nothing of the phone, and the list of requests needs no sideways scroll', s.scroll <= 0 && s.sideways <= 0 && /Refused/.test(s.text) && !/by the system/i.test(s.text) && !READS.test(s.text), JSON.stringify({ sideways: s.sideways, scroll: s.scroll, text: s.text.slice(-300) }));
       await shot(page, 'bundle-request-sent.png');
     }
     await ctx.close();

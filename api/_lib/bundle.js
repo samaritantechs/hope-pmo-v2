@@ -28,7 +28,9 @@
        matched by the name the phone shows for it (Instagram Lite is Instagram; Messenger is not Facebook), by the package name only where the phone sent no name. A minimum
        (Settings BUNDLE_AUTO_REJECT_MIN_MB, blank = none) lets the owner say the rule only applies once that app has used that many MB. An accountant may open a refused
        request again, so a wrong match is never final. A minutes request is never touched by this rule.
-     - WHAT IT CANNOT DO, said on the screen: a person who forges the request from a browser sends no (or false) usage; the report shows where the usage was read.
+     - WHAT THE PERSON WHO ASKS IS TOLD (the owner, 23 Dec 2026, handbook Part 300): nothing of the reading. They are asked to allow auto updates or to update the app, and a refusal of the system names no app
+       (staffReason below). The accountants keep every detail.
+     - WHAT IT CANNOT DO: a person who forges the request from a browser sends no (or false) usage; the report shows where the usage was read.
    Pure rules only, no imports (the same shape as recommendations.js): the functions that read the book are in portal-core.js. */
 
 /** The migration that makes the table the requests are kept in. Until it is run nothing can be asked, and the screens say so and name it. */
@@ -119,18 +121,11 @@ export function cleanAsk(p) {
   return { ok: true, asks, note: one(q.note, BUNDLE_NOTE_MAX) || null };
 }
 
-/** WHY A USAGE READ WAS NOT TAKEN, in the words the person is told. */
-export const BUNDLE_USAGE_WHY = {
-  shape: 'Data ya matumizi kutoka kwenye simu haikueleweka, kwa hiyo ombi limetumwa bila hiyo. / The usage read from the phone was not understood, so the request went without it.',
-  stale: 'Data ya matumizi ni ya zamani au ya wakati usio sahihi, kwa hiyo ombi limetumwa bila hiyo. / The usage read is old or from the wrong time, so the request went without it.',
-  month: 'Data ya matumizi haikuwa ya mwezi huu, kwa hiyo ombi limetumwa bila hiyo. / The usage read was not for this month, so the request went without it.',
-};
-
 /** THE USAGE THE PHONE READ, as it arrives: { since, until, apps: [{ pkg, app, mb }] } (epoch milliseconds; MB of mobile data each app used between them). Taken only when it covers
     THIS month (East Africa time) up to a moment within the last day, so a snapshot of another month, or an old one, is not read as this month's. Each app is cleaned (a short plain name,
     a package name of letters, digits, dots, dashes and underscores, a number of MB), the same app counted once, those that used under one MB left out, the rest ranked by MB
     (ties by name) and the first BUNDLE_APPS_KEPT kept; `total` is every accepted app's MB, kept or not. Answers { ok: true, usage } or { ok: false, why }: 'none' (nothing was sent: the
-    request simply carries no usage), 'shape', 'stale' or 'month' (BUNDLE_USAGE_WHY). */
+    request simply carries no usage), 'shape', 'stale' or 'month'. */
 export function cleanUsage(raw, nowMs) {
   if (raw == null || raw === '' || raw === false) return { ok: false, why: 'none' };
   if (typeof raw !== 'object' || !Array.isArray(raw.apps)) return { ok: false, why: 'shape' };
@@ -223,6 +218,11 @@ export function mbDecision(usage, list, minMb) {
   return { state: 'refused', top, why: 'Ombi la MB limekataliwa kiotomatiki: programu iliyotumia data nyingi zaidi kwenye simu yako mwezi huu ni ' + name + ' (' + fmt(top.mb) + ' MB), na iko kwenye orodha ya programu zinazokataza ombi la MB. '
     + '/ The MB request was refused automatically: the app that used the most data on your phone this month is ' + name + ' (' + fmt(top.mb) + ' MB), which is on the list of apps that refuse an MB request.' };
 }
+
+/** WHAT THE PERSON WHO ASKED IS TOLD OF A REFUSAL (the owner, 23 Dec 2026, handbook Part 300): a refusal made by the system names no app, no list and no megabytes of theirs. The row keeps the
+    reason in full for the accountants (mbDecision above); a reason an accountant wrote stands as they wrote it. */
+export const BUNDLE_STAFF_REFUSED = 'Ombi la MB limekataliwa. Wasiliana na wahasibu. / The MB request was refused. Please see the accountants.';
+export const staffReason = row => (row && row.auto ? BUNDLE_STAFF_REFUSED : (row && row.reject_reason) || null);
 
 /** A manual refusal's words: three characters at least, a line, cut. Answers the words or null. */
 export function cleanReason(v) {

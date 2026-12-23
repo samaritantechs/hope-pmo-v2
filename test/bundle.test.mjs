@@ -163,7 +163,7 @@ test('A USAGE READ THAT CANNOT BE TAKEN SAYS WHY (none, shape, stale, month): no
   // THE MONTH IS EAST AFRICA'S, NOT UTC'S: half past midnight on 1 December there is still 30 November in UTC
   const justPast = Date.parse('2026-11-30T21:30:00Z');
   assert.equal(B.cleanUsage(usageOf([app('Alpha', 10, 'com.a')], { until: Date.parse('2026-11-30T21:20:00Z') }), justPast).ok, true);
-  for (const why of ['shape', 'stale', 'month']) assert.ok(B.BUNDLE_USAGE_WHY[why].includes(' / '), why + ' is told in both languages');
+  assert.equal(B.staffReason({ auto: true, reject_reason: 'Instagram (3,200 MB)' }), B.BUNDLE_STAFF_REFUSED, 'the system\'s refusal is told plainly'); assert.equal(B.staffReason({ auto: false, reject_reason: 'wrong number' }), 'wrong number', 'an accountant\'s own words stand'); assert.equal(B.staffReason({ auto: false, reject_reason: null }), null); assert.ok(B.BUNDLE_STAFF_REFUSED.includes(' / ') && !/usage|data|app|programu/i.test(B.BUNDLE_STAFF_REFUSED), 'both languages, and nothing of the phone'); // ');
 });
 
 test('THE ONE RULE: refuse an MB request only when the biggest app of the month is on the list and has used at least the minimum; nothing read, nothing refused', () => {
@@ -370,7 +370,7 @@ test('A TEAM CODE ON ITS REGISTERED DEVICE FILES FOR THE PERSON WHO HOLDS THE PH
   assert.deepEqual(w, { id: w.id, created_at: iso(NOW), staff_id: F1, staff_name: 'DEMO OFFICER ONE', staff_role: 'Field Officer - KONGOWE', zone: DAR, team: 'KONGOWE', kind: 'minutes', amount: 30, note: 'for the calls',
     asked_by: 'KONGOWE · F.O', asked_role: 'FIELD OFFICER', status: 'open', auto: false, reject_reason: null, decided_by: null, decided_at: null, data_usage: null, top_app: null, top_app_mb: null });
   assert.match(w.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  assert.deepEqual(r, { name: 'DEMO OFFICER ONE', requests: [{ id: w.id, kind: 'minutes', amount: 30, status: 'open', auto: false, why: null }], again: false, usage: 'none', usageNote: null });
+  assert.deepEqual(r, { name: 'DEMO OFFICER ONE', requests: [{ id: w.id, kind: 'minutes', amount: 30, status: 'open', auto: false, why: null }], again: false });
   assert.equal(snap(db, BEYOND), before, 'no staff, team, code, setting or advance request moved');
 });
 
@@ -497,10 +497,10 @@ test('THE SYSTEM REFUSES AN MB REQUEST WHOSE BIGGEST APP IS ON THE LIST, with th
   assert.equal(mb.top_app, 'Instagram'); assert.equal(mb.top_app_mb, 3200);
   assert.deepEqual(mb.data_usage, { since: MONTH_START, until: NOW - 5 * MIN, total: 4100, apps: [{ app: 'Instagram', pkg: 'com.instagram.android', mb: 3200 }, { app: 'WhatsApp', pkg: 'com.whatsapp', mb: 900 }] });
   assert.deepEqual(r.requests.map(x => [x.kind, x.status, x.auto]), [['minutes', 'open', false], ['mb', 'rejected', true]]);
-  assert.equal(r.requests[1].why, mb.reject_reason); assert.equal(r.usage, 'read'); assert.equal(r.usageNote, null);
+  assert.equal(r.requests[1].why, B.BUNDLE_STAFF_REFUSED, 'the person is told it was refused and nothing of their phone'); assert.ok(!('usage' in r) && !('usageNote' in r));
   // the person sees it on their own card, and it can be opened again
   const mine = await call(db, FO, 'bundleMine', { dev: 'dev1' });
-  assert.equal(mine.mine.find(x => x.kind === 'mb').statusText, '⛔ Imekataliwa na mfumo / Refused by the system');
+  assert.equal(mine.mine.find(x => x.kind === 'mb').statusText, '⛔ Imekataliwa / Refused'); assert.equal(mine.mine.find(x => x.kind === 'mb').why, B.BUNDLE_STAFF_REFUSED);
   assert.equal(mine.open.mb, false, 'a refused request is not open: a new MB request may be sent');
 });
 
@@ -522,14 +522,14 @@ test('THE LIST, THE MINIMUM AND THE DASH ARE THE OWNER\'S, in Settings: another 
 test('A REQUEST THAT CARRIES NO USAGE (a browser, an older app, no permission) IS FILED OPEN AND SAYS SO; A USAGE THAT CANNOT BE TAKEN IS LEFT OUT AND SAYS WHY; NOTHING IS REFUSED FOR WHAT WAS NOT READ', async () => {
   const run = async usage => { const db = mk(); const r = await call(db, FO, 'bundleRequest', { dev: 'dev1', mb: '500', sid: 'u', usage }); return { r, w: rowsOf(db)[0] }; };
   const none = await run(undefined);
-  assert.equal(none.w.status, 'open'); assert.equal(none.w.data_usage, null); assert.equal(none.w.top_app, null); assert.equal(none.r.usage, 'none'); assert.equal(none.r.usageNote, null);
+  assert.equal(none.w.status, 'open'); assert.equal(none.w.data_usage, null); assert.equal(none.w.top_app, null); assert.ok(!('usage' in none.r) && !('usageNote' in none.r));
   for (const [why, raw] of [['shape', { apps: 'no' }], ['stale', usageOf([app('Instagram', 3200)], { until: NOW - 3 * DAY })], ['month', usageOf([app('Instagram', 3200)], { since: MONTH_START - 10 * DAY, until: NOW - MIN })]]) {
     const x = await run(raw);
-    assert.equal(x.w.status, 'open', why + ': not refused for a read that was not taken'); assert.equal(x.w.data_usage, null); assert.equal(x.r.usage, why);
-    assert.equal(x.r.usageNote, B.BUNDLE_USAGE_WHY[why]);
+    assert.equal(x.w.status, 'open', why + ': not refused for a read that was not taken'); assert.equal(x.w.data_usage, null); assert.equal(B.cleanUsage(raw, NOW).why, why);
+    assert.ok(!('usage' in x.r) && !('usageNote' in x.r), why + ': the person is told nothing of it');
   }
   const empty = await run(usageOf([]));
-  assert.equal(empty.w.status, 'open'); assert.equal(empty.r.usage, 'read-empty'); assert.equal(empty.w.top_app, null);
+  assert.equal(empty.w.status, 'open'); assert.equal(empty.w.top_app, null);
   assert.deepEqual(empty.w.data_usage.apps, []);
 });
 
@@ -560,9 +560,9 @@ test('THE CARD KNOWS WHO IS ASKING WHEN THE SERVER CAN PROVE IT, and shows that 
   assert.equal(c.mine.length, B.BUNDLE_MINE_SHOWN); assert.equal(c.shown, B.BUNDLE_MINE_SHOWN);
   assert.equal(c.mine[0].id, 'mine00', 'newest first'); assert.ok(!c.mine.some(x => x.id === 'theirs'), 'nobody else\'s request');
   assert.deepEqual(c.open, { minutes: true, mb: false });
-  assert.deepEqual(Object.keys(c.mine[0]).sort(), ['amount', 'at', 'auto', 'by', 'decidedAt', 'id', 'kind', 'note', 'status', 'statusText', 'topApp', 'topMb', 'why']);
+  assert.deepEqual(Object.keys(c.mine[0]).sort(), ['amount', 'at', 'auto', 'by', 'decidedAt', 'id', 'kind', 'note', 'status', 'statusText', 'why']);
   assert.equal(c.mine[0].statusText, '⬜ Haijahudumiwa / Not served'); assert.equal(c.mine[1].statusText, '✅ Imehudumiwa / Served');
-  assert.deepEqual(c.limits, B.BUNDLE_LIMITS); assert.deepEqual(c.social, ['Instagram', 'Telegram', 'Facebook', 'TikTok']);
+  assert.deepEqual(c.limits, B.BUNDLE_LIMITS); assert.ok(!('social' in c), 'the list of apps is not the person\'s');
   // a personal code linked to an HR record is proved too
   const m = await call(mk({ bundle_requests: [row({ id: 'mgr1', staff_id: M1, staff_name: 'DEMO MANAGER ONE' })] }), MM, 'bundleMine', { staffId: M2 });
   assert.equal(m.proved, 'code'); assert.equal(m.who.id, M1); assert.deepEqual(m.mine.map(x => x.id), ['mgr1']);
@@ -585,8 +585,7 @@ test('A PERSON WHO ONLY PICKED A NAME IS NEVER HANDED THAT NAME\'S REQUESTS: the
 test('A VIEW-ONLY CODE READS THE CARD AND IS HANDED NO FORM; the owner\'s list is told with the card, a dash is an empty list', async () => {
   const v = await call(mk(), { ...mgr(CODE.mu, 'DEMO MANAGER TWO'), readOnly: true }, 'bundleMine', { staffId: M2 });
   assert.equal(v.canAsk, false); assert.equal(v.who.id, M2);
-  assert.deepEqual((await call(mk({ settings: [setting('BUNDLE_SOCIAL_APPS', 'Snapchat; WhatsApp')] }), FO, 'bundleMine', { dev: 'dev1' })).social, ['Snapchat', 'WhatsApp']);
-  assert.deepEqual((await call(mk({ settings: [setting('BUNDLE_SOCIAL_APPS', '-')] }), FO, 'bundleMine', { dev: 'dev1' })).social, []);
+  assert.ok(!('social' in (await call(mk({ settings: [setting('BUNDLE_SOCIAL_APPS', 'Snapchat; WhatsApp')] }), FO, 'bundleMine', { dev: 'dev1' }))), 'whatever Settings holds, the list is not told');
 });
 
 /* ---------------- the report ---------------- */
@@ -940,7 +939,7 @@ test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS, AND THE NUMBER
   for (const w of ['Tick as served', 'Refuse the request', 'Open it again']) assert.ok(mod.includes(w), 'the report\'s button ' + w);
   assert.ok(card('admin-bundle-report').text.includes('Tick as served') && card('admin-bundle-report').text.includes('Open it again'), 'the card says them as the buttons do');
   assert.ok(faq('bundle-serve').en.a.includes('Tick as served') && faq('bundle-serve').en.a.includes('Refuse the request'));
-  for (const w of ['Ask for minutes or MB', 'Send request', 'Give permission']) assert.ok(adv.includes(w), 'the request card says ' + w);
+  for (const w of ['Ask for minutes or MB', 'Send request', 'Allow auto updates']) assert.ok(adv.includes(w), 'the request card says ' + w);
   assert.ok(card('admin-bundle-request').text.includes('Omba dakika au MB') && card('admin-bundle-request').text.includes('Send') && faq('bundle-ask').en.a.includes('Send request') && faq('bundle-ask').en.a.includes('Ask for minutes or MB'));
   // Settings: exactly the two lines the answers speak of, under the group they name
   const adm = read('public/mod/admin.js');

@@ -94,7 +94,7 @@ import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH
 import { RIPOTI_VIEW_KEY, viewRulesProblems, clearRipotiRule } from './ripoti-view.js';
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
-import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_LIMITS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, BUNDLE_USAGE_WHY,
+import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_LIMITS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, staffReason,
   socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords, dataReadings, monthStartIso } from './bundle.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
@@ -8458,7 +8458,7 @@ async function promoRate(db, user, p, nowMs = Date.now()) {
    a tick for served and a way to refuse or to open a refused one again.
 
    WHAT IT COSTS (CLAUDE.md section 1, ARCHITECTURE.md "Postgres budget"). Nothing on /api/upload or /api/call: the phone's usage read rides on the portal request the person presses Send on.
-   bundleMine (opening the Advance request screen, asked beside advRequestPage): the teams and the one settings row from their memos, the identity as the advance page asks it (a team code: one or
+   bundleMine (opening the Advance request screen, asked beside advRequestPage): the teams from their memo, the identity as the advance page asks it (a team code: one or
    two reads of the handset; a personal code: one or two of the link), one read of the person's open rows and, for a proved person, one of their last fifteen: three or four trips warm, bounded rows.
    bundleRequest: the same identity, the registry row by its key (and the roster for customer service), one read of the open rows and ONE insert of one or two rows. bundleList: the teams memo, the
    settings memo, the open rows and the decided rows of the window in one wave (paged by fetchAll, bounded by BUNDLE_WINDOW_DAYS for the decided ones), and the call board's company-wide week kept
@@ -8521,15 +8521,15 @@ async function bundleOpenOf_(db, who) {
     return rows.map(r => ({ id: r.id, kind: r.kind }));
   } catch (e) { if (bundleMissing_(e)) return null; throw e; }
 }
-const bundleMineWire_ = r => ({ id: r.id, at: r.created_at, kind: r.kind, amount: r.amount, note: r.note || null, status: r.status, statusText: statusWords(r.status, r.auto), auto: !!r.auto, why: r.reject_reason || null,
-  by: r.decided_by || null, decidedAt: r.decided_at || null, topApp: r.top_app || null, topMb: r.top_app_mb == null ? null : r.top_app_mb });
+const bundleMineWire_ = r => ({ id: r.id, at: r.created_at, kind: r.kind, amount: r.amount, note: r.note || null, status: r.status, statusText: statusWords(r.status), auto: !!r.auto, why: staffReason(r),
+  by: r.decided_by || null, decidedAt: r.decided_at || null });
 
 /** THE CARD ON THE ADVANCE REQUEST SCREEN: who the request would be for (decided as advRequestPage decides it), the person's open kinds, their own latest requests when the server PROVED who they are
-    (never another person's list to somebody who only picked a name), the ceilings and the apps that refuse an MB request. Read only. */
+    (never another person's list to somebody who only picked a name) and the ceilings. Nothing of the phone's reading or of the list of apps is in it (the owner, 23 Dec 2026: handbook Part 300). Read only. */
 async function bundleMine(db, user, p, nowMs = Date.now()) {
-  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [BUNDLE_SOCIAL_KEY])]);
+  const teamRows = await readTeamsAll(db, nowMs);
   const out = { ready: true, note: null, canAsk: !user.readOnly, who: null, why: null, whyNote: null, proved: null, open: { minutes: false, mb: false }, mine: [],
-    limits: BUNDLE_LIMITS, social: socialList(cfg.get(BUNDLE_SOCIAL_KEY, '')), shown: BUNDLE_MINE_SHOWN };
+    limits: BUNDLE_LIMITS, shown: BUNDLE_MINE_SHOWN };
   const w = await bundleWho_(db, user, p, teamRows);
   out.proved = w.proved; out.why = w.why; out.whyNote = w.note;
   if (!w.who) return out;
@@ -8583,8 +8583,8 @@ async function bundleRequest(db, user, p, nowMs = Date.now()) {
     throw new Error(error.message);
   }
   const wrote = new Set((data || []).map(r => r.id));
-  return { name: s.name, requests: rows.map(r => ({ id: r.id, kind: r.kind, amount: r.amount, status: r.status, auto: r.auto, why: r.reject_reason })),
-    again: rows.some(r => !wrote.has(r.id)), usage: u.ok ? (usage.apps.length ? 'read' : 'read-empty') : u.why, usageNote: BUNDLE_USAGE_WHY[u.why] || null };
+  return { name: s.name, requests: rows.map(r => ({ id: r.id, kind: r.kind, amount: r.amount, status: r.status, auto: r.auto, why: staffReason(r) })),
+    again: rows.some(r => !wrote.has(r.id)) };
 }
 
 /** THE PEOPLE'S TALK MINUTES, company-wide, as the call board holds them: today's and this week's, for each name, all talk (portfolio and the rest) and the portfolio part of the week. Kept for a
