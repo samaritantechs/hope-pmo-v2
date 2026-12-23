@@ -12,7 +12,9 @@
      4. A person's OWN visit has no buttons and says why; an ADMIN sees every team;
      5. BEFORE db/RUN-ME-131 the tab says the file and offers no verdict; the card says from which week only verified visits count;
      6. what a person typed (a name, a note) is drawn as TEXT: nothing runs;
-     7. THE PAGE does not slide sideways at 1700, 1366 or a phone's 390 pixels; no page error.
+     7. THE PAGE does not slide sideways at 1700, 1366 or a phone's 390 pixels; no page error;
+     8. INSIDE THE IMPREST CARD (handbook Part 304): a holder of the tab opens a follow-up imprest, presses once to list that trip's visits, verifies one from there and is
+        brought back to the imprest; a person without the tab has no such button.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -58,12 +60,17 @@ const shot = (n, by, ref, ago, trip, o = {}) => ({ id: PID(n), ref, docket_key: 
   taken_at: add(TODAY, -ago) + 'T07:0' + (n % 6) + ':00.000Z', created_at: add(TODAY, -ago) + 'T07:00:00.000Z', imprest_id: trip, ...o });
 const listed = (trip, ref, name) => ({ imprest_id: trip, ref, full_name: name, team: 'KONGOWE', leader: null, taken_at: add(TODAY, -3) + 'T06:00:00.000Z' });
 const T = team => ({ team, zone: 'DAR EAST', team_code: team.slice(0, 3) + ' 1', gmo: null, manager: null, opm: null, recovery: null, credit: null, expected: null, bike: null });
-const ROLES = [{ role: 'ADMIN', tabs: [] }, { role: 'VISIT CHECKER', tabs: ['visitchk'] }];
+const ROLES = [{ role: 'ADMIN', tabs: [] }, { role: 'VISIT CHECKER', tabs: ['visitchk'] }, { role: 'IMPREST VISITS', tabs: ['visitchk', 'impchk'] }, { role: 'IMPREST ONLY', tabs: ['impchk'] }];
 const CODES = [
   { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: [], tabs: [], supervisor: null },
   { code: 'CHK1', name: 'PILI CHECKER', role: 'VISIT CHECKER', teams: ['KONGOWE'], tabs: [], supervisor: null },
   { code: 'OWN1', name: 'ASHA LEADER', role: 'VISIT CHECKER', teams: ['KONGOWE'], tabs: [], supervisor: null },
+  { code: 'CHK2', name: 'CHECKER TWO', role: 'IMPREST VISITS', teams: ['KONGOWE'], tabs: [], supervisor: null },
+  { code: 'CHK3', name: 'CHECKER THREE', role: 'IMPREST ONLY', teams: ['KONGOWE'], tabs: [], supervisor: null },
 ];
+const trip = (id, o = {}) => ({ id, requested_at: add(TODAY, -5) + 'T06:00:00.000Z', staff_code: 'OWN1', staff_name: 'ASHA LEADER', full_name: 'ASHA LEADER', imprest_role: 'LEADER',
+  travel_date: add(TODAY, -3), destination: 'KONGOWE', total: 30000, status: 'approved', retired_at: add(TODAY, -1) + 'T09:00:00.000Z', retire_total: 30000, retire_balance: 0,
+  checked_at: null, checked_by: null, check_flagged: false, check_comment: null, purpose_kind: 'FOLLOWUP', scope_kind: 'TEAM', scope_value: 'KONGOWE', ...o });
 const tables = () => ({
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }], teams: [T('KONGOWE'), T('MBEZI')], roles: ROLES.map(r => ({ ...r })), access_codes: CODES.map(c => ({ ...c })),
   staff_registry: [], audit_log: [], call_logs: [], call_agents: [], claudian_chats: [],
@@ -73,7 +80,7 @@ const tables = () => ({
     shot(5, 'ECHO LEADER', 'R9', 2, TRIP_B, { team: 'MBEZI' }),
   ],
   imprest_followup_refs: [listed(TRIP_A, 'R1', 'CUSTOMER ONE'), listed(TRIP_A, 'R2', '<img src=x onerror="window.pwned=1">TWO'), listed(TRIP_A, 'R3', 'CUSTOMER THREE'), listed(TRIP_B, 'R9', 'CUSTOMER NINE')],
-  followup_visit_checks: [],
+  followup_visit_checks: [], imprest_requests: [trip(TRIP_A)], imprest_retirements: [], imprest_photos: [],
   received_payments: [{ ref_no: 'R1', paid_at: add(TODAY, -2), amount_paid: 12500 }, { ref_no: 'R2', paid_at: add(TODAY, -9), amount_paid: 4000 }],
 });
 let DB = fakeDb(tables());
@@ -235,6 +242,59 @@ await section('before the table is there', async () => {
   await openRow(page, 'R1');
   const d = await drawerText(page);
   check('no verdict is offered, and the card says why', !/Hakiki \/ Verify/.test(d) && /RUN-ME-131/.test(d), d.slice(0, 400));
+  await ctx.close();
+});
+
+await section('inside the imprest card', async () => {
+  useWorld(fakeDb(tables()));
+  const { page, ctx } = await pageOf('imprest card');
+  await signIn(page, 'CHK2');
+  await page.evaluate(() => go('impchk', {}));
+  await page.waitForFunction(() => S.view === 'impchk' && !!document.querySelector('#mainCard tbody tr[data-i]'), null, { timeout: 12000 });
+  await page.locator('#mainCard tbody tr[data-i]').first().click();
+  await page.waitForSelector('#drawer .imp-vkc-open');
+  let d = await drawerText(page);
+  check('the imprest check card offers the trip\'s visit check, and asks nothing until it is pressed', /Ukaguzi wa ziara \/ Visit check/.test(d) && page.asked.filter(a => a[0] === 'visitCheckList').length === 0, d.slice(0, 300));
+  await page.click('#drawer .imp-vkc-open');
+  await page.waitForSelector('#drawer .imp-vkc-row');
+  const rowsIn = await page.evaluate(() => [...document.querySelectorAll('#drawer .imp-vkc-row')].map(x => x.textContent.replace(/\s+/g, ' ')));
+  check('this trip\'s three visits and no other trip\'s', rowsIn.length === 3 && ['R1', 'R2', 'R3'].every(ref => rowsIn.some(x => x.includes(ref))) && !rowsIn.some(x => x.includes('R9')), JSON.stringify(rowsIn));
+  check('asked once, for this trip only', JSON.stringify(page.asked.filter(a => a[0] === 'visitCheckList').map(a => a[1])) === JSON.stringify([{ imprestId: TRIP_A }]), JSON.stringify(page.asked));
+  check('a name a person typed is text here too', (await page.evaluate(() => window.pwned)) === undefined);
+  await shotAt(page, 'imprest-visits-1700.png');
+  await page.locator('#drawer .imp-vkc-row', { hasText: 'R1' }).locator('button').click();
+  await page.waitForFunction(() => /Back to the imprest/.test(document.getElementById('drawer').textContent));
+  d = await drawerText(page);
+  check('the visit opens with its photos, the verdict buttons and a way back', /CUSTOMER ONE/.test(d) && /Hakiki \/ Verify/.test(d) && /Back to the imprest/.test(d) && /Mdhamini \/ Guarantor/.test(d), d.slice(0, 300));
+  await page.locator('#drawer button', { hasText: 'Hakiki / Verify' }).click();
+  await page.waitForFunction(() => !!document.querySelector('#drawer .imp-vkc-row') && /Ukaguzi —/.test(document.getElementById('drawer').textContent));
+  const after = await page.evaluate(() => [...document.querySelectorAll('#drawer .imp-vkc-row')].map(x => x.textContent.replace(/\s+/g, ' ')));
+  check('verified from the card: back on the imprest, the row reads verified', after.find(x => x.includes('R1')).includes('Imehakikiwa / Verified'), JSON.stringify(after));
+  const kept = DB._dump('followup_visit_checks');
+  check('and the server keeps it under this checker', kept.length === 1 && kept[0].checked_by === 'CHECKER TWO' && kept[0].ref === 'R1' && kept[0].verdict === 'verified', JSON.stringify(kept));
+  await page.locator('#drawer .imp-vkc-row', { hasText: 'R2' }).locator('button').click();
+  await page.waitForFunction(() => /Back to the imprest/.test(document.getElementById('drawer').textContent));
+  await page.locator('#drawer button', { hasText: 'Back to the imprest' }).click();
+  await page.waitForFunction(() => !!document.querySelector('#drawer .imp-vkc-row') && /Ukaguzi —/.test(document.getElementById('drawer').textContent));
+  check('Back returns to the imprest without a verdict', (await page.evaluate(() => document.querySelector('#drawer .imp-vkc').textContent)).includes('Inasubiri / Waiting'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  const wide = await page.evaluate(() => { const dr = document.getElementById('drawer'); return [dr.scrollWidth, dr.clientWidth]; });
+  check('on a phone the list stays inside the card', wide[0] <= wide[1] + 1 && (await overflow(page)) <= 0, wide.join(' / '));
+  await shotAt(page, 'imprest-visits-390.png');
+  await ctx.close();
+});
+
+await section('inside the imprest card, without the tab', async () => {
+  useWorld(fakeDb(tables()));
+  const { page, ctx } = await pageOf('no visit tab');
+  await signIn(page, 'CHK3');
+  await page.evaluate(() => go('impchk', {}));
+  await page.waitForFunction(() => S.view === 'impchk' && !!document.querySelector('#mainCard tbody tr[data-i]'), null, { timeout: 12000 });
+  await page.locator('#mainCard tbody tr[data-i]').first().click();
+  await page.waitForFunction(() => /Ukaguzi —/.test((document.getElementById('drawer') || {}).textContent || ''));
+  const d = await drawerText(page);
+  check('no Visit check button for a role without the tab', !/Visit check/.test(d) && !(await page.locator('#drawer .imp-vkc-open').count()), d.slice(0, 300));
   await ctx.close();
 });
 

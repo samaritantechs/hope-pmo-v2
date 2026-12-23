@@ -102,16 +102,19 @@ async function paymentsByRef_(db, refs, fromDay, toDay) {
 }
 
 /** THE VISIT CHECK TAB: the visits of the last VISIT_WINDOW_DAYS days in the viewer's teams, newest first, each with its photos' ids, what was decided and whether the
-    customer then paid. No picture is read here. */
+    customer then paid. No picture is read here. With { imprestId } it answers ONE TRIP's visits, for the card of that imprest (handbook Part 304): the same window, team
+    scope and rule, fewer rows read. */
 export async function visitCheckList(db, user, args, nowMs = Date.now()) {
   const since = addDaysKey(todayKey(nowMs), -(VISIT_WINDOW_DAYS - 1));
   const sinceAt = new Date(Date.parse(since + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
+  const trip = text_(args && args.imprestId);
+  if (trip && !isUuid(trip)) bad('Imprest haijachaguliwa. / No imprest chosen.');
   const out = { ready: true, checksReady: true, note: null, paidNote: null, canDecide: !user.readOnly, windowDays: VISIT_WINDOW_DAYS, paidDays: VISIT_PAID_DAYS, rows: [],
     since: null, totals: { visits: 0, waiting: 0, verified: 0, rejected: 0, paid: 0 } };
   let photos;
   try {
-    photos = await fetchAll(() => onTeams(db.from('followup_photos').select('id, imprest_id, ref, party, taken_by, team, taken_at')
-      .not('imprest_id', 'is', null).gte('taken_at', sinceAt), user.teams));
+    photos = await fetchAll(() => { const q = db.from('followup_photos').select('id, imprest_id, ref, party, taken_by, team, taken_at')
+      .not('imprest_id', 'is', null).gte('taken_at', sinceAt); return onTeams(trip ? q.eq('imprest_id', trip) : q, user.teams); });
   } catch (e) { if (!photosMissing_(e)) throw e; return { ...out, ready: false, canDecide: false, note: VISIT_NO_PHOTOS }; }
   const visits = visitsOf(photos.filter(p => teamAllowed(user, p.team)));
   if (!visits.length) return out;

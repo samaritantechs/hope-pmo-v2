@@ -72,6 +72,19 @@ test('the functions are registered, the write is on the audit list and the tab c
   assert.match(s, /ref=R1/); assert.match(s, /what=rejected/); assert.ok(s.includes('key=' + TRIP_A)); assert.doesNotMatch(s, /SECRET/);
 });
 
+test('ONE TRIP, for the imprest card: that trip\'s visits alone, in the same teams and window, by the same rule (handbook Part 304)', async () => {
+  const db = mk();
+  const one = (user, imprestId) => portalApi(db, user, 'visitCheckList', { imprestId }, NOW);
+  const a = await one(CHECKER, TRIP_A);
+  assert.deepEqual(a.rows.map(x => x.ref), ['R4', 'R7', 'R3', 'R2', 'R1', 'R6']);
+  assert.ok(a.rows.every(x => x.imprestId === TRIP_A && x.canDecide));
+  assert.deepEqual((await one(CHECKER, TRIP_B)).rows, [], 'a trip of another team reads as no visit');
+  assert.deepEqual((await one(ADMIN, TRIP_B)).rows.map(x => x.ref), ['R9']);
+  assert.deepEqual((await one(CHECKER, TRIP_C)).rows, [], 'a trip with no pictures');
+  await refused(one(CHECKER, "x' or '1'='1"), /Choose|Chagua|chosen/i);
+  await refused(one(BYSTANDER, TRIP_A));
+});
+
 test('THE TAB GATE: only the tab (or an admin) may list, see a photo or decide', async () => {
   const db = mk();
   for (const [fn, args] of [['visitCheckList', {}], ['visitCheckPhoto', { photoId: PID(1) }], ['visitCheckDecide', { key: TRIP_A, ref: 'R1', what: 'verified' }]]) {
