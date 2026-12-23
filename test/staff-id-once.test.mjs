@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { typedPasteProblems } from '../tools/paste-checks/lint.mjs';
 import { LOST_ROLE } from '../api/_lib/lost-phone.js';
-import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL } from '../api/_lib/staff-id-link.js';
+import { othersHolding, STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL } from '../api/_lib/staff-id-link.js';
 import { fakeDb } from './fake-db.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,6 +111,9 @@ test('the kept check runs the file on the real schema, against rows worked out b
 
 /* THE GUARD (handbook Part 244): the sign-in refuses a typed staff ID that another sign-in under another name already carries. It counts "another
    person's sign-in" the way RUN-ME-121 counts a doubled staff ID, so that what the file cleans up is exactly what the guard stops making. */
+// the old reading, "does another person's sign-in carry it", over the one read the guard makes now (handbook Part 314)
+const staffIdOnAnotherName = async (db, id, mine) => { const o = await othersHolding(db, id, mine); return o === null ? null : o.length > 0; };
+
 test('the guard counts another person\'s sign-in the way RUN-ME-121 does, case by case', async () => {
   const GUARD = rd('api/_lib/staff-id-link.js');
   // the two readings of a name, written once in each language: trimmed, in capitals, runs of blanks as one
@@ -141,12 +144,12 @@ test('the guard counts another person\'s sign-in the way RUN-ME-121 does, case b
 
 test('the guard is written in the two places a typed staff ID is written, once, and says it in words', () => {
   const call = rd('api/_lib/call-core.js'), portal = rd('api/_lib/portal-core.js');
-  assert.match(call, /if \(await staffIdOnAnotherName\(db, leaderStaffRow\.id, \{ code, name: u\.name \}\) === true\) throw new Error\(await idRequired_\(db, u\.role\) \? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE\);\n(?:.*\n){1,4}\s+await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
+  assert.match(call, /const claim = await staffIdClaim\(db, leaderStaffRow, \{ code, name: u\.name, role: u\.role \}\);\n(?:.*\n){1,5}\s+}\n(?:.*\n){1,4}\s+await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
     'the phone: asked just before the one write of the link, and a refusal is a thrown message');
-  assert.match(portal, /if \(await staffIdOnAnotherName\(db, staffRow\.id, \{ code: user\.code, name: user\.name \}\) === true\) throw badRequest\(STAFF_ID_TAKEN_PORTAL\);\n\s+const \{ error: e2 \} = await db\.from\('access_codes'\)\.update\(\{ staff_id: staffRow\.id \}\)\.eq\('code', user\.code\);/,
+  assert.match(portal, /await staffIdClaim\(db, staffRow, \{ code: user\.code, name: user\.name, role: user\.role \}\);\n(?:.*\n){1,4}\s+const \{ error: e2 \} = await db\.from\('access_codes'\)\.update\(\{ staff_id: staffRow\.id \}\)\.eq\('code', user\.code\);/,
     'the card: asked just before its one write, and a refusal is a 400');
-  assert.equal((call.match(/staffIdOnAnotherName\(/g) || []).length, 1, 'one use on the call door');
-  assert.equal((portal.match(/staffIdOnAnotherName\(/g) || []).length, 1, 'one use on the portal door');
+  assert.equal((call.match(/staffIdClaim\(/g) || []).length, 1, 'one use on the call door');
+  assert.equal((portal.match(/staffIdClaim\(/g) || []).length, 1, 'one use on the portal door');
   // the sentences say what happened, what to do and whom to ask, in both languages
   for (const w of [STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL]) {
     assert.match(w, /^Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine\./, 'Swahili first');

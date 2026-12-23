@@ -16139,11 +16139,12 @@ test('leaderStaffIdSet: a signed-in leader links their code to the staff ID they
   assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, 'GMO/011/2026');
 });
 
-test('leaderStaffIdSet: a staff ID that another person\'s sign-in already carries is refused in words, and nothing is written; the same person\'s other code is not another person', async () => {
+test('leaderStaffIdSet: a staff ID that another sign-in which could be that person carries is refused in words, and nothing is written; the same person\'s other code is not another person', async () => {
   const t = tables();
   t.staff_registry = [{ id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' }];
   t.access_codes.push({ code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
-  t.access_codes.push({ code: 'BETA1', name: 'BETA LEADER', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
+  // one word of the two names in common, so it could be that person and the system does not choose (Part 314; a holder with none in common is test/staff-id-whose.test.mjs)
+  t.access_codes.push({ code: 'BETA1', name: 'KIBO BETA', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
   const db = fakeDb(t);
   const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
   await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW),

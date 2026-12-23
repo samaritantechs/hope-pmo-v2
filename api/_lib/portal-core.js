@@ -63,7 +63,7 @@ import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPh
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
 import { fraudCases, fraudFind } from './fraud.js';
 import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, lostRowId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
-import { staffIdOnAnotherName, STAFF_ID_TAKEN_PORTAL } from './staff-id-link.js';
+import { staffIdClaim, takeStaffId, clearlyIs, couldBe, STAFF_ID_TAKEN_PORTAL, STAFF_ID_NAME_PORTAL } from './staff-id-link.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
@@ -11834,15 +11834,28 @@ async function accessCodes(db, user) {
      not got the column yet -- `routingOn` tells the screen which, so the forms can say so. */
   const codesQ = cols => fetchAll(() => db.from('access_codes').select(cols).order('name', { ascending: true }));
   let rows, routingOn = true;
-  const [rows0, roleRows] = await Promise.all([
+  const [rows0, roleRows, links] = await Promise.all([
     codesQ('code, name, role, teams, tabs, supervisor').catch(e => { if (!advColMissing_(e, ['supervisor'])) throw e; routingOn = false; return null; }),
     fetchAll(() => db.from('roles').select('*').order('role', { ascending: true })),
+    codesQ('code, staff_id').catch(() => null),           // whose HR record each sign-in carries (RUN-ME-114); without the column, nothing is shown
   ]);
   rows = rows0 || await codesQ('code, name, role, teams, tabs');
+  /* WHOSE HR RECORD EACH SIGN-IN CARRIES (handbook Part 314), shown under the name so that a wrong one is seen and taken off here and not by SQL. `odd`: HR's
+     name for it has nothing in common with the sign-in's. One read of the linked records; a read that fails shows the ID without a name. */
+  const linkOf = new Map((links || []).map(l => [l.code, String(l.staff_id || '').trim()]));
+  const ids = [...new Set([...linkOf.values()].filter(Boolean))];
+  const recs = ids.length ? await fetchAll(() => db.from('staff_registry').select('id, name').in('id', ids).order('id', { ascending: true })).catch(() => []) : [];
+  const hrName = new Map(recs.map(r => [r.id, r.name]));
+  const hrOf = r => {
+    const id = linkOf.get(r.code);
+    if (!id || isLostRole(r.role)) return {};
+    const name = hrName.get(id) || null;
+    return { hr: { id, name, ...(name && leaderCell(r.name) && K(r.role) !== 'ADMIN' && !couldBe(r.name, name) ? { odd: true } : {}) } };
+  };
   // The supervisor as a NAME beside the code that holds it -- the code itself is a secret.
   const nameOf = new Map(rows.map(r => [K(r.code), r.name || (user.readOnly ? CODE_HIDDEN : r.code)]));      // a view-only reader is never shown a code, as a name either
   // `lost`: a lost phone's code (lost-phone.js), said by the server so the page never decides it from the role's spelling.
-  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}), ...(leaderCell(r.name) ? {} : { vacant: true }) }));
+  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}), ...(leaderCell(r.name) ? {} : { vacant: true }), ...hrOf(r) }));
   /* A code IS a password. A read-only supervisor sees who holds access and with what role and
      scope -- never the secrets themselves. Checking the system and collecting its keys are
      different jobs, and this screen only serves the first to them. */
@@ -11856,6 +11869,22 @@ async function accessCodes(db, user) {
   return { rows: out, count: rows.length, roles,
     allTabs: ALL_TABS.slice(),
     routingOn, routingNote: routingOn ? null : ADV_ROUTE_NOTE };
+}
+/** TAKE THE HR RECORD OFF ONE SIGN-IN (handbook Part 314): the way out where two names could be it, or a link is simply wrong. The sign-in itself, its teams and its
+    screens stay; the holder types their own staff ID at their next sign-in. Kept in db/RUN-ME-121's log, like the ones the sign-in takes off itself. */
+async function unlinkStaffId(db, user, p) {
+  requireUserMgmt(user);
+  const code = String((p && p.code) || '').trim();
+  if (!code) throw badRequest('code is required');
+  const { data: row, error } = await db.from('access_codes').select('code, name, role, staff_id').eq('code', code).maybeSingle();
+  if (error) {
+    if (/staff_id/.test(String(error.message))) throw badRequest('Hatua hii inahitaji db/RUN-ME-114 kuendeshwa kwanza. / This needs db/RUN-ME-114 run first. Ask the owner.');
+    throw new Error(error.message);
+  }
+  if (!row) throw badRequest('Msimbo huo haupo. / That code is not there.');
+  if (!row.staff_id) return { ok: true, already: true };
+  if (!(await takeStaffId(db, row.staff_id, [row], 'removed by ' + user.name))) throw new Error('Haikuweza kuondolewa: jaribu tena. / It could not be removed: try again.');
+  return { ok: true, staffId: row.staff_id };
 }
 /** Add or edit one code from the UI, so a new officer does not require an upload or SQL.
     'ALL' / blank teams means every team -- the same convention auth.js reads. */
@@ -11895,6 +11924,13 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   const nextName = String(p.name).trim();
   const nextRole = String(p.role).trim();
   const vacant = !leaderCell(nextName);      // the seat is empty (Part 308): no sheet entry, no HR link, no HR zone
+  /* A CODE GIVEN TO SOMEBODY ELSE LOSES THE LAST HOLDER'S HR RECORD (handbook Part 314): it kept its staff ID through any change of name, so the next person
+     carried the last one's record and its owner was refused. Taken off only when the new name is clearly neither the old one nor HR's; one read, on such a rename. */
+  let linkRemoved = false;
+  if (wasRow && wasRow.staff_id && !vacant && K(nextRole) !== 'ADMIN' && !clearlyIs(wasRow.name, nextName)) {
+    const { data: rec } = await db.from('staff_registry').select('name').eq('id', wasRow.staff_id).maybeSingle();
+    linkRemoved = !!(rec && rec.name) && !clearlyIs(nextName, rec.name);
+  }
   /* The list as the REGISTRY spells each team -- "Tunduru", "KONGOWE " with its space -- not as
      the admin typed it. The code's list is the scope every query is filtered on, exactly. */
   const typed = list(p.teams);
@@ -11947,7 +11983,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
     /* THE LINK TO THE PERSON'S HR RECORD GOES WITH THE CODE (handbook Part 250): a change of code is an insert and a delete, and the new row was made
        without the staff ID the old one carried, so the leader lost the name HR holds for them and the zone below stopped following. Quiet on failure
        (a book without the column has nothing to carry): the change of code stands either way. */
-    if (wasRow && wasRow.staff_id && !vacant) {
+    if (wasRow && wasRow.staff_id && !vacant && !linkRemoved) {
       try { await db.from('access_codes').update({ staff_id: wasRow.staff_id }).eq('code', code); } catch (e) { /* the link is a courtesy */ }
     }
     // Only after the new row exists -- a failure here leaves a duplicate, which an admin can
@@ -11956,7 +11992,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
     if (dErr) throw new Error(dErr.message);
   }
   /* A VACANT SEAT HAS NO PERSON TO BE LINKED TO: the HR record the last holder typed at their sign-in comes off, or their name would go on showing (Part 308). */
-  if (vacant && wasRow && wasRow.staff_id && !(oldCode && oldCode !== code)) {
+  if ((vacant || linkRemoved) && wasRow && wasRow.staff_id && !(oldCode && oldCode !== code)) {
     try { await db.from('access_codes').update({ staff_id: null }).eq('code', code); } catch (e) { /* a book without the column has no link to clear */ }
   }
   /* AND NOW THE OTHER HALF OF THE SAME FACT. After the code is safely saved, never before: if
@@ -11976,7 +12012,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
      same reason: the code is saved either way, and the answer says what was not written. */
   let registry = null;
   if (!vacant) try {
-    registry = await registryZoneFromCode_(db, user, { role: nextRole, teams: nextTeams, staffId: wasRow && wasRow.staff_id }, nowMs);
+    registry = await registryZoneFromCode_(db, user, { role: nextRole, teams: nextTeams, staffId: linkRemoved ? null : wasRow && wasRow.staff_id }, nowMs);
   } catch (e) {
     registry = { ok: false, why: 'error', warn: true, note: 'Zone ya HR haikuandikwa / The HR zone was not written: ' + String((e && e.message) || e).slice(0, 140) };
   }
@@ -11988,7 +12024,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   const grantedTab = supervisor && supSaved && (!forRole || (roleSup && roleSup.saved)) ? await grantApprovalToCode_(db, supervisor) : null;
   return { code, renamedFrom: (oldCode && oldCode !== code) ? oldCode : null, staff, leaders, registry,
     supervisor: supSaved ? (forRole ? null : supervisor) : undefined, roleSupervisor: roleSup,
-    ...(grantedTab ? { grantedTab } : {}), ...(vacant ? { vacant: true } : {}),
+    ...(grantedTab ? { grantedTab } : {}), ...(vacant ? { vacant: true } : {}), ...(linkRemoved ? { linkRemoved: true } : {}),
     note: notes.length ? notes.join(' ') : null };
 }
 /* =======================================================================================
@@ -14879,7 +14915,7 @@ const FN = {
   fleetLicences: (db, user, a, nowMs) => fleetLicencesScreen_(db, user, nowMs),
   fleetAccidentSet: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetAccidentSet(db, user.teams, user.name, a, nowMs); },
   fleetCardSave: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetCardSave(db, user.teams, user.name, a, nowMs); },
-  accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
+  accessCodes, saveAccessCode, deleteAccessCode, unlinkStaffId, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
   deviceList, deviceEnrol, deviceIssue, deviceSetState, deviceHistory,
@@ -18572,9 +18608,14 @@ async function leaderStaffIdSet(db, user, p) {
   if (e1) throw new Error(e1.message);
   if (!staffRow) throw badRequest('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
   if (K(staffRow.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
-  // A staff ID belongs to one person (handbook Part 244): refused in words when another sign-in under another name already carries it.
-  // One small read, made only here where the write below is about to happen; an answer that cannot be had goes on as before the guard.
-  if (await staffIdOnAnotherName(db, staffRow.id, { code: user.code, name: user.name }) === true) throw badRequest(STAFF_ID_TAKEN_PORTAL);
+  // A staff ID belongs to one person (handbook Parts 244 and 314): refused in words when another sign-in that could be that person carries it, or when HR's name
+  // for it has nothing in common with this sign-in's; taken off a sign-in that could not be that person when this one clearly is. The ID this code already carries
+  // is not asked about again. Two small reads, only on this button; an answer that cannot be had goes on as before the guard.
+  const { data: own } = await db.from('access_codes').select('staff_id').eq('code', user.code).maybeSingle();
+  const claim = own && own.staff_id === staffRow.id ? null : await staffIdClaim(db, staffRow, { code: user.code, name: user.name, role: user.role });
+  if (claim && !(claim.ok && (!claim.take || await takeStaffId(db, staffRow.id, claim.take, user.name)))) {
+    throw badRequest(claim.why === 'name' ? STAFF_ID_NAME_PORTAL : STAFF_ID_TAKEN_PORTAL);
+  }
   const { error: e2 } = await db.from('access_codes').update({ staff_id: staffRow.id }).eq('code', user.code);
   if (e2) {
     if (/column .*staff_id.* does not exist/i.test(e2.message || '') || /Could not find the 'staff_id' column/i.test(e2.message || '')) {

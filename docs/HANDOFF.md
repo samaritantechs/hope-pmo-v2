@@ -19781,3 +19781,26 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **5. Checked.** Tests moved to the new counting, two added (the Legal slide and the helper on a database that cannot say who was talked to), `tools/browser-checks/portal-reached.mjs` (43 checks) and `portal-legal-phone.mjs` (147, the slide measured at five widths; a redial and an unanswered customer added so that Majaribio and Calls differ), and the whole suite.
 
 **6. Not changed.** The phone's Ripoti, the HOPE Calls slide and the Exp.Def Report (already counting this way). The foot of *By team* shows a dash under Portfolio % as it did before.
+
+## Part 314 -- A staff ID is read against the name HR holds for it, a wrong link heals itself, and User management shows and removes it (23 Dec 2026)
+
+**1. The report and the order.** The owner pasted HOPE Calls refusing a manager ("That staff ID is already linked to another person's sign-in"), then the answer to the read-only query: the manager's own staff ID sat on **another manager's sign-in**, under a different name. The owner: "Solve it now And solve how we tackle such in the future too bro."
+
+**2. How such a link is made.** Nothing compared a typed staff ID with the name HR holds for it. So a colleague's ID could be typed first (Part 244 only refused the SECOND sign-in to carry an ID), and a code renamed to another person kept the last holder's ID (`saveAccessCode` carried it).
+
+**3. Today's case.** A block pasted in the chat takes the ID off that one sign-in and its phone and lists any money request filed under it (no code printed, never committed: it carries a real name). Not yet confirmed run.
+
+**4. Built** (both doors ask one rule, `staffIdClaim`, `api/_lib/staff-id-link.js`):
+- an ID whose HR name has **nothing in common** with the sign-in name is refused in words (HOPE Calls' leader sign-in and the Dashboard card), a manager told to check with their GMO;
+- **a wrong link heals itself:** when the sign-in typing it CLEARLY IS the person HR names and no holder could be, it is taken off the holders (and their phones, kept in RUN-ME-121's log) and written on this one;
+- **a code given to another person drops the last holder's record** (and a new GMO's zone is not written onto the old person);
+- **User management** shows each sign-in's HR record under the name, red when the names have nothing in common, and Edit has **Remove Staff ID** (`unlinkStaffId`, User management only, audited);
+- the helper's three cards and two ready answers say it.
+
+**5. Read as, and the owner's to change** (each one line): "could be" is one word of three letters or more in common, one letter apart allowed (RUN-ME-121's test); "clearly is" is every word of the shorter name (RUN-ME-118's); a sign-in whose name is on no HR card at all (a nickname, a title) is not judged, so it is never shut out; an admin's, an empty seat's and a nameless record are not judged; a link a sign-in already carries is never judged again; an uploaded list of access codes is not judged (nothing may be added to `/api/upload`) and User management marks what it leaves.
+
+**6. Cost.** Nothing on `/api/upload`. On `/api/call`: only a leader's sign-in that is about to write a NEW link: the one small read of the codes it already made, plus reads of HR (one row a word) only when the two names share nothing, plus writes only when a wrong link is taken off. Nothing on a sync, a boot or a list. User management reads the codes' links and those records, on that screen only.
+
+**7. Checked.** `test/staff-id-whose.test.mjs` (new), the older staff-ID tests moved where the rule changed, `npm test`, and `tools/browser-checks/portal-staff-id-link.mjs` (new, 8 checks: the list, Remove, a rename, the Dashboard card refusing and moving; screens looked at).
+
+**8. Not seen.** Nothing was run on the live book. Replayed over the private managers list of 22 Dec (counts only): 84 of 86 sign-ins share a word with their HR record; **two carried an ID under a completely different name** and will show red in User management.

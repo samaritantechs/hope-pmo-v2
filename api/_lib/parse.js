@@ -386,6 +386,13 @@ export function nameOrNull(v) {
 const NO_ONE = /^(?:NO[ -]|\(UNASSIGNED\))|\bVACANT\b|(?:^|\bNAFASI (?:IKO )?)WAZI$/i;
 export function leaderCell(v) { const s = nameOrNull(v); return s === null || NO_ONE.test(s) ? '' : s; }
 
+/** The words of a name, the way two spellings of ONE person agree: accents dropped (an E with an acute is
+    an E), an apostrophe dropped rather than split on (NG'SAMPLE is NGSAMPLE, not NG and SAMPLE -- the
+    spellings that carry one are exactly the names a form and a code write differently), then the letters
+    and digits of any alphabet. A name with no word at all (symbols only) has no words. */
+export const wordsOf = s => String(s == null ? '' : s).trim().toUpperCase().normalize('NFD').replace(/\p{M}+/gu, '')
+  .replace(/['`\p{Pi}\p{Pf}\p{Lm}\p{Sk}]+/gu, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
 /** Team names are identifiers used for matching and foreign keys, not free text -- "Tunduru"
     and "TUNDURU" are the same team to a person but different strings to an exact-match database
     constraint. Normalizing every team value through this, everywhere a team gets read (Teams
