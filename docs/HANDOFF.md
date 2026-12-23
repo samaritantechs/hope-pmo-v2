@@ -19571,3 +19571,26 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - Not tried on a real phone.
 - The app now says nothing of what it reads, so a company phone-use notice is where staff would be told (data protection law expects people to be told what is collected about them): the owner's to decide.
 - This repository is public and its notes and code describe the feature; nothing was changed about that.
+
+## Part 301 -- a request for minutes or MB carries no amount, and the accountant sees the last seven days before granting (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "Dakika and mbs they request without filling how much.. they just make a request but accountant should see weekly usage of minutes and bundle before granting which will predict how to serve those who passed", and: "At accountant those weekly usage of minutes should also show percentage of minutes used into portifolio calls . We could set limit like 50%+ must be portfolio but that's for the future let's first observe the passed requests".
+
+**2. The request** (`public/mod/advance.js`, `api/_lib/bundle.js`; `BUILD 2026-12-23-c`; no SQL). The card keeps the kind (minutes, MB or both) and an optional note; the number boxes and the ceilings are gone. `cleanAsk` asks by kind and files `amount` 0 (the column is not null, so no migration). A page still on the older form that sends numbers asks for those kinds. An old request keeps its amount and is still shown with it.
+
+**3. The week** is read as the last seven days, today included, so a request made on a Monday still shows a full week. `bundleTalk_` asks the call board's rollup for the seven days where it asked for the calendar week. The portfolio share is a whole percentage of the seven days' talk; with nothing talked there is no percentage. The phone sends the mobile data of the same seven days beside the month's (a second call of the same bridge, no app build); the server keeps the total only (`data_usage.week`), and only when the reading is the seven days up to now. The phone is read for every kind of request now (it was read for MB only), and the card says nothing of it beyond "Ruhusu auto updates" (Part 300). A minutes request is still never refused by the list of apps.
+
+**4. The accountant's screen** (`public/mod/bundle.js`). After the name and the kind: the minutes of the seven days, the portfolio share, the data of the seven days, the status; then role, zone, the month's top app and data, today's minutes and the note. The person's drawer has "Usage in the last 7 days" (talk minutes, the portfolio ones with their share, mobile data, today's minutes) and then the month's apps. The two tiles that added amounts now count the open minute requests and the open MB requests. The list has no total row: the figures are a person's, and a person with both kinds is on two lines (`total: false` on those columns, and the page's percentage total now obeys that switch too). No limit on the portfolio share.
+
+**5. Helper.** The staff card and ready answer no longer say to type a number; the accountants' card, ready answer and screen note name the seven days and the portfolio share.
+
+**6. Cost** (CLAUDE.md section 1 and the Postgres budget). `bundleList` reads what it read: the teams and codes, one settings row, the two request lists and one call-board rollup, now of seven days (the database adds up seven days of calls every time, where early in a week the calendar week held fewer), shared by every accountant for a minute as before. `bundleRequest` writes the same rows; the kept reading grows by three numbers. No new round trip, no write, no cache entry, nothing on `/api/upload` or `/api/call`.
+
+**7. Checked.**
+- Tests: the asks without amounts, the week reading and its guards, the seven-day window the board is asked for, the portfolio share, the columns, the drawer, the card with no number box, the phone read for minutes too, and the total row.
+- The kept browser check `tools/browser-checks/portal-bundle-request.mjs`: no number box on the card at 360 pixels; the accountant's list and drawer at 360 and 1366 pixels show the seven days. 21 of 21.
+
+**8. Not done, said plainly.**
+- Not tried on a real phone.
+- A person whose phone has not allowed auto updates, or who asks from a browser, sends no data reading: the accountant sees a blank.
+- A name the call board does not hold has no minutes to show.

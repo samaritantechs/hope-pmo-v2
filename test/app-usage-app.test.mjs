@@ -72,9 +72,12 @@ test('THE NUMBERS THE PHONE CUTS AT ARE THE SERVER\'S OWN: 300 apps, 40 characte
   assert.match(PAGE, /raw\.error === 'permission'/, 'the page tells "permission" apart from the rest');
 });
 function serverCleanUsage() {
-  const a = SERVER.indexOf('function cleanUsage'), b = SERVER.indexOf('\n}\n', a);
-  assert.ok(a > 0 && b > a, 'the server\'s cleanUsage was found');
-  return SERVER.slice(a, b + 3);
+  // the reading is cleaned by cleanUsage and, app by app, by appsRead_ (the month's apps and the week's alike)
+  return ['function cleanUsage', 'function appsRead_'].map(name => {
+    const a = SERVER.indexOf(name), b = SERVER.indexOf('\n}\n', a);
+    assert.ok(a > 0 && b > a, 'the server\'s ' + name + ' was found');
+    return SERVER.slice(a, b + 3);
+  }).join('\n');
 }
 
 test('THE PHONE WRITES WHAT THE PAGE READS AND THE SERVER ACCEPTS: the keys, the types, and the samples the kept check printed', () => {

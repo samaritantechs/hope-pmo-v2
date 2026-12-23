@@ -3,13 +3,14 @@
 
      "Advance request also requests minutes/MB/both ... shows minutes usage and the month's top-5 app MB usage"      -- the owner, 12 Dec 2026, the tasking, item 22
 
-   What it proves, with made-up people, at 360 pixels:
+   What it proves, with made-up people, at 360 pixels (the accountant's screen also at a laptop's width):
 
      1. A SLOW LINE AND ONE MORE TAP on the refresh button, or on the menu entry, while the screen is still coming: ONE card, not two or three, and the card there answers a tap;
      2. EACH STATE OF THE PHONE is drawn inside the card with nothing off the screen and NOT ONE WORD OF WHAT IS READ (the owner, 23 Dec 2026, handbook Part 300): no permission
         (only "allow auto updates" and its two buttons), a reading with apps, nothing used and a failed reading (nothing at all), and an older app (only "please update the app");
-     3. AFTER SENDING, the list of the person's own requests shows the status, and the reason of a refusal, without scrolling sideways;
-     4. no page error.
+     3. NO AMOUNT IS TYPED (the owner, 23 Dec 2026, handbook Part 301); after sending, the list of the person's own requests shows the status, and the reason of a refusal, without scrolling sideways;
+     4. THE ACCOUNTANT sees the last seven days before granting: talk minutes with the portfolio share and the mobile data, in the list and in the person's drawer;
+     5. no page error.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -35,12 +36,15 @@ const F1 = 'DFO/005/2026', TEAMCODE = 'KON 123';
 const db = fakeDb({
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
   teams: [{ team: 'KONGOWE', zone: 'DAR EAST', gmo: 'DEMO GMO ONE', team_code: TEAMCODE }],
-  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'FIELD OFFICER', tabs: ['advreq'], approver_role: 'GMO' }],
-  access_codes: [],
+  roles: [{ role: 'ADMIN', tabs: [] }, { role: 'FIELD OFFICER', tabs: ['advreq'], approver_role: 'GMO' }, { role: 'ACCOUNTANT', tabs: ['bundle'] }],
+  access_codes: [{ code: 'ACC 1', name: 'DEMO ACCOUNTANT ONE', role: 'ACCOUNTANT', teams: null, tabs: ['bundle'] }],
   staff_registry: [{ id: F1, name: 'DEMO OFFICER ONE', role: 'Field Officer - KONGOWE', zone: 'DAR EAST', status: 'Active' }],
   call_users: [{ user_id: 'U1', name: 'DEMO OFFICER ONE', team: 'KONGOWE', role: 'OFFICER', is_leader: false, device_id: 'dev1', phone: '711000111', staff_id: F1, active: true }],
   call_agents: [], call_logs: [], advance_requests: [], bundle_requests: [], audit_log: [], hints: [], performance_records: [], team_holders: [], claudian_chats: [],
-});
+}, { rpc: { call_board_rollup: () => ({
+  w: [{ name: 'DEMO OFFICER ONE', dials: 30, calls: 20, duration: 1800, otherDuration: 600, portfolio: 18, nonPortfolio: 2, connected: 20, customers: 15 }],
+  t: [{ name: 'DEMO OFFICER ONE', dials: 5, calls: 4, duration: 600, otherDuration: 60, portfolio: 4, nonPortfolio: 0, connected: 4, customers: 4 }],
+}) } });
 supabase.from = db.from; supabase.rpc = db.rpc;
 console.warn = () => {}; console.error = () => {};
 
@@ -136,7 +140,7 @@ for (const [how, again] of [['the refresh button', page => page.click('#refBtn')
     check('1. ONE CARD after ' + how + ' on a slow line', m.cards === 1, 'cards: ' + m.cards);
     await page.selectOption('#bnrKind', 'mb');
     await page.waitForTimeout(400);
-    check('1. and that card answers a tap (' + how + ')', (await page.locator('#bnrMbIn').count()) === 1);
+    check('1. and that card answers a tap (' + how + ')', (await page.evaluate(() => BNR_.kind)) === 'mb' && (await page.locator('#bnrKind').inputValue()) === 'mb');
     await ctx.close();
   });
 }
@@ -158,7 +162,7 @@ for (const [name, state] of Object.entries(STATES)) {
     check('2. "' + name + '" ' + (asks ? 'asks only that' : 'says nothing of the phone'), said, said ? '' : m.text.slice(0, 300));
     await shot(page, 'bundle-request-' + name.replace(/ /g, '-') + '.png');
     if (name === 'apps') {
-      await page.fill('#bnrMin', '30'); await page.fill('#bnrMbIn', '500');
+      check('3. NO AMOUNT IS TYPED: the card has no number box', (await page.locator('#bnrHost input[type="number"]').count()) === 0);
       await page.click('#bnrHost button.btn.w');
       await page.waitForFunction(() => /Please see the accountants/.test((document.getElementById('bnrHost') || {}).innerText || ''));
       await page.waitForTimeout(500);
@@ -170,7 +174,45 @@ for (const [name, state] of Object.entries(STATES)) {
   });
 }
 
-check('4. no page error anywhere', errs.length === 0, errs.slice(0, 4).join(' | '));
+/* 4. The accountant: the last seven days before granting ------------------------------------------------------------------------------------------------------- */
+const monthStart = Date.parse(new Date(Date.now() + 3 * 3600000).toISOString().slice(0, 7) + '-01T00:00:00+03:00');
+const request = (id, name, kind, extra) => ({ id, created_at: new Date(Date.now() - 3600000).toISOString(), staff_id: null, staff_name: name, staff_role: 'Field Officer - KONGOWE', zone: 'DAR EAST', team: 'KONGOWE', kind, amount: 0, note: null,
+  asked_by: 'KONGOWE · F.O', asked_role: 'FIELD OFFICER', status: 'open', auto: false, reject_reason: null, decided_by: null, decided_at: null, data_usage: null, top_app: null, top_app_mb: null, ...extra });
+for (const [how, viewport] of [['a phone', { width: 360, height: 780 }], ['a laptop', { width: 1366, height: 800 }]]) {
+  await section('4 ' + how, async () => {
+    await db.from('bundle_requests').delete().neq('id', 'none');
+    await db.from('bundle_requests').insert([
+      request('r1', 'DEMO OFFICER ONE', 'minutes', { data_usage: { since: monthStart, until: Date.now(), total: 4570, week: { since: Date.now() - 7 * 86400000, until: Date.now(), total: 1234 },
+        apps: [{ app: 'Chrome', pkg: 'com.c', mb: 700 }] }, top_app: 'Chrome', top_app_mb: 700 }),
+      request('r2', 'DEMO OFFICER TWO', 'mb', {}),
+    ]);
+    const ctx = await browser.newContext({ viewport, serviceWorkers: 'block', isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push(how + ': ' + String(e)));
+    page.setDefaultTimeout(12000);
+    await page.goto(base + '/portal');
+    await page.waitForSelector('#code');
+    await page.fill('#code', 'ACC 1');
+    await page.click('#inBtn');
+    await page.waitForFunction(() => typeof S === 'object' && !!S.me);
+    await page.evaluate(() => go('bundle'));
+    await page.waitForFunction(() => /DEMO OFFICER TWO/.test(document.body.innerText));
+    const list = await page.evaluate(() => ({ text: document.body.innerText, sideways: document.documentElement.scrollWidth - window.innerWidth }));
+    check('4. ' + how + ': the list shows seven days of minutes, the portfolio share and the data before granting, and the screen itself does not scroll sideways',
+      /Min, 7 days/i.test(list.text) && /Portfolio %/i.test(list.text) && /MB, 7 days/i.test(list.text) && /\b75%/.test(list.text) && /\b1,234\b/.test(list.text) && /Minute requests/i.test(list.text) && list.sideways <= 0 && !/undefined|NaN|\[object/.test(list.text),
+      JSON.stringify({ sideways: list.sideways, text: list.text.slice(0, 600) }));
+    await shot(page, 'bundle-requests-accountant-' + viewport.width + '.png');
+    await page.getByText('DEMO OFFICER ONE').first().click();
+    await page.waitForFunction(() => /Usage in the last 7 days/i.test(document.body.innerText));
+    await page.waitForTimeout(400);
+    const drawer = await page.evaluate(() => document.body.innerText);
+    check('4. ' + how + ': the person\'s drawer says the seven days: minutes, the portfolio ones with their share, the data', /To portfolio customers\s*30 \(75%\)/i.test(drawer.replace(/\n/g, ' ')) && /Mobile data\s*1,234 MB/i.test(drawer.replace(/\n/g, ' ')), drawer.slice(0, 900));
+    await shot(page, 'bundle-requests-drawer-' + viewport.width + '.png');
+    await ctx.close();
+  });
+}
+
+check('5. no page error anywhere', errs.length === 0, errs.slice(0, 4).join(' | '));
 await browser.close();
 server.close();
 for (const n of ok) console.log('  ok   ' + n);

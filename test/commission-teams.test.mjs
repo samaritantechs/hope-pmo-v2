@@ -68,6 +68,11 @@ test('the automatic total row skips a column that says total:false, and adds eve
   assert.equal(autoTotals(rows, [cols[0], teams]), null);
   // money and durations obey the switch too
   assert.equal('total' in autoTotals(rows, [cols[0], cols[2], { key: 'total', kind: 'money', total: false }]), false);
+  // and a percentage: a column that says total:false gets no average either (handbook Part 301)
+  const shares = [{ share: 75, paid: 1 }, { share: 25, paid: 2 }];
+  assert.equal(autoTotals(shares, [{ key: 'share', kind: 'pct' }, { key: 'paid', kind: 'num' }]).share, '~50%');
+  assert.equal('share' in autoTotals(shares, [{ key: 'share', kind: 'pct', total: false }, { key: 'paid', kind: 'num' }]), false);
+  assert.equal(autoTotals(shares, [{ key: 'share', kind: 'pct', total: false }]), null);
 });
 
 test('the month page: the three boards and the list carry the Teams column after the officer, and no total row adds it up', () => {
