@@ -12,13 +12,14 @@
 
    READ AS (each one the owner's to change, in one place):
      - A REQUEST is asked on the Advance request screen, by the person it is for (proved by the device or the linked code exactly as an advance is: bundleWho_ in
-       portal-core.js), for MINUTES, for MB, or for both. A request for both is TWO rows, so the accountants can serve the minutes and refuse the MB. Free whole
-       numbers, within a ceiling (BUNDLE_LIMITS) that only stops a typing mistake. One OPEN request of each kind for a person at a time; a month's Finalize on the
+       portal-core.js), for MINUTES, for MB, or for both, WITH NO AMOUNT (the owner, 23 Dec 2026: they request without filling how much; the accountant reads the week's usage and decides; the row keeps amount 0).
+       A request for both is TWO rows, so the accountants can serve the minutes and refuse the MB. One OPEN request of each kind for a person at a time; a month's Finalize on the
        advance closes nothing here, and nothing here is paid by the system: it is a list of what people asked and what the accountants did.
      - "ROUTED TO ACCOUNTANTS' OWN BUNDLE REPORT TAB": a screen of its own (id bundle), since 22 Dec 2026 a service of Fedha / Finance (it was a tab of the Management part of the menu), ticked on Roles & access for the accountants (the admin holds it). It lists
        the requests of the viewer's zones (a request that carries no zone is seen by those who reach every zone), newest first, with a tick for served and a way to refuse.
-     - "SHOWS MINUTES USAGE (AS RIPOTI DOES)": the person's talk minutes of today and of this week, read from the call board's own company-wide rows (callBoardFromDb_),
-       matched by the name. A month of minutes cannot be shown: call logs are kept about two weeks. A name the board does not hold reads a dash, never a nought.
+     - "SHOWS MINUTES USAGE (AS RIPOTI DOES)": the person's talk minutes of today and of the last seven days (today included), with the share of them spent on portfolio customers (the owner, 23 Dec 2026:
+       weekly usage before granting), read from the call board's own company-wide rows (callBoardFromDb_), matched by the name. A month of minutes cannot be shown: call logs are kept about two weeks. A name
+       the board does not hold reads a dash, never a nought. The phone sends the mobile data of the same seven days beside the month's (weekOf_ below).
      - "THE MONTH'S TOP-5 APP MB USAGE" can only come from the phone: the installed app reads the month's MOBILE DATA of each app (Android's usage access permission) and the
        Advance request screen, which runs inside the app, sends that read WITH the request. The server keeps the top apps on the request (one snapshot, no table of its
        own, no daily upload, nothing on /api/upload or /api/call). A request made from a browser, from an older app or before the permission is given carries no usage: it
@@ -43,8 +44,8 @@ export const BUNDLE_SOCIAL_DEFAULT = 'Instagram, Telegram, Facebook, TikTok';
 
 export const BUNDLE_KINDS = ['minutes', 'mb'];
 export const BUNDLE_STATUSES = ['open', 'served', 'rejected'];
-/** The most a single request may ask. They only stop a slip of the finger; the accountants decide what is reasonable. */
-export const BUNDLE_LIMITS = { minutes: 10000, mb: 100000 };
+/** The days of usage the accountants see before granting: today and the six before it. */
+export const BUNDLE_WEEK_DAYS = 7;
 export const BUNDLE_NOTE_MAX = 200;
 export const BUNDLE_REASON_MAX = 200;
 /** The apps kept on a request's snapshot, and the apps the screens draw. */
@@ -99,25 +100,17 @@ export function appMatches(app, entry) {
   return words(app.pkg).includes(ew.join(''));
 }
 
-/** A request, as the page sent it: minutes, MB or both (whole numbers, within the ceilings) and a note. Answers { ok, asks: [{ kind, amount }], note } or { ok: false, why } (the
-    words are said to the person as they stand). */
+/** A request, as the page sent it: what is asked for (minutes, MB or both) and a note. NO AMOUNT (the owner, 23 Dec 2026): the accountant reads the person's week and decides, and the row keeps
+    amount 0. A page that still sends numbers in `minutes` / `mb` asks for those kinds. Answers { ok, asks: [{ kind, amount: 0 }], note } or { ok: false, why } (said to the person as it stands). */
 export function cleanAsk(p) {
   const q = p || {};
-  const num = v => {
-    const t = String(v == null ? '' : v).replace(/[,\s]/g, '');
-    if (!t) return 0;
-    const x = Number(t);
-    return Number.isInteger(x) ? x : NaN;
-  };
-  const minutes = num(q.minutes), mb = num(q.mb);
-  if (Number.isNaN(minutes) || minutes < 0) return { ok: false, why: 'Andika dakika kwa namba nzima. / Write the minutes as a whole number.' };
-  if (Number.isNaN(mb) || mb < 0) return { ok: false, why: 'Andika MB kwa namba nzima. / Write the MB as a whole number.' };
-  if (!minutes && !mb) return { ok: false, why: 'Andika dakika au MB (au vyote viwili). / Write the minutes or the MB (or both).' };
-  if (minutes > BUNDLE_LIMITS.minutes) return { ok: false, why: 'Dakika ni nyingi mno (juu ni ' + fmt(BUNDLE_LIMITS.minutes) + '). / Too many minutes (the most is ' + fmt(BUNDLE_LIMITS.minutes) + ').' };
-  if (mb > BUNDLE_LIMITS.mb) return { ok: false, why: 'MB ni nyingi mno (juu ni ' + fmt(BUNDLE_LIMITS.mb) + '). / Too many MB (the most is ' + fmt(BUNDLE_LIMITS.mb) + ').' };
+  const kind = String(q.kind == null ? '' : q.kind).trim().toLowerCase();
+  const said = v => { const t = String(v == null || v === false ? '' : v).replace(/[,\s]/g, ''); return !!t && t !== '0'; };
+  const minutes = kind === 'minutes' || kind === 'both' || said(q.minutes), mb = kind === 'mb' || kind === 'both' || said(q.mb);
+  if (!minutes && !mb) return { ok: false, why: 'Chagua dakika, MB au vyote viwili. / Choose minutes, MB or both.' };
   const asks = [];
-  if (minutes) asks.push({ kind: 'minutes', amount: minutes });
-  if (mb) asks.push({ kind: 'mb', amount: mb });
+  if (minutes) asks.push({ kind: 'minutes', amount: 0 });
+  if (mb) asks.push({ kind: 'mb', amount: 0 });
   return { ok: true, asks, note: one(q.note, BUNDLE_NOTE_MAX) || null };
 }
 
@@ -135,8 +128,17 @@ export function cleanUsage(raw, nowMs) {
   if (monthOf(until) !== monthOf(nowMs)) return { ok: false, why: 'month' };
   const monthStart = Date.parse(monthOf(nowMs) + '-01T00:00:00Z') - EAT_MS;
   if (Math.abs(since - monthStart) > 2 * DAY_MS) return { ok: false, why: 'month' };
+  const all = appsRead_(raw.apps);
+  const usage = { since: Math.round(since), until: Math.round(until), total: all.reduce((s, a) => s + a.mb, 0), apps: all.slice(0, BUNDLE_APPS_KEPT) };
+  const week = weekOf_(raw.week, nowMs);
+  if (week) usage.week = week;
+  return { ok: true, usage };
+}
+
+/** The apps of one reading, cleaned: each counted once, those under one MB left out, biggest first (ties by name). */
+function appsRead_(list) {
   const by = new Map();
-  for (const a of raw.apps.slice(0, 300)) {
+  for (const a of list.slice(0, 300)) {
     if (!a || typeof a !== 'object') continue;
     const mb = Number(a.mb);
     if (!Number.isFinite(mb) || mb < 0.5 || mb > 10000000) continue;
@@ -147,9 +149,18 @@ export function cleanUsage(raw, nowMs) {
     const cur = by.get(key);
     if (cur) cur.mb += mb; else by.set(key, { app, pkg, mb });
   }
-  const all = [...by.values()].map(a => ({ app: a.app, pkg: a.pkg, mb: Math.round(a.mb) })).filter(a => a.mb >= 1)
+  return [...by.values()].map(a => ({ app: a.app, pkg: a.pkg, mb: Math.round(a.mb) })).filter(a => a.mb >= 1)
     .sort((x, y) => y.mb - x.mb || String(x.app || x.pkg).localeCompare(String(y.app || y.pkg)));
-  return { ok: true, usage: { since: Math.round(since), until: Math.round(until), total: all.reduce((s, a) => s + a.mb, 0), apps: all.slice(0, BUNDLE_APPS_KEPT) } };
+}
+
+/** THE LAST SEVEN DAYS OF THE SAME PHONE'S READING (the owner, 23 Dec 2026): { since, until, total }, or null when none was sent or it is not the seven days up to now (a day of tolerance). Only the
+    total is kept: what the accountant weighs before granting. */
+function weekOf_(raw, nowMs) {
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.apps)) return null;
+  const since = Number(raw.since), until = Number(raw.until);
+  if (!Number.isFinite(since) || !Number.isFinite(until) || until > nowMs + 30 * 60 * 1000 || until < nowMs - DAY_MS) return null;
+  if (Math.abs(until - since - BUNDLE_WEEK_DAYS * DAY_MS) > DAY_MS) return null;
+  return { since: Math.round(since), until: Math.round(until), total: appsRead_(raw.apps).reduce((s, a) => s + a.mb, 0) };
 }
 
 /** How many of the whole list's apps the Mobile data part draws, biggest first. */

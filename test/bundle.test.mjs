@@ -53,7 +53,7 @@ test('THE CONSTANTS: the file the screens name, the two Settings rows, the owner
   assert.equal(B.BUNDLE_SOCIAL_DEFAULT, 'Instagram, Telegram, Facebook, TikTok');
   assert.deepEqual(B.BUNDLE_KINDS, ['minutes', 'mb']);
   assert.deepEqual(B.BUNDLE_STATUSES, ['open', 'served', 'rejected']);
-  assert.deepEqual(B.BUNDLE_LIMITS, { minutes: 10000, mb: 100000 });
+  assert.equal(B.BUNDLE_LIMITS, undefined, 'no amount is asked, so there is no ceiling (the owner, 23 Dec 2026)'); assert.equal(B.BUNDLE_WEEK_DAYS, 7);
   assert.equal(B.BUNDLE_NOTE_MAX, 200); assert.equal(B.BUNDLE_REASON_MAX, 200);
   assert.equal(B.BUNDLE_APPS_KEPT, 10); assert.equal(B.BUNDLE_APPS_SHOWN, 5);
   assert.equal(B.BUNDLE_WINDOW_DAYS, 45); assert.equal(B.BUNDLE_MINE_SHOWN, 15);
@@ -98,22 +98,28 @@ test('AN APP IS MATCHED BY THE NAME THE PHONE SHOWS: whole words in order ("Inst
   assert.ok(!m({ app: 'Instagram', pkg: '' }, '--'));
 });
 
-test('THE ASK: minutes, MB or both, whole numbers, within the ceilings, a note; every refusal says it in both languages and writes nothing', () => {
-  assert.deepEqual(B.cleanAsk({ minutes: '30' }), { ok: true, asks: [{ kind: 'minutes', amount: 30 }], note: null });
-  assert.deepEqual(B.cleanAsk({ mb: '1,500', note: '  for\n the\tfield  ' }), { ok: true, asks: [{ kind: 'mb', amount: 1500 }], note: 'for the field' });
-  assert.deepEqual(B.cleanAsk({ minutes: 20, mb: 500 }).asks, [{ kind: 'minutes', amount: 20 }, { kind: 'mb', amount: 500 }], 'both: minutes first, then MB');
-  assert.ok(B.cleanAsk({ minutes: 10000 }).ok && B.cleanAsk({ mb: 100000 }).ok, 'the ceilings themselves are allowed');
-  assert.equal(B.cleanAsk({ minutes: '5', note: 'x'.repeat(300) }).note.length, B.BUNDLE_NOTE_MAX);
-  const refuse = (p, re) => { const r = B.cleanAsk(p); assert.equal(r.ok, false, JSON.stringify(p)); assert.match(r.why, re, JSON.stringify(p)); assert.ok(r.why.includes(' / '), 'both languages: ' + r.why); };
-  for (const p of [undefined, null, {}, { minutes: '', mb: '' }, { minutes: '0', mb: '0' }]) refuse(p, /Write the minutes or the MB/);
-  refuse({ minutes: '12.5' }, /Write the minutes as a whole number/);
-  refuse({ minutes: '-3' }, /Write the minutes as a whole number/);
-  refuse({ minutes: 'abc' }, /Write the minutes as a whole number/);
-  refuse({ mb: '12.5' }, /Write the MB as a whole number/);
-  refuse({ mb: 'lots' }, /Write the MB as a whole number/);
-  refuse({ mb: '-3' }, /Write the MB as a whole number/);
-  refuse({ minutes: 10001 }, /Too many minutes \(the most is 10,000\)/);
-  refuse({ mb: 100001 }, /Too many MB \(the most is 100,000\)/);
+test('THE ASK: minutes, MB or both, AND NO AMOUNT (the owner, 23 Dec 2026), a note; a refusal says it in both languages and writes nothing', () => {
+  assert.deepEqual(B.cleanAsk({ kind: 'minutes' }), { ok: true, asks: [{ kind: 'minutes', amount: 0 }], note: null });
+  assert.deepEqual(B.cleanAsk({ kind: 'mb', note: '  for\n the\tfield  ' }), { ok: true, asks: [{ kind: 'mb', amount: 0 }], note: 'for the field' });
+  assert.deepEqual(B.cleanAsk({ kind: 'both' }).asks, [{ kind: 'minutes', amount: 0 }, { kind: 'mb', amount: 0 }], 'both: minutes first, then MB');
+  // a page still on the older form sends numbers: they ask for those kinds, and no amount is kept
+  assert.deepEqual(B.cleanAsk({ minutes: '30' }).asks, [{ kind: 'minutes', amount: 0 }]);
+  assert.deepEqual(B.cleanAsk({ minutes: 20, mb: '1,500' }).asks, [{ kind: 'minutes', amount: 0 }, { kind: 'mb', amount: 0 }]);
+  assert.equal(B.cleanAsk({ kind: 'mb', note: 'x'.repeat(300) }).note.length, B.BUNDLE_NOTE_MAX);
+  const refuse = p => { const r = B.cleanAsk(p); assert.equal(r.ok, false, JSON.stringify(p)); assert.match(r.why, /Choose minutes, MB or both/, JSON.stringify(p)); assert.ok(r.why.includes(' / '), 'both languages: ' + r.why); };
+  for (const p of [undefined, null, {}, { kind: '' }, { kind: 'airtime' }, { minutes: '', mb: '' }, { minutes: '0', mb: '0' }, { minutes: false }]) refuse(p);
+});
+
+test('THE SEVEN DAYS BEFORE GRANTING (the owner, 23 Dec 2026): the phone\'s week is kept as one total beside the month, and only when it is the seven days up to now', () => {
+  const week = (list, over = {}) => ({ since: NOW - 7 * DAY, until: NOW - 5 * MIN, apps: list, ...over });
+  const got = B.cleanUsage(usageOf([app('Chrome', 900, 'com.c')], { week: week([app('Chrome', 300, 'com.c'), app('Maps', 100.4, 'com.m'), app('Tiny', 0.2, 'com.t')]) }), NOW).usage;
+  assert.deepEqual(got.week, { since: NOW - 7 * DAY, until: NOW - 5 * MIN, total: 400 }, 'every app of the week added, none named');
+  assert.equal(got.total, 900, 'and the month is as it was');
+  for (const [why, w] of [['none sent', undefined], ['not seven days', week([app('A', 5)], { since: NOW - 3 * DAY })], ['a month, not a week', week([app('A', 5)], { since: NOW - 30 * DAY })],
+    ['old', week([app('A', 5)], { since: NOW - 9 * DAY, until: NOW - 2 * DAY })], ['no apps', { since: NOW - 7 * DAY, until: NOW }], ['text', 'x']]) {
+    const u = B.cleanUsage(usageOf([app('Chrome', 900, 'com.c')], { week: w }), NOW);
+    assert.equal(u.ok, true, why); assert.equal(u.usage.week, undefined, why + ': no week is made up');
+  }
 });
 
 const usageOf = (list, over = {}) => ({ since: MONTH_START, until: NOW - 5 * MIN, apps: list, ...over });
@@ -262,7 +268,7 @@ const setting = (key, value) => ({ key, value });
 const rowsOf = db => db._dump('bundle_requests');
 let seq = 0;
 /** One request as the table keeps it. */
-const row = (o = {}) => ({ id: 'R' + (++seq), created_at: iso(NOW - 2 * HOUR), staff_id: F1, staff_name: 'DEMO OFFICER ONE', staff_role: 'Field Officer - KONGOWE', zone: DAR, team: 'KONGOWE', kind: 'minutes', amount: 30, note: null,
+const row = (o = {}) => ({ id: 'R' + (++seq), created_at: iso(NOW - 2 * HOUR), staff_id: F1, staff_name: 'DEMO OFFICER ONE', staff_role: 'Field Officer - KONGOWE', zone: DAR, team: 'KONGOWE', kind: 'minutes', amount: 0, note: null,
   asked_by: 'KONGOWE · F.O', asked_role: 'FIELD OFFICER', status: 'open', auto: false, reject_reason: null, decided_by: null, decided_at: null, data_usage: null, top_app: null, top_app_mb: null, ...o });
 /** The tables a call read or wrote, in order. */
 function watch(db) {
@@ -367,17 +373,17 @@ test('A TEAM CODE ON ITS REGISTERED DEVICE FILES FOR THE PERSON WHO HOLDS THE PH
   assert.equal(r.name, 'DEMO OFFICER ONE');
   assert.equal(rowsOf(db).length, 1);
   const w = rowsOf(db)[0];
-  assert.deepEqual(w, { id: w.id, created_at: iso(NOW), staff_id: F1, staff_name: 'DEMO OFFICER ONE', staff_role: 'Field Officer - KONGOWE', zone: DAR, team: 'KONGOWE', kind: 'minutes', amount: 30, note: 'for the calls',
+  assert.deepEqual(w, { id: w.id, created_at: iso(NOW), staff_id: F1, staff_name: 'DEMO OFFICER ONE', staff_role: 'Field Officer - KONGOWE', zone: DAR, team: 'KONGOWE', kind: 'minutes', amount: 0, note: 'for the calls',
     asked_by: 'KONGOWE · F.O', asked_role: 'FIELD OFFICER', status: 'open', auto: false, reject_reason: null, decided_by: null, decided_at: null, data_usage: null, top_app: null, top_app_mb: null });
   assert.match(w.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  assert.deepEqual(r, { name: 'DEMO OFFICER ONE', requests: [{ id: w.id, kind: 'minutes', amount: 30, status: 'open', auto: false, why: null }], again: false });
+  assert.deepEqual(r, { name: 'DEMO OFFICER ONE', requests: [{ id: w.id, kind: 'minutes', amount: 0, status: 'open', auto: false, why: null }], again: false });
   assert.equal(snap(db, BEYOND), before, 'no staff, team, code, setting or advance request moved');
 });
 
 test('A REQUEST FOR BOTH IS TWO ROWS, so the minutes can be served and the MB refused: one of each kind, two different ids, one moment', async () => {
   const db = mk();
-  const r = await call(db, FO, 'bundleRequest', { dev: 'dev1', minutes: '20', mb: '1,500', sid: 'both-1' });
-  assert.deepEqual(rowsOf(db).map(x => [x.kind, x.amount]), [['minutes', 20], ['mb', 1500]]);
+  const r = await call(db, FO, 'bundleRequest', { dev: 'dev1', kind: 'both', sid: 'both-1' });
+  assert.deepEqual(rowsOf(db).map(x => [x.kind, x.amount]), [['minutes', 0], ['mb', 0]]);
   assert.equal(new Set(rowsOf(db).map(x => x.id)).size, 2);
   assert.equal(new Set(rowsOf(db).map(x => x.created_at)).size, 1);
   assert.deepEqual(r.requests.map(x => x.kind), ['minutes', 'mb']);
@@ -536,9 +542,8 @@ test('A REQUEST THAT CARRIES NO USAGE (a browser, an older app, no permission) I
 test('EVERY REFUSAL OF A REQUEST WRITES NOTHING: a bad ask, nobody picked, not in the registry, inactive, another zone, another role', async () => {
   const db = mk();
   const before = snap(db, [...BEYOND, 'bundle_requests']);
-  await refused(call(db, FO, 'bundleRequest', { dev: 'dev1' }), 400, /Write the minutes or the MB/);
-  await refused(call(db, FO, 'bundleRequest', { dev: 'dev1', minutes: '12.5' }), 400, /whole number/);
-  await refused(call(db, FO, 'bundleRequest', { dev: 'dev1', mb: '100001' }), 400, /Too many MB/);
+  await refused(call(db, FO, 'bundleRequest', { dev: 'dev1' }), 400, /Choose minutes, MB or both/);
+  await refused(call(db, FO, 'bundleRequest', { dev: 'dev1', kind: 'airtime' }), 400, /Choose minutes, MB or both/);
   await refused(call(db, FO, 'bundleRequest', { minutes: '30' }), 400, /Pick your name from the list/);
   await refused(call(db, FO, 'bundleRequest', { staffId: 'NOPE/000/2026', minutes: '30' }), 400, /not in the registry/);
   await refused(call(db, FO, 'bundleRequest', { staffId: FG, minutes: '30' }), 400, /marked inactive/);
@@ -562,7 +567,7 @@ test('THE CARD KNOWS WHO IS ASKING WHEN THE SERVER CAN PROVE IT, and shows that 
   assert.deepEqual(c.open, { minutes: true, mb: false });
   assert.deepEqual(Object.keys(c.mine[0]).sort(), ['amount', 'at', 'auto', 'by', 'decidedAt', 'id', 'kind', 'note', 'status', 'statusText', 'why']);
   assert.equal(c.mine[0].statusText, '⬜ Haijahudumiwa / Not served'); assert.equal(c.mine[1].statusText, '✅ Imehudumiwa / Served');
-  assert.deepEqual(c.limits, B.BUNDLE_LIMITS); assert.ok(!('social' in c), 'the list of apps is not the person\'s');
+  assert.ok(!('limits' in c), 'no amount is asked, so the card is given no ceiling'); assert.ok(!('social' in c), 'the list of apps is not the person\'s');
   // a personal code linked to an HR record is proved too
   const m = await call(mk({ bundle_requests: [row({ id: 'mgr1', staff_id: M1, staff_name: 'DEMO MANAGER ONE' })] }), MM, 'bundleMine', { staffId: M2 });
   assert.equal(m.proved, 'code'); assert.equal(m.who.id, M1); assert.deepEqual(m.mine.map(x => x.id), ['mgr1']);
@@ -604,7 +609,7 @@ test('THE REPORT LISTS THE REQUESTS OF THE ZONES THE VIEWER REACHES: the open on
   const dar = await call(db, ACC_DAR, 'bundleList');
   assert.deepEqual(dar.rows.map(r => r.id), ['r-new', 'r-served', 'r-old-open'], 'DAR EAST: the open one of sixty days stays, the one asked 50 days ago and decided is out, MBEYA and the zoneless are not seen');
   assert.equal(dar.ready, true); assert.equal(dar.note, null); assert.equal(dar.canAct, true); assert.equal(dar.noZone, false); assert.equal(dar.windowDays, 45);
-  assert.deepEqual(dar.totals, { open: 2, served: 1, rejected: 0, openMinutes: 30, openMb: 500, noUsage: 1 });
+  assert.deepEqual(dar.totals, { open: 2, served: 1, rejected: 0, openMinuteAsks: 1, openMbAsks: 1, noUsage: 1 });
   assert.deepEqual(dar.social, ['Instagram', 'Telegram', 'Facebook', 'TikTok']); assert.equal(dar.minMb, null);
   assert.deepEqual((await call(db, ACC_MBE, 'bundleList')).rows.map(r => r.id), ['r-mbeya'], 'MBEYA sees MBEYA only');
   const everything = ['r-new', 'r-mbeya', 'r-nozone', 'r-served', 'r-old-open'];
@@ -612,7 +617,7 @@ test('THE REPORT LISTS THE REQUESTS OF THE ZONES THE VIEWER REACHES: the open on
   assert.deepEqual((await call(db, ADMIN, 'bundleList')).rows.map(r => r.id), everything, 'the admin reaches every zone');
   const noz = await call(db, ACC_NOZ, 'bundleList');
   assert.equal(noz.noZone, true); assert.equal(noz.canAct, false); assert.deepEqual(noz.rows, []); assert.match(noz.note, /carry no zone/);
-  assert.deepEqual(noz.totals, { open: 0, served: 0, rejected: 0, openMinutes: 0, openMb: 0, noUsage: 0 });
+  assert.deepEqual(noz.totals, { open: 0, served: 0, rejected: 0, openMinuteAsks: 0, openMbAsks: 0, noUsage: 0 });
   const v = await call(db, VIEW, 'bundleList');
   assert.equal(v.canAct, false, 'a view-only code reads and decides nothing'); assert.deepEqual(v.rows.map(r => r.id), everything);
   const set = await call(mkBoard({ settings: [setting('BUNDLE_SOCIAL_APPS', 'Snapchat'), setting('BUNDLE_AUTO_REJECT_MIN_MB', '2,500')], bundle_requests: [] }), ACC_ALL, 'bundleList');
@@ -627,7 +632,7 @@ test('A REQUEST ASKED 46 DAYS AGO IS OUT OF THE WINDOW WHEN DECIDED AND IN IT WH
   ] });
   const r = await call(db, ACC_DAR, 'bundleList');
   assert.deepEqual(r.rows.map(x => x.id), ['w45', 'o46']);
-  assert.deepEqual(r.totals, { open: 1, served: 1, rejected: 0, openMinutes: 30, openMb: 0, noUsage: 0 });
+  assert.deepEqual(r.totals, { open: 1, served: 1, rejected: 0, openMinuteAsks: 1, openMbAsks: 0, noUsage: 0 });
 });
 
 test('EACH ROW CARRIES THE PERSON\'S TALK MINUTES AS THE CALL BOARD HOLDS THEM, THE APPS THE REQUEST CARRIED AND THE WORDS OF ITS STATUS; a name the board does not hold is a dash, never a nought', async () => {
@@ -646,15 +651,28 @@ test('EACH ROW CARRIES THE PERSON\'S TALK MINUTES AS THE CALL BOARD HOLDS THEM, 
   assert.equal(one.status, 'open'); assert.equal(one.statusText, '⬜ Haijahudumiwa / Not served'); assert.equal(one.auto, false); assert.equal(one.why, null);
   assert.equal(one.by, 'KONGOWE · F.O'); assert.equal(one.byRole, 'FIELD OFFICER'); assert.equal(one.zone, DAR); assert.equal(one.team, 'KONGOWE'); assert.equal(one.role, 'Field Officer - KONGOWE');
   assert.deepEqual([one.talkToday, one.talkWeek, one.talkPfWeek], [11, 40, 30], 'minutes: 660, 2,400 and 1,800 seconds, as the board holds them');
+  assert.equal(one.talkPfPct, 75, 'the portfolio share of the seven days: 1,800 of 2,400 seconds'); assert.equal(one.weekMb, null, 'this phone sent no seven-day reading');
   assert.deepEqual([pick('DEMO OFFICER ONE', 'minutes').talkToday, pick('DEMO OFFICER ONE', 'minutes').talkWeek], [11, 40], 'both of the person\'s requests carry them');
   const two = pick('DEMO OFFICER TWO', 'mb');
   assert.deepEqual([two.talkToday, two.talkWeek, two.talkPfWeek], [0, 1, 1], 'the board holds this person: no talk today is a measured nought');
   assert.deepEqual(two.apps, [], 'a read with no app is a read'); assert.equal(two.monthMb, 0); assert.equal(two.topApp, null);
   const mgr1 = pick('DEMO MANAGER ONE', 'mb');
-  assert.deepEqual([mgr1.talkToday, mgr1.talkWeek, mgr1.talkPfWeek], [null, null, null], 'the board does not hold this name: a dash, not a nought');
+  assert.deepEqual([mgr1.talkToday, mgr1.talkWeek, mgr1.talkPfWeek, mgr1.talkPfPct, mgr1.weekMb], [null, null, null, null, null], 'the board does not hold this name: a dash, not a nought');
   assert.equal(mgr1.apps, null); assert.equal(mgr1.monthMb, null); assert.equal(mgr1.readUntil, null);
   assert.equal(r.totals.noUsage, 1, 'only the request that carried no usage is counted as "no usage read"'); assert.deepEqual(r.talk, { ok: true });
   for (const x of r.rows) assert.ok(!('data_usage' in x) && !('staff_id' in x) && !('asked_by' in x), 'the wire is its own words, not the table\'s columns');
+});
+
+test('THE SEVEN DAYS, NOT THE CALENDAR WEEK (the owner, 23 Dec 2026): the board is asked from six days ago to today, a row whose phone sent its week shows that data beside the minutes, and nothing talked is no percentage', async () => {
+  const asked = [];
+  const board = { call_board_rollup: (store, a) => { asked.push([a.p_from, a.p_to, a.p_day]); return { w: [fig('DEMO OFFICER ONE', { duration: 0, otherDuration: 0 })], t: [] }; } };
+  const db = mk({}, { rpc: board });
+  await call(db, FO, 'bundleRequest', { dev: 'dev1', kind: 'mb', sid: 'wk', usage: usageOf([app('Chrome', 900, 'com.c')], { week: { since: NOW - 7 * DAY, until: NOW - 5 * MIN, apps: [app('Chrome', 300, 'com.c'), app('Maps', 120, 'com.m')] } }) });
+  const r = await call(db, ACC_ALL, 'bundleList');
+  const today = new Date(NOW + 3 * HOUR).toISOString().slice(0, 10), back = new Date(NOW + 3 * HOUR - 6 * DAY).toISOString().slice(0, 10);
+  assert.deepEqual(asked, [[back, today, today]], 'one reading of the board, the last seven days');
+  assert.equal(r.rows[0].weekMb, 420); assert.equal(r.rows[0].monthMb, 900);
+  assert.equal(r.rows[0].talkWeek, 0, 'no talk is a measured nought'); assert.equal(r.rows[0].talkPfPct, null, 'and there is nothing to take a share of');
 });
 
 test('THE CALL BOARD\'S "NOBODY" ROW IS NEVER A PERSON\'S TALK: a request filed under the name the board gives the calls it could not place reads dashes, not those calls', async () => {
@@ -671,7 +689,7 @@ test('A CALL BOARD THAT CANNOT BE READ IS A DASH ON EVERY ROW AND NOTHING ELSE C
     const r = await call(db, ACC_ALL, 'bundleList');
     assert.equal(r.ready, true); assert.deepEqual(r.talk, { ok: false }); assert.equal(r.rows.length, 5);
     for (const x of r.rows) assert.deepEqual([x.talkToday, x.talkWeek, x.talkPfWeek], [null, null, null], x.id + ': a dash');
-    assert.deepEqual(r.totals, { open: 4, served: 1, rejected: 0, openMinutes: 45, openMb: 600, noUsage: 2 });
+    assert.deepEqual(r.totals, { open: 4, served: 1, rejected: 0, openMinuteAsks: 2, openMbAsks: 2, noUsage: 2 });
   } finally { console.warn = warn; }
 });
 
@@ -871,7 +889,7 @@ test('THE TABLE (RUN-ME-130) HOLDS EVERY COLUMN THE SERVER WRITES AND READS, eve
   for (const r of rowsOf(db)) {
     assert.deepEqual(Object.keys(r).sort(), [...names].sort(), 'a request writes every column and nothing else');
     for (const c of mustWrite) assert.ok(r[c] != null && r[c] !== '', c + ' is never blank');
-    assert.ok(Number.isInteger(r.amount) && r.amount > 0 && r.amount <= B.BUNDLE_LIMITS[r.kind], 'the amount is a whole number inside the ceiling that fits the column');
+    assert.equal(r.amount, 0, 'no amount is asked: the column is not null, so it holds 0');
     assert.ok(r.top_app_mb == null || Number.isInteger(r.top_app_mb));
   }
   // the decisions write columns of the table too

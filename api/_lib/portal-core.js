@@ -94,7 +94,7 @@ import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH
 import { RIPOTI_VIEW_KEY, viewRulesProblems, clearRipotiRule } from './ripoti-view.js';
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
-import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_LIMITS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, staffReason,
+import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_WEEK_DAYS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, staffReason,
   socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords, dataReadings, monthStartIso } from './bundle.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
@@ -8524,12 +8524,12 @@ async function bundleOpenOf_(db, who) {
 const bundleMineWire_ = r => ({ id: r.id, at: r.created_at, kind: r.kind, amount: r.amount, note: r.note || null, status: r.status, statusText: statusWords(r.status), auto: !!r.auto, why: staffReason(r),
   by: r.decided_by || null, decidedAt: r.decided_at || null });
 
-/** THE CARD ON THE ADVANCE REQUEST SCREEN: who the request would be for (decided as advRequestPage decides it), the person's open kinds, their own latest requests when the server PROVED who they are
-    (never another person's list to somebody who only picked a name) and the ceilings. Nothing of the phone's reading or of the list of apps is in it (the owner, 23 Dec 2026: handbook Part 300). Read only. */
+/** THE CARD ON THE ADVANCE REQUEST SCREEN: who the request would be for (decided as advRequestPage decides it), the person's open kinds and their own latest requests when the server PROVED who they are
+    (never another person's list to somebody who only picked a name). Nothing of the phone's reading or of the list of apps is in it (the owner, 23 Dec 2026: handbook Part 300). Read only. */
 async function bundleMine(db, user, p, nowMs = Date.now()) {
   const teamRows = await readTeamsAll(db, nowMs);
   const out = { ready: true, note: null, canAsk: !user.readOnly, who: null, why: null, whyNote: null, proved: null, open: { minutes: false, mb: false }, mine: [],
-    limits: BUNDLE_LIMITS, shown: BUNDLE_MINE_SHOWN };
+    shown: BUNDLE_MINE_SHOWN };
   const w = await bundleWho_(db, user, p, teamRows);
   out.proved = w.proved; out.why = w.why; out.whyNote = w.note;
   if (!w.who) return out;
@@ -8587,13 +8587,14 @@ async function bundleRequest(db, user, p, nowMs = Date.now()) {
     again: rows.some(r => !wrote.has(r.id)) };
 }
 
-/** THE PEOPLE'S TALK MINUTES, company-wide, as the call board holds them: today's and this week's, for each name, all talk (portfolio and the rest) and the portfolio part of the week. Kept for a
+/** THE PEOPLE'S TALK MINUTES, company-wide, as the call board holds them: today's and the last seven days' (today included), for each name, all talk (portfolio and the rest) and the portfolio part
+    (the owner, 23 Dec 2026: the accountant sees the week, and the portfolio share of it, before granting). Kept for a
     minute for everybody (cachedAnswer under one scope: every accountant reads the same board), and never throws: a board that cannot be read is { ok: false } and the report draws dashes. */
 async function bundleTalk_(db, nowMs) {
   try {
     return await cachedAnswer(db, 'bundleTalk', { teams: null }, nowMs, async () => {
-      const today = todayKey(nowMs), mon = weekMondayKey(nowMs), sun = addDaysKey(mon, 6);
-      const src = await callBoardFromDb_(db, { teams: null }, mon, sun, today);
+      const today = todayKey(nowMs), from = addDaysKey(today, 1 - BUNDLE_WEEK_DAYS);
+      const src = await callBoardFromDb_(db, { teams: null }, from, today, today);
       const rows = new Map();
       if (!src || !Array.isArray(src.w) || !Array.isArray(src.t)) return { ok: false, rows };
       const at = r => { const k = pointsNameKey(r.name); if (!k || pointsIsNobody(r.name)) return null; if (!rows.has(k)) rows.set(k, { today: 0, week: 0, pfWeek: 0 }); return rows.get(k); };
@@ -8609,18 +8610,20 @@ function bundleWire_(r, talk) {
   const du = r.data_usage && typeof r.data_usage === 'object' ? r.data_usage : null;
   return { id: r.id, at: r.created_at, name: r.staff_name, role: r.staff_role || null, zone: r.zone || null, team: r.team || null, kind: r.kind, amount: r.amount, note: r.note || null,
     status: r.status, statusText: statusWords(r.status, r.auto), auto: !!r.auto, why: r.reject_reason || null, by: r.asked_by || null, byRole: r.asked_role || null, decidedBy: r.decided_by || null, decidedAt: r.decided_at || null,
-    // the usage the request carried: the top apps (name and MB), the month's total and the moment the phone read it; null when none was read
+    // the usage the request carried: the top apps (name and MB), the month's total, the seven days' total and the moment the phone read it; null when none was read
     apps: du && Array.isArray(du.apps) ? du.apps.slice(0, BUNDLE_APPS_SHOWN).map(a => ({ name: String(a.app || a.pkg || ''), mb: num(a.mb) })) : null,
-    monthMb: du && Number.isFinite(du.total) ? du.total : null, readUntil: du && Number.isFinite(du.until) ? new Date(du.until).toISOString() : null,
+    monthMb: du && Number.isFinite(du.total) ? du.total : null, weekMb: du && du.week && Number.isFinite(du.week.total) ? du.week.total : null, readUntil: du && Number.isFinite(du.until) ? new Date(du.until).toISOString() : null,
     topApp: r.top_app || null, topMb: r.top_app_mb == null ? null : r.top_app_mb,
     // talk minutes (a dash when the board cannot be read or does not hold the name: never a nought that was not measured)
-    talkToday: t ? secsToMinutes(t.today) : null, talkWeek: t ? secsToMinutes(t.week) : null, talkPfWeek: t ? secsToMinutes(t.pfWeek) : null };
+    talkToday: t ? secsToMinutes(t.today) : null, talkWeek: t ? secsToMinutes(t.week) : null, talkPfWeek: t ? secsToMinutes(t.pfWeek) : null,
+    // the portfolio share of the seven days' talk, a whole percentage; nothing to share when nothing was talked (never a nought that was not measured)
+    talkPfPct: t && t.week > 0 ? Math.round(100 * t.pfWeek / t.week) : null };
 }
 function bundleTotals_(rows) {
-  const t = { open: 0, served: 0, rejected: 0, openMinutes: 0, openMb: 0, noUsage: 0 };
+  const t = { open: 0, served: 0, rejected: 0, openMinuteAsks: 0, openMbAsks: 0, noUsage: 0 };
   for (const r of rows) {
     if (r.status === 'served') t.served++; else if (r.status === 'rejected') t.rejected++;
-    else { t.open++; if (r.kind === 'minutes') t.openMinutes += num(r.amount); else t.openMb += num(r.amount); if (r.kind === 'mb' && !r.apps) t.noUsage++; }
+    else { t.open++; if (r.kind === 'minutes') t.openMinuteAsks++; else t.openMbAsks++; if (r.kind === 'mb' && !r.apps) t.noUsage++; }
   }
   return t;
 }

@@ -1005,7 +1005,7 @@ function advStaffOff(x){
    which holds what was typed, so a repaint of the screen never loses it; every control is an inline handler, as the other
    screens' are. A late answer (the phone's reading, a request that comes back) touches the screen only while this screen is
    the one open. */
-var BNR_ = { d: null, kind: 'minutes', minutes: '', mb: '', note: '', sid: '', busy: false, usage: null, usageState: '', result: null, probed: false };
+var BNR_ = { d: null, kind: 'minutes', note: '', sid: '', busy: false, usage: null, usageState: '', result: null, probed: false };
 
 function bnrSid_(){ return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
 /** The phone bridge, only in a build of the app that has these methods (an older app has the bridge and not them). */
@@ -1013,7 +1013,7 @@ function bnrBridge_(){
   var b = typeof androidBridge_ === 'function' ? androidBridge_() : null;
   return b && typeof b.getAppUsage === 'function' && typeof b.hasUsageAccess === 'function' ? b : null;
 }
-/** What goes with an MB request, read from the phone: from the first day of this month (East Africa time, 00:00) to now. */
+/** What goes with a request, read from the phone: from the first day of this month (East Africa time, 00:00) to now, and the last seven days. */
 function bnrRead_(){
   var b = bnrBridge_();
   if (!b) { BNR_.usageState = 'nobridge'; BNR_.usage = null; return; }
@@ -1022,7 +1022,11 @@ function bnrRead_(){
     var raw = JSON.parse(String(b.getAppUsage(since, until, 60)));
     if (raw && raw.error === 'permission') { BNR_.usageState = 'nopermission'; BNR_.usage = null; }
     else if (!raw || raw.error || Object.prototype.toString.call(raw.apps) !== '[object Array]') { BNR_.usageState = 'error'; BNR_.usage = null; }
-    else { BNR_.usage = { since: since, until: until, apps: raw.apps }; BNR_.usageState = 'read'; }
+    else {
+      BNR_.usage = { since: since, until: until, apps: raw.apps }; BNR_.usageState = 'read';
+      var back = until - 7 * 86400000, week = JSON.parse(String(b.getAppUsage(back, until, 60)));
+      if (week && !week.error && Object.prototype.toString.call(week.apps) === '[object Array]') BNR_.usage.week = { since: back, until: until, apps: week.apps };
+    }
   } catch (e) { BNR_.usageState = 'error'; BNR_.usage = null; }
 }
 /** Ask the phone whether the permission is given and, when it is, read. Never throws: a phone that cannot answer is the browser's case. */
@@ -1034,9 +1038,9 @@ function bnrProbe_(){
   if (!ok) { BNR_.usageState = 'nopermission'; BNR_.usage = null; return; }
   bnrRead_();
 }
-/** The first look at the phone is taken a moment AFTER the screen is drawn (the reading is not something to hold a paint for), and only when an MB request is being made. */
+/** The first look at the phone is taken a moment AFTER the screen is drawn (the reading is not something to hold a paint for). */
 function bnrSoon_(){
-  if (BNR_.probed || BNR_.kind === 'minutes' || !bnrBridge_()) return;
+  if (BNR_.probed || !bnrBridge_()) return;
   BNR_.probed = true;
   BNR_.usageState = 'reading';
   setTimeout(function(){ bnrProbe_(); bnrRedraw_(true); }, 80);
@@ -1059,6 +1063,8 @@ function bnrGrant_(){
 function bnrRecheck_(){ BNR_.probed = true; BNR_.usageState = 'reading'; bnrRedraw_(true); setTimeout(function(){ bnrProbe_(); bnrRedraw_(true); }, 80); return false; }
 
 function bnrKindWord_(k){ return k === 'mb' ? 'MB' : 'dakika / minutes'; }
+/** A request as the card names it: its kind, with the amount only on one asked before 23 Dec 2026 (none is typed since: the accountant reads the week and decides). */
+function bnrAsked_(x){ return x.amount > 0 ? money(x.amount) + ' ' + bnrKindWord_(x.kind) : (x.kind === 'mb' ? 'MB' : 'Dakika / Minutes'); }
 /** What the card says of the phone, if anything: to allow auto updates, or to update the app, and nothing else (the owner, 23 Dec 2026: handbook Part 300). In a browser, and when there
     is nothing to ask for, it says nothing; the request goes all the same. The empty block stays, so the phone's answer can be drawn into it while a person types beside it. */
 function bnrUsageHtml_(){
@@ -1076,10 +1082,10 @@ function bnrUsageHtml_(){
 function bnrResultHtml_(r){
   if (!r) return '';
   var lines = (r.requests || []).map(function(x){
-    var amount = money(x.amount) + (x.kind === 'mb' ? ' MB' : ' dakika / min');
+    var what = bnrAsked_(x);
     return x.status === 'rejected'
-      ? '<div class="note bad" style="margin:10px 14px 0">⛔ ' + esc(amount) + ': ' + esc(x.why || 'Imekataliwa. / Refused.') + '</div>'
-      : '<div class="note" style="margin:10px 14px 0">✅ ' + esc(amount) + ': limetumwa kwa wahasibu. / sent to the accountants.</div>';
+      ? '<div class="note bad" style="margin:10px 14px 0">⛔ ' + esc(what) + ': ' + esc(x.why || 'Imekataliwa. / Refused.') + '</div>'
+      : '<div class="note" style="margin:10px 14px 0">✅ ' + esc(what) + ': limetumwa kwa wahasibu. / sent to the accountants.</div>';
   }).join('');
   return lines
     + (r.again ? '<div class="note" style="margin:10px 14px 0">Ombi hili lilishatumwa. / This request was already sent.</div>' : '');
@@ -1093,7 +1099,7 @@ function bnrMineHtml_(d){
   return '<div style="margin:14px 14px 0"><b>Maombi yako ya karibuni / Your latest requests</b></div>'
     + '<div class="scroll" style="margin:6px 14px 14px"><table class="tbl"><thead><tr><th>Ombi / Request</th><th>Hali / Status</th></tr></thead><tbody>'
     + m.map(function(x){
-        return '<tr>' + cell + '<b>' + money(x.amount) + ' ' + esc(bnrKindWord_(x.kind)) + '</b><div class="fldnote">' + esc(eatDt_(x.at)) + '</div></td>'
+        return '<tr>' + cell + '<b>' + esc(bnrAsked_(x)) + '</b><div class="fldnote">' + esc(eatDt_(x.at)) + '</div></td>'
           + cell + esc(x.statusText || x.status) + (x.why ? '<div class="fldnote">' + esc(x.why) + '</div>' : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
 }
@@ -1108,7 +1114,6 @@ function bnrCard_(){
       + (d.whyNote ? esc(d.whyNote) : 'Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or MB.') + '</div></div>';
   }
   var kind = BNR_.kind, o = d.open || {};
-  var lim = d.limits || {};
   var opt = function(v, w){ return '<option value="' + v + '"' + (kind === v ? ' selected' : '') + '>' + w + '</option>'; };
   var who = '<div class="facts"><div class="frow"><span>Kwa / For</span><b>' + esc(d.who.name) + '</b></div>'
     + '<div class="frow"><span>Wadhifa / Role</span><span>' + esc(d.who.role || '—') + '</span></div>'
@@ -1121,10 +1126,7 @@ function bnrCard_(){
     : '<div class="cleanbox">'
       + '<div class="fld"><label for="bnrKind">Unaomba nini / What are you asking for</label><select id="bnrKind" onchange="return bnrKind_(this.value)">'
         + opt('minutes', 'Dakika / Minutes') + opt('mb', 'MB') + opt('both', 'Dakika na MB / Minutes and MB') + '</select></div>'
-      + (kind !== 'mb' ? '<div class="fld"><label for="bnrMin">Dakika / Minutes (hadi / up to ' + money(lim.minutes || 0) + ')</label>'
-        + '<input id="bnrMin" type="number" inputmode="numeric" min="1" step="1" value="' + esc(BNR_.minutes) + '" oninput="BNR_.minutes=this.value"></div>' : '')
-      + (kind !== 'minutes' ? '<div class="fld"><label for="bnrMbIn">MB (hadi / up to ' + money(lim.mb || 0) + ')</label>'
-        + '<input id="bnrMbIn" type="number" inputmode="numeric" min="1" step="1" value="' + esc(BNR_.mb) + '" oninput="BNR_.mb=this.value"></div>' + bnrUsageHtml_() : '')
+      + bnrUsageHtml_()
       + '<div class="fld"><label for="bnrNote">Maelezo / Note (hiari / optional)</label>'
         + '<input id="bnrNote" type="text" maxlength="200" value="' + esc(BNR_.note) + '" oninput="BNR_.note=this.value"></div>'
       + '<button class="btn w" type="button" onclick="return bnrSend_()"' + (BNR_.busy ? ' disabled' : '') + '>' + (BNR_.busy ? 'Inatuma… / Sending…' : 'Tuma ombi / Send request') + '</button>'
@@ -1137,20 +1139,18 @@ function bnrSend_(){
   var d = BNR_.d;
   if (!d || !d.who || BNR_.busy) return false;
   var kind = BNR_.kind;
-  var mins = kind === 'mb' ? '' : String(BNR_.minutes || '').trim(), mb = kind === 'minutes' ? '' : String(BNR_.mb || '').trim();
-  if (!mins && !mb) { toast('Andika dakika au MB. / Write the minutes or the MB.', true); return false; }
   if (!BNR_.sid) BNR_.sid = bnrSid_();
   // The phone is read again at the moment of sending, so that what goes is what it holds now.
   var usage = null;
-  if (mb && bnrBridge_()) { bnrRead_(); usage = BNR_.usageState === 'read' ? BNR_.usage : null; }
-  var what = (mins ? 'dakika ' + money(mins) : '') + (mins && mb ? ' na ' : '') + (mb ? 'MB ' + money(mb) : '');
-  var whatEn = (mins ? money(mins) + ' minutes' : '') + (mins && mb ? ' and ' : '') + (mb ? money(mb) + ' MB' : '');
+  if (bnrBridge_()) { bnrRead_(); usage = BNR_.usageState === 'read' ? BNR_.usage : null; }
+  var what = kind === 'mb' ? 'MB' : kind === 'both' ? 'dakika na MB' : 'dakika';
+  var whatEn = kind === 'mb' ? 'MB' : kind === 'both' ? 'minutes and MB' : 'minutes';
   if (!confirm('Tuma ombi la ' + what + ' kwa ' + d.who.name + '? / Send a request for ' + whatEn + ' for ' + d.who.name + '?')) return false;
   BNR_.busy = true; bnrRedraw_();
   var who = { staffId: S.args.staffId || '', staffName: S.args.staffName || '', dev: hcDevice_() };
-  srv('bundleRequest', { staffId: d.who.id || who.staffId, staffName: d.who.name, dev: who.dev, minutes: mins, mb: mb, note: BNR_.note, sid: BNR_.sid, usage: usage })
+  srv('bundleRequest', { staffId: d.who.id || who.staffId, staffName: d.who.name, dev: who.dev, kind: kind, note: BNR_.note, sid: BNR_.sid, usage: usage })
     .then(function(r){
-      BNR_.busy = false; BNR_.result = r; BNR_.minutes = ''; BNR_.mb = ''; BNR_.note = ''; BNR_.sid = bnrSid_();
+      BNR_.busy = false; BNR_.result = r; BNR_.note = ''; BNR_.sid = bnrSid_();
       toast('✅ Ombi limetumwa. / The request is sent.');
       return srv('bundleMine', who).then(function(m){ BNR_.d = m; }).catch(function(){ /* the list is refreshed at the next open */ });
     })

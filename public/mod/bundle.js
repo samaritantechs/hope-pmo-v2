@@ -16,9 +16,10 @@
    ONE TAB, `bundle`, ticked on Roles & access for the accountants (the admin holds it). It lists what people
    asked for on the Advance request screen: a request for both minutes and MB is two rows, so the minutes can
    be served and the MB refused. The tick is the drawer's button, one tap on the row and one on the button.
-   Each row carries the person's talk minutes of today and of this week (the call board's own figures, a blank
-   where the board does not hold the name) and what the request carried from the phone: the apps that used the
-   most data this month. A request from a browser, from an older app or before the permission was given carries
+   A request carries NO AMOUNT (the owner, 23 Dec 2026): the accountant reads the person's week and decides.
+   Each row carries the person's talk minutes of today and of the last seven days, with the share of them spent on
+   portfolio customers (the call board's own figures, a blank where the board does not hold the name), and what the
+   request carried from the phone: the mobile data of the last seven days and the apps that used the most this month. A request from a browser, from an older app or before the permission was given carries
    none and says so. An MB request whose biggest app is on the owner's list is already refused by the system, with the
    reason in words; it can be opened again here.
    The page works out nothing and decides nothing: it draws what bundleList answers and sends the accountant's
@@ -31,7 +32,10 @@ var BN_ = { f: 'open' };
 
 function bnAt_(v){ return v ? eatDt_(v) : '—'; }
 function bnKindWord_(k){ return k === 'mb' ? 'MB' : 'Dakika / Minutes'; }
-function bnAmount_(r){ return money(r.amount) + (r.kind === 'mb' ? ' MB' : ' dakika / min'); }
+/** Only an old request carries an amount (asked before 23 Dec 2026); a new one has none to say. */
+function bnAmount_(r){ return r.amount > 0 ? money(r.amount) + (r.kind === 'mb' ? ' MB' : ' dakika / min') : ''; }
+function bnPct_(v){ return v == null ? '—' : v + '%'; }
+function bnMb_(v){ return v == null ? '—' : money(v) + ' MB'; }
 /** The words of a status are the server's (statusWords in api/_lib/bundle.js), one definition for the report and the requester's own list. */
 function bnStatusWord_(r){ return r.statusText || r.status || ''; }
 function bnMin_(v){ return v == null ? '—' : money(v); }
@@ -57,8 +61,8 @@ function bnDraw_(){
   var social = (d.social || []).join(', ') || '—';
   HEAD = '<div class="kpis">'
     + kpi('Haijahudumiwa / Not served', money(t.open || 0), 'maombi / requests')
-    + kpi('Dakika zilizoombwa / Minutes asked', money(t.openMinutes || 0), 'bado hazijahudumiwa / not served yet')
-    + kpi('MB zilizoombwa / MB asked', money(t.openMb || 0), 'bado hazijahudumiwa / not served yet')
+    + kpi('Maombi ya dakika / Minute requests', money(t.openMinuteAsks || 0), 'bado hayajahudumiwa / not served yet')
+    + kpi('Maombi ya MB / MB requests', money(t.openMbAsks || 0), 'bado hayajahudumiwa / not served yet')
     + kpi('Zimehudumiwa / Served', money(t.served || 0), 'siku ' + (d.windowDays || 45) + ' / last ' + (d.windowDays || 45) + ' days')
     + kpi('Zimekataliwa / Refused', money(t.rejected || 0), 'siku ' + (d.windowDays || 45) + ' / last ' + (d.windowDays || 45) + ' days')
     + '</div>'
@@ -74,15 +78,18 @@ function bnDraw_(){
   S.cols = [
     { key: 'at', label: 'Imeombwa / Asked', kind: 'dt' },
     col('name', 'Jina / Name'),
+    { key: 'kind', label: 'Aina / Kind', get: function(r){ return r.kind === 'mb' ? 'MB' : r.kind === 'minutes' ? 'Dakika / Minutes' : ''; } },
+    // what the accountant weighs before granting comes first (the owner, 23 Dec 2026): the last seven days. None of these figures is added up: they are a PERSON'S, and a person
+    // with a request of each kind is on two lines (total:false on every one, so the list carries no total row).
+    { key: 'talkWeek', label: 'Dakika siku 7 / Min, 7 days', kind: 'money', total: false },
+    { key: 'talkPfPct', label: 'Portfolio %', kind: 'pct', noAuto: true, total: false },
+    { key: 'weekMb', label: 'MB siku 7 / MB, 7 days', kind: 'money', total: false },
+    { key: 'status', label: 'Hali / Status', get: function(r){ return bnStatusWord_(r); } },
     { key: 'role', label: 'Wadhifa / Role', get: function(r){ return r.role || '—'; } },
     { key: 'zone', label: 'Zone', get: function(r){ return r.zone || '—'; } },
-    { key: 'kind', label: 'Aina / Kind', get: function(r){ return r.kind === 'mb' ? 'MB' : 'Dakika / Minutes'; } },
-    { key: 'amount', label: 'Kiasi / Amount', kind: 'money' },
     { key: 'topApp', label: 'Programu kuu / Top app', get: function(r){ return r.topApp ? r.topApp + ' (' + money(r.topMb || 0) + ' MB)' : '—'; } },
-    { key: 'monthMb', label: 'MB za mwezi / Month MB', kind: 'money' },
-    { key: 'talkToday', label: 'Dakika leo / Min today', kind: 'money' },
-    { key: 'talkWeek', label: 'Dakika wiki / Min week', kind: 'money' },
-    { key: 'status', label: 'Hali / Status', get: function(r){ return bnStatusWord_(r); } },
+    { key: 'monthMb', label: 'MB za mwezi / Month MB', kind: 'money', total: false },
+    { key: 'talkToday', label: 'Dakika leo / Min today', kind: 'money', total: false },
     { key: 'note', label: 'Maelezo / Note', get: function(r){ return r.note || ''; } }];
   ONROW = d.ready === false ? null : bnRow_;
   S.foot = money((d.rows || []).length) + ' maombi / requests'
@@ -129,7 +136,7 @@ function bnRow_(r){
       acts = '<button class="btn w ghost" type="button" style="margin-top:12px" onclick="return bnReopen_(\'' + esc(r.id) + '\')">Fungua tena / Open it again</button>';
     }
   }
-  drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(bnKindWord_(r.kind)) + ' · ' + esc(bnAmount_(r)) + '</div>'
+  drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(bnKindWord_(r.kind)) + (bnAmount_(r) ? ' · ' + esc(bnAmount_(r)) : '') + '</div>'
     + '<div class="facts">'
       + '<div class="frow"><span>Hali / Status</span><b>' + esc(bnStatusWord_(r)) + '</b></div>'
       + (r.why ? '<div class="frow"><span>Sababu / Reason</span><b>' + esc(r.why) + '</b></div>' : '')
@@ -140,11 +147,12 @@ function bnRow_(r){
       + '<div class="frow"><span>Tarehe / Date</span><b>' + esc(bnAt_(r.at)) + ' EAT</b></div>'
       + (r.note ? '<div class="frow"><span>Maelezo / Note</span><b>' + esc(r.note) + '</b></div>' : '')
     + '</div>'
-    + '<h4 style="margin:14px 0 4px">Dakika za maongezi / Talk minutes</h4>'
+    + '<h4 style="margin:14px 0 4px">Matumizi ya siku 7 zilizopita / Usage in the last 7 days</h4>'
     + '<div class="facts">'
-      + '<div class="frow"><span>Leo / Today</span><b>' + esc(bnMin_(r.talkToday)) + '</b></div>'
-      + '<div class="frow"><span>Wiki hii / This week</span><b>' + esc(bnMin_(r.talkWeek)) + '</b></div>'
-      + '<div class="frow"><span>Wiki hii, wateja wa portfolio / This week, portfolio customers</span><b>' + esc(bnMin_(r.talkPfWeek)) + '</b></div>'
+      + '<div class="frow"><span>Dakika za maongezi / Talk minutes</span><b>' + esc(bnMin_(r.talkWeek)) + '</b></div>'
+      + '<div class="frow"><span>Za wateja wa portfolio / To portfolio customers</span><b>' + esc(bnMin_(r.talkPfWeek)) + (r.talkPfPct == null ? '' : ' (' + esc(bnPct_(r.talkPfPct)) + ')') + '</b></div>'
+      + '<div class="frow"><span>Data ya simu / Mobile data</span><b>' + esc(bnMb_(r.weekMb)) + '</b></div>'
+      + '<div class="frow"><span>Dakika za leo / Minutes today</span><b>' + esc(bnMin_(r.talkToday)) + '</b></div>'
     + '</div>'
     + '<div class="sub">Dakika za mwezi hazipatikani: kumbukumbu za simu hukaa wiki mbili tu. / A month of minutes cannot be shown: call logs are kept about two weeks.</div>'
     + '<h4 style="margin:14px 0 4px">Programu zilizotumia data nyingi mwezi huu / Apps that used the most data this month</h4>'

@@ -130,8 +130,8 @@ const lastDrawer = h => h.drawers.filter(d => d !== 'closed').pop();
 
 const REQUESTS = () => [
   row({ id: 'a1' }),
-  row({ id: 'a2', kind: 'mb', amount: 1500, staff_id: F2, staff_name: 'DEMO OFFICER <B>TWO</B>', note: 'for <i>the</i> field', created_at: iso(NOW - 3 * HOUR),
-    data_usage: { since: MONTH_START, until: NOW - 5 * MIN, total: 4570, apps: [{ app: 'WhatsApp <b>x</b>', pkg: 'com.w', mb: 3200 }, { app: 'Chrome', pkg: 'com.c', mb: 700 }] }, top_app: 'WhatsApp <b>x</b>', top_app_mb: 3200 }),
+  row({ id: 'a2', kind: 'mb', amount: 0, staff_id: F2, staff_name: 'DEMO OFFICER <B>TWO</B>', note: 'for <i>the</i> field', created_at: iso(NOW - 3 * HOUR),
+    data_usage: { since: MONTH_START, until: NOW - 5 * MIN, total: 4570, week: { since: NOW - 7 * DAY, until: NOW - 5 * MIN, total: 1234 }, apps: [{ app: 'WhatsApp <b>x</b>', pkg: 'com.w', mb: 3200 }, { app: 'Chrome', pkg: 'com.c', mb: 700 }] }, top_app: 'WhatsApp <b>x</b>', top_app_mb: 3200 }),
   row({ id: 'a3', status: 'served', decided_by: 'DEMO ACCOUNTANT ONE', decided_at: iso(NOW - HOUR), staff_id: M1, staff_name: 'DEMO MANAGER ONE', staff_role: 'Manager - KONGOWE', created_at: iso(NOW - DAY) }),
   row({ id: 'a4', status: 'rejected', auto: true, reject_reason: 'The app that used the most data is Instagram', decided_by: 'MFUMO / SYSTEM', decided_at: iso(NOW - 2 * DAY), kind: 'mb', amount: 800, staff_id: F2, staff_name: 'DEMO OFFICER <B>TWO</B>', created_at: iso(NOW - 2 * DAY),
     top_app: 'Instagram', top_app_mb: 3200, data_usage: { since: MONTH_START, until: NOW - 2 * DAY, total: 3300, apps: [{ app: 'Instagram', pkg: 'com.i', mb: 3200 }] } }),
@@ -155,7 +155,7 @@ test('OPENING THE REPORT asks the server ONCE; the head has the figures, the pil
   assert.deepEqual(h.calls.map(c => c[0]), ['bundleList'], 'one request and no other'); assert.deepEqual(h.calls[0][1], {});
   const head = h.win.HEAD;
   assert.match(head, /<kpi>Haijahudumiwa \/ Not served\|2\|maombi \/ requests<\/kpi>/);
-  assert.match(head, /<kpi>Dakika zilizoombwa \/ Minutes asked\|30\|/); assert.match(head, /<kpi>MB zilizoombwa \/ MB asked\|1,500\|/);
+  assert.match(head, /<kpi>Maombi ya dakika \/ Minute requests\|1\|/); assert.match(head, /<kpi>Maombi ya MB \/ MB requests\|1\|/);
   assert.match(head, /<kpi>Zimehudumiwa \/ Served\|1\|siku 45 \/ last 45 days<\/kpi>/); assert.match(head, /<kpi>Zimekataliwa \/ Refused\|2\|/);
   for (const [k, label, n] of [['open', 'Haijahudumiwa / Not served', 2], ['served', 'Imehudumiwa / Served', 1], ['rejected', 'Imekataliwa / Refused', 2], ['all', 'Zote / All', 5]]) {
     assert.ok(head.includes('onclick="return bnFilter_(\'' + k + '\')"') && head.includes(label + ' (' + n + ')'), 'the pill ' + k);
@@ -165,7 +165,11 @@ test('OPENING THE REPORT asks the server ONCE; the head has the figures, the pil
   assert.deepEqual(h.win.S.rows.map(r => r.id), ['a1', 'a2'], 'the open ones, newest first');
   assert.equal(typeof h.win.ONROW, 'function'); assert.equal(h.win.ONROW.name, 'bnRow_');
   const cols = h.win.S.cols;
-  assert.deepEqual(J(cols.map(c => c.key)), ['at', 'name', 'role', 'zone', 'kind', 'amount', 'topApp', 'monthMb', 'talkToday', 'talkWeek', 'status', 'note']);
+  assert.deepEqual(J(cols.map(c => c.key)), ['at', 'name', 'kind', 'talkWeek', 'talkPfPct', 'weekMb', 'status', 'role', 'zone', 'topApp', 'monthMb', 'talkToday', 'note']);
+  for (const k of ['talkWeek', 'talkPfPct', 'weekMb', 'monthMb', 'talkToday']) assert.equal(cols.find(c => c.key === k).total, false, k + ' is a person\'s figure and is never added up');
+  const one_ = h.win.S.rows.find(r => r.id === 'a1');
+  assert.deepEqual([one_.talkWeek, one_.talkPfPct, one_.weekMb], [40, 75, null], 'seven days of talk, the portfolio share, and no data read for this one');
+  assert.equal(h.win.S.rows.find(r => r.id === 'a2').weekMb, 1234);
   for (const r of h.win.S.rows) for (const c of cols) if (c.get) assert.doesNotThrow(() => c.get(r), c.key);
   const two = h.win.S.rows.find(r => r.id === 'a2');
   assert.equal(cols.find(c => c.key === 'topApp').get(two), 'WhatsApp <b>x</b> (3,200 MB)'); assert.equal(cols.find(c => c.key === 'kind').get(two), 'MB');
@@ -186,7 +190,10 @@ test('A ROW OPENS THE PERSON: talk minutes with a dash where nothing is known, t
   const open = id => { h.win.ONROW(h.win.S.rows.find(r => r.id === id)); return lastDrawer(h); };
   const one = open('a1');
   assert.match(one, /<h3>DEMO OFFICER ONE<\/h3>/);
-  assert.match(one, /<span>Leo \/ Today<\/span><b>11<\/b>/); assert.match(one, /<span>Wiki hii \/ This week<\/span><b>40<\/b>/);
+  assert.match(one, /<div class="sub">Dakika \/ Minutes · 30 dakika \/ min<\/div>/, 'a request made with an amount keeps saying it');
+  assert.match(one, /Matumizi ya siku 7 zilizopita \/ Usage in the last 7 days/);
+  assert.match(one, /<span>Dakika za maongezi \/ Talk minutes<\/span><b>40<\/b>/); assert.match(one, /<span>Za wateja wa portfolio \/ To portfolio customers<\/span><b>30 \(75%\)<\/b>/);
+  assert.match(one, /<span>Data ya simu \/ Mobile data<\/span><b>—<\/b>/); assert.match(one, /<span>Dakika za leo \/ Minutes today<\/span><b>11<\/b>/);
   assert.match(one, /Hakuna data ya matumizi iliyosomwa kwenye simu/, 'a request that carried no usage says so');
   assert.match(one, /onclick="return bnServe_\('a1', true\)">✅ Weka alama ya imehudumiwa \/ Tick as served<\/button>/);
   assert.match(one, /id="bnWhy"/); assert.match(one, /onclick="return bnReject_\('a1'\)">⛔ Kataa ombi \/ Refuse the request<\/button>/);
@@ -194,7 +201,9 @@ test('A ROW OPENS THE PERSON: talk minutes with a dash where nothing is known, t
   assert.ok(!/<B>TWO<\/B>|<i>the<\/i>|<b>x<\/b>/.test(two), 'what a person typed is text, never markup');
   assert.ok(two.includes('DEMO OFFICER &lt;B&gt;TWO&lt;/B&gt;') && two.includes('for &lt;i&gt;the&lt;/i&gt; field') && two.includes('WhatsApp &lt;b&gt;x&lt;/b&gt;'));
   assert.match(two, /<td>Chrome<\/td><td>700<\/td>/); assert.match(two, /<b>4,570 MB<\/b> · ilisomwa \/ read EAT 2026-12-21 08:55 EAT/);
-  assert.match(two, /<span>Leo \/ Today<\/span><b>—<\/b>/, 'the board does not hold this name: a dash');
+  assert.match(two, /<div class="sub">MB<\/div>/, 'a new request says no amount');
+  assert.match(two, /<span>Data ya simu \/ Mobile data<\/span><b>1,234 MB<\/b>/, 'seven days of data beside the month\'s');
+  assert.match(two, /<span>Dakika za maongezi \/ Talk minutes<\/span><b>—<\/b>/, 'the board does not hold this name: a dash');
   const served = open('a3');
   assert.match(served, /Aliyeamua \/ Decided by<\/span><b>DEMO ACCOUNTANT ONE · EAT 2026-12-21 08:00 EAT<\/b>/);
   assert.match(served, /bnServe_\('a3', false\)">Ondoa alama ya imehudumiwa \/ Take the tick off<\/button>/); assert.ok(!/bnReject_|bnWhy/.test(served));
@@ -224,7 +233,8 @@ test('A BOARD THAT CANNOT BE READ IS SAID ON THE SCREEN, and the minutes are das
     const h = load(REPORT_SRC, mkdb({ bundle_requests: REQUESTS() }, { rpc: { call_board_rollup: null } }), ACC);
     await h.win.VIEWS.bundle();
     assert.match(h.win.HEAD, /Dakika za maongezi hazipatikani sasa.*Talk minutes cannot be read right now/s);
-    h.win.ONROW(h.win.S.rows[0]); assert.match(lastDrawer(h), /<span>Leo \/ Today<\/span><b>—<\/b>/);
+    h.win.ONROW(h.win.S.rows[0]); assert.match(lastDrawer(h), /<span>Dakika za leo \/ Minutes today<\/span><b>—<\/b>/);
+    assert.match(lastDrawer(h), /<span>Dakika za maongezi \/ Talk minutes<\/span><b>—<\/b>/);
   } finally { console.warn = warn; }
 });
 
@@ -293,10 +303,10 @@ test('THE CARD IS ASKED BESIDE THE UNCHANGED SCREEN AND DRAWN UNDER IT: one more
   assert.ok(card.includes(TD + '<b>30 dakika / minutes</b>'), 'minutes read as minutes');
   assert.ok(card.includes('<div class="fldnote">DEMO REASON &lt;b&gt;x&lt;/b&gt;</div></td></tr>'), 'the reason of a refusal is under its status, as text');
   assert.ok(!card.includes('OF THE SYSTEM') && card.includes('<div class="fldnote">Ombi la MB limekataliwa. Wasiliana na wahasibu. / The MB request was refused. Please see the accountants.</div>'), 'a refusal the system made says only that it was refused');
-  assert.match(card, /hadi \/ up to 10,000/, 'the ceilings are the server\'s');
+  assert.ok(!/type="number"|bnrMin|bnrMbIn|hadi \/ up to/.test(card), 'no amount is typed (the owner, 23 Dec 2026)');
   assert.ok(!/undefined|NaN|\bnull\b/.test(card), 'no stray word');
   // every control is an inline handler: nothing is wired once and lost by a repaint
-  for (const id of ['bnrKind', 'bnrMin', 'bnrNote']) assert.ok(new RegExp('id="' + id + '"[^>]*\\bon(change|input)=').test(card), id + ' is inline');
+  for (const id of ['bnrKind', 'bnrNote']) assert.ok(new RegExp('id="' + id + '"[^>]*\\bon(change|input)=').test(card), id + ' is inline');
 });
 
 test('A SECOND LOAD OF THE SCREEN DRAWS ONE CARD: a tap on the refresh button or the menu while the first load is still coming leaves the card once, and an older answer that arrives last changes nothing (handbook Part 298)', async () => {
@@ -324,19 +334,18 @@ test('A SECOND LOAD OF THE SCREEN DRAWS ONE CARD: a tap on the refresh button or
   assert.equal(h.run('BNR_.d.who.name'), 'DEMO FOURTH LOAD', 'nor does it change who the card would send for');
 });
 
-test('WHAT WAS TYPED SURVIVES A REPAINT: the boxes write into the card\'s own state, and the card drawn again shows them; changing the kind keeps the note', async () => {
+test('WHAT WAS TYPED SURVIVES A REPAINT: the note writes into the card\'s own state, the card drawn again shows it, and changing the kind keeps it', async () => {
   const h = load(ADV_SRC, mkdb(), FO, { view: 'advreq' });
   let head = await openCard(h);
-  h.fire(cardOf(head), 'bnrMin', 'oninput', '45'); h.fire(cardOf(head), 'bnrNote', 'oninput', 'for the "field" <b>work</b>');
+  h.fire(cardOf(head), 'bnrNote', 'oninput', 'for the "field" <b>work</b>');
   h.mount('bnrHost');
   h.fire(cardOf(head), 'bnrKind', 'onchange', 'both');
   head = h.win.HEAD;
-  assert.match(head, /<option value="both" selected>/); assert.match(head, /id="bnrMin"[^>]*value="45"/); assert.match(head, /id="bnrMbIn"/);
+  assert.match(head, /<option value="both" selected>/); assert.ok(!/type="number"/.test(cardOf(head)), 'no box for an amount, whatever is asked');
   assert.ok(head.includes('value="for the &quot;field&quot; &lt;b&gt;work&lt;/b&gt;"'), 'a note is text in an attribute');
-  assert.ok(h.els.bnrHost.outerHTML.startsWith('<div class="card" id="bnrHost"') && h.els.bnrHost.outerHTML.includes('value="45"'), 'the card on the page is drawn again where it stands');
-  h.fire(cardOf(head), 'bnrMbIn', 'oninput', '1500');
+  assert.ok(h.els.bnrHost.outerHTML.startsWith('<div class="card" id="bnrHost"') && h.els.bnrHost.outerHTML.includes('value="for the'), 'the card on the page is drawn again where it stands');
   h.fire(cardOf(head), 'bnrKind', 'onchange', 'mb');
-  assert.ok(!/id="bnrMin"/.test(h.win.HEAD) && /id="bnrMbIn"[^>]*value="1500"/.test(h.win.HEAD), 'MB only: the minutes box is gone, the MB box keeps its number');
+  assert.match(h.win.HEAD, /<option value="mb" selected>/);
   h.fire(cardOf(h.win.HEAD), 'bnrKind', 'onchange', 'nonsense');
   assert.match(h.win.HEAD, /<option value="minutes" selected>/, 'a kind the page does not know is minutes');
 });
@@ -365,29 +374,27 @@ test('A CARD THAT CANNOT BE HAD SAYS SO ON ITSELF AND THE SCREEN IS NOT MOVED: a
   assert.match(cardOf(await openCard(view)), /Msimbo wa kutazama tu hauwezi kuomba/); assert.ok(!/bnrSend_/.test(cardOf(view.win.HEAD)));
 });
 
-test('SENDING: the confirmation names the person and the amounts, the ask carries the person\'s ID, the number of the press and the note; the answer is kept on the card and the card is asked again; one press sent twice is one request', async () => {
+test('SENDING: the confirmation names the person and what is asked, the ask carries the kind, the person\'s ID, the number of the press and the note, and NO AMOUNT; the card is asked again; one press sent twice is one request', async () => {
   const db = mkdb();
   const h = load(ADV_SRC, db, FO, { view: 'advreq' });
   let head = await openCard(h); h.mount('bnrHost');
-  // nothing typed: nothing is sent
-  assert.equal(h.win.bnrSend_(), false); assert.deepEqual(h.toasts.pop(), ['Andika dakika au MB. / Write the minutes or the MB.', true]); assert.equal(h.calls.length, 1);
-  h.fire(cardOf(head), 'bnrMin', 'oninput', '30'); h.fire(cardOf(head), 'bnrNote', 'oninput', 'for the field');
+  h.fire(cardOf(head), 'bnrNote', 'oninput', 'for the field');
   h.win.bnrSend_(); await settle();
-  assert.match(h.confirms[0], /^Tuma ombi la dakika 30 kwa DEMO OFFICER ONE\? \/ Send a request for 30 minutes for DEMO OFFICER ONE\?$/);
+  assert.match(h.confirms[0], /^Tuma ombi la dakika kwa DEMO OFFICER ONE\? \/ Send a request for minutes for DEMO OFFICER ONE\?$/);
   const sent = h.calls.find(c => c[0] === 'bundleRequest');
-  assert.deepEqual(Object.keys(sent[1]).sort(), ['dev', 'mb', 'minutes', 'note', 'sid', 'staffId', 'staffName', 'usage']);
-  assert.equal(sent[1].staffId, F1); assert.equal(sent[1].staffName, 'DEMO OFFICER ONE'); assert.equal(sent[1].dev, 'dev1'); assert.equal(sent[1].minutes, '30'); assert.equal(sent[1].mb, ''); assert.equal(sent[1].note, 'for the field'); assert.equal(sent[1].usage, null, 'a browser sends no usage');
+  assert.deepEqual(Object.keys(sent[1]).sort(), ['dev', 'kind', 'note', 'sid', 'staffId', 'staffName', 'usage']);
+  assert.equal(sent[1].staffId, F1); assert.equal(sent[1].staffName, 'DEMO OFFICER ONE'); assert.equal(sent[1].dev, 'dev1'); assert.equal(sent[1].kind, 'minutes'); assert.equal(sent[1].note, 'for the field'); assert.equal(sent[1].usage, null, 'a browser sends no usage');
   assert.match(sent[1].sid, /^s[a-z0-9]{6,}$/);
   assert.deepEqual(h.toasts.pop(), ['✅ Ombi limetumwa. / The request is sent.', false]);
-  assert.equal(db._dump('bundle_requests').length, 1);
+  assert.equal(db._dump('bundle_requests').length, 1); assert.equal(db._dump('bundle_requests')[0].amount, 0);
   assert.equal(h.calls.filter(c => c[0] === 'bundleMine').length, 2, 'the card is asked again for the list');
   const card = cardOf(h.win.HEAD);
-  assert.match(card, /✅ 30 dakika \/ min: limetumwa kwa wahasibu/); assert.match(card, /Una ombi ambalo halijahudumiwa: dakika \/ minutes/);
-  assert.match(card, /Maombi yako ya karibuni/); assert.ok(!/id="bnrMin"[^>]*value="30"/.test(card), 'the boxes are empty again after a request');
-  assert.match(card, /<b>30 dakika \/ minutes<\/b><div class="fldnote">[^<]*<\/div><\/td><td style="white-space:normal;vertical-align:top">⬜ Haijahudumiwa \/ Not served<\/td>/);
+  assert.match(card, /✅ Dakika \/ Minutes: limetumwa kwa wahasibu/); assert.match(card, /Una ombi ambalo halijahudumiwa: dakika \/ minutes/);
+  assert.match(card, /Maombi yako ya karibuni/); assert.ok(!/value="for the field"/.test(card), 'the note is empty again after a request');
+  assert.match(card, /<b>Dakika \/ Minutes<\/b><div class="fldnote">[^<]*<\/div><\/td><td style="white-space:normal;vertical-align:top">⬜ Haijahudumiwa \/ Not served<\/td>/);
   // the same press sent twice at once: one request, and the card says it was already sent
   const sid = sent[1].sid;
-  const r2 = await portalApiTwice(db, FO, { dev: 'dev1', mb: '200', sid });
+  const r2 = await portalApiTwice(db, FO, { dev: 'dev1', kind: 'mb', sid });
   assert.equal(db._dump('bundle_requests').filter(x => x.kind === 'mb').length, 1, 'one MB request, however many times the one press arrived'); assert.ok(r2.some(x => x.status === 'fulfilled'));
 });
 async function portalApiTwice(db, user, args) {
@@ -395,64 +402,56 @@ async function portalApiTwice(db, user, args) {
   return out.map(o => ({ status: o.status, value: o.value, reason: o.reason }));
 }
 
-test('INSIDE THE INSTALLED APP THE PHONE\'S READING GOES WITH AN MB REQUEST AND NOTHING OF IT IS SHOWN: read a moment after the screen is drawn, only for MB, from the first of the month; the server refuses what its list refuses and the person is told only that it was refused', async () => {
+test('INSIDE THE INSTALLED APP THE PHONE\'S READING GOES WITH A REQUEST AND NOTHING OF IT IS SHOWN: read a moment after the screen is drawn and again at the send, the month and the last seven days; the server refuses what its list refuses and the person is told only that it was refused', async () => {
   const apps = [{ pkg: 'com.instagram.android', app: 'Instagram', mb: 3200.4 }, { pkg: 'com.whatsapp', app: 'WhatsApp', mb: 900 }, { pkg: 'com.x', app: 'Tiny', mb: 0.1 }];
   const db = mkdb();
   const h = load(ADV_SRC, db, FO, { view: 'advreq', bridge: { access: true, usage: { apps } } });
   let head = await openCard(h); h.mount('bnrHost'); h.mount('bnrUsage');
-  assert.deepEqual(h.bridgeCalls, [], 'the phone is not asked while the screen is drawn, nor for minutes');
-  assert.equal(h.timers.length, 0, 'and nothing is set to ask it a moment later while the request is for minutes'); await h.pause(); assert.deepEqual(h.bridgeCalls, [], 'not even when the moment has passed');
-  assert.match(cardOf(head), /id="bnrMin"/); assert.ok(!/id="bnrUsage"/.test(cardOf(head)), 'no phone panel for a minutes request');
-  h.fire(cardOf(head), 'bnrKind', 'onchange', 'mb');
-  assert.match(h.win.HEAD, /<div id="bnrUsage"><\/div>/, 'nothing is said while the phone is read'); assert.deepEqual(h.timers.map(t => t.ms), [80]);
+  assert.deepEqual(h.bridgeCalls, [], 'the phone is not asked while the screen is drawn');
+  assert.match(cardOf(head), /<div id="bnrUsage"><\/div>/, 'nothing is said while the phone is read'); assert.deepEqual(h.timers.map(t => t.ms), [80]);
   await h.pause();
-  assert.deepEqual(h.bridgeCalls.map(c => c[0]), ['hasUsageAccess', 'getAppUsage']);
+  assert.deepEqual(h.bridgeCalls.map(c => c[0]), ['hasUsageAccess', 'getAppUsage', 'getAppUsage']);
   assert.deepEqual(h.bridgeCalls[1].slice(1), [MONTH_START, NOW, 60], 'the first of this month (East Africa time) to now, the biggest sixty');
+  assert.deepEqual(h.bridgeCalls[2].slice(1), [NOW - 7 * DAY, NOW, 60], 'and the last seven days');
   assert.match(h.win.HEAD, /<div id="bnrUsage"><\/div>/, 'and nothing of what was read is drawn'); assert.ok(!/Instagram|WhatsApp|Tiny|3,200|<table/.test(cardOf(h.win.HEAD)), 'no app, no figure, no table');
-  h.fire(cardOf(h.win.HEAD), 'bnrMbIn', 'oninput', '1500');
+  h.fire(cardOf(h.win.HEAD), 'bnrKind', 'onchange', 'mb'); await h.pause();
+  h.bridgeCalls.length = 0;
   h.win.bnrSend_(); await settle();
   const sent = h.calls.find(c => c[0] === 'bundleRequest')[1];
-  assert.equal(sent.usage.since, MONTH_START); assert.equal(sent.usage.until, NOW); assert.equal(sent.usage.apps.length, 3); assert.equal(sent.minutes, ''); assert.equal(sent.mb, '1500');
-  assert.deepEqual(h.bridgeCalls.map(c => c[0]), ['hasUsageAccess', 'getAppUsage', 'getAppUsage'], 'read again at the moment of sending, so that what goes is what the phone holds now');
+  assert.equal(sent.usage.since, MONTH_START); assert.equal(sent.usage.until, NOW); assert.equal(sent.usage.apps.length, 3); assert.equal(sent.kind, 'mb');
+  assert.equal(sent.usage.week.since, NOW - 7 * DAY); assert.equal(sent.usage.week.apps.length, 3);
+  assert.deepEqual(h.bridgeCalls.map(c => c[0]), ['getAppUsage', 'getAppUsage'], 'read again at the moment of sending, the month and the week, so that what goes is what the phone holds now');
   const w = db._dump('bundle_requests')[0];
-  assert.equal(w.status, 'rejected'); assert.equal(w.auto, true); assert.equal(w.top_app, 'Instagram');
+  assert.equal(w.status, 'rejected'); assert.equal(w.auto, true); assert.equal(w.top_app, 'Instagram'); assert.equal(w.amount, 0); assert.equal(w.data_usage.week.total, 4100);
   const card = cardOf(h.win.HEAD);
-  assert.match(card, /⛔ 1,500 MB: Ombi la MB limekataliwa\. Wasiliana na wahasibu\. \/ The MB request was refused\. Please see the accountants\./, 'the person reads that it was refused, on the card, where a toast would be gone');
-  assert.match(card, /<b>1,500 MB<\/b><div class="fldnote">[^<]*<\/div><\/td><td style="white-space:normal;vertical-align:top">⛔ Imekataliwa \/ Refused<div class="fldnote">/, 'refused, with the reason under it');
+  assert.match(card, /⛔ MB: Ombi la MB limekataliwa\. Wasiliana na wahasibu\. \/ The MB request was refused\. Please see the accountants\./, 'the person reads that it was refused, on the card, where a toast would be gone');
+  assert.match(card, /<b>MB<\/b><div class="fldnote">[^<]*<\/div><\/td><td style="white-space:normal;vertical-align:top">⛔ Imekataliwa \/ Refused<div class="fldnote">/, 'refused, with the reason under it');
   assert.deepEqual(findWords(card, DATA_WORDS), [], 'and nothing of the phone, the apps or the list is told, before or after');
 });
 
-test('A REQUEST FOR MINUTES ALONE NEVER TOUCHES THE PHONE: inside the app, with the permission given and apps to read, it reads nothing and sends no usage; a request for both reads and sends it', async () => {
+test('A REQUEST FOR MINUTES CARRIES THE READING TOO (the accountant weighs the week before granting), and a minutes request is never refused by the list of apps', async () => {
   const apps = [{ pkg: 'com.instagram.android', app: 'Instagram', mb: 3200 }];
-  const h = load(ADV_SRC, mkdb(), FO, { view: 'advreq', bridge: { access: true, usage: { apps } } });
-  const head = await openCard(h); h.mount('bnrHost');
-  h.fire(cardOf(head), 'bnrMin', 'oninput', '30'); h.win.bnrSend_(); await settle(); await h.pause();
+  const db = mkdb();
+  const h = load(ADV_SRC, db, FO, { view: 'advreq', bridge: { access: true, usage: { apps } } });
+  await openCard(h); h.mount('bnrHost'); h.mount('bnrUsage'); await h.pause();
+  h.win.bnrSend_(); await settle(); await h.pause();
   const sent = h.calls.find(c => c[0] === 'bundleRequest')[1];
-  assert.equal(sent.usage, null, 'minutes carry no data usage'); assert.equal(sent.mb, ''); assert.equal(sent.minutes, '30');
-  assert.deepEqual(h.bridgeCalls, [], 'the phone was not asked anything');
+  assert.equal(sent.kind, 'minutes'); assert.equal(sent.usage.apps.length, 1); assert.equal(sent.usage.week.apps.length, 1);
   assert.equal(h.run('BNR_.result').requests[0].status, 'open'); assert.ok(!('usage' in h.run('BNR_.result')), 'the answer says nothing of the phone');
-  // both: the MB row is the one the apps are for, so the phone is read and the apps go
-  const both = load(ADV_SRC, mkdb(), FO, { view: 'advreq', bridge: { access: true, usage: { apps } } });
-  const head2 = await openCard(both); both.mount('bnrHost'); both.mount('bnrUsage');
-  both.fire(cardOf(head2), 'bnrKind', 'onchange', 'both'); await both.pause();
-  both.fire(cardOf(both.win.HEAD), 'bnrMin', 'oninput', '20'); both.fire(cardOf(both.win.HEAD), 'bnrMbIn', 'oninput', '700');
-  both.win.bnrSend_(); await settle();
-  const sent2 = both.calls.find(c => c[0] === 'bundleRequest')[1];
-  assert.equal(sent2.minutes, '20'); assert.equal(sent2.mb, '700'); assert.equal(sent2.usage.apps.length, 1, 'the apps go with a request that asks for MB');
+  assert.equal(db._dump('bundle_requests')[0].data_usage.week.total, 3200);
 });
 
 test('THE NUMBER OF A PRESS: kept when the request failed (a retry of a lost answer is then the same request), and a new one for the next request after one that went through', async () => {
   let n = 0;
   const db = mkdb();
   const h = load(ADV_SRC, db, FO, { view: 'advreq', answer: fn => (fn === 'bundleRequest' && ++n === 1 ? new Error('network') : undefined) });
-  const head = await openCard(h); h.mount('bnrHost');
-  h.fire(cardOf(head), 'bnrMin', 'oninput', '30');
+  await openCard(h); h.mount('bnrHost');
   h.win.bnrSend_(); await settle();
   assert.equal(h.toasts.pop()[1], true, 'the first try failed and said so'); assert.equal(db._dump('bundle_requests').length, 0);
   h.win.bnrSend_(); await settle();
   assert.equal(db._dump('bundle_requests').length, 1, 'the second try went through');
   // the next request is another press: an MB request this time (a minutes one would be told one is open already)
-  h.fire(cardOf(h.win.HEAD), 'bnrKind', 'onchange', 'mb'); h.fire(cardOf(h.win.HEAD), 'bnrMbIn', 'oninput', '100');
+  h.fire(cardOf(h.win.HEAD), 'bnrKind', 'onchange', 'mb');
   h.win.bnrSend_(); await settle();
   const sids = h.calls.filter(c => c[0] === 'bundleRequest').map(c => c[1].sid);
   assert.equal(sids.length, 3);
@@ -468,7 +467,7 @@ test('THE CARD DRAWS NOTHING OF WHAT THE PHONE READ, and sends every app the pho
   h.fire(cardOf(head), 'bnrKind', 'onchange', 'mb'); await h.pause();
   assert.match(h.win.HEAD, /<div id="bnrUsage"><\/div>/);
   assert.ok(!/App\d|<table/.test(cardOf(h.win.HEAD)), 'no app is named and no table is drawn');
-  h.fire(cardOf(h.win.HEAD), 'bnrMbIn', 'oninput', '100'); h.win.bnrSend_(); await settle();
+  h.win.bnrSend_(); await settle();
   assert.equal(h.calls.find(c => c[0] === 'bundleRequest')[1].usage.apps.length, 9, 'all nine go: the server keeps what it keeps');
 });
 
@@ -492,7 +491,7 @@ test('THE PERSON IS ASKED ONLY TO ALLOW AUTO UPDATES, OR TO UPDATE THE APP, AND 
     assert.match(h.win.HEAD, re, what);
     assert.ok(!/undefined|NaN|\bnull\b/.test(cardOf(h.win.HEAD)), what + ': no stray word');
     assert.deepEqual(findWords(cardOf(h.win.HEAD), DATA_WORDS), [], what + ': nothing of the phone is told');
-    h.fire(cardOf(h.win.HEAD), 'bnrMbIn', 'oninput', '300'); h.win.bnrSend_(); await settle();
+    h.win.bnrSend_(); await settle();
     const sent = h.calls.find(c => c[0] === 'bundleRequest')[1];
     if (read) assert.deepEqual(J(sent.usage.apps), [], what + ': a read with no app is a read, and goes');
     else assert.equal(sent.usage, null, what + ': goes without the reading');
@@ -545,19 +544,19 @@ test('A REQUEST THE SERVER REFUSES IS SAID AND THE BUTTON IS GIVEN BACK; a reque
   const db = mkdb({ bundle_requests: [row({ id: 'open1' })] });
   const h = load(ADV_SRC, db, FO, { view: 'advreq' });
   let head = await openCard(h); h.mount('bnrHost');
-  h.fire(cardOf(head), 'bnrMin', 'oninput', '30'); h.win.bnrSend_(); await settle();
+  h.win.bnrSend_(); await settle();
   assert.equal(h.toasts.length, 1); assert.equal(h.toasts[0][1], true); assert.match(h.toasts[0][0], /Tayari una ombi la dakika/);
   assert.ok(!/disabled/.test(cardOf(h.win.HEAD)), 'the button is given back'); assert.equal(db._dump('bundle_requests').length, 1);
   // a request the server answers with `again`
   const h2 = load(ADV_SRC, mkdb(), FO, { view: 'advreq', answer: fn => (fn === 'bundleRequest' ? { name: 'DEMO OFFICER ONE', requests: [{ id: 'x', kind: 'minutes', amount: 30, status: 'open', auto: false, why: null }], again: true, usage: 'none', usageNote: null } : undefined) });
-  const head2 = await openCard(h2); h2.mount('bnrHost');
-  h2.fire(cardOf(head2), 'bnrMin', 'oninput', '30'); h2.win.bnrSend_(); await settle();
+  await openCard(h2); h2.mount('bnrHost');
+  h2.win.bnrSend_(); await settle();
   assert.match(cardOf(h2.win.HEAD), /Ombi hili lilishatumwa\. \/ This request was already sent\./);
   // while a request is on its way the button says so and is off; a second press is not sent
   let release; const slow = new Promise(r => { release = r; });
   const h3 = load(ADV_SRC, mkdb(), FO, { view: 'advreq', answer: fn => (fn === 'bundleRequest' ? slow : undefined) });
-  const head3 = await openCard(h3); h3.mount('bnrHost');
-  h3.fire(cardOf(head3), 'bnrMin', 'oninput', '30'); h3.win.bnrSend_(); await settle();
+  await openCard(h3); h3.mount('bnrHost');
+  h3.win.bnrSend_(); await settle();
   assert.match(h3.win.HEAD, /<button class="btn w" type="button" onclick="return bnrSend_\(\)" disabled>Inatuma… \/ Sending…<\/button>/);
   h3.win.bnrSend_(); await settle(); assert.equal(h3.calls.filter(c => c[0] === 'bundleRequest').length, 1, 'a second press while one is on its way sends nothing');
   release({ name: 'x', requests: [], again: false }); await settle();
