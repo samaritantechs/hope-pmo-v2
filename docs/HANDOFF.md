@@ -19622,3 +19622,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **4. Cost.** None on the server. A handset fetches the new page once, as for any phone change.
 
 **5. Checked.** A test of the line; the kept browser check `tools/browser-checks/call-driver.mjs` with the new check: 81 of 81.
+
+## Part 304 -- the visit check is on the imprest's own card (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "Shouldnt visit check be inside imprest card?"
+
+**2. What was seen.** A visit is the photos one imprest follow-up trip holds of one customer (Part 275). The card of that imprest already lists the trip's customers and how many photos each has (Part 243), but the verdict could be given only on its own tab, Visit check, under Management.
+
+**3. Put right** (`public/mod/imprest.js`, `public/mod/visitchk.js`, `api/_lib/visits.js`, `BUILD 2026-12-23-d`; no SQL). On the card of a follow-up imprest (the details card and the check card; not while pending or rejected), a person who holds Visit check has a section "Ukaguzi wa ziara / Visit check" with a button that lists that trip's visits: customer, REF, photos, whether they paid after, the verdict. "Angalia / Check" opens the same visit card as the tab (photos, Verify, Reject, Undo); deciding, or "Back to the imprest", returns to the imprest and reads its list again. Nothing is asked of the server until the button is pressed. `visitCheckList` takes a trip's id and reads that trip alone, with the same window, teams, rule and gate; nobody checks their own visit, and a view-only code decides nothing.
+
+**4. The tab stays** as the list of everything waiting: the person who checks may hold no imprest screen, and removing it would shut them out.
+
+**5. Helper.** The card and the ready answer about visit photos and points, and the screen's line in the helper's glossary, say the check is also on the imprest card.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. Only on the button: the visit list of one trip (the reads the tab makes, narrowed to that trip, so fewer rows). No writes added, no cache touched.
+
+**7. Checked.** Tests of the one-trip list (teams, another trip, a bad id, a person without the tab), of when the button shows and of open, verify and back; the kept browser check `tools/browser-checks/portal-visit-check.mjs` with the imprest card on a computer and at 390 pixels: 37 of 37.

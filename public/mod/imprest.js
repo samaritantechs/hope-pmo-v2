@@ -245,6 +245,19 @@ function imprestScopeLine_(r){
   return '<tr><td class="mut" style="font-size:11px;white-space:nowrap">Madhumuni na upeo / Purpose and scope</td><td style="white-space:normal">' + imprestScopeWords_(r) + '</td></tr>'
     + (imprestHasFuList_(r) ? '<tr><td colspan="2" style="padding:0">' + imprestFuListHtml_(r) + '</td></tr>' : '');
 }
+/* THE VISIT CHECK ON THE TRIP'S OWN CARD (handbook Part 304). "Shouldnt visit check be inside imprest card?" -- the owner, 23 Dec 2026.
+   For whoever holds Visit check, on the card of a follow-up imprest: a button lists that trip's visits (public/mod/visitchk.js). Nothing is asked until it is pressed. */
+function imprestVisitHtml_(r){
+  if (!imprestHasFuList_(r) || r.status === 'pending' || r.status === 'rejected' || !(typeof allowed === 'function' && allowed('visitchk'))) return '';
+  return '<h4 style="margin:12px 0 4px">Ukaguzi wa ziara / Visit check</h4>'
+    + '<div style="white-space:normal;max-width:calc(100vw - 32px)">'
+    + '<button type="button" class="btn sm ghost imp-vkc-open" onclick="imprestVisits_(\'' + esc(r.id) + '\', this)">Onyesha ziara za safari hii / Show this trip\'s visits</button>'
+    + '<div class="imp-vkc" data-trip="' + esc(r.id) + '" style="margin-top:6px"></div></div>';
+}
+function imprestVisits_(id, btn){
+  if (btn) btn.disabled = true;
+  modLoad_('visitchk').then(function(){ vkcTripShow_(id, btn); }, function(e){ if (btn) btn.disabled = false; toast(String((e && e.message) || e), true); });
+}
 /** For the two div-style drawers (imprestConfirmDrawer_, imprestDecideDrawer_). */
 function imprestScopeDivHtml_(r){
   if (!r.purposeKind && !r.scopeKind) return '';
@@ -472,6 +485,7 @@ function imprestDetailsDrawer_(r, opts){
                 + '</div>'
               : '<button class="btn w" style="margin-top:10px" id="imRetireBtn" data-imr-id="'+esc(r.id)+'">Jaza retirement / File retirement</button>')
           : ''))
+    + imprestVisitHtml_(r)
     + (opts.waiting && r.stage==='opm' && r.status==='pending'
       ? '<div class="note" style="margin-top:12px;display:block">Ombi hili liko kwa <b>' + esc(r.routedNames || r.routedVia || 'OPM') + '</b>, bado halijafika kwako. '
         + '/ This request is with <b>' + esc(r.routedNames || r.routedVia || 'the OPM') + '</b> and has not reached you yet.</div>'
@@ -1352,6 +1366,7 @@ function imprestCheckDrawer_(r){
     + '<div style="white-space:pre-wrap;font-size:12.5px">'+esc(r.customerFeedback||'—')+'</div>'
     + imprestScopeDivHtml_(r)
     + '<button class="btn sm ghost" style="margin-top:8px" data-impp="'+esc(r.id)+'">Picha za risiti / Receipt photos</button>'
+    + imprestVisitHtml_(r)
     + (r.checkedAt
       ? '<div class="note'+(r.checkFlagged?' bad':' good')+'" style="margin-top:10px;display:block">'
         + esc(r.checkFlagged ? 'Ina alama / Flagged' : 'Imekaguliwa / Checked') + ' na / by ' + esc(r.checkedBy||'')

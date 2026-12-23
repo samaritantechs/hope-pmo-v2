@@ -18,7 +18,7 @@
    and keeps who decided. Server side: api/_lib/visits.js; the table is
    db/RUN-ME-131-visit-checks.sql. */
 
-var VKC_ = { ticket: 0 };
+var VKC_ = { ticket: 0, back: null };   // back: the imprest card a visit was opened from (null on the tab)
 var VKC_STATUS_ = { waiting: 'Inasubiri / Waiting', verified: 'Imehakikiwa / Verified', rejected: 'Imekataliwa / Rejected' };
 
 function vkcStatus_(s){ return VKC_STATUS_[s] || String(s || ''); }
@@ -64,7 +64,7 @@ VIEWS.visitchk = function(){
       { key: 'shots', label: 'Picha / Photos', get: vkcShots_ },
       { key: 'paid', label: 'Malipo baada ya ziara / Paid after', get: function(r){ return vkcPaid_(r.paid); } },
       { key: 'status', label: 'Hali / Status', get: function(r){ return vkcStatus_(r.status) + (r.own ? ' · yako / yours' : ''); } }];
-    ONROW = d.ready === false ? null : vkcRow_;
+    ONROW = d.ready === false ? null : function(r){ VKC_.back = null; return vkcRow_(r); };
     S.foot = money((d.rows || []).length) + ' ziara / visits · gusa safu kuona picha / tap a row to see the photos';
   });
 };
@@ -94,7 +94,8 @@ function vkcRow_(r){
       + (r.status !== 'waiting' ? '<button type="button" class="btn w ghost vkcBtn" style="margin-top:8px" onclick="return vkcDecide_(\'undo\')">Rudisha kusubiri / Undo</button>' : '')
       + '<div class="note" style="margin-top:8px">' + vkcRule_(d) + '</div>';
   } else if (d.checksReady === false) act = '<div class="note bad" style="margin-top:10px">' + esc(d.note || '') + '</div>';
-  drawer('<h3>' + esc(r.name || r.ref) + '</h3><div class="sub">REF ' + esc(r.ref) + ' · ' + esc(r.team || '—') + ' · ' + esc(r.day) + '</div>'
+  drawer((VKC_.back ? '<button type="button" class="btn sm ghost" style="margin-bottom:8px" onclick="return vkcBack_()">&larr; Rudi kwenye imprest / Back to the imprest</button>' : '')
+    + '<h3>' + esc(r.name || r.ref) + '</h3><div class="sub">REF ' + esc(r.ref) + ' · ' + esc(r.team || '—') + ' · ' + esc(r.day) + '</div>'
     + '<div class="facts">'
       + line('Aliyepiga picha / Photos by', esc(r.by || '—'))
       + line('Malipo baada ya ziara / Paid after', esc(vkcPaid_(r.paid)))
@@ -139,8 +140,54 @@ function vkcDecide_(what){
   srv('visitCheckDecide', { key: r.imprestId, ref: r.ref, what: what, note: note })
     .then(function(){
       toast(what === 'verified' ? 'Ziara imehakikiwa. / Visit verified.' : what === 'rejected' ? 'Ziara imekataliwa. / Visit rejected.' : 'Imerudishwa kusubiri. / Back to waiting.');
-      closeDrawer(); render({ force: true });
+      if (VKC_.back) vkcBack_(); else { closeDrawer(); render({ force: true }); }
     })
     .catch(function(e){ lock(false); toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
   return false;
 }
+
+/* INSIDE THE IMPREST CARD (handbook Part 304). The card of a follow-up imprest lists THAT trip's visits (visitCheckList with the trip's id); each opens the tab's own
+   visit card (photos, Verify, Reject), which goes back to the imprest when it is done. Who may check is unchanged (the Visit check tick), nobody checks their own, and
+   only the same last weeks are listed. */
+var VKC_TRIP_ = null;          // the server's last answer for the imprest card open
+function vkcTripBox_(id){
+  var all = document.querySelectorAll('#drawer .imp-vkc');
+  for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-trip') === String(id)) return all[i];
+  return null;
+}
+function vkcTripShow_(id, btn, back){   // back: coming back from a visit, so the list is brought into view
+  var box = vkcTripBox_(id);
+  if (!box) return;
+  if (btn) btn.disabled = true;
+  box.innerHTML = '<div class="mut">Inapakia... / Loading...</div>';
+  srv('visitCheckList', { imprestId: id }).then(function(d){
+    if (btn) btn.disabled = false;
+    VKC_TRIP_ = d;
+    var b = vkcTripBox_(id); if (b) { b.innerHTML = vkcTripHtml_(d); if (back && b.scrollIntoView) b.scrollIntoView({ block: 'nearest' }); }
+  }).catch(function(e){
+    if (btn) btn.disabled = false;
+    var b = vkcTripBox_(id); if (b) b.innerHTML = '<div class="note bad" style="max-width:none">' + esc(String((e && e.message) || e)) + '</div>';
+  });
+}
+function vkcTripHtml_(d){
+  var note = d.note ? '<div class="note' + (d.ready === false ? ' bad' : '') + '" style="max-width:none">' + esc(d.note) + '</div>' : '';
+  if (d.ready === false) return note;
+  var rows = d.rows || [];
+  if (!rows.length) return note + '<div class="mut" style="font-size:12px">Hakuna ziara yenye picha kwenye safari hii (siku ' + (d.windowDays || 28) + ' zilizopita). / No visit with pictures on this trip in the last ' + (d.windowDays || 28) + ' days.</div>';
+  return note + '<div style="border-top:1px solid var(--line)">' + rows.map(function(r, i){
+    return '<div class="imp-vkc-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 0;border-bottom:1px solid var(--line)">'
+      + '<div style="flex:1 1 170px;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">' + esc(r.name || r.ref) + '</div>'
+      + '<div class="mut" style="font-size:11px;overflow-wrap:anywhere">' + [r.ref, vkcShots_(r), vkcPaid_(r.paid)].filter(Boolean).map(esc).join(' &middot; ') + '</div>'
+      + '<div style="font-size:11px">' + esc(vkcStatus_(r.status) + (r.own ? ' · yako / yours' : '')) + '</div></div>'
+      + '<button type="button" class="btn sm ghost imp-vkc-row-open" style="flex:0 0 auto;min-height:40px" onclick="return vkcTripOpen_(' + i + ')">Angalia / Check</button></div>';
+  }).join('') + '</div>';
+}
+function vkcTripOpen_(i){
+  var d = VKC_TRIP_, r = d && d.rows && d.rows[i];
+  if (!r) return false;
+  var redraw = IMP_FU_BACK_, trip = r.imprestId;
+  S.vkc = d;
+  VKC_.back = function(){ if (redraw) redraw(); vkcTripShow_(trip, document.querySelector('#drawer .imp-vkc-open'), true); };
+  return vkcRow_(r);
+}
+function vkcBack_(){ var b = VKC_.back; VKC_.back = null; if (b) b(); return false; }
