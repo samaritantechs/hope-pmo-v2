@@ -543,6 +543,11 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
   </header>
   <!-- What the stars are, said when they are tapped (starsCardOpen_). Empty and hidden until then. -->
   <div class="starsPop hide" id="starsPop"></div>
+  <!-- AUTO UPDATES, asked for on the officer's own first screen (duLook_ below; handbook Part 316). Hidden until the server says it wants readings. -->
+  <div class="banner hide" id="duBar" style="flex:0 0 auto;margin:10px 12px 0;display:flex;gap:10px;align-items:center">
+    <span style="flex:1">Ruhusu auto updates: bonyeza, kisha washa HOPE Calls. / Allow auto updates: press, then switch HOPE Calls on.</span>
+    <button type="button" class="btn btn-pri" id="duAllow" style="width:auto;flex:0 0 auto;padding:9px 12px;font-size:13px">Ruhusu / Allow</button>
+  </div>
   <main class="body" id="body"></main>
 </div>
 
@@ -1357,7 +1362,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-23-e';
+var CALL_BUILD = '2026-12-24-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1840,6 +1845,74 @@ function locInit_(){
   });
 }
 /* =====================================================================================
+   AUTO UPDATES OF THE PHONE'S MOBILE DATA FIGURES (handbook Part 316).
+     "Am not yet seeing internet usage"                          -- the owner, 24 Dec 2026
+   The office saw a phone's figures only when somebody asked for minutes or MB from it, so most phones never showed. Now the page reads this month and the
+   last seven days once a day and sends them by itself (POST /api/data-use: its own door, nothing on /api/call), when the person has allowed it (Android's Usage access). THE PERSON IS ASKED ONLY
+   TO ALLOW AUTO UPDATES (the owner, 23 Dec 2026): the notice says nothing else. Nobody is asked before db/RUN-ME-137 is run (the server says so), nor a lost
+   phone, nor a browser or an iPhone (no bridge), nor an app older than version 21 (it has no reading). Every failure is silent and tried again. */
+var DU = { busy: false, wired: false };
+function duBridge_(){ var b = nativeBridge(); return b && typeof b.getAppUsage === 'function' && typeof b.hasUsageAccess === 'function' ? b : null; }
+/** Today, and who is signed in: what has been done today is done for this person only. */
+function duMark_(){ return todayKeyLocal_() + '|' + ((S.boot && S.boot.userId) || ''); }
+function duGet_(k){ try { var v = String(localStorage.getItem(k) || ''), i = v.lastIndexOf('='); return v.slice(0, i) === duMark_() ? v.slice(i + 1) : ''; } catch(e){ return ''; } }
+function duSet_(k, v){ try { localStorage.setItem(k, duMark_() + '=' + v); } catch(e){} }
+function duBar_(on){ var el = $('#duBar'); if (el) el.classList.toggle('hide', !on); }
+/** From the first day of this month, East Africa time, to now, and the last seven days: the two readings the request card takes (public/mod/advance.js). */
+function duRead_(b){
+  var until = Date.now(), since = Date.parse(todayKeyLocal_().slice(0, 7) + '-01T00:00:00+03:00');
+  var m = JSON.parse(String(b.getAppUsage(since, until, 60)));
+  if (!m || m.error || !m.apps) return null;
+  var out = { since: since, until: until, apps: m.apps };
+  var back = until - 7 * 86400000, w = JSON.parse(String(b.getAppUsage(back, until, 60)));
+  if (w && !w.error && w.apps) out.week = { since: back, until: until, apps: w.apps };
+  return out;
+}
+function duPost_(reading){
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = setTimeout(function(){ if (ctl) ctl.abort(); }, 20000);
+  var body = reading ? { dev: DEV, reading: reading } : { dev: DEV };
+  return fetch((window.HC_API_BASE || '') + '/api/data-use', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined })
+    .then(function(r){ clearTimeout(timer); return readJson_(r); })
+    .then(function(x){ return x && x.status >= 200 && x.status < 300 ? x.body : null; }, function(){ clearTimeout(timer); return null; });
+}
+function duLook_(){
+  try {
+    var b = duBridge_();
+    if (!b || !S.entered || !S.boot || DU.busy || document.hidden) return;
+    if (!b.hasUsageAccess()){
+      var told = duGet_('hcDataAsk');                                   // the server is asked once a day whether to ask at all
+      if (told) { duBar_(told === 'yes'); return; }
+      DU.busy = true;
+      duPost_(null).then(function(r){
+        DU.busy = false;
+        if (r && r.ok) { duSet_('hcDataAsk', r.want ? 'yes' : 'no'); duBar_(!!r.want); }
+      });
+      return;
+    }
+    duBar_(false);
+    if (duGet_('hcDataSent')) return;
+    var reading = duRead_(b);
+    if (!reading) return;
+    DU.busy = true;
+    duPost_(reading).then(function(r){
+      DU.busy = false;
+      if (r && r.ok) duSet_('hcDataSent', 'yes');
+    });
+  } catch(e){ DU.busy = false; }
+}
+function duGrant_(){
+  var b = duBridge_();
+  if (b && typeof b.requestUsageAccess === 'function') { try { b.requestUsageAccess(); } catch(e){ toast('Haikufungua mipangilio. / Could not open the settings.', true); } }
+}
+function duInit_(){
+  if (DU.wired) return;
+  DU.wired = true;
+  $('#duAllow').onclick = duGrant_;
+  setTimeout(duLook_, 6000);                                            // well after the first screen
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) setTimeout(duLook_, 1200); });   // back from the phone's settings, or the next day
+}
+/* =====================================================================================
    THE CALL APP KEEPS UP, LIKE THE PORTAL.
      "I found out some people can't do things due updates -- remember we force updates and
       permissions at every app start / launch"
@@ -2045,6 +2118,7 @@ function enterApp(d){
   setTimeout(function(){ if (S.entered && S.boot) askStaffFill_(S.boot.missingStaffFields); }, 1400);
   startSyncLoop();
   locInit_();                                               // the officer's position, its own slow request (see LOC_EVERY_MS)
+  duInit_();                                                // the phone's own figures, once a day (Part 316)
   loadDaySummary(!S.bike);                                  // team % strip -- load once on entry (a bike officer's bar is their list: asked for only if it is not fresh)
   $('#syncPill').onclick = function(){ doSync(); loadDaySummary(true); };   // manual sync refreshes the strip too
   /* AND TAPPING THE FIGURES REFRESHES THEM. The one thing an officer can do when they doubt a

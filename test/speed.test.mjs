@@ -876,7 +876,9 @@ test('speed: the Bundle Report costs the teams and codes, one Settings read, the
    Reports' door and Call Reports' scope, the teams of the code: talk minutes and mobile data, and nothing is written. COST: ONE call-board rollup (asked for the viewer's teams only: never the heavy call
    rows) and ONE read of the month's requests that carry a reading, narrowed to the viewer's teams AT THE DATABASE (the older months and the requests that asked for minutes only never leave it). The usage
    reads no teams and no codes of its own: the door's kept read of the teams is every screen's. The whole answer is kept a minute for the same teams, so the next reader of them costs nothing. Nothing on
-   /api/upload or /api/call. Three hundred readings of this month are fifty people six times over, spread over five teams; a hundred requests asked for minutes only, a hundred readings are of the month before. */
+   /api/upload or /api/call. Three hundred readings of this month are fifty people six times over, spread over five teams; a hundred requests asked for minutes only, a hundred readings are of the month before.
+   SINCE 24 DEC (handbook Part 316) a second read: the readings the phones send by themselves, one row a sign-in (here three hundred more people), narrowed the same way. The budgets rose by exactly
+   those rows, with the read: the owner asked to see every phone's usage, and it is read once a minute for the same teams. */
 test('speed: the Bundle Reports usage costs ONE call-board rollup and ONE read of the month\'s readings (narrowed to the viewer\'s teams at the database), however many requests; the next reader of the same teams in the minute reads nothing; a code that holds no team reads no request', async () => {
   const t = bigBook();
   const reading = (i, at) => ({ since: at - 20 * 86400000, until: at, total: 1000 + i, apps: [{ app: 'Chrome', pkg: 'com.c', mb: 600 + i }, { app: 'WhatsApp', pkg: 'com.w', mb: 400 }] });
@@ -888,6 +890,8 @@ test('speed: the Bundle Reports usage costs ONE call-board rollup and ONE read o
     ...Array.from({ length: 100 }, (_, i) => req(300 + i, { kind: 'minutes', data_usage: null, top_app: null, top_app_mb: null })),                           // asked for minutes only: no reading
     ...Array.from({ length: 100 }, (_, i) => req(400 + i, { created_at: new Date(Date.parse('2026-06-20T09:00:00Z') - i * 3600000).toISOString() })),          // the month before
   ];
+  // three hundred phones that sent their own reading this month, sixty to a team; the first fifty are the people who asked, so one reading each stands
+  t.phone_data_use = Array.from({ length: 300 }, (_, i) => { const at = NOW - (i + 1) * 60000; return { user_id: 'U' + i, created_at: new Date(at).toISOString(), staff_id: (i < 50 ? 'S' : 'P') + i, staff_name: (i < 50 ? 'STAFF ' : 'PHONE ') + i, staff_role: 'FIELD OFFICER', zone: 'DAR EAST', team: TEAMS[i % 5], data_usage: reading(i, at) }; });
   const asked = [];
   const board = { call_board_rollup: (store, a) => { asked.push(a.p_teams); return { w: Array.from({ length: 300 }, (_, i) => ({ name: 'STAFF ' + i, dials: 5, calls: 3, duration: 600, otherDuration: 60, portfolio: 4, nonPortfolio: 1, connected: 3, customers: 3 })), t: [] }; } };
   const READER = { code: 'Z1', name: 'READER ONE', role: 'GMO', teams: null, tabs: ['calls'] };
@@ -897,29 +901,31 @@ test('speed: the Bundle Reports usage costs ONE call-board rollup and ONE read o
   const r = await portalApi(c.db, READER, 'bundleUsage', {}, NOW);
   const a = c.stat();
   if (process.env.MEASURE_BUNDLE) console.log('MEASURED company viewer:', a.trips, 'trips', a.rows, 'rows');
-  assert.equal(r.data.people.length, 50, 'fifty people, the latest reading of each: ' + r.data.people.length);
+  assert.equal(r.data.people.length, 300, 'three hundred people, the latest reading of each: ' + r.data.people.length);
   assert.equal(r.calls.rows.length, 300, 'the call board\'s three hundred people');
-  assert.ok(a.trips <= 3, `the Bundle Reports usage took ${a.trips} round trips (budget 3).`);                       // measured 2: the call board and the month's readings (the door reads no teams for a viewer of every team)
-  assert.ok(a.rows <= 340, `the Bundle Reports usage read ${a.rows.toLocaleString()} rows (budget 340) in ${a.trips} trips.`);   // measured 300: the 300 readings of this month (the rollup is one answer, not rows)
-  assert.equal(seen.filter(n => n === 'bundle_requests').length, 1, 'ONE read of the table: ' + seen.join(','));
+  assert.ok(a.trips <= 3, `the Bundle Reports usage took ${a.trips} round trips (budget 3).`);                       // measured 3: the call board, the month's requests with a reading and the phones' own readings (the door reads no teams for a viewer of every team)
+  assert.ok(a.rows <= 640, `the Bundle Reports usage read ${a.rows.toLocaleString()} rows (budget 640) in ${a.trips} trips.`);   // measured 600: the 300 requests' readings of this month and the 300 phones' (the rollup is one answer, not rows)
+  assert.equal(seen.filter(n => n === 'bundle_requests').length, 1, 'ONE read of the requests: ' + seen.join(','));
+  assert.equal(seen.filter(n => n === 'phone_data_use').length, 1, 'ONE read of the phones\' own readings: ' + seen.join(','));
   assert.ok(!seen.includes('call_logs') && !seen.includes('advance_requests') && !seen.includes('staff_registry') && !seen.includes('access_codes'), 'never the call rows, the advance requests, the registry or the codes: ' + seen.join(','));
   assert.equal(asked.length, 1, 'ONE rollup'); assert.equal(asked[0], null, 'a viewer of every team asks the database for every team');
   // a second reader of the same teams in the next minute: the whole answer is kept
   const again = await portalApi(c.db, { ...READER, code: 'Z2', name: 'READER TWO' }, 'bundleUsage', {}, NOW + 5000);
   assert.deepEqual([c.stat().trips - a.trips, c.stat().rows - a.rows], [0, 0], `the second reader took ${c.stat().trips - a.trips} more trips and ${c.stat().rows - a.rows} more rows (budget 0 and 0): the answer comes from memory.`);
-  assert.equal(again.data.people.length, 50);
+  assert.equal(again.data.people.length, 300);
   // a viewer of one team: the other teams' readings never leave the database, and the board is asked for that team alone
   const c2 = counting(t, { rpc: board });
   const seen2 = tables(c2);
   const z = await portalApi(c2.db, { code: 'Z3', name: 'READER THREE', role: 'GMO', teams: [TEAMS[0]], tabs: ['calls'] }, 'bundleUsage', {}, NOW);
   const b = c2.stat();
   if (process.env.MEASURE_BUNDLE) console.log('MEASURED one team\'s viewer:', b.trips, 'trips', b.rows, 'rows');
-  assert.equal(z.data.people.length, 10, 'only the team\'s ten people: ' + z.data.people.length);
+  assert.equal(z.data.people.length, 60, 'only the team\'s sixty people: ' + z.data.people.length);
   assert.ok(z.data.people.every(x => x.team === TEAMS[0]), 'and all of that team');
-  assert.ok(b.trips <= 4 && b.rows <= 140 && b.rows < a.rows - 150, `a team's viewer: ${b.trips} trips and ${b.rows} rows (budget 4 and 140, and under the whole company's ${a.rows} by the other teams' readings).`);   // measured 3 / 100: the door's read of the 40 teams, the board, and the team's 60 readings
+  assert.ok(b.trips <= 4 && b.rows <= 200 && b.rows < a.rows - 300, `a team's viewer: ${b.trips} trips and ${b.rows} rows (budget 4 and 200, and under the whole company's ${a.rows} by the other teams' readings).`);   // measured 4 / 160: the door's read of the teams, the board, and the team's sixty requests' and sixty phones' readings
   assert.equal(asked.length, 2, 'one more rollup');
   assert.ok(Array.isArray(asked[1]) && asked[1].includes(TEAMS[0]) && !asked[1].includes(TEAMS[1]), 'the viewer\'s team is what the database is asked for: ' + JSON.stringify(asked[1]));
   assert.equal(seen2.filter(n => n === 'bundle_requests').length, 1);
+  assert.equal(seen2.filter(n => n === 'phone_data_use').length, 1);
   // a code that holds a list of no team at all: the table is not read and the board is not asked
   const c3 = counting(t, { rpc: board });
   const seen3 = tables(c3);

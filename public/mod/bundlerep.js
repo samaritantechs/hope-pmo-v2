@@ -15,10 +15,10 @@
      TALK MINUTES  -- the call board's own rollup, a row for each person of the viewer's teams: minutes
                       today and this week (the portfolio part of the week beside, and the rest), and the
                       dials. A blank cell is not known, never a nought.
-     MOBILE DATA   -- what the phones sent with their requests this month: one reading a person, the
-                      latest, with the apps that used the most data, and the whole list's apps added up.
-                      A person who asked for no MB, from a browser or an older app, has none; the screen
-                      says so.
+     MOBILE DATA   -- what the phones sent this month, by themselves once a day where auto updates are
+                      allowed (handbook Part 316) or with a request: one reading a person, the latest, with
+                      the apps that used the most data, and the whole list's apps added up. A browser, an
+                      iPhone or an older app has none; the screen says so.
    The page works out nothing and decides nothing: it draws what bundleUsage answered, and choosing a
    part asks the server nothing again. Server side: api/_lib/portal-core.js (bundleUsage, in the Bundle
    Report section); the rules are api/_lib/bundle.js (dataReadings). */
@@ -81,10 +81,13 @@ function brData_(d){
     + (d.note ? '<div class="note bad">\u26A0 ' + esc(d.note) + '</div>' : '')
     + (m.note ? '<div class="note bad">\u26A0 ' + esc(m.note) + '</div>' : '')
     + (m.ready !== false && !d.noTeam
-        ? '<div class="note mut">Ni simu zilizotuma usomaji pamoja na ombi tu: aliyeomba MB kwa kivinjari, programu ya zamani au bila ruhusa hana. Usomaji ni wa mwezi hadi ombi lake la mwisho. '
-          + 'Ombi lililotumwa kwa msimbo wa kiongozi mwenyewe halina timu, kwa hiyo linaonekana kwa anayeona timu zote tu. '
-          + '/ Only phones that sent a reading with a request are here: a person who asked for no MB, or asked from a browser, an older app or without the permission, has none. The reading is the month up to the person\'s latest request. '
-          + 'A request filed under a leader\'s own code carries no team, so only someone who reaches every team sees it.</div>' : '')
+        ? '<div class="note mut">' + (m.auto === false
+            ? 'Kwa sasa ni simu zilizotuma usomaji pamoja na ombi tu. Ili kila simu itume yenyewe, endesha db/RUN-ME-137-phone-data-use.sql. '
+              + '/ For now only phones that sent a reading with a request are here. For every phone to send its own, run db/RUN-ME-137-phone-data-use.sql. '
+            : 'Simu iliyoruhusu auto updates hutuma usomaji wake yenyewe mara moja kwa siku, na ombi la dakika au MB hubeba usomaji pia. Usiyemwona bado hajaruhusu, au anatumia kivinjari, iPhone au programu ya zamani. '
+              + '/ A phone with auto updates allowed sends its own reading once a day, and a request for minutes or MB carries one too. Somebody who is not here has not allowed auto updates yet, or uses a browser, an iPhone or an older app. ')
+          + 'Ombi lililotumwa kwa msimbo wa kiongozi mwenyewe halina timu, kwa hiyo linaonekana kwa anayeona timu zote tu; vivyo hivyo simu ya mtu asiye na timu moja. '
+          + '/ A request filed under a leader\'s own code carries no team, so only someone who reaches every team sees it; so does the phone of somebody with no single team.</div>' : '')
     + brPills_()
     + (m.ready !== false ? brApps_(m.apps) : '');
   S.rows = m.people || [];
