@@ -126,6 +126,7 @@ await section('2-3 the app, not yet allowed, then allowed', async () => {
     return { textWide: t.getBoundingClientRect().width, textTall: t.getBoundingClientRect().height, btnWide: k.getBoundingClientRect().width, barTall: document.getElementById('duBar').getBoundingClientRect().height }; });
   check('2 the words are not squeezed by the button', fits.textWide > 180 && fits.btnWide < 160 && fits.barTall < 110, JSON.stringify(fits));
   check('2 it says only to allow auto updates', /Ruhusu auto updates/.test(b.text) && /Allow auto updates/.test(b.text) && !/data|MB|usage|matumizi/i.test(b.text), b.text);
+  check('2 it names the app as the phone lists it', /HOPE LOAN/.test(b.text) && !/HOPE Calls/.test(b.text), b.text);
   check('2 the question was posted once, without a reading, saying it is not allowed yet', ASKS.length === 1 && ASKS[0].dev === 'dev-demo-1' && !('reading' in ASKS[0]) && ASKS[0].state === 'wait', JSON.stringify(ASKS));
   check('8 before a try there is no Android step', !(await helpBox(s.page)).shown);
   await s.shot('notice');
@@ -134,7 +135,7 @@ await section('2-3 the app, not yet allowed, then allowed', async () => {
   await comeBack(s.page);
   check('2 back without allowing: the same day nothing more is asked', ASKS.length === 1 && (await bar(s.page)).shown, JSON.stringify(ASKS.length));
   const h = await helpBox(s.page);
-  check('8 after a try that did not take, the Android step shows', h.shown && /Allow restricted settings/.test(h.text) && !/\bdata\b|\bMB\b|usage|matumizi/i.test(h.text), h.text);
+  check('8 after a try that did not take, the Android step shows', h.shown && /App was denied access/.test(h.text) && /HOPE LOAN/.test(h.text) && !/HOPE Calls/.test(h.text) && /Allow restricted settings/.test(h.text) && !/\bdata\b|\bMB\b|usage|matumizi/i.test(h.text), h.text);
   check('8 it fits the screen', h.wide <= 1 && h.tall < 200, JSON.stringify(h));
   await s.shot('android-step');
   await s.page.evaluate(() => { window.__du.access = true; });

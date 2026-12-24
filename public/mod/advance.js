@@ -1057,7 +1057,7 @@ function bnrRedraw_(onlyUsage){
 function bnrKind_(v){ BNR_.kind = v === 'mb' || v === 'both' ? v : 'minutes'; bnrSoon_(); bnrRedraw_(); return false; }
 function bnrGrant_(){
   var b = bnrBridge_();
-  if (b && typeof b.requestUsageAccess === 'function') { try { b.requestUsageAccess(); } catch (e) { toast('Haikufungua mipangilio. / Could not open the settings.', true); } }
+  if (b && typeof b.requestUsageAccess === 'function') { BNR_.tried = true; bnrRedraw_(true); try { b.requestUsageAccess(); } catch (e) { toast('Haikufungua mipangilio. / Could not open the settings.', true); } }
   return false;
 }
 function bnrRecheck_(){ BNR_.probed = true; BNR_.usageState = 'reading'; bnrRedraw_(true); setTimeout(function(){ bnrProbe_(); bnrRedraw_(true); }, 80); return false; }
@@ -1072,7 +1072,9 @@ function bnrUsageHtml_(){
   var body = '';
   if (st === 'nopermission') {
     body = '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button class="btn sm" type="button" onclick="return bnrGrant_()">Ruhusu auto updates / Allow auto updates</button>'
-      + '<button class="btn sm ghost" type="button" onclick="return bnrRecheck_()">Nimeruhusu / I have allowed</button></div>';
+      + '<button class="btn sm ghost" type="button" onclick="return bnrRecheck_()">Nimeruhusu / I have allowed</button></div>'
+      /* after a try: Android 15 and newer refuse that switch for an app installed from the download link until it is allowed once on the app's own page, which the phone lists as HOPE LOAN */
+      + (BNR_.tried ? '<div class="note" style="margin:4px 0 6px">Ikisema <b>App was denied access</b> (Restricted setting): bonyeza Close, kisha Settings &rarr; Apps &rarr; HOPE LOAN &rarr; &#8942; &rarr; <b>Allow restricted settings</b>, kisha jaribu tena. / If it says <b>App was denied access</b>: press Close, then Settings &rarr; Apps &rarr; HOPE LOAN &rarr; &#8942; &rarr; <b>Allow restricted settings</b>, then try again.</div>' : '');
   } else if (st === 'nobridge' && typeof androidBridge_ === 'function' && androidBridge_()) {
     body = '<div class="note" style="margin:6px 0">Tafadhali sasisha programu. / Please update the app.</div>';
   }

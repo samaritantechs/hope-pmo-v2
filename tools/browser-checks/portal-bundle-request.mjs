@@ -161,6 +161,15 @@ for (const [name, state] of Object.entries(STATES)) {
     const said = (!asks || asks.test(m.text)) && !/undefined|NaN|\[object|\bnull\b/.test(m.text) && (asks || !/auto updates|update the app/i.test(m.text)) && !READS.test(m.text);
     check('2. "' + name + '" ' + (asks ? 'asks only that' : 'says nothing of the phone'), said, said ? '' : m.text.slice(0, 300));
     await shot(page, 'bundle-request-' + name.replace(/ /g, '-') + '.png');
+    if (name === 'no permission') {
+      // the owner's phone, 24 Dec 2026 (handbook Part 320): Android refused the switch for the app it lists as HOPE LOAN
+      await page.getByRole('button', { name: /Ruhusu auto updates/ }).click();
+      await page.waitForTimeout(400);
+      const a = await measure(page);
+      check('2. after a try, the card answers Android\'s refusal: App was denied access, HOPE LOAN, Allow restricted settings; it still fits and says nothing of what is read',
+        /App was denied access/.test(a.text) && /HOPE LOAN/.test(a.text) && /Allow restricted settings/.test(a.text) && a.sideways <= 0 && a.scroll <= 0 && !READS.test(a.text), a.text.slice(0, 400));
+      await shot(page, 'bundle-request-after-a-try.png');
+    }
     if (name === 'apps') {
       check('3. NO AMOUNT IS TYPED: the card has no number box', (await page.locator('#bnrHost input[type="number"]').count()) === 0);
       await page.click('#bnrHost button.btn.w');
