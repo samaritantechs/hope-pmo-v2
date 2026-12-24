@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 23 December 2026** — portal `BUILD 2026-12-23-k` · call app `CALL_BUILD 2026-12-23-e` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 314**.
+**As of 24 December 2026** — portal `BUILD 2026-12-24-a` · call app `CALL_BUILD 2026-12-23-e` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 315**.
 
 ---
 
@@ -269,6 +269,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **Expected and Defaulters pulled from Hope every two hours (23 Dec; handbook Part 315; Demit's chat, branch `hope-pull`; `jobs/hope-pull.mjs`, `api/ingest.js`, `BUILD 2026-12-24-a`; no SQL).** Built and tested, NOT switched on: `docs/HOPE-PULL.md` has the steps. Excel uploads work as before.
 - **#1035 — The staff-ID check accepts a short form of a name (23 Dec; handbook Part 314, addendum 1; ledger A180; `api/_lib/staff-id-link.js`; server only, no `BUILD` change).** A sign-in under a short form of its own HR name was about to read as a different person.
 - **#1034 — A staff ID is read against the name HR holds; a wrong link heals itself and User management shows and removes it (23 Dec; handbook Part 314; ledger A180; `api/_lib/staff-id-link.js`, `api/_lib/call-core.js`, `api/_lib/portal-core.js`, `public/mod/admin.js`, the helper's files; `BUILD 2026-12-23-k`; no SQL for the feature).** The manager of the order was blocked by another manager's sign-in carrying their ID; the block that takes it off was pasted in the chat (WAITING). Replayed over the 22 Dec managers list (counts only): two sign-ins carried an ID under a completely different name.
 - **#1033 — Call Reports and the Legal calls slide count reachability (23 Dec; handbook Part 313; ledger A179; `api/_lib/call-core.js`, `api/_lib/portal-core.js`, `public/mod/reports.js`, `public/mod/present.js`, the helper's files; `BUILD 2026-12-23-j`; no SQL).** *Calls* = portfolio numbers talked to for longer than the minimum seconds, once a day; *Majaribio* = every dial to them; *Reached %* = Calls out of the portfolio numbers rung. Call Reports: the tiles, the three boards and the officer table (Portfolio, Non-portfolio and Portfolio % stay numbers rung and say so). Legal calls slide: still nine columns, *Majaribio* where today's count of portfolio numbers stood. Nothing on `/api/upload` or `/api/call`, no read added. The helper quotes the same figures. The phone's Ripoti, the HOPE Calls slide and the Exp.Def Report already counted this way.
@@ -2831,6 +2832,7 @@ point), disables the old one, and tells the owner. Disable, never delete: the hi
 
 ## 8. Waiting on someone
 
+- **The owner and Demit: the Hope pull is to feed `recovery-app.sync-book.net` (Demit's chat, 23 Dec; section 4; Part 315), which is still a book of its own: what it pulls is not on Vercel.** Say which book staff work on before it is switched on. Then Hope's side is deployed, two keys are placed and the timer started: `docs/HOPE-PULL.md`.
 - **The owner: the staff updates of 23 Dec (one driver let go, four new staff forms). WAITING: one short block is pasted in the chat** (it switches the one off, adds the two whose team is named, never twice, and shows what it did; never committed). One form names no team: ask which, then add that person the same way. One older item also still reads open: the Team Njombe new officer of 12 Dec (below): ask whether it was run.
 - **The owner: Call Reports and the Presentation's legal calls slide now count customers talked to (23 Dec; section 4, #1033; Part 313). Nothing to run; reload the portal once.**
 - **The owner: the manager refused at HOPE Calls for a "taken" staff ID (23 Dec; section 4, #1034; Part 314). WAITING for the result of the block pasted in the chat** (it takes that ID off the other manager's sign-in and lists any money request filed under it; no code is printed, never committed). Also without it: the rightful manager's next sign-in now moves the ID to them when their sign-in name is theirs. **To look at once:** User management: a red "name does not match" mark under a name means that sign-in carries somebody else's HR record: Edit, *Remove Staff ID*.

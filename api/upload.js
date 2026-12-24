@@ -736,8 +736,24 @@ function dateOrderWords_(o) {
   return w + ', as the file itself showed';
 }
 
-export default withApi(async (req, res) => {
+export default withApi(async (req) => {
   if (req.method !== 'POST') { const e = new Error('Method not allowed'); e.status = 405; throw e; }
+  return runUpload(req.body || {}, async code => {
+    // Uploading is a system-side act, so it closes with the rest of the system. An admin
+    // still gets through -- somebody has to be able to load the day's files either way.
+    const user = await gatedUser(code);
+    if (!(await can(user, 'upload'))) { const e = new Error('Upload permission is required for your access code.'); e.status = 403; throw e; }
+    return user;
+  });
+});
+
+/** ONE UPLOAD, WHOEVER SENT IT. The page (above) and the other application (api/ingest.js) both
+    come through here, so a report means the same thing whichever door it arrived by.
+      whoIs(code)   answers the user this runs as, or throws. Each door has its own check.
+      opts.rowId    record -> a fixed uuid for that row. Given, a row already stored is left
+                    alone, so the same rows sent twice are stored once. The page does not pass
+                    it, and its writes are exactly what they were. No reads either way. */
+export async function runUpload(body, whoIs, opts = {}) {
   /* The clock starts HERE, not after the write, because the platform's sixty seconds started
      here too. See the note on UPLOAD_BUDGET_MS: the write is waited for whatever it costs, and
      the housekeeping that follows it gets whatever is left. */
@@ -771,7 +787,7 @@ export default withApi(async (req, res) => {
    * upload is simply incomplete. Sending the file again writes a NEW batch, and the batch rule
    * supersedes the incomplete one whole. That is the same protection a re-upload has always
    * had, working for a case it was not designed for. */
-  const { code, type, meta: metaIn = {}, rows, part = null } = req.body || {};
+  const { code, type, meta: metaIn = {}, rows, part = null } = body;
   /* THE DATE DECIDES THE WEEKDAY. ALWAYS.
 
        "remove the day thing since am choosing calender already -- its mixing me, am finding
@@ -791,10 +807,7 @@ export default withApi(async (req, res) => {
   const meta = derivedWd ? { ...metaIn, weekday: derivedWd } : metaIn;
   const { index: partIndex, total: partTotal, isFirst: isFirstPart, isLast: isLastPart,
           batch: partBatch } = partPlan(part);
-  // Uploading is a system-side act, so it closes with the rest of the system. An admin
-  // still gets through -- somebody has to be able to load the day's files either way.
-  const user = await gatedUser(code);
-  if (!(await can(user, 'upload'))) { const e = new Error('Upload permission is required for your access code.'); e.status = 403; throw e; }
+  const user = await whoIs(code);
   if (!Array.isArray(rows) || rows.length < 2) { const e = new Error('No data rows found in the file.'); e.status = 400; throw e; }
 
   let table, records, commentsOrder = null, loansOrder, defaultersOrder = null, sheetOrder = null, teamsDroppedCols = null;
@@ -1115,6 +1128,7 @@ export default withApi(async (req, res) => {
   if (SNAPSHOT_TABLES.has(table)) {
     uploadBatch = partBatch || randomUUID();
     records = records.map(r => ({ ...r, upload_batch: uploadBatch }));
+    if (opts.rowId) records = records.map(r => ({ id: opts.rowId(r), ...r }));
   }
 
   /* THE UPLOAD STAMP, for the tables that accumulate.
@@ -1260,6 +1274,8 @@ export default withApi(async (req, res) => {
     staff_registry: 'id',
     advance_requests: 'id',
   };
+  /* Only the other application's door gives its rows an id (api/ingest.js); the page's decks stay plain inserts. */
+  if (opts.rowId) upsertTables[table] = 'id';
   /* What the key MEANS, for the sentence below -- "matched on id" tells a person nothing. */
   const keyWords = {
     pmo_deductions: 'the submission time, customer, reference and staff named together',
@@ -1291,7 +1307,7 @@ export default withApi(async (req, res) => {
   /* The two payment books are written with ignoreDuplicates: a payment already in the book
      is left alone and counted as a duplicate, never stored twice. Everything else keeps its
      behaviour: upsert corrects in place, insert appends. */
-  const keepFirst = table === 'received_payments' || table === 'abnormal_payments';
+  const keepFirst = table === 'received_payments' || table === 'abnormal_payments' || !!opts.rowId;
   // Columns this database has not got yet, left out of the write and named in the message.
   const droppedCols = [];
   const written = await writeInChunks(supabase, table, records, upsertTables[table] || null, keepFirst, droppedCols);
@@ -1822,7 +1838,7 @@ export default withApi(async (req, res) => {
       followupCapped ? `\u26a0\ufe0f NOTHING was taken off the officers' working list, because this file would have retired ${followupCapped} of them -- nearly the whole list. A current-defaulters file is meant to carry the WHOLE book, so that shape usually means the export was cut short or only part of it was selected. Check the file has every team in it and upload it again. Nobody was changed.` : '',
     ].filter(Boolean).join(' ') || undefined
   };
-});
+}
 
 /** Refresh followup_status from a current-defaulter deck, keeping whatever the officers have
     already entered. Customers who have left the deck keep their row (their history is still

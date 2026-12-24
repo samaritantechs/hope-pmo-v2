@@ -1089,6 +1089,15 @@ function api(){ return ($('apiBase').value.trim().replace(/\/$/, '')) || ''; }
    tells, at login. It grants nothing. */
 /* Sent with this page's portal calls only: the upload itself (/api/upload) carries nothing new and is asked nothing new. */
 function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
+/* When Hope's reports last came in by themselves, on the East Africa clock. Late is said, never left to be noticed. */
+function pulledLines_(list){
+  return (list || []).map(function(p){
+    var t = p.at ? new Date(p.at + 3 * 3600 * 1000).toISOString() : '';
+    var when = t ? t.slice(8, 10) + '/' + t.slice(5, 7) + ' ' + t.slice(11, 16) : 'bado / never';
+    return '<div class="' + (p.late ? 'warn-line">\u26A0 ' : 'ok-line">\u2713 ') + esc(p.label) + ': imetoka Hope / pulled from Hope <b>' + esc(when) + '</b>'
+      + (p.late ? ' \u2014 imechelewa, takwimu ni za zamani / late, these figures are old' : '') + '</div>';
+  }).join('');
+}
 function loadStatus(){
   var code = $('code').value.trim();
   var box = $('statusBox');
@@ -1110,6 +1119,7 @@ function loadStatus(){
             + ' current defaulters are loaded.</div>'
           : '<div class="warn-line">\u26A0 Still needed for ' + esc(d.date) + ': <b>'
             + esc(d.missing.join(', ')) + '</b></div>')
+        + pulledLines_(d.pulled)
         + Object.keys(groups).map(function(g){
             return '<div class="stat-g"><div class="stat-h">' + esc(g) + '</div>'
               + groups[g].map(function(i){

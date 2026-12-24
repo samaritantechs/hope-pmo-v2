@@ -1,0 +1,14 @@
+[Unit]
+Description=Pull Expected and Defaulters from Hope into HOPE PMO
+After=network-online.target hope-pmo.service
+
+[Service]
+Type=oneshot
+User=deploy
+WorkingDirectory=/srv/hope-pmo
+EnvironmentFile=/etc/hope-pull.env
+StateDirectory=hope-pull
+ExecStart=/usr/bin/node jobs/hope-pull.mjs
+TimeoutStartSec=45min
+# The phones and the uploads come first on this machine.
+Nice=10

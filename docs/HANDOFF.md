@@ -19806,3 +19806,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **8. Not seen.** Nothing was run on the live book. Replayed over the private managers list of 22 Dec (counts only): 84 of 86 sign-ins share a word with their HR record; **two carried an ID under a completely different name** and will show red in User management.
 
 **Addendum 1 to Part 314 (23 Dec 2026, found when the day's staff forms were read against the managers list of 22 Dec).** One of the two sign-ins counted in section 8 is a person signed in under a SHORT FORM of their own HR name (one word of the sign-in begins one word of HR's, four letters or more in both). The lenient reading now accepts it (`couldBe`, `api/_lib/staff-id-link.js`): no red mark, and the ID can be linked again if the link is ever removed. The strict reading (`clearlyIs`, the only one that TAKES an ID off a sign-in or drops a link) is not widened. No existing link was at risk: both doors judge a staff ID only when the sign-in does not already carry it. Checked: `test/staff-id-whose.test.mjs`; replayed over the same private list, one sign-in is now flagged and it is a different person.
+
+## Part 315 -- Expected and Defaulters are pulled from Hope every two hours (23 Dec 2026)
+
+**1. The order.** Demit's chat, 23 Dec 2026: "the managment suggest the pull of data from hope after each 2 hour" and "let use pull".
+
+**2. What there was.** Somebody exported each report from Hope to Excel and uploaded it here. A cell reading 3/6 could arrive as a date, and a sheet or a day could be picked wrongly.
+
+**3. Built** (`jobs/hope-pull.mjs` with its timer, `api/ingest.js`, `api/upload.js`, `api/_lib/portal-core.js`, `public/upload.html`; `BUILD 2026-12-24-a`; no SQL). A job of its own on our server asks Hope for each report whole and hands it to `POST /api/ingest`, which runs the upload's own code (`runUpload`). Initial once in the morning, Today and Current every two hours from 06:00 to 20:00, Tomorrow at 20:00. A row's id is made from its batch and customer, so a part sent twice is stored once. The Upload page says when each report last came and when one is late.
+
+**4. What it refuses.** A report that does not match Hope's own count, no defaulters at all, a fall of more than 30% in defaulters (until somebody accepts it), and a last part that comes before the others. Initial is not taken after 10:00: it would hide the morning's recovery.
+
+**5. NOT SWITCHED ON.** It needs Hope's side deployed (`/pmo/expected`, `/pmo/defaulters`), two keys and the timer: `docs/HOPE-PULL.md`. It feeds one site, and the two sites are two books (Part 44): Demit's chat chose `recovery-app.sync-book.net` on 23 Dec. Nobody is messaged when a pull fails.
+
+**6. Cost.** `/api/upload`: no read and no write added. `/api/call`: nothing on the path, but each pull moves `DATA_VERSION`, as any upload does, so the phones ask for new figures eight times a day: to be watched in the trial. `/api/ingest`: one count when a report comes in several parts, one settings write when it is whole. The Upload page's status: one read of two settings.
+
+**7. Checked.** `test/ingest.test.mjs` and `test/hope-pull.test.mjs`, the second running the real ingest on the end of a made-up Hope. Not run against Hope or a real database.

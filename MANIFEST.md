@@ -39,6 +39,7 @@ tested without a browser or a network.
 | `followup.js` | `/api/followup` | Yes |
 | `comments.js` | `/api/comments` | Yes |
 | `upload.js` | `/api/upload` | Yes (admin bypasses, so you can always upload) |
+| `ingest.js` | `/api/ingest` | **No.** The other application's door for Expected and Defaulters, opened by `INGEST_API_KEY`. See `docs/API-INGEST.md` |
 | `call.js` | `/api/call` | **No — deliberately.** HOPE Calls is never switched off. |
 | `me.js` | `/api/me` | Identity only; reports whether the system is open |
 | `app-version.js` | `/api/app-version` | No — just a version string |
