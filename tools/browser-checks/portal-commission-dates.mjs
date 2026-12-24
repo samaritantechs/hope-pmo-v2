@@ -108,6 +108,8 @@ check('1b. its figure is the month\'s, as before (the column still says Mwezi)',
 check('1c. no dates are chosen: no chip of chosen dates, no part-week note', !/chosen dates/.test(v.chip) && !v.notes.some(n => /cut by these dates/.test(n)), v.chip);
 
 await setDate('cmFrom', PREV);
+v = await view();
+check('2. changing only the start leaves the end on today', v.from === PREV && v.to === TODAY, JSON.stringify([v.from, v.to]));
 await setDate('cmTo', DAY);
 v = await view();
 check('2a. a start and an end chosen: the boxes keep them and the chip says so', v.from === PREV && v.to === DAY && /chosen dates/.test(v.chip), JSON.stringify([v.from, v.to, v.chip]));

@@ -16740,8 +16740,10 @@ test('the month record with dates: the whole month chosen is the month; a part o
 
 test('the month record with dates: a blank date is filled from the shown month, a wrong order is swapped, a long window is cut and said, a day that does not exist is no date', async () => {
   const fromOnly = await month_({ from: '2026-07-13' });
-  assert.deepEqual(fromOnly.dates, { from: '2026-07-13', to: '2026-07-31', swapped: false, capped: false, max: 62 });
+  assert.deepEqual(fromOnly.dates, { from: '2026-07-13', to: TODAY, swapped: false, capped: false, max: 62 }, 'the end stays on today, where the box stood');
   assert.equal(fromOnly.to, TODAY, 'read up to today');
+  const pastMonth = await month_({ month: '2026-06', from: '2026-06-10' });
+  assert.equal(pastMonth.dates.to, '2026-06-30', 'a month gone by ends on its last day');
   const toOnly = await month_({ to: '2026-06-20' });
   assert.deepEqual([toOnly.dates.from, toOnly.dates.to, toOnly.month], ['2026-06-01', '2026-06-20', '2026-06'], 'an end before the shown month takes its own month\'s first day');
   const after = await month_({ from: '2026-08-05' });

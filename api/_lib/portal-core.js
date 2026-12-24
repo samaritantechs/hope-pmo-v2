@@ -9370,16 +9370,18 @@ function addMonthsKey_(key, n) {
      "At monthly commissions we should have start and end date choices too not just a whole month bro. i need this" -- the owner, 24 Dec 2026
    With either date given the record covers those days instead of the month, by the same walk and the same rules: the weeks inside them are added up, and a
    week cut by a date counts only its days inside, as a week cut by a month's edge always has. A blank start is the shown month's first day (the end's month
-   when the end is before it) and a blank end its last (the start's month's when the start is after it); a start after the end is swapped and a window longer
-   than COMMISSION_MAX_DAYS is cut at its far end, both said on the screen (calendarRange, the one two-calendar rule). Null when neither is a real day: the
-   month record is then exactly what it was. */
+   when the end is before it) and a blank end its last (the start's month's when the start is after it), but no later than today when the start is not: the
+   two boxes show month to date, so changing the start alone leaves the end where it stood. A start after the end is swapped and a window longer than
+   COMMISSION_MAX_DAYS is cut at its far end, both said on the screen (calendarRange, the one two-calendar rule). Null when neither is a real day: the month
+   record is then exactly what it was. */
 const COMMISSION_MAX_DAYS = 62;            // two months: a longer window asks the database for much more in one go
 function commissionDates_(a, monthKey, nowMs) {
   const f = realDayKey(a.from), t = realDayKey(a.to);
   if (!f && !t) return null;
   const endOf = key => addDaysKey(addMonthsKey_(key + '-01', 1), -1);
   const from = f || (t >= monthKey + '-01' ? monthKey : t.slice(0, 7)) + '-01';
-  const to = t || (f <= endOf(monthKey) ? endOf(monthKey) : endOf(f.slice(0, 7)));
+  const end = f && f > endOf(monthKey) ? endOf(f.slice(0, 7)) : endOf(monthKey), today = todayKey(nowMs);
+  const to = t || (f <= today && today < end ? today : end);
   return calendarRange({ from, to }, nowMs, COMMISSION_MAX_DAYS);
 }
 async function commissionCompute_(db, user, args = {}, nowMs) {
