@@ -19977,3 +19977,24 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Checked.** New `test/bonus.test.mjs` and `test/bonus-page.test.mjs`, more in `test/accommodation.test.mjs`; a new browser check `tools/browser-checks/portal-weekly-bonus.mjs` (the card, the weeks, paying and taking back, the Excel, a phone's width), `portal-points.mjs`, `portal-funds-one-tab.mjs` and `portal-accom-whole-week.mjs` re-run; the helper's card-picking compared before and after; the whole `npm test`.
 
 **7. Not done, and said.** The accommodation list's total line still adds everybody listed, met or not, as before: pay from Earners. An older week's call points are there only while the call log holds them or if the week's calls were kept. The commission page's PMO and early-collection weekly bonuses are not in this report (the order named accommodation and points). The TZS earned on HOPE Calls' rating card is a later order (ledger A191) and is not built.
+
+## Part 323 -- Monthly commissions take a start and an end date (24 Dec 2026)
+
+**1. What came.** "At monthly commissions we should have start and end date choices too not just a whole month bro. i need this".
+
+**2. What there was.** Month Commission (*Kamisheni ya mwezi*, the hidden view behind the blinking dot on Commission) worked out one calendar month, chosen with arrows or a month box. Nothing let a person ask for part of a month, or for days that cross two months.
+
+**3. Built** (`api/_lib/portal-core.js`, `public/mod/reports.js`, `public/app.html`, `api/_lib/claudian-cards-data.js`, `claudian-faq.js`, `claudian-faq-keys.js`; `BUILD 2026-12-24-i`).
+- *From* and *To* boxes on the page. The server walks the chosen days the way it walks a month: a week cut by a date counts only its days inside it, recovery per week over its days, early and PMO collection per day, the same rates and rules.
+- A blank box is filled from the month shown; dates the wrong way round are swapped; a window longer than 62 days is cut to the 62 days before the end date; a day that does not exist is no date. Swapped and cut are said on the screen.
+- Tiles say *tarehe* and not *mwezi*, the totals column says *Jumla*, the board titles and every Excel, JPG and CSV carry the dates. *Mwezi mzima / Whole month*, the arrows and the month box all go back to a whole month.
+- The answer is cached under the month, the From and the To, so dates asked a minute after the month are their own answer.
+- **A bug found and fixed on the way:** the month page asked "is this register customer already PAID on the deck?" only from the Monday before the current week, so a name of an older week that the deck already showed PAID was counted twice (the week page counted it once). It now asks from the first day of the range, as the register itself is read.
+
+**4. Readings that are mine** (each is a line to change). Sixty-two days is the longest window (two months: a longer one asks the database for much more in one go). Only the month page took dates: the week page keeps its week bar.
+
+**5. Cost.** Read only when somebody opens the month page. A chosen range costs what a month costs for as many days; at the longest, about twice a month. Nothing on `/api/upload` or `/api/call`.
+
+**6. Checked.** New tests in `test/portal.test.mjs` (the double count; the whole month chosen equals the month; part of a month; blank, swapped, long and impossible dates; asked after the month) and in `test/commission-month-order.test.mjs`; the helper's card and ready answer, and the 62 days held to the code; a new browser check `tools/browser-checks/portal-commission-dates.mjs` (the boxes, the dates, the Excel, Whole month, a phone's width; 17 passed) and `portal-commission-teams.mjs` re-run (40 passed); the whole `npm test`.
+
+**7. Not done, and said.** The week page's figures, the dashboard and Ripoti are untouched. Commission for dates is worked from the files held: a day with no file of its own counts nothing, as on the month.

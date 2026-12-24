@@ -1050,13 +1050,26 @@ VIEWS.commission = function(){
    day columns is not a table anybody reads. The weekly bonus is a weekly rule and is
    deliberately absent here. */
 VIEWS.cmmonth = function(){
+  /* A MONTH CHOSEN -- typed, or stepped with the arrows -- is the whole month again: any start and end dates chosen before are let go. */
+  if (S.args.pickMonth != null){ S.args.month = S.args.pickMonth; delete S.args.pickMonth; delete S.args.from; delete S.args.to; }
   /* WHICH MONTH -- "back and foward months in the blinking dot too". Chosen outright, or
      taken from the week the dot was pressed on, or this month. */
   var month = S.args.month || (S.args.weekOf ? String(S.args.weekOf).slice(0, 7) : '');
-  return srv('commission', { scope: 'month', month: month }).then(function(d){
+  /* AND WHICH DATES, when the person chose any ("At monthly commissions we should have start and end date choices too not just a whole month bro. i need
+     this", the owner, 24 Dec 2026). The server fills a blank one and says which days it read (commissionDates_), and the two boxes then show those. */
+  var ask = { scope: 'month', month: month };
+  if (S.args.from) ask.from = S.args.from;
+  if (S.args.to) ask.to = S.args.to;
+  return srv('commission', ask).then(function(d){
     var sp = d.totals.split || {};
     var m = d.month || month || todayKeyClient().slice(0, 7);
     var thisM = todayKeyClient().slice(0, 7);
+    var picked = d.dates || null;
+    if (picked){ S.args.from = picked.from; S.args.to = picked.to; }
+    /* THE WORDS FOR WHAT THE PAGE ADDS UP: the month, or the chosen dates. */
+    var MW = picked ? 'tarehe' : 'mwezi', WM = picked ? 'Jumla' : 'Mwezi';
+    var SPAN = picked ? 'tarehe / dates ' + (d.from || '') + ' \u2192 ' + (d.to || '') : 'mwezi / month';
+    var sub_ = function(x){ return picked ? x.replace('Mwezi =', 'Jumla =').replace('the month is', 'the total is') : x; };
     /* THE WEEKS OF THE MONTH AS COLUMNS -- "weekly progress to month there with the same
        columns for each PMO Unit among the 3 as we had daily to weekly on the landing nav
        page". W1, W2 ... each carrying the cells its day columns carry on the week page; the
@@ -1067,14 +1080,25 @@ VIEWS.cmmonth = function(){
     var span = function(w){ return esc(w.from) + ' → ' + esc(w.to); };
     HEAD = bar('<button class="pill" data-go="commission">&larr; Kamisheni / Commission</button>'
         + '<label style="font-size:12px;color:var(--mut)">Mwezi / Month</label>'
-        + '<button class="btn sm ghost" data-arg="month" data-val="' + esc(addMonths(m, -1)) + '" title="Mwezi uliopita / previous month">&#9664;</button>'
-        + '<input type="month" data-arg="month" value="' + esc(m) + '">'
-        + '<button class="btn sm ghost" data-arg="month" data-val="' + esc(addMonths(m, 1)) + '" title="Mwezi ujao / next month">&#9654;</button>'
-        + (m === thisM
+        + '<button class="btn sm ghost" data-arg="pickMonth" data-val="' + esc(addMonths(m, -1)) + '" title="Mwezi uliopita / previous month">&#9664;</button>'
+        + '<input type="month" data-arg="pickMonth" value="' + esc(m) + '">'
+        + '<button class="btn sm ghost" data-arg="pickMonth" data-val="' + esc(addMonths(m, 1)) + '" title="Mwezi ujao / next month">&#9654;</button>'
+        // each label stays with its own box when the bar wraps on a phone
+        + [['cmFrom', 'from', 'Kuanzia / From', picked ? picked.from : d.from], ['cmTo', 'to', 'Hadi / To', picked ? picked.to : d.to]].map(function(x){
+            return '<span style="display:inline-flex;align-items:center;gap:8px;white-space:nowrap"><label for="' + x[0] + '" style="font-size:12px;color:var(--mut)">' + x[2] + '</label>'
+              + '<input type="date" id="' + x[0] + '" data-arg="' + x[1] + '" value="' + esc(x[3] || '') + '"></span>';
+          }).join('')
+        + (picked
+            ? '<span class="chip warn">Tarehe ulizochagua / chosen dates &middot; ' + esc(d.from||'') + ' &rarr; ' + esc(d.to||'') + '</span>'
+              + ' <button class="btn sm ghost" data-arg="pickMonth" data-val="' + esc(m) + '">Mwezi mzima / Whole month</button>'
+            : m === thisM
             ? '<span class="chip mut">Mwezi huu / this month &middot; ' + esc(d.from||'') + ' &rarr; ' + esc(d.to||'') + '</span>'
             : '<span class="chip warn">' + (m < thisM ? 'Mwezi uliopita / past month' : 'Mwezi ujao / upcoming month')
               + ' &middot; ' + esc(d.from||'') + ' &rarr; ' + esc(d.to||'') + '</span>'
-              + ' <button class="btn sm ghost" data-arg="month" data-val="' + esc(thisM) + '">Rudi mwezi huu / Back to this month</button>'))
+              + ' <button class="btn sm ghost" data-arg="pickMonth" data-val="' + esc(thisM) + '">Rudi mwezi huu / Back to this month</button>'))
+      + (picked && picked.swapped ? '<div class="note">Tarehe ya mwisho ilikuwa kabla ya ya kuanzia, kwa hiyo zimebadilishwa. / The end date was before the start date, so the two were swapped.</div>' : '')
+      + (picked && picked.capped ? '<div class="note">Dirisha limepunguzwa hadi siku ' + esc(picked.max) + ' kabla ya tarehe ya mwisho. / The window was cut to the ' + esc(picked.max) + ' days before the end date.</div>' : '')
+      + (picked ? '<div class="note">Wiki iliyokatwa na tarehe hizi inahesabu siku zake zilizo ndani tu. / A week cut by these dates counts only its days inside them.</div>' : '')
       + '<div class="kpis">'
       + (function(){
           /* THE THREE UNIT WIDGETS READ PERFORMANCE, NOT MONEY.
@@ -1104,19 +1128,20 @@ VIEWS.cmmonth = function(){
              The three TABLES under the widgets are not widgets: they keep the week page's
              order (Recovery, Early Collection, PMO Collection) until the owner says. */
           var tile = {
-            ecol: kpi('Early Collection — mwezi', pc(ePct),
+            ecol: kpi('Early Collection — ' + MW, pc(ePct),
                 'expected ' + money(eExp) + ' · early collected ' + money(eCol)
                   + ' · ' + money(eN) + '/' + money(eCust) + ' paid+overpaid kati ya wateja wote expected / of all expected'
                   + ' · ' + money((d.colBoard||[]).length) + ' officer(s)', tone(ePct, 'ecol')),
-            col: kpi('PMO Collection — mwezi', pc(pPct),
+            col: kpi('PMO Collection — ' + MW, pc(pPct),
                 'expected ' + money(pExp) + ' · collected ' + money(pCol)
                   + ' · ' + money((d.pmo||[]).length) + ' officer(s)', tone(pPct, 'col')),
-            rec: kpi('Recovery — mwezi', pc(rPct),
+            rec: kpi('Recovery — ' + MW, pc(rPct),
                 'uncol ' + money(rUncol) + ' · imerejeshwa / recovered ' + money(rRec)
                   + ' · ' + money((d.recBoard||[]).length) + ' officer(s)', tone(rPct, 'rec'))
           };
           var paid = { ecol: 'early ' + money(sp.colWeek||0), col: 'PMO ' + money(sp.pmoWeek||0), rec: 'rec ' + money(sp.recWeek||0) };
-          return kpi(d.teamsScoped ? 'Timu zangu — mwezi hadi sasa / My teams — month to date' : 'Company total — month to date',
+          return kpi(d.teamsScoped ? (picked ? 'Timu zangu — tarehe ulizochagua / My teams — chosen dates' : 'Timu zangu — mwezi hadi sasa / My teams — month to date')
+                : (picked ? 'Company total — chosen dates' : 'Company total — month to date'),
               money(d.totals.week),
               CMS_UNIT_ORDER.map(function(u){ return paid[u]; }).join(' · ')
                 + ' · utendaji / PMO performance ' + pc(perf) + ' = wastani wa / avg of early col ' + pc(ePct)
@@ -1129,8 +1154,8 @@ VIEWS.cmmonth = function(){
           + esc(d.payText) + '</div>' : '')
       /* RECOVERY: each week's percentage, recovered and TZS (the six records added), then the
          month -- the shape the week page has per day. */
-      + board('cmMRec','Recovery — mwezi / month',
-          'kila wiki: asilimia ya wiki, kilichorejeshwa na TZS ya rekodi 6 · Mwezi = jumla ya wiki / each week: its %, recovered and the six records’ TZS · the month is the weeks added',
+      + board('cmMRec','Recovery — ' + SPAN,
+          sub_('kila wiki: asilimia ya wiki, kilichorejeshwa na TZS ya rekodi 6 · Mwezi = jumla ya wiki / each week: its %, recovered and the six records’ TZS · the month is the weeks added'),
           d.recBoard,
           [col('officer','Recovery officer'), CMS_TEAMS_COL]
             .concat(wkCols(function(w){ return [
@@ -1138,12 +1163,12 @@ VIEWS.cmmonth = function(){
               {key:'pct'+w.key, label:w.key+' %', kind:'pct', target:'rec', title: span(w), from:['rec'+w.key, 'base'+w.key]},
               {key:'rec'+w.key, label:w.key+' rec', kind:'money', title: span(w)},
               {key:'tzs'+w.key, label:w.key+' TZS', kind:'money', title: span(w)}]; }))
-            .concat([{key:'weekPct', label:'Mwezi %', kind:'pct', target:'rec', from:['weekRecovered', 'weekBase']},
-              col('weekRecovered','Mwezi rec','money'), col('weekCommission','Mwezi / Month TZS','money')]),
+            .concat([{key:'weekPct', label:WM + ' %', kind:'pct', target:'rec', from:['weekRecovered', 'weekBase']},
+              col('weekRecovered', WM + ' rec','money'), col('weekCommission', picked ? 'Jumla / Total TZS' : 'Mwezi / Month TZS','money')]),
           sumRow(d.recBoard||[], wks.reduce(function(a,w){ return a.concat(['rec'+w.key,'tzs'+w.key]); }, ['weekRecovered','weekCommission'])))
       /* EARLY COLLECTION: each week's initial col %, PAID+OVER count and TZS, then the month. */
-      + board('cmMCol','Early Collection — mwezi / month',
-          (d.earlyMode === 'performance'
+      + board('cmMCol','Early Collection — ' + SPAN,
+          sub_(d.earlyMode === 'performance'
             ? 'UTENDAJI / PERFORMANCE: kila wiki: asilimia dhidi ya kitabu cha initial, idadi ya PAID+OVERPAID na TZS ya siku zake kwa makundi · Mwezi = jumla / each week: the initial col %, the PAID+OVERPAID count and its days’ bands added · the month is the sum'
             : 'kila wiki: asilimia dhidi ya kitabu cha initial, idadi ya PAID+OVERPAID na TZS · Mwezi = jumla / each week: the initial col %, the PAID+OVERPAID count and its TZS · the month is the sum'),
           d.colBoard,
@@ -1152,26 +1177,26 @@ VIEWS.cmmonth = function(){
               {key:'pct'+w.key, label:w.key+' %', kind:'pct', target:'ecol', title: span(w), from:['col'+w.key, 'exp'+w.key]},
               {key:'n'+w.key, label:w.key+' P+O', kind:'num', title: span(w)},
               {key:'ctzs'+w.key, label:w.key+' TZS', kind:'money', title: span(w)}]; }))
-            .concat([{key:'weekPct', label:'Mwezi %', kind:'pct', target:'ecol'},
+            .concat([{key:'weekPct', label:WM + ' %', kind:'pct', target:'ecol'},
               col('weekPaid','Paid','num'), col('weekOver','Overpaid','num'),
-              col('weekN','Mwezi P+O','num'), col('weekCommission','Mwezi / Month TZS','money')]),
+              col('weekN', WM + ' P+O','num'), col('weekCommission', picked ? 'Jumla / Total TZS' : 'Mwezi / Month TZS','money')]),
           sumRow(d.colBoard||[], wks.reduce(function(a,w){ return a.concat(['n'+w.key,'ctzs'+w.key]); }, ['weekPaid','weekOver','weekN','weekCommission'])))
       /* PMO COLLECTION: each week's percentage and its days' bands added, then the month. */
-      + ((d.pmo && d.pmo.length) ? board('cmMPmo','PMO Collection — mwezi / month',
-          'kila wiki: asilimia ya wiki na TZS ya siku zake (kila siku kwa kundi lake) · Mwezi = jumla / each week: its % and its days’ bands added · the month is the sum',
+      + ((d.pmo && d.pmo.length) ? board('cmMPmo','PMO Collection — ' + SPAN,
+          sub_('kila wiki: asilimia ya wiki na TZS ya siku zake (kila siku kwa kundi lake) · Mwezi = jumla / each week: its % and its days’ bands added · the month is the sum'),
           d.pmo, [col('officer','PMO'), CMS_TEAMS_COL]
             .concat(wkCols(function(w){ return [
               {key:'pct'+w.key, label:w.key+' %', kind:'pct', target:'col', title: span(w), from:['col'+w.key, 'exp'+w.key]},
               {key:'tzs'+w.key, label:w.key+' TZS', kind:'money', title: span(w)}]; }))
             .concat([col('weekUncollected','Uncollected','money'),
-              {key:'weekPct', label:'Mwezi %', kind:'pct', target:'col'}, col('weekCommission','Mwezi / Month TZS','money')]),
+              {key:'weekPct', label:WM + ' %', kind:'pct', target:'col'}, col('weekCommission', picked ? 'Jumla / Total TZS' : 'Mwezi / Month TZS','money')]),
           sumRow(d.pmo||[], wks.map(function(w){ return 'tzs'+w.key; }).concat(['weekUncollected','weekCommission']))) : '');
     S.rows = d.week || [];
     S.cols = CMS_COLS_MONTH;                     // the list too: Teams after the officer (Part 193)
     S.foldMain = 'cmlist';
-    S.foldLabel = 'Orodha / List — mwezi / month to date';
+    S.foldLabel = 'Orodha / List — ' + (picked ? 'tarehe ulizochagua / chosen dates' : 'mwezi / month to date');
     ONROW = null;
-    S.foot = 'Mwezi / month to date (' + esc(d.from||'') + ' → ' + esc(d.to||'') + '): TZS '
+    S.foot = (picked ? 'Tarehe / chosen dates (' : 'Mwezi / month to date (') + esc(d.from||'') + ' → ' + esc(d.to||'') + '): TZS '
       + money(d.totals.week)
       + ((d.pmo && d.pmo.length) ? ' · PMO: TZS ' + money(d.pmoTotals.week) : '');
   });
