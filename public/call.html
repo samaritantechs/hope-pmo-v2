@@ -545,11 +545,11 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
   <div class="starsPop hide" id="starsPop"></div>
   <!-- AUTO UPDATES, asked for on the officer's own first screen (duLook_ below; handbook Part 316). Hidden until the server says it wants readings. -->
   <div class="banner hide" id="duBar" style="flex:0 0 auto;margin:10px 12px 0;display:flex;gap:10px;align-items:center">
-    <span style="flex:1">Ruhusu auto updates: bonyeza, kisha washa HOPE Calls. / Allow auto updates: press, then switch HOPE Calls on.</span>
+    <span style="flex:1">Ruhusu auto updates: bonyeza, kisha washa HOPE LOAN. / Allow auto updates: press, then switch HOPE LOAN on.</span>
     <button type="button" class="btn btn-pri" id="duAllow" style="width:auto;flex:0 0 auto;padding:9px 12px;font-size:13px">Ruhusu / Allow</button>
   </div>
   <!-- Android 15 and newer block that switch for an app installed from the download link until it is allowed once on the app's own page: shown after a try that did not take (handbook Part 316, addendum). -->
-  <div class="banner hide" id="duHelp" style="flex:0 0 auto;margin:6px 12px 0;font-size:12.5px;line-height:1.45">Ikisema <b>Restricted setting</b>: Mipangilio (Settings) &rarr; Apps &rarr; HOPE Calls &rarr; nukta tatu &#8942; juu &rarr; <b>Allow restricted settings</b>, kisha bonyeza Ruhusu tena. / If it says <b>Restricted setting</b>: Settings &rarr; Apps &rarr; HOPE Calls &rarr; the three dots &#8942; at the top &rarr; <b>Allow restricted settings</b>, then press Allow again.</div>
+  <div class="banner hide" id="duHelp" style="flex:0 0 auto;margin:6px 12px 0;font-size:12.5px;line-height:1.45">Ikisema <b>App was denied access</b> (Restricted setting): bonyeza Close, kisha Mipangilio (Settings) &rarr; Apps &rarr; HOPE LOAN &rarr; nukta tatu &#8942; juu &rarr; <b>Allow restricted settings</b>, kisha bonyeza Ruhusu tena. / If it says <b>App was denied access</b> (Restricted setting): press Close, then Settings &rarr; Apps &rarr; HOPE LOAN &rarr; the three dots &#8942; at the top &rarr; <b>Allow restricted settings</b>, then press Allow again.</div>
   <main class="body" id="body"></main>
 </div>
 
@@ -1234,15 +1234,15 @@ function oemBatteryText_(){
   var mfr = '';
   try { mfr = String(nb.getManufacturer() || '').toLowerCase(); } catch(e){}
   if (mfr.indexOf('xiaomi') >= 0 || mfr.indexOf('redmi') >= 0 || mfr.indexOf('poco') >= 0)
-    return 'Kwenye Xiaomi/Redmi/POCO: fungua Settings \u2192 Apps \u2192 HOPE Calls, ruhusu Autostart, na weka Battery saver kuwa "No restrictions".';
+    return 'Kwenye Xiaomi/Redmi/POCO: fungua Settings \u2192 Apps \u2192 HOPE LOAN, ruhusu Autostart, na weka Battery saver kuwa "No restrictions".';
   if (mfr.indexOf('oppo') >= 0 || mfr.indexOf('realme') >= 0)
-    return 'Kwenye Oppo/Realme: Settings \u2192 Battery \u2192 HOPE Calls \u2192 ruhusu "Allow background activity".';
+    return 'Kwenye Oppo/Realme: Settings \u2192 Battery \u2192 HOPE LOAN \u2192 ruhusu "Allow background activity".';
   if (mfr.indexOf('vivo') >= 0)
-    return 'Kwenye Vivo: Settings \u2192 Battery \u2192 Background power consumption \u2192 ruhusu HOPE Calls.';
+    return 'Kwenye Vivo: Settings \u2192 Battery \u2192 Background power consumption \u2192 ruhusu HOPE LOAN.';
   if (mfr.indexOf('huawei') >= 0 || mfr.indexOf('honor') >= 0)
-    return 'Kwenye Huawei/Honor: Settings \u2192 Battery \u2192 App launch \u2192 HOPE Calls \u2192 chagua "Manage manually" na washa vyote.';
+    return 'Kwenye Huawei/Honor: Settings \u2192 Battery \u2192 App launch \u2192 HOPE LOAN \u2192 chagua "Manage manually" na washa vyote.';
   if (mfr.indexOf('samsung') >= 0)
-    return 'Kwenye Samsung: Settings \u2192 Battery \u2192 Background usage limits \u2192 toa HOPE Calls kwenye orodha ya "Put unused apps to sleep".';
+    return 'Kwenye Samsung: Settings \u2192 Battery \u2192 Background usage limits \u2192 toa HOPE LOAN kwenye orodha ya "Put unused apps to sleep".';
   return '';
 }
 
@@ -1372,7 +1372,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-24-c';
+var CALL_BUILD = '2026-12-24-d';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2943,7 +2943,7 @@ function drawList(){
   var banner = !nb ? (isIOS_()
       ? '<div class="banner">\uD83D\uDCF1 iPhone haiwezi kusoma kumbukumbu za simu moja kwa moja (kizuizi cha Apple, si tatizo la programu hii). Bofya "Piga" hapa chini kupiga \u2014 orodha na maoni yanafanya kazi kama kawaida, lakini muda wa simu hautarekodiwa kiotomatiki.</div>'
       : '<div class="banner">\uD83D\uDCF1 Sakinisha programu ya HOPE Calls (APK) ili simu zako zirekodiwe kiotomatiki. Bofya "Piga" hapa chini bado kinafanya kazi.</div>')
-    : (S.permOk === false ? '<div class="banner" style="background:var(--badbg);border-color:var(--badline);color:var(--bad)">\u26A0 Taarifa zinachelewa kuupdate. Nenda Settings \u2192 Apps \u2192 HOPE Calls \u2192 Permissions kuwasha ruhusa ili ziupdate zenyewe.</div>'
+    : (S.permOk === false ? '<div class="banner" style="background:var(--badbg);border-color:var(--badline);color:var(--bad)">\u26A0 Taarifa zinachelewa kuupdate. Nenda Settings \u2192 Apps \u2192 HOPE LOAN \u2192 Permissions kuwasha ruhusa ili ziupdate zenyewe.</div>'
        // "even the battery opptimization remove it" -- the OEM guidance used to be its own
        // persistent banner here, on every draw. It now travels inside the same on-open
        // friendly prompt as the real permission ask (askBackground_ / #bgPrompt) instead.
@@ -3558,7 +3558,7 @@ function locPin_(r, party){
     if (done) return;
     if (err && err.code === 1){
       stop();
-      toast('Ruhusa ya eneo imekataliwa \u2014 ruhusu Location kwa HOPE Calls kwenye mipangilio ya simu. / Location is off for HOPE Calls \u2014 allow it in the phone settings.', true);
+      toast('Ruhusa ya eneo imekataliwa \u2014 ruhusu Location kwa HOPE LOAN kwenye mipangilio ya simu. / Location is off for HOPE LOAN \u2014 allow it in the phone settings.', true);
     }                                                           // a timeout or no signal yet: the twenty-second timer decides
   }, { enableHighAccuracy: true, maximumAge: 0, timeout: LOCPIN_WAIT_MS });
 }

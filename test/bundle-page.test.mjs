@@ -504,8 +504,12 @@ test('THE PERSON IS ASKED ONLY TO ALLOW AUTO UPDATES, OR TO UPDATE THE APP, AND 
   const head = await openCard(h); h.mount('bnrHost'); h.mount('bnrUsage');
   h.fire(cardOf(head), 'bnrKind', 'onchange', 'mb'); await h.pause();
   assert.match(h.win.HEAD, ALLOW); assert.match(h.win.HEAD, /onclick="return bnrRecheck_\(\)">Nimeruhusu \/ I have allowed<\/button>/);
+  assert.ok(!/Allow restricted settings/.test(h.win.HEAD), 'before a try, nothing of Android\'s refusal');
   h.win.bnrGrant_(); assert.ok(h.bridgeCalls.some(c => c[0] === 'requestUsageAccess'));
   h.bridgeCalls.length = 0; h.win.bnrRecheck_(); await h.pause(); assert.deepEqual(h.bridgeCalls.map(c => c[0]), ['hasUsageAccess'], 'looked again');
+  // the owner's phone, 24 Dec 2026 (handbook Part 320): Android refused the switch ("App was denied access") for the app it lists as HOPE LOAN
+  assert.match(h.win.HEAD, /App was denied access[\s\S]*Apps &rarr; HOPE LOAN[\s\S]*Allow restricted settings/, 'after a try: the step Android asks for, naming the app as the phone lists it');
+  assert.deepEqual(findWords(cardOf(h.win.HEAD), DATA_WORDS), [], 'and still nothing of the phone is told');
 });
 
 test('NOT ONE WORD OF THE PHONE\'S READING REACHES THE PERSON WHO ASKS: the module\'s own source, the card in every state, every answer of the server to them (a refusal of the system included), and the helper\'s words', async () => {

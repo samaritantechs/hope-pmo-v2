@@ -19909,3 +19909,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **7. Not done.** The week's points under the stars are asked for by the tap, as before.
 
+
+## Part 320 -- Android refuses the switch for HOPE LOAN, and the steps named another app (24 Dec 2026)
+
+**1. What came.** Two screenshots from the owner with no words (24 Dec): the phone's *App usage data* page for **HOPE LOAN** 1.12.0, the switch greyed with *Controlled by restricted setting*, and the box *App was denied access*.
+
+**2. What there was.** Android 15 and newer refuse that switch for an app installed from the download link until *Allow restricted settings* is pressed on the app's own page (Part 316, addendum 1). Our notice, its help line, the battery steps, the permission banner, the location toast, and the helper's card and ready answers all said **HOPE Calls**; Android lists the app as **HOPE LOAN** (renamed 26 Nov, `strings.xml`), so a person following them looked for an app that is not there. The request card (*Ask for minutes or MB*) said nothing about the refusal at all.
+
+**3. Built** (`public/call.html`, `public/mod/advance.js`, `api/_lib/claudian-faq.js`, `api/_lib/claudian-cards-data.js`; `BUILD 2026-12-24-f`, `CALL_BUILD 2026-12-24-d`). Every step through Android's own screens names HOPE LOAN; the help under the notice names what the phone says (*App was denied access*) and the path; the request card shows the same step after a press of *Allow auto updates*.
+
+**4. Read as, and the limits.** The screenshots are read as *this is what stops it*. The step is made by hand on each phone: nothing a web page or our app can write removes Android's refusal or its warning. Inside the app the pages still call it HOPE Calls; only the phone's own screens say HOPE LOAN.
+
+**5. Cost.** Words only; nothing on `/api/upload` or `/api/call`.
+
+**6. Checked.** `test/app-name.test.mjs` (new; it fails on the old wording), a new step in `test/bundle-page.test.mjs`, `tools/browser-checks/call-auto-updates.mjs` (39 passed) and `portal-bundle-request.mjs` (22 passed, with the new step), both screens looked at, the whole `npm test`.
+
+**7. Not done, and asked.** Android lets any app read the phone's **total** mobile data with no switch (`TrafficStats`); a new app version could send every phone's weekly total to the accountants with no step for the staff. It cannot say which apps used it: the top-5 list and the social-media rule (ledger A142) still need the switch. It is a new version of the Android app, so it waits for the owner's word.
