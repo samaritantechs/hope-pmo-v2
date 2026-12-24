@@ -27,6 +27,7 @@
    it for. When a rule changes, this file changes with it (test/claudian.test.mjs pins the figures
    the glossary quotes against the code they come from).
    ===================================================================================== */
+import { SALES_TARGET_DAILY, SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 
 /** THE COMPANY'S TARGETS FOR EACH TEAM, in the owner's own words (25 Nov 2026, handbook Part 157): "Targets per team" · "Sales 7+ customers per
     day amount of 5m+ per day" · "Early col 90%+ per day" · "Collection 100%" · "Recovery 120% with amounts from 700k+" · "Portifolio calls
@@ -37,10 +38,10 @@
     the four others are Settings rows of their own (TARGET_SALES_CUSTOMERS_DAILY, TARGET_SALES_AMOUNT_DAILY, TARGET_REC_AMOUNT,
     TARGET_CALLS_DAILY). `salesPct` is not an owner's number: Sales % on the Dashboard is sales / the weekly sales target in Settings, and 100%
     of it is where every table turns sales green (the Settings note of TARGET_REC_PCT says so), so a team is short on sales below 100%. */
-export const TARGETS_DEFAULT = { salesPct: 100, salesCustomers: 7, salesAmount: 5000000, ecolPct: 90, colPct: 100, recPct: 120, recAmount: 700000, callsDay: 300 };
-/** The weekly sales target of one team when Settings holds none (SALES_TARGET_WEEKLY, else SALES_TARGET): the same hundred million
-    every weekly screen falls back to. */
-export const SALES_TARGET_DEFAULT = 100000000;
+export const TARGETS_DEFAULT = { salesPct: 100, salesCustomers: 7, salesAmount: SALES_TARGET_DAILY, ecolPct: 90, colPct: 100, recPct: 120, recAmount: 700000, callsDay: 300 };
+/** The weekly sales target of one team when Settings holds none (SALES_TARGET_WEEKLY, else SALES_TARGET): the same figure every weekly
+    screen falls back to (targets.js). */
+export const SALES_TARGET_DEFAULT = SALES_TARGET_WEEKLY_DEFAULT;
 
 /** HOPE'S LOAN PRODUCTS BY SIZE, in the owner's own words (1 Dec 2026, handbook Part 187): "All loans from 1m to 10m are max loans brother, the lower ones 500k-1m medium loans and 200k to 500k
     small loans". Max, Medium and Small are HOPE's own names for a loan by its size, so a question about them is a question about HOPE's loan work: the first time one was asked the helper took it for

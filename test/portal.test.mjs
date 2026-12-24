@@ -1195,7 +1195,7 @@ test('weekly builds the credit analysts\' own monthly progress, week by week, th
   assert.deepEqual(cm.weeks, ['2026-06-29', '2026-07-06', '2026-07-13', '2026-07-20'],
     'four Mondays, the first one straddling June, none of them past the shown week');
 
-  const perTarget = 100000000;   // SALES_TARGET_WEEKLY's own default, read earlier in the function
+  const perTarget = 25000000;   // SALES_TARGET_WEEKLY's own default (api/_lib/targets.js), read earlier in the function
 
   const a = cm.rows.find(r => r.analyst === 'ANALYST A');
   assert.ok(a, 'named from KONGOWE\'s own credit column');

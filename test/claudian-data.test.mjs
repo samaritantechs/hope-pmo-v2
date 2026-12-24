@@ -974,7 +974,7 @@ test('THE COLUMNS ARE THE REAL ANSWER\'S (handbook Part 202): the dashboard\'s o
   // the admin holds every team
   const adm = await D.readViews(fakeDb(mkBook()), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt);
   const a = adm.lines.join('\n');
-  assert.match(lineOf(a, /^SALES THIS WEEK BY TEAM/), /^SALES THIS WEEK BY TEAM \(loans approved since Monday; one team's weekly sales target is TZS 100,000,000\), lowest first: GAMMA TZS 0 \(0% of target\), BETA TZS 12,000,000 \(12% of target\), ALPHA TZS 30,000,000 \(30% of target\)\.$/, 'last week\'s loan and the rejected one are not this week\'s sales: ' + lineOf(a, /^SALES THIS WEEK/));
+  assert.match(lineOf(a, /^SALES THIS WEEK BY TEAM/), /^SALES THIS WEEK BY TEAM \(loans approved since Monday; one team's weekly sales target is TZS 25,000,000\), lowest first: GAMMA TZS 0 \(0% of target\), BETA TZS 12,000,000 \(48% of target\), ALPHA TZS 30,000,000 \(120% of target\)\.$/, 'last week\'s loan and the rejected one are not this week\'s sales: ' + lineOf(a, /^SALES THIS WEEK/));
   assert.match(lineOf(a, /^CURRENT ARREARS BY TEAM/), /highest first: ALPHA TZS 11,000,000 \(2 customers\), BETA TZS 3,000,000 \(1 customer\), GAMMA TZS 0 \(0 customers\)\.$/, lineOf(a, /^CURRENT ARREARS/));
   assert.match(lineOf(a, /^ABNORMAL PAYMENTS BY TEAM/), /most first: ALPHA 2, BETA 1; 1 of 3 teams has none\.$/, lineOf(a, /^ABNORMAL/));
   assert.ok(!/SECRET/.test(a), 'no customer is named: ' + a);
@@ -982,7 +982,7 @@ test('THE COLUMNS ARE THE REAL ANSWER\'S (handbook Part 202): the dashboard\'s o
   D.resetClaudianDataForTests();
   const gmo = await D.readViews(fakeDb(mkBook()), asPerson(GMO_USER, ['dashboard']), ['week'], NOW, fmt);
   const g = gmo.lines.join('\n');
-  assert.match(lineOf(g, /^SALES THIS WEEK BY TEAM/), /lowest first: ALPHA TZS 30,000,000 \(30% of target\)\.$/);
+  assert.match(lineOf(g, /^SALES THIS WEEK BY TEAM/), /lowest first: ALPHA TZS 30,000,000 \(120% of target\)\.$/);
   assert.match(lineOf(g, /^CURRENT ARREARS BY TEAM/), /highest first: ALPHA TZS 11,000,000 \(2 customers\)\.$/);
   assert.match(lineOf(g, /^ABNORMAL PAYMENTS BY TEAM/), /most first: ALPHA 2\.$/);
   assert.ok(!/BETA|GAMMA|SECRET/.test(g), 'a team the person does not hold is not in their lines: ' + g);
@@ -1067,7 +1067,7 @@ test('ONE TEAM IS ONE TEAM WHATEVER ITS SPELLING: the registry\'s mixed-case tea
     defaulter_snapshots: [deckRow('T1', 'Tunduru', 'initial', 10000000), deckRow('T1', 'Tunduru', 'current', 8000000), deckRow('M1', 'MASASI', 'initial', 1000000), deckRow('M1', 'MASASI', 'current', 1000000)],
     abnormal_payments: [abn('x1', 'TUNDURU'), abn('x2', 'TUNDURU'), abn('x3', 'TUNDURU')] });
   const t = (await D.readViews(fakeDb(tun), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt)).lines.join('\n');
-  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /lowest first: MASASI TZS 10,000,000 \(10% of target\), Tunduru TZS 30,000,000 \(30% of target\)\.$/, lineOf(t, /^SALES THIS WEEK/));
+  assert.match(lineOf(t, /^SALES THIS WEEK BY TEAM/), /lowest first: MASASI TZS 10,000,000 \(40% of target\), Tunduru TZS 30,000,000 \(120% of target\)\.$/, lineOf(t, /^SALES THIS WEEK/));
   assert.match(lineOf(t, /^CURRENT ARREARS BY TEAM/), /highest first: Tunduru TZS 8,000,000 \(1 customer\), MASASI TZS 1,000,000 \(1 customer\)\.$/, lineOf(t, /^CURRENT ARREARS/));
   assert.match(lineOf(t, /^ABNORMAL PAYMENTS BY TEAM/), /most first: Tunduru 3; 1 of 2 teams has none\.$/, lineOf(t, /^ABNORMAL/));
   for (const l of ['SALES THIS WEEK BY TEAM', 'CURRENT ARREARS BY TEAM', 'ABNORMAL PAYMENTS BY TEAM']) assert.ok(!/TUNDURU/.test(lineOf(t, new RegExp('^' + l))), 'a second copy of the team in capitals is not listed in ' + l);
@@ -1075,7 +1075,7 @@ test('ONE TEAM IS ONE TEAM WHATEVER ITS SPELLING: the registry\'s mixed-case tea
   // a leader whose code holds that one team
   D.resetClaudianDataForTests();
   const g = (await D.readViews(fakeDb(tun), asPerson({ ...GMO_USER, teams: ['Tunduru'] }, ['dashboard']), ['week'], NOW, fmt)).lines.join('\n');
-  assert.match(lineOf(g, /^SALES THIS WEEK BY TEAM/), /lowest first: Tunduru TZS 30,000,000 \(30% of target\)\.$/, lineOf(g, /^SALES THIS WEEK/));
+  assert.match(lineOf(g, /^SALES THIS WEEK BY TEAM/), /lowest first: Tunduru TZS 30,000,000 \(120% of target\)\.$/, lineOf(g, /^SALES THIS WEEK/));
   assert.match(lineOf(g, /^ABNORMAL PAYMENTS BY TEAM/), /most first: Tunduru 3\.$/, lineOf(g, /^ABNORMAL/));
   assert.ok(!/MASASI/.test(g), 'a team the person does not hold is not in their lines');
   for (const l of ['SALES THIS WEEK BY TEAM', 'CURRENT ARREARS BY TEAM', 'ABNORMAL PAYMENTS BY TEAM']) assert.ok(!/TUNDURU/.test(lineOf(g, new RegExp('^' + l))), 'no copy in capitals in ' + l);
@@ -1087,7 +1087,7 @@ test('ONE TEAM IS ONE TEAM WHATEVER ITS SPELLING: the registry\'s mixed-case tea
     defaulter_snapshots: [deckRow('K1', 'KONGOWE', 'initial', 4000000), deckRow('K1', 'KONGOWE', 'current', 4000000), deckRow('O1', 'OTHER', 'initial', 1000000), deckRow('O1', 'OTHER', 'current', 1000000)],
     abnormal_payments: [abn('x1', 'KONGOWE ')] });
   const w = (await D.readViews(fakeDb(twins), asPerson(ADMIN_USER, [], { allTabs: true }), ['week'], NOW, fmt)).lines.join('\n');
-  assert.match(lineOf(w, /^SALES THIS WEEK BY TEAM/), /lowest first: OTHER TZS 10,000,000 \(10% of target\), KONGOWE TZS 40,000,000 \(40% of target\)\.$/, lineOf(w, /^SALES THIS WEEK/));
+  assert.match(lineOf(w, /^SALES THIS WEEK BY TEAM/), /lowest first: OTHER TZS 10,000,000 \(40% of target\), KONGOWE TZS 40,000,000 \(160% of target\)\.$/, lineOf(w, /^SALES THIS WEEK/));
   assert.match(lineOf(w, /^ABNORMAL PAYMENTS BY TEAM/), /most first: KONGOWE 1; 1 of 2 teams has none\.$/, lineOf(w, /^ABNORMAL/));
 });
 

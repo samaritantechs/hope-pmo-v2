@@ -54,6 +54,7 @@ import { todayKey, weekMondayKey } from './time.js';
 import { teamMatchList, upperTeams } from './snapshots.js';
 import { num } from './recovery.js';
 import { SALES_STAGES } from './dashboard-core.js';
+import { SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 import { adjReceived_ } from './adjustments.js';
 import { cachedAnswer } from './answer-cache.js';
 import { monthSummaryRows } from './snapshot-totals.js';
@@ -351,7 +352,7 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
   const yearStart = year + '-01-01', yearEnd = year + '-12-31';
   const to = yearEnd < today ? yearEnd : today;
   // The same target as the month report: weekly x 4 per team, the weekly falling back to the plain one.
-  const weeklyTarget = await deps.settingNum(db, 'SALES_TARGET_WEEKLY', await deps.settingNum(db, 'SALES_TARGET', 100000000));
+  const weeklyTarget = await deps.settingNum(db, 'SALES_TARGET_WEEKLY', await deps.settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   const monthTarget = weeklyTarget * 4;
 
   const [stamps, registry, sales, adj, holders0] = await Promise.all([

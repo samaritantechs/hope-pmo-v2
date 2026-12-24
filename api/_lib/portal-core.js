@@ -12,6 +12,7 @@ import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX,
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
 import { FO_FEEDBACK_CATEGORIES, FO_FEEDBACK_MSG_MAX, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, foFeedbackCategory, FO_FEEDBACK_NOTE } from './fo-feedback.js';
 import { perfOfTeamRows } from './stars.js';
+import { SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LEVELS, POINTS_PREMIUM, POINTS_SOURCES, POINTS_GENERAL, POINTS_WEIGHT_DEFAULTS,
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
   pointsLadderFor, pointsLevelOf, pointsBlacklistOf, pointsBlacklistCheck, pointsBlacklistText, pointsPrimaryRole, pointsDistribution, pointsSuggestLadder, pointsCostOf } from './points.js';
@@ -6167,7 +6168,7 @@ async function weeklyBook_(db, user, { weekOf }, nowMs, stamp = null) {
       d.pct = d.expected > 0 ? Math.round((d.collected / d.expected) * 1000) / 10 : null;
     }
   }
-  const perTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', 100000000));
+  const perTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   const T = {};
   const gt = team => bucket(T, String(team || '(no team)').trim() || '(no team)',
     { sales: 0, salesN: 0, expected: 0, collected: 0, uncollected: 0, recovered: 0, recToday: 0,
@@ -8878,7 +8879,7 @@ async function leaderSegments_(db, user, nowMs, teamBy) {
        amount, so reading them here could never change a figure (the second reader's finding A2). The stock of the leader reports is teamProgress's, which reads them for its own. */
     adjReceived_(db, user, { from, to: today, leftOut: false }),
   ]);
-  const weeklyTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', 100000000));
+  const weeklyTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   const dailyTargetTeam = weeklyTarget / 5;
   const myExp = scoped(user, expW), myIni = scoped(user, iniW), myDef = scoped(user, defW);
   /* One day's deck, resolved and corrected -- see the note beside the weekly report's copy. */
@@ -10411,7 +10412,7 @@ async function credit(db, user, _args, nowMs) {
     a.sales += num(l.principal_amt) || num(l.loan_amt); a.salesCnt++;
   }
 
-  const perTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', 100000000));
+  const perTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   const rows = Object.values(A).map(a => {
     const teamList = Object.values(a.teams).filter(Boolean);
     const success = pctOf(a.cleared + a.reduced, a.cnt);
@@ -16372,7 +16373,7 @@ async function monthReportCompute_(db, user, asOf, realNowMs) {
 
   const myTeams = teamRows.filter(t => teamAllowed(user, t.team));
   const weeklyTarget = await settingNum(db, 'SALES_TARGET_WEEKLY',
-    await settingNum(db, 'SALES_TARGET', 100000000));
+    await settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   // The same convention the dashboard's month target uses: weekly x 4, across the teams seen.
   const monthTarget = weeklyTarget * 4 * Math.max(myTeams.length, 1);
 
@@ -17423,7 +17424,7 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
   const legalNoticesCard = legalCard_(legalMine, legalLedger, today, mon, sun, realMon);
   const legalPhoneCard = legalPhoneCard_(legalPhone, legalPhoneLines, today, mon, sun);
   const legalDash_ = legalWithPhone_(legalNoticesCard, legalPhoneCard, legalGrandTotals_(legalNoticesCard, legalPhoneLines, legalPhoneCard, mon, sun));
-  const weeklyTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', 100000000));
+  const weeklyTarget = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   /* The month ledger, for the Orodha's M. columns -- AFTER the wave above, never inside it,
      and under a budget a third of the month report's: on a cold month the ledger fills
      across loads (the report or this screen, whichever opens first) and the columns stand
@@ -19937,7 +19938,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
   })();
 
   /* ---- CREDIT ANALYSTS: applications they processed, against the sales target ---- */
-  const weeklyTarget = cfgS.num('SALES_TARGET_WEEKLY', cfgS.num('SALES_TARGET', 100000000));
+  const weeklyTarget = cfgS.num('SALES_TARGET_WEEKLY', cfgS.num('SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   /* TWO DIFFERENT DEPARTMENTS, AND THEY WERE BEING ADDED TOGETHER.
 
        "you mixed callagent customer service department who receive loan requests with
