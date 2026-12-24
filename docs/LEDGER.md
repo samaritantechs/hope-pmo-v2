@@ -18,6 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
+| A186 | 24 Dec 2026 | "Remove the 8 hr check in the new chat and leave it in this one: only: PLEASE" (said in the old chat) · "I need that chat clean" | DONE: the new chat's check is switched off (not deleted), the old chat's is on again, and the notes say no chat takes it over | #1043; CHAT.md sections 2 and 6; handbook Part 297 addendum 1 |
 | A185 | 24 Dec 2026 | "YES" (officers' stars to update while HOPE Calls stays open, with no load added to the sync) | DONE: the sync brings an officer's stars from the calls it carries and the average the server already holds | #1041; Part 319; `api/_lib/call-core.js` |
 | A184 | 24 Dec 2026 | "we cant depend on ◀ for last week report data bro - its should always be available" | DONE: the last week's record saves itself, nightly and when the portal is opened; nothing on upload or the calls app | #1040; Part 318; `api/keep-week.js` |
 | A183 | 24 Dec 2026 | "sales target is 25m a week per team - daily 5m" · "1000000 is a monthly sales target" (read as 100,000,000) | DONE: the built-in figures are 25m a week, 100m a month, 5m a day; the owner ran the statement on 24 Dec and the stored rows read the same (week and month already did; only the day's row was new) | #1039; handbook Part 317 |
