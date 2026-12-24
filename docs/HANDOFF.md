@@ -19843,3 +19843,20 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Checked.** `test/data-use.test.mjs` (new), the report's tests and speed budget, twelve judged questions for the new card (`test/fixtures/claudian-cards-questions.json`), three suggested Swahili rows, `npm test`, and `tools/browser-checks/call-auto-updates.mjs` (new, 24 checks in a real browser with a stand-in for the app; the picture was looked at and the button, at first squeezing the words, made compact). Two older calls-page checks fail the same way with and without this change (`call-opens-on-defaults` point 17; `call-warmstart`'s tap on the day strip): not looked into.
 
 **7. Not seen.** Nothing was run on the live book and no real phone was tried: the reading call is the one the request card has used since app 21.
+
+**8. Addendum 1, the same day: "no single data, isnt it a case of permission issue".** The file had been run minutes before; nothing had arrived. Two things stand between a phone and its first figure:
+- **the person has to allow it**: a phone sends no reading until auto updates are allowed;
+- **Android 15 or newer blocks the switch for a sideloaded app** ("Restricted setting"): Android's `EnhancedConfirmationService` guards the usage-access permission for an app installed from a downloaded file. The way through, once a phone: Settings, Apps, HOPE Calls, the three dots, *Allow restricted settings*, then press Allow again (the menu entry appears only after a blocked try). Read in Android's source; **not tried on one of the company's phones**. Android 14 and older are not affected.
+
+**Built** (`CALL_BUILD 2026-12-24-b`, `BUILD 2026-12-24-c`; no SQL, no new app):
+- the calls page shows that step under the notice, only after a press that did not take, and takes it away once allowed; it names no data (the order of 23 Dec);
+- **a phone with nothing to send says why**, once a day: `POST /api/data-use` with `state` `wait` (not allowed yet), `old` (an app before 21, which is asked nothing) or `cannot` (Android 9 or older, where the app can read nothing: such a phone will never send). The row holds only that word and who it is; a reading replaces it, and it never replaces a reading of this month;
+- **Bundle Reports, Mobile data** lists those phones under the figures (name, role, zone, team, why), for the viewer's teams; the count stands above the note;
+- an answer of "the table is not there" is no longer remembered as the day's answer, and the phone's notes are under new names, so a phone that asked too early asks again;
+- the helper's card and ready answers say the Android step and the waiting list.
+
+**9. Put right, my own miss from the first build.** `phone_data_use` is keyed by `user_id` and has no `id`, and it had no line in `PAGE_KEY` (`api/_lib/supabase.js`): every working-out of Bundle Reports sent the database an `order=id` it had to refuse, then asked again without it. The guard for exactly this (`test/pgwar-page-key.test.mjs`) passed, because it read only a table written over several lines with no schema name. It now reads every `create table` and found **seven more tables** in that state (`fleet_vehicles`, `fleet_fuel_cards`, `points_call_weeks`, `points_payouts`, `leader_onboarding`, `followup_visit_checks`, `staff_id_dedupe_log`): each has its real key now. Figures and screens are unchanged by it; it only stops refused queries (the "postgress war" order of 20 Nov).
+
+**10. Cost.** Nothing on `/api/upload` or `/api/call`. A phone that cannot send yet: one call a day, the sign-in's row and one read, then the teams and one write (no write once it has a reading of the month). Bundle Reports reads nothing more.
+
+**11. Checked.** `test/data-use.test.mjs` (two new tests and more lines in the old), the page-key guard with its own test, `npm test`, `tools/browser-checks/call-auto-updates.mjs` (38 checks), and the report looked at in a real browser at laptop and phone widths.

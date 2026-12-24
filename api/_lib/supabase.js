@@ -353,6 +353,17 @@ export const PAGE_KEY = {
   // devices most of all, since byToken() reads it on every handset's heartbeat.
   devices: 'imei',
   imprest_roles: 'role',
+  // The phones' own mobile data readings (RUN-ME-137, handbook Part 316): one row a sign-in, keyed by it. No `id`.
+  phone_data_use: 'user_id',
+  // Seven more the guard could not see until 24 Dec 2026, because it read only a table written over several lines with no schema name (test/pgwar-page-key.test.mjs). Each is keyed by
+  // the primary key its own file declares; the cars, the fuel cards, the points weeks and payouts, the leaders' onboarding and the visit checks were each paying a rejected read.
+  fleet_vehicles: 'plate',
+  fleet_fuel_cards: 'team',
+  points_call_weeks: ['week_start', 'name'],
+  points_payouts: ['week_start', 'role', 'name'],
+  leader_onboarding: ['role', 'name'],
+  followup_visit_checks: ['imprest_id', 'ref'],
+  staff_id_dedupe_log: null,          // a log with no unique column, only ever written: no tiebreaker rather than an `id` it has not got
   // The imprest record's self-assessment boxes (RUN-ME-127, handbook Part 264): one row for each retirement, keyed by the request it belongs to.
   imprest_self_ticks: 'imprest_id',
   // The promotion cases' ratings (RUN-ME-129, handbook Part 267): one row for each person asked and case, so no single column is unique and the table has no `id`. The cases table has its own `id`.

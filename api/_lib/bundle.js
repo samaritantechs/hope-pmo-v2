@@ -184,8 +184,8 @@ export function dataReadings(rows) {
     const du = r && r.data_usage && typeof r.data_usage === 'object' ? r.data_usage : null;
     if (!du || !Array.isArray(du.apps) || !Number.isFinite(Number(du.until))) continue;
     const name = one(r.staff_name, 80);
-    const key = r.staff_id ? 'id:' + String(r.staff_id) : 'name:' + words(name).join('');
-    if (key === 'name:') continue;
+    const key = personKey_(r);
+    if (!key) continue;
     const at = Number(du.until), made = String(r.created_at || '');
     const cur = latest.get(key);
     if (cur && (cur.at > at || (cur.at === at && cur.made >= made))) continue;
@@ -214,6 +214,35 @@ export function dataReadings(rows) {
   const list = [...byApp.values()].sort((x, y) => y.mb - x.mb || x.name.localeCompare(y.name));
   return { people, apps: list.slice(0, BUNDLE_USE_APPS_SHOWN),
     totals: { people: people.length, totalMb: all, avgMb: people.length ? Math.round(all / people.length) : null, top: list[0] || null } };
+}
+
+/** Who a row is about: the registry ID it names, else the name with its blanks and capitals taken out; '' for neither. */
+function personKey_(r) {
+  if (r.staff_id) return 'id:' + String(r.staff_id);
+  const n = words(one(r.staff_name, 80)).join('');
+  return n ? 'name:' + n : '';
+}
+
+/** Why a phone has nothing to send, when it says so itself: 'wait' (auto updates not allowed yet), 'old' (an app before version 21) or 'cannot' (the app can read nothing on this phone:
+    Android 9 or older). One list, for the door that keeps the word and the report that shows it. */
+export const PHONE_WHY = ['wait', 'old', 'cannot'];
+
+/** THE PHONES STILL WAITED FOR (handbook Part 316, addendum): the rows of the month where the phone itself said why it has nothing to send ({ state }), one a person,
+    the latest, and nobody who has a reading. Sorted by zone, team and name, the way they are chased. */
+export function dataWaiting(rows) {
+  const read = new Set(), latest = new Map();
+  for (const r of rows || []) {
+    const du = r && r.data_usage && typeof r.data_usage === 'object' ? r.data_usage : null;
+    const key = du ? personKey_(r) : '';
+    if (!key) continue;
+    if (Array.isArray(du.apps)) { read.add(key); continue; }
+    if (!PHONE_WHY.includes(du.state)) continue;
+    const cur = latest.get(key);
+    if (!cur || String(cur.created_at || '') < String(r.created_at || '')) latest.set(key, r);
+  }
+  return [...latest].filter(([key]) => !read.has(key))
+    .map(([, r]) => ({ name: one(r.staff_name, 80), role: r.staff_role || null, zone: r.zone || null, team: r.team || null, why: r.data_usage.state }))
+    .sort((x, y) => String(x.zone || '').localeCompare(String(y.zone || '')) || String(x.team || '').localeCompare(String(y.team || '')) || x.name.localeCompare(y.name));
 }
 
 /** THE ONE RULE: should an MB request be refused for what the phone read? `usage` is cleanUsage's (or null: nothing read), `list` is socialList's, `minMb` is minMbOf's.

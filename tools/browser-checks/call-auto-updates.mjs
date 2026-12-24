@@ -10,9 +10,11 @@
      3. allowed (back from the settings): the month's reading and the last seven days are posted once, the notice goes, and coming back again the
         same day posts nothing more;
      4. the server saying it does not want it (the file not run, a lost phone): no notice;
-     5. a phone whose app cannot read (an old Android) posts nothing and shows nothing;
+     5. a phone whose app cannot read (Android 9 or older) shows nothing and says once that it cannot, with no reading;
      6. a server that fails: nothing shows, nothing breaks, and it is tried again the next time;
-     7. the rest of the page works, and no page error in any of it.
+     7. the rest of the page works, and no page error in any of it;
+     8. after a try that did not take, the Android step "Allow restricted settings" shows under the notice (never before a try, never once allowed);
+     9. an app before version 21 says so once, with no notice; a "not yet" answer (the table not there) is not remembered for the day.
 
    Lives OUTSIDE test/ on purpose (it needs a browser). To run it:
 
@@ -36,7 +38,7 @@ const BOOT = { ok: true, name: 'DEMO OFFICER ONE', team: 'T1', role: 'Officer', 
   syncEverySec: 300, brand: 'HOPE', fuStatuses: ['AMETOA AHADI'], fuNeedDate: [], fuNeedComment: [], fuNeedNumber: [], userId: 'U-DEMO', systemOpen: true,
   callBuild: null, leaderTeams: '' };
 const ASKS = [];                       // every body posted to /api/data-use
-let WANT = true, FAIL = 0;             // what the question is answered; the next n posts fail
+let WANT = true, FAIL = 0, PENDING = false;   // what the question is answered; the next n posts fail; the table not there
 
 function answer(fn) {
   if (fn === 'api_callBoot') return BOOT;
@@ -58,7 +60,8 @@ const srv = http.createServer((req, res) => {
     if (req.url === '/api/data-use') {
       ASKS.push(body);
       if (FAIL > 0) { FAIL--; code = 500; out = { ok: false, error: 'simulated server error' }; }
-      else out = body.reading ? { ok: true, stored: true } : { ok: true, want: WANT };
+      else if (PENDING) out = { ok: true, want: false, pending: 'MIGRATION' };
+      else out = body.reading ? { ok: true, stored: true } : { ok: true, want: body.state === 'wait' ? WANT : false };
     } else if (req.url === '/api/call') out = answer(body.fn);
     else { res.writeHead(404); res.end(''); return; }
     res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(out));
@@ -68,7 +71,7 @@ await new Promise(r => srv.listen(0, r));
 const base = 'http://127.0.0.1:' + srv.address().port;
 
 /* The installed app's bridge, stood in for: `access` is Android's Usage access, `broken` an Android that cannot read it. */
-const bridge = ({ access, broken }) => {
+const bridge = ({ access, broken, oldApp }) => {
   window.__du = { access: access, broken: broken, asked: 0, reads: [] };
   window.HopeCalls = {
     getDeviceId: () => 'dev-demo-1', getCalls: () => '[]', getManufacturer: () => 'DEMO', getWatermark: () => '0', setWatermark: () => {},
@@ -77,6 +80,7 @@ const bridge = ({ access, broken }) => {
     getAppUsage: (since, until, max) => { window.__du.reads.push([since, until, max]); return window.__du.broken ? JSON.stringify({ error: 'unavailable' })
       : JSON.stringify({ apps: [{ pkg: 'com.demo.chat', app: 'Demo Chat', mb: 40 }, { pkg: 'com.demo.web', app: 'Demo Web', mb: 25 }] }); },
   };
+  if (oldApp) { delete window.HopeCalls.getAppUsage; delete window.HopeCalls.hasUsageAccess; delete window.HopeCalls.requestUsageAccess; }
 };
 
 const browser = await chromium.launch({ executablePath: CHROME });
@@ -84,7 +88,7 @@ const ok = [], fail = [];
 const check = (name, cond, extra) => (cond ? ok : fail).push(name + (extra ? ' -- ' + extra : ''));
 async function section(name, fn) {
   try { await fn(); } catch (e) { fail.push(name + ' -- the check stopped: ' + String(e && e.message || e).slice(0, 240)); }
-  FAIL = 0; WANT = true;
+  FAIL = 0; WANT = true; PENDING = false;
 }
 async function open(label, app) {
   ASKS.length = 0;
@@ -101,6 +105,8 @@ async function open(label, app) {
   return { page, ctx, errs, shot: async name => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, label + '-' + name + '.png') }); } } };
 }
 const bar = page => page.evaluate(() => { const b = document.getElementById('duBar'); return { shown: !!b && !b.classList.contains('hide') && b.offsetHeight > 0, text: b ? b.textContent.replace(/\s+/g, ' ').trim() : '' }; });
+const helpBox = page => page.evaluate(() => { const h = document.getElementById('duHelp'); return { shown: !!h && !h.classList.contains('hide') && h.offsetHeight > 0, text: h ? h.textContent.replace(/\s+/g, ' ') : '', tall: h ? h.offsetHeight : 0, wide: h ? h.scrollWidth - h.clientWidth : 0 }; });
+const marks = page => page.evaluate(() => ['hcDataAsk2', 'hcDataSent2', 'hcDataOld', 'hcDataTried'].filter(k => localStorage.getItem(k)));
 const comeBack = async page => { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1700); };
 const works = async page => { await page.click('#tabs button[data-v="today"]'); await page.waitForTimeout(300); return page.evaluate(() => typeof document.getElementById('syncPill').onclick === 'function'); };
 
@@ -120,15 +126,21 @@ await section('2-3 the app, not yet allowed, then allowed', async () => {
     return { textWide: t.getBoundingClientRect().width, textTall: t.getBoundingClientRect().height, btnWide: k.getBoundingClientRect().width, barTall: document.getElementById('duBar').getBoundingClientRect().height }; });
   check('2 the words are not squeezed by the button', fits.textWide > 180 && fits.btnWide < 160 && fits.barTall < 110, JSON.stringify(fits));
   check('2 it says only to allow auto updates', /Ruhusu auto updates/.test(b.text) && /Allow auto updates/.test(b.text) && !/data|MB|usage|matumizi/i.test(b.text), b.text);
-  check('2 the question was posted once, without a reading', ASKS.length === 1 && ASKS[0].dev === 'dev-demo-1' && !('reading' in ASKS[0]), JSON.stringify(ASKS));
+  check('2 the question was posted once, without a reading, saying it is not allowed yet', ASKS.length === 1 && ASKS[0].dev === 'dev-demo-1' && !('reading' in ASKS[0]) && ASKS[0].state === 'wait', JSON.stringify(ASKS));
+  check('8 before a try there is no Android step', !(await helpBox(s.page)).shown);
   await s.shot('notice');
   await s.page.click('#duAllow');
   check('2 the button asks the app to open its settings', await s.page.evaluate(() => window.__du.asked) === 1);
   await comeBack(s.page);
   check('2 back without allowing: the same day nothing more is asked', ASKS.length === 1 && (await bar(s.page)).shown, JSON.stringify(ASKS.length));
+  const h = await helpBox(s.page);
+  check('8 after a try that did not take, the Android step shows', h.shown && /Allow restricted settings/.test(h.text) && !/\bdata\b|\bMB\b|usage|matumizi/i.test(h.text), h.text);
+  check('8 it fits the screen', h.wide <= 1 && h.tall < 200, JSON.stringify(h));
+  await s.shot('android-step');
   await s.page.evaluate(() => { window.__du.access = true; });
   await comeBack(s.page);
   check('3 allowed: the notice goes', !(await bar(s.page)).shown);
+  check('8 and the Android step with it', !(await helpBox(s.page)).shown);
   const sent = ASKS[1] && ASKS[1].reading;
   check('3 the month and the seven days are posted once', ASKS.length === 2 && !!sent && sent.apps.length === 2 && !!sent.week && sent.week.apps.length === 2, JSON.stringify(ASKS[1]));
   check('3 the month starts at midnight in East Africa on the first', !!sent && new Date(sent.since + 3 * 3600000).toISOString().slice(8, 19) === '01T00:00:00', sent && new Date(sent.since).toISOString());
@@ -151,7 +163,10 @@ await section('4 the server does not want it', async () => {
 
 await section('5 an Android that cannot read', async () => {
   const s = await open('old', { access: true, broken: true });
-  check('5 nothing posted and no notice', ASKS.length === 0 && !(await bar(s.page)).shown, JSON.stringify(ASKS));
+  check('5 no notice', !(await bar(s.page)).shown && !(await helpBox(s.page)).shown);
+  check('5 it says so once, with no reading', ASKS.length === 1 && ASKS[0].state === 'cannot' && !('reading' in ASKS[0]), JSON.stringify(ASKS));
+  await comeBack(s.page);
+  check('5 and not again the same day', ASKS.length === 1, String(ASKS.length));
   check('7 the page works and throws nothing', await works(s.page) && !s.errs.length, s.errs.join('; '));
   await s.ctx.close();
 });
@@ -165,6 +180,27 @@ await section('6 a server that fails', async () => {
   await comeBack(s.page);
   check('6 and no more after it was taken', ASKS.length === 2, String(ASKS.length));
   check('7 the page works and throws nothing', await works(s.page) && !s.errs.length, s.errs.join('; '));
+  await s.ctx.close();
+});
+
+await section('9 an app before version 21', async () => {
+  const s = await open('v20', { access: false, broken: false, oldApp: true });
+  check('9 old app: no notice', !(await bar(s.page)).shown && !(await helpBox(s.page)).shown);
+  check('9 old app: says so once', ASKS.length === 1 && ASKS[0].state === 'old' && !('reading' in ASKS[0]), JSON.stringify(ASKS));
+  await comeBack(s.page);
+  check('9 old app: and not again the same day', ASKS.length === 1 && (await marks(s.page)).includes('hcDataOld'), String(ASKS.length));
+  check('7 the page works and throws nothing', await works(s.page) && !s.errs.length, s.errs.join('; '));
+  await s.ctx.close();
+});
+
+await section('9 the table not there', async () => {
+  PENDING = true;
+  const s = await open('pending', { access: false, broken: false });
+  check('9 not there yet: no notice', !(await bar(s.page)).shown && ASKS.length === 1, String(ASKS.length));
+  check('9 not there yet: nothing is remembered for the day', !(await marks(s.page)).includes('hcDataAsk2'), String(await marks(s.page)));
+  await comeBack(s.page);
+  check('9 not there yet: and it is not asked again at every return', ASKS.length === 1, String(ASKS.length));
+  check('7 nothing thrown', !s.errs.length, s.errs.join('; '));
   await s.ctx.close();
 });
 

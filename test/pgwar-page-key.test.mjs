@@ -63,24 +63,51 @@ function realSchema() {
   const hopeloanSql = readdirSync(new URL('db/hopeloan', ROOT)).filter(f => f.endsWith('.sql'))
     .map(f => 'db/hopeloan/' + f);
   const files = ['db/schema.sql', ...dbRootSql.filter(f => f !== 'db/schema.sql'), ...migrationSql, ...hopeloanSql];
-  const tables = new Map();
+  const tables = new Map(), added = [];
   for (const f of files) {
-    const sql = read(f);
-    for (const m of sql.matchAll(/create table(?: if not exists)?\s+"?(\w+)"?\s*\(([\s\S]*?)\n\);/gi)) {
-      const [, name, body] = m;
+    const sql = plain(read(f));
+    for (const [name, items] of createTables(sql)) {
       if (tables.has(name)) continue;
       const cols = new Set();
-      const stripped = body.replace(/\/\*[\s\S]*?\*\//g, '');
-      for (let line of stripped.split('\n')) {
-        line = line.replace(/--.*$/, '').trim();
-        if (!line || /^(primary key|unique|check|constraint|foreign key)\b/i.test(line)) continue;
-        const col = line.split(/\s+/)[0].replace(/,$/, '').replace(/^"|"$/g, '');
-        if (col) cols.add(col);
+      for (const item of items) {
+        const line = item.trim();
+        if (!line || /^(primary key|unique|check|constraint|foreign key|exclude|like)\b/i.test(line)) continue;
+        cols.add(line.split(/\s+/)[0].replace(/^"|"$/g, ''));
       }
-      tables.set(name, cols);
+      if (cols.size) tables.set(name, cols);          // `(like other including all)` names no column of its own
+    }
+    for (const m of sql.matchAll(/alter table(?: if exists)?(?: only)?\s+(?:"?\w+"?\.)?"?(\w+)"?\s+([^;]*)/gi)) {
+      for (const c of m[2].matchAll(/add column(?: if not exists)?\s+"?(\w+)"?/gi)) added.push([m[1], c[1]]);
     }
   }
+  for (const [name, col] of added) if (tables.has(name)) tables.get(name).add(col);
   return tables;
+}
+
+/** The SQL with its comments gone and every text in quotes emptied, so that a bracket or a comma inside one ends nothing. */
+function plain(sql) {
+  return sql.replace(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:[^']|'')*'/g, m => (m[0] === "'" ? "''" : ' '));
+}
+
+/** Every `create table` of one file, however it is written: on one line or many, with or without a schema name in front. Gives [name, the items between its brackets].
+    Until 24 December 2026 this read only a table written over several lines with no schema name, so a one-line `public.` table was never checked (handbook Part 316, addendum). */
+function createTables(sql) {
+  const out = [], head = /create table(?: if not exists)?\s+(?:"?\w+"?\.)?"?(\w+)"?\s*\(/gi;
+  let m;
+  while ((m = head.exec(sql))) {
+    const items = [];
+    let depth = 1, item = '';
+    for (let i = head.lastIndex; i < sql.length; i++) {
+      const c = sql[i];
+      if (c === '(') depth++;
+      else if (c === ')' && !--depth) break;
+      else if (c === ',' && depth === 1) { items.push(item); item = ''; continue; }
+      item += c;
+    }
+    items.push(item);
+    out.push([m[1], items]);
+  }
+  return out;
 }
 
 /** Every table name this codebase ever calls `db.from('...')` on, anywhere under api/. A
@@ -104,7 +131,7 @@ test('every table this codebase pages either has a real id column, or PAGE_KEY n
     const cols = schema.get(table);
     if (!cols) continue;   // not a table this schema creates (a view, or read via an rpc) -- out of scope here
     const keyed = Object.prototype.hasOwnProperty.call(PAGE_KEY, table) ? PAGE_KEY[table] : 'id';
-    const keys = Array.isArray(keyed) ? keyed : [keyed];
+    const keys = keyed === null ? [] : Array.isArray(keyed) ? keyed : [keyed];          // null: no tiebreaker at all
     const missing = keys.filter(k => !cols.has(k));
     if (missing.length) {
       bad.push(`${table}: pages ordered by ${JSON.stringify(keyed)}, which ${missing.length > 1 ? 'columns' : 'a column'} `
@@ -115,13 +142,19 @@ test('every table this codebase pages either has a real id column, or PAGE_KEY n
   assert.deepEqual(bad, []);
 });
 
+test('the guard reads a table however it is written: one line, a schema name, a comma or a bracket inside a default or a comment', () => {
+  const made = createTables(plain("create table if not exists public.one_line (who text primary key, amount numeric(10,2) default 0, note text default 'a, b)', unique (who));\n-- create table ignored (x int);\ncreate table two (\n  id uuid, -- a ) in a comment\n  n int\n);"));
+  assert.deepEqual(made.map(([n, items]) => [n, items.map(i => i.trim().split(/\s+/)[0])]), [['one_line', ['who', 'amount', 'note', 'unique']], ['two', ['id', 'n']]]);
+  assert.deepEqual([...realSchema().get('phone_data_use')].slice(0, 3), ['user_id', 'created_at', 'staff_id']);
+});
+
 test('every PAGE_KEY entry still names real column(s) of a real table', () => {
   const schema = realSchema();
   const bad = [];
   for (const [table, key] of Object.entries(PAGE_KEY)) {
     const cols = schema.get(table);
     if (!cols) continue;   // not a table this schema creates today -- nothing to check
-    const keys = Array.isArray(key) ? key : [key];
+    const keys = key === null ? [] : Array.isArray(key) ? key : [key];
     const missing = keys.filter(k => !cols.has(k));
     if (missing.length) bad.push(`PAGE_KEY['${table}'] = ${JSON.stringify(key)}, but ${table} has no column '${missing.join("', '")}'`);
   }
