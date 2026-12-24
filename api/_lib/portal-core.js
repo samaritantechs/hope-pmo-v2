@@ -11,7 +11,7 @@ import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
 import { FO_FEEDBACK_CATEGORIES, FO_FEEDBACK_MSG_MAX, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, foFeedbackCategory, FO_FEEDBACK_NOTE } from './fo-feedback.js';
-import { perfOfTeamRows } from './stars.js';
+import { perfOfTeamRows, starsFromPctOfTarget } from './stars.js';
 import { SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LEVELS, POINTS_PREMIUM, POINTS_SOURCES, POINTS_GENERAL, POINTS_WEIGHT_DEFAULTS,
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
@@ -7154,6 +7154,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
     const haveWeek = lw && (lw.sales != null || lw.collection != null || lw.recovery != null);
     out.push({
       key: pointsNameKey(p.name), id: p.id, officer: !p.leader && p.roles.size === 1 && p.roles.has('FIELD OFFICER'), name: p.name, roles: [...p.roles].sort(), role: pointsPrimaryRole([...p.roles]), teams,
+      starsPct: haveWeek ? lw.pct : null,      // a leader's week as the stars read it (perfOfTeamRows' own average)
       facts: {
         calls: c ? c.calls : null, dials: c ? c.dials : null, talkSecs: c ? c.talk : null,
         perf: haveWeek ? { sales: lw.sales, collection: lw.collection, recovery: lw.recovery } : null,
@@ -7194,7 +7195,7 @@ function pointsAssemble_(facts, cfg, paid) {
     const lv = b ? pointsLevelOf(null, bySource, null) : pointsLevelOf(e.total, bySource, lad && lad.levels);
     const pay = paidBy.get(id(p.name)) || null;      // by name alone: one person, one mark a week, whatever role they hold today (handbook Part 293)
     const status = b ? 'blacklisted' : e.total == null ? 'unmeasured' : !lad ? 'noladder' : lv.level ? (lv.locked.length ? 'locked' : 'ok') : lv.locked.length ? 'locked' : 'below';
-    return { key: p.key, name: p.name, role: p.role, roles: p.roles, teams: p.teams.join(', '), facts: p.facts,
+    return { key: p.key, name: p.name, role: p.role, roles: p.roles, teams: p.teams.join(', '), facts: p.facts, stars: starsFromPctOfTarget(p.starsPct),
       parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured,
       ladder: lad ? lad.source : null, level: lv.level, amount: lv.level && lv.level !== POINTS_PREMIUM ? lv.bonus : null, word: lv.level === POINTS_PREMIUM ? lv.word : null,
       locked: lv.locked, next: lv.next, status, blacklisted: !!b, blacklistNote: b ? b.note : null, bySource, paid: pay };
@@ -7238,11 +7239,24 @@ export async function myPoints(db, me, nowMs = Date.now()) {
   });
 }
 
+/* THE RUNNING WEEK IS WRITTEN DOWN AS IT STANDS BEFORE THE REPORT READS IT (handbook Part 321): exactly what opening the Weekly report on this week does, so "this week to date" does not wait
+   for somebody to have opened that other screen, and the report and a leader's own card (myPoints) read the one record. Once a minute at most; a book that will not answer leaves the record. */
+async function recordRunningWeek_(db, week, nowMs) {
+  try {
+    await cachedAnswer(db, 'runningWeek|' + week, null, nowMs, async () => {
+      let written = true;
+      await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs, (teams, teamRows, mon, perTarget) => { written = recordPerformance(db, teams, teamRows, mon, nowMs, perTarget); });
+      return (await written) !== false;
+    });
+  } catch (e) { console.error('recordRunningWeek_: ' + errWords(e)); }
+}
+
 /** THE POINTS REPORT, gated (FN_TAB below) to the pointsrep tab or an admin: one week, everybody, company-wide. */
 async function pointsReport(db, user, args, nowMs) {
   const w = pointsWeek_(args, nowMs);
   const base = { weekOf: w.weekOf, weekEnd: w.weekEnd, lastFull: w.lastFull, thisWeek: w.thisWeek, current: w.current, future: w.future, callsKeptUntil: w.callsKeptUntil, file: POINTS_FILE };
   if (w.future) return { ...base, rows: [], kpis: null, note: 'Wiki hiyo bado haijaanza. / That week has not begun yet.', sources: null };
+  if (w.current) await recordRunningWeek_(db, w.weekOf, nowMs);
   const [facts, settings, weak] = await Promise.all([
     cachedAnswer(db, 'pointsFacts|' + w.weekOf, user, nowMs, () => pointsFactsCompute_(db, w.weekOf, nowMs)),
     readSettings(db),

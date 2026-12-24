@@ -239,6 +239,15 @@ await section('1', async () => {
   check('1o. the admin\'s three cards are under the table, and the pilot fold is above it', await page.evaluate(() => !!document.getElementById('ptWeightsCard') && !!document.getElementById('ptLadderCard') && !!document.getElementById('ptBlackCard') && /Jaribio la pointi/.test((document.querySelector('#view details.fold summary') || {}).textContent || '')));
   check('1p. the week\'s calls can be KEPT (they are read live and the week is over)', await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent))));
   check('1q. nothing secret is on the page: no checklist code and no photograph', !/SECRET-CODE|SECRET-PHOTO|PIC\b/.test(await page.evaluate(() => document.documentElement.innerHTML)));
+  /* BOTH WEEKS (handbook Part 321): one press, one sheet with last week and this week, a row a person */
+  const bothBtn = page.locator('#view button', { hasText: 'Both weeks (Excel)' });
+  check('1r. the Both weeks button is on the week bar', await bothBtn.count() === 1);
+  const askedBefore = asked(page, 'pointsReport').length;
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), bothBtn.click()]);
+  const sheet = fs.readFileSync(await dl.path(), 'utf8');
+  check('1s. it asks for the report twice (last full week, this week) and downloads an Excel file', asked(page, 'pointsReport').length === askedBefore + 2 && /\.xls$/.test(dl.suggestedFilename()), dl.suggestedFilename() + ' / ' + (asked(page, 'pointsReport').length - askedBefore));
+  check('1t. the sheet names GRACE with last week\'s 242 and both weeks\' columns, and says how points are counted', /<td>GRACE GMO<\/td>/.test(sheet) && /Last week: Wateja/.test(sheet) && /This week: Jumla/.test(sheet) && /<td x:num>242<\/td>/.test(sheet) && /1 kwa kila mteja/.test(sheet), sheet.slice(0, 300));
+  check('1u. with no ladder set it says nobody is paid rather than inventing one', /Hakuna ngazi iliyowekwa: hakuna bonasi/.test(sheet));
   await shot(page, 'points-admin-1700.png');
 });
 

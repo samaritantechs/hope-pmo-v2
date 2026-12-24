@@ -18,6 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
+| A186 | 24 Dec 2026 | "with the starting table points and stars show me what every one could earn last week and this week todate and how they got it" | DONE (#1043): a Both weeks (Excel) button on the Points report; a chat cannot see the figures (that takes a sign-in), so the owner presses it. This week's team results are written down as the report opens. Stars pay nothing. | CHAT.md section 4; #1043, handbook Part 321 |
 | A185 | 24 Dec 2026 | "YES" (officers' stars to update while HOPE Calls stays open, with no load added to the sync) | DONE: the sync brings an officer's stars from the calls it carries and the average the server already holds | #1041; Part 319; `api/_lib/call-core.js` |
 | A184 | 24 Dec 2026 | "we cant depend on ◀ for last week report data bro - its should always be available" | DONE: the last week's record saves itself, nightly and when the portal is opened; nothing on upload or the calls app | #1040; Part 318; `api/keep-week.js` |
 | A183 | 24 Dec 2026 | "sales target is 25m a week per team - daily 5m" · "1000000 is a monthly sales target" (read as 100,000,000) | DONE: the built-in figures are 25m a week, 100m a month, 5m a day; the owner ran the statement on 24 Dec and the stored rows read the same (week and month already did; only the day's row was new) | #1039; handbook Part 317 |
