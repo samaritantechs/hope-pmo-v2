@@ -23,7 +23,8 @@ Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 320**.
 1. `git log --oneline -8`. Anything above the newest change named in section 4 landed after this
    file was last written — by another chat, by the owner, or by Demit. Read those diffs before
    trusting the rest of this page.
-2. **Take over the scheduled tasks** (section 6). The ones that fire into a chat stop reaching
+2. **Take over the scheduled tasks** (section 6), **except the 8-hourly change check, which stays
+   with the old chat (24 Dec).** The ones that fire into a chat stop reaching
    anybody when that chat ends, and nothing says so.
 3. `npm ci && npm test` — green before anything is changed (about a minute).
 4. To look at the live sites, the chat must be on the cloud environment named **`hope-pmo-v2`**
@@ -246,6 +247,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 24 Dec 2026 | "sales target is 25m a week per team - daily 5m" · a moment later: "1000000 is a monthly sales target" | **A team's sales target is 25,000,000 a week (5,000,000 a day) and 100,000,000 a month.** "1000000" is read as 100,000,000 (four weeks of 25m) and the owner was told that reading. BUILT (#1039, Part 317, ledger A183): one definition of the built-in figure (`api/_lib/targets.js`), and the Settings card starts its boxes at it. A figure typed in Settings still wins, so the stored boxes are set by the statement in section 8. |
 | 24 Dec 2026 | "we cant depend on ◀ for last week report data bro - its should always be available" | **Last week's figures are there without anybody opening or pressing anything** (ledger A184). **BUILT (#1040, handbook Part 318): last week's record is saved by itself, once a night and when the portal is opened; only the last full week.** |
 | 24 Dec 2026 | "YES" (to: "Do you want me to change HOPE Calls so that officers' stars update while the app stays open? I would first make sure it adds no load to the sync.") | **Officers' stars update while HOPE Calls stays open, with nothing added to the sync** (ledger A185). **BUILT (#1041, handbook Part 319): the sync brings them and asks the database nothing more.** |
+| 24 Dec 2026 | "Remove the 8 hr check in the new chat and leave it in this one: only: PLEASE" (said in the old chat) · a moment later: "I need that chat clean" | **THE 8-HOURLY CHANGE CHECK LIVES ONLY IN THE OLD CHAT** (`session_01StRZE69GhZa1GsVBHZHu1g`), and the new chat is kept clean of it. Read as: the new chat's copy of the check is switched off (disabled, never deleted), the old chat's own task is on again with the current instructions, and the e-mail still goes out as before. **For this one task this replaces the take-over step of section 6: no chat takes it over, creates another or switches the new chat's copy back on.** If the old chat can no longer take messages, tell the owner and ask where the check should go; never move it unasked. |
 
 ## 3. What a chat can and cannot reach
 
@@ -2299,14 +2301,16 @@ e-mails lead to it.
 
 | Task | When | What it does |
 |---|---|---|
-| **HOPE PMO change check (8-hourly)** | 03:21, 11:21, 19:21 East Africa time — **ON** (held from 21 to 22 Dec at the owner's word) | Fires into the current chat. Reports every change to the repository since the last check — commits, branches, pull requests, people with access, whether each merge deployed — and flags anything touching the protected paths. Report only: it never changes, reverts, merges or deploys. Its full instructions are stored in the task. Held from 21 to 22 Dec at the owner's word ("Postipone the checks until all system updates are done"); switched on again and run once on 22 Dec (ledger A135). **Last checked up to 57038d9e.** |
-| **HOPE PMO change report email** | when the check fires it | Sends the check's report to the owner's inbox. Runs in a session of its own. |
+| **HOPE PMO change check (8-hourly)** | 03:21, 11:21, 19:21 East Africa time — **ON** (held from 21 to 22 Dec at the owner's word) | Fires into the **old chat only** (`session_01StRZE69GhZa1GsVBHZHu1g`: the owner, 24 Dec, section 2). Reports every change to the repository since the last check — commits, branches, pull requests, people with access, whether each merge deployed — and flags anything touching the protected paths. Report only: it never changes, reverts, merges or deploys. Its full instructions are stored in the task. Held from 21 to 22 Dec at the owner's word ("Postipone the checks until all system updates are done"); switched on again and run once on 22 Dec (ledger A135). The new chat ran it from 22 to 24 Dec; it is back here since 24 Dec. **Last checked up to e928ccb (19:22 East Africa time, 24 Dec).** |
+| **HOPE PMO change report email** | when the check fires it | Sends the check's report to the owner's inbox. Runs in a session of its own. Seen on 24 Dec: its session first answered that no report text had come and gave the report four seconds later, so the e-mail may carry that first line. |
 | **Historic sales upload reminder (Audit report total PAR)** | Mondays 07:52 East Africa time | Reminds the owner that the whole-portfolio PAR on the Audit report waits on the 2024 to July 2026 sales being uploaded. Runs in a session of its own. |
 
-**The check dies with the chat it fires into.** A new chat lists the scheduled tasks; if the check
-points at an older chat, it creates the same task on itself (copy the stored instructions, add its
-own session to the "from this chat" rule, keep the last "Checked up to" commit as the starting
-point), disables the old one, and tells the owner. Disable, never delete: the history stays.
+**The change check is the exception to the take-over rule (24 Dec, section 2): it stays with the
+old chat.** A new chat does not take it over, does not create one and does not switch its own old
+copy on. A check dies with the chat it fires into, so if the old chat can no longer take messages,
+tell the owner and ask where it should go. Any other task that fires into a chat is taken over by a
+new chat as before: copy its stored instructions to a task on itself, disable the old one (never
+delete: the history stays) and tell the owner.
 
 ## 7. How the work is done here
 
