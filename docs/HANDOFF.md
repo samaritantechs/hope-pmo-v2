@@ -19860,3 +19860,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **10. Cost.** Nothing on `/api/upload` or `/api/call`. A phone that cannot send yet: one call a day, the sign-in's row and one read, then the teams and one write (no write once it has a reading of the month). Bundle Reports reads nothing more.
 
 **11. Checked.** `test/data-use.test.mjs` (two new tests and more lines in the old), the page-key guard with its own test, `npm test`, `tools/browser-checks/call-auto-updates.mjs` (38 checks), and the report looked at in a real browser at laptop and phone widths.
+
+## Part 317 -- The sales target is 25m a week a team (24 Dec 2026)
+
+**1. The order.** The owner, 24 Dec 2026: "sales target is 25m a week per team - daily 5m", and a moment later "1000000 is a monthly sales target". The second is read as 100,000,000 (four weeks of 25m), which is also what the phone's own month figure already assumed; the owner was told that reading.
+
+**2. What there was.** The built-in weekly target, used when Settings holds none, was 100,000,000 (20m a day), written out in eight places. The Settings card *Sales targets* started its weekly box at 100,000,000 and its monthly box at 400,000,000, and **Save on a Settings card writes every box of the card**, so saving any box of that card stored both.
+
+**3. Built** (`api/_lib/targets.js`, `portal-core.js`, `annual.js`, `call-core.js`, `claudian-knowledge.js`, `public/mod/admin.js`; `BUILD 2026-12-24-d`). One definition: 5,000,000 a day, 25,000,000 a week (five days), 100,000,000 a month (four weeks). The card starts at the same figures. A stored Settings row still wins (the rule is unchanged); the statement that sets the three rows is in `CHAT.md` section 8.
+
+**4. What it changes.** Sales percentages are four times higher once the target is 25m: the dashboard, the Weekly and month reports, the annual deck, leaders' stars and points (sales up to 150 points) and the accommodation sales line (80%). More leaders reach the points levels and accommodation; the owner was told before running the statement.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`: the phone's month figure reads the same setting it read.
+
+**6. Checked.** `test/sales-target.test.mjs` (new: the figures, the card, no written-out figure in the server's files, the month report with nothing typed); five older expectations moved from the old figure to the new.
+
+**7. Not done, said plainly.** Last week's saved figures keep the target they were saved with until they are saved again (ledger A184, next).

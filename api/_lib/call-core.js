@@ -10,6 +10,7 @@ import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from '.
 import { latestSnapshot, snapshotsInRange, resolveLatestPerKey, upperTeams, teamMatchList, registrySpellings } from './snapshots.js';
 import { expectedTotalsInRange, expectedTotalsLatest, tCustomers, tExpected, tCollected } from './snapshot-totals.js';
 import { buildDashboard, SALES_STAGES } from './dashboard-core.js';
+import { SALES_TARGET_MONTHLY_DEFAULT } from './targets.js';
 import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { withBalance } from './register-balance.js';
@@ -1807,7 +1808,7 @@ async function listRows_(db, [dev, which, which2], nowMs, dn = { start() { retur
     Sales is deliberately MONTHLY on every day of the week. A team's target is 5m a day across
     5 working days -- 25m a week, 100m a month -- and the month is the period the business
     actually judges, so a Monday reading is month-to-date progress, not a week that has barely
-    started. SALES_TARGET_MONTHLY overrides the 100m default.
+    started. SALES_TARGET_MONTHLY overrides the 100m default (targets.js).
 
     The client multiplies pct by 100, so everything here is a FRACTION or null. */
 async function dailySummary(db, [dev], nowMs) {
@@ -1917,7 +1918,7 @@ async function summaryCompute(db, user, nowMs) {
   const mine = rows => rows.filter(r => teamAllowed(user, r.team));
 
   const monthlyRaw = parseInt(String((await settingGet(db, 'SALES_TARGET_MONTHLY')) || '').replace(/[^0-9]/g, ''), 10);
-  const monthly = (!monthlyRaw || isNaN(monthlyRaw) || monthlyRaw < 1) ? 100000000 : monthlyRaw;
+  const monthly = (!monthlyRaw || isNaN(monthlyRaw) || monthlyRaw < 1) ? SALES_TARGET_MONTHLY_DEFAULT : monthlyRaw;
 
   const today = todayKey(nowMs);
   const monthFrom = today.slice(0, 8) + '01';

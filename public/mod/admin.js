@@ -1690,9 +1690,9 @@ var SETTINGS_GROUPS = [
   { id:'salesTarget', title:'Malengo ya mauzo / Sales targets', sub:'kila timu / per team',
     preview:true, fields:[
       { key:'SALES_TARGET_WEEKLY', label:'Kwa wiki (siku 5 za kazi) / Per week (5 working days), TZS',
-        type:'number', dflt:'100000000',
+        type:'number', dflt:'25000000',
         note:'Dashibodi na ripoti ya wiki: hii ÷ 5 × idadi ya timu = lengo la kampuni kwa siku. / The Dashboard and weekly report divide this by 5 and multiply by the number of teams for the whole-company daily figure.' },
-      { key:'SALES_TARGET_MONTHLY', label:'Kwa mwezi / Per month, TZS', type:'number', dflt:'400000000',
+      { key:'SALES_TARGET_MONTHLY', label:'Kwa mwezi / Per month, TZS', type:'number', dflt:'100000000',
         note:'HOPE Calls scorecard pekee. / HOPE Calls scorecard only -- a separate board from the two above.' },
       /* THE THREE PERCENTAGE TARGETS. Every table on every screen -- the Orodha, the officer
          boards, the deck on the wall -- turns a percentage GREEN once it reaches its target and

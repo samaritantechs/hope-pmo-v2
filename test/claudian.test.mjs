@@ -66,7 +66,7 @@ test('THE REQUEST CARRIES THE QUESTION AND THE PERSON\'S OWN CONTEXT, and nothin
   assert.match(m, /SCREENS this person may open: Dashboard; Expected Defaulters; Legal \/ Demand Notices\./);
   assert.match(m, /- Expected Defaulters: /, 'the note of the screen the question is about');
   assert.ok(!/Settings|Audit log|PMO Deduction|Advance|Teams & Staff/.test(m), 'a screen this person may not open is not even named');
-  assert.match(m, /Company targets for EACH team: sales 7\+ customers and TZS 5,000,000\+ a day; early collection 90%\+ a day; collection 100%; recovery 120% with amounts from TZS 700,000; portfolio calls 300\+ a day\. Sales % = sales \/ the weekly sales target \(TZS 100,000,000 per team\)\./, 'the owner\'s own targets, as the owner wrote them');
+  assert.match(m, /Company targets for EACH team: sales 7\+ customers and TZS 5,000,000\+ a day; early collection 90%\+ a day; collection 100%; recovery 120% with amounts from TZS 700,000; portfolio calls 300\+ a day\. Sales % = sales \/ the weekly sales target \(TZS 25,000,000 per team\)\./, 'the owner\'s own targets, as the owner wrote them');
   assert.match(m, /QUESTION: What is on the Expected Defaulters list\?$/);
   assert.ok(!m.includes('SECRET-CODE-123') && !m.includes('JUMA G'), 'neither the access code nor the person\'s name is sent');
   assert.ok(!/\d{7,}/.test(m), 'no long number');
