@@ -23,7 +23,8 @@ Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 321**.
 1. `git log --oneline -8`. Anything above the newest change named in section 4 landed after this
    file was last written — by another chat, by the owner, or by Demit. Read those diffs before
    trusting the rest of this page.
-2. **Take over the scheduled tasks** (section 6). The ones that fire into a chat stop reaching
+2. **Take over the scheduled tasks** (section 6), **except the 8-hourly change check, which stays
+   with the old chat (24 Dec).** The ones that fire into a chat stop reaching
    anybody when that chat ends, and nothing says so.
 3. `npm ci && npm test` — green before anything is changed (about a minute).
 4. To look at the live sites, the chat must be on the cloud environment named **`hope-pmo-v2`**
@@ -246,6 +247,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 24 Dec 2026 | "sales target is 25m a week per team - daily 5m" · a moment later: "1000000 is a monthly sales target" | **A team's sales target is 25,000,000 a week (5,000,000 a day) and 100,000,000 a month.** "1000000" is read as 100,000,000 (four weeks of 25m) and the owner was told that reading. BUILT (#1039, Part 317, ledger A183): one definition of the built-in figure (`api/_lib/targets.js`), and the Settings card starts its boxes at it. A figure typed in Settings still wins, so the stored boxes are set by the statement in section 8. |
 | 24 Dec 2026 | "we cant depend on ◀ for last week report data bro - its should always be available" | **Last week's figures are there without anybody opening or pressing anything** (ledger A184). **BUILT (#1040, handbook Part 318): last week's record is saved by itself, once a night and when the portal is opened; only the last full week.** |
 | 24 Dec 2026 | "YES" (to: "Do you want me to change HOPE Calls so that officers' stars update while the app stays open? I would first make sure it adds no load to the sync.") | **Officers' stars update while HOPE Calls stays open, with nothing added to the sync** (ledger A185). **BUILT (#1041, handbook Part 319): the sync brings them and asks the database nothing more.** |
+| 24 Dec 2026 | "Remove the 8 hr check in the new chat and leave it in this one: only: PLEASE" (said in the old chat) · a moment later: "I need that chat clean" | **THE 8-HOURLY CHANGE CHECK LIVES ONLY IN THE OLD CHAT** (`session_01StRZE69GhZa1GsVBHZHu1g`), and the new chat is kept clean of it. Read as: the new chat's copy of the check is switched off (disabled, never deleted), the old chat's own task is on again with the current instructions, and the e-mail still goes out as before. **For this one task this replaces the take-over step of section 6: no chat takes it over, creates another or switches the new chat's copy back on.** If the old chat can no longer take messages, tell the owner and ask where the check should go; never move it unasked. |
 
 ## 3. What a chat can and cannot reach
 
@@ -272,6 +274,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1043 — The 8-hour change check lives only in the old chat (24 Dec; handbook Part 297, addendum 1; ledger A187; records only).** "Remove the 8 hr check in the new chat and leave it in this one: only: PLEASE" and "I need that chat clean": the new chat's copy is switched off (disabled, never deleted), this file's section 6 says the check stays with the old chat, and the new chat was not sent a message.
 - **#1044 — The points of last week and this week on one sheet, with how each person got them (24 Dec; handbook Part 321; ledger A186; `public/mod/points.js`, `api/_lib/portal-core.js`, the helper's card; `BUILD 2026-12-24-g`; no `CALL_BUILD` change, no SQL).** Points report: **Both weeks (Excel)** puts the last full week beside this week to date, one row a person: points, level, bonus, stars, what is left to the next level, then what each got them from. Stars carry no money (a leader's only). Opening the report on the running week now writes that week's team results down first, as opening the Weekly report does, so a leader's performance points do not wait for that screen (and the phone's card reads the same record).
 - **#1042 — Android refused the switch on the owner's phone, and the instructions named an app the phone does not list (24 Dec; handbook Part 320; ledger A182; `public/call.html`, `public/mod/advance.js`, the helper's card and ready answers; `BUILD 2026-12-24-f`, `CALL_BUILD 2026-12-24-d`; no SQL).** Two screenshots with no words: *App was denied access* for **HOPE LOAN**. That is Android 15's restricted setting for an app installed from the link; the step is once on each phone (Settings → Apps → HOPE LOAN → ⋮ → *Allow restricted settings*). Every step through Android's own screens now says HOPE LOAN, not HOPE Calls, and the request card shows the step after a try; `test/app-name.test.mjs` holds it to the Android label. **Asked of the owner:** whether a new app version should count each phone's total mobile data, which needs no switch (which apps used it would still need it).
 - **#1041 — Officers' stars follow their calls while HOPE Calls stays open (24 Dec; handbook Part 319; ledger A185; `api/_lib/call-core.js`, `api/_lib/stars.js`, `public/call.html`, the helper's card and ready answer; `CALL_BUILD 2026-12-24-c`; no `BUILD` change, no SQL).** The header's stars were drawn at start-up only. The sync now answers an officer's stars from the calls it already carries (the phone sends the week's calls each time), counted the one way, against the day's average **the server already holds** (it is never asked for by a sync), and the page redraws the header. A server that holds no average, or one older than half an hour, says nothing and the phone keeps what it shows. Leaders' stars are last week's and are not sent.
@@ -2300,14 +2303,16 @@ e-mails lead to it.
 
 | Task | When | What it does |
 |---|---|---|
-| **HOPE PMO change check (8-hourly)** | 03:21, 11:21, 19:21 East Africa time — **ON** (held from 21 to 22 Dec at the owner's word) | Fires into the current chat. Reports every change to the repository since the last check — commits, branches, pull requests, people with access, whether each merge deployed — and flags anything touching the protected paths. Report only: it never changes, reverts, merges or deploys. Its full instructions are stored in the task. Held from 21 to 22 Dec at the owner's word ("Postipone the checks until all system updates are done"); switched on again and run once on 22 Dec (ledger A135). **Last checked up to 57038d9e.** |
-| **HOPE PMO change report email** | when the check fires it | Sends the check's report to the owner's inbox. Runs in a session of its own. |
+| **HOPE PMO change check (8-hourly)** | 03:21, 11:21, 19:21 East Africa time — **ON** (held from 21 to 22 Dec at the owner's word) | Fires into the **old chat only** (`session_01StRZE69GhZa1GsVBHZHu1g`: the owner, 24 Dec, section 2). Reports every change to the repository since the last check — commits, branches, pull requests, people with access, whether each merge deployed — and flags anything touching the protected paths. Report only: it never changes, reverts, merges or deploys. Its full instructions are stored in the task. Held from 21 to 22 Dec at the owner's word ("Postipone the checks until all system updates are done"); switched on again and run once on 22 Dec (ledger A135). The new chat ran it from 22 to 24 Dec; it is back here since 24 Dec. **Last checked up to e928ccb (19:22 East Africa time, 24 Dec).** |
+| **HOPE PMO change report email** | when the check fires it | Sends the check's report to the owner's inbox. Runs in a session of its own. Seen on 24 Dec: its session first answered that no report text had come and gave the report four seconds later, so the e-mail may carry that first line. |
 | **Historic sales upload reminder (Audit report total PAR)** | Mondays 07:52 East Africa time | Reminds the owner that the whole-portfolio PAR on the Audit report waits on the 2024 to July 2026 sales being uploaded. Runs in a session of its own. |
 
-**The check dies with the chat it fires into.** A new chat lists the scheduled tasks; if the check
-points at an older chat, it creates the same task on itself (copy the stored instructions, add its
-own session to the "from this chat" rule, keep the last "Checked up to" commit as the starting
-point), disables the old one, and tells the owner. Disable, never delete: the history stays.
+**The change check is the exception to the take-over rule (24 Dec, section 2): it stays with the
+old chat.** A new chat does not take it over, does not create one and does not switch its own old
+copy on. A check dies with the chat it fires into, so if the old chat can no longer take messages,
+tell the owner and ask where it should go. Any other task that fires into a chat is taken over by a
+new chat as before: copy its stored instructions to a task on itself, disable the old one (never
+delete: the history stays) and tell the owner.
 
 ## 7. How the work is done here
 

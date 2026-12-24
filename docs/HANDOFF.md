@@ -19514,6 +19514,18 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **5. Not done, said plainly.** Whether the nightly job ran last night was not read (nothing here reaches the database). The list of people with access could not be read from this container this time.
 
+## Part 297, addendum 1 -- the 8-hour check lives only in the old chat (24 Dec 2026)
+
+**The order** (said in the old chat): "Remove the 8 hr check in the new chat and leave it in this one: only: PLEASE" and "I need that chat clean".
+
+**What was there.** The new chat had taken the check over on 21 Dec and had been running it since 22 Dec; the old chat's own task was switched off.
+
+**What was done.** The new chat's task is switched off, not deleted, so no check message reaches that chat any more. The old chat's task is on again with the current instructions, starting from the last commit the new chat's report covered (e928ccb); its next run is 03:21 East Africa time on 25 Dec, e-mailed as before. CHAT.md sections 1, 2 and 6 say that no chat takes this one task over.
+
+**Cost.** None: scheduled tasks and words; nothing on `/api/upload` or `/api/call`.
+
+**Not done, said plainly.** The new chat was not sent a message, so that it stays clean: it learns this from the notes the next time it reads them. Seen on the last run and not changed: the e-mail task's session answered that no report text had come and gave the report four seconds later, so the e-mail may show that first line.
+
 ## Part 298 -- "Postipone the checks until all system updates are done": the data-bundle request card drew twice, and its list hid the status on a phone (23 Dec 2026)
 
 **1. The order** (21 Dec, ledger A135): hold the screen checks until the updates are done. Part 292 ran them, but its tour looked at the Advance request screen only before a name was picked, so the request card's form, and what the installed app adds to it, were never drawn in a browser. This is that look.
