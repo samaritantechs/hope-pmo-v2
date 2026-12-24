@@ -17587,6 +17587,12 @@
       "flag": "n",
       "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
       "sw": "Fungua Ripoti za vifurushi: ina sehemu mbili, Dakika za maongezi na Data ya simu (MB). Dakika zinaonyesha kila mtu wa timu zako leo na wiki hii, za portfolio na majaribio. Data ni usomaji wa mwezi huu wa kila simu: hutumwa kila siku ikiwa auto updates imeruhusiwa, au pamoja na ombi. Mtu mmoja safu moja (gonga kuona programu); simu isiyotuma haipo. Seli tupu haijulikani. Maombi yako chini ya Fedha / Finance."
+    },
+    "EN-2f9b88": {
+      "en": "Open Bundle Reports: Talk minutes and Mobile data (MB). Talk minutes shows each person of your teams today and this week, the portfolio part and the dials. Mobile data is each phone's month so far (daily where auto updates are allowed, or with a request), one row a person, tap for apps; phones that have not sent are listed under it, with why. A blank cell means not known. The requests are under Fedha / Finance.",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Fungua Ripoti za vifurushi: Dakika za maongezi na Data ya simu (MB). Dakika: kila mtu wa timu zako leo na wiki hii, za portfolio na majaribio. Data: usomaji wa mwezi huu wa kila simu, hutumwa kila siku ikiwa auto updates imeruhusiwa, au pamoja na ombi. Mtu mmoja safu moja (gonga kuona programu); simu ambazo hazijatuma zimeorodheshwa chini na sababu. Seli tupu haijulikani. Maombi yako chini ya Fedha / Finance."
     }
   },
   "total": 2930

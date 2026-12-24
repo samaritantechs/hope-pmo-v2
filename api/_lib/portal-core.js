@@ -95,7 +95,7 @@ import { RIPOTI_VIEW_KEY, viewRulesProblems, clearRipotiRule } from './ripoti-vi
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
 import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_WEEK_DAYS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, staffReason,
-  socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords, dataReadings, monthStartIso } from './bundle.js';
+  socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords, dataReadings, dataWaiting, monthStartIso } from './bundle.js';
 
 /** Every read and write behind the portal (public/app.html), one function per tab, all
     team-scoped through the same teamAllowed the rest of the system uses. Ported from the
@@ -8683,7 +8683,7 @@ async function bundleUsageCompute_(db, user, nowMs) {
   const today = todayKey(nowMs), mon = weekMondayKey(nowMs), sun = addDaysKey(mon, 6);
   const none = { ok: false, rows: [], totals: { people: 0, today: null, week: null, pfWeek: null, dials: null } };
   const out = { ready: true, note: null, noTeam: false, month: new Date(nowMs + 3 * 60 * 60 * 1000).toISOString().slice(0, 7), from: mon, to: sun, today,
-    calls: none, data: { ready: true, note: null, people: [], apps: [], totals: { people: 0, totalMb: 0, avgMb: null, top: null } } };
+    calls: none, data: { ready: true, note: null, people: [], apps: [], totals: { people: 0, totalMb: 0, avgMb: null, top: null }, waiting: [] } };
   // a code that holds a list of no team at all reads nobody (callBoardSource_'s own rule). An empty list handed to the board, or to .in(), would read as EVERY team, so nothing is asked.
   if (user.teams && !user.teams.length) return { ...out, noTeam: true, note: BUNDLE_NOTEAM, calls: { ...none, ok: true } };
   const [src, readings, phones] = await Promise.all([
@@ -8696,7 +8696,8 @@ async function bundleUsageCompute_(db, user, nowMs) {
   const calls = bundleCalls_(src);
   if (readings === null) return { ...out, calls, data: { ...out.data, ready: false, note: BUNDLE_NOTE } };
   // a person's latest reading wins, whether it rode on a request or the phone sent it by itself; `auto` false is the table of RUN-ME-137 not there yet
-  return { ...out, calls, data: { ready: true, note: null, auto: phones !== null, ...dataReadings(readings.concat(phones || [])) } };
+  const all = readings.concat(phones || []);      // `waiting` is the phones that said themselves why they have nothing to send
+  return { ...out, calls, data: { ready: true, note: null, auto: phones !== null, ...dataReadings(all), waiting: dataWaiting(all) } };
 }
 /** THE BUNDLE REPORTS: the usage of the teams the viewer holds, in its two parts (Call Reports' own door and scope). Kept a minute for everybody on the same teams. Read only. */
 async function bundleUsage(db, user, _args, nowMs = Date.now()) {

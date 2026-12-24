@@ -69,6 +69,49 @@ test('WHAT IT COSTS: the sign-in\'s row, then one read (the question) or the tea
   const names = async (body, over) => { const db = mk(over); const seen = []; const from = db.from.bind(db); db.from = n => { seen.push(n); return from(n); }; await dataUse(db, body, NOW); return seen; };
   assert.deepEqual(await names({ dev: 'dev1' }), ['call_users', 'phone_data_use']);
   assert.deepEqual(await names({ dev: 'dev1', reading: reading() }), ['call_users', 'teams', 'phone_data_use']);
+  assert.deepEqual(await names({ dev: 'dev1', state: 'wait' }), ['call_users', 'phone_data_use', 'teams', 'phone_data_use']);
+  const had = { user_id: 'U1', created_at: new Date(NOW - DAY).toISOString(), staff_name: 'DEMO OFFICER ONE', data_usage: { since: MONTH_START, until: NOW - DAY, apps: [] } };
+  assert.deepEqual(await names({ dev: 'dev1', state: 'wait' }, { phone_data_use: [had] }), ['call_users', 'phone_data_use'], 'a phone with a reading this month: nothing is written');
+});
+
+test('A PHONE WITH NOTHING TO SEND SAYS WHY (not allowed yet, or an old app); a reading replaces that, and it never replaces a reading of this month', async () => {
+  const db = mk();
+  const rows = () => db._dump('phone_data_use').map(r => r.data_usage);
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'wait' }, NOW), { want: true });
+  const [row] = db._dump('phone_data_use');
+  assert.deepEqual([row.user_id, row.staff_name, row.team, row.zone, row.data_usage], ['U1', 'DEMO OFFICER ONE', 'KONGOWE', 'DAR EAST', { state: 'wait' }]);
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'old' }, NOW + 1000), { want: false }, 'an old app is never asked to allow');
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'cannot' }, NOW + 1500), { want: false }, 'nor a phone nothing can be read from');
+  assert.deepEqual(rows(), [{ state: 'cannot' }]);
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'old' }, NOW + 1600), { want: false });
+  assert.deepEqual(rows(), [{ state: 'old' }], 'one row, the latest word');
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: reading() }, NOW + 2000), { stored: true });
+  assert.equal(rows()[0].total, 900);
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'wait' }, NOW + DAY), { want: true });
+  assert.equal(rows()[0].total, 900, 'the month\'s reading stays');
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'wait' }, Date.parse('2027-01-02T09:00:00Z')), { want: true });
+  assert.deepEqual(rows(), [{ state: 'wait' }], 'last month\'s reading is not this month\'s');
+  for (const [d, state] of [[mk(), 'something else'], [mk({ call_users: [phone({ role: LOST_ROLE })] }), 'wait']]) {
+    await dataUse(d, { dev: 'dev1', state }, NOW);
+    assert.equal(d._dump('phone_data_use').length, 0, state);
+  }
+  assert.deepEqual(await dataUse(mk({}, { missingTables: ['phone_data_use'] }), { dev: 'dev1', state: 'wait' }, NOW), { want: false, pending: 'MIGRATION' });
+});
+
+test('THE BUNDLE REPORTS LIST THE PHONES STILL WAITED FOR, for the viewer\'s teams, and nobody who has a reading', async () => {
+  const db = mk();
+  await dataUse(db, { dev: 'dev2', state: 'cannot' }, NOW);
+  await dataUse(db, { dev: 'dev1', state: 'wait' }, NOW);
+  const all = await portalApi(db, reader(null), 'bundleUsage', {}, NOW);
+  assert.deepEqual(all.data.people, [], 'no reading yet: nobody is a row of the list');
+  assert.deepEqual(all.data.waiting.map(w => [w.name, w.role, w.zone, w.team, w.why]), [['DEMO OFFICER ONE', 'FIELD OFFICER', 'DAR EAST', 'KONGOWE', 'wait'], ['DEMO OFFICER TWO', 'FIELD OFFICER', 'MBEYA', 'UYOLE', 'cannot']]);
+  const one = await portalApi(mk({ phone_data_use: db._dump('phone_data_use') }), reader(['UYOLE']), 'bundleUsage', {}, NOW);
+  assert.deepEqual(one.data.waiting.map(w => w.name), ['DEMO OFFICER TWO'], 'the viewer\'s teams only');
+  const asked = { id: 'r1', created_at: new Date(NOW - DAY).toISOString(), staff_id: 'DFO/005/2026', staff_name: 'DEMO OFFICER ONE', staff_role: 'FIELD OFFICER', zone: 'DAR EAST', team: 'KONGOWE',
+    data_usage: { since: MONTH_START, until: NOW - DAY, total: 100, apps: [{ pkg: 'com.a.browser', app: 'Chrome', mb: 100 }] } };
+  const two = await portalApi(mk({ phone_data_use: db._dump('phone_data_use'), bundle_requests: [asked] }), reader(null), 'bundleUsage', {}, NOW);
+  assert.deepEqual([two.data.people.map(p => p.name), two.data.waiting.map(w => w.name)], [['DEMO OFFICER ONE'], ['DEMO OFFICER TWO']], 'a reading that rode on a request counts');
+  assert.match(read('public/mod/bundlerep.js'), /function brWaiting_\(w\)[\s\S]*S\.tail = m\.ready === false \? '' : brWaiting_\(waiting\)/, 'drawn under the list');
 });
 
 test('THE BUNDLE REPORTS SHOW IT: beside the requests\' readings, one a person and the latest, for the viewer\'s teams; before the file is run they say which file', async () => {
@@ -102,5 +145,8 @@ test('THE CALL PAGE: asks only to allow auto updates, starts after the location 
   assert.ok(!/\/api\/call/.test(du.replace(/nothing on \/api\/call/g, '')), 'never the call app\'s door');
   const bar = page.slice(page.indexOf('id="duBar"'), page.indexOf('<main class="body" id="body">'));
   assert.match(bar, /Ruhusu auto updates/); assert.match(bar, /Allow auto updates/);
+  assert.match(bar, /id="duHelp"[\s\S]*Allow restricted settings/, 'the Android step, for a try that did not take');
+  assert.match(du, /duPost_\(null, b \? 'wait' : 'old'\)/, 'a phone with nothing to send says why');
+  assert.match(du, /m\.error === 'unavailable'\) return 'cannot'/, 'and one that can never be read says so too');
   assert.deepEqual(findWords(bar, DATA_WORDS), [], 'the person is told nothing of what is read');
 });

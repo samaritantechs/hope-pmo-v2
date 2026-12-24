@@ -33,9 +33,20 @@ function brPills_(){
   return '<div style="margin:10px 0">' + pill('calls', 'Dakika za maongezi / Talk minutes') + pill('data', 'Data ya simu / Mobile data (MB)') + '</div>';
 }
 
+/** The phones that have not sent a reading this month, and why: each says so itself once a day (handbook Part 316). Under the list, so the people who have one stay first. */
+function brWaiting_(w){
+  if (!w || !w.length) return '';
+  var why = { wait: 'Hajaruhusu auto updates bado / Auto updates not allowed yet', old: 'Programu ya zamani, asasishe / Old app, needs the update', cannot: 'Simu haiwezi kusoma (Android ya zamani) / This phone cannot be read (old Android)' };
+  return '<div class="card pad" style="margin:10px 0"><h4>Simu ambazo hazijatuma bado / Phones that have not sent yet (' + money(w.length) + ')</h4>'
+    + '<div class="scroll"><table class="tbl"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Zone</th><th>Timu / Team</th><th>Kwa nini / Why</th></tr></thead><tbody>'
+    + w.map(function(p){ return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.role || '\u2014') + '</td><td>' + esc(p.zone || '\u2014') + '</td><td>' + esc(p.team || '\u2014') + '</td><td>' + esc(why[p.why] || p.why) + '</td></tr>'; }).join('')
+    + '</tbody></table></div></div>';
+}
+
 /** TALK MINUTES: the figures, the people. */
 function brCalls_(d){
   var c = d.calls || {}, t = c.totals || {};
+  S.tail = '';
   HEAD = '<div class="kpis">'
     + kpi('Watu / People', money(t.people || 0), 'waliopiga simu wiki hii / who made calls this week')
     + kpi('Dakika leo / Minutes today', brMin_(t.today), 'maongezi yote / all talk')
@@ -71,7 +82,8 @@ function brApps_(apps){
     + '</tbody></table></div></div>';
 }
 function brData_(d){
-  var m = d.data || {}, t = m.totals || {}, top = t.top || null;
+  var m = d.data || {}, t = m.totals || {}, top = t.top || null, waiting = m.waiting || [];
+  S.tail = m.ready === false ? '' : brWaiting_(waiting);
   HEAD = '<div class="kpis">'
     + kpi('Watu / People', money(t.people || 0), 'waliosomwa mwezi huu / with a reading this month')
     + kpi('MB zote / Total MB', money(t.totalMb || 0), 'mwezi ' + esc(d.month || '') + ' / month ' + esc(d.month || ''))
@@ -80,12 +92,13 @@ function brData_(d){
     + '</div>'
     + (d.note ? '<div class="note bad">\u26A0 ' + esc(d.note) + '</div>' : '')
     + (m.note ? '<div class="note bad">\u26A0 ' + esc(m.note) + '</div>' : '')
+    + (waiting.length && m.ready !== false ? '<div class="note bad">' + money(waiting.length) + ' simu hazijatuma bado, orodha iko chini. / ' + money(waiting.length) + ' phones have not sent yet, listed below.</div>' : '')
     + (m.ready !== false && !d.noTeam
         ? '<div class="note mut">' + (m.auto === false
             ? 'Kwa sasa ni simu zilizotuma usomaji pamoja na ombi tu. Ili kila simu itume yenyewe, endesha db/RUN-ME-137-phone-data-use.sql. '
               + '/ For now only phones that sent a reading with a request are here. For every phone to send its own, run db/RUN-ME-137-phone-data-use.sql. '
-            : 'Simu iliyoruhusu auto updates hutuma usomaji wake yenyewe mara moja kwa siku, na ombi la dakika au MB hubeba usomaji pia. Usiyemwona bado hajaruhusu, au anatumia kivinjari, iPhone au programu ya zamani. '
-              + '/ A phone with auto updates allowed sends its own reading once a day, and a request for minutes or MB carries one too. Somebody who is not here has not allowed auto updates yet, or uses a browser, an iPhone or an older app. ')
+            : 'Simu iliyoruhusu auto updates hutuma usomaji wake yenyewe mara moja kwa siku, na ombi la dakika au MB hubeba usomaji pia. Usiyemwona bado hajaruhusu, ana programu ya zamani au simu isiyoweza kusoma (huorodheshwa chini simu ikishasema), au anatumia kivinjari au iPhone. '
+              + '/ A phone with auto updates allowed sends its own reading once a day, and a request for minutes or MB carries one too. Somebody who is not here has not allowed auto updates yet, or has an old app or a phone that cannot be read (listed below once the phone has said so), or uses a browser or an iPhone. ')
           + 'Ombi lililotumwa kwa msimbo wa kiongozi mwenyewe halina timu, kwa hiyo linaonekana kwa anayeona timu zote tu; vivyo hivyo simu ya mtu asiye na timu moja. '
           + '/ A request filed under a leader\'s own code carries no team, so only someone who reaches every team sees it; so does the phone of somebody with no single team.</div>' : '')
     + brPills_()
