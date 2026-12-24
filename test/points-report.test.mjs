@@ -610,3 +610,23 @@ test('THE AUDIT RECORD says which week, which card and whether somebody was mark
 test('THE ACCOMMODATION LIST\'S RECORD GAINS THE SAME paid FLAG: marked and taken back no longer read alike', () => {
   assert.equal(subjectOf({ periodStart: WEEK, role: 'GMO', name: 'GRACE GMO', paid: true }), 'role=GMO name=GRACE GMO periodStart=2026-12-07 paid=true');
 });
+
+test('THE RUNNING WEEK IS WRITTEN DOWN AS IT STANDS BEFORE IT IS READ: what an early opening of the Weekly report left is not what the report shows, and the phone\'s own card reads the same record', async () => {
+  const loans = [{ team: 'KONGOWE', principal_amt: 300, loan_amt: 300, approved_date: '2026-12-15', stage: 'disbursed' }];
+  const settings = [{ key: 'SALES_TARGET_WEEKLY', value: '100' }];
+  const monday = [PM('sales', 'KONGOWE', 10, 100, '2026-12-14'), PM('sales', 'MBEZI', 10, 100, '2026-12-14')].map(r => ({ ...r, recorded_at: '2026-12-14T06:00:00.000Z' }));
+  const db = mk({ performance_records: monday, loans, settings });
+  const cur = await report(db, { weekOf: '2026-12-14' });
+  assert.equal(row(cur, 'MUSA MANAGER').parts.performance, 150, 'the book today: 300 sold against a target of 100 a team, capped; the Monday record said 10');
+  const mine = await myPoints(db, { name: 'MUSA MANAGER', role: 'MANAGER', userId: 'u1' }, NOW);
+  assert.equal(mine.parts.performance, 150, 'the phone reads the same record: one figure for both');
+  const past = mk({ performance_records: monday, loans, settings });
+  await report(past);
+  assert.deepEqual(past._dump('performance_records').map(x => x.recorded_at), ['2026-12-14T06:00:00.000Z', '2026-12-14T06:00:00.000Z'], 'asking for last week writes nothing of this week');
+});
+
+test('A LEADER\'S ROW CARRIES THE STARS THE SAME WEEK GIVES (the stars\' own bands); an officer\'s row carries none', async () => {
+  const a = await report(mk());
+  assert.deepEqual([row(a, 'GRACE GMO').stars, row(a, 'MUSA MANAGER').stars, row(a, 'PILI PMO').stars], [3, 3, 5], '(90+80+60)/3 = 76.7 is three; TEGETA\'s sales of 200% is five');
+  assert.equal(row(a, 'ASHA OFFICER').stars, null);
+});

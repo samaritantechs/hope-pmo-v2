@@ -4,7 +4,7 @@
     "c": 36,
     "k": 396,
     "n": 128,
-    "sure": 2370
+    "sure": 2375
   },
   "made": "2026-12-12",
   "rows": {
@@ -17593,7 +17593,37 @@
       "flag": "n",
       "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
       "sw": "Fungua Ripoti za vifurushi: Dakika za maongezi na Data ya simu (MB). Dakika: kila mtu wa timu zako leo na wiki hii, za portfolio na majaribio. Data: usomaji wa mwezi huu wa kila simu, hutumwa kila siku ikiwa auto updates imeruhusiwa, au pamoja na ombi. Mtu mmoja safu moja (gonga kuona programu); simu ambazo hazijatuma zimeorodheshwa chini na sababu. Seli tupu haijulikani. Maombi yako chini ya Fedha / Finance."
+    },
+    "EN-329ab7": {
+      "en": "minutes and MB",
+      "flag": "",
+      "note": "",
+      "sw": "dakika na MB"
+    },
+    "EN-9fbbfc": {
+      "en": "Last week:",
+      "flag": "",
+      "note": "",
+      "sw": "Wiki iliyopita:"
+    },
+    "EN-0a8f31": {
+      "en": "This week:",
+      "flag": "",
+      "note": "",
+      "sw": "Wiki hii:"
+    },
+    "EN-510586": {
+      "en": "Points {1} and {2}",
+      "flag": "",
+      "note": "",
+      "sw": "Pointi {1} na {2}"
+    },
+    "EN-10c01a": {
+      "en": "How do I allow auto updates in HOPE Calls?",
+      "flag": "",
+      "note": "",
+      "sw": "Ninawezaje kuruhusu auto updates kwenye HOPE Calls?"
     }
   },
-  "total": 2930
+  "total": 2935
 }
