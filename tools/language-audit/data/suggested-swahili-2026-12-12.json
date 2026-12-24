@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 397,
-    "n": 128,
-    "sure": 2378
+    "k": 400,
+    "n": 130,
+    "sure": 2381
   },
   "made": "2026-12-12",
   "rows": {
@@ -17647,7 +17647,55 @@
       "flag": "k",
       "note": "already Swahili; Downloads is the name of the folder on the phone",
       "sw": "Imehifadhiwa Downloads: {1}"
+    },
+    "EN-f9ff7c": {
+      "en": "the month is",
+      "flag": "k",
+      "note": "part of a table note; the page swaps it when dates are chosen",
+      "sw": "the month is"
+    },
+    "EN-716526": {
+      "en": "the total is",
+      "flag": "k",
+      "note": "part of a table note; the page swaps it when dates are chosen",
+      "sw": "the total is"
+    },
+    "EN-9fa3b1": {
+      "en": "Early Collection — {1}",
+      "flag": "",
+      "note": "",
+      "sw": "Makusanyo ya Mapema — {1}"
+    },
+    "EN-3d229d": {
+      "en": "PMO Collection — {1}",
+      "flag": "k",
+      "note": "unit name",
+      "sw": "PMO Collection — {1}"
+    },
+    "EN-1b641c": {
+      "en": "Recovery — {1}",
+      "flag": "",
+      "note": "",
+      "sw": "Urejeshaji — {1}"
+    },
+    "EN-8fd0b3": {
+      "en": "Company total — chosen dates",
+      "flag": "",
+      "note": "",
+      "sw": "Jumla ya kampuni — tarehe ulizochagua"
+    },
+    "EN-95bb8e": {
+      "en": "Can I see commission for dates I choose?",
+      "flag": "n",
+      "note": "the helper's ready question; the Swahili is the one it answers with",
+      "sw": "Naweza kuona kamisheni ya tarehe nilizochagua?"
+    },
+    "EN-0e58a7": {
+      "en": "Yes. On Commission tap the blinking dot: Month Commission has From and To boxes. Choose the dates and the tables add up those days only, by the same rules. A week cut by a date counts only its days inside. Press Whole month to go back. The longest window is 62 days. Each table downloads with its dates.",
+      "flag": "n",
+      "note": "the helper's ready answer; the Swahili is the one it answers with",
+      "sw": "Ndiyo. Kwenye Kamisheni gusa alama inayowaka: Kamisheni ya Mwezi ina visanduku vya Kuanzia na Hadi. Chagua tarehe; majedwali yanajumlisha siku hizo tu, kwa kanuni zile zile. Wiki iliyokatwa na tarehe inahesabu siku zake za ndani tu. Gusa Mwezi mzima kurudi. Kikomo ni siku 62. Kila jedwali linapakuliwa na tarehe zake."
     }
   },
-  "total": 2939
+  "total": 2947
 }

@@ -18,7 +18,7 @@ import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LE
   pointsLadderFor, pointsLevelOf, pointsBlacklistOf, pointsBlacklistCheck, pointsBlacklistText, pointsPrimaryRole, pointsDistribution, pointsSuggestLadder, pointsCostOf,
   POINTS_ROLE_ORDER, POINTS_HALF } from './points.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
-import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange } from './time.js';
+import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange, realDayKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
 import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel, zoneGmos } from './zone.js';
 import { fleetBoard, fleetPhoto, WATCH_DAYS } from './fleet-watch.js';
@@ -9343,7 +9343,7 @@ async function commission(db, user, args = {}, nowMs) {
   const a = args || {};
   const scope = a.scope === 'month' ? 'month' : 'week';
   // Keyed by the range asked for as well: last week's board and this week's are two answers.
-  const pick = scope === 'month' ? String(a.month || '') : String(a.weekOf || '');
+  const pick = scope === 'month' ? [a.month, a.from, a.to].map(v => String(v || '')).join('~') : String(a.weekOf || '');
   const out = await cachedAnswer(db, 'commission|' + scope + '|' + pick, user, nowMs,
     () => commissionCompute_(db, user, a, nowMs));
   /* isAdmin AND me ARE THE CALLER'S OWN, NEVER THE CACHE'S. cachedAnswer's key is the
@@ -9366,6 +9366,24 @@ function addMonthsKey_(key, n) {
   d.setUTCMonth(d.getUTCMonth() + n);
   return d.toISOString().slice(0, 10);
 }
+/* START AND END DATES ON THE MONTH RECORD.
+     "At monthly commissions we should have start and end date choices too not just a whole month bro. i need this" -- the owner, 24 Dec 2026
+   With either date given the record covers those days instead of the month, by the same walk and the same rules: the weeks inside them are added up, and a
+   week cut by a date counts only its days inside, as a week cut by a month's edge always has. A blank start is the shown month's first day (the end's month
+   when the end is before it) and a blank end its last (the start's month's when the start is after it), but no later than today when the start is not: the
+   two boxes show month to date, so changing the start alone leaves the end where it stood. A start after the end is swapped and a window longer than
+   COMMISSION_MAX_DAYS is cut at its far end, both said on the screen (calendarRange, the one two-calendar rule). Null when neither is a real day: the month
+   record is then exactly what it was. */
+const COMMISSION_MAX_DAYS = 62;            // two months: a longer window asks the database for much more in one go
+function commissionDates_(a, monthKey, nowMs) {
+  const f = realDayKey(a.from), t = realDayKey(a.to);
+  if (!f && !t) return null;
+  const endOf = key => addDaysKey(addMonthsKey_(key + '-01', 1), -1);
+  const from = f || (t >= monthKey + '-01' ? monthKey : t.slice(0, 7)) + '-01';
+  const end = f && f > endOf(monthKey) ? endOf(f.slice(0, 7)) : endOf(monthKey), today = todayKey(nowMs);
+  const to = t || (f <= today && today < end ? today : end);
+  return calendarRange({ from, to }, nowMs, COMMISSION_MAX_DAYS);
+}
 async function commissionCompute_(db, user, args = {}, nowMs) {
   /* TWO SCOPES, ONE COMPUTATION. scope 'week' is the screen; scope 'month' is the record
      behind the blinking dot -- the SAME walk from the month's first day, so the month can
@@ -9381,12 +9399,16 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
      collection day of a finished week or month, the first day of one that has not started --
      and every "leo" cell on the screen keys off it. */
   const asOf = scope === 'week' ? asOfWeek(nowMs, a.weekOf) : null;
-  const monthKey = scope === 'month'
+  const askedMonth = scope === 'month'
     ? (/^\d{4}-\d{2}$/.test(String(a.month || '')) ? String(a.month) : today0.slice(0, 7)) : null;
+  // Chosen start and end dates (commissionDates_) replace the month's days; the month shown is then the end date's, so the arrows step from there.
+  const dates = scope === 'month' ? commissionDates_(a, askedMonth, nowMs) : null;
+  const monthKey = dates ? dates.to.slice(0, 7) : askedMonth;
   const monthEnd = monthKey ? addDaysKey(addMonthsKey_(monthKey + '-01', 1), -1) : null;
-  const mon = scope === 'month' ? monthKey + '-01' : asOf.weekOf;
+  const mon = scope !== 'month' ? asOf.weekOf : dates ? dates.from : monthKey + '-01';
+  const lastDay = dates ? dates.to : monthEnd;
   const sun = scope === 'month'
-    ? (monthEnd < today0 ? monthEnd : (today0 < mon ? mon : today0))
+    ? (lastDay < today0 ? lastDay : (today0 < mon ? mon : today0))
     : addDaysKey(mon, 6);
   const today = scope === 'month'
     ? (today0 > sun ? sun : (today0 < mon ? mon : today0))
@@ -9527,8 +9549,10 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
      narrow read of only the refs the register names, and no read at all in a week where
      nothing was registered against a ref. See adjCountableRefs_. */
   /* ONE READ FOR BOTH SCHEMES since 23 Nov 2026 (Part 132): the register keys every expected entry under
-     both books, so the two lists of named customers are one list, asked once of both sheets. */
-  const countable = await adjCountableRefs_(db, adj, { target: 'expected-initial', from: prevMon, to: sun });
+     both books, so the two lists of named customers are one list, asked once of both sheets.
+     OVER EVERY DAY OF THE RANGE (the register's own window above): asked from the Monday before the live week only, a named customer of an earlier week of a
+     month already PAID on the deck was counted twice on the month record, while that week's own page counted them once. */
+  const countable = await adjCountableRefs_(db, adj, { target: 'expected-initial', from: prevMon < mon ? prevMon : mon, to: sun });
   const colCount = countable, pmoCount = countable;
   const colRows = d => withAdj_(onDate(myExpInit, d), adj, 'expected-initial', d, colCount);
   const onDate = (rows, d, type) => pickLatestBatchRows(rows.filter(r =>
@@ -10181,6 +10205,7 @@ async function commissionCompute_(db, user, args = {}, nowMs) {
     pastWeek: asOf ? asOf.past : false, weekFuture: asOf ? asOf.future : false,
     weekRequested: asOf ? asOf.requested : null,
     month: monthKey, monthEnd,
+    dates: dates ? { from: dates.from, to: dates.to, swapped: dates.swapped, capped: dates.capped, max: COMMISSION_MAX_DAYS } : null,
     weeks: weeks.map(w => ({ key: w.key, from: w.from, to: w.to })),
     day: withPmo(day, r => r.commission),
     week: withPmo(week, r => num(r.weekCommission) + num(r.bonus)),

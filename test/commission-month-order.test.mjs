@@ -75,7 +75,8 @@ test('THE ORDER IS SAID ONCE: early collection, collection, recovery; the month 
   const code = noComments(MONTH);
   assert.equal((code.match(/CMS_UNIT_ORDER\.map\(/g) || []).length, 2, 'the tiles and the company widget\'s money line, and nothing else, follow it');
   for (const label of ['Early Collection', 'PMO Collection', 'Recovery']) {
-    assert.equal((code.match(new RegExp("kpi\\('" + label + ' ' + DASH + ' mwezi', 'g')) || []).length, 1, 'one ' + label + ' tile');
+    // the period word after the dash is MW (mwezi, or tarehe when the dates are chosen): still one tile for each unit
+    assert.equal((code.match(new RegExp("kpi\\('" + label + ' ' + DASH + " ' \\+ MW", 'g')) || []).length, 1, 'one ' + label + ' tile');
     assert.equal(new RegExp("\\+ kpi\\('" + label).test(code), false, 'and it is not strung into the page by hand, in an order of its own: ' + label);
   }
   assert.match(code, /var tile = \{\s*ecol: kpi\('Early Collection/, 'the three tiles are built by name');
@@ -209,4 +210,35 @@ test('Claudian-PMO knows the month page\'s widgets and their order: a card for t
   // "widget" alone is not this card's word: the dashboard has widgets too, and a question about one of those must not bring the commission page's card
   for (const q of ['what does the legal recovery widget on the dashboard show', 'widget ya early collection kwenye dashibodi inaonyesha nini', 'add a widget to the presentation day slide'])
     assert.equal(ids(HOLDER, q).includes('reports-commission-month-widgets'), false, 'a widget of another screen does not bring it: ' + q);
+});
+
+/* START AND END DATES ON THE MONTH PAGE ("At monthly commissions we should have start and end date choices too not just a whole month bro. i need this",
+   the owner, 24 Dec 2026): the page sends what was chosen, shows what the server read, names the dates where it named the month; a month chosen lets the dates go. */
+const ARROW = String.fromCharCode(0x2192);
+test('with dates chosen the page asks for them, shows what was read in both boxes, and names the dates where it named the month', async () => {
+  const dates = { from: '2026-11-05', to: '2026-11-20', swapped: false, capped: false, max: 62 };
+  const r = await runMonth(answer({ from: '2026-11-05', to: '2026-11-20', dates }), { args: { month: '2026-11', from: '2026-11-05' } });
+  assert.deepEqual(r.asked, [['commission', { scope: 'month', month: '2026-11', from: '2026-11-05' }]]);
+  assert.deepEqual(r.S.args, { month: '2026-11', from: '2026-11-05', to: '2026-11-20' }, 'both boxes now hold what was read, so changing one keeps the other');
+  assert.ok(r.HEAD.includes('<input type="date" id="cmFrom" data-arg="from" value="2026-11-05">'));
+  assert.ok(r.HEAD.includes('<input type="date" id="cmTo" data-arg="to" value="2026-11-20">'));
+  assert.match(r.HEAD, /data-arg="pickMonth" data-val="2026-11">Mwezi mzima \/ Whole month</, 'one press back to the month');
+  assert.match(r.HEAD, /A week cut by these dates counts only its days inside them\./);
+  assert.doesNotMatch(r.HEAD, /the two were swapped|window was cut/);
+  assert.deepEqual(r.tiles.map(t => t.label), ['Company total ' + DASH + ' chosen dates', 'Early Collection ' + DASH + ' tarehe',
+    'PMO Collection ' + DASH + ' tarehe', 'Recovery ' + DASH + ' tarehe']);
+  const span = ' ' + DASH + ' tarehe / dates 2026-11-05 ' + ARROW + ' 2026-11-20';
+  assert.deepEqual(r.boards.map(b => b.title), ['Recovery' + span, 'Early Collection' + span, 'PMO Collection' + span], 'a downloaded table says its dates');
+  const told = await runMonth(answer({ dates: Object.assign({}, dates, { swapped: true, capped: true }) }), { args: { from: '2026-11-20', to: '2026-11-05' } });
+  assert.match(told.HEAD, /the two were swapped/); assert.match(told.HEAD, /cut to the 62 days before the end date/);
+});
+
+test('a month typed or stepped lets the dates go; with none chosen the page asks as it did and its boxes show the month', async () => {
+  const r = await runMonth(answer(), { args: { pickMonth: '2026-10', from: '2026-11-05', to: '2026-11-20' } });
+  assert.deepEqual(r.asked, [['commission', { scope: 'month', month: '2026-10' }]]);
+  assert.deepEqual(r.S.args, { month: '2026-10' });
+  assert.ok(r.HEAD.includes('<input type="date" id="cmFrom" data-arg="from" value="2026-11-01">'), 'the boxes show the days the month reads');
+  assert.equal((r.HEAD.match(/data-arg="pickMonth"/g) || []).length >= 3, true, 'the arrows and the month box choose a whole month');
+  assert.doesNotMatch(r.HEAD, /data-arg="month"/);
+  assert.deepEqual(r.tiles[0].label, 'Company total ' + DASH + ' month to date');
 });

@@ -16695,3 +16695,73 @@ test('THE 18 IS ADDED TO A COPY, on the same screens as the d minus the Write-of
   const api = core.slice(core.indexOf('export async function portalApi'), core.indexOf('async function noteHolders_'));
   assert.ok(/const xAsk = EXTRA_MARKED\[fn\] \? extraRefsAsk\(db, nowMs\) : null;/.test(api), 'the set is asked for only where a mark can appear, at the top, beside the screen\'s own reads');
 });
+
+/* "ALREADY PAID FOR" OVER THE WHOLE RANGE (found while giving the month record its own dates, 24 Dec 2026). The deck is asked about the register's named
+   customers, by ref and status, only from the Monday before the LIVE week: right on the week screen, but on the month record a named customer of an earlier
+   week who already reads PAID on the deck was counted a second time -- paid for by the deck AND by the register -- while that week's own page paid once. */
+test('the month record pays a register customer the deck already shows PAID once, in an earlier week of the month too', async () => {
+  const t = tables();
+  t.repayment_snapshots = [E('111', 'KONGOWE', 1000, 'PAID', 0, '2026-07-02', 'initial')];
+  t.pmo_adjustments = [{ id: 'x', adj_date: '2026-07-02', target: 'expected-initial', team: 'KONGOWE', amount: 1000, ref: '111' }];
+  const wk = await portalApi(dbWithRpc(t), ADMIN, 'commission', { weekOf: '2026-06-29' }, NOW);
+  const w = wk.colBoard.find(r => r.officer === 'EARLY E');
+  assert.equal(w.weekN, 1, 'the week page: one customer, not two');
+  const m = await portalApi(dbWithRpc(t), ADMIN, 'commission', { scope: 'month', month: '2026-07' }, NOW);
+  const e = m.colBoard.find(r => r.officer === 'EARLY E');
+  assert.equal(e.nW1, 1, 'the month record: the same customer of the same week, once');
+  assert.equal(e.ctzsW1, w.weekCommission, 'and W1 pays what that week page paid');
+});
+
+/* START AND END DATES ON THE MONTH RECORD ("At monthly commissions we should have start and end date choices too not just a whole month bro. i need
+   this", the owner, 24 Dec 2026): the chosen days are walked by the very walk the month is, so dates that are the whole month give the month, a part of it
+   gives that part's days only, and each date rule is calendarRange's (blank, swapped, too long, not a day). */
+const threeWeeksOfJuly_ = () => {
+  const t = tables();
+  t.access_codes.push({ code: 'P', name: 'CATHERINE', role: 'PMO COLLECTION', teams: ['KONGOWE'], tabs: [] });
+  t.repayment_snapshots = ['2026-07-02', '2026-07-08', '2026-07-15'].flatMap((d, i) => [
+    E('1' + i, 'KONGOWE', 1000, 'PAID', 0, d, 'initial'), E('1' + i, 'KONGOWE', 1000, 'PAID', 0, d)]);
+  return t;
+};
+const month_ = args => portalApi(dbWithRpc(threeWeeksOfJuly_()), ADMIN, 'commission', { scope: 'month', month: '2026-07', ...args }, NOW);
+
+test('the month record with dates: the whole month chosen is the month; a part of it is its own days only, its weeks cut at the dates', async () => {
+  const month = await month_();
+  assert.equal(month.dates, null, 'no dates chosen: the month, as before');
+  const whole = await month_({ from: '2026-07-01', to: '2026-07-31' });
+  for (const k of ['from', 'to', 'weeks', 'colBoard', 'recBoard', 'pmo', 'week', 'totals', 'pmoTotals']) assert.deepEqual(whole[k], month[k], k);
+  const part = await month_({ from: '2026-07-07', to: '2026-07-10' });
+  assert.equal(part.from, '2026-07-07'); assert.equal(part.to, '2026-07-10');
+  assert.deepEqual(part.weeks, [{ key: 'W1', from: '2026-07-07', to: '2026-07-10' }], 'one week, cut at both dates');
+  const e = part.colBoard.find(r => r.officer === 'EARLY E');
+  assert.deepEqual([e.nW1, e.weekN, e.weekCommission], [1, 1, month.colBoard.find(r => r.officer === 'EARLY E').ctzsW2], 'only the 8th is inside');
+  const p = part.pmo.find(r => r.officer === 'CATHERINE');
+  assert.equal(p.weekCommission, month.pmo.find(r => r.officer === 'CATHERINE').tzsW2, 'and PMO Collection pays that day what the month paid it');
+});
+
+test('the month record with dates: a blank date is filled from the shown month, a wrong order is swapped, a long window is cut and said, a day that does not exist is no date', async () => {
+  const fromOnly = await month_({ from: '2026-07-13' });
+  assert.deepEqual(fromOnly.dates, { from: '2026-07-13', to: TODAY, swapped: false, capped: false, max: 62 }, 'the end stays on today, where the box stood');
+  assert.equal(fromOnly.to, TODAY, 'read up to today');
+  const pastMonth = await month_({ month: '2026-06', from: '2026-06-10' });
+  assert.equal(pastMonth.dates.to, '2026-06-30', 'a month gone by ends on its last day');
+  const toOnly = await month_({ to: '2026-06-20' });
+  assert.deepEqual([toOnly.dates.from, toOnly.dates.to, toOnly.month], ['2026-06-01', '2026-06-20', '2026-06'], 'an end before the shown month takes its own month\'s first day');
+  const after = await month_({ from: '2026-08-05' });
+  assert.deepEqual([after.dates.from, after.dates.to], ['2026-08-05', '2026-08-31']);
+  const swapped = await month_({ from: '2026-07-20', to: '2026-07-10' });
+  assert.deepEqual([swapped.dates.from, swapped.dates.to, swapped.dates.swapped], ['2026-07-10', '2026-07-20', true]);
+  const long = await month_({ from: '2026-01-01', to: '2026-07-24' });
+  assert.deepEqual([long.dates.from, long.dates.to, long.dates.capped], ['2026-05-24', '2026-07-24', true], 'sixty-two days, the latest ones');
+  const bad = await month_({ from: '2026-02-31', to: '' });
+  assert.equal(bad.dates, null); assert.equal(bad.from, '2026-07-01', 'the month, as before');
+});
+
+test('the month record with dates: asked a minute after the month itself, it is its own answer, never the month\'s remembered one', async () => {
+  const db = dbWithRpc(threeWeeksOfJuly_());
+  const ask = args => portalApi(db, ADMIN, 'commission', { scope: 'month', month: '2026-07', ...args }, NOW);
+  const month = await ask({});
+  const part = await ask({ from: '2026-07-07', to: '2026-07-10' });
+  assert.equal(part.from, '2026-07-07');
+  assert.equal(part.colBoard.find(r => r.officer === 'EARLY E').weekN, 1);
+  assert.equal(month.colBoard.find(r => r.officer === 'EARLY E').weekN, 3);
+});

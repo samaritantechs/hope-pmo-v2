@@ -4257,6 +4257,20 @@
    "Is there a table of what each role can earn?",
    "Malazi na pointi pamoja yanalipwa kutoka orodha gani?",
    "What columns are in the weekly bonus Excel?"
+  ],
+  "reports-commission-dates": [
+   "Can I see commission for my own dates instead of the whole month?",
+   "Naweza kuchagua tarehe za kamisheni?",
+   "How do I choose a start date and end date on monthly commissions?",
+   "Nataka kamisheni kuanzia tarehe 25 hadi 24, inawezekana?",
+   "Where are the From and To boxes on month commission?",
+   "Kamisheni ya tarehe 1 hadi 15 napataje?",
+   "If my dates fall in the middle of a week, what does the commission count?",
+   "Why was my commission date range cut to 62 days?",
+   "How do I go back to the whole month after choosing dates?",
+   "Tarehe ya kuanzia na ya mwisho kwenye kamisheni ziko wapi?",
+   "Can the commission tables show half a month only?",
+   "Ripoti ya kamisheni ya tarehe nilizochagua ipo?"
   ]
  }
 }

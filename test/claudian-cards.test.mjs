@@ -399,3 +399,15 @@ test('THE PROMOTION TEACHING STATES THE CODE\'S OWN NUMBERS AND WORDS: the scale
     assert.deepEqual(findWords(text), [], 'a word of the write-off in the promotion teaching: ' + text.slice(0, 60));
   }
 });
+
+test('THE COMMISSION DATES TEACHING STATES THE CODE\'S OWN LONGEST WINDOW (handbook Part 323)', () => {
+  const max = num(/const COMMISSION_MAX_DAYS = (\d+);/, PORTAL, 'COMMISSION_MAX_DAYS');
+  const ready = READY.find(x => x.id === 'commission-dates');
+  assert.ok(ready, 'the ready answer commission-dates');
+  assert.match(card('reports-commission-dates'), new RegExp('than ' + max + ' days is cut to the ' + max + ' days before the end date'));
+  assert.match(ready.en.a, new RegExp('window is ' + max + ' days'));
+  assert.match(ready.sw.a, new RegExp('siku ' + max + '\\b'));
+  for (const text of [card('reports-commission-dates'), ready.sw.q, ready.sw.a, ready.en.q, ready.en.a]) {
+    assert.deepEqual(findWords(text), [], 'a word of the write-off in the commission dates teaching');
+  }
+});
