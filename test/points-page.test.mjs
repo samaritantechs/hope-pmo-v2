@@ -29,6 +29,7 @@ const { portalApi } = await import('../api/_lib/portal-core.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'public/mod/points.js'), 'utf8');
+const BONUS_SRC = fs.readFileSync(path.join(ROOT, 'public/mod/bonus.js'), 'utf8');   // the week bar, the amounts table and the weekly bonus Excel the points screen loads first (Part 322)
 const require = createRequire(import.meta.url);
 
 const NOW = Date.parse('2026-12-16T09:00:00Z');       // a Wednesday: the LAST FULL week is 7-13 Dec
@@ -81,8 +82,10 @@ function load(db, opts) {
     render: o => renders.push(o || {}),
     confirm: m => { confirms.push(m); return opts.confirm === undefined ? true : opts.confirm; },
     document: { getElementById: id => els[id] || null },
+    modLoad_: () => Promise.resolve(),
   };
   vm.createContext(win);
+  vm.runInContext(BONUS_SRC, win);
   vm.runInContext(SRC, win);
   const box = (id, value) => { els[id] = { id, value, focus() {}, scrollIntoView() {} }; return els[id]; };
   return { win, calls, toasts, drawers, renders, confirms, els, box };
@@ -392,35 +395,8 @@ test('THE PAGE KNOWS THE SCREEN: its module, its read, its place under Finance a
   assert.ok(/var READ_FNS = \{[^}]*\bpointsReport:1/.test(app), 'pointsReport is a read the page may remember');
   assert.ok(!/READ_FNS = \{[^}]*\bpointsMarkPaid\b|READ_FNS = \{[^}]*\bpointsKeepCalls\b|READ_FNS = \{[^}]*\bpointsConfig/.test(app), 'and no write of the points is');
   assert.ok(/pointsrep:'points'/.test(app), 'the tab loads its module');
-  assert.ok(/id:'grp_finance'[^\n]*'accomrep', 'pointsrep'(?:, '[a-z]+')*\]/.test(app), 'it stands among the Finance services (others may follow it)');
-  assert.ok(/id:'pointsrep',\s+div:'mgmt', pane:'grp_finance', label:'Ripoti ya pointi \/ Points report'/.test(app), 'its menu entry is a service of Finance, with its own name');
+  assert.ok(/id:'grp_finance'[^\n]*'grp_bonus'(?:, '[a-z]+')*\]/.test(app), 'the weekly bonus stands among the Finance services (others may follow it)');
+  assert.ok(/id:'grp_bonus'[^\n]*panes:\['accomrep', 'pointsrep', 'bonusearn'\]/.test(app), 'and holds it, between the accommodation report and the earners');
+  assert.ok(/id:'pointsrep',\s+div:'mgmt', pane:'grp_bonus', tabs:\['accomrep', 'pointsrep'\], short:'Pointi \/ Points', label:'Ripoti ya pointi \/ Points report'/.test(app), 'its own name, opened by either bonus tick');
 });
 
-test('BOTH WEEKS (Excel): one press asks for the last full week and this week, and the sheet is a row a person with what each got their points from', async () => {
-  const db = mkdb();
-  await saveLadder(db, LADDER);
-  const exported = [];
-  const { win, calls } = load(db);
-  win.BOARDS = {};
-  win.exportBoard = (id, kind) => exported.push([id, kind]);
-  await win.VIEWS.pointsrep();
-  assert.match(win.HEAD, /onclick="ptBoth_\(this\)">Wiki mbili: Excel \/ Both weeks \(Excel\)</);
-  await win.ptBoth_({});
-  assert.deepEqual(calls.slice(1).map(c => [c[0], c[1].weekOf]), [['pointsReport', WEEK], ['pointsReport', '2026-12-14']], 'the report, twice: no other function');
-  assert.deepEqual(exported, [['ptBothX', 'xls']]);
-  const b = win.BOARDS.ptBothX;
-  assert.equal(b.xls.blank, true, 'a figure not measured goes out as an empty cell, never a nought');
-  const keys = Array.from(b.cols.map(c => c.key));
-  assert.deepEqual(keys.slice(0, 6), ['role', 'name', 'teams', 'l_total', 'l_level', 'l_pay']);
-  assert.ok(keys.indexOf('t_total') > keys.indexOf('l_total') && keys.indexOf('l_cust') > keys.indexOf('t_gap'), 'what both weeks give first, last week before this; then how each was got');
-  assert.equal(new Set(keys).size, keys.length);
-  const g = b.rows.find(r => r.name === 'GRACE GMO');
-  assert.deepEqual([g.l_cust, g.l_pcalls, g.l_sales, g.l_pperf, g.l_stars, g.l_total], [12, 12, 90, 230, 3, 242], 'how GRACE got 242');
-  assert.deepEqual([g.l_level, g.l_pay], ['PREMIUM', null], 'PREMIUM is a word: no amount on the sheet');
-  const mu = b.rows.find(r => r.name === 'MUSA MANAGER');
-  assert.deepEqual([mu.l_total, mu.l_level, mu.l_pay, mu.l_next, mu.l_gap], [230, 'TITANIUM', 20000, 'PREMIUM', 10]);
-  const bk = b.rows.find(r => r.name === 'BAKARI OFFICER');
-  assert.deepEqual([bk.l_cust, bk.l_sales, bk.l_pay, bk.l_next, bk.l_gap], [0, null, null, 'BRONZE', 50], 'a measured nought stays a nought; nothing measured stays empty');
-  assert.match(b.xls.foot.join(' | '), /1 kwa kila mteja/);
-  assert.match(b.xls.foot.join(' | '), /BRONZE 50 = TZS 5,000/);
-});

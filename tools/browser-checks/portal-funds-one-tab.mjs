@@ -48,6 +48,7 @@ const db = fakeDb({
     { role: 'FINANCE DESK', tabs: ['impappr', 'imprep'] },
     { role: 'BOTH', tabs: ['advreq', 'advrep', 'imprep'] },   // advappr is not used here: the page hides an approver's desk while nothing waits for them
     { role: 'NO FUNDS', tabs: ['dashboard'] },
+    { role: 'POINTS ONLY', tabs: ['pointsrep'] },
   ],
   access_codes: [
     { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: [], tabs: [], supervisor: null },
@@ -56,6 +57,7 @@ const db = fakeDb({
     { code: 'FD1', name: 'DEMO FINANCE DESK', role: 'FINANCE DESK', teams: ['KONGOWE'], tabs: [], supervisor: null },
     { code: 'BO1', name: 'DEMO BOTH', role: 'BOTH', teams: ['KONGOWE'], tabs: [], supervisor: null },
     { code: 'NO1', name: 'DEMO NO FUNDS', role: 'NO FUNDS', teams: ['KONGOWE'], tabs: [], supervisor: null },
+    { code: 'PT1', name: 'DEMO POINTS ONLY', role: 'POINTS ONLY', teams: ['KONGOWE'], tabs: [], supervisor: null },
   ],
   staff_registry: [
     { id: 'DEM/001/2026', name: 'DEMO STAFF ONE', role: 'Manager - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152000111' },
@@ -153,7 +155,7 @@ await section('1', async () => {
 
   await entry(page, 'grp_finance').click(); await settle(page);
   sc = await screenOf(page);
-  check('1j. a tap on Finance opens its first service, the summary, with nine buttons', sc.view === 'finsum' && sc.bar.length === 9 && sc.bar[0].on, JSON.stringify(sc));
+  check('1j. a tap on Finance opens its first service, the summary, with eight buttons, the weekly bonus one of them', sc.view === 'finsum' && sc.bar.length === 8 && sc.bar[0].on && sc.bar.some(b => /Weekly bonus/.test(b.text)), JSON.stringify(sc));
   check('1k. now only Finance is lit in the menu', sc.lit.length === 1 && sc.lit[0] === 'grp_finance', JSON.stringify(sc.lit));
   await shot(page, 'finance-admin.png');
 
@@ -170,11 +172,26 @@ await section('1', async () => {
   if (hasBox) {
     await page.fill('#tblQ', 'STAFF ONE'); await page.waitForTimeout(250);
     sc = await screenOf(page);
-    check('1o. a search typed into the table repaints the screen and keeps the bar', sc.bar.length === 9 && sc.barFirst, JSON.stringify(sc.bar.length));
+    check('1o. a search typed into the table repaints the screen and keeps the bar', sc.bar.length === 8 && sc.barFirst, JSON.stringify(sc.bar.length));
     await page.click('#view .grpbar .pill:nth-child(5)'); await settle(page);
     sc = await screenOf(page);
     check('1p. and the bar still works after that repaint (the fifth button is the Imprest report)', sc.view === 'imprep', sc.view);
   }
+
+  /* THE WEEKLY BONUS (handbook Part 322): one button of Finance with a bar of its own under it, Accommodation, Points and Earners */
+  await page.evaluate(() => go('finsum')); await settle(page);
+  await pill(page, 'Weekly bonus').click(); await settle(page);
+  sc = await screenOf(page);
+  const bars = await page.evaluate(() => [...document.querySelectorAll('#view .grpbar')].map(bar => [...bar.querySelectorAll('.pill')].map(b => ({ text: b.innerText.trim(), on: b.classList.contains('on') }))));
+  check('1q. Weekly bonus opens the Accommodation report with TWO bars: Finance\'s eight with Weekly bonus marked, then Accommodation, Points and Earners',
+    sc.view === 'accomrep' && bars.length === 2 && bars[0].length === 8 && bars[0].some(b => b.on && /Weekly bonus/.test(b.text)) && bars[1].map(b => b.text).join('|') === 'Malazi / Accommodation|Pointi / Points|Wanaostahili / Earners' && bars[1][0].on, JSON.stringify(bars));
+  check('1r. the menu keeps Finance lit', sc.lit.length === 1 && sc.lit[0] === 'grp_finance', JSON.stringify(sc.lit));
+  await shot(page, 'weekly-bonus-admin.png');
+  await pill(page, 'Earners').click(); await settle(page);
+  await page.evaluate(() => go('finsum')); await settle(page);
+  await pill(page, 'Weekly bonus').click(); await settle(page);
+  sc = await screenOf(page);
+  check('1s. coming back to Weekly bonus lands on the screen last open in it (Earners)', sc.view === 'bonusearn', sc.view);
   await ctx.close();
 });
 
@@ -236,6 +253,20 @@ await section('2l', async () => {
   check('2l. a role with none of the services has neither entry', !ids.includes('grp_funds') && !ids.includes('grp_finance') && SERVICES.every(s => !ids.includes(s)), ids.join(','));
   await ctx.close();
 });
+await section('2m', async () => {
+  const { page, ctx } = await pageOf('points-only');
+  await signIn(page, 'PT1');
+  const m = await menu(page);
+  const e = m.entries.find(x => x.id === 'grp_finance');
+  check('2m. a role ticked for the points report alone has Finance, under the weekly bonus\'s own name (the one thing it holds)', e && /Weekly bonus/.test(e.text), m.entries.map(x => x.text).join(' | '));
+  await entry(page, 'grp_finance').click(); await settle(page);
+  const sc = await screenOf(page);
+  check('2n. it opens with ONE bar, all three screens: either tick opens the accommodation report, the points report and the earners', sc.view === 'accomrep' && sc.bar.map(b => b.text).join('|') === 'Malazi / Accommodation|Pointi / Points|Wanaostahili / Earners', JSON.stringify(sc));
+  await pill(page, 'Points').click(); await settle(page);
+  const sc2 = await screenOf(page);
+  check('2o. and the points report is one tap away', sc2.view === 'pointsrep' && sc2.bar.some(b => b.on && /Points/.test(b.text)), JSON.stringify(sc2));
+  await ctx.close();
+});
 
 /* 3. A service that fails to load keeps its bar ---------------------------------------------------------------------------------------------------------------------------- */
 await section('3', async () => {
@@ -250,7 +281,7 @@ await section('3', async () => {
   let sc = await screenOf(page);
   const msg = await page.evaluate(() => (document.querySelector('#view .msg.bad') || {}).innerText || '');
   check('3a. the failed service says so', /Could not load/.test(msg), msg);
-  check('3b. and its bar is still there, with the failed service marked', sc.bar.length === 9 && sc.barFirst && sc.bar.some(b => b.on && /ripoti|report/i.test(b.text)), JSON.stringify(sc));
+  check('3b. and its bar is still there, with the failed service marked', sc.bar.length === 8 && sc.barFirst && sc.bar.some(b => b.on && /ripoti|report/i.test(b.text)), JSON.stringify(sc));
   await pill(page, 'Finance summary').click().catch(async () => { await page.click('#view .grpbar .pill:nth-child(1)'); });
   await settle(page);
   sc = await screenOf(page);
@@ -272,7 +303,7 @@ await section('4', async () => {
       bodyCW: document.getElementById('body') ? document.getElementById('body').clientWidth : 0, n: pills.length,
     };
   });
-  check('4a. nine buttons on a phone\'s width wrap onto more than one line', r.n === 9 && r.rows >= 2, JSON.stringify(r));
+  check('4a. eight buttons on a phone\'s width wrap onto more than one line', r.n === 8 && r.rows >= 2, JSON.stringify(r));
   check('4b. the bar does not run past its own box, and the page does not slide sideways', r.barW <= r.barCW + 1 && r.docW <= r.winW + 1 && r.bodyW <= r.bodyCW + 1, JSON.stringify(r));
   await shot(page, 'finance-phone.png');
   await ctx.close();

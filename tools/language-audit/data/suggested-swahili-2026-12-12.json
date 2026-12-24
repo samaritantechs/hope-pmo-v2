@@ -2,9 +2,9 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 396,
+    "k": 397,
     "n": 128,
-    "sure": 2375
+    "sure": 2378
   },
   "made": "2026-12-12",
   "rows": {
@@ -17623,7 +17623,31 @@
       "flag": "",
       "note": "",
       "sw": "Ninawezaje kuruhusu auto updates kwenye HOPE Calls?"
+    },
+    "EN-8c5e8a": {
+      "en": "{1} pts",
+      "flag": "",
+      "note": "",
+      "sw": "{1} pointi"
+    },
+    "EN-0407fb": {
+      "en": "Weekly bonus {1} to {2}",
+      "flag": "",
+      "note": "",
+      "sw": "Bonasi ya wiki {1} hadi {2}"
+    },
+    "EN-04b274": {
+      "en": "How do I pay the weekly bonus (accommodation and points)?",
+      "flag": "",
+      "note": "",
+      "sw": "Nalipaje bonasi za wiki (malazi na pointi)?"
+    },
+    "EN-968049": {
+      "en": "Imehifadhiwa Downloads: {1}",
+      "flag": "k",
+      "note": "already Swahili; Downloads is the name of the folder on the phone",
+      "sw": "Imehifadhiwa Downloads: {1}"
     }
   },
-  "total": 2935
+  "total": 2939
 }

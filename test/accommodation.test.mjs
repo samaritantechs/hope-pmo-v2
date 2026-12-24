@@ -378,6 +378,62 @@ test('ACCOMMODATIONMARKPAID: refused to a role with neither the report tab nor S
   await assert.rejects(portalApi(db, OFFICER, 'accommodationMarkPaid', { periodStart: LAST_WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW), /not open to your role|Ukurasa huu/);
 });
 
+/* ---------------- every week has its own list (handbook Part 322) ---------------- */
+
+const OLDER = '2026-11-30';
+const AT = at => r => ({ ...r, recorded_at: at });
+const HELD = (team, role, name, from, to) => ({ team, role, name, from_date: from, to_date: to, source: 'test' });
+const GMO_ONLY = { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 } }) };
+const lineOf = (week, v) => ['KONGOWE', 'MBEZI'].flatMap(t => [PM('sales', t, v, 100, week), PM('collection', t, v, 100, week), PM('recovery', t, v, 100, week)]);
+
+test('EVERY WEEK HAS ITS OWN LIST: the week asked for is read by its own figures (any day names its week), the last full week when none is asked, and a week that has not begun is empty', async () => {
+  const records = lineOf(LAST_WEEK, 100).map(AT('2026-12-14T07:00:00.000Z')).concat(lineOf(OLDER, 10).map(AT('2026-12-07T07:00:00.000Z')));
+  const db = fakeDb(book({ settings: [GMO_ONLY], performance_records: records }));
+  const last = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.deepEqual([last.weekOf, last.weekEnd, last.current, last.future, last.rows[0].sales, last.rows[0].met], [LAST_WEEK, '2026-12-13', false, false, 100, true]);
+  const old = await portalApi(db, FINANCE, 'accommodationReport', { weekOf: '2026-12-02' }, NOW);
+  assert.deepEqual([old.weekOf, old.current, old.future, old.rows[0].sales, old.rows[0].met, old.weekNote], [OLDER, false, false, 10, false, null]);
+  assert.equal((await portalApi(db, FINANCE, 'accommodationReport', {}, NOW)).rows[0].met, true, 'one week\'s answer is never handed out for another');
+  const now = await portalApi(db, FINANCE, 'accommodationReport', { weekOf: '2026-12-14' }, NOW);
+  assert.deepEqual([now.weekOf, now.current, now.future], ['2026-12-14', true, false]);
+  const ahead = await portalApi(db, FINANCE, 'accommodationReport', { weekOf: '2026-12-28' }, NOW);
+  assert.deepEqual([ahead.future, ahead.rows.length], [true, 0]);
+  assert.match(ahead.futureNote, /has not begun/);
+});
+
+test('AN OLDER WEEK IS JUDGED ON WHAT WAS SAVED: the sales book is not read for it, and a week saved before it ended is said', async () => {
+  const db = fakeDb(book({ settings: [GMO_ONLY], performance_records: lineOf(OLDER, 10).map(AT('2026-12-02T10:00:00.000Z')) }));
+  const n = {}; const from = db.from.bind(db); db.from = t => { n[t] = (n[t] || 0) + 1; return from(t); };
+  const r = await portalApi(db, FINANCE, 'accommodationReport', { weekOf: OLDER }, NOW);
+  assert.equal(r.rows[0].sales, 10, 'the figure that was saved');
+  assert.match(r.weekNote, /older week/i);
+  assert.ok(!n.loans, 'an older week is never worked out again');
+});
+
+test('A FINISHED WEEK IS ITS HOLDERS\' THEN: a leader who took a team over later is not paid for it, the one who had it is, and each leader\'s own tab says the same', async () => {
+  const bench = { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ MANAGER: { sales: 90, collection: 90, recovery: 90, amount: 40000 } }) };
+  const records = [PM('sales', 'KONGOWE', 100, 100), PM('collection', 'KONGOWE', 100, 100), PM('recovery', 'KONGOWE', 100, 100),
+    PM('sales', 'MBEZI', 50, 100), PM('collection', 'MBEZI', 100, 100), PM('recovery', 'MBEZI', 100, 100)].map(AT('2026-12-14T07:00:00.000Z'));
+  const team_holders = [HELD('KONGOWE', 'manager', 'OLD MANAGER', '2026-01-01', '2026-12-13'), HELD('KONGOWE', 'manager', 'MUSA MANAGER', '2026-12-14', '9999-12-31')];
+  const db = () => fakeDb(book({ settings: [bench], performance_records: records, team_holders }));
+  const report = await portalApi(db(), FINANCE, 'accommodationReport', {}, NOW);
+  const by = Object.fromEntries(report.rows.map(r => [r.name, r]));
+  assert.deepEqual([by['OLD MANAGER'].teams, by['OLD MANAGER'].sales, by['OLD MANAGER'].met], ['KONGOWE', 100, true]);
+  assert.deepEqual([by['MUSA MANAGER'].teams, by['MUSA MANAGER'].sales, by['MUSA MANAGER'].met], ['MBEZI', 50, false], 'KONGOWE was not his that week');
+  const mine = await portalApi(db(), MANAGER, 'accommodationMine', {}, NOW);
+  assert.deepEqual([mine.sales, mine.met], [50, false], 'his own tab judges the same teams');
+  const running = await portalApi(db(), FINANCE, 'accommodationReport', { weekOf: '2026-12-14' }, NOW);
+  assert.ok(running.rows.some(r => r.name === 'MUSA MANAGER' && /KONGOWE/.test(r.teams)), 'the running week is today\'s holders');
+});
+
+test('A WEEK THAT IS NOT OVER CANNOT BE MARKED PAID (and a mark can still be taken back)', async () => {
+  const db = fakeDb(book({ accommodation_payouts: [{ period_start: '2026-12-14', role: 'GMO', name: 'GRACE GMO', paid_at: '2026-12-15T06:00:00Z', paid_by: 'X' }] }));
+  for (const periodStart of ['2026-12-14', '2026-12-21']) await assert.rejects(portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart, role: 'GMO', name: 'PILI PMO' }, NOW), /not over|bado haijaisha/);
+  assert.equal(db._dump('accommodation_payouts').length, 1, 'nothing written');
+  assert.equal((await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: '2026-12-14', role: 'GMO', name: 'GRACE GMO', paid: false }, NOW)).paid, false);
+  assert.deepEqual(db._dump('accommodation_payouts'), []);
+});
+
 /* ---------------- the admin's benchmark card ---------------- */
 
 test('ACCOMMODATIONBENCHGET: every role named, each with its benchmark or null, and whether the row itself can be read', async () => {

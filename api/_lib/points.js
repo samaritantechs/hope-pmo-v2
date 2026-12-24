@@ -245,11 +245,26 @@ export function pointsLaddersText(map) {
   return JSON.stringify(out);
 }
 
-/** The ladder a role is paid by: its own, else the general one, else null (no ladder: points are shown and nothing is paid). */
+/* THE OFFICE ROLES OF THE THREE PMO UNITS earn HALF the money at each level (the owner, 24 Dec 2026: "only field roles are okay on amounts - decline half the point earning of office roles of PMO 3 units",
+   "those pmo points setup decline half the amounts per points"). The units are Early Collection (EXPECTED or EARLY, as callRoleKind reads it), PMO Collection (the word collection in the role) and Recovery; a role that
+   is also a field one (bike, legal, manager, GMO, OPM, field) is not one of them. Read as the general ladder's money: a ladder typed for the role itself is paid as typed. */
+const PMO_OFFICE_WORDS = ['EXPECTED', 'EARLY', 'COLLECTION', 'COLLECTOR', 'RECOVERY'];
+const PMO_FIELD_WORDS = ['BIKE', 'LEGAL', 'MANAGER', 'GMO', 'OPM', 'FIELD'];
+export function pointsPmoOffice(role) {
+  const words = pointsRoleKey(role).split(/[^A-Z0-9]+/);
+  return PMO_OFFICE_WORDS.some(w => words.includes(w)) && !PMO_FIELD_WORDS.some(w => words.includes(w));
+}
+/** A ladder with the money halved (whole shillings); the points each level begins at, the word of PREMIUM and the activity condition are as they were. */
+export const pointsHalfLevels = levels => (levels || []).map(l => (l.bonus == null ? l : { ...l, bonus: Math.round(l.bonus / 2) }));
+export const POINTS_HALF = '*half';
+
+/** The ladder a role is paid by: its own, else the general one (half the money for the PMO office roles), else null (no ladder: points are shown and nothing is paid). */
 export function pointsLadderFor(ladders, role) {
   const k = pointsRoleKey(role);
   if (k && own_(ladders || {}, k)) return { levels: ladders[k], source: k };
-  if (own_(ladders || {}, POINTS_GENERAL)) return { levels: ladders[POINTS_GENERAL], source: POINTS_GENERAL };
+  if (own_(ladders || {}, POINTS_GENERAL)) {
+    return pointsPmoOffice(k) ? { levels: pointsHalfLevels(ladders[POINTS_GENERAL]), source: POINTS_HALF } : { levels: ladders[POINTS_GENERAL], source: POINTS_GENERAL };
+  }
   return null;
 }
 

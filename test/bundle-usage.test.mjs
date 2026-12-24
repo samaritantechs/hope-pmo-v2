@@ -434,13 +434,13 @@ test('THE MENU: the usage is ONE entry of the Management part that RIDES ON CALL
   assert.deepEqual([rep.div, rep.tab, rep.label], ['mgmt', 'calls', 'Ripoti za vifurushi / Bundle Reports'], 'one entry in the Management part, on the Call Reports tab');
   assert.ok(calls && calls.div === undefined && calls.label === 'Call Reports' && !calls.tab, 'Call Reports is where it was, under its own name');
   assert.deepEqual([requests.div, requests.pane, requests.tab, requests.label], ['mgmt', 'grp_finance', undefined, 'Maombi ya vifurushi / Bundle requests']);
-  assert.match(APP, /panes:\['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep', 'pointsrep', 'bundle'\]/, 'the requests are a button of Finance, after the points report');
+  assert.match(APP, /panes:\['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'grp_bonus', 'bundle'\]/, 'the requests are a button of Finance, after the weekly bonus');
   const order = /var MGMT_ORDER = \[([^\]]*)\]/.exec(APP)[1];
   assert.ok(/'recomm', 'visitchk', 'fleet', 'bundlerep', 'grp_funds'/.test(order) && !/'bundle'/.test(order), 'the usage stands after Recommendations, the visit check and the cars; the requests have no place of their own in the menu');
   assert.match(APP, /bundle:'bundle', bundlerep:'bundlerep'/, 'the screen loads from its own module');
   assert.match(/var READ_FNS = \{([^}]*)\}/.exec(APP)[1], /\bbundleUsage:1\b/, 'a read for the page');
   assert.ok(fs.existsSync(new URL('../public/mod/bundlerep.js', import.meta.url)));
-  assert.match(APP, /var BUILD = '2026-12-24-g'/);
+  assert.match(APP, /var BUILD = '2026-12-24-h'/);
   // who sees what, by the page's own rule
   const sees = (role, tabs, id) => allowedFor(role, tabs)(id);
   assert.equal(sees('MANAGER', ['calls'], 'bundlerep'), true, 'whoever holds Call Reports sees the usage');
