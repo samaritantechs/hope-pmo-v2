@@ -19822,3 +19822,24 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Cost.** `/api/upload`: no read and no write added. `/api/call`: nothing on the path, but each pull moves `DATA_VERSION`, as any upload does, so the phones ask for new figures eight times a day: to be watched in the trial. `/api/ingest`: one count when a report comes in several parts, one settings write when it is whole. The Upload page's status: one read of two settings.
 
 **7. Checked.** `test/ingest.test.mjs` and `test/hope-pull.test.mjs`, the second running the real ingest on the end of a made-up Hope. Not run against Hope or a real database.
+
+## Part 316 -- Every company phone sends its own mobile data figures once a day (24 Dec 2026)
+
+**1. The report.** "Am not yet seeing internet usage."
+
+**2. Why.** The office held only a reading that rode on a request for minutes or MB (Parts 270, 301): the request card sent it, from a phone on app 21 or later with Usage access allowed. A phone nobody asked from never showed, so Bundle Reports' *Mobile data* part stayed nearly empty.
+
+**3. Built** (`api/data-use.js`, `api/_lib/data-use.js`, `db/RUN-ME-137-phone-data-use.sql`, `public/call.html` `CALL_BUILD 2026-12-24-a`, `public/mod/bundlerep.js`, `api/_lib/portal-core.js`, the helper's files; `BUILD 2026-12-24-b`):
+- **a door of its own**, `POST /api/data-use`: nothing is added to `/api/call` or `/api/upload`, so neither can be slowed or broken by it (CLAUDE.md section 1; a test reads every file of both);
+- **the calls page** asks the person only to *Allow auto updates* (the order of 23 Dec, Part 300) on a one-line notice, and only after the server says the table is there; once allowed it sends the month and the last seven days once a day, a few seconds after the app is open. A browser, an iPhone or an app older than 21 does neither;
+- **one row a sign-in** (`phone_data_use`), the latest replacing the one before, with the name, role, team and the team's zone (the one zone rule, `teamsZoned`); the reading is read by the request's own rule (`cleanUsage`: this month, fresh, the biggest apps);
+- **Bundle Reports** reads the requests' readings and the phones' own together, one a person, the latest; the viewer's teams at the database; until the file is run it says so and names it;
+- **the helper** has one card and one ready answer about the notice, and the Bundle Reports card and answer say how the figures arrive.
+
+**4. Read as, and the owner's to change** (each one line): once a day, when the app is opened; a lost phone's figures are not kept, and a switched-off account is nobody; somebody signed in with no single team is seen only by whoever reaches every team; nothing is kept beyond the latest reading of each sign-in.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`. `/api/data-use`: at most one call a day from a phone once allowed (a phone not yet allowed asks the question once a day): the sign-in's row, then one read (the question) or the teams and one write. Bundle Reports: one more read (one row a phone, the viewer's teams), the answer kept a minute as before; the speed budgets rose by exactly those rows (`test/speed.test.mjs`: 340 to 640 company-wide, 140 to 200 for one team).
+
+**6. Checked.** `test/data-use.test.mjs` (new), the report's tests and speed budget, twelve judged questions for the new card (`test/fixtures/claudian-cards-questions.json`), three suggested Swahili rows, `npm test`, and `tools/browser-checks/call-auto-updates.mjs` (new, 24 checks in a real browser with a stand-in for the app; the picture was looked at and the button, at first squeezing the words, made compact). Two older calls-page checks fail the same way with and without this change (`call-opens-on-defaults` point 17; `call-warmstart`'s tap on the day strip): not looked into.
+
+**7. Not seen.** Nothing was run on the live book and no real phone was tried: the reading call is the one the request card has used since app 21.

@@ -3,9 +3,9 @@
 
      "By next week you'll give analysis sql to check progress of all what you need to see" -- the owner, 12 Dec 2026, item 25
 
-   The file is handed to the owner to run on the live book, and it answers one row for each of the twenty-two migration files since RUN-ME-104 that
+   The file is handed to the owner to run on the live book, and it answers one row for each of the twenty-four migration files since RUN-ME-104 that
    change the book: APPLIED, STILL PENDING, PARTLY or CANNOT TELL, and what is missing. It passes here only when:
-     1. ITS ANSWER IS THE MODEL'S, in a hand-worked book and an empty one (both written out below, line by line) and in ninety-seven books of a
+     1. ITS ANSWER IS THE MODEL'S, in a hand-worked book and an empty one (both written out below, line by line) and in more than a hundred books of a
         scratch database in all: nothing made, everything made, each file made alone, each object left out of an otherwise finished book (and the
         columns that hang on it), the nightly job under six states of the job table (no job table, an empty one, only other jobs, the job, the job
         twice, the job spelt in another case), a second schema that holds every one of the names and must not count, and thirty books of objects
@@ -131,6 +131,7 @@ const HAND_WANT = [
   ['133', PENDING, 'column followup_status.balance'],
   ['134', CANNOT, '-'],
   ['135', PARTLY, 'column fleet_logs.closed_at, column fleet_logs.closed_by, column fleet_logs.details, column fleet_logs.repair_cost, column fleet_logs.status, function fleet_card_spend'],
+  ['137', PENDING, 'table phone_data_use'],
 ];
 const EMPTY_WANT = [
   ['104', PENDING, 'table accommodation_payouts'],
@@ -156,6 +157,7 @@ const EMPTY_WANT = [
   ['133', PENDING, 'column followup_status.balance'],
   ['134', CANNOT, '-'],
   ['135', PENDING, 'column fleet_logs.closed_at, column fleet_logs.closed_by, column fleet_logs.details, column fleet_logs.repair_cost, column fleet_logs.status, function fleet_card_spend, table fleet_fuel_cards'],
+  ['137', PENDING, 'table phone_data_use'],
 ];
 const literal = list => list.map(([n, state, missing], i) => ({ n, file: FILES[i].file, state, missing }));
 

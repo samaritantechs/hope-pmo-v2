@@ -280,14 +280,14 @@ test('A BOOK WITHOUT THE TABLE IS TOLD SO, NAMING THE FILE, and the calls part s
 
 /* ---------------- the cost ---------------- */
 
-test('THE COST: ONE rollup and ONE read of the table (no teams or codes of its own, no call rows, no registry); the next reader of the same teams in the minute reads nothing; other teams and the next minute read again', async () => {
+test('THE COST: ONE rollup and one read of each of the two tables (no teams or codes of its own, no call rows, no registry); the next reader of the same teams in the minute reads nothing; other teams and the next minute read again', async () => {
   const seen = [];
   const db = mk({ bundle_requests: READINGS() }, {}, seen);
   const names = watch(db);
   await call(db, R_DAR, 'bundleUsage');
-  assert.deepEqual([...new Set(names)].sort(), ['bundle_requests', 'teams'], 'the tables read: ' + names.join(','));   // the teams are the DOOR\'s own kept read (every screen shares it); the usage reads no teams and no codes of its own
+  assert.deepEqual([...new Set(names)].sort(), ['bundle_requests', 'phone_data_use', 'teams'], 'the tables read: ' + names.join(','));   // the teams are the DOOR\'s own kept read (every screen shares it); the usage reads no teams and no codes of its own
   assert.equal(names.filter(n => n === 'teams').length, 1, 'the teams once, by the door');
-  assert.equal(names.filter(n => n === 'bundle_requests').length, 1, 'ONE read of the table'); assert.equal(seen.length, 1, 'ONE rollup');
+  assert.equal(names.filter(n => n === 'bundle_requests').length, 1, 'ONE read of the requests'); assert.equal(names.filter(n => n === 'phone_data_use').length, 1, 'and one of the phones\' own readings (Part 316)'); assert.equal(seen.length, 1, 'ONE rollup');
   const before = names.length;
   const again = await call(db, R_DAR2, 'bundleUsage', {}, NOW + 5000);
   assert.equal(names.length, before, 'a second reader of the same teams in the same minute reads nothing'); assert.equal(seen.length, 1);
@@ -374,7 +374,7 @@ test('THE OTHER PART is drawn from the SAME answer with no new ask and the scree
   assert.match(head, /<kpi>Watu \/ People\|2\|/); assert.match(head, /<kpi>MB zote \/ Total MB\|2,200\|mwezi 2026-12/); assert.match(head, /<kpi>Wastani kwa mtu \/ Average a person\|1,100\|MB<\/kpi>/);
   assert.match(head, /<kpi>Programu kuu \/ Top app\|Chrome\|1,100 MB<\/kpi>/);
   assert.match(head, /class="btn sm ghost" type="button" onclick="return brPart_\('calls'\)"/); assert.match(head, /class="btn sm" type="button" onclick="return brPart_\('data'\)"/);
-  assert.match(head, /Ni simu zilizotuma usomaji pamoja na ombi tu/, 'the screen says who is here and who is not'); assert.match(head, /Only phones that sent a reading with a request are here/);
+  assert.match(head, /Simu iliyoruhusu auto updates hutuma usomaji wake yenyewe mara moja kwa siku/, 'the screen says who is here and who is not'); assert.match(head, /A phone with auto updates allowed sends its own reading once a day/);
   assert.match(head, /Ombi lililotumwa kwa msimbo wa kiongozi mwenyewe halina timu/); assert.match(head, /filed under a leader's own code carries no team, so only someone who reaches every team sees it/);
   assert.match(head, /<td>Chrome<\/td><td>1,100<\/td><td>2<\/td>/, 'the list\'s apps');
   assert.deepEqual(h.win.S.rows.map(r => [r.name, r.monthMb]), [['DEMO OFFICER ONE', 1500], ['DEMO OFFICER TWO', 700]]);
@@ -440,7 +440,7 @@ test('THE MENU: the usage is ONE entry of the Management part that RIDES ON CALL
   assert.match(APP, /bundle:'bundle', bundlerep:'bundlerep'/, 'the screen loads from its own module');
   assert.match(/var READ_FNS = \{([^}]*)\}/.exec(APP)[1], /\bbundleUsage:1\b/, 'a read for the page');
   assert.ok(fs.existsSync(new URL('../public/mod/bundlerep.js', import.meta.url)));
-  assert.match(APP, /var BUILD = '2026-12-24-a'/);
+  assert.match(APP, /var BUILD = '2026-12-24-b'/);
   // who sees what, by the page's own rule
   const sees = (role, tabs, id) => allowedFor(role, tabs)(id);
   assert.equal(sees('MANAGER', ['calls'], 'bundlerep'), true, 'whoever holds Call Reports sees the usage');

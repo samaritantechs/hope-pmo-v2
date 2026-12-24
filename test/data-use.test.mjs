@@ -1,0 +1,106 @@
+/* THE PHONE'S MOBILE DATA FIGURES, SENT BY THE PHONE ITSELF (handbook Part 316). The owner, 24 Dec 2026: "Am not yet seeing internet usage".
+   A reading used to ride only on a minutes or MB request, so a phone nobody asked from never showed. HOPE Calls now sends it once a day to a door of its own (api/data-use.js),
+   when the person has allowed auto updates (db/RUN-ME-137). Held here with made-up people:
+     - a phone's reading is kept one row a sign-in, the latest replacing the one before, with the name, role, team and the team's zone by the one zone rule;
+     - the question before any reading: asked only when the table is there; a lost phone, an unknown or a switched-off handset is never asked and nothing is kept for them;
+     - the Bundle Reports show it beside the requests' readings, one a person, the latest, scoped to the viewer's teams, and say when the file is still to be run;
+     - nothing of it is on /api/call or /api/upload; a request reads the sign-in's row, then one read or one write (and the teams for the zone);
+     - the call page asks only to allow auto updates and posts to the new door (never /api/call). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { fakeDb } from './fake-db.mjs';
+import { findWords, DATA_WORDS } from './staff-words.mjs';
+
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+const { dataUse } = await import('../api/_lib/data-use.js');
+const { portalApi } = await import('../api/_lib/portal-core.js');
+const { LOST_ROLE } = await import('../api/_lib/lost-phone.js');
+
+const read = p => fs.readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const NOW = Date.parse('2026-12-21T09:00:00Z');
+const DAY = 24 * 3600 * 1000;
+const MONTH_START = Date.parse('2026-11-30T21:00:00Z');   // 1 December, 00:00 East Africa time
+const reading = (mb = 800, over = {}) => ({ since: MONTH_START, until: NOW - 60000, apps: [{ pkg: 'com.a.browser', app: 'Chrome', mb }, { pkg: 'com.b.chat', app: 'WhatsApp', mb: 100 }], ...over });
+const phone = (o = {}) => ({ user_id: 'U1', name: 'DEMO OFFICER ONE', team: 'KONGOWE', role: 'FIELD OFFICER', is_leader: false, device_id: 'dev1', staff_id: 'DFO/005/2026', active: true, ...o });
+const book = (over = {}) => ({
+  teams: [{ team: 'KONGOWE', zone: null, gmo: 'DEMO GMO ONE' }, { team: 'MBAGALA', zone: 'DAR EAST', gmo: 'DEMO GMO ONE' }, { team: 'UYOLE', zone: 'MBEYA', gmo: 'DEMO GMO FAR' }],
+  call_users: [phone(), phone({ user_id: 'U2', name: 'DEMO OFFICER TWO', team: 'UYOLE', device_id: 'dev2', staff_id: 'DFO/006/2026' })],
+  phone_data_use: [], bundle_requests: [], settings: [], roles: [], access_codes: [], staff_registry: [],
+  ...over,
+});
+const mk = (over = {}, opts = {}) => fakeDb(book(over), { rpc: { call_board_rollup: () => ({ w: [], t: [] }) }, ...opts });
+const reader = (teams = null) => ({ code: 'ZQ-R', name: 'DEMO READER', role: 'GMO', teams, tabs: ['calls'] });
+
+test('A PHONE\'S READING IS KEPT ONE ROW A SIGN-IN, WITH WHO IT IS AND THE TEAM\'S ZONE; the next one replaces it', async () => {
+  const db = mk();
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: reading(800) }, NOW), { stored: true });
+  let rows = db._dump('phone_data_use');
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].user_id, rows[0].staff_id, rows[0].staff_name, rows[0].staff_role, rows[0].team, rows[0].zone], ['U1', 'DFO/005/2026', 'DEMO OFFICER ONE', 'FIELD OFFICER', 'KONGOWE', 'DAR EAST'],
+    'the zone is the team\'s by the one rule: its GMO\'s');
+  assert.equal(rows[0].data_usage.total, 900); assert.equal(rows[0].data_usage.apps[0].app, 'Chrome');
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: reading(1200) }, NOW + DAY, ), { stored: false }, 'a reading made a day ago is stale, and nothing changes');
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: reading(1200, { until: NOW + DAY - 1000 }) }, NOW + DAY), { stored: true });
+  rows = db._dump('phone_data_use');
+  assert.equal(rows.length, 1, 'still one row'); assert.equal(rows[0].data_usage.total, 1300); assert.equal(rows[0].created_at, new Date(NOW + DAY).toISOString());
+  for (const bad of [{}, { since: 1, until: 2, apps: 'x' }, reading(5, { since: NOW - 40 * DAY })]) assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: bad }, NOW), { stored: false });
+  assert.equal(db._dump('phone_data_use').length, 1);
+});
+
+test('THE QUESTION BEFORE ANYBODY IS ASKED: yes only when the table is there; never for a lost phone, a handset nobody registered or one switched off', async () => {
+  assert.deepEqual(await dataUse(mk(), { dev: 'dev1' }, NOW), { want: true });
+  const none = mk({}, { missingTables: ['phone_data_use'] });
+  assert.deepEqual(await dataUse(none, { dev: 'dev1' }, NOW), { want: false, pending: 'MIGRATION' });
+  assert.deepEqual(await dataUse(none, { dev: 'dev1', reading: reading() }, NOW), { stored: false, want: false, pending: 'MIGRATION' });
+  const lost = mk({ call_users: [phone({ role: LOST_ROLE })] });
+  assert.deepEqual(await dataUse(lost, { dev: 'dev1' }, NOW), { want: false });
+  assert.deepEqual(await dataUse(lost, { dev: 'dev1', reading: reading() }, NOW), { want: false });
+  assert.equal(lost._dump('phone_data_use').length, 0, 'nothing of a lost phone is kept as the person\'s');
+  for (const db of [mk({ call_users: [] }), mk({ call_users: [phone({ active: false })] })]) {
+    assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: reading() }, NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
+    assert.equal(db._dump('phone_data_use').length, 0);
+  }
+  assert.deepEqual(await dataUse(mk(), {}, NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
+});
+
+test('WHAT IT COSTS: the sign-in\'s row, then one read (the question) or the teams and one write; nothing else is read or written', async () => {
+  const names = async (body, over) => { const db = mk(over); const seen = []; const from = db.from.bind(db); db.from = n => { seen.push(n); return from(n); }; await dataUse(db, body, NOW); return seen; };
+  assert.deepEqual(await names({ dev: 'dev1' }), ['call_users', 'phone_data_use']);
+  assert.deepEqual(await names({ dev: 'dev1', reading: reading() }), ['call_users', 'teams', 'phone_data_use']);
+});
+
+test('THE BUNDLE REPORTS SHOW IT: beside the requests\' readings, one a person and the latest, for the viewer\'s teams; before the file is run they say which file', async () => {
+  const db = mk({ bundle_requests: [{ id: 'r1', created_at: new Date(NOW - 5 * DAY).toISOString(), staff_id: 'DFO/005/2026', staff_name: 'DEMO OFFICER ONE', staff_role: 'FIELD OFFICER', zone: 'DAR EAST', team: 'KONGOWE', data_usage: { since: MONTH_START, until: NOW - 5 * DAY, total: 100, apps: [{ app: 'Old', pkg: 'o', mb: 100 }] } }] });
+  await dataUse(db, { dev: 'dev1', reading: reading(800) }, NOW);
+  await dataUse(db, { dev: 'dev2', reading: reading(400) }, NOW);
+  const all = await portalApi(db, reader(null), 'bundleUsage', {}, NOW);
+  assert.equal(all.data.auto, true);
+  assert.deepEqual(all.data.people.map(p => [p.name, p.monthMb]), [['DEMO OFFICER ONE', 900], ['DEMO OFFICER TWO', 500]], 'the phone\'s own reading is the later one, and somebody who asked for nothing is here');
+  const one = await portalApi(mk({ phone_data_use: db._dump('phone_data_use') }), reader(['UYOLE']), 'bundleUsage', {}, NOW);
+  assert.deepEqual(one.data.people.map(p => p.name), ['DEMO OFFICER TWO'], 'the viewer\'s teams only');
+  const before = await portalApi(mk({}, { missingTables: ['phone_data_use'] }), reader(null), 'bundleUsage', {}, NOW);
+  assert.equal(before.data.ready, true); assert.equal(before.data.auto, false);
+  assert.match(read('public/mod/bundlerep.js'), /m\.auto === false[\s\S]{0,400}db\/RUN-ME-137-phone-data-use\.sql/);
+});
+
+test('NOTHING OF IT IS ON THE CALL APP\'S DOOR OR THE UPLOAD: its own entry point, and the file it needs is the one named', () => {
+  for (const f of fs.readdirSync(new URL('../api/_lib/', import.meta.url)).filter(f => /^(upload|call)/.test(f)).map(f => 'api/_lib/' + f).concat(['api/upload.js', 'api/call.js'])) {
+    assert.ok(!/phone_data_use|data-use|dataUse/.test(read(f)), f);
+  }
+  assert.match(read('api/data-use.js'), /req\.method !== 'POST'[\s\S]*dataUse\(supabase, req\.body \|\| \{\}\)/);
+  assert.match(read('db/RUN-ME-137-phone-data-use.sql'), /create table if not exists public\.phone_data_use \(user_id text primary key, created_at timestamptz not null default now\(\), staff_id text, staff_name text not null, staff_role text, zone text, team text, data_usage jsonb not null\);/);
+});
+
+test('THE CALL PAGE: asks only to allow auto updates, starts after the location beat, and posts to the new door', () => {
+  const page = read('public/call.html');
+  assert.match(page, /locInit_\(\);[^\n]*\n\s*duInit_\(\);/, 'started once, after the person is in');
+  assert.match(page, /'\/api\/data-use'/);
+  const du = page.slice(page.indexOf('AUTO UPDATES OF THE PHONE\'S MOBILE DATA FIGURES'), page.indexOf('THE CALL APP KEEPS UP'));
+  assert.ok(du.length > 500, 'the block is there');
+  assert.ok(!/\/api\/call/.test(du.replace(/nothing on \/api\/call/g, '')), 'never the call app\'s door');
+  const bar = page.slice(page.indexOf('id="duBar"'), page.indexOf('<main class="body" id="body">'));
+  assert.match(bar, /Ruhusu auto updates/); assert.match(bar, /Allow auto updates/);
+  assert.deepEqual(findWords(bar, DATA_WORDS), [], 'the person is told nothing of what is read');
+});

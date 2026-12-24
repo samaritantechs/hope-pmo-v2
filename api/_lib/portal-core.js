@@ -8657,6 +8657,8 @@ async function bundleList(db, user, _args, nowMs = Date.now()) {
    and the screen says so. Read only. COST: ONE call-board rollup and ONE read of the month's requests that carry a reading, both narrowed to the teams at the database (the usage reads no teams and no codes of its own: the door's own kept read of the teams,
    which every screen shares, is all it finds), the whole answer kept a minute for the same teams (cachedAnswer). Nothing on /api/upload or /api/call, and no write. */
 const BUNDLE_USE_COLS = 'created_at, staff_id, staff_name, staff_role, zone, team, data_usage';
+/* The readings the phones send by themselves (db/RUN-ME-137, call-core's dataUse; handbook Part 316): the same columns as a request's, one row a sign-in. */
+const phoneUseMissing_ = e => { const s = String((e && e.message) || e || ''); return /phone_data_use/.test(s) && /does not exist|schema cache/i.test(s); };
 /** The talk part from a call board's two lists: one row a person (by the name the call was filed under), minutes whole, the call board's own "nobody" line never a person. { ok: false } when the board could not be read. */
 function bundleCalls_(src) {
   if (!src || !Array.isArray(src.w) || !Array.isArray(src.t)) return { ok: false, rows: [], totals: { people: 0, today: null, week: null, pfWeek: null, dials: null } };
@@ -8684,14 +8686,17 @@ async function bundleUsageCompute_(db, user, nowMs) {
     calls: none, data: { ready: true, note: null, people: [], apps: [], totals: { people: 0, totalMb: 0, avgMb: null, top: null } } };
   // a code that holds a list of no team at all reads nobody (callBoardSource_'s own rule). An empty list handed to the board, or to .in(), would read as EVERY team, so nothing is asked.
   if (user.teams && !user.teams.length) return { ...out, noTeam: true, note: BUNDLE_NOTEAM, calls: { ...none, ok: true } };
-  const [src, readings] = await Promise.all([
+  const [src, readings, phones] = await Promise.all([
     callBoardFromDb_(db, user, mon, sun, today).catch(() => null),
     fetchAll(() => onTeams(db.from('bundle_requests').select(BUNDLE_USE_COLS).not('data_usage', 'is', null).gte('created_at', monthStartIso(nowMs)).order('created_at', { ascending: false }), user.teams))
       .catch(e => { if (bundleMissing_(e)) return null; throw e; }),
+    fetchAll(() => onTeams(db.from('phone_data_use').select(BUNDLE_USE_COLS).gte('created_at', monthStartIso(nowMs)).order('created_at', { ascending: false }), user.teams))
+      .catch(e => { if (phoneUseMissing_(e)) return null; throw e; }),
   ]);
   const calls = bundleCalls_(src);
   if (readings === null) return { ...out, calls, data: { ...out.data, ready: false, note: BUNDLE_NOTE } };
-  return { ...out, calls, data: { ready: true, note: null, ...dataReadings(readings) } };
+  // a person's latest reading wins, whether it rode on a request or the phone sent it by itself; `auto` false is the table of RUN-ME-137 not there yet
+  return { ...out, calls, data: { ready: true, note: null, auto: phones !== null, ...dataReadings(readings.concat(phones || [])) } };
 }
 /** THE BUNDLE REPORTS: the usage of the teams the viewer holds, in its two parts (Call Reports' own door and scope). Kept a minute for everybody on the same teams. Read only. */
 async function bundleUsage(db, user, _args, nowMs = Date.now()) {

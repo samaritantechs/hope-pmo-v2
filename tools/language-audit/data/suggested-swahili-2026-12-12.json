@@ -2,8 +2,8 @@
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
     "c": 36,
-    "k": 395,
-    "n": 126,
+    "k": 396,
+    "n": 128,
     "sure": 2370
   },
   "made": "2026-12-12",
@@ -17569,7 +17569,25 @@
       "flag": "n",
       "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
       "sw": "Kwa kila afisa: Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku), Majaribio (kila upigaji kwa namba za portfolio), muda wa mazungumzo ya portfolio, namba nje ya portfolio, asilimia ya portfolio na Reached % (Simu kati ya namba za portfolio zilizopigiwa)."
+    },
+    "EN-0124b1": {
+      "en": "HOPE Calls inaniambia niruhusu auto updates: nafanyaje?",
+      "flag": "k",
+      "note": "already Swahili: the helper's own Swahili question",
+      "sw": "HOPE Calls inaniambia niruhusu auto updates: nafanyaje?"
+    },
+    "EN-d2ad97": {
+      "en": "HOPE Calls asks me to allow auto updates: what do I do?",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "HOPE Calls inaniambia niruhusu auto updates: nafanyaje?"
+    },
+    "EN-1d44a9": {
+      "en": "Open Bundle Reports: it has two parts, Talk minutes and Mobile data (MB). Talk minutes shows each person of your teams today and this week, the portfolio part and the dials. Mobile data is each phone's month so far (daily where auto updates are allowed, or with a request), one row a person, tap for apps; a phone that sent none is not listed. A blank cell means not known. The requests are under Fedha / Finance.",
+      "flag": "n",
+      "note": "Claudian-PMO's own ready answer: this is the Swahili the helper shows, written by Claude. Read it once and correct it; the ready question beside it is the same.",
+      "sw": "Fungua Ripoti za vifurushi: ina sehemu mbili, Dakika za maongezi na Data ya simu (MB). Dakika zinaonyesha kila mtu wa timu zako leo na wiki hii, za portfolio na majaribio. Data ni usomaji wa mwezi huu wa kila simu: hutumwa kila siku ikiwa auto updates imeruhusiwa, au pamoja na ombi. Mtu mmoja safu moja (gonga kuona programu); simu isiyotuma haipo. Seli tupu haijulikani. Maombi yako chini ya Fedha / Finance."
     }
   },
-  "total": 2927
+  "total": 2930
 }
