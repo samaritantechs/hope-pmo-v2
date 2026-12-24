@@ -19937,3 +19937,21 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Checked.** `test/app-name.test.mjs` (new; it fails on the old wording), a new step in `test/bundle-page.test.mjs`, `tools/browser-checks/call-auto-updates.mjs` (39 passed) and `portal-bundle-request.mjs` (22 passed, with the new step), both screens looked at, the whole `npm test`.
 
 **7. Not done, and asked.** Android lets any app read the phone's **total** mobile data with no switch (`TrafficStats`); a new app version could send every phone's weekly total to the accountants with no step for the staff. It cannot say which apps used it: the top-5 list and the social-media rule (ledger A142) still need the switch. It is a new version of the Android app, so it waits for the owner's word.
+
+
+## Part 321 -- Both weeks of points on one sheet (24 Dec 2026)
+
+**1. What came.** "with the starting table points and stars show me what every one could earn last week and this week todate and how they got it".
+
+**2. What there was.** The Points report showed one week at a time, with each source's points in the table and the facts behind them only in the card of one person; no screen put two weeks side by side. Stars are a leader's (the last full week's average) or an officer's (today's calls), and pay nothing: only the ladder pays. A chat cannot sign in, so it cannot read the figures itself.
+
+**3. Built** (`public/mod/points.js`, `api/_lib/portal-core.js`, `api/_lib/claudian-cards-data.js`; `BUILD 2026-12-24-g`). **Both weeks (Excel)** on the week bar asks the report for the last full week and for this week and writes one sheet: a row a person; for each week the points, level, bonus, stars, next level and points to go; then the customers talked to, the sales, collection and recovery percentages, tasks on time and late, follow-up customers and each source's points; the ladders and the weights at the foot. A figure not measured is an empty cell. The server's rows carry a leader's `stars`, by `starsFromPctOfTarget` on the week's own average.
+
+**4. This week to date.** A leader's performance points for the running week were whatever the last opening of the Weekly report had left (nothing, if nobody had opened it). The Points report, asked for the running week, now writes that week's team results down first, exactly as the Weekly report does (`recordRunningWeek_`, once a minute at most); the phone's points card reads the same record, so the two cannot differ. `pointsReport` is named in the view-only wall's HOUSEKEEPING for that write, as `weekly` is.
+
+**5. Cost.** One weekly-book computation when somebody opens the Points report on this week, at most once a minute; nothing on `/api/upload` or `/api/call`.
+
+**6. Checked.** New tests in `points-report` and `points-page`, a download step in `tools/browser-checks/portal-points.mjs` (109 passed), the whole `npm test`.
+
+**7. Not done, and said.** Last week's call points come from the call log, which keeps this week and last week only: after the first upload of Monday 28 Dec the week of 14 Dec keeps its calls only if **Keep this week's calls** was pressed on it. The phone's card shows this week only, as before.
+

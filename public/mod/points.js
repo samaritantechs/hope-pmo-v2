@@ -60,8 +60,84 @@ function ptBar_(d){
     + '<button class="btn sm ghost" data-week-step="1" title="Wiki ijayo / next week"' + (atEnd ? ' disabled' : '') + '>▶</button>'
     + chip
     + (d.weekOf !== d.lastFull ? ' <button class="btn sm ghost" data-week-set="">Rudi wiki iliyopita kamili / Back to the last full week</button>' : '')
+    + ' <button class="btn sm" type="button" onclick="ptBoth_(this)">Wiki mbili: Excel / Both weeks (Excel)</button>'
     + (d.sources && d.sources.calls && d.sources.calls.state === 'live' && !d.current && !d.future && d.sources.calls.tableReady !== false
         ? ' <button class="btn sm" type="button" onclick="ptKeep_()" title="Simu zinafutwa kwenye kumbukumbu baada ya wiki mbili / the call log is deleted after about two weeks">Hifadhi simu za wiki hii / Keep this week\'s calls</button>' : ''));
+}
+
+/* ---- BOTH WEEKS ON ONE SHEET (handbook Part 321): the last full week and this week to date, a row a person, with what each person's points came from.
+     "with the starting table points and stars show me what every one could earn last week and this week todate and how they got it"      -- the owner, 24 Dec 2026
+   The rows are the report's own, asked for twice and laid side by side; nothing is worked out here but where a row goes. ---- */
+var PT_BOTH_WHAT_ = [      // what they could earn: [key, label, kind, what a row of the report holds for it]
+  ['total', 'Jumla ya pointi / Total points', 'num', function(r){ return r.total; }],
+  ['level', 'Kiwango / Level', 'text', function(r){ return r.blacklisted ? 'Amezuiwa / Blacklisted' : r.level || ''; }],
+  ['pay', 'Bonasi TZS / Bonus TZS', 'money', function(r){ return r.amount; }],
+  ['stars', 'Nyota / Stars', 'num', function(r){ return r.stars; }],
+  ['next', 'Kiwango kijacho / Next level', 'text', function(r){ return r.next && !r.blacklisted ? r.next.level : ''; }],
+  ['gap', 'Pointi zilizobaki / Points to go', 'num', function(r){ return r.next && !r.blacklisted ? r.next.gap : null; }]
+];
+var PT_BOTH_HOW_ = [       // and how they got it
+  ['cust', 'Wateja aliozungumza nao / Customers talked to', 'num', function(r){ return r.facts.calls; }],
+  ['pcalls', 'Pointi za simu / Call points', 'num', function(r){ return r.parts.calls; }],
+  ['sales', 'Mauzo % / Sales %', 'pct', function(r){ return r.facts.perf && r.facts.perf.sales; }],
+  ['coll', 'Makusanyo % / Collection %', 'pct', function(r){ return r.facts.perf && r.facts.perf.collection; }],
+  ['rec', 'Marejesho % / Recovery %', 'pct', function(r){ return r.facts.perf && r.facts.perf.recovery; }],
+  ['pperf', 'Pointi za utendaji / Performance points', 'num', function(r){ return r.parts.performance; }],
+  ['ontime', 'Kazi kwa wakati / Tasks on time', 'num', function(r){ return r.facts.onTime; }],
+  ['late', 'Kazi zilizochelewa / Tasks late', 'num', function(r){ return r.facts.late; }],
+  ['ptask', 'Pointi za kazi / Task points', 'num', function(r){ return r.parts.checklist; }],
+  ['fu', 'Ziara za wateja / Follow-up customers', 'num', function(r){ return r.facts.followup; }],
+  ['fupaid', 'Waliolipa baada ya ziara / Visited who paid', 'num', function(r){ return r.facts.followupPaid; }],
+  ['pfu', 'Pointi za ziara / Follow-up points', 'num', function(r){ return r.parts.followup; }]
+];
+function ptLadderWords_(ladders){
+  return Object.keys(ladders || {}).sort(function(a, b){ return a === '*' ? -1 : b === '*' ? 1 : a < b ? -1 : 1; }).map(function(role){
+    return (role === '*' ? 'Wote wengine / Everybody else' : role) + ': ' + ladders[role].map(function(l){
+      return l.level + ' ' + money(l.min) + ' = ' + (l.level === 'PREMIUM' ? (l.word || 'PREMIUM') : 'TZS ' + money(l.bonus)); }).join(' \u00b7 ');
+  });
+}
+function ptBothBoard_(last, now){
+  var by = {}, rows = [];
+  [[last, 'l_'], [now, 't_']].forEach(function(w){
+    (w[0].rows || []).forEach(function(r){
+      var o = by[r.key];
+      if (!o) { o = by[r.key] = { role: r.role, name: r.name, teams: r.teams }; rows.push(o); }
+      PT_BOTH_WHAT_.concat(PT_BOTH_HOW_).forEach(function(c){ var v = c[3](r); o[w[1] + c[0]] = v === undefined ? null : v; });
+    });
+  });
+  var cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams')];
+  [PT_BOTH_WHAT_, PT_BOTH_HOW_].forEach(function(set){      // what both weeks give first, then how each was got
+    [['l_', 'Last week: '], ['t_', 'This week: ']].forEach(function(w){
+      set.forEach(function(c){ cols.push(col(w[0] + c[0], w[1] + c[1], c[2])); });
+    });
+  });
+  var cfg = last.config || {}, w = cfg.weights || {};
+  var foot = [
+    'Wiki iliyopita / Last week: ' + last.weekOf + ' \u2192 ' + last.weekEnd + '. Wiki hii hadi leo / This week to date: ' + now.weekOf + ' \u2192 ' + now.weekEnd + '.',
+    'Pointi / Points: ' + w.calls + ' kwa kila mteja aliyezungumza naye / for each customer talked to; ' + w.performance + ' kwa kila asilimia ya lengo / for each % of target in sales, collection and recovery (kila moja hadi / each up to ' + w.perfCap + '); ' + w.checklist + ' kazi kwa wakati / a task on time, ' + w.checklistLate + ' kwa kuchelewa / late; ' + w.followup + ' kwa mteja wa ziara / a follow-up customer, +' + w.followupPaid + ' akilipa / if they then paid. Nyota hazilipi: ni za kiongozi tu / Stars carry no money (a leader\'s only).'
+  ];
+  var ladders = ptLadderWords_(cfg.ladders);
+  foot.push(ladders.length ? 'Jedwali la viwango (pointi = TZS) / Levels (points = TZS):' : 'Hakuna ngazi iliyowekwa: hakuna bonasi / No ladder is set: nobody is paid.');
+  ladders.forEach(function(l){ foot.push(l); });
+  [['Wiki iliyopita / Last week', last], ['Wiki hii / This week', now]].forEach(function(x){
+    ptSources_(x[1]).forEach(function(t){ foot.push(x[0] + ': ' + t); });
+  });
+  foot.push('Tupu = haijapimwa / Blank = not measured. PREMIUM ni neno, si kiasi / PREMIUM is a word, not an amount.');
+  return { title: 'Points ' + last.weekOf + ' and ' + now.weekOf, rows: rows, cols: cols, xls: { blank: true, foot: foot } };
+}
+function ptBoth_(btn){
+  var d = S.pts; if (!d) return;
+  if (btn) btn.disabled = true;
+  toast('Inatayarisha wiki mbili\u2026 / Preparing both weeks\u2026');
+  return Promise.all([srv('pointsReport', { weekOf: d.lastFull }), srv('pointsReport', { weekOf: d.thisWeek })]).then(function(x){
+    if (btn) btn.disabled = false;
+    if (!(x[0].rows || []).length && !(x[1].rows || []).length) { toast('Hakuna mtu wa kuonyesha kwa wiki hizi. / Nobody to show for these two weeks.', true); return; }
+    BOARDS.ptBothX = ptBothBoard_(x[0], x[1]);
+    exportBoard('ptBothX', 'xls');
+  }).catch(function(e){
+    if (btn) btn.disabled = false;
+    toast('Haikupatikana / did not load: ' + ptErr_(e), true);
+  });
 }
 
 /* ---- what the week was made of, said once, in words: every source that could not be read or is not kept ---- */
