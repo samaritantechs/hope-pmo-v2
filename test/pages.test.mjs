@@ -33,7 +33,7 @@ const PUBLIC = new URL('../public/', import.meta.url).pathname;
    core first, so every slice that starts and ends inside one module still works; a slice that
    starts in a module and ends in the core bounds itself with page('name') instead. */
 const appCore = () => readFileSync(join(PUBLIC, 'app.html'), 'utf-8');
-const MODS = ['deduct', 'advance', 'leave', 'accom', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'points', 'recomm', 'visitchk', 'bundle', 'bundlerep', 'fleet'];
+const MODS = ['deduct', 'advance', 'leave', 'accom', 'bonus', 'hopeadmin', 'fofeedback', 'finance', 'legal', 'adjust', 'imprest', 'devices', 'admin', 'bonusplan', 'present', 'loan', 'reports', 'fraud', 'checklist', 'annual', 'hopeai', 'writeoff', 'points', 'recomm', 'visitchk', 'bundle', 'bundlerep', 'fleet'];
 const page = name => readFileSync(join(PUBLIC, 'mod', name + '.js'), 'utf-8');
 const appSrc = () => appCore() + '\n' + MODS.map(page).join('\n');
 const scratch = mkdtempSync(join(tmpdir(), 'pages-'));
@@ -2987,10 +2987,11 @@ test('accom / accomrep: granted like leave\'s own tabs -- admin from the start, 
   for (const fn of ['accommodationMine', 'accommodationReport', 'accommodationMarkPaid', 'accommodationBenchGet', 'accommodationBenchSave', 'accommodationBenchClear']) {
     assert.ok(new RegExp('\\b' + fn + '\\b').test(fnMap), fn + ' is not in the FN dispatch map');
   }
-  assert.ok(/accommodationMine: \['accom'\], accommodationReport: \['accomrep'\], accommodationMarkPaid: \['accomrep'\],/.test(pc),
-    'the leader\'s own tab and Finance\'s list and its mark-as-paid are each gated on their own tab');
-  assert.ok(/accommodationBenchGet: \['accomrep', 'settings'\], accommodationBenchSave: \['settings'\], accommodationBenchClear: \['settings'\],/.test(pc),
+  assert.ok(/accommodationMine: \['accom'\], accommodationReport: \['accomrep', 'pointsrep'\], accommodationMarkPaid: \['accomrep', 'pointsrep'\],/.test(pc),
+    'the leader\'s own tab is its own; the weekly bonus\'s list and its mark-as-paid are open to either tick of the two (Part 322)');
+  assert.ok(/accommodationBenchGet: \['accomrep', 'pointsrep', 'settings'\], accommodationBenchSave: \['settings'\], accommodationBenchClear: \['settings'\],/.test(pc),
     'Finance may READ the benchmark (to see who is enrolled); only Settings may SAVE or CLEAR it');
+  assert.ok(/bonusReport: \['accomrep', 'pointsrep'\],/.test(pc), 'the earners\' list is read by either tick');
 });
 
 /* HOPE ADMIN (handbook Part 219) -- the same gap again, checked for the tab that came right after accom/accomrep: leadership onboarding,
@@ -4011,7 +4012,7 @@ test('wireForms() is a list of attachments that may be run once per keystroke: w
   assert.ok(!/\b(setInterval|requestAnimationFrame|MutationObserver|IntersectionObserver|sendBeacon|XMLHttpRequest)\b/.test(code), 'nothing that keeps running after the wiring');
   // The calls it makes by name, once each per wiring. A new one is welcome -- when it is safe to run at every repaint: say so by adding it here.
   const called = [...new Set([...code.matchAll(/\b(wire[A-Za-z_]*|hopeSecrets|adjHint|recalc)\(/g)].map(m => m[1]))].filter(n => n !== 'wireForms').sort();
-  assert.deepEqual(called, ['adjHint', 'hopeSecrets', 'recalc', 'wireAcRole_', 'wireClaudian_', 'wireLnAssessPlan_', 'wireLnCs_', 'wireLnFinance_', 'wireLnGm_', 'wireLnReversals_'],
+  assert.deepEqual(called, ['adjHint', 'hopeSecrets', 'recalc', 'wireAcRole_', 'wireAccomBench_', 'wireClaudian_', 'wireLnAssessPlan_', 'wireLnCs_', 'wireLnFinance_', 'wireLnGm_', 'wireLnReversals_'],
     'wireForms() calls ' + called.join(', ') + ': each of them must be safe to run at every repaint (an assignment to elements that are on the page now, a write that reads the page), '
     + 'not a timer, a request, a listener or a focus -- then add the name to this list');
 });

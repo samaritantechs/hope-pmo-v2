@@ -19955,3 +19955,25 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **7. Not done, and said.** Last week's call points come from the call log, which keeps this week and last week only: after the first upload of Monday 28 Dec the week of 14 Dec keeps its calls only if **Keep this week's calls** was pressed on it. The phone's card shows this week only, as before.
 
+## Part 322 -- The weekly bonus: a report each week, one page for both, and what each role can earn (24 Dec 2026)
+
+**1. What came.** "First of all each week must have its own report / only field roles are okay on amounts - decline half the point earning of office roles of PMO 3 units - so set a table which is amounts earning by role". "setting (Kiwango cha malazi / Accommodation benchmark) doesnt recover the data saved for the roles after rechoosing another role". "Finance manager should depend on one report to pay off both accomodation and points so we have to combine that nav and grant it to all access codes that were granted any - inside it there is both two reports but eporting the final payments report ... at both views there is still the export weekly bonus report (that combines both and provides of earners only)", with "tabs like of expected" for accommodation, points and earners. Mid-way: "those pmo points setup decline half the amounts per points" and "so ill crosscheck that setup table it may be inclusive in the same page".
+
+**2. What there was.** Finance had two buttons, Accommodation report and Points report, each with its own tick and screen. The accommodation report showed last week only. No screen or file put the two together and said who earned what. A role with no points ladder of its own was paid the general ladder in full, office roles included. The benchmark card was drawn again when another role was chosen but not wired again, so a second choice did nothing and the first role's figures stayed in the boxes.
+
+**3. Built** (`public/mod/bonus.js` new; `public/mod/accom.js`, `points.js`, `admin.js`; `public/app.html`; `api/_lib/portal-core.js`, `api/_lib/points.js`; the helper's cards, ready answer and screen notes; `BUILD 2026-12-24-h`).
+- One button in Finance, **Weekly bonus**, holding **Accommodation**, **Points** and **Earners**. A tick on either report opens all three, decided at the server's gate (no code or role was rewritten).
+- Every week has its own report: the same week bar on all three, and the week chosen follows from one to the next. An older week's accommodation is judged on the team's holder at that week's end. A week that is not over cannot be marked paid.
+- **Earners**: one row a person (two spellings of a name are one person): role, place, sales, collection, recovery, accommodation, points from calls, points from everything else, the points money, the total, paid. One *Mark as paid* marks both pieces; taking it back takes both.
+- **Weekly bonus report (Excel)** on all three: the earners only.
+- **What each role can earn**: the accommodation figure and the money at every level, read by the two rules that pay.
+- PMO office roles (early collection, which the system calls EXPECTED or EARLY; PMO collection; recovery) get half the general ladder's money at every level unless given a ladder of their own. Points are counted as before.
+- The benchmark card is wired again after each redraw; its list shows no status on the total line. The Both weeks sheet of Part 321 is gone: each week is its own report.
+
+**4. Readings that are mine** (each is a line to change). "Office roles of PMO 3 units" = early collection, PMO collection and recovery: credit analysts, legal and every field role (field officer, bike, manager, GMO, OPM) keep the whole money. An earner is somebody owed money or given the PREMIUM word, or already paid. An older week is judged by the benchmarks and ladders set today (no history of them is kept).
+
+**5. Cost.** The earners and the Excel read the two reports together, only when somebody opens or presses them. Nothing on `/api/upload` or `/api/call`. The core page stays under its size limit.
+
+**6. Checked.** New `test/bonus.test.mjs` and `test/bonus-page.test.mjs`, more in `test/accommodation.test.mjs`; a new browser check `tools/browser-checks/portal-weekly-bonus.mjs` (the card, the weeks, paying and taking back, the Excel, a phone's width), `portal-points.mjs`, `portal-funds-one-tab.mjs` and `portal-accom-whole-week.mjs` re-run; the helper's card-picking compared before and after; the whole `npm test`.
+
+**7. Not done, and said.** The accommodation list's total line still adds everybody listed, met or not, as before: pay from Earners. An older week's call points are there only while the call log holds them or if the week's calls were kept. The commission page's PMO and early-collection weekly bonuses are not in this report (the order named accommodation and points). The TZS earned on HOPE Calls' rating card is a later order (ledger A191) and is not built.

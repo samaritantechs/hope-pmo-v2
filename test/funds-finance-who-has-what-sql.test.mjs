@@ -27,6 +27,9 @@ const CODE = FILE.split('\n').map(l => l.replace(/--.*$/, '')).join('\n');
 const NAV = JSON.parse(JSON.stringify(vm.runInNewContext(/var NAV = \[[\s\S]*?\n\];/.exec(APP)[0] + '; NAV')));   // out of the page's own realm: plain arrays
 const entry = id => NAV.find(n => n.id === id);
 const english = id => entry(id).label.split(' / ').pop();
+// the services of a group: the screens with a tick of their own, a group inside it opened out (since Part 322 the weekly bonus holds two ticks and a third screen, the earners' list, that has none)
+const services = g => entry(g).panes.flatMap(p => (entry(p).panes ? services(p) : [p])).filter(id => !entry(id).tabs || entry(id).tabs.includes(id));
+const topOf = id => { let n = entry(id); while (n.pane) n = entry(n.pane); return n.id; };
 /** The file's own list of services: (order, group, id, label) out of its VALUES. */
 const SERVICES = [...CODE.matchAll(/\((\d+), '([A-Za-z]+)', '([a-z]+)', '([^']+)'\)/g)].map(m => ({ ord: Number(m[1]), grp: m[2], id: m[3], label: m[4] }));
 
@@ -60,7 +63,7 @@ test('it prints no access code and no team code: only the name, the role and cou
 });
 
 test('THE SERVICES ARE THE MENU\'S: those of Funds and Finance in the order of their groups, then the power to finalize', () => {
-  const funds = entry('grp_funds').panes, finance = entry('grp_finance').panes;
+  const funds = services('grp_funds'), finance = services('grp_finance');
   const N = funds.length + finance.length;   // twelve since the bundle requests became the last button of Finance (Part 271)
   assert.equal(N, 12, 'the menu holds twelve services in the two groups');
   assert.equal(SERVICES.length, N + 1, 'one row for each, and the power to finalize');
@@ -75,7 +78,7 @@ test('THE SERVICES ARE THE MENU\'S: those of Funds and Finance in the order of t
   assert.ok(!funds.includes('advfinal') && !finance.includes('advfinal') && !entry('advfinal'), 'it is no pane and no entry of the menu');
   for (const s of SERVICES.slice(0, N)) {
     assert.equal(s.label, english(s.id), s.id + ': the file says what the menu says (the English half of its label)');
-    assert.equal(entry(s.id).pane, s.grp === 'Funds' ? 'grp_funds' : 'grp_finance', s.id + ' is a pane of its own group');
+    assert.equal(topOf(s.id), s.grp === 'Funds' ? 'grp_funds' : 'grp_finance', s.id + ' is under its own group');
   }
 });
 

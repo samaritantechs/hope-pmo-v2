@@ -161,6 +161,9 @@ async function signIn(page, code) {
   await page.waitForSelector('#nav button');
 }
 const waitScreen = page => page.waitForFunction(() => S.view === 'pointsrep' && !!S.pts && (document.querySelector('#mainCard tbody tr[data-i]') || document.querySelector('#view .note')), null, { timeout: 12000 }).then(() => page.waitForTimeout(250));
+/** From a tap on Finance (which lands on the weekly bonus's first screen for a holder of it) to the Points report. */
+const toPointsTab = async page => { await page.locator('#view .grpbar .pill', { hasText: 'Pointi / Points' }).first().click(); await waitScreen(page); };
+const pilotText = page => page.evaluate(() => { const d = [...document.querySelectorAll('#view details.fold')].find(x => /Jaribio la pointi/.test((x.querySelector('summary') || {}).textContent || '')); return d ? { open: d.open, text: d.textContent.replace(/\s+/g, ' ') } : { open: false, text: '' }; });
 const toPoints = async (page, args) => { await page.evaluate(a => { S.ptDraft = {}; S.ptRole = '*'; go('pointsrep', a || {}); }, args || {}); await waitScreen(page); };
 const tableOf = page => page.evaluate(() => {
   const heads = [...document.querySelectorAll('#mainCard thead th')].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim());
@@ -212,14 +215,14 @@ await section('1', async () => {
   check('1a. the menu has Finance as ONE entry and the report is no entry of its own', ids.includes('grp_finance') && !ids.includes('pointsrep'), ids.join(','));
   await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page);
   const bar = await page.evaluate(() => [...document.querySelectorAll('#view .grpbar .pill')].map(b => ({ text: b.innerText.trim(), on: b.classList.contains('on') })));
-  check('1b. Finance\'s bar has nine buttons, the Points report before the Bundle requests', bar.length === 9 && /Points report/.test(bar[7].text) && /Bundle requests/.test(bar[8].text), JSON.stringify(bar.map(b => b.text)));
-  await page.locator('#view .grpbar .pill', { hasText: 'Points report' }).first().click();
-  await waitScreen(page);
+  check('1b. Finance\'s bar has eight buttons, the Weekly bonus before the Bundle requests (the reports are inside it)', bar.length === 8 && /Weekly bonus/.test(bar[6].text) && /Bundle requests/.test(bar[7].text), JSON.stringify(bar.map(b => b.text)));
+  await page.locator('#view .grpbar .pill', { hasText: 'Weekly bonus' }).first().click(); await settle(page, 600);
+  await toPointsTab(page);
   adminOpen = true;
   const sc = await page.evaluate(() => ({ view: S.view, on: [...document.querySelectorAll('#view .grpbar .pill.on')].map(b => b.innerText.trim()), lit: [...document.querySelectorAll('#nav button.on')].map(b => b.getAttribute('data-v')) }));
-  check('1c. the button opens the report; the bar stays with the report marked, and the menu keeps Finance lit', sc.view === 'pointsrep' && sc.on.length === 1 && /Points report/.test(sc.on[0]) && sc.lit.join() === 'grp_finance', JSON.stringify(sc));
+  check('1c. the buttons open the report; both bars stay with Weekly bonus and Points marked, and the menu keeps Finance lit', sc.view === 'pointsrep' && sc.on.length === 2 && /Weekly bonus/.test(sc.on[0]) && /Points/.test(sc.on[1]) && sc.lit.join() === 'grp_finance', JSON.stringify(sc));
   const first = asked(page, 'pointsReport');
-  check('1d. opening it asked the server for ONE report, for no week in particular (last full week)', first.length === 1 && !first[0][1].weekOf, JSON.stringify(first));
+  check('1d. opening it asked the server for ONE report, of the week the bonus screens are on (last full week)', first.length === 1 && (!first[0][1].weekOf || first[0][1].weekOf === WEEK), JSON.stringify(first));
   const txt = await viewText(page);
   check('1e. the week bar names last full week, Monday to Sunday, and says it is the last full week', new RegExp(WEEK + ' \\S+ ' + WEEK_END).test(txt) && /Last full week/.test(txt), txt.slice(0, 200));
   const k = await kpisOf(page);
@@ -236,18 +239,16 @@ await section('1', async () => {
   check('1l. with no ladder the table has no level, bonus, word, status or paid column (nobody can be given one): only what each person earned', !t.heads.some(h => /^(Kiwango|Bonasi|Neno|Hali|Imelipwa)/.test(h)) && ['Wadhifa', 'Jina', 'Timu', 'Simu', 'Utendaji', 'Kazi', 'Ufuatiliaji', 'Jumla'].every(w => t.heads.some(h => h.indexOf(w) === 0)), JSON.stringify(t.heads));
   check('1m. the page says plainly that no ladder is set and nobody is given a level', /Hakuna ngazi iliyowekwa/.test(txt) && /No ladder has been set/.test(txt));
   check('1n. the calls are said to be read live from the call log, with the day the log lets go of the week', /zinasomwa moja kwa moja/.test(txt) && new RegExp(add(WEEK, 13)).test(txt), txt.slice(0, 400));
-  check('1o. the admin\'s three cards are under the table, and the pilot fold is above it', await page.evaluate(() => !!document.getElementById('ptWeightsCard') && !!document.getElementById('ptLadderCard') && !!document.getElementById('ptBlackCard') && /Jaribio la pointi/.test((document.querySelector('#view details.fold summary') || {}).textContent || '')));
+  check('1o. the admin\'s three cards are under the table, and the pilot fold is above it', await page.evaluate(() => !!document.getElementById('ptWeightsCard') && !!document.getElementById('ptLadderCard') && !!document.getElementById('ptBlackCard') && [...document.querySelectorAll('#view details.fold summary')].some(s => /Jaribio la pointi/.test(s.textContent))));
   check('1p. the week\'s calls can be KEPT (they are read live and the week is over)', await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent))));
   check('1q. nothing secret is on the page: no checklist code and no photograph', !/SECRET-CODE|SECRET-PHOTO|PIC\b/.test(await page.evaluate(() => document.documentElement.innerHTML)));
-  /* BOTH WEEKS (handbook Part 321): one press, one sheet with last week and this week, a row a person */
-  const bothBtn = page.locator('#view button', { hasText: 'Both weeks (Excel)' });
-  check('1r. the Both weeks button is on the week bar', await bothBtn.count() === 1);
-  const askedBefore = asked(page, 'pointsReport').length;
-  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 20000 }), bothBtn.click()]);
-  const sheet = fs.readFileSync(await dl.path(), 'utf8');
-  check('1s. it asks for the report twice (last full week, this week) and downloads an Excel file', asked(page, 'pointsReport').length === askedBefore + 2 && /\.xls$/.test(dl.suggestedFilename()), dl.suggestedFilename() + ' / ' + (asked(page, 'pointsReport').length - askedBefore));
-  check('1t. the sheet names GRACE with last week\'s 242 and both weeks\' columns, and says how points are counted', /<td>GRACE GMO<\/td>/.test(sheet) && /Last week: Wateja/.test(sheet) && /This week: Jumla/.test(sheet) && /<td x:num>242<\/td>/.test(sheet) && /1 kwa kila mteja/.test(sheet), sheet.slice(0, 300));
-  check('1u. with no ladder set it says nobody is paid rather than inventing one', /Hakuna ngazi iliyowekwa: hakuna bonasi/.test(sheet));
+  /* THE WEEKLY BONUS REPORT (handbook Part 322) stands on the week bar in place of the two-weeks sheet; what is in the file is portal-weekly-bonus.mjs's */
+  const bonusBtn = page.locator('#view button', { hasText: 'Weekly bonus report (Excel)' });
+  check('1r. the weekly bonus report button is on the week bar', await bonusBtn.count() === 1);
+  const askedBefore = asked(page, 'bonusReport').length;
+  await bonusBtn.click();
+  await waitToast(page, /Nobody earned a bonus that week/);
+  check('1s. with no ladder and no accommodation benchmark nobody earned anything: it asks once, says so, and downloads nothing', asked(page, 'bonusReport').length === askedBefore + 1, JSON.stringify(asked(page, 'bonusReport')));
   await shot(page, 'points-admin-1700.png');
 });
 
@@ -413,10 +414,11 @@ await section('5', async () => {
   await signIn(page, 'FIN1');
   const entries = await page.evaluate(() => [...document.querySelectorAll('#nav button')].map(b => ({ id: b.getAttribute('data-v'), text: b.innerText.trim() })));
   const e = entries.find(x => x.id === 'grp_finance');
-  check('5a. the menu shows the report under its own name (one service of Finance), not the group\'s', !!e && /Points report/.test(e.text) && !/Fedha \/ Finance/.test(e.text), JSON.stringify(entries.map(x => x.text)));
-  await page.locator('#nav button[data-v="grp_finance"]').click(); await waitScreen(page);
+  check('5a. the menu shows the weekly bonus under its own name (the one service of Finance this role holds), not the group\'s', !!e && /Weekly bonus/.test(e.text) && !/Fedha \/ Finance/.test(e.text), JSON.stringify(entries.map(x => x.text)));
+  await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page, 600);
+  await toPointsTab(page);
   const sc = await page.evaluate(() => ({ view: S.view, bar: document.querySelectorAll('#view .grpbar .pill').length, cards: ['ptWeightsCard', 'ptLadderCard', 'ptBlackCard'].map(i => !!document.getElementById(i)) }));
-  check('5b. it opens the report with NO bar (nothing to switch to) and NONE of the admin\'s cards', sc.view === 'pointsrep' && sc.bar === 0 && sc.cards.every(c => !c), JSON.stringify(sc));
+  check('5b. the bar holds only the weekly bonus\'s three screens (nothing else of Finance), and NONE of the admin\'s cards', sc.view === 'pointsrep' && sc.bar === 3 && sc.cards.every(c => !c), JSON.stringify(sc));
   const t = await tableOf(page);
   check('5c. the levels Finance sees are the ladder the admin saved: PREMIUM by word, TITANIUM, SILVER (locked), BRONZE', personOf(t, 'GRACE GMO').Kiwango === 'PREMIUM' && personOf(t, 'GRACE GMO').Neno === 'Legend' && personOf(t, 'PILI PMO').Kiwango === 'SILVER' && personOf(t, 'ASHA OFFICER').Kiwango === 'BRONZE', JSON.stringify(t.rows.map(r => r[2] + ':' + r[9])));
   check('5d. the pilot offers no button to use the suggested ladder (that is the admin\'s)', !(await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Zitumie kama mwanzo wa ngazi/.test(b.textContent)))));
@@ -468,8 +470,9 @@ await section('5p', async () => {
   await signIn(page, 'FIB1');
   await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page, 500);
   const bar = await page.evaluate(() => ({ view: S.view, pills: [...document.querySelectorAll('#view .grpbar .pill')].map(b => b.innerText.trim()) }));
-  check('5p. a role with the advance report and the points report sees a bar of exactly those two', bar.pills.length === 2 && /Advance report/.test(bar.pills[0]) && /Points report/.test(bar.pills[1]), JSON.stringify(bar));
-  await page.locator('#view .grpbar .pill', { hasText: 'Points report' }).first().click(); await waitScreen(page);
+  check('5p. a role with the advance report and the points report sees a bar of exactly those two', bar.pills.length === 2 && /Advance report/.test(bar.pills[0]) && /Weekly bonus/.test(bar.pills[1]), JSON.stringify(bar));
+  await page.locator('#view .grpbar .pill', { hasText: 'Weekly bonus' }).first().click(); await settle(page, 600);
+  await toPointsTab(page);
   check('5q. the second button opens the report', await page.evaluate(() => S.view === 'pointsrep' && document.querySelectorAll('#mainCard tbody tr[data-i]').length === 5));
   await ctx.close();
   const none = await pageOf('no-points');
@@ -493,7 +496,7 @@ await section('7', async () => {
   await toPoints(page);
   const fold = page.locator('#view details.fold summary', { hasText: 'Jaribio la pointi' });
   await fold.click(); await page.waitForTimeout(150);
-  const f = await page.evaluate(() => { const d = document.querySelector('#view details.fold'); return { open: d.open, text: d.textContent.replace(/\s+/g, ' ') }; });
+  const f = await pilotText(page);
   check('7a. the pilot fold opens and says how the week\'s points are spread: everybody (13 people) and by role', f.open && /Wote \/ Everybody/.test(f.text) && /13/.test(f.text) && /GMO/.test(f.text) && /FIELD OFFICER/.test(f.text), f.text.slice(0, 500));
   check('7b. with five people or more it suggests where the levels could begin, five levels, and says the bonus is the owner\'s', /Pointi za kuanzia zinazopendekezwa/.test(f.text) && ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'].every(L => f.text.includes(L)) && /bonus amount is yours to choose/.test(f.text), f.text.slice(0, 900));
   const before = asked(page, 'pointsConfigSave').length;
@@ -517,8 +520,10 @@ await section('7', async () => {
   /* the same week as Finance sees it: the suggestion, with no button to use it */
   const fin = await pageOf('pilot-finance');
   await signIn(fin.page, 'FIN1');
-  await fin.page.locator('#nav button[data-v="grp_finance"]').click(); await waitScreen(fin.page);
-  const ft = await fin.page.evaluate(() => ({ cost: [...document.querySelectorAll('#view .kpis .kpi')][3].textContent.replace(/\s+/g, ' '), use: [...document.querySelectorAll('#view button')].some(b => /Zitumie kama mwanzo/.test(b.textContent)), text: (document.querySelector('#view details.fold') || {}).textContent }));
+  await fin.page.locator('#nav button[data-v="grp_finance"]').click(); await settle(fin.page, 600);
+  await toPointsTab(fin.page);
+  const ft = await fin.page.evaluate(() => ({ cost: [...document.querySelectorAll('#view .kpis .kpi')][3].textContent.replace(/\s+/g, ' '), use: [...document.querySelectorAll('#view button')].some(b => /Zitumie kama mwanzo/.test(b.textContent)) }));
+  ft.text = (await pilotText(fin.page)).text;
   check('7g. Finance sees the same pilot and the cost of the ladder, with no button to use the suggestion', /TZS/.test(ft.cost) && !ft.use && /Pointi za kuanzia zinazopendekezwa/.test(ft.text || ''), JSON.stringify(ft).slice(0, 400));
   await fin.ctx.close();
 });

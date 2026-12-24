@@ -26,6 +26,14 @@ const FUNDS = ['advreq', 'impreq', 'accom'];
 // Part 271 (22 Dec 2026): the bundle requests (the accountants' list of minutes and MB asked for) are a twelfth service, the last button of Finance; the usage alone is the menu entry bundlerep, in the Management part of the menu, on Call Reports' tab (it has no tick of its own)
 const FINANCE = ['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'accomrep', 'pointsrep', 'bundle'];
 const SERVICES = FUNDS.concat(FINANCE);
+// Part 322 (24 Dec 2026): the weekly bonus is ONE service of Finance (the group grp_bonus, where accomrep and pointsrep stood) with three screens: the two reports, which keep their own ticks, and the
+// earners' list, which has none; EITHER of the two ticks opens all three.
+const BONUS = ['accomrep', 'pointsrep', 'bonusearn'];
+const FINANCE_PANES = ['finsum', 'advappr', 'advrep', 'impappr', 'imprep', 'impchk', 'grp_bonus', 'bundle'];
+const PANES = { grp_funds: FUNDS, grp_finance: FINANCE_PANES };
+const holdsBonus = held => held.includes('accomrep') || held.includes('pointsrep');
+const buttonsOf = (gid, held) => PANES[gid].filter(p => (p === 'grp_bonus' ? holdsBonus(held) : held.includes(p)));     // the pills of a group's own bar
+const screensOf = (gid, held) => buttonsOf(gid, held).reduce((a, p) => a.concat(p === 'grp_bonus' ? BONUS : [p]), []);    // the screens those lead to, in order
 
 /** Text of the page between two markers; each marker must be there exactly once. */
 function between(src, from, to) {
@@ -66,7 +74,7 @@ test('THE MENU HAS TWO ENTRIES FOR TWELVE SERVICES: no sub-heading, no service d
   assert.ok(!/\.group\b|subhead|navsub/.test(build), 'buildNav has no sub-heading renderer');
   const w = world([], 'ADMIN');
   const ids = w.entries().map(e => e.id);
-  for (const s of SERVICES) assert.ok(!ids.includes(s), s + ' is never an entry of the menu: it is a button of its group');
+  for (const s of SERVICES.concat('grp_bonus', 'bonusearn')) assert.ok(!ids.includes(s), s + ' is never an entry of the menu: it is a button of its group');
   assert.equal(ids.filter(i => i === 'grp_funds').length, 1, 'Funds once');
   assert.equal(ids.filter(i => i === 'grp_finance').length, 1, 'Finance once');
   assert.ok(ids.indexOf('grp_funds') < ids.indexOf('grp_finance'), 'Funds, then Finance');
@@ -78,12 +86,17 @@ test('THE MENU HAS TWO ENTRIES FOR TWELVE SERVICES: no sub-heading, no service d
   for (const s of SERVICES) {
     const n = nav.find(x => x.id === s);
     assert.ok(n, s + ' is still a NAV entry');
-    assert.equal(n.pane, FUNDS.includes(s) ? 'grp_funds' : 'grp_finance', s + ' belongs to ONE group');
+    assert.equal(n.pane, FUNDS.includes(s) ? 'grp_funds' : BONUS.includes(s) ? 'grp_bonus' : 'grp_finance', s + ' belongs to ONE group');
     assert.equal(n.div, 'mgmt', s + ' keeps its division: Roles & access still ticks it under HOPE Management');
     assert.ok(!n.hidden, s + ' is not hidden: Roles & access names its screen by the NAV label');
   }
   assert.deepEqual(nav.find(x => x.id === 'grp_funds').panes, FUNDS);
-  assert.deepEqual(nav.find(x => x.id === 'grp_finance').panes, FINANCE);
+  assert.deepEqual(nav.find(x => x.id === 'grp_finance').panes, FINANCE_PANES);
+  const bonus = nav.find(x => x.id === 'grp_bonus');
+  assert.deepEqual([bonus.pane, bonus.div, bonus.week, bonus.label], ['grp_finance', 'mgmt', true, 'Bonasi za wiki / Weekly bonus'], 'the weekly bonus is a service of Finance');
+  assert.deepEqual(bonus.panes, BONUS);
+  for (const s of BONUS) assert.deepEqual(nav.find(x => x.id === s).tabs, ['accomrep', 'pointsrep'], s + ' opens for either tick');
+  assert.equal(nav.find(x => x.id === 'bonusearn').pane, 'grp_bonus');
 });
 
 test('EVERY ONE OF THE 4,096 COMBINATIONS OF SERVICES: a person sees an entry for a group exactly when they hold a service of it, and reaches each service they hold, and none they do not', () => {
@@ -92,30 +105,36 @@ test('EVERY ONE OF THE 4,096 COMBINATIONS OF SERVICES: a person sees an entry fo
     const w = world(held);
     const es = w.entries();
     const idsOf = es.map(e => e.id);
-    for (const s of SERVICES) assert.ok(!idsOf.includes(s), 'mask ' + mask + ': ' + s + ' drawn as an entry');
-    for (const [gid, panes] of [['grp_funds', FUNDS], ['grp_finance', FINANCE]]) {
-      const mine = panes.filter(p => held.includes(p));
+    for (const s of SERVICES.concat('grp_bonus', 'bonusearn')) assert.ok(!idsOf.includes(s), 'mask ' + mask + ': ' + s + ' drawn as an entry');
+    for (const gid of ['grp_funds', 'grp_finance']) {
+      const buttons = buttonsOf(gid, held), mine = screensOf(gid, held);
       const e = es.find(x => x.id === gid);
-      if (!mine.length) { assert.ok(!e, 'mask ' + mask + ': ' + gid + ' drawn for a person who holds none of its services'); continue; }
+      if (!buttons.length) { assert.ok(!e, 'mask ' + mask + ': ' + gid + ' drawn for a person who holds none of its services'); continue; }
       assert.ok(e, 'mask ' + mask + ': ' + gid + ' missing for ' + mine.join(','));
-      // one service held: the entry carries that service's own name (a person who holds only the advance request still sees "Advance request");
+      // one button held: the entry carries that button's own name (a person who holds only the advance request still sees "Advance request"; a bonus tick alone sees "Weekly bonus");
       // two or more: the group's name, and the bar below does the choosing
-      assert.equal(e.label, mine.length === 1 ? labelOf(mine[0]) : labelOf(gid), 'mask ' + mask + ': the label of ' + gid);
-      // a tap lands on a service the person holds: the first of theirs, or the one they had open last
+      assert.equal(e.label, buttons.length === 1 ? labelOf(buttons[0]) : labelOf(gid), 'mask ' + mask + ': the label of ' + gid);
+      // a tap lands on a screen the person holds: the first of theirs, or the one they had open last (inside the weekly bonus too)
       w.win.S.paneLast = {};
-      assert.equal(w.win.paneLand_(gid), mine[0], 'mask ' + mask + ': ' + gid + ' lands on the first held service');
-      for (const last of mine) { w.win.S.paneLast = { [gid]: last }; assert.equal(w.win.paneLand_(gid), last, 'mask ' + mask + ': the service last open is remembered'); }
-      w.win.S.paneLast = { [gid]: panes.find(p => !held.includes(p)) || 'nothing' };
+      assert.equal(w.win.paneLand_(gid), mine[0], 'mask ' + mask + ': ' + gid + ' lands on the first held screen');
+      for (const last of mine) {
+        w.win.S.paneLast = BONUS.includes(last) ? { [gid]: 'grp_bonus', grp_bonus: last } : { [gid]: last };
+        assert.equal(w.win.paneLand_(gid), last, 'mask ' + mask + ': the screen last open is remembered');
+      }
+      w.win.S.paneLast = { [gid]: PANES[gid].find(p => !buttons.includes(p)) || 'nothing' };
       assert.ok(mine.includes(w.win.paneLand_(gid)), 'mask ' + mask + ': a remembered service the person no longer holds is not landed on');
-      // the bar: drawn only for two or more, one button for each service they hold, the current one marked, nobody else's
+      // the bars: the group's own (only for two or more buttons) and, on a weekly bonus screen, the bonus's own under it; in each the open one is marked, nobody else's button is drawn
       for (const view of mine) {
         w.win.S.view = view;
         const bar = w.win.groupBar_();
-        if (mine.length < 2) { assert.equal(bar, '', 'mask ' + mask + ': one service, no bar'); continue; }
-        const goes = [...bar.matchAll(/onclick="go\('([a-z]+)'\)"/g)].map(m => m[1]);
-        assert.deepEqual(goes, mine, 'mask ' + mask + ': the bar of ' + gid + ' has the held services, in the group\'s order');
-        assert.equal([...bar.matchAll(/class="pill on"/g)].length, 1, 'mask ' + mask + ': exactly one button is the open one');
-        assert.ok(new RegExp('class="pill on" onclick="go\\(\'' + view + '\'\\)"').test(bar), 'mask ' + mask + ': and it is ' + view);
+        const outer = buttons.length < 2 ? [] : buttons, inner = BONUS.includes(view) ? BONUS : [];
+        if (!outer.length && !inner.length) { assert.equal(bar, '', 'mask ' + mask + ': one service, no bar'); continue; }
+        const goes = [...bar.matchAll(/onclick="go\('([a-z_]+)'\)"/g)].map(m => m[1]);
+        assert.deepEqual(goes, outer.concat(inner), 'mask ' + mask + ': the bars of ' + view + ' have the held buttons, in the group\'s order');
+        assert.equal([...bar.matchAll(/class="pill on"/g)].length, (outer.length ? 1 : 0) + (inner.length ? 1 : 0), 'mask ' + mask + ': one open button in each bar');
+        const open = id => bar.includes('class="pill on" onclick="go(\'' + id + '\')"');
+        if (outer.length) assert.ok(open(BONUS.includes(view) ? 'grp_bonus' : view), 'mask ' + mask + ': the outer bar marks ' + view);
+        if (inner.length) assert.ok(open(view), 'mask ' + mask + ': the inner bar marks ' + view);
       }
     }
     w.win.S.view = 'dashboard';
@@ -130,11 +149,13 @@ test('A GROUP IS NEVER A GRANT: allowed() is true for Funds or Finance only thro
     const inFunds = FUNDS.includes(s);
     assert.equal(w.win.allowed('grp_funds'), inFunds, s + ' opens Funds only if it is one of its services');
     assert.equal(w.win.allowed('grp_finance'), !inFunds, s + ' opens Finance only if it is one of its services');
+    const bonusTick = s === 'accomrep' || s === 'pointsrep';
+    for (const id of ['grp_bonus', 'accomrep', 'pointsrep', 'bonusearn']) assert.equal(w.win.allowed(id), bonusTick, s + ' and ' + id + ': either bonus tick opens the whole weekly bonus, no other tick opens any of it');
   }
   const none = world(['dashboard']);
-  assert.equal(none.win.allowed('grp_funds'), false); assert.equal(none.win.allowed('grp_finance'), false);
+  assert.equal(none.win.allowed('grp_funds'), false); assert.equal(none.win.allowed('grp_finance'), false); assert.equal(none.win.allowed('bonusearn'), false);
   const admin = world([], 'ADMIN');
-  assert.equal(admin.win.allowed('grp_funds'), true); assert.equal(admin.win.allowed('grp_finance'), true);
+  assert.equal(admin.win.allowed('grp_funds'), true); assert.equal(admin.win.allowed('grp_finance'), true); assert.equal(admin.win.allowed('bonusearn'), true);
 });
 
 test('A GROUP HAS NO TICK ON ROLES & ACCESS: the server knows the twelve services as tab words and neither group id, so nothing can be granted to a group', async () => {
@@ -142,8 +163,8 @@ test('A GROUP HAS NO TICK ON ROLES & ACCESS: the server knows the twelve service
   process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
   const { ADMIN_TABS, EXTRA_TABS, USER_TABS } = await import('../api/_lib/auth.js');
   for (const s of SERVICES) assert.ok(ADMIN_TABS.includes(s) || USER_TABS.includes(s), s + ' is still a tab word the server grants');
-  for (const g of ['grp_funds', 'grp_finance']) {
-    for (const [name, list] of [['ADMIN_TABS', ADMIN_TABS], ['EXTRA_TABS', EXTRA_TABS], ['USER_TABS', USER_TABS]]) assert.ok(!list.includes(g), g + ' is in ' + name + ': a group became a grant');
+  for (const g of ['grp_funds', 'grp_finance', 'grp_bonus', 'bonusearn']) {
+    for (const [name, list] of [['ADMIN_TABS', ADMIN_TABS], ['EXTRA_TABS', EXTRA_TABS], ['USER_TABS', USER_TABS]]) assert.ok(!list.includes(g), g + ' is in ' + name + ': a group, or a screen with no tick of its own, became a grant');
   }
 });
 
@@ -161,6 +182,13 @@ test('A TAP ON THE MENU, AND A DEEP LINK TO A SERVICE: go() resolves a group to 
   e.click();
   assert.deepEqual(w.went, ['grp_finance'], 'the menu button asks for the group id (go() lands it)');
   assert.ok(/onclick="go\('impappr'\)"/.test((() => { w.win.S.view = 'impappr'; return w.win.groupBar_(); })()), 'a button of the bar asks for the SERVICE\'s own id');
+  // a person ticked for the points report alone: the menu says Weekly bonus, and a tap lands on the first of its three screens
+  const p = world(['pointsrep'], 'USER');
+  const pe = p.entries().find(x => x.id === 'grp_finance');
+  assert.equal(pe.label, 'Bonasi za wiki / Weekly bonus');
+  assert.equal(p.win.paneLand_('grp_finance'), 'accomrep');
+  assert.equal(p.win.paneLand_('grp_bonus'), 'accomrep');
+  assert.equal(p.win.paneLand_('pointsrep'), 'pointsrep', 'a link to a screen is that screen');
 });
 
 test('A SERVICE THAT IS LOADING, OR THAT COULD NOT LOAD, KEEPS ITS BAR: a person is never trapped on a screen that failed (the menu would land them on the same service again)', () => {
@@ -208,7 +236,7 @@ test('THE HELPER KNOWS WHERE THE SERVICES WENT: its card is sent to the holder o
   assert.match(card.text, /ONE menu tab each/, 'it says each is one tab');
   // the card states the same members as the menu: each service is named by the words the card uses for it
   const WORDS = { advreq: 'advance request', impreq: 'imprest request', accom: 'accommodation', finsum: 'summary', advappr: 'advance and imprest approval', impappr: 'advance and imprest approval',
-    advrep: 'the advance, imprest and accommodation reports', imprep: 'the advance, imprest and accommodation reports', accomrep: 'the advance, imprest and accommodation reports', impchk: 'imprest check', pointsrep: 'points report', bundle: 'bundle requests' };
+    advrep: 'the advance and imprest reports', imprep: 'the advance and imprest reports', impchk: 'imprest check', grp_bonus: 'weekly bonus (accommodation, points, earners)', bundle: 'bundle requests' };
   const nav = JSON.parse(JSON.stringify(vm.runInNewContext(NAV_SRC + '; NAV')));
   const say = id => [...new Set(nav.find(n => n.id === id).panes.map(p => WORDS[p]))].join(', ');
   assert.ok(card.text.includes('Funds: ' + say('grp_funds') + '. Finance: ' + say('grp_finance') + '.'), 'the card names the services of each tab as the menu holds them: ' + card.text);

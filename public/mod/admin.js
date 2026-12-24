@@ -300,7 +300,11 @@ function tabScreens_(t){
       if (need.indexOf(t) >= 0 && !n.hidden) names.push(n.label);
     });
   } else {
-    NAV.forEach(function(n){ if ((n.tab ? n.tab === t : n.id === t) && !n.hidden) names.push(n.label + (n.pane ? ' [' + NAV.filter(function(g){ return g.id === n.pane; })[0].label + ']' : '')); });   // a service of Funds or Finance says which tab it is in
+    NAV.forEach(function(n){
+      if (n.hidden || !(n.tabs ? n.tabs.indexOf(t) >= 0 : n.tab ? n.tab === t : n.id === t)) return;     // `tabs`: a screen that either of two ticks opens
+      var top = n; while (top.pane) top = NAV.filter(function(g){ return g.id === top.pane; })[0];      // the menu entry it is under (a group may sit in a group)
+      names.push(n.label + (top === n ? '' : ' [' + top.label + ']'));      // a service of Funds or Finance says which tab it is in
+    });
     if (t === 'upload') names.push('Upload Reports');
     /* A permission with no screen of its own: the finance manager's Finalize / Reopen buttons on the Advance report, and the
        whole book there (so give advrep with it). */

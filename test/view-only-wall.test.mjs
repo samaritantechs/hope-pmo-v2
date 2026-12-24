@@ -172,6 +172,8 @@ const HOUSEKEEPING = {
   weekly: ['recordPerformance -> performance_records.upsert'],
   // the Points report on the running week writes down that week's results as the Weekly report does when it is opened (handbook Part 321), so "this week to date" does not wait for the other screen
   pointsReport: ['recordPerformance -> performance_records.upsert'],
+  // the earners' list asks the Points report for its rows (handbook Part 322), so on the running week it keeps that week's results exactly as that report does; it writes nothing of its own
+  bonusReport: ['recordPerformance -> performance_records.upsert'],
   // the leaders sync asked as a PREVIEW: it plans and writes nothing (pinned in the test below); the writing form, leadersSync, is on the wall
   leadersCheck: ['putSettings_ -> settings.upsert', 'syncLeadersFromCodes_ -> teams.upsert'],
   // the annual deck loads the list of who held each team in which month ONCE, from the file the repository carries, and stamps that it did (and reads the month ledger)

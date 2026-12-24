@@ -20,7 +20,8 @@
    set for their role (nothing, if the role is not enrolled). `accomrep` is Finance's
    automated weekly list of everyone enrolled, company-wide, with Mark as paid; for the admin
    it also carries the benchmark settings card, under the board (S.tail, the same hook
-   deduct.js's commission settings card uses).
+   deduct.js's commission settings card uses). `accomrep` is one of the three screens of the
+   weekly bonus (bonus.js): every week has its own list, chosen by the week bar (handbook Part 322).
    Server side: api/_lib/portal-core.js's accommodationMine / accommodationReport /
    accommodationMarkPaid / accommodationBenchGet / accommodationBenchSave /
    accommodationBenchClear; the pure rule in api/_lib/accommodation.js.
@@ -81,6 +82,8 @@ function accomRepRow_(r){
     + '</div>'
     + (S.accomRep && S.accomRep.payoutsReady === false
         ? '<div class="note bad" style="margin-top:8px">' + esc(S.accomRep.note) + '</div>'
+        : S.accomRep && S.accomRep.current && !r.paid
+        ? '<div class="note" style="margin-top:8px">Wiki bado haijaisha: haiwezi kuwekwa "imelipwa". / The week is not over: it cannot be marked paid yet.</div>'
         : '<button class="btn w' + (r.paid ? ' ghost danger' : '') + '" id="accomPayBtn" style="margin-top:10px">'
           + (r.paid ? 'Batilisha "imelipwa" / Take back "paid"' : 'Weka "imelipwa" / Mark as paid') + '</button>'));
   if (!(S.accomRep && S.accomRep.payoutsReady === false)) {
@@ -95,30 +98,41 @@ function accomMarkPaid_(r, paid){
     .catch(function(e){ toast('Haikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
 }
 VIEWS.accomrep = function(){
-  return srv('accommodationReport', {}).then(function(d){
+  return modLoad_('bonus').then(function(){ return srv('accommodationReport', { weekOf: S.args.weekOf || '' }); }).then(function(d){
     S.accomRep = d;
+    S.args.weekOf = d.weekOf;                     // the arrows step from the week shown, not from the blank that means "last full week"
+    if (d.future) {
+      HEAD = bonusWeekBar_(d) + '<div class="note">' + esc(d.futureNote || '') + '</div>';
+      S.rows = []; S.cols = []; ONROW = null; S.foot = ''; S.tail = '';
+      return;
+    }
     var rows = d.rows || [];
     var met = rows.filter(function(r){ return r.met === true; });
     var owed = met.reduce(function(s, r){ return s + (r.amount || 0); }, 0);
-    HEAD = '<div class="kpis">'
-      + kpi('Wameandikishwa / Enrolled', money(rows.length), 'wiki ya / week of ' + d.week)
-      + kpi('Wamefikia kiwango / Met the benchmark', money(met.length), null, met.length ? 'good' : '')
-      + kpi('Kiasi cha wiki / This week\'s payout', 'TZS ' + money(owed), 'ikiwa wote waliofikia wamelipwa / if everyone who met it is paid')
+    var soFar = d.current ? 'hadi sasa / so far' : null;
+    HEAD = bonusWeekBar_(d)
+      + '<div class="kpis">'
+      + kpi('Wameandikishwa / Enrolled', money(rows.length), 'wiki ya / week of ' + d.weekOf)
+      + kpi('Wamefikia kiwango / Met the benchmark', money(met.length), soFar, met.length ? 'good' : '')
+      + kpi('Kiasi cha wiki hiyo / Payout for the week', 'TZS ' + money(owed), soFar || 'ikiwa wote waliofikia wamelipwa / if everyone who met it is paid')
       + kpi('Imelipwa / Marked paid', money(rows.filter(function(r){ return r.paid; }).length), null)
       + '</div>'
-      + (d.payoutsReady === false ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '')
-      + (d.weekNote ? '<div class="note bad">⚠ ' + esc(d.weekNote) + '</div>' : '');
+      + (d.current ? '<div class="note bad">Wiki bado haijaisha: hii ni hadi sasa, hakuna cha kulipa bado. / The week is not over: this is so far, nothing is paid yet.</div>' : '')
+      + (d.weekOf < d.lastFull ? '<div class="note">Wiki ya zamani: viwango vya malazi ni vya leo. / An earlier week: judged by the benchmarks set today.</div>' : '')
+      + (d.payoutsReady === false ? '<div class="note bad">\u26a0 ' + esc(d.note) + '</div>' : '')
+      + (d.weekNote ? '<div class="note bad">\u26a0 ' + esc(d.weekNote) + '</div>' : '')
+      + bonusTable_(d.amounts);
     S.rows = rows;
     S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
       {key: 'sales', label: 'Mauzo / Sales', kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
       {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
       {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
-      {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
+      {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return !r.name ? '' : r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
       col('amount', 'Kiasi / Amount', 'money'),
-      {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }}];
+      {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }}];
     ONROW = accomRepRow_;
-    S.foot = money(rows.length) + ' wameandikishwa / enrolled · ' + money(met.length) + ' wamefikia kiwango / met the benchmark'
-      + ' · gusa safu kuweka imelipwa au kubatilisha / tap a row to mark paid or take it back';
+    S.foot = 'Wiki ' + d.weekOf + ' \u2192 ' + d.weekEnd + ' \u00b7 ' + money(rows.length) + ' wameandikishwa / enrolled \u00b7 ' + money(met.length) + ' wamefikia kiwango / met the benchmark'
+      + ' \u00b7 gusa safu kuweka imelipwa au kubatilisha / tap a row to mark paid or take it back';
     if (allowed('settings')) {
       return srv('accommodationBenchGet', {}).then(function(b){ S.accomBench = b; S.tail = accomBenchPanel_(b); });
     }
@@ -156,7 +170,22 @@ function accomBenchPanel_(b){
     + (cur ? '<button class="btn ghost" type="button" id="accomBenchClear" style="margin-left:6px">Ondoa kwenye malazi / Remove from accommodation</button>' : '')
     + '</div></div>';
 }
-function accomBenchRedraw_(){ var c = document.getElementById('accomBenchCard'); if (c) c.outerHTML = accomBenchPanel_(S.accomBench || {}); }
+/* THE CARD'S HANDLERS: at every paint (wireForms, the core's), and again when the card is drawn anew on the page. Assignments only: safe to repeat. */
+function wireAccomBench_(){
+  var role = document.getElementById('accomBenchRole');
+  if (role) role.onchange = function(e){ accomBenchChange_(e); };
+  var save = document.getElementById('accomBenchSave');
+  if (save) save.onclick = function(){ accomBenchSave_(); };
+  var clear = document.getElementById('accomBenchClear');
+  if (clear) clear.onclick = function(){ accomBenchClear_(); };
+}
+/* THE CARD IS DRAWN AGAIN WHEN ANOTHER ROLE IS CHOSEN, AND IT MUST BE WIRED AGAIN (the owner, 24 Dec 2026: the setting "doesnt recover the data saved for the roles after rechoosing another role": the card replaced on the page
+   had boxes that did nothing, so a second choice left the first role's figures in them). S.tail is made again too, so that a repaint draws the role now chosen. */
+function accomBenchRedraw_(){
+  var html = accomBenchPanel_(S.accomBench || {});
+  S.tail = html;
+  var c = document.getElementById('accomBenchCard'); if (c) { c.outerHTML = html; wireAccomBench_(); }
+}
 function accomBenchChange_(e){
   var t = e.target; if (!t || t.id !== 'accomBenchRole') return;
   S.accomBenchRole = t.value; accomBenchRedraw_();
