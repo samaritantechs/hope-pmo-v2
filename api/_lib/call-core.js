@@ -3,7 +3,7 @@ import { fetchAll, runQuery, rpcAll, isBusyFailure, STALE_OK_MS, errWords } from
 import { teamAllowed, isReadOnly, resolveTabs, FIELD_OFFICER_ROLE } from './auth.js';
 import { ownEntry, nameText } from './own-name.js';
 import { leaderCell } from './parse.js';
-import { teamsZoned, zoneGmos } from './zone.js';
+import { teamsZoned, zoneGmos, zonesOfUser, zoneLabel } from './zone.js';
 import { missingStaffFields, staffFillMissing } from './staff-fill.js';
 import { driverTeamOf, fleetPartsOf, PHONE_PARTS } from './fleet.js';
 import { TZ_OFFSET_MS, todayKey, weekMondayKey, isoWeekday, addDaysKey } from './time.js';
@@ -15,12 +15,16 @@ import { expdfMine } from './expdf.js';
 import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
-import { staffIdOnAnotherName, STAFF_ID_TAKEN_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN } from './staff-id-link.js';
+import { staffIdClaim, takeStaffId, STAFF_ID_TAKEN_PHONE, STAFF_ID_NAME_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN, CALL_ID_NAME } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
 import { statusWithPaid } from './settled.js';
+/* WHEN A CALL REACHED SOMEBODY is reached.js's (the Expected Defaulters report asks it too, and expdf.js cannot import this file: this file
+   imports it). Handed on from here to everything that asks call-core for it. */
+import { CALL_MIN_SECS_DEFAULT, CALL_MIN_SECS_MAX, callMinSecsOf, NO_ANSWER, outcomeOf } from './reached.js';
+export { CALL_MIN_SECS_DEFAULT, CALL_MIN_SECS_MAX, callMinSecsOf, NO_ANSWER, outcomeOf };
 /* The docket is the key under every comment and pinned point -- see docket.js and history.js. */
 import { docketKeyOf, loanRefOf, customerRefKeys } from './docket.js';
 import { commentsOf, withDocketKey } from './history.js';
@@ -718,7 +722,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     let typedFault = typedStaffIdKey ? null : CALL_ID_BLANK;
     let linkedCard = false;                       // nothing typed, and the code already carries a card HR holds
     if (effectiveStaffId) {
-      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, status').eq('id', effectiveStaffId).maybeSingle();
+      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, name, status').eq('id', effectiveStaffId).maybeSingle();
       if (typedStaffIdKey && !staffErr && !(leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE')) typedFault = leaderStaffRow ? CALL_ID_INACTIVE : CALL_ID_UNKNOWN;
       linkedCard = !typedStaffIdKey && !!leaderStaffRow;
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
@@ -729,8 +733,14 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
              access codes by the staff ID, made only where the write below is about to happen (a sign-in that types nothing, or the staff ID
              the code already carries, never gets here), and a refusal in words when another sign-in under another name already carries it:
              the sign-in is the one place the person is looking at, so it is said HERE, and the box left empty signs them in as before.
-             `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself. */
-          if (await staffIdOnAnotherName(db, leaderStaffRow.id, { code, name: u.name }) === true) throw new Error(await idRequired_(db, u.role) ? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE);
+             `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself.
+             WHOSE IT IS (handbook Part 314): HR's name for the ID is read too. A name with nothing in common is refused; a wrong link on a sign-in
+             that could not be that person is taken off when this one clearly is, so the owner of an ID is never stopped by somebody else's mistake. */
+          const claim = await staffIdClaim(db, leaderStaffRow, { code, name: u.name, role: u.role });
+          if (claim && !(claim.ok && (!claim.take || await takeStaffId(db, leaderStaffRow.id, claim.take, u.name)))) {
+            const must = await idRequired_(db, u.role);
+            throw new Error(claim.why === 'name' ? (must ? CALL_ID_NAME : STAFF_ID_NAME_PHONE) : (must ? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE));
+          }
           // The write is allowed to fail in total silence: a database that has not yet run
           // RUN-ME-114 has no such column, and that must never slow or block this sign-in --
           // the link is pure enrichment, same spirit as upsertSheddingCol_ above.
@@ -905,15 +915,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     tiny duration. Ticking those off marked customers as done who had never been spoken to,
     and the officer moved on. Anything at or under CALL_MIN_SECS seconds is a dial attempt,
     not a call, and no longer counts. */
-export const CALL_MIN_SECS_DEFAULT = 5;
-/** The setting "Minimum seconds to count a call" (CALL_MIN_SECS) as a number: the ONE reading of it in JavaScript. Digits only; nothing
-    readable is the default; never above two thousand million, so that the number is the same one db/RUN-ME-088 reads from the same
-    cell and fits the integer the database functions take. Used by the called-today tick and by what "reached" means (outcomeOf). */
-export const CALL_MIN_SECS_MAX = 2000000000;
-export function callMinSecsOf(v) {
-  const raw = parseInt(String(v || '').replace(/[^0-9]/g, ''), 10);
-  return (isNaN(raw) || raw < 0) ? CALL_MIN_SECS_DEFAULT : Math.min(raw, CALL_MIN_SECS_MAX);
-}
+/* The minimum (CALL_MIN_SECS_DEFAULT) and its one reading (callMinSecsOf) are in reached.js. */
 /* "AMEPIGIWA LEO" -- THE SECOND WHOLE-TABLE READ ON A HOT PATH, and the one that gets worse
    as the day goes on.
 
@@ -2826,11 +2828,7 @@ const categoryOf = r => (!r.portfolio ? 'OTHER' : (K(r.category) === 'EXPECTED' 
    rang out, or was taken and dropped inside the minimum, is NO ANSWER. A number is REACHED on a day when one of its dials was
    CONNECTED. db/RUN-ME-088 is the same rule in the two database functions (call_report_rollup, call_board_rollup), held to this one by
    tools/db-checks/reached-rule.mjs; with `min` = -1 the rule is the one it was before (a length is never negative). */
-export const NO_ANSWER = 'NO ANSWER';
-export const outcomeOf = (r, min) => {
-  const o = K(r.outcome);
-  return (o === 'MISSED' || o === 'REJECTED' || o === 'BLOCKED') ? o : (num(r.duration) > min ? 'CONNECTED' : NO_ANSWER);
-};
+/* The rule itself is outcomeOf in reached.js. */
 /* WHICH RULE A ROLLUP'S REACHED NUMBERS WERE COUNTED BY. Every 'd' row says it in its `outcome` cell, which a 'd' row never used:
    'MIN:5' = reached means a call longer than five seconds. A 'd' row with no mark came from a database function older than
    db/RUN-ME-088 and counted every dial that was not missed: its reached figure is NOT shown (reachOf_ answers known: false, the
@@ -3345,8 +3343,10 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     if (g.kind === 'g') {
       totals.dials += n; bd.dials += n; u.dials += n; tm.dials += n; bc.dials += n;
       const outc = g.outcome;
-      if (!byOutcome[outc]) byOutcome[outc] = { outcome: outc, dials: 0, dur: 0 };
+      if (!byOutcome[outc]) byOutcome[outc] = { outcome: outc, dials: 0, dur: 0, pfDials: 0, pfDur: 0 };
       byOutcome[outc].dials += n; byOutcome[outc].dur += dur;
+      // The Call Reports tab counts portfolio dials (Majaribio) and their talk on this board, as on the rest (23 Dec 2026).
+      byOutcome[outc].pfDials += pfig.pfDials; if (isPf) byOutcome[outc].pfDur += dur;
       continue;
     }
     // A number rung that day, counted once; its talk time lands on the side the number is on.
@@ -3460,7 +3460,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     teams: Object.keys(teams).sort().map(k => { const t = teams[k]; return { team: t.team, branch: teamBranch.get(K(t.team)) || null, manager: teamManager.get(K(t.team)) || null, dials: t.dials, calls: t.calls, duration: t.dur, otherDuration: t.odur, portfolio: t.pf, nonPortfolio: t.npf, ratio: ratioOf(t.pf, t.calls), pfCalls: reachedOr(t.pfCalls), pfDials: t.pfDials }; }),
     byCategory: Object.keys(byCategory).sort((a, b) => (CAT_ORDER[a] || 9) - (CAT_ORDER[b] || 9)).map(k => { const c = byCategory[k]; return { category: c.category, dials: c.dials, calls: c.calls, duration: c.dur, connected: reachedOr(c.connected), connectRatio: reachedOr(ratioOf(c.connected, c.calls)) }; }),
     // Outcomes belong to dials: the same number can be missed four times and reached once.
-    byOutcome: Object.keys(byOutcome).sort((a, b) => (OUT_ORDER[a] || 9) - (OUT_ORDER[b] || 9)).map(k => { const o = byOutcome[k]; return { outcome: o.outcome, dials: o.dials, duration: o.dur }; }),
+    byOutcome: Object.keys(byOutcome).sort((a, b) => (OUT_ORDER[a] || 9) - (OUT_ORDER[b] || 9)).map(k => { const o = byOutcome[k]; return { outcome: o.outcome, dials: o.dials, duration: o.dur, pfDials: o.pfDials, pfDuration: o.pfDur }; }),
     totals: { ...totals, connected: reachedOr(totals.connected), pfCalls: reachedOr(totals.pfCalls) },
   };
 }
@@ -3579,6 +3579,14 @@ async function report(db, [dev, from, to, team, leader, zone], nowMs) {
   const out = await reportCore(db, scope, from, to, alwaysUid, nowMs, null, false, see);
   out.ok = true;
   if (see) out.viewNote = see.note;          // what this leader is shown, in both languages (never a person)
+  /* A GMO'S LINE NAMES THEIR ZONE (the owner, 23 Dec 2026: "At gmo name list in ripoti, you put name, team and role instead or name, zone and role"): a GMO runs a
+     zone, so one team under the name said the wrong thing. The zone is the one the portal writes beside a name at sign-in (zone.js: the teams that name the person,
+     else the registered team's; NO ZONE SET where there is none). No read: the teams above. */
+  for (const u of out.users) {
+    if (levelOf(u.position) !== 'GMO') continue;
+    const named = zonesOfUser({ name: u.name, teams: null }, teamRows);
+    u.zone = zoneLabel(named.length ? named : zonesOfUser({ name: u.name, teams: [u.team] }, teamRows)) || 'NO ZONE SET';
+  }
   if (out.reachKnown !== false) {          // where the database is behind the counting rule nobody's Simu is known and the report already says which file to run
     const avgs = own ? roleAverages(out.users, lostLine_) : await roleBaselineEnd(begun);
     if (own && avgs) roleKeep(db, winKey, nowMs, avgs);

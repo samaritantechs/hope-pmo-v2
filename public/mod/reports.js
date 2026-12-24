@@ -1182,24 +1182,28 @@ VIEWS.calls = function(){
   return srv('callReport', {from:from, to:to, leader:S.args.leader||'', team:S.args.team||'',
                             user:S.args.user||''}).then(function(d){
     var t=d.totals;
-    /* THE CALL COUNTING RULE (call-core.js, callRollupRows): a call is a NUMBER rung, once per
-       day however many times it was dialled, and talk time is PORTFOLIO talk time. The dials
-       and the other talk are shown beside the figures, in grey, so the pattern the rule
-       exists for -- redial one unreachable number all morning, then chat for an hour on a
-       number off the book -- is there to see and scores nothing. */
+    /* THIS TAB COUNTS AS RIPOTI AND THE HOPE CALLS SLIDE DO (the owner, 23 Dec 2026: "Yes both tabs of the presentation", asked whether this tab and the Legal calls
+       slide should count that way too; "We count reachability bro"): CALLS = the portfolio numbers talked to for longer than the minimum seconds, a number once a day
+       (pfCalls); MAJARIBIO = every dial to a portfolio number (pfDials); REACHED % = Calls out of the portfolio numbers rung. Portfolio, Non-portfolio and Portfolio %
+       stay numbers rung: they say who was rung, not who answered. Talk time is portfolio talk time, as before. The server counts (reportCore: callPortfolioFigures);
+       this page only arranges the figures. A figure the server does not know (db/RUN-ME-088 not run) is a dash or a blank, never a nought and never the old count. */
+    var reach_ = function(talked, rung){ return talked == null || !rung ? null : Math.round(1000*talked/rung)/10; };
+    // By category: the portfolio lists only (the server files every number that is not portfolio under OTHER). By outcome: portfolio dials only.
+    var catRows = (d.byCategory||[]).filter(function(c){ return c.category !== 'OTHER'; }).map(function(c){
+      return { category: c.category, calls: c.connected, dials: c.dials, duration: c.duration, rung: c.calls, reach: reach_(c.connected, c.calls) }; });
+    var outRows = (d.byOutcome||[]).filter(function(o){ return o.pfDials > 0; }).map(function(o){
+      return { outcome: o.outcome, dials: o.pfDials, duration: o.pfDuration }; });
+    var teamRows = (d.teams||[]).map(function(x){ return Object.assign({}, x, { calls: x.pfCalls, dials: x.pfDials }); });
     HEAD = '<div class="kpis">'
-      + kpi('Calls', money(t.calls), 'numbers rung · ' + money(t.dials) + ' dials · ' + d.from+' → '+d.to)
+      + (t.pfCalls == null ? kpi('Calls', '\u2014', 'inasubiri / waits for db/RUN-ME-088 · ' + money(t.pfDials) + ' majaribio')
+          : kpi('Calls', money(t.pfCalls), 'customers talked to · ' + money(t.pfDials) + ' majaribio · ' + d.from+' → '+d.to))
       + kpi('Talk time', fmtDur(t.duration), 'portfolio only · other talk ' + fmtDur(t.otherDuration))
-      + kpi('Portfolio', money(t.portfolio), Math.round(100*(t.ratio||0))+'% of calls', 'good')
-      + kpi('Non-portfolio', money(t.nonPortfolio))
-      /* REACHED = spoken to (a call longer than the minimum seconds), not merely dialled. Where the database is still counting
-         by the rule before db/RUN-ME-088 the server sends null and the red line below says which file to run: a dash, never a
-         nought and never the old near-hundred figure. */
-      + (t.connected == null ? kpi('Reached', '\u2014', 'inasubiri / waits for db/RUN-ME-088')
-          : kpi('Reached', money(t.connected), t.calls ? Math.round(100*t.connected/t.calls)+'% of numbers' : ''))
+      + kpi('Portfolio', money(t.portfolio), Math.round(100*(t.ratio||0))+'% of numbers rung', 'good')
+      + kpi('Non-portfolio', money(t.nonPortfolio), 'numbers rung')
+      + kpi('Reached %', pct(reach_(t.pfCalls, t.portfolio)), 'of portfolio numbers rung')
       + '</div>'
-      + (d.rule ? '<div class="note">' + esc(d.rule) + '</div>' : '')
-      + (d.ruleNote ? '<div class="note bad">' + esc(d.ruleNote) + '</div>' : '')
+      + (d.rulePf ? '<div class="note">' + esc(d.rulePf) + '</div>' : '')
+      + ((d.ruleNotePf || d.ruleNote) ? '<div class="note bad">' + esc(d.ruleNotePf || d.ruleNote) + '</div>' : '')
       + (d.prunedNote ? '<div class="note bad">' + esc(d.prunedNote) + '</div>' : '')
       /* WHO IS ON THIS LIST (handbook Part 215): an officer is listed only once they have signed in with their staff ID, under the name HR holds for it; a
          registration with no staff ID is never named and its calls sit on one "Old registrations" line a team. The server says so when there is something
@@ -1241,25 +1245,24 @@ VIEWS.calls = function(){
       // Category and outcome answer different questions and carry different columns, so they
       // are two boards side by side rather than one shared shape.
       + '<div class="pair">'
-      + board('clCat','Kwa aina / By category', 'numbers rung, what they were about, how many were reached', d.byCategory||[],
-          [col('category','Category'), col('calls','Calls','num'), col('dials','Dials','num'), col('duration','Talk time','dur'),
-           col('connected','Reached','num'),
-           {key:'connectRatio', label:'Reached %', kind:'pct', get:function(r){ return r.connectRatio == null ? null : Math.round((r.connectRatio||0)*1000)/10; }}],
-          sumRow(d.byCategory||[], ['calls','dials','duration','connected']))
+      + board('clCat','Kwa aina / By category', 'portfolio numbers by their list: talked to, dials, share reached', catRows,
+          [col('category','Category'), col('calls','Calls','num'), col('dials','Majaribio','num'), col('duration','Talk time','dur'),
+           {key:'reach', label:'Reached %', kind:'pct', from:['calls','rung']}],
+          sumRow(catRows, ['calls','dials','duration','rung']))
       /* Outcomes belong to DIALS, not calls: the same number can be missed four times and
          reached once, so this board counts attempts and says so in its heading. */
-      + board('clOut','Kwa matokeo / By outcome', 'what happened on each dial: CONNECTED was spoken on, NO ANSWER only rang or ended at once', d.byOutcome||[],
-          [col('outcome','Outcome'), col('dials','Dials','num'), col('duration','Talk time','dur')],
-          sumRow(d.byOutcome||[], ['dials','duration']))
+      + board('clOut','Kwa matokeo / By outcome', 'every dial to a portfolio number: CONNECTED was spoken on, NO ANSWER only rang or ended at once', outRows,
+          [col('outcome','Outcome'), col('dials','Majaribio','num'), col('duration','Talk time','dur')],
+          sumRow(outRows, ['dials','duration']))
       + '</div>'
-      + board('clTeam','Kwa timu / By team', 'portfolio vs non-portfolio per team', d.teams||[],
+      + board('clTeam','Kwa timu / By team', 'customers talked to and portfolio dials; Portfolio and Non-portfolio are numbers rung', teamRows,
           /* The team's MANAGER where the branch stood ("replace the branch column with manager name", the owner, 1 Dec 2026): the name Teams & Staff holds
              for the team, blank where it names nobody. The server still sends the branch; this table no longer draws it. */
-          [col('manager','Manager'), col('team','Team'), col('calls','Calls','num'), col('dials','Dials','num'), col('duration','Talk time','dur'),
+          [col('manager','Manager'), col('team','Team'), col('calls','Calls','num'), col('dials','Majaribio','num'), col('duration','Talk time','dur'),
            {key:'portfolio', label:'Portfolio', kind:'num', cls:function(){ return 'good'; }},
            col('nonPortfolio','Non-portfolio','num'),
            {key:'ratio', label:'Portfolio %', kind:'pct', get:function(r){ return Math.round((r.ratio||0)*1000)/10; }}],
-          sumRow(d.teams||[], ['calls','dials','duration','portfolio','nonPortfolio']))
+          sumRow(teamRows, ['calls','dials','duration','portfolio','nonPortfolio']))
       /* THE DAY-BY-OFFICER BOARD AND THE FULL OFFICER LIST ARE GONE FROM HERE.
 
            "having the whole list on font end is tooo long"
@@ -1278,19 +1281,20 @@ VIEWS.calls = function(){
           + 'Muhtasari wa kampuni nzima upo hapo juu. / The company-wide summary is above.</div></div></div>');
     /* The officer table is the person's own report, so it is drawn only when there is a person.
        Before that the page is the summaries and the search, and nothing else. */
-    S.rows = d.user ? d.users : [];
+    // Calls, Majaribio, Expected and Defaulter are Ripoti's own figures: customers talked to (by list) and every dial to a portfolio number.
+    S.rows = d.user ? d.users.map(function(u){
+      return Object.assign({}, u, { calls: u.pfCalls, dials: u.pfDials, expected: u.pfExpected, defaulter: u.pfDefaulter, reach: reach_(u.pfCalls, u.portfolio) }); }) : [];
     S.cols = [col('name','Officer'), col('branch','Branch'), col('team','Team'), col('position','Position'), col('calls','Calls','num'),
-      col('dials','Dials','num'), col('duration','Talk time','dur'), col('otherDuration','Other talk','dur'),
+      col('dials','Majaribio','num'), col('duration','Talk time','dur'), col('otherDuration','Other talk','dur'),
       {key:'portfolio', label:'Portfolio', kind:'num', cls:function(){ return 'good'; }},
       col('nonPortfolio','Non-portfolio','num'),
       {key:'ratio', label:'Portfolio %', kind:'pct', get:function(r){ return Math.round((r.ratio||0)*1000)/10; }},
       col('expected','Expected','num'), col('defaulter','Defaulter','num'),
-      col('connected','Reached','num'),
-      {key:'connectRatio', label:'Reached %', kind:'pct', get:function(r){ return r.connectRatio == null ? null : Math.round((r.connectRatio||0)*1000)/10; }},
-      col('uniqCustomers','Customers','num'), col('days','Days','num')];
+      {key:'reach', label:'Reached %', kind:'pct', from:['calls','portfolio']},
+      col('uniqCustomers','Customers rung','num'), col('days','Days','num')];
     ONROW = null;
-    S.foot = money(t.calls)+' calls ('+money(t.dials)+' dials) · '+fmtDur(t.duration)+' portfolio talk time · '
-      + money(t.portfolio)+' portfolio ('+Math.round(100*(t.ratio||0))+'%)';
+    S.foot = (t.pfCalls == null ? '\u2014' : money(t.pfCalls)) + ' calls (' + money(t.pfDials) + ' majaribio) · ' + fmtDur(t.duration) + ' portfolio talk time · '
+      + money(t.portfolio) + ' portfolio numbers rung (' + Math.round(100*(t.ratio||0)) + '%)';
   });
 };
 
@@ -1447,22 +1451,28 @@ VIEWS.perf = function(){
     };
     var bestSub = function(scope, metric){
       var top = (d.rows||[]).filter(function(r){ return r.scope===scope && r.metric===metric; })[0];
-      return top ? ('TZS ' + money(top.value) + (top.basis ? ' / ' + money(top.basis) : '')) : 'best leader, newest period';
+      // In the month and year views the cards say which one they speak of: the newest period of one metric need not be another's.
+      return top ? ('TZS ' + money(top.value) + (top.basis ? ' / ' + money(top.basis) : '') + (d.books ? ' · ' + String(top.period_start).slice(0, period === 'year' ? 4 : 7) : '')) : 'best leader, newest period';
     };
+    // The month and the year come added up from the books, the Annual report's figures; the week is what was recorded at the time (handbook Part 310).
+    var books = !!d.books;
     HEAD = '<div class="kpis">'
       + kpi('Rekodi / Records', money(d.count), d.available ? (d.periods||[]).length + ' periods' : 'not set up yet')
       + kpi('Sales %', best('leader','sales'), bestSub('leader','sales'))
       + kpi('Collection %', best('leader','collection'), bestSub('leader','collection'), 'good')
       + kpi('Recovery %', best('leader','recovery'), bestSub('leader','recovery'), 'good')
       + '</div>'
-      + (d.available ? '' : '<div class="note bad">' + esc(d.note) + '</div>')
-      + '<div class="note" style="display:block">Majina hapa ni ya WAKATI ULE. Ukibadilisha viongozi kesho, '
-      + 'rekodi za nyuma hazibadiliki.<br><i>The names here are as they were AT THE TIME. Reassign a leader '
-      + 'tomorrow and every live board re-points with them — these records do not, which is the only thing '
-      + 'that makes a year of them worth keeping.</i></div>'
-      + bar(['week','month','year'].map(function(p){
+      + (d.note ? '<div class="note bad">' + esc(d.note) + '</div>' : '')
+      + '<div class="note" style="display:block">' + (books
+        ? 'Majina ni ya aliyeshika timu mwishoni mwa kila mwezi (mwezi unaoendelea: sasa). Ukibadilisha viongozi, miezi iliyopita haibadiliki.<br>'
+          + '<i>The names are who held each team at the end of each month (the running month: now). Reassign a leader and the finished months do not move.</i>'
+        : 'Majina hapa ni ya WAKATI ULE. Ukibadilisha viongozi kesho, '
+          + 'rekodi za nyuma hazibadiliki.<br><i>The names here are as they were AT THE TIME. Reassign a leader '
+          + 'tomorrow and every live board re-points with them — these records do not, which is the only thing '
+          + 'that makes a year of them worth keeping.</i>') + '</div>'
+      + bar('<span class="pills" style="margin:0">' + ['week','month','year'].map(function(p){
           return '<button class="pill'+(p===period?' on':'')+'" data-arg="period" data-val="'+p+'">'
-            + (p==='week'?'Wiki / Weekly':p==='month'?'Mwezi / Monthly':'Mwaka / Yearly') + '</button>'; }).join('')
+            + (p==='week'?'Wiki / Weekly':p==='month'?'Mwezi / Monthly':'Mwaka / Yearly') + '</button>'; }).join('') + '</span>'
         + '<select data-filter="metric" style="margin-left:auto"><option value="">Vyote / All three</option>'
         + ['sales','collection','recovery'].map(function(m){
             return '<option'+(S.filters.metric===m?' selected':'')+'>'+m+'</option>'; }).join('') + '</select>'
@@ -1475,11 +1485,13 @@ VIEWS.perf = function(){
         return r.metric==='recovery'?'ok':(r.metric==='sales'?'warn':'mut'); }},
       {key:'scope', label:'Team or leader', kind:'chip', chip:function(r){ return r.scope==='leader'?'ok':'mut'; }},
       col('name','Name'), col('position','Position then'),
-      // The percentage is the record; the amounts explain it. Order says so.
-      col('pct','Perf %','pct'),
-      col('value','Value','money'), col('basis','Out of','money'),
-      col('recorded_at','Recorded','dt')];
-    S.foot = 'Imehifadhiwa wakati ripoti ya wiki ilipofunguliwa. / Written when the weekly report is opened.';
+      // The percentage is the record; the amounts explain it. Order says so. A ranking is not added up: a team's shillings are its leader's too.
+      {key:'pct', label:'Perf %', kind:'pct', total:false},
+      {key:'value', label:'Value', kind:'money', total:false}, {key:'basis', label:'Out of', kind:'money', total:false}]
+      .concat(books ? [] : [col('recorded_at','Recorded','dt')]);
+    S.foot = books
+      ? 'Imejumlishwa kutoka vitabuni, kama Ripoti ya Mwaka; mwaka ni wastani wa asilimia za miezi yake. / Added up from the books, as the Annual report; a year\'s % is the average of its months.'
+      : 'Imehifadhiwa wakati ripoti ya wiki ilipofunguliwa. / Written when the weekly report is opened.';
   });
 };
 

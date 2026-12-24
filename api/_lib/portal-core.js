@@ -11,7 +11,7 @@ import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
 import { FO_FEEDBACK_CATEGORIES, FO_FEEDBACK_MSG_MAX, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, foFeedbackCategory, FO_FEEDBACK_NOTE } from './fo-feedback.js';
-import { leaderStarsDetail, perfOfTeamRows } from './stars.js';
+import { perfOfTeamRows } from './stars.js';
 import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LEVELS, POINTS_PREMIUM, POINTS_SOURCES, POINTS_GENERAL, POINTS_WEIGHT_DEFAULTS,
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
   pointsLadderFor, pointsLevelOf, pointsBlacklistOf, pointsBlacklistCheck, pointsBlacklistText, pointsPrimaryRole, pointsDistribution, pointsSuggestLadder, pointsCostOf } from './points.js';
@@ -40,7 +40,7 @@ import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
    lock -- so there is one function, and this side imports it rather than restating it. */
 import { commandFor, noteDeviceSettingsWritten } from './device-core.js';
 import { audited, auditList, AUDITED } from './audit.js';
-import { recordPerformance, performanceHistory, recordsFor } from './performance.js';
+import { recordPerformance, performanceHistory, booksHistory, recordsFor } from './performance.js';
 import { isSystemOpen, clearSystemOpenCache, readsAsOpen, isAdminUser } from './system-gate.js';
 import { LINK_KEY, LINK_MAX_ROLES, parseLinkRoles, roleKey, clearLinkRolesCache } from './link-gate.js';
 import { isAdvApprover } from './adv-approver.js';
@@ -63,7 +63,7 @@ import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPh
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
 import { fraudCases, fraudFind } from './fraud.js';
 import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, lostRowId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
-import { staffIdOnAnotherName, STAFF_ID_TAKEN_PORTAL } from './staff-id-link.js';
+import { staffIdClaim, takeStaffId, clearlyIs, couldBe, STAFF_ID_TAKEN_PORTAL, STAFF_ID_NAME_PORTAL } from './staff-id-link.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
@@ -6647,8 +6647,9 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
    TWO SCREENS, ONE RULE (accomMet, accommodation.js, never worked out twice):
      * the leader's own "Malazi / Accommodation" tab (accommodationMine): their own role's
        benchmark, if the admin has set one, against last FULL week's sales/collection/recovery
-       for their own teams -- the exact read Part 213's stars already trust (leaderStarsDetail,
-       never a second definition of "a leader's week");
+       for their own teams -- the weekly record through perfOfTeamRows, the stars' own arithmetic,
+       the week worked out again when the record is from before it ended (lastWeekTeamRows_,
+       the Points report's rule; handbook Parts 296 and 309);
      * Finance's "Ripoti ya malazi / Accommodation report" (accommodationReport): every leader
        of every role the admin has given a benchmark, company-wide, the same way, with a
        Mark as paid action (accommodation_payouts, db/RUN-ME-104 -- the ONE new table this adds,
@@ -6681,15 +6682,17 @@ const accomPayoutsMissing_ = e => /does not exist|schema cache/i.test(String((e 
 const ACCOM_PAYOUTS_FILE = 'db/RUN-ME-104-accommodation-payouts.sql';
 const ACCOM_PAYOUTS_NOTE = 'Hali ya "imelipwa" bado hairekodiwi: jedwali halijawekwa kwenye hifadhidata (' + ACCOM_PAYOUTS_FILE + '). Kiwango na uhai wa wiki bado vinaonekana sahihi.'
   + ' / Whether a payout was marked paid is not recorded yet: the table is not in the database (' + ACCOM_PAYOUTS_FILE + '). The benchmark and the week itself still read correctly.';
+const ACCOM_WEEK_NOTE = 'Takwimu za wiki nzima iliyopita hazikuweza kukamilishwa sasa hivi, kwa hiyo asilimia zimeachwa wazi; fungua tena baada ya dakika moja.'
+  + ' / Last week\'s figures could not be worked out in full just now, so the percentages are left blank; open it again in a minute.';
 
-/** LAST FULL WEEK, the one period both screens judge by -- the Monday that is not this week's (weekMondayKey minus 7 days), the exact
-    key leaderStarsDetail already reads performance_records by. Exported so the report and a test can both name it without re-deriving
+/** LAST FULL WEEK, the one period both screens judge by -- the Monday that is not this week's (weekMondayKey minus 7 days), the key
+    the weekly record files that week under. Exported so the report and a test can both name it without re-deriving
     the arithmetic; not a parameter a screen can change, since the owner's own words name ONE week, the one that decided Monday's pay. */
 export function accomWeekOf(nowMs) { return addDaysKey(weekMondayKey(nowMs || Date.now()), -7); }
 
 /** A LEADER'S OWN ACCOMMODATION TAB: not enrolled (their role has no benchmark set), or their week against it. Never thrown: a
-    leader with no teams, or a week performance_records has nothing stored for yet, reads as "not measured", the same as the stars
-    card reads it, never a false pass or fail. */
+    leader with no teams, or a week with no figures, reads as "not measured", the same as the stars card reads it, never a false
+    pass or fail. THE WEEK IS THE WHOLE WEEK (lastWeekTeamRows_): a record written before it ended is worked out again first. */
 async function accommodationMine(db, user, args, nowMs) {
   const col = user && leaderColumnOf_(user.role);
   const label = col && accomRoleLabel_(col);
@@ -6698,7 +6701,9 @@ async function accommodationMine(db, user, args, nowMs) {
   const bench = accomBenchForRole(stored, label);
   if (!bench) return { enrolled: false, role: label };
   const week = accomWeekOf(nowMs);
-  const perf = await leaderStarsDetail(db, (user.teams && user.teams.length) ? user.teams : null, nowMs);
+  const teams = (user.teams && user.teams.length) ? user.teams : null;
+  const whole = await lastWeekTeamRows_(db, week, nowMs, teams);
+  const perf = perfOfTeamRows(whole.ok ? whole.rows : [], teams);
   const judged = accomMet(perf, bench);
   // Leadership onboarding (Part 219): a leader "blocked" by it reads met:false here regardless of their own figures, never a silent
   // pass -- the same one call Finance's own report makes for this exact pair, so neither screen can ever disagree about why.
@@ -6706,19 +6711,19 @@ async function accommodationMine(db, user, args, nowMs) {
   const onboarding = onb.get(col + '|' + (user.name || '')) || { state: 'exempt', startDay: null, deadline: null };
   const blocked = onboarding.state === 'blocked';
   return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
-    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding };
+    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding, weekNote: whole.ok ? null : ACCOM_WEEK_NOTE };
 }
 
 /** EVERY ENROLLED LEADER, COMPANY-WIDE, for the given week -- the same grouping leaderReportsCompute_ already makes (TEAM_ROLE_COLS,
     officerOf, one name may hold a role-column's teams split across many rows of Teams & Staff), so this cannot drift from what the
     sidebar's own Leader Reports screen calls the same person's teams. Only a role the admin has given a benchmark is read at all --
     a role with none costs nothing here, the same promise advAmountsForRole makes for a role with no amounts of its own.
-    `nowMs` is the REAL current moment, passed straight to leaderStarsDetail exactly as accommodationMine passes its own -- that
-    function does its own single week-minus-7-days subtraction (stars.js, leaderStarsRead_). Re-deriving it from the already-
-    subtracted `week` string and reparsing that as a fake "now" would subtract a second time and read two weeks ago, not one. */
-async function accommodationRows_(db, benchByRole, nowMs) {
+    `week` is accomWeekOf(nowMs), the one the leader's own tab judges. Each leader is read by the SAME call their own tab makes
+    (lastWeekTeamRows_ of their teams), so the list and the card cannot disagree; a week that has to be worked out again is worked
+    out once and shared (weekRowsAfresh_ keeps it). */
+async function accommodationRows_(db, benchByRole, week, nowMs) {
   const cols = Object.keys(benchByRole);
-  if (!cols.length) return [];
+  if (!cols.length) return { rows: [], weekOk: true };
   const teamRows = await readTeamsAll(db);
   const teamBy = {};
   for (const t of teamRows) teamBy[K(t.team)] = t;
@@ -6735,12 +6740,12 @@ async function accommodationRows_(db, benchByRole, nowMs) {
     }
     for (const name of Object.keys(by)) entries.push({ role: label, col, name, teams: by[name].teams.sort(), bench });
   }
-  const [perfs, onboard] = await Promise.all([
-    Promise.all(entries.map(e => leaderStarsDetail(db, e.teams, nowMs))),
+  const [wholes, onboard] = await Promise.all([
+    Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
     onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), nowMs),
   ]);
-  return entries.map((e, i) => {
-    const perf = perfs[i];
+  const rows = entries.map((e, i) => {
+    const perf = perfOfTeamRows(wholes[i].ok ? wholes[i].rows : [], e.teams);
     const judged = accomMet(perf, e.bench);
     // Leadership onboarding (Part 219): the SAME check accommodationMine makes for this exact pair, read once for the whole report
     // rather than once per row -- a blocked leader reads met:false here too, never a figure-only verdict that disagrees with their
@@ -6749,6 +6754,7 @@ async function accommodationRows_(db, benchByRole, nowMs) {
     return { role: e.role, name: e.name, teams: e.teams.join(', '), sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
       amount: e.bench.amount, met: onboarding.state === 'blocked' ? false : judged.met, metByFigures: judged.met, per: judged.per, onboarding };
   });
+  return { rows, weekOk: wholes.every(w => w.ok) };
 }
 
 /** FINANCE'S AUTOMATED WEEKLY LIST, gated (FN_TAB, below) to the accomrep tab or an admin. Cached like every other company-wide report
@@ -6766,7 +6772,7 @@ async function accommodationReportCompute_(db, week, nowMs) {
     const bench = accomBenchForRole(stored, accomRoleLabel_(col));
     if (bench) benchByRoleCol[col] = bench;
   }
-  const rows = await accommodationRows_(db, benchByRoleCol, nowMs);
+  const { rows, weekOk } = await accommodationRows_(db, benchByRoleCol, week, nowMs);
   let payoutsReady = true, paidBy = {};
   try {
     const { data, error } = await db.from('accommodation_payouts').select('role, name, paid_at, paid_by').eq('period_start', week);
@@ -6778,7 +6784,7 @@ async function accommodationReportCompute_(db, week, nowMs) {
   }
   const out = rows.map(r => ({ ...r, paid: !!paidBy[r.role + '|' + r.name], paidAt: (paidBy[r.role + '|' + r.name] || {}).at || null,
     paidBy: (paidBy[r.role + '|' + r.name] || {}).by || null }));
-  return { week, rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, bench: benchByRoleCol };
+  return { week, rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, weekNote: weekOk ? null : ACCOM_WEEK_NOTE, bench: benchByRoleCol };
 }
 
 /** MARK (OR UNMARK) ONE WEEK'S PAYOUT -- Finance's own write, audited. `paid: true` upserts the row (who, when); `paid: false` deletes
@@ -6956,28 +6962,44 @@ function pointsTeamsThen_(teamRows, held, on) {
     return row;
   });
 }
-/* LAST WEEK'S PERFORMANCE IS THE WHOLE WEEK'S (handbook Part 296). The weekly record is written when the Weekly report is worked out. If nobody has opened last week since it ended, the record still holds some
+/* LAST WEEK'S PERFORMANCE IS THE WHOLE WEEK'S (handbook Parts 296 and 309). The weekly record is written when the Weekly report is worked out. If nobody has opened last week since it ended, the record still holds some
    day in the middle of it, or nothing. So when a team's newest line for the week being paid was written before the week was over, the week is worked out again from the book, the Weekly report's own way, and
-   nothing is written. Only that week: the ones before it are no longer whole in the book (payments are kept two weeks). */
-function pointsPerfStale_(rows, over) {
+   nothing is written. Only that week: the ones before it are no longer whole in the book (payments are kept two weeks). The Points report and Weekly Accommodation both ask this and nothing else. */
+/** The record's team lines of one week. */
+function weekTeamRows_(db, week) {
+  return db.from('performance_records').select('metric, name, value, basis, recorded_at').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
+}
+/** The instant a week is over: midnight after its Sunday, East Africa time. */
+function weekOver_(week) { return new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString(); }
+function weekRowsStale_(rows, over) {
   const newest = new Map();
   for (const r of rows) { const at = Date.parse(r.recorded_at || ''); if (Number.isFinite(at) && !(newest.get(K(r.name)) >= at)) newest.set(K(r.name), at); }
   return !rows.length || [...newest.values()].some(at => at < Date.parse(over));
 }
-async function pointsPerfAfresh_(db, week, nowMs) {
+/** The week worked out again, company-wide, and kept a minute for everyone who asks (a write drops it, as it drops every kept answer). */
+async function weekRowsAfresh_(db, week, nowMs) {
   try {
-    const w = await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs);
-    return { ok: true, rows: recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team') };
+    const rows = await cachedAnswer(db, 'weekAfresh|' + week, null, nowMs, async () => {
+      const w = await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs);
+      return recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team');
+    });
+    return { ok: true, rows };
   } catch (e) { return { ok: false, missing: pointsTableMissing_(e), why: errWords(e) }; }
+}
+/** LAST WEEK'S TEAM LINES, THE WHOLE WEEK'S: the record's, or the week worked out again when they are from before it ended. `teams` cuts the
+    read to a leader's own (null: every team). Writes nothing. { ok: true, rows } or { ok: false }. */
+async function lastWeekTeamRows_(db, week, nowMs, teams = null) {
+  const kept = await pointsRead_(() => (teams ? weekTeamRows_(db, week).in('name', teamMatchList(teams)) : weekTeamRows_(db, week)));
+  return kept.ok && weekRowsStale_(kept.rows, weekOver_(week)) ? weekRowsAfresh_(db, week, nowMs) : kept;
 }
 async function pointsFactsCompute_(db, week, nowMs, only = null, history = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
-  const to = new Date(Date.parse(addDaysKey(week, 7) + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
+  const to = weekOver_(week);
   const today = todayKey(nowMs);
   const mineKey = only ? pointsNameKey(only.name) : '';
   const named = q => (only ? q.ilike('name', pointsLikeName_(only.name)) : q);
-  const perfRead = () => db.from('performance_records').select('metric, name, value, basis, recorded_at').eq('period', 'week').eq('period_start', week).eq('scope', 'team');
+  const perfRead = () => weekTeamRows_(db, week);
   const visitsRead = () => visitWeekFacts(db, { week, weekEnd, from, to, nowMs });   // the week's follow-up photos, or (from the week checking began) the verified visits
   const teamsRead = readTeamsAll(db);
   const [teamRows, perfKept, kept, list, visits, users, held] = await Promise.all([
@@ -7079,8 +7101,8 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   }
   for (const [key, x] of seenBy) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
-  // The week being paid, worked out again when its record is from before it ended (pointsPerfStale_ above; never for the phone's card, which is this week).
-  const perf = !only && week === accomWeekOf(nowMs) && perfKept.ok && pointsPerfStale_(perfKept.rows, to) ? await pointsPerfAfresh_(db, week, nowMs) : perfKept;
+  // The week being paid, worked out again when its record is from before it ended (weekRowsStale_ above; never for the phone's card, which is this week).
+  const perf = !only && week === accomWeekOf(nowMs) && perfKept.ok && weekRowsStale_(perfKept.rows, to) ? await weekRowsAfresh_(db, week, nowMs) : perfKept;
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {
@@ -11812,15 +11834,28 @@ async function accessCodes(db, user) {
      not got the column yet -- `routingOn` tells the screen which, so the forms can say so. */
   const codesQ = cols => fetchAll(() => db.from('access_codes').select(cols).order('name', { ascending: true }));
   let rows, routingOn = true;
-  const [rows0, roleRows] = await Promise.all([
+  const [rows0, roleRows, links] = await Promise.all([
     codesQ('code, name, role, teams, tabs, supervisor').catch(e => { if (!advColMissing_(e, ['supervisor'])) throw e; routingOn = false; return null; }),
     fetchAll(() => db.from('roles').select('*').order('role', { ascending: true })),
+    codesQ('code, staff_id').catch(() => null),           // whose HR record each sign-in carries (RUN-ME-114); without the column, nothing is shown
   ]);
   rows = rows0 || await codesQ('code, name, role, teams, tabs');
+  /* WHOSE HR RECORD EACH SIGN-IN CARRIES (handbook Part 314), shown under the name so that a wrong one is seen and taken off here and not by SQL. `odd`: HR's
+     name for it has nothing in common with the sign-in's. One read of the linked records; a read that fails shows the ID without a name. */
+  const linkOf = new Map((links || []).map(l => [l.code, String(l.staff_id || '').trim()]));
+  const ids = [...new Set([...linkOf.values()].filter(Boolean))];
+  const recs = ids.length ? await fetchAll(() => db.from('staff_registry').select('id, name').in('id', ids).order('id', { ascending: true })).catch(() => []) : [];
+  const hrName = new Map(recs.map(r => [r.id, r.name]));
+  const hrOf = r => {
+    const id = linkOf.get(r.code);
+    if (!id || isLostRole(r.role)) return {};
+    const name = hrName.get(id) || null;
+    return { hr: { id, name, ...(name && leaderCell(r.name) && K(r.role) !== 'ADMIN' && !couldBe(r.name, name) ? { odd: true } : {}) } };
+  };
   // The supervisor as a NAME beside the code that holds it -- the code itself is a secret.
   const nameOf = new Map(rows.map(r => [K(r.code), r.name || (user.readOnly ? CODE_HIDDEN : r.code)]));      // a view-only reader is never shown a code, as a name either
   // `lost`: a lost phone's code (lost-phone.js), said by the server so the page never decides it from the role's spelling.
-  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}), ...(leaderCell(r.name) ? {} : { vacant: true }) }));
+  rows = rows.map(r => ({ ...r, supervisorName: r.supervisor ? (nameOf.get(K(r.supervisor)) || null) : null, ...(isLostRole(r.role) ? { lost: true } : {}), ...(leaderCell(r.name) ? {} : { vacant: true }), ...hrOf(r) }));
   /* A code IS a password. A read-only supervisor sees who holds access and with what role and
      scope -- never the secrets themselves. Checking the system and collecting its keys are
      different jobs, and this screen only serves the first to them. */
@@ -11834,6 +11869,22 @@ async function accessCodes(db, user) {
   return { rows: out, count: rows.length, roles,
     allTabs: ALL_TABS.slice(),
     routingOn, routingNote: routingOn ? null : ADV_ROUTE_NOTE };
+}
+/** TAKE THE HR RECORD OFF ONE SIGN-IN (handbook Part 314): the way out where two names could be it, or a link is simply wrong. The sign-in itself, its teams and its
+    screens stay; the holder types their own staff ID at their next sign-in. Kept in db/RUN-ME-121's log, like the ones the sign-in takes off itself. */
+async function unlinkStaffId(db, user, p) {
+  requireUserMgmt(user);
+  const code = String((p && p.code) || '').trim();
+  if (!code) throw badRequest('code is required');
+  const { data: row, error } = await db.from('access_codes').select('code, name, role, staff_id').eq('code', code).maybeSingle();
+  if (error) {
+    if (/staff_id/.test(String(error.message))) throw badRequest('Hatua hii inahitaji db/RUN-ME-114 kuendeshwa kwanza. / This needs db/RUN-ME-114 run first. Ask the owner.');
+    throw new Error(error.message);
+  }
+  if (!row) throw badRequest('Msimbo huo haupo. / That code is not there.');
+  if (!row.staff_id) return { ok: true, already: true };
+  if (!(await takeStaffId(db, row.staff_id, [row], 'removed by ' + user.name))) throw new Error('Haikuweza kuondolewa: jaribu tena. / It could not be removed: try again.');
+  return { ok: true, staffId: row.staff_id };
 }
 /** Add or edit one code from the UI, so a new officer does not require an upload or SQL.
     'ALL' / blank teams means every team -- the same convention auth.js reads. */
@@ -11873,6 +11924,13 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   const nextName = String(p.name).trim();
   const nextRole = String(p.role).trim();
   const vacant = !leaderCell(nextName);      // the seat is empty (Part 308): no sheet entry, no HR link, no HR zone
+  /* A CODE GIVEN TO SOMEBODY ELSE LOSES THE LAST HOLDER'S HR RECORD (handbook Part 314): it kept its staff ID through any change of name, so the next person
+     carried the last one's record and its owner was refused. Taken off only when the new name is clearly neither the old one nor HR's; one read, on such a rename. */
+  let linkRemoved = false;
+  if (wasRow && wasRow.staff_id && !vacant && K(nextRole) !== 'ADMIN' && !clearlyIs(wasRow.name, nextName)) {
+    const { data: rec } = await db.from('staff_registry').select('name').eq('id', wasRow.staff_id).maybeSingle();
+    linkRemoved = !!(rec && rec.name) && !clearlyIs(nextName, rec.name);
+  }
   /* The list as the REGISTRY spells each team -- "Tunduru", "KONGOWE " with its space -- not as
      the admin typed it. The code's list is the scope every query is filtered on, exactly. */
   const typed = list(p.teams);
@@ -11925,7 +11983,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
     /* THE LINK TO THE PERSON'S HR RECORD GOES WITH THE CODE (handbook Part 250): a change of code is an insert and a delete, and the new row was made
        without the staff ID the old one carried, so the leader lost the name HR holds for them and the zone below stopped following. Quiet on failure
        (a book without the column has nothing to carry): the change of code stands either way. */
-    if (wasRow && wasRow.staff_id && !vacant) {
+    if (wasRow && wasRow.staff_id && !vacant && !linkRemoved) {
       try { await db.from('access_codes').update({ staff_id: wasRow.staff_id }).eq('code', code); } catch (e) { /* the link is a courtesy */ }
     }
     // Only after the new row exists -- a failure here leaves a duplicate, which an admin can
@@ -11934,7 +11992,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
     if (dErr) throw new Error(dErr.message);
   }
   /* A VACANT SEAT HAS NO PERSON TO BE LINKED TO: the HR record the last holder typed at their sign-in comes off, or their name would go on showing (Part 308). */
-  if (vacant && wasRow && wasRow.staff_id && !(oldCode && oldCode !== code)) {
+  if ((vacant || linkRemoved) && wasRow && wasRow.staff_id && !(oldCode && oldCode !== code)) {
     try { await db.from('access_codes').update({ staff_id: null }).eq('code', code); } catch (e) { /* a book without the column has no link to clear */ }
   }
   /* AND NOW THE OTHER HALF OF THE SAME FACT. After the code is safely saved, never before: if
@@ -11954,7 +12012,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
      same reason: the code is saved either way, and the answer says what was not written. */
   let registry = null;
   if (!vacant) try {
-    registry = await registryZoneFromCode_(db, user, { role: nextRole, teams: nextTeams, staffId: wasRow && wasRow.staff_id }, nowMs);
+    registry = await registryZoneFromCode_(db, user, { role: nextRole, teams: nextTeams, staffId: linkRemoved ? null : wasRow && wasRow.staff_id }, nowMs);
   } catch (e) {
     registry = { ok: false, why: 'error', warn: true, note: 'Zone ya HR haikuandikwa / The HR zone was not written: ' + String((e && e.message) || e).slice(0, 140) };
   }
@@ -11966,7 +12024,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
   const grantedTab = supervisor && supSaved && (!forRole || (roleSup && roleSup.saved)) ? await grantApprovalToCode_(db, supervisor) : null;
   return { code, renamedFrom: (oldCode && oldCode !== code) ? oldCode : null, staff, leaders, registry,
     supervisor: supSaved ? (forRole ? null : supervisor) : undefined, roleSupervisor: roleSup,
-    ...(grantedTab ? { grantedTab } : {}), ...(vacant ? { vacant: true } : {}),
+    ...(grantedTab ? { grantedTab } : {}), ...(vacant ? { vacant: true } : {}), ...(linkRemoved ? { linkRemoved: true } : {}),
     note: notes.length ? notes.join(' ') : null };
 }
 /* =======================================================================================
@@ -14879,7 +14937,7 @@ const FN = {
   fleetLicences: (db, user, a, nowMs) => fleetLicencesScreen_(db, user, nowMs),
   fleetAccidentSet: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetAccidentSet(db, user.teams, user.name, a, nowMs); },
   fleetCardSave: (db, user, a, nowMs) => { fleetAdminOnly_(user); return fleetCardSave(db, user.teams, user.name, a, nowMs); },
-  accessCodes, saveAccessCode, deleteAccessCode, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
+  accessCodes, saveAccessCode, deleteAccessCode, unlinkStaffId, leadersCheck, leadersSync, leadersSyncUndo, callUsers, removeCallUser,
   /* The company phone register -- two panes, one register. deviceToken is exported under a
      different internal name so it cannot be confused with the token HELPER beside it. */
   deviceList, deviceEnrol, deviceIssue, deviceSetState, deviceHistory,
@@ -15174,11 +15232,20 @@ async function stampWeek(db, user, args, nowMs) {
   };
 }
 
-/** THE PERFORMANCE HISTORY TAB. A read of what was recorded, never a recomputation -- the
-    whole point is that these figures are NOT re-derived from a teams table that has since
-    changed. */
-async function perfHistory(db, user, args) {
-  return performanceHistory(db, args || {});
+/** THE PERFORMANCE HISTORY TAB. The WEEK is what was recorded at the time, never a recomputation: the whole point is that those names are not re-derived from a teams table that has since
+    changed. The MONTH and the YEAR are added up from the books the way the Annual report does them (handbook Part 310), company-wide as the weekly record is, by who held each team then. */
+async function perfHistory(db, user, args, nowMs) {
+  const a = args || {};
+  if (a.period !== 'month' && a.period !== 'year') return performanceHistory(db, a);
+  // Whoever holds this tab reads the whole company, as the weekly record does. A reader only: this ask loads and writes nothing of the report's.
+  const whole = { name: '', role: 'ADMIN', teams: null, tabs: [], readOnly: true };
+  const thisYear = await annualReport(db, whole, {}, nowMs, ANNUAL_DEPS);
+  // From 2026: 2025's workbooks carry no monthly collection or recovery, and the Annual Rep tab shows that year. The month view: this year and last. The year view: every year.
+  const from = Math.max(2026, a.period === 'year' ? 2026 : thisYear.year - 1);
+  const years = (thisYear.years || []).filter(y => y >= from && y < thisYear.year);
+  const reports = [thisYear];
+  for (const y of years) reports.push(await annualReport(db, whole, { year: y }, nowMs, ANNUAL_DEPS));
+  return booksHistory(reports, a);
 }
 
 /* THE FOLLOW-UP STATUS LIST. Read by anyone signed in -- every screen with a follow-up form
@@ -18563,9 +18630,14 @@ async function leaderStaffIdSet(db, user, p) {
   if (e1) throw new Error(e1.message);
   if (!staffRow) throw badRequest('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
   if (K(staffRow.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
-  // A staff ID belongs to one person (handbook Part 244): refused in words when another sign-in under another name already carries it.
-  // One small read, made only here where the write below is about to happen; an answer that cannot be had goes on as before the guard.
-  if (await staffIdOnAnotherName(db, staffRow.id, { code: user.code, name: user.name }) === true) throw badRequest(STAFF_ID_TAKEN_PORTAL);
+  // A staff ID belongs to one person (handbook Parts 244 and 314): refused in words when another sign-in that could be that person carries it, or when HR's name
+  // for it has nothing in common with this sign-in's; taken off a sign-in that could not be that person when this one clearly is. The ID this code already carries
+  // is not asked about again. Two small reads, only on this button; an answer that cannot be had goes on as before the guard.
+  const { data: own } = await db.from('access_codes').select('staff_id').eq('code', user.code).maybeSingle();
+  const claim = own && own.staff_id === staffRow.id ? null : await staffIdClaim(db, staffRow, { code: user.code, name: user.name, role: user.role });
+  if (claim && !(claim.ok && (!claim.take || await takeStaffId(db, staffRow.id, claim.take, user.name)))) {
+    throw badRequest(claim.why === 'name' ? STAFF_ID_NAME_PORTAL : STAFF_ID_TAKEN_PORTAL);
+  }
   const { error: e2 } = await db.from('access_codes').update({ staff_id: staffRow.id }).eq('code', user.code);
   if (e2) {
     if (/column .*staff_id.* does not exist/i.test(e2.message || '') || /Could not find the 'staff_id' column/i.test(e2.message || '')) {
@@ -19137,13 +19209,16 @@ function legalPhoneByOfficer_(lines, today) {
     WHO: every phone whose role, read as above, is a legal role (isLegalRole: the one test, the Legal boards' and the phone
     card's) and that is not switched off -- THE SILENT ONES TOO, at nought: they are the names the meeting most needs. And anybody
     a phone-recovery line names who is not among them (a phone switched off since), so that the rows always add up to the card.
-    WHAT: today's and the week's call figures are the call boards' own rows for that name (callBoard: one counting rule, Ripoti's);
+    WHAT: today's and the week's call figures are the call boards' own rows for that name (callBoard), counted as the HOPE Calls slide counts them since 23 Dec 2026
+    ("Yes both tabs of the presentation"; "We count reachability bro"): `calls` = the portfolio numbers talked to for longer than the minimum seconds, a number once a
+    day; `dials` = every dial to a portfolio number (Majaribio); the week's Reached % = its calls out of its portfolio numbers rung (wPortfolio). Where the database
+    is not db/RUN-ME-092 yet (`pfKnown` false) they are null, never the old figures under the new words. A silent phone is one that sent no dial of any kind;
     the customers at D.C 2 and above spoken to this week and what they recovered today and this week are the Legal tab's own
     lines (legalPhoneLines_: the lawyer who spoke longest is credited, the day's recovery once), added up per lawyer by
     legalPhoneByOfficer_, the boards' own sum (`rec`). Null, not nought, where recovery
     by phone cannot be read (db/RUN-ME-089 not run): a dash on the slide.
     Arithmetic over what the boards already hold: no read. */
-function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek, phoneCard, rec) {
+function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek, phoneCard, rec, pfKnown) {
   const on = !!phoneCard && phoneCard.on === true;
   const own = on && phoneCard.own ? phoneCard.own : null;       // a lawyer reading her OWN calls is given another lawyer's phone figures as a dash (Part 195)
   const tBy = new Map((callToday || []).map(r => [K(r.agent), r])), wBy = new Map((callWeek || []).map(r => [K(r.agent), r]));
@@ -19157,14 +19232,16 @@ function legalCallRows_(phoneUsers, codeRows, legalRoleName, callToday, callWeek
   for (const o of rec.values()) if (!names.has(K(o.officer))) names.set(K(o.officer), o.officer);
   return [...names.entries()].map(([k, name]) => {
     const t = tBy.get(k) || {}, w = wBy.get(k) || {}, o = rec.get(k), here = on && (!own || k === own);
+    const pf = (r, f) => (pfKnown ? Number(r[f]) || 0 : null);
+    const wCalls = pf(w, 'pfCalls'), wPortfolio = Number(w.portfolio) || 0;
     return { officer: name, team: t.team || w.team || '',
-      calls: t.calls || 0, dials: t.dials || 0, connected: t.connected == null ? null : t.connected, connectPct: t.connectPct == null ? null : t.connectPct,
-      portfolio: t.portfolio || 0, duration: t.duration || 0,
-      wCalls: w.calls || 0, wDials: w.dials || 0, wConnected: w.connected == null ? null : w.connected, wConnectPct: w.connectPct == null ? null : w.connectPct,
-      // What the slide marks in red: a legal phone that has sent no call through HOPE Calls this week.
+      calls: pf(t, 'pfCalls'), dials: pf(t, 'pfDials'), duration: t.duration || 0,
+      wCalls, wDials: pf(w, 'pfDials'), wPortfolio, wReachPct: wCalls == null ? null : pctOf(wCalls, wPortfolio),
+      // What the slide marks in red: a legal phone that has sent no call of any kind through HOPE Calls this week.
       silent: !(w.dials || 0),
       spoken: here ? (o ? o.n : 0) : null, phToday: here ? (o ? o.t : 0) : null, phWeek: here ? (o ? o.w : 0) : null };
-  }).sort((a, b) => (b.phWeek || 0) - (a.phWeek || 0) || b.wCalls - a.wCalls || b.wDials - a.wDials || String(a.officer).localeCompare(String(b.officer)));
+  }).sort((a, b) => (b.phWeek || 0) - (a.phWeek || 0) || (b.wCalls || 0) - (a.wCalls || 0) || (b.wDials || 0) - (a.wDials || 0)
+    || (b.duration || 0) - (a.duration || 0) || (a.silent ? 1 : 0) - (b.silent ? 1 : 0) || String(a.officer).localeCompare(String(b.officer)));
 }
 /** One line a customer a day, from the stamped rows: lawyers only, D.C 2 and above only; the lawyer who spoke longest is named
     (a tie goes to the name), the calls and the seconds are every lawyer's, the day's recovery is the customer's, once.
@@ -20075,7 +20152,7 @@ async function officerBoardsUncached(db, user, _args, nowMs) {
      disagree about the same week would be worse than no board at all. */
   const callWeekWorst = callWeek.slice().reverse();
   // The legal officers' phones for their own slide (Part 141): the call boards' rows and the phone-recovery lines, by name. No read.
-  const legalCalls = legalCallRows_(myPhoneUsers, codeRows, cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT), callToday, callWeek, legalPhone, legalPhoneBy);
+  const legalCalls = legalCallRows_(myPhoneUsers, codeRows, cfgS.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT), callToday, callWeek, legalPhone, legalPhoneBy, pfKnown);
 
   /* ---- PMO COLLECTION OFFICERS ----
 

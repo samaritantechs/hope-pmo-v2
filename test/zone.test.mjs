@@ -428,12 +428,14 @@ test('neither the upload nor the call app reads a zone for anybody\'s name', () 
   // test pins that this import costs the sacred path nothing.
   // zoneGmos (Part 306, the owner's order of 23 Dec: the GMO's name in the report's zone list) is the second: pure as well, and called
   // only on the teamRows the leader's report has already read.
+  // zonesOfUser and zoneLabel (Part 311, the owner's order of 23 Dec: a GMO's line on Ripoti names their zone) are the third and fourth: pure too, and called only in the leader's report on those
+  // same teamRows, once a GMO line.
   for (const f of ['api/upload.js', 'api/call.js']) {
     assert.ok(!/zone\.js|zoneOfSignIn/.test(read(f)), f + ' now reads the sign-in zone: count the read (CLAUDE.md section 1)');
   }
   const core = read('api/_lib/call-core.js');
   assert.ok(!/zoneOfSignIn/.test(core), 'call-core.js now reads the sign-in zone: count the read (CLAUDE.md section 1)');
-  assert.ok(/import \{ teamsZoned, zoneGmos \} from '\.\/zone\.js';/.test(core), 'call-core.js\'s only zone.js import must stay exactly these two, pure functions');
+  assert.ok(/import \{ teamsZoned, zoneGmos, zonesOfUser, zoneLabel \} from '\.\/zone\.js';/.test(core), 'call-core.js\'s only zone.js import must stay exactly these four, pure functions');
   // That the fold costs no read of its own is pinned functionally, by counting table reads
   // through a real register() call: test/call.test.mjs, "a team mismatch resolves the zone...".
 });

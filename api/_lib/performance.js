@@ -22,8 +22,13 @@ import { weekMondayKey, todayKey } from './time.js';
    WRITTEN AS A SIDE EFFECT OF READING THE WEEKLY REPORT, and deliberately so. A record that
    depends on somebody remembering to press a button is a record with holes in it, and the holes
    are always the weeks nobody was paying attention -- which are the weeks worth having. The
-   weekly report is opened constantly; every time it is, the week, the month and the year it
-   falls in are stamped with what they look like right now.
+   weekly report is opened constantly; every time it is, the WEEK it falls in is stamped with
+   what it looks like right now.
+
+   THE MONTH AND THE YEAR ARE ADDED UP FROM THE BOOKS, NEVER STORED (handbook Part 310). They
+   used to be stamped from the week being opened too, so each showed the last week anybody had
+   opened instead of the whole month or year. Now they are the Annual report's own figures
+   (recordsFromBooks, below), with whoever held each team then.
 
    IT CAN NEVER BREAK A REPORT. Fire and forget, every failure swallowed, including the table
    not existing. A report that failed because its history could not be written would be a worse
@@ -60,46 +65,110 @@ const METRICS = [
    the recovery officer's, which is the only one of the three that is a single person's job. */
 const LEADER_COL = { sales: 'gmo', collection: 'manager', recovery: 'recovery' };
 
-/** Build the rows a period should hold, from the weekly report's own team rows. Pure, so the
+/** Build the rows the WEEK's record holds, from the weekly report's own team rows. Pure, so the
     shape of a record can be checked without a database. */
 export function recordsFor(teams, leadBy, dateKey, salesTarget) {
   const out = [];
-  for (const p of periodsOf(dateKey)) {
-    for (const m of METRICS) {
-      // Teams.
-      for (const t of teams) {
-        const v = m.value(t);
-        const b = m.basis(t, salesTarget);
-        /* A zero is not an achievement worth a row -- except in the WEEK's record when there was something to measure: the stars, the helper and the Points report add each team's figure and basis from these
-           rows, so a team that sold or recovered nothing has to be there at nought, or its leader reads as if the team had not been theirs (handbook Part 296). Month and year stay as they were. */
-        if (!v && !(p.period === 'week' && b > 0)) continue;
-        out.push({ ...p, metric: m.metric, scope: 'team', name: t.team, position: null,
-          value: v, basis: b, pct: b > 0 ? Math.round((v / b) * 10000) / 100 : null });
+  const p = periodsOf(dateKey)[0];                  // the week: the month and the year are added up from the books
+  for (const m of METRICS) {
+    // Teams.
+    for (const t of teams) {
+      const v = m.value(t);
+      const b = m.basis(t, salesTarget);
+      /* A zero is not an achievement worth a row -- except when there was something to measure: the stars, the helper and the Points report add each team's figure and basis from these rows, so a team that
+         sold or recovered nothing has to be there at nought, or its leader reads as if the team had not been theirs (handbook Part 296). */
+      if (!v && !(b > 0)) continue;
+      out.push({ ...p, metric: m.metric, scope: 'team', name: t.team, position: null,
+        value: v, basis: b, pct: b > 0 ? Math.round((v / b) * 10000) / 100 : null });
+    }
+    // Leaders, added up across every team they hold.
+    const by = {};
+    for (const t of teams) {
+      const lead = (leadBy[K(t.team)] || {})[LEADER_COL[m.metric]];
+      if (!lead) continue;
+      const k = K(lead);
+      if (!by[k]) by[k] = { name: String(lead).trim(), value: 0, basis: 0 };
+      by[k].value += m.value(t);
+      by[k].basis += num(m.basis(t, salesTarget) || 0);
+    }
+    for (const b of Object.values(by)) {
+      if (!b.value) continue;
+      out.push({ ...p, metric: m.metric, scope: 'leader', name: b.name,
+        // The position AS IT WAS. This is the field the whole feature exists for.
+        position: LEADER_COL[m.metric].toUpperCase(),
+        value: b.value, basis: b.basis || null,
+        pct: b.basis > 0 ? Math.round((b.value / b.basis) * 10000) / 100 : null });
+    }
+  }
+  return out;
+}
+
+/* THE MONTH AND THE YEAR, FROM THE ANNUAL REPORT'S ANSWER (handbook Part 310). Its figures are used as they stand, so this screen and the Annual Rep tab cannot disagree: a month's % is
+   sales / (weekly target x 4), collected / expected, recovered / uncollected; a year's % is the average of its months'; a leader is the average of the teams they held, by who held them
+   then (team_holders). Sales is the GMO's, Collection the Manager's, Recovery the recovery officer's, as in the week. */
+const BOOKS = [
+  { metric: 'sales', role: 'gmo', pct: 'salesPct', value: 'sales', basis: (c, target) => target },
+  { metric: 'collection', role: 'manager', pct: 'colPct', value: 'collected', basis: c => c.expected },
+  { metric: 'recovery', role: 'recovery', pct: 'recPct', value: 'recovered', basis: c => c.uncollected },
+];
+const addUp_ = (cells, f) => { const got = cells.filter(c => c && c[f] != null); return got.length ? got.reduce((s, c) => s + num(c[f]), 0) : null; };
+export function recordsFromBooks(report, period) {
+  const out = [];
+  const teams = (report && report.teams) || [];
+  const byKey = new Map(teams.map(t => [t.key, t]));
+  const boards = (report && report.leaders && report.leaders.roles) || [];
+  const add = (start, m, scope, name, position, value, basis, pct) => {
+    if (pct == null) return;                        // not measured is not a record
+    if (scope === 'leader' && !value) return;       // as in the week: a leader's nothing is not an achievement
+    out.push({ period, period_start: start, metric: m.metric, scope, name, position, value, basis: basis || null, pct, recorded_at: null });
+  };
+  for (const m of BOOKS) {
+    const leaders = (boards.find(b => b.role === m.role) || {}).rows || [];
+    const position = m.role.toUpperCase();
+    if (period === 'year') {
+      const start = report.year + '-01-01';
+      for (const t of teams) add(start, m, 'team', t.team, null, t[m.value], null, t[m.pct]);
+      for (const l of leaders) {
+        const cells = [];
+        for (const s of l.stints) for (const ym of s.months) cells.push(((byKey.get(s.key) || {}).m || {})[ym]);
+        add(start, m, 'leader', l.name, position, addUp_(cells, m.value), null, l[m.pct]);
       }
-      // Leaders, added up across every team they hold.
-      const by = {};
-      for (const t of teams) {
-        const lead = (leadBy[K(t.team)] || {})[LEADER_COL[m.metric]];
-        if (!lead) continue;
-        const k = K(lead);
-        if (!by[k]) by[k] = { name: String(lead).trim(), value: 0, basis: 0 };
-        by[k].value += m.value(t);
-        by[k].basis += num(m.basis(t, salesTarget) || 0);
-      }
-      for (const b of Object.values(by)) {
-        if (!b.value) continue;
-        out.push({ ...p, metric: m.metric, scope: 'leader', name: b.name,
-          // The position AS IT WAS. This is the field the whole feature exists for.
-          position: LEADER_COL[m.metric].toUpperCase(),
-          value: b.value, basis: b.basis || null,
-          pct: b.basis > 0 ? Math.round((b.value / b.basis) * 10000) / 100 : null });
+    } else {
+      for (const t of teams) for (const ym of Object.keys(t.m)) add(ym + '-01', m, 'team', t.team, null, t.m[ym][m.value], m.basis(t.m[ym], report.target), t.m[ym][m.pct]);
+      for (const l of leaders) for (const ym of Object.keys(l.m)) {
+        const cells = l.stints.filter(s => s.months.includes(ym)).map(s => ((byKey.get(s.key) || {}).m || {})[ym]);
+        add(ym + '-01', m, 'leader', l.name, position, addUp_(cells, m.value), null, l.m[ym][m.pct]);
       }
     }
   }
   return out;
 }
 
-/** Stamp the week, month and year that `dateKey` falls in. Fire and forget. */
+/** What the tab gets for a month or a year: the shape performanceHistory answers, made from Annual reports (in any order). */
+export function booksHistory(reports, { period, metric = null, scope = null } = {}) {
+  const rows = bestFirst(reports.flatMap(r => recordsFromBooks(r, period)).filter(x => (!metric || x.metric === metric) && (!scope || x.scope === scope)));
+  const said = [];
+  const pending = reports.flatMap(r => (r.months || []).filter(x => x.state === 'pending').map(x => x.ym)).sort();
+  if (pending.length) said.push('Collection na recovery za ' + pending.join(', ') + ' bado zinajengwa; fungua tena baada ya muda. / Collection and recovery for '
+    + pending.join(', ') + ' are still being worked out; open again shortly.');
+  if (reports.some(r => r.holders && !r.holders.ok)) said.push('Historia ya walioshika timu (team_holders) haisomeki sasa hivi, kwa hiyo miezi iliyopita inataja viongozi wa leo. '
+    + '/ The record of who held each team (team_holders) cannot be read just now, so past months name today\'s leaders.');
+  return { period, rows, count: rows.length, available: true, books: true, note: said.length ? said.join(' ') : null,
+    periods: [...new Set(rows.map(r => r.period_start))].sort().reverse() };
+}
+
+/* Best first within each period, which is the only order this table is ever read in. BEST MEANS THE BEST PERCENTAGE. Ranking on the amount crowned whoever held the biggest book: a leader
+   collecting 40m of 80m outranked one collecting 30m of 31m, which is the opposite of what a record of PERFORMANCE is for. The percentage ranks; the amount rides along as context. A row
+   with no percentage (an old record from before Sales had a basis) sorts after every row that has one, never in among them. */
+export function bestFirst(rows) {
+  return rows.slice().sort((a, b) =>
+    String(b.period_start).localeCompare(String(a.period_start))
+    || String(a.metric).localeCompare(String(b.metric))
+    || ((b.pct == null ? -1 : num(b.pct)) - (a.pct == null ? -1 : num(a.pct)))
+    || num(b.value) - num(a.value));
+}
+
+/** Stamp the week that `dateKey` falls in. Fire and forget. */
 export function recordPerformance(db, teams, teamRows, dateKey, nowMs = Date.now(), salesTarget = null) {
   try {
     const leadBy = {};
@@ -135,17 +204,7 @@ export async function performanceHistory(db, { period = 'week', metric = null, s
   } catch (e) {
     available = false;
   }
-  // Best first within each period, which is the only order this table is ever read in.
-  /* BEST MEANS THE BEST PERCENTAGE. Ranking on the amount crowned whoever held the biggest
-     book: a leader collecting 40m of 80m outranked one collecting 30m of 31m, which is the
-     opposite of what a record of PERFORMANCE is for. The percentage ranks; the amount rides
-     along as context. A row with no percentage (an old record from before Sales had a basis)
-     sorts after every row that has one, never in among them. */
-  rows = rows.slice().sort((a, b) =>
-    String(b.period_start).localeCompare(String(a.period_start))
-    || String(a.metric).localeCompare(String(b.metric))
-    || ((b.pct == null ? -1 : num(b.pct)) - (a.pct == null ? -1 : num(a.pct)))
-    || num(b.value) - num(a.value));
+  rows = bestFirst(rows);
   return {
     period: per, rows, count: rows.length, available,
     note: available ? null

@@ -324,3 +324,18 @@ test('WHAT THE HELPER SAYS IS WHAT THE SCREEN DOES: the zone list stands between
   assert.match(entry.sw.a, /GMO/);
   // and the page really stands them in that order (the five-control test above) and drops the team (the change test above)
 });
+
+/* A GMO'S LINE NAMES THEIR ZONE (the owner, 23 Dec 2026: "At gmo name list in ripoti, you put name, team and role instead or name, zone and role"). The zone is the sign-in's: the teams that
+   name the person, else the registered team's, else NO ZONE SET. Only GMO lines carry it; every other line keeps its team. */
+test('A GMO\'S LINE NAMES THEIR ZONE: by the teams that name them, two zones both named, none says NO ZONE SET; nobody else\'s line changes', async () => {
+  const b = book({ settings: [{ key: V.RIPOTI_VIEW_KEY, value: '-' }] });
+  b.call_users.push(lead('0712000203', 'GMO G3', 'TEMEKE', 'MANAGEMENT'), lead('0712000204', 'GMO Z', 'NOWHERE', 'GMO'));
+  b.call_logs.push(...logs('0712000203', 'TEMEKE', 1), ...logs('0712000204', 'NOWHERE', 1));
+  const d = await rep(fakeDb(b, { rpc: CALL_REPORT_RPC }), DEV.ZOTE);
+  const zoneOf = n => d.users.find(u => u.name === n).zone;
+  assert.equal(zoneOf('GMO G1'), 'DAR CENTER', 'KONGOWE, and MBAGALA whose empty cell takes its GMO\'s zone');
+  assert.equal(zoneOf('GMO G3'), 'LAKE ZONE, WEST', 'named on teams of two zones: both, and not the zone of the team they registered on');
+  assert.equal(zoneOf('GMO Z'), 'NO ZONE SET');
+  assert.deepEqual(d.users.filter(u => u.zone !== undefined).map(u => u.name).sort(), ['GMO G1', 'GMO G3', 'GMO Z'], 'only the GMO lines');
+});
+

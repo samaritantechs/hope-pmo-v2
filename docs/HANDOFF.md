@@ -19708,13 +19708,112 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **7. Checked.** `test/vacant-seat.test.mjs` and a routing test in `test/imprest.test.mjs` (red without the change), the helper's cards with the new one's twelve questions, `tools/browser-checks/portal-vacant-seat.mjs` (8 of 8, the form looked at) and the parity check on 1,500 random tables (read alike).
 
-## Part 309 -- Expected and Defaulters are pulled from Hope every two hours (23 Dec 2026)
+## Part 309 -- Accommodation judges the whole of last week (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "(yes fix both the accommodation and Best of faults bro) Everything before I study bro": the two faults found while the explanations were checked against the code. This Part is the first; Best of is the next.
+
+**2. What was wrong.** The leader's card and Finance's list judged last week on `performance_records` as stored, and only the Weekly report writes those (when it is worked out, or by *Hifadhi wiki hii*). A week saved on its Wednesday and not opened again was judged on Monday to Wednesday, so a leader could be judged wrongly (shown short of a benchmark they had met, for one). The Points report has worked such a week out again since Part 296; accommodation never did. The list's bottom row also added the leaders' percentages together.
+
+**3. Built** (`api/_lib/portal-core.js`, `public/mod/accom.js`; `BUILD 2026-12-23-g`; no SQL). `lastWeekTeamRows_(db, week, nowMs, teams)` is the one read of last week, and the Points report's rule is now that same code (`weekRowsStale_`: a team's newest line written before Monday 00:00 East Africa time after the week, or no line at all; then `weekRowsAfresh_`: the Weekly report's own `weeklyBook_` and `recordsFor`, company-wide, kept a minute and shared, **nothing written**). The card reads the leader's own teams, and the list reads each leader's teams with the same call, so the two cannot disagree. When the week cannot be worked out, the percentages are blank and both screens say so (`weekNote`): never a verdict on part of a week. The list's three percentage columns say `total: false`.
+
+**4. Not changed, and one limit.** The benchmarks, who is enrolled, onboarding, Mark as paid, the stars and the record itself. A file of last week uploaded AFTER the week's figures were saved since it ended is not picked up (the Part 296 rule: saved after the week is over, it stands); opening the Weekly report on last week saves them again.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`. The list reads the record once for each enrolled leader, as before; only a half-saved week pays one working-out (the Weekly report's reads for that week), shared by everyone for a minute.
+
+**6. Checked.** `test/accommodation.test.mjs` (5 new: the whole week; a finished record stands; a week that cannot be worked out is blank and said; the card and the list agree; one working-out for several leaders), the points and speed tests, and `tools/browser-checks/portal-accom-whole-week.mjs` (real page, real server code, made-up people).
+
+## Part 310 -- Best of's Monthly and Yearly are added up from the books (23 Dec 2026)
+
+**1. The order.** The same order as Part 309: this is the second fault.
+
+**2. What was wrong.** `recordsFor` wrote the figures of the week being opened as the month's and the year's too, so *Monthly* and *Yearly* showed the last week anybody had opened, not a total. The weekly figures were right.
+
+**3. Built** (`api/_lib/performance.js`, `api/_lib/portal-core.js`, `public/mod/reports.js`; `BUILD 2026-12-23-h`; no SQL). The record writes the WEEK only (`recordsFor`). The month and the year are made from the Annual report's own answer (`recordsFromBooks`, `booksHistory`): a month's % is sales / (weekly target x 4), collected / expected, recovered / uncollected; a year's % is the average of its months'; a leader is the average of the teams they held, by who held them then (`team_holders`), so a finished month does not move when a leader is reassigned. Company-wide, as the weekly record is; asked the way opening Annual Rep asks (shared for a minute, it may fill the same month ledger), and never loading the old workbooks' holder names (read as a view-only admin). From 2026 (2025's workbooks carry no monthly collection or recovery; Annual Rep shows that year). The stored month and year rows are no longer read; nothing is deleted. On the screen: the note says whose names these are and says when a month is still being worked out or the holder table cannot be read; the cards say which month or year they speak of; there is no Recorded column and no bottom row (a ranking is not added up, the weekly view included); the period buttons now show which one is chosen (they were unstyled).
+
+**4. Read as, and the owner's to change.** A month's and a year's figures are the Annual report's, not a sum of the weekly records. The running month is the month so far. Sales is the GMO's, Collection the Manager's, Recovery the recovery officer's, as in the week. A leader with nothing at all is left out.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`. The Monthly and Yearly views cost what opening Annual Rep costs (kept a minute and shared); the weekly view reads as before. The weekly report now writes about a third of the rows it did.
+
+**6. Checked.** `test/best-of.test.mjs` (6 new; all six fail on the old code), `tools/browser-checks/portal-best-of.mjs` (real page, real server code, made-up people), and the whole suite.
+
+## Part 311 -- A GMO's line on Ripoti names their zone (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026: "At gmo name list in ripoti, you put name, team and role instead or name, zone and role".
+
+**2. Read as.** In the officers' list of the phone's Ripoti, a GMO's line reads name, ZONE, role. Every other line keeps its team.
+
+**3. Built** (`api/_lib/call-core.js` `report`, `public/call.html`; `CALL_BUILD 2026-12-23-e`; no SQL). The server gives each GMO line a `zone`: the zones of the teams Teams & Staff names them on (the zone rule of the name beside a sign-in, `zonesOfUser`: two are both written, more are counted), else the zone of the team they registered on, else NO ZONE SET. The page prints it where the team stood, so the picture (JPG) follows. The figures, the order of the list and the totals are unchanged. The helper's card about the Zone list says it. The web portal's Call Reports tab was not asked and is unchanged.
+
+**4. Cost.** Nothing on `/api/upload`; on `/api/call` no read is added (the teams the report had already read).
+
+**5. Checked.** `test/ripoti-zone.test.mjs`, `test/ripoti-page.test.mjs`, `tools/browser-checks/call-ripoti-zone.mjs` (a GMO signs in on a phone and the leader's list is read in a real browser), and the whole suite.
+
+## Part 312 -- The Exp.Def report counts reachability (23 Dec 2026)
+
+**1. The order.** The owner, 23 Dec 2026, asked first whether the Expected Defaulter report's *Calls* were dials or numbers reached, then: "yes change it, same as Ripoti or pmo calls in presentation / We count reachability bro" and "You may put portifolio dials as majaribio / Reached is the no of calls / On customers, guarantor and ana no nyingine".
+
+**2. What it did.** *Calls* was the numbers RUNG, once a day, answered or not (a replay of the real code over made-up calls read 2 for one number talked to and one that only rang). The dials showed on the leader's card only, and the card's "customers" were customers rung. Ripoti (Part 186) and the Presentation's HOPE Calls slide (Part 172) already counted numbers talked to; this report was not changed with them.
+
+**3. Built** (`api/_lib/expdf.js` `weekWork`, `api/_lib/reached.js` new, `public/app.html`; `BUILD 2026-12-23-i`; no SQL). **Calls** = the portfolio numbers (customer, guarantor, *Ana namba nyingine*, matched as before) talked to for longer than the minimum seconds, a number once a day. **Majaribio** = every dial to them, now a column on the three boards as well as on the card. The card's customers are those **reached**, and *Last call* is the last time they were talked to. Talk time (all those dials), comments, money and matching are as they were. The page says the seconds in words. **The rule of a reached call** (`outcomeOf`, `callMinSecsOf`) moved from `call-core.js` into `api/_lib/reached.js`, which `call-core.js` hands on: `call-core` imports `expdf.js`, so the report asking `call-core` would have been an import loop.
+
+**4. Read as, and the owner's to change.** Exactly the minimum is not reached ("longer than"). The minimum is the Settings row `CALL_MIN_SECS`, 5 when blank.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call` (the phone's Exp.Def list counts no calls). The report and the card read one more small row (the minimum), beside the calls they already read.
+
+**6. Checked.** `test/expdf-reached.test.mjs` (5 new: the count, the card, the week and its day tab, the same figures as `callPortfolioFigures`, the setting), four older tests moved to the new rule, `tools/browser-checks/portal-expdef-calls.mjs` (real page, real server code, made-up data), and the whole suite.
+
+**7. Not changed.** The **Call Reports** tab and the Presentation's **Legal calls** slide still count numbers rung: not asked.
+
+## Part 313 -- Call Reports and the Legal calls slide count reachability (23 Dec 2026)
+
+**1. The order.** After Part 312 the chat asked the owner: "Do you want the **Call Reports** tab and the legal calls slide in the presentation to count the same way? Both still count every number dialled." The owner, 23 Dec 2026: "Yes both tabs of the presentation". Read as the two things named; the Presentation's HOPE Calls slide already counts this way (Part 172).
+
+**2. Built.** One rule, the one Ripoti uses (`callPortfolioFigures`): **Calls** = the portfolio numbers (customer, guarantor, *Ana namba nyingine*) talked to for longer than the minimum seconds, a number once a day; **Majaribio** = every dial to them; **Reached %** = Calls out of the portfolio numbers rung.
+- **Call Reports** (`public/mod/reports.js`, `VIEWS.calls`): tiles Calls (with the majaribio), Talk time, Portfolio, Non-portfolio, **Reached %**; By category is the portfolio lists only (the server files every other number under OTHER) with Calls, Majaribio, talk time and Reached %; By outcome is portfolio dials only (`reportCore`'s `byOutcome` now also carries `pfDials` and `pfDuration`); By team and the officer table show Calls and Majaribio. Portfolio, Non-portfolio and Portfolio % stay numbers rung, and say so. Where db/RUN-ME-088 has not been run, Calls and Reached % are a dash or blank (never the old count), Majaribio is still counted and the red line names the file.
+- **The Legal calls slide** (`legalCallRows_`, `api/_lib/portal-core.js`; `public/mod/present.js`): Calls today, Majaribio (it stands where today's count of portfolio numbers stood, so the slide stays at nine columns, Part 141), Portfolio talk, Calls week, Reached week (Calls out of the portfolio numbers rung), DC 2+ spoken, by phone today and week. The rank is recovery by phone, then the week's Calls, Majaribio and talk, silent phones last. "Silent" still means no dial of any kind this week. Where db/RUN-ME-092 has not been run the call figures are blank and the caption names the file.
+- **The helper** quotes the same figures: the card `calls-count-and-reached`, the glossary, the ready answers `reached` and `calls-report`, and its team view of calls (calls/majaribio; majaribio alone when who was talked to cannot be counted).
+- Suggested Swahili for the eleven new phrases, in `tools/language-audit/data/`.
+
+**3. Read as, and the owner's to change.** "Both" = the two things named. Reached % is over the portfolio numbers rung, as on the HOPE Calls slide. The Majaribio column took the place of today's count of numbers on the legal slide.
+
+**4. Cost.** Nothing on `/api/upload` or `/api/call`; no read added anywhere (the outcome board's portfolio figures come from rows already read; the legal slide reads the call board's figures the HOPE Calls slide already had).
+
+**5. Checked.** Tests moved to the new counting, two added (the Legal slide and the helper on a database that cannot say who was talked to), `tools/browser-checks/portal-reached.mjs` (43 checks) and `portal-legal-phone.mjs` (147, the slide measured at five widths; a redial and an unanswered customer added so that Majaribio and Calls differ), and the whole suite.
+
+**6. Not changed.** The phone's Ripoti, the HOPE Calls slide and the Exp.Def Report (already counting this way). The foot of *By team* shows a dash under Portfolio % as it did before.
+
+## Part 314 -- A staff ID is read against the name HR holds for it, a wrong link heals itself, and User management shows and removes it (23 Dec 2026)
+
+**1. The report and the order.** The owner pasted HOPE Calls refusing a manager ("That staff ID is already linked to another person's sign-in"), then the answer to the read-only query: the manager's own staff ID sat on **another manager's sign-in**, under a different name. The owner: "Solve it now And solve how we tackle such in the future too bro."
+
+**2. How such a link is made.** Nothing compared a typed staff ID with the name HR holds for it. So a colleague's ID could be typed first (Part 244 only refused the SECOND sign-in to carry an ID), and a code renamed to another person kept the last holder's ID (`saveAccessCode` carried it).
+
+**3. Today's case.** A block pasted in the chat takes the ID off that one sign-in and its phone and lists any money request filed under it (no code printed, never committed: it carries a real name). Not yet confirmed run.
+
+**4. Built** (both doors ask one rule, `staffIdClaim`, `api/_lib/staff-id-link.js`):
+- an ID whose HR name has **nothing in common** with the sign-in name is refused in words (HOPE Calls' leader sign-in and the Dashboard card), a manager told to check with their GMO;
+- **a wrong link heals itself:** when the sign-in typing it CLEARLY IS the person HR names and no holder could be, it is taken off the holders (and their phones, kept in RUN-ME-121's log) and written on this one;
+- **a code given to another person drops the last holder's record** (and a new GMO's zone is not written onto the old person);
+- **User management** shows each sign-in's HR record under the name, red when the names have nothing in common, and Edit has **Remove Staff ID** (`unlinkStaffId`, User management only, audited);
+- the helper's three cards and two ready answers say it.
+
+**5. Read as, and the owner's to change** (each one line): "could be" is one word of three letters or more in common, one letter apart allowed (RUN-ME-121's test); "clearly is" is every word of the shorter name (RUN-ME-118's); a sign-in whose name is on no HR card at all (a nickname, a title) is not judged, so it is never shut out; an admin's, an empty seat's and a nameless record are not judged; a link a sign-in already carries is never judged again; an uploaded list of access codes is not judged (nothing may be added to `/api/upload`) and User management marks what it leaves.
+
+**6. Cost.** Nothing on `/api/upload`. On `/api/call`: only a leader's sign-in that is about to write a NEW link: the one small read of the codes it already made, plus reads of HR (one row a word) only when the two names share nothing, plus writes only when a wrong link is taken off. Nothing on a sync, a boot or a list. User management reads the codes' links and those records, on that screen only.
+
+**7. Checked.** `test/staff-id-whose.test.mjs` (new), the older staff-ID tests moved where the rule changed, `npm test`, and `tools/browser-checks/portal-staff-id-link.mjs` (new, 8 checks: the list, Remove, a rename, the Dashboard card refusing and moving; screens looked at).
+
+**8. Not seen.** Nothing was run on the live book. Replayed over the private managers list of 22 Dec (counts only): 84 of 86 sign-ins share a word with their HR record; **two carried an ID under a completely different name** and will show red in User management.
+
+**Addendum 1 to Part 314 (23 Dec 2026, found when the day's staff forms were read against the managers list of 22 Dec).** One of the two sign-ins counted in section 8 is a person signed in under a SHORT FORM of their own HR name (one word of the sign-in begins one word of HR's, four letters or more in both). The lenient reading now accepts it (`couldBe`, `api/_lib/staff-id-link.js`): no red mark, and the ID can be linked again if the link is ever removed. The strict reading (`clearlyIs`, the only one that TAKES an ID off a sign-in or drops a link) is not widened. No existing link was at risk: both doors judge a staff ID only when the sign-in does not already carry it. Checked: `test/staff-id-whose.test.mjs`; replayed over the same private list, one sign-in is now flagged and it is a different person.
+
+## Part 315 -- Expected and Defaulters are pulled from Hope every two hours (23 Dec 2026)
 
 **1. The order.** Demit's chat, 23 Dec 2026: "the managment suggest the pull of data from hope after each 2 hour" and "let use pull".
 
 **2. What there was.** Somebody exported each report from Hope to Excel and uploaded it here. A cell reading 3/6 could arrive as a date, and a sheet or a day could be picked wrongly.
 
-**3. Built** (`jobs/hope-pull.mjs` with its timer, `api/ingest.js`, `api/upload.js`, `api/_lib/portal-core.js`, `public/upload.html`; `BUILD 2026-12-23-g`; no SQL). A job of its own on our server asks Hope for each report whole and hands it to `POST /api/ingest`, which runs the upload's own code (`runUpload`). Initial once in the morning, Today and Current every two hours from 06:00 to 20:00, Tomorrow at 20:00. A row's id is made from its batch and customer, so a part sent twice is stored once. The Upload page says when each report last came and when one is late.
+**3. Built** (`jobs/hope-pull.mjs` with its timer, `api/ingest.js`, `api/upload.js`, `api/_lib/portal-core.js`, `public/upload.html`; `BUILD 2026-12-24-a`; no SQL). A job of its own on our server asks Hope for each report whole and hands it to `POST /api/ingest`, which runs the upload's own code (`runUpload`). Initial once in the morning, Today and Current every two hours from 06:00 to 20:00, Tomorrow at 20:00. A row's id is made from its batch and customer, so a part sent twice is stored once. The Upload page says when each report last came and when one is late.
 
 **4. What it refuses.** A report that does not match Hope's own count, no defaulters at all, a fall of more than 30% in defaulters (until somebody accepts it), and a last part that comes before the others. Initial is not taken after 10:00: it would hide the morning's recovery.
 

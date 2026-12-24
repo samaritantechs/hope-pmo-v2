@@ -4,12 +4,15 @@
      "At calls slide in presentation "REACHED %" Should be percentage of connected calls against calls not just dialled b/se some ring
       but dont get connected" -- the owner, 23 Nov 2026 (handbook Part 137)
 
+   Since 23 Dec 2026 the Call Reports tab counts as Ripoti does ("Yes both tabs of the presentation"; "We count reachability bro"): Calls are the customers
+   talked to (portfolio numbers spoken to for longer than the minimum seconds, once a day), Majaribio every dial to a portfolio number, Reached % the Calls
+   out of the portfolio numbers rung.
    What it proves:
-     1. with db/RUN-ME-088 run, the Call Reports tab shows Reached as the numbers spoken to (3 of 8, not 7 of 8), says what Reached
-        means, lists NO ANSWER among the outcomes, and the Presentation's calls slide carries Reached % and says the minimum in its title;
-     2. on a database where the file has NOT been run, the same screens draw without an error, the Reached tile is a dash that names the
-        file, the red line names the file, the Reached cells and their totals are BLANK (never 0 and never the old figure), every other
-        figure is as it was, and the slide's title says Reached % is waiting;
+     1. with db/RUN-ME-088 run, the Call Reports tab shows those figures (2 calls, 9 majaribio, 29% of 7), says what a call means, lists NO ANSWER among
+        the outcomes of the portfolio dials, and the Presentation's HOPE Calls slide carries Reached % and says the minimum in its title;
+     2. on a database where the file has NOT been run, the same screens draw without an error, the Calls and Reached % tiles are dashes, the red line
+        names the file, the Calls and Reached % cells and their totals are BLANK (never 0 and never the old figure), Majaribio and the other figures are as
+        they were, and the slide's title says it is waiting;
      3. WHO IS NAMED (13 Dec 2026, handbook Part 215: "I no longer expect to see fake names at "ripoti" of staff who login by ID"): on a book
         with HR's registry, the tab draws the server's note about its names as text; the search box offers an officer who signed in by
         staff ID under the name HR holds (found by it, though the registration carries a typed spelling) and never an old registration,
@@ -164,24 +167,27 @@ const callsSlide = async page => {
 {
   const page = await open('run');
   const c = await callsTab(page);
-  check('1 the Reached tile is the numbers spoken to: 3, 38% of numbers (it was 7 of 8)', c.tiles.Reached && c.tiles.Reached[0] === '3' && /38% of numbers/.test(c.tiles.Reached[1]), JSON.stringify(c.tiles.Reached));
-  check('1 the Calls tile is unchanged: 8 numbers, 10 dials', c.tiles.Calls && c.tiles.Calls[0] === '8' && /10 dials/.test(c.tiles.Calls[1]), JSON.stringify(c.tiles.Calls));
-  check('1 the screen says what Reached means, with the minimum', c.notes.some(n => /Reached = a number spoken to for longer than 5 seconds/.test(n[1])));
+  const tile = (l, v, sub) => !!c.tiles[l] && c.tiles[l][0] === v && sub.test(c.tiles[l][1]);
+  check('1 the Calls tile is the customers talked to: 2 of the 9 majaribio (it was 8 numbers rung)', tile('Calls', '2', /^customers talked to · 9 majaribio · /), JSON.stringify(c.tiles.Calls));
+  check('1 the Reached % tile is Calls out of the portfolio numbers rung: 2 of 7, 29% (the old tile was 3 of 8 numbers)', tile('Reached %', '29%', /of portfolio numbers rung/) && !c.tiles.Reached, JSON.stringify([c.tiles['Reached %'], c.tiles.Reached]));
+  check('1 Portfolio and Non-portfolio are numbers rung, and say so', tile('Portfolio', '7', /^88% of numbers rung$/) && tile('Non-portfolio', '1', /^numbers rung$/), JSON.stringify([c.tiles.Portfolio, c.tiles['Non-portfolio']]));
+  check('1 the screen says what a call means, with the minimum', c.notes.some(n => /A call = a customer you talked to for over 5 seconds/.test(n[1])), JSON.stringify(c.notes));
   check('1 no red line about a file to run', !c.notes.some(n => /RUN-ME-088/.test(n[1])));
-  check('1 the category board is drawn', !!c.cat && c.cat.rows.length === 2, c.cat ? JSON.stringify(c.cat.head) : 'not found');
+  check('1 the category board is drawn: the portfolio lists only (the number off the book is not a list)', !!c.cat && c.cat.rows.length === 1, c.cat ? JSON.stringify([c.cat.head, c.cat.rows]) : 'not found');
   // "at call reports tab, on Kwa timu / By team ... replace the branch column with manager name"
   check('1 By team: the manager stands where the branch stood (first after S/N) and there is no Branch column', !!c.team && c.team.head[0] === 'S/N' && c.team.head[1] === 'Manager' && c.team.head[2] === 'Team' && !c.team.head.includes('Branch'), c.team ? JSON.stringify(c.team.head) : 'not found');
   if (c.team) {
     const byTeam = Object.fromEntries(c.team.rows.map(r => [r[2], r]));
     check('1 By team: KONGOWE names its manager; a cell that says NO MANAGER is drawn as nobody, never as a person; the branch is drawn nowhere in the table', (byTeam.KONGOWE || [])[1] === 'MENEJA WA KONGOWE' && (byTeam.MBAGALA || ['', 'x'])[1] === '' && !c.team.rows.some(r => r.includes('KIBAHA-KONGOWE') || r.includes('TEMEKE')), JSON.stringify(c.team.rows));
-    check('1 By team: the figures of the table are as they were (calls, dials, portfolio)', c.team.head.join('|').replace(/[^A-Za-z|% /-]/g, '') === 'S/N|Manager|Team|Calls|Dials|Talk time|Portfolio|Non-portfolio|Portfolio %', JSON.stringify(c.team.head));
+    check('1 By team: Calls, Majaribio, talk time and the numbers rung', c.team.head.join('|').replace(/[^A-Za-z|% /-]/g, '') === 'S/N|Manager|Team|Calls|Majaribio|Talk time|Portfolio|Non-portfolio|Portfolio %', JSON.stringify(c.team.head));
+    const k = byTeam.KONGOWE || [], m = byTeam.MBAGALA || [];
+    check('1 By team: KONGOWE 2 calls and 9 majaribio; MBAGALA (a number off the book only) nought of each, with its number under Non-portfolio', k[3] === '2' && k[4] === '9' && k[6] === '7' && m[3] === '0' && m[4] === '0' && m[7] === '1', JSON.stringify([k, m]));
   }
   if (c.cat) {
-    const r = colOf(c.cat, 'Reached'), p = colOf(c.cat, 'Reached %');
-    check('1 by category: Reached 2 and 1, total 3', JSON.stringify(r.cells) === '["2","1"]' && r.foot[0] === '3', JSON.stringify([r.cells, r.foot]));
-    check('1 by category: Reached % 28.6% and 100%', /^28\.6%$|^29%$/.test(p.cells[0]) && /^100(\.0)?%$/.test(p.cells[1]), JSON.stringify(p.cells));
+    const q = colOf(c.cat, 'Calls'), d = colOf(c.cat, 'Majaribio'), p = colOf(c.cat, 'Reached %');
+    check('1 by category: EXPECTED 2 calls of 9 majaribio, 29% of the 7 numbers rung, and the total the same', JSON.stringify([q.cells, d.cells, p.cells]) === '[["2"],["9"],["29%"]]' && q.foot[0] === '2' && d.foot[0] === '9' && p.foot[0] === '29%', JSON.stringify([q, d, p]));
   }
-  check('1 the outcome board lists CONNECTED, NO ANSWER, MISSED with their dials', !!c.out && JSON.stringify(colOf(c.out, 'Outcome').cells.map((o, i) => [o, colOf(c.out, 'Dials').cells[i]])) === '[["CONNECTED","3"],["NO ANSWER","6"],["MISSED","1"]]', c.out ? JSON.stringify(c.out.rows) : 'not found');
+  check('1 the outcome board lists CONNECTED, NO ANSWER, MISSED with their portfolio dials (the call off the book is not there)', !!c.out && JSON.stringify(colOf(c.out, 'Outcome').cells.map((o, i) => [o, colOf(c.out, 'Majaribio').cells[i]])) === '[["CONNECTED","2"],["NO ANSWER","6"],["MISSED","1"]]', c.out ? JSON.stringify(c.out.rows) : 'not found');
   const s = await callsSlide(page);
   check('1 the calls slide is built', !!s && s.rows.length >= 2, s ? '' : 'no slide with id calls');
   if (s) {
@@ -201,15 +207,16 @@ const callsSlide = async page => {
   const page = await open('notRun');
   const c = await callsTab(page);
   check('2 the screen draws (tiles, boards)', c.html > 2000 && !!c.cat && !!c.out, 'view length ' + c.html);
-  check('2 the Reached tile is a dash that names the file', c.tiles.Reached && c.tiles.Reached[0] === '—' && /waits for db\/RUN-ME-088/.test(c.tiles.Reached[1]), JSON.stringify(c.tiles.Reached));
-  check('2 the Calls tile is the figure it always was', c.tiles.Calls && c.tiles.Calls[0] === '8' && /10 dials/.test(c.tiles.Calls[1]), JSON.stringify(c.tiles.Calls));
+  check('2 the Calls tile is a dash that names the file and still counts the majaribio', !!c.tiles.Calls && c.tiles.Calls[0] === '—' && /waits for db\/RUN-ME-088 · 9 majaribio/.test(c.tiles.Calls[1]), JSON.stringify(c.tiles.Calls));
+  check('2 the Reached % tile is a dash', !!c.tiles['Reached %'] && c.tiles['Reached %'][0] === '—', JSON.stringify(c.tiles['Reached %']));
+  check('2 Portfolio is as it was', !!c.tiles.Portfolio && c.tiles.Portfolio[0] === '7', JSON.stringify(c.tiles.Portfolio));
   check('2 the red line names the file', c.notes.some(n => /bad/.test(n[0]) && /db\/RUN-ME-088-reached-is-a-conversation\.sql/.test(n[1])));
-  check('2 the rule line does not claim a minimum', !c.notes.some(n => /Reached = a number spoken to/.test(n[1])));
+  check('2 the rule line does not claim a minimum', !c.notes.some(n => /for over 5 seconds|zaidi ya sekunde 5/.test(n[1])), JSON.stringify(c.notes));
   if (c.cat) {
-    const r = colOf(c.cat, 'Reached'), p = colOf(c.cat, 'Reached %'), k = colOf(c.cat, 'Calls');
-    check('2 by category: the Reached cells and their total are BLANK, not 0 and not the old figure', r.cells.every(x => x === '') && r.foot.every(x => x === ''), JSON.stringify([r.cells, r.foot]));
+    const q = colOf(c.cat, 'Calls'), p = colOf(c.cat, 'Reached %'), d = colOf(c.cat, 'Majaribio');
+    check('2 by category: the Calls cells and their total are BLANK, not 0 and not the old figure', q.cells.every(x => x === '') && q.foot.every(x => x === ''), JSON.stringify([q.cells, q.foot]));
     check('2 by category: the Reached % cells and their total are BLANK', p.cells.every(x => x === '') && p.foot.every(x => x === ''), JSON.stringify([p.cells, p.foot]));
-    check('2 by category: Calls are as they were (7 and 1, total 8)', JSON.stringify(k.cells) === '["7","1"]' && k.foot[0] === '8', JSON.stringify([k.cells, k.foot]));
+    check('2 by category: Majaribio are counted all the same (9, total 9)', JSON.stringify(d.cells) === '["9"]' && d.foot[0] === '9', JSON.stringify([d.cells, d.foot]));
   }
   const s = await callsSlide(page);
   check('2 the calls slide is built', !!s && s.rows.length >= 2);
@@ -263,9 +270,9 @@ const callsSlide = async page => {
     await page.click('#ofHits .ofhit');
     await page.waitForFunction(() => window.S && S.args && S.args.user === 'CAROLINE PETRO' && (S.rows || []).length > 0, null, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(400);
-    const tbl = await page.evaluate(() => ({ user: S.args.user, names: (S.rows || []).map(r => r.name), old: (S.rows || []).filter(r => r.old).map(r => [r.name, r.calls]), text: document.getElementById('view').textContent }));
+    const tbl = await page.evaluate(() => ({ user: S.args.user, names: (S.rows || []).map(r => r.name), old: (S.rows || []).filter(r => r.old).map(r => [r.name, r.calls, r.nonPortfolio]), text: document.getElementById('view').textContent }));
     check('3 her officer table lists her under HR\'s name', tbl.user === 'CAROLINE PETRO' && tbl.names.includes('CAROLINE PETRO'), JSON.stringify(tbl.names));
-    check('3 and ONE unnamed line for her team\'s old registrations, holding the call the typed-name registration made', tbl.old.length === 1 && /Usajili wa zamani \/ Old registrations/.test(tbl.old[0][0]) && tbl.old[0][1] === 1, JSON.stringify(tbl.old));
+    check('3 and ONE unnamed line for her team\'s old registrations, holding the number the typed-name registration rang (off the book: no Call of its own)', tbl.old.length === 1 && /Usajili wa zamani \/ Old registrations/.test(tbl.old[0][0]) && tbl.old[0][1] === 0 && tbl.old[0][2] === 1, JSON.stringify(tbl.old));
     check('3 no typed name is on the screen, in the table or around it', TYPED.every(t => !tbl.names.includes(t)) && !typedOn(tbl.text), JSON.stringify(tbl.names));
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'calls-names.png'), fullPage: false }); }
   } catch (e) { check('3 the names section ran to its end', false, String((e && e.message) || e)); }

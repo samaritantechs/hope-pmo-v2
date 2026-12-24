@@ -148,6 +148,12 @@ test('A FIGURE NOBODY KNOWS IS A DASH WITH NOTHING UNDER IT, AND A DAY WITH NO C
   assert.deepEqual([roleUnknown.tiles[1].v, roleUnknown.tiles[1].s], [DASH, '']);
 });
 
+test('A GMO\'S LINE SHOWS THEIR ZONE WHERE A TEAM STOOD (the page\'s own drawing, RUN): the zone the server sent, every other line its team', () => {
+  const r = drawn({ ...ANSWER, users: [OFFICER, { ...OFFICER, name: 'GMO ONE', position: 'GMO', team: 'KONGOWE', zone: 'DAR CENTER' }] });
+  assert.ok(r.html.includes('<td>GMO ONE<div style="color:var(--soft);font-size:10.5px">DAR CENTER<br>GMO</div></td>'), 'name, zone, role');
+  assert.ok(r.html.includes('<td>' + OFFICER.name + '<div style="color:var(--soft);font-size:10.5px">KONGOWE<br>Officer</div></td>'), 'an officer keeps the team');
+});
+
 test('RIPOTI DRAWS THE CUSTOMERS TALKED TO AS SIMU AND THE PORTFOLIO DIALS AS MAJARIBIO: in the widgets and in every officer\'s row, never the dials of every kind or the numbers reached of every kind', () => {
   assert.ok(a > 0 && b > a && RIPOTI.length > 4000, 'the Ripoti drawing code is found');
   // the widgets (handbook Part 216): Majaribio first, then Simu, as the owner listed them
@@ -201,10 +207,11 @@ test('THE SERVER SAYS THE RULE THE PHONE COUNTS BY, AND MAKES THE TWO FIGURES IN
 
 test('CALL REPORTS, BY TEAM: the table draws the team\'s manager where it drew the branch, the server reads the manager through the one reading of a role cell, and no read is added', () => {
   const src = bare(REPORTS);
-  const i = src.indexOf("board('clTeam','Kwa timu / By team', 'portfolio vs non-portfolio per team', d.teams||[],");
+  const i = src.indexOf("board('clTeam','Kwa timu / By team', 'customers talked to and portfolio dials; Portfolio and Non-portfolio are numbers rung', teamRows,");
   assert.ok(i > 0, 'the By team board is found');
   const board = src.slice(i, i + 700);
-  assert.ok(board.includes("[col('manager','Manager'), col('team','Team'), col('calls','Calls','num'), col('dials','Dials','num'), col('duration','Talk time','dur'),"), 'the manager stands first, where the branch stood: ' + board.slice(0, 260));
+  assert.ok(board.includes("[col('manager','Manager'), col('team','Team'), col('calls','Calls','num'), col('dials','Majaribio','num'), col('duration','Talk time','dur'),"), 'the manager stands first, where the branch stood: ' + board.slice(0, 260));
+  assert.ok(src.includes("var teamRows = (d.teams||[]).map(function(x){ return Object.assign({}, x, { calls: x.pfCalls, dials: x.pfDials }); });"), 'Calls and Majaribio are Ripoti\'s own two figures (23 Dec 2026)');
   assert.ok(!board.includes("col('branch'"), 'and the branch is not drawn in this table any more');
   const core = bare(CORE);
   assert.ok(core.includes("import { leaderCell } from './parse.js';"), 'a role cell is read by the one definition of who it names');
@@ -223,12 +230,12 @@ test('CALL REPORTS, BY TEAM: the table draws the team\'s manager where it drew t
 test('THE HELPER IS TOLD THE SAME (the standing order of 1 Dec: a change staff see teaches Claudian-PMO in the same commit): the card, the glossary and the two ready answers say what Ripoti counts', async () => {
   const cards = read('api/_lib/claudian-cards-data.js');
   const card = cards.slice(cards.indexOf('id: "calls-count-and-reached"'), cards.indexOf('id: "calls-search-book"'));
-  assert.ok(card.includes("On the phone's Ripoti a call (Simu) is a customer talked to: a portfolio number spoken to longer than the minimum seconds"), 'the knowledge card');
+  assert.ok(card.includes("On the phone's Ripoti, the web's Call Reports and the Legal calls slide a call (Simu) is a customer talked to: a portfolio number spoken to longer than the minimum seconds"), 'the knowledge card');
   assert.ok(card.includes('Majaribio are all dials to portfolio numbers') && card.includes('Reached % is calls over portfolio numbers rung'));
-  assert.ok(card.includes('On the web, Call Reports counts every number rung once a day'), 'and it tells the web tab apart, which still counts numbers rung');
+  assert.ok(!card.includes('counts every number rung once a day'), 'the web tab is no longer told apart: it counts the same (23 Dec 2026)');
   const glossary = read('api/_lib/claudian-knowledge.js');
-  assert.ok(glossary.includes("on the phone\\'s Ripoti and the HOPE Calls slide a call (Simu) is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day, and Majaribio are all portfolio dials."), 'the glossary the model reads on every question');
-  assert.ok(glossary.includes('out of numbers rung (on Ripoti and the slide: of portfolio numbers).'));
+  assert.ok(glossary.includes("A CALL (Simu) on the phone\\'s Ripoti, Call Reports and the calls slides is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day; Majaribio are all portfolio dials."), 'the glossary the model reads');
+  assert.ok(glossary.includes('out of numbers rung (there: of portfolio numbers).'));
   // the glossary rides in the front of EVERY question: what was added for this is short (the card carries the detail), and the front keeps room under its ceiling
   const know = await import('../api/_lib/claudian-knowledge.js');
   // 2,900 when Ripoti's lines went in (#868: about 240 characters for them, no more). 3,450 since Part 187 (1 Dec): the owner asked the helper to know HOPE's loan sizes and the two marks beside a customer's
@@ -241,7 +248,7 @@ test('THE HELPER IS TOLD THE SAME (the standing order of 1 Dec: a change staff s
   assert.ok(leader.includes('Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku)') && leader.includes('Majaribio chini yake (kila upigaji kwa namba za portfolio)'), 'the leader\'s ready answer, Swahili');
   assert.ok(leader.includes('Simu (customers talked to: portfolio numbers spoken to for longer than {minSecs} seconds, once a day), Majaribio under it (every dial to a portfolio number)') && leader.includes('Reached % is Simu out of the portfolio numbers rung.'), 'and English');
   const reached = faq.slice(faq.indexOf("id: 'reached'"), faq.indexOf("id: 'percentages'"));
-  assert.ok(reached.includes('Kwenye Ripoti ya HOPE Calls inahesabiwa kwa namba za portfolio pekee') && reached.includes('On the Ripoti of HOPE Calls it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang.'));
+  assert.ok(reached.includes('Kwenye Ripoti ya HOPE Calls, Call Reports na slaidi za simu inahesabiwa kwa namba za portfolio pekee') && reached.includes('On the Ripoti of HOPE Calls, on Call Reports and on the calls slides it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang.'));
   const data = bare(read('api/_lib/claudian-data.js'));
   assert.ok(data.includes("today customers talked to ' + talked(ofDay('pfCalls')) + ', portfolio dials ' + said(ofDay('pfDials'))"), 'the helper\'s own-calls line reads the report\'s own two figures');
   assert.ok(data.includes("const talked = v => (rk ? said(v) : 'not known');"), 'and never says a figure the report says is not known');

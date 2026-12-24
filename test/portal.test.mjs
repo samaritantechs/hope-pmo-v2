@@ -10598,10 +10598,10 @@ test('a record carries the leader\'s name and position as text', () => {
   assert.equal(rec.basis, 600);
   assert.equal(rec.pct, 50);
 
-  // All three metrics, both scopes, all three periods.
+  // All three metrics, both scopes; the week only (the month and the year are added up from the books, never stored).
   assert.deepEqual([...new Set(rows.map(r => r.metric))].sort(), ['collection', 'recovery', 'sales']);
   assert.deepEqual([...new Set(rows.map(r => r.scope))].sort(), ['leader', 'team']);
-  assert.deepEqual([...new Set(rows.map(r => r.period))].sort(), ['month', 'week', 'year']);
+  assert.deepEqual([...new Set(rows.map(r => r.period))].sort(), ['week']);
 });
 
 test('a leader holding several teams is one record, added up', () => {
@@ -15616,7 +15616,7 @@ test('expdf leader card: the leader\'s own calls and comments on their own custo
   assert.equal(t2.recovered, 500); assert.equal(t2.pct, 25); assert.equal(t2.recoveredCustomers, 1);
   // Calls: today's two dials to A2 are ONE call; yesterday's call to the guarantor's number counts
   // by the number dialled; BIKE's customer, last week, the non-portfolio call and Juma's call do not.
-  assert.equal(t2.calls, 2); assert.equal(t2.dials, 3); assert.equal(t2.talk, 210); assert.equal(t2.connected, 2);
+  assert.equal(t2.calls, 2); assert.equal(t2.dials, 3); assert.equal(t2.talk, 210);
   assert.equal(t2.reached, 1);
   assert.equal(d.rows[0].calls, 2); assert.equal(d.rows[0].dials, 3); assert.equal(d.rows[0].lastCall, TODAY);
   // Comments: two of BOSS's on A2 this week; the newest is carried on the row.
@@ -16139,11 +16139,12 @@ test('leaderStaffIdSet: a signed-in leader links their code to the staff ID they
   assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, 'GMO/011/2026');
 });
 
-test('leaderStaffIdSet: a staff ID that another person\'s sign-in already carries is refused in words, and nothing is written; the same person\'s other code is not another person', async () => {
+test('leaderStaffIdSet: a staff ID that another sign-in which could be that person carries is refused in words, and nothing is written; the same person\'s other code is not another person', async () => {
   const t = tables();
   t.staff_registry = [{ id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' }];
   t.access_codes.push({ code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
-  t.access_codes.push({ code: 'BETA1', name: 'BETA LEADER', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
+  // one word of the two names in common, so it could be that person and the system does not choose (Part 314; a holder with none in common is test/staff-id-whose.test.mjs)
+  t.access_codes.push({ code: 'BETA1', name: 'KIBO BETA', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
   const db = fakeDb(t);
   const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
   await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW),

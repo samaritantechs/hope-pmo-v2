@@ -15,7 +15,8 @@
         team inside it keeps the zone; choosing another zone drops the team;
      5. a tap on a date opens that date box (showPicker is asked for), and a new date asks the server again;
      6. the picture's file name carries the zone;
-     7. no page error.
+     7. a GMO's line reads name, ZONE and role, every other line name, team and role (the owner, 23 Dec 2026);
+     8. no page error.
 
    Lives OUTSIDE test/ on purpose (it needs a browser). To run it:
 
@@ -57,7 +58,7 @@ const PEOPLE = [['RZ01/2026', 'JUMA ISSA', 'KON123', 'dA'], ['RZ02/2026', 'NEEMA
 const phoneOf = i => '071200090' + i;
 const db = fakeDb({
   teams: TEAMS,
-  access_codes: [{ code: 'BOSS1', name: 'ASHA BOSS', role: 'MANAGEMENT', teams: [], tabs: [] }],
+  access_codes: [{ code: 'BOSS1', name: 'ASHA BOSS', role: 'MANAGEMENT', teams: [], tabs: [] }, { code: 'GMO1C', name: 'GMO ONE', role: 'GMO', teams: [], tabs: [] }],
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'RIPOTI_VISIBILITY', value: '-' }],
   repayment_snapshots: [], defaulter_snapshots: [], followup_comments: [], followup_status: [], loans: [], call_users: [], call_logs: [],
   received_payments: [], complaints: [], customer_locations: [],
@@ -191,7 +192,28 @@ try {
     check('6 ' + P + 'and its caption names the zone, with no drop-down in it', /Zone DAR CENTER/.test(pic.body) && !/<select/.test(pic.body), pic.body.slice(0, 200));
     await ctx.close();
   }
-  check('7 no page error', !errs.length, errs.join(' | '));
+  // a GMO signs in on a phone: the leader's Ripoti lists their line with the zone where a team stood
+  await callApi(db, 'api_callRegister', ['dG', '', '', 'GMO1C', '0788111333'], NOW);
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 820 } });
+    await signedInThisWeek(ctx);
+    const page = await ctx.newPage();
+    page.on('pageerror', e => errs.push('gmo: ' + String(e)));
+    page.setDefaultTimeout(9000);
+    await page.goto(base + '/');
+    await wait(page, () => !!document.getElementById('listQ') && typeof S === 'object' && !!S.entered);
+    await page.waitForTimeout(500);
+    await page.click('#tabReports');
+    await wait(page, () => !!document.querySelector('.otable'));
+    await page.evaluate(([f, t]) => { S.repFrom = f; S.repTo = t; renderReports(); }, [YESTERDAY, TODAY]);
+    await wait(page, () => [...document.querySelectorAll('.otable tbody tr td:first-child')].some(td => /GMO ONE/.test(td.innerText)));
+    const lines = await page.evaluate(() => [...document.querySelectorAll('.otable tbody tr td:first-child')].map(td => td.innerText.split('\n').map(x => x.trim()).filter(Boolean).join(' | ')));
+    check('7 the GMO\'s line reads name, zone, role', lines.some(l => l === 'GMO ONE | DAR CENTER | GMO'), JSON.stringify(lines));
+    check('7 an officer\'s line still reads name, team, role', lines.some(l => l === PEOPLE[0][1] + ' | KONGOWE | Officer'), JSON.stringify(lines));
+    await shot(page, 'ripoti-gmo-zone.png');
+    await ctx.close();
+  }
+  check('8 no page error', !errs.length, errs.join(' | '));
 } finally {
   await browser.close();
   await new Promise(r => srv.close(r));
