@@ -248,6 +248,16 @@ export async function officersReachAsk(db, nowMs, day, min, budgetMs = REACH_BUD
     return got && !got.missing ? got : null;
   } catch (e) { return null; }
 }
+/** THE YARDSTICK THIS PROCESS ALREADY HOLDS FOR THE DAY, OR NOTHING: never a question to the database, never a wait. For the phone's SYNC (handbook Part 319):
+    the owner's condition for keeping the stars fresh while the app stays open was that it adds no load to the sync. */
+export function officersReachHeld(db, nowMs, day, min) {
+  try {
+    const m = db ? reachMemo.get(db) : null;
+    if (!m || m.day !== day || m.min !== min || !m.value) return null;
+    const age = nowMs - m.at;
+    return age >= 0 && age < REACH_STALE_MS ? m.value : null;
+  } catch (e) { return null; }
+}
 /** For the tests: forget what is held for a database. */
 export function _clearOfficersReach(db) { reachMemo.delete(db); }
 

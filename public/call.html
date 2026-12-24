@@ -1170,6 +1170,13 @@ function versionPing_(){
   srv('api_callSync', DEV, []).then(function(r){ if (r && r.ok) { summaryVersionCheck_(r.dataVersion); listVersionCheck_(r.dataVersion); } })
     .catch(function(){});
 }
+/* THE OFFICER'S STARS FOLLOW THE SYNC WHILE THE APP STAYS OPEN (handbook Part 319). The server sends them only when it already holds today's average, and
+   says nothing otherwise: the header then keeps what it shows. A leader's stars are last week's and are never sent here. */
+function starsFromSync_(r){
+  if (!S.boot || !r || r.starsBasis !== 'avg') return;
+  ['stars','starsPct','starsBasis','starsOwn','starsAvg','starsN'].forEach(function(k){ S.boot[k] = r[k]; });
+  callStarsPaint_(S.boot);
+}
 function doSync(){
   if (!S.boot) return Promise.resolve({ ok:true, added:0 });
   var nb = nativeBridge();
@@ -1187,6 +1194,7 @@ function doSync(){
       setSyncStatus('ok');
       summaryVersionCheck_(r.dataVersion);   // an upload while the officer was working
       listVersionCheck_(r.dataVersion);      // ...and the lists it changed, dropped at once
+      starsFromSync_(r);                     // an officer's stars follow today's calls
       // No forced list reload here on purpose. Freshness is a per-device rolling cooldown (see
       // sourceFresh_ / setView) -- a call just made by the officer syncing successfully isn't
       // reason enough to reload the list they're looking at, especially on unstable connections.
@@ -1364,7 +1372,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-24-b';
+var CALL_BUILD = '2026-12-24-c';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer

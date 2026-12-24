@@ -22,6 +22,7 @@
      C. the HOPE Loan switch is gone from the phone's header;
      D2. the week's points under the stars (handbook Part 287; the owner, 22 Dec 2026: "At opening the star reating details - points update should show there
         too"): drawn under the stars on a tap, a leader's with a performance line, what is next with its bar, a failure said; on a small phone the card scrolls;
+     D3. and a sync while the app stays open brings the new stars to the header, with no new start-up (handbook Part 319);
      D. the real call API: three officers of two teams and a leader ring customers; each officer's handset shows their own customers talked to
         against the average of the three (the leader's calls count for nobody's average), the leader's handset shows last week against target,
         and on a database where db/RUN-ME-103 has not been run an officer's handset shows no stars and works as before.
@@ -493,6 +494,23 @@ if (NEAR_MIDNIGHT) {
     }
     await x.ctx.close();
   }
+  /* D3. WHILE THE APP STAYS OPEN (handbook Part 319; the owner, 24 Dec 2026): the officer talks to two more of their customers, and the next sync brings the new stars
+     to the header with no new start-up. The average is the one this server already holds. */
+  const y = await openAs('dB');
+  const before = await callStarsState(y.page);
+  await y.page.evaluate((t) => {
+    window.HopeCalls = { hasCallLogPermission: () => '1', setWatermark: () => {},
+      getCalls: () => JSON.stringify([['0712000004', 20], ['0712000002', 30], ['0712000003', 40]].map((c, i) => ({ ts: t + i * 1000, dur: c[1], dir: 'out', num: c[0] }))) };
+  }, T1 + 100000);
+  await y.page.evaluate(() => doSync());
+  await y.page.waitForTimeout(300);
+  const after = await callStarsState(y.page);
+  await y.page.click('#callStars');
+  await y.page.waitForTimeout(150);
+  const yk = await cardState(y.page);
+  check('D3 dB: the sync brings the new stars while the app stays open (2 stars before, 5 after: 3 customers against the average 2)', before.sub === 'Chini' && !after.hidden && after.sub === 'Bora'
+    && (yk.lines[0] || '').startsWith('Leo umeongea na wateja 3 ') && (yk.lines[2] || '').startsWith('Uko 150% '), JSON.stringify([before.sub, after.sub, yk.lines]));
+  await y.ctx.close();
   const l = await openAs('dL');
   const lh = await callStarsState(l.page);
   await l.page.click('#callStars');

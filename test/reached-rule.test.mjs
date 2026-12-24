@@ -320,7 +320,8 @@ const CORE = jsCode(read('api/_lib/call-core.js')), PORTAL = jsCode(read('api/_l
 
 test('one definition: every rollup is given the minimum, the outcome is decided in one place, and the portal keeps no second copy', () => {
   const uses = CORE.match(/callRollupRows\([^\n]*/g) || [];
-  assert.equal(uses.length, 4, 'the definition and its three callers: ' + uses.length);
+  assert.equal(uses.length, 5, 'the definition and its four callers: ' + uses.length);
+  assert.match(CORE, /callPortfolioFigures\(callRollupRows\(todays, \(\) => cu\.user_id, min\)\)\.pfCalls/, 'the stars the sync sends back count by the same minimum (handbook Part 319)');
   assert.match(CORE, /export function callRollupRows\(logs, keyOf = r => r\.user_id, min = CALL_MIN_SECS_DEFAULT\) \{/);
   // since 12 Dec 2026 (Part 213) `roll` is named once and reused for the phone's own day AND an officer's own stars (callPortfolioFigures), never computed twice;
   // since 13 Dec (Part 216) the minimum is named once too, because the officers' average is asked for by the same minimum the officer's own figure is counted by

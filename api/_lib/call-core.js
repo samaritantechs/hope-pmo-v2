@@ -38,7 +38,7 @@ import { noticeRefsAsk, noticeSetWithin, markInPlace, NOTICE_PHONE_WAIT_MS } fro
 /* THE EXTRA-FOLLOWUP MARK (handbook Part 179: a circled 18 then, a red + in a circle since Part 184 and its addendum 1; the flag is still x18): one cached set of the REFs in Extra followup, asked of one database function once for the whole process -- see extra-marks.js. Started and awaited
    exactly where the d's set is, in the same budget, and never for a list that cannot carry a mark. */
 import { extraRefsAsk, extraSetWithin, markExtraInPlace, EXTRA_PHONE_WAIT_MS } from './extra-marks.js';
-import { starsFromPctOfTarget, leaderStarsDetail, officersReachAsk, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
+import { starsFromPctOfTarget, leaderStarsDetail, officersReachAsk, officersReachHeld, officerStarsOf, officersReachMissing, REACH_MISSING_NOTE } from './stars.js';
 import { roleAverages, markLow, legendOf, roleKeep, roleBaselineBegin, roleBaselineEnd, ROLE_NOTE } from './role-reach.js';
 import { ripotiRuleAsk, allowOf, levelOf, viewNoteOf, allowSigOf } from './ripoti-view.js';
 import { foFeedbackCategory, foFeedbackMissing, FO_FEEDBACK_MSG_MAX, FO_FEEDBACK_CATEGORIES } from './fo-feedback.js';
@@ -2314,6 +2314,18 @@ function phoneIndexBuild(lists, cm) {
   return byNum;
 }
 const OUTCOMES = { CONNECTED: 1, MISSED: 1, REJECTED: 1, BLOCKED: 1 };
+/* THE OFFICER'S STARS, KEPT FRESH WHILE THE APP STAYS OPEN (handbook Part 319; the owner, 24 Dec 2026: "YES" to that, with no load added to the sync).
+   The phone sends the week's calls every time, so today's own count is already in hand, and it is counted by the one definition (callPortfolioFigures).
+   The day's average is only the one this server already holds (officersReachHeld: nothing is asked and nothing is waited for); without it the answer says
+   nothing about stars and the phone keeps what it shows. Officers only: a leader's stars are last week's, a lost phone has none. */
+function starsAtSync_(db, cu, records, nowMs, minSetting) {
+  if (cu.is_leader || isLostRole(cu.role)) return null;
+  const day = todayKey(nowMs), min = callMinSecsOf(minSetting);
+  const reach = officersReachHeld(db, nowMs, day, min);
+  if (!reach) return null;
+  const todays = records.filter(r => r.call_date === day).map(r => ({ phone: r.phone, duration: r.duration, portfolio: r.portfolio, outcome: r.outcome }));
+  return { ...officerStarsOf(callPortfolioFigures(callRollupRows(todays, () => cu.user_id, min)).pfCalls, reach), starsBasis: 'avg' };
+}
 async function sync(db, [dev, calls], nowMs, ctx) {
   const cu = await userByDeviceSoft(db, dev);
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
@@ -2336,7 +2348,7 @@ async function sync(db, [dev, calls], nowMs, ctx) {
   /* NEW_NUMBER_VERSION rides in the same round trip: recording an "Ana namba nyingine"
      number moves it, and it is part of the phone index's cache key below, so the index is
      never stale for the call the officer makes the minute after recording the number. */
-  const vs = await settingsMany(db, ['DATA_VERSION', 'NEW_NUMBER_VERSION']);
+  const vs = await settingsMany(db, ['DATA_VERSION', 'NEW_NUMBER_VERSION', 'CALL_MIN_SECS']);   // CALL_MIN_SECS rides the same one query (starsAtSync_)
   const rawVersion = vs('DATA_VERSION') || '';
   // What the handset compares carries its scope (handsetVersion_); the index key stays the raw stamp.
   const dataVersion = handsetVersion_(rawVersion, user.teams);
@@ -2397,7 +2409,8 @@ async function sync(db, [dev, calls], nowMs, ctx) {
   const { error: e2 } = await db.from('call_users')
     .update({ last_sync: new Date(nowMs).toISOString(), last_ts: wm }).eq('user_id', cu.user_id);
   if (e2) throw new Error(e2.message);
-  return { ok: true, added, dup: batchDup + (records.length - added), watermark: wm, portfolio: pf, nonPortfolio: npf, dataVersion };
+  return { ok: true, added, dup: batchDup + (records.length - added), watermark: wm, portfolio: pf, nonPortfolio: npf, dataVersion,
+    ...starsAtSync_(db, cu, records, nowMs, vs('CALL_MIN_SECS')) };
 }
 
 /* ---------- comments / follow-up ---------- */
