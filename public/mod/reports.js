@@ -1491,7 +1491,7 @@ VIEWS.perf = function(){
       .concat(books ? [] : [col('recorded_at','Recorded','dt')]);
     S.foot = books
       ? 'Imejumlishwa kutoka vitabuni, kama Ripoti ya Mwaka; mwaka ni wastani wa asilimia za miezi yake. / Added up from the books, as the Annual report; a year\'s % is the average of its months.'
-      : 'Imehifadhiwa wakati ripoti ya wiki ilipofunguliwa. / Written when the weekly report is opened.';
+      : 'Imehifadhiwa na ripoti ya wiki; wiki iliyopita inajihifadhi yenyewe. / Written by the weekly report; last week saves itself.';
   });
 };
 
