@@ -18,7 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
-| A185 | 24 Dec 2026 | "YES" (officers' stars to update while HOPE Calls stays open, with no load added to the sync) | NOT STARTED: being built next | `CHAT.md` section 2 |
+| A185 | 24 Dec 2026 | "YES" (officers' stars to update while HOPE Calls stays open, with no load added to the sync) | DONE: the sync brings an officer's stars from the calls it carries and the average the server already holds | #1041; Part 319; `api/_lib/call-core.js` |
 | A184 | 24 Dec 2026 | "we cant depend on ◀ for last week report data bro - its should always be available" | DONE: the last week's record saves itself, nightly and when the portal is opened; nothing on upload or the calls app | #1040; Part 318; `api/keep-week.js` |
 | A183 | 24 Dec 2026 | "sales target is 25m a week per team - daily 5m" · "1000000 is a monthly sales target" (read as 100,000,000) | BUILT-WAITING: the built-in figures are 25m a week, 100m a month, 5m a day; a stored Settings figure wins, so the owner runs the statement in `CHAT.md` section 8 | #1039; handbook Part 317 |
 | A182 | 24 Dec 2026 | "Am not yet seeing internet usage" (mobile data in Bundle Reports) · "no single data, isnt it a case of permission issue" | BUILT-WAITING: each company phone sends its own figures once a day after auto updates are allowed; `db/RUN-ME-137` run on 24 Dec; on Android 15 or newer the phone needs *Allow restricted settings* first (shown on the notice); Bundle Reports lists the phones still waiting. No figure from a real phone seen yet | #1037, #1038; handbook Part 316 and addendum 1; CHAT.md section 8 |

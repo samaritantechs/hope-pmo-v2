@@ -97,9 +97,10 @@ test('THE FIVE WORDS ARE THE PAGES\' OWN, in their order: the phone\'s and the p
 });
 
 test('THE TWO YARDSTICKS ARE THE ONES THE SERVER MEASURES BY: an officer against the average of the officers calling today (the average itself reads 100%), a leader on last full week against target', () => {
-  assert.match(ENTRY.en.a, /A field officer in HOPE Calls is measured on the customers talked to today against the average of the officers calling today \(100% is the average\); a leader on last full week against target\./);
-  assert.match(ENTRY.sw.a, /Afisa kwenye HOPE Calls hupimwa kwa wateja alioongea nao leo dhidi ya wastani wa maafisa wanaopiga leo \(100% ni wastani\); kiongozi kwa wiki kamili iliyopita dhidi ya malengo\./);
-  assert.match(ENTRY.en.a, /On the phone, tap the stars for the numbers\./); assert.match(ENTRY.sw.a, /Kwenye simu, gusa nyota kuona namba\./);
+  // (reworded 24 Dec 2026, handbook Part 319: an officer's stars now move while the app is open)
+  assert.match(ENTRY.en.a, /A HOPE Calls officer: customers talked to today against the average of officers calling today \(100% is the average\), updating while the app is open; a leader: last full week against target\./);
+  assert.match(ENTRY.sw.a, /Afisa wa HOPE Calls: wateja alioongea nao leo dhidi ya wastani wa maafisa wanaopiga leo \(100% ni wastani\), zinabadilika app ikiwa wazi; kiongozi: wiki kamili iliyopita dhidi ya malengo\./);
+  assert.match(ENTRY.en.a, /Tap the stars on the phone for the numbers\./); assert.match(ENTRY.sw.a, /Gusa nyota kwenye simu kuona namba\./);
   // the code: an officer who talked to exactly the average of the officers calling today reads 100%, which the answer's own lines put at the fourth level
   const at = officerStarsOf(5, { officers: 3, reached: 15 });
   assert.equal(at.starsPct, 100); assert.equal(at.stars, 4); assert.equal(at.starsAvg, 5); assert.equal(at.starsN, 3);
@@ -107,7 +108,7 @@ test('THE TWO YARDSTICKS ARE THE ONES THE SERVER MEASURES BY: an officer against
   assert.equal(officerStarsOf(2, { officers: 3, reached: 15 }).stars, 1, '40% of the average is the first');
   assert.deepEqual(Object.values(officerStarsOf(4, null)).filter(v => v != null), [], 'and with no average known there is no level at all');
   // the card says the same two yardsticks (it is what the model is handed when the AI is on)
-  assert.match(CARD.text, /measured on the customers talked to today against the average of the officers calling today in every team \(100% is the average\); a leader on last full week against target/);
+  assert.match(CARD.text, /customers talked to today against the average of officers calling today in all teams \(100% is average\), updating while the app is open; a leader: last full week against target/);
 });
 
 const WAYS = ['Nyota kando ya jina langu zinamaanisha nini?', 'What do the stars beside my name mean?', 'nyota zangu zinamaanisha nini', 'nyota ni nini', 'maana ya nyota',

@@ -19893,3 +19893,19 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **7. Not done, said plainly.** Only the last full week: payments are kept two weeks, so an older week worked out again would come out short. The server at recovery-app runs no `vercel.json` timer: the opened portal does it there. Opening an older week with ◀ still writes it under TODAY's leaders, as before. The live site's door was not asked by this chat: asking it writes to the live book.
 
+## Part 319 -- An officer's stars follow their calls while HOPE Calls stays open (24 Dec 2026)
+
+**1. The order.** The owner, 24 Dec 2026: "YES", to "Do you want me to change HOPE Calls so that officers' stars update while the app stays open? I would first make sure it adds no load to the sync."
+
+**2. What there was.** The header's stars were drawn from the start-up's answer alone. The five-minute sync and coming back to the app did not redraw them, and the Android app does not start afresh on coming back, so a phone left open all day showed the morning's stars.
+
+**3. Built** (`api/_lib/call-core.js` `starsAtSync_`, `api/_lib/stars.js` `officersReachHeld`, `public/call.html` `starsFromSync_`; `CALL_BUILD 2026-12-24-c`). The phone sends the week's calls at every sync, so the server already has today's: it counts the customers talked to among them by the one definition (`callPortfolioFigures`, the minimum seconds read in the settings question the sync already asked) and measures them against the day's officer average **it already holds** from start-ups (`officersReachHeld`: never a question to the database, never a wait). The answer carries the same six fields as the start-up; the page puts them over the start-up's and redraws the header, and the card a tap opens reads them.
+
+**4. Read as, and the limits.** Officers only: a leader's stars are last full week's. A server that holds no average for today, or only one older than half an hour, says nothing about stars and the phone keeps what it shows (start-ups through the day keep one fresh). The count is made from the phone's own log against the day's lists as they stand, so it can differ by one from the start-up's (stored) count when a customer's list changed during the day. A browser without a call log is as before.
+
+**5. Cost.** No database question added to the sync and nothing waited for. One more name in the settings question it already makes.
+
+**6. Checked.** `test/stars-sync.test.mjs` (new), `tools/browser-checks/portal-call-stars.mjs` with a new step D3 in a real browser (91 passed), `test/speed.test.mjs` unchanged, the whole `npm test`.
+
+**7. Not done.** The week's points under the stars are asked for by the tap, as before.
+
