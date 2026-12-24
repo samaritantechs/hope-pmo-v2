@@ -168,21 +168,21 @@ export function bestFirst(rows) {
     || num(b.value) - num(a.value));
 }
 
-/** Stamp the week that `dateKey` falls in. Fire and forget. */
+/** Stamp the week that `dateKey` falls in. Never throws, and most callers do not wait. One that must know (keepLastWeek) awaits the answer: false when it was not written. */
 export function recordPerformance(db, teams, teamRows, dateKey, nowMs = Date.now(), salesTarget = null) {
   try {
     const leadBy = {};
     for (const t of teamRows || []) leadBy[K(t.team)] = t;
     const rows = recordsFor(teams || [], leadBy, dateKey || todayKey(nowMs), salesTarget);
-    if (!rows.length) return;
+    if (!rows.length) return true;
     const stamped = rows.map(r => ({ ...r, recorded_at: new Date(nowMs).toISOString() }));
     /* onConflict on the natural key, so a period in progress is UPDATED as it runs rather than
        written again every time somebody opens the report. A week settles on its final figures
        when it ends, which is exactly how a record of "this week" should behave. */
     const p = db.from('performance_records')
       .upsert(stamped, { onConflict: 'period,period_start,metric,scope,name' });
-    if (p && typeof p.then === 'function') p.then(() => {}, () => {});
-  } catch (e) { /* no table, no permission -- the report it accompanied still stands */ }
+    return p && typeof p.then === 'function' ? p.then(r => !(r && r.error), () => false) : true;
+  } catch (e) { return false; /* no table, no permission -- the report it accompanied still stands */ }
 }
 
 /** The tab: one period at a time, best first. */

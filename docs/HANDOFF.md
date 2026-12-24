@@ -19876,3 +19876,20 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 **6. Checked.** `test/sales-target.test.mjs` (new: the figures, the card, no written-out figure in the server's files, the month report with nothing typed); five older expectations moved from the old figure to the new.
 
 **7. Not done, said plainly.** Last week's saved figures keep the target they were saved with until they are saved again (ledger A184, next).
+
+## Part 318 -- Last week's figures save themselves (24 Dec 2026)
+
+**1. The order.** The owner, 24 Dec 2026: "we cant depend on ◀ for last week report data bro - its should always be available".
+
+**2. What there was.** The week's record (`performance_records`: a line a team and a leader for sales, collection and recovery) was written only as a side effect of the Weekly report being worked out: somebody opening it, stepping it back a week with ◀, or the button *Hifadhi wiki hii*. Best of and a leader's stars read the record as it stands. A week nobody reopened after it ended held the figures of the last day somebody looked, or nothing. (The points report already works a stale week out again for itself: Parts 296 and 309.)
+
+**3. Built** (`api/_lib/portal-core.js` `keepLastWeek`, `api/keep-week.js`, `api/_lib/performance.js`, `vercel.json`, `public/app.html`; `BUILD 2026-12-24-e`). The last full week is worked out the Weekly report's own way and written by the same `recordPerformance`, now awaited here, with the leaders who held the teams on that week's Sunday (`pointsTeamsThen_`). Two things ask for it: a daily timer in `vercel.json` (21:30 UTC, 00:30 East Africa time; a free plan allows one run a day and not more) and the portal page, once, 15 seconds after it opens. `GET /api/keep-week` needs no sign-in: it takes nothing from the asker and answers only the week's date and whether it saved. One row in Settings (`WEEK_KEPT`: week, target, time) is the claim: at most one save in three hours, at once when the weekly sales target has changed, one server of two asked together, and given back when the write fails so that the next ask tries again.
+
+**4. What it changes.** Best of's weekly board and the leaders' stars have last week complete by the Monday, with late files taken in at the next ask. Figures are those the Weekly report shows for that week, so **after a change of sales target last week is re-worked against the new one**, its sales percentages, stars and points with it; payments already marked paid stand.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`, and nothing for a phone. A fresh ask is three small Settings reads; a save is the work of one opening of last week's report, at most once in three hours for the whole company.
+
+**6. Checked.** `test/keep-week.test.mjs` (new: a week nobody opened, the second ask, a late file, a changed target, two asks at once, a failed write, and that upload and the calls app know nothing of it). The whole `npm test`.
+
+**7. Not done, said plainly.** Only the last full week: payments are kept two weeks, so an older week worked out again would come out short. The server at recovery-app runs no `vercel.json` timer: the opened portal does it there. Opening an older week with ◀ still writes it under TODAY's leaders, as before. The live site's door was not asked by this chat: asking it writes to the live book.
+

@@ -986,7 +986,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-24-d';
+var BUILD = '2026-12-24-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2370,6 +2370,8 @@ function start(me){
   pushBarHide_();          // whatever the last sitting left there: pushAsk_ decides afresh for this code
   setTimeout(function(){ tipsStart(); annCheck(); bellRefresh(); pushAsk_(); }, 2500);
   setTimeout(claudianLater_, 7000);        // the helper's bubble: after everything the first screen asked for
+  /* LAST WEEK'S FIGURES SAVE THEMSELVES (handbook Part 318): one quiet ask a while after the page is up. It takes nothing and answers nothing this page uses. */
+  setTimeout(function(){ try { fetch('/api/keep-week', { cache: 'no-store' }).catch(function(){}); } catch (e) {} }, 15000);
   $('#bellBtn').onclick = bellOpen;
   /* THE MAGNIFIER IS TAFUTA MTEJA. It used to open a lighter search drawer while the full
      find-a-customer screen -- the one that says in words whether today's screens can see the

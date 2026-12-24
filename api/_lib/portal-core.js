@@ -6993,6 +6993,46 @@ async function lastWeekTeamRows_(db, week, nowMs, teams = null) {
   const kept = await pointsRead_(() => (teams ? weekTeamRows_(db, week).in('name', teamMatchList(teams)) : weekTeamRows_(db, week)));
   return kept.ok && weekRowsStale_(kept.rows, weekOver_(week)) ? weekRowsAfresh_(db, week, nowMs) : kept;
 }
+/* LAST WEEK'S FIGURES SAVE THEMSELVES (handbook Part 318).
+     "we cant depend on \u25c0 for last week report data bro - its should always be available"   -- the owner, 24 Dec 2026
+   The week's record was written only when somebody opened the Weekly report for that week, and a leader's stars, the helper and Best of read it as it stands, so a week nobody reopened after it ended held a day in
+   the middle of it, or the target of that day. This does what stepping the Weekly report back a week did, by itself: when the portal is opened and by a nightly timer (api/keep-week.js), at most once in KEEP_MS and
+   at once when the sales target has changed. One claim row in Settings lets one server do the work. The leaders are those who held the teams in that week (pointsTeamsThen_). Only the last week: payments are
+   kept two weeks, so the ones before it are no longer whole. Never on /api/upload or /api/call. */
+export const KEEP_WEEK_KEY = 'WEEK_KEPT';
+const KEEP_MS = 3 * 60 * 60 * 1000;
+export async function keepLastWeek(db, nowMs = Date.now()) {
+  const week = accomWeekOf(nowMs), weekEnd = addDaysKey(week, 6);
+  const target = await settingNum(db, 'SALES_TARGET_WEEKLY', await settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
+  const row = await runQuery(() => db.from('settings').select('value').eq('key', KEEP_WEEK_KEY).maybeSingle());
+  if (row && row.error) return { ok: false, week, saved: false };
+  const was = row && row.data ? String(row.data.value == null ? '' : row.data.value) : null;
+  const [wasWeek, wasTarget, wasAt] = String(was || '').split('|');
+  if (wasWeek === week && Number(wasTarget) === target && nowMs - Date.parse(wasAt) < KEEP_MS) return { ok: true, week, saved: false };
+  const mine = week + '|' + target + '|' + new Date(nowMs).toISOString();
+  /* THE CLAIM: written only over what was just read, so of two servers asked at once one goes on and the other leaves. */
+  const claim = was == null
+    ? await db.from('settings').upsert({ key: KEEP_WEEK_KEY, value: mine }, { onConflict: 'key', ignoreDuplicates: true }).select('key')
+    : await db.from('settings').update({ value: mine }).eq('key', KEEP_WEEK_KEY).eq('value', was).select('key');
+  if (!claim || claim.error || !(claim.data && claim.data.length)) return { ok: !(claim && claim.error), week, saved: false };
+  /* the claim is given back when the week was not written, so that the next ask tries again */
+  const giveBack = async () => {
+    try { await db.from('settings').update({ value: was || '' }).eq('key', KEEP_WEEK_KEY).eq('value', mine); } catch (_) { /* it lapses by itself after KEEP_MS */ }
+    return { ok: false, week, saved: false };
+  };
+  try {
+    const held = await readHolders(db, weekEnd, weekEnd);
+    let written = true;
+    await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs, (teams, teamRows, mon, perTarget) => {
+      written = recordPerformance(db, teams, pointsTeamsThen_(teamRows, held, weekEnd), mon, nowMs, perTarget);
+    });
+    if ((await written) === false) throw new Error('performance_records');   // said in the log below, with the claim given back
+    return { ok: true, week, saved: true };
+  } catch (e) {
+    console.error('keepLastWeek: ' + errWords(e));
+    return await giveBack();
+  }
+}
 async function pointsFactsCompute_(db, week, nowMs, only = null, history = null) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();

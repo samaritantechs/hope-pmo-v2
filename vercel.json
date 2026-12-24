@@ -1,4 +1,7 @@
 {
+  "crons": [
+    { "path": "/api/keep-week", "schedule": "30 21 * * *" }
+  ],
   "rewrites": [
     {
       "source": "/",
