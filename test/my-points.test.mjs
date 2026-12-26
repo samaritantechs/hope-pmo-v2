@@ -93,6 +93,44 @@ test('A LEADER\'S PERFORMANCE COMES FROM THE TEAMS THE SHEET NAMES THEM ON, and 
   assert.deepEqual(g.parts, r.parts);
 });
 
+/* THE PMO COLLECTION OFFICER (handbook Part 324; the owner, 26 Dec 2026: "The last column of teams and staff table is PMO COLLECTION!"). Their teams are on their access code, which the registry of teams
+   lays over the sheet's Collection column, so their card finds them as it finds every other leader: the ONE read of the week's record, for their own teams, on their own tap. */
+const PMO_BOOK = () => ({ access_codes: [{ code: 'PC-ONE', name: 'COLETHA PMO', role: 'PMO COLLECTION', teams: ['KONGOWE', 'MBEZI'], tabs: [] }],
+  call_users: book().call_users.concat([U('U8', 'COLETHA PMO', 'PMO COLLECTION', 'DEV-C')]),
+  call_logs: book().call_logs.concat([L('U8', 'COLETHA PMO', '2026-12-16', '255711000010', 30)]) });      // one customer talked to, as the GMO of this book has
+const tablesAsked = async (db, dev) => {
+  const seen = [];
+  const from = db.from.bind(db);
+  db.from = name => { const q = from(name); const inQ = q.in.bind(q); seen.push({ name, ins: [] }); const at = seen[seen.length - 1]; q.in = (k, v) => { at.ins.push([k, v]); return inQ(k, v); }; return q; };
+  const out = await ask(db, dev);
+  return { out, seen };
+};
+
+test('A PMO COLLECTION OFFICER\'S CARD: the teams on their access code give the performance line, the figures are the report\'s row, and the card reads what a GMO\'s card reads and no more', async () => {
+  const { out: c, seen } = await tablesAsked(mk(PMO_BOOK()), 'DEV-C');
+  assert.equal(c.ok, true); assert.equal(c.leader, true, 'the card shows them the performance line');
+  assert.deepEqual(c.parts, { calls: 1, performance: 135, checklist: null, followup: null }, 'sales (80 + 10) of 200 is 45, collection 90 of 100: her two teams and no other');
+  const perf = seen.filter(s => s.name === 'performance_records');
+  assert.equal(perf.length, 1, 'ONE read of the week\'s record');
+  assert.deepEqual(perf[0].ins.filter(([k]) => k === 'name').map(([, v]) => [...new Set(v.map(x => String(x).trim().toUpperCase()))].sort()), [['KONGOWE', 'MBEZI']], 'narrowed to her own teams at the database');
+  const r = await reportRow(mk(PMO_BOOK()), 'COLETHA PMO');
+  assert.equal(r.role, 'PMO COLLECTION'); assert.deepEqual(c.parts, r.parts, 'the same four figures as the Points report');
+  const gmo = await tablesAsked(mk(PMO_BOOK()), 'DEV-G');
+  const names = x => x.seen.map(s => s.name).sort();
+  assert.deepEqual(names({ seen }), names(gmo), 'table for table, the reads of every other leader\'s card');
+  assert.ok(!/bonus|amount|TZS/i.test(JSON.stringify(c)), 'no money travels to the phone');
+});
+
+test('A PMO COLLECTION OFFICER WHOSE CODE NAMES NO TEAM is no leader: no performance line and no read of the week\'s record; an officer\'s card is as it was', async () => {
+  const b = PMO_BOOK(); b.access_codes[0].teams = [];
+  const { out: c, seen } = await tablesAsked(mk(b), 'DEV-C');
+  assert.equal(c.leader, false); assert.equal(c.parts.performance, null);
+  assert.equal(seen.filter(s => s.name === 'performance_records').length, 0);
+  const a = await tablesAsked(mk(PMO_BOOK()), 'DEV-A');
+  assert.equal(a.out.leader, false); assert.equal(a.seen.filter(s => s.name === 'performance_records').length, 0, 'an officer\'s card reads no team\'s week');
+  assert.deepEqual(a.out.parts, { calls: 3, performance: null, checklist: 10, followup: 10 });
+});
+
 test('CALLS TO NO CUSTOMER ARE A NOUGHT, NOTHING AT ALL IS NOT MEASURED, and the first level is still shown', async () => {
   const n = await ask(mk(), 'DEV-N');
   assert.deepEqual([n.parts.calls, n.total], [0, 0]);

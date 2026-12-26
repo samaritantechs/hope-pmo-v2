@@ -630,3 +630,74 @@ test('A LEADER\'S ROW CARRIES THE STARS THE SAME WEEK GIVES (the stars\' own ban
   assert.deepEqual([row(a, 'GRACE GMO').stars, row(a, 'MUSA MANAGER').stars, row(a, 'PILI PMO').stars], [3, 3, 5], '(90+80+60)/3 = 76.7 is three; TEGETA\'s sales of 200% is five');
   assert.equal(row(a, 'ASHA OFFICER').stars, null);
 });
+
+/* ---------------- the PMO Collection officer (handbook Part 324) ---------------- */
+
+const PMO_CODE = (name, teams, o = {}) => ({ code: 'PC-' + (name.split(' ')[0] || 'BLANK'), name, role: 'PMO COLLECTION', teams, tabs: [], ...o });
+
+test('THE PMO COLLECTION OFFICER IS A LEADER OF THE POINTS (the owner, 26 Dec 2026: "The last column of teams and staff table is PMO COLLECTION!"): the teams on their access code give them those teams\' three results, as every other leader\'s, and nobody else\'s row moves', async () => {
+  const before = await report(mk());
+  const r = await report(mk({ access_codes: [PMO_CODE('COLETHA PMO', ['KONGOWE', 'MBEZI'])] }));
+  const c = row(r, 'COLETHA PMO');
+  assert.ok(c, 'a row of her own');
+  assert.equal(c.role, 'PMO COLLECTION'); assert.equal(c.teams, 'KONGOWE, MBEZI');
+  assert.deepEqual(c.facts.perf, { sales: 90, collection: 80, recovery: 60 }, 'her teams\' week: the very figures their GMO and their manager are given');
+  assert.deepEqual(c.parts, { calls: null, performance: 230, checklist: null, followup: null });
+  assert.equal(c.total, 230); assert.equal(c.stars, 3, 'and the stars the same week gives');
+  for (const x of before.rows) assert.deepEqual(row(r, x.name), x, x.name + ' is as it was');
+  assert.equal(r.rows.length, before.rows.length + 1, 'one row more, hers');
+});
+
+test('THE PMO COLLECTION OFFICER: half the general ladder\'s money (a PMO office role) and a ladder typed for the role paid as typed; a code with no name, no team or another role names nobody; a team no code names keeps the sheet\'s own Collection cell, and a cell that only says the seat is empty names nobody', async () => {
+  const db = mk({ access_codes: [PMO_CODE('COLETHA PMO', ['KONGOWE', 'MBEZI']), PMO_CODE('', ['TEGETA']), PMO_CODE('NOBODY HERE', []), { code: 'CC-1', name: 'RAJABU OTHER', role: 'CUSTOMER CARE', teams: ['TEGETA'], tabs: [] }],
+    teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('MBEZI', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI PMO', collection: 'DAUDI SHEET' }), T('GOBA', { collection: 'No-PMO' })] });
+  await saveLadder(db, '*', LADDER_GENERAL);
+  let r = await report(db);
+  const c = row(r, 'COLETHA PMO');
+  assert.equal(c.ladder, '*half'); assert.equal(c.level, 'TITANIUM'); assert.equal(c.amount, 10000, 'half of the general ladder\'s 20,000');
+  assert.equal(row(r, 'MUSA MANAGER').amount, 20000, 'a field role keeps the whole');
+  const d = row(r, 'DAUDI SHEET');
+  assert.equal(d.role, 'PMO COLLECTION'); assert.equal(d.teams, 'TEGETA'); assert.equal(d.parts.performance, 150, 'the team no code names: what the sheet says');
+  for (const nobody of ['NOBODY HERE', 'RAJABU OTHER', 'No-PMO']) assert.equal(row(r, nobody), undefined, nobody);
+  assert.deepEqual(r.rows.filter(x => x.role === 'PMO COLLECTION').map(x => x.name).sort(), ['COLETHA PMO', 'DAUDI SHEET']);
+  await saveLadder(db, 'PMO COLLECTION', [{ level: 'BRONZE', min: 100, bonus: 7000 }]);
+  r = await report(db);
+  assert.equal(row(r, 'COLETHA PMO').ladder, 'PMO COLLECTION'); assert.equal(row(r, 'COLETHA PMO').amount, 7000, 'a ladder typed for the role itself is paid as typed');
+});
+
+test('THE PMO COLLECTION OFFICER WHO IS ALSO NAMED IN ANOTHER COLUMN is one row: the teams of both, the more senior role, the results counted once', async () => {
+  const r = await report(mk({ access_codes: [PMO_CODE('MUSA MANAGER', ['TEGETA'])] }));
+  const m = row(r, 'MUSA MANAGER');
+  assert.equal(r.rows.filter(x => /^MUSA/.test(x.name)).length, 1);
+  assert.equal(m.role, 'MANAGER'); assert.deepEqual(m.roles, ['MANAGER', 'PMO COLLECTION']); assert.equal(m.teams, 'KONGOWE, MBEZI, TEGETA');
+  assert.deepEqual({ ...m.facts.perf, sales: Math.round(m.facts.perf.sales) }, { sales: 127, collection: 80, recovery: 60 }, 'sales (80 + 100 + 200) of 300; collection and recovery of the teams that measured them');
+});
+
+test('A FINISHED WEEK IS ITS OWN PMO COLLECTION OFFICER\'S: a team that moved to another officer\'s code afterwards does not take last week with it; the running week is today\'s', async () => {
+  const held = (name, from, to) => ({ team: 'KONGOWE', role: 'collection', name, from_date: from, to_date: to, source: 'app' });
+  const db = mk({ access_codes: [PMO_CODE('NURU NEWCOMER', ['KONGOWE'])], team_holders: [held('COLETHA PMO', '2026-11-01', WEEK_END), held('NURU NEWCOMER', '2026-12-14', '9999-12-31')] });
+  const r = await report(db);
+  assert.ok(row(r, 'COLETHA PMO').parts.performance > 0, 'the week is the officer\'s who held the team then');
+  assert.equal(row(r, 'COLETHA PMO').role, 'PMO COLLECTION');
+  assert.deepEqual(r.rows.filter(x => x.name === 'NURU NEWCOMER' && x.parts.performance != null), [], 'the newcomer gets none of a week that was not theirs');
+  const running = await report(db, { weekOf: '2026-12-14' });
+  assert.equal(row(running, 'NURU NEWCOMER').teams, 'KONGOWE', 'the running week is today\'s officer');
+  assert.equal(row(running, 'COLETHA PMO'), undefined);
+});
+
+test('ONLY THE POINTS: Weekly Accommodation offers no benchmark for the PMO Collection role, the onboarding list asks no letter of it, and Best of is the three columns it always was', async () => {
+  const db = mk({ access_codes: [PMO_CODE('COLETHA PMO', ['KONGOWE', 'MBEZI'])] });
+  const bench = await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW);
+  assert.deepEqual(bench.roles, ['OPM', 'RECOVERY OFFICER', 'GMO', 'MANAGER', 'CREDIT ANALYST', 'EXPECTED OFFICER', 'BIKE OFFICER']);
+  const list = await portalApi(db, { ...ADMIN, tabs: ['settings', 'pointsrep', 'hopeadmin'] }, 'hopeAdminList', {}, NOW);
+  assert.ok(list.rows.length > 0); assert.deepEqual(list.rows.filter(x => x.col === 'collection' || /COLETHA/.test(x.name)), []);
+  const src = fs.readFileSync(new URL('../api/_lib/portal-core.js', import.meta.url), 'utf8');
+  assert.match(src, /const POINTS_LEADER_COLS = TEAM_ROLE_COLS\.concat\(\['collection'\]\);/);
+  // the three callers that are not the points keep the seven: Accommodation's list, the week's record Best of reads, and the onboarding list
+  assert.ok(src.includes('const teamRows = pointsTeamsThen_(sheet, held, w.weekEnd);'), 'Weekly Accommodation');
+  assert.ok(src.includes('recordPerformance(db, teams, pointsTeamsThen_(teamRows, held, weekEnd), mon, nowMs, perTarget)'), 'the kept week (Best of)');
+  assert.ok(src.includes('const entries = allLeaderEntries_(teamRows);'), 'the onboarding list');
+  assert.equal(src.split(', POINTS_LEADER_COLS)').length - 1, 3, 'the wider list is handed over by the points\' own reads and by nothing else');
+  assert.match(src, /function allLeaderEntries_\(teamRows, cols = TEAM_ROLE_COLS\)/, 'the seven stay the default for every other caller');
+  assert.match(src, /function pointsTeamsThen_\(teamRows, held, on, cols = TEAM_ROLE_COLS\)/);
+});
