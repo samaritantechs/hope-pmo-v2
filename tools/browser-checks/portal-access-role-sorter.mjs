@@ -18,6 +18,9 @@
      9. AT A PHONE'S WIDTH the dropdown is on screen;
     10. no page error anywhere.
 
+   Since 26 Dec 2026 the Teams column is the LAST one, after the Edit button (handbook Part 326): 3d reads it there, and
+   tools/browser-checks/portal-teams-column-last.mjs measures it with a code of twenty teams.
+
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
        npm i --no-save playwright-core
@@ -100,7 +103,7 @@ const cardOf = page => page.evaluate(() => {
   const trs = Array.prototype.slice.call(body.querySelectorAll('tr'));
   const vis = trs.filter(tr => tr.offsetParent !== null);
   return { value: sel.value, options: Array.prototype.map.call(sel.options, o => o.value + ' | ' + o.text),
-    names: vis.map(tr => tr.cells[0].innerText.trim()), roles: vis.map(tr => tr.cells[1].innerText.trim()), codes: vis.map(tr => tr.cells[4].innerText.trim()),
+    names: vis.map(tr => tr.cells[0].innerText.trim()), roles: vis.map(tr => tr.cells[1].innerText.trim()), codes: vis.map(tr => tr.cells[3].innerText.trim()),
     all: trs.length, shown: document.getElementById('acShown').innerText.trim() };
 });
 const choose = async (page, v) => { await page.selectOption('#acRole', v); };
@@ -137,7 +140,7 @@ await section('3. one role', async () => {
   check('3b. the card says how many of how many', c3.shown === 'inaonyesha / showing 3 / 9' && c3.all === 9, c3.shown);
   check('3c. the choice asked the server nothing', sent.length === sentBefore, sent.slice(sentBefore).join(','));
   check('3d. a code whose team list is empty holds every team, and its cell says ALL (never a blank)',
-    await admin.evaluate(() => { const tr = Array.prototype.filter.call(document.querySelectorAll('#acBody tr'), t => /ZAWADI L/.test(t.cells[0].innerText))[0]; return tr.cells[2].innerText.trim(); }) === 'ALL');
+    await admin.evaluate(() => { const tr = Array.prototype.filter.call(document.querySelectorAll('#acBody tr'), t => /ZAWADI L/.test(t.cells[0].innerText))[0]; return tr.cells[5].innerText.trim(); }) === 'ALL');
   await shot(admin, 'acrole-2-legal.png');
 });
 

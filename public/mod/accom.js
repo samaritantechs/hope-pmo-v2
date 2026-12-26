@@ -123,13 +123,15 @@ VIEWS.accomrep = function(){
       + (d.weekNote ? '<div class="note bad">\u26a0 ' + esc(d.weekNote) + '</div>' : '')
       + bonusTable_(d.amounts);
     S.rows = rows;
-    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
+    // The list of a leader's teams is the LAST column (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams and its so vast", the owner, 26 Dec 2026).
+    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
       {key: 'sales', label: 'Mauzo / Sales', kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
       {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
       {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
       {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return !r.name ? '' : r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
       col('amount', 'Kiasi / Amount', 'money'),
-      {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }}];
+      {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }},
+      col('teams', 'Timu / Teams')];
     ONROW = accomRepRow_;
     S.foot = 'Wiki ' + d.weekOf + ' \u2192 ' + d.weekEnd + ' \u00b7 ' + money(rows.length) + ' wameandikishwa / enrolled \u00b7 ' + money(met.length) + ' wamefikia kiwango / met the benchmark'
       + ' \u00b7 gusa safu kuweka imelipwa au kubatilisha / tap a row to mark paid or take it back';

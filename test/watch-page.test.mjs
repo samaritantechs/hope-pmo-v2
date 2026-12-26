@@ -202,13 +202,38 @@ test('THE ROLE CHIPS count and filter, the rows follow, the Excel and CSV are th
     'the chips: all, then each role with how many are on it and (in red) how many are flagged');
 });
 
+/* "evrn the Orodha / List of teams at hope admin should go last as of user managerment for the same reson - and anywhere else that sounds similar since some
+    staff have 20 teams and its so vast" -- the owner, 26 Dec 2026 (handbook Part 326). */
+test('THE TEAMS ARE THE LAST COLUMN: of HOPE Admin\'s own list, and of the watch\'s table on the screen (the head and every row), after the state', async () => {
+  const h = load(mk(), ADMIN);
+  await open(h);
+  const keys = Array.from(h.S.cols.map(c => c.key));
+  assert.deepEqual(keys, ['role', 'name', 'state', 'startDay', 'deadline', 'letterPresent', 'trained', 'teams'], 'the list: the state, the dates and the two papers first, the teams last');
+  assert.equal(h.S.cols[h.S.cols.length - 1].label, 'Timu / Teams');
+  h.run('hoaWatchLoad_()'); await settle();
+  const heads = [.../<thead><tr>([^]*?)<\/tr><\/thead>/.exec(h.S.tail)[1].matchAll(/<th[^>]*>([^<]*)/g)].map(m => m[1]);
+  assert.deepEqual(heads.slice(0, 3), ['#', 'Jina / Name', 'Wadhifa / Role']);
+  assert.deepEqual(heads.slice(-4), ['Wastani / Avg', 'Chini / Under', 'Hali / State', 'Timu / Teams'], 'the watch: weeks, average, under and state, then the teams');
+  const rows = [...h.S.tail.matchAll(/<tr style="cursor:pointer"[^>]*>([^]*?)<\/tr>/g)].map(m => [...m[1].matchAll(/<td[^>]*>([^]*?)<\/td>/g)].map(c => c[1]));
+  assert.equal(rows.length, 10);
+  const board = h.win.BOARDS.hoaWatchX;
+  for (const cells of rows) {
+    assert.equal(cells.length, heads.length, 'a cell for every heading');
+    const r = board.rows.find(x => x.name === cells[1]);
+    assert.ok(r, 'the row is one of the board\'s');
+    assert.equal(cells[cells.length - 1], r.teams || '\u2014', 'the last cell is the person\'s teams');
+    assert.match(cells[cells.length - 2], /chip|^$|\u2014|No bar|Sawa|Fine|\d of \d|\d\/\d/, 'the state stands before it');
+  }
+});
+
 test('AN EXPORT: the board holds the rows on show, each week a number or an empty cell', async () => {
   const h = load(mk(), ADMIN);
   await open(h); h.run('hoaWatchLoad_()'); await settle();
   let b = h.win.BOARDS.hoaWatchX;
   assert.equal(b.xls.blank, true, 'a week not measured goes out as an empty cell, never as a nought');
   assert.equal(b.rows.length, 10);
-  assert.deepEqual(J(b.cols.map(c => c.label)), ['Jina / Name', 'Wadhifa / Role', 'Timu / Teams', 'Wiki ya / Week of 2026-11-23', 'Wiki ya / Week of 2026-11-30', 'Wiki ya / Week of 2026-12-07', 'Wiki ya / Week of 2026-12-14', 'Wastani / Average', 'Chini ya kiwango / Under the bar', 'Hali / State']);
+  assert.deepEqual(J(b.cols.map(c => c.label)), ['Jina / Name', 'Wadhifa / Role', 'Wiki ya / Week of 2026-11-23', 'Wiki ya / Week of 2026-11-30', 'Wiki ya / Week of 2026-12-07', 'Wiki ya / Week of 2026-12-14', 'Wastani / Average', 'Chini ya kiwango / Under the bar', 'Hali / State', 'Timu / Teams'],
+    'the teams are the LAST column since 26 Dec 2026 (handbook Part 326)');
   const petro = b.rows.find(r => r.name === 'PETRO MANAGER');
   assert.deepEqual([petro.w0, petro.w1, petro.w2, petro.w3], [300, null, 300, 300]);
   assert.equal(petro.state, 'Fine');

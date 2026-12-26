@@ -153,7 +153,7 @@ function wkBoard_(d, colKey, label, rows, cols, rank, judged){
     rows,
     [{ key: 'leader', label: label, nameCol: true, avgKey: rank,
        cls: function(r){ return r.leader.charAt(0) === '(' ? 'bad' : ''; } },
-     col('teams', 'Teams', 'num'), col('teamList', 'Which teams')].concat(cols),
+     col('teams', 'Teams', 'num')].concat(cols, [col('teamList', 'Which teams')]),      // WHICH teams stands last (handbook Part 326, the owner's order of 26 Dec 2026)
     tot);
 }
 

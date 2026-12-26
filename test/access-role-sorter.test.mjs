@@ -85,6 +85,32 @@ test('the dropdown offers every role the codes carry, A to Z with its count: bla
   assert.deepEqual(JSON.parse(JSON.stringify(c.acRoleOpts_(null))), []); assert.deepEqual(JSON.parse(JSON.stringify(c.acRoleOpts_([]))), []);
 });
 
+/* "I hustle alot to scroll right the (Misimbo ya kuingia / Access codes) table list, please take the teams column list last after edit button"
+     -- the owner, 26 Dec 2026 (handbook Part 326). A code can hold twenty teams: the list stood third and pushed the code and Edit off the screen. */
+test('THE TEAMS COLUMN IS THE LAST ONE, AFTER THE EDIT BUTTON: the head and every row, a code of twenty teams too; the sorter still finds and moves the rows', () => {
+  const c = sorter();
+  const twenty = Array.from({ length: 20 }, (_, i) => 'TEAM ' + String(i + 1).padStart(2, '0'));
+  const rows = CODES.concat([{ code: 'BIG20', name: 'ZUHURA G', role: 'GMO', teams: twenty }]);
+  const html = c.acCard_({ rows });
+  const heads = [.../<thead><tr>([\s\S]*?)<\/tr><\/thead>/.exec(html)[1].matchAll(/<th[^>]*>([\s\S]*?)<\/th>/g)].map(m => m[1]);
+  assert.deepEqual(heads, ['Name', 'Role', 'Msimamizi / Supervisor', 'Code', '', 'Teams'], 'the head: the supervisor, the code and Edit are in reach, the teams after them');
+  const p = pageOf(html);
+  assert.equal(p.rows.length, rows.length);
+  for (const [i, r] of p.rows.entries()) {
+    assert.equal(r.cells.length, heads.length, 'a row has a cell for every heading');
+    assert.match(r.cells[4], /^<button class="btn sm ghost" data-code="[^"]*">Badili \/ Edit<\/button>$/, 'the Edit button is the fifth cell');
+    assert.equal(r.cells[3], '<code>' + rows[i].code + '</code>', 'the code is before it');
+  }
+  assert.equal(p.rows[p.rows.length - 1].cells[5], twenty.join(', '), 'the twenty teams are the last cell, whole');
+  assert.ok(html.indexOf('data-code="BIG20"') < html.indexOf(twenty.join(', ')), 'and in the page\'s own order the Edit button comes before the list');
+  // the sorter reads the rows by their attributes, so a moved column changes nothing for it
+  c.document = p.document; c.wireAcRole_();
+  p.sel.value = 'R:GMO'; p.sel.onchange();
+  assert.deepEqual(p.visible(), ['FATUMA G', 'ZUHURA G'], 'one role chosen: its codes only');
+  assert.equal(p.shown.textContent, 'inaonyesha / showing 2 / 9');
+  assert.ok(p.rows.every(r => r.btn.onclick === 'wired by wireForms'), 'no row was rebuilt: the Edit buttons keep their handlers');
+});
+
 test('the card: the dropdown in its head, the two ways to see every role first, the rows as they were with what the sorter needs on them, everything escaped', () => {
   const c = sorter();
   const html = c.acCard_({ rows: CODES });
@@ -95,10 +121,11 @@ test('the card: the dropdown in its head, the two ways to see every role first, 
   assert.deepEqual(p.rows.map(r => [r.attrs['data-aci'], r.attrs['data-acr'], r.name]),
     [['0', 'LEGAL', 'ASHA L'], ['1', 'PMO COLLECTION', 'BARAKA C'], ['2', 'LEGAL', 'CHIKU L'], ['3', 'ADMIN', 'DAUDI A'], ['4', 'lost', 'ESTA X'], ['5', 'GMO', 'FATUMA G'], ['6', '', 'GODI N'], ['7', 'PMO COLLECTION', 'HAMISI C']]);
   // what the card showed before, it still shows: the role as stored, the teams (ALL when none), the supervisor's NAME, the code, the Edit button by code
-  assert.ok(p.rows[2].cells[1] === ' legal ' && p.rows[3].cells[2] === 'ALL' && p.rows[5].cells[2] === 'KONGOWE, MBAGALA' && p.rows[5].cells[3] === 'DAUDI A');
-  assert.equal(p.rows[6].cells[2], 'ALL', 'an EMPTY team list holds every team, as the sign-in reads it (auth.js): the cell says ALL, never a blank');
-  assert.ok(/<span class="chip bad">Simu imepotea \/ Lost phone<\/span>/.test(p.rows[4].cells[1]) && p.rows[4].cells[2] === '&mdash;', 'a lost phone\'s row is the chip and a dash, as it was');
-  assert.ok(p.rows.every((r, i) => r.cells[4] === '<code>' + CODES[i].code + '</code>' && r.cells[5] === '<button class="btn sm ghost" data-code="' + CODES[i].code + '">Badili / Edit</button>'));
+  // (the teams are the LAST cell since 26 Dec 2026, after the Edit button: the test below holds the order)
+  assert.ok(p.rows[2].cells[1] === ' legal ' && p.rows[3].cells[5] === 'ALL' && p.rows[5].cells[5] === 'KONGOWE, MBAGALA' && p.rows[5].cells[2] === 'DAUDI A');
+  assert.equal(p.rows[6].cells[5], 'ALL', 'an EMPTY team list holds every team, as the sign-in reads it (auth.js): the cell says ALL, never a blank');
+  assert.ok(/<span class="chip bad">Simu imepotea \/ Lost phone<\/span>/.test(p.rows[4].cells[1]) && p.rows[4].cells[5] === '&mdash;', 'a lost phone\'s row is the chip and a dash, as it was');
+  assert.ok(p.rows.every((r, i) => r.cells[3] === '<code>' + CODES[i].code + '</code>' && r.cells[4] === '<button class="btn sm ghost" data-code="' + CODES[i].code + '">Badili / Edit</button>'));
   assert.ok(/<button class="btn sm" id="newCode"[^>]*>\+ Msimbo mpya \/ New code<\/button>/.test(html) && /<a href="\/upload\?admin=1"/.test(html), 'the New code button and the upload link are where they were');
   assert.ok(/<label for="acRole">Cheo \/ Role<\/label>/.test(html) && /<span id="acShown"><\/span>/.test(html));
   // a hostile role or name is text, in the row and in the dropdown

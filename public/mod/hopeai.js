@@ -157,10 +157,11 @@ function haDraw_(){
      row would otherwise print PORTAL under the Where column. */
   S.cols = [col('lastAt', 'Mara ya mwisho / Last', 'dt'),
     { key: 'source', label: 'Wapi / Where', kind: 'chip', chip: function(r){ return r.source === 'call' ? 'warn' : 'ok'; }, get: function(r){ return !r.thread ? '' : r.source === 'call' ? 'CALLS' : 'PORTAL'; } },
-    col('name', 'Mtu / Person'), col('role', 'Cheo / Role'), col('zone', 'Zone'), col('teams', 'Timu / Teams'),
+    col('name', 'Mtu / Person'), col('role', 'Cheo / Role'), col('zone', 'Zone'),
     col('n', 'Maswali / Asked', 'num'), col('ai', 'AI', 'num'), col('faq', 'Ya kawaida / Ready', 'num'), col('none', 'Hakuna jibu / No answer', 'num'), col('held', 'Kikomo / Limit', 'num'), col('tokens', 'Tokens', 'num'),
     { key: 'behind', label: 'Nyuma? / Behind?', kind: 'chip', chip: function(r){ return haBehindCls_(r.behind); }, get: function(r){ return !r.thread ? '' : haBehindText_(r.behind); } },
-    col('first', 'Swali la kwanza / First question')];
+    col('first', 'Swali la kwanza / First question'),
+    col('teams', 'Timu / Teams')];       // the list of the person's teams is the LAST column (handbook Part 326, the owner's order of 26 Dec 2026)
   ONROW = function(r){ haOpen_(r.thread); };
   S.tail = d.on === false || !all.length ? '' : haBoards_(list, labels, d);
   S.foot = 'Gusa mstari kufungua mazungumzo yote. Majina, vyeo na timu ni vile mfumo ulivyovijua wakati mtu aliuliza; namba za tarakimu 7 au zaidi zilibadilishwa kuwa [namba] kabla swali kuhifadhiwa; jina la mteja au namba fupi iliyoandikwa kwenye swali HAIONDOLEWI: iko kama ilivyoandikwa. '

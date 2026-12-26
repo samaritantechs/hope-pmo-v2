@@ -2,7 +2,7 @@
    in a real browser, against a stub /api/portal: that the real fold_()/board()/kpi() wiring -- not an
    isolated copy of the markup-builder functions run on hand-built data -- really renders a closed-by-default
    "Mwezi / Monthly" section with figures genuinely different from today's own boards above it, the same
-   role-grouped table shape (Teams/Which teams/Initial/Current/Recovered/Progress %/Cleared), the write-off
+   role-grouped table shape (Teams/Initial/Current/Recovered/Progress %/Cleared/Which teams: the list last since 26 Dec 2026), the write-off
    note worded the same way the "Current arrears" tile's note already is, and the "no deck yet" sentence
    when the month has no pair to compare.
 

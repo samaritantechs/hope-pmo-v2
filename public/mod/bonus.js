@@ -91,13 +91,17 @@ function bonusTable_(amounts){
    bonus amounts then total bonus earned") ---- */
 function bonusPct_(key, label){ return { key: key, label: label, kind: 'pct', dec: 1, total: false }; }
 function bonusCols_(rows){
-  var cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'), col('place', 'Timu / Place'),
+  var cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'),
     bonusPct_('sales', 'Mauzo % / Sales %'), bonusPct_('collection', 'Makusanyo % / Collection %'), bonusPct_('recovery', 'Marejesho % / Recovery %'),
     col('accomAmount', 'Malazi TZS / Accommodation bonus', 'money'),
     col('pointsCalls', 'Pointi za simu / Points from calls', 'num'), col('pointsOther', 'Pointi nyingine / Points from everything else', 'num'),
     col('pointsAmount', 'Bonasi ya pointi TZS / Points bonus', 'money')];
   if (rows.some(function(r){ return r.word; })) cols.push(col('word', 'Neno la PREMIUM / PREMIUM word'));
   cols.push(col('total', 'Jumla ya bonasi TZS / Total bonus', 'money'));
+  /* THE PLACE (a leader's teams, which can be twenty) IS THE LAST COLUMN, after the total (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams
+     and its so vast", the owner, 26 Dec 2026). On 24 Dec the owner listed it third ("the people roles places sales, col, rec ..."): the later order moves it, on the screen
+     and in the Excel alike, and the owner was told. */
+  cols.push(col('place', 'Timu / Place'));
   return cols;
 }
 function bonusTotals_(rows){
@@ -196,8 +200,10 @@ VIEWS.bonusearn = function(){
       + bonusNotes_(d).map(function(t){ return '<div style="margin-top:2px;font-size:12px;color:var(--mut)">' + esc(t) + '</div>'; }).join('')
       + bonusTable_(d.amounts);
     S.rows = d.rows || [];
-    S.cols = bonusCols_(S.rows).concat([{ key: 'paidState', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return BN_PAID_[r.paidState] || ''; },
-      chip: function(r){ return r.paidState === 'paid' ? 'ok' : r.paidState === 'part' ? 'warn' : 'mut'; } }]);
+    // On the screen the Paid chip is added, and the place stays the LAST column after it (bonusCols_ ends with the place: handbook Part 326).
+    var bnCols = bonusCols_(S.rows), bnPlace = bnCols.pop();
+    S.cols = bnCols.concat([{ key: 'paidState', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return BN_PAID_[r.paidState] || ''; },
+      chip: function(r){ return r.paidState === 'paid' ? 'ok' : r.paidState === 'part' ? 'warn' : 'mut'; } }, bnPlace]);
     ONROW = bonusRow_;
     S.foot = 'Wiki ' + d.weekOf + ' \u2192 ' + d.weekEnd + ' \u00b7 ' + money(S.rows.length) + ' waliopata / earners \u00b7 gusa safu kuona maelezo na kuweka "imelipwa" / tap a row for the details and to mark it paid';
   });

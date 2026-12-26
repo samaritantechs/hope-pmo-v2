@@ -182,7 +182,7 @@ VIEWS.pointsrep = function(){
     /* The columns that only a ladder fills (level, bonus, word, paid) are drawn only once a ladder is set: before it, the screen is what the pilot is for (what each person
        earned and from what), not four empty columns. The status column is drawn only when some row needs a look. */
     var showStatus = S.rows.some(function(r){ return !!PT_STATUS_TABLE_[r.status]; });
-    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
+    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
       col('pcalls', 'Simu / Calls', 'num'), col('pperf', 'Utendaji / Performance', 'num'), col('ptasks', 'Kazi / Tasks', 'num'), col('pfollow', 'Ufuatiliaji / Follow-up', 'num'),
       col('total', 'Jumla / Total', 'num')];
     /* THE WEAKNESSES LOGGED AGAINST A PERSON THAT WEEK, on the Recommendations tab (handbook Part 265; the owner's "feeds points"): a column of its own after the total, drawn only when
@@ -196,6 +196,9 @@ VIEWS.pointsrep = function(){
       { key: 'status', label: 'Hali / Status', kind: 'chip', get: function(r){ return PT_STATUS_TABLE_[r.status] || ''; }, chip: function(r){ return ptStatusCls_(r.status); } });
     if (hasLadder) S.cols.push(
       { key: 'paidcol', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return r.paid ? 'Ndiyo / Yes' : ''; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; } });
+    // The list of a person's teams is the LAST column, whichever of the columns above are drawn (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams
+    // and its so vast", the owner, 26 Dec 2026).
+    S.cols.push(col('teams', 'Timu / Teams'));
     ONROW = ptRow_;
     S.foot = money(S.rows.length) + ' walioorodheshwa / listed · gusa safu kuona maelezo na kuweka "imelipwa" / tap a row for the details and to mark it paid · tupu = haijapimwa / blank = not measured';
     S.tail = ptTail_(d);

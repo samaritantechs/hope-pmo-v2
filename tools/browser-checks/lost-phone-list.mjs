@@ -114,6 +114,11 @@ check('1b. the admin\'s own code is on the list and has no button (nobody marks 
 const html1 = await admin.evaluate(() => document.documentElement.outerHTML);
 check('1c. the page\'s markup holds no access code and no row id', !ALL_CODES.test(html1.replace(/ADM1/g, m => (/value="ADM1"|hopeCode/.test(html1) ? '' : m))) && !html1.includes(L.lostRowId('OPM111')) && !html1.includes('Uoff'),
   (html1.match(ALL_CODES) || [''])[0]);
+const heads1 = await admin.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#olTable thead th'), th => th.textContent.replace(/\s+/g, ' ').trim()));      // as written: the style sheet draws headings in capitals
+check('1d. the teams a code holds are the LAST column, after the last sync, and the name with its map link is still the first (handbook Part 326)',
+  heads1.length === 8 && /^Timu \/ Team$/.test(heads1[7]) && /Last sync/.test(heads1[6]) && /^Jina \/ Name/.test(heads1[0])
+  && await admin.evaluate(() => Array.prototype.every.call(document.querySelectorAll('#olTable tbody tr'), tr => tr.cells.length === 8 && !!tr.cells[0].querySelector('a'))),
+  JSON.stringify(heads1));
 await shot(admin, 'lostlist-1-list.png');
 
 /* ---------------------------------------------------------------------------------------------- 2. a code's row */
