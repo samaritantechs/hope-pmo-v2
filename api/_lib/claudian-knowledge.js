@@ -192,7 +192,7 @@ export const TAB_NOTES = {
   expdfrep: ['Exp.Def Report', 'Expected Defaulters by day, week and month for each leader: customers, owed, recovered and Rec %.'],
   followup: ['Defaulters Followup', 'Defaulters with follow-up status, comments and promises to pay; add a comment or a promise after a call.'],
   commission: ['My Commission', 'The person\'s own commission for the month.'],
-  bonusplan: ['Daily Bonus Plan', 'A proposal drawn as a picture for the GM: an example month showing how the team bonus could be earned day by day against collection 96%, sales 80% and recovery 120%. Example figures, not live data and not the company targets.'],
+  bonusplan: ['Daily Bonus Plan', 'A proposal drawn for the GM: an example month of the team bonus earned day by day against collection 96%, sales 80%, recovery 120%. Each carries points (40, 30, 30): a day earns its points\' share of its slice. Example figures, not the company targets.'],
   checklist: ['Daily Checklist', 'A leader\'s tasks for the day, each ticked with a photo.'],
   promises: ['Promise to Pay', 'Promises customers made, due today or overdue.'],
   fureport: ['Followup Report', 'Follow-up work by officer and status.'],

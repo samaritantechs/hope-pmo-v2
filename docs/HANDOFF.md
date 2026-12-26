@@ -20162,3 +20162,26 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - **The reader reads one layout** (the GMOs' workbook of 26 Dec). The managers' workbook is another layout and has no names; a managers' list will need its own reader; the list's role cell and the builder already take `manager` (the plan reads the manager column of Teams & Staff beside the GMO's).
 - **No helper card and no hint:** nothing a person sees on a screen changed its meaning; the Annual report and Best of show other names in the months that were wrong.
 - **2025 is not touched,** and neither is anything the app records from December on.
+
+## Part 329 -- "does (Uzito: Collection / weight) mean points? if so please rename since weight is making it tough": the Daily bonus tab says points (26 Dec 2026)
+
+**1. What came.** The owner, 26 Dec 2026, the first of four points in one message: "at daily bonus: does (Uzito: Collection / weight) mean points? if so please rename since weight is making it tough". The other three are their own changes (ledger A204, A205 and A206).
+
+**2. What there was.** The Daily Bonus Plan tab (`public/mod/bonusplan.js`: the GM's picture of a daily bonus, a draft with example figures that reads nothing and saves nothing) had three boxes labelled "Uzito: Collection / weight", "Uzito: Sales / weight" and "Uzito: Recovery / weight" (40, 30 and 30), and nothing on the screen said what the number does. In the code the number was already points: `bpDay_` adds the numbers of the gates a day hit into `pts` and divides by the three together, and that share of the day's slice is what the day earns. The leaders' part had a box "Uzito wa checklist % / Checklist weight" (40) and a formula written with the same word; that number is not points but the share of a leader's day that the checklist carries, the rest being the results.
+
+**3. Built.** Words only.
+- The three boxes read "Pointi: Collection / points", "Pointi: Sales / points" and "Pointi: Recovery / points". They still feed `w.col`, `w.sales` and `w.rec`.
+- A line under the boxes (`bpPtsNote`), in both languages, says what points do with the example the maths test already holds: 40 + 30 + 30, collection and sales hit and recovery missed = 70 points of 100 = 70% of the day's slice.
+- The sentence of the "Proposed" box, the leaders' formula ("checklist %"), two lines of "Decisions needed" and the leaders' box ("Checklist: % ya siku / Checklist: % of the day") no longer say weight; two comments of the file follow.
+- The helper's note of the screen (`TAB_NOTES.bonusplan`, `api/_lib/claudian-knowledge.js`: 251 characters of the 260 a note may have) says that each of the three carries points and what a day earns by them.
+- `BUILD 2026-12-26-d`.
+
+**4. The rule.** The answer to the owner's question is yes. A target's number is its points, and a day earns (the points of the gates it hit) over (the points of all three) of its slice. The three numbers need not add up to 100. No sum, no setting and no saved thing changed.
+
+**5. Readings that are mine.** "rename" was read as the word on the whole tab and not only on the one box quoted: the two other boxes of the row, the sentences that used the word and the leaders' box. The leaders' box is not points (it is a percentage of the day), so it says what it is instead. The Points screen's admin card "Uzito wa pointi / Point weights" (`public/mod/points.js`) was left: it is another screen, and the owner named this one. Said to the owner.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. No server rule. The page changed by its version, so each browser reloads once.
+
+**7. Checked.** `test/pages.test.mjs`: a new test reads the whole module with its block comments taken out (no "weight" and no "uzito" in anything the screen draws or the code names; the style word font-weight aside), the three boxes and what each feeds, the leaders' box and the line under the boxes; broken four ways on purpose (the old label back, the leaders' old label back, "Weights" back in the decisions, the example taken out of the line) and it failed each time; the maths test is unchanged (collection 40 + sales 30 of 100 is 0.7). The helper's note was 272 characters at first and failed the test that holds a note to 260: shortened to 251. Looked at in a real browser on a made-up book at 1,280 and 390 pixels: the labels read as written, the row of boxes keeps its shape, no script error. The whole suite passes.
+
+**8. Not done, and said.** The Points screen's card keeps its title until the owner says. The Swahili is mine. No kept browser check for this tab (the look was a one-off). The three other points of the message are not in this change.
