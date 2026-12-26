@@ -41,7 +41,7 @@ var BP_PICK = [         // Collection %, Sales % of the daily target, Recovery %
 var BP_EV = { photo:'Picha ya app / in-app photo', screen:'Skrini / screenshot', auto:'Mfumo / system checks',
               tick:'Tiki + maoni / tick + note' };
 /* Each leader: what they lead, the THREE results gates their day is scored on, and the
-   checklist. due = the time it must be filled by; ev = how it is proved; pts = weight;
+   checklist. due = the time it must be filled by; ev = how it is proved; pts = its points;
    must = a day without it is a lost checklist. All of it a proposal, to be changed. */
 var BP_LEADERS = [
   { role:'Meneja wa Eneo / Area Manager', leads:'his own team(s)',
@@ -111,8 +111,9 @@ function bpNum_(v){ var n = Number(v); return (v === '' || v == null || !isFinit
 
 function bpGate_(v, need){ var p = bpWhole_(v); return p != null && p >= need; }
 
-/** One day's three gates and the share of the day's slice they earn. `share` is the weight of
-    the gates hit over the weight of all three, so a day is worth what it earned, not all-or-nothing. */
+/** One day's three gates and the share of the day's slice they earn. `share` is the points of
+    the gates hit over the points of all three (the boxes "Pointi: ... / points": the owner, 26 Dec 2026, "does (Uzito: Collection / weight) mean
+    points? if so please rename since weight is making it tough": it does, and the word weight is gone from the screen), so a day is worth what it earned, not all-or-nothing. */
 function bpDay_(row, cfg){
   var gc = bpGate_(row[0], cfg.g.col), gs = bpGate_(row[1], cfg.g.sales), gr = bpGate_(row[2], cfg.g.rec);
   var wsum = cfg.w.col + cfg.w.sales + cfg.w.rec;
@@ -204,21 +205,23 @@ function bpHtml_(){
     + '<div class="box"><b class="t">Leo / Today</b>One verdict at the end of the month: the team earns the pot only if the MONTH reached '
       + 'collection 96%, sales 80% and recovery 120%. Miss one in the last week and the month is lost; nobody sees what they have '
       + 'earned until it is over.</div>'
-    + '<div class="box new"><b class="t">Pendekezo / Proposed</b>Every working day carries a slice of the pot. The slice is split across the three '
-      + 'gates by weight, so a team ends each day knowing what it banked and what it left on the table.</div>'
+    + '<div class="box new"><b class="t">Pendekezo / Proposed</b>Every working day carries a slice of the pot. Each of the three gates carries '
+      + 'points, and a day earns the share of its slice that the points of the gates it hit make of all the points, so a team ends each day knowing what it banked and what it left on the table.</div>'
     + '<div class="box"><b class="t">Kwa nini / Why</b>A bad Tuesday no longer kills the month, so there is a reason to fight on it. '
       + 'Hitting all three gates every day still earns exactly today’s pot — the budget does not move, unless the streak boost below is switched on.</div></div>';
   var cfg = '<div class="cfg">'
     + bpFld_('Bonasi ya timu (TZS)', 'pot', B.pot)
     + bpFld_('Collection ≥ %', 'g.col', B.g.col) + bpFld_('Sales ≥ % of daily target', 'g.sales', B.g.sales)
     + bpFld_('Recovery ≥ %', 'g.rec', B.g.rec)
-    + bpFld_('Uzito: Collection / weight', 'w.col', B.w.col) + bpFld_('Uzito: Sales / weight', 'w.sales', B.w.sales)
-    + bpFld_('Uzito: Recovery / weight', 'w.rec', B.w.rec)
+    + bpFld_('Pointi: Collection / points', 'w.col', B.w.col) + bpFld_('Pointi: Sales / points', 'w.sales', B.w.sales)
+    + bpFld_('Pointi: Recovery / points', 'w.rec', B.w.rec)
     + bpFld_('Siku zilizochezwa / Days played', 'played', B.played, ' max="' + B.rows.length + '"')
     + '<div class="fld"><label>Streak boost</label><label style="font-weight:600;color:var(--ink);display:flex;gap:6px;align-items:center">'
       + '<input type="checkbox" data-bp="streak"' + (B.streak ? ' checked' : '') + ' style="width:auto"> on</label></div>'
     + bpFld_('Boost after perfect days in a row', 'sFrom', B.sFrom) + bpFld_('Boost: +% of the slice', 'sPct', B.sPct)
     + bpFld_('Cap: % of the pot', 'cap', B.cap) + '</div>'
+    + '<div id="bpPtsNote" style="padding:0 14px 6px;font-size:12px;color:var(--mut)">Pointi: lengo lililofikiwa linaipa timu sehemu ya kipande cha siku kwa pointi zake. Mfano 40 + 30 + 30: Collection na Sales zikifikiwa, Recovery ikikosekana = pointi 70 kati ya 100 = 70% ya kipande cha siku. '
+    + '/ Points: a gate that is hit earns the team its points\' share of the day\'s slice. With 40 + 30 + 30: Collection and Sales hit, Recovery missed = 70 points of 100 = 70% of the day\'s slice.</div>'
     + '<div style="padding:0 14px 12px;font-size:12px;color:var(--mut)">Asilimia zinasomwa kama zinavyoonekana (89.5 → 90), kanuni ile ile ya kamisheni. '
     + '/ A percentage is read the way the board shows it: half and above rounds up, as in My Commission.</div>';
   var kp = '<div class="kpis" style="padding:0 14px">'
@@ -249,8 +252,8 @@ function bpHtml_(){
           + '<td style="text-align:left;white-space:normal">' + L.gates.map(esc).join(' · ') + '</td></tr>'; }).join('')
     + '</tbody></table></div>'
     + '<div style="padding:8px 14px 12px;font-size:12.5px;line-height:1.55">'
-    + 'Siku ya kiongozi = kipande × ( uzito wa checklist × alama za checklist + (100 − uzito) × matokeo ). '
-    + 'Leader’s day = slice × ( checklist weight × checklist score + (100 − weight) × results ). '
+    + 'Siku ya kiongozi = kipande × ( % ya checklist × alama za checklist + (100 − % ya checklist) × matokeo ). '
+    + 'Leader’s day = slice × ( checklist % × checklist score + (100 − checklist %) × results ). '
     + 'CS agents, PMOs and Credits keep earning on the team pot exactly as they do today.</div>';
   var pills = '<div class="pills" style="padding:0 14px">' + BP_LEADERS.map(function(L, i){
     return '<button class="pill' + (B.role === i ? ' on' : '') + '" data-bp-role="' + i + '">' + esc(L.role) + '</button>'; }).join('') + '</div>';
@@ -267,11 +270,11 @@ function bpHtml_(){
     + '<div style="padding:0 14px 12px"><b style="font-size:13px">Maamuzi yanayohitajika / Decisions needed</b><ul class="bpul">'
     + '<li>Budget: a team that averages 96 / 80 / 120 but misses some days earns LESS than today’s rule pays (the example month above shows it). '
       + 'The meter rewards consistency. Decide whether a month that clears all three standards in total is topped up to the full pot.</li>'
-    + '<li>Weights 40 / 30 / 30 — or equal thirds? Partial credit for 2 of 3 gates, or all-or-nothing per day?</li>'
+    + '<li>Points 40 / 30 / 30 — or equal thirds? Partial credit for 2 of 3 gates, or all-or-nothing per day?</li>'
     + '<li>Streak boost: yes or no, after how many days, with what cap on the budget?</li>'
     + '<li>Does Saturday count? Holidays and no-field days: remove the day and re-split the pot over the rest.</li>'
     + '<li>Sales gate: 80% of which daily target, and how a team that moves mid-month is pro-rated.</li>'
-    + '<li>Leaders: checklist weight (40%), late grace (30 min, half points), “unfilled day is lost”, and the mandatory items per role.</li>'
+    + '<li>Leaders: the share of the day the checklist carries (40%), late grace (30 min, half points), “unfilled day is lost”, and the mandatory items per role.</li>'
     + '<li>Who audits, what a false entry costs, the pay date and the window to dispute a day.</li></ul></div>';
   return '<div class="bp" id="bpRoot">'
     + '<div class="note" style="display:block">⚠ <b>RASIMU / DRAFT — kwa majadiliano.</b> Hakuna kinachohifadhiwa na hakuna namba ya timu halisi hapa; '
@@ -314,7 +317,7 @@ function bpLeaderCfg_(){
   var B = bpState_();
   return '<div class="cfg">'
     + bpFld_('Bonasi ya kiongozi (TZS)', 'lpot', B.lpot)
-    + bpFld_('Uzito wa checklist % / Checklist weight', 'lw', B.lw)
+    + bpFld_('Checklist: % ya siku / Checklist: % of the day', 'lw', B.lw)
     + bpFld_('Imechelewa = % ya alama / Late counts as %', 'latePct', B.latePct)
     + '<div class="fld"><label>Matokeo ya leo / Result gates hit</label><select data-bp="results">'
       + [0, 1, 2, 3].map(function(n){ return '<option value="' + n + '"' + (B.results === n ? ' selected' : '') + '>' + n + ' / 3</option>'; }).join('')

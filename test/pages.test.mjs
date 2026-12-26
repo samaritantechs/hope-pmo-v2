@@ -1872,6 +1872,25 @@ test('the daily bonus plan tab is wired, admin-grantable, and makes no server ca
   assert.ok(!USER_TABS.includes('bonusplan'), 'not handed to every code');
 });
 
+/* THE WORD ON THE BOXES IS POINTS (handbook Part 329). "at daily bonus: does (Uzito: Collection / weight) mean points? if so please rename since weight is
+   making it tough" -- the owner, 26 Dec 2026. It does: a gate that is hit earns the share of the day's slice that its points make of all the points (bpDay_, run for
+   real in the maths test below: collection 40 and sales 30 of 100 is 0.7). So the screen says points and never weight, in either language, and the leaders' box says
+   what its number is (the share of the day the checklist carries). The boxes still feed w.col, w.sales, w.rec and lw: no sum changed. */
+test('the daily bonus tab says points and never weight: the three boxes, the leaders\' box and every sentence the screen draws', () => {
+  const bp = page('bonusplan');
+  assert.ok(bp.length > 15000 && /function bpHtml_\(\)/.test(bp) && /function bpLeaderCfg_\(\)/.test(bp), 'the module was read');
+  // The whole module with its block comments taken out (one of them quotes the owner's question) and the style word font-weight aside:
+  // what is left is every string the screen draws and every name in the code.
+  const code = bp.replace(/\/\*[\s\S]*?\*\//g, '').replace(/font-weight/g, '');
+  assert.ok(code.length > 12000, 'the code was kept');
+  assert.ok(!/weight/i.test(code), 'no "weight" on the screen or in the code');
+  assert.ok(!/uzito/i.test(code), 'and no "uzito"');
+  for (const [label, path] of [['Pointi: Collection / points', 'w.col'], ['Pointi: Sales / points', 'w.sales'], ['Pointi: Recovery / points', 'w.rec']])
+    assert.ok(code.includes("bpFld_('" + label + "', '" + path + "'"), label + ' feeds ' + path);
+  assert.ok(code.includes("bpFld_('Checklist: % ya siku / Checklist: % of the day', 'lw'"), 'the leaders\' box says what its number is');
+  assert.ok(/id="bpPtsNote"/.test(code) && /70 points of 100 = 70%/.test(code) && /pointi 70 kati ya 100 = 70%/.test(code), 'and the line under the boxes says what points do, with the example the maths test holds');
+});
+
 /* THE DAILY CHECKLIST -- "MONDAY | ACTIVITY | CHECKBOX CutOff 00:00 HRS | CAMERA (icon) & View
    Button ... for leaders at a tab 'Daily Checklist' ... manage tasks per role at my bonasi tab".
    The window is the leader's own day; the tasks are set per role on the bonus tab; every stamp
