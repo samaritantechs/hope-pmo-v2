@@ -4299,6 +4299,34 @@
    "how do I go back to all roles on the top 50",
    "top managers of the week by reach",
    "dropdown ya cheo kwenye hope admin iko wapi"
+  ],
+  "hr-accommodation-supervise": [
+   "Mimi ni admin, naonaje malazi ya kila kiongozi?",
+   "How do I supervise accommodation as the admin?",
+   "Tab ya Malazi inasema wadhifa wangu hauingii, nitaonaje ya wengine?",
+   "Can I cross check a manager's accommodation card?",
+   "Nataka kusimamia malazi ya viongozi wote",
+   "Why does the Accommodation tab say my role does not take part?",
+   "Orodha ya usimamizi ya malazi inaonyesha wiki gani?",
+   "Which week does the supervising list on Accommodation show?",
+   "Naweza kuona kadi ya kiongozi kwenye tab ya Malazi?",
+   "Is the leader's card I open the same one the leader reads?",
+   "Naweza kulipa malazi kutoka kwenye orodha ya usimamizi?",
+   "Who else sees every enrolled leader on the Accommodation tab?"
+  ],
+  "hr-accommodation-withheld": [
+   "Kwa nini malazi yangu hayatolewi?",
+   "Why is my accommodation withheld?",
+   "Takwimu zimefikia lakini kadi inasema Haijafikiwa, kwa nini?",
+   "My figures pass but the card reads Not met, why?",
+   "Kadi inasema hati ya uteuzi na mafunzo havijakamilika, maana yake nini?",
+   "The card says the letter and the training are not both in, what does it mean?",
+   "Kadi ya malazi inasema neema iliisha, maana yake nini?",
+   "The card says the grace ended, what do I do now?",
+   "Nani anaweza kuondoa zuio la malazi yangu?",
+   "Who do I ask when my accommodation is withheld?",
+   "Nimezuiwa malazi na Hope Admin, nifanyeje?",
+   "Is the paperwork why Finance did not pay my accommodation?"
   ]
  }
 }

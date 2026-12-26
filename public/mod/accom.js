@@ -36,37 +36,160 @@ function accomPctChip_(v, pass){ return v == null ? '<span class="chip mut">—<
 /* THE LEADER'S OWN TAB: not enrolled (their role has no benchmark, or their role is not one of
    the seven that can be), or this week so far against last full week's benchmark. One person,
    one week -- no table, the same shape My Commission's own screen has for a figure that is
-   nobody else's. */
+   nobody else's.
+
+   AND THE SUPERVISING VIEW OF THIS TAB (handbook Part 331). The owner, 26 Dec 2026:
+     "am the admin and i cant supervise / crosscheck (Malazi / Accommodation: Wadhifa wako hauingii kwenye malazi ya kila wiki. /
+      Your role does not take part in weekly accommodation.)"
+   A person whose own role is not enrolled was shown that one line and nothing else, so the admin, who answers for the whole scheme, could not see what any leader's
+   tab says. Now a person who is not enrolled AND may open Finance's list (the admin always; a role ticked for the Accommodation report or the Points report: the
+   server's own gate on accommodationReport, nothing new) is shown EVERY enrolled leader here:
+     * the last full week, the one each leader's own card judges, by Finance's list's own rows (accommodationReport with no week asked for: ONE working out, kept for
+       the minute, so this list and Finance's cannot differ, and a leader's own card is worked out the same way);
+     * each role's benchmark as the admin's card holds it (accommodationBenchGet), the roles with none named as not enrolled;
+     * a tap on a row opens THAT leader's card, drawn by the builder their own tab uses (accomCardBody_).
+   Nothing is worked out here and nothing is written: marking paid, the other weeks and the benchmarks stay on the Accommodation report, one button away. Anybody else
+   who is not enrolled reads the line they always read. A read that fails is the screen's ordinary failure (the core keeps a good screen up and says so otherwise). */
+
+/** WHY A LEADER WHOSE FIGURES PASS READS "NOT MET": the leadership paperwork (Hope Admin: the appointment letter and the training confirmation) withholds the week once
+    its grace has ended. The server has always sent the state beside the verdict (onboarding, handbook Part 219) and no screen said it. '' when that is not the reason. */
+function accomBlockedNote_(o){
+  if (!o || o.state !== 'blocked') return '';
+  return '<div class="note bad" style="margin-top:8px">Malazi hayatolewi: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika kwenye Hope Admin'
+    + (o.deadline ? ' (neema iliisha ' + esc(o.deadline) + ')' : '') + '. Vikikamilika, wiki huhukumiwa kwa takwimu zake.'
+    + ' / Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin'
+    + (o.deadline ? ' (the grace ended ' + esc(o.deadline) + ')' : '') + '. Once both are in, the week is judged on its figures.</div>';
+}
+/** THE LEADER'S CARD, ONE BUILDER: the verdict, why it is withheld if the paperwork withholds it, the three figures against the role's benchmark, the amount, the teams.
+    `d` is accommodationMine's answer on the leader's own tab, and the same fields taken from the leader's row of Finance's list in the supervising drawer. */
+function accomCardBody_(d){
+  var b = d.bench || {}, per = d.per || {};
+  var tone = function(v){ return accomMetCls_(v) === 'ok' ? 'good' : accomMetCls_(v) === 'bad' ? 'bad' : ''; };
+  var pct = function(v){ return v == null ? '\u2014' : v.toFixed(1) + '%'; };
+  var bar_ = function(v){ return v == null ? null : 'kiwango / target ' + v + '%'; };
+  var teams = d.teams && d.teams.join ? d.teams.join(', ') : String(d.teams || '');
+  return '<div class="note' + (d.met === true ? '' : d.met === false ? ' bad' : '') + '">' + accomMetWord_(d.met)
+      + (d.met === true ? ' — malazi ya TZS ' + money(b.amount) + ' yanatarajiwa Jumatatu. / accommodation of TZS ' + money(b.amount) + ' is expected Monday.' : '') + '</div>'
+    + accomBlockedNote_(d.onboarding)
+    + (d.weekNote ? '<div class="note bad" style="margin-top:8px">⚠ ' + esc(d.weekNote) + '</div>' : '')
+    + '<div class="kpis" style="margin-top:10px">'
+      + kpi('Mauzo / Sales', pct(d.sales), bar_(b.sales), tone(per.sales))
+      + kpi('Makusanyo / Collection', pct(d.collection), bar_(b.collection), tone(per.collection))
+      + kpi('Marejesho / Recovery', pct(d.recovery), bar_(b.recovery), tone(per.recovery))
+      + kpi('Malipo ya wiki / Weekly amount', 'TZS ' + money(b.amount), 'ikiwa yote yametimia / if all three are met')
+    + '</div>'
+    + (teams ? '<div class="sub" style="margin-top:8px">Timu / Teams: ' + esc(teams) + '</div>' : '');
+}
+/** What the tab says of the person's OWN role when it is not enrolled: the two lines it always had. */
+function accomOwnWords_(d){
+  return d.role
+    ? 'Wadhifa wako (' + esc(d.role) + ') haujawekewa kiwango cha malazi na admin, kwa hiyo huingii kwenye malipo ya kila wiki.'
+      + ' / Your role (' + esc(d.role) + ') has no accommodation benchmark set by the admin, so you are not enrolled in the weekly payout.'
+    : 'Wadhifa wako hauingii kwenye malazi ya kila wiki.'
+      + ' / Your role does not take part in weekly accommodation.';
+}
+function accomOwnNote_(d){ return '<div class="note">' + accomOwnWords_(d) + '</div>'; }
+/** A tab of cards only: no list, no row handler, nothing under it (a visit that drew the supervising list before must not leave it behind). */
+function accomNoList_(){ S.rows = []; S.cols = []; ONROW = null; S.foot = ''; S.tail = ''; }
 VIEWS.accom = function(){
   return srv('accommodationMine', {}).then(function(d){
     S.accomMine = d;
-    if (!d.enrolled) {
-      HEAD = '<div class="card"><div class="card-h">🏠 Malazi / Accommodation</div>'
-        + '<div style="padding:12px 14px">'
-        + (d.role
-            ? '<div class="note">Wadhifa wako (' + esc(d.role) + ') haujawekewa kiwango cha malazi na admin, kwa hiyo huingii kwenye malipo ya kila wiki.'
-              + ' / Your role (' + esc(d.role) + ') has no accommodation benchmark set by the admin, so you are not enrolled in the weekly payout.</div>'
-            : '<div class="note">Wadhifa wako hauingii kwenye malazi ya kila wiki.'
-              + ' / Your role does not take part in weekly accommodation.</div>')
-        + '</div></div>';
+    if (d.enrolled) {
+      accomNoList_();
+      HEAD = '<div class="card"><div class="card-h">🏠 Malazi / Accommodation<span class="sub">' + esc(d.role) + ' · wiki ya / week of ' + esc(d.week) + '</span></div>'
+        + '<div style="padding:12px 14px">' + accomCardBody_(d) + '</div></div>';
       return;
     }
-    var b = d.bench, per = d.per || {};
-    HEAD = '<div class="card"><div class="card-h">🏠 Malazi / Accommodation<span class="sub">' + esc(d.role) + ' · wiki ya / week of ' + esc(d.week) + '</span></div>'
-      + '<div style="padding:12px 14px">'
-      + '<div class="note' + (d.met === true ? '' : d.met === false ? ' bad' : '') + '">' + accomMetWord_(d.met)
-        + (d.met === true ? ' — malazi ya TZS ' + money(b.amount) + ' yanatarajiwa Jumatatu. / accommodation of TZS ' + money(b.amount) + ' is expected Monday.' : '') + '</div>'
-      + (d.weekNote ? '<div class="note bad" style="margin-top:8px">⚠ ' + esc(d.weekNote) + '</div>' : '')
-      + '<div class="kpis" style="margin-top:10px">'
-        + kpi('Mauzo / Sales', d.sales == null ? '—' : d.sales.toFixed(1) + '%', 'kiwango / target ' + b.sales + '%', accomMetCls_(per.sales) === 'ok' ? 'good' : accomMetCls_(per.sales) === 'bad' ? 'bad' : '')
-        + kpi('Makusanyo / Collection', d.collection == null ? '—' : d.collection.toFixed(1) + '%', 'kiwango / target ' + b.collection + '%', accomMetCls_(per.collection) === 'ok' ? 'good' : accomMetCls_(per.collection) === 'bad' ? 'bad' : '')
-        + kpi('Marejesho / Recovery', d.recovery == null ? '—' : d.recovery.toFixed(1) + '%', 'kiwango / target ' + b.recovery + '%', accomMetCls_(per.recovery) === 'ok' ? 'good' : accomMetCls_(per.recovery) === 'bad' ? 'bad' : '')
-        + kpi('Malipo ya wiki / Weekly amount', 'TZS ' + money(b.amount), 'ikiwa yote yametimia / if all three are met')
-      + '</div>'
-      + (d.teams && d.teams.length ? '<div class="sub" style="margin-top:8px">Timu / Teams: ' + esc(d.teams.join(', ')) + '</div>' : '')
-      + '</div></div>';
+    if (!allowed('accomrep')) {                    // nobody else's accommodation is theirs to read: the line the tab always showed
+      accomNoList_();
+      HEAD = '<div class="card"><div class="card-h">🏠 Malazi / Accommodation</div>'
+        + '<div style="padding:12px 14px">' + accomOwnNote_(d) + '</div></div>';
+      return;
+    }
+    return Promise.all([srv('accommodationReport', {}), srv('accommodationBenchGet', {})]).then(function(a){ accomWatchDraw_(d, a[0] || {}, a[1] || {}); });
   });
 };
+
+/* ---- the supervising view: everybody's week on the leaders' own tab (the note above VIEWS.accom) ---- */
+/** The columns of a list of enrolled leaders: Finance's report and the supervising view draw the same ones.
+    The list of a leader's teams is the LAST column (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams and its so vast", the owner, 26 Dec 2026). */
+function accomCols_(){
+  return [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
+    {key: 'sales', label: 'Mauzo / Sales', kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
+    {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
+    {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
+    {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return !r.name ? '' : r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
+    col('amount', 'Kiasi / Amount', 'money'),
+    {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }},
+    col('teams', 'Timu / Teams')];
+}
+/** Each role and the bar it is judged by, as the admin's card holds them; a role with none is not enrolled. `n` = how many of the list each role has. */
+function accomBenchLines_(b, n){
+  var bench = b.bench || {}, on = [], off = [];
+  (b.roles || []).forEach(function(r){ (bench[r] ? on : off).push(r); });
+  var rows = on.map(function(r){
+    var x = bench[r];
+    return '<tr><td><b>' + esc(r) + '</b></td><td class="r">' + esc(x.sales) + '%</td><td class="r">' + esc(x.collection) + '%</td><td class="r">' + esc(x.recovery) + '%</td>'
+      + '<td class="r">' + money(x.amount) + '</td><td class="r">' + money(n[r] || 0) + '</td></tr>';
+  }).join('');
+  return (on.length
+      ? '<div class="scroll" style="margin-top:10px"><table class="tbl" id="accomWatchBench"><thead><tr><th>Wadhifa / Role</th><th class="r">Mauzo / Sales</th><th class="r">Makusanyo / Collection</th>'
+        + '<th class="r">Marejesho / Recovery</th><th class="r">Malipo ya wiki TZS / Weekly amount</th><th class="r">Viongozi / Leaders</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '')
+    + (off.length ? '<div id="accomWatchOff" style="margin-top:8px;font-size:12px;line-height:1.45;color:var(--mut)">Hawajaandikishwa, hawana kiwango / Not enrolled, no benchmark: ' + esc(off.join(', ')) + '</div>' : '');
+}
+function accomWatchDraw_(mine, rep, b){
+  var rows = rep.rows || [], met = 0, miss = 0, wait = 0, held = 0, owed = 0, n = {}, withBench = 0;
+  (b.roles || []).forEach(function(r){ if ((b.bench || {})[r]) withBench++; });
+  rows.forEach(function(r){
+    if (r.met === true) { met++; owed += r.amount || 0; } else if (r.met === false) miss++; else wait++;
+    if (r.onboarding && r.onboarding.state === 'blocked') held++;
+    n[r.role] = (n[r.role] || 0) + 1;
+  });
+  // what a row's drawer needs of this answer goes WITH the row handler: the core remembers a screen by its rows and its handler, and a list drawn again from memory
+  // must open the card of the week it shows
+  var ctx = { week: rep.weekOf, bench: b.bench || {}, weekNote: rep.weekNote || null };
+  HEAD = '<div class="card" id="accomWatchCard"><div class="card-h">\ud83c\udfe0 Malazi / Accommodation<span class="sub">usimamizi / supervising \u00b7 wiki ya / week of '
+      + esc(rep.weekOf) + ' \u2192 ' + esc(rep.weekEnd) + '</span></div>'
+    + '<div style="padding:12px 14px">'
+    + '<div class="note">Unasimamia: hapa kuna kila kiongozi aliyeandikishwa, kwa wiki iliyopita kamili (ile ile ya kadi zao), kwa takwimu zile zile za orodha ya Fedha. Gusa safu kuona kadi ya kiongozi.'
+      + ' / You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see the leader\'s card.</div>'
+    + '<div id="accomWatchOwn" style="margin-top:6px;font-size:12px;line-height:1.45;color:var(--mut)">' + accomOwnWords_(mine) + '</div>'
+    + (b.source === 'invalid' ? '<div class="note bad" style="margin-top:8px">Safu ya viwango vya malazi kwenye Settings haisomeki: kila wadhifa unaonekana bila kiwango.'
+      + ' / The accommodation benchmarks row in Settings cannot be read: every role shows with no benchmark.</div>' : '')
+    + (rep.weekNote ? '<div class="note bad" style="margin-top:8px">\u26a0 ' + esc(rep.weekNote) + '</div>' : '')
+    + (rep.payoutsReady === false ? '<div class="note bad" style="margin-top:8px">\u26a0 ' + esc(rep.note) + '</div>' : '')
+    + '<div class="kpis" style="margin-top:10px">'
+      + kpi('Wameandikishwa / Enrolled', money(rows.length), 'nyadhifa zenye kiwango / roles with a benchmark: ' + money(withBench))
+      + kpi('Wamefikia kiwango / Met the benchmark', money(met), 'TZS ' + money(owed) + ' Jumatatu / on Monday', met ? 'good' : '')
+      + kpi('Hawajafikia / Not met', money(miss), held ? money(held) + ' kati yao wamezuiwa na Hope Admin / of them withheld by Hope Admin' : null, miss ? 'bad' : '')
+      + kpi('Bado haijapimwa / Not measured yet', money(wait), null)
+    + '</div>'
+    + accomBenchLines_(b, n)
+    + (rows.length ? '' : '<div class="note" style="margin-top:10px">Hakuna kiongozi aliyeandikishwa wiki hiyo: hakuna wadhifa wenye kiwango, au hakuna timu inayomtaja kiongozi wa wadhifa wenye kiwango.'
+      + ' / No leader is enrolled for that week: no role has a benchmark, or no team names a leader of a role that has one.</div>')
+    + '<div style="margin-top:10px"><button class="btn sm ghost" type="button" onclick="return accomWatchReport_()">'
+      + 'Ripoti ya malazi: wiki nyingine, kulipa na viwango / Accommodation report: other weeks, paying and the benchmarks</button></div>'
+    + '</div></div>';
+  S.tail = '';
+  if (!rows.length) { S.rows = []; S.cols = []; ONROW = null; S.foot = ''; return; }
+  S.rows = rows;
+  S.cols = accomCols_();
+  ONROW = function(r){ accomWatchRow_(r, ctx); };
+  S.foot = 'Wiki ' + rep.weekOf + ' \u2192 ' + rep.weekEnd + ' \u00b7 ' + money(rows.length) + ' wameandikishwa / enrolled \u00b7 ' + money(met) + ' wamefikia kiwango / met the benchmark'
+    + ' \u00b7 gusa safu kuona kadi ya kiongozi / tap a row to see the leader\'s card';
+}
+function accomWatchReport_(){ go('accomrep'); return false; }
+/** One leader of the supervising list: their own card (the builder of their own tab), and under it what only a supervisor is shown: whether Finance has marked the week paid. */
+function accomWatchRow_(r, w){
+  w = w || {};
+  drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(r.role) + ' \u00b7 wiki ya / week of ' + esc(w.week || '') + '</div>'
+    + '<div style="margin-top:10px">' + accomCardBody_({ bench: (w.bench || {})[r.role] || { amount: r.amount }, met: r.met, per: r.per, onboarding: r.onboarding, weekNote: w.weekNote,
+        sales: r.sales, collection: r.collection, recovery: r.recovery, teams: r.teams }) + '</div>'
+    + '<div class="facts" style="margin-top:10px"><div class="frow"><span>Imelipwa / Paid</span>'
+      + (r.paid ? '<b>' + esc((r.paidAt || '').replace('T', ' ').slice(0, 16)) + ' \u00b7 ' + esc(r.paidBy || '\u2014') + '</b>' : '<span class="chip mut">Hapana / No</span>') + '</div></div>'
+    + '<div class="sub" style="margin-top:8px">Hii ndiyo kadi anayoiona kiongozi huyu kwenye Malazi yake. Kulipa hufanyika kwenye Ripoti ya malazi. / This is the card this leader reads on their own Accommodation tab. Paying is done on the Accommodation report.</div>');
+}
 
 /* FINANCE'S AUTOMATED WEEKLY LIST: every enrolled leader, company-wide; tap a row to mark
    it paid or take that back; the admin's own benchmark card sits under the board. */
@@ -80,6 +203,7 @@ function accomRepRow_(r){
       + '<div class="frow"><span>Kiasi / Amount</span><b>TZS ' + money(r.amount) + '</b></div>'
       + (r.paid ? '<div class="frow"><span>Imelipwa / Paid</span><b>' + esc((r.paidAt || '').replace('T', ' ').slice(0, 16)) + ' · ' + esc(r.paidBy || '—') + '</b></div>' : '')
     + '</div>'
+    + accomBlockedNote_(r.onboarding)
     + (S.accomRep && S.accomRep.payoutsReady === false
         ? '<div class="note bad" style="margin-top:8px">' + esc(S.accomRep.note) + '</div>'
         : S.accomRep && S.accomRep.current && !r.paid
@@ -123,15 +247,7 @@ VIEWS.accomrep = function(){
       + (d.weekNote ? '<div class="note bad">\u26a0 ' + esc(d.weekNote) + '</div>' : '')
       + bonusTable_(d.amounts);
     S.rows = rows;
-    // The list of a leader's teams is the LAST column (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams and its so vast", the owner, 26 Dec 2026).
-    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
-      {key: 'sales', label: 'Mauzo / Sales', kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
-      {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
-      {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
-      {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return !r.name ? '' : r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
-      col('amount', 'Kiasi / Amount', 'money'),
-      {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }},
-      col('teams', 'Timu / Teams')];
+    S.cols = accomCols_();
     ONROW = accomRepRow_;
     S.foot = 'Wiki ' + d.weekOf + ' \u2192 ' + d.weekEnd + ' \u00b7 ' + money(rows.length) + ' wameandikishwa / enrolled \u00b7 ' + money(met.length) + ' wamefikia kiwango / met the benchmark'
       + ' \u00b7 gusa safu kuweka imelipwa au kubatilisha / tap a row to mark paid or take it back';
