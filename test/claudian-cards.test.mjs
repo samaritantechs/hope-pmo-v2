@@ -517,3 +517,122 @@ test('THE TOP 50 ROLE SORTER TEACHING SAYS WHAT THE PAGE AND THE SERVER DO, and 
     assert.ok(!/TZS|\d{3,}/.test(text), 'a figure in the sorter\'s teaching: ' + text.slice(0, 60));
   }
 });
+
+import { ONBOARDING_STARTS as ONB_STARTS, onboardingDeadline as onbDeadline, onboardingState as onbState } from '../api/_lib/onboarding.js';
+import { STAFF_WORDS as WRITEOFF_WORDS } from './staff-words.mjs';
+test('THE ACCOMMODATION SUPERVISING VIEW AND THE WITHHELD WEEK: the teaching says what the page and the server do, and each part reaches the people it is about (handbook Part 331)', () => {
+  const ACCOMJS = src('public/mod/accom.js'), APPHTML = src('public/app.html');
+  const sup = K.CARDS.find(x => x.id === 'hr-accommodation-supervise'), held = K.CARDS.find(x => x.id === 'hr-accommodation-withheld');
+  const rSup = READY.find(x => x.id === 'accom-supervise'), rHeld = READY.find(x => x.id === 'accom-withheld');
+  assert.ok(sup && held, 'the two cards'); assert.ok(rSup && rHeld, 'the two ready answers');
+
+  // WHO IS SHOWN EVERYBODY: a person who is not enrolled and may open Finance's list. The page asks its own gate of the report's screen, the screen rides on either tick,
+  // and the server's gate on the report names the same two ticks: the card is sent to exactly those holders.
+  assert.match(ACCOMJS, /if \(d\.enrolled\) \{\s*\n\s*accomNoList_\(\);[\s\S]{0,400}?accomCardBody_\(d\)[\s\S]{0,60}?return;\s*\n\s*\}\s*\n\s*if \(!allowed\('accomrep'\)\) \{/, 'an enrolled leader keeps their own card; then the page asks who may open the report');
+  assert.match(APPHTML, /\{ id:'accomrep',\s+div:'mgmt', pane:'grp_bonus', tabs:\['accomrep', 'pointsrep'\],/, 'the report\'s screen rides on either tick');
+  assert.ok(APPHTML.includes("if (S.me.role === 'ADMIN') return true;"), 'the admin always');
+  const gate = /accommodationReport: \[([^\]]+)\]/.exec(PORTAL);
+  assert.ok(gate, 'the server\'s gate on the report');
+  assert.deepEqual(gate[1].split(',').map(x => x.trim().replace(/'/g, '')), sup.tabs, 'the card goes to the holders the server answers');
+  assert.deepEqual(sup.tabs, ['accomrep', 'pointsrep']); assert.deepEqual(rSup.tabs, sup.tabs);
+  assert.match(sup.text, /a person who is not enrolled and holds the Accommodation or Points report \(the admin always\) sees every enrolled leader/);
+  assert.match(rSup.en.a, /If you are not enrolled and hold the Accommodation or Points report \(the admin always\), the Malazi \/ Accommodation tab shows you every enrolled leader/);
+  assert.match(rSup.sw.a, /Kama hujaandikishwa na una Ripoti ya malazi au ya pointi \(admin siku zote\), tab ya Malazi \/ Accommodation inakuonyesha kila kiongozi aliyeandikishwa/);
+  assert.ok(ACCOMJS.includes("You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\\'s list."), 'the page\'s own sentence');
+
+  // THE LAST FULL WEEK BY FINANCE'S LIST'S OWN ROWS: the page asks for the report with no week, the server reads no week as last full week, the leader's own tab judges
+  // the same week, and the list is drawn from the report's rows as they came
+  assert.ok(ACCOMJS.includes("return Promise.all([srv('accommodationReport', {}), srv('accommodationBenchGet', {})]).then(function(a){ accomWatchDraw_(d, a[0] || {}, a[1] || {}); });"), 'the report is asked with no week, beside the benchmarks');
+  assert.match(PORTAL, /const lastFull = accomWeekOf\(nowMs\), thisWeek = weekMondayKey\(nowMs\);\s*\n\s*const asked = String\(\(args && args\.weekOf\) \|\| ''\)\.trim\(\);\s*\n[^\n]*\? weekMondayKey\(Date\.parse\(asked \+ 'T09:00:00Z'\)\) : lastFull;/, 'no week asked is last full week');
+  assert.match(PORTAL, /async function accommodationMine\(db, user, args, nowMs\) \{[\s\S]{0,700}?const week = accomWeekOf\(nowMs\);/, 'the leader\'s own tab judges that same week');
+  assert.match(ACCOMJS, /S\.rows = rows;\s*\n\s*S\.cols = accomCols_\(\);/, 'the list is the report\'s own rows');
+  assert.match(sup.text, /the last full week by Finance's list's own rows, each role's benchmark, and a tap opens that leader's own card\./);
+  assert.match(rSup.en.a, /the last full week by the same figures as Finance's list, each role's benchmark, and a tap on a row opens the very card that leader reads\./);
+  assert.match(rSup.sw.a, /wiki iliyopita kamili kwa takwimu zile zile za orodha ya Fedha, kiwango cha kila wadhifa, na ukigusa safu unaona kadi ile ile anayoiona kiongozi huyo\./);
+
+  // A TAP OPENS THAT LEADER'S OWN CARD: one builder draws the leader's tab and the supervising drawer
+  assert.match(ACCOMJS, /ONROW = function\(r\)\{ accomWatchRow_\(r, ctx\); \};/);
+  assert.match(ACCOMJS, /function accomWatchRow_\(r, w\)\{[\s\S]{0,400}?accomCardBody_\(\{/, 'the drawer is drawn by the builder of the leader\'s own tab');
+  assert.equal(ACCOMJS.split('function accomCardBody_(').length, 2, 'ONE builder of the card');
+
+  // OTHER WEEKS, PAYING AND THE BENCHMARKS ARE ON THE REPORT: the page's own button says so and leads there; nothing is paid from the supervising view
+  assert.ok(ACCOMJS.includes("'Ripoti ya malazi: wiki nyingine, kulipa na viwango / Accommodation report: other weeks, paying and the benchmarks</button></div>'"), 'the button\'s words');
+  assert.ok(ACCOMJS.includes("function accomWatchReport_(){ go('accomrep'); return false; }"), 'the button leads to the report');
+  const watch = ACCOMJS.slice(ACCOMJS.indexOf('function accomWatchDraw_('), ACCOMJS.indexOf("/* FINANCE'S AUTOMATED WEEKLY LIST"));
+  assert.ok(watch.length > 2000 && !/accommodationMarkPaid|accomMarkPaid_|accommodationBenchSave|accommodationBenchClear/.test(watch), 'the supervising view writes nothing');
+  assert.match(sup.text, /Other weeks, paying and the benchmarks are on the Accommodation report\./);
+  assert.match(rSup.en.a, /Other weeks, paying and setting the benchmarks are on the Accommodation report\./);
+  assert.match(rSup.sw.a, /Wiki nyingine, kulipa na kuweka viwango ni kwenye Ripoti ya malazi\./);
+
+  // ANYONE ELSE NOT ENROLLED READS ONE LINE: the line the tab always had
+  assert.match(ACCOMJS, /if \(!allowed\('accomrep'\)\) \{[^\n]*\n\s*accomNoList_\(\);\s*\n[^\n]*\n\s*\+ '<div style="padding:12px 14px">' \+ accomOwnNote_\(d\) \+ '<\/div><\/div>';\s*\n\s*return;/);
+  assert.ok(ACCOMJS.includes("' / Your role does not take part in weekly accommodation.'"), 'the line itself');
+  assert.match(sup.text, /Anyone else not enrolled reads one line\.$/);
+
+  // THE WITHHELD WEEK. The grace is the owner's "2-Monday grace": the second Monday after the day a new leader began; before it nobody is withheld; on it, with the letter
+  // and the confirmation not BOTH in, the week is withheld; a leader from before the rule began is never asked
+  assert.equal(ONB_STARTS, '2026-12-14');
+  assert.equal(onbDeadline('2026-12-15'), '2026-12-28'); assert.equal(onbDeadline('2026-12-14'), '2026-12-28'); assert.equal(onbDeadline('2026-12-20'), '2026-12-28'); assert.equal(onbDeadline('2026-12-21'), '2027-01-04');
+  assert.equal(onbState('2026-12-15', false, '2026-12-27').state, 'grace'); assert.equal(onbState('2026-12-15', false, '2026-12-28').state, 'blocked');
+  assert.equal(onbState('2026-12-15', true, '2027-02-01').state, 'complete'); assert.equal(onbState('2026-12-01', false, '2027-02-01').state, 'exempt');
+  // ... the server reads such a week Not met whatever the figures say, on the leader's own tab and on Finance's list alike
+  assert.match(PORTAL, /const blocked = onboarding\.state === 'blocked';\s*\n[^\n]*\n\s*met: blocked \? false : judged\.met, per: judged\.per,/, 'the leader\'s own tab');
+  assert.match(PORTAL, /amount: e\.bench\.amount, met: onboarding\.state === 'blocked' \? false : judged\.met, metByFigures: judged\.met, per: judged\.per, onboarding \};/, 'Finance\'s list');
+  // ... and the page SAYS so in the three places the card names: the one card builder (the leader's own tab and the supervising drawer) and Finance's drawer
+  assert.ok(ACCOMJS.includes("' / Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin'"), 'the page\'s words');
+  assert.ok(ACCOMJS.includes("' (the grace ended ' + esc(o.deadline) + ')'"), 'the day the grace ended is printed');
+  assert.ok(ACCOMJS.includes("'. Once both are in, the week is judged on its figures.</div>'"), 'and what ends it');
+  assert.match(ACCOMJS, /function accomBlockedNote_\(o\)\{\s*\n\s*if \(!o \|\| o\.state !== 'blocked'\) return '';/, 'only a withheld week says it');
+  assert.match(ACCOMJS, /function accomCardBody_\(d\)\{[\s\S]{0,1200}?\+ accomBlockedNote_\(d\.onboarding\)/, 'on the card (the leader\'s own tab and the supervising drawer)');
+  assert.match(ACCOMJS, /function accomRepRow_\(r\)\{[\s\S]{0,1600}?\+ accomBlockedNote_\(r\.onboarding\)/, 'in Finance\'s drawer');
+  assert.match(held.text, /^Accommodation withheld: once the two-Monday grace ends, a new leader's appointment letter and training confirmation must both be in on Hope Admin, or the week reads Not met even when sales, collection and recovery pass\./);
+  assert.match(held.text, /The leader's own card, the supervising view and Finance's list say so\./);
+  assert.match(rHeld.en.a, /the appointment letter and the training confirmation are not both in on Hope Admin, and the two-Monday grace has ended\. The week reads Not met even if sales, collection and recovery pass\./);
+  assert.match(rHeld.sw.a, /hati ya uteuzi na uthibitisho wa mafunzo havijakamilika vyote kwenye Hope Admin, na neema ya Jumatatu mbili imeisha\. Wiki husomeka Haijafikiwa hata mauzo, makusanyo na marejesho yakifikia\./);
+  // ... the words of the verdict are the page's own
+  assert.ok(ACCOMJS.includes("v === false ? 'Haijafikiwa / Not met'"), 'Not met / Haijafikiwa is the page\'s word');
+  // ONLY THE ADMIN FILES THEM: both writes ask for the admin first
+  assert.match(PORTAL, /async function hopeAdminUploadLetter\(db, user, p\) \{\s*\n\s*requireAdmin\(user\);/); assert.match(PORTAL, /async function hopeAdminConfirmTraining\(db, user, p\) \{\s*\n\s*requireAdmin\(user\);/);
+  assert.match(held.text, /Only the Admin files them; once both are in, the week is judged on its figures\.$/);
+  assert.match(rHeld.en.a, /Only the Admin files them, so ask the Admin\. Once both are in, the week is judged on its figures\.$/);
+  assert.match(rHeld.sw.a, /Admin pekee ndiye huviweka, kwa hiyo mwombe Admin\. Vikikamilika vyote viwili, wiki huhukumiwa kwa takwimu zake\.$/);
+
+  // WHO IS SENT WHAT. The supervising card and answer: the holders of either report and the admin, never a leader who holds only their own tab, never a phone.
+  // The withheld card and answer: a leader too (their own card now says it), never a person with no accommodation screen, never a phone.
+  const plain = { source: 'portal', allTabs: false, tabs: ['dashboard', 'calls'], leader: false }, leader = { source: 'portal', allTabs: false, tabs: ['accom', 'dashboard'], leader: false };
+  const fin = { source: 'portal', allTabs: false, tabs: ['accom', 'accomrep'], leader: false }, pts = { source: 'portal', allTabs: false, tabs: ['pointsrep'], leader: false };
+  const admin = { source: 'portal', allTabs: true, tabs: [], leader: false }, phoneLeader = { source: 'call', allTabs: false, tabs: [], leader: true };
+  assert.deepEqual(held.tabs, ['accom', 'accomrep', 'pointsrep']); assert.deepEqual(rHeld.tabs, held.tabs); assert.equal(sup.where, 'web'); assert.equal(held.where, 'web');
+  for (const e of [rSup, rHeld]) assert.ok(!e.any && !e.portal && !e.call, e.id + ' says who it is for once');
+  for (const [who, name, wantSup, wantHeld] of [[plain, 'no accommodation screen', false, false], [leader, 'a leader', false, true], [fin, 'the Accommodation report', true, true], [pts, 'the Points report', true, true], [admin, 'the admin', true, true], [phoneLeader, 'a phone', false, false]]) {
+    assert.equal(K.cardAllowed(sup, who), wantSup, 'the supervising card, ' + name); assert.equal(K.cardAllowed(held, who), wantHeld, 'the withheld card, ' + name);
+    assert.equal(faqAllowed(rSup, who), wantSup, 'the supervising answer, ' + name); assert.equal(faqAllowed(rHeld, who), wantHeld, 'the withheld answer, ' + name);
+  }
+  // THE OWNER'S OWN WORDS FIND THE CARD, and so do the words a holder would type; a leader and a phone get nothing of the supervising view from the same words
+  const owners = 'am the admin and i cant supervise / crosscheck (Malazi / Accommodation Wadhifa wako hauingii kwenye malazi ya kila wiki. / Your role does not take part in weekly accommodation.)';
+  for (const q of [owners, 'how do I supervise accommodation', 'nataka kusimamia malazi ya viongozi', 'can I cross check a leader\'s card on Accommodation', 'orodha ya usimamizi wa malazi inaonyesha nini']) {
+    for (const who of [admin, fin, pts]) assert.ok(K.pickCards(who, q).some(c => c.id === sup.id), q.slice(0, 50) + ': ' + K.pickCards(who, q).map(c => c.id).join(', '));
+    for (const who of [leader, plain, phoneLeader]) assert.ok(!K.pickCards(who, q).some(c => c.id === sup.id), 'not for a person without the report: ' + q.slice(0, 50));
+  }
+  for (const q of ['kwa nini malazi yangu hayatolewi', 'why is my accommodation withheld', 'my figures pass but the card reads Not met', 'kadi inasema neema iliisha']) {
+    for (const who of [leader, fin, admin]) assert.ok(K.pickCards(who, q).some(c => c.id === held.id), q + ': ' + K.pickCards(who, q).map(c => c.id).join(', '));
+    for (const who of [plain, phoneLeader]) assert.ok(!K.pickCards(who, q).some(c => c.id === held.id), 'not for a person with no accommodation screen: ' + q);
+  }
+  // WITH THE AI OFF: each ready answer answers its own two questions for the people it is for, and a person it is not for is neither answered from it nor offered it
+  for (const l of ['sw', 'en']) {
+    for (const who of [fin, pts, admin]) { const m = faqMatchSorter(who, rSup[l].q); assert.equal(m && m.best && m.best.id, 'accom-supervise', l + ': ' + JSON.stringify(m && { best: m.best && m.best.id, near: (m.near || []).map(x => x.id) })); }
+    for (const who of [leader, fin, admin]) { const m = faqMatchSorter(who, rHeld[l].q); assert.equal(m && m.best && m.best.id, 'accom-withheld', l + ': ' + JSON.stringify(m && { best: m.best && m.best.id, near: (m.near || []).map(x => x.id) })); }
+    for (const who of [leader, plain, phoneLeader]) { const no = faqMatchSorter(who, rSup[l].q); assert.ok(!(no.best && no.best.id === 'accom-supervise') && !(no.near || []).some(x => x.id === 'accom-supervise'), 'the supervising answer is not for them: ' + l); }
+    for (const who of [plain, phoneLeader]) { const no = faqMatchSorter(who, rHeld[l].q); assert.ok(!(no.best && no.best.id === 'accom-withheld') && !(no.near || []).some(x => x.id === 'accom-withheld'), 'the withheld answer is not for them: ' + l); }
+    // the older answers about the same screens still answer their own questions
+    for (const id of ['weekly-bonus']) { const old = READY.find(x => x.id === id), mo = faqMatchSorter(fin, old[l].q); assert.equal(mo && mo.best && mo.best.id, id, 'the older answer still answers its own question: ' + id + ' ' + l); }
+  }
+  // the screen note says both halves of the tab
+  assert.match(TAB_NOTES.accom[1], /A leader's own weekly accommodation card: /); assert.match(TAB_NOTES.accom[1], /Not enrolled but holding the Accommodation or Points report \(admin always\): every enrolled leader's card\.$/);
+  // no figure of a person, no name, and not a word of the write-off. The list is the write-off's own words (STAFF_WORDS), not the longer one kept for the Extra followup
+  // checklist: that one also bars "confirmation" and "uthibitisho", which here are the leadership TRAINING confirmation's own name on Hope Admin (handbook Part 219)
+  for (const text of [sup.text, held.text, rSup.sw.q, rSup.sw.a, rSup.en.q, rSup.en.a, rHeld.sw.q, rHeld.sw.a, rHeld.en.q, rHeld.en.a, TAB_NOTES.accom[1]]) {
+    assert.deepEqual(findWords(text, WRITEOFF_WORDS), [], 'a word of the write-off in the accommodation teaching: ' + text.slice(0, 60));
+    assert.ok(!/TZS|\d{3,}/.test(text), 'a figure in the accommodation teaching: ' + text.slice(0, 60));
+  }
+});
