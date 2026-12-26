@@ -14114,6 +14114,26 @@ test('the audit report\'s disbursed cohort still counts a loan that only ever ca
   assert.equal(p.disbursedLoans, 1, 'June\'s one approved-only loan, not the 2025 one a year and a half outside the floor');
 });
 
+/* WHO IS ASKING, IN THE ADVANCE TESTS BELOW (handbook Part 332). Since 26 Dec 2026 nobody but an admin and customer service's shared code chooses a name on the Advance
+   request: "i think we agreed never to find (Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or MB.) such in request since now
+   everyone has their a/cs unless tell them to login with their id input if they didnt fill it" (the owner). test/advance-own-profile.test.mjs holds that rule itself. The
+   tests below hold what is decided once it is known who asks (the roster by role and by zone, the month, the expiry, the desk, the routing, the report), so each of them
+   says who asks in one of the two ways the server now has:
+     - a HANDSET that HOPE Calls registered by Staff ID (`handsetsOf` makes one for each person of a test's registry; `onHandset` sends a request from the handset of the
+       person it names, as that person's own page sends it: the handset id, hcDevice_), or a personal code that carries its Staff ID (access_codes.staff_id);
+     - a BOOK THAT CANNOT PROVE ANYBODY (its Staff ID columns are not there yet: migrations are run by hand, CLAUDE.md section 2). Such a book keeps the list of the role's
+       names and takes the name a form sends, as every book did until 26 Dec. `onRosterBook` asks one question of a test's database as such a book and puts it back, so
+       the rows a test wrote are the rows it reads; `rosterBookApi` is a test's own `portalApi` that asks the Advance request (its page and the ask) that way unless the
+       question says which handset it comes from (`dev`, even an empty one: then it is asked of today's book as it stands). That is where "which names are of your role
+       in your zone" is still a list that can be read. */
+const NO_STAFF_ID_COLUMNS = { call_users: ['staff_id'], access_codes: ['staff_id'] };
+const handsetsOf = registry => registry.map((s, i) => ({ user_id: 'H' + (i + 1), name: 'HANDSET ' + (i + 1), team: 'KONGOWE', role: 'OFFICER', is_leader: false,
+  device_id: 'dev:' + s.id, staff_id: s.id, active: true }));
+const onHandset = args => ({ ...args, dev: 'dev:' + String(args.staffId || '').toUpperCase() });
+const onRosterBook = async (opts, ask) => { opts.missingColumns = NO_STAFF_ID_COLUMNS; try { return await ask(); } finally { delete opts.missingColumns; } };
+const rosterBookApi = opts => (db, user, fn, args, at) => (fn === 'advRequestPage' || fn === 'advRequest') && args && !('dev' in args)
+  ? onRosterBook(opts, () => portalApi(db, user, fn, { ...args, dev: 'a-phone' }, at)) : portalApi(db, user, fn, args, at);
+
 /* SALARY ADVANCE -- "I found the this file looks suspicious warning on the google sheet for
    Hope advance requests. We need to shift that into the app too ... like how we moved the
    imprests and legal demands". HR's registry (IDs generated, the birth date off the NIDA), the
@@ -14141,7 +14161,11 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
     // ASHA's DISAPPROVED one this month does not use the month up (the sheet counted it).
     { id: 'r-no', submitted_at: '2026-07-18T08:00:00Z', staff_id: 'AAA/001/2026', staff_name: 'ASHA ALI AMANI', staff_role: 'Field Officer', zone: 'DAR EAST', amount: 50000, approval: 'Disapproved', comment: 'subiri', decided_by: 'GMO D', decided_at: '2026-07-19T08:00:00Z', app_date: '2026-07-18' },
   ];
-  const db = fakeDb(t);
+  /* WHO IS ASKING (the note above this test): this test's questions to the Advance request are the roster's (which names are of a role in a zone, and the ask of a picked
+     name), so its `portalApi` asks them of a book that cannot prove anybody, where the roster is still a list. A question that says which handset it comes from (`dev`) is
+     asked of today's book: each person of the registry has a handset HOPE Calls registered under their Staff ID. */
+  t.call_users = handsetsOf(t.staff_registry);
+  const book = {}, db = fakeDb(t, book), portalApi = rosterBookApi(book);
 
   // A team code is a FIELD OFFICER on that one team, matched the way HOPE Calls matches it;
   // the row is on Roles & access before any code carries it, marked as the team codes' row.
@@ -14167,6 +14191,20 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
   const cPage = await portalApi(db, credit, 'advRequestPage', {}, NOW);
   assert.deepEqual(cPage.staff, []); assert.equal(cPage.role, 'Credit');
   assert.match(cPage.roleNote, /No name with role Credit on your zone's registry; the registry spells roles as: Field Officer/);
+  assert.equal(page.pick, 'old', 'a book that cannot prove anybody keeps the list');
+  /* ON TODAY'S BOOK NONE OF THOSE NAMES IS SENT (handbook Part 332; the owner, 26 Dec 2026). The same team code on a handset nothing proves, and a personal code that
+     carries no Staff ID, are told how to be recognised and are sent no list, though the roster is the same size; a name their form sends files nothing; and the handset
+     HOPE Calls registered under an officer's Staff ID IS that officer, with nothing picked. */
+  const bare = await portalApi(db, FO, 'advRequestPage', { dev: '' }, NOW);
+  assert.deepEqual(bare.staff, []); assert.equal(bare.count, 1, 'the roster is the same size'); assert.equal(bare.pick, null); assert.equal(bare.mineWhy, 'device');
+  assert.match(bare.mineNote, /Open HOPE Calls on your phone, sign in with the team code and your Staff ID/);
+  const cBare = await portalApi(db, credit, 'advRequestPage', { dev: '' }, NOW);
+  assert.deepEqual(cBare.staff, []); assert.equal(cBare.pick, null); assert.equal(cBare.mineWhy, 'unlinked'); assert.match(cBare.mineNote, /Your Staff ID is not filled in/);
+  await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: t.staff_registry[0].id, amount: 50000, dev: '' }, NOW), e => e.status === 400 && /not recognised by your Staff ID/.test(e.message));
+  await assert.rejects(() => portalApi(db, credit, 'advRequest', { staffId: t.staff_registry[0].id, amount: 50000, dev: '' }, NOW), e => e.status === 400 && /Your Staff ID is not filled in/.test(e.message));
+  assert.equal(db._dump('advance_requests').length, 2, 'nothing was filed under a name nothing proves');
+  const own = await portalApi(db, FO, 'advRequestPage', onHandset({ staffId: t.staff_registry[0].id }), NOW);
+  assert.equal(own.mine, true); assert.equal(own.mineBy, 'device'); assert.equal(own.chosen.id, t.staff_registry[0].id); assert.deepEqual(own.staff, [], 'and no list goes with it');
   db._dump('staff_registry').push({ id: 'CRD/009/2026', name: 'CREDIT STAFF', role: 'CREDIT', zone: 'DAR EAST', status: 'Active' },
     { id: 'TMM/010/2026', name: 'TEAM SPELT', role: 'TEAM', zone: 'DAR EAST', status: 'Active' });
   assert.deepEqual((await portalApi(db, credit, 'advRequestPage', {}, NOW)).staff.map(s => s.name), ['CREDIT STAFF']);
@@ -14232,8 +14270,8 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
   assert.equal(picked.chosen.name, 'ASHA ALI AMANI'); assert.equal(picked.monthTaken, null, 'a disapproved request does not use the month up');
   // mine/myHistory are always-present keys since handbook Part N (a field officer the device
   // resolves sees their own history instead of the zone's); what this call asks is the
-  // ordinary picked-by-ID case with no device, so neither ever switches on.
-  assert.equal(picked.mine, false, 'no device given: the ordinary pick, not a device-resolved identity');
+  // picked-by-ID case of a book that cannot prove anybody, so neither ever switches on.
+  assert.equal(picked.mine, false, 'a book that cannot prove anybody: the pick, not a device-resolved identity');
   assert.equal(picked.myHistory, null, 'no history on the shared request screen -- "Only approvers see that"');
   await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'CCC/003/2026', amount: 50000 }, NOW), e => e.status === 403, 'another zone\'s staff');
   await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 70000 }, NOW), e => e.status === 400 && /amount/i.test(e.message));
@@ -14314,7 +14352,8 @@ test('salary advance: the registry, the ask on a team code, the GMO\'s decision 
   assert.equal((await portalApi(db, hr, 'advStaffSave', { id: 'XYZ/777/2025', name: 'OLD STAFF', zone: 'MARA' }, NOW)).id, 'XYZ/777/2025');
   const off = await portalApi(db, hr, 'advStaffStatus', { id: 'JMM/004/2026', status: 'Inactive' }, NOW);
   assert.equal(off.status, 'Inactive');
-  assert.ok(!(await portalApi(db, FO, 'advRequestPage', {}, NOW)).staff.find(s => s.id === 'JMM/004/2026'), 'off the request list');
+  const offList = (await portalApi(db, FO, 'advRequestPage', {}, NOW)).staff;
+  assert.ok(offList.length && !offList.find(s => s.id === 'JMM/004/2026'), 'off the request list');
   // "auto default deactivated staff to be below on the staff list": Active first, Inactive
   // last, so a long registry does not bury who is actually being asked for under everyone
   // who has already left -- whatever each one's name happens to start with.
@@ -14399,25 +14438,29 @@ test('a device-registered field officer never picks a name, and sees only their 
   assert.equal(page.canHistory, false, 'the zone/role history (a wider disclosure) is still nobody\'s to see here');
   assert.deepEqual(page.history, []);
 
-  // No device at all (an old cached page, a browser that never opened HOPE Calls): the
-  // ordinary picker, exactly as it always was -- nothing special, nothing broken.
+  // No device at all (an old cached page, a browser that never opened HOPE Calls). Until 26 Dec 2026 that was the ordinary picker; since then (handbook Part 332: "never
+  // to find (pick your name) such in request", the owner) the name a form sends is nobody's: the officer is told to sign in through HOPE Calls with the Staff ID, and is
+  // sent no list.
   const noDev = await portalApi(db, FO, 'advRequestPage', { staffId: 'BBB/002/2026' }, NOW);
-  assert.equal(noDev.mine, false); assert.equal(noDev.chosen.id, 'BBB/002/2026', 'the picker decides when there is no device to ask');
+  assert.equal(noDev.mine, false); assert.equal(noDev.chosen, null, 'no name is picked for a handset nothing proves');
+  assert.equal(noDev.mineWhy, 'device'); assert.equal(noDev.pick, null); assert.deepEqual(noDev.staff, []); assert.equal(noDev.count, 2, 'the roster is there; its names are not sent');
+  await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 50000 }, NOW), e => e.status === 400 && /not recognised by your Staff ID/.test(e.message));
+  assert.equal(db._dump('advance_requests').length, 2, 'and nothing is filed under the name the form sent');
 
   // A device that resolves to somebody NOT on this role's/zone's roster is a defensive no,
-  // never an override: the lookup is sound but the picker still runs, not a forced identity
-  // that might not belong here.
+  // never an override: it decides nothing, and (since Part 332) no picker runs in its place.
   t.call_users.push({ user_id: 'U2', name: 'OUTSIDER', team: 'MBAGALA', role: 'OFFICER', is_leader: false,
     device_id: 'dev2', phone: '799000000', staff_id: 'ZZZ/999/2026', active: true });
   const notOnRoster = await portalApi(db, FO, 'advRequestPage', { staffId: 'AAA/001/2026', dev: 'dev2' }, NOW);
   assert.equal(notOnRoster.mine, false, 'the device resolved to nobody on THIS roster, so it never decides');
+  assert.equal(notOnRoster.chosen, null); assert.deepEqual(notOnRoster.staff, []);
 
   // The submission itself: whatever staffId the form sent, the device's own identity wins.
   const made = await portalApi(db, FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 150000, dev: 'dev1' }, NOW);
   assert.equal(db._dump('advance_requests').find(r => r.id === made.id).staff_name, 'ASHA ALI AMANI',
     'filed for the device\'s own owner, never the name the form happened to send');
 
-  // A leader's own access code is untouched: advDeviceIdentity_ never even runs for one.
+  // A leader's own access code is never read off a handset: advDeviceState_ never even runs for one (its own Staff ID says who it is: test/advance-own-profile.test.mjs).
   const gmo = { code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE'], tabs: ['advreq'] };
   const gmoPage = await portalApi(db, gmo, 'advRequestPage', { dev: 'dev1' }, NOW);
   assert.equal(gmoPage.mine, false, 'a leader is never resolved by device -- their own code already says who they are');
@@ -14456,7 +14499,10 @@ test('salary advance: a team with an empty ZONE cell is in its GMO\'s zone, and 
     { id: 'LLL/004/2026', name: 'LEILA L', role: 'Field Officer', zone: 'LAKE', status: 'Active' },
   ];
   t.advance_requests = [];
-  const db = fakeDb(t);
+  // WHO IS ASKING (the note above the first advance test): which names are of a team code's zone is read where it is still a list, on a book that cannot prove anybody
+  // (this test's `portalApi`); who a handset may be recognised as under the team's code is asked of today's book, by the handset's id (`dev`).
+  t.call_users = handsetsOf(t.staff_registry);
+  const book = {}, db = fakeDb(t, book), portalApi = rosterBookApi(book);
   // the team's own code: its officers are listed with the staff of their GMO's zone, and of no other
   const fo = { ...(await teamCodeUser('kib-789', db)), tabs: ['advreq'] };
   assert.deepEqual(fo.teams, ['KIBAHA']);
@@ -14464,6 +14510,12 @@ test('salary advance: a team with an empty ZONE cell is in its GMO\'s zone, and 
   assert.deepEqual(page.zones, ['DAR EAST'], 'the team takes the zone its GMO\'s other team carries');
   assert.deepEqual(page.noZoneTeams, [], 'and is no longer named as a team without a zone');
   assert.deepEqual(page.staff.map(s => s.id), ['AAA/001/2026'], 'DAR EAST\'s names, and nobody of MARA');
+  // ...and on today's book that is who the team's code may BE (handbook Part 332): a DAR EAST officer's own handset is recognised under KIBAHA's code with nothing
+  // picked and no list sent; a MARA officer's handset is told their HR record has another zone
+  const mineK = await portalApi(db, fo, 'advRequestPage', { dev: 'dev:AAA/001/2026' }, NOW);
+  assert.equal(mineK.mine, true); assert.equal(mineK.chosen.id, 'AAA/001/2026'); assert.deepEqual(mineK.staff, []); assert.equal(mineK.count, 1);
+  const farK = await portalApi(db, fo, 'advRequestPage', { dev: 'dev:CCC/003/2026' }, NOW);
+  assert.equal(farK.mine, false); assert.equal(farK.mineWhy, 'roster'); assert.match(farK.mineNote, /Your HR record has another role or zone than this sign-in/); assert.deepEqual(farK.staff, []);
   // a code over that team and one with no GMO: the first is in DAR EAST, the second is still named
   const scoped = { code: 'S', name: 'SCOPED', role: 'GMO', teams: ['KIBAHA', 'NOZONE'], tabs: ['advstaff'] };
   const reg = await portalApi(db, scoped, 'advStaff', {}, NOW);
@@ -14813,6 +14865,7 @@ test('advance months: a decision is made once, past months are closed, Finalize 
     { id: 'r-june', submitted_at: '2026-06-20T08:00:00Z', staff_id: 'CCC/003/2026', staff_name: 'CHIKU', staff_role: 'Field Officer', zone: 'DAR EAST', amount: 50000, approval: 'Pending', app_date: '2026-06-20' },
     { id: 'r-july', submitted_at: '2026-07-10T08:00:00Z', staff_id: 'BBB/002/2026', staff_name: 'BEN', staff_role: 'Field Officer', zone: 'DAR EAST', amount: 100000, approval: 'Pending', app_date: '2026-07-10', req_role: 'FIELD OFFICER', req_code: 'KON 123' },
   ];
+  t.call_users = handsetsOf(t.staff_registry);   // who asks: each officer's own handset, registered by HOPE Calls under their Staff ID (the note above the first advance test)
   const db = fakeDb(t);
   const gmo = { code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE'], tabs: ['advreq', 'advappr'] };
   const finance = { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['advrep', 'advfinal'] };
@@ -14855,12 +14908,12 @@ test('advance months: a decision is made once, past months are closed, Finalize 
   const re = await portalApi(db, finance, 'advReopen', {}, NOW);
   assert.equal(re.hours, 24); assert.equal(re.reopenUntil, new Date(NOW + 24 * 3600 * 1000).toISOString());
   assert.equal((await portalApi(db, FO, 'advRequestPage', {}, NOW)).monthClosed, null);
-  const filed = await portalApi(db, FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 50000 }, NOW);
+  const filed = await portalApi(db, FO, 'advRequest', onHandset({ staffId: 'AAA/001/2026', amount: 50000 }), NOW);
   assert.equal(filed.amount, 50000);
   assert.equal((await portalApi(db, gmo, 'advDecide', { updates: [{ id: filed.id, approval: 'Approved' }] }, NOW)).approved, 1, 'a decision is possible while reopened');
   const later = NOW + 25 * 3600 * 1000;
   assert.equal((await portalApi(db, FO, 'advRequestPage', {}, later)).monthClosed.month, '2026-07', 'closed again by itself');
-  await assert.rejects(() => portalApi(db, FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 50000 }, later), e => e.status === 400);
+  await assert.rejects(() => portalApi(db, FO, 'advRequest', onHandset({ staffId: 'BBB/002/2026', amount: 50000 }), later), e => e.status === 400 && /finalized by the finance manager/.test(e.message));
   // Finalizing again, inside a reopen, closes it at once.
   await portalApi(db, finance, 'advReopen', {}, later);
   assert.equal((await portalApi(db, FO, 'advRequestPage', {}, later)).monthClosed, null);
@@ -14974,6 +15027,7 @@ function advExpiryTables() {
     req('r-june-no', '2026-06-22T08:00:00Z', 'DDD/004/2026', 'DAUDI', 'Disapproved', { decided_by: 'GMO D', decided_at: '2026-06-23T08:00:00Z', comment: 'hapana' }),
     req('r-july', '2026-07-10T08:00:00Z', 'BBB/002/2026', 'BEN', 'Pending'),
   ];
+  t.call_users = handsetsOf(t.staff_registry);   // who asks (handbook Part 332): each officer's own handset, registered by HOPE Calls under their Staff ID
   return t;
 }
 const ADV_GMO = { code: 'GD', name: 'GMO D', role: 'GMO', teams: ['KONGOWE'], tabs: ['advreq', 'advappr'] };
@@ -15037,22 +15091,22 @@ test('advance expiry: an undecided request of a month that is over is Expired --
 test('advance expiry: whoever had an expired request can ask again this month; this month is still one request each, by the East Africa month', async () => {
   const db = fakeDb(advExpiryTables()), w = advWatch(db);
   // ASHA's June request was never decided. Before any desk has opened (the book still says Pending), July is free for ASHA...
-  const page = await portalApi(db, ADV_FO, 'advRequestPage', { staffId: 'AAA/001/2026' }, NOW);
+  const page = await portalApi(db, ADV_FO, 'advRequestPage', onHandset({ staffId: 'AAA/001/2026' }), NOW);
   assert.equal(page.monthTaken, null, 'an earlier month\'s request does not take this month');
-  const filed = await portalApi(db, ADV_FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 100000 }, NOW);
+  const filed = await portalApi(db, ADV_FO, 'advRequest', onHandset({ staffId: 'AAA/001/2026', amount: 100000 }), NOW);
   assert.equal(filed.amount, 100000); assert.equal(filed.month, '2026-07');
   // ...and once: the July request just filed takes July.
-  await assert.rejects(() => portalApi(db, ADV_FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 50000 }, NOW), e => e.status === 400 && /Only one request per month/.test(e.message));
+  await assert.rejects(() => portalApi(db, ADV_FO, 'advRequest', onHandset({ staffId: 'AAA/001/2026', amount: 50000 }), NOW), e => e.status === 400 && /Only one request per month/.test(e.message));
   // FARAJA's was filed at 23:30 on 30 June: June's, expired, so July is free. CHIKU's is May's: free too.
-  for (const id of ['FFF/006/2026', 'CCC/003/2026']) assert.equal((await portalApi(db, ADV_FO, 'advRequest', { staffId: id, amount: 50000 }, NOW)).month, '2026-07');
+  for (const id of ['FFF/006/2026', 'CCC/003/2026']) assert.equal((await portalApi(db, ADV_FO, 'advRequest', onHandset({ staffId: id, amount: 50000 }), NOW)).month, '2026-07');
   // EVA's was filed at 00:30 on 1 July: it is JULY's request (the desk lists it as this month's), so July is taken -- the month is
   // East Africa's on the ask as it is on the desk. Reading it off the UTC date used to call this one June's and let a second through.
-  const eva = await portalApi(db, ADV_FO, 'advRequestPage', { staffId: 'EEE/005/2026' }, NOW);
+  const eva = await portalApi(db, ADV_FO, 'advRequestPage', onHandset({ staffId: 'EEE/005/2026' }), NOW);
   assert.equal(eva.monthTaken.submitted_at, '2026-06-30T21:30:00Z');
-  await assert.rejects(() => portalApi(db, ADV_FO, 'advRequest', { staffId: 'EEE/005/2026', amount: 50000 }, NOW), e => e.status === 400 && /Only one request per month/.test(e.message));
+  await assert.rejects(() => portalApi(db, ADV_FO, 'advRequest', onHandset({ staffId: 'EEE/005/2026', amount: 50000 }), NOW), e => e.status === 400 && /Only one request per month/.test(e.message));
   // DAUDI was disapproved in June, BEN approved in June and pending in July: free, and taken.
-  assert.equal((await portalApi(db, ADV_FO, 'advRequest', { staffId: 'DDD/004/2026', amount: 50000 }, NOW)).month, '2026-07');
-  await assert.rejects(() => portalApi(db, ADV_FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 50000 }, NOW), e => e.status === 400);
+  assert.equal((await portalApi(db, ADV_FO, 'advRequest', onHandset({ staffId: 'DDD/004/2026', amount: 50000 }), NOW)).month, '2026-07');
+  await assert.rejects(() => portalApi(db, ADV_FO, 'advRequest', onHandset({ staffId: 'BBB/002/2026', amount: 50000 }), NOW), e => e.status === 400 && /Only one request per month/.test(e.message));
   // A requester's screens do not write the book (they read no requests of others); the desk does, and the new July requests stay Pending.
   assert.equal(w.writes, 0);
   const q = await portalApi(db, ADV_GMO, 'advQueue', {}, NOW);
@@ -15102,7 +15156,7 @@ test('advance expiry: read as Expired even where it could not be written, writte
   const aug = await portalApi(db3, ADV_GMO, 'advQueue', {}, AUG);
   assert.deepEqual(aug.pending, []); assert.equal(aug.expiredCount, 5);
   assert.equal(advState(db3)['r-july'], 'Expired'); assert.equal(advState(db3)['r-july-early'], 'Expired');
-  assert.equal((await portalApi(db3, ADV_FO, 'advRequest', { staffId: 'BBB/002/2026', amount: 50000 }, AUG)).month, '2026-08');
+  assert.equal((await portalApi(db3, ADV_FO, 'advRequest', onHandset({ staffId: 'BBB/002/2026', amount: 50000 }), AUG)).month, '2026-08');
 });
 
 test('customer service on the advance request: one shared code, the names off the call-agents roster, a zone-less request reaching the approver role', async () => {
@@ -15117,7 +15171,7 @@ test('customer service on the advance request: one shared code, the names off th
   t.access_codes.push({ code: 'CS', name: 'CUSTOMER SERVICE DESK', role: 'Customer Service', teams: null, tabs: [] },
     { code: 'MG', name: 'THE MANAGER', role: 'MANAGER', teams: ['KONGOWE'], tabs: [] });
   t.advance_requests = [];
-  const db = fakeDb(t);
+  const book = {}, db = fakeDb(t, book);
   const cs = { code: 'CS', name: 'CUSTOMER SERVICE DESK', role: 'Customer Service', teams: null, tabs: ['advreq'] };
   const page = await portalApi(db, cs, 'advRequestPage', {}, NOW);
   assert.equal(page.csAgents, true);
@@ -15144,10 +15198,16 @@ test('customer service on the advance request: one shared code, the names off th
   assert.deepEqual((await portalApi(db, { ...cs, tabs: ['advreq', 'advrep'] }, 'advRequestPage', {}, NOW)).history.map(r => r.staff_name).sort(), ['AMINA MUSTAFA', 'Nadhir Msangi'], 'the history, for the report\'s holders');
   const csPlain = await portalApi(db, { ...cs, tabs: ['advreq'] }, 'advRequestPage', {}, NOW);
   assert.deepEqual(csPlain.history, [], 'customer service only asks'); assert.equal(csPlain.canHistory, false);
-  // Not customer service: a plain code still picks by ID only, and a name means nothing.
-  const fo = { code: 'KON 123', name: 'KONGOWE · F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['advreq'], teamCode: true };
-  assert.equal((await portalApi(db, fo, 'advRequestPage', {}, NOW)).csAgents, false);
-  await assert.rejects(() => portalApi(db, fo, 'advRequest', { staffName: 'FIELD GUY', amount: 50000 }, NOW), e => /Pick your name/.test(e.message));
+  // Not customer service: a team code is never filed for by a NAME. Since 26 Dec 2026 (handbook Part 332) a handset nothing proves is sent no list and is told how to be
+  // recognised, whatever name its form sends...
+  const fo = { code: 'KON 123', name: 'KONGOWE \u00b7 F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['advreq'], teamCode: true };
+  const foPage = await portalApi(db, fo, 'advRequestPage', {}, NOW);
+  assert.equal(foPage.csAgents, false); assert.deepEqual(foPage.staff, []); assert.equal(foPage.mineWhy, 'device');
+  await assert.rejects(() => portalApi(db, fo, 'advRequest', { staffName: t.staff_registry[1].name, amount: 50000 }, NOW), e => e.status === 400 && /not recognised by your Staff ID/.test(e.message));
+  // ...and on a book that cannot prove anybody, where a name is still picked, it is picked by ID only: a name means nothing (the note above the first advance test)
+  await assert.rejects(() => onRosterBook(book, () => portalApi(db, fo, 'advRequest', { staffName: t.staff_registry[1].name, amount: 50000, dev: 'a-phone' }, NOW)), e => e.status === 400 && /Pick your name/.test(e.message));
+  // customer service's shared code is the one sign-in besides an admin that still chooses a name, and it is told so
+  assert.equal(page.pick, 'cs'); assert.equal(page.mine, false); assert.equal(page.mineWhy, null);
 });
 
 /* WHO APPROVES WHOSE ADVANCE -- "choose role credit choose supervisor from role credit and
@@ -15194,6 +15254,10 @@ test('advance routing: the approver role on Roles & access, the named supervisor
     { id: 'r-norole', submitted_at: '2026-07-09T08:00:00Z', staff_id: 'Y', staff_name: 'NO ROLE', staff_role: null, zone: 'DAR EAST', amount: 30000, approval: 'Pending', app_date: '2026-07-09' },
     { id: 'r-pmo', submitted_at: '2026-07-08T08:00:00Z', staff_id: 'Z', staff_name: 'ANY PMO', staff_role: 'PMO', zone: 'DAR EAST', amount: 30000, approval: 'Pending', app_date: '2026-07-08' },
   ];
+  /* WHO ASKS (handbook Part 332; the note above the first advance test): each personal code carries its own Staff ID, and the field officer's team code asks from the
+     officer's own handset, registered by HOPE Calls under their Staff ID. Nobody picks a name. */
+  for (const [code, id] of [['C1', 'CCC/002/2026'], ['P1', 'PPP/003/2026'], ['L1', 'LLL/004/2026'], ['GD', 'GGG/005/2026']]) t.access_codes.find(c => c.code === code).staff_id = id;
+  t.call_users = handsetsOf(t.staff_registry);
   const db = fakeDb(t);
   const user = (code, extra) => ({ ...t.access_codes.find(c => c.code === code), tabs: ['advreq', 'advappr'], ...extra });
   const FO = { code: 'KON 123', name: 'KONGOWE · F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['advreq'], teamCode: true };
@@ -15215,7 +15279,7 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   assert.equal((await portalApi(db, user('P1'), 'advRequestPage', {}, NOW)).route.label, 'PMO MANAGER · zone DAR EAST (wadhifa / by role)');
   const noOne = await portalApi(db, user('L1'), 'advRequestPage', {}, NOW);
   assert.equal(noOne.route.kind, 'none'); assert.match(noOne.route.label, /nobody: role LEGAL has no approver set/);
-  const rFo = await portalApi(db, FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 50000 }, NOW);
+  const rFo = await portalApi(db, FO, 'advRequest', onHandset({ staffId: 'AAA/001/2026', amount: 50000 }), NOW);
   const rC1 = await portalApi(db, user('C1'), 'advRequest', { staffId: 'CCC/002/2026', amount: 50000 }, NOW);
   const rP1 = await portalApi(db, user('P1'), 'advRequest', { staffId: 'PPP/003/2026', amount: 100000 }, NOW);
   const rL1 = await portalApi(db, user('L1'), 'advRequest', { staffId: 'LLL/004/2026', amount: 50000 }, NOW);
@@ -15371,6 +15435,7 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   assert.equal((await portalApi(db, c4, 'advRequestPage', {}, NOW)).route.label, DEPT_LABEL, 'the ask says so');
   assert.equal((await portalApi(db, user('C1'), 'advRequestPage', {}, NOW)).route.label, 'CREDIT TWO (msimamizi / supervisor)', 'a code\'s own supervisor still wins');
   db._dump('staff_registry').push({ id: 'CCC/044/2026', name: 'CREDIT FOUR', role: 'Credit', zone: 'DAR EAST', status: 'Active' });
+  db._dump('access_codes').find(c => c.code === 'C4').staff_id = 'CCC/044/2026';   // the new code carries its person's Staff ID, as the others do
   const rC4 = await portalApi(db, c4, 'advRequest', { staffId: 'CCC/044/2026', amount: 50000 }, NOW);
   assert.equal(rC4.route.kind, 'supervisor');
   const qC2b = await portalApi(db, user('C2'), 'advQueue', {}, NOW);
@@ -15382,7 +15447,7 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   // A team code's role too: name one person for every FIELD OFFICER and the zone no longer decides.
   await portalApi(db, ADMIN, 'saveRole', { role: 'field officer', tabs: 'advreq', approverCode: 'GM' }, NOW);
   assert.equal((await portalApi(db, FO, 'advRequestPage', {}, NOW)).route.label, 'GMO M (msimamizi wa wadhifa FIELD OFFICER / supervisor of role FIELD OFFICER)');
-  const rFo2 = await portalApi(db, FO, 'advRequest', { staffId: 'AAA/001/2026', amount: 50000 }, NOW);
+  const rFo2 = await portalApi(db, FO, 'advRequest', onHandset({ staffId: 'AAA/001/2026', amount: 50000 }), NOW);
   assert.deepEqual((await portalApi(db, user('GM'), 'advQueue', {}, NOW)).pending.map(r => r.staff_name), ['ASHA'], 'MARA\'s GMO, named for the role, sees DAR EAST\'s field officer');
   assert.deepEqual((await portalApi(db, user('GD'), 'advQueue', {}, NOW)).pending.map(r => r.staff_name), [], 'the zone\'s GMO no longer does, nor the older field officer\'s request routed with the role');
   const gdRep2 = (await repOf(user('GD'))).rows.map(r => r.id);
@@ -15404,7 +15469,8 @@ test('advance routing: the approver role on Roles & access, the named supervisor
   t2.teams[0] = { ...t2.teams[0], zone: 'DAR EAST' };
   t2.staff_registry = [{ id: 'AAA/001/2026', name: 'ASHA', role: 'Credit', zone: 'DAR EAST', status: 'Active' }];
   t2.advance_requests = [];
-  const old = fakeDb(t2, { missingColumns: { roles: ['approver_role', 'approver_code'], access_codes: ['supervisor'], advance_requests: ['req_role', 'req_code'] } });
+  // (a book that has not got RUN-ME-045 has not got the later Staff ID column either, RUN-ME-114: nobody can be proved on it, so the name the form sends is the picked one)
+  const old = fakeDb(t2, { missingColumns: { roles: ['approver_role', 'approver_code'], access_codes: ['supervisor', 'staff_id'], advance_requests: ['req_role', 'req_code'] } });
   const oldReq = await portalApi(old, { code: 'C9', name: 'ANY', role: 'CREDIT', teams: ['KONGOWE'], tabs: ['advreq'] }, 'advRequest', { staffId: 'AAA/001/2026', amount: 50000 }, NOW);
   assert.equal(oldReq.routed, false); assert.match(oldReq.routingNote, /RUN-ME-045/); assert.equal(oldReq.route.kind, 'legacy');
   assert.equal(old._dump('advance_requests').find(r => r.id === oldReq.id).req_role, undefined, 'the two columns are left out of the write');

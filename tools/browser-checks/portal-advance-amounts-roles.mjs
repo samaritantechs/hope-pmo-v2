@@ -61,6 +61,9 @@ const tables = () => ({
     { id: BARAKA, name: 'BARAKA BAKARI', role: 'Field Officer - KONGOWE', zone: DAR, status: 'Active' },
   ],
   call_agents: [], advance_requests: [], leave_requests: [], audit_log: [],
+  // WHO IS ASKING (handbook Part 332: nobody picks their own name on the request screen): the field officer of step 9a asks from the handset HOPE Calls registered
+  // under their Staff ID, and the manager's code is given its own Staff ID where step 9 begins.
+  call_users: [{ user_id: 'H1', name: 'HANDSET 1', team: 'KONGOWE', role: 'OFFICER', is_leader: false, device_id: 'dev-fo-1', staff_id: 'AAA/001/2026', active: true }],
 });
 const USERS = {
   FIN: { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['advrep', 'advfinal'] },
@@ -119,9 +122,10 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const BENIGN = /favicon|status of 404|status of 400|status of 403|ERR_FAILED|brand/;   // 400: this check's own refusal (step 8)
 const UI = { presentSeconds: 3600, refreshSeconds: 6000, hintIntervalSeconds: 3600, hintLifetimeSeconds: 5 };
 
-async function open(code, viewport) {
+async function open(code, viewport, dev) {
   const who = USERS[code];
   const page = await browser.newPage({ viewport: viewport || { width: 1366, height: 860 } });
+  if (dev) await page.addInitScript(id => { try { localStorage.setItem('hcDev', id); } catch (e) { /* no storage */ } }, dev);   // the handset id HOPE Calls left in this browser
   page.setDefaultTimeout(6000);          // a wait that never comes is a failed point, not a 30-second stop
   const errs = [], dialogs = [];
   const st = { accept: true };
@@ -316,16 +320,18 @@ async function requests() {
   db = fakeDb(tables());
   db._dump('settings').find(r => r.key === 'ADVANCE_AMOUNTS').value = '70000, 90000';
   db._dump('settings').push({ key: 'ADVANCE_AMOUNTS_BY_ROLE', value: '{"FIELD OFFICER":[30000,45000]}' });
+  db._dump('access_codes').find(c => c.code === 'MG1').staff_id = db._dump('staff_registry')[1].id;   // the manager's code carries its own Staff ID, as a real one does
   SENT.length = 0;
   const amountsOf = page => page.$$eval('#advAmount option', os => os.map(o => o.value));
   const noteOf = page => page.$eval('#advAmountNote', el => el.textContent).catch(() => null);
   const pick = async (page, id) => { await page.selectOption('select[data-arg="staffId"]', id); await page.waitForSelector('#advAmount', { timeout: 6000 }); await page.waitForTimeout(200); };
 
   await section('9a. a field officer', async () => {
-    const { page, errs, dialogs } = await open('KON 123');
+    const { page, errs, dialogs } = await open('KON 123', null, 'dev-fo-1');
     await page.evaluate(() => go('advreq'));
-    await page.waitForSelector('select[data-arg="staffId"]', { timeout: 8000 });
-    await pick(page, ASHA);
+    await page.waitForSelector('#advAmount', { timeout: 8000 });
+    await page.waitForTimeout(200);
+    check('field officer: nobody picks a name: the handset HOPE Calls registered says who asks', (await page.$('select[data-arg="staffId"]')) === null && (await page.$eval('#advProfile', el => el.textContent)).includes('AAA/001/2026'));
     check('field officer: the amounts on offer are the field officers\' own list', same(await amountsOf(page), ['30000', '45000']), JSON.stringify(await amountsOf(page)));
     check('field officer: the screen says whose amounts they are', /The amounts set for role FIELD OFFICER\./.test(String(await noteOf(page))), String(await noteOf(page)));
     await shot(page, '.card', 'request-field-officer');
@@ -342,8 +348,9 @@ async function requests() {
   await section('9b. a manager, whose role has no list', async () => {
     const { page, errs } = await open('MG1');
     await page.evaluate(() => go('advreq'));
-    await page.waitForSelector('select[data-arg="staffId"]', { timeout: 8000 });
-    await pick(page, MUSA);
+    await page.waitForSelector('#advAmount', { timeout: 8000 });
+    await page.waitForTimeout(200);
+    check('manager: nobody picks a name: the code\'s own Staff ID says who asks', (await page.$('select[data-arg="staffId"]')) === null && (await page.$eval('#advProfile', el => el.textContent)).includes('MMM/002/2026'));
     check('manager: the amounts on offer are the general list', same(await amountsOf(page), ['70000', '90000']), JSON.stringify(await amountsOf(page)));
     check('manager: no note is drawn for the general list', (await noteOf(page)) === null, String(await noteOf(page)));
     check('manager: no script error', errs.length === 0, errs.join(' | '));

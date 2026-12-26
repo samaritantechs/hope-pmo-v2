@@ -9,7 +9,8 @@
         amount and the button; the whole account number is nowhere on the page, in its markup or in what the server answered; the table under the form is the person's OWN past requests
         (not a colleague's, no names column); and a request filed from the form is stored for that person;
      2. NO REAL ACCOUNT ON FILE ("ON PROCESS") IS SAID IN RED before the request, and no asterisks are drawn;
-     3. A CODE THAT IS NOT LINKED KEEPS THE PICKER AND THE SCREEN SAYS WHERE TO TYPE THE STAFF ID; an admin keeps the picker and is told nothing;
+     3. A CODE THAT IS NOT LINKED GETS NO LIST OF NAMES: the screen says how to be recognised and has a box for the Staff ID (the owner, 26 Dec 2026, handbook Part 332:
+        until then such a code kept the picker; tools/browser-checks/portal-request-who-asks.mjs follows the box through its save); an admin still picks, a staff member;
      4. A NAME THAT CARRIES MARKUP IS DRAWN AS TEXT; the block fits a phone's width; no page error.
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
@@ -115,7 +116,7 @@ async function signIn(page, code) {
   await page.click('#inBtn');
   await page.waitForFunction(() => typeof S === 'object' && !!S.me);
 }
-const openRequest = async page => { await page.evaluate(() => go('advreq')); await page.waitForSelector('#advAmount, select[data-arg], #advProfile'); await page.waitForTimeout(150); };
+const openRequest = async page => { await page.evaluate(() => go('advreq')); await page.waitForSelector('#advAmount, select[data-arg], #advProfile, #askIdNote'); await page.waitForTimeout(150); };
 /* a wait that times out is a FAILED POINT with a name, never a crash that says nothing */
 const section = async (title, fn) => { try { await fn(); } catch (e) { fail.push(title + ': the check could not go on here -- ' + String((e && e.message) || e).split('\n')[0].slice(0, 260)); } };
 
@@ -169,21 +170,21 @@ await section('2', async () => {
   await ctx.close();
 });
 
-/* 3. a code that is not linked keeps the picker, and is told where to type the staff ID; an admin keeps the picker and is told nothing -------------------------------------------- */
+/* 3. a code that is not linked gets no list of names: it is told how to be recognised, with a box for the Staff ID; an admin still picks, a staff member ------------------------ */
 await section('3', async () => {
   const a = await pageOf('unlinked');
   await signIn(a.page, 'MU1');
   await openRequest(a.page);
-  const un = await a.page.evaluate(() => ({ picker: !!document.querySelector('#view select[data-arg="staffId"]'), options: document.querySelectorAll('#view select[data-arg] option').length, text: document.getElementById('view').innerText, profile: !!document.getElementById('advProfile') }));
-  check('3a. A CODE THAT IS NOT LINKED KEEPS THE PICKER, with the roster of its role in its zone', un.picker && un.options >= 3 && !un.profile, JSON.stringify({ picker: un.picker, options: un.options }));
-  check('3b. and the screen says where to type the staff ID so as to be recognised', /Staff ID yangu \/ My Staff ID/.test(un.text) && /Dashboard/.test(un.text), un.text.slice(0, 400));
+  const un = await a.page.evaluate(() => ({ lists: document.querySelectorAll('#view select[data-arg]').length, box: !!document.getElementById('askIdInput'), text: document.getElementById('view').innerText, profile: !!document.getElementById('advProfile'), form: !!document.getElementById('advAmount') }));
+  check('3a. A CODE THAT IS NOT LINKED GETS NO LIST OF NAMES and is not told to pick one: no picker, no profile, no form', un.lists === 0 && !un.profile && !un.form && !/chagua jina lako|pick your name/i.test(un.text), JSON.stringify({ lists: un.lists, profile: un.profile, form: un.form }));
+  check('3b. and the screen says how to be recognised, with a box for the Staff ID that is the Dashboard card\'s own', un.box && /Your Staff ID is not filled in/.test(un.text) && /Staff ID yangu \/ My Staff ID/.test(un.text) && /Dashboard/.test(un.text), un.text.slice(0, 400));
   await shot(a.page, 'advance-own-profile-unlinked.png');
   await a.ctx.close();
   const b = await pageOf('admin');
   await signIn(b.page, 'ADM1');
   await openRequest(b.page);
   const ad = await b.page.evaluate(() => ({ picker: !!document.querySelector('#view select[data-arg]'), text: document.getElementById('view').innerText }));
-  check('3c. AN ADMIN KEEPS THE PICKER AND IS TOLD NOTHING ABOUT BEING RECOGNISED', ad.picker && !/Staff ID yangu|kutambuliwa|HOPE Calls ukiwa/.test(ad.text), ad.text.slice(0, 200));
+  check('3c. AN ADMIN KEEPS THE PICKER, OF STAFF MEMBERS, AND IS TOLD NOTHING ABOUT BEING RECOGNISED', ad.picker && /Mfanyakazi \/ Staff member/.test(ad.text) && !/Staff ID yangu|kutambuliwa|HOPE Calls ukiwa|Huna Staff ID bado/.test(ad.text), ad.text.slice(0, 200));
   await b.ctx.close();
 });
 

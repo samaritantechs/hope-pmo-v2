@@ -25,16 +25,34 @@ function leaveApprCls_(r){ var a = String(r.approval||'').toUpperCase(); return 
 function leaveExpired_(r){ return String((r && r.approval) || '').toUpperCase() === 'EXPIRED'; }
 var LEAVE_EXPIRED_NOTE = 'Muda umeisha: halikuamuliwa kabla ya tarehe yake ya kuanza, haliwezi kuamuliwa tena. Mhusika anaweza kuomba tena. / Expired: nobody decided it before its own start date, so it can no longer be decided. The staff can ask again.';
 
-/* THE ASK. Pick your own name (your zone's or role's list, or the call-agents roster for
-   customer service), the dates, a reason, who covers; the balance and who will decide it
-   come from the server. The history below is for approvers and report holders only. */
+/* WHO IS ASKING, ON TOP (handbook Part 332): the leave request recognises the person as the advance request does (the server's advAsker_: a handset HOPE Calls registered
+   by Staff ID, or a personal access code that carries one). Their name, locked, how they were recognised (askHow_, mod/ask.js), their Staff ID, role and zone. Everything
+   is drawn as text (esc), nobody but the proved person is shown it, and the page decides nothing: who is proved is the server's answer. */
+function leaveProfile_(d){
+  var c = d.chosen || {};
+  return '<div class="facts" id="lvProfile" style="margin:10px 14px 0">'
+    + '<div class="frow"><span>Jina lako / Your name</span><b>\u2705 ' + esc(c.name || '') + '</b></div>'
+    + '<div class="fldnote" style="margin:2px 0 8px;font-size:12px;color:var(--mut)">' + esc(askHow_(d)) + '</div>'
+    + '<div class="frow"><span>Staff ID</span><b>' + esc(c.id || '\u2014') + '</b></div>'
+    + '<div class="frow"><span>Wadhifa / Role</span><span>' + esc(c.role || '\u2014') + '</span></div>'
+    + '<div class="frow"><span>Zone</span><span>' + esc(c.zone || '\u2014') + '</span></div>'
+    + '</div>';
+}
+/* THE ASK. The person the server recognises (the dates, a reason, who covers); the balance and who
+   will decide it come from the server. The history below is for approvers and report holders only.
+   NOBODY PICKS THEIR OWN NAME (the owner, 26 Dec 2026: handbook Part 332): who is asking is the server's
+   answer (d.mine), a person it cannot recognise is told how to be (askWho_, mod/ask.js, draws the server's
+   words and the box for a Staff ID), and a list of names is drawn only for the three kinds of sign-in
+   that still choose one (d.pick: an admin, customer service's one shared code, a book that cannot prove
+   anybody). */
 VIEWS.leavereq = function(){
   var staffId = S.args.staffId || '', staffName = S.args.staffName || '';
-  return srv('leaveRequestPage', { staffId: staffId, staffName: staffName }).then(function(d){
+  // dev: the handset id HOPE Calls registered (hcDevice_, app.html) rides along as it does on the advance request -- a lookup key, never authority: the server
+  // looks the handset up and verifies it afresh before it says who is asking.
+  // (mod/ask.js: the block that says who is asking, shared with the advance request, is fetched first, once)
+  return modLoad_('ask').then(function(){ return srv('leaveRequestPage', { staffId: staffId, staffName: staffName, dev: hcDevice_() }); }).then(function(d){
     S.leaveReq = d;
     var c = d.chosen;
-    var manyZones = !(d.zones && d.zones.length === 1);
-    var byName = !!d.csAgents;
     var b = d.balance;
     HEAD = (d.on === false ? '<div class="note">⚠ ' + esc(d.note || '') + '</div>' : '')
       + (d.noZoneTeams && d.noZoneTeams.length
@@ -43,27 +61,18 @@ VIEWS.leavereq = function(){
       + '<div class="card"><div class="card-h">🌴 Ombi la likizo / Ruhusa / Leave &amp; holiday request'
         + '<span class="sub">' + esc((d.role ? 'wadhifa / role: ' + d.role + ' · ' : 'wadhifa zote / every role · ')
           + (d.zones && d.zones.length ? 'zone: ' + d.zones.join(', ') : 'zone zote / every zone')) + '</span></div>'
+      + (d.mine ? leaveProfile_(d) : '')
       + (d.roleNote ? '<div class="note bad" style="margin:10px 14px 0">⚠️ ' + esc(d.roleNote) + '</div>' : '')
       + (d.route ? '<div class="note' + (d.route.kind === 'none' ? ' bad' : '') + '" style="margin:10px 14px 0">Ombi lako litaenda kwa / Your request goes to: <b>' + esc(d.route.label) + '</b></div>' : '')
       + (d.routingOn === false ? '<div class="note" style="margin:10px 14px 0">⚠ ' + esc(d.routingNote || '') + '</div>' : '')
       + '<div class="cleanbox">'
-      + '<div class="fld"><label>Jina lako / Your name *</label>'
-        + '<select data-arg="' + (byName ? 'staffName' : 'staffId') + '"><option value="">— chagua jina lako / pick your name —</option>'
-        + (d.staff || []).map(function(s){
-            var v = byName ? s.name : s.id, on = c && (byName ? c.name === s.name : c.id === s.id);
-            return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(s.name)
-              + (s.onRegistry === false ? ' ⚠ si kwenye rejista ya HR / not on HR registry' : '')
-              + (s.role && !byName ? ' · ' + esc(s.role) : '') + (manyZones && s.zone ? ' (' + esc(s.zone) + ')' : '') + '</option>'; }).join('')
-        + '</select>'
-        + '<div class="fldnote">' + (byName
-            ? 'Majina kutoka orodha ya mawakala wa simu (Settings → Call agents). / Names from the call-agents roster (Settings → Call agents).'
-            : 'Majina ya wadhifa wako katika zone yako tu. / Only your role\'s names in your zone.') + '</div></div>'
+      + askWho_(d, c)
       + (c
-          ? '<div class="facts">'
+          ? (d.mine ? '' : '<div class="facts">'
               + '<div class="frow"><span>Staff ID</span><b>' + esc(c.id || '— (si kwenye rejista ya HR / not on HR registry)') + '</b></div>'
               + '<div class="frow"><span>Jina / Name</span><b>' + esc(c.name) + '</b></div>'
               + '<div class="frow"><span>Wadhifa / Role</span><span>' + esc(c.role || '—') + '</span></div>'
-              + '<div class="frow"><span>Zone</span><span>' + esc(c.zone || '—') + '</span></div></div>'
+              + '<div class="frow"><span>Zone</span><span>' + esc(c.zone || '—') + '</span></div></div>')
             + (b ? '<div class="kpis" style="margin:10px 14px 0">'
                 + kpi('Siku za likizo kwa mwaka / Annual days', money(b.annualDays), null)
                 + kpi('Zilizotumika (zilizoidhinishwa) / Taken (approved)', money(b.taken), null, b.taken ? 'warnc' : 'good')
@@ -79,12 +88,25 @@ VIEWS.leavereq = function(){
             + '<div class="fld"><label>Atakayekaimu majukumu yako / Who covers for you</label><input id="lvCover" type="text"></div>'
             + '<div class="fld"><label>Maelezo zaidi (si lazima) / Notes (optional)</label><input id="lvNotes" type="text"></div>'
             + '<button class="btn w" id="lvSubmit">Tuma ombi / Submit request</button>'
-          : '<div class="sub">Chagua jina lako kuona fomu. / Pick your name to see the form.</div>')
+          : askNoForm_(d))
       + '</div></div>';
     /* #lvReason/#lvStart/#lvEnd/#lvSubmit are not in the real DOM yet here -- this promise
        resolves BEFORE drawView_() paints HEAD into the page (the exact bug HOPE Loan's own
        HEAD buttons had on first write; see the note beside wireLnCs_ in app.html). Wired from
        wireLeaveDesk() instead, called from the core's wireBar() after that paint. */
+    /* "for roles that login with their ID they can see their requests history too" -- the owner (12 Dec 2026). A person the server proved sees their OWN leave
+       requests, newest first, whether or not they hold the report or the approval tab, and nobody else's: it takes the place of the zone's history below for
+       exactly this case, as it does on the advance request (handbook Part 332). */
+    if (d.mine){
+      S.rows = d.myHistory || [];
+      S.cols = [col('submitted_at','Imetumwa / Submitted','dt'), col('start_date','Kuanza / Start','date'), col('end_date','Kurudi / Return','date'),
+        col('days','Siku / Days','num'), col('reason','Sababu / Reason'), col('cover_name','Kaimu / Cover'),
+        {key:'approval', label:'Idhini / Approval', cls:leaveApprCls_}, col('comment','Maoni / Comment'),
+        col('decided_by','Aliyeamua / Decided by'), col('decided_at','Uamuzi / Decided','dt')];
+      ONROW = null;
+      S.foot = 'Historia yako ya maombi ya likizo / Your own leave request history: ' + money(S.rows.length) + ' \u00b7 mapya juu / newest first';
+      return;
+    }
     if (d.canHistory === false){ S.rows = []; S.cols = []; ONROW = null; return; }
     S.rows = d.history || [];
     S.cols = [col('submitted_at','Imetumwa / Submitted','dt'), col('staff_name','Jina / Name'), col('zone','Zone'),
@@ -105,8 +127,9 @@ function leaveSubmit_(){
   if (reason === 'Other' && !other){ toast('Andika sababu. / Type the reason.', true); return; }
   var days = Math.round((new Date(end + 'T00:00:00Z') - new Date(start + 'T00:00:00Z')) / 86400000) + 1;
   if (!confirm('Tuma ombi la likizo la siku ' + days + ' (' + start + ' → ' + end + ') kwa jina la ' + c.name + '? / Submit a ' + days + '-day leave request (' + start + ' → ' + end + ') for ' + c.name + '?')) return;
+  // dev rides along as on an advance request: the server asks again who is asking, and files for the person it proves whatever this page sent.
   srv('leaveRequest', { staffId: c.id || '', staffName: c.name, startDate: start, endDate: end, reason: reason, reasonOther: other,
-      coverName: $('#lvCover').value, notes: $('#lvNotes').value })
+      coverName: $('#lvCover').value, notes: $('#lvNotes').value, dev: hcDevice_() })
     .then(function(r){ toast('✅ Ombi limetumwa: siku ' + r.days + (r.route ? ' → ' + r.route.label : '') + '. / Leave request submitted.'); render({ force:true }); })
     .catch(function(e){ toast(String(e.message||e), true); });
 }

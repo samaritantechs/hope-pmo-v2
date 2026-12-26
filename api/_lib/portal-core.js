@@ -2940,28 +2940,40 @@ const ADV_NOT_ON_ROSTER = 'Jina hilo halipo kwenye orodha ya mawakala wa simu. /
     owner). A field officer's team code is SHARED, so the portal has never known which of the
     team's officers is actually asking; this reads it off the device the request came from, and
     only off it -- never off anything the client's form sent. The device id is the same one
-    HOPE Calls' register() already checks a phone and a staff ID against before it is ever
-    written to call_users.device_id, so a device that resolves here was proved once already, at
-    sign-in, by the owner's own rule ("only active ones could login"). Returns null on anything
-    that does not fully check out now -- no device id, a leader's handset, one an admin switched
-    off, or a staff ID the registry no longer carries Active -- and every caller falls back to
-    the ordinary picker with no special case of its own. One read where a device id is given,
-    two when it resolves; nothing on a device that never opened HOPE Calls.
+    HOPE Calls' register() already checks a staff ID against before it is ever written to
+    call_users.device_id, so a device that resolves here was proved once already, at sign-in, by
+    the owner's own rule ("only active ones could login"). One read where a device id is given,
+    two when it resolves; nothing on a device that never opened HOPE Calls. Never throws.
 
-    PURE ENHANCEMENT, NEVER A REQUIREMENT -- staff_id arrives on call_users by a migration run
-    by hand (CLAUDE.md section 2, "every code path ... must work without it -- fall back, never
-    fail"): on a book where it has not run yet, or on ANY failure of either read, this returns
-    null and the caller is no worse off than before this existed -- the picker, exactly as it
-    always was. Nothing here is ever allowed to turn an advance request into an error. */
-async function advDeviceIdentity_(db, dev) {
+    IT SAYS WHAT IT FOUND (handbook Part 332; until then it answered a row or null, and null sent
+    every caller back to a list of names): { state: 'ok', row } (the handset's own Active
+    officer), { state: 'none' } (no handset id, a handset HOPE Calls never registered by staff
+    ID, a leader's, one an admin switched off, or a staff ID the registry no longer carries
+    Active), { state: 'nocolumn' } (the column, or the table, is not there) or null (a read
+    failed: NOT KNOWN just now). Since 26 Dec 2026
+    a team code that nothing proves is no longer offered a list of names, so the last two must
+    not be read as "this person is not signed in":
+
+    STILL NEVER A REQUIREMENT ON A BOOK THAT CANNOT MEET IT -- staff_id arrives on call_users by
+    a migration run by hand (CLAUDE.md section 2, "every code path ... must work without it --
+    fall back, never fail"): where the column is not there nothing can be proved, the answer is
+    'nocolumn', and the caller keeps the old way (advAsker_: `pick` 'old'). */
+const advNoIdColumn_ = e => {
+  const m = String((e && e.message) || e || ''), c = String((e && e.code) || '');
+  // an undefined column, or a table that is not there at all (PostgreSQL's own two codes and PostgREST's two), read off the code or, where a host sends none, off the words
+  return c === '42703' || c === '42P01' || c === 'PGRST204' || c === 'PGRST205' || (/staff_id|call_users|access_codes/i.test(m) && /does not exist|schema cache|Could not find/i.test(m));
+};
+async function advDeviceState_(db, dev) {
   try {
     const d = String(dev || '').trim();
-    if (!d) return null;
-    const { data: cu } = await db.from('call_users').select('staff_id, is_leader, active').eq('device_id', d).maybeSingle();
-    if (!cu || cu.is_leader || cu.active === false || !cu.staff_id) return null;
-    const { data: s } = await db.from('staff_registry').select('id, name, role, zone, status, bank, account').eq('id', cu.staff_id).maybeSingle();
-    if (!s || K(s.status) === 'INACTIVE') return null;
-    return { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '', bank: s.bank || '', account: s.account || '' };
+    if (!d) return { state: 'none' };
+    const { data: cu, error: e1 } = await db.from('call_users').select('staff_id, is_leader, active').eq('device_id', d).maybeSingle();
+    if (e1) return advNoIdColumn_(e1) ? { state: 'nocolumn' } : null;
+    if (!cu || cu.is_leader || cu.active === false || !cu.staff_id) return { state: 'none' };
+    const { data: s, error: e2 } = await db.from('staff_registry').select('id, name, role, zone, status, bank, account').eq('id', cu.staff_id).maybeSingle();
+    if (e2) return null;
+    if (!s || K(s.status) === 'INACTIVE') return { state: 'none' };
+    return { state: 'ok', row: { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '', bank: s.bank || '', account: s.account || '' } };
   } catch (e) { return null; }
 }
 /** A PERSONAL ACCESS CODE, THE ONLY OTHER PROOF OF WHO IS ASKING (handbook Part 255) -- "Advance page must show user data on top when requesting since they are in their own
@@ -2970,14 +2982,14 @@ async function advDeviceIdentity_(db, dev) {
     (access_codes.staff_id, db/RUN-ME-114: typed by the person themself at HOPE Calls' sign-in or on the Dashboard card, or set by the owner's own block for a GMO's code).
     A name is never matched to the registry by its spelling: that would be a guess, and a rule that has to choose is a guess (A087).
     Answers { state: 'ok', row } (the Active record, with its bank and account for the screen to say what it holds), { state: 'unlinked' } (the code names no record),
-    { state: 'unusable' } (it names one that is Inactive or that the registry no longer holds), or null (NOT KNOWN: the column is not there, a read failed): the caller
-    then does exactly what it did before this existed. Never throws; asked only for a personal code, one small read of the code's own row by its key and, when linked, one of
-    the record by its key. Nothing on /api/upload or /api/call. */
+    { state: 'unusable' } (it names one that is Inactive or that the registry no longer holds), { state: 'nocolumn' } (this book has not got access_codes.staff_id yet,
+    db/RUN-ME-114: nothing can be proved on it, so the caller keeps the old way: handbook Part 332) or null (NOT KNOWN just now: a read failed). Never throws; asked only
+    for a personal code, one small read of the code's own row by its key and, when linked, one of the record by its key. Nothing on /api/upload or /api/call. */
 async function advLinkedIdentity_(db, user) {
   try {
     if (!user || !user.code) return null;
     const { data: link, error: e1 } = await db.from('access_codes').select('staff_id').eq('code', user.code).maybeSingle();
-    if (e1) return null;
+    if (e1) return advNoIdColumn_(e1) ? { state: 'nocolumn' } : null;
     const id = link && String(link.staff_id || '').trim();
     if (!id) return { state: 'unlinked' };
     const { data: s, error: e2 } = await db.from('staff_registry').select('id, name, role, zone, status, bank, account').eq('id', id).maybeSingle();
@@ -2991,6 +3003,60 @@ const advPersonalCode_ = (user, admin, cs) => !!user && !!user.code && !user.tea
 /** Whether the record a code is linked to is one this role may file for: the two rules the roster is drawn by (the role's words, and the viewer's zones or a department),
     asked of the one record. The page and the request ask this one function, so what the screen showed is what the request does. */
 const advLinkedOk_ = (row, user, zones) => advRoleSame_(row.role, user.role) && (advZoneOk_(zones, row.zone) || advDeptZone_(row.zone));
+/* WHO IS ASKING, AND WHO STILL CHOOSES A NAME (handbook Part 332). The owner, 26 Dec 2026:
+     "i think we agreed never to find (Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or MB.) such in request since now everyone
+      has their a/cs unless tell them to login with their id input if they didnt fill it."
+   (and, on 12 Dec: "So at requesting staff cant choose name they find their name".)
+
+   ONE DEFINITION for the three request screens (the advance, its minutes and MB card, and leave), asked by each page and asked again by each request:
+     - a person the server PROVES (a team code's handset that HOPE Calls registered by staff ID; a personal access code that carries a staff ID) is the asker, whatever a
+       form sends, when their HR record is one this sign-in may file for (advLinkedOk_);
+     - a person it cannot prove is NOT offered a list of names and cannot file under one: they are told, in words, how to be recognised (ADV_ASK_WORDS), and a personal
+       code is given the box to type its staff ID in on the request screen itself (leaderStaffIdSet, the Dashboard card's own function);
+     - a name is still CHOSEN by three kinds of sign-in only (`pick`): 'admin' (whoever holds Settings, a view-only code included: they file, or look, for the staff
+       member they pick), 'cs' (customer service is ONE shared code, by the owner's own order: its people choose their name off the call-agents roster) and 'old' (a book
+       that has not got the staff ID column a proof needs: nothing can be proved on it, and CLAUDE.md section 2 says a screen works without a migration).
+   advProof_ does the reads (none for an admin or customer service; a team code one or two of its handset; a personal code one or two of its link) and advAsker_ decides,
+   from the proof and the sign-in's zones, with no read. Answers { by: 'device' | 'code' | null, row, why, pick }: exactly one of `by`, `why` and `pick` is set. */
+const ADV_ASK_WORDS = {
+  device: 'Hujatambuliwa kwa Staff ID yako. Fungua HOPE Calls kwenye simu yako, ingia kwa msimbo wa timu na Staff ID yako, kisha urudi hapa kwa kitufe cha kubadili mfumo: utatambuliwa kiotomatiki. Ukiwa huijui Staff ID yako, muulize GMO wako. '
+    + '/ You are not recognised by your Staff ID. Open HOPE Calls on your phone, sign in with the team code and your Staff ID, then come back here with the switch button: you are then recognised automatically. If you do not know your Staff ID, check with your GMO.',
+  unlinked: 'Hujajaza Staff ID yako, kwa hiyo mfumo haujui ni nani anaomba. Iandike hapa mara moja tu (au ijaze unapoingia kwenye HOPE Calls); kisha utatambuliwa kiotomatiki kila unapoomba. Ukiwa huijui, muulize GMO wako au HR. '
+    + '/ Your Staff ID is not filled in, so the system cannot tell who is asking. Type it here once (or fill it in when you sign in to HOPE Calls); you are then recognised automatically every time you ask. If you do not know it, ask your GMO or HR.',
+  unusable: 'Staff ID iliyo kwenye msimbo wako haitumiki: rekodi yake ya HR imewekwa Inactive au haipo. Mwambie HR aikague. '
+    + '/ The Staff ID on your sign-in cannot be used: its HR record is Inactive or not there. Ask HR to look at it.',
+  roster: 'Rekodi yako ya HR ina wadhifa au zone tofauti na msimbo huu, kwa hiyo hukutambuliwa. Mwambie HR aweke wadhifa na zone sahihi. '
+    + '/ Your HR record has another role or zone than this sign-in, so you were not recognised. Ask HR to set the right role and zone.',
+  retry: 'Staff ID yako haikuweza kuthibitishwa sasa hivi. Fungua ukurasa tena baada ya muda mfupi. '
+    + '/ Your Staff ID could not be checked just now. Open the page again in a moment.',
+  viewonly: 'Msimbo wa kutazama tu hauwezi kuomba. / A view-only code cannot ask.',
+};
+/** What a sign-in that still chooses a name is told when it sent none. */
+const ADV_PICK_WORDS = {
+  admin: 'Chagua mfanyakazi kwenye orodha. / Pick the staff member from the list.',
+  cs: 'Chagua jina lako kwenye orodha ya mawakala. / Pick your name from the agents\' roster.',
+  old: 'Chagua jina lako kwenye orodha. / Pick your name from the list.',
+};
+async function advProof_(db, user, dev) {
+  const admin = isAdminUser(user), cs = advCustomerService_(user);
+  if (admin || cs) return null;                                           // they choose a name: nothing is read for them
+  if (user.teamCode) return { kind: 'device', got: await advDeviceState_(db, dev) };
+  if (!advPersonalCode_(user, admin, cs)) return { kind: 'none' };        // a view-only code that holds no Settings: nobody's own, and it files nothing
+  return { kind: 'code', got: await advLinkedIdentity_(db, user) };
+}
+function advAsker_(user, proof, zones) {
+  const out = (by, row, why, pick) => ({ by, row, why, pick });
+  if (isAdminUser(user)) return out(null, null, null, 'admin');
+  if (advCustomerService_(user)) return out(null, null, null, 'cs');
+  if (!proof || proof.kind === 'none') return out(null, null, 'viewonly', null);
+  const g = proof.got;
+  if (!g) return out(null, null, 'retry', null);
+  if (g.state === 'nocolumn') return out(null, null, null, 'old');
+  if (g.state !== 'ok') return out(null, null, proof.kind === 'device' ? 'device' : g.state, null);     // 'device' | 'unlinked' | 'unusable'
+  return advLinkedOk_(g.row, user, zones) ? out(proof.kind, g.row, null, null) : out(null, null, 'roster', null);
+}
+/** What a page is told of the asker: the same five fields on the advance page and on the leave page. */
+const advAskerWire_ = asker => ({ mine: !!asker.by, mineBy: asker.by, mineWhy: asker.why, mineNote: asker.why ? ADV_ASK_WORDS[asker.why] : null, pick: asker.pick });
 /** What the screen may say of a proved person's bank and account: the bank as the registry spells it, and the account as its LAST FOUR DIGITS (the whole number never leaves
     the server), or plainly that no real account is on file (hasAccount, parse.js: the owner's own definition, none when there is no digit or only zeros). */
 function advMineData_(row) {
@@ -3008,9 +3074,8 @@ function advMineData_(row) {
 async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs = Date.now()) {
   const admin = isAdminUser(user);
   const cs = advCustomerService_(user);
-  // A personal code asks for the link of its own row in the same wave as the other reads (advLinkedIdentity_); nobody else pays for it.
-  const personal = advPersonalCode_(user, admin, cs);
-  const [teamRows, cfg, routing, link0] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [ADV_AMOUNTS_KEY]), advRouting_(db), personal ? advLinkedIdentity_(db, user) : null]);
+  // The proof of who is asking is read in the same wave as the other reads (advProof_): a team code its handset, a personal code its link; an admin and customer service nothing.
+  const [teamRows, cfg, routing, proof] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [ADV_AMOUNTS_KEY]), advRouting_(db), advProof_(db, user, dev)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   // Who will see the request this sign-in files -- said before it is sent, so "nobody" is
   // never found out from silence.
@@ -3070,31 +3135,18 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
   const hist = advExpireView_((history0 || []).concat(deptHist0 || []).filter(r => !r.zone || advZoneOk_(zones, r.zone)), month);
   if (hist.stale) await advExpireOld_(db, month);
   const history = hist.rows.sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
-  let chosen = null, monthTaken = null, mine = false, mineBy = null, mineWhy = null, mineRow = null;
-  /* A FIELD OFFICER'S SHARED TEAM CODE NEVER PICKS A NAME. "staff cant choose name they find
-     their name... for roles that login with their ID they can see their requests history too"
-     -- the owner. The device that is actually asking is looked up and, if HR's own registry
-     backs it, DECIDES who this request is for: the picker is skipped entirely and nothing the
-     client sent can stand in for it. advDeviceIdentity_ already checked the staff ID the sign-in proved + Active
-     at sign-in; the one thing left to check here is that the person it names is genuinely on
-     THIS role's/zone's roster -- a defensive no, never an override, if a stale read ever
-     disagreed with it. Every other sign-in (a leader's own access code, an admin, customer
-     service, a browser that has never opened HOPE Calls) is untouched: mine stays false and the
-     picker below runs exactly as it always has. */
-  if (user.teamCode) {
-    const dev0 = await advDeviceIdentity_(db, dev);
-    if (dev0 && staff.some(s => s.id === dev0.id)) { mineRow = dev0; mineBy = 'device'; }
-    else mineWhy = dev0 ? 'roster' : 'device';       // nothing proved it, or the proved person is not on this role's roster: said on the screen
-  } else if (personal && link0) {
-    /* A PERSONAL CODE LINKED TO AN HR RECORD IS ITS HOLDER, PROVED (handbook Part 255): the same locked screen as the device gives, for the people who sign in with a code of
-       their own. The linked record has to be one this role may file for (advLinkedOk_, the roster's own two rules): a record of another role or zone is a defensive no, never
-       an identity, and the picker runs as it always has. Every failure of the link says which it was, so that the screen can say what to do. */
-    if (link0.state === 'ok') { if (advLinkedOk_(link0.row, user, zones)) { mineRow = link0.row; mineBy = 'code'; } else mineWhy = 'roster'; }
-    else mineWhy = link0.state;                       // 'unlinked' | 'unusable'
-  }
-  if (mineRow) { chosen = { id: mineRow.id, name: mineRow.name, role: mineRow.role, zone: mineRow.zone }; mine = true; }
+  let chosen = null, monthTaken = null;
+  /* NOBODY BUT AN ADMIN AND CUSTOMER SERVICE CHOOSES A NAME (handbook Part 332; advAsker_ above is the one definition). "staff cant choose name they find their name... for
+     roles that login with their ID they can see their requests history too" -- the owner, 12 Dec; "never to find (pick your name) such in request since now everyone has
+     their a/cs unless tell them to login with their id input if they didnt fill it" -- the owner, 26 Dec. The person the server PROVES (a team code's handset HOPE Calls
+     registered by staff ID, since Part 210; a personal code that carries a staff ID, since Part 255) is the asker, and the proved record has to be one this sign-in may
+     file for (advLinkedOk_, the roster's own two rules: a defensive no, never an override). A person nothing proves is told why and what to do (mineWhy, mineNote) and
+     gets NO list: the names of the role's roster are sent only to a sign-in that still chooses one (`pick`), and a name a form sends is read for nobody else. */
+  const asker = advAsker_(user, proof, zones);
+  const mine = !!asker.by, mineRow = asker.row;
+  if (mineRow) chosen = { id: mineRow.id, name: mineRow.name, role: mineRow.role, zone: mineRow.zone };
   const wantId = K(staffId), wantName = K(staffName);
-  if (!mine && (wantId || wantName)) {
+  if (asker.pick && (wantId || wantName)) {
     chosen = staff.find(s => (wantId && s.id && K(s.id) === wantId) || (wantName && K(s.name) === wantName)) || null;
   }
   // Whether THIS month is already taken for the picked name -- the date alone. A name with
@@ -3123,11 +3175,12 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
   const amtRole = advAmtRoleOf_(user, chosen ? chosen.role : '', admin ? advAmtRoleNames_(routing.roleRows, routing.codeRows) : null);
   const amt = advAmountsForRole(cfg.get(ADV_AMOUNTS_KEY, ''), cfg.get(ADV_AMOUNTS_ROLES_KEY, ''), amtRole);
   return { on, note: on ? null : ADV_NOTE, zones: zones === null ? advZoneList_(teamRows, staff0, null) : zones, noZoneTeams,
-    staff, count: staff.length, amounts: amt.list, amountsRole: amtRole, amountsOwn: amt.own, month, chosen, monthTaken,
+    // the roster's names go only to a sign-in that still chooses one (asker.pick); `count` says how many the role's roster holds, to anybody
+    staff: asker.pick ? staff : [], count: staff.length, amounts: amt.list, amountsRole: amtRole, amountsOwn: amt.own, month, chosen, monthTaken,
     monthClosed: monthState.closed ? { month, by: monthState.by, at: monthState.at, note: ADV_MONTH_CLOSED } : null,
     role: admin ? null : (user.role || ''), roleNote, history: seesHistory && !mine ? history : [], canHistory: seesHistory, csAgents: cs,
     // a proved person is shown their OWN requests in place of the zone's (a narrower disclosure), so the zone's rows are not sent to them
-    requester: user.name, teamCode: !!user.teamCode, mine, myHistory, mineBy, mineWhy, mineData: mine ? advMineData_(mineRow) : null,
+    requester: user.name, teamCode: !!user.teamCode, ...advAskerWire_(asker), myHistory, mineData: mine ? advMineData_(mineRow) : null,
     route: { kind: routing.on ? route.kind : 'legacy', label: routing.on ? advRouteLabel_(route, zones && zones.length === 1 ? zones[0] : null) : advRouteLabel_({ kind: 'legacy' }) },
     routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
 }
@@ -3139,36 +3192,29 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   let staffId = String(p.staffId || '').trim().toUpperCase();
   let staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
-  /* THE DEVICE DECIDES, NOT THE FORM -- the same check advRequestPage makes, re-made here
-     because a request is never taken on the strength of what a screen showed a moment ago.
-     For a field officer's shared team code, whatever staffId/staffName the client sent is
-     OVERRIDDEN by the device's own verified identity when one resolves, so a stale cache or a
-     tampered client can never file a request under somebody else's name. Nothing changes for a
-     leader's own code, an admin or customer service -- advDeviceIdentity_ only ever resolves a
-     field officer registered through HOPE Calls' register(). */
-  if (user.teamCode) {
-    const mineRow = await advDeviceIdentity_(db, p.dev);
-    if (mineRow) { staffId = mineRow.id; staffName = mineRow.name; }
-  }
-  if (!staffId && !(cs && staffName)) throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
+  const admin = isAdminUser(user);
+  // A sign-in that chooses a name (an admin, customer service) and sent none is refused before anything is read, as it always was.
+  if ((admin || cs) && !staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[admin ? 'admin' : 'cs']);
   // The amounts are read FRESH, as the month is (handbook Part 204): a removed amount must not be asked for after its save, on any server. Since Part 206 the amounts are two
   // settings (the general list and the roles' own lists), so the three rows are read in ONE query (settingsFresh_) where the two were two.
   // An admin is offered every name, so an admin's request goes by the picked staff's own role (advAmtRoleOf_), which needs the roles' names: the routing table this function
   // reads anyway, to say where the request goes, is read in this wave for an admin; for everybody else it is still read after the request is filed.
-  const [teamRows, fresh, routing0] = await Promise.all([readTeamsAll(db, nowMs), settingsFresh_(db, [ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_MONTHS_KEY]),
-    isAdminUser(user) ? advRouting_(db) : null]);
+  // The proof of who is asking (advProof_: a team code's handset, a personal code's link) is read in the same wave.
+  const [teamRows, fresh, routing0, proof] = await Promise.all([readTeamsAll(db, nowMs), settingsFresh_(db, [ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_MONTHS_KEY]),
+    admin ? advRouting_(db) : null, advProof_(db, user, p.dev)]);
   const monthsRaw = fresh[ADV_MONTHS_KEY];
   // A FINALIZED MONTH TAKES NO NEW REQUEST until the finance manager reopens it -- "even requesting is closed for current month".
   // Read FRESH, not from the 20-second memo (settingFresh_, Part 135): closed means closed on every server the second it is pressed.
   if (advMonthState_(monthsRaw, todayKey(nowMs).slice(0, 7), nowMs).closed) throw badRequest(ADV_MONTH_CLOSED);
   const { zones } = advZones_(user, teamRows);
-  /* A LINKED PERSONAL CODE FILES FOR ITS OWN RECORD (handbook Part 255), as a device files for its owner: whatever the form sent is overridden by what the code proves, when the
-     page would have shown that proof (advLinkedOk_: the same test, so the screen and the request cannot differ). A code that proves nothing, or whose record is not on this
-     role's roster, files for the picked name exactly as before. */
-  if (advPersonalCode_(user, isAdminUser(user), cs)) {
-    const lk = await advLinkedIdentity_(db, user);
-    if (lk && lk.state === 'ok' && advLinkedOk_(lk.row, user, zones)) staffId = String(lk.row.id).trim().toUpperCase();   // only the ID: the name stored is the registry row's own, read below by it
-  }
+  /* THE PROOF DECIDES, NOT THE FORM (handbook Parts 210, 255 and 332) -- the same question advRequestPage asks (advAsker_), asked again here because a request is never
+     taken on the strength of what a screen showed a moment ago. A team code's handset and a personal code's staff ID say who is asking, and whatever staffId/staffName the
+     client sent is OVERRIDDEN by it, so a stale page or a made-up request can never file under somebody else's name. A person nothing proves files NOTHING: they are told
+     what to do, in the words the page showed (ADV_ASK_WORDS). Only an admin and customer service file for the name they chose (and a book that cannot prove anybody: 'old'). */
+  const asker = advAsker_(user, proof, zones);
+  if (asker.why) throw badRequest(ADV_ASK_WORDS[asker.why]);
+  if (asker.by) { staffId = String(asker.row.id).trim().toUpperCase(); staffName = asker.row.name; }
+  if (!staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[asker.pick] || ADV_PICK_WORDS.old);
   let s;
   if (cs && !staffId) {
     // A roster name with no registry row (advCustomerService_): the name is the identity.
@@ -3777,8 +3823,9 @@ async function leaveBalance_(db, annualDays, staffId, staffName, role, year) {
     same zone / role / customer-service picking advRequestPage already works out, the same
     "only approvers and report holders see history" rule, and who will decide it said before it
     is sent. */
-async function leaveRequestPage(db, user, { staffId, staffName } = {}, nowMs = Date.now()) {
-  const [teamRows, cfg, routing] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [LEAVE_DAYS_KEY, LEAVE_REASONS_KEY]), advRouting_(db)]);
+async function leaveRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs = Date.now()) {
+  // The proof of who is asking is read in the wave the screen already makes (advProof_, handbook Part 332): until then this screen proved nobody and everybody chose a name.
+  const [teamRows, cfg, routing, proof] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [LEAVE_DAYS_KEY, LEAVE_REASONS_KEY]), advRouting_(db), advProof_(db, user, dev)]);
   const { zones, noZoneTeams } = advZones_(user, teamRows);
   const admin = isAdminUser(user);
   const cs = advCustomerService_(user);
@@ -3790,14 +3837,20 @@ async function leaveRequestPage(db, user, { staffId, staffName } = {}, nowMs = D
   // withoutIdleApprovalTab, api/me.js, drops it before it reaches a non-approver's tabs).
   const seesHistory = admin || tabs.includes('leaverep') || (routing.on ? routing.isApprover(user) : tabs.includes('leaveappr'));
   const roleWord = advRoleWords_(user.role)[0] || '~none~';
+  /* WHO IS ASKING (advAsker_, the one definition the advance page uses: handbook Part 332). A person the server proves is the asker: their own name, their own balance and
+     their own leave requests, newest first, and no list of names; a person nothing proves is told why and what to do; only an admin and customer service choose a name.
+     Decided before the second wave, so that a proved person's page does not read the zone's history it will not be shown. */
+  const asker = advAsker_(user, proof, zones);
+  const mine = !!asker.by;
+  const zoneHist = seesHistory && !mine;
   const histQ = () => db.from('leave_requests').select('id, submitted_at, staff_id, staff_name, zone, start_date, end_date, days, reason, cover_name, approval, comment, decided_by, decided_at, req_role')
     .order('submitted_at', { ascending: false }).limit(100);
   const [staff0, history0, agents0, deptStaff0, deptHist0] = await Promise.all([
     leaveRead_(() => onZones_(db.from('staff_registry').select('id, name, role, zone, status').order('name', { ascending: true }), zones)),
-    seesHistory ? leaveRead_(() => admin ? onZones_(histQ(), zones) : onZones_(histQ(), zones).ilike('req_role', String(user.role || '~none~'))) : [],
+    zoneHist ? leaveRead_(() => admin ? onZones_(histQ(), zones) : onZones_(histQ(), zones).ilike('req_role', String(user.role || '~none~'))) : [],
     cs ? leaveRead_(() => db.from('call_agents').select('user_id, names')) : [],
     dept ? leaveRead_(() => onDept_(db.from('staff_registry').select('id, name, role, zone, status').ilike('role', roleWord + '%')).order('name', { ascending: true })) : [],
-    dept && seesHistory ? leaveRead_(() => histQ().is('zone', null).ilike('req_role', String(user.role || '~none~'))) : [],
+    dept && zoneHist ? leaveRead_(() => histQ().is('zone', null).ilike('req_role', String(user.role || '~none~'))) : [],
   ]);
   const on = Array.isArray(staff0);
   const zoneStaff = (staff0 || []).concat(deptStaff0 || []).filter(r => K(r.status) !== 'INACTIVE' && (advZoneOk_(zones, r.zone) || advDeptZone_(r.zone)))
@@ -3822,15 +3875,29 @@ async function leaveRequestPage(db, user, { staffId, staffName } = {}, nowMs = D
   if (hist.stale) await leaveExpireOld_(db, today);
   const history = hist.rows.sort((a, b) => String(b.submitted_at).localeCompare(String(a.submitted_at)));
   let chosen = null, balance = null;
+  if (mine) chosen = { id: asker.row.id, name: asker.row.name, role: asker.row.role, zone: asker.row.zone };
   const wantId = K(staffId), wantName = K(staffName);
-  if (wantId || wantName) {
+  if (asker.pick && (wantId || wantName)) {
     chosen = staff.find(s => (wantId && s.id && K(s.id) === wantId) || (wantName && K(s.name) === wantName)) || null;
-    if (chosen) balance = await leaveBalance_(db, Math.max(0, num(cfg.get(LEAVE_DAYS_KEY, LEAVE_DAYS_DEFAULT))), chosen.id || null, chosen.name, user.role, today.slice(0, 4));
   }
+  // "for roles that login with their ID they can see their requests history too" (the owner, 12 Dec): a proved person's OWN rows, whether or not they hold the report or
+  // the approval tab, in place of the zone's history (a narrower disclosure, as on the advance page). One read by the staff ID, for a proved person alone.
+  // A request of theirs that nobody decided before its start date reads Expired here as everywhere, and is written so by the first reader that meets one (leaveExpireOld_),
+  // as the zone's history does it: read before the balance, so that the balance counts no such request as still pending.
+  let myHistory = null;
+  if (mine) {
+    const own = leaveExpireView_((await leaveRead_(() => db.from('leave_requests')
+      .select('id, submitted_at, start_date, end_date, days, reason, cover_name, approval, comment, decided_by, decided_at')
+      .eq('staff_id', chosen.id).order('submitted_at', { ascending: false }).limit(50))) || [], today);
+    if (own.stale) await leaveExpireOld_(db, today);
+    myHistory = own.rows;
+  }
+  if (chosen) balance = await leaveBalance_(db, Math.max(0, num(cfg.get(LEAVE_DAYS_KEY, LEAVE_DAYS_DEFAULT))), chosen.id || null, chosen.name, user.role, today.slice(0, 4));
   return { on, note: on ? null : LEAVE_NOTE, zones: zones === null ? advZoneList_(teamRows, staff0, null) : zones, noZoneTeams,
-    staff, count: staff.length, reasons: leaveReasons_(cfg), chosen, balance,
-    role: admin ? null : (user.role || ''), roleNote, history: seesHistory ? history : [], canHistory: seesHistory, csAgents: cs,
-    requester: user.name, teamCode: !!user.teamCode,
+    // the roster's names go only to a sign-in that still chooses one (asker.pick)
+    staff: asker.pick ? staff : [], count: staff.length, reasons: leaveReasons_(cfg), chosen, balance,
+    role: admin ? null : (user.role || ''), roleNote, history: zoneHist ? history : [], canHistory: seesHistory, csAgents: cs,
+    requester: user.name, teamCode: !!user.teamCode, ...advAskerWire_(asker), myHistory,
     route: { kind: routing.on ? route.kind : 'legacy', label: routing.on ? advRouteLabel_(route, zones && zones.length === 1 ? zones[0] : null) : advRouteLabel_({ kind: 'legacy' }) },
     routingOn: routing.on, routingNote: routing.on ? null : ADV_ROUTE_NOTE };
 }
@@ -3841,20 +3908,28 @@ async function leaveRequestPage(db, user, { staffId, staffName } = {}, nowMs = D
     sheet itself never blocked it either. */
 async function leaveRequest(db, user, p, nowMs = Date.now()) {
   if (!p) throw badRequest('Nothing to save.');
-  const staffId = String(p.staffId || '').trim().toUpperCase();
-  const staffName = String(p.staffName || '').trim();
+  let staffId = String(p.staffId || '').trim().toUpperCase();
+  let staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
-  if (!staffId && !(cs && staffName)) throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
+  const admin = isAdminUser(user);
+  // A sign-in that chooses a name (an admin, customer service) and sent none is refused before anything is read, as it always was.
+  if ((admin || cs) && !staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[admin ? 'admin' : 'cs']);
   const start = advDate_(p.startDate), end = advDate_(p.endDate);
   if (!start || !end) throw badRequest('Weka tarehe ya kuanza na kurudi. / Pick the start and return date.');
   if (end < start) throw badRequest('Tarehe ya kurudi haiwezi kuwa kabla ya kuanza. / The return date cannot be before the start date.');
   const days = Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z')) / 86400000) + 1;
   if (days > 90) throw badRequest('Siku nyingi sana kwa ombi moja (zaidi ya 90). / Too many days for one request (over 90).');
-  const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [LEAVE_REASONS_KEY])]);
+  const [teamRows, cfg, proof] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [LEAVE_REASONS_KEY]), advProof_(db, user, p.dev)]);
   const reasons = leaveReasons_(cfg);
   const reason = String(p.reason || '').trim();
   if (!reason) throw badRequest('Chagua sababu. / Pick a reason.');
   const { zones } = advZones_(user, teamRows);
+  // THE PROOF DECIDES, NOT THE FORM, as on an advance request (advAsker_, handbook Part 332): a proved person files for themself whatever the form sent; a person nothing
+  // proves files nothing and is told what to do; only an admin and customer service file for the name they chose.
+  const asker = advAsker_(user, proof, zones);
+  if (asker.why) throw badRequest(ADV_ASK_WORDS[asker.why]);
+  if (asker.by) { staffId = String(asker.row.id).trim().toUpperCase(); staffName = asker.row.name; }
+  if (!staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[asker.pick] || ADV_PICK_WORDS.old);
   let s;
   if (cs && !staffId) {
     const agents = await leaveRead_(() => db.from('call_agents').select('names'));
@@ -8738,25 +8813,23 @@ const bundleDuplicate_ = e => /bundle_requests_one_open|duplicate key|23505/i.te
 const bundleOpenWords_ = kinds => 'Tayari una ombi la ' + kinds.map(k => (k === 'mb' ? 'MB' : 'dakika')).join(' na ') + ' ambalo halijahudumiwa. Subiri lihudumiwe au likataliwe. '
   + '/ You already have an open request for ' + kinds.map(k => (k === 'mb' ? 'MB' : 'minutes')).join(' and ') + '. Wait until it is served or refused.';
 
-/** WHO A BUNDLE REQUEST IS FOR, decided exactly as an advance request is (advRequest): a team code's handset (HOPE Calls, proved by the staff ID the sign-in checked) and a personal code linked
-    to an HR record override whatever the form sent; otherwise the form's staff ID is read from the registry (customer service picks off the call-agents roster by name), and the same four checks
-    refuse: not in the registry, Inactive, a zone out of reach, a role that is not the viewer's (an admin and customer service are exempt from the role check). Answers
-    { who, zones, proved, why, note, forbid }: `who` is { id, name, role, zone, team } or null; `why` is 'pick' when nobody is chosen yet, else which check refused, `note` its words and
-    `forbid` whether it is the 403 kind. Throws only for a read that failed. The team that is kept is the code's own, never the person's: it says which shared code filed the request. */
+/** WHO A BUNDLE REQUEST IS FOR, decided exactly as an advance request is (advRequest, and the one definition they share: advAsker_): a team code's handset (HOPE Calls, proved by the staff ID the
+    sign-in checked) and a personal code that carries a staff ID override whatever the form sent; a person nothing proves is nobody, and is told why; only an admin's and customer service's form
+    is read (the staff ID from the registry; customer service off the call-agents roster by name), and the same four checks refuse: not in the registry, Inactive, a zone out of reach, a role
+    that is not the viewer's (an admin and customer service are exempt from the role check). Answers { who, zones, proved, why, note, forbid, pick, ask }: `who` is { id, name, role, zone, team }
+    or null; `why` is 'pick' when a sign-in that chooses a name (`pick`) has chosen nobody yet, 'id' when nobody is recognised (`ask` says which way, `note` its words), else which check refused,
+    `note` its words and `forbid` whether it is the 403 kind. Throws only for a read that failed. The team that is kept is the code's own, never the person's: it says which shared code filed. */
 async function bundleWho_(db, user, p, teamRows) {
   const admin = isAdminUser(user), cs = advCustomerService_(user);
   const { zones } = advZones_(user, teamRows);
   let staffId = String((p && p.staffId) || '').trim().toUpperCase();
   const staffName = String((p && p.staffName) || '').trim();
-  let proved = null;
-  if (user.teamCode) {
-    const row = await advDeviceIdentity_(db, p && p.dev);
-    if (row) { staffId = row.id; proved = 'device'; }
-  } else if (advPersonalCode_(user, admin, cs)) {
-    const lk = await advLinkedIdentity_(db, user);
-    if (lk && lk.state === 'ok' && advLinkedOk_(lk.row, user, zones)) { staffId = String(lk.row.id).trim().toUpperCase(); proved = 'code'; }
-  }
-  const no = (why, note, forbid) => ({ who: null, zones, proved, why, note, forbid: !!forbid });
+  // The one definition of who is asking and who still chooses a name (advAsker_, handbook Part 332): the proof overrides the form, and a person nothing proves is told why.
+  const asker = advAsker_(user, await advProof_(db, user, p && p.dev), zones);
+  const proved = asker.by;
+  const no = (why, note, forbid) => ({ who: null, zones, proved, why, note, forbid: !!forbid, pick: asker.pick, ask: asker.why });
+  if (asker.why) return no('id', ADV_ASK_WORDS[asker.why]);
+  if (proved) staffId = String(asker.row.id).trim().toUpperCase();
   if (!staffId && !(cs && staffName)) return no('pick', null);
   let s;
   if (cs && !staffId) {
@@ -8776,7 +8849,7 @@ async function bundleWho_(db, user, p, teamRows) {
   if (s.zone && !advDeptZone_(s.zone) && !advZoneOk_(zones, s.zone)) return no('zone', `You do not have access to zone ${s.zone}.`, true);
   if (!admin && !cs && !advRoleSame_(s.role, user.role)) return no('role', `Jina hilo si la wadhifa wako (${user.role}). / That name is not of your role (${user.role}).`, true);
   return { who: { id: s.id || null, name: s.name, role: s.role || '', zone: cs || advDeptZone_(s.zone) ? null : (K(s.zone) || null), team: user.teamCode ? (user.teams || [])[0] || null : null },
-    zones, proved, why: null, note: null, forbid: false };
+    zones, proved, why: null, note: null, forbid: false, pick: asker.pick, ask: null };
 }
 
 /** The requests of one person that are open, as [{ id, kind }], or null when the table is not there (RUN-ME-130). By the staff ID, and by the name for a person who has none. */
@@ -8793,10 +8866,11 @@ const bundleMineWire_ = r => ({ id: r.id, at: r.created_at, kind: r.kind, amount
     (never another person's list to somebody who only picked a name). Nothing of the phone's reading or of the list of apps is in it (the owner, 23 Dec 2026: handbook Part 300). Read only. */
 async function bundleMine(db, user, p, nowMs = Date.now()) {
   const teamRows = await readTeamsAll(db, nowMs);
-  const out = { ready: true, note: null, canAsk: !user.readOnly, who: null, why: null, whyNote: null, proved: null, open: { minutes: false, mb: false }, mine: [],
+  const out = { ready: true, note: null, canAsk: !user.readOnly, who: null, why: null, whyNote: null, proved: null, pick: null, ask: null, open: { minutes: false, mb: false }, mine: [],
     shown: BUNDLE_MINE_SHOWN };
   const w = await bundleWho_(db, user, p, teamRows);
-  out.proved = w.proved; out.why = w.why; out.whyNote = w.note;
+  // `pick`: this sign-in chooses a name ('admin', 'cs', 'old'); `ask`: why nobody is recognised, with its words in whyNote (handbook Part 332)
+  out.proved = w.proved; out.why = w.why; out.whyNote = w.note; out.pick = w.pick; out.ask = w.ask;
   if (!w.who) return out;
   out.who = { id: w.who.id, name: w.who.name, role: w.who.role, zone: w.who.zone };
   const open = await bundleOpenOf_(db, w.who);
@@ -8819,7 +8893,7 @@ async function bundleRequest(db, user, p, nowMs = Date.now()) {
   const [teamRows, cfg] = await Promise.all([readTeamsAll(db, nowMs), settingsMany(db, [BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY])]);
   const w = await bundleWho_(db, user, p, teamRows);
   if (!w.who) {
-    if (w.why === 'pick') throw badRequest('Chagua jina lako kwenye orodha. / Pick your name from the list.');
+    if (w.why === 'pick') throw badRequest(ADV_PICK_WORDS[w.pick] || ADV_PICK_WORDS.old);
     throw (w.forbid ? forbidden(w.note) : badRequest(w.note));
   }
   const s = w.who;

@@ -28,9 +28,7 @@ var ADV_EXPIRED_NOTE = 'Muda umeisha: halikuamuliwa kabla ya mwezi wake kuisha, 
    shown any of it, and the page decides nothing: who is proved is the server's answer. */
 function advProfile_(d){
   var c = d.chosen || {}, m = d.mineData || {};
-  var how = d.mineBy === 'code'
-    ? 'Imetambuliwa kiotomatiki kutoka msimbo wako wa kuingia, ulioungwa na rekodi yako ya HR. / Identified automatically from your sign-in, which is linked to your HR record.'
-    : 'Imetambuliwa kiotomatiki kutoka kifaa chako. / Identified automatically from your device.';
+  var how = askHow_(d);                               // mod/ask.js: the leave request says the same sentence under the same name
   return '<div class="facts" id="advProfile" style="margin:10px 14px 0">'
     + '<div class="frow"><span>Jina lako / Your name</span><b>✅ ' + esc(c.name || '') + '</b></div>'
     + '<div class="fldnote" style="margin:2px 0 8px;font-size:12px;color:var(--mut)">' + esc(how) + '</div>'
@@ -44,23 +42,11 @@ function advProfile_(d){
         : '')
     + '</div>';
 }
-/* WHY YOU PICK YOUR NAME, when the server could not prove who is asking (d.mineWhy), and what to do about it: said under the picker, in words, so that a person who still has
-   to choose a name is never left to guess why a colleague does not. Nothing is said when the server did not know (a book without the link column, an admin, customer service, a view-only code). */
-function advWhyHint_(d){
-  var w = d && d.mineWhy;
-  if (!w) return '';                                  // drawn only inside the picker, which a proved person never gets
-  var t = w === 'unlinked'
-    ? 'Msimbo wako haujaunganishwa na rekodi yako ya HR. Andika Staff ID yako kwenye kadi ya "Staff ID yangu / My Staff ID" kwenye Dashboard (au mwambie PMO Data au Admin akuunganishe), kisha utatambuliwa kiotomatiki na hutachagua jina tena. / Your code is not linked to your HR record. Type your Staff ID on the "Staff ID yangu / My Staff ID" card on the Dashboard (or ask PMO Data or the Admin to link it) and you will be recognised automatically, with no name to pick.'
-    : w === 'unusable'
-    ? 'Rekodi ya HR iliyoungwa na msimbo wako haitumiki (imewekwa Inactive au haipo). Mwambie HR aikague. / The HR record linked to your code cannot be used (Inactive, or not there). Ask HR to look at it.'
-    : w === 'roster'
-    ? 'Rekodi ya HR iliyoungwa na msimbo wako ina wadhifa au zone tofauti na msimbo huu, kwa hiyo hukutambuliwa kiotomatiki. Mwambie HR aweke wadhifa na zone sahihi. / The HR record linked to your code has another role or zone than this code, so you were not recognised automatically. Ask HR to set the right role and zone.'
-    : 'Hujatambuliwa kwa Staff ID. Fungua HOPE Calls kwenye simu yako, ingia kwa msimbo wa timu na Staff ID yako, kisha urudi hapa kwa kitufe cha kubadili mfumo; ndipo jina lako litaonekana kiotomatiki. / You are not recognised by Staff ID. Open HOPE Calls on your phone, sign in with your team code and your Staff ID, then come back here with the switch button, and your name appears automatically.';
-  return '<div class="fldnote" style="color:var(--ink)">' + esc(t) + '</div>';
-}
-
-/* THE ASK. Pick your own name (your zone's list), the date, one of the amounts; the month's
-   rule and the amounts come from the server (the amounts are the role's: handbook Part 206). The history of the role's requests sits below for approvers and report holders only. */
+/* THE ASK. The person the server recognises (the date, one of the amounts); the month's
+   rule and the amounts come from the server (the amounts are the role's: handbook Part 206). The history of the role's requests sits below for approvers and report holders only.
+   NOBODY PICKS THEIR OWN NAME (handbook Part 332): who is asking is the server's answer (d.mine), a person it cannot recognise is told how to be (d.mineWhy, d.mineNote: the
+   words are the server's, askWho_ (mod/ask.js) draws them with the box for a Staff ID), and a list of names is drawn only for the three kinds of sign-in that still choose
+   one (d.pick: an admin, customer service's one shared code, a book that cannot prove anybody). */
 VIEWS.advreq = function(){
   var staffId = S.args.staffId || '', staffName = S.args.staffName || '';
   // THE NEWEST LOAD ONLY (handbook Part 298). load_ moves S.rid on before every load; an answer that comes after a newer one has started writes nothing, so
@@ -68,16 +54,26 @@ VIEWS.advreq = function(){
   var rid = S.rid;
   // dev: the device id HOPE Calls already registered (hcDevice_, app.html -- the same key the
   // Legal calls' own letter lookup reads, never trusted as authority there either). A field
-  // officer's shared team code can never pick a name off a list again: the server resolves
-  // this device's own verified identity and the picker never even draws (handbook Part N).
-  return srv('advRequestPage', { staffId: staffId, staffName: staffName, dev: hcDevice_() }).then(function(d){
+  // officer's shared team code never picks a name off a list: the server resolves this
+  // device's own verified identity, or says how to be recognised (handbook Parts 210 and 332).
+  // (mod/ask.js: the block that says who is asking, shared with the leave request, is fetched first, once)
+  return modLoad_('ask').then(function(){ return srv('advRequestPage', { staffId: staffId, staffName: staffName, dev: hcDevice_() }); }).then(function(d){
     if (S.rid !== rid) return;
     S.advReq = d;
     var c = d.chosen;
-    var manyZones = !(d.zones && d.zones.length === 1);
-    /* CUSTOMER SERVICE: one shared code, so the names are the call-agents roster's (Settings)
-       and are picked BY NAME; a name HR has not put on the registry is still offered, flagged. */
-    var byName = !!d.csAgents;
+    /* "staff cant choose name they find their name" -- the owner. A person the server has PROVED (d.mine: a handset it verified, or a personal access code
+       that carries a Staff ID) has their details drawn at the top (advProfile_) and no select at all -- nothing the page does can change who the request is
+       filed for. NOBODY ELSE PICKS THEIR OWN NAME EITHER (the owner, 26 Dec 2026: handbook Part 332): askWho_ (mod/ask.js) draws what the server said -- the
+       words for why nobody is recognised and the box for a Staff ID, or, for the three kinds of sign-in that still choose a name (d.pick), the list.
+       CUSTOMER SERVICE is one of the three: one shared code, so the names are the call-agents roster's (Settings) and are picked BY NAME; a name HR has
+       not put on the registry is still offered, flagged. */
+    var who = askWho_(d, c, {
+      cs: 'Jina lisilo kwenye rejista ya HR bado linaweza kuomba; HR aliongeze ili akaunti ya benki ipatikane. / A name not on the HR registry can still ask; HR should add it so the bank account is there.',
+      /* HOW TO REPORT A MISSING PERSON -- "how must they report a missing person so that when those staff login they must see
+         themselves to request?": the exact list HR needs, said where the officer is looking (a book that still lists names). */
+      old: 'Jina lako halionekani? Mwambie GMO wako au HR atume: <b>JINA KAMILI (kama benki) · WADHIFA · TIMU · SIMU · BENKI + AKAUNTI · TIN</b>. '
+        + 'Utaonekana baada ya HR kuweka wadhifa sahihi na zone ya timu yako. / Can\'t find your name? Ask your GMO or HR to send: <b>full name (as at the bank) · role · team · phone · bank + account · TIN</b>. '
+        + 'You appear once HR has set your role and your team\'s zone.' });
     HEAD = (d.on === false ? '<div class="note">⚠ ' + esc(d.note || '') + '</div>' : '')
       + (d.noZoneTeams && d.noZoneTeams.length
           ? '<div class="note bad">Timu hizi hazina zone kwenye Teams & Staff, hivyo wafanyakazi wake hawaonekani hapa: ' + esc(d.noZoneTeams.join(', '))
@@ -95,33 +91,13 @@ VIEWS.advreq = function(){
       + (d.route ? '<div class="note' + (d.route.kind === 'none' ? ' bad' : '') + '" style="margin:10px 14px 0">Ombi lako litaenda kwa / Your request goes to: <b>' + esc(d.route.label) + '</b></div>' : '')
       + (d.routingOn === false ? '<div class="note" style="margin:10px 14px 0">⚠ ' + esc(d.routingNote || '') + '</div>' : '')
       /* A FINALIZED MONTH takes no request -- "when finalize is clicked even requesting is closed for current month unless add a
-         temp-reopen button": the form is not drawn at all; the finance manager's reopen (on the report) brings it back. */
+         temp-reopen button": the form is not drawn at all; the finance manager's reopen (on the report) brings it back. WHO IS ASKING is still drawn under the
+         closed note (handbook Part 332): the minutes and MB card under this form asks the same question, is not closed by the month, and points up here. */
       + (d.monthClosed
           ? '<div class="note bad" style="margin:10px 14px 14px">🔒 ' + esc(d.monthClosed.note || '') + (d.monthClosed.by ? ' (' + esc(d.monthClosed.by) + (d.monthClosed.at ? ', ' + eatDt_(d.monthClosed.at) + ' EAT' : '') + ')' : '') + '</div>'
+            + (who ? '<div class="cleanbox">' + who + '</div>' : '')
           : '<div class="cleanbox">'
-      /* "staff cant choose name they find their name" -- the owner. A person the server has PROVED (d.mine: a device it verified, advDeviceIdentity_, or a
-         personal access code linked to an HR record, advLinkedIdentity_) has their details drawn at the top (advProfile_) and no select at all -- nothing the
-         page does can change who the request is filed for. Everyone else (nothing proved: a leader's code not linked yet, an admin, customer service) keeps
-         the picker exactly as before, with the reason under it (advWhyHint_). */
-      + (d.mine
-          ? ''
-          : '<div class="fld"><label>Jina lako / Your name *</label>'
-        + '<select data-arg="' + (byName ? 'staffName' : 'staffId') + '"><option value="">— chagua jina lako / pick your name —</option>'
-        + (d.staff || []).map(function(s){
-            var v = byName ? s.name : s.id, on = c && (byName ? c.name === s.name : c.id === s.id);
-            return '<option value="' + esc(v) + '"' + (on ? ' selected' : '') + '>' + esc(s.name)
-              + (s.onRegistry === false ? ' ⚠ si kwenye rejista ya HR / not on HR registry' : '')
-              + (s.role && !byName ? ' · ' + esc(s.role) : '') + (manyZones && s.zone ? ' (' + esc(s.zone) + ')' : '') + '</option>'; }).join('')
-        + '</select>'
-        + advWhyHint_(d)
-        + '<div class="fldnote">' + (byName
-            ? 'Majina kutoka orodha ya mawakala wa simu (Settings → Call agents). Jina lisilo kwenye rejista ya HR bado linaweza kuomba; HR aliongeze ili akaunti ya benki ipatikane. / Names from the call-agents roster (Settings → Call agents). A name not on the HR registry can still ask; HR should add it so the bank account is there.'
-            : 'Majina ya wadhifa wako katika zone yako tu; hakuna taarifa nyingine ya mtu inayoonyeshwa. / Only your role\'s names in your zone; nothing else about anyone is shown.') + '</div>'
-        /* HOW TO REPORT A MISSING PERSON -- "how must they report a missing person so that when those staff login they must see
-           themselves to request?": the exact list HR needs, said where the officer is looking. */
-        + (byName ? '' : '<div class="fldnote">Jina lako halionekani? Mwambie GMO wako au HR atume: <b>JINA KAMILI (kama benki) · WADHIFA · TIMU · SIMU · BENKI + AKAUNTI · TIN</b>. '
-          + 'Utaonekana baada ya HR kuweka wadhifa sahihi na zone ya timu yako. / Can\'t find your name? Ask your GMO or HR to send: <b>full name (as at the bank) · role · team · phone · bank + account · TIN</b>. '
-          + 'You appear once HR has set your role and your team\'s zone.</div>') + '</div>')
+      + who
       + (c
           ? (d.mine ? '' : '<div class="facts">'
               + '<div class="frow"><span>Staff ID</span><b>' + esc(c.id || '— (si kwenye rejista ya HR / not on HR registry)') + '</b></div>'
@@ -144,7 +120,7 @@ VIEWS.advreq = function(){
                       : (d.role == null ? '<div class="fldnote" id="advAmountNote">Orodha ya jumla: wadhifa wa jina hili hauna orodha yake. / The general list: this name\'s role has no list of its own.</div>' : ''))
                   + '</div>'
                   + '<button class="btn w" id="advSubmit">Tuma ombi / Submit request</button>')
-          : '<div class="sub">Chagua jina lako kuona fomu. / Pick your name to see the form.</div>')
+          : askNoForm_(d))
       + '</div>')
       + '</div>';
     /* "for roles that login with their ID they can see their requests history too" -- the
@@ -1112,8 +1088,16 @@ function bnrCard_(){
   if (!d) return head + '<div class="note bad" style="margin:10px 14px 14px">Ombi la dakika au MB haliwezi kupakiwa sasa. Fungua ukurasa tena. / The minutes and MB request cannot be loaded now. Open the page again.</div></div>';
   if (d.ready === false) return head + '<div class="note bad" style="margin:10px 14px 14px">⚠ ' + esc(d.note || '') + '</div></div>';
   if (!d.who) {
-    return head + '<div class="sub" style="margin:10px 14px 14px">'
-      + (d.whyNote ? esc(d.whyNote) : 'Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or MB.') + '</div></div>';
+    /* NOBODY IS TOLD TO PICK THEIR OWN NAME HERE (the owner, 26 Dec 2026: handbook Part 332; the line this card used to draw is the one that order quotes). The
+       server says why there is nobody (bundleMine): d.ask, a person it cannot recognise -- the instruction, and the box for a Staff ID, are on the form above this
+       card, so the card points there (any other reason is said in the server's own words, d.whyNote); d.pick, a sign-in that still chooses a name ('admin': the
+       staff member it asks for; customer service's shared code and a book that cannot prove anybody: the old line). */
+    var none = d.ask === 'unlinked' ? 'Jaza Staff ID yako juu ili kuomba dakika au MB. / Fill in your Staff ID above to ask for minutes or MB.'
+      : d.ask === 'device' ? 'Ingia kwa Staff ID yako (maelekezo yapo juu) ili kuomba dakika au MB. / Sign in with your Staff ID (the instructions are above) to ask for minutes or MB.'
+      : d.whyNote ? d.whyNote
+      : d.pick === 'admin' ? 'Chagua mfanyakazi juu ili kumwombea dakika au MB. / Pick the staff member above to ask for minutes or MB for them.'
+      : 'Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or MB.';
+    return head + '<div class="sub" id="bnrNone" style="margin:10px 14px 14px">' + esc(none) + '</div></div>';
   }
   var kind = BNR_.kind, o = d.open || {};
   var opt = function(v, w){ return '<option value="' + v + '"' + (kind === v ? ' selected' : '') + '>' + w + '</option>'; };

@@ -24,8 +24,11 @@ test('the card says a team or a zone is enough and that the team fills the zone,
   assert.ok(card, 'the card exists');
   assert.ok(card.text.length <= K.MAX_CARD_CHARS, 'inside the ceiling: ' + card.text.length);
   assert.ok(/Add by team \(its zone fills in\) or by zone; one is enough\./.test(card.text), 'the new rule, in the owner\'s sense: a team or a zone, and one is enough');
-  // what it said before is still there: the reader of the register, the scope, who may change it, the read-only list, inactive staff, the ID
-  for (const part of [/request name lists/, /Advance report/, /your zones/, /Settings value/, /read-only list/, /Inactive/, /keep history/, /An ID is made/]) assert.ok(part.test(card.text), 'still says ' + part);
+  // what it said before is still there: the reader of the register, the scope, who may change it, the read-only list, inactive staff, the ID.
+  // (The register's readers were "the request name lists and the Advance report" until 26 Dec 2026: staff are no longer sent a list of names on a request screen, they
+  // are recognised by their Staff ID off this same register, so the card says "the request screens": handbook Part 332.)
+  for (const part of [/the register the request screens and the Advance report read/, /your zones/, /Settings value/, /read-only list/, /Inactive/, /keep history/, /An ID is made/]) assert.ok(part.test(card.text), 'still says ' + part);
+  assert.equal(/name lists/.test(card.text), false, 'and no longer speaks of lists of names on the request screens');
   assert.deepEqual(card.tabs, ['advstaff'], 'for the people who hold the HR staff tab, and nobody else');
 });
 
