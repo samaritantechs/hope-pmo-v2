@@ -299,7 +299,9 @@
       kwa wanaotarajiwa leo na wa early collection kwa siku nyingine za wiki. / The staff is picked for each customer: the legal
       officer for a defaulter with a demand notice, the credit analyst for a defaulter at D.S 1-6 (not yet paid the 6th
       installment), the recovery officer for every other defaulter, the collection officer for today's expected and the early
-      collection officer for the rest of the week's. Paste straight into the SMS gateway's own sheet.</div>
+      collection officer for the rest of the week's. Paste straight into the SMS gateway's own sheet.
+      Namba ya afisa ni ile aliyoingia nayo HOPE Calls; kama hajaingia, ni iliyoandikwa kwenye Teams &amp; Staff. / Staff no is the
+      number the person signed in with at HOPE Calls; if they have not signed in, the one typed on Teams &amp; Staff.</div>
     <!-- WHAT THE FILE JUST SAVED HOLDS: how many customers went to each desk, which days' expected sheets are in it, and anything
          that could not be done (handbook Part 197). Filled after every download; hidden until then. -->
     <div id="smsDoneBox" class="hide" style="margin-top:10px"></div>
@@ -915,6 +917,10 @@ function smsSummaryLines_(d){
   lines.push('Faili limehifadhiwa: wateja ' + n(rows.length) + ' / File saved: ' + n(rows.length) + ' customers. '
     + ['Legal', 'Credit', 'Recovery', 'Collection', 'Early Collection'].map(function(k){ return k + ' ' + n(by[k]); }).join(' \u00B7 ') + '.');
   if (sm.noticesOk === false) lines.push('\u26A0 Notisi za madai hazikusomeka: hakuna aliyepewa afisa wa sheria. Pakua tena baada ya dakika moja. / The demand notices could NOT be read: nobody was given the legal officer. Download again in a minute.');
+  // WHERE THE STAFF NUMBERS CAME FROM (handbook Part 325): the number a person signed in with at HOPE Calls beats the one typed on Teams & Staff. Said only when it
+  // could not be read (the file then carries the typed numbers) or when it changed somebody's number in this file.
+  if (sm.appNumbersOk === false) lines.push('\u26A0 Namba ambazo watu waliingia nazo HOPE Calls hazikusomeka: faili lina namba zilizoandikwa kwenye Teams & Staff. Pakua tena baada ya dakika moja. / The numbers people signed in with at HOPE Calls could NOT be read: the file carries the numbers typed on Teams & Staff. Download again in a minute.');
+  else if (sm.appStaff) lines.push('Maafisa ' + n(sm.appStaff) + ' wana namba waliyoingia nayo HOPE Calls, ambayo ni tofauti na iliyoandikwa kwenye Teams & Staff. / ' + n(sm.appStaff) + ' staff carry the number they signed in with at HOPE Calls, which is not the one typed on Teams & Staff.');
   if (sm.noticedEarly) lines.push(n(sm.noticedEarly) + ' wana notisi ya madai NA wako D.S 1-6: wamepewa afisa wa sheria. / ' + n(sm.noticedEarly) + ' have a demand notice AND are at D.S 1-6: they were given the legal officer (say so if they should go to the credit analyst).');
   if (fellBack) lines.push('\u26A0 ' + n(fellBack) + ' wenye notisi wako kwenye timu isiyo na namba ya afisa wa sheria: wamepewa afisa ambaye wangepewa bila notisi. / ' + n(fellBack) + ' with a demand notice are on a team with no legal officer\'s number: they were given the desk they would have had without the notice.');
   if (pmoRows) lines.push('\u26A0 ' + n(pmoRows) + ' wana namba ya PMO (timu haina namba ya afisa wao). / ' + n(pmoRows) + ' carry the PMO number (their team holds no number for their officer).');
