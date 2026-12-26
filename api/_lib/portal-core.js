@@ -15296,7 +15296,9 @@ async function phoneLostRow(db, user, p, nowMs = Date.now()) {
    so the two modules do not import each other. */
 const ANNUAL_DEPS = { monthLedgerDays_, ledgerByTeam_, readTeamsAll, settingNum, settingGet, noteSettingsWritten,
   // The books the annual deck lays beside the year: the PAR tab, the latest expected deck, the legal register.
-  par, expected, demandNotices, noticeTiles_ };
+  par, expected, demandNotices, noticeTiles_,
+  // Which Teams & Staff column a sign-in's role writes: the ONE definition, asked by the report to find the PMOs' sign-ins (their HR start dates).
+  codeColumn: codeColumn_ };
 const FN = {
   dashboard: (db, user, a, now) => buildDashboard(db, user, now),
   annual: (db, user, a, now) => annualReport(db, user, a, now, ANNUAL_DEPS),

@@ -279,6 +279,248 @@ test('who led each month: the GMO table and matrix, the OPM table, and the legal
   assert.ok(has(r, 'Legal officers: the teams they hold') && has(r, 'LEGAL 0') && has(r, 'LEGAL 2'), 'the legal officer on each team, judged as any leader is');
 });
 
+/* "So i think now in the annual report i dont have doubt of finding manager, gmo, and opm reports okay in the ppt too? Even the PMO" and, the same
+   day, "annual report not just managers and pmos, and gmos aand opm and by teeam too" (the owner, 26 Dec 2026). The screen's Leaders report had a board
+   for each role and its Teams report a row for each team; the deck had the GMOs' three monthly slides, one of the OPMs' and a top and bottom ten of the
+   teams. Each of the five now has the same three slides (who led each month, the months side by side, the race) and a list of EVERY one of them, ranked
+   and never cut. Every figure is the server's row: the deck works nothing out. */
+const leaderRows = (d, role) => d.leaders.roles.find(x => x.role === role).rows.filter(x => x.general != null);
+const cellsOf = s => s.text.split(' | ');
+const pc0 = v => v == null ? '\u2014' : Math.round(v) + '%';
+const COMMON_HOW = who => who + ' is judged each month on the teams they held that month, then over their months. Teams is the number held in the year; Months, the months judged.';
+const PMO_HOW = 'A PMO is judged each month on the teams they held that month. A month with no PMO on record goes to the PMO next on record for the team, never before the day HR says they started.';
+const TEAM_HOW = 'General is the average of a team\'s sales, collection and recovery over the months it sold; Months is the number of those months, so a team with few is judged on those alone.';
+test('the teams, the GMOs, the OPMs, the managers and the PMOs each have their slides: who led each month, the months side by side, the race, and a list of every one of them', async () => {
+  const t = withBooks(book());
+  const d = await annual(t, 2026), bk = await annualBook(t, 2026);
+  const r = await slidesOf(d, null, bk);
+  const at = title => r.slides.findIndex(s => cellsOf(s)[0] === title);
+  // the order: the five month by month (teams, GMOs, OPMs, managers, PMOs); then the leaders' slide; then every team, GMO, OPM, manager and PMO; then the snapshot
+  const three = x => [x + 's: who led each month', x + 's by month: General %', x + 's: the monthly race'];
+  const titles = ['General performance by team', ...three('Team'), ...three('GMO'), ...three('OPM'), ...three('Manager'), ...three('PMO'), 'General performance by leader',
+    'General performance by team: every team (1 of 2)', 'General performance by team: every team (2 of 2)', 'General performance by GMO', 'General performance by OPM',
+    'General performance by manager', 'General performance by PMO', 'Statistical snapshot: the 7 months'];
+  const order = titles.map(at);
+  assert.ok(order.every(i => i > 0), 'every one of them is a slide: ' + JSON.stringify(order));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'and they come in that order');
+  const monthly = (label, rows, judged, gap, plural) => {
+    // who led each month: the first three names of a month are the best of that month on the server's own numbers (a dash where there is no third)
+    const lead = cellsOf(r.slides[at(label + 's: who led each month')]);
+    for (const [ym, month] of [['2026-01', 'January'], ['2026-04', 'April'], ['2026-07', 'July']]) {
+      const best = rows.filter(x => x.m[ym] && x.m[ym].general != null).sort((a, b) => b.m[ym].general - a.m[ym].general);
+      const i = lead.indexOf(month), cell = x => x ? [x.name, pc0(x.m[ym].general)] : ['\u2014', '\u2014'];
+      assert.deepEqual(lead.slice(i + 1, i + 7), [...cell(best[0]), ...cell(best[1]), ...cell(best[2])], label + 's, ' + month);
+    }
+    const note = lead.find(c => c.startsWith('Most months led: ')) || '';
+    assert.ok(/^Most months led: [^.]*\(\d+\)\. /.test(note) && note.includes(judged), 'the note, in plain words: ' + note);
+    // the months side by side, and the race of the five best
+    const mat = r.slides[at(label + 's by month: General %')].text;
+    assert.ok(mat.includes('Year') && mat.includes('Led') && rows.slice(0, 2).every(x => mat.includes(x.name)) && mat.includes(pc0(rows[0].general)), label + 's: the matrix lists the best of the year');
+    const race = r.slides[at(label + 's: the monthly race')].text;
+    // the race draws the first five; with fewer it says how many it drew (two OPMs and three PMOs in this book)
+    assert.ok(race.includes((rows.length < 5 ? 'The ' + rows.length + ' ' : 'The five best ') + plural + ' of the year') && race.includes(gap), label + 's, the race: ' + race.slice(0, 200));
+  };
+  for (const [role, label, low, plural, n, how] of [['gmo', 'GMO', 'GMO', 'GMOs', 5, COMMON_HOW('A GMO')], ['opm', 'OPM', 'OPM', 'OPMs', 2, COMMON_HOW('An OPM')],
+    ['manager', 'Manager', 'manager', 'managers', 8, COMMON_HOW('A manager')], ['pmo', 'PMO', 'PMO', 'PMOs', 3, PMO_HOW]]) {
+    const rows = leaderRows(d, role);
+    assert.equal(rows.length, n, 'the book has ' + n + ' ' + plural);
+    assert.deepEqual(r.model[role].map(x => x.name), rows.map(x => x.name), 'the deck is handed the server\'s rows, in the server\'s order');
+    for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].general >= rows[i].general, 'which is best General % first');
+    monthly(label, rows, (/^[AEIOU]/.test(label) ? 'An ' : 'A ') + low + ' is judged each month on the teams they held that month', 'is a month the ' + low + ' held no team', plural);
+    // THE LIST: every one of them, numbered, with the server's own figures
+    const list = cellsOf(r.slides[at('General performance by ' + low)]);
+    assert.deepEqual(list.slice(1, 8), [label, 'Teams', 'Months', 'Sales', 'Collect.', 'Recov.', 'General']);
+    rows.forEach((x, i) => assert.deepEqual(list.slice(8 + i * 7, 15 + i * 7),
+      [(i + 1) + '. ' + x.name, String(x.teams), String(x.months), pc0(x.salesPct), pc0(x.colPct), pc0(x.recPct), pc0(x.general)], plural + ', row ' + (i + 1)));
+    assert.equal(list[8 + rows.length * 7], 'All ' + n + ' ' + plural + ', best General % first. ' + how, 'it says it is all of them, and how they are judged');
+  }
+  // THE TEAMS: the three monthly slides rank the teams with three months or more (all twenty-four here); the list is every team, in the server's order
+  const teams = d.teams.filter(x => x.general != null);
+  assert.equal(teams.length, 24);
+  for (let i = 1; i < teams.length; i++) assert.ok(teams[i - 1].general >= teams[i].general, 'the server ranks the teams best General % first');
+  monthly('Team', teams.map(x => ({ name: x.team, m: x.m, general: x.general })), 'A team\'s month is the average of its sales, collection and recovery that month. Teams with 3 months or more.', 'is a month the team did not sell.', 'teams');
+  const pagesT = [1, 2].map(n => r.slides[at('General performance by team: every team (' + n + ' of 2)')]);
+  assert.deepEqual(cellsOf(pagesT[0]).slice(1, 7), ['Team', 'Months', 'Sales', 'Collect.', 'Recov.', 'General'], 'a team\'s row has no Teams column');
+  const teamCells = pagesT.flatMap(s => { const c = cellsOf(s); return c.slice(7, c.findIndex(x => x.startsWith('All 24 teams'))); });
+  assert.deepEqual(teamCells, teams.flatMap((x, i) => [(i + 1) + '. ' + x.team, String(x.months), pc0(x.salesPct), pc0(x.colPct), pc0(x.recPct), pc0(x.general)]), 'all twenty-four, once each, with the Teams report\'s own figures');
+  assert.ok(pagesT[0].text.includes('All 24 teams, best General % first: 1 to 15. ' + TEAM_HOW) && pagesT[1].text.includes('All 24 teams, best General % first: 16 to 24. ' + TEAM_HOW), 'each page says which part of the list it is');
+  // the contents slide names the lists once, and "who led each month" once for the five of them
+  const contents = r.slides.find(s => s.text.includes('What this report covers')).text;
+  assert.equal((contents.match(/everyone ranked \(teams, GMOs, OPMs, managers, PMOs\)/g) || []).length, 1, contents);
+  assert.equal((contents.match(/who led each month/g) || []).length, 1, contents);
+
+  // MORE THAN FIFTEEN: the list is paged, fifteen to a slide, and nobody is left off it
+  const t2 = withBooks(book());
+  t2.teams.forEach((tm, i) => { tm.manager = 'MGR ' + String(i).padStart(2, '0'); });
+  const d2 = await annual(t2, 2026), r2 = await slidesOf(d2, null, null), rows2 = leaderRows(d2, 'manager');
+  assert.equal(rows2.length, 24);
+  const pages = r2.slides.filter(s => /^General performance by manager \(\d of 2\)$/.test(cellsOf(s)[0]));
+  assert.deepEqual(pages.map(s => cellsOf(s)[0]), ['General performance by manager (1 of 2)', 'General performance by manager (2 of 2)']);
+  assert.deepEqual(pages.flatMap(s => cellsOf(s).filter(c => /^\d+\. /.test(c))), rows2.map((x, i) => (i + 1) + '. ' + x.name), 'all twenty-four, once each, in the server\'s order');
+  assert.ok(pages[0].text.includes('All 24 managers, best General % first: 1 to 15. ') && pages[1].text.includes('All 24 managers, best General % first: 16 to 24. '), 'each page says which part of the list it is');
+  assert.ok(!r2.slides.some(s => cellsOf(s)[0] === 'General performance by manager'), 'and there is no unnumbered page beside them');
+
+  // NOBODY TO LIST: a book with no manager and no PMO draws none of theirs, and the contents promise only what is there
+  const t3 = withBooks(book());
+  t3.teams.forEach(tm => { tm.manager = null; tm.collection = null; });
+  const r3 = await slidesOf(await annual(t3, 2026), null, null);
+  assert.ok(!r3.slides.some(s => /^(Managers|PMOs)[: ]|^General performance by (manager|PMO)/.test(cellsOf(s)[0])), 'no slide about people the book does not name');
+  assert.ok(r3.slides.find(s => s.text.includes('What this report covers')).text.includes('everyone ranked (teams, GMOs, OPMs)'), 'the contents name the three lists that are there');
+  assert.ok(has(r3, 'GMOs: who led each month') && has(r3, 'General performance by leader') && has(r3, 'General performance by GMO') && has(r3, 'General performance by OPM'), 'the GMOs and the OPMs keep theirs');
+
+  // A TEAM THAT OPENED LATE: its one month (the best July of all) puts it on the list of EVERY team, where Months says 1, and on none of the three monthly
+  // slides, which rank the teams with three months or more as the top and bottom ten do
+  const t4 = withBooks(book()), late = 'TEAM24';
+  t4.loans = t4.loans.filter(l => l.team !== late || l.approved_date.slice(0, 7) === '2026-07' || l.approved_date < '2026');
+  t4.team_months = t4.team_months.filter(x => x.team !== late || x.ym === '2026-07' || x.ym === '2025');
+  for (let j = 0; j < 40; j++) t4.loans.push({ id: late + 'x' + j, team: late, stage: 'approved', principal_amt: 7500000, loan_amt: 10200000, approved_date: '2026-07-10', track_no: '1' });
+  const d4 = await annual(t4, 2026), r4 = await slidesOf(d4, null, null);
+  const lateRow = d4.teams.find(x => x.team === late), july = d4.teams.filter(x => x.m['2026-07'] && x.m['2026-07'].general != null).sort((a, b) => b.m['2026-07'].general - a.m['2026-07'].general);
+  assert.ok(lateRow && lateRow.months === 1 && lateRow.general != null && july[0].team === late, 'the server judges it on its one month, and that month is the best July');
+  const listed4 = r4.slides.filter(x => /^General performance by team: every team/.test(cellsOf(x)[0])).flatMap(cellsOf);
+  const iLate = listed4.findIndex(c => new RegExp('^\\d+\\. ' + late + '$').test(c));
+  assert.ok(iLate > 0 && listed4[iLate + 1] === '1', 'it is on the list of every team, with its one month');
+  assert.equal(listed4.filter(c => /^\d+\. TEAM\d\d$/.test(c)).length, 24, 'and the list is still every team');
+  // in the SERVER's order: the late team stands where its General % puts it among all of them (not after the teams the monthly slides rank)
+  const order4 = d4.teams.filter(x => x.general != null).map(x => x.team);
+  assert.ok(order4.indexOf(late) >= 0 && order4.indexOf(late) < order4.length - 1, 'by its General % the late team is not the last of the list: ' + (order4.indexOf(late) + 1) + ' of ' + order4.length);
+  assert.deepEqual(listed4.filter(c => /^\d+\. TEAM\d\d$/.test(c)), order4.map((x, i) => (i + 1) + '. ' + x), 'every team, numbered, in the order the Teams report has them');
+  for (const title of ['General performance by team', 'Teams: who led each month', 'Teams by month: General %', 'Teams: the monthly race'])
+    assert.ok(!r4.slides.find(x => cellsOf(x)[0] === title).text.includes(late), '"' + title + '" ranks the teams with three months or more');
+});
+
+/* A NAME IS CUT TO ITS COLUMN, NEVER WRAPPED. Found on 26 Dec 2026 by drawing a full year of long names with LibreOffice and looking at every leader
+   slide: a name wider than its cell wraps, the row grows, and a table of twelve months runs over its note and off the page (the GMOs' own slides did it
+   too). The file states a table's height as one inch whatever its rows (so the page test above cannot see it): this one adds the rows up, and measures
+   every cell of the leader slides by the font's own widths. */
+const unx = v => v.replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+/** Every table of a slide as the file holds it: where it starts and ends, its columns, each row's height and each cell's text, font and side margins. */
+function tablesOf(xml) {
+  return [...xml.matchAll(/<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/g)].map(m => m[0]).filter(g => g.includes('<a:tbl>')).map(g => {
+    const off = g.match(/<a:off x="(-?\d+)" y="(-?\d+)"\/>/);
+    const cols = [...g.matchAll(/<a:gridCol w="(\d+)"/g)].map(c => Number(c[1]));
+    const rows = [...g.matchAll(/<a:tr h="(\d+)">([\s\S]*?)<\/a:tr>/g)].map(tr => ({ h: Number(tr[1]),
+      cells: [...tr[2].matchAll(/<a:tc(?: [^>]*)?>([\s\S]*?)<\/a:tc>/g)].map(tc => ({
+        text: [...tc[1].matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(z => unx(z[1])).join(''),
+        pt: Number((tc[1].match(/<a:rPr[^>]* sz="(\d+)"/) || [0, 0])[1]) / 100, bold: /<a:rPr[^>]* b="1"/.test(tc[1]),
+        pad: ['marL', 'marR'].reduce((a, k) => a + Number((tc[1].match(new RegExp(k + '="(\\d+)"')) || [0, 0])[1]), 0),
+        padV: ['marT', 'marB'].reduce((a, k) => a + Number((tc[1].match(new RegExp(k + '="(\\d+)"')) || [0, 0])[1]), 0) })) }));
+    return { y: Number(off[2]), cols, rows, end: Number(off[2]) + rows.reduce((a, x) => a + x.h, 0) };
+  });
+}
+const noteTop = (xml, name = 'Note') => { const m = xml.match(new RegExp('<p:sp>(?:(?!<\\/p:sp>)[\\s\\S])*?name="' + name + '"(?:(?!<\\/p:sp>)[\\s\\S])*?<a:off x="\\d+" y="(\\d+)"\\/>')); return m ? Number(m[1]) : null; };
+const EMU = 914400, YEAR_END = Date.parse('2027-01-05T08:00:00Z');
+/** A whole year, thirty teams, and names as long and as wide as names come (all capitals, full of M and W). */
+function wideYear() {
+  const teams = [], loans = [], tm = [];
+  for (let n = 0; n < 30; n++) {
+    const two = v => String(v).padStart(2, '0'), team = 'WIDE TEAM WMWMWM MWMW ' + two(n + 1);
+    teams.push({ team, region: 'NORTH', opm: 'DEMO OPM WMWMWM MWMWMW WM ' + (n % 2), recovery: null, gmo: 'DEMO GMO WMWMWM MWMWMW WM ' + (n % 6), manager: 'DEMO MANAGER WMWMWM MWMWM ' + two(n), credit: null,
+      expected: null, bike: null, collection: 'DEMO PMO WMWMWM MWMWMW MW ' + two(n % 12), legal: null });
+    for (let m = 1; m <= 12; m++) {
+      const ym = '2026-' + two(m);
+      for (let j = 0; j < 4 + ((n * 7 + m * 3) % 5); j++) loans.push({ id: team + ym + j, team, stage: 'approved', principal_amt: 7500000, loan_amt: 10200000, approved_date: ym + '-10', track_no: '1' });
+      const exp = 10000000 + n * 100000, col = Math.round(exp * (0.80 + ((n * 3 + m) % 10) / 50)), unc = exp - col;
+      tm.push({ team, ym, source: 'sheet', expected: exp, collected: col, uncollected: unc, ecol_pct: 80, recovered: Math.round(unc * (0.3 + ((n + m) % 7) / 10)) });
+    }
+  }
+  return { teams, loans, team_months: tm, settings: [{ key: 'SALES_TARGET_WEEKLY', value: '25000000' }, { key: 'ANNUAL_HOLDERS_LOADED', value: 'test' }],
+    access_codes: [], roles: [], pmo_adjustments: [], repayment_snapshots: [], defaulter_snapshots: [] };
+}
+test('a name is cut to its column and never wrapped: a full year of long, wide names keeps every team and leader table on the page and above its note', async () => {
+  const W = deckCtx();
+  // the widths are the font's own (read off the font file on 26 Dec 2026, in thousandths of the font size); a letter that is not listed counts as the widest
+  for (const [ch, w] of [['M', 855], ['W', 890], ['I', 252], ['A', 579], [' ', 226], ['7', 507], ['i', 230], ['m', 799], ['\u2026', 690]]) assert.equal(Math.round(W.anPptTextW_(ch, 72, false) * 1000), w, 'the width of ' + JSON.stringify(ch));
+  assert.ok(W.anPptTextW_('\u00d1', 72, false) >= 0.89 && W.anPptTextW_('M', 72, true) > W.anPptTextW_('M', 72, false), 'an unlisted letter is the widest, and bold is wider');
+  // the cut: whole when it fits; else the longest start that fits with its ellipsis, no space or stop left before the ellipsis
+  assert.equal(W.anPptFit_('DEMO NAME', 1, 9.5, false), 'DEMO NAME');
+  const cut = W.anPptFit_('WWWWWWWWWW WWWWWWWWWW', 1, 9.5, false);
+  assert.ok(/^W+\u2026$/.test(cut) && W.anPptTextW_(cut, 9.5, false) <= 1 && W.anPptTextW_('W' + cut, 9.5, false) > 1, 'the longest start that fits: ' + cut);
+  assert.equal(W.anPptFit_('DEMO. NAME', W.anPptTextW_('DEMO. N\u2026', 9.5, false) - 0.001, 9.5, false), 'DEMO\u2026', 'nothing dangles before the ellipsis');
+  assert.equal(W.anPptFit_('IIIIIIIIIIIIIIIIIIII', 1, 9.5, false), 'IIIIIIIIIIIIIIIIIIII', 'twenty narrow letters fit where eight wide ones do not: a count of letters would have cut them');
+  assert.ok(W.anPptFit_('WWWW', 0.01, 9.5, false).length >= 2, 'a column too narrow for anything still ends');
+
+  const d = await portalApi(fakeDb(wideYear()), ADMIN, 'annual', { year: 2026 }, YEAR_END);
+  assert.equal(d.months.filter(m => m.state !== 'future' && m.teams > 0).length, 12, 'a whole year');
+  const r = await slidesOf(d, null, null);
+  const BODY_END = Math.round(5.25 * EMU) + 9000;
+  const leaderSlide = /: who led each month$| by month: General %$|^General performance by (team$|team: every team|GMO|OPM|manager|PMO)/;
+  let slidesSeen = 0, cellsSeen = 0, cutSeen = 0;
+  r.slides.forEach((s, i) => {
+    const title = cellsOf(s)[0], tables = tablesOf(s.xml);
+    // every table of the deck: its rows, added up, end above the footer
+    for (const tb of tables) assert.ok(tb.end <= BODY_END, 'slide ' + (i + 1) + ' "' + title + '": a table of ' + tb.rows.length + ' rows ends at ' + (tb.end / EMU).toFixed(2) + ' in');
+    if (!leaderSlide.test(title)) return;
+    slidesSeen++;
+    // one table a slide, but the top and bottom ten of the teams stand side by side
+    assert.equal(tables.length, title === 'General performance by team' ? 2 : 1, title + ': its tables');
+    const top = noteTop(s.xml);
+    if (/ by month: General %$/.test(title)) {
+      // the months side by side: a column for each month, the name, the year and Led; the columns fill the slide's nine inches and the names have the room twelve months leave
+      const cols = tables[0].cols;
+      assert.equal(cols.length, 1 + 12 + 2, title + ': its columns');
+      assert.ok(Math.abs(cols.reduce((a, x) => a + x, 0) - 9 * EMU) <= cols.length, title + ': the columns add up to ' + (cols.reduce((a, x) => a + x, 0) / EMU).toFixed(3) + ' in');
+      assert.ok(Math.abs(cols[0] - 1.85 * EMU) <= 1, title + ': the name column is ' + (cols[0] / EMU).toFixed(3) + ' in (1.85 is what twelve months leave)');
+    }
+    for (const tb of tables) {
+      assert.ok(top != null && tb.end <= top, title + ': the table ends at ' + (tb.end / EMU).toFixed(2) + ' in, above its note at ' + (top / EMU).toFixed(2));
+      tb.rows.forEach(row => row.cells.forEach((c, j) => {
+        cellsSeen++; if (c.text.endsWith('\u2026')) cutSeen++;
+        assert.ok(c.pt > 0 && c.pad > 0, title + ': a cell says its font and its margins');
+        assert.ok(W.anPptTextW_(c.text, c.pt, c.bold) * EMU <= tb.cols[j] - c.pad, title + ': "' + c.text + '" is ' + W.anPptTextW_(c.text, c.pt, c.bold).toFixed(2) + ' in wide in a column that holds ' + ((tb.cols[j] - c.pad) / EMU).toFixed(2));
+        assert.ok(row.h >= Math.round(c.pt * 1.2 / 72 * EMU) + c.padV, title + ': a row of ' + (row.h / EMU).toFixed(2) + ' in holds one line of ' + c.pt + ' pt');
+      }));
+    }
+  });
+  // the teams' top and bottom ten (1); teams, GMOs, OPMs, managers and PMOs month by month (5) and side by side (5); then the lists: thirty teams (2 pages), six GMOs (1), two OPMs (1), thirty managers (2), twelve PMOs (1)
+  assert.equal(slidesSeen, 1 + 5 + 5 + 2 + 1 + 1 + 2 + 1, 'every team and leader slide was measured');
+  assert.ok(cellsSeen > 1500 && cutSeen > 150, 'a real measurement, with names that had to be cut: ' + cellsSeen + ' cells, ' + cutSeen + ' cut');
+  const lead = cellsOf(r.slides.find(s => cellsOf(s)[0] === 'Managers: who led each month'));
+  for (const month of ['January', 'June', 'December']) assert.ok(lead.includes(month), 'twelve rows: ' + month);
+  // and a short name is never cut: the ordinary book's deck carries every leader's name whole
+  const small = await slidesOf(await annual(withBooks(book()), 2026), null, null);
+  assert.ok(!small.slides.filter(s => leaderSlide.test(cellsOf(s)[0])).some(s => s.text.includes('\u2026')), 'no ellipsis where the names fit');
+  // with fewer months the names take the room that is free, up to 2.6 inches (the ordinary book is a year still running)
+  const mats = small.slides.filter(s => / by month: General %$/.test(cellsOf(s)[0])).map(s => tablesOf(s.xml)[0].cols);
+  assert.equal(mats.length, 5, 'the five tables of months side by side');
+  for (const cols of mats) assert.ok(cols.length - 3 >= 1 && cols.length - 3 <= 10 && Math.abs(cols[0] - 2.6 * EMU) <= 1 && Math.abs(cols.reduce((a, x) => a + x, 0) - 9 * EMU) <= cols.length,
+    'a name column of ' + (cols[0] / EMU).toFixed(3) + ' in beside ' + (cols.length - 3) + ' months, ' + (cols.reduce((a, x) => a + x, 0) / EMU).toFixed(3) + ' in in all');
+});
+
+/* THE LEADERS' SLIDE KEEPS ITS OPM TABLE ABOVE ITS NOTE. The slide showed the first twelve OPMs in a table that starts at 1.3 inches beside the GMOs'
+   chart, and its note stands at 3.9: from ten OPMs on the table covered the note, and a long name wrapped and pushed it further. It now shows as many as
+   stand above the note (eight beside the chart, ten alone), says so in its heading, and cuts a name to its column; every OPM is on the OPMs' own list. */
+test('the leaders\' slide: the OPM table stands above its note however many OPMs there are, says when it is not all of them, and cuts a name to its column', async () => {
+  const W = deckCtx();
+  const many = wideYear();
+  many.teams.forEach((tm, i) => { tm.opm = 'DEMO OPM WMWMWM MWMWMW ' + String(i % 12).padStart(2, '0'); });
+  const d = await portalApi(fakeDb(many), ADMIN, 'annual', { year: 2026 }, YEAR_END);
+  assert.equal(leaderRows(d, 'opm').length, 12);
+  const r = await slidesOf(d, null, null);
+  const s = r.slides.find(x => cellsOf(x)[0] === 'General performance by leader');
+  assert.ok(s.text.includes('OPMs, by General % (first 8 of 12)'), 'the heading says it is the first eight');
+  const tables = tablesOf(s.xml), top = noteTop(s.xml, 'Leader note');
+  assert.equal(tables.length, 1);
+  assert.equal(tables[0].rows.length, 9, 'a heading row and eight OPMs');
+  assert.ok(top != null && tables[0].end <= top, 'the table ends at ' + (tables[0].end / EMU).toFixed(2) + ' in, above the note at ' + (top / EMU).toFixed(2));
+  tables[0].rows.forEach(row => row.cells.forEach((c, j) => assert.ok(W.anPptTextW_(c.text, c.pt, c.bold) * EMU <= tables[0].cols[j] - c.pad, '"' + c.text + '" fits its column')));
+  assert.ok(tables[0].rows.slice(1).every(row => row.cells[0].text.endsWith('\u2026')), 'the long names were cut, not wrapped');
+  // every one of the twelve is on the OPMs' own list
+  const list = cellsOf(r.slides.find(x => cellsOf(x)[0] === 'General performance by OPM'));
+  assert.equal(list.filter(c => /^\d+\. /.test(c)).length, 12);
+  // the ordinary book (two OPMs): the heading is plain and the names are whole
+  const small = await slidesOf(await annual(withBooks(book()), 2026), null, null);
+  const s2 = small.slides.find(x => cellsOf(x)[0] === 'General performance by leader');
+  assert.ok(s2.text.includes('OPMs, by General %') && !s2.text.includes('(first') && s2.text.includes('OPM 0') && s2.text.includes('OPM 1'));
+  // no GMO on the book: the table stands alone, ten at most, above the note under it
+  const alone = wideYear();
+  alone.teams.forEach((tm, i) => { tm.gmo = null; tm.opm = 'DEMO OPM WMWMWM MWMWMW ' + String(i % 12).padStart(2, '0'); });
+  const r3 = await slidesOf(await portalApi(fakeDb(alone), ADMIN, 'annual', { year: 2026 }, YEAR_END), null, null);
+  const s3 = r3.slides.find(x => cellsOf(x)[0] === 'General performance by leader');
+  const t3 = tablesOf(s3.xml), top3 = noteTop(s3.xml, 'Leader note');
+  assert.ok(s3.text.includes('OPMs, by General % (first 10 of 12)') && t3[0].rows.length === 11 && t3[0].end <= top3, 'ten OPMs, above the note at ' + (top3 / EMU).toFixed(2) + ' (the table ends at ' + (t3[0].end / EMU).toFixed(2) + ')');
+});
+
 /* "please study the content in the annual report ppt to make sure everything is okay" (the owner, 20 Nov): the deck was built from the test book,
    drawn by LibreOffice, and every slide read. Five things were wrong and are pinned here: the contents slide named "who led each month" twice (GMOs and
    OPMs both come to the same line), the first-time and returning colours were swapped between the bars and the doughnut beside them, a fixed sentence

@@ -102,6 +102,24 @@ export async function readHolders(db, from, to, teams = null, matchList = null) 
     throw e;
   }
 }
+/** A PAST YEAR'S LOOK AHEAD: the stretches of the given roles that BEGIN AFTER a date, so the yearly report can say who is
+    next on record for a month its own year says nothing about (annual.js, the start point). Team-scoped at the database like
+    readHolders, and it fails as readHolders fails: a database without the table answers none (the year's own read has already
+    said so, and the tab names the file); any other failure is thrown. A history that could not be read is a report that could
+    not be made, never one that credits somebody else in silence. */
+export async function readHoldersAfter(db, after, roles, teams = null, matchList = null) {
+  try {
+    const rows = await fetchAll(() => {
+      let q = db.from('team_holders').select('team, role, name, from_date, to_date, source').gt('from_date', after).in('role', roles);
+      if (teams && teams.length && matchList) q = q.in('team', matchList(teams));
+      return q;
+    });
+    return rows || [];
+  } catch (e) {
+    if (tableMissing(e)) return [];
+    throw e;
+  }
+}
 export function tableMissing(err) {
   const s = err && typeof err === 'object' ? String(err.message || '') + ' ' + String(err.code || '') : String(err || '');
   return /does not exist|Could not find the table|42P01|PGRST205/i.test(s);
@@ -126,10 +144,26 @@ export function holderIndex(rows) {
       for (const s of list) if (s.from <= d && d <= s.to) return s.name;
       return undefined;
     },
+    /** The first stretch that BEGINS AFTER a date: { name, from, to }, or null. For a day the history is silent about,
+        this is the next thing it knows (name '' = it says nobody held it then). */
+    nextAfter(team, role, date) {
+      const list = by.get(teamKey(team) + '|' + role);
+      if (!list) return null;
+      const d = day(date);
+      for (const s of list) if (s.from > d) return s;
+      return null;
+    },
   };
 }
 
 /* ---------------------------------------------------------------------------- the trigger */
+/* THE ROLES READ BY THE START POINT (annual.js: a PMO's unrecorded months), in ONE place because two things follow from it and
+   must never part: the yearly report reads these columns' unrecorded months by the start point, and the trigger below puts an
+   EMPTY seat of theirs on record the first time it is seen. Every other role's empty seat is written only when a holder leaves
+   it, as it always was; for these it has to be on record from the first look, because a team given its first PMO later would
+   otherwise read as that PMO's "first sighting" and carry the months before it back to them. With the empty seat on record, a
+   first PMO is a change like any other: it takes effect on the day it is made and never before. */
+export const START_POINT_ROLES = ['collection'];
 /** Record any change of holder since the last look. `readTeams(db, nowMs)` is the registry as
     every board sees it (readTeamsAll: the sheet with the access codes laid over it). Reads the
     open stretches and writes ONLY what differs. Returns { added, closed, dropped }. */
@@ -149,7 +183,7 @@ export async function syncHolders(db, nowMs, readTeams) {
       if (!(role in t)) continue;                       // a column this database does not carry
       const name = cleanName(t[role]);
       const cur = openBy.get(teamKey(t.team) + '|' + role);
-      if (!cur) { if (name) add.push(stretch(t.team, role, name)); continue; }
+      if (!cur) { if (name || START_POINT_ROLES.includes(role)) add.push(stretch(t.team, role, name)); continue; }
       if (looseSame(cur.name, name)) continue;          // the same person: nothing to save
       // A stretch that began today and is already over has no days in it: it is dropped, not kept.
       if (day(cur.from_date) > yesterday) drop.push(cur); else close.push(cur);

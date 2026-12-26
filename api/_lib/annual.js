@@ -58,7 +58,7 @@ import { SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 import { adjReceived_ } from './adjustments.js';
 import { cachedAnswer } from './answer-cache.js';
 import { monthSummaryRows } from './snapshot-totals.js';
-import { readHolders, holderIndex, canonNames, cleanName, loadWorkbookHolders } from './holders.js';
+import { readHolders, readHoldersAfter, holderIndex, canonNames, cleanName, looseSame, loadWorkbookHolders, START_POINT_ROLES } from './holders.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 /* THE JOIN KEY ACROSS SPELLINGS. The workbook writes "TENGERU- USARIVER " and "Tunduru"; the
@@ -244,19 +244,112 @@ function regionBoards_(teamRows, yms, monthTarget) {
   }).sort(byGeneral);
 }
 
+/* ---------------------------------------------------------------------------- the start points */
+/* A PMO'S UNRECORDED MONTHS: THE START POINT.
+
+     "Even the PMO, For them am not giving previous data but changes in codes should now take effect - and because we have
+      their start dates in hr database we know their start points" -- the owner, 26 Dec 2026
+
+   For the GMOs the owner brought a list of who led each team each month. For the PMOs there is none and none is coming. What
+   there is: the holder history (holders.js: the workbooks' months, and from the day recording began every change of an access
+   code, written the moment it is saved), and HR's start date for the person (staff_registry.reg_date, reached through the Staff
+   ID their sign-in carries: access_codes.staff_id, db/RUN-ME-114).
+
+   What the history RECORDS is never touched by any of this: a recorded holder stands. The start point is only about a finished
+   month the history is SILENT about, on the PMO's column, and it is two things:
+
+   1. A CHANGE OF CODE TAKES EFFECT FROM THE DAY IT IS MADE, NEVER BEFORE. A silent month used to fall to whoever holds the team
+      TODAY, so moving a team from one PMO's code to another's moved every unrecorded month of that team with it. It now falls
+      to the PMO who is NEXT ON RECORD for the team after that month (a recorded "nobody" next is nobody), and to today's holder
+      only where nothing later is on record at all, as before. Once a team's PMO is on record, no later change of code can move
+      a month before it.
+   2. NOBODY IS GIVEN A MONTH THAT ENDED BEFORE HR SAYS THEY STARTED: that month is nobody's. A floor and never a claim: HR's
+      date says when the person joined, not when they took this team, so a month after it is theirs only by the presumption of 1.
+
+   AND FROM NOW ON AN EMPTY PMO SEAT IS ON RECORD FROM THE FIRST LOOK (holders.js, syncHolders), so a team given its first PMO
+   later is a change like any other and its earlier months stay nobody's.
+
+   START_POINT_ROLES (holders.js) names the Teams & Staff columns this applies to: the PMO's (`collection`), the one the owner
+   gave it for; every other role's silent months fall to today's holder, as they always did. A name is matched to the sign-ins that write
+   that column (deps.codeColumn: the one definition of which column a code's role writes, portal-core.js): the sign-in of that
+   very name, else the ONLY one it could be (holders.js's looseSame: the sheets say a first name where the code spells it out);
+   two it could be and nothing is chosen. `of(col, name)` answers a date, or nothing: no such sign-in, one with no Staff ID, an HR
+   record with no start date. Nothing leaves the month where 1 put it, and the tab says how many such months there are and whose
+   (monthHolders_, the notes). A database without the column or the table, or a read that fails, gives no start dates at all
+   (`ok: false`, and why): fall back, never fail, and the tab says that too. Two small reads, started with the year's own wave
+   and kept with the answer. Nothing on the upload or call paths. */
+const START_POINT_FILE = 'db/RUN-ME-114-access-codes-staff-id.sql';
+async function readStartPoints_(db, deps) {
+  const none = missing => ({ ok: false, missing, of: () => undefined });
+  if (!deps || typeof deps.codeColumn !== 'function') return none(false);
+  let codes;
+  // The sign-ins' names, roles and Staff IDs: never the code itself. A database that has no Staff ID column yet refuses this read, and says which file.
+  try { codes = await fetchAll(() => db.from('access_codes').select('name, role, staff_id')); } catch (e) { return none(tableMissing(e)); }
+  try {
+    const byName = new Map();
+    for (const c of codes || []) {
+      const col = deps.codeColumn(c.role), nm = cleanName(c.name);
+      if (!START_POINT_ROLES.includes(col) || nobody(nm)) continue;
+      const k = col + '|' + K(nm);
+      if (!byName.has(k)) byName.set(k, { col, name: nm, ids: new Set(), bare: false, start: null });
+      if (K(c.staff_id)) byName.get(k).ids.add(String(c.staff_id).trim()); else byName.get(k).bare = true;
+    }
+    const ids = [...new Set([...byName.values()].flatMap(v => [...v.ids]))];
+    const recs = ids.length ? await fetchAll(() => db.from('staff_registry').select('id, reg_date').in('id', ids)) : [];
+    const dateOf = new Map((recs || []).map(r => [K(r.id), String(r.reg_date == null ? '' : r.reg_date).slice(0, 10)]));
+    for (const v of byName.values()) {
+      const dates = [...v.ids].map(id => dateOf.get(K(id)) || '');
+      // Two sign-ins under one name: the earlier date, so the floor never takes a month from anybody it could belong to.
+      if (!v.bare && dates.length && dates.every(d => /^\d{4}-\d{2}-\d{2}$/.test(d))) v.start = dates.sort()[0];
+    }
+    const memo = new Map();
+    const find = (col, nm) => {
+      const own = byName.get(col + '|' + K(nm));
+      if (own) return own.start;
+      const like = [...byName.values()].filter(v => v.col === col && looseSame(v.name, nm));
+      return like.length === 1 ? like[0].start : null;
+    };
+    return { ok: true, missing: false, of: (col, name) => {
+      const nm = cleanName(name), k = col + '|' + K(nm);
+      if (!memo.has(k)) memo.set(k, find(col, nm) || undefined);
+      return memo.get(k);
+    } };
+  } catch (e) {
+    return none(false);
+  }
+}
+
 /* ---------------------------------------------------------------------------- the leaders */
 /** WHO HELD THE ROLE THAT MONTH. The month being lived belongs to whoever holds the team now; a
     finished month to whoever the holder history says held it on its last day; and where the
     history is silent -- nothing recorded, or the table not there yet -- to whoever holds it now
     (or the year row's name), which is exactly what every month was judged on before the history
-    existed. A recorded "nobody" stays nobody. */
-function makeRoleAt_(hist, today, thisYm) {
+    existed. A recorded "nobody" stays nobody. On the PMO's column a silent month is read by THE
+    START POINT above instead: it is OPEN to the PMO next on record for the team (today's holder
+    where nothing later is on record), subject to the start floor (startFloor_).
+    `how` says which of those it was: 'now' (the month being lived), 'rec' (the history), 'held'
+    (silent: today's holder) or 'open' (silent, on the PMO's column: `asOf` is the day it is judged on). */
+function makeHolderOf_(hist, today, thisYm) {
   return (t, role, ym) => {
-    if (ym >= thisYm) return t[role.key];
+    const now = t[role.key];
+    if (ym >= thisYm) return { name: now, how: 'now' };
     const end = monthEndOf(ym), asOf = end < today ? end : today;
     const h = hist.holderAt(t.key, role.col, asOf);
-    return h === undefined ? t[role.key] : (h || null);
+    if (h !== undefined) return { name: h || null, how: 'rec' };
+    if (!START_POINT_ROLES.includes(role.col)) return { name: now, how: 'held' };
+    const next = hist.nextAfter(t.key, role.col, asOf);
+    return { name: next ? next.name : now, how: 'open', asOf };
   };
+}
+/** THE START FLOOR on an open month: `who` is the person as the boards name them (one person under two spellings is one
+    person here too). 'held' = they had started by the month's end; 'pre' = they had not: nobody; 'unk' = their start is not
+    known: the month stays theirs; 'nos' = no start date could be read at all: the same, and the tab says so. */
+function startFloor_(h, col, who, starts) {
+  if (h.how !== 'open') return h;
+  if (!starts.ok) return { name: h.name, how: 'nos' };
+  const s = starts.of(col, who);
+  if (!s) return { name: h.name, how: 'unk' };
+  return s > h.asOf ? { name: null, how: 'pre' } : { name: h.name, how: 'held' };
 }
 /** One leader from the months they held: byMonth is ym -> teamKey -> { team, key, cell }. A month
     is the average of the teams they held that month; the year is the average of those months.
@@ -289,17 +382,27 @@ function leaderFromMonths_(name, byMonth, yms) {
     named two ways ("SULEIMAN", "SULEIMAN MPOKI MWASUNGA") is one person where the longer name is
     the only one the shorter could be. Everyone-in-any-role counts a team once a month however many
     roles the person held it under, and keeps their average in each role beside the overall one. */
-function leaderBoards_(teamRows, yms, roleAt) {
-  const holds = [];
+function leaderBoards_(teamRows, yms, rawOf, starts) {
+  // Every name the year's record and today's sheet give a role, BEFORE the start floor: the spellings are folded over these,
+  // so the floor is asked of the person the board will name and a name the floor leaves no month to still counts as somebody.
+  const named = [];
   for (const role of ANNUAL_ROLES) for (const t of teamRows) for (const ym of yms) {
     if (!t.m[ym]) continue;
-    const nm = cleanName(roleAt(t, role, ym));
+    const h = rawOf(t, role, ym), nm = cleanName(h.name);
     if (!nm || nobody(nm)) continue;
-    holds.push({ role, ym, t, nm });
+    named.push({ role, ym, t, nm, h });
   }
-  const canonRole = new Map(ANNUAL_ROLES.map(r => [r.key, canonNames(holds.filter(h => h.role.key === r.key).map(h => h.nm))]));
-  const canonAll = canonNames(holds.map(h => h.nm));
+  const canonRole = new Map(ANNUAL_ROLES.map(r => [r.key, canonNames(named.filter(x => x.role.key === r.key).map(x => x.nm))]));
   const fold = (map, nm) => map.get(K(nm)) || nm;
+  // `shown`: a name as its role's board spells it, so a month's own sheet and the board never name one person two ways.
+  const shown = (role, nm) => fold(canonRole.get(role.key), nm);
+  const floored = (role, h, nm) => startFloor_(h, role.col, shown(role, nm), starts);
+  const holderOf = (t, role, ym) => {
+    const h = rawOf(t, role, ym), nm = cleanName(h.name);
+    return !nm || nobody(nm) ? { name: null, how: h.how === 'open' ? 'held' : h.how } : floored(role, h, nm);
+  };
+  const holds = named.filter(x => floored(x.role, x.h, x.nm).name != null);
+  const canonAll = canonNames(holds.map(h => h.nm));
   const monthsOf = items => {
     const by = new Map();
     for (const it of items) {
@@ -334,7 +437,37 @@ function leaderBoards_(teamRows, yms, roleAt) {
     });
     return { id: 'all|' + K(p.name), roles: byRole.map(b => b.role).join(', '), byRole, ...leaderFromMonths_(p.name, monthsOf(p.items), yms) };
   }).sort(byGeneral);
-  return { roles, all };
+  return { roles, all, shown, holderOf };
+}
+/* WHO HELD EACH ROLE EACH MONTH, FOR THE MONTH'S OWN SHEET. A team's row carries ONE name a role: whoever holds it today (or the
+   year row's). The Teams report of one month printed that name beside the month's figures, so March's sheet named December's
+   leaders -- while the Leaders report, the deck and Best of judged March on who held the team in March. `hm` closes that:
+   hm[ym][roleKey] is who held the role that month, by the very function the boards are built on (leaderBoards_'s holderOf), sent ONLY where it
+   is not the row's own name (null = nobody), so a year in which nobody moved adds nothing to the answer. The month being lived
+   is the row's own name by that rule and is never in it.
+   The same pass counts what the START POINT did and could not do, for the notes: the team-months left to nobody because they
+   ended before the PMO's start (`before`), those that fell to a PMO whose start is not known (`unknown`, by person), and those
+   read with no start dates at all (`unread`). */
+function monthHolders_(teamRows, yms, thisYm, holderOf, shown) {
+  const unknown = new Map();
+  let before = 0, unread = 0;
+  const seen = (role, v) => { const nm = cleanName(v); return nobody(nm) ? null : shown(role, nm); };
+  for (const t of teamRows) {
+    let hm = null;
+    for (const ym of yms) {
+      if (!t.m[ym] || ym >= thisYm) continue;
+      for (const role of ANNUAL_ROLES) {
+        const h = holderOf(t, role, ym);
+        const was = seen(role, h.name), now = seen(role, t[role.key]);
+        if (h.how === 'pre') before++;
+        if (h.how === 'nos' && was) unread++;
+        if (h.how === 'unk' && was) { const u = unknown.get(K(was)) || { name: was, months: 0 }; u.months++; unknown.set(K(was), u); }
+        if (K(was) !== K(now)) ((hm || (hm = {}))[ym] || (hm[ym] = {}))[role.key] = was;
+      }
+    }
+    if (hm) t.hm = hm;
+  }
+  return { before, unread, unknown: [...unknown.values()].sort((x, y) => y.months - x.months || x.name.localeCompare(y.name)) };
 }
 
 /* ---------------------------------------------------------------------------- the answer */
@@ -355,12 +488,15 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
   const weeklyTarget = await deps.settingNum(db, 'SALES_TARGET_WEEKLY', await deps.settingNum(db, 'SALES_TARGET', SALES_TARGET_WEEKLY_DEFAULT));
   const monthTarget = weeklyTarget * 4;
 
-  const [stamps, registry, sales, adj, holders0] = await Promise.all([
+  const [stamps, registry, sales, adj, holders0, starts, later] = await Promise.all([
     readStamps_(db, user, year),
     deps.readTeamsAll(db, nowMs).catch(() => []),
     salesByMonth_(db, user, yearStart, to),
     adjReceived_(db, user, { from: yearStart, to, leftOut: false }).catch(() => null),
     readHolders(db, yearStart, yearEnd, user.teams, teamMatchList),
+    readStartPoints_(db, deps),                // HR's start dates of the PMOs: two small reads, never a failure (see START POINT)
+    // A year that is over: the PMO next on record may be in a later year, so that column's later stretches are read too (one small read; the running year pays nothing).
+    yearEnd < today ? readHoldersAfter(db, yearEnd, START_POINT_ROLES, user.teams, teamMatchList) : [],
   ]);
   /* THE WORKBOOKS' LEADERS, LOADED ONCE. The first time an admin who may write opens this tab on a
      database that has the table, the leaders of 2025 and of each month of 2026 are written in
@@ -376,7 +512,7 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
       holders = await readHolders(db, yearStart, yearEnd, user.teams, teamMatchList);
     } catch (e) { holdersError = String((e && e.message) || e); }
   }
-  const hist = holderIndex(holders.rows);
+  const hist = holderIndex(later.length ? holders.rows.concat(later) : holders.rows);
 
   /* WHICH MONTHS THE LEDGER ANSWERS: every month that has happened and has no stamped rows.
      The two summary reads the ledger makes per month are made ONCE for the whole stretch --
@@ -528,7 +664,8 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
   totals.unrecovered = (totals.uncollected != null && totals.recovered != null) ? totals.uncollected - totals.recovered : null;
   totals.general = mean([totals.salesPct, totals.colPct, totals.recPct]);
 
-  const leaders = leaderBoards_(teamRows, yms, makeRoleAt_(hist, today, thisYm));
+  const { shown, holderOf, ...leaders } = leaderBoards_(teamRows, yms, makeHolderOf_(hist, today, thisYm), starts);
+  const startPoint = monthHolders_(teamRows, yms, thisYm, holderOf, shown);
   const regions = regionBoards_(teamRows, yms, monthTarget);
 
   /* ---- WHAT WAS NOT DONE, said on the screen. */
@@ -539,6 +676,21 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
     + '/ The team_holders table is not there — run db/RUN-ME-050-team-holders.sql so each month is judged on who held the team that month; until then it is whoever holds the team today.');
   if (loadedHolders) notes.push('Viongozi wa 2025 na wa kila mwezi wa 2026 wamepakiwa kutoka kwenye faili za mwaka (' + loadedHolders + ' vipindi). Kuanzia sasa kila ukibadilisha mwenye nafasi kwenye Teams & Staff, aliyetangulia anahifadhiwa. '
     + '/ The leaders of 2025 and of each month of 2026 were loaded from the annual workbooks (' + loadedHolders + ' stretches). From now on, when you change who holds a role on Teams & Staff, the previous holder is saved.');
+  /* The PMO start point (see START POINT): what it left to nobody, what it could not settle, and when it could not be read. */
+  if (startPoint.before) notes.push('Miezi ' + startPoint.before + ' ya timu isiyo na rekodi ya PMO haijahesabiwa kwa mtu yeyote: iliisha kabla ya tarehe ya kuanza (HR) ya PMO anayefuata kwenye rekodi ya timu. '
+    + '/ ' + startPoint.before + ' team-month(s) with no PMO on record are counted for nobody: they ended before the HR start date of the PMO next on record for the team.');
+  if (startPoint.unknown.length) {
+    const u = startPoint.unknown, months = u.reduce((n, x) => n + x.months, 0), who = u.slice(0, 8).map(x => x.name).join(', ') + (u.length > 8 ? ' +' + (u.length - 8) : '');
+    notes.push('PMO ' + u.length + ' hawana tarehe ya kuanza inayojulikana (hakuna msimbo wa jina hilo wenye Staff ID, au rekodi ya HR haina tarehe ya kuanza): miezi ' + months
+      + ' ya timu isiyo na rekodi ya PMO imehesabiwa kwao \u2014 ' + who + '. '
+      + '/ ' + u.length + ' PMO(s) have no known start date (no sign-in under that name carries a Staff ID, or the HR record has no start date): ' + months
+      + ' team-month(s) with no PMO on record are counted as theirs \u2014 ' + who + '.');
+  }
+  if (startPoint.unread) notes.push(starts.missing
+    ? 'Tarehe za kuanza za PMO hazijasomwa: endesha ' + START_POINT_FILE + ' (Staff ID kwenye misimbo). Miezi ' + startPoint.unread + ' ya timu isiyo na rekodi ya PMO imehesabiwa bila hizo. '
+      + '/ The PMOs\' start dates were not read: run ' + START_POINT_FILE + ' (the Staff ID on sign-ins). ' + startPoint.unread + ' team-month(s) with no PMO on record are counted without them.'
+    : 'Tarehe za kuanza za PMO kutoka HR hazikusomeka sasa hivi: miezi ' + startPoint.unread + ' ya timu isiyo na rekodi ya PMO imehesabiwa bila hizo; fungua tena baada ya muda. '
+      + '/ The PMOs\' start dates from HR could not be read just now: ' + startPoint.unread + ' team-month(s) with no PMO on record are counted without them; open again shortly.');
   if (holdersError) notes.push('Viongozi wa kutoka kwenye faili hawakupakiwa: ' + holdersError + ' / The workbooks\' leaders could not be loaded: ' + holdersError + ' — open this tab again to retry.');
   if (!sales.light) notes.push('Mauzo ya mwaka yamejumlishwa hapa seva kutoka kwenye safu zote — endesha db/RUN-ME-049a-annual-table-and-sales-function.sql ili database ijumlishe. '
     + '/ The year\'s sales were summed on this server from every sale row — run db/RUN-ME-049a-annual-table-and-sales-function.sql to have the database sum them.');
@@ -555,8 +707,8 @@ async function annualCompute_(db, user, year, today, nowMs, deps) {
   return { year, years, today, thisYm, target: monthTarget, weeklyTarget, stamped: stamps.ok, light: sales.light,
     months, teams: teamRows, idle, totals, leaders, regions, notes,
     holders: { ok: holders.ok, stretches: holders.rows.length, loaded: loadedHolders },
-    rule: 'Mwezi: mauzo ÷ lengo (wiki × 4), collected ÷ expected, recovered ÷ uncollected. Mwaka: wastani wa asilimia za miezi iliyopimwa. General: wastani wa sales %, collection % na recovery % zilizopimwa. Kiongozi: wastani wa timu zake. '
-      + '/ A month: sales ÷ target (weekly × 4), collected ÷ expected, recovered ÷ uncollected. A year: the average of the measured months\' percentages. General: the average of the measured sales %, collection % and recovery %. A leader: the average of their teams.' };
+    rule: 'Mwezi: mauzo ÷ lengo (wiki × 4), collected ÷ expected, recovered ÷ uncollected. Mwaka: wastani wa asilimia za miezi iliyopimwa. General: wastani wa sales %, collection % na recovery % zilizopimwa. Kiongozi: wastani wa timu zake, mwezi kwa mwezi kwa aliyeshika timu mwezi huo; PMO hapewi mwezi wa kabla ya tarehe yake ya kuanza ya HR. '
+      + '/ A month: sales ÷ target (weekly × 4), collected ÷ expected, recovered ÷ uncollected. A year: the average of the measured months\' percentages. General: the average of the measured sales %, collection % and recovery %. A leader: the average of their teams, month by month for whoever held the team that month; a PMO is not given a month before their HR start date.' };
 }
 
 /* =====================================================================================

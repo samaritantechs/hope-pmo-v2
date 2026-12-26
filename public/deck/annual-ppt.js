@@ -44,6 +44,29 @@ function anPptMean_(v) { v = v.filter(function (x) { return x != null && !isNaN(
 function anPptSum_(rows, k) { return rows.reduce(function (s, r) { return s + (Number(r[k]) || 0); }, 0); }
 function anPptMon_(ym) { return ANPPT_MON[Number(String(ym).slice(5, 7)) - 1] || String(ym); }
 function anPptLong_(ym) { return ANPPT_LONG[Number(String(ym).slice(5, 7)) - 1] || String(ym); }
+/* A NAME IS CUT TO THE WIDTH OF ITS COLUMN, NOT TO A COUNT OF LETTERS. A table cell wraps a name that is wider than its column, the row grows, and a
+   table of twelve months is pushed off the page and over its note (seen on a full year of long names, 26 Dec 2026, on the GMOs' own slides). An M is
+   three and a half times an I, so a count of letters either cuts a name that would have fitted or lets a wide one wrap. The widths are the font's own
+   (Calibri's, in thousandths of the font size); test/annualppt.test.mjs measures every cell of the leader slides by this very table. A letter that
+   is not listed counts as the widest; bold is taken as 7% wider, the most any letter gains. */
+var ANPPT_CW = { ' ': 226, A: 579, B: 544, C: 533, D: 615, E: 488, F: 459, G: 631, H: 623, I: 252, J: 319, K: 520, L: 420, M: 855, N: 646, O: 662, P: 517, Q: 673, R: 543, S: 459, T: 487,
+  U: 642, V: 567, W: 890, X: 519, Y: 487, Z: 468, a: 479, b: 525, c: 423, d: 525, e: 498, f: 305, g: 471, h: 525, i: 230, j: 239, k: 455, l: 230, m: 799, n: 525, o: 527, p: 525, q: 525,
+  r: 349, s: 391, t: 335, u: 525, v: 452, w: 715, x: 433, y: 453, z: 395, '.': 252, ',': 250, '-': 306, "'": 221, '(': 303, ')': 303, '/': 386, '&': 682, '%': 715, ':': 268, '\u2026': 690 };
+/** How wide `v` is drawn at `pt` points, in inches. */
+function anPptTextW_(v, pt, bold) {
+  var w = 0, i, c;
+  v = String(v == null ? '' : v);
+  for (i = 0; i < v.length; i++) { c = v.charAt(i); w += ANPPT_CW[c] || (c >= '0' && c <= '9' ? 507 : 905); }
+  return w / 1000 * pt / 72 * (bold ? 1.07 : 1);
+}
+/** `v` whole when `w` inches hold it at `pt` points, else its start and an ellipsis that do. */
+function anPptFit_(v, w, pt, bold) {
+  v = String(v == null ? '' : v);
+  if (anPptTextW_(v, pt, bold) <= w) return v;
+  var n = v.length, cut = '';
+  while (n > 1) { n--; cut = v.slice(0, n).replace(/[\s.,-]+$/, '') + '\u2026'; if (anPptTextW_(cut, pt, bold) <= w) return cut; }
+  return cut || v;
+}
 
 /* ---------------------------------------------------------------------------- regions on the map */
 /* The 31 regions of Tanzania (/deck/tz-regions.js) and how Teams & Staff spells them. A name matches by its letters
@@ -107,6 +130,8 @@ function anPptModel_(d, prev, book) {
     recMonths: had.filter(function (m) { return m.recPct != null; }),
     pending: had.filter(function (m) { return m.state === 'pending'; }),
     teams: T, idle: (d.idle || []).slice(), Y: Y, regions: regions, credit: credit, legalRole: (roles.legal || []).filter(function (r) { return r.general != null; }), gmo: (roles.gmo || []).filter(function (r) { return r.general != null; }), opm: (roles.opm || []).filter(function (r) { return r.general != null; }),
+    // Managers and PMOs: the Leaders report on the screen has a board for each, and so has the deck (the owner, 26 Dec 2026). The server's rows, in the server's order.
+    manager: (roles.manager || []).filter(function (r) { return r.general != null; }), pmo: (roles.pmo || []).filter(function (r) { return r.general != null; }),
     stamped: T.some(function (t) { return t.yearStamped; }),
     prev: prev ? { year: Number(prev.year), totals: prev.totals || {}, had: prevHad, same: sameMonthsPrev, cmp: cmp,
       sameSales: anPptSum_(sameMonthsPrev, 'sales'), wholeSales: Number((prev.totals || {}).sales) || 0 } : null,
@@ -888,17 +913,20 @@ function anPptBuild_(Pptx, M, A) {
     tlItems.push('general performance');
     var s = content('General performance by team');
     var n = Math.min(10, Math.floor(genT.length / 2));
-    var row = function (r) { return [r.team, anPptPc0_(r.salesPct), anPptPc0_(r.colPct), anPptPc0_(r.recPct), anPptPc0_(r.general)]; };
+    // a team's name is cut to its column like a leader's (a name that wraps grows its row, and ten grown rows cover the note under the tables)
+    var row = function (w) { return function (r) { return [anPptFit_(r.team, w - 0.2, 9.5, true), anPptPc0_(r.salesPct), anPptPc0_(r.colPct), anPptPc0_(r.recPct), anPptPc0_(r.general)]; }; };
     heading2(s, 'Top ' + n, 0.5, 0.95, 4.6, C.a3);
-    table(s, [['Team', 'Sales', 'Collect.', 'Recov.', 'General']].concat(genT.slice(0, n).map(row)), 0.5, 1.25, 4.6, [1.75, 0.65, 0.75, 0.75, 0.7], { fs: 9.5, rowH: 0.27, name: 'Top general' });
+    table(s, [['Team', 'Sales', 'Collect.', 'Recov.', 'General']].concat(genT.slice(0, n).map(row(1.75))), 0.5, 1.25, 4.6, [1.75, 0.65, 0.75, 0.75, 0.7], { fs: 9.5, rowH: 0.27, name: 'Top general' });
     heading2(s, 'Bottom ' + n, 5.25, 0.95, 4.25, C.a5);
-    table(s, [['Team', 'Sales', 'Collect.', 'Recov.', 'General']].concat(genT.slice(-n).reverse().map(row)), 5.25, 1.25, 4.25, [1.5, 0.6, 0.7, 0.7, 0.75], { fs: 9.5, rowH: 0.27, name: 'Bottom general' });
+    table(s, [['Team', 'Sales', 'Collect.', 'Recov.', 'General']].concat(genT.slice(-n).reverse().map(row(1.5))), 5.25, 1.25, 4.25, [1.5, 0.6, 0.7, 0.7, 0.75], { fs: 9.5, rowH: 0.27, name: 'Bottom general' });
     note(s, 'General is the average of sales, collection and recovery over the months a team has been selling (' + M.minM + ' or more). Recovery passes 100% where the uncollected amount was small, which lifts the top of this list; read the recovery column beside it.', 4.4, 0.65);
   })();
   /* WHO LED EACH MONTH: a leader's month is the average of the teams they held that month (the server's
      leader rows carry m[ym]); the table names the first three of every month, the matrix lays the year's
-     best leaders out month by month with each month's leader marked. */
-  function leaderTrend(rows, label, withMatrix) {
+     best leaders out month by month with each month's leader marked. `team` says the rows are the teams
+     themselves (a team's month is its own cell), and gives the sentences a team needs. */
+  function leaderTrend(rows, label, withMatrix, team) {
+    var low = /^[A-Z]+$/.test(label) ? label : label.toLowerCase();      // in the middle of a sentence: "a manager", and still "a GMO"
     var ms = had.filter(function (m) { return rows.some(function (r) { return r.m && r.m[m.ym] && r.m[m.ym].general != null; }); });
     if (ms.length < 2 || rows.length < 2) return;
     var ranked = ms.map(function (m) { return { ym: m.ym, list: rows.filter(function (r) { return r.m && r.m[m.ym] && r.m[m.ym].general != null; }).sort(function (a, b) { return b.m[m.ym].general - a.m[m.ym].general; }) }; });
@@ -906,20 +934,25 @@ function anPptBuild_(Pptx, M, A) {
     var ledTop = Object.keys(led).sort(function (a, b) { return led[b] - led[a] || (a < b ? -1 : 1); });
     if (tlItems.indexOf('who led each month') < 0) tlItems.push('who led each month');       // GMOs and OPMs both come here: the contents line says it once
     var s = content(label + 's: who led each month');
-    var cell = function (x, i) { var r = x.list[i]; return r ? [short(r.name, 22), anPptPc0_(r.m[x.ym].general)] : ['—', '—']; };
+    // three name columns of ONE width, and a name cut to what that width holds: a name that wraps makes its row taller and a year of twelve rows leaves the page
+    var nw = (9.0 - 0.95 - 3 * 0.72) / 3;
+    var cell = function (x, i) { var r = x.list[i]; return r ? [anPptFit_(r.name, nw - 0.2, 9.5, false), anPptPc0_(r.m[x.ym].general)] : ['—', '—']; };
     var body = ranked.map(function (x) { return [anPptLong_(x.ym)].concat(cell(x, 0), cell(x, 1), cell(x, 2)); });
-    table(s, [['Month', 'Led by', 'General', 'Second', 'General', 'Third', 'General']].concat(body), 0.5, 1.0, 9.0, [1.1, 2.1, 0.75, 1.9, 0.75, 1.65, 0.75], { fs: 9.5, rowH: Math.min(0.29, 3.7 / (body.length + 1)), name: label + ' leaders by month', textCols: [0, 1, 3, 5] });
-    note(s, 'Most months led: ' + ledTop.slice(0, 3).map(function (n) { return n + ' (' + led[n] + ')'; }).join(', ') + '. ' + (/^[AEIOU]/.test(label) ? 'An ' : 'A ') + label + ' is judged each month on the teams they held that month: the average of those teams\' sales, collection and recovery.', 4.72, 0.5);
+    table(s, [['Month', 'Led by', 'General', 'Second', 'General', 'Third', 'General']].concat(body), 0.5, 1.0, 9.0, [0.95, nw, 0.72, nw, 0.72, nw, 0.72], { fs: 9.5, rowH: Math.min(0.29, 3.7 / (body.length + 1)), name: label + ' leaders by month', textCols: [0, 1, 3, 5] });
+    note(s, 'Most months led: ' + ledTop.slice(0, 3).map(function (n) { return n + ' (' + led[n] + ')'; }).join(', ') + '. ' + (team ? 'A team\'s month is the average of its sales, collection and recovery that month. Teams with ' + M.minM + ' month' + (M.minM === 1 ? '' : 's') + ' or more.'
+      : (/^[AEIOU]/.test(label) ? 'An ' : 'A ') + low + ' is judged each month on the teams they held that month: the average of those teams\' sales, collection and recovery.'), 4.72, 0.5);
     if (!withMatrix) return;
     var pick = rows.slice(0, 10), seen = {}; pick.forEach(function (r) { seen[r.name] = 1; });
     rows.forEach(function (r) { if (led[r.name] && !seen[r.name] && pick.length < 14) { pick.push(r); seen[r.name] = 1; } });
     var s2 = content(label + 's by month: General %');
-    var cw = (9.0 - 1.6 - 0.65 - 0.5) / ms.length;
+    // the name column takes the room the months do not need (half an inch a month is enough for "100%"), between 1.6 and 2.6 inches
+    var nameW = Math.max(1.6, Math.min(2.6, 9.0 - 0.65 - 0.5 - ms.length * 0.5));
+    var cw = (9.0 - nameW - 0.65 - 0.5) / ms.length;
     var hd = function (t) { return { text: t, options: { bold: true, color: C.bg1, fill: { color: C.text2 }, fontSize: 8.5, align: 'center', valign: 'middle' } }; };
     var trs = [[hd(label)].concat(ms.map(function (m) { return hd(anPptMon_(m.ym)); }), [hd('Year'), hd('Led')])];
     pick.forEach(function (r, i) {
       var base = i % 2 ? C.bg1 : C.bg2;
-      var row = [{ text: short(r.name, 22), options: { fontSize: 8.5, bold: true, color: C.text1, align: 'left', valign: 'middle', fill: { color: base } } }];
+      var row = [{ text: anPptFit_(r.name, nameW - 0.14, 8.5, true), options: { fontSize: 8.5, bold: true, color: C.text1, align: 'left', valign: 'middle', fill: { color: base } } }];
       ranked.forEach(function (x) {
         var v = r.m && r.m[x.ym] ? r.m[x.ym].general : null, isLead = x.list[0] && x.list[0].name === r.name;
         row.push({ text: v == null ? '—' : String(Math.round(v)) + '%', options: { fontSize: 8.5, bold: !!isLead, color: isLead ? '0B5D36' : C.text1, align: 'center', valign: 'middle', fill: { color: isLead ? 'CFEFDD' : base } } });
@@ -928,7 +961,7 @@ function anPptBuild_(Pptx, M, A) {
       row.push({ text: String(led[r.name] || 0), options: { fontSize: 8.5, color: C.text1, align: 'center', valign: 'middle', fill: { color: base } } });
       trs.push(row);
     });
-    var colW = [1.6].concat(ms.map(function () { return cw; }), [0.65, 0.5]);
+    var colW = [nameW].concat(ms.map(function () { return cw; }), [0.65, 0.5]);
     s2.addTable(trs, { x: 0.5, y: 1.0, w: 9.0, colW: colW, rowH: Math.min(0.28, 3.7 / trs.length), border: { type: 'solid', pt: 0.5, color: 'E3E8F2' }, margin: [0.02, 0.05, 0.02, 0.05], objectName: label + ' by month matrix', autoPage: false });
     var racers = rows.slice(0, 5);
     // the axis spans what the five actually scored, so the lines separate instead of hugging the top
@@ -937,13 +970,23 @@ function anPptBuild_(Pptx, M, A) {
     var s3 = content(label + 's: the monthly race');
     lineChart(s3, ranked.map(function (x) { return anPptMon_(x.ym); }), racers.map(function (r) { return { name: short(r.name, 20), values: ranked.map(function (x) { return r.m && r.m[x.ym] ? Math.round(r.m[x.ym].general) : null; }) }; }),
       { x: 0.3, y: 1.0, w: 6.6, h: 4.1, name: label + ' monthly race', fmt: '0', showValue: false, min: raceMin, max: raceMax });
-    bullets(s3, [[{ text: 'The five best ' + label + 's of the year, ', bold: true }, { text: 'General % each month.' }],
+    // the lines drawn are the first five; a book with fewer than five says how many it drew
+    bullets(s3, [[{ text: (racers.length < 5 ? 'The ' + racers.length + ' ' : 'The five best ') + low + 's of the year, ', bold: true }, { text: 'General % each month.' }],
       [{ text: ledTop[0] + ' led the most months, ', bold: true }, { text: led[ledTop[0]] + ' of ' + ranked.length + '.' }],
-      [{ text: 'A line that breaks ', bold: true }, { text: 'is a month the ' + label + ' held no team.' }]], 7.1, 1.2, 2.4, 3.6, 12);
-    note(s2, 'Green marks the month\'s leader. ' + label + 's shown: the ' + Math.min(10, rows.length) + ' with the best year, plus anyone who led a month. Led is the number of months at the top.', 4.72, 0.4);
+      [{ text: 'A line that breaks ', bold: true }, { text: team ? 'is a month the team did not sell.' : 'is a month the ' + low + ' held no team.' }]], 7.1, 1.2, 2.4, 3.6, 12);
+    note(s2, 'Green marks the month\'s leader. ' + label + 's shown: the ' + Math.min(10, rows.length) + ' with the best year, plus ' + (team ? 'any team that' : 'anyone who') + ' led a month. Led is the number of months at the top.', 4.72, 0.4);
   }
+  /* THE TEAMS, THE GMOs, THE OPMs, THE MANAGERS AND THE PMOs, EACH THE SAME WAY. "So i think now in the annual report i dont have doubt of finding manager, gmo,
+     and opm reports okay in the ppt too? Even the PMO" and, the same day, "annual report not just managers and pmos, and gmos aand opm and by teeam too" -- the
+     owner, 26 Dec 2026. The screen's Leaders report always had a board for each role and the Teams report a row for each team; the deck carried the GMOs' three
+     slides, one of the OPMs' and a top and bottom ten of the teams. Each of the five now gets the same three slides (who led each month, the months as a matrix,
+     the race) and, after the leaders' slide, a list of EVERY one of them (leaderList). The teams' three slides rank the teams with M.minM months or more, as the
+     top and bottom ten above do; their list is every team. */
+  leaderTrend(genT.map(function (t) { return { name: t.team, m: t.m, general: t.general }; }), 'Team', true, true);
   leaderTrend(M.gmo, 'GMO', true);
-  leaderTrend(M.opm, 'OPM', false);
+  leaderTrend(M.opm, 'OPM', true);
+  leaderTrend(M.manager, 'Manager', true);
+  leaderTrend(M.pmo, 'PMO', true);
   if (M.gmo.length || M.opm.length) (function () {
     tlItems.push('leaders');
     var s = content('General performance by leader');
@@ -953,11 +996,37 @@ function anPptBuild_(Pptx, M, A) {
       chart(s, g.map(function (r) { return r.name; }), [{ name: 'General %', values: g.map(function (r) { return Math.round(r.general); }) }], { x: 0.3, y: 1.2, w: 5.6, h: 4.0, dir: 'bar', reverse: true, colors: [C.a1], name: 'GMO general', fmt: '0', gap: 25, dl: 8, cat: 8 });
     }
     if (M.opm.length) {
-      heading2(s, 'OPMs, by General %', g.length ? 6.1 : 0.5, 0.95, 3.4, C.text2);
-      table(s, [['OPM', 'Sales', 'Collect.', 'General']].concat(M.opm.slice(0, 12).map(function (r) { return [r.name, anPptPc0_(r.salesPct), anPptPc0_(r.colPct), anPptPc0_(r.general)]; })), g.length ? 6.1 : 0.5, 1.3, g.length ? 3.4 : 5.5, g.length ? [1.1, 0.7, 0.8, 0.8] : [2.4, 1.0, 1.1, 1.0], { fs: 9.5, rowH: 0.26, name: 'OPM table' });
+      // as many OPMs as stand above the note under the table (every one of them is on the OPMs' own list further on), and a name cut to its column so no row grows
+      var oMax = g.length ? 8 : 10, oW = g.length ? [1.3, 0.65, 0.7, 0.75] : [2.4, 1.0, 1.1, 1.0];
+      heading2(s, 'OPMs, by General %' + (M.opm.length > oMax ? ' (first ' + oMax + ' of ' + M.opm.length + ')' : ''), g.length ? 6.1 : 0.5, 0.95, 3.4, C.text2);
+      table(s, [['OPM', 'Sales', 'Collect.', 'General']].concat(M.opm.slice(0, oMax).map(function (r) { return [anPptFit_(r.name, oW[0] - 0.2, 9.5, true), anPptPc0_(r.salesPct), anPptPc0_(r.colPct), anPptPc0_(r.general)]; })), g.length ? 6.1 : 0.5, 1.3, g.length ? 3.4 : 5.5, oW, { fs: 9.5, rowH: 0.26, name: 'OPM table' });
     }
     s.addText('A leader is judged on the teams they held each month, averaged, then averaged over their months. Names are those recorded for each month.', { x: g.length ? 6.1 : 0.5, y: g.length ? 3.9 : 4.4, w: g.length ? 3.4 : 9, h: 0.9, fontSize: 10.5, italic: true, color: C.a6, margin: 0, valign: 'top', objectName: 'Leader note' });
   })();
+  /* EVERY ONE OF THEM, RANKED, NEVER CUT: fifteen to a slide and as many slides as it takes, each saying which part of the list it is. The rows, their order
+     (best General % first) and every figure are the server's rows (the leader boards', and the Teams report's): nothing is worked out here. `how` is the
+     sentence under a list that needs its own; a role with none is given the leaders' common one. A team's row has no Teams column. */
+  var listed = [];
+  function leaderList(rows, label, plural, how, team) {
+    if (!rows.length) return;
+    var per = 15, pages = Math.ceil(rows.length / per), nameW = team ? 4.0 : 3.1;
+    listed.push(plural);
+    how = how || ((/^[AEIOU]/.test(label) ? 'An ' : 'A ') + label + ' is judged each month on the teams they held that month, then over their months. Teams is the number held in the year; Months, the months judged.');
+    for (var p = 0; p < pages; p++) {
+      var part = rows.slice(p * per, (p + 1) * per), from = p * per + 1;
+      var s = content('General performance by ' + label + (team ? ': every team' : '') + (pages > 1 ? ' (' + (p + 1) + ' of ' + pages + ')' : ''));
+      var body = part.map(function (r, i) { return [anPptFit_((from + i) + '. ' + r.name, nameW - 0.2, 9.5, true)].concat(team ? [] : [r.teams], [r.months, anPptPc0_(r.salesPct), anPptPc0_(r.colPct), anPptPc0_(r.recPct), anPptPc0_(r.general)]); });
+      table(s, [[label.charAt(0).toUpperCase() + label.slice(1)].concat(team ? [] : ['Teams'], ['Months', 'Sales', 'Collect.', 'Recov.', 'General'])].concat(body), 0.5, 1.0, 9.0, [nameW].concat(team ? [] : [0.9], [0.95, 1.0, 1.05, 1.0, 1.0]), { fs: 9.5, rowH: 0.23, name: label + ' list ' + (p + 1) });
+      note(s, 'All ' + rows.length + ' ' + plural + ', best General % first' + (pages > 1 ? ': ' + from + ' to ' + (from + part.length - 1) : '') + '. ' + how, 4.8, 0.44);
+    }
+  }
+  leaderList(T.filter(function (t) { return t.general != null; }).map(function (t) { return { name: t.team, months: t.months, salesPct: t.salesPct, colPct: t.colPct, recPct: t.recPct, general: t.general }; }), 'team', 'teams',
+    'General is the average of a team\'s sales, collection and recovery over the months it sold; Months is the number of those months, so a team with few is judged on those alone.', true);
+  leaderList(M.gmo, 'GMO', 'GMOs');
+  leaderList(M.opm, 'OPM', 'OPMs');
+  leaderList(M.manager, 'manager', 'managers');
+  leaderList(M.pmo, 'PMO', 'PMOs', 'A PMO is judged each month on the teams they held that month. A month with no PMO on record goes to the PMO next on record for the team, never before the day HR says they started.');
+  if (listed.length) tlItems.push('everyone ranked (' + listed.join(', ') + ')');
   (function () {
     tlItems.push('the months in one table');
     var s = content('Statistical snapshot: ' + (had.length === 1 ? 'the month' : 'the ' + had.length + ' months'));
