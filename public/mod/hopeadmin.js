@@ -190,12 +190,22 @@ function hoaLbLoad_(weekOf){
     show(b && b.ok === false && b.weekOf ? b : { ok: false, rows: [], weekOf: wk, weekEnd: wk ? addDays(wk, 6) : '', note: 'Haikupatikana / Could not load: ' + String((e && e.message) || e) });
   });
 }
+/* THE TOP 50'S COLUMNS (handbook Part 327). "At hope admin - add 2 columns - 1. team column which shows team or role if leader and 2. zone + GMO name in the same
+   column, the headers stay on single english language so that columns are not wide, so the role column has been modified" ... "at hope admin am talking of Top 50
+   Maafisa wa Shambani / Top 50 Field Officers" (the owner, 26 Dec 2026). So: #, Name, Team (where Role stood: the team, or the role for a leader), Zone - GMO (one
+   column), Reach, Dials, Portfolio talk -- every heading the English word alone. ONE list of headings (HOA_LB_HEADS_) draws the table on the screen and the Excel
+   and CSV, so the file cannot fall behind the screen. The two cells are the SERVER's (teamOrRole, zoneGmo: lbWho_ in portal-core.js): the page prints them and
+   decides nothing; a cell the server left empty is a dash. */
+var HOA_LB_HEADS_ = { rank: '#', name: 'Name', team: 'Team', zone: 'Zone - GMO', reach: 'Reach', dials: 'Dials', talk: 'Portfolio talk' };
+var HOA_LB_TIPS_ = { team: 'Timu; kwa kiongozi ni cheo chake / The team; for a leader, their role', zone: 'Zone na GMO wake / The zone and its GMO' };
+function hoaLbCell_(v){ v = String(v == null ? '' : v).trim(); return v || '\u2014'; }
 function hoaLbBoard_(d){
+  var H = HOA_LB_HEADS_;
   return { title: 'Top 50 maafisa wa shambani — wiki ya / Top 50 field officers — week of ' + (d.weekOf || '') + ' hadi / to ' + (d.weekEnd || ''),
-    rows: (d.rows || []).map(function(r, i){ return { rank: i + 1, name: r.name, role: r.role || '—', reach: r.reach, dials: r.dials, talk: fmtDur(r.talk) }; }),
-    cols: [col('rank', '#'), col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'),
-      { key: 'reach', label: 'Waliofikiwa / Reach', kind: 'money' }, { key: 'dials', label: 'Simu zote / Dials', kind: 'money' },
-      col('talk', 'Muda wa maongezi / Portfolio talk')] };
+    rows: (d.rows || []).map(function(r, i){ return { rank: i + 1, name: r.name, team: hoaLbCell_(r.teamOrRole), zone: hoaLbCell_(r.zoneGmo), reach: r.reach, dials: r.dials, talk: fmtDur(r.talk) }; }),
+    cols: [col('rank', H.rank), col('name', H.name), col('team', H.team), col('zone', H.zone),
+      { key: 'reach', label: H.reach, kind: 'money' }, { key: 'dials', label: H.dials, kind: 'money' },
+      col('talk', H.talk)] };
 }
 /* "Reach" here is one number: a portfolio number (a customer's, a guarantor's, or one under "Ana namba nyingine") that officer
    spoke to for longer than the minimum seconds, counted once for the whole day however often it was rung -- added across the
@@ -223,12 +233,17 @@ function hoaLbCard_(d){
   } else if (!d.rows || !d.rows.length) {
     body = '<div class="note mut" style="margin-top:8px">Hakuna afisa aliyefika kwa mteja wa portfolio wiki hiyo. / No officer reached a portfolio customer that week.</div>';
   } else {
-    body = '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th>'
-      + '<th>Waliofikiwa / Reach</th><th>Simu zote / Dials</th><th>Muda wa maongezi / Portfolio talk</th></tr></thead><tbody>'
+    var H = HOA_LB_HEADS_, T = HOA_LB_TIPS_;
+    // The zone cell alone may fold onto a second line (a leader over several zones and GMOs), so that it never pushes the three figures off the screen.
+    body = '<div class="scroll"><table class="tbl" id="hoaLbTable" style="margin-top:8px"><thead><tr><th>' + H.rank + '</th><th>' + H.name + '</th>'
+      + '<th title="' + esc(T.team) + '">' + H.team + '</th><th title="' + esc(T.zone) + '">' + H.zone + '</th>'
+      + '<th>' + H.reach + '</th><th>' + H.dials + '</th><th>' + H.talk + '</th></tr></thead><tbody>'
       + d.rows.map(function(r, i){
-          return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role || '—') + '</td>'
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(hoaLbCell_(r.teamOrRole)) + '</td>'
+            + '<td style="white-space:normal;min-width:11em">' + esc(hoaLbCell_(r.zoneGmo)) + '</td>'
             + '<td>' + money(r.reach) + '</td><td>' + money(r.dials) + '</td><td>' + esc(fmtDur(r.talk)) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
+      + (d.placeNote ? '<div class="note mut">' + esc(d.placeNote) + '</div>' : '')
       + (d.cut ? '<div class="note mut">Orodha imekatwa kwenye 50 ya kwanza, kati ya ' + money(d.total) + ' walioonekana. / Cut to the top 50, out of ' + money(d.total) + ' seen.</div>' : '');
   }
   return '<div class="card pad" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>' + head + body + '</div>';

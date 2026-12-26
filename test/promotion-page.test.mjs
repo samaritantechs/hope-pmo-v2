@@ -47,7 +47,7 @@ const deferred = () => { let res, rej; const p = new Promise((a, b) => { res = a
 const LIST = { ok: true, ready: true, onboardingStarts: '2026-12-14', rows: [
   { role: 'MANAGER', name: 'MUSA MANAGER', teams: 'KONGOWE', state: 'exempt', startDay: null, deadline: null, letterPresent: false, trained: false },
 ] };
-const LB = (week, o = {}) => ({ ok: true, weekOf: week, weekEnd: '2026-12-20', thisWeek: '2026-12-21', rows: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER', reach: 130, dials: 140, talk: 3600 }], total: 1, cut: false, ...o });
+const LB = (week, o = {}) => ({ ok: true, weekOf: week, weekEnd: '2026-12-20', thisWeek: '2026-12-21', rows: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER', teamOrRole: 'KONGOWE', zoneGmo: 'DAR SOUTH - GRACE GMO', reach: 130, dials: 140, talk: 3600 }], total: 1, cut: false, ...o });
 
 /** A module run in an empty window, with stand-ins for what the core page gives it, small stand-ins for the elements of a drawer (made from the drawer's own html) and a clock the
     test turns by hand. `opts.answer(fn, args)` may say what the server answers (an Error rejects; undefined = the real door, as `user`). */
