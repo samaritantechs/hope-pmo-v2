@@ -1,10 +1,10 @@
 {
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
-    "c": 40,
-    "k": 414,
-    "n": 175,
-    "sure": 2392
+    "c": 46,
+    "k": 415,
+    "n": 184,
+    "sure": 2396
   },
   "made": "2026-12-12",
   "rows": {
@@ -18133,8 +18133,128 @@
       "flag": "n",
       "note": "a ready answer of the helper: this is the Swahili it already answers with",
       "sw": "Kadi ya Malazi ikisema malazi hayatolewi, tatizo si takwimu: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika vyote kwenye Hope Admin, na neema ya Jumatatu mbili imeisha. Wiki husomeka Haijafikiwa hata mauzo, makusanyo na marejesho yakifikia. Admin pekee ndiye huviweka, kwa hiyo mwombe Admin. Vikikamilika vyote viwili, wiki huhukumiwa kwa takwimu zake."
+    },
+    "EN-36c221": {
+      "en": "Most months led: {1}. {2}",
+      "flag": "n",
+      "note": "{1} names those who led most months with their counts; {2} is the sentence that says how a team or a leader is judged",
+      "sw": "Miezi mingi zaidi aliyoongoza: {1}. {2}"
+    },
+    "EN-85e3b6": {
+      "en": "A team's month is the average of its sales, collection and recovery that month. Teams with {1} month{2} or more.",
+      "flag": "c",
+      "note": "{2} is the English plural s (month, months): Swahili needs nothing there",
+      "sw": "Mwezi wa timu ni wastani wa mauzo, makusanyo na urejeshaji wake wa mwezi huo. Timu zenye miezi {1} au zaidi."
+    },
+    "EN-e1511d": {
+      "en": "{1}{2} is judged each month on the teams they held that month: the average of those teams' sales, collection and recovery.",
+      "flag": "c",
+      "note": "{1} is the English article (A or An): Swahili has none, so it is left empty there; {2} is the role (GMO, OPM, manager, PMO)",
+      "sw": "{1}{2} anapimwa kila mwezi kwa timu alizoshikilia mwezi huo: wastani wa mauzo, makusanyo na urejeshaji wa timu hizo."
+    },
+    "EN-b7cc2c": {
+      "en": "{1}{2}s of the year",
+      "flag": "c",
+      "note": "{1} is \"The five best\" or the number drawn when there are fewer than five, and {2} the role or \"team\": in Swahili the role comes first (GMO watano bora wa mwaka)",
+      "sw": "{2} {1} wa mwaka"
+    },
+    "EN-a1405a": {
+      "en": "The five best",
+      "flag": "n",
+      "note": "follows the role in Swahili: see the row \"{1}{2}s of the year\"",
+      "sw": "watano bora"
+    },
+    "EN-d59907": {
+      "en": "is a month the team did not sell.",
+      "flag": "",
+      "note": "",
+      "sw": "ni mwezi ambao timu haikuuza."
+    },
+    "EN-6cef0d": {
+      "en": "Green marks the month's leader. {1}s shown: the {2} with the best year, plus {3} led a month. Led is the number of months at the top.",
+      "flag": "c",
+      "note": "{3} is \"anyone who\" for people and \"any team that\" for teams; for teams the Swahili verbs change (zinazoonyeshwa, zenye, iliyoongoza)",
+      "sw": "Kijani kinaashiria kiongozi wa mwezi. {1} wanaoonyeshwa: {2} wenye mwaka bora, pamoja na {3} aliyeongoza mwezi. Aliongoza ni idadi ya miezi aliyokuwa juu."
+    },
+    "EN-d919fd": {
+      "en": "any team that",
+      "flag": "n",
+      "note": "a part of the sentence under the months table: \"plus any team that led a month\"",
+      "sw": "timu yoyote"
+    },
+    "EN-1b7575": {
+      "en": "anyone who",
+      "flag": "n",
+      "note": "a part of the sentence under the months table: \"plus anyone who led a month\"",
+      "sw": "yeyote"
+    },
+    "EN-d45248": {
+      "en": "OPMs, by General %{1}",
+      "flag": "n",
+      "note": "{1} is \"(first 8 of 12)\" when the small table does not hold every OPM",
+      "sw": "OPM, kwa Wastani wa jumla %{1}"
+    },
+    "EN-8acca8": {
+      "en": "(first {1} of {2})",
+      "flag": "",
+      "note": "",
+      "sw": "({1} wa kwanza kati ya {2})"
+    },
+    "EN-de7355": {
+      "en": "{1}{2} is judged each month on the teams they held that month, then over their months. Teams is the number held in the year; Months, the months judged.",
+      "flag": "c",
+      "note": "{1} is the English article (A or An): Swahili has none, so it is left empty there; {2} is the role (GMO, OPM, manager, PMO)",
+      "sw": "{1}{2} anapimwa kila mwezi kwa timu alizoshikilia mwezi huo, kisha kwa miezi yake. Timu ni idadi ya timu alizoshikilia mwaka huo; Miezi ni miezi aliyopimwa."
+    },
+    "EN-0dce7e": {
+      "en": "General performance by {1}{2}{3}",
+      "flag": "n",
+      "note": "{1} is team, GMO, OPM, manager or PMO; {2} is \": every team\" on the list of every team; {3} is the page of a list that runs over several slides, such as (1 of 2)",
+      "sw": "Utendaji wa jumla kwa {1}{2}{3}"
+    },
+    "EN-7550d1": {
+      "en": "({1}{2} of {3})",
+      "flag": "n",
+      "note": "the page of a list that runs over several slides: (1 of 2)",
+      "sw": "({1}{2} kati ya {3})"
+    },
+    "EN-0471e5": {
+      "en": "{1} list {2}{3}",
+      "flag": "k",
+      "note": "the name of a table inside the PowerPoint file, not words on a slide",
+      "sw": "{1} list {2}{3}"
+    },
+    "EN-75c88c": {
+      "en": "All {1} {2}, best General % first{3}. {4}",
+      "flag": "c",
+      "note": "{1} is the count and {2} what is listed (teams, GMOs, OPMs, managers, PMOs): in Swahili the thing comes before the count, and \"zote\" becomes \"wote\" for people",
+      "sw": "{2} zote {1}, Wastani wa jumla % bora kwanza{3}. {4}"
+    },
+    "EN-7789d3": {
+      "en": "General is the average of a team's sales, collection and recovery over the months it sold; Months is the number of those months, so a team with few is judged on those alone.",
+      "flag": "",
+      "note": "",
+      "sw": "Wastani wa jumla ni wastani wa mauzo, makusanyo na urejeshaji wa timu katika miezi iliyouza; Miezi ni idadi ya miezi hiyo, hivyo timu yenye miezi michache inapimwa kwa hiyo tu."
+    },
+    "EN-23aa95": {
+      "en": "A PMO is judged each month on the teams they held that month. A month with no PMO on record goes to the PMO next on record for the team, never before the day HR says they started.",
+      "flag": "",
+      "note": "",
+      "sw": "PMO anapimwa kila mwezi kwa timu alizoshikilia mwezi huo. Mwezi usio na rekodi ya PMO huhesabiwa kwa PMO anayefuata kwenye rekodi ya timu, kamwe si kabla ya siku ambayo HR inasema alianza."
+    },
+    "EN-467ae4": {
+      "en": "everyone ranked ({1})",
+      "flag": "n",
+      "note": "a line of the contents slide; {1} names the lists the deck holds (teams, GMOs, OPMs, managers, PMOs)",
+      "sw": "orodha kamili kwa ubora ({1})"
+    },
+    "EN-e0c6f8": {
+      "en": "every team",
+      "flag": "n",
+      "note": "the end of the title of the list of every team: \"General performance by team: every team\"",
+      "sw": "kila timu"
     }
   },
-  "total": 3021,
-  "updated": "2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the four changes of 26 Dec included)"
+  "total": 3041,
+  "updated": "2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs last)"
 }

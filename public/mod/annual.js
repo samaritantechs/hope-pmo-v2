@@ -119,11 +119,15 @@ function anTotals_(t, cols){
   o[cols[0].key] = '';
   return o;
 }
-/* One month's sheet: every team that had the month, its leaders beside the month's figures. */
+/* One month's sheet: every team that had the month, and beside the month's figures the leaders OF THAT MONTH. A team's row
+   carries whoever holds each role today; where the month's holder was somebody else, or nobody, the server says so in
+   t.hm[ym] (the rule the Leaders report is built on: annual.js, monthHolders_) and the sheet prints that. It never prints
+   today's name over a past month, and it never works a holder out here. */
 function anMonthRows_(d, ym){
+  var has = Object.prototype.hasOwnProperty;
   return (d.teams || []).filter(function(t){ return t.m && t.m[ym]; }).map(function(t){
-    var c = t.m[ym], o = { team: t.team, key: t.key };
-    AN_LEADER_COLS.forEach(function(p){ o[p[0]] = t[p[0]]; });
+    var c = t.m[ym], o = { team: t.team, key: t.key }, then = (t.hm && t.hm[ym]) || {};
+    AN_LEADER_COLS.forEach(function(p){ o[p[0]] = has.call(then, p[0]) ? then[p[0]] : t[p[0]]; });
     Object.keys(c).forEach(function(k){ o[k] = c[k]; });
     o.unrecovered = (c.uncollected != null && c.recovered != null) ? c.uncollected - c.recovered : null;
     return o;
@@ -140,7 +144,7 @@ function anTeams_(d, month){
   var when = yearMode ? (d.totals.months + ' months') : anYmLabel_(month) + ' · ' + anStateWords_(tot.state);
   HEAD += anKpis_(tot, when)
     + board('anTeams', yearMode ? 'Timu — mwaka ' + d.year + ' / Teams — the year' : 'Timu — ' + anYmLong_(month),
-        money(rows.length) + ' timu / teams · bora kwanza / best first',
+        money(rows.length) + ' timu / teams · bora kwanza / best first' + (yearMode ? '' : ' \u00b7 viongozi wa mwezi huo / the leaders of that month'),
         rows, cols, anTotals_(tot, cols));
   S.rows = rows; S.cols = cols;
   S.foldMain = 'anlist'; S.foldLabel = 'Orodha / List — tafuta na panga / search and sort';

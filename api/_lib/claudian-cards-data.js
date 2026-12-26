@@ -290,6 +290,9 @@ export const CARDS = [
   { id: "reports-annual-deck", tabs: ["annual"], where: "web", leader: false,
     keys: ["export_deck", "ppt", "powerpoint", "pptx", "annual_deck", "deck_export", "annual_ppt", "to_date_deck", "legal_slides", "par_slides", "deck_ya_mwaka", "board_deck", "deck_for"],
     text: "Export deck on Annual Rep builds the year's PowerPoint in the browser. Its PAR, portfolio and legal sections need the PAR, Expected and Legal screens and always get a slide, which says why when the section is empty or you lack the screen. PAR and portfolio are the latest deck's, not a past year-end's. Any other slide with no data is left out." },
+  { id: "reports-annual-by-month", tabs: ["annual"], where: "web", leader: false,
+    keys: ["who_led", "nani_aliongoza", "viongozi_wa_mwezi", "hr_start", "pmo_start", "start_point", "kuanza_ya_pmo", "kuanza_kazi_ya_pmo", "counted_for_nobody", "for_nobody", "has_no_pmo", "show_no_pmo", "hauna_pmo", "haina_pmo", "pmo_on_record", "new_pmo", "pmo_counted", "pmo_mpya", "old_pmo", "miezi_ya_nyuma", "earlier_months", "managers_and_pmos", "every_manager", "kila_meneja"],
+    text: "On Annual Rep a month's sheet names that month's leaders, not today's. A PMO's change of team counts from the day their sign-in changes; earlier months never move. A month with no PMO on record goes to the PMO next on record, never before their HR start date; the tab says how many went to nobody. The deck ranks every team, GMO, OPM, manager, PMO." },
   // ---- legal ----
   { id: "legal-issue-steps", tabs: ["legal"], where: "web", leader: false,
     keys: ["notisi", "notice", "demand", "madai", "kutoa", "nitoe", "tolewa", "issue", "create", "tengen", "hatua", "steps", "demand_notice", "notisi_ya_madai", "toaje", "kudai", "mdhamini", "guarantor", "herufi", "character", "digits", "twice", "legal", "subiri"],
