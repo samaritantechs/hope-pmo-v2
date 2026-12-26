@@ -3,7 +3,7 @@
   "counts": {
     "c": 46,
     "k": 415,
-    "n": 184,
+    "n": 189,
     "sure": 2396
   },
   "made": "2026-12-12",
@@ -18253,8 +18253,38 @@
       "flag": "n",
       "note": "the end of the title of the list of every team: \"General performance by team: every team\"",
       "sw": "kila timu"
+    },
+    "EN-336fd0": {
+      "en": "Why does a shared code ask for a Staff ID too?",
+      "flag": "n",
+      "note": "a ready question of the helper: this is the Swahili it already shows",
+      "sw": "Tunatumia msimbo wa pamoja: kwa nini naombwa Staff ID yangu?"
+    },
+    "EN-eee021": {
+      "en": "A code that several people use does not say who you are: your own Staff ID does. A field officer types it with the team code. People who share one access code (customer service, once the Admin sets it) type the code and their own Staff ID, in HOPE Calls and on the portal: a Staff ID box shows under the code. No ID, a wrong one or one HR has switched off is refused: get it from HR (an officer: ask your GMO).",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Msimbo unaotumiwa na watu wengi hausemi wewe ni nani: Staff ID yako ndiyo inasema. Afisa huiandika pamoja na msimbo wa timu. Wanaotumia msimbo mmoja wa pamoja (customer service, Admin akishaweka) huandika msimbo na Staff ID yao wenyewe, kwenye HOPE Calls na portal: kisanduku cha Staff ID hutokea chini ya msimbo. Bila ID, ID isiyo sahihi au iliyozimwa na HR hukataliwa: ipate kwa HR (afisa: muulize GMO wako)."
+    },
+    "EN-7d554e": {
+      "en": "How do I make a role that shares one code sign in with each person's Staff ID?",
+      "flag": "n",
+      "note": "a ready question of the helper: this is the Swahili it already shows",
+      "sw": "Nawekaje wadhifa wa msimbo wa pamoja uingie kwa Staff ID ya kila mtu?"
+    },
+    "EN-730bdb": {
+      "en": "Settings, the card \"HOPE Calls: who signs in with a staff ID\", the second box: type the role (e.g. CUSTOMER SERVICE) as Roles & access spells it, AFTER giving its people their Staff IDs. Each person then signs in with the code AND their own Staff ID, in HOPE Calls and the system; without a good ID they are refused and sent to HR. A non-role name is refused; blank = nobody; whoever opens Settings is never asked.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Settings, kadi \"HOPE Calls: nani anaingia na Staff ID\", kisanduku cha pili: andika wadhifa (mfano CUSTOMER SERVICE) kama Nafasi na ruhusa inavyouandika, BAADA ya kuwapa watu wake Staff ID. Kisha kila mmoja huingia kwa msimbo NA Staff ID yake, HOPE Calls na kwenye mfumo; asiye na ID sahihi hukataliwa na kuelekezwa HR. Jina lisilo wadhifa hukataliwa; wazi = hakuna mtu; anayefungua Settings haulizwi."
+    },
+    "EN-5cfe26": {
+      "en": "It links your code to HR, so the portal spells your name as HR does. A manager types theirs (so does a shared code's person); for others it is optional. A manager is refused an unknown, inactive, taken or other-name ID, or none while HR holds their card: ask your GMO. Others: taken or another name is refused, so empty the box or ask {contactsEn}. Your ID wrongly on someone else moves to you if your name matches HR.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Inaunganisha msimbo wako na HR, na portal inaonyesha jina lako kama HR. Meneja aandike yake (na mtu wa msimbo wa pamoja pia); wengine ni hiari. Meneja anakataliwa kwa ID isiyojulikana, isiyo active, ya mtu au jina lingine, au asipoandika HR ikiwa na kadi yake: muulize GMO wako. Wengine: ya mtu au jina lingine, iache wazi au muulize {contactsSw}. ID yako ikiwa kimakosa kwa mwingine na jina linalingana, inahamia kwako."
     }
   },
-  "total": 3041,
-  "updated": "2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs last)"
+  "total": 3046,
+  "updated": "2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
 }

@@ -1372,7 +1372,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-24-d';
+var CALL_BUILD = '2026-12-26-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1565,7 +1565,7 @@ function boot(){
     // the same code twice in a row is exactly the sort of step that loses people.
     try {
       var carried = localStorage.getItem('hcTeamCode');
-      if (carried){ $('#regPass').value = carried; localStorage.removeItem('hcTeamCode'); $('#regStaffId').focus(); }
+      if (carried){ $('#regPass').value = window.HOPEId ? HOPEId.split(carried).code : carried; localStorage.removeItem('hcTeamCode'); $('#regStaffId').focus(); }   // the code alone: a kept sign-in of a shared code is the code AND a Staff ID (brand.js HOPEId), and nobody's Staff ID is filled in for them
     } catch(e2){}
   }).catch(function(e){
     // A connection failure is NOT "you are not registered". Sending the officer to the
@@ -1652,10 +1652,11 @@ $all('.regToggleBtn').forEach(function(b){
        owner, 15 Dec 2026. The Staff ID field now stays open for a leader too -- never required
        (regBtn's own check below is unchanged, officer only), and never hidden: typing one here
        links the SAME way an officer's does (register()'s leader branch), so a leader's name is
-       taken from HR here too, not only on the portal's own Dashboard card. */
+       taken from HR here too, not only on the portal's own Dashboard card. The note is true whether or not a role is named in Settings as sharing one code (handbook
+       Part 334): such a person leaves the box empty until the sign-in asks for it, in words that send them to HR. */
     $('#regStaffIdWrap').classList.remove('hide');
     $('#regStaffIdNote').innerHTML = regRole === 'leader'
-      ? 'Meneja: jaza Staff ID yako. Wengine ni hiari. Ukiwa huijui, muulize GMO wako. / Managers: fill in your Staff ID; for others it is optional. If you do not know it, check with your GMO.'
+      ? 'Meneja: jaza Staff ID yako. Wengine ni hiari, isipokuwa ukiombwa (msimbo wa pamoja). Ukiwa huijui, muulize GMO wako au HR. / Managers: fill in your Staff ID; for others it is optional unless you are asked for it (a shared code). If you do not know it, check with your GMO or HR.'
       : 'Imetolewa na HR &#x2014; jina lako litajaa lenyewe. / Given by HR; your name fills in by itself.';
     $('#regPassWrap').classList.toggle('hide', regRole==='leader');
     $('#regCodeWrap').classList.toggle('hide', regRole==='officer');
@@ -1677,7 +1678,9 @@ $('#regBtn').onclick = function(){
   if (regRole === 'officer' && !pass){ $('#regErr').innerHTML = '<div class="err">Weka msimbo wa timu yako.</div>'; return; }
   if (regRole === 'leader' && !code){ $('#regErr').innerHTML = '<div class="err">Weka msimbo wako wa uongozi.</div>'; return; }
   $('#regBtn').disabled = true; $('#regBtn').textContent = 'Inajiunga\u2026';
-  srv('api_callRegister', DEV, '', '', code, phone, pass, staffId).then(function(){
+  var reg = null;                                                 // the sign-in's own answer: kept for what it says of a shared code's Staff ID (below)
+  srv('api_callRegister', DEV, '', '', code, phone, pass, staffId).then(function(r){
+    reg = r;
     return srv('api_callBoot', DEV);
   }).then(function(d){
     if (d.ok) {
@@ -1688,8 +1691,12 @@ $('#regBtn').onclick = function(){
       buildNote_(d.callBuild);                                    // an older page than the server's reloads itself at a quiet moment
       /* AND THE CODE JUST TYPED IS THE PORTAL'S SIGN-IN TOO -- the team code opens the portal
          as a field officer, a leader's code as themselves -- so the switch to the system never
-         asks for it a second time. Same key the portal keeps its own sign-in under. */
+         asks for it a second time. Same key the portal keeps its own sign-in under.
+         A CODE THAT SEVERAL PEOPLE SHARE (handbook Part 334; api/_lib/own-id.js) opens the portal only with the person's own Staff ID after it: the sign-in's answer
+         says which Staff ID it was (`ownId`, as HR holds it; never a code), and the pair is kept as the portal keeps it (brand.js HOPEId.join). Every other sign-in's
+         answer carries no such word, and exactly the code is kept, as before. */
       try { localStorage.setItem('hopeCode', regRole === 'officer' ? pass : code); localStorage.setItem('hopeCodeWeek', lastFridayKey_()); } catch(e){}   // the portal drops a code with no stamp of THIS week (weekStillOk_): a registration IS a fresh sign-in
+      try { if (regRole !== 'officer' && reg && reg.ownId && window.HOPEId) localStorage.setItem('hopeCode', HOPEId.join(code, reg.ownId)); } catch(e){}   // a shared code: the pair
       return enterApp(d);
     }
     throw new Error('Registration did not complete. Try again.');

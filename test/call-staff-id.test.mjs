@@ -98,16 +98,33 @@ test('the block is for a manager HR holds: one card under the code\'s name, full
   assert.equal((await signIn(down, 'N3', '')).ok, true, 'a name that cannot be looked up asks nobody');
 });
 
-test('the call app never goes down over it: a good ID reads no Settings row, and a row that cannot be read refuses nobody', async () => {
+/* RESTATED ON 26 DEC 2026 (handbook Part 334), WITH THE REASON: until then a good ID read no Settings row at all. A code that several people share must never be
+   given one person's staff ID, and whether a code is such a code is a Settings row, so the row is asked in ONE place more: where a link is about to be WRITTEN, the first
+   time a code and a staff ID meet (call-core.js sharedCode_ counts it: one small row, through a half-minute memo). The steady state is as it was: a leader whose code
+   already carries the ID they type reads no Settings row. And where a sign-in is about to fail the staff ID test, the place that always read one Settings row still makes
+   exactly ONE query (the two rows ride it together). */
+test('the call app never goes down over it: a good ID the code already carries reads no Settings row; the first time a code and an ID meet, ONE row is asked before the link is written; a failing sign-in still makes one Settings query; and a row that cannot be read refuses nobody', async () => {
   const db = fakeDb(book());
-  const from = db.from.bind(db), asked = [];
+  const from = db.from.bind(db); let asked = [];
   db.from = name => { asked.push(name); return from(name); };
   assert.equal((await signIn(db, 'M1', 'AA/001/2026')).ok, true);
-  assert.equal(asked.includes('settings'), false, 'nothing was asked about the roles when the ID was good: ' + asked.join(','));
+  assert.equal(asked.filter(n => n === 'settings').length, 1, 'the first meeting of this code and this ID asks once whether the code is one that several people share: ' + asked.join(','));
+  assert.equal(db._dump('access_codes').find(c => c.code === 'M1').staff_id, 'AA/001/2026', 'and a code that is one person\'s is linked, as before');
+  asked = [];
+  assert.equal((await signIn(db, 'M1', 'AA/001/2026', 'dev-second')).ok, true);
+  assert.equal(asked.includes('settings'), false, 'nothing was asked about the roles when the ID was good and the code already carried it: ' + asked.join(','));
+  // a sign-in that is about to fail the test: ONE settings query, as since Part 291 (the shared-code row rides it; nothing is added)
+  const fail = fakeDb(book());
+  const from2 = fail.from.bind(fail), asked2 = [];
+  fail.from = name => { asked2.push(name); return from2(name); };
+  await refused(signIn(fail, 'M1', 'ZZ/999/2026'), ID.CALL_ID_UNKNOWN);
+  assert.equal(asked2.filter(n => n === 'settings').length, 1, 'one settings query where the sign-in is refused: ' + asked2.join(','));
   const down = fakeDb(book());
   const real = down.from.bind(down);
   down.from = name => { if (name === 'settings') throw new Error('down'); return real(name); };
   assert.equal((await signIn(down, 'M1', '')).ok, true, 'fails open, as every read of a list of roles on this door');
+  assert.equal((await signIn(down, 'M1', 'AA/001/2026', 'dev-third')).ok, true, 'and a good ID signs in while Settings will not answer');
+  assert.equal(down._dump('access_codes').find(c => c.code === 'M1').staff_id, 'AA/001/2026', 'a row that cannot be read names no shared code: the link is written as before');
 });
 
 test('a field officer is told the same: nothing, wrong or inactive send them to the GMO', async () => {

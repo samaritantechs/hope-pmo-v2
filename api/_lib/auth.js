@@ -2,6 +2,7 @@ import { supabase, runQuery, friendlyDbError } from './supabase.js';
 import { requireSystemOpen } from './system-gate.js';
 import { isLostRole, lostWall, LOST_TEAM } from './lost-phone.js';
 import { requireLinkAllowed } from './link-gate.js';
+import { splitCred, requireOwnId, ownIdRoles, ownIdAsked } from './own-id.js';
 
 /** Same shape and job as auth_() in Code.gs: resolve an access code to
     {code, name, role, teams, tabs}. Throws on an invalid code -- callers don't need to
@@ -12,6 +13,10 @@ import { requireLinkAllowed } from './link-gate.js';
    caller still calls authCode(code) and nothing about them changes. */
 export async function authCode(code, db = supabase) {
   if (!code) throw new AuthError('Access code required.');
+  /* A CODE WITH A STAFF ID TYPED AFTER IT (own-id.js, handbook Part 334): "CODE~ID", the one text a page sends for a code that several people share.
+     Told by the mark alone, before anything is read: a text with no ID after a mark takes the path below, which is exactly the path it always took. */
+  const two = splitCred(code);
+  if (two.id) return codeWithId_(code, two, db);
   // Sign-in is the one request EVERYTHING else waits behind, so it is the one that most needs
   // to survive a momentary blip rather than turn the whole company away at the door.
   const { data: exact, error } = await runQuery(() =>
@@ -30,6 +35,10 @@ export async function authCode(code, db = supabase) {
      match more rows than itself. */
   const data = exact || await caseInsensitiveCode(code, db);
   if (!data) throw new AuthError('Invalid access code.');
+  return userOfRow_(data);
+}
+/** The row of a code, as the user every door hands on. */
+function userOfRow_(data) {
   /* A LOST PHONE'S CODE (lost-phone.js): it still signs in, so the page never drops it and the app goes on reporting where the phone is, and it
      holds NOTHING -- one team that no team is called, and no tab -- whatever its row says. Decided here, on the row this request already read. */
   if (isLostRole(data.role)) return { code: data.code, name: data.name, role: data.role, teams: [LOST_TEAM], tabs: [], lost: true };
@@ -40,6 +49,26 @@ export async function authCode(code, db = supabase) {
     teams: data.teams && data.teams.length ? data.teams : null,   // null = ALL teams, matching Code.gs's convention
     tabs: data.tabs || [],
   };
+}
+/** "CODE~ID" (own-id.js). ONE read answers both readings of what was typed, so a sign-in with a staff ID costs the read a sign-in always cost:
+      - the WHOLE text is a code: that code, with no ID. A code that itself holds the mark signs in exactly as it did before this existed, whatever
+        other code its beginning happens to spell;
+      - else the part before the mark is a code: that code, and `typedId` is the staff ID after it (in capitals, no blanks). The ID is checked by the
+        doors that ask the rule (requireOwnId), never here: /api/upload and the app's background requests pass this way and read nothing more.
+    A miss takes the same two readings without regard to case, in the same order (a code typed in another case, as below). A lost phone's code holds
+    nothing and carries no ID, whatever was typed after it. */
+async function codeWithId_(code, two, db) {
+  const { data, error } = await runQuery(() =>
+    db.from('access_codes').select('code, name, role, teams, tabs').in('code', [code, two.code]).limit(2));
+  if (error) throw new AuthError(friendlyDbError(error));
+  const rows = data || [];
+  const whole = rows.find(r => r.code === code) || (rows.some(r => r.code === two.code) ? null : await caseInsensitiveCode(code, db));
+  if (whole) return userOfRow_(whole);
+  const part = rows.find(r => r.code === two.code) || await caseInsensitiveCode(two.code, db);
+  if (!part) throw new AuthError('Invalid access code.');
+  const user = userOfRow_(part);
+  if (!user.lost) user.typedId = two.id;
+  return user;
 }
 
 /** The same code, matched without regard to case. Returns a row only when EXACTLY ONE code
@@ -348,6 +377,9 @@ export async function authCodeResolvedPortal(code) {
   catch (e) {
     if (!(e instanceof AuthError) || !/Invalid access code/.test(e.message)) throw e;
     user = await teamCodeUser(code);
+    // A team's code with a staff ID typed after it (own-id.js: the sign-in's second box): the team's code is the part before the mark. A team's code is never asked
+    // for a staff ID, so the ID is let go. One more read of the teams, only for a text that is no access code, no team code as a whole, and holds the mark.
+    if (!user) { const two = splitCred(code); if (two.id) user = await teamCodeUser(two.code); }
     if (!user) throw e;
   }
   user.tabs = resolveTabs(user, await roleTabsOf(user.role));
@@ -385,7 +417,13 @@ export async function gatedUserVia(code, ev, opts) {
      `lostOk`, and it is NEVER asked where it comes from. The link rule's refusal says "use the installed app" and puts a browser out; a lost
      phone is told nothing, wherever it asks from, and reads nothing of the rule's row. */
   if (user.lost) { if (opts && opts.lostOk) return user; throw lostWall(); }
+  /* A CODE THAT SEVERAL PEOPLE SHARE IS SIGNED IN WITH EACH PERSON'S OWN STAFF ID (own-id.js, handbook Part 334): asked here, of every door a person
+     opens, after the link rule (a role that uses the app only is told that first) and before the open/closed switch. Its settings row is asked for
+     beside the link rule's, not after it, so a server that has just started is not a round trip slower; nobody named, nothing more is read. */
+  const named = ownIdAsked(user) ? ownIdRoles(supabase) : null;
   await requireLinkAllowed(supabase, user, ev);
+  await named;
+  await requireOwnId(supabase, user);
   await requireSystemOpen(supabase, user);
   return user;
 }
@@ -418,8 +456,10 @@ export function withApi(handler) {
           ? 'Hifadhidata imekataa ombi bila kutoa sababu' + (e.code ? ' (' + e.code + ')' : '') + '. / The database refused the request and gave no reason' + (e.code ? ' (' + e.code + ')' : '') + '.'
           : String(e));
       /* `appOnly` rides with the refusal of link-gate.js (a picked role coming through the web link), so that a page can tell it from a wrong code and
-         from a closed system without reading the words. Nothing else is ever added to an error. */
-      res.status(status).json(e && e.appOnly === true ? { ok: false, error: said, appOnly: true } : { ok: false, error: said });
+         from a closed system without reading the words; `needId` with the refusal of own-id.js (a shared code with no staff ID, or a wrong one), so
+         that a sign-in box can show the box for it. Nothing else is ever added to an error. */
+      res.status(status).json(e && e.appOnly === true ? { ok: false, error: said, appOnly: true }
+        : e && e.needId === true ? { ok: false, error: said, needId: true } : { ok: false, error: said });
     }
   };
 }

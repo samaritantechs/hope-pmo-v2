@@ -1760,11 +1760,16 @@ var SETTINGS_GROUPS = [
     ] },
   /* WHO SIGNS IN TO HOPE CALLS WITH THEIR STAFF ID (handbook Part 291). "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to
      check their GMO" (the owner, 22 Dec 2026). Field officers always did; this row names the leaders who must too. The phone's form names the managers, so a role added here is told by the
-     refusal and not by the form. */
+     refusal and not by the form.
+     AND WHO SHARES ONE CODE (handbook Part 334; api/_lib/own-id.js). "so then ill give cs agents thier IDs and prevent their sign in without ID" (the owner, 26 Dec 2026). The second row
+     names the roles whose people all use one access code (customer service): once a role is typed there, nobody of it signs in with the code alone, in HOPE Calls or in the system. It is
+     EMPTY until the admin types a role, so nobody is kept out before their staff IDs are given; the server refuses a name that is no role, so a typing slip is never a silent nothing. */
   { id:'callStaffId', title:'HOPE Calls: nani anaingia na Staff ID / Who signs in with a staff ID', sub:'maafisa wa field huingia nayo daima / field officers always do',
     fields:[
       { key:'CALL_ID_ROLES', label:'Wadhifa wa viongozi wanaolazimika kuweka Staff ID / Leader roles that must type their staff ID', type:'text', dflt:'MANAGER, BRANCH MANAGER',
         note:'Wadhifa (tenganisha kwa mkato) wanaotakiwa kuingia HOPE Calls na Staff ID yao iliyo kwenye Wafanyakazi (HR). Wakiandika isiyo sahihi, au wasiandike wakati HR ina kadi yenye jina lao, wanaambiwa waangalie na GMO wao. Asiye na kadi ya jina lake anaingia kama zamani. Wazi = MANAGER, BRANCH MANAGER; dashi (-) = hakuna mtu. / Roles (comma list) asked to sign in to HOPE Calls with the staff ID HR staff data holds. A wrong ID, or none while HR holds a card under their name, is told to check with their GMO. With no card under their name they sign in as before. Blank = MANAGER, BRANCH MANAGER; a dash (-) = nobody.' },
+      { key:'OWN_ID_ROLES', label:'Wadhifa wenye msimbo mmoja wa pamoja: kila mtu huingia na Staff ID yake / Roles that share one code: each person signs in with their own staff ID', type:'text', dflt:'',
+        note:'Wadhifa (tenganisha kwa mkato) ambao watu wake wote hutumia msimbo mmoja, mfano CUSTOMER SERVICE. Ukiuandika hapa, hakuna wa wadhifa huo anayeingia kwa msimbo peke yake: kila mmoja huandika msimbo NA Staff ID yake iliyo kwenye Wafanyakazi (HR), kwenye HOPE Calls na kwenye mfumo. Asiye na Staff ID, au mwenye isiyo sahihi au iliyozimwa, haingii: huambiwa aipate kwa HR. Uandike BAADA ya kuwapa Staff ID zao, na kama Nafasi na ruhusa inavyouita wadhifa; jina lisilo la wadhifa hukataliwa. Wazi = hakuna mtu, kama ilivyokuwa. Mwenye ruhusa ya Mipangilio haulizwi kamwe. / Roles (comma list) whose people all use one access code, for example CUSTOMER SERVICE. Once a role is typed here, nobody of that role signs in with the code alone: each person types the code AND their own staff ID from HR staff data, in HOPE Calls and in the system. With no staff ID, a wrong one, or one HR has switched off, they are not let in: they are told to get it from HR. Type it AFTER you have given them their staff IDs, and as Roles & access spells the role; a name that is no role is refused. Blank = nobody, as it was. Whoever can open Settings is never asked.' },
     ] },
   /* THE RECOMMENDATIONS' BOXES (handbook Part 265, item 17 of the 12 Dec order): the weakness boxes the Recommendations tab offers. One line, boxes separated by a semicolon; blank = the twelve
      built-in boxes. The words of a box are kept on each entry as they were shown, so a box renamed here is a new box and earlier entries keep their words. */
@@ -2141,9 +2146,12 @@ function wireClean(){
     pwOut.style.display = 'block'; pwOut.className = 'note'; pwOut.textContent = 'Inahifadhi\u2026';
     srv('changeMyCode', { oldCode: oldC, newCode: newC, confirmCode: newC2 })
       .then(function(r){
-        store('hopeCode', r.code);
-        S.code = r.code;
-        pushOfficerCode_(r.code);
+        // A code that several people share is kept WITH the person's own Staff ID after it (brand.js HOPEId; handbook Part 334): the Staff ID stays with the new code,
+        // or the very next request would be turned away for having none. Every other sign-in keeps exactly the new code, as before.
+        var kept = window.HOPEId ? HOPEId.join(r.code, HOPEId.split(S.code).id) : r.code;
+        store('hopeCode', kept);
+        S.code = kept;
+        pushOfficerCode_(kept);
         pwOut.className = 'note';
         pwOut.innerHTML = 'Msimbo umebadilishwa. / Code changed. '
           + '<b>Uandike mahali salama.</b> / <b>Write it down somewhere safe.</b>';

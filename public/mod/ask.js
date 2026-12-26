@@ -20,9 +20,12 @@ var ASK_PICK_WHY = {
     + '/ This one code is shared by all of Customer Service, so here alone a name is chosen, off the call-agents roster (Settings \u2192 Call agents).',
   old: 'Majina ya wadhifa wako katika zone yako tu; hakuna taarifa nyingine ya mtu inayoonyeshwa. / Only your role\'s names in your zone; nothing else about anyone is shown.'
 };
-/** How a proved person was recognised, said under their name on both request screens. */
+/** How a proved person was recognised, said under their name on both request screens. 'own': a code that several people share, signed in with the person's own
+    Staff ID (api/_lib/own-id.js, handbook Part 334); 'code': a personal code linked to an HR record; otherwise the handset HOPE Calls registered. */
 function askHow_(d){
-  return d.mineBy === 'code'
+  return d.mineBy === 'own'
+    ? 'Imetambuliwa kwa Staff ID uliyoingia nayo. / Identified by the Staff ID you signed in with.'
+    : d.mineBy === 'code'
     ? 'Imetambuliwa kiotomatiki kutoka msimbo wako wa kuingia, ulioungwa na rekodi yako ya HR. / Identified automatically from your sign-in, which is linked to your HR record.'
     : 'Imetambuliwa kiotomatiki kutoka kifaa chako. / Identified automatically from your device.';
 }
