@@ -96,7 +96,7 @@ test('every role column still gets its own board, in the order the server sends 
 test('GMO: judged on SALES against target, collection and recovery beside it; ranked on Sales %; the grand total is a ratio of sums', () => {
   const { byId } = boards(data());
   const b = byId.wl_gmo;
-  assert.deepEqual(labels(b), ['GMO', 'Teams', 'Which teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Collection %', 'Recovery %']);
+  assert.deepEqual(labels(b), ['GMO', 'Teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Collection %', 'Recovery %', 'Which teams']);
   assert.deepEqual(leaders(b), ['GMO A', 'GMO B'], 'best Sales % first');
   const a = b.rows[0], z = b.rows[1];
   // GMO A holds KONGOWE and MBAGALA: 1,500 + 500 = 2,000 sold in 4 loans against 2 x 1,000.
@@ -119,20 +119,20 @@ test('GMO: judged on SALES against target, collection and recovery beside it; ra
 
 test('MANAGER: judged on COLLECTION; Iliyonasia appears only in a week that has a correction; ranked on Collection %', () => {
   const plain = boards(data()).byId.wl_manager;
-  assert.deepEqual(labels(plain), ['MANAGER', 'Teams', 'Which teams', 'Expected', 'Collected', 'Uncollected', 'Collection %', 'Sales %', 'Recovery %']);
+  assert.deepEqual(labels(plain), ['MANAGER', 'Teams', 'Expected', 'Collected', 'Uncollected', 'Collection %', 'Sales %', 'Recovery %', 'Which teams']);
   assert.deepEqual(leaders(plain), ['MGR A', 'MGR B', '(hakuna / nobody named)']);
   assert.equal(plain.rows[0].collPct, 90);
   assert.equal(plain.rows[1].collPct, 50);
   assert.equal(plain.rows[0].salesPct, 150, 'KONGOWE sold 1,500 against its 1,000');
   assert.equal(plain.totalRow.collPct, Math.round(1000 * 19000 / 35000) / 10);
   const corrected = boards(data({ teamTotals: { adjusted: 700, companyTarget: 3 * PER } })).byId.wl_manager;
-  assert.deepEqual(labels(corrected), ['MANAGER', 'Teams', 'Which teams', 'Expected', 'Collected', 'Iliyonasia', 'Uncollected', 'Collection %', 'Sales %', 'Recovery %'],
+  assert.deepEqual(labels(corrected), ['MANAGER', 'Teams', 'Expected', 'Collected', 'Iliyonasia', 'Uncollected', 'Collection %', 'Sales %', 'Recovery %', 'Which teams'],
     'the correction has its own column when there is one, beside what it moved, as on the by-team board');
 });
 
 test('CREDIT: sales and Count 1-6 progress, and an Overall that is the mean of Sales % and Success % (the Credit screen\'s own rule, not halved when nothing is measured)', () => {
   const b = boards(data()).byId.wl_credit;
-  assert.deepEqual(labels(b), ['CREDIT', 'Teams', 'Which teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Count 1\u20136', 'Cleared', 'Reduced', 'Bad', 'Success %', 'Overall %']);
+  assert.deepEqual(labels(b), ['CREDIT', 'Teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Count 1\u20136', 'Cleared', 'Reduced', 'Bad', 'Success %', 'Overall %', 'Which teams']);
   assert.deepEqual(leaders(b), ['CRED A', '(hakuna / nobody named)']);
   const a = b.rows[0];
   // KONGOWE 4 + MBAGALA 6 = 10 customers in Count 1-6; cleared 2 and reduced 1 are the 3 wins: 30%. Sales 100%. Overall (100 + 30) / 2.
@@ -152,7 +152,7 @@ test('CREDIT: sales and Count 1-6 progress, and an Overall that is the mean of S
 
 test('BIKE: judged on RECOVERY -- what was uncollected, what came back, today, and Recovery %', () => {
   const b = boards(data()).byId.wl_bike;
-  assert.deepEqual(labels(b), ['BIKE', 'Teams', 'Which teams', 'Uncollected', 'Recovered', 'Leo rec / today', 'Recovery %']);
+  assert.deepEqual(labels(b), ['BIKE', 'Teams', 'Uncollected', 'Recovered', 'Leo rec / today', 'Recovery %', 'Which teams']);
   assert.deepEqual(leaders(b), ['BIKE A', 'BIKE B', '(hakuna / nobody named)']);
   assert.deepEqual(b.rows.map(r => r.recPct), [40, 10, 0]);
   assert.deepEqual([b.rows[0].uncollected, b.rows[0].recovered, b.rows[0].recToday], [1000, 400, 100]);
@@ -161,7 +161,7 @@ test('BIKE: judged on RECOVERY -- what was uncollected, what came back, today, a
 
 test('OPM: the whole scorecard -- Sales %, Collection %, Recovery % and the average of the three, with Count 1-6 Success % beside it', () => {
   const b = boards(data()).byId.wl_opm;
-  assert.deepEqual(labels(b), ['OPM', 'Teams', 'Which teams', 'Sales', 'Sales %', 'Collected', 'Collection %', 'Recovered', 'Recovery %', 'Avg %', 'Success %']);
+  assert.deepEqual(labels(b), ['OPM', 'Teams', 'Sales', 'Sales %', 'Collected', 'Collection %', 'Recovered', 'Recovery %', 'Avg %', 'Success %', 'Which teams']);
   assert.deepEqual(leaders(b), ['OPM ONE', 'OPM TWO'], 'ranked on the average, best first');
   const one = b.rows[0];
   assert.deepEqual([one.salesPct, one.collPct, one.recPct], [100, 63.3, 12.7]);
@@ -217,11 +217,24 @@ test('a NAME goes red with its board\'s own percentage when below that board\'s 
   assert.equal(nameCls(M, byId.wl_collection, 'COL A'), '', 'COL A is at 63% of 35% of the pooled books: above the total row, not red');
 });
 
-test('the three boards that were not named keep the generic board they always had: the same columns, the same order, the same subtitle', () => {
+/* "anywhere else that sounds similar since some staff have 20 teams and its so vast" -- the owner, 26 Dec 2026 (handbook Part 326). */
+test('ON EVERY BOARD BY LEADER the list of WHICH teams is the last column, after every figure; the count of teams stays beside the name', () => {
+  const { byId } = boards(data());
+  const ids = Object.keys(byId).filter(id => /^wl_/.test(id));
+  assert.ok(ids.length >= 8, 'every leader role has a board: ' + ids.join(','));
+  for (const id of ids) {
+    const l = labels(byId[id]);
+    assert.equal(l[l.length - 1], 'Which teams', id + ': which teams is last');
+    assert.equal(l[1], 'Teams', id + ': how many teams is second');
+    assert.equal(l.filter(x => x === 'Which teams').length, 1, id);
+  }
+});
+
+test('the three boards that were not named keep the generic board they always had: the same columns, the same order (which teams last, as on every board since 26 Dec 2026), the same subtitle', () => {
   const { byId } = boards(data());
   for (const [id, label] of [['wl_recovery', 'RECOVERY'], ['wl_expected', 'EXPECTED'], ['wl_collection', 'PMO COL']]) {
     const b = byId[id];
-    assert.deepEqual(labels(b), [label, 'Teams', 'Which teams', 'Sales', 'Expected', 'Collected', 'Collection %', 'Uncollected', 'Recovered', 'Recovery %'], id);
+    assert.deepEqual(labels(b), [label, 'Teams', 'Sales', 'Expected', 'Collected', 'Collection %', 'Uncollected', 'Recovered', 'Recovery %', 'Which teams'], id);
     assert.deepEqual(leaders(b), [label === 'PMO COL' ? 'COL A' : (label === 'RECOVERY' ? 'REC A' : 'ECOL A'), '(hakuna / nobody named)'], id + ': best collected first');
     // One named officer here: 19,000 of 30,000 is 63.3% and 1,400 of 11,000 is 12.7%, and the subtitle's mean of a single row is that row.
     assert.ok(b.sub.endsWith('avg of those named: Col 63% \u00b7 Rec 13%'), id + ': ' + b.sub);

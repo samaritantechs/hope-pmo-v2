@@ -239,8 +239,8 @@ const gmoBoard = await page.$('#wl_gmo');
 check('a board for the GMO renders (the role module was fetched beside the weekly answer)', gmoBoard !== null);
 if (gmoBoard) {
   const heads = await gmoBoard.$$eval('thead th', ths => ths.map(t => t.textContent.replace(/[\u2191\u2193]/g, '').trim()));
-  check('its columns are the GMO\'s own measures: loans, sales, target, Sales %, then collection and recovery beside them',
-    JSON.stringify(heads) === JSON.stringify(['S/N', 'GMO', 'Teams', 'Which teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Collection %', 'Recovery %']), JSON.stringify(heads));
+  check('its columns are the GMO\'s own measures: loans, sales, target, Sales %, then collection and recovery beside them, and WHICH teams last (handbook Part 326)',
+    JSON.stringify(heads) === JSON.stringify(['S/N', 'GMO', 'Teams', 'Loans', 'Sales', 'Target', 'Sales %', 'Collection %', 'Recovery %', 'Which teams']), JSON.stringify(heads));
   const gmoRows = await gmoBoard.$$eval('tbody tr', trs => trs.map(tr => ({ isTotal: tr.classList.contains('totrow'),
     nameCls: (tr.querySelectorAll('td')[1] || {}).className, cells: [...tr.querySelectorAll('td')].map(td => td.textContent.trim()) })));
   const people = gmoRows.filter(r => !r.isTotal), tot = gmoRows.find(r => r.isTotal);

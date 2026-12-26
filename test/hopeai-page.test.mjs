@@ -82,7 +82,8 @@ test('OPENING THE TAB ASKS THE SERVER ONCE, for the last seven days, today inclu
   deq(calls, [['claudianChats', { from: '2026-11-19', to: '2026-11-25' }]]);
   deq(win.S.args, { from: '2026-11-19', to: '2026-11-25' });
   deq(win.S.rows.map(r => r.name), ['ASHA M', 'JUMA G', 'ZUBERI K', '<b>EVIL</b>'], 'a row for each chat, in the order the server sent');
-  deq(win.S.cols.map(c => c.key), ['lastAt', 'source', 'name', 'role', 'zone', 'teams', 'n', 'ai', 'faq', 'none', 'held', 'tokens', 'behind', 'first']);
+  // the person's teams are the LAST column since 26 Dec 2026 (handbook Part 326: a leader's list can be twenty teams long)
+  deq(win.S.cols.map(c => c.key), ['lastAt', 'source', 'name', 'role', 'zone', 'n', 'ai', 'faq', 'none', 'held', 'tokens', 'behind', 'first', 'teams']);
   const k = kpis(win.HEAD);
   deq(k.map(x => x[0]), ['Mazungumzo / Chats', 'Watu / People', 'Maswali / Questions asked', 'Majibu ya AI / AI answers', 'Ya kawaida / Ready answers', 'Hakuna jibu la kawaida / No ready answer', 'Kikomo au shughuli / Limit or busy', 'Timu ziko nyuma / Chats of teams behind']);
   deq(k.map(x => x[1]), ['4', '4', '9', '4', '4', '0', '1', '1'], 'chats, people, asked 3+3+2+1, ai 0+2+1+1, ready 3+1+0+0, no ready answer, held, behind');

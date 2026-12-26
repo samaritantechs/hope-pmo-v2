@@ -203,6 +203,8 @@ await section('4', async () => {
   check('4a. the file: its week in its name, earners only, and the columns asked for', /\.xls$/.test(dl.suggestedFilename()) && /GRACE GMO/.test(sheet) && /PILI MANAGER/.test(sheet) && !/BAKARI OFFICER/.test(sheet)
     && ['Jina / Name', 'Wadhifa / Role', 'Timu / Place', 'Mauzo % / Sales %', 'Makusanyo % / Collection %', 'Marejesho % / Recovery %', 'Malazi TZS / Accommodation bonus', 'Pointi za simu / Points from calls', 'Pointi nyingine / Points from everything else', 'Bonasi ya pointi TZS / Points bonus', 'Jumla ya bonasi TZS / Total bonus'].every(h => heads.some(x => x.indexOf(h) >= 0)),
   dl.suggestedFilename() + ' ' + JSON.stringify(heads));
+  check('4a2. the place (a leader\'s teams) is the LAST column of the file, after the total (handbook Part 326)',
+    /Timu \/ Place/.test(heads[heads.length - 1] || '') && heads.findIndex(x => /Jumla ya bonasi/.test(x)) === heads.length - 2, JSON.stringify(heads));
   check('4b. the totals row: accommodation 90,000, points bonus 64,000, total 154,000', /90000|90,000/.test(sheet) && /64000|64,000/.test(sheet) && /154000|154,000/.test(sheet), sheet.slice(-1500));
   check('4c. and it says who is in it', /Earners only/.test(sheet));
 });

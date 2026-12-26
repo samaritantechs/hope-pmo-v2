@@ -110,7 +110,8 @@ test('THE WEEKLY BONUS EXCEL: the week shown, only the earners, the columns the 
   assert.deepEqual(exported, [['bonusX', 'xls']]);
   const b = win.BOARDS.bonusX;
   assert.equal(b.xls.blank, true, 'a figure not measured goes out as an empty cell, never a nought');
-  assert.deepEqual(J(b.cols.map(c => c.key)), ['name', 'role', 'place', 'sales', 'collection', 'recovery', 'accomAmount', 'pointsCalls', 'pointsOther', 'pointsAmount', 'total']);
+  // the place (a leader's teams, which can be twenty) is the LAST column since 26 Dec 2026 (handbook Part 326); on 24 Dec it stood third
+  assert.deepEqual(J(b.cols.map(c => c.key)), ['name', 'role', 'sales', 'collection', 'recovery', 'accomAmount', 'pointsCalls', 'pointsOther', 'pointsAmount', 'total', 'place']);
   assert.deepEqual(J(b.rows.map(r => r.name)), ['GRACE GMO', 'MUSA MANAGER']);
   assert.deepEqual(J([b.xls.total.accomAmount, b.xls.total.pointsAmount, b.xls.total.total]), [50000, 10000, 60000]);
   assert.match(b.title, /^Weekly bonus 2026-12-07 to 2026-12-13$/);
@@ -121,6 +122,24 @@ test('THE WEEKLY BONUS EXCEL: the week shown, only the earners, the columns the 
   assert.deepEqual(empty.exported, []);
   assert.match(empty.toasts[empty.toasts.length - 1][0], /Nobody earned/);
   assert.equal(toasts.filter(t => t[1]).length, 0);
+});
+
+/* "anywhere else that sounds similar since some staff have 20 teams and its so vast" -- the owner, 26 Dec 2026 (handbook Part 326). */
+test('THE PLACE AND THE TEAMS STAND LAST: on the earners\' screen after the Paid chip, on the accommodation report after Paid, in the Excel after the total', async () => {
+  const db = mkdb();
+  await saveLadder(db);
+  const { win } = load(db);
+  await win.VIEWS.bonusearn();
+  const earn = Array.from(win.S.cols.map(c => c.key));
+  assert.deepEqual(earn.slice(-3), ['total', 'paidState', 'place'], 'the screen: the total, the Paid chip, then the place');
+  assert.deepEqual(earn.slice(0, 2), ['name', 'role']);
+  assert.equal(earn.filter(k => k === 'place').length, 1, 'the place is drawn once');
+  const withWord = Array.from(win.bonusCols_([{ word: 'Legend' }]).map(c => c.key));
+  assert.deepEqual(withWord.slice(-3), ['word', 'total', 'place'], 'with the PREMIUM word column drawn the place is still last');
+  win.S.args.weekOf = WEEK;
+  await win.VIEWS.accomrep();
+  const accom = Array.from(win.S.cols.map(c => c.key));
+  assert.deepEqual(accom, ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the accommodation report: the teams after Paid');
 });
 
 test('THE EARNER\'S CARD pays every unpaid piece at once and takes it back the same way; a week that is not over has no button', async () => {

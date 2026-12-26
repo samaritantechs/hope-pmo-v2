@@ -211,10 +211,11 @@ function anLeaderCols_(withRoles, month){
   if (withRoles) c.push(col('roles', month ? 'Nafasi / Roles' : 'Nafasi na General % / Roles and General %'));
   c.push({ key: 'name', label: 'Jina / Name', kind: 'tap', tap: 'anLeader_', nameCol: true, data: function(r){ return { id: r.id }; } },
     col('teams', 'Timu / Teams', 'num'));
-  if (!month) c.push(col('teamList', 'Timu zipi / Which teams'));
   c.push(col('months', 'Miezi / Months', 'num'),
     col('sales', 'Mauzo / Sales', 'money'), col('salesPct', 'Sales %', 'pct'), col('ecolPct', 'Early col %', 'pct'),
     col('colPct', 'Collection %', 'pct'), col('recPct', 'Recovery %', 'pct'), { key: 'general', label: 'General %', kind: 'pct', avgKey: 'general' });
+  // WHICH teams is the LAST column (handbook Part 326: a leader may have held twenty in the year, and the list stood before every figure).
+  if (!month) c.push(col('teamList', 'Timu zipi / Which teams'));
   return c;
 }
 function anLeaders_(d, month){

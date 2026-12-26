@@ -52,12 +52,16 @@ VIEWS.hopeadmin = function(){
       + (d.ready === false ? '<div class="note bad">⚠ ' + esc(d.note) + '</div>' : '')
       + hoaChCard_(ch);
     S.rows = rows;
-    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'), col('teams', 'Timu / Teams'),
+    /* THE TEAMS STAND LAST (handbook Part 326): "evrn the Orodha / List of teams at hope admin should go last as of user managerment for the same reson - and anywhere
+       else that sounds similar since some staff have 20 teams and its so vast" -- the owner, 26 Dec 2026. The list of a leader's teams is the LAST column of this list,
+       and of the Performance watch below, so that the state, the dates and the two papers are read without scrolling right. */
+    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
       { key: 'state', label: 'Hali / State', kind: 'chip', get: function(r){ return hoaStateWord_(r.state); }, chip: function(r){ return hoaStateCls_(r.state); } },
       { key: 'startDay', label: 'Alianza / Started', get: function(r){ return r.startDay || '—'; } },
       { key: 'deadline', label: 'Mwisho wa neema / Grace ends', get: function(r){ return r.state === 'exempt' ? '—' : (r.deadline || '—'); } },
       { key: 'letterPresent', label: 'Hati / Letter', kind: 'chip', get: function(r){ return r.letterPresent ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.letterPresent ? 'ok' : 'mut'; } },
-      { key: 'trained', label: 'Mafunzo / Training', kind: 'chip', get: function(r){ return r.trained ? 'Yamekamilika / Confirmed' : 'Hayajathibitishwa / Not yet'; }, chip: function(r){ return r.trained ? 'ok' : 'mut'; } }];
+      { key: 'trained', label: 'Mafunzo / Training', kind: 'chip', get: function(r){ return r.trained ? 'Yamekamilika / Confirmed' : 'Hayajathibitishwa / Not yet'; }, chip: function(r){ return r.trained ? 'ok' : 'mut'; } },
+      col('teams', 'Timu / Teams')];
     ONROW = hoaRow_;
     S.foot = money(rows.length) + ' viongozi / leaders · ' + money(blocked.length) + ' wamezuiwa / blocked'
       + ' · gusa safu kupakia hati au kuthibitisha mafunzo / tap a row to upload the letter or confirm training';
@@ -291,9 +295,9 @@ function hoaWatchCell_(r, x){
   return '<td class="mut" title="Hayupo wiki hii / Not on that week">—</td>';
 }
 function hoaWatchBoard_(d, rows){
-  var cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'), col('teams', 'Timu / Teams')];
+  var cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role')];
   (d.weeks || []).forEach(function(w, k){ cols.push({ key: 'w' + k, label: 'Wiki ya / Week of ' + w, kind: 'money' }); });
-  cols.push(col('avg', 'Wastani / Average'), col('under', 'Chini ya kiwango / Under the bar'), col('state', 'Hali / State'));
+  cols.push(col('avg', 'Wastani / Average'), col('under', 'Chini ya kiwango / Under the bar'), col('state', 'Hali / State'), col('teams', 'Timu / Teams'));     // the teams last (Part 326)
   return { title: 'Ufuatiliaji wa utendaji / Performance watch ' + (d.weeks || [])[0] + ' - ' + (d.weekInfo || [])[(d.weekInfo || []).length - 1].end, xls: { blank: true }, cols: cols,
     rows: rows.map(function(r){
       var o = { name: r.name, role: r.role, teams: r.teams || '', avg: hoaWatchAvg_(r), under: r.bar != null && r.measured ? r.below + '/' + r.measured : '', state: hoaWatchStateText_(r) };
@@ -349,17 +353,17 @@ function hoaWatchCard_(){
   if (!rows.length) {
     body = '<div class="note mut" style="margin-top:8px">Hakuna mtu kwenye orodha hii. / Nobody is on this list.</div>';
   } else {
-    body = '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th><th>Timu / Teams</th>'
+    body = '<div class="scroll"><table class="tbl" style="margin-top:8px"><thead><tr><th>#</th><th>Jina / Name</th><th>Wadhifa / Role</th>'
       + weeks.map(function(wk, k){
           var gone = info[k] && info[k].calls === 'gone';
           return '<th title="' + esc(wk + ' - ' + (info[k] ? info[k].end : '') + (gone ? ' · simu za wiki hii zimeondolewa / this week\'s calls are gone' : '')) + '">' + hoaWatchDay_(wk) + (gone ? ' *' : '') + '</th>';
         }).join('')
-      + '<th>Wastani / Avg</th><th>Chini / Under</th><th>Hali / State</th></tr></thead><tbody>'
+      + '<th>Wastani / Avg</th><th>Chini / Under</th><th>Hali / State</th><th>Timu / Teams</th></tr></thead><tbody>'
       + rows.map(function(r, i){
           var idx = d.rows.indexOf(r);
-          return '<tr style="cursor:pointer" onclick="return hoaWatchOpen_(' + idx + ')"><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role) + '</td><td>' + esc(r.teams || '—') + '</td>'
+          return '<tr style="cursor:pointer" onclick="return hoaWatchOpen_(' + idx + ')"><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.role) + '</td>'
             + r.w.map(function(x){ return hoaWatchCell_(r, x); }).join('')
-            + '<td class="num">' + esc(hoaWatchAvg_(r)) + '</td><td>' + (r.bar != null && r.measured ? r.below + '/' + r.measured : '—') + '</td><td>' + hoaWatchChip_(r) + '</td></tr>';
+            + '<td class="num">' + esc(hoaWatchAvg_(r)) + '</td><td>' + (r.bar != null && r.measured ? r.below + '/' + r.measured : '—') + '</td><td>' + hoaWatchChip_(r) + '</td><td>' + esc(r.teams || '—') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
   }
   var foot = '<div class="note mut" style="margin-top:6px">Wiki (tarehe ya Jumatatu, siku/mwezi) / Weeks (the Monday, day/month): ' + weeks.map(hoaWatchDay_).join(' · ')

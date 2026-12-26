@@ -627,10 +627,11 @@ VIEWS.reports = function(){
               + (sec.unstaffed ? ' · ' + money(sec.unstaffed) + ' with nobody named' : ''),
             sec.rows,
             [{key:'leader', label:sec.label, cls:function(r){ return r.leader==='(unassigned)'?'bad':''; }},
-             col('teams','Teams','num'), col('teamList','Which teams'),
+             col('teams','Teams','num'),
              col('initArrears','Initial','money'), col('curArrears','Current','money'),
              {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }},
-             col('progress','Progress %','pct'), col('cleared','Cleared','num')],
+             col('progress','Progress %','pct'), col('cleared','Cleared','num'),
+             col('teamList','Which teams')],          // WHICH teams stands last (handbook Part 326, the owner's order of 26 Dec 2026)
             {leader:'', teams:sec.totals.teams, teamList:'',
              initArrears:sec.totals.initArrears, curArrears:sec.totals.curArrears,
              recovered:sec.totals.recovered, progress:sec.totals.progress, cleared:sec.totals.cleared});
@@ -662,10 +663,11 @@ VIEWS.reports = function(){
                   + (sec.unstaffed ? ' · ' + money(sec.unstaffed) + ' with nobody named' : ''),
                 sec.rows,
                 [{key:'leader', label:sec.label, cls:function(r){ return r.leader==='(unassigned)'?'bad':''; }},
-                 col('teams','Teams','num'), col('teamList','Which teams'),
+                 col('teams','Teams','num'),
                  col('initArrears','Initial','money'), col('curArrears','Current','money'),
                  {key:'recovered', label:'Recovered', kind:'money', cls:function(r){ return r.recovered>0?'good':''; }},
-                 col('progress','Progress %','pct'), col('cleared','Cleared','num')],
+                 col('progress','Progress %','pct'), col('cleared','Cleared','num'),
+                 col('teamList','Which teams')],      // last, as on today's boards
                 {leader:'', teams:sec.totals.teams, teamList:'',
                  initArrears:sec.totals.initArrears, curArrears:sec.totals.curArrears,
                  recovered:sec.totals.recovered, progress:sec.totals.progress, cleared:sec.totals.cleared});
@@ -1710,18 +1712,19 @@ VIEWS.officerloc = function(){
            With three hundred rows the list also has a search box: a name, a team or a number. */
         : '<div class="fld" style="margin:8px 14px"><input id="olQ" placeholder="Tafuta jina, timu au namba / Search name, team or number" '
           + 'oninput="olFilter_(this.value)" autocomplete="off"></div>'
-          + '<div class="scroll"><table id="olTable"><thead><tr><th>Jina / Name (bonyeza = ramani / tap = map)</th><th>Chanzo / Source</th><th>Wadhifa / Role</th><th>Timu / Team</th>'
-          + '<th>Simu / Phone</th><th>Usahihi / Accuracy</th><th>Ilipimwa / Fix taken</th><th>Ilisawazisha / Last sync</th></tr></thead><tbody>'
+          + '<div class="scroll"><table id="olTable"><thead><tr><th>Jina / Name (bonyeza = ramani / tap = map)</th><th>Chanzo / Source</th><th>Wadhifa / Role</th>'
+          + '<th>Simu / Phone</th><th>Usahihi / Accuracy</th><th>Ilipimwa / Fix taken</th><th>Ilisawazisha / Last sync</th><th>Timu / Team</th></tr></thead><tbody>'
           + located.map(function(r, i){
               var teams = r.lost ? '\u2014' : ((r.teams || []).join(', ') || 'zote / all');
               var mapUrl = olMapUrl_(r);
               return '<tr><td><a href="' + esc(mapUrl) + '" target="_blank" rel="noopener" class="btn sm ghost">📍 ' + esc(r.name) + '</a>' + olLostBtn_(r, i) + '</td>'
                 + '<td>' + (r.source === 'calls' ? 'HOPE Calls' : 'HOPE PMO') + '</td>'
-                + '<td>' + (r.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(r.role)) + '</td><td>' + esc(teams) + '</td>'
+                + '<td>' + (r.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(r.role)) + '</td>'
                 + '<td>' + esc(r.phone || '—') + '</td>'
                 + '<td>' + (r.last_loc_acc != null ? '±' + esc(r.last_loc_acc) + 'm' : '—') + '</td>'
                 + '<td>' + esc(devAgo_(r.last_loc_at)) + '</td>'
-                + '<td>' + (r.last_sync ? esc(devAgo_(r.last_sync)) : '—') + '</td></tr>';
+                + '<td>' + (r.last_sync ? esc(devAgo_(r.last_sync)) : '—') + '</td>'
+                + '<td>' + esc(teams) + '</td></tr>';     // a leader's code can hold twenty teams: the list stands LAST (handbook Part 326)
             }).join('')
           + '</tbody></table></div>')
       + '</div>';

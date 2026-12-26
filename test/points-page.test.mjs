@@ -91,7 +91,8 @@ function load(db, opts) {
   return { win, calls, toasts, drawers, renders, confirms, els, box };
 }
 const J = x => JSON.parse(JSON.stringify(x === undefined ? null : x));
-const BASE_KEYS = ['role', 'name', 'teams', 'pcalls', 'pperf', 'ptasks', 'pfollow', 'total'];
+const BASE_KEYS = ['role', 'name', 'pcalls', 'pperf', 'ptasks', 'pfollow', 'total'];
+const TEAMS_LAST = ['teams'];        // the person's teams are the LAST column, whichever others are drawn (26 Dec 2026, handbook Part 326)
 const keysOf = win => Array.from(win.S.cols.map(c => c.key));    // arrays made inside the window have another prototype: compare copies made here
 const rowOf = (win, name) => win.S.rows.find(r => r.name === name);
 /** The core draws the total row from an object keyed by the columns' keys, not from a row: this is what a column's getter is handed there. */
@@ -139,19 +140,19 @@ test('EVERY COLUMN IS READ BY ITS OWN KEY: a figure not measured is null, a meas
 test('WITH NO LADDER the table is what the pilot is for: only what each person earned, no level, bonus, word, status or paid column; the page says so and the cost reads a dash', async () => {
   const { win } = load(mkdb());
   await win.VIEWS.pointsrep();
-  assert.deepEqual(keysOf(win), BASE_KEYS);
+  assert.deepEqual(keysOf(win), [...BASE_KEYS, ...TEAMS_LAST]);
   assert.ok(/Hakuna ngazi iliyowekwa/.test(win.HEAD) && /No ladder has been set/.test(win.HEAD), 'the amber note says nobody is given a level');
   assert.ok(/Gharama ya bonasi \/ Bonus cost\|—\|hakuna ngazi \/ no ladder/.test(win.HEAD), 'the bonus cost is a dash, not nought');
   assert.equal(typeof win.ONROW, 'function', 'a row opens its card');
   assert.ok(/tap a row for the details/.test(win.S.foot));
 });
 
-test('A LADDER ADDS THE LEVEL, BONUS AND WORD COLUMNS and the PAID column last; the status column appears only because some row needs a look (a lock, a person below the first level)', async () => {
+test('A LADDER ADDS THE LEVEL, BONUS AND WORD COLUMNS and the PAID column after them (the teams stay last); the status column appears only because some row needs a look (a lock, a person below the first level)', async () => {
   const db = mkdb();
   await saveLadder(db, LADDER);
   const { win } = load(db);
   await win.VIEWS.pointsrep();
-  assert.deepEqual(keysOf(win), [...BASE_KEYS, 'level', 'amount', 'word', 'status', 'paidcol']);
+  assert.deepEqual(keysOf(win), [...BASE_KEYS, 'level', 'amount', 'word', 'status', 'paidcol', ...TEAMS_LAST]);
   const st = win.S.cols.find(c => c.key === 'status');
   assert.equal(st.get(rowOf(win, 'PILI PMO')), 'Kimefungwa / Locked', 'PILI reached GOLD by points and her task condition holds her at SILVER');
   assert.equal(st.get(rowOf(win, 'BAKARI OFFICER')), 'Bado / Not yet', 'BAKARI is below the first level');
@@ -169,7 +170,7 @@ test('THE STATUS COLUMN is left out when nobody needs a look; each status that d
   await saveLadder(db, [{ level: 'BRONZE', min: 0, bonus: 1000 }]);           // everybody has a level, so nobody needs a look
   const { win } = load(db);
   await win.VIEWS.pointsrep();
-  assert.deepEqual(keysOf(win), [...BASE_KEYS, 'level', 'amount', 'word', 'paidcol'], 'no status column: nothing to say');
+  assert.deepEqual(keysOf(win), [...BASE_KEYS, 'level', 'amount', 'word', 'paidcol', ...TEAMS_LAST], 'no status column: nothing to say');
   const T = win.PT_STATUS_TABLE_;
   assert.deepEqual(J(T), { below: 'Bado / Not yet', locked: 'Kimefungwa / Locked', unmeasured: 'Haijapimwa / Not measured', blacklisted: 'Amezuiwa / Blacklisted' }, 'only the four that need a look, in short');
   assert.equal(T.ok, undefined); assert.equal(T.noladder, undefined);

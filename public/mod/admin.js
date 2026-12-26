@@ -756,6 +756,12 @@ function acHrLine_(x){
   return '<div class="fldnote">HR: ' + esc(x.hr.name || '—') + ' · ' + esc(x.hr.id)
     + (x.hr.odd ? ' <span class="chip bad">jina haliendani / name does not match</span>' : '') + '</div>';
 }
+/* THE TEAMS COLUMN STANDS LAST, AFTER THE EDIT BUTTON (handbook Part 326)
+     "I hustle alot to scroll right the (Misimbo ya kuingia / Access codes) table list, please take the teams column list last after
+      edit button" -- the owner, 26 Dec 2026.
+   A code can hold twenty teams, and the list pushed the supervisor, the code and Edit off the right edge of the screen. Only the place
+   of the column changed: the cells, the role sorter (it finds rows by their attributes, never by a cell's place) and Edit are as they were.
+   The same day the owner gave it as a rule for every table that prints a list of teams: that column is the last one. */
 function acCard_(ac){
   var rows = (ac && ac.rows) || [];
   return '<div class="card"><div class="card-h">Misimbo ya kuingia / Access codes'
@@ -763,15 +769,15 @@ function acCard_(ac){
         + acSortSelect_(RSORT_CARDS[0], rows)
         + ' <button class="btn sm" id="newCode" style="margin-left:8px">+ Msimbo mpya / New code</button>'
         + ' <a href="/upload?admin=1" style="margin-left:8px">Pakia orodha / Upload a list &rarr;</a></span></div>'
-      + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Teams</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th></tr></thead><tbody id="acBody">'
+      + '<div class="scroll"><table><thead><tr><th>Name</th><th>Role</th><th>Msimamizi / Supervisor</th><th>Code</th><th></th><th>Teams</th></tr></thead><tbody id="acBody">'
       + rows.map(function(x, i){
           return '<tr data-aci="' + i + '" data-acr="' + esc(acRoleKey_(x)) + '"><td>'+esc(x.name)+(x.vacant ? ' <span class="chip mut">nafasi wazi / vacant</span>' : '')+acHrLine_(x)+'</td><td>'+(x.lost ? '<span class="chip bad">Simu imepotea / Lost phone</span>' : esc(x.role))+'</td>'
-            // A code with no team list, or an EMPTY one, holds every team (auth.js reads both that way): the cell says ALL for both, never a blank.
-            + '<td>'+(x.lost ? '&mdash;' : esc(x.teams && x.teams.length ? x.teams.join(', ') : 'ALL'))+'</td>'
             // The supervisor as a NAME -- the code it is stored as is a password.
             + '<td>'+(x.supervisorName ? esc(x.supervisorName) : (x.supervisor ? '<span class="chip bad">msimbo haupo / code gone</span>' : '—'))+'</td>'
             + '<td><code>'+esc(x.code)+'</code></td>'
-            + '<td class="r"><button class="btn sm ghost" data-code="'+esc(x.code)+'">Badili / Edit</button></td></tr>';
+            + '<td class="r"><button class="btn sm ghost" data-code="'+esc(x.code)+'">Badili / Edit</button></td>'
+            // LAST (see above). A code with no team list, or an EMPTY one, holds every team (auth.js reads both that way): the cell says ALL for both, never a blank.
+            + '<td>'+(x.lost ? '&mdash;' : esc(x.teams && x.teams.length ? x.teams.join(', ') : 'ALL'))+'</td></tr>';
         }).join('') + '</tbody></table></div></div>';
 }
 /** Put the visit's choice on ONE card that is on the page now: the dropdown's value, which rows show, their order, their S/N where
