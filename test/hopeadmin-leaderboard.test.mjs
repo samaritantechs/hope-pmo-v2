@@ -303,3 +303,140 @@ test('THE ROWS CARRY EXACTLY WHAT THE PAGE DRAWS, and never a phone, a staff ID 
   const text = JSON.stringify(d);
   for (const c of WHO_CODES()) assert.ok(!new RegExp('"' + c.code + '"').test(text), 'an access code is in the answer: ' + c.code);
 });
+
+/* ------------------------------------------------------------------------------------------------------------------------------------------------
+   THE ROLE SORTER (handbook Part 330).
+
+     "Role sorter infront of the phrase (Top 50 Maafisa wa Shambani / Top 50 Field Officers) please"                              -- the owner, 26 Dec 2026
+
+   A role asked for is answered with THE FIFTY OF THAT ROLE, ranked among that role: the cut is the server's, so the role of every ranked name is worked out
+   before it. The made-up company above, and a bigger one where every manager is below fifty officers. */
+const ROLE_KEYS = ['ok', 'pf', 'rows', 'weekOf', 'weekEnd', 'thisWeek', 'total', 'cut', 'all', 'roles', 'role'];
+test('THE ROLES OF THE WEEK: every role among the names that reached somebody, with how many, A to Z; an officer is a FIELD OFFICER whatever word the phone registered with; everybody is the list as it always was', async () => {
+  const d = await run(fakeDb(who(), { rpc: CALL_BOARD_RPC }));
+  assert.deepEqual(Object.keys(d), ROLE_KEYS, 'the answer\'s own fields, and nothing else');
+  assert.deepEqual(d.roles, [
+    { key: 'CREDIT', label: 'CREDIT', n: 1 },                 // no registration: the access code that carries the name
+    { key: 'FIELD OFFICER', label: 'FIELD OFFICER', n: 8 },   // seven phones on a team's code (registered as "Field Officer") and one name nothing knows
+    { key: 'GMO', label: 'GMO', n: 1 },
+    { key: 'MANAGER', label: 'MANAGER', n: 1 },               // registered as TEAM LEADER; the access code reads MANAGER
+    { key: 'OPM', label: 'OPM', n: 1 },
+    { key: 'PMO DATA', label: 'PMO DATA', n: 1 },
+    { key: 'RECOVERY', label: 'RECOVERY', n: 1 },             // a leader no code carries: the role the phone registered with
+  ]);
+  assert.equal(d.role, '', 'no role asked for: everybody');
+  assert.equal(d.all, 14); assert.equal(d.total, 14); assert.equal(d.cut, false);
+  assert.equal(d.roles.reduce((s, r) => s + r.n, 0), d.all, 'every name is under exactly one role');
+  assert.equal(d.rows.length, 14);
+});
+
+/** Fifty-five officers who each reached four to seven customers, and three managers who reached three, two and one: no manager is in everybody's fifty. */
+function big() {
+  const w = who();
+  const users = [], logs = [];
+  for (let i = 0; i < 55; i++) { const name = 'OFFICER ' + String(i).padStart(2, '0'); users.push(U(name, 'KONGOWE', 'Field Officer')); logs.push(...reach(name, 'KONGOWE', 4 + (i % 4))); }
+  [['MGR THREE', 3, 'Manager'], ['MGR TWO', 2, ' MANAGER '], ['MGR ONE', 1, 'manager']].forEach(([name, n, spelt], i) => {
+    users.push(U(name, 'GEITA', 'TEAM LEADER', { is_leader: true })); logs.push(...reach(name, 'GEITA', n));
+    w.access_codes.push({ code: 'MG' + i, name, role: spelt, teams: ['GEITA'], tabs: [] });           // one role, spelt three ways
+  });
+  return { ...w, call_users: users, call_logs: logs };
+}
+test('A ROLE ASKED FOR IS THE FIFTY OF THAT ROLE, RANKED AMONG THAT ROLE: three managers who are below fifty officers are on nobody\'s fifty, and are the whole of the managers\' list, in their own order', async () => {
+  const db = fakeDb(big(), { rpc: CALL_BOARD_RPC });
+  const all = await run(db);
+  assert.equal(all.rows.length, 50); assert.equal(all.total, 58); assert.equal(all.all, 58); assert.equal(all.cut, true);
+  assert.ok(all.rows.every(r => /^OFFICER /.test(r.name)), 'everybody\'s fifty holds no manager');
+  assert.deepEqual(all.roles, [{ key: 'FIELD OFFICER', label: 'FIELD OFFICER', n: 55 }, { key: 'MANAGER', label: 'MANAGER', n: 3 }], 'one role however its codes spell it');
+  const mgr = await run(db, ADMIN, { role: 'MANAGER' });
+  assert.deepEqual(Object.keys(mgr), ROLE_KEYS);
+  assert.deepEqual(mgr.rows.map(r => [r.name, r.reach, r.teamOrRole]), [['MGR THREE', 3, 'Manager'], ['MGR TWO', 2, 'MANAGER'], ['MGR ONE', 1, 'manager']], 'ranked among the managers; the Team cell is the role as each code spells it');
+  assert.equal(mgr.role, 'MANAGER'); assert.equal(mgr.total, 3); assert.equal(mgr.cut, false); assert.equal(mgr.all, 58, 'everybody is still counted for the first choice of the list');
+  assert.deepEqual(mgr.roles, all.roles, 'the roles of the week are the same whichever is asked for');
+  const fo = await run(db, ADMIN, { role: 'FIELD OFFICER' });
+  assert.equal(fo.rows.length, 50); assert.equal(fo.total, 55); assert.equal(fo.cut, true);
+  assert.deepEqual(fo.rows, all.rows, 'the officers\' fifty is everybody\'s fifty here, row for row');
+  for (const r of mgr.rows.concat(fo.rows)) assert.deepEqual(Object.keys(r), ['name', 'role', 'teamOrRole', 'zoneGmo', 'reach', 'dials', 'talk'], 'a role\'s rows carry what everybody\'s rows carry');
+});
+
+test('A ROLE IS COMPARED BLANKS ASIDE AND IN ANY CASE, as Roles & access compares it: however it is asked for', async () => {
+  const db = fakeDb(big(), { rpc: CALL_BOARD_RPC });
+  const want = (await run(db, ADMIN, { role: 'MANAGER' })).rows.map(r => r.name);
+  for (const asked of ['manager', '  Manager ', 'MANAGER', 'mAnAgEr']) {
+    const d = await run(db, ADMIN, { role: asked });
+    assert.deepEqual(d.rows.map(r => r.name), want, JSON.stringify(asked)); assert.equal(d.role, 'MANAGER');
+  }
+  for (const asked of ['field  officer', 'Field Officer']) assert.equal((await run(db, ADMIN, { role: asked })).total, 55, JSON.stringify(asked));
+  for (const none of ['', '   ', null, undefined]) assert.equal((await run(db, ADMIN, { role: none })).total, 58, 'no role is everybody: ' + JSON.stringify(none));
+});
+
+test('A ROLE NOBODY OF THE WEEK CARRIES is an empty list and not an error: the roles of the week are still listed and the answer says which role it is for', async () => {
+  const d = await run(fakeDb(big(), { rpc: CALL_BOARD_RPC }), ADMIN, { role: 'legal' });
+  assert.equal(d.ok, true);
+  assert.deepEqual(d.rows, []); assert.equal(d.total, 0); assert.equal(d.cut, false); assert.equal(d.role, 'LEGAL'); assert.equal(d.all, 58);
+  assert.deepEqual(d.roles.map(r => r.key), ['FIELD OFFICER', 'MANAGER']);
+  const long = await run(fakeDb(big(), { rpc: CALL_BOARD_RPC }), ADMIN, { role: 'x'.repeat(500) });
+  assert.equal(long.role.length, 80, 'what is echoed back is kept short'); assert.deepEqual(long.rows, []);
+});
+
+test('A LEADER WHOSE ROLE NOBODY KNOWS stands under a key of its own, last in the list, and can be asked for; the key can be no role\'s (a role\'s key is in capitals)', async () => {
+  const w = who();
+  w.call_users.push(U('MYSTERY LEADER', 'GEITA', null, { is_leader: true }));
+  w.call_logs.push(...reach('MYSTERY LEADER', 'GEITA', 2));
+  w.call_users.push(U('ODD ONE', 'GEITA', 'unknown', { is_leader: true }));              // a role somebody really typed as the word "unknown"
+  w.call_logs.push(...reach('ODD ONE', 'GEITA', 1));
+  const db = fakeDb(w, { rpc: CALL_BOARD_RPC });
+  const d = await run(db);
+  assert.deepEqual(d.roles[d.roles.length - 1], { key: 'unknown', label: '(cheo hakijulikani / role not known)', n: 1 }, 'last, after Z');
+  assert.ok(d.roles.some(r => r.key === 'UNKNOWN' && r.n === 1), 'a role typed as the word is a role like any other, in capitals');
+  const one = await run(db, ADMIN, { role: 'unknown' });
+  assert.deepEqual(one.rows.map(r => [r.name, r.teamOrRole]), [['MYSTERY LEADER', 'GEITA']], 'the Team cell of such a leader is the team, as before');
+  assert.equal(one.role, 'unknown');
+  assert.deepEqual((await run(db, ADMIN, { role: 'UNKNOWN' })).rows.map(r => r.name), ['ODD ONE']);
+});
+
+test('ANOTHER ROLE OF THE SAME WEEK READS NOTHING inside the minute: the week is kept whole and each role is cut from it', async () => {
+  const db = fakeDb(big(), { rpc: CALL_BOARD_RPC });
+  const seen = [];
+  const from = db.from.bind(db), rpc = db.rpc.bind(db);
+  db.from = name => { seen.push(name); return from(name); };
+  db.rpc = (name, args) => { seen.push('rpc:' + name); return rpc(name, args); };
+  await run(db, ADMIN, { role: 'MANAGER' });
+  assert.deepEqual(seen.slice().sort(), ['access_codes', 'call_users', 'rpc:call_board_rollup', 'teams'], 'cold, a role costs what everybody costs: the same four reads');
+  seen.length = 0;
+  await run(db, ADMIN, {}, NOW + 1000); await run(db, ADMIN, { role: 'FIELD OFFICER' }, NOW + 2000); await run(db, ADMIN, { role: 'LEGAL' }, NOW + 3000); await run(db, ADMIN, { role: 'MANAGER' }, NOW + 4000);
+  assert.deepEqual(seen, []);
+});
+
+test('WHAT IS KEPT IS NEVER CHANGED BY AN ANSWER: a role\'s answer, then everybody\'s, then the role\'s again are each what they were', async () => {
+  const db = fakeDb(big(), { rpc: CALL_BOARD_RPC });
+  const a = JSON.stringify(await run(db, ADMIN, { role: 'MANAGER' }));
+  const b = JSON.stringify(await run(db, ADMIN, {}, NOW + 1000));
+  assert.equal(JSON.stringify(await run(db, ADMIN, { role: 'MANAGER' }, NOW + 2000)), a);
+  assert.equal(JSON.stringify(await run(db, ADMIN, {}, NOW + 3000)), b);
+});
+
+test('TEAMS & STAFF CANNOT BE READ: the roles are the ones the phones registered with, and the answer SAYS so', async () => {
+  const d = await run(fakeDb(who(), { rpc: CALL_BOARD_RPC, missingTables: ['teams'] }));
+  assert.match(d.placeNote, /roles are the ones the phones registered with/);
+  assert.match(d.placeNote, /vyeo ni vile simu zilivyojisajili navyo/);
+  const keys = d.roles.map(r => r.key);
+  assert.ok(keys.includes('TEAM LEADER') && !keys.includes('MANAGER'), 'the manager\'s phone registered as TEAM LEADER, and no access code was read to say otherwise: ' + keys.join(', '));
+  assert.equal(d.roles.reduce((s, r) => s + r.n, 0), d.all);
+});
+
+test('THE SORTER IS THE SAME FOR EVERYBODY WHO HOLDS THE TAB, tells nothing but a role and a count, and a role\'s answer carries no code either', async () => {
+  const admin = await run(fakeDb(big(), { rpc: CALL_BOARD_RPC }), ADMIN, { role: 'MANAGER' });
+  const gmo = await run(fakeDb(big(), { rpc: CALL_BOARD_RPC }), NOT_ADMIN, { role: 'MANAGER' });
+  assert.deepEqual(gmo, admin, 'company-wide, like the list itself');
+  for (const r of admin.roles) assert.deepEqual(Object.keys(r), ['key', 'label', 'n']);
+  const text = JSON.stringify(admin);
+  for (const c of big().access_codes) assert.ok(!new RegExp('"' + c.code + '"').test(text), 'an access code is in the answer: ' + c.code);
+  await assert.rejects(run(fakeDb(big(), { rpc: CALL_BOARD_RPC }), NO_TAB, { role: 'MANAGER' }), 'no tab, no answer: a role does not open the door');
+});
+
+test('A WEEK THAT CANNOT BE HAD is answered as before, whatever role was asked for: withheld with its note, and nothing about roles', async () => {
+  const d = await run(fakeDb(big(), { rpc: CALL_BOARD_088_RPC }), ADMIN, { role: 'MANAGER' });
+  assert.equal(d.ok, false); assert.equal(d.pf, false); assert.match(d.note, /RUN-ME-092/); assert.equal(d.roles, undefined);
+  const future = await run(fakeDb(big(), { rpc: CALL_BOARD_RPC }), ADMIN, { weekOf: '2026-08-10', role: 'MANAGER' });
+  assert.equal(future.ok, false); assert.match(future.note, /has not come/);
+});

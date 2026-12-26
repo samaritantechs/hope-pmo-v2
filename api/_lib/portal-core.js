@@ -7848,8 +7848,10 @@ const HOPEADMIN_LEADERBOARD_SIZE = 50;
    phones it always made (five more columns of the same rows), for Teams & Staff with the access codes laid over it and for the access codes: the two memoised reads
    the tab's own list (hopeAdminList) makes when the tab opens (readTeamsAll, readCodesAll: fifteen seconds, shared while in flight), so opening the tab reads the
    database no more often than before. If they cannot be read the rank is given all the same, the two cells hold what the board itself knows, and the answer says so
-   (placeNote): the list never fails because a decoration could not be read. */
-const LB_PLACE_NOTE = 'Zone na GMO hazikusomeka sasa hivi kutoka Teams & Staff; orodha yenyewe ni sahihi. / The zone and the GMO could not be read from Teams & Staff just now; the list itself is right.';
+   (placeNote): the list never fails because a decoration could not be read. Since the role sorter (Part 330, below) the two cells are worked out for EVERY ranked
+   name of the week and not for the fifty alone, in memory from those same rows (the access codes are indexed by name once): no read more, and the week is kept whole
+   for the minute, so that each role asked for is cut from it. */
+const LB_PLACE_NOTE = 'Zone na GMO hazikusomeka sasa hivi kutoka Teams & Staff, na vyeo ni vile simu zilivyojisajili navyo; orodha yenyewe ni sahihi. / The zone and the GMO could not be read from Teams & Staff just now, and the roles are the ones the phones registered with; the list itself is right.';
 const lbWhen_ = v => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
 /** Does registration `a` speak for their shared name before `b`? (Not switched off first, then the later sync, then the later registration.) */
 function lbRegBetter_(a, b) {
@@ -7858,14 +7860,39 @@ function lbRegBetter_(a, b) {
   if (lbWhen_(a.last_sync) !== lbWhen_(b.last_sync)) return lbWhen_(a.last_sync) > lbWhen_(b.last_sync);
   return lbWhen_(a.registered_at) > lbWhen_(b.registered_at);
 }
-/** { teamOrRole, zoneGmo } of one name on the board. `teamRows` null = Teams & Staff could not be read: the zone cell is '' and the caller says so. */
-function lbWho_(name, boardTeam, reg, codes, teamRows) {
-  const txt = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
-  const me = K(name);
-  const mine = me ? (codes || []).filter(c => c && c.name != null && K(c.name) === me) : [];
+/* THE ROLE SORTER OF THE TOP 50 (handbook Part 330).
+     "Role sorter infront of the phrase (Top 50 Maafisa wa Shambani / Top 50 Field Officers) please"                              -- the owner, 26 Dec 2026
+   The board ranks everybody whose phone reached a portfolio customer in the week: the officers, and the leaders who ring. A role chosen gives THE FIFTY OF THAT
+   ROLE, ranked among that role by the board's own order, never that role's names picked out of everybody's fifty (a manager who is 80th of everybody is still
+   among the first of the managers, and was on no list at all). So the role of EVERY ranked name is worked out before the cut, in memory, from the rows the answer
+   already read (no read is added):
+     an OFFICER (a phone signed in on a team's code)   FIELD OFFICER: a team's code is the field officer's sign-in (FIELD_OFFICER_ROLE, auth.js);
+     a LEADER                                          the role the Team column prints for them (lbRole_: phoneRoleRead, the one reading of a phone's role);
+     a leader whose role nobody knows                  the key LB_ROLE_NONE, which is lower-case and so can be no role's key (a role's key is in capitals).
+   A role is compared as Roles & access compares it, blanks aside and in any case (lbRoleKey_). The answer's `roles` lists every role of the week with how many
+   of its names reached somebody, A to Z (the unknown last); `all` is everybody; `role` is the key the rows are for ('' = everybody); `total` and `cut` are of the
+   rows asked for. A role nobody of that week carries is an empty list, not an error. THE WEEK IS KEPT WHOLE for the minute (cachedAnswer), so another role of
+   the same week reads nothing. */
+const LB_ROLE_NONE = 'unknown';
+const LB_ROLE_NONE_LABEL = '(cheo hakijulikani / role not known)';
+const lbTxt_ = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+const lbRoleKey_ = v => lbTxt_(v).toUpperCase();
+/** The role the rows are asked for, as a key: '' for everybody. */
+const lbRoleWant_ = v => { const s = lbTxt_(v).slice(0, 80); return s === LB_ROLE_NONE ? LB_ROLE_NONE : s.toUpperCase(); };
+/** Is the name a leader, and what role is a leader read as? `mine` = the access codes that carry the name. An officer's role here is '' (the Team column prints
+    the team for them); so is that of a leader whose role nobody knows. */
+function lbRole_(name, reg, mine) {
+  mine = mine || [];
   const leader = reg ? !!reg.is_leader : mine.length > 0;
-  const team = txt(boardTeam) || txt(reg && reg.team);
-  const role = leader ? txt(phoneRoleRead({ name, role: reg ? reg.role : null }, codes)) : '';
+  return { mine, leader, role: leader ? lbTxt_(phoneRoleRead({ name, role: reg ? reg.role : null }, mine)) : '' };
+}
+/** The key the sorter files a name under (see above). */
+const lbSortKey_ = who => (who.leader ? (lbRoleKey_(who.role) || LB_ROLE_NONE) : FIELD_OFFICER_ROLE);
+/** { teamOrRole, zoneGmo } of one name on the board. `who` is lbRole_'s answer for the name. `teamRows` null = Teams & Staff could not be read: the zone cell
+    is '' and the caller says so. */
+function lbWho_(name, boardTeam, reg, who, teamRows) {
+  const { mine, leader, role } = who;
+  const team = lbTxt_(boardTeam) || lbTxt_(reg && reg.team);
   const teamOrRole = role || team;
   if (!teamRows) return { teamOrRole, zoneGmo: '' };
   if (leader) {
@@ -7908,7 +7935,8 @@ async function hopeAdminLeaderboard(db, user, args, nowMs) {
   const thisWeek = weekMondayKey(nowMs);
   if (asOf.future) return { ok: false, pf: null, rows: [], weekOf: mon, weekEnd: sun, thisWeek,
     note: 'Wiki hiyo bado haijafika. / That week has not come yet.' };
-  return cachedAnswer(db, 'hopeAdminLeaderboard|' + mon, user, nowMs, async () => {
+  // THE WHOLE WEEK, kept a minute: everybody who reached somebody, in rank order, each with the key of their role (the sorter above). The fifty asked for are cut from it below.
+  const week = await cachedAnswer(db, 'hopeAdminLeaderboard|' + mon, user, nowMs, async () => {
     /* REUSES callBoardFromDb_ -- the ONE place in this file that calls call_board_rollup (the test at
        test/call-board-rollup.test.mjs:695 holds that to exactly one call site, on purpose: two places
        asking the same function could drift apart on argument names, error handling or the stale-answer
@@ -7926,17 +7954,29 @@ async function hopeAdminLeaderboard(db, user, args, nowMs) {
       .filter(r => r && Number.isFinite(r.pfCalls) && r.pfCalls > 0)
       .map(r => ({ name: r.name, team: r.team, reach: r.pfCalls, dials: Number.isFinite(r.pfDials) ? r.pfDials : 0, talk: num(r.duration) }))
       .sort((a, b) => b.reach - a.reach || b.talk - a.talk || String(a.name).localeCompare(String(b.name)));
-    // Who each of the fifty is (lbWho_, above): asked for the fifty only, and after the rank, which never waits on it or fails with it.
+    // Who each name is (lbWho_, above) and the role the sorter files them under: after the rank, which never waits on it or fails with it.
     let teamRows = null, codes = [], placeNote = null;
     try { [teamRows, codes] = await Promise.all([readTeamsAll(db, nowMs), readCodesAll(db, nowMs)]); }
     catch (e) { teamRows = null; codes = []; placeNote = LB_PLACE_NOTE; }
-    const rows = ranked.slice(0, HOPEADMIN_LEADERBOARD_SIZE).map(r => {
-      const reg = regByName.get(K(r.name)) || null;
-      return { name: r.name, role: reg ? (reg.role || null) : null, ...lbWho_(r.name, r.team, reg, codes, teamRows), reach: r.reach, dials: r.dials, talk: r.talk };
+    const codesOf = new Map();                               // a name in capitals -> the access codes that carry it
+    for (const c of codes || []) { const n = c && c.name != null ? K(c.name) : ''; if (n) { if (!codesOf.has(n)) codesOf.set(n, []); codesOf.get(n).push(c); } }
+    const everyone = ranked.map(r => {
+      const n = K(r.name), reg = regByName.get(n) || null, who = lbRole_(r.name, reg, n ? codesOf.get(n) : null);
+      return { key: lbSortKey_(who),
+        row: { name: r.name, role: reg ? (reg.role || null) : null, ...lbWho_(r.name, r.team, reg, who, teamRows), reach: r.reach, dials: r.dials, talk: r.talk } };
     });
-    return { ok: true, pf: true, rows, weekOf: mon, weekEnd: sun, thisWeek,
-      total: ranked.length, cut: ranked.length > HOPEADMIN_LEADERBOARD_SIZE, ...(placeNote ? { placeNote } : {}) };
+    const per = new Map();
+    for (const e of everyone) per.set(e.key, (per.get(e.key) || 0) + 1);
+    const roles = [...per.entries()].map(([key, n]) => ({ key, label: key === LB_ROLE_NONE ? LB_ROLE_NONE_LABEL : key, n }))
+      .sort((a, b) => ((a.key === LB_ROLE_NONE) - (b.key === LB_ROLE_NONE)) || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+    return { ok: true, pf: true, weekOf: mon, weekEnd: sun, thisWeek, everyone, roles, ...(placeNote ? { placeNote } : {}) };
   });
+  if (!week || week.ok !== true) return week;
+  const want = lbRoleWant_(args && args.role);
+  const of = want ? week.everyone.filter(e => e.key === want) : week.everyone;
+  return { ok: true, pf: true, rows: of.slice(0, HOPEADMIN_LEADERBOARD_SIZE).map(e => e.row), weekOf: week.weekOf, weekEnd: week.weekEnd, thisWeek: week.thisWeek,
+    total: of.length, cut: of.length > HOPEADMIN_LEADERBOARD_SIZE, all: week.everyone.length, roles: week.roles, role: want,
+    ...(week.placeNote ? { placeNote: week.placeNote } : {}) };
 }
 
 /* =======================================================================================
