@@ -43,8 +43,10 @@ test('the card says nobody picks a name on the three request screens, who is rec
   assert.ok(!/\b\d{6,}\b/.test(card.text), 'no number of anybody\'s is in a card');
   // the older card of the same two screens ("my name is not on the list") no longer describes a list staff are shown
   const missing = K.CARDS.find(c => c.id === 'hr-request-name-missing');
-  assert.ok(missing && missing.text.length <= 380, 'inside the cap: ' + (missing && missing.text.length));
-  for (const part of [/show no name list: you are known by your Staff ID/, /HR's role for you must match Roles & access/, /your team needs a zone on Teams & Staff/, /Only admins and Customer service pick a name/])
+  assert.ok(missing && missing.text.length === 380, 'exactly the length it had: ' + (missing && missing.text.length));
+  // (handbook Part 334, 26 Dec 2026: customer service picks a name only while it signs in with its one code alone; signed in by Staff ID it is known like everybody else, so the card's
+  //  last sentence says so. The card is kept at exactly 380 characters: its length decides which third card rides with it.)
+  for (const part of [/show no name list: you are known by your Staff ID/, /HR's role for you must match Roles & access/, /your team needs a zone on Teams & Staff/, /Admins pick a name; Customer service too unless it signed in by Staff ID/])
     assert.ok(part.test(missing.text), 'the older card says ' + part);
 });
 test('the card is found by the way people ask, by the people who hold the screen, and by nobody else', () => {
@@ -112,7 +114,7 @@ test('what the card, the ready answers and the screens\' notes say is what the s
     const body = core.slice(at, core.indexOf('\nasync function ', at + 20) > 0 ? core.indexOf('\nasync function ', at + 20) : at + 9000);
     assert.ok(/advProof_\(db, user, /.test(body) && /advAsker_\(user, /.test(body), fn + ' reads the proof and asks the one rule');
   }
-  // "Only admins and Customer service pick a name": the list of names is sent to a sign-in that still chooses one, and to nobody else
+  // "Admins pick a name; Customer service too unless it signed in by Staff ID": the list of names is sent to a sign-in that still chooses one, and to nobody else
   assert.ok(/staff: asker\.pick \? staff : \[\]/.test(core), 'the names leave the server only for a sign-in that picks');
   assert.equal((core.match(/staff: asker\.pick \? staff : \[\]/g) || []).length, 2, 'on the advance page and on the leave page');
   assert.ok(/const ADV_PICK_WORDS = \{\s*admin: [^\n]+\n\s*cs: [^\n]+\n\s*old: /.test(core), 'three kinds of sign-in still choose: an admin, customer service, and a book that cannot prove anybody');

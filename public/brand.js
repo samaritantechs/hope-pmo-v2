@@ -242,3 +242,127 @@
   window.HOPESession = api;
 })();
 /* HOPESession:end */
+
+/* HOPEId:begin
+   A CODE THAT SEVERAL PEOPLE SHARE IS SIGNED IN WITH EACH PERSON'S OWN STAFF ID (api/_lib/own-id.js, handbook Part 334).
+
+     "so then ill give cs agents thier IDs and prevent their sign in without ID"                 -- the owner, 26 Dec 2026
+
+   Customer service is one access code for all its agents. Once the admin has named such a role in Settings, the server lets nobody in with the code alone: it answers the
+   sign-in with its words and the flag `needId`, and the person types their own staff ID in the box this draws under the code box. The page then sends ONE text where the
+   code always went: the code, the mark "~" and the staff ID (join and split: the twins of joinCred and splitCred in own-id.js, held equal by test/own-id.test.mjs). The
+   page keeps that pair where it kept the code, so every later request carries it and nothing else on a page changes.
+
+   A page marks its sign-in box `data-own-id` and calls four things: read() for what to send; ask(body) with a refusal; kept(sent, body) with the answer of a sign-in
+   that went through, for what to keep; and out(body) with the refusal of a page that was already open, for the words to draw. The box is drawn only when the server asked
+   for it, or at once on a device where a sign-in by staff ID went through last time or a page was put out for want of one (a shared office computer: the mark
+   `hopeIdAsk`); a device where nobody needs it never sees it. Nobody's staff ID is ever filled in for them: it is typed at each sign-in.
+   THIS FILE LOADS AFTER A PAGE'S OWN SCRIPT, so a refusal can arrive before it has: the page then leaves the refusal in `window.hopeIdBody`, and ready() below draws the
+   box for it the moment this file runs. A person is never told to enter a staff ID with no box to enter it in.
+   ES5-plain, like the rest of this file. */
+(function () {
+  var SEP = '~', FLAG = 'hopeIdAsk';
+  var NOTE = 'Staff ID yako mwenyewe. Inahitajika kwa msimbo unaotumiwa na watu wengi tu (mfano Customer Service); msimbo ukiwa wako peke yako, acha wazi. '
+    + '/ Your own staff ID. Needed only for a code that several people share (for example Customer Service); if the code is yours alone, leave this empty.';
+  function idKey(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
+  function join(code, id) { var c = String(code == null ? '' : code).trim(), k = idKey(id); return c && k ? c + SEP + k : c; }
+  function split(text) {
+    if (typeof text !== 'string') return { code: text, id: '' };
+    var at = text.lastIndexOf(SEP);
+    if (at < 1) return { code: text, id: '' };
+    var code = text.slice(0, at).trim(), id = idKey(text.slice(at + 1));
+    return code && id ? { code: code, id: id } : { code: text, id: '' };
+  }
+  function mark(on) { try { if (on) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch (e) {} }
+  function marked() { try { return localStorage.getItem(FLAG) === '1'; } catch (e) { return false; } }
+  /* The page's sign-in box (the one it marked), and where a box under it goes: after the wrapper the masking put round it (hopeSecrets, above), or after the box itself. */
+  function codeBox() { return document.querySelector('input[data-own-id]'); }
+  function spot(inp) { return inp.getAttribute('data-secret-on') ? inp.parentNode : inp; }
+  function idBox(inp) {
+    var next = inp && inp.parentNode ? spot(inp).nextSibling : null;
+    return next && next.getAttribute && next.getAttribute('data-own-id-box') ? next.firstChild : null;
+  }
+  function show(inp) {
+    if (!inp || !inp.parentNode) return null;
+    var have = idBox(inp);
+    if (have) return have;
+    var box = document.createElement('div');
+    box.setAttribute('data-own-id-box', '1');
+    var id = document.createElement('input');
+    id.type = 'text';
+    id.className = inp.className;                       // the page's own look for its code box
+    id.placeholder = 'Staff ID';
+    id.setAttribute('aria-label', 'Staff ID');
+    id.setAttribute('autocomplete', 'off');
+    id.setAttribute('autocorrect', 'off');
+    id.setAttribute('autocapitalize', 'characters');
+    id.setAttribute('spellcheck', 'false');
+    id.oninput = function () {
+      var v = id.value.toUpperCase();
+      if (v === id.value) return;
+      var a = id.selectionStart, b = id.selectionEnd;
+      id.value = v;
+      try { id.setSelectionRange(a, b); } catch (e) {}
+    };
+    // Enter in this box does what Enter in the code box does, by the page's own handler.
+    id.onkeydown = function (e) { if ((e.key === 'Enter' || e.keyCode === 13) && inp.onkeydown) inp.onkeydown(e); };
+    var note = document.createElement('div');
+    note.style.cssText = 'font-size:12px;line-height:1.4;opacity:.75;text-align:left;margin:0 0 12px';
+    note.textContent = NOTE;
+    box.appendChild(id);
+    box.appendChild(note);
+    // Where the page leaves no gap under its code box (the launcher: the portal's own sign-in leaves 12px), this box brings its own, so the two never touch.
+    var bare = false;
+    try { bare = !(parseFloat(window.getComputedStyle(inp).marginBottom) > 0); } catch (e) {}
+    if (bare) { box.style.marginTop = '10px'; id.style.marginBottom = '8px'; }
+    var at = spot(inp);
+    at.parentNode.insertBefore(box, at.nextSibling);
+    return id;
+  }
+  var last = null;                                      // what read() last handed the page: the code box's own text, and the staff ID beside it
+  var api = {
+    join: join,
+    split: split,
+    /* What the sign-in sends: the code box's text exactly as the page always read it (trimmed), and the staff ID after it when its box is on screen and filled. */
+    read: function () {
+      var inp = codeBox(), id = inp ? idBox(inp) : null;
+      last = { code: String(inp ? inp.value : '').trim(), id: idKey(id ? id.value : '') };
+      return join(last.code, last.id);
+    },
+    /* A sign-in the server refused. When it asks for the staff ID (needId) the box is drawn, and waits for it. */
+    ask: function (body) {
+      if (!body || body.needId !== true) return;
+      var id = show(codeBox());
+      if (id) { try { id.focus(); } catch (e) {} }
+    },
+    /* A sign-in the server accepted: what the page keeps. The pair, when the server says this sign-in is by the person's own staff ID (ownId); otherwise the code
+       box's own text and nothing after it, so that a device whose code needs no staff ID keeps exactly what it always kept, whatever was typed in the other box. The
+       device remembers which it was, for the next sign-in, and the staff ID does not stay in its box. */
+    kept: function (sent, body) {
+      var own = !!(body && body.ownId === true);
+      mark(own);
+      var inp = codeBox(), id = inp ? idBox(inp) : null;
+      if (id) id.value = '';
+      return own || !last || join(last.code, last.id) !== sent ? sent : last.code;
+    },
+    /* A page that was ALREADY OPEN when its code began to need a staff ID (a later request of it is refused with needId): the server's words, safe to draw as HTML, and
+       the device remembers to draw the box at its next sign-in, so the person is not asked for a staff ID twice. Empty for every other refusal: the page then says
+       what it always said. */
+    out: function (body) {
+      if (!body || body.needId !== true) return '';
+      mark(true);
+      return String(body.error || '').replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+    },
+    /* Draws the box at once on a device where the last sign-in was by staff ID, and for a refusal that came before this file had loaded (window.hopeIdBody: taken
+       once). A page that redraws its sign-in form calls it again; a drawn box is left alone. */
+    ready: function () {
+      var late = window.hopeIdBody;
+      if (late) { window.hopeIdBody = null; api.ask(late); }
+      if (marked()) show(codeBox());
+    }
+  };
+  window.HOPEId = api;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', api.ready);
+  api.ready();
+})();
+/* HOPEId:end */

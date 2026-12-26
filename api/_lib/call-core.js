@@ -18,6 +18,7 @@ import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
 import { staffIdClaim, takeStaffId, STAFF_ID_TAKEN_PHONE, STAFF_ID_NAME_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN, CALL_ID_NAME } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
+import { ownIdRoles, ownIdRolesKnown, ownIdRole, joinCred, OWN_ID_KEY, OWN_ID_WORDS } from './own-id.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
@@ -657,6 +658,35 @@ async function cardUnderName_(db, name) {
     return false;
   }
 }
+/* IS THIS A CODE THAT SEVERAL PEOPLE SHARE (own-id.js, handbook Part 334)? "so then ill give cs agents thier IDs and prevent their sign in without ID" -- the owner,
+   26 Dec 2026. The roles are a Settings row (OWN_ID_ROLES), nobody until the admin names one; a row that cannot be read names nobody. Whoever can open Settings is
+   never asked, and that is read only for a role that is named (linkExemptCode_).
+   READS ADDED TO /api/call, counted (CLAUDE.md section 1). Never on boot, sync, the bell or a list. At a LEADER's sign-in it is asked in two places only:
+     (1) where the sign-in is about to fail the staff ID test anyway (idRulesAtFault_, below): the row rides the ONE settings query that place already makes, so
+         nothing is added;
+     (2) where a personal link is about to be WRITTEN, the first time a code and a staff ID meet: one small row through the half-minute memo, because a shared code
+         must never be given one person's staff ID. A leader whose code already carries the ID they type (every sign-in after their first) reads nothing, as before.
+   And at the switch to the system (portalCode), for a handset that carries a staff ID: the same memo, asked beside the read that request already makes. */
+async function sharedCode_(db, row, nowMs) {
+  if (!ownIdRole(await ownIdRoles(db, nowMs), row.role)) return false;
+  return !(await linkExemptCode_(db, row, nowMs));
+}
+/* THE TWO RULES ABOUT A LEADER'S STAFF ID, ASKED TOGETHER WHERE A SIGN-IN IS ABOUT TO FAIL ONE: must this role type it (idRoleOf, Part 291), and is the code one that
+   several people share (Part 334)? ONE settings query for both rows, the one this place has made since Part 291 with one more key in it; what it read of the shared
+   codes is handed to that rule's own memo (ownIdRolesKnown), so the rule is decided by its ONE definition (sharedCode_) and reads nothing more. A row that cannot be
+   read refuses nobody: the call app never goes down over this (CLAUDE.md section 1). */
+async function idRulesAtFault_(db, row, nowMs) {
+  const out = { must: false, shared: false };
+  try {
+    const cfg = await settingsMany(db, [CALL_ID_KEY, OWN_ID_KEY]);
+    out.must = idRoleOf(row.role, cfg(CALL_ID_KEY));
+    ownIdRolesKnown(db, cfg(OWN_ID_KEY), nowMs);
+    out.shared = await sharedCode_(db, row, nowMs);
+  } catch (e) { /* nobody is refused by a table that would not answer */ }
+  return out;
+}
+/* The shared-code rule's words for what Part 291's test found wrong with the typed staff ID: the same three faults, sending the person to HR (own-id.js). */
+const ownIdWordsFor_ = fault => OWN_ID_WORDS[fault === CALL_ID_UNKNOWN ? 'unknown' : fault === CALL_ID_INACTIVE ? 'inactive' : 'blank'];
 async function register(db, [dev, name, team, accessCode, phone, passcode, staffId], nowMs, ctx) {
   dev = String(dev == null ? '' : dev).trim();
   if (!dev) throw new Error('Missing device id.');
@@ -665,7 +695,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
   if (!phoneD) throw new Error('Enter your phone number.');
   team = String(team == null ? '' : team).trim();
   const code = String(accessCode == null ? '' : accessCode).trim();
-  let role = 'OFFICER', leader = false, leaderTeams = null, staffIdResolved = null;
+  let role = 'OFFICER', leader = false, leaderTeams = null, staffIdResolved = null, ownIdKept = null;
   const teams = await teamList(db);
   if (code) {
     const { data: u } = await db.from('access_codes').select('*').eq('code', code).maybeSingle();
@@ -728,7 +758,12 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
       linkedCard = !typedStaffIdKey && !!leaderStaffRow;
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
         staffIdResolved = leaderStaffRow.id;
-        if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id) {
+        /* A CODE THAT SEVERAL PEOPLE SHARE (own-id.js, handbook Part 334) IS NEVER GIVEN ONE PERSON'S STAFF ID. Asked HERE, where a link is about to be written and
+           nowhere earlier (sharedCode_ counts the read): for such a code the staff ID the person typed, which HR holds and has not switched off, is kept on THIS
+           HANDSET's row (staffIdResolved, above) and on nothing else: no claim, no test of the name (a shared code's name is nobody's), no access_codes.staff_id; and
+           the answer says which ID it was (`ownId`), so the page can open the system with it. Every other leader's sign-in reads on exactly as before. */
+        if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id && await sharedCode_(db, u, nowMs)) ownIdKept = leaderStaffRow.id;
+        else if (typedStaffIdKey && u.staff_id !== leaderStaffRow.id) {
           /* A STAFF ID BELONGS TO ONE PERSON (handbook Part 244, 20 Dec 2026). On the owner's RUN-ME-120 answer two staff IDs each sat on two
              sign-ins of DIFFERENT names: a second manager had typed the first one's staff ID here and nothing looked. ONE small read of the
              access codes by the staff ID, made only where the write below is about to happen (a sign-in that types nothing, or the staff ID
@@ -751,7 +786,13 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     }
     // A role that must sign in with its staff ID is refused here, before anything of the handset is written; every other leader goes on as before.
     // A WRONG ID is always said to them; NOTHING typed only where there is a card to take an ID from (cardUnderName_).
-    if (typedFault && await idRequired_(db, u.role) && (typedStaffIdKey || linkedCard || await cardUnderName_(db, u.name))) throw new Error(typedFault);
+    // A CODE THAT SEVERAL PEOPLE SHARE (Part 334) is refused here too, whatever is on HR under the code's name: no staff ID, one HR does not hold, or one HR has
+    // switched off, in that rule's own words (get it from HR). Both rules come off the one settings query this place always made (idRulesAtFault_).
+    if (typedFault) {
+      const rule = await idRulesAtFault_(db, u, nowMs);
+      if (rule.shared) throw new Error(ownIdWordsFor_(typedFault));
+      if (rule.must && (typedStaffIdKey || linkedCard || await cardUnderName_(db, u.name))) throw new Error(typedFault);
+    }
     // A switched-off account must not be able to walk back in through the leader door. This
     // check existed only on the officer path, so a disabled handset re-registered happily and
     // then boot refused it -- which reached the user as "Registration did not complete. Try
@@ -906,7 +947,10 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
   /* A handset signed in with a LOST PHONE'S CODE (lost-phone.js) is a lost handset from this moment: it stays registered, sees nothing and goes on
      being heard. Its answer names it as its boot will: without the mark, and with no team of the person's. */
   if (isLostRole(role)) return { ok: true, userId: uid, name: lostShownName(name), team: null, leader, leaderTeams: LOST_SHOWN_TEAM };
-  return { ok: true, userId: uid, name, team, leader, leaderTeams: leaderTeams ? leaderTeams.join(',') : (leader ? 'ALL' : '') };
+  const done = { ok: true, userId: uid, name, team, leader, leaderTeams: leaderTeams ? leaderTeams.join(',') : (leader ? 'ALL' : '') };
+  // A shared code's person is told the staff ID they were signed in under, as HR holds it: the page keeps it with the code (call.html), so the way across to the portal
+  // asks for neither again. Their own ID, and never a code.
+  return ownIdKept ? { ...done, ownId: ownIdKept } : done;
 }
 
 /* ---------- lists ---------- */
@@ -4013,11 +4057,17 @@ async function portalCode(db, [dev], nowMs) {
     const t = rows.find(r => K(r.team) === K(cu.team));
     return t && t.team_code ? { ok: true, code: t.team_code, kind: 'team' } : { ok: false, error: 'NO_TEAM_CODE' };
   }
+  /* A CODE THAT SEVERAL PEOPLE SHARE (own-id.js, handbook Part 334): the portal signs that code in with the person's own staff ID, and this handset's row holds the
+     one its sign-in proved. So the pair goes across (joinCred), and the portal does not ask a second time. The staff ID is read off the row this request already
+     holds; the Settings row comes through the half-minute memo, asked BESIDE the read below and not after it, and only for a handset that carries a staff ID. A
+     handset with none is handed the code alone, and the portal asks. */
+  const named = cu.staff_id ? ownIdRoles(db, nowMs) : null;
   const { data, error } = await db.from('access_codes').select('code, name').ilike('name', String(cu.name || '~none~'));
   if (error) throw new Error(error.message);
   const mine = (data || []).filter(c => K(c.name) === K(cu.name));
-  return mine.length === 1 ? { ok: true, code: mine[0].code, kind: 'access' }
-    : { ok: false, error: mine.length ? 'AMBIGUOUS_NAME' : 'NO_CODE' };
+  if (mine.length !== 1) return { ok: false, error: mine.length ? 'AMBIGUOUS_NAME' : 'NO_CODE' };
+  const own = named && ownIdRole(await named, cu.role) ? cu.staff_id : '';
+  return { ok: true, code: joinCred(mine[0].code, own), kind: 'access' };
 }
 
 /* =======================================================================================

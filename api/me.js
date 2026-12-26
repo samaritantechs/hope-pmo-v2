@@ -3,6 +3,7 @@ import { supabase } from './_lib/supabase.js';
 import { authCodeResolvedPortal, linkedStaffName, withApi } from './_lib/auth.js';
 import { isSystemOpen, isAdminUser } from './_lib/system-gate.js';
 import { requireLinkAllowed, evidenceOf } from './_lib/link-gate.js';
+import { requireOwnId } from './_lib/own-id.js';
 import { canSwitchWorkspace } from './_lib/workspace.js';
 import { withoutIdleApprovalTab } from './_lib/adv-approver.js';
 import { zoneOfSignIn } from './_lib/zone.js';
@@ -36,6 +37,11 @@ export default withApi(async (req, res) => {
      kept half a minute, and none at all for a request that comes from the app. A lost phone's code was answered above and is never asked this. */
   await requireLinkAllowed(supabase, user, evidenceOf(req));
   const admin = isAdminUser(user);
+  /* A CODE THAT SEVERAL PEOPLE SHARE IS SIGNED IN WITH EACH PERSON'S OWN STAFF ID (own-id.js, handbook Part 334): "prevent their sign in without ID"
+     -- the owner, 26 Dec 2026. A role the admin named in Settings is refused HERE, beside the web-link rule and before anything else is read, when no
+     staff ID came with the code, or one HR does not hold or has switched off, in words every sign-in box shows (401, `needId`). Nobody named, nobody is
+     asked: one small settings read, kept half a minute. */
+  await requireOwnId(supabase, user);
   /* WHOSE ZONE, beside the name ("MARK II - \"LAKE ZONE\"") -- see _lib/zone.js for the rule.
      Asked for by the sign-in alone (?zone=1): the page's version checks call this route every
      few minutes and must go on reading exactly what they read. Started here and awaited at the
@@ -74,6 +80,9 @@ export default withApi(async (req, res) => {
     teamCount: user.teams ? user.teams.length : null,
     // A view-only code: the page does not offer, and does not quietly ask for, anything that writes (the Teams & Staff screen's leaders sync).
     readOnly: !!user.readOnly,
+    // A code that several people share, signed in with this person's own staff ID (own-id.js): the page then keeps the pair it sent (brand.js HOPEId), and the
+    // name beside the sign-in is the PERSON's, as HR holds it for that staff ID (for showing, never for finding, as linkedName is). Only then.
+    ...(user.ownId ? { ownId: true, ...(user.person && user.person.name ? { name: user.person.name } : {}) } : {}),
     ...(zoneAsked ? await zoneAsked : {}),   // zone: 'LAKE ZONE' or '', zones: [...] -- only when asked
     ...(starsAsked ? await starsAsked : {}), // stars: 1-5 or null, starsPct: a number or null -- only when asked, never for the admin
     tabs,

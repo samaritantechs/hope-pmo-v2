@@ -45,6 +45,7 @@ import { audited, auditList, AUDITED } from './audit.js';
 import { recordPerformance, performanceHistory, booksHistory, recordsFor } from './performance.js';
 import { isSystemOpen, clearSystemOpenCache, readsAsOpen, isAdminUser } from './system-gate.js';
 import { LINK_KEY, LINK_MAX_ROLES, parseLinkRoles, roleKey, clearLinkRolesCache } from './link-gate.js';
+import { OWN_ID_KEY, parseOwnIdRoles, clearOwnIdCache } from './own-id.js';
 import { isAdvApprover } from './adv-approver.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. Its own
    file since the shared dashboard reads it too -- see the header of adjustments.js. */
@@ -3037,8 +3038,29 @@ const ADV_PICK_WORDS = {
   cs: 'Chagua jina lako kwenye orodha ya mawakala. / Pick your name from the agents\' roster.',
   old: 'Chagua jina lako kwenye orodha. / Pick your name from the list.',
 };
+/** THE PERSON A SHARED CODE'S SIGN-IN NAMED (own-id.js, handbook Part 334) -- "so then ill give cs agents thier IDs and prevent their sign in without ID" (the owner,
+    26 Dec 2026). Once the admin has named a role in Settings (customer service's, by the order), nobody signs in with its one code alone: the door checked the staff ID
+    that came with the code (found on HR staff data, not Inactive) and marked the sign-in with it (`user.ownId`). That ID is the proof here, as a handset's is for a team
+    code and a link for a personal code: the Active record it names (the same columns the other two proofs read, by its key) and, for customer service, whether the name
+    HR holds is on the call-agents roster, the list its people were chosen off until now (advAsker_ takes either as the sign that the record is one this code may file
+    for). One small read, two for customer service, in one wave, for a sign-in that carries a staff ID and for nobody else. Nothing is read of the CODE: a shared code
+    carries nobody's link. Never throws: a read that failed is NOT KNOWN (null). */
+async function advOwnProof_(db, id, cs) {
+  const record = async () => {
+    try {
+      const { data: s, error } = await db.from('staff_registry').select('id, name, role, zone, status, bank, account').eq('id', id).maybeSingle();
+      if (error) return null;
+      if (!s || K(s.status) === 'INACTIVE') return { state: 'unusable' };
+      return { state: 'ok', row: { id: s.id, name: s.name, role: s.role || '', zone: s.zone || '', bank: s.bank || '', account: s.account || '' } };
+    } catch (e) { return null; }
+  };
+  const roster = async () => { try { return await advRead_(() => db.from('call_agents').select('names')); } catch (e) { return null; } };
+  const [got, agents] = await Promise.all([record(), cs ? roster() : null]);
+  return { kind: 'own', got, onRoster: !!(got && got.state === 'ok' && advOnRoster_(agents, got.row.name)) };
+}
 async function advProof_(db, user, dev) {
   const admin = isAdminUser(user), cs = advCustomerService_(user);
+  if (user.ownId) return advOwnProof_(db, user.ownId, cs);                // a shared code signed in with a staff ID (own-id.js): the ID is the proof
   if (admin || cs) return null;                                           // they choose a name: nothing is read for them
   if (user.teamCode) return { kind: 'device', got: await advDeviceState_(db, dev) };
   if (!advPersonalCode_(user, admin, cs)) return { kind: 'none' };        // a view-only code that holds no Settings: nobody's own, and it files nothing
@@ -3047,6 +3069,17 @@ async function advProof_(db, user, dev) {
 function advAsker_(user, proof, zones) {
   const out = (by, row, why, pick) => ({ by, row, why, pick });
   if (isAdminUser(user)) return out(null, null, null, 'admin');
+  if (proof && proof.kind === 'own') {
+    /* A SHARED CODE SIGNED IN WITH A STAFF ID (handbook Part 334): NOBODY CHOOSES A NAME. The record that ID names is the asker when it is one this code may file for:
+       HR's role for it reads as the code's, OR (customer service) its name is on the call-agents roster the code's people were chosen off, either, because that roster
+       never asked HR's role; and the zone rule every request keeps. Otherwise the person is told why, in the words the other proofs use. */
+    const o = proof.got;
+    if (!o) return out(null, null, 'retry', null);
+    if (o.state !== 'ok') return out(null, null, 'unusable', null);
+    return (advRoleSame_(o.row.role, user.role) || proof.onRoster) && (advZoneOk_(zones, o.row.zone) || advDeptZone_(o.row.zone))
+      ? out('own', o.row, null, null) : out(null, null, 'roster', null);
+  }
+  // Customer service whose role is not named in Settings (own-id.js) still chooses a name off the call-agents roster with its one code, exactly as before.
   if (advCustomerService_(user)) return out(null, null, null, 'cs');
   if (!proof || proof.kind === 'none') return out(null, null, 'viewonly', null);
   const g = proof.got;
@@ -3127,7 +3160,7 @@ async function advRequestPage(db, user, { staffId, staffName, dev } = {}, nowMs 
   const roleNote = !admin && !cs && on && !staff.length && zoneStaff.length
     ? `Hakuna jina la wadhifa ${user.role} kwenye rejista ya zone yako; rejista inaandika wadhifa kama: ${spellings.join(', ')}. HR aandike ROLE kama Nafasi na ruhusa inavyouita. `
       + `/ No name with role ${user.role} on your zone's registry; the registry spells roles as: ${spellings.join(', ')}. HR should set ROLE there as Roles & access spells it.`
-    : (cs && on && !staff.length ? 'Hakuna majina kwenye orodha ya mawakala wa simu (Settings → Call agents). / No names on the call-agents roster yet (Settings → Call agents).' : null);
+    : (cs && !(proof && proof.kind === 'own') && on && !staff.length ? 'Hakuna majina kwenye orodha ya mawakala wa simu (Settings → Call agents). / No names on the call-agents roster yet (Settings → Call agents).' : null);
   // A request with no zone (customer service, a department) is nobody's to hide: it belongs
   // to the role.
   const month = todayKey(nowMs).slice(0, 7);
@@ -3193,8 +3226,9 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
   let staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
   const admin = isAdminUser(user);
-  // A sign-in that chooses a name (an admin, customer service) and sent none is refused before anything is read, as it always was.
-  if ((admin || cs) && !staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[admin ? 'admin' : 'cs']);
+  // A sign-in that chooses a name (an admin, customer service) and sent none is refused before anything is read, as it always was. Customer service that signed in
+  // with a staff ID (own-id.js, handbook Part 334) chooses nobody: the proof below says who is asking.
+  if ((admin || (cs && !user.ownId)) && !staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[admin ? 'admin' : 'cs']);
   // The amounts are read FRESH, as the month is (handbook Part 204): a removed amount must not be asked for after its save, on any server. Since Part 206 the amounts are two
   // settings (the general list and the roles' own lists), so the three rows are read in ONE query (settingsFresh_) where the two were two.
   // An admin is offered every name, so an admin's request goes by the picked staff's own role (advAmtRoleOf_), which needs the roles' names: the routing table this function
@@ -3229,12 +3263,13 @@ async function advRequest(db, user, p, nowMs = Date.now()) {
        name's registry row carries whatever role HR typed). So a request made up by hand could ask for a field officer or a manager under the customer-service code: at the
        customer-service list's amounts, sent to the customer-service desk, and taking that person's one request of the month. Now the registry row a staff ID names must
        carry a roster name, matched exactly as the screen matches them (K of the two names). One small read, for that code alone, beside the registry read. */
+    // A person customer service's sign-in PROVED (handbook Part 334) was judged by advAsker_ already (HR's role, or the roster): the roster is not asked a second time.
     const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(),
-      cs ? advRead_(() => db.from('call_agents').select('names')) : null]);
+      cs && !asker.by ? advRead_(() => db.from('call_agents').select('names')) : null]);
     const { data: row, error: sErr } = got;
     if (sErr) { if (advMissing_(sErr)) throw badRequest(ADV_NOTE); throw new Error(sErr.message); }
     s = row;
-    if (cs && s && !advOnRoster_(agents, s.name)) throw badRequest(ADV_NOT_ON_ROSTER);
+    if (cs && !asker.by && s && !advOnRoster_(agents, s.name)) throw badRequest(ADV_NOT_ON_ROSTER);
   }
   if (!s) throw badRequest('Jina hilo halipo kwenye orodha ya wafanyakazi. / That staff is not in the registry.');
   if (K(s.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / This staff is marked inactive.');
@@ -3869,7 +3904,7 @@ async function leaveRequestPage(db, user, { staffId, staffName, dev } = {}, nowM
   const roleNote = !admin && !cs && on && !staff.length && zoneStaff.length
     ? `Hakuna jina la wadhifa ${user.role} kwenye rejista ya zone yako; rejista inaandika wadhifa kama: ${spellings.join(', ')}. HR aandike ROLE kama Nafasi na ruhusa inavyouita. `
       + `/ No name with role ${user.role} on your zone's registry; the registry spells roles as: ${spellings.join(', ')}. HR should set ROLE there as Roles & access spells it.`
-    : (cs && on && !staff.length ? 'Hakuna majina kwenye orodha ya mawakala wa simu (Settings → Call agents). / No names on the call-agents roster yet (Settings → Call agents).' : null);
+    : (cs && !(proof && proof.kind === 'own') && on && !staff.length ? 'Hakuna majina kwenye orodha ya mawakala wa simu (Settings → Call agents). / No names on the call-agents roster yet (Settings → Call agents).' : null);
   const today = todayKey(nowMs);
   const hist = leaveExpireView_((history0 || []).concat(deptHist0 || []).filter(r => !r.zone || advZoneOk_(zones, r.zone)), today);
   if (hist.stale) await leaveExpireOld_(db, today);
@@ -3912,8 +3947,9 @@ async function leaveRequest(db, user, p, nowMs = Date.now()) {
   let staffName = String(p.staffName || '').trim();
   const cs = advCustomerService_(user);
   const admin = isAdminUser(user);
-  // A sign-in that chooses a name (an admin, customer service) and sent none is refused before anything is read, as it always was.
-  if ((admin || cs) && !staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[admin ? 'admin' : 'cs']);
+  // A sign-in that chooses a name (an admin, customer service) and sent none is refused before anything is read, as it always was. Customer service that signed in
+  // with a staff ID (own-id.js, handbook Part 334) chooses nobody: the proof below says who is asking.
+  if ((admin || (cs && !user.ownId)) && !staffId && !(cs && staffName)) throw badRequest(ADV_PICK_WORDS[admin ? 'admin' : 'cs']);
   const start = advDate_(p.startDate), end = advDate_(p.endDate);
   if (!start || !end) throw badRequest('Weka tarehe ya kuanza na kurudi. / Pick the start and return date.');
   if (end < start) throw badRequest('Tarehe ya kurudi haiwezi kuwa kabla ya kuanza. / The return date cannot be before the start date.');
@@ -3939,12 +3975,13 @@ async function leaveRequest(db, user, p, nowMs = Date.now()) {
     s = reg.find(r => K(r.status) !== 'INACTIVE') || { id: null, name: hit, role: 'CUSTOMER SERVICE', zone: null, status: 'Active' };
   } else {
     // The customer-service code asks for names of its roster, by staff ID too: the rule advRequest states (handbook Part 206, addendum 1), for the same reason.
+    // (a person customer service's sign-in proved was judged by advAsker_ already: handbook Part 334)
     const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(),
-      cs ? leaveRead_(() => db.from('call_agents').select('names')) : null]);
+      cs && !asker.by ? leaveRead_(() => db.from('call_agents').select('names')) : null]);
     const { data: row, error: sErr } = got;
     if (sErr) { if (leaveMissing_(sErr)) throw badRequest(LEAVE_NOTE); throw new Error(sErr.message); }
     s = row;
-    if (cs && s && !advOnRoster_(agents, s.name)) throw badRequest(ADV_NOT_ON_ROSTER);
+    if (cs && !asker.by && s && !advOnRoster_(agents, s.name)) throw badRequest(ADV_NOT_ON_ROSTER);
   }
   if (!s) throw badRequest('Jina hilo halipo kwenye orodha ya wafanyakazi. / That staff is not in the registry.');
   if (K(s.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / This staff is marked inactive.');
@@ -8839,10 +8876,11 @@ async function bundleWho_(db, user, p, teamRows) {
     const reg = (await advRead_(() => db.from('staff_registry').select('*').ilike('name', hit).limit(2))) || [];
     s = reg.find(r => K(r.status) !== 'INACTIVE') || { id: null, name: hit, role: 'CUSTOMER SERVICE', zone: null, status: 'Active' };
   } else {
-    const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(), cs ? advRead_(() => db.from('call_agents').select('names')) : null]);
+    // (a person customer service's sign-in proved was judged by advAsker_ already: handbook Part 334)
+    const [got, agents] = await Promise.all([db.from('staff_registry').select('*').eq('id', staffId).maybeSingle(), cs && !proved ? advRead_(() => db.from('call_agents').select('names')) : null]);
     if (got.error) { if (advMissing_(got.error)) return no('registry', ADV_NOTE); throw new Error(got.error.message); }
     s = got.data;
-    if (cs && s && !advOnRoster_(agents, s.name)) return no('roster', ADV_NOT_ON_ROSTER);
+    if (cs && !proved && s && !advOnRoster_(agents, s.name)) return no('roster', ADV_NOT_ON_ROSTER);
   }
   if (!s) return no('notfound', 'Jina hilo halipo kwenye orodha ya wafanyakazi. / That staff is not in the registry.');
   if (K(s.status) === 'INACTIVE') return no('inactive', 'Staff huyu si active. / This staff is marked inactive.');
@@ -11930,6 +11968,17 @@ async function settingSet(db, user, p) {
     if (bad.length) throw badRequest('Sehemu hizi hazisomeki: ' + bad.map(b => '"' + b + '"').join(' ; ') + '. Andika kila sehemu kama "cheo: vyeo anavyoona", mfano Manager: Officer, Bike. Hakuna kilichohifadhiwa. '
       + '/ These parts cannot be read: ' + bad.map(b => '"' + b + '"').join(' ; ') + '. Write each part as "role: the roles it sees", for example Manager: Officer, Bike. Nothing was saved.');
   }
+  /* THE ROLES WHOSE PEOPLE SIGN IN WITH THEIR OWN STAFF ID (own-id.js, handbook Part 334) are typed here as text too, and a name that is no role would do NOTHING, in
+     silence: the admin would believe the rule was on. So a name that no role carries is refused, by name, with nothing saved. Read only on a save of this one row. */
+  if (p.key === OWN_ID_KEY) {
+    const typed = parseOwnIdRoles(p.value);
+    if (typed.length) {
+      const known = new Set((await linkRolesRead_(db)).all.map(r => roleKey(r.role)));
+      const bad = typed.filter(n => !known.has(roleKey(n)));
+      if (bad.length) throw badRequest('Hakuna wadhifa unaoitwa: ' + bad.map(b => '"' + b + '"').join(', ') + '. Andika wadhifa kama Nafasi na ruhusa inavyouita. Hakuna kilichohifadhiwa. '
+        + '/ There is no role called: ' + bad.map(b => '"' + b + '"').join(', ') + '. Type the role as Roles & access spells it. Nothing was saved.');
+    }
+  }
   const { error } = await db.from('settings').upsert({ key: p.key, value: String(p.value == null ? '' : p.value) }, { onConflict: 'key' });
   noteSettingsWritten(db);
   if (error) throw new Error(error.message);
@@ -11939,6 +11988,7 @@ async function settingSet(db, user, p) {
      whether it took -- so writing any setting drops the cache. */
   clearSystemOpenCache(db);
   clearLinkRolesCache(db);                 // the picked roles of the link rule are a settings row too (link-gate.js): a row edited by hand takes effect at once
+  clearOwnIdCache(db);                     // and so are the roles that sign in with their own staff ID (own-id.js)
   /* The company phone register's own settings memo (device-core.js's readBeatSettings) is a
      SEPARATE cache from the one just dropped above -- a different module, a different WeakMap
      -- so an admin editing DEVICE_LOCK_BRAND or DEVICE_BEAT_SECONDS here would otherwise wait
@@ -11962,6 +12012,7 @@ async function settingDelete(db, user, p) {
   if (error) throw new Error(error.message);
   clearSystemOpenCache(db);
   clearLinkRolesCache(db);                 // as in settingSet: the link rule's row may be the one that went
+  clearOwnIdCache(db);                     // or the row of the roles that sign in with their own staff ID (own-id.js)
   noteDeviceSettingsWritten(db);           // see the note beside settingSet's own call
   return { key, deleted: true };
 }
@@ -19023,6 +19074,10 @@ async function leaderPhoneSet(db, user, p) {
    it. db/RUN-ME-114 is the column; a database that has not run it refuses here with words
    naming the file, rather than writing silently into nothing. */
 async function leaderStaffIdSet(db, user, p) {
+  // A CODE THAT SEVERAL PEOPLE SHARE CARRIES NOBODY'S STAFF ID (own-id.js, handbook Part 334): its people are known by the ID each signs in with, and a link written on
+  // the code would name one of them for all of them. Refused before anything is read.
+  if (user && user.ownId) throw badRequest('Msimbo huu unatumiwa na watu wengi, kwa hiyo Staff ID haihifadhiwi juu yake: umeshatambuliwa kwa Staff ID uliyoingia nayo. '
+    + '/ This code is shared by several people, so no staff ID is saved on it: you are already recognised by the staff ID you signed in with.');
   const staffIdKey = K(String((p && p.staffId) || '').trim()).replace(/\s+/g, '');
   if (!staffIdKey) throw badRequest('Weka namba yako ya utambulisho (Staff ID). / Type your staff ID.');
   const { data: staffRow, error: e1 } = await db.from('staff_registry').select('id, name, status').eq('id', staffIdKey).maybeSingle();

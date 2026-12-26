@@ -733,7 +733,7 @@
   <div class="box">
     <h2>HOPE PMO</h2>
     <p>Weka msimbo wako wa kuingia. / Enter your access code.</p>
-    <input id="code" placeholder="Access code" autocomplete="off" data-secret>
+    <input id="code" placeholder="Access code" autocomplete="off" data-secret data-own-id>
     <button class="btn w" id="inBtn">Ingia / Sign in</button>
     <div id="inErr" style="color:var(--bad);font-size:12.5px;margin-top:10px"></div>
     <a href="/" style="display:block;text-align:center;margin-top:14px;font-size:12.5px;color:var(--mut)">&larr; Menu</a>
@@ -986,7 +986,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-26-h';
+var BUILD = '2026-12-26-i';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1064,8 +1064,8 @@ function srv(fn, args){
         store('hopeCode', null);
         VC.store = {}; if (VC.watch) VC.watch.ok = false;
         document.body.innerHTML = '<div class="msg" style="padding:40px;text-align:center;line-height:1.8">'
-          + 'Msimbo wako si wa sasa &mdash; umetolewa nje.<br>'
-          + 'Your access code is no longer current &mdash; you have been signed out.<br><br>'
+          + (window.HOPEId && HOPEId.out(x.body) || 'Msimbo wako si wa sasa &mdash; umetolewa nje.<br>'
+          + 'Your access code is no longer current &mdash; you have been signed out.') + '<br><br>'
           + '<a class="btn" href="/">Ingia upya / Sign in</a></div>';
         throw new Error((x.body && x.body.error) || 'Msimbo si sahihi. / That code is not current.');
       }
@@ -1143,7 +1143,7 @@ function srvOther_(server, code, fn, args){
 
 /* ----------------------------------------------------------- sign in */
 function signIn(){
-  var code = $('#code').value.trim();
+  var code = window.HOPEId ? HOPEId.read() : $('#code').value.trim();
   if (!code){ $('#inErr').textContent='Weka msimbo. / Enter your code.'; return; }
   $('#inBtn').disabled = true; $('#inBtn').textContent = 'Inaingia…';
   fetch('/api/me?code='+encodeURIComponent(code)+'&zone=1&via='+hopeVia_())
@@ -1151,13 +1151,12 @@ function signIn(){
     .then(function(x){
       $('#inBtn').disabled=false; $('#inBtn').textContent='Ingia / Sign in';
       if (x.status<200||x.status>=300||x.body.ok===false){ signInSaid_(x.body); return; }
+      if (window.HOPEId) code = HOPEId.kept(code, x.body);
       S.code = code; store('hopeCode', code); pushOfficerCode_(code); start(x.body);
     })
-    /* A SERVER THAT ANSWERED BADLY IS NOT A MISSING NETWORK, and telling somebody to check
-       their connection when the connection is fine sends them looking in the wrong place --
-       which is exactly what happened at 8am with Supabase serving 296,000 requests. readJson_
-       throws a described error for a non-JSON reply; only a fetch that never completed is
-       genuinely "no connection". */
+    /* A SERVER THAT ANSWERED BADLY IS NOT A MISSING NETWORK, and "check your connection" would
+       send people to the wrong place: readJson_ throws a described error for a non-JSON reply,
+       and only a fetch that never completed is "no connection". */
     .catch(function(e){
       $('#inBtn').disabled=false; $('#inBtn').textContent='Ingia / Sign in';
       var m = String((e && e.message) || e);
@@ -1166,10 +1165,11 @@ function signIn(){
         : ('Hakuna mtandao / no connection. (' + m + ')');
     });
 }
-/** What the sign-in box says when the server refuses: its own words; and for a role that signs in through the app only (appOnly), the way to the app. */
+/** What the sign-in box says when the server refuses: its own words; an app-only role (appOnly) gets the way to the app, a shared code (needId) the Staff ID box. */
 function signInSaid_(body){
   var el = $('#inErr');
   el.textContent = (body && body.error) || 'Msimbo si sahihi.';
+  if (window.HOPEId) HOPEId.ask(body); else window.hopeIdBody = body;
   if (body && body.appOnly === true) {
     var a = document.createElement('a');
     a.id = 'apkGetIn'; a.href = '/'; a.style.display = 'none'; a.style.marginTop = '8px'; a.style.textDecoration = 'none'; a.className = 'btn w';
@@ -8425,10 +8425,10 @@ function wireForms(){
   applyLang(load('hopeLang') || 'sw');
   var saved = load('hopeCode');
   if (!saved) return;
-  /* A NEW WEEK HAS BEGUN SINCE THIS CODE WAS LAST TYPED IN: do not even ask the server to
-     restore it -- clear it and show the blank box, so the person has to type it again (see
-     lastFridayKey_ above). Checked BEFORE the network call, not after: a stored code that fails
-     this is not "signed in" at all, whatever /api/me might still say about it. */
+  /* A NEW WEEK HAS BEGUN SINCE THIS CODE WAS LAST TYPED IN: the server is not even asked to
+     restore it. It is cleared and the blank box shown, so the person types it again (see
+     lastFridayKey_ above). Checked BEFORE the network call: a stored code that fails this is
+     not "signed in" at all, whatever /api/me says of it. */
   if (!weekStillOk_()) {
     store('hopeCode', null); store('hopeCodeWeek', null); pushOfficerCode_('');
     $('#inErr').textContent = 'Wiki mpya imeanza: tafadhali ingia tena. / A new week has begun: please sign in again.';
@@ -8442,7 +8442,7 @@ function wireForms(){
     .then(function(x){
       if (x.status>=200 && x.status<300 && x.body.ok!==false) { pushOfficerCode_(saved); start(x.body); }
       else { helperForget_(); store('hopeCode', null); pushOfficerCode_(''); $('#code').value=''; $('#signin').classList.remove('booting'); }
-      if (x.body && x.body.appOnly === true) signInSaid_(x.body);       // a role that signs in through the app only is told so, not left at an empty box
+      if (x.body && (x.body.appOnly === true || x.body.needId)) signInSaid_(x.body);   // told why
     })
     .catch(function(){ $('#signin').classList.remove('booting'); });   // no answer: the box is the way back in
 })();

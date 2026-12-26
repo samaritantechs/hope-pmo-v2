@@ -215,9 +215,12 @@ export function auditWrite(db, row) {
 export async function audited(db, user, fn, args, run) {
   if (!AUDITED.has(fn)) return run();
   const started = Date.now();
+  /* A CODE THAT SEVERAL PEOPLE SHARE is signed in with each person's own staff ID (own-id.js, handbook Part 334), and the record then names THAT PERSON: the name HR
+     holds for the ID (the ID itself where HR's list could not be read just then), and the code's own name after it. Every other sign-in is written exactly as before. */
+  const who = user && user.ownId ? ((user.person && user.person.name) || user.ownId) + ' (' + (user.name || '') + ')' : (user && user.name);
   const base = {
     actor_code: short(user && user.code),
-    actor_name: short(user && user.name),
+    actor_name: short(who),
     actor_role: short(user && user.role),
     action: fn,
     ref: short(args && args.ref),

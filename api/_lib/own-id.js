@@ -1,0 +1,172 @@
+/** A CODE THAT SEVERAL PEOPLE SHARE IS SIGNED IN WITH EACH PERSON'S OWN STAFF ID (handbook Part 334).
+
+      "so then ill give cs agents thier IDs and prevent their sign in without ID"                                  -- the owner, 26 Dec 2026
+
+    WHAT IT IS. Customer service is ONE access code for all its agents (the owner's own arrangement: portal-core.js advCustomerService_), so a sign-in
+    with that code says which ROLE is in and never which PERSON. The admin names such a role in Settings (the row OWN_ID_ROLES, on the card "who signs in
+    with a staff ID"), and from then on nobody of that role signs in with the code alone: they type the code AND their own staff ID, the ID is looked up
+    on HR staff data (found, and not Inactive), and the sign-in then knows the person. Without an ID, or with one HR does not hold or has switched off,
+    they are told so in words and are not let in: at HOPE Calls' sign-in (call-core.js register), at the portal's (api/me.js) and at every door of the
+    system side that a person opens with a code (auth.js gatedUserVia).
+
+    THE DEFAULT IS NOBODY. The row is empty until the admin types a role, and until then every line here answers "not asked" having read one small
+    settings row (kept half a minute): nothing changes for anybody. That is the owner's own order of things ("ill give cs agents thier IDs AND prevent"):
+    the IDs first, the rule after. A settings table that will not answer reads as "nobody is asked", and a staff registry that will not answer lets the
+    person in without a name: this rule is never the reason somebody cannot work because a table had a bad moment.
+
+    HOW THE ID TRAVELS. The page sends ONE text in the place the code always went: the code, the mark "~", the staff ID ("CODE~ID": splitCred and joinCred
+    below, and their twins in public/brand.js, held equal by test/own-id.test.mjs). So every door that takes a code takes the pair with no change to any
+    request, the page keeps the pair where it kept the code, and a person who crosses from HOPE Calls to the portal is not asked a second time. A code
+    that itself holds the mark still signs in exactly as before (auth.js reads the whole text as a code first).
+
+    WHO IS NEVER ASKED: whoever can open Settings (whoever can undo the rule is never the one it stops, as in link-gate.js); a team's code (a field
+    officer is known by the handset HOPE Calls registered with their staff ID, since Part 210); a lost phone's code (lost-phone.js: it is answered before
+    this rule, and its mark is never a role here).
+
+    WHAT IT DOES NOT DO. It links nothing: a shared code never carries one person's staff ID (access_codes.staff_id is a personal code's link, Part 244),
+    so nothing is written anywhere by the portal's doors, and HOPE Calls keeps the ID on the HANDSET's own row only. It does not test the name or the role
+    HR holds against the code's (a shared code's name is nobody's); the request screens do that where it matters (portal-core.js advAsker_). And a staff
+    ID is not a secret: this says WHO signed in by their own word, checked against HR's list. A person who knows a colleague's ID can type it.
+
+    COST (CLAUDE.md section 1). Nothing on /api/upload: api/upload.js keeps calling gatedUser, which does not ask this (the pair is split there with no
+    read). The installed app's three background requests are not asked either (the same door). On /api/call: nothing on boot, sync, the bell or any list.
+    A LEADER's sign-in asks the settings row in two places only (call-core.js sharedCode_ counts them): where the sign-in is about to fail the staff ID
+    test anyway (the row rides the one settings query that place already makes: nothing added), and where a personal link is about to be written, the
+    first time a code and a staff ID meet (one small row through the half-minute memo); a leader whose code already carries the ID they type reads
+    nothing, as before. The switch to the system asks the memo beside the read it already makes, only for a handset that carries a staff ID. On the
+    portal's doors: one small settings read every half minute for each server process, and for a person of a named role one registry row by its key,
+    kept half a minute. */
+
+import { isAdminUser } from './system-gate.js';
+import { isLostRole } from './lost-phone.js';
+import { parseLinkRoles, rolePicked } from './link-gate.js';
+
+/** The settings row: the roles whose people share one code, as Roles & access spells them, separated by a comma. Empty = nobody. */
+export const OWN_ID_KEY = 'OWN_ID_ROLES';
+/** The mark between a code and the staff ID typed after it. It is not a letter of any staff ID, and a URL carries it as it is. */
+export const OWN_ID_SEP = '~';
+
+/** A staff ID as the registry keys it: in capitals, with no blanks (the form every sign-in already reads one in: call-core.js register). */
+export const idKey = v => String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, '');
+
+/** What was typed in the place of a code, as { code, id }. `id` is '' for everything that is not "something, the mark, a staff ID": then `code` is the
+    text exactly as it came (not even trimmed), so that a caller who finds no ID goes on with what it was handed. The LAST mark divides: a staff ID never
+    holds one. Never throws, whatever it is handed. */
+export function splitCred(text) {
+  if (typeof text !== 'string') return { code: text, id: '' };
+  const at = text.lastIndexOf(OWN_ID_SEP);
+  if (at < 1) return { code: text, id: '' };
+  const code = text.slice(0, at).trim(), id = idKey(text.slice(at + 1));
+  return code && id ? { code, id } : { code: text, id: '' };
+}
+/** The one text a page keeps and sends for a code and a staff ID: the code alone when there is no ID. */
+export function joinCred(code, id) {
+  const c = String(code == null ? '' : code).trim(), k = idKey(id);
+  return c && k ? c + OWN_ID_SEP + k : c;
+}
+
+/** The roles off the settings row: the web-link rule's own reading of a list of roles (link-gate.js parseLinkRoles: a comma list or a JSON array, one
+    for each role whatever its case, never the mark of a lost phone), less anything with no letter in it (a dash means nobody, as on every such row). */
+export function parseOwnIdRoles(value) {
+  return parseLinkRoles(value).filter(name => /[A-Za-z]/.test(name));
+}
+/** Is `role` one of the roles named? (link-gate.js rolePicked: trimmed, in any case.) */
+export const ownIdRole = (roles, role) => rolePicked(roles, role);
+
+/* The words a person is told, Swahili first as everywhere on a screen. Each says what to do, and sends them to HR, who gives a staff ID. */
+export const OWN_ID_BLANK = 'Msimbo huu unatumiwa na watu wengi, kwa hiyo kila mtu huingia na Staff ID yake mwenyewe. Weka Staff ID yako. Ukiwa huijui, ipate kwa HR. '
+  + '/ This code is shared by several people, so each person signs in with their own staff ID. Enter your staff ID. If you do not know it, get it from HR.';
+export const OWN_ID_UNKNOWN = 'Staff ID hiyo haipo kwenye orodha ya wafanyakazi ya HR. Iangalie tena; ukiwa huijui, ipate kwa HR. '
+  + '/ That staff ID is not in HR\'s staff registry. Check it again; if you do not know it, get it from HR.';
+export const OWN_ID_INACTIVE = 'Staff ID hiyo imezimwa (si active) kwenye orodha ya wafanyakazi ya HR. Wasiliana na HR. '
+  + '/ That staff ID is marked inactive in HR\'s staff registry. Contact HR.';
+export const OWN_ID_WORDS = { blank: OWN_ID_BLANK, unknown: OWN_ID_UNKNOWN, inactive: OWN_ID_INACTIVE };
+
+/** The refusal. 401, as a code that is no longer current is: a portal page that is already open signs itself out at its next request (app.html srv),
+    and the sign-in the person is sent to says these words. `needId` rides with it (auth.js withApi) so that a sign-in box can show the staff ID box
+    without reading the words. */
+export class OwnIdError extends Error {
+  constructor(why) {
+    super(OWN_ID_WORDS[why] || OWN_ID_BLANK);
+    this.name = 'OwnIdError';
+    this.status = 401;
+    this.needId = true;
+    this.why = OWN_ID_WORDS[why] ? why : 'blank';
+  }
+}
+
+/* Read once, then trusted for half a minute, against the DATABASE CLIENT (the same shape and the same reasons as link-gate.js). The setter drops both
+   memos, so the admin who named a role sees the effect at once on the server that saved it; the others follow within the half minute. */
+const TTL_MS = 30000;
+const rolesCache = new WeakMap();               // db -> { at, roles }
+const peopleCache = new WeakMap();              // db -> Map(staff ID -> { at, row })
+const PEOPLE_MAX = 500;
+export function clearOwnIdCache(db) { if (db) { rolesCache.delete(db); peopleCache.delete(db); } }
+
+/** The named roles, through the half-minute memo. A read that fails is NOBODY NAMED (and is kept the half minute like any answer). */
+export async function ownIdRoles(db, nowMs = Date.now()) {
+  const hit = rolesCache.get(db);
+  if (hit && hit.at <= nowMs && (nowMs - hit.at) < TTL_MS) return hit.roles;
+  let roles = [];
+  try {
+    const { data, error } = await db.from('settings').select('value').eq('key', OWN_ID_KEY).maybeSingle();
+    roles = error ? [] : parseOwnIdRoles(data && data.value);
+  } catch (e) {
+    roles = [];
+  }
+  rolesCache.set(db, { at: nowMs, roles });
+  return roles;
+}
+/** The row as a caller has JUST read it, among other rows of one settings query: kept as if this module had asked (the same half minute), so the caller's next
+    question reads nothing. For a place that may not add a read (call-core.js idRulesAtFault_). `value` is the row's value, null when there is no row. */
+export function ownIdRolesKnown(db, value, nowMs = Date.now()) {
+  const roles = parseOwnIdRoles(value);
+  rolesCache.set(db, { at: nowMs, roles });
+  return roles;
+}
+
+/** WHOSE STAFF ID IS THIS, ON HR STAFF DATA? { state: 'ok', row: { id, name } } (found, and not Inactive), { state: 'unknown' } (HR holds no such ID),
+    { state: 'inactive' }, or null: NOT KNOWN just now (the read failed, or the table is not there). A read that failed is never "unknown". One row by
+    its key; a found person is kept half a minute, a refusal is asked again every time (HR may have just put it right). Never throws. */
+export async function ownIdPerson(db, id, nowMs = Date.now()) {
+  const key = idKey(id);
+  if (!key) return { state: 'unknown' };
+  let kept = peopleCache.get(db);
+  const hit = kept && kept.get(key);
+  if (hit && hit.at <= nowMs && (nowMs - hit.at) < TTL_MS) return { state: 'ok', row: hit.row };
+  try {
+    const { data, error } = await db.from('staff_registry').select('id, name, status').eq('id', key).maybeSingle();
+    if (error) return null;
+    if (!data) return { state: 'unknown' };
+    if (String(data.status == null ? '' : data.status).trim().toUpperCase() === 'INACTIVE') return { state: 'inactive' };
+    const row = { id: data.id, name: data.name || '' };
+    if (!kept || kept.size >= PEOPLE_MAX) { kept = new Map(); peopleCache.set(db, kept); }
+    kept.set(key, { at: nowMs, row });
+    return { state: 'ok', row };
+  } catch (e) {
+    return null;
+  }
+}
+
+/** Is this sign-in one the rule is asked of at all? Decided on what the door already holds, before anything is read. */
+export function ownIdAsked(user) {
+  return !!user && !user.lost && !user.teamCode && !isLostRole(user.role) && !isAdminUser(user);
+}
+
+/** THE RULE, AT A DOOR. `user` is what the door resolved (auth.js authCode: `typedId` is the staff ID that came after the code, if one did).
+    Throws OwnIdError when the role is named and the person typed no ID, or one HR does not hold, or one HR has switched off. Otherwise answers the
+    same `user`, marked with `ownId` (the ID, when the rule applies to this sign-in and one was typed) and `person` ({ id, name } as HR holds them, when
+    it could be read): the request screens and the name beside the sign-in read those. Nobody named, or a sign-in that is never asked: nothing is
+    marked and nothing but the settings memo is read. */
+export async function requireOwnId(db, user, nowMs = Date.now()) {
+  if (!ownIdAsked(user)) return user;
+  const roles = await ownIdRoles(db, nowMs);
+  if (!ownIdRole(roles, user.role)) return user;
+  const id = idKey(user.typedId);
+  if (!id) throw new OwnIdError('blank');
+  const got = await ownIdPerson(db, id, nowMs);
+  if (got && got.state !== 'ok') throw new OwnIdError(got.state);
+  user.ownId = got ? got.row.id : id;
+  if (got) user.person = got.row;
+  return user;
+}

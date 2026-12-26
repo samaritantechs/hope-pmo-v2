@@ -898,12 +898,15 @@ test('THE PORTAL PAGE TELLS THE REFUSAL FROM A CLOSED SYSTEM AND FROM A WRONG CO
   assert.ok(iApp > 0 && iClosed > 0 && iApp < iClosed, 'the app-only refusal is told first: its words name HOPE Calls too');
   assert.match(app, /function appOnlyPage_\(msg\)\{\n  helperForget_\(\);\n  store\('hopeCode', null\);/, 'the stored code goes, so the browser does not ask again at every load');
   assert.match(app, /if \(x\.status<200\|\|x\.status>=300\|\|x\.body\.ok===false\)\{ signInSaid_\(x\.body\); return; \}/);
-  assert.match(app, /if \(x\.body && x\.body\.appOnly === true\) signInSaid_\(x\.body\);/, 'a stored code that is turned away is told why, not left at an empty box');
+  // (since handbook Part 334 the same line also tells a kept code of a role that now signs in with each person's own staff ID: `needId`)
+  assert.match(app, /if \(x\.body && \(x\.body\.appOnly === true \|\| x\.body\.needId\)\) signInSaid_\(x\.body\);/, 'a stored code that is turned away is told why, not left at an empty box');
   // signInSaid_ run on a stand-in: the words as TEXT, and the way to the app only for appOnly
   const fn = app.match(/function signInSaid_\(body\)\{[\s\S]*?\n\}/)[0];
   const made = [];
   const el = { textContent: '', kids: [], appendChild(k) { this.kids.push(k); } };
-  const ctx = vm.createContext({ $: () => el, document: { createElement: t => { const n = { tag: t, style: {} }; made.push(n); return n; } }, apkLink_: id => { ctx.asked = id; } });
+  // the page as it is BEFORE brand.js has loaded (no HOPEId): the function must work all the same, and leave a refusal where brand.js finds it (hopeIdBody)
+  const win = {};
+  const ctx = vm.createContext({ $: () => el, document: { createElement: t => { const n = { tag: t, style: {} }; made.push(n); return n; } }, apkLink_: id => { ctx.asked = id; }, window: win });
   vm.runInContext(fn, ctx);
   ctx.signInSaid_({ error: '<b>x</b> ' + G.APP_ONLY_WORDS, appOnly: true });
   assert.equal(el.textContent, '<b>x</b> ' + G.APP_ONLY_WORDS, 'the words are set as text, never as markup');

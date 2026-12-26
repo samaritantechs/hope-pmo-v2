@@ -76,7 +76,7 @@ function renderSignIn(err){
   $('view').innerHTML =
     '<div class="card">'
     + '<label>Msimbo wako / Your access code</label>'
-    + '<input id="code" placeholder="Weka msimbo" autocomplete="off" data-secret data-upper>'
+    + '<input id="code" placeholder="Weka msimbo" autocomplete="off" data-secret data-upper data-own-id>'
     + '<button class="btn" id="go">Ingia / Sign in</button>'
     + (err ? '<div class="err">' + esc(err) + '</div>' : '')
     + '</div>'
@@ -109,7 +109,11 @@ function renderSignIn(err){
     + '<br><br>Huna msimbo? / No code? <a href="/call">Fungua HOPE Calls / Open HOPE Calls</a></div>';
   // The form is rebuilt on every error, so the masking is re-applied with it.
   if (window.hopeSecrets) window.hopeSecrets();
-  $('code').value = load('hopeCode');
+  /* A CODE THAT SEVERAL PEOPLE SHARE IS SIGNED IN WITH EACH PERSON'S OWN STAFF ID (brand.js HOPEId; api/_lib/own-id.js, handbook Part 334). The kept sign-in of such a
+     person is the code AND their Staff ID: only the code is put back in the box (nobody's Staff ID is ever filled in for them), and the Staff ID box is drawn again on
+     a device whose last sign-in was by Staff ID. brand.js loads after this script, so the first drawing is its own (HOPEId.ready runs when it loads). */
+  $('code').value = window.HOPEId ? HOPEId.split(load('hopeCode')).code : load('hopeCode');
+  if (window.HOPEId) HOPEId.ready();
   $('go').onclick = signIn;
   $('code').onkeydown = function(e){ if (e.key === 'Enter') signIn(); };
 }
@@ -136,7 +140,8 @@ function readJson_(r){
    tells, at login. It grants nothing. */
 function hopeVia_(){ return (window.HopeCalls && window.HopeCalls.getDeviceId) ? 'app' : 'web'; }
 function signIn(){
-  var code = $('code').value.trim();
+  // The code; and the Staff ID after it when its box is on screen and filled, for a code that several people share (brand.js HOPEId).
+  var code = window.HOPEId ? HOPEId.read() : $('code').value.trim();
   if (!code){ renderSignIn('Weka msimbo wako. / Enter your code.'); return; }
   $('go').disabled = true; $('go').textContent = 'Inaingia…';
   /* A DEADLINE, BECAUSE "Inaingia…" WITH NO END IS THE WORST SCREEN IN THE SYSTEM.
@@ -153,13 +158,22 @@ function signIn(){
         // A role that signs in through the installed app only (Part 182): said in the server's words, and NOT sent on to HOPE Calls' sign-in,
         // which would only turn this browser away a second time.
         if (res.body && res.body.appOnly === true){ renderSignIn(res.body.error || ''); return; }
+        // A code that several people share, with no Staff ID or one HR does not hold (handbook Part 334): said in the server's words, with the box for the Staff ID and
+        // the code left as typed. It is an access code, so it is NOT tried as a team's code.
+        if (res.body && res.body.needId === true){
+          renderSignIn(res.body.error || '');
+          if (window.HOPEId){ $('code').value = HOPEId.split(code).code; HOPEId.ask(res.body); }
+          else window.hopeIdBody = res.body;
+          return;
+        }
         // A field officer has exactly one code -- their TEAM code -- and typing it here used
         // to end at "Msimbo si sahihi", which is both wrong and a dead end. It is a valid
         // code, just for the other door: so open that door for them instead of teaching them
         // which button they should have pressed.
-        tryTeamCode(code, function(){ renderSignIn(res.body.error || 'Msimbo si sahihi. / Invalid code.'); });
+        tryTeamCode(window.HOPEId ? HOPEId.split(code).code : code, function(){ renderSignIn(res.body.error || 'Msimbo si sahihi. / Invalid code.'); });
         return;
       }
+      if (window.HOPEId) code = HOPEId.kept(code, res.body);      // the code and the Staff ID together only for a sign-in the server says is by Staff ID; the code alone otherwise
       store('hopeCode', code);            // dashboard.html and upload.html read this same key
       renderHome(res.body);
     })
@@ -267,6 +281,11 @@ function renderHome(me){
     .then(function(res){
       if (res.status >= 200 && res.status < 300 && res.body.ok !== false) renderHome(res.body);
       else { try { if (window.HOPESession && HOPESession.clearHelper) HOPESession.clearHelper(); } catch(e){} store('hopeCode', null); renderSignIn(res.body.error || ''); }      // the helper's kept conversation goes with the refused code (handbook Part 167, addendum 2)
+      // A kept code of a role that now signs in with each person's own Staff ID (handbook Part 334): the code is put back in its box and the Staff ID box is drawn, so only the ID is typed.
+      if (res.body && res.body.needId === true){
+        if (window.HOPEId){ $('code').value = HOPEId.split(saved).code; HOPEId.ask(res.body); }
+        else window.hopeIdBody = res.body;                     // brand.js has not loaded yet: it draws the box when it does
+      }
     })
     .catch(function(){ renderSignIn(); });
 })();
