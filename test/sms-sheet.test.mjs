@@ -588,6 +588,97 @@ test('THE PAGE SAYS WHAT THE FILE HOLDS, and asks first when the demand notices 
   assert.match(PAGE, /Contact No, Contact Person, Ref No, Arreas, Balance, Role, Staff, Staff no\./);
 });
 
+/* ---------------------------------------------------------------------------------------------------------------------------------------
+   THE STAFF NUMBER IS THE ONE THE PERSON SIGNED IN WITH (handbook Part 325)
+     "and remember sign ins autoupdate teams & staff table leader phone numbers so that when i download sms files at upload page i ever
+      get updated ones"                                                                                     -- the owner, 26 Dec 2026
+   The rule is the owner's older one ("read phone numbers in leaders table directly from call app users b/se thats where i mostly update
+   leaders data and their teams"): the Teams & Staff screen reads numbers by it, and this file had not. Made-up people throughout.
+   --------------------------------------------------------------------------------------------------------------------------------------- */
+const SIGNED = (name, phone, o = {}) => ({ user_id: 'U' + phone, name, phone, team: 'KONGOWE', role: 'LEADER', is_leader: true, leader_teams: ['KONGOWE'],
+  device_id: 'DEV' + phone, active: true, registered_at: '2026-07-01T06:00:00Z', ...o });
+const THREE_SIGNED = () => [SIGNED('JUMA RECOVERY', '688999000'), SIGNED('COLLINS PMO', '611777888'), SIGNED('LAWYER LEAH', '655444555')];
+
+test('THE STAFF NO IS THE NUMBER THE PERSON SIGNED IN WITH AT HOPE CALLS: a new SIM reaches the file with nothing typed, and somebody who is not signed in keeps the number on Teams & Staff', async () => {
+  const d = await exportOf(tables({ call_users: THREE_SIGNED() }));
+  assert.deepEqual(staffOf(d, 102), ['Recovery', 'Juma', '688999000'], 'the recovery officer (typed on the team\'s row): the sign-in\'s number, not the 688000111 of the sheet');
+  assert.deepEqual(staffOf(d, 103), ['Legal', 'Lawyer', '655444555'], 'the lawyer (named on an access code)');
+  assert.deepEqual(staffOf(d, 301, 'E'), ['Collection', 'Collins', '611777888'], 'the collection officer (named on an access code)');
+  assert.deepEqual(staffOf(d, 101), ['Credit', 'Amani', '677000111'], 'nobody of that name is signed in: the number typed on Teams & Staff');
+  assert.deepEqual(staffOf(d, 302, 'E'), ['Early Collection', 'Early', '699000222']);
+  assert.deepEqual([d.summary.appNumbersOk, d.summary.appStaff], [true, 3], 'and the answer says how many people carry a number that is not the sheet\'s');
+  // the slots the page keeps for a gap filled later carry the same numbers, so a file saved after a gap is filled does not go back to the old ones
+  assert.deepEqual([d.staff.KONGOWE.recovery_no, d.staff.KONGOWE.legal_no, d.staff.KONGOWE.collection_no, d.staff.KONGOWE.credit_no], ['688999000', '655444555', '611777888', '677000111']);
+  // everything but the three staff cells is as it was: the same customers, numbers, REFs and amounts, in the same order
+  const before = await exportOf(tables());
+  assert.deepEqual(d.rows.map(r => r.slice(0, 6)), before.rows.map(r => r.slice(0, 6)), 'who gets which desk does not move');
+  assert.deepEqual([before.summary.appNumbersOk, before.summary.appStaff], [true, 0], 'a book where nobody is signed in: the sheet\'s numbers, and nothing to say');
+  // the same number written another way on the sheet is the same number: it is not counted as newer
+  const same = tables({ call_users: [SIGNED('JUMA RECOVERY', '688000111')] }); same.teams[0].recovery_no = '0688 000 111';
+  const ds = await exportOf(same);
+  assert.equal(staffOf(ds, 102)[2], '688000111'); assert.equal(ds.summary.appStaff, 0);
+});
+
+test('IT IS THE TEAMS & STAFF SCREEN\'S OWN RULE, NOT A SECOND ONE: for every way a sign-in can stand, the file\'s number for a desk is the number that screen shows for it', async () => {
+  const cases = {
+    'a switched-off sign-in is not a number to ring': [[SIGNED('JUMA RECOVERY', '688999000', { active: false })], { recovery_no: '688000111' }],
+    'a sign-in with no number changes nothing': [[SIGNED('JUMA RECOVERY', '')], { recovery_no: '688000111' }],
+    'a leader\'s sign-in beats an officer\'s of the same name, and the newest of the leader\'s wins': [[
+      SIGNED('JUMA RECOVERY', '688111111', { is_leader: false, registered_at: '2026-07-10T06:00:00Z' }),
+      SIGNED('JUMA RECOVERY', '688222222', { registered_at: '2026-07-02T06:00:00Z' }),
+      SIGNED('JUMA RECOVERY', '688333333', { registered_at: '2026-07-05T06:00:00Z' })], { recovery_no: '688333333' }],
+    'a sign-in under the short form of the name on the sheet is that person': [[SIGNED('AMANI', '677555666')], { credit_no: '677555666' }],
+    'two sign-ins that could both be meant: neither is taken': [[SIGNED('EVA', '699111000'), SIGNED('EARLY', '699222000')], { expected_no: '699000222' }],
+    'three people signed in': [THREE_SIGNED(), { recovery_no: '688999000', legal_no: '655444555', collection_no: '611777888' }],
+  };
+  for (const [what, [users, want]] of Object.entries(cases)) {
+    const db = dbOf(tables({ call_users: users }));
+    const d = await exportOf(null, 'portfolio', ADMIN, db);
+    const screen = (await portalApi(db, ADMIN, 'teams', {}, NOW)).rows.find(r => r.team === 'KONGOWE');
+    for (const role of ['legal', 'credit', 'recovery', 'collection', 'expected']) {
+      assert.equal(d.staff.KONGOWE[role + '_no'] || null, screen[role + '_no'] || null, what + ': ' + role + ' is the number Teams & Staff shows');
+    }
+    for (const [col, no] of Object.entries(want)) assert.equal(d.staff.KONGOWE[col], no, what + ': ' + col);
+  }
+  // held in the code as well: the file reads through the screen's own two functions and has no read of the sign-ins of its own
+  const body = CORE.slice(CORE.indexOf('async function smsBuild_('), CORE.indexOf('async function smsExport('));
+  assert.ok(body.length > 2000, 'the function is found');
+  assert.match(body, /appPhoneBook\(db\)\.catch\(\(\) => null\)/, 'the screen\'s phone book, and a read that fails is not the end of the download');
+  assert.match(body, /phones \? overlayPhones\(named, phones\) : named/, 'the screen\'s overlay');
+  assert.ok(!/call_users/.test(body), 'no read of the registrations written here');
+});
+
+test('THE NUMBERS OF THE SIGN-INS COULD NOT BE READ: the file is still made, with the numbers typed on Teams & Staff, and it SAYS so', async () => {
+  const t = tables({ call_users: THREE_SIGNED() });
+  const db = fakeDb(t, { rpc: { ...SNAPSHOT_TOTALS_RPC, ...UPLOAD_STATUS_RPC }, missingTables: ['call_users'] });
+  const d = await exportOf(null, 'portfolio', ADMIN, db);
+  assert.equal(d.summary.appNumbersOk, false); assert.equal(d.summary.appStaff, 0);
+  assert.deepEqual(d.rows, (await exportOf(tables())).rows, 'the sheet as it was before the sign-ins were read');
+  const { ctx } = pageSms();
+  const lines = plain(ctx.smsSummaryLines_(plain(d)));
+  const line = lines.find(l => /could NOT be read: the file carries the numbers typed on Teams & Staff/.test(l));
+  assert.ok(line && line.charAt(0) === '\u26A0', 'the page says it as a warning');
+  assert.ok(!lines.some(l => /staff carry the number they signed in with/.test(l)));
+  // read, and three people's numbers came from their sign-ins: the page says how many; read, and none did: it says nothing of it
+  const ok = plain(ctx.smsSummaryLines_(plain(await exportOf(t))));
+  assert.ok(ok.some(l => /3 staff carry the number they signed in with at HOPE Calls, which is not the one typed on Teams & Staff\./.test(l)), ok.join('\n'));
+  assert.ok(!ok.some(l => /could NOT be read: the file carries/.test(l)));
+  const none = plain(ctx.smsSummaryLines_(plain(await exportOf(tables()))));
+  assert.ok(!none.some(l => /signed in with|could NOT be read: the file carries/.test(l)), 'nothing to say where every number is the sheet\'s');
+});
+
+test('A NUMBER A SIGN-IN ALREADY GAVE IS NOT ASKED FOR: the gap form asks only for a desk that neither a sign-in nor Teams & Staff answers', async () => {
+  const bare = () => { const t = tables(); t.teams[0].legal_no = null; t.teams[0].recovery_no = null; return t; };
+  const asked = d => d.gaps.teamGaps.map(g => g.team + '|' + g.role).sort();
+  assert.deepEqual(asked(await exportOf(bare())), ['KONGOWE|legal', 'KONGOWE|recovery', 'MBAGALA|recovery'], 'nobody signed in: both are asked for');
+  const t = bare(); t.call_users = [SIGNED('LAWYER LEAH', '655444555')];
+  const d = await exportOf(t);
+  assert.deepEqual(asked(d), ['KONGOWE|recovery', 'MBAGALA|recovery'], 'the lawyer is signed in: her number is not asked for');
+  assert.deepEqual(staffOf(d, 103), ['Legal', 'Lawyer', '655444555']);
+  assert.equal(d.summary.legalFellBack, 0, 'and her noticed customers do not fall back to another desk');
+  assert.equal(d.summary.appStaff, 1);
+});
+
 /* CLAUDIAN-PMO IS TAUGHT IN THE SAME COMMIT (the standing order of 1 Dec, ledger A056): the card says what the sheet holds in the sheet's own
    words, and reaches only the people who hold the Upload screen. */
 test('THE HELPER\'S CARD SAYS WHAT THE FILE HOLDS, in the sheet\'s own headers, and reaches only a holder of the Upload screen', async () => {
@@ -604,6 +695,7 @@ test('THE HELPER\'S CARD SAYS WHAT THE FILE HOLDS, in the sheet\'s own headers, 
   assert.ok(order.every(i => i > 0), 'every desk is named'); assert.deepEqual(order, order.slice().sort((a, b) => a - b), 'in the order the rule asks them');
   assert.match(card.text, /D\.S 1-6/); assert.match(card.text, /demand notice/); assert.match(card.text, /today's expected/);
   assert.match(card.text, /Missing numbers are asked first/);
+  assert.match(card.text, /Staff no: HOPE Calls sign-in number, else Teams & Staff's/, 'and where the staff number comes from (handbook Part 325)');
   // who is sent it: the admin and a person who holds Upload; never a leader without it, never a phone
   const admin = { source: 'portal', allTabs: true, tabs: [], leader: false };
   const data = { source: 'portal', allTabs: false, tabs: ['upload'], leader: false };

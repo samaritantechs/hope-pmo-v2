@@ -10941,11 +10941,22 @@ const SMS_NOTICE_WAIT_MS = 8000;
     memoised reads every board makes), the settings memo, the current defaulters deck narrowed to the eleven columns the sheet and
     the paid count read, the REFs that have a demand notice (the circled d's own set: one column, kept five minutes for the whole
     process, started first so that it runs beside the deck), and, for the full portfolio, this week's expected sheets narrowed to
-    seven columns. */
+    seven columns.
+
+    THE STAFF NUMBER IS THE ONE THE PERSON SIGNED IN WITH (handbook Part 325). The owner, 26 Dec 2026: "and remember sign ins autoupdate
+    teams & staff table leader phone numbers so that when i download sms files at upload page i ever get updated ones". The rule is an old
+    one of the owner's ("read phone numbers in leaders table directly from call app users b/se thats where i mostly update leaders data
+    and their teams": appPhoneBook, overlayPhones), and the Teams & Staff screen, its Excel and the phone list already read numbers by
+    it. This file read the team's own cell and nothing else, so a leader who signed in with a new SIM was still printed with the old
+    number. It reads through the SAME overlay now: the number of the newest active sign-in under the name Teams & Staff shows for the
+    desk, and the sheet's cell where nobody of that name is signed in or two people could be meant. Never a second rule: change
+    appPhoneBook and this file follows. COST: one more read beside the deck's (five columns of the handsets' registrations), only on
+    this download, nothing on /api/upload or /api/call. A read that fails leaves the sheet's own cells and SAYS so
+    (summary.appNumbersOk false): the download never fails over it. */
 async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
   const today = todayKey(nowMs);
   const noticeAsk = noticeRefsAsk(db, nowMs);
-  const [teamRows, codeRows, book, cfg] = await Promise.all([
+  const [teamRows, codeRows, book, cfg, phones] = await Promise.all([
     readTeamsAll(db),
     readCodesAll(db),
     // Narrowed to what the sheet and the routing read -- '*' (every column defaulter_snapshots has) was once fetched and parsed
@@ -10953,6 +10964,7 @@ async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
     defaulterBook(db, user, { type: 'current', notAfter: today,
       columns: 'ref, team, weekday, full_name, contact, arrears, balance, ds, initial_inst, other_inst, t_payment' }),
     settingsMany(db, ['PMO_RECOVERY_NO', LEGAL_ROLE_KEY]),
+    appPhoneBook(db).catch(() => null),      // the numbers people signed in with (see above); null = could not be read, and the answer says so
   ]);
   // A download can wait for the notices where a list cannot: eight seconds, then the file is made without them and SAYS so.
   const notice = await noticeSetWithin(noticeAsk, db, nowMs, SMS_NOTICE_WAIT_MS);
@@ -10963,20 +10975,28 @@ async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
   const legalByTeam = portfolioByTeam_(codeRows, r => isLegalRole(r, cfg.get(LEGAL_ROLE_KEY, LEGAL_ROLE_DEFAULT)));
 
   /* ONE SLOT A TEAM, made the first time a row of that team is met: { legal: name, legal_no: number, credit: ..., ... }, only what is
-     on file. The name is the one Teams & Staff shows; the number is the team's own cell. */
+     on file. The name is the one Teams & Staff shows; the number is the one that screen shows too: the one the person signed in with
+     at HOPE Calls, else the team's own cell (overlayPhones: the one rule). `fromApp` keeps the people whose number in the file came
+     from a sign-in and is not the number typed on the sheet (the same number written another way is the same number), so that the page
+     can say how many were newer than the sheet's. */
   const teamNames = [], staff = {}, slotIx = new Map();
+  const fromApp = new Set();
   const teamIxOf = team => {
     const k = K(team);
     let i = slotIx.get(k);
     if (i !== undefined) return i;
-    const t = teamBy[k] || {};
+    const sheet = teamBy[k] || {};
+    const code = legalByTeam.get(k);
+    // The row as Teams & Staff names it (the lawyer from their code; the other desks a code holds are already on it: readTeamsAll), then the numbers of the sign-ins over it.
+    const named = code ? { ...sheet, legal: String(code.name).trim() } : sheet;
+    const t = phones ? overlayPhones(named, phones) : named;
     const slot = {};
     for (const role of SMS_ROLES) {
-      const code = role === 'legal' ? legalByTeam.get(k) : null;
-      const name = code ? String(code.name).trim() : leaderCell(t[role]);
+      const name = leaderCell(t[role]);
       const no = nameOrNull(t[TEAM_PHONE_OF[role]]);
       if (name) slot[role] = name;
       if (no) slot[TEAM_PHONE_OF[role]] = String(no).trim();
+      if (no && name && pnorm(no) !== pnorm(sheet[TEAM_PHONE_OF[role]])) fromApp.add(K(name));
     }
     i = teamNames.length;
     const label = String(team == null ? '' : team);
@@ -11066,7 +11086,7 @@ async function smsBuild_(db, user, { audience = 'defaulters' } = {}, nowMs) {
     .sort((a, b) => a.team.localeCompare(b.team) || a.role.localeCompare(b.role));
 
   return { rows: out, buckets, teamIx, teamNames, staff, pmo,
-    summary: { ...sum, noticesOk: !!noticeSet, days },
+    summary: { ...sum, noticesOk: !!noticeSet, days, appNumbersOk: !!phones, appStaff: fromApp.size },
     gaps: { pmoNeeded, pmoNo: pmo, teamGaps, count: teamGaps.length + (pmoNeeded ? 1 : 0) } };
 }
 /** THE DOWNLOAD ITSELF -- and, riding along in the same single pass, the same GAPS smsGaps

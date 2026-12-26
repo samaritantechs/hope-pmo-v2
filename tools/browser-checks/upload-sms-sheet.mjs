@@ -30,7 +30,13 @@
      5.  the demand notices cannot be read: the page ASKS before saving; No saves nothing; Yes saves and says nobody got the lawyer;
      5b. a team that names nobody, and no PMO number in Settings: the PMO Recovery number is asked for; typed and saved, that team's
          customer carries it in the file saved right away, with the book read once;
-     6.  on a phone's width the box and its lines fit the screen, and the words under the button start BELOW the button.
+     6.  on a phone's width the box and its lines fit the screen, and the words under the button start BELOW the button;
+     7.  the staff numbers are the ones people signed in with at HOPE Calls (handbook Part 325: "sign ins autoupdate teams & staff table
+         leader phone numbers so that when i download sms files at upload page i ever get updated ones", the owner, 26 Dec 2026): a
+         recovery officer and a lawyer who signed in with new numbers carry them in the file that lands in Downloads, a switched-off
+         sign-in is not taken, somebody who is not signed in keeps the sheet's number, and the page says how many;
+     7b. a lawyer whose number the sheet does not hold but who is signed in is not asked for: the file is saved at once, with her number;
+     7c. the sign-ins cannot be read: the file is still saved, with the numbers typed on Teams & Staff, and the page says so as a warning.
 
    The page loads the spreadsheet library from cdnjs, which a cloud machine cannot reach, so this serves a local copy of the same version:
 
@@ -126,6 +132,10 @@ async function open(t, opts = {}) {
   if (opts.breakNotices) {
     const from = db.from.bind(db);
     db.from = name => { const q = from(name); if (name === 'demand_notices') q.rejectWith = { code: '42501', message: 'permission denied for table demand_notices' }; return q; };
+  }
+  if (opts.breakSignIns) {
+    const from = db.from.bind(db);
+    db.from = name => { const q = from(name); if (name === 'call_users') q.rejectWith = { code: '42501', message: 'permission denied for table call_users' }; return q; };
   }
   const ctx = await browser.newContext({ acceptDownloads: true, viewport: opts.viewport || { width: 1100, height: 900 } });
   const page = await ctx.newPage();
@@ -312,6 +322,58 @@ await section('6 phone width', async () => {
   check('6 the words under the button start BELOW the button (they once ran into it on a phone)', gap.isHint === 'hint' && gap.hintTop >= gap.btnBottom + 2, JSON.stringify(gap));
   check('6 ... and every line is there', m.lines >= 4, String(m.lines));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'sms-sheet-phone.png'), fullPage: true });
+  await ctx.close();
+});
+
+/* ---------------------------------------------------------------- 7. the staff numbers are the ones people signed in with (handbook Part 325) */
+const SIGNED = (name, phone, o = {}) => ({ user_id: 'U' + phone, name, phone, team: 'KONGOWE', role: 'LEADER', is_leader: true, leader_teams: ['KONGOWE'],
+  device_id: 'DEV' + phone, active: true, registered_at: '2026-07-01T06:00:00Z', ...o });
+const staffCells = (f, c) => JSON.stringify((byContact(f, c) || []).slice(5));
+await section('7 sign-in numbers', async () => {
+  const t = tables({ call_users: [SIGNED('JUMA RECOVERY', '688999000'), SIGNED('LAWYER LEAH', '655444555'), SIGNED('COLLINS PMO', '611777888', { active: false })] });
+  const { page, calls, ctx } = await open(t);
+  await page.selectOption('#smsAudience', 'portfolio');
+  const f = await saved(page, () => page.click('#smsExportBtn'));
+  check('7 still one request for the export, and no other', JSON.stringify(calls) === JSON.stringify(['smsExport']), calls.join(','));
+  check('7 the recovery officer signed in with a new number: the file carries it, not the one typed on the sheet', staffCells(f, '714000102') === JSON.stringify(['Recovery', 'Juma', '688999000']), staffCells(f, '714000102'));
+  check('7 the lawyer (named on her access code) carries the number she signed in with', staffCells(f, '714000103') === JSON.stringify(['Legal', 'Lawyer', '655444555']) && staffCells(f, '714000104') === JSON.stringify(['Legal', 'Lawyer', '655444555']), staffCells(f, '714000103'));
+  check('7 a switched-off sign-in is not taken: the collection officer keeps the sheet\'s number', staffCells(f, '712000301') === JSON.stringify(['Collection', 'Collins', '611000444']), staffCells(f, '712000301'));
+  check('7 nobody of that name is signed in: the number typed on Teams & Staff', staffCells(f, '714000900') === JSON.stringify(['Credit', 'Amani', '677000111']) && staffCells(f, '712000302') === JSON.stringify(['Early Collection', 'Early', '699000222']), staffCells(f, '714000900'));
+  const row102 = f.aoa.findIndex(r => String(r[0]) === '714000102') + 1;
+  check('7 the sign-in number is a text cell of nine digits, like every other Staff no', (f.ws['H' + row102] || {}).t === 's' && /^\d{9}$/.test(String((f.ws['H' + row102] || {}).v)), JSON.stringify(f.ws['H' + row102] || null));
+  check('7 who gets which desk, the customers and the amounts did not move', f.aoa.length === 1 + 4 + 3 && JSON.stringify(byContact(f, '714000102').slice(0, 5)) === JSON.stringify(['714000102', 'CUSTOMER 102', '102', 45500, 68000]), JSON.stringify(byContact(f, '714000102')));
+  const said = await doneText(page);
+  check('7 the page says how many carry the number they signed in with', /2 staff carry the number they signed in with at HOPE Calls, which is not the one typed on Teams & Staff\./.test(said), said.slice(0, 500));
+  check('7 ... in Swahili too, and not as a warning', /Maafisa 2 wana namba waliyoingia nayo HOPE Calls/.test(said) && await page.evaluate(() => [...document.getElementById('smsDoneBox').children].filter(x => /signed in with/.test(x.innerText)).every(x => x.className === 'hint')), said.slice(0, 500));
+  check('7 ... and it does not say the sign-ins could not be read', !/could NOT be read: the file carries/.test(said));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'sms-sheet-sign-in-numbers.png'), fullPage: true });
+  await ctx.close();
+});
+
+await section('7b a signed-in lawyer is not asked for', async () => {
+  const t = tables({ call_users: [SIGNED('LAWYER LEAH', '655444555')] }); t.teams[0].legal_no = null;
+  const { page, calls, ctx } = await open(t);
+  await page.selectOption('#smsAudience', 'portfolio');
+  const f = await saved(page, () => page.click('#smsExportBtn'));          // the gap form would have stopped the download: a file means nothing was asked
+  check('7b the sheet holds no number for the lawyer, she is signed in: nothing is asked, the file is saved at once', JSON.stringify(calls) === JSON.stringify(['smsExport']) && !(await page.$('#smsGapsSkip')), calls.join(','));
+  check('7b ... and her customers carry the number she signed in with', staffCells(f, '714000103') === JSON.stringify(['Legal', 'Lawyer', '655444555']), staffCells(f, '714000103'));
+  const said = await doneText(page);
+  check('7b ... and nobody fell back to another desk', !/no legal officer's number/.test(said) && /Legal 2/.test(said), said.slice(0, 300));
+  await ctx.close();
+});
+
+await section('7c the sign-ins cannot be read', async () => {
+  const t = tables({ call_users: [SIGNED('JUMA RECOVERY', '688999000'), SIGNED('LAWYER LEAH', '655444555')] });
+  const { page, calls, ctx } = await open(t, { breakSignIns: true });
+  await page.selectOption('#smsAudience', 'portfolio');
+  const f = await saved(page, () => page.click('#smsExportBtn'));
+  check('7c the file is still saved, with one request', JSON.stringify(calls) === JSON.stringify(['smsExport']) && f.aoa.length === 1 + 4 + 3, calls.join(',') + ' ' + f.aoa.length);
+  check('7c ... with the numbers typed on Teams & Staff', staffCells(f, '714000102') === JSON.stringify(['Recovery', 'Juma', '688000111']) && staffCells(f, '714000103') === JSON.stringify(['Legal', 'Lawyer', '655000333']), staffCells(f, '714000102'));
+  const said = await doneText(page);
+  check('7c ... and the page says so', /The numbers people signed in with at HOPE Calls could NOT be read: the file carries the numbers typed on Teams & Staff\. Download again in a minute\./.test(said), said.slice(0, 600));
+  check('7c ... as a warning', await page.evaluate(() => [...document.getElementById('smsDoneBox').children].some(x => /could NOT be read: the file carries/.test(x.innerText) && x.className === 'msg warn')));
+  check('7c ... and says nothing of how many carry a sign-in number', !/staff carry the number they signed in with/.test(said));
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'sms-sheet-sign-ins-unread.png'), fullPage: true });
   await ctx.close();
 });
 

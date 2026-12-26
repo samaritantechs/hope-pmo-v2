@@ -669,10 +669,18 @@ const BUDGETS = [
      the three asks for the demand notices' REFs (one column of one table, the set the circled d already reads: kept for the whole
      process, so a warm process pays nothing and a cold one this one small read beside the book's own). Measured on this fixture, cold:
      defaulters 5 trips before and 6 now; portfolio and gaps 7 before and 8 now -- the migrated-world ceilings (6, 8, 8) are met
-     exactly and are NOT moved: one more read anywhere in the export fails here, which is the point. */
-  ['SMS export (defaulters)',   'smsExport', { audience: 'defaulters' }, ADMIN, 8, 2000, 6, 2000],
-  ['SMS export (portfolio)',    'smsExport', { audience: 'portfolio' }, ADMIN, 10, 15000, 8, 15000],
-  ['SMS gaps (portfolio)',      'smsGaps',   { audience: 'portfolio' }, ADMIN, 10, 15000, 8, 15000],
+     exactly and are NOT moved: one more read anywhere in the export fails here, which is the point.
+     PART 325 (26 Dec 2026), THE THREE MIGRATED-WORLD CEILINGS RAISED BY ONE, AND THIS GUARD IS WHAT ASKED FOR THE REASON: the owner ordered that the
+     file carry the number each person signed in with ("sign ins autoupdate teams & staff table leader phone numbers so that when i download sms
+     files at upload page i ever get updated ones"). Those numbers live on the handsets' registrations and nowhere else, so the export reads them:
+     ONE read of five columns (name, phone, is_leader, registered_at, active), started beside the book's own reads and not after them, the very
+     read the Teams & Staff screen makes for the same rule (appPhoneBook). Can the database do it instead? Not without a migration, and every
+     path must work without one. Measured on this fixture in both worlds: defaulters 6 trips before and 7 now, portfolio and gaps 8 before and 9
+     now; rows unchanged (541 and 10,541: this book has no registration, and the live one holds a few hundred). The ceilings are met exactly
+     again (7, 9, 9), so the next read still fails here. A portal download an admin presses: nothing on /api/upload or /api/call. */
+  ['SMS export (defaulters)',   'smsExport', { audience: 'defaulters' }, ADMIN, 8, 2000, 7, 2000],
+  ['SMS export (portfolio)',    'smsExport', { audience: 'portfolio' }, ADMIN, 10, 15000, 9, 15000],
+  ['SMS gaps (portfolio)',      'smsGaps',   { audience: 'portfolio' }, ADMIN, 10, 15000, 9, 15000],
   /* THE READ THAT HUNG THE SETTINGS TAB AND, ON A BAD NIGHT, THE DATABASE UNDER IT. The old
      fallback downloaded every row of eleven tables just to count them -- on this fixture alone
      that was ~45,000 rows for one click of Settings, and on the live book it was the click that

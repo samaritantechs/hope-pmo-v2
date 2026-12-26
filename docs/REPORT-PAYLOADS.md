@@ -317,10 +317,14 @@ smsExport: audience, count,
            pmo (PMO_RECOVERY_NO, the last resort),
            summary{ defaulters, noticed, noticedEarly (a notice AND D.S 1-6: given the legal officer), legalFellBack, dsUnread,
                     expectedToday, expectedWeek, noticesOk (false: the demand notices could not be read, so nobody was given the legal officer),
+                    appNumbersOk (false: the numbers people signed in with could not be read, so every Staff no is the one typed on Teams & Staff),
+                    appStaff (how many people carry a number that came from their sign-in and is not the sheet's),
                     days[{date, today, uploaded, rows}] (portfolio only: Monday to Friday of this week, which sheets are in the file) },
            gaps{ pmoNeeded, pmoNo, teamGaps[{team, role, roleLabel, nameField, phoneField, name}], count }
 smsGaps:   audience, pmoNeeded, pmoNo, teamGaps[...], count      (the same gaps on their own; the page does not ask it)
 ```
+**Staff no (handbook Part 325, 26 Dec 2026)** is the number the Teams & Staff screen shows for the desk: the one the named person signed in with at HOPE Calls (`appPhoneBook`, `overlayPhones`: the newest active registration under that name), else the team's own cell. `staff{}` carries the same numbers, so a file saved after a gap is filled keeps them.
+
 **The six chains** (`SMS_BUCKET_CHAINS`; the first desk with a NUMBER on the team answers, else `pmo`): 0 a defaulter with a demand notice at D.S 1-6 `legal, credit` · 1 a defaulter with a notice, the rest `legal, recovery, collection` · 2 a defaulter at D.S 1-6 `credit` · 3 every other defaulter `recovery, collection` · 4 not a defaulter, on today's expected sheet `collection` · 5 on another day's sheet of this week `expected`. "Has a notice" is the circled d's own set; "D.S 1-6" is the paid part of the deck's D.S under six ("3-6" and "3/6" alike), else the paid count worked out from the schedule.
 
 <details><summary>Appendix — generated key list for the working screens</summary>
