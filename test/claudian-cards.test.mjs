@@ -454,3 +454,66 @@ test('THE TOP 50 TEACHING STATES THE CODE\'S OWN NUMBER AND THE PAGE\'S OWN WORD
     assert.ok(!/TZS|\d{3,}/.test(text), 'a figure in the Top 50 teaching: ' + text.slice(0, 60));
   }
 });
+
+import { faqMatch as faqMatchSorter } from '../api/_lib/claudian-match.js';
+test('THE TOP 50 ROLE SORTER TEACHING SAYS WHAT THE PAGE AND THE SERVER DO, and it reaches the holders of Hope Admin alone (handbook Part 330)', () => {
+  const size = num(/const HOPEADMIN_LEADERBOARD_SIZE = (\d+);/, PORTAL, 'HOPEADMIN_LEADERBOARD_SIZE');
+  const HOAJS = src('public/mod/hopeadmin.js'), AUTH = src('api/_lib/auth.js');
+  const card = K.CARDS.find(x => x.id === 'admin-top50-role-sorter'), entry = READY.find(x => x.id === 'top-fifty-role');
+  assert.ok(card, 'the card admin-top50-role-sorter'); assert.ok(entry, 'the ready answer top-fifty-role');
+  const texts = [card.text, entry.sw.a, entry.en.a];
+  // the list's size is the code's, and a role's list is that role's own
+  assert.match(card.text, new RegExp('Top ' + size + " Field Officers card the Role dropdown after the title shows one role's own top " + size + ', ranked among that role only, from 1\\.'));
+  assert.match(entry.en.a, new RegExp('Top ' + size + ' Field Officers: .* the top ' + size + ' of that role only, ranked among themselves from number 1\\.'));
+  assert.match(entry.sw.a, new RegExp('Top ' + size + ' Maafisa wa Shambani: .* ' + size + ' bora wa cheo hicho tu, wakipangwa wao kwa wao kuanzia namba 1\\.'));
+  // ... which is what the server does: the role's names are taken from the WHOLE week and only then cut at the size
+  assert.match(PORTAL, /const of = want \? week\.everyone\.filter\(e => e\.key === want\) : week\.everyone;\s*\n\s*return \{ ok: true, pf: true, rows: of\.slice\(0, HOPEADMIN_LEADERBOARD_SIZE\)/, 'the cut comes after the role');
+  // the dropdown is named as the page labels it, stands after the title, and its first choice is the page's own words
+  assert.ok(HOAJS.includes('<label for="hoaLbRole">Cheo / Role</label>'), 'the page labels the dropdown Cheo / Role');
+  assert.ok(HOAJS.includes("Vyeo vyote / All roles"), 'the page\'s first choice');
+  assert.match(HOAJS, /\+ '<h3 style="margin:0;font-size:14px">' \+ HOA_LB_TITLE_ \+ '<\/h3>';\s*\n\s*if \(d && \(roles \|\| chosen\)\) \{/, 'the dropdown is drawn after the title');
+  assert.match(entry.en.a, /the Cheo \/ Role dropdown stands right after the title\. "All roles" is the usual list\./);
+  assert.match(entry.sw.a, /kisanduku cha Cheo \/ Role kiko mara baada ya kichwa\. "Vyeo vyote" ni orodha ya kawaida\./);
+  assert.match(card.text, /All roles is the list as before\./);
+  // an officer is filed under the one word the system has for a team's sign-in
+  const fo = /export const FIELD_OFFICER_ROLE = '([^']+)';/.exec(AUTH);
+  assert.ok(fo, 'the one word for a field officer'); assert.equal(fo[1], 'FIELD OFFICER');
+  assert.match(PORTAL, /const lbSortKey_ = who => \(who\.leader \? \(lbRoleKey_\(who\.role\) \|\| LB_ROLE_NONE\) : FIELD_OFFICER_ROLE\);/);
+  assert.match(card.text, new RegExp("A phone on a team's code counts as " + fo[1] + '\\.')); assert.match(entry.en.a, new RegExp("A phone on a team's code counts as " + fo[1] + '\\.'));
+  assert.match(entry.sw.a, new RegExp('Simu ya msimbo wa timu huhesabiwa ' + fo[1] + '\\.'));
+  // the arrows keep the role, the files follow it, and a new visit starts on every role: each is the page's own line
+  assert.match(HOAJS, /if \(HOA_LB_\.role\) ask\.role = HOA_LB_\.role;/, 'every week asked for carries the role');
+  assert.match(HOAJS, /\+ \(role \? ' \\u2014 cheo \/ role: ' \+ role : ''\),/, 'the file says which role');
+  assert.match(HOAJS, /HOA_LB_\.week = null; HOA_LB_\.thisWeek = null; HOA_LB_\.role = ''; HOA_LB_\.roleLabel = '';/, 'a visit starts on every role');
+  assert.match(card.text, /Week arrows keep the role; Excel and CSV follow it; reopening the tab resets it\./);
+  assert.match(entry.en.a, /The week arrows keep the role, Excel and CSV follow it, and opening the tab again goes back to all roles\./);
+  assert.match(entry.sw.a, /Mishale ya wiki hubaki na cheo hicho, Excel na CSV hufuata, na ukifungua tab upya hurudi vyeo vyote\./);
+  // who is sent it: the holders of Hope Admin and nobody else, never a phone
+  const phoneLeader = { source: 'call', allTabs: false, tabs: [], leader: true }, plain = { source: 'portal', allTabs: false, tabs: ['dashboard', 'calls'], leader: false };
+  const holder = { source: 'portal', allTabs: false, tabs: ['hopeadmin'], leader: false }, admin = { source: 'portal', allTabs: true, tabs: [], leader: false };
+  assert.deepEqual(card.tabs, ['hopeadmin']); assert.equal(card.where, 'web'); assert.deepEqual(entry.tabs, ['hopeadmin']);
+  assert.ok(!entry.any && !entry.portal && !entry.call, 'the ready answer says who it is for once');
+  assert.equal(K.cardAllowed(card, plain), false); assert.equal(K.cardAllowed(card, holder), true); assert.equal(K.cardAllowed(card, admin), true); assert.equal(K.cardAllowed(card, phoneLeader), false);
+  assert.equal(faqAllowed(entry, plain), false); assert.equal(faqAllowed(entry, holder), true); assert.equal(faqAllowed(entry, phoneLeader), false);
+  // the card finds itself from the words a holder would type, beside the Top 50's own card; a person without the screen gets neither from the same words
+  for (const q of ['role sorter ya top 50', 'what does the role dropdown on the top 50 do', 'naweza kuona top 50 ya mameneja tu', 'does the Excel of the top 50 follow the role I chose']) {
+    const got = K.pickCards(holder, q).map(c => c.id);
+    assert.ok(got.includes('admin-top50-role-sorter'), q + ': ' + got.join(', ')); assert.ok(got.includes('admin-top50-field-officers'), 'the Top 50\'s own card goes with it: ' + q);
+    assert.deepEqual(K.pickCards(plain, q).filter(c => /^admin-top50/.test(c.id)), [], 'not for a person without Hope Admin: ' + q);
+    assert.deepEqual(K.pickCards(phoneLeader, q).filter(c => /^admin-top50/.test(c.id)), [], 'never on the phone: ' + q);
+  }
+  // with the AI off: the ready answer's own two questions are answered by it, and the Top 50's older answer still answers its own
+  for (const l of ['sw', 'en']) {
+    const m = faqMatchSorter(holder, entry[l].q);
+    assert.equal(m && m.best && m.best.id, 'top-fifty-role', l + ': ' + JSON.stringify(m && { best: m.best && m.best.id, near: (m.near || []).map(x => x.id) }));
+    const old = READY.find(x => x.id === 'top-fifty-read'), mo = faqMatchSorter(holder, old[l].q);
+    assert.equal(mo && mo.best && mo.best.id, 'top-fifty-read', 'the older answer still answers its own question: ' + l);
+    const no = faqMatchSorter(plain, entry[l].q);
+    assert.ok(!(no.best && /^top-fifty/.test(no.best.id)) && !(no.near || []).some(x => /^top-fifty/.test(x.id)), 'a person without Hope Admin is neither answered from it nor offered it');
+  }
+  // no figure of a person, no name, and not a word of the write-off
+  for (const text of [...texts, entry.sw.q, entry.en.q]) {
+    assert.deepEqual(findWords(text), [], 'a word of the write-off in the sorter\'s teaching: ' + text.slice(0, 60));
+    assert.ok(!/TZS|\d{3,}/.test(text), 'a figure in the sorter\'s teaching: ' + text.slice(0, 60));
+  }
+});

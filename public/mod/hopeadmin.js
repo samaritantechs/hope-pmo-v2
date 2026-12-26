@@ -68,7 +68,7 @@ VIEWS.hopeadmin = function(){
     // The leaderboard (item 20) under the onboarding list, starting on this week fresh every time the tab opens: drawn as
     // "loading" until hoaLbLoad_'s own fetch resolves and replaces it; its own ticket (bumped inside hoaLbLoad_) keeps a
     // stale fetch from an earlier visit to this tab from ever painting over this one.
-    HOA_LB_.week = null; HOA_LB_.thisWeek = null;
+    HOA_LB_.week = null; HOA_LB_.thisWeek = null; HOA_LB_.role = ''; HOA_LB_.roleLabel = '';      // every role, as the card always opened: a role chosen is for the visit
     // The performance watch (handbook Part 266) opens closed on every visit: nothing is read for it until its button is pressed. A late answer of an earlier visit
     // is dropped (its ticket is bumped here). The cards of the tail are KEPT in HOA_TAIL_, so a repaint (a search, a sort) draws them again as they are now.
     HOA_WATCH_.ticket++; HOA_WATCH_.data = null; HOA_WATCH_.busy = false; HOA_WATCH_.err = null; HOA_WATCH_.role = '';
@@ -76,7 +76,7 @@ VIEWS.hopeadmin = function(){
     // The promotion recommendations (handbook Part 267) are the same: closed on every visit, nothing read until the button, a late answer of an earlier visit dropped.
     HOA_PROMO_.ticket++; HOA_PROMO_.data = null; HOA_PROMO_.busy = false; HOA_PROMO_.err = null; HOA_PROMO_.picked = null;
     HOA_TAIL_.promo = hoaPromoCard_();
-    HOA_TAIL_.lb = '<div class="card pad" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>'
+    HOA_TAIL_.lb = '<div class="card pad" id="hoaLbCard" style="margin-top:14px">' + hoaLbTitle_(null)
       + '<div class="note mut">Inapakia... / Loading...</div></div>';
     S.tail = hoaTail_();
     hoaLbLoad_(null);
@@ -172,7 +172,7 @@ function hoaConfirmTraining_(r, confirmed){
    Feedbacks cards already use), with its own week arrows: stepping it re-reads only this card,
    never the whole screen's list. HOA_LB_ keeps a ticket so a late answer can never paint over
    a newer press (the week-bar lesson every such card here follows). */
-var HOA_LB_ = { ticket: 0, week: null };
+var HOA_LB_ = { ticket: 0, week: null, role: '', roleLabel: '' };
 
 function hoaLbLoad_(weekOf){
   var my = ++HOA_LB_.ticket;
@@ -184,7 +184,10 @@ function hoaLbLoad_(weekOf){
     hoaTailSet_('lb', hoaLbCard_(d), 'hoaLbCard');
   };
   /* A week whose figures cannot be had is answered ok:false with the reason, which the page's caller turns into an error: the card is still drawn, with that reason (it was left out, with a bare "HTTP 200" error). */
-  return srv('hopeAdminLeaderboard', weekOf ? { weekOf: weekOf } : {}).then(show, function(e){
+  var ask = {};
+  if (weekOf) ask.weekOf = weekOf;
+  if (HOA_LB_.role) ask.role = HOA_LB_.role;           // the role sorter's choice goes with every week asked for (below)
+  return srv('hopeAdminLeaderboard', ask).then(show, function(e){
     var b = e && e.body;
     var wk = weekOf || HOA_LB_.week || '';
     show(b && b.ok === false && b.weekOf ? b : { ok: false, rows: [], weekOf: wk, weekEnd: wk ? addDays(wk, 6) : '', note: 'Haikupatikana / Could not load: ' + String((e && e.message) || e) });
@@ -201,7 +204,9 @@ var HOA_LB_TIPS_ = { team: 'Timu; kwa kiongozi ni cheo chake / The team; for a l
 function hoaLbCell_(v){ v = String(v == null ? '' : v).trim(); return v || '\u2014'; }
 function hoaLbBoard_(d){
   var H = HOA_LB_HEADS_;
-  return { title: 'Top 50 maafisa wa shambani — wiki ya / Top 50 field officers — week of ' + (d.weekOf || '') + ' hadi / to ' + (d.weekEnd || ''),
+  var role = hoaLbRoleName_(d);
+  return { title: 'Top 50 maafisa wa shambani — wiki ya / Top 50 field officers — week of ' + (d.weekOf || '') + ' hadi / to ' + (d.weekEnd || '')
+      + (role ? ' \u2014 cheo / role: ' + role : ''),
     rows: (d.rows || []).map(function(r, i){ return { rank: i + 1, name: r.name, team: hoaLbCell_(r.teamOrRole), zone: hoaLbCell_(r.zoneGmo), reach: r.reach, dials: r.dials, talk: fmtDur(r.talk) }; }),
     cols: [col('rank', H.rank), col('name', H.name), col('team', H.team), col('zone', H.zone),
       { key: 'reach', label: H.reach, kind: 'money' }, { key: 'dials', label: H.dials, kind: 'money' },
@@ -231,7 +236,10 @@ function hoaLbCard_(d){
   if (d.ok === false) {
     body = '<div class="note' + (d.pf === false ? ' warn' : '') + '" style="margin-top:8px">⚠ ' + esc(d.note || '') + '</div>';
   } else if (!d.rows || !d.rows.length) {
-    body = '<div class="note mut" style="margin-top:8px">Hakuna afisa aliyefika kwa mteja wa portfolio wiki hiyo. / No officer reached a portfolio customer that week.</div>';
+    var none = hoaLbRoleName_(d);
+    body = '<div class="note mut" style="margin-top:8px">' + (none
+      ? 'Hakuna wa cheo ' + esc(none) + ' aliyefika kwa mteja wa portfolio wiki hiyo. / Nobody of the role ' + esc(none) + ' reached a portfolio customer that week.'
+      : 'Hakuna afisa aliyefika kwa mteja wa portfolio wiki hiyo. / No officer reached a portfolio customer that week.') + '</div>';
   } else {
     var H = HOA_LB_HEADS_, T = HOA_LB_TIPS_;
     // The zone cell alone may fold onto a second line (a leader over several zones and GMOs), so that it never pushes the three figures off the screen.
@@ -244,9 +252,55 @@ function hoaLbCard_(d){
             + '<td>' + money(r.reach) + '</td><td>' + money(r.dials) + '</td><td>' + esc(fmtDur(r.talk)) + '</td></tr>';
         }).join('') + '</tbody></table></div>'
       + (d.placeNote ? '<div class="note mut">' + esc(d.placeNote) + '</div>' : '')
-      + (d.cut ? '<div class="note mut">Orodha imekatwa kwenye 50 ya kwanza, kati ya ' + money(d.total) + ' walioonekana. / Cut to the top 50, out of ' + money(d.total) + ' seen.</div>' : '');
+      + (d.cut ? '<div class="note mut">Orodha imekatwa kwenye 50 ya kwanza, kati ya ' + money(d.total) + (hoaLbRoleName_(d) ? ' wa cheo hiki' : '') + ' walioonekana. / Cut to the top 50, out of ' + money(d.total)
+          + (hoaLbRoleName_(d) ? ' of this role' : '') + ' seen.</div>' : '');
   }
-  return '<div class="card pad" id="hoaLbCard" style="margin-top:14px"><h3>Top 50 Maafisa wa Shambani / Top 50 Field Officers</h3>' + head + body + '</div>';
+  return '<div class="card pad" id="hoaLbCard" style="margin-top:14px">' + hoaLbTitle_(d) + head + body + '</div>';
+}
+/* THE ROLE SORTER, RIGHT AFTER THE CARD'S TITLE (handbook Part 330).
+     "Role sorter infront of the phrase (Top 50 Maafisa wa Shambani / Top 50 Field Officers) please" -- the owner, 26 Dec 2026.
+   One dropdown on the title's own line, after the words, where the two role sorters of User management stand after theirs (the owner's "infront of" is "after":
+   "infront of the \u25B2 put the low opacity last week % e.g \u25B2 34%", 24 Nov). It opens on every role, the list the card always showed. A role chosen is ASKED
+   OF THE SERVER, which answers the fifty of THAT role ranked among that role (portal-core.js, the sorter's own note): the page hides nothing and ranks nothing, so
+   the table, the count under it and the Excel and CSV are all the role's. The choice goes with the week arrows, and is forgotten when the tab is opened again.
+   The handler is inline, like the arrows', so a repaint cannot lose it; an answer that arrives late paints nothing (hoaLbLoad_'s ticket). A role nobody of the
+   week carries stays in the list at nought, so the person can see what is chosen and go back; on a week that cannot be had it stays with no number (nothing is
+   known of it). An answer with no list of roles and no role chosen (an older server, a week that cannot be had) draws no sorter. */
+var HOA_LB_TITLE_ = 'Top 50 Maafisa wa Shambani / Top 50 Field Officers';
+/** The words of the role the rows are for ('' = every role): the server's label for it, else the one the dropdown showed when it was chosen, else the key. */
+function hoaLbRoleName_(d){
+  var key = (d && d.role != null ? d.role : HOA_LB_.role) || '', i, list = (d && d.roles) || [];
+  if (!key) return '';
+  for (i = 0; i < list.length; i++) if (list[i].key === key) return String(list[i].label || key);
+  return HOA_LB_.roleLabel || key;
+}
+/** The title line: the title, then the sorter. `d` null = still loading (the title alone). */
+function hoaLbTitle_(d){
+  var chosen = (d && d.role != null ? d.role : HOA_LB_.role) || '', roles = (d && d.roles) || null;
+  // the card's own heading rule is for a heading that is the card's first child; on a line of its own it is given the same size here
+  var line = '<div id="hoaLbHead" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 8px">'
+    + '<h3 style="margin:0;font-size:14px">' + HOA_LB_TITLE_ + '</h3>';
+  if (d && (roles || chosen)) {
+    var seen = false, opts = '<option value="" data-l="">Vyeo vyote / All roles' + (d.all != null ? ' (' + money(d.all) + ')' : '') + '</option>';
+    (roles || []).forEach(function(o){
+      if (o.key === chosen) seen = true;
+      opts += '<option value="' + esc(o.key) + '" data-l="' + esc(o.label) + '"' + (o.key === chosen ? ' selected' : '') + '>' + esc(o.label) + ' (' + money(o.n) + ')</option>';
+    });
+    // chosen, and not among the week's roles: nobody of it that week (nought); with no list at all (a week that cannot be had) nothing is known, so no number is shown
+    if (chosen && !seen) opts += '<option value="' + esc(chosen) + '" data-l="' + esc(hoaLbRoleName_(d)) + '" selected>' + esc(hoaLbRoleName_(d)) + (roles ? ' (0)' : '') + '</option>';
+    line += '<span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)"><label for="hoaLbRole">Cheo / Role</label>'
+      + '<select id="hoaLbRole" onchange="return hoaLbRole_(this)" title="Chagua cheo kuona 50 bora wa cheo hicho tu / Choose a role to see the top 50 of that role only"'
+      + ' style="max-width:260px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit">' + opts + '</select></span>';
+  }
+  return line + '</div>';
+}
+/** A role was chosen: keep it for the visit and ask the server for the same week again. */
+function hoaLbRole_(sel){
+  var o = sel && sel.options ? sel.options[sel.selectedIndex] : null;
+  HOA_LB_.role = String((sel && sel.value) || '');
+  HOA_LB_.roleLabel = HOA_LB_.role && o && o.getAttribute ? String(o.getAttribute('data-l') || '') : '';
+  hoaLbLoad_(HOA_LB_.week);
+  return false;
 }
 function hoaLbStep_(n, ev){
   if (ev) { ev.stopPropagation(); ev.preventDefault(); }

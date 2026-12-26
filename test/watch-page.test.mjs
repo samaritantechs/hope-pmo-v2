@@ -425,3 +425,177 @@ test('THE TOP 50 SAYS IT WHEN THE ZONE COULD NOT BE READ: the server\'s note is 
   await settle();
   assert.ok(!/class="note mut"/.test(lbCard(plain)), 'no note when the answer carries none (the list is not cut either)');
 });
+
+/* ------------------------------------------------------------------------------------------------------------------------------------------------
+   THE TOP 50'S ROLE SORTER, THE PAGE (handbook Part 330).
+
+     "Role sorter infront of the phrase (Top 50 Maafisa wa Shambani / Top 50 Field Officers) please"                              -- the owner, 26 Dec 2026
+
+   The server ranks and cuts (test/hopeadmin-leaderboard.test.mjs): the page asks, draws what comes back and decides nothing. A stand-in server answers each
+   role with rows of its own, so that what is drawn can only be what was asked for. */
+const SORT_ROLES = [{ key: 'FIELD OFFICER', label: 'FIELD OFFICER', n: 2 }, { key: 'MANAGER', label: 'MANAGER', n: 1 }, { key: 'PMO DATA', label: 'PMO DATA', n: 1 }];
+/** The stand-in: everybody, or the rows of the role asked for (the role a made-up row was given), for the week asked for. */
+const sortAnswer = (over) => (fn, args) => {
+  if (fn !== 'hopeAdminLeaderboard') return undefined;
+  const role = (args && args.role) || '', week = (args && args.weekOf) || '2026-12-21';
+  const rows = LB_ROWS.filter(r => !role || r.role === role);
+  return LB(week, { rows, total: rows.length, all: 4, role, roles: SORT_ROLES, ...(over ? over(args || {}, rows) : {}) });
+};
+const lbAsks = h => h.calls.filter(c => c[0] === 'hopeAdminLeaderboard').map(c => c[1]);
+const lbOptions = card => [...card.matchAll(/<option value="([^"]*)" data-l="([^"]*)"( selected)?>([^<]*)<\/option>/g)].map(m => ({ value: m[1], label: m[2], on: !!m[3], text: m[4] }));
+/** What the browser hands the handler: the dropdown itself, standing on one of its options. */
+const pick = (h, value, label) => h.run('hoaLbRole_({ value: ' + JSON.stringify(value) + ', selectedIndex: 0, options: [{ getAttribute: function(){ return ' + JSON.stringify(label == null ? value : label) + '; } }] })');
+
+test('THE ROLE SORTER STANDS RIGHT AFTER THE TITLE, on the title\'s own line and above the week bar: every role of the week with its count, opening on every role', async () => {
+  const h = load(mk(), ADMIN, { answer: sortAnswer() });
+  await open(h); await settle();
+  const card = lbCard(h);
+  assert.match(card, /^id="hoaLbCard" style="margin-top:14px"><div id="hoaLbHead"[^>]*><h3[^>]*>Top 50 Maafisa wa Shambani \/ Top 50 Field Officers<\/h3><span[^>]*><label for="hoaLbRole">Cheo \/ Role<\/label><select id="hoaLbRole" onchange="return hoaLbRole_\(this\)"/,
+    'the title, then the sorter, wired inline so that a repaint cannot lose it');
+  assert.ok(card.indexOf('id="hoaLbRole"') < card.indexOf('class="bar"'), 'the sorter is on the title\'s line, before the week bar');
+  assert.equal((card.match(/id="hoaLbRole"/g) || []).length, 1);
+  assert.deepEqual(lbOptions(card), [
+    { value: '', label: '', on: false, text: 'Vyeo vyote / All roles (4)' },
+    { value: 'FIELD OFFICER', label: 'FIELD OFFICER', on: false, text: 'FIELD OFFICER (2)' },
+    { value: 'MANAGER', label: 'MANAGER', on: false, text: 'MANAGER (1)' },
+    { value: 'PMO DATA', label: 'PMO DATA', on: false, text: 'PMO DATA (1)' },
+  ], 'nothing is marked chosen: the browser stands on the first, every role');
+  assert.deepEqual(lbAsks(h), [{}], 'opening the tab asks once, for this week and no role');
+  assert.equal(lbRows(card).length, 4, 'and the list is everybody, as it always was');
+  assert.equal(h.win.BOARDS.hoaLbX.title, 'Top 50 maafisa wa shambani \u2014 wiki ya / Top 50 field officers \u2014 week of 2026-12-21 hadi / to 2026-12-20', 'the file\'s title is as it was while no role is chosen');
+});
+
+test('WHILE THE CARD IS LOADING it has its title on the same line and no sorter yet', async () => {
+  let release; const gate = new Promise(r => { release = r; });
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? gate.then(() => sortAnswer()('hopeAdminLeaderboard', {})) : undefined) });
+  await open(h);
+  const card = lbCard(h);
+  assert.match(card, /<div id="hoaLbHead"[^>]*><h3[^>]*>Top 50 Maafisa wa Shambani \/ Top 50 Field Officers<\/h3><\/div><div class="note mut">Inapakia/);
+  assert.ok(!/hoaLbRole/.test(card), 'nothing to choose from before the answer');
+  release(); await settle();
+  assert.match(lbCard(h), /id="hoaLbRole"/);
+});
+
+test('CHOOSING A ROLE asks the server for that role of the SAME week, once; what comes back is the role\'s: the dropdown stands on it, the table is its rows numbered from 1, and the Excel is named for it', async () => {
+  const h = load(mk(), ADMIN, { answer: sortAnswer() });
+  await open(h); await settle();
+  assert.equal(pick(h, 'MANAGER'), false, 'the handler returns false');
+  assert.deepEqual(lbAsks(h), [{}, { weekOf: '2026-12-21', role: 'MANAGER' }], 'one more request: the week on the card, and the role');
+  await settle();
+  assert.equal(lbAsks(h).length, 2, 'and no other');
+  const card = lbCard(h);
+  assert.deepEqual(lbOptions(card).filter(o => o.on), [{ value: 'MANAGER', label: 'MANAGER', on: true, text: 'MANAGER (1)' }], 'the dropdown stands on the role');
+  assert.deepEqual(lbRows(card).map(r => r.slice(0, 3)), [['1', 'MUSA MANAGER', 'MANAGER']], 'the server\'s rows for the role, numbered from 1');
+  assert.equal(h.win.BOARDS.hoaLbX.title, 'Top 50 maafisa wa shambani \u2014 wiki ya / Top 50 field officers \u2014 week of 2026-12-21 hadi / to 2026-12-20 \u2014 cheo / role: MANAGER');
+  assert.deepEqual(Array.from(h.win.BOARDS.hoaLbX.rows, r => [r.rank, r.name]), [[1, 'MUSA MANAGER']], 'the Excel and the CSV are the role\'s rows');
+  assert.ok(h.replaced.some(r => r[0] === 'hoaLbCard' && /MANAGER \(1\)<\/option>/.test(r[1])), 'drawn in place, with no repaint of the screen');
+  assert.match(h.S.tail, /<option value="MANAGER" data-l="MANAGER" selected>/, 'and kept in the tail, so a repaint (a search, a sort) draws the card with the role still chosen');
+});
+
+test('THE WEEK ARROWS KEEP THE ROLE, and so does "back to this week"; choosing every role again asks with no role', async () => {
+  const h = load(mk(), ADMIN, { answer: sortAnswer() });
+  await open(h); await settle();
+  pick(h, 'FIELD OFFICER'); await settle();
+  h.run('hoaLbStep_(-1)'); await settle();
+  h.run('hoaLbStep_(-1)'); await settle();
+  h.run('hoaLbStep_(0)'); await settle();
+  pick(h, ''); await settle();
+  h.run('hoaLbStep_(-1)'); await settle();
+  assert.deepEqual(lbAsks(h), [{}, { weekOf: '2026-12-21', role: 'FIELD OFFICER' }, { weekOf: '2026-12-14', role: 'FIELD OFFICER' }, { weekOf: '2026-12-07', role: 'FIELD OFFICER' }, { role: 'FIELD OFFICER' },
+    { weekOf: '2026-12-21' }, { weekOf: '2026-12-14' }]);
+  assert.deepEqual(lbOptions(lbCard(h)).filter(o => o.on), [], 'back on every role');
+  assert.equal(lbRows(lbCard(h)).length, 4);
+});
+
+test('A NEW VISIT TO THE TAB STARTS ON EVERY ROLE: the role chosen was for the visit', async () => {
+  const h = load(mk(), ADMIN, { answer: sortAnswer() });
+  await open(h); await settle();
+  pick(h, 'MANAGER'); await settle();
+  await open(h); await settle();
+  assert.deepEqual(lbAsks(h).slice(-1), [{}], 'the tab opened again asks for this week and no role');
+  assert.deepEqual(lbOptions(lbCard(h)).filter(o => o.on), []);
+  assert.equal(lbRows(lbCard(h)).length, 4);
+});
+
+test('A ROLE NOBODY OF THE WEEK CARRIES stays in the dropdown at nought, chosen, with the words it was chosen by; the card says nobody of that role reached anybody; every role is one choice away', async () => {
+  const roles13 = [{ key: 'FIELD OFFICER', label: 'FIELD OFFICER', n: 1 }];
+  const h = load(mk(), ADMIN, { answer: sortAnswer((args, rows) => (args.weekOf === '2026-12-14' ? { rows: args.role === 'PMO DATA' ? [] : rows.slice(0, 1), total: args.role === 'PMO DATA' ? 0 : 1, all: 1, roles: roles13 } : {})) });
+  await open(h); await settle();
+  pick(h, 'PMO DATA', 'PMO DATA'); await settle();
+  h.run('hoaLbStep_(-1)'); await settle();
+  const card = lbCard(h);
+  assert.deepEqual(lbOptions(card), [{ value: '', label: '', on: false, text: 'Vyeo vyote / All roles (1)' }, { value: 'FIELD OFFICER', label: 'FIELD OFFICER', on: false, text: 'FIELD OFFICER (1)' },
+    { value: 'PMO DATA', label: 'PMO DATA', on: true, text: 'PMO DATA (0)' }]);
+  assert.match(card, /Hakuna wa cheo PMO DATA aliyefika kwa mteja wa portfolio wiki hiyo\. \/ Nobody of the role PMO DATA reached a portfolio customer that week\./);
+  assert.ok(!/<table/.test(card), 'no empty table');
+  assert.match(card, /hoaLbStep_\(1, event\)/, 'the arrows are still there');
+});
+
+test('THE CUT IS SAID FOR THE ROLE: "of this role" when a role is chosen, and as it always read for everybody', async () => {
+  const h = load(mk(), ADMIN, { answer: sortAnswer((args) => ({ cut: true, total: args.role ? 73 : 212 })) });
+  await open(h); await settle();
+  assert.match(lbCard(h), /Cut to the top 50, out of 212 seen\./);
+  assert.match(lbCard(h), /kati ya 212 walioonekana\./);
+  pick(h, 'FIELD OFFICER'); await settle();
+  assert.match(lbCard(h), /Cut to the top 50, out of 73 of this role seen\./);
+  assert.match(lbCard(h), /kati ya 73 wa cheo hiki walioonekana\./);
+});
+
+test('AN ANSWER THAT ARRIVES LATE PAINTS NOTHING: a role chosen and then every role again, the first answer coming last, leaves the card on every role', async () => {
+  let release; const gate = new Promise(r => { release = r; });
+  const base = sortAnswer();
+  const h = load(mk(), ADMIN, { answer: (fn, args) => (fn === 'hopeAdminLeaderboard' && args && args.role === 'MANAGER' ? gate.then(() => base(fn, args)) : base(fn, args)) });
+  await open(h); await settle();
+  pick(h, 'MANAGER');                 // held back
+  pick(h, ''); await settle();        // answered at once
+  release(); await settle();
+  assert.deepEqual(lbOptions(lbCard(h)).filter(o => o.on), [], 'every role');
+  assert.equal(lbRows(lbCard(h)).length, 4, 'the manager\'s late answer did not paint over it');
+  assert.ok(!/cheo \/ role:/.test(h.win.BOARDS.hoaLbX.title), 'and the file is everybody\'s too');
+});
+
+test('A WEEK THAT CANNOT BE HAD WHILE A ROLE IS CHOSEN says why and KEEPS THE SORTER, standing on the role, so that every role is one choice away; with no role chosen there is nothing to sort and no sorter', async () => {
+  const withheld = { ok: false, pf: false, rows: [], weekOf: '2026-12-14', weekEnd: '2026-12-20', thisWeek: '2026-12-21', note: 'MADE-UP NOTE: that week cannot be ranked.' };
+  const base = sortAnswer();
+  const h = load(mk(), ADMIN, { answer: (fn, args) => (fn === 'hopeAdminLeaderboard' && args && args.weekOf === '2026-12-14' ? Object.assign(new Error(withheld.note), { body: withheld }) : base(fn, args)) });
+  await open(h); await settle();
+  pick(h, 'MANAGER'); await settle();
+  h.run('hoaLbStep_(-1)'); await settle();
+  let card = lbCard(h);
+  assert.match(card, /MADE-UP NOTE: that week cannot be ranked\./);
+  assert.deepEqual(lbOptions(card), [{ value: '', label: '', on: false, text: 'Vyeo vyote / All roles' }, { value: 'MANAGER', label: 'MANAGER', on: true, text: 'MANAGER' }],
+    'no number beside either: nothing is known of a week that cannot be had (a nought would be a claim)');
+  const plain = load(mk(), ADMIN, { answer: (fn) => (fn === 'hopeAdminLeaderboard' ? Object.assign(new Error(withheld.note), { body: withheld }) : undefined) });
+  await open(plain); await settle();
+  card = lbCard(plain);
+  assert.match(card, /MADE-UP NOTE/); assert.ok(!/hoaLbRole/.test(card));
+});
+
+test('AN ANSWER WITH NO LIST OF ROLES (a server from before the sorter) draws the card as it was, with no sorter', async () => {
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? LB('2026-12-21', { rows: LB_ROWS, total: 4 }) : undefined) });
+  await open(h); await settle();
+  const card = lbCard(h);
+  assert.ok(!/hoaLbRole/.test(card)); assert.equal(lbRows(card).length, 4);
+  assert.match(card, /<h3[^>]*>Top 50 Maafisa wa Shambani \/ Top 50 Field Officers<\/h3><\/div><div class="bar"/);
+});
+
+test('A ROLE\'S NAME IS DRAWN AS TEXT, in the dropdown, in the note and wherever else the card prints it', async () => {
+  const evil = '<img src=x onerror=alert(1)>"\'';
+  const roles = [{ key: evil.toUpperCase(), label: evil, n: 1 }];
+  const h = load(mk(), ADMIN, { answer: (fn, args) => (fn === 'hopeAdminLeaderboard' ? LB('2026-12-21', { rows: [], total: 0, all: 1, role: (args && args.role) || '', roles }) : undefined) });
+  await open(h); await settle();
+  pick(h, evil.toUpperCase(), evil); await settle();
+  const card = lbCard(h);
+  assert.ok(!/<img/i.test(card), 'never as markup');
+  assert.match(card, /&lt;img src=x onerror=alert\(1\)&gt;&quot;&#39; \(1\)<\/option>/);
+  assert.match(card, /Nobody of the role &lt;img src=x onerror=alert\(1\)&gt;&quot;&#39; reached/);
+});
+
+test('THE SORTER\'S WORDS tell staff nothing of the write-off, and the module is still plain ES5 with the sorter\'s functions in it', async () => {
+  require('acorn').parse(SRC, { ecmaVersion: 5 });
+  const h = load(mk(), ADMIN, { answer: sortAnswer() });
+  for (const f of ['hoaLbTitle_', 'hoaLbRole_', 'hoaLbRoleName_']) assert.equal(h.run('typeof ' + f), 'function', f);
+  await open(h); await settle();
+  pick(h, 'MANAGER'); await settle();
+  assert.deepEqual(findWords(text(lbCard(h)), STAFF_WORDS), []);
+});
