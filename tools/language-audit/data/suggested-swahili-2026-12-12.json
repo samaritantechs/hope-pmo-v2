@@ -1,10 +1,10 @@
 {
   "about": "Suggested Swahili for the English-only sheet of the language audit workbook (the owner asked for an opinion column, 25 Nov 2026). An OPINION for the owner to correct, not a decision: it is not used by any screen. Row id = EN- + first 6 hex of sha1(English text), as in the workbook. flag: empty = sure, c = please check (note says why), k = keep as it is, n = sure with a note.",
   "counts": {
-    "c": 39,
+    "c": 40,
     "k": 414,
-    "n": 166,
-    "sure": 2388
+    "n": 175,
+    "sure": 2392
   },
   "made": "2026-12-12",
   "rows": {
@@ -18049,8 +18049,92 @@
       "flag": "k",
       "note": "a word the code compares with, not a phrase",
       "sw": "name"
+    },
+    "EN-f06b69": {
+      "en": "(the grace ended {1})",
+      "flag": "n",
+      "note": "the page already says this in Swahili beside it",
+      "sw": "(neema iliisha {1})"
+    },
+    "EN-b9b93f": {
+      "en": "Every working day carries a slice of the pot. Each of the three gates carries points, and a day earns the share of its slice that the points of the gates it hit make of all the points, so a team ends each day knowing what it banked and what it left on the table.",
+      "flag": "",
+      "note": "",
+      "sw": "Kila siku ya kazi ina kipande cha mfuko. Kila kigezo kati ya vitatu kina pointi zake, na siku inapata sehemu ya kipande chake sawa na pointi za vigezo ilivyofikia kati ya pointi zote, ili timu imalize kila siku ikijua ilichopata na kilichobaki mezani."
+    },
+    "EN-9fcd49": {
+      "en": "Points 40 / 30 / 30 — or equal thirds? Partial credit for 2 of 3 gates, or all-or-nothing per day?",
+      "flag": "",
+      "note": "",
+      "sw": "Pointi 40 / 30 / 30 — au theluthi sawa? Pointi za sehemu kwa vigezo 2 kati ya 3, au yote au hakuna kwa siku?"
+    },
+    "EN-aa0415": {
+      "en": "Leaders: the share of the day the checklist carries (40%), late grace (30 min, half points), “unfilled day is lost”, and the mandatory items per role.",
+      "flag": "",
+      "note": "",
+      "sw": "Viongozi: sehemu ya siku inayobebwa na orodha ya kazi (40%), muda wa neema wa kuchelewa (dakika 30, nusu ya pointi), “siku isiyojazwa inapotea”, na vipengele vya lazima kwa kila cheo."
+    },
+    "EN-40c1d1": {
+      "en": "of this role",
+      "flag": "c",
+      "note": "the end of a sentence about the people seen in a list of one role; its Swahili depends on the word before it",
+      "sw": "wa cheo hiki"
+    },
+    "EN-08c79b": {
+      "en": "CS agents",
+      "flag": "",
+      "note": "",
+      "sw": "Wahudumu wa CS"
+    },
+    "EN-642f71": {
+      "en": "Open \"Advance request\". You pick no name: the system knows you by your Staff ID (your HOPE Calls phone, or your sign-in code that carries it), and your name, bank, the last four digits of your account and your past requests are on top. If it does not know you, the screen says what to do. Pick an amount: {advAmountsMineEn}. One request a month; a disapproved one does not use up the month.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Fungua \"Omba advance\". Huchagui jina: mfumo unakutambua kwa Staff ID yako (simu yako ya HOPE Calls au msimbo wako wenye Staff ID), na jina, benki, tarakimu nne za mwisho za akaunti na maombi yako ya zamani yanaonekana juu. Usipotambuliwa, skrini inakuambia cha kufanya. Chagua kiasi; viwango: {advAmountsMineSw}. Ombi moja kwa mwezi; lililokataliwa halikuzuii kuomba tena."
+    },
+    "EN-45745d": {
+      "en": "Open \"Leave request\". You pick no name: the system knows you by your Staff ID and shows your annual days, the days taken and pending, the days remaining (\"Remaining\") and your past requests; if it does not know you it says what to do. Set the dates and the reason. Annual leave is 26 days (the admin can change it on the Leave report) and starts again each calendar year; approval follows the same route as advances.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Fungua \"Omba likizo\". Huchagui jina: mfumo unakutambua kwa Staff ID yako na skrini inaonyesha siku zako za mwaka, zilizotumika, zinazosubiri na zilizobaki (\"Zilizobaki\") na maombi yako ya zamani; usipotambuliwa inakuambia cha kufanya. Weka tarehe na sababu. Likizo ya mwaka ni siku 26 (admin anaweza kuibadilisha kwenye Ripoti ya likizo) na inaanza upya kila mwaka wa kalenda; idhini inafuata njia ileile ya advance."
+    },
+    "EN-b3bd98": {
+      "en": "What does the Role dropdown beside the Top 50 title do?",
+      "flag": "n",
+      "note": "a ready question of the helper: this is the Swahili it already shows",
+      "sw": "Sorter ya Cheo kwenye Top 50 inafanya nini?"
+    },
+    "EN-857beb": {
+      "en": "Hope Admin, Top 50 Field Officers: the Cheo / Role dropdown stands right after the title. \"All roles\" is the usual list. Choose a role to see the top 50 of that role only, ranked among themselves from number 1. A phone on a team's code counts as FIELD OFFICER. The week arrows keep the role, Excel and CSV follow it, and opening the tab again goes back to all roles.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Hope Admin, Top 50 Maafisa wa Shambani: kisanduku cha Cheo / Role kiko mara baada ya kichwa. \"Vyeo vyote\" ni orodha ya kawaida. Chagua cheo kuona 50 bora wa cheo hicho tu, wakipangwa wao kwa wao kuanzia namba 1. Simu ya msimbo wa timu huhesabiwa FIELD OFFICER. Mishale ya wiki hubaki na cheo hicho, Excel na CSV hufuata, na ukifungua tab upya hurudi vyeo vyote."
+    },
+    "EN-f06fb4": {
+      "en": "How do I see every leader's accommodation on the Accommodation tab?",
+      "flag": "n",
+      "note": "a ready question of the helper: this is the Swahili it already shows",
+      "sw": "Nasimamiaje malazi ya viongozi wote kwenye tab ya Malazi?"
+    },
+    "EN-cbc900": {
+      "en": "If you are not enrolled and hold the Accommodation or Points report (the admin always), the Malazi / Accommodation tab shows you every enrolled leader: the last full week by the same figures as Finance's list, each role's benchmark, and a tap on a row opens the very card that leader reads. Other weeks, paying and setting the benchmarks are on the Accommodation report.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Kama hujaandikishwa na una Ripoti ya malazi au ya pointi (admin siku zote), tab ya Malazi / Accommodation inakuonyesha kila kiongozi aliyeandikishwa: wiki iliyopita kamili kwa takwimu zile zile za orodha ya Fedha, kiwango cha kila wadhifa, na ukigusa safu unaona kadi ile ile anayoiona kiongozi huyo. Wiki nyingine, kulipa na kuweka viwango ni kwenye Ripoti ya malazi."
+    },
+    "EN-af58bb": {
+      "en": "Why is my accommodation withheld when my figures pass?",
+      "flag": "n",
+      "note": "a ready question of the helper: this is the Swahili it already shows",
+      "sw": "Kwa nini malazi yangu hayatolewi ingawa takwimu zimefikia?"
+    },
+    "EN-a6794b": {
+      "en": "When the Accommodation card says accommodation is withheld, the figures are not the reason: the appointment letter and the training confirmation are not both in on Hope Admin, and the two-Monday grace has ended. The week reads Not met even if sales, collection and recovery pass. Only the Admin files them, so ask the Admin. Once both are in, the week is judged on its figures.",
+      "flag": "n",
+      "note": "a ready answer of the helper: this is the Swahili it already answers with",
+      "sw": "Kadi ya Malazi ikisema malazi hayatolewi, tatizo si takwimu: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika vyote kwenye Hope Admin, na neema ya Jumatatu mbili imeisha. Wiki husomeka Haijafikiwa hata mauzo, makusanyo na marejesho yakifikia. Admin pekee ndiye huviweka, kwa hiyo mwombe Admin. Vikikamilika vyote viwili, wiki huhukumiwa kwa takwimu zake."
     }
   },
-  "total": 3007,
-  "updated": "2026-12-26: a suggestion for each of the 59 English-only rows that had none (the phrases added between 12 and 26 Dec)"
+  "total": 3021,
+  "updated": "2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the four changes of 26 Dec included)"
 }

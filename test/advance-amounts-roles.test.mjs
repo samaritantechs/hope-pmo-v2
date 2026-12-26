@@ -22,7 +22,7 @@ import { fakeDb } from './fake-db.mjs';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const A = await import('../api/_lib/adv-amounts.js');
-const { portalApi, PORTAL_FUNCTIONS, settingsFresh_, settingFresh_, readSettings } = await import('../api/_lib/portal-core.js');
+const { portalApi: portalApi0, PORTAL_FUNCTIONS, settingsFresh_, settingFresh_, readSettings } = await import('../api/_lib/portal-core.js');
 const { AUDITED, subjectOf } = await import('../api/_lib/audit.js');
 const { claudianHandle, portalSubject, loadCfg, varsFor } = await import('../api/_lib/claudian.js');
 const { FAQ } = await import('../api/_lib/claudian-faq.js');
@@ -34,7 +34,7 @@ const STANDARD = [50000, 100000, 150000, 200000];
 const BY_ROLE = 'ADVANCE_AMOUNTS_BY_ROLE', GENERAL = 'ADVANCE_AMOUNTS';
 const ASHA = 'AAA/001/2026', BARAKA = 'BBB/005/2026', MUSA = 'MMM/002/2026', PILI = 'PPP/003/2026', CALL1 = 'CCC/004/2026';
 
-const book = (settings = []) => ({
+const book0 = (settings = []) => ({
   settings,
   teams: [{ team: 'KONGOWE', zone: DAR, team_code: 'KON 123' }],
   roles: [{ role: 'FIELD OFFICER', tabs: ['advreq'] }, { role: 'MANAGER', tabs: ['advreq'] }, { role: 'GMO', tabs: ['advreq', 'advappr', 'advrep'] },
@@ -55,6 +55,17 @@ const book = (settings = []) => ({
   call_agents: [{ user_id: 'u1', names: 'CALL ONE; CALL TWO' }],
   advance_requests: [], leave_requests: [], audit_log: [],
 });
+/* EVERY SIGN-IN OF THIS FILE THAT FILES A REQUEST IS ONE THE SERVER RECOGNISES, as real ones are (handbook Part 332: nobody picks their own name on a request screen
+   any more). The manager's code carries its Staff ID; the team code is used on the handset HOPE Calls registered to its officer, and every call it makes carries that
+   handset's id, as the page sends it (portalApi below). Who is asking is held by test/advance-own-profile.test.mjs: this file is about the amounts. */
+const DEV = 'dev-of-the-officer';
+const book = (settings = []) => {
+  const b = book0(settings);
+  b.access_codes.find(c => c.code === 'MG1').staff_id = b.staff_registry[2].id;
+  b.call_users = [{ user_id: 'U1', name: 'THE OFFICER', team: 'KONGOWE', role: 'OFFICER', is_leader: false, device_id: DEV, staff_id: b.staff_registry[0].id, active: true }];
+  return b;
+};
+const portalApi = (db, user, fn, args, at) => portalApi0(db, user, fn, user && user.teamCode && args && typeof args === 'object' && !Array.isArray(args) ? { dev: DEV, ...args } : args, at);
 const FIN = { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['advrep', 'advfinal'] };
 const ADMIN = { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings', 'advreq', 'advrep', 'advfinal'], allTabs: true };
 const VIEW = { code: 'VW', name: 'THE VIEWER', role: 'MANAGEMENT', teams: null, tabs: ['advrep', 'advfinal'], readOnly: true };

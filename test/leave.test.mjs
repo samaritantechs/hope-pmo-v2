@@ -6,7 +6,16 @@
  * against roles/access_codes elsewhere; what is new here is leave_requests' own shape: the
  * day count from two dates, the overlap guard, the balance (Approved-only, against
  * LEAVE_ANNUAL_DAYS), expiry by start date rather than by calendar month, and the missing-
- * table fallback. Clock pinned to Thursday 2026-11-12 noon EAT, the day this shipped. */
+ * table fallback. Clock pinned to Thursday 2026-11-12 noon EAT, the day this shipped.
+ *
+ * WHO IS ASKING (handbook Part 332; the owner, 26 Dec 2026: "i think we agreed never to find
+ * (... Pick your name above ...) such in request since now everyone has their a/cs unless tell
+ * them to login with their id input if they didnt fill it"). The leave ask decides it by the
+ * advance's own definition (advAsker_): a personal code that carries a Staff ID, or a team
+ * code's registered handset, IS the asker; a person nothing proves gets no list of names and
+ * files nothing; a name is chosen only by an admin, by customer service off its roster, and on
+ * a book that has not got the Staff ID column. So the two codes of this file carry their Staff
+ * IDs, as real ones do, and the tests at the foot hold every other case. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.mjs';
@@ -21,8 +30,10 @@ const ADMIN = { code: 'A', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: 
 const FO = { code: 'KON', name: 'KONGOWE', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['leavereq'] };
 const GMO = { code: 'G', name: 'JUMA G', role: 'GMO', teams: ['KONGOWE'], tabs: ['leavereq', 'leaveappr', 'leaverep'] };
 
+// Each personal code of the book carries its Staff ID (the registry's S1 and S2), as real ones do: added here, so that the book below reads as it always did.
+const linked = t => { t.access_codes.find(c => c.code === 'KON').staff_id = 'S1'; t.access_codes.find(c => c.code === 'G').staff_id = 'S2'; return t; };
 function tables() {
-  return {
+  return linked({
     teams: [{ team: 'KONGOWE', zone: 'LAKE ZONE', gmo: 'JUMA G', manager: 'BOSS' }],
     roles: [
       { role: 'ADMIN', tabs: ['leavereq', 'leaveappr', 'leaverep'] },
@@ -41,20 +52,24 @@ function tables() {
     ],
     settings: [],
     leave_requests: [],
-  };
+  });
 }
 
-test('the ask: a field officer sees only their own zone and role, the reasons list, and who will decide it', async () => {
+test('the ask: a recognised field officer IS the asker -- no list of names, their own record and balance, the reasons list, and who will decide it', async () => {
   const d = await portalApi(fakeDb(tables()), FO, 'leaveRequestPage', {}, NOW);
   assert.equal(d.on, true);
-  assert.deepEqual(d.staff.map(s => s.id), ['S1'], 'only the field officer, not the GMO');
+  assert.equal(d.mine, true); assert.equal(d.mineBy, 'code'); assert.equal(d.mineWhy, null); assert.equal(d.mineNote, null); assert.equal(d.pick, null);
+  assert.deepEqual(d.staff, [], 'no list of names for a person the server recognises');
+  assert.equal(d.count, 1, 'only how many names their role has in the zone: the field officer, not the GMO');
+  assert.deepEqual(d.chosen, { id: 'S1', name: tables().staff_registry[0].name, role: 'FIELD OFFICER', zone: 'LAKE ZONE' }, 'their own record, with nothing picked');
   assert.ok(d.reasons.includes('LIKIZO') && d.reasons.includes('Other'), 'the ported reason list');
-  const pick = await portalApi(fakeDb(tables()), FO, 'leaveRequestPage', { staffId: 'S1' }, NOW);
-  assert.equal(pick.chosen.name, 'ASHA K');
-  assert.equal(pick.route.kind, 'role'); assert.equal(pick.route.label.split(' ')[0], 'GMO', 'routed to the GMO role, by advance\'s own rule');
-  assert.deepEqual(pick.balance, { annualDays: 26, taken: 0, pending: 0, remaining: 26 }, 'nothing asked yet: the sheet\'s own default');
+  assert.equal(d.route.kind, 'role'); assert.equal(d.route.label.split(' ')[0], 'GMO', 'routed to the GMO role, by advance\'s own rule');
+  assert.deepEqual(d.balance, { annualDays: 26, taken: 0, pending: 0, remaining: 26 }, 'nothing asked yet: the sheet\'s own default');
+  assert.deepEqual(d.myHistory, [], 'their own requests: none yet');
+  // the form's name decides nothing for them: a colleague's ID sent by an old page is read for nobody else
+  const other = await portalApi(fakeDb(tables()), FO, 'leaveRequestPage', { staffId: 'S2' }, NOW);
+  assert.equal(other.chosen.id, 'S1');
 });
-
 test('the ask itself: days is the two dates, inclusive -- never a third typed number', async () => {
   const db = fakeDb(tables());
   const r = await portalApi(db, FO, 'leaveRequest', { staffId: 'S1', startDate: '2026-11-16', endDate: '2026-11-18', reason: 'LIKIZO', coverName: 'BAKARI' }, NOW);
@@ -230,7 +245,12 @@ test('without RUN-ME-045, leavereq and leaveappr are now two tabs like advance\'
   // advRequestPage's own legacy fallback trusts advappr, since nobody is handed that tab who should not decide.
   const gmoPage = await portalApi(db, GMO, 'leaveRequestPage', {}, NOW);
   assert.equal(gmoPage.canHistory, true, 'GMO holds leaveappr, so the legacy fallback trusts it, exactly as advance\'s own does for advappr');
-  assert.equal(gmoPage.history.length, 1);
+  // a recognised person's page shows their OWN requests in the history's place (handbook Part 332, as the advance page has since Part 255)
+  assert.deepEqual(gmoPage.history, []); assert.equal(gmoPage.myHistory.length, 1);
+  // ...and an approver the server does not recognise still reads the role's history of the zone, by the same fallback
+  db._dump('access_codes').push({ code: 'G2', name: 'DEMO GMO TWO', role: 'GMO', teams: ['KONGOWE'] });
+  const gmo2Page = await portalApi(db, { code: 'G2', name: 'DEMO GMO TWO', role: 'GMO', teams: ['KONGOWE'], tabs: ['leavereq', 'leaveappr', 'leaverep'] }, 'leaveRequestPage', {}, NOW);
+  assert.equal(gmo2Page.mine, false); assert.equal(gmo2Page.canHistory, true); assert.equal(gmo2Page.history.length, 1);
   const adminPage = await portalApi(db, ADMIN, 'leaveRequestPage', {}, NOW);
   assert.equal(adminPage.canHistory, true); assert.equal(adminPage.history.length, 1, 'admin always sees it regardless');
 });
@@ -273,4 +293,160 @@ test('the desk: a big tick is saved in a few statements, never one a request', a
   assert.equal(writes, 3, '130 requests are three statements, where they were 130');
   assert.ok(Math.max(...lists) <= 60, 'no address carries more than sixty ids: ' + Math.max(...lists));
   assert.equal(db0._dump('leave_requests').filter(r => r.approval === 'Approved' && r.decided_by === 'JUMA G').length, N);
+});
+
+/* ---------------- who is asking (handbook Part 332) ---------------- */
+
+const TODAY_ASK = { startDate: '2026-11-16', endDate: '2026-11-17', reason: 'LIKIZO' };
+const rowsOf = db => db._dump('leave_requests');
+
+test('NOBODY PICKS THEIR OWN NAME: a personal code with no Staff ID gets no list and files nothing, is told to fill it in, and is recognised the moment it has', async () => {
+  const t = tables();
+  t.access_codes.push({ code: 'KO2', name: 'DEMO OFFICER TWO', role: 'FIELD OFFICER', teams: ['KONGOWE'] });
+  t.staff_registry.push({ id: 'S3', name: 'DEMO OFFICER TWO', role: 'FIELD OFFICER', zone: 'LAKE ZONE', status: 'Active' });
+  const U = { code: 'KO2', name: 'DEMO OFFICER TWO', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['leavereq'] };
+  const db = fakeDb(t);
+  const page = await portalApi(db, U, 'leaveRequestPage', { staffId: 'S1' }, NOW);
+  assert.equal(page.on, true); assert.equal(page.mine, false); assert.equal(page.mineBy, null); assert.equal(page.mineWhy, 'unlinked'); assert.equal(page.pick, null);
+  assert.match(page.mineNote, /Hujajaza Staff ID yako/); assert.match(page.mineNote, /Your Staff ID is not filled in/); assert.match(page.mineNote, /HOPE Calls/);
+  assert.deepEqual(page.staff, [], 'no list of names'); assert.equal(page.count, 2, 'only how many');
+  assert.equal(page.chosen, null, 'the name the form sent is read for nobody'); assert.equal(page.balance, null); assert.equal(page.myHistory, null);
+  assert.equal(JSON.stringify(page).includes(t.staff_registry[0].name), false, 'a colleague\'s name is nowhere in the answer');
+  assert.equal((await portalApi(db, U, 'leaveRequestPage', { staffName: t.staff_registry[0].name }, NOW)).chosen, null, 'nor a name sent as a name');
+  // the request is refused in the words the page showed, whatever name it carries, and nothing is written
+  for (const who of [{ staffId: 'S1' }, { staffId: 'S3' }, { staffName: 'DEMO OFFICER TWO' }, {}]) {
+    await assert.rejects(() => portalApi(db, U, 'leaveRequest', { ...who, ...TODAY_ASK }, NOW), e => e.status === 400 && e.message === page.mineNote, JSON.stringify(who));
+  }
+  assert.equal(rowsOf(db).length, 0, 'nothing was filed under anybody\'s name');
+  // they type their OWN Staff ID (the Dashboard card's own function, pressed from the request screen): recognised at once
+  assert.equal((await portalApi(db, U, 'leaderStaffIdSet', { staffId: 'S3' }, NOW)).ok, true);
+  const now = await portalApi(db, U, 'leaveRequestPage', {}, NOW);
+  assert.equal(now.mine, true); assert.equal(now.mineBy, 'code'); assert.equal(now.chosen.id, 'S3'); assert.equal(now.mineNote, null);
+  const r = await portalApi(db, U, 'leaveRequest', { ...TODAY_ASK }, NOW);
+  assert.equal(r.staffId, 'S3'); assert.equal(rowsOf(db)[0].staff_id, 'S3');
+});
+
+test('EVERY WAY A STAFF ID CAN FAIL TO PROVE THE PERSON IS SAID IN WORDS: an Inactive record, a record of another role or zone, a check that could not be made -- and none of them brings a list back', async () => {
+  const t = tables();
+  t.staff_registry.push({ id: 'S4', name: 'DEMO OFFICER GONE', role: 'FIELD OFFICER', zone: 'LAKE ZONE', status: 'Inactive' },
+    { id: 'S5', name: 'DEMO OFFICER FAR', role: 'FIELD OFFICER', zone: 'COAST ZONE', status: 'Active' });
+  t.access_codes.push({ code: 'K4', name: 'DEMO OFFICER GONE', role: 'FIELD OFFICER', teams: ['KONGOWE'], staff_id: 'S4' },
+    { code: 'K5', name: 'DEMO OFFICER FAR', role: 'FIELD OFFICER', teams: ['KONGOWE'], staff_id: 'S5' },
+    { code: 'K6', name: 'DEMO OFFICER ELSE', role: 'FIELD OFFICER', teams: ['KONGOWE'], staff_id: 'S2' },
+    { code: 'K7', name: 'DEMO OFFICER NONE', role: 'FIELD OFFICER', teams: ['KONGOWE'], staff_id: 'NOPE' });
+  const u = (code, name) => ({ code, name, role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['leavereq'] });
+  for (const [code, name, why, re] of [['K4', 'DEMO OFFICER GONE', 'unusable', /Inactive or not there/], ['K7', 'DEMO OFFICER NONE', 'unusable', /Ask HR to look at it/],
+    ['K5', 'DEMO OFFICER FAR', 'roster', /another role or zone/], ['K6', 'DEMO OFFICER ELSE', 'roster', /Ask HR to set the right role and zone/]]) {
+    const db = fakeDb(JSON.parse(JSON.stringify(t)));
+    const page = await portalApi(db, u(code, name), 'leaveRequestPage', { staffId: 'S1' }, NOW);
+    assert.equal(page.mine, false, code); assert.equal(page.mineWhy, why, code); assert.match(page.mineNote, re, code); assert.ok(page.mineNote.includes(' / '), code + ': both languages');
+    assert.deepEqual(page.staff, [], code + ': no list'); assert.equal(page.pick, null, code); assert.equal(page.chosen, null, code); assert.equal(page.myHistory, null, code);
+    await assert.rejects(() => portalApi(db, u(code, name), 'leaveRequest', { staffId: 'S1', ...TODAY_ASK }, NOW), e => e.status === 400 && e.message === page.mineNote, code);
+    assert.equal(rowsOf(db).length, 0, code + ': nothing filed');
+  }
+  // a read of the Staff ID that fails is "not known just now": never a failed screen, never a list, and nothing filed under the name the form sent
+  const db = fakeDb(tables());
+  const from = db.from.bind(db);
+  db.from = n => { const q = from(n); if (n === 'access_codes') { const sel = q.select.bind(q); q.select = (cols, ...r) => { if (cols === 'staff_id') throw new Error('connection reset'); return sel(cols, ...r); }; } return q; };
+  const page = await portalApi(db, FO, 'leaveRequestPage', { staffId: 'S1' }, NOW);
+  assert.equal(page.on, true); assert.equal(page.mine, false); assert.equal(page.mineWhy, 'retry'); assert.match(page.mineNote, /Open the page again/); assert.deepEqual(page.staff, []);
+  await assert.rejects(() => portalApi(db, FO, 'leaveRequest', { staffId: 'S1', ...TODAY_ASK }, NOW), e => e.status === 400 && e.message === page.mineNote);
+  assert.equal(rowsOf(db).length, 0);
+});
+
+test('A TEAM CODE IS RECOGNISED BY ITS REGISTERED HANDSET: the officer who holds the phone is the asker whatever the form names; with no handset it is told to sign in through HOPE Calls with its Staff ID', async () => {
+  const t = tables();
+  t.teams[0].team_code = 'KON 123';
+  t.staff_registry.push({ id: 'S3', name: 'DEMO OFFICER TWO', role: 'FIELD OFFICER', zone: 'LAKE ZONE', status: 'Active' });
+  t.call_users = [{ user_id: 'U1', name: 'DEMO OFFICER TWO', team: 'KONGOWE', role: 'OFFICER', is_leader: false, device_id: 'dev1', staff_id: 'S3', active: true },
+    { user_id: 'U2', name: 'DEMO LEADER', team: 'KONGOWE', role: 'LEADER', is_leader: true, device_id: 'dev2', staff_id: 'S2', active: true }];
+  const TEAM = { code: 'KON 123', name: 'KONGOWE \u00b7 F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['leavereq'], teamCode: true };
+  const db = fakeDb(t);
+  const page = await portalApi(db, TEAM, 'leaveRequestPage', { staffId: 'S1', dev: 'dev1' }, NOW);
+  assert.equal(page.mine, true); assert.equal(page.mineBy, 'device'); assert.equal(page.chosen.id, 'S3', 'the phone decides, not the form'); assert.deepEqual(page.staff, []);
+  assert.deepEqual(page.balance, { annualDays: 26, taken: 0, pending: 0, remaining: 26 }); assert.deepEqual(page.myHistory, []);
+  const r = await portalApi(db, TEAM, 'leaveRequest', { staffId: 'S1', dev: 'dev1', ...TODAY_ASK }, NOW);
+  assert.equal(r.staffId, 'S3'); assert.equal(rowsOf(db).length, 1); assert.equal(rowsOf(db)[0].staff_id, 'S3'); assert.equal(rowsOf(db)[0].code, 'KONGOWE', 'the team whose shared code filed it');
+  assert.deepEqual((await portalApi(db, TEAM, 'leaveRequestPage', { dev: 'dev1' }, NOW)).myHistory.map(x => x.start_date), ['2026-11-16'], 'and their own request is on their own page');
+  // no handset, a handset nobody registered, a leader's handset: nobody, no list, and the words say what to do
+  for (const dev of [undefined, '', 'dev-nobody', 'dev2']) {
+    const none = await portalApi(db, TEAM, 'leaveRequestPage', { staffId: 'S1', dev }, NOW);
+    assert.equal(none.mine, false, String(dev)); assert.equal(none.mineWhy, 'device', String(dev)); assert.equal(none.chosen, null, String(dev)); assert.deepEqual(none.staff, [], String(dev));
+    assert.match(none.mineNote, /Open HOPE Calls on your phone, sign in with the team code and your Staff ID/, String(dev)); assert.match(none.mineNote, /GMO/, String(dev));
+    await assert.rejects(() => portalApi(db, TEAM, 'leaveRequest', { staffId: 'S1', dev, ...TODAY_ASK, startDate: '2026-12-01', endDate: '2026-12-01' }, NOW), e => e.status === 400 && e.message === none.mineNote, String(dev));
+  }
+  assert.equal(rowsOf(db).length, 1, 'none of them filed anything');
+});
+
+test('AN ADMIN STILL CHOOSES THE STAFF MEMBER IT ASKS FOR, of every role, and is asked for a name when it sent none; a view-only code that does not hold Settings is nobody\'s own', async () => {
+  const db = fakeDb(tables());
+  const page = await portalApi(db, ADMIN, 'leaveRequestPage', {}, NOW);
+  assert.equal(page.pick, 'admin'); assert.equal(page.mine, false); assert.equal(page.mineWhy, null); assert.equal(page.mineNote, null); assert.equal(page.myHistory, null);
+  assert.deepEqual(page.staff.map(x => x.id), ['S1', 'S2'], 'every Active name: the admin asks for the staff member it picks');
+  const picked = await portalApi(db, ADMIN, 'leaveRequestPage', { staffId: 'S2' }, NOW);
+  assert.equal(picked.chosen.id, 'S2'); assert.equal(picked.balance.remaining, 26);
+  const r = await portalApi(db, ADMIN, 'leaveRequest', { staffId: 'S2', ...TODAY_ASK }, NOW);
+  assert.equal(r.staffId, 'S2'); assert.equal(rowsOf(db)[0].staff_id, 'S2');
+  await assert.rejects(() => portalApi(db, ADMIN, 'leaveRequest', { ...TODAY_ASK }, NOW), e => e.status === 400 && /Pick the staff member from the list/.test(e.message));
+  // a view-only code of a role, linked or not: never resolved, no list, and told why
+  const VIEW = { ...FO, readOnly: true };
+  const v = await portalApi(db, VIEW, 'leaveRequestPage', { staffId: 'S1' }, NOW);
+  assert.equal(v.mine, false); assert.equal(v.pick, null); assert.equal(v.mineWhy, 'viewonly'); assert.match(v.mineNote, /A view-only code cannot ask/); assert.deepEqual(v.staff, []); assert.equal(v.chosen, null);
+});
+
+test('A BOOK THAT HAS NOT GOT THE STAFF ID COLUMN KEEPS THE PICKER, EXACTLY AS BEFORE: nothing can be proved on it, so nothing is asked of anybody', async () => {
+  const db = fakeDb(tables(), { missingColumns: { access_codes: ['staff_id'] } });
+  const d = await portalApi(db, FO, 'leaveRequestPage', {}, NOW);
+  assert.equal(d.on, true); assert.equal(d.pick, 'old'); assert.equal(d.mine, false); assert.equal(d.mineWhy, null); assert.equal(d.mineNote, null);
+  assert.deepEqual(d.staff.map(x => x.id), ['S1'], 'only the field officer, not the GMO');
+  const pick = await portalApi(db, FO, 'leaveRequestPage', { staffId: 'S1' }, NOW);
+  assert.equal(pick.chosen.id, 'S1'); assert.deepEqual(pick.balance, { annualDays: 26, taken: 0, pending: 0, remaining: 26 }); assert.equal(pick.myHistory, null, 'a picked name is handed nobody\'s history');
+  const r = await portalApi(db, FO, 'leaveRequest', { staffId: 'S1', ...TODAY_ASK }, NOW);
+  assert.equal(r.staffId, 'S1');
+  await assert.rejects(() => portalApi(db, FO, 'leaveRequest', { ...TODAY_ASK }, NOW), e => e.status === 400 && /Pick your name from the list/.test(e.message));
+  await assert.rejects(() => portalApi(db, FO, 'leaveRequest', { staffId: 'S2', ...TODAY_ASK }, NOW), e => e.status === 403 && /not of your role/.test(e.message), 'the picker\'s own checks stand');
+});
+
+test('A RECOGNISED PERSON READS THEIR OWN LEAVE REQUESTS, newest first, and nobody else\'s; one nobody decided before its start date reads Expired and no longer counts as pending', async () => {
+  const t = tables();
+  const mk = (id, staff, role, start, end, days, approval, at, more = {}) => ({ id, staff_id: staff, staff_name: 'X', zone: 'LAKE ZONE', req_role: role, start_date: start, end_date: end, days, reason: 'LIKIZO',
+    cover_name: 'DEMO COVER', notes: 'PRIVATE NOTE', approval, comment: null, decided_by: null, decided_at: null, submitted_at: at, ...more });
+  t.leave_requests.push(mk('m1', 'S2', 'GMO', '2026-10-05', '2026-10-06', 2, 'Approved', '2026-10-01T08:00:00Z', { decided_by: 'THE ADMIN', decided_at: '2026-10-02T08:00:00Z', comment: 'sawa' }),
+    mk('m2', 'S2', 'GMO', '2026-11-10', '2026-11-10', 1, 'Pending', '2026-11-08T08:00:00Z'),          // its start date came and went undecided
+    mk('m3', 'S2', 'GMO', '2026-12-01', '2026-12-03', 3, 'Pending', '2026-11-11T08:00:00Z'),
+    mk('o1', 'S1', 'FIELD OFFICER', '2026-11-20', '2026-11-21', 2, 'Pending', '2026-11-12T07:00:00Z'));
+  const db = fakeDb(t);
+  const page = await portalApi(db, GMO, 'leaveRequestPage', {}, NOW);
+  assert.equal(page.mine, true); assert.equal(page.canHistory, true);
+  assert.deepEqual(page.myHistory.map(r => r.id), ['m3', 'm2', 'm1'], 'their own, newest first, and not the officer\'s');
+  assert.equal(page.myHistory[1].approval, 'Expired');
+  assert.deepEqual(Object.keys(page.myHistory[0]).sort(), ['approval', 'comment', 'cover_name', 'days', 'decided_at', 'decided_by', 'end_date', 'id', 'reason', 'start_date', 'submitted_at'],
+    'the facts of a request and its decision: no note, no code, no name');
+  assert.deepEqual(page.history, [], 'the zone\'s history is not sent in their place');
+  assert.deepEqual(page.balance, { annualDays: 26, taken: 2, pending: 3, remaining: 24 }, 'the expired day is not pending any more');
+  assert.equal(db._dump('leave_requests').find(r => r.id === 'm2').approval, 'Expired', 'written once the first reader met it, as the zone\'s history does it');
+  // the officer's own page holds the officer's own
+  assert.deepEqual((await portalApi(db, FO, 'leaveRequestPage', {}, NOW)).myHistory.map(r => r.id), ['o1']);
+  // THE REQUEST IS FILED FOR THE PROVED PERSON WHATEVER THE FORM SENT
+  const r = await portalApi(db, FO, 'leaveRequest', { staffId: 'S2', staffName: 'X', startDate: '2026-12-10', endDate: '2026-12-10', reason: 'MSIBA' }, NOW);
+  assert.equal(r.staffId, 'S1'); assert.equal(db._dump('leave_requests').find(x => x.id === r.id).staff_id, 'S1');
+});
+
+test('WHAT WHO-IS-ASKING COSTS THE LEAVE PAGE: one small read of the link and one of the record for a personal code, one of the person\'s own requests when proved; an admin and customer service pay nothing for it', async () => {
+  const reads = async (user, args, t = tables()) => {
+    const db = fakeDb(t); const log = []; const from = db.from.bind(db);
+    db.from = n => { const q = from(n); const sel = q.select.bind(q); q.select = (cols, ...r) => { log.push(n + ':' + cols); return sel(cols, ...r); }; return q; };
+    await portalApi(db, user, 'leaveRequestPage', args, NOW);
+    return log;
+  };
+  const proved = await reads(FO, {});
+  assert.equal(proved.filter(x => x === 'access_codes:staff_id').length, 1, 'the link, once');
+  assert.equal(proved.filter(x => x.startsWith('staff_registry:id, name, role, zone, status, bank, account')).length, 1, 'the linked record, once');
+  assert.equal(proved.filter(x => x.startsWith('leave_requests:id, submitted_at, start_date')).length, 1, 'their own requests, once');
+  assert.equal(proved.filter(x => x.startsWith('call_users:')).length, 0, 'a personal code reads no handset');
+  const approver = await reads(GMO, {});
+  assert.equal(approver.filter(x => x.startsWith('leave_requests:id, submitted_at, staff_id')).length, 0, 'a recognised approver\'s page does not read the zone\'s history it is not shown');
+  const admin = await reads(ADMIN, {});
+  assert.equal(admin.filter(x => x === 'access_codes:staff_id' || x.startsWith('call_users:')).length, 0, 'an admin is never resolved and pays nothing');
+  assert.equal(admin.filter(x => x.startsWith('leave_requests:id, submitted_at, staff_id')).length, 1, 'and reads the zone\'s history as before');
 });

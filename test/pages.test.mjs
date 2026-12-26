@@ -2171,7 +2171,8 @@ test('the Legal calls send the handset id, and the print frame fits the letter b
   assert.ok(/srv\('addDemandNotice', \{[^}]*device: hcDevice_\(\) \}\)/.test(app));
   assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(app), 'the request screen asks the server to resolve the device, never asserts its own identity');
   assert.ok(/srv\('advRequest', \{ staffId: c\.id \|\| '', staffName: c\.name, appDate: date, amount: amount, dev: hcDevice_\(\) \}\)/.test(app));
-  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 10, 'its definition, the three Legal calls, the Advance request screen\'s two and the Training screen\'s two (handbook Part 254) and the minutes and MB card\'s two (handbook Part 268: the one asked beside the screen, the one sent with a request) -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
+  assert.ok(/srv\('leaveRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(app) && /coverName: \$\('#lvCover'\)\.value, notes: \$\('#lvNotes'\)\.value, dev: hcDevice_\(\) \}\)/.test(app), 'the leave request asks the same way, and sends it with the request (handbook Part 332)');
+  assert.equal((app.match(/hcDevice_\(\)/g) || []).length, 12, 'its definition, the three Legal calls, the Advance request screen\'s two and the Training screen\'s two (handbook Part 254), the minutes and MB card\'s two (handbook Part 268: the one asked beside the screen, the one sent with a request) and, since handbook Part 332, the Leave request screen\'s two (its page and its request: nobody picks their name there any more, so a team code\'s officer is recognised by the handset HOPE Calls registered, as on the Advance request; ten became twelve for that reason alone) -- never trusted as authority anywhere, only ever a lookup key the server re-verifies');
   const print = app.slice(app.indexOf('function printHtml'), app.indexOf('/* ILIYONASIA -- the manual'));
   assert.ok(/if \(f\.contentWindow\.hopeFit\) f\.contentWindow\.hopeFit\(\);/.test(print), 'fitted with every image in, right before print()');
   assert.ok(print.indexOf('hopeFit') < print.indexOf('f.contentWindow.print()'), 'and before, not after');
@@ -2655,9 +2656,15 @@ test('the salary-advance navs, screens, F.O row and uploads are wired', () => {
   for (const id of ['advreq', 'advappr', 'advrep', 'advstaff']) assert.ok(new RegExp("\\{ id:'" + id + "',").test(nav), id + ' sits after PMO Deduction');
   assert.ok(/advStaff:1, advRequestPage:1, advQueue:1, advReport:1/.test(app), 'cached like the other reads');
   const view = page('advance');
-  assert.ok(/srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\)/.test(view) && /data-arg="' \+ \(byName \? 'staffName' : 'staffId'\) \+ '"/.test(view) && /id="advSubmit"/.test(view) && /srv\('advRequest'/.test(view), 'the ask: pick your name (by ID, or by name for customer service), submit -- or, for a field officer the device resolves, no picker at all');
+  // WHO IS ASKING is drawn by the helper module the two request screens share (mod/ask.js, handbook Part 332: "never to find (pick your name) such in request", the owner,
+  // 26 Dec 2026): nothing is asked of a person the server recognises, a person it cannot recognise is told how to be and is sent no list, and a list of names is drawn
+  // only for the three kinds of sign-in that still choose one (an admin, customer service's shared code, a book that has no Staff ID column yet).
+  const ask = page('ask');
+  assert.ok(/modLoad_\('ask'\)\.then\(function\(\)\{ return srv\('advRequestPage', \{ staffId: staffId, staffName: staffName, dev: hcDevice_\(\) \}\); \}\)/.test(view) && /askWho_\(d, c, \{/.test(view) && /id="advSubmit"/.test(view) && /srv\('advRequest'/.test(view), 'the ask: the shared block is fetched first, then the page; who is asking is drawn by it; submit');
+  assert.ok(/if \(d\.mine\) return '';/.test(ask) && /if \(!d\.pick\) \{/.test(ask) && /data-arg="' \+ \(byName \? 'staffName' : 'staffId'\) \+ '"/.test(ask), 'no picker for a proved person or for one told how to be recognised; the picker (by ID, or by name for customer service) only for a sign-in that still chooses a name');
+  assert.equal(/data-arg="[^"]*staff(Id|Name)/.test(view) || /data-arg="[^"]*staff(Id|Name)/.test(page('leave')), false, 'neither request screen draws a list of names of its own');
   // Customer service: one shared code, the names off the call-agents roster, picked by name.
-  assert.ok(/var byName = !!d\.csAgents;/.test(view) && /not on HR registry/.test(view) && /staffId: c\.id \|\| '', staffName: c\.name/.test(view), 'a roster name with no registry row still asks, by name');
+  assert.ok(/var byName = !!d\.csAgents/.test(ask) && /not on HR registry/.test(ask) && /staffId: c\.id \|\| '', staffName: c\.name/.test(view), 'a roster name with no registry row still asks, by name');
   // The switch from Calls carries the sign-in across: the code typed at registration is kept,
   // and a handset registered before that asks for its code on the press.
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf8');
@@ -3149,7 +3156,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The Weekly Report's boards by leader role (wkroles.js, handbook Part 260) are a helper module of the PORTAL too: fetched by modLoad_('wkroles') beside the weekly answer (VIEWS.weekly stays in the core), no VIEWS, no tab. test/weekly-role-boards.test.mjs reads what it does.
   // The driver's screen on the PHONE (fleetdriver.js, handbook Part 279) is a helper module of the call page too, fetched when the car button is pressed: no VIEWS, no tab.
   // The guarantor's reminder by SMS on a customer card (gsms.js, handbook Part 284) is a helper module of the portal: fetched by modLoad_('gsms') when a card opens on a phone, no VIEWS, no tab. test/guarantor-sms.test.mjs reads it.
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver', 'gsms', 'apprcard'];
+  // Who is asking, on the two request screens (ask.js, handbook Part 332), is a helper module of the PORTAL: fetched by modLoad_('ask') from mod/advance.js and mod/leave.js before either asks the server (the two screens draw the same block, and the core page is not where it grows), no VIEWS, no tab. test/advance-own-profile.test.mjs and test/leave-page.test.mjs run it.
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver', 'gsms', 'apprcard', 'ask'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');

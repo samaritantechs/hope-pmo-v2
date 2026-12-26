@@ -6,8 +6,9 @@
    Held here, through the real door (portalApi), with made-up people and made-up codes:
      - THE RULES (api/_lib/bundle.js): the owner's list of apps and how a name is matched to it, the one minimum, the ask (whole numbers, ceilings, a note), the usage the phone
        read (this month only, a recent moment, ranked, capped), the one decision (refuse when the biggest app is on the list), the words of a refusal and of a status;
-     - WHO A REQUEST IS FOR: decided exactly as an advance request decides it (the device of a team code, a personal code linked to an HR record, the picked name, customer
-       service's roster): the two are run side by side over every kind of sign-in and must file for the same person or refuse in the same words;
+     - WHO A REQUEST IS FOR: decided exactly as an advance request decides it (the device of a team code, a personal code that carries a Staff ID; a person nothing proves
+       files for nobody and is told why; a name is chosen only by an admin, by customer service off its roster and on a book that cannot prove anybody: handbook Part 332):
+       the two are run side by side over every kind of sign-in and must file for the same person or refuse in the same words;
      - THE ASK: one row for each kind (both is two rows), one open request of a kind at a time (also when two presses arrive together), one press is one request, the system's own
        refusal of an MB request (the default list, the owner's list, a dash, a minimum), a request with no usage or with a usage that cannot be taken is open and says so;
      - THE CARD ON THE ADVANCE REQUEST SCREEN (bundleMine): who it would be for, the person's own latest requests only when the server PROVED who they are;
@@ -310,45 +311,55 @@ const mkBoard = (over = {}, counter = null) => withBoard(mk(over, { rpc: { call_
 /* ---------------- who a request is for: the same as an advance request ---------------- */
 
 test('WHO A REQUEST IS FOR IS DECIDED EXACTLY AS AN ADVANCE REQUEST DECIDES IT: both are run over every kind of sign-in and must file for the same person, or refuse with the same status and the same words', async () => {
+  // a book that has not got the Staff ID column a proof needs: nothing can be proved on it, so it keeps the picker and the picker's own four checks (handbook Part 332)
+  const OLD_T = { missingColumns: { call_users: ['staff_id'] } }, OLD_P = { missingColumns: { access_codes: ['staff_id'] } };
+  const MU = mgr(CODE.mu, 'DEMO MANAGER TWO');
   const cases = [
+    // A PERSON THE SERVER PROVES: the proof decides, never the form
     ['a team code on its registered device, the form naming a colleague', FO, { staffId: F2, dev: 'dev1' }],
-    ['a team code with no device, picking one of its own', FO, { staffId: F1 }],
-    ['a team code on a leader\'s handset (proves nobody), picking a colleague', FO, { staffId: F2, dev: 'dev3' }],
+    ['a team code on its registered device, the form naming nobody', FO, { dev: 'dev1' }],
+    ['a personal code that carries a Staff ID, the form naming a colleague', MM, { staffId: M2 }],
+    ['a personal code that carries a Staff ID, the form naming nobody', MM, {}],
+    // A PERSON NOTHING PROVES files for nobody, whatever name the form sent, and both say why in the same words
+    ['a team code with no device, the form naming one of its own', FO, { staffId: F1 }],
+    ['a team code with no device, the form naming nobody', FO, {}],
+    ['a team code on a leader\'s handset (proves nobody), the form naming a colleague', FO, { staffId: F2, dev: 'dev3' }],
     ['a team code on a device nobody registered', FO, { staffId: F2, dev: 'dev-unknown' }],
-    ['a team code picking a manager (another role)', FO, { staffId: M1 }],
-    ['a team code picking an inactive staff', FO, { staffId: FG }],
-    ['a team code picking nobody the registry holds', FO, { staffId: 'NOPE/000/2026' }],
-    ['a team code picking a staff of another zone', FO, { staffId: FM }],
-    ['a team code picking nobody', FO, {}],
-    ['a personal code linked to an HR record, the form naming a colleague', MM, { staffId: M2 }],
-    ['a personal code linked to an HR record, the form naming nobody', MM, {}, { bundleFiles: M1 }],
-    ['a personal code that is not linked, picking a colleague of its role', mgr(CODE.mu, 'DEMO MANAGER TWO'), { staffId: M2 }],
-    ['a personal code that is not linked, picking an officer', mgr(CODE.mu, 'DEMO MANAGER TWO'), { staffId: F1 }],
-    ['a personal code linked to an Inactive record', mgr(CODE.mi, 'DEMO MANAGER GONE'), { staffId: M2 }],
-    ['a personal code linked to a record of another role', mgr(CODE.mx, 'DEMO MANAGER ELSE'), { staffId: M2 }],
-    ['a personal code linked to nobody the registry holds', mgr(CODE.mn, 'DEMO MANAGER NONE'), { staffId: M2 }],
+    ['a team code with no device, the form naming a colleague by name', FO, { staffName: 'DEMO OFFICER TWO' }],
+    ['a personal code with no Staff ID, the form naming a colleague of its role', MU, { staffId: M2 }],
+    ['a personal code with no Staff ID, the form naming an officer', MU, { staffId: F1 }],
+    ['a personal code with no Staff ID, the form naming nobody', MU, {}],
+    ['a personal code whose Staff ID is an Inactive record', mgr(CODE.mi, 'DEMO MANAGER GONE'), { staffId: M2 }],
+    ['a personal code whose Staff ID is a record of another role', mgr(CODE.mx, 'DEMO MANAGER ELSE'), { staffId: M2 }],
+    ['a personal code whose Staff ID is in no record', mgr(CODE.mn, 'DEMO MANAGER NONE'), { staffId: M2 }],
+    // THE SIGN-INS THAT STILL CHOOSE A NAME: an admin, customer service off its roster, and anybody on a book that cannot prove a person
     ['the admin picking a staff of another zone', ADMIN, { staffId: FM }],
+    ['the admin picking a manager', ADMIN, { staffId: M2 }],
     ['the admin picking nobody', ADMIN, {}],
+    ['the admin picking an inactive staff', ADMIN, { staffId: FG }],
+    ['the admin picking nobody the registry holds', ADMIN, { staffId: 'NOPE/000/2026' }],
     ['customer service picking a roster name by its name', CS, { staffName: 'DEMO OFFICER ONE' }],
     ['customer service picking a roster person by staff ID', CS, { staffId: F1 }],
     ['customer service naming somebody who is not on the roster', CS, { staffName: 'DEMO OFFICER TWO' }],
     ['customer service picking a staff ID that is not on the roster', CS, { staffId: F2 }],
     ['customer service picking a roster name with no registry row', CS, { staffName: 'DEMO ROSTER ONLY' }],
+    ['customer service picking nobody', CS, {}],
+    ['no Staff ID column: a team code picking one of its own', FO, { staffId: F1, dev: 'dev1' }, OLD_T],
+    ['no Staff ID column: a team code picking a manager (another role)', FO, { staffId: M1, dev: 'dev1' }, OLD_T],
+    ['no Staff ID column: a team code picking an inactive staff', FO, { staffId: FG, dev: 'dev1' }, OLD_T],
+    ['no Staff ID column: a team code picking nobody the registry holds', FO, { staffId: 'NOPE/000/2026', dev: 'dev1' }, OLD_T],
+    ['no Staff ID column: a team code picking a staff of another zone', FO, { staffId: FM, dev: 'dev1' }, OLD_T],
+    ['no Staff ID column: a team code picking nobody', FO, { dev: 'dev1' }, OLD_T],
+    ['no Staff ID column: a personal code picking a colleague of its role', MM, { staffId: M2 }, OLD_P],
+    ['no Staff ID column: a personal code picking an officer (another role)', MM, { staffId: F1 }, OLD_P],
+    ['no Staff ID column: a personal code picking nobody', MM, {}, OLD_P],
   ];
-  let filed = 0, refusedSame = 0, differ = 0;
-  for (const [what, user, args, deliberate] of cases) {
-    const dbA = mk(), dbB = mk();
+  let filed = 0, refusedSame = 0;
+  const words = new Set();
+  for (const [what, user, args, opts] of cases) {
+    const dbA = mk({}, opts || {}), dbB = mk({}, opts || {});
     const a = await settle(call(dbA, user, 'advRequest', { ...args, amount: 50000 }));
     const b = await settle(call(dbB, user, 'bundleRequest', { ...args, minutes: '30', sid: 'p1' }));
-    if (deliberate) {
-      /* THE ONE DIFFERENCE, ON PURPOSE (handbook Part 268): the advance request reads the picked name before it looks at what a linked code proves, so a linked code whose form named nobody is
-         asked to pick; the bundle card shows a linked code its own record (bundleMine) and the request is filed for it, as the card said. The screen always sends the name (it is on the card), so
-         this is only a hand-made request, and it can only ever file for the person the code proves. */
-      assert.equal(a.ok, false, what + ': the advance request asks the person to pick'); assert.match(a.message, /Pick your name/);
-      assert.equal(b.ok, true, what + ': the bundle request is filed for what the code proves');
-      assert.equal(rowsOf(dbB)[0].staff_id, deliberate.bundleFiles, what + ': for the person the code proves, nobody else');
-      differ++; continue;
-    }
     assert.equal(b.ok, a.ok, what + ': one filed and the other refused: advance ' + JSON.stringify(a.ok ? 'filed' : a) + ', bundle ' + JSON.stringify(b.ok ? 'filed' : b));
     if (a.ok) {
       const adv = dbA._dump('advance_requests')[0], r = rowsOf(dbB)[0];
@@ -358,10 +369,20 @@ test('WHO A REQUEST IS FOR IS DECIDED EXACTLY AS AN ADVANCE REQUEST DECIDES IT: 
       filed++;
     } else {
       assert.equal(b.status, a.status, what + ': the same kind of refusal'); assert.equal(b.message, a.message, what + ': the same words');
-      assert.equal(rowsOf(dbB).length, 0, what + ': nothing written'); refusedSame++;
+      assert.equal(rowsOf(dbB).length, 0, what + ': nothing written'); assert.equal(dbA._dump('advance_requests').length, 0, what + ': nothing written by the advance either');
+      words.add(a.message); refusedSame++;
     }
   }
-  assert.ok(filed >= 10 && refusedSame >= 8 && differ === 1, 'both outcomes are covered: ' + filed + ' filed, ' + refusedSame + ' refused, ' + differ + ' deliberately different');
+  assert.ok(filed >= 9 && refusedSame >= 20, 'both outcomes are covered: ' + filed + ' filed, ' + refusedSame + ' refused');
+  // every reason a person is not recognised, every "choose a name" of the three that still choose, and the picker's four checks were each met at least once
+  for (const re of [/You are not recognised by your Staff ID/, /Your Staff ID is not filled in/, /cannot be used/, /another role or zone/, /Pick the staff member from the list/, /Pick your name from the agents' roster/,
+    /Pick your name from the list/, /not in the registry/, /marked inactive/, /do not have access to zone MBEYA/, /not of your role/, /not on the call-agents roster/]) {
+    assert.ok([...words].some(w => re.test(w)), 'a refusal that says ' + re + ' is among the cases');
+  }
+  // the one difference there used to be is gone (handbook Part 332): a code that carries a Staff ID and sent no name is filed for by BOTH, where the advance used to ask it to pick
+  const d = mk();
+  const adv = await call(d, MM, 'advRequest', { amount: 50000 });
+  assert.equal(d._dump('advance_requests').find(r => r.id === adv.id).staff_id, M1);
 });
 
 /* ---------------- the ask ---------------- */
@@ -539,18 +560,34 @@ test('A REQUEST THAT CARRIES NO USAGE (a browser, an older app, no permission) I
   assert.deepEqual(empty.w.data_usage.apps, []);
 });
 
-test('EVERY REFUSAL OF A REQUEST WRITES NOTHING: a bad ask, nobody picked, not in the registry, inactive, another zone, another role', async () => {
+test('EVERY REFUSAL OF A REQUEST WRITES NOTHING: a bad ask, a person nothing proves, nobody picked, not in the registry, inactive, another zone, another role', async () => {
   const db = mk();
   const before = snap(db, [...BEYOND, 'bundle_requests']);
   await refused(call(db, FO, 'bundleRequest', { dev: 'dev1' }), 400, /Choose minutes, MB or both/);
   await refused(call(db, FO, 'bundleRequest', { dev: 'dev1', kind: 'airtime' }), 400, /Choose minutes, MB or both/);
-  await refused(call(db, FO, 'bundleRequest', { minutes: '30' }), 400, /Pick your name from the list/);
-  await refused(call(db, FO, 'bundleRequest', { staffId: 'NOPE/000/2026', minutes: '30' }), 400, /not in the registry/);
-  await refused(call(db, FO, 'bundleRequest', { staffId: FG, minutes: '30' }), 400, /marked inactive/);
-  await refused(call(db, FO, 'bundleRequest', { staffId: FM, minutes: '30' }), 403, /do not have access to zone MBEYA/);
-  await refused(call(db, FO, 'bundleRequest', { staffId: M1, minutes: '30' }), 403, /not of your role/);
+  // A PERSON NOTHING PROVES FILES FOR NOBODY, whatever name the form sent, and is told how to be recognised (handbook Part 332)
+  await refused(call(db, FO, 'bundleRequest', { minutes: '30' }), 400, /You are not recognised by your Staff ID/);
+  await refused(call(db, FO, 'bundleRequest', { staffId: F1, minutes: '30' }), 400, /sign in with the team code and your Staff ID/);
+  await refused(call(db, FO, 'bundleRequest', { staffId: F1, dev: 'dev3', minutes: '30' }), 400, /You are not recognised by your Staff ID/);      // a leader's handset proves no officer
+  await refused(call(db, mgr(CODE.mu, 'DEMO MANAGER TWO'), 'bundleRequest', { staffId: M2, minutes: '30' }), 400, /Your Staff ID is not filled in/);
+  await refused(call(db, mgr(CODE.mi, 'DEMO MANAGER GONE'), 'bundleRequest', { staffId: M2, minutes: '30' }), 400, /Inactive or not there/);
+  await refused(call(db, mgr(CODE.mx, 'DEMO MANAGER ELSE'), 'bundleRequest', { staffId: M2, minutes: '30' }), 400, /another role or zone/);
+  // the sign-ins that still choose a name: nobody chosen, and a chosen name that fails a check
+  await refused(call(db, ADMIN, 'bundleRequest', { minutes: '30' }), 400, /Pick the staff member from the list/);
+  await refused(call(db, CS, 'bundleRequest', { minutes: '30' }), 400, /Pick your name from the agents' roster/);
+  await refused(call(db, ADMIN, 'bundleRequest', { staffId: 'NOPE/000/2026', minutes: '30' }), 400, /not in the registry/);
+  await refused(call(db, ADMIN, 'bundleRequest', { staffId: FG, minutes: '30' }), 400, /marked inactive/);
   await refused(call(db, CS, 'bundleRequest', { staffName: 'DEMO OFFICER TWO', minutes: '30' }), 400, /not on the call-agents roster/);
   assert.equal(snap(db, [...BEYOND, 'bundle_requests']), before);
+  // A BOOK THAT CANNOT PROVE ANYBODY keeps the picker, and the picker's four checks refuse as they always did
+  const old = mk({}, { missingColumns: { call_users: ['staff_id'] } });
+  const was = snap(old, [...BEYOND, 'bundle_requests']);
+  await refused(call(old, FO, 'bundleRequest', { dev: 'dev1', minutes: '30' }), 400, /Pick your name from the list/);
+  await refused(call(old, FO, 'bundleRequest', { dev: 'dev1', staffId: 'NOPE/000/2026', minutes: '30' }), 400, /not in the registry/);
+  await refused(call(old, FO, 'bundleRequest', { dev: 'dev1', staffId: FG, minutes: '30' }), 400, /marked inactive/);
+  await refused(call(old, FO, 'bundleRequest', { dev: 'dev1', staffId: FM, minutes: '30' }), 403, /do not have access to zone MBEYA/);
+  await refused(call(old, FO, 'bundleRequest', { dev: 'dev1', staffId: M1, minutes: '30' }), 403, /not of your role/);
+  assert.equal(snap(old, [...BEYOND, 'bundle_requests']), was);
 });
 
 /* ---------------- the card on the Advance request screen ---------------- */
@@ -573,23 +610,66 @@ test('THE CARD KNOWS WHO IS ASKING WHEN THE SERVER CAN PROVE IT, and shows that 
   assert.equal(m.proved, 'code'); assert.equal(m.who.id, M1); assert.deepEqual(m.mine.map(x => x.id), ['mgr1']);
 });
 
-test('A PERSON WHO ONLY PICKED A NAME IS NEVER HANDED THAT NAME\'S REQUESTS: the open kinds are told (so the form can say so), the list is empty; nobody picked says so; a refusal is told in words, not thrown', async () => {
+test('A SIGN-IN THAT ONLY PICKED A NAME IS NEVER HANDED THAT NAME\'S REQUESTS: the open kinds are told (so the form can say so), the list is empty; nobody picked says so; a refusal is told in words, not thrown', async () => {
   const db = mk({ bundle_requests: [row({ id: 'x1', staff_id: M2, staff_name: 'DEMO MANAGER TWO', kind: 'mb', amount: 400 })] });
-  const u = mgr(CODE.mu, 'DEMO MANAGER TWO');
-  const picked = await call(db, u, 'bundleMine', { staffId: M2 });
+  // the admin asks for the staff member it picks: the open kinds, never that person's list
+  const picked = await call(db, ADMIN, 'bundleMine', { staffId: M2 });
   assert.equal(picked.proved, null); assert.equal(picked.who.id, M2); assert.deepEqual(picked.mine, [], 'a picked name proves nothing, so no list');
-  assert.deepEqual(picked.open, { minutes: false, mb: true });
-  const none = await call(db, u, 'bundleMine', {});
-  assert.equal(none.who, null); assert.equal(none.why, 'pick'); assert.equal(none.whyNote, null); assert.equal(none.ready, true);
-  const wrongRole = await call(db, u, 'bundleMine', { staffId: F1 });
+  assert.deepEqual(picked.open, { minutes: false, mb: true }); assert.equal(picked.pick, 'admin'); assert.equal(picked.ask, null);
+  const none = await call(db, ADMIN, 'bundleMine', {});
+  assert.equal(none.who, null); assert.equal(none.why, 'pick'); assert.equal(none.whyNote, null); assert.equal(none.ready, true); assert.equal(none.pick, 'admin');
+  const gone = await call(db, ADMIN, 'bundleMine', { staffId: FG });
+  assert.equal(gone.who, null); assert.equal(gone.why, 'inactive'); assert.match(gone.whyNote, /marked inactive/);
+  const cs = await call(db, CS, 'bundleMine', {});
+  assert.equal(cs.who, null); assert.equal(cs.why, 'pick'); assert.equal(cs.pick, 'cs');
+  const off = await call(db, CS, 'bundleMine', { staffName: 'DEMO OFFICER TWO' });
+  assert.equal(off.who, null); assert.equal(off.why, 'roster'); assert.match(off.whyNote, /not on the call-agents roster/);
+  // a book that cannot prove anybody: the picker, and its own checks told in words
+  const old = mk({}, { missingColumns: { call_users: ['staff_id'], access_codes: ['staff_id'] } });
+  const far = await call(old, FO, 'bundleMine', { staffId: FM, dev: 'dev1' });
+  assert.equal(far.who, null); assert.equal(far.why, 'zone'); assert.match(far.whyNote, /do not have access to zone MBEYA/); assert.equal(far.pick, 'old');
+  const wrongRole = await call(old, mgr(CODE.mu, 'DEMO MANAGER TWO'), 'bundleMine', { staffId: F1 });
   assert.equal(wrongRole.who, null); assert.equal(wrongRole.why, 'role'); assert.match(wrongRole.whyNote, /not of your role/);
-  const far = await call(db, FO, 'bundleMine', { staffId: FM });
-  assert.equal(far.who, null); assert.equal(far.why, 'zone'); assert.match(far.whyNote, /do not have access to zone MBEYA/);
+  const oldPick = await call(old, mgr(CODE.mu, 'DEMO MANAGER TWO'), 'bundleMine', { staffId: M2 });
+  assert.equal(oldPick.who.id, M2); assert.equal(oldPick.proved, null); assert.deepEqual(oldPick.mine, []);
+});
+
+test('A PERSON NOTHING PROVES IS NOBODY ON THE CARD, WHATEVER NAME THE FORM SENT: the card says why in the server\'s words, shows no request of anybody, and never tells them to pick a name (the owner, 26 Dec 2026)', async () => {
+  const db = mk({ bundle_requests: [row({ id: 'x1', staff_id: M2, staff_name: 'DEMO MANAGER TWO', kind: 'mb' }), row({ id: 'x2', staff_id: F1, kind: 'minutes' })] });
+  const MU = mgr(CODE.mu, 'DEMO MANAGER TWO');
+  for (const [what, user, args, ask, re] of [
+    ['a personal code with no Staff ID, the form naming its own record', MU, { staffId: M2 }, 'unlinked', /Your Staff ID is not filled in/],
+    ['a personal code with no Staff ID, the form naming nobody', MU, {}, 'unlinked', /Type it here once/],
+    ['a team code with no device, the form naming an officer', FO, { staffId: F1 }, 'device', /Open HOPE Calls on your phone, sign in with the team code and your Staff ID/],
+    ['a team code on a leader\'s handset', FO, { staffId: F1, dev: 'dev3' }, 'device', /You are not recognised by your Staff ID/],
+    ['a personal code whose Staff ID is an Inactive record', mgr(CODE.mi, 'DEMO MANAGER GONE'), { staffId: M2 }, 'unusable', /Ask HR to look at it/],
+    ['a personal code whose Staff ID is a record of another role', mgr(CODE.mx, 'DEMO MANAGER ELSE'), { staffId: M2 }, 'roster', /Ask HR to set the right role and zone/],
+    ['a view-only code that does not hold Settings', VIEWMGR, { staffId: M2 }, 'viewonly', /A view-only code cannot ask/],
+  ]) {
+    const c = await call(db, user, 'bundleMine', args);
+    assert.equal(c.who, null, what + ': nobody'); assert.equal(c.proved, null, what); assert.equal(c.why, 'id', what); assert.equal(c.ask, ask, what); assert.equal(c.pick, null, what + ': this sign-in chooses no name');
+    assert.match(c.whyNote, re, what); assert.ok(c.whyNote.includes(' / '), what + ': both languages');
+    assert.deepEqual(c.mine, [], what + ': no request of anybody'); assert.deepEqual(c.open, { minutes: false, mb: false }, what + ': nor anybody\'s open kinds');
+    assert.equal(c.ready, true, what + ': the card is read, never an error');
+    assert.equal(/pick your name|chagua jina lako/i.test(JSON.stringify(c)), false, what + ': never told to pick a name');
+  }
+  // a read that fails is "not known just now": no name, no list, and the words say to open the page again
+  const flaky = mk();
+  const from = flaky.from.bind(flaky);
+  flaky.from = t => { const q = from(t); if (t === 'access_codes') { const sel = q.select.bind(q); q.select = (cols, ...r) => { if (cols === 'staff_id') throw new Error('connection reset'); return sel(cols, ...r); }; } return q; };
+  const r = await call(flaky, MM, 'bundleMine', { staffId: M2 });
+  assert.equal(r.who, null); assert.equal(r.ask, 'retry'); assert.match(r.whyNote, /Open the page again/);
+  await refused(call(flaky, MM, 'bundleRequest', { staffId: M2, minutes: '30' }), 400, /could not be checked just now/);
+  assert.equal(rowsOf(flaky).length, 0);
 });
 
 test('A VIEW-ONLY CODE READS THE CARD AND IS HANDED NO FORM; the owner\'s list is told with the card, a dash is an empty list', async () => {
-  const v = await call(mk(), { ...mgr(CODE.mu, 'DEMO MANAGER TWO'), readOnly: true }, 'bundleMine', { staffId: M2 });
-  assert.equal(v.canAsk, false); assert.equal(v.who.id, M2);
+  // a view-only code that holds Settings looks at the staff member it picks, as an admin does, and is handed no form
+  const v = await call(mk(), { ...ADMIN, readOnly: true }, 'bundleMine', { staffId: M2 });
+  assert.equal(v.canAsk, false); assert.equal(v.who.id, M2); assert.equal(v.pick, 'admin');
+  // one that does not is nobody's own: no name, no form, and told so
+  const m = await call(mk(), VIEWMGR, 'bundleMine', { staffId: M2 });
+  assert.equal(m.canAsk, false); assert.equal(m.who, null); assert.equal(m.ask, 'viewonly'); assert.match(m.whyNote, /A view-only code cannot ask/);
   assert.ok(!('social' in (await call(mk({ settings: [setting('BUNDLE_SOCIAL_APPS', 'Snapchat; WhatsApp')] }), FO, 'bundleMine', { dev: 'dev1' }))), 'whatever Settings holds, the list is not told');
 });
 
@@ -805,7 +885,7 @@ test('A VIEW-ONLY CODE IS REFUSED EVERY WRITE IN THE WALL\'S OWN WORDS AND THE B
     await refused(call(db, VIEW, fn, args), 403, /view-only/);
   }
   assert.equal(snap(db, [...BEYOND, 'bundle_requests']), before);
-  assert.ok((await call(db, VIEWMGR, 'bundleMine', { staffId: M2 })).who, 'the card is read');
+  assert.equal((await call(db, VIEWMGR, 'bundleMine', { staffId: M2 })).ready, true, 'the card is read');
   for (const fn of SIX) await refused(call(db, NOTAB, fn, { key: 'q1', staffId: M1, minutes: '30', reason: 'no way' }), 403, /not open to your role/);
   // the two tabs are two doors: the accountant's tab does not open the request card, and the request card's tab does not open the report
   await refused(call(db, ACC_DAR, 'bundleMine', {}), 403, /not open to your role/);

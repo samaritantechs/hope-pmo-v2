@@ -29,6 +29,8 @@ const book = (settings = []) => ({
   settings,
   teams: [{ team: 'KONGOWE', zone: DAR, team_code: 'KON 123' }],
   staff_registry: [{ id: SID, name: 'ASHA ALI', role: 'Field Officer', zone: DAR, status: 'Active', bank: 'CRDB', account: '0150123456789' }],
+  // the officer's own code carries its Staff ID, as real ones do: the server recognises who is asking by it (handbook Part 332: nobody picks their own name any more)
+  access_codes: [{ code: 'FO1', name: 'THE OFFICER CODE', role: 'FIELD OFFICER', teams: ['KONGOWE'], staff_id: SID }],
   advance_requests: [], leave_requests: [], audit_log: [],
 });
 const FIN = { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['advrep', 'advfinal'] };

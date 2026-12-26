@@ -360,20 +360,62 @@ test('A LATE ANSWER NEVER PAINTS OVER ANOTHER SCREEN: when the screen is no long
   assert.ok(before.includes('bnrHost'));
 });
 
-test('A CARD THAT CANNOT BE HAD SAYS SO ON ITSELF AND THE SCREEN IS NOT MOVED: a failed ask, a table that is not there, nobody picked, a view-only code', async () => {
+test('A CARD THAT CANNOT BE HAD SAYS SO ON ITSELF AND THE SCREEN IS NOT MOVED: a failed ask, a table that is not there, a view-only code', async () => {
   const bad = load(ADV_SRC, mkdb(), FO, { view: 'advreq', answer: fn => (fn === 'bundleMine' ? new Error('boom') : undefined) });
   const head = await openCard(bad);
   assert.ok(head.startsWith('<div id="base">THE ADVANCE FORM</div>'), 'the screen is as it was'); assert.match(cardOf(head), /Ombi la dakika au MB haliwezi kupakiwa sasa.*cannot be loaded now/s);
   const miss = load(ADV_SRC, mkdb({}, { missingTables: ['bundle_requests'] }), FO, { view: 'advreq' });
   assert.match(cardOf(await openCard(miss)), /db\/RUN-ME-130-bundle-requests\.sql/); assert.ok(!/bnrSend_/.test(cardOf(miss.win.HEAD)), 'no form');
-  const pick = load(ADV_SRC, mkdb(), MGR, { view: 'advreq', device: '' });
-  assert.match(cardOf(await openCard(pick)), /Chagua jina lako juu ili kuomba dakika au MB/); assert.ok(!/bnrSend_/.test(cardOf(pick.win.HEAD)));
-  const role = load(ADV_SRC, mkdb(), MGR, { view: 'advreq', args: { staffId: F1 }, device: '' });
-  assert.match(cardOf(await openCard(role)), /not of your role/);
   const view = load(ADV_SRC, mkdb(), VIEWFO, { view: 'advreq' });
   assert.match(cardOf(await openCard(view)), /Msimbo wa kutazama tu hauwezi kuomba/); assert.ok(!/bnrSend_/.test(cardOf(view.win.HEAD)));
 });
 
+/* THE OWNER, 26 Dec 2026 (handbook Part 332): "i think we agreed never to find (Chagua jina lako juu ili kuomba dakika au MB. / Pick your name above to ask for minutes or
+   MB.) such in request since now everyone has their a/cs unless tell them to login with their id input if they didnt fill it." The card's line for "nobody yet" is the
+   one that order quotes. */
+test('NOBODY IS TOLD TO PICK THEIR NAME ON THE CARD: a person the server cannot recognise is told to fill in, or sign in with, their Staff ID, whatever name an old page sent; the old line is left to the sign-ins that still choose a name', async () => {
+  const PICK = /Chagua jina lako|Pick your name/i;
+  const linked = code => ({ access_codes: [{ code: MGR.code, name: MGR.name, role: 'MANAGER', teams: ['KONGOWE'], staff_id: code }] });
+  // a personal code with no Staff ID: told to fill it in (the box is on the form above the card), and handed no form
+  for (const args of [{}, { staffId: M1 }, { staffName: 'DEMO MANAGER ONE' }]) {
+    const h = load(ADV_SRC, mkdb(), MGR, { view: 'advreq', args, device: '' });
+    const c = cardOf(await openCard(h));
+    assert.match(c, /<div class="sub" id="bnrNone"[^>]*>Jaza Staff ID yako juu ili kuomba dakika au MB\. \/ Fill in your Staff ID above to ask for minutes or MB\.<\/div>/, JSON.stringify(args));
+    assert.ok(!PICK.test(c), 'never told to pick a name: ' + JSON.stringify(args)); assert.ok(!/bnrSend_/.test(c), 'no form'); assert.ok(!/DEMO MANAGER ONE/.test(c), 'and nobody\'s name');
+  }
+  // a team code that is not on a registered handset: told to sign in with its Staff ID (the instruction is on the form above)
+  for (const device of ['', 'dev-nobody']) {
+    const h = load(ADV_SRC, mkdb(), FO, { view: 'advreq', args: { staffId: F1 }, device });
+    const c = cardOf(await openCard(h));
+    assert.match(c, /Ingia kwa Staff ID yako \(maelekezo yapo juu\) ili kuomba dakika au MB\. \/ Sign in with your Staff ID \(the instructions are above\) to ask for minutes or MB\./, 'device ' + JSON.stringify(device));
+    assert.ok(!PICK.test(c)); assert.ok(!/bnrSend_/.test(c)); assert.ok(!/DEMO OFFICER/.test(c));
+  }
+  // a Staff ID that proves nobody is said in the server's own words
+  const gone = load(ADV_SRC, mkdb(linked('NOPE/000/2026')), MGR, { view: 'advreq', device: '' });
+  const cg = cardOf(await openCard(gone));
+  assert.match(cg, /Staff ID iliyo kwenye msimbo wako haitumiki/); assert.match(cg, /Ask HR to look at it/); assert.ok(!PICK.test(cg)); assert.ok(!/bnrSend_/.test(cg));
+  const far = load(ADV_SRC, mkdb(linked(F1)), MGR, { view: 'advreq', device: '' });           // a field officer's record on a manager's code
+  assert.match(cardOf(await openCard(far)), /Ask HR to set the right role and zone/);
+  // ...and a code that carries its own Staff ID is handed the form at once, with nothing picked
+  const own = load(ADV_SRC, mkdb(linked(M1)), MGR, { view: 'advreq', device: '' });
+  const co = cardOf(await openCard(own));
+  assert.match(co, /<span>Kwa \/ For<\/span><b>DEMO MANAGER ONE<\/b>/); assert.match(co, /bnrSend_/);
+  assert.deepEqual(own.calls.find(c => c[0] === 'bundleMine')[1], { staffId: '', staffName: '', dev: '' }, 'no name was sent');
+
+  // THE SIGN-INS THAT STILL CHOOSE A NAME: an admin is told to pick the staff member, never "your name"
+  const ADMIN = { code: 'ZQ-AD-9001', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings', 'advreq'], allTabs: true };
+  const adm = load(ADV_SRC, mkdb(), ADMIN, { view: 'advreq', device: '' });
+  const ca = cardOf(await openCard(adm));
+  assert.match(ca, /Chagua mfanyakazi juu ili kumwombea dakika au MB\. \/ Pick the staff member above to ask for minutes or MB for them\./); assert.ok(!PICK.test(ca)); assert.ok(!/bnrSend_/.test(ca));
+  const admPicked = load(ADV_SRC, mkdb(), ADMIN, { view: 'advreq', args: { staffId: F1 }, device: '' });
+  assert.match(cardOf(await openCard(admPicked)), /<span>Kwa \/ For<\/span><b>DEMO OFFICER ONE<\/b>/);
+  // a book that has not got the Staff ID column cannot prove anybody: it keeps the picker and the old line, and a picked name that fails a check reads the check
+  const OLD = { missingColumns: { access_codes: ['staff_id'] } };
+  const old = load(ADV_SRC, mkdb({}, OLD), MGR, { view: 'advreq', device: '' });
+  assert.match(cardOf(await openCard(old)), /Chagua jina lako juu ili kuomba dakika au MB/); assert.ok(!/bnrSend_/.test(cardOf(old.win.HEAD)));
+  const role = load(ADV_SRC, mkdb({}, OLD), MGR, { view: 'advreq', args: { staffId: F1 }, device: '' });
+  assert.match(cardOf(await openCard(role)), /not of your role/);
+});
 test('SENDING: the confirmation names the person and what is asked, the ask carries the kind, the person\'s ID, the number of the press and the note, and NO AMOUNT; the card is asked again; one press sent twice is one request', async () => {
   const db = mkdb();
   const h = load(ADV_SRC, db, FO, { view: 'advreq' });
