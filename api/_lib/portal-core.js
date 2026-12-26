@@ -20,7 +20,7 @@ import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LE
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange, realDayKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
-import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel, zoneGmos } from './zone.js';
+import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel, zoneGmos, zoneGmoOf } from './zone.js';
 import { fleetBoard, fleetPhoto, WATCH_DAYS } from './fleet-watch.js';
 import { fleetFaultsOpen, fleetFaultSet, fleetCards, fleetCardSave, fleetLicences, fleetAccidentSet } from './fleet-records.js';
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
@@ -7828,6 +7828,56 @@ async function hopeAdminList(db, user, args, nowMs) {
 
 const HOPEADMIN_LEADERBOARD_SIZE = 50;
 
+/* WHO EACH NAME OF THE TOP 50 IS (handbook Part 327).
+     "At hope admin - add 2 columns - 1. team column which shows team or role if leader and 2. zone + GMO name in the same column, the headers stay on single english
+      language so that columns are not wide, so the role column has been modified" ... "at hope admin am talking of Top 50 Maafisa wa Shambani / Top 50 Field Officers"
+                                                                                                                                       -- the owner, 26 Dec 2026
+   The board ranks NAMES: whoever's phone sent portfolio calls in the week, the officers and the leaders who ring too. Two cells say who a name is, each by a rule the
+   system already has:
+     teamOrRole  an OFFICER (a phone signed in on a team's code): the team the week's calls were filed under (the board's own row), else the team the phone is
+                 registered on. A LEADER (a phone signed in on an access code): the role, as a phone's role is read everywhere (phoneRoleRead: the role of the one access
+                 code that carries the name, else the role the phone registered with). A leader holds several teams, so the role says more than any one of them; a
+                 leader whose role is not known shows the team.
+     zoneGmo     the zone and the GMO in ONE cell (zoneGmoOf, zone.js: the portal's one zone rule, and the GMO of the same teams): an officer by their team; a leader by
+                 the teams that name them on Teams & Staff, else the teams their access code holds, else the team their phone is registered on. A code over every team
+                 that no team names is the head office: HQ, as the deductions' earners read it (dedWho_).
+   WHICH REGISTRATION SPEAKS FOR A NAME THAT HAS TWO (a second phone, an old one nobody switched off): one that is not switched off before one that is, then the one
+   that synced last, then the one registered last, so that the role, the team and "is a leader" always come from ONE row (the role alone used to be the first row the
+   database happened to return). A name no registration carries is a leader exactly when an access code carries it. Nothing is guessed: what is not known is ''.
+   COST: nothing on /api/upload or /api/call. The answer is kept a minute for each week (cachedAnswer). Worked out cold it asks, beside the one read of the registered
+   phones it always made (five more columns of the same rows), for Teams & Staff with the access codes laid over it and for the access codes: the two memoised reads
+   the tab's own list (hopeAdminList) makes when the tab opens (readTeamsAll, readCodesAll: fifteen seconds, shared while in flight), so opening the tab reads the
+   database no more often than before. If they cannot be read the rank is given all the same, the two cells hold what the board itself knows, and the answer says so
+   (placeNote): the list never fails because a decoration could not be read. */
+const LB_PLACE_NOTE = 'Zone na GMO hazikusomeka sasa hivi kutoka Teams & Staff; orodha yenyewe ni sahihi. / The zone and the GMO could not be read from Teams & Staff just now; the list itself is right.';
+const lbWhen_ = v => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
+/** Does registration `a` speak for their shared name before `b`? (Not switched off first, then the later sync, then the later registration.) */
+function lbRegBetter_(a, b) {
+  const on = x => x.active !== false;
+  if (on(a) !== on(b)) return on(a);
+  if (lbWhen_(a.last_sync) !== lbWhen_(b.last_sync)) return lbWhen_(a.last_sync) > lbWhen_(b.last_sync);
+  return lbWhen_(a.registered_at) > lbWhen_(b.registered_at);
+}
+/** { teamOrRole, zoneGmo } of one name on the board. `teamRows` null = Teams & Staff could not be read: the zone cell is '' and the caller says so. */
+function lbWho_(name, boardTeam, reg, codes, teamRows) {
+  const txt = v => String(v == null ? '' : v).trim().replace(/\s+/g, ' ');
+  const me = K(name);
+  const mine = me ? (codes || []).filter(c => c && c.name != null && K(c.name) === me) : [];
+  const leader = reg ? !!reg.is_leader : mine.length > 0;
+  const team = txt(boardTeam) || txt(reg && reg.team);
+  const role = leader ? txt(phoneRoleRead({ name, role: reg ? reg.role : null }, codes)) : '';
+  const teamOrRole = role || team;
+  if (!teamRows) return { teamOrRole, zoneGmo: '' };
+  if (leader) {
+    // an access code with no team list holds every team
+    const all = mine.some(c => !Array.isArray(c.teams) || !c.teams.length);
+    const z = zoneGmoOf({ name, teams: mine.length && !all ? [...new Set(mine.flatMap(c => c.teams))] : null }, teamRows);
+    if (z.text) return { teamOrRole, zoneGmo: z.text };
+    if (mine.length && z.zoneAll) return { teamOrRole, zoneGmo: 'HQ' };
+  }
+  return { teamOrRole, zoneGmo: zoneGmoOf({ name: '', teamCode: true, teams: team ? [team] : [] }, teamRows).text };
+}
+
 /** THE TOP-50 FIELD-OFFICER WEEKLY LEADERBOARD -- the owner's tasking, item 20, 12 Dec 2026:
     "top-50 field-officer weekly leaderboard, reach across customer/guarantor/'ana namba
     nyingine', switchable week, feeds future-leader identification." (Handbook, the hopeadmin
@@ -7869,15 +7919,23 @@ async function hopeAdminLeaderboard(db, user, args, nowMs) {
     if (!src || !Array.isArray(src.w)) return { ok: false, pf: null, rows: [], weekOf: mon, weekEnd: sun, thisWeek,
       note: 'Ubao wa simu haupatikani kwa sasa. / The call board could not be read right now.' };
     if (!callBoardPf_(src)) return { ok: false, pf: false, rows: [], weekOf: mon, weekEnd: sun, thisWeek, note: CALL_PF_NOTE };
-    const users = await fetchAll(() => db.from('call_users').select('name, role'));
-    const roleByName = new Map();
-    for (const u of users) { const n = K(u.name); if (n && !roleByName.has(n)) roleByName.set(n, u.role || null); }
+    const users = await fetchAll(() => db.from('call_users').select('name, role, team, is_leader, active, registered_at, last_sync'));
+    const regByName = new Map();
+    for (const u of users) { const n = K(u.name); if (n && (!regByName.has(n) || lbRegBetter_(u, regByName.get(n)))) regByName.set(n, u); }
     const ranked = (src.w || [])
       .filter(r => r && Number.isFinite(r.pfCalls) && r.pfCalls > 0)
-      .map(r => ({ name: r.name, role: roleByName.get(K(r.name)) || null, reach: r.pfCalls, dials: Number.isFinite(r.pfDials) ? r.pfDials : 0, talk: num(r.duration) }))
+      .map(r => ({ name: r.name, team: r.team, reach: r.pfCalls, dials: Number.isFinite(r.pfDials) ? r.pfDials : 0, talk: num(r.duration) }))
       .sort((a, b) => b.reach - a.reach || b.talk - a.talk || String(a.name).localeCompare(String(b.name)));
-    return { ok: true, pf: true, rows: ranked.slice(0, HOPEADMIN_LEADERBOARD_SIZE), weekOf: mon, weekEnd: sun, thisWeek,
-      total: ranked.length, cut: ranked.length > HOPEADMIN_LEADERBOARD_SIZE };
+    // Who each of the fifty is (lbWho_, above): asked for the fifty only, and after the rank, which never waits on it or fails with it.
+    let teamRows = null, codes = [], placeNote = null;
+    try { [teamRows, codes] = await Promise.all([readTeamsAll(db, nowMs), readCodesAll(db, nowMs)]); }
+    catch (e) { teamRows = null; codes = []; placeNote = LB_PLACE_NOTE; }
+    const rows = ranked.slice(0, HOPEADMIN_LEADERBOARD_SIZE).map(r => {
+      const reg = regByName.get(K(r.name)) || null;
+      return { name: r.name, role: reg ? (reg.role || null) : null, ...lbWho_(r.name, r.team, reg, codes, teamRows), reach: r.reach, dials: r.dials, talk: r.talk };
+    });
+    return { ok: true, pf: true, rows, weekOf: mon, weekEnd: sun, thisWeek,
+      total: ranked.length, cut: ranked.length > HOPEADMIN_LEADERBOARD_SIZE, ...(placeNote ? { placeNote } : {}) };
   });
 }
 

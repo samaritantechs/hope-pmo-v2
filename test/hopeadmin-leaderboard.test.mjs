@@ -172,3 +172,134 @@ test('two requests for the same week share one answer (cachedAnswer): the functi
   await run(db, ADMIN); await run(db, ADMIN);
   assert.equal(asks, 1);
 });
+
+/* ------------------------------------------------------------------------------------------------------------------------------------------------
+   WHO EACH NAME IS: THE TEAM COLUMN AND THE ZONE - GMO COLUMN (handbook Part 327).
+
+     "At hope admin - add 2 columns - 1. team column which shows team or role if leader and 2. zone + GMO name in the same column, the headers stay on single
+      english language so that columns are not wide, so the role column has been modified" ... "at hope admin am talking of Top 50 Maafisa wa Shambani / Top 50
+      Field Officers"                                                                                                              -- the owner, 26 Dec 2026
+
+   A made-up company: two zones, DAR SOUTH (one GMO; one of its teams has an EMPTY zone cell and takes its GMO's) and LAKE (two GMOs), a team with nobody and
+   nothing, a team whose GMO is named on teams of two zones (so it has no zone to give), a manager, a GMO, an OPM over both zones and a head-office code. */
+const TM = (team, o = {}) => ({ team, zone: '', gmo: null, manager: null, opm: null, recovery: null, credit: null, expected: null, bike: null, legal: null, collection: null, ...o });
+const WHO_TEAMS = () => [
+  TM('KONGOWE', { zone: 'DAR SOUTH', gmo: 'GRACE GMO', manager: 'MUSA MANAGER', opm: 'OMAR OPM' }),
+  TM('MBAGALA', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }),                    // no ZONE cell of its own: its GMO's other team carries DAR SOUTH
+  TM('GEITA', { zone: 'LAKE', gmo: 'PAUL GMO', opm: 'OMAR OPM' }),
+  TM('KATORO', { zone: 'LAKE', gmo: 'PETER GMO' }),                                // a second GMO in the same zone
+  TM('LINDI', { gmo: '-' }),                                                       // nobody and nothing
+  TM('NORTH ONE', { zone: 'NORTH', gmo: 'WIDE GMO' }), TM('COAST ONE', { zone: 'COAST', gmo: 'WIDE GMO' }),
+  TM('BETWEEN', { gmo: 'WIDE GMO' }),                                              // its GMO is named on teams of two zones: no one zone to give
+];
+const WHO_CODES = () => [
+  { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: [], tabs: [] },
+  { code: 'G1', name: 'GRACE GMO', role: 'GMO', teams: ['KONGOWE', 'MBAGALA'], tabs: [] },
+  { code: 'M1', name: 'MUSA MANAGER', role: 'MANAGER', teams: ['KONGOWE', 'MBAGALA'], tabs: [] },
+  { code: 'O1', name: 'OMAR OPM', role: 'OPM', teams: [], tabs: [] },
+  { code: 'H1', name: 'HELEN HQ', role: 'PMO DATA', teams: [], tabs: [] },
+  { code: 'C1', name: 'CODE ONLY', role: 'CREDIT', teams: ['GEITA'], tabs: [] },
+];
+const U = (name, team, role, o = {}) => ({ user_id: 'U-' + name.replace(/\W/g, ''), name, team, role, is_leader: false, active: true, registered_at: '2026-06-01T08:00:00Z', last_sync: '2026-07-23T08:00:00Z', ...o });
+let seq = 0;
+/** `n` different portfolio numbers spoken to this week by `officer`, filed under `team`. */
+const reach = (officer, team, n) => Array.from({ length: n }, () => { seq++; return L('w' + seq, officer, team, '0755' + String(100000 + seq), TODAY, { duration: 30, portfolio: true, ref: 'W' + seq }); });
+function who(over = {}) {
+  const users = [
+    U('ANNA OFFICER', 'KONGOWE', 'Field Officer'), U('BEN OFFICER', 'MBAGALA', 'Field Officer'), U('CAT OFFICER', 'GEITA', 'Field Officer'),
+    U('DAN OFFICER', 'KATORO', 'Field Officer'), U('EVA OFFICER', 'LINDI', 'Field Officer'), U('FAY OFFICER', 'BETWEEN', 'Field Officer'),
+    U('GUS OFFICER', 'NOWHERE', 'Field Officer'),
+    U('MUSA MANAGER', 'KONGOWE', 'TEAM LEADER', { is_leader: true }),                // registered under an older role: the access code says MANAGER now
+    U('GRACE GMO', 'KONGOWE', 'GMO', { is_leader: true }), U('OMAR OPM', null, 'OPM', { is_leader: true }), U('HELEN HQ', null, 'PMO DATA', { is_leader: true }),
+    U('LEFT LEADER', 'GEITA', 'RECOVERY', { is_leader: true }),                      // a leader whose access code is gone and whom no team names
+  ];
+  const logs = [].concat(
+    reach('ANNA OFFICER', 'KONGOWE', 12), reach('BEN OFFICER', 'MBAGALA', 11), reach('CAT OFFICER', 'GEITA', 10), reach('DAN OFFICER', 'KATORO', 9),
+    reach('EVA OFFICER', 'LINDI', 8), reach('FAY OFFICER', 'BETWEEN', 7), reach('GUS OFFICER', 'NOWHERE', 6), reach('MUSA MANAGER', 'KONGOWE', 5),
+    reach('GRACE GMO', 'KONGOWE', 4), reach('OMAR OPM', null, 3), reach('HELEN HQ', null, 2), reach('LEFT LEADER', 'GEITA', 1),
+    reach('CODE ONLY', 'GEITA', 1), reach('NOBODY KNOWN', 'KATORO', 1));
+  return { call_logs: logs, call_users: users, teams: WHO_TEAMS(), access_codes: WHO_CODES(), ...over };
+}
+const cells = d => Object.fromEntries(d.rows.map(r => [r.name, [r.teamOrRole, r.zoneGmo]]));
+
+test('AN OFFICER shows the TEAM, and the zone with the GMO of THAT team: a team with an empty ZONE cell is in its GMO\'s zone, and two GMOs of one zone are never both printed', async () => {
+  const d = await run(fakeDb(who(), { rpc: CALL_BOARD_RPC }));
+  assert.equal(d.ok, true);
+  assert.equal(d.placeNote, undefined, 'nothing to say when Teams & Staff was read');
+  const c = cells(d);
+  assert.deepEqual(c['ANNA OFFICER'], ['KONGOWE', 'DAR SOUTH - GRACE GMO']);
+  assert.deepEqual(c['BEN OFFICER'], ['MBAGALA', 'DAR SOUTH - GRACE GMO'], 'the zone is the GMO\'s: nobody typed one on the team');
+  assert.deepEqual(c['CAT OFFICER'], ['GEITA', 'LAKE - PAUL GMO']);
+  assert.deepEqual(c['DAN OFFICER'], ['KATORO', 'LAKE - PETER GMO'], 'the officer\'s own GMO, not every GMO of the zone');
+});
+
+test('A LEADER shows the ROLE where an officer shows the team: the role of the access code that carries the name (not the older one the phone registered with), and the zone of the teams that name them', async () => {
+  const c = cells(await run(fakeDb(who(), { rpc: CALL_BOARD_RPC })));
+  assert.deepEqual(c['MUSA MANAGER'], ['MANAGER', 'DAR SOUTH - GRACE GMO'], 'registered as TEAM LEADER; the access code reads MANAGER now');
+  assert.deepEqual(c['GRACE GMO'], ['GMO', 'DAR SOUTH - GRACE GMO'], 'a GMO\'s own row carries the zone\'s own words, as the lists a zone is picked from do');
+  assert.deepEqual(c['OMAR OPM'], ['OPM', 'DAR SOUTH, LAKE - GRACE GMO / PAUL GMO'], 'over two zones: both, and the GMO of each of the teams that name them');
+  assert.deepEqual(c['HELEN HQ'], ['PMO DATA', 'HQ'], 'a code over every team that no team names is the head office');
+});
+
+test('NOTHING IS GUESSED: what is not known is an empty cell (the page draws a dash), and a GMO over two zones gives no zone', async () => {
+  const c = cells(await run(fakeDb(who(), { rpc: CALL_BOARD_RPC })));
+  assert.deepEqual(c['EVA OFFICER'], ['LINDI', ''], 'a team with no zone and a dash for its GMO');
+  assert.deepEqual(c['GUS OFFICER'], ['NOWHERE', ''], 'a team Teams & Staff does not hold');
+  assert.deepEqual(c['FAY OFFICER'], ['BETWEEN', '\u2014 - WIDE GMO'], 'the GMO is known; the zone is not, because that GMO is named on teams of two zones');
+  assert.deepEqual(c['LEFT LEADER'], ['RECOVERY', 'LAKE - PAUL GMO'], 'a leader no code carries and no team names: the role the phone registered with, and the zone of the team it is registered on');
+  assert.deepEqual(c['CODE ONLY'], ['CREDIT', 'LAKE - PAUL GMO'], 'no registration, but an access code carries the name: a leader, by that code\'s role and teams');
+  assert.deepEqual(c['NOBODY KNOWN'], ['KATORO', 'LAKE - PETER GMO'], 'no registration and no code: the team the week\'s calls were filed under');
+});
+
+test('A NAME WITH TWO REGISTRATIONS speaks through ONE of them, whatever order the database returns them in: not switched off first, then the later sync', async () => {
+  const make = (rows) => { const w = who(); w.call_users = w.call_users.filter(u => u.name !== 'ANNA OFFICER').concat(rows); return w; };
+  // promoted: the old officer registration was never switched off, the newer phone signs in as a leader
+  const old = U('ANNA OFFICER', 'KONGOWE', 'Field Officer', { user_id: 'U-old', last_sync: '2026-07-01T08:00:00Z' });
+  const now = U('ANNA OFFICER', 'KONGOWE', 'RECOVERY', { user_id: 'U-new', is_leader: true, last_sync: '2026-07-23T08:00:00Z' });
+  for (const rows of [[old, now], [now, old]]) {
+    const r = (await run(fakeDb(make(rows), { rpc: CALL_BOARD_RPC }))).rows.find(x => x.name === 'ANNA OFFICER');
+    assert.deepEqual([r.role, r.teamOrRole], ['RECOVERY', 'RECOVERY'], 'the phone that synced last speaks: a leader now');
+  }
+  // the newer phone was switched off: the one still on speaks, however old
+  const off = { ...now, active: false };
+  for (const rows of [[old, off], [off, old]]) {
+    const r = (await run(fakeDb(make(rows), { rpc: CALL_BOARD_RPC }))).rows.find(x => x.name === 'ANNA OFFICER');
+    assert.deepEqual([r.role, r.teamOrRole, r.zoneGmo], ['Field Officer', 'KONGOWE', 'DAR SOUTH - GRACE GMO']);
+  }
+});
+
+test('THE TEAM IS THE ONE THE WEEK\'S CALLS WERE FILED UNDER: an officer moved since then is shown where they rang from that week', async () => {
+  const w = who();
+  w.call_users = w.call_users.map(u => (u.name === 'CAT OFFICER' ? { ...u, team: 'KONGOWE' } : u));       // registered on KONGOWE today; this week's calls were GEITA's
+  assert.deepEqual(cells(await run(fakeDb(w, { rpc: CALL_BOARD_RPC })))['CAT OFFICER'], ['GEITA', 'LAKE - PAUL GMO']);
+});
+
+test('TEAMS & STAFF CANNOT BE READ: the rank is given all the same, the team is the board\'s own, the zone cell is empty and the answer SAYS so', async () => {
+  const good = await run(fakeDb(who(), { rpc: CALL_BOARD_RPC }));
+  const d = await run(fakeDb(who(), { rpc: CALL_BOARD_RPC, missingTables: ['teams'] }));
+  assert.equal(d.ok, true);
+  assert.deepEqual(d.rows.map(r => [r.name, r.reach, r.dials, r.talk]), good.rows.map(r => [r.name, r.reach, r.dials, r.talk]), 'the same list, in the same order');
+  assert.match(d.placeNote, /Teams & Staff/);
+  assert.ok(d.rows.every(r => r.zoneGmo === ''), 'no zone is made up');
+  assert.equal(d.rows.find(r => r.name === 'ANNA OFFICER').teamOrRole, 'KONGOWE');
+});
+
+test('WHAT IT READS: cold, the function once, the registered phones once, Teams & Staff once and the access codes once, and nothing else; asked again inside the minute, nothing', async () => {
+  const db = fakeDb(who(), { rpc: CALL_BOARD_RPC });
+  const seen = [];
+  const from = db.from.bind(db), rpc = db.rpc.bind(db);
+  db.from = name => { seen.push(name); return from(name); };
+  db.rpc = (name, args) => { seen.push('rpc:' + name); return rpc(name, args); };
+  await run(db, ADMIN);
+  assert.deepEqual(seen.slice().sort(), ['access_codes', 'call_users', 'rpc:call_board_rollup', 'teams']);
+  seen.length = 0;
+  await run(db, ADMIN, {}, NOW + 5000);
+  assert.deepEqual(seen, []);
+});
+
+test('THE ROWS CARRY EXACTLY WHAT THE PAGE DRAWS, and never a phone, a staff ID or a code', async () => {
+  const d = await run(fakeDb(who(), { rpc: CALL_BOARD_RPC }));
+  for (const r of d.rows) assert.deepEqual(Object.keys(r), ['name', 'role', 'teamOrRole', 'zoneGmo', 'reach', 'dials', 'talk']);
+  const text = JSON.stringify(d);
+  for (const c of WHO_CODES()) assert.ok(!new RegExp('"' + c.code + '"').test(text), 'an access code is in the answer: ' + c.code);
+});

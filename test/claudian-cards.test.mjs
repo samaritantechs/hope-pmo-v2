@@ -411,3 +411,46 @@ test('THE COMMISSION DATES TEACHING STATES THE CODE\'S OWN LONGEST WINDOW (handb
     assert.deepEqual(findWords(text), [], 'a word of the write-off in the commission dates teaching');
   }
 });
+
+test('THE TOP 50 TEACHING STATES THE CODE\'S OWN NUMBER AND THE PAGE\'S OWN WORDS, and it reaches the holders of Hope Admin alone (handbook Part 327)', () => {
+  const size = num(/const HOPEADMIN_LEADERBOARD_SIZE = (\d+);/, PORTAL, 'HOPEADMIN_LEADERBOARD_SIZE');
+  const HOAJS = src('public/mod/hopeadmin.js');
+  const top = K.CARDS.find(x => x.id === 'admin-top50-field-officers'), entry = READY.find(x => x.id === 'top-fifty-read');
+  assert.ok(top, 'the card admin-top50-field-officers'); assert.ok(entry, 'the ready answer top-fifty-read');
+  const texts = [top.text, entry.sw.a, entry.en.a];
+  // the list's size is the code's, in the card's name and in its sentence
+  assert.match(top.text, new RegExp('Top ' + size + ' Field Officers card lists the ' + size + ' people'));
+  assert.match(entry.en.a, new RegExp('Top ' + size + ' Field Officers: the ' + size + ' people')); assert.match(entry.sw.a, new RegExp('Top ' + size + ' Maafisa wa Shambani: watu ' + size + ' '));
+  assert.ok(HOAJS.includes('Top ' + size + ' Maafisa wa Shambani / Top ' + size + ' Field Officers'), 'the page names the card so');
+  // the two columns are named as the page draws them: ONE list of headings on the page (HOA_LB_HEADS_), read here
+  const heads = /var HOA_LB_HEADS_ = \{([^}]*)\}/.exec(HOAJS);
+  assert.ok(heads, 'the page keeps its headings in one list');
+  const head = k => { const m = new RegExp('\\b' + k + ": '([^']*)'").exec(heads[1]); assert.ok(m, 'the heading ' + k); return m[1]; };
+  assert.equal(head('team'), 'Team'); assert.equal(head('zone'), 'Zone - GMO');
+  for (const t of texts) { assert.ok(t.includes(head('zone') + ' '), 'names the ' + head('zone') + ' column: ' + t.slice(0, 50)); assert.match(t, /\bTeam (is|ni) /, 'names the Team column'); }
+  // what the two cells hold is what the server writes: the role for a leader, HQ for a code over every team that no team names, nothing guessed
+  assert.match(PORTAL, /if \(mine\.length && z\.zoneAll\) return \{ teamOrRole, zoneGmo: 'HQ' \};/, 'the head office is written HQ by the server');
+  assert.match(top.text, /Team is the team, or a leader's role\./); assert.match(top.text, /HQ for a code over every team that no team names, a dash if unknown\./);
+  assert.match(entry.en.a, /for a leader it is their role/); assert.match(entry.en.a, /HQ for a code over every team that no team names, a dash when it is not known/);
+  assert.match(entry.sw.a, /kwa kiongozi ni cheo chake/); assert.match(entry.sw.a, /HQ kwa msimbo wa timu zote ambao hautajwi na timu yoyote, dashi pasipojulikana/);
+  // what Reach counts is the call boards' one definition, said the same way in all three
+  assert.match(top.text, /portfolio numbers spoken to, each once a day/); assert.match(entry.en.a, /portfolio numbers spoken to, each once a day/); assert.match(entry.sw.a, /namba za portfolio walizoongea nazo, kila moja mara moja kwa siku/);
+  // who is sent it: the holders of Hope Admin and nobody else, never a phone
+  const phoneLeader = { source: 'call', allTabs: false, tabs: [], leader: true }, plain = { source: 'portal', allTabs: false, tabs: ['dashboard', 'calls'], leader: false };
+  const holder = { source: 'portal', allTabs: false, tabs: ['hopeadmin'], leader: false }, admin = { source: 'portal', allTabs: true, tabs: [], leader: false };
+  assert.deepEqual(top.tabs, ['hopeadmin']); assert.equal(top.where, 'web'); assert.deepEqual(entry.tabs, ['hopeadmin']);
+  assert.ok(!entry.any && !entry.portal && !entry.call, 'the ready answer says who it is for once');
+  assert.equal(K.cardAllowed(top, plain), false, 'a person without Hope Admin is not sent the card'); assert.equal(K.cardAllowed(top, holder), true); assert.equal(K.cardAllowed(top, admin), true);
+  assert.equal(K.cardAllowed(top, phoneLeader), false, 'the phone is never sent it');
+  assert.equal(faqAllowed(entry, plain), false); assert.equal(faqAllowed(entry, holder), true); assert.equal(faqAllowed(entry, phoneLeader), false);
+  // the card finds itself from the words on the screen, for a holder; and a person without the screen gets nothing of it from the same words
+  for (const q of ['top 50', 'what is the Zone - GMO column', 'top 50 ya wiki hii']) {
+    assert.ok(K.pickCards(holder, q).some(c => c.id === 'admin-top50-field-officers'), q);
+    assert.ok(!K.pickCards(plain, q).some(c => c.id === 'admin-top50-field-officers'), 'not for a person without Hope Admin: ' + q);
+  }
+  // no figure of a person, no name, and not a word of the write-off
+  for (const text of [...texts, entry.sw.q, entry.en.q]) {
+    assert.deepEqual(findWords(text), [], 'a word of the write-off in the Top 50 teaching: ' + text.slice(0, 60));
+    assert.ok(!/TZS|\d{3,}/.test(text), 'a figure in the Top 50 teaching: ' + text.slice(0, 60));
+  }
+});

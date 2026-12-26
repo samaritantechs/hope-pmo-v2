@@ -38,7 +38,7 @@ const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(
 const LIST = { ok: true, ready: true, onboardingStarts: '2026-12-14', rows: [
   { role: 'MANAGER', name: 'MUSA MANAGER', teams: 'KONGOWE', state: 'exempt', startDay: null, deadline: null, letterPresent: false, trained: false },
 ] };
-const LB = (week, o = {}) => ({ ok: true, weekOf: week, weekEnd: '2026-12-20', thisWeek: '2026-12-21', rows: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER', reach: 130, dials: 140, talk: 3600 }], total: 1, cut: false, ...o });
+const LB = (week, o = {}) => ({ ok: true, weekOf: week, weekEnd: '2026-12-20', thisWeek: '2026-12-21', rows: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER', teamOrRole: 'KONGOWE', zoneGmo: 'DAR SOUTH - GRACE GMO', reach: 130, dials: 140, talk: 3600 }], total: 1, cut: false, ...o });
 
 /** The module run in an empty window, with stand-ins for what the core page gives it. The watch is answered by the REAL door (as `user`) unless `opts.answer` says otherwise;
     the other three reads of the tab are small stand-ins. `S.view` is the open screen, which the test turns by hand. */
@@ -366,4 +366,62 @@ test('THE TOP-50 SAYS WHY IT IS EMPTY: an answer of ok:false (the call figures c
   await settle();
   const c2 = down.S.tail.slice(down.S.tail.indexOf('id="hoaLbCard"'));
   assert.match(c2, /Could not load: the server did not answer/, 'a plain failure is said on the card too');
+});
+
+/* THE TOP 50'S COLUMNS (handbook Part 327). "At hope admin - add 2 columns - 1. team column which shows team or role if leader and 2. zone + GMO name in the same
+   column, the headers stay on single english language so that columns are not wide, so the role column has been modified" ... "at hope admin am talking of Top 50
+   Maafisa wa Shambani / Top 50 Field Officers" (the owner, 26 Dec 2026). */
+const lbCard = h => h.S.tail.slice(h.S.tail.indexOf('id="hoaLbCard"'));
+const lbHeads = card => { const head = /<thead><tr>([^]*?)<\/tr><\/thead>/.exec(card); return head ? [...head[1].matchAll(/<th[^>]*>([^<]*)<\/th>/g)].map(m => m[1]) : null; };
+const lbRows = card => { const body = /<tbody>([^]*?)<\/tbody>/.exec(card); return body ? [...body[1].matchAll(/<tr>([^]*?)<\/tr>/g)].map(tr => [...tr[1].matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map(m => m[1])) : []; };
+const LB_ROWS = [
+  { name: 'ASHA OFFICER', role: 'FIELD OFFICER', teamOrRole: 'KONGOWE', zoneGmo: 'DAR SOUTH - GRACE GMO', reach: 130, dials: 140, talk: 3600 },
+  { name: 'MUSA MANAGER', role: 'MANAGER', teamOrRole: 'MANAGER', zoneGmo: 'DAR SOUTH, LAKE - GRACE GMO / PAUL GMO', reach: 90, dials: 95, talk: 1800 },
+  { name: 'HELEN HQ', role: 'PMO DATA', teamOrRole: 'PMO DATA', zoneGmo: 'HQ', reach: 40, dials: 41, talk: 600 },
+  { name: 'NOBODY KNOWN', role: null, teamOrRole: '', zoneGmo: '', reach: 3, dials: 3, talk: 60 },
+];
+
+test('THE TOP 50 HAS SEVEN COLUMNS WITH ENGLISH-ONLY HEADINGS: #, Name, Team (where Role stood), Zone - GMO, Reach, Dials, Portfolio talk; and no Role column', async () => {
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? LB('2026-12-21', { rows: LB_ROWS, total: 4 }) : undefined) });
+  await open(h);
+  await settle();
+  const card = lbCard(h);
+  assert.deepEqual(lbHeads(card), ['#', 'Name', 'Team', 'Zone - GMO', 'Reach', 'Dials', 'Portfolio talk']);
+  assert.ok(!/Wadhifa|Role<|Jina \/ Name|Waliofikiwa|Simu zote|Muda wa maongezi/.test(card.slice(card.indexOf('<table'))), 'no Swahili half and no Role heading is left on the table');
+  const rows = lbRows(card);
+  assert.equal(rows.length, 4);
+  for (const r of rows) assert.equal(r.length, 7, 'a cell for every heading');
+  assert.deepEqual(rows[0].slice(0, 4), ['1', 'ASHA OFFICER', 'KONGOWE', 'DAR SOUTH - GRACE GMO'], 'an officer: the team, then the zone and its GMO in ONE cell');
+  assert.deepEqual(rows[1].slice(0, 4), ['2', 'MUSA MANAGER', 'MANAGER', 'DAR SOUTH, LAKE - GRACE GMO / PAUL GMO'], 'a leader: the role stands where the team would');
+  assert.deepEqual(rows[2].slice(0, 4), ['3', 'HELEN HQ', 'PMO DATA', 'HQ']);
+  assert.deepEqual(rows[3].slice(0, 4), ['4', 'NOBODY KNOWN', '\u2014', '\u2014'], 'what the server does not know is a dash, never a blank cell');
+  assert.match(card, /<th title="[^"]*for a leader, their role[^"]*">Team<\/th>/, 'the Team heading says on hover that a leader shows the role');
+  assert.match(card, /<td style="white-space:normal;min-width:11em">DAR SOUTH, LAKE - GRACE GMO \/ PAUL GMO<\/td>/, 'the zone cell alone may fold, so a long one never pushes the figures off the screen');
+});
+
+test('THE TOP 50\'S EXCEL AND CSV ARE THE SCREEN: the same seven headings in the same order, the same two cells, a dash where the screen has one', async () => {
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? LB('2026-12-21', { rows: LB_ROWS, total: 4 }) : undefined) });
+  await open(h);
+  await settle();
+  const b = h.win.BOARDS.hoaLbX;
+  // Array.from: the board was made inside the module's own window, and an array of that window is not deep-equal to one of this file's
+  assert.deepEqual(Array.from(b.cols, c => c.label), lbHeads(lbCard(h)), 'one list of headings draws both');
+  assert.deepEqual(Array.from(b.cols, c => c.key), ['rank', 'name', 'team', 'zone', 'reach', 'dials', 'talk']);
+  assert.deepEqual(Array.from(b.rows, r => [r.rank, r.name, r.team, r.zone]), [[1, 'ASHA OFFICER', 'KONGOWE', 'DAR SOUTH - GRACE GMO'], [2, 'MUSA MANAGER', 'MANAGER', 'DAR SOUTH, LAKE - GRACE GMO / PAUL GMO'],
+    [3, 'HELEN HQ', 'PMO DATA', 'HQ'], [4, 'NOBODY KNOWN', '\u2014', '\u2014']]);
+  assert.ok(Array.from(b.rows).every(r => !('role' in r)), 'no Role column in the file either');
+  assert.deepEqual(Array.from(b.rows, r => [r.reach, r.dials]), [[130, 140], [90, 95], [40, 41], [3, 3]], 'the figures are as they were');
+});
+
+test('THE TOP 50 SAYS IT WHEN THE ZONE COULD NOT BE READ: the server\'s note is under the table, and absent when there is nothing to say', async () => {
+  const note = 'MADE-UP NOTE: the zone and the GMO could not be read just now.';
+  const h = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? LB('2026-12-21', { rows: LB_ROWS.map(r => ({ ...r, zoneGmo: '' })), placeNote: note }) : undefined) });
+  await open(h);
+  await settle();
+  assert.match(lbCard(h), /<\/table><\/div><div class="note mut">MADE-UP NOTE: the zone and the GMO could not be read just now\.<\/div>/);
+  assert.ok(lbRows(lbCard(h)).every(r => r[3] === '\u2014'));
+  const plain = load(mk(), ADMIN, { answer: fn => (fn === 'hopeAdminLeaderboard' ? LB('2026-12-21', { rows: LB_ROWS }) : undefined) });
+  await open(plain);
+  await settle();
+  assert.ok(!/class="note mut"/.test(lbCard(plain)), 'no note when the answer carries none (the list is not cut either)');
 });

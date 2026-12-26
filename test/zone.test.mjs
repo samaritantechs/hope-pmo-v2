@@ -18,7 +18,7 @@ import fs from 'node:fs';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 
-const { zonesOfTeams, zonesOfUser, zoneLabel, zoneAnswer, zoneOfSignIn, teamsZoned, ZONE_ROLE_COLS, ZONE_SHOWN, ZONE_BUDGET_MS } = await import('../api/_lib/zone.js');
+const { zonesOfTeams, zonesOfUser, zoneLabel, zoneAnswer, zoneOfSignIn, teamsZoned, zoneGmoOf, ZONE_ROLE_COLS, ZONE_SHOWN, ZONE_GMOS_SHOWN, ZONE_BUDGET_MS } = await import('../api/_lib/zone.js');
 const { fakeDb } = await import('./fake-db.mjs');
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
@@ -295,7 +295,8 @@ test('the advance desk reads the teams through the same rule, before it filters 
   const core = read('api/_lib/portal-core.js');
   // (Part 154 imports zoneAnswer and zoneLabel beside them, for the earners' ROLE.BRANCH column: the same rule, never a second one.)
   // (and zoneGmos since Part 306: the GMO beside a zone moved into zone.js, so that the calls report names it by the same rule)
-  assert.ok(/import \{ zonesOfTeams, teamsZoned(, zoneAnswer, zoneLabel)?(, zoneGmos)? \} from '\.\/zone\.js';/.test(core));
+  // (and zoneGmoOf since Part 327: the zone and the GMO of one person in one cell, for HOPE Admin's Top 50: the zone by this rule, the GMO off the same teams)
+  assert.ok(/import \{ zonesOfTeams, teamsZoned(, zoneAnswer, zoneLabel)?(, zoneGmos)?(, zoneGmoOf)? \} from '\.\/zone\.js';/.test(core));
   assert.ok(/function advZones_\(user, teamRows\) \{[\s\S]{0,560}const mine = teamsZoned\(teamRows\)\.filter\(t => teamAllowed\(user, t\.team\)\);\s*\n\s*const zones = zonesOfTeams\(mine\);/.test(core),
     'advZones_ no longer reads the teams through teamsZoned BEFORE filtering by team: a team with an empty ZONE cell would hold no zone on the '
     + 'advance desk while the name line shows its GMO\'s, and its officers could not find their own names');
@@ -438,4 +439,90 @@ test('neither the upload nor the call app reads a zone for anybody\'s name', () 
   assert.ok(/import \{ teamsZoned, zoneGmos, zonesOfUser, zoneLabel \} from '\.\/zone\.js';/.test(core), 'call-core.js\'s only zone.js import must stay exactly these four, pure functions');
   // That the fold costs no read of its own is pinned functionally, by counting table reads
   // through a real register() call: test/call.test.mjs, "a team mismatch resolves the zone...".
+});
+
+/* THE ZONE AND THE GMO OF ONE PERSON, IN ONE CELL (zoneGmoOf; handbook Part 327) -- "zone + GMO name in the same column" (the owner, 26 Dec 2026). The zone is the
+   rule above and nothing else; the GMO is read off the same teams. */
+const ZG_TEAMS = [
+  { team: 'A1', zone: 'NORTH', gmo: 'Asha  K', manager: 'MGR M', opm: 'OTTO' },
+  { team: 'A2', zone: '', gmo: 'ASHA K', manager: 'MGR M', opm: 'OTTO' },                 // no ZONE cell: its GMO's (NORTH)
+  { team: 'A3', zone: 'NORTH', gmo: 'BETA G', manager: 'NURU', opm: 'OTTO' },             // a second GMO in the same zone
+  { team: 'B1', zone: 'SOUTH', gmo: 'CHIKU', manager: 'NURU', opm: 'OTTO' },
+  { team: 'C1', zone: 'EAST', gmo: 'DAUDI', opm: 'OTTO' },
+  { team: 'D1', zone: 'WEST', gmo: 'ELIYA', opm: 'OTTO' },
+  { team: 'E1', zone: '', gmo: '-', manager: 'PENDO' },                                   // nobody and nothing
+  { team: 'W1', zone: 'LAKE', gmo: 'WIDE' }, { team: 'W2', zone: 'COAST', gmo: 'WIDE' },
+  { team: 'W3', zone: '', gmo: 'WIDE', manager: 'RAMA' },                                 // its GMO is on teams of two zones: no one zone to give
+];
+const ZG_USERS = [
+  { name: 'MGR M', teams: ['A1', 'A2'] }, { name: 'MGR M', teams: null }, { name: 'NURU', teams: null }, { name: 'NURU', teams: ['B1'] }, { name: 'OTTO', teams: null },
+  { name: 'ASHA K', teams: null }, { name: 'PENDO', teams: ['E1'] }, { name: 'PENDO', teams: null }, { name: 'RAMA', teams: null }, { name: 'RAMA', teams: ['W3', 'A1'] },
+  { name: 'NOBODY', teams: null }, { name: 'NOBODY', teams: ['A3', 'B1'] }, { name: 'NOBODY', teams: [] }, { name: '', teamCode: true, teams: ['A2'] },
+  { name: 'A2 \u00b7 F.O', teamCode: true, teams: ['A2'] }, { name: '', teamCode: true, teams: ['E1'] }, { name: '', teamCode: true, teams: ['W3'] },
+  { name: '', teamCode: true, teams: ['NOT A TEAM'] }, { name: '', teamCode: true, teams: [] },
+];
+
+test('zoneGmoOf: THE ZONE IS zoneAnswer\'s, for every kind of person on two sets of teams, and so is "holds every zone"', () => {
+  for (const teams of [ZG_TEAMS, TEAMS]) for (const u of ZG_USERS.concat([{ name: 'MARK II', teams: null }, { name: 'ANNA', teams: ['VWAWA'] }, { name: 'HQ ONLY', teams: null }])) {
+    const a = zoneAnswer(u, teams), g = zoneGmoOf(u, teams);
+    assert.deepEqual(g.zones, a.zones, JSON.stringify(u));
+    assert.equal(g.zone, a.zone, JSON.stringify(u));
+    assert.equal(!!g.zoneAll, !!a.zoneAll, JSON.stringify(u));
+  }
+});
+
+test('zoneGmoOf: THE GMO IS READ OFF THE SAME TEAMS as the zone, and the cell reads "ZONE - GMO"', () => {
+  const t = u => zoneGmoOf(u, ZG_TEAMS).text;
+  assert.equal(t({ name: '', teamCode: true, teams: ['A1'] }), 'NORTH - ASHA K', 'an officer by the team: its zone and its own GMO, blanks in the name as one');
+  assert.equal(t({ name: '', teamCode: true, teams: ['A2'] }), 'NORTH - ASHA K', 'a team with no ZONE cell is in its GMO\'s zone');
+  assert.equal(t({ name: '', teamCode: true, teams: ['A3'] }), 'NORTH - BETA G', 'the team\'s own GMO, not every GMO of the zone');
+  assert.equal(t({ name: 'MGR M', teams: null }), 'NORTH - ASHA K', 'a manager by the teams that name them');
+  assert.equal(t({ name: 'NURU', teams: null }), 'NORTH, SOUTH - BETA G / CHIKU', 'two zones, two GMOs: one team each, so A to Z');
+  assert.equal(t({ name: 'NURU', teams: ['B1'] }), 'SOUTH - CHIKU', 'only the teams the code may see are looked at');
+  assert.equal(t({ name: 'ASHA K', teams: null }), 'NORTH - ASHA K', 'a GMO\'s own cell carries the zone\'s own words');
+  assert.equal(t({ name: 'NOBODY', teams: ['A3', 'B1'] }), 'NORTH, SOUTH - BETA G / CHIKU', 'named nowhere: the teams the code holds');
+});
+
+test('zoneGmoOf: the GMO named on MOST of the person\'s teams comes first, three are written out and the rest are counted, as a zone\'s GMOs are', () => {
+  const g = zoneGmoOf({ name: 'OTTO', teams: null }, ZG_TEAMS);
+  assert.deepEqual(g.gmos, ['ASHA K', 'BETA G', 'CHIKU', 'DAUDI', 'ELIYA'], 'ASHA K is on two of the six teams; the others on one each, A to Z');
+  assert.equal(ZONE_GMOS_SHOWN, 3);
+  assert.equal(g.gmo, 'ASHA K / BETA G / CHIKU +2');
+  assert.equal(g.zone, zoneLabel(['EAST', 'NORTH', 'SOUTH', 'WEST']));
+  assert.equal(g.text, 'EAST, NORTH +2 - ASHA K / BETA G / CHIKU +2');
+});
+
+test('zoneGmoOf: NOTHING IS GUESSED: a dash names nobody, a GMO over two zones gives no zone (and is still the GMO), a code over every team that no team names is said, not filled in', () => {
+  assert.deepEqual(zoneGmoOf({ name: '', teamCode: true, teams: ['E1'] }, ZG_TEAMS), { zone: '', zones: [], gmo: '', gmos: [], text: '' });
+  assert.deepEqual(zoneGmoOf({ name: 'PENDO', teams: null }, ZG_TEAMS), { zone: '', zones: [], gmo: '', gmos: [], text: '' }, 'named on a team with nobody and nothing: not the head office either');
+  assert.equal(zoneGmoOf({ name: '', teamCode: true, teams: ['W3'] }, ZG_TEAMS).text, '\u2014 - WIDE', 'the zone is a dash and the GMO stands');
+  assert.equal(zoneGmoOf({ name: 'RAMA', teams: null }, ZG_TEAMS).text, '\u2014 - WIDE', 'a leader named only on a team with no zone still has that team\'s GMO');
+  assert.deepEqual(zoneGmoOf({ name: 'NOBODY', teams: null }, ZG_TEAMS), { zone: '', zones: [], gmo: '', gmos: [], text: '', zoneAll: true });
+  assert.deepEqual(zoneGmoOf({ name: '', teamCode: true, teams: [] }, ZG_TEAMS), { zone: '', zones: [], gmo: '', gmos: [], text: '' }, 'no team at all');
+  assert.deepEqual(zoneGmoOf(null, ZG_TEAMS), { zone: '', zones: [], gmo: '', gmos: [], text: '' });
+  assert.deepEqual(zoneGmoOf({ name: 'MGR M', teams: null }, null), { zone: '', zones: [], gmo: '', gmos: [], text: '', zoneAll: true }, 'no rows at all: nothing, and no crash');
+});
+
+test('zoneGmoOf changes nothing it is given, and reads nothing', () => {
+  const before = JSON.stringify(ZG_TEAMS);
+  for (const u of ZG_USERS) zoneGmoOf(u, ZG_TEAMS);
+  assert.equal(JSON.stringify(ZG_TEAMS), before);
+  const src = read('api/_lib/zone.js');
+  const fn = src.slice(src.indexOf('export function zoneGmoOf'), src.indexOf('/** The sign-in\'s answer over rows already read'));
+  assert.ok(fn.length > 200 && !/\bdb\b|await|from\(/.test(fn), 'it is worked out from the rows it is handed');
+});
+
+test('THE RULE AS IT WAS BEFORE IT WAS REARRANGED (Part 327): a person named only on teams that carry no zone is read by the teams the code holds, zone and GMO alike; one named on a zoned team is read by that team alone', () => {
+  // RAMA is the manager of W3 only. W3 has no ZONE cell and its GMO is on teams of two zones, so it carries none: the teams the code holds decide (W3 and A1: NORTH).
+  const rama = { name: 'RAMA', teams: ['W3', 'A1'] };
+  assert.deepEqual(zonesOfUser(rama, ZG_TEAMS), ['NORTH']);
+  assert.deepEqual(zoneAnswer(rama, ZG_TEAMS), { zone: 'NORTH', zones: ['NORTH'] });
+  assert.equal(zoneGmoOf(rama, ZG_TEAMS).text, 'NORTH - ASHA K / WIDE', 'the GMOs of the same two teams, one team each, A to Z');
+  // MGR M is the manager of A1 and A2 and the code holds B1 too: the teams that name the person carry a zone, so B1 adds neither its zone nor its GMO
+  const mgr = { name: 'MGR M', teams: ['A1', 'A2', 'B1'] };
+  assert.deepEqual(zonesOfUser(mgr, ZG_TEAMS), ['NORTH']);
+  assert.equal(zoneGmoOf(mgr, ZG_TEAMS).text, 'NORTH - ASHA K');
+  // and a code over every team whose person is named only on such a team holds no zone, and is told so (it is not "all zones": the person IS named)
+  assert.deepEqual(zoneAnswer({ name: 'RAMA', teams: null }, ZG_TEAMS), { zone: '', zones: [], zoneUnset: true });
+  assert.ok(!zoneGmoOf({ name: 'RAMA', teams: null }, ZG_TEAMS).zoneAll);
 });

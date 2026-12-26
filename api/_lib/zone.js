@@ -165,16 +165,44 @@ export function zoneGmos(teamRows, zoneList) {
 
 /** The rule above, over rows already read. */
 export function zonesOfUser(user, teamRows) { return zonesOver_(user, teamsZoned(teamRows)); }
-/** ... over rows that already carry their GMO's zone. */
-function zonesOver_(user, zoned) {
+/** THE TEAMS A PERSON'S ZONE IS READ FROM (steps 0 to 2 of the rule), over rows that already carry their GMO's zone: the teams that name the person when those
+    carry a zone, else the teams the code holds; none for a code over every team that is named nowhere. Written apart from zonesOver_ on 26 Dec 2026 (handbook
+    Part 327) so that the GMO beside a person's zone (zoneGmoOf, below) is read off THE SAME TEAMS as the zone, by one choice of teams and never a second one. */
+function zoneTeamsOver_(user, zoned) {
   if (!user) return [];
   const rows = (zoned || []).filter(t => t && teamAllowed(user, t.team));   // step 0: all of them for an all-teams code
   const me = user.teamCode ? '' : K(user.name);
   if (me) {
-    const mine = zonesOfTeams(rows.filter(t => ZONE_ROLE_COLS.some(c => K(t[c]) === me)));
-    if (mine.length) return mine;
+    const mine = rows.filter(t => ZONE_ROLE_COLS.some(c => K(t[c]) === me));
+    if (zonesOfTeams(mine).length) return mine;
   }
-  return user.teams ? zonesOfTeams(rows) : [];
+  return user.teams ? rows : [];
+}
+/** ... over rows that already carry their GMO's zone. */
+function zonesOver_(user, zoned) { return zonesOfTeams(zoneTeamsOver_(user, zoned)); }
+
+/** THE ZONE AND THE GMO OF ONE PERSON, AS ONE CELL OF A TABLE (handbook Part 327).
+      "zone + GMO name in the same column"                                                                  -- the owner, 26 Dec 2026
+    The zone is the rule above. The GMO is read off the same teams (zoneTeamsOver_): the GMO cell of each (a cell that names nobody names nobody), the one named
+    on most of them first, then A to Z, the first ZONE_GMOS_SHOWN written out and the rest counted, exactly as zoneGmos writes the GMOs of a zone. A person named
+    on teams that carry no zone at all still has those teams' GMO. `text` is what the cell prints, the words a zone is picked by in the lists (zone, a dash,
+    GMO): "NORTH - ASHA KIMARO"; the zone alone where no GMO is named; a long dash for the zone where only the GMO is known; '' where neither is. zoneAll is
+    zoneAnswer's: a code over every team that no team names holds every zone and has no one GMO; the caller says how that reads (HQ on the tables that print a
+    person's zone). Takes ALL the rows, as zoneAnswer does. No read. */
+export function zoneGmoOf(user, teamRows) {
+  const zoned = teamsZoned(teamRows);
+  let from = zoneTeamsOver_(user, zoned);
+  const zones = zonesOfTeams(from);
+  const me = user && !user.teamCode ? K(user.name) : '';
+  // named on teams of which none carries a zone (their GMO is named on teams of several zones): no zone to give, and the GMO of those teams is still theirs
+  if (!from.length && me) from = zoned.filter(t => t && teamAllowed(user, t.team) && ZONE_ROLE_COLS.some(c => K(t[c]) === me));
+  const per = new Map();                                    // GMO name in capitals -> how many of the person's teams name them
+  for (const t of from) { const g = G(t.gmo); if (g) per.set(g, (per.get(g) || 0) + 1); }
+  const gmos = [...per.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(e => e[0]);
+  const zone = zoneLabel(zones);
+  const gmo = gmos.slice(0, ZONE_GMOS_SHOWN).join(' / ') + (gmos.length > ZONE_GMOS_SHOWN ? ' +' + (gmos.length - ZONE_GMOS_SHOWN) : '');
+  const all = !!user && !user.teams && !from.length;
+  return { zone, zones, gmo, gmos, text: gmo ? (zone || '\u2014') + ' - ' + gmo : zone, ...(all ? { zoneAll: true } : {}) };
 }
 
 /** The sign-in's answer over rows already read: the zones and their label, or which kind of
