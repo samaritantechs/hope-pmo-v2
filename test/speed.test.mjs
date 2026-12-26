@@ -1374,6 +1374,40 @@ test('speed: the points under the stars read the person\'s own week and nothing 
   console.log('  [speed] the points under the stars: ' + line);
 });
 
+/* THE SAME TAP BY A PMO COLLECTION OFFICER (handbook Part 324; the owner, 26 Dec 2026: "The last column of teams and staff table is PMO COLLECTION!"). Their teams are on their access code, which the registry
+   of teams (kept) lays over the Collection column, so the card finds them as it finds every other leader and makes the ONE read a leader's card makes that an officer's does not: the week's record of their
+   OWN teams, three lines a team. This is the read the order adds to /api/call, so it has a ceiling of its own: one trip more than the officer's card above, and the rows of their own teams only (this book
+   holds 40 teams' weeks: the row ceiling is what keeps the other 32 out).
+   Measured on this book: 10 trips / 523 rows on the first tap (450 of them the officer's own calls, 24 the week of their eight teams), 1 / 1 on a second within a minute. A ceiling, not a target. */
+test('speed: the points under the stars for a PMO Collection officer read one thing more than an officer\'s: the week\'s record of their own teams', async () => {
+  const t = bigBook();
+  t.call_users.push({ user_id: 'U1', name: 'PILI G', team: TEAMS[0], role: 'PMO COLLECTION', device_id: 'DEV1', active: true, is_leader: true });
+  t.access_codes.push({ code: 'PC-SPEED', name: 'PILI G', role: 'PMO COLLECTION', teams: TEAMS.slice(0, 8), tabs: [] });
+  const days = ['2026-07-20', '2026-07-21', '2026-07-22', '2026-07-23', '2026-07-24'];
+  const call = (id, uid, officer, day, n, portfolio) => ({ id, user_id: uid, officer, team: TEAMS[0], phone: '2557' + String(n).padStart(8, '0'), direction: 'OUT', call_date: day,
+    call_time: '10:00:00', duration: 30, portfolio, match_type: portfolio ? 'CUSTOMER' : null, ref: portfolio ? 'R' + n : null, customer: null, synced_at: day + 'T10:00:00.000Z', outcome: 'CONNECTED', category: null });
+  t.call_logs = [];
+  days.forEach((d, i) => {
+    for (let n = 0; n < 150; n++) t.call_logs.push(call('M' + i + '-' + n, 'U1', 'PILI G', d, n, n % 5 < 3));
+    for (let n = 0; n < 1000; n++) t.call_logs.push(call('O' + i + '-' + n, 'U9', 'OTHER OFFICER', d, 1000 + n, true));
+  });
+  t.checklist_entries = days.map(d => ({ day: d, name: 'PILI G', role: 'PMO COLLECTION', ticked_at: d + 'T08:00:00.000Z', late: false }));
+  t.performance_records = TEAMS.flatMap(tm => ['sales', 'collection', 'recovery'].map(metric => ({ period: 'week', period_start: '2026-07-20', metric, scope: 'team', name: tm, value: 80, basis: 100, pct: null })));
+  _clearWidgetCache();
+  const c = counting(t);
+  const out = await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
+  assert.equal(out.leader, true, 'the teams on their code make them a leader of the points');
+  assert.equal(out.parts.calls, 450); assert.equal(out.parts.performance, 240, 'sales, collection and recovery of their eight teams, 80% each');
+  const cold = c.stat();
+  await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
+  const warm = { trips: c.stat().trips - cold.trips, rows: c.stat().rows - cold.rows };
+  const line = `${cold.trips}/${cold.rows} cold, ${warm.trips}/${warm.rows} a second tap (trips/rows)`;
+  const advice = `\n  This one runs on a PHONE, on mobile data, and is the officer's own tap. Ask the database to do more before asking the handset to wait longer.\n  Measured: ${line}`;
+  assert.ok(cold.trips <= 11 && cold.rows <= 550, `the first tap took ${cold.trips} trips and ${cold.rows} rows (ceilings 11 and 550: the officer's card and the week of their own eight teams).` + advice);
+  assert.ok(warm.trips <= 1 && warm.rows <= 2, `a second tap within a minute took ${warm.trips} trips and ${warm.rows} rows (ceilings 1 and 2: who is asking).` + advice);
+  console.log('  [speed] the points under the stars, a PMO Collection officer: ' + line);
+});
+
 /* THE BELL WITH A PROMISE DUE TODAY (handbook Part 161). The owner's order (25 Nov): a promise due today, with no recovery and no "Amepigiwa leo", is
    told again every three hours. Whether anybody has acted on it is asked of the day's called numbers and the typed payments, ONCE for all of the reader's
    promises due today and only when there is one: a reader with none pays exactly what the two bells above are budgeted at. The day's called numbers are

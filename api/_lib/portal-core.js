@@ -6994,15 +6994,22 @@ function pointsSameAs_(names, officers = new Set()) {
 }
 /* A FINISHED WEEK IS ITS OWN LEADERS' (handbook Part 295): who held each team then is on the record (team_holders, Part 121), and the yearly report judges a past month by it (annual.js): the holder at the end of
    the period, Teams & Staff's name where the record is silent, nobody where it says nobody. Without this, a change of leader moved last week to the new one, who could be paid for it a second time. */
-function pointsTeamsThen_(teamRows, held, on) {
+function pointsTeamsThen_(teamRows, held, on, cols = TEAM_ROLE_COLS) {
   if (!held || !held.ok || !held.rows.length) return teamRows;
   const hist = holderIndex(held.rows);
   return teamRows.map(t => {
     const row = { ...t };
-    for (const col of TEAM_ROLE_COLS) { const h = hist.holderAt(t.team, col, on); if (h !== undefined) row[col] = h || null; }
+    for (const col of cols) { const h = hist.holderAt(t.team, col, on); if (h !== undefined) row[col] = h || null; }
     return row;
   });
 }
+/* THE PMO COLLECTION OFFICER IS A LEADER OF THE POINTS TOO (handbook Part 324). The owner, 26 Dec 2026: "The last column of teams and staff table is PMO COLLECTION!" The points read a leader off the seven columns a
+   team's own row is typed with (TEAM_ROLE_COLS). The eighth, Collection, lives on the access code and is laid over the sheet by readTeamsAll (overlayCodes_), so the rows read here already name the officer on each
+   team, and the record of holders keeps who it was (HOLDER_ROLES names it). So the officer's week is their teams' three results, as every other leader's: the same rule read off one more column, never a rule of its
+   own. ONLY THE POINTS: Weekly Accommodation, the onboarding letter, Best of and the Performance watch keep their own lists (nobody asked for those), which is why the seven stay the default everywhere else. */
+const POINTS_LEADER_COLS = TEAM_ROLE_COLS.concat(['collection']);
+/** The role a column's leader is listed and laddered under: Accommodation's own label for the seven, the PMO role's own name for the Collection column (points.js lists it; pointsPmoOffice halves its money). */
+const pointsRoleLabel_ = col => (col === 'collection' ? PMO_ROLE_DEFAULT : accomRoleLabel_(col));
 /* LAST WEEK'S PERFORMANCE IS THE WHOLE WEEK'S (handbook Parts 296 and 309). The weekly record is written when the Weekly report is worked out. If nobody has opened last week since it ended, the record still holds some
    day in the middle of it, or nothing. So when a team's newest line for the week being paid was written before the week was over, the week is worked out again from the book, the Weekly report's own way, and
    nothing is written. Only that week: the ones before it are no longer whole in the book (payments are kept two weeks). The Points report and Weekly Accommodation both ask this and nothing else. */
@@ -7087,8 +7094,10 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
     teamsRead,
     // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none. A leader the sheet writes out in full (their phone is shorter) is found by the same
     // reading of a name, so their card makes the one read every other leader's card makes (the one read this adds to /api/call, for them only: without it their performance points are missing).
+    // A PMO Collection officer is named on the Collection column (POINTS_LEADER_COLS, the owner's order of 26 Dec), so their card makes that same ONE read too: only on their own tap of the stars, only when their
+    // code names a team, kept a minute; the reason is the order itself (without the read their performance points are missing). Nobody else's card changes.
     only ? teamsRead.then(rows => {
-      const entries = allLeaderEntries_(rows);
+      const entries = allLeaderEntries_(rows, POINTS_LEADER_COLS);
       const id = pointsSameAs_([only.name, ...entries.map(e => e.name)], new Set(pointsRoleKey(only.role) === 'FIELD OFFICER' ? [mineKey] : []));
       const mine = [...new Set(entries.filter(e => id(e.name) === id(only.name)).flatMap(e => e.teams))];
       return mine.length ? pointsRead_(() => perfRead().in('name', teamMatchList(mine))) : { ok: true, rows: [] };
@@ -7128,7 +7137,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   if (callsState === 'gone' && kept.ok === false && !kept.missing) callsState = 'late';
 
   // One row a person, however their name is spelt (pointsSameAs_).
-  const leaders = allLeaderEntries_(pointsTeamsThen_(teamRows, held, weekEnd));
+  const leaders = allLeaderEntries_(pointsTeamsThen_(teamRows, held, weekEnd, POINTS_LEADER_COLS), POINTS_LEADER_COLS);
   const onSheet = new Set(leaders.map(e => pointsNameKey(e.name)));
   const userRows = users.ok ? users.rows : [], taskRows = list.ok ? list.rows : [];
   const officers = new Set(userRows.concat(taskRows).filter(r => pointsRoleKey(r.role) === 'FIELD OFFICER' && !onSheet.has(pointsNameKey(r.name))).map(r => pointsNameKey(r.name)));
@@ -7156,8 +7165,8 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
     for (const t of teams || []) p.teams.add(t);
     return p;
   };
-  // Leaders: whoever Teams & Staff names on a team, for each of the seven roles, with the teams that are theirs (the leader-reports grouping).
-  for (const e of leaders) { const p = person(e.name, accomRoleLabel_(e.col), e.teams); if (p) p.leader = true; }
+  // Leaders: whoever Teams & Staff names on a team, for each of the seven roles and for the Collection column the access codes fill (POINTS_LEADER_COLS), with the teams that are theirs (the leader-reports grouping).
+  for (const e of leaders) { const p = person(e.name, pointsRoleLabel_(e.col), e.teams); if (p) p.leader = true; }
   const roleOfUser = new Map();
   for (const u of userRows) { const k = idOf(u.name); if (k && !roleOfUser.has(k) && u.role) roleOfUser.set(k, pointsRoleKey(u.role)); }
   for (const [key, c] of callsBy) { const p = person(c.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
@@ -7740,11 +7749,11 @@ const HOPE_ADMIN_NOTE = 'Jedwali la "leader_onboarding" bado halipo (' + HOPE_AD
     accommodationRows_ already builds, without the benchmark gate: onboarding is read for
     whoever Teams & Staff currently names, whether or not Accommodation has enrolled their
     role. */
-function allLeaderEntries_(teamRows) {
+function allLeaderEntries_(teamRows, cols = TEAM_ROLE_COLS) {
   const teamBy = {};
   for (const t of teamRows) teamBy[K(t.team)] = t;
   const entries = [];
-  for (const col of TEAM_ROLE_COLS) {
+  for (const col of cols) {
     const by = {};
     for (const t of teamRows) {
       const who = officerOf(teamBy, t.team, col);

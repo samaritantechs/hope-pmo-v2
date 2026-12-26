@@ -128,8 +128,8 @@ const ENTRIES = [
 
   /* THE WEEK'S POINTS UNDER THE STARS (the owner, 22 Dec 2026, handbook Part 287). For everybody: the phone is where most people ask. It states no figure of anybody's. */
   { id: 'my-points', any: true,
-    sw: { q: 'Naonaje pointi zangu za wiki hii?', a: 'Kwenye HOPE Calls gusa nyota zako juu ya skrini: chini yake kuna pointi zako za wiki hii hadi sasa (simu, kazi za kila siku, ufuatiliaji; kiongozi pia utendaji), ngazi uliyopo (BRONZE hadi PREMIUM, au chini ya BRONZE) na inayofuata. Kistari maana yake bado hakijapimwa; wiki inaisha Jumapili. Ni pointi zako tu, bila pesa. Bila nyota hakuna kadi ya kugusa.' },
-    en: { q: 'Where do I see my points this week?', a: 'In HOPE Calls tap your stars at the top of the screen: under them are your own points this week so far (calls, daily tasks, follow-up; a leader also performance), the level you are at (BRONZE to PREMIUM, or below BRONZE) and the next one. A dash means not measured yet; the week ends on Sunday. Only your own points, and no money. With no stars there is no card to tap.' } },
+    sw: { q: 'Naonaje pointi zangu za wiki hii?', a: 'Kwenye HOPE Calls gusa nyota zako juu ya skrini: chini yake kuna pointi zako za wiki hii hadi sasa (simu, kazi za kila siku, ufuatiliaji; kiongozi, pamoja na afisa wa PMO Collection, pia utendaji wa timu zake), ngazi uliyopo (BRONZE hadi PREMIUM, au chini ya BRONZE) na inayofuata. Kistari maana yake bado hakijapimwa; wiki inaisha Jumapili. Ni pointi zako tu, bila pesa. Bila nyota hakuna kadi ya kugusa.' },
+    en: { q: 'Where do I see my points this week?', a: 'In HOPE Calls tap your stars at the top of the screen: under them are your own points this week so far (calls, daily tasks, follow-up; a leader, PMO Collection officers included, also their teams\' performance), the level you are at (BRONZE to PREMIUM, or below BRONZE) and the next one. A dash means not measured yet; the week ends on Sunday. Only your own points, and no money. With no stars there is no card to tap.' } },
 
   // ---- the phone app ----
 
