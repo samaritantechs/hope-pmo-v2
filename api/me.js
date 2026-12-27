@@ -8,7 +8,7 @@ import { canSwitchWorkspace } from './_lib/workspace.js';
 import { withoutIdleApprovalTab } from './_lib/adv-approver.js';
 import { zoneOfSignIn } from './_lib/zone.js';
 import { leaderStarsOfSignIn } from './_lib/stars.js';
-import { lostSeen, lostShownName, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './_lib/lost-phone.js';
+import { lostSeen, lostShownName, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM, WEEK_ASK, weekAsked, weekWord } from './_lib/lost-phone.js';
 
 // GET /api/me?code=XXX
 // Who is this code, and what may they open? The launcher (public/home.html) calls this to
@@ -26,11 +26,18 @@ export default withApi(async (req, res) => {
   /* A LOST PHONE'S CODE (lost-phone.js) IS SIGNED IN AND HOLDS NOTHING. The answer is a sign-in like any other, so the page keeps the code and
      the app goes on reporting where the phone is; it carries no tab, no real team, and no word that says the phone was reported lost (the
      name is shown without its mark and the role as a plain word). The ask itself is written down. */
+  /* THE TURN OF THE WEEK (lost-phone.js, handbook Part 335). A page whose week has turned asks before it signs itself out (?wk=1). A lost phone's
+     code is told to stay, on the answer it is given anyway; every other code is told to go, HERE, on what the sign-in has read to know who this
+     is and before anything else is read, and the page then signs out exactly as it did before it asked. A request that does not ask is answered
+     as before. */
+  const weekQ = weekAsked(req.query[WEEK_ASK]);
   if (user.lost) {
     await lostSeen(supabase, user.code, { fn: 'me', req });
     return { name: lostShownName(user.name), role: LOST_SHOWN_ROLE, teams: [LOST_SHOWN_TEAM], teamCount: 1, readOnly: false, tabs: [],
-      build: appBuild(), systemOpen: true, hopeLoanAvailable: false, can: { dashboard: true, upload: false, admin: false }, ui: await uiCadences() };
+      build: appBuild(), systemOpen: true, hopeLoanAvailable: false, can: { dashboard: true, upload: false, admin: false }, ui: await uiCadences(),
+      ...(weekQ ? { week: weekWord(true) } : {}) };
   }
+  if (weekQ) return { ok: false, week: weekWord(false) };
   /* WHERE IS THIS SIGN-IN COMING FROM (link-gate.js, handbook Part 182)? "so detect that at login" -- the owner, 30 Nov 2026. A role the admin
      picked in Settings does not sign in through the web link: it is refused HERE, at the sign-in itself, with words every sign-in box already
      shows (403, `appOnly`). An admin is never refused; the installed app is never refused; nothing picked, nobody is. One small settings read,

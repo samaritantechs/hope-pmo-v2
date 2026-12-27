@@ -727,7 +727,9 @@ test('an open portal tab checks the build every fifteen minutes and reloads itse
   const app = appSrc();
   const watch = app.slice(app.indexOf('function buildWatch_'), app.indexOf('function viewResumeTake_'));
   assert.ok(/if \(!S\.code \|\| !S\.me\) return;/.test(watch), 'signed in, or nothing is asked');
-  assert.ok(/fetch\('\/api\/me\?code=' \+ encodeURIComponent\(S\.code\) \+ '&via=' \+ hopeVia_\(\)\)/.test(watch));
+  // (the tick's one request also carries the week's question when the week has turned: handbook Part 335, test/week-turn.test.mjs)
+  assert.ok(/fetch\('\/api\/me\?code=' \+ encodeURIComponent\(S\.code\) \+ '&via=' \+ hopeVia_\(\) \+ \(turned \? '&wk=1' : ''\)\)/.test(watch));
+  assert.equal(watch.slice(0, watch.indexOf('function buildApply_')).split('fetch(').length, 2, 'and it is still ONE request a tick');
   assert.ok(/S\.buildBehind = me;\s*\/\/ noted/.test(watch) && /function buildApply_\(to\)/.test(watch), 'a new version is noted, not applied on the spot');
   assert.ok(/if \(!S\.buildBehind \|\| pageBusy_\(\)\) return false;/.test(watch), 'never under somebody\'s fingers');
   assert.ok(/if \(!document\.hidden && !to\) return false;/.test(watch), 'visible and reading: it waits');
