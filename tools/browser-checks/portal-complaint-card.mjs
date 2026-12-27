@@ -11,7 +11,9 @@
      2. A DOCKET TYPED WITH ITS DASHES is saved as its digits, the message after the save names the number and says the complaint shows on that customer's card,
         and the register lists it under that number;
      3. THE CUSTOMER'S CARD SHOWS IT: the follow-up card of the customer whose loan belongs to that docket carries the complaint above the history, after ONE
-        `comments` request; the card of another customer does not;
+        `comments` request; the card of another customer does not. AND IT NEVER NAMES WHO FILED IT: "Comment of rejesho limeliwa and complaints must never
+        show who put that at customer card to keep reporting privacy" -- the owner, 14 Dec 2026 (handbook Part 223), the day after this check was written.
+        Until 27 Dec 2026 point 3 still looked for the complainant's name on the card, and failed on the live code from 14 Dec on, unseen (Part 336);
      4. WORDS IN THE BOX are kept as typed and the message says the complaint shows on no customer's card; NO REF says so too;
      5. no page error anywhere.
 
@@ -156,7 +158,8 @@ await section('3 the card', async () => {
   await page.waitForTimeout(500);
   const card = await page.evaluate(() => { const h = document.getElementById('hist'); const kids = h ? [...h.children].map(k => k.textContent.replace(/\s+/g, ' ').trim()) : []; return { kids, text: h ? h.textContent.replace(/\s+/g, ' ').trim() : '' }; });
   await shot('customer-card.png');
-  check('3 the card of the customer whose loan belongs to that docket carries the complaint', /Malalamiko \/ Complaint/.test(card.text) && card.text.includes('anasema alilipa na hakupewa risiti') && card.text.includes('MLALAMIKAJI WA KWANZA'), card.text);
+  check('3 the card of the customer whose loan belongs to that docket carries the complaint', /Malalamiko \/ Complaint/.test(card.text) && card.text.includes('anasema alilipa na hakupewa risiti'), card.text);
+  check('3 and it never names who filed it (Part 223)', card.text.length > 0 && !card.text.includes('MLALAMIKAJI WA KWANZA'), card.text);
   check('3 the complaint stands ABOVE the history (the first thing on the card\'s history)', card.kids.length >= 2 && /Malalamiko \/ Complaint/.test(card.kids[0]) && card.kids.some((k, i) => i > 0 && k.includes('ameahidi kulipa wiki ijayo')), JSON.stringify(card.kids));
   check('3 the card asked for the customer\'s history ONCE', log.filter(f => f === 'comments').length === 1, log.join(','));
   await page.evaluate(() => closeDrawer());

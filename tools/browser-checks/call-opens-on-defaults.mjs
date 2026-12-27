@@ -161,6 +161,9 @@ const state = page => page.evaluate(() => {
     shut: document.getElementById('expdfStrip').classList.contains('shut'),
     fold: (document.querySelector('#expdfStrip [data-xtog]') || {}).textContent || '',
     body: document.getElementById('body').textContent,
+    // the report is on the screen when its own user-type list is in the list's place. (Its first choice read "Aina zote / All user types" until the
+    // Zone list came, handbook Part 278: these points looked for those WORDS and held nothing once the words went.)
+    report: !!document.querySelector('#body #repRole'),
     toast: (function () { const t = document.getElementById('toast'); return t && t.style.display !== 'none' ? t.textContent + '|' + t.className : ''; })(),
     // the list's own place (#body): the whole document's text would hold the page's own script, which has the sentence in it
     error: document.getElementById('body').textContent.indexOf('Imeshindikana kupakia') >= 0,
@@ -480,10 +483,11 @@ await section('17 a report that comes in late', async () => {
   release();
   await h.page.waitForTimeout(700);
   const s = await state(h.page);
-  check('17 the report that arrives after the person moved on is not drawn over the list', s.body.indexOf('Aina zote') < 0 && s.rows.join() === six, JSON.stringify([s.rows, s.body.slice(0, 80)]));
+  check('17 the report that arrives after the person moved on is not drawn over the list', s.report === false && s.rows.join() === six, JSON.stringify([s.report, s.rows, s.body.slice(0, 80)]));
   await h.page.click('#tabReports');
   await h.page.waitForTimeout(500);
-  check('17 and going back to Ripoti shows it', (await state(h.page)).body.indexOf('Aina zote') >= 0);
+  const back = await state(h.page);
+  check('17 and going back to Ripoti shows it', back.report === true && back.rows.length === 0, JSON.stringify([back.report, back.rows, back.body.slice(0, 80)]));
   check('17 no page error', h.errs.length === 0, h.errs.join(' | '));
   await h.ctx.close();
 });

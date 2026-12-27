@@ -27,7 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const PAGE = fs.readFileSync(path.join(ROOT, 'public/upload.html'), 'utf8');
 
 /* WHAT THE PICKERS OFFER, as this check knows it (held to the page by test/upload-mode-check.test.mjs). */

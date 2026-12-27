@@ -6,10 +6,11 @@
       (handbook Part 201)
 
    What it proves, on the phone (HOPE Calls):
-     1. the sheet of a customer with a number has ONE message link, in the customer's own call row, and the link is sms:<the customer's number>?body=<the owner's six
+     1. the sheet of a customer with a number has ONE payment-steps link, in the customer's own call row, and the link is sms:<the customer's number>?body=<the owner's six
         lines with the customer's REF as the Kumb No.>, exactly, with the # of *150*01# encoded (a bare # would cut the message there);
      2. it is a finger wide and high, as tall as the call button beside it, on one line with it, and nothing runs off the card, at 390, 360 and 320 pixels;
-     3. the guarantor's row has none, the rows of the LIST have none (the list is as it was), and a tap asks the server for nothing;
+     3. the guarantor's row has none (the guarantor's OWN reminder, handbook Part 284, is counted apart and held by guarantor-sms.mjs), the rows of the LIST have no
+        message link at all (the list is as it was), and a tap asks the server for nothing;
      4. a customer with no number has no link; a customer on today's Expected sheet and one found by the search have theirs;
      5. a search result that is only a loan application (nothing to pay yet) has none.
    And in the portal:
@@ -161,18 +162,22 @@ async function sheet(page, ref) {
     const txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
     const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; };
     const rows = [...c.querySelectorAll('.callrow')];
-    const sms = [...body.querySelectorAll('a[href^="sms:"]')];
+    /* THE PAYMENT-STEPS LINKS ALONE. Since Part 284 (22 Dec 2026) the guarantor's row carries a reminder link of its own (class gsms here; the row "Ukumbusho kwa mdhamini /
+       Guarantor reminder" in the portal's drawer). That link is tools/browser-checks/guarantor-sms.mjs's to hold; it is counted apart (nGsms), so that this check still
+       fails on a payment-steps link that is doubled, missing or in the guarantor's row. Until 27 Dec 2026 every sms: link was counted, and thirteen points failed on it. */
+    const isPay = x => !x.classList.contains('gsms');
+    const every = [...body.querySelectorAll('a[href^="sms:"]')], sms = every.filter(isPay);
     const a = sms[0] || null, row = a ? a.closest('.callrow') : null, tel = row ? row.querySelector('a[href^="tel:"]') : null;
     const cs = a ? getComputedStyle(a) : null;
     return {
-      title: txt(c.querySelector('.sheet-title')), text: txt(c), nSms: sms.length, nRows: rows.length,
+      title: txt(c.querySelector('.sheet-title')), text: txt(c), nSms: sms.length, nGsms: every.length - sms.length, nRows: rows.length,
       href: a ? a.getAttribute('href') : null, parsed: a ? a.href : null, label: a ? txt(a) : null, tip: a ? a.getAttribute('title') : null, aria: a ? a.getAttribute('aria-label') : null,
       inFirstRow: !!a && rows[0] === row, afterCall: !!a && !!tel && tel.nextElementSibling === a,
       smsBox: a ? box(a) : null, telBox: tel ? box(tel) : null, cardBox: box(c), telText: tel ? txt(tel) : null,
       telClipped: tel ? tel.scrollWidth > tel.clientWidth + 1 : null, smsClipped: a ? a.scrollWidth > a.clientWidth + 1 : null,
       cardOverflows: c.scrollWidth > c.clientWidth + 1, pageOverflows: document.documentElement.scrollWidth > window.innerWidth + 1,
       color: cs ? cs.color : null, bg: cs ? cs.backgroundColor : null, deco: cs ? cs.textDecorationLine : null,
-      guarantorRowHasSms: rows.slice(1).some(r => !!r.querySelector('a[href^="sms:"]')),
+      guarantorRowHasSms: rows.slice(1).some(r => [...r.querySelectorAll('a[href^="sms:"]')].some(isPay)),
       tels: [...c.querySelectorAll('.callrow a[href^="tel:"]')].map(x => txt(x)), noNumber: /Hana namba/.test(txt(rows[0])),
     };
   });
@@ -203,7 +208,7 @@ try {
   const before = CALLED.length;
   let s = await sheet(page, '501');
   await shot(page, 'pay-sms-phone-390.png');
-  check('1 the customer\'s sheet has ONE message link', s && s.nSms === 1, JSON.stringify(s && [s.nSms, s.title]));
+  check('1 the customer\'s sheet has ONE payment-steps link', s && s.nSms === 1, JSON.stringify(s && [s.nSms, s.nGsms, s.title]));
   check('1 it is in the customer\'s own call row, right after the call button', s.inFirstRow && s.afterCall, JSON.stringify([s.inFirstRow, s.afterCall]));
   const b = bodyOf(s.href) || {};
   check('1 it is addressed to the customer\'s own number, in the form the call button dials', b.to === '+255714000501' && /Mteja \u00B7 0714000501/.test(s.telText), JSON.stringify([b.to, s.telText]));
@@ -215,14 +220,14 @@ try {
   // ---- 2. the layout at a common phone's width
   layout('2 at 390 pixels:', s);
   // ---- 3. the guarantor's row has none; opening the sheet asked for the customer's history and nothing else; a tap asks for nothing
-  check('3 the guarantor\'s row has no message link, and both call buttons are still there', s.guarantorRowHasSms === false && s.tels.length === 2 && /Mteja/.test(s.tels[0]) && /Mdhamini/.test(s.tels[1]), JSON.stringify(s.tels));
+  check('3 the guarantor\'s row has no payment-steps link (its own reminder is the guarantor check\'s), and both call buttons are still there', s.guarantorRowHasSms === false && s.tels.length === 2 && /Mteja/.test(s.tels[0]) && /Mdhamini/.test(s.tels[1]), JSON.stringify(s.tels));
   const opened = CALLED.slice(before);
   check('3 opening the sheet asked the server for the customer\'s history and nothing else', opened.length >= 1 && opened.every(f => f === 'api_callComments'), JSON.stringify(opened));
   await closeSheet(page);
 
   // ---- 4. no number: no link
   s = await sheet(page, '502');
-  check('4 a customer with no number of their own has no message link (the sheet says "Hana namba")', s && s.nSms === 0 && s.noNumber && s.tels.length === 1 && /Mdhamini/.test(s.tels[0]), JSON.stringify(s && [s.nSms, s.noNumber, s.tels]));
+  check('4 a customer with no number of their own has no payment-steps link (the sheet says "Hana namba")', s && s.nSms === 0 && s.noNumber && s.tels.length === 1 && /Mdhamini/.test(s.tels[0]), JSON.stringify(s && [s.nSms, s.noNumber, s.tels]));
   await closeSheet(page);
   // ---- 4. the longest stored form of a number
   s = await sheet(page, '503');
@@ -231,7 +236,7 @@ try {
   await closeSheet(page);
   // ---- 4. two numbers typed into ONE cell: the call button is what it always was, and there is NO message link (the two numbers glued together are nobody's conversation)
   s = await sheet(page, '504');
-  check('4 a customer whose cell holds TWO numbers has no message link, and the call button is still there as it was', s && s.nSms === 0 && s.tels.length === 2 && /Mteja/.test(s.tels[0]) && /Mdhamini/.test(s.tels[1]), JSON.stringify(s && [s.nSms, s.tels]));
+  check('4 a customer whose cell holds TWO numbers has no payment-steps link, and the call button is still there as it was', s && s.nSms === 0 && s.tels.length === 2 && /Mteja/.test(s.tels[0]) && /Mdhamini/.test(s.tels[1]), JSON.stringify(s && [s.nSms, s.tels]));
   await closeSheet(page);
   // ---- 4. a customer on today's Expected sheet
   await tab(page, 'today');
@@ -248,7 +253,7 @@ try {
   await find('MWOMBAJI', '7001');
   s = await sheet(page, '7001');
   check('5 a search result that is only a loan application is found and can be rung', s && /MWOMBAJI MPYA/.test(s.title) && s.tels.length >= 1 && /unassessed/.test(s.text), JSON.stringify(s && [s.title, s.tels, s.text.slice(0, 160)]));
-  check('5 and it has NO message link: there is nothing to pay yet', s && s.nSms === 0, JSON.stringify(s && s.nSms));
+  check('5 and it has NO payment-steps link: there is nothing to pay yet', s && s.nSms === 0, JSON.stringify(s && s.nSms));
   await shot(page, 'pay-sms-phone-application.png');
   await closeSheet(page);
   // ---- 5. a loan that is RUNNING (paid out) has a REF a payment is made against: the link is there; one that is only approved is not paid out yet: none
@@ -257,7 +262,7 @@ try {
   check('5 a loan that is running (paid out), found by the search, HAS the message link, with its own REF as the Kumb No.', s && /MKOPO ULIOKWISHA TOLEWA/.test(s.title) && s.nSms === 1 && bodyOf(s.href).to === '+255716000702' && bodyOf(s.href).once === STEPS('7002'), JSON.stringify(s && [s.title, s.nSms, s.href]));
   await closeSheet(page);
   s = await sheet(page, '7003');
-  check('5 a loan that is only approved (not paid out yet) has NO message link, and can still be rung', s && /MKOPO ULIOIDHINISHWA TU/.test(s.title) && s.nSms === 0 && s.tels.length >= 1, JSON.stringify(s && [s.title, s.nSms, s.tels]));
+  check('5 a loan that is only approved (not paid out yet) has NO payment-steps link, and can still be rung', s && /MKOPO ULIOIDHINISHWA TU/.test(s.title) && s.nSms === 0 && s.tels.length >= 1, JSON.stringify(s && [s.title, s.nSms, s.tels]));
   await closeSheet(page);
   await ctx.close();
 }
@@ -270,7 +275,7 @@ try {
   check('3 the sheet for the tap is open', s && s.nSms === 1, JSON.stringify(s && s.nSms));
   const mark = CALLED.length;
   await page.evaluate(() => { window.__sms = []; document.addEventListener('click', e => { const a = e.target && e.target.closest ? e.target.closest('a[href^="sms:"]') : null; if (a) window.__sms.push(a.href); }, true); });
-  await page.click('#sheetBody a.smsbtn');
+  await page.click('#sheetBody a.smsbtn:not(.gsms)');
   await page.waitForTimeout(600);
   const tapped = await page.evaluate(() => ({ hrefs: window.__sms, sheet: !!document.querySelector('#sheetBody .sheet-card .sheet-title'), url: location.pathname }));
   check('3 a tap follows the link (the phone\'s SMS app is what opens it) and the sheet stays where it was', tapped.hrefs.length === 1 && bodyOf(tapped.hrefs[0]).once === STEPS('501') && tapped.sheet && tapped.url === '/call', JSON.stringify(tapped));
@@ -290,7 +295,7 @@ for (const w of [360, 320]) {
   if (s && s.nSms === 1) layout('2 at ' + w + ' pixels, a twelve-digit number:', s);
   await closeSheet(page);
   s = await sheet(page, '504');
-  check('4 at ' + w + ' pixels a cell with two numbers has no message link and the card holds', s && s.nSms === 0 && !s.cardOverflows && !s.pageOverflows, JSON.stringify(s && [s.nSms, s.cardOverflows, s.pageOverflows]));
+  check('4 at ' + w + ' pixels a cell with two numbers has no payment-steps link and the card holds', s && s.nSms === 0 && !s.cardOverflows && !s.pageOverflows, JSON.stringify(s && [s.nSms, s.cardOverflows, s.pageOverflows]));
   await ctx.close();
 }
 
@@ -322,9 +327,12 @@ async function drawerOf(page, ref) {
   return page.evaluate(() => {
     const d = document.getElementById('drawer'), txt = e => (e ? e.textContent : '').replace(/\s+/g, ' ').trim();
     const rows = [...d.querySelectorAll('.facts .frow')];
-    const a = d.querySelector('a[href^="sms:"]'), row = a ? a.closest('.frow') : null, i = row ? rows.indexOf(row) : -1;
+    // the payment-steps links alone: the guarantor's reminder row (Part 284) is the guarantor check's, and is counted apart (nGsms)
+    const rowOf = x => x.closest('.frow'), isPay = x => !/Guarantor reminder/.test(txt(rowOf(x) && rowOf(x).children[0]));
+    const every = [...d.querySelectorAll('a[href^="sms:"]')], pay = every.filter(isPay);
+    const a = pay[0] || null, row = a ? rowOf(a) : null, i = row ? rows.indexOf(row) : -1;
     const cs = a ? getComputedStyle(a) : null, r = a ? a.getBoundingClientRect() : null, f = d.querySelector('.facts').getBoundingClientRect();
-    return { labels: rows.map(x => txt(x.children[0])), nSms: d.querySelectorAll('a[href^="sms:"]').length, href: a ? a.getAttribute('href') : null, label: a ? txt(a) : null,
+    return { labels: rows.map(x => txt(x.children[0])), nSms: pay.length, nGsms: every.length - pay.length, href: a ? a.getAttribute('href') : null, label: a ? txt(a) : null,
       tip: a ? a.getAttribute('title') : null, aria: a ? a.getAttribute('aria-label') : null, rowLabel: row ? txt(row.children[0]) : null, prevLabel: i > 0 ? txt(rows[i - 1].children[0]) : null,
       tel: (d.querySelector('.facts a[href^="tel:"]') || { getAttribute: () => null }).getAttribute('href'),
       h: r ? r.height : 0, w: r ? r.width : 0, inside: r ? r.right <= f.right + 0.5 && r.left >= f.left - 0.5 : null, color: cs ? cs.color : null, bg: cs ? cs.backgroundColor : null,
@@ -337,14 +345,14 @@ async function drawerOf(page, ref) {
   const d = await drawerOf(page, '501');
   const asked = ASKED.slice();
   check('6 on a computer the customer\'s drawer opens with the customer\'s number', d && d.labels.includes('Contact') && d.tel === 'tel:+255714000501', JSON.stringify(d && [d.labels, d.tel]));
-  check('6 and it has NO payment-steps row and no message link (a computer has no SMS app to open)', d && d.nSms === 0 && !d.labels.some(l => /Payment steps/.test(l)), JSON.stringify(d && [d.nSms, d.labels]));
+  check('6 and it has NO payment-steps row and no message link of any kind (a computer has no SMS app to open)', d && d.nSms === 0 && d.nGsms === 0 && !d.labels.some(l => /Payment steps/.test(l)), JSON.stringify(d && [d.nSms, d.nGsms, d.labels]));
   await shot(page, 'pay-sms-portal-computer.png');
   await ctx.close();
 
   // ---- 7. a phone's browser
   const p = await openPortal({ label: 'phone browser', ua: PHONE_UA, width: 390 });
   let m = await drawerOf(p.page, '501');
-  check('7 in a phone\'s browser the drawer has ONE message link, in a row "Hatua za malipo / Payment steps" right under the customer\'s number',
+  check('7 in a phone\'s browser the drawer has ONE payment-steps link, in a row "Hatua za malipo / Payment steps" right under the customer\'s number',
     m && m.nSms === 1 && m.rowLabel === 'Hatua za malipo / Payment steps' && m.prevLabel === 'Contact', JSON.stringify(m && [m.nSms, m.rowLabel, m.prevLabel, m.labels]));
   const pb = bodyOf(m.href) || {};
   check('7 it is addressed to the customer\'s number and carries the owner\'s six lines with the customer\'s REF, exactly', pb.to === '+255714000501' && pb.once === STEPS('501') && pb.twice === STEPS('501') && !/#/.test(m.href), JSON.stringify(m.href));
