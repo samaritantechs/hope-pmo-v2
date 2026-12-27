@@ -37,6 +37,7 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 delete process.env.ANTHROPIC_API_KEY;
 import { chromium } from 'playwright-core';
+import { signedInThisWeek, portalSignedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -58,6 +59,13 @@ const CALL_BUILD = (CALL.match(/var CALL_BUILD = '([^']+)'/) || [])[1];
 const NOW = Date.now();
 const TODAY = new Date(NOW + 3 * 3600 * 1000).toISOString().slice(0, 10);
 
+/* THE OFFICER OF THIS CHECK. Since Part 210 (11 Dec 2026) an officer signs in to HOPE Calls with the team's code AND the staff ID HR's registry holds, and is named as the
+   registry names them (a typed name is never taken), so the book holds a registry row for them: a whole one (WHOLE_STAFF), so that the HR details sheet of Part 225 does
+   not cover the screen. Until 27 Dec 2026 this check registered a typed name with no staff ID, and stopped at that line. Every value is made up.
+   THE SECOND OFFICER is the one two sections hand the handset to (C8, R6): they register on the page's own sign-in screen, where the name box is hidden for an officer
+   and the staff ID is what is typed, so the book holds a registry row for them too. */
+const OFFICER = 'DEMO OFFICER ONE', OFFICER_ID = 'DFO/001/2026', OFFICER_COMPLETED = 'DEMO OFFICER ONE COMPLETED';
+const NEW_OFFICER = 'DEMO OFFICER TWO', NEW_OFFICER_ID = 'DFO/002/2026';
 const ADMIN = { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['dashboard', 'settings'] };
 const CLERK = { code: 'CLK', name: 'A CREDIT CLERK', role: 'CREDIT ANALYST', teams: ['KONGOWE'], tabs: ['dashboard', 'followup'] };
 const USERS = { ADM: ADMIN, CLK: CLERK };
@@ -69,8 +77,9 @@ const db = fakeDb({
   roles: [], audit_log: [], repayment_snapshots: [], defaulter_snapshots: [], followup_comments: [],
   followup_status: [{ ref: '555', team: 'KONGOWE', full_name: 'MDAIWA WA KARIBU', contact: '0714000555', guarantor_name: 'MDHAMINI', guarantor_contact: '0715000555', arrears: 900, rejesho: 100, status: 'Defaulter', fu_status: '', ds: '5-6', days_elapsed: 12, updated_at: TODAY + 'T05:00:00Z' }],
   loans: [], call_users: [], call_logs: [], received_payments: [], complaints: [], customer_locations: [], performance_records: [],
+  staff_registry: [{ id: OFFICER_ID, name: OFFICER, phone: '0712999999', status: 'Active', ...WHOLE_STAFF }, { id: NEW_OFFICER_ID, name: NEW_OFFICER, phone: '0712123456', status: 'Active', ...WHOLE_STAFF }],
 });
-await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123'], NOW);
+await callApi(db, 'api_callRegister', ['dF', '', '', '', '0712999999', 'KON123', OFFICER_ID], NOW);
 const setting = (k, v) => { const rows = db._dump('settings'); const r = rows.find(x => x.key === k); if (r) r.value = v; else rows.push({ key: k, value: v }); };
 const settingRow = k => (db._dump('settings').find(r => r.key === k) || {}).value;
 const warn = console.warn; console.warn = () => {};
@@ -86,7 +95,7 @@ const client = { messages: { create: async (req) => {
 } } };
 
 /* What the server was asked for, by the pages: so "nothing until the bubble is tapped" is a count, not a hope. */
-const seen = { module: [], claudian: [], modules404: false, force: 0, delayStatus: 0, delayAsk: 0, brand: false, delayBoot: 0, portal401: false, meRefuse: false, bootCalls: [] };
+const seen = { module: [], claudian: [], modules404: false, force: 0, delayStatus: 0, delayAsk: 0, brand: false, delayBoot: 0, portal401: false, meRefuse: false, meWeek: '', me: [], bootCalls: [] };
 let DEVICE = 'dF';
 const send = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 const REAL_PORTAL = new Set(['settings', 'accessCodes', 'officerAccounts', 'systemOpenGet', 'teams', 'claudianStatus', 'claudianSet', 'claudianTest', 'settingSet', 'storageUsage']);
@@ -105,7 +114,12 @@ const srv = http.createServer((req, res) => {
     const f = path.join(ROOT, 'public/mod', path.basename(u.pathname));
     if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(fs.readFileSync(f)); return; }
   }
-  if (u.pathname === '/api/me') { if (seen.meRefuse) { send(res, 401, { ok: false, error: 'That code is not current.' }); return; } send(res, 200, { ok: true, build: null }); return; }
+  if (u.pathname === '/api/me') {
+    seen.me.push(u.search);
+    if (seen.meRefuse) { send(res, 401, { ok: false, error: 'That code is not current.' }); return; }
+    if (seen.meWeek && /[?&]wk=1(&|$)/.test(u.search)) { send(res, 200, { ok: false, week: seen.meWeek }); return; }   // the real door's own answer to the week's question for a code it KNOWS (api/me.js, Part 335)
+    send(res, 200, { ok: true, build: null }); return;
+  }
   if (u.pathname === '/api/portal') {
     let b = ''; req.on('data', c => b += c);
     req.on('end', async () => {
@@ -1089,6 +1103,7 @@ await section('C (calls)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests();
   seen.module.length = 0; seen.claudian.length = 0; DEVICE = 'dF';
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this part is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('C: ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('C console: ' + m.text()); });
@@ -1126,6 +1141,7 @@ await section('C2 (sign-out forgets)', async () => {
   setting('CLAUDIAN_AI', 'ON'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); PROV.text = 'Piga wateja wa leo kwanza.';
   seen.claudian.length = 0; DEVICE = 'dF';
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this part is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('C2: ' + String(e)));
   page.setDefaultTimeout(9000);
@@ -1163,6 +1179,7 @@ await section('C5 (history in HOPE Calls)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests();
   seen.claudian.length = 0; DEVICE = 'dF';
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this part is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('C5: ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('C5 console: ' + m.text()); });
@@ -1210,6 +1227,7 @@ await section('C5 (history in HOPE Calls)', async () => {
 // ---- ONE HANDSET, TWO OFFICERS (handbook Part 167, addendum 1): a handset that is re-registered as another officer, de-registered, or registered afresh passes through no log-out
 const callPage = async (label, { seed = null } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this part is not about that
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(label + ' console: ' + m.text()); });
@@ -1224,7 +1242,7 @@ const choicesIn = page => until(page, () => document.getElementById('claudianPMO
 await section('C6 (the handset is handed to another officer)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0; DEVICE = 'dF';
   const row = db._dump('call_users').find(r => r.device_id === 'dF');
-  const juma = row.name;
+  const registered = row.name;
   try {
     // ONE page throughout: the same handset (its device id and its storage), reloaded, with another officer registered to it
     const a = await callPage('C6');
@@ -1247,7 +1265,7 @@ await section('C6 (the handset is handed to another officer)', async () => {
     const mine = await kept(a.page, 'claudianChat.call');
     check('C6 the new officer\'s own conversation is kept under their own mark', mine !== null && JSON.parse(mine).who !== JSON.parse(raw).who);
     await a.ctx.close();
-  } finally { row.name = juma; }
+  } finally { row.name = registered; }
 });
 
 await section('C7 (the server says the handset is no longer signed in)', async () => {
@@ -1286,10 +1304,10 @@ await section('C8 (a handset registered afresh starts with an empty helper)', as
     const dev = await a.page.evaluate(() => DEV);
     await a.page.evaluate(v => localStorage.setItem('claudianChat.call', JSON.stringify(v)), { v: 1, who: markOf(dev), at: Date.now(), ha: 0, hist: null, m: [['u', 'a question of the last officer'], ['a', 'an answer for the last officer']] });
     // a new officer registers
-    await a.page.fill('#regPhone', '0712123456'); await a.page.fill('#regName', 'NEW OFFICER'); await a.page.fill('#regPass', 'KON123');
+    await a.page.fill('#regPhone', '0712123456'); await a.page.fill('#regStaffId', NEW_OFFICER_ID); await a.page.fill('#regPass', 'KON123');
     await a.page.click('#regBtn');
     await a.page.waitForFunction(() => typeof S === 'object' && S.entered === true, null, { timeout: 12000 }).catch(() => {});
-    check('C8 the new officer is in', (await a.page.evaluate(() => S.boot && S.boot.name)) === 'NEW OFFICER');
+    check('C8 the new officer is in, named as the registry names them', (await a.page.evaluate(() => S.boot && S.boot.name)) === NEW_OFFICER);
     check('C8 registering started the helper empty: the last officer\'s conversation is gone from the handset at once, before the helper is even loaded', (await kept(a.page, 'claudianChat.call')) === null);
     await until(a.page, () => !!document.getElementById('claudianPMO'), null, 20000);
     await tap(a.page); await choicesIn(a.page); await idle(a.page);
@@ -1306,7 +1324,7 @@ await section('C8 (a handset registered afresh starts with an empty helper)', as
 await section('R1 (a boot answer that lands after the module mounted, naming another officer: F2)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0; DEVICE = 'dF';
   const row = db._dump('call_users').find(r => r.device_id === 'dF');
-  const juma = row.name;
+  const registered = row.name;
   try {
     const a = await callPage('R1');
     await inCall(a.page);
@@ -1315,39 +1333,40 @@ await section('R1 (a boot answer that lands after the module mounted, naming ano
     const cvJ = await convo(a.page);
     const rawJ = JSON.parse(await kept(a.page, 'claudianChat.call'));
     const dev = await a.page.evaluate(() => DEV);
-    check('R1 setup: JUMA ISSA has a kept conversation under mark(dev|JUMA ISSA)', cvJ.length >= 2 && rawJ.who === markOf(dev + '|JUMA ISSA'), JSON.stringify([cvJ.length, rawJ.who]));
+    check('R1 setup: the first officer has a kept conversation under mark(dev|their name)', cvJ.length >= 2 && rawJ.who === markOf(dev + '|' + OFFICER), JSON.stringify([cvJ.length, rawJ.who]));
     // the PMO re-pointed the handset's account to ASHA KOMBO, and the network is slow: the boot answer comes AFTER the module mounted (the page's 8 s timer is compressed to 1.5 s, the answer is held 6 s)
     row.name = 'ASHA KOMBO'; seen.delayBoot = 6000; seen.bootCalls.length = 0;
     await a.page.reload();
     await until(a.page, () => !!document.getElementById('claudianPMO'), null, 20000);
     const atMount = await a.page.evaluate(() => ({ name: S.boot && S.boot.name, entered: S.entered }));
-    check('R1 at mount the page still names the PREVIOUS officer (the warm entry): the known window of Part 167 addendum 1', atMount.name === 'JUMA ISSA', JSON.stringify(atMount));
+    check('R1 at mount the page still names the PREVIOUS officer (the warm entry): the known window of Part 167 addendum 1', atMount.name === OFFICER, JSON.stringify(atMount));
     const landed = await until(a.page, () => S.boot && S.boot.name === 'ASHA KOMBO', null, 15000);
     check('R1 the server\'s fresh answer lands and the page now names ASHA KOMBO', landed);
     seen.delayBoot = 0;
     await a.page.waitForTimeout(300);
     const linesAfter = (await convo(a.page)).map(x => x.text.slice(0, 50));
-    check('R1 CLAIM OF #833, kept: the moment the answer arrives the panel holds NONE of JUMA\'s lines', linesAfter.length === 0, JSON.stringify(linesAfter));
-    check('R1 and JUMA\'s kept record is deleted from the handset (not re-owned by ASHA)', (await kept(a.page, 'claudianChat.call')) === null, String(await kept(a.page, 'claudianChat.call')).slice(0, 80));
+    check('R1 CLAIM OF #833, kept: the moment the answer arrives the panel holds NONE of the first officer\'s lines', linesAfter.length === 0, JSON.stringify(linesAfter));
+    check('R1 and the first officer\'s kept record is deleted from the handset (not re-owned by ASHA)', (await kept(a.page, 'claudianChat.call')) === null, String(await kept(a.page, 'claudianChat.call')).slice(0, 80));
     check('R1 the bubble is still there for ASHA (shown, not hidden)', await a.page.evaluate(() => { const h = document.getElementById('claudianPMO'); return !!h && h.style.display !== 'none'; }));
     await tap(a.page); await choicesIn(a.page); await idle(a.page);
     await a.page.locator('.chip').nth(1).click(); await waitAnswer(a.page, 2);
     const rawA = JSON.parse(await kept(a.page, 'claudianChat.call'));
-    check('R1 ASHA\'s record is ASHA\'s mark and holds NONE of JUMA\'s lines', rawA.who === markOf(dev + '|ASHA KOMBO') && !cvJ.some(x => rawA.m.some(l => l[1] === x.text)), JSON.stringify(rawA.m.map(l => String(l[1]).slice(0, 40))));
+    check('R1 ASHA\'s record is ASHA\'s mark and holds NONE of the first officer\'s lines', rawA.who === markOf(dev + '|ASHA KOMBO') && !cvJ.some(x => rawA.m.some(l => l[1] === x.text)), JSON.stringify(rawA.m.map(l => String(l[1]).slice(0, 40))));
     await a.page.reload(); await inCall(a.page);
     await tap(a.page); await choicesIn(a.page); await idle(a.page);
     const found = (await convo(a.page)).map(x => x.text.slice(0, 50));
-    check('R1 ASHA, after a normal reload, finds her own two lines and none of JUMA\'s', found.length >= 2 && !cvJ.some(x => found.includes(x.text.slice(0, 50))), JSON.stringify(found));
+    check('R1 ASHA, after a normal reload, finds her own two lines and none of the first officer\'s', found.length >= 2 && !cvJ.some(x => found.includes(x.text.slice(0, 50))), JSON.stringify(found));
     await a.ctx.close();
-  } finally { row.name = juma; seen.delayBoot = 0; }
+  } finally { row.name = registered; seen.delayBoot = 0; }
 });
 
 await section('R10 (the portal door of a handset whose account the PMO re-pointed: F1)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0; DEVICE = 'dF';
   const row = db._dump('call_users').find(r => r.device_id === 'dF');
-  const juma = row.name;
+  const registered = row.name;
   try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+    await signedInThisWeek(ctx); await portalSignedInThisWeek(ctx);   // Part 211, on both pages: this handset opens HOPE Calls and then the portal with the kept code
     const openPortal = async () => {                                  // the portal in the same storage, signed in with what the call app left in hopeCode (a team code on a real handset; 'ADM' here)
       const p = await ctx.newPage(); p.setDefaultTimeout(9000);
       await p.addInitScript(SPEED, 1500);
@@ -1358,7 +1377,7 @@ await section('R10 (the portal door of a handset whose account the PMO re-pointe
       await p.waitForFunction(() => !!document.getElementById('claudianPMO'), null, { timeout: 12000 }).catch(() => {});
       return p;
     };
-    // officer JUMA works on this handset: the call app, and the portal through the door (hopeCode is what the registration left)
+    // the first officer works on this handset: the call app, and the portal through the door (hopeCode is what the registration left)
     const call = await ctx.newPage(); call.setDefaultTimeout(9000); await call.addInitScript(SPEED, 1500);
     await call.goto(base + '/call'); await inCall(call);
     await call.evaluate(() => localStorage.setItem('hopeCode', 'ADM'));
@@ -1366,7 +1385,7 @@ await section('R10 (the portal door of a handset whose account the PMO re-pointe
     const p1 = await openPortal();
     await tap(p1); await until(p1, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.chip').length > 0);
     await p1.locator('.chip').nth(2).click(); await waitAnswer(p1, 2);
-    check('R10 setup: JUMA has a call-app conversation and a portal conversation on the handset', (await kept(call, 'claudianChat.call')) !== null && (await kept(p1, 'claudianChat.portal')) !== null && (await convo(p1)).length >= 2);
+    check('R10 setup: the first officer has a call-app conversation and a portal conversation on the handset', (await kept(call, 'claudianChat.call')) !== null && (await kept(p1, 'claudianChat.portal')) !== null && (await convo(p1)).length >= 2);
     await p1.close();
     // the PMO re-points the account at ASHA (no registration form, no log-out); ASHA opens the app and then the portal door
     row.name = 'ASHA KOMBO';
@@ -1375,9 +1394,9 @@ await section('R10 (the portal door of a handset whose account the PMO re-pointe
     const p2 = await openPortal();
     await tap(p2); await until(p2, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.chip').length > 0); await idle(p2);
     const meets = (await convo(p2)).map(x => x.text.slice(0, 40));
-    check('R10 and through the portal door ASHA meets NONE of JUMA\'s portal conversation', meets.length === 0, JSON.stringify(meets));
+    check('R10 and through the portal door ASHA meets NONE of the first officer\'s portal conversation', meets.length === 0, JSON.stringify(meets));
     await ctx.close();
-  } finally { row.name = juma; }
+  } finally { row.name = registered; }
 });
 
 await section('R2 (the server refuses the code: "you have been signed out" forgets the conversation: F3)', async () => {
@@ -1414,6 +1433,7 @@ await section('R2b (a stored code the server refuses at load forgets the convers
   try {
     const rec = { v: 1, who: markOf('ADM'), at: Date.now(), ha: 0, hist: null, m: [['u', 'a question of long ago'], ['a', 'an answer of long ago']] };
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await portalSignedInThisWeek(ctx);   // the code was typed in THIS week: what is refused here is the code, on an ordinary day (the turn of the week is R2c's)
     const page = await ctx.newPage(); page.setDefaultTimeout(6000);
     page.on('pageerror', e => errs.push('R2b: ' + String(e)));
     await page.addInitScript(r => { try { localStorage.setItem('hopeCode', 'ADM'); localStorage.setItem('claudianChat.portal', JSON.stringify(r)); } catch (e) {} }, rec);
@@ -1423,6 +1443,64 @@ await section('R2b (a stored code the server refuses at load forgets the convers
     check('R2b the stored code is refused at load: the code goes and the kept conversation goes with it', v[0] === null && v[1] === null, JSON.stringify(v).slice(0, 160));
     await ctx.close();
   } finally { seen.meRefuse = false; seen.brand = false; }
+});
+
+/* THE SAME REFUSAL, MET AT THE TURN OF THE WEEK (handbook Part 336). A code last typed in before the last Friday is not restored: the page asks the week's question first
+   (&wk=1, Part 335) and signs itself out on the answer. When that answer is the server REFUSING the code, the conversation kept under it goes too, as on any other day:
+   it is kept under a mark of the CODE, so it would otherwise be drawn again for whoever is next given that code on this browser. From 12 to 27 Dec 2026 it stayed. */
+await section('R2c (a stored code the server refuses AT THE TURN OF THE WEEK forgets the conversation too: F3 again)', async () => {
+  setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0;
+  seen.brand = true; seen.meRefuse = true; seen.me.length = 0;
+  try {
+    const rec = { v: 1, who: markOf('ADM'), at: Date.now(), ha: 0, hist: null, m: [['u', 'a question of last week'], ['a', 'an answer of last week']] };
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage(); page.setDefaultTimeout(6000);
+    page.on('pageerror', e => errs.push('R2c: ' + String(e)));
+    await page.addInitScript(SPEED, 1500);
+    // seeded ONCE for this tab (a reload must not put the record back), and with NO week stamp: the code was last typed in before the last Friday
+    await page.addInitScript(r => { try { if (sessionStorage.getItem('r2c')) return; sessionStorage.setItem('r2c', '1'); localStorage.setItem('hopeCode', 'ADM'); localStorage.setItem('claudianChat.portal', JSON.stringify(r)); } catch (e) {} }, rec);
+    await page.goto(base + '/');
+    await page.waitForTimeout(800);
+    const v = await page.evaluate(() => [localStorage.getItem('hopeCode'), localStorage.getItem('hopeCodeWeek'), localStorage.getItem('claudianChat.portal'), (document.getElementById('inErr') || {}).textContent || '']);
+    check('R2c the page asked the week\'s question, once, and nothing else of the sign-in door', seen.me.length === 1 && /[?&]wk=1(&|$)/.test(seen.me[0]), JSON.stringify(seen.me));
+    check('R2c the refused code goes, and the weekly words stand under the box', v[0] === null && v[1] === null && /A new week has begun/.test(v[3]), JSON.stringify([v[0], v[1], v[3]]));
+    check('R2c and the kept conversation goes with it: a refused code forgets at the turn of the week as on any other day', v[2] === null, String(v[2]).slice(0, 120));
+    // the same code is given out again and typed in on this browser: whoever holds it now finds nothing of the last holder
+    seen.meRefuse = false;
+    await reenter(page, 'ADM');
+    await tap(page);
+    await until(page, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.chip').length > 0);
+    check('R2c the same code, given out again, finds NO conversation', (await convo(page)).length === 0, JSON.stringify((await convo(page)).map(x => x.text.slice(0, 40))));
+    await ctx.close();
+  } finally { seen.meRefuse = false; seen.brand = false; }
+});
+
+/* AND THE OTHER HALF, SO THAT NOBODY "TIDIES" IT AWAY: a code the server still KNOWS is signed out by the week and by nothing else. The person types the same code again and
+   finds their own conversation ("could user always find their history without new chat whenever thry open Claudian-PMO", 26 Nov; handbook Part 167). */
+await section('R2d (a code the server still KNOWS, signed out by the week: the conversation stays for the same person)', async () => {
+  setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0;
+  seen.brand = true; seen.meWeek = 'out'; seen.me.length = 0;
+  try {
+    const rec = { v: 1, who: markOf('ADM'), at: Date.now(), ha: 0, hist: null, m: [['u', 'a question of last week'], ['a', 'an answer of last week']] };
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage(); page.setDefaultTimeout(6000);
+    page.on('pageerror', e => errs.push('R2d: ' + String(e)));
+    await page.addInitScript(SPEED, 1500);
+    await page.addInitScript(r => { try { if (sessionStorage.getItem('r2d')) return; sessionStorage.setItem('r2d', '1'); localStorage.setItem('hopeCode', 'ADM'); localStorage.setItem('claudianChat.portal', JSON.stringify(r)); } catch (e) {} }, rec);
+    await page.goto(base + '/');
+    await page.waitForTimeout(800);
+    const v = await page.evaluate(() => [localStorage.getItem('hopeCode'), localStorage.getItem('hopeCodeWeek'), localStorage.getItem('claudianChat.portal'), (document.getElementById('inErr') || {}).textContent || '']);
+    check('R2d the page asked the week\'s question, once', seen.me.length === 1 && /[?&]wk=1(&|$)/.test(seen.me[0]), JSON.stringify(seen.me));
+    check('R2d the week signs the device out: the code goes and the weekly words stand under the box', v[0] === null && v[1] === null && /A new week has begun/.test(v[3]), JSON.stringify([v[0], v[1], v[3]]));
+    check('R2d and the conversation is KEPT: the week\'s own sign-out is not a refusal of the code', v[2] !== null && /a question of last week/.test(v[2]), String(v[2]).slice(0, 120));
+    seen.meWeek = '';
+    await reenter(page, 'ADM');
+    await tap(page);
+    await until(page, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.body .m').length > 1);
+    const lines = (await convo(page)).map(x => x.text);
+    check('R2d the same person signs in again and finds their own conversation', lines.includes('a question of last week') && lines.includes('an answer of last week'), JSON.stringify(lines.map(x => x.slice(0, 40))));
+    await ctx.close();
+  } finally { seen.meWeek = ''; seen.brand = false; }
 });
 
 await section('R11 (the page comes to name another person while the module is mounted: the module forgets the last one before the panel opens or a question is asked: F2, the module\'s own net)', async () => {
@@ -1462,7 +1540,7 @@ await section('R11 (the page comes to name another person while the module is mo
 await section('R9 (the PMO corrects the registered name of the same officer: F5, the trade-off kept on purpose)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0; DEVICE = 'dF';
   const row = db._dump('call_users').find(r => r.device_id === 'dF');
-  const juma = row.name;
+  const registered = row.name;
   try {
     const a = await callPage('R9');
     await inCall(a.page);
@@ -1470,15 +1548,15 @@ await section('R9 (the PMO corrects the registered name of the same officer: F5,
     await tap(a.page); await choicesIn(a.page);
     await a.page.locator('.chip').first().click(); await waitAnswer(a.page, 2);
     check('R9 setup: the officer has a kept conversation', (await convo(a.page)).length >= 2);
-    row.name = 'JUMA ISSA KOMBO';                                  // the PMO completes the name; same phone, same user id, same handset
+    row.name = OFFICER_COMPLETED;                                  // the PMO completes the name; same phone, same user id, same handset
     await a.page.reload(); await inCall(a.page);
     const after = await a.page.evaluate(() => ({ uid: S.boot.userId, name: S.boot.name }));
     await tap(a.page); await choicesIn(a.page); await idle(a.page);
-    check('R9 the page knows it is the same person (same userId) after the name was completed', after.uid === uid0 && after.name === 'JUMA ISSA KOMBO', JSON.stringify([uid0, after]));
+    check('R9 the page knows it is the same person (same userId) after the name was completed', after.uid === uid0 && after.name === OFFICER_COMPLETED, JSON.stringify([uid0, after]));
     // A completed name and an account handed to another person look the same to the page (the user id comes from the phone number), so a changed name forgets: said in Part 167, addendum 2, and to the owner
     check('R9 and a changed name forgets the conversation, on purpose (a correction and a hand-over look the same to the page)', (await convo(a.page)).length === 0 && (await kept(a.page, 'claudianChat.call')) === null);
     await a.ctx.close();
-  } finally { row.name = juma; }
+  } finally { row.name = registered; }
 });
 
 await section('R5d (sign-out while a question is in flight: the next person is not left busy: T1)', async () => {
@@ -1521,7 +1599,7 @@ await section('R6 (the same page: sign-out, then another officer registers: the 
     await a.page.evaluate(() => { doLogout(); });
     await a.page.waitForTimeout(300);
     DEVICE = 'dNew';
-    await a.page.fill('#regPhone', '0712123456'); await a.page.fill('#regName', 'NEW OFFICER'); await a.page.fill('#regPass', 'KON123');
+    await a.page.fill('#regPhone', '0712123456'); await a.page.fill('#regStaffId', NEW_OFFICER_ID); await a.page.fill('#regPass', 'KON123');
     await a.page.click('#regBtn');
     await a.page.waitForFunction(() => typeof S === 'object' && S.entered === true, null, { timeout: 12000 }).catch(() => {});
     await a.page.waitForTimeout(400);

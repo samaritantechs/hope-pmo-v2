@@ -92,6 +92,12 @@ async function open(user, pre) {
   await page.waitForTimeout(300);
   await page.evaluate(() => go('followup', {}));
   await page.waitForFunction(() => document.querySelectorAll('#view table tbody tr').length >= 1);
+  /* THE ONE REPAINT NOBODY ASKS FOR. The page asks for its hints 2.5 s after a sign-in and, when they land, draws the list on screen again
+     (tipsStart() in public/app.html; handbook Part 133). The team dropdown is part of what is drawn again, so one that is open at that moment
+     comes back closed. This check is about the choice of teams, so it lets that one repaint pass before it presses anything: its fifth step
+     comes about two and a half seconds after the sign-in, and on 27 Dec 2026 it opened the dropdown just as the repaint landed and then found
+     no OK button to press, each time it was run (handbook Part 336). */
+  await page.waitForFunction(() => !!S.tips, null, { timeout: 12000 });
   await page.waitForTimeout(250);
   return page;
 }

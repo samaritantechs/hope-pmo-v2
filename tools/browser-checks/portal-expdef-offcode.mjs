@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const SHOTS = process.env.SHOTS || '';
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));

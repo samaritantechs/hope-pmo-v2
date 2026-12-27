@@ -285,16 +285,16 @@ const APP_BOOT = (() => {
 })();
 
 function portalPage({ kept = 'ZQOP11', week = THIS_WEEK, answer, signedIn = false }) {
-  const ls = new Map(), heard = [], urls = [], els = {}, timers = [], started = [], said = [], count = { reloads: 0, forgot: 0, weekOut: 0, applied: 0 };
+  const ls = new Map(), heard = [], urls = [], els = {}, timers = [], started = [], said = [], order = [], count = { reloads: 0, forgot: 0, weekOut: 0, applied: 0 };
   if (kept) ls.set('hopeCode', kept);
   if (week) ls.set('hopeCodeWeek', week);
   const el = sel => els[sel] || (els[sel] = { textContent: '', value: 'typed', cls: new Set(), classList: { add: c => els[sel].cls.add(c), remove: c => els[sel].cls.delete(c) } });
   const S = { code: signedIn ? kept : '', me: signedIn ? { name: 'x' } : null, buildBehind: null };
   const ctx = vm.createContext({
     S, BUILD: 'this-build', Date, JSON, Promise, encodeURIComponent, String, Error, console,
-    load: k => ls.get(k) || '', store: (k, v) => { if (v == null) ls.delete(k); else ls.set(k, v); },
+    load: k => ls.get(k) || '', store: (k, v) => { order.push((v == null ? 'drop:' : 'set:') + k); if (v == null) ls.delete(k); else ls.set(k, v); },
     $: el, hopeVia_: () => 'web',
-    pushOfficerCode_: c => heard.push(c), helperForget_: () => { count.forgot++; }, signInSaid_: b => said.push(b),
+    pushOfficerCode_: c => heard.push(c), helperForget_: () => { count.forgot++; order.push('forget'); }, signInSaid_: b => said.push(b),
     start: body => { started.push(body); S.me = body; ls.set('hopeCodeWeek', THIS_WEEK); },
     weekLoggedOut_: () => { count.weekOut++; ls.delete('hopeCode'); ls.delete('hopeCodeWeek'); heard.push(''); },
     buildApply_: () => { count.applied++; },
@@ -308,7 +308,7 @@ function portalPage({ kept = 'ZQOP11', week = THIS_WEEK, answer, signedIn = fals
   });
   vm.runInContext([lineOf(APP, 'function today(){'), lineOf(APP, 'function addDays(key,n){'), fnOf(APP, 'lastFridayKey_'), lineOf(APP, 'function weekStillOk_(){'),
     fnOf(APP, 'weekSaid_'), fnOf(APP, 'readJson_'), fnOf(APP, 'buildWatch_')].join('\n'), ctx);
-  return { ctx, S, ls, heard, urls, els, el, timers, started, said, count,
+  return { ctx, S, ls, heard, urls, els, el, timers, started, said, order, count,
     boot: async () => { vm.runInContext('(function(){\n' + APP_BOOT + '\n})();', ctx); await tick(); },
     watch: async () => { vm.runInContext('buildWatch_();', ctx); await tick(); } };
 }
@@ -370,12 +370,12 @@ test('THE PORTAL, OPENED AFTER A FRIDAY, A SIGN-IN THE SERVER KEEPS: it asks, st
 
 test('THE PORTAL, OPENED AFTER A FRIDAY, EVERYBODY ELSE: signed out exactly as before -- the code and its stamp dropped, the app told nobody is in, the words under the box', async () => {
   const outs = [
-    ['the server\'s own word', { status: 200, body: TOLD_OUT }],
-    ['an older server\'s ordinary answer', { status: 200, body: SIGNED_IN }],
-    ['a code the server no longer knows', { status: 401, body: { ok: false, error: 'Invalid access code.' } }],
-    ['a role turned away from the web link (older server)', { status: 403, body: { ok: false, error: 'app only', appOnly: true } }],
+    ['the server\'s own word', { status: 200, body: TOLD_OUT }, 0],
+    ['an older server\'s ordinary answer', { status: 200, body: SIGNED_IN }, 0],
+    ['a code the server no longer knows', { status: 401, body: { ok: false, error: 'Invalid access code.' } }, 1],
+    ['a role turned away from the web link (older server)', { status: 403, body: { ok: false, error: 'app only', appOnly: true } }, 1],
   ];
-  for (const [what, a] of outs) {
+  for (const [what, a, forgot] of outs) {
     const p = portalPage({ week: LAST_WEEK, answer: () => a });
     await p.boot();
     assert.deepEqual(p.urls, ['/api/me?code=ZQOP11&zone=1&via=web&wk=1'], what);
@@ -384,10 +384,52 @@ test('THE PORTAL, OPENED AFTER A FRIDAY, EVERYBODY ELSE: signed out exactly as b
     assert.match(p.el('#inErr').textContent, WEEK_WORDS, what + ': the words it always showed');
     assert.equal(p.el('#signin').cls.has('booting'), false, what + ': the box is shown');
     assert.equal(p.started.length, 0); assert.equal(p.S.code, '', 'the page holds no code (so a later return to the tab does not send it to the launcher)');
-    assert.equal(p.count.forgot, 0, 'the helper\'s conversation is left as the weekly sign-out at start-up always left it');
+    assert.equal(p.count.forgot, forgot, what + (forgot ? ': a code the server REFUSES takes the helper\'s conversation with it (Part 336)' : ': the week\'s own sign-out leaves the helper\'s conversation for the same person\'s next sign-in, as it always did'));
     assert.equal(p.said.length, 0, 'the week\'s words stand: no other reason is put over them');
     assert.equal(p.el('#code').value, 'typed', 'what is in the code box is not touched');
     assert.equal(p.count.reloads, 0);
+  }
+});
+
+/* A REFUSED CODE FORGETS, AT THE TURN OF THE WEEK TOO (handbook Part 167, addendum 2, finding F3: "every road that drops the code forgets the conversation"; Part 336).
+   The helper's conversation is kept in the browser under a mark of the CODE. Until Part 335 the weekly branch at load asked the server nothing, so it could not know a code
+   had been refused: it dropped the code and left the conversation, and whoever was next given that code on that browser was shown it. The page asks now, so it knows.
+   AS THE SERVER STANDS, only the first of the three refusals below reaches a page at the turn of the week: a code it KNOWS is answered its week's word before the web-link
+   rule and the own-ID rule are asked (the tests of /api/me above). The page is held to all three so that it does not lean on that order: whatever is refused by status
+   forgets, as the ordinary start does for the same answers. */
+test('THE PORTAL, OPENED AFTER A FRIDAY, A CODE THE SERVER REFUSES: the helper\'s kept conversation goes BEFORE the code, as at any other load; a code the server still knows keeps it', async () => {
+  const refused = [
+    ['a code the server no longer knows', { status: 401, body: { ok: false, error: 'Invalid access code.' } }],
+    ['a role turned away from the web link', { status: 403, body: { ok: false, error: 'app only', appOnly: true } }],
+    ['a role that must sign in with its Staff ID', { status: 401, body: { ok: false, error: 'id', needId: true } }],
+  ];
+  for (const [what, a] of refused) {
+    const p = portalPage({ week: LAST_WEEK, answer: () => a });
+    await p.boot();
+    assert.equal(p.count.forgot, 1, what + ': forgotten, once');
+    assert.deepEqual(p.order, ['forget', 'drop:hopeCode', 'drop:hopeCodeWeek'], what + ': the conversation first, then the code and its stamp, and nothing else is written');
+    assert.equal(p.ls.has('hopeCode'), false); assert.deepEqual(p.heard, ['']); assert.match(p.el('#inErr').textContent, WEEK_WORDS, what + ': the weekly words stand');
+    assert.equal(p.said.length, 0, what + ': no other reason is put over them'); assert.equal(p.started.length, 0);
+  }
+  // a code the server still KNOWS is signed out by the week and nothing more: the same person signs in again and finds their own conversation
+  for (const [what, a] of [['the server\'s own word', { status: 200, body: TOLD_OUT }], ['an older server\'s ordinary answer', { status: 200, body: SIGNED_IN }]]) {
+    const p = portalPage({ week: LAST_WEEK, answer: () => a });
+    await p.boot();
+    assert.equal(p.count.forgot, 0, what); assert.deepEqual(p.order, ['drop:hopeCode', 'drop:hopeCodeWeek'], what);
+  }
+  // a sign-in the server keeps, and no answer at all, forget nothing
+  for (const a of [{ status: 200, body: LOST_STAYS }, { status: 500, body: { ok: false, error: 'boom' } }, { status: 401, body: {} }, null]) {
+    const p = portalPage({ kept: 'ZQLS11', week: LAST_WEEK, answer: () => a });
+    await p.boot();
+    assert.equal(p.count.forgot, 0, JSON.stringify(a)); assert.equal(p.ls.get('hopeCode'), 'ZQLS11', JSON.stringify(a));
+  }
+  // and a refusal that arrives AFTER the person signed in again (here, or in another tab) is the old question's answer: nothing of the fresh sign-in is forgotten
+  for (const here of [false, true]) {
+    const p = portalPage({ week: LAST_WEEK, answer: () => ({ status: 401, body: { ok: false, error: 'Invalid access code.' } }) });
+    const realFetch = p.ctx.fetch;
+    p.ctx.fetch = url => { const out = realFetch(url); p.ls.set('hopeCode', 'ZQGM11'); p.ls.set('hopeCodeWeek', THIS_WEEK); if (here) p.S.me = { name: 'signed in here' }; return out; };
+    await p.boot();
+    assert.equal(p.count.forgot, 0, 'the late refusal forgets nothing'); assert.deepEqual(p.order, []); assert.equal(p.ls.get('hopeCode'), 'ZQGM11');
   }
 });
 
@@ -492,8 +534,8 @@ test('THE PORTAL PAGE, AS WRITTEN: the week is never acted on without the server
   assert.equal(APP.split("'&wk=1'").length - 1, 2, 'the question rides the two requests the page already made: the restore and the 15-minute tick');
   assert.equal(APP.split('weekSaid_(x)').length - 1, 3, 'one reading of the answer, used by both');
   assert.match(APP_BOOT, /var turned = !weekStillOk_\(\);/);
-  assert.match(APP_BOOT, /if \(w === 'out'\) \{ store\('hopeCode', null\); store\('hopeCodeWeek', null\); pushOfficerCode_\(''\); S\.code = ''; \}\s*\n\s*if \(w !== 'stay'\) \{ \$\('#signin'\)\.classList\.remove\('booting'\); return; \}/,
-    'the code is dropped only on "out"; every answer but "stay" shows the box');
+  assert.match(APP_BOOT, /if \(w === 'out'\) \{ if \(x\.status > 299\) helperForget_\(\); store\('hopeCode', null\); store\('hopeCodeWeek', null\); pushOfficerCode_\(''\); S\.code = ''; \}\s*\n\s*if \(w !== 'stay'\) \{ \$\('#signin'\)\.classList\.remove\('booting'\); return; \}/,
+    'the code is dropped only on "out" (and the helper\'s conversation with it only when the server REFUSED the code: Part 336); every answer but "stay" shows the box');
   // the words the pages test for are the server's own
   assert.ok(APP.includes("b.week === '" + L.WEEK_STAY + "'") && APP.includes("b.week === '" + L.WEEK_OUT + "'"));
   assert.ok(APP.includes("'&" + L.WEEK_ASK + "=1'"));
