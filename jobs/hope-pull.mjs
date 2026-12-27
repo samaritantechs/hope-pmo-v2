@@ -5,7 +5,7 @@
  * the same upload code as the Upload page. It never touches the database itself.
  *
  *   06:00 (first run of the day, before 10:00)   Expected Initial, Defaulters Initial
- *   06:00 to 20:00, every two hours              Expected Today, Defaulters Current
+ *   06:00 to 20:00, every 30 minutes             Expected Today, Defaulters Current
  *   20:00                                        Expected Tomorrow
  *
  * INITIAL IS TAKEN ONCE. Recovery is Initial minus Current, and a day's list is its Initial deck's

@@ -60,6 +60,11 @@ test('Initial once in the morning, Today and Current every time, Tomorrow at 20:
   assert.deepEqual(dueNow(at('20:00'), {}), ['expected-today', 'defaulters-current', 'expected-tomorrow']);
 });
 
+test('the timer asks every 30 minutes, 06:00 to 20:00 in Tanzania', () => {
+  const timer = readFileSync(new URL('../jobs/hope-pull.timer', import.meta.url), 'utf8');
+  assert.deepEqual(timer.match(/^OnCalendar=.*$/gm), ['OnCalendar=*-*-* 06..19:00,30:00 Africa/Dar_es_Salaam', 'OnCalendar=*-*-* 20:00:00 Africa/Dar_es_Salaam']);
+});
+
 test('a morning run: asked once each, stored as an upload would be', async () => {
   const w = world({ defaulters: many(2001, i => D(i)) });
   assert.equal(await w.run('06:00'), 0, w.log.join('\n'));
@@ -130,11 +135,15 @@ test('the Upload page is told when the reports last came, and when they are late
   assert.equal((await ask('12:00')).pulled, null, 'never pulled: nothing said');
   const stamp = t => ['expected-today', 'defaulters-current'].map(k => ({ key: 'INGEST_' + k, value: JSON.stringify({ at: at(t), rows: 5 }) }));
   const late = async (last, t) => { await w.db.from('settings').upsert(stamp(last), { onConflict: 'key' }); return (await ask(t)).pulled.map(p => p.late); };
-  assert.deepEqual(await late('10:02', '12:01'), [false, false]);
-  assert.deepEqual(await late('10:02', '12:40'), [true, true]);
-  assert.deepEqual(await late('06:02', '07:00'), [false, false]);
+  assert.deepEqual(await late('10:01', '10:31'), [false, false], 'the next pull is still running');
+  assert.deepEqual(await late('10:01', '10:46'), [false, false], '45 minutes is allowed');
+  assert.deepEqual(await late('10:01', '10:47'), [true, true], 'more is late');
+  assert.deepEqual(await late('06:01', '06:40'), [false, false]);
+  assert.deepEqual(await late('20:00', '22:30'), [false, false], 'nothing is due after the 20:00 pull');
+  assert.deepEqual(await late('19:31', '20:30'), [true, true], 'but a missed 20:00 is late');
   await w.db.from('settings').upsert(stamp('00:00').map(r => ({ ...r, value: JSON.stringify({ at: at('00:00') - 4 * 3600000, rows: 5 }) })), { onConflict: 'key' });
   assert.deepEqual((await ask('05:00')).pulled.map(p => p.late), [false, false], 'the night is not late');
   assert.deepEqual((await ask('07:00')).pulled.map(p => p.late), [true, true], 'but a missed 06:00 is');
+  assert.deepEqual((await ask('06:35')).pulled.map(p => p.late), [true, true], 'and is said at once');
   assert.ok(/pulledLines_\(d\.pulled\)/.test(readFileSync(new URL('../public/upload.html', import.meta.url), 'utf8')));
 });

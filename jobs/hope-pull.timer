@@ -1,8 +1,9 @@
 [Unit]
-Description=Every two hours, 06:00 to 20:00 in Tanzania
+Description=Every 30 minutes, 06:00 to 20:00 in Tanzania
 
 [Timer]
-OnCalendar=*-*-* 06,08,10,12,14,16,18,20:00:00 Africa/Dar_es_Salaam
+OnCalendar=*-*-* 06..19:00,30:00 Africa/Dar_es_Salaam
+OnCalendar=*-*-* 20:00:00 Africa/Dar_es_Salaam
 AccuracySec=30s
 
 [Install]

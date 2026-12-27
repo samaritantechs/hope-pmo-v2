@@ -13551,9 +13551,9 @@ const UPLOAD_EXPECTED_TYPES = ['today', 'tomorrow', 'yesterday', 'initial'];
    that cannot load, and the screen says which file to run.
    ===================================================================================== */
 /* WHEN HOPE'S OWN REPORTS LAST ARRIVED BY THEMSELVES (jobs/hope-pull.mjs -> api/ingest.js), and whether they have gone quiet.
-   The pull runs every two hours from 06:00 to 20:00; two and a half hours without one in that stretch is `late`. Old figures look
+   The pull runs every 30 minutes from 06:00 to 20:00; 45 minutes without one in that stretch is `late`. Old figures look
    exactly like new ones, so the page has to say it. One read of a few settings by key; null where the pull has never run. */
-const PULL_LATE_MS = 150 * 60 * 1000;
+const PULL_LATE_MIN = 45, PULL_FIRST_MIN = 6 * 60, PULL_LAST_MIN = 20 * 60;
 async function pulledStatus_(db, nowMs) {
   try {
     const { data, error } = await db.from('settings').select('key, value').in('key', ['INGEST_expected-today', 'INGEST_defaulters-current']);
@@ -13563,8 +13563,9 @@ async function pulledStatus_(db, nowMs) {
     const watched = mins >= 6 * 60 + 30 && mins <= 22 * 60 + 30;
     const one = (label, key) => {
       const v = read(key), t = v && Number(v.at);
-      // Before 08:30 the last one may be last night's 20:00: only the 06:00 one has been due.
-      const due = mins < 8 * 60 + 30 ? nowMs - (mins - 6 * 60) * 60000 : nowMs - PULL_LATE_MS;
+      // Never earlier than today's 06:00 pull, and never later than the 20:00 one: nothing is due after it.
+      const dueMin = Math.min(Math.max(mins - PULL_LATE_MIN, PULL_FIRST_MIN), PULL_LAST_MIN);
+      const due = Math.floor(nowMs / 60000) * 60000 - (mins - dueMin) * 60000;
       return { label, at: t || null, rows: v ? num(v.rows) : null, late: watched && !(t >= due) };
     };
     return [one('Expected', 'INGEST_expected-today'), one('Defaulters', 'INGEST_defaulters-current')];
