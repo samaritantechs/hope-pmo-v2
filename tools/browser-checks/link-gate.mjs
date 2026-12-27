@@ -60,6 +60,10 @@ const db = fakeDb({
     { role: 'FIELD OFFICER', tabs: ['followup'] },
     { role: 'OPERATIONS', tabs: ['dashboard', 'settings'] },
   ],
+  /* HR's registry: since Part 210 an officer registers at HOPE Calls with a phone, a Staff ID the registry holds and the team's code, and the name is read off
+     the registry (the name box is hidden). One made-up officer for each handset this check registers or tries to. */
+  staff_registry: ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT'].map((n, i) => ({ id: 'DFO/00' + (i + 1) + '/2026', name: 'DEMO OFFICER ' + n,
+    role: 'Field Officer - KONGOWE', zone: 'DAR CENTER', status: 'Active', phone: '071200000' + (i + 1) })),
   call_users: [], call_logs: [], followup_status: [], followup_comments: [], repayment_snapshots: [], defaulter_snapshots: [], demand_notices: [], loans: [],
   received_payments: [], complaints: [], customer_locations: [], audit_log: [], hints: [], performance_records: [],
 });
@@ -158,10 +162,10 @@ async function callOpen(page) {
   await page.waitForFunction(() => (typeof S === 'object' && !!S.entered) || (!!document.getElementById('scrRegister') && !document.getElementById('scrRegister').classList.contains('hide')), null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(600);
 }
-async function callRegister(page, { phone, name, pass, code }) {
+async function callRegister(page, { phone, staffId, pass, code }) {
   await callOpen(page);
   if (code) { await page.click('.regToggleBtn[data-role="leader"]'); await page.fill('#regPhone', phone); await page.fill('#regCode', code); }
-  else { await page.fill('#regPhone', phone); await page.fill('#regName', name); await page.fill('#regPass', pass); }
+  else { await page.fill('#regPhone', phone); await page.fill('#regStaffId', staffId); await page.fill('#regPass', pass); }
   await page.click('#regBtn');
   await page.waitForFunction(() => (typeof S === 'object' && !!S.entered) || ((document.getElementById('regErr') || {}).innerText || '').trim().length > 0, null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(900);
@@ -180,13 +184,13 @@ const cP2 = await ctxOf('browser officer (portal, will reload)'), pP2 = await pa
 st = await portalSignIn(pP2, 'KON123');
 check('1 nothing picked: and a second browser of the same team', st.entered && st.stored === 'KON123', JSON.stringify(st));
 const cC1 = await ctxOf('browser officer (HOPE Calls, registered before the pick)', { phone: true, ua: UA_PHONE }), pC1 = await pageOf(cC1);
-let cs = await callRegister(pC1, { phone: '0712000001', name: 'JUMA ISSA', pass: 'KON123' });
+let cs = await callRegister(pC1, { phone: '0712000001', staffId: 'DFO/001/2026', pass: 'KON123' });
 check('1 nothing picked: a team code registers at HOPE Calls in a browser, as before', cs.entered && usersNow() === 1 && /^w/.test(String(cs.dev)), JSON.stringify(cs));
 // two more browser handsets of the same team, registered before the pick and LEFT OPEN: one will ping, one will ask for a list (section 3h)
 const cC2 = await ctxOf('browser officer (HOPE Calls, open tab that will ping)', { phone: true, ua: UA_PHONE }), pC2 = await pageOf(cC2);
-cs = await callRegister(pC2, { phone: '0712000011', name: 'RAJAB S', pass: 'KON123' });
+cs = await callRegister(pC2, { phone: '0712000011', staffId: 'DFO/002/2026', pass: 'KON123' });
 const cC3 = await ctxOf('browser officer (HOPE Calls, open tab that will ask for a list)', { phone: true, ua: UA_PHONE }), pC3 = await pageOf(cC3);
-const cs3 = await callRegister(pC3, { phone: '0712000012', name: 'ZUHURA M', pass: 'KON123' });
+const cs3 = await callRegister(pC3, { phone: '0712000012', staffId: 'DFO/003/2026', pass: 'KON123' });
 check('1 nothing picked: two more browser handsets register and are left open', cs.entered && cs3.entered && usersNow() === 3, JSON.stringify([cs, cs3]));
 const DEV2 = cs.dev, DEV3 = cs3.dev;
 
@@ -247,7 +251,7 @@ saidBoth(st.err, '3c a stored code at load');
 // 3d HOPE Calls' sign-in, in a fresh browser
 const before = usersNow();
 const c3d = await ctxOf('browser officer (fresh, HOPE Calls)', { phone: true, ua: UA_PHONE }), p3d = await pageOf(c3d);
-cs = await callRegister(p3d, { phone: '0712000002', name: 'ASHA JUMA', pass: 'KON123' });
+cs = await callRegister(p3d, { phone: '0712000002', staffId: 'DFO/004/2026', pass: 'KON123' });
 check('3d HOPE Calls\' sign-in turns the browser away: still on the sign-in screen, nobody registered', !cs.entered && cs.regShown && usersNow() === before, JSON.stringify(cs));
 saidBoth(cs.err, '3d HOPE Calls\' sign-in');
 check('3d with the way to the app', !!cs.link && cs.link.shown && cs.link.href === APK, JSON.stringify(cs.link));
@@ -307,7 +311,7 @@ check('3h opening it again shows the sign-in screen with the words, once: no rel
 /* ------------------------------------------------------------------------------------------------ 4. the installed app is let in */
 const APP1 = 'a0123456789abcdef', APP2 = 'a1111111111111111', APP3 = 'a2222222222222222', APP4 = 'a3333333333333333';
 const c4 = await ctxOf('the app', { app: APP1, ua: UA_WEBVIEW, xrw: true, phone: true }), p4 = await pageOf(c4);
-cs = await callRegister(p4, { phone: '0712000003', name: 'OMARI R', pass: 'KON123' });
+cs = await callRegister(p4, { phone: '0712000003', staffId: 'DFO/005/2026', pass: 'KON123' });
 check('4 inside the app the same team code registers at HOPE Calls', cs.entered && cs.dev === APP1 && db._dump('call_users').some(u => u.device_id === APP1 || u.device === APP1), JSON.stringify(cs));
 await callOpen(p4);
 cs = await callState(p4);
@@ -329,7 +333,7 @@ await shot(p4b, 'link-4-app-portal.png');
 
 /* ------------------------------------------------------------------------------------------------ 5. a page from before the rule */
 const c5a = await ctxOf('old page in the app', { app: APP2, ua: UA_WEBVIEW, xrw: true, old: true, phone: true }), p5a = await pageOf(c5a);
-cs = await callRegister(p5a, { phone: '0712000004', name: 'NEEMA P', pass: 'KON123' });
+cs = await callRegister(p5a, { phone: '0712000004', staffId: 'DFO/006/2026', pass: 'KON123' });
 check('5 a page from before the rule, inside the app: HOPE Calls registers', cs.entered, JSON.stringify(cs));
 const p5a2 = await pageOf(c5a);
 st = await portalSignIn(p5a2, 'KON123');
@@ -337,14 +341,14 @@ check('5 a page from before the rule, inside the app: the portal signs in (the w
 const went = forwarded.filter(f => f.label === 'old page in the app');
 check('5 (what went on to the server from those pages really said nothing)', went.length >= 3 && went.every(f => f.saysVia === false), JSON.stringify(went.filter(f => f.saysVia).slice(0, 3)));
 const c5b = await ctxOf('old page in an app whose web view shows no mark', { app: APP3, ua: UA_PHONE, old: true, phone: true }), p5b = await pageOf(c5b);
-cs = await callRegister(p5b, { phone: '0712000005', name: 'SALIM K', pass: 'KON123' });
+cs = await callRegister(p5b, { phone: '0712000005', staffId: 'DFO/007/2026', pass: 'KON123' });
 check('5 HOPE Calls is let in by the handset id only the app\'s bridge makes, even when the request shows no other mark', cs.entered && cs.dev === APP3, JSON.stringify(cs));
 await callOpen(p5b);
 cs = await callState(p5b);
 check('5 and it opens again', cs.entered, JSON.stringify(cs));
 const c5c = await ctxOf('old page in a browser', { ua: UA_PHONE, old: true, phone: true }), p5c = await pageOf(c5c);
 const n5 = usersNow();
-cs = await callRegister(p5c, { phone: '0712000006', name: 'HAMISI T', pass: 'KON123' });
+cs = await callRegister(p5c, { phone: '0712000006', staffId: 'DFO/008/2026', pass: 'KON123' });
 check('5 a page from before the rule, in a browser: HOPE Calls turns it away, nobody registered', !cs.entered && usersNow() === n5 && SW.test(cs.err), JSON.stringify(cs));
 const p5c2 = await pageOf(c5c);
 st = await portalSignIn(p5c2, 'KON123');
@@ -370,7 +374,7 @@ await pA.waitForFunction(() => /NOTHING PICKED/.test((document.getElementById('l
 check('7 taking a tick off does not ask (only adding a role does) and the row is emptied', pA.dialogs.length === 0 && pickedRow() === '[]', JSON.stringify([pA.dialogs, pickedRow()]));
 st = await portalSignIn(p3a, 'KON123');
 check('7 the browser that was turned away signs in at the portal at once', st.entered && /KONGOWE/.test(st.name), JSON.stringify(st));
-cs = await callRegister(p3d, { phone: '0712000002', name: 'ASHA JUMA', pass: 'KON123' });
+cs = await callRegister(p3d, { phone: '0712000002', staffId: 'DFO/004/2026', pass: 'KON123' });
 check('7 and registers at HOPE Calls', cs.entered, JSON.stringify(cs));
 const usersBefore = usersNow();
 await callOpen(pC2);

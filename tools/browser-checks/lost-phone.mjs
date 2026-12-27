@@ -13,6 +13,13 @@
         the app to keep reporting (setOfficerCode with the code, never with ''), every screen "could not load", and NOTHING on the page says the phone
         was reported lost;
      4. THE LOST PHONE'S OWN HOPE CALLS: it boots, shows no customer, shows a plain name and role, and its position still reaches the server;
+     4W. THE SAME PHONE, OPENED AFTER A FRIDAY ("always autologout all devices on fridays", handbook Part 211; put right in Part 335): both of its
+         pages ask the server before they sign out and are kept -- still signed in, the code and its stamp kept, the app never told to stop --
+         while an ordinary person's phone beside it is signed out exactly as before; a page left open across the turn stays too; and with no
+         answer from the server the lost phone drops NOTHING and carries on once the server is back;
+     4X. EACH PAGE ALONE: a phone on which only HOPE Calls is opened after a Friday, and a HOPE Calls page that was open when the week turned.
+         An ordinary handset is signed out as it always was in each (the start of the page tells the app nothing; an open page tells it nobody
+         is in; one question is asked and nothing else), and the lost phone stays in both;
      4L. HOPE LIVE IS GONE (handbook Part 185; as merged in #860 the wall page printed a lost phone's marked name and team: Part 181, addendum 1):
          its old address is the front door, and what is left of its door answers the lost code what it answers everybody;
      5. OFFICER LOCATIONS shows the lost phones first: the code (when it was last heard, what it asked, from which network address) and the handset
@@ -36,6 +43,7 @@ const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
 const { supabase } = await import(path.join(ROOT, 'api/_lib/supabase.js'));
 const L = await import(path.join(ROOT, 'api/_lib/lost-phone.js'));
+const { lastFridayKey } = await import(path.join(ROOT, 'api/_lib/time.js'));
 const { createServer } = await import(path.join(ROOT, 'server.js'));
 
 const DEV = 'a0123456789abcdef';
@@ -58,6 +66,9 @@ const db = fakeDb({
   call_users: [
     { user_id: 'Uzed', device_id: DEV, name: 'ZED M', role: 'OPM', team: null, is_leader: true, leader_teams: ['KONGOWE', 'MBAGALA'], active: true, phone: '0700000001',
       last_sync: new Date(Date.now() - 4 * 3600000).toISOString(), last_ts: 0, last_lat: null, last_lng: null, last_loc_acc: null, last_loc_at: null, registered_at: '2026-10-01T00:00:00.000Z' },
+    // an ordinary officer's handset, for the control of section 4W: it is signed out at the turn of the week exactly as before
+    { user_id: 'Uord', device_id: 'b0123456789abcdef', name: 'DEMO OFFICER ONE', role: 'OFFICER', team: 'KONGOWE', is_leader: false, leader_teams: null, active: true, phone: '0700000002',
+      last_sync: null, last_ts: 0, last_lat: null, last_lng: null, last_loc_acc: null, last_loc_at: null, registered_at: '2026-10-01T00:00:00.000Z' },
   ],
   call_logs: [],
   followup_status: [
@@ -98,7 +109,7 @@ await admin.waitForSelector('#code');
 await admin.fill('#code', 'ADM1');
 await admin.click('#inBtn');
 await admin.waitForFunction(() => typeof S === 'object' && !!S.me);
-await admin.evaluate(() => go('settings'));
+await admin.evaluate(() => go('usermgmt'));                    // the access codes card lives on User management (it was on Settings when this check was written)
 await admin.waitForSelector('button[data-code="OPM111"]');
 await admin.click('button[data-code="OPM111"]');
 await admin.waitForSelector('#kLost');
@@ -120,7 +131,7 @@ const list = await admin.evaluate(() => Array.prototype.map.call(document.queryS
   const tr = b.closest('tr'); return { code: b.getAttribute('data-code'), text: tr.innerText.replace(/\s+/g, ' ') }; }).filter(x => x.code.indexOf('OPM') === 0 || x.code.indexOf('ZED') === 0));
 const oldRow = list.find(x => x.code === 'OPM111'), newRow = list.find(x => x.code === 'ZEDNEW7');
 check('1e. the list shows the old code as a lost phone', !!oldRow && /Lost phone/.test(oldRow.text) && /ZED M \(SIMU IMEPOTEA\)/.test(oldRow.text) && !/KONGOWE/.test(oldRow.text), oldRow && oldRow.text);
-check('1f. and a new row for the person, with the role and teams they held', !!newRow && /ZED M OPM KONGOWE, MBAGALA/.test(newRow.text), newRow && newRow.text);
+check('1f. and a new row for the person, with the role and teams they held (the teams are the table\'s last column)', !!newRow && /^ZED M OPM\b/.test(newRow.text) && /KONGOWE, MBAGALA$/.test(newRow.text.trim()), newRow && newRow.text);
 check('1g. on the server: the old code is the lost phone\'s, the code itself unchanged, its last position kept',
   L.isLostRole(codeRow('OPM111').role) && codeRow('OPM111').last_lat === -6.8 && codeRow('ZEDNEW7').role === 'OPM' && codeRow('GMO111').supervisor === 'ZEDNEW7');
 await shot(admin, 'lost-2-list.png');
@@ -139,14 +150,16 @@ const officerCodes = [];
 const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 800 }, geolocation: { latitude: -6.7512, longitude: 39.2534, accuracy: 18 }, permissions: ['geolocation'],
   userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-A135F Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.0.0 Mobile Safari/537.36' });
 await phoneCtx.exposeFunction('noteOfficerCode_', c => { officerCodes.push(String(c)); });
-await phoneCtx.addInitScript(([devId]) => {
+await phoneCtx.addInitScript(([devId, wk]) => {
   window.HopeCalls = {
     getDeviceId: () => devId, getCalls: () => '[]', setWatermark: () => {}, hasCallLogPermission: () => '1', getManufacturer: () => 'Tecno',
     isIgnoringBatteryOptimizations: () => '1', requestIgnoreBatteryOptimizations: () => {},
     setOfficerCode: c => { try { window.noteOfficerCode_(c); } catch (e) {} },
   };
-  try { if (!localStorage.getItem('hopeCode')) localStorage.setItem('hopeCode', 'OPM111'); } catch (e) {}
-}, [DEV]);
+  // as the phone's own last sign-in left it: the code, and the stamp of the week it was typed in (the portal's and HOPE Calls' own keys; a page with no stamp of
+  // this week signs itself out: the Friday sign-out)
+  try { if (!localStorage.getItem('hopeCode')) { localStorage.setItem('hopeCode', 'OPM111'); localStorage.setItem('hopeCodeWeek', wk); localStorage.setItem('hcWeek', wk); } } catch (e) {}
+}, [DEV, lastFridayKey(Date.now())]);
 const sent = [];
 phoneCtx.on('response', async r => { if (/\/api\/(me|portal|call)\b/.test(r.url())) { let fn = null; try { fn = JSON.parse(r.request().postData() || '{}').fn || null; } catch (e) {} sent.push({ url: r.url().replace(base, '').split('?')[0], fn, status: r.status() }); } });
 const pp = await pageOf(phoneCtx, 'lost portal');
@@ -192,6 +205,207 @@ check('4g. the call door answered it 200 for the boot, the lists and the positio
   JSON.stringify(callSent.slice(0, 12)));
 check('4h. and a sync that carried no call still stamped when the phone was last heard', !!lostRow && !!lostRow.last_sync && (Date.now() - Date.parse(lostRow.last_sync)) < 60000, lostRow && String(lostRow.last_sync));
 await shot(pc, 'lost-5-phone-calls.png');
+
+/* ---------------------------------------------------------------------------------------------- 4W. the lost phone, opened after a Friday */
+/* "always autologout all devices on fridays" (handbook Part 211): a page whose stamp is not this week's signs itself out. A phone marked lost is the one device
+   that must NOT: a sign-out drops the code and tells the app to stop its position service, and that is the end of the watch. So the same phone again, as its
+   last sign-in of LAST week left it. And an ordinary person's phone beside it, which is signed out exactly as before. */
+const LAST_WEEK = lastFridayKey(Date.now() - 7 * 86400000);
+const weekPhone = async (code, devId, codesHeard, stamp = LAST_WEEK) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 }, geolocation: { latitude: -6.7512, longitude: 39.2534, accuracy: 18 }, permissions: ['geolocation'],
+    userAgent: 'Mozilla/5.0 (Linux; Android 13; SM-A135F Build/TP1A.220624.014; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.0.0 Mobile Safari/537.36' });
+  await ctx.exposeFunction('noteOfficerCode_', c => { codesHeard.push(String(c)); });
+  await ctx.addInitScript(([dev, c, wk]) => {
+    window.HopeCalls = {
+      getDeviceId: () => dev, getCalls: () => '[]', setWatermark: () => {}, hasCallLogPermission: () => '1', getManufacturer: () => 'Tecno',
+      isIgnoringBatteryOptimizations: () => '1', requestIgnoreBatteryOptimizations: () => {},
+      setOfficerCode: x => { try { window.noteOfficerCode_(x); } catch (e) {} },
+    };
+    try { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('hopeCode', c); localStorage.setItem('hopeCodeWeek', wk); localStorage.setItem('hcWeek', wk); } } catch (e) {}
+  }, [devId, code, stamp]);
+  ctx.asks = [];                                                 // what this phone asked the server, and what it was answered
+  ctx.on('response', async r => {
+    if (!/\/api\/(me|call)\b/.test(r.url())) return;
+    let fn = null, body = '';
+    try { fn = JSON.parse(r.request().postData() || '{}').fn || null; } catch (e) {}
+    try { body = await r.text(); } catch (e) {}
+    ctx.asks.push({ url: r.url().replace(base, ''), fn, status: r.status(), body: body.slice(0, 400) });
+  });
+  return ctx;
+};
+const weekAsks = ctx => ctx.asks.filter(a => a.fn === 'api_callWeek' || /[?&]wk=1\b/.test(a.url));
+const THIS_WEEK = lastFridayKey(Date.now());
+const portalAfter = async page => {
+  await page.goto(base + '/portal');
+  await page.waitForFunction(() => (typeof S === 'object' && !!S.me) || ((document.getElementById('inErr') || {}).textContent || '').trim().length > 0, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(2000);
+  return page.evaluate(() => ({ in: typeof S === 'object' && !!S.me, name: (document.getElementById('meName') || {}).textContent || '', stored: localStorage.getItem('hopeCode'),
+    week: localStorage.getItem('hopeCodeWeek'), err: ((document.getElementById('inErr') || {}).textContent || '').replace(/\s+/g, ' ').trim(), body: document.body.innerText.replace(/\s+/g, ' ') }));
+};
+const lostHeard = [];
+const lostWeekCtx = await weekPhone('OPM111', DEV, lostHeard);
+const lw = await pageOf(lostWeekCtx, 'lost portal, a Friday later');
+const lws = await portalAfter(lw);
+check('4W-a. opened after a Friday, the lost phone\'s portal page is STILL signed in: the Friday sign-out does not end the watch', lws.in === true, JSON.stringify(lws).slice(0, 300));
+check('4W-b. it kept the code, and its stamp is this week\'s now', lws.stored === 'OPM111' && lws.week === lastFridayKey(Date.now()), JSON.stringify([lws.stored, lws.week]));
+check('4W-c. and the app was told to go on with the code, never to stop', lostHeard.length > 0 && lostHeard.every(c => c === 'OPM111'), JSON.stringify(lostHeard));
+check('4W-d. nothing on the page says the phone was reported lost, and nothing says a new week has begun', !SECRET.test(lws.body) && !/new week has begun|Wiki mpya imeanza/i.test(lws.body), lws.body.slice(0, 200));
+await shot(lw, 'lost-7-a-friday-later.png');
+const ordHeard = [];
+const ordWeekCtx = await weekPhone('GMO111', 'b0123456789abcdef', ordHeard);
+const ow = await pageOf(ordWeekCtx, 'an ordinary phone, a Friday later');
+const ows = await portalAfter(ow);
+check('4W-e. an ordinary person\'s phone opened after a Friday is signed out exactly as before: the words, the code dropped', ows.in === false && ows.stored === null && /A new week has begun: please sign in again/.test(ows.err) && /Wiki mpya imeanza/.test(ows.err), JSON.stringify(ows).slice(0, 300));
+check('4W-f. and the app was told there is nobody signed in', ordHeard.length > 0 && ordHeard[ordHeard.length - 1] === '', JSON.stringify(ordHeard));
+await shot(ow, 'lost-8-ordinary-a-friday-later.png');
+const lwAsk = weekAsks(lostWeekCtx), owAsk = weekAsks(ordWeekCtx);
+check('4W-g. each page asked the server ONE question before deciding: the lost phone was told to stay, the ordinary phone to go, and neither answer says why',
+  lwAsk.length === 1 && lwAsk[0].status === 200 && /"week":"stay"/.test(lwAsk[0].body) && owAsk.length === 1 && owAsk[0].status === 200 && /^\{"ok":false,"week":"out"\}$/.test(owAsk[0].body)
+    && !SECRET.test(lwAsk[0].body + owAsk[0].body), JSON.stringify([lwAsk, owAsk]).slice(0, 400));
+
+/* HOPE CALLS ON THE SAME TWO PHONES, A FRIDAY LATER. A new tab of each phone, as its last sign-in of last week left it. */
+const lostRowNow = () => db._dump('call_users').find(r => L.isLostRole(r.role));
+const beatBefore = Date.parse(lostRowNow().last_loc_at || 0) || 0;
+await new Promise(r => setTimeout(r, 30));
+const lc = await pageOf(lostWeekCtx, 'lost calls, a Friday later');
+await lc.goto(base + '/call');
+await lc.waitForFunction(() => typeof S === 'object' && !!S.entered, null, { timeout: 15000 }).catch(() => {});
+await lc.waitForTimeout(6500);                     // the first look at the position is four seconds after the first screen
+const callState = page => page.evaluate(() => ({ entered: typeof S === 'object' && !!S.entered, reg: !document.getElementById('scrRegister').classList.contains('hide'),
+  note: !document.getElementById('bootErr').classList.contains('hide'), week: localStorage.getItem('hcWeek'), out: localStorage.getItem('hcLoggedOut'), code: localStorage.getItem('hopeCode'),
+  body: document.body.innerText.replace(/\s+/g, ' ') }));
+const lcs = await callState(lc);
+const lcAsk = lostWeekCtx.asks.filter(a => a.fn === 'api_callWeek');
+check('4W-h. HOPE Calls on the lost phone, opened after a Friday: it asked the one small question and was told to stay, in two fields that say nothing of why',
+  lcAsk.length === 1 && lcAsk[0].status === 200 && /^\{"ok":true,"week":"stay"\}$/.test(lcAsk[0].body), JSON.stringify(lcAsk));
+check('4W-i. it is STILL registered and entered: no registration screen, not marked signed out, its stamp this week\'s now', lcs.entered === true && lcs.reg === false && lcs.out !== '1' && lcs.week === THIS_WEEK,
+  JSON.stringify({ ...lcs, body: lcs.body.slice(0, 80) }));
+check('4W-j. the portal\'s kept code is still on the phone, and the app was never told to stop', lcs.code === 'OPM111' && lostHeard.every(c => c === 'OPM111'), JSON.stringify([lcs.code, lostHeard]));
+check('4W-k. nothing on it says the phone was reported lost or that a new week has begun, and no customer is on it', !SECRET.test(lcs.body) && !/new week|Wiki mpya/i.test(lcs.body) && !/CUST ONE|CUST TWO|KONGOWE|MBAGALA/.test(lcs.body),
+  (lcs.body.match(SECRET) || [''])[0] + ' ' + lcs.body.slice(0, 160));
+check('4W-l. and its position still reaches the server, on the lost handset\'s own row, after the Friday', (Date.parse(lostRowNow().last_loc_at || 0) || 0) > beatBefore
+  && lostWeekCtx.asks.some(a => a.fn === 'api_callBeat' && a.status === 200), String(lostRowNow().last_loc_at) + ' against ' + new Date(beatBefore).toISOString());
+await shot(lc, 'lost-9-phone-calls-a-friday-later.png');
+
+const oc = await pageOf(ordWeekCtx, 'an ordinary handset, a Friday later');
+const ordHeardBefore = ordHeard.length;
+await oc.goto(base + '/call');
+await oc.waitForFunction(() => !document.getElementById('scrRegister').classList.contains('hide'), null, { timeout: 15000 }).catch(() => {});
+await oc.waitForTimeout(800);
+const ocs = await callState(oc);
+const ocAsk = ordWeekCtx.asks.filter(a => a.fn === 'api_callWeek');
+check('4W-m. an ordinary officer\'s handset opened after a Friday asks the same question, is told to go, and is signed out exactly as before: the registration screen',
+  ocAsk.length === 1 && ocAsk[0].status === 200 && /^\{"ok":true,"week":"out"\}$/.test(ocAsk[0].body) && ocs.reg === true && ocs.entered === false && ocs.out === '1' && ocs.code === null,
+  JSON.stringify([ocAsk, { ...ocs, body: ocs.body.slice(0, 80) }]).slice(0, 400));
+check('4W-n. the app, told by the system page already that nobody is signed in, is told nothing more by this start (the start of HOPE Calls never told the app: 4X-b)',
+  ordHeard[ordHeard.length - 1] === '' && ordHeard.length === ordHeardBefore, JSON.stringify([ordHeard, ordHeardBefore]));
+await shot(oc, 'lost-10-ordinary-calls-a-friday-later.png');
+await oc.reload();
+await oc.waitForFunction(() => !document.getElementById('scrRegister').classList.contains('hide'), null, { timeout: 15000 }).catch(() => {});
+await oc.waitForTimeout(600);
+check('4W-o. opened again while it is signed out, it asks nothing more and shows the registration screen at once',
+  ordWeekCtx.asks.filter(a => a.fn === 'api_callWeek').length === 1 && (await callState(oc)).reg === true, JSON.stringify(ordWeekCtx.asks.filter(a => a.fn === 'api_callWeek').length));
+
+/* A PAGE LEFT OPEN ACROSS THE FRIDAY TURN: the portal's own 15-minute check carries the same question. (The check is run by hand here: nobody waits a quarter of an hour.) */
+await lw.bringToFront();
+await lw.evaluate(wk => { localStorage.setItem('hopeCodeWeek', wk); }, LAST_WEEK);
+const lwBefore = weekAsks(lostWeekCtx).filter(a => /^\/api\/me/.test(a.url)).length;
+await lw.evaluate(() => buildWatch_());
+await lw.waitForFunction(wk => localStorage.getItem('hopeCodeWeek') !== wk, LAST_WEEK, { timeout: 8000 }).catch(() => {});
+await lw.waitForTimeout(500);
+const lt = await lw.evaluate(() => ({ in: typeof S === 'object' && !!S.me, stored: localStorage.getItem('hopeCode'), week: localStorage.getItem('hopeCodeWeek'), body: document.body.innerText.replace(/\s+/g, ' ') }));
+check('4W-p. the lost phone\'s portal page LEFT OPEN across the Friday turn: its 15-minute check asks once and it stays signed in, the code kept and stamped',
+  lt.in === true && lt.stored === 'OPM111' && lt.week === THIS_WEEK && !/new week has begun|Wiki mpya imeanza/i.test(lt.body) && weekAsks(lostWeekCtx).filter(a => /^\/api\/me/.test(a.url)).length === lwBefore + 1
+    && lostHeard.every(c => c === 'OPM111'), JSON.stringify({ ...lt, body: lt.body.slice(0, 80) }));
+const openCtx = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+const oo = await pageOf(openCtx, 'an ordinary open tab at the Friday turn');
+await oo.goto(base + '/portal');
+await oo.waitForSelector('#code');
+await oo.fill('#code', 'GMO111');
+await oo.click('#inBtn');
+await oo.waitForFunction(() => typeof S === 'object' && !!S.me);
+await oo.evaluate(wk => { localStorage.setItem('hopeCodeWeek', wk); }, LAST_WEEK);
+await oo.evaluate(() => buildWatch_());
+await oo.waitForFunction(() => /new week has begun/i.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+const oos = await oo.evaluate(() => ({ body: document.body.innerText.replace(/\s+/g, ' '), stored: localStorage.getItem('hopeCode'), week: localStorage.getItem('hopeCodeWeek') }));
+check('4W-q. an ordinary person\'s open tab at the Friday turn is signed out by the same full-page message as before, the code dropped',
+  /A new week has begun/.test(oos.body) && /Wiki mpya imeanza/.test(oos.body) && oos.stored === null && oos.week === null, JSON.stringify(oos).slice(0, 300));
+await shot(oo, 'lost-11-ordinary-open-tab.png');
+
+/* NO ANSWER FROM THE SERVER AT THE TURN OF THE WEEK: the lost phone drops nothing, on either page, and carries on once the server is back. */
+const quietHeard = [];
+const quietCtx = await weekPhone('OPM111', DEV, quietHeard);
+let quiet = true;
+await quietCtx.route('**/api/me**', route => (quiet ? route.abort() : route.continue()));
+await quietCtx.route('**/api/call', (route, req) => { let fn = null; try { fn = JSON.parse(req.postData() || '{}').fn; } catch (e) {} return quiet && fn === 'api_callWeek' ? route.abort() : route.continue(); });
+const qp = await pageOf(quietCtx, 'lost portal, a Friday later, no answer');
+const qps = await portalAfter(qp);
+check('4W-r. the lost phone\'s portal page with NO answer from the server drops nothing: the code and its stamp are kept, the app is not told to stop, and the sign-in box shows the week\'s words',
+  qps.in === false && qps.stored === 'OPM111' && qps.week === LAST_WEEK && quietHeard.every(c => c !== '') && /A new week has begun: please sign in again/.test(qps.err) && !SECRET.test(qps.body),
+  JSON.stringify({ ...qps, body: qps.body.slice(0, 80) }) + ' ' + JSON.stringify(quietHeard));
+await shot(qp, 'lost-12-portal-no-answer.png');
+const qc = await pageOf(quietCtx, 'lost calls, a Friday later, no answer');
+await qc.goto(base + '/call');
+await qc.waitForFunction(() => !document.getElementById('bootErr').classList.contains('hide'), null, { timeout: 25000 }).catch(() => {});
+await qc.waitForTimeout(400);
+const qcs = await callState(qc);
+check('4W-s. HOPE Calls on the lost phone with NO answer drops nothing either: the "server is not answering" note and its button, no registration screen, not marked signed out, the kept code untouched',
+  qcs.note === true && qcs.reg === false && qcs.entered === false && qcs.out !== '1' && qcs.code === 'OPM111' && qcs.week === LAST_WEEK && quietHeard.every(c => c !== '') && /Try again/.test(qcs.body),
+  JSON.stringify({ ...qcs, body: qcs.body.slice(0, 120) }) + ' ' + JSON.stringify(quietHeard));
+await shot(qc, 'lost-13-calls-no-answer.png');
+quiet = false;
+await qc.click('#bootRetry', { timeout: 5000 }).catch(() => {});      // a page that shows no note fails the point below; it does not stop the check
+await qc.waitForFunction(() => typeof S === 'object' && !!S.entered, null, { timeout: 15000 }).catch(() => {});
+const qcs2 = await callState(qc);
+check('4W-t. the server back, Try again carries on: entered, still registered, stamped with this week', qcs2.entered === true && qcs2.reg === false && qcs2.out !== '1' && qcs2.week === THIS_WEEK, JSON.stringify({ ...qcs2, body: qcs2.body.slice(0, 80) }));
+await qp.bringToFront();
+await qp.evaluate(wk => { localStorage.setItem('hopeCodeWeek', wk); }, LAST_WEEK);      // the portal page, opened again with the server back
+const qps2 = await portalAfter(qp);
+check('4W-u. and the portal page opened again is signed in without anything being typed, the app told to go on with the code', qps2.in === true && qps2.stored === 'OPM111' && qps2.week === THIS_WEEK && quietHeard.length > 0 && quietHeard.every(c => c === 'OPM111'),
+  JSON.stringify({ ...qps2, body: qps2.body.slice(0, 80) }) + ' ' + JSON.stringify(quietHeard));
+
+/* ---------------------------------------------------------------------------------------------- 4X. each page ALONE, and HOPE Calls left open across the turn */
+/* A phone on which ONLY HOPE Calls is opened after a Friday, and a HOPE Calls page that was open when the week turned and is looked at again. Before
+   Part 335 the first signed the handset out and dropped the kept code WITHOUT telling the app (the start of the page runs before brand.js is read),
+   and the second signed out and told the app to stop. For an ordinary handset both are what they were, one small question later; a lost phone stays. */
+const aloneOf = async (code, dev, stamp) => { const heard = [], ctx = await weekPhone(code, dev, heard, stamp), page = await pageOf(ctx, 'alone ' + code + ' ' + stamp); return { heard, ctx, page }; };
+const fnsOf = (ctx, from) => ctx.asks.slice(from || 0).map(a => a.fn || 'me');
+const bare = st => ({ ...st, body: '' });
+const ORD_DEV = 'b0123456789abcdef';
+const a1 = await aloneOf('GMO111', ORD_DEV, LAST_WEEK);
+await a1.page.goto(base + '/call');
+await a1.page.waitForFunction(() => !document.getElementById('scrRegister').classList.contains('hide'), null, { timeout: 15000 }).catch(() => {});
+await a1.page.waitForTimeout(2500);
+const a1s = await callState(a1.page);
+check('4X-a. an ordinary handset on which ONLY HOPE Calls is opened after a Friday: one question, told to go, the registration screen, the kept code dropped',
+  JSON.stringify(fnsOf(a1.ctx)) === '["api_callWeek"]' && a1s.reg === true && a1s.entered === false && a1s.out === '1' && a1s.code === null, JSON.stringify([fnsOf(a1.ctx), bare(a1s)]));
+check('4X-b. and its start told the app NOTHING, as the start never did (the system page, or a page that was open, is what tells the app)', a1.heard.length === 0, JSON.stringify(a1.heard));
+const a2 = await aloneOf('OPM111', DEV, LAST_WEEK);
+await a2.page.goto(base + '/call');
+await a2.page.waitForFunction(() => typeof S === 'object' && !!S.entered, null, { timeout: 15000 }).catch(() => {});
+await a2.page.waitForTimeout(1500);
+const a2s = await callState(a2.page);
+check('4X-c. the lost phone on which ONLY HOPE Calls is opened after a Friday: the question comes first and once, and it stays -- entered, registered, stamped, the kept code where it was, the app told nothing',
+  fnsOf(a2.ctx)[0] === 'api_callWeek' && fnsOf(a2.ctx).filter(f => f === 'api_callWeek').length === 1 && a2s.entered === true && a2s.reg === false && a2s.out !== '1' && a2s.code === 'OPM111'
+    && a2s.week === THIS_WEEK && a2.heard.length === 0, JSON.stringify([fnsOf(a2.ctx), bare(a2s), a2.heard]));
+const turnOf = async (code, dev) => {
+  const p = await aloneOf(code, dev, THIS_WEEK);
+  await p.page.goto(base + '/call');
+  await p.page.waitForFunction(() => typeof S === 'object' && !!S.entered, null, { timeout: 15000 }).catch(() => {});
+  await p.page.waitForTimeout(6500);                                   // past the first looks of the entry (the position, the day's figures)
+  const before = p.ctx.asks.length, entered = (await callState(p.page)).entered;
+  await p.page.evaluate(wk => { localStorage.setItem('hcWeek', wk); document.dispatchEvent(new Event('visibilitychange')); }, LAST_WEEK);   // the week turns, and the phone is looked at again
+  await p.page.waitForTimeout(3500);
+  return { ...p, entered, after: fnsOf(p.ctx, before), state: await callState(p.page) };
+};
+const t1 = await turnOf('GMO111', ORD_DEV);
+check('4X-d. an ordinary handset whose HOPE Calls was OPEN when the week turned, looked at again: it asks the ONE question and nothing else, and is signed out by the full sign-out as before -- the registration screen, the kept code dropped, the app told nobody is in',
+  t1.entered === true && JSON.stringify(t1.after) === '["api_callWeek"]' && t1.state.reg === true && t1.state.entered === false && t1.state.out === '1' && t1.state.code === null
+    && JSON.stringify(t1.heard) === '[""]', JSON.stringify([t1.entered, t1.after, bare(t1.state), t1.heard]));
+const t2 = await turnOf('OPM111', DEV);
+check('4X-e. the lost phone whose HOPE Calls was OPEN when the week turned, looked at again: the question first and once, then its sync -- still entered, registered, stamped, the app never told to stop',
+  t2.entered === true && t2.after[0] === 'api_callWeek' && t2.after.filter(f => f === 'api_callWeek').length === 1 && t2.after.includes('api_callSync') && t2.state.entered === true && t2.state.reg === false
+    && t2.state.out !== '1' && t2.state.code === 'OPM111' && t2.state.week === THIS_WEEK && t2.heard.length === 0, JSON.stringify([t2.entered, t2.after, bare(t2.state), t2.heard]));
 
 /* ---------------------------------------------------------------------------------------------- 4L. HOPE Live is gone: nothing of it can tell the phone anything */
 const lvCtx = await browser.newContext({ viewport: { width: 390, height: 800 } });

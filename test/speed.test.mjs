@@ -1277,6 +1277,13 @@ const PHONE = [
      Rule 1, counted and written down: ONE trip, an UPDATE of the row holding this device id. It
      reads nothing, because the device id is already the credential every call here rests on. */
   ['Calls: location beat', 'api_callBeat', ['DEV1', { lat: -6.7924, lng: 39.2083, locAcc: 22, locAt: 0 }], 1, 10],
+  /* THE TURN OF THE WEEK (handbook Part 335; api/_lib/lost-phone.js): the page asks this before it signs a handset out on the first opening
+     after a Friday -- its OWN request, once a week for each signed-in handset (and once for a handset that has never signed in, before its
+     registration screen), never inside sync, boot, a list or the ping. Rule 1, counted
+     and written down in call-core.js beside callWeek: ONE trip, the row holding this device id, and nothing else. The reason for it: without
+     the question a phone marked lost was signed out with all the rest, which stops the app reporting where it is. MEASURED on this book: 1 trip
+     and 1 row. A ceiling of 1 and 1: a second read here (a settings row, the teams, the access codes) fails it. */
+  ['Calls: the week\'s question', 'api_callWeek', ['DEV1'], 1, 1],
   /* THE CUSTOMER'S POINT (db/RUN-ME-2026-10-18b-location-party.sql), pressed Location on a card:
      its OWN request, a few a day per officer, never inside sync, boot or a list. Rule 1, counted
      and written down: the device lookup every call here makes, the team scope (the registry read

@@ -15,7 +15,7 @@ import { collectedOf } from './recovery.js';
 import { expdfMine } from './expdf.js';
 import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
-import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM } from './lost-phone.js';
+import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM, weekWord } from './lost-phone.js';
 import { staffIdClaim, takeStaffId, STAFF_ID_TAKEN_PHONE, STAFF_ID_NAME_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN, CALL_ID_NAME } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 import { ownIdRoles, ownIdRolesKnown, ownIdRole, joinCred, OWN_ID_KEY, OWN_ID_WORDS } from './own-id.js';
@@ -4126,6 +4126,26 @@ async function callBeat(db, [dev, fix], nowMs) {
 }
 
 /* =======================================================================================
+   THE TURN OF THE WEEK, ASKED BY A HANDSET (lost-phone.js, handbook Part 335).
+
+   Since 13 Dec 2026 the page signs a handset out at the turn of the week by its own clock (handbook Part 211), and a lost phone's handset was
+   signed out with all the rest: it stopped syncing and sending its position, the portal's kept code went with it, and a page that had been open
+   across the turn told the app's background service to stop as well. The page now asks first, and this is the whole answer: WEEK_STAY for a
+   handset registered as a lost phone, WEEK_OUT for every other handset (one registered to nobody, or switched off, included), which is then
+   signed out exactly as before. It says nothing of why.
+
+   READS ADDED TO /api/call: ONE, on this function alone -- the handset's own row, by its device id, the read every other call here begins with.
+   Nothing is added to the boot, the sync, a list or the ping. A handset whose week has turned, and that is not already signed out, asks: once a
+   week each, at whatever moment that handset is next on screen, and not again that week once it is answered. A handset that has never signed
+   in asks once, before its registration screen. A database that cannot answer is an error, never "out": the page then drops nothing and asks
+   again.
+   ======================================================================================= */
+async function callWeek(db, [dev]) {
+  const cu = await userByDeviceSoft(db, dev);
+  return { ok: true, week: weekWord(!!cu && isLostRole(cu.role)) };
+}
+
+/* =======================================================================================
    FIND A CUSTOMER ANYWHERE IN THE BOOK -- the search behind the phone's search box.
 
      "searching through call app can bring a customer card from the latest expected or default
@@ -4386,6 +4406,7 @@ const HANDLERS = {
   api_callNotifications: callNotifications,
   api_callNotifSeen: callNotifSeen,
   api_callBeat: callBeat,
+  api_callWeek: callWeek,
   api_callCustPin: custPin,
   api_callFollowupPhotoAdd: followupPhotoAdd,       // one last answer, in words: pictures are taken from a follow-up imprest now (Part 243)
   api_callFoTraining: foTraining,

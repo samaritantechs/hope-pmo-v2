@@ -1039,8 +1039,9 @@ function deviceId(){
    compares it again on its own tick. No handset has ever stored this key before today, so the
    very first check anywhere forces registration again -- which, for a field officer, means the
    phone+staff-ID gate (register()) runs again too, catching a stale number the SMS file would
-   otherwise have kept sending to -- and the same check fires every Friday after that, with
-   nothing read or written on the server for it at all. */
+   otherwise have kept sending to -- and the same check fires every Friday after that, with no
+   cron and no settings row. Since Part 335 the server is asked one small question before the
+   handset is signed out (weekTurned_ below). */
 function lastFridayKey_(){
   var iso = new Date(Date.now()+3*3600*1000).getUTCDay() || 7;        // Mon=1..Sun=7, EAT
   var d = new Date(Date.now()+3*3600*1000);
@@ -1048,6 +1049,45 @@ function lastFridayKey_(){
   return d.toISOString().slice(0,10);
 }
 function weekStillOk_(){ var had = null; try { had = localStorage.getItem('hcWeek'); } catch(e){} return had === lastFridayKey_(); }
+/* THE SERVER IS ASKED BEFORE A HANDSET IS SIGNED OUT AT THE TURN OF THE WEEK (handbook Part 335). The three places that check the week (boot, the
+   sync tick, the return to the foreground) used to call doLogout() on the handset's own clock alone. They now ask one small question first
+   (api_callWeek: the handset's own row and nothing else), because a handset the server keeps is never signed out; every other handset is answered
+   'out' and is signed out by the same doLogout() as before. Its own request, with a short deadline and one more try: the answer is 'stay', 'out'
+   (also from an older server, which does not know the question), or '' when nothing that can be trusted came back -- then NOTHING is dropped,
+   and it is asked again at the next start, tick or return. */
+var weekAsking_ = false, weekStart_ = false;   // weekStart_: true only while the START's own week sign-out runs (doLogout reads it)
+function weekSaid_(x){
+  var b = (x && x.body) || {}, s = (x && x.status) || 0, ok = s >= 200 && s < 300;
+  if (ok && b.week === 'stay') return 'stay';
+  return (ok && b.week === 'out') || (s === 400 && b.ok === false) ? 'out' : '';
+}
+function weekAsk_(done, again){
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, over = false;
+  function end(a){ if (over) return; over = true; clearTimeout(timer); if (a === '' && !again) weekAsk_(done, true); else done(a); }
+  var timer = setTimeout(function(){ if (ctl) ctl.abort(); end(''); }, 8000);
+  fetch((window.HC_API_BASE || '') + '/api/call', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fn: 'api_callWeek', args: [DEV], workspace: S.workspace, code: S.wsCode, via: hopeVia_() }),
+    signal: ctl ? ctl.signal : undefined
+  }).then(readJson_).then(function(x){ end(weekSaid_(x)); }, function(){ end(''); });
+}
+/** The week has turned on this handset: ask, then stay (onStay), sign out as before, or -- with no answer -- leave everything as it is (onNone).
+    atStart = asked by the start of the page: its sign-out is the one the start always made (see weekStart_ in doLogout). */
+function weekTurned_(onStay, onNone, atStart){
+  weekAsking_ = true;
+  weekAsk_(function(a){
+    weekAsking_ = false;
+    if (a === 'stay' || weekStillOk_()) { try { localStorage.setItem('hcWeek', lastFridayKey_()); } catch(e){} if (onStay) onStay(); }
+    else if (a === 'out') { weekStart_ = atStart === true; try { doLogout(); } finally { weekStart_ = false; } }
+    else if (onNone) onNone();
+  });
+}
+/** The week's check of a handset that is open (the sync tick, the return to the foreground): true = carry on with the sync. */
+function weekOpenOk_(){
+  if (weekStillOk_()) return true;
+  if (!weekAsking_) weekTurned_(doSync);
+  return false;
+}
 
 /* ================= state ================= */
 var DEV = deviceId();
@@ -1209,11 +1249,11 @@ function startSyncLoop(){
   /* THE WEEKLY SIGN-OUT, for a handset left open across the Friday boundary (lastFridayKey_
      above): checked on this same tick and on the return-to-foreground check right below, before
      ever trying doSync() -- a handset that stays open all week is caught within one sync
-     interval of the boundary, same as a reload would catch it at once. */
-  S.syncTimer = setInterval(function(){ if (!document.hidden) { if (!weekStillOk_()) { doLogout(); return; } doSync(); } }, Math.max(60, S.syncEverySec||300) * 1000);
+     interval of the boundary (weekOpenOk_ asks the server first, and syncs only if it stays). */
+  S.syncTimer = setInterval(function(){ if (!document.hidden) { if (!weekOpenOk_()) return; doSync(); } }, Math.max(60, S.syncEverySec||300) * 1000);
   if (!syncVisListenerAdded) {
     syncVisListenerAdded = true;
-    document.addEventListener('visibilitychange', function(){ if (!document.hidden && S.boot) { if (!weekStillOk_()) { doLogout(); return; } doSync(); } });
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden && S.boot) { if (!weekOpenOk_()) return; doSync(); } });
   }
   $('#syncPill').onclick = doSync;
 }
@@ -1372,7 +1412,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-26-a';
+var CALL_BUILD = '2026-12-27-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1507,13 +1547,19 @@ function setLogo_(url, instant){
   });
 }
 
-function boot(){
-  /* A NEW WEEK HAS BEGUN SINCE THIS HANDSET LAST SIGNED IN: straight to the registration screen,
-     before even the warm cache is read -- doLogout() is the existing, full "sign out of HOPE
-     Calls and the portal" function (it already sets hcLoggedOut, which the storage-event
-     listener already carries to any other open tab of the same browser). See lastFridayKey_
-     above. */
-  if (!weekStillOk_()) { doLogout(); return; }
+function boot(weekKept){
+  /* A NEW WEEK HAS BEGUN SINCE THIS HANDSET LAST SIGNED IN: the server is asked (weekTurned_ above) before even the warm cache is read, and
+     unless it keeps the handset, doLogout() -- the existing, full "sign out of HOPE Calls and the portal" function (it already sets
+     hcLoggedOut, which the storage-event listener already carries to any other open tab of the same browser) -- shows the registration
+     screen, as before. With no answer nothing is dropped: the "server is not answering" note and its button are the way on. A handset
+     that is already signed out holds nothing to keep and is not asked: it goes the old road at once. See lastFridayKey_ above. */
+  if (weekKept !== true && !weekStillOk_()) {
+    var wasOut = false;
+    try { wasOut = localStorage.getItem('hcLoggedOut') === '1'; } catch(e){}
+    if (wasOut) { doLogout(); return; }
+    weekTurned_(function(){ boot(true); }, function(){ var spin = $('#bootSpin'); if (spin) spin.classList.add('hide'); $('#bootErr').classList.remove('hide'); }, true);
+    return;
+  }
   loadCacheFromDevice_();
   var loggedOut = false;
   try { loggedOut = localStorage.getItem('hcLoggedOut') === '1'; } catch(e){}
@@ -1584,8 +1630,11 @@ function doLogout(){
   try { localStorage.setItem('hcLoggedOut', '1'); } catch(e){}
   try { if (window.ClaudianPMO) ClaudianPMO.hide(); } catch(e){}      // the helper belongs to the person who is in
   /* SIGNING OUT HERE SIGNS OUT OF THE PORTAL TOO -- "since we enabled single login but the logouts are still multiple":
-     the portal signs in from hopeCode, so it goes with this (brand.js, HOPESession). */
-  try { if (window.HOPESession) HOPESession.clearPortal(); else localStorage.removeItem('hopeCode'); } catch(e){}
+     the portal signs in from hopeCode, so it goes with this (brand.js, HOPESession).
+     THE WEEK'S SIGN-OUT AT THE START OF THE PAGE (weekStart_) STAYS WHAT IT WAS. It always ran before brand.js was read, so it dropped the kept code
+     and told neither the app nor the helper; the server's answer now arrives after brand.js is in, and the sign-out it orders is that same one, no
+     more (handbook Part 335: everybody but a lost phone is signed out exactly as before). */
+  try { if (window.HOPESession && !weekStart_) HOPESession.clearPortal(); else localStorage.removeItem('hopeCode'); } catch(e){}
   if (S.syncTimer) { clearInterval(S.syncTimer); S.syncTimer = null; }
   S.boot = null; S.entered = false; S.cache = {}; S.cacheAt = {}; S.fetching = {}; S.rows = []; S.q = ''; S.view = 'today'; S.repData = null; S.curRef = null;
   try { if (window.FD && FD.forget) FD.forget(); } catch(e){}             // the next person on this handset is not this driver
@@ -2162,6 +2211,9 @@ function enterApp(d){
     // to the dialler passes through here, so this is where their place gets written down.
     if (document.hidden){ saveUi_(); return; }
     if (!S.boot) return;
+    /* THE WEEK HAS TURNED (handbook Part 335): the listener above this one has asked the server whether the handset stays. Until it answers nothing
+       else is asked here, as nothing was when that listener signed the handset out on the spot; a handset that stays is synced by the answer. */
+    if (!weekStillOk_()) return;
     /* ASK THE CHEAP QUESTION, NOT THE THROTTLED ONE. This used to call loadDaySummary(false),
        which does nothing for a quarter of an hour after the last refresh -- so an officer who
        put the phone down, waited for an upload and came back saw the same figures and had no

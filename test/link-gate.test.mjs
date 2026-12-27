@@ -362,8 +362,9 @@ test('EVERY OTHER DOOR THAT TAKES A CODE ASKS IT, WITH THE REQUEST\'S OWN EVIDEN
   }
   const me = await readFile(new URL('../api/me.js', import.meta.url), 'utf8');
   const meCode = me.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/[^\n]*/g, '$1');
-  assert.match(meCode, /const user = await authCodeResolvedPortal\(req\.query\.code\);\s*if \(user\.lost\) \{[\s\S]{0,600}?\n  \}\s*await requireLinkAllowed\(supabase, user, evidenceOf\(req\)\);\s*const admin = isAdminUser\(user\);/,
-    'the sign-in asks right after it knows who it is, before anything else is read; only a lost phone\'s code is answered before it (it is never asked this)');
+  // (since handbook Part 335 two lines stand between: whether the week's question came with the request, and its answer to every code that is not a lost phone's, which reads nothing)
+  assert.match(meCode, /const user = await authCodeResolvedPortal\(req\.query\.code\);\s*const weekQ = weekAsked\(req\.query\[WEEK_ASK\]\);\s*if \(user\.lost\) \{[\s\S]{0,700}?\n  \}\s*if \(weekQ\) return \{ ok: false, week: weekWord\(false\) \};\s*await requireLinkAllowed\(supabase, user, evidenceOf\(req\)\);\s*const admin = isAdminUser\(user\);/,
+    'the sign-in asks right after it knows who it is, before anything else is read; only a lost phone\'s code is answered before it (it is never asked this), and a device whose week has turned is told to sign out before it');
 });
 
 test('THE INSTALLED APP\'S OWN BACKGROUND CODE IS NEVER TURNED AWAY: its alert poller and its location service (its position, and the month\'s strip for its bar) post to the portal\'s door with no word of a page, and are answered as before with their role ticked', async () => {

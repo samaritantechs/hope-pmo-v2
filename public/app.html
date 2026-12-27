@@ -650,9 +650,9 @@
 
   @media (max-width:560px){ .top{flex-wrap:wrap;gap:6px 8px} .top h1{order:2;flex:0 0 100%} .top #langBtn{margin-left:auto} }   /* a narrow phone: the screen's name has its own line */
 
-  /* =====================================================================================
+  /* ========================
      GLASS EDGES -- the outline of every panel, and nothing else.
-     =====================================================================================
+     ========================
        "can the app outer widgets margins be like the nowdays iphone glassed-like ones,
         not distrubing colors but only margins i think , am not sure"
 
@@ -909,15 +909,12 @@ function toast(m, bad){ var t=$('#toast'); t.textContent=m; t.className='toast'+
 function today(){ var d=new Date(Date.now()+3*3600*1000); return d.toISOString().slice(0,10); }   // EAT
 function addDays(key,n){ var d=new Date(key+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); }
 /* THE WEEKLY FORCED SIGN-OUT -- "always autologout all devices on fridays so that people memorize
-   their codes and autoupdate the numbers they fill next ... run a function to loagout all users
-   now: but in the future its every turn around of fridays so that people could always relogin" --
-   the owner. lastFridayKey_ mirrors api/_lib/time.js's lastFridayKey (there is no import across a
-   <script> tag; test/pages.test.mjs pins the two equal): the key changes once a week, exactly at
-   Friday 00:00 EAT. start() stores it the moment a sign-in (typed or restored) succeeds; the boot
-   below and buildWatch_ compare it on every later check. No browser has ever stored this key
-   before today, so the very first check anywhere logs that device out -- which is what "logout all
-   users now" asks for -- and the same check keeps firing every Friday after that, with no cron, no
-   settings row, and nothing read or written on the server for it at all. */
+   their codes and autoupdate the numbers they fill next ... its every turn around of fridays so
+   that people could always relogin" -- the owner. lastFridayKey_ mirrors api/_lib/time.js's
+   lastFridayKey (test/pages.test.mjs pins the two equal): the key changes once a week, at Friday
+   00:00 EAT. start() stores it when a sign-in (typed or restored) succeeds; the boot below and
+   buildWatch_ compare it, with no cron and no settings row. Since Part 335 the device ASKS the
+   server before it signs out (&wk=1, weekSaid_): a sign-in the server keeps is never dropped. */
 function lastFridayKey_(){
   var iso = new Date(Date.now()+3*3600*1000).getUTCDay() || 7;        // Mon=1..Sun=7, today()'s own EAT shift
   return addDays(today(), -(iso>=5 ? iso-5 : iso+2));
@@ -931,6 +928,13 @@ function weekLoggedOut_(){
     + 'Wiki mpya imeanza &mdash; umetolewa nje ili uingie tena.<br>'
     + 'A new week has begun &mdash; you have been signed out so you can sign in again.<br><br>'
     + '<a class="btn" href="/">Ingia upya / Sign in</a></div>';
+}
+/* WHAT THE SERVER SAID AT THE TURN OF THE WEEK (handbook Part 335): 'stay' = a sign-in it keeps; 'out' = everybody else (its own word, a code
+   it refuses, or an older server's ordinary answer); '' = nothing to go by (a fault, no answer): nothing is dropped and it is asked again. */
+function weekSaid_(x){
+  var b = (x && x.body) || {}, s = (x && x.status) || 0, ok = s >= 200 && s < 300;
+  if (ok && b.week === 'stay') return 'stay';
+  return (ok && (b.week === 'out' || (b.week == null && b.role != null))) || ((s === 401 || s === 403) && b.ok === false) ? 'out' : '';
 }
 /* Today as the server counts it -- on the Dar es Salaam clock, never the browser's timezone. */
 function todayKeyClient(){ return new Date(Date.now() + 3*3600*1000).toISOString().slice(0,10); }
@@ -986,7 +990,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-26-i';
+var BUILD = '2026-12-27-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1097,7 +1101,7 @@ function srvTeams_(){
 }
 
 /* THE ONE CALL THIS PORTAL EVER MAKES TO A SERVER THAT IS NOT ITS OWN.
-   =========================================================================================
+   ========================
      "I dont need to fill anything during shifting from one to other"
 
    Shift needs a batch minted on the OTHER company's register, and until this the only way
@@ -1433,9 +1437,9 @@ var NAV = [
   { id:'officerloc', div:'mgmt', label:'Mahali walipo maafisa / Officer locations', hidden: true,
     ic:'<path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>' }
 ];
-/* =====================================================================================
+/* ========================
    THE TICKS DECIDE. THERE IS NO LIST OF TABS EVERYBODY GETS ANY MORE.
-   =====================================================================================
+   ========================
      "roles assignment aint strict: user will see all allowed teams in call app but see only
       allowed navs in the system, so if empty in the system show none: the custom ticking aint
       working"
@@ -1462,9 +1466,9 @@ var NAV = [
    is the portal's nav list and nothing else. */
 var HIDDEN_VIEWS = ['findcust', 'monthreport', 'cmmonth', 'teamtrend'];
 
-/* =====================================================================================
+/* ========================
    HOPE MANAGEMENT -- the third division of the sidebar.
-   =====================================================================================
+   ========================
      "App is becoming bigger as we had hopeloan and hope pmo divisions in the left nav we now
       have to have 3 by adding hope management ... since there are many tabs not associated
       with portfolio followups."
@@ -1482,9 +1486,9 @@ var MGMT_ORDER = ['teams', 'advstaff', 'staffchg', 'recomm', 'visitchk', 'fleet'
   'commission', 'bonusplan', 'checklist', 'devlock', 'devunlock', 'perf', 'audit', 'hopeai', 'usermgmt', 'settings'];
 function isMgmtId_(id){ var n = NAV.filter(function(x){ return x.id===id; })[0]; return !!(n && n.div === 'mgmt'); }
 
-/* =====================================================================================
+/* ========================
    HOPE LOAN'S OWN NAV -- one screen per stage, gated on the HOPE LOAN TAB, not the role name.
-   =====================================================================================
+   ========================
    Every id is prefixed ln_ so it can never collide with a HOPE PMO tab id -- go(), viewKey_()
    and the view cache all key off S.view as a bare string, and this is what keeps the two
    workspaces' screens from ever being confused for one another there too.
@@ -2250,13 +2254,13 @@ function pageBusy_(){
 }
 function buildWatch_(){
   if (!S.code || !S.me) return;
-  /* THE WEEKLY SIGN-OUT, FOR A TAB THAT HAS BEEN OPEN SINCE BEFORE FRIDAY (see lastFridayKey_
-     above): checked on this same 15-minute tick, before the network, no fetch needed to decide
-     it. A reload is skipped on purpose -- the full-page message in weekLoggedOut_ is the point:
-     silently reloading to a blank box would read like the dashboard crashed. */
-  if (!weekStillOk_()) { weekLoggedOut_(); return; }
-  fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_()).then(readJson_).then(function(x){
-    var me = x && x.body;
+  /* THE WEEKLY SIGN-OUT, FOR A TAB THAT HAS BEEN OPEN SINCE BEFORE FRIDAY (lastFridayKey_ above): this 15-minute tick's own request carries the
+     week's question and the answer decides (weekSaid_). No reload: the full-page message in weekLoggedOut_ is the point. */
+  var turned = !weekStillOk_();
+  fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_() + (turned ? '&wk=1' : '')).then(readJson_).then(function(x){
+    var me = x && x.body, w = turned && !weekStillOk_() ? weekSaid_(x) : 'stay';
+    if (w !== 'stay') { if (w === 'out') weekLoggedOut_(); return; }
+    if (turned) store('hopeCodeWeek', lastFridayKey_());
     if (!me || !me.build || me.build === BUILD) return;
     S.buildBehind = me;                            // noted; applied by buildApply_ at a quiet moment
     buildApply_();
@@ -2568,7 +2572,7 @@ function cellHtml(r, c){
 }
 function isNum(c){ return c.kind==='money'||c.kind==='num'||c.kind==='pct'||c.kind==='dur'; }
 
-/* =====================================================================================
+/* ========================
    THE COLOUR RULE -- one rule, every table, the deck included.
 
      "at setting sales target I need to set early col, col and rec % targets so that those
@@ -2761,7 +2765,7 @@ function sortBarHtml(){
 /* Every table carries a serial number. These lists run to thousands of rows and get read
    aloud in meetings ("number 42..."), so position has to be visible without counting. It is
    the row's position in the CURRENT view, so it stays 1..n after a search or a re-sort. */
-/* =====================================================================================
+/* ========================
    TICKING ROWS, for the screens where the work is done to MANY rows at once.
 
      "no bulk tick/selct checkboxes on the left"
@@ -3143,7 +3147,7 @@ var JPG_UNCLIP = '.jpgshot,.jpgshot *{overflow:visible !important;max-height:non
   /* One three-hundred-character comment must not set the width of the whole image. */
   + '.jpgshot td.wrap,.jpgshot .cmt,.jpgshot .note{white-space:normal !important;max-width:420px !important;}'
 
-  /* =====================================================================================
+  /* ========================
      AND HERE IS WHAT WAS ACTUALLY MAKING THEM WIDE. It was not the tables.
 
      A picture is measured from the UNCLIPPED clone, and the widest thing in it wins. The card
@@ -5900,7 +5904,7 @@ var PCT_FROM = {   // percentage column -> [numerator field, denominator field]
      those two months are not equally good, which is why the average was misleading. */
   colPct: ['collected', 'expected'], recPct: ['recovered', 'uncollected'],
   /* THE ORODHA'S EIGHT, AND THE EARLY COLLECTION BOARD'S DAYS.
-     =====================================================================================
+     ========================
        "Collection and early collection averages perfomance of officers and everywhere on
         grand averages applicable should be by collected amount vs expected amount of all the
         current list not average of the percentages by teams. e.g teams have 100, 100 and 80%
@@ -7325,9 +7329,9 @@ function snapPut_(s){
   S.args = JSON.parse(JSON.stringify(s.args || {}));
   S.filters = JSON.parse(JSON.stringify(s.filters || {}));
 }
-/* =====================================================================================
+/* ========================
    HOPE LOAN -- the screens.
-   =====================================================================================
+   ========================
    Every request from a view below carries S.workspace (set by go(), from the view id's own
    ln_ prefix -- see isLoanId_) automatically, through the same srv() every HOPE PMO tab uses --
    there is no second fetch function, no second endpoint, and no second way any of this could
@@ -8425,21 +8429,27 @@ function wireForms(){
   applyLang(load('hopeLang') || 'sw');
   var saved = load('hopeCode');
   if (!saved) return;
-  /* A NEW WEEK HAS BEGUN SINCE THIS CODE WAS LAST TYPED IN: the server is not even asked to
-     restore it. It is cleared and the blank box shown, so the person types it again (see
-     lastFridayKey_ above). Checked BEFORE the network call: a stored code that fails this is
-     not "signed in" at all, whatever /api/me says of it. */
-  if (!weekStillOk_()) {
-    store('hopeCode', null); store('hopeCodeWeek', null); pushOfficerCode_('');
+  /* A NEW WEEK HAS BEGUN SINCE THIS CODE WAS LAST TYPED IN (lastFridayKey_ above): the device is signed out as before, but the server is asked
+     first (&wk=1), because a sign-in it keeps is never dropped (weekSaid_). The words wait under the hidden box for every other answer, and for
+     none: then the code is kept and the box is the way in. */
+  var turned = !weekStillOk_();
+  if (turned) {
     $('#inErr').textContent = 'Wiki mpya imeanza: tafadhali ingia tena. / A new week has begun: please sign in again.';
-    return;
+    setTimeout(function(){ if (!S.me) $('#signin').classList.remove('booting'); }, 6000);
   }
   S.code = saved;
   // A stored code is a signed-in device: the sign-in box is not painted while the server is asked (see #signin.booting).
   $('#signin').classList.add('booting');
-  fetch('/api/me?code='+encodeURIComponent(saved)+'&zone=1&via='+hopeVia_())
+  fetch('/api/me?code='+encodeURIComponent(saved)+'&zone=1&via='+hopeVia_()+(turned ? '&wk=1' : ''))
     .then(readJson_)
     .then(function(x){
+      if (turned) {
+        if (weekStillOk_()) { if (!S.me) location.reload(); return; }   // signed in again meanwhile: here, or in another tab
+        var w = weekSaid_(x);
+        if (w === 'out') { store('hopeCode', null); store('hopeCodeWeek', null); pushOfficerCode_(''); S.code = ''; }
+        if (w !== 'stay') { $('#signin').classList.remove('booting'); return; }
+        $('#inErr').textContent = '';
+      }
       if (x.status>=200 && x.status<300 && x.body.ok!==false) { pushOfficerCode_(saved); start(x.body); }
       else { helperForget_(); store('hopeCode', null); pushOfficerCode_(''); $('#code').value=''; $('#signin').classList.remove('booting'); }
       if (x.body && (x.body.appOnly === true || x.body.needId)) signInSaid_(x.body);   // told why

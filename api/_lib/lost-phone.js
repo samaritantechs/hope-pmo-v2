@@ -42,6 +42,32 @@ export const LOST_SEEN_KEEP = 30;          // the newest requests kept for each 
 export const LOST_SEEN_PHONES = 40;        // the phones the row holds at most: the ones heard longest ago go first
 export const LOST_WALL_WORDS = 'Imeshindikana kupakia. Jaribu tena baadaye. / Could not load. Try again later.';
 
+/* THE FRIDAY SIGN-OUT AND A LOST PHONE (handbook Part 335).
+
+   WHAT WAS WRONG. Since 13 Dec 2026 both pages sign every device out at the turn of the week ("always autologout all devices on fridays": handbook
+   Part 211), by the device's own clock and without a word to the server. A lost phone was signed out with all the rest. Replayed on the code as
+   it stood: the portal page, opened or left open after a Friday, dropped the code and told the app's background service to stop; HOPE Calls, left
+   open across the turn and looked at again, did the same; HOPE Calls opened afresh signed the handset out and dropped the kept code without
+   telling the service. Each is the end, or a part of the end, of the trail this file exists to keep ("it still SIGNS IN", above).
+
+   WHAT IS DONE. At the turn of the week a page ASKS before it signs out (WEEK_ASK on /api/me, api_callWeek on /api/call) and is answered one of
+   two plain words: WEEK_STAY for a lost phone's code or handset and for nothing else, WEEK_OUT for everybody else, who is then signed out exactly
+   as before. Neither word, nor anything else in the answer, says why. A page that gets no answer drops nothing and asks again.
+
+   THE COST. /api/upload: nothing. /api/me: ONE request a week for each device that holds a kept code, at its first page load after the turn or
+   at its open tab's first version tick after it (the old code signed out there without asking). For everybody but a lost phone it stops as soon
+   as the code is known (what every sign-in reads first: the code's row and its role's ticks; no settings, no zone, nothing after). /api/call:
+   one function, which reads the handset's own row by its id and nothing else. A handset whose week has turned and that is not already signed
+   out asks it once a week, at the first moment it is on screen after the turn; a handset that has never signed in asks it once, before its
+   registration screen. Nobody asks at any other time, and a device whose week has not turned asks nothing it did not ask before. */
+export const WEEK_ASK = 'wk';
+export const WEEK_STAY = 'stay';
+export const WEEK_OUT = 'out';
+/** Did this request carry the week's question? */
+export const weekAsked = v => String(v == null ? '' : v).trim() === '1';
+/** The answer to it: a lost phone stays, everybody else goes. */
+export const weekWord = lost => (lost === true ? WEEK_STAY : WEEK_OUT);
+
 const KR = s => String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ' ');
 /** A role typed by hand: capitals, and runs of blanks as one. */
 export const isLostRole = role => KR(role) === LOST_ROLE;
