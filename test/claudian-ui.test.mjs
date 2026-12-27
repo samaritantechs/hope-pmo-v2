@@ -200,7 +200,13 @@ test('the portal loads it late and only once, by BUILD, in a try, and nothing wa
   assert.ok(/function appOnlyPage_\(msg\)\{\s*helperForget_\(\);\s*store\('hopeCode', null\);/.test(app), 'a role turned away from the web link forgets the helper\'s conversation before its code is dropped');
   // and the weekly forced sign-out (lastFridayKey_, "always autologout all devices on fridays"): a device whose stored week is stale forgets the helper too, before the full-page message
   assert.ok(/function weekLoggedOut_\(\)\{\s*helperForget_\(\);\s*store\('hopeCode', null\); store\('hopeCodeWeek', null\);/.test(app), 'the weekly sign-out forgets the helper\'s conversation before it replaces the page');
-  assert.equal((app.match(/helperForget_\(\)/g) || []).length, 5, 'one definition and FOUR calls');
+  // and the same refusal met at the turn of the week (handbook Part 336): since Part 335 the page asks the server before the weekly sign-out, so it KNOWS when the code was refused; from 12 to 27 Dec the weekly branch at load dropped the code and left the conversation
+  assert.ok(/if \(w === 'out'\) \{ if \(x\.status > 299\) helperForget_\(\); store\('hopeCode', null\); store\('hopeCodeWeek', null\);/.test(app), 'a stored code the server refuses at the turn of the week forgets the helper\'s conversation before the code is dropped');
+  assert.equal((app.match(/helperForget_\(\)/g) || []).length, 6, 'one definition and FIVE calls');
+  // EVERY PLACE THAT DROPS THE KEPT CODE IS ONE OF THE ROADS NAMED ABOVE (handbook Part 336). Counting the calls alone could not see a road that drops the code and forgets nothing: that is
+  // how the weekly branch at load stood from 12 to 27 Dec. A new place that drops the code fails here until it forgets the helper first, or says in this test why it must not.
+  assert.equal((app.match(/store\('hopeCode', null\)/g) || []).length, 6, 'six places drop the kept code: the weekly sign-out of an open tab, a refusal on an open page, the Toka where the one sign-out is missing, '
+    + 'a role turned away from the web link, the weekly branch at load (which forgets only for a code the server REFUSES: one it still knows keeps its conversation, the order of 26 Nov) and a refusal at load');
   const HOME = fs.readFileSync(path.join(ROOT, 'public/home.html'), 'utf8');
   assert.ok(/else \{ try \{ if \(window\.HOPESession && HOPESession\.clearHelper\) HOPESession\.clearHelper\(\); \} catch\(e\)\{\} store\('hopeCode', null\); renderSignIn\(res\.body\.error \|\| ''\); \}/.test(HOME), 'the launcher forgets it when the stored code is refused');
 });

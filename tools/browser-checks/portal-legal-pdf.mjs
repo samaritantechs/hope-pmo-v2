@@ -15,16 +15,29 @@
        npm i --no-save playwright-core
        LIBS=/path/with/html2canvas.min.js+jspdf.umd.min.js node tools/browser-checks/portal-legal-pdf.mjs
 
-   CHROME overrides the browser path. Exit code 0 = everything passed. */
-import { chromium } from 'playwright-core';
+   CHROME overrides the browser path. Exit code 0 = everything passed; 2 = NOT RUN, because the two library files are not
+   in LIBS (it says which, and how to fetch them). */
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const LIBS = process.env.LIBS || path.join(ROOT, '..', 'libs');
+/* THE TWO FILES ARE LOOKED FOR BEFORE ANYTHING IS STARTED (27 Dec 2026). On a machine that had never fetched them, the first press on Download died inside this file's own
+   stand-in for cdnjs with a "no such file" trace, which reads like a broken page and is only a folder that is not there. It is said in words now, with the way to fetch
+   them, and the exit code is 2: not 0 (nothing was checked) and not 1 (nothing failed). They are kept OUTSIDE the repository on purpose: they are other people's code. */
+const NEEDED = [['html2canvas.min.js', 'html2canvas@1.4.1'], ['jspdf.umd.min.js', 'jspdf@2.5.1']];
+const absent = NEEDED.filter(n => !fs.existsSync(path.join(LIBS, n[0])));
+if (absent.length) {
+  console.log('NOT RUN: ' + absent.map(n => n[0]).join(' and ') + ' not found in ' + LIBS);
+  console.log('They are the two pinned versions the page asks cdnjs for. Fetch each once, into a folder OUTSIDE the repository, and name that folder in LIBS:');
+  for (const n of absent) console.log('  npm pack ' + n[1] + '   (the file is package/dist/' + n[0] + ' inside the .tgz it writes)');
+  process.exit(2);
+}
+// (the browser library is asked for AFTER that look, so that the look itself needs nothing installed: npm test holds its words, test/kept-checks-runner.test.mjs)
+const { chromium } = await import('playwright-core');
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
 
 // A one-pixel PNG, same-origin by being inline: the letter's logo and stamp stand-ins.

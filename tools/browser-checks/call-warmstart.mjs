@@ -19,9 +19,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { signedInThisWeek } from './_phone-signed-in.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 const PAGE = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8');
 
 const calls = [];                 // every api_* the page asks for, in order
@@ -95,6 +96,7 @@ const base = 'http://127.0.0.1:' + srv.address().port;
 
 const browser = await chromium.launch({ executablePath: CHROME });
 const ctx = await browser.newContext();          // one context = one handset, storage persists
+await signedInThisWeek(ctx);                      // the weekly sign-out is not this check's subject (handbook Part 211; _phone-signed-in.mjs)
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', e => errs.push(String(e)));
@@ -114,10 +116,11 @@ const screen = () => page.evaluate(() => ({
   err: !document.getElementById('bootErr').classList.contains('hide'),
 }));
 
-// --- 1. a handset that has never been here waits on the server, as it must
+// --- 1. a handset with nothing saved but its week waits on the server, as it must. (A handset with NO week saved is asked the week's
+//        question and sent to the registration screen: handbook Parts 211 and 335; tools/browser-checks/lost-phone.mjs holds that.)
 await page.goto(base + '/');
 const cold = await screen();
-check('a brand new handset shows the blue screen while it asks',
+check('a handset with nothing saved yet shows the blue screen while it asks',
   cold.boot && !cold.app, JSON.stringify(cold));
 await page.waitForTimeout(500);
 const landed = await screen();
@@ -263,7 +266,6 @@ const installBridge = (exempt) => page.addInitScript(([ex]) => {
 }, [exempt]);
 
 await ctx.clearCookies();
-await page.evaluate(() => { try { localStorage.removeItem('hcBgAsk_v1'); } catch(e){} });
 await installBridge(false);
 await page.goto(base + '/');
 await page.waitForTimeout(1500);
@@ -280,14 +282,18 @@ check('tapping Ruhusu opens the phone\'s own permission dialog',
   await page.evaluate(() => window.__bgAsked === 1));
 check('and the prompt closes behind it', !(await bgVisible()));
 
-/* ASKED ONCE A DAY, NOT EVERY TIME. Android's dialog is the second step, so a refusal costs two
-   taps -- re-asking on every restart is how people are trained to refuse on sight. */
+/* ASKED AT EVERY OPEN UNTIL IT IS ALLOWED, NOT ONCE A DAY. The page's own rule since the owner's "if one didnt allow any
+   permission, always ask them to allow at every open" (public/call.html, above backgroundBlocked_): what is checked is the
+   granted state itself, never a mark that it was asked before, so a tap on Ruhusu that Android did not grant is asked again
+   at the next open, and it stops by itself the moment the handset really allows it. This point said "a restart the same day
+   does not ask again" until 27 Dec 2026: the rule it held had been replaced, and the page keeps no once-a-day mark any more. */
 await page.goto(base + '/');
 await page.waitForTimeout(1500);
-check('a restart the same day does not ask again', !(await bgVisible()));
+check('a restart while it is still not allowed asks again (asked at every open until allowed)', await bgVisible());
+check('and the page keeps no once-a-day mark of having asked',
+  await page.evaluate(() => { try { return localStorage.getItem('hcBgAsk_v1') === null; } catch (e) { return false; } }));
 
 // A handset that is already exempt is never asked at all.
-await page.evaluate(() => { try { localStorage.removeItem('hcBgAsk_v1'); } catch(e){} });
 await installBridge(true);
 await page.goto(base + '/');
 await page.waitForTimeout(1500);

@@ -10,8 +10,9 @@
        npm i --no-save playwright-core
        CHROME=/path/to/chrome node tools/browser-checks/portal-nav.mjs
 
-   CHROME defaults to the Playwright chromium in this container. Exit code 0 = everything
-   passed. Any timing check reads the screen in the SAME evaluate() as the click that causes
+   CHROME defaults to the Playwright chromium in this container. APP_FILE and MOD_DIR run it on
+   another copy of the page and of the modules (a copy broken on purpose shows that a point can
+   fail). Exit code 0 = everything passed. Any timing check reads the screen in the SAME evaluate() as the click that causes
    it: over localhost the stub answers in under a millisecond, so a second round trip can miss
    the spinner entirely and fail a test that is actually fine. */
 import { chromium } from 'playwright-core';
@@ -21,14 +22,41 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
 
-const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
+const APP = fs.readFileSync(process.env.APP_FILE || path.join(ROOT, 'public/app.html'), 'utf8');
+const MOD_DIR = process.env.MOD_DIR || path.join(ROOT, 'public/mod');
 const calls = [];               // every request the page makes, in order
 let lastPurge = null;           // what the Clean button actually asked for
 let srvCalls = 0;               // how many times the page went back to the server
 let ANN = { on: false, ts: 0 }; // what the noticeboard currently says
-let lastSearch = null;          // what the search box actually asked for
+
+/* TWO ANSWERS ARE THE SERVER'S OWN CODE, over a small made-up book (REAL, below); everything else here is still a hand-written stub.
+   THE CUSTOMER SEARCH (step 13): findCustomer in api/_lib/portal-core.js, the function the magnifier's screen asks. Until 27 Dec 2026 this file answered a search
+   the page no longer makes (customerSearch, the pop-up of August) with a hand-written shape, and step 13 drove a pop-up that was long gone. One customer, on
+   today's defaulter file (both of the day's files) and on today's expected sheet, and in the follow-up register.
+   THE TIPS (step 10): hints, which since the Settings card "Muda wa vidokezo / Tips timing" carries the card's two numbers; the hand-written answer had none, so
+   the page ran on no numbers at all. The book's Settings say 300 and 9, on purpose NOT what this file's sign-in says (600 and 12): step 10 says why. */
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
+const { portalApi } = await import(path.join(ROOT, 'api/_lib/portal-core.js'));
+const NOW = Date.now(), TODAY = new Date(NOW + 3 * 3600 * 1000).toISOString().slice(0, 10);
+const WD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][new Date(TODAY + 'T12:00:00Z').getUTCDay()];
+const FIND = { ref: '9-555-00001', full_name: 'MTEJA WA MFANO', contact: '712000001', team: 'KONGOWE' };
+const FIND_DECK = { ...FIND, docket_no: '9555000011', guarantor_name: 'MDHAMINI WA MFANO', guarantor_contact: '715000555', disb_date: '2026-06-01', status: 'Defaulter', ds: '3-6', dc: 4,
+  days_elapsed: 40, balance: 5000, branch: 'KONGOWE', snapshot_date: TODAY, weekday: WD, upload_batch: 'b1', created_at: TODAY + 'T04:00:00Z' };
+const book = fakeDb({
+  settings: [{ key: 'HINT_EVERY_SEC', value: '300' }, { key: 'HINT_HOLD_SEC', value: '9' }],
+  hints: [{ tab: 'expected', message: 'A made-up tip.', sw_message: 'Kidokezo cha mfano.' }],
+  defaulter_snapshots: [{ ...FIND_DECK, snapshot_type: 'current', arrears: 600 }, { ...FIND_DECK, snapshot_type: 'initial', arrears: 900 }],
+  repayment_snapshots: [{ ...FIND, todays_status: 'UNPAID', due_summary: '3-6', payment_expected: 1000, arrears: 600, snapshot_type: 'current', snapshot_date: TODAY, upload_batch: 'e1', created_at: TODAY + 'T05:00:00Z' }],
+  followup_status: [{ ...FIND, status: 'Defaulter', ds: '3-6', arrears: 600, fu_status: null, updated_at: TODAY + 'T04:00:00Z' }],
+});
+const BOOK_USER = { code: 'X', name: 'TESTER', role: 'ADMIN', teams: null, tabs: null };
+const REAL = { findCustomer: 1, hints: 1 };   // the functions answered by the server's own code over the book
+const findAsked = [];           // every search the page really sent to the server
+let findBroken = false;         // the server cannot read: the search fails, as a database that is out fails it
 
 const teamRows = [
   { team: 'KONGOWE', ref: 'R1', full_name: 'AMINA JUMA', contact: '0712000001', payment_expected: 1000, todays_status: 'UNPAID', arrears: 0 },
@@ -90,14 +118,20 @@ function answer(fn, args) {
     recToday: [{ officer: 'JUMA G', team: 'KONGOWE', initial: 500, current: 300, uncollected: 400, recovered: 200, pct: 50 }],
     recWeek: [{ officer: 'JUMA G', team: 'KONGOWE', initial: 500, current: 300, uncollected: 900, debtCrisis: 0, recovered: 200, pct: 22 }],
     csWeek: [{ agent: 'NEEMA CS', id: 'CS1', unassigned: 3, assigned: 1, brought: 4, amount: 900 }],
-    callWeek: [{ agent: 'BUSY B', team: 'KONGOWE', calls: 90, duration: 3000, portfolio: 70, connectPct: 80 },
-               { agent: 'MID M', team: 'KONGOWE', calls: 10, duration: 300, portfolio: 5, connectPct: 50 },
-               { agent: 'SILENT S', team: 'KONGOWE', calls: 0, duration: 0, portfolio: 0, connectPct: null }],
-    callWeekWorst: [{ agent: 'SILENT S', team: 'KONGOWE', calls: 0, duration: 0, portfolio: 0, connectPct: null },
-                    { agent: 'MID M', team: 'KONGOWE', calls: 10, duration: 300, portfolio: 5, connectPct: 50 },
-                    { agent: 'BUSY B', team: 'KONGOWE', calls: 90, duration: 3000, portfolio: 70, connectPct: 80 }],
+    /* TODAY'S SHAPES OF THE FOUR SLIDES THIS ANSWER NEVER FED (27 Dec 2026). The HOPE Calls slide reads TODAY's list with the figures of handbook Part 172 (callToday: it
+       read callWeek and callWeekWorst when this file was written, which the page reads nowhere now); the two Legal slides (Parts 139 and 141) and the abnormal and
+       deduction slide (Part 164, addendum 6: deductionsWeek, below) came later. A table with no rows has no total row (there is nothing to add up), so four of the
+       twelve table slides proved nothing in the grand-total step. What these slides SAY is held by their own checks against the server's own code
+       (portal-present-calls-talk-order.mjs, portal-legal-phone.mjs, portal-present-abnormal-deductions.mjs); here the rows are only something for the deck to draw and
+       add up, and the grand-total step fails by name on a slide this file gives no rows. */
+    callToday: [{ agent: 'BUSY B', unit: 'COLLECTION', team: 'KONGOWE', pfCalls: 9, pfDials: 14, duration: 3000, portfolio: 12, pfPct: 75 },
+                { agent: 'MID M', unit: 'RECOVERY', team: 'KONGOWE', pfCalls: 2, pfDials: 6, duration: 300, portfolio: 5, pfPct: 40 },
+                { agent: 'SILENT S', unit: 'EXPECTED', team: 'KONGOWE', pfCalls: 0, pfDials: 0, duration: 0, portfolio: 0, pfPct: null }],
+    legal: [{ officer: 'WAKILI W', teams: 2, customers: 4, owed: 900, tRecovered: 100, tPct: 11, recovered: 300, pct: 33 }],
+    legalCalls: [{ officer: 'WAKILI W', calls: 3, dials: 5, duration: 600, wCalls: 8, wPortfolio: 10, wReachPct: 80, spoken: 2, phToday: 50, phWeek: 120, silent: false }],
     creditWeek: [{ analyst: 'ANALYST A', apps: 2, amount: 400, salesPct: 40, perf: 45 }],
     fuStatus: [{ status: 'AMETOA AHADI', customers: 4, pct: 40, arrears: 800 }] };
+  if (fn === 'deductionsWeek') return { ok: true, on: true, note: null, weekOf: '2026-07-20', weekEnd: '2026-07-26', cases: 2, teams: [{ team: 'KONGOWE', cases: 2 }] };
   if (fn === 'settingSet') return { ok: true };
   if (fn === 'notifications') return { ok: true, unseen: 2, seenAt: '',
     items: [
@@ -108,17 +142,6 @@ function answer(fn, args) {
       { kind:'comment', id:'ff2', ref:'222', team:'KONGOWE', who:'C222', by:'JUMA G',
         what:'amelipa', at:'2026-08-01T08:00:00Z', unseen:false } ] };
   if (fn === 'notifSeen') return { ok: true, seenAt: '2026-08-02T10:00:00Z' };
-  if (fn === 'customerSearch') {
-    lastSearch = args.q;
-    if (String(args.q || '').length < 3) return { ok: true, q: args.q, tooShort: true, books: [], total: 0 };
-    if (/nobody/i.test(args.q)) return { ok: true, q: args.q, tooShort: false, books: [], total: 0 };
-    return { ok: true, q: args.q, tooShort: false, total: 3, capped: false, books: [
-      { key:'defaulters', label:'Defaulters', failed:false,
-        rows:[{ ref:'555', full_name:'AMINA JUMA', team:'KONGOWE', arrears:600, status:'Defaulter' }] },
-      { key:'payments', label:'Received payments', failed:false,
-        rows:[{ ref_no:'555', customer_name:'AMINA JUMA', team:'KONGOWE', amount_paid:200, paid_at:'2026-08-01' }] },
-      { key:'notices', label:'Demand notices', failed:true, rows:[] } ] };
-  }
   if (fn === 'restructureContract') return { ok: true, row: { id: 's1', ref: '555' },
     schedule: [{ n: 1, date: '2026-08-10', amount: 200 }],
     html: '<!DOCTYPE html><html><head><title>Mkataba</title></head><body>'
@@ -142,6 +165,14 @@ const srv = http.createServer((req, res) => {
   if (req.url === '/' || req.url.startsWith('/app')) {
     res.writeHead(200, { 'Content-Type': 'text/html' }); res.end(APP); return;
   }
+  /* THE SCREENS THAT LOAD WHEN THEIR TAB FIRST OPENS (CLAUDE.md, "The portal opens light": public/mod/<name>.js, asked for as /mod/<name>.js?v=BUILD). This stub
+     answered them 404 until 27 Dec 2026, so every screen that had moved into a module (Settings among them) stayed blank here and the check stopped at its first
+     press on one. Only a plain file name is served, straight from public/mod. */
+  const mod = /^\/mod\/([a-z0-9-]+\.js)(?:\?.*)?$/.exec(req.url);
+  if (mod) {
+    const f = path.join(MOD_DIR, mod[1]);
+    if (fs.existsSync(f)) { res.writeHead(200, { 'Content-Type': 'application/javascript' }); res.end(fs.readFileSync(f)); return; }
+  }
   if (req.url === '/api/call') {
     let b = ''; req.on('data', c => b += c);
     req.on('end', () => {
@@ -157,6 +188,14 @@ const srv = http.createServer((req, res) => {
     req.on('end', () => {
       const { fn, args } = JSON.parse(b || '{}');
       calls.push(fn);
+      if (REAL[fn]) {                          // the server's own code, as the real route would run it
+        srvCalls++;
+        if (fn === 'findCustomer') findAsked.push(String((args || {}).q));
+        const json = (status, body) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)); };
+        (fn === 'findCustomer' && findBroken ? Promise.reject(Object.assign(new Error('Could not load.'), { status: 500 })) : portalApi(book, BOOK_USER, fn, args || {}, NOW))
+          .then(out => json(200, { ok: true, ...out }), e => json(e.status || 500, { ok: false, error: String((e && e.message) || e) }));
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(answer(fn, args || {})));
     });
@@ -171,8 +210,8 @@ const browser = await chromium.launch({ executablePath: CHROME });
 const page = await browser.newPage();
 const errs = [];
 page.on('pageerror', e => errs.push(String(e)));
-// the stub server has no favicon or logo, and test 6 aborts requests on purpose
-const BENIGN = /favicon|status of 404|ERR_FAILED/;
+// the stub server has no favicon or logo, test 6 aborts requests on purpose, and step 13 has the server fail one search on purpose (the only 500 this file ever sends)
+const BENIGN = /favicon|status of 404|ERR_FAILED|status of 500/;
 page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('console: ' + m.text()); });
 await page.goto(base + '/');
 
@@ -180,7 +219,13 @@ await page.goto(base + '/');
 await page.evaluate(() => { S.code = 'X'; start({ name: 'TESTER', role: 'ADMIN', teams: null, teamCount: 0, tabs: null,
   // The cadences an admin can now set, delivered with sign-in.
   ui: { presentSeconds: 30, refreshSeconds: 20, hintIntervalSeconds: 600, hintLifetimeSeconds: 12 } }); });
-await page.waitForTimeout(400);
+/* THE PAGE'S OWN REQUESTS OF SIGN-IN GO FIRST. Two and a half seconds after start() the page asks, unprompted, for the tips and the bell ("THE FIRST SCREEN'S OWN READS GO
+   FIRST", public/app.html). When the tips arrive the list on screen is drawn once more; and the bell's request is not one the page counts as a read (READ_FNS), so it throws
+   every remembered screen away (handbook Part 258: found, not changed, the owner's word first). Steps 1 to 6 are about exactly that memory, and as first written they ran
+   straight through that moment: step 5 came back to a tab the bell had just emptied, and failed. They begin once both answers are in, when nothing asks the server but
+   this file. (27 Dec 2026.) */
+await page.waitForFunction(() => !!S.tips && !!S.notif, null, { timeout: 12000 });
+await page.waitForTimeout(300);
 
 const ok = [];
 const fail = [];
@@ -258,23 +303,34 @@ check('the box and the rows agree when you come back',
 await page.waitForTimeout(400);
 
 // --- 6. a failed quiet refresh must NOT wipe a page someone is reading
+//        ONE MORE TRY, SINCE THIS WAS WRITTEN ("ONE RETRY WHEN THE LINE DROPS A READ", srv() in public/app.html; test/pages.test.mjs holds it): a read the line dropped is
+//        asked once more, a second and a half later, before it is given up. So the hairline is still on 600 ms after the drop, which is where this step used to look, and
+//        it called that a page left busy. It looks twice now: while the second try is still to come (the rows are there and nothing is said against them), and after it
+//        (the same, and the hairline is OFF: the page is not left waiting on a line that is gone). And the read was asked twice: not once, and not for ever.
 await page.evaluate(() => go('par'));
 await page.waitForTimeout(300);
 await page.evaluate(() => go('expected'));
 await page.waitForTimeout(400);
-await page.route('**/api/portal', r => r.abort());
+const dropped = [];
+await page.route('**/api/portal', r => { try { dropped.push(JSON.parse(r.request().postData() || '{}').fn); } catch (e) { dropped.push('?'); } r.abort(); });
 calls.length = 0;
 await page.evaluate(() => go('par'));
 await page.waitForTimeout(200);
 await page.evaluate(() => go('expected'));
 await page.waitForTimeout(600);
-const survived = await page.evaluate(() => ({
+const screenNow = () => page.evaluate(() => ({
   rows: document.querySelectorAll('#view table tbody tr:not(.totrow)').length,
   err: !!document.querySelector('#view .msg.bad'),
   busy: !!document.querySelector('#busy.on'),
 }));
+const during = await screenNow();
+const settled = await page.waitForFunction(() => !document.querySelector('#busy.on'), null, { timeout: 8000 }).then(() => true, () => false);
+await page.waitForTimeout(300);
+const survived = await screenNow();
 check('a dropped connection does not take your page away',
-  survived.rows >= 1 && !survived.err && !survived.busy, JSON.stringify(survived));
+  during.rows >= 1 && !during.err && settled && survived.rows >= 1 && !survived.err && !survived.busy, JSON.stringify({ during, settled, survived }));
+check('and the read the line dropped is asked once more, and only once',
+  dropped.filter(f => f === 'expectedDay').length === 2, JSON.stringify(dropped));
 await page.unroute('**/api/portal');
 
 // --- 7. CLEANING REPORTS. The list used to stop at five, and ticking ten boxes one at a time
@@ -326,19 +382,22 @@ check('and it still shows Follow-up status, which was never actually missing',
   heads.includes('Follow-up'), heads.join(' | '));
 
 // The guarantor's number has to be tappable -- that is the whole reason it is on the screen.
+// (The link DIALS the international form: telHref_, "The dialling form of a number, whatever shape it was stored in" (public/app.html). The cell still shows the number as
+//  the file gave it; the link behind it is tel:+255 and the number without its leading zero. Until 27 Dec 2026 this point looked for the stored digits in the link.)
 check('the guarantor number is dialable',
-  await page.evaluate(() => !!document.querySelector('#mainCard a.tel[href="tel:0715000555"]')));
+  await page.evaluate(() => { const a = document.querySelector('#mainCard a.tel[href="tel:+255715000555"]'); return !!a && a.textContent.trim() === '0715000555'; }));
 
 // Searching a guarantor's name must find the customer's row, which is what an officer does
 // when the guarantor rings THEM back.
-await page.evaluate(() => { document.getElementById('q').value = 'MAMA ASHA';
-  document.getElementById('q').dispatchEvent(new Event('input')); });
+// (The box is the list's own, #tblQ, "a search box on every table": the page-wide box #q these lines typed into until 27 Dec 2026 is gone.)
+await page.evaluate(() => { document.getElementById('tblQ').value = 'MAMA ASHA';
+  document.getElementById('tblQ').dispatchEvent(new Event('input')); });
 await page.waitForTimeout(200);
 check('searching a guarantor name finds their customer',
   await page.evaluate(() => document.querySelectorAll('#mainCard tbody tr:not(.totrow)').length === 1
     && /AMINA JUMA/.test(document.querySelector('#mainCard tbody tr:not(.totrow)').textContent)));
-await page.evaluate(() => { document.getElementById('q').value = '';
-  document.getElementById('q').dispatchEvent(new Event('input')); });
+await page.evaluate(() => { document.getElementById('tblQ').value = '';
+  document.getElementById('tblQ').dispatchEvent(new Event('input')); });
 await page.waitForTimeout(200);
 
 // The month filter, off the last transaction.
@@ -458,8 +517,13 @@ const cad = await page.evaluate(() => ({ vc: VC_MS, pres: S.presSecs,
   hintEvery: S.hintEverySec, hintHold: S.hintHoldSec }));
 check('a configured refresh window replaces the built-in ninety seconds', cad.vc === 20000, 'VC_MS=' + cad.vc);
 check('the slide timer comes from settings, not from 15 hard-coded', cad.pres === 30, 'presSecs=' + cad.pres);
-check('so does how often a tip appears', cad.hintEvery === 600, 'every=' + cad.hintEvery);
-check('and how long it stays on screen', cad.hintHold === 12, 'hold=' + cad.hintHold);
+/* THE TIPS' TWO NUMBERS ARRIVE WITH THE TIPS (restated 27 Dec 2026). Sign-in still carries a pair (hintIntervalSeconds and hintLifetimeSeconds: api/me.js reads the rows
+   HINT_INTERVAL and HINT_LIFETIME), but no tip is shown before the tips themselves arrive, two and a half seconds later, and their answer carries the pair the Settings
+   card "Muda wa vidokezo / Tips timing" saves (HINT_EVERY_SEC and HINT_HOLD_SEC: hints() in api/_lib/portal-core.js, "Am not seeing were to set tips timelapse in
+   settings"), which replaces what sign-in gave. So the numbers in force are the card's, and that is what is held: this file's sign-in says 600 and 12, the made-up book's
+   Settings say 300 and 9, and the page must be running on 300 and 9. */
+check('so does how often a tip appears: the number the Settings card saves, which arrives with the tips', cad.hintEvery === 300, 'every=' + cad.hintEvery);
+check('and how long it stays on screen', cad.hintHold === 9, 'hold=' + cad.hintHold);
 
 // Signing in WITHOUT them must behave exactly as the app did before -- an older deployment,
 // or a settings table that will not answer, must not change how the portal runs.
@@ -516,35 +580,70 @@ check('it lists complaints and comments together', bell.rows === 3, JSON.stringi
 check('newest first', /hakupewa risiti/.test(bell.first), bell.first.slice(0, 50));
 check('and marks which ones are new', bell.fresh === 2, 'new=' + bell.fresh);
 check('with a way to clear them', await page.evaluate(() => !!document.getElementById('notifSeen')));
+/* (The bell's drawer is closed as a person closes it, with its own x. This file used to leave it open: it lay over the page for the rest of the run, which the steps
+   that call the page's functions never noticed, and which the first real press further down, on Play, could not get through. 27 Dec 2026.) */
+await page.click('#drawer .dx');
+check('and the drawer closes on its x', await page.evaluate(() => document.getElementById('drawerBg').style.display === 'none'));
 
-// --- 13. WHERE IS THIS CUSTOMER? Opened while somebody is on the phone, so what matters is
-//         that it answers in one go and never leaves the officer looking at a spinner.
-await page.evaluate(() => findOpen(''));
-await page.waitForTimeout(200);
-check('the finder opens with an empty box, focused', await page.evaluate(() =>
-  !!document.getElementById('findQ') && document.activeElement.id === 'findQ'));
+// --- 13. WHERE IS THIS CUSTOMER? The magnifier in the top bar. When this step was written it opened a pop-up over the page (findOpen, customerSearch: one
+//         search across every book, payments and notices included). It has been a SCREEN of its own for a long time (VIEWS.findcust in public/app.html, the
+//         server's findCustomer): one row a customer from the latest defaulter file and the latest expected sheet and nothing else ("results should show of
+//         latest uploaded labeled [expected or default] file only and not transactions or whatever"), and a sentence that says where the customer is. What
+//         mattered then still matters and is what is held here: a short search never reaches the server, one search is one request, a customer in no book
+//         is told in a sentence, and a search the server could not read is never shown as "nobody". (The pop-up took the focus; the screen is drawn by the
+//         page's one painter, which gives the focus to nothing: Part 133.) The answers are the server's own code over the made-up book at the top (FIND).
+findAsked.length = 0;
+await page.click('#findBtn');
+await page.waitForTimeout(300);
+check('the magnifier opens the Find customer screen, with an empty box and what to type', await page.evaluate(() =>
+  S.view === 'findcust' && !!document.getElementById('fcQ') && document.getElementById('fcQ').value === ''
+  && /Type at least 3 characters/.test(document.getElementById('view').innerText)));
+check('and opening it asks the server nothing', findAsked.length === 0, JSON.stringify(findAsked));
 
-await page.evaluate(() => { document.getElementById('findQ').value = '55';
-  document.getElementById('findGo').click(); });
-await page.waitForTimeout(200);
+const findFor = async q => {          // typed and pressed, as a person does it
+  // (a search that failed is drawn as the page draws any screen that could not load, with no box: the magnifier opens the screen again)
+  if (!(await page.$('#fcQ'))) { await page.click('#findBtn'); await page.waitForTimeout(300); }
+  await page.fill('#fcQ', q);
+  await page.click('#fcGo');
+  await page.waitForTimeout(500);
+};
+const findRows = () => page.evaluate(() => {
+  const heads = Array.from(document.querySelectorAll('#mainCard thead th')).map(t => t.textContent.trim());
+  const at = re => heads.findIndex(h => re.test(h)), cell = (tr, i) => (i < 0 || !tr.children[i]) ? null : tr.children[i].textContent.trim();
+  const iDeck = at(/^Deck/), iName = at(/^Fullname/), iArr = at(/^Arrears/), iSeen = at(/Visible today/);
+  return Array.from(document.querySelectorAll('#mainCard tbody tr:not(.totrow)')).map(tr => ({ deck: cell(tr, iDeck), name: cell(tr, iName), arrears: cell(tr, iArr), seen: cell(tr, iSeen) }));
+});
+const viewText = () => page.evaluate(() => document.getElementById('view').innerText);
+
+await findFor('55');
 check('two characters is refused before it reaches the server',
-  /three characters|herufi tatu/.test(await page.evaluate(() => document.getElementById('findOut').innerText)));
+  findAsked.length === 0 && /Type at least 3 characters/.test(await viewText()), JSON.stringify(findAsked));
 
-await page.evaluate(() => { document.getElementById('findQ').value = '555';
-  document.getElementById('findGo').click(); });
-await page.waitForTimeout(400);
-const found = await page.evaluate(() => document.getElementById('findOut').innerText);
-check('one search shows every book the customer is in',
-  /Defaulters/.test(found) && /Received payments/.test(found), found.slice(0, 90));
-check('with the customer named in each', (found.match(/AMINA JUMA/g) || []).length >= 2);
-check('and a book that could not be read says so rather than reading empty',
-  /could not be read|imeshindikana/.test(found));
+await findFor(FIND.ref);
+const found = await findRows(), foundText = await viewText();
+check('one search is ONE request', findAsked.length === 1 && findAsked[0] === FIND.ref, JSON.stringify(findAsked));
+check('it lists the customer once for the defaulter file and once for the expected sheet, the latest upload only',
+  found.length === 2 && found.map(r => r.deck).sort().join() === 'Defaulter,Expected', JSON.stringify(found));
+check('with the customer named in each', found.length === 2 && found.every(r => r.name === FIND.full_name), JSON.stringify(found));
+check('the defaulter row carries the CURRENT file\'s arrears, never the morning file\'s',
+  (found.find(r => r.deck === 'Defaulter') || {}).arrears === '600' && !found.some(r => r.arrears === '900'), JSON.stringify(found));
+check('each row says whether today\'s screens can see the customer', found.length === 2 && found.every(r => /Ndiyo \/ yes/.test(r.seen || '')), JSON.stringify(found));
+check('and a sentence says where the customer is', /in the defaulter deck and in the follow-up register/.test(foundText), foundText.replace(/\s+/g, ' ').slice(0, 200));
 
-await page.evaluate(() => { document.getElementById('findQ').value = 'ZZNOBODY';
-  document.getElementById('findGo').click(); });
-await page.waitForTimeout(400);
+await findFor('ZZNOBODY');
+const none = await page.evaluate(() => ({ text: document.getElementById('view').innerText,
+  bad: Array.from(document.querySelectorAll('#view .note.bad')).some(n => /Not found anywhere/.test(n.textContent)),
+  rows: document.querySelectorAll('#mainCard tbody tr:not(.totrow)').length }));
 check('nobody found is a sentence, not an empty box',
-  /Nobody found|Hakuna aliyepatikana/.test(await page.evaluate(() => document.getElementById('findOut').innerText)));
+  /Hakuna popote/.test(none.text) && /Not found anywhere/.test(none.text) && none.bad && none.rows === 0, JSON.stringify([none.bad, none.rows, none.text.replace(/\s+/g, ' ').slice(0, 120)]));
+
+findBroken = true;
+const askedBefore = findAsked.length;
+await findFor('MFANO');
+const broke = await viewText();
+check('and a search the server could not read says so rather than reading as nobody',
+  findAsked.length === askedBefore + 1 && /Could not load/.test(broke) && !/Not found anywhere/.test(broke) && !/Imepatikana \/ Found/.test(broke), JSON.stringify([findAsked.length - askedBefore, broke.replace(/\s+/g, ' ').slice(0, 120)]));
+findBroken = false;
 
 /* THE MAIN LIST HAS A GRAND TOTAL TOO. Every card board and every slide grew one; this table
    -- the biggest on every tab, and the one the commission week is read from -- did not, which
@@ -609,9 +708,14 @@ const bothPeriods = await page.evaluate(() => {
   }
   return out;
 });
+/* WHAT EACH SLIDE CALLS ITS DAY (restated 27 Dec 2026; the point is the same: the day's figure and the week's on ONE slide). The recovery slide still says "today". The
+   PMO Collection slide shows the five days and then the week ("THE FIVE DAYS BEFORE THE WEEK ... Today is one of these five columns, so it is no longer shown twice",
+   public/mod/present.js). The Early collection slide's day is TOMORROW's list, the one early collection works: "kesho" (handbook Part 164, addendum 4). Until then this
+   point looked for the word "today" in all three, and failed on two slides that carry their day under its own name. */
+const DAY_OF = { pmo: /J3 \| J4 \| J5 \| AL \| IJ/, early: /Uncollected \(kesho\) \| Coll % \(kesho\)/, recovery: /today/i };
 for (const id of ['pmo', 'early', 'recovery'])
-  check('  ...' + id + ' carries today and the week on one slide',
-    /today/i.test(bothPeriods[id] || '') && /week/i.test(bothPeriods[id] || ''), bothPeriods[id]);
+  check('  ...' + id + ' carries its day and the week on one slide',
+    DAY_OF[id].test(bothPeriods[id] || '') && /week/i.test(bothPeriods[id] || ''), bothPeriods[id]);
 
 /* DOWNLOADING INSIDE THE APK USED TO CLOSE IT.
    An anchor with a download attribute makes a blob: URL. Inside the WebView that goes to
@@ -660,7 +764,10 @@ check('and an ordinary browser still downloads exactly as before', browser_.anch
    watching the deck reload. The blackout has to cover the room WITHOUT losing the deck -- and
    the clock has to stop with it, or the presenter comes back three slides further on with
    nothing to explain it. */
-await page.evaluate(() => presStart(0));
+/* (The deck is started HERE as a person starts it: a press on Play. Step 9 printed a document, and printing gives the keyboard to the hidden print frame (printHtml:
+   f.contentWindow.focus()). A person's next press anywhere on the page takes it back; this file went on by calling the page's functions, so the key pressed below was
+   typed into the print frame and the blackout never heard it. Found on 27 Dec 2026: the fault was this file's, the page is as it was.) */
+await page.click('#presStart');
 await page.waitForTimeout(200);
 const blackedOut = () => page.evaluate(() => !!document.querySelector('#pres .pblank'));
 const slideNow = () => page.evaluate(() => S.presI);
@@ -706,6 +813,9 @@ const totalOn = async () => page.evaluate(() => {
   const tr = document.querySelector('#pres .ptot');
   return tr ? tr.textContent.replace(/\s+/g, ' ').trim() : null;
 });
+/* A TABLE WITH NO ROWS HAS NO TOTAL ROW (autoTotals: there is nothing to add up), so a slide this file gives no rows proves nothing about the total. Until 27 Dec 2026
+   four of the twelve had none here (the stub had fallen behind the deck) and this step failed without saying which: it names them now, and counts the tables. */
+const emptyTables = await page.evaluate(() => S.slides.filter(s => s.kind === 'table' && !(s.rows || []).length).map(s => s.id));
 let seenTotals = 0, tableSlides = 0;
 const nSlides = await page.evaluate(() => S.slides.length);
 for (let i = 0; i < nSlides; i++) {
@@ -713,6 +823,8 @@ for (let i = 0; i < nSlides; i++) {
   if (kind === 'table') { tableSlides++; if (await totalOn()) seenTotals++; }
   await page.evaluate(() => presGo(1));
 }
+check('every table slide of the deck has rows in this file, so that its total can be looked for', emptyTables.length === 0 && tableSlides >= 12,
+  'tables=' + tableSlides + ' with no rows: ' + (emptyTables.join(',') || 'none'));
 check('every table slide carries a grand total', seenTotals === tableSlides,
   seenTotals + ' of ' + tableSlides);
 check('and it is labelled in both languages',
@@ -739,6 +851,7 @@ await page.evaluate(() => presStop());
    somebody chose not to project one slide. */
 const beforeTick = await page.evaluate(() => window.__srvCount || 0);
 const callsBefore = srvCalls;
+const slidesBefore = await page.evaluate(() => S.slides.length);
 await page.evaluate(() => {
   const box = Array.from(document.querySelectorAll('.presSeg')).find(c => c.value === 'cs');
   box.checked = false; box.onchange();
@@ -746,9 +859,11 @@ await page.evaluate(() => {
 await page.waitForTimeout(400);
 check('ticking a segment off asks the server for NOTHING', srvCalls === callsBefore,
   (srvCalls - callsBefore) + ' request(s)');
+/* (Until 27 Dec 2026 this point, and "the slide counter follows" further down, handed the TEXT to check() as its condition and the wanted value as its note: they passed
+   on any text at all. They compare now.) */
+const countNow = await page.evaluate(() => ({ text: document.getElementById('presCount').textContent.trim(), n: S.slides.length }));
 check('and the slide count drops straight away',
-  await page.evaluate(() => document.getElementById('presCount').textContent.trim()),
-  await page.evaluate(() => String(S.slides.length)));
+  countNow.n === slidesBefore - 1 && countNow.text === String(countNow.n), JSON.stringify({ before: slidesBefore, ...countNow }));
 check('the hidden one is really gone from the deck',
   await page.evaluate(() => !S.slides.some(s => s.id === 'cs')));
 check('and the checkbox list is still on screen to un-tick',
@@ -784,9 +899,9 @@ check('back moves one slide', await page.evaluate(() => S.presI) === 0);
 await page.evaluate(() => document.querySelector('#pres .pprev').click());
 check('and back from the first wraps to the last, rather than sticking',
   await page.evaluate(() => S.presI === S.slides.length - 1));
-check('the slide counter follows',
-  await page.evaluate(() => document.querySelector('#pres .pnum').textContent.trim()),
-  await page.evaluate(() => (S.presI + 1) + ' / ' + S.slides.length));
+// (the counter may carry, after the two numbers, the time the figures were fetched)
+const counter = await page.evaluate(() => ({ text: document.querySelector('#pres .pnum').textContent.trim(), want: (S.presI + 1) + ' / ' + S.slides.length }));
+check('the slide counter follows', counter.text === counter.want || counter.text.indexOf(counter.want + ' ') === 0, JSON.stringify(counter));
 /* Moving by hand must restart the countdown -- otherwise the slide somebody just chose is
    taken away a second later by a timer that was already half spent. */
 check('moving by hand restarts the timer rather than leaving it half spent',
