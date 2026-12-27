@@ -20528,3 +20528,15 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - **In the moment between an open page's question and its answer the page is still signed in**, as it always was between the turn of the week and its next tick. A position look that falls in that moment sends one report more than the old code would have (a write with no read).
 - **Eight other kept browser checks do not run to their end on main** (section 7). They are not mended here: each may hide a real fault, as this one did, and they are the next piece of work.
 - **Nothing was seen on the live book or a live phone.**
+
+## Part 336 -- Expected and Defaulters are pulled from Hope every 30 minutes, not every two hours (27 Dec 2026)
+
+**1. The order.** Management asked for the AWS site (`recovery-app.sync-book.net`) to be no more than 30 minutes behind Hope.
+
+**2. Built** (`jobs/hope-pull.timer`, `api/_lib/portal-core.js`; no `BUILD` change, no SQL). The timer runs at :00 and :30 from 06:00 to 20:00, 29 times a day instead of eight. What each run takes is as it was (Part 315): Initial once, Tomorrow at 20:00. The Upload page now says late after 45 minutes instead of two and a half hours, and nothing is late after the 20:00 pull has come.
+
+**3. Measured before it.** Pulls of 25 to 27 December took 13 to 20 seconds; our server was 88% idle. All of them fell on a holiday or a weekend: the first working day is to be watched, on Hope's side too.
+
+**4. Cost.** `/api/upload` and `/api/call`: no read added. **But every pull moves `DATA_VERSION`, and every phone then asks for its figures again.** No phone uses this site today (last sync there 10 November). Before phones move to it, or before this pull feeds the live database, that has to be measured.
+
+**5. Not done, and said.** A deploy does not install the timer file: it is copied by hand (`docs/HOPE-PULL.md`). Vercel is not fed. On a day nobody is expected, Expected has nothing to send, so the Upload page calls it late: it did so before this too. An Excel upload of Expected Today or Defaulters Current is replaced within 30 minutes unless the timer is stopped first.
