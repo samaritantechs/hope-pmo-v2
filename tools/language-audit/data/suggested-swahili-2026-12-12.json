@@ -3,7 +3,7 @@
   "counts": {
     "c": 46,
     "k": 415,
-    "n": 193,
+    "n": 194,
     "sure": 2396
   },
   "made": "2026-12-12",
@@ -18307,8 +18307,14 @@
       "flag": "n",
       "note": "a ready answer of the helper (handbook Part 338): this is the Swahili it already answers with",
       "sw": "Kwenye orodha ya Malazi, Pointi au Wanaostahili, tumia kisanduku cha Role (Wadhifa) kwenye mstari wa kichwa cha orodha: wote, au wadhifa mmoja na idadi yake. Orodha, idadi, safu ya jumla na Excel, CSV na JPG zake hufuata chaguo lako; kadi za juu na \"Ripoti ya bonasi za wiki (Excel)\" hubaki za wote. Chaguo hubaki ukibadilisha wiki, na huisha ukifungua kichupo kingine. Mwenye nyadhifa mbili husomeka GMO + MANAGER."
+    },
+    "EN-32b12b": {
+      "en": "Press the EN / SW button at the top. The system opens in English; one press gives Swahili, and your device remembers it. The screen is drawn again; if something typed is not saved, you are asked first. For now it changes every screen's list card, Accommodation and all of Weekly bonus; the menu and the rest still show both. Sales, Collection and Recovery stay. The helper follows it and has its own SW / EN button.",
+      "flag": "n",
+      "note": "a ready answer of the helper as handbook Part 340 brought it up to date (it names what follows the switch so far): this is the Swahili it already answers with",
+      "sw": "Bonyeza kitufe cha EN / SW juu. Mfumo hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa chako hukumbuka. Skrini huchorwa upya; kama umeandika kitu bila kuhifadhi, unaulizwa kwanza. Kwa sasa hubadilisha kadi ya orodha ya kila skrini, Malazi na Bonasi za wiki zote; menyu na mengine bado yana lugha mbili. Sales, Collection na Recovery hubaki. Msaidizi naye hukifuata, na ana kitufe chake cha SW / EN."
     }
   },
-  "total": 3050,
-  "updated": "2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
+  "total": 3051,
+  "updated": "2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
 }

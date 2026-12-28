@@ -6794,6 +6794,9 @@ function accomRoleLabel_(col) { return ACCOM_ROLE_LABEL[col] || null; }
     this table could meet). */
 const accomPayoutsMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
 const ACCOM_PAYOUTS_FILE = 'db/RUN-ME-104-accommodation-payouts.sql';
+/* THE THREE NOTES BELOW ARE ALSO SAID BY THE PAGE, IN THE ONE LANGUAGE IT SHOWS (handbook Part 340: public/mod/bonus.js's table holds each sentence, half for half; test/one-language-screens.test.mjs
+   holds the two equal). So each travels with the FACT it states: `payoutsFile` beside `note`, `weekState` ('saved' or 'late') beside `weekNote`. The sentences stay here for a page from
+   before that day and for the refusal of a payment. */
 const ACCOM_PAYOUTS_NOTE = 'Hali ya "imelipwa" bado hairekodiwi: jedwali halijawekwa kwenye hifadhidata (' + ACCOM_PAYOUTS_FILE + '). Kiwango na uhai wa wiki bado vinaonekana sahihi.'
   + ' / Whether a payout was marked paid is not recorded yet: the table is not in the database (' + ACCOM_PAYOUTS_FILE + '). The benchmark and the week itself still read correctly.';
 const ACCOM_SAVED_NOTE = 'Wiki ya zamani: asilimia ni zile zilizohifadhiwa wakati huo, na huenda hazikuhifadhi wiki nzima.'
@@ -6846,7 +6849,7 @@ async function accommodationMine(db, user, args, nowMs) {
   const onboarding = onb.get(col + '|' + (user.name || '')) || { state: 'exempt', startDay: null, deadline: null };
   const blocked = onboarding.state === 'blocked';
   return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
-    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding, weekNote: whole.ok ? null : ACCOM_WEEK_NOTE };
+    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding, weekNote: whole.ok ? null : ACCOM_WEEK_NOTE, weekState: whole.ok ? null : 'late' };
 }
 
 /** EVERY ENROLLED LEADER, COMPANY-WIDE, for the given week -- the same grouping leaderReportsCompute_ already makes (TEAM_ROLE_COLS,
@@ -6932,7 +6935,8 @@ async function accommodationReportCompute_(db, w, nowMs) {
   }
   const out = rows.map(r => ({ ...r, paid: !!paidBy[r.role + '|' + r.name], paidAt: (paidBy[r.role + '|' + r.name] || {}).at || null,
     paidBy: (paidBy[r.role + '|' + r.name] || {}).by || null }));
-  return { rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, bench: benchByRoleCol };
+  return { rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, payoutsFile: payoutsReady ? null : ACCOM_PAYOUTS_FILE,
+    weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, weekState: weekOk ? (asSaved ? 'saved' : null) : 'late', bench: benchByRoleCol };
 }
 
 /** MARK (OR UNMARK) ONE WEEK'S PAYOUT -- Finance's own write, audited. `paid: true` upserts the row (who, when); `paid: false` deletes
@@ -7047,6 +7051,7 @@ function accomRoleKeyFromLabel_(label) {
    NOTHING IS ADDED TO /api/upload OR /api/call: this is a Finance report, read on demand, and its facts
    are kept a minute per set of teams (cachedAnswer) like every company-wide report. */
 const POINTS_FILE = 'db/RUN-ME-123-points.sql';
+// The page says this note in the language it shows, from `file` and `payoutsReady` (handbook Part 340; test/one-language-screens.test.mjs holds its sentence equal to this one).
 const POINTS_NOTE = 'Majedwali ya pointi bado hayapo (' + POINTS_FILE + '): pointi zinahesabiwa moja kwa moja lakini hakuna kinachohifadhiwa wala kuwekwa "imelipwa".'
   + ' / The points tables are not in the database yet (' + POINTS_FILE + '): the points are worked out live, but nothing is kept and nothing can be marked paid.';
 const pointsTableMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
@@ -7501,8 +7506,8 @@ async function bonusReport(db, user, args, nowMs) {
   return { weekOf: acc.weekOf, weekEnd: acc.weekEnd, lastFull: acc.lastFull, thisWeek: acc.thisWeek, current: acc.current, future: acc.future, rows,
     kpis: { earners: rows.length, accommodation: sum(r => r.accomAmount), points: sum(r => r.pointsAmount), total: sum(r => r.total),
       paid: rows.filter(r => r.paidState === 'paid').length, unpaid: sum(r => r.accom.filter(a => !a.paid).reduce((t, a) => t + a.amount, 0) + (r.points && !r.points.paid ? r.points.amount : 0)) },
-    amounts: acc.amounts, payoutsReady: acc.payoutsReady && pts.payoutsReady !== false, accomNote: acc.note, accomWeekNote: acc.weekNote,
-    pointsNote: pts.note, sources: pts.sources, callsKeptUntil: pts.callsKeptUntil, file: pts.file };
+    amounts: acc.amounts, payoutsReady: acc.payoutsReady && pts.payoutsReady !== false, accomNote: acc.note, accomFile: acc.payoutsFile || null, accomWeekNote: acc.weekNote,
+    accomWeekState: acc.weekState || null, pointsNote: pts.note, sources: pts.sources, callsKeptUntil: pts.callsKeptUntil, file: pts.file };
 }
 
 /** MARK (OR UNMARK) ONE PERSON'S WEEK AS PAID -- Finance's write, audited. The level, points and amount stored are WORKED OUT HERE from the

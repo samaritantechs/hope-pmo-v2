@@ -5,7 +5,9 @@
       fact build the Sw and English tables so someone who needs sw the top switch should work" ... "going foward we really have a two language standard that's not
       mixed but my loan vocabs in English shouldn't change"                                                                        -- the owner, 28 Dec 2026
 
-   Two cards and two ready answers were added, and three older cards were each given two search words (their texts are untouched). Held here:
+   Two cards and two ready answers were added, and three older cards were each given two search words (their texts are untouched). SINCE HANDBOOK PART 340 the language
+   card and its ready answer name what follows the switch so far (every screen's list card, the leaders' Accommodation tab and the three Weekly bonus screens, whole) and
+   what does not yet (the menu's names and the rest): that sentence is held against the page below, and is brought up to date with every screen that is converted. Held here:
      - that what the helper says is what the page does: each sentence is put beside the page's own line, so a change to the switch or the box that leaves the helper
        saying the old thing fails here;
      - who is sent which: the language card and answer everybody on the portal and never a phone (the phone has no switch); the box's card and answer the holders of
@@ -57,7 +59,7 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   assert.ok(CORE.includes("S.lang = (l === 'sw') ? 'sw' : 'en';"), 'anything but a remembered Swahili is English');
   assert.ok(CORE.includes("applyLang(S.lang === 'sw' ? 'en' : 'sw'); store('hopeLang2', S.lang);") && CORE.includes("applyLang(load('hopeLang2'));"), 'the choice is kept on the device at the press and read back at the start');
   assert.match(CORE, /applyLang\(S\.lang === 'sw' \? 'en' : 'sw'\); store\('hopeLang2', S\.lang\); tipShow\(\); langRedraw_\(\); \};/, 'one press is the other language, kept on the device, and the screen is drawn again');
-  assert.match(c.text, /English opens first, one press gives Swahili, the device remembers\./);
+  assert.match(c.text, /English first, one press for Swahili, the device remembers\./);
   assert.match(e.en.a, /The system opens in English; one press gives Swahili, and your device remembers it\./);
   assert.match(e.sw.a, /Mfumo hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa chako hukumbuka\./);
   // the screen is drawn again, and the switch asks first when a field of the screen holds typing
@@ -66,11 +68,23 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   assert.match(c.text, /The screen is redrawn \(it asks first if typing is unsaved\)\./);
   assert.match(e.en.a, /The screen is drawn again; if something typed is not saved, you are asked first\./);
   assert.match(e.sw.a, /Skrini huchorwa upya; kama umeandika kitu bila kuhifadhi, unaulizwa kwanza\./);
-  // what follows it so far: the list card of every screen (the core draws it through t()), and the screens that have been converted; the rest still show both
+  // what follows it so far: the list card of every screen (the core draws it through t()) ...
   assert.ok(CORE.includes("'<div class=\"card-h\">' + t('List') + (S.listHead || '')") && CORE.includes("esc(t('Search this list'))") && CORE.includes("(i===0?t('TOTAL'):cellHtml(tot,c))"), 'the list card of every screen is drawn through t()');
-  assert.match(c.text, /So far each screen's list card and the converted screens follow it; the rest show both\./);
-  assert.match(e.en.a, /For now it changes the list card of every screen and the screens already converted; the others still show both languages\./);
-  assert.match(e.sw.a, /Kwa sasa hubadilisha kadi ya orodha ya kila skrini na skrini zilizokwisha kubadilishwa; nyingine bado zina lugha mbili\./);
+  // ... and, since handbook Part 340, the whole of the leaders' Accommodation tab and of the three Weekly bonus screens: the three files that draw those four screens write no
+  // text in two languages any more (every word they draw is compared in both languages by test/one-language-screens.test.mjs and, in a real browser, by
+  // tools/browser-checks/portal-language-screens.mjs) ...
+  assert.ok(CORE.includes("accom:'accom', accomrep:'accom', pointsrep:'points', bonusearn:'bonus',"), 'the four screens are drawn by the three files');
+  const codeOf = src => src.replace(/\/\*[\s\S]*?\*\//g, '');                                              // the file without its comments (they quote the owner's two-language words)
+  for (const [name, src] of [['bonus.js', BONUS], ['points.js', POINTS], ['accom.js', ACCOM]]) {
+    assert.ok(codeOf(src).length > 8000 && codeOf(src).length < src.length, name + ' is read without its comments');
+    assert.ok(!/ \/ /.test(codeOf(src)), name + ' writes no text in two languages');
+  }
+  // ... while the menu still names them in both, which is what "the menu and the rest show both" says: the day the menu is brought over, this line fails and the helper's
+  // sentence is brought up to date in the same commit
+  assert.ok(CORE.includes("label:'Bonasi za wiki / Weekly bonus', panes:['accomrep', 'pointsrep', 'bonusearn'],") && CORE.includes("pane:'grp_funds', label:'Malazi / Accommodation',"), 'the menu\'s names are still in two languages');
+  assert.match(c.text, /So far every list card, the Accommodation tab and Weekly bonus follow it; menus and the rest show both\./);
+  assert.match(e.en.a, /For now it changes every screen's list card, Accommodation and all of Weekly bonus; the menu and the rest still show both\./);
+  assert.match(e.sw.a, /Kwa sasa hubadilisha kadi ya orodha ya kila skrini, Malazi na Bonasi za wiki zote; menyu na mengine bado yana lugha mbili\./);
   // the owner's loan words: the helper names exactly the words of the list, in the list's order, in both languages
   assert.ok(LOAN.length >= 2, 'the loan words are read');
   const said = LOAN.slice(0, -1).join(', ');
@@ -81,7 +95,7 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   assert.ok(CORE.includes("ClaudianPMO.mount({ host: 'portal', z: 38, code: function(){ return S.code; }, lang: function(){ return S.lang; } })"), 'the portal hands the helper its own language');
   assert.match(HELPER, /function hostLang\(\) \{ try \{ return st\.opts && st\.opts\.lang && st\.opts\.lang\(\) === 'en' \? 'en' : 'sw'; \}/, 'the panel reads the page\'s language');
   assert.match(HELPER, /e\.lg\.onclick = function \(\) \{ var h = hostLang\(\); st\.userLang = lang\(\) === 'sw' \? 'en' : 'sw';/, 'and its own button changes it for the sitting');
-  assert.match(c.text, /The helper follows it too\.$/);
+  assert.match(c.text, /The helper follows it\.$/);
   assert.match(e.en.a, /The helper follows it and has its own SW \/ EN button\.$/); assert.match(e.sw.a, /Msaidizi naye hukifuata, na ana kitufe chake cha SW \/ EN\.$/);
 });
 
@@ -113,7 +127,8 @@ test('THE ROLE BOX TEACHING SAYS WHAT THE LISTS DO: where it stands, what it lis
   assert.match(e.sw.a, /Orodha, idadi, safu ya jumla na Excel, CSV na JPG zake hufuata chaguo lako; /);
   // what does not: the counters above the list, and the big report, which asks the server for the whole week again whatever the box says
   assert.match(BONUS, /function bonusExport_\(btn\)\{[\s\S]{0,260}?return srv\('bonusReport', \{ weekOf: S\.args\.weekOf \|\| '' \}\)\.then\(function\(d\)\{[\s\S]{0,260}?BOARDS\.bonusX = bonusBoard_\(d\);/, 'the big report is every earner of the week');
-  assert.ok(BONUS.includes('Ripoti ya bonasi za wiki (Excel) / Weekly bonus report (Excel)</button>'), 'the button the helper names, by both of its names');
+  assert.ok(BONUS.includes("onclick=\"bonusExport_(this)\">' + esc(t('Weekly bonus report (Excel)')) + '</button>'") && BONUS.includes("'Weekly bonus report (Excel)': 'Ripoti ya bonasi za wiki (Excel)'"),
+    'the button the helper names, by both of its names (one at a time on the screen since handbook Part 340)');
   assert.match(c.text, /the counters and the Weekly bonus report \(Excel\) stay everyone's\./);
   assert.match(e.en.a, /the counters above and the "Weekly bonus report \(Excel\)" stay for everybody\./);
   assert.match(e.sw.a, /kadi za juu na "Ripoti ya bonasi za wiki \(Excel\)" hubaki za wote\./);
