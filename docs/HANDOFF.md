@@ -20942,3 +20942,48 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - **The language orders of the same day** (the loan vocabulary kept in both languages; no mixed language anywhere; the one switch at the top working for the whole system) are the next work. Nothing of them is in this change.
 - **The tool that lists the system's words for the language audit** reads the new sentences by itself; no suggestion data was written for them.
 - No second reader looked at this change (the project's rule: no reader is started while the owner waits). The deliberate mistakes are what stood in for one.
+
+## Part 343 -- "can it be editable text not as picture?": the serving date on a downloaded demand notice is ordinary text (28 Dec 2026)
+
+**The number.** There is still no Part 337 in this handbook: it is the number Demit's open change gives itself (pull request 1060; Part 338's first paragraph says what happens when it is merged). It was still open and not merged when this Part was written.
+
+**1. What came.** The owner, 28 Dec 2026, after the chat first asked had grown full: "the old chat got full dealing with (the system Demand notice downloaded pdf - can it be editable text not as picture? sometimes legal officer need to extend serving date at customer encounter by their own but i dont allow that inn the system since they could cheat uncollected ammounts at notice: remember not to change absolutely anything in the pdf view and content) finish it too". And, when this chat said it was reading what that chat had done: "It should be done here.. that chat is full".
+
+**2. What there was.** The downloaded file was two pictures. The Legal screen makes it on the officer's own device (`noticePdf_`, `public/mod/legal.js`): the letter's page (`demandNoticeHtml`, the one definition of the letter) is drawn by html2canvas, and jsPDF puts each page's picture on A4. No word in the file was text, so a PDF editor could change nothing, only draw over it. The earlier chat had been reading jsPDF's form fields and had written nothing. (A form field was looked at here and left: some viewers paint its own background, some draw it over the picture, and some printing draws no fields at all, so the date could vanish on paper.)
+
+**3. Built.**
+- **Only the serving date is text.** While page one is drawn, the words of the date at its head (and only those: inside the date's own box, the letter's own face, the date's own characters) are caught at the canvas instead of being drawn, checked to be the whole date, and written back as ordinary PDF text over the picture: the same place, size and colour, stretched to the same width.
+- **The face.** The computer's own Verdana (the letter's face), by name, where the device has a real one; else the PDF reader's standard Helvetica Bold (an Android phone has no Verdana: its "Verdana" is its own sans, told apart by measuring). No font is carried in the file and nothing new is fetched.
+- **The file is written by the page itself** (a small writer in `legal.js`): jsPDF cannot name a device's face without carrying it. The two pictures are placed by the same arithmetic as before (`noticePlace_`, now shared), one line of text is added to page one, and the title is kept.
+- **If anything goes wrong on the new way** (the date not told apart, the drawing or the writer failing), the letter is made exactly as before, by jsPDF, and the officer is told, in the screen's language: *The date could not be made editable text; the letter came out as before.*
+- **One letter is drawn at a time**, so that two downloads pressed together cannot take each other's words.
+- `demandNoticeHtml` is now exported, so that the kept check draws the real letter. That is the only server change.
+- **The helper** (the standing order of 1 Dec): the card `legal-reprint-letter` (for the holders of Legal) now also says that a PDF editor can change the top date on their copy while the system keeps its own, in exactly the 377 characters it had; a new ready answer, `notice-date` (19 keys), for the same people, for when the AI is off.
+- `BUILD 2026-12-28-d`.
+
+**4. The rules.**
+- **Only the serving date is text.** Every amount, name and sentence stays part of the page's picture, as it was. A chat does not make more of the letter text unasked: it would let the amounts be retyped, which is what the owner fears ("they could cheat uncollected ammounts at notice").
+- **No date can be changed in the system.** No screen, field or server door for it: a notice keeps the date it was issued with, and *Download again* gives that date again.
+- **The view and the content do not change.** A change to how the file is made is held against the old way's file page for page (section 7).
+- Nothing is added to `/api/upload` or `/api/call`.
+
+**5. Readings that are mine.**
+- **"Can it be editable text not as picture?"** is read with "remember not to change absolutely anything in the pdf view and content" and with the reason given (the serving date): **only the date** is made text. Every word as text would mean a font carried in the file (Verdana cannot be carried from a web page, so computer letters would change face) and every amount retypable.
+- **The serving date is the date at the head of page one.** The number of days ("siku SABA") is not text: to give more days, the date is moved. If the days were meant too, that is a second small change.
+- **On a phone with no Verdana** the date is now drawn by the PDF reader's Helvetica Bold, a hair different in shape from the phone's own face that draws the rest of the page. On a computer, or an iPhone, that has Verdana it is the letter's own face.
+- **Editing needs a PDF editor app.** An ordinary viewer only shows the file.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`, no new request and no new library: the same letter is fetched and drawn as before. Page one is drawn a second time only if the date cannot be told apart.
+
+**7. Checked.**
+- **The kept browser check** `tools/browser-checks/portal-legal-pdf.mjs` now draws the REAL letter (`demandNoticeHtml`, a made-up loan, with a logo, stamp and signature drawn inside it) and holds, in 33 points: two pages; the date is ordinary text and the only text in the file; page two is the same picture byte for byte as the old way's file; page one differs only at the date (not one point differs outside the date's box, allowing the picture's own compression blocks); the old picture has the date there and the new one nothing; the text starts where the date was drawn; with Verdana on the machine the text names Verdana Bold (the measure is faked: this machine has none); the file's table of objects points at them; two letters asked at once both keep their date and the canvas is left as it was; and the fallback still comes, saying so. **Seen red against two planted mistakes** (the date left drawn in the picture; the text shifted right): three points red.
+- **Looked at**: both files drawn side by side, and the date enlarged: same place, same size, the new one sharper.
+- **Opened in an editor** (LibreOffice Draw): one text box, the date, and two pictures. `pdftotext` reads the date from the new file and nothing from the old.
+- The helper's tests (358) pass, the ready answer included. `npm test`: 4,959 tests, 4,959 pass. The scan for names before the push found none.
+
+**8. Not done, and said.**
+- **Nobody has to run anything.** Every letter downloaded from now on has the date as text, an old notice's *Download again* too, since the file is made on the device each time.
+- **Not seen on a real phone, nor on a computer with the real Verdana**: the face is chosen by measuring, which the check fakes for the Verdana side. The live register was not opened: a chat has no access code.
+- **The screen's own words are unchanged** (the buttons still say Download PDF): only the fallback adds a sentence.
+- **No second reader** looked at this change (the project's rule: no reader is started while the owner waits). The planted mistakes are what stood in for one.
+- The one-language switch for the whole system is the next work.
