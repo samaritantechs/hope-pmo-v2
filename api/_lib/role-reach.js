@@ -36,7 +36,7 @@ const ROLE_KEEP = 12;                              // windows kept for one datab
 
 /** Said on the screen when the company's averages were not in hand in time: the report is the same, only the colour is missing. */
 export const ROLE_NOTE = 'Wastani wa kila cheo (kampuni nzima) bado unahesabiwa; fungua Ripoti tena baada ya dakika moja ndipo vyeo vyekundu vitaonekana. '
-  + '/ The role averages (the whole company) are still being worked out; open Ripoti again in a minute and the red roles will show.';
+  + '/ The role averages (the whole company) are still being worked out; open the Report screen again in a minute and the red roles will show.';
 
 /** A role as the report names it, folded for comparing: blanks aside, any case, and a row with no role is an Officer (as the page reads it). */
 export const roleKeyOf = p => { const s = String(p == null ? '' : p).trim(); return (s || 'Officer').toUpperCase(); };

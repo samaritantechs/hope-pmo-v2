@@ -28,7 +28,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
-import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
+import { signedInThisWeek, speaksSwahili, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -94,6 +94,7 @@ async function open(device, label) {
   DEVICE = device;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
+  await speaksSwahili(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(label + ' console: ' + m.text()); });
@@ -133,13 +134,13 @@ async function card(page, ref) {
   const { page, ctx } = await open('dF', 'field officer');
   const row = await search(page, 'ALIYEMALIZA', '601');
   check('1 the customer who left the file is found, once', row.n === 1, JSON.stringify(row));
-  check('1 the row does not call them a defaulter: it says "Si mdaiwa kwa sasa ... / Not a defaulter now ..."', /Si mdaiwa kwa sasa/.test(row.sub) && /Not a defaulter now: not on the current defaulters file/.test(row.sub)
+  check('1 the row does not call them a defaulter: it says "Si mdaiwa kwa sasa ...", in the language chosen alone', /Si mdaiwa kwa sasa/.test(row.sub) && !/Not a defaulter now/.test(row.sub)
     && !/in the defaulter register/.test(row.all), row.sub);
   check('1 no debt is printed on the row, and the chip reads Rejista', !/Deni TZS/.test(row.all) && /Rejista/.test(row.chips) && !/\bDef\b/.test(row.chips), row.all);
   const c = await card(page, '601');
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'search-card-left-the-file.png') });
   check('1 the card: the customer, the team and the REF', c.title === 'ALIYEMALIZA DENI' && /KONGOWE/.test(c.sub) && /REF 601/.test(c.sub), JSON.stringify([c.title, c.sub]));
-  check('1 the card\'s Status line says not a defaulter now, never "in the defaulter register"', /Si mdaiwa kwa sasa/.test(c.facts['Hali / Status'] || '') && !/in the defaulter register/.test(c.text), JSON.stringify(c.facts));
+  check('1 the card\'s Status line says not a defaulter now, never "in the defaulter register"', /Si mdaiwa kwa sasa/.test(c.facts['Hali'] || '') && !/in the defaulter register/.test(c.text), JSON.stringify(c.facts));
   check('1 the card prints no Deni / Arrears line', !('Deni / Arrears' in c.facts), JSON.stringify(Object.keys(c.facts)));
   check('3 it can still be rung: the customer\'s and the guarantor\'s buttons', c.calls.length === 2 && /Mteja/.test(c.calls[0]) && /Mdhamini/.test(c.calls[1]), JSON.stringify(c.calls));
   // NO CAMERA ON THE SHEET (handbook Part 243): a picture of a customer or a guarantor is taken from a follow-up imprest, in the portal, and nowhere else
@@ -189,8 +190,8 @@ async function card(page, ref) {
   check('2 the row says the debt and the rejesho, not a status line', /Deni TZS 48,000/.test(row.sub) && /Rejesho TZS 6,000/.test(row.sub) && !/rejista/i.test(row.sub), row.sub);
   const c = await card(page, '603');
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'search-card-owes.png') });
-  check('2 the card draws Deni / Arrears and the rejesho', c.facts['Deni / Arrears'] === 'TZS 48,000' && c.facts['Rejesho'] === 'TZS 6,000', JSON.stringify(c.facts));
-  check('2 and the status with the disbursement date (the owner\'s own example: Chronic 5 Jun 24), the last follow-up and the D.S, as on the Def tab', c.facts['Status / Disb'] === 'Chronic 5 Jun 24' && /Ametoa Ahadi/i.test(c.facts['Ufuatiliaji wa mwisho / Last follow-up'] || '')
+  check('2 the card draws Deni and the rejesho', c.facts['Deni'] === 'TZS 48,000' && c.facts['Rejesho'] === 'TZS 6,000', JSON.stringify(c.facts));
+  check('2 and the status with the disbursement date (the owner\'s own example: Chronic 5 Jun 24), the last follow-up and the D.S, as on the Def tab', c.facts['Status / Disb'] === 'Chronic 5 Jun 24' && /Ametoa Ahadi/i.test(c.facts['Ufuatiliaji wa mwisho'] || '')
     && c.facts['D.S'] === '4-12', JSON.stringify(c.facts));
   check('2 the old label is gone from the card', !('Hali ya mteja / Customer status' in c.facts) && !/Hali ya mteja/.test(c.text), JSON.stringify(Object.keys(c.facts)));
   check('2 no "Hali / Status" line stands in for the debt', !('Hali / Status' in c.facts), JSON.stringify(Object.keys(c.facts)));

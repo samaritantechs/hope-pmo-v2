@@ -486,7 +486,8 @@ test('COST: opening Training reads the notes and ONE handset row and nothing of 
 
 test('the call page has NO training tab and no loader for one (Part 254): the screen is the system\'s now; the call door\'s two old functions are still answered for a page that has not reloaded', () => {
   // The page's own words, comments taken out (the comment that says where the tab went is allowed to name it).
-  const call = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:"'])\/\/[^\n]*/g, '$1');
+  // the language table the builder writes into the page is data (it holds the words the server's files write), not the page's own words
+  const call = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8').replace(/\/\*LX-CALLS-BEGIN\*\/[\s\S]*?\/\*LX-CALLS-END\*\//, '').replace(/\/\*[\s\S]*?\*\//g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/(^|[^:"'])\/\/[^\n]*/g, '$1');
   assert.ok(!/data-v="training"/.test(call), 'no tab button');
   assert.ok(!/renderTraining_|ftScript_|FT_LOADING_|footrain\.js/.test(call), 'no loader, no renderer, no module file');
   assert.ok(!/Mafunzo/.test(call), 'no tab label in the page\'s own code or markup');

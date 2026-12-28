@@ -212,12 +212,12 @@ await section('the phone', async () => {
   let s = await sheet(page, '501');
   await shot(page, 'gsms-phone-390.png');
   check('1 the sheet has ONE guarantor message button beside the payment-steps one', s && s.nG === 1 && s.nPay === 1 && s.nSms === 2, JSON.stringify(s && [s.nG, s.nPay, s.nSms]));
-  check('1 it is in the guarantor\'s own call row, right after the guarantor\'s call button', s.secondRow && s.afterCall && /Mdhamini/.test(s.telText || ''), JSON.stringify([s.secondRow, s.afterCall, s.telText]));
+  check('1 it is in the guarantor\'s own call row, right after the guarantor\'s call button', s.secondRow && s.afterCall && /Guarantor/.test(s.telText || '') && !/Mdhamini/.test(s.telText || ''), JSON.stringify([s.secondRow, s.afterCall, s.telText]));
   const b = bodyOf(s.href) || {};
   check('1 it is addressed to the guarantor\'s own number', b.to === '+255715000501', JSON.stringify(b.to));
   const want = MSG('MDHAMINI 501', 'MDAIWA WA KWANZA', '90,000', '250,000');
   check('1 the message is the owner\'s words, filled, exactly', b.once === want && b.twice === want && bodyOf(s.parsed).once === want, JSON.stringify(b.once));
-  check('1 the button says SMS and tells what it does in both languages', /SMS/.test(s.label) && /mdhamini/.test(s.tip) && /guarantor/.test(s.tip) && s.aria === s.tip, JSON.stringify([s.label, s.tip, s.aria]));
+  check('1 the button says SMS and tells what it does, in the page\'s language alone (HOPE Calls opens in English)', /SMS/.test(s.label) && /guarantor/.test(s.tip) && !/mdhamini| \/ /.test(s.tip) && s.aria === s.tip, JSON.stringify([s.label, s.tip, s.aria]));
   check('1 it reads as a live button: its words stand out from its background, and it is not underlined', contrast(s.color, s.bg) >= 4.5 && s.deco === 'none', JSON.stringify([s.color, s.bg, s.deco]));
   layout('2 at 390 pixels:', s);
   const opened = CALLED.slice(before);

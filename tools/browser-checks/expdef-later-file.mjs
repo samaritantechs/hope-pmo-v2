@@ -27,7 +27,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signedInThisWeek } from './_phone-signed-in.mjs';
+import { signedInThisWeek, speaksSwahili } from './_phone-signed-in.mjs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
@@ -91,6 +91,7 @@ const phoneBase = 'http://127.0.0.1:' + phoneSrv.address().port;
 async function openPhone(viewport) {
   const ctx = await browser.newContext({ viewport });
   await signedInThisWeek(ctx);   // the weekly sign-out is not this check's subject (handbook Part 211; _phone-signed-in.mjs)
+  await speaksSwahili(ctx);
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', e => errs.push(String(e)));

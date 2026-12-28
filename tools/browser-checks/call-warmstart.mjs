@@ -19,7 +19,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { signedInThisWeek } from './_phone-signed-in.mjs';
+import { signedInThisWeek, speaksSwahili } from './_phone-signed-in.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const CHROME = process.env.CHROME || '/opt/pw-browsers/chromium';
@@ -97,6 +97,7 @@ const base = 'http://127.0.0.1:' + srv.address().port;
 const browser = await chromium.launch({ executablePath: CHROME });
 const ctx = await browser.newContext();          // one context = one handset, storage persists
 await signedInThisWeek(ctx);                      // the weekly sign-out is not this check's subject (handbook Part 211; _phone-signed-in.mjs)
+await speaksSwahili(ctx);
 const page = await ctx.newPage();
 const errs = [];
 page.on('pageerror', e => errs.push(String(e)));

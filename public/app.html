@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>HOPE PMO — Portal</title>
-<script src="/mod/lang.js?v=2026-12-28-e"></script>
+<script src="/mod/lang.js?v=2026-12-28-f"></script>
 <style>
   :root{--zebra:#F3F6FB;--b950:#081C4A;--b900:#0B2A6B;--b800:#10357F;--b700:#1D4ED8;--b600:#2563EB;--b500:#3B82F6;--b300:#93C5FD;--b100:#DBEAFE;--b50:#EFF6FF;
         --bg:#F6F8FC;--card:#FFF;--ink:#0F172A;--mut:#64748B;--soft:#94A3B8;--line:#E2E8F0;
@@ -991,7 +991,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-28-e';
+var BUILD = '2026-12-28-f';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -4186,7 +4186,7 @@ function weekBar(d, extra, opts){
     + (asked && asked !== shown
         ? '<div class="note">Umechagua <b>' + esc(asked) + '</b> \u2014 wiki huanza Jumatatu,'
           + ' hivyo inaonyeshwa <b>' + esc(shown) + '</b>.'
-          + ' / A week starts on Monday, so that date resolved to ' + esc(shown) + '.</div>'
+          + ' / A week starts on Monday, so ' + esc(asked) + ' resolved to ' + esc(shown) + '.</div>'
         : '');
 }
 /* Wired once, beside the other global handlers, so every screen that prints a week bar gets
@@ -6195,7 +6195,7 @@ VIEWS.weekly = function(){
         + '<span class="sub" id="wkStampOut" style="margin-left:8px;color:var(--mut);font-size:12px"></span>',
         { noDatePicker: true })
       + ((!d.hasMonday || !d.hasWeekEnd)
-          ? '<div class="note">Kwa wiki nzima pakia <b>Def Initial Monday</b> na <b>Def Current</b> ya mwisho wa wiki.'
+          ? '<div class="note">Kwa wiki nzima pakia <b>Def Initial Monday</b> na <b>Def Current</b> ya mwisho wa wiki (<b>' + esc(d.weekEndDate || '\u2014') + '</b>).'
             + ' / For the full week upload Monday’s initial deck and the week-end current one — week-end currently = <b>'
             + esc(d.weekEndDate || '—') + '</b>.</div>'
           : '<div class="note">Msingi / baseline: <b>Monday initial</b> · mwisho wa wiki / week-end: <b>'

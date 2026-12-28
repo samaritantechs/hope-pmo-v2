@@ -218,7 +218,7 @@ test('HOPE Calls loads it eight seconds after the officer is in, at the very end
   assert.ok(/\}, 8000\);/.test(fn), 'eight seconds');
   assert.ok(/if \(!S\.entered\) \{ CLAUDIAN_ASKED_ = false; return; \}/.test(fn), 'an officer who signed out meanwhile gets nothing');
   assert.ok(/sc\.src = \(window\.HC_API_BASE \|\| ''\) \+ '\/mod\/claudian\.js\?v=' \+ encodeURIComponent\(CALL_BUILD\);/.test(fn), 'fetched by the CALL build, from the site the app is configured for');
-  assert.ok(/ClaudianPMO\.mount\(\{ host: 'call', z: 38, base: window\.HC_API_BASE \|\| '', device: function\(\)\{ return DEV; \}, person: function\(\)\{ return S\.boot && S\.boot\.name \? String\(S\.boot\.name\) : ''; \}, lang: function\(\)\{ return 'sw'; \} \}\)/.test(fn), 'the handset speaks as itself, with no access code, and names the officer who is signed in (one phone is handed from officer to officer)');
+  assert.ok(/ClaudianPMO\.mount\(\{ host: 'call', z: 38, base: window\.HC_API_BASE \|\| '', device: function\(\)\{ return DEV; \}, person: function\(\)\{ return S\.boot && S\.boot\.name \? String\(S\.boot\.name\) : ''; \}, lang: function\(\)\{ return S\.lang === 'sw' \? 'sw' : 'en'; \} \}\)/.test(fn), 'the handset speaks as itself, with no access code, and names the officer who is signed in (one phone is handed from officer to officer)');
   assert.ok(/sc\.onerror = function\(\)\{ CLAUDIAN_ASKED_ = false; \};/.test(fn), 'a failed fetch is asked for again at the next entry');
   const from = code.indexOf('function enterApp(d){');
   const enter = code.slice(from, code.indexOf('\n}\n', from) + 3);

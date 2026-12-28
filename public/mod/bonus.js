@@ -15,7 +15,9 @@
    ===================================================================================== */
 
 var BN_LEVELS_ = ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'];
-function bonusErr_(e){ return String((e && e.message) || e); }
+/* The reason a server refusal gives. The server writes it in both languages, so it is cut to the one shown BEFORE it goes into a sentence of the page's own: put in uncut, the words
+   before it ("NOT saved: ") are taken for the first blank of a message that begins with one ("{1} lazima iwe nambari ...") and are lost in English. */
+function bonusErr_(e){ var x = String((e && e.message) || e); return typeof window !== 'undefined' && window.LX && LX.cut ? LX.cut(x, S.lang === 'sw' ? 'sw' : 'en') : x; }
 
 /* =====================================================================================
    THE THREE LISTS SPEAK ONE LANGUAGE AT A TIME, AND EACH HAS A ROLE SORTER (handbook Part 338). The owner, 28 Dec 2026:

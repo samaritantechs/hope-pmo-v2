@@ -74,7 +74,7 @@ async function openExpdf(viewport, label) {
   await page.goto(base + '/');
   await page.waitForTimeout(700);
   await page.click('#tabExpdf');
-  await page.waitForFunction(() => /Muhtasari/.test((document.getElementById('expdfStrip') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => /Summary/.test((document.getElementById('expdfStrip') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(300);
   const strip = () => page.evaluate(() => { const el = document.getElementById('expdfStrip'); return { shown: !el.classList.contains('hide'), text: el.textContent, notes: Array.from(el.querySelectorAll('.xnote')).map(n => n.textContent) }; });
   return { page, ctx, errs, strip, label,
@@ -85,8 +85,8 @@ for (const [viewport, label] of [[{ width: 390, height: 780 }, 'phone'], [{ widt
   outside = ['T3', 'T4', 'T5', 'T6'];
   let h = await openExpdf(viewport, label);
   let s = await h.strip();
-  check(label + ': the strip is there with the leader\'s own list', s.shown && /Muhtasari/.test(s.text) && /Wateja/.test(s.text), s.text.slice(0, 80));
-  check(label + ': it says which teams the leader\'s own code does not hold, in Swahili', s.notes.some(n => /Jina lako liko kwenye timu ambazo code yako haizioni \(T3, T4, T5, T6\)/.test(n) && /Mwambie msimamizi aziongeze kwenye code yako/.test(n)), JSON.stringify(s.notes));
+  check(label + ': the strip is there with the leader\'s own list', s.shown && /Summary/.test(s.text) && /Customers/.test(s.text), s.text.slice(0, 80));
+  check(label + ': it says which teams the leader\'s own code does not hold', s.notes.some(n => /Your name is on teams your code cannot see \(T3, T4, T5, T6\)/.test(n) && /Ask the administrator to add them to your code/.test(n)), JSON.stringify(s.notes));
   check(label + ': no script error', h.errs.length === 0, h.errs.join(' | '));
   await h.shot('strip-with-note');
   await h.ctx.close();

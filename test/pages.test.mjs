@@ -3766,8 +3766,9 @@ test('the call app\'s top bar shows a bike officer their own summary -- customer
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
   // One bar, two sets of figures, never both.
   assert.ok(/\.daystrip\.bike > :not\(\.bk\)\{display:none\}/.test(call) && /\.daystrip:not\(\.bike\) > \.bk\{display:none\}/.test(call), 'a bike officer sees only their figures; everybody else never sees them');
-  for (const id of ['bkTag', 'bkCust', 'bkDeni', 'bkRec', 'bkPct']) assert.ok(new RegExp('class="[^"]*\\bbk\\b[^"]*" id="' + id + '"|class="bk">[A-Za-z ]+<b id="' + id + '"').test(call), id + ' is on the bar');
-  assert.ok(/<span class="bk">Wateja <b id="bkCust">/.test(call) && /<span class="bk">Deni <b id="bkDeni">/.test(call) && /<span class="bk">Marejesho <b id="bkRec">/.test(call) && /<span class="bk">Rec <b id="bkPct">/.test(call),
+  for (const id of ['bkTag', 'bkCust', 'bkDeni', 'bkRec', 'bkPct']) assert.ok(new RegExp('class="[^"]*\\bbk\\b[^"]*" id="' + id + '"|class="bk">(<span>)?[A-Za-z ]+(</span>)? ?<b id="' + id + '"').test(call), id + ' is on the bar');
+  // each Swahili word stands in an element of its own, so it is read by itself and follows EN / SW (handbook Part 345)
+  assert.ok(/<span class="bk"><span>Wateja<\/span> <b id="bkCust">/.test(call) && /<span class="bk"><span>Deni<\/span> <b id="bkDeni">/.test(call) && /<span class="bk"><span>Marejesho<\/span> <b id="bkRec">/.test(call) && /<span class="bk">Rec <b id="bkPct">/.test(call),
     'customers, debt, recovered and recovery %, in the summary\'s own words');
   const draw = call.slice(call.indexOf('function drawBikeStrip_(){'), call.indexOf('function bikeStripLoad_(force){'));
   assert.ok(/var rows = S\.cache\.expdf \? filterForView_\(S\.cache\.expdf, 'expdf'\) : null;/.test(draw) && /var t = rows \? xdSum_\(rows\) : null;/.test(draw), 'added up from the very rows the Exp.Def tab shows, by the summary\'s own sum');

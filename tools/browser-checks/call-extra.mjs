@@ -195,11 +195,11 @@ function noisePng(w, h) {
   check('1 BY ITSELF, WITH NO TAP: the module was fetched once and the checklist asked once', files.length === 1 && /\/mod\/callextra\.js\?v=/.test(files[0]) && since(m0, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase'
     && opened.mod === 'object', JSON.stringify({ files, fns0 }));
   check('1 the sheet\'s own history was asked for BEFORE the checklist', fns0.indexOf('api_callComments') >= 0 && fns0.indexOf('api_callComments') < fns0.indexOf('api_callExtraCase'), JSON.stringify(fns0));
-  check('1 the filled card still has nothing that opens or closes it: Save is its only button', opened.togs === 0 && JSON.stringify(opened.btns) === JSON.stringify(['Hifadhi / Save']), JSON.stringify(opened.btns));
+  check('1 the filled card still has nothing that opens or closes it: Save is its only button', opened.togs === 0 && JSON.stringify(opened.btns) === JSON.stringify(['Save']), JSON.stringify(opened.btns));
 
   // ============ 2. what the card holds
-  check('2 seven reasons, the owner\'s first and last in his words', opened.n === 7 && /^1 \u00B7 Kifo \/ Death$/.test(opened.texts[0]) && /^7 \u00B7 Hajulikani alipo \/ Disappeared$/.test(opened.texts[6]), JSON.stringify(opened.texts));
-  check('2 nothing ticked, no comment, Save is there, the unsaved mark is hidden, no papers, a way to add one', opened.checked === 0 && opened.comment === '' && opened.save && opened.dirtyHidden && /Hakuna faili bado/.test(opened.files) && opened.add, JSON.stringify(opened));
+  check('2 seven reasons, the owner\'s first and last in his words', opened.n === 7 && /^1 \u00B7 Death$/.test(opened.texts[0]) && /^7 \u00B7 Disappeared$/.test(opened.texts[6]), JSON.stringify(opened.texts));
+  check('2 nothing ticked, no comment, Save is there, the unsaved mark is hidden, no papers, a way to add one', opened.checked === 0 && opened.comment === '' && opened.save && opened.dirtyHidden && /No papers yet/.test(opened.files) && opened.add, JSON.stringify(opened));
   await words(page, 'the filled card');
   await shot(page, 'call-extra-open.png');
   await closeSheet(page);
@@ -246,13 +246,13 @@ function noisePng(w, h) {
   check('3 ticking and typing shows "Bado hujahifadhi / Not saved yet"', dirty);
   const m3 = mark();
   await page.click('#hxSave');
-  const t3 = await waitToast(page, /Imehifadhiwa/);
+  const t3 = await waitToast(page, /Saved\./);
   await page.waitForTimeout(250);
   const saved = await page.evaluate(() => ({ checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), comment: document.getElementById('hxComment').value,
-    dirtyHidden: document.getElementById('hxDirty').classList.contains('hide'), by: document.getElementById('hxBody').innerText.replace(/\s+/g, ' ').match(/Aliyeweka \/ Marked by [^\n]*/) }));
+    dirtyHidden: document.getElementById('hxDirty').classList.contains('hide'), by: document.getElementById('hxBody').innerText.replace(/\s+/g, ' ').match(/Marked by [^\n]*/) }));
   const sent = since(m3, /^api_callExtraSave/);
   check('3 Save sent the ticks and the comment, once', sent.length === 1 && JSON.stringify(sent[0].args[0].reasons) === '[1,3]' && sent[0].args[0].comment === 'Amefariki; mke wake ameleta cheti.' && sent[0].args[0].ref === '501', JSON.stringify(sent));
-  check('3 the toast says Imehifadhiwa and the card is drawn again from the answer: the same ticks, the comment, nothing unsaved, who marked it', /Imehifadhiwa/.test(t3) && JSON.stringify(saved.checked) === '[1,3]'
+  check('3 the toast says Imehifadhiwa and the card is drawn again from the answer: the same ticks, the comment, nothing unsaved, who marked it', /^\s*Saved\./.test(t3) && JSON.stringify(saved.checked) === '[1,3]'
     && saved.comment === 'Amefariki; mke wake ameleta cheti.' && saved.dirtyHidden && saved.by && /JUMA ISSA/.test(saved.by[0]), JSON.stringify([t3, saved]));
   const row = db._dump('writeoff_cases').find(c => c.ref === '501');
   check('3 the database holds it, marked by the officer, with the customer as the deck has them', row && JSON.stringify(row.reasons) === '[1,3]' && row.marked_by === 'JUMA ISSA' && row.team === 'KONGOWE' && row.full_name === 'MTEJA 501', JSON.stringify(row));
@@ -274,7 +274,7 @@ function noisePng(w, h) {
   const m4 = mark();
   await page.setInputFiles('#hxFile', { name: 'cheti-cha-kifo.png', mimeType: 'image/png', buffer: png });
   await page.waitForFunction(() => document.querySelectorAll('#hxFiles .hxfile').length >= 1, null, { timeout: 25000 }).catch(() => {});
-  const t4 = await waitToast(page, /Faili limeongezwa/);
+  const t4 = await waitToast(page, /File added/);
   await page.waitForTimeout(300);
   const adds = since(m4, /^api_callExtraFileAdd/);
   const stored = db._dump('writeoff_files').filter(f => f.ref === '501');
@@ -283,7 +283,7 @@ function noisePng(w, h) {
   check('4 ONE paper was saved, and the screen shows one', stored.length === 1 && await page.evaluate(() => document.querySelectorAll('#hxFiles .hxfile').length) === 1, 'stored ' + stored.length);
   check('4 it is a JPEG the page made, under the limit, named for the photo; the PNG of noise was shrunk to fit (it was ' + Math.round(png.length / 1024) + ' KB)', stored[0] && stored[0].mime === 'image/jpeg' && stored[0].bytes <= 614400 && stored[0].bytes > 1000
     && stored[0].name === 'cheti-cha-kifo.jpg' && stored[0].uploaded_by === 'JUMA ISSA', JSON.stringify(stored[0] && { mime: stored[0].mime, bytes: stored[0].bytes, name: stored[0].name }));
-  check('4 the toast says the file was added', /Faili limeongezwa/.test(t4), t4);
+  check('4 the toast says the file was added', /File added/.test(t4), t4);
   await page.unroute('**/api/call');
   await words(page, 'a paper added');
 
@@ -304,19 +304,19 @@ function noisePng(w, h) {
   await page.click('#hxFiles [data-hx-drop]');
   await page.waitForTimeout(250);
   const armed = await page.evaluate(() => ({ text: document.querySelector('#hxFiles [data-hx-drop]').textContent, cls: document.querySelector('#hxFiles [data-hx-drop]').className }));
-  check('6 the first tap only asks: the button turns red and says "tap again", and NO request was made', /Gusa tena kuondoa/.test(armed.text) && /hxarmed/.test(armed.cls) && since(m6, /^api_callExtraFileRemove/).length === 0, JSON.stringify(armed));
+  check('6 the first tap only asks: the button turns red and says "tap again", and NO request was made', /Tap again to remove/.test(armed.text) && /hxarmed/.test(armed.cls) && since(m6, /^api_callExtraFileRemove/).length === 0, JSON.stringify(armed));
   await shot(page, 'call-extra-armed.png');
   await page.click('#hxFiles [data-hx-drop]');
-  const t6 = await waitToast(page, /Faili limeondolewa/);
+  const t6 = await waitToast(page, /File removed/);
   await page.waitForTimeout(250);
-  check('6 the second tap took it off: one request, an empty list, an empty table', since(m6, /^api_callExtraFileRemove/).length === 1 && /Hakuna faili bado/.test(await page.evaluate(() => document.getElementById('hxFiles').textContent))
-    && db._dump('writeoff_files').filter(f => f.ref === '501').length === 0 && /Faili limeondolewa/.test(t6), t6);
+  check('6 the second tap took it off: one request, an empty list, an empty table', since(m6, /^api_callExtraFileRemove/).length === 1 && /No papers yet/.test(await page.evaluate(() => document.getElementById('hxFiles').textContent))
+    && db._dump('writeoff_files').filter(f => f.ref === '501').length === 0 && /File removed/.test(t6), t6);
   // an armed button that is left alone disarms itself
   await page.setInputFiles('#hxFile', { name: 'pili.png', mimeType: 'image/png', buffer: noisePng(300, 200) });
   await page.waitForFunction(() => document.querySelectorAll('#hxFiles .hxfile').length >= 1, null, { timeout: 15000 }).catch(() => {});
   await page.click('#hxFiles [data-hx-drop]');
   await page.waitForTimeout(4400);
-  check('6 an armed button that is left alone goes back to "Ondoa / Remove" after a few seconds', await page.evaluate(() => /^Ondoa \/ Remove$/.test(document.querySelector('#hxFiles [data-hx-drop]').textContent)));
+  check('6 an armed button that is left alone goes back to "Remove" after a few seconds', await page.evaluate(() => /^Remove$/.test(document.querySelector('#hxFiles [data-hx-drop]').textContent)));
 
   // ============ 9. layout, in the open state, at two widths
   for (const vp of [{ width: 390, height: 800 }, { width: 360, height: 640 }]) {
@@ -356,7 +356,7 @@ function noisePng(w, h) {
   const failed = await page.evaluate(() => { const b = document.getElementById('hxBody'), r = document.getElementById('hxRetry');
     return { text: b.innerText.replace(/\s+/g, ' ').trim(), html: b.innerHTML, retryH: r ? Math.round(r.getBoundingClientRect().height) : 0, hist: !!document.getElementById('histBox'), form: !!document.querySelector('#sheetBody textarea, #sheetBody select') }; });
   check('12 a request that fails is said ON THE CARD in the server\'s own words, as text', /Seva <b>haijibu<\/b> kwa sasa\. \/ The server is not answering for now\./.test(failed.text) && !/<b>haijibu/.test(failed.html), failed.text);
-  check('12 with a Try again button a thumb can hit, and the rest of the sheet is there (the history, the follow-up form)', /Jaribu tena \/ Try again/.test(failed.text) && failed.retryH >= 44 && failed.hist && failed.form, JSON.stringify(failed));
+  check('12 with a Try again button a thumb can hit, and the rest of the sheet is there (the history, the follow-up form)', /Try again/.test(failed.text) && failed.retryH >= 44 && failed.hist && failed.form, JSON.stringify(failed));
   await words(page, 'a failed checklist request');
   await shot(page, 'call-extra-failed.png');
   await page.click('#hxRetry');
@@ -375,7 +375,7 @@ function noisePng(w, h) {
   await page.waitForFunction(() => !!document.querySelector('#hxBody .hxtry'), null, { timeout: 9000 }).catch(() => {});
   const noMod = await page.evaluate(() => { const b = document.getElementById('hxBody'), r = b.querySelector('.hxtry');
     return { text: b.innerText.replace(/\s+/g, ' ').trim(), retryH: r ? Math.round(r.getBoundingClientRect().height) : 0, mod: typeof window.HX, hist: !!document.getElementById('histBox') }; });
-  check('12 a module that cannot be fetched is said on the card, with Try again; nothing was asked of the server', /Imeshindikana kupakia sehemu hii/.test(noMod.text) && /Jaribu tena \/ Try again/.test(noMod.text) && noMod.retryH >= 44
+  check('12 a module that cannot be fetched is said on the card, with Try again; nothing was asked of the server', /Could not load this section/.test(noMod.text) && /Try again/.test(noMod.text) && noMod.retryH >= 44
     && noMod.mod === 'undefined' && noMod.hist && since(m12b, /^api_callExtra/).length === 0, JSON.stringify(noMod));
   await words(page, 'a module that cannot be fetched');
   await page.click('#hxBody .hxtry');
@@ -396,7 +396,7 @@ function noisePng(w, h) {
     add: !!document.getElementById('hxAdd'), drop: document.querySelectorAll('[data-hx-drop]').length, open: document.querySelectorAll('[data-hx-open]').length, note: (document.querySelector('.hxlock') || {}).textContent }));
   check('7 a locked checklist: every box and the comment are off, its tick is still shown', locked.boxes === 7 && locked.off === 7 && JSON.stringify(locked.ticked) === '[1]' && locked.commentOff, JSON.stringify(locked));
   check('7 no Save, no way to add a paper, no way to take one off; the paper can be opened', !locked.save && !locked.add && locked.drop === 0 && locked.open === 1, JSON.stringify(locked));
-  check('7 the words say to keep following the customer up, and say nothing of why', /endelea kumfuatilia mteja kama kawaida/.test(locked.note || '') && !/siri ya bodi|THE ADMIN/.test(await sheetText(page)), locked.note);
+  check('7 the words say to keep following the customer up, and say nothing of why', /keep following the customer up as usual/.test(locked.note || '') && !/siri ya bodi|THE ADMIN/.test(await sheetText(page)), locked.note);
   await words(page, 'a locked checklist');
   await shot(page, 'call-extra-locked.png');
   const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 9000 }), page.click('#hxBody [data-hx-open]')]);
@@ -415,7 +415,7 @@ function noisePng(w, h) {
   const saved = await page.evaluate(() => window.__saved);
   const t7 = await toastText(page);
   check('7 inside the app the PDF is handed to the app\'s own bridge (a blob: download would close the app), with its name and kind', saved.length === 1 && saved[0].name === 'hukumu.pdf' && saved[0].mime === 'application/pdf' && saved[0].len === PDF_B64.length, JSON.stringify(saved));
-  check('7 and the toast says it is in the Downloads', /Imehifadhiwa Downloads/.test(t7), t7);
+  check('7 and the toast says it is in the Downloads', /Saved to Downloads/.test(t7), t7);
   await ctx.close();
 }
 check('11 no page error', errs.length === 0, errs.join(' | '));

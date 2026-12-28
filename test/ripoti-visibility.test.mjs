@@ -215,8 +215,8 @@ test('WHO MAY SEE WHAT: a role with no rule (or the word all) has no limit; a pe
   assert.equal(V.allowOf(null, ['MANAGER']), null); assert.equal(V.allowOf({}, ['MANAGER']), null);
   // the words of the screen: both languages, never a person or a figure
   const note = V.viewNoteOf(new Set(['MANAGER', 'OFFICER', 'BIKE']));
-  assert.equal(note, 'Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Manager, Bike, Officer. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / In Ripoti you see yourself and these roles only: Manager, Bike, Officer. The limit is set in Settings by an administrator.');
-  assert.equal(V.viewNoteOf(new Set()), 'Kwenye Ripoti unaona wewe mwenyewe tu. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / In Ripoti you see yourself only. The limit is set in Settings by an administrator.');
+  assert.equal(note, 'Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Manager, Bike, Officer. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / On the Report screen you see yourself and these roles only: Manager, Bike, Officer. The limit is set in Settings by an administrator.');
+  assert.equal(V.viewNoteOf(new Set()), 'Kwenye Ripoti unaona wewe mwenyewe tu. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / On the Report screen you see yourself only. The limit is set in Settings by an administrator.');
   assert.ok(!/\d/.test(note), 'no figure');
   assert.equal(V.allowSigOf(new Set(['OFFICER', 'MANAGER'])), 'MANAGER,OFFICER', 'the same allowance, the same stamp, in any order');
   assert.equal(V.allowSigOf(null), '');
@@ -232,7 +232,7 @@ test('A MANAGER SEES THEMSELVES AND THE OFFICERS ONLY, AND WHAT IS LEFT ADDS UP:
   addsUp(d, 'manager');
   // the answer says it in both languages, and the role picker offers only who is in the list
   assert.equal(d.viewNote, V.viewNoteOf(new Set(['OFFICER'])));
-  assert.match(d.viewNote, /^Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer\. .* \/ In Ripoti you see yourself and these roles only: Officer\./);
+  assert.match(d.viewNote, /^Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer\. .* \/ On the Report screen you see yourself and these roles only: Officer\./);
   assert.deepEqual(d.leaderChoices.map(c => c.name), ['MENEJA M1'], 'the leader picker offers the viewer alone');
   nobody(d, ['GMO G1', 'GMO G2', 'GMO G3', 'OPM P1', 'CREDIT C1', 'REC R1', 'EXP E1', 'BIKE B1', 'MENEJA M2', 'MENEJA M3', 'MENEJA M9', 'MENEJA MA', 'MENEJA MZ', 'OFISA A2', 'OFISA A4'], 'manager');
   // the unrestricted report of the same handset (the rule switched off) holds the same figures for the same lines, and more lines
@@ -389,7 +389,7 @@ test('WHAT IS TYPED IN SETTINGS IS OBEYED: OPM: Manager, GMO adds a rule; Manage
   // a Manager who is given nobody sees themselves
   const alone = await rep(open(rule('Manager: self')), DEV.M1);
   assert.deepEqual(names(alone), ['MENEJA M1', LOST]);
-  assert.match(alone.viewNote, /^Kwenye Ripoti unaona wewe mwenyewe tu\. .* \/ In Ripoti you see yourself only\./);
+  assert.match(alone.viewNote, /^Kwenye Ripoti unaona wewe mwenyewe tu\. .* \/ On the Report screen you see yourself only\./);
   addsUp(alone, 'self only');
   // off
   for (const off of ['-', 'off', '\u2014']) assert.deepEqual(names(await rep(open(rule(off)), DEV.M1)), KONGOWE_ALL.slice().sort(), off);

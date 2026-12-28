@@ -28,7 +28,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
-import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
+import { signedInThisWeek, speaksSwahili, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -122,6 +122,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) { fs.mkdirSync(proce
 async function openPhone() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
+  await speaksSwahili(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('phone: ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push('phone console: ' + m.text()); });

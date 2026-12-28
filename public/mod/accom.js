@@ -258,7 +258,7 @@ function accomMarkPaid_(r, paid){
   var week = (S.accomRep || {}).week;
   srv('accommodationMarkPaid', { periodStart: week, role: r.role, name: r.name, paid: paid })
     .then(function(){ toast(paid ? t('Marked paid.') : t('Taken back.')); closeDrawer(); render({ force: true }); })
-    .catch(function(e){ toast(bonusT_('NOT saved: {e}', { e: String((e && e.message) || e) }), true); });
+    .catch(function(e){ toast(bonusT_('NOT saved: {e}', { e: bonusErr_(e) }), true); });
 }
 VIEWS.accomrep = function(){
   return modLoad_('bonus').then(function(){ return srv('accommodationReport', { weekOf: S.args.weekOf || '' }); }).then(function(d){
@@ -354,12 +354,12 @@ function accomBenchSave_(){
     recovery: (document.getElementById('accomBenchRecovery') || {}).value, amount: (document.getElementById('accomBenchAmount') || {}).value };
   srv('accommodationBenchSave', { role: role, bench: bench })
     .then(function(r){ toast(bonusT_('Saved: {w}.', { w: role })); S.accomBench.bench[role] = r.bench; accomBenchRedraw_(); render({ force: true }); })
-    .catch(function(e){ toast(bonusT_('NOT saved: {e}', { e: String((e && e.message) || e) }), true); });
+    .catch(function(e){ toast(bonusT_('NOT saved: {e}', { e: bonusErr_(e) }), true); });
 }
 function accomBenchClear_(){
   var role = (document.getElementById('accomBenchRole') || {}).value;
   if (!confirm(bonusT_('Remove {r} from accommodation? They are not enrolled again until a new benchmark is set.', { r: role }))) return;
   srv('accommodationBenchClear', { role: role })
     .then(function(){ toast(bonusT_('{r}: removed.', { r: role })); delete S.accomBench.bench[role]; accomBenchRedraw_(); render({ force: true }); })
-    .catch(function(e){ toast(bonusT_('NOT removed: {e}', { e: String((e && e.message) || e) }), true); });
+    .catch(function(e){ toast(bonusT_('NOT removed: {e}', { e: bonusErr_(e) }), true); });
 }

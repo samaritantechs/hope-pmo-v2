@@ -324,8 +324,18 @@ if (!run.en.broke && !run.sw.broke) {
   const NUM = ['1', '2', '3', '4', '5a', '5b'];
   parts.forEach((name, k) => {
     const i = NUM[k] || String(k + 1);
-    const en = run.en.words[name], sw = run.sw.words[name] || [];
-    const server = [...new Set(run.en.refused[name])];
+    let en = run.en.words[name], sw = run.sw.words[name] || [];
+    /* A refusal the server wrote in two languages is shown in the one chosen: where the whole of it is not on the screen, the half each side
+       shows stands for it (it is data, the same reason in both), and the words around it are held to the tables as ever. */
+    const reasons = [...new Set(run.en.refused[name])], server = [];
+    reasons.forEach((r, k) => {
+      const at = r.indexOf(' / ');
+      if (at < 0 || en.some(w => w.parts.some(x => x.indexOf(r) >= 0))) { server.push(r); return; }
+      const lift = (words, half) => words.map(w => ({ what: w.what, parts: w.parts.map(x => x.split(half).join('\u00a7R' + k)) }));
+      check(i + ' (refusal ' + (k + 1) + '). ' + name + ': the reason is on the screen in the language chosen, alone', en.some(w => w.parts.some(x => x.indexOf(r.slice(at + 3)) >= 0))
+        && sw.some(w => w.parts.some(x => x.indexOf(r.slice(0, at)) >= 0)) && !en.some(w => w.parts.some(x => x.indexOf(r.slice(0, at)) >= 0)), r);
+      en = lift(en, r.slice(at + 3)); sw = lift(sw, r.slice(0, at));
+    });
     let said = '', n = 0;
     try { n = oneLanguage(en, sw, name, { server, seen: SEEN }); } catch (e) { said = String((e && e.message) || e).split('\n').slice(0, 2).join(' '); }
     changed += n; pieces += en.reduce((a, w) => a + w.parts.length, 0);

@@ -125,8 +125,15 @@ await section('2-3 the app, not yet allowed, then allowed', async () => {
   const fits = await s.page.evaluate(() => { const t = document.querySelector('#duBar span'), k = document.getElementById('duAllow');
     return { textWide: t.getBoundingClientRect().width, textTall: t.getBoundingClientRect().height, btnWide: k.getBoundingClientRect().width, barTall: document.getElementById('duBar').getBoundingClientRect().height }; });
   check('2 the words are not squeezed by the button', fits.textWide > 180 && fits.btnWide < 160 && fits.barTall < 110, JSON.stringify(fits));
-  check('2 it says only to allow auto updates', /Ruhusu auto updates/.test(b.text) && /Allow auto updates/.test(b.text) && !/data|MB|usage|matumizi/i.test(b.text), b.text);
+  // one language at a time (handbook Part 345): English as the page opens, Swahili at the press of EN / SW, the same words only in both
+  check('2 it says only to allow auto updates', /Allow auto updates/.test(b.text) && !/Ruhusu/.test(b.text) && !/data|MB|usage|matumizi/i.test(b.text), b.text);
   check('2 it names the app as the phone lists it', /HOPE LOAN/.test(b.text) && !/HOPE Calls/.test(b.text), b.text);
+  await s.page.evaluate(() => document.querySelector('#scrApp .langBtn').click());
+  await s.page.waitForTimeout(300);
+  const sw = await bar(s.page);
+  check('2 and in Swahili the same only', sw.shown && /Ruhusu auto updates/.test(sw.text) && !/Allow/.test(sw.text) && !/data|MB|usage|matumizi/i.test(sw.text) && /HOPE LOAN/.test(sw.text), sw.text);
+  await s.page.evaluate(() => document.querySelector('#scrApp .langBtn').click());
+  await s.page.waitForTimeout(300);
   check('2 the question was posted once, without a reading, saying it is not allowed yet', ASKS.length === 1 && ASKS[0].dev === 'dev-demo-1' && !('reading' in ASKS[0]) && ASKS[0].state === 'wait', JSON.stringify(ASKS));
   check('8 before a try there is no Android step', !(await helpBox(s.page)).shown);
   await s.shot('notice');

@@ -7,7 +7,11 @@
    person sees it, on every screen at once, the server's messages included. It works from a TABLE made from the sources by
    tools/language-cut/build.mjs, plus the texts a person judged in tools/language-cut/data/by-hand.json.
 
-   What is held here (the page side, an observer on the document, needs a browser: tools/browser-checks/portal-one-language.mjs):
+   HOPE Calls (handbook Part 345) carries the same cutter, comments taken out, with a table of its own, written into public/call.html
+   between LX-CALLS-BEGIN and LX-CALLS-END by the same builder.
+
+   What is held here (the page side, an observer on the document, needs a browser: tools/browser-checks/portal-one-language.mjs and
+   call-one-language.mjs):
 
      1. the table in the file is the one the sources give, and the builder has nothing open: no text with a slash it cannot read,
         nothing judged by hand that no screen writes any more, no text it would read another way than meant;
@@ -16,23 +20,28 @@
      3. the rules of the cutter, each on a small table of its own: a pair, its edges, a pair with a value, the pieces of a line, a
         text written out in full, the kinds of value, and what somebody TYPED is never taken for a text of the system;
      4. the builder refuses a mistake: each of its checks is run once against a by-hand file that makes that mistake;
-     5. the page loads the file once, by BUILD, before it draws; the phone app, the Upload page and the two functions that never
-        slow down know nothing of it; what the page reads back from its own chips is not a word of a language. */
+     5. the portal loads the file once, by BUILD, before it draws, and HOPE Calls carries its own cut of it; the Upload page and the
+        two functions that never slow down know nothing of it; what the page reads back from its own chips is not a word of a
+        language. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as acorn from 'acorn';
-import { build, loadCutter, tableIn, dataText, readByHand, saysPart, BY_HAND, TARGET, ROOT } from '../tools/language-cut/build.mjs';
+import { build, buildAll, callsBlock, blockIn, loadCutter, tableIn, dataText, readByHand, saysPart, BY_HAND, TARGET, CALLS_TARGET, ROOT } from '../tools/language-cut/build.mjs';
 import { INLINE } from '../tools/language-audit/html.mjs';
 
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const SRC = fs.readFileSync(TARGET, 'utf8');
 const LX = loadCutter(SRC);
-const B = build(ROOT);
+const ALL = buildAll(ROOT), B = ALL.portal, C = ALL.calls;
+const PAGE = fs.readFileSync(CALLS_TARGET, 'utf8');
+/* HOPE Calls' cutter, as its page carries it */
+const CX = (() => { const m = { exports: {} }; new Function('module', 'exports', blockIn(PAGE))(m, m.exports); return m.exports; })();
 const HAND = JSON.parse(fs.readFileSync(BY_HAND, 'utf8'));
 const en = (t) => LX.cut(t, 'en'), sw = (t) => LX.cut(t, 'sw');
+const cen = (t) => CX.cut(t, 'en'), csw = (t) => CX.cut(t, 'sw');
 
 /* A by-hand file with one thing changed, for the builder to refuse. */
 function withHand(change) {
@@ -49,15 +58,21 @@ test('THE TABLE IN THE FILE IS THE ONE THE SOURCES GIVE: a screen that gains, lo
   assert.equal(tableIn(SRC) === dataText(B.data), true, 'public/mod/lang.js: the table is not the one the sources give. Run: node tools/language-cut/build.mjs');
   const c = B.report.counts;
   assert.ok(c.withSlash > 4000 && c.static > 3000 && c.dynamic > 300 && c.said > 300, 'the builder is reading the screens it is meant to: ' + JSON.stringify(c));
+  assert.equal(blockIn(PAGE) === callsBlock(SRC, C.data), true, 'public/call.html: the cutter\'s block is not the one the sources give. Run: node tools/language-cut/build.mjs');
+  const k = C.report.counts;
+  assert.ok(k.withSlash > 400 && k.static > 300 && k.dynamic > 40 && k.said > 80, 'and the phone\'s: ' + JSON.stringify(k));
 });
 
 test('THE BUILDER HAS NOTHING OPEN: every text with a slash is read or judged, nothing judged by hand is stale, and no text would be read another way than meant', () => {
-  const r = B.report, show = (list) => JSON.stringify(list.slice(0, 3)).slice(0, 600);
-  assert.equal(r.left.length + r.lost.length + r.irregular.length, 0, 'a text with a slash that no rule can read; judge it in tools/language-cut/data/by-hand.json (cut, say or leave): ' + show([...r.left, ...r.lost, ...r.irregular]));
-  assert.equal(r.unjudged.length, 0, 'a text holds two languages with no slash between them and nobody has judged it: ' + show(r.unjudged));
-  assert.equal(r.stale.length, 0, 'judged by hand, but no screen writes it any more (take it out of by-hand.json): ' + show(r.stale));
-  assert.equal(r.conflicts.length, 0, 'the cutter would read a text another way than meant: ' + show(r.conflicts));
-  assert.equal(r.extra.filter((x) => !x.oneLang).length, 0, 'the cutter would cut a text although nothing says it holds a pair: ' + show(r.extra.filter((x) => !x.oneLang)));
+  const show = (list) => JSON.stringify(list.slice(0, 3)).slice(0, 600);
+  // a judgement is stale only where NEITHER the portal nor HOPE Calls writes its text any more
+  assert.equal(ALL.stale.length, 0, 'judged by hand, but no screen writes it any more (take it out of by-hand.json): ' + show(ALL.stale));
+  for (const [name, r] of [['the portal', B.report], ['HOPE Calls', C.report]]) {
+    assert.equal(r.left.length + r.lost.length + r.irregular.length, 0, name + ': a text with a slash that no rule can read; judge it in tools/language-cut/data/by-hand.json (cut, say or leave): ' + show([...r.left, ...r.lost, ...r.irregular]));
+    assert.equal(r.unjudged.length, 0, name + ': a text holds two languages with no slash between them and nobody has judged it: ' + show(r.unjudged));
+    assert.equal(r.conflicts.length, 0, name + ': the cutter would read a text another way than meant: ' + show(r.conflicts));
+    assert.equal(r.extra.filter((x) => !x.oneLang).length, 0, name + ': the cutter would cut a text although nothing says it holds a pair: ' + show(r.extra.filter((x) => !x.oneLang)));
+  }
 });
 
 /* ------------------------------------------------------------- 2. every text of the sources ------------------------------------------------------------- */
@@ -72,23 +87,25 @@ function within(part, whole) {
 }
 
 test('ON EVERY TEXT OF THE SOURCES: reading it twice changes nothing, and the Swahili shown is the screen\'s own words in the screen\'s own order', () => {
-  let n = 0, cutEn = 0, cutSw = 0;
-  for (const t of B.texts.keys()) {
-    if (/\{\d+\}/.test(t)) continue;                    // a text with a value is held, value filled in, by the builder's own replay
-    n++;
-    const e = en(t), s = sw(t);
-    if (e !== t) cutEn++;
-    if (s !== t) cutSw++;
-    assert.equal(en(e), e, 'read twice in English, it changes again: ' + JSON.stringify(t));
-    assert.equal(sw(s), s, 'read twice in Swahili, it changes again: ' + JSON.stringify(t));
-    assert.equal(within(s, t), true, 'the Swahili shown holds a word the screen does not: ' + JSON.stringify(t) + ' -> ' + JSON.stringify(s));
+  for (const [name, built, E, S, floor] of [['the portal', B, en, sw, [9000, 3000, 3000]], ['HOPE Calls', C, cen, csw, [1200, 300, 300]]]) {
+    let n = 0, cutEn = 0, cutSw = 0;
+    for (const t of built.texts.keys()) {
+      if (/\{\d+\}/.test(t)) continue;                    // a text with a value is held, value filled in, by the builder's own replay
+      n++;
+      const e = E(t), s = S(t);
+      if (e !== t) cutEn++;
+      if (s !== t) cutSw++;
+      assert.equal(E(e), e, name + ': read twice in English, it changes again: ' + JSON.stringify(t));
+      assert.equal(S(s), s, name + ': read twice in Swahili, it changes again: ' + JSON.stringify(t));
+      assert.equal(within(s, t), true, name + ': the Swahili shown holds a word the screen does not: ' + JSON.stringify(t) + ' -> ' + JSON.stringify(s));
+    }
+    assert.ok(n > floor[0] && cutEn > floor[1] && cutSw > floor[2], name + ': the texts were read: ' + n + ', ' + cutEn + ' cut in English, ' + cutSw + ' in Swahili');
   }
-  assert.ok(n > 9000 && cutEn > 3000 && cutSw > 3000, 'the texts were read: ' + n + ', ' + cutEn + ' cut in English, ' + cutSw + ' in Swahili');
 });
 
 test('NOBODY\'S NEW SWAHILI: of a text written out by hand, the Swahili side is the text itself or its own words with the English taken out', () => {
   let n = 0;
-  for (const group of ['say', 'drawn']) {
+  for (const group of ['say', 'drawn', 'drawnCalls']) {
     for (const [t, v] of Object.entries(HAND[group])) {
       n++;
       // both sides alike = the Swahili said only part of it, so both read the English (no word of Swahili is made)
@@ -108,17 +125,18 @@ test('THE OWNER\'S LOAN WORDS AND THE TERMS OF THE WORK COME THROUGH AS THEY WER
   const list = Array.isArray(loan) ? loan : (loan.words || Object.keys(loan));
   for (const w of ['Sales', 'Collection', 'Recovery']) {
     assert.ok(JSON.stringify(list).includes(w), 'the loan-words file names ' + w);
-    for (const t of [w, w + ' %', w.toUpperCase(), 'PMO ' + w, 'Early ' + w]) { assert.equal(en(t), t, t); assert.equal(sw(t), t, t); }
+    for (const t of [w, w + ' %', w.toUpperCase(), 'PMO ' + w, 'Early ' + w]) { assert.equal(en(t), t, t); assert.equal(sw(t), t, t); assert.equal(cen(t), t, t); assert.equal(csw(t), t, t); }
   }
   assert.ok(HAND.terms.length >= 25, 'the terms kept in one form are listed: ' + HAND.terms.length);
-  for (const t of HAND.terms) { assert.equal(en(t), t, 'a term changed in English: ' + t); assert.equal(sw(t), t, 'a term changed in Swahili: ' + t); }
+  for (const t of HAND.terms) { assert.equal(en(t), t, 'a term changed in English: ' + t); assert.equal(sw(t), t, 'a term changed in Swahili: ' + t);
+    assert.equal(cen(t), t, 'a term changed in English on the phone: ' + t); assert.equal(csw(t), t, 'a term changed in Swahili on the phone: ' + t); }
   // a term stays inside a longer text too: the status a person picks is the word they know
   assert.equal(en('Hali / Status: AMETOA AHADI'), 'Status: AMETOA AHADI');
   assert.equal(sw('Hali / Status: AMETOA AHADI'), 'Hali: AMETOA AHADI');
 });
 
 test('THE BY-HAND FILE IS PLAIN DATA AND HOLDS NOBODY: no number long enough to be a phone, an account or an identity number', () => {
-  assert.deepEqual(Object.keys(HAND).sort(), ['_about', 'cut', 'drawn', 'edges', 'english', 'free', 'kinds', 'leave', 'loose', 'open', 'pairs', 'partial', 'reads', 'say', 'terms', 'terse']);
+  assert.deepEqual(Object.keys(HAND).sort(), ['_about', 'cut', 'drawn', 'drawnCalls', 'edges', 'english', 'free', 'kinds', 'leave', 'loose', 'open', 'pairs', 'partial', 'reads', 'same', 'say', 'terms', 'terse']);
   assert.equal(/\d{9,}/.test(JSON.stringify(HAND)), false, 'a long number in by-hand.json: a text that carries one is written with a place for it ({1})');
   const h = readByHand();
   assert.ok(h.say.size > 150 && h.kinds.size > 100, 'the builder reads it: ' + h.say.size + ' written out, ' + h.kinds.size + ' with places');
@@ -280,11 +298,17 @@ test('THE BUILDER REFUSES A MISTAKE, each of its checks run once against a by-ha
   assert.ok(idle.stale.some((x) => /^reads: /.test(x) && x.includes('Maandishi ambayo hakuna skrini inayaandika')), 'an allowance nothing uses is named');
   // (g) a half that would swallow its neighbour: a pair that runs across the edge of an element (a link beside a label) is judged
   // by a person, or the builder says so; and a text listed as looked at that has no such pair is stale
-  const unlooked = build(ROOT, { byHand: withHand((h) => { h.edges = []; }) }).report;
-  assert.ok(unlooked.conflicts.some((x) => /runs across the edge of an element/.test(x.why)), 'an uneven pair nobody looked at is refused: ' + unlooked.conflicts.length);
-  assert.equal(unlooked.conflicts.filter((x) => /runs across the edge of an element/.test(x.why)).length, HAND.edges.length, 'the list holds exactly the pairs that need a look');
+  const unlooked = buildAll(ROOT, { byHand: withHand((h) => { h.edges = []; }) });
+  const uneven = [...unlooked.portal.report.conflicts, ...unlooked.calls.report.conflicts].filter((x) => /runs across the edge of an element/.test(x.why));
+  assert.ok(uneven.length > 0, 'an uneven pair nobody looked at is refused');
+  assert.equal(new Set(uneven.map((x) => x.t)).size, HAND.edges.length, 'the list holds exactly the pairs that need a look, on the portal and on the phone');
   const idleEdge = build(ROOT, { byHand: withHand((h) => { h.edges.push('Hifadhi / Save'); }) }).report;
   assert.ok(idleEdge.stale.some((x) => /no pair of this text has an uneven edge/.test(x) && x.includes('Hifadhi / Save')), 'a looked-at entry with nothing to look at is stale');
+  // (h) two places a person has not said hold one value: refused, not guessed (a label in each language would be left uncut on the screen)
+  const guessed = build(ROOT, { byHand: withHand((h) => { h.same = []; }) }).report;
+  assert.ok(guessed.conflicts.some((x) => /taken for one value/.test(x.why)), 'a value assumed the same is refused until looked at');
+  const idleSame = build(ROOT, { byHand: withHand((h) => { h.same.push('Hifadhi / Save'); }) }).report;
+  assert.ok(idleSame.stale.some((x) => /^same: /.test(x) && x.includes('Hifadhi / Save')), 'and a "same" with nothing to take for one is stale');
 });
 
 test('A HALF DOES NOT TAKE ITS NEIGHBOUR: a link or a figure beside a label stays in both languages, and an English half keeps the numbers', () => {
@@ -322,8 +346,17 @@ test('THE PAGE LOADS THE FILE ONCE, BY BUILD, BEFORE IT DRAWS; a page that could
   assert.ok(vercel.headers.some((h) => h.source === '/mod/(.*)' && h.headers.some((x) => x.key === 'Cache-Control' && /no-cache/.test(x.value))), 'served like the page: revalidated, never stale');
 });
 
-test('NOTHING OF IT ON THE PHONE APP, THE UPLOAD PAGE OR THE TWO FUNCTIONS THAT NEVER SLOW DOWN', () => {
-  for (const f of ['public/call.html', 'public/upload.html', 'public/mkopo.html', 'public/home.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
+test('HOPE CALLS CARRIES ITS OWN CUT OF IT; THE UPLOAD PAGE AND THE TWO FUNCTIONS THAT NEVER SLOW DOWN KNOW NOTHING OF IT', () => {
+  // the phone: written into the page itself (nothing more for a phone to fetch), in the head, before the page draws
+  assert.equal(PAGE.split('/*LX-CALLS-BEGIN*/').length, 2, 'once');
+  assert.ok(PAGE.indexOf('/*LX-CALLS-BEGIN*/') < PAGE.indexOf('<body'), 'in the head: a text is cut before it is first painted');
+  assert.equal(/<script[^>]+src="[^"]*lang\.js/.test(PAGE), false, 'the phone does not fetch the portal\'s file');
+  assert.equal(/\bfetch\(|XMLHttpRequest|sendBeacon|importScripts/.test(blockIn(PAGE)), false, 'and the block asks nothing of any server');
+  // its switch: English first, the choice the portal keeps under the same name, on the sign-in card and beside the search box
+  assert.ok(PAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'anything but a remembered Swahili is English');
+  assert.match(PAGE, /b\.onclick = function\(\)\{\s*S\.lang = S\.lang === 'sw' \? 'en' : 'sw';\s*try \{ localStorage\.setItem\('hopeLang2', S\.lang\); \}[^\n]*\n\s*langShow_\(\);\s*if \(window\.LX && LX\.flip\) LX\.flip\(\);/, 'one press is kept and the screen is read again');
+  assert.equal((PAGE.match(/<button type="button" class="langBtn[^"]*" title="Lugha \/ Language">EN<\/button>/g) || []).length, 2, 'two buttons');
+  for (const f of ['public/upload.html', 'public/mkopo.html', 'public/home.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
   for (const f of ['api/call.js', 'api/upload.js', 'api/portal.js', 'api/_lib/call-core.js', 'api/_lib/portal-core.js', 'server.js']) {
     if (!fs.existsSync(path.join(ROOT, f))) continue;
     assert.equal(/language-cut|mod\/lang\.js|by-hand\.json/.test(read(f)), false, f + ' knows nothing of the cutter: the server writes its messages as before, and they are cut on the page');
@@ -404,3 +437,17 @@ test('t() is never called where the name t means something else: a local t would
   assert.ok(calls > 40, 'the calls are really read: ' + calls);
   assert.deepEqual(hits, []);
 });
+
+test('A WORD OR A UNIT BOTH HALVES LEAN ON IS NOT SWALLOWED BY ONE OF THEM, and a label that is not two languages is left as it is', () => {
+  // each was shown with a word missing in one language until it was written out in by-hand.json
+  assert.deepEqual([en('Tokens ndani / in'), sw('Tokens ndani / in')], ['Tokens in', 'Tokens ndani']);
+  assert.deepEqual([en('TZS / siku'), sw('TZS / siku')], ['TZS/day', 'TZS/siku']);
+  assert.equal(en('Early collection % leo / today (initial sheet)'), 'Early collection % today (initial sheet)');
+  assert.equal(en('Early collection % mwezi huu / month to date'), 'Early collection % month to date');
+  assert.equal(en('Imekatwa (HR) / Deducted'), 'Deducted (HR)');
+  assert.equal(en('Kiasi (TZS) / Amount'), 'Amount (TZS)');
+  assert.equal(en('HOPE Calls: nani anaingia na Staff ID / Who signs in with a staff ID'), 'HOPE Calls: Who signs in with a staff ID');
+  // the owner's own label on the phone's customer card: status and disbursement date, not two languages
+  assert.deepEqual([cen('Status / Disb'), csw('Status / Disb')], ['Status / Disb', 'Status / Disb']);
+});
+

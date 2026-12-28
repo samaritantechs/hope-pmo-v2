@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { rawStrings } from './raw.mjs';
-import { tokenize, INLINE, decodeEntities, lineIndex } from './html.mjs';
+import { tokenize, INLINE, decodeEntities, lineIndex, withoutCutter } from './html.mjs';
 
 const PH = '\u0001', PE = '\u0002';
 
@@ -77,7 +77,7 @@ const looksHtml = (s) => /<\/?[A-Za-z][^>]*>/.test(s) || /<[A-Za-z][A-Za-z0-9-]*
 
 export function scanFile(file, root) {
   const rel = path.relative(root, file);
-  const src = fs.readFileSync(file, 'utf8');
+  const src = withoutCutter(fs.readFileSync(file, 'utf8'));
   const out = [];
   const jsRoots = [];
   const handleJs = (code, lineOffset, isHandler) => {

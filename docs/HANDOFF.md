@@ -21032,3 +21032,40 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - About fifty messages show in full English in Swahili (3 above), because their Swahili only ever said part of them.
 - A few rare sentences still show one English sentence in Swahili (a note about a leader's day, the note under the abnormal payments' step setting).
 - No second reader looked at this change (the project's rule: no reader is started while the owner waits). The walk over every screen is what stood in for one.
+
+## Part 345 -- "THE whole system": HOPE Calls speaks one language too, English first, with EN / SW on the sign-in card and beside the search box (28 Dec 2026)
+
+**1. What came.** The owner's orders of 28 Dec 2026 (Parts 338 and 344): "Have the headers in English only and I fact build the Sw and English tables so someone who needs sw the top switch should work", "i think as per agreement i shouldnt see mixed language nomore", "THE whole system : and multi language switch on top is one that works". Part 344 did the portal and named HOPE Calls as next.
+
+**2. What there was.** The phone screen said both languages in one text, or Swahili alone; it had no switch, and it told the helper the person spoke Swahili whatever they read.
+
+**3. Built.**
+- **The same cutter as the portal's, written into `public/call.html`** between `/*LX-CALLS-BEGIN*/` and `/*LX-CALLS-END*/`, with a table of its own (the phone's 2,040 texts: the page, its two modules, `brand.js`, `points.js` and what `/api/call` answers). `node tools/language-cut/build.mjs` builds both tables and `--check` holds both.
+- **EN / SW** on the sign-in card and beside the search box. English opens first. The choice is kept on the phone (`hopeLang2`, the key the portal uses). The helper is told the language of the switch.
+- **Written so that the cutter can read it, on the way:** the star card's three measures are pairs joined from two fields (listed under `pairs`); a condition added to both halves of the next-level line is now written in that half's language; a few messages that were built from pieces are one text; labels that stood beside a figure have an element of their own.
+- **Nothing lost in English:** the replace-a-saved-point question keeps who saved it and when, and the location toast keeps the accuracy in metres; the "no customer today" line of the Manager and Bike filters is English (its gap took capitals only).
+- **"Amepigiwa leo" reads the same in both languages**: it is the name the officers, the helper and the owner's messages use. The loan words stay (Rejesho, Chronic, Def, Exp, the statuses).
+- **Put right on the portal (Part 344's):** a few English sentences had lost a word or a figure's name (the accommodation and points settings refusals, "NOT saved:" in front of a server's reason, "(TZS)" and "HOPE Calls:" in front of card titles, who saved or approved something, some counts). The server now calls the phone's screen *the Report screen* in English.
+- `CALL_BUILD 2026-12-28-a`, `BUILD 2026-12-28-f`.
+
+**4. The rules a chat keeps.**
+- Part 344's, for the phone too: after changing any text of `call.html`, its modules or the server, run `node tools/language-cut/build.mjs` and commit both tables.
+- **A gap that can hold a word** ("Manager", a team's name) must be told so in `by-hand.json` (`kinds`), or the whole line stays Swahili. **Two gaps that touch are read as one**: put a literal between them.
+- **A pair the page joins from two fields** (`sw + ' / ' + en`) goes in `by-hand.json` under `pairs`, or it shows both.
+
+**5. Readings that are mine.**
+- "headers in English only" is read as: the phone opens in English for officers as for everybody. Swahili as the officers' first language is one word to change.
+- The phone's report screen is *Report* in English and *Ripoti* in Swahili.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`: no read and no question was added (the server's changes are the wording of a few sentences). The phone page is 22 KB bigger as it travels (121 KB against 99 KB), fetched once for each new version. Measured in a real browser with 300 defaulters, medians of five: opening the list takes 0.02 s longer at this machine's speed (0.58 s against 0.56 s) and 0.12 s longer with the processor slowed six times (1.25 s against 1.13 s); redrawing the list 0.00 s and 0.04 s longer; 1 to 2 MB more memory. It is the cost of reading each piece of text as it is put on the screen.
+
+**7. Checked.**
+- **`tools/browser-checks/call-one-language.mjs`** (new): the real page against the real server over made-up people: the sign-in cards, an officer's lists, cards, search, bell, stars and permission prompts, a leader's report, Exp.Def and stars, a bike's list, in English and then in Swahili. No line joins two languages and no Swahili word is left in English; what a person typed and the text messages sent to customers are untouched.
+- 41 of the kept browser checks (the ones that open the phone, and the portal's for the screens touched here), every one passing at its last run; those that had read both languages at once were brought to the one language. The others of the kept set were not run again for this change.
+- `npm test`: 4,981 of 4,981 (the older tests that read two languages at once, or the old wording, were brought to the new one); `node tools/language-cut/build.mjs --check` clean.
+
+**8. Not done, and said.**
+- **The Upload page (next), the front page, the HOPE Loan pages, printed letters and PDFs, messages that are sent, text copied out for WhatsApp and the Android app's own screens and notification line have no switch.**
+- A sentence whose Swahili only ever said part of its English shows the English whole in Swahili, on the phone as on the portal.
+- Some of the helper's answers still name a button by its Swahili name to a person reading English.
+- No second reader looked at this change (the project's rule while the owner waits). The walk over the screens stood in for one.

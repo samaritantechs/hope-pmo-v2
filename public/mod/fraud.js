@@ -215,7 +215,7 @@ function frFindDrawer_(d){
     + '<div class="hint" style="margin-bottom:8px">' + (d.kind === 'number' ? 'namba / a number' : 'jina / a name') + ' · '
     + money(d.total || 0) + ' ' + (d.total === 1 ? 'mahali / place' : 'mahali / places') + ' kwenye mikopo ' + money((d.scanned || {}).loans || 0)
     + ' iliyoidhinishwa na defaults sheet' + ((d.deck || {}).date ? ' ya ' + esc(d.deck.date) : '') + ' / in ' + money((d.scanned || {}).loans || 0)
-    + ' approved loans and the defaults sheet' + (d.scope && d.scope.length ? ' · timu zako tu / your teams only' : '')
+    + ' approved loans and the defaults sheet' + ((d.deck || {}).date ? ' of ' + esc(d.deck.date) : '') + (d.scope && d.scope.length ? ' · timu zako tu / your teams only' : '')
     + ((d.total || 0) > hits.length ? ' · ' + money(hits.length) + ' zinaonyeshwa / shown' : '') + '</div>';
   if (!hits.length) {
     html += '<div class="note" style="background:#ecfdf3;border-color:#abefc6">✅ Haipo kwenye kitabu: hakuna mkopo ulioidhinishwa wala mstari wa defaults sheet wenye “' + esc(d.q || '') + '”. '

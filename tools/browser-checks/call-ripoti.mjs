@@ -138,8 +138,8 @@ const shot = async (page, name, bottom) => {
 const signedInThisWeek = ctx => ctx.addInitScript(() => {
   var iso = new Date(Date.now() + 3 * 3600 * 1000).getUTCDay() || 7, d = new Date(Date.now() + 3 * 3600 * 1000);
   d.setUTCDate(d.getUTCDate() - (iso >= 5 ? iso - 5 : iso + 2));
-  try { localStorage.setItem('hcWeek', d.toISOString().slice(0, 10)); } catch (e) { /* no storage: the page will say so itself */ }
-});
+  try { localStorage.setItem('hcWeek', d.toISOString().slice(0, 10)); localStorage.setItem('hopeLang2', 'sw'); } catch (e) { /* no storage: the page will say so itself */ }
+});   // in Swahili: what is checked here is the report, and call-one-language.mjs holds the two languages
 
 /** What the Ripoti screen shows: the six widgets (each line of each, where it stands, the colour of its left edge), every explaining line and where
     it stands against the widgets and the table, the chips and the officers' table. */
@@ -198,7 +198,7 @@ for (const width of [390, 360, 412, 320]) {
   // 1. three rows of two, in the owner's order, level and coloured by row
   check('1 ' + P + 'six widgets in the owner\'s order: Majaribio and Simu, the share and its talk time, outside the portfolio and its talk time',
     T.length === 6 && T.map(t => t.sw).join('|') === NAMES.join('|'), JSON.stringify(T.map(t => t.sw)));
-  check('1 ' + P + 'each widget carries its English name as its title (no line of its own for it)', T.length === 6 && T.map(t => t.en).join('|') === ENGLISH.join('|'), JSON.stringify(T.map(t => t.en)));
+  check('1 ' + P + 'no widget carries a second name (no title, no line of its own for it): its one name follows the switch', T.length === 6 && T.every(t => t.en === '' && !ENGLISH.some(e => t.sw.indexOf(e) >= 0)), JSON.stringify(T.map(t => [t.sw, t.en])));
   // THIN ("Just thin widgets bro it's not the summary were concerned with" -- the owner, 13 Dec 2026): a widget is a strip, and the six together leave the screen to the table
   { const hs = T.map(t => t.at.bottom - t.at.top), all = T.length ? T[T.length - 1].at.bottom - T[0].at.top : 999, lim = width < 340 ? 66 : 52;
     check('1 ' + P + 'each widget is thin: ' + Math.max(...hs) + ' px tall at most (the first form was 96), and the six together take ' + all + ' px', T.length === 6 && Math.max(...hs) <= lim && all <= lim * 3 + 16, JSON.stringify(hs)); }
@@ -216,7 +216,7 @@ for (const width of [390, 360, 412, 320]) {
   // 5. what explains the screen stands under the table
   const scope = r.hints.find(h => h.id === 'repScope'), rule = r.hints.find(h => h.id === 'repRule');
   check('5 ' + P + 'the scope line and the sentence that says what a call is stand UNDER the table, the scope first',
-    !!scope && !!rule && scope.foot && rule.foot && scope.underTable && rule.underTable && scope.top < rule.top && /^Wigo \/ Scope: /.test(scope.t), JSON.stringify([scope, rule]));
+    !!scope && !!rule && scope.foot && rule.foot && scope.underTable && rule.underTable && scope.top < rule.top && /^Wigo: /.test(scope.t), JSON.stringify([scope, rule]));
   check('5 ' + P + 'nothing but the pickers stands above the widgets while the figures are known', !r.hints.some(h => h.aboveTiles), JSON.stringify(r.hints.filter(h => h.aboveTiles)));
   check('5 ' + P + 'the lines under the table are inside the screen', r.hints.every(h => h.inside), JSON.stringify(r.hints.filter(h => !h.inside)));
   if (width === 390) {
@@ -231,7 +231,7 @@ for (const width of [390, 360, 412, 320]) {
     check('4 the two list chips count the same customers: Expected 2 of the 3 numbers rung, Defaulter 1 of the 2', r.chips.length === 2 && r.chips[0] === 'Expected: 2 ' + DOT + ' 67% walipatikana' && r.chips[1] === 'Defaulter: 1 ' + DOT + ' 50% walipatikana', JSON.stringify(r.chips));
     const asha = r.rows.find(x => /^ASHA JUMA/.test(x[0])) || [];
     check('4 a leader who rang nobody is on the board at nought, not a dash', asha[1] === '00 maj.' && asha[3] === '0' && asha[4] === '0', JSON.stringify(asha));
-    check('5 the rule is said in both languages with the minimum seconds, and not in red', !!rule && !rule.red && /Simu = mteja uliyeongea naye/.test(rule.t) && /zaidi ya sekunde 5/.test(rule.t) && /A call = a customer you talked to/.test(rule.t) && /for over 5 seconds/.test(rule.t) && /Majaribio = kila upigaji kwa namba za portfolio/.test(rule.t), JSON.stringify(rule));
+    check('5 the rule is said with the minimum seconds, in the language chosen alone, and not in red', !!rule && !rule.red && /Simu = mteja uliyeongea naye/.test(rule.t) && /zaidi ya sekunde 5/.test(rule.t) && !/A call = /.test(rule.t) && /Majaribio = kila upigaji kwa namba za portfolio/.test(rule.t), JSON.stringify(rule));
     check('5 no red line where the figures are known', !r.hints.some(h => h.red), JSON.stringify(r.hints.filter(h => h.red)));
     check('5 the old sentence ("a call is one number per day however many times it was dialled") is not what this screen says any more', !r.hints.some(h => /A call is one number per day however many times it was dialled/.test(h.t)), '');
     // 12. the picture: the six widgets and the table, none of the explaining lines
@@ -323,7 +323,7 @@ for (const width of [390, 360, 412, 320]) {
     await page.waitForTimeout(250);
     const z = await read(page);
     const sn = z.hints.find(h => h.id === 'repStars');
-    check('13 the line that says the officers\' average is not installed stands ABOVE the widgets and names the file', !!sn && sn.aboveTiles && !sn.foot && /RUN-ME-103-officers-reach-today\.sql/.test(sn.t) && /Officers have no stars yet/.test(sn.t), JSON.stringify(sn));
+    check('13 the line that says the officers\' average is not installed stands ABOVE the widgets and names the file', !!sn && sn.aboveTiles && !sn.foot && /RUN-ME-103-officers-reach-today\.sql/.test(sn.t) && /Nyota za maafisa hazionekani bado/.test(sn.t) && !/Officers have no stars/.test(sn.t), JSON.stringify(sn));
     check('13 it is inside the screen, in the amber of something still to do (not the red of a figure that is wrong)', !!sn && sn.inside && !sn.red && sn.amber, JSON.stringify(sn));
     check('13 and the six widgets under it are whole', z.tiles.length === 6 && z.cut.length === 0 && !z.sideways, JSON.stringify(z.cut));
     await shot(page, 'ripoti-stars-note.png');
@@ -379,9 +379,9 @@ for (const width of [390, 360, 412, 320]) {
   check('10 an officer who signed in by staff ID is listed under the name HR holds TODAY, not the one his registration carries', starts('JUMA ISSA MOHAMED') && !n.names.some(x => /^JUMA ISSA(?! MOHAMED)/.test(x)), JSON.stringify(n.names));
   check('10 somebody who signed in by staff ID and made no call is on the list at nought', ((n.rows.find(r => r[0].indexOf('NEEMA PAUL') === 0) || [])[1] || '').indexOf('0') === 0, JSON.stringify(n.rows.find(r => r[0].indexOf('NEEMA PAUL') === 0)));
   check('10 nothing anybody typed is anywhere on the screen', !/A NAME SOMEBODY TYPED|JINA LA KUANDIKA/.test(n.whole), '');
-  check('10 the calls of the registration with no staff ID are on ONE unnamed line', n.names.filter(x => x.indexOf('Usajili wa zamani / Old registrations') === 0).length === 1, JSON.stringify(n.names));
+  check('10 the calls of the registration with no staff ID are on ONE unnamed line', n.names.filter(x => x.indexOf('Usajili wa zamani') === 0 && !/Old registrations/.test(x)).length === 1, JSON.stringify(n.names));
   check('10 the leader is on the list under her access code\'s name, as before', starts('ASHA JUMA'), JSON.stringify(n.names));
-  check('10 the server\'s note is on the screen, word for word, as text', n.note === n.served && /The "Old registrations" line is calls made under registrations with no staff ID/.test(n.note) && n.kids === 0, JSON.stringify([n.note, n.kids]));
+  check('10 the server\'s note is on the screen, the half of the language chosen, word for word, as text', n.note.length > 40 && n.served.indexOf(n.note + ' / ') === 0 && /Usajili wa zamani/.test(n.note) && n.kids === 0, JSON.stringify([n.note, n.served, n.kids]));
   check('10 it stands under the table, after the sentence that says what a call is', n.foot && n.underTable && n.afterRule, JSON.stringify([n.foot, n.underTable, n.afterRule]));
   check('10 at 360 px the note is inside the screen and the page is not pushed sideways', n.inside && !n.sideways, JSON.stringify([n.inside, n.sideways]));
   await ctx.close();

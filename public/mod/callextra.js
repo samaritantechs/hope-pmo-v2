@@ -295,7 +295,7 @@
       try {
         var msg = nb.saveBase64(f.name, f.mime, f.data), ok = msg && String(msg).indexOf('OK') === 0;
         toast(ok ? 'Imehifadhiwa Downloads. / Saved to Downloads.' : 'Imeshindikana kuhifadhi. / Could not save. ' + (msg || ''), !ok);
-      } catch (e) { toast('Imeshindikana kuhifadhi: ' + say_(e), true); }
+      } catch (e) { toast('Imeshindikana kuhifadhi. / Could not save. ' + say_(e), true); }
       return;
     }
     var a = document.createElement('a'), url = (window.URL || window.webkitURL).createObjectURL(b64Blob_(f.data, f.mime));
