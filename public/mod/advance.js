@@ -234,7 +234,7 @@ VIEWS.advappr = function(){
           + (state === 'pending' && pend.length
               ? '<input id="advBulkCom" placeholder="Maoni kwa zilizochaguliwa / Comment for the ticked" style="margin-left:8px;min-width:200px">'
                 + '<button class="btn sm" id="advApproveMany" style="margin-left:6px">✅ Idhinisha zilizochaguliwa / Approve ticked</button>'
-                + '<button class="btn sm bad" id="advRejectMany" style="margin-left:6px">✖ Kataa zilizochaguliwa / Disapprove ticked</button>'
+                + '<button class="btn sm danger" id="advRejectMany" style="margin-left:6px">✖ Kataa zilizochaguliwa / Disapprove ticked</button>'
                 + '<span class="chip mut" data-pickcount="1" style="margin-left:8px">0</span><span class="mutl" style="font-size:12px">zimechaguliwa / ticked</span>'
                 + '<button class="btn sm ghost" id="advPickNone" style="margin-left:6px">Ondoa chaguo / Clear</button>'
               : ''));

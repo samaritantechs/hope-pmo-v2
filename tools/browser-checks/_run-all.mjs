@@ -65,17 +65,32 @@ let running = null;                                 // the check that is running
 const stopGroup = child => { try { process.kill(-child.pid, 'SIGKILL'); } catch (e) { try { child.kill('SIGKILL'); } catch (e2) { /* already gone */ } } };
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { if (running) stopGroup(running); process.exit(130); });
 
+/** The end of a saved output: its last `n` bytes as text ('' when it cannot be read). */
+function tailOf(file, n) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try {
+      const size = fs.fstatSync(fd).size, len = Math.min(n, size), b = Buffer.alloc(len);
+      fs.readSync(fd, b, 0, len, size - len);
+      return b.toString('utf8');
+    } finally { fs.closeSync(fd); }
+  } catch (e) { return ''; }
+}
+
 function runOne(name) {
   return new Promise(resolve => {
     const started = Date.now();
-    const log = fs.createWriteStream(path.join(OUT, name + '.txt'));
+    const file = path.join(OUT, name + '.txt');
+    /* THE CHECK WRITES TO ITS OWN FILE, AND NOTHING STANDS BETWEEN (handbook Part 339). Its output used to come here through a pipe and be copied into the file. A
+       check that gathers its lines, prints them all at its end and exits at once (the helper's does) could leave with part of them still unsent, because a program
+       writes to a pipe in the background and to a file at once: on 28 Dec 2026 two of three saved outputs of that check stopped at the same line, with no summary,
+       and the line shown beside its name came from the middle of its run. Both of its streams go to the one file, in the order they were written. */
+    const fd = fs.openSync(file, 'w');
     // its own process group, so that a check stopped at its limit takes its browser with it (and nothing this file did not start)
-    const child = spawn(process.execPath, [path.join(DIR, name + '.mjs')], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+    const child = spawn(process.execPath, [path.join(DIR, name + '.mjs')], { cwd: ROOT, env, stdio: ['ignore', fd, fd], detached: true });
+    fs.closeSync(fd);                                // the check holds its own copy of the open file
     running = child;
-    let tail = '', timedOut = false, done = false;
-    const take = b => { log.write(b); tail = (tail + b.toString('utf8')).slice(-6000); };
-    child.stdout.on('data', take);
-    child.stderr.on('data', take);
+    let timedOut = false, done = false;
     const timer = setTimeout(() => { timedOut = true; stopGroup(child); }, (LONG[name] || LIMIT) * 1000);
     const finish = code => {
       if (done) return;
@@ -83,11 +98,14 @@ function runOne(name) {
       clearTimeout(timer);
       running = null;
       if (child.pid) stopGroup(child);              // a browser a broken check left behind goes with it
-      const last = tail.split('\n').map(l => l.trim()).filter(l => l && !NOISE.test(l)).pop() || '';
+      const last = tailOf(file, 6000).split('\n').map(l => l.trim()).filter(l => l && !NOISE.test(l)).pop() || '';
       const what = timedOut ? 'TIMED OUT' : code === 0 ? 'passed' : code === 2 ? 'NOT RUN' : 'FAILED';
-      log.end(() => resolve({ name, what, code, secs: Math.round((Date.now() - started) / 1000), last: last.slice(0, 150) }));
+      resolve({ name, what, code, secs: Math.round((Date.now() - started) / 1000), last: last.slice(0, 150) });
     };
-    child.on('error', e => { take(Buffer.from('\ncould not be started: ' + String((e && e.message) || e) + '\n')); finish(1); });
+    child.on('error', e => {
+      try { fs.appendFileSync(file, '\ncould not be started: ' + String((e && e.message) || e) + '\n'); } catch (e2) { /* the verdict below still says it */ }
+      finish(1);
+    });
     child.on('close', finish);
   });
 }

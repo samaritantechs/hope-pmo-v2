@@ -172,7 +172,7 @@ VIEWS.leaveappr = function(){
           + (state === 'pending' && pend.length
               ? '<input id="lvBulkCom" placeholder="Maoni kwa zilizochaguliwa / Comment for the ticked" style="margin-left:8px;min-width:200px">'
                 + '<button class="btn sm" id="lvApproveMany" style="margin-left:6px">✅ Idhinisha zilizochaguliwa / Approve ticked</button>'
-                + '<button class="btn sm bad" id="lvRejectMany" style="margin-left:6px">✖ Kataa zilizochaguliwa / Disapprove ticked</button>'
+                + '<button class="btn sm danger" id="lvRejectMany" style="margin-left:6px">✖ Kataa zilizochaguliwa / Disapprove ticked</button>'
                 + '<span class="chip mut" data-pickcount="1" style="margin-left:8px">0</span><span class="mutl" style="font-size:12px">zimechaguliwa / ticked</span>'
                 + '<button class="btn sm ghost" id="lvPickNone" style="margin-left:6px">Ondoa chaguo / Clear</button>'
               : ''));

@@ -139,7 +139,7 @@ function coreLang({ fields = [], say = true, ...over } = {}) {
   const win = { S: { lang: 'en', code: 'CODE1', me: { name: 'SOMEBODY' } }, VC: { store: { points: { rows: [1] } } },
     store: (k, v) => { stored[k] = v; }, $: sel => (sel === '#langBtn' ? btn : null), render: () => log.push('render'), tipShow: () => log.push('tip'),
     document: { querySelectorAll: sel => { looked.push(sel); return fields; } }, confirm: msg => { asks.push(msg); return say; },
-    pageBusy_: () => { throw new Error('the switch does not ask pageBusy_: a typed sign-in code keeps it true for the whole visit'); }, ...over };
+    pageBusy_: () => { throw new Error('the switch does not ask pageBusy_: that is the test for a reload nobody asked for, and a press is asked for'); }, ...over };
   vm.createContext(win); vm.runInContext(src, win);
   return { win, stored, log, asks, looked, btn };
 }
@@ -201,8 +201,9 @@ test('ONE PRESS OF THE SWITCH DRAWS THE SCREEN AGAIN IN THE OTHER LANGUAGE: what
   const out = coreLang(); out.win.S.code = ''; out.win.S.me = null;
   out.win.langClick();
   assert.deepEqual([out.win.S.lang, out.stored.hopeLang2, out.log], ['sw', 'sw', ['tip']]);
-  // IT DOES NOT WAIT FOR A "QUIET" PAGE. pageBusy_ (the page's test before it reloads itself) counts the sign-in box, which keeps a typed code for the whole visit: asked
-  // of it, the switch would redraw nothing for anybody who typed their code (found in a real browser, 28 Dec 2026). The stand-in throws if it is ever asked.
+  // IT DOES NOT WAIT FOR A "QUIET" PAGE. pageBusy_ is the page's test before it reloads itself, a thing nobody asked for; a press of the switch IS asked for, and a
+  // field in focus or an open drawer must not swallow it. (Until Part 339 that test also counted the sign-in box, which keeps a typed code for the whole visit: asked
+  // of it, the switch redrew nothing for anybody who had typed their code. Found in a real browser, 28 Dec 2026.) The stand-in throws if it is ever asked.
   assert.ok(!/pageBusy_/.test(oneLine('langRedraw_') + LANG_CLICK));
 });
 

@@ -732,9 +732,9 @@ test('an open portal tab checks the build every fifteen minutes and reloads itse
   assert.equal(watch.slice(0, watch.indexOf('function buildApply_')).split('fetch(').length, 2, 'and it is still ONE request a tick');
   assert.ok(/S\.buildBehind = me;\s*\/\/ noted/.test(watch) && /function buildApply_\(to\)/.test(watch), 'a new version is noted, not applied on the spot');
   assert.ok(/if \(!S\.buildBehind \|\| pageBusy_\(\)\) return false;/.test(watch), 'never under somebody\'s fingers');
-  assert.ok(/if \(!document\.hidden && !to\) return false;/.test(watch), 'visible and reading: it waits');
+  assert.ok(/if \(!to && \(S\.buildGone \|\| !document\.hidden\)\) return false;/.test(watch), 'visible and reading: it waits (and a page already leaving writes nothing more)');
   assert.ok(/sessionStorage\.setItem\(VIEW_RESUME_KEY, JSON\.stringify\(\{ view: n\.view, args: n\.args \|\| \{\} \}\)\)/.test(watch)
-    && /var reloading = !freshEnough_\(S\.buildBehind\);/.test(watch), 'notes the tab, reloads by the one guarded path');
+    && /var reloading = S\.buildGone = !freshEnough_\(S\.buildBehind\);/.test(watch), 'notes the tab, reloads by the one guarded path');
   const busy = app.slice(app.indexOf('function pageBusy_'), app.indexOf('function buildWatch_'));
   assert.ok(/\/\^\(INPUT\|TEXTAREA\|SELECT\)\$\/\.test\(a\.tagName\)/.test(busy), 'a field in focus');
   assert.ok(/bg\.style\.display === 'flex'/.test(busy), 'a drawer open');
@@ -749,6 +749,162 @@ test('an open portal tab checks the build every fifteen minutes and reloads itse
   const go = app.slice(app.indexOf('function go(view, args){'), app.indexOf('function go(view, args){') + 400);
   assert.ok(/if \(S\.buildBehind && view !== 'upload' && buildApply_\(\{ view: view, args: args \|\| \{\} \}\)\) return;/.test(go), 'or at the next tab switch, landing on the tab asked for');
   assert.ok(/var BUILD_WATCH_MS = 15 \* 60 \* 1000;/.test(app), 'every fifteen minutes: one tiny read per open tab');
+});
+
+/* THE RELOAD AT A TAB SWITCH COMES BACK ON THE TAB THAT WAS ASKED FOR (handbook Part 339). The page writes down the screen to come back on and reloads; a page that is
+   LEAVING is "hidden" to the browser, which says so to the page (the same event a tab gets when it goes out of view), and the listener for that event applied the
+   reload a second time: it started nothing, but it wrote the note again, with the screen the person was still ON. So a person who pressed Complaints on a page that
+   was behind came back on the Dashboard and had to press again. Nothing but a real browser sends that event, and no test had one: the kept check of the reload
+   (tools/browser-checks/portal-quiet-reload.mjs) found it on 28 Dec 2026, the first time the reload was watched from a press to the page that came back. The two
+   functions themselves are run here, with what a browser does at each step. */
+test('a reload at a tab switch comes back on the tab asked for: the page leaving for its own reload does not write the note again', () => {
+  const app = appSrc();
+  const src = app.slice(app.indexOf('function freshEnough_(me){'), app.indexOf('/* THE PORTAL ITSELF KEEPS UP'))
+    + app.slice(app.indexOf('function buildApply_(to){'), app.indexOf('function viewResumeTake_'));
+  const world = (over = {}) => {
+    const kept = { ...(over.kept || {}) }, navs = [];
+    const w = {
+      BUILD: 'old', VIEW_RESUME_KEY: 'note', busy: false, navs, kept,
+      S: { buildBehind: { build: 'new' }, view: 'dashboard', args: { teams: [] }, ...(over.S || {}) },
+      document: { hidden: false },
+      sessionStorage: { getItem: k => (k in kept ? kept[k] : null), setItem: (k, v) => { kept[k] = String(v); }, removeItem: k => { delete kept[k]; } },
+      location: { pathname: '/portal', replace: url => navs.push(url) },
+    };
+    w.apply = new Function('w', 'var BUILD = w.BUILD, VIEW_RESUME_KEY = w.VIEW_RESUME_KEY, S = w.S, document = w.document, sessionStorage = w.sessionStorage, location = w.location;'
+      + 'function pageBusy_(){ return w.busy; }\n' + src + '\nreturn buildApply_;')(w);
+    w.note = () => (kept.note ? JSON.parse(kept.note).view : null);
+    return w;
+  };
+  // 1. THE FAULT: a press on Complaints while behind; then the page leaves, and the browser tells it that it is hidden
+  let w = world();
+  assert.equal(w.apply({ view: 'complaints', args: {} }), true, 'the tab switch starts the reload');
+  assert.deepEqual([w.navs, w.note()], [['/portal?v=new'], 'complaints']);
+  w.document.hidden = true;
+  assert.equal(w.apply(), false, 'the page leaving starts nothing');
+  assert.equal(w.note(), 'complaints', 'AND THE NOTE STILL NAMES THE TAB THAT WAS ASKED FOR');
+  assert.equal(w.navs.length, 1);
+  // 2. a slow reload, and a second press before the page has gone: that tab opens as usual, and it is the one come back on
+  w = world();
+  w.apply({ view: 'complaints', args: {} });
+  assert.equal(w.apply({ view: 'expected', args: {} }), false, 'no second reload: the tab changes as usual');
+  assert.deepEqual([w.navs.length, w.note(), w.S.buildBehind], [1, 'expected', null]);
+  w.document.hidden = true;
+  w.apply();
+  assert.equal(w.note(), 'expected', 'the last tab asked for');
+  // 3. a tab that goes out of view: it reloads, and comes back on the screen it was on
+  w = world({ S: { view: 'promises', args: { weekOf: '2026-12-21' } } });
+  assert.equal(w.apply(), false, 'being looked at, with no tab switch: it waits');
+  assert.deepEqual([w.navs.length, w.note()], [0, null]);
+  w.document.hidden = true;
+  assert.equal(w.apply(), true);
+  assert.deepEqual([w.navs, JSON.parse(w.kept.note)], [['/portal?v=new'], { view: 'promises', args: { weekOf: '2026-12-21' } }]);
+  w.S.view = 'dashboard';
+  assert.equal(w.apply(), false, 'and a second word from the browser changes nothing');
+  assert.deepEqual([w.navs.length, w.note()], [1, 'promises']);
+  // 4. ONCE for a version: a page that reloaded and is still behind does not reload again, and stops asking until the next look
+  w = world({ kept: { hopeBuildTried: 'new' } });
+  assert.equal(w.apply({ view: 'complaints', args: {} }), false);
+  assert.deepEqual([w.navs.length, w.S.buildBehind], [0, null]);
+  // 5. a reload that never came (stopped by hand), and a NEWER version later: it is still taken, once, at a tab switch
+  w = world();
+  w.apply({ view: 'complaints', args: {} });
+  w.S.buildBehind = { build: 'newer' };
+  assert.equal(w.apply(), false, 'not while the page is looked at');
+  assert.equal(w.apply({ view: 'promises', args: {} }), true);
+  assert.deepEqual([w.navs, w.note()], [['/portal?v=new', '/portal?v=newer'], 'promises']);
+  // 6. and never under somebody's fingers
+  w = world();
+  w.busy = true;
+  assert.equal(w.apply({ view: 'complaints', args: {} }), false);
+  w.document.hidden = true;
+  assert.equal(w.apply(), false);
+  assert.deepEqual([w.navs.length, w.note(), w.S.buildBehind.build], [0, null, 'new'], 'nothing is written and the version stays noted');
+});
+
+/* A CODE THAT WAS TYPED DOES NOT KEEP THE TAB "BUSY" FOR THE WHOLE VISIT (handbook Part 339). Nothing empties the sign-in box after a person is in, and pageBusy_
+   looked at every field of the page for a value that differs from what it was drawn with. So for anybody who had TYPED their code the answer was "busy" from
+   sign-in to sign-out, and the reload to a new version never came for that tab: it kept the code it was opened with until somebody reloaded it by hand. Found in a
+   real browser on 28 Dec 2026 while the language switch was built (Part 338); the unit tests of the day set the code directly and never typed one. The sign-in
+   panel is hidden once a person is in, and a reload brings them back signed in: nothing in it is lost by a reload. The function itself is run here. */
+test('the quiet-moment test does not count the sign-in box: a typed code, or the focus left in it, is not "somebody typing"; every other field still is', () => {
+  const app = appSrc();
+  const src = app.slice(app.indexOf('function pageBusy_'), app.indexOf('function buildWatch_'));
+  const field = (o = {}) => ({ tagName: 'INPUT', type: 'text', value: '', defaultValue: '', checked: false, defaultChecked: false, ...o });
+  const busy = ({ fields = [], inSignin = [], active = null, drawer = false, deck = false }) => {
+    const signin = { contains: el => inSignin.includes(el) };
+    const document = {
+      activeElement: active,
+      getElementById: id => id === 'drawerBg' ? { style: { display: drawer ? 'flex' : 'none' } } : id === 'pres' ? { style: { display: deck ? 'block' : 'none' } } : null,
+      querySelectorAll: sel => { assert.equal(sel, 'input, textarea'); return fields; },
+    };
+    const $ = sel => { assert.equal(sel, '#signin'); return signin; };
+    return new Function('document', '$', src + '\nreturn pageBusy_();')(document, $);
+  };
+  const code = field({ value: 'ABCD' });                       // the sign-in box after a code was typed
+  const staffId = field();
+  assert.equal(busy({ fields: [code, staffId], inSignin: [code, staffId] }), false, 'a typed code alone is not typing');
+  assert.equal(busy({ fields: [code, staffId], inSignin: [code, staffId], active: code }), false, 'nor is the focus left in the hidden box (a browser that does not move it)');
+  const tickIn = field({ type: 'checkbox', checked: true });
+  assert.equal(busy({ fields: [tickIn], inSignin: [tickIn] }), false, 'nor anything else the sign-in panel holds');
+  // ...and everything the test was written for still counts, with the typed code beside it
+  const search = field({ value: 'kon' });
+  assert.equal(busy({ fields: [code, search], inSignin: [code] }), true, 'a field of the screen that holds typing');
+  const focused = field();
+  assert.equal(busy({ fields: [code, focused], inSignin: [code], active: focused }), true, 'a field of the screen in focus');
+  assert.equal(busy({ fields: [code, field({ type: 'checkbox', checked: true })], inSignin: [code] }), true, 'a tick that was changed');
+  assert.equal(busy({ fields: [code, field({ tagName: 'TEXTAREA', type: 'textarea', value: 'a note' })], inSignin: [code] }), true, 'a note being written');
+  assert.equal(busy({ fields: [code], inSignin: [code], drawer: true }), true, 'a drawer open');
+  assert.equal(busy({ fields: [code], inSignin: [code], deck: true }), true, 'the deck playing');
+  assert.equal(busy({ fields: [field({ type: 'hidden', value: 'x' }), field({ value: 'same', defaultValue: 'same' }), field({ type: 'checkbox' })] }), false,
+    'a hidden field, a field as it was drawn and an untouched tick are not typing');
+  // the reload itself asks this one test and no other
+  assert.ok(/if \(!S\.buildBehind \|\| pageBusy_\(\)\) return false;/.test(app));
+});
+
+/* IN THE DARK THEME THE TOP BAR IS DARK (handbook Part 339). The bar's colour was written as white, with no rule for the dark theme, while the screen's name in it
+   takes the theme's ink: in the dark theme that is a pale ink on white, 1.2 to 1, which nobody can read. The bar takes the card's colour there, as the cards do. */
+test('in the dark theme the top bar takes the card\'s colour, and the screen\'s name can be read on it', () => {
+  const app = appSrc();
+  assert.ok(/\n\s*\.top\{background:#fff;/.test(app), 'the light bar is white');
+  const rule = app.match(/((?:body\.dark [^{},]+,)*body\.dark \.top(?:,body\.dark [^{},]+)*)\{background:var\(--card\)\}/);
+  assert.ok(rule, 'the dark theme gives the bar the card\'s colour');
+  assert.ok(!/\.top h1\{[^}]*color:/.test(app), 'the name takes the theme\'s ink (it has no colour of its own)');
+  const dark = app.match(/\n\s*body\.dark\{(--zebra:[^}]*)\}/);
+  assert.ok(dark, 'the dark theme\'s colours');
+  const hex = name => { const m = dark[1].match(new RegExp('--' + name + ':(#[0-9A-Fa-f]{6})')); assert.ok(m, '--' + name); return m[1]; };
+  const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  assert.ok(contrast(hex('card'), hex('ink')) >= 7, 'the name on the dark bar: ' + contrast(hex('card'), hex('ink')).toFixed(1) + ' to 1');
+  assert.ok(contrast('#ffffff', hex('ink')) < 1.5, 'and on white that same ink could not be read, which is what the bar was');
+});
+
+/* THE RED BUTTON IS `btn danger`, THE GREEN ONE `btn good` (handbook Part 339). `bad`, `good` and `warnc` are the classes that colour WORDS red, green and amber. The
+   two coloured buttons have rules of their own beside each other in the page's styles; a button written with a word colour that has no such rule keeps the plain
+   blue button under coloured words. Four were: "Lock many" and "Lock" on the device-lock screen and "Disapprove ticked" on the Advance and the Leave desks were
+   `btn ... bad`, red words on blue at 1.02 to 1 in both themes (found on 28 Dec 2026 by a look at every screen for texts that cannot be read). A white (`ghost`)
+   button may carry a word colour: its words are then that colour on white. */
+test('no button carries a word-colour class that has no button rule behind it: the red button is `btn danger`, the green one `btn good`', () => {
+  const core = appCore();
+  const ruled = c => new RegExp('\\.btn\\.' + c + '\\{[^}]*background:').test(core);
+  assert.ok(ruled('danger') && ruled('good'), 'the red and the green button have their rules');
+  const WORD_COLOURS = ['bad', 'good', 'warnc'].filter(c => new RegExp('\\.' + c + '\\{color:').test(core));
+  assert.deepEqual(WORD_COLOURS, ['bad', 'good', 'warnc'], 'the three classes that colour words');
+  const bare = WORD_COLOURS.filter(c => !ruled(c));
+  assert.deepEqual(bare, ['bad', 'warnc'], 'the word colours with no button rule (a chat that writes one says so here)');
+  const files = [['app.html', core], ...readdirSync(join(PUBLIC, 'mod')).filter(f => f.endsWith('.js')).sort().map(f => ['mod/' + f, readFileSync(join(PUBLIC, 'mod', f), 'utf-8')])];
+  let seen = 0;
+  const wrong = [];
+  for (const [name, src] of files) {
+    // every class list that begins with `btn`, to the quote that closes it: a list built in pieces ('btn sm' + (x ? ' ghost' : '') + '"') is read with its pieces
+    for (const m of src.matchAll(/class=\\?"(btn\b[^"\n]*)"/g)) {
+      seen++;
+      const words = m[1].split(/[^A-Za-z0-9_-]+/).filter(Boolean);
+      if (words.includes('ghost')) continue;
+      if (bare.some(c => words.includes(c))) wrong.push(name + ': class="' + m[1].slice(0, 80) + '"');
+    }
+  }
+  assert.ok(seen > 250, 'the page and every module were read (' + seen + ' buttons)');
+  assert.deepEqual(wrong, [], 'red or amber WORDS on the plain blue button: the red button is written `danger`');
 });
 
 /* CLICKING A SECOND HEADER KEEPS THE FIRST SORT AS "THEN BY", LIKE EXCEL.

@@ -15,7 +15,7 @@
      7. another screen's list card follows the switch and carries no sorter.
 
    This is the check that found, before it shipped, that a page somebody had TYPED their code into never counted as quiet (the sign-in box keeps the code), so
-   a switch that waited for a quiet page redrew nothing: the switch does not wait, it asks (5).
+   a switch that waited for a quiet page redrew nothing: the switch does not wait, it asks (5). (The quiet test itself no longer counts that box: Part 339.)
 
    Lives OUTSIDE test/ on purpose: it needs a browser. To run it: node tools/browser-checks/portal-language-lists.mjs (CHROME and SHOTS as the others).
    Made-up people only. */
