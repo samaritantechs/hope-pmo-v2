@@ -248,7 +248,9 @@ await section('4', async () => {
   check('4e. the line under the list and the total row are Swahili, and no word of the card is English',
     c.foot === 'Inaonyesha 2 kati ya 5 \u00b7 Wiki ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 5 waliopata \u00b7 gusa safu kuona maelezo na kuweka "imelipwa"' && (c.total[1] || c.total[0]) === 'JUMLA' && !EN_WORDS.test(wordsOf(c).replace(/Sales %|Collection %|Recovery %|PREMIUM/g, '')), [c.foot, c.total, wordsOf(c)]);
   await shot(page, 'language-earners-sw.png');
-  const big = await download(page, page.locator('#view button', { hasText: 'Weekly bonus report (Excel)' }));
+  check('4e2. the big Excel\'s own button is Swahili alone (since Part 340 everything on the screen follows the switch, not the list alone)',
+    await page.locator('#view button', { hasText: 'Ripoti ya bonasi za wiki (Excel)' }).count() === 1 && await page.locator('#view button', { hasText: 'Weekly bonus report (Excel)' }).count() === 0);
+  const big = await download(page, page.locator('#view button', { hasText: 'Ripoti ya bonasi za wiki (Excel)' }));
   const bh = [...big.text.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(m => m[1].replace(/^.*<th>/, '').replace(/<[^>]+>/g, ''));
   check('4f. the big Excel follows the language: Swahili headings, the loan words unchanged, every earner', ['Jina', 'Wadhifa', 'Sales %', 'Collection %', 'Recovery %', 'Malazi TZS', 'Jumla ya bonasi TZS', 'Timu'].every(h => bh.includes(h)) && NO_SLASH(bh) && ['THE GMO', 'EARLY OFFICER', 'FIRST OFFICER'].every(n => big.text.includes(n)), bh);
   await pill(page, 'Points').click(); await drawn(page, 'pointsrep', WEEK);

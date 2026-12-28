@@ -180,7 +180,7 @@ await section('3', async () => {
   await drawn(page, 'bonusearn', WEEK);
   await page.waitForFunction(() => /84,000/.test(document.getElementById('view').textContent), null, { timeout: 8000 });
   const after = await kpis(page);
-  check('3e. both pieces are written down and the counters follow: 84,000 still to pay, one person fully paid', db._dump('accommodation_payouts').length === 1 && db._dump('points_payouts').length === 1 && after['Still to pay'] === 'TZS 84,000' && /1 wameshalipwa/.test(await viewText(page)), JSON.stringify(after));
+  check('3e. both pieces are written down and the counters follow: 84,000 still to pay, one person fully paid', db._dump('accommodation_payouts').length === 1 && db._dump('points_payouts').length === 1 && after['Still to pay'] === 'TZS 84,000' && /1 fully paid/.test(await viewText(page)) && !/wameshalipwa/.test(await viewText(page)), JSON.stringify(after));
   await openRow(page, 'GRACE GMO');
   d = await drawerText(page);
   check('3f. a paid card offers no second payment, only taking it back', !(await page.evaluate(() => !!document.getElementById('bnPayBtn'))) && /Take back "paid"/.test(d), d.slice(0, 500));

@@ -142,9 +142,12 @@ const num = s => Number(String(s).replace(/[^0-9.\-]/g, ''));
 
 async function pageOf(label, viewport = { width: 1700, height: 1100 }) {
   const ctx = await browser.newContext({ viewport });
-  // THE LIST IS READ IN SWAHILI HERE. Since Part 338 the list speaks one language at a time and the page opens in English; this check reads the list by its Swahili
-  // headings and cell words (Jina, Jumla, Kiwango, Hali, Kimefungwa ...), so its pages are told the device chose Swahili, as the top switch would have. The English
-  // list, the switch itself and the role sorter are held by tools/browser-checks/portal-language-lists.mjs.
+  // THE WHOLE SCREEN IS READ IN SWAHILI HERE. Since Part 338 the list speaks one language at a time and the page opens in English, and since Part 340 so does
+  // everything else the screen says (the week bar, the counters, the notes, a row's card, the admin's cards, every message). This check reads the screen by its
+  // Swahili words (Jina, Jumla, Kiwango, Hali, Kimefungwa, Wiki iliyopita kamili ...), so its pages are told the device chose Swahili, as the top switch would
+  // have, and it holds that the English half is NOT there too. The English screen, the switch itself and the role sorter are held by
+  // tools/browser-checks/portal-language-lists.mjs and portal-language-screens.mjs. What is still in two languages here is the core's own: the menu and the
+  // names on Finance's bar ("Pointi / Points"), and the reason the server gives when it refuses a save.
   await ctx.addInitScript(() => { try { localStorage.setItem('hopeLang2', 'sw'); } catch (e) { /* no storage: English */ } });
   const page = await ctx.newPage();
   page.asked = [];
@@ -204,7 +207,7 @@ const openRow = async (page, name) => {
 const closeDrawerNow = async page => { await page.evaluate(() => closeDrawer()); await page.waitForTimeout(100); };
 const settingOf = k => { const r = DB._dump('settings').find(x => x.key === k); return r ? r.value : null; };
 const asked = (page, fn) => page.asked.filter(a => a[0] === fn);
-const B = x => x['Bonasi (TZS)'];     // a person's bonus cell (the header reads "Bonasi (TZS) / Bonus")
+const B = x => x['Bonasi (TZS)'];     // a person's bonus cell (the Swahili header; the English one is "Bonus (TZS)")
 const LADDER = [['BRONZE', 50, 5000], ['SILVER', 100, 9000], ['GOLD', 150, 12000], ['TITANIUM', 200, 20000]];
 
 /* ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -228,7 +231,7 @@ await section('1', async () => {
   const first = asked(page, 'pointsReport');
   check('1d. opening it asked the server for ONE report, of the week the bonus screens are on (last full week)', first.length === 1 && (!first[0][1].weekOf || first[0][1].weekOf === WEEK), JSON.stringify(first));
   const txt = await viewText(page);
-  check('1e. the week bar names last full week, Monday to Sunday, and says it is the last full week', new RegExp(WEEK + ' \\S+ ' + WEEK_END).test(txt) && /Last full week/.test(txt), txt.slice(0, 200));
+  check('1e. the week bar names last full week, Monday to Sunday, and says it is the last full week', new RegExp(WEEK + ' \\S+ ' + WEEK_END).test(txt) && /Wiki iliyopita kamili/.test(txt) && !/Last full week/.test(txt), txt.slice(0, 200));
   const k = await kpisOf(page);
   check('1f. six counters: 5 people, 696 points, average 139.2, cost a dash with no ladder, nobody paid, nobody blacklisted',
     k.length === 6 && k[0][1] === '5' && k[1][1] === '696' && k[2][1] === '139.2' && k[3][1] === DASH && k[4][1] === '0' && k[5][1] === '0', JSON.stringify(k));
@@ -241,17 +244,17 @@ await section('1', async () => {
   check('1j. BAKARI rang and spoke to nobody: a measured nought for calls, the rest blank (not measured)', b && b.Simu === '0' && b.Jumla === '0' && b.Utendaji === '' && b.Kazi === '' && b.Ufuatiliaji === '', JSON.stringify(b));
   check('1k. a part that is not measured is a BLANK cell, never a nought (GRACE has no tasks, no follow-up)', g.Kazi === '' && g.Ufuatiliaji === '' && p.Simu === '', JSON.stringify([g.Kazi, g.Ufuatiliaji, p.Simu]));
   check('1l. with no ladder the table has no level, bonus, word, status or paid column (nobody can be given one): only what each person earned', !t.heads.some(h => /^(Kiwango|Bonasi|Neno|Hali|Imelipwa)/.test(h)) && ['Wadhifa', 'Jina', 'Timu', 'Simu', 'Utendaji', 'Kazi', 'Ufuatiliaji', 'Jumla'].every(w => t.heads.some(h => h.indexOf(w) === 0)), JSON.stringify(t.heads));
-  check('1m. the page says plainly that no ladder is set and nobody is given a level', /Hakuna ngazi iliyowekwa/.test(txt) && /No ladder has been set/.test(txt));
+  check('1m. the page says plainly that no ladder is set and nobody is given a level', /Hakuna ngazi iliyowekwa: pointi zinaonyeshwa, lakini hakuna anayepewa kiwango wala bonasi\. Admin aweke ngazi chini ya ukurasa huu\./.test(txt) && !/No ladder has been set/.test(txt));
   check('1n. the calls are said to be read live from the call log, with the day the log lets go of the week', /zinasomwa moja kwa moja/.test(txt) && new RegExp(add(WEEK, 13)).test(txt), txt.slice(0, 400));
   check('1o. the admin\'s three cards are under the table, and the pilot fold is above it', await page.evaluate(() => !!document.getElementById('ptWeightsCard') && !!document.getElementById('ptLadderCard') && !!document.getElementById('ptBlackCard') && [...document.querySelectorAll('#view details.fold summary')].some(s => /Jaribio la pointi/.test(s.textContent))));
   check('1p. the week\'s calls can be KEPT (they are read live and the week is over)', await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent))));
   check('1q. nothing secret is on the page: no checklist code and no photograph', !/SECRET-CODE|SECRET-PHOTO|PIC\b/.test(await page.evaluate(() => document.documentElement.innerHTML)));
   /* THE WEEKLY BONUS REPORT (handbook Part 322) stands on the week bar in place of the two-weeks sheet; what is in the file is portal-weekly-bonus.mjs's */
-  const bonusBtn = page.locator('#view button', { hasText: 'Weekly bonus report (Excel)' });
+  const bonusBtn = page.locator('#view button', { hasText: 'Ripoti ya bonasi za wiki (Excel)' });
   check('1r. the weekly bonus report button is on the week bar', await bonusBtn.count() === 1);
   const askedBefore = asked(page, 'bonusReport').length;
   await bonusBtn.click();
-  await waitToast(page, /Nobody earned a bonus that week/);
+  await waitToast(page, /^Hakuna aliyepata bonasi wiki hiyo\.$/);
   check('1s. with no ladder and no accommodation benchmark nobody earned anything: it asks once, says so, and downloads nothing', asked(page, 'bonusReport').length === askedBefore + 1, JSON.stringify(asked(page, 'bonusReport')));
   await shot(page, 'points-admin-1700.png');
 });
@@ -265,21 +268,21 @@ await section('2', async () => {
   let txt = await viewText(page), t = await tableOf(page);
   const req = asked(page, 'pointsReport');
   check('2a. the left arrow asks for the week before (one more report, for that Monday)', req.length === before + 1 && req[req.length - 1][1].weekOf === PREV, JSON.stringify(req.slice(-2)));
-  check('2b. the earlier week says it is an earlier week and offers the way back to last full week', /An earlier week/.test(txt) && /Back to the last full week/.test(txt), txt.slice(0, 260));
+  check('2b. the earlier week says it is an earlier week and offers the way back to last full week', /Wiki ya zamani/.test(txt) && /Rudi wiki iliyopita kamili/.test(txt) && !/An earlier week|Back to the last full week/.test(txt), txt.slice(0, 260));
   check('2c. it holds only what that week holds: KONGOWE\'s two leaders at 100 each, and PILI listed with nothing measured (a blank total, never a nought); no officer', t.rows.length === 3 && personOf(t, 'GRACE GMO').Jumla === '100' && personOf(t, 'MUSA MANAGER').Jumla === '100' && personOf(t, 'PILI PMO').Jumla === '' && /Haijapimwa/.test(personOf(t, 'PILI PMO').Hali), JSON.stringify(t.rows));
-  check('2d. a week the call log no longer holds says the calls are gone, and offers no keeping', /zimeshafutwa|were deleted/.test(txt) && !(await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent)))), txt.slice(0, 500));
+  check('2d. a week the call log no longer holds says the calls are gone, and offers no keeping', /zimeshafutwa kwenye kumbukumbu ya simu na hazikuhifadhiwa; hazipo\./.test(txt) && !/were deleted/.test(txt) && !(await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent)))), txt.slice(0, 500));
   await page.locator('[data-week-set=""]').click(); await waitScreen(page);
   txt = await viewText(page);
-  check('2e. the way back goes to last full week', new RegExp(WEEK + ' \\S+ ' + WEEK_END).test(txt) && /Last full week/.test(txt), txt.slice(0, 200));
+  check('2e. the way back goes to last full week', new RegExp(WEEK + ' \\S+ ' + WEEK_END).test(txt) && /Wiki iliyopita kamili/.test(txt) && !/Last full week/.test(txt), txt.slice(0, 200));
   await page.locator('[data-week-step="1"]').click(); await waitScreen(page);
   txt = await viewText(page);
   const fwd = await page.evaluate(() => { const b = document.querySelector('[data-week-step="1"]'); return { disabled: !!(b && b.disabled), span: [...document.querySelectorAll('#view .bar .chip')].map(c => c.textContent.trim()).join(' | ') }; });
-  check('2f. the right arrow reaches the running week, which says it is not over yet, and the arrow is then dead', /This week: not over yet/.test(txt) && fwd.disabled && new RegExp(THIS_MON).test(txt), JSON.stringify(fwd));
+  check('2f. the right arrow reaches the running week, which says it is not over yet, and the arrow is then dead', /Wiki hii: bado haijaisha/.test(txt) && !/not over yet/.test(txt) && fwd.disabled && new RegExp(THIS_MON).test(txt), JSON.stringify(fwd));
   check('2g. the running week offers no keeping of calls (it is not over)', !(await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent)))));
   await page.evaluate(a => go('pointsrep', a), { weekOf: AHEAD }); await page.waitForFunction(() => S.pts && S.pts.future, null, { timeout: 8000 }); await page.waitForTimeout(250);
   txt = await viewText(page);
   const fut = await page.evaluate(() => ({ rows: document.querySelectorAll('#mainCard tbody tr[data-i]').length, disabled: !!(document.querySelector('[data-week-step="1"]') || {}).disabled }));
-  check('2h. a week that has not begun says so, has no rows and no counters', /has not begun|bado haijaanza/.test(txt) && fut.rows === 0 && (await kpisOf(page)).length === 0, txt.slice(0, 200));
+  check('2h. a week that has not begun says so, has no rows and no counters', /Wiki hiyo bado haijaanza\./.test(txt) && !/has not begun/.test(txt) && fut.rows === 0 && (await kpisOf(page)).length === 0, txt.slice(0, 200));
 });
 
 /* 2r. THE REPORT IS A READ THE PAGE MAY REMEMBER (READ_FNS): a read that is not named there is taken for a write and empties every remembered screen at each use (handbook Part 245).
@@ -298,13 +301,13 @@ await section('3', async () => {
   await openRow(page, 'GRACE GMO');
   let d = await drawerText(page);
   check('3a. the card names the person, the role, the teams and the week', /GRACE GMO/.test(d) && /GMO/.test(d) && /KONGOWE, MBEZI/.test(d) && new RegExp(WEEK).test(d), d.slice(0, 200));
-  check('3b. it says what each source gave: 12 customers talked to, the three percentages, and 242 in all', /12 wateja/.test(d) && /Mauzo \/ Sales 90\.0%/.test(d) && /Makusanyo \/ Collection 80\.0%/.test(d) && /Marejesho \/ Recovery 60\.0%/.test(d) && /Jumla ya pointi \/ Total points242/.test(d), d.slice(0, 700));
-  check('3c. tasks and follow-up say "not measured" for a leader (no cell is read as zero)', /Kazi za kila siku \/ Daily tasksharijapimwa|Daily tasks.{0,40}not measured/i.test(d) || /haijapimwa \/ not measured/.test(d), d.slice(0, 700));
-  check('3d. with no ladder it says so, and there is NO payment button, only the reason', /Hakuna ngazi \/ No ladder/.test(d) && !(await page.evaluate(() => !!document.getElementById('ptPayBtn'))) && /Hana kiwango wiki hii/.test(d), d.slice(0, 700));
+  check('3b. it says what each source gave: 12 customers talked to, the three percentages, and 242 in all', /Simu12 wateja · 9 majaribio/.test(d) && /UtendajiSales 90\.0% · Collection 80\.0% · Recovery 60\.0% \u2192 230/.test(d) && /Jumla ya pointi242/.test(d) && !/Total points|customers/.test(d), d.slice(0, 700));
+  check('3c. tasks and follow-up say "not measured" for a leader (no cell is read as zero)', /Kazi za kila sikuhaijapimwa/.test(d) && /Ufuatiliajihaijapimwa/.test(d) && !/not measured|Daily tasks/.test(d), d.slice(0, 700));
+  check('3d. with no ladder it says so, and there is NO payment button, only the reason', /HaliHakuna ngazi/.test(d) && !/No ladder/.test(d) && !(await page.evaluate(() => !!document.getElementById('ptPayBtn'))) && /Hana kiwango wiki hii: hakuna cha kulipa\./.test(d), d.slice(0, 700));
   await closeDrawerNow(page);
   await openRow(page, 'ASHA OFFICER');
   d = await drawerText(page);
-  check('3e. the officer\'s card counts the tasks on time and late and the customers photographed', /3 kwa wakati \/ on time/.test(d) && /1 kuchelewa \/ late/.test(d) && /2 wateja \/ customers/.test(d) && /40 wateja/.test(d), d.slice(0, 700));
+  check('3e. the officer\'s card counts the tasks on time and late and the customers photographed', /Kazi za kila siku3 kwa wakati · 1 kuchelewa \u2192 14/.test(d) && /Ufuatiliaji2 wateja \u2192 20/.test(d) && /Simu40 wateja/.test(d) && !/on time|late|customers/.test(d), d.slice(0, 700));
   await closeDrawerNow(page);
 });
 
@@ -328,8 +331,8 @@ await section('4a', async () => {
   check('4a-4b. and the box shows the starting value again, not what was typed before (a save drops the drafts)', (await page.inputValue('#ptW_calls')) === '1', await page.inputValue('#ptW_calls'));
   await page.fill('#ptW_calls', '-3');
   await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();
-  await waitToast(page, /Haikuhifadhiwa \/ NOT saved/);
-  check('4a-5. a weight that is not allowed is refused in words and nothing is changed', /Haikuhifadhiwa/.test(await toastText(page)) && !/"calls":\s*-3/.test(settingOf('POINTS_WEIGHTS') || ''), await toastText(page));
+  await waitToast(page, /^Haikuhifadhiwa: /);
+  check('4a-5. a weight that is not allowed is refused in words and nothing is changed', /^Haikuhifadhiwa: /.test(await toastText(page)) && !/NOT saved/.test(await toastText(page)) && !/"calls":\s*-3/.test(settingOf('POINTS_WEIGHTS') || ''), await toastText(page));
 });
 
 /* 4b. THE LADDER -------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -356,12 +359,12 @@ await section('4b', async () => {
   check('4b-6. the ladder is in Settings as saved: five levels for the general ladder, PREMIUM carrying a word and no bonus', !!saved && (() => { try { const l = JSON.parse(saved)['*']; return l.length === 5 && l[4].level === 'PREMIUM' && l[4].word === 'Legend' && l[4].bonus === undefined && l[2].need && l[2].need.source === 'checklist' && l[2].need.min === 20; } catch (e) { return false; } })(), saved);
   await openRow(page, 'PILI PMO');
   let d = await drawerText(page);
-  check('4b-7. PILI\'s card says which level is held back, by what, and what is next', /GOLD imefungwa: inahitaji pointi 20 kutoka Kazi/.test(d) && /Kimefungwa \/ Locked/.test(d) && /ngazi ya wote \/ the general ladder/.test(d), d.slice(0, 900));
+  check('4b-7. PILI\'s card says which level is held back, by what, and what is next', /GOLD imefungwa: inahitaji pointi 20 kutoka Kazi\./.test(d) && /HaliKimefungwa/.test(d) && /Ngazi iliyotumikangazi ya wote/.test(d) && /Kiwango kijacho: GOLD kwa pointi 150 \(zimebaki 0\), inahitaji pointi 20 kutoka Kazi/.test(d) && !/Locked|the general ladder|Next:/.test(d), d.slice(0, 900));
   check('4b-8. a person with a level can be marked paid (the button is there on the admin\'s screen too)', await page.evaluate(() => !!document.getElementById('ptPayBtn')) && /SILVER/.test(d) && /TZS 9,000/.test(d), d.slice(0, 600));
   await closeDrawerNow(page);
   await openRow(page, 'GRACE GMO');
   d = await drawerText(page);
-  check('4b-9. GRACE\'s card says PREMIUM and the word, and no TZS amount for the level', /Kiwango \/ LevelPREMIUM · Legend/.test(d) && !/Kiwango \/ Level[^|]{0,40}TZS/.test(d), d.slice(0, 700));
+  check('4b-9. GRACE\'s card says PREMIUM and the word, and no TZS amount for the level', /KiwangoPREMIUM · Legend/.test(d) && !/KiwangoPREMIUM.{0,40}TZS/.test(d) && /HaliAna kiwango/.test(d), d.slice(0, 700));
   await closeDrawerNow(page);
   /* a ladder for ONE role changes only that role: GRACE's role is GMO */
   await page.selectOption('#ptLadderRole', 'GMO');
@@ -399,7 +402,7 @@ await section('4c', async () => {
   check('4c-2. the counter counts one blacklisted person, and the cost is now the others (9,000 + 5,000)', k[5][1] === '1' && k[3][1] === 'TZS 14,000', JSON.stringify([k[3], k[5]]));
   await openRow(page, 'MUSA MANAGER');
   const d = await drawerText(page);
-  check('4c-3. the card says why (the typed reason) and that there is nothing to pay; no payment button', /Sababu \/ Why.*on leave/.test(d) && /Yuko kwenye orodha ya waliozuiwa/.test(d) && !(await page.evaluate(() => !!document.getElementById('ptPayBtn'))), d.slice(0, 700));
+  check('4c-3. the card says why (the typed reason) and that there is nothing to pay; no payment button', /HaliAmezuiwaSababuon leave/.test(d) && /Yuko kwenye orodha ya waliozuiwa: hakuna cha kulipa\./.test(d) && !/Why|blacklist/.test(d) && !(await page.evaluate(() => !!document.getElementById('ptPayBtn'))), d.slice(0, 700));
   await closeDrawerNow(page);
   check('4c-4. the list is in Settings with the typed name as typed', /on leave/.test(settingOf('POINTS_BLACKLIST') || ''), settingOf('POINTS_BLACKLIST'));
   /* a keystroke in the table's own search box repaints the whole screen, the cards under it included: what was typed into a card and not saved is drawn again */
@@ -439,7 +442,7 @@ await section('5', async () => {
   check('5g. the counter says one is paid and the row says Yes', k[4][1] === '1', JSON.stringify(k[4]));
   await openRow(page, 'GRACE GMO');
   d = await drawerText(page);
-  check('5h. the card says when and by whom, what was paid, and offers to take it back (no second payment button)', /Imelipwa \/ Paid.*THE FINANCE MANAGER/.test(d) && /PREMIUM.*242.*Legend/.test(d) && /Batilisha "imelipwa"/.test(d), d.slice(0, 700));
+  check('5h. the card says when and by whom, what was paid, and offers to take it back (no second payment button)', /Imelipwa\d{4}-\d\d-\d\d \d\d:\d\d · THE FINANCE MANAGER/.test(d) && /Wakati wa kulipaPREMIUM · 242 pointi · Legend/.test(d) && /Batilisha "imelipwa"/.test(d) && !/Paid|At payment|points/.test(d), d.slice(0, 700));
   await page.locator('#ptPayBtn').click();
   await waitToast(page, /Imebatilishwa/);
   await page.waitForFunction(() => { const r = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(tr => /GRACE GMO/.test(tr.textContent)); return r && !/Ndiyo/.test(r.textContent); }, null, { timeout: 8000 });
@@ -501,8 +504,8 @@ await section('7', async () => {
   const fold = page.locator('#view details.fold summary', { hasText: 'Jaribio la pointi' });
   await fold.click(); await page.waitForTimeout(150);
   const f = await pilotText(page);
-  check('7a. the pilot fold opens and says how the week\'s points are spread: everybody (13 people) and by role', f.open && /Wote \/ Everybody/.test(f.text) && /13/.test(f.text) && /GMO/.test(f.text) && /FIELD OFFICER/.test(f.text), f.text.slice(0, 500));
-  check('7b. with five people or more it suggests where the levels could begin, five levels, and says the bonus is the owner\'s', /Pointi za kuanzia zinazopendekezwa/.test(f.text) && ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'].every(L => f.text.includes(L)) && /bonus amount is yours to choose/.test(f.text), f.text.slice(0, 900));
+  check('7a. the pilot fold opens and says how the week\'s points are spread: everybody (13 people) and by role', f.open && /WadhifaWatuChiniKatiWastaniJuuWote13/.test(f.text) && /GMO1/.test(f.text) && /FIELD OFFICER2/.test(f.text) && /\(wadhifa haujulikani\)8/.test(f.text) && !/Everybody|\(none\)/.test(f.text), f.text.slice(0, 500));
+  check('7b. with five people or more it suggests where the levels could begin, five levels, and says the bonus is the owner\'s', /Pointi za kuanzia zinazopendekezwa:/.test(f.text) && ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'].every(L => f.text.includes(L)) && /kiasi cha bonasi ni chako kuamua\./.test(f.text) && !/yours to choose/.test(f.text), f.text.slice(0, 900));
   const before = asked(page, 'pointsConfigSave').length;
   await page.locator('#view button', { hasText: 'Zitumie kama mwanzo wa ngazi' }).click();
   await waitToast(page, /Pointi za kuanzia zimejazwa/);
@@ -511,7 +514,7 @@ await section('7', async () => {
   check('7c. "use them as the start" fills the five minimum boxes with rising numbers and leaves every bonus box EMPTY', mins.every(n => n > 0) && mins.every((n, i) => i === 0 || n > mins[i - 1]) && boxes.slice(0, 4).every(b => b[1] === ''), JSON.stringify(boxes));
   check('7d. nothing was saved by pressing it', asked(page, 'pointsConfigSave').length === before && settingOf('POINTS_LADDERS') == null, settingOf('POINTS_LADDERS'));
   await page.locator('#ptLadderCard button', { hasText: 'Hifadhi' }).click();
-  await waitToast(page, /Haikuhifadhiwa \/ NOT saved/);
+  await waitToast(page, /^Haikuhifadhiwa: /);
   check('7e. saving that ladder with no bonus is refused in words (the bonus is the owner\'s to choose), and nothing is stored', /bonasi|bonus/i.test(await toastText(page)) && settingOf('POINTS_LADDERS') == null, await toastText(page));
   await page.fill('#ptL_BRONZE_bonus', '1000'); await page.fill('#ptL_SILVER_bonus', '2000'); await page.fill('#ptL_GOLD_bonus', '3000'); await page.fill('#ptL_TITANIUM_bonus', '4000');
   await page.locator('#ptLadderCard button', { hasText: 'Hifadhi' }).click();
@@ -541,8 +544,8 @@ await section('8', async () => {
   const txt = await viewText(page);
   const t = await tableOf(page);
   check('8a. the report still answers (five rows, the points worked out live)', t.rows.length === 5 && personOf(t, 'GRACE GMO').Jumla === '242', JSON.stringify(t.rows.length));
-  check('8b. a red note names the file to run and says nothing can be kept or marked paid', await page.evaluate(() => /RUN-ME-123/.test((document.querySelector('#view .note.bad') || {}).textContent || '')) && /nothing is kept and nothing can be marked paid/.test(txt), txt.slice(0, 400));
-  check('8c. the call line says the table of kept calls is not there, and no keeping is offered', /Jedwali la simu zilizohifadhiwa halipo/.test(txt) && !(await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent)))), txt.slice(0, 600));
+  check('8b. a red note names the file to run and says nothing can be kept or marked paid', await page.evaluate(() => /^\u26a0 Majedwali ya pointi bado hayapo \(db\/RUN-ME-123-points\.sql\): pointi zinahesabiwa moja kwa moja lakini hakuna kinachohifadhiwa wala kuwekwa "imelipwa"\.$/.test((document.querySelector('#view .note.bad') || {}).textContent || '')) && !/nothing is kept/.test(txt), txt.slice(0, 400));
+  check('8c. the call line says the table of kept calls is not there, and no keeping is offered', /Jedwali la simu zilizohifadhiwa halipo \(db\/RUN-ME-123-points\.sql\): hakuna kinachohifadhiwa\./.test(txt) && !/The table of kept calls/.test(txt) && !(await page.evaluate(() => [...document.querySelectorAll('#view button')].some(b => /Hifadhi simu za wiki hii/.test(b.textContent)))), txt.slice(0, 600));
   await openRow(page, 'GRACE GMO');
   const d = await drawerText(page);
   check('8d. a person\'s card offers no payment and says why, with the file', !(await page.evaluate(() => !!document.getElementById('ptPayBtn'))) && /RUN-ME-123/.test(d), d.slice(0, 500));
@@ -583,7 +586,7 @@ await section('9r', async () => {
   await page.fill('#ptW_calls', '3');
   await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();
   await page.waitForTimeout(700);
-  check('9r-1. a weights row that cannot be read: saving ASKS first, and a refusal changes nothing', page.dialogs.length === 1 && /cannot be read/.test(page.dialogs[0]) && settingOf('POINTS_WEIGHTS') === '{not json', page.dialogs.join(' | ') + ' :: ' + settingOf('POINTS_WEIGHTS'));
+  check('9r-1. a weights row that cannot be read: saving ASKS first, and a refusal changes nothing', page.dialogs.length === 1 && page.dialogs[0] === 'Safu hii haisomeki. Kuianza upya kutafuta kilichopo. Endelea?' && settingOf('POINTS_WEIGHTS') === '{not json', page.dialogs.join(' | ') + ' :: ' + settingOf('POINTS_WEIGHTS'));
   page.dialogMode = 'accept';
   await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();
   await waitToast(page, /Imehifadhiwa/);

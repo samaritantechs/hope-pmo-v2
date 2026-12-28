@@ -73,9 +73,11 @@ await section('1 and 2', async () => {
   const page = await pageOf('gmo');
   await signIn(page, 'GMO1');
   await page.evaluate(() => go('accom'));
-  await page.waitForFunction(() => /Mauzo \/ Sales/i.test(document.body.innerText));
+  await page.waitForFunction(() => document.querySelectorAll('#view .kpi').length === 4 && /Sales/i.test(document.getElementById('view').innerText));
   const before = await cardText(page);
-  check('1. a week that cannot be worked out is said, with the percentages blank', /full just now/i.test(before) && !/95\.0%|10\.0%/.test(before), before);
+  // the page says the server's note itself, in the language shown (English when the page opens), from the fact the server sends beside it (handbook Part 340)
+  check('1. a week that cannot be worked out is said, in one language, with the percentages blank', /\u26a0 Last week's figures could not be worked out in full just now, so the percentages are left blank; open it again in a minute\./.test(before)
+    && !/Takwimu za wiki nzima| \/ /.test(before) && !/95\.0%|10\.0%/.test(before), before);
   await shot(page, 'accom-leader-cannot.png');
   isBroken = false;
   await page.evaluate(() => render({ force: true }));

@@ -148,10 +148,15 @@ test('WITH NO LADDER the table is what the pilot is for: only what each person e
   const { win } = load(mkdb());
   await win.VIEWS.pointsrep();
   assert.deepEqual(keysOf(win), [...BASE_KEYS, ...TEAMS_LAST]);
-  assert.ok(/Hakuna ngazi iliyowekwa/.test(win.HEAD) && /No ladder has been set/.test(win.HEAD), 'the amber note says nobody is given a level');
-  assert.ok(/Gharama ya bonasi \/ Bonus cost\|—\|hakuna ngazi \/ no ladder/.test(win.HEAD), 'the bonus cost is a dash, not nought');
+  assert.ok(/<div class="note">No ladder has been set: [^<]+<\/div>/.test(win.HEAD) && !/Hakuna ngazi/.test(win.HEAD), 'the amber note says nobody is given a level');
+  assert.ok(/<kpi>Bonus cost\|—\|no ladder\|/.test(win.HEAD), 'the bonus cost is a dash, not nought');
   assert.equal(typeof win.ONROW, 'function', 'a row opens its card');
   assert.ok(/tap a row for the details/.test(win.S.foot));
+  // one language at a time (handbook Part 340): the same note and counter in Swahili once the top switch says so, never the two together
+  win.S.lang = 'sw';
+  await win.VIEWS.pointsrep();
+  assert.ok(/<div class="note">Hakuna ngazi iliyowekwa: [^<]+<\/div>/.test(win.HEAD) && !/No ladder has been set/.test(win.HEAD));
+  assert.ok(/<kpi>Gharama ya bonasi\|—\|hakuna ngazi\|/.test(win.HEAD));
 });
 
 test('A LADDER ADDS THE LEVEL, BONUS AND WORD COLUMNS and the PAID column after them (the teams stay last); the status column appears only because some row needs a look (a lock, a person below the first level)', async () => {
@@ -205,7 +210,8 @@ test('THE STATUS COLUMN is left out when nobody needs a look; each status that d
   assert.deepEqual(Object.keys(T).map(k => win.STR.sw[T[k]]), ['Bado', 'Kimefungwa', 'Haijapimwa', 'Amezuiwa'], 'and each has its Swahili, the word the two-language chip carried');
   assert.equal(T.ok, undefined); assert.equal(T.noladder, undefined);
   assert.deepEqual(['ok', 'locked', 'blacklisted', 'below', 'unmeasured', 'noladder'].map(s => win.ptStatusCls_(s)), ['ok', 'warn', 'bad', 'mut', 'mut', 'mut']);
-  assert.equal(win.PT_STATUS_.below, 'Chini ya kiwango cha kwanza / Below the first level', 'the drawer\'s sentence is whole');
+  assert.equal(win.PT_STATUS_.below, 'Below the first level', 'the drawer\'s sentence is whole');
+  assert.equal(win.STR.sw[win.PT_STATUS_.below], 'Chini ya kiwango cha kwanza', 'and has its Swahili (handbook Part 340: the list holds the English the language helper is asked with)');
 });
 
 test('A ROW\'S CARD says the status in full, the ladder used and the reason there is nothing to pay; with no ladder there is no payment button', async () => {
@@ -213,17 +219,22 @@ test('A ROW\'S CARD says the status in full, the ladder used and the reason ther
   await none.win.VIEWS.pointsrep();
   none.win.ptRow_(rowOf(none.win, 'GRACE GMO'));
   const d1 = none.drawers[none.drawers.length - 1];
-  assert.ok(/Hakuna ngazi \/ No ladder/.test(d1), 'the status in full');
-  assert.ok(/Hana kiwango wiki hii/.test(d1) && !/id="ptPayBtn"/.test(d1), 'no level this week: nothing to pay and no button');
+  assert.ok(/<span class="chip mut">No ladder<\/span>/.test(d1), 'the status in full');
+  assert.ok(/<div class="note" style="margin-top:10px">No level this week: there is nothing to pay\.<\/div>/.test(d1) && !/id="ptPayBtn"/.test(d1), 'no level this week: nothing to pay and no button');
   const db = mkdb();
   await saveLadder(db, LADDER);
   const withL = load(db);
   await withL.win.VIEWS.pointsrep();
   withL.win.ptRow_(rowOf(withL.win, 'BAKARI OFFICER'));
-  assert.ok(/Chini ya kiwango cha kwanza \/ Below the first level/.test(withL.drawers.pop()), 'below the first level, in full');
+  assert.ok(/<span class="chip mut">Below the first level<\/span>/.test(withL.drawers.pop()), 'below the first level, in full');
   withL.win.ptRow_(rowOf(withL.win, 'MUSA MANAGER'));
   const d3 = withL.drawers.pop();
-  assert.ok(/id="ptPayBtn"/.test(d3) && /Weka "imelipwa"/.test(d3), 'a person with a level may be marked paid');
+  assert.ok(/id="ptPayBtn"[^>]*onclick="ptPay_\(true\)">Mark as paid<\/button>/.test(d3), 'a person with a level may be marked paid');
+  // one language at a time (handbook Part 340): the same card in Swahili once the top switch says so; what the page escaped is the quote marks of the word
+  withL.win.S.lang = 'sw';
+  withL.win.ptRow_(rowOf(withL.win, 'MUSA MANAGER'));
+  assert.ok(/onclick="ptPay_\(true\)">Weka &quot;imelipwa&quot;<\/button>/.test(withL.drawers.pop()) && !/Mark as paid/.test(withL.drawers.join('')));
+  withL.win.S.lang = 'en';
   withL.win.ptRow_(rowOf(withL.win, 'GRACE GMO'));
   const d4 = withL.drawers.pop();
   assert.ok(/PREMIUM · Legend/.test(d4) && !/PREMIUM[^<]{0,40}TZS/.test(d4), 'PREMIUM is a word, never an amount');
@@ -244,7 +255,7 @@ test('WHAT THE ADMIN TYPED INTO A CARD SURVIVES A REPAINT: S.tail is made again 
   admin.win.ptSaved_('x');
   assert.deepEqual(J(admin.win.S.ptDraft), {}, 'a save empties the drafts');
   assert.ok(admin.renders.some(r => r.force), 'and the screen is read again');
-  assert.ok(/Imehifadhiwa: x/.test(admin.toasts[0][0]));
+  assert.equal(admin.toasts[0][0], 'Saved: x.');
   const clerk = load(mkdb(), { holds: ['pointsrep'] });
   await clerk.win.VIEWS.pointsrep();
   assert.equal(clerk.win.S.tail, '', 'a Finance clerk who may not change settings has no cards');
@@ -257,8 +268,11 @@ test('A WEEK THAT HAS NOT BEGUN draws its note and nothing else (no rows, no col
   win.S.args.weekOf = '2026-12-28';
   await win.VIEWS.pointsrep();
   assert.deepEqual([win.S.rows.length, win.S.cols.length, win.ONROW, win.S.foot, win.S.tail], [0, 0, null, '', '']);
-  assert.ok(/Wiki bado haijaanza \/ Not begun/.test(win.HEAD) && /data-week-step="-1"/.test(win.HEAD), 'the bar is there to step back');
-  assert.ok(/<div class="note">[^<]+/.test(win.HEAD), 'and the server\'s note');
+  assert.ok(/<span class="chip warn">Not begun<\/span>/.test(win.HEAD) && /data-week-step="-1"/.test(win.HEAD), 'the bar is there to step back');
+  assert.ok(/<div class="note">That week has not begun yet\.<\/div>/.test(win.HEAD), 'and the note, which the page says itself in the language shown (the server\'s own is still in two: handbook Part 340)');
+  win.S.lang = 'sw';
+  await win.VIEWS.pointsrep();
+  assert.ok(/<span class="chip warn">Wiki bado haijaanza<\/span>/.test(win.HEAD) && /<div class="note">Wiki hiyo bado haijaanza\.<\/div>/.test(win.HEAD));
 });
 
 test('"KEEP THIS WEEK\'S CALLS" is offered only for a finished week whose calls are read live and whose table is there', () => {
@@ -269,7 +283,12 @@ test('"KEEP THIS WEEK\'S CALLS" is offered only for a finished week whose calls 
   assert.ok(!/ptKeep_\(\)/.test(win.ptBar_(d({ future: true }))), 'a week not begun');
   assert.ok(!/ptKeep_\(\)/.test(win.ptBar_(d({ sources: { calls: { state: 'live', tableReady: false } } }))), 'the file that makes the table is not run');
   assert.ok(!/ptKeep_\(\)/.test(win.ptBar_(d({ sources: { calls: { state: 'kept', keptRows: 3 } } }))), 'already kept');
-  assert.ok(/Wiki iliyopita kamili/.test(win.ptBar_(d({}))) && /Wiki ya zamani/.test(win.ptBar_(d({ weekOf: '2026-11-30', weekEnd: '2026-12-06' }))));
+  assert.ok(/<span class="chip ok">Last full week<\/span>/.test(win.ptBar_(d({}))) && /<span class="chip mut">An earlier week<\/span>/.test(win.ptBar_(d({ weekOf: '2026-11-30', weekEnd: '2026-12-06' }))));
+  assert.ok(/title="The call log is deleted after about two weeks">Keep this week&#39;s calls<\/button>/.test(win.ptBar_(d({}))), 'the button and its tip, in the language shown');
+  win.S.lang = 'sw';
+  assert.ok(/<span class="chip ok">Wiki iliyopita kamili<\/span>/.test(win.ptBar_(d({}))) && /<span class="chip mut">Wiki ya zamani<\/span>/.test(win.ptBar_(d({ weekOf: '2026-11-30', weekEnd: '2026-12-06' }))));
+  assert.ok(/title="Simu zinafutwa kwenye kumbukumbu baada ya wiki mbili">Hifadhi simu za wiki hii<\/button>/.test(win.ptBar_(d({}))));
+  win.S.lang = 'en';
   assert.ok(/data-week-set=""/.test(win.ptBar_(d({ weekOf: '2026-11-30', weekEnd: '2026-12-06' }))), 'a way back to the last full week from an earlier one');
   assert.ok(/data-week-step="1" title="[^"]*" disabled/.test(win.ptBar_(d({ current: true, weekOf: '2026-12-14', thisWeek: '2026-12-14', weekEnd: '2026-12-20' }))), 'the forward arrow stops at this week');
 });
@@ -308,7 +327,7 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   m.win.ptWeightsSave_();
   await new Promise(r => setImmediate(r));
   assert.deepEqual(J(sent[0]), ['pointsConfigSave', { what: 'weights', weights: { calls: '2', performance: '1', perfCap: '120', checklist: '5', checklistLate: '2', followup: '10', followupPaid: '3' } }]);
-  assert.ok(/Imehifadhiwa: uzito/.test(m.toasts[m.toasts.length - 1][0]));
+  assert.equal(m.toasts[m.toasts.length - 1][0], 'Saved: the weights.');
   // the ladder: only a level with something typed is sent; PREMIUM sends the word and no bonus
   for (const [L, min, bonus] of [['BRONZE', '50', '5000'], ['SILVER', '', ''], ['GOLD', '', ''], ['TITANIUM', '', '']]) { m.box('ptL_' + L + '_min', min); m.box('ptL_' + L + '_bonus', bonus); m.box('ptL_' + L + '_src', ''); m.box('ptL_' + L + '_nmin', ''); }
   m.box('ptL_PREMIUM_min', '240'); m.box('ptL_PREMIUM_word', 'Legend'); m.box('ptL_PREMIUM_src', ''); m.box('ptL_PREMIUM_nmin', '');
@@ -336,7 +355,7 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   refused.box('ptBlackText', 'x');
   refused.win.ptBlackSave_();
   await new Promise(r => setImmediate(r));
-  assert.deepEqual(J(refused.toasts[refused.toasts.length - 1]), ['Haikuhifadhiwa / NOT saved: a level needs points', true]);
+  assert.deepEqual(J(refused.toasts[refused.toasts.length - 1]), ['NOT saved: a level needs points', true]);
   assert.ok(!refused.renders.some(r => r.force), 'nothing is read again after a refusal: the typing stays');
   // a row that cannot be read asks first; refused, nothing is sent; agreed, it says so
   const bad = load(db, { holds: ['settings', 'pointsrep'], confirm: false, answer: (fn, a) => { if (fn === 'pointsReport') return portalApi(db, ADMIN, fn, a, NOW).then(r => { r.config.source = { ...r.config.source, weights: 'invalid' }; return r; }); sent.push([fn, a]); return { ok: true }; } });
@@ -346,7 +365,8 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   bad.win.ptWeightsSave_();
   assert.equal(sent.length, before, 'refused to start the row afresh: nothing was sent');
   assert.equal(bad.confirms.length, 1);
-  assert.ok(/The weights|uzito/i.test(bad.win.S.tail) || /points weights/.test(bad.win.S.tail), 'the card says in red that the row cannot be read');
+  assert.ok(/<div class="note bad">The points weights row in Settings cannot be read: [^<]+<\/div>/.test(bad.win.S.tail), 'the card says in red that the row cannot be read');
+  assert.equal(bad.confirms[0], 'This row cannot be read. Saving starts it afresh and writes over what is there. Go on?');
   const agree = load(db, { holds: ['settings', 'pointsrep'], confirm: true, answer: (fn, a) => { if (fn === 'pointsReport') return portalApi(db, ADMIN, fn, a, NOW).then(r => { r.config.source = { ...r.config.source, weights: 'invalid' }; return r; }); sent.push([fn, a]); return { ok: true }; } });
   await agree.win.VIEWS.pointsrep();
   for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid']) agree.box('ptW_' + k, '1');
@@ -408,7 +428,7 @@ test('A PAYMENT IS TAKEN BACK for the person whose card is open and the week sho
   m.win.ptPay_(false);
   await new Promise(r => setImmediate(r));
   assert.deepEqual(J(sent[0]), ['pointsMarkPaid', { weekOf: WEEK, role: 'GMO', name: 'GRACE GMO', paid: false }]);
-  assert.ok(/Imebatilishwa/.test(m.toasts[m.toasts.length - 1][0]), 'taking it back is said');
+  assert.equal(m.toasts[m.toasts.length - 1][0], 'Taken back.', 'taking it back is said');
   assert.ok(m.drawers.includes('closed') && m.renders.some(r => r.force), 'the card closes and the screen is read again');
   m.box('ptLadderCard', '');
   m.box('ptLadderRole', '');

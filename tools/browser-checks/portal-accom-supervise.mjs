@@ -26,6 +26,9 @@
        npm i --no-save playwright-core
        node tools/browser-checks/portal-accom-supervise.mjs
 
+   ONE LANGUAGE AT A TIME (handbook Part 340): these screens open in English and say everything in English alone, so every pin below is the English wording and
+   holds that its old Swahili half is gone; the same screens in Swahili, and the switch, are tools/browser-checks/portal-language-screens.mjs.
+
    CHROME overrides the browser path; SHOTS=<dir> saves pictures; CLOCK=<an ISO time> runs the server as if it were then (to look at the paperwork's reason before
    the day it can first appear). Exit code 0 = everything passed. Made-up people only. */
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
@@ -109,7 +112,7 @@ async function signIn(page, c) {
 }
 const section = async (title, fn) => { try { await fn(); } catch (e) { fail.push(title + ': the check could not go on here -- ' + String((e && e.message) || e).split('\n')[0].slice(0, 300)); } };
 const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
-const openAccom = async page => { await page.evaluate(() => go('accom')); await page.waitForFunction(() => /Malazi \/ Accommodation/.test((document.querySelector('#view .card-h') || {}).innerText || '')); };
+const openAccom = async page => { await page.evaluate(() => go('accom')); await page.waitForFunction(() => /Accommodation/.test((document.querySelector('#view .card-h') || {}).innerText || '')); };
 /** The page's list as its own columns: the core's S/N column and its total row are left out. */
 const readList = page => page.evaluate(() => {
   const t = el => (el ? el.innerText.replace(/\s+/g, ' ').trim() : '');
@@ -138,8 +141,8 @@ const readCard = (page, root) => page.evaluate(sel => {
   const box = document.querySelector(sel);
   if (!box) return null;
   const notes = [...box.querySelectorAll('.note')].map(t);
-  const teams = [...box.querySelectorAll('.sub')].map(t).find(x => /^Timu \/ Teams:/.test(x)) || '';
-  return { verdict: notes.find(x => /Imefikiwa|Haijafikiwa|Bado haijapimwa/.test(x)) || '', why: notes.find(x => /hayatolewi/.test(x)) || '', tiles: [...box.querySelectorAll('.kpi')].map(t), teams };
+  const teams = [...box.querySelectorAll('.sub')].map(t).find(x => /^Teams: /.test(x)) || '';
+  return { verdict: notes.find(x => /^(Met \u2014 accommodation of TZS [\d,]+ is expected Monday\.|Not met|Not measured yet)$/.test(x)) || '', why: notes.find(x => /^Accommodation is withheld: /.test(x)) || '', tiles: [...box.querySelectorAll('.kpi')].map(t), teams };
 }, root);
 const tapRow = async (page, name) => {
   await page.evaluate(([n, sel]) => { const tr = [...document.querySelectorAll(sel)].find(r => r.innerText.indexOf(n) >= 0); tr.children[2].click(); }, [name, dataRows]);
@@ -156,16 +159,16 @@ await section('1 to 5', async () => {
   await openAccom(page);
   await page.waitForFunction(sel => !!document.getElementById('accomWatchCard') && document.querySelectorAll(sel).length > 0, dataRows);
   const w = await readWatch(page);
-  check('1a. the admin is shown the supervising view of the week the leaders\' cards judge', w.head.indexOf('usimamizi / supervising') >= 0 && w.head.indexOf(week + ' \u2192 ' + weekEnd) >= 0, w.head);
-  check('1b. the screen opens on what it is, and the admin\'s own line is said quietly under it', /^Unasimamia: .* You supervise: here is every enrolled leader, for the last full week/.test(w.first)
-    && /Your role does not take part in weekly accommodation\.$/.test(w.own), [w.first, w.own]);
+  check('1a. the admin is shown the supervising view of the week the leaders\' cards judge', w.head.indexOf('supervising \u00b7 week of ' + week + ' \u2192 ' + weekEnd) >= 0 && /Accommodation/.test(w.head) && !/usimamizi|Malazi|wiki ya/.test(w.head), w.head);
+  check('1b. the screen opens on what it is, and the admin\'s own line is said quietly under it', w.first === 'You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see the leader\'s card.'
+    && w.own === 'Your role does not take part in weekly accommodation.', [w.first, w.own]);
   const met = WITHHELD ? 2 : 3, owed = WITHHELD ? '90,000' : '130,000', miss = WITHHELD ? 2 : 1;
   check('1c. the four counts: 5 enrolled, ' + met + ' met (TZS ' + owed + '), ' + miss + ' not met, 1 not measured',
-    w.tiles.length === 4 && /Enrolled 5 nyadhifa zenye kiwango \/ roles with a benchmark: 2$/i.test(w.tiles[0]) && new RegExp('Met the benchmark ' + met + ' TZS ' + owed, 'i').test(w.tiles[1])
-    && new RegExp('Not met ' + miss + '( |$)', 'i').test(w.tiles[2]) && /Not measured yet 1$/i.test(w.tiles[3]), w.tiles);
+    w.tiles.length === 4 && /^Enrolled 5 roles with a benchmark: 2$/i.test(w.tiles[0]) && new RegExp('^Met the benchmark ' + met + ' TZS ' + owed + ' on Monday$', 'i').test(w.tiles[1])
+    && new RegExp('^Did not meet it ' + miss + '( |$)', 'i').test(w.tiles[2]) && /^Not measured yet 1$/i.test(w.tiles[3]), w.tiles);
   check('1d. each role\'s benchmark with how many leaders it has, and the roles with none named in one line', w.bench.length === 2
     && w.bench[0] === 'GMO | 90% | 95% | 110% | 50,000 | 1' && w.bench[1] === 'MANAGER | 95% | 95% | 110% | 40,000 | 4'
-    && /Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER$/.test(w.off), [w.bench, w.off]);
+    && w.off === 'Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER', [w.bench, w.off]);
   check('1e. the list is everybody enrolled, one row a leader', w.rows.length === 5 && LEADERS.every(n => w.rows.some(r => r[1] === n)), w.rows.map(r => r.slice(0, 2)));
   check('1f. the list of teams is the LAST column', w.heads.length === 9 && /^Teams$/i.test(w.heads[8]) && /^Paid$/i.test(w.heads[7]) && !w.heads.some(h => / \/ /.test(h)), w.heads);   // one language at a time since Part 338: the page opens in English
   const gmo = w.rows.find(r => r[1] === 'GMO OF EAST');
@@ -180,9 +183,9 @@ await section('1 to 5', async () => {
     adminCards[name] = await readCard(page, '#drawer');
     const text = flat(await page.evaluate(() => document.getElementById('drawer').innerText));
     if (name === 'MANAGER THREE') {
-      check('2a. a row opens that leader\'s card: named, the role, the week', text.indexOf('MANAGER THREE') === 0 || /MANAGER THREE MANAGER \u00b7 wiki ya \/ week of /.test(text), text.slice(0, 200));
-      check('2b. the card says the verdict and the figures against the role\'s targets', /Haijafikiwa \/ Not met/.test(adminCards[name].verdict) && /Sales 40\.0% kiwango \/ target 95%/i.test(adminCards[name].tiles[0] || ''), adminCards[name]);
-      check('2c. whether Finance has paid is said, and nothing here pays', /Imelipwa \/ Paid Hapana \/ No/.test(text) && /Paying is done on the Accommodation report/.test(text) && !/Mark as paid/.test(text)
+      check('2a. a row opens that leader\'s card: named, the role, the week', /MANAGER THREE MANAGER \u00b7 week of /.test(text) && !/wiki ya/.test(text), text.slice(0, 200));
+      check('2b. the card says the verdict and the figures against the role\'s targets', adminCards[name].verdict === 'Not met' && /^Sales 40\.0% target 95%$/i.test(adminCards[name].tiles[0] || '') && /^Weekly amount TZS 40,000 if all three are met$/i.test(adminCards[name].tiles[3] || ''), adminCards[name]);
+      check('2c. whether Finance has paid is said, and nothing here pays', /Paid No This is the card this leader reads on their own Accommodation tab\. Paying is done on the Accommodation report\./.test(text) && !/Mark as paid|Imelipwa|Hapana|Hii ndiyo kadi/.test(text)
         && (await page.evaluate(() => !document.getElementById('accomPayBtn'))), text.slice(-300));
       await shot(page, 'accom-supervise-2-drawer.png');
     }
@@ -203,7 +206,7 @@ await section('1 to 5', async () => {
   if (WITHHELD) {
     await tapRow(page, 'MANAGER TWO');
     const fin = flat(await page.evaluate(() => document.getElementById('drawer').innerText));
-    check('7c. Finance\'s drawer says why a leader whose figures pass is not to be paid', /Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin/.test(fin), fin.slice(0, 500));
+    check('7c. Finance\'s drawer says why a leader whose figures pass is not to be paid', /Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin/.test(fin) && !/Malazi hayatolewi/.test(fin), fin.slice(0, 500));
     await shot(page, 'accom-supervise-7-finance-drawer.png');
     await closeDrawerOf(page);
   }
@@ -229,7 +232,7 @@ await section('6', async () => {
   await signIn(hr, 'HR1');
   await openAccom(hr);
   const text = flat(await hr.evaluate(() => document.getElementById('view').innerText));
-  check('6a. a person who is not enrolled and does not hold Finance\'s list reads the one line and nobody\'s name', /Your role does not take part in weekly accommodation\./.test(text) && !/supervising|MANAGER|GMO OF EAST/.test(text)
+  check('6a. a person who is not enrolled and does not hold Finance\'s list reads the one line and nobody\'s name', /Accommodation Your role does not take part in weekly accommodation\.$/.test(text) && !/supervising|MANAGER|GMO OF EAST|Wadhifa wako|Malazi/.test(text)
     && (await hr.evaluate(() => !document.getElementById('mainCard') && !document.getElementById('accomWatchCard'))), text);
   await shot(hr, 'accom-supervise-6-hr.png');
   const fin = await pageOf('finance');
@@ -243,18 +246,18 @@ await section('6', async () => {
 await section('7', async () => {
   const two = adminCards['MANAGER TWO'];
   if (!WITHHELD) {
-    check('7 (today ' + today + ', before ' + GRACE_ENDS + '). while the grace lasts the paperwork withholds nothing: MANAGER TWO reads Met and no reason is given', !!two && /Imefikiwa \/ Met/.test(two.verdict) && two.why === '', two);
+    check('7 (today ' + today + ', before ' + GRACE_ENDS + '). while the grace lasts the paperwork withholds nothing: MANAGER TWO reads Met and no reason is given', !!two && two.verdict === 'Met \u2014 accommodation of TZS 40,000 is expected Monday.' && two.why === '', two);
     return;
   }
-  check('7a. from the day the grace ends a manager whose figures pass reads Not met WITH THE REASON', !!two && /Haijafikiwa \/ Not met/.test(two.verdict)
-    && two.why.indexOf('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended ' + GRACE_ENDS + ')') >= 0
-    && /Sales 100\.0% kiwango \/ target 95%/i.test(two.tiles[0] || ''), two);
+  check('7a. from the day the grace ends a manager whose figures pass reads Not met WITH THE REASON', !!two && two.verdict === 'Not met'
+    && two.why === 'Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended ' + GRACE_ENDS + '). Once both are in, the week is judged on its figures.'
+    && /^Sales 100\.0% target 95%$/i.test(two.tiles[0] || ''), two);
   const page = await pageOf('admin-7');
   await signIn(page, 'ADM1');
   await openAccom(page);
   await page.waitForFunction(() => document.querySelectorAll('#mainCard tbody tr').length > 0);
   const w = await readWatch(page);
-  check('7b. the supervising count says how many of the not-met are withheld', /Not met 2 1 kati yao wamezuiwa na Hope Admin \/ of them withheld by Hope Admin/i.test(w.tiles[2] || ''), w.tiles);
+  check('7b. the supervising count says how many of the not-met are withheld', /^Did not meet it 2 1 of them withheld by Hope Admin$/i.test(w.tiles[2] || ''), w.tiles);
   await tapRow(page, 'MANAGER TWO');
   await shot(page, 'accom-supervise-7-withheld.png');
 });

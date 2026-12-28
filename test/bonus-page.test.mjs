@@ -85,13 +85,21 @@ test('THE EARNERS SCREEN asks once, steps from the week shown, and draws the tot
   assert.deepEqual(calls, [['bonusReport', { weekOf: '' }]]);
   assert.equal(win.S.args.weekOf, WEEK);
   assert.deepEqual(J(win.S.rows.map(r => r.name)), ['GRACE GMO', 'MUSA MANAGER']);
-  assert.match(win.HEAD, /Wiki iliyopita kamili/);
+  assert.match(win.HEAD, /<span class="chip ok">Last full week<\/span>/);
   assert.match(win.HEAD, /onclick="bonusExport_\(this\)">[^<]*Weekly bonus report \(Excel\)</);
   assert.match(win.HEAD, /<fold id="bonusAmounts">[^|]*What each role can earn\|/);
-  assert.match(win.HEAD, /<tr><td><b>EXPECTED OFFICER<\/b> <span class="chip warn">nusu \/ half<\/span>/);
-  assert.match(win.HEAD, /Waliopata bonasi \/ Earners\|2\|/);
+  assert.match(win.HEAD, /<tr><td><b>EXPECTED OFFICER<\/b> <span class="chip warn">half<\/span>/);
+  assert.match(win.HEAD, /<kpi>Earners\|2\|/);
   assert.equal(win.S.tail, '');
   assert.equal(typeof win.ONROW, 'function');
+  assert.ok(!/ \/ /.test(win.HEAD), 'nowhere are two languages joined (handbook Part 340)');
+  // one language at a time: the same head in Swahili once the top switch says so
+  win.S.lang = 'sw';
+  await win.VIEWS.bonusearn();
+  assert.match(win.HEAD, /<span class="chip ok">Wiki iliyopita kamili<\/span>/);
+  assert.match(win.HEAD, /<tr><td><b>EXPECTED OFFICER<\/b> <span class="chip warn">nusu<\/span>/);
+  assert.match(win.HEAD, /<kpi>Waliopata bonasi\|2\|/);
+  assert.ok(!/ \/ /.test(win.HEAD) && !/Last full week|>half<|<kpi>Earners/.test(win.HEAD));
 });
 
 test('THE BAR OF A WEEK: the arrows, a way back from an earlier one, no export for a week that has not begun', async () => {
@@ -180,7 +188,12 @@ test('THE EARNER\'S CARD pays every unpaid piece at once and takes it back the s
   const { win, calls, drawers, renders } = load(db);
   await win.VIEWS.bonusearn();
   win.bonusRow_(win.S.rows[0]);
-  assert.match(drawers[drawers.length - 1], /id="bnPayBtn"[^>]*onclick="bonusPay_\(true\)">Weka "imelipwa" \(TZS 55,000\)/);
+  assert.match(drawers[drawers.length - 1], /id="bnPayBtn"[^>]*onclick="bonusPay_\(true\)">Mark as paid \(TZS 55,000\)<\/button>/);
+  // one language at a time (handbook Part 340): the Swahili button carried the amount and the English one did not; both do now. The page escapes the word's quote marks.
+  win.S.lang = 'sw';
+  win.bonusRow_(win.S.rows[0]);
+  assert.match(drawers[drawers.length - 1], /onclick="bonusPay_\(true\)">Weka &quot;imelipwa&quot; \(TZS 55,000\)<\/button>/);
+  win.S.lang = 'en';
   calls.length = 0;
   await win.bonusPay_(true);
   assert.deepEqual(calls.map(c => [c[0], c[1].periodStart || c[1].weekOf, c[1].role, c[1].name, c[1].paid]), [['accommodationMarkPaid', WEEK, 'GMO', 'GRACE GMO', true], ['pointsMarkPaid', WEEK, 'GMO', 'GRACE GMO', true]]);
