@@ -16,7 +16,7 @@ import { expdfMine } from './expdf.js';
 import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM, weekWord } from './lost-phone.js';
-import { staffIdClaim, takeStaffId, STAFF_ID_TAKEN_PHONE, STAFF_ID_NAME_PHONE, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE, CALL_ID_TAKEN, CALL_ID_NAME } from './staff-id-link.js';
+import { staffIdClaim, takeStaffId, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE } from './staff-id-link.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 import { ownIdRoles, ownIdRolesKnown, ownIdRole, joinCred, OWN_ID_KEY, OWN_ID_WORDS } from './own-id.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
@@ -631,17 +631,6 @@ export function idRoleOf(role, rowText) {
   const named = text.split(/[,;\n]+/).filter(w => /[A-Za-z]/.test(w)).map(levelOf);
   return !!String(role == null ? '' : role).trim() && named.includes(levelOf(role));
 }
-/* MUST THIS LEADER SIGN IN WITH THEIR STAFF ID? Asked ONLY when a leader's sign-in would otherwise fail that test (no ID
-   typed, one that is not in HR staff data, an inactive one, one another person's sign-in carries), so a sign-in with a good ID reads nothing more: one Settings row,
-   and only then. A row that cannot be read refuses nobody: the call app never goes down over this (CLAUDE.md section 1). */
-async function idRequired_(db, role) {
-  try {
-    const cfg = await settingsMany(db, [CALL_ID_KEY]);
-    return idRoleOf(role, cfg(CALL_ID_KEY));
-  } catch (e) {
-    return false;
-  }
-}
 /* IS THERE A CARD WHOSE ID THEY COULD BE GIVEN? "as long as gmo see manager details at hr data" -- the owner, 22 Dec 2026: the block is for a manager
    HR's staff data holds. Exactly ONE card must carry every word of the access code's name (a fuller name on HR counts); none, or several that could be
    theirs, and a manager who types nothing signs in as before, because nobody could tell them which ID. It only decides whether to ASK: it links nothing
@@ -767,20 +756,20 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
           /* A STAFF ID BELONGS TO ONE PERSON (handbook Part 244, 20 Dec 2026). On the owner's RUN-ME-120 answer two staff IDs each sat on two
              sign-ins of DIFFERENT names: a second manager had typed the first one's staff ID here and nothing looked. ONE small read of the
              access codes by the staff ID, made only where the write below is about to happen (a sign-in that types nothing, or the staff ID
-             the code already carries, never gets here), and a refusal in words when another sign-in under another name already carries it:
-             the sign-in is the one place the person is looking at, so it is said HERE, and the box left empty signs them in as before.
-             `null` (the read could not be answered) goes on as before the guard: it never blocks a sign-in by itself.
-             WHOSE IT IS (handbook Part 314): HR's name for the ID is read too. A name with nothing in common is refused; a wrong link on a sign-in
-             that could not be that person is taken off when this one clearly is, so the owner of an ID is never stopped by somebody else's mistake. */
+             the code already carries, never gets here). `null` (the read could not be answered) goes on as before the guard.
+             A CORRECT CODE WITH A STAFF ID HR HOLDS IS NEVER REFUSED HERE (handbook Part 341, 28 Dec 2026): "People are entering correct I'd and
+             correct code and still can't login ... Since I already gave them the code to use" -- the owner. From 20 to 28 Dec this place refused an
+             ID that a sign-in of another name carried, and from 23 Dec one whose HR name had nothing in common with the code's: a code handed on
+             keeps the last holder's name, and a person who changed roles has their ID on the sign-in of the role they left, so real leaders were
+             kept out of the call app. The ID now FOLLOWS THE PERSON: it is taken off a sign-in of another name (staffIdClaim's `take`, kept in the
+             log) and written on the one they sign in with today; User management shows a link under a strange name in red.
+             A sign-in that could not be cleared keeps the ID and this one is not given it THIS time (never two names for one ID): the person is
+             signed in all the same, and their handset carries the ID they typed. */
           const claim = await staffIdClaim(db, leaderStaffRow, { code, name: u.name, role: u.role });
-          if (claim && !(claim.ok && (!claim.take || await takeStaffId(db, leaderStaffRow.id, claim.take, u.name)))) {
-            const must = await idRequired_(db, u.role);
-            throw new Error(claim.why === 'name' ? (must ? CALL_ID_NAME : STAFF_ID_NAME_PHONE) : (must ? CALL_ID_TAKEN : STAFF_ID_TAKEN_PHONE));
-          }
           // The write is allowed to fail in total silence: a database that has not yet run
           // RUN-ME-114 has no such column, and that must never slow or block this sign-in --
           // the link is pure enrichment, same spirit as upsertSheddingCol_ above.
-          await db.from('access_codes').update({ staff_id: leaderStaffRow.id }).eq('code', code);
+          if (!claim || !claim.take || await takeStaffId(db, leaderStaffRow.id, claim.take, u.name)) await db.from('access_codes').update({ staff_id: leaderStaffRow.id }).eq('code', code);
         }
       }
     }

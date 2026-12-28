@@ -4,7 +4,10 @@
      1. User management shows each sign-in's HR record under its name, with a red chip where HR's name has nothing in common with the sign-in's;
      2. Edit has "Remove Staff ID": it takes the record off that sign-in only, and keeps it in the log;
      3. giving a code to another person drops the last holder's record, and the toast says so;
-     4. on the Dashboard card, an ID under another name is refused in words, and a person's own ID sitting on a stranger's sign-in moves to them.
+     4. on the Dashboard card, an ID that HR holds is SAVED whatever the two names say, and one sitting on another name's sign-in moves to the code that saves it;
+     5. HOPE Calls' own leader sign-in, the screen the owner was shown refusing on 28 Dec 2026 ("People are entering correct I'd and correct code and still can't
+        login"): a manager on a code under another name types their own Staff ID and is IN; an ID HR does not hold is still told to check with the GMO.
+   Points 4 and 5 are handbook Part 341: from 23 to 28 Dec both doors refused "that staff ID is under another name in the staff registry".
 
    Lives OUTSIDE test/ on purpose: it needs a browser. To run it: node tools/browser-checks/portal-staff-id-link.mjs (CHROME and SHOTS as the others). Made-up people only. */
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
@@ -28,12 +31,14 @@ const db = fakeDb({
     { code: 'MGR1', name: 'FIKIRI', role: 'MANAGER', teams: ['HIMO'], tabs: [], supervisor: null, staff_id: 'AA/001/2026' },
     { code: 'MGR2', name: 'RASHIDI ZAWADI', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], supervisor: null, staff_id: null },
     { code: 'GMO1', name: 'ASHA KIMARO', role: 'GMO', teams: ['KONGOWE'], tabs: [], supervisor: null, staff_id: 'AA/003/2026' },
+    { code: 'MGR3', name: 'SECOND MANAGER', role: 'MANAGER', teams: ['HIMO'], tabs: [], supervisor: null, staff_id: null },
   ],
   roles: [{ role: 'ADMIN', tabs: [] }, { role: 'GMO', tabs: ['dashboard'] }, { role: 'MANAGER', tabs: ['dashboard'] }],
   staff_registry: [
     { id: 'AA/001/2026', name: 'RASHIDI OMARI ZAWADI', role: 'Manager', zone: 'DAR CENTER', status: 'Active', phone: '0712000001' },
     { id: 'AA/003/2026', name: 'ASHA KIMARO', role: 'GMO', zone: 'DAR CENTER', status: 'Active', phone: '0712000003' },
     { id: 'AA/004/2026', name: 'TUNU PILI', role: 'Manager', zone: 'NORTH', status: 'Active', phone: '0712000004' },
+    { id: 'AA/005/2026', name: 'OFFICER ONE', role: 'Field Officer - HIMO', zone: 'NORTH', status: 'Active', phone: '0712000005' },
   ],
   staff_id_dedupe_log: [],
   audit_log: [], call_users: [], call_logs: [], followup_status: [], followup_comments: [], repayment_snapshots: [], defaulter_snapshots: [],
@@ -113,16 +118,39 @@ await section('4', async () => {
   void box;
   await page.evaluate(() => { document.getElementById('myStaffIdSave').closest('.kpi').querySelector('input').value = 'AA/004/2026'; });
   await page.click('#myStaffIdSave');
-  await toastSays(page, /under another name in the staff registry/);
-  check('4a. an ID under another name is refused in words, nothing written', linkOn('MGR2') === null && linkOn('MGR1') === 'AA/001/2026', String(linkOn('MGR2')));
-  await shot(page, 'staffid-refused.png');
+  await toastSays(page, /Saved: TUNU PILI/);
+  check('4a. an ID that HR holds is saved though its name has nothing in common with the sign-in\'s (it was refused "under another name")', linkOn('MGR2') === 'AA/004/2026' && linkOn('MGR1') === 'AA/001/2026', String(linkOn('MGR2')));
+  await shot(page, 'staffid-saved-other-name.png');
   await page.evaluate(() => { document.getElementById('myStaffIdSave').closest('.kpi').querySelector('input').value = 'AA/001/2026'; });
   await page.click('#myStaffIdSave');
   await toastSays(page, /Saved: RASHIDI OMARI ZAWADI/);
-  check('4b. their own ID moves to them off the stranger\'s sign-in', linkOn('MGR2') === 'AA/001/2026' && linkOn('MGR1') === null, linkOn('MGR2') + ' / ' + linkOn('MGR1'));
+  check('4b. an ID another name\'s sign-in carried moves to the code that saves it, and the move is kept', linkOn('MGR2') === 'AA/001/2026' && linkOn('MGR1') === null
+    && db._dump('staff_id_dedupe_log').some(l => l.staff_id === 'AA/001/2026' && l.code_name === 'FIKIRI' && l.kept_on === 'RASHIDI ZAWADI'), linkOn('MGR2') + ' / ' + linkOn('MGR1') + ' ' + JSON.stringify(db._dump('staff_id_dedupe_log')));
 });
 
-check('5. no page error anywhere', errs.length === 0, errs.join(' || '));
+await section('5', async () => {
+  const page = await pageOf('phone', 390);
+  await page.goto(base + '/call');
+  await page.waitForFunction(() => !!document.getElementById('scrRegister') && !document.getElementById('scrRegister').classList.contains('hide'), null, { timeout: 15000 });
+  const press = async staffId => {
+    await page.click('.regToggleBtn[data-role="leader"]');
+    await page.fill('#regPhone', '0788000777'); await page.fill('#regCode', 'MGR3'); await page.fill('#regStaffId', staffId);
+    await page.evaluate(() => { document.getElementById('regErr').innerHTML = ''; });
+    await page.click('#regBtn');
+    await page.waitForFunction(() => (typeof S === 'object' && !!S.entered) || ((document.getElementById('regErr') || {}).innerText || '').trim().length > 0, null, { timeout: 15000 });
+    return page.evaluate(() => ({ entered: typeof S === 'object' && !!S.entered, err: ((document.getElementById('regErr') || {}).innerText || '').replace(/\s+/g, ' ').trim() }));
+  };
+  const wrong = await press('ZZ/999/2026');
+  check('5a. an ID HR does not hold is still refused, and the manager is told to check with the GMO', !wrong.entered && /not in the registry\. Check with your GMO\./.test(wrong.err) && linkOn('MGR3') === null, JSON.stringify(wrong));
+  await shot(page, 'staffid-phone-unknown.png');
+  const own = await press('AA/005/2026');
+  check('5b. a manager on a code under another name types their own Staff ID and is signed in: no refusal', own.entered && !/another name|jina lingine|another person|mtu mwingine/i.test(own.err), JSON.stringify(own));
+  const handset = db._dump('call_users').find(u => u.staff_id === 'AA/005/2026');
+  check('5c. the code carries the record of the person who uses it now, and so does the handset', linkOn('MGR3') === 'AA/005/2026' && !!handset && handset.is_leader === true, linkOn('MGR3') + ' ' + JSON.stringify(handset || null).slice(0, 300));
+  await shot(page, 'staffid-phone-in.png');
+});
+
+check('6. no page error anywhere', errs.length === 0, errs.join(' || '));
 await browser.close();
 await new Promise(r => server.close(r));
 for (const o of ok) process.stdout.write('  ok   ' + o + '\n');

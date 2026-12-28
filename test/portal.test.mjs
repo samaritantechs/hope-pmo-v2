@@ -16205,19 +16205,19 @@ test('leaderStaffIdSet: a signed-in leader links their code to the staff ID they
   assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, 'GMO/011/2026');
 });
 
-test('leaderStaffIdSet: a staff ID that another sign-in which could be that person carries is refused in words, and nothing is written; the same person\'s other code is not another person', async () => {
+test('leaderStaffIdSet: a staff ID that another name\'s sign-in carries is not refused (handbook Part 341): it moves to the code that saves it; the same person\'s other code is not another person', async () => {
   const t = tables();
   t.staff_registry = [{ id: 'GMO/011/2026', name: 'ASHA JUMA KIBO', status: 'Active' }];
   t.access_codes.push({ code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] });
-  // one word of the two names in common, so it could be that person and the system does not choose (Part 314; a holder with none in common is test/staff-id-whose.test.mjs)
+  // one word of the two names in common: from 23 to 28 Dec the card refused here; the names refuse nobody now, and the ID follows the person (test/staff-id-whose.test.mjs)
   t.access_codes.push({ code: 'BETA1', name: 'KIBO BETA', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
   const db = fakeDb(t);
   const ASHA = { code: 'ASHA1', name: 'ASHA A', role: 'GMO', teams: ['KONGOWE'], tabs: [] };
-  await assert.rejects(() => portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW),
-    e => e.status === 400 && /tayari imeunganishwa na msimbo wa mtu mwingine/.test(e.message) && /already linked to another person's sign-in/.test(e.message) && /PMO Data or the Admin/.test(e.message));
-  assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, undefined, 'nothing was written on the code');
-  assert.equal(db._dump('access_codes').find(c => c.code === 'BETA1').staff_id, 'GMO/011/2026', 'the sign-in that carries it is untouched');
-  // the same name, read by its letters, is the same person's other code: allowed; a lost phone's sign-in and a nameless one are not counted
+  assert.equal((await portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW)).ok, true, 'saved: a staff ID HR holds is never refused');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, 'GMO/011/2026', 'written on the code that saved it');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'BETA1').staff_id, null, 'and taken off the other name\'s sign-in: one name for one staff ID');
+  // the same name, read by its letters, is the same person's other code: it keeps its link; a lost phone's sign-in and a nameless one are not counted
+  db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id = null;
   db._dump('access_codes').splice(db._dump('access_codes').findIndex(c => c.code === 'BETA1'), 1);
   db._dump('access_codes').push({ code: 'ASHA2', name: ' asha  a ', role: 'LEGAL', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/011/2026' });
   db._dump('access_codes').push({ code: 'LOST1', name: 'SOMEBODY ELSE', role: 'SIMU IMEPOTEA', teams: [], tabs: [], staff_id: 'GMO/011/2026' });
@@ -16225,6 +16225,7 @@ test('leaderStaffIdSet: a staff ID that another sign-in which could be that pers
   const r = await portalApi(db, ASHA, 'leaderStaffIdSet', { staffId: 'GMO/011/2026' }, NOW);
   assert.equal(r.ok, true);
   assert.equal(db._dump('access_codes').find(c => c.code === 'ASHA1').staff_id, 'GMO/011/2026');
+  for (const kept of ['ASHA2', 'LOST1', 'NONE1']) assert.equal(db._dump('access_codes').find(c => c.code === kept).staff_id, 'GMO/011/2026', kept + ' keeps its own');
 });
 
 test('leaderStaffIdSet: open to any signed-in code, not only the seven leader-mapped roles leaderPhoneSet needs', async () => {

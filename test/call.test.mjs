@@ -555,22 +555,23 @@ test('leader registration: typing a DIFFERENT staff ID than the one already link
 });
 
 /* A STAFF ID BELONGS TO ONE PERSON (handbook Part 244, 20 Dec 2026). The owner's RUN-ME-120 answer showed two staff IDs that each sat on two
-   sign-ins of DIFFERENT names: this sign-in wrote any typed staff ID on the code with no look at who else carried it. Now a typed staff ID
-   that another sign-in under another name already carries is refused here, in words, with nothing written; the box left empty signs in as
-   before. Same name = the same person's other code; a lost phone's sign-in and a sign-in with no name are not counted (db/RUN-ME-121's rule). */
-test('leader registration: a typed staff ID that another person\'s sign-in already carries is refused in words, and nothing is written', async () => {
+   sign-ins of DIFFERENT names: this sign-in wrote any typed staff ID on the code with no look at who else carried it. From 20 to 28 Dec a typed
+   staff ID that another sign-in under another name carried was refused here; SINCE PART 341 (the owner, 28 Dec: "People are entering correct I'd
+   and correct code and still can't login") nobody is refused an ID HR holds: it is TAKEN OFF the other name's sign-in and written on this one, so it
+   still sits on one name only. Same name = the same person's other code; a lost phone's sign-in and a sign-in with no name are not counted. */
+test('leader registration: a typed staff ID that another person\'s sign-in carries is not refused: it moves to the sign-in that types it, and the move is kept', async () => {
   const db = fakeDb(makeTables());
   db._dump('staff_registry').push({ id: 'GMO/022/2026', name: 'BETA LEADER ONE', status: 'Active', role: 'GMO' });
   db._dump('access_codes').push({ code: 'OTHER1', name: 'BETA LEADER', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], staff_id: 'GMO/022/2026' });
-  await assert.rejects(() => callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW),
-    e => /tayari imeunganishwa na msimbo wa mtu mwingine/.test(e.message) && /already linked to another person's sign-in/.test(e.message) && /Leave the box empty/.test(e.message) && /PMO Data or the Admin/.test(e.message));
-  assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, undefined, 'no link was written on the code');
-  assert.equal(db._dump('access_codes').find(c => c.code === 'OTHER1').staff_id, 'GMO/022/2026', 'the sign-in that carries it is untouched');
-  assert.equal(db._dump('call_users').length, 0, 'and no registration was made: the person is told here, where they typed it');
-  // the box left empty signs the same leader in, as it always did, carrying no staff ID
+  const typed = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', 'GMO/022/2026'], NOW);
+  assert.equal(typed.ok, true, 'a correct code and a staff ID HR holds: signed in');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'LEAD1').staff_id, 'GMO/022/2026', 'the link is on the code that typed it');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'OTHER1').staff_id, null, 'and off the other name\'s sign-in: never two names for one staff ID');
+  assert.equal(db._dump('call_users').find(u => u.user_id === typed.userId).staff_id, 'GMO/022/2026', 'the registration carries it');
+  // the box left empty signs the same leader in, as it always did: the link the code carries now stands in for typing it
   const r = await callApi(db, 'api_callRegister', ['dL', '', '', 'LEAD1', '0788111222', '', ''], NOW);
   assert.equal(r.ok, true);
-  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, null, 'the registration carries none');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'GMO/022/2026', 'the registration carries the code\'s own link');
 });
 
 test('leader registration: the same person\'s other code (the same name) may carry the same staff ID; a lost phone\'s sign-in and a sign-in with no name are not counted', async () => {
