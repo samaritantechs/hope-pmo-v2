@@ -230,7 +230,10 @@ test('THE OTHER REASONS a person is not recognised are said in the server\'s wor
   const other = book(); other.access_codes.find(c => c.code === 'ZQ-M1').staff_id = F1;   // a manager's code that carries a field officer's record
   const b = await screenOf(fakeDb(other), MGR1).draw();
   noList(b);
-  assert.ok(/Your HR record has another role or zone than this sign-in/.test(b) && /Ask HR to set the right role and zone/.test(b));
+  // since handbook Part 342 the record follows the code at a sign-in, so the way out named is a sign-in, and HR only for a zone the code cannot give
+  assert.ok(/Your HR record has another role or zone than this sign-in/.test(b) && /Sign in again \(HOPE Calls, or here with your own code\): the HR record follows the code you sign in with/.test(b)
+    && /If it still says this, ask HR to set the right zone\./.test(b));
+  assert.equal(/Ask HR to set the right role/.test(b), false, 'HR is no longer sent a role to set: the code gives it');
   assert.equal(/askIdInput|id="lvSubmit"/.test(b), false);
   assert.equal(b.includes('DEMO OFFICER ONE'), false, 'and the record it carries is not shown as theirs');
 });

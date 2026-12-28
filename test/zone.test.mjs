@@ -368,7 +368,9 @@ test('a slow teams table does not hold the sign-in: past the budget the answer i
 test('/api/me reads the zone only when the sign-in asks, and beside its other reads', () => {
   const me = read('api/me.js');
   // Declared WITHOUT an await: the read is started here and collected at the end, beside the others.
-  const decl = "const zoneAsked = String(req.query.zone || '') === '1' ? zoneOfSignIn(supabase, user) : null;";
+  // Since handbook Part 342 the same read hands on the team rows it answered with (its fourth argument), for the rule that makes the HR card follow the code:
+  // the gate, the budget and the one read are unchanged, and the rule reads the teams no second time.
+  const decl = "const zoneAsked = String(req.query.zone || '') === '1' ? zoneOfSignIn(supabase, user, ZONE_BUDGET_MS, rows => { teamRowsSeen = rows; }) : null;";
   assert.ok(me.includes(decl),
     'the zone is no longer started by ?zone=1 alone and left running: either every version check pays a read for it, or the sign-in waits on it');
   assert.ok(/\.\.\.\(zoneAsked \? await zoneAsked : \{\}\)/.test(me), 'the answer is not on the reply');
@@ -378,12 +380,33 @@ test('/api/me reads the zone only when the sign-in asks, and beside its other re
   assert.ok(me.indexOf('await zoneAsked') > me.indexOf('await isSystemOpen(supabase)'), 'and collected after them');
 });
 
+test('the sign-in\'s zone read hands on the rows it answered with, inside its budget and only then; a listener that throws changes nothing', async () => {
+  const user = { name: 'MARK II', role: 'GMO', teams: null };
+  let got = null;
+  const db = fakeDb({ teams: TEAMS });
+  const out = await zoneOfSignIn(db, user, 500, rows => { got = rows; });
+  assert.deepEqual(out, await zoneOfSignIn(db, user), 'the answer is the same with or without a listener');
+  assert.equal(Array.isArray(got) && got.length, TEAMS.length, 'every team row of the one read');
+  assert.ok(got.every(r => 'team' in r && 'zone' in r && 'gmo' in r), 'with what the zone rule reads');
+  // a listener that throws: the zone is answered all the same
+  assert.deepEqual(await zoneOfSignIn(db, user, 500, () => { throw new Error('boom'); }), out);
+  // a read that failed, and one that outlived its budget: no rows are handed on (a half-known book is never taken for the whole one)
+  let late = 'untouched';
+  const errors = { from: () => ({ select: () => Promise.resolve({ data: null, error: { message: 'down' } }) }) };
+  assert.deepEqual(await zoneOfSignIn(errors, user, 500, rows => { late = rows; }), { zone: '', zones: [] });
+  const slow = { from: () => ({ select: () => new Promise(resolve => setTimeout(() => resolve({ data: TEAMS, error: null }), 200)) }) };
+  assert.deepEqual(await zoneOfSignIn(slow, user, 20, rows => { late = rows; }), { zone: '', zones: [] });
+  await new Promise(resolve => setTimeout(resolve, 260));
+  assert.equal(late, 'untouched', 'nothing is handed on after the budget has ended');
+});
+
 // "Leaders (GMOs and managers) signing in by Staff ID, their names taken from HR" (15 Dec 2026):
 // linkedStaffName (auth.js) rides the SAME ?zone=1 gate as zoneAsked and starsAsked above --
 // the real sign-in moment, never the page's frequent version poll -- mirroring that test exactly.
 test('/api/me reads the HR-linked staff name only when the sign-in asks, beside the zone and the stars', () => {
   const me = read('api/me.js');
-  const decl = "const staffNameAsked = String(req.query.zone || '') === '1' ? linkedStaffName(user.code, supabase) : null;";
+  // Since handbook Part 342 the same read hands the live card on (its third argument), for the rule that makes the HR card follow the code: the gate is unchanged.
+  const decl = "const staffNameAsked = String(req.query.zone || '') === '1' ? linkedStaffName(user.code, supabase, card => { linkedCard = card; }) : null;";
   assert.ok(me.includes(decl), 'started only behind ?zone=1, same as zoneAsked and starsAsked');
   assert.ok(me.includes('import { authCodeResolvedPortal, linkedStaffName, withApi } from \'./_lib/auth.js\';'), 'imported from auth.js, not a second definition');
   assert.ok(/const linkedName = staffNameAsked \? await staffNameAsked : null;/.test(me), 'collected once, not re-awaited twice');

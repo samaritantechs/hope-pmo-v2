@@ -643,7 +643,7 @@ test('A PERSON NOTHING PROVES IS NOBODY ON THE CARD, WHATEVER NAME THE FORM SENT
     ['a team code with no device, the form naming an officer', FO, { staffId: F1 }, 'device', /Open HOPE Calls on your phone, sign in with the team code and your Staff ID/],
     ['a team code on a leader\'s handset', FO, { staffId: F1, dev: 'dev3' }, 'device', /You are not recognised by your Staff ID/],
     ['a personal code whose Staff ID is an Inactive record', mgr(CODE.mi, 'DEMO MANAGER GONE'), { staffId: M2 }, 'unusable', /Ask HR to look at it/],
-    ['a personal code whose Staff ID is a record of another role', mgr(CODE.mx, 'DEMO MANAGER ELSE'), { staffId: M2 }, 'roster', /Ask HR to set the right role and zone/],
+    ['a personal code whose Staff ID is a record of another role', mgr(CODE.mx, 'DEMO MANAGER ELSE'), { staffId: M2 }, 'roster', /Sign in again \(HOPE Calls, or here with your own code\)/],
     ['a view-only code that does not hold Settings', VIEWMGR, { staffId: M2 }, 'viewonly', /A view-only code cannot ask/],
   ]) {
     const c = await call(db, user, 'bundleMine', args);

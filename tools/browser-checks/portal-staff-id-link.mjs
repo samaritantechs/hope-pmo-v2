@@ -8,6 +8,9 @@
      5. HOPE Calls' own leader sign-in, the screen the owner was shown refusing on 28 Dec 2026 ("People are entering correct I'd and correct code and still can't
         login"): a manager on a code under another name types their own Staff ID and is IN; an ID HR does not hold is still told to check with the GMO.
    Points 4 and 5 are handbook Part 341: from 23 to 28 Dec both doors refused "that staff ID is under another name in the staff registry".
+   Points 4c, 4d, 4e and 5d are handbook Part 342, the owner the same day: "Some staff had different roles before so when they login with correct Code or code and staff ID,
+   the role sitting in db should update. Since I already gave them the code to use". The HR record a sign-in proves follows the code: its role (with the one team of a
+   manager's or an officer's code), its zone where the code's teams give one, and nothing else of the record; one line of the audit record for each rewrite.
 
    Lives OUTSIDE test/ on purpose: it needs a browser. To run it: node tools/browser-checks/portal-staff-id-link.mjs (CHROME and SHOTS as the others). Made-up people only. */
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
@@ -77,6 +80,13 @@ async function signIn(page, code) {
 }
 const section = async (title, fn) => { try { await fn(); } catch (e) { fail.push(title + ': the check could not go on here -- ' + String((e && e.message) || e).split('\n')[0].slice(0, 260)); } };
 const linkOn = c => db._dump('access_codes').find(x => x.code === c).staff_id;
+const hr = id => db._dump('staff_registry').find(x => x.id === id);
+const rewrites = id => db._dump('audit_log').filter(a => a.action === 'cardFollowsCode' && String(a.subject || '').includes('staff=' + id + ' '));
+const settle = () => new Promise(r => setTimeout(r, 250));   // the audit line is written behind the answer
+/** What the server answered the Dashboard card's own save with (the page signs in again right after a save, and that sign-in follows the rule too: only the card's own
+    answer says that the CARD asked it). */
+const savedAnswer = page => page.waitForResponse(r => /\/api\/portal$/.test(r.url()) && /leaderStaffIdSet/.test(r.request().postData() || ''), { timeout: 12000 }).then(r => r.json()).catch(() => null);
+const cardIn = a => { if (!a || typeof a !== 'object') return null; if (a.card) return a.card; for (const v of Object.values(a)) { const c = v && typeof v === 'object' && !Array.isArray(v) ? cardIn(v) : null; if (c) return c; } return null; };
 const toastSays = (page, re) => page.waitForFunction(src => new RegExp(src).test((document.getElementById('toast') || document.body).textContent), re.source);
 const rowText = (page, code) => page.evaluate(c => { const b = document.querySelector('#acBody button[data-code="' + c + '"]'); return b ? b.closest('tr').cells[0].innerText.replace(/\s+/g, ' ').trim() : ''; }, code);
 
@@ -117,10 +127,20 @@ await section('4', async () => {
   const box = () => page.evaluate(() => { const b = document.getElementById('myStaffIdSave'); return b.closest('.kpi').querySelector('input'); });
   void box;
   await page.evaluate(() => { document.getElementById('myStaffIdSave').closest('.kpi').querySelector('input').value = 'AA/004/2026'; });
+  const answered = savedAnswer(page);
   await page.click('#myStaffIdSave');
+  const answer = await answered;
   await toastSays(page, /Saved: TUNU PILI/);
   check('4a. an ID that HR holds is saved though its name has nothing in common with the sign-in\'s (it was refused "under another name")', linkOn('MGR2') === 'AA/004/2026' && linkOn('MGR1') === 'AA/001/2026', String(linkOn('MGR2')));
   await shot(page, 'staffid-saved-other-name.png');
+  await settle();
+  const four = hr('AA/004/2026'), fourLines = rewrites('AA/004/2026');
+  check('4c. THE HR RECORD FOLLOWS THE CODE THAT SAVED IT: a one-team manager\'s team goes inside the role HR wrote, the zone becomes that team\'s, and nothing else of the record moves',
+    four.role === 'Manager - KONGOWE' && four.zone === 'DAR CENTER' && four.status === 'Active' && four.phone === '0712000004' && four.updated_by === 'HOPE PMO', JSON.stringify(four));
+  check('4d. and one line of the audit record says what was there and what is there now, with no code in its words', fourLines.length === 1
+    && fourLines[0].subject === 'staff=AA/004/2026 role=Manager > Manager - KONGOWE zone=NORTH > DAR CENTER' && !/MGR2/.test(fourLines[0].subject), JSON.stringify(fourLines).slice(0, 500));
+  check('4e. THE CARD ITSELF ASKED THE RULE, before the page signed in again: its own answer carries what was written', JSON.stringify(cardIn(answer)) === JSON.stringify({ role: 'Manager - KONGOWE', zone: 'DAR CENTER' }),
+    JSON.stringify(answer).slice(0, 400));
   await page.evaluate(() => { document.getElementById('myStaffIdSave').closest('.kpi').querySelector('input').value = 'AA/001/2026'; });
   await page.click('#myStaffIdSave');
   await toastSays(page, /Saved: RASHIDI OMARI ZAWADI/);
@@ -148,6 +168,11 @@ await section('5', async () => {
   const handset = db._dump('call_users').find(u => u.staff_id === 'AA/005/2026');
   check('5c. the code carries the record of the person who uses it now, and so does the handset', linkOn('MGR3') === 'AA/005/2026' && !!handset && handset.is_leader === true, linkOn('MGR3') + ' ' + JSON.stringify(handset || null).slice(0, 300));
   await shot(page, 'staffid-phone-in.png');
+  await settle();
+  const five = hr('AA/005/2026'), fiveLines = rewrites('AA/005/2026');
+  check('5d. THE OWNER\'S CASE: the record HR still held as a field officer\'s reads as the manager\'s code after that sign-in (role and its one team), its zone, status and phone as they were, one audit line',
+    five.role === 'MANAGER - HIMO' && five.zone === 'NORTH' && five.status === 'Active' && five.phone === '0712000005' && five.updated_by === 'HOPE Calls'
+    && fiveLines.length === 1 && fiveLines[0].subject === 'staff=AA/005/2026 role=Field Officer - HIMO > MANAGER - HIMO', JSON.stringify(five) + ' ' + JSON.stringify(fiveLines).slice(0, 400));
 });
 
 check('6. no page error anywhere', errs.length === 0, errs.join(' || '));

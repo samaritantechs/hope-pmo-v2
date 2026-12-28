@@ -17,6 +17,8 @@ import { withBalance } from './register-balance.js';
 import { isSystemOpen } from './system-gate.js';
 import { isLostRole, lostShownName, lostWall, LOST_TEAM, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM, weekWord } from './lost-phone.js';
 import { staffIdClaim, takeStaffId, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INACTIVE } from './staff-id-link.js';
+import { cardFollowsCode } from './card-follows-code.js';
+import { roleSame } from './role-words.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
 import { ownIdRoles, ownIdRolesKnown, ownIdRole, joinCred, OWN_ID_KEY, OWN_ID_WORDS } from './own-id.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
@@ -685,6 +687,7 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
   team = String(team == null ? '' : team).trim();
   const code = String(accessCode == null ? '' : accessCode).trim();
   let role = 'OFFICER', leader = false, leaderTeams = null, staffIdResolved = null, ownIdKept = null;
+  let cardAsk = null;                           // the HR card this sign-in proves, and the code it must follow (card-follows-code.js): asked last, below
   const teams = await teamList(db);
   if (code) {
     const { data: u } = await db.from('access_codes').select('*').eq('code', code).maybeSingle();
@@ -742,7 +745,8 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     let typedFault = typedStaffIdKey ? null : CALL_ID_BLANK;
     let linkedCard = false;                       // nothing typed, and the code already carries a card HR holds
     if (effectiveStaffId) {
-      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, name, status').eq('id', effectiveStaffId).maybeSingle();
+      // role and zone ride the row this door has always read (no read added): the card follows the code, below (handbook Part 342)
+      const { data: leaderStaffRow, error: staffErr } = await db.from('staff_registry').select('id, name, status, role, zone').eq('id', effectiveStaffId).maybeSingle();
       if (typedStaffIdKey && !staffErr && !(leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE')) typedFault = leaderStaffRow ? CALL_ID_INACTIVE : CALL_ID_UNKNOWN;
       linkedCard = !typedStaffIdKey && !!leaderStaffRow;
       if (leaderStaffRow && K(leaderStaffRow.status) !== 'INACTIVE') {
@@ -771,6 +775,13 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
           // the link is pure enrichment, same spirit as upsertSheddingCol_ above.
           if (!claim || !claim.take || await takeStaffId(db, leaderStaffRow.id, claim.take, u.name)) await db.from('access_codes').update({ staff_id: leaderStaffRow.id }).eq('code', code);
         }
+        /* THE HR CARD FOLLOWS THE CODE (card-follows-code.js, handbook Part 342): "Some staff had different roles before so when they login with correct Code or code
+           and staff ID, the role sitting in db should update. Since I already gave them the code to use" -- the owner, 28 Dec 2026. The card is the one this sign-in
+           proves (the ID typed, or the one the code carries), HR holds it and has not switched it off. Only NOTED here: it is asked at the very end of the sign-in,
+           when no rule of this door can refuse the person any more. A code several people share never rewrites the card of somebody who holds a sign-in of their own
+           (`known`): it is known to be shared where ownIdKept was just set; otherwise that is asked (sharedCode_, the half-minute memo) only where a card is about
+           to be written, so a sign-in that changes nothing still reads nothing for it. */
+        cardAsk = { card: leaderStaffRow, code: { code, name: u.name, role: u.role, teams: leaderTeams }, door: 'leader', known: ownIdKept ? true : () => sharedCode_(db, u, nowMs) };
       }
     }
     // A role that must sign in with its staff ID is refused here, before anything of the handset is written; every other leader goes on as before.
@@ -905,6 +916,16 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
         if (fixErr) throw new Error(fixErr.message);
       }
     }
+    /* A CARD THAT NAMES ANOTHER ROLE FOLLOWS THE TEAM'S CODE TOO (card-follows-code.js, handbook Part 342): "Some staff had different roles before so when they
+       login with correct Code or code and staff ID, the role sitting in db should update" -- the owner, 28 Dec 2026. A person who signs in here was given this
+       team's code to use, so a card that still reads Manager, PMO or anything that is not a field officer's becomes "Field Officer - <team>" with the team's zone.
+       THE GUARD OF 14 DEC ABOVE IS KEPT FOR THE PEOPLE IT WAS WRITTEN FOR: a team's code is known to the whole team, so it never rewrites the card of a person
+       whose staff ID a sign-in of their OWN carries (`known`: one small read of the access codes, made only here, where a card is about to be written). A leader
+       who comes through this door by habit keeps their card; a person who really is an officer now is updated once their old code no longer carries their ID.
+       A card the request screens already read as a field officer's (LOAN OFFICER, FO: roleSame) is left exactly as before. Only NOTED here, asked last, below. */
+    else if (!roleSame(staffRow.role, FIELD_OFFICER_ROLE)) {
+      cardAsk = { card: staffRow, code: { name: staffRow.name, role: 'Field Officer', teams: [match.team] }, door: 'officer', known: true, teamRows };
+    }
 
     // An officer an admin switched off cannot walk back in on the team code -- that is what
     // "cut this ONE person without changing everyone's code" has to mean.
@@ -933,6 +954,16 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
   // otherwise boot would keep resolving to whoever used the device first.
   const { error: e2 } = await db.from('call_users').update({ device_id: null }).eq('device_id', dev).neq('user_id', uid);
   if (e2) throw new Error(e2.message);
+  /* THE HR CARD FOLLOWS THE CODE THE PERSON SIGNED IN WITH (card-follows-code.js, handbook Part 342), asked HERE: the handset is registered and nothing can refuse
+     this sign-in any more. READS ADDED TO /api/call, counted (CLAUDE.md section 1): NONE for a sign-in that changes nothing (the card rode the row the door read,
+     the teams are the kept copy the top of this function already asked for, the rule is arithmetic). Where a card IS about to be written (a person whose role or
+     place changed, once): one UPDATE by the primary key and a fire-and-forget line on the audit record; at a leader's sign-in first the settings row that says
+     whether the code is a shared one (sharedCode_, the half-minute memo); at the officers' door and for a shared code one small read of the access codes by the
+     staff ID. It never throws and is never a reason to fail or hold a sign-in. Never on boot, sync, the bell or a list.
+     The teams are asked for exactly as teamList asked a moment ago (readTeamsAll(db), the wall clock): the same kept rows, whichever clock a caller pinned. */
+  if (cardAsk) {
+    try { await cardFollowsCode(db, cardAsk.teamRows ? cardAsk : { ...cardAsk, teamRows: await readTeamsAll(db) }, nowMs); } catch (e) { /* the sign-in stands */ }
+  }
   /* A handset signed in with a LOST PHONE'S CODE (lost-phone.js) is a lost handset from this moment: it stays registered, sees nothing and goes on
      being heard. Its answer names it as its boot will: without the mark, and with no team of the person's. */
   if (isLostRole(role)) return { ok: true, userId: uid, name: lostShownName(name), team: null, leader, leaderTeams: LOST_SHOWN_TEAM };

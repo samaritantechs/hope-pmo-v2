@@ -21,6 +21,8 @@ import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange, realDayKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
 import { zonesOfTeams, teamsZoned, zoneAnswer, zoneLabel, zoneGmos, zoneGmoOf } from './zone.js';
+import { teamsOneZone } from './zone.js';            // the one zone a list of teams carries (a GMO's code, and the sign-in's card rule: handbook Part 342)
+import { cardFollowsCode } from './card-follows-code.js';
 import { fleetBoard, fleetPhoto, WATCH_DAYS } from './fleet-watch.js';
 import { fleetFaultsOpen, fleetFaultSet, fleetCards, fleetCardSave, fleetLicences, fleetAccidentSet } from './fleet-records.js';
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
@@ -93,6 +95,7 @@ import { STAFF_CHANGE_TEAM_KEY, STAFF_CHANGE_TEAM_DEFAULT, STAFF_CHANGE_ZONE_KEY
   levelOf, canDecide, teamOfRole, cleanText, askProblem } from './staff-change.js';
 import { RECOMM_WEAKNESSES_KEY, RECOMM_KINDS, RECOMM_WINDOW_DAYS, RECOMM_SHOWN, RECOMM_FILE, RECOMM_NOZONE, boxesOf, checkTicks, cleanRemarks, addProblem, sidOf, needsOf, totalsOf } from './recommendations.js';
 import { planLeaderSync, groupPatches, handsOverPatch, holdsOn } from './leaders-sync.js';
+import { roleWords as advRoleWords_, roleSame as advRoleSame_, roleWithTeam, TEAM_ROLE_COLS, roleColumnOf } from './role-words.js';
 import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH_SHOWN, watchBarsOf, watchWeeksOf, watchAssemble } from './watch.js';
 import { RIPOTI_VIEW_KEY, viewRulesProblems, clearRipotiRule } from './ripoti-view.js';
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
@@ -2362,9 +2365,9 @@ function advTeamFor_(teamRows, zones, typed) {
 }
 /** The role the registry writes for a person on a team: the role word as it was typed (anything after " - " is the old team and goes), " - ", the team. */
 function advRoleWithTeam_(roleText, team) {
-  const word = String(roleText == null ? '' : roleText).replace(/\s+-\s+.*$/, '').trim();
-  if (!word) throw badRequest('Andika cheo: timu inaandikwa ndani ya cheo. / Give the role: the team is written into it.');
-  return `${word} - ${team}`;
+  const out = roleWithTeam(roleText, team);            // the one spelling of "ROLE - TEAM" (role-words.js): the sign-in's card rule writes it too
+  if (!out) throw badRequest('Andika cheo: timu inaandikwa ndani ya cheo. / Give the role: the team is written into it.');
+  return out;
 }
 
 /* =====================================================================================
@@ -2899,32 +2902,9 @@ async function fleetCardsScreen_(db, user) {
   return { ...(await fleetCards(db, user.teams, await readTeamsRawMemo_(db), fleetAdmin_(user))), admin: fleetAdmin_(user) };
 }
 
-/** A role as the registry and Roles & access may each spell it -- "Field Officer", "FIELD
-    OFFICER", "F.O", the sheet's "TEAM", "LOAN OFFICER" -- reduced to words, so a credit
-    officer's list is credit names only and a team code's is the zone's field officers.
-    THE REGISTRY WRITES "ROLE - TEAM" (the sheet's TEAM/ROLE column: "Field Officer - Kimara",
-    "LOAN OFFICER - MBEZI", "Manager - Bukoba", "GMO KAGERA", "Bike Recovery - Dar North"),
-    and 135 of its 409 rows did on 2026-10-14 -- an exact key hid every one of those names
-    from their own role's picker. So two roles are the same when the words of one open the
-    other: GMO and GMO KAGERA, PMO COLLECTION and PMO, CREDIT and CREDIT ANALYST, BIKE and
-    BIKE RECOVERY -- never MANAGER and PMO MANAGER, never GM and GMO, never a blank. */
-const ADV_ROLE_ALIAS = { 'FO': 'FIELD OFFICER', 'F O': 'FIELD OFFICER', 'TEAM': 'FIELD OFFICER', 'TEAMS': 'FIELD OFFICER',
-  'LOAN OFFICER': 'FIELD OFFICER', 'OFFICER': 'FIELD OFFICER',
-  'CALL AGENT': 'CUSTOMER SERVICE' };           // the registry spells customer service staff CALL AGENT; the code's role is CUSTOMER SERVICE
-function advRoleWords_(v) {
-  const words = K(v).split(/[^A-Z0-9]+/).filter(Boolean);
-  for (const n of [2, 1]) {
-    const alias = ADV_ROLE_ALIAS[words.slice(0, n).join(' ')];
-    if (alias) return alias.split(' ').concat(words.slice(n));
-  }
-  return words;
-}
-function advRoleSame_(a, b) {
-  const x = advRoleWords_(a), y = advRoleWords_(b);
-  if (!x.length || !y.length) return false;
-  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return false;
-  return true;
-}
+/* A ROLE AS THE REGISTRY AND ROLES & ACCESS MAY EACH SPELL IT, reduced to words (advRoleWords_, advRoleSame_, and the aliases they read): the rule is in role-words.js since
+   28 Dec 2026 (handbook Part 342), word for word as it stood here, because the phone's sign-in asks it too and must not load this whole file to do so. Two roles are
+   the same when the words of one open the other: GMO and GMO KAGERA, PMO COLLECTION and PMO, never MANAGER and PMO MANAGER, never a blank. */
 /** CUSTOMER SERVICE IS ONE SHARED CODE -- "I can't have many customer service users, I had
     given them a single code but remember they have their names enlisted under call agent
     settings, so I need the role CUSTOMER SERVICE to be treated special case at advance
@@ -3026,8 +3006,10 @@ const ADV_ASK_WORDS = {
     + '/ Your Staff ID is not filled in, so the system cannot tell who is asking. Type it here once (or fill it in when you sign in to HOPE Calls); you are then recognised automatically every time you ask. If you do not know it, ask your GMO or HR.',
   unusable: 'Staff ID iliyo kwenye msimbo wako haitumiki: rekodi yake ya HR imewekwa Inactive au haipo. Mwambie HR aikague. '
     + '/ The Staff ID on your sign-in cannot be used: its HR record is Inactive or not there. Ask HR to look at it.',
-  roster: 'Rekodi yako ya HR ina wadhifa au zone tofauti na msimbo huu, kwa hiyo hukutambuliwa. Mwambie HR aweke wadhifa na zone sahihi. '
-    + '/ Your HR record has another role or zone than this sign-in, so you were not recognised. Ask HR to set the right role and zone.',
+  /* Since handbook Part 342 (card-follows-code.js) the HR record follows the code a person signs in with, so "ask HR to set the right role" is no longer the
+     way out: a sign-in is. What is left for HR is a zone the code cannot give (an office role's, or a code whose teams sit in more than one zone). */
+  roster: 'Rekodi yako ya HR ina wadhifa au zone tofauti na msimbo huu, kwa hiyo hukutambuliwa. Ingia tena (HOPE Calls, au hapa kwa msimbo wako mwenyewe): rekodi ya HR hufuata msimbo unaoingia nao. Ikiendelea hivi, mwambie HR aweke zone sahihi. '
+    + '/ Your HR record has another role or zone than this sign-in, so you were not recognised. Sign in again (HOPE Calls, or here with your own code): the HR record follows the code you sign in with. If it still says this, ask HR to set the right zone.',
   retry: 'Staff ID yako haikuweza kuthibitishwa sasa hivi. Fungua ukurasa tena baada ya muda mfupi. '
     + '/ Your Staff ID could not be checked just now. Open the page again in a moment.',
   viewonly: 'Msimbo wa kutazama tu hauwezi kuomba. / A view-only code cannot ask.',
@@ -6475,8 +6457,7 @@ async function weeklyBook_(db, user, { weekOf }, nowMs, stamp = null) {
       salesAmount: sales.reduce((s, r) => s + (num(r.principal_amt) || num(r.loan_amt)), 0),
     } };
 }
-/** The supervisory roles a weekly report can be grouped by -- the teams table's own columns. */
-const TEAM_ROLE_COLS = ['opm', 'recovery', 'gmo', 'manager', 'credit', 'expected', 'bike'];
+/* The supervisory roles a weekly report can be grouped by -- the teams table's own columns (TEAM_ROLE_COLS): in role-words.js, beside roleColumnOf. */
 /* THE OFFLINE SHEET'S OTHER HALF -- added by 2026-08-09-team-contacts.sql, and optional like
    every migration here. Every role that has a name column now has a number column beside it,
    because a demand notice that tells a customer to ring a number nobody answers is worse than
@@ -12512,19 +12493,7 @@ async function saveAccessCode(db, user, p, nowMs = Date.now()) {
       must never blank the officer who took it over from her.
    ======================================================================================= */
 
-/** The teams-table column a code's role writes to, or null if that role has no column. */
-function roleColumnOf(role) {
-  const r = String(role == null ? '' : role).trim().toUpperCase();
-  if (!r) return null;
-  const alias = {
-    'C. ANALYST': 'credit', 'CREDIT ANALYST': 'credit', 'ANALYST': 'credit',
-    'EXPECTED OFFICER': 'expected', 'BIKE OFFICER': 'bike', 'RECOVERY OFFICER': 'recovery',
-    'BRANCH MANAGER': 'manager', 'OPERATIONS MANAGER': 'opm',
-  };
-  if (alias[r]) return alias[r];
-  const col = r.toLowerCase();
-  return TEAM_ROLE_COLS.includes(col) ? col : null;
-}
+/* The teams-table column a code's role writes to, or null if that role has no column (roleColumnOf): in role-words.js since 28 Dec 2026 (handbook Part 342). */
 
 /** Carry a code's name and team list across to the teams table. Returns what changed, so the
     admin is told rather than left to notice. */
@@ -12609,13 +12578,11 @@ async function registryZoneFromCode_(db, user, { role, teams, staffId }, nowMs =
   const held = Array.isArray(teams) ? teams.map(t => String(t == null ? '' : t).trim()).filter(Boolean) : [];
   if (!held.length) return no('all-teams', 'Msimbo huu una timu zote, kwa hiyo hakuna zone moja: zone ya HR haikuandikwa. / This code holds every team, so there is no one zone: the HR zone was not written.', false);
   const teamRows = await readTeamsAll(db, nowMs);
-  const zoneOf = new Map(advTeams_(teamRows).map(t => [K(t.team), advUpper_(t.zone)]));
-  const without = held.filter(t => !zoneOf.get(K(t)));
+  const { without, zones } = teamsOneZone(teamRows, held);   // the one reading of "the zone a list of teams carries" (zone.js): the sign-in's card rule asks it too
   if (without.length) {
     const names = without.slice(0, 3).join(', ') + (without.length > 3 ? ' ...' : '');
     return no('no-zone', `Timu ${names} haina zone kwenye Teams & Staff: zone ya HR haikuandikwa. / Team ${names} has no zone on Teams & Staff: the HR zone was not written.`);
   }
-  const zones = [...new Set(held.map(t => zoneOf.get(K(t))))].sort();
   if (zones.length !== 1) {
     const list = zones.join(', ');
     return no('many-zones', `Timu za msimbo huu ziko kwenye zone zaidi ya moja (${list}): zone ya HR haikuandikwa. / The code's teams are in more than one zone (${list}): the HR zone was not written.`);
@@ -19085,7 +19052,7 @@ async function leaderStaffIdSet(db, user, p) {
     + '/ This code is shared by several people, so no staff ID is saved on it: you are already recognised by the staff ID you signed in with.');
   const staffIdKey = K(String((p && p.staffId) || '').trim()).replace(/\s+/g, '');
   if (!staffIdKey) throw badRequest('Weka namba yako ya utambulisho (Staff ID). / Type your staff ID.');
-  const { data: staffRow, error: e1 } = await db.from('staff_registry').select('id, name, status').eq('id', staffIdKey).maybeSingle();
+  const { data: staffRow, error: e1 } = await db.from('staff_registry').select('id, name, status, role, zone').eq('id', staffIdKey).maybeSingle();
   if (e1) throw new Error(e1.message);
   if (!staffRow) throw badRequest('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
   if (K(staffRow.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
@@ -19105,7 +19072,15 @@ async function leaderStaffIdSet(db, user, p) {
     }
     throw new Error(e2.message);
   }
-  return { ok: true, staffId: staffRow.id, name: staffRow.name };
+  /* THE HR CARD FOLLOWS THE CODE (card-follows-code.js, handbook Part 342): "when they login with correct Code or code and staff ID, the role sitting in db should
+     update. Since I already gave them the code to use" -- the owner, 28 Dec 2026. This card is where a person gives their staff ID on the portal, so the HR record
+     it names is brought into line with the code here, once the link is written: the same one rule as HOPE Calls' sign-in. It never throws and never fails the save;
+     the answer says what was written (`card`) so a page can tell the person. The teams are the kept copy (readTeamsAll): no read on any other path. */
+  let followed = null;
+  try {
+    followed = await cardFollowsCode(db, { card: staffRow, code: { code: user.code, name: user.name, role: user.role, teams: user.teams }, door: 'card', teamRows: await readTeamsAll(db) });
+  } catch (e) { /* the link stands */ }
+  return { ok: true, staffId: staffRow.id, name: staffRow.name, ...(followed ? { card: { role: followed.role || null, zone: followed.zone || null } } : {}) };
 }
 /* WHAT HOLDS A TEAM IN PLACE.
    Five tables carry `team text references teams(team)`, and Postgres refuses to delete a row

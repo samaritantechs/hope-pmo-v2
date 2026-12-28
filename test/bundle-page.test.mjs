@@ -395,7 +395,7 @@ test('NOBODY IS TOLD TO PICK THEIR NAME ON THE CARD: a person the server cannot 
   const cg = cardOf(await openCard(gone));
   assert.match(cg, /Staff ID iliyo kwenye msimbo wako haitumiki/); assert.match(cg, /Ask HR to look at it/); assert.ok(!PICK.test(cg)); assert.ok(!/bnrSend_/.test(cg));
   const far = load(ADV_SRC, mkdb(linked(F1)), MGR, { view: 'advreq', device: '' });           // a field officer's record on a manager's code
-  assert.match(cardOf(await openCard(far)), /Ask HR to set the right role and zone/);
+  assert.match(cardOf(await openCard(far)), /Sign in again \(HOPE Calls, or here with your own code\)/);
   // ...and a code that carries its own Staff ID is handed the form at once, with nothing picked
   const own = load(ADV_SRC, mkdb(linked(M1)), MGR, { view: 'advreq', device: '' });
   const co = cardOf(await openCard(own));

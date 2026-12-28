@@ -15,7 +15,13 @@
      C. A TEAM CODE: on a handset HOPE Calls did not register it is told to sign in there with the team code and the Staff ID (no box: that is where the Staff ID is typed), and the
         card says "sign in with your Staff ID"; on the handset HOPE Calls registered under the officer's Staff ID the officer is recognised on both screens with nothing picked;
      D. AN ADMIN still chooses, and is told why: the list is of staff members, never "your name"; the card under it says to pick the staff member;
-     E. no page error anywhere.
+     E. no page error anywhere;
+     F. (handbook Part 342, run before E is counted) THE HR RECORD FOLLOWS THE CODE A PERSON SIGNS IN WITH. A manager whose record HR set to another role is not recognised, and the
+        screen says, in red and in both languages, that signing in again puts it right; signing in again writes the code's role on the record (one audit line) and the same screen
+        then recognises the person, the Leave request too. A zone the code cannot give (two teams of two zones, a record in a third) is never guessed: nothing is written, and the
+        words send the person to HR for the zone alone. And the owner's own case on the request screen itself: a manager whose record HR still holds as a field officer's types
+        the Staff ID in the screen's box, and the SAME screen recognises them at once (the save follows the rule, and so does the sign-in the page makes right after a save: this
+        check cannot tell the two apart, and portal-staff-id-link.mjs reads the save's own answer for that).
 
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
@@ -39,9 +45,10 @@ const { createServer } = await import(path.join(ROOT, 'server.js'));
 
 const DAR = 'DAR EAST', TEAMCODE = 'KON 123';
 const F1 = 'DFO/010/2026', M1 = 'DMN/003/2026', M2 = 'DMN/004/2026', M3 = 'DMN/005/2026', G1 = 'DGM/001/2026';
+const M4 = 'DMN/006/2026', M5 = 'DMN/007/2026', M6 = 'DMN/008/2026', COAST = 'COAST';   // section F: a second zone, and two managers whose records follow (or cannot follow) their codes
 const db = fakeDb({
   settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }],
-  teams: [{ team: 'KONGOWE', zone: DAR, gmo: 'DEMO GMO ONE', team_code: TEAMCODE }],
+  teams: [{ team: 'KONGOWE', zone: DAR, gmo: 'DEMO GMO ONE', team_code: TEAMCODE }, { team: 'MBEZI', zone: COAST, gmo: 'DEMO GMO TWO', team_code: 'MBZ 456' }],
   // (each role holds the Dashboard, so a sign-in lands there and not on a request screen: point A0 reads what the page fetched before any request screen was opened)
   roles: [{ role: 'ADMIN', tabs: [] }, { role: 'GMO', tabs: ['dashboard', 'advreq', 'advappr', 'leavereq', 'leaveappr'] },
     { role: 'MANAGER', tabs: ['dashboard', 'advreq', 'leavereq'], approver_role: 'GMO' }, { role: 'FIELD OFFICER', tabs: ['dashboard', 'advreq', 'leavereq'], approver_role: 'GMO' }],
@@ -51,6 +58,9 @@ const db = fakeDb({
     { code: 'MM1', name: 'DEMO MANAGER ONE', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], supervisor: null, staff_id: M1 },
     { code: 'MU1', name: 'DEMO MANAGER TWO', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], supervisor: null },      // no Staff ID filled in yet
     { code: 'MV1', name: 'DEMO MANAGER THREE', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], supervisor: null },    // no Staff ID filled in yet
+    { code: 'MW1', name: 'DEMO MANAGER FOUR', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], supervisor: null, staff_id: M4 },
+    { code: 'MX1', name: 'DEMO MANAGER FIVE', role: 'MANAGER', teams: ['KONGOWE', 'MBEZI'], tabs: [], supervisor: null, staff_id: M5 },   // two teams of two zones
+    { code: 'MY1', name: 'DEMO MANAGER SIX', role: 'MANAGER', teams: ['KONGOWE'], tabs: [], supervisor: null },      // promoted: no Staff ID filled in yet, and HR's record is the older role's
   ],
   staff_registry: [
     { id: F1, name: 'DEMO OFFICER ONE', role: 'Field Officer - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152007788' },
@@ -58,6 +68,9 @@ const db = fakeDb({
     { id: M1, name: 'DEMO MANAGER ONE', role: 'Manager - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152003344' },
     { id: M2, name: 'DEMO MANAGER TWO', role: 'Manager - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152001122' },
     { id: M3, name: 'DEMO MANAGER THREE', role: 'Manager - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152009911' },
+    { id: M4, name: 'DEMO MANAGER FOUR', role: 'Manager - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152006622' },
+    { id: M5, name: 'DEMO MANAGER FIVE', role: 'Manager', zone: 'LAKE', status: 'Active', bank: 'CRDB', account: '0152008833' },   // a zone neither of the code's teams carries
+    { id: M6, name: 'DEMO MANAGER SIX', role: 'Field Officer - KONGOWE', zone: DAR, status: 'Active', bank: 'CRDB', account: '0152005544' },   // "had different roles before"
   ],
   // the one handset HOPE Calls registered by Staff ID: an officer signs in there with the team code AND the Staff ID
   call_users: [{ user_id: 'U1', name: 'DEMO OFFICER ONE', team: 'KONGOWE', role: 'OFFICER', is_leader: false, device_id: 'dev1', staff_id: F1, active: true }],
@@ -272,6 +285,69 @@ await section('D', async () => {
   const l = await seenOn(page);
   check('D6. the Leave request gives the admin the same list of staff members', l.lists === 1 && /Mfanyakazi \/ Staff member \*/.test(l.text) && /Orodha hii ni ya admin tu/.test(l.pickWhy) && !/jina lako|your name/i.test(l.text), l.text.slice(0, 200));
   await ctx.close();
+});
+
+/* F. the HR record follows the code a person signs in with (handbook Part 342) ---------------------------------------------------------------------------------------------------- */
+await section('F', async () => {
+  const hr = id => db._dump('staff_registry').find(r => r.id === id);
+  const rewrites = id => db._dump('audit_log').filter(a => a.action === 'cardFollowsCode' && String(a.subject || '').includes('staff=' + id + ' '));
+  const { page, ctx } = await pageOf('role-follows-code');
+  await signIn(page, 'MW1');
+  check('F1. A SIGN-IN WHOSE HR RECORD ALREADY READS AS THE CODE WRITES NOTHING on it', hr(M4).role === 'Manager - KONGOWE' && hr(M4).zone === DAR && rewrites(M4).length === 0, JSON.stringify(hr(M4)));
+  // HR sets another role on the record while the person is signed in (the book is changed directly: it stands for HR's own edit on HR staff data)
+  hr(M4).role = 'Credit Analyst';
+  await openTab(page, 'advreq');
+  const told = await seenOn(page);
+  check('F2. WITH ANOTHER ROLE ON THE HR RECORD the screen recognises nobody and says, in red and in both languages, that SIGNING IN AGAIN puts it right', told.noteRed === true && !told.advForm && told.lists === 0
+    && /Rekodi yako ya HR ina wadhifa au zone tofauti na msimbo huu/.test(told.note) && /Ingia tena \(HOPE Calls, au hapa kwa msimbo wako mwenyewe\): rekodi ya HR hufuata msimbo unaoingia nao\./.test(told.note)
+    && /Sign in again \(HOPE Calls, or here with your own code\): the HR record follows the code you sign in with\./.test(told.note), told.note);
+  check('F3. nobody is sent to HR for a role any more (HR is named for the zone alone), and there is no box to type in', !/right role/.test(told.note) && /ask HR to set the right zone/.test(told.note)
+    && /mwambie HR aweke zone sahihi/.test(told.note) && !told.box && !PICK_YOUR_NAME.test(told.text), told.note);
+  check('F4. it fits a laptop\'s screen', fits(told), JSON.stringify({ vw: told.vw, sw: told.sw }));
+  await shot(page, 'who-asks-advance-other-role.png');
+  // "sign in again", here: the page opened afresh signs in with the code it kept
+  await page.reload();
+  await page.waitForFunction(() => typeof S === 'object' && !!S.me);
+  await page.waitForTimeout(500);
+  check('F5. SIGNING IN AGAIN WRITES THE CODE\'S ROLE ON THE HR RECORD, with its one team, and nothing else of the record', hr(M4).role === 'MANAGER - KONGOWE' && hr(M4).zone === DAR
+    && hr(M4).name === 'DEMO MANAGER FOUR' && hr(M4).status === 'Active' && hr(M4).account === '0152006622' && hr(M4).updated_by === 'HOPE PMO', JSON.stringify(hr(M4)));
+  const lines = rewrites(M4);
+  check('F6. and one line of the audit record says what was there and what is there now', lines.length === 1 && lines[0].subject === 'staff=' + M4 + ' role=Credit Analyst > MANAGER - KONGOWE'
+    && lines[0].actor_name === 'DEMO MANAGER FOUR', JSON.stringify(lines).slice(0, 400));
+  await openTab(page, 'advreq');
+  const after = await seenOn(page);
+  check('F7. THE SAME SCREEN THEN RECOGNISES THE PERSON: name and Staff ID on top, the form under it, the red words gone', /DEMO MANAGER FOUR/.test(after.advProfile) && after.advProfile.includes(M4) && after.advForm && !after.note,
+    after.advProfile + ' | ' + after.note);
+  await shot(page, 'who-asks-advance-role-followed.png');
+  await openTab(page, 'leavereq');
+  const lv = await seenOn(page);
+  check('F8. and so does the Leave request', /DEMO MANAGER FOUR/.test(lv.lvProfile) && lv.lvForm && !lv.note, lv.lvProfile + ' | ' + lv.note);
+  await ctx.close();
+  // a zone the code cannot give: two teams of two zones, a record in a third
+  const b = await pageOf('zone-not-given', { viewport: PHONE });
+  await signIn(b.page, 'MX1');
+  await openTab(b.page, 'advreq');
+  const z = await seenOn(b.page);
+  check('F9. A ZONE THE CODE CANNOT GIVE IS NEVER GUESSED: the record keeps its zone and its role, nothing is written, and the words send the person to HR for the zone', hr(M5).zone === 'LAKE' && hr(M5).role === 'Manager'
+    && rewrites(M5).length === 0 && !z.advForm && z.noteRed === true && /ask HR to set the right zone/.test(z.note), JSON.stringify(hr(M5)) + ' ' + z.note);
+  check('F10. it fits the phone', fits(z), JSON.stringify({ vw: z.vw, sw: z.sw }));
+  await shot(b.page, 'who-asks-advance-zone-not-given-phone.png');
+  await b.ctx.close();
+  // the owner's own case, on the request screen itself: a promoted manager whose record HR still holds as a field officer's types the Staff ID in the screen's box
+  const c = await pageOf('promoted-types-id');
+  await signIn(c.page, 'MY1');
+  await openTab(c.page, 'advreq');
+  await c.page.fill('#askIdInput', M6);
+  await pressSave(c.page);
+  await toastIs(c.page, /Saved: DEMO MANAGER SIX/);
+  await c.page.waitForSelector('#advProfile, #askIdNote');
+  await c.page.waitForTimeout(900);
+  const p = await seenOn(c.page);
+  check('F11. THE OWNER\'S CASE ON THE REQUEST SCREEN: the record HR still held as a field officer\'s is written as the manager\'s code when the Staff ID is saved, one audit line', hr(M6).role === 'MANAGER - KONGOWE' && hr(M6).zone === DAR
+    && rewrites(M6).length === 1 && rewrites(M6)[0].subject === 'staff=' + M6 + ' role=Field Officer - KONGOWE > MANAGER - KONGOWE', JSON.stringify(hr(M6)) + ' ' + JSON.stringify(rewrites(M6)).slice(0, 300));
+  check('F12. and THE SAME SCREEN RECOGNISES THE PERSON AT ONCE: no red words about another role, the form under their name', /DEMO MANAGER SIX/.test(p.advProfile) && p.advForm && !p.note && !p.box, p.advProfile + ' | ' + p.note);
+  await shot(c.page, 'who-asks-advance-promoted-saved.png');
+  await c.ctx.close();
 });
 
 check('E. no page error anywhere', errs.length === 0, errs.slice(0, 4).join(' | '));

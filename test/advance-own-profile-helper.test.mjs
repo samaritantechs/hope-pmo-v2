@@ -46,8 +46,11 @@ test('the card says nobody picks a name on the three request screens, who is rec
   assert.ok(missing && missing.text.length === 380, 'exactly the length it had: ' + (missing && missing.text.length));
   // (handbook Part 334, 26 Dec 2026: customer service picks a name only while it signs in with its one code alone; signed in by Staff ID it is known like everybody else, so the card's
   //  last sentence says so. The card is kept at exactly 380 characters: its length decides which third card rides with it.)
-  for (const part of [/show no name list: you are known by your Staff ID/, /HR's role for you must match Roles & access/, /your team needs a zone on Teams & Staff/, /Admins pick a name; Customer service too unless it signed in by Staff ID/])
+  // (handbook Part 342, 28 Dec 2026: the role on a person's HR record follows the code they sign in with, so the way out of "HR holds another role" is a sign-in, not an edit
+  //  by HR; what is left for HR is the zone. Still exactly 380 characters.)
+  for (const part of [/show no name list: you are known by your Staff ID/, /If it says HR holds another role or zone, sign in again: HR's role follows the code\./, /Else your team needs a zone on Teams & Staff \(its GMO's counts\): ask HR\./, /Admins pick a name; Customer service too unless it signed in by Staff ID/])
     assert.ok(part.test(missing.text), 'the older card says ' + part);
+  assert.ok(!/must match Roles & access/.test(missing.text), 'and no longer sends a person to HR for a role the code gives');
 });
 test('the card is found by the way people ask, by the people who hold the screen, and by nobody else', () => {
   const asked = [

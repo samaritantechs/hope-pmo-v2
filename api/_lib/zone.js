@@ -135,6 +135,22 @@ export function zonesOfTeams(teamRows) {
   return [...new Set((teamRows || []).map(t => K(t && t.zone).replace(/\s+/g, ' ')).filter(Boolean))].sort();
 }
 
+/** THE ONE ZONE A LIST OF TEAMS CARRIES, or why there is none. `held` are team names as an access code spells them; the rows are ALL of Teams & Staff
+    (a GMO's other teams can lie outside the ones a code holds). It is the reading a GMO's code has given its HR record since handbook Part 250
+    (registryZoneFromCode_, portal-core.js), kept here since Part 342 because the sign-in's card rule (card-follows-code.js) asks it too.
+    NEVER A CHOICE: no team held (a code over every team) is no one zone; a team with no zone, by the rule above, could be anybody's, so the list has none;
+    teams of two zones have none. Answers { zone, why, without, zones }: `zone` in capitals with runs of blanks as one, or null with `why`
+    ('all-teams', 'no-zone', 'many-zones'), `without` the teams that have no zone and `zones` the distinct zones found. */
+export function teamsOneZone(teamRows, held) {
+  const names = (Array.isArray(held) ? held : []).map(t => String(t == null ? '' : t).trim()).filter(Boolean);
+  if (!names.length) return { zone: null, why: 'all-teams', without: [], zones: [] };
+  const zoneOf = new Map(teamsZoned(teamRows).filter(t => t && String(t.team || '').trim()).map(t => [K(t.team), K(t.zone).replace(/\s+/g, ' ') || null]));
+  const without = names.filter(t => !zoneOf.get(K(t)));
+  if (without.length) return { zone: null, why: 'no-zone', without, zones: [] };
+  const zones = [...new Set(names.map(t => zoneOf.get(K(t))))].sort();
+  return zones.length === 1 ? { zone: zones[0], why: null, without, zones } : { zone: null, why: 'many-zones', without, zones };
+}
+
 /* THE GMO BESIDE A ZONE, FOR THE LISTS A ZONE IS PICKED FROM: the HR staff screens (handbook Part 247) and the phone's Ripoti (Part 306).
      "those of GMO show them like NORTH - [GMO name, left out here] so that i sort with either remembrance" (15 Dec) and, said again on 20 Dec after the first reading put
      the name into the table's Zone cell: "I meant the select list to have zone and gmo not update in the data table. Since it's export should have everything";
@@ -224,8 +240,11 @@ export function zoneLabel(zones) {
 }
 
 /** The sign-in's answer. One read; a failure or a slow answer is "no zone", never a failed or a
-    held sign-in. `budgetMs` is for the tests; the route uses ZONE_BUDGET_MS. */
-export async function zoneOfSignIn(db, user, budgetMs = ZONE_BUDGET_MS) {
+    held sign-in. `budgetMs` is for the tests; the route uses ZONE_BUDGET_MS. `seen`, when given,
+    is handed the team rows this one read answered with, inside its budget and only then (since
+    handbook Part 342: the rule that makes an HR card follow its code needs the teams' zones at
+    the same sign-in, and must not read them a second time). A `seen` that throws changes nothing. */
+export async function zoneOfSignIn(db, user, budgetMs = ZONE_BUDGET_MS, seen = null) {
   const none = { zone: '', zones: [] };
   let timer;
   try {
@@ -233,6 +252,7 @@ export async function zoneOfSignIn(db, user, budgetMs = ZONE_BUDGET_MS) {
     const read = Promise.resolve(db.from('teams').select(ZONE_READ)).catch(() => null);
     const res = await Promise.race([read, late]);
     if (!res || res.error || !res.data) return none;
+    if (typeof seen === 'function') { try { seen(res.data); } catch (e) { /* the zone is answered all the same */ } }
     return zoneAnswer(user, res.data);
   } catch (e) {
     return none;

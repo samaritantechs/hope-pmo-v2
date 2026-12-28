@@ -104,13 +104,16 @@ async function caseInsensitiveCode(code, db) {
     poll) -- fails soft to null on ANYTHING: the column missing, the table missing, no link set,
     the linked record gone or Inactive. A leader's sign-in must never be slowed or blocked by
     this; at worst, the access code's own name keeps showing, exactly as it always has. */
-export async function linkedStaffName(code, db = supabase) {
+export async function linkedStaffName(code, db = supabase, seen = null) {
   try {
     const { data: link, error: e1 } = await db.from('access_codes').select('staff_id').eq('code', code).maybeSingle();
     if (e1 || !link || !link.staff_id) return null;
-    const { data: row, error: e2 } = await db.from('staff_registry').select('name, status').eq('id', link.staff_id).maybeSingle();
+    // id, role and zone ride the row this has always read (no read added): `seen` is handed the live card, for the rule that makes the card follow the code
+    // (card-follows-code.js, handbook Part 342). The name returned is still for showing only.
+    const { data: row, error: e2 } = await db.from('staff_registry').select('id, name, status, role, zone').eq('id', link.staff_id).maybeSingle();
     if (e2 || !row) return null;
     if (String(row.status || '').trim().toUpperCase() === 'INACTIVE') return null;
+    if (typeof seen === 'function') { try { seen(row); } catch (e) { /* showing the name never depends on it */ } }
     return row.name || null;
   } catch (e) { return null; }
 }
