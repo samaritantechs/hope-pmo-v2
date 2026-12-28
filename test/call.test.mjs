@@ -325,36 +325,50 @@ test('a team mismatch moves the registry to the team the code just proved, never
     'nothing to correct a second time, nothing written a second time');
 });
 
-test('a team mismatch never touches a role that is not Field Officer: a bare "Manager" stays exactly as HR filed it', async () => {
-  // "This login only applies to field officer role" -- the owner (handbook Part 210). 14 Dec
-  // 2026: this exact shape -- a role with NO team at all, just the bare word -- is a real staff
-  // record this registry already holds. Before this test the correction above was keyed only
-  // on "does the trailing part match the team they used", with no check that the role is a
-  // Field Officer's at all -- so the moment such a person ever signed in on ANY team's code,
-  // their own role would have been silently rewritten to "Manager - <that team>".
+/* THE GUARD OF 14 DEC, AS IT STANDS SINCE HANDBOOK PART 342 (28 Dec 2026).
+   "This login only applies to field officer role" -- the owner (Part 210): a team's code is known to the whole team, so a leader who comes through this door must not
+   have their own card rewritten by it. From 14 to 28 Dec the door touched no card whose role word was not Field Officer. The owner's order of 28 Dec ("Some staff had
+   different roles before so when they login with correct Code or code and staff ID, the role sitting in db should update. Since I already gave them the code to use")
+   makes such a card follow the team's code UNLESS a sign-in of the person's own carries their staff ID: that person is a leader, and the guard is kept for them. */
+const ownCode = (id, role) => ({ code: 'OWN-' + role, name: 'A LEADER', role, teams: ['MBAGALA'], tabs: [], staff_id: id });
+
+test('the officers\' door never touches the card of a leader whose own sign-in carries their staff ID: a bare "Manager" stays exactly as HR filed it', async () => {
+  // 14 Dec 2026: this exact shape -- a role with NO team at all, just the bare word -- is a real staff record this registry already holds.
   const t = makeTables();
   t.staff_registry.push({ id: 'MGR01/2026', name: 'A MANAGER', phone: '0788333444', status: 'Active', role: 'Manager' });
+  t.access_codes.push(ownCode('MGR01/2026', 'MANAGER'));
   const db = fakeDb(t);
   const r = await callApi(db, 'api_callRegister', ['dmg', '', '', '', '0788333444', 'KON123', 'MGR01/2026'], NOW);
   assert.equal(r.ok, true);
   assert.equal(r.team, 'KONGOWE', 'the session itself still gets the right team');
   const row = db._dump('staff_registry').find(s => s.id === 'MGR01/2026');
-  assert.equal(row.role, 'Manager', 'a role whose own word is not Field Officer is never corrected');
+  assert.equal(row.role, 'Manager', 'the card of a person who holds a sign-in of their own is never corrected by a team\'s code');
   assert.equal(row.updated_by, undefined, 'no write to the registry at all, not even a timestamp');
 });
 
-test('a team mismatch never mistakes a "Word - ZONE" role for a stale team: a GMO keeps her own zone', async () => {
-  // "GMO - DAR CENTER" reads TEAM-shaped to a plain split on " - ", but DAR CENTER is a zone,
-  // never one of the teams a code is issued for -- so the mismatch test below would have fired
-  // on EVERY sign-in and overwritten her zone with whichever single team's code she used.
+test('the officers\' door never mistakes a "Word - ZONE" role for a stale team: a GMO whose own sign-in carries her staff ID keeps her role and her zone', async () => {
+  // "GMO - DAR CENTER" reads TEAM-shaped to a plain split on " - ", but DAR CENTER is a zone, never one of the teams a code is issued for.
   const t = makeTables();
   t.staff_registry.push({ id: 'GMO01/2026', name: 'A GMO', phone: '0788444555', status: 'Active', role: 'GMO - DAR CENTER', zone: 'DAR CENTER' });
+  t.access_codes.push(ownCode('GMO01/2026', 'GMO'));
   const db = fakeDb(t);
   const r = await callApi(db, 'api_callRegister', ['dgm', '', '', '', '0788444555', 'KON123', 'GMO01/2026'], NOW);
   assert.equal(r.ok, true);
   const row = db._dump('staff_registry').find(s => s.id === 'GMO01/2026');
   assert.equal(row.role, 'GMO - DAR CENTER', 'her role, zone word included, is never touched');
   assert.equal(row.zone, 'DAR CENTER', 'nor is the zone cell itself');
+});
+
+test('a person who had another role and now signs in with their team\'s code: the card becomes a field officer\'s of that team (the owner, 28 Dec)', async () => {
+  // No sign-in of their own carries the staff ID: the team's code is the code they were given to use, so the card follows it.
+  const t = makeTables();
+  t.staff_registry.push({ id: 'WAS01/2026', name: 'WAS A MANAGER', phone: '0788333445', status: 'Active', role: 'Manager - MBAGALA' });
+  const db = fakeDb(t);
+  const r = await callApi(db, 'api_callRegister', ['dwm', '', '', '', '0788333445', 'KON123', 'WAS01/2026'], NOW);
+  assert.equal(r.ok, true);
+  const row = db._dump('staff_registry').find(s => s.id === 'WAS01/2026');
+  assert.equal(row.role, 'Field Officer - KONGOWE', 'the role follows the team\'s code, spelt as the registry spells an officer');
+  assert.equal(row.updated_by, 'HOPE Calls');
 });
 
 test('a team mismatch still picks up a team for a Field Officer who has none on file yet', async () => {

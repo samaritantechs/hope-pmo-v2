@@ -151,10 +151,16 @@ test('a code handed on: the person given it signs in with their own staff ID, wh
    typed by a role that must type it (test/call-staff-id.test.mjs holds the three). And what the door costs now: HR is asked for the ONE card, by its ID. */
 test('the door reads no name: a sign-in under a name with nothing in common asks HR for the one card by its ID, and for nothing more', async () => {
   const db = fakeDb(book());
+  // READS are counted (a select on HR's table), not writes: since handbook Part 342 the card this sign-in proves may be WRITTEN once, to follow the code.
   const from = db.from.bind(db), asked = [];
-  db.from = name => { asked.push(name); return from(name); };
+  db.from = name => {
+    const t = from(name);
+    if (name === 'staff_registry') { const select = t.select.bind(t); t.select = (...a) => { asked.push(a[0]); return select(...a); }; }
+    return t;
+  };
   assert.equal((await signIn(db, 'R1', 'AA/004/2026')).ok, true);
-  assert.equal(asked.filter(n => n === 'staff_registry').length, 1, 'one read of HR (Part 314 read one row more for each word of the name): ' + asked.join(','));
+  assert.equal(asked.length, 1, 'one read of HR (Part 314 read one row more for each word of the name): ' + asked.join(' | '));
+  assert.equal(asked[0], 'id, name, status, role, zone', 'the one row, by its ID: role and zone ride it for the card rule, and no name is asked for');
   await assert.rejects(() => signIn(fakeDb(book()), 'R1', 'ZZ/999/2026'), e => e.message === ID.CALL_ID_UNKNOWN, 'an ID HR does not hold is still refused');
 });
 

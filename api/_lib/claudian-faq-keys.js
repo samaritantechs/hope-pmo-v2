@@ -55,6 +55,9 @@ export const FAQ_KEYS = {
   'leader-staff-id-box': ['staff_id_box', 'kisanduku_cha_staff', 'staff_id', 'unganish', 'linked', 'staff_id_optional', 'hiari_staff_id', 'another_person', 'mtu_mwingine', 'staff_id_empty', 'manager_staff_id', 'meneja_staff_id'],
   // Part 291 (22 Dec): where a GMO reads the Staff ID somebody was told to ask them about.
   'staff-id-for-sign-in': ['staff_id', 'anaambiwa', 'check_with_gmo', 'muulize_gmo', 'safu_ya_id', 'id_column', 'find_staff_id', 'nitaipata', 'where_is_the_id', 'find_it', 'pata_id', 'id_ya_meneja', 'managers_staff_id', 'officers_staff_id'],
+  // Part 342 (28 Dec): every key is a phrase about a role ON THE HR RECORD that changed with nobody editing it, or that follows the code. A lone "role" or "wadhifa" is other answers' word
+  // (Roles & access, the role box of the weekly bonus lists) and is not a key here.
+  'role-follows-code': ['kimebadilika_chenyewe', 'umebadilika_wenyewe', 'chang_by_itself', 'wadhifa_kwenye_hr', 'cheo_kwenye_hr', 'wadhifa_kwenye_rekodi', 'cheo_kwenye_rekodi', 'role_on_hr', 'role_on_an_hr', 'hr_imebadilika', 'hufuata_msimbo', 'follow_the_code', 'rewritten', 'amebadilisha_wadhifa', 'amebadilisha_cheo', 'changed_the_role', 'chang_back', 'wadhifa_umebadilika', 'cheo_kimebadilika'],
   'dash-arrows': ['mshale', 'arrow', 'dashboard', 'dashibodi', 'dashbodi', 'triangle', 'wiki_iliyopita', 'last_week', 'hafifu', 'faint', 'juu_na_chini', 'up_and_down'],
   // Part 262 (21 Dec): the Dashboard card Staff ID yangu / My Staff ID.
   'my-staff-id-card': ['staff_id_yangu', 'my_staff_id', 'kadi_ya_staff_id', 'staff_id_card', 'staff_id', 'unganish', 'linked', 'another_person', 'mtu_mwingine', 'not_in_registry', 'haipo_kwenye_orodha', 'si_active', 'marked_inactive', 'instead_of_my', 'bila_msimbo'],

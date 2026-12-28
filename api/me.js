@@ -6,7 +6,8 @@ import { requireLinkAllowed, evidenceOf } from './_lib/link-gate.js';
 import { requireOwnId } from './_lib/own-id.js';
 import { canSwitchWorkspace } from './_lib/workspace.js';
 import { withoutIdleApprovalTab } from './_lib/adv-approver.js';
-import { zoneOfSignIn } from './_lib/zone.js';
+import { zoneOfSignIn, ZONE_BUDGET_MS } from './_lib/zone.js';
+import { cardFollowsCode } from './_lib/card-follows-code.js';
 import { leaderStarsOfSignIn } from './_lib/stars.js';
 import { lostSeen, lostShownName, LOST_SHOWN_ROLE, LOST_SHOWN_TEAM, WEEK_ASK, weekAsked, weekWord } from './_lib/lost-phone.js';
 
@@ -53,7 +54,8 @@ export default withApi(async (req, res) => {
      Asked for by the sign-in alone (?zone=1): the page's version checks call this route every
      few minutes and must go on reading exactly what they read. Started here and awaited at the
      end, so it runs beside the reads below and the sign-in is not a round trip slower for it. */
-  const zoneAsked = String(req.query.zone || '') === '1' ? zoneOfSignIn(supabase, user) : null;
+  let teamRowsSeen = null;                     // the team rows that one read answered with (inside its budget): for the rule that makes the HR card follow the code, below
+  const zoneAsked = String(req.query.zone || '') === '1' ? zoneOfSignIn(supabase, user, ZONE_BUDGET_MS, rows => { teamRowsSeen = rows; }) : null;
   /* THE 5-STAR WIDGET, beside the name (handbook Part 213): "the 5 star rating already have
      their setting that needs no pilot" -- the owner, 12 Dec 2026. Rides the same ?zone=1 flag
      as the zone above -- it is the same moment, the real sign-in, not the page's own frequent
@@ -71,7 +73,8 @@ export default withApi(async (req, res) => {
      either side never needs a second step. linkedStaffName fails soft to null on a database
      that has not run db/RUN-ME-114, on no link, or on the linked record being gone or
      Inactive -- then the access code's own name keeps showing, exactly as it always has. */
-  const staffNameAsked = String(req.query.zone || '') === '1' ? linkedStaffName(user.code, supabase) : null;
+  let linkedCard = null;                       // the live HR card behind this code, as that same read saw it: for the rule that makes the card follow the code, below
+  const staffNameAsked = String(req.query.zone || '') === '1' ? linkedStaffName(user.code, supabase, card => { linkedCard = card; }) : null;
   /* The approval tab is for the people the routing makes approvers, whatever a role is ticked for
      (adv-approver.js): a department that has its own approver does not draw it for the rest.
      leaveappr reads the exact same routing (the owner's own order: the tunnels are advance's),
@@ -80,6 +83,22 @@ export default withApi(async (req, res) => {
     await withoutIdleApprovalTab(supabase, user, user.tabs), 'leaveappr');
   const open = admin || await isSystemOpen(supabase);
   const linkedName = staffNameAsked ? await staffNameAsked : null;
+  /* THE HR CARD FOLLOWS THE CODE (card-follows-code.js, handbook Part 342): "when they login with correct Code or code and staff ID, the role sitting in db should
+     update. Since I already gave them the code to use" -- the owner, 28 Dec 2026. The portal's sign-in is a login with a code too, so the record the code is LINKED
+     to (never one found by a name) is brought into line here as well, by the WHOLE rule: the role, and the place of a role that is already right (a one-team
+     manager's team, a manager's or a GMO's zone), exactly as at HOPE Calls' sign-in. NO READ IS ADDED TO THE SIGN-IN: the card rode the read that shows HR's
+     name, and the teams rode the read that gives the zone beside the name (zoneOfSignIn hands on the rows it saw, `teamRowsSeen`); that read is collected here
+     as it is at the reply below, so the sign-in waits for nothing it did not already wait for. Only where that read gave no rows (slower than its budget, or
+     failed) and the role itself is about to be written are the teams asked for once more, to give the zone (`readTeams`); a place that could not be read is
+     left as it is until the next sign-in. It never throws; the ADMIN role, a view-only code and a lost phone's code write nothing (the rule's own list); only
+     behind ?zone=1, the real sign-in. A CODE THAT SEVERAL PEOPLE SHARE (own-id.js: `user.ownId`) is not asked here: a link left on such a code from before that
+     rule names no one, and its people's cards are brought into line at HOPE Calls' sign-in, where each types their own staff ID. */
+  if (linkedCard && !user.ownId) {
+    if (zoneAsked) await zoneAsked;
+    await cardFollowsCode(supabase, { card: linkedCard, code: { code: user.code, name: user.name, role: user.role, teams: user.teams }, door: 'portal',
+      ...(teamRowsSeen ? { teamRows: teamRowsSeen } : {}),
+      readTeams: async () => { const { data, error } = await supabase.from('teams').select('team, zone, gmo'); if (error) throw new Error(error.message); return data || []; } });
+  }
   return {
     name: linkedName || user.name,
     role: user.role,

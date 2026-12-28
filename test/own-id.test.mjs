@@ -384,7 +384,11 @@ test('HOPE CALLS\' SIGN-IN NEVER GOES DOWN OVER IT, AND READS NO MORE THAN IT DI
   const bootKeys = core.match(/const BOOT_KEYS = \[[^\]]*\]/)[0];
   assert.equal(/OWN_ID/.test(bootKeys), false, 'the row does not ride boot');
   const uses = core.split('\n').filter(l => /sharedCode_\(|ownIdRoles\(/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/^async function sharedCode_/.test(l)).length;
-  assert.equal(uses, 4, 'the rule is asked in four places of the call door and no more: inside sharedCode_ itself, before a link is written, where a sign-in is about to fail, and at the switch');
+  // FIVE since handbook Part 342 (was four): the fifth is the HR card that follows the code (card-follows-code.js), which must know whether the code is one several
+  // people share before it rewrites anybody's card. It is handed over as a function and asked ONLY where a card is about to be written: the sign-ins counted above
+  // (nothing typed, a good ID with a card already in line) still read Settings once and no more, which the three counts above hold.
+  assert.equal(uses, 5, 'the rule is asked in five places of the call door and no more: inside sharedCode_ itself, before a link is written, where a sign-in is about to fail, at the switch, and where a card is about to be rewritten');
+  assert.ok(core.includes('known: ownIdKept ? true : () => sharedCode_(db, u, nowMs) }'), 'the fifth is a function, asked only where a card is about to be written');
 });
 
 test('THE SWITCH FROM HOPE CALLS TO THE SYSTEM HANDS THE PAIR ACROSS for a shared code\'s handset, and only for it: the code alone for a role that is not named or a handset with no staff ID', async () => {

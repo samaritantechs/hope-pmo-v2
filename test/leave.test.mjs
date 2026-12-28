@@ -336,7 +336,7 @@ test('EVERY WAY A STAFF ID CAN FAIL TO PROVE THE PERSON IS SAID IN WORDS: an Ina
     { code: 'K7', name: 'DEMO OFFICER NONE', role: 'FIELD OFFICER', teams: ['KONGOWE'], staff_id: 'NOPE' });
   const u = (code, name) => ({ code, name, role: 'FIELD OFFICER', teams: ['KONGOWE'], tabs: ['leavereq'] });
   for (const [code, name, why, re] of [['K4', 'DEMO OFFICER GONE', 'unusable', /Inactive or not there/], ['K7', 'DEMO OFFICER NONE', 'unusable', /Ask HR to look at it/],
-    ['K5', 'DEMO OFFICER FAR', 'roster', /another role or zone/], ['K6', 'DEMO OFFICER ELSE', 'roster', /Ask HR to set the right role and zone/]]) {
+    ['K5', 'DEMO OFFICER FAR', 'roster', /another role or zone/], ['K6', 'DEMO OFFICER ELSE', 'roster', /Sign in again \(HOPE Calls, or here with your own code\)[^/]*ask HR to set the right zone\./]]) {
     const db = fakeDb(JSON.parse(JSON.stringify(t)));
     const page = await portalApi(db, u(code, name), 'leaveRequestPage', { staffId: 'S1' }, NOW);
     assert.equal(page.mine, false, code); assert.equal(page.mineWhy, why, code); assert.match(page.mineNote, re, code); assert.ok(page.mineNote.includes(' / '), code + ': both languages');
