@@ -108,7 +108,7 @@ try {
   const admin = await pageOf(ctx, 'admin');
   await signIn(admin, 'ADM1', 'usermgmt', '#acBody');
   const a = await acRow(admin);
-  check('1a. the head: Name, Role, Supervisor, Code, (Edit), Teams', JSON.stringify(a.heads) === JSON.stringify(['Name', 'Role', 'Msimamizi / Supervisor', 'Code', '', 'Teams']), JSON.stringify(a.heads));
+  check('1a. the head: Name, Role, Supervisor, Code, (Edit), Teams', JSON.stringify(a.heads) === JSON.stringify(['Name', 'Role', 'Supervisor', 'Code', '', 'Teams']), JSON.stringify(a.heads));
   check('1b. the twenty-team row has a cell for every heading, the Edit button in the fifth, the twenty teams whole in the last', a.cells === 6 && a.btnCell && a.teamsText === TWENTY.join(', '), a.teamsText.slice(0, 80));
   check('1c. WITHOUT scrolling right the supervisor, the code and the Edit button are on screen', a.scrollLeft === 0 && a.sup.l >= a.box.l && a.btn.r <= a.box.r && a.btn.r <= a.vw && a.codeText === 'GMO20' && a.supText === 'THE ADMIN',
     JSON.stringify({ box: a.box, sup: a.sup, code: a.codeCell, btn: a.btn, vw: a.vw }));
@@ -138,7 +138,7 @@ try {
   });
   const hk = h.heads.filter(x => x && !/^S\/N$|^#$/.test(x));
   check('4a. HOPE Admin\'s list: the head ends with Timu / Teams, after the state, the dates, the letter and the training',
-    hk[hk.length - 1] === 'Timu / Teams' && /Mafunzo \/ Training/.test(hk[hk.length - 2]) && hk.indexOf('Hali / State') >= 0 && hk.indexOf('Hali / State') < hk.length - 2, JSON.stringify(h.heads));
+    hk[hk.length - 1] === 'Teams' && /Training/.test(hk[hk.length - 2]) && hk.indexOf('State') >= 0 && hk.indexOf('State') < hk.length - 2, JSON.stringify(h.heads));
   check('4b. the twenty-team leader\'s row: the twenty teams are the last cell, whole', h.last === TWENTY.join(', ') && h.cells === h.heads.length, h.last.slice(0, 80));
   check('4c. WITHOUT scrolling right the training (the column before the teams) is on screen', h.scrollLeft === 0 && h.beforeLast.r <= h.box.r && h.beforeLast.r <= h.vw, JSON.stringify({ box: h.box, training: h.beforeLast, teams: h.teams, vw: h.vw }));
   await shot(admin, 'teams-last-4-hope-admin.png');
@@ -151,7 +151,7 @@ try {
       rows: Array.prototype.map.call(t.tBodies[0].rows, tr => ({ n: tr.cells.length, name: tr.cells[1].innerText.trim(), last: tr.cells[tr.cells.length - 1].innerText.trim() })) };
   });
   const grace = w.rows.find(r => r.name === 'GRACE GMO');
-  check('5a. the watch\'s head ends Hali / State, Timu / Teams', w.heads[w.heads.length - 1] === 'Timu / Teams' && w.heads[w.heads.length - 2] === 'Hali / State' && w.heads[2] === 'Wadhifa / Role', JSON.stringify(w.heads));
+  check('5a. the watch\'s head ends Hali / State, Timu / Teams', w.heads[w.heads.length - 1] === 'Teams' && w.heads[w.heads.length - 2] === 'State' && w.heads[2] === 'Role', JSON.stringify(w.heads));
   check('5b. every row has a cell for every heading, and the twenty-team leader\'s teams are her last cell', w.rows.length >= 3 && w.rows.every(r => r.n === w.heads.length) && !!grace && /TEAM 01/.test(grace.last) && /TEAM 20/.test(grace.last),
     JSON.stringify(w.rows.map(r => [r.name, r.n, r.last.slice(0, 30)])));
   await shot(admin, 'teams-last-5-watch.png', '#hoaWatchCard');

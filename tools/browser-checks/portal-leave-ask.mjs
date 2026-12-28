@@ -154,7 +154,7 @@ const adm = await signedIn({ code: 'AD1', name: 'THE ADMIN', role: 'ADMIN', team
 await adm.evaluate(() => go('leavereq'));
 await adm.waitForSelector('select[data-arg="staffId"]', { timeout: 8000 });
 await adm.waitForTimeout(300);
-check('an admin is given the list, of staff members and not "your name"', /Mfanyakazi \/ Staff member/.test(await textOf(adm, '#view')) && !/jina lako|your name/i.test(await textOf(adm, '#view')));
+check('an admin is given the list, of staff members and not "your name"', /Staff member/.test(await textOf(adm, '#view')) && !/jina lako|your name/i.test(await textOf(adm, '#view')));
 check('no form fields before a staff member is picked', (await adm.$('#lvStart')) === null && (await adm.$('#lvSubmit')) === null);
 
 // CLICKING THE NAME -- the exact action the owner's report names

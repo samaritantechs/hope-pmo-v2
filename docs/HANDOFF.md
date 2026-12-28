@@ -20987,3 +20987,48 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - **The screen's own words are unchanged** (the buttons still say Download PDF): only the fallback adds a sentence.
 - **No second reader** looked at this change (the project's rule: no reader is started while the owner waits). The planted mistakes are what stood in for one.
 - The one-language switch for the whole system is the next work.
+
+## Part 344 -- "i shouldnt see mixed language nomore": every screen of the portal speaks one language, and the switch at the top decides it everywhere (28 Dec 2026)
+
+**The number.** There is still no Part 337 in this handbook: it is the number Demit's open change gives itself (pull request 1060; Part 338's first paragraph says what happens when it is merged). It was still open and not merged when this Part was written.
+
+**1. What came.** The owner, 28 Dec 2026, while the staff record's role (Part 342) was being built: "i think as per agreement i shouldnt see mixed language nomore", and a moment later "THE whole system : and multi language switch on top is one that works". The same day, before it: "Have the headers in English only and I fact build the Sw and English tables so someone who needs sw the top switch should work. And that's how simple I'll be determining which vocabs to change" · "The language issue is a whole system issue.. so going foward we really have a two language standard that's not mixed but my loan vocabs in English shouldn't change" · "On the language models in both en and sw try to mantain the loan vocabs I already had that people are familiar with".
+
+**2. What there was.** Part 338 had brought over the list card of every screen, and Part 340 the three Weekly bonus screens and the leaders' Accommodation tab. Everything else, the server's own messages and the saved files included, still said both languages in one text. Moving the rest by hand, screen by screen, would have left the system mixed for many more changes, and the owner had asked for the whole of it now.
+
+**3. Built.**
+- **One cutter, `public/mod/lang.js`**, loaded by `public/app.html` before anything is drawn. One observer on the page cuts every two-language text to the language of the EN / SW switch the moment it is put on the page, before it is painted: the screens of the page and of its modules, what the server answers, hints, list headings and choices, the questions a button asks, and the CSV and Excel files the page saves (a CSV keeps the mark Excel reads it by).
+- **It knows a pair from a table, never from the slash alone** ("Status / Disb", "PAID / OVERPAID" and "12 / 146" are not two languages). `tools/language-cut/build.mjs` reads every source (the page, its modules, the server), finds the two halves of each text, replays every one of them through the cutter in both languages and writes the table into `lang.js`: 12,317 texts; a pair with no value inside is kept as two numbers, not as words. A text the table does not know stays as it is written: mixed, never garbled.
+- **`tools/language-cut/data/by-hand.json`** holds what had one language only ("leo", "Siku 3") and the sentences whose two halves did not say the same: the Swahili is always the screen's own words, the English is this chat's. `partial` and `terse` there are the judgements of 3 below.
+- **The words cut away are remembered on the page**, so one press turns the whole page over, the menu and the bars too; the screen itself is drawn again as before, and asks first when something typed is not saved (Part 338).
+- **Nothing is lost by the switch.** Many messages had a short Swahili line beside a long English explanation ("Hawajaondolewa." beside what was wrong and what to do): in Swahili that would have hidden the rest. Where the Swahili says only part (fewer sentences and under two thirds of the length, judged one by one for the exceptions), Swahili shows the whole English instead: about fifty messages, the list of them printed by `node tools/language-cut/build.mjs --out <dir>` (the `partial` lines) and `by-hand.json`. They are the first ones to give Swahili to.
+- **Nothing a person typed is changed**, and a choice in a list keeps what it means (a choice written without a value is given its old text as its value before the words are cut).
+- **Written through `t()`**, where a phrase had to be one: the HOPE Calls slide's title, the three small words of the fraud search lines, the date line of Expected Repayment.
+- **Put right on the way:** the two Settings buttons that read their state from the words on the screen (the system's open switch, the HOPE Loan switch) read it from the card's own mark; the refusals of the accommodation and points settings name each box in the sentence's own language; full stops that a few two-language texts were missing; the Legal recovery card's "owed" reads *walidaiwa* in Swahili, the word the phone-recovery card already used; the two merge buttons of HR staff data are finger-sized.
+- **The helper** (the standing order of 1 Dec): the card `admin-language-switch` and the ready answer `language-switch` now say the whole portal follows the switch, and what does not yet.
+- `BUILD 2026-12-28-e`.
+
+**4. The rules a chat keeps.**
+- After changing any text of the page, a module or the server, run `node tools/language-cut/build.mjs` and commit the table with it: `test/language-cut.test.mjs` fails when it is behind. `by-hand.json` is where a line that has one language only is written out; the builder names a line it can no longer find. "How comes this text is not cut?": `node tools/language-cut/probe.mjs "<the text>"`.
+- A new screen is still written the Part 338 way (English through `t()`, its Swahili in a table). The cutter is for the screens written before it, never a reason to write "Swahili / English" again.
+- Nothing decides anything by reading the words on the screen: the switch changes them.
+- Where a screen calls `t()`, nothing else is named `t` (a test reads the page and every module: inside one screen's function a figure was named `t`, and the screen broke).
+- Printed letters and contracts, messages sent to customers, the lost phone's message and what people type are never cut.
+
+**5. Readings that are mine.**
+- "THE whole system" is taken as the portal first, where the switch is; HOPE Calls and the Upload page get the same switch next.
+- What was only ever written in one language stays in it: many menu names and labels are English in Swahili too. The owner's words for them, or the suggested Swahili of 25 Nov, would fill them.
+- The words the screens keep in both languages read the same (the follow-up statuses, Rejesho, C1 LEO and the rest of the list in `by-hand.json`; Sales, Collection and Recovery).
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`, and no new question to the server: one new script file for the portal (184 KB, 78 KB as it travels), fetched once for each version and kept by the browser. Cutting takes about a microsecond for each piece of text (50,000 pieces in 58 ms here), and only what is put on the page is cut: nothing a person would feel. HOPE Calls, the Upload page and the Android app are untouched.
+
+**7. Checked.**
+- **`tools/browser-checks/portal-one-language.mjs`** (new): the real page against the real server over made-up people. All 69 screens opened in English, then in Swahili, then back: no line joins two languages, no Swahili word is left in English, every screen changes at one press and comes back at the second, a typed box and a list's meaning are left as they were, the CSV keeps its mark and one language, a delete question is in one language, and a pair nobody has seen is caught. 13 of 13.
+- **The other kept browser checks** (103 in all, each against the real page in a real browser) passed at their last run. Most of those that failed on the way had read both languages at once and were brought to the one language; what else they found was put right.
+- `npm test`: 4,980 of 4,980 (the older tests that read both languages at once were brought to the one language); `node tools/language-cut/build.mjs --check` clean.
+
+**8. Not done, and said.**
+- **HOPE Calls, the Upload page, the front page, the HOPE Loan pages, the printed letters and PDFs, the approve-by-email page, messages that are sent (push, SMS, email), text copied out for WhatsApp and the Android app's own screens have no switch** and stay as they were.
+- About fifty messages show in full English in Swahili (3 above), because their Swahili only ever said part of them.
+- A few rare sentences still show one English sentence in Swahili (a note about a leader's day, the note under the abnormal payments' step setting).
+- No second reader looked at this change (the project's rule: no reader is started while the owner waits). The walk over every screen is what stood in for one.

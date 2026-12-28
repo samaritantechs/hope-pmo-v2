@@ -119,10 +119,10 @@ await page.evaluate(() => go('legal'));
 await page.waitForSelector('#newNotice', { timeout: 8000 });
 await page.waitForTimeout(300);
 const bar = await page.evaluate(() => document.getElementById('view').textContent);
-check('the register says download, not print', /kupakua PDF/.test(bar) && !/Save as PDF/.test(bar) && !/kuchapisha/.test(bar));
+check('the register says download, not print', /download its PDF/.test(bar) && !/kupakua/.test(bar) && !/Save as PDF/.test(bar) && !/kuchapisha/.test(bar));
 await page.evaluate(() => lgDetails(S.rows[0]));
 await page.waitForSelector('#lgDoPrint', { timeout: 4000 });
-check('the details pane\'s button is Download PDF', /Pakua PDF/.test(await page.evaluate(() => document.getElementById('lgDoPrint').textContent)));
+check('the details pane\'s button is Download PDF', /^Download PDF$/.test((await page.evaluate(() => document.getElementById('lgDoPrint').textContent)).trim()));
 // "Replace Marejesho / Paid (of 12) with DS (default summary)": the deck's D.S, no paid-of-12 count.
 const pane = await page.evaluate(() => document.body.textContent);
 check('the details pane shows DS (default summary) and no paid-of-12 count', /DS \(default summary\)\s*3\/12/.test(pane) && !/\(of 12\)/.test(pane) && !/Marejesho \/ Paid/.test(pane),
@@ -232,7 +232,7 @@ await page.fill('#lgQ', '22171109841');
 await page.click('#lgLoad');
 await page.waitForSelector('#lgGo', { timeout: 8000 });
 const goLabel = await page.evaluate(() => document.getElementById('lgGo').textContent);
-check('the issue button says Issue & download PDF, with no print-dialog note', /pakua PDF/.test(goLabel) && !/Save as PDF/.test(await page.evaluate(() => document.getElementById('lgPrev').textContent)), goLabel);
+check('the issue button says Issue & download PDF, with no print-dialog note', /^Issue & download PDF$/.test(goLabel.trim()) && !/Save as PDF/.test(await page.evaluate(() => document.getElementById('lgPrev').textContent)), goLabel);
 const prev = await page.evaluate(() => document.getElementById('lgPrev').textContent);
 check('the preview shows DS (default summary), not a paid-of-12 count', /DS \(default summary\)\s*3\/12/.test(prev) && !/\/ 12/.test(prev) && !/Marejesho \/ Paid/.test(prev), prev.slice(0, 160));
 const [dl3] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#lgGo')]);

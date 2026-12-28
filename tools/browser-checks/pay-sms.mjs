@@ -352,11 +352,11 @@ async function drawerOf(page, ref) {
   // ---- 7. a phone's browser
   const p = await openPortal({ label: 'phone browser', ua: PHONE_UA, width: 390 });
   let m = await drawerOf(p.page, '501');
-  check('7 in a phone\'s browser the drawer has ONE payment-steps link, in a row "Hatua za malipo / Payment steps" right under the customer\'s number',
-    m && m.nSms === 1 && m.rowLabel === 'Hatua za malipo / Payment steps' && m.prevLabel === 'Contact', JSON.stringify(m && [m.nSms, m.rowLabel, m.prevLabel, m.labels]));
+  check('7 in a phone\'s browser the drawer has ONE payment-steps link, in a row "Payment steps" (the portal opens in English) right under the customer\'s number',
+    m && m.nSms === 1 && m.rowLabel === 'Payment steps' && m.prevLabel === 'Contact', JSON.stringify(m && [m.nSms, m.rowLabel, m.prevLabel, m.labels]));
   const pb = bodyOf(m.href) || {};
   check('7 it is addressed to the customer\'s number and carries the owner\'s six lines with the customer\'s REF, exactly', pb.to === '+255714000501' && pb.once === STEPS('501') && pb.twice === STEPS('501') && !/#/.test(m.href), JSON.stringify(m.href));
-  check('7 it says SMS and tells what it does in both languages', /SMS/.test(m.label) && /hatua za malipo/.test(m.tip) && /payment steps/.test(m.tip) && m.aria === m.tip, JSON.stringify([m.label, m.tip]));
+  check('7 it says SMS and tells what it does, in the language of the page alone', /SMS/.test(m.label) && /payment steps/.test(m.tip) && !/hatua za malipo| \/ /.test(m.tip) && m.aria === m.tip, JSON.stringify([m.label, m.tip]));
   check('7 it is a finger high (44 pixels or more), inside the card, and the page does not run sideways', m.h >= 44 && m.w >= 44 && m.inside === true && m.overflow === false, JSON.stringify([m.h, m.w, m.inside, m.overflow]));
   check('7 its words stand out from its background in the light theme', contrast(m.color, m.bg) >= 4.5, JSON.stringify([m.color, m.bg, contrast(m.color, m.bg).toFixed(2)]));
   check('7 drawing the row asks the server for nothing more than the drawer already asked', JSON.stringify(ASKED.slice().sort()) === JSON.stringify(asked.sort()), JSON.stringify([asked, ASKED]));

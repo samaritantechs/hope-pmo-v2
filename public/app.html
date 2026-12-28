@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>HOPE PMO — Portal</title>
+<script src="/mod/lang.js?v=2026-12-28-e"></script>
 <style>
   :root{--zebra:#F3F6FB;--b950:#081C4A;--b900:#0B2A6B;--b800:#10357F;--b700:#1D4ED8;--b600:#2563EB;--b500:#3B82F6;--b300:#93C5FD;--b100:#DBEAFE;--b50:#EFF6FF;
         --bg:#F6F8FC;--card:#FFF;--ink:#0F172A;--mut:#64748B;--soft:#94A3B8;--line:#E2E8F0;
@@ -990,7 +991,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-28-d';
+var BUILD = '2026-12-28-e';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2149,7 +2150,7 @@ function pushBarDraw_(kind, note){
            : tab === 'imprep' ? ['kila imprest iliyoidhinishwa inayosubiri malipo', 'every approved imprest waiting to be paid']
            : tab === 'impchk' ? ['kila retirement inayosubiri kukaguliwa', 'every retirement waiting to be checked']
            : ['kila hatua ya ombi lako la imprest', 'every step of your own imprest request'];
-  var lead = '<b>Ruhusu arifa za imprest kwenye simu hii / Allow imprest alerts on this phone.</b> '
+  var lead = '<b>Ruhusu arifa za imprest kwenye simu hii. / Allow imprest alerts on this phone.</b> '
     + 'Utaarifiwa ' + what[0] + ' hata mfumo ukiwa umefungwa. / You will be told of ' + what[1] + ' even with the system closed.';
   var body = '', btns = '';
   if (kind === 'ask') btns = '<button class="btn sm good" id="pushBarOn">Ruhusu / Allow</button>';
@@ -3336,7 +3337,8 @@ function saveJpg(el){
 var STR = {
   sw: { nothing:'Hakuna cha kupakua.', jpgfail:'Imeshindikana kutengeneza picha.', saved:'Imehifadhiwa.',
         'List':'Orodha', 'Search this list':'Tafuta kwenye orodha hii', 'Showing {a} of {b}':'Inaonyesha {a} kati ya {b}', 'TOTAL':'JUMLA', 'Nothing here yet.':'Hakuna taarifa.',
-        'Change the language now? Unsaved typing on this screen will be cleared.':'Lugha ibadilishwe sasa? Ulichoandika kwenye skrini hii bila kuhifadhi kitafutwa.' },
+        'Change the language now? Unsaved typing on this screen will be cleared.':'Lugha ibadilishwe sasa? Ulichoandika kwenye skrini hii bila kuhifadhi kitafutwa.',
+        'Expected for':'Expected ya', 'none today':'leo hakuna' },
   en: { nothing:'Nothing to download.', jpgfail:'Could not build the picture.', saved:'Saved.' }
 };
 function t(k){ return (STR[S.lang] || STR.sw)[k] || k; }
@@ -3538,7 +3540,7 @@ function paintNow_(){
     + ' <button class="btn sm ghost" data-csv="mainCard">CSV</button></span></div>'
     + tableSearchHtml_()
     + tableHtml(rows, S.cols, ONROW)
-    + (S.foot ? '<div class="tblfoot">'+t('Showing {a} of {b}').replace('{a}',rows.length).replace('{b}',S.rows.length)+' · '+esc(S.foot)+'</div>' : '')
+    + (S.foot ? '<div class="tblfoot">'+t('Showing {a} of {b}').replace('{a}',rows.length).replace('{b}',S.rows.length)+' · <span>'+esc(S.foot)+'</span></div>' : '')
     + '</div>';
   /* A view that sets S.foldMain gets its whole Orodha / List behind the same open/close chip
      the Settings sections use -- for the screens where the boards are the read and the raw
@@ -4927,12 +4929,12 @@ VIEWS.expected = function(){
   var weekOf = S.args.weekOf || '';
   return srv('expectedDay', {weekday:wd, type:type, weekOf:weekOf}).then(function(d){
     S.args.weekday = d.weekday;
-    var t = d.totals;
+    var tt = d.totals;
     HEAD = '<div class="kpis">'
-      + kpi('Expected ' + (WDFULL[d.weekday] || d.weekday), money(t.expected), money(t.installments) + ' installments')
-      + kpi('Collected', money(t.collected), 'PAID/OVERPAID = installment · UNDERPAID = expected − arrears', 'good')
-      + kpi('Uncollected', money(t.uncollected), money(t.unpaid)+' unpaid · '+money(t.underpaid)+' underpaid', 'bad')
-      + kpi('Collection', pct(t.pct), money(t.paid) + ' paid/overpaid')
+      + kpi('Expected ' + (WDFULL[d.weekday] || d.weekday), money(tt.expected), money(tt.installments) + ' installments')
+      + kpi('Collected', money(tt.collected), 'PAID/OVERPAID = installment · UNDERPAID = expected − arrears', 'good')
+      + kpi('Uncollected', money(tt.uncollected), money(tt.unpaid)+' unpaid · '+money(tt.underpaid)+' underpaid', 'bad')
+      + kpi('Collection', pct(tt.pct), money(tt.paid) + ' paid/overpaid')
       + '</div>'
       /* THE SAME WEEK BAR THE DASHBOARD, WEEKLY REPORT AND COMMISSION ALREADY STAND ON --
          "expected repayment nav needs weekly forward and backward too". Picks the Monday this
@@ -4948,11 +4950,11 @@ VIEWS.expected = function(){
          somebody adding up the list would find it short and go looking for a bug.
          Shown only when there IS a correction on this deck; silence means the register is empty
          for this day, which is the ordinary case and needs no row. */
-      + ((t.adjusted ? '<div class="note" style="padding:6px 10px;font-size:12px;line-height:1.35">'
+      + ((tt.adjusted ? '<div class="note" style="padding:6px 10px;font-size:12px;line-height:1.35">'
           + 'Makusanyo yanajumuisha Iliyonasia / Collected includes Iliyonasia &middot; '
-          + 'deki / deck <b>' + money(t.deckCollected) + '</b> (' + pct(t.deckPct) + ')'
-          + ' + iliyonasia <b>' + money(t.adjusted) + '</b>'
-          + ' = <b>' + money(t.collected) + '</b> (<b>' + pct(t.pct) + '</b>)'
+          + 'deki / deck <b>' + money(tt.deckCollected) + '</b> (' + pct(tt.deckPct) + ')'
+          + ' + iliyonasia <b>' + money(tt.adjusted) + '</b>'
+          + ' = <b>' + money(tt.collected) + '</b> (<b>' + pct(tt.pct) + '</b>)'
           + '</div>' : ''))
       /* ONE SLIM RED LINE, AND ONLY WHEN THE LIST IS NOT TODAY'S.
          "i missed the banner ... the banner is always too long just pass a single slim red row"
@@ -4968,9 +4970,9 @@ VIEWS.expected = function(){
          from a notice that has stopped working. */
       + '<div class="note ' + (d.isToday ? 'good' : 'bad') + '" '
         + 'style="padding:6px 10px;font-size:12px;line-height:1.35">'
-        + 'Expected ya <b>' + esc(d.date || '—') + '</b>'
+        + t('Expected for') + ' <b>' + esc(d.date || '—') + '</b>'
         + (d.weekday ? ' (' + esc(d.weekday) + ')' : '')
-        + (d.isToday ? '' : ' &middot; leo hakuna')
+        + (d.isToday ? '' : ' &middot; ' + t('none today'))
         + '</div>'
       + '<div class="pills">' + d.weekdays.map(function(w){
           return '<button class="pill'+(w===d.weekday?' on':'')+'" data-wd="'+w+'">'+w
@@ -4990,10 +4992,10 @@ VIEWS.expected = function(){
       {key:'todays_status', label:'Status', kind:'chip', chip:function(r){ return chipFor(r.todays_status); }},
       col('arrears','Arrears','money'), col('balance','Balance','money'), col('zone','Zone')];
     ONROW = openFollowup;
-    S.foot = 'Expected: TZS '+money(t.expected)+' · Collected: TZS '+money(t.collected)
-      + ' · Uncollected: TZS '+money(t.uncollected)+' · Collection: '+pct(t.pct)
-      + (t.adjusted ? ' · incl. Iliyonasia TZS '+money(t.adjusted)
-          +' (deck TZS '+money(t.deckCollected)+' · '+pct(t.deckPct)+')' : '');
+    S.foot = 'Expected: TZS '+money(tt.expected)+' · Collected: TZS '+money(tt.collected)
+      + ' · Uncollected: TZS '+money(tt.uncollected)+' · Collection: '+pct(tt.pct)
+      + (tt.adjusted ? ' · incl. Iliyonasia TZS '+money(tt.adjusted)
+          +' (deck TZS '+money(tt.deckCollected)+' · '+pct(tt.deckPct)+')' : '');
   });
 };
 function chipFor(s){
@@ -6343,7 +6345,7 @@ VIEWS.restructure = function(){
       + kpi('Approved', money(d.approved), null, 'good')
       + kpi('Rejected', money(d.rejected), null, d.rejected?'bad':'')
       + '</div>'
-      + '<div class="note">Wanaostahili / eligible: defaulters with <b>'+st.minDc+'+</b> missed installments (DC)'
+      + '<div class="note">Wanaostahili / Eligible: defaulters with <b>'+st.minDc+'+</b> missed installments (DC)'
       + ' · upeo / max <b>'+st.maxInstallments+'</b> weekly installments ('+st.maxMonths+' months)'
       + ' · riba mpya / new interest <b>'+st.interestPct+'%</b> on the remaining'
       + ' · wanaoidhinisha / approvers: <b>'+esc(st.approvers.join(', '))+'</b> (Settings).</div>'
@@ -6447,8 +6449,8 @@ function lgWeekCard_(lg){
         /* pct() takes the percentage as the server sends it (36.2 -> "36%"); dividing by a hundred first was showing
            "(0%)" beside every week's figure. */
         ? 'wiki / week TZS ' + money(wkRec || 0) + (wkPct != null ? ' (' + pct(wkPct) + ')' : '') + mix
-          + ' · ' + money(lg.customers || 0) + ' wenye notisi / noticed · owed TZS ' + money(wkOwed || 0)
-        : esc(mon) + ' → ' + esc(lg.sun || '') + mix + (dash ? ' · ' + money(lg.customers || 0) + ' wenye notisi / noticed' : '') + ' · owed TZS ' + money(wkOwed || 0))
+          + ' · ' + money(lg.customers || 0) + ' wenye notisi / noticed · walidaiwa / owed TZS ' + money(wkOwed || 0)
+        : esc(mon) + ' → ' + esc(lg.sun || '') + mix + (dash ? ' · ' + money(lg.customers || 0) + ' wenye notisi / noticed' : '') + ' · walidaiwa / owed TZS ' + money(wkOwed || 0))
       + (noCalls ? ' · ⚠ simu hazijajumuishwa / calls not included' : '')
       + ' · bofya kuona orodha / tap for the list' + home;
   var title = dash ? (cur ? 'Legal recovery' : 'Legal recovery — wiki iliyopita / past week') + (gt ? ' · notisi + simu / notices + calls' : '')
@@ -8065,7 +8067,7 @@ function wireForms(){
   if (sgOfficerLoc) sgOfficerLoc.onclick = function(){ go('officerloc'); };
   var so = document.getElementById('soToggle');
   if (so) so.onclick = function(){
-    var open = document.getElementById('soState').textContent.indexOf('OPEN') >= 0;
+    var open = document.getElementById('soState').classList.contains('ok');
     if (open && !confirm('Funga mfumo kwa watumiaji wote? Watabaki na HOPE Calls pekee.\n\n'
       + 'Close the system for everybody? They keep HOPE Calls only.')) return;
     so.disabled = true; so.textContent = 'Inabadili…';
@@ -8101,7 +8103,7 @@ function wireForms(){
      presenter to sign out and back in in front of a room. */
   var hl = document.getElementById('hlToggle');
   if (hl) hl.onclick = function(){
-    var shown = document.getElementById('hlState').textContent.indexOf('SHOWN') >= 0;
+    var shown = document.getElementById('hlState').classList.contains('ok');
     hl.disabled = true; hl.textContent = 'Inabadili…';
     srv('settingSet', { key: 'HOPELOAN_VISIBLE', value: shown ? 'NO' : 'YES' })
       .then(function(){ return fetch('/api/me?code=' + encodeURIComponent(S.code) + '&via=' + hopeVia_()).then(readJson_); })

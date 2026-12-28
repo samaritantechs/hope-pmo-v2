@@ -187,9 +187,9 @@ await section('2 open', async () => {
   }));
   check('2 the notes stand newest first and the switched-off note is not there', v.cards[0] === 'Kupiga simu za portfolio' && /Old note/.test(v.cards[1] || '') && !v.cards.some(c => /switched-off/.test(c)), JSON.stringify(v.cards));
   check('2 a note whose title carries markup is drawn as TEXT: no element made, nothing run', v.imgs === 0 && v.xss === undefined, JSON.stringify([v.imgs, v.xss]));
-  check('2 the form says whose it is (the handset\'s name and team)', v.cards.some(c => /Maoni yako/.test(c) && /ASHA MFANO/.test(c) && /KONGOWE/.test(c)), JSON.stringify(v.cards));
+  check('2 the form says whose it is (the handset\'s name and team)', v.cards.some(c => /Your feedback/.test(c) && !/Maoni yako/.test(c) && /ASHA MFANO/.test(c) && /KONGOWE/.test(c)), JSON.stringify(v.cards));
   check('2 the four fixed categories', JSON.stringify(v.options) === JSON.stringify(CATS), JSON.stringify(v.options));
-  check('2 a button on each note, a Send button, and no table of rows', v.buttons.filter(b => /Toa maoni kuhusu hili/.test(b)).length === 2 && v.buttons.some(b => /Tuma \/ Send/.test(b)) && v.rows === 0, JSON.stringify([v.buttons, v.rows]));
+  check('2 a button on each note, a Send button, and no table of rows', v.buttons.filter(b => /Give feedback on this/.test(b)).length === 2 && v.buttons.some(b => b === 'Send') && v.rows === 0, JSON.stringify([v.buttons, v.rows]));
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'training-desktop.png') }); }
   await ctx.close();
 });
@@ -203,7 +203,7 @@ await section('3 send', async () => {
   await page.waitForTimeout(150);
   check('3 an empty message is told at once and asks the server nothing', asked.filter(a => a[0] === 'foFeedbackSend').length === 0 && /Type a message/.test(await page.evaluate(() => (document.getElementById('toast') || {}).textContent || '')));
   // choose the first note's button ("Old note" is the second card: press the second Toa maoni button)
-  await page.evaluate(() => { const b = [...document.querySelectorAll('#view button')].filter(x => /Toa maoni kuhusu hili/.test(x.textContent)); b[1].click(); });
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#view button')].filter(x => /Give feedback on this/.test(x.textContent)); b[1].click(); });
   await page.waitForTimeout(150);
   const about = await page.evaluate(() => ({ shown: !document.getElementById('ftnAbout').classList.contains('hide'), title: (document.getElementById('ftnAboutTitle') || {}).textContent }));
   check('3 pressing a note names it above the box (its title as text)', about.shown && /Old note/.test(about.title) && /<img/.test(about.title), JSON.stringify(about));
@@ -222,7 +222,7 @@ await section('3 send', async () => {
   check('3 the register row has the REGISTERED HANDSET\'s team and name, the category, the trimmed message and the note it was about', rows.length === 1 && rows[0].team === 'KONGOWE' && rows[0].officer_name === 'ASHA MFANO' && rows[0].category === 'Wasiwasi / Concern' && rows[0].message === 'The app is slow in the field' && rows[0].training_id === 'n-old', JSON.stringify(rows));
   const after = await page.evaluate(() => ({ msg: document.getElementById('ftnMessage').value, about: !document.getElementById('ftnAbout').classList.contains('hide'), btn: document.getElementById('ftnSend').disabled,
     toast: (document.getElementById('toast') || {}).textContent || '' }));
-  check('3 afterwards the box is cleared, the note is unchosen, the button is back and the person is thanked', after.msg === '' && after.about === false && after.btn === false && /Asante, maoni yamepokelewa/.test(after.toast), JSON.stringify(after));
+  check('3 afterwards the box is cleared, the note is unchosen, the button is back and the person is thanked', after.msg === '' && after.about === false && after.btn === false && /^Thank you, your feedback was received\.$/.test(after.toast), JSON.stringify(after));
   await ctx.close();
 });
 

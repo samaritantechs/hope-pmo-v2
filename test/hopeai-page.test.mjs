@@ -40,7 +40,7 @@ function load(srvAnswers = {}) {
   const calls = [], painted = [], drawn = [], toasts = [], downloads = [], confirms = [], renders = [], loaded = [];
   const els = { haExpBtn: { disabled: false, textContent: '' }, haClrBtn: { disabled: true }, haExpNote: { innerHTML: '' } };
   const win = {
-    S: { args: {}, filters: {} }, VIEWS: {}, BOARDS: {}, HEAD: '', ONROW: null,
+    S: { args: {}, filters: {}, lang: 'sw' }, VIEWS: {}, BOARDS: {}, HEAD: '', ONROW: null,     // the switch: these read the Swahili
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => Math.round(Number(n) || 0).toLocaleString('en-US'),
     col: (key, label, kind) => ({ key, label, kind: kind || 'text' }),
@@ -90,7 +90,7 @@ test('OPENING THE TAB ASKS THE SERVER ONCE, for the last seven days, today inclu
   assert.equal(k[3][2], 'tokens 3,640', 'tokens in and out of every chat');
   deq(win.S.rows[1], { thread: 'k-1:2026-11-25', day: '2026-11-25', lastAt: '2026-11-25T06:20:00Z', source: 'portal', name: 'JUMA G', role: 'MANAGER', zone: 'DAR CENTER',
     teams: 'KONGOWE, MBAGALA', n: 3, ai: 2, faq: 1, none: 0, held: 0, tokens: 2600, behind: true, first: 'Je, nifanye nini leo?', _t: win.S.rows[1]._t });
-  assert.equal(win.S.rows[0].first, 'Maswali ya kawaida / Ready: Simu ya portfolio ni nini?; Malengo ya kampuni ni yapi?', 'a chat of ready questions only names two of them in Swahili');
+  assert.equal(win.S.rows[0].first, 'Maswali ya kawaida / Ready: Simu ya portfolio ni nini?; Malengo ya kampuni ni yapi?', 'a chat of ready questions only names two of them, in the switch\'s language');
   assert.equal(win.S.rows[2].held, 1, 'a limit hit counts as held');
   assert.equal(win.S.fit, 'words', 'fourteen columns: the list wraps to the card on a laptop, at spaces only, so the first question is in sight and no short column is squeezed to a few letters');
   const chip = key => win.S.cols.find(c => c.key === key);
@@ -125,6 +125,14 @@ test('EVERY PICK IS A REPAINT, NOT A REQUEST: the filters narrow the list, the c
   assert.ok(painted.length >= 12 && painted.every(x => x === true), 'each pick repaints');
 });
 
+test('THE READY QUESTIONS FOLLOW THE EN / SW SWITCH: in English when the page is in English', async () => {
+  const { win } = load({ claudianChats: ANSWER() });
+  win.S.lang = 'en';
+  await win.VIEWS.hopeai();
+  assert.equal(win.S.rows[0].first, 'Maswali ya kawaida / Ready: What is a portfolio call?; What are the company targets?');     // the words before the colon are cut on the page (public/mod/lang.js)
+  assert.equal(win.__boards.haFaq.rows[0].question, 'What is a portfolio call?');
+});
+
 test('THE BOARDS UNDER THE LIST ARE THE LIST, SUMMED: by role, by team, by day and the ready questions tapped, each total equal to the counters', async () => {
   const { win } = load({ claudianChats: ANSWER() });
   await win.VIEWS.hopeai();
@@ -142,9 +150,9 @@ test('THE BOARDS UNDER THE LIST ARE THE LIST, SUMMED: by role, by team, by day a
   // by team: a person with several teams is under each, "ALL" is its own line, and a trailing "+3" is a count not a team
   const teams = Object.fromEntries(B.haTeam.rows.map(r => [r.team, r.chats]));
   deq(teams, { KONGOWE: 2, MBAGALA: 1, TEMEKE: 1, 'ALL (timu zote / every team)': 1 });
-  // the ready questions: taps and chats, most tapped first, in both languages
+  // the ready questions: taps and chats, most tapped first, in the switch's language
   deq(B.haFaq.rows.map(r => [r.id, r.taps, r.chats]), [['portfolio-call', 2, 1], ['improve', 1, 1], ['targets', 1, 1]].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])));
-  assert.equal(B.haFaq.rows[0].question, 'Simu ya portfolio ni nini? / What is a portfolio call?');
+  assert.equal(B.haFaq.rows[0].question, 'Simu ya portfolio ni nini?');
   assert.equal(B.haFaq.total.taps, 4);
   assert.equal(B.haRole.sub, '2026-11-19 → 2026-11-25');
 });
@@ -235,7 +243,7 @@ test('ONE CHAT IN FULL: tapping a row asks for that thread; the drawer shows who
   deq(b.cols.map(c => c.key), ['at', 'mode', 'q', 'a', 'tokensIn', 'tokensOut', 'ms', 'behind', 'ready', 'note']);
   assert.equal(b.cols.find(c => c.key === 'ready').label, 'Jibu la kawaida kwa / Ready answer to');
   assert.equal(b.rows[0].a, 'Piga simu.\nAngalia malengo.'); assert.equal(b.rows[1].a, '(jibu la kawaida / ready answer)'); assert.equal(b.rows[0].mode, 'AI');
-  assert.equal(b.rows[1].ready, 'Nifanye nini ili kufikia malengo? / What should I do to reach the targets?', 'the ready question, in both languages');
+  assert.equal(b.rows[1].ready, 'Nifanye nini ili kufikia malengo?', 'the ready question, in the switch\'s language');
   assert.equal(b.rows[0].ready, '', 'a model answer names no ready question'); assert.equal(b.rows[2].ready, '');
 });
 
@@ -461,7 +469,7 @@ test('A TYPED QUESTION WITH THE AI OFF (handbook Part 163): the ready answers fo
   w2.win.haOpen_('k-5:2026-11-25'); await new Promise(r => setImmediate(r));
   const h = w2.drawn[0].html;
   assert.ok(h.includes('JIBU LA KAWAIDA / READY ANSWER') && h.includes('HAKUNA JIBU / NO ANSWER'), 'both kinds are named');
-  assert.ok(h.includes('Jibu la swali la kawaida / Ready answer to:') && h.includes('Nifanye nini ili kufikia malengo? / What should I do to reach the targets?'), 'the ready question a typed one found is named');
+  assert.ok(h.includes('Jibu la swali la kawaida / Ready answer to:') && h.includes('Nifanye nini ili kufikia malengo?') && !h.includes('What should I do to reach the targets?'), 'the ready question a typed one found is named, in the switch\'s language');
   assert.ok(h.includes('Anza na simu za portfolio.'), 'the answer the person was given');
   assert.ok(h.includes('Hakuna jibu la kawaida lililofaa. / No ready answer fitted.'), 'a question nothing fitted says so');
   assert.ok(h.includes('mshahara unaingia lini &lt;b&gt;x&lt;/b&gt;') && !h.includes('<b>x</b>'), 'what was typed is text');

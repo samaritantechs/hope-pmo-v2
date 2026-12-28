@@ -138,7 +138,7 @@ await section('1', async () => {
   const ids = m.entries.map(e => e.id);
   check('1a. the menu has an entry for Funds and one for Finance, each once', ids.filter(i => i === 'grp_funds').length === 1 && ids.filter(i => i === 'grp_finance').length === 1, ids.join(','));
   check('1b. NONE of the nine services is an entry of its own', SERVICES.every(s => !ids.includes(s)), SERVICES.filter(s => ids.includes(s)).join(','));
-  check('1c. the two entries read Fedha / Funds and Fedha / Finance', m.entries.some(e => e.id === 'grp_funds' && /Fedha \/ Funds/.test(e.text)) && m.entries.some(e => e.id === 'grp_finance' && /Fedha \/ Finance/.test(e.text)), m.entries.map(e => e.text).join(' | '));
+  check('1c. the two entries read Fedha / Funds and Fedha / Finance', m.entries.some(e => e.id === 'grp_funds' && /Funds/.test(e.text)) && m.entries.some(e => e.id === 'grp_finance' && /Finance/.test(e.text)), m.entries.map(e => e.text).join(' | '));
   check('1d. there is no sub-heading of Part 220 between the menu entries (no "Fedha" heading element)', await page.evaluate(() => !Array.from(document.querySelectorAll('#nav .navhead, #nav .navsub')).some(e => /Fedha/.test(e.textContent))));
 
   await entry(page, 'grp_funds').click(); await settle(page);
@@ -184,7 +184,7 @@ await section('1', async () => {
   sc = await screenOf(page);
   const bars = await page.evaluate(() => [...document.querySelectorAll('#view .grpbar')].map(bar => [...bar.querySelectorAll('.pill')].map(b => ({ text: b.innerText.trim(), on: b.classList.contains('on') }))));
   check('1q. Weekly bonus opens the Accommodation report with TWO bars: Finance\'s eight with Weekly bonus marked, then Accommodation, Points and Earners',
-    sc.view === 'accomrep' && bars.length === 2 && bars[0].length === 8 && bars[0].some(b => b.on && /Weekly bonus/.test(b.text)) && bars[1].map(b => b.text).join('|') === 'Malazi / Accommodation|Pointi / Points|Wanaostahili / Earners' && bars[1][0].on, JSON.stringify(bars));
+    sc.view === 'accomrep' && bars.length === 2 && bars[0].length === 8 && bars[0].some(b => b.on && /Weekly bonus/.test(b.text)) && bars[1].map(b => b.text).join('|') === 'Accommodation|Points|Earners' && bars[1][0].on, JSON.stringify(bars));
   check('1r. the menu keeps Finance lit', sc.lit.length === 1 && sc.lit[0] === 'grp_finance', JSON.stringify(sc.lit));
   await shot(page, 'weekly-bonus-admin.png');
   await pill(page, 'Earners').click(); await settle(page);
@@ -202,7 +202,7 @@ await section('2a', async () => {
   const m = await menu(page);
   const ids = m.entries.map(e => e.id);
   check('2a. a role with the three services of Funds sees Funds and NOT Finance', ids.includes('grp_funds') && !ids.includes('grp_finance') && SERVICES.every(s => !ids.includes(s)), ids.join(','));
-  check('2b. its entry reads the group\'s name', m.entries.find(e => e.id === 'grp_funds' && /Fedha \/ Funds/.test(e.text)) != null, m.entries.map(e => e.text).join(' | '));
+  check('2b. its entry reads the group\'s name', m.entries.find(e => e.id === 'grp_funds' && /Funds/.test(e.text)) != null, m.entries.map(e => e.text).join(' | '));
   await entry(page, 'grp_funds').click(); await settle(page);
   const sc = await screenOf(page);
   check('2c. it opens with three buttons, exactly its own', sc.view === 'advreq' && sc.bar.length === 3, JSON.stringify(sc.bar));
@@ -213,7 +213,7 @@ await section('2d', async () => {
   await signIn(page, 'ON1');
   const m = await menu(page);
   const e = m.entries.find(x => x.id === 'grp_funds');
-  check('2d. a person who holds ONE service sees that service\'s own name in the menu', e && /Advance request/.test(e.text) && !/Fedha \/ Funds/.test(e.text), m.entries.map(x => x.text).join(' | '));
+  check('2d. a person who holds ONE service sees that service\'s own name in the menu', e && /Advance request/.test(e.text) && !/Funds/.test(e.text), m.entries.map(x => x.text).join(' | '));
   check('2e. and no entry for Finance', !m.entries.some(x => x.id === 'grp_finance'));
   await entry(page, 'grp_funds').click(); await settle(page);
   const sc = await screenOf(page);
@@ -239,7 +239,7 @@ await section('2j', async () => {
   await signIn(page, 'BO1');
   const m = await menu(page);
   const f = m.entries.find(x => x.id === 'grp_funds'), n = m.entries.find(x => x.id === 'grp_finance');
-  check('2j. one service of Funds and two of Finance: Funds reads the service\'s own name, Finance the group\'s', f && /Advance request/.test(f.text) && n && /Fedha \/ Finance/.test(n.text), m.entries.map(x => x.text).join(' | '));
+  check('2j. one service of Funds and two of Finance: Funds reads the service\'s own name, Finance the group\'s', f && /Advance request/.test(f.text) && n && /Finance/.test(n.text), m.entries.map(x => x.text).join(' | '));
   await entry(page, 'grp_finance').click(); await settle(page);
   const sc = await screenOf(page);
   check('2k. Finance opens with two buttons, the Advance report first', sc.view === 'advrep' && sc.bar.length === 2 && sc.bar[0].on, JSON.stringify(sc));
@@ -261,7 +261,7 @@ await section('2m', async () => {
   check('2m. a role ticked for the points report alone has Finance, under the weekly bonus\'s own name (the one thing it holds)', e && /Weekly bonus/.test(e.text), m.entries.map(x => x.text).join(' | '));
   await entry(page, 'grp_finance').click(); await settle(page);
   const sc = await screenOf(page);
-  check('2n. it opens with ONE bar, all three screens: either tick opens the accommodation report, the points report and the earners', sc.view === 'accomrep' && sc.bar.map(b => b.text).join('|') === 'Malazi / Accommodation|Pointi / Points|Wanaostahili / Earners', JSON.stringify(sc));
+  check('2n. it opens with ONE bar, all three screens: either tick opens the accommodation report, the points report and the earners', sc.view === 'accomrep' && sc.bar.map(b => b.text).join('|') === 'Accommodation|Points|Earners', JSON.stringify(sc));
   await pill(page, 'Points').click(); await settle(page);
   const sc2 = await screenOf(page);
   check('2o. and the points report is one tap away', sc2.view === 'pointsrep' && sc2.bar.some(b => b.on && /Points/.test(b.text)), JSON.stringify(sc2));

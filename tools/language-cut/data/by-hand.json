@@ -1,0 +1,1498 @@
+{
+ "_about": [
+  "The texts the cutter cannot read by rule, each judged by a person. tools/language-cut/build.mjs reads this file; nothing else does.",
+  "cut: a text with its halves marked, [[first]] / [[second]] ([[< = the English stands first). leave: a text with a slash that is not two languages, or a form no screen can draw.",
+  "say: a text written out in full, [its Swahili, its English]; null = as written, \"\" = not shown in that language (a paragraph that stands twice). english: the English of a text that is Swahili only. loose: a label that may be cut inside a sentence.",
+  "drawn: the same as say, for a text the page joins when it draws (no source line holds it whole). pairs: a pair the page joins from two fields. terms: words of the work the screens know in one form only, left as they are in both languages.",
+  "reads: a written-out text with a place that is meant to read other texts of the screens (a line the page joins from parts), and which ones; any other text it would read stops the build.",
+  "The values of a written-out text: in one that holds a pair they are any words; in one that is Swahili only they are figures, dates, names and codes in capitals, never the words of a sentence somebody typed. open: their values may themselves be two-language labels or lists of pieces. free: any words. kinds: a letter for each place (n figures only, c capitals and figures, f any words, o open).",
+  "edges: a text where one half of a pair runs across the edge of an element (bold words, a figure, a link) and the other does not, looked at: what stands past each edge is that language's own, so the cut by the rule is right.",
+  "partial: a text whose Swahili says only part of its English; both languages read the English, so nothing is lost. terse: a short Swahili that says it all (never taken as partial).",
+  "The Swahili of every entry is the screen's own, word for word; only English is ever written here."
+ ],
+ "cut": [
+  "Assigned, [[LAKINI mpango wa tathmini haukuunganishwa]] / [[BUT the assessment plan was NOT merged]]: {1}",
+  "Assigned. [[Mpango wa tathmini umefungwa -- haukuwa na rasimu]] / [[Assessment plan closed (nothing was drafted on it).]]",
+  "Calls = [[namba za portfolio (mteja, mdhamini, namba nyingine) zilizoongewa zaidi ya sek {1}, mara moja kila moja]] / [[portfolio numbers (customer, guarantor, other number) spoken to for over {1} s, once each]] · Dials = [[kila mara iliyopigwa kwa namba za portfolio]] / [[every dial to a portfolio number]] · Portfolio talk = [[muda wa maongezi hayo]] / [[the talk time on them]] · Portfolio = [[namba za portfolio zilizopigwa]] / [[portfolio numbers rung]] · Reached % = Calls ÷ Portfolio. [[Zinahesabiwa namba za mteja, mdhamini au namba nyingine iliyorekodiwa tu]] / [[only a customer's, a guarantor's or a recorded other number counts.]]",
+  "Calls = [[namba za portfolio (mteja, mdhamini, namba nyingine) zilizoongewa, mara moja kila moja]] / [[portfolio numbers (customer, guarantor, other number) spoken to, once each]] · Dials = [[kila mara iliyopigwa kwa namba za portfolio]] / [[every dial to a portfolio number]] · Portfolio talk = [[muda wa maongezi hayo]] / [[the talk time on them]] · Portfolio = [[namba za portfolio zilizopigwa]] / [[portfolio numbers rung]] · Reached % = Calls ÷ Portfolio. [[Zinahesabiwa namba za mteja, mdhamini au namba nyingine iliyorekodiwa tu]] / [[only a customer's, a guarantor's or a recorded other number counts.]]",
+  "Calls = [[namba za portfolio (mteja, mdhamini, namba nyingine) zilizoongewa{1}, mara moja kwa siku]] / [[portfolio numbers (customer, guarantor, other number) spoken to{2}, once a day]] · Majaribio = [[kila upigaji kwa namba za portfolio]] / [[every dial to a portfolio number]] · Portfolio talk = [[muda wa maongezi hayo leo]] / [[the talk time on them today]] · Reached week = Calls ÷ [[namba za portfolio zilizopigwa]] / [[portfolio numbers rung]] · DC 2+ spoken = [[wateja wa DC 2+ waliozungumzwa wiki hii]] / [[customers at DC 2 and above spoken to this week]]",
+  "Early collection by officer — [[kesho]] / [[the next list]]",
+  "Early collection by officer — [[kesho]] / [[the next list]] ({1})",
+  "HOPE LOAN -- [[Mkataba]] / [[Contract]]",
+  "HOPE LOAN -- [[Tathmini]] / [[Assessment]]",
+  "The receiver for the ISP channel finance already runs by hand -- one line per payment: REF, AMOUNT, TRANS_NO, PAID_BY (tab or comma separated). [[Namba ya muamala ni lazima]] / [[Transaction ID is required]].",
+  "[[Achia simu hii kabisa? Itaacha kuongea nasi na haitaweza kufungwa tena bila kebo.]] [[Release for good? It stops calling home, and cannot be locked again without a cable.]]",
+  "[[Akichaguliwa, yeye pekee ndiye anayeona maombi ya advance ya msimbo huu, zone yoyote. Ukitiki \"wadhifa wote\", anaandikwa mara moja kwenye wadhifa na msimbo huu unaachwa wazi.]] / [[When set, only this person sees this code's advance requests, whatever the zone. Tick \"every code\" and they are written once on the role, with this code left blank.]]{1}{2}",
+  "[[Andika REF au docket ya mteja (namba tu): lalamiko litaonekana kwenye kadi ya mteja huyo, simu na portal.]] [[Type the customer's REF or docket (number only): the complaint shows on that customer's card, phone and portal.]]",
+  "[[Andika simu hii kama hasara? Itabaki imefungwa milele.]] [[Write this phone off? It stays LOCKED for good — that is the point of it.]]",
+  "[[Esc kutoka · ← → kubadili slaidi]] / [[Esc exits, arrows change slide]]",
+  "[[Faini huanza wiki 2 baada ya rejesho la kwanza kukosekana · mikopo ya 2024 na kabla 2%, baadaye 5% kwa kila rejesho lililochelewa.]] / [[The fine starts two weeks after the first missed installment; 2% for loans disbursed in 2024 or earlier, 5% after that.]]",
+  "[[Funga mfumo kwa watumiaji wote? Watabaki na HOPE Calls pekee.]] [[Close the system for everybody? They keep HOPE Calls only.]]",
+  "[[Fungua tena mwezi {1} kwa muda? Maombi na maamuzi yataruhusiwa tena kwa saa chache (ADV_REOPEN_HOURS kwenye Settings, 24 kama hazijawekwa), kisha mwezi unafungwa wenyewe.]] [[Reopen {1} temporarily? Requests and decisions are allowed again for a few hours (ADV_REOPEN_HOURS on Settings, 24 unless set), then the month closes by itself.]]",
+  "[[Futa \"{1}\"? Mfumo utarudi kwenye thamani ya kawaida.]] [[Delete this setting? The system falls back to its built-in default.]]",
+  "[[Futa akaunti ya \"{1}\" na historia yake yote ya simu? Kwa mtu aliyeondoka, ni bora kuizima badala yake.]] / [[Delete this account AND all of its call history? For someone who has left, switching it off is usually better.]]",
+  "[[Futa bonasi ya wiki ya Early Collection? Sheria itaondoka kabisa hadi utakapoweka nyingine.]] [[Delete the Early Collection weekly bonus? The rule goes away entirely until you set a new one.]]",
+  "[[Futa bonasi ya wiki? Sheria itaondoka kabisa hadi utakapoweka nyingine.]] [[Delete the weekly bonus? The rule goes away entirely until you set a new one.]]",
+  "[[Futa lalamiko hili kabisa? Hakuna kurudi nyuma.]] [[Delete this complaint permanently? This cannot be undone.]]",
+  "[[Futa mazungumzo {1} (maswali {2} yaliyoandikwa) yaliyopakuliwa hadi {3}? Haiwezi kurudishwa. Hakikisha faili la ripoti limehifadhiwa kabla ya kuendelea.]] [[Delete the {1} rows ({2} typed questions) that were exported, up to {3}? This cannot be undone. Make sure the report file is saved before you go on.]]",
+  "[[Futa msimbo wa {1}? Hataweza kuingia tena.]] [[Delete this code? They will no longer be able to sign in.]]",
+  "[[Futa timu {1}?]] [[Delete this team?]]",
+  "[[HAINA KESI BADO]] / [[NO CASE YET]] [[lakini namba au jina lipo kwenye mkopo huu]] / [[but the characters sit on this loan]]",
+  "[[HAINA KESI BADO]] / [[NO CASE YET]] [[lakini namba au jina lipo kwenye mkopo huu]] / [[but the characters sit on this loan]] · mikopo mingine {1} hapa chini / {1} earlier loan(s) below",
+  "[[Hakuna wateja waliopangwa kwako kwenye orodha ya leo.]] / [[No customers are assigned to you in today’s deck — press Wote / Everyone to see the whole book.]]",
+  "[[Hamisha kumbukumbu ZOTE za {1} kwenda {2}, kisha uondoe {1}?]] [[Move EVERY record from {1} to {2}, then remove {1}? Nothing is deleted except the name.]] This cannot be undone.",
+  "[[Hamisha kumbukumbu zote za {1} kwenda {2}, kisha futa {1}?]] [[Move EVERY record from {1} to {2}, then remove {1}? Nothing is deleted except the name.]]",
+  "[[Hatua za malipo]] / [[Payment steps]]💬 SMS",
+  "[[Hifadhi imeshindikana kwa sababu database bado haina safu za akaunti za maafisa. Mwendeshaji apitishe db/migrations/2026-07-26-officer-accounts.sql kwenye SQL editor, kisha jaribu tena.]] [[The database has not got the officer-account columns yet, so nothing here can save. Run db/migrations/2026-07-26-officer-accounts.sql (it is also inside RUN-ME-2026-08-14.sql) in the Supabase SQL editor, then try again. Until then this screen can only read.]]",
+  "[[Ikijibu \"device owner ({1}/.LockAdmin) is already set\" hatua hii imeshakamilika — ni mafanikio, si kosa. Nenda hatua ya 2.]] / [[If it answers \"device owner … is already set\" naming this same package, this step is already done — that stack trace is success, not a failure. Go to step 2.]]",
+  "[[Ikijibu \"device owner … is already set\" ikitaja {1}, simu hiyo ilishamilikiwa — endelea.]] / [[If set-device-owner answers \"device owner … is already set\" naming {1}, that handset is already owned — that stack trace is success. Move on.]]",
+  "[[Imethibitishwa]] / [[Confirmed]] [[na]] / [[by]] {1} · {2}",
+  "[[Jina lako]] / [[Your name]]✅ {1}",
+  "[[Jumla ya rekodi zote haipatikani — endesha db/migrations/2026-08-10-upload-status.sql.]] / [[Lifetime totals need db/migrations/2026-08-10-upload-status.sql; showing this day only.]]",
+  "[[Kamilisha mwezi {1}? Maamuzi {2} yaliyofanywa yanakuwa ya mwisho; maombi mapya na maamuzi mengine ya mwezi huu yanafungwa hadi ufungue tena kwa muda.]] [[Finalize {1}? The {2} decision(s) made become final; new requests and further decisions for this month are closed until you reopen it temporarily.]]",
+  "[[Kamilisha tena mwezi {1}? Maamuzi {2} yaliyofanywa yanakuwa ya mwisho; maombi mapya na maamuzi mengine ya mwezi huu yanafungwa hadi ufungue tena kwa muda.]] [[Finalize {1} again? The {2} decision(s) made become final; new requests and further decisions for this month are closed until you reopen it temporarily.]]",
+  "[[Kijani]] / [[green]] = [[imefika lengo la {1}]] / [[at or over the {1} target]]. [[Nyekundu]] / [[red]] = [[imeshuka kuliko wiki iliyopita]] / [[lower than the week before]]. [[Nyeusi]] / [[black]] = [[imeshikilia au inapanda]] / [[holding or climbing]].",
+  "[[Kijani]] / [[green]] = [[lengo halijawekwa — weka {1} kwenye Settings ili kuona kijani.]] / [[no target set yet — set {1} in Settings to get greens on this board.]] [[Nyekundu]] / [[red]] = [[imeshuka kuliko wiki iliyopita]] / [[lower than the week before]]. [[Nyeusi]] / [[black]] = [[imeshikilia au inapanda]] / [[holding or climbing]].",
+  "[[Kilichokusanywa]] / [[Collected]]",
+  "[[Kuna timu zaidi ya moja yenye jina hilo: {1}. Chagua ile hasa unayoitaka.]] [[More than one team is spelled that way: {1}. Pick the exact one — that is the whole reason this is refused rather than guessed.]]",
+  "[[Kuna timu zaidi ya moja yenye jina hilo: {1}.]] [[More than one team is spelled \"{2}\": {1}. Pick the exact one.]]",
+  "[[MIFANO TU]] / [[EXAMPLE FIGURES ONLY]] — change any cell to see the day recalculate. Two cells show the rounding rule: 95.6 reads as 96 and 79.6 as 80.",
+  "[[Makusanyo yanajumuisha Iliyonasia]] / [[Collected includes Iliyonasia]] · [[deki]] / [[deck]] {1} ({2}) + iliyonasia {3} = {4} ({5})",
+  "[[Malengo yanayotumika (kila timu)]] / [[Targets in use (each team)]]: [[mauzo]] / [[sales]] {1}+ · TZS {2}+ [[kwa siku]] / [[a day]] · Early Col {3}% · Col {4}% · Rec {5}% / TZS {6}+ · [[simu]] / [[calls]] {7}+ [[kwa siku]] / [[a day]]",
+  "[[Maliza ufuatiliaji wa simu hii na ufute msimbo?]] [[End the watch on this phone and delete the code? Its position will no longer be received.]]",
+  "[[Mauzo · Ukusanyaji · Urejeshaji]] / [[Sales · Collection · Recovery]]",
+  "[[Menyu]] / [[Menu]]",
+  "[[Modeli]] / [[Model]]: {1} ({2}) · {3} ms · [[tokeni]] / [[tokens]]: {4} [[ndani]] / [[in]], {5} [[nje]] / [[out]]",
+  "[[Modeli]] / [[Model]]: {1} ({2}) · {3} ms · [[tokeni]] / [[tokens]]: {4} [[ndani]] / [[in]], {5} [[nje]] / [[out]] · cache {6}",
+  "[[Modeli]] / [[Model]]: {1} · {2} ms · [[tokeni]] / [[tokens]]: {3} [[ndani]] / [[in]], {4} [[nje]] / [[out]]",
+  "[[Modeli]] / [[Model]]: {1} · {2} ms · [[tokeni]] / [[tokens]]: {3} [[ndani]] / [[in]], {4} [[nje]] / [[out]] · cache {5}",
+  "[[Mrudishe {1} (Active)?]] [[Set {1} Active again?]]",
+  "[[Msimamizi wa advance]] / [[Advance supervisor]] ([[anayeidhinisha maombi ya msimbo huu]] / [[who approves this code's requests]])",
+  "[[Msingi]] / [[baseline]]: Monday initial · [[mwisho wa wiki]] / [[week-end]]: {1} · [[lengo la kampuni]] / [[company target]] TZS {2} ({3} teams).",
+  "[[Mtoe {1} (Inactive)? Anatoka kwenye orodha za maombi; historia yake inabaki. Kumrudisha ni kazi ya HR / admin.]] [[Set {1} Inactive? Off every request list; their history is kept. Bringing them back is for HR / admin.]]",
+  "[[Mtoe {1} (Inactive)? Anatoka kwenye orodha za maombi; historia yake inabaki.]] [[Set {1} Inactive? Off every request list; their history is kept.]]",
+  "[[Mwombaji HAKUAMBIWA kwa email — {1}.]] / [[The requester was NOT emailed.]]",
+  "[[Ondoa Staff ID {1} kwenye msimbo wa {2}?]] [[Remove staff ID {1} from this sign-in? The code stays.]]",
+  "[[Ondoa udereva wa {1}?]] [[Remove {1} as a team's driver?]]",
+  "[[Rudisha usasishaji wa mwisho? Kila seli iliyobadilishwa na bado ina jina jipya itarudi kama ilivyokuwa; zilizobadilishwa tangu hapo hazibadilishwi.]] [[Undo the last sync? Every cell it changed that still holds what it wrote goes back as it was; a cell changed since is left alone.]]",
+  "[[Rudisha viwango vya Early Collection (utendaji) kwenye chaguo-msingi (0 / 20,000 / 25,000 / 30,000 / 40,000 / 60,000)?]] [[Reset the Early Collection performance band amounts to the built-in ladder?]]",
+  "[[Rudisha viwango vya PMO Collection kwenye chaguo-msingi (0 / 20,000 / 25,000 / 30,000 / 40,000 / 60,000)?]] [[Reset the PMO Collection band amounts to the built-in ladder?]]",
+  "[[Rudisha viwango vya kamisheni ya recovery kwenye chaguo-msingi (0 / 20,000 / 25,000 / 30,000 / 40,000 / 60,000)?]] [[Reset the recovery band amounts to the built-in ladder?]]",
+  "[[Safu ya viwango vya kila wadhifa kwenye Settings haisomeki. Ukihifadhi, safu hiyo inaanzwa upya ikiwa na orodha ya {1} pekee; chochote kilichokuwemo kinapotea. Endelea?]] [[The roles' amounts row in Settings cannot be read. Saving starts that row afresh with the list of {1} alone; whatever it held is lost. Go on?]]",
+  "[[Seva iliyojibu]] / [[Host that answered]]: [[si Vercel]] / [[not Vercel]] ([[seva yetu au nyingine]] / [[our own server or another]])",
+  "[[Siku ya kiongozi = kipande × ( % ya checklist × alama za checklist + (100 − % ya checklist) × matokeo ).]] [[Leader’s day = slice × ( checklist % × checklist score + (100 − checklist %) × results ).]] CS agents, PMOs and Credits keep earning on the team pot exactly as they do today.",
+  "[[Timu {1} bado ina kumbukumbu: {2}. Kama hii ni tahajia isiyo sahihi, ihamishe kwenye timu sahihi badala ya kuifuta.]] [[Team {1} still holds {2}. If this is a misspelling of another team, MERGE it instead: choose the correct team and every record moves across before this name is removed. Nothing is lost. Deleting a team that still holds records would orphan them, which is why it is refused. Otherwise clear the records first (Settings → Clean reports).]]",
+  "[[UTENDAJI]] / [[PERFORMANCE]]: [[kila wiki: asilimia dhidi ya kitabu cha initial, idadi ya PAID+OVERPAID na TZS ya siku zake kwa makundi · Mwezi = jumla]] / [[each week: the initial col %, the PAID+OVERPAID count and its days’ bands added · the month is the sum]]",
+  "[[Ukumbusho kwa mdhamini]] / [[Guarantor reminder]]💬 SMS",
+  "[[Umri]] / [[Age]]",
+  "[[Vyeo hivi havitaingia tena kwa kiungo cha wavuti, ni kwa app ya HOPE Calls tu: {1}]] [[These roles will no longer sign in through the web link, only through the HOPE Calls app: {1}]]",
+  "[[Wanaostahili]] / [[Eligible]]: defaulters with {1}+ missed installments (DC) · [[upeo]] / [[max]] {2} weekly installments ({3} months) · [[riba mpya]] / [[new interest]] {4}% on the remaining · [[wanaoidhinisha]] / [[approvers]]: {5} (Settings).",
+  "[[asilimia ya urejeshaji kwa KILA siku na kundi inayolipa · WK ni wiki nzima, siku ya 6]] / [[the recovery percentage day by day and the band it pays — WK is the whole week, the 6th day]]",
+  "[[asilimia ya urejeshaji kwa KILA siku na kundi inayolipa · WK ni wiki nzima, siku ya 6]] / [[the recovery percentage day by day and the band it pays — WK is the whole week, the 6th day]] · rec = [[initial ya mwisho − current ya mwisho hadi siku hiyo, kama dashibodi]] / [[latest initial − latest current as of the day, same figure as the dashboard]] · [[siku zilizopimwa]] / [[days measured]]: {1} / {2}",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[jina]] / [[a name]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[jumla ya vipimo]] / [[the whole scorecard]]; [[Avg ni wastani wa Sales %, Collection % na Recovery %]] / [[Avg is the mean of Sales %, Collection % and Recovery %]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[place]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · [[timu zako tu]] / [[your teams only]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[namba]] / [[a number]] · {1} [[mahali]] / [[places]] [[kwenye mikopo {2} iliyoidhinishwa na defaults sheet{3}]] / [[in {2} approved loans and the defaults sheet]] · {4} [[zinaonyeshwa]] / [[shown]]",
+  "[[{1} seli ulizirudisha zitaandikwa tena kutoka kwenye misimbo. Endelea?]] [[{1} cells you undid will be written again from the access codes. Continue?]]",
+  "[[{1} simu iliachiwa na haijaongea tangu hapo — haitasikia amri hii.]] [[{1} was released and has not spoken since, so it will not hear this order.]] Leave the order standing for when the app is put back on it by cable?",
+  "[[{1} zimefungwa. {2} simu iliachiwa na haijaongea tangu hapo — haitasikia amri hii.]] [[{1} phone(s) were locked. {2} was released and has not spoken since, so it will not hear this order.]] Leave the order standing for when the app is put back on it by cable?",
+  "expected {1} · early collected {2} · {3}/{4} paid+overpaid [[kati ya wateja wote expected]] / [[of all expected]] · {5} officer(s)",
+  "unassigned + assigned, [[kwa siku ya ripoti]] / [[by the report’s day]] · [[nyekundu = chini ya wastani wa timu]] / [[red = below the average team]]",
+  "{1} [[alithibitisha]] / [[confirmed]] {2} ([[ilioombwa]] / [[asked]] {3})",
+  "{1} [[zimerudishwa]] / [[restored]], {2} [[zimeachwa]] / [[left (changed since)]]",
+  "{1} [[zimerudishwa]] / [[restored]], {2} [[zimeachwa]] / [[left (changed since)]] — [[zinashikwa hadi msimbo ubadilike au ubonyeze Sasisha sasa]] / [[held until the code changes or you press Sync now]]",
+  "— — — [[Andika jina la timu sahihi ya kuihamishia, au bonyeza Cancel.]] [[Type the CORRECT team to merge {1} into, or press Cancel:]]",
+  "👆 [[Bofya kadi kuona orodha yake hapa chini. Bofya mteja kufungua kadi yake ya kawaida ya defaulter: weka alama kwenye sababu, andika maoni na ongeza faili.]] [[Tap a card for its list below. Tap a customer to open their normal defaulter card: tick the reasons, write a comment and attach papers.]]",
+  "📍 [[Fungua ramani]] / [[Open the map]] [[mahali palipimwa]] / [[position taken]] {1}",
+  "📍 [[Fungua ramani]] / [[Open the map]] [[mahali palipimwa]] / [[position taken]] {1} · ±{2}m"
+ ],
+ "leave": [
+  "Added. Each row counts under its own \"{1}\" from the file, so re-pulled dates land on the right day — and {2}. To redo a day wholesale (rows you removed from the file gone too), choose \"Badilisha yote / Replace all\".",
+  "Budget: a team that averages 96 / 80 / 120 but misses some days earns LESS than today’s rule pays (the example month above shows it). The meter rewards consistency. Decide whether a month that clears all three standards in total is topped up to the full pot.",
+  "Expected — Initial / kesho (next list)",
+  "Expected — Initial / kesho (next list, {1})",
+  "Futa {1} ya {2} na zote za kabla yake? Historia ya siku hiyo itapotea. / That day’s history will be gone.{3}",
+  "Futa {1} ya {2}? Historia ya siku hiyo itapotea. / That day’s history will be gone.{3}",
+  "Legal / Demand Notices",
+  "OFF JANA = 7+ days offline the day before · each cell reads recovered / assigned",
+  "PAR (arrears / balance)",
+  "Points 40 / 30 / 30 — or equal thirds? Partial credit for 2 of 3 gates, or all-or-nothing per day?",
+  "ROLE / DEPT",
+  "Reject / Return for refilling",
+  "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are not set: pages and /healthz will work, /api/* will not.",
+  "Sales: TZS {1} ({2} of target) · Collection: {3} · Recovery: {4} · incl. Iliyonasia TZS {5}",
+  "TAREHE YA UGUNDUZI / KIKAO",
+  "TEAM / ROLE",
+  "TZS {1} / {2}",
+  "TZS {1} / {2} · {3}",
+  "This file covers {1} different days ({2} to {3}). That is too much history to replace in one go — it usually means the wrong column is being read as a date. Upload it with \"Ongeza / Append\", or split it into single days.",
+  "This file has no readable dates in its \"{1}\" column, so there is no day to replace. Upload it with \"Ongeza / Append\" instead, or check the file.",
+  "Una ombi ambalo halijahudumiwa: . Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.",
+  "Una ombi ambalo halijahudumiwa: dakika / minutes na / and . Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.",
+  "Una ombi ambalo halijahudumiwa: dakika / minutesMB. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.",
+  "Una ombi ambalo halijahudumiwa: na / and . Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.",
+  "Una ombi ambalo halijahudumiwa: na / and MB. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.",
+  "Which notice? Pass its id or its Kumb.Na.",
+  "YEYE / MDHAMINI HANA USHIRIKIANO",
+  "per PAID / per OVERPAID client",
+  "the notice reference (Kumb.Na.)",
+  "{1} / month at this rate",
+  "{1} · {2} / {3} ticked",
+  "{1} — — — Andika jina la timu sahihi ya kuihamishia, au bonyeza Cancel. Type the CORRECT team to merge {2} into, or press Cancel:",
+  "{1}: {2} / {3} · TZS {4} · {5}"
+ ],
+ "edges": [
+  "Alikuwa dereva wa {1}. / Drove for {1}.",
+  "Faini huanza wiki 2 baada ya rejesho la kwanza kukosekana · mikopo ya 2024 na kabla 2%, baadaye 5% kwa kila rejesho lililochelewa. / The fine starts two weeks after the first missed installment; 2% for loans disbursed in 2024 or earlier, 5% after that.",
+  "Hakuna wateja waliopangwa kwako kwenye orodha ya leo. / No customers are assigned to you in today’s deck — press Wote / Everyone to see the whole book.",
+  "Hastahili kupangiwa upya. / Not eligible — this customer has {1} missed installment(s); restructuring needs {2}+.",
+  "Kijani / green = imefika lengo la {1} / at or over the {1} target. Nyekundu / red = imeshuka kuliko wiki iliyopita / lower than the week before. Nyeusi / black = imeshikilia au inapanda / holding or climbing.",
+  "Kijani / green = lengo halijawekwa — weka {1} kwenye Settings ili kuona kijani. / no target set yet — set {1} in Settings to get greens on this board. Nyekundu / red = imeshuka kuliko wiki iliyopita / lower than the week before. Nyeusi / black = imeshikilia au inapanda / holding or climbing.",
+  "Kumbukumbu zote za {1} zitahamia kwenye timu uliyochagua, kisha jina hili litaondolewa. Hakuna kinachofutwa isipokuwa jina. / Every record filed under {1} moves to the team you pick — snapshots, decks, follow-ups, loans, payments, complaints, call logs, handsets and the team lists on access codes. Then this name is removed. Nothing is deleted except the name.",
+  "Kwa wiki nzima pakia Def Initial Monday na Def Current ya mwisho wa wiki. / For the full week upload Monday’s initial deck and the week-end current one — week-end currently = {1}.",
+  "Misimbo {1} ina wadhifa huo lakini haina timu. Mtu asiye na timu huonekana kama mwenye timu ZOTE, na asilimia yake ingekuwa ya kampuni nzima — hivyo hajahesabiwa. Weka timu zake kwenye msimbo wake. / {1} code(s) carry that role but list no teams. A code with no teams means ALL teams, whose percentage would be the whole company’s, so it is left off. Put their teams on the code.",
+  "Msimbo wa timu ndio maafisa wanaingia nao. Ukibadilisha, simu zote za timu hiyo zinakatwa mara moja. / The team code is what field officers sign in with. Changing it cuts every handset on that team immediately — that is how you lock out someone who has left. To cut one person only, switch their account off in Settings.",
+  "Pakia Defaulters Initial na Current Defaulters ili kupima cleared / reduced / bad / static. / Both uploads are needed to measure the four states.",
+  "Sasa ni dereva wa {1}. / Drives for {1}.",
+  "Umechagua {1} — wiki huanza Jumatatu, hivyo inaonyeshwa {2}. / A week starts on Monday, so that date resolved to {2}.",
+  "{1} hazikuwa na PMO — zimejazwa kutokana na hatua ya mteja (· = imejazwa na mfumo). / {1} rows had no PMO on the sheet; they are filled in from the customer’s stage — early collection, collection or recovery. A dot marks a filled one; two dots mark a customer on neither deck, given to the team’s recovery officer. Anything the sheet named is untouched.",
+  "{1} wateja hawana tarehe ya kutolewa mkopo, hivyo hawawezi kupangwa siku. / customers carry no disbursement date, so they cannot be placed on a weekday. They are under the No date tab — work them, and fix the upload.",
+  "⚠ RASIMU / DRAFT — kwa majadiliano. Hakuna kinachohifadhiwa na hakuna namba ya timu halisi hapa; mwezi ulio hapa chini ni mfano. / Nothing is saved and no real team’s figures are used — the month below is an example. Change any box and the screen recalculates."
+ ],
+ "loose": [
+  [
+   "Wote",
+   "Everyone",
+   "LR"
+  ],
+  [
+   "mteja",
+   "customer",
+   "LR"
+  ],
+  [
+   "mpokeaji",
+   "receiver",
+   "LR"
+  ],
+  [
+   "mdhamini",
+   "guarantor",
+   "LR"
+  ],
+  [
+   "MKOPO WAKE WA AWALI kwenye defaults",
+   "THEIR OWN EARLIER LOAN on defaults",
+   "L"
+  ]
+ ],
+ "pairs": [
+  [
+   "Chini sana",
+   "Very low",
+   ""
+  ],
+  [
+   "Chini",
+   "Low",
+   ""
+  ],
+  [
+   "Wastani",
+   "Fair",
+   ""
+  ],
+  [
+   "Nzuri",
+   "Good",
+   ""
+  ],
+  [
+   "Bora",
+   "Excellent",
+   ""
+  ],
+  [
+   "Kifo",
+   "Death",
+   "L"
+  ],
+  [
+   "Ulemavu wa kudumu",
+   "Permanent disability",
+   "L"
+  ],
+  [
+   "Notisi ya madai",
+   "Demand notice",
+   "L"
+  ],
+  [
+   "Amepelekewa broker",
+   "Debt collector",
+   "L"
+  ],
+  [
+   "Ana kesi mahakamani",
+   "Court case",
+   "L"
+  ],
+  [
+   "Amefilisika",
+   "Bankruptcy",
+   "L"
+  ],
+  [
+   "Hajulikani alipo",
+   "Disappeared",
+   "L"
+  ],
+  [
+   "Januari",
+   "JANUARY",
+   "LR"
+  ],
+  [
+   "Februari",
+   "FEBRUARY",
+   "LR"
+  ],
+  [
+   "Machi",
+   "MARCH",
+   "LR"
+  ],
+  [
+   "Aprili",
+   "APRIL",
+   "LR"
+  ],
+  [
+   "Mei",
+   "MAY",
+   "LR"
+  ],
+  [
+   "Juni",
+   "JUNE",
+   "LR"
+  ],
+  [
+   "Julai",
+   "JULY",
+   "LR"
+  ],
+  [
+   "Agosti",
+   "AUGUST",
+   "LR"
+  ],
+  [
+   "Septemba",
+   "SEPTEMBER",
+   "LR"
+  ],
+  [
+   "Oktoba",
+   "OCTOBER",
+   "LR"
+  ],
+  [
+   "Novemba",
+   "NOVEMBER",
+   "LR"
+  ],
+  [
+   "Desemba",
+   "DECEMBER",
+   "LR"
+  ],
+  [
+   "Nilifanya kazi ambayo safari hii iliombewa.",
+   "I did what this trip was asked for.",
+   ""
+  ],
+  [
+   "Niliwafikia wateja niliopanga kuwafikia.",
+   "I reached the customers I planned to.",
+   ""
+  ],
+  [
+   "Nilitumia ndani ya kiasi kilichoidhinishwa.",
+   "I stayed within the amount approved.",
+   ""
+  ],
+  [
+   "Kila gharama niliyoandika ina risiti.",
+   "Every cost I wrote has a receipt.",
+   ""
+  ],
+  [
+   "Safari hii ilileta matokeo ninayoweza kuyaonyesha.",
+   "The trip brought results I can point to.",
+   ""
+  ]
+ ],
+ "terms": [
+  "HAJAPATA MKOPO",
+  "HAPATIKANI YEYE & MDHAMINI",
+  "AMETUMA KWA AFISA",
+  "ANA NAMBA NYINGINE",
+  "REJESHO LIMELIWA",
+  "YEYE / MDHAMINI HANA USHIRIKIANO",
+  "ANALIPA LEO",
+  "AMETOA AHADI",
+  "HANA USHIRIKIANO",
+  "Iliyonasia",
+  "Rejesho",
+  "rejesho",
+  "Majaribio",
+  "C1 LEO",
+  "TC LEO",
+  "CC% LEO",
+  "C1 KESHO",
+  "TC KESHO",
+  "CC% KESHO",
+  "Uncollected (kesho)",
+  "Coll % (kesho)",
+  "95–96% LENGO",
+  "91–93% LENGO",
+  "80–89% LENGO",
+  "85–89% KUFELI",
+  "80–84% KUFELI",
+  "50–59% KUFELI",
+  "MKOPO CHAP CHAP",
+  "SIMU IMEPOTEA"
+ ],
+ "open": [
+  "Hakuna kazi zilizowekwa kwa {1} siku ya {2}. / No tasks are set for this role on this weekday — they are set per role on the Daily Bonus Plan tab.",
+  "⚠ Barua itatoka BILA {1}. Admin: weka kupitia viungo hapo juu. / The letter prints WITHOUT it until an admin sets it through the links above.",
+  "bonasi: {1}",
+  "Matokeo matatu ya {1}: {2}",
+  "Timu — {1}",
+  "{1} (iliombwa {2})",
+  "Imefutwa.{1}",
+  "Timu na Wafanyakazi: {1} ({2}).",
+  "{1} kwenye / on mkopo REF {2}",
+  "Bonasi ya wiki haijashindwa bado. {1}",
+  "Haikufika: {1}",
+  "email haikutumwa: {1}",
+  "arifa ya simu: {1}",
+  "· arifa ya simu: {1}",
+  "⚠️ GM HAKUAMBIWA kwa email: {1}",
+  "⚠️ GM HAKUAMBIWA kwa email: {3}",
+  "⚠️ mwombaji HAKUAMBIWA kwa email: {1}",
+  "· ⚠️ mwombaji HAKUAMBIWA kwa email: {1}",
+  "za {1} siku hii",
+  "Hifadhi wiki ya {1} / Save this role’s week",
+  "Imehifadhiwa: maombi ya {1} / Saved"
+ ],
+ "free": [
+  "JUMLA — {1}",
+  "Imekubaliwa na {1}",
+  "Ukaguzi — {1}",
+  "{1} — pangilia kwa mpangilio wa kazi, si wa alfabeti.",
+  "{1} — WASTANI/wiki: {2}",
+  "Ongezeko la deni (Monday → {1})",
+  "Msimbo wako ni sahihi na umeingia. Wadhifa wako — {1} — bado haujapewa ukurasa wowote, kwa hivyo hakuna cha kuonyesha hapa. Mwambie admin akufungulie kwenye Nafasi na ruhusa (Settings).",
+  "Your code is valid and you are signed in. Your role — {1} — has not been given any screens yet, so there is nothing to show. Ask the admin to tick them under Roles & access in Settings.",
+  "adb shell am broadcast --include-stopped-packages -a {1}.RELEASE -n {1}/.ReleaseReceiver -e token <token ya rejista ile>"
+ ],
+ "kinds": {
+  "WIKI {1}": "n",
+  "Futa {1} ya {2}?": "fc",
+  "Futa {1} ya {2} na zote za kabla yake?": "fc",
+  "Namba ya kupigiwa: {1} ({2})": "cf",
+  "{1} siku × {2} ({3})": "ccf"
+ },
+ "partial": [
+  "Maafisa wa HOPE Calls hawajaanza kuripoti: endesha db/RUN-ME-2026-10-17-call-locations.sql kwenye Supabase. / Call-app officers cannot report yet: run db/RUN-ME-2026-10-17-call-locations.sql in Supabase. Until then this list is portal codes only.",
+  "Ruhusa zinatoka kwenye wadhifa — badilisha kwenye jedwali la Nafasi na ruhusa juu ya orodha hii. / Access comes from the ROLE. Set it in the Roles & access table above this list; saving here clears any extra tabs this code still carried.",
+  "Simu iliyoachiwa haisikii tena — iliachwa na ikaacha kuongea. Irudishe app kwa kebo, kisha funga. / This phone was released and has not spoken since, so it is no longer listening: a lock order would sit unheard. Re-provision it by cable first, or confirm to leave the order standing for when it comes back.",
+  "Viwango vyote ni 0 — ndiyo maana Collection comm. inaonyesha 0. / Both flat rates are 0, which is exactly why Collection comm. reads 0 while the PAID/OVERPAID counts flow. Type the amounts and press Save.",
+  "Wamerudishwa {1}. / {2} No follow-up status, promise or comment was changed."
+ ],
+ "terse": [
+  "Deki halikuhakikiwa safari hii. / The deck could not be checked this time — the customer flags below are unverified.",
+  "Faili kamili linapakuliwa kwenye ukurasa wa kupakia: Pakua CREDIT INFO. / The full workbook downloads from the Upload page under Credit info report — it is this same answer, so the sheet and this screen always agree.",
+  "HOPE Calls scorecard pekee. / HOPE Calls scorecard only -- a separate board from the two above.",
+  "Historia / History — who logged what",
+  "If this is a misspelling of another team, MERGE it instead: choose the correct team and every record moves across before this name is removed. Nothing is lost. Deleting a team that still holds records would orphan them, which is why it is refused.",
+  "Ikijibu \"device owner … is already set\" ikitaja {1}, simu hiyo ilishamilikiwa — endelea. / If set-device-owner answers \"device owner … is already set\" naming {1}, that handset is already owned — that stack trace is success. Move on.",
+  "Imefungwa: mwezi huu umekamilishwa na Fedha. / Closed: this month is finalized -- it cannot be decided unless Finance reopens the month.",
+  "Imehamishwa kwenda {1}. / Merged into {1} — {2}nothing to move.",
+  "Imeunganishwa na {1}. / Merged into {1} — nothing needed moving.",
+  "Kila mteja wa deki yupo kwenye rejista. / Every customer in the current deck is already in the follow-up register — the phone is seeing the same book as the portal.",
+  "Kumbukumbu zote za {1} zitahamia kwenye timu uliyochagua, kisha jina hili litaondolewa. Hakuna kinachofutwa isipokuwa jina. / Every record filed under {1} moves to the team you pick — snapshots, decks, follow-ups, loans, payments, complaints, call logs, handsets and the team lists on access codes. Then this name is removed. Nothing is deleted except the name.",
+  "Kuna timu zaidi ya moja yenye jina hilo: {1}. Chagua ile hasa unayoitaka. More than one team is spelled that way: {1}. Pick the exact one — that is the whole reason this is refused rather than guessed.",
+  "More than one team is spelled that way: {1}. Pick the exact one — that is the whole reason this is refused rather than guessed.",
+  "Timu {1} bado ina kumbukumbu: {2}. Kama hii ni tahajia isiyo sahihi, ihamishe kwenye timu sahihi badala ya kuifuta. Team {1} still holds {2}. If this is a misspelling of another team, MERGE it instead: choose the correct team and every record moves across before this name is removed. Nothing is lost. Deleting a team that still holds records would orphan them, which is why it is refused. Otherwise clear the records first (Settings → Clean reports).",
+  "Wadhamini wa ziada (5). / Extra close contacts (5) -- name, phone, relationship only. Wa kwanza 3 ni lazima (*) / The first 3 are required (*).",
+  "Wazi = ujumbe wa kawaida. Tumia {brand} na {namba}. / Blank uses the built-in sentence. Write {brand} and {namba} where those belong — the server fills them in."
+ ],
+ "reads": {
+  "{1} — WASTANI/wiki: {2}": [
+   "Sales TZS {1} ({2} loans){3}{4} — WASTANI/wiki: Sales TZS {5}{6}",
+   "Sales TZS {1} ({2} loans){3}{4} — WASTANI/wiki: Sales TZS {5}{6}, Col TZS {7}{8}, Rec TZS {9}{10}"
+  ]
+ },
+ "say": {
+  "\"The syntax of the command is incorrect\" = bado hujaweka token. Ondoa < > na weka token yenyewe. / That Windows error means the placeholder is still in it — cmd reads < > as redirection. Replace the brackets and the words between them with the token itself. Nothing was sent to the phone.": [
+   "\"The syntax of the command is incorrect\" = bado hujaweka token. Ondoa < > na weka token yenyewe.",
+   "\"The syntax of the command is incorrect\": that Windows error means the placeholder is still in it — cmd reads < > as redirection. Replace the brackets and the words between them with the token itself. Nothing was sent to the phone."
+  ],
+  "/ result=2 means this handset still belongs to another register (hoop-pmo) — routine when a phone comes across from Hoop, not a fault. Releasing it in Hoop's portal is not enough: that unlocks the handset and gives up ownership but leaves its token in place, so it still answers this way. The app writes its server address only when it holds no token, so -e server is silently ignored on a phone that has one — which is why the claim 403s: it is asking the wrong office. Do not use -e current; it moves the token and keeps the old server, leaving a phone no register can reach. Release it over the cable with its token from that register (result=1 or result=3 both clear it), then run steps 1 and 2 again. result=3 keeps ownership, so step 1 can be skipped.": [
+   "",
+   "result=2 means this handset still belongs to another register (hoop-pmo) — routine when a phone comes across from Hoop, not a fault. Releasing it in Hoop's portal is not enough: that unlocks the handset and gives up ownership but leaves its token in place, so it still answers this way. The app writes its server address only when it holds no token, so -e server is silently ignored on a phone that has one — which is why the claim 403s: it is asking the wrong office. Do not use -e current; it moves the token and keeps the old server, leaving a phone no register can reach. Release it over the cable with its token from that register (result=1 or result=3 both clear it), then run steps 1 and 2 again. result=3 keeps ownership, so step 1 can be skipped."
+  ],
+  "0712… au / or JINA": [
+   "0712… au JINA",
+   "0712… or NAME"
+  ],
+  "1. Msimbo wa zamani hautafungua ukurasa wowote, lakini utaendelea kupokea mahali simu ilipo na kila inapouliza kitu.": [
+   null,
+   ""
+  ],
+  "1. Msimbo wake hautafungua ukurasa wowote, lakini utaendelea kupokea mahali simu ilipo na kila inapouliza kitu.": [
+   null,
+   ""
+  ],
+  "1. Simu hii ya HOPE Calls haitaona mteja yeyote, na itaendelea kuripoti mahali ilipo.": [
+   null,
+   ""
+  ],
+  "1. The old code opens no screen, and goes on receiving where the phone is and every time it asks for anything.": [
+   "",
+   null
+  ],
+  "1. Their code opens no screen, and goes on receiving where the phone is and every time it asks for anything.": [
+   "",
+   null
+  ],
+  "1. This HOPE Calls handset sees no customer, and goes on reporting where it is.": [
+   "",
+   null
+  ],
+  "2. Afisa atajisajili kwenye simu yake mpya kama kawaida, na atakuta historia yake.": [
+   null,
+   ""
+  ],
+  "2. It is a leader's phone: their access code opens nothing too and is still listened to, when exactly one code carries this name.": [
+   "",
+   null
+  ],
+  "2. Ni simu ya kiongozi: msimbo wake wa kuingia nao hautafungua chochote na utaendelea kusikilizwa, ikiwa msimbo mmoja tu una jina hili.": [
+   null,
+   ""
+  ],
+  "2. Simu yake ya HOPE Calls haitaona mteja yeyote, na itaendelea kuripoti.": [
+   null,
+   ""
+  ],
+  "2. The officer registers on their next phone as usual, and finds their history.": [
+   "",
+   null
+  ],
+  "2. Their HOPE Calls handset sees no customer, and goes on reporting.": [
+   "",
+   null
+  ],
+  "3. Mhusika anapata msimbo mpya ukiuandika hapa chini.": [
+   null,
+   ""
+  ],
+  "3. Mhusika anapata msimbo mpya wenye wadhifa na timu zake zile zile.": [
+   null,
+   ""
+  ],
+  "3. The person gets a new code if you type one below.": [
+   "",
+   null
+  ],
+  "3. The person gets a new code with the same role and teams.": [
+   "",
+   null
+  ],
+  "6. Timu bora na dhaifu: Mauzo / Sales": [
+   "6. Timu bora na dhaifu: Mauzo",
+   "6. Best and weakest teams: Sales"
+  ],
+  "A new week has begun — you have been signed out so you can sign in again.": [
+   "",
+   null
+  ],
+  "Alikuwa dereva wa {1} · gari {2}. / Drove for {1}.": [
+   "Alikuwa dereva wa {1} · gari {2}.",
+   "Drove for {1} · car {2}."
+  ],
+  "Angalizo / Note: mgawanyo kwa tarehe haupo kwa: {1}. Endesha db/RUN-ME-012 (DOSE 1) kuurudisha. / The day-by-day split is missing for those reports until db/RUN-ME-012 DOSE 1 is run — totals above are still exact.": [
+   "Angalizo: mgawanyo kwa tarehe haupo kwa: {1}. Endesha db/RUN-ME-012 (DOSE 1) kuurudisha.",
+   "Note: The day-by-day split is missing for: {1}, until db/RUN-ME-012 DOSE 1 is run — totals above are still exact."
+  ],
+  "Assigned. Mpango wa tathmini umeunganishwa ({1}) / Assessment plan merged into the recommendation.": [
+   "Assigned. Mpango wa tathmini umeunganishwa ({1})",
+   "Assigned. Assessment plan merged into the recommendation ({1})."
+  ],
+  "Batch si sahihi — nakili moja kwa moja kutoka 'Sajili simu' ya ofisi nyingine. / That batch does not look right — copy it straight from the other office's own 'Sajili simu' / Enrol drawer.": [
+   "Batch si sahihi — nakili moja kwa moja kutoka 'Sajili simu' ya ofisi nyingine.",
+   "That batch does not look right — copy it straight from the other office's own Enrol drawer."
+  ],
+  "Chagua kiasi kutoka kwenye orodha: {1}. / Pick one of the amounts offered.": [
+   "Chagua kiasi kutoka kwenye orodha: {1}.",
+   "Pick one of the amounts offered: {1}."
+  ],
+  "Col TZS {1} / wiki": [
+   null,
+   "Col TZS {1} / week"
+  ],
+  "Col TZS {1} / wiki · {2}": [
+   null,
+   "Col TZS {1} / week · {2}"
+  ],
+  "Complaints and follow-up comments from your own teams.": [
+   "",
+   null
+  ],
+  "Do not change or delete the old code. The phone reports where it is with that code. Pressing below:": [
+   "",
+   null
+  ],
+  "Edit or add freely. Anything new is a plain comment: no calendar, no new-number box. Those belong to the built-in words below, which other screens know by name — remove one and its behaviour goes with it.": [
+   "",
+   null
+  ],
+  "For a role that has a column in the teams table, this list also files the person into Teams & Staff. ALL only opens the view; it never makes somebody the officer of every team.": [
+   "",
+   null
+  ],
+  "Futa wadhifa \"{1}\"? / Delete this role?": [
+   "Futa wadhifa \"{1}\"?",
+   "Delete the role \"{1}\"?"
+  ],
+  "HAIKUJIBU ndani ya {1} ms / did not answer": [
+   "HAIKUJIBU ndani ya {1} ms",
+   "did not answer within {1} ms"
+  ],
+  "Hai / Active -- mfululizo, ukitenganisha kwa mkato": [
+   "Hai -- mfululizo, ukitenganisha kwa mkato",
+   "Active -- in order, separated by commas"
+  ],
+  "Hakuna deki la tarehe 1 ya mwezi huu ({1}) bado / no deck on the 1st of this month yet -- Recovered shows 0 rather than a whole-book figure.": [
+   "no deck on the 1st of this month ({1}) yet -- Recovered shows 0 rather than a whole-book figure.",
+   "no deck on the 1st of this month ({1}) yet -- Recovered shows 0 rather than a whole-book figure."
+  ],
+  "Hakuna kazi zilizowekwa kwa {1} siku ya {2}. / No tasks are set for this role on this weekday — they are set per role on the Daily Bonus Plan tab.": [
+   "No tasks are set for {1} on {2} — they are set per role on the Daily Bonus Plan tab.",
+   "No tasks are set for {1} on {2} — they are set per role on the Daily Bonus Plan tab."
+  ],
+  "Hakuna matawi -- run 2026-08-19-team-branch-DATA.sql / no branches -- run the migration": [
+   "Hakuna matawi -- run 2026-08-19-team-branch-DATA.sql",
+   "no branches -- run 2026-08-19-team-branch-DATA.sql"
+  ],
+  "Hakuna namba — weka PMO_RECOVERY_NO kwenye Settings. / No number set.": [
+   "Hakuna namba — weka PMO_RECOVERY_NO kwenye Settings.",
+   "No number set — put PMO_RECOVERY_NO in Settings."
+  ],
+  "Hakuna timu za tawi hili -- run 2026-08-19-team-branch-DATA.sql / no teams on file for this branch": [
+   "Hakuna timu za tawi hili -- run 2026-08-19-team-branch-DATA.sql",
+   "no teams on file for this branch -- run 2026-08-19-team-branch-DATA.sql"
+  ],
+  "Hali haikusomeka: {1} / The state could not be read.": [
+   "Hali haikusomeka: {1}",
+   "The state could not be read: {1}"
+  ],
+  "Hifadhi wiki ya {1} / Save this role’s week": [
+   "Hifadhi wiki ya {1}",
+   "Save the week of {1}"
+  ],
+  "Historia ya maombi ya wadhifa zote katika zone yako / History: {1} · mapya juu / newest first": [
+   "Historia ya maombi ya wadhifa zote katika zone yako: {1} · mapya juu",
+   "History of every role requests in your zone(s): {1} · newest first"
+  ],
+  "Historia ya maombi ya wadhifa {1} katika zone yako / History: {2} · mapya juu / newest first": [
+   "Historia ya maombi ya wadhifa {1} katika zone yako: {2} · mapya juu",
+   "History of {1} requests in your zone(s): {2} · newest first"
+  ],
+  "INA KESI TAYARI / ALREADY HOLDS A CASE · {1} viungo fungua kesi / open the case →": [
+   "INA KESI TAYARI · {1} viungo fungua kesi →",
+   "ALREADY HOLDS A CASE · {1} links open the case →"
+  ],
+  "INA KESI TAYARI / ALREADY HOLDS A CASE · {1} viungo fungua kesi / open the case → · mikopo mingine {2} hapa chini / {2} earlier loan(s) below": [
+   "INA KESI TAYARI · {1} viungo fungua kesi → · mikopo mingine {2} hapa chini",
+   "ALREADY HOLDS A CASE · {1} links open the case → · {2} earlier loan(s) below"
+  ],
+  "Idadi / Counts — TZS kwa kila mteja PAID / OVERPAID (viwango viwili hapa chini)": [
+   "Idadi — TZS kwa kila mteja PAID / OVERPAID (viwango viwili hapa chini)",
+   "Counts — TZS for each PAID / OVERPAID customer (the two amounts below)"
+  ],
+  "Ikijibu result=2 \"ALREADY ENROLLED\" — simu hii bado ni ya rejista nyingine (hoop-pmo), na -e server haisomwi kwenye simu yenye token. Usitumie -e current: itabadilisha token lakini itaacha server ya zamani. Kwanza iachie kwa kebo ukitumia token yake ya rejista ile, kisha rudia hatua 1 na 2:": [
+   null,
+   ""
+  ],
+  "Imehifadhiwa: maombi ya {1} / Saved": [
+   "Imehifadhiwa: maombi ya {1}",
+   "Saved: requests of {1}"
+  ],
+  "Imekaguliwa {1} malipo {2} → {3} · {4} yamebainika na mfumo · {5} yamepakiwa. / {1} received payments checked over that window — {4} flagged by the rule, {5} from an uploaded sheet. Change the step in Settings (ABNORMAL_STEP).": [
+   "Imekaguliwa {1} malipo {2} → {3} · {4} yamebainika na mfumo · {5} yamepakiwa. Change the step in Settings (ABNORMAL_STEP).",
+   "{1} received payments checked from {2} to {3} — {4} flagged by the rule, {5} from an uploaded sheet. Change the step in Settings (ABNORMAL_STEP)."
+  ],
+  "Imewekwa: msimbo wa zamani haufungui chochote na unaendelea kusikilizwa. / Done: the old code opens nothing and is still listened to. Msimbo mpya wa {1}: {2}. Hakuna simu ya HOPE Calls iliyoingia kwa jina hilo. / No HOPE Calls handset was signed in under that name.": [
+   "Imewekwa: msimbo wa zamani haufungui chochote na unaendelea kusikilizwa. Msimbo mpya wa {1}: {2}. Hakuna simu ya HOPE Calls iliyoingia kwa jina hilo.",
+   "Done: the old code opens nothing and is still listened to. The new code of {1}: {2}. No HOPE Calls handset was signed in under that name."
+  ],
+  "Imewekwa: msimbo wa zamani haufungui chochote na unaendelea kusikilizwa. / Done: the old code opens nothing and is still listened to. Msimbo mpya wa {1}: {2}. Simu {3} ya HOPE Calls haioni mteja tena. / {3} HOPE Calls handset(s) see no customer now.": [
+   "Imewekwa: msimbo wa zamani haufungui chochote na unaendelea kusikilizwa. Msimbo mpya wa {1}: {2}. Simu {3} ya HOPE Calls haioni mteja tena.",
+   "Done: the old code opens nothing and is still listened to. The new code of {1}: {2}. {3} HOPE Calls handset(s) see no customer now."
+  ],
+  "Inaandikwa mara moja tu: ni ile ile ya kadi ya \"Staff ID yangu / My Staff ID\" ya Dashboard. / Typed once only: it is the same one as the \"Staff ID yangu / My Staff ID\" card on the Dashboard.": [
+   "Inaandikwa mara moja tu: ni ile ile ya kadi ya \"Staff ID yangu\" ya Dashboard.",
+   "Typed once only: it is the same one as the \"My Staff ID\" card on the Dashboard."
+  ],
+  "JUMLA = kiongozi / the leader": [
+   "JUMLA = kiongozi",
+   "TOTAL = the leader"
+  ],
+  "Jedwali halijatengenezwa bado -- endesha db/RUN-ME-107-imprest-scope.sql. / Not set up yet -- run that migration.": [
+   "Jedwali halijatengenezwa bado -- endesha db/RUN-ME-107-imprest-scope.sql.",
+   "Not set up yet -- run db/RUN-ME-107-imprest-scope.sql."
+  ],
+  "Jedwali la checklist halijatengenezwa bado. Endesha db/RUN-ME-048-daily-checklist.sql kwenye Supabase. / The checklist table has not been created yet -- run that migration first.": [
+   "Jedwali la checklist halijatengenezwa bado. Endesha db/RUN-ME-048-daily-checklist.sql kwenye Supabase.",
+   "The checklist table has not been created yet -- run db/RUN-ME-048-daily-checklist.sql first."
+  ],
+  "Jedwali la imprest halijatengenezwa bado. Endesha db/RUN-ME-031-imprest.sql kwenye Supabase, kisha rudi hapa. / The imprest tables have not been created yet — run that migration, then come back.": [
+   "Jedwali la imprest halijatengenezwa bado. Endesha db/RUN-ME-031-imprest.sql kwenye Supabase, kisha rudi hapa.",
+   "The imprest tables have not been created yet — run db/RUN-ME-031-imprest.sql, then come back."
+  ],
+  "Jedwali la imprest halijatengenezwa bado. Endesha db/RUN-ME-031-imprest.sql kwenye Supabase. / The imprest tables have not been created yet -- run that migration first.": [
+   "Jedwali la imprest halijatengenezwa bado. Endesha db/RUN-ME-031-imprest.sql kwenye Supabase.",
+   "The imprest tables have not been created yet -- run db/RUN-ME-031-imprest.sql first."
+  ],
+  "Jedwali la ukaguzi halijatengenezwa bado. Endesha db/RUN-ME-112-imprest-check.sql kwenye Supabase. / The check columns have not been created yet -- run that migration first.": [
+   "Jedwali la ukaguzi halijatengenezwa bado. Endesha db/RUN-ME-112-imprest-check.sql kwenye Supabase.",
+   "The check columns have not been created yet -- run db/RUN-ME-112-imprest-check.sql first."
+  ],
+  "Kesi imefunguliwa: {1}. Wadhifa {2} wataona kwenye kengele. / Case opened. {2} role(s) will find it on the bell.": [
+   "Kesi imefunguliwa: {1}. Wadhifa {2} wataona kwenye kengele.",
+   "Case opened: {1}. {2} role(s) will find it on the bell."
+  ],
+  "Kiasi / Amount (TZS, + au −)": [
+   "Kiasi (TZS, + au −)",
+   "Amount (TZS, + or −)"
+  ],
+  "Kitabu cha Jumatatu hakijapakiwa — msingi ni cha {1}. / Monday’s initial deck is not uploaded, so the latest one is standing in as the baseline.": [
+   "Kitabu cha Jumatatu hakijapakiwa — msingi ni cha {1}.",
+   "Monday’s initial deck is not uploaded, so the one of {1} is standing in as the baseline."
+  ],
+  "Kumwongeza kungemweka mtu mmoja mara mbili. Unganisha ulichoandika kwenye kadi yake: chagua visanduku vya kuchukua. / This NIDA number is already on {1} ({2}). Adding would put one person on the register twice. Merge what you typed into that card: tick the boxes to take.": [
+   "Kumwongeza kungemweka mtu mmoja mara mbili. Unganisha ulichoandika kwenye kadi yake: chagua visanduku vya kuchukua.",
+   "Adding would put one person on the register twice. Merge what you typed into that card: tick the boxes to take."
+  ],
+  "Kwa wadhifa wenye safu kwenye jedwali la timu (OPM, RECOVERY, GMO, MANAGER, CREDIT, EXPECTED, BIKE), orodha hii pia inamweka mtu huyu kwenye Timu na Wafanyakazi. ALL haimpi mtu timu zote — inafungua tu kuona.": [
+   null,
+   ""
+  ],
+  "M. bado zinajaza / month columns still filling": [
+   "M. bado zinajaza",
+   "month columns still filling"
+  ],
+  "Majina hapa ni ya WAKATI ULE. Ukibadilisha viongozi kesho, rekodi za nyuma hazibadiliki.": [
+   null,
+   ""
+  ],
+  "Majina ni ya aliyeshika timu mwishoni mwa kila mwezi (mwezi unaoendelea: sasa). Ukibadilisha viongozi, miezi iliyopita haibadiliki.": [
+   null,
+   ""
+  ],
+  "Malalamiko na maoni ya ufuatiliaji ya timu zako.": [
+   null,
+   ""
+  ],
+  "Malazi / Accommodation (iliombwa {1})": [
+   "Malazi (iliombwa {1})",
+   "Accommodation (requested {1})"
+  ],
+  "Mfumo umefungwa kwa sasa — tumia HOPE Calls.": [
+   null,
+   ""
+  ],
+  "Mipangilio ya Daily Checklist haikupakia: {1} / The Daily Checklist settings did not load.": [
+   "Mipangilio ya Daily Checklist haikupakia: {1}",
+   "The Daily Checklist settings did not load: {1}"
+  ],
+  "Misimbo isiyotaja kiongozi wa timu: {1} / Codes that name no team leader (their role is not a leader column, or they hold every team).": [
+   "Misimbo isiyotaja kiongozi wa timu: {1}",
+   "Codes that name no team leader (their role is not a leader column, or they hold every team): {1}"
+  ],
+  "Misimbo isiyotaja kiongozi wa timu: {1} · timu zote / all-teams: {2} / Codes that name no team leader (their role is not a leader column, or they hold every team).": [
+   "Misimbo isiyotaja kiongozi wa timu: {1} · timu zote: {2}",
+   "Codes that name no team leader (their role is not a leader column, or they hold every team): {1} · all-teams: {2}"
+  ],
+  "Mkataba huu umetolewa na {1} tarehe {2}. Hali ya ombi / Status: {3}.": [
+   "Mkataba huu umetolewa na {1} tarehe {2}. Hali ya ombi: {3}.",
+   "This contract was issued by {1} on {2}. Status: {3}."
+  ],
+  "Msimbo huu haufungui ukurasa wowote. Simu inaendelea kuripoti mahali ilipo kwa msimbo huu, na kila inapouliza kitu kinaandikwa. Haubadilishwi: ukibadilishwa, simu inaacha kuripoti.": [
+   null,
+   ""
+  ],
+  "Msimbo wako ni sahihi na umeingia. Wadhifa wako — {1} — bado haujapewa ukurasa wowote, kwa hivyo hakuna cha kuonyesha hapa. Mwambie admin akufungulie kwenye Nafasi na ruhusa (Settings).": [
+   null,
+   ""
+  ],
+  "Msimbo wako si wa sasa — umetolewa nje.": [
+   null,
+   ""
+  ],
+  "Msingi / baseline: Jumatatu {1}.": [
+   "Msingi: Jumatatu {1}.",
+   "Baseline: Monday {1}."
+  ],
+  "Mwezi {1} / This month": [
+   "Mwezi {1}",
+   "This month ({1})"
+  ],
+  "Mzunguko / rotation — Active: {1} kila siku {2} · Expired: {3} (grace {4} wiki) · Chronic: {5} kila wiki. Badilisha kwenye Settings.": [
+   "Mzunguko — Active: {1} kila siku {2} · Expired: {3} (grace {4} wiki) · Chronic: {5} kila wiki. Badilisha kwenye Settings.",
+   "Rotation — Active: {1} every {2} days · Expired: {3} (grace {4} weeks) · Chronic: {5} every week. Change it in Settings."
+  ],
+  "Nauli / Fare (iliombwa {1})": [
+   "Nauli (iliombwa {1})",
+   "Fare (requested {1})"
+  ],
+  "Notisi {1} imetolewa. Inatengeneza PDF… / Issued. Making the PDF…": [
+   "Notisi {1} imetolewa. Inatengeneza PDF…",
+   "Notice {1} issued. Making the PDF…"
+  ],
+  "Nyingine {1} / Other {1} — maelezo": [
+   "Nyingine {1} — maelezo",
+   "Other {1} — description"
+  ],
+  "ONYO / WARNING: \"Follow-up list\" huondoa wateja NA maoni yao yote. / removes customers AND every comment ever written about them.": [
+   "ONYO: \"Follow-up list\" huondoa wateja NA maoni yao yote.",
+   "WARNING: \"Follow-up list\" removes customers AND every comment ever written about them."
+  ],
+  "Ombi limetumwa · {1} TZS. / Request sent.": [
+   "Ombi limetumwa · {1} TZS.",
+   "Request sent · {1} TZS."
+  ],
+  "Ondoa \"{1}\"? / Remove this agent from the roster?": [
+   "Ondoa \"{1}\"?",
+   "Remove \"{1}\" from the roster?"
+  ],
+  "Order these the way the work happens, not the way the alphabet does. Saved on this device only.": [
+   "",
+   ""
+  ],
+  "Orodha ya ufuatiliaji haijatengenezwa bado: endesha db/RUN-ME-107-imprest-scope.sql. / The follow-up list is not set up yet: run that migration.": [
+   "Orodha ya ufuatiliaji haijatengenezwa bado: endesha db/RUN-ME-107-imprest-scope.sql.",
+   "The follow-up list is not set up yet: run db/RUN-ME-107-imprest-scope.sql."
+  ],
+  "Perf ~{1} / wiki": [
+   null,
+   "Perf ~{1} / week"
+  ],
+  "Picha moja ni kubwa mno (zaidi ya {1}KB). Ipunguze kisha jaribu tena. / One photo is too large; shrink it and try again.": [
+   "Picha moja ni kubwa mno (zaidi ya {1}KB). Ipunguze kisha jaribu tena.",
+   "One photo is too large (over {1}KB); shrink it and try again."
+  ],
+  "Picha ndani ya app tu — no gallery uploads. The SERVER stamps the time, not the phone, so a clock set back changes nothing.": [
+   null,
+   "Photos inside the app only — no gallery uploads. The SERVER stamps the time, not the phone, so a clock set back changes nothing."
+  ],
+  "Picha ni kubwa mno (zaidi ya {1}KB). / The photo is too large.": [
+   "Picha ni kubwa mno (zaidi ya {1}KB).",
+   "The photo is too large (over {1}KB)."
+  ],
+  "Picha ni kubwa mno (zaidi ya {1}KB). / The picture is too large.": [
+   "Picha ni kubwa mno (zaidi ya {1}KB).",
+   "The picture is too large (over {1}KB)."
+  ],
+  "Pointi: Collection / points": [
+   "Pointi: Collection",
+   "Collection points"
+  ],
+  "Pointi: Recovery / points": [
+   "Pointi: Recovery",
+   "Recovery points"
+  ],
+  "Pointi: Sales / points": [
+   "Pointi: Sales",
+   "Sales points"
+  ],
+  "Rangi / Colours: jina la Timu linakuwa nyekundu pamoja na asilimia ya bodi hiyo inapokuwa chini ya JUMLA ya timu zako wiki hii (si kampuni nzima) — kijani ni kufikia au kuzidi lengo (Mauzo 100%, Col/Rec kama ilivyowekwa Settings); nyeusi ni katikati. Success % (Count 1–6) haina lengo lililowekwa Settings, kwa hiyo haiwezi kuwa kijani, inabaki nyeusi au nyekundu tu. Kwenye bodi za viongozi, jina la kiongozi linafuata sheria hiyo hiyo dhidi ya JUMLA ya bodi hiyo. / The Team name turns red along with that board’s own percentage when it is below the JUMLA of your own teams this week — not the whole company; green means at or over target (Sales 100%, Col/Rec as set in Settings); black is in between. Success % (Count 1–6) has no target set in Settings, so it can never go green — only stay black or go red. On the boards by leader, a leader’s name follows the same rule against that board’s own JUMLA.": [
+   "Rangi: jina la Timu linakuwa nyekundu pamoja na asilimia ya bodi hiyo inapokuwa chini ya JUMLA ya timu zako wiki hii (si kampuni nzima) — kijani ni kufikia au kuzidi lengo (Mauzo 100%, Col/Rec kama ilivyowekwa Settings); nyeusi ni katikati. Success % (Count 1–6) haina lengo lililowekwa Settings, kwa hiyo haiwezi kuwa kijani, inabaki nyeusi au nyekundu tu. Kwenye bodi za viongozi, jina la kiongozi linafuata sheria hiyo hiyo dhidi ya JUMLA ya bodi hiyo.",
+   "Colours: The Team name turns red along with that board’s own percentage when it is below the TOTAL of your own teams this week — not the whole company; green means at or over target (Sales 100%, Col/Rec as set in Settings); black is in between. Success % (Count 1–6) has no target set in Settings, so it can never go green — only stay black or go red. On the boards by leader, a leader’s name follows the same rule against that board’s own TOTAL."
+  ],
+  "Rec TZS {1} / wiki": [
+   null,
+   "Rec TZS {1} / week"
+  ],
+  "Rec TZS {1} / wiki · {2}": [
+   null,
+   "Rec TZS {1} / week · {2}"
+  ],
+  "Ripoti ya mwezi haikupatikana; mauzo, collection, recovery na bonasi hazipo. / The month report could not be read; sales, collection, recovery and bonus sections are missing. Jaribu tena.": [
+   "Ripoti ya mwezi haikupatikana; mauzo, collection, recovery na bonasi hazipo. Jaribu tena.",
+   "The month report could not be read; sales, collection, recovery and bonus sections are missing. Try again."
+  ],
+  "Sasa ni dereva wa {1} · gari {2}. / Drives for {1}.": [
+   "Sasa ni dereva wa {1} · gari {2}.",
+   "Drives for {1} · car {2}."
+  ],
+  "Simu inasema IMEI yake ni {1}. Simu za SIM mbili zina IMEI mbili — si lazima iwe tatizo. / The handset reports a different IMEI. A dual-SIM phone has two; this is not proof of anything on its own.": [
+   "Simu inasema IMEI yake ni {1}. Simu za SIM mbili zina IMEI mbili — si lazima iwe tatizo.",
+   "The handset reports a different IMEI: {1}. A dual-SIM phone has two; this is not proof of anything on its own."
+  ],
+  "Skrini nyeusi (B) / Blank the screen": [
+   "Skrini nyeusi (B)",
+   "Blank the screen (B)"
+  ],
+  "Staff watuhumiwa / Accused staff (ongeza wote waliohusika)": [
+   "Staff watuhumiwa (ongeza wote waliohusika)",
+   "Accused staff (add everyone involved)"
+  ],
+  "Supabase Free ni 500 MB, Pro ni 8 GB. / Free tier holds 500 MB, Pro holds 8 GB. Kwa kasi ya sasa ({1} kwa siku), 8 GB inatosha takriban {2} miezi bila kusafisha. / at the current rate, 8 GB lasts about that many months with no cleanup. Ukisafisha tarehe za zamani hapa chini, haitajaa kamwe. / Clean old dates below and it never fills.": [
+   "Supabase Free ni 500 MB, Pro ni 8 GB. Kwa kasi ya sasa ({1} kwa siku), 8 GB inatosha takriban {2} miezi bila kusafisha. Ukisafisha tarehe za zamani hapa chini, haitajaa kamwe.",
+   "Free tier holds 500 MB, Pro holds 8 GB. At the current rate ({1} a day), 8 GB lasts about {2} months with no cleanup. Clean old dates below and it never fills."
+  ],
+  "Supabase Free ni 500 MB, Pro ni 8 GB. / Free tier holds 500 MB, Pro holds 8 GB. Kwa kasi ya sasa ({1} kwa siku), 8 GB inatosha takriban ∞ miezi bila kusafisha. / at the current rate, 8 GB lasts about that many months with no cleanup. Ukisafisha tarehe za zamani hapa chini, haitajaa kamwe. / Clean old dates below and it never fills.": [
+   "Supabase Free ni 500 MB, Pro ni 8 GB. Kwa kasi ya sasa ({1} kwa siku), 8 GB inatosha takriban ∞ miezi bila kusafisha. Ukisafisha tarehe za zamani hapa chini, haitajaa kamwe.",
+   "Free tier holds 500 MB, Pro holds 8 GB. At the current rate ({1} a day), 8 GB lasts about ∞ months with no cleanup. Clean old dates below and it never fills."
+  ],
+  "TZS {1} (wateja {2}) yameondolewa kwenye jumla za timu (faili la {3}) / left out of the teams' totals (deck of {3})": [
+   "TZS {1} (wateja {2}) yameondolewa kwenye jumla za timu (faili la {3})",
+   "TZS {1} ({2} customers) left out of the teams' totals (deck of {3})"
+  ],
+  "TZS {1} / wiki": [
+   null,
+   "TZS {1} / week"
+  ],
+  "TZS {1} / wiki · {2}": [
+   null,
+   "TZS {1} / week · {2}"
+  ],
+  "Tafuta afisa / jina / ref / timu — search": [
+   "Tafuta afisa / jina / ref / timu",
+   "Search officer / name / ref / team"
+  ],
+  "Tafuta jina / ref / timu — search": [
+   "Tafuta jina / ref / timu",
+   "Search name / ref / team"
+  ],
+  "Tayari amepangiwa: Ref {1} ({2}) — jaza kwenye Team · Recommendation. / Already assigned — fill in at Team · Recommendation.": [
+   "Tayari amepangiwa: Ref {1} ({2}) — jaza kwenye Team · Recommendation.",
+   "Already assigned: Ref {1} ({2}) — fill in at Team · Recommendation."
+  ],
+  "Tayari amepangiwa: Ref {1} — jaza kwenye Team · Recommendation. / Already assigned — fill in at Team · Recommendation.": [
+   "Tayari amepangiwa: Ref {1} — jaza kwenye Team · Recommendation.",
+   "Already assigned: Ref {1} — fill in at Team · Recommendation."
+  ],
+  "The names are who held each team at the end of each month (the running month: now). Reassign a leader and the finished months do not move.": [
+   "",
+   null
+  ],
+  "The names here are as they were AT THE TIME. Reassign a leader tomorrow and every live board re-points with them — these records do not, which is the only thing that makes a year of them worth keeping.": [
+   "",
+   null
+  ],
+  "The system is closed for now — please use HOPE Calls.": [
+   "",
+   null
+  ],
+  "Thibitisha ombi la {1} / Confirm request": [
+   "Thibitisha ombi la {1}",
+   "Confirm the request of {1}"
+  ],
+  "This code opens no screen. The phone goes on reporting where it is with it, and every time it asks for anything is written down. It is not edited: change it and the phone stops reporting.": [
+   "",
+   null
+  ],
+  "Timu \"{1}\" haipo kwenye orodha. / That team is not in the register.": [
+   "Timu \"{1}\" haipo kwenye orodha.",
+   "The team \"{1}\" is not in the register."
+  ],
+  "Timu / Teams (ALL au orodha)": [
+   "Timu (ALL au orodha)",
+   "Teams (ALL or a list)"
+  ],
+  "Timu anazoziona kiongozi / Leader's teams (orodha, au ALL)": [
+   "Timu anazoziona kiongozi (orodha, au ALL)",
+   "Leader's teams (a list, or ALL)"
+  ],
+  "Timu bila zone kwenye Teams & Staff: {1}. / Teams with no zone on Teams & Staff: set it there so their officers find their names on the request tab.": [
+   "Teams with no zone on Teams & Staff: {1}. Set it there so their officers find their names on the request tab.",
+   "Teams with no zone on Teams & Staff: {1}. Set it there so their officers find their names on the request tab."
+  ],
+  "Timu bila zone kwenye Teams & Staff: {1}. / Teams with no zone on Teams & Staff: their officers' requests cannot reach this desk until the zone is set.": [
+   "Teams with no zone on Teams & Staff: {1}. Their officers' requests cannot reach this desk until the zone is set.",
+   "Teams with no zone on Teams & Staff: {1}. Their officers' requests cannot reach this desk until the zone is set."
+  ],
+  "Timu hizi hazina zone kwenye Teams & Staff, hivyo wafanyakazi wake hawaonekani hapa: {1}. / These teams carry no zone on Teams & Staff, so their staff cannot be listed here. Set the zone there and come back.": [
+   "Timu hizi hazina zone kwenye Teams & Staff, hivyo wafanyakazi wake hawaonekani hapa: {1}.",
+   "These teams carry no zone on Teams & Staff, so their staff cannot be listed here: {1}. Set the zone there and come back."
+  ],
+  "Timu — mwaka {1} / Teams — the year": [
+   "Timu — mwaka {1}",
+   "Teams — the year {1}"
+  ],
+  "Una imprest {1} iliyoidhinishwa ambayo haijarekodiwa kuwa imelipwa ({2}). Wasiliana na uhasibu irekodiwe kuwa imelipwa, kisha jaza retirement. / You have {1} unfunded imprest: check with Accounts to record it as funded before you file the retirement.": [
+   "Una imprest {1} iliyoidhinishwa ambayo haijarekodiwa kuwa imelipwa ({2}). Wasiliana na uhasibu irekodiwe kuwa imelipwa, kisha jaza retirement.",
+   "You have {1} unfunded imprest ({2}): check with Accounts to record it as funded before you file the retirement."
+  ],
+  "Una imprest {1} iliyoidhinishwa bila retirement ({2}). Retire hiyo kwanza, kisha omba. / You have {1} approved imprest not yet retired. Retire the previous one first, then request.": [
+   "Una imprest {1} iliyoidhinishwa bila retirement ({2}). Retire hiyo kwanza, kisha omba.",
+   "You have {1} approved imprest not yet retired ({2}). Retire the previous one first, then request."
+  ],
+  "Una imprest {1} iliyoidhinishwa bila retirement ({2}). Retire hiyo kwanza, kisha omba. / You have {1} approved imprests not yet retired. Retire the previous one first, then request.": [
+   "Una imprest {1} iliyoidhinishwa bila retirement ({2}). Retire hiyo kwanza, kisha omba.",
+   "You have {1} approved imprests not yet retired ({2}). Retire the previous one first, then request."
+  ],
+  "Una imprest {1} zilizoidhinishwa ambazo hazijarekodiwa kuwa zimelipwa ({2}). Wasiliana na uhasibu zirekodiwe kuwa zimelipwa, kisha jaza retirement. / You have {1} unfunded imprests: check with Accounts to record them as funded before you file the retirement.": [
+   "Una imprest {1} zilizoidhinishwa ambazo hazijarekodiwa kuwa zimelipwa ({2}). Wasiliana na uhasibu zirekodiwe kuwa zimelipwa, kisha jaza retirement.",
+   "You have {1} unfunded imprests ({2}): check with Accounts to record them as funded before you file the retirement."
+  ],
+  "Una ombi ambalo halijahudumiwa: MB. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.": [
+   "Una ombi ambalo halijahudumiwa: MB. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo.",
+   "You have a request that is not served yet: MB. Wait until it is served or refused before asking for that kind again."
+  ],
+  "Una ombi ambalo halijahudumiwa: dakika / minutes na / and MB. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.": [
+   "Una ombi ambalo halijahudumiwa: dakika na MB. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo.",
+   "You have a request that is not served yet: minutes and MB. Wait until it is served or refused before asking for that kind again."
+  ],
+  "Una ombi ambalo halijahudumiwa: dakika / minutes. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo. / You have a request that is not served yet. Wait until it is served or refused before asking for that kind again.": [
+   "Una ombi ambalo halijahudumiwa: dakika. Subiri lihudumiwe au likataliwe kabla ya kuomba tena aina hiyo.",
+   "You have a request that is not served yet: minutes. Wait until it is served or refused before asking for that kind again."
+  ],
+  "Unaweza kuhariri au kuongeza. Mpya zote ni maoni tu — hazina kalenda wala kisanduku cha namba mpya.": [
+   null,
+   ""
+  ],
+  "Urejeshaji wa siku = deki za INITIAL za mwisho za kila timu toa deki ya CURRENT ya mwisho hadi siku hiyo — kanuni ile ile ya dashibodi. Hakuna siku ya wiki hii ({1} → {2}) yenye deki ya CURRENT ya kupimia. / A day’s recovery is each team’s latest INITIAL decks minus the latest CURRENT deck as of that day — the dashboard’s rule. No day this week has a CURRENT deck to stand against, so there is nothing to pay on yet.": [
+   "Urejeshaji wa siku = deki za INITIAL za mwisho za kila timu toa deki ya CURRENT ya mwisho hadi siku hiyo — kanuni ile ile ya dashibodi. Hakuna siku ya wiki hii ({1} → {2}) yenye deki ya CURRENT ya kupimia.",
+   "A day’s recovery is each team’s latest INITIAL decks minus the latest CURRENT deck as of that day — the dashboard’s rule. No day this week ({1} → {2}) has a CURRENT deck to stand against, so there is nothing to pay on yet."
+  ],
+  "Usibadilishe wala kufuta msimbo wa zamani. Simu inaripoti mahali ilipo kwa msimbo huo. Ukibonyeza hapa chini:": [
+   null,
+   ""
+  ],
+  "Utendaji / Performance — asilimia ya kila siku (initial col %) kwa kundi lake, kama PMO Collection": [
+   "Utendaji — asilimia ya kila siku (initial col %) kwa kundi lake, kama PMO Collection",
+   "Performance — each day’s percentage (initial col %) by its own band, like PMO Collection"
+  ],
+  "Wateja / Customers (ongeza wote waliohusika)": [
+   "Wateja (ongeza wote waliohusika)",
+   "Customers (add everyone involved)"
+  ],
+  "Wiki mpya imeanza — umetolewa nje ili uingie tena.": [
+   null,
+   ""
+  ],
+  "Your access code is no longer current — you have been signed out.": [
+   "",
+   null
+  ],
+  "Your code is valid and you are signed in. Your role — {1} — has not been given any screens yet, so there is nothing to show. Ask the admin to tick them under Roles & access in Settings.": [
+   "",
+   null
+  ],
+  "chagua kiongozi, weka hali ya kila kipengele · pick a leader, set each item": [
+   "chagua kiongozi, weka hali ya kila kipengele",
+   "pick a leader, set each item"
+  ],
+  "haijajibiwa": [
+   null,
+   ""
+  ],
+  "haijapakiwa bado": [
+   null,
+   ""
+  ],
+  "herufi za kwanza / {1} / {2}": [
+   null,
+   "initials / {1} / {2}"
+  ],
+  "kila wiki dhidi ya lengo la timu (TZS {1}/wiki) / each week against the team’s own weekly target": [
+   "kila wiki dhidi ya lengo la timu (TZS {1}/wiki)",
+   "each week against the team’s own weekly target (TZS {1}/week)"
+  ],
+  "kutoka bonasi ya mwezi hadi bonasi ya kila siku · from a monthly cliff to a daily meter": [
+   "kutoka bonasi ya mwezi hadi bonasi ya kila siku",
+   "from a monthly cliff to a daily meter"
+  ],
+  "kwenye orodha yake {1} / on their list that day": [
+   "kwenye orodha yake {1}",
+   "on their list of {1}"
+  ],
+  "malazi {2}/siku (wadhifa wako / your role)": [
+   "malazi {2}/siku (wadhifa wako)",
+   "accommodation {2}/day (your role)"
+  ],
+  "mfano: Oktoba 2026, siku 22 · example month": [
+   "mfano: Oktoba 2026, siku 22",
+   "example month: October 2026, 22 days"
+  ],
+  "mwaka {1} · JUMLA = kampuni / the company": [
+   "mwaka {1} · JUMLA = kampuni",
+   "year {1} · TOTAL = the company"
+  ],
+  "mwaka {1} · JUMLA = mwaka: wastani wa miezi / the year: the average of the months": [
+   "mwaka {1} · JUMLA = mwaka: wastani wa miezi",
+   "year {1} · TOTAL = the year: the average of the months"
+  ],
+  "no answer yet": [
+   "",
+   null
+  ],
+  "not uploaded yet": [
+   "",
+   null
+  ],
+  "sales · collection · recovery kwa kila wiki · ▲▼ dhidi ya wiki iliyopita / vs the week before": [
+   "sales · collection · recovery kwa kila wiki · ▲▼ dhidi ya wiki iliyopita",
+   "sales · collection · recovery for each week · ▲▼ vs the week before"
+  ],
+  "staff lines bila makato ya HR bado / lines with no HR entry yet": [
+   "staff lines bila makato ya HR bado",
+   "staff lines with no HR entry yet"
+  ],
+  "zinaonekana kwenye tab ya Daily Checklist kwa kila kiongozi wa wadhifa huo · shown on the Daily Checklist tab to every leader of that role": [
+   "zinaonekana kwenye tab ya Daily Checklist kwa kila kiongozi wa wadhifa huo",
+   "shown on the Daily Checklist tab to every leader of that role"
+  ],
+  "{1} loans / wiki": [
+   null,
+   "{1} loans / week"
+  ],
+  "{1} timu zina jina lako kwenye Teams & Staff lakini code yako haizioni: {2}. Wateja wako wa timu hizo hawaonekani hapa ingawa ripoti ya Exp.Def inakuhesabia. Mwambie msimamizi aziongeze kwenye code yako. / Your name is on {1} team{3} in Teams & Staff that your access code does not hold, so your customers there are not on this list although the Exp.Def Report counts them to you. Ask an admin to add them to your code.": [
+   "{1} timu zina jina lako kwenye Teams & Staff lakini code yako haizioni: {2}. Wateja wako wa timu hizo hawaonekani hapa ingawa ripoti ya Exp.Def inakuhesabia. Mwambie msimamizi aziongeze kwenye code yako.",
+   "Your name is on {1} team{3} in Teams & Staff that your access code does not hold ({2}), so your customers there are not on this list although the Exp.Def Report counts them to you. Ask an admin to add them to your code."
+  ],
+  "{1} · {2} timu · na wenzake / with their teams’ users": [
+   "{1} · {2} timu · na wenzake",
+   "{1} · {2} teams · with their teams’ users"
+  ],
+  "{1} — pangilia kwa mpangilio wa kazi, si wa alfabeti.": [
+   null,
+   "{1} — order these the way the work happens, not the way the alphabet does. Saved on this device only."
+  ],
+  "· simu {1} imearifiwa / phone(s) buzzed": [
+   "· simu {1} imearifiwa",
+   "· {1} phone(s) buzzed"
+  ],
+  "● Skrini nyeusi / Blank the screen. Ukishaanza, kitufe cha Skrini nyeusi juu kulia (au herufi B) hufunika skrini wakati wa maombi. Slaidi hubaki pale pale na saa inasimama; bofya popote kurudi. / Once playing, the Skrini nyeusi button top right — or the B key — covers the screen for prayers. The deck stays where it is and the clock stops; tap anywhere to come back.": [
+   "● Skrini nyeusi. Ukishaanza, kitufe cha Skrini nyeusi juu kulia (au herufi B) hufunika skrini wakati wa maombi. Slaidi hubaki pale pale na saa inasimama; bofya popote kurudi.",
+   "● Blank the screen. Once playing, the Blank the screen button top right — or the B key — covers the screen for prayers. The deck stays where it is and the clock stops; tap anywhere to come back."
+  ],
+  "⚠ Ameshapewa notisi leo: {1}. Pakua ile ile badala ya kutoa nyingine. / Already served today — download that one rather than issue another. Pakua tena / Download again": [
+   "⚠ Ameshapewa notisi leo: {1}. Pakua ile ile badala ya kutoa nyingine. Pakua tena",
+   "⚠ Already served today: {1} — download that one rather than issue another. Download again"
+  ],
+  "⚠ Barua itatoka BILA {1}. Admin: weka kupitia viungo hapo juu. / The letter prints WITHOUT it until an admin sets it through the links above.": [
+   "⚠ Barua itatoka BILA {1}. Admin: weka kupitia viungo hapo juu.",
+   "⚠ The letter prints WITHOUT {1} until an admin sets what is missing through the links above."
+  ],
+  "⚠ Calls, Dials na Reached % zinasubiri db/RUN-ME-092 / wait for db/RUN-ME-092: orodha inapangwa kwa muda wa maongezi / ranked by portfolio talk time until it is run": [
+   "⚠ Calls, Dials na Reached % zinasubiri db/RUN-ME-092: orodha inapangwa kwa muda wa maongezi",
+   "⚠ Calls, Dials and Reached % wait for db/RUN-ME-092: ranked by portfolio talk time until it is run"
+  ],
+  "⚠ Calls, Majaribio na Reached zinasubiri db/RUN-ME-092 / wait for db/RUN-ME-092": [
+   "⚠ Calls, Majaribio na Reached zinasubiri db/RUN-ME-092",
+   "⚠ Calls, Majaribio and Reached wait for db/RUN-ME-092"
+  ],
+  "⚠ simu hazijajumuishwa / calls not included": [
+   "⚠ simu hazijajumuishwa",
+   "⚠ calls not included"
+  ],
+  "⚠️ Hatua ya OPM haijawashwa kwenye hifadhidata. / The OPM step is not switched on in the database yet. Endesha db/RUN-ME-2026-11-05-imprest-opm-step.sql kwenye Supabase. Hadi hapo, maombi yote yanakuja kwako moja kwa moja. / Run that file in Supabase. Until then every request still comes straight to you.": [
+   "⚠️ Hatua ya OPM haijawashwa kwenye hifadhidata. Endesha db/RUN-ME-2026-11-05-imprest-opm-step.sql kwenye Supabase. Hadi hapo, maombi yote yanakuja kwako moja kwa moja.",
+   "⚠️ The OPM step is not switched on in the database yet. Run db/RUN-ME-2026-11-05-imprest-opm-step.sql in Supabase. Until then every request still comes straight to you."
+  ],
+  "⚠️ Ombi la mwezi huu ({1}) tayari limetumwa tarehe {2}. Ombi moja tu kwa mwezi; mwidhinishaji ndiye anayeliona. / A request for this month was already sent on {2}. One request per month; the approver sees it.": [
+   "⚠️ Ombi la mwezi huu ({1}) tayari limetumwa tarehe {2}. Ombi moja tu kwa mwezi; mwidhinishaji ndiye anayeliona.",
+   "⚠️ A request for this month ({1}) was already sent on {2}. One request per month; the approver sees it."
+  ],
+  "✅ Ombi limeidhinishwa · {1} TZS. / Request approved.": [
+   "✅ Ombi limeidhinishwa · {1} TZS.",
+   "✅ Request approved · {1} TZS."
+  ],
+  "✅ Ombi limetumwa: TZS {1} → {2}. / Advance request submitted.": [
+   "✅ Ombi limetumwa: TZS {1} → {2}.",
+   "✅ Advance request submitted: TZS {1} → {2}."
+  ],
+  "✅ Ombi limetumwa: TZS {1}. / Advance request submitted.": [
+   "✅ Ombi limetumwa: TZS {1}.",
+   "✅ Advance request submitted: TZS {1}."
+  ],
+  "✅ Ombi limetumwa: siku {1} → {2}. / Leave request submitted.": [
+   "✅ Ombi limetumwa: siku {1} → {2}.",
+   "✅ Leave request submitted: {1} day(s) → {2}."
+  ],
+  "✅ Ombi limetumwa: siku {1}. / Leave request submitted.": [
+   "✅ Ombi limetumwa: siku {1}.",
+   "✅ Leave request submitted: {1} day(s)."
+  ],
+  "✓ {1}: {2} rekodi, {3} timu. Ukibonyeza tena inaandika upya. / re-stamping overwrites.": [
+   "✓ {1}: {2} rekodi, {3} timu. Ukibonyeza tena inaandika upya.",
+   "✓ {1}: {2} records, {3} teams. Re-stamping overwrites."
+  ],
+  "🔒 Mwezi {1} umekamilishwa na {2} tarehe {3} EAT: maombi mapya na maamuzi yamefungwa hadi ufunguliwe tena. / This month was finalized by {4}: new requests and decisions are closed until it is reopened.": [
+   "🔒 Mwezi {1} umekamilishwa na {2} tarehe {3} EAT: maombi mapya na maamuzi yamefungwa hadi ufunguliwe tena.",
+   "🔒 Month {1} was finalized by {4} on {3} EAT: new requests and decisions are closed until it is reopened."
+  ],
+  "🔒 Mwezi {1} umekamilishwa na {2}: maombi mapya na maamuzi yamefungwa hadi ufunguliwe tena. / This month was finalized by {3}: new requests and decisions are closed until it is reopened.": [
+   "🔒 Mwezi {1} umekamilishwa na {2}: maombi mapya na maamuzi yamefungwa hadi ufunguliwe tena.",
+   "🔒 Month {1} was finalized by {3}: new requests and decisions are closed until it is reopened."
+  ],
+  "🔒 Mwezi {1} umekamilishwa: {2} approved, TZS {3} · {4} yamefungwa bila uamuzi / closed undecided. / Month finalized.": [
+   "🔒 Mwezi {1} umekamilishwa: {2} approved, TZS {3} · {4} yamefungwa bila uamuzi.",
+   "🔒 Month {1} finalized: {2} approved, TZS {3} · {4} closed undecided."
+  ],
+  "🔒 Mwezi {1} umekamilishwa: {2} approved, TZS {3}. / Month finalized.": [
+   "🔒 Mwezi {1} umekamilishwa: {2} approved, TZS {3}.",
+   "🔒 Month {1} finalized: {2} approved, TZS {3}."
+  ],
+  "🔒 Orodha ya kusoma tu ya wafanyakazi wa zone zako ({1}). Ukiona jina linalokosekana, wadhifa, timu, simu au benki isiyo sahihi, tuma kwa HR / admin: JINA KAMILI (kama benki) · WADHIFA · TIMU · SIMU · BENKI + AKAUNTI · TIN. Marekebisho hufanywa na {2} au admin. / Read-only list of your zones' staff. A missing name or a wrong role, team, phone or bank: send HR / admin full name (as at the bank) · role · team · phone · bank + account · TIN. Changes are made by {2} or an admin.": [
+   "🔒 Orodha ya kusoma tu ya wafanyakazi wa zone zako ({1}). Ukiona jina linalokosekana, wadhifa, timu, simu au benki isiyo sahihi, tuma kwa HR / admin: JINA KAMILI (kama benki) · WADHIFA · TIMU · SIMU · BENKI + AKAUNTI · TIN. Marekebisho hufanywa na {2} au admin.",
+   "🔒 Read-only list of your zones' staff ({1}). A missing name or a wrong role, team, phone or bank: send HR / admin full name (as at the bank) · role · team · phone · bank + account · TIN. Changes are made by {2} or an admin."
+  ],
+  "🔓 Mwezi {1} ulikamilishwa na {2} lakini umefunguliwa kwa muda hadi {3} EAT: maombi na maamuzi yanaruhusiwa hadi hapo, kisha unafungwa wenyewe. / Finalized by {4}, reopened for a while until then: requests and decisions are allowed until that time, then it closes by itself.": [
+   "🔓 Mwezi {1} ulikamilishwa na {2} lakini umefunguliwa kwa muda hadi {3} EAT: maombi na maamuzi yanaruhusiwa hadi hapo, kisha unafungwa wenyewe.",
+   "🔓 Month {1} was finalized by {4}, reopened for a while until {3} EAT: requests and decisions are allowed until that time, then it closes by itself."
+  ],
+  "🔓 Mwezi {1} ulikamilishwa na {2} lakini umefunguliwa kwa muda na {3} hadi {4} EAT: maombi na maamuzi yanaruhusiwa hadi hapo, kisha unafungwa wenyewe. / Finalized by {5}, reopened for a while until then: requests and decisions are allowed until that time, then it closes by itself.": [
+   "🔓 Mwezi {1} ulikamilishwa na {2} lakini umefunguliwa kwa muda na {3} hadi {4} EAT: maombi na maamuzi yanaruhusiwa hadi hapo, kisha unafungwa wenyewe.",
+   "🔓 Month {1} was finalized by {5}, reopened for a while by {3} until {4} EAT: requests and decisions are allowed until that time, then it closes by itself."
+  ],
+  "🔓 Mwezi {1} umefunguliwa kwa saa {2}, hadi {3} EAT. / Reopened for {2} h.": [
+   "🔓 Mwezi {1} umefunguliwa kwa saa {2}, hadi {3} EAT.",
+   "🔓 Month {1} reopened for {2} h, until {3} EAT."
+  ]
+ },
+ "english": {
+  "Alama": "Score",
+  "Badili": "Change",
+  "Badili kwenda simu": "Switch to Calls",
+  "Bonasi ya kiongozi (TZS)": "Leader bonus (TZS)",
+  "Bonasi ya timu (TZS)": "Team bonus (TZS)",
+  "Bonasi ya wiki haijashindwa bado. {1}": "The weekly bonus is not won yet. {1}",
+  "Bonasi ya wiki: {1} → {2} ({3} dhidi ya {4} wiki iliyopita)": "Weekly bonus: {1} → {2} ({3} against {4} last week)",
+  "Col — bado": "Col — not yet",
+  "Deni la msingi": "Principal still owed",
+  "Deni la sasa": "Current arrears",
+  "Dirisha la muda: on time up to the due time, late up to 30 minutes after (half points), then missed. Nothing can be filled after midnight; an edited entry is marked edited.": "Time window: on time up to the due time, late up to 30 minutes after (half points), then missed. Nothing can be filled after midnight; an edited entry is marked edited.",
+  "Futa": "Delete",
+  "Futa {1} ya {2} na zote za kabla yake?": "Delete {1} of {2} and everything before it?",
+  "Futa {1} ya {2}?": "Delete {1} of {2}?",
+  "Haikufika: {1}": "Not delivered: {1}",
+  "Hakuna historia bado.": "No history recorded yet.",
+  "IMEI, jina, timu": "IMEI, name, team",
+  "IMEIDHINISHWA": "APPROVED",
+  "IMEKATALIWA": "REJECTED",
+  "Imefutwa.": "Deleted.",
+  "Imefutwa.{1}": "Deleted.{1}",
+  "Imehifadhiwa.": "Saved.",
+  "Imeidhinishwa {1}": "Approved {1}",
+  "Imekataliwa.": "Rejected.",
+  "Imekubaliwa na {1}": "Approved by {1}",
+  "Imekubaliwa.": "Approved.",
+  "Inabadili…": "Switching…",
+  "Inahifadhi…": "Saving…",
+  "Inaingia…": "Signing in…",
+  "JINA LA MDHAMINI": "GUARANTOR 1",
+  "JINA LA MDHAMINI 2": "GUARANTOR 2",
+  "JUMLA — {1}": "TOTAL — {1}",
+  "KESI": "CASE",
+  "Kilichorejeshwa": "Recovered",
+  "Leo": "Today",
+  "Lini": "When",
+  "Mahali + saa on every photo: an office photo at 07:15 while the team is in the field shows.": "Place + time on every photo: an office photo at 07:15 while the team is in the field shows.",
+  "Malipo: {1}": "Payment: {1}",
+  "Matokeo matatu ya {1}: {2}": "The three results of {1}: {2}",
+  "Mauzo ≥ lengo": "Sales ≥ target",
+  "Mdhamini {2}": "Guarantor {2}",
+  "Mfano: COMMISSION_RATE = 5": "Example: COMMISSION_RATE = 5",
+  "Mfumo unajiangalia (AUTO items): calls with comments, new numbers entered, assessments uploaded — there is no photo to fake.": "The system checks itself (AUTO items): calls with comments, new numbers entered, assessments uploaded — there is no photo to fake.",
+  "Mkopo": "Loan",
+  "Msimbo mpya wa {1}: {2}.": "The new code of {1}: {2}.",
+  "Msimbo si sahihi.": "That code is not current.",
+  "Msingi": "Baseline",
+  "Mteja {1}": "Customer {1}",
+  "Mteja {1} &middot; Mdhamini {2}": "Customer {1} &middot; Guarantor {2}",
+  "Mwelekeo": "Trend",
+  "NIDA-No hii tayari iko kwa {1} ({2})": "This NIDA number is already on {1} ({2})",
+  "Namba moja: gates use the same whole-percent rule and the same figures as My Commission, so nobody argues about which number counts.": "One number: gates use the same whole-percent rule and the same figures as My Commission, so nobody argues about which number counts.",
+  "Namba ya kupigiwa: {1} ({2})": "Number to call: {1} ({2})",
+  "Namba ya mdhamini": "Guarantor's number",
+  "Nani": "Who",
+  "Njia {1}{2}": "Route {1}{2}",
+  "Nyingine 1": "Other 1",
+  "Nyingine 2": "Other 2",
+  "Nyingine 3": "Other 3",
+  "Ombi la {1}": "Request of {1}",
+  "Ongezeko la deni (Monday → {1})": "Debt growth (Monday → {1})",
+  "Rec {1} ÷ jana": "Rec {1} ÷ yesterday",
+  "Rec {1} ÷ leo": "Rec {1} ÷ today",
+  "Rec {1} ÷ wiki": "Rec {1} ÷ week",
+  "Rec — bado": "Rec — not yet",
+  "Retirement imewasilishwa": "Retirement submitted",
+  "SIMU YA MDHAMINI": "GUARANTOR 1 PHONE",
+  "SIMU YA MDHAMINI 2": "GUARANTOR 2 PHONE",
+  "Sababu": "Reason",
+  "Salio": "Balance",
+  "Siku": "Days",
+  "Siku {1}{2}": "Day {1}{2}",
+  "TZS kwa siku": "TZS per night",
+  "Tarehe ya mkopo": "Loan date",
+  "Timu bila zone kwenye Teams & Staff: {1}.": "Teams with no zone on Teams & Staff: {1}.",
+  "Timu bora na dhaifu: Collection": "Best and weakest teams: Collection",
+  "Timu bora na dhaifu: Recovery": "Best and weakest teams: Recovery",
+  "Timu na Wafanyakazi: {1} ({2}).": "Teams & Staff: {1} ({2}).",
+  "Timu — {1}": "Teams — {1}",
+  "Tukio": "Event",
+  "Ukaguzi — {1}": "Check — {1}",
+  "Ukaguzi: the GM or OPM spot-checks a few leader-days each week; a false entry costs that month’s leader bonus (to be decided).": "Spot check: the GM or OPM spot-checks a few leader-days each week; a false entry costs that month’s leader bonus (to be decided).",
+  "Uncol leo": "Uncol today",
+  "WIKI {1}": "WEEK {1}",
+  "Waliokopa {1} na wana madeni as at {2}": "Borrowed in {1} and in arrears as at {2}",
+  "Wateja": "Customers",
+  "Wiki": "Week",
+  "Wiki %": "Week %",
+  "Wiki P+O": "Week P+O",
+  "Wiki TZS": "Week TZS",
+  "Wiki iliyopita": "Last week",
+  "Wiki rec": "Week rec",
+  "adb shell am broadcast --include-stopped-packages -a {1}.RELEASE -n {1}/.ReleaseReceiver -e token <token ya rejista ile>": "adb shell am broadcast --include-stopped-packages -a {1}.RELEASE -n {1}/.ReleaseReceiver -e token <the token from that register>",
+  "arifa ya simu: {1}": "phone alert: {1}",
+  "arrears kubwa kwanza": "largest arrears first",
+  "balance kubwa kwanza": "largest balance first",
+  "bonasi ya wiki: {1} → {2}": "weekly bonus: {1} → {2}",
+  "bonasi: {1}": "bonus: {1}",
+  "deki ya {3}": "deck of {3}",
+  "halisi {1}": "actual {1}",
+  "kama ilivyokuwa {3}": "as it stood {3}",
+  "kitabu chote as at {1}": "the whole book as at {1}",
+  "leo": "today",
+  "leo hakuna": "none today",
+  "leo uncollected": "today’s uncollected",
+  "leo {1}": "today {1}",
+  "malazi {2}/siku": "accommodation {2}/day",
+  "meneja, GMO, OPM, PMO supervisor, CS agent supervisor, PMO manager": "manager, GMO, OPM, PMO supervisor, CS agent supervisor, PMO manager",
+  "mf. Kamisheni hulipwa kila tarehe 5 ya mwezi": "e.g. Commission is paid on the 5th of each month",
+  "mf. Ukaguzi wa gari": "e.g. Vehicle inspection",
+  "mf. chakula, mafuta…": "e.g. food, fuel…",
+  "mfano: Samsung A05": "e.g. Samsung A05",
+  "mfano: ameacha kazi na simu": "e.g. left the job with the phone",
+  "miezi {1}+": "{1}+ months",
+  "mwezi": "month",
+  "risiti {1}": "receipt {1}",
+  "safari {2}": "trip {2}",
+  "salio {2}": "balance {2}",
+  "siku {2}": "days {2}",
+  "takwimu": "figures",
+  "timu zote": "all teams",
+  "wastani": "average",
+  "wastani TZS {2}/wiki": "average TZS {2}/week",
+  "wateja, deni la sasa na kilichorejeshwa kwa kila hali": "customers, current arrears and what was recovered, for each state",
+  "wiki iliyopita (+{1}%)": "last week (+{1}%)",
+  "wiki iliyopita (+{1}{2})": "last week (+{1}{2})",
+  "wiki iliyopita ({1}%)": "last week ({1}%)",
+  "wiki iliyopita ({1}{2})": "last week ({1}{2})",
+  "za {1} siku hii": "of {1} on this day",
+  "{1} (iliombwa {2})": "{1} (requested {2})",
+  "{1} (ilioombwa {2})": "{1} (asked {2})",
+  "{1} TZS (ulioomba {2})": "{1} TZS (you asked {2})",
+  "{1} na mwezi uliopita": "{1} and the month before",
+  "{1} ni dereva wa {2}": "{1} is the driver of {2}",
+  "{1} siku × {2} ({3})": "{1} days × {2} ({3})",
+  "{1} viungo": "{1} links",
+  "{1} zimetolewa": "{1} issued",
+  "{1}KB (ilikuwa {2}KB)": "{1}KB (was {2}KB)",
+  "{1}Ombi limetumwa": "{1}Request sent",
+  "{2} stoo": "{2} in store",
+  "{2} timu": "{2} teams",
+  "{2} ya lengo": "{2} of target",
+  "{2}/siku": "{2}/day",
+  "{4} wiki": "{4} weeks",
+  "· SASA": "· NOW",
+  "· arifa ya simu: {1}": "· phone alert: {1}",
+  "· bila retirement": "· no retirement yet",
+  "· siku {1}": "· days {1}",
+  "· ⚠️ mwombaji HAKUAMBIWA kwa email: {1}": "· ⚠️ the requester was NOT told by email: {1}",
+  "● Skrini nyeusi": "● Blank the screen",
+  "⚠️ GM HAKUAMBIWA kwa email: {1}": "⚠️ the GM was NOT told by email: {1}",
+  "⚠️ GM HAKUAMBIWA kwa email: {3}": "⚠️ the GM was NOT told by email: {3}"
+ },
+ "drawn": {
+  "Early Collection — mwezi": [
+   null,
+   "Early Collection — month"
+  ],
+  "Early Collection — tarehe": [
+   null,
+   "Early Collection — dates"
+  ],
+  "Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake. / No officer of these teams has signed in with a staff ID yet. An officer appears here under their HR name once they sign in with the team code and their staff ID.": [
+   "Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.",
+   "No officer of these teams has signed in with a staff ID yet. An officer appears here under their HR name once they sign in with the team code and their staff ID."
+  ],
+  "Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado. Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake. / No officer of these teams has signed in with a staff ID yet. The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID.": [
+   "Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado. Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.",
+   "No officer of these teams has signed in with a staff ID yet. The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID."
+  ],
+  "Jumla %": [
+   null,
+   "Total %"
+  ],
+  "Jumla P+O": [
+   null,
+   "Total P+O"
+  ],
+  "Jumla rec": [
+   null,
+   "Total rec"
+  ],
+  "Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake. / The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID.": [
+   "Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.",
+   "The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID."
+  ],
+  "Mwezi %": [
+   null,
+   "Month %"
+  ],
+  "Mwezi P+O": [
+   null,
+   "Month P+O"
+  ],
+  "Mwezi rec": [
+   null,
+   "Month rec"
+  ],
+  "PMO Collection — mwezi": [
+   null,
+   "PMO Collection — month"
+  ],
+  "PMO Collection — tarehe": [
+   null,
+   "PMO Collection — dates"
+  ],
+  "Picha / Pictures: Mteja {1} · Mdhamini {2}": [
+   "Picha: Mteja {1} · Mdhamini {2}",
+   "Pictures: Customer {1} · Guarantor {2}"
+  ],
+  "Recovery — mwezi": [
+   null,
+   "Recovery — month"
+  ],
+  "Recovery — tarehe": [
+   null,
+   "Recovery — dates"
+  ],
+  "SASA": [
+   null,
+   "NOW"
+  ],
+  "Siku {1}": [
+   null,
+   "Day {1}"
+  ],
+  "Thibitisha kufuta deni la TZS {1}?": [
+   null,
+   "Confirm the write-off of TZS {1}?"
+  ],
+  "Uncol Jumatatu / Mon": [
+   "Uncol Jumatatu",
+   "Uncol Mon"
+  ],
+  "Uncol jana / yest": [
+   "Uncol jana",
+   "Uncol yest"
+  ],
+  "Uncol wiki / week": [
+   "Uncol wiki",
+   "Uncol week"
+  ],
+  "bila retirement": [
+   null,
+   "no retirement yet"
+  ],
+  "email haikutumwa: {1}": [
+   null,
+   "the email was not sent: {1}"
+  ],
+  "mf. {1}": [
+   null,
+   "e.g. {1}"
+  ],
+  "muhuri wa kampuni / company stamp, sahihi / signature": [
+   "muhuri wa kampuni, sahihi",
+   "company stamp, signature"
+  ],
+  "mwezi wa / month {1}": [
+   "mwezi wa {1}",
+   "month {1}"
+  ],
+  "nembo / logo, muhuri wa kampuni / company stamp": [
+   "nembo, muhuri wa kampuni",
+   "logo, company stamp"
+  ],
+  "nembo / logo, muhuri wa kampuni / company stamp, sahihi / signature": [
+   "nembo, muhuri wa kampuni, sahihi",
+   "logo, company stamp, signature"
+  ],
+  "nembo / logo, sahihi / signature": [
+   "nembo, sahihi",
+   "logo, signature"
+  ],
+  "siku ya / day {1}": [
+   "siku ya {1}",
+   "day {1}"
+  ],
+  "siku {1}": [
+   null,
+   "days {1}"
+  ],
+  "simu {1} imearifiwa / phone(s) buzzed": [
+   "simu {1} imearifiwa",
+   "{1} phone(s) buzzed"
+  ],
+  "wateja {1} wa ufuatiliaji wameambatanishwa (orodha imepunguzwa) / {2} follow-up customer(s) attached (list capped)": [
+   "wateja {1} wa ufuatiliaji wameambatanishwa (orodha imepunguzwa)",
+   "{2} follow-up customer(s) attached (list capped)"
+  ],
+  "wiki iliyopita (+{1} maombi)": [
+   null,
+   "last week (+{1} applications)"
+  ],
+  "wiki iliyopita ({1} maombi)": [
+   null,
+   "last week ({1} applications)"
+  ],
+  "{1} kwenye / on mkopo REF {2}": [
+   "{1} kwenye mkopo REF {2}",
+   "{1} on loan REF {2}"
+  ],
+  "{1} — WASTANI/wiki: {2}": [
+   null,
+   "{1} — AVERAGE/week: {2}"
+  ],
+  "⚠️ mwombaji HAKUAMBIWA kwa email: {1}": [
+   null,
+   "⚠️ the requester was NOT told by email: {1}"
+  ]
+ }
+}

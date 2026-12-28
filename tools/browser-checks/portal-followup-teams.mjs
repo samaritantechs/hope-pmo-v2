@@ -122,7 +122,7 @@ let page = await open(ADMIN, ['hopeDashTeams_ADM1', JSON.stringify(['MBAGALA'])]
 let v = await view(page);
 check('1 the tab opens asking for no team in particular', ASKED[0] && Array.isArray(ASKED[0].teams) && ASKED[0].teams.length === 0, JSON.stringify(ASKED[0]));
 check('1 every customer of the person\'s teams is listed (four)', JSON.stringify(refsOf(v)) === JSON.stringify(['1001', '1002', '1003', '1004']), JSON.stringify(v.rows));
-check('1 the team dropdown is there and says all teams', v.hasPick && /Timu zote \/ All teams/.test(v.btn), JSON.stringify(v.btn));
+check('1 the team dropdown is there and says all teams', v.hasPick && /All teams/.test(v.btn), JSON.stringify(v.btn));
 if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, 'followup-teams-all.png') }); }
 // ---- 2. one team
 await pick(page, ['MBAGALA']);

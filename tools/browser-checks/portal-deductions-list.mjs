@@ -121,25 +121,25 @@ let L = await read();
 const head = L.head.map(strip);
 check('1 no header of the cases list says Branch', head.length > 0 && !head.some(h => /branch|tawi/i.test(h)), JSON.stringify(head));
 check('1 the team\'s branch, which the server still answers, is printed nowhere on the tab', !L.view.includes(BRANCH), '');
-const want = ['Tarehe / Date', 'Aliyeripoti / Reporter', 'Dept', 'Team', 'Mteja / Customer', 'REF NO', 'Staff mtuhumiwa / Accused staff', 'Alichokula / Taken',
-  'Aliyopokea / Received', 'Ugunduzi / Discovered', 'Makato / Deduction', 'Cha kulipiwa / To pay', 'Imekatwa (HR) / Deducted', 'Salio / Remaining', 'HR notes', 'Maamuzi / Decision'];
+const want = ['Date', 'Reporter', 'Dept', 'Team', 'Customer', 'REF NO', 'Accused staff', 'Taken',
+  'Received', 'Discovered', 'Deduction', 'To pay', 'Deducted', 'Remaining', 'HR notes', 'Decision'];
 const named = head.filter(h => h && h !== 'S/N');
 check('5 the headers that remain are the ones the list had, in the order it had them', JSON.stringify(named) === JSON.stringify(want), JSON.stringify(named));
 const iH = n => head.indexOf(n);
 const row = L.rows.find(r => r.includes('STAFF WA KWANZA')) || [];
-check('2 a row is whole: the team, then the customer, each under its own header', row[iH('Team')] === 'KONGOWE' && row[iH('Mteja / Customer')] === 'MTEJA MMOJA'
-  && iH('Mteja / Customer') === iH('Team') + 1 && row[iH('REF NO')] === '9900000001', JSON.stringify(row));
-check('2 the accused staff and the amounts sit under their own headers', row[iH('Staff mtuhumiwa / Accused staff')] === 'STAFF WA KWANZA' && row[iH('Alichokula / Taken')] === '50,000'
-  && row[iH('Imekatwa (HR) / Deducted')] === '20,000' && row[iH('Salio / Remaining')] === '30,000' && row[iH('Dept')] === 'RECOVERY', JSON.stringify(row));
+check('2 a row is whole: the team, then the customer, each under its own header', row[iH('Team')] === 'KONGOWE' && row[iH('Customer')] === 'MTEJA MMOJA'
+  && iH('Customer') === iH('Team') + 1 && row[iH('REF NO')] === '9900000001', JSON.stringify(row));
+check('2 the accused staff and the amounts sit under their own headers', row[iH('Accused staff')] === 'STAFF WA KWANZA' && row[iH('Taken')] === '50,000'
+  && row[iH('Deducted')] === '20,000' && row[iH('Remaining')] === '30,000' && row[iH('Dept')] === 'RECOVERY', JSON.stringify(row));
 const lines = L.rows.filter((r, i) => !L.tot[i]);
 check('2 both staff lines of the case are listed, and the total row under them', lines.length === 2 && L.rows.length === 3, JSON.stringify(L.rows.map(r => r.length)));
 check('2 the total row keeps its figures under their headers (60,000 taken, 20,000 deducted, 30,000 remaining)', (() => { const t = L.rows.find((r, i) => L.tot[i]) || [];
-  return t[iH('Alichokula / Taken')] === '60,000' && t[iH('Imekatwa (HR) / Deducted')] === '20,000' && t[iH('Salio / Remaining')] === '30,000'; })(), JSON.stringify(L.rows.find((r, i) => L.tot[i])));
+  return t[iH('Taken')] === '60,000' && t[iH('Deducted')] === '20,000' && t[iH('Remaining')] === '30,000'; })(), JSON.stringify(L.rows.find((r, i) => L.tot[i])));
 check('3 the list\'s own columns (its Excel, JPG and CSV) do not hold the branch', L.keys.length === 16 && !L.keys.includes('branch') && L.keys.join().includes('team,customer,ref'), L.keys.join());
 if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'deductions-list.png') });
 
 // 4 the other two lists of the tab
-for (const [show, cols] of [['prev', ['Staff', 'Salio / Remaining']]]) {
+for (const [show, cols] of [['prev', ['Staff', 'Remaining']]]) {
   await page.evaluate(s => { const el = document.querySelector('[data-arg="show"][data-val="' + s + '"]'); if (el) el.click(); }, show);
   await page.waitForTimeout(500);
   L = await read();

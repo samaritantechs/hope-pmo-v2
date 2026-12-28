@@ -164,7 +164,7 @@ await page.click('#view [data-week-step="-1"]');
 await page.waitForTimeout(500);
 let afterStep = await barText(page);
 check('clicking back a week moves to the week before (no input, but the step still works)', afterStep.includes(PREV_MONDAY), afterStep.slice(0, 160));
-check('and it is now flagged a past week, with the "back to this week" jump offered', /Rudi wiki hii \/ Back to this week/.test(afterStep));
+check('and it is now flagged a past week, with the "back to this week" jump offered', /Back to this week/.test(afterStep));
 
 // --- 3. "back to this week" is the third word of current/previous/next, with no input needed to get there either
 await page.click('#view [data-week-set=""]');
@@ -192,7 +192,7 @@ check('and WEAK TEAM\'s own name turns red WITH it -- avgKey, wired through the 
 check('Branch stays uncoloured on both rows, whatever the percentage does', [strong, weak].every(r => r && !/bad/.test(r.branchCls || '') && !/good/.test(r.branchCls || '')), JSON.stringify([strong, weak]));
 
 const legendText = await page.evaluate(() => (document.querySelector('#view') || {}).textContent || '');
-check('the new legend explains the rule, in Swahili', legendText.includes('jina la Timu linakuwa nyekundu pamoja na asilimia'));
+check('the new legend explains the rule, in the switch\'s language only', !legendText.includes('jina la Timu linakuwa nyekundu pamoja na asilimia'));
 check('and in English', legendText.includes('The Team name turns red along with that board’s own percentage'));
 check('and says plainly it is scoped to the viewer\'s own teams, never the whole company', legendText.includes('not the whole company'));
 
@@ -202,7 +202,7 @@ const pmoBoard = await page.$('#wl_collection');
 check('an eighth board renders for the PMO collection role', pmoBoard !== null);
 if (pmoBoard) {
   const pmoText = await pmoBoard.evaluate(el => el.textContent || '');
-  check('titled plainly, not the bare key', pmoText.includes('Kwa PMO COL / By PMO COL'), pmoText.slice(0, 200));
+  check('titled plainly, not the bare key', pmoText.includes('By PMO COL'), pmoText.slice(0, 200));
   check('the one named officer holds both teams, grouped under one row', pmoText.includes('HAPPY PMO'), pmoText.slice(0, 400));
   // STRONG 450000/500000=90%, WEAK 350000/500000=70% individually, but grouped under one
   // name this is ONE row -- combined 800000/1000000 = 80% -- so the mean of one row is 80%.
@@ -252,7 +252,7 @@ if (gmoBoard) {
   check('the total row adds the loans (7) and the sales (1,000,000) and gives the HONEST Sales % of the sums (50%)',
     tot && tot.cells.includes('7') && tot.cells.some(c => /1,000,000/.test(c)) && tot.cells.some(c => /\b50%/.test(c)), JSON.stringify(tot));
   const gmoText = await gmoBoard.evaluate(el => el.textContent || '');
-  check('the subtitle says what the board is judged on, in both languages', /kipimo \/ judged on: mauzo dhidi ya lengo/.test(gmoText) && /sales against target/.test(gmoText), gmoText.slice(0, 300));
+  check('the subtitle says what the board is judged on, in one language', !/mauzo dhidi ya lengo/.test(gmoText) && /judged on: sales against target/.test(gmoText), gmoText.slice(0, 300));
 }
 check('the leader boards that were not asked about are still drawn beside it (PMO COL keeps its generic board)', (await page.$('#wl_collection')) !== null);
 await page.close();
@@ -260,7 +260,7 @@ await page.close();
 // --- 8. THE MODULE CANNOT BE FETCHED: the screen says so, in both languages, and everything else on it still draws.
 const noMod = await open(p => p.route(/\/mod\/wkroles\.js/, r => r.abort()));
 const viewText = await noMod.evaluate(() => (document.querySelector('#view') || {}).textContent || '');
-check('with the role module unreachable the screen SAYS so (Swahili and English)', /Bodi za viongozi hazikupakia/.test(viewText) && /The boards by leader did not load/.test(viewText));
+check('with the role module unreachable the screen SAYS so, in one language', !/Bodi za viongozi hazikupakia/.test(viewText) && /The boards by leader did not load/.test(viewText));
 check('and the by-team boards above it are still there', (await noMod.$('#wSales')) !== null && (await noMod.$('#wColl')) !== null);
 check('and no leader board is drawn half-way', (await noMod.$('#wl_gmo')) === null && (await noMod.$('#wl_collection')) === null);
 await noMod.close();

@@ -144,7 +144,7 @@ await section('4', async () => {
   await page.waitForFunction(() => /By PMO/.test(document.getElementById('view').innerText));
   await settle();
   const mg = await board('anL_manager'), pm = await board('anL_pmo');
-  const nameOf = r => r['JINA / NAME'], monthsOf = r => r['MIEZI / MONTHS'];
+  const nameOf = r => r['NAME'], monthsOf = r => r['MONTHS'];
   check('4a. a board for the managers', !!mg && mg.rows.filter(r => /^DEMO MANAGER/.test(nameOf(r))).length === 2, mg && JSON.stringify(mg.rows.map(nameOf)));
   check('4b. a board for the PMOs, all three', !!pm && [P1, P2, 'DEMO PMO THREE'].every(n => pm.rows.some(r => nameOf(r) === n)), pm && JSON.stringify(pm.rows.map(nameOf)));
   const one = pm && pm.rows.find(r => nameOf(r) === P1), two = pm && pm.rows.find(r => nameOf(r) === P2);

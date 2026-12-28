@@ -170,7 +170,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   await page.waitForTimeout(600);
   const gone = await page.evaluate(() => ({ title: ([...document.querySelectorAll('h3')].map(x => x.textContent.trim()).find(t => /ALIYEMALIZA/.test(t)) || ''), text: (document.querySelector('.drawer') || document.body).innerText.replace(/\s+/g, ' ') }));
   check('3 a customer on no deck still gets a card, with the name the notification carried', gone.title === 'ALIYEMALIZA DENI' && /REF 601/.test(gone.text) && /KONGOWE/.test(gone.text), JSON.stringify(gone.title));
-  check('3 the card says they are not on the current decks', /Si mdaiwa kwa sasa \/ Not on the current decks/.test(gone.text), gone.text.slice(0, 400));
+  check('3 the card says they are not on the current decks', /Not on the current decks/.test(gone.text), gone.text.slice(0, 400));
   check('3 and the follow-up form is there for them too', !!(await page.$('#fuSave')));
 
   // ---- 4. a complaint's item: the complainant is not the customer

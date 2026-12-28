@@ -239,7 +239,7 @@ const callsSlide = async page => {
     const want = (await portalApi(WORLDS.names, USER, 'callReport', {})).namesNote;
     const note = await page.evaluate(() => { const n = document.getElementById('clNames'); return n ? { text: n.textContent, kids: n.children.length } : null; });
     check('3 the server has something to say about its names on this book (an unnamed line holds calls)', /Usajili wa zamani/.test(String(want)) && /Old registrations/.test(String(want)), String(want));
-    check('3 the tab draws the server\'s words, word for word, as text', !!note && note.text === want && note.kids === 0, JSON.stringify(note));
+    check('3 the tab draws the server\'s words in the switch\'s language, word for word, as text', !!note && note.text.length > 40 && String(want).endsWith(note.text) && !/Usajili/.test(note.text) && note.kids === 0, JSON.stringify(note));
     const seen = await page.evaluate(() => document.getElementById('view').textContent);
     const typedOn = t => /ASHA K(?!HAMIS)/.test(t) || t.includes('BEN THE BEST');
     check('3 the company view says no typed name anywhere', seen.length > 500 && !typedOn(seen), 'view length ' + seen.length);
@@ -272,7 +272,7 @@ const callsSlide = async page => {
     await page.waitForTimeout(400);
     const tbl = await page.evaluate(() => ({ user: S.args.user, names: (S.rows || []).map(r => r.name), old: (S.rows || []).filter(r => r.old).map(r => [r.name, r.calls, r.nonPortfolio]), text: document.getElementById('view').textContent }));
     check('3 her officer table lists her under HR\'s name', tbl.user === 'CAROLINE PETRO' && tbl.names.includes('CAROLINE PETRO'), JSON.stringify(tbl.names));
-    check('3 and ONE unnamed line for her team\'s old registrations, holding the number the typed-name registration rang (off the book: no Call of its own)', tbl.old.length === 1 && /Usajili wa zamani \/ Old registrations/.test(tbl.old[0][0]) && tbl.old[0][1] === 0 && tbl.old[0][2] === 1, JSON.stringify(tbl.old));
+    check('3 and ONE unnamed line for her team\'s old registrations, holding the number the typed-name registration rang (off the book: no Call of its own)', tbl.old.length === 1 && /Old registrations/.test(tbl.old[0][0]) && tbl.old[0][1] === 0 && tbl.old[0][2] === 1, JSON.stringify(tbl.old));
     check('3 no typed name is on the screen, in the table or around it', TYPED.every(t => !tbl.names.includes(t)) && !typedOn(tbl.text), JSON.stringify(tbl.names));
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'calls-names.png'), fullPage: false }); }
   } catch (e) { check('3 the names section ran to its end', false, String((e && e.message) || e)); }

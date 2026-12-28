@@ -109,7 +109,9 @@ const screenOf = page => page.evaluate(() => {
 const asks = [];
 const watch = page => page.on('request', r => { if (/\/api\//.test(r.url())) asks.push(r.url().split('/api/')[1] + ' ' + String(r.postData() || '').slice(0, 60)); });
 const section = async (title, fn) => { try { await fn(); } catch (e) { fail.push(title + ': the check could not go on here -- ' + String((e && e.message) || e).split('\n')[0].slice(0, 220)); } };
-const ROLES = ['', '(hakuna cheo / no role)', 'ADMIN', 'GMO', 'LEGAL', 'MANAGER', 'PMO COLLECTION'];
+const ROLES = ['', '(no role)', 'ADMIN', 'GMO', 'LEGAL', 'MANAGER', 'PMO COLLECTION'];   // as they read on the screen
+/* The option VALUES are the page's own; only what is read is put into the switch's language. */
+const VALUES = ROLES.map(r => (r === '(no role)' ? '(hakuna cheo / no role)' : r));
 
 let ctx, page, small, smallCtx, audCtx, aud, gmoCtx, gmo;
 
@@ -120,15 +122,15 @@ await section('1. the boxes', async () => {
   await signIn(page, 'ADM1');
   const s = await screenOf(page);
   check('1a. the role box offers every role with its count (three spellings of one role are one role, an act with no role has a named group)',
-    JSON.stringify(s.roles.map(x => x.split(' | ')[0])) === JSON.stringify(ROLES) && s.roles.includes('LEGAL | LEGAL (3)') && s.roles.includes('PMO COLLECTION | PMO COLLECTION (2)') && s.roles.includes('(hakuna cheo / no role) | (hakuna cheo / no role) (1)'), s.roles.join(' ; '));
+    JSON.stringify(s.roles.map(x => x.split(' | ')[0])) === JSON.stringify(VALUES) && s.roles.includes('LEGAL | LEGAL (3)') && s.roles.includes('PMO COLLECTION | PMO COLLECTION (2)') && s.roles.includes('(hakuna cheo / no role) | (no role) (1)'), s.roles.join(' ; '));
   check('1b. with no role chosen the person box stands the people under their roles', JSON.stringify(s.groups) === JSON.stringify(ROLES.slice(1)) && s.people.length === 10 && s.people.includes('FATUMA G'), s.groups.join(',') + ' / ' + s.people.length);
   const order = await page.evaluate(() => { const bar = document.querySelector('.bar'); const ids = Array.prototype.map.call(bar.querySelectorAll('select, button'), e => e.id || e.getAttribute('data-filter') || e.textContent.trim().slice(0, 12)); return ids; });
   check('1c. in the bar the role box stands before the person box', order.indexOf('auRole') > -1 && order.indexOf('auRole') < order.indexOf('actor_name'), order.join(' | '));
   check('2a. as it opens the log is today, newest first, nothing chosen', s.role === '' && s.who === '' && s.rows.length === 9 && s.shown.startsWith('9 / 9') && s.rows[0].who === 'ASHA L' && s.rows[8].who === 'GODI N', JSON.stringify(s.rows.map(r => r.who)));
   const tot = await page.evaluate(() => { const tr = document.querySelector('#mainCard tbody tr.totrow'); return tr ? { cells: Array.prototype.map.call(tr.cells, c => c.innerText.trim()), chips: tr.querySelectorAll('.chip').length } : null; });
-  check('2d. the totals row is not an act: it says nothing under Role and Result (no "no role", no red REFUSED) and adds the ms', !!tot && tot.chips === 0 && !tot.cells.some(c => /hakuna cheo|REFUSED/.test(c)) && tot.cells.includes('63'), JSON.stringify(tot));
-  check('2b. a tile says how many roles acted', s.tiles.some(t => /Vyeo \/ Roles 6/i.test(t)), s.tiles.join(' ; '));
-  check('2c. the Role column reads the role the way the box does', JSON.stringify(s.rows.map(r => r.role)) === JSON.stringify(['LEGAL', 'LEGAL', 'LEGAL', 'PMO COLLECTION', 'PMO COLLECTION', 'GMO', 'MANAGER', 'ADMIN', '(hakuna cheo / no role)']), JSON.stringify(s.rows.map(r => r.role)));
+  check('2d. the totals row is not an act: it says nothing under Role and Result (no "no role", no red REFUSED) and adds the ms', !!tot && tot.chips === 0 && !tot.cells.some(c => /hakuna cheo|no role|REFUSED/.test(c)) && tot.cells.includes('63'), JSON.stringify(tot));
+  check('2b. a tile says how many roles acted', s.tiles.some(t => /^Roles 6/i.test(t)) && !s.tiles.some(t => /Vyeo/.test(t)), s.tiles.join(' ; '));
+  check('2c. the Role column reads the role the way the box does', JSON.stringify(s.rows.map(r => r.role)) === JSON.stringify(['LEGAL', 'LEGAL', 'LEGAL', 'PMO COLLECTION', 'PMO COLLECTION', 'GMO', 'MANAGER', 'ADMIN', '(no role)']), JSON.stringify(s.rows.map(r => r.role)));
   await shot(page, 'audit-1-opening.png');
 });
 
@@ -173,10 +175,10 @@ await section('4. a person, then another role', async () => {
 /* ---------------------------------------------------------------------------------------------- 5. arrange by role */
 await section('5. arrange by role', async () => {
   asks.length = 0;
-  await page.click('button:has-text("Panga kwa cheo")');
+  await page.click('button:has-text("Arrange by role")');
   await page.waitForFunction(() => /\u2191/.test((document.querySelector('#mainCard th[data-sort="actor_role"]') || {}).innerText || ''));
   const s = await screenOf(page);
-  const expect = ['(hakuna cheo / no role)|GODI N', 'ADMIN|DAUDI A', 'GMO|FATUMA G', 'LEGAL|ASHA L', 'LEGAL|CHIKU L', 'LEGAL|ZAWADI L', 'MANAGER|FATUMA G', 'PMO COLLECTION|BARAKA C', 'PMO COLLECTION|HAMISI C'];
+  const expect = ['(no role)|GODI N', 'ADMIN|DAUDI A', 'GMO|FATUMA G', 'LEGAL|ASHA L', 'LEGAL|CHIKU L', 'LEGAL|ZAWADI L', 'MANAGER|FATUMA G', 'PMO COLLECTION|BARAKA C', 'PMO COLLECTION|HAMISI C'];
   check('5a. the acts stand role by role and then person (a role typed with a leading blank is not split from the same role)', JSON.stringify(s.rows.map(r => r.role + '|' + r.who)) === JSON.stringify(expect), JSON.stringify(s.rows.map(r => r.role + '|' + r.who)));
   check('5b. the arrow is on the Role header and the server was asked nothing', s.heads.some(h => /^Role\s*\u2191/i.test(h)) && asks.length === 0, s.heads.join(' ; ') + ' / ' + asks.join(' ; '));
   await shot(page, 'audit-3-by-role.png');

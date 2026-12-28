@@ -126,7 +126,7 @@ const screenOf = page => page.evaluate(() => {
   const options = sel ? Array.prototype.map.call(sel.options, o => ({ value: o.value, text: o.textContent.trim(), selected: o.selected })) : null;
   const t = Array.prototype.slice.call(document.querySelectorAll('#view table')).sort((a, b) => b.querySelectorAll('tbody tr').length - a.querySelectorAll('tbody tr').length)[0];
   const heads = t ? Array.prototype.map.call(t.querySelectorAll('thead th'), th => th.textContent.trim()) : [];
-  const zi = heads.indexOf('Zone'), ni = heads.findIndex(h => /Jina \/ Name/.test(h));
+  const zi = heads.indexOf('Zone'), ni = heads.findIndex(h => /Name/.test(h));
   const body = t ? Array.prototype.slice.call(t.querySelectorAll('tbody tr:not(.totrow)')) : [];
   const cells = body.map(tr => ({ name: tr.children[ni] ? tr.children[ni].textContent.trim() : '', zone: tr.children[zi] ? tr.children[zi].textContent.trim() : '' }));
   return { options, selectedText: sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text.trim() : null, selectedValue: sel ? sel.value : null, heads, cells,
@@ -143,7 +143,7 @@ await section('1. the dropdown and the table, as the admin', async () => {
   await page.waitForFunction(() => document.querySelectorAll('#view tbody tr:not(.totrow)').length === 7);
   const s = await screenOf(page);
   check('1a. the dropdown lists "all zones" first and then one option for each zone, the registry-only one too',
-    !!s.options && s.options.length === 5 && s.options[0].value === '' && /Zone zote/.test(s.options[0].text) && s.options.slice(1).map(o => o.value).join('|') === 'DAR CENTER|ISLAND|LAKE COAST|NORTH', JSON.stringify(s.options));
+    !!s.options && s.options.length === 5 && s.options[0].value === '' && /^All zones$/.test(s.options[0].text) && s.options.slice(1).map(o => o.value).join('|') === 'DAR CENTER|ISLAND|LAKE COAST|NORTH', JSON.stringify(s.options));
   check('1b. each option\'s VALUE is the plain zone (what the filter compares), whatever its words say', !!s.options && s.options.slice(1).every(o => /^[A-Z ]+$/.test(o.value) && !/ - /.test(o.value)), JSON.stringify(s.options));
   check('1c. DAR CENTER reads "DAR CENTER - ASHA KIMARO / JUMA BAKARI": the GMO with the most teams first, KIBAHA\'s empty ZONE cell counted in its GMO\'s zone',
     !!s.options && s.options.find(o => o.value === 'DAR CENTER').text === 'DAR CENTER - ASHA KIMARO / JUMA BAKARI', JSON.stringify(s.options));

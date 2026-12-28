@@ -260,12 +260,12 @@ test('THE LIST CARD SPEAKS THE LANGUAGE CHOSEN: its title, its search box and th
   const en = listCard({ rows, shown: rows.slice(0, 2), foot: '3 listed', listHead: '<span class="nojpg">SORTER</span>' }, 'en');
   assert.match(en, /<div class="card-h">List<span class="nojpg">SORTER<\/span><span class="sub">2 \/ 3 <button class="btn sm ghost" data-xls="mainCard">Excel<\/button>/, 'the title, the screen\'s control, then the count and the downloads');
   assert.match(en, /<input id="tblQ" placeholder="Search this list" value="">/);
-  assert.match(en, /<div class="tblfoot">Showing 2 of 3 · 3 listed<\/div>/);
+  assert.match(en, /<div class="tblfoot">Showing 2 of 3 · <span>3 listed<\/span><\/div>/, 'the screen\'s own line is a text of its own, so the switch cuts it');
   assert.ok(!/Orodha|Tafuta|Inaonyesha/.test(en), 'no Swahili in the English card');
   const sw = listCard({ rows, shown: rows.slice(0, 2), foot: '3 walioorodheshwa', listHead: '' }, 'sw');
   assert.match(sw, /<div class="card-h">Orodha<span class="sub">2 \/ 3 /);
   assert.match(sw, /placeholder="Tafuta kwenye orodha hii"/);
-  assert.match(sw, /<div class="tblfoot">Inaonyesha 2 kati ya 3 · 3 walioorodheshwa<\/div>/);
+  assert.match(sw, /<div class="tblfoot">Inaonyesha 2 kati ya 3 · <span>3 walioorodheshwa<\/span><\/div>/);
   assert.ok(!/>List<|Search this list|Showing/.test(sw), 'no English in the Swahili card');
   // a screen that sets no control and no line: the card as it always was
   assert.match(listCard({ rows }, 'en'), /<div class="card-h">List<span class="sub">3 \/ 3 /);

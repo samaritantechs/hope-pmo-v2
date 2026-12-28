@@ -263,7 +263,7 @@ const table = pg => pg.evaluate(() => {
   const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return e ? { text: e.textContent, cls: e.className } : null; });
   await shot(page, 'portal-followup-no-set.png');
   check('11 the list is whole (three customers) and no circle is drawn', t.rows.length === 3 && t.rows.every(r => r.dn === 0), JSON.stringify(t));
-  check('11 a toast says the mark is not available, and it is not an error', !!toast && /Alama ya d \(notisi ya madai\) haipatikani sasa/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
+  check('11 a toast says the mark is not available, and it is not an error', !!toast && /The d mark \(demand notice\) is not available right now/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
   await page.close();
 }
 } catch (e) { errs.push('check crashed: ' + (e && e.stack || e)); }

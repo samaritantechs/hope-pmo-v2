@@ -126,17 +126,17 @@ try {
   let c = await readCard(page);
 
   await section('1', async () => {
-    check('1a. the title is the one the owner named', c.title === 'Top 50 Maafisa wa Shambani / Top 50 Field Officers', c.title);
+    check('1a. the title is the one the owner named', c.title === 'Top 50 Field Officers', c.title);
     check('1b. the sorter is ON THE TITLE\'S OWN LINE and AFTER the words: it starts to the right of where the title ends, and the two overlap in height', !!c.sel && c.sel.l >= c.h3.r && c.sel.t < c.h3.b && c.sel.b > c.h3.t,
       JSON.stringify({ h3: c.h3, sel: c.sel }));
     check('1c. it is above the week bar and inside the card', !!c.sel && c.sel.b <= c.bar.t + 1 && c.sel.r <= c.card.r, JSON.stringify({ sel: c.sel, bar: c.bar, card: c.card }));
-    check('1d. it is labelled, and lists every role of the week with its count, A to Z, after "all roles"', c.label === 'Cheo / Role'
-      && eq(c.options, ['Vyeo vyote / All roles (60)', 'FIELD OFFICER (55)', 'GMO (1)', 'MANAGER (3)', 'PMO DATA (1)']), c.label + ' ' + JSON.stringify(c.options));
+    check('1d. it is labelled, and lists every role of the week with its count, A to Z, after "all roles"', c.label === 'Role'
+      && eq(c.options, ['All roles (60)', 'FIELD OFFICER (55)', 'GMO (1)', 'MANAGER (3)', 'PMO DATA (1)']), c.label + ' ' + JSON.stringify(c.options));
     if (SHOTS) { await page.evaluate(() => document.getElementById('hoaLbCard').scrollIntoView({ block: 'start' })); await page.screenshot({ path: path.join(SHOTS, 'top50-sorter-1-all.png') }); }
   });
 
   await section('2', async () => {
-    check('2a. it opens on every role', c.value === '' && c.shown === 'Vyeo vyote / All roles (60)', JSON.stringify([c.value, c.shown]));
+    check('2a. it opens on every role', c.value === '' && c.shown === 'All roles (60)', JSON.stringify([c.value, c.shown]));
     check('2b. everybody\'s fifty, as the card always showed: fifty rows, all of them officers, numbered 1 to 50', c.rows.length === 50 && c.rows.every(r => /^OFFICER /.test(r[1])) && c.rows[0][0] === '1' && c.rows[49][0] === '50',
       JSON.stringify(c.rows.slice(0, 2)));
     check('2c. and the note of the cut, for everybody', c.notes.some(n => /Cut to the top 50, out of 60 seen\./.test(n)), JSON.stringify(c.notes));
@@ -164,7 +164,7 @@ try {
       return { name: dl.suggestedFilename(), text };
     };
     const xls = await fileOf('xls');
-    check('4a. the Excel is the role\'s rows and says which role: the three managers, no officer', /cheo \/ role: MANAGER/.test(xls.text) && />MGR THREE</.test(xls.text) && />MGR ONE</.test(xls.text) && !/OFFICER \d\d/.test(xls.text), xls.name + ' ' + xls.text.slice(0, 300));
+    check('4a. the Excel is the role\'s rows and says which role: the three managers, no officer', /role: MANAGER/.test(xls.text) && />MGR THREE</.test(xls.text) && />MGR ONE</.test(xls.text) && !/OFFICER \d\d/.test(xls.text), xls.name + ' ' + xls.text.slice(0, 300));
     const csv = await fileOf('csv');
     check('4b. the CSV too', csv.text.indexOf('"MGR THREE","Manager","DAR SOUTH - GRACE GMO","3"') >= 0 && csv.text.indexOf('"MGR ONE","manager"') >= 0 && !/OFFICER \d\d/.test(csv.text), csv.name + ' ' + csv.text.slice(0, 300));
   });
@@ -176,7 +176,7 @@ try {
     const p = await readCard(page);
     check('5a. the previous week, by the card\'s own arrow, is still the managers\': the one manager who rang that week', p.value === 'MANAGER' && eq(p.rows.map(r => r.slice(0, 3)), [['1', 'MGR ONE', 'manager']]) && p.shown === 'MANAGER (1)',
       JSON.stringify([p.value, p.shown, p.rows]));
-    check('5b. that week\'s own roles are listed', eq(p.options, ['Vyeo vyote / All roles (2)', 'FIELD OFFICER (1)', 'MANAGER (1)']), JSON.stringify(p.options));
+    check('5b. that week\'s own roles are listed', eq(p.options, ['All roles (2)', 'FIELD OFFICER (1)', 'MANAGER (1)']), JSON.stringify(p.options));
     await page.evaluate(() => hoaLbStep_(0));
     await page.waitForFunction(w => { const b = document.querySelector('#hoaLbCard .bar b'); return !!b && b.textContent === w; }, before.week);
     await choose(page, 'PMO DATA');

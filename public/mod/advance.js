@@ -699,8 +699,8 @@ function advMergeHtml_(r){
     + '). Adding would put one person on the register twice. Merge what you typed into that card: tick the boxes to take.</div>'
     + (n ? rows : '<div style="font-size:12px;' + dim + '">Kila ulichoandika kiko tayari kwenye kadi hiyo; hakuna cha kuchukua. / Everything you typed is already on that card; there is nothing to take.</div>')
     + (same ? '<div style="font-size:12px;margin:6px 0;' + dim + '">' + same + ' visanduku ni sawa na kadi. / ' + same + ' boxes are the same as on the card.</div>' : '')
-    + (n ? '<button class="btn w" id="asMergeGo" type="button" style="margin-top:8px">Unganisha kwenye ' + esc(e.id) + ' / Merge into ' + esc(e.id) + '</button>' : '')
-    + '<button class="btn w ghost" id="asMergeBack" type="button" style="margin:8px 0 14px">Rudi kwenye fomu / Back to the form</button>';
+    + (n ? '<button class="btn w" id="asMergeGo" type="button" style="margin-top:8px;min-height:44px">Unganisha kwenye ' + esc(e.id) + ' / Merge into ' + esc(e.id) + '</button>' : '')
+    + '<button class="btn w ghost" id="asMergeBack" type="button" style="margin:8px 0 14px;min-height:44px">Rudi kwenye fomu / Back to the form</button>';
 }
 function advMergeAsk_(r, again){
   var box = $('#asMerge');

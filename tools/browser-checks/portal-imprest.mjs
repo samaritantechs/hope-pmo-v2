@@ -99,7 +99,7 @@ await openForm();
 let b = await btn();
 const whyIs = () => page.evaluate(() => { const w = document.getElementById('imqWhy'); return w ? { text: w.textContent.trim(), shown: w.style.display !== 'none', bad: w.classList.contains('bad') } : null; });
 check('the request form opens for a GMO with the impreq tab', b.there);
-check('the Submit button has a click handler and its own words', b.wired && /Tuma ombi/.test(b.label), JSON.stringify(b));
+check('the Submit button has a click handler and its own words', b.wired && /Submit request/.test(b.label) && !/Tuma ombi/.test(b.label), JSON.stringify(b));
 let w = await whyIs();
 check('a blank form is closed and says why, quietly (no costs on the request yet)', b.disabled === true && !!w && w.shown && /halina gharama|no costs on it yet/.test(w.text) && w.bad === false, JSON.stringify([b, w]));
 
@@ -119,7 +119,7 @@ await page.waitForFunction(() => /Ombi limetumwa/.test((document.getElementById(
 check('pressing Submit sends ONE imprestRequest', requests.length === 1, JSON.stringify(requests.length));
 check('with the fields as typed', requests[0] && requests[0].imprestRole === 'GMO' && requests[0].fareTrips === '2' && requests[0].farePerTrip === '10000'
   && requests[0].accomDays === '1' && requests[0].purpose === 'Ukaguzi wa timu' && requests[0].email === 'gmo@example.com', JSON.stringify(requests[0]));
-check('and the screen says it was sent, emailed and buzzed', /Ombi limetumwa/.test(await text('#imqOut')) && /GM ameambiwa/.test(await text('#imqOut')) && /simu 1/.test(await text('#imqOut')), await text('#imqOut'));
+check('and the screen says it was sent, emailed and buzzed', /Request sent/.test(await text('#imqOut')) && /GM was emailed/.test(await text('#imqOut')) && /1 phone\(s\) buzzed/.test(await text('#imqOut')) && !/Ombi|ameambiwa/.test(await text('#imqOut')), await text('#imqOut'));
 
 // --- 3. a figure that is not a whole number closes the button -- and the screen must say why
 await openForm();
@@ -140,7 +140,7 @@ check('fixing the figure reopens it and clears the reason', b.disabled === false
 mine = { ...mine, unretired: ['old-1'], unretiredNote: 'Una imprest 1 iliyoidhinishwa bila retirement (2026-10-10 Lindi · TZS 80,000). Retire hiyo kwanza, kisha omba.' };
 await openForm();
 b = await btn();
-check('an unretired imprest closes the button and relabels it', b.disabled === true && /Retire imprest ya awali/.test(b.label), JSON.stringify(b));
+check('an unretired imprest closes the button and relabels it', b.disabled === true && /Retire the previous imprest first/.test(b.label) && !/awali/.test(b.label), JSON.stringify(b));
 check('with the reason on the screen, in the server\'s words', /bila retirement/.test(await text('#view')) && /Lindi/.test(await text('#view')));
 mine = { ...mine, unretired: [], unretiredNote: '' };
 

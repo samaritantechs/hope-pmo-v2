@@ -49,11 +49,13 @@ function haCounts_(list, pick){
   list.forEach(function(t){ pick(t).forEach(function(k){ if (k) m[k] = (m[k] || 0) + 1; }); });
   return Object.keys(m).sort().map(function(k){ return { v: k, t: k + ' (' + m[k] + ')' }; });
 }
-/** The text of a chat of ready questions only: the first two, in Swahili, and how many more. */
+/** A ready question in the switch's language (the catalogue holds both). */
+function haQ_(l){ return (S.lang === 'sw' ? l.sw : l.en) || l.sw; }
+/** The text of a chat of ready questions only: the first two, in the switch's language, and how many more. */
 function haFaqText_(t, labels){
   var ids = Object.keys(t.faqIds || {});
   if (!ids.length) return '';
-  var names = ids.slice(0, 2).map(function(id){ return labels && labels[id] ? labels[id].sw : id; });
+  var names = ids.slice(0, 2).map(function(id){ return labels && labels[id] ? haQ_(labels[id]) : id; });
   return 'Maswali ya kawaida / Ready: ' + names.join('; ') + (ids.length > 2 ? ' +' + (ids.length - 2) : '');
 }
 function haRow_(t, labels){
@@ -99,7 +101,7 @@ function haBoards_(list, labels, d){
   var byDay = haBoardRows_(haGroup_(list, function(t){ return [t.day || '—']; }), 'day', function(a, b){ return String(b.day).localeCompare(String(a.day)); });
   var faq = {};
   list.forEach(function(t){ Object.keys(t.faqIds || {}).forEach(function(id){
-    var o = faq[id] || (faq[id] = { id: id, question: labels && labels[id] ? labels[id].sw + ' / ' + labels[id].en : id, taps: 0, chats: 0 });
+    var o = faq[id] || (faq[id] = { id: id, question: labels && labels[id] ? haQ_(labels[id]) : id, taps: 0, chats: 0 });
     o.taps += t.faqIds[id]; o.chats++;
   }); });
   var faqRows = Object.keys(faq).map(function(k){ return faq[k]; }).sort(function(a, b){ return b.taps - a.taps || a.id.localeCompare(b.id); });
@@ -318,7 +320,7 @@ function haDrawer_(d){
   var w = d.who || {}, items = d.items || [];
   var rows = items.map(function(x){
     return { at: x.at, mode: HA_MODE_TEXT[x.mode] || x.mode, q: x.q, a: x.a || (x.mode === 'faq' ? '(jibu la kawaida / ready answer)' : x.mode === 'nomatch' ? '(hakuna jibu la kawaida / no ready answer)' : ''),
-      tokensIn: x.tokensIn, tokensOut: x.tokensOut, ms: x.ms, behind: haBehindText_(x.behind), note: x.note, ready: x.faqLabel ? x.faqLabel.sw + ' / ' + x.faqLabel.en : '' };
+      tokensIn: x.tokensIn, tokensOut: x.tokensOut, ms: x.ms, behind: haBehindText_(x.behind), note: x.note, ready: x.faqLabel ? haQ_(x.faqLabel) : '' };
   });
   BOARDS.haThread = { title: 'Hope-Ai-' + String(w.name || 'chat') + '-' + (d.day || ''), rows: rows,
     cols: [col('at', 'Saa / Time', 'dt'), col('mode', 'Aina / Kind'), col('q', 'Swali / Question'), col('a', 'Jibu / Answer'), col('tokensIn', 'Tokens ndani / in', 'num'),
@@ -336,7 +338,7 @@ function haDrawer_(d){
       + (x.tokensIn || x.tokensOut ? ' · tokens ' + money(x.tokensIn) + ' → ' + money(x.tokensOut) + (x.cacheRead ? ' (cache ' + money(x.cacheRead) + ')' : '') : '')
       + (x.ms ? ' · ' + money(x.ms) + ' ms' : '') + (x.behind === true ? ' · <span class="chip bad" style="font-size:10px">NYUMA / BEHIND</span>' : '') + '</div>'
       + '<div style="margin:2px 0"><b>Swali / Question:</b> ' + esc(x.q || '—') + '</div>'
-      + (x.mode === 'match' && x.faqLabel ? '<div class="mut" style="margin:2px 0"><b>Jibu la swali la kawaida / Ready answer to:</b> ' + esc(x.faqLabel.sw + ' / ' + x.faqLabel.en) + '</div>' : '')
+      + (x.mode === 'match' && x.faqLabel ? '<div class="mut" style="margin:2px 0"><b>Jibu la swali la kawaida / Ready answer to:</b> ' + esc(haQ_(x.faqLabel)) + '</div>' : '')
       + (x.a ? '<div style="margin:2px 0;white-space:pre-wrap"><b>Jibu / Answer:</b> ' + esc(x.a) + '</div>'
              : '<div class="mut" style="margin:2px 0">' + (x.mode === 'faq' ? 'Jibu la kawaida kutoka kwenye orodha. / A ready answer from the catalogue.' : x.mode === 'nomatch' ? 'Hakuna jibu la kawaida lililofaa. / No ready answer fitted.' : '—') + '</div>')
       + (x.note ? haNoteHtml_(x.note) : '')

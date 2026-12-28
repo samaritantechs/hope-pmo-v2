@@ -227,32 +227,41 @@ async function openPortal(viewport, tab, wait) {
 for (const [viewport, label] of [[{ width: 1366, height: 800 }, 'laptop'], [{ width: 390, height: 800 }, 'small']]) {
   // --- THE REPORT'S DAY, before the later file
   situation = 'morning';
-  let p = await openPortal(viewport, 'expdfrep', 'Marejesho / Recovered');
+  let p = await openPortal(viewport, 'expdfrep', 'Recovered');
   let n = await p.notes(), txt = await p.text();
-  check(label + ': the Exp.Def Report\'s day says the later file is not in, in Swahili and English', n.length === 1 && n[0].includes(SW) && n[0].includes(EN), JSON.stringify(n));
-  check(label + ': the report still shows the morning\'s two customers', /Wateja \/ Customers\s*2\b/i.test(txt), (txt.match(/Wateja \/ Customers\s*\S+/i) || [txt.slice(0, 200)])[0].replace(/\s+/g, ' '));
+  // one language at a time (handbook Part 343): the page opens in English and says the English line alone; one press of the top switch and it says the Swahili one
+  check(label + ': the Exp.Def Report\'s day says the later file is not in, in English as the page opens', n.length === 1 && n[0].includes(EN) && !n[0].includes(SW), JSON.stringify(n));
+  await p.page.evaluate(() => document.getElementById('langBtn').click());
+  await p.page.waitForFunction(sw => Array.from(document.querySelectorAll('.xd-later')).some(x => x.textContent.includes(sw)), SW, { timeout: 8000 }).catch(() => {});
+  n = await p.notes();
+  check(label + ': and in Swahili after one press of the top switch', n.length === 1 && n[0].includes(SW) && !n[0].includes(EN), JSON.stringify(n));
+  await p.page.evaluate(() => document.getElementById('langBtn').click());
+  await p.page.waitForFunction(en => Array.from(document.querySelectorAll('.xd-later')).some(x => x.textContent.includes(en)), EN, { timeout: 8000 }).catch(() => {});
+  n = await p.notes(); txt = await p.text();
+  check(label + ': and a second press puts the English back', n.length === 1 && n[0].includes(EN) && !n[0].includes(SW), JSON.stringify(n));
+  check(label + ': the report still shows the morning\'s two customers', /Customers\s*2\b/i.test(txt), (txt.match(/Customers\s*\S+/i) || [txt.slice(0, 200)])[0].replace(/\s+/g, ' '));
   check(label + ': no script error on the report', p.errs.length === 0, p.errs.join(' | '));
   await shot(p.page, label + '-report-morning');
   // --- A LEADER'S CARD, opened from that report
   await p.page.evaluate(() => xdLeaderOpen_('GMO', 'GMO M', ''));
   await p.page.waitForFunction(() => document.querySelectorAll('.xd-later').length >= 2, null, { timeout: 8000 }).catch(() => {});
   n = await p.notes();
-  check(label + ': a leader\'s card carries the same line', n.length === 2 && n.every(x => x.includes(SW) && x.includes(EN)), JSON.stringify(n.length));
+  check(label + ': a leader\'s card carries the same line', n.length === 2 && n.every(x => x.includes(EN) && !x.includes(SW)), JSON.stringify(n.length));
   check(label + ': no script error on the card', p.errs.length === 0, p.errs.join(' | '));
   await shot(p.page, label + '-card-morning');
   // --- THE WEEK never carries it (it lists the days that were not filed in its own note)
   await p.page.evaluate(() => { var d = document.getElementById('drawer'); if (d && typeof closeDrawer === 'function') closeDrawer(); S.args.period = 'week'; render(); });
-  await p.page.waitForFunction(() => /Wiki ni jumla ya siku zake/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  await p.page.waitForFunction(() => /The week is the sum of its days/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
   await p.page.waitForTimeout(300);
   n = await p.page.evaluate(() => Array.from(document.querySelectorAll('#view .xd-later')).map(x => x.textContent));
   txt = await p.text();
-  check(label + ': the week view does not carry the line (it has its own words for a day that was not filed)', n.length === 0 && /Wiki ni jumla ya siku zake/.test(txt), JSON.stringify(n));
+  check(label + ': the week view does not carry the line (it has its own words for a day that was not filed)', n.length === 0 && /The week is the sum of its days/.test(txt), JSON.stringify(n));
   await p.page.close();
 
   // --- THE EXPECTED DEFAULTERS TAB, before the later file
   p = await openPortal(viewport, 'defexp', 'In the weekly cycle');
   n = await p.notes(); txt = await p.text();
-  check(label + ': the Expected Defaulters tab says it too', n.length === 1 && n[0].includes(SW) && n[0].includes(EN), JSON.stringify(n));
+  check(label + ': the Expected Defaulters tab says it too', n.length === 1 && n[0].includes(EN) && !n[0].includes(SW), JSON.stringify(n));
   const statuses = await p.page.evaluate(() => Array.from(document.querySelectorAll('#view table tbody tr')).map(tr => tr.textContent));
   check(label + ': and nobody on its list reads CLEARED', statuses.length >= 2 && !statuses.some(x => /CLEARED/.test(x)), statuses.length + ' rows');
   check(label + ': no script error on the tab', p.errs.length === 0, p.errs.join(' | '));
@@ -261,10 +270,10 @@ for (const [viewport, label] of [[{ width: 1366, height: 800 }, 'laptop'], [{ wi
 
   // --- WITH BOTH FILES IN nothing is said, anywhere
   situation = 'pair';
-  p = await openPortal(viewport, 'expdfrep', 'Marejesho / Recovered');
+  p = await openPortal(viewport, 'expdfrep', 'Recovered');
   n = await p.notes(); txt = await p.text();
   check(label + ': with both files in the report says nothing of it', n.length === 0, JSON.stringify(n));
-  check(label + ': and shows what was recovered', /Marejesho \/ Recovered\s*22,000/i.test(txt), (txt.match(/Marejesho \/ Recovered\s*\S+/i) || [txt.slice(0, 200)])[0].replace(/\s+/g, ' '));
+  check(label + ': and shows what was recovered', /Recovered\s*22,000/i.test(txt), (txt.match(/Recovered\s*\S+/i) || [txt.slice(0, 200)])[0].replace(/\s+/g, ' '));
   await p.page.evaluate(() => xdLeaderOpen_('GMO', 'GMO M', ''));
   await p.page.waitForTimeout(900);
   check(label + ': nor does a leader\'s card', (await p.notes()).length === 0);

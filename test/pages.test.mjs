@@ -691,7 +691,7 @@ test('the early, recovery and calls slides carry the remaining count, the team c
   // the page reads the server's order down and never sorts the pool again: a second sort is a second answer to who is busiest
   const pool = code_(view.slice(view.indexOf('var PMO_UNITS'), view.indexOf("id:'credit'")));
   assert.ok(pool.includes('callPool') && !/\.sort\(/.test(pool), 'no sort between the server\'s list and the slide');
-  assert.ok(/'HOPE Calls — busiest first by calls: portfolio numbers spoken to'/.test(calls) && /wait for db\/RUN-ME-092/.test(calls), 'the slide\'s title says what the rank is, and which file the figures wait for');
+  assert.ok(/'HOPE Calls — busiest first by calls: portfolio numbers spoken to\{min\}, once each, today'/.test(calls) && /wait for db\/RUN-ME-092/.test(calls), 'the slide\'s title says what the rank is, and which file the figures wait for');
 });
 
 /* A DECK LEFT PLAYING RELOADS ITSELF FOR A NEW VERSION AND COMES BACK ON THE SAME SLIDE.
@@ -2445,7 +2445,7 @@ test('lgWeekCard_ draws the card of ONE week: arrows on or off by its bounds, li
   const now = card({ ...base, mon: '2026-07-20', sun: '2026-07-26' });
   assert.ok(disabled(now, 1) && !disabled(now, -1), 'this week: forward off, backward on');
   assert.ok(/Imerejeshwa wiki hii \/ Recovered this week/.test(now) && !/tap on|kpi tap lgwk on/.test(now) && !/Rudi wiki hii/.test(now), 'this week says so and has nowhere to go back to');
-  assert.ok(/2026-07-20 → 2026-07-26 · owed TZS 800/.test(now) && />56% · 450</.test(now), 'the figures of the week it is on');
+  assert.ok(/2026-07-20 → 2026-07-26 · walidaiwa \/ owed TZS 800/.test(now) && />56% · 450</.test(now), 'the figures of the week it is on');
   // A past week: both arrows on, the card lit, a way home, and it does not say "this week".
   const past = card({ ...base, mon: '2026-07-13', sun: '2026-07-19', recovered: 999, pct: 124.9 });
   assert.ok(!disabled(past, 1) && !disabled(past, -1), 'a past week: both arrows on');
@@ -3315,7 +3315,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   // The driver's screen on the PHONE (fleetdriver.js, handbook Part 279) is a helper module of the call page too, fetched when the car button is pressed: no VIEWS, no tab.
   // The guarantor's reminder by SMS on a customer card (gsms.js, handbook Part 284) is a helper module of the portal: fetched by modLoad_('gsms') when a card opens on a phone, no VIEWS, no tab. test/guarantor-sms.test.mjs reads it.
   // Who is asking, on the two request screens (ask.js, handbook Part 332), is a helper module of the PORTAL: fetched by modLoad_('ask') from mod/advance.js and mod/leave.js before either asks the server (the two screens draw the same block, and the core page is not where it grows), no VIEWS, no tab. test/advance-own-profile.test.mjs and test/leave-page.test.mjs run it.
-  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver', 'gsms', 'apprcard', 'ask'];
+  // One language at a time on every screen (lang.js, handbook Part 343) is a helper module of the PORTAL too, and the one that is not fetched by modLoad_: a script tag of its own in the page's head, by BUILD, so that a text is cut to the switch's language before it is first painted. No VIEWS, no tab. test/language-cut.test.mjs reads what it does.
+  const HELPER_MODS = ['claudian', 'hopeai-report', 'extra', 'callextra', 'followupphoto', 'wkroles', 'promo', 'fleetdriver', 'gsms', 'apprcard', 'ask', 'lang'];
   const onDisk = readdirSync(join(PUBLIC, 'mod')).map(f => f.replace(/\.js$/, '')).filter(m => !HELPER_MODS.includes(m)).sort();
   assert.deepEqual(onDisk, MODS.slice().sort(), 'the modules on disk are the ones the tests read');
   for (const h of HELPER_MODS) assert.doesNotThrow(() => new vm.Script(page(h), { filename: h + '.js' }), h + '.js does not parse');
@@ -3968,11 +3969,11 @@ test('the dashboard\'s Legal card is the Legal tab\'s card under its own name: t
   const now = onDash({ ...base, mon: '2026-07-20', sun: '2026-07-26' });
   assert.ok(/<div class="l">Legal recovery<\/div>/.test(now), 'its own name on the dashboard');
   assert.ok(/id="lgRecW">50</.test(now), "this week: today's figure first, as the dashboard always read it");
-  assert.ok(/wiki \/ week TZS 450 \(56%\) · 3 wenye notisi \/ noticed · owed TZS 800 · bofya kuona orodha \/ tap for the list/.test(now), 'the week, the noticed customers and the owed beneath, and the tap');
+  assert.ok(/wiki \/ week TZS 450 \(56%\) · 3 wenye notisi \/ noticed · walidaiwa \/ owed TZS 800 · bofya kuona orodha \/ tap for the list/.test(now), 'the week, the noticed customers and the owed beneath, and the tap');
   assert.ok(/data-lgwk="-1"/.test(now) && /data-lgwk="1"[^>]*\sdisabled/.test(now) && /onclick="lgWeekOpen_\(\)"/.test(now), 'the arrows and the tap are the Legal tab\'s own');
   const past = onDash({ ...base, mon: '2026-07-13', sun: '2026-07-19', recovered: 999, pct: 124.9 });
   assert.ok(/Legal recovery — wiki iliyopita \/ past week/.test(past) && /id="lgRecW">125% · 999</.test(past), 'another week: the week\'s figure is the headline (today is no day of it)');
-  assert.ok(/2026-07-13 → 2026-07-19 · 3 wenye notisi \/ noticed · owed TZS 800/.test(past) && /Rudi wiki hii \/ Back to this week/.test(past), 'its range, the noticed customers, and a way home');
+  assert.ok(/2026-07-13 → 2026-07-19 · 3 wenye notisi \/ noticed · walidaiwa \/ owed TZS 800/.test(past) && /Rudi wiki hii \/ Back to this week/.test(past), 'its range, the noticed customers, and a way home');
   const legal = onLegal({ ...base, mon: '2026-07-20', sun: '2026-07-26' });
   assert.ok(/Recovered this week/.test(legal) && /id="lgRecW">56% · 450</.test(legal) && !/wenye notisi/.test(legal), 'the Legal tab\'s card is as it was');
   // The week bar moves the whole screen and resets the card's own week.
@@ -4679,22 +4680,22 @@ test('the dashboard\'s Legal card includes call recovery: today\'s and the week\
   const a = lgCardFacts_(lgDashCard_(app, 'dashboard', base));
   assert.equal(a.title, 'Legal recovery · notisi + simu / notices + calls');
   assert.equal(a.headline, '80', 'today: the grand total\'s tRecovered (the server\'s sum), not the notices\' 50');
-  assert.equal(a.sub, 'wiki / week TZS 600 (46%) · notisi / notices 450 + simu / calls 150 · 3 wenye notisi / noticed · owed TZS 1,300 · bofya kuona orodha / tap for the list');
+  assert.equal(a.sub, 'wiki / week TZS 600 (46%) · notisi / notices 450 + simu / calls 150 · 3 wenye notisi / noticed · walidaiwa / owed TZS 1,300 · bofya kuona orodha / tap for the list');
   assert.ok(/class="v good"/.test(lgDashCard_(app, 'dashboard', base)), 'green when something was recovered');
   // the calls are not read (the file not run, a read that failed or was late): the notices alone, as before, and it SAYS so
   const off = lgCardFacts_(lgDashCard_(app, 'dashboard', { ...base, grand: { ...LG_DASH_GRAND, on: false, pOn: false, pNote: 'x', total: { ...LG_DASH_GRAND.total, cRec: null, recovered: null, pct: null, tRecovered: null } } }));
   assert.equal(off.title, 'Legal recovery'); assert.equal(off.headline, '50');
-  assert.equal(off.sub, 'wiki / week TZS 450 (56%) · 3 wenye notisi / noticed · owed TZS 800 · ⚠ simu hazijajumuishwa / calls not included · bofya kuona orodha / tap for the list');
+  assert.equal(off.sub, 'wiki / week TZS 450 (56%) · 3 wenye notisi / noticed · walidaiwa / owed TZS 800 · ⚠ simu hazijajumuishwa / calls not included · bofya kuona orodha / tap for the list');
   // the notices not read: the card says what it always said
   assert.match(lgCardFacts_(lgDashCard_(app, 'dashboard', { ...base, on: false, note: 'run 041a', grand: { ...LG_DASH_GRAND, on: false, nOn: false } })).sub, /^run 041a/);
   // a past week (its own arrows or the dashboard's week bar): the week's figure is the headline, with its parts
   const past = lgCardFacts_(lgDashCard_(app, 'dashboard', { ...base, mon: '2026-07-13', sun: '2026-07-19' }));
   assert.equal(past.title, 'Legal recovery — wiki iliyopita / past week · notisi + simu / notices + calls');
   assert.equal(past.headline, '46% · 600');
-  assert.match(past.sub, /^2026-07-13 → 2026-07-19 · notisi \/ notices 450 \+ simu \/ calls 150 · 3 wenye notisi \/ noticed · owed TZS 1,300 · bofya kuona orodha \/ tap for the list · <button/);
+  assert.match(past.sub, /^2026-07-13 → 2026-07-19 · notisi \/ notices 450 \+ simu \/ calls 150 · 3 wenye notisi \/ noticed · walidaiwa \/ owed TZS 1,300 · bofya kuona orodha \/ tap for the list · <button/);
   // an answer with no grand part (an older one): exactly the card it was
   const old = lgCardFacts_(lgDashCard_(app, 'dashboard', { ...LG_BASE, mon: '2026-07-20', sun: '2026-07-26' }));
-  assert.deepEqual([old.title, old.headline, old.sub], ['Legal recovery', '50', 'wiki / week TZS 450 (56%) · 3 wenye notisi / noticed · owed TZS 800 · bofya kuona orodha / tap for the list']);
+  assert.deepEqual([old.title, old.headline, old.sub], ['Legal recovery', '50', 'wiki / week TZS 450 (56%) · 3 wenye notisi / noticed · walidaiwa / owed TZS 800 · bofya kuona orodha / tap for the list']);
   // a zero total with both sides read is a real nought, not a dash
   const zero = lgCardFacts_(lgDashCard_(app, 'dashboard', { ...base, grand: { ...LG_DASH_GRAND, total: { ...LG_DASH_GRAND.total, tRecovered: 0 } } }));
   assert.equal(zero.headline, '0');

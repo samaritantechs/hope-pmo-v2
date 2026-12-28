@@ -87,29 +87,29 @@ try {
   await page.waitForSelector('#flFrom');
   ok((await page.inputValue('#flFrom')) === yday && (await page.inputValue('#flTo')) === today, 'the two dates open on yesterday and today');
   const kpis = await text(page, '.kpis');
-  ok(/Magari \/ Cars\s*2/.test(kpis) && /1 bila dereva/.test(kpis) && /92,000/.test(kpis) && /30\.5 L/.test(kpis) && /5,000/.test(kpis) && /Hitilafu \/ Faults\s*2/.test(kpis), 'the figures: ' + kpis.replace(/\s+/g, ' '));
+  ok(/Cars\s*2/.test(kpis) && /1 without a driver/.test(kpis) && /92,000/.test(kpis) && /30\.5 L/.test(kpis) && /5,000/.test(kpis) && /Faults\s*2/.test(kpis), 'the figures: ' + kpis.replace(/\s+/g, ' '));
   const rows = () => page.$$eval('.scroll tbody tr:not(.totrow):not(.hdr2)', trs => trs.map(tr => tr.textContent.replace(/\s+/g, ' ')));
   let r = await rows();
-  ok(r.length === 2 && /T123ABC/.test(r[0]) && /DEREVA MFANO/.test(r[0]) && /DAR CENTER/.test(r[0]) && /45,120/.test(r[0]) && /T555BBB/.test(r[1]) && /Hakuna \/ None/.test(r[1]), 'a row for each car, its driver or none');
-  ok((await text(page, '.scroll tbody tr.totrow')).indexOf('Hakuna') < 0, 'the total row names no driver');
+  ok(r.length === 2 && /T123ABC/.test(r[0]) && /DEREVA MFANO/.test(r[0]) && /DAR CENTER/.test(r[0]) && /45,120/.test(r[0]) && /T555BBB/.test(r[1]) && /None/.test(r[1]), 'a row for each car, its driver or none');
+  ok((await text(page, '.scroll tbody tr.totrow')).indexOf('None') < 0, 'the total row names no driver');
   if (shots) await page.screenshot({ path: shots + '/fleet-cars.png' });
-  await page.click('button:has-text("Kilomita / Kilometres")');
+  await page.click('button:has-text("Kilometres")');
   r = await rows();
-  ok(r.length === 2 && /Asubuhi \/ Morning/.test(r[0]) && /✓.*✗.*✓/.test(r[0]) && /45,000/.test(r[0]) && /Jioni \/ Evening/.test(r[1]), 'the kilometres: newest first, morning checks ticked or crossed');
-  await page.click('button:has-text("Mafuta / Fuel")');
+  ok(r.length === 2 && /Morning/.test(r[0]) && /✓.*✗.*✓/.test(r[0]) && /45,000/.test(r[0]) && /Evening/.test(r[1]), 'the kilometres: newest first, morning checks ticked or crossed');
+  await page.click('button:has-text("Fuel")');
   r = await rows();
   ok(r.length === 1 && /30\.5/.test(r[0]) && /92,000/.test(r[0]), 'the fuel');
-  await page.click('button:has-text("Hitilafu / Faults")');
+  await page.click('button:has-text("Faults")');
   r = await rows();
-  ok(r.length === 2 && /Matairi \/ Tyres/.test(r[0] + r[1]) && /Taa na umeme \/ Lights/.test(r[0] + r[1]), 'the faults, the kind in both languages');
+  ok(r.length === 2 && /Tyres/.test(r[0] + r[1]) && /Lights/.test(r[0] + r[1]), 'the faults, the kind in the one language of the switch');
   await page.click('.scroll tbody tr[data-i="0"]');
   await page.waitForFunction(() => document.querySelectorAll('#drawer img').length === 3);
   const card = await text(page, '#drawer');
   ok(/T123ABC/.test(card) && /tairi la mbele/.test(card) && /taa moja/.test(card) && !/ST00\d/.test(card), 'a fault report opens with every fault of it, three photos and no staff ID');
   ok(await page.$$eval('#drawer img', imgs => imgs.every(i => i.complete && i.naturalWidth === 320)), 'the photos really show');
   if (shots) await page.screenshot({ path: shots + '/fleet-report.png' });
-  await page.click('#drawer button:has-text("Funga / Close")');
-  await page.click('button:has-text("Magari / Cars")');
+  await page.click('#drawer button:has-text("Close")');
+  await page.click('button:has-text("Cars")');
   await page.fill('#flFrom', today);
   await page.dispatchEvent('#flFrom', 'change');
   await page.waitForFunction(d => S.fl && S.fl.from === d, today);
@@ -123,9 +123,9 @@ try {
   const wide = await narrow.evaluate(() => document.documentElement.scrollWidth);
   ok(wide <= 390, 'at phone width the page does not scroll sideways (' + wide + ')');
   if (shots) await narrow.screenshot({ path: shots + '/fleet-phone.png' });
-  for (const part of ['Hazijarekebishwa / Not repaired', 'Kadi za mafuta / Fuel cards']) {
+  for (const part of ['Not repaired', 'Fuel cards']) {
     await narrow.click('button:has-text("' + part + '")');
-    await narrow.waitForFunction(() => !/Inapakia/.test(document.querySelector('#view').textContent));
+    await narrow.waitForFunction(() => !/Inapakia|Loading/.test(document.querySelector('#view').textContent));
     const w = await narrow.evaluate(() => document.documentElement.scrollWidth);
     ok(w <= 390, 'at phone width "' + part + '" does not scroll sideways (' + w + ')');
     if (shots) await narrow.screenshot({ path: shots + '/fleet-phone-' + part.split(' ')[0] + '.png' });
@@ -144,32 +144,32 @@ try {
   await more.click('#nav button[data-v="fleet"]');
   await more.waitForSelector('#flFrom');
   const mrows = () => more.$$eval('.scroll tbody tr:not(.totrow):not(.hdr2)', trs => trs.map(tr => tr.textContent.replace(/\s+/g, ' ')));
-  ok(/Ajali \/ Accidents\s*1/.test(await text(more, '.kpis')) && /150,000/.test(await text(more, '.kpis')), 'the head counts the tyres and the accidents');
-  await more.click('button:has-text("Matairi / Tyres")');
+  ok(/Accidents\s*1/.test(await text(more, '.kpis')) && /150,000/.test(await text(more, '.kpis')), 'the head counts the tyres and the accidents');
+  await more.click('button:has-text("Tyres")');
   let m = await mrows();
-  ok(m.length === 1 && /Mbele kushoto \/ Front left/.test(m[0]) && /150,000/.test(m[0]) && /tairi jipya/.test(m[0]), 'the tyres: which one and its cost: ' + m[0]);
-  await more.click('button:has-text("Vifaa / Equipment")');
+  ok(m.length === 1 && /Front left/.test(m[0]) && /150,000/.test(m[0]) && /tairi jipya/.test(m[0]), 'the tyres: which one and its cost: ' + m[0]);
+  await more.click('button:has-text("Equipment")');
   m = await mrows();
   ok(m.length === 1 && /✓.*✗.*✓.*✓/.test(m[0]), 'the equipment check, item by item: ' + m[0]);
-  await more.click('button:has-text("Leseni / Licences")');
+  await more.click('button:has-text("Licences")');
   await more.waitForFunction(() => S.fl && S.fl.licence && document.querySelector('.scroll tbody tr'));
   m = await mrows();
-  ok(m.length === 2 && /Inakaribia \/ Ends soon/.test(m[0]) && /TZ 1234 ABC/.test(m[0]) && /12/.test(m[0]) && /Hakuna kumbukumbu/.test(m[1]), 'each car\'s licence, the one ending soon first: ' + m.join(' | '));
+  ok(m.length === 2 && /Ends soon/.test(m[0]) && /TZ 1234 ABC/.test(m[0]) && /12/.test(m[0]) && /None on file/.test(m[1]), 'each car\'s licence, the one ending soon first: ' + m.join(' | '));
   if (shots) await more.screenshot({ path: shots + '/fleet-licences.png' });
-  await more.click('button:has-text("Ajali / Accidents")');
+  await more.click('button:has-text("Accidents")');
   m = await mrows();
   ok(m.length === 1 && /Kariakoo/.test(m[0]) && /Kugongana/.test(m[0]) && /liligongwa/.test(m[0]), 'the accidents: ' + m[0]);
   await more.click('.scroll tbody tr[data-i="0"]');
   await more.waitForSelector('#flAct');
   await more.waitForFunction(() => document.querySelectorAll('#drawer img').length === 3);
   const acard = (await text(more, '#drawer')).replace(/\s+/g, ' ');
-  ok(/Kurudi ofisini/.test(acard) && /08:30/.test(acard) && /Polisi/.test(acard), 'an accident opens with everything the driver wrote and its photos');
+  ok(/Kurudi ofisini/.test(acard) && /08:30/.test(acard) && /Police told/.test(acard), 'an accident opens with everything the driver wrote and its photos');
   await more.fill('#flAct', 'Onyo kwa dereva');
   await more.fill('#flAccCost', '350,000');
   await more.fill('#flPaidBy', 'Bima');
   if (shots) await more.screenshot({ path: shots + '/fleet-accident.png' });
   await more.click('#flAccSave');
-  await more.waitForFunction(() => /Imehifadhiwa/.test(document.querySelector('#toast').textContent));
+  await more.waitForFunction(() => /Saved/.test(document.querySelector('#toast').textContent));
   await more.waitForFunction(() => S.fl && S.fl.rows.some(x => x.repairCost === 350000));
   const wrote = db3._dump('fleet_logs').find(l => l.kind === 'accident');
   ok(wrote.repair_cost === 350000 && wrote.details.paidBy === 'Bima' && wrote.details.action === 'Onyo kwa dereva' && wrote.note === 'Gari liligongwa nyuma', 'the office\'s half is saved beside what the driver wrote');
@@ -178,31 +178,31 @@ try {
   const phoneMore = await signIn('ADM1', 390);
   await phoneMore.evaluate(() => go('fleet'));
   await phoneMore.waitForSelector('#flFrom');
-  for (const part of ['Ajali / Accidents', 'Leseni / Licences']) {
+  for (const part of ['Accidents', 'Licences']) {
     await phoneMore.click('button:has-text("' + part + '")');
-    await phoneMore.waitForFunction(() => !/Inapakia/.test(document.querySelector('#view').textContent));
+    await phoneMore.waitForFunction(() => !/Inapakia|Loading/.test(document.querySelector('#view').textContent));
     ok((await phoneMore.evaluate(() => document.documentElement.scrollWidth)) <= 390, 'at phone width "' + part + '" does not scroll sideways');
     if (shots) await phoneMore.screenshot({ path: shots + '/fleet-phone-' + part.split(' ')[0] + '.png' });
   }
   const sup3 = await signIn('SUP1', 1280);
   await sup3.click('#nav button[data-v="fleet"]');
   await sup3.waitForSelector('#flFrom');
-  await sup3.click('button:has-text("Ajali / Accidents")');
+  await sup3.click('button:has-text("Accidents")');
   await sup3.click('.scroll tbody tr[data-i="0"]');
   await sup3.waitForSelector('#drawer .frow');
   ok(!(await sup3.$('#flAct')) && /Onyo kwa dereva/.test(await text(sup3, '#drawer')), 'a supervisor reads the accident and what the office wrote, with no editor');
   supabase.from = db.from; supabase.rpc = db.rpc; supabase.storage = db.storage;
 
   /* THE FAULTS NOT REPAIRED AND THE FUEL CARDS (Part 285) */
-  await page.click('button:has-text("Magari / Cars")');
+  await page.click('button:has-text("Cars")');
   await page.fill('#flFrom', yday);
   await page.dispatchEvent('#flFrom', 'change');
   await page.waitForFunction(d => S.fl && S.fl.from === d, yday);
-  ok(/of these: 2 hazijarekebishwa/.test((await text(page, '.kpis')).replace(/\s+/g, ' ')), 'the faults tile says how many of them are not repaired');
-  await page.click('button:has-text("Hazijarekebishwa / Not repaired")');
+  ok(/of these: 2 not repaired/.test((await text(page, '.kpis')).replace(/\s+/g, ' ')), 'the faults tile says how many of them are not repaired');
+  await page.click('button:has-text("Not repaired")');
   await page.waitForFunction(() => S.fl && S.fl.open && document.querySelector('.scroll tbody tr'));
   r = await rows();
-  ok(r.length === 3 && /23/.test(r[0]) && /Breki \/ Brakes/.test(r[0]) && /Inahitaji gereji/.test(r[0]) && /80,000/.test(r[0]) && /Inasubiri \/ Pending/.test(r[1]), 'the faults not repaired, the longest waiting first: ' + r[0])
+  ok(r.length === 3 && /23/.test(r[0]) && /Brakes/.test(r[0]) && /Needs garage/.test(r[0]) && /80,000/.test(r[0]) && /Pending/.test(r[1]), 'the faults not repaired, the longest waiting first: ' + r[0])
   if (shots) await page.screenshot({ path: shots + '/fleet-open.png' });
   await page.click('.scroll tbody tr[data-i="1"]');
   await page.waitForSelector('#flSt0');
@@ -211,17 +211,17 @@ try {
   await page.selectOption('#flSt0', 'fixed');
   await page.fill('#flCost0', '45,000');
   await page.click('#flSave0');
-  await page.waitForFunction(() => /Imehifadhiwa/.test(document.querySelector('#toast').textContent));
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#toast').textContent));
   await page.waitForFunction(() => S.fl && S.fl.open && S.fl.open.rows.length === 2);
   const fixed = db._dump('fleet_logs').filter(l => l.status === 'fixed');
   ok(fixed.length === 1 && fixed[0].repair_cost === 45000 && fixed[0].closed_by === 'ADMIN MFANO', 'resolved: saved under the admin\'s name, and gone from the list');
   ok(db._dump('audit_log').some(a => a.action === 'fleetFaultSet' && a.ok === true && /key=T123ABC/.test(a.subject)), 'on the audit record');
-  await page.click('button:has-text("Hitilafu / Faults")');
-  ok((await rows()).some(x => /Imerekebishwa \/ Resolved/.test(x) && /45,000/.test(x)), 'the faults of these days show each status and cost');
-  await page.click('button:has-text("Kadi za mafuta / Fuel cards")');
+  await page.click('button:has-text("Faults")');
+  ok((await rows()).some(x => /Resolved/.test(x) && /45,000/.test(x)), 'the faults of these days show each status and cost');
+  await page.click('button:has-text("Fuel cards")');
   await page.waitForFunction(() => S.fl && S.fl.cards && document.querySelector('.scroll tbody tr'));
   r = await rows();
-  ok(r.length === 2 && /KONGOWE/.test(r[0]) && /7001 2233 4455/.test(r[0]) && /500,000/.test(r[0]) && /408,000/.test(r[0]) && /Hakuna \/ None/.test(r[1]), 'a card a team, what is left after the fuel: ' + r[0])
+  ok(r.length === 2 && /KONGOWE/.test(r[0]) && /7001 2233 4455/.test(r[0]) && /500,000/.test(r[0]) && /408,000/.test(r[0]) && /None/.test(r[1]), 'a card a team, what is left after the fuel: ' + r[0])
   if (shots) await page.screenshot({ path: shots + '/fleet-cards.png' });
   await page.click('.scroll tbody tr[data-i="1"]');
   await page.waitForSelector('#flMode');
@@ -229,7 +229,7 @@ try {
   await page.fill('#flNo', '1234 5678');
   if (shots) await page.screenshot({ path: shots + '/fleet-card.png' });
   await page.click('#flCardSave');
-  await page.waitForFunction(() => /Kilichobaki TZS 100,000/.test(document.querySelector('#toast').textContent));
+  await page.waitForFunction(() => /Saved\. Left TZS 100,000/.test(document.querySelector('#toast').textContent));
   await page.waitForFunction(() => S.fl && S.fl.cards && S.fl.cards.rows.some(x => x.team === 'MBEZI' && x.card));
   r = await rows();
   ok(/1234 5678/.test(r[1]) && /100,000/.test(r[1]), 'a team\'s first top-up makes its card');
@@ -239,22 +239,22 @@ try {
   await page.click('#flCardSave');
   await page.waitForFunction(() => /NOT saved/.test(document.querySelector('#toast').textContent));
   ok((await page.$eval('#flCardSave', b => b.disabled)) === false, 'a refusal is said and the button is given back');
-  await page.click('#drawer button:has-text("Funga / Close")');
+  await page.click('#drawer button:has-text("Close")');
 
   const sup = await signIn('SUP1', 1280);
   await sup.click('#nav button[data-v="fleet"]');
   await sup.waitForSelector('#flFrom');
-  await sup.click('button:has-text("Kadi za mafuta / Fuel cards")');
+  await sup.click('button:has-text("Fuel cards")');
   await sup.waitForFunction(() => S.fl && S.fl.cards && document.querySelector('.scroll tbody tr'));
   const supText = (await text(sup, '#view')).replace(/\s+/g, ' ');
   ok(/•••• 4455/.test(supText) && !/7001/.test(supText) && !/MBEZI/.test(supText), 'a supervisor sees their own team\'s card, its last four only');
   await sup.click('.scroll tbody tr[data-i="0"]');
   await sup.waitForSelector('#drawer .frow');
   ok(!(await sup.$('#flMode')) && !(await sup.$('#drawer select')), 'and is offered no change');
-  await sup.click('#drawer button:has-text("Funga / Close")');
-  await sup.click('button:has-text("Hitilafu / Faults")');
+  await sup.click('#drawer button:has-text("Close")');
+  await sup.click('button:has-text("Faults")');
   await sup.click('.scroll tbody tr[data-i="0"]');
-  ok(!(await sup.$('#drawer select')) && /Hali \/ Status/.test(await text(sup, '#drawer')), 'a fault opens to read for the supervisor, with no editor');
+  ok(!(await sup.$('#drawer select')) && /Status/.test(await text(sup, '#drawer')), 'a fault opens to read for the supervisor, with no editor');
 
   // BEFORE db/RUN-ME-135: the cars read as before, and the screen names the file where the new records are looked for
   const t2 = structuredClone(tables);
@@ -265,12 +265,12 @@ try {
   const early = await signIn('ADM1', 1280);
   await early.click('#nav button[data-v="fleet"]');
   await early.waitForSelector('#flFrom');
-  ok(/Hitilafu \/ Faults\s*2/.test(await text(early, '.kpis')) && !/RUN-ME/.test(await text(early, '#view')), 'before the file the cars open as they did, with no note');
-  await early.click('button:has-text("Hitilafu / Faults")');
+  ok(/Faults\s*2/.test(await text(early, '.kpis')) && !/RUN-ME/.test(await text(early, '#view')), 'before the file the cars open as they did, with no note');
+  await early.click('button:has-text("Faults")');
   ok(/RUN-ME-135/.test(await text(early, '#view')), 'the faults say which file the statuses wait for');
-  for (const part of ['Hazijarekebishwa / Not repaired', 'Kadi za mafuta / Fuel cards', 'Matairi / Tyres', 'Ajali / Accidents', 'Leseni / Licences']) {
+  for (const part of ['Not repaired', 'Fuel cards', 'Tyres', 'Accidents', 'Licences']) {
     await early.click('button:has-text("' + part + '")');
-    await early.waitForFunction(() => !/Inapakia/.test(document.querySelector('#view').textContent));
+    await early.waitForFunction(() => !/Inapakia|Loading/.test(document.querySelector('#view').textContent));
     ok(/RUN-ME-135/.test(await text(early, '#view')), part + ' says which file it waits for');
   }
   supabase.from = db.from; supabase.rpc = db.rpc;
@@ -280,23 +280,23 @@ try {
   await part.click('#nav button[data-v="fleet"]');
   await part.waitForSelector('#flFrom');
   const pills = await part.$$eval('#view button[onclick*="flPart_"]', bs => bs.map(b => b.textContent.trim()));
-  ok(JSON.stringify(pills) === JSON.stringify(['Mafuta / Fuel', 'Hazijarekebishwa / Not repaired']), 'only the two ticked parts are offered: ' + pills.join(' | '));
+  ok(JSON.stringify(pills) === JSON.stringify(['Fuel', 'Not repaired']), 'only the two ticked parts are offered: ' + pills.join(' | '));
   const partKpis = (await text(part, '.kpis')).replace(/\s+/g, ' ');
-  ok(/Mafuta \/ Fuel/.test(partKpis) && /92,000/.test(partKpis) && !/Magari \/ Cars|Kuosha|Hitilafu \/ Faults|Matairi|Ajali/.test(partKpis), 'and only their figures: ' + partKpis);
+  ok(/Fuel/.test(partKpis) && /92,000/.test(partKpis) && !/Cars|Car wash|Faults|Tyres|Accidents/.test(partKpis), 'and only their figures: ' + partKpis);
   const partRows = await part.$$eval('.scroll tbody tr:not(.totrow):not(.hdr2)', trs => trs.map(tr => tr.textContent.replace(/\s+/g, ' ')));
   ok(partRows.length === 1 && /30\.5/.test(partRows[0]), 'the fuel is what it opens on: ' + partRows.join(' || '));
   if (shots) await part.screenshot({ path: shots + '/fleet-part.png' });
   const handed = await part.evaluate(() => ({ parts: S.fl.parts, cars: S.fl.cars.length, kinds: [...new Set(S.fl.rows.map(r => r.kind))] }));
   ok(JSON.stringify(handed) === JSON.stringify({ parts: ['fuel', 'open'], cars: 0, kinds: ['fuel'] }), 'the page is handed nothing of the other parts: ' + JSON.stringify(handed));
-  await part.click('button:has-text("Hazijarekebishwa / Not repaired")');
+  await part.click('button:has-text("Not repaired")');
   await part.waitForFunction(() => S.fl && S.fl.open && document.querySelector('.scroll tbody tr'));
   ok((await part.$$('.scroll tbody tr:not(.totrow):not(.hdr2)')).length === 2, 'and the faults not repaired, its other part');
 
   const other = await signIn('NOF1', 1280);
   ok(!(await other.$('#nav button[data-v="fleet"]')), 'a role without the tick has no Cars in the menu');
   await page.evaluate(() => go('usermgmt'));
-  await page.waitForSelector('button:has-text("Wadhifa mpya")');
-  await page.click('button:has-text("Wadhifa mpya")');
+  await page.waitForSelector('button:has-text("New role")');
+  await page.click('button:has-text("New role")');
   await page.waitForSelector('#drawer input.rTab[value="fleet_fuel"]');
   const ticks = await page.$$eval('#drawer input.rTab[value^="fleet"]', els => els.map(e => e.value + ': ' + e.parentNode.textContent.replace(/\s+/g, ' ').trim()));
   ok(ticks.length === 12 && ticks.some(t => /^fleet: .*EVERY part/.test(t)) && ticks.some(t => /^fleet_km: .*Cars: kilometres/.test(t)), 'Roles & access offers a tick for every part, in words: ' + ticks.join(' // '));

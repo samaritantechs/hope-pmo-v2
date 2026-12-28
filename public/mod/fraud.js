@@ -13,6 +13,12 @@
    row's, the matching fields marked. */
 var FR_PARTY = { customer: 'mteja / customer', receiver: 'mpokeaji / receiver', guarantor: 'mdhamini / guarantor' };
 function frParty_(p){ return FR_PARTY[p] || p; }
+/* A PARTY IN ONE WORD, IN THE SCREEN'S LANGUAGE. The short lines (the links column of the list, what the look-up found) have no
+   room for both halves, and took the Swahili half whatever the top switch said. Now they take the half the switch asks for. */
+function frParty1_(p){ var h = frParty_(p).split(' / '); return (S.lang !== 'sw' && h[1]) || h[0]; }
+/* The three small words of those lines are written in English where they are used; this is their Swahili, the words the lines
+   always had. */
+if (typeof words_ === 'function') words_({ 'their own': 'wake', 'name': 'jina', 'phone': 'simu' });
 function frKind_(k){ return k === 'phone' ? 'namba / number' : 'jina / name'; }
 function frWhen_(d){ return d ? esc(String(d).slice(0, 10)) : '—'; }
 function frBadge_(l){
@@ -179,7 +185,7 @@ function frDraw_(){
     return {
       approvedDate: c.approvedDate, ref: c.ref, name: c.name, team: c.team, createdBy: c.createdBy || '', receiver: c.receiver || '', guarantor: c.guarantor || '',
       links: money(c.nLinks) + ' · ' + (c.links || []).slice(0, 2).map(function(l){
-        return frParty_(l.mine).split(' / ')[0] + ' ' + l.value + ' = ' + frParty_(l.theirs).split(' / ')[0] + ' ' + (l.t === 'loan' ? 'REF ' + (l.with.ref || '') : 'defaults ' + (l.with.ref || '')) + (l.own ? ' (wake)' : '');
+        return frParty1_(l.mine) + ' ' + l.value + ' = ' + frParty1_(l.theirs) + ' ' + (l.t === 'loan' ? 'REF ' + (l.with.ref || '') : 'defaults ' + (l.with.ref || '')) + (l.own ? ' (' + t('their own') + ')' : '');
       }).join('; ') + (c.nLinks > 2 ? '; …' : ''),
       strong: c.strong, ownDefault: c.ownDefault, principal: c.principal, _case: c,
     };
@@ -204,11 +210,11 @@ function frFindDrawer_(d){
   var hits = d.hits || [], byId = {};
   FR.cases.forEach(function(c){ byId[c.id] = c; });
   var loanHits = hits.filter(function(h){ return h.t === 'loan'; }), defHits = hits.filter(function(h){ return h.t === 'def'; });
-  var found = function(h){ return h.where.map(function(w){ return frParty_(w.party).split(' / ')[0] + ' ' + (w.field === 'name' ? 'jina' : w.field === 'momo' ? 'momo' : 'simu') + ' <b>' + esc(w.value) + '</b>'; }).join(', '); };
+  var found = function(h){ return h.where.map(function(w){ return frParty1_(w.party) + ' ' + (w.field === 'name' ? t('name') : w.field === 'momo' ? 'momo' : t('phone')) + ' <b>' + esc(w.value) + '</b>'; }).join(', '); };
   var html = '<h3 style="margin:0 0 2px">Matokeo / Results · “' + esc(d.q || '') + '”</h3>'
     + '<div class="hint" style="margin-bottom:8px">' + (d.kind === 'number' ? 'namba / a number' : 'jina / a name') + ' · '
     + money(d.total || 0) + ' ' + (d.total === 1 ? 'mahali / place' : 'mahali / places') + ' kwenye mikopo ' + money((d.scanned || {}).loans || 0)
-    + ' iliyoidhinishwa na defaults sheet ' + ((d.deck || {}).date ? 'ya ' + esc(d.deck.date) : '') + ' / in ' + money((d.scanned || {}).loans || 0)
+    + ' iliyoidhinishwa na defaults sheet' + ((d.deck || {}).date ? ' ya ' + esc(d.deck.date) : '') + ' / in ' + money((d.scanned || {}).loans || 0)
     + ' approved loans and the defaults sheet' + (d.scope && d.scope.length ? ' · timu zako tu / your teams only' : '')
     + ((d.total || 0) > hits.length ? ' · ' + money(hits.length) + ' zinaonyeshwa / shown' : '') + '</div>';
   if (!hits.length) {

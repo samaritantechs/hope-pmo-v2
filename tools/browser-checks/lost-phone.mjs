@@ -114,13 +114,13 @@ await admin.waitForSelector('button[data-code="OPM111"]');
 await admin.click('button[data-code="OPM111"]');
 await admin.waitForSelector('#kLost');
 const form = await admin.evaluate(() => document.getElementById('drawer').innerText.replace(/\s+/g, ' '));
-check('1a. the form of an ordinary code says not to change the code of a lost phone', /Do NOT change the code/.test(form) && /USIBADILISHE/.test(form), form.slice(0, 200));
+check('1a. the form of an ordinary code says not to change the code of a lost phone', /Do NOT change the code/.test(form) && !/USIBADILISHE/.test(form), form.slice(0, 200));
 check('1b. and offers "Phone lost or stolen" beside Save and Delete', /Phone lost or stolen/.test(form) && /Delete code/.test(form));
 await admin.click('#kLost');
 await admin.waitForSelector('#lpGo');
 const ask = await admin.evaluate(() => document.getElementById('drawer').innerText.replace(/\s+/g, ' '));
-check('1c. the drawer says what the press does, in both languages, and asks for the person\'s new code',
-  /Do not change or delete the old code/.test(ask) && /Usibadilishe wala kufuta/.test(ask) && /new code/.test(ask) && !!(await admin.$('#lpNew')), ask.slice(0, 160));
+check('1c. the drawer says what the press does, in the page\'s language, and asks for the person\'s new code',
+  /Do not change or delete the old code/.test(ask) && !/Usibadilishe wala kufuta/.test(ask) && /new code/.test(ask) && !!(await admin.$('#lpNew')), ask.slice(0, 160));
 await shot(admin, 'lost-1-ask.png');
 await admin.fill('#lpNew', 'ZEDNEW7');
 await admin.click('#lpGo');
@@ -255,7 +255,7 @@ const ordHeard = [];
 const ordWeekCtx = await weekPhone('GMO111', 'b0123456789abcdef', ordHeard);
 const ow = await pageOf(ordWeekCtx, 'an ordinary phone, a Friday later');
 const ows = await portalAfter(ow);
-check('4W-e. an ordinary person\'s phone opened after a Friday is signed out exactly as before: the words, the code dropped', ows.in === false && ows.stored === null && /A new week has begun: please sign in again/.test(ows.err) && /Wiki mpya imeanza/.test(ows.err), JSON.stringify(ows).slice(0, 300));
+check('4W-e. an ordinary person\'s phone opened after a Friday is signed out exactly as before: the words, the code dropped', ows.in === false && ows.stored === null && /A new week has begun: please sign in again/.test(ows.err) && !/Wiki mpya imeanza/.test(ows.err), JSON.stringify(ows).slice(0, 300));
 check('4W-f. and the app was told there is nobody signed in', ordHeard.length > 0 && ordHeard[ordHeard.length - 1] === '', JSON.stringify(ordHeard));
 await shot(ow, 'lost-8-ordinary-a-friday-later.png');
 const lwAsk = weekAsks(lostWeekCtx), owAsk = weekAsks(ordWeekCtx);
@@ -329,7 +329,7 @@ await oo.evaluate(() => buildWatch_());
 await oo.waitForFunction(() => /new week has begun/i.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
 const oos = await oo.evaluate(() => ({ body: document.body.innerText.replace(/\s+/g, ' '), stored: localStorage.getItem('hopeCode'), week: localStorage.getItem('hopeCodeWeek') }));
 check('4W-q. an ordinary person\'s open tab at the Friday turn is signed out by the same full-page message as before, the code dropped',
-  /A new week has begun/.test(oos.body) && /Wiki mpya imeanza/.test(oos.body) && oos.stored === null && oos.week === null, JSON.stringify(oos).slice(0, 300));
+  /A new week has begun/.test(oos.body) && !/Wiki mpya imeanza/.test(oos.body) && oos.stored === null && oos.week === null, JSON.stringify(oos).slice(0, 300));
 await shot(oo, 'lost-11-ordinary-open-tab.png');
 
 /* NO ANSWER FROM THE SERVER AT THE TURN OF THE WEEK: the lost phone drops nothing, on either page, and carries on once the server is back. */
@@ -424,15 +424,15 @@ await admin.waitForFunction(() => /Lost phones/.test(document.body.innerText), n
 await admin.waitForTimeout(400);
 const loc = await admin.evaluate(() => {
   const cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
-  const lost = cards.find(c => /Simu zilizopotea \/ Lost phones/.test(c.innerText));
-  const main = cards.find(c => /Mahali walipo maafisa \/ Officer locations/.test(c.innerText) && c !== lost);
+  const lost = cards.find(c => /Lost phones/.test(c.innerText) && /they open nothing/.test(c.innerText));
+  const main = cards.find(c => /Officer locations/.test(c.innerText) && /Maps opens in the browser/.test(c.innerText) && c !== lost);
   return { lost: lost ? lost.innerText.replace(/\s+/g, ' ') : '', maps: lost ? Array.prototype.map.call(lost.querySelectorAll('a[href*="google.com/maps"]'), a => a.href) : [],
     firstIsLost: !!lost && !!main && (lost.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
     kpis: (document.querySelector('.kpis') || {}).innerText || '', codes: /OPM111|ZEDNEW7|ADM1|GMO111/.test(document.body.innerText) };
 });
 check('5a. the lost phones are a card of their own, ABOVE the list, and are counted at the top', loc.firstIsLost && /Lost phones\s*2/i.test(loc.kpis.replace(/\s+/g, ' ')), loc.kpis.replace(/\s+/g, ' '));
 check('5b. the code: when it was last heard, what it asked for, from which network address', /last heard/.test(loc.lost) && /asked for: (me|officerBeat|[a-zA-Z]+)/.test(loc.lost) && /network address: [0-9a-f:.]+/.test(loc.lost), loc.lost.slice(0, 400));
-check('5c2. the handset: when it last synced', /last synced: (sasa hivi|[0-9]+)/.test(loc.lost) && !/last synced: bado/.test(loc.lost), (loc.lost.match(/last synced:[^·]{0,40}/) || [''])[0]);
+check('5c2. the handset: when it last synced', /last synced: (just now|[0-9]+)/.test(loc.lost) && !/last synced: not yet/.test(loc.lost), (loc.lost.match(/last synced:[^·]{0,40}/) || [''])[0]);
 check('5c. the handset: where it is, with a map link to the position the phone just sent', loc.maps.some(h => /-6\.7512/.test(h) && /39\.2534/.test(h)), JSON.stringify(loc.maps));
 check('5d. and the code\'s last known position from before it was marked', loc.maps.some(h => /-6\.8/.test(h) && /39\.2/.test(h)), JSON.stringify(loc.maps));
 check('5e. no access code is on the screen', loc.codes === false);

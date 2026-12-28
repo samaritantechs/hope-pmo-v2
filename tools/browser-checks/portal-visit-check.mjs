@@ -141,30 +141,30 @@ await section('the checker', async () => {
   check('the menu shows Visit check', /Visit check/.test(nav), nav.slice(0, 200));
   await toVisits(page);
   const heads = await headsOf(page), rows = await rowsOf(page);
-  check('the columns', ['Siku', 'Mteja', 'REF', 'Timu', 'Aliyepiga', 'Picha', 'Malipo', 'Hali'].every(h => heads.some(x => x.indexOf(h) >= 0)), heads.join(' | '));
+  check('the columns', ['Day', 'Customer', 'REF', 'Team', 'Photos by', 'Photos', 'Paid after', 'Status'].every(h => heads.some(x => x.indexOf(h) >= 0)), heads.join(' | '));
   check('a row for each visit of the team, newest first, none of another team', rows.length === 3 && rows.map(r => r.find(c => /^R\d$/.test(c))).join() === 'R3,R2,R1', JSON.stringify(rows));
   const k = await kpisOf(page);
   check('the counters: three waiting, nothing decided', k.join() === '3,0,0,0', k.join());
   const r1 = rows.find(r => r.includes('R1')) || [];
-  check('R1: a customer and a guarantor photo, paid after, waiting', r1.includes('1 mteja / customer + 1 mdhamini / guarantor') && r1.some(c => /^Amelipa \/ Paid TZS 12,500/.test(c)) && r1.includes('Inasubiri / Waiting'), JSON.stringify(r1));
+  check('R1: a customer and a guarantor photo, paid after, waiting', r1.includes('1 customer + 1 guarantor') && r1.some(c => /^Paid TZS 12,500/.test(c)) && r1.includes('Waiting'), JSON.stringify(r1));
   const r2 = rows.find(r => r.includes('R2')) || [];
-  check('R2: a payment before the visit is not one of its window: still open', r2.includes('Bado / Not yet'), JSON.stringify(r2));
+  check('R2: a payment before the visit is not one of its window: still open', r2.includes('Not yet'), JSON.stringify(r2));
   await shotAt(page, 'visit-list.png');
   check('the page does not slide sideways at 1700', (await overflow(page)) <= 0, await overflow(page));
 
   await openRow(page, 'R1');
   let d = await drawerText(page);
-  check('the card says the customer, the taker and the status, and offers both photos', /CUSTOMER ONE/.test(d) && /ASHA LEADER/.test(d) && /Mdhamini \/ Guarantor/.test(d) && /Hakiki \/ Verify/.test(d) && /Kataa \/ Reject/.test(d), d.slice(0, 300));
+  check('the card says the customer, the taker and the status, and offers both photos', /CUSTOMER ONE/.test(d) && /ASHA LEADER/.test(d) && /Guarantor/.test(d) && /Verify/.test(d) && /Reject/.test(d), d.slice(0, 300));
   check('before the first verdict the card says what it will start', /Once the first visit is decided/.test(d), d.slice(-260));
   const before = page.asked.filter(a => a[0] === 'visitCheckPhoto').length;
-  await page.locator('#drawer button', { hasText: 'Mteja / Customer' }).first().click();
+  await page.locator('#drawer button', { hasText: 'Customer' }).first().click();
   await page.waitForFunction(() => { const i = document.querySelector('#vkcView img'); return i && i.complete && i.naturalWidth > 0; });
   check('a press draws the photo, asked once', before === 0 && page.asked.filter(a => a[0] === 'visitCheckPhoto').length === 1);
   await shotAt(page, 'visit-card.png');
   await page.fill('#vkcNote', 'seen at the shop <b>x</b>');
-  await page.locator('#drawer button', { hasText: 'Hakiki / Verify' }).click();
-  await page.waitForFunction(() => /Ziara imehakikiwa/.test((document.getElementById('toast') || {}).textContent || ''));
-  await page.waitForFunction(() => [...document.querySelectorAll('#mainCard tbody tr[data-i]')].some(tr => /Imehakikiwa \/ Verified/.test(tr.textContent)));
+  await page.locator('#drawer button', { hasText: 'Verify' }).click();
+  await page.waitForFunction(() => /^Visit verified\./.test((document.getElementById('toast') || {}).textContent || ''));
+  await page.waitForFunction(() => [...document.querySelectorAll('#mainCard tbody tr[data-i]')].some(tr => /Verified/.test(tr.textContent)));
   let kept = DB._dump('followup_visit_checks');
   check('the server keeps one row, by this checker', kept.length === 1 && kept[0].verdict === 'verified' && kept[0].checked_by === 'PILI CHECKER' && kept[0].ref === 'R1', JSON.stringify(kept));
   check('and the counters follow', (await kpisOf(page)).join() === '2,1,0,1', (await kpisOf(page)).join());
@@ -174,10 +174,10 @@ await section('the checker', async () => {
   const monday = k => add(k, 1 - (new Date(k + 'T00:00:00Z').getUTCDay() || 7));
   check('and from then on it names the week checking began', new RegExp('From the week of ' + monday(TODAY)).test(d), d.slice(-260));
   check('a name a person typed is text, never a picture that runs', /<img src=x/.test(d) && (await page.evaluate(() => window.pwned)) === undefined, d.slice(0, 200));
-  await page.locator('#drawer button', { hasText: 'Kataa / Reject' }).click();
-  await page.waitForFunction(() => /Ziara imekataliwa/.test((document.getElementById('toast') || {}).textContent || ''));
-  check('reject asked first', page.dialogs.length === 1 && /Kataa ziara hii/.test(page.dialogs[0]), page.dialogs.join(' / '));
-  await page.waitForFunction(() => [...document.querySelectorAll('#mainCard tbody tr[data-i]')].some(tr => /Imekataliwa \/ Rejected/.test(tr.textContent)));
+  await page.locator('#drawer button', { hasText: 'Reject' }).click();
+  await page.waitForFunction(() => /^Visit rejected\./.test((document.getElementById('toast') || {}).textContent || ''));
+  check('reject asked first', page.dialogs.length === 1 && /^Reject this visit\?/.test(page.dialogs[0]), page.dialogs.join(' / '));
+  await page.waitForFunction(() => [...document.querySelectorAll('#mainCard tbody tr[data-i]')].some(tr => /Rejected/.test(tr.textContent)));
 
   await page.selectOption('#view select[data-filter="status"]', 'WAITING');
   await page.waitForTimeout(250);
@@ -188,9 +188,9 @@ await section('the checker', async () => {
 
   await openRow(page, 'R1');
   d = await drawerText(page);
-  check('a decided visit shows who decided, the note as text, and undo', /Aliyeamua \/ Decided by/.test(d) && /seen at the shop <b>x<\/b>/.test(d) && /Rudisha kusubiri \/ Undo/.test(d), d.slice(0, 400));
+  check('a decided visit shows who decided, the note as text, and undo', /Decided by/.test(d) && /seen at the shop <b>x<\/b>/.test(d) && /Undo/.test(d), d.slice(0, 400));
   await page.locator('#drawer button', { hasText: 'Undo' }).click();
-  await page.waitForFunction(() => /Imerudishwa kusubiri/.test((document.getElementById('toast') || {}).textContent || ''));
+  await page.waitForFunction(() => /^Back to waiting\./.test((document.getElementById('toast') || {}).textContent || ''));
   await page.waitForTimeout(400);
   kept = DB._dump('followup_visit_checks');
   check('undo takes the row away', kept.length === 1 && kept[0].ref === 'R2', JSON.stringify(kept));
@@ -203,7 +203,7 @@ await section('the checker', async () => {
   check('the page does not slide sideways at 390', (await overflow(page)) <= 0, await overflow(page));
   await shotAt(page, 'visit-phone.png');
   await openRow(page, 'R3');
-  await page.locator('#drawer button', { hasText: 'Mteja / Customer' }).first().click();
+  await page.locator('#drawer button', { hasText: 'Customer' }).first().click();
   await page.waitForFunction(() => { const i = document.querySelector('#vkcView img'); return i && i.complete && i.naturalWidth > 0; });
   const wide = await page.evaluate(() => { const i = document.querySelector('#vkcView img'), d = document.getElementById('drawer'); return [i.getBoundingClientRect().right, d.getBoundingClientRect().right]; });
   check('on a phone the photo stays inside its card', wide[0] <= wide[1] + 1, wide.join(' / '));
@@ -216,10 +216,10 @@ await section('the leader whose visits they are', async () => {
   await signIn(page, 'OWN1');
   await toVisits(page);
   const rows = await rowsOf(page);
-  check('the own visits are marked as theirs', rows.filter(r => r.some(c => /yako \/ yours/.test(c))).length === 2, JSON.stringify(rows));
+  check('the own visits are marked as theirs', rows.filter(r => r.some(c => /yours/.test(c))).length === 2, JSON.stringify(rows));
   await openRow(page, 'R1');
   const d = await drawerText(page);
-  check('their own visit has no buttons and says why', /Huwezi kuhakiki ziara yako mwenyewe/.test(d) && !/Hakiki \/ Verify/.test(d), d.slice(0, 300));
+  check('their own visit has no buttons and says why', /You cannot check your own visit/.test(d) && !/Huwezi/.test(d) && !/Verify/.test(d), d.slice(0, 300));
   await ctx.close();
 });
 
@@ -241,7 +241,7 @@ await section('before the table is there', async () => {
   check('the tab names the file', /RUN-ME-131/.test(v), v.slice(0, 300));
   await openRow(page, 'R1');
   const d = await drawerText(page);
-  check('no verdict is offered, and the card says why', !/Hakiki \/ Verify/.test(d) && /RUN-ME-131/.test(d), d.slice(0, 400));
+  check('no verdict is offered, and the card says why', !/Verify/.test(d) && /RUN-ME-131/.test(d), d.slice(0, 400));
   await ctx.close();
 });
 
@@ -254,7 +254,7 @@ await section('inside the imprest card', async () => {
   await page.locator('#mainCard tbody tr[data-i]').first().click();
   await page.waitForSelector('#drawer .imp-vkc-open');
   let d = await drawerText(page);
-  check('the imprest check card offers the trip\'s visit check, and asks nothing until it is pressed', /Ukaguzi wa ziara \/ Visit check/.test(d) && page.asked.filter(a => a[0] === 'visitCheckList').length === 0, d.slice(0, 300));
+  check('the imprest check card offers the trip\'s visit check, and asks nothing until it is pressed', /Visit check/.test(d) && page.asked.filter(a => a[0] === 'visitCheckList').length === 0, d.slice(0, 300));
   await page.click('#drawer .imp-vkc-open');
   await page.waitForSelector('#drawer .imp-vkc-row');
   const rowsIn = await page.evaluate(() => [...document.querySelectorAll('#drawer .imp-vkc-row')].map(x => x.textContent.replace(/\s+/g, ' ')));
@@ -265,18 +265,18 @@ await section('inside the imprest card', async () => {
   await page.locator('#drawer .imp-vkc-row', { hasText: 'R1' }).locator('button').click();
   await page.waitForFunction(() => /Back to the imprest/.test(document.getElementById('drawer').textContent));
   d = await drawerText(page);
-  check('the visit opens with its photos, the verdict buttons and a way back', /CUSTOMER ONE/.test(d) && /Hakiki \/ Verify/.test(d) && /Back to the imprest/.test(d) && /Mdhamini \/ Guarantor/.test(d), d.slice(0, 300));
-  await page.locator('#drawer button', { hasText: 'Hakiki / Verify' }).click();
-  await page.waitForFunction(() => !!document.querySelector('#drawer .imp-vkc-row') && /Ukaguzi —/.test(document.getElementById('drawer').textContent));
+  check('the visit opens with its photos, the verdict buttons and a way back', /CUSTOMER ONE/.test(d) && /Verify/.test(d) && /Back to the imprest/.test(d) && /Guarantor/.test(d), d.slice(0, 300));
+  await page.locator('#drawer button', { hasText: 'Verify' }).click();
+  await page.waitForFunction(() => !!document.querySelector('#drawer .imp-vkc-row') && /Check —/.test(document.getElementById('drawer').textContent));
   const after = await page.evaluate(() => [...document.querySelectorAll('#drawer .imp-vkc-row')].map(x => x.textContent.replace(/\s+/g, ' ')));
-  check('verified from the card: back on the imprest, the row reads verified', after.find(x => x.includes('R1')).includes('Imehakikiwa / Verified'), JSON.stringify(after));
+  check('verified from the card: back on the imprest, the row reads verified', after.find(x => x.includes('R1')).includes('Verified'), JSON.stringify(after));
   const kept = DB._dump('followup_visit_checks');
   check('and the server keeps it under this checker', kept.length === 1 && kept[0].checked_by === 'CHECKER TWO' && kept[0].ref === 'R1' && kept[0].verdict === 'verified', JSON.stringify(kept));
   await page.locator('#drawer .imp-vkc-row', { hasText: 'R2' }).locator('button').click();
   await page.waitForFunction(() => /Back to the imprest/.test(document.getElementById('drawer').textContent));
   await page.locator('#drawer button', { hasText: 'Back to the imprest' }).click();
-  await page.waitForFunction(() => !!document.querySelector('#drawer .imp-vkc-row') && /Ukaguzi —/.test(document.getElementById('drawer').textContent));
-  check('Back returns to the imprest without a verdict', (await page.evaluate(() => document.querySelector('#drawer .imp-vkc').textContent)).includes('Inasubiri / Waiting'));
+  await page.waitForFunction(() => !!document.querySelector('#drawer .imp-vkc-row') && /Check —/.test(document.getElementById('drawer').textContent));
+  check('Back returns to the imprest without a verdict', (await page.evaluate(() => document.querySelector('#drawer .imp-vkc').textContent)).includes('Waiting'));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(150);
   const wide = await page.evaluate(() => { const dr = document.getElementById('drawer'); return [dr.scrollWidth, dr.clientWidth]; });
@@ -292,7 +292,7 @@ await section('inside the imprest card, without the tab', async () => {
   await page.evaluate(() => go('impchk', {}));
   await page.waitForFunction(() => S.view === 'impchk' && !!document.querySelector('#mainCard tbody tr[data-i]'), null, { timeout: 12000 });
   await page.locator('#mainCard tbody tr[data-i]').first().click();
-  await page.waitForFunction(() => /Ukaguzi —/.test((document.getElementById('drawer') || {}).textContent || ''));
+  await page.waitForFunction(() => /Check —/.test((document.getElementById('drawer') || {}).textContent || ''));
   const d = await drawerText(page);
   check('no Visit check button for a role without the tab', !/Visit check/.test(d) && !(await page.locator('#drawer .imp-vkc-open').count()), d.slice(0, 300));
   await ctx.close();

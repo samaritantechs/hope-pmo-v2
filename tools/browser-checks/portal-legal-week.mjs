@@ -237,7 +237,7 @@ const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 check('its rows are that week\'s payers (one: ASHA ONE, 70)', same(await payers(), [['ASHA ONE', 70]]), JSON.stringify(await payers()));
 // "add 'Legal Officer' name between s/n and customer name" (23 Nov): the first columns of the list on screen.
 const heads = await page.evaluate(() => [...document.querySelectorAll('#drawer #lgRec thead th')].slice(0, 3).map(th => th.textContent.trim().replace(/\s*[▲▼↑↓]+$/, '')));
-check('the list reads S/N, Legal officer, Customer', same(heads, ['S/N', 'Afisa wa sheria / Legal officer', 'Mteja / Customer']), JSON.stringify(heads));
+check('the list reads S/N, Legal officer, Customer', same(heads, ['S/N', 'Legal officer', 'Customer']), JSON.stringify(heads));
 const lawyers = () => page.evaluate(() => (BOARDS.lgRec ? BOARDS.lgRec.rows : []).map(r => [r.full_name, r.officer]));
 check('ASHA ONE stands under LAWYER ONE, whose code holds KONGOWE; the recovery code with the tab is not named', same(await lawyers(), [['ASHA ONE', 'LAWYER ONE']]), JSON.stringify(await lawyers()));
 check('the lawyer is in the Excel too (the board\'s own columns)', await page.evaluate(() => (BOARDS.lgRec.cols[0] || {}).key === 'officer' && (BOARDS.lgRec.cols[1] || {}).key === 'full_name'));
@@ -420,7 +420,7 @@ await page.waitForSelector('#lgWkCard', { timeout: 6000 }).catch(() => {});
 await page.waitForTimeout(400);
 const todayFig = async (weekOf) => { const lg = (await ask('dashboardFull', { weekOf: weekOf || '', teams: null })).legal; return page.evaluate(l => money(l.tRecovered || 0), lg); };
 check('the dashboard draws the Legal card with arrows, on THIS week, under its own name', await has(page, '#lgWkCard [data-lgwk="-1"]') && (await cardWeek(page)) === THIS && (await text(page, '#lgWkCard .l')) === 'Legal recovery', await text(page, '#lgWkCard .l'));
-check('this week: today\'s figure first, the week beneath, as the dashboard always read it', (await text(page, '#lgRecW')) === await todayFig('') && /wiki \/ week TZS/.test(await text(page, '#lgRecWS')) && /tap for the list/.test(await text(page, '#lgRecWS')), await text(page, '#lgWkCard'));
+check('this week: today\'s figure first, the week beneath, as the dashboard always read it', (await text(page, '#lgRecW')) === await todayFig('') && /week TZS/.test(await text(page, '#lgRecWS')) && /tap for the list/.test(await text(page, '#lgRecWS')), await text(page, '#lgWkCard'));
 check('forward is off, backward is on', (await off(page, 1)) === true && (await off(page, -1)) === false);
 // the card's own backward arrow steps the card alone: the week bar and the boards stay on this week
 await page.click('#lgWkCard [data-lgwk="-1"]'); await waitFor(page, w => document.getElementById('lgWkCard').getAttribute('data-mon') === w, LAST);

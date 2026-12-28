@@ -117,7 +117,7 @@ async function openAs(viewport, user, tab, label) {
     ui: { presentSeconds: 30, refreshSeconds: 20, hintIntervalSeconds: 600, hintLifetimeSeconds: 12 } });
   await page.waitForTimeout(400);
   await page.evaluate(t => go(t), tab);
-  await page.waitForFunction(() => /Wangu \/ My list|Kwa MANAGER \/ By MANAGER/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => /My list|By MANAGER/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(300);
   return { page, errs, text: () => page.evaluate(() => document.body.innerText),
     shot: async name => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, label + '-' + name + '.png') }); } } };
@@ -128,9 +128,9 @@ for (const [viewport, label] of [[{ width: 1366, height: 800 }, 'laptop'], [{ wi
   situation = 'short';
   let p = await openAs(viewport, { name: 'MARY M', role: 'MANAGER', teams: ['T1', 'T2'] }, 'defexp', label);
   let txt = await p.text();
-  check(label + ': the manager\'s list opens on "Wangu / My list" with her sixteen in the two teams she can see', /Wangu \/ My list\s*\(16\)/.test(txt), (txt.match(/Wangu \/ My list\s*\(\d+\)/) || [''])[0]);
-  check(label + ': it names the four teams her code does not hold, in Swahili', /timu zina jina lako kwenye Teams & Staff lakini code yako haizioni/.test(txt) && /T3, T4, T5, T6/.test(txt));
-  check(label + ': and in English', /Your name is on 4 teams in Teams & Staff that your access code does not hold/.test(txt));
+  check(label + ': the manager\'s list opens on "My list" with her sixteen in the two teams she can see', /My list\s*\(16\)/.test(txt), (txt.match(/My list\s*\(\d+\)/) || [''])[0]);
+  check(label + ': it names the four teams her code does not hold', /Your name is on 4 teams in Teams & Staff that your access code does not hold/.test(txt) && /T3, T4, T5, T6/.test(txt));
+  check(label + ': in the one language of the switch', !/code yako haizioni|Wangu \/ My list/.test(txt));
   check(label + ': no script error on the manager\'s list', p.errs.length === 0, p.errs.join(' | '));
   await p.shot('manager-list');
   await p.page.close();
@@ -139,15 +139,15 @@ for (const [viewport, label] of [[{ width: 1366, height: 800 }, 'laptop'], [{ wi
   situation = 'whole';
   p = await openAs(viewport, { name: 'MARY M', role: 'MANAGER', teams: TEAMS }, 'defexp', label);
   txt = await p.text();
-  check(label + ': with every team on her code the note is not there', !/code yako haizioni/.test(txt));
-  check(label + ': and her whole book is counted', /Wangu \/ My list\s*\(48\)/.test(txt), (txt.match(/Wangu \/ My list\s*\(\d+\)/) || [''])[0]);
+  check(label + ': with every team on her code the note is not there', !/your access code does not hold/.test(txt));
+  check(label + ': and her whole book is counted', /My list\s*\(48\)/.test(txt), (txt.match(/My list\s*\(\d+\)/) || [''])[0]);
   await p.page.close();
 
   // --- A DOUBLE BLANK in her name on every team: the page finds her book all the same
   situation = 'blanks';
   p = await openAs(viewport, { name: 'MARY M', role: 'MANAGER', teams: TEAMS }, 'defexp', label);
   txt = await p.text();
-  check(label + ': a double blank in the sheet\'s spelling still gives her "My list" of forty-eight', /Wangu \/ My list\s*\(48\)/.test(txt), (txt.match(/Wangu \/ My list\s*\(\d+\)/) || ['no My list'])[0]);
+  check(label + ': a double blank in the sheet\'s spelling still gives her "My list" of forty-eight', /My list\s*\(48\)/.test(txt), (txt.match(/My list\s*\(\d+\)/) || ['no My list'])[0]);
   check(label + ': no script error', p.errs.length === 0, p.errs.join(' | '));
   await p.page.close();
 
@@ -157,7 +157,7 @@ for (const [viewport, label] of [[{ width: 1366, height: 800 }, 'laptop'], [{ wi
   txt = await p.text();
   check(label + ': the report has an "Off code" column (the header is upper-cased by the table\'s own style)', /Off code/i.test(txt));
   check(label + ': the manager\'s row says four teams are off her code, naming three and counting the rest', /4 · T3, T4, T5 \+1/.test(txt), (txt.match(/\d · T\d[^\n]*/) || ['none'])[0]);
-  check(label + ': the MANAGER board says how many leaders cannot see all their teams', /1 kiongozi hawezi kuona timu zake zote kwenye code yake \/ 1 leader cannot see all their teams on their own code/.test(txt));
+  check(label + ': the MANAGER board says how many leaders cannot see all their teams', /1 leader cannot see all their teams on their own code/.test(txt));
   check(label + ': the GMO\'s own board says nothing of the kind', (txt.match(/cannot see all their teams/g) || []).length === 1);
   check(label + ': no script error on the report', p.errs.length === 0, p.errs.join(' | '));
   await p.shot('gmo-report');

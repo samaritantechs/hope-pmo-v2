@@ -1113,7 +1113,7 @@ function imprestRouteCard_(rt){
 
 function imprestRouteBody_(){
   var roles = IMPREST_ROUTE_ROLES, draft = IMPREST_ROUTE_DRAFT;
-  return (IMPREST_ROUTE_READY ? '' : '<div class="note bad" style="margin:0 0 8px;display:block">⚠️ <b>Hatua ya OPM haijawashwa kwenye hifadhidata / The OPM step is not switched on in the database yet.</b> '
+  return (IMPREST_ROUTE_READY ? '' : '<div class="note bad" style="margin:0 0 8px;display:block">⚠️ <b>Hatua ya OPM haijawashwa kwenye hifadhidata. / The OPM step is not switched on in the database yet.</b> '
       + 'Endesha <b>db/RUN-ME-2026-11-05-imprest-opm-step.sql</b> kwenye Supabase. Hadi hapo, maombi yote yanakuja kwako moja kwa moja. '
       + '/ Run that file in Supabase. Until then every request still comes straight to you.</div>')
     + (draft.length ? '' : '<div class="mut" style="margin:0 0 8px">Hakuna njia bado: kila ombi linakuja kwako moja kwa moja. / No routes yet: every request comes straight to you.</div>')

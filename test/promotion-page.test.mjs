@@ -241,7 +241,7 @@ test('THE CARD HOLDS NO MORE THAN THE SERVER SENT: sixty cases and a count of th
   assert.equal(rowsOf(h).length, 60);
   assert.equal(rowsOf(h)[0], 'PERSON 00');
   assert.match(text(card(h)), /Wazi \/ Open: 62/);
-  assert.match(text(card(h)), /kesi 2 za zamani hazionyeshwi \/ 2 older cases are not shown/);
+  assert.match(text(card(h)), /kesi 2 za zamani hazionyeshwi\. \/ 2 older cases are not shown\./);
 });
 
 test('A VIEW-ONLY CODE reads the table and is handed no button; a book without the tables, and a viewer with no zone, are TOLD and handed none either', async () => {

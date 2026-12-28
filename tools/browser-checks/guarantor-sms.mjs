@@ -337,11 +337,11 @@ await section('the portal', async () => {
   const p = await openPortal({ label: 'phone browser', ua: PHONE_UA, width: 390 });
   let m = await drawerOf(p.page, '501');
   await shot(p.page, 'gsms-portal-phone.png');
-  check('8 in a phone\'s browser the drawer has ONE link, in a row "Ukumbusho kwa mdhamini / Guarantor reminder" right under the guarantor\'s row',
-    m && m.nG === 1 && m.rowLabel === 'Ukumbusho kwa mdhamini / Guarantor reminder' && m.prevLabel === 'Guarantor', JSON.stringify(m && [m.nG, m.rowLabel, m.prevLabel, m.labels]));
+  check('8 in a phone\'s browser the drawer has ONE link, in a row "Guarantor reminder" (the portal opens in English) right under the guarantor\'s row',
+    m && m.nG === 1 && m.rowLabel === 'Guarantor reminder' && m.prevLabel === 'Guarantor', JSON.stringify(m && [m.nG, m.rowLabel, m.prevLabel, m.labels]));
   const pb = bodyOf(m.href) || {};
   check('8 it is the same message the phone\'s card writes, to the guarantor\'s number', pb.to === '+255715000501' && pb.once === MSG('MDHAMINI 501', 'MDAIWA WA KWANZA', '90,000', '250,000') && pb.twice === pb.once, JSON.stringify(pb));
-  check('8 it says SMS and tells what it does in both languages', /SMS/.test(m.label) && /mdhamini/.test(m.tip) && /guarantor/.test(m.tip) && m.aria === m.tip, JSON.stringify([m.label, m.tip]));
+  check('8 it says SMS and tells what it does, in the language of the page alone', /SMS/.test(m.label) && /guarantor/.test(m.tip) && !/mdhamini| \/ /.test(m.tip) && m.aria === m.tip, JSON.stringify([m.label, m.tip]));
   check('8 it is a finger high (44 pixels or more), inside the card, and the page does not run sideways', m.h >= 44 && m.w >= 44 && m.inside === true && m.overflow === false, JSON.stringify([m.h, m.w, m.inside, m.overflow]));
   check('8 its words stand out from its background in the light theme', contrast(m.color, m.bg) >= 4.5, JSON.stringify([m.color, m.bg, contrast(m.color, m.bg).toFixed(2)]));
   await closeIt(p.page);

@@ -62,9 +62,9 @@ const REC_GROUPS = [
 ];
 const REC_TOTALS = recRow('', 930000, 2400000, 38.8, { AL: 30, IJ: 35 }, { J1: 57100, J2: 101200 }, true);
 const SEGMENTS = [
-  { id: 'col_collection', metric: 'col', role: 'collection', roleLabel: 'PMO Collection', metricLabel: 'Col', dflt: true, label: 'Col — kwa PMO Collection / by PMO Collection',
+  { id: 'col_collection', metric: 'col', role: 'collection', roleLabel: 'PMO Collection', metricLabel: 'Col', dflt: true, label: 'Col — by PMO Collection',
     dayKeys: DAYS, amtKeys: [], dayDates: DATES, basis: null, groups: COL_GROUPS, totals: COL_TOTALS, teams: 6, unstaffed: 0 },
-  { id: 'rec_recovery', metric: 'rec', role: 'recovery', roleLabel: 'Recovery', metricLabel: 'Rec', dflt: true, label: 'Rec — kwa Recovery / by Recovery',
+  { id: 'rec_recovery', metric: 'rec', role: 'recovery', roleLabel: 'Recovery', metricLabel: 'Rec', dflt: true, label: 'Rec — by Recovery',
     dayKeys: ['AL', 'IJ'], amtKeys: ['J1', 'J2'], dayDates: { AL: DATES.AL, IJ: DATES.IJ, J1: '2026-12-12', J2: '2026-12-13' }, basis: 'yest', groups: REC_GROUPS, totals: REC_TOTALS, teams: 5, unstaffed: 1 },
 ];
 const SECTIONS = [{ role: 'recovery', label: 'RECOVERY', unstaffed: 0, totals: { teams: 4, initArrears: 2000000, curArrears: 1100000, recovered: 900000, progress: 45, cleared: 3 },
@@ -136,8 +136,10 @@ async function open() {
 const readBoard = (page, id) => page.$$eval('#' + id + ' tbody tr', trs => trs.map(tr => {
   const tds = Array.from(tr.children);
   const total = tr.classList.contains('totrow');
-  return { kind: total ? 'total' : (tds[1] && tds[1].classList.contains('subrow') ? 'sub' : 'team'), sn: (tds[0].textContent || '').trim(),
-    leader: (tds[1].textContent || '').trim(), team: (tds[2].textContent || '').trim(), cells: tds.map(t => (t.textContent || '').trim()) };
+  /* the portal reads one language (English first): a leader's total row is 'TOTAL — NAME'. This check names it 'JUMLA — NAME' inside itself, as it always did; `raw` keeps what the screen says. */
+  const raw = (tds[1].textContent || '').trim();
+  return { kind: total ? 'total' : (tds[1] && tds[1].classList.contains('subrow') ? 'sub' : 'team'), sn: (tds[0].textContent || '').trim(), raw,
+    leader: raw.replace(/^TOTAL — /, 'JUMLA — '), team: (tds[2].textContent || '').trim(), cells: tds.map(t => (t.textContent || '').trim()) };
 }));
 const sig = rows => rows.map(r => r.kind + ':' + r.leader + '/' + r.team);
 
@@ -215,7 +217,8 @@ await section('1. the board as the answer made it', async () => {
   check('1. the board opens as the answer made it: each leader\'s teams then the leader\'s JUMLA row, the grand total last',
     JSON.stringify(sig(rows0)) === JSON.stringify([
       'team:BAKARI M/HIMO', 'sub:JUMLA — BAKARI M/', 'team:ASHA L/KIBAHA', 'team:ASHA L/MBAGALA', 'team:ASHA L/TEMEKE', 'sub:JUMLA — ASHA L/', 'team:OMARI S/BUNDA', 'team:OMARI S/TANDIKA', 'sub:JUMLA — OMARI S/',
-      'total:JUMLA / TOTAL/']), JSON.stringify(sig(rows0)));
+      'total:TOTAL/']), JSON.stringify(sig(rows0)));
+  check('1b. and each leader\'s total row reads in the page\'s language alone', rows0.some(r => r.kind === 'sub') && rows0.filter(r => r.kind === 'sub').every(r => /^TOTAL — /.test(r.raw) && !/JUMLA/.test(r.raw)), JSON.stringify(rows0.filter(r => r.kind === 'sub').map(r => r.raw)));
   totalAt0 = rows0.length ? rows0[rows0.length - 1].cells.join('|') : '';
   model.rows = rows0.filter(r => r.kind !== 'total').map(r => figOf(colFig, r));
   await shot(page, COLBOARD, 'orodha-before.png');
@@ -254,7 +257,7 @@ await section('3. by percentage, the whole table', async () => {
       'team:BAKARI M/HIMO', 'sub:JUMLA — BAKARI M/',
       'team:ASHA L/TEMEKE', 'team:ASHA L/MBAGALA', 'team:ASHA L/KIBAHA', 'sub:JUMLA — ASHA L/',
       'team:OMARI S/TANDIKA', 'team:OMARI S/BUNDA', 'sub:JUMLA — OMARI S/',
-      'total:JUMLA / TOTAL/']), JSON.stringify(sig(afterPct)));
+      'total:TOTAL/']), JSON.stringify(sig(afterPct)));
 });
 
 // ---- 4. the recovery table, with its amounts
@@ -297,7 +300,7 @@ await section('6. the download follows the screen', async () => {
   if (dl) {
     const f = await dl.path();
     const text = fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '');
-    csvOrder = text.split(/\r?\n/).slice(1).filter(Boolean).map(l => { const c = l.match(/"((?:[^"]|"")*)"/g).map(x => x.slice(1, -1).replace(/""/g, '"')); return c[1] + '|' + c[2]; });
+    csvOrder = text.split(/\r?\n/).slice(1).filter(Boolean).map(l => { const c = l.match(/"((?:[^"]|"")*)"/g).map(x => x.slice(1, -1).replace(/""/g, '"')); return c[1].replace(/^TOTAL — /, 'JUMLA — ') + '|' + c[2]; });
   }
   /* the file's own shape, worked out from the file alone: a JUMLA row is the row whose first cell begins with the word, and the rows above it since the last JUMLA row are its leader's */
   const csvShape = list => {

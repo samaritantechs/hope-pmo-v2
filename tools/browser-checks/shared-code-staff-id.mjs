@@ -168,7 +168,8 @@ async function callPress(page, { phone, code, staffId }) {
 }
 const row = key => (db._dump('settings').find(r => r.key === key) || {}).value;
 const deskRow = () => db._dump('access_codes').find(r => r.code === DESK);
-const said = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(sw.trim()) && text.includes(en.trim()); };
+const said = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(sw.trim()) && text.includes(en.trim()); };      // a page that shows both (HOPE Calls, the launcher)
+const saidEn = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(en.trim()) && !text.includes(sw.trim()); };   // the portal: one language at a time, English first
 const PAIR1 = DESK + OWN.OWN_ID_SEP + A1, PAIR2 = DESK + OWN.OWN_ID_SEP + A2;
 
 /* ------------------------------------------------------------------------------------------------ A. nobody named */
@@ -214,9 +215,9 @@ const saveCard = async (page, value, done) => {
   return page.evaluate(() => (document.getElementById('cfgOut_callStaffId') || {}).textContent || '');
 };
 let out = await saveCard(pAdmin, 'CUSTOMER CARE', 'Nothing was saved|Saved');
-check('B a name that is no role is refused, by name, in both languages, and nothing is saved', /Hakuna wadhifa unaoitwa: "CUSTOMER CARE"/.test(out) && /There is no role called: "CUSTOMER CARE"/.test(out) && /Nothing was saved/.test(out) && !row(OWN.OWN_ID_KEY), out);
+check('B a name that is no role is refused, by name, in the switch\'s language, and nothing is saved', !/Hakuna wadhifa/.test(out) && /There is no role called: "CUSTOMER CARE"/.test(out) && /Nothing was saved/.test(out) && !row(OWN.OWN_ID_KEY), out);
 out = await saveCard(pAdmin, 'customer service', 'Saved');
-check('B the role is saved as typed, and the card says Saved', /Imehifadhiwa\. \/ Saved\./.test(out) && !!OWN.ownIdRole(OWN.parseOwnIdRoles(row(OWN.OWN_ID_KEY)), 'CUSTOMER SERVICE'), JSON.stringify([out, row(OWN.OWN_ID_KEY)]));
+check('B the role is saved as typed, and the card says Saved', /^Saved\./.test(out) && !/Imehifadhiwa/.test(out) && !!OWN.ownIdRole(OWN.parseOwnIdRoles(row(OWN.OWN_ID_KEY)), 'CUSTOMER SERVICE'), JSON.stringify([out, row(OWN.OWN_ID_KEY)]));
 await new Promise(r => setTimeout(r, 200));
 check('B the save is on the audit record, under the admin\'s name', db._dump('audit_log').some(a => (a.fn || a.action) === 'settingSet' && /THE ADMIN/.test(JSON.stringify(a)) && /OWN_ID_ROLES/.test(JSON.stringify(a))), JSON.stringify(db._dump('audit_log').slice(-1)).slice(0, 300));
 await shot(pAdmin, 'own-2-settings-saved.png');
@@ -224,7 +225,7 @@ await shot(pAdmin, 'own-2-settings-saved.png');
 /* ------------------------------------------------------------------------------------------------ C1. the portal's sign-in */
 const pAgent = await deviceOf('agent one, a fresh browser');
 st = await portalSignIn(pAgent, DESK);
-check('C1 the code alone is refused at the portal\'s sign-in, in the rule\'s words, both languages', !st.entered && said(st.err, OWN.OWN_ID_BLANK), st.err);
+check('C1 the code alone is refused at the portal\'s sign-in, in the rule\'s words, in the portal\'s language', !st.entered && saidEn(st.err, OWN.OWN_ID_BLANK), st.err);
 check('C1 ONE Staff ID box is drawn right under the code box: empty, focused, marked "Staff ID", in the page\'s own look',
   st.boxes === 1 && !!st.id && st.id.value === '' && st.id.focused && st.id.placeholder === 'Staff ID' && st.id.rect.top - st.codeRect.bottom >= 6 && st.id.rect.top - st.codeRect.bottom < 40 && Math.abs(st.id.rect.left - st.codeRect.left) < 3,
   JSON.stringify({ boxes: st.boxes, id: st.id, code: st.codeRect }));
@@ -233,10 +234,10 @@ check('C1 nothing is kept of a refused sign-in, and the code typed is still in i
 await shot(pAgent, 'own-3-portal-asked.png');
 await pAgent.fill('[data-own-id-box] input', NOPE);
 st = await portalPress(pAgent);
-check('C1 an ID HR does not hold is refused in its own words', !st.entered && said(st.err, OWN.OWN_ID_UNKNOWN) && st.boxes === 1 && st.stored === '', st.err);
+check('C1 an ID HR does not hold is refused in its own words', !st.entered && saidEn(st.err, OWN.OWN_ID_UNKNOWN) && st.boxes === 1 && st.stored === '', st.err);
 await pAgent.fill('[data-own-id-box] input', GONE);
 st = await portalPress(pAgent);
-check('C1 an ID HR has switched off is refused in its own words', !st.entered && said(st.err, OWN.OWN_ID_INACTIVE) && st.boxes === 1 && st.stored === '', st.err);
+check('C1 an ID HR has switched off is refused in its own words', !st.entered && saidEn(st.err, OWN.OWN_ID_INACTIVE) && st.boxes === 1 && st.stored === '', st.err);
 await pAgent.fill('[data-own-id-box] input', '');
 await pAgent.type('[data-own-id-box] input', ' dcs/001/2026 ');
 const typed = await pAgent.evaluate(() => document.querySelector('[data-own-id-box] input').value);
@@ -254,7 +255,7 @@ await pAgent.evaluate(() => go('advreq'));
 await pAgent.waitForSelector('#askIdNote, #advProfile, #view select[data-arg], #advAmount'); await settled(pAgent, 600);
 let req = await pAgent.evaluate(() => ({ text: document.getElementById('view').innerText.replace(/\s+/g, ' '), lists: document.querySelectorAll('#view select[data-arg]').length, profile: !!document.getElementById('advProfile'), box: !!document.getElementById('askIdInput') }));
 check('C2 the Advance request knows the person: their own details, no list of names, no box asking for a Staff ID', req.profile && req.lists === 0 && !req.box && /DEMO AGENT ONE/.test(req.text), req.text.slice(0, 260));
-check('C2 it says how they were recognised, and never "pick your name"', /Imetambuliwa kwa Staff ID uliyoingia nayo\. \/ Identified by the Staff ID you signed in with\./.test(req.text) && !/chagua jina lako|pick your name/i.test(req.text), req.text.slice(0, 260));
+check('C2 it says how they were recognised, and never "pick your name"', /Identified by the Staff ID you signed in with\./.test(req.text) && !/Imetambuliwa/.test(req.text) && !/chagua jina lako|pick your name/i.test(req.text), req.text.slice(0, 260));
 await shot(pAgent, 'own-5-advance-request.png');
 
 /* ------------------------------------------------------------------------------------------------ C3. the same device, after a sign-out */
@@ -273,7 +274,7 @@ await pOpen.evaluate(() => { try { go('advreq'); } catch (e) {} });
 await pOpen.waitForFunction(() => /Ingia upya \/ Sign in/.test(document.body.innerText), null, { timeout: 12000 }).catch(() => {});
 await settled(pOpen, 600);
 st = await boxState(pOpen);
-check('C4 a tab that was open under the code alone is told the rule\'s words at its next request, both languages', said(st.body, OWN.OWN_ID_BLANK), st.body.slice(0, 300));
+check('C4 a tab that was open under the code alone is told the rule\'s words at its next request', saidEn(st.body, OWN.OWN_ID_BLANK), st.body.slice(0, 300));
 check('C4 and NOT that the access code is no longer current', !/no longer current|si wa sasa/.test(st.body), st.body.slice(0, 300));
 check('C4 the code it kept is dropped, and the device will draw the box', st.stored === '' && st.mark === '1', JSON.stringify([st.stored, st.mark]));
 await shot(pOpen, 'own-7-open-tab.png');
@@ -305,7 +306,7 @@ await portalOpen(pKept);
 await pKept.waitForSelector('[data-own-id-box] input', { timeout: 12000 }).catch(() => {});
 await settled(pKept, 600);
 st = await boxState(pKept);
-check('C5b the portal, opened in a browser that kept the code alone, is not left at a silent sign-in box: the rule\'s words are said and the Staff ID box is drawn, empty', !st.entered && said(st.err, OWN.OWN_ID_BLANK) && st.boxes === 1 && !!st.id && st.id.value === '', JSON.stringify({ entered: st.entered, err: st.err.slice(0, 80), boxes: st.boxes }));
+check('C5b the portal, opened in a browser that kept the code alone, is not left at a silent sign-in box: the rule\'s words are said and the Staff ID box is drawn, empty', !st.entered && saidEn(st.err, OWN.OWN_ID_BLANK) && st.boxes === 1 && !!st.id && st.id.value === '', JSON.stringify({ entered: st.entered, err: st.err.slice(0, 80), boxes: st.boxes }));
 check('C5b the code it kept is dropped: the sign-in box, with the Staff ID box under it, is the way back in', st.stored === '' && st.codeValue === '', JSON.stringify([st.stored, st.codeValue]));
 await pKept.fill('#code', DESK); await pKept.fill('[data-own-id-box] input', A1);
 st = await portalPress(pKept);
@@ -348,7 +349,7 @@ check('C8 the admin too: whoever can open Settings is never asked', st.entered &
 const pSmall = await deviceOf('agent one, a phone browser', { phone: true });
 st = await portalSignIn(pSmall, DESK);
 const inside = s2 => !!s2.id && s2.id.rect.left >= 0 && s2.id.rect.left + s2.id.rect.width <= PHONE.width && s2.id.rect.top - s2.codeRect.bottom >= 6;
-check('C9 at a phone\'s width the portal\'s box is asked for the same way and sits inside the screen, under the code box', !st.entered && said(st.err, OWN.OWN_ID_BLANK) && st.boxes === 1 && inside(st), JSON.stringify([st.id && st.id.rect, st.codeRect]));
+check('C9 at a phone\'s width the portal\'s box is asked for the same way and sits inside the screen, under the code box', !st.entered && saidEn(st.err, OWN.OWN_ID_BLANK) && st.boxes === 1 && inside(st), JSON.stringify([st.id && st.id.rect, st.codeRect]));
 await shot(pSmall, 'own-10-portal-phone.png');
 await pSmall.evaluate(c => { try { localStorage.setItem('hopeCode', c); } catch (e) {} }, DESK);      // a phone that kept the code alone from before the rule
 await pSmall.goto(base + '/?menu=1');

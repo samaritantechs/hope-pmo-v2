@@ -123,7 +123,7 @@ const settle = ms => new Promise(r => setTimeout(r, ms));
 const waitEarn = (pg, rowsJson) => pg.waitForFunction(j => { const c = document.getElementById('dedEarn'); if (!c) return false; const t = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   return JSON.stringify([...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(t))) === j; }, rowsJson, { timeout: 7000 }).then(() => true, () => false);
 const fmt = n => Math.round(n).toLocaleString('en-US');
-const rowsOf = (a, b, atot, wa = 'PMO.HQ', wb = 'Manager.Dar', ta = 'KONGOWE', tb = 'KONGOWE') => [['1', 'MTOA A', wa, ta, '2', fmt(a)], ['2', 'MTOA B', wb, tb, '1', fmt(b)], ['', 'JUMLA / TOTAL', '', '', '3', fmt(atot)]];
+const rowsOf = (a, b, atot, wa = 'PMO.HQ', wb = 'Manager.Dar', ta = 'KONGOWE', tb = 'KONGOWE') => [['1', 'MTOA A', wa, ta, '2', fmt(a)], ['2', 'MTOA B', wb, tb, '1', fmt(b)], ['', 'TOTAL', '', '', '3', fmt(atot)]];
 
 try {
 // ---- the admin
@@ -133,9 +133,9 @@ check('1 eight cards, none of them the reporters\'', cards.length === 8 && !card
 check('1 no list of the tab is the reporters\'', !(await page.evaluate(() => typeof DED_SHOW_ === 'object' && !!DED_SHOW_.reporters)));
 let E = await earnOf(page);
 check('2 the earners\' table is under the cases list', await page.evaluate(() => { const m = document.getElementById('mainCard'), e = document.getElementById('dedEarn'); return !!m && !!e && m.nextElementSibling === e; }));
-check('2 it names its window and the amount per case', !!E && /Wapataji wa malipo/.test(E.title) && E.title.includes(W1 + ' → ' + TODAY) && /TZS 10,000 kwa kila kesi/.test(E.title), JSON.stringify(E && E.title));
+check('2 it names its window and the amount per case', !!E && /Earners/.test(E.title) && !/Wapataji/.test(E.title) && E.title.includes(W1 + ' → ' + TODAY) && /TZS 10,000 per unique case/.test(E.title) && !/kwa kila kesi/.test(E.title), JSON.stringify(E && E.title));
 check('2 a row for each reporter with their unique cases and earnings at 10,000 a case, then the total', JSON.stringify(E && E.rows) === JSON.stringify(rowsOf(20000, 10000, 30000)), JSON.stringify(E && E.rows));
-check('7 the columns: Aliyeripoti, Cheo.Zone / Role.Zone, then Timu / Team (Part 171), then Kesi, Malipo', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#dedEarn thead th')].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim()))) === JSON.stringify(['S/N', 'Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Timu / Team', 'Kesi / Unique cases', 'Malipo / Earnings']));
+check('7 the columns: Aliyeripoti, Cheo.Zone / Role.Zone, then Timu / Team (Part 171), then Kesi, Malipo', JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#dedEarn thead th')].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim()))) === JSON.stringify(['S/N', 'Reporter', 'Role.Zone', 'Team', 'Unique cases', 'Earnings']));
 check('8 each reporter\'s team reads in its own cell, between the role.zone and the cases', !!E && E.rows[0][3] === 'KONGOWE' && E.rows[1][3] === 'KONGOWE' && E.rows[2][3] === '', JSON.stringify(E && E.rows.map(r => r[3])));
 check('7 the head office reads PMO.HQ and a manager Manager.<their team\'s zone>', !!E && E.rows[0][2] === 'PMO.HQ' && E.rows[1][2] === 'Manager.Dar', JSON.stringify(E && E.rows.map(r => r[2])));
 // a card narrows the cases list and leaves the earners where they are
@@ -146,22 +146,22 @@ await page.click('[data-arg="show"][data-val="all"]'); await page.waitForTimeout
 await page.fill('#tblQ', 'MTEJA 1'); await page.waitForTimeout(400);
 check('6 a table search keeps the earners\' table (the buttons in it still work)', JSON.stringify((await earnOf(page) || {}).rows) === JSON.stringify(rowsOf(20000, 10000, 30000)));
 const x1 = await sheet(await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#dedEarn [data-xls]')]).then(r => r[0]));
-check('2 its Excel, like every board\'s: the reporters, their unique cases and what they earned', /Wapataji/.test(x1.name) && /MTOA A/.test(x1.text) && /MTOA B/.test(x1.text) && />20000</.test(x1.text) && />10000</.test(x1.text) && /<td x:num>2<\/td>/.test(x1.text), x1.name);
-check('7 and its Excel carries the column too: PMO.HQ, Manager.Dar, between the reporter and the cases', /Cheo\.Zone \/ Role\.Zone/.test(x1.text) && !/Role\.Branch/.test(x1.text) && />PMO\.HQ</.test(x1.text) && />Manager\.Dar</.test(x1.text) && x1.text.indexOf('PMO.HQ') > x1.text.indexOf('MTOA A') && x1.text.indexOf('PMO.HQ') < x1.text.indexOf('>20000<'), x1.text.slice(0, 200));
-check('8 and the Excel has the team column too, after the role.zone and before the cases', /Timu \/ Team/.test(x1.text) && x1.text.indexOf('Timu / Team') > x1.text.indexOf('Cheo.Zone / Role.Zone') && x1.text.indexOf('Timu / Team') < x1.text.indexOf('Kesi / Unique cases') && x1.text.indexOf('>KONGOWE<') > x1.text.indexOf('>PMO.HQ<') && x1.text.indexOf('>KONGOWE<') < x1.text.indexOf('>20000<'), x1.text.slice(0, 300));
+check('2 its Excel, like every board\'s: the reporters, their unique cases and what they earned', /^Earners/.test(x1.name) && !/Wapataji/.test(x1.name) && /MTOA A/.test(x1.text) && /MTOA B/.test(x1.text) && />20000</.test(x1.text) && />10000</.test(x1.text) && /<td x:num>2<\/td>/.test(x1.text), x1.name);
+check('7 and its Excel carries the column too: PMO.HQ, Manager.Dar, between the reporter and the cases', />Role\.Zone</.test(x1.text) && !/Cheo\.Zone/.test(x1.text) && !/Role\.Branch/.test(x1.text) && />PMO\.HQ</.test(x1.text) && />Manager\.Dar</.test(x1.text) && x1.text.indexOf('PMO.HQ') > x1.text.indexOf('MTOA A') && x1.text.indexOf('PMO.HQ') < x1.text.indexOf('>20000<'), x1.text.slice(0, 200));
+check('8 and the Excel has the team column too, after the role.zone and before the cases', /Team/.test(x1.text) && x1.text.indexOf('Team') > x1.text.indexOf('Role.Zone') && x1.text.indexOf('Team') < x1.text.indexOf('Unique cases') && x1.text.indexOf('>KONGOWE<') > x1.text.indexOf('>PMO.HQ<') && x1.text.indexOf('>KONGOWE<') < x1.text.indexOf('>20000<'), x1.text.slice(0, 300));
 await page.fill('#tblQ', ''); await page.waitForTimeout(300);
 
 // the commission settings
 let R = await ratesOf(page);
 check('3 the admin has a commission settings card under the earners\' table', await page.evaluate(() => { const e = document.getElementById('dedEarn'), r = document.getElementById('dedRates'); return !!r && e.nextElementSibling === r; }));
 check('3 it says the amount now, the base and that no dated change exists yet', !!R && /Amount per unique case now: TZS 10,000/.test(R.text) && /base TZS 10,000/.test(R.text) && /No dated changes yet/.test(R.text) && R.hist.length === 0, R && R.text.slice(0, 200));
-check('3 it says admin only, and that a past date changes earlier cases', !!R && /admin pekee \/ admin only/.test(R.text) && /A PAST date changes what cases reported since then earn/.test(R.text));
+check('3 it says admin only, and that a past date changes earlier cases', !!R && /admin only/.test(R.text) && /A PAST date changes what cases reported since then earn/.test(R.text));
 if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.setViewportSize({ width: 1700, height: 1700 }); await page.waitForTimeout(300); await page.screenshot({ path: path.join(process.env.SHOTS, 'deductions-earners-admin.png') }); await page.setViewportSize({ width: 1700, height: 1000 }); }
 // 15,000 from two days ago: case 2 (two days ago) and case 3 (today) earn it, case 1 keeps 10,000
 await page.fill('#dedRateTzs', '15000'); await page.fill('#dedRateFrom', D2); await page.click('#dedRateSave');
 check('4 15,000 from two days ago: the case of that day and today\'s earn it, the earlier one keeps 10,000', await waitEarn(page, JSON.stringify(rowsOf(25000, 15000, 40000))), JSON.stringify((await earnOf(page) || {}).rows));
 E = await earnOf(page); R = await ratesOf(page);
-check('4 the earners\' table says both amounts and the day the second began', !!E && E.title.includes('TZS 10,000 kuanzia / from ' + W1) && E.title.includes('TZS 15,000 kuanzia / from ' + D2), E && E.title);
+check('4 the earners\' table says both amounts and the day the second began', !!E && E.title.includes('TZS 10,000 from ' + W1) && E.title.includes('TZS 15,000 from ' + D2), E && E.title);
 check('4 the card shows 15,000 now and the dated amount with a way to take it out', !!R && /per unique case now: TZS 15,000/.test(R.text) && JSON.stringify(R.hist) === JSON.stringify([[D2, '15,000']]) && JSON.stringify(R.dels) === JSON.stringify([D2]), R && JSON.stringify([R.hist, R.dels]));
 // a PAST date rewrites from then: 20,000 from the window's first day
 await page.fill('#dedRateTzs', '20000'); await page.fill('#dedRateFrom', W1); await page.click('#dedRateSave');
@@ -183,7 +183,7 @@ check('4 the base setting itself was never touched by any of it', db._dump('sett
 await page.click('#dedReport'); await page.waitForSelector('#dedRep');
 const rep2 = await page.evaluate(() => { const c = document.getElementById('dedRep'); const t = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   return { heads: [...c.querySelectorAll('thead th')].map(t), rows: [...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(t)) }; });
-check('7 the report\'s section 2 has the same columns in the same places, the team included', JSON.stringify(rep2.heads) === JSON.stringify(['S/N', 'Aliyeripoti / Reporter', 'Cheo.Zone / Role.Zone', 'Timu / Team', 'Kesi / Unique cases', 'Malipo / Earnings']) && rep2.rows[0][2] === 'PMO.HQ' && rep2.rows[1][2] === 'Manager.Dar' && rep2.rows[0][3] === 'KONGOWE' && rep2.rows[1][3] === 'KONGOWE', JSON.stringify(rep2));
+check('7 the report\'s section 2 has the same columns in the same places, the team included', JSON.stringify(rep2.heads) === JSON.stringify(['S/N', 'Reporter', 'Role.Zone', 'Team', 'Unique cases', 'Earnings']) && rep2.rows[0][2] === 'PMO.HQ' && rep2.rows[1][2] === 'Manager.Dar' && rep2.rows[0][3] === 'KONGOWE' && rep2.rows[1][3] === 'KONGOWE', JSON.stringify(rep2));
 await page.close();
 
 // ---- a reporter whose cases were about two teams: both are in the cell, the one with more cases first, a tie by name (Part 171)

@@ -109,13 +109,13 @@ for (const [viewport, label] of [[{ width: 1366, height: 900 }, 'laptop'], [{ wi
   const row = await page.evaluate(() => { const tr = [...document.querySelectorAll('#xd_GMO tbody tr')].find(r => r.textContent.includes('GINA G')); return tr ? [...tr.children].map(c => c.textContent.trim()) : []; });
   check(label + ': GINA G\'s row: three calls, seven tries', row[at('Calls')] === '3' && row[at('Majaribio')] === '7', row.join(' | '));
   const body = await page.evaluate(() => document.body.innerText);
-  check(label + ': the line under the boards says the seconds, in both languages', /zaidi ya sekunde 5/.test(body) && /longer than 5 seconds/.test(body));
+  check(label + ': the line under the boards says the seconds, in the one language of the switch', /longer than 5 seconds/.test(body) && !/zaidi ya sekunde/.test(body));
   await shot(page, label + '-1-boards');
   await page.evaluate(() => document.querySelector('#xd_GMO [data-tap-leader="GINA G"]').click());
   await page.waitForFunction(() => /customers reached/.test(document.body.innerText), null, { timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(300);
   const card = await page.evaluate(() => { const d = document.querySelector('.drawer') || document.body; return d.innerText; });
-  check(label + ': the card: three calls, "7 majaribio / dials", three customers reached', /7 majaribio \/ dials/.test(card) && /3 wateja waliopatikana \/ customers reached/.test(card), (card.match(/[^\n]*majaribio[^\n]*/) || ['none'])[0]);
+  check(label + ': the card: three calls, "7 dials", three customers reached', /7 dials/.test(card) && /3 customers reached/.test(card), (card.match(/[^\n]*majaribio[^\n]*/) || ['none'])[0]);
   const cardHeads = await page.evaluate(() => [...(document.querySelector('.drawer table') || document.querySelector('table')).querySelectorAll('thead th')].map(t => t.textContent.replace(/[▲▼↕]/g, '').trim()));
   check(label + ': the card\'s columns read Calls then Majaribio', cardHeads.indexOf('Calls') >= 0 && cardHeads.indexOf('Majaribio') === cardHeads.indexOf('Calls') + 1, cardHeads.join(' | '));
   await shot(page, label + '-2-card');

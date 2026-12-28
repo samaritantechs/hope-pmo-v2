@@ -148,7 +148,7 @@ const inReadingOrder = t => t.every((x, i) => i === 0 || t[i - 1].top < x.top - 
 /** The boards (tables) of the page, in the order they stand on the screen. */
 const boardsOnScreen = (page, ids) => page.evaluate(ids => ids.map(id => { const el = document.getElementById(id); return el ? { id: id, top: Math.round(el.getBoundingClientRect().top + window.scrollY) } : { id: id, top: null }; }), ids);
 const DASH = String.fromCharCode(0x2014), DOT = String.fromCharCode(0xB7);
-const EARLY = 'Early Collection ' + DASH + ' mwezi', PMOW = 'PMO Collection ' + DASH + ' mwezi', RECW = 'Recovery ' + DASH + ' mwezi';
+const EARLY = 'Early Collection ' + DASH + ' month', PMOW = 'PMO Collection ' + DASH + ' month', RECW = 'Recovery ' + DASH + ' month';
 const sumOf = (rows, k) => (rows || []).reduce((s, r) => s + (Number(r[k]) || 0), 0);
 const ratioOf = (n, dn) => dn > 0 ? Math.round(n / dn * 1000) / 10 : null;
 const pcOf = p => p == null ? DASH : Math.round(p).toLocaleString('en-US') + '%';
@@ -239,10 +239,10 @@ await section('10. the widgets of the month page', async () => {
     !!by[PMOW] && by[PMOW].value === pcOf(p) && by[PMOW].sub.indexOf('expected ' + moneyOf(sumOf(d.pmo, 'weekExpected')) + ' ' + DOT + ' collected ' + moneyOf(sumOf(d.pmo, 'weekCollected'))) === 0
       && by[PMOW].sub.endsWith(' ' + (d.pmo || []).length + ' officer(s)'), JSON.stringify([by[PMOW], pcOf(p)]));
   check('10g. Recovery carries the recovery board\'s own',
-    !!by[RECW] && by[RECW].value === pcOf(r) && by[RECW].sub.indexOf('uncol ' + moneyOf(sumOf(d.recBoard, 'weekBase')) + ' ' + DOT + ' imerejeshwa / recovered ' + moneyOf(sumOf(d.recBoard, 'weekRecovered'))) === 0
+    !!by[RECW] && by[RECW].value === pcOf(r) && by[RECW].sub.indexOf('uncol ' + moneyOf(sumOf(d.recBoard, 'weekBase')) + ' ' + DOT + ' recovered ' + moneyOf(sumOf(d.recBoard, 'weekRecovered'))) === 0
       && by[RECW].sub.endsWith(' ' + (d.recBoard || []).length + ' officer(s)'), JSON.stringify([by[RECW], pcOf(r)]));
   const sp = (d.totals && d.totals.split) || {};
-  const line = ['early ' + moneyOf(sp.colWeek), 'PMO ' + moneyOf(sp.pmoWeek), 'rec ' + moneyOf(sp.recWeek)].join(' ' + DOT + ' ') + ' ' + DOT + ' utendaji / PMO performance ';
+  const line = ['early ' + moneyOf(sp.colWeek), 'PMO ' + moneyOf(sp.pmoWeek), 'rec ' + moneyOf(sp.recWeek)].join(' ' + DOT + ' ') + ' ' + DOT + ' PMO performance ';
   check('10h. the company widget keeps the month\'s money, and its money line reads early, PMO, rec; its average is still of early col, col, rec',
     t[0].value === moneyOf(d.totals.week) && t[0].sub.indexOf(line) === 0
       && t[0].sub.endsWith('avg of early col ' + pcOf(e) + ' ' + DOT + ' col ' + pcOf(p) + ' ' + DOT + ' rec ' + pcOf(r)), t[0].sub);
@@ -285,7 +285,7 @@ await section('7. a viewer who holds one team', async () => {
   check('7b. and still does not see an officer of another team', !c.rows['MB EARLY'], Object.keys(c.rows).join(','));
   const lt = await tilesOf(led);
   check('7c. a leader\'s own page: "My teams", then Early Collection, PMO Collection, Recovery -- the same order',
-    lt.map(x => x.label).join(' | ') === ['Timu zangu ' + DASH + ' mwezi hadi sasa / My teams ' + DASH + ' month to date', EARLY, PMOW, RECW].join(' | ') && inReadingOrder(lt), lt.map(x => x.label).join(' | '));
+    lt.map(x => x.label).join(' | ') === ['My teams ' + DASH + ' month to date', EARLY, PMOW, RECW].join(' | ') && inReadingOrder(lt), lt.map(x => x.label).join(' | '));
   await c2.close();
 });
 

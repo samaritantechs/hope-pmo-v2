@@ -861,7 +861,7 @@ function lnTeamAssessForm_(loanRow, planRow){
       // ask whats going on when both customer and guarantor are unreachable]"
       // "the 5 extra guarantors, 3 are (*) compulsory to fill" -- the first 3, marked the same
       // way a required field is marked anywhere else in this form.
-      + '<div class="sub" style="margin:10px 0 4px">Wadhamini wa ziada (5) / Extra close contacts (5) -- name, phone, relationship only. Wa kwanza 3 ni lazima (*) / The first 3 are required (*).</div>'
+      + '<div class="sub" style="margin:10px 0 4px">Wadhamini wa ziada (5). / Extra close contacts (5) -- name, phone, relationship only. Wa kwanza 3 ni lazima (*) / The first 3 are required (*).</div>'
       + [0, 1, 2, 3, 4].map(function(i){
           var alt = alts[i] || {};
           var req = i < 3;

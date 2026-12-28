@@ -157,13 +157,13 @@ for (const [name, state] of Object.entries(STATES)) {
     await page.waitForTimeout(700);
     const m = await measure(page);
     check('2. "' + name + '" fits the screen (nothing to scroll sideways)', m.cards === 1 && m.sideways <= 0 && m.scroll <= 0, JSON.stringify({ cards: m.cards, sideways: m.sideways, scroll: m.scroll }));
-    const asks = { 'no permission': /Ruhusu auto updates \/ Allow auto updates/i, 'an older app': /Please update the app\./ }[name];
+    const asks = { 'no permission': /Allow auto updates/i, 'an older app': /Please update the app\./ }[name];
     const said = (!asks || asks.test(m.text)) && !/undefined|NaN|\[object|\bnull\b/.test(m.text) && (asks || !/auto updates|update the app/i.test(m.text)) && !READS.test(m.text);
     check('2. "' + name + '" ' + (asks ? 'asks only that' : 'says nothing of the phone'), said, said ? '' : m.text.slice(0, 300));
     await shot(page, 'bundle-request-' + name.replace(/ /g, '-') + '.png');
     if (name === 'no permission') {
       // the owner's phone, 24 Dec 2026 (handbook Part 320): Android refused the switch for the app it lists as HOPE LOAN
-      await page.getByRole('button', { name: /Ruhusu auto updates/ }).click();
+      await page.getByRole('button', { name: /Allow auto updates/ }).click();
       await page.waitForTimeout(400);
       const a = await measure(page);
       check('2. after a try, the card answers Android\'s refusal: App was denied access, HOPE LOAN, Allow restricted settings; it still fits and says nothing of what is read',

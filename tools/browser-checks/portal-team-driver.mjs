@@ -147,27 +147,27 @@ async function measure(label) {
 let g;
 await section('1. the GMO\'s card', async () => {
   g = await open(1366, 'GMN1', 'gmo');
-  check('1a. no driver column while nobody drives', !(await heads(g.page)).some(h => h.indexOf('Dereva') === 0), JSON.stringify(await heads(g.page)));
+  check('1a. no driver column while nobody drives', !(await heads(g.page)).some(h => h.indexOf('Driver') === 0), JSON.stringify(await heads(g.page)));
   await shot(g.page, 'driver-0-list.png');
   await tap(g.page, 'NURU FO');
   const s = await seen(g.page);
   check('1b. the card has the driver box above the red button', s.order.join('>') === 'asDrvSet>asOff', JSON.stringify(s.order));
   check('1c. the team of the card is chosen out of the GMO\'s teams alone, the plate is empty, the button says Make driver',
-    s.team === 'HIMO' && s.teams.join('|') === '|HIMO' && s.plate === '' && /Mfanye dereva \/ Make driver/.test(s.set || '') && !s.off, JSON.stringify(s));
+    s.team === 'HIMO' && s.teams.join('|') === '|HIMO' && s.plate === '' && /Make driver/.test(s.set || '') && !s.off, JSON.stringify(s));
   await shot(g.page, 'driver-1-card.png');
 });
 
 await section('2. make driver', async () => {
   const n0 = sent.length;
   await g.page.click('#asDrvSet');
-  check('2a. with no plate the page says so and sends nothing', /Andika namba ya gari/.test(await toastNow(g.page)) && sent.length === n0, await toastNow(g.page));
+  check('2a. with no plate the page says so and sends nothing', /^Type the car's plate\.$/.test((await toastNow(g.page)).trim()) && sent.length === n0, await toastNow(g.page));
   await g.page.fill('#asDrvPlate', 't 123 abc');
   await g.page.click('#asDrvSet');
   await settled(g.page);
-  check('2b. the toast says who drives what', /NURU FO ni dereva wa HIMO \u00B7 T123ABC\./.test(await toastNow(g.page)), await toastNow(g.page));
+  check('2b. the toast says who drives what', /NURU FO is the driver of HIMO \u00B7 T123ABC\./.test(await toastNow(g.page)), await toastNow(g.page));
   check('2c. one ask, one write: the mark on the card and the car of the team', sent.length === n0 + 1 && card('NURU FO').driver_of === 'HIMO' && JSON.stringify(cars()) === '[["T123ABC","HIMO",true]]', JSON.stringify(cars()));
   check('2d. the list now has the column, after Zone, and it says HIMO beside the driver alone',
-    (await heads(g.page)).findIndex(h => h.indexOf('Dereva') === 0) === (await heads(g.page)).indexOf('Zone') + 1 && (await cellOf(g.page, 'NURU FO', 'Dereva')) === 'HIMO' && (await cellOf(g.page, 'PILI FO', 'Dereva')) !== 'HIMO',
+    (await heads(g.page)).findIndex(h => h.indexOf('Driver') === 0) === (await heads(g.page)).indexOf('Zone') + 1 && (await cellOf(g.page, 'NURU FO', 'Driver')) === 'HIMO' && (await cellOf(g.page, 'PILI FO', 'Driver')) !== 'HIMO',
     JSON.stringify(await heads(g.page)));
   await shot(g.page, 'driver-2-list.png');
 });
@@ -178,19 +178,19 @@ await section('3. a second person of the team', async () => {
   check('3a. the team\'s car fills itself in', s.team === 'HIMO' && s.plate === 'T123ABC', JSON.stringify(s));
   await g.page.click('#asDrvSet');
   await settled(g.page);
-  check('3b. the toast names whose mark came off', /PILI FO ni dereva wa HIMO \u00B7 T123ABC\. Ameondolewa \/ Taken off: NURU FO\./.test(await toastNow(g.page)), await toastNow(g.page));
-  check('3c. one driver a team', card('PILI FO').driver_of === 'HIMO' && !card('NURU FO').driver_of && (await cellOf(g.page, 'PILI FO', 'Dereva')) === 'HIMO', JSON.stringify([card('PILI FO').driver_of, card('NURU FO').driver_of]));
+  check('3b. the toast names whose mark came off', /PILI FO is the driver of HIMO \u00B7 T123ABC\. Taken off: NURU FO\./.test(await toastNow(g.page)), await toastNow(g.page));
+  check('3c. one driver a team', card('PILI FO').driver_of === 'HIMO' && !card('NURU FO').driver_of && (await cellOf(g.page, 'PILI FO', 'Driver')) === 'HIMO', JSON.stringify([card('PILI FO').driver_of, card('NURU FO').driver_of]));
 });
 
 await section('4. the driver\'s own card', async () => {
   await tap(g.page, 'PILI FO');
   const s = await seen(g.page);
-  check('4a. it says what they drive and offers to remove', /Sasa ni dereva wa HIMO \u00B7 gari T123ABC/.test(s.text) && s.off && /Hifadhi dereva/.test(s.set || ''), s.text.slice(0, 300));
+  check('4a. it says what they drive and offers to remove', /Drives for HIMO \u00B7 car T123ABC/.test(s.text) && !/Sasa ni dereva/.test(s.text) && s.off && /Save driver/.test(s.set || ''), s.text.slice(0, 300));
   await shot(g.page, 'driver-3-remove.png');
   await g.page.click('#asDrvOff');
   await settled(g.page);
   check('4b. remove takes the mark off, the car stays the team\'s, and the column is gone when nobody drives',
-    !card('PILI FO').driver_of && JSON.stringify(cars()) === '[["T123ABC","HIMO",true]]' && !(await heads(g.page)).some(h => h.indexOf('Dereva') === 0), JSON.stringify(cars()));
+    !card('PILI FO').driver_of && JSON.stringify(cars()) === '[["T123ABC","HIMO",true]]' && !(await heads(g.page)).some(h => h.indexOf('Driver') === 0), JSON.stringify(cars()));
   await g.ctx.close();
 });
 
