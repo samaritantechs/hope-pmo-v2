@@ -951,7 +951,7 @@ var SWDAY = { MON:'J3', TUE:'J4', WED:'J5', THU:'AL', FRI:'IJ', SAT:'J1', SUN:'J
 function wdLabel(w){ return SWDAY[String(w||'').toUpperCase()] || w; }
 var S = { code:'', me:null, view:'dashboard', data:null, rows:[], cols:[], q:'', sort:null, asc:true,
           sort2:null, asc2:false,
-          args:{}, filters:{}, foot:'', roles:[], lang:'sw', tips:null, tipTimer:null, rid:0,
+          args:{}, filters:{}, foot:'', roles:[], lang:'en', tips:null, tipTimer:null, rid:0,
           targets:{},                       // the three % targets, from hints (see the colour rule)
           teamsCache:null, teamsCacheAt:0,   // see srvTeams_ -- the roster shared by Adjust/Teams/Settings
           /* ALWAYS BOOTS TO 'hopepmo', NEVER REMEMBERED. Only an admin ever sees the switch at
@@ -990,7 +990,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-27-b';
+var BUILD = '2026-12-28-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -1734,7 +1734,7 @@ function go(view, args){
   S.view = view; S.q=''; S.sort=null; S.sort2=null; S.asc=true; S.asc2=false;
   /* args is only ever passed by a [data-go] button that CARRIES something across the switch
      (the month-report chip carries the chosen week); everything else still starts clean. */
-  S.args = args || {}; S.filters={}; S.foot=''; S.foldMain=''; S.foldLabel=''; S.foldDot=''; S.tail=''; S.fit=false; S.judging=false;
+  S.args = args || {}; S.filters={}; S.foot=''; S.foldMain=''; S.foldLabel=''; S.foldDot=''; S.tail=''; S.listHead=''; S.fit=false; S.judging=false;
   /* WHICH BOOK THIS REQUEST READS, DECIDED FROM THE TAB ITSELF -- no toggle to flip first, no
      mode left over from whatever was open before. Every request from here rides S.workspace to
      the server (see srv() below), which resolves it for real against this code's own tabs --
@@ -1794,7 +1794,7 @@ function go(view, args){
   b.addEventListener('touchend', up);
   b.onclick = function(){ if (!held) render({ force: true }); };
 })();
-$('#langBtn').onclick = function(){ applyLang(S.lang === 'sw' ? 'en' : 'sw'); tipShow(); };
+$('#langBtn').onclick = function(){ if (langTyped_() && !confirm(t('Change the language now? Unsaved typing on this screen will be cleared.'))) return; applyLang(S.lang === 'sw' ? 'en' : 'sw'); store('hopeLang2', S.lang); tipShow(); langRedraw_(); };
 $('#themeBtn').onclick = function(){ applyTheme(!document.body.classList.contains('dark')); };
 $('#tipBtn').onclick = function(){ tipShow(); };
 /* A POPUP YOU CAN FLICK AWAY. "System SW/EN popups can be swiped away please! because they
@@ -2796,7 +2796,7 @@ function pickPaintCount_(){
   });
 }
 function tableHtml(rows, cols, onRow){
-  if (!rows.length) return '<div class="msg">Hakuna taarifa. / Nothing here yet.</div>';
+  if (!rows.length) return '<div class="msg">'+t('Nothing here yet.')+'</div>';
   var pick = pickOn_();
   var head = (pick ? '<th class="sn"><input type="checkbox" data-pickall="1" title="Chagua zote / select all"></th>' : '')
     + '<th class="sn">S/N</th>' + cols.map(function(c){
@@ -2834,7 +2834,7 @@ function tableHtml(rows, cols, onRow){
   if (tot && rows.length > 25) body += '<tr class="hdr2">' + head + '</tr>';
   if (tot) body += '<tr class="totrow">' + (pick ? '<td class="sn"></td>' : '') + '<td class="sn"></td>'
     + cols.map(function(c, i){
-    return '<td class="'+(isNum(c)?'r':'')+'">'+(i===0?'JUMLA / TOTAL':cellHtml(tot,c))+'</td>'; }).join('') + '</tr>';
+    return '<td class="'+(isNum(c)?'r':'')+'">'+(i===0?t('TOTAL'):cellHtml(tot,c))+'</td>'; }).join('') + '</tr>';
   // S.fit: the list wraps to the card's width on a laptop instead of scrolling sideways (see the .scroll.fit rule).
   return '<div class="scroll'+(S.fit?' fit':'')+(S.fit==='words'?' fitw':'')+'"><table><thead><tr>'+head+'</tr></thead><tbody>'+body+'</tbody></table></div>';
 }
@@ -2885,7 +2885,7 @@ function wireTable(rows, onRow){
   }
 }
 function exportCsv(){
-  if (!S.rows.length){ toast('Hakuna cha kupakua.', true); return; }
+  if (!S.rows.length){ toast(t('nothing'), true); return; }
   var rows = sorted(filtered());
   var lines = ['"S/N",' + S.cols.map(function(c){ return '"'+String(c.label).replace(/"/g,'""')+'"'; }).join(',')];
   rows.forEach(function(r, i){
@@ -3147,27 +3147,10 @@ var JPG_UNCLIP = '.jpgshot,.jpgshot *{overflow:visible !important;max-height:non
   /* One three-hundred-character comment must not set the width of the whole image. */
   + '.jpgshot td.wrap,.jpgshot .cmt,.jpgshot .note{white-space:normal !important;max-width:420px !important;}'
 
-  /* ========================
-     AND HERE IS WHAT WAS ACTUALLY MAKING THEM WIDE. It was not the tables.
-
-     A picture is measured from the UNCLIPPED clone, and the widest thing in it wins. The card
-     HEADER is a one-line strip -- a title, then a sub-line pushed to the far end by
-     `margin-left:auto` -- and laid out with no width to fit into it takes its max-content
-     width, which is the whole sentence on a single line. On a real board that is three and a
-     half THOUSAND pixels. The card became that wide, and `table{width:100%}` obediently
-     stretched the table to match, which is why a column holding "HAMZA SAID" was measured at
-     596 pixels and the report read as a row of numbers scattered across an empty field.
-
-     Measured on their own board: 3,683px before, 620px after. The columns go from 596px to
-     92px. Nothing was removed from the report -- the same header, the same eight columns, the
-     same rows. It is only that the header wraps like a paragraph instead of setting the width
-     of everything beneath it.
-
-       header    a block that wraps, with the sub-line under the title rather than pushed to
-                 the far edge of a line that then has to be that long
-       tables    max-content: as wide as the widest cell in each column and no wider, which is
-                 what "auto column width" means
-       ceiling   1100px on the things that are prose, so a long note cannot do it again */
+  /* WHAT MADE PICTURES WIDE WAS THE CARD HEADER, NOT THE TABLES: a one-line strip (a title, then a sub-line pushed to the far end by
+     `margin-left:auto`) laid out with no width to fit takes its max-content width, the whole sentence on one line: 3,683px on a real board,
+     and `table{width:100%}` stretched the table to match (a name column measured 596px; 92px after). So in the picture the header is a
+     block that wraps, with the sub-line under the title, and a table is max-content: as wide as its widest cells and no wider. */
   + '.jpgshot .card-h{display:block !important;white-space:normal !important;}'
   + '.jpgshot .card-h .sub{display:block !important;margin-left:0 !important;}'
   + '.jpgshot table{width:-moz-max-content !important;width:max-content !important;}'
@@ -3175,26 +3158,9 @@ var JPG_UNCLIP = '.jpgshot,.jpgshot *{overflow:visible !important;max-height:non
   // input nobody can use, not data. Same reasoning as leaving it out of CSV/Excel's own columns.
   + '.jpgshot .tblsearch{display:none !important;}'
 
-  /* EVERY REPORT IS ITS OWN WIDTH, AND CAPPING THEM ALL AT ONE NUMBER CUTS THE WIDE ONES OFF.
-
-       "Every JPG have their own size, keeping them at one may result like this"
-
-     Exactly right, and it was mine: a flat 1,100px ceiling on the CARD, with the table held to
-     100% of it, drew a board whose eighth column was simply not in the picture. REQUESTED ended
-     mid-number. A report that is cut off is worse than one that is wide -- wide can be zoomed,
-     missing cannot be recovered.
-
-     So nothing that carries FIGURES is capped. The cap belongs only on the things made of
-     SENTENCES, because a sentence has no natural width -- it is one line as long as you let it
-     be, and that is what was setting a three-and-a-half-thousand pixel picture in the first
-     place. A heading wraps at a readable measure; the board beneath it is then exactly as wide
-     as its own columns need, whatever number that turns out to be, and every report gets its
-     own size. */
-  /* NO CAP AT ALL NOW. The heading only needed one while the picture was measured with
-     `width:auto`, where a sentence has no natural width and stretched to one enormous line.
-     Laid out at the report's real on-screen width it wraps exactly as it does on the page, so
-     the cap has nothing left to protect against -- and a cap is the thing that cut a board in
-     half two commits ago. */
+  /* NO WIDTH CAP: "Every JPG have their own size, keeping them at one may result like this" (the owner). A flat 1,100px
+     ceiling once cut a board's last column out of the picture; laid out at the report's real on-screen width (saveJpg) a
+     heading wraps as it does on the page, so nothing is capped and every report is its own width. */
   + '';
 
 function saveJpg(el){
@@ -3202,24 +3168,15 @@ function saveJpg(el){
   var probe = null;
   try {
     var clone = el.cloneNode(true);
-    Array.prototype.forEach.call(clone.querySelectorAll('button, .tblsearch'), function(b){ b.remove(); });
+    Array.prototype.forEach.call(clone.querySelectorAll('button, .tblsearch, .nojpg'), function(b){ b.remove(); });
     clone.classList.add('jpgshot');
 
     /* MEASURED FROM THE UNCLIPPED CLONE, not from the window onto it. Attached off-screen so
        the browser lays it out for real -- a detached node has no size at all, and guessing
        from the original is exactly what produced a cropped picture. */
-    /* LAID OUT AT THE WIDTH IT REALLY HAS ON THE SCREEN.
-
-         "i thout auto takes the font size and clip the report as viewed no matter which one"
-
-       That is the right model and it is not what this was doing. Measuring with `width:auto`
-       shrink-wraps the clone, which is a DIFFERENT layout from the one on screen: headings stop
-       wrapping and stretch to one enormous line, and everything under them follows. Every fight
-       I have had with this -- the 3,683px picture, the stretched columns, the capped card that
-       then cut a board in half -- came from measuring a layout nobody was looking at.
-
-       Given the report's real on-screen width, the browser wraps and sizes exactly as the
-       screen does, and there is nothing left to correct with CSS. */
+    /* LAID OUT AT THE WIDTH IT REALLY HAS ON THE SCREEN ("i thout auto takes the font size and clip the report as viewed no matter which one").
+       `width:auto` shrink-wraps the clone into a DIFFERENT layout (headings stop wrapping: the 3,683px picture, the stretched columns, the capped
+       card that cut a board in half); at the report's real width the browser wraps and sizes as the screen does, with nothing to correct in CSS. */
     probe = document.createElement('div');
     var onScreen = Math.max(Math.round(el.getBoundingClientRect().width), 320);
     probe.setAttribute('style', 'position:fixed;left:-99999px;top:0;visibility:hidden;'
@@ -3369,17 +3326,26 @@ function saveJpg(el){
   }
 }
 
-/* ---- language, theme, tips ---- */
+/* ---- language, theme, tips ----
+   ONE LANGUAGE AT A TIME, NEVER THE TWO MIXED (handbook Part 338; the owner, 28 Dec 2026: "a two language standard that's not mixed but my loan vocabs in
+   English shouldn't change"). A converted screen writes English at t('...'); STR.sw holds the Swahili of each phrase (a screen's file adds its own with
+   words_()); the loan words read the same in both. English opens first; the top switch gives Swahili and redraws; the device keeps a CHOICE (stored at the press, never at the start). */
 var STR = {
-  sw: { nothing:'Hakuna cha kupakua.', jpgfail:'Imeshindikana kutengeneza picha.', saved:'Imehifadhiwa.' },
+  sw: { nothing:'Hakuna cha kupakua.', jpgfail:'Imeshindikana kutengeneza picha.', saved:'Imehifadhiwa.',
+        'List':'Orodha', 'Search this list':'Tafuta kwenye orodha hii', 'Showing {a} of {b}':'Inaonyesha {a} kati ya {b}', 'TOTAL':'JUMLA', 'Nothing here yet.':'Hakuna taarifa.',
+        'Change the language now? Unsaved typing on this screen will be cleared.':'Lugha ibadilishwe sasa? Ulichoandika kwenye skrini hii bila kuhifadhi kitafutwa.' },
   en: { nothing:'Nothing to download.', jpgfail:'Could not build the picture.', saved:'Saved.' }
 };
 function t(k){ return (STR[S.lang] || STR.sw)[k] || k; }
+function words_(sw){ for (var k in sw) if (Object.prototype.hasOwnProperty.call(sw, k)) STR.sw[k] = sw[k]; }
 function applyLang(l){
-  S.lang = (l === 'en') ? 'en' : 'sw';
-  store('hopeLang', S.lang);
+  S.lang = (l === 'sw') ? 'sw' : 'en';
   var b = $('#langBtn'); if (b) b.textContent = (S.lang === 'sw') ? 'SW' : 'EN';
 }
+/* The switch draws the screen again (nothing remembered is in the right language) and ASKS FIRST when a field of the screen holds typing (not the list's
+   search, which is kept). Not pageBusy_: the sign-in box keeps a typed code, so that reads busy for the whole visit. */
+function langTyped_(){ return [].some.call(document.querySelectorAll('#view input, #view textarea'), function(x){ return x.id !== 'tblQ' && (/^(checkbox|radio)$/.test(x.type) ? x.checked !== x.defaultChecked : x.value !== x.defaultValue); }); }
+function langRedraw_(){ VC.store = {}; if (S.code && S.me) render(); }
 function applyTheme(dark){
   document.body.classList.toggle('dark', !!dark);
   store('hopeTheme', dark ? 'dark' : 'light');
@@ -3529,7 +3495,7 @@ var HEAD = '', ONROW = null;
    of), the only piece missing was a box to type into. One box, wired once here in paint(), so
    every screen that draws through the generic table gets it -- nothing per-tab to remember. */
 function tableSearchHtml_(){
-  return '<div class="tblsearch"><input id="tblQ" placeholder="Tafuta kwenye orodha hii / Search this list" value="' + esc(S.q) + '"></div>';
+  return '<div class="tblsearch"><input id="tblQ" placeholder="' + esc(t('Search this list')) + '" value="' + esc(S.q) + '"></div>';
 }
 function wireTableSearch(){
   var box = document.getElementById('tblQ');
@@ -3563,13 +3529,13 @@ function paint(keep){
 function paintNow_(){
   var rows = sorted(filtered());
   var main = '<div class="card" id="mainCard">'
-    + '<div class="card-h">Orodha / List<span class="sub">' + rows.length + ' / ' + S.rows.length
+    + '<div class="card-h">' + t('List') + (S.listHead || '') + '<span class="sub">' + rows.length + ' / ' + S.rows.length
     + ' <button class="btn sm ghost" data-xls="mainCard">Excel</button>'
     + ' <button class="btn sm ghost" data-jpg="mainCard">JPG</button>'
     + ' <button class="btn sm ghost" data-csv="mainCard">CSV</button></span></div>'
     + tableSearchHtml_()
     + tableHtml(rows, S.cols, ONROW)
-    + (S.foot ? '<div class="tblfoot">Showing '+rows.length+' of '+S.rows.length+' · '+esc(S.foot)+'</div>' : '')
+    + (S.foot ? '<div class="tblfoot">'+t('Showing {a} of {b}').replace('{a}',rows.length).replace('{b}',S.rows.length)+' · '+esc(S.foot)+'</div>' : '')
     + '</div>';
   /* A view that sets S.foldMain gets its whole Orodha / List behind the same open/close chip
      the Settings sections use -- for the screens where the boards are the read and the raw
@@ -3578,7 +3544,7 @@ function paintNow_(){
      settings). Cleared in go(), kept with a remembered screen, drawn by both painters; the buttons in it are wired by wireBar() (the
      boards' Excel / JPG / CSV) and wireForms() (a screen's own buttons), on every paint like the rest. */
   $('#view').innerHTML = groupBar_() + HEAD + (S.foldMain
-    ? fold_(S.foldMain, S.foldLabel || 'Orodha / List', rows.length + ' / ' + S.rows.length, main, S.foldDot || '')
+    ? fold_(S.foldMain, S.foldLabel || t('List'), rows.length + ' / ' + S.rows.length, main, S.foldDot || '')
     : main) + (S.tail || '');
   wireTable(rows, ONROW);
   wireTableSearch();
@@ -7315,7 +7281,7 @@ function viewKey_(){
 }
 function snapTake_(){
   return { at:Date.now(), head:HEAD, onrow:ONROW, rows:S.rows, cols:S.cols, foot:S.foot,
-           foldMain:S.foldMain || '', foldLabel:S.foldLabel || '', foldDot:S.foldDot || '', tail:S.tail || '',
+           foldMain:S.foldMain || '', foldLabel:S.foldLabel || '', foldDot:S.foldDot || '', tail:S.tail || '', listHead:S.listHead || '',
            args:JSON.parse(JSON.stringify(S.args || {})),
            // The team/status dropdowns live inside the remembered HEAD, already ticked. Bring
            // the choice back with them, or you return to a tab showing "Team KONGOWE" in the
@@ -7325,7 +7291,7 @@ function snapTake_(){
 function snapPut_(s){
   HEAD = s.head; ONROW = s.onrow;
   S.rows = s.rows; S.cols = s.cols; S.foot = s.foot; S.foldMain = s.foldMain || '';
-  S.foldLabel = s.foldLabel || ''; S.foldDot = s.foldDot || ''; S.tail = s.tail || '';
+  S.foldLabel = s.foldLabel || ''; S.foldDot = s.foldDot || ''; S.tail = s.tail || ''; S.listHead = s.listHead || '';
   S.args = JSON.parse(JSON.stringify(s.args || {}));
   S.filters = JSON.parse(JSON.stringify(s.filters || {}));
 }
@@ -8426,7 +8392,7 @@ function wireForms(){
 (function(){
   // Theme and language apply BEFORE anything renders, so there is no flash of the wrong one.
   applyTheme(load('hopeTheme') === 'dark');
-  applyLang(load('hopeLang') || 'sw');
+  applyLang(load('hopeLang2'));
   var saved = load('hopeCode');
   if (!saved) return;
   /* A NEW WEEK HAS BEGUN SINCE THIS CODE WAS LAST TYPED IN: the device is signed out, but the server is asked first

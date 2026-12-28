@@ -104,7 +104,7 @@ async function open(user, pre) {
 const view = pg => pg.evaluate(() => {
   const t = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   return { btn: t(document.getElementById('teamPickBtn') || { textContent: '' }), hasPick: !!document.getElementById('teamPick'),
-    rows: [...document.querySelectorAll('#view table tbody tr')].map(t).filter(x => !/^JUMLA/.test(x) && !/^Showing/.test(x)),
+    rows: [...document.querySelectorAll('#view table tbody tr:not(.totrow)')].map(t).filter(x => !/^Showing/.test(x)),   // the total row by its class: its name follows the language switch (handbook Part 338)
     kpis: [...document.querySelectorAll('#view .kpis .kpi')].map(k => t(k)), foot: (document.querySelector('#view .tfoot, #view .foot') || {}).textContent || '' };
 });
 const refsOf = v => v.rows.map(r => (/CUSTOMER (100\d)/.exec(r) || [])[1]).filter(Boolean).sort();

@@ -74,6 +74,31 @@ test("the owner's own examples are in the vocabulary where he said they would be
   assert.ok(V.sw.some((e) => /^YAH: NOTISI/.test(e.text)), 'the demand letter is Swahili only');
 });
 
+/* THE SCREENS THAT SPEAK ONE LANGUAGE AT A TIME (handbook Part 338): English at t('...'), the Swahili in the screen's table. The audit reads the tables through
+ * tools/language-audit/tables.mjs, the reader test/language-standard.test.mjs holds the standard on. */
+test('a phrase of a Swahili table is ONE Swahili + English pair: not an English-only phrase where it is asked of t(), and not a Swahili-only phrase where the table says it', () => {
+  const pair = (en) => V.pairs.find((p) => p.en === en && /^table /.test(p.order));
+  const role = pair('Role');
+  assert.ok(role && role.sw === 'Wadhifa' && role.flag === 'one language at a time', 'the pair of the table: ' + JSON.stringify(role));
+  assert.ok(role.where.some((w) => /^public\/mod\/bonus\.js:/.test(w)), 'with where the table says it');
+  assert.ok(role.count > 3, 'and the places that ask t() for it');
+  // phrases only the new lists say: in the pairs, in neither of the other two kinds
+  for (const [en, sw] of [['Accommodation bonus (TZS)', 'Malazi TZS'], ['All roles', 'Nyadhifa zote'], ['{n} earners', '{n} waliopata'], ['Search this list', 'Tafuta kwenye orodha hii'], ['Nothing here yet.', 'Hakuna taarifa.']]) {
+    const p = pair(en);
+    assert.ok(p && p.sw === sw, en + ' is a pair with ' + sw);
+    assert.ok(!V.en.some((e) => e.text === en), en + ' is not an English-only phrase');
+    assert.ok(!V.sw.some((e) => e.text === sw), sw + ' is not a Swahili-only phrase');
+  }
+  // a loan word is a pair whose two sides are the same word, and says so
+  const sales = pair('Sales %');
+  assert.ok(sales && sales.sw === 'Sales %' && sales.flag === 'the same in both languages');
+  // an older named message is asked by its name: the pair is its English and its Swahili
+  const saved = pair('Saved.');
+  assert.ok(saved && saved.sw === 'Imehifadhiwa.');
+  // the same English written plainly on a screen that has not been brought over is still what it was
+  assert.ok(V.en.some((e) => e.text === 'Role' && e.files.some((f) => f !== 'public/mod/bonus.js')), '"Role" is still an English-only phrase where a screen writes it plainly');
+});
+
 test('text is cut into phrases the way a person reads it', () => {
   const L = V.L;
   const kinds = (t) => segment(t, L).map((s) => s.type).join(',');

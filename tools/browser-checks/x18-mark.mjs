@@ -282,7 +282,8 @@ async function openPortal() {
   return page;
 }
 const table = pg => pg.evaluate(() => {
-  const rows = [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()));
+  // the list's total row is found by its class: its name follows the language switch (handbook Part 338), so a check never tells it by a word
+  const rows = [...document.querySelectorAll('#view table tbody tr:not(.totrow)')];
   const refCol = [...document.querySelectorAll('#view table thead th')].findIndex(th => /^REF$/i.test(th.textContent.trim().replace(/[▲▼↑↓\s]+$/g, '')));
   // the REF is the cell's own TEXT NODE: the d's letter runs on from the REF's digits in textContent ("502d"; the cross holds no text since Part 184), so the REF is read without the marks
   // what each mark IS in the portal's cell, measured as on the phone: its box, its ring (if any), its text, and for the cross the shape inside it and the colour that shape is really filled with
@@ -365,7 +366,7 @@ const writeoffNote = async pg => {
     const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
     const behind = el => { for (let e = el; e; e = e.parentElement) { const c = nums(getComputedStyle(e).backgroundColor); if (c.length >= 3 && (c.length < 4 || c[3] >= 0.99)) return c; } return [255, 255, 255]; };
     const out = { dn: [], x18: [], zebra: 0 };
-    for (const row of [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()))) {
+    for (const row of document.querySelectorAll('#view table tbody tr:not(.totrow)')) {
       for (const k of ['dn', 'x18']) {
         const el = row.querySelector('.' + k); if (!el) continue;
         const cs = getComputedStyle(el), bg = behind(el), path = el.querySelector('path'), fill = path ? getComputedStyle(path).fill : '';

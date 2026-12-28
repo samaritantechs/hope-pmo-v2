@@ -109,6 +109,7 @@ const read = () => page.evaluate(() => {
   const t = document.querySelector('#view table');
   const txt = e => (e.textContent || '').replace(/\s+/g, ' ').trim();
   return { head: t ? [...t.querySelectorAll('thead th')].map(txt) : [], rows: t ? [...t.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(txt)) : [],
+    tot: t ? [...t.querySelectorAll('tbody tr')].map(tr => tr.classList.contains('totrow')) : [],   // the total row by its class: its name follows the language switch (handbook Part 338)
     keys: (S.cols || []).map(c => c.key), all: t ? txt(t) : '', view: txt(document.getElementById('view')) };
 });
 // A sorted column's header carries an arrow; it is taken off by its character code (never typed here: an invisible or look-alike
@@ -130,10 +131,10 @@ check('2 a row is whole: the team, then the customer, each under its own header'
   && iH('Mteja / Customer') === iH('Team') + 1 && row[iH('REF NO')] === '9900000001', JSON.stringify(row));
 check('2 the accused staff and the amounts sit under their own headers', row[iH('Staff mtuhumiwa / Accused staff')] === 'STAFF WA KWANZA' && row[iH('Alichokula / Taken')] === '50,000'
   && row[iH('Imekatwa (HR) / Deducted')] === '20,000' && row[iH('Salio / Remaining')] === '30,000' && row[iH('Dept')] === 'RECOVERY', JSON.stringify(row));
-const lines = L.rows.filter(r => !/JUMLA/.test(r.join(' ')));
+const lines = L.rows.filter((r, i) => !L.tot[i]);
 check('2 both staff lines of the case are listed, and the total row under them', lines.length === 2 && L.rows.length === 3, JSON.stringify(L.rows.map(r => r.length)));
-check('2 the total row keeps its figures under their headers (60,000 taken, 20,000 deducted, 30,000 remaining)', (() => { const t = L.rows.find(r => /JUMLA/.test(r.join(' '))) || [];
-  return t[iH('Alichokula / Taken')] === '60,000' && t[iH('Imekatwa (HR) / Deducted')] === '20,000' && t[iH('Salio / Remaining')] === '30,000'; })(), JSON.stringify(L.rows.find(r => /JUMLA/.test(r.join(' ')))));
+check('2 the total row keeps its figures under their headers (60,000 taken, 20,000 deducted, 30,000 remaining)', (() => { const t = L.rows.find((r, i) => L.tot[i]) || [];
+  return t[iH('Alichokula / Taken')] === '60,000' && t[iH('Imekatwa (HR) / Deducted')] === '20,000' && t[iH('Salio / Remaining')] === '30,000'; })(), JSON.stringify(L.rows.find((r, i) => L.tot[i])));
 check('3 the list\'s own columns (its Excel, JPG and CSV) do not hold the branch', L.keys.length === 16 && !L.keys.includes('branch') && L.keys.join().includes('team,customer,ref'), L.keys.join());
 if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'deductions-list.png') });
 

@@ -22,6 +22,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { fakeDb } from './fake-db.mjs';
+import { listWords, oneLanguage } from './one-language.mjs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
@@ -66,6 +67,8 @@ function load(db, opts) {
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => (n == null || n === '' ? '' : String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')),
     col: (key, label, kind) => ({ key, label, kind }),
+    // the core's language helper (handbook Part 338): the English a screen writes, or its Swahili from the table the screen's file adds when S.lang is 'sw'
+    STR: { sw: {}, en: {} }, t: k => (win.S.lang === 'sw' && Object.prototype.hasOwnProperty.call(win.STR.sw, k) ? win.STR.sw[k] : k), words_: o => { for (const k of Object.keys(o)) win.STR.sw[k] = o[k]; },
     kpi: (label, value, sub, cls) => '<kpi>' + label + '|' + value + '|' + (sub || '') + '|' + (cls || '') + '</kpi>',
     bar: h => '<bar>' + h + '</bar>',
     fold_: (id, title, sub, inner) => '<fold id="' + id + '">' + title + '|' + sub + '|' + inner + '</fold>',
@@ -127,6 +130,10 @@ test('EVERY COLUMN IS READ BY ITS OWN KEY: a figure not measured is null, a meas
   assert.deepEqual([g.pcalls, g.pperf, g.ptasks, g.pfollow, g.total], [12, 230, null, null, 242], 'GRACE: calls and performance measured, tasks and follow-up not');
   assert.deepEqual([b.pcalls, b.pperf, b.ptasks, b.pfollow, b.total], [0, null, null, null, 0], 'BAKARI rang and spoke to nobody: a measured nought for calls, nothing else measured');
   assert.equal(a.pcalls, 40);
+  // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
+  assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
+  assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);
+  for (const row of win.S.rows) assert.equal(row.rolef, String(row.role == null ? '' : row.role).trim() || '-');
   const mu = rowOf(win, 'MUSA MANAGER');
   assert.deepEqual([mu.pcalls, mu.pperf, mu.ptasks, mu.pfollow, mu.total], [null, 230, null, null, 230], 'MUSA is on no call board: calls are NOT measured for them, which is not a nought');
   for (const row of win.S.rows) for (const c of win.S.cols) {
@@ -154,8 +161,14 @@ test('A LADDER ADDS THE LEVEL, BONUS AND WORD COLUMNS and the PAID column after 
   await win.VIEWS.pointsrep();
   assert.deepEqual(keysOf(win), [...BASE_KEYS, 'level', 'amount', 'word', 'status', 'paidcol', ...TEAMS_LAST]);
   const st = win.S.cols.find(c => c.key === 'status');
-  assert.equal(st.get(rowOf(win, 'PILI PMO')), 'Kimefungwa / Locked', 'PILI reached GOLD by points and her task condition holds her at SILVER');
-  assert.equal(st.get(rowOf(win, 'BAKARI OFFICER')), 'Bado / Not yet', 'BAKARI is below the first level');
+  assert.equal(st.get(rowOf(win, 'PILI PMO')), 'Locked', 'PILI reached GOLD by points and her task condition holds her at SILVER');
+  const nought = win.S.rows.filter(r => r.total === 0);   // the one person of the fixture below the first level: rang, and spoke to nobody
+  assert.equal(nought.length, 1);
+  assert.equal(st.get(nought[0]), 'Not yet', 'a person below the first level');
+  // one language at a time (handbook Part 338): the same cells in Swahili once the top switch says so, never the two together
+  win.S.lang = 'sw';
+  assert.deepEqual([st.get(rowOf(win, 'PILI PMO')), st.get(nought[0])], ['Kimefungwa', 'Bado']);
+  win.S.lang = 'en';
   assert.equal(st.get(rowOf(win, 'GRACE GMO')), '', 'a person with a level needs no status: the level chip says it');
   const lv = win.S.cols.find(c => c.key === 'level');
   assert.equal(lv.get(rowOf(win, 'GRACE GMO')), 'PREMIUM');
@@ -165,6 +178,22 @@ test('A LADDER ADDS THE LEVEL, BONUS AND WORD COLUMNS and the PAID column after 
   assert.deepEqual(['PILI PMO', 'GRACE GMO', 'BAKARI OFFICER'].map(n => lv.chip(rowOf(win, n))), ['warn', 'ok', 'mut'], 'the level chip: amber for a level held back, green for a level, grey for none');
 });
 
+test('THE POINTS LIST DRAWS ONE LANGUAGE AT A TIME: every heading, every word a cell can say, the line under the list and the role box read in English, and in Swahili after the switch, and differ by the tables alone', async () => {
+  const db = mkdb();
+  await saveLadder(db, LADDER);
+  const { win } = load(db);
+  // rows made up to reach every word a cell can say, whoever the fixture's people happen to be
+  const every = [{ status: 'below' }, { status: 'locked' }, { status: 'unmeasured' }, { status: 'blacklisted', blacklisted: true }, { paid: true }, { paid: false }];
+  win.S.lang = 'en'; await win.VIEWS.pointsrep(); const en = listWords(win.S, every);
+  win.S.lang = 'sw'; await win.VIEWS.pointsrep(); const sw = listWords(win.S, every);
+  win.S.lang = 'en';
+  const changed = oneLanguage(en, sw, 'the Points list');
+  assert.ok(changed >= 20, 'and the switch really changed the list: ' + changed + ' pieces');
+  const said = k => en.filter(w => w.what.indexOf('"' + k + '" cell') >= 0).map(w => w.text);
+  for (const word of ['Not yet', 'Locked', 'Not measured', 'Blacklisted']) assert.ok(said('status').includes(word), 'the status ' + word + ' was among the cells compared');
+  assert.ok(said('paidcol').includes('Yes'), 'and the Paid chip');
+});
+
 test('THE STATUS COLUMN is left out when nobody needs a look; each status that does is short in the table and a chip of its own colour; the drawer keeps the whole sentence', async () => {
   const db = mkdb();
   await saveLadder(db, [{ level: 'BRONZE', min: 0, bonus: 1000 }]);           // everybody has a level, so nobody needs a look
@@ -172,7 +201,8 @@ test('THE STATUS COLUMN is left out when nobody needs a look; each status that d
   await win.VIEWS.pointsrep();
   assert.deepEqual(keysOf(win), [...BASE_KEYS, 'level', 'amount', 'word', 'paidcol', ...TEAMS_LAST], 'no status column: nothing to say');
   const T = win.PT_STATUS_TABLE_;
-  assert.deepEqual(J(T), { below: 'Bado / Not yet', locked: 'Kimefungwa / Locked', unmeasured: 'Haijapimwa / Not measured', blacklisted: 'Amezuiwa / Blacklisted' }, 'only the four that need a look, in short');
+  assert.deepEqual(J(T), { below: 'Not yet', locked: 'Locked', unmeasured: 'Not measured', blacklisted: 'Blacklisted' }, 'only the four that need a look, in short (the English the language helper is asked with)');
+  assert.deepEqual(Object.keys(T).map(k => win.STR.sw[T[k]]), ['Bado', 'Kimefungwa', 'Haijapimwa', 'Amezuiwa'], 'and each has its Swahili, the word the two-language chip carried');
   assert.equal(T.ok, undefined); assert.equal(T.noladder, undefined);
   assert.deepEqual(['ok', 'locked', 'blacklisted', 'below', 'unmeasured', 'noladder'].map(s => win.ptStatusCls_(s)), ['ok', 'warn', 'bad', 'mut', 'mut', 'mut']);
   assert.equal(win.PT_STATUS_.below, 'Chini ya kiwango cha kwanza / Below the first level', 'the drawer\'s sentence is whole');

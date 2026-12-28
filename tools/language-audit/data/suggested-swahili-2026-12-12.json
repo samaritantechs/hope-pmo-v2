@@ -3,7 +3,7 @@
   "counts": {
     "c": 46,
     "k": 415,
-    "n": 189,
+    "n": 193,
     "sure": 2396
   },
   "made": "2026-12-12",
@@ -18283,8 +18283,32 @@
       "flag": "n",
       "note": "a ready answer of the helper: this is the Swahili it already answers with",
       "sw": "Inaunganisha msimbo wako na HR, na portal inaonyesha jina lako kama HR. Meneja aandike yake (na mtu wa msimbo wa pamoja pia); wengine ni hiari. Meneja anakataliwa kwa ID isiyojulikana, isiyo active, ya mtu au jina lingine, au asipoandika HR ikiwa na kadi yake: muulize GMO wako. Wengine: ya mtu au jina lingine, iache wazi au muulize {contactsSw}. ID yako ikiwa kimakosa kwa mwingine na jina linalingana, inahamia kwako."
+    },
+    "EN-211e1b": {
+      "en": "How do I change the language of the system (English or Swahili)?",
+      "flag": "n",
+      "note": "a ready question of the helper (handbook Part 338): this is the Swahili it already shows",
+      "sw": "Nabadilishaje lugha ya mfumo (Kiingereza au Kiswahili)?"
+    },
+    "EN-2fe7ea": {
+      "en": "Press the EN / SW button at the top. The system opens in English; one press gives Swahili, and your device remembers it. The screen is drawn again; if something typed is not saved, you are asked first. For now it changes the list card of every screen and the screens already converted; the others still show both languages. Sales, Collection and Recovery stay. The helper follows it and has its own SW / EN button.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 338): this is the Swahili it already answers with",
+      "sw": "Bonyeza kitufe cha EN / SW juu. Mfumo hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa chako hukumbuka. Skrini huchorwa upya; kama umeandika kitu bila kuhifadhi, unaulizwa kwanza. Kwa sasa hubadilisha kadi ya orodha ya kila skrini na skrini zilizokwisha kubadilishwa; nyingine bado zina lugha mbili. Sales, Collection na Recovery hubaki. Msaidizi naye hukifuata, na ana kitufe chake cha SW / EN."
+    },
+    "EN-c61e3d": {
+      "en": "How do I see one role only on the Weekly bonus lists?",
+      "flag": "n",
+      "note": "a ready question of the helper (handbook Part 338): this is the Swahili it already shows",
+      "sw": "Naonaje wadhifa mmoja tu kwenye orodha za Bonasi za wiki?"
+    },
+    "EN-17e72e": {
+      "en": "On the Accommodation, Points or Earners list, use the Role box on the title line of the list: all roles, or one role with its count. The list, its count, total row and own Excel, CSV and JPG follow your choice; the counters above and the \"Weekly bonus report (Excel)\" stay for everybody. The choice stays when you change the week and ends when you open another tab. A person with two roles reads GMO + MANAGER.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 338): this is the Swahili it already answers with",
+      "sw": "Kwenye orodha ya Malazi, Pointi au Wanaostahili, tumia kisanduku cha Role (Wadhifa) kwenye mstari wa kichwa cha orodha: wote, au wadhifa mmoja na idadi yake. Orodha, idadi, safu ya jumla na Excel, CSV na JPG zake hufuata chaguo lako; kadi za juu na \"Ripoti ya bonasi za wiki (Excel)\" hubaki za wote. Chaguo hubaki ukibadilisha wiki, na huisha ukifungua kichupo kingine. Mwenye nyadhifa mbili husomeka GMO + MANAGER."
     }
   },
-  "total": 3046,
-  "updated": "2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
+  "total": 3050,
+  "updated": "2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
 }

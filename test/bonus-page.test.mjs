@@ -11,6 +11,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { fakeDb } from './fake-db.mjs';
+import { listWords, oneLanguage } from './one-language.mjs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
@@ -45,6 +46,8 @@ function load(db, opts = {}) {
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => (n == null || n === '' ? '' : String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')),
     col: (key, label, kind) => ({ key, label, kind }),
+    // the core's language helper (handbook Part 338): the English a screen writes, or its Swahili from the table the screen's file adds when S.lang is 'sw'
+    STR: { sw: {}, en: {} }, t: k => (win.S.lang === 'sw' && Object.prototype.hasOwnProperty.call(win.STR.sw, k) ? win.STR.sw[k] : k), words_: o => { for (const k of Object.keys(o)) win.STR.sw[k] = o[k]; },
     kpi: (label, value, sub, cls) => '<kpi>' + label + '|' + value + '|' + (sub || '') + '|' + (cls || '') + '</kpi>',
     bar: h => '<bar>' + h + '</bar>',
     fold_: (id, title, sub, inner) => '<fold id="' + id + '">' + title + '|' + sub + '|' + inner + '</fold>',
@@ -134,12 +137,41 @@ test('THE PLACE AND THE TEAMS STAND LAST: on the earners\' screen after the Paid
   assert.deepEqual(earn.slice(-3), ['total', 'paidState', 'place'], 'the screen: the total, the Paid chip, then the place');
   assert.deepEqual(earn.slice(0, 2), ['name', 'role']);
   assert.equal(earn.filter(k => k === 'place').length, 1, 'the place is drawn once');
+  // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
+  assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
+  assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);
+  for (const row of win.S.rows) assert.equal(row.rolef, String(row.role == null ? '' : row.role).trim() || '-');
   const withWord = Array.from(win.bonusCols_([{ word: 'Legend' }]).map(c => c.key));
   assert.deepEqual(withWord.slice(-3), ['word', 'total', 'place'], 'with the PREMIUM word column drawn the place is still last');
   win.S.args.weekOf = WEEK;
   await win.VIEWS.accomrep();
   const accom = Array.from(win.S.cols.map(c => c.key));
   assert.deepEqual(accom, ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the accommodation report: the teams after Paid');
+  // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
+  assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
+  assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);
+  for (const row of win.S.rows) assert.equal(row.rolef, String(row.role == null ? '' : row.role).trim() || '-');
+});
+
+test('THE EARNERS LIST AND FINANCE\'S ACCOMMODATION LIST DRAW ONE LANGUAGE AT A TIME: every heading, every word a cell can say, the line under the list and the role box read in English, and in Swahili after the switch, and differ by the tables alone', async () => {
+  const db = mkdb();
+  await saveLadder(db);
+  const { win } = load(db);
+  const both = async (view, every) => {
+    win.S.lang = 'en'; await win.VIEWS[view](); const en = listWords(win.S, every);
+    win.S.lang = 'sw'; await win.VIEWS[view](); const sw = listWords(win.S, every);
+    win.S.lang = 'en';
+    return { en, sw, said: k => en.filter(w => w.what.indexOf('"' + k + '" cell') >= 0).map(w => w.text) };
+  };
+  // rows made up to reach every word a cell can say, whoever the fixture's people happen to be
+  const earn = await both('bonusearn', [{ name: 'A', paidState: 'paid' }, { name: 'B', paidState: 'part' }, { name: 'C', paidState: '' }]);
+  const e = oneLanguage(earn.en, earn.sw, 'the Earners list');
+  assert.ok(e >= 12, 'the switch really changed the Earners list: ' + e + ' pieces');
+  assert.deepEqual(earn.said('paidState').slice(-3), ['Yes', 'Partly', ''], 'the three things the Paid chip can say were among the cells compared');
+  const acc = await both('accomrep', [{ name: 'A', met: true, paid: true }, { name: 'B', met: false, paid: false }, { name: 'C', met: null, paid: false }]);
+  const a = oneLanguage(acc.en, acc.sw, 'Finance\'s Accommodation list');
+  assert.ok(a >= 12, 'the switch really changed the Accommodation list: ' + a + ' pieces');
+  assert.deepEqual([acc.said('met').slice(-3), acc.said('paid').slice(-3)], [['Met', 'Not met', 'Not yet'], ['Yes', 'No', 'No']]);
 });
 
 test('THE EARNER\'S CARD pays every unpaid piece at once and takes it back the same way; a week that is not over has no button', async () => {
@@ -186,7 +218,10 @@ test('THE ACCOMMODATION REPORT chooses its week, loads the shared file first, an
   assert.ok(win.S.rows.length, 'the running week lists the enrolled leader');
   const chip = k => win.S.cols.find(c => c.key === k).get;
   assert.deepEqual([chip('met')({ amount: 90000 }), chip('paid')({ amount: 90000 })], ['', ''], 'the JUMLA row is no person: neither chip column says anything on it');
-  assert.equal(chip('paid')(win.S.rows[0]), 'Hapana / No');
+  assert.equal(chip('paid')(win.S.rows[0]), 'No');
+  win.S.lang = 'sw';
+  assert.equal(chip('paid')(win.S.rows[0]), 'Hapana', 'one language at a time (handbook Part 338)');
+  win.S.lang = 'en';
   win.accomRepRow_(win.S.rows[0]);
   const d = drawers[drawers.length - 1];
   assert.ok(!/id="accomPayBtn"/.test(d) && /The week is not over/.test(d), 'the running week cannot be marked paid');

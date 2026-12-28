@@ -167,11 +167,11 @@ await section('1 to 5', async () => {
     && w.bench[0] === 'GMO | 90% | 95% | 110% | 50,000 | 1' && w.bench[1] === 'MANAGER | 95% | 95% | 110% | 40,000 | 4'
     && /Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER$/.test(w.off), [w.bench, w.off]);
   check('1e. the list is everybody enrolled, one row a leader', w.rows.length === 5 && LEADERS.every(n => w.rows.some(r => r[1] === n)), w.rows.map(r => r.slice(0, 2)));
-  check('1f. the list of teams is the LAST column', w.heads.length === 9 && /Timu \/ Teams/i.test(w.heads[8]) && /Imelipwa \/ Paid/i.test(w.heads[7]), w.heads);
+  check('1f. the list of teams is the LAST column', w.heads.length === 9 && /^Teams$/i.test(w.heads[8]) && /^Paid$/i.test(w.heads[7]) && !w.heads.some(h => / \/ /.test(h)), w.heads);   // one language at a time since Part 338: the page opens in English
   const gmo = w.rows.find(r => r[1] === 'GMO OF EAST');
-  check('1g. a leader of twenty teams reads the figures before the long list', !!gmo && gmo[0] === 'GMO' && /^96\.8/.test(gmo[2]) && /^96\.0/.test(gmo[3]) && /^115\.0/.test(gmo[4]) && /Imefikiwa/.test(gmo[5]) && gmo[6] === '50,000' && gmo[8].split(', ').length === 20, gmo);
+  check('1g. a leader of twenty teams reads the figures before the long list', !!gmo && gmo[0] === 'GMO' && /^96\.8/.test(gmo[2]) && /^96\.0/.test(gmo[3]) && /^115\.0/.test(gmo[4]) && gmo[5] === 'Met' && gmo[6] === '50,000' && gmo[8].split(', ').length === 20, gmo);
   const four = w.rows.find(r => r[1] === 'MANAGER FOUR');
-  check('1h. a week with no figures is "not measured" and never a nought', !!four && !/\d/.test(four[2] + four[3] + four[4]) && /Bado/.test(four[5]), four);
+  check('1h. a week with no figures is "not measured" and never a nought', !!four && !/\d/.test(four[2] + four[3] + four[4]) && four[5] === 'Not yet', four);
   check('1i. the list\'s total row adds up the money and no percentage', !w.total || (!/\d/.test(w.total[2] + w.total[3] + w.total[4])), w.total);
   await shot(page, 'accom-supervise-1-admin.png');
 

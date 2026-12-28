@@ -106,7 +106,7 @@ VIEWS.accom = function(){
         + '<div style="padding:12px 14px">' + accomOwnNote_(d) + '</div></div>';
       return;
     }
-    return Promise.all([srv('accommodationReport', {}), srv('accommodationBenchGet', {})]).then(function(a){ accomWatchDraw_(d, a[0] || {}, a[1] || {}); });
+    return modLoad_('bonus').then(function(){ return Promise.all([srv('accommodationReport', {}), srv('accommodationBenchGet', {})]); }).then(function(a){ accomWatchDraw_(d, a[0] || {}, a[1] || {}); });
   });
 };
 
@@ -114,14 +114,25 @@ VIEWS.accom = function(){
 /** The columns of a list of enrolled leaders: Finance's report and the supervising view draw the same ones.
     The list of a leader's teams is the LAST column (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams and its so vast", the owner, 26 Dec 2026). */
 function accomCols_(){
-  return [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
-    {key: 'sales', label: 'Mauzo / Sales', kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
-    {key: 'collection', label: 'Makusanyo / Collection', kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
-    {key: 'recovery', label: 'Marejesho / Recovery', kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
-    {key: 'met', label: 'Hali / Status', kind: 'chip', get: function(r){ return !r.name ? '' : r.met === true ? 'Imefikiwa' : r.met === false ? 'Haijafikiwa' : 'Bado'; }, chip: function(r){ return accomMetCls_(r.met); }},
-    col('amount', 'Kiasi / Amount', 'money'),
-    {key: 'paid', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? 'Ndiyo / Yes' : 'Hapana / No'; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }},
-    col('teams', 'Timu / Teams')];
+  return [col('role', t('Role')), col('name', t('Name')),
+    {key: 'sales', label: t('Sales'), kind: 'num', total: false, get: function(r){ return r.sales == null ? '' : r.sales.toFixed(1); }},
+    {key: 'collection', label: t('Collection'), kind: 'num', total: false, get: function(r){ return r.collection == null ? '' : r.collection.toFixed(1); }},
+    {key: 'recovery', label: t('Recovery'), kind: 'num', total: false, get: function(r){ return r.recovery == null ? '' : r.recovery.toFixed(1); }},
+    {key: 'met', label: t('Status'), kind: 'chip', get: function(r){ return !r.name ? '' : r.met === true ? t('Met') : r.met === false ? t('Not met') : t('Not yet'); }, chip: function(r){ return accomMetCls_(r.met); }},
+    col('amount', t('Amount'), 'money'),
+    {key: 'paid', label: t('Paid'), kind: 'chip', get: function(r){ return !r.name ? '' : r.paid ? t('Yes') : t('No'); }, chip: function(r){ return r.paid ? 'ok' : 'mut'; }},
+    col('teams', t('Teams'))];
+}
+/* THE TWO LISTS' OWN WORDS IN SWAHILI (the lists speak one language at a time: handbook Part 338, the note in bonus.js), word for word from the two-language labels
+   they replace; the words the three lists share (Role, Name, Status, Paid, Yes, No, Teams, Not yet, Sales, Collection, Recovery, the week, the sorter's) are in
+   bonus.js, which both lists load before they draw. */
+if (typeof words_ === 'function') words_({
+  'Amount': 'Kiasi', 'Met': 'Imefikiwa', 'Not met': 'Haijafikiwa', '{n} enrolled': '{n} wameandikishwa', '{n} met the benchmark': '{n} wamefikia kiwango',
+  'tap a row to see the leader\'s card': 'gusa safu kuona kadi ya kiongozi', 'tap a row to mark paid or take it back': 'gusa safu kuweka imelipwa au kubatilisha'
+});
+/** The line under either list: the week, how many are enrolled, how many met the benchmark, and what a tap does (`tap`: the words, already in the language shown). */
+function accomFoot_(from, to, n, met, tap){
+  return bonusT_('Week {a} \u2192 {b}', { a: from, b: to }) + ' \u00b7 ' + bonusT_('{n} enrolled', { n: money(n) }) + ' \u00b7 ' + bonusT_('{n} met the benchmark', { n: money(met) }) + ' \u00b7 ' + tap;
 }
 /** Each role and the bar it is judged by, as the admin's card holds them; a role with none is not enrolled. `n` = how many of the list each role has. */
 function accomBenchLines_(b, n){
@@ -176,8 +187,8 @@ function accomWatchDraw_(mine, rep, b){
   S.rows = rows;
   S.cols = accomCols_();
   ONROW = function(r){ accomWatchRow_(r, ctx); };
-  S.foot = 'Wiki ' + rep.weekOf + ' \u2192 ' + rep.weekEnd + ' \u00b7 ' + money(rows.length) + ' wameandikishwa / enrolled \u00b7 ' + money(met) + ' wamefikia kiwango / met the benchmark'
-    + ' \u00b7 gusa safu kuona kadi ya kiongozi / tap a row to see the leader\'s card';
+  S.listHead = bonusRoleBox_(rows);          // the role sorter of the three lists (bonus.js)
+  S.foot = accomFoot_(rep.weekOf, rep.weekEnd, rows.length, met, t('tap a row to see the leader\'s card'));
 }
 function accomWatchReport_(){ go('accomrep'); return false; }
 /** One leader of the supervising list: their own card (the builder of their own tab), and under it what only a supervisor is shown: whether Finance has marked the week paid. */
@@ -249,8 +260,8 @@ VIEWS.accomrep = function(){
     S.rows = rows;
     S.cols = accomCols_();
     ONROW = accomRepRow_;
-    S.foot = 'Wiki ' + d.weekOf + ' \u2192 ' + d.weekEnd + ' \u00b7 ' + money(rows.length) + ' wameandikishwa / enrolled \u00b7 ' + money(met.length) + ' wamefikia kiwango / met the benchmark'
-      + ' \u00b7 gusa safu kuweka imelipwa au kubatilisha / tap a row to mark paid or take it back';
+    S.listHead = bonusRoleBox_(rows);        // the role sorter of the three lists (bonus.js)
+    S.foot = accomFoot_(d.weekOf, d.weekEnd, rows.length, met.length, t('tap a row to mark paid or take it back'));
     if (allowed('settings')) {
       return srv('accommodationBenchGet', {}).then(function(b){ S.accomBench = b; S.tail = accomBenchPanel_(b); });
     }
