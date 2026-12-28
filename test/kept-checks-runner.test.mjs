@@ -7,6 +7,7 @@
      - a check that failed, one that was NOT RUN (exit code 2: something it needs is not on the machine) and one that had to be stopped at its limit are each said
        as what they are, and none of the three reads as a pass: the command's own exit code is 0 only when every check it ran passed;
      - a check stopped at its limit takes what it started with it (the browser, in a real run);
+     - a check's saved output is WHOLE, also when the check prints every line at its end and exits at once (handbook Part 339);
      - A CHECK IS NEVER HANDED A REAL KEY OR A REAL DATABASE: several checks run the server's own code over the fake database, and on a machine whose environment
        holds the live keys that code would find them by name. So every name the server reads a key by must be one the command leaves out, and a NEW name the server
        reads from its environment is classified here the day it is added. */
@@ -123,6 +124,50 @@ test('A CHECK THAT FAILED, ONE THAT WAS NOT RUN AND ONE THAT HAD TO BE STOPPED A
     for (let i = 0; i < 40 && left; i++) { left = !gone(own); if (left) await sleep(100); }
     if (left) { try { process.kill(own, 'SIGKILL'); } catch (e) { /* gone after all */ } }
     assert.equal(left, false, 'the program the stopped check had started is gone with it');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
+/* A CHECK'S SAVED OUTPUT IS WHOLE (handbook Part 339). The helper's check gathers its lines and prints them all at its end, then exits at once. While the command read a
+   check through a pipe and copied what arrived into the file, such a check could leave with part of its lines still unsent (a program writes to a pipe in the
+   background and to a file at once): on 28 Dec 2026 two of three saved outputs of that check stopped at the same line, with no summary, and the one line shown
+   beside its name came from the middle of its run. The verdict was the exit code and was right each time; what was lost is what a person reads to see WHICH point
+   failed. The check is handed the file itself now, both of its streams, so nothing stands between. */
+test('A CHECK THAT PRINTS EVERYTHING AT ITS END AND EXITS AT ONCE KEEPS EVERY LINE: the saved output is whole, in order, and the line shown beside its name is its last', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-runner-burst-')), out = fs.mkdtempSync(path.join(os.tmpdir(), 'kept-runner-out-'));
+  const N = 6000;                                     // over a megabyte: far more than a pipe holds
+  try {
+    fs.writeFileSync(path.join(dir, 'a-burst.mjs'), [
+      'const lines = [];',
+      "for (let i = 0; i < " + N + "; i++) lines.push('ok   point ' + i + ' ' + 'x'.repeat(180));",
+      'for (const l of lines) console.log(l);',
+      "console.error('one line on the other stream');",
+      "console.log('\\n" + N + " passed, 0 failed');",
+      'process.exit(0);'].join('\n') + '\n');
+    fs.writeFileSync(path.join(dir, 'b-burst-fails.mjs'), [
+      "for (let i = 0; i < " + N + "; i++) console.log('ok   point ' + i + ' ' + 'x'.repeat(180));",
+      "console.log('FAIL the one point that matters');",
+      "console.log('\\n" + N + " passed, 1 failed');",
+      'process.exit(1);'].join('\n') + '\n');
+    const r = run([], { CHECKS: dir, OUT: out, LIMIT: '60' });
+    assert.equal(r.status, 1, 'one of the two failed\n' + r.stdout.slice(-600) + r.stderr.slice(-600));
+    const line = name => r.stdout.split('\n').find(l => l.includes(' ' + name + ' ')) || '';
+    const saved = fs.readFileSync(path.join(out, 'a-burst.txt'), 'utf8').split('\n');
+    const points = saved.filter(l => l.startsWith('ok   point '));
+    assert.equal(points.length, N, 'every line of the check is in its saved output');
+    assert.ok(points.every((l, i) => l.startsWith('ok   point ' + i + ' ') && l.length === ('ok   point ' + i + ' ').length + 180), 'each line whole, and in the order it was printed');
+    assert.ok(saved.indexOf('one line on the other stream') > saved.indexOf(points[N - 1]), 'the other stream is kept too, where it was written');
+    assert.equal(saved.filter(l => l.trim()).pop(), N + ' passed, 0 failed', 'the saved output ends with the check\'s own last line');
+    assert.match(line('a-burst'), /^passed {5}/);
+    assert.ok(line('a-burst').endsWith(N + ' passed, 0 failed'), 'and that last line is the one shown beside its name: ' + line('a-burst'));
+    // the one that failed: the line that says WHICH point failed is there to be read
+    const failed = fs.readFileSync(path.join(out, 'b-burst-fails.txt'), 'utf8');
+    assert.match(line('b-burst-fails'), /^FAILED {5}/);
+    assert.ok(line('b-burst-fails').endsWith(N + ' passed, 1 failed'));
+    assert.match(failed, /\nFAIL the one point that matters\n/);
+    assert.equal(failed.split('\n').filter(l => l.startsWith('ok   point ')).length, N);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
     fs.rmSync(out, { recursive: true, force: true });

@@ -372,7 +372,7 @@ function devOpen_(imei, mode){
       + (mode === 'lock'
           ? '<div class="fld" style="margin-top:10px"><label>Sababu / Reason <span class="mut">(hiari / optional)</span></label>'
             + '<input id="devWhy" placeholder="mfano: ameacha kazi na simu"></div>'
-            + '<button class="btn w bad" id="devLock">🔒 Funga / Lock</button>'
+            + '<button class="btn w danger" id="devLock">🔒 Funga / Lock</button>'
             + '<button class="btn w ghost" id="devLost">Andika hasara / Write off</button>'
           : '<button class="btn w" id="devUnlock" style="margin-top:10px">🔓 Fungua / Unlock</button>'
             + '<button class="btn w ghost" id="devRelease">Achia kabisa / Release for good</button>'
@@ -716,7 +716,7 @@ function devicesView_(mode){
           + '<input data-arg="q" value="' + esc(S.args.q || '') + '" placeholder="IMEI, jina, timu">'
           + (mode === 'lock'
               ? '<button class="btn sm" id="devEnrolBtn" style="margin-left:8px">+ Sajili simu / Enrol</button>'
-                + '<button class="btn sm bad" id="devLockMany" style="margin-left:6px">🔒 Funga kwa wingi / Lock many</button>'
+                + '<button class="btn sm danger" id="devLockMany" style="margin-left:6px">🔒 Funga kwa wingi / Lock many</button>'
                 /* SHIFT LIVES ON THE LOCKING PANE, next to Enrol, because it is the same job:
                    deciding which register a handset belongs to. requireDeviceOrder_('locked')
                    on the server agrees -- Kufungua simu cannot order one, only receive one. */
