@@ -197,7 +197,7 @@ for (const w of [390, 360]) {
   const c603 = await cardOf(page);
   const asked2 = since(n0);
   check('2 a customer the phone holds: the card is that customer\'s (name, team, REF)', !!c603 && c603.title === 'MDAIWA WA MBALI' && /KONGOWE/.test(c603.sub) && /REF 603/.test(c603.sub), JSON.stringify(c603 && [c603.title, c603.sub]));
-  check('2 and it carries the debt and the status as the Def tab draws them', !!c603 && c603.facts['Deni / Arrears'] === 'TZS 48,000' && /Chronic/.test(c603.facts['Status / Disb'] || ''), JSON.stringify(c603 && c603.facts));
+  check('2 and it carries the debt and the status as the Def tab draws them', !!c603 && c603.facts['Arrears'] === 'TZS 48,000' && /Chronic/.test(c603.facts['Status / Disb'] || ''), JSON.stringify(c603 && c603.facts));
   check('2 the tap asked NOTHING of the search or of any list: only the card\'s own history read (api_callComments), as every card does', asked2.every(x => /^api_callComments\(603\)$/.test(x)) && !asked2.some(x => /api_callFind/.test(x)), asked2.join(','));
   check('2 the bell is gone from under the card (the sheet holds the card, not the notifications)', await page.evaluate(() => !document.querySelector('#sheetBody .notifItem') && BELL_OPEN === false));
   if (SH) await page.screenshot({ path: path.join(SH, 'phone-bell-card-held.png') });
@@ -221,7 +221,7 @@ for (const w of [390, 360]) {
   const asked3 = since(n0);
   check('3 ONE search, for exactly that REF (api_callFind), and no other list', asked3.filter(x => /api_callFind/.test(x)).length === 1 && asked3.includes('api_callFind(601)') && !asked3.some(x => /api_callList|api_callSync/.test(x)), asked3.join(','));
   check('3 the card is that customer\'s', !!c601 && c601.title === 'ALIYEMALIZA DENI' && /REF 601/.test(c601.sub), JSON.stringify(c601 && [c601.title, c601.sub]));
-  check('3 it says they are not a defaulter now, and prints no debt line', !!c601 && /Si mdaiwa kwa sasa/.test(c601.facts['Hali / Status'] || '') && !('Deni / Arrears' in c601.facts) && !/in the defaulter register/.test(c601.text), JSON.stringify(c601 && c601.facts));
+  check('3 it says they are not a defaulter now, and prints no debt line', !!c601 && /Not a defaulter now/.test(c601.facts['Status'] || '') && !('Arrears' in c601.facts) && !/in the defaulter register/.test(c601.text), JSON.stringify(c601 && c601.facts));
   check('3 the list behind it is untouched: the same tab and the same rows', await page.evaluate(b => S.view === b.view && S.rows.map(r => r.ref).sort().join(',') === b.refs && S.rows.length === b.n, listBefore), JSON.stringify(listBefore));
   if (SH) await page.screenshot({ path: path.join(SH, 'phone-bell-card-left-the-file.png') });
 
@@ -249,7 +249,7 @@ for (const w of [390, 360]) {
   const toastTxt = await page.evaluate(() => { const t = document.querySelector('.toast, #toast'); return t ? t.textContent.replace(/\s+/g, ' ').trim() : ''; });
   const asked5 = since(n0);
   check('5 one search for that REF', asked5.filter(x => /api_callFind/.test(x)).length === 1 && asked5.includes('api_callFind(999)'), asked5.join(','));
-  check('5 the officer is told, in words, that the customer is not in their books', /Mteja huyu hayupo kwenye vitabu vyako sasa/.test(toastTxt) && /This customer is not in your books now/.test(toastTxt), toastTxt);
+  check('5 the officer is told, in words, that the customer is not in their books', /This customer is not in your books now/.test(toastTxt) && !/Mteja huyu/.test(toastTxt), toastTxt);
   check('5 the bell stays open and no card opened', await bellStill(page) && (await cardOf(page)) === null);
 
   // 6. the bell is closed while the card is being asked for: nothing opens under the officer

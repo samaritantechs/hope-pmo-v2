@@ -1,9 +1,13 @@
 #!/usr/bin/env node
-// THE TABLE OF THE ONE CUTTER (public/mod/lang.js), made from the sources.
+// THE TABLES OF THE ONE CUTTER, made from the sources: the portal's (public/mod/lang.js) and HOPE Calls' (written into public/call.html).
 //
-//   node tools/language-cut/build.mjs            writes the table into public/mod/lang.js and says what it holds
-//   node tools/language-cut/build.mjs --check    writes nothing; exit 1 when the table in the file is not the one the sources give
-//   node tools/language-cut/build.mjs --out DIR  also writes the lists a person reads (every pair, what was left alone and why)
+//   node tools/language-cut/build.mjs            writes both tables and says what they hold
+//   node tools/language-cut/build.mjs --check    writes nothing; exit 1 when a table in a file is not the one the sources give
+//   node tools/language-cut/build.mjs --out DIR  also writes the lists a person reads (every pair, what was left alone and why; the Calls page's under DIR/calls)
+//
+// HOPE Calls gets no second file to fetch (an officer's phone would pay a round trip on every open, and the offline copy of the page would
+// not have it): the same cutter, its comments taken out, with a table of only what that page, its modules and the messages of the phone's
+// own door can show, stands inside the page between /*LX-CALLS-BEGIN*/ and /*LX-CALLS-END*/.
 //
 // What it does, in order:
 //   1. reads every text the portal can draw (its page, its modules, the server's messages): tools/language-cut/read.mjs;
@@ -16,6 +20,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as acorn from 'acorn';
 import { sourceFiles, runsOfFile, shown } from './read.mjs';
 import { analyse, kindOf, looseOf, readMarked, markOf, hasLetter, SEP } from './pairs.mjs';
 import { scanAll } from '../language-audit/surfaces.mjs';
@@ -28,6 +33,32 @@ export const BY_HAND = path.join(HERE, 'data/by-hand.json');
 const BEGIN = '/*LX-DATA-BEGIN*/', END = '/*LX-DATA-END*/';
 export const ONE_LANGUAGE = ['api/_lib/claudian-faq.js'];
 
+export const CALLS_TARGET = path.join(ROOT, 'public/call.html');
+const CALLS_BEGIN = '/*LX-CALLS-BEGIN*/', CALLS_END = '/*LX-CALLS-END*/';
+/* The phone takes one thing from the portal's own file (its points report, loaded on a tap): this is the one message of it that a phone can be sent. */
+export const CALLS_ALSO = ['Jina la simu hii halijulikani. / This phone carries no name.'];
+/* What a phone is never given, whatever file says it (the owner's orders, held by test/staff-words.mjs): a server text with such a word is not put in the phone's table. */
+const PHONE_NEVER = /write[\s_-]?off|written[\s_-]?off|kufut|futwa|wo_amt|writtenOff|writeoff|usage access|data usage|data use\b|matumizi ya data|matumizi ya bando/i;
+const AUDIT_ONLY = /direct[\s_-]?list|orodha ya moja kwa moja|thibitish|uthibitisho|confirmed|confirmation|left out of|leftOut|\baudit|ukaguzi/i;
+
+/* The files of HOPE Calls: the page, what it loads, and the server files a phone's request reaches (api/call.js and what it imports, followed; not into the portal's own
+   file, whose one phone message stands above, and not into the helper, whose words are drawn where the cutter does not look). points.js is the points report's own words. */
+export function callsSources(root) {
+  const seen = new Set(), todo = [path.join(root, 'api/call.js')];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f) || !fs.existsSync(f)) continue;
+    seen.add(f);
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:from\s+|import\s*\(\s*)['"](\.[^'"]+)['"]/g)) {
+      const next = path.resolve(path.dirname(f), m[1]);
+      if (!/portal-core\.js$|claudian[^\\/]*\.js$/.test(next)) todo.push(next);
+    }
+  }
+  const pages = ['public/call.html', 'public/mod/callextra.js', 'public/mod/fleetdriver.js', 'public/brand.js', 'api/_lib/points.js'].map((f) => path.join(root, f));
+  return pages.concat([...seen].sort().filter((f) => !pages.includes(f)));
+}
+export const callsSkip = (run) => run.file.startsWith('api/') && (PHONE_NEVER.test(run.text) || (/writeoff\.js$/.test(run.file) && AUDIT_ONLY.test(run.text)));
+
 /** The cutter file as Node reads it (a page script, not a module: it is handed a `module` to fill). */
 export function loadCutter(src = fs.readFileSync(TARGET, 'utf8')) { const m = { exports: {} }; new Function('module', 'exports', src)(m, m.exports); return m.exports; }
 
@@ -39,6 +70,7 @@ export function loadCutter(src = fs.readFileSync(TARGET, 'utf8')) { const m = { 
       english  a text that is Swahili only: { "text": "its English" } (the same as say with a null Swahili)
       drawn    the same as say, for a text the PAGE joins when it draws (a label and a word from two places of the code): seen
                in the real browser, so no source line holds it whole and the builder cannot ask whether a screen still writes it
+      drawnCalls  the same, for HOPE Calls
       pairs    [first, second, '' | 'L' | 'R' | 'LR']: a pair the page joins from two fields ("Kifo" + " / " + "Death"); each
                half must still be a text some source writes
       terms    words of the work that the screens know in ONE form only (a follow-up status, a column the owner named): shown
@@ -47,7 +79,9 @@ export function loadCutter(src = fs.readFileSync(TARGET, 'utf8')) { const m = { 
                (a Swahili half with fewer sentences and under two thirds of the length is taken so without being listed)
       terse    a text whose short Swahili says it all: never taken as partial
       edges    a text where one half of a pair runs across the edge of an element (a bold word, a link) and the other half does
-               not, looked at by a person and right as it is read: what stands past the edge is that language's alone */
+               not, looked at by a person and right as it is read: what stands past the edge is that language's alone
+      same     a text where a half ends (or begins) in a value the other half has no place of its own for, looked at by a person:
+               the two places hold the same value. Where they do not, the text is written out instead (say) */
 export function readByHand(file = BY_HAND) {
   const raw = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const cuts = new Map(), leave = new Set(raw.leave || []), say = new Map();
@@ -56,26 +90,28 @@ export function readByHand(file = BY_HAND) {
   for (const [t, en] of Object.entries(raw.english || {})) { if (say.has(t)) throw new Error('by hand: said twice: ' + t); say.set(t, [0, en]); }
   for (const t of leave) if (cuts.has(t) || say.has(t)) throw new Error('by hand: both left alone and written out: ' + t);
   for (const t of cuts.keys()) if (say.has(t)) throw new Error('by hand: both cut and written out in full: ' + t);
-  const drawn = new Map(Object.entries(raw.drawn || {}).map(([t, v]) => [t, [v[0] ?? 0, v[1] ?? 0]]));
-  for (const t of drawn.keys()) if (say.has(t) || cuts.has(t) || leave.has(t)) throw new Error('by hand: drawn, and also judged as a source text: ' + t);
+  const drawnOf = (o) => new Map(Object.entries(o || {}).map(([t, v]) => [t, [v[0] ?? 0, v[1] ?? 0]]));
+  const drawn = drawnOf(raw.drawn), drawnCalls = drawnOf(raw.drawnCalls);
+  for (const t of [...drawn.keys(), ...drawnCalls.keys()]) if (say.has(t) || cuts.has(t) || leave.has(t)) throw new Error('by hand: drawn, and also judged as a source text: ' + t);
+  const isDrawn = (t) => drawn.has(t) || drawnCalls.has(t);
   // what kind of value each place of a written-out text takes (see HOLE_FREE in the cutter): a pair written out is a sentence in two
   // languages, its values are any words (f); words that are Swahili only are often short ("Siku {1}"), so their values are figures,
   // dates, names and codes in capitals (c) unless said otherwise here
   const kinds = new Map();
   const stretches = (t) => new Set(t.match(/(?:\{\d+\})+/g) || []).size;
-  const setKind = (t, how, list) => { if (!(say.has(t) || drawn.has(t)) || !stretches(t)) throw new Error('by hand: ' + list + ', and not a written-out text with a value: ' + t); if (kinds.has(t)) throw new Error('by hand: the kind of its values is said twice: ' + t); kinds.set(t, how); };
+  const setKind = (t, how, list) => { if (!(say.has(t) || isDrawn(t)) || !stretches(t)) throw new Error('by hand: ' + list + ', and not a written-out text with a value: ' + t); if (kinds.has(t)) throw new Error('by hand: the kind of its values is said twice: ' + t); kinds.set(t, how); };
   for (const t of raw.open || []) setKind(t, 'o'.repeat(stretches(t)), 'marked open');
   for (const t of raw.free || []) setKind(t, 'f'.repeat(stretches(t)), 'marked free');
   for (const [t, k] of Object.entries(raw.kinds || {})) { if (!/^[cfon]+$/.test(k) || k.length !== stretches(t)) throw new Error('by hand: kinds of ' + t + ' must be one letter (c, f, n or o) for each of its ' + stretches(t) + ' places'); setKind(t, k, 'given kinds'); }
-  for (const t of [...say.keys(), ...drawn.keys()]) if (stretches(t) && !kinds.has(t)) kinds.set(t, (t.includes(SEP) ? 'f' : 'c').repeat(stretches(t)));
+  for (const t of [...say.keys(), ...drawn.keys(), ...drawnCalls.keys()]) if (stretches(t) && !kinds.has(t)) kinds.set(t, (t.includes(SEP) ? 'f' : 'c').repeat(stretches(t)));
   const terms = new Set(raw.terms || []);
-  for (const t of terms) if (say.has(t) || drawn.has(t)) throw new Error('by hand: a term left as it is, and also written out: ' + t);
+  for (const t of terms) if (say.has(t) || isDrawn(t)) throw new Error('by hand: a term left as it is, and also written out: ' + t);
   // a written-out text with a place that is MEANT to read other texts of the screens (a line the page joins from parts): which ones
   const reads = new Map();
-  for (const [t, list] of Object.entries(raw.reads || {})) { if (!(say.has(t) || drawn.has(t)) || !stretches(t)) throw new Error('by hand: reads, and not a written-out text with a value: ' + t); reads.set(t, new Set(list)); }
+  for (const [t, list] of Object.entries(raw.reads || {})) { if (!(say.has(t) || isDrawn(t)) || !stretches(t)) throw new Error('by hand: reads, and not a written-out text with a value: ' + t); reads.set(t, new Set(list)); }
   const partial = new Set(raw.partial || []), terse = new Set(raw.terse || []);
-  for (const t of partial) if (terse.has(t) || say.has(t) || drawn.has(t) || leave.has(t)) throw new Error('by hand: partial, and also judged another way: ' + t);
-  return { cuts, leave, say, drawn, terms, kinds, reads, partial, terse, edges: new Set(raw.edges || []), pairs: raw.pairs || [], loose: raw.loose || [], used: new Set() };
+  for (const t of partial) if (terse.has(t) || say.has(t) || isDrawn(t) || leave.has(t)) throw new Error('by hand: partial, and also judged another way: ' + t);
+  return { cuts, leave, say, drawn, drawnCalls, terms, kinds, reads, partial, terse, edges: new Set(raw.edges || []), same: new Set(raw.same || []), pairs: raw.pairs || [], loose: raw.loose || [], used: new Set() };
 }
 
 /** Does this Swahili half say only part of its English? Fewer sentences and under two thirds of the length: the longer
@@ -126,29 +162,31 @@ const PARA = /\n[ \t]*\n/, PARA_ALL = /\s*\n[ \t]*\n\s*/g;
 function plain(t, style) { return t.replace(/\{(\d+)\}/g, (all, id) => (style === 'word' ? 'Q' + id + 'X' : String(40 + Number(id)))); }
 const holesIn = (t) => new Set(t.match(/\{\d+\}/g) || []);
 
+/* One target's table. opts: files (the sources), skip(run) (texts not to be taken), also (texts taken besides), calls (HOPE Calls' own joined texts), byHand. */
 export function build(root = ROOT, opts = {}) {
   const LX = loadCutter();
   const hand = readByHand(opts.byHand);
+  const drawn = opts.calls ? hand.drawnCalls : hand.drawn;
   const { L } = decideAll(scanAll(root), new Set());
 
   // 1. the texts, and the pieces of them that stand between " · "
   const texts = new Map(), piecesSeen = new Set();
-  for (const file of sourceFiles(root)) {
-    for (const run of runsOfFile(root, file)) {
-      const { t, marks } = shown(run.text);
-      if (t.length < 3 || !hasLetter(t)) continue;
-      let e = texts.get(t);
-      if (!e) { texts.set(t, e = { where: [], kinds: new Set(), marks, marksAll: [], files: new Set() }); if (t.includes(' · ')) for (const piece of t.split(' · ')) piecesSeen.add(piece); }
-      if (marks.length && !e.marksAll.some((m) => m.join() === marks.join())) e.marksAll.push(marks);
-      e.files.add(run.file);
-      if (e.where.length < 4) e.where.push(run.file + ':' + run.line);
-      e.kinds.add(run.kind);
-      if (run.kind === 'para') (e.of || (e.of = new Set())).add(shown(run.of).t);
-      else if (PARA.test(run.text)) {
-        // written in several paragraphs: the same text with a line break where each paragraph ends (the cutter knows it so)
-        const tp = shown(run.text.replace(PARA_ALL, '\u0004')).t.replace(/^\u0004+|\u0004+$/g, '').replace(/\u0004/g, '\n');
-        if (tp.includes('\n') && tp.length === t.length) e.tp = tp;
-      }
+  const runs = (opts.files || sourceFiles(root)).flatMap((file) => runsOfFile(root, file)).filter((run) => !opts.skip || !opts.skip(run))
+    .concat((opts.also || []).map((text) => ({ text, file: 'also', line: 0, kind: 'plain' })));
+  for (const run of runs) {
+    const { t, marks } = shown(run.text);
+    if (t.length < 3 || !hasLetter(t)) continue;
+    let e = texts.get(t);
+    if (!e) { texts.set(t, e = { where: [], kinds: new Set(), marks, marksAll: [], files: new Set() }); if (t.includes(' · ')) for (const piece of t.split(' · ')) piecesSeen.add(piece); }
+    if (marks.length && !e.marksAll.some((m) => m.join() === marks.join())) e.marksAll.push(marks);
+    e.files.add(run.file);
+    if (e.where.length < 4) e.where.push(run.file + ':' + run.line);
+    e.kinds.add(run.kind);
+    if (run.kind === 'para') (e.of || (e.of = new Set())).add(shown(run.of).t);
+    else if (PARA.test(run.text)) {
+      // written in several paragraphs: the same text with a line break where each paragraph ends (the cutter knows it so)
+      const tp = shown(run.text.replace(PARA_ALL, '\u0004')).t.replace(/^\u0004+|\u0004+$/g, '').replace(/\u0004/g, '\n');
+      if (tp.includes('\n') && tp.length === t.length) e.tp = tp;
     }
   }
 
@@ -197,6 +235,12 @@ export function build(root = ROOT, opts = {}) {
         if (res.byHand) { ok.push(p); continue; }                    // a person marked it: it is kept as a whole text
         report.irregular.push({ t, where: e.where[0], first, second, why: k.why }); continue;
       }
+      // A value at the end of one half with no place of its own in the other is TAKEN for the same value. Where the two differ (a
+      // label in each language, "Ramani kwa mteja / Directions to the customer") nothing would be cut: a person says which it is
+      if (k.assume) {
+        if (hand.same.has(t)) hand.used.add('same\n' + t);
+        else report.conflicts.push({ t, where: e.where[0], why: 'a value ends (or opens) a half and the other half has no place of its own for it, so both are taken for one value: list the text under "same" if they are, or write it out (say)', first, second });
+      }
       const key = k.first + '\n' + k.second, into = k.kind === 'static' ? statics : dynamics;
       if (k.same) for (const [x, y] of k.same) alias.set(x, y);
       const had = into.get(key);
@@ -220,6 +264,7 @@ export function build(root = ROOT, opts = {}) {
   for (const t of [...hand.cuts.keys(), ...hand.leave]) if (!hand.used.has(t)) report.stale.push(t);
   for (const t of [...hand.partial, ...hand.terse]) if (!texts.has(t)) report.stale.push('partial or terse: no source writes ' + t);
   for (const t of hand.edges) if (!hand.used.has('edges\n' + t)) report.stale.push('edges: no pair of this text has an uneven edge any more: ' + t);
+  for (const t of hand.same) if (!hand.used.has('same\n' + t)) report.stale.push('same: no pair of this text takes two places for one value any more: ' + t);
   for (const q of hand.pairs) {                    // a pair the page joins from two fields
     if (!texts.has(q[0]) && !piecesSeen.has(q[0])) { report.stale.push('pairs: no source writes "' + q[0] + '"'); continue; }
     if (!texts.has(q[1]) && !piecesSeen.has(q[1])) { report.stale.push('pairs: no source writes "' + q[1] + '"'); continue; }
@@ -244,7 +289,8 @@ export function build(root = ROOT, opts = {}) {
   for (const x of statics.values()) reach = Math.max(reach, x.first.length, x.second.length);
   for (const x of dynamics.values()) reach = Math.max(reach, x.first.length + 120, x.second.length + 120);
   data.reach = Math.min(700, reach);
-  for (const [t, v] of [...hand.say, ...hand.drawn]) {
+  for (const [t, v] of [...hand.say, ...drawn]) {
+    if (!drawn.has(t) && !texts.has(t) && !piecesSeen.has(t)) continue;   // written out for the other target's screens only
     if (/\{\d+\}/.test(t)) data.Y.push(/[^f]/.test(hand.kinds.get(t)) ? [t, v[0], v[1], hand.kinds.get(t)] : [t, v[0], v[1]]);
     else data.X.push([LX.wholeKey(LX.hashOf(t)), t.length, v[0], v[1]]);
   }
@@ -305,9 +351,9 @@ export function build(root = ROOT, opts = {}) {
 
   // 5. the texts written out in full: each must still be written by a screen, and must come out as written here
   const full = LX.make(data);
-  for (const [t, v] of [...hand.say, ...hand.drawn]) {
-    if (!hand.drawn.has(t) && !texts.has(t) && !piecesSeen.has(t)) { report.stale.push('say: ' + t); continue; }
-    if (hand.drawn.has(t) && texts.has(t)) { report.conflicts.push({ t, where: texts.get(t).where[0], why: 'marked as joined by the page ("drawn"), and a source writes it whole: mark it "say"' }); continue; }
+  for (const [t, v] of [...hand.say, ...drawn]) {
+    if (!drawn.has(t) && !texts.has(t) && !piecesSeen.has(t)) { report.stale.push('say: ' + t); continue; }
+    if (drawn.has(t) && texts.has(t)) { report.conflicts.push({ t, where: texts.get(t).where[0], why: 'marked as joined by the page ("drawn"), and a source writes it whole: mark it "say"' }); continue; }
     if ((texts.get(t) || {}).tp) { report.conflicts.push({ t, where: texts.get(t).where[0], why: 'a text in several paragraphs is marked as a cut ("cut"), not written out in full' }); continue; }
     const have = holesIn(t);
     for (const side of v) if (side !== 0) for (const h of holesIn(side)) if (!have.has(h)) report.conflicts.push({ t, where: '', why: 'written out with a value the text does not hold: ' + h });
@@ -343,7 +389,7 @@ export function build(root = ROOT, opts = {}) {
   const bare = (t) => t.replace(/\{\d+\}/g, '');
   const rxEsc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const figures = (p, s) => { const m = new RegExp('^' + p.split(/(?:\{\d+\})+/).map(rxEsc).join('(.*?)') + '$').exec(s); return !!m && m.slice(1).every((v) => /^[-+\u2212\d.,:%\/ \u2013]*$/.test(v)); };
-  const written = new Set([...hand.say.keys(), ...hand.drawn.keys()].map(canon));
+  const written = new Set([...hand.say.keys(), ...drawn.keys()].map(canon));
   const foreignSeen = new Set(), readsUsed = new Set();
   for (const [t, e] of texts) {
     for (const u of new Set([t, ...t.split(' \u00B7 ')])) {
@@ -378,24 +424,73 @@ export function fileWith(src, data) {
 }
 export function tableIn(src) { const a = src.indexOf(BEGIN), b = src.indexOf(END); return src.slice(a + BEGIN.length, b); }
 
+/** The cutter's code with its comments taken out and no blank lines left: what an officer's phone carries. Nothing else of it is changed. */
+export function compact(src) {
+  const cuts = [];
+  acorn.parse(src, { ecmaVersion: 'latest', onComment: (block, text, from, to) => cuts.push([from, to, /\n/.test(src.slice(from, to))]) });
+  let out = '', pos = 0;
+  for (const [from, to, broke] of cuts) { out += src.slice(pos, from) + (broke ? '\n' : ' '); pos = to; }
+  out += src.slice(pos);
+  return out.split('\n').map((l) => l.replace(/[ \t]+$/, '')).filter((l) => l.trim()).join('\n') + '\n';
+}
+/** The block that stands inside public/call.html: the cutter's code with the Calls table in it. A "</" of a text is written "<\/" so that no text ends the script. */
+export function callsBlock(cutterSrc, data) {
+  const table = dataText(data).replace(/<\//g, '<\\/'), code = compact(fileWith(cutterSrc, {}));
+  const at = code.indexOf('var DATA = ');
+  if (at < 0) throw new Error('public/mod/lang.js: the table is no longer "var DATA = ..."');
+  const to = code.indexOf('{}', at);
+  const block = code.slice(0, to) + table + code.slice(to + 2);
+  if (/<\/script/i.test(block) || block.includes(CALLS_END)) throw new Error('the cutter or a text of it would end the script of public/call.html early');
+  return '\n' + block;
+}
+export function blockIn(page) {
+  const a = page.indexOf(CALLS_BEGIN), b = page.indexOf(CALLS_END);
+  if (a < 0 || b < a) throw new Error('public/call.html has lost the marks of the cutter\'s block');
+  return page.slice(a + CALLS_BEGIN.length, b);
+}
+export function pageWith(page, block) { const a = page.indexOf(CALLS_BEGIN), b = page.indexOf(CALLS_END); blockIn(page); return page.slice(0, a + CALLS_BEGIN.length) + block + page.slice(b); }
+
+/* The page's own texts are read WITHOUT the block this tool writes into it (it would be reading its own last answer: the table's own words). */
+export function buildCalls(root = ROOT, opts = {}) {
+  return build(root, { files: callsSources(root), skip: callsSkip, also: CALLS_ALSO, calls: true, ...opts });
+}
+/* Both targets, and what is stale in BOTH: a judgement by hand is for whichever screen writes the text. */
+export function buildAll(root = ROOT, opts = {}) {
+  const portal = build(root, opts), calls = buildCalls(root, opts);
+  const inCalls = new Set(calls.report.stale);
+  return { portal, calls, stale: portal.report.stale.filter((x) => inCalls.has(x)) };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2), check = args.includes('--check'), oi = args.indexOf('--out'), out = oi >= 0 ? args[oi + 1] : null;
-  const { data, report } = build(ROOT);
-  const src = fs.readFileSync(TARGET, 'utf8');
-  if (out) {
-    fs.mkdirSync(out, { recursive: true });
+  const { portal, calls, stale } = buildAll(ROOT);
+  const src = fs.readFileSync(TARGET, 'utf8'), page = fs.readFileSync(CALLS_TARGET, 'utf8');
+  const lists = (report, dir) => {
+    fs.mkdirSync(dir, { recursive: true });
     const line = (o, keys) => keys.map((k) => String(o[k] ?? '')).join('\t');
-    fs.writeFileSync(path.join(out, 'pairs.txt'), report.pairs.map((p) => line(p, ['where', 'kind', 'notes', 'head', 'first', 'second', 'tail'])).join('\n') + '\n');
-    for (const k of ['irregular', 'left', 'lost', 'conflicts', 'whole', 'nested', 'extra', 'unjudged']) fs.writeFileSync(path.join(out, k + '.json'), JSON.stringify(report[k], null, 1) + '\n');
-    fs.writeFileSync(path.join(out, 'stale.json'), JSON.stringify(report.stale, null, 1) + '\n');
+    fs.writeFileSync(path.join(dir, 'pairs.txt'), report.pairs.map((p) => line(p, ['where', 'kind', 'notes', 'head', 'first', 'second', 'tail'])).join('\n') + '\n');
+    for (const k of ['irregular', 'left', 'lost', 'conflicts', 'whole', 'nested', 'extra', 'unjudged', 'partial', 'stale']) fs.writeFileSync(path.join(dir, k + '.json'), JSON.stringify(report[k], null, 1) + '\n');
+  };
+  if (out) { lists(portal.report, out); lists(calls.report, path.join(out, 'calls')); }
+  console.log('portal ' + JSON.stringify(portal.report.counts));
+  console.log('calls  ' + JSON.stringify(calls.report.counts));
+  const fail = (say) => { console.error(say); process.exitCode = 1; };
+  if (stale.length) fail('by hand, but no screen writes it any more:\n  ' + stale.join('\n  '));
+  for (const [name, { report }] of [['portal', portal], ['HOPE Calls', calls]]) {
+    if (report.conflicts.length) fail(name + ': ' + report.conflicts.length + ' text(s) the cutter would read another way than meant (see conflicts.json with --out)');
+    if (report.unjudged.length) fail(name + ': ' + report.unjudged.length + ' text(s) hold two languages with no slash between them and nobody has judged them: write each in data/by-hand.json, under "cut" (marked) or under "leave" (see unjudged.json with --out)');
+    const open = report.left.length + report.lost.length + report.irregular.length, own = report.extra.filter((x) => !x.oneLang).length;
+    if (open) fail(name + ': ' + open + ' text(s) with a slash that no rule can read (left.json, lost.json, irregular.json with --out): judge each in data/by-hand.json, under "cut", "say" or "leave"');
+    if (own) fail(name + ': ' + own + ' text(s) the cutter would cut although nothing says they hold a pair (extra.json with --out): judge each in data/by-hand.json');
   }
-  console.log(JSON.stringify(report.counts));
-  if (report.stale.length) { console.error('by hand, but no screen writes it any more:\n  ' + report.stale.join('\n  ')); process.exitCode = 1; }
-  if (report.conflicts.length) { console.error(report.conflicts.length + ' text(s) the cutter would read another way than meant (see conflicts.json with --out)'); process.exitCode = 1; }
-  if (report.unjudged.length) { console.error(report.unjudged.length + ' text(s) hold two languages with no slash between them and nobody has judged them: write each in data/by-hand.json, under "cut" (marked) or under "leave" (see unjudged.json with --out)'); process.exitCode = 1; }
-  const open = report.left.length + report.lost.length + report.irregular.length, own = report.extra.filter((x) => !x.oneLang).length;
-  if (open) { console.error(open + ' text(s) with a slash that no rule can read (left.json, lost.json, irregular.json with --out): judge each in data/by-hand.json, under "cut", "say" or "leave"'); process.exitCode = 1; }
-  if (own) { console.error(own + ' text(s) the cutter would cut although nothing says they hold a pair (extra.json with --out): judge each in data/by-hand.json'); process.exitCode = 1; }
-  if (check) { if (tableIn(src) !== dataText(data)) { console.error('public/mod/lang.js: the table is not the one the sources give. Run: node tools/language-cut/build.mjs'); process.exitCode = 1; } }
-  else if (!process.exitCode || args.includes('--force')) { fs.writeFileSync(TARGET, fileWith(src, data)); console.log('written: public/mod/lang.js (' + dataText(data).length + ' characters of table)'); }
+  if (check) {
+    if (tableIn(src) !== dataText(portal.data)) fail('public/mod/lang.js: the table is not the one the sources give. Run: node tools/language-cut/build.mjs');
+    if (blockIn(page) !== callsBlock(src, calls.data)) fail('public/call.html: the cutter\'s block is not the one the sources give. Run: node tools/language-cut/build.mjs');
+  } else if (!process.exitCode || args.includes('--force')) {
+    fs.writeFileSync(TARGET, fileWith(src, portal.data));
+    console.log('written: public/mod/lang.js (' + dataText(portal.data).length + ' characters of table)');
+    const block = callsBlock(src, calls.data);
+    fs.writeFileSync(CALLS_TARGET, pageWith(page, block));
+    console.log('written: public/call.html (' + block.length + ' characters of cutter and table)');
+  }
 }

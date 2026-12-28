@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import * as acorn from 'acorn';
-import { tokenize, INLINE, decodeEntities } from '../language-audit/html.mjs';
+import { tokenize, INLINE, decodeEntities, withoutCutter } from '../language-audit/html.mjs';
 
 export const MARK = '\u0003';        // where an inline tag stood inside a run
 const HOLE_A = '\u0001', HOLE_B = '\u0002';
@@ -158,7 +158,7 @@ export function htmlRuns(markup, add) {
 
 /** One file -> its runs: [{ file, line, kind, text (places as \u0001n\u0002, MARK where an inline tag stood), holes, fn, callee, fixed }]. */
 export function runsOfFile(root, file) {
-  const rel = path.relative(root, file), code = fs.readFileSync(file, 'utf8'), out = [];
+  const rel = path.relative(root, file), code = withoutCutter(fs.readFileSync(file, 'utf8')), out = [];
   const roots = [];
   const js = (text, off) => { for (const r of rootsOf(text, off)) roots.push(r); };
   if (/\.html$/.test(file)) {

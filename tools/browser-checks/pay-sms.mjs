@@ -29,7 +29,7 @@
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 import { chromium } from 'playwright-core';
-import { signedInThisWeek, WHOLE_STAFF } from './_phone-signed-in.mjs';
+import { signedInThisWeek, speaksSwahili, WHOLE_STAFF } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -141,6 +141,7 @@ function bodyOf(href) {
 async function openPhone(width) {
   const ctx = await browser.newContext({ viewport: { width, height: 800 } });
   await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
+  await speaksSwahili(ctx);
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push('phone: ' + String(e)));
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !BENIGN.test(t)) errs.push('phone console: ' + t); });
@@ -215,7 +216,7 @@ try {
   check('1 the message is the owner\'s six lines with the customer\'s REF as the Kumb No., exactly', b.once === STEPS('501'), JSON.stringify(b.once));
   check('1 it is the same message whichever way an SMS app reads the link (decoded once, or twice)', b.twice === STEPS('501') && bodyOf(s.parsed) && bodyOf(s.parsed).once === STEPS('501'), JSON.stringify([b.twice, s.parsed]));
   check('1 the # of *150*01# is encoded: a bare # would cut the message there', !!b.raw && !/#/.test(s.href) && /\*150\*01%23/.test(b.raw) && /%0A/.test(b.raw) && !/[\n\r]/.test(s.href), b.raw);
-  check('1 the button says SMS and tells what it does in both languages', /SMS/.test(s.label) && /hatua za malipo/.test(s.tip) && /payment steps/.test(s.tip) && s.aria === s.tip, JSON.stringify([s.label, s.tip, s.aria]));
+  check('1 the button says SMS and tells what it does, in the language chosen alone', /SMS/.test(s.label) && /hatua za malipo/.test(s.tip) && !/payment steps/.test(s.tip) && s.aria === s.tip, JSON.stringify([s.label, s.tip, s.aria]));
   check('1 it reads as a live button: its words stand out from its background, and it is not underlined', contrast(s.color, s.bg) >= 4.5 && s.deco === 'none', JSON.stringify([s.color, s.bg, contrast(s.color, s.bg).toFixed(2), s.deco]));
   // ---- 2. the layout at a common phone's width
   layout('2 at 390 pixels:', s);

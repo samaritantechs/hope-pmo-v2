@@ -1124,8 +1124,8 @@ await section('C (calls)', async () => {
   await until(page, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.chip').length > 0);
   s = await shape(page);
   const st = asks('status');
-  check('C2 a tap asks as the HANDSET (its device id), not with an access code', st.length === 1 && typeof st[0].device === 'string' && st[0].device.length > 0 && !st[0].code && st[0].lang === 'sw', JSON.stringify(st));
-  check('C2 the choices include the call app\'s own (portfolio call, Amepigiwa leo, Ana namba nyingine)', s.chips.some(c => /Amepigiwa leo/.test(c)) && s.chips.some(c => /namba nyingine/i.test(c)), JSON.stringify(s.chips));
+  check('C2 a tap asks as the HANDSET (its device id), not with an access code', st.length === 1 && typeof st[0].device === 'string' && st[0].device.length > 0 && !st[0].code && st[0].lang === 'en', JSON.stringify(st));   // the phone opens in English and the helper is told so
+  check('C2 the choices include the call app\'s own (portfolio call, Amepigiwa leo, Ana namba nyingine)', s.chips.some(c => /Amepigiwa leo/.test(c)) && s.chips.some(c => /another number/i.test(c)), JSON.stringify(s.chips));
   check('C2 the panel is a sheet inside the 390 pixel screen, and the list underneath did not move', s.sheet && panelInside(s) && (await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-call-sheet.png') });
   await page.keyboard.press('Escape');

@@ -48,9 +48,7 @@ a{color:var(--b600)}
 .regToggle{display:flex;gap:8px}
 .regToggleBtn{flex:1;padding:11px 6px;border:1.5px solid var(--line);border-radius:11px;background:#fff;color:var(--mut);
   font-weight:700;font-size:12.5px;text-align:center;line-height:1.5}
-.regToggleBtn span{display:block;font-weight:500;font-size:10.5px;color:var(--soft)}
 .regToggleBtn.on{border-color:var(--b600);background:var(--b50);color:var(--b800)}
-.regToggleBtn.on span{color:var(--b600)}
 .err{background:var(--badbg);border:1px solid var(--badline);color:var(--bad);padding:10px 12px;border-radius:10px;font-size:13px;margin-top:14px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;cursor:pointer;border-radius:11px;
   padding:14px 18px;font-weight:700;font-size:15px;width:100%}
@@ -92,13 +90,11 @@ header.top .row1{flex-wrap:wrap;row-gap:6px}
 .sp-card{position:relative;width:100%;max-width:380px;background:var(--card);color:var(--ink);border-radius:16px;padding:16px 16px 12px;box-shadow:0 18px 44px -16px rgba(8,28,74,.55)}
 .sp-stars{font-size:30px;letter-spacing:4px;text-align:center;line-height:1.1}
 .sp-level{font-size:17px;font-weight:800;text-align:center;margin:4px 0 12px}
-.sp-level span{font-weight:700;color:var(--mut)}
 /* the level by name, under the star word (handbook Part 302): filled when the week's points come */
 .sp-lvl{text-align:center;margin:-4px 0 14px;padding:9px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg)}
 .sp-lvl:empty{display:none}
 .sp-lvl span{display:block;color:var(--mut);font-weight:700;font-size:11px}
 .sp-lvl b{display:block;margin-top:2px;font-size:19px;font-weight:900;letter-spacing:.03em;overflow-wrap:anywhere}
-.sp-lvl b small{display:block;font-size:12px;font-weight:700;color:var(--mut);letter-spacing:0}
 .sp-l{font-size:13px;line-height:1.35;margin-bottom:7px}
 .sp-l b{font-size:15px}
 .sp-l span{display:block;color:var(--mut);font-size:11.5px}
@@ -198,8 +194,12 @@ header.top .row1.hasCar{gap:6px}
 
 main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 90px}
 .searchbar{position:relative;margin-bottom:10px}
-.searchbar input{width:100%;padding:11px 14px;border:1.5px solid var(--line);border-radius:11px;background:#fff}
+/* EN / SW: beside the search box, and on the sign-in card (the owner, 28 Dec 2026) */
+.langBtn{flex:0 0 auto;min-width:46px;padding:0 10px;border-radius:13px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);color:#fff;font-size:12.5px;font-weight:800;cursor:pointer}
+.langBtn.onCard{float:right;min-height:34px;border:1.5px solid var(--line);background:#fff;color:var(--b800)}
+.searchbar input{width:100%;min-width:0;padding:11px 14px;border:1.5px solid var(--line);border-radius:11px;background:#fff}
 .searchbar input:focus{outline:none;border-color:var(--b500)}
+.searchbar input::placeholder{font-size:13.5px}                  /* the box gave room to EN / SW: its hint still reads to the end */
 
 .crow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:13px;
   padding:12px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
@@ -406,6 +406,613 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
 .sheet-panel{border-radius:24px 24px 0 0}
 .sheet-backdrop{-webkit-backdrop-filter:blur(14px) saturate(120%);backdrop-filter:blur(14px) saturate(120%)}
 </style>
+<!-- THE ONE-LANGUAGE CUTTER (the owner, 28 Dec 2026): written here by tools/language-cut/build.mjs from public/mod/lang.js, with this page's own table. Not edited by hand. -->
+<script>/*LX-CALLS-BEGIN*/
+(function (root) {
+'use strict';
+var DATA =  {"v":3,"reach":333,"P":"A-5St8CSMZQ4A00yX6CWts-OA0ABTeFGiGymA0KA3eA-9posA0vfoyB1wlliA1ABBYDIVyFGA1KkEkASgso2A1XK5SCaPpBIA2a4qIDza4j0A4D4wcCCqg5cA4bIKuB0LW2mA5SBTmBxAQjEA5eEWsCx5jtAA5lFIoAKR1gAA7hQi8AmgtNQA80O50AHjSeMA8Ip5EBTFomaA9IpQ4ABTWtsAD7JgaAVU2BoADSmB6Ai0k0IAD_fLYCUwibQADbackDcQMZ-AEuJyWC3DxJMAF0648CMjKHuAF2Tm-AnNPGcAFVzLaCzRjVqAGlkyAAOg1ceAHauB6D1D4-yAHb5AmC2LxJAAHkJLUC6EY20AHupWGAhBgQSAHupWGArDM9QAIJnOiBkDTtkAJNbqSC9kTHoAJZAEIAFCcYSAJcLlQG_9qTmAKcA0UA2ggfaAKnMIYCuel88AKxDOiA4gbjCALW-xaDr_Ne6AMX7LKDhK8qyAMrGYaAacNXeAN0VSSBNPxnqANPtRuDeSvHUAOppL2DNXBWIAP2ffyBV6hk6AQXNPGBUws6WAQlq7eCAZ1y2AQuGFmAV3fhAAS8ipiBa9TamAT55F-Dh3jRiATAXIuDPzJSCATg1JgBnibfmATgRnKDT-3OqAUHLDACXiPT6AUHLDACsZ3j8AUgRPMCOxXp0AVGg1kBd_17WAVGg1kCwV688AVWxoAClHZOCAVZXeWDlGhciAVvyuiA76Gq2AW2AVuCPy6niAWKpeiBba23gAWKpeiBcc8EgAWTBT0CoU2wyAWt8rqDUpKXOAX6KYaBMwe9UAYK0JQCVnFzYAYf-i2D6UaXkAYiHWOATGnuMAZg22wCEG1WwAa5Ox-ASgso2Aask3AABv37gAavoUUBS4GKeAcQ8vyCBaaM8AdOh6uBzKQs0AdOh6uDxfYZCAdj7bUBJkcZgAePb9AAoZUsGAeTDqGCw2_30AetfUkBybMUKAexTmiDbRIpgAf0BCOBcR6mOAfPVsgDhDAdsAfRDIeABlam-Afcy94BAgnzYAg42IiBq1H6QAg4IU4CIDGLGAggh82hW5vQOAh5Z7QDa7O64AhHFAyDbzrtcAhNZyECm4p82AhRRsODx53i2AhTfy0CrJuQ0Aj9Pk2gZUZW-AjR-_GAPCvU2AjhadiCYJelIAjmkIkBznobuAk3C94H9pkb6AkX1rkAcRDOIAkXr-WBc_X9cAl9ncYBuPN1-AlDveUCewAZOAlXNryEDTWoOAlj276B9idqeAmIX60BYqYM-AmIX60Dclsz4AmnVZyDaknO8Amu1-0CuBpZmAns35cCgyK_OAo1lq6Cc6Qx-AonY2gAPBihgApW92wAfZS4oAptsCsDenjo6Aq-Dz6BxS31SAq6w8wDcmc24AqZYCgA4eg7uArOdv2Cup91GAswm6wF3JbboAtR8xoAA9yu8Auos5uAaPXQ-AwcRAqDa0FAOAyyyhcBGYJNoB-WKfUBziJ8kB-kJvwB8d3_eB0-5TeDbumguB0-PlQBmOVQ4B0GZNMCmzZ2KB0rAiGBSwNEQB1yx4SB4biDgB29RXMAfj2asB3eP4QCRCJgYB3jEckA2duxqB4EggwBkmshsB4ZoxYA8I8Q-B54CHqCozt3KB5Ofp4ApOMS4B5boSUCRJ2gIB5n712AlaXd0B6e23oCJqzLCB8_3QkB6VJWCB9_pDICzqe1MB9d5iQDa6bnCB9olDqALfgNEB9qPneD5KjVEBC-wYeCJ6_OiBCG-4GAqskf2BCbEo6BQ37fuBCz5bWDwXgSsBE2gUqAuuEfCBETcSoCeI1QuBFqYueBC_3_SBGYINCA8-geeBH1EkeD0PeNiBH8gxYDVsyymBHM3m2AYAMz-BHM3m2B7DcpUBHpHrgCP8faCBIK7GcC4IxLKBIK7GcCUhDCaBIyNA-DWvSK4BK11t0DOrb_-BK348ODTFzMcBKvS68AsPbBUBL4TyaC_IRjcBMJ90IDrBpzQBND8Y4BvHRhsBNL5LeAVom_YBNNxuKDZgQCGBPEUcUA3TxA0BPHi44D_6j4gBUPSIeDuzJnwBUPuUsDzTFJ0BUbmUGCdsUpsBWP7EYDQhmVYBXRtJsDB1GqQBXiFDUACaKPKBYhemqAPHUTSBZ01k0A0J8FCBZ5rt2Am0-3mBZQ9ooCkckPAB_Xw3WACH4-KBeDdKYBgU7tYBg_r-uBba23gBg_r-uCdMZfeBh1ND0AAx-toBhdI14DnIglMBiaFLWBG7SU6Bj6hEUDyMT10BjO4iWAW1470Bkg08-DcfEAgBkyWteA1GncWBlHea-DvypDEBmEPyGBlBhqyBmWF5oASgso2Bmw4-SA0kD6kBnn1kSBk7dRSBnz_aSBwonYmBoeuLGC630ICBp2CgkC2N3pOBp4PgcCT-lL6BpvMfIDYva1qBqS5duDjGt3qBqVTJ4DmKgsGBrNZ40CVJS_iBsFnOeBAmkg4BsJiwSBqzeDaBsSKZ2A_SegiBt8xToDTrApMBtMT6UAs0d74BtmxwaDzWa_ABtwHlUAZsEOoBvh8BMCDWiEUBw3TAKC0cpcEBxRZfaAMzY8UBywjDaBOuPIwC-eNBEDPOCC2C-t35KCbLBQaC03GcsDBpeqAC09SFUCG9Wz8C1jRvuB8XOu6C2HZ18D-f32KC2U5GADQuCLyC2sq7eDySVK6C4H3JODJLxNmC4TA3CJoMtbaC6HnjACgS0JwC7C88qAWIG_uC7a7PGDM8sU4C7hg6qA4VBJmC8oLNIB0X_3YCA8NGCH0LBeOCABH4-APYyJICBS4XyBvgH_wCBkoNWAgZlUkCCLpaoBuYdqSCDlKj0Alr5OWCEBNkQBxFHnACF2m0gBfd26GCF2m0gDkpdNOCF3r76BATKhcCFaG4aCzmJsSCGCGF6B2nIQCCGGsjEAt_FASCH8m6cAwfhe4CIO80yCtOpsgCIz3IQC6ynUyCJ7MEGAkWmHOCJdmbeC09TJMCJsfgOAA9yu8CJx85CCytBJOCKEuh6BmyFpaCKUfr8ACm9sACKdlJ-BeK3ZkCLakPyCTLQ2CCLtId0BhWHZYCN6n4IBPvzweCNLe4oCKpOR0CNeva-COxLtaCNxOCGCuShQUCOmcs0DQ7OKUCPcAsUDS1RVGCQ-mbSCLFFsECQMnIUAwyxrCCRqWuMjm_M-gCSMnXOJ-FZ8WCSN9biDgG3xiCSXwLQD8rpsmCUOASQBSRTyCCUkeRqDv2yxqCV8TpGBo8bFmCV8TpGD2-s9QCVDwXUDZkVtoCVoX2gBq3T9qCWDQ-IAymxE-CWKIz4BoU2ZaCWWjTgAjA9QKCWmlAoBmFlFcCY0bpGCq8UzCC_fYUABrggakC_nwiQCOSoMoC_onYmBVqV2gCbuLh-DFsU22CcMnDKAI0lESCdUDWOAoex1ACd_U10CuwztACdgMWaAOZ9d-CemV1sD9rdaCCg8NrgCxrFZaChSsE0ACrMkKChSsE0BMG9lkCh_3-QHxGBbCChxB1ECKOuBeCi6pcgArPOswCiu0foJ2Rc6SCjbgdKAYPCGcCk0IquDtNlpwCk3eO-D_9ntSCk3eO-Db3I_SCk7-EcDazN-mCkpaxQAoRwukClgMOwC2Id1uCmQ0umFLd0Y0CnGOUGBy3ICGCnOY40C47meuCq_bBWBbk7f2CrAxXiCHjMaaCrXeTMAegdR8CrfOkKA_PZ8iCsokBAAMgCbGCsyhCqCSjMjOCuMAaKD8G7okCuap5qBLHqzuCukGSMFXl5lUCvUXYGD8UKtaCwCCGWJoAbbuCwR3jmAr1tckCwXQdMCO3AHiCx34gaBGgHugCxdPTYBjKkUECz7-4QDPe_KkCzQ360CTXyyICzSn5wBu15qeCzgMdmCZZ7UKD-1upuA8rwVaD-1upuJ80VCMD-tNvGC7t2D0D-wyr8Bi8AaMD-wyr8Cb4OEcD0sDBWKljLbuD1SlOaDgqNZGD1XwLYDwUWXiD1l-1aBwM4GUD3UP_YDnsAu2D4GxekBwT7qiD4MUo2Cm-TQoD4hu-yACdxacD6kdX2D16sq0D6mMxKBdqsiED9FW4UCLQHBSD9OhO8AO563aD9_VdKArfLgKD9eaReC5b3Y6D9ynccAYbcSGDAXA4UAFjui6DAXA4UBm7Mc0DB_B_QBTbZ1ADCSjumD0y-FwDDIyKAGudar8DDZ9rCAaQuRcDDZw-mCmneGEDF3i3CCGf4zKDFKRySDYk0nmDFlfpKBwUnM0DFpiKKDm_6-oDIjH72AqhNAGDJmjRCAA2C7yDK9hdAAr4rduDLTEwwAQOThsDLpraGAnsDSYDMLD4sABNutWDOR9BaAxUg3yDPBVOsAekny6DPMb6IC1CkcgDP_FPYCTKZ8YDQxg-cAvNEq2DRSTkUDZ2EhiDRkW5IAcxhcCDRtJsOAnHrncDRxrnoBmlgYsDS6AzgDCSmKuDS8dTAB0T1dMDSUEh6BuTMH0DSvUBYBcxQS4DV6QfADoEpOwDV7c78BROcLADVXW6oDR8PIeDVdWqeC-zGgEDW-F5qDkz6-6DW25O4D6DTt8DWcUiWDBeaUcDYwgR6BGHBBUD_RoP6AnvB3gD_UgcyAwHKsQD_hxtKBgGt9ODa-tdwA2iK60Da0fniKzzAVUDb26RqBJNSzqDbgGH8AEoqXkDcJKVeCzGDuoDceMJWCn7RQ4Dcx-IWDe2WoIDd4aSsCwHg0EDdIJjkDSfkUeDd_FHoAnKnVqDdmDW8CYE2EoDe99e4C_uFwYDeYtQ8A4l4RaDeYtQ8C_xxXwDf6vpyDCeMxaDi3O22B2nIQCDjK8hkBi3BrwDjbmbuB-JZEiDjd2KIDofRGqDkQb6gBold6SDnQGVoBTTZWmDoy4feBTovbCDqykoYBGYJNoDrR-96AjBlIuDreSsgAi0k0IDreSsgAtoa6sDsIl5aAvCT9gDsbLkMAbmJqsDvszZmBRMUi8DwJj9aCGSf5ADwKcoqAk80XiDwYnXQDcTQgmDwpD5sAvVJeMDx2EICAPwDn6DxHCaYC9PqTWDycD92Denjo6Dyd6qKAFXaBSDz0wDKCFq0xGDzZpV-CdTloeDzbbxwDUV0PyDzlhZcBUYcvI","D":[["Alama ya + (ufuatiliaji wa ziada) haijawashwa bado: endesha {1} kwenye SQL editor.","The + mark (extra followup) is not on yet: run {1} in the SQL editor.",0],["Chini ya {1}","Below {1}",1],["Deni jumla · deki ya {1}","Total default · deck of {1}",0],["Deni jumla · deki ya {1} (si ya leo)","Total default · deck of {1} (not today's)",0],["Eneo la {1} limebadilishwa (±{2} m).","{3}{4} location saved (±{2} m).",0],["Eneo la {1} limebadilishwa.","{2}{3} location saved.",0],["Eneo la {1} limehifadhiwa","{2} location saved",0],["Eneo la {1} limehifadhiwa (±{2} m).","{3}{4} location saved (±{2} m).",0],["Eneo la {1} limehifadhiwa.","{2}{3} location saved.",0],["Eneo la {1} lipo tayari (na {2}) — mita {3} kutoka ulipo sasa. Libadilishe?","The {4}'s point is already saved (by {2}), {3} m from where you stand. Replace it?",0],["Eneo la {1} lipo tayari (na {2}, {3}) — mita {4} kutoka ulipo sasa. Libadilishe?","The {5}'s point is already saved (by {2}, {3}), {4} m from where you stand. Replace it?",0],["Eneo la {1} lipo tayari — mita {2} kutoka ulipo sasa. Libadilishe?","The {3}'s point is already saved, {2} m from where you stand. Replace it?",0],["Faili ni kubwa mno (zaidi ya {1} KB). Ipunguze kisha jaribu tena.","The file is too big (over {1} KB): make it smaller and try again.",0],["Faili {1} tu kwa kila mteja.","At most {1} files for a customer.",0],["Hadi faili {1}, {2} KB kila moja (picha hupunguzwa zenyewe)","up to {1} files, {2} KB each (photos are shrunk for you)",0],["Hakuna eneo lililohifadhiwa la {1} huyu.","No point is saved for this {2} yet.",0],["Hifadhidata imekataa ombi bila kutoa sababu ({1}).","The database refused the request and gave no reason ({1}).",0],["Historia ya maeneo ya {1}","The {2}'s location history",0],["Inasubiri admin aendeshe {1}.","This waits for the admin to run {1}.",0],["Inayofuata: {1} ukifika {2}","Next: {1} at {2}",0],["Inayofuata: {1} ukifika {2} (bado {3})","Next: {1} at {2} ({3} to go)",0],["Jina lisizidi herufi {1}.","A name must be at most {1} characters.",0],["Kiwango lazima kiwe mojawapo ya {1}.","A level must be one of {1}.",0],["Kumbukumbu za simu huhifadhiwa kwa wiki hii na iliyopita tu — kabla ya {1} hazipo tena.","Call records are kept for this week and last week only; anything before {1} has been cleared, so this range is short rather than quiet.",0],["Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: {1}. Kikomo hiki kinawekwa kwenye Settings na msimamizi.","On the Report screen you see yourself and these roles only: {1}. The limit is set in Settings by an administrator.",0],["Leo umeongea na wateja {1}","Today you talked to {1} customers",0],["Madereva na magari yanasubiri admin aendeshe {1}.","Drivers and cars wait for the admin to run {1}.",0],["Maelezo ni marefu mno (zaidi ya {1}).","The note is too long (over {1} characters).",0],["Maelezo yasizidi herufi {1}.","A note must be at most {1} characters.",0],["Maeneo yanatofautiana hadi {1} — hakiki kabla ya kwenda.","Locations differ by up to {1} — check before you go.",0],["Majina hapa bado ni yale ya usajili wa zamani: safu ya Staff ID haijawekwa kwenye hifadhidata ({1}). Ikishawekwa, wanaoingia kwa Staff ID pekee ndio wataonekana, kwa majina yao ya HR.","The names here are still the ones of the old registrations: the staff ID column is not in the database yet ({1}). Once it is, only those who sign in with a staff ID appear, under their HR names.",0],["Maoni ni marefu mno (zaidi ya {1}).","The comment is too long (over {1} characters).",0],["Mteja huyu bado hajafikisha miezi {1} tangu chronic.","This customer is not more than {1} months past their chronic date yet.",0],["Neno la {1} lisizidi herufi {2}.","The word for {1} must be at most {2} characters.",0],["Nyota za maafisa hazionekani bado: wastani wa maafisa wa leo haujawekwa kwenye hifadhidata ({1}).","Officers have no stars yet: the officers' average for the day is not in the database yet ({1}).",0],["PDF ni kubwa mno (zaidi ya {1} KB). Ipunguze au ipige picha.","The PDF is too big (over {1} KB): make it smaller or photograph it.",0],["Piga picha {1} kwanza.","Take the {1} photos first.",0],["Sababu ni namba 1 hadi {1} tu.","A reason is a number from 1 to {1}.",0],["Simu = mteja uliyeongea naye zaidi ya sekunde {1} (namba ya portfolio: mteja, mdhamini au \"Ana namba nyingine\"), mara moja kwa siku. Majaribio = kila upigaji kwa namba za portfolio. Muda = simu za portfolio pekee.","A call = a customer you talked to for over {1} seconds (a portfolio number: customer, guarantor or \"Ana namba nyingine\"), once a day. Dials = every dial to a portfolio number. Talk time = portfolio calls only.",0],["Skrini ya Mafunzo na Maoni bado haijawashwa: jedwali halijawekwa kwenye hifadhidata ({1}).","The Training and Feedback screen is not switched on yet: the table is not in the database ({1}).",0],["Uko {1}% ya wastani","You are at {1}% of the average",0],["Usahihi ni ±{1} m tu (GPS dhaifu). Hifadhi hivyo, au jaribu tena ukiwa nje?","Accuracy is only ±{1} m — save it anyway, or retry outside?",0],["Walipatikana = namba iliyoongewa nayo zaidi ya sekunde {1}; iliyoita tu ni NO ANSWER.","Reached = a number spoken to for longer than {1} seconds; a dial that only rang, or ended within them, is NO ANSWER.",0],["Wastani wa maafisa {1} wanaopiga leo: {2}","The average of the {1} officers calling today: {2}",0],["Watu wasizidi {1}.","At most {1} people.",0],["Weka eneo la {1}","Pin the {2}'s location",0],["Wiki iliyopita timu zako zilifikia {1}% ya malengo","Last week your teams reached {1}% of target",0],["recovery_standing (db/RUN-ME-032) ilishindwa, urejeshaji unasomwa kwa kuoanisha deki za siku moja: {1}","recovery_standing (db/RUN-ME-032) failed, recovery is read by same-day deck pairing: {1}",0],["{1} ahadi za leo bado hazijafuatiliwa (kumbusho)","{1} of today's promises not followed up yet (reminder)",0],["{1} imerudiwa.","{1} is repeated.",0],["{1} lazima ianze kwa pointi nyingi kuliko {2}.","{1} must begin at more points than {2}.",0],["{1}: kiasi cha bonasi lazima kiwe nambari kati ya 0 na {2}.","{1}: the bonus must be a number from 0 to {2}.",0],["{1}: pointi za kuanzia lazima ziwe nambari kamili kati ya 0 na {2}.","{1}: the points it begins at must be a whole number from 0 to {2}.",0],["{1}: pointi za sharti la shughuli lazima ziwe nambari kamili kuanzia 1.","{1}: the points an activity condition asks for must be a whole number from 1.",0],["{1}: sharti la shughuli lazima litaje chanzo ({2}) na pointi zake.","{1}: an activity condition needs a source ({2}) and its points.",0]],"W":[],"G":[],"X":[[87254493537355,28,0,"Enter your leader access code."],[100727479764677,124,0,"📱 Install the HOPE Calls app (APK) so that your calls are saved by themselves. The \"Call\" button below still works."],[194899418038386,6,0,"Cancel"],[312963036691059,5,0,"Loan"],[413668294025796,14,0,"📍 Saving…"],[429130446550935,14,0,"No customers."],[464618364048082,310,"Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.","No officer of these teams has signed in with a staff ID yet. An officer appears here under their HR name once they sign in with the team code and their staff ID."],[479510017044503,4,0,"Team"],[577719458231870,21,0,"Nobody found."],[578970297647509,9,0,"Whole team"],[579696604170974,167,0,"Your phone closes HOPE Calls when it is in the background. If you allow it, your comments and calls are saved by themselves without waiting. Press Allow, then in the phone’s window choose Allow."],[719035845363750,4,0,"Time"],[917100676903235,17,0,"94–100% SUCCESS"],[1428850830532817,28,0,"Choose a status or write a comment."],[1521971069457714,5,0,"Officer"],[1761846397258938,10,0,"No number"],[1764644215652232,9,0,"Recovery"],[1782689919446797,7,0,"Register"],[2187248363098632,9,0,"⚠ Tap"],[2259327654583608,116,0,"⚠ Updates are late. Go to Settings → Apps → HOPE LOAN → Permissions and turn the permissions on so they update by themselves."],[2324793775223075,21,0,"Enter the promise date."],[2362083058329559,121,0,"On Samsung: Settings → Battery → Background usage limits → take HOPE LOAN out of the \"Put unused apps to sleep\" list."],[2539274226597807,170,0,"This is not about messages, pictures or call sound: HOPE Calls has never read those, and this permission does not change that. It is only about this app carrying on working in the background."],[2598996100368573,6,0,"Customers"],[2939808331596710,79,0,"TODAY’s report is not uploaded yet. Ask the PMO officer to upload \"Expected — Today\"."],[3062324499218598,82,0,"On Vivo: Settings → Battery → Background power consumption → allow HOPE LOAN."],[3098925684822930,392,"Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.","The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID."],[3228936571260226,13,0,"📍 Looking…"],[3449944496318621,27,0,"the + mark is not available now"],[3501064032298443,4,0,"Type"],[3504912926753523,34,0,"🔋 Allow comments to save automatically"],[3696333510933429,41,0,"Search name / number… (in all lists)"],[3713335464370074,4,0,"Yesterday"],[3960239462375026,77,0,"Tomorrow’s schedule is not uploaded yet: upload the Expected sheet dated TOMORROW."],[4064906604152363,96,0,"The deck has no DISB DATE: the 2-day cycle cannot be worked out, so the whole list is shown."],[4113225816347939,6,0,"Requests"],[4122820102657428,77,0,"Today’s evening list is not uploaded yet: recovery will show once it is."],[4191169459421600,5,0,"Mine"],[4200367812435034,107,0,"On Huawei/Honor: Settings → Battery → App launch → HOPE LOAN → choose \"Manage manually\" and turn everything on."],[4300083091254371,25,0,"Enter your team code."],[4474775156484089,5,0,"Tomorrow"],[4511282021013946,101,0,"The office sees where you are (the phone’s location) while HOPE Calls is open. Not messages, pictures or sound."],[4554809410718811,124,0,"None of your own customers is due today. All your teams’ customers are in Def, Exp and Chr, or type a name or number above to find one."],[4571911274604843,5,0,"Sales"],[4618614473365048,13,0,"Approved"],[4713256579700924,13,0,"Saved."],[4791091963446528,4,0,"Arrears"],[5244498514650051,3,0,"today"],[5271251675192330,9,0,"Closed"],[5555856517618846,17,0,"97–100% SUCCESS"],[5574182776100286,17,0,"Welcome to HOPE Calls"],[5609964177729175,7,0,"Later"],[5713888818132679,6,0,"Allow"],[5740588620794610,125,0,"On Xiaomi/Redmi/POCO: open Settings → Apps → HOPE LOAN, allow Autostart, and set Battery saver to \"No restrictions\"."],[5909147157553617,11,0,"Saving…"],[6382102520966138,4,0,"All"],[6396772416508454,88,0,"On Oppo/Realme: Settings → Battery → HOPE LOAN → allow \"Allow background activity\"."],[6777319065380890,20,0,"This list is empty."],[6884039120220234,7,0,"Col today"],[6910237888310412,10,0,"Not called"],[7048554415465761,4,0,"Week"],[7273570984363766,4,0,"Calls"],[7483522050116191,87,0,"The defaulters list is not uploaded yet. Ask the PMO officer to upload \"Defaulters — Current\"."],[7485399242949201,3,0,"Today"],[7639387784808429,26,0,"Enter your phone number."],[7796539799114976,22,0,"Could not load."],[7851792657511739,9,0,"Collection"],[7927343998326867,16,0,"Enter the new number."],[8179402768274220,7,0,"Continue"],[8237894149886424,21,0,"No history recorded yet."],[8239519409767182,27,0,"the d mark is not available now"],[8288014438648747,10,0,"Signing in…"],[8298082201205983,509,"Hakuna afisa wa timu hizi aliyeingia kwa Staff ID bado. Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.","No officer of these teams has signed in with a staff ID yet. The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID."],[8529183801913617,54,0,"The initial list is not uploaded: recovery shows 0."],[8601726373994974,6,0,"Report"],[8663192868013788,10,0,"none today"],[8682755541298619,230,0,"📱 An iPhone cannot read the call log directly (an Apple restriction, not a fault of this app). Tap \"Call\" below to call: the lists and comments work as usual, but the call time is not saved."],[8699945927125481,9,0,"Outside pf"],[8746956690581745,7,0,"Rec today"]],"Y":[["Jina lako liko kwenye timu ambazo code yako haizioni ({1}) — wateja wako wa timu hizo hawaonekani hapa. Mwambie msimamizi aziongeze kwenye code yako.",0,"Your name is on teams your code cannot see ({1}): your customers of those teams are not shown here. Ask the administrator to add them to your code."],["Wadaiwa wapo ({1}), lakini hakuna aliyepangwa kwa GMO / MANAGER / BIKE. Angalia mgawanyo (ASSIGN_ACTIVE / EXPIRED / CHRONIC) kwenye Settings.",0,"There are defaulters ({1}), but none is assigned to GMO / MANAGER / BIKE. Check the split (ASSIGN_ACTIVE / EXPIRED / CHRONIC) in Settings."],["Hakuna anayeangukia leo — wateja wako {1} wapo kwenye siku nyingine za mzunguko. Bonyeza \"Timu yote\" au subiri siku yao.",0,"Nobody falls due today: your {1} customers are on other days of the cycle. Press \"Whole team\" or wait for their day.","c"],["Deki ya wadaiwa ya {1} haijapakiwa. Mwambie afisa wa PMO apakie \"Defaulters — Current\" akichagua siku ya LEO.",0,"The defaulters deck of {1} is not uploaded. Ask the PMO officer to upload \"Defaulters — Current\", choosing TODAY’s day.","c"],["Hakuna anayeangukia leo: wateja {1} waliopangwa wapo kwenye siku nyingine za mzunguko. Subiri siku yao.",0,"Nobody falls due today: the {1} assigned customers are on other days of the cycle. Wait for their day.","c"],["Hakuna aliyepangwa kwako. Bonyeza \"Timu yote\" kuona wa timu nzima ({1}).",0,"Nobody is assigned to you. Press \"Whole team\" to see the whole team’s ({1}).","c"],["{1} lazima iwe nambari kati ya {2} na {3}. / {4} must be a number from {2} to {3}.","{1} lazima iwe nambari kati ya {2} na {3}.","{4} must be a number from {2} to {3}."],["Inayofuata: {1} ukifika {2} (bado {3}) + {4} / Next: {1} at {2} ({3} to go) + {5}","Inayofuata: {1} ukifika {2} (bado {3}) + {4}","Next: {1} at {2} ({3} to go) + {5}"],["Hakuna mteja wa {1} leo. Bonyeza \"Wote\" kuona wote ({2}).",0,"No {1} customer today. Press \"All\" to see everyone ({2}).","fn"],["Inayofuata: {1} ukifika {2} + {3} / Next: {1} at {2} + {4}","Inayofuata: {1} ukifika {2} + {3}","Next: {1} at {2} + {4}"],["Ramani kwa {1} / Directions to the {2}","Ramani kwa {1}","Directions to the {2}"],["{1} inahitaji pia {2} / {1} also needs {3}","{1} inahitaji pia {2}","{1} also needs {3}"],["Expected ya {1} · kesho hakuna",0,"Expected for {1} · none tomorrow","c"],["Expected ya {1} · leo hakuna",0,"Expected for {1} · none today","c"],["+{1} hatua moja mwishoni",0,"+{1} single-count at the end","c"],["{1}: {2} · {3} walipatikana",0,"{1}: {2} · {3} reached","ccc"],["📍 Inatafuta… ±{1} m",0,"📍 Looking… ±{1} m","c"],["· Zangu · {1} · {2} · {3}",0,"· Mine · {1} · {2} · {3}","ccc"],["namba {1} kati ya {2}",0,"{1} of {2} numbers","cc"],["{1} ya namba zote",0,"{1} of all numbers","c"],["📞 Mdhamini · {1}",0,"📞 Guarantor · {1}","c"],["Karibu {1} Calls",0,"Welcome to {1} Calls","c"],["{1} walipatikana",0,"{1} reached","c"],["{1} ya muda wote",0,"{1} of all talk time","c"],["· Zangu · {1} · {2}",0,"· Mine · {1} · {2}","cc"],["Expected ya {1}",0,"Expected for {1}","c"],["imechujwa {1}/{2}",0,"filtered {1}/{2}","cc"],["⚠ Maeneo {1}{2} —",0,"⚠ Places {1}{2} —","c"],["📞 Mteja · {1}",0,"📞 Customer · {1}","c"],["Mkopo REF {1}",0,"Loan REF {1}","c"],["Ripoti {1} → {2}",0,"Report {1} → {2}","cc"],["kwa namba {1}",0,"to {1} numbers","c"],["{1} Muhtasari{2}",0,"{1} Summary{2}","cc"],["Deni TZS {1}",0,"Arrears TZS {1}","c"],["Deck ya {1}",0,"Deck of {1}","c"],["Ripoti {1}",0,"Report {1}","c"],["Jana {1}",0,"Yesterday {1}","c"],["{1} maj.",0,"{1} dials","c"],["Leo {1}",0,"Today {1}","c"]]} ;
+var SEP = ' / ';
+var F_LOOSE_L = 1, F_LOOSE_R = 2, F_EN_FIRST = 4, F_EN_ONLY = 8;
+var B1 = 0x01000193, B2 = 0x0019660D, imul = Math.imul, TWO32 = 4294967296;
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function hashOf(s) {
+  var a = 0, b = 0;
+  for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i) + 1; a = (imul(a, B1) + c) | 0; b = (imul(b, B2) + c) | 0; }
+  return [a >>> 0, b >>> 0];
+}
+function halfKey(h) { return (imul(h[0], 0x9E3779B1) ^ h[1]) >>> 0; }
+function wholeKey(h) { return h[0] * 2097152 + (h[1] >>> 11); }
+function enc36(n) { var hi = Math.floor(n / 262144), lo = n % 262144; return B64[(hi >> 12) & 63] + B64[(hi >> 6) & 63] + B64[hi & 63] + B64[(lo >> 12) & 63] + B64[(lo >> 6) & 63] + B64[lo & 63]; }
+function dec36(s, at) { var hi = 0, lo = 0, j; for (j = 0; j < 3; j++) hi = hi * 64 + B64.indexOf(s[at + j]); for (j = 3; j < 6; j++) lo = lo * 64 + B64.indexOf(s[at + j]); return hi * 262144 + lo; }
+function encPair(first, second, flags) { return enc36(halfKey(hashOf(first))) + enc36(flags * TWO32 + halfKey(hashOf(second))); }
+var AL = /[A-Za-z0-9\u00C0-\u024F]/;
+function isAl(ch) { return !!ch && AL.test(ch); }
+var ODD_BLANK = /[^\S ]|^ | $| {2}/;
+var PARA = /\n[ \t]*\n/, PARA_KEEP = /(\n[ \t]*\n)/;
+function norm(o, para) {
+  if (!ODD_BLANK.test(o)) return { t: o, map: null };
+  var out = '', map = [], pend = -1, i, ch;
+  for (i = 0; i < o.length; i++) {
+    ch = o[i];
+    if (ch === ' ' || /\s/.test(ch)) { if (out.length && pend < 0) pend = i; continue; }
+    if (pend >= 0) { out += para && PARA.test(o.slice(pend, i)) ? '\n' : ' '; map.push(pend); pend = -1; }
+    out += ch; map.push(i);
+  }
+  map.push(map.length ? map[map.length - 1] + 1 : 0);
+  return { t: out, map: map };
+}
+function pieces(T) {
+  var n = T.length, p1 = new Int32Array(n + 1), p2 = new Int32Array(n + 1), w1 = new Int32Array(n + 1), w2 = new Int32Array(n + 1);
+  w1[0] = 1; w2[0] = 1;
+  for (var i = 0; i < n; i++) {
+    var c = T.charCodeAt(i) + 1;
+    p1[i + 1] = (imul(p1[i], B1) + c) | 0; p2[i + 1] = (imul(p2[i], B2) + c) | 0;
+    w1[i + 1] = imul(w1[i], B1); w2[i + 1] = imul(w2[i], B2);
+  }
+  return function (i, k) { return (imul((p1[k] - imul(p1[i], w1[k - i])) | 0, 0x9E3779B1) ^ ((p2[k] - imul(p2[i], w2[k - i])) >>> 0)) >>> 0; };
+}
+function esc(s) { return s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&'); }
+var HOLE = '([^\\n]{0,240}?)', HOLE_BIG = '([^\\n]{0,900}?)';
+var HOLE_FREE = '((?:(?! \\/ | \\u00B7 )[^\\n]){0,900}?)', HOLE_CAPS = '((?:(?! \\/ | \\u00B7 )[^\\na-z]){0,200}?)',
+      HOLE_NUM = '((?:(?! \\/ | \\u00B7 )[^\\nA-Za-z]){0,200}?)';
+function holesOf(kinds, n) {
+  var out = [], i, k;
+  for (i = 0; i < n; i++) { k = kinds.charAt(i) || 'f'; out.push(k === 'o' ? HOLE_BIG : k === 'c' ? HOLE_CAPS : k === 'n' ? HOLE_NUM : HOLE_FREE); }
+  return out;
+}
+function compile(t, st, hole) {
+  var out = '', last = 0, m, re = /(?:\{\d+\})+/g, ids, k;
+  while ((m = re.exec(t))) {
+    out += esc(t.slice(last, m.index));
+    if (st.run[m[0]] > 0) out += '(?:\\' + st.run[m[0]] + ')';
+    else {
+      st.n++; out += (typeof hole === 'object' ? hole[st.h = (st.h || 0) + 1, st.h - 1] : hole) || HOLE; st.run[m[0]] = st.n;
+      ids = m[0].slice(1, -1).split('}{');
+      for (k = 0; k < ids.length; k++) if (st.of[ids[k]] === undefined) st.of[ids[k]] = k ? -1 : st.n;
+    }
+    last = m.index + m[0].length;
+  }
+  return out + esc(t.slice(last));
+}
+function rxOf(first, second) {
+  var st = { n: 1, of: {}, run: {} }, a = compile(first, st), b = compile(second, st);
+  return new RegExp('(' + a + ')\\n(?:' + b + ')', 'g');
+}
+function partsRx(parts, hole) {
+  var st = { n: 0, of: {}, run: {} }, idx = [], src = '^';
+  parts.forEach(function (p) { st.n++; idx.push(st.n); src += '(' + compile(p, st, hole || HOLE_BIG) + ')'; });
+  return { rx: new RegExp(src + '$'), idx: idx, of: st.of };
+}
+function fillOf(text, of, m, each) { return text.replace(/\{(\d+)\}/g, function (all, id) { var g = of[id]; return g > 0 ? (each ? each(m[g]) : m[g]) : g === -1 ? '' : all; }); }
+function anchorOf(p) { var best = ''; p.split(/\{\d+\}/).forEach(function (s) { if (s.length > best.length) best = s; }); return best; }
+function leadOf(s) { return !s || /^\{\d+\}/.test(s) ? '*' : s[0]; }
+function make(data) {
+  var left = new Map(), buckets = {}, whole = new Map(), wholeLen = {}, gens = {}, anyGen = false, reach = data.reach || 300, i;
+  var say = new Map(), sayLen = {}, sayRx = {}, anySayRx = false, anySay = false;
+  var P = data.P || '';
+  for (i = 0; i + 12 <= P.length; i += 12) {
+    var lk = dec36(P, i), x = dec36(P, i + 6), f = Math.floor(x / TWO32), arr = left.get(lk);
+    if (!arr) left.set(lk, arr = []);
+    arr.push(x - f * TWO32, f);
+  }
+  function side(s) { return s.length < 2 || /[{}]/.test(s) ? '*' : s; }
+  (data.D || []).forEach(function (p) {
+    var key = side(p[0].slice(-2)) + '\n' + side(p[1].slice(0, 2));
+    (buckets[key] = buckets[key] || []).push({ a: p[0], b: p[1], f: p[2] || 0, rx: null, lit: anchorOf(p[0]), lit2: anchorOf(p[1]) });
+  });
+  (data.W || []).forEach(function (w) { whole.set(w[0], w.slice(2)); wholeLen[w[1]] = 1; });
+  (data.G || []).forEach(function (g) {
+    var parts = g.slice(1), k = leadOf(parts[0] + (parts[1] || ''));
+    (gens[k] = gens[k] || []).push({ parts: parts, flags: String(g[0]), rx: null, idx: null, lit: anchorOf(parts.join('{0}')) });
+    anyGen = true;
+  });
+  (data.X || []).forEach(function (e) { say.set(e[0], e); sayLen[e[1]] = 1; anySay = true; });
+  (data.Y || []).forEach(function (e) {
+    var k = leadOf(e[0]);
+    (sayRx[k] = sayRx[k] || []).push({ t: e[0], sw: e[1], en: e[2], kinds: e[3] || '', open: /o/.test(e[3] || ''), rx: null, of: null, lit: anchorOf(e[0]) });
+    anySayRx = true; anySay = true;
+  });
+  function startOk(T, i) { return T[i] !== ' ' && !(i > 0 && isAl(T[i - 1]) && isAl(T[i])); }
+  function endOk(T, k) { return T[k - 1] !== ' ' && !(k < T.length && isAl(T[k]) && isAl(T[k - 1])); }
+  function edges(T, i, k, f) {
+    var n = T.length, a, b, last;
+    if (i === 0 && k === n) return true;
+    if (!(f & F_LOOSE_L)) {
+      a = i - 1; if (a >= 0 && T[a] === ' ') a--;
+      if (a >= 0 && (isAl(T[a]) || T[a] === ',' || T[a] === "'" || T[a] === '\u2019')) return false;
+    }
+    if (!(f & F_LOOSE_R)) {
+      last = T[k - 1];
+      if (!(last === '.' || last === '!' || last === '?' || last === ':' || last === ';' || last === ')')) {
+        b = k;
+        if (b < n - 1 && (T[b] === "'" || T[b] === '\u2019' || T[b] === '-') && isAl(T[b + 1])) return false;
+        if (b < n && T[b] === ' ') b++;
+        if (b < n && isAl(T[b])) return false;
+      }
+    }
+    return true;
+  }
+  function around(T, H, s) {
+    var n = T.length, lo = Math.max(0, s - reach), hi = Math.min(n, s + 3 + reach), i, k, j, arr, rk, best = null;
+    for (i = lo; i < s; i++) {
+      if (!startOk(T, i)) continue;
+      arr = left.get(H(i, s));
+      if (!arr) continue;
+      for (k = hi; k > s + 3; k--) {
+        if (best && k - i <= best[1] - best[0]) break;
+        if (!endOk(T, k)) continue;
+        rk = H(s + 3, k);
+        for (j = 0; j < arr.length; j += 2) if (arr[j] === rk && edges(T, i, k, arr[j + 1])) { best = [i, k, arr[j + 1]]; break; }
+      }
+    }
+    var l2 = T.substr(s - 2, 2), r2 = T.substr(s + 3, 2), lists = [buckets[l2 + '\n' + r2], buckets[l2 + '\n*'], buckets['*\n' + r2], buckets['*\n*']];
+    var W = null, m, p, end, li, c, list;
+    for (li = 0; li < 4; li++) {
+      list = lists[li]; if (!list) continue;
+      for (c = 0; c < list.length; c++) {
+        p = list[c];
+        if (p.lit && T.indexOf(p.lit) < 0) continue;
+        if (p.lit2 && T.indexOf(p.lit2) < 0) continue;
+        if (W === null) W = T.slice(lo, s) + '\n' + T.slice(s + 3, hi);
+        if (!p.rx) p.rx = rxOf(p.a, p.b);
+        p.rx.lastIndex = 0;
+        while ((m = p.rx.exec(W))) {
+          i = lo + m.index; end = i + m[0].length + 2;
+          if (i + m[1].length === s && startOk(T, i) && endOk(T, end) && edges(T, i, end, p.f)) { if (!best || end - i > best[1] - best[0]) best = [i, end, p.f]; break; }
+          p.rx.lastIndex = m.index + 1;
+        }
+      }
+    }
+    return best;
+  }
+  function general(T) {
+    var lists = [gens[T[0]], gens['*']], li, i, list, g, m, k, pos, len, hits;
+    for (li = 0; li < 2; li++) {
+      list = lists[li]; if (!list) continue;
+      for (i = 0; i < list.length; i++) {
+        g = list[i];
+        if (g.lit && T.indexOf(g.lit) < 0) continue;
+        if (!g.rx) { m = partsRx(g.parts); g.rx = m.rx; g.idx = m.idx; }
+        if (!(m = g.rx.exec(T))) continue;
+        hits = []; pos = 0;
+        for (k = 0; k < g.parts.length; k++) {
+          len = m[g.idx[k]].length;
+          if (k % 4 === 1) { var d = +g.flags[(k - 1) / 4]; hits.push([pos, pos + len, 0, 0, (d & 1 ? F_EN_FIRST : 0) | (d & 2 ? F_EN_ONLY : 0)]); }
+          else if (k % 4 === 2) hits[hits.length - 1][2] = pos + len;
+          else if (k % 4 === 3) hits[hits.length - 1][3] = pos + len;
+          pos += len;
+        }
+        return hits;
+      }
+    }
+    return null;
+  }
+  function said(X, lang) {
+    var len = X.length, e, i, li, list, lists, f, m, extra, memo, g, v, c, inner, id;
+    if (len < 2) return undefined;
+    if (sayLen[len] && (e = say.get(wholeKey(hashOf(X))))) { by = X; return e[lang === 'sw' ? 2 : 3]; }
+    if (!anySayRx || len > 900) return undefined;
+    lists = [sayRx[X[0]], sayRx['*']];
+    for (li = 0; li < 2; li++) {
+      list = lists[li]; if (!list) continue;
+      scan: for (i = 0; i < list.length; i++) {
+        f = list[i];
+        if (f.lit && X.indexOf(f.lit) < 0) continue;
+        if (!f.rx) { m = partsRx([f.t], holesOf(f.kinds, 40)); f.rx = m.rx; f.of = m.of; f.seps = seps(f.t); }
+        if (!(m = f.rx.exec(X))) continue;
+        memo = {};
+        if ((extra = seps(X) - f.seps) > 0) {
+          if (!f.open) continue;
+          inner = 0;
+          for (id in f.of) {
+            if ((g = f.of[id]) < 1 || (v = m[g]) === undefined || !(c = seps(v))) continue;
+            inner += c;
+            if (seps(memo['v' + v] = cut(v, lang))) continue scan;
+          }
+          if (inner !== extra) continue;
+        }
+        e = lang === 'sw' ? f.sw : f.en;
+        e = fillOf(e === 0 ? f.t : e, f.of, m, function (v) {
+          if (memo['v' + v] !== undefined) return memo['v' + v];
+          return v.length > 12 || (v.length > 4 && v.indexOf(' \u00B7 ') >= 0) ? cut(v, lang) : v;
+        });
+        by = f.t;
+        return e === X ? 0 : e;
+      }
+    }
+    return undefined;
+  }
+  var by;
+  function who(X) { by = undefined; said(X, 'en'); return by; }
+  function seps(x) { var c = 0, i = x.indexOf(SEP); while (i >= 0) { c++; i = x.indexOf(SEP, i + 3); } return c; }
+  function change(T, from, to, put) {
+    var A = T.slice(from, to), a = A.split(' '), b = put.split(' '), n = a.length, m = b.length, i, j, k, pos = [], p = from, out = [];
+    if (A === put) return out;
+    if (!put || n * m > 60000) return [[from, to, put]];
+    for (i = 0; i < n; i++) { pos.push(p); p += a[i].length + 1; }
+    var w = m + 1, L = new Uint16Array((n + 1) * w);
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) L[i * w + j] = a[i] === b[j] ? L[(i + 1) * w + j + 1] + 1 : Math.max(L[(i + 1) * w + j], L[i * w + j + 1]);
+    var pi = -1, pj = -1;
+    function gap(ni, nj) {
+      var del = ni - pi - 1, ins = b.slice(pj + 1, nj).join(' ');
+      if (!del && !ins) return;
+      if (del && ins) out.push([pos[pi + 1], pos[ni - 1] + a[ni - 1].length, ins]);
+      else if (del) out.push(pi >= 0 ? [pos[pi] + a[pi].length, pos[ni - 1] + a[ni - 1].length, ''] : [from, ni < n ? pos[ni] : to, '']);
+      else if (pi >= 0) out.push([pos[pi], pos[pi] + a[pi].length, a[pi] + ' ' + ins]);
+      else out.push([pos[ni], pos[ni] + a[ni].length, ins + ' ' + a[ni]]);
+    }
+    i = 0; j = 0;
+    while (i < n && j < m) {
+      if (a[i] === b[j]) { gap(i, j); pi = i; pj = j; i++; j++; }
+      else if (L[(i + 1) * w + j] >= L[i * w + j + 1]) i++; else j++;
+    }
+    gap(n, m);
+    return out;
+  }
+  var SENT = /[.!?\u2026]["\u201D\u2019)]?( +)(?=["\u201C\u2018(]?[A-Z0-9\u00C0-\u00DE]|[\u2190-\u2BFF\uD83C-\uD83E])/g;
+  function plan(T, lang, deep, wholeOnly) {
+    var out = [], n = T.length, hits = null, known = false, fixed = [], w, i, e, h, s, H, taken, from, to;
+    if (n < 2) return out;
+    if (!deep && (e = said(T, lang)) !== undefined) { if (e !== 0) out = change(T, 0, n, e); out.known = true; return out; }
+    var slash = T.indexOf(SEP), dot = anySay && !deep ? T.indexOf(' \u00B7 ') : -1;
+    if (slash < 0 && dot < 0 && !wholeLen[n] && !anyGen && !(anySay && n > 12)) return out;
+    if (wholeLen[n] && (w = whole.get(wholeKey(hashOf(T))))) { hits = []; for (i = 0; i + 5 <= w.length; i += 5) hits.push([w[i], w[i + 1], w[i + 2], w[i + 3], w[i + 4]]); }
+    if (!hits && !deep && anyGen) hits = general(T);
+    known = !!hits;
+    if (wholeOnly && !known) return out;
+    if (!hits) hits = [];
+    function free(a, b) { return !hits.some(function (x) { return x[0] < b && a < x[3]; }); }
+    taken = [];
+    if (!known && slash > 0) {
+      H = pieces(T); s = slash;
+      while (s >= 0) { if ((h = around(T, H, s))) taken.push([h[0], s, s + 3, h[1], h[2]]); s = T.indexOf(SEP, s + 3); }
+      taken.sort(function (x, y) { return (y[3] - y[0]) - (x[3] - x[0]) || x[0] - y[0]; });
+    }
+    if (dot > 0) {
+      from = 0;
+      while (from < n) {
+        to = T.indexOf(' \u00B7 ', from); if (to < 0) to = n;
+        if (to > from && (!known || free(from, to)) && !taken.some(function (x) { return x[0] < to && from < x[3] && (x[0] < from || x[3] > to); }) &&
+            (e = said(T.slice(from, to), lang)) !== undefined) {
+          fixed.push([from, to]);
+          if (e !== 0) change(T, from, to, e).forEach(function (q) { out.push(q); });
+        }
+        from = to + 3;
+      }
+    }
+    if (taken.length) {
+      taken.forEach(function (x) {
+        if (fixed.some(function (f) { return x[0] < f[1] && f[0] < x[3]; })) return;
+        if (free(x[0], x[3])) hits.push(x);
+      });
+    }
+    if (anySay && !known && !deep && !wholeOnly && n > 12) {
+      var segs = [], m2;
+      SENT.lastIndex = 0; from = 0;
+      while ((m2 = SENT.exec(T))) { segs.push([from, m2.index + m2[0].length - m2[1].length]); from = m2.index + m2[0].length; }
+      if (segs.length) {
+        segs.push([from, n]);
+        segs.forEach(function (g) {
+          if (g[1] - g[0] < 4 || fixed.some(function (f) { return g[0] < f[1] && f[0] < g[1]; })) return;
+          if (hits.some(function (x) { return x[0] < g[1] && g[0] < x[3] && (x[0] < g[0] || x[3] > g[1]); })) return;
+          if ((e = said(T.slice(g[0], g[1]), lang)) === undefined) return;
+          hits = hits.filter(function (x) { return !(x[0] < g[1] && g[0] < x[3]); });
+          fixed.push(g);
+          if (e !== 0) change(T, g[0], g[1], e).forEach(function (q) { out.push(q); });
+        });
+      }
+    }
+    hits.forEach(function (x) {
+      var keepFirst = x[4] & F_EN_ONLY ? !!(x[4] & F_EN_FIRST) : (lang === 'sw') !== !!(x[4] & F_EN_FIRST), ks = keepFirst ? x[0] : x[2], ke = keepFirst ? x[1] : x[3], at;
+      out.push(keepFirst ? [x[1], x[3], ''] : [x[0], x[2], '']);
+      if (!deep && (at = T.indexOf(SEP, ks)) >= 0 && at < ke) plan(T.slice(ks, ke), lang, true).forEach(function (q) { out.push([q[0] + ks, q[1] + ks, q[2]]); });
+    });
+    out.sort(function (x, y) { return x[0] - y[0]; });
+    out.known = known;
+    return out;
+  }
+  function onText(piece, at, lang, para) {
+    var N = norm(piece, para), e = plan(N.t, lang, false, para), out = e.map(function (x) { return [at + (N.map ? N.map[x[0]] : x[0]), at + (N.map ? N.map[x[1]] : x[1]), x[2]]; });
+    out.known = e.known;
+    return out;
+  }
+  function edits(text, lang) {
+    if (!PARA.test(text)) return onText(text, 0, lang);
+    var p = text.split(PARA_KEEP), k = (p.length + 1) / 2, at = [], pos = 0, out = [], i, j, e;
+    for (i = 0; i < p.length; i++) { at.push(pos); pos += p[i].length; }
+    for (i = 0; i < k; i = j + 1) {
+      e = null;
+      for (j = k <= 12 ? k - 1 : i; j > i; j--) { e = onText(p.slice(i * 2, j * 2 + 1).join(''), at[i * 2], lang, true); if (e.known) break; e = null; }
+      if (!e) e = onText(p[i * 2], at[i * 2], lang);
+      e.forEach(function (x) { out.push(x); });
+    }
+    return out;
+  }
+  function cut(text, lang) {
+    if (typeof text !== 'string' || text.length < 2) return text;
+    var e = edits(text, lang), out = '', pos = 0;
+    if (!e.length) return text;
+    e.forEach(function (x) { out += text.slice(pos, x[0]) + x[2]; pos = x[1]; });
+    return out + text.slice(pos);
+  }
+  return { plan: plan, edits: edits, cut: cut, who: who, size: left.size };
+}
+var core = make(DATA);
+var api = {
+  make: make, hashOf: hashOf, halfKey: halfKey, wholeKey: wholeKey, encPair: encPair, enc36: enc36, dec36: dec36, norm: norm, rxOf: rxOf,
+  F_LOOSE_L: F_LOOSE_L, F_LOOSE_R: F_LOOSE_R, F_EN_FIRST: F_EN_FIRST, F_EN_ONLY: F_EN_ONLY, SEP: SEP,
+  INLINE: 'a abbr b bdi bdo big cite code del em font i ins kbd mark q s samp small span strike strong sub sup time tt u var',
+  SHOWN: ['title', 'placeholder', 'aria-label', 'alt'],
+  CSS: [['#signin.booting::after', 'Inafungua\u2026', 'Opening\u2026']],
+  lang: function () { return 'en'; },
+  cut: function (text, lang) { return core.cut(text, lang || api.lang()); },
+  file: function (text) { return text; },
+  now: function () {}, flip: function () {}, on: false
+};
+function install(w) {
+  var doc = w.document;
+  if (!doc || !w.MutationObserver || !doc.createTreeWalker) return;
+  var stored = 'en';
+  try { stored = w.localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en'; } catch (e) {   }
+  function langNow() { try { if (w.S && w.S.lang) return w.S.lang === 'sw' ? 'sw' : 'en'; } catch (e) {   } return stored; }
+  api.lang = langNow;
+  var cur = langNow();
+  var INL = {}; api.INLINE.split(' ').forEach(function (t) { INL[t.toUpperCase()] = 1; });
+  var NEVER = 'script,style,textarea,noscript,pre,[contenteditable=""],[contenteditable="true"],[data-lx="off"]';
+  var ATTRS = '[title],[placeholder],[aria-label],[alt],input[value],optgroup[label],option[label]';
+  var busy = false, top = doc.documentElement;
+  function cssRules() {
+    var st = doc.createElement('style'), s = '';
+    api.CSS.forEach(function (r) { s += 'html.lx-sw ' + r[0] + '{content:' + JSON.stringify(r[1]) + '}html.lx-en ' + r[0] + '{content:' + JSON.stringify(r[2]) + '}'; });
+    st.textContent = s; (doc.head || top).appendChild(st);
+  }
+  function mark() { top.classList.remove(cur === 'sw' ? 'lx-en' : 'lx-sw'); top.classList.add('lx-' + cur); }
+  function blockOf(node) { var p = node.parentNode; while (p && p.nodeType === 1 && INL[p.nodeName]) p = p.parentNode; return p; }
+  function glue(tail, next) { return /[A-Za-z0-9)]$/.test(tail) && /^[A-Za-z0-9(]/.test(next); }
+  function runsIn(block) {
+    var runs = [], run = [], tail = '', gap = false;
+    (function walk(el) {
+      for (var c = el.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) {
+          var v = c.nodeValue;
+          if (run.length && gap && glue(tail, v)) { runs.push(run); run = []; }
+          run.push(c); if (v) tail = v; gap = false;
+        } else if (c.nodeType === 1) {
+          if (INL[c.nodeName]) { gap = true; walk(c); gap = true; }
+          else { if (run.length) { runs.push(run); run = []; } tail = ''; gap = false; }
+        }
+      }
+    })(block);
+    if (run.length) runs.push(run);
+    return runs;
+  }
+  function langOf(el) {
+    if (!el || !el.closest) return cur;
+    if (el.closest(NEVER)) return null;
+    var h = el.closest('[data-lx]'), v = h && h.getAttribute('data-lx');
+    return v === 'sw' || v === 'en' ? v : cur;
+  }
+  function hollow(el) {
+    for (var c = el.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) { if (c.nodeValue) return false; }
+      else if (c.nodeType === 1) { if (!INL[c.nodeName] || !hollow(c)) return false; }
+    }
+    return true;
+  }
+  function doRun(run, lang, block) {
+    var O = '', starts = [], i, n = run.length, j;
+    for (i = 0; i < n; i++) { starts.push(O.length); O += run[i].nodeValue; }
+    if (O.length < 2) return;
+    var edits = core.edits(O, lang);
+    if (n > 1) {
+      var seenText = false, swapped = false;
+      var gain = function (list) { var g = 0, q; for (q = 0; q < list.length; q++) g += list[q][1] - list[q][0]; return g; };
+      for (j = 0; j < n; j++) {
+        var v = run[j].nodeValue, pe = run[j].parentNode, own, inside, mine;
+        if (!/\S/.test(v)) continue;
+        own = !seenText || (pe !== block && pe.childNodes.length === 1);
+        seenText = true;
+        if (!own || v.length < 3) continue;
+        var s0 = starts[j], s1 = s0 + v.length;
+        inside = edits.filter(function (e) { return e[0] < s1 && s0 < e[1]; });
+        if (inside.some(function (e) { return e[0] < s0 || e[1] > s1; })) continue;
+        mine = core.edits(v, lang).map(function (e) { return [e[0] + s0, e[1] + s0, e[2]]; });
+        if (!mine.length || gain(mine) <= gain(inside)) continue;
+        edits = edits.filter(function (e) { return inside.indexOf(e) < 0; }).concat(mine);
+        swapped = true;
+      }
+      if (swapped) edits.sort(function (x, y) { return x[0] - y[0]; });
+    }
+    if (!edits.length) return;
+    var vals = run.map(function (t) { return t.nodeValue; }), shift = new Array(n).fill(0), touched = {};
+    var opt = block && block.nodeName === 'OPTION' ? block : null;
+    if (opt && !opt.hasAttribute('value')) opt.setAttribute('value', opt.value);
+    edits.forEach(function (e) {
+      var a = e[0], b = e[1], put = e[2], first = true;
+      for (j = 0; j < n; j++) {
+        var s0 = starts[j], s1 = s0 + run[j].nodeValue.length;
+        if (s1 <= a || s0 >= b) continue;
+        var from = Math.max(a, s0) - s0 + shift[j], to = Math.min(b, s1) - s0 + shift[j];
+        vals[j] = vals[j].slice(0, from) + (first ? put : '') + vals[j].slice(to);
+        shift[j] += (first ? put.length : 0) - (to - from);
+        first = false; touched[j] = 1;
+      }
+    });
+    for (j = 0; j < n; j++) {
+      if (!touched[j]) continue;
+      var node = run[j], was = node.nodeValue;
+      if (node.__lx === undefined || was !== node.__lxc) node.__lx = was;
+      node.__lxc = vals[j]; node.nodeValue = vals[j];
+      if (!vals[j]) {
+        var p = node.parentNode, up = null;
+        while (p && p !== block && p.nodeType === 1 && INL[p.nodeName] && hollow(p)) { up = p; p = p.parentNode; }
+        if (up && !up.hasAttribute('data-lxh')) rest(up);
+      }
+    }
+    if (!vals.some(function (x) { return /\S/.test(x); })) { restBreaks(run[0], run[n - 1], block); restLine(block); }
+  }
+  function rest(el) { el.setAttribute('data-lxh', el.style.display || ''); el.style.display = 'none'; }
+  function gone(c) { return c.nodeType === 3 ? !/\S/.test(c.nodeValue) : c.nodeType !== 1 || c.hasAttribute('data-lxh') || (!!INL[c.nodeName] && hollow(c)); }
+  var LINES = { DIV: 1, P: 1, LI: 1 };
+  function restLine(block) {
+    if (!block || block.nodeType !== 1 || !LINES[block.nodeName] || block.hasAttribute('data-lxh')) return;
+    for (var c = block.firstChild; c; c = c.nextSibling) if (!gone(c)) return;
+    rest(block);
+  }
+  function wake(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentNode), h;
+    while (el && el.closest && (h = el.closest('[data-lxh]'))) { h.style.display = h.getAttribute('data-lxh'); h.removeAttribute('data-lxh'); if (!h.getAttribute('style')) h.removeAttribute('style'); el = h.parentNode; }
+  }
+  function restBreaks(first, last, block) {
+    var top = function (x) { while (x.parentNode && x.parentNode !== block) x = x.parentNode; return x; }, c;
+    for (c = top(last).nextSibling; c && (c.nodeName === 'BR' || gone(c)); c = c.nextSibling) if (c.nodeName === 'BR' && !c.hasAttribute('data-lxh')) rest(c);
+    if (c) return;
+    for (c = top(first).previousSibling; c && (c.nodeName === 'BR' || gone(c)); c = c.previousSibling) if (c.nodeName === 'BR' && !c.hasAttribute('data-lxh')) rest(c);
+  }
+  function doAttrs(el, lang) {
+    for (var i = 0; i < api.SHOWN.length; i++) one(api.SHOWN[i]);
+    if (el.nodeName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type || '')) one('value');
+    if (el.nodeName === 'OPTGROUP' || el.nodeName === 'OPTION') one('label');
+    function one(name) {
+      var v = el.getAttribute(name);
+      if (!v || v.length < 3) return;
+      var kept = el.__lxa && el.__lxa[name];
+      if (kept && kept[1] === v) return;
+      var c = core.cut(v, lang);
+      if (c === v) return;
+      (el.__lxa = el.__lxa || {})[name] = [v, c];
+      el.setAttribute(name, c);
+    }
+  }
+  function attrLang(el) {
+    if (el.nodeName !== 'TEXTAREA') return langOf(el);
+    var v = el.getAttribute('data-lx');
+    if (v) return v === 'sw' || v === 'en' ? v : null;
+    return el.parentElement ? langOf(el.parentElement) : cur;
+  }
+  function attrsOf(el) { var l = attrLang(el); if (l) { try { doAttrs(el, l); } catch (e) {   } } }
+  function doTree(from) {
+    if (!from) return;
+    var blocks = [], seen = new Set(), tw, t, i, els;
+    function addText(t) {
+      var v = t.nodeValue, b;
+      if (!v || v.length < 2 || (t.__lxc !== undefined && t.__lxc === v)) return;
+      if (v.indexOf('/') < 0 && !/[A-Za-z]/.test(v)) return;
+      b = blockOf(t);
+      if (b && b.nodeType === 1 && !seen.has(b)) { seen.add(b); blocks.push(b); }
+    }
+    if (from.nodeType === 3) addText(from);
+    else if (from.nodeType === 1 || from.nodeType === 9) {
+      tw = doc.createTreeWalker(from, 4, null);
+      while ((t = tw.nextNode())) addText(t);
+      if (from.nodeType === 1) {
+        attrsOf(from);
+        els = from.querySelectorAll(ATTRS);
+        for (i = 0; i < els.length; i++) attrsOf(els[i]);
+      }
+    }
+    for (i = 0; i < blocks.length; i++) {
+      var b = blocks[i], l = langOf(b), runs, r;
+      if (!l) continue;
+      runs = runsIn(b);
+      for (r = 0; r < runs.length; r++) { try { doRun(runs[r], l, b); } catch (e) {   } }
+    }
+  }
+  function restore(from) {
+    var tw = doc.createTreeWalker(from, 4, null), t, list = [], els, i, el, name;
+    while ((t = tw.nextNode())) if (t.__lx !== undefined) list.push(t);
+    list.forEach(function (t) { if (t.nodeValue === t.__lxc) t.nodeValue = t.__lx; t.__lx = undefined; t.__lxc = undefined; });
+    els = from.querySelectorAll('[data-lxh]');
+    for (i = 0; i < els.length; i++) { el = els[i]; el.style.display = el.getAttribute('data-lxh'); el.removeAttribute('data-lxh'); if (!el.getAttribute('style')) el.removeAttribute('style'); }
+    els = from.querySelectorAll(ATTRS);
+    for (i = 0; i < els.length; i++) {
+      el = els[i]; if (!el.__lxa) continue;
+      for (name in el.__lxa) if (el.getAttribute(name) === el.__lxa[name][1]) el.setAttribute(name, el.__lxa[name][0]);
+      el.__lxa = null;
+    }
+  }
+  function flip() {
+    var l = langNow();
+    if (l === cur) return false;
+    busy = true;
+    try { restore(top); cur = l; mark(); doTree(top); } finally { obs.takeRecords(); busy = false; }
+    return true;
+  }
+  function handle(records) {
+    if (busy) return;
+    if (flip()) return;
+    busy = true;
+    try {
+      for (var i = 0; i < records.length; i++) {
+        var r = records[i], j, nd;
+        if (r.type === 'childList') { if (r.addedNodes.length) wake(r.target); for (j = 0; j < r.addedNodes.length; j++) { nd = r.addedNodes[j]; if (nd.isConnected !== false) doTree(nd); } }
+        else if (r.type === 'characterData') { wake(r.target); doTree(r.target); }
+        else if (r.type === 'attributes' && r.target.nodeType === 1) {
+          if (r.attributeName === 'data-lx') { restore(r.target); doTree(r.target); } else attrsOf(r.target);
+        }
+      }
+    } finally { obs.takeRecords(); busy = false; }
+  }
+  var obs = new w.MutationObserver(handle);
+  obs.observe(top, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: api.SHOWN.concat(['value', 'label', 'data-lx']) });
+  cssRules(); mark(); doTree(top);
+  doc.addEventListener('DOMContentLoaded', function () { busy = true; try { doTree(top); } finally { obs.takeRecords(); busy = false; } wrapAll(); });
+  ['confirm', 'prompt', 'alert'].forEach(function (name) {
+    var f = w[name];
+    if (typeof f !== 'function') return;
+    w[name] = function (m) { var a = Array.prototype.slice.call(arguments); if (typeof m === 'string') a[0] = core.cut(m, langNow()); return f.apply(w, a); };
+  });
+  function unent(s) { return s.replace(/&(amp|lt|gt|quot|#39);/g, function (m, e) { return e === 'amp' ? '&' : e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'quot' ? '"' : "'"; }); }
+  function ent(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  api.file = function (text, type) {
+    var l = langNow();
+    if (/csv/i.test(type)) return text.replace(/"((?:[^"]|"")*)"/g, function (m, cell) {
+      if (cell.length < 2 || (cell.indexOf('/') < 0 && l === 'sw')) return m;
+      var raw = cell.replace(/""/g, '"'), c = core.cut(raw, l);
+      return c === raw ? m : '"' + c.replace(/"/g, '""') + '"';
+    });
+    if (/excel|html/i.test(type)) return text.replace(/>([^<>]+)</g, function (m, cell) {
+      if (cell.length < 2 || (cell.indexOf('/') < 0 && l === 'sw')) return m;
+      var raw = unent(cell), c = core.cut(raw, l);
+      return c === raw ? m : '>' + ent(c) + '<';
+    });
+    return text;
+  };
+  function wrapAll() {
+    var d0 = w.download, x0 = w.exportBoard;
+    if (typeof d0 === 'function' && !d0.__lx) {
+      w.download = function (blob, name) {
+        var self = this, type = (blob && blob.type) || '';
+        if (!blob || !w.FileReader || !w.TextDecoder || !/csv|ms-excel/i.test(type)) return d0.apply(self, arguments);
+        var fr = new w.FileReader();
+        fr.onload = function () {
+          var out = blob;
+          try { out = new w.Blob([api.file(new w.TextDecoder('utf-8', { ignoreBOM: true }).decode(fr.result), type)], { type: type }); }
+          catch (e) {   }
+          d0.call(self, out, name);
+        };
+        fr.onerror = function () { d0.call(self, blob, name); };
+        fr.readAsArrayBuffer(blob);
+      };
+      w.download.__lx = 1;
+    }
+    if (typeof x0 === 'function' && !x0.__lx) {
+      w.exportBoard = function (id) {
+        var b = w.BOARDS && w.BOARDS[id], t0 = b && typeof b.title === 'string' ? b.title : null;
+        if (t0 !== null) b.title = core.cut(t0, langNow());
+        try { return x0.apply(this, arguments); } finally { if (t0 !== null) b.title = t0; }
+      };
+      w.exportBoard.__lx = 1;
+    }
+  }
+  api.now = function () { handle(obs.takeRecords()); };
+  api.flip = flip;
+  api.on = true;
+}
+if (typeof module === 'object' && module.exports) module.exports = api;
+else if (root) { root.LX = api; try { install(root); } catch (e) {   } }
+})(typeof window !== 'undefined' ? window : this);
+/*LX-CALLS-END*/</script>
 </head>
 <body>
 
@@ -415,14 +1022,14 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
   <!-- Shown only if the server does not answer. Without it the officer has a blue screen, no
        message, and nothing to press -- so they restart the app over and over instead. -->
   <div id="bootErr" class="hide" style="max-width:300px;text-align:center;color:#fff;padding:0 18px">
-    <div style="font-size:14px;line-height:1.5">Mfumo haujajibu kwa sasa. Angalia mtandao, kisha jaribu tena.<br>
-      <span style="color:rgba(255,255,255,.7);font-size:12.5px">The server is not answering. Check your connection, then try again.</span></div>
+    <div style="font-size:14px;line-height:1.5">Mfumo haujajibu kwa sasa. Angalia mtandao, kisha jaribu tena. / The server is not answering. Check your connection, then try again.</div>
     <button class="btn" id="bootRetry" style="margin-top:14px">Jaribu tena / Try again</button>
   </div>
 </div>
 
 <div id="scrRegister" class="center hide">
   <div class="reg-card">
+    <button type="button" class="langBtn onCard" title="Lugha / Language">EN</button>
     <span class="reg-logo mark" id="regMark">
       <svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" y="33" text-anchor="middle" font-size="21" font-weight="800" letter-spacing="-1.4" fill="#3B30E6">HOPE</text><path d="M18 38 A 14 14 0 0 0 46 38" fill="none" stroke="#3B30E6" stroke-width="5" stroke-linecap="round"/></svg>
     </span><img class="reg-logo hide" id="regLogo" alt="">
@@ -432,8 +1039,8 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
     <div class="fld">
       <label>Mimi ni / I am</label>
       <div class="regToggle">
-        <button type="button" class="regToggleBtn on" data-role="officer">Afisa<span>Field officer</span></button>
-        <button type="button" class="regToggleBtn" data-role="leader">Kiongozi<span>Leader</span></button>
+        <button type="button" class="regToggleBtn on" data-role="officer">Afisa / Field officer</button>
+        <button type="button" class="regToggleBtn" data-role="leader">Kiongozi / Leader</button>
       </div>
     </div>
     <div class="fld"><label>Namba ya simu / Phone number</label><input id="regPhone" placeholder="0712345678" type="tel">
@@ -493,7 +1100,7 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
            owner, 12 Dec 2026. It let a leader's handset enter the HOPE Loan sandbox with an admin code; the portal keeps its own switch. -->
       <button type="button" class="logoutBtn hide" id="logoutBtn" title="Toka / Log out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></button>
     </div>
-    <div class="searchbar" style="margin:10px 0 0"><input id="listQ" placeholder="Tafuta jina / namba&#x2026; (kwenye orodha zote)"></div>
+    <div class="searchbar" style="margin:10px 0 0;display:flex;gap:8px"><input id="listQ" placeholder="Tafuta jina / namba&#x2026; (kwenye orodha zote)"><button type="button" class="langBtn" title="Lugha / Language">EN</button></div>
     <div class="tabs" id="tabs">
       <button data-v="today">Leo</button>
       <button data-v="tomorrow">Kesho</button>
@@ -512,17 +1119,17 @@ main.body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 1
     <div class="daystrip hide" id="dayStrip">
       <!-- A bike officer's own summary (drawBikeStrip_): shown INSTEAD of the team figures below, never beside them. -->
       <span class="ds-tag bk" id="bkTag">Leo</span>
-      <span class="bk">Wateja <b id="bkCust">&mdash;</b></span>
+      <span class="bk"><span>Wateja</span> <b id="bkCust">&mdash;</b></span>
       <span class="ds-dot bk">&middot;</span>
-      <span class="bk">Deni <b id="bkDeni">&mdash;</b></span>
+      <span class="bk"><span>Deni</span> <b id="bkDeni">&mdash;</b></span>
       <span class="ds-dot bk">&middot;</span>
-      <span class="bk">Marejesho <b id="bkRec">&mdash;</b></span>
+      <span class="bk"><span>Marejesho</span> <b id="bkRec">&mdash;</b></span>
       <span class="ds-dot bk">&middot;</span>
       <span class="bk">Rec <b id="bkPct">&mdash;</b></span>
       <span class="ds-tag" id="dsTag">Leo</span>
-      <span>Col leo <b id="dsCol">&mdash;</b></span>
-      <span>Kesho <b id="dsKesho">&mdash;</b></span>
-      <span>Wiki <b id="dsWeek">&mdash;</b></span>
+      <span><span>Col leo</span> <b id="dsCol">&mdash;</b></span>
+      <span><span>Kesho</span> <b id="dsKesho">&mdash;</b></span>
+      <span><span>Wiki</span> <b id="dsWeek">&mdash;</b></span>
       <span class="ds-dot">&middot;</span>
       <span>Sales <b id="dsSales">&mdash;</b></span>
       <span class="ds-dot">&middot;</span>
@@ -658,7 +1265,7 @@ function callStarsPaint_(d){
   if (!el) return;
   var n = d ? d.stars : null, L = n == null ? null : STAR_LEVELS_[n];
   if (!L) { el.classList.add('hide'); el.innerHTML = ''; el.onclick = null; return; }
-  el.innerHTML = '<span class="in"><span class="st">' + starsRow_(n, L.c, 'rgba(255,255,255,.22)') + '</span><span class="sub" style="color:' + L.c + '">' + esc(L.sw) + '</span></span>';
+  el.innerHTML = '<span class="in"><span class="st">' + starsRow_(n, L.c, 'rgba(255,255,255,.22)') + '</span><span class="sub" style="color:' + L.c + '">' + esc(L.sw + ' / ' + L.en) + '</span></span>';
   el.title = L.sw + ' / ' + L.en;
   el.classList.remove('hide');
   el.onclick = function(){ starsCardOpen_(d); };
@@ -698,12 +1305,12 @@ function starsCardHtml_(d){
   var n = d.stars, L = STAR_LEVELS_[n], lines = '', aspects = '', fill = 0, mark = 50, markLbl = '';
   var num1 = function(v){ return (Math.round(Number(v) * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }); };
   if (d.starsBasis === 'avg' && d.starsAvg != null) {
-    lines = '<div class="sp-l">Leo umeongea na wateja <b>' + money(d.starsOwn) + '</b> <span>Today you talked to ' + money(d.starsOwn) + ' customers</span></div>'
-      + '<div class="sp-l">Wastani wa maafisa ' + money(d.starsN) + ' wanaopiga leo: <b>' + num1(d.starsAvg) + '</b> <span>The average of the ' + money(d.starsN) + ' officers calling today: ' + num1(d.starsAvg) + '</span></div>'
-      + '<div class="sp-l">Uko <b>' + money(d.starsPct) + '%</b> ya wastani <span>You are at ' + money(d.starsPct) + '% of the average</span></div>';
+    lines = '<div class="sp-l">Leo umeongea na wateja <b>' + money(d.starsOwn) + '</b> / Today you talked to <b>' + money(d.starsOwn) + '</b> customers</div>'
+      + '<div class="sp-l">Wastani wa maafisa ' + money(d.starsN) + ' wanaopiga leo: <b>' + num1(d.starsAvg) + '</b> / The average of the ' + money(d.starsN) + ' officers calling today: <b>' + num1(d.starsAvg) + '</b></div>'
+      + '<div class="sp-l">Uko <b>' + money(d.starsPct) + '%</b> ya wastani / You are at <b>' + money(d.starsPct) + '%</b> of the average</div>';
     fill = Math.max(0, Math.min(200, Number(d.starsPct) || 0)) / 2; mark = 50; markLbl = 'wastani / average';
   } else if (d.starsBasis === 'week' && d.starsPct != null) {
-    lines = '<div class="sp-l">Wiki iliyopita timu zako zilifikia <b>' + num1(d.starsPct) + '%</b> ya malengo <span>Last week your teams reached ' + num1(d.starsPct) + '% of target</span></div>'
+    lines = '<div class="sp-l">Wiki iliyopita timu zako zilifikia <b>' + num1(d.starsPct) + '%</b> ya malengo / Last week your teams reached <b>' + num1(d.starsPct) + '%</b> of target</div>'
       + '<div class="sp-l"><span>Wastani wa mauzo, makusanyo na marejesho / The average of sales, collection and recovery</span></div>';
     fill = Math.max(0, Math.min(150, Number(d.starsPct) || 0)) / 1.5; mark = 100 / 1.5; markLbl = 'lengo / target';
     // an answer with the percentage but none of the three (a handset's cache from before this existed, or a boot it
@@ -712,7 +1319,7 @@ function starsCardHtml_(d){
   }
   return '<div class="sp-card" role="dialog" aria-label="Nyota / Stars">'
     + '<div class="sp-stars">' + starsRow_(n, L.k, '#E2E8F0') + '</div>'
-    + '<div class="sp-level" style="color:' + L.k + '">' + esc(L.sw) + ' <span>/ ' + esc(L.en) + '</span></div>'
+    + '<div class="sp-level" style="color:' + L.k + '">' + esc(L.sw) + ' / ' + esc(L.en) + '</div>'
     + '<div class="sp-lvl" id="spLvl"></div>'
     + lines
     + (lines ? '<div class="sp-bar"><i style="width:' + fill.toFixed(1) + '%;background:' + L.k + '"></i><b style="left:' + mark.toFixed(1) + '%"></b></div>'
@@ -746,9 +1353,10 @@ var PT_ = { at: 0, data: null, seq: 0 };
 var PT_SOURCES_ = [['calls', 'Simu / Calls'], ['checklist', 'Kazi / Tasks'], ['followup', 'Ufuatiliaji / Follow-up'], ['performance', 'Utendaji / Performance']];
 function ptName_(src){ for (var i = 0; i < PT_SOURCES_.length; i++) if (PT_SOURCES_[i][0] === src) return PT_SOURCES_[i][1]; return String(src); }
 function ptNum_(v){ return v == null || !isFinite(Number(v)) ? '\u2014' : money(v); }
-function ptNeed_(need){ return need ? ptName_(need.source) + ' ' + ptNum_(need.min) + '+' : ''; }
+/* a condition of the next level, in ONE language (`en`) each time: the line it goes into holds both halves, and a two-field name inside a half would be read as a second pair */
+function ptNeed_(need, en){ if (!need) return ''; var two = ptName_(need.source).split(' / '); return two[en && two.length > 1 ? 1 : 0] + ' ' + ptNum_(need.min) + '+'; }
 function pointsHtml_(p, colour){
-  var head = '<div class="sp-pts-h">Pointi wiki hii <span>/ Points this week</span></div>';
+  var head = '<div class="sp-pts-h">Pointi wiki hii / Points this week</div>';
   if (!p) return head + '<div class="sp-pl"><span>Inapakia... / Loading...</span></div>';
   if (p.err) return head + '<div class="sp-pl"><span>Pointi hazikupatikana. Funga, kisha gusa nyota tena. / Your points could not be loaded. Close this, then tap the stars again.</span></div>';
   var i, src, rows = '', bar = '', next = '';
@@ -761,13 +1369,13 @@ function pointsHtml_(p, colour){
   }
   var n = p.next;
   if (n && (n.gap > 0 || !n.need)) {
-    var more = n.need ? ' + ' + ptNeed_(n.need) : '', far = n.gap > 0;
+    var far = n.gap > 0;
     if (p.total != null) bar = '<div class="sp-pbar"><i style="width:' + Math.max(0, Math.min(100, 100 * (Number(p.total) || 0) / (Number(n.min) || 1))).toFixed(1) + '%;background:' + colour + '"></i></div>';
-    next = '<div class="sp-pl">Inayofuata: <b>' + esc(n.level) + '</b> ukifika ' + money(n.min) + (far ? ' (bado ' + money(n.gap) + ')' : '') + esc(more)
-      + ' <span>Next: ' + esc(n.level) + ' at ' + money(n.min) + (far ? ' (' + money(n.gap) + ' to go)' : '') + esc(more) + '</span></div>';
+    next = '<div class="sp-pl">Inayofuata: <b>' + esc(n.level) + '</b> ukifika ' + money(n.min) + (far ? ' (bado ' + money(n.gap) + ')' : '') + (n.need ? ' + ' + esc(ptNeed_(n.need)) : '')
+      + ' / Next: <b>' + esc(n.level) + '</b> at ' + money(n.min) + (far ? ' (' + money(n.gap) + ' to go)' : '') + (n.need ? ' + ' + esc(ptNeed_(n.need, true)) : '') + '</div>';
   }
   var locked = (p.locked || []).map(function(l){
-    return '<div class="sp-pl"><span>' + esc(l.level) + ' inahitaji pia ' + esc(ptNeed_(l.need)) + ' / ' + esc(l.level) + ' also needs ' + esc(ptNeed_(l.need)) + '</span></div>';
+    return '<div class="sp-pl"><span>' + esc(l.level) + ' inahitaji pia ' + esc(ptNeed_(l.need)) + ' / ' + esc(l.level) + ' also needs ' + esc(ptNeed_(l.need, true)) + '</span></div>';
   }).join('');
   var late = p.states && p.states.calls === 'late' ? '<div class="sp-pl"><span>Simu hazikuhesabika sasa hivi / Calls could not be counted just now</span></div>' : '';
   return head + top + bar + rows + next + locked + late + '<div class="sp-pl"><span>Wiki hii hadi sasa; inaisha Jumapili. / This week so far; it ends on Sunday.</span></div>';
@@ -785,7 +1393,7 @@ function ptLevelHtml_(p){
   var first = !p.level && p.next && p.next.level;
   if (!p.level && !first) return '';
   return '<span>Ngazi yako wiki hii / Your level this week</span> <b>'
-    + (p.level ? esc(p.level) : 'Chini ya ' + esc(first) + ' <small>Below ' + esc(first) + '</small>') + '</b>';
+    + (p.level ? esc(p.level) : 'Chini ya ' + esc(first) + ' / Below ' + esc(first)) + '</b>';
 }
 function pointsShow_(colour){
   var seq = ++PT_.seq;
@@ -1412,7 +2020,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-27-a';
+var CALL_BUILD = '2026-12-28-a';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -1711,6 +2319,23 @@ $all('.regToggleBtn').forEach(function(b){
     $('#regCodeWrap').classList.toggle('hide', regRole==='officer');
   };
 });
+/* THE LANGUAGE SWITCH (the owner, 28 Dec 2026: "multi language switch on top is one that works"): EN / SW beside the search box and on the sign-in card.
+   The page opens in English and a press is remembered on this phone (the portal's own key). The words are the cutter's, in the head of this page. */
+function langShow_(){
+  var w = S.lang === 'sw' ? 'SW' : 'EN';
+  Array.prototype.forEach.call(document.querySelectorAll('.langBtn'), function(b){ b.textContent = w; });
+}
+try { S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en'; } catch (e) { S.lang = 'en'; }
+Array.prototype.forEach.call(document.querySelectorAll('.langBtn'), function(b){
+  b.onclick = function(){
+    S.lang = S.lang === 'sw' ? 'en' : 'sw';
+    try { localStorage.setItem('hopeLang2', S.lang); } catch (e) { /* no storage: this visit only */ }
+    langShow_();
+    if (window.LX && LX.flip) LX.flip();
+  };
+});
+langShow_();
+
 $('#regBtn').onclick = function(){
   // Name and team are no longer typed by the officer -- name comes from HR's staff registry
   // (resolved from the staff ID + phone below), team from the code. Typing either was how
@@ -2042,7 +2667,7 @@ function claudianLater_(){
         if (!S.entered) { CLAUDIAN_ASKED_ = false; return; }
         var sc = document.createElement('script');
         sc.src = (window.HC_API_BASE || '') + '/mod/claudian.js?v=' + encodeURIComponent(CALL_BUILD);
-        sc.onload = function(){ try { if (S.entered && window.ClaudianPMO) ClaudianPMO.mount({ host: 'call', z: 38, base: window.HC_API_BASE || '', device: function(){ return DEV; }, person: function(){ return S.boot && S.boot.name ? String(S.boot.name) : ''; }, lang: function(){ return 'sw'; } }); } catch(e){} };
+        sc.onload = function(){ try { if (S.entered && window.ClaudianPMO) ClaudianPMO.mount({ host: 'call', z: 38, base: window.HC_API_BASE || '', device: function(){ return DEV; }, person: function(){ return S.boot && S.boot.name ? String(S.boot.name) : ''; }, lang: function(){ return S.lang === 'sw' ? 'sw' : 'en'; } }); } catch(e){} };
         sc.onerror = function(){ CLAUDIAN_ASKED_ = false; };      // the next time the officer comes in, it asks again
         document.head.appendChild(sc);
       } catch(e){}
@@ -2133,8 +2758,7 @@ function enterApp(d){
   if (canSwap) {
     $('#swapBtn').title = (d.systemOpen === true || d.systemAdmin === true)
       ? 'Nenda kwenye mfumo / Switch to the system'
-      : 'Mfumo umefungwa kwa sasa — utahitaji msimbo wa admin. '
-        + '/ The system is closed for now — an admin code is needed.';
+      : 'Mfumo umefungwa kwa sasa — utahitaji msimbo wa admin. / The system is closed for now — an admin code is needed.';
   }
   /* The car: a driver's own page (handbook Part 279), or the teams' cars to look at for the admin and a Fleet tick (Part 281). Set both ways round: a mark or a tick taken off has taken the button off
      at the next start. */
@@ -2335,7 +2959,7 @@ function drawSummary_(d, stale, atMs){
      told apart by whoever presses and holds it. */
   var td = d.totalDef, dw = $('#dsDefWrap');
   $('#dsDef').textContent = td ? mc_(td.num, true) : '\u2014';
-  if (dw) dw.title = td ? ('Deni jumla / Total default \u00B7 deki ya ' + (td.date || '') + (td.isToday ? '' : ' (si ya leo / not today\'s)')) : '';
+  if (dw) dw.title = td ? ('Deni jumla \u00B7 deki ya ' + (td.date || '') + (td.isToday ? '' : ' (si ya leo)') + ' / Total default \u00B7 deck of ' + (td.date || '') + (td.isToday ? '' : ' (not today\'s)')) : '';
   /* Figures kept from another day are still shown -- they are the last true thing the officer
      was told -- but never as today's. The tag is the only honest place to say so. */
   $('#dayStrip').classList.toggle('stale', !!stale);
@@ -2787,7 +3411,7 @@ function fetchSource_(src, showSpinner, onFail){
   }).catch(function(e){
     if (myId !== S.reqId || LIST_SOURCE[S.view] !== src) return;
     if (onFail && S.cache[src]){ if (want === xdScope_()) onFail(); return; }
-    if (showSpinner) $('#body').innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>';
+    if (showSpinner) $('#body').innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b><div>' + esc(String(e)) + '</div></div>';
   });
 }
 $('#listQ').addEventListener('input', function(){
@@ -2927,7 +3551,7 @@ function bellDraw(){
     + (!d && S.notifErr ? '<div class="empty"><b>' + esc(S.notifErr) + '</b>'
         + 'Funga na ugusa kengele tena. / Close this and tap the bell again.</div>'
       : !d ? '<div class="center" style="padding:30px 0"><div class="sk"></div></div>'
-      : !d.items.length ? '<div class="empty"><b>Hakuna taarifa mpya.</b>Nothing new yet.</div>'
+      : !d.items.length ? '<div class="empty"><b>Hakuna taarifa mpya. / Nothing new yet.</b></div>'
       : d.items.map(function(x){
           /* AN ITEM THAT NAMES A CUSTOMER OPENS THAT CUSTOMER'S CARD WHEN IT IS TAPPED (handbook Part 194). Nothing is asked here: the list the bell already drew carries the REF of each item;
              the card is asked for by the tap (bellCard_), and an item with no REF is only read. */
@@ -3011,7 +3635,7 @@ function drawList(){
   body.innerHTML = banner
     + (searching ? '<div class="hint" style="color:var(--mut);font-size:12px;margin-bottom:8px">Matokeo ya utafutaji \u2014 orodha zote / results across every list</div>' : '')
     + listNote_()
-    + '<div id="listRows">' + (S.rows.length ? S.rows.map(function(r){ return rowHtml(r, searching); }).join('') : '<div class="empty"><b>Hakuna wateja.</b>' + (searching ? 'Hakuna aliyepatikana.' : emptyWhy_(S.view)) + '</div>') + '</div>'
+    + '<div id="listRows">' + (S.rows.length ? S.rows.map(function(r){ return rowHtml(r, searching); }).join('') : '<div class="empty"><b>Hakuna wateja.</b><div>' + (searching ? 'Hakuna aliyepatikana.' : emptyWhy_(S.view)) + '</div></div>') + '</div>'
     /* HOW OLD IS THE APP YOU ARE HOLDING? Three rounds of "it still isn't fixed" could each
        have been the phone running yesterday's page, and there was no way for anybody -- in the
        field or here -- to tell. document.lastModified is the browser's own record of when it
@@ -3462,7 +4086,7 @@ function wireSheetForm(r){
 var LOCPIN_ICON = '\uD83D\uDCCD', LOCMAP_ICON = '\uD83D\uDDFA\uFE0F';
 var LOCPIN_GOOD_M = 25, LOCPIN_OK_M = 100, LOCPIN_WAIT_MS = 20000, LOCHIST_WARN_M = 100;
 var CUSTLOC_LS = 'hcCustLoc', CUSTLOC_KEEP = 300;
-function locWho_(party){ return party === 'G' ? { sw: 'mdhamini', en: 'guarantor' } : { sw: 'mteja', en: 'customer' }; }
+function locWho_(party){ return party === 'G' ? { sw: 'mdhamini', en: 'guarantor', En: 'Guarantor' } : { sw: 'mteja', en: 'customer', En: 'Customer' }; }
 function locIcons_(party){
   var w = locWho_(party);
   return '<span class="locicons">'
@@ -3488,7 +4112,7 @@ function custLocPut_(ref, party, loc){
 }
 function locNoteHtml_(loc, party){
   var w = locWho_(party);
-  return '\uD83D\uDCCD Eneo la ' + w.sw + ' limehifadhiwa / Saved: <b>' + Number(loc.lat).toFixed(5) + ', ' + Number(loc.lng).toFixed(5) + '</b>'
+  return '\uD83D\uDCCD Eneo la ' + w.sw + ' limehifadhiwa / ' + w.En + ' location saved: <b>' + Number(loc.lat).toFixed(5) + ', ' + Number(loc.lng).toFixed(5) + '</b>'
     + (loc.acc != null ? ' \u00B1' + esc(loc.acc) + ' m' : '') + (loc.by ? ' \u00B7 ' + esc(loc.by) : '') + (loc.at ? ' \u00B7 ' + esc(loc.at) : '')
     + (loc.hist && loc.hist.length
         ? '<div style="margin-top:4px">\u26A0 Maeneo ' + (loc.hist.length + 1) + ' \u2014 <button type="button" class="linkbtn" id="locHist_' + party + '">angalia historia / view history</button></div>'
@@ -3633,13 +4257,13 @@ function locSave_(r, party, fix, replace){
     if (d.pending){ toast('Ofisi bado haijawasha huduma ya eneo. / The office has not switched locations on yet.', true); return; }
     if (d.exists){
       locAsk_(r.ref, party, 'Eneo la ' + w.sw + ' lipo tayari' + (d.exists.by ? ' (na ' + d.exists.by + (d.exists.at ? ', ' + d.exists.at : '') + ')' : '')
-        + ' \u2014 mita ' + d.exists.distM + ' kutoka ulipo sasa. Libadilishe? / The ' + w.en + '\'s point is already saved, ' + d.exists.distM
+        + ' \u2014 mita ' + d.exists.distM + ' kutoka ulipo sasa. Libadilishe? / The ' + w.en + '\'s point is already saved' + (d.exists.by ? ' (by ' + d.exists.by + (d.exists.at ? ', ' + d.exists.at : '') + ')' : '') + ', ' + d.exists.distM
         + ' m from where you stand. Replace it?', 'Badilisha / Replace', 'Acha / Keep', function(){ locSave_(r, party, fix, true); }, null);
       return;
     }
     if (d.stored){
       custLocPut_(r.ref, party, d.loc); locPaint_(r.ref, party);
-      toast((d.replaced ? 'Eneo la ' + w.sw + ' limebadilishwa' : 'Eneo la ' + w.sw + ' limehifadhiwa') + (d.loc && d.loc.acc != null ? ' (\u00B1' + d.loc.acc + ' m)' : '') + '. / ' + w.en.charAt(0).toUpperCase() + w.en.slice(1) + ' location saved.');
+      toast((d.replaced ? 'Eneo la ' + w.sw + ' limebadilishwa' : 'Eneo la ' + w.sw + ' limehifadhiwa') + (d.loc && d.loc.acc != null ? ' (\u00B1' + d.loc.acc + ' m)' : '') + '. / ' + w.en.charAt(0).toUpperCase() + w.en.slice(1) + ' location saved' + (d.loc && d.loc.acc != null ? ' (\u00B1' + d.loc.acc + ' m)' : '') + '.');
     }
   }).catch(function(e){
     back();
@@ -3670,9 +4294,9 @@ function renderReports(){
     S.repSort = null;
     // An answer that arrives after the person has gone to another tab is kept for the next visit, never drawn over the tab they are on.
     if (S.view === 'reports') drawReports();
-  }).catch(function(e){ if (S.view === 'reports') body.innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b>' + esc(String(e)) + '</div>'; });
+  }).catch(function(e){ if (S.view === 'reports') body.innerHTML = '<div class="empty"><b>Imeshindikana kupakia.</b><div>' + esc(String(e)) + '</div></div>'; });
 }
-var CALL_CAT_LABEL_ = { EXPECTED:'Expected', DEFAULTER:'Defaulter', UNCATEGORIZED:'Uncategorized', OTHER:'Nje ya portfolio' };
+var CALL_CAT_LABEL_ = { EXPECTED:'Expected', DEFAULTER:'Defaulter', UNCATEGORIZED:'Uncategorized', OTHER:'Nje ya portfolio / Outside the portfolio' };
 /* A ZONE AS A LEADER PICKS IT: the zone, and its GMO when Teams & Staff names one ("NORTH - ASHA KIMARO"), as the HR screens show it (handbook Part 306).
    The VALUE of the choice is always the plain zone. */
 function zoneLabel_(d, z){
@@ -3731,7 +4355,7 @@ function toggleReportSort_(key){
 }
 function repSortArrow_(key){
   var s = repSortNow_(); if (s.key !== key) return '';
-  return ' ' + (s.dir === 'desc' ? '▼' : '▲');
+  return '<span> ' + (s.dir === 'desc' ? '▼' : '▲') + '</span>';    // its own element: the column's word beside it still switches language
 }
 function repTh_(key, label, cls){
   return '<th' + (cls ? ' class="' + cls + '"' : '') + ' data-sort-key="' + key + '" style="cursor:pointer;user-select:none" title="Bofya kupanga / Click to sort">'
@@ -3745,7 +4369,7 @@ function repTh_(key, label, cls){
    what could not be had (d.roleNote) above it, and the picture says what red means because the group it is sent to has no foot to read. */
 var ROLE_LOW_TITLE_ = 'Simu chini ya wastani wa cheo hiki / Fewer customers talked to than the average of this role';
 var ROLE_RULE_WORDS_ = 'Cheo chekundu = Simu (wateja walioongea) ni chini ya wastani wa cheo hicho katika kampuni nzima, kwa siku zilezile; wastani ni wa wale waliopiga angalau namba moja ya portfolio, na cheo chenye watu chini ya wawili hakipimwi. '
-  + '/ A red role = fewer customers talked to (Simu) than the average of that role across the whole company, over the same days; the average is of those who rang at least one portfolio number, and a role with fewer than two of them is not measured.';
+  + '/ A red role = fewer customers talked to (Calls) than the average of that role across the whole company, over the same days; the average is of those who rang at least one portfolio number, and a role with fewer than two of them is not measured.';
 function repShown_(rows, role){
   return role ? (rows || []).filter(function(u){ return K_(String(u.position || 'Officer')) === role; }) : (rows || []);
 }
@@ -3805,7 +4429,7 @@ function saveJpgBlob_(b, name){
         var ok = msg && String(msg).indexOf('OK') === 0;
         toast(ok ? 'Imehifadhiwa Downloads. / Saved to Downloads.'
                  : ('Imeshindikana kuhifadhi. / Could not save. ' + (msg || '')), !ok);
-      } catch (e) { toast('Imeshindikana kuhifadhi: ' + (e.message || e), true); }
+      } catch (e) { toast('Imeshindikana kuhifadhi. / Could not save. ' + (e.message || e), true); }
     };
     fr.onerror = function(){ toast('Imeshindikana kusoma picha. / Could not read the picture.', true); };
     fr.readAsDataURL(b);
@@ -3993,8 +4617,7 @@ function drawReports(){
      the numbers outside the portfolio, their share; under each talk time, its share of all the talk in the period. A figure the server does not
      know is a dash, never a nought. */
   var tile_ = function(row, pair, value, sub){
-    var cut = pair.indexOf(' / '), sw = cut < 0 ? pair : pair.slice(0, cut), en = cut < 0 ? '' : pair.slice(cut + 3);
-    return '<div class="kpi rp' + row + '"' + (en ? ' title="' + en + '"' : '') + '><div class="k-l">' + sw + '</div>'
+    return '<div class="kpi rp' + row + '"><div class="k-l">' + pair + '</div>'
       + '<div class="k-r"><span class="k-v">' + value + '</span><span class="k-s">' + (sub || '') + '</span></div></div>';
   };
   var talkAll = (Number(t.duration) || 0) + (Number(t.otherDuration) || 0), numsAll = Number(t.calls) || 0;
@@ -4032,7 +4655,7 @@ function drawReports(){
     /* The two lists' chips count what the tiles count: the customers TALKED TO on each list (c.connected: the numbers of that list spoken to, once a day), with the
        share of that list's numbers rung that were reached beside it. They add up, with the uncategorized portfolio numbers, to Simu above; a dash where not known. */
     + (cats.length ? '<div style="display:flex;gap:8px;margin:2px 0 12px;flex-wrap:wrap">' + cats.map(function(c){
-        return '<span class="chip" style="font-size:11.5px">' + esc(CALL_CAT_LABEL_[c.category] || c.category) + ': ' + known_(c.connected)
+        return '<span class="chip" style="font-size:11.5px"><span>' + esc(CALL_CAT_LABEL_[c.category] || c.category) + '</span>: ' + known_(c.connected)
           + (c.connectRatio == null ? '' : ' \u00B7 ' + pct(c.connectRatio) + ' walipatikana') + '</span>';
       }).join('') + '</div>' : '')
     /* The two columns asked for by name: non-portfolio AFTER defaulter, and the share of

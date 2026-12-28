@@ -17,6 +17,9 @@ const stampThisWeek = name => ctx => ctx.addInitScript(key => {
   try { localStorage.setItem(key, d.toISOString().slice(0, 10)); } catch (e) { /* no storage: the page will say so itself */ }
 }, name);
 export const signedInThisWeek = stampThisWeek('hcWeek');
+/* THE PHONE OPENS IN ENGLISH and EN / SW gives Swahili (handbook Part 345). A check written against the Swahili words, and not about the language itself, reads the phone in
+   Swahili: what each language shows is held by call-one-language.mjs. */
+export const speaksSwahili = ctx => ctx.addInitScript(() => { try { localStorage.setItem('hopeLang2', 'sw'); } catch (e) { /* no storage: the page opens in English */ } });
 /* THE PORTAL'S TWIN (public/app.html keeps the same key under `hopeCodeWeek`, stamped by start()): for a check that hands the portal a KEPT code (localStorage hopeCode)
    and is not about the weekly sign-out. A check that types the code, or calls start() itself, needs neither. */
 export const portalSignedInThisWeek = stampThisWeek('hopeCodeWeek');

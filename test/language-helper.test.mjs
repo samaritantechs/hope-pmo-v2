@@ -10,8 +10,8 @@
    what does not yet (the menu's names and the rest): that sentence is held against the page below, and is brought up to date with every screen that is converted. Held here:
      - that what the helper says is what the page does: each sentence is put beside the page's own line, so a change to the switch or the box that leaves the helper
        saying the old thing fails here;
-     - who is sent which: the language card and answer everybody on the portal and never a phone (the phone has no switch); the box's card and answer the holders of
-       either weekly report and nobody else;
+     - who is sent which: the language card and answer everybody, the phone included since handbook Part 345 gave HOPE Calls its own EN / SW; the box's card and answer
+       the holders of either weekly report and nobody else;
      - that a list's NAME never brings the box's card alone: each of the six list names is shared with that list's own card and with nobody else, which is what keeps
        a question about a list with its list;
      - that the ready answers answer their own questions and take nobody else's;
@@ -54,21 +54,22 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   // the button is in the top bar and reads the language the screen is in
   assert.match(CORE, /<button class="btn sm ghost" id="langBtn" title="Lugha \/ Language">/, 'the switch is a button of the top bar');
   assert.ok(CORE.includes("var b = $('#langBtn'); if (b) b.textContent = (S.lang === 'sw') ? 'SW' : 'EN';"), 'it shows EN or SW');
-  assert.match(c.text, /^The portal's EN \/ SW button \(top bar\) sets the language: /);
-  assert.match(e.en.a, /^Press the EN \/ SW button at the top\. /); assert.match(e.sw.a, /^Bonyeza kitufe cha EN \/ SW juu\. /);
+  assert.match(c.text, /^EN \/ SW sets the language: /);
+  assert.match(c.text, /Portal: top bar \(/);
+  assert.match(e.en.a, /^Press EN \/ SW: on the portal at the top, /); assert.match(e.sw.a, /^Bonyeza EN \/ SW: mfumoni ipo juu; /);
   // English opens first, one press gives Swahili, and the device remembers
   assert.ok(CORE.includes("S.lang = (l === 'sw') ? 'sw' : 'en';"), 'anything but a remembered Swahili is English');
   assert.ok(CORE.includes("applyLang(S.lang === 'sw' ? 'en' : 'sw'); store('hopeLang2', S.lang);") && CORE.includes("applyLang(load('hopeLang2'));"), 'the choice is kept on the device at the press and read back at the start');
   assert.match(CORE, /applyLang\(S\.lang === 'sw' \? 'en' : 'sw'\); store\('hopeLang2', S\.lang\); tipShow\(\); langRedraw_\(\); \};/, 'one press is the other language, kept on the device, and the screen is drawn again');
   assert.match(c.text, /English first, one press for Swahili, the device remembers\./);
-  assert.match(e.en.a, /The system opens in English; one press gives Swahili, and your device remembers it\./);
-  assert.match(e.sw.a, /Mfumo hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa chako hukumbuka\./);
+  assert.match(e.en.a, /English opens first, one press gives Swahili, and your device remembers it\./);
+  assert.match(e.sw.a, /Hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa hukumbuka\./);
   // the screen is drawn again, and the switch asks first when a field of the screen holds typing
   assert.ok(CORE.includes('function langRedraw_(){ VC.store = {}; if (S.code && S.me) render(); }'), 'what was remembered in the old language is dropped and the screen is asked for again');
   assert.match(CORE, /\$\('#langBtn'\)\.onclick = function\(\)\{ if \(langTyped_\(\) && !confirm\(t\('Change the language now\? Unsaved typing on this screen will be cleared\.'\)\)\) return; /, 'typing on the screen: asked first');
-  assert.match(c.text, /The screen is redrawn \(it asks first if typing is unsaved\)\./);
-  assert.match(e.en.a, /The screen is drawn again; if something typed is not saved, you are asked first\./);
-  assert.match(e.sw.a, /Skrini huchorwa upya; kama umeandika kitu bila kuhifadhi, unaulizwa kwanza\./);
+  assert.match(c.text, /\(asks first if typing is unsaved; /);
+  assert.match(e.en.a, /On the portal, if something typed is not saved, you are asked first\./);
+  assert.match(e.sw.a, /Mfumoni, kama umeandika kitu bila kuhifadhi, unaulizwa kwanza\./);
   // what follows it so far: the list card of every screen (the core draws it through t()) ...
   assert.ok(CORE.includes("'<div class=\"card-h\">' + t('List') + (S.listHead || '')") && CORE.includes("esc(t('Search this list'))") && CORE.includes("(i===0?t('TOTAL'):cellHtml(tot,c))"), 'the list card of every screen is drawn through t()');
   // ... and, since handbook Part 340, the whole of the leaders' Accommodation tab and of the three Weekly bonus screens: the three files that draw those four screens write no
@@ -85,10 +86,17 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   // helper's sentence is brought up to date in the same commit
   assert.match(CORE, /<script src="\/mod\/lang\.js\?v=[^"]+"><\/script>/, 'the portal loads the switch\'s file');
   assert.match(LANGFILE, /w\.download = function \(blob, name\)/, 'and it rewrites the files the portal saves');
-  assert.ok(!CALLPAGE.includes('mod/lang.js') && !UPLOAD.includes('mod/lang.js'), 'HOPE Calls and the Upload page do not load it yet');
-  assert.match(c.text, /The whole portal follows it, Excel too; Calls, Upload, printed letters and sent messages do not yet\./);
-  assert.match(e.en.a, /The whole portal follows it, its Excel and CSV files too; the Calls app, Upload, printed letters and sent messages do not yet\./);
-  assert.match(e.sw.a, /Mfumo wote hukifuata, hata faili za Excel na CSV; app ya Calls, Upload, barua za kuchapisha na ujumbe unaotumwa bado\./);
+  // HOPE Calls carries the same cutter and its own button, on the sign-in card and beside the search box; the choice is the device's, as on the portal
+  assert.ok(CALLPAGE.includes('/*LX-CALLS-BEGIN*/') && !/<script[^>]+src="[^"]*lang\.js/.test(CALLPAGE), 'HOPE Calls carries the cutter itself (nothing more for a phone to fetch)');
+  assert.ok(CALLPAGE.includes('<button type="button" class="langBtn onCard" title="Lugha / Language">EN</button>'), 'on the sign-in card');
+  assert.match(CALLPAGE, /<input id="listQ"[^\n]*<button type="button" class="langBtn" title="Lugha \/ Language">EN<\/button>/, 'beside the search box');
+  assert.ok(CALLPAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'English first, the same remembered choice');
+  assert.ok(!UPLOAD.includes('mod/lang.js'), 'the Upload page does not load it yet');
+  assert.match(c.text, /HOPE Calls: sign-in card and beside the search box\. Upload, printed letters and sent messages do not follow yet\./);
+  assert.match(e.en.a, /in HOPE Calls on the sign-in card or beside the search box\./);
+  assert.match(e.en.a, /Upload, printed letters and sent messages do not follow yet\./);
+  assert.match(e.sw.a, /kwenye HOPE Calls ipo kwenye kadi ya kuingia au kando ya kisanduku cha kutafuta\./);
+  assert.match(e.sw.a, /Upload, barua za kuchapisha na ujumbe unaotumwa bado\./);
   // the owner's loan words: the helper names exactly the words of the list, in the list's order, in both languages
   assert.ok(LOAN.length >= 2, 'the loan words are read');
   const said = LOAN.slice(0, -1).join(', ');
@@ -144,29 +152,25 @@ test('THE ROLE BOX TEACHING SAYS WHAT THE LISTS DO: where it stands, what it lis
   assert.match(e.sw.a, /Chaguo hubaki ukibadilisha wiki, na huisha ukifungua kichupo kingine\./);
 });
 
-test('WHO IS SENT WHICH: the language teaching everybody on the portal and never a phone; the box\'s teaching the holders of either weekly report and nobody else', () => {
+test('WHO IS SENT WHICH: the language teaching everybody, portal and phone; the box\'s teaching the holders of either weekly report and nobody else', () => {
   const lc = card(LANG_CARD), bc = card(BOX_CARD), le = entry(LANG_ANSWER), be = entry(BOX_ANSWER);
-  assert.deepEqual(lc.tabs, []); assert.equal(lc.where, 'web'); assert.equal(lc.leader, false);
+  assert.deepEqual(lc.tabs, []); assert.equal(lc.where, 'both'); assert.equal(lc.leader, false);
   assert.deepEqual(bc.tabs, ['accomrep', 'pointsrep']); assert.equal(bc.where, 'web'); assert.equal(bc.leader, false);
-  assert.ok(le.portal === true && !le.any && !le.tabs && !le.call, 'the language answer says who it is for once: the portal');
+  assert.ok(le.any === true && !le.portal && !le.tabs && !le.call, 'the language answer says who it is for once: everybody');
   assert.deepEqual(be.tabs, ['accomrep', 'pointsrep']); assert.ok(!be.any && !be.portal && !be.call, 'the box\'s answer says who it is for once: the two reports');
-  for (const who of [ADMIN, CLERK, FINANCE, POINTSHOLDER, HOPEADMIN]) { assert.equal(K.cardAllowed(lc, who), true); assert.equal(faqAllowed(le, who), true); }
-  for (const who of [PHONE_LEADER, PHONE_OFFICER]) {
-    assert.equal(K.cardAllowed(lc, who), false, 'the phone has no switch: no card'); assert.equal(faqAllowed(le, who), false, 'and no ready answer');
-    assert.equal(K.cardAllowed(bc, who), false); assert.equal(faqAllowed(be, who), false);
-  }
+  for (const who of [ADMIN, CLERK, FINANCE, POINTSHOLDER, HOPEADMIN, PHONE_LEADER, PHONE_OFFICER]) { assert.equal(K.cardAllowed(lc, who), true); assert.equal(faqAllowed(le, who), true); }
+  for (const who of [PHONE_LEADER, PHONE_OFFICER]) { assert.equal(K.cardAllowed(bc, who), false); assert.equal(faqAllowed(be, who), false); }
   for (const who of [ADMIN, FINANCE, POINTSHOLDER]) { assert.equal(K.cardAllowed(bc, who), true); assert.equal(faqAllowed(be, who), true); }
   for (const who of [CLERK, HOPEADMIN]) { assert.equal(K.cardAllowed(bc, who), false, 'not for a person without a weekly report'); assert.equal(faqAllowed(be, who), false); }
-  // and the phone really has no switch: it hands the helper Swahili, always (so a card that sends a phone to a button it does not have would be a lie)
-  assert.match(CALLPAGE, /ClaudianPMO\.mount\(\{ host: 'call'[^\n]*lang: function\(\)\{ return 'sw'; \}/, 'HOPE Calls hands the helper Swahili');
-  assert.ok(!/id="langBtn"/.test(CALLPAGE), 'and has no language button');
+  // and the phone's helper speaks the language of the phone's own switch
+  assert.match(CALLPAGE, /ClaudianPMO\.mount\(\{ host: 'call'[^\n]*lang: function\(\)\{ return S\.lang === 'sw' \? 'sw' : 'en'; \}/, 'HOPE Calls hands the helper its own language');
 });
 
 test('THE CARDS ARE FOUND BY THE WORDS PEOPLE USE, and a list\'s name alone never brings the box\'s card', () => {
   // the language card: the ways a person asks to change it, and that some screens still show both
   for (const q of ['Nabadilishaje lugha ya mfumo?', 'How do I change the language to Swahili?', 'Kwa nini skrini nyingine bado zina lugha mbili?', 'Why do some screens still show both languages?', 'where is the EN / SW button']) {
     for (const who of [ADMIN, CLERK, FINANCE]) assert.ok(sent(who, q).includes(LANG_CARD), JSON.stringify(q) + ' finds the language card: ' + sent(who, q).join(', '));
-    for (const who of [PHONE_LEADER, PHONE_OFFICER]) assert.ok(!sent(who, q).includes(LANG_CARD), 'never on the phone: ' + q);
+    for (const who of [PHONE_LEADER, PHONE_OFFICER]) assert.ok(sent(who, q).includes(LANG_CARD), 'on the phone too: ' + q + ': ' + sent(who, q).join(', '));
   }
   // the box's card: the owner's own way of naming it finds it FIRST, with the list's own card beside it
   const own = sent(FINANCE, 'Role sorter kwenye orodha ya pointi inafanyaje kazi?');
@@ -207,7 +211,7 @@ test('WITH THE AI OFF: each ready answer answers its own two questions, the olde
     for (const who of [ADMIN, CLERK, FINANCE]) assert.equal(best(who, entry(LANG_ANSWER)[l].q), LANG_ANSWER, 'the language answer, ' + l);
     for (const who of [ADMIN, FINANCE, POINTSHOLDER]) assert.equal(best(who, entry(BOX_ANSWER)[l].q), BOX_ANSWER, 'the box\'s answer, ' + l);
     for (const who of [CLERK, HOPEADMIN, PHONE_LEADER, PHONE_OFFICER]) assert.ok(!offered(who, entry(BOX_ANSWER)[l].q).includes(BOX_ANSWER), 'the box\'s answer is neither given nor offered to a person without a weekly report, ' + l);
-    for (const who of [PHONE_LEADER, PHONE_OFFICER]) assert.ok(!offered(who, entry(LANG_ANSWER)[l].q).includes(LANG_ANSWER), 'the language answer is neither given nor offered on the phone, ' + l);
+    for (const who of [PHONE_LEADER, PHONE_OFFICER]) assert.equal(best(who, entry(LANG_ANSWER)[l].q), LANG_ANSWER, 'the language answer, on the phone too, ' + l);
     // the neighbours keep their own questions
     assert.equal(best(FINANCE, entry('weekly-bonus')[l].q), 'weekly-bonus', 'the weekly bonus answer still answers its own question, ' + l);
     assert.equal(best(FINANCE, entry('accom-supervise')[l].q), 'accom-supervise', 'the supervising answer still answers its own, ' + l);
@@ -226,7 +230,7 @@ test('STAFF READ NOTHING HERE THEY MUST NOT, and the helper names no person: rol
     assert.deepEqual(findWords(t, DATA_WORDS), [], 'a word of the phone\'s readings: ' + t.slice(0, 60));
     assert.ok(!/\d{4,}/.test(t), 'no figure of a person or of the company: ' + t.slice(0, 60));
   }
-  // the only capitals that could be read as names are the two roles of the example, the words of the buttons and the three loan words
+  // the only capitals that could be read as names are the two roles of the example, the words of the buttons, HOPE Calls' own name and the three loan words
   const caps = new Set(texts.join(' ').match(/\b[A-Z]{2,}\b/g) || []);
-  assert.deepEqual([...caps].filter(w => !['EN', 'SW', 'GMO', 'MANAGER', 'CSV', 'JPG'].includes(w)), [], 'an unexpected word in capitals');
+  assert.deepEqual([...caps].filter(w => !['EN', 'SW', 'HOPE', 'GMO', 'MANAGER', 'CSV', 'JPG'].includes(w)), [], 'an unexpected word in capitals');
 });

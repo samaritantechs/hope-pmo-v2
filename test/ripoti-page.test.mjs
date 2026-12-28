@@ -49,9 +49,10 @@ function drawn(d, state = {}) {
   vm.runInContext(CALL.slice(i, j) + '\n' + CALL.slice(k, l) + '\n' + fnText(CALL, 'drawReports'), sb, { filename: 'call.html (Ripoti)' });
   vm.runInContext('drawReports()', sb);
   const html = els['#body'].innerHTML;
-  // a THIN widget: its name on one line and, under it, the figure with what it is a figure of beside it; the English name is the tile's title
-  const tiles = [...html.matchAll(/<div class="kpi rp(\d)" title="([^"]*)"><div class="k-l">([^<]*)<\/div><div class="k-r"><span class="k-v">([^<]*)<\/span><span class="k-s">([^<]*)<\/span><\/div><\/div>/g)]
-    .map(m => ({ row: Number(m[1]), sw: m[3], en: m[2], v: m[4], s: m[5] }));
+  // a THIN widget: its name on one line and, under it, the figure with what it is a figure of beside it; the name holds both languages ("Swahili / English") and the page's
+  // EN / SW switch shows one of them (handbook Part 345)
+  const tiles = [...html.matchAll(/<div class="kpi rp(\d)"><div class="k-l">([^<]*)<\/div><div class="k-r"><span class="k-v">([^<]*)<\/span><span class="k-s">([^<]*)<\/span><\/div><\/div>/g)]
+    .map(m => { const i = m[2].indexOf(' / '); return { row: Number(m[1]), sw: m[2].slice(0, i), en: m[2].slice(i + 3), v: m[3], s: m[4] }; });
   const at = s => html.indexOf(s);
   return { html, tiles, at, wired: Object.keys(els).filter(s => typeof els[s].onchange === 'function' || typeof els[s].onclick === 'function').sort() };
 }
@@ -82,8 +83,8 @@ test('RIPOTI IS SIX WIDGETS IN THREE ROWS OF TWO, IN THE OWNER\'S ORDER (the pag
   assert.match(CALL, /\n\.kpis\.rp \.kpi \.k-l\{font-size:9\.5px;[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/);
   assert.match(CALL, /\n\.kpis\.rp \.kpi \.k-r\{display:flex;align-items:baseline;justify-content:space-between;gap:6px;white-space:nowrap;margin-top:1px\}/, 'the figure and what it is a figure of share ONE line');
   assert.match(CALL, /\n\.kpis\.rp \.kpi \.k-v\{font-size:16px;/, 'a figure of 16 px where the first form had 22');
-  assert.ok(!/class="k-e"/.test(r.html) && !/\.k-e\{/.test(CALL), 'no line of its own for the second language: the English name is the title, the sentence under the table says the rule in both');
-  assert.equal((r.html.match(/<div class="kpi rp\d" title="[^"]+"><div class="k-l">[^<]+<\/div><div class="k-r"><span class="k-v">[^<]+<\/span><span class="k-s">[^<]*<\/span><\/div><\/div>/g) || []).length, 6, 'every widget is exactly two lines');
+  assert.ok(!/class="k-e"/.test(r.html) && !/\.k-e\{/.test(CALL), 'no line of its own for the second language: one label, shown in the language of the switch');
+  assert.equal((r.html.match(/<div class="kpi rp\d"><div class="k-l">[^<]+ \/ [^<]+<\/div><div class="k-r"><span class="k-v">[^<]+<\/span><span class="k-s">[^<]*<\/span><\/div><\/div>/g) || []).length, 6, 'every widget is exactly two lines');
   // each row its own colour down the left edge
   assert.match(CALL, /\n\.kpis\.rp \.kpi\{padding:6px 9px 6px 9px;min-width:0;border-left:3px solid var\(--b500\)\}\n\.kpis\.rp \.kpi\.rp2\{border-left-color:var\(--ok\)\}\n\.kpis\.rp \.kpi\.rp3\{border-left-color:#D97706\}/);
   // the picture the JPG button makes keeps the three rows of two, and leaves the explaining lines (and the empty foot they stood in) out
@@ -92,7 +93,7 @@ test('RIPOTI IS SIX WIDGETS IN THREE ROWS OF TWO, IN THE OWNER\'S ORDER (the pag
   // the officers' table and the two list chips are as they were (handbook Part 186)
   assert.ok(r.html.includes('<td class="r">3<div style="color:var(--soft);font-size:10px">11 maj.</div></td>'), 'Simu with the portfolio dials under it');
   assert.ok(r.html.includes('<td class="r" style="color:var(--ok)">2</td><td class="r">1</td>'), 'COL and REC are the customers talked to by list');
-  assert.ok(r.html.includes('Expected: 2 ' + String.fromCharCode(0xB7) + ' 67% walipatikana') && r.html.includes('Defaulter: 1 ' + String.fromCharCode(0xB7) + ' 50% walipatikana'), 'the two list chips');
+  assert.ok(r.html.includes('<span>Expected</span>: 2 ' + String.fromCharCode(0xB7) + ' 67% walipatikana') && r.html.includes('<span>Defaulter</span>: 1 ' + String.fromCharCode(0xB7) + ' 50% walipatikana'), 'the two list chips');
   assert.deepEqual(r.wired, ['#repFrom', '#repJpg', '#repRole', '#repTeam', '#repTo', '#repZone'], 'the pickers and the picture button are wired as before');
 });
 
@@ -135,7 +136,7 @@ test('A FIGURE NOBODY KNOWS IS A DASH WITH NOTHING UNDER IT, AND A DAY WITH NO C
     byCategory: [{ category: 'EXPECTED', connected: null, connectRatio: null }] });
   assert.deepEqual(unknown.tiles[1], { row: 1, sw: NAMES[1], en: 'Customers talked to', v: DASH, s: '' }, 'Simu is a dash and Reached is not printed');
   assert.deepEqual(unknown.tiles[0], { row: 1, sw: NAMES[0], en: 'Portfolio dials', v: '11', s: 'kwa namba 5' }, 'the dials are still shown');
-  assert.ok(unknown.html.includes('<td class="r">' + DASH + '<div style="color:var(--soft);font-size:10px">11 maj.</div></td>') && unknown.html.includes('Expected: ' + DASH + '</span>'), 'and a dash in the cells and on the chip');
+  assert.ok(unknown.html.includes('<td class="r">' + DASH + '<div style="color:var(--soft);font-size:10px">11 maj.</div></td>') && unknown.html.includes('<span>Expected</span>: ' + DASH + '</span>'), 'and a dash in the cells and on the chip');
   // nothing was rung in the period
   const none = drawn({ ...ANSWER, totals: { dials: 0, calls: 0, duration: 0, otherDuration: 0, portfolio: 0, nonPortfolio: 0, connected: 0, ratio: 0, pfCalls: 0, pfDials: 0 }, users: [], byCategory: [] });
   assert.deepEqual(none.tiles.map(t => [t.v, t.s]), [['0', 'kwa namba 0'], ['0', ''], [DASH, ''], ['0:00', ''], ['0', ''], ['0:00', '']], 'noughts for what was counted, a dash for a share of nothing, and no percentage under any of them');
@@ -169,7 +170,7 @@ test('RIPOTI DRAWS THE CUSTOMERS TALKED TO AS SIMU AND THE PORTFOLIO DIALS AS MA
   assert.ok(RIPOTI.includes("known_(u.pfExpected) + '</td><td class=\"r\">' + known_(u.pfDefaulter) + '</td>'"), 'COL and REC are the customers talked to by list');
   assert.ok(!/money\(u\.calls\)|money\(u\.dials\)|money\(u\.expected\)|money\(u\.defaulter\)/.test(RIPOTI), 'no cell prints the old counts');
   // the two list chips under the widgets count the same thing: the customers talked to on that list, never the numbers rung
-  assert.ok(RIPOTI.includes("esc(CALL_CAT_LABEL_[c.category] || c.category) + ': ' + known_(c.connected)"), 'a list chip is the customers talked to on that list');
+  assert.ok(RIPOTI.includes("esc(CALL_CAT_LABEL_[c.category] || c.category) + '</span>: ' + known_(c.connected)"), 'a list chip is the customers talked to on that list');
   assert.ok(!/money\(c\.calls\)|money\(c\.dials\)/.test(RIPOTI), 'no chip prints the numbers rung or the dials');
   // a figure the server does not know is a dash, never a nought
   assert.ok(RIPOTI.includes("var known_ = function(v){ return v == null ? '\\u2014' : money(v); };"));
@@ -294,7 +295,7 @@ test('WHAT RED MEANS, AND THE AVERAGES, STAND UNDER THE TABLE IN THE FOOT, AFTER
   const withNames = drawn({ ...RA, namesNote: 'Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili / The line is calls made under registrations' });
   assert.ok(withNames.at('id="repNames"') > withNames.at('id="repRule"') && withNames.at('id="repRoleRule"') > withNames.at('id="repNames"'), 'who is on the list stands before what red means: red is the last explanation');
   assert.match(r.html, /<div class="hint" id="repRoleRule" style="color:var\(--soft\)">Cheo chekundu = Simu/, 'the sentence is a hint like the others');
-  assert.ok(r.html.includes('A red role = fewer customers talked to (Simu) than the average of that role across the whole company, over the same days; the average is of those who rang at least one portfolio number, and a role with fewer than two of them is not measured.'));
+  assert.ok(r.html.includes('A red role = fewer customers talked to (Calls) than the average of that role across the whole company, over the same days; the average is of those who rang at least one portfolio number, and a role with fewer than two of them is not measured.'));
   // the averages: the roles in view only, each with how many people it is made of; the GMO role has an average but nobody of it is on this list
   assert.ok(r.html.includes('Wastani wa vyeo (idadi ya watu) / Role averages (people): Officer 5.3 (6) \u00B7 Manager 6 (2)'), 'the officers and the managers, as the server counted them');
   assert.ok(!/GMO 7\.5/.test(r.html), 'no average of a role nobody of whom is in the list');
@@ -319,16 +320,16 @@ test('WHAT RED MEANS, AND THE AVERAGES, STAND UNDER THE TABLE IN THE FOOT, AFTER
 });
 
 test('WHICH ROLES A LEADER IS GIVEN IS SAID IN THE FOOT, ONCE, AFTER WHAT A CALL IS AND BEFORE WHO IS ON THE LIST, DRAWN AS TEXT, AND NEVER WHEN THE SERVER SENT NOTHING (handbook Part 272)', () => {
-  const note = 'Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / In Ripoti you see yourself and these roles only: Officer. The limit is set in Settings by an administrator.';
+  const note = 'Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer. Kikomo hiki kinawekwa kwenye Settings na msimamizi. / On the Report screen you see yourself and these roles only: Officer. The limit is set in Settings by an administrator.';
   const r = drawn({ ...RA, viewNote: note, namesNote: 'Mstari "Usajili wa zamani" ni simu zilizopigwa chini ya usajili / The line is calls made under registrations' });
   const foot = r.at('<div class="rpfoot">');
   assert.ok(foot > 0 && r.at('id="repScope"') > foot && r.at('id="repRule"') > r.at('id="repScope"') && r.at('id="repView"') > r.at('id="repRule"')
     && r.at('id="repNames"') > r.at('id="repView"') && r.at('id="repRoleRule"') > r.at('id="repNames"'), 'the scope, what a call is, the roles you are given, who is on the list, and last what red means');
   assert.match(r.html, /<div class="hint" id="repView" style="color:var\(--soft\)">Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: Officer\./, 'a hint like the others');
   assert.equal(r.html.split('id="repView"').length - 1, 1, 'said once');
-  assert.ok(r.html.includes('In Ripoti you see yourself and these roles only: Officer.'), 'both languages, as the server wrote them');
+  assert.ok(r.html.includes('On the Report screen you see yourself and these roles only: Officer.'), 'both languages, as the server wrote them');
   // where the server sent no note nothing is drawn: a leader with no limit is told nothing of one
-  assert.ok(drawn(RA).at('id="repView"') < 0 && drawn(RA).at('In Ripoti you see') < 0);
+  assert.ok(drawn(RA).at('id="repView"') < 0 && drawn(RA).at('On the Report screen you see') < 0);
   assert.ok(drawn({ ...RA, viewNote: '' }).at('id="repView"') < 0, 'an empty note draws nothing');
   // the server's words are drawn as text
   const evil = '<img src=x onerror=alert(1)>';

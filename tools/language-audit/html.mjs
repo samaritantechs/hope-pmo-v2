@@ -119,3 +119,7 @@ export function lineIndex(src) {
     return lo + 1;
   };
 }
+
+/* HOPE Calls carries the one-language cutter and its table inside its own page (tools/language-cut writes them between two marks): a
+   program and a list of its own answers, not a screen's words. Blanked, line breaks kept, before a page is read by any of the tools. */
+export function withoutCutter(src) { return src.replace(/\/\*LX-CALLS-BEGIN\*\/[\s\S]*?\/\*LX-CALLS-END\*\//g, (m) => m.replace(/[^\n]/g, ' ')); }

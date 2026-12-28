@@ -129,9 +129,9 @@ export function viewNoteOf(allow) {
   const names = levelLabels(allow);
   return names.length
     ? 'Kwenye Ripoti unaona wewe mwenyewe na vyeo hivi tu: ' + names.join(', ') + '. Kikomo hiki kinawekwa kwenye Settings na msimamizi. '
-      + '/ In Ripoti you see yourself and these roles only: ' + names.join(', ') + '. The limit is set in Settings by an administrator.'
+      + '/ On the Report screen you see yourself and these roles only: ' + names.join(', ') + '. The limit is set in Settings by an administrator.'
     : 'Kwenye Ripoti unaona wewe mwenyewe tu. Kikomo hiki kinawekwa kwenye Settings na msimamizi. '
-      + '/ In Ripoti you see yourself only. The limit is set in Settings by an administrator.';
+      + '/ On the Report screen you see yourself only. The limit is set in Settings by an administrator.';
 }
 /** A short stamp of what a viewer is allowed, for a reading kept per allowance (the helper's): the same allowance, the same stamp. */
 export const allowSigOf = allow => (allow instanceof Set ? [...allow].sort().join(',') : '');

@@ -213,7 +213,7 @@ test('THE CARD: asked once on the tap, drawn when it comes, kept a minute, and f
   assert.equal(p.level.innerHTML, '<span>Ngazi yako wiki hii / Your level this week</span> <b>BRONZE</b>', 'and the level is named under the star word');
   assert.ok(p.box.innerHTML.includes('<span>Simu / Calls</span><b>3</b>') && p.box.innerHTML.includes('<span>Kazi / Tasks</span><b>10</b>'));
   assert.ok(!p.box.innerHTML.includes('Utendaji'), 'an officer is shown no performance line');
-  assert.ok(p.box.innerHTML.includes('Inayofuata: <b>SILVER</b> ukifika 100 (bado 77)') && p.box.innerHTML.includes('Next: SILVER at 100 (77 to go)'));
+  assert.ok(p.box.innerHTML.includes('Inayofuata: <b>SILVER</b> ukifika 100 (bado 77) / Next: <b>SILVER</b> at 100 (77 to go)'));
   assert.ok(p.box.innerHTML.includes('width:23.0%;background:#4D7C0F'), 'a bar towards the next level');
   assert.ok(p.box.innerHTML.includes('This week so far; it ends on Sunday.'));
   p.clock.t += 30000; p.show();
@@ -245,7 +245,7 @@ test('THE CARD: a leader sees performance, a locked level says what it needs, no
   const leader = p.html({ ...ANSWER, leader: true, parts: { calls: 1, performance: 170, checklist: null, followup: null }, total: 171, level: 'SILVER',
     locked: [{ level: 'GOLD', need: { source: 'checklist', min: 20 } }], next: { level: 'GOLD', min: 150, gap: 0, need: { source: 'checklist', min: 20 } } });
   assert.ok(leader.includes('<span>Utendaji / Performance</span><b>170</b>') && leader.includes('<span>Kazi / Tasks</span><b>\u2014</b>'));
-  assert.ok(leader.includes('GOLD inahitaji pia Kazi / Tasks 20+ / GOLD also needs Kazi / Tasks 20+'), leader);
+  assert.ok(leader.includes('GOLD inahitaji pia Kazi 20+ / GOLD also needs Tasks 20+'), leader);   // a condition is written in the language of its half (handbook Part 345)
   assert.ok(!leader.includes('Next: GOLD'), 'a level whose points are reached is not called next: the line above says what it needs');
   const none = p.html({ ...ANSWER, total: null, level: null, parts: { calls: null }, next: { level: 'BRONZE', min: 20, gap: 20, need: null }, states: { calls: 'late' } });
   assert.ok(none.includes('Nothing measured yet this week') && none.includes('Calls could not be counted just now') && !none.includes('sp-pbar'));
@@ -255,7 +255,7 @@ test('THE CARD: a leader sees performance, a locked level says what it needs, no
 test('THE LEVEL THE PERSON IS AT is said under the star word, also before the first one', async () => {
   const p = phone();
   const FIRST = { level: 'BRONZE', min: 20, gap: 7, need: null };
-  const NOT_YET = '<span>Ngazi yako wiki hii / Your level this week</span> <b>Chini ya BRONZE <small>Below BRONZE</small></b>';
+  const NOT_YET = '<span>Ngazi yako wiki hii / Your level this week</span> <b>Chini ya BRONZE / Below BRONZE</b>';
   assert.equal(p.name({ ...ANSWER, level: null, total: 13, next: FIRST }), NOT_YET, 'below the first level');
   assert.equal(p.name({ ...ANSWER, level: null, total: null, parts: {}, next: { ...FIRST, gap: 20 } }), NOT_YET, 'nothing measured yet');
   assert.equal(p.name({ ...ANSWER, level: null, total: 90, locked: [{ level: 'BRONZE', need: { source: 'checklist', min: 20 } }], next: { level: 'BRONZE', min: 20, gap: 0, need: { source: 'checklist', min: 20 } } }), NOT_YET, 'reached in points but held back by its condition');

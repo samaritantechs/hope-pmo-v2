@@ -64,7 +64,7 @@ function requireTab(user, tab) {
   if (String((user && user.role) || '').trim().toUpperCase() === 'ADMIN') return;
   const tabs = (user && user.tabs) || [];
   if (!tabs.includes(tab)) {
-    throw forbidden('Hujaruhusiwa kufungua hii. / You do not have the "' + tab + '" tab for HOPE Loan.');
+    throw forbidden('Hujaruhusiwa kufungua hii ("' + tab + '"). / You do not have the "' + tab + '" tab for HOPE Loan.');
   }
 }
 

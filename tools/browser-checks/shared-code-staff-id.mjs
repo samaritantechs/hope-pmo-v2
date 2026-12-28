@@ -168,8 +168,8 @@ async function callPress(page, { phone, code, staffId }) {
 }
 const row = key => (db._dump('settings').find(r => r.key === key) || {}).value;
 const deskRow = () => db._dump('access_codes').find(r => r.code === DESK);
-const said = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(sw.trim()) && text.includes(en.trim()); };      // a page that shows both (HOPE Calls, the launcher)
-const saidEn = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(en.trim()) && !text.includes(sw.trim()); };   // the portal: one language at a time, English first
+const said = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(sw.trim()) && text.includes(en.trim()); };      // a page that shows both (the launcher)
+const saidEn = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(en.trim()) && !text.includes(sw.trim()); };   // the portal and HOPE Calls: one language at a time, English first
 const PAIR1 = DESK + OWN.OWN_ID_SEP + A1, PAIR2 = DESK + OWN.OWN_ID_SEP + A2;
 
 /* ------------------------------------------------------------------------------------------------ A. nobody named */
@@ -320,10 +320,10 @@ cs = await callState(pCall);
 check('C6 HOPE Calls\' leader sign-in says the Staff ID is optional unless it is asked for, and names HR', /unless you are asked for it \(a shared code\)/.test(cs.note) && /check with your GMO or HR/.test(cs.note), cs.note);
 const usersBefore = db._dump('call_users').length;
 cs = await callPress(pCall, { phone: '0712000102', code: DESK });
-check('C6 the code alone is refused at HOPE Calls\' sign-in, in the rule\'s words, and nobody is registered', !cs.entered && said(cs.err, OWN.OWN_ID_BLANK) && db._dump('call_users').length === usersBefore, cs.err);
+check('C6 the code alone is refused at HOPE Calls\' sign-in, in the rule\'s words, and nobody is registered', !cs.entered && saidEn(cs.err, OWN.OWN_ID_BLANK) && db._dump('call_users').length === usersBefore, cs.err);
 await shot(pCall, 'own-9-call-asked.png');
 cs = await callPress(pCall, { phone: '0712000102', code: DESK, staffId: NOPE });
-check('C6 an ID HR does not hold is refused in the rule\'s own words (get it from HR)', !cs.entered && said(cs.err, OWN.OWN_ID_UNKNOWN) && db._dump('call_users').length === usersBefore, cs.err);
+check('C6 an ID HR does not hold is refused in the rule\'s own words (get it from HR)', !cs.entered && saidEn(cs.err, OWN.OWN_ID_UNKNOWN) && db._dump('call_users').length === usersBefore, cs.err);
 cs = await callPress(pCall, { phone: '0712000102', code: DESK, staffId: A2 });
 check('C6 the person\'s own Staff ID signs them in', cs.entered && db._dump('call_users').length === usersBefore + 1, JSON.stringify(cs));
 check('C6 the handset keeps the code and the ID together for the way to the system', cs.stored === PAIR2, cs.stored);

@@ -95,12 +95,12 @@ test('THE BOARDS THE OWNER WILL SEE: the busiest first; a nought, a dash (not kn
 
 test('THE HEADER SAYS SO, AND A PRESS IS THE PERSON\'S OWN CHOICE: Simu shows the arrow at open; a press of Simu turns it over; another column starts its own way; the server\'s order is gone', () => {
   const P = sorter();
-  assert.equal(P.run("repSortArrow_('pfCalls')"), ' ' + DOWN, 'at open the Simu header carries the arrow of "most first"');
+  assert.equal(P.run("repSortArrow_('pfCalls')"), '<span> ' + DOWN + '</span>', 'at open the Simu header carries the arrow of "most first"');
   for (const k of ['name', 'duration', 'pfExpected', 'pfDefaulter', 'nonPortfolio', 'ratio']) assert.equal(P.run("repSortArrow_('" + k + "')"), '', k + ' carries none');
   assert.equal(P.sb.S.repSort, null, 'null is "the default": nothing was pressed');
   P.run("toggleReportSort_('pfCalls')");
   assert.deepEqual(JSON.parse(JSON.stringify(P.sb.S.repSort)), { key: 'pfCalls', dir: 'asc' }, 'the first press of Simu turns the open order round (fewest first)');
-  assert.equal(P.run("repSortArrow_('pfCalls')"), ' ' + UP);
+  assert.equal(P.run("repSortArrow_('pfCalls')"), '<span> ' + UP + '</span>');
   P.run("toggleReportSort_('pfCalls')");
   assert.deepEqual(JSON.parse(JSON.stringify(P.sb.S.repSort)), { key: 'pfCalls', dir: 'desc' }, 'the second press turns it back');
   P.run("toggleReportSort_('name')");
@@ -147,7 +147,8 @@ function world(state = {}) {
     fnTextIf(CALL, 'xdHeldOther_'), fnText(CALL, 'fetchSource_'), fnTextIf(CALL, 'xdBackToHeld_'), fnText(CALL, 'emptyWhy_'), lineOf(CALL, 'function searchSources_(){'),
     fnText(CALL, 'crisisSave_'), fnText(CALL, 'dropCacheIfStale_')].join('\n'), sb, { filename: 'call.html (two screens)' });
   const names = () => [...(els['#body'].innerHTML.matchAll(/<tr><td>([^<]*)<div/g))].map(m => m[1]);
-  const head = key => { const m = els['#body'].innerHTML.match(new RegExp('data-sort-key="' + key + '"[^>]*>([^<]*)<')); return m ? m[1].trim() : null; };
+  // a header's words as a person reads them: the arrow stands in an element of its own beside the column's word (handbook Part 345)
+  const head = key => { const m = els['#body'].innerHTML.match(new RegExp('data-sort-key="' + key + '"[^>]*>([\\s\\S]*?)</th>')); return m ? m[1].replace(/<[^>]*>/g, '').trim() : null; };
   return { sb, S: sb.S, els, log, asks, names, head, run: code => vm.runInContext(code, sb), fresh: v => { sb.__fresh = v; },
     said: () => asks.map(a => a.said), refs: () => sb.S.rows.map(r => r.ref) };
 }

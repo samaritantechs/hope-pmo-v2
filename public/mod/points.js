@@ -96,7 +96,7 @@ if (typeof words_ === 'function') words_({
 function ptStatusCls_(s){ return s === 'ok' ? 'ok' : s === 'locked' ? 'warn' : s === 'blacklisted' ? 'bad' : 'mut'; }
 function ptNum_(v){ return v == null ? '—' : money(v); }
 function ptPct_(v){ return v == null ? '—' : Number(v).toFixed(1) + '%'; }
-function ptErr_(e){ return String((e && e.message) || e); }
+function ptErr_(e){ return bonusErr_(e); }
 /* What a person typed into a settings box and has not saved yet survives a repaint (a keystroke in the table's search box repaints the
    whole screen, tail included). `S.ptDraft` is emptied by every save. */
 function ptDraft_(){ if (!S.ptDraft) S.ptDraft = {}; return S.ptDraft; }

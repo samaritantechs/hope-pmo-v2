@@ -507,7 +507,7 @@ test('"THE FIVE STARS ARE THERE BUT CHANGE COLOR, FILLING AND SUBTITLE ACCORDING
     p.paint({ stars: n, starsPct: 80, starsBasis: 'week' });
     const el = p.els['#callStars'];
     assert.ok(!el.hidden() && filled(el.innerHTML, LEVELS[n][0]) === n && (el.innerHTML.match(/&#9733;/g) || []).length === 5, 'the phone: ' + n + ' of five filled in the level\'s colour');
-    assert.ok(el.innerHTML.includes('<span class="sub" style="color:' + LEVELS[n][0] + '">' + LEVELS[n][2] + '</span>'), 'and the level\'s one word with them, in that colour');
+    assert.ok(el.innerHTML.includes('<span class="sub" style="color:' + LEVELS[n][0] + '">' + LEVELS[n][2] + ' / ' + LEVELS[n][3] + '</span>'), 'and the level\'s one word with them, in that colour (the pair the page\'s cutter shows in the person\'s language)');
     assert.equal(typeof el.onclick, 'function', 'a tap says what they are');
     w.paint({ stars: n, starsPct: 80 });
     const side = w.els['#meStars'];
@@ -536,17 +536,17 @@ test('NO FIGURE IS NO STARS: hidden outright on both pages, never five grey ones
 test('THE CARD A TAP OPENS SAYS WHAT THE STARS WERE MEASURED BY: an officer\'s own customers against the average of the officers calling today, a leader\'s last week against target', () => {
   const p = phoneStars();
   const officer = p.card({ stars: 4, starsPct: 104, starsBasis: 'avg', starsOwn: 26, starsAvg: 25, starsN: 12 });
-  assert.ok(officer.includes('Leo umeongea na wateja <b>26</b> <span>Today you talked to 26 customers</span>'), officer);
-  assert.ok(officer.includes('Wastani wa maafisa 12 wanaopiga leo: <b>25</b> <span>The average of the 12 officers calling today: 25</span>'));
-  assert.ok(officer.includes('Uko <b>104%</b> ya wastani <span>You are at 104% of the average</span>'));
+  assert.ok(officer.includes('Leo umeongea na wateja <b>26</b> / Today you talked to <b>26</b> customers'), officer);
+  assert.ok(officer.includes('Wastani wa maafisa 12 wanaopiga leo: <b>25</b> / The average of the 12 officers calling today: <b>25</b>'));
+  assert.ok(officer.includes('Uko <b>104%</b> ya wastani / You are at <b>104%</b> of the average'));
   assert.ok(officer.includes('<i style="width:52.0%;background:#4D7C0F"></i><b style="left:50.0%"></b>') && officer.includes('>wastani / average</div>'), 'the bar: the average is its middle');
-  assert.ok(officer.includes('style="color:#4D7C0F">Nzuri <span>/ Good</span></div>'), 'the level in both languages, in the level\'s dark colour (it stands on white)');
+  assert.ok(officer.includes('style="color:#4D7C0F">Nzuri / Good</div>'), 'the level in both languages (the switch shows one), in the level\'s dark colour (it stands on white)');
   assert.ok(!/300/.test(officer), 'and nothing of 300');
   assert.ok(!/sp-aspect/.test(officer), 'an officer has no sales/collection/recovery breakdown -- there is nothing of theirs to break down');
   assert.ok(p.card({ stars: 5, starsPct: 900, starsBasis: 'avg', starsOwn: 90, starsAvg: 10, starsN: 4 }).includes('<i style="width:100.0%;'), 'a bar is never longer than itself');
   assert.ok(p.card({ stars: 4, starsPct: 100, starsBasis: 'avg', starsOwn: 7, starsAvg: 2.3, starsN: 3 }).includes('wanaopiga leo: <b>2.3</b>'), 'the average to one decimal');
   const leader = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week' });
-  assert.ok(leader.includes('Wiki iliyopita timu zako zilifikia <b>87.5%</b> ya malengo <span>Last week your teams reached 87.5% of target</span>'), leader);
+  assert.ok(leader.includes('Wiki iliyopita timu zako zilifikia <b>87.5%</b> ya malengo / Last week your teams reached <b>87.5%</b> of target'), leader);
   assert.ok(leader.includes('<i style="width:58.3%;background:#B45309"></i><b style="left:66.7%"></b>') && leader.includes('>lengo / target</div>'), 'the bar: the target is marked two thirds along');
   assert.ok(!/wanaopiga leo|ya wastani/.test(leader), 'a leader is not told an officers\' average');
   assert.ok(!/sp-aspect/.test(leader), 'with no three figures sent (an older answer), no three lines either -- never half a card');
@@ -561,7 +561,7 @@ test('THE CARD A TAP OPENS SAYS WHAT THE STARS WERE MEASURED BY: an officer\'s o
   assert.ok(!/<img|<script/.test(evilAspects), 'whatever a hostile number carries is drawn as a number or not at all, never as markup');
   // an answer with stars and nothing else (kept by a handset from before the card existed): the level alone, no sentence, no bar
   const old = p.card({ stars: 2 });
-  assert.ok(old.includes('Chini <span>/ Low</span>') && !/sp-bar|sp-l"/.test(old));
+  assert.ok(old.includes('>Chini / Low</div>') && !/sp-bar|sp-l"/.test(old));
   // whatever arrives in the numbers is drawn as a number, never as markup
   const evil = p.card({ stars: 4, starsPct: '<img src=x onerror=1>', starsBasis: 'avg', starsOwn: '<img src=x onerror=1>', starsAvg: '<b>9</b>', starsN: '<script>' });
   assert.ok(!/<img|<script/.test(evil), evil);

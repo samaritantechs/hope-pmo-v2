@@ -535,9 +535,8 @@ function teamForm(x){
     if (!confirm('Futa timu '+x.team+'?\n\nDelete this team?')) return;
     var done = function(r){
       toast(r && r.mergedInto
-        ? ('Imehamishwa kwenda ' + r.mergedInto + '. / Merged into ' + r.mergedInto + ' — '
-           + Object.keys(r.moved||{}).map(function(k){ return money(r.moved[k])+' '+k; }).join(', ')
-           + (Object.keys(r.moved||{}).length ? '' : 'nothing to move') + '.')
+        ? (function(moved){ return 'Imehamishwa kwenda ' + r.mergedInto + (moved ? ' — ' + moved : '') + '. / Merged into ' + r.mergedInto + ' — '
+           + (moved || 'nothing to move') + '.'; })(Object.keys(r.moved||{}).map(function(k){ return money(r.moved[k])+' '+k; }).join(', '))
         : (r && r.released
             ? ('Imefutwa \u2014 simu ' + r.released + ' zimekatwa. / Deleted, ' + r.released + ' handset(s) released.')
             : 'Imefutwa. / Deleted.'));
@@ -1837,11 +1836,11 @@ var SETTINGS_GROUPS = [
   /* WHO SEES WHOSE LINE ON THE PHONE'S RIPOTI (the owner, 12 Dec 2026: "Ripoti visibility hierarchy by role, settings-configurable (manager: self+FOs; GMO: self+managers+FOs+bike; no
      cross-level visibility without an explicit grant)"; handbook Part 272). One row, read by the leader-only report of HOPE Calls (api/_lib/ripoti-view.js says the rule); a part that
      cannot be read is refused when it is saved (settingSet), by name, and nothing is saved. */
-  { id:'ripotiView', title:'Ripoti: nani anaona nani / Who sees whom on Ripoti', sub:'vyeo vinavyoonekana kwenye Ripoti ya simu / the roles each role may see on the phone\'s Ripoti',
+  { id:'ripotiView', title:'Ripoti: nani anaona nani / Who sees whom on Report', sub:'vyeo vinavyoonekana kwenye Ripoti ya simu / the roles each role may see on the phone\'s Report',
     fields:[
       { key:'RIPOTI_VISIBILITY', label:'Nani anaona nani / Who sees whom', type:'text', dflt:'',
         note:'Kila sehemu ni "cheo: vyeo anavyoona", ikitenganishwa kwa ; mfano Manager: Officer; GMO: Manager, Officer, Bike. Vyeo vya Ripoti ni Manager, OPM, GMO, Credit, Recovery, Expected, Bike na Officer (afisa wa kawaida). Kila mtu anajiona mwenyewe daima. Cheo kisichoandikwa hapa wala kwenye chaguo-msingi hakina kikomo: kinaona vyeo vyote vya timu zake. Neno all linakipa cheo hicho kuona vyeo vyote. Wazi = Manager anaona Officer; GMO anaona Manager, Officer na Bike. Andika kistari (-) kuzima sheria yote. Anayeweza kufungua Settings hapunguzwi kamwe. Inahusu Ripoti ya simu tu, na inaanza kufanya kazi ndani ya dakika moja. '
-          + '/ Each part is "role: the roles it sees", separated by ; for example Manager: Officer; GMO: Manager, Officer, Bike. The roles Ripoti knows are Manager, OPM, GMO, Credit, Recovery, Expected, Bike and Officer (an ordinary field officer). Everybody always sees themselves. A role that is neither written here nor in the default has no limit: it sees every role of its teams. The word all lets that role see every role. Blank = Manager sees Officer; GMO sees Manager, Officer and Bike. Type a dash (-) to switch the whole rule off. Anyone who can open Settings is never limited by it. It applies to the phone\'s Ripoti only, and takes effect within a minute.' },
+          + '/ Each part is "role: the roles it sees", separated by ; for example Manager: Officer; GMO: Manager, Officer, Bike. The roles the Report knows are Manager, OPM, GMO, Credit, Recovery, Expected, Bike and Officer (an ordinary field officer). Everybody always sees themselves. A role that is neither written here nor in the default has no limit: it sees every role of its teams. The word all lets that role see every role. Blank = Manager sees Officer; GMO sees Manager, Officer and Bike. Type a dash (-) to switch the whole rule off. Anyone who can open Settings is never limited by it. It applies to the phone\'s Ripoti only, and takes effect within a minute.' },
     ] },
   { id:'thresholds', title:'Vigezo vingine / Other thresholds', sub:null, fields:[
       { key:'ABNORMAL_STEP', label:'Kizidisho cha malipo ya kawaida (TZS) / Normal payment multiple, TZS',

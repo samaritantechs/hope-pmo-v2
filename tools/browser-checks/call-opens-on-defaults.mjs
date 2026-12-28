@@ -44,7 +44,7 @@
    CHROME overrides the browser path; SHOTS=<dir> saves pictures; APP_FILE=<path> runs it on another copy of the page. Exit code 0 = everything
    passed. Made-up people only. */
 import { chromium } from 'playwright-core';
-import { signedInThisWeek } from './_phone-signed-in.mjs';
+import { signedInThisWeek, speaksSwahili } from './_phone-signed-in.mjs';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -136,6 +136,7 @@ async function open(label, boot, before, beforeArg) {
   ASKS.length = 0;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 780 } });
   await signedInThisWeek(ctx);   // Part 211: a fresh browser is signed out by the weekly rule; this check is not about that
+  await speaksSwahili(ctx);
   if (before) await ctx.addInitScript(before, beforeArg);
   const page = await ctx.newPage();
   const errs = [];
@@ -361,7 +362,7 @@ await section('11 a press that fails keeps the list in hand, and says so', async
   await h.page.waitForTimeout(700);
   let s = await state(h.page);
   check('11 "Zangu" with no signal: the six stay listed, "Timu yote" is still lit, no error', s.rows.join() === six && s.scope.join() === 'Timu yote' && !s.error, JSON.stringify([s.rows, s.scope, s.error]));
-  check('11 and the officer is told the list has not changed', s.toast.indexOf('the list has not changed') >= 0 && s.toast.indexOf('bad') >= 0, JSON.stringify(s.toast));
+  check('11 and the officer is told the list has not changed', s.toast.indexOf('orodha haijabadilika') >= 0 && s.toast.indexOf('bad') >= 0, JSON.stringify(s.toast));
   await h.shot('press-failed');
   await h.page.click('#expdfStrip [data-xs="mine"]');
   await rowsAre(h.page, 2);
@@ -372,7 +373,7 @@ await section('11 a press that fails keeps the list in hand, and says so', async
   await h.page.waitForTimeout(700);
   s = await state(h.page);
   check('11 the other way, "Timu yote" with no signal: the two stay listed, "Zangu" is still lit, no error', s.rows.join() === 'R3,R4' && s.scope.join() === 'Zangu' && !s.error, JSON.stringify([s.rows, s.scope, s.error]));
-  check('11 and the toast again', s.toast.indexOf('the list has not changed') >= 0, JSON.stringify(s.toast));
+  check('11 and the toast again', s.toast.indexOf('orodha haijabadilika') >= 0, JSON.stringify(s.toast));
   await h.page.click('#expdfStrip [data-xs="team"]');
   await rowsAre(h.page, 6);
   s = await state(h.page);
@@ -428,7 +429,7 @@ await section('14 the offline copy takes the whole team list', async () => {
   check('14 after "Zangu", saving the offline copy asks for the whole team\'s list', ASKS[ASKS.length - 1] === 'team', ASKS.join());
   check('14 and the screen shows it: all six, "Timu yote" lit', s.rows.join() === six && s.scope.join() === 'Timu yote', JSON.stringify([s.rows, s.scope]));
   check('14 and the copy on the handset is the whole team\'s', s.saved === 'team:6', String(s.saved));
-  check('14 and the switch is told as saved', s.toast.indexOf('now works offline') >= 0, JSON.stringify(s.toast));
+  check('14 and the switch is told as saved', s.toast.indexOf('itafanya kazi bila mtandao') >= 0, JSON.stringify(s.toast));
   await h.shot('offline-copy');
   check('14 no page error', h.errs.length === 0, h.errs.join(' | '));
   await h.ctx.close();

@@ -35,6 +35,7 @@
    Exit code 0 = everything passed. Made-up people only. */
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+import { speaksSwahili } from './_phone-signed-in.mjs';
 import { chromium } from 'playwright-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -166,6 +167,7 @@ const keep = async (target, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recurs
 async function newPage(label, viewport, init) {
   const ctx = await browser.newContext({ deviceScaleFactor: 2, ...(viewport ? { viewport } : {}) });
   if (init) await ctx.addInitScript(init.fn, init.arg);
+  if (/^(call-direct|real):/.test(label)) await speaksSwahili(ctx);   // the phone's pages read in Swahili here; the portal's own open in English
   const page = await ctx.newPage();
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
   page.on('console', m => { if (m.type() === 'error' && !BENIGN.test(m.text())) errs.push(label + ' console: ' + m.text()); });
@@ -335,12 +337,12 @@ for (const width of [390, 360]) {
   await c.page.click('#callStars');
   await c.page.waitForTimeout(150);
   const card = await cardState(c.page);
-  check(P + 'a tap opens a card that names the level in both languages, with the five stars', card.open && card.level === 'Nzuri / Good' && card.stars === 5, JSON.stringify(card));
+  check(P + 'a tap opens a card that names the level in the language chosen, with the five stars', card.open && card.level === 'Nzuri' && card.stars === 5, JSON.stringify(card));
   check(P + 'and says the three numbers: the officer\'s own customers, the average of the officers calling today, and the percentage', card.open && card.lines.length === 3
-    && card.lines[0] === 'Leo umeongea na wateja 26 Today you talked to 26 customers'
-    && card.lines[1] === 'Wastani wa maafisa 12 wanaopiga leo: 25 The average of the 12 officers calling today: 25'
-    && card.lines[2] === 'Uko 104% ya wastani You are at 104% of the average', JSON.stringify(card.lines));
-  check(P + 'the bar is filled to the percentage with the average marked at its middle', card.open && parseFloat(card.fill) === 52 && parseFloat(card.mark) === 50 && card.markLbl === 'wastani / average', JSON.stringify([card.fill, card.mark, card.markLbl]));
+    && card.lines[0] === 'Leo umeongea na wateja 26'
+    && card.lines[1] === 'Wastani wa maafisa 12 wanaopiga leo: 25'
+    && card.lines[2] === 'Uko 104% ya wastani', JSON.stringify(card.lines));
+  check(P + 'the bar is filled to the percentage with the average marked at its middle', card.open && parseFloat(card.fill) === 52 && parseFloat(card.mark) === 50 && card.markLbl === 'wastani', JSON.stringify([card.fill, card.mark, card.markLbl]));
   check(P + 'the card is inside the screen and none of its lines is cut', card.open && card.inside && card.cut === 0, JSON.stringify([card.inside, card.cut]));
   await keep(c.page, 'call-stars-card-officer-' + width + '.png');
   await c.page.mouse.click(width / 2, 700);
@@ -364,9 +366,9 @@ check('B a leader at level 3: three stars in amber and the word Wastani', !cst.h
 await c.page.click('#callStars');
 await c.page.waitForTimeout(150);
 let card = await cardState(c.page);
-check('B a leader\'s card says last week against target, with the target marked on the bar', card.open && card.level === 'Wastani / Fair'
-  && card.lines[0] === 'Wiki iliyopita timu zako zilifikia 87.5% ya malengo Last week your teams reached 87.5% of target'
-  && parseFloat(card.fill) === 58.3 && parseFloat(card.mark) === 66.7 && card.markLbl === 'lengo / target', JSON.stringify(card));
+check('B a leader\'s card says last week against target, with the target marked on the bar', card.open && card.level === 'Wastani'
+  && card.lines[0] === 'Wiki iliyopita timu zako zilifikia 87.5% ya malengo'
+  && parseFloat(card.fill) === 58.3 && parseFloat(card.mark) === 66.7 && card.markLbl === 'lengo', JSON.stringify(card));
 check('B with no three figures sent at all (an older cached answer) there is no aspects block -- never a half-built card', !card.aspectsBlock, JSON.stringify(card.aspects));
 await keep(c.page, 'call-stars-card-leader.png');
 await c.ctx.close();
@@ -378,20 +380,21 @@ for (const width of [390, 360]) {
   const dc = await cardState(d.page);
   const P = 'B ' + width + ' px: ';
   check(P + 'the average\'s own card now also says the three aspects it is made of', dc.open && dc.aspectsBlock && dc.aspects.length === 3, JSON.stringify(dc.aspects));
-  check(P + 'sales and collection each in the level\'s own colour, their own bar, their own percentage', dc.aspects[0].label === 'Mauzo / Sales' && dc.aspects[0].pct === '80%' && parseFloat(dc.aspects[0].fill) === 53.3
-    && dc.aspects[1].label === 'Makusanyo / Collection' && dc.aspects[1].pct === '95.5%' && dc.aspects[0].colour === dc.aspects[1].colour, JSON.stringify(dc.aspects));
-  check(P + 'recovery, never stored this week, says so and has no bar of its own', dc.aspects[2].label === 'Marejesho / Recovery' && dc.aspects[2].pct === 'haijapimwa / not measured' && dc.aspects[2].fill === '', JSON.stringify(dc.aspects[2]));
+  check(P + 'sales and collection each in the level\'s own colour, their own bar, their own percentage', dc.aspects[0].label === 'Mauzo' && dc.aspects[0].pct === '80%' && parseFloat(dc.aspects[0].fill) === 53.3
+    && dc.aspects[1].label === 'Makusanyo' && dc.aspects[1].pct === '95.5%' && dc.aspects[0].colour === dc.aspects[1].colour, JSON.stringify(dc.aspects));
+  check(P + 'recovery, never stored this week, says so and has no bar of its own', dc.aspects[2].label === 'Marejesho' && dc.aspects[2].pct === 'haijapimwa' && dc.aspects[2].fill === '', JSON.stringify(dc.aspects[2]));
   check(P + 'the card still fits the screen and nothing in it, the three aspects included, is cut', dc.inside && dc.cut === 0 && dc.aspects.every(a => a.inside), JSON.stringify([dc.inside, dc.cut, dc.aspects.map(a => a.inside)]));
   await keep(d.page, 'call-stars-card-leader-aspects-' + width + '.png');
   await d.ctx.close();
 }
 c = await enterAppDirect('leader-after-aspects', { stars: 3, starsPct: 87.5, starsBasis: 'week' });
 // the five levels on the phone: the same colours and words as the portal's
-const five2 = await c.page.evaluate(() => [1, 2, 3, 4, 5].map(n => {
+const five2 = await c.page.evaluate(async () => { const out = []; for (const n of [1, 2, 3, 4, 5]) {
   window.callStarsPaint_({ stars: n, starsPct: 50, starsBasis: 'week' });
+  await new Promise(r => setTimeout(r, 40));                        // the word follows the switch a moment after it is painted
   const el = document.getElementById('callStars'), stars = Array.prototype.slice.call(el.querySelectorAll('.st span'));
-  return { n, colors: stars.map(x => x.style.color), sub: el.querySelector('.sub').textContent, subColor: el.querySelector('.sub').style.color, en: window.STAR_LEVELS_[n].en };
-}));
+  out.push({ n, colors: stars.map(x => x.style.color), sub: el.querySelector('.sub').textContent, subColor: el.querySelector('.sub').style.color, en: window.STAR_LEVELS_[n].en });
+} return out; });
 check('B each of the five levels fills its own number of stars in its own colour and says its own word, the same five as the portal', five2.every(f =>
   f.colors.filter(x => x === rgb(LEVELS[f.n][0])).length === f.n && f.sub === LEVELS[f.n][1] && f.en === LEVELS[f.n][2] && f.subColor === rgb(LEVELS[f.n][0])), JSON.stringify(five2.map(f => [f.n, f.sub, f.subColor])));
 await c.ctx.close();
@@ -401,7 +404,7 @@ cst = await callStarsState(c.page);
 await c.page.click('#callStars');
 await c.page.waitForTimeout(150);
 card = await cardState(c.page);
-check('B an answer from before the card existed (stars and nothing else) is still drawn, and its card says the level alone', !cst.hidden && cst.sub === 'Chini' && card.open && card.level === 'Chini / Low' && card.lines.length === 0 && card.fill === '', JSON.stringify([cst.sub, card]));
+check('B an answer from before the card existed (stars and nothing else) is still drawn, and its card says the level alone', !cst.hidden && cst.sub === 'Chini' && card.open && card.level === 'Chini' && card.lines.length === 0 && card.fill === '', JSON.stringify([cst.sub, card]));
 
 /* ---------------- D2. the week's points under the stars ---------------- */
 for (const [width, height] of [[390, 780], [360, 640]]) {
@@ -415,11 +418,11 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
     const k = await cardState(x.page);
     const P = 'D2 ' + width + ' px ' + who + ': ';
     check(P + 'the tap asked for the points once, for this handset', askedPoints.length === before + 1 && askedPoints[before].length === 1 && !!askedPoints[before][0], JSON.stringify(askedPoints.slice(before)));
-    check(P + 'the week\'s total and its level under the stars', k.open && k.pts.startsWith('Pointi wiki hii / Points this week') && k.pts.includes(answer.total + ' ' + answer.level), k.pts);
-    check(P + 'the level the person is at is said under the star word', k.lvl === 'Ngazi yako wiki hii / Your level this week ' + answer.level, JSON.stringify([k.level, k.lvl]));
-    check(P + 'one line a source, performance for a leader only', k.ptRows.length === (who === 'leader' ? 4 : 3) && /^Simu \/ Calls/.test(k.ptRows[0]) && /Kazi \/ Tasks/.test(k.ptRows[1])
-      && (who === 'leader') === k.ptRows.some(r => /^Utendaji \/ Performance/.test(r)), JSON.stringify(k.ptRows));
-    check(P + 'what is next, with a bar towards it', k.pts.includes('Next: ' + answer.next.level + ' at ' + answer.next.min + ' (' + answer.next.gap + ' to go)') && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
+    check(P + 'the week\'s total and its level under the stars', k.open && k.pts.startsWith('Pointi wiki hii') && !/Points this week/.test(k.pts) && k.pts.includes(answer.total + ' ' + answer.level), k.pts);
+    check(P + 'the level the person is at is said under the star word', k.lvl === 'Ngazi yako wiki hii ' + answer.level, JSON.stringify([k.level, k.lvl]));
+    check(P + 'one line a source, performance for a leader only', k.ptRows.length === (who === 'leader' ? 4 : 3) && /^Simu/.test(k.ptRows[0]) && /Kazi/.test(k.ptRows[1])
+      && (who === 'leader') === k.ptRows.some(r => /^Utendaji/.test(r)), JSON.stringify(k.ptRows));
+    check(P + 'what is next, with a bar towards it', k.pts.includes('Inayofuata: ' + answer.next.level + ' ukifika ' + answer.next.min + ' (bado ' + answer.next.gap + ')') && !/Next: /.test(k.pts) && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
     check(P + 'nothing of the points is cut', k.ptCut === 0 && k.cut === 0, JSON.stringify([k.ptCut, k.cut]));
     const reach = await x.page.evaluate(() => { const bg = document.getElementById('starsPop'); bg.scrollTop = bg.scrollHeight;
       const f = bg.querySelector('.sp-foot').getBoundingClientRect(); return { foot: f.bottom <= window.innerHeight + 0.5 && f.top >= 0, scrolled: bg.scrollTop }; });
@@ -436,7 +439,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
   await x.page.click('#callStars');
   await x.page.waitForTimeout(300);
   const k = await cardState(x.page);
-  check('D2 360 px below the first level: the star word, and under it the level the person is at', k.level === 'Chini / Low' && k.lvl === 'Ngazi yako wiki hii / Your level this week Chini ya BRONZE Below BRONZE' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
+  check('D2 360 px below the first level: the star word, and under it the level the person is at', k.level === 'Chini' && k.lvl === 'Ngazi yako wiki hii Chini ya BRONZE' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
   await keep(x.page, 'call-stars-points-not-yet-360.png');
   await x.ctx.close();
 }
@@ -446,7 +449,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
   await x.page.click('#callStars');
   await x.page.waitForTimeout(300);
   const k = await cardState(x.page);
-  check('D2 a failure is said on the card, and the stars stay', k.open && k.stars === 5 && k.pts.includes('Your points could not be loaded'), JSON.stringify(k.pts));
+  check('D2 a failure is said on the card, and the stars stay', k.open && k.stars === 5 && k.pts.includes('Pointi hazikupatikana'), JSON.stringify(k.pts));
   await x.ctx.close();
 }
 
@@ -483,13 +486,13 @@ if (NEAR_MIDNIGHT) {
     await x.page.waitForTimeout(150);
     const k = await cardState(x.page);
     check('D ' + dev + ': the card says ' + own + ' customers talked to against the average 2 of the 3 officers calling today, in both teams: ' + pct + '%', k.open
-      && k.lines[0] === 'Leo umeongea na wateja ' + own + ' Today you talked to ' + own + ' customers'
-      && k.lines[1] === 'Wastani wa maafisa 3 wanaopiga leo: 2 The average of the 3 officers calling today: 2'
-      && k.lines[2] === 'Uko ' + pct + '% ya wastani You are at ' + pct + '% of the average' && k.inside && k.cut === 0, JSON.stringify(k));
+      && k.lines[0] === 'Leo umeongea na wateja ' + own
+      && k.lines[1] === 'Wastani wa maafisa 3 wanaopiga leo: 2'
+      && k.lines[2] === 'Uko ' + pct + '% ya wastani' && k.inside && k.cut === 0, JSON.stringify(k));
     if (dev === 'dA') {
       await x.page.waitForTimeout(400);
       const pk = await cardState(x.page);
-      check('D dA: the points under the stars are their own week: 3 customers called, 7 to go to the first level', pk.pts.includes('Simu / Calls3') && pk.pts.includes('Next: BRONZE at 10 (7 to go)'), pk.pts);
+      check('D dA: the points under the stars are their own week: 3 customers called, 7 to go to the first level', pk.pts.includes('Simu3') && pk.pts.includes('Inayofuata: BRONZE ukifika 10 (bado 7)'), pk.pts);
       await keep(x.page, 'call-real-officer-card.png');
     }
     await x.ctx.close();
@@ -509,7 +512,7 @@ if (NEAR_MIDNIGHT) {
   await y.page.waitForTimeout(150);
   const yk = await cardState(y.page);
   check('D3 dB: the sync brings the new stars while the app stays open (2 stars before, 5 after: 3 customers against the average 2)', before.sub === 'Chini' && !after.hidden && after.sub === 'Bora'
-    && (yk.lines[0] || '').startsWith('Leo umeongea na wateja 3 ') && (yk.lines[2] || '').startsWith('Uko 150% '), JSON.stringify([before.sub, after.sub, yk.lines]));
+    && yk.lines[0] === 'Leo umeongea na wateja 3' && yk.lines[2] === 'Uko 150% ya wastani', JSON.stringify([before.sub, after.sub, yk.lines]));
   await y.ctx.close();
   const l = await openAs('dL');
   const lh = await callStarsState(l.page);
@@ -517,7 +520,7 @@ if (NEAR_MIDNIGHT) {
   await l.page.waitForTimeout(150);
   const lk = await cardState(l.page);
   check('D the leader\'s handset shows last week against target (80, 95 and 110 of 100: 95%), never the officers\' average', !lh.hidden && lh.sub === 'Nzuri' && lk.open
-    && /^Wiki iliyopita timu zako zilifikia 95% ya malengo/.test(lk.lines[0] || '') && lk.markLbl === 'lengo / target', JSON.stringify([lh, lk]));
+    && /^Wiki iliyopita timu zako zilifikia 95% ya malengo/.test(lk.lines[0] || '') && lk.markLbl === 'lengo', JSON.stringify([lh, lk]));
   await l.ctx.close();
   REAL = DB_WITHOUT;
   const o = await openAs('dA');

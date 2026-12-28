@@ -133,31 +133,31 @@ check('and Map is not tinted ready until there is a point', await page.evaluate(
 // --- 1b. a note from the customer's EARLIER loan is on this card, marked with its REF; this loan's is not marked
 await page.waitForFunction(() => /mkopo uliopita/.test(document.getElementById('histBox').textContent), null, { timeout: 5000 });
 const histItems = await page.evaluate(() => Array.from(document.querySelectorAll('#histBox .hist-item')).map(e => e.textContent.replace(/\s+/g, ' ')));
-check('the earlier loan\'s note is on the card and says which loan it was about', histItems.some(t => /mkopo uliopita/.test(t) && /Mkopo REF R0/.test(t)), JSON.stringify(histItems));
-check('and this loan\'s own note carries no such mark', histItems.some(t => /mkopo huu/.test(t) && !/Mkopo REF/.test(t)), JSON.stringify(histItems));
+check('the earlier loan\'s note is on the card and says which loan it was about', histItems.some(t => /mkopo uliopita/.test(t) && /Loan REF R0/.test(t)), JSON.stringify(histItems));
+check('and this loan\'s own note carries no such mark', histItems.some(t => /mkopo huu/.test(t) && !/Loan REF|Mkopo REF/.test(t)), JSON.stringify(histItems));
 
 // --- 2. the guarantor has a row of their own with their own pair, to the right of the name
 const gname = await box('.partyrow .pname'), gp = await box('#locPin_G'), gm = await box('#locMap_G');
-check('the guarantor\'s row shows the guarantor\'s name', /BABA JUMA/.test(await text('.partyrow .pname')) && /Mdhamini/.test(await text('.partyrow .plab')));
+check('the guarantor\'s row shows the guarantor\'s name', /BABA JUMA/.test(await text('.partyrow .pname')) && /^Guarantor$/.test((await text('.partyrow .plab')).trim()));
 check('with a second pair of icons at its right, side by side', !!gp && !!gm && gp.l > gname.l + 40 && Math.abs(gp.t - gm.t) < 1 && gm.l > gp.r, JSON.stringify({ gname, gp, gm }));
 check('below the customer\'s pair, never mixed with it', gp.t > cm.b);
-check('titled for the right person', /mdhamini/i.test(await page.evaluate(() => document.getElementById('locPin_G').title)) && /mteja/i.test(await page.evaluate(() => document.getElementById('locPin_C').title)));
+check('titled for the right person', /guarantor/i.test(await page.evaluate(() => document.getElementById('locPin_G').title)) && /customer/i.test(await page.evaluate(() => document.getElementById('locPin_C').title)));
 
 // --- 3. Map with no point opens nothing and says why, per person
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-before.png' });   // SHOT=/some/dir/card to look at it
 await page.click('#locMap_C');
-check('Map with no point opens nothing and says why', (await page.evaluate(() => window.__opened.length)) === 0 && /Hakuna eneo/.test(await toastText()), await toastText());
+check('Map with no point opens nothing and says why', (await page.evaluate(() => window.__opened.length)) === 0 && /No point is saved for this customer yet/.test(await toastText()), await toastText());
 await page.click('#locMap_G');
-check('and for the guarantor it says the guarantor', /mdhamini/.test(await toastText()), await toastText());
+check('and for the guarantor it says the guarantor', /for this guarantor/.test(await toastText()), await toastText());
 
 // --- 4. Location for the CUSTOMER reads the phone and sends it with the card's own ref, team, name and party C
 await page.click('#locPin_C');
-await page.waitForFunction(() => /Saved:/.test(document.getElementById('locNote_C').textContent), null, { timeout: 8000 });
+await page.waitForFunction(() => /location saved:/.test(document.getElementById('locNote_C').textContent), null, { timeout: 8000 });
 check('Location sent one pin', pins.length === 1, JSON.stringify(pins));
 check('for the customer: the card\'s own ref, team and name, party C',
   pins[0].ref === 'R1' && pins[0].team === 'KONGOWE' && pins[0].name === 'AMINA JUMA' && pins[0].party === 'C', JSON.stringify(pins[0]));
 check('and the phone\'s position', Math.abs(pins[0].lat + 6.7924) < 1e-6 && Math.abs(pins[0].lng - 39.2083) < 1e-6 && pins[0].acc <= 25, JSON.stringify(pins[0]));
-check('the customer\'s note shows the point, who saved it and when', /-6\.79240, 39\.20830/.test(await text('#locNote_C')) && /JUMA ISSA/.test(await text('#locNote_C')) && /mteja/.test(await text('#locNote_C')), await text('#locNote_C'));
+check('the customer\'s note shows the point, who saved it and when', /-6\.79240, 39\.20830/.test(await text('#locNote_C')) && /JUMA ISSA/.test(await text('#locNote_C')) && /Customer location saved/.test(await text('#locNote_C')), await text('#locNote_C'));
 check('the customer\'s Map icon is tinted ready, the guarantor\'s is not',
   await page.evaluate(() => document.getElementById('locMap_C').classList.contains('on') && !document.getElementById('locMap_G').classList.contains('on')));
 check('and the icon is pressable again', !(await page.evaluate(() => document.getElementById('locPin_C').disabled)));
@@ -165,10 +165,10 @@ check('and the icon is pressable again', !(await page.evaluate(() => document.ge
 // --- 5. Location for the GUARANTOR, from where the guarantor lives: the same ref, party G, the guarantor\'s own name and point
 await ctx.setGeolocation({ latitude: -6.8010, longitude: 39.2150, accuracy: 9 });
 await page.click('#locPin_G');
-await page.waitForFunction(() => /Saved:/.test(document.getElementById('locNote_G').textContent), null, { timeout: 8000 });
+await page.waitForFunction(() => /location saved:/.test(document.getElementById('locNote_G').textContent), null, { timeout: 8000 });
 check('a second pin for the same ref', pins.length === 2 && pins[1].ref === 'R1', JSON.stringify(pins));
 check('as the guarantor, under the guarantor\'s own name', pins[1].party === 'G' && pins[1].name === 'BABA JUMA' && Math.abs(pins[1].lat + 6.8010) < 1e-6, JSON.stringify(pins[1]));
-check('the guarantor\'s note says guarantor, the customer\'s is unchanged', /mdhamini/.test(await text('#locNote_G')) && /-6\.80100, 39\.21500/.test(await text('#locNote_G')) && /-6\.79240/.test(await text('#locNote_C')));
+check('the guarantor\'s note says guarantor, the customer\'s is unchanged', /Guarantor location saved/.test(await text('#locNote_G')) && /-6\.80100, 39\.21500/.test(await text('#locNote_G')) && /-6\.79240/.test(await text('#locNote_C')));
 
 // --- 6. Map opens directions to THAT person's point in the Maps app (the shell hands window.open to the phone)
 await page.click('#locMap_C');
@@ -195,7 +195,7 @@ pinMode = 'exists'; pins.length = 0;
 await page.reload(); await openCard();
 await page.click('#locPin_G');
 await page.waitForSelector('#locYes', { timeout: 8000 });
-check('an existing point is put to the officer, with who and how far', /ASHA JUMA/.test(await text('#locNote_G')) && /340/.test(await text('#locNote_G')) && /mdhamini/.test(await text('#locNote_G')), await text('#locNote_G'));
+check('an existing point is put to the officer, with who and how far', /ASHA JUMA/.test(await text('#locNote_G')) && /340/.test(await text('#locNote_G')) && /guarantor's point/.test((await text('#locNote_G')).replace(/\u2019/g, "'")), await text('#locNote_G'));
 check('and nothing was replaced yet', pins.length === 1 && !pins[0].replace && pins[0].party === 'G');
 await page.click('#locYes');
 await page.waitForTimeout(500);
@@ -210,7 +210,7 @@ check('saying no keeps the old point and sends nothing more', pins.length === 1 
 // --- 8b. HISTORY: the guarantor's point was replaced above, so there are now TWO locations -- Map opens the history, not Maps
 pinMode = 'store';
 await page.reload(); await openCard();
-check('a person with more than one location says so, under the icons', /Maeneo 2/.test(await text('#locNote_G')) && !!(await box('#locHist_G')), await text('#locNote_G'));
+check('a person with more than one location says so, under the icons', /Places 2/.test(await text('#locNote_G')) && !!(await box('#locHist_G')), await text('#locNote_G'));
 check('while the customer, with one location, shows no history link', !(await box('#locHist_C')));
 await page.evaluate(() => { window.__opened = []; });
 await page.click('#locMap_G');
@@ -218,15 +218,15 @@ await page.waitForSelector('#locNote_G .histpanel', { timeout: 3000 });
 check('Map opens the history instead of going straight to Maps', (await page.evaluate(() => window.__opened.length)) === 0 && !!(await box('#locNote_G .histpanel')));
 check('with the current point and the one it replaced', (await page.evaluate(() => document.querySelectorAll('#locNote_G .histrow').length)) === 2, await text('#locNote_G .histlist'));
 check('each says who pinned it and when', /JUMA ISSA/.test(await text('#locNote_G .histlist')) && /2026-08-0[12] \d\d:\d\d/.test(await text('#locNote_G .histlist')), await text('#locNote_G .histlist'));
-check('the earlier one says how far it is from the current point', /km kutoka sasa|m kutoka sasa/.test(await text('#locNote_G .histlist')), await text('#locNote_G .histlist'));
-check('and the places differ, so there is a warning in red words', /Maeneo yanatofautiana hadi/.test(await text('#locNote_G .histwarn')), await text('#locNote_G .histpanel'));
+check('the earlier one says how far it is from the current point', /km from the current point|m from the current point/.test(await text('#locNote_G .histlist')), await text('#locNote_G .histlist'));
+check('and the places differ, so there is a warning in red words', /Locations differ by up to/.test(await text('#locNote_G .histwarn')), await text('#locNote_G .histpanel'));
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-history.png' });
 await page.click('#locNote_G .histrow:nth-child(2) .locbtn');
 check('the earlier point has its own Map icon, to ITS coordinates', (await page.evaluate(() => window.__opened.slice())).pop() === 'https://www.google.com/maps/dir/?api=1&destination=-6.801,39.215&travelmode=driving', JSON.stringify(await page.evaluate(() => window.__opened)));
 await page.click('#locNote_G .histrow:nth-child(1) .locbtn');
 check('and so does the current one', (await page.evaluate(() => window.__opened.slice())).pop() === 'https://www.google.com/maps/dir/?api=1&destination=-6.7924,39.2083&travelmode=driving');
 await page.click('#locHistClose');
-check('Close puts the note back', !(await box('#locNote_G .histpanel')) && /Saved:/.test(await text('#locNote_G')));
+check('Close puts the note back', !(await box('#locNote_G .histpanel')) && /location saved:/.test(await text('#locNote_G')));
 await page.click('#locHist_G');
 check('and the "view history" line opens it as well', !!(await box('#locNote_G .histpanel')));
 await page.click('#locHistClose');
@@ -236,9 +236,9 @@ check('a person with ONE location still goes straight to Maps', (await page.eval
 
 // --- 9. before the migration, and a customer who is not this officer's, each say so
 pinMode = 'pending'; await page.click('#locPin_C'); await page.waitForTimeout(500);
-check('before the migration the officer is told the office has not switched it on', /haijawasha/.test(await toastText()), await toastText());
+check('before the migration the officer is told the office has not switched it on', /has not switched locations on/.test(await toastText()), await toastText());
 pinMode = 'notmine'; await page.click('#locPin_C'); await page.waitForTimeout(500);
-check('a customer of another team is refused in words', /si wa timu yako/.test(await toastText()), await toastText());
+check('a customer of another team is refused in words', /not on your team/.test(await toastText()), await toastText());
 
 // --- 10. a loan with NO guarantor has the customer's pair only
 await page.evaluate(() => sheetHide());
@@ -259,14 +259,14 @@ check('and three or more wait for the typing to pause', finds.length === 0);
 await page.waitForSelector('#body [data-ref="22171109991"]', { timeout: 4000 });
 check('after the pause the book is asked once, and the applicant appears', finds.length === 1 && finds[0] === 'MWOMB', JSON.stringify(finds));
 const appRow = await page.evaluate(() => document.querySelector('#body [data-ref="22171109991"]').textContent.replace(/\s+/g, ' '));
-check('the row says Maombi and the stage and amount, not a debt of 0', /Maombi/.test(appRow) && /TZS 300,000/.test(appRow) && !/Deni TZS 0/.test(appRow), appRow);
+check('the row says Maombi and the stage and amount, not a debt of 0', /Requests/.test(appRow) && /TZS 300,000/.test(appRow) && !/Arrears TZS 0|Deni TZS 0|Debt TZS 0/.test(appRow), appRow);
 await page.click('#body [data-ref="22171109991"]');
 await page.waitForSelector('#locPin_C'); await page.waitForTimeout(250);
 const appCard = await page.evaluate(() => document.getElementById('sheetBody').textContent.replace(/\s+/g, ' '));
-check('the card opens with the status instead of arrears, the guarantor, and the Location icons for both', /Hali \/ Status/.test(appCard) && /MDHAMINI WAKE/.test(appCard) && !/Deni \/ Arrears/.test(appCard) && !!(await box('#locPin_G')), appCard.slice(0, 160));
+check('the card opens with the status instead of arrears, the guarantor, and the Location icons for both', /StatusRequests/.test(appCard) && /MDHAMINI WAKE/.test(appCard) && !/Arrears/.test(appCard) && !!(await box('#locPin_G')), appCard.slice(0, 160));
 pins.length = 0; pinMode = 'store';
 await page.click('#locPin_C');
-await page.waitForFunction(() => /Saved:/.test(document.getElementById('locNote_C').textContent), null, { timeout: 8000 });
+await page.waitForFunction(() => /location saved:/.test(document.getElementById('locNote_C').textContent), null, { timeout: 8000 });
 check('and the applicant\'s location is pinned under the REF the loan will carry', pins.length === 1 && pins[0].ref === '22171109991' && pins[0].party === 'C', JSON.stringify(pins[0]));
 await page.evaluate(() => sheetHide());
 await page.fill('#listQ', '');
@@ -281,7 +281,7 @@ await p2.goto(base + '/'); await openCard('R1', p2);
 pinMode = 'store';
 await p2.click('#locPin_G');
 await p2.waitForFunction(() => { const t = document.getElementById('toast'); return t.style.display !== 'none' && /Location|mahali|GPS/i.test(t.textContent); }, null, { timeout: 25000 }).catch(() => {});
-check('a refused permission is explained and the icon comes back', /ruhusa|permission|mahali|GPS/i.test(await p2.evaluate(() => document.getElementById('toast').textContent))
+check('a refused permission is explained and the icon comes back', /Location is off for HOPE LOAN/.test(await p2.evaluate(() => document.getElementById('toast').textContent))
   && !(await p2.evaluate(() => document.getElementById('locPin_G').disabled)));
 
 // --- 12. signing out forgets every point

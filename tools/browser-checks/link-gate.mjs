@@ -175,7 +175,7 @@ const usersNow = () => db._dump('call_users').length;
 const pickedRow = () => (db._dump('settings').find(r => r.key === G.LINK_KEY) || {}).value;
 const SW = /Cheo chako kinaingia kwa app ya HOPE Calls tu, si kwa kiungo cha wavuti/, EN = /Your role signs in through the installed HOPE Calls app only, not through the web link/;
 const saidBoth = (t, what) => check(what + ': the words, in both languages, and nothing else in front of them', SW.test(t) && EN.test(t) && !/^\s*Error:/.test(t), t);
-const saidInEnglish = (t, what) => check(what + ': the words, in the portal\'s language alone, and nothing else in front of them', EN.test(t) && !SW.test(t) && !/^\s*Error:/.test(t), t);
+const saidInEnglish = (t, what) => check(what + ': the words, in the page\'s language alone, and nothing else in front of them', EN.test(t) && !SW.test(t) && !/^\s*Error:/.test(t), t);
 
 /* ------------------------------------------------------------------------------------------------ 1. nothing picked */
 const cP1 = await ctxOf('browser officer (portal, will make a request)'), pP1 = await pageOf(cP1);
@@ -254,7 +254,7 @@ const before = usersNow();
 const c3d = await ctxOf('browser officer (fresh, HOPE Calls)', { phone: true, ua: UA_PHONE }), p3d = await pageOf(c3d);
 cs = await callRegister(p3d, { phone: '0712000002', staffId: 'DFO/004/2026', pass: 'KON123' });
 check('3d HOPE Calls\' sign-in turns the browser away: still on the sign-in screen, nobody registered', !cs.entered && cs.regShown && usersNow() === before, JSON.stringify(cs));
-saidBoth(cs.err, '3d HOPE Calls\' sign-in');
+saidInEnglish(cs.err, '3d HOPE Calls\' sign-in');   // HOPE Calls opens in English (the one-language switch)
 check('3d with the way to the app', !!cs.link && cs.link.shown && cs.link.href === APK, JSON.stringify(cs.link));
 await shot(p3d, 'link-3d-call-signin.png');
 // 3e HOPE Calls' boot, on a browser handset that was registered before the pick
@@ -262,7 +262,7 @@ await callOpen(pC1);
 await pC1.waitForFunction(() => /HOPE Calls app only/.test(((document.getElementById('regErr') || {}).innerText) || ''), null, { timeout: 15000 }).catch(() => {});
 cs = await callState(pC1);
 check('3e a browser handset registered before the pick is turned away at its next opening', !cs.entered && cs.regShown, JSON.stringify(cs));
-saidBoth(cs.err, '3e HOPE Calls\' boot');
+saidInEnglish(cs.err, '3e HOPE Calls\' boot');
 await shot(pC1, 'link-3e-call-boot.png');
 // 3f the launcher
 const c3f = await ctxOf('browser officer (launcher)'), p3f = await pageOf(c3f);
@@ -293,7 +293,7 @@ await pC2.evaluate(() => { doSync(); });                                   // th
 await waitOut(pC2);
 cs = await callState(pC2); mem = await remembered(pC2);
 check('3h an open HOPE Calls browser tab is put out at its next ping: it lands on the sign-in screen', !cs.entered && cs.regShown, JSON.stringify(cs));
-saidBoth(cs.err, '3h the open tab, after its ping');
+saidInEnglish(cs.err, '3h the open tab, after its ping');
 check('3h with the way to the app', !!cs.link && cs.link.shown && cs.link.href === APK, JSON.stringify(cs.link));
 check('3h it was the ping that was refused (403), not a guess of the page', refused.includes('ping:api_callSync'), JSON.stringify(refused));
 check('3h what the browser remembered is gone: the boot answer, the day summary, the place, the cached lists', !mem.hcBoot_v1 && !mem.hcDaySummary_v1 && !mem.hcUi_v1 && !mem.hcListCache_v1, JSON.stringify(Object.keys(mem).filter(k => mem[k])));
@@ -302,12 +302,12 @@ await shot(pC2, 'link-3h-call-open-tab-put-out.png');
 await pC3.evaluate(() => { fetchSource_('defaulters', false); });          // the open tab asks for a list (a tab tap, a pull to refresh)
 await waitOut(pC3);
 cs = await callState(pC3);
-check('3h an open HOPE Calls browser tab is put out at its next list too', !cs.entered && cs.regShown && SW.test(cs.err) && refused.includes('list:api_callList'), JSON.stringify({ cs, refused }));
+check('3h an open HOPE Calls browser tab is put out at its next list too', !cs.entered && cs.regShown && EN.test(cs.err) && !SW.test(cs.err) && refused.includes('list:api_callList'), JSON.stringify({ cs, refused }));
 // and opening it again does not loop: the boot says the same thing once, on the sign-in screen
 const loads = []; pC3.on('framenavigated', f => { if (f === pC3.mainFrame()) loads.push(f.url()); });
 await callOpen(pC3); await waitOut(pC3); await pC3.waitForTimeout(1500);
 cs = await callState(pC3);
-check('3h opening it again shows the sign-in screen with the words, once: no reload loop', !cs.entered && cs.regShown && SW.test(cs.err) && loads.length === 1, JSON.stringify({ loads: loads.length, cs }));
+check('3h opening it again shows the sign-in screen with the words, once: no reload loop', !cs.entered && cs.regShown && EN.test(cs.err) && !SW.test(cs.err) && loads.length === 1, JSON.stringify({ loads: loads.length, cs }));
 
 /* ------------------------------------------------------------------------------------------------ 4. the installed app is let in */
 const APP1 = 'a0123456789abcdef', APP2 = 'a1111111111111111', APP3 = 'a2222222222222222', APP4 = 'a3333333333333333';
@@ -350,7 +350,7 @@ check('5 and it opens again', cs.entered, JSON.stringify(cs));
 const c5c = await ctxOf('old page in a browser', { ua: UA_PHONE, old: true, phone: true }), p5c = await pageOf(c5c);
 const n5 = usersNow();
 cs = await callRegister(p5c, { phone: '0712000006', staffId: 'DFO/008/2026', pass: 'KON123' });
-check('5 a page from before the rule, in a browser: HOPE Calls turns it away, nobody registered', !cs.entered && usersNow() === n5 && SW.test(cs.err), JSON.stringify(cs));
+check('5 a page from before the rule, in a browser: HOPE Calls turns it away, nobody registered', !cs.entered && usersNow() === n5 && EN.test(cs.err) && !SW.test(cs.err), JSON.stringify(cs));
 const p5c2 = await pageOf(c5c);
 st = await portalSignIn(p5c2, 'KON123');
 check('5 a page from before the rule, in a browser: the portal turns it away', !st.entered && EN.test(st.err) && !SW.test(st.err), JSON.stringify(st));

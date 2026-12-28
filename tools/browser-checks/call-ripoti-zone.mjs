@@ -38,7 +38,7 @@ const SHOTS = process.env.SHOTS || '';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
 const { CALL_REPORT_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
 const { callApi } = await import(path.join(ROOT, 'api/_lib/call-core.js'));
-const { signedInThisWeek } = await import(path.join(ROOT, 'tools/browser-checks/_phone-signed-in.mjs'));
+const { signedInThisWeek, speaksSwahili } = await import(path.join(ROOT, 'tools/browser-checks/_phone-signed-in.mjs'));
 const PAGE = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8');
 const NOW = Date.now();
 const dayKey = ms => new Date(ms + 3 * 3600 * 1000).toISOString().slice(0, 10);
@@ -124,6 +124,7 @@ try {
     const P = width + ' px: ';
     const ctx = await browser.newContext({ viewport: { width, height: 820 } });
     await signedInThisWeek(ctx);
+    await speaksSwahili(ctx);
     await ctx.addInitScript(() => { window.__picked = []; const p = HTMLInputElement.prototype; const real = p.showPicker; p.showPicker = function () { window.__picked.push(this.id); try { return real && real.call(this); } catch (e) {} }; });
     const page = await ctx.newPage();
     page.on('pageerror', e => errs.push(width + ': ' + String(e)));
@@ -159,7 +160,7 @@ try {
     await shot(page, 'ripoti-zone-' + width + '-lake.png');
     check('4 ' + P + 'a zone narrows the officers to that zone', r.names.length === 2 && r.names.some(n => /^ASHA KIMARO/.test(n)) && r.names.some(n => /^OFISA TATU/.test(n)), JSON.stringify(r.names));
     check('4 ' + P + 'the Timu list is the zone\'s teams', r.teams.join('|') === '|SENGEREMA|TEMEKE', JSON.stringify(r.teams));
-    check('4 ' + P + 'the line under the table begins with the zone', /^Wigo \/ Scope: Zone LAKE ZONE/.test(r.scope), r.scope);
+    check('4 ' + P + 'the line under the table begins with the zone', /^Wigo: Zone LAKE ZONE/.test(r.scope) && !/Scope: /.test(r.scope), r.scope);
     check('1 ' + P + 'still one row with a zone chosen, nothing off the screen', Math.max(...r.controls.map(c => c.b.top)) - Math.min(...r.controls.map(c => c.b.top)) <= 2 && r.controls.every(c => c.b.right <= r.w + 0.5) && r.page <= r.w, JSON.stringify(r.controls.map(c => [c.id, c.b.top, c.b.right])));
     await page.selectOption('#repTeam', 'TEMEKE');
     await wait(page, () => document.querySelectorAll('.otable tbody tr').length === 1);
@@ -197,6 +198,7 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 820 } });
     await signedInThisWeek(ctx);
+    await speaksSwahili(ctx);
     const page = await ctx.newPage();
     page.on('pageerror', e => errs.push('gmo: ' + String(e)));
     page.setDefaultTimeout(9000);
