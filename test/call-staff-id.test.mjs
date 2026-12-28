@@ -1,6 +1,9 @@
 /* WHO SIGNS IN TO HOPE CALLS WITH A STAFF ID (handbook Part 291).
      "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to check their GMO" -- the owner, 22 December 2026
-   A field officer always typed it; a manager must now too; every other leader is as before. Made-up names and IDs only. */
+   A field officer always typed it; a manager must now too; every other leader is as before. Made-up names and IDs only.
+   SINCE HANDBOOK PART 341 (28 Dec 2026) "wrong" is what the owner's words say and no more: nothing typed, an ID HR does not hold, an ID HR has switched off. An ID
+   that HR holds is never refused, whoever's sign-in carried it and whatever the two names say: "People are entering correct I'd and correct code and still can't
+   login ... Since I already gave them the code to use" -- the owner. It moves to the code the person signs in with (test/staff-id-whose.test.mjs holds the move). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.mjs';
@@ -20,7 +23,7 @@ function book(extra = {}) {
       code('H1', 'HR TEST', 'MANAGEMENT'), code('M2', 'ZAWADI TEST', 'MANAGER', { staff_id: 'AA/002/2026' })],
     staff_registry: [staff('AA/001/2026', 'NEEMA TEST'), staff('AA/002/2026', 'ZAWADI TEST'), staff('AA/003/2026', 'PILI TEST'),
       staff('AA/009/2026', 'GONE TEST', { status: 'Inactive' }), staff('AA/007/2026', 'GMO TEST', { role: 'GMO' })],
-    call_users: [], settings: [], roles: [],
+    call_users: [], settings: [], roles: [], staff_id_dedupe_log: [],
     ...extra,
   };
 }
@@ -43,10 +46,12 @@ test('a manager types a staff ID that HR holds and is active: nothing, a wrong o
   assert.equal(r.name, 'NEEMA TEST', 'the name stays the access code\'s');
   assert.equal(db._dump('call_users')[0].staff_id, 'AA/001/2026');
   assert.equal(db._dump('access_codes').find(c => c.code === 'M1').staff_id, 'AA/001/2026', 'linked, as any leader\'s typed ID is');
-  for (const w of [ID.CALL_ID_BLANK, ID.CALL_ID_UNKNOWN, ID.CALL_ID_INACTIVE, ID.CALL_ID_TAKEN]) {
+  for (const w of [ID.CALL_ID_BLANK, ID.CALL_ID_UNKNOWN, ID.CALL_ID_INACTIVE]) {
     assert.match(w, /GMO wako\./, 'Swahili says the GMO');
     assert.match(w, /check with your GMO\.$/i, 'English says the GMO');
   }
+  // and those three are the whole list: the two refusals of an ID that HR holds are said to nobody since Part 341
+  for (const gone of ['CALL_ID_TAKEN', 'CALL_ID_NAME', 'STAFF_ID_TAKEN_PHONE', 'STAFF_ID_NAME_PHONE', 'STAFF_ID_TAKEN_PORTAL', 'STAFF_ID_NAME_PORTAL']) assert.equal(ID[gone], undefined, gone + ' is gone');
 });
 
 test('a link from an earlier sign-in does not stand in for typing it: nothing typed is refused all the same', async () => {
@@ -56,18 +61,28 @@ test('a link from an earlier sign-in does not stand in for typing it: nothing ty
   assert.equal((await signIn(db, 'M2', 'AA/002/2026')).ok, true);
 });
 
-test('an ID another person\'s sign-in already carries is refused, and the manager is sent to the GMO, not told to leave the box empty', async () => {
+test('an ID that HR holds is never refused, though another person\'s sign-in carried it: the manager is signed in and the ID moves to the code they use today', async () => {
   const db = fakeDb(book());
-  await refused(signIn(db, 'M1', 'AA/002/2026'), ID.CALL_ID_TAKEN);
-  assert.doesNotMatch(ID.CALL_ID_TAKEN, /Iache wazi|Leave the box empty/);
-  assert.equal(db._dump('access_codes').find(c => c.code === 'M1').staff_id, null);
+  const linkOf = c => db._dump('access_codes').find(x => x.code === c).staff_id;
+  const r = await signIn(db, 'M1', 'AA/002/2026');
+  assert.equal(r.ok, true, 'signed in: a correct code and a staff ID HR holds');
+  assert.equal(r.name, 'NEEMA TEST', 'under the name of the code they were given');
+  assert.equal(linkOf('M1'), 'AA/002/2026', 'the ID is on the sign-in that typed it');
+  assert.equal(linkOf('M2'), null, 'and no longer on the other name\'s: one name for one staff ID, as before');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'AA/002/2026', 'the handset carries it');
+  assert.deepEqual(db._dump('staff_id_dedupe_log').map(l => [l.code_name, l.code_role, l.staff_id, l.kept_on]), [['ZAWADI TEST', 'MANAGER', 'AA/002/2026', 'NEEMA TEST']], 'the move is kept');
+  // the person it was taken from types it at their next sign-in and has it back: nobody is ever kept out
+  assert.equal((await signIn(db, 'M2', 'AA/002/2026', 'dev-m2', '0788000444')).ok, true);
+  assert.equal(linkOf('M2'), 'AA/002/2026'); assert.equal(linkOf('M1'), null);
 });
 
-test('every other leader is as before: a GMO signs in with nothing, an unknown ID is ignored, a taken one says to leave the box empty; MANAGEMENT is not a manager', async () => {
+test('every other leader is as before: a GMO signs in with nothing, an unknown ID is ignored, one another sign-in carried moves to them too; MANAGEMENT is not a manager', async () => {
   const db = fakeDb(book());
   assert.equal((await signIn(db, 'G1', '')).ok, true);
   assert.equal((await signIn(db, 'G1', 'ZZ/999/2026')).ok, true, 'an unknown ID is ignored for a GMO');
-  await refused(signIn(db, 'G1', 'AA/002/2026'), ID.STAFF_ID_TAKEN_PHONE);
+  assert.equal((await signIn(db, 'G1', 'AA/002/2026')).ok, true, 'an ID another sign-in carried is not refused');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'G1').staff_id, 'AA/002/2026');
+  assert.equal(db._dump('access_codes').find(c => c.code === 'M2').staff_id, null);
   assert.equal((await signIn(db, 'H1', '', 'dev-h', '0788000222')).ok, true);
 });
 

@@ -1,7 +1,14 @@
 // WHOSE A STAFF ID IS (handbook Part 314). Made-up names and IDs only.
 //   "Solve it now And solve how we tackle such in the future too bro"   -- the owner, 23 Dec 2026, under an answer that showed one manager's staff ID on another manager's sign-in
-// A typed ID is written only on a sign-in that could be the person HR names; a wrong link on a sign-in that could not be is taken off when the typer clearly is that person;
-// a code given to another person loses the last holder's HR record; and User management shows each link and takes one off.
+// As built on 23 Dec: a typed ID was written only on a sign-in that could be the person HR names, and a wrong link was taken off only when the typer clearly was that person.
+//
+// SINCE HANDBOOK PART 341 (28 Dec 2026) NOBODY IS REFUSED A STAFF ID THAT HR HOLDS:
+//   "People are entering correct I'd and correct code and still can't login"
+//   "Some staff had different roles before so when they login with correct Code or code and staff ID, the role sitting in db should update. Since I already gave them the
+//    code to use"                                                       -- the owner, under a leader's sign-in answered "that staff ID is under another name"
+// The names on a code and on an HR record prove nothing (a code handed on keeps the last holder's name), so they refuse nobody: a typed ID is ALWAYS written on the
+// sign-in that types it, and where a sign-in of another name carried it, it is taken off that one first (one name for one staff ID, as before) and the move is kept.
+// What stands: a code the admin gives to another name loses the last holder's HR record; User management shows each link, marks a strange name and takes one off.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.mjs';
@@ -34,6 +41,7 @@ function book(extra = {}) {
 }
 const signIn = (db, c, staffId, dev = 'dev-' + c, phone = '0788000111') => callApi(db, 'api_callRegister', [dev, '', '', c, phone, '', staffId], NOW);
 const linkOn = (db, c) => db._dump('access_codes').find(x => x.code === c).staff_id;
+const moves = db => db._dump('staff_id_dedupe_log').map(l => [l.code_name, l.code_role, l.staff_id, l.kept_on]);
 
 test('two names: could be the same person, and clearly is', () => {
   assert.equal(ID.couldBe('RASHIDI ZAWADI', 'RASHIDI OMARI ZAWADI'), true);
@@ -68,38 +76,116 @@ test('the manager the ID belongs to signs in and it moves to them, off the wrong
   assert.deepEqual(db._dump('staff_id_dedupe_log').map(l => [l.code_name, l.code_role, l.staff_id, l.kept_on]), [['FIKIRI', 'MANAGER', 'AA/001/2026', 'RASHIDI ZAWADI']]);
 });
 
-test('a sign-in that could be that person keeps it: the typer is refused and nothing is written', async () => {
+test('a sign-in that could be that person no longer keeps the typer out: the ID moves to the code typed today, and the move is kept', async () => {
   const b = book();
   b.access_codes[0] = code('H1', 'RASHIDI MBWANA', 'MANAGER', { staff_id: 'AA/001/2026' });
   const db = fakeDb(b);
-  await assert.rejects(() => signIn(db, 'R1', 'AA/001/2026'), e => e.message === ID.CALL_ID_TAKEN);
-  assert.equal(linkOn(db, 'R1'), null);
-  assert.equal(linkOn(db, 'H1'), 'AA/001/2026');
-  assert.equal(db._dump('call_users').length, 1, 'no handset was registered');
+  assert.equal((await signIn(db, 'R1', 'AA/001/2026')).ok, true, 'from 23 to 28 Dec this sign-in was refused');
+  assert.equal(linkOn(db, 'R1'), 'AA/001/2026');
+  assert.equal(linkOn(db, 'H1'), null, 'one name for one staff ID');
+  assert.deepEqual(moves(db), [['RASHIDI MBWANA', 'MANAGER', 'AA/001/2026', 'RASHIDI ZAWADI']]);
 });
 
-test('the typer must clearly be that person to take it: one word in common is not enough', async () => {
+test('the typer need not clearly be that person: one word in common, or none at all, and the ID still follows the code they sign in with', async () => {
   const b = book();
   b.access_codes[1] = code('R1', 'RASHIDI MBWANA', 'MANAGER');
   const db = fakeDb(b);
-  await assert.rejects(() => signIn(db, 'R1', 'AA/001/2026'), e => e.message === ID.CALL_ID_TAKEN);
-  assert.equal(linkOn(db, 'H1'), 'AA/001/2026');
+  assert.equal((await signIn(db, 'R1', 'AA/001/2026')).ok, true);
+  assert.equal(linkOn(db, 'R1'), 'AA/001/2026');
+  assert.equal(linkOn(db, 'H1'), null);
+  // none in common, and the sign-in that carries it IS under the name HR holds: a person on a code handed on, whose own ID still sits on the sign-in of the role they left
+  const c = book();
+  c.access_codes[0] = code('H1', 'RASHIDI OMARI ZAWADI', 'MANAGER', { staff_id: 'AA/001/2026' });
+  c.access_codes[1] = code('R1', 'SECOND MANAGER', 'GMO');
+  const moved = fakeDb(c);
+  assert.equal((await signIn(moved, 'R1', 'AA/001/2026')).ok, true, 'the role they hold now is the code they were given');
+  assert.equal(linkOn(moved, 'R1'), 'AA/001/2026');
+  assert.equal(linkOn(moved, 'H1'), null);
+  assert.deepEqual(moves(moved), [['RASHIDI OMARI ZAWADI', 'MANAGER', 'AA/001/2026', 'SECOND MANAGER']]);
 });
 
-test('a free ID under a name with nothing in common is refused: a manager is sent to the GMO, another leader told to leave the box empty', async () => {
+test('a free ID under a name with nothing in common is linked, for a manager and for any other leader, and User management marks both', async () => {
   const db = fakeDb(book());
-  await assert.rejects(() => signIn(db, 'R1', 'AA/004/2026'), e => e.message === ID.CALL_ID_NAME);
-  await assert.rejects(() => signIn(db, 'G1', 'AA/004/2026'), e => e.message === ID.STAFF_ID_NAME_PHONE);
-  assert.equal(linkOn(db, 'R1'), null);
-  assert.equal(linkOn(db, 'G1'), null);
-  assert.equal((await signIn(db, 'G1', '')).ok, true, 'a GMO signs in with the box empty, as before');
-  for (const w of [ID.CALL_ID_NAME, ID.STAFF_ID_NAME_PHONE, ID.STAFF_ID_NAME_PORTAL]) {
-    assert.match(w, /^Staff ID hiyo ni ya jina lingine kwenye orodha ya wafanyakazi\./, 'Swahili first');
-    assert.match(w, /\/ That staff ID is under another name in the staff registry\./, 'then English');
-  }
+  assert.equal((await signIn(db, 'R1', 'AA/004/2026')).ok, true, 'a manager: the sign-in the owner was shown refusing on 28 Dec');
+  assert.equal((await signIn(db, 'G1', 'AA/002/2026', 'dev-g', '0788000333')).ok, true, 'and another leader');
+  assert.equal(linkOn(db, 'R1'), 'AA/004/2026');
+  assert.equal(linkOn(db, 'G1'), 'AA/002/2026');
+  const out = await portalApi(db, ADMIN, 'accessCodes', {}, NOW);
+  for (const c of ['R1', 'G1']) assert.equal(out.rows.find(r => r.code === c).hr.odd, true, c + ' is marked: the names are shown to the admin, and refuse nobody');
+  assert.deepEqual(moves(db), [], 'nobody carried either: nothing was moved');
 });
 
-test('a sign-in whose name HR has on no card (a nickname, a title) cannot be judged, so it is never shut out', async () => {
+/* THE OWNER'S CASE (28 Dec 2026): A CODE HANDED ON. The seat's code still says the last holder's name and carries the last holder's record; the person now given the
+   code was an officer until now, so their own staff ID is on no sign-in. From 23 to 28 Dec they were told "that staff ID is under another name". */
+test('a code handed on: the person given it signs in with their own staff ID, whichever of the two signs in first', async () => {
+  const seat = () => {
+    const b = book();
+    b.access_codes[0] = code('H1', 'FIKIRI PILI', 'MANAGER', { staff_id: 'AA/002/2026' });
+    b.access_codes.push(code('S2', 'SECOND MANAGER', 'MANAGER'));
+    b.staff_registry.push(staff('AA/005/2026', 'OFFICER ONE', { role: 'Field Officer - ALFA' }));
+    return fakeDb(b);
+  };
+  const db = seat();
+  const r = await signIn(db, 'H1', 'AA/005/2026');
+  assert.equal(r.ok, true, 'signed in with the code they were given and their own staff ID');
+  assert.equal(linkOn(db, 'H1'), 'AA/005/2026', 'the code carries the record of the person who uses it now, not the last holder\'s');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'AA/005/2026', 'and so does their handset');
+  assert.equal(r.name, 'FIKIRI PILI', 'the name on the phone is still the code\'s, until the admin puts the new one on it (handbook Part 242)');
+  const out = await portalApi(db, ADMIN, 'accessCodes', {}, NOW);
+  assert.deepEqual(out.rows.find(x => x.code === 'H1').hr, { id: 'AA/005/2026', name: 'OFFICER ONE', odd: true }, 'User management shows whose record it is, in red: the name is put right there');
+  // the last holder, on the code of the seat they moved to, types their own ID: nobody carries it now
+  assert.equal((await signIn(db, 'S2', 'AA/002/2026', 'dev-s2', '0788000555')).ok, true);
+  assert.equal(linkOn(db, 'S2'), 'AA/002/2026');
+  assert.deepEqual(moves(db), [], 'neither sign-in took anything from anybody');
+  // the other order: the last holder signs in first, while the seat they left still carries their record under their own name
+  const other = seat();
+  assert.equal((await signIn(other, 'S2', 'AA/002/2026', 'dev-s2', '0788000555')).ok, true, 'from 20 to 28 Dec: "already linked to another person\'s sign-in"');
+  assert.equal(linkOn(other, 'S2'), 'AA/002/2026');
+  assert.equal(linkOn(other, 'H1'), null, 'it left the seat with them');
+  assert.equal((await signIn(other, 'H1', 'AA/005/2026')).ok, true);
+  assert.equal(linkOn(other, 'H1'), 'AA/005/2026');
+  assert.deepEqual(moves(other), [['FIKIRI PILI', 'MANAGER', 'AA/002/2026', 'SECOND MANAGER']]);
+});
+
+/* WHAT IS STILL REFUSED AT THE DOOR, IN THE OWNER'S OWN WORDS OF 22 DEC ("inputs wrong id or nothing"): an ID HR does not hold, one HR has switched off, and nothing
+   typed by a role that must type it (test/call-staff-id.test.mjs holds the three). And what the door costs now: HR is asked for the ONE card, by its ID. */
+test('the door reads no name: a sign-in under a name with nothing in common asks HR for the one card by its ID, and for nothing more', async () => {
+  const db = fakeDb(book());
+  const from = db.from.bind(db), asked = [];
+  db.from = name => { asked.push(name); return from(name); };
+  assert.equal((await signIn(db, 'R1', 'AA/004/2026')).ok, true);
+  assert.equal(asked.filter(n => n === 'staff_registry').length, 1, 'one read of HR (Part 314 read one row more for each word of the name): ' + asked.join(','));
+  await assert.rejects(() => signIn(fakeDb(book()), 'R1', 'ZZ/999/2026'), e => e.message === ID.CALL_ID_UNKNOWN, 'an ID HR does not hold is still refused');
+});
+
+test('a move that cannot be written keeps nobody out of HOPE Calls: the other sign-in keeps the ID, this one is not given it, and the person is signed in; the Dashboard card says to try again', async () => {
+  const stuck = db => {
+    const from = db.from.bind(db);
+    db.from = name => {
+      const t = from(name);
+      if (name !== 'access_codes') return t;
+      const update = t.update.bind(t);
+      t.update = patch => (patch && patch.staff_id === null ? { in: async () => ({ error: { message: 'down' } }) } : update(patch));
+      return t;
+    };
+    return db;
+  };
+  const db = stuck(fakeDb(book()));
+  const r = await signIn(db, 'R1', 'AA/001/2026');
+  assert.equal(r.ok, true, 'signed in all the same');
+  assert.equal(linkOn(db, 'H1'), 'AA/001/2026', 'kept where it was');
+  assert.equal(linkOn(db, 'R1'), null, 'never two names for one staff ID');
+  assert.equal(db._dump('call_users').find(u => u.user_id === r.userId).staff_id, 'AA/001/2026', 'the handset carries what was typed');
+  assert.deepEqual(moves(db), [], 'nothing was moved, so nothing is logged');
+  const me = { code: 'R1', name: 'RASHIDI ZAWADI', role: 'MANAGER', teams: ['ALFA'], tabs: [] };
+  const card = stuck(fakeDb(book()));
+  await assert.rejects(() => portalApi(card, me, 'leaderStaffIdSet', { staffId: 'AA/001/2026' }, NOW),
+    e => e.status === 400 && /^Staff ID haikuweza kuhifadhiwa sasa hivi\./.test(e.message) && /\/ The staff ID could not be saved just now\. Try again in a moment\.$/.test(e.message));
+  assert.equal(linkOn(card, 'R1'), null);
+  assert.equal(linkOn(card, 'H1'), 'AA/001/2026');
+});
+
+test('a sign-in whose name HR has on no card (a nickname, a title) is never shut out either, and User management marks it', async () => {
   const b = book();
   b.access_codes.push(code('N1', 'BOSI MKUBWA', 'MANAGER'));
   const db = fakeDb(b);
@@ -129,14 +215,15 @@ test('a link a sign-in already carries is never judged again: it keeps signing i
   assert.equal((await portalApi(db, me, 'leaderStaffIdSet', { staffId: 'AA/004/2026' }, NOW)).ok, true);
 });
 
-test('the Dashboard card moves it too, and refuses a name with nothing in common with a 400', async () => {
+test('the Dashboard card follows the same rule: a name with nothing in common is saved, and an ID another name carried moves to the card\'s own code', async () => {
   const db = fakeDb(book());
   const me = { code: 'R1', name: 'RASHIDI ZAWADI', role: 'MANAGER', teams: ['ALFA'], tabs: [] };
-  await assert.rejects(() => portalApi(db, me, 'leaderStaffIdSet', { staffId: 'AA/004/2026' }, NOW), e => e.status === 400 && e.message === ID.STAFF_ID_NAME_PORTAL);
-  assert.equal(linkOn(db, 'R1'), null);
+  assert.equal((await portalApi(db, me, 'leaderStaffIdSet', { staffId: 'AA/004/2026' }, NOW)).ok, true, 'from 23 to 28 Dec: a 400, "under another name"');
+  assert.equal(linkOn(db, 'R1'), 'AA/004/2026');
   assert.equal((await portalApi(db, me, 'leaderStaffIdSet', { staffId: 'AA/001/2026' }, NOW)).ok, true);
   assert.equal(linkOn(db, 'R1'), 'AA/001/2026');
   assert.equal(linkOn(db, 'H1'), null);
+  assert.deepEqual(moves(db), [['FIKIRI', 'MANAGER', 'AA/001/2026', 'RASHIDI ZAWADI']]);
 });
 
 /* ---- a code given to another person ---- */

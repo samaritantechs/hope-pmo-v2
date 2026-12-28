@@ -16,7 +16,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { typedPasteProblems } from '../tools/paste-checks/lint.mjs';
 import { LOST_ROLE } from '../api/_lib/lost-phone.js';
-import { othersHolding, STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL } from '../api/_lib/staff-id-link.js';
+import * as LINK from '../api/_lib/staff-id-link.js';
+const { othersHolding } = LINK;
 import { fakeDb } from './fake-db.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -109,8 +110,10 @@ test('the kept check runs the file on the real schema, against rows worked out b
   assert.match(CHECK, /two builds of the scratch database read the same after the file/, 'a break is judged by what it does, never by a time stamp');
 });
 
-/* THE GUARD (handbook Part 244): the sign-in refuses a typed staff ID that another sign-in under another name already carries. It counts "another
-   person's sign-in" the way RUN-ME-121 counts a doubled staff ID, so that what the file cleans up is exactly what the guard stops making. */
+/* THE GUARD (handbook Part 244): a typed staff ID that another sign-in under another name carries is never left on both. From 20 to 28 Dec the sign-in
+   REFUSED it; since Part 341 it TAKES IT OFF the other name's sign-in and writes it on the one that types it (the owner, 28 Dec 2026: a correct code with a
+   staff ID HR holds is never refused). It counts "another person's sign-in" the way RUN-ME-121 counts a doubled staff ID, so that what the file cleans up
+   is exactly what the guard stops making. */
 // the old reading, "does another person's sign-in carry it", over the one read the guard makes now (handbook Part 314)
 const staffIdOnAnotherName = async (db, id, mine) => { const o = await othersHolding(db, id, mine); return o === null ? null : o.length > 0; };
 
@@ -142,22 +145,26 @@ test('the guard counts another person\'s sign-in the way RUN-ME-121 does, case b
   assert.equal(await staffIdOnAnotherName({ from() { throw new Error('down'); } }, 'AA/1/2026', { code: 'MINE', name: 'ASHA JUMA' }), null, 'and a thrown fault is not known either');
 });
 
-test('the guard is written in the two places a typed staff ID is written, once, and says it in words', () => {
+test('the guard is written in the two places a typed staff ID is written, once: the link is written only after the other name\'s sign-in is cleared, and nobody is refused', () => {
   const call = rd('api/_lib/call-core.js'), portal = rd('api/_lib/portal-core.js');
-  assert.match(call, /const claim = await staffIdClaim\(db, leaderStaffRow, \{ code, name: u\.name, role: u\.role \}\);\n(?:.*\n){1,5}\s+}\n(?:.*\n){1,4}\s+await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
-    'the phone: asked just before the one write of the link, and a refusal is a thrown message');
-  assert.match(portal, /await staffIdClaim\(db, staffRow, \{ code: user\.code, name: user\.name, role: user\.role \}\);\n(?:.*\n){1,4}\s+const \{ error: e2 \} = await db\.from\('access_codes'\)\.update\(\{ staff_id: staffRow\.id \}\)\.eq\('code', user\.code\);/,
-    'the card: asked just before its one write, and a refusal is a 400');
+  assert.match(call, /const claim = await staffIdClaim\(db, leaderStaffRow, \{ code, name: u\.name, role: u\.role \}\);\n(?:\s*\/\/.*\n){0,4}\s+if \(!claim \|\| !claim\.take \|\| await takeStaffId\(db, leaderStaffRow\.id, claim\.take, u\.name\)\) await db\.from\('access_codes'\)\.update\(\{ staff_id: leaderStaffRow\.id \}\)\.eq\('code', code\);/,
+    'the phone: asked just before the one write of the link; the write waits for the take, and nothing is thrown');
+  assert.match(portal, /await staffIdClaim\(db, staffRow, \{ code: user\.code, name: user\.name, role: user\.role \}\);\n\s+if \(claim && claim\.take && !\(await takeStaffId\(db, staffRow\.id, claim\.take, user\.name\)\)\) \{\n.*\n\s+\}\n\s+const \{ error: e2 \} = await db\.from\('access_codes'\)\.update\(\{ staff_id: staffRow\.id \}\)\.eq\('code', user\.code\);/,
+    'the card: asked just before its one write; only a move that could not be written stops the save');
   assert.equal((call.match(/staffIdClaim\(/g) || []).length, 1, 'one use on the call door');
   assert.equal((portal.match(/staffIdClaim\(/g) || []).length, 1, 'one use on the portal door');
-  // the sentences say what happened, what to do and whom to ask, in both languages
-  for (const w of [STAFF_ID_TAKEN_PHONE, STAFF_ID_TAKEN_PORTAL]) {
-    assert.match(w, /^Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine\./, 'Swahili first');
-    assert.match(w, /\/ That staff ID is already linked to another person's sign-in\./, 'then English');
-    assert.match(w, /PMO Data au Admin/); assert.match(w, /PMO Data or the Admin/);
+  // the rule answers "link it" or "link it after taking it off these", and never "refuse": the six sentences of the two refusals are gone from the module and
+  // from both doors (handbook Part 341)
+  const RULE = rd('api/_lib/staff-id-link.js');
+  assert.match(RULE, /export async function staffIdClaim\(db, hr, mine\) \{\n  const others = await othersHolding\(db, hr\.id, mine\);\n  if \(others === null\) return null;\n  return others\.length \? \{ ok: true, take: others \} : \{ ok: true \};\n\}/, 'the whole rule');
+  for (const gone of ['STAFF_ID_TAKEN_PHONE', 'STAFF_ID_TAKEN_PORTAL', 'CALL_ID_TAKEN', 'STAFF_ID_NAME_PHONE', 'STAFF_ID_NAME_PORTAL', 'CALL_ID_NAME']) {
+    assert.equal(LINK[gone], undefined, gone + ' is not exported');
+    for (const [what, src] of [['the call door', call], ['the portal door', portal]]) assert.ok(!src.includes(gone), what + ' names no ' + gone);
   }
-  assert.match(STAFF_ID_TAKEN_PHONE, /Iache wazi au weka yako mwenyewe, kisha bonyeza Endelea/, 'the phone says how to go on');
-  assert.match(STAFF_ID_TAKEN_PHONE, /Leave the box empty or type your own, then press Continue/);
+  for (const [what, src] of [['the rule', RULE.replace(/\/\*[\s\S]*?\*\//g, '')], ['the call door', call.replace(/\/\*[\s\S]*?\*\//g, '')], ['the portal door', portal.replace(/\/\*[\s\S]*?\*\//g, '')]]) {
+    assert.doesNotMatch(src, /imeunganishwa na msimbo wa mtu mwingine|already linked to another person's sign-in|ni ya jina lingine kwenye orodha|under another name in the staff registry/, what + ' says neither refusal to anybody');
+  }
+  assert.ok(!/ok: false/.test(RULE), 'the rule has no answer that refuses');
   // nothing on the upload's request path: neither the upload function nor what it imports reads it by name
   assert.doesNotMatch(rd('api/upload.js'), /staff-id-link/, 'the upload names nothing of it');
 });

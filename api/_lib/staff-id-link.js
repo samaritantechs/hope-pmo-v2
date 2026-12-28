@@ -21,16 +21,33 @@
        test) and NONE of them could be: a wrong link no longer stops its owner. Each one is kept in db/RUN-ME-121's log. Where it cannot be told apart, the person is
        refused as before, and User management takes a link off by hand.
 
-   WHAT IT NEVER DOES: it never decides who a staff ID really belongs to where two names could be it, and it never fails a request by itself: a read that cannot be
-   answered (a database that has not run db/RUN-ME-114 has no staff_id column) is `null`, and the callers go on as they did before the guard.
+   A CORRECT CODE WITH A STAFF ID HR HOLDS IS NEVER REFUSED (handbook Part 341, 28 Dec 2026). The owner, under a leader's sign-in that HOPE Calls had answered "that
+   staff ID is under another name in the staff registry":
+     "People are entering correct I'd and correct code and still can't login"
+     "Some staff had different roles before so when they login with correct Code or code and staff ID, the role sitting in db should update. Since I already gave them
+      the code to use"
+   The code is what the person was handed to use and the staff ID says who they are. The NAMES on the two are not a proof (a code handed on keeps the last holder's name
+   until the admin puts the new one on it; a person who changed roles has their ID sitting on the sign-in of the role they left), so from Part 341 on the two paragraphs
+   above read as follows, and the refusals of Parts 244 and 314 are gone:
+     - a typed ID that HR holds and has not switched off is ALWAYS written on the sign-in that types it;
+     - a staff ID still sits on the sign-ins of ONE name only: where a sign-in of another name carries it, it is TAKEN OFF that one (and off the handsets signed in under
+       that name, each kept in db/RUN-ME-121's log) and written on this one. The ID follows the person to the code they use today, whatever the two names say;
+     - the names are still READ, and only shown: User management marks a sign-in whose name has nothing in common with its HR record (portal-core.js accessCodes), takes a
+       link off by hand, and a code the admin gives to another name still drops the last holder's record (saveAccessCode). couldBe and clearlyIs below are theirs.
+   WHAT IS GIVEN UP, on purpose: a person who types a colleague's ID is signed in under it, and the colleague's own sign-in loses the link until they next type it (it
+   then moves back). Every move is in the log and a link under a strange name is red in User management: it is seen there, and nobody is kept out of HOPE Calls over it
+   (CLAUDE.md section 1). An ID HR does not hold, or has switched off, is still refused by the two doors themselves.
+
+   WHAT IT NEVER DOES: it never refuses anybody, and it never fails a request by itself: a read that cannot be answered (a database that has not run db/RUN-ME-114 has
+   no staff_id column) is `null`, and the callers go on as they did before the guard.
 
    COST (CLAUDE.md section 1): ONE small read of the access codes by the staff ID, made only where the caller was about to WRITE a link for a staff
    ID the code did not already carry: a leader's first sign-in with a new staff ID, or the Dashboard card's own Save. A sign-in that types nothing,
-   or the staff ID the code already carries, reads nothing more, and an officer's sign-in (the team code and the staff ID) never comes here. The names
-   are compared from the registry row the caller has read already. Only where they have nothing in common is HR read once more (one row for each word of
-   the sign-in's name), and only where a wrong link is taken off are there writes beyond the one: both rare. */
+   or the staff ID the code already carries, reads nothing more, and an officer's sign-in (the team code and the staff ID) never comes here. HR is no
+   longer read to judge a name (Part 314 read one row for each word of the sign-in's name; Part 341 took that out), and only where a link is moved
+   are there writes beyond the one: rare. */
 import { isLostRole } from './lost-phone.js';
-import { leaderCell, wordsOf } from './parse.js';
+import { wordsOf } from './parse.js';
 
 const nameKey = s => String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ' ');
 
@@ -59,26 +76,13 @@ export function clearlyIs(signInName, hrName) {
   return short.every(a => long.some(b => sameWord(a, b)));
 }
 
-/** The words, Swahili first as everywhere on a screen. The phone's sign-in refuses with the way on (the box left empty); the card says whom to ask. */
-export const STAFF_ID_TAKEN_PHONE = 'Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine. Iache wazi au weka yako mwenyewe, kisha bonyeza Endelea; uliza PMO Data au Admin. '
-  + '/ That staff ID is already linked to another person\'s sign-in. Leave the box empty or type your own, then press Continue; ask PMO Data or the Admin.';
-export const STAFF_ID_TAKEN_PORTAL = 'Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine. Uliza PMO Data au Admin. '
-  + '/ That staff ID is already linked to another person\'s sign-in. Ask PMO Data or the Admin.';
-
 /* THE WORDS OF A SIGN-IN THAT ASKS FOR A STAFF ID (handbook Part 291; the rule of who is asked is call-core.js idRoleOf).
      "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to check their GMO" -- the owner, 22 Dec 2026 */
-/** The words, Swahili first. Each sends the person to their GMO, who sees their card on HR staff data. */
+/** The words, Swahili first. Each sends the person to their GMO, who sees their card on HR staff data. These three are the whole list: since Part 341 an ID that HR
+    holds and has not switched off is never refused, so "already linked to another person's sign-in" and "under another name" are said to nobody. */
 export const CALL_ID_BLANK = 'Weka namba yako ya utambulisho (Staff ID). Ukiwa huijui, muulize GMO wako. / Enter your staff ID. If you do not know it, check with your GMO.';
 export const CALL_ID_UNKNOWN = 'Staff ID haipo kwenye orodha ya wafanyakazi. Angalia na GMO wako. / That staff ID is not in the registry. Check with your GMO.';
 export const CALL_ID_INACTIVE = 'Staff ID hiyo imezimwa (si active). Angalia na GMO wako. / That staff ID is marked inactive. Check with your GMO.';
-export const CALL_ID_TAKEN = 'Staff ID hiyo tayari imeunganishwa na msimbo wa mtu mwingine. Angalia na GMO wako. / That staff ID is already linked to another person\'s sign-in. Check with your GMO.';
-
-/* The words of a refusal for a name with nothing in common (Part 314): the same three places as the words above. */
-export const STAFF_ID_NAME_PHONE = 'Staff ID hiyo ni ya jina lingine kwenye orodha ya wafanyakazi. Iache wazi au weka yako mwenyewe, kisha bonyeza Endelea; uliza PMO Data au Admin. '
-  + '/ That staff ID is under another name in the staff registry. Leave the box empty or type your own, then press Continue; ask PMO Data or the Admin.';
-export const STAFF_ID_NAME_PORTAL = 'Staff ID hiyo ni ya jina lingine kwenye orodha ya wafanyakazi. Uliza PMO Data au Admin. '
-  + '/ That staff ID is under another name in the staff registry. Ask PMO Data or the Admin.';
-export const CALL_ID_NAME = 'Staff ID hiyo ni ya jina lingine kwenye orodha ya wafanyakazi. Angalia na GMO wako. / That staff ID is under another name in the staff registry. Check with your GMO.';
 
 /* The sign-ins of ANOTHER person that carry `staffId`: of another name, not a lost phone's, not nameless. null = not known (the read failed). */
 export async function othersHolding(db, staffId, mine) {
@@ -92,34 +96,15 @@ export async function othersHolding(db, staffId, mine) {
   }
 }
 
-/* Does HR hold this sign-in's name at all: a card carrying any word of it. A nickname or a title is on none, and nothing can be judged from it.
-   A read that cannot be answered says no, so it never blocks. */
-async function knownToHr(db, name) {
-  try {
-    for (const w of nameWords(name)) {
-      const { data, error } = await db.from('staff_registry').select('id').ilike('name', '%' + w + '%').limit(1);
-      if (error) return false;
-      if (data && data.length) return true;
-    }
-  } catch (e) { /* not known */ }
-  return false;
-}
-
-/** WHAT A TYPED STAFF ID MAY DO ON THIS SIGN-IN. `hr` = { id, name }, the registry row; `mine` = { code, name, role }.
+/** WHAT A TYPED STAFF ID DOES ON THIS SIGN-IN. `hr` = { id }, the registry row the caller found and that is not switched off; `mine` = { code, name }.
  *    { ok: true }                 link it
- *    { ok: true, take: [rows] }   link it, after takeStaffId() has taken it off these sign-ins
- *    { ok: false, why: 'taken' }  another person's sign-in holds it
- *    { ok: false, why: 'name' }   HR holds it under a name with nothing in common with this sign-in's, and HR knows this sign-in's name
- *    null                         not known: the caller goes on as before the guard */
+ *    { ok: true, take: [rows] }   link it, after takeStaffId() has taken it off these sign-ins of another name (the ID follows the person: Part 341)
+ *    null                         not known: the caller goes on as before the guard
+ *  It never answers "refuse": the two doors refuse only an ID HR does not hold or has switched off, and they do that themselves. */
 export async function staffIdClaim(db, hr, mine) {
   const others = await othersHolding(db, hr.id, mine);
   if (others === null) return null;
-  const judged = !!leaderCell(mine.name) && nameKey(mine.role) !== 'ADMIN' && nameWords(hr.name).length > 0;
-  if (others.length) {
-    const take = judged && clearlyIs(mine.name, hr.name) && !others.some(r => couldBe(r.name, hr.name));
-    return take ? { ok: true, take: others } : { ok: false, why: 'taken' };
-  }
-  return judged && !couldBe(mine.name, hr.name) && await knownToHr(db, mine.name) ? { ok: false, why: 'name' } : { ok: true };
+  return others.length ? { ok: true, take: others } : { ok: true };
 }
 
 /** Takes a staff ID off the sign-ins given ([{ code, name, role }]), off the handsets signed in under those names, and keeps each in db/RUN-ME-121's log.

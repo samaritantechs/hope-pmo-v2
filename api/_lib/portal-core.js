@@ -66,7 +66,7 @@ import { checklistPlan, checklistPlanSave, checklist, checklistTick, checklistPh
 import { pushKey, pushSubscribe, pushUnsubscribe, pushTest, pushPending, pushPolicy, pushPolicySave } from './push.js';
 import { fraudCases, fraudFind } from './fraud.js';
 import { isLostRole, lostWall, lostMarkedName, lostShownName, lostSeenAll, lostSeenId, lostRowId, LOST_ROLE, LOST_TEAM, LOST_MAY } from './lost-phone.js';
-import { staffIdClaim, takeStaffId, clearlyIs, couldBe, STAFF_ID_TAKEN_PORTAL, STAFF_ID_NAME_PORTAL } from './staff-id-link.js';
+import { staffIdClaim, takeStaffId, clearlyIs, couldBe } from './staff-id-link.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. scoped() still runs afterwards -- it is the rule, and a filter that quietly
@@ -19089,13 +19089,14 @@ async function leaderStaffIdSet(db, user, p) {
   if (e1) throw new Error(e1.message);
   if (!staffRow) throw badRequest('Staff ID haipo kwenye orodha ya wafanyakazi. / That staff ID is not in the registry. Ask HR.');
   if (K(staffRow.status) === 'INACTIVE') throw badRequest('Staff huyu si active. / That staff ID is marked inactive. Ask HR.');
-  // A staff ID belongs to one person (handbook Parts 244 and 314): refused in words when another sign-in that could be that person carries it, or when HR's name
-  // for it has nothing in common with this sign-in's; taken off a sign-in that could not be that person when this one clearly is. The ID this code already carries
-  // is not asked about again. Two small reads, only on this button; an answer that cannot be had goes on as before the guard.
+  // A staff ID belongs to one person (handbook Part 244) and FOLLOWS that person (Part 341, the owner's order of 28 Dec 2026: a correct code with a staff ID HR holds
+  // is never refused): where a sign-in of another name carries it, it is taken off that one, kept in the log, and written here. The names refuse nobody any more;
+  // User management shows a link under a strange name in red. The ID this code already carries is not asked about again. Two small reads, only on this button; an
+  // answer that cannot be had goes on as before the guard. Only a move that could not be WRITTEN stops the save, in words: never two names for one ID.
   const { data: own } = await db.from('access_codes').select('staff_id').eq('code', user.code).maybeSingle();
   const claim = own && own.staff_id === staffRow.id ? null : await staffIdClaim(db, staffRow, { code: user.code, name: user.name, role: user.role });
-  if (claim && !(claim.ok && (!claim.take || await takeStaffId(db, staffRow.id, claim.take, user.name)))) {
-    throw badRequest(claim.why === 'name' ? STAFF_ID_NAME_PORTAL : STAFF_ID_TAKEN_PORTAL);
+  if (claim && claim.take && !(await takeStaffId(db, staffRow.id, claim.take, user.name))) {
+    throw badRequest('Staff ID haikuweza kuhifadhiwa sasa hivi. Jaribu tena baada ya muda mfupi. / The staff ID could not be saved just now. Try again in a moment.');
   }
   const { error: e2 } = await db.from('access_codes').update({ staff_id: staffRow.id }).eq('code', user.code);
   if (e2) {
