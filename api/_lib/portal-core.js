@@ -4981,7 +4981,7 @@ const fmtM = n => Math.round(num(n)).toLocaleString('en-US');
    and a block taller than a page that may not break inside is pushed WHOLE onto the next
    page -- which printed as a blank first page ("Prints 1st page blank"). The costs table
    keeps its own avoid: it is small, and it is the thing that must not be cut in two. */
-function demandNoticeHtml(t, brand) {
+export function demandNoticeHtml(t, brand) {
   const b = brand || {};
   const daysWord = String(t.days) === '7' ? 'SABA' : String(t.days);
   const commission = Math.round(num(t.totalDemand) * 0.1);

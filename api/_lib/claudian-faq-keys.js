@@ -72,6 +72,8 @@ export const FAQ_KEYS = {
   // Part 217 (13 Dec): the register's own words are no other entry's. A plain "docket" is NOT a key ("what is a docket" is not answered by how to register a complaint): it is reached with its neighbour.
   'complaint-register': ['lalamik', 'complain', 'kero', 'complaint_register', 'daftari_la_malalamiko', 'malalamiko_ya_zamani', 'siku_30_zilizopita', 'last_30_days', 'older_complaints'],
   'legal-notice': ['notisi', 'notice', 'madai', 'demand', 'demand_notice', 'second_notice', 'sheria', 'legal', 'kutoa_notisi', 'issue_notice'],
+  // Part 343 (28 Dec): the date on the downloaded notice is text a PDF editor can change; the system's own stays.
+  'notice-date': ['kubadilisha_tarehe', 'badilisha_tarehe', 'tarehe_ya_notisi', 'tarehe_kwenye', 'change_the_date', 'the_date', 'date_on', 'change_date', 'change_notice_date', 'edit_date', 'notice_date', 'serving_date', 'extend', 'kuongeza_siku', 'ongeza_siku', 'pdf_editor', 'pdf_editable', 'editable', 'hariri'],
   'deduct-earners': ['walioripoti', 'aliyeripoti', 'reporter', 'earners', 'earnings', 'malipo_ya_walioripoti', 'deduction', 'makato', 'kesi', 'kila_kesi', 'per_case', 'kwa_kesi', 'analipwa_kwa', 'analipwa_per', 'unique_case', 'unique_cases', 'rate', 'boost', 'kiasi_cha_kila_kesi'],
   'advance-amounts': ['nabadilishaje', 'advance_amounts', 'advance_ranges', 'viwango_vya_advance', 'kiasi_cha_advance', 'orodha_ya_advance', 'ongeza_kiasi', 'ondoa_kiasi', 'badilisha_kiasi', 'add_amount', 'remove_amount'],
   'advance-ask': ['advance', 'mshahara', 'salary', 'omba', 'omba_advance', 'request_advance', 'how_to_request', 'reject', 'disapproved', 'kataliwa', 'next_month', 'mwezi_ujao'],

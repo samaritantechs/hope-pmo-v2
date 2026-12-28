@@ -287,7 +287,18 @@ function lgDownload(id){
    just enough to sit within the sheet, so the costs table never leaves page one. An image the
    browser could not read (a logo or stamp on a host that refuses cross-site reads) is left out
    and NAMED in the toast rather than silently missing from a letter with the company's name on
-   it. The pages are bitmaps at twice screen resolution: crisp on paper, not searchable text. */
+   it. The pages are pictures at twice screen resolution: crisp on paper, not searchable text.
+
+   THE SERVING DATE IS REAL TEXT -- "can it be editable text not as picture? sometimes legal officer need to extend serving
+   date at customer encounter by their own but i dont allow that inn the system since they could cheat uncollected ammounts at
+   notice: remember not to change absolutely anything in the pdf view and content" (28 Dec 2026). The date at the head of page one
+   is left out of page one's picture and written over it as ordinary text, at the same place, size and colour, so that a PDF
+   editor can change it on the officer's own copy of the file. NOTHING IN THE SYSTEM CHANGES: the portal has no way to change a
+   notice's date, the notice keeps the date it was issued with, and nothing new is asked of the server. Only the date: every
+   amount, name and sentence is part of the picture, as it was. The face: the computer's own Verdana (the letter's face) by name
+   where there is one, else the PDF reader's standard Helvetica Bold, which every reader has and every editor edits -- a phone has
+   no Verdana, and no font file travels inside the letter. If the date cannot be told apart, the letter is made as it was before
+   and the officer is told. */
 var PDF_LIBS = {
   html2canvas: 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
   jspdf: 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'
@@ -310,6 +321,135 @@ function pdfLibs_(){
   ]).catch(function(){
     throw new Error('Vifaa vya PDF havikupakia (cdnjs). Angalia mtandao kisha jaribu tena. / The PDF tools did not load (cdnjs). Check the connection and try again.');
   });
+}
+if (typeof words_ === 'function') words_({
+  'The date could not be made editable text; the letter came out as before.': 'Tarehe haikuweza kufanywa maandishi ya kuhaririwa; barua imetoka kama kawaida.'
+});
+var NOTICE_DATE_RE = /^\d{1,2}\/\d{1,2}\/\d{4}$/;
+var noticeDrawn_ = Promise.resolve();   // one letter is drawn at a time: the date's catch sits on the canvas every drawing uses
+/* The drawing library writes each word of a page with fillText on its canvas. While page one is drawn, the words of the date
+   (and only those, inside the date's own box) are noted instead of drawn. */
+function noticeCatch_(win){
+  var proto = win.CanvasRenderingContext2D.prototype, draw = proto.fillText;
+  var got = { date: '', box: null, pieces: [] };
+  got.onclone = function(doc, el){
+    var d = el && el.querySelector('.header strong:last-of-type'), word = d ? d.textContent.trim() : '';
+    if (!NOTICE_DATE_RE.test(word)) return;
+    var r = d.getBoundingClientRect(), o = el.getBoundingClientRect();
+    got.date = word;
+    got.box = { x0: (r.left - o.left) * 2 - 4, y0: (r.top - o.top) * 2 - 4, x1: (r.right - o.left) * 2 + 4, y1: (r.bottom - o.top) * 2 + 4 };
+  };
+  proto.fillText = function(text, x, y){
+    var s = String(text).trim(), b = got.box, size;
+    if (b && s && got.date.indexOf(s) >= 0 && this.textBaseline === 'alphabetic' && /verdana/i.test(this.font) && (size = /(\d+(?:\.\d+)?)px/.exec(this.font))) {
+      var m = this.getTransform(), X = m.a * x + m.c * y + m.e, Y = m.b * x + m.d * y + m.f;
+      if (X >= b.x0 && X <= b.x1 && Y >= b.y0 && Y <= b.y1) {
+        got.pieces.push({ s: s, x: X, y: Y, end: X + this.measureText(s).width * m.a, size: Number(size[1]) * m.a, colour: String(this.fillStyle) });
+        return;
+      }
+    }
+    return draw.apply(this, arguments);
+  };
+  got.stop = function(){ proto.fillText = draw; };
+  return got;
+}
+/* The two pages as pictures (c1, c2); with catchDate, page one without its date and where the date stood (r.date). */
+function noticePictures_(x, catchDate){
+  var win = x.f.contentWindow.html2canvas ? x.f.contentWindow : window, h2c = win.html2canvas;
+  var opts = { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: 900 };
+  var whole = function(){ return h2c(x.fp, opts).then(function(c){ return { c1: c, date: null }; }); };
+  var first = whole;
+  if (catchDate) first = function(){
+    var got = noticeCatch_(win);
+    var o = { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: 900, onclone: got.onclone };
+    return h2c(x.fp, o).then(function(c){ got.stop(); return c; }, function(e){ got.stop(); throw e; }).then(function(c){
+      var p = got.pieces.sort(function(a, b){ return a.x - b.x; });
+      if (!p.length || p.map(function(q){ return q.s; }).join('') !== got.date) return whole();   // not told apart: drawn whole, as before
+      return { c1: c, date: { s: got.date, x: p[0].x, y: p[0].y, end: p[p.length - 1].end, size: p[0].size, colour: p[0].colour } };
+    });
+  };
+  return first().then(function(r){ return h2c(x.p2, opts).then(function(c2){ r.c2 = c2; return r; }); });
+}
+/* Where a page's picture sits on the A4 sheet, in mm: inside the letter's own margins, the first page fitted as a scale. */
+function noticePlace_(canvas, maxH){
+  var wmm = PDF_MM.w - 2 * PDF_MM.side, hmm = canvas.height * wmm / canvas.width;
+  if (hmm > maxH) { var s = maxH / hmm; hmm = maxH; wmm = wmm * s; }   // the first page's own fit, as a scale
+  return { x: PDF_MM.side, y: PDF_MM.top, w: wmm, h: hmm };
+}
+/* The face the date is written in: the computer's own Verdana by name where it has a real one, else Helvetica Bold. A device that
+   has no Verdana draws "Verdana, sans-serif" exactly as "sans-serif" (Android points the name at its own sans). */
+function noticeFace_(date){
+  var c = document.createElement('canvas').getContext('2d');
+  var wide = function(font, s){ c.font = font; return c.measureText(s).width; };
+  var probe = 'mmmwwwlli0123456789/';
+  if (Math.abs(wide('bold 200px Verdana, sans-serif', probe) - wide('bold 200px sans-serif', probe)) <= 1) {
+    var n = date.replace(/\//g, '').length;
+    return { font: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>', descriptor: '',
+             natural: (n * 556 + (date.length - n) * 278) / 1000 };     // the reader's own widths: a digit 556, a slash 278
+  }
+  var widths = [], natural = 0, i;
+  for (i = 32; i <= 126; i++) widths.push(Math.round(wide('bold 1000px Verdana', String.fromCharCode(i))));
+  for (i = 0; i < date.length; i++) natural += widths[date.charCodeAt(i) - 32] / 1000;
+  return { font: '<< /Type /Font /Subtype /TrueType /BaseFont /Verdana-Bold /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [' + widths.join(' ') + '] /FontDescriptor ',
+           descriptor: '<< /Type /FontDescriptor /FontName /Verdana-Bold /Flags 32 /FontBBox [-73 -210 1707 1006] /ItalicAngle 0 /Ascent 1006 /Descent -210 /CapHeight 727 /StemV 160 /FontWeight 700 >>',
+           natural: natural };
+}
+function noticeText_(s){   // a PDF text string: plain ASCII in brackets, anything else as UTF-16 with its mark
+  if (/^[\x20-\x7e]*$/.test(s)) return '(' + s.replace(/[\\()]/g, '\\$&') + ')';
+  var h = 'FEFF';
+  for (var i = 0; i < s.length; i++) h += ('000' + s.charCodeAt(i).toString(16).toUpperCase()).slice(-4);
+  return '<' + h + '>';
+}
+function noticeRgb_(css){
+  var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(css);
+  if (m) return [1, 2, 3].map(function(i){ return parseInt(m[i], 16) / 255; });
+  m = /rgba?\((\d+)\D+(\d+)\D+(\d+)/.exec(css);
+  return m ? [1, 2, 3].map(function(i){ return Number(m[i]) / 255; }) : [0, 0, 0];
+}
+/* The file with the date as text: the two pictures placed as before, and one line of text over page one. Written here rather than
+   by jsPDF, which cannot name the computer's own Verdana without carrying it. */
+function noticeFile_(title, r){
+  var k = 72 / 25.4, H = 841.89, innerH = PDF_MM.h - PDF_MM.top - PDF_MM.bottom;
+  var sheets = [[r.c1, noticePlace_(r.c1, Math.min(PDF_MM.firstMax, innerH))], [r.c2, noticePlace_(r.c2, innerH)]];
+  var d = r.date, face = noticeFace_(d.s), mm = sheets[0][1].w / r.c1.width, size = d.size * mm * k;
+  var out = [], len = 0, at = [];
+  var put = function(x){
+    if (typeof x === 'string') { var u = new Uint8Array(x.length); for (var i = 0; i < x.length; i++) u[i] = x.charCodeAt(i) & 255; x = u; }
+    out.push(x); len += x.length;
+  };
+  var obj = function(id, dict, stream){
+    at[id] = len; put(id + ' 0 obj\n' + dict);
+    if (stream !== undefined) { put('\nstream\n'); put(stream); put('\nendstream'); }
+    put('\nendobj\n');
+  };
+  var n = function(v){ return String(Math.round(v * 10000) / 10000); };
+  var next = 5, descId = face.descriptor ? next++ : 0;
+  var ids = sheets.map(function(){ var a = { page: next, content: next + 1, image: next + 2 }; next += 3; return a; });
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Count 2 /Kids [' + ids[0].page + ' 0 R ' + ids[1].page + ' 0 R] >>');
+  obj(3, '<< /Title ' + noticeText_(title) + ' /Producer (HOPE PMO) >>');
+  obj(4, descId ? face.font + descId + ' 0 R >>' : face.font);
+  if (descId) obj(descId, face.descriptor);
+  sheets.forEach(function(s, i){
+    var canvas = s[0], b = s[1], id = ids[i];
+    var raw = atob(canvas.toDataURL('image/jpeg', 0.9).split(',')[1]), jpg = new Uint8Array(raw.length);
+    for (var j = 0; j < raw.length; j++) jpg[j] = raw.charCodeAt(j);
+    var x = b.x * k, w = b.w * k, h = b.h * k, y = H - b.y * k - h;
+    var page = 'q\n' + n(w) + ' 0 0 ' + n(h) + ' ' + n(x) + ' ' + n(y) + ' cm\n/P Do\nQ\n';
+    if (i === 0) page += 'BT\n/F ' + n(size) + ' Tf\n' + n(100 * (d.end - d.x) * mm * k / (face.natural * size)) + ' Tz\n' + noticeRgb_(d.colour).map(n).join(' ')
+      + ' rg\n1 0 0 1 ' + n(x + d.x * mm * k) + ' ' + n(H - (b.y + d.y * mm) * k) + ' Tm\n(' + d.s + ') Tj\nET\n';
+    obj(id.page, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 ' + H + '] /Resources << /XObject << /P ' + id.image + ' 0 R >>'
+      + (i === 0 ? ' /Font << /F 4 0 R >>' : '') + ' >> /Contents ' + id.content + ' 0 R >>');
+    obj(id.content, '<< /Length ' + page.length + ' >>', page);
+    obj(id.image, '<< /Type /XObject /Subtype /Image /Width ' + canvas.width + ' /Height ' + canvas.height
+      + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>', jpg);
+  });
+  var xref = len;
+  put('xref\n0 ' + next + '\n0000000000 65535 f \n');
+  for (var i = 1; i < next; i++) put(('0000000000' + at[i]).slice(-10) + ' 00000 n \n');
+  put('trailer\n<< /Size ' + next + ' /Root 1 0 R /Info 3 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(out, { type: 'application/pdf' });
 }
 function noticePdf_(html){
   var tm = /<title>([^<]*)<\/title>/i.exec(html || '');
@@ -347,26 +487,33 @@ function noticePdf_(html){
     var n = brk.nextSibling;
     while (n) { var nx = n.nextSibling; if (n.nodeType === 1 && n.tagName === 'SCRIPT') { n = nx; continue; } p2.appendChild(n); n = nx; }
     brk.parentNode.insertBefore(p2, brk.nextSibling);
-    var h2c = f.contentWindow.html2canvas || window.html2canvas;
-    var opts = { scale: 2, useCORS: true, backgroundColor: '#ffffff', logging: false, windowWidth: 900 };
-    return h2c(fp, opts).then(function(c1){
-      return h2c(p2, opts).then(function(c2){ return { c1: c1, c2: c2, missing: missing }; });
-    });
-  }).then(function(r){
-    var JsPDF = window.jspdf.jsPDF;
-    var pdf = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
-    var innerW = PDF_MM.w - 2 * PDF_MM.side, innerH = PDF_MM.h - PDF_MM.top - PDF_MM.bottom;
-    var place = function(canvas, maxH){
-      var wmm = innerW, hmm = canvas.height * wmm / canvas.width;
-      if (hmm > maxH) { var s = maxH / hmm; hmm = maxH; wmm = wmm * s; }   // the first page's own fit, as a scale
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', PDF_MM.side, PDF_MM.top, wmm, hmm);
-    };
-    place(r.c1, Math.min(PDF_MM.firstMax, innerH));
-    pdf.addPage();
-    place(r.c2, innerH);
-    pdf.setProperties({ title: title });
-    download(pdf.output('blob'), name);
-    if (r.missing.length) toast('⚠ Barua imetoka bila: ' + r.missing.join(', ') + '. / The letter came out without: ' + r.missing.join(', ') + '.', true);
+    var x = { f: f, fp: fp, p2: p2 };
+    var make = function(catchDate){ return noticePictures_(x, catchDate).then(function(r){ return { r: r, file: r.date ? noticeFile_(title, r) : null }; }); };
+    // Anything wrong on the date's own way: the letter still comes, as the picture it was.
+    var turn = noticeDrawn_.then(function(){ return make(true).catch(function(){ return make(false); }); });
+    noticeDrawn_ = turn.then(function(){}, function(){});
+    return turn.then(function(o){ o.missing = missing; return o; });
+  }).then(function(o){
+    var r = o.r;
+    if (o.file) download(o.file, name);
+    else {                                                   // the date stayed in the picture: the file as it was made before
+      var JsPDF = window.jspdf.jsPDF;
+      var pdf = new JsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      var innerH = PDF_MM.h - PDF_MM.top - PDF_MM.bottom;
+      var place = function(canvas, maxH){
+        var b = noticePlace_(canvas, maxH);
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', b.x, b.y, b.w, b.h);
+      };
+      place(r.c1, Math.min(PDF_MM.firstMax, innerH));
+      pdf.addPage();
+      place(r.c2, innerH);
+      pdf.setProperties({ title: title });
+      download(pdf.output('blob'), name);
+    }
+    var say = [];
+    if (o.missing.length) say.push('⚠ Barua imetoka bila: ' + o.missing.join(', ') + '. / The letter came out without: ' + o.missing.join(', ') + '.');
+    if (!o.file) say.push('⚠ ' + t('The date could not be made editable text; the letter came out as before.'));
+    if (say.length) toast(say.join(' '), true);
     done();
     return name;
   }).catch(function(e){ done(); toast(String(e && e.message || e), true); throw e; });

@@ -10,6 +10,11 @@
    they are served from local copies (LIBS, fetched once with `npm pack`), so the check needs no
    internet -- and proves the page asks for exactly those two addresses.
 
+   THE SERVING DATE IS REAL TEXT (28 Dec 2026): "can it be editable text not as picture? ... remember not to change absolutely
+   anything in the pdf view and content". The letter is the REAL one (demandNoticeHtml, portal-core.js). Held here, against the
+   file made the old way (the date left in the picture, which is also what the page falls back to): page two is the same bytes,
+   page one differs only where the date is, the date is written back as text at that place, and the date is the only text.
+
    Lives OUTSIDE test/ on purpose (see call-warmstart.mjs): it needs a browser. To run it:
 
        npm i --no-save playwright-core
@@ -38,38 +43,28 @@ if (absent.length) {
 }
 // (the browser library is asked for AFTER that look, so that the look itself needs nothing installed: npm test holds its words, test/kept-checks-runner.test.mjs)
 const { chromium } = await import('playwright-core');
+process.env.SUPABASE_URL ||= 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY ||= 'test-key';
+const { demandNoticeHtml } = await import('../../api/_lib/portal-core.js');
 const APP = fs.readFileSync(path.join(ROOT, 'public/app.html'), 'utf8');
-
-// A one-pixel PNG, same-origin by being inline: the letter's logo and stamp stand-ins.
-const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-/* The letter, in the SHAPE demandNoticeHtml (portal-core.js) writes: the print stylesheet, a
-   .first-page box holding the header and the costs table, the page break, then page two. */
-const LETTER = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>AMINA JUMA</title><style>
-@page{size:A4;margin:15mm 18mm 18mm 18mm;}
-body{margin:0 auto;width:174mm;font-family:Verdana,sans-serif;font-size:9.5pt;color:#000;line-height:1.35;text-align:justify;}
-.header{text-align:right;margin-bottom:12px;} .header img{float:left;margin-top:-10px;}
-.first-page{position:relative;} table{width:100%;border-collapse:collapse;margin:10px 0;} td,th{border:1px solid #000;padding:4px;}
-.page-break-before{page-break-before:always;}
-</style></head><body>
-<div class="first-page"><div class="header"><img src="${PNG}" alt="nembo / logo" width="60" height="60"><b>HOPE MICROCREDIT CO. LTD</b><br>P.O. Box 1, Dar es Salaam</div>
-<p class="subject"><b>YAH: NOTISI YA SIKU SABA</b></p>
-${Array.from({ length: 6 }, (_, i) => `<p>${i + 1}. Kwa kuwa umeshindwa kulipa rejesho la mkopo wako kwa mujibu wa mkataba, unatakiwa kulipa deni lote ndani ya siku saba kuanzia tarehe ya notisi hii. Maelezo haya yanarudiwa ili ukurasa upime kama barua halisi inavyopima kwenye karatasi ya A4.</p>`).join('')}
-<table><tr><th>Na.</th><th>Maelezo</th><th>Kiasi</th></tr>
-<tr><td>i.</td><td>Deni lote la mkopo wako</td><td>Tsh. 1,250,000/=</td></tr>
-<tr><td>ii.</td><td>Gharama ya dalali</td><td>50,000/=</td></tr>
-<tr><td>iii.</td><td>Kamisheni 10%</td><td>125,000/=</td></tr>
-<tr><th colspan="2">JUMLA</th><th>1,425,000/=</th></tr></table></div>
-<div class="page-break-before"></div>
-<p>Pia utalipa gharama za usafiri wa kubeba vitu au mali zako zitakazochukuliwa kwa ajili ya ufilisi wa kulipa madeni yako.</p>
-<p class="compact"><strong>NB:</strong> Malipo yafanyike kupitia MIX BY YAS piga *150*01#<br>- Ingiza Kumbukumbu No 22171109841</p>
-<div class="signature-block"><img src="${PNG}" alt="muhuri / stamp" width="80" height="80"><p>Afisa Sheria</p></div>
-<script>window.hopeFit = function(){};</script>
-</body></html>`;
 
 const calls = [];
 const ROW = { id: 'n1', notice_id: 'DN/2026/0001', notice_date: '2026-10-19', full_name: 'AMINA JUMA', ref: '22171109841', team: 'KONGOWE', contact: '0712000001',
   notice_days: 7, paid_count: 3, ds: '3/12', arrears_at_notice: 1250000, arrears_now: 1100000, arrears_down: 150000, rec_pct: 12, paid_since: 150000, paid_n: 2, paid_n_phone: 1,
   last_paid: '2026-10-18', total_demand: 1250000, fine: 50000, principal_remaining: 900000, notice_state: 'served', issued_by: 'LEGAL ONE', created_at: '2026-10-19T08:00:00Z', letter_kept: true };
+/* The letter itself, as the server writes it, for a made-up loan: the logo, stamp and signature are drawings held inside it. */
+const art = (w, h, body) => 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`).toString('base64');
+const BRAND = {
+  logo: art(170, 64, '<rect width="170" height="64" fill="#1a56db"/><text x="85" y="40" font-size="22" text-anchor="middle" fill="#fff">LOGO</text>'),
+  stamp: art(170, 170, '<circle cx="85" cy="85" r="78" fill="none" stroke="#1a56db" stroke-width="7"/><text x="85" y="92" font-size="22" text-anchor="middle" fill="#1a56db">MUHURI</text>'),
+  sign: art(150, 50, '<path d="M5 35C35 0 50 60 80 25S120 10 145 30" fill="none" stroke="#123456" stroke-width="3"/>'),
+  signatory: 'LEGAL ONE', title: 'MWANASHERIA'
+};
+const DATE = '19/10/2026';
+const LETTER = demandNoticeHtml({ name: ROW.full_name, noticeId: ROW.notice_id, noticeDate: ROW.notice_date, contact: ROW.contact, team: ROW.team,
+  location: 'MBAGALA', region: 'DAR ES SALAAM', days: 7, disb: '2026-07-01', expiry: '2026-10-01', principal: 1000000, weeklyInst: 108000,
+  totalLoan: 1300000, totalPaid: 325000, paidCount: 3, principalRemaining: 975000, ratePct: 2, fine: 50000, totalDemand: 1250000,
+  ref: ROW.ref, guarantorName: 'G ONE', guarantorContact: '0713000001', phone: '0712000002' }, BRAND);
 function answer(fn, args) {
   calls.push(fn);
   if (fn === 'demandNotices') return { ok: true, rows: [ROW], count: 1, demanded: 1250000, fines: 50000, recovery: 150000, recoveryPct: 12, owed: 1250000, cleared: 0, asOf: '2026-10-19',
@@ -150,6 +145,79 @@ check('no print dialog was involved', (await page.evaluate(() => window.__printe
 check('nothing was reported missing from the letter', !/Barua imetoka bila/.test(await toastText()), await toastText());
 check('the button is back', !(await page.evaluate(() => document.getElementById('lgDoPrint').disabled)));
 check('the hidden frame is gone again', (await page.evaluate(() => document.querySelectorAll('iframe[aria-hidden]').length)) === 0);
+const native = () => page.evaluate(() => /\[native code\]/.test(String(CanvasRenderingContext2D.prototype.fillText)));
+const noPics = t => t.replace(/\/DCTDecode[^>]*>>\s*stream\r?\n[\s\S]*?\r?\nendstream/g, '/DCTDecode');   // a picture's bytes can spell anything
+const dateAsText = t => noPics(t).includes('(' + DATE + ') Tj') && (noPics(t).match(/[)\]>]\s*T[jJ]\b/g) || []).length === 1;
+check('the serving date is ordinary text in the file, and the only text in it', dateAsText(text), (noPics(text).match(/\([^)]*\)\s*T[jJ]\b/g) || ['no text']).join(' | '));
+check('in the computer\'s own Verdana, or the reader\'s own Helvetica Bold, with no font carried in the file',
+  /\/BaseFont \/(Helvetica|Verdana)-Bold/.test(text) && !/\/FontFile/.test(text), (text.match(/\/BaseFont \/[\w,-]+/g) || []).join(' '));
+check('nothing said about the date', !/could not be made editable|Tarehe haikuweza/.test(await toastText()), await toastText());
+check('the canvas is as the browser made it again', await native());
+
+// The file made the old way: the date is left in the picture (the page's own fallback), so it says so.
+await page.evaluate(() => { window.__re = NOTICE_DATE_RE; NOTICE_DATE_RE = /^never$/; });
+const [dlOld] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#lgDoPrint')]);
+const oldBytes = fs.readFileSync(await dlOld.path());
+if (process.env.KEEP) fs.copyFileSync(await dlOld.path(), process.env.KEEP + '.old.pdf');
+const oldToast = await toastText();
+check('a date that cannot be told apart: the letter still comes, and the page says the date stayed in the picture',
+  dlOld.suggestedFilename() === dl.suggestedFilename() && /could not be made editable|Tarehe haikuweza/.test(oldToast) && !/ T[jJ]\b/.test(noPics(oldBytes.toString('latin1'))), oldToast);
+await page.evaluate(() => { NOTICE_DATE_RE = window.__re; });
+
+const jpegs = b => { const out = []; let i = 0; while ((i = b.indexOf(Buffer.from([0xff, 0xd8, 0xff]), i)) >= 0) { const e = b.indexOf(Buffer.from([0xff, 0xd9]), i + 3); out.push(b.subarray(i, e + 2)); i = e + 2; } return out; };
+const [n1, n2] = jpegs(bytes), [o1, o2] = jpegs(oldBytes);
+check('each file holds two page pictures', jpegs(bytes).length === 2 && jpegs(oldBytes).length === 2);
+check('page two is the same picture, byte for byte', !!n2 && !!o2 && n2.equals(o2), (n2 || '').length + ' against ' + (o2 || '').length);
+const seen = await page.evaluate(async ({ a, b, letter }) => {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:fixed;left:-10000px;top:0;width:900px;height:1400px;border:0';
+  document.body.appendChild(f);
+  const doc = f.contentWindow.document; doc.open(); doc.write(letter); doc.close();
+  await new Promise(r => { if (doc.readyState === 'complete') r(); else f.contentWindow.addEventListener('load', r); });
+  const fp = doc.querySelector('.first-page'); fp.style.zoom = ''; fp.style.transform = ''; fp.style.height = '';
+  const d = fp.querySelector('.header strong:last-of-type'), r = d.getBoundingClientRect(), o = fp.getBoundingClientRect();
+  const box = { x0: (r.left - o.left) * 2, y0: (r.top - o.top) * 2, x1: (r.right - o.left) * 2, y1: (r.bottom - o.top) * 2, word: d.textContent.trim() };
+  f.remove();
+  const load = async src => { const im = new Image(); im.src = 'data:image/jpeg;base64,' + src; await im.decode(); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); return { w: im.width, h: im.height, d: g.getImageData(0, 0, im.width, im.height).data }; };
+  const A = await load(a), B = await load(b);
+  let outside = 0, inside = 0, inkNew = 0, inkOld = 0;
+  if (A.w === B.w && A.h === B.h) for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) {
+    const i = (y * A.w + x) * 4, near = x >= box.x0 - 17 && x <= box.x1 + 17 && y >= box.y0 - 17 && y <= box.y1 + 17;
+    if (A.d[i] !== B.d[i] || A.d[i + 1] !== B.d[i + 1] || A.d[i + 2] !== B.d[i + 2]) near ? inside++ : outside++;
+    if (x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1) { if (A.d[i] < 128) inkNew++; if (B.d[i] < 128) inkOld++; }
+  }
+  return { same: A.w === B.w && A.h === B.h, w: A.w, h: A.h, box, outside, inside, inkNew, inkOld };
+}, { a: (n1 || Buffer.alloc(0)).toString('base64'), b: (o1 || Buffer.alloc(0)).toString('base64'), letter: LETTER });
+check('page one is the same size', seen.same, seen.w + 'x' + seen.h);
+check('and differs only where the date is', seen.outside === 0 && seen.inside > 0, JSON.stringify(seen));
+check('the old picture has the date there, the new one has nothing', seen.box.word === DATE && seen.inkOld > 100 && seen.inkNew === 0, seen.inkOld + ' dark points before, ' + seen.inkNew + ' now');
+// Where the text is written: read back from the file, and turned into the picture's own points.
+const cm = /q\n([\d.]+) 0 0 ([\d.]+) ([\d.]+) ([\d.]+) cm\n\/P Do/.exec(text), tm = /1 0 0 1 ([\d.]+) ([\d.]+) Tm\n/.exec(text);
+const at = cm && tm ? { x: (tm[1] - cm[3]) / cm[1] * seen.w, y: (Number(cm[4]) + Number(cm[2]) - tm[2]) / cm[2] * seen.h } : null;
+check('the text starts where the date was drawn, on its line', !!at && Math.abs(at.x - seen.box.x0) < 6 && at.y > seen.box.y0 + 8 && at.y < seen.box.y1 + 2, JSON.stringify(at) + ' against ' + JSON.stringify(seen.box));
+
+// A computer with the letter's own face: the date is written in it, by name (its measure is faked here; this machine has none).
+await page.evaluate(() => { const m = CanvasRenderingContext2D.prototype.measureText; window.__measure = m;
+  CanvasRenderingContext2D.prototype.measureText = function (s) { const r = m.call(this, s); return s === 'mmmwwwlli0123456789/' && /Verdana/.test(this.font) ? { width: r.width + 40 } : r; }; });
+const [dlV] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.click('#lgDoPrint')]);
+const v = fs.readFileSync(await dlV.path()).toString('latin1');
+await page.evaluate(() => { CanvasRenderingContext2D.prototype.measureText = window.__measure; });
+check('with Verdana on the computer the date is written in Verdana Bold, named and not carried',
+  /\/BaseFont \/Verdana-Bold/.test(v) && /\/Widths \[/.test(v) && /\/FontDescriptor \d+ 0 R/.test(v) && !/\/FontFile/.test(v) && dateAsText(v));
+// The letter's file reads as a PDF should: every object is where the table says it is.
+const table = v.slice(v.lastIndexOf('\nxref\n') + 1), rows = [...table.matchAll(/^(\d{10}) 00000 n $/gm)].map(m => Number(m[1]));
+check('the file\'s own table of objects points at them', rows.length >= 10 && rows.every((o, i) => v.startsWith((i + 1) + ' 0 obj\n', o)), rows.length + ' objects');
+
+// Two letters asked for at once are drawn one after the other: each keeps its date, and the canvas is left as it was.
+const both = [];
+const take = d => both.push(d);
+page.on('download', take);
+await page.evaluate(() => { lgDownload('n1'); lgDownload('n1'); });
+for (let i = 0; i < 100 && both.length < 2; i++) await page.waitForTimeout(300);
+page.off('download', take);
+const texts = await Promise.all(both.map(async d => fs.readFileSync(await d.path()).toString('latin1')));
+check('two letters at once each carry their date as text', texts.length === 2 && texts.every(dateAsText), texts.length + ' files');
+check('and the canvas is as the browser made it', await native());
 
 // --- 3. a second download does not fetch the libraries again
 libHits.length = 0;

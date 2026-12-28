@@ -263,6 +263,11 @@ const ENTRIES = [
   { id: 'legal-notice', tabs: ['legal'],
     sw: { q: 'Notisi ya madai inatolewa lini?', a: 'Mteja awe na D.C 2 au zaidi, au D.S 11-12, na notisi yake ya mwisho iwe imefutika (amelipa au ametoka kwenye orodha). Notisi ya pili haitolewi wakati ya kwanza haijafutika.' },
     en: { q: 'When can a demand notice be issued?', a: 'The customer must be at D.C 2 or more, or at D.S 11-12, and their last notice must be cleared (paid, or off the list). A second notice is not issued while the first is not cleared.' } },
+  /* THE DATE ON THE DOWNLOADED NOTICE (the owner, 28 Dec 2026: "can it be editable text not as picture? sometimes legal officer need to extend
+     serving date at customer encounter by their own but i dont allow that inn the system"; handbook Part 343). For the holders of Legal. */
+  { id: 'notice-date', tabs: ['legal'],
+    sw: { q: 'Naweza kubadilisha tarehe kwenye notisi niliyopakua?', a: 'Si ndani ya mfumo: notisi inabaki na tarehe iliyotolewa. Kwenye PDF uliyopakua, tarehe iliyo juu ni maandishi ya kawaida: fungua nakala yako kwa programu ya kuhariri PDF (PDF editor), ibadilishe, kisha hifadhi. Kifungua-faili cha kawaida kinaonyesha tu. Majina na kiasi ni sehemu ya picha ya ukurasa, si maandishi.' },
+    en: { q: 'Can I change the date on the downloaded notice?', a: 'Not in the system: a notice keeps the date it was issued with. On the PDF you download, the date at the top is ordinary text: open your copy in a PDF editor, change it there and save. An ordinary viewer only shows the file. Names and amounts are part of the picture of the page, not text.' } },
   { id: 'deduct-earners', tabs: ['deduct'],
     sw: { q: 'Malipo ya walioripoti yanahesabiwaje?', a: 'Kila kesi ya kipekee inalipa kiasi kilichokuwa kinatumika siku kesi iliporipotiwa (admin huweka kiasi kutoka tarehe fulani). Jedwali pia linaonyesha cheo na zone ya aliyeripoti.' },
     en: { q: 'How are the reporters\' earnings worked out?', a: 'Each unique case earns the amount in force on the day it was reported (the admin sets an amount from a date). The table also shows the reporter\'s role and zone.' } },
