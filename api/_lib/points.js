@@ -126,14 +126,15 @@ export function pointsWeightsOf(stored) {
 /** What the Settings card saves: all seven, each inside its limits. { weights } or { why } (the words to show). */
 export function pointsWeightsCheck(raw) {
   if (!plainObject_(raw)) return { why: 'Uzito unahitajika. / The weights are required.' };
-  const labels = { calls: 'Simu / Calls', performance: 'Utendaji / Performance', perfCap: 'Kikomo cha utendaji (%) / Performance cap (%)',
-    checklist: 'Kazi kwa wakati / Task on time', checklistLate: 'Kazi kwa kuchelewa / Task late', followup: 'Mteja wa ufuatiliaji / Follow-up customer',
-    followupPaid: 'Mteja aliyelipa baada ya ziara / Visited customer who then paid' };
+  /* [Swahili, English]: each language's sentence names the box in its own language (the switch shows one). */
+  const labels = { calls: ['Simu', 'Calls'], performance: ['Utendaji', 'Performance'], perfCap: ['Kikomo cha utendaji (%)', 'Performance cap (%)'],
+    checklist: ['Kazi kwa wakati', 'Task on time'], checklistLate: ['Kazi kwa kuchelewa', 'Task late'], followup: ['Mteja wa ufuatiliaji', 'Follow-up customer'],
+    followupPaid: ['Mteja aliyelipa baada ya ziara', 'Visited customer who then paid'] };
   const weights = {};
   for (const k of Object.keys(POINTS_WEIGHT_DEFAULTS)) {
     const [min, max] = WEIGHT_LIMITS[k];
     const n = num_(raw[k], min, max);
-    if (n == null) return { why: labels[k] + ' lazima iwe nambari kati ya ' + min + ' na ' + max + '. / ' + labels[k] + ' must be a number from ' + min + ' to ' + max + '.' };
+    if (n == null) return { why: labels[k][0] + ' lazima iwe nambari kati ya ' + min + ' na ' + max + '. / ' + labels[k][1] + ' must be a number from ' + min + ' to ' + max + '.' };
     weights[k] = n;
   }
   return { weights };

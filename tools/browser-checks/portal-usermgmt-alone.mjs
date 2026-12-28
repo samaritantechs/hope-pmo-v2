@@ -11,7 +11,7 @@
         right, and the screen asks the server for the codes and the officer accounts and for NOTHING ELSE of the teams (the Teams list belongs to Teams, Settings and Adjust:
         the screen used to ask for it only to count the teams for another screen, and was refused);
      2. THAT PERSON CAN USE IT: a code's form opens and saves (the narrower gate lets the write through), and the same person is still refused the business settings;
-     3. SETTINGS KNOWS THE NUMBER OF TEAMS WHICHEVER SCREEN WAS OPENED FIRST: the sales target's live line says "Timu 7" for seven teams, as the first screen of the session
+     3. SETTINGS KNOWS THE NUMBER OF TEAMS WHICHEVER SCREEN WAS OPENED FIRST: the sales target's live line says "7 teams" for seven teams, as the first screen of the session
         and not only after User management had been visited, and it follows what is typed; a Settings holder who is not an admin reads the same;
      4. A TEAMS LIST THAT CANNOT BE READ NEVER TAKES SETTINGS DOWN: the screen is drawn and its line falls back to one team;
      5. no team's sign-in code and no access code is anywhere on the page; no page error.
@@ -174,15 +174,15 @@ async function previewOf(code, label, shotName) {
 }
 await section('3a', async () => {
   const r = await previewOf(CODES.admin, 'admin-settings-first', 'settings-preview.png');
-  check('3a. THE ADMIN OPENS SETTINGS FIRST AND THE SALES TARGET LINE COUNTS THE SEVEN TEAMS (it read "Timu 1" until User management had been visited)',
-    /^Timu 7:/.test(r.first), r.first);
-  check('3b. the line follows what is typed: 100,000,000 a week for seven teams is 140,000,000 a day', /^Timu 7: TZS 100,000,000\/wiki/.test(r.typed) && /TZS 140,000,000\/siku/.test(r.typed) && /7 teams: TZS 100,000,000\/week each/.test(r.typed), r.typed);
+  check('3a. THE ADMIN OPENS SETTINGS FIRST AND THE SALES TARGET LINE COUNTS THE SEVEN TEAMS (it read "1 teams" until User management had been visited)',
+    /^7 teams:/.test(r.first), r.first);
+  check('3b. the line follows what is typed: 100,000,000 a week for seven teams is 140,000,000 a day', /^7 teams: TZS 100,000,000\/week each/.test(r.typed) && /TZS 140,000,000\/day/.test(r.typed) && !/Timu|\/wiki|\/siku/.test(r.typed), r.typed);
   check('3c. Settings reads the teams once (the page remembers the list for a while: a second read inside a minute is the page\'s own memory)', r.asked.filter(f => f === 'teams').length === 1, r.asked.filter(f => f === 'teams').length);
   await r.ctx.close();
 });
 await section('3d', async () => {
   const r = await previewOf(CODES.set, 'settings-holder', 'settings-preview-clerk.png');
-  check('3d. A SETTINGS HOLDER WHO IS NOT AN ADMIN READS THE SAME COUNT', /^Timu 7:/.test(r.first), r.first);
+  check('3d. A SETTINGS HOLDER WHO IS NOT AN ADMIN READS THE SAME COUNT', /^7 teams:/.test(r.first), r.first);
   await r.ctx.close();
 });
 
@@ -198,7 +198,7 @@ await section('4', async () => {
   if (drawn) {
     await page.waitForFunction(() => { const o = document.getElementById('cfgPreview_salesTarget'); return !!o && o.textContent.trim() !== ''; });
     const line = await page.evaluate(() => document.getElementById('cfgPreview_salesTarget').textContent);
-    check('4b. its sales target line falls back to one team and still works', /^Timu 1:/.test(line), line);
+    check('4b. its sales target line falls back to one team and still works', /^1 teams:/.test(line), line);
   }
   await ctx.close();
 });

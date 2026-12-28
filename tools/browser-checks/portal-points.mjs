@@ -146,8 +146,8 @@ async function pageOf(label, viewport = { width: 1700, height: 1100 }) {
   // everything else the screen says (the week bar, the counters, the notes, a row's card, the admin's cards, every message). This check reads the screen by its
   // Swahili words (Jina, Jumla, Kiwango, Hali, Kimefungwa, Wiki iliyopita kamili ...), so its pages are told the device chose Swahili, as the top switch would
   // have, and it holds that the English half is NOT there too. The English screen, the switch itself and the role sorter are held by
-  // tools/browser-checks/portal-language-lists.mjs and portal-language-screens.mjs. What is still in two languages here is the core's own: the menu and the
-  // names on Finance's bar ("Pointi / Points"), and the reason the server gives when it refuses a save.
+  // tools/browser-checks/portal-language-lists.mjs and portal-language-screens.mjs. Since the whole portal reads one language at a time the menu and Finance's bar are Swahili
+  // here too; a refused save still arrives from the server in two languages and the screen shows the Swahili.
   await ctx.addInitScript(() => { try { localStorage.setItem('hopeLang2', 'sw'); } catch (e) { /* no storage: English */ } });
   const page = await ctx.newPage();
   page.asked = [];
@@ -169,7 +169,7 @@ async function signIn(page, code) {
 }
 const waitScreen = page => page.waitForFunction(() => S.view === 'pointsrep' && !!S.pts && (document.querySelector('#mainCard tbody tr[data-i]') || document.querySelector('#view .note')), null, { timeout: 12000 }).then(() => page.waitForTimeout(250));
 /** From a tap on Finance (which lands on the weekly bonus's first screen for a holder of it) to the Points report. */
-const toPointsTab = async page => { await page.locator('#view .grpbar .pill', { hasText: 'Pointi / Points' }).first().click(); await waitScreen(page); };
+const toPointsTab = async page => { await page.locator('#view .grpbar .pill', { hasText: 'Pointi' }).first().click(); await waitScreen(page); };
 const pilotText = page => page.evaluate(() => { const d = [...document.querySelectorAll('#view details.fold')].find(x => /Jaribio la pointi/.test((x.querySelector('summary') || {}).textContent || '')); return d ? { open: d.open, text: d.textContent.replace(/\s+/g, ' ') } : { open: false, text: '' }; });
 const toPoints = async (page, args) => { await page.evaluate(a => { S.ptDraft = {}; S.ptRole = '*'; go('pointsrep', a || {}); }, args || {}); await waitScreen(page); };
 const tableOf = page => page.evaluate(() => {
@@ -222,12 +222,12 @@ await section('1', async () => {
   check('1a. the menu has Finance as ONE entry and the report is no entry of its own', ids.includes('grp_finance') && !ids.includes('pointsrep'), ids.join(','));
   await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page);
   const bar = await page.evaluate(() => [...document.querySelectorAll('#view .grpbar .pill')].map(b => ({ text: b.innerText.trim(), on: b.classList.contains('on') })));
-  check('1b. Finance\'s bar has eight buttons, the Weekly bonus before the Bundle requests (the reports are inside it)', bar.length === 8 && /Weekly bonus/.test(bar[6].text) && /Bundle requests/.test(bar[7].text), JSON.stringify(bar.map(b => b.text)));
-  await page.locator('#view .grpbar .pill', { hasText: 'Weekly bonus' }).first().click(); await settle(page, 600);
+  check('1b. Finance\'s bar has eight buttons, the Weekly bonus before the Bundle requests (the reports are inside it)', bar.length === 8 && /^Bonasi za wiki$/.test(bar[6].text.trim()) && /Maombi ya vifurushi/.test(bar[7].text), JSON.stringify(bar.map(b => b.text)));
+  await page.locator('#view .grpbar .pill', { hasText: 'Bonasi za wiki' }).first().click(); await settle(page, 600);
   await toPointsTab(page);
   adminOpen = true;
   const sc = await page.evaluate(() => ({ view: S.view, on: [...document.querySelectorAll('#view .grpbar .pill.on')].map(b => b.innerText.trim()), lit: [...document.querySelectorAll('#nav button.on')].map(b => b.getAttribute('data-v')) }));
-  check('1c. the buttons open the report; both bars stay with Weekly bonus and Points marked, and the menu keeps Finance lit', sc.view === 'pointsrep' && sc.on.length === 2 && /Weekly bonus/.test(sc.on[0]) && /Points/.test(sc.on[1]) && sc.lit.join() === 'grp_finance', JSON.stringify(sc));
+  check('1c. the buttons open the report; both bars stay with Weekly bonus and Points marked, and the menu keeps Finance lit', sc.view === 'pointsrep' && sc.on.length === 2 && /^Bonasi za wiki$/.test(sc.on[0]) && /^Pointi$/.test(sc.on[1]) && sc.lit.join() === 'grp_finance', JSON.stringify(sc));
   const first = asked(page, 'pointsReport');
   check('1d. opening it asked the server for ONE report, of the week the bonus screens are on (last full week)', first.length === 1 && (!first[0][1].weekOf || first[0][1].weekOf === WEEK), JSON.stringify(first));
   const txt = await viewText(page);
@@ -421,7 +421,7 @@ await section('5', async () => {
   await signIn(page, 'FIN1');
   const entries = await page.evaluate(() => [...document.querySelectorAll('#nav button')].map(b => ({ id: b.getAttribute('data-v'), text: b.innerText.trim() })));
   const e = entries.find(x => x.id === 'grp_finance');
-  check('5a. the menu shows the weekly bonus under its own name (the one service of Finance this role holds), not the group\'s', !!e && /Weekly bonus/.test(e.text) && !/Fedha \/ Finance/.test(e.text), JSON.stringify(entries.map(x => x.text)));
+  check('5a. the menu shows the weekly bonus under its own name (the one service of Finance this role holds), not the group\'s', !!e && /Bonasi za wiki/.test(e.text) && !/Fedha|Finance/.test(e.text), JSON.stringify(entries.map(x => x.text)));
   await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page, 600);
   await toPointsTab(page);
   const sc = await page.evaluate(() => ({ view: S.view, bar: document.querySelectorAll('#view .grpbar .pill').length, cards: ['ptWeightsCard', 'ptLadderCard', 'ptBlackCard'].map(i => !!document.getElementById(i)) }));
@@ -477,8 +477,8 @@ await section('5p', async () => {
   await signIn(page, 'FIB1');
   await page.locator('#nav button[data-v="grp_finance"]').click(); await settle(page, 500);
   const bar = await page.evaluate(() => ({ view: S.view, pills: [...document.querySelectorAll('#view .grpbar .pill')].map(b => b.innerText.trim()) }));
-  check('5p. a role with the advance report and the points report sees a bar of exactly those two', bar.pills.length === 2 && /Advance report/.test(bar.pills[0]) && /Weekly bonus/.test(bar.pills[1]), JSON.stringify(bar));
-  await page.locator('#view .grpbar .pill', { hasText: 'Weekly bonus' }).first().click(); await settle(page, 600);
+  check('5p. a role with the advance report and the points report sees a bar of exactly those two', bar.pills.length === 2 && /Ripoti ya advance/.test(bar.pills[0]) && /Bonasi za wiki/.test(bar.pills[1]), JSON.stringify(bar));
+  await page.locator('#view .grpbar .pill', { hasText: 'Bonasi za wiki' }).first().click(); await settle(page, 600);
   await toPointsTab(page);
   check('5q. the second button opens the report', await page.evaluate(() => S.view === 'pointsrep' && document.querySelectorAll('#mainCard tbody tr[data-i]').length === 5));
   await ctx.close();

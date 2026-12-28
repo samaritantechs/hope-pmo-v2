@@ -436,7 +436,7 @@ function hoaWatchCard_(){
         }).join('') + '</tbody></table></div>';
   }
   var foot = '<div class="note mut" style="margin-top:6px">Wiki (tarehe ya Jumatatu, siku/mwezi) / Weeks (the Monday, day/month): ' + weeks.map(hoaWatchDay_).join(' · ')
-    + '. — = haikupimwa au hayupo / not measured or not on that week · · = kabla ya kuanza wadhifa/usajili / before they took the role or registered. '
+    + '. — = haikupimwa au hayupo / not measured or not on that week · · = kabla ya kuanza wadhifa/usajili. / before they took the role or registered. '
     + 'Wiki isiyopimwa haihesabiwi kuwa sifuri wala mbaya. / A week that was not measured is never counted as nought, nor as a bad week.</div>';
   var gone = info.filter(function(x){ return x.calls === 'gone'; }).map(function(x){ return hoaWatchDay_(x.week); });
   if (gone.length) foot += '<div class="note mut">* Simu za wiki ya ' + esc(gone.join(', ')) + ' zimeondolewa kwenye kumbukumbu: maafisa hawapimwi kwa wiki hizo. / The calls of the week of ' + esc(gone.join(', ')) + ' are deleted from the call log: officers are not measured for those weeks.</div>';
@@ -555,8 +555,8 @@ function hoaPromoCard_(){
             + '<td>' + esc((c.roles || []).join(', ') || '—') + '</td><td class="num">' + money(c.count) + '</td><td class="num"><b>' + esc(hoaPromoAvg_(c)) + '</b></td><td>' + hoaPromoChip_(c) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
   }
-  var foot = '<div class="note mut" style="margin-top:6px">Wazi / Open: ' + money(d.open || 0) + (d.cut ? ' · kesi ' + money(d.cut) + ' za zamani hazionyeshwi / ' + money(d.cut) + ' older cases are not shown' : '')
-    + '. Kila mwenye wadhifa uliochaguliwa anaona kipengee kwenye kengele (Taarifa) hadi kesi ifungwe, na anaweza kubadilisha kiwango chake hadi hapo. '
+  var foot = '<div class="note mut" style="margin-top:6px">Wazi / Open: ' + money(d.open || 0) + (d.cut ? ' · kesi ' + money(d.cut) + ' za zamani hazionyeshwi. / ' + money(d.cut) + ' older cases are not shown.' : '.')
+    + ' Kila mwenye wadhifa uliochaguliwa anaona kipengee kwenye kengele (Taarifa) hadi kesi ifungwe, na anaweza kubadilisha kiwango chake hadi hapo. '
     + 'Wadhifa unaotumia programu ya HOPE Calls pekee haujulishwi: kengele ni ya tovuti. Kipimo ni safu ya Settings PROMOTION_SCALE (sasa 1 hadi ' + (d.scale ? d.scale.max : 5) + '). '
     + '/ Everybody who holds a chosen role finds an item on the bell (Notifications) until the case is closed, and may change their rating until then. '
     + 'A role that works only in the HOPE Calls app is not told: the bell is the portal\'s. The scale is the Settings row PROMOTION_SCALE (now 1 to ' + (d.scale ? d.scale.max : 5) + '). '

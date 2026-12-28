@@ -144,8 +144,8 @@ await section('1', async () => {
   check('1d. the whole account number is nowhere: not on the page, not in its markup, not in anything the server answered', !seen.html.includes(ACCT_G1) && !seen.view.includes(ACCT_G1) && !answers.some(a => a.text.includes(ACCT_G1)),
     'html ' + seen.html.includes(ACCT_G1) + ' answers ' + answers.filter(a => a.text.includes(ACCT_G1)).map(a => a.fn).join(','));
   check('1e. their details stand ABOVE the amount and the button', seen.profileTop >= 0 && seen.amountTop > seen.profileTop, seen.profileTop + ' / ' + seen.amountTop);
-  check('1f. the table under the form is their OWN two past requests (100,000 and 50,000), no names column, and not the colleague\'s 175,000 (their total row says 150,000, which is the two added up)', seen.stored === 2 && /100,000/.test(seen.table) && /50,000/.test(seen.table) && /150,000/.test(seen.table) && !/175,000/.test(seen.table) && !seen.heads.some(h => /Jina \/ Name/i.test(h)) && seen.heads.some(h => /Idhini/i.test(h)), JSON.stringify({ stored: seen.stored, heads: seen.heads, table: seen.table.slice(0, 300) }));
-  check('1g. it says how they were recognised: the sign-in code linked to the HR record', /msimbo wako wa kuingia/.test(seen.profile) && /sign-in/.test(seen.profile), seen.profile);
+  check('1f. the table under the form is their OWN two past requests (100,000 and 50,000), no names column, and not the colleague\'s 175,000 (their total row says 150,000, which is the two added up)', seen.stored === 2 && /100,000/.test(seen.table) && /50,000/.test(seen.table) && /150,000/.test(seen.table) && !/175,000/.test(seen.table) && !seen.heads.some(h => /Name/i.test(h)) && seen.heads.some(h => /Approval/i.test(h)), JSON.stringify({ stored: seen.stored, heads: seen.heads, table: seen.table.slice(0, 300) }));
+  check('1g. it says how they were recognised: the sign-in code linked to the HR record', !/msimbo wako wa kuingia/.test(seen.profile) && /sign-in, which is linked to your HR record/.test(seen.profile), seen.profile);
   await shot(page, 'advance-own-profile.png');
 
   // a request from the form is stored for the person who was proved
@@ -164,7 +164,7 @@ await section('2', async () => {
   await signIn(page, 'MM1');
   await openRequest(page);
   const seen = await page.evaluate(() => { const p = document.getElementById('advProfile'); const n = p ? p.querySelector('.note.bad') : null; return { profile: p ? p.innerText : '', note: n ? n.innerText : '', red: n ? getComputedStyle(n).color : '' }; });
-  check('2a. NO REAL ACCOUNT IS SAID IN RED, in both languages, before the request', /Hakuna akaunti/.test(seen.note) && /No account/.test(seen.note), JSON.stringify(seen));
+  check('2a. NO REAL ACCOUNT IS SAID IN RED, in the page\'s language, before the request', !/Hakuna akaunti/.test(seen.note) && /No account/.test(seen.note), JSON.stringify(seen));
   check('2b. and no asterisks are drawn for an account that is not there', !seen.profile.includes('****'), seen.profile);
   await shot(page, 'advance-own-profile-no-account.png');
   await ctx.close();
@@ -177,14 +177,14 @@ await section('3', async () => {
   await openRequest(a.page);
   const un = await a.page.evaluate(() => ({ lists: document.querySelectorAll('#view select[data-arg]').length, box: !!document.getElementById('askIdInput'), text: document.getElementById('view').innerText, profile: !!document.getElementById('advProfile'), form: !!document.getElementById('advAmount') }));
   check('3a. A CODE THAT IS NOT LINKED GETS NO LIST OF NAMES and is not told to pick one: no picker, no profile, no form', un.lists === 0 && !un.profile && !un.form && !/chagua jina lako|pick your name/i.test(un.text), JSON.stringify({ lists: un.lists, profile: un.profile, form: un.form }));
-  check('3b. and the screen says how to be recognised, with a box for the Staff ID that is the Dashboard card\'s own', un.box && /Your Staff ID is not filled in/.test(un.text) && /Staff ID yangu \/ My Staff ID/.test(un.text) && /Dashboard/.test(un.text), un.text.slice(0, 400));
+  check('3b. and the screen says how to be recognised, with a box for the Staff ID that is the Dashboard card\'s own', un.box && /Your Staff ID is not filled in/.test(un.text) && /My Staff ID/.test(un.text) && /Dashboard/.test(un.text), un.text.slice(0, 400));
   await shot(a.page, 'advance-own-profile-unlinked.png');
   await a.ctx.close();
   const b = await pageOf('admin');
   await signIn(b.page, 'ADM1');
   await openRequest(b.page);
   const ad = await b.page.evaluate(() => ({ picker: !!document.querySelector('#view select[data-arg]'), text: document.getElementById('view').innerText }));
-  check('3c. AN ADMIN KEEPS THE PICKER, OF STAFF MEMBERS, AND IS TOLD NOTHING ABOUT BEING RECOGNISED', ad.picker && /Mfanyakazi \/ Staff member/.test(ad.text) && !/Staff ID yangu|kutambuliwa|HOPE Calls ukiwa|Huna Staff ID bado/.test(ad.text), ad.text.slice(0, 200));
+  check('3c. AN ADMIN KEEPS THE PICKER, OF STAFF MEMBERS, AND IS TOLD NOTHING ABOUT BEING RECOGNISED', ad.picker && /Staff member/.test(ad.text) && !/Staff ID yangu|kutambuliwa|HOPE Calls ukiwa|Huna Staff ID bado/.test(ad.text), ad.text.slice(0, 200));
   await b.ctx.close();
 });
 

@@ -143,9 +143,9 @@ let rows = await listOf(page);
 check('2 a row for each chat of the window: JUMA, ASHA today, ASHA, ZUBERI and MALICIOUS yesterday; the chat of ten days ago is not there', rows.length === 5 && !rows.some(r => r.some(c => /MZEE O|zamani/.test(c))), JSON.stringify(rows.map(r => r[3] || r[2])));
 check('2 newest first: ASHA\'s phone chat of today is above JUMA\'s earlier one', rows.findIndex(r => r.some(c => c === 'ASHA M')) < rows.findIndex(r => r.some(c => c === 'JUMA G')), JSON.stringify(rows.map(r => r.slice(0, 5))));
 const juma = rows.find(r => r.some(c => c === 'JUMA G'));
-check('2 JUMA\'s row says role, teams, asked 3, AI 2, ready 1, tokens and BEHIND, and his first typed question', !!juma && juma.includes('MANAGER') && juma.includes('KONGOWE, MBAGALA') && juma.includes('3') && juma.some(c => /NYUMA \/ BEHIND/.test(c)) && juma.some(c => /Je, nifanye nini leo\?/.test(c)), JSON.stringify(juma));
-const asha = rows.find(r => r.some(c => c === 'ASHA M') && r.some(c => /Maswali ya kawaida/.test(c)));
-check('2 ASHA\'s chat of ready questions only names the question in Swahili and is marked CALLS', !!asha && asha.some(c => /Simu ya portfolio ni nini\?/.test(c)) && asha.includes('CALLS'), JSON.stringify(asha));
+check('2 JUMA\'s row says role, teams, asked 3, AI 2, ready 1, tokens and BEHIND, and his first typed question', !!juma && juma.includes('MANAGER') && juma.includes('KONGOWE, MBAGALA') && juma.includes('3') && juma.some(c => /BEHIND/.test(c)) && juma.some(c => /Je, nifanye nini leo\?/.test(c)), JSON.stringify(juma));
+const asha = rows.find(r => r.some(c => c === 'ASHA M') && r.some(c => /^Ready:/.test(c)));
+check('2 ASHA\'s chat of ready questions only names the question in the switch\'s language and is marked CALLS', !!asha && asha.some(c => /What is a portfolio call\?/.test(c)) && !asha.some(c => /Simu ya portfolio/.test(c)) && asha.includes('CALLS'), JSON.stringify(asha));
 const fitAt = async w => { await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(250); return page.evaluate(() => {
   const sc = document.querySelector('#mainCard .scroll');
   const lines = text => { const out = []; document.querySelectorAll('#mainCard tbody tr[data-i] td').forEach(td => { if ((td.textContent || '').trim() === text) {
@@ -160,30 +160,30 @@ for (const w of [1366, 1700]) {
 }
 await page.setViewportSize({ width: 1700, height: 1100 }); await page.waitForTimeout(250);
 const tot = await totalOf(page);
-check('2 the list\'s total row names no place and no standing (the two chips are blank there) and adds the questions up', !!tot && tot.includes('TOTAL') && !tot.includes('JUMLA / TOTAL') && !tot.some(c => /PORTAL|CALLS|SAWA|NYUMA/.test(c)) && tot.includes('8'), JSON.stringify(tot));
+check('2 the list\'s total row names no place and no standing (the two chips are blank there) and adds the questions up', !!tot && tot.includes('TOTAL') && !tot.some(c => /JUMLA|PORTAL|CALLS|SAWA|NYUMA|BEHIND|^OK$/.test(c)) && tot.includes('8'), JSON.stringify(tot));
 let k = await kpisOf(page);
 check('2 the counters: 5 chats, 4 people, 8 questions, 4 AI answers, 3 ready answers, none with no ready answer, 1 limit, 1 chat of a team behind', k.length === 8 && /^5\b/.test(k[0][1]) && /^4\b/.test(k[1][1]) && /^8\b/.test(k[2][1]) && /^4\b/.test(k[3][1]) && /^3\b/.test(k[4][1]) && /^0\b/.test(k[5][1]) && /^1\b/.test(k[6][1]) && /^1\b/.test(k[7][1]), JSON.stringify(k));
 if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'hopeai-list.png') }); }
 
 // ---- the picks narrow everything from what has arrived: no second request
 const before = asked.filter(a => a[0] === 'claudianChats').length;
-await pick(page, 'Cheo', 'MANAGER');
+await pick(page, 'Role', 'MANAGER');
 rows = await listOf(page); k = await kpisOf(page);
 check('3 the role pick narrows the list to JUMA, the counters to his chat, and says 1 of 5', rows.length === 1 && rows[0].includes('JUMA G') && /^1\b/.test(k[0][1]) && /\/\s*5/.test(k[0][1]) && /^3\b/.test(k[2][1]), JSON.stringify([rows.length, k[0], k[2]]));
 const roleBoard = await page.evaluate(() => { const c = document.getElementById('haRole'); return c ? [...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(x => (x.textContent || '').replace(/\s+/g, ' ').trim())) : null; });
-check('3 and the by-role board follows the pick: MANAGER and the total, nothing else', !!roleBoard && roleBoard.length === 2 && roleBoard[0][1] === 'MANAGER' && roleBoard[1][1] === 'JUMLA / TOTAL', JSON.stringify(roleBoard));
+check('3 and the by-role board follows the pick: MANAGER and the total, nothing else', !!roleBoard && roleBoard.length === 2 && roleBoard[0][1] === 'MANAGER' && roleBoard[1][1] === 'TOTAL', JSON.stringify(roleBoard));
 check('3 no second request was made for a pick', asked.filter(a => a[0] === 'claudianChats').length === before);
-await pick(page, 'Cheo', '');
-await pick(page, 'Timu', 'TEMEKE');
+await pick(page, 'Role', '');
+await pick(page, 'Team', 'TEMEKE');
 rows = await listOf(page);
 check('3 the team pick: TEMEKE is ASHA\'s two chats', rows.length === 2 && rows.every(r => r.includes('ASHA M')), JSON.stringify(rows.map(r => r.slice(0, 4))));
-await pick(page, 'Timu', '');
-await pick(page, 'Nyuma?', 'yes');
+await pick(page, 'Team', '');
+await pick(page, 'Behind?', 'yes');
 rows = await listOf(page);
 check('3 "teams behind" leaves JUMA only', rows.length === 1 && rows[0].includes('JUMA G'), JSON.stringify(rows.length));
 await page.evaluate(() => haReset_()); await page.waitForTimeout(200);
 // a search in the table's box repaints the whole screen: the picks and the row taps must survive it
-await pick(page, 'Cheo', 'FIELD OFFICER');
+await pick(page, 'Role', 'FIELD OFFICER');
 await page.fill('#tblQ', 'ASHA'); await page.waitForTimeout(400);
 check('3 after a search in the table\'s box the role pick is still on (a repaint keeps what was picked)', (await listOf(page)).length === 2);
 await page.fill('#tblQ', ''); await page.waitForTimeout(300);
@@ -194,11 +194,11 @@ await page.evaluate(() => { const tr = [...document.querySelectorAll('#mainCard 
 await page.waitForSelector('#drawer .card');
 const d1 = await page.evaluate(() => { const d = document.getElementById('drawer'); return { text: (d.textContent || '').replace(/\s+/g, ' ').trim(), cards: d.querySelectorAll('.card').length }; });
 check('4 the drawer opens JUMA\'s chat: who, where, three questions, in order', d1.cards === 3 && /JUMA G/.test(d1.text) && /MANAGER/.test(d1.text) && /KONGOWE, MBAGALA/.test(d1.text) && d1.text.indexOf('Je, nifanye nini leo?') < d1.text.indexOf('Reached % ni nini?') && d1.text.indexOf('Reached % ni nini?') < d1.text.indexOf('Nifanye nini ili kufikia malengo?'), d1.text.slice(0, 300));
-check('4 an answer keeps its line break and a ready question says its answer is the catalogue\'s', /Piga simu za portfolio kwa wateja wote\./.test(d1.text) && /Jibu la kawaida kutoka kwenye orodha/.test(d1.text));
+check('4 an answer keeps its line break and a ready question says its answer is the catalogue\'s', /Piga simu za portfolio kwa wateja wote\./.test(d1.text) && /A ready answer from the catalogue\./.test(d1.text) && !/Jibu la kawaida/.test(d1.text));
 check('4 the times are East Africa\'s (05:50 UTC is 08:50)', /08:50/.test(d1.text) && /09:20/.test(d1.text), d1.text.slice(0, 400));
 const dl = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#drawer .dxl')]).then(r => r[0]);
 const x1 = await sheet(dl);
-check('4 the drawer\'s Excel is the conversation: the questions, the answers and the tokens', /Hope-Ai-JUMA-G-/.test(x1.name) && /Je, nifanye nini leo\?/.test(x1.text) && /Piga simu za portfolio kwa wateja wote\./.test(x1.text) && />1500</.test(x1.text) && /jibu la kawaida/.test(x1.text), x1.name);
+check('4 the drawer\'s Excel is the conversation: the questions, the answers and the tokens', /Hope-Ai-JUMA-G-/.test(x1.name) && /Je, nifanye nini leo\?/.test(x1.text) && /Piga simu za portfolio kwa wateja wote\./.test(x1.text) && />1500</.test(x1.text) && /ready answer/.test(x1.text) && !/jibu la kawaida/.test(x1.text), x1.name);
 if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'hopeai-chat.png') });
 await page.evaluate(() => closeDrawer());
 // a question with markup in it runs nothing
@@ -214,14 +214,14 @@ check('4 and in the list too', (await page.evaluate(() => window.__xss === undef
 const boards = await page.evaluate(() => ['haRole', 'haTeam', 'haDay', 'haFaq'].map(id => { const c = document.getElementById(id); return c ? { id, rows: [...c.querySelectorAll('tbody tr')].map(tr => [...tr.children].map(x => (x.textContent || '').replace(/\s+/g, ' ').trim())), head: [...c.querySelectorAll('thead th')].map(th => (th.textContent || '').replace(/\s+/g, ' ').trim()) } : { id, rows: null }; }));
 check('5 four boards are under the list: by role, by team, by day, the ready questions tapped', boards.every(b => b.rows && b.rows.length >= 2), JSON.stringify(boards.map(b => [b.id, b.rows && b.rows.length])));
 const dayBoard = boards.find(b => b.id === 'haDay');
-check('5 by day: today 2 chats and 6 questions... newest first, then yesterday, and the total row', dayBoard.rows[0][1] === TODAY && dayBoard.rows[0][2] === '2' && dayBoard.rows[1][1] === Y && dayBoard.rows[1][2] === '3' && dayBoard.rows[dayBoard.rows.length - 1][1] === 'JUMLA / TOTAL' && dayBoard.rows[dayBoard.rows.length - 1][2] === '5', JSON.stringify(dayBoard.rows));
+check('5 by day: today 2 chats and 6 questions... newest first, then yesterday, and the total row', dayBoard.rows[0][1] === TODAY && dayBoard.rows[0][2] === '2' && dayBoard.rows[1][1] === Y && dayBoard.rows[1][2] === '3' && dayBoard.rows[dayBoard.rows.length - 1][1] === 'TOTAL' && dayBoard.rows[dayBoard.rows.length - 1][2] === '5', JSON.stringify(dayBoard.rows));
 const faqBoard = boards.find(b => b.id === 'haFaq');
-check('5 the ready questions tapped: the portfolio-call question twice (ASHA) above the other (JUMA), in both languages', faqBoard.rows[0][1] === 'Simu ya portfolio ni nini? / What is a portfolio call?' && faqBoard.rows[0][2] === '2' && faqBoard.rows[1][2] === '1', JSON.stringify(faqBoard.rows));
+check('5 the ready questions tapped: the portfolio-call question twice (ASHA) above the other (JUMA), in the switch\'s language', faqBoard.rows[0][1] === 'What is a portfolio call?' && faqBoard.rows[0][2] === '2' && faqBoard.rows[1][2] === '1', JSON.stringify(faqBoard.rows));
 const teamBoard = boards.find(b => b.id === 'haTeam');
 check('5 by team: a person with two teams is under each; "ALL" is its own line', teamBoard.rows.some(r => r[1] === 'KONGOWE') && teamBoard.rows.some(r => r[1] === 'MBAGALA') && teamBoard.rows.some(r => /^ALL/.test(r[1])), JSON.stringify(teamBoard.rows.map(r => r[1])));
 const dl2 = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('#haRole [data-xls]')]).then(r => r[0]);
 const x2 = await sheet(dl2);
-check('5 a board has its own Excel: the roles and their counts (a board\'s sheet has no total row; the screen has it)', /Kwa-cheo/.test(x2.name) && /MANAGER/.test(x2.text) && /FIELD OFFICER/.test(x2.text) && />4</.test(x2.text), x2.name + ' ' + x2.text.slice(0, 300));
+check('5 a board has its own Excel: the roles and their counts (a board\'s sheet has no total row; the screen has it)', /By-role/.test(x2.name) && /MANAGER/.test(x2.text) && /FIELD OFFICER/.test(x2.text) && />4</.test(x2.text), x2.name + ' ' + x2.text.slice(0, 300));
 if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'hopeai-boards.png'), fullPage: true });
 
 // ---- another window, another set of chats
@@ -254,14 +254,14 @@ await page.close();
   const world = fakeDb(tables());
   let pg = await open(world, ADMIN);
   const dead = () => pg.evaluate(() => { const c = document.getElementById('haClrBtn'); return c ? c.disabled : null; });
-  check('9 the report card is there, and the clear button is dead before any export', (await pg.evaluate(() => /Ripoti kwa Claude/.test(document.getElementById('view').textContent))) && (await dead()) === true);
+  check('9 the report card is there, and the clear button is dead before any export', (await pg.evaluate(() => /Report for Claude/.test(document.getElementById('view').textContent))) && (await dead()) === true);
   const dlr = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }), pg.click('#haExpBtn')]).then(r => r[0]);
   const raw = fs.readFileSync(await dlr.path(), 'utf8');
   check('9 the export saves one text file named for the day', dlr.suggestedFilename() === 'Hope-Ai-report-' + TODAY + '.txt', dlr.suggestedFilename());
   check('9 it holds EVERYTHING on file: the chat of ten days ago, which the window does not show, is in it', /MZEE O/.test(raw) && /Swali la zamani/.test(raw) && /JUMA G/.test(raw) && /ZUBERI K/.test(raw), raw.length + ' characters');
   check('9 it says how many: nine rows, six chats of five people (JUMA and ASHA two days, ZUBERI, MALICIOUS, MZEE)', /9 rows: 6 chats of 5 people, 6 typed questions, 3 taps? of ready questions|9 rows: 6 chats of 5 people/.test(raw) && /END OF REPORT: 6 chats, 9 rows/.test(raw), (raw.match(/Covers:[^\n]*/) || [''])[0].slice(0, 200));
   check('9 markup a person typed is in the file as plain text', raw.indexOf('<img src=x onerror="window.__xss=1">') >= 0 && !(await pg.evaluate(() => window.__xss)));
-  check('9 the clear button woke up and the card says what was exported', (await dead()) === false && /Imepakuliwa: 9 hadi/.test(await pg.evaluate(() => document.getElementById('haExpNote').textContent)));
+  check('9 the clear button woke up and the card says what was exported', (await dead()) === false && /Exported: 9 rows up to/.test(await pg.evaluate(() => document.getElementById('haExpNote').textContent)));
   check('9 pages were asked with the line the first one drew', asked.filter(a => a[0] === 'claudianChatsExport').length === 1 && asked.find(a => a[0] === 'claudianChatsExport')[1].upTo === '', JSON.stringify(asked.filter(a => a[0] === 'claudianChatsExport')));
   // a chat is written while the owner reads the card: the clear must leave it
   world._dump('claudian_chats').push(R(TODAY, '23:30:00', { user_key: 'k-late', user_name: 'LATE L', role: 'MANAGER', teams: 'ILALA', thread: 'k-late:' + TODAY, question: 'Imeandikwa baada ya ripoti', behind: false }));
@@ -270,11 +270,11 @@ await page.close();
   await pg.waitForFunction(() => document.querySelectorAll('#mainCard tbody tr[data-i]').length >= 0 && /Zimefutwa|rows cleared/.test((document.getElementById('toast') || document.body).textContent), null, { timeout: 8000 }).catch(() => {});
   await pg.waitForTimeout(600);
   const left = world._dump('claudian_chats');
-  check('9 the clear asked first, in both languages, with the count', dialogs.length === 1 && /Futa mazungumzo 9 /.test(dialogs[0]) && /Delete the 9 rows/.test(dialogs[0]), JSON.stringify(dialogs).slice(0, 160));
+  check('9 the clear asked first, in the switch\'s language, with the count', dialogs.length === 1 && !/Futa mazungumzo/.test(dialogs[0]) && /Delete the 9 rows/.test(dialogs[0]), JSON.stringify(dialogs).slice(0, 160));
   check('9 and deleted exactly the nine rows the report held; the chat written after it is still there', left.length === 1 && left[0].user_name === 'LATE L', JSON.stringify(left.map(r => r.user_name)));
   check('9 the clear button is dead again (the export is spent) and the note of the clear is on file', (await dead()) === true && world._dump('settings').some(r => r.key === 'CLAUDIAN_LAST_CLEAR'));
   check('9 the tab read the history again and shows only the chat that remains', JSON.stringify((await listOf(pg)).map(r => r[3])) === JSON.stringify(['LATE L']), JSON.stringify(await listOf(pg)));
-  check('9 and says when the history was last cleared, by whom', /Historia ilifutwa mara ya mwisho/.test(await pg.evaluate(() => document.getElementById('haExpNote').textContent)) && /THE ADMIN/.test(await pg.evaluate(() => document.getElementById('haExpNote').textContent)));
+  check('9 and says when the history was last cleared, by whom', /History last cleared/.test(await pg.evaluate(() => document.getElementById('haExpNote').textContent)) && /THE ADMIN/.test(await pg.evaluate(() => document.getElementById('haExpNote').textContent)));
   check('9 the server recorded the clear in the audit log', world._dump('audit_log').some(r => r.action === 'claudianChatsClear' && r.ok === true));
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'hopeai-report-card.png'), fullPage: true });
   await pg.close();

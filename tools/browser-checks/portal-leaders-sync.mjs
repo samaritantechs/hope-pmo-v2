@@ -126,11 +126,13 @@ check('each exactly once', calls.filter(c => c === 'leadersCheck').length === 1 
 check('BEFORE the list is read', calls.indexOf('leadersSync') >= 0 && calls.indexOf('leadersSync') < calls.indexOf('teams'), calls.join(','));
 check('the card is on the screen', (await page.$('#leadersCard')) !== null);
 const card = await text(page, '#leadersCard');
-check('it says how many leaders were brought into line (3)', /3/.test(card) && /viongozi/.test(card) && /brought into line/.test(card), card.slice(0, 160));
-check('it names the access code rule in both languages', /misimbo ya kuingia/.test(card) && /access code that holds a team names its leader/.test(card));
+check('it says how many leaders were brought into line (3)', /3/.test(card) && !/viongozi/.test(card) && /brought into line/.test(card), card.slice(0, 160));
+check('it names the access code rule in the switch\'s language', !/misimbo ya kuingia/.test(card) && /access code that holds a team names its leader/.test(card));
 const details = await page.evaluate(() => (document.querySelector('#leadersCard details') || {}).innerHTML || '');
 check('the changes are in the details: team, role, was and now', /KONGOWE/.test(details) && /OLD GMO/.test(details) && /NEW GMO/.test(details) && /Manager/.test(details));
-check('the two codes that name two people are told, not changed', /ASHA JUMA \/ BOB BOSS/.test(details) && /hakuna kilichobadilishwa/.test(details));
+/* two people joined by a slash are two names, not two languages: the switch leaves them as they are */
+const TWO = (details.match(/[A-Z]+ [A-Z]+ \/ [A-Z]+ [A-Z]+/) || [''])[0];
+check('the two codes that name two people are told, not changed', TWO.endsWith('BOB BOSS') && /nothing was changed/.test(details) && !/hakuna kilichobadilishwa/.test(details), TWO);
 check('the longer name kept on the sheet is told, with what the code says', /MARY SAMPLE \(MARY\)/.test(details));
 check('the leader on teams their own code does not hold is told', /MARY SAMPLE/.test(details) && /B, C/.test(details));
 check('the codes that name no leader are counted', /ADMIN ×1/.test(details));
@@ -158,7 +160,7 @@ await page.close();
 mode = 'settled';
 page = await open(ADMIN);
 const settled = await text(page, '#leadersCard');
-check('a settled book says every leader agrees', /Viongozi wote wanalingana/.test(settled) && /Every leader agrees/.test(settled), settled.slice(0, 160));
+check('a settled book says every leader agrees', !/Viongozi wote wanalingana/.test(settled) && /Every leader agrees/.test(settled), settled.slice(0, 160));
 check('and the write is NOT asked: a book that agrees costs the check and nothing else', calls.includes('leadersCheck') && !calls.includes('leadersSync'), calls.join(','));
 check('and offers no Undo', (await page.$('#leadersUndo')) === null);
 check('nor a details block with nothing in it', (await page.$('#leadersCard details')) === null);
@@ -171,7 +173,7 @@ check('a view-only code asks the check', calls.includes('leadersCheck'), calls.j
 check('and NEVER the write (the server would refuse it and write the refusal in the audit log)', !calls.includes('leadersSync'), calls.join(','));
 check('and the list still opens', calls.includes('teams'), calls.join(','));
 const ro = await text(page, '#leadersCard');
-check('the card says what differs, in words that change nothing', /hawalingani/.test(ro) && /differ from the access codes/.test(ro), ro.slice(0, 140));
+check('the card says what differs, in words that change nothing', !/hawalingani/.test(ro) && /differ from the access codes/.test(ro), ro.slice(0, 140));
 check('with no Sync now and no Undo to press', (await page.$('#leadersNow')) === null && (await page.$('#leadersUndo')) === null);
 await page.close();
 

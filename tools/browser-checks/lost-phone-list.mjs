@@ -116,7 +116,7 @@ check('1c. the page\'s markup holds no access code and no row id', !ALL_CODES.te
   (html1.match(ALL_CODES) || [''])[0]);
 const heads1 = await admin.evaluate(() => Array.prototype.map.call(document.querySelectorAll('#olTable thead th'), th => th.textContent.replace(/\s+/g, ' ').trim()));      // as written: the style sheet draws headings in capitals
 check('1d. the teams a code holds are the LAST column, after the last sync, and the name with its map link is still the first (handbook Part 326)',
-  heads1.length === 8 && /^Timu \/ Team$/.test(heads1[7]) && /Last sync/.test(heads1[6]) && /^Jina \/ Name/.test(heads1[0])
+  heads1.length === 8 && /^Team$/.test(heads1[7]) && /Last sync/.test(heads1[6]) && /^Name/.test(heads1[0])
   && await admin.evaluate(() => Array.prototype.every.call(document.querySelectorAll('#olTable tbody tr'), tr => tr.cells.length === 8 && !!tr.cells[0].querySelector('a'))),
   JSON.stringify(heads1));
 await shot(admin, 'lostlist-1-list.png');
@@ -126,12 +126,12 @@ await admin.evaluate(() => { const tr = Array.prototype.find.call(document.query
 await admin.waitForSelector('#olGo');
 const ask = await admin.evaluate(() => document.getElementById('drawer').innerText.replace(/\s+/g, ' '));
 check('2a. the form names the row, says not to change or delete the old code, what the press does, and asks for the person\'s new code',
-  /ZED M · OPM · HOPE PMO/.test(ask) && /Do not change or delete the old code/.test(ask) && /Usibadilishe wala kufuta/.test(ask) && /goes on receiving where the phone is/.test(ask) && !!(await admin.$('#olNew')), ask.slice(0, 200));
+  /ZED M · OPM · HOPE PMO/.test(ask) && /Do not change or delete the old code/.test(ask) && !/Usibadilishe wala kufuta/.test(ask) && /goes on receiving where the phone is/.test(ask) && !!(await admin.$('#olNew')), ask.slice(0, 200));
 await shot(admin, 'lostlist-2-ask.png');
 const n0 = sent.length;
 await admin.fill('#olNew', 'ZEDNEW7');
 await admin.click('#olGo');
-await admin.waitForFunction(() => /Simu zilizopotea \/ Lost phones/.test(document.body.innerText));
+await admin.waitForFunction(() => /Lost phones/.test(document.body.innerText));
 const press1 = sent.slice(n0).find(s => s.fn === 'phoneLostRow');
 check('2b. the press sent the row\'s keyed id and name, and no access code but the admin\'s own sign-in',
   !!press1 && press1.args.source === 'portal' && press1.args.rid === L.lostRowId('OPM111') && press1.args.name === 'ZED M' && press1.args.newCode === 'ZEDNEW7' && !/OPM111/.test(JSON.stringify(press1)),
@@ -140,8 +140,8 @@ const toast2 = await toastOf(admin);
 check('2c. the toast says what the server did: the old code still listened to, the new code, the handset', /the old code opens nothing and is still listened to/.test(toast2) && /ZEDNEW7/.test(toast2) && /1 HOPE Calls handset/.test(toast2), toast2);
 const after2 = await admin.evaluate(() => {
   const cards = Array.prototype.slice.call(document.querySelectorAll('.card'));
-  const lost = cards.find(c => /Simu zilizopotea \/ Lost phones/.test(c.innerText));
-  const main = cards.find(c => /Mahali walipo maafisa \/ Officer locations/.test(c.innerText) && c !== lost);
+  const lost = cards.find(c => /Lost phones/.test(c.innerText));
+  const main = cards.find(c => /Officer locations/.test(c.innerText) && c !== lost);
   return { lost: lost ? lost.innerText.replace(/\s+/g, ' ') : '', first: !!lost && !!main && (lost.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
     kpis: ((document.querySelector('.kpis') || {}).innerText || '').replace(/\s+/g, ' ') };
 });

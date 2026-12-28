@@ -155,14 +155,14 @@ async function open(page, view, weekOf) {
   }
   await still(page);
 }
-/** The screen as it stands, the core's bar of tab names taken out (still in two languages: the menu is the core's); says whether that bar still joins two. */
+/** The screen as it stands, the core's bar of tab names taken out of the word comparison (check 8a reads it). */
 const viewOf = page => page.evaluate(() => {
   const v = document.getElementById('view').cloneNode(true);
   const pills = [...v.querySelectorAll('.grpbar')].map(x => x.textContent.replace(/\s+/g, ' ').trim());
   v.querySelectorAll('.grpbar').forEach(x => x.remove());
   return { html: v.innerHTML, text: v.textContent, pills };
 });
-/** The card a row opened, the core's own cross and Close button taken out (still in two languages); says what they read. */
+/** The card a row opened, the core's own cross and Close button taken out of the word comparison (check 8b reads them). */
 const cardOf = page => page.evaluate(() => {
   const d = document.getElementById('drawer').cloneNode(true), close = [];
   d.querySelectorAll('.dxbar').forEach(x => { x.querySelectorAll('[title]').forEach(b => close.push(b.getAttribute('title'))); x.remove(); });
@@ -272,8 +272,8 @@ async function visits(lang, got) {
   await A.said('taking it back', A.press('#drawer button[onclick="bonusPay_(false)"]'));
   const [dl] = await Promise.all([A.page.waitForEvent('download', { timeout: 20000 }), A.said('the big Excel', A.press('#view button[onclick="bonusExport_(this)"]'))]);
   got.files.excel = { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') };
-  got.files.excel.total = (got.files.excel.text.match(/<td>JUMLA \/ TOTAL<\/td>/g) || []).length;       // the core's exporter names the total row: set aside by name (8e)
-  put(htmlWords('the big Excel', got.files.excel.text.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<head[\s\S]*?<\/head>/gi, '').replace(/<td>JUMLA \/ TOTAL<\/td>/g, '<td></td>')));
+  got.files.excel.total = (got.files.excel.text.match(/<td>(JUMLA|TOTAL)<\/td>/g) || []).length;       // the core's exporter names the total row (8e)
+  put(htmlWords('the big Excel', got.files.excel.text.replace(/<style[\s\S]*?<\/style>/gi, '').replace(/<head[\s\S]*?<\/head>/gi, '').replace(/<td>(JUMLA|TOTAL)<\/td>/g, '<td></td>')));
   await open(A.page, 'bonusearn', PREV); await A.take('an older week');
   await open(A.page, 'bonusearn', THIS_MON); await A.take('the running week');
   await open(A.page, 'bonusearn', AHEAD); await A.take('a week that has not begun');
@@ -341,14 +341,15 @@ if (!run.en.broke && !run.sw.broke) {
   const typed = ['en', 'sw'].map(l => run[l].texts.filter(([what]) => what === 'the Points report, the card of SECOND OFFICER').map(([, t]) => t.includes(REASON)));
   check('7d. a reason the admin typed with an & and a < in it reads as typed on the person\'s card, in both languages', JSON.stringify(typed) === '[[true],[true]]', typed);
   check('7c. the comparison was not empty: the switch changed many hundreds of pieces and most phrases of the three tables were met', changed >= 600 && SEEN.size >= 170, { pieces, changed, phrasesMet: SEEN.size, ofTheThreeTables: phrasesIn(['public/mod/bonus.js', 'public/mod/points.js', 'public/mod/accom.js']).length });
-  /* what is set aside by name is still what it was */
+  /* what the core draws follows the switch too (since the whole system reads one language at a time); a refusal still arrives from the server in two */
   const pills = [...new Set([...run.en.pills, ...run.sw.pills])], close = [...new Set([...run.en.close, ...run.sw.close])];
-  check('8a. set aside by name: the names on Finance\'s bar are the core\'s menu and still join two languages (take this out when the menu is brought over)', pills.length > 0 && pills.every(x => / \/ /.test(x)), pills);
-  check('8b. set aside by name: a card\'s cross and Close button are the core\'s and still join two languages (take this out when the core is brought over)', close.length > 0 && close.every(x => x === 'Funga / Close'), close);
+  check('8a. the names on Finance\'s bar follow the switch: each bar reads one language, and the two differ', pills.length > 0 && pills.every(x => !/ \/ /.test(x)) && run.en.pills.join('|') !== run.sw.pills.join('|'), pills);
+  check('8b. a card\'s cross and Close button follow the switch: Close in English, Funga in Swahili', run.en.close.length > 0 && run.sw.close.length > 0 && run.en.close.every(x => x === 'Close') && run.sw.close.every(x => x === 'Funga'), close);
   const reasons = [...new Set(Object.values(run.en.refused).flat())];
-  check('8c. set aside by name: the reason of a refused save is the server\'s and still joins two languages (take this out when the server\'s reasons are brought over)', reasons.length >= 2 && reasons.every(x => / \/ /.test(x)), reasons);
-  check('8e. set aside by name: the total row of an Excel is named by the core\'s one exporter and still joins two languages (take this out when the boards\' total row is brought over)',
-    run.en.files.excel && run.en.files.excel.total === 1 && run.sw.files.excel.total === 1, [run.en.files.excel && run.en.files.excel.total, run.sw.files.excel && run.sw.files.excel.total]);
+  check('8c. the reason of a refused save arrives from the server in two languages, the screen showing one', reasons.length >= 2 && reasons.every(x => / \/ /.test(x)), reasons);
+  check('8e. the total row of an Excel is one word in each language: TOTAL, JUMLA', run.en.files.excel && run.en.files.excel.total === 1 && run.sw.files.excel.total === 1
+    && />TOTAL<\/td>/.test(run.en.files.excel.text) && />JUMLA<\/td>/.test(run.sw.files.excel.text) && !/JUMLA \/ TOTAL/.test(run.en.files.excel.text + run.sw.files.excel.text),
+    [run.en.files.excel && run.en.files.excel.total, run.sw.files.excel && run.sw.files.excel.total]);
   check('8d. the big Excel is one file in each language, named the same', run.en.files.excel && run.sw.files.excel && run.en.files.excel.name === run.sw.files.excel.name && /\.xls$/.test(run.en.files.excel.name), [run.en.files.excel && run.en.files.excel.name, run.sw.files.excel && run.sw.files.excel.name]);
 }
 

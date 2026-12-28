@@ -132,7 +132,7 @@ try {
 
   /* ------------------------------------------------------------------------------------------ 1. the headings */
   check('1a. seven headings, the English word alone, in order', eq(c.heads, HEADS), JSON.stringify(c.heads));
-  check('1b. nothing of the bilingual headings or of a Role column is left on the card', !/Wadhifa|Jina \/ Name|Waliofikiwa|Simu zote|Muda wa maongezi|\bROLE\b/i.test(c.text.split('\n').slice(2).join('\n')), c.text.slice(0, 300));
+  check('1b. nothing of the bilingual headings or of a Role column is left on the card', !/Wadhifa|Jina|Waliofikiwa|Simu zote|Muda wa maongezi|Maafisa wa Shambani|\bROLE\b/i.test(c.text.split('\n').slice(2).join('\n')), c.text.slice(0, 300));
   check('1c. the Team heading says on hover that a leader shows the role', /for a leader, their role/.test(c.tips[2]) && /zone/i.test(c.tips[3]), JSON.stringify(c.tips));
 
   /* ------------------------------------------------------------------------------------------ 2, 3. the rows */

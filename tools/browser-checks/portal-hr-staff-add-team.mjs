@@ -167,7 +167,7 @@ await section('1. the form: a Team box between Role and Zone, its list, its word
   check('1a. the boxes stand Role, then Team, then Zone, then Residence, and the Team box is above the Zone box on the screen',
     f.dom.join('>') === 'asRole>asTeam>asZone>asRes' && !!f.teamPos && !!f.zonePos && f.teamPos.top < f.zonePos.top && f.teamPos.width > 100 && f.zonePos.width > 100, JSON.stringify({ dom: f.dom, team: f.teamPos, zone: f.zonePos }));
   check('1b. the Team box says it is optional and the Zone box is no longer marked required',
-    /TIMU \/ TEAM/.test(f.teamLabel || '') && /hiari \/ optional/.test(f.teamLabel || '') && /ZONE/.test(f.zoneLabel || '') && !/\*/.test(f.zoneLabel || ''), JSON.stringify({ team: f.teamLabel, zone: f.zoneLabel }));
+    /TEAM/.test(f.teamLabel || '') && /optional/.test(f.teamLabel || '') && /ZONE/.test(f.zoneLabel || '') && !/\*/.test(f.zoneLabel || ''), JSON.stringify({ team: f.teamLabel, zone: f.zoneLabel }));
   check('1c. the Team list holds every team A to Z; the zone is the label; a team with an empty ZONE cell shows its GMO\'s zone; a team with none shows no label',
     f.teamList === 'asTeams' && f.options.map(o => o.value).join('|') === 'BUNDA|HIMO|KIBAHA|KONGOWE|NOZONE|TEMEKE'
       && f.options.find(o => o.value === 'KIBAHA').label === 'DAR CENTER' && f.options.find(o => o.value === 'HIMO').label === 'NORTH' && f.options.find(o => o.value === 'NOZONE').label === null, JSON.stringify(f.options));
@@ -179,14 +179,14 @@ await section('1. the form: a Team box between Role and Zone, its list, its word
 
 await section('2. typing a team fills the zone', async () => {
   const has = await typeTeam(page, 'kongowe');
-  check('2a. a team in any case fills the zone: kongowe gives DAR CENTER, and the note says so', has && (await zoneNow(page)) === 'DAR CENTER' && /Zone imejazwa: DAR CENTER\. \/ Zone filled in: DAR CENTER\./.test((await noteNow(page)) || ''), has ? await noteNow(page) : 'no Team box');
+  check('2a. a team in any case fills the zone: kongowe gives DAR CENTER, and the note says so', has && (await zoneNow(page)) === 'DAR CENTER' && /^Zone filled in: DAR CENTER\.$/.test((await noteNow(page)) || ''), has ? await noteNow(page) : 'no Team box');
   await typeTeam(page, 'KIBAHA');
   check('2b. KIBAHA, whose own ZONE cell is empty, brings its GMO\'s zone (DAR CENTER)', (await zoneNow(page)) === 'DAR CENTER', await zoneNow(page));
   await typeTeam(page, 'himo');
   check('2c. another team brings its own zone: himo gives NORTH', (await zoneNow(page)) === 'NORTH', await zoneNow(page));
   await page.fill('#asZone', 'LAKE COAST');
   await typeTeam(page, 'nozone');
-  check('2d. a team with no zone leaves the zone as it was and says so', (await zoneNow(page)) === 'LAKE COAST' && /haina zone .* type the zone/.test((await noteNow(page)) || ''), JSON.stringify({ zone: await zoneNow(page), note: await noteNow(page) }));
+  check('2d. a team with no zone leaves the zone as it was and says so', (await zoneNow(page)) === 'LAKE COAST' && /has no zone .*type the zone/.test((await noteNow(page)) || ''), JSON.stringify({ zone: await zoneNow(page), note: await noteNow(page) }));
   const before = await noteNow(page);
   await typeTeam(page, 'KONG');
   check('2e. half a name changes nothing: no zone filled, the note as it was', (await zoneNow(page)) === 'LAKE COAST' && (await noteNow(page)) === before, JSON.stringify({ zone: await zoneNow(page), note: await noteNow(page) }));
@@ -205,7 +205,7 @@ await section('3. saving: a team alone, a zone alone, both, neither', async () =
   await drawerClosed(page);
   let r = byName('TEAM ONLY TESTER');
   check('3a. a team alone saves: the zone comes from the team and the team is written into the role', !!r && r.zone === 'DAR CENTER' && r.role === 'Field Officer - TEMEKE' && sent.length === n0 + 1, JSON.stringify(r && { zone: r.zone, role: r.role }));
-  check('3b. the toast says what was written: the ID, the role with its team and the zone', /Imeongezwa \/ Added: .* \u00B7 Field Officer - TEMEKE \u00B7 DAR CENTER/.test(((await toastNow(page)) || {}).text || ''), JSON.stringify(await toastNow(page)));
+  check('3b. the toast says what was written: the ID, the role with its team and the zone', /Added: .* \u00B7 Field Officer - TEMEKE \u00B7 DAR CENTER/.test(((await toastNow(page)) || {}).text || ''), JSON.stringify(await toastNow(page)));
 
   // A ZONE ALONE: the role stays as typed
   await openNew(page);
@@ -215,7 +215,7 @@ await section('3. saving: a team alone, a zone alone, both, neither', async () =
   await drawerClosed(page);
   r = byName('ZONE ONLY TESTER');
   check('3c. a zone alone saves as it always did: the role stays as typed, no team in it', !!r && r.zone === 'NORTH' && r.role === 'Field Officer', JSON.stringify(r && { zone: r.zone, role: r.role }));
-  check('3d. the toast for a zone alone names the zone and no role with a team', /Imeongezwa \/ Added: [^\u00B7]*\u00B7 NORTH$/.test(((await toastNow(page)) || {}).text || ''), JSON.stringify(await toastNow(page)));
+  check('3d. the toast for a zone alone names the zone and no role with a team', /Added: [^\u00B7]*\u00B7 NORTH$/.test(((await toastNow(page)) || {}).text || ''), JSON.stringify(await toastNow(page)));
 
   // BOTH: a zone typed beside the team wins
   await openNew(page);
@@ -234,17 +234,17 @@ await section('3. saving: a team alone, a zone alone, both, neither', async () =
   await page.click('#asSave');
   await waitToast(page, /Chagua timu au zone/).catch(() => {});
   const tn = await toastNow(page);
-  check('3f. with neither a team nor a zone the page says "Chagua timu au zone / Pick a team or a zone", in red, and sends nothing',
-    !!tn && /Chagua timu au zone\. \/ Pick a team or a zone\./.test(tn.text) && tn.bad && sent.length === sentBefore && staffRows().length === rowsBefore, JSON.stringify({ toast: tn, sent: sent.length - sentBefore }));
+  check('3f. with neither a team nor a zone the page says "Pick a team or a zone", in red, and sends nothing',
+    !!tn && /^Pick a team or a zone\.$/.test(tn.text) && tn.bad && sent.length === sentBefore && staffRows().length === rowsBefore, JSON.stringify({ toast: tn, sent: sent.length - sentBefore }));
   check('3g. the form stays open for the person to go on', (await page.$('#asZone')) !== null);
 
   // A TEAM WITH NO ZONE: refused with the reason, kept on the form; saved once a zone is typed
   await typeTeam(page, 'NOZONE');
   await page.click('#asSave');
-  await waitToast(page, /haina zone/).catch(() => {});
+  await waitToast(page, /has no zone/).catch(() => {});
   const tz = await toastNow(page);
   check('3h. a team that has no zone anywhere is refused in words (no zone on Teams & Staff: type the zone), kept on the form, nothing written',
-    !!tz && /haina zone/.test(tz.text) && /type the zone/.test(tz.text) && tz.bad && !byName('NEITHER TESTER') && (await page.$('#asZone')) !== null, JSON.stringify(tz));
+    !!tz && /has no zone/.test(tz.text) && /type the zone/.test(tz.text) && tz.bad && !byName('NEITHER TESTER') && (await page.$('#asZone')) !== null, JSON.stringify(tz));
   await page.fill('#asZone', 'DAR CENTER');
   await page.click('#asSave');
   await drawerClosed(page);

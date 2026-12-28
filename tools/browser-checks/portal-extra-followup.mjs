@@ -137,8 +137,8 @@ check('1 the Defaulters Followup list opens for them with the old customer on it
 check('1 the menu has no Write-off tab for them', await page.evaluate(() => !document.querySelector('#nav button[data-v="writeoff"]')));
 await cardOpen(page, '1001');
 let sec = await secOf(page);
-check('1 the card has the checklist "Ufuatiliaji wa ziada / Extra followup": seven boxes in the owner\'s order, empty, a comment box, Save, a place for papers', !!sec && /Ufuatiliaji wa ziada \/ Extra followup/.test(sec.text) && sec.boxes.map(b => b[0]).join('') === '1234567' && sec.boxes.every(b => !b[1] && !b[2]) && sec.comment === '' && sec.save && sec.pick, JSON.stringify(sec));
-check('1 it says to keep following the customer up as usual', !!sec && /endelea kumfuatilia kama kawaida/.test(sec.text));
+check('1 the card has the checklist "Extra followup": seven boxes in the owner\'s order, empty, a comment box, Save, a place for papers', !!sec && /Extra followup/.test(sec.text) && sec.boxes.map(b => b[0]).join('') === '1234567' && sec.boxes.every(b => !b[1] && !b[2]) && sec.comment === '' && sec.save && sec.pick, JSON.stringify(sec));
+check('1 it says to keep following the customer up as usual, in the one language of the switch', !!sec && /keep following them up as usual/.test(sec.text) && !/endelea kumfuatilia/.test(sec.text));
 check('1 the card has no audit block, and the page has not one word of the write-off', (await auditOf(page)) === null && (await pageWords(page)).length === 0, JSON.stringify(await pageWords(page)));
 check('1 their browser never fetched the audit\'s module', !fetched.some(u => /\/mod\/writeoff\.js/.test(u)) && fetched.some(u => /\/mod\/extra\.js/.test(u)), JSON.stringify(fetched.filter(u => /\/mod\//.test(u))));
 check('1 and asked the server for the checklist once and nothing of the audit\'s', JSON.stringify(asked.filter(a => /^(extra|writeoff)/.test(a[0])).map(a => a[0])) === '["extraCase"]', JSON.stringify(asked.map(a => a[0])));
@@ -149,7 +149,7 @@ await page.click('#xfSave');
 await page.waitForTimeout(900);
 sec = await secOf(page);
 check('1 Save writes the case in their name and their team, with the ticks and the comment', (() => { const c = world._dump('writeoff_cases').find(x => x.ref === '1001'); return !!c && JSON.stringify(c.reasons) === '[1,3]' && c.comment === 'Amefariki; kaka yake amesema atalipa.' && c.marked_by === 'ASHA JUMA' && c.team === 'KONGOWE'; })(), JSON.stringify(world._dump('writeoff_cases')));
-check('1 the checklist is drawn again from the server, ticked, and they were told it is saved', !!sec && sec.boxes.filter(b => b[1]).map(b => b[0]).join('') === '13' && /Imehifadhiwa/.test(await toastOf(page)));
+check('1 the checklist is drawn again from the server, ticked, and they were told it is saved', !!sec && sec.boxes.filter(b => b[1]).map(b => b[0]).join('') === '13' && /Saved\./.test(await toastOf(page)));
 await page.setInputFiles('#xfFile', { name: 'barua.pdf', mimeType: 'application/pdf', buffer: Buffer.from(PDF, 'base64') });
 await page.waitForFunction(() => document.querySelectorAll('#xfSec .xffile').length >= 1, null, { timeout: 8000 }).catch(() => {});
 check('1 a paper goes on: stored as it is, listed on the card', world._dump('writeoff_files').filter(f => f.ref === '1001').length === 1 && (await secOf(page)).opens === 1 && (await secOf(page)).drops === 1);
@@ -165,7 +165,7 @@ page = await open(world, STAFF);
 await cardOpen(page, '1001');
 sec = await secOf(page);
 check('2 the staff person\'s card shows the checklist LOCKED: the boxes (ticked 1 and 3) and the comment switched off, no Save, no way to add or take off a paper (the papers can still be opened)', !!sec && sec.boxes.every(b => b[2]) && sec.boxes.filter(b => b[1]).map(b => b[0]).join('') === '13' && sec.commentDisabled && !sec.save && !sec.pick && sec.drops === 0 && sec.opens === 1, JSON.stringify(sec));
-check('2 it says the ticks are locked for now and to keep following the customer up as usual', !!sec && /Alama zimefungwa kwa sasa; endelea kumfuatilia mteja kama kawaida/.test(sec.text) && /locked for now; keep following the customer up as usual/.test(sec.text));
+check('2 it says the ticks are locked for now and to keep following the customer up as usual', !!sec && /locked for now; keep following the customer up as usual/.test(sec.text) && !/Alama zimefungwa/.test(sec.text));
 const body2 = await page.evaluate(() => document.body.innerText);
 check('2 not one word of the write-off, a confirmation, the direct list, what is left out, the audit, or of what the admin wrote, anywhere on their page', findWords(body2, STAFF_CHECKLIST).length === 0 && !/siri|Bodi imeidhinisha|THE ADMIN/.test(body2), JSON.stringify(findWords(body2, STAFF_CHECKLIST)));
 check('2 the server\'s answer to their card carried none of it either (no direct flag, no confirmation, no amount owed then)', answered.filter(a => a[0] === 'extraCase').every(a => findWords(a[1], STAFF_CHECKLIST).length === 0 && !/confirmed|direct|siri|THE ADMIN/i.test(a[1])), JSON.stringify(answered.filter(a => a[0] === 'extraCase').map(a => a[1].slice(0, 160))));
@@ -183,13 +183,13 @@ await page.close();
 page = await open(world, ADMIN);
 await cardOpen(page, '1001');
 sec = await secOf(page); let aud = await auditOf(page);
-check('3 the admin sees the checklist (locked) and, under it, the audit\'s block with the confirmation and the way back', !!sec && sec.boxes.every(b => b[2]) && !!aud && /IMETHIBITISHWA \/ CONFIRMED/.test(aud.text) && /Bodi imeidhinisha/.test(aud.text) && aud.unconfirm && !aud.confirm, JSON.stringify([sec && sec.boxes, aud]));
+check('3 the admin sees the checklist (locked) and, under it, the audit\'s block with the confirmation and the way back', !!sec && sec.boxes.every(b => b[2]) && !!aud && /CONFIRMED/.test(aud.text) && /Bodi imeidhinisha/.test(aud.text) && aud.unconfirm && !aud.confirm, JSON.stringify([sec && sec.boxes, aud]));
 if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'extra-admin-card.png') });
 await page.close();
 page = await open(world, TICKED);
 await cardOpen(page, '1001');
 aud = await auditOf(page);
-check('3 a holder of the tab who is not the admin sees the block without the buttons', !!aud && /IMETHIBITISHWA \/ CONFIRMED/.test(aud.text) && !aud.unconfirm && !aud.confirm, JSON.stringify(aud));
+check('3 a holder of the tab who is not the admin sees the block without the buttons', !!aud && /CONFIRMED/.test(aud.text) && !aud.unconfirm && !aud.confirm, JSON.stringify(aud));
 await page.close();
 
 // ---- 4 the confirmation taken back opens the checklist again for staff
@@ -214,7 +214,7 @@ await page.evaluate(() => { document.querySelector('#xfSec input.xfcb[data-n="2"
 await page.click('#xfSave');
 await page.waitForTimeout(800);
 const failToast = await toastOf(page);
-check('6 a failure in the database\'s own words is told as "it did not work just now", and the button is back', failToast === W.STAFF_FAIL && (await secOf(page)).save, failToast);
+check('6 a failure in the database\'s own words is told as "it did not work just now", and the button is back', failToast === W.STAFF_FAIL.split(' / ')[1] && (await secOf(page)).save, failToast);
 check('6 and nothing of the table, the constraint or the audit is on their page', !/writeoff|constraint|check/i.test(await page.evaluate(() => document.body.innerText)) && (await pageWords(page)).length === 0);
 await page.close();
 

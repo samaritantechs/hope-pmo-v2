@@ -199,19 +199,19 @@ try {
   const page = await open();
   if (await toList(page, 'A1')) {
     const rows = await listRows(page);
-    check('A2 the list names the imprest\'s three customers (name; REF, team and leader under it), each with a picture count of none and an Open card button', rows.length === 3 && rows.every(r => r.card && /Mteja 0 . Mdhamini 0/.test(r.n)) && rows[0].name === 'ASHA ONE' && /^1300456781 . TEAM A . Kiongozi \/ Leader: /.test(rows[0].sub), JSON.stringify(rows));
+    check('A2 the list names the imprest\'s three customers (name; REF, team and leader under it), each with a picture count of none and an Open card button', rows.length === 3 && rows.every(r => r.card && /Customer 0 . Guarantor 0/.test(r.n) && !/Mteja/.test(r.n)) && rows[0].name === 'ASHA ONE' && /^1300456781 . TEAM A . Leader: /.test(rows[0].sub), JSON.stringify(rows));
     const lf = await listFit(page);
     check('A2 on a phone (390 px) the list fits the screen: it adds no width to the card, every name is inside it, every Open card button is whole, inside it and a finger high', listFits(lf), JSON.stringify(lf));
-    check('A2 and says, above it, how many have a picture and that the card is where the traveller takes them', /Picha: wateja 0 kati ya 3 wana picha/.test(await text(page, '#drawer .imp-fu-sum') || '') && /kupiga picha zake/.test(await text(page, '#drawer .imp-fu-sum') || ''), await text(page, '#drawer .imp-fu-sum'));
+    check('A2 and says, above it, how many have a picture and that the card is where the traveller takes them', /Pictures: 0 of 3 customers have one/.test(await text(page, '#drawer .imp-fu-sum') || '') && /to take their pictures/.test(await text(page, '#drawer .imp-fu-sum') || '') && !/wana picha/.test(await text(page, '#drawer .imp-fu-sum') || ''), await text(page, '#drawer .imp-fu-sum'));
     await shot(page, 'a-list');
     calls.length = 0; fetched.length = 0;
     const opened = await toCard(page, REFS.C1);
     await page.waitForTimeout(500);
     const b0 = await boxState(page);
     check('A3 Open card opens the PORTAL\'S OWN customer card for that customer (its history and its follow-up form are there)', opened && await has(page, '#hist') && /ASHA ONE/.test(await text(page, '#drawer') || ''), 'opened ' + opened);
-    check('A3 the card carries the imprest\'s picture box, with its heading in both languages', !!b0 && /Picha za ufuatiliaji wa imprest \/ Imprest follow-up pictures/.test(b0.heading), JSON.stringify(b0 && b0.heading));
+    check('A3 the card carries the imprest\'s picture box, with its heading in the page\'s language', !!b0 && /Imprest follow-up pictures/.test(b0.heading), JSON.stringify(b0 && b0.heading));
     check('A3 and its two camera buttons: the customer\'s and the guarantor\'s, each a finger high and not cut (a phone, 390 px)', !!b0 && !!b0.c && !!b0.g && b0.c.h >= 44 && b0.g.h >= 44 && !b0.c.cut && !b0.g.cut && !b0.wide, JSON.stringify(b0 && { c: b0.c, g: b0.g, wide: b0.wide }));
-    check('A3 the box says there is no picture yet', !!b0 && /Hakuna picha bado/.test(b0.listText), b0 && b0.listText);
+    check('A3 the box says there is no picture yet', !!b0 && /No pictures yet/.test(b0.listText) && !/Hakuna/.test(b0.listText), b0 && b0.listText);
     check('A3 opening the card asked the server for the customer ONCE and for this imprest\'s pictures of them ONCE', names().filter(n => n === 'findCustomer').length === 1 && names().filter(n => n === 'imprestFollowupPhotos').length === 1 && JSON.stringify(calls.find(c => c[0] === 'imprestFollowupPhotos')[1]) === JSON.stringify({ id, ref: REFS.C1 }), names().join(','));
     check('A3 and no camera code was fetched before a camera button is pressed', !fetched.includes('followupphoto.js'), fetched.join(','));
     await shot(page, 'a-card-box');
@@ -223,7 +223,7 @@ try {
     check('A4 a press of the camera button fetches the camera module (once) and opens the LIVE camera', up1 && fetched.filter(f => f === 'followupphoto.js').length === 1, 'overlay ' + up1 + ', fetched ' + fetched.join(','));
     await until(page, () => { const v = document.querySelector('body > div > video'); return !!v && v.videoWidth > 0; }, null, 8000);
     const c1 = await cam(page);
-    check('A4 the camera shows a moving picture and offers Capture and Cancel', c1.up && c1.live && c1.shutter && /Piga \/ Capture/.test(c1.labels[0]) && /Ghairi \/ Cancel/.test(c1.labels[1]), JSON.stringify(c1));
+    check('A4 the camera shows a moving picture and offers Capture and Cancel', c1.up && c1.live && c1.shutter && /Capture/.test(c1.labels[0]) && /Cancel/.test(c1.labels[1]), JSON.stringify(c1));
     await shot(page, 'a-camera');
     await camButton(page, 1);
     await page.waitForTimeout(500);
@@ -241,7 +241,7 @@ try {
     await page.click('#ifBtnC');
     await until(page, () => { const v = document.querySelector('body > div > video'); const b = v && v.parentNode.querySelector('button'); return !!v && v.videoWidth > 0 && !!b && !b.disabled; }, null, 8000);
     await camButton(page, 0);
-    const saved = await until(page, () => /Imehifadhiwa \/ Saved/.test((document.querySelector('#ifStatus') || {}).textContent || ''), null, 10000);
+    const saved = await until(page, () => /Saved/.test((document.querySelector('#ifStatus') || {}).textContent || ''), null, 10000);
     await until(page, () => document.querySelectorAll('#ifList .hist').length === 1, null, 5000);
     const b1 = await boxState(page);
     const sent = calls.filter(c => c[0] === 'imprestFollowupPhotoAdd');
@@ -252,7 +252,7 @@ try {
     check('A6 the server stored it once: under the imprest, the REF and the list\'s team, by NAME, between 1 KB and 350 KB', stored.length === 1 && one.imprest_id === id && one.ref === REFS.C1 && one.team === 'TEAM A' && one.party === 'C' && one.taken_by === 'JOHN OFFICER' && one.photo_bytes >= 1024 && one.photo_bytes <= 350 * 1024, JSON.stringify({ n: stored.length, imprest: one.imprest_id === id, ref: one.ref, team: one.team, party: one.party, by: one.taken_by, bytes: one.photo_bytes }));
     const dims = await page.evaluate(u => new Promise(res => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => res(null); im.src = u; }), one.photo || '');
     check('A6 what was stored is a real picture, no longer than 1280 px on its long side', !!dims && dims.w > 0 && Math.max(dims.w, dims.h) <= 1280, JSON.stringify(dims));
-    check('A6 the box lists it: whose picture, who took it, when (East Africa time), how big', !!b1 && b1.items.length === 1 && /Mteja \/ Customer . JOHN OFFICER . .*15:00.* . \d+ KB/.test(b1.items[0]), JSON.stringify(b1 && b1.items));
+    check('A6 the box lists it: whose picture, who took it, when (East Africa time), how big', !!b1 && b1.items.length === 1 && /Customer . JOHN OFFICER . .*15:00.* . \d+ KB/.test(b1.items[0]), JSON.stringify(b1 && b1.items));
 
     // --- a picture of the guarantor
     await page.click('#ifBtnG');
@@ -260,7 +260,7 @@ try {
     await camButton(page, 0);
     await until(page, () => document.querySelectorAll('#ifList .hist').length === 2, null, 10000);
     const b2 = await boxState(page);
-    check('A7 the guarantor\'s picture is a second row, never a replacement', db._dump('followup_photos').length === 2 && db._dump('followup_photos')[1].party === 'G' && !!b2 && b2.items.length === 2 && b2.items.some(t => /Mdhamini \/ Guarantor/.test(t)) && b2.items.some(t => /Mteja \/ Customer/.test(t)), JSON.stringify(b2 && b2.items));
+    check('A7 the guarantor\'s picture is a second row, never a replacement', db._dump('followup_photos').length === 2 && db._dump('followup_photos')[1].party === 'G' && !!b2 && b2.items.length === 2 && b2.items.some(t => /Guarantor/.test(t)) && b2.items.some(t => /Customer/.test(t)), JSON.stringify(b2 && b2.items));
 
     // --- open one
     await page.evaluate(() => document.querySelector('#ifList .hist button').click());
@@ -278,7 +278,7 @@ try {
     const back = await until(page, () => !!document.querySelector('#drawer .imp-fu-card'), null, 8000);
     const rows2 = await listRows(page);
     const first = rows2.find(r => r.sub.startsWith(REFS.C1));
-    check('A9 Back to the imprest shows the imprest again with its follow-up list open, read afresh: that customer now has a picture of each', back && !!first && /Mteja 1 . Mdhamini 1/.test(first.n) && /Picha: wateja 1 kati ya 3 wana picha/.test(await text(page, '#drawer .imp-fu-sum') || ''), JSON.stringify(first) + ' | ' + await text(page, '#drawer .imp-fu-sum'));
+    check('A9 Back to the imprest shows the imprest again with its follow-up list open, read afresh: that customer now has a picture of each', back && !!first && /Customer 1 . Guarantor 1/.test(first.n) && /Pictures: 1 of 3 customers have one/.test(await text(page, '#drawer .imp-fu-sum') || ''), JSON.stringify(first) + ' | ' + await text(page, '#drawer .imp-fu-sum'));
     await shot(page, 'a-list-after');
 
     // --- the retirement form says what happens to the pictures, before it is sent (a retirement is offered once the imprest is funded)
@@ -292,7 +292,7 @@ try {
       await page.click('#imRetireBtn');
       await until(page, () => !!document.querySelector('#irSend'), null, 5000);
       const hint = await text(page, '#irFuHint');
-      check('D1 the retirement form of a follow-up imprest says, before it is sent, that pictures are taken BEFORE it and close with it', /hupigwa KABLA ya retirement/.test(hint || '') && /Once the retirement is sent, the pictures are closed\./.test(hint || ''), hint);
+      check('D1 the retirement form of a follow-up imprest says, before it is sent, that pictures are taken BEFORE it and close with it', /BEFORE the retirement/.test(hint || '') && !/KABLA/.test(hint || '') && /Once the retirement is sent, the pictures are closed\./.test(hint || ''), hint);
       await shot(page, 'd-retire-hint');
     } else check('D1 the approved request offers Retire', false, 'no #imRetireBtn');
     await page.evaluate(() => closeDrawer());
@@ -303,13 +303,13 @@ try {
   {
     const page2 = await open({ as: REP, tab: 'imprep', viewport: { width: 1100, height: 900 } });
     if (await toList(page2, 'B1', 'MOROGORO')) {
-      check('B1 a reviewer\'s list says the card is where the pictures are SEEN', /kuona picha zake/.test(await text(page2, '#drawer .imp-fu-sum') || ''), await text(page2, '#drawer .imp-fu-sum'));
+      check('B1 a reviewer\'s list says the card is where the pictures are SEEN', /to see their pictures/.test(await text(page2, '#drawer .imp-fu-sum') || '') && !/picha zake/.test(await text(page2, '#drawer .imp-fu-sum') || ''), await text(page2, '#drawer .imp-fu-sum'));
       calls.length = 0; fetched.length = 0;
       const opened = await toCard(page2, REFS.C1);
       await until(page2, () => document.querySelectorAll('#ifList .hist').length === 2, null, 6000);
       const b = await boxState(page2);
       check('B2 the reviewer\'s card of that customer lists the two pictures', opened && !!b && b.items.length === 2, JSON.stringify(b && b.items));
-      check('B2 and has NO camera button: it says who takes pictures, and when', !!b && !b.c && !b.g && /aliyeomba imprest hii/.test(b.why) && /while the trip is open/.test(b.why), JSON.stringify(b && { c: b.c, g: b.g, why: b.why }));
+      check('B2 and has NO camera button: it says who takes pictures, and when', !!b && !b.c && !b.g && /the person whose imprest this is/.test(b.why) && /while the trip is open/.test(b.why) && !/aliyeomba/.test(b.why), JSON.stringify(b && { c: b.c, g: b.g, why: b.why }));
       await page2.evaluate(() => document.querySelector('#ifList .hist button').click());
       check('B2 a reviewer can open a picture', await until(page2, () => { const im = document.querySelector('#ifView img'); return !!im && im.complete && im.naturalWidth > 0; }, null, 8000));
       check('B2 and the camera module was never fetched for them', !fetched.includes('followupphoto.js'), fetched.join(','));
@@ -339,7 +339,7 @@ try {
       const opened = await toCard(page4, REFS.C1);
       await until(page4, () => document.querySelectorAll('#ifList .hist').length === 2, null, 6000);
       const b = await boxState(page4);
-      check('D2 once the imprest is retired the traveller\'s own card has no camera button, and the two pictures are still listed', opened && !!b && !b.c && !b.g && b.items.length === 2 && /bado haijafanyiwa retirement/.test(b.why), JSON.stringify(b && { c: b.c, g: b.g, items: b.items.length, why: b.why }));
+      check('D2 once the imprest is retired the traveller\'s own card has no camera button, and the two pictures are still listed', opened && !!b && !b.c && !b.g && b.items.length === 2 && /not yet retired/.test(b.why) && !/bado/.test(b.why), JSON.stringify(b && { c: b.c, g: b.g, items: b.items.length, why: b.why }));
       await shot(page4, 'd-retired-card');
     }
     let msg = '';
@@ -355,7 +355,7 @@ try {
       const sum = await text(page5, '#drawer .imp-fu-sum');
       const rows = await listRows(page5);
       check('D3 the check drawer of the retired follow-up imprest opens its customer list: the counts are there and the card is where the pictures are SEEN',
-        /kuona picha zake/.test(sum || '') && rows.length === 3 && /Mteja 1 . Mdhamini 1/.test((rows.find(r => r.sub.includes(REFS.C1)) || {}).n || ''), (sum || '').slice(0, 90) + ' | ' + JSON.stringify(rows.map(r => r.n)));
+        /to see their pictures/.test(sum || '') && rows.length === 3 && /Customer 1 . Guarantor 1/.test((rows.find(r => r.sub.includes(REFS.C1)) || {}).n || ''), (sum || '').slice(0, 90) + ' | ' + JSON.stringify(rows.map(r => r.n)));
       const opened = await toCard(page5, REFS.C1);
       await until(page5, () => document.querySelectorAll('#ifList .hist').length === 2, null, 6000);
       const b = await boxState(page5);
@@ -377,8 +377,8 @@ try {
   if (await toList(page, 'E1')) {
     const listText = await text(page, '#drawer .imp-fu-list');
     const rows = await listRows(page);
-    check('E1 the list still names the customers, says that pictures are not switched on yet and names the file to run', rows.length === 3 && /bado hazijawashwa/.test(listText) && /not switched on yet/.test(listText) && /db\/RUN-ME-117-imprest-followup-photos\.sql/.test(listText), (listText || '').slice(0, 200));
-    check('E1 and claims no count of pictures', rows.every(r => !/Mteja \d/.test(r.n)), JSON.stringify(rows.map(r => r.n)));
+    check('E1 the list still names the customers, says that pictures are not switched on yet and names the file to run', rows.length === 3 && !/hazijawashwa/.test(listText) && /not switched on yet/.test(listText) && /db\/RUN-ME-117-imprest-followup-photos\.sql/.test(listText), (listText || '').slice(0, 200));
+    check('E1 and claims no count of pictures', rows.every(r => !/(Mteja|Customer) \d/.test(r.n)), JSON.stringify(rows.map(r => r.n)));
     calls.length = 0;
     const opened = await toCard(page, REFS.C2);
     await page.waitForTimeout(500);

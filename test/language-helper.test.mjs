@@ -34,6 +34,7 @@ const { FAQ_KEYS } = await import('../api/_lib/claudian-faq-keys.js');
 
 const CORE = read('public', 'app.html'), BONUS = read('public', 'mod', 'bonus.js'), POINTS = read('public', 'mod', 'points.js'), ACCOM = read('public', 'mod', 'accom.js');
 const HELPER = read('public', 'mod', 'claudian.js'), CALLPAGE = read('public', 'call.html'), PORTAL = read('api', '_lib', 'portal-core.js');
+const UPLOAD = read('public', 'upload.html'), LANGFILE = read('public', 'mod', 'lang.js');
 const LOAN = JSON.parse(read('tools', 'language-audit', 'data', 'loan-words.json')).words;
 
 const LANG_CARD = 'admin-language-switch', BOX_CARD = 'hr-weekly-bonus-role-box', LANG_ANSWER = 'language-switch', BOX_ANSWER = 'bonus-role-box';
@@ -79,12 +80,15 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
     assert.ok(codeOf(src).length > 8000 && codeOf(src).length < src.length, name + ' is read without its comments');
     assert.ok(!/ \/ /.test(codeOf(src)), name + ' writes no text in two languages');
   }
-  // ... while the menu still names them in both, which is what "the menu and the rest show both" says: the day the menu is brought over, this line fails and the helper's
-  // sentence is brought up to date in the same commit
-  assert.ok(CORE.includes("label:'Bonasi za wiki / Weekly bonus', panes:['accomrep', 'pointsrep', 'bonusearn'],") && CORE.includes("pane:'grp_funds', label:'Malazi / Accommodation',"), 'the menu\'s names are still in two languages');
-  assert.match(c.text, /So far every list card, the Accommodation tab and Weekly bonus follow it; menus and the rest show both\./);
-  assert.match(e.en.a, /For now it changes every screen's list card, Accommodation and all of Weekly bonus; the menu and the rest still show both\./);
-  assert.match(e.sw.a, /Kwa sasa hubadilisha kadi ya orodha ya kila skrini, Malazi na Bonasi za wiki zote; menyu na mengine bado yana lugha mbili\./);
+  // ... and, since the one-language switch (public/mod/lang.js), everything else the portal draws: the menu, every screen, its messages and questions, and the Excel and
+  // CSV files it saves. The pages that do not load that file do not follow the switch yet, and the helper says so: the day one of them does, this line fails and the
+  // helper's sentence is brought up to date in the same commit
+  assert.match(CORE, /<script src="\/mod\/lang\.js\?v=[^"]+"><\/script>/, 'the portal loads the switch\'s file');
+  assert.match(LANGFILE, /w\.download = function \(blob, name\)/, 'and it rewrites the files the portal saves');
+  assert.ok(!CALLPAGE.includes('mod/lang.js') && !UPLOAD.includes('mod/lang.js'), 'HOPE Calls and the Upload page do not load it yet');
+  assert.match(c.text, /The whole portal follows it, Excel too; Calls, Upload, printed letters and sent messages do not yet\./);
+  assert.match(e.en.a, /The whole portal follows it, its Excel and CSV files too; the Calls app, Upload, printed letters and sent messages do not yet\./);
+  assert.match(e.sw.a, /Mfumo wote hukifuata, hata faili za Excel na CSV; app ya Calls, Upload, barua za kuchapisha na ujumbe unaotumwa bado\./);
   // the owner's loan words: the helper names exactly the words of the list, in the list's order, in both languages
   assert.ok(LOAN.length >= 2, 'the loan words are read');
   const said = LOAN.slice(0, -1).join(', ');

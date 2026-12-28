@@ -144,7 +144,7 @@ const openTab = async (page, tab) => { await page.evaluate(t => go(t), tab); awa
 /** What the request screen shows, as a person reads it. */
 const seenOn = page => page.evaluate(() => {
   const v = document.getElementById('view'), q = s => document.querySelector(s), t = el => (el ? el.innerText : '');
-  const inp = q('#askIdInput'), btn = Array.from(document.querySelectorAll('#view button')).find(b => /Hifadhi Staff ID/.test(b.textContent || ''));
+  const inp = q('#askIdInput'), btn = Array.from(document.querySelectorAll('#view button')).find(b => /Save Staff ID/.test(b.textContent || ''));
   const r = el => { if (!el) return null; const b = el.getBoundingClientRect(); return { left: Math.round(b.left), right: Math.round(b.right), top: Math.round(b.top) }; };
   return { text: t(v), lists: document.querySelectorAll('#view select[data-arg="staffId"], #view select[data-arg="staffName"]').length,
     note: t(q('#askIdNote')), noteRed: q('#askIdNote') ? /\bbad\b/.test(q('#askIdNote').className) : null, box: !!inp, button: !!btn, boxAt: r(inp), buttonAt: r(btn),
@@ -153,7 +153,7 @@ const seenOn = page => page.evaluate(() => {
     vw: window.innerWidth, sw: document.documentElement.scrollWidth, bodySw: (q('#body') || {}).scrollWidth || 0, bodyCw: (q('#body') || {}).clientWidth || 0 };
 });
 const fits = s => s.sw <= s.vw + 1 && (!s.bodySw || s.bodySw <= s.bodyCw + 1);
-const pressSave = page => page.click('#view button:has-text("Hifadhi Staff ID")');
+const pressSave = page => page.click('#view button:has-text("Save Staff ID")');
 const toastIs = (page, re) => page.waitForFunction(src => new RegExp(src, 'i').test((document.getElementById('toast') || {}).textContent || ''), re.source, { timeout: 6000 }).then(() => true, () => false);
 const count = (list, what) => list.filter(x => x === what).length;
 /* a wait that times out is a FAILED POINT with a name, never a crash that says nothing */
@@ -167,11 +167,11 @@ await section('A', async () => {
   await openTab(page, 'advreq');
   const s = await seenOn(page);
   check('A1. NO LIST OF NAMES, and nobody is told to pick their name, anywhere on the screen', s.lists === 0 && !PICK_YOUR_NAME.test(s.text), s.text.slice(0, 300));
-  check('A2. the server\'s words say why, in red: the Staff ID is not filled in', /Hujajaza Staff ID yako/.test(s.note) && /Your Staff ID is not filled in/.test(s.note) && s.noteRed === true, s.note);
+  check('A2. the server\'s words say why, in red: the Staff ID is not filled in', /Your Staff ID is not filled in/.test(s.note) && !/Hujajaza/.test(s.note) && s.noteRed === true, s.note);
   check('A3. A BOX FOR THE STAFF ID and its button are on the request screen itself', s.box && s.button);
   check('A4. no form while nobody is recognised', !s.advForm);
-  check('A5. THE MINUTES AND MB CARD says to fill in the Staff ID above, and not to pick a name', /Jaza Staff ID yako juu ili kuomba dakika au MB/.test(s.cardNone) && /Fill in your Staff ID above to ask for minutes or MB/.test(s.cardNone) && !PICK_YOUR_NAME.test(s.card), s.card.slice(0, 300));
-  check('A6. a person with no Staff ID yet is told what HR needs', /Huna Staff ID bado\?/.test(s.text) && /No Staff ID yet\?/.test(s.text));
+  check('A5. THE MINUTES AND MB CARD says to fill in the Staff ID above, and not to pick a name', /Fill in your Staff ID above to ask for minutes or MB/.test(s.cardNone) && !/Jaza Staff ID yako juu/.test(s.cardNone) && !PICK_YOUR_NAME.test(s.card), s.card.slice(0, 300));
+  check('A6. a person with no Staff ID yet is told what HR needs', /No Staff ID yet\?/.test(s.text) && !/Huna Staff ID bado/.test(s.text));
   check('A7. it fits a laptop\'s screen', fits(s), JSON.stringify({ vw: s.vw, sw: s.sw }));
   await shot(page, 'who-asks-advance-unlinked.png');
   // an empty box sends nothing
@@ -193,8 +193,8 @@ await section('A', async () => {
   const s3 = await seenOn(page);
   check('A10. SAVED ONCE: the access code now carries the Staff ID', count(fns, 'leaderStaffIdSet') === 2 && db._dump('access_codes').find(c => c.code === 'MU1').staff_id === M2, JSON.stringify(db._dump('access_codes').find(c => c.code === 'MU1')));
   check('A11. THE SAME SCREEN NOW RECOGNISES THE PERSON: their name and Staff ID on top, the form under it, no box and still no list', /DEMO MANAGER TWO/.test(s3.advProfile) && s3.advProfile.includes(M2) && s3.advForm && !s3.box && s3.lists === 0 && !PICK_YOUR_NAME.test(s3.text), s3.advProfile);
-  check('A12. and says how: the sign-in code, linked to the HR record', /msimbo wako wa kuingia/.test(s3.advProfile));
-  check('A13. the card under the form is theirs now: no "fill in your Staff ID" line', !/Jaza Staff ID yako juu/.test(s3.card) && /DEMO MANAGER TWO/.test(s3.card), s3.card.slice(0, 200));
+  check('A12. and says how: the sign-in code, linked to the HR record', /Identified automatically from your sign-in, which is linked to your HR record/.test(s3.advProfile) && !/msimbo wako/.test(s3.advProfile));
+  check('A13. the card under the form is theirs now: no "fill in your Staff ID" line', !/Fill in your Staff ID|Jaza Staff ID/.test(s3.card) && /DEMO MANAGER TWO/.test(s3.card), s3.card.slice(0, 200));
   check('A14. the sidebar takes the name HR holds', /DEMO MANAGER TWO/.test(s3.me), s3.me);
   await shot(page, 'who-asks-advance-after-save.png');
   // the Leave request recognises them too, and the shared block was fetched once for both screens
@@ -219,7 +219,7 @@ await section('B', async () => {
   await page.waitForSelector('#lvProfile');
   await page.waitForTimeout(500);
   const s2 = await seenOn(page);
-  check('B3. SAVED: the leave request shows their own details, their balance and the form', /DEMO MANAGER THREE/.test(s2.lvProfile) && s2.lvProfile.includes(M3) && s2.lvForm && /Zilizobaki \/ Remaining/i.test(s2.text) && !s2.box, s2.lvProfile.replace(/\n/g, ' | '));
+  check('B3. SAVED: the leave request shows their own details, their balance and the form', /DEMO MANAGER THREE/.test(s2.lvProfile) && s2.lvProfile.includes(M3) && s2.lvForm && /Remaining/i.test(s2.text) && !s2.box, s2.lvProfile.replace(/\n/g, ' | '));
   check('B4. it still fits the phone', fits(s2), JSON.stringify({ vw: s2.vw, sw: s2.sw }));
   const wired = await page.evaluate(() => ['#lvReason', '#lvStart', '#lvEnd', '#lvSubmit'].map(sel => { const el = document.querySelector(sel); return !!el && typeof (el.onclick || el.onchange || el.oninput) === 'function'; }));
   check('B5. THE FORM\'S FIELDS ARE WIRED AT THAT FIRST PAINT (reason, dates, submit)', wired.every(Boolean), JSON.stringify(wired));
@@ -228,7 +228,7 @@ await section('B', async () => {
   await page.fill('#lvStart', day(7)); await page.fill('#lvEnd', day(9));
   await page.fill('#lvCover', 'DEMO COVER');
   await page.click('#lvSubmit');
-  const sent = await toastIs(page, /Ombi limetumwa/);
+  const sent = await toastIs(page, /Leave request submitted/);
   await page.waitForTimeout(400);
   const filed = db._dump('leave_requests');
   check('B6. A REQUEST FROM THE FORM IS STORED FOR THE PERSON WHO WAS RECOGNISED, once, for three days', sent && count(fns, 'leaveRequest') === 1 && filed.length === 1 && filed[0].staff_id === M3 && Number(filed[0].days) === 3, JSON.stringify(filed.map(r => [r.staff_id, r.days])));
@@ -242,9 +242,9 @@ await section('C', async () => {
   await signIn(a.page, TEAMCODE);
   await openTab(a.page, 'advreq');
   const s = await seenOn(a.page);
-  check('C1. A TEAM CODE ON A HANDSET HOPE CALLS DID NOT REGISTER: no list, no "pick your name", and the way to be recognised in the server\'s words', s.lists === 0 && !PICK_YOUR_NAME.test(s.text) && /Fungua HOPE Calls kwenye simu yako/.test(s.note) && /sign in with the team code and your Staff ID/.test(s.note), s.note);
+  check('C1. A TEAM CODE ON A HANDSET HOPE CALLS DID NOT REGISTER: no list, no "pick your name", and the way to be recognised in the server\'s words', s.lists === 0 && !PICK_YOUR_NAME.test(s.text) && /sign in with the team code and your Staff ID/.test(s.note) && !/Fungua HOPE Calls kwenye simu yako/.test(s.note), s.note);
   check('C2. no box there (the Staff ID is typed at HOPE Calls\' own sign-in), no form, and no name of the team\'s officers', !s.box && !s.button && !s.advForm && !/DEMO OFFICER ONE/.test(s.text));
-  check('C3. the card says to sign in with the Staff ID, and not to pick a name', /Ingia kwa Staff ID yako \(maelekezo yapo juu\)/.test(s.cardNone) && /Sign in with your Staff ID \(the instructions are above\) to ask for minutes or MB/.test(s.cardNone) && !PICK_YOUR_NAME.test(s.card), s.card.slice(0, 300));
+  check('C3. the card says to sign in with the Staff ID, and not to pick a name', /Sign in with your Staff ID \(the instructions are above\) to ask for minutes or MB/.test(s.cardNone) && !/Ingia kwa Staff ID yako/.test(s.cardNone) && !PICK_YOUR_NAME.test(s.card), s.card.slice(0, 300));
   check('C4. it fits the phone', fits(s), JSON.stringify({ vw: s.vw, sw: s.sw }));
   await shot(a.page, 'who-asks-advance-team-code-other-handset-phone.png');
   await openTab(a.page, 'leavereq');
@@ -257,7 +257,7 @@ await section('C', async () => {
   await openTab(b.page, 'advreq');
   const r = await seenOn(b.page);
   check('C6. ON THE HANDSET HOPE CALLS REGISTERED, THE OFFICER IS RECOGNISED with nothing picked: name and Staff ID on top, the form under it', /DEMO OFFICER ONE/.test(r.advProfile) && r.advProfile.includes(F1) && r.advForm && r.lists === 0 && !r.box, r.advProfile);
-  check('C7. and it says the device is how', /kifaa chako/.test(r.advProfile) && !/msimbo wako wa kuingia/.test(r.advProfile));
+  check('C7. and it says the device is how', /device/.test(r.advProfile) && !/sign-in code|kifaa chako/.test(r.advProfile), r.advProfile);
   await shot(b.page, 'who-asks-advance-team-code-own-handset-phone.png');
   await openTab(b.page, 'leavereq');
   const rl = await seenOn(b.page);
@@ -271,10 +271,10 @@ await section('D', async () => {
   await signIn(page, 'ADM1');
   await openTab(page, 'advreq');
   const s = await seenOn(page);
-  check('D1. AN ADMIN STILL CHOOSES: a list of STAFF MEMBERS, never "your name"', s.lists === 1 && /Mfanyakazi \/ Staff member \*/.test(s.text) && !/jina lako|your name/i.test(s.text), s.text.slice(0, 300));
-  check('D2. and is told why it has a list and staff have none', /Orodha hii ni ya admin tu/.test(s.pickWhy) && /Staff themselves never pick a name/.test(s.pickWhy), s.pickWhy);
-  check('D3. the card under it says to pick the staff member', /Chagua mfanyakazi juu ili kumwombea dakika au MB/.test(s.cardNone) && /Pick the staff member above to ask for minutes or MB for them/.test(s.cardNone), s.card.slice(0, 200));
-  check('D4. an admin is told nothing about being recognised', !s.box && !/Huna Staff ID bado/.test(s.text));
+  check('D1. AN ADMIN STILL CHOOSES: a list of STAFF MEMBERS, never "your name"', s.lists === 1 && /Staff member \*/.test(s.text) && !/Mfanyakazi \/ /.test(s.text) && !/jina lako|your name/i.test(s.text), s.text.slice(0, 300));
+  check('D2. and is told why it has a list and staff have none', /Staff themselves never pick a name/.test(s.pickWhy) && !/Orodha hii ni ya admin tu/.test(s.pickWhy), s.pickWhy);
+  check('D3. the card under it says to pick the staff member', /Pick the staff member above to ask for minutes or MB for them/.test(s.cardNone) && !/Chagua mfanyakazi juu/.test(s.cardNone), s.card.slice(0, 200));
+  check('D4. an admin is told nothing about being recognised', !s.box && !/No Staff ID yet|Huna Staff ID bado/.test(s.text));
   await shot(page, 'who-asks-advance-admin.png');
   await page.selectOption('#view select[data-arg="staffId"]', M1);
   await page.waitForSelector('#advAmount');
@@ -283,7 +283,7 @@ await section('D', async () => {
   check('D5. picking a staff member shows the form for them, as before', p.advForm && /DEMO MANAGER ONE/.test(p.text) && !p.advProfile);
   await openTab(page, 'leavereq');
   const l = await seenOn(page);
-  check('D6. the Leave request gives the admin the same list of staff members', l.lists === 1 && /Mfanyakazi \/ Staff member \*/.test(l.text) && /Orodha hii ni ya admin tu/.test(l.pickWhy) && !/jina lako|your name/i.test(l.text), l.text.slice(0, 200));
+  check('D6. the Leave request gives the admin the same list of staff members', l.lists === 1 && /Staff member \*/.test(l.text) && /Staff themselves never pick a name/.test(l.pickWhy) && !/Orodha hii/.test(l.pickWhy) && !/jina lako|your name/i.test(l.text), l.text.slice(0, 200));
   await ctx.close();
 });
 
@@ -298,11 +298,11 @@ await section('F', async () => {
   hr(M4).role = 'Credit Analyst';
   await openTab(page, 'advreq');
   const told = await seenOn(page);
-  check('F2. WITH ANOTHER ROLE ON THE HR RECORD the screen recognises nobody and says, in red and in both languages, that SIGNING IN AGAIN puts it right', told.noteRed === true && !told.advForm && told.lists === 0
-    && /Rekodi yako ya HR ina wadhifa au zone tofauti na msimbo huu/.test(told.note) && /Ingia tena \(HOPE Calls, au hapa kwa msimbo wako mwenyewe\): rekodi ya HR hufuata msimbo unaoingia nao\./.test(told.note)
+  check('F2. WITH ANOTHER ROLE ON THE HR RECORD the screen recognises nobody and says, in red and in the page\'s language, that SIGNING IN AGAIN puts it right', told.noteRed === true && !told.advForm && told.lists === 0
+    && !/Rekodi yako ya HR/.test(told.note) && /Your HR record has another role or zone than this sign-in/.test(told.note)
     && /Sign in again \(HOPE Calls, or here with your own code\): the HR record follows the code you sign in with\./.test(told.note), told.note);
   check('F3. nobody is sent to HR for a role any more (HR is named for the zone alone), and there is no box to type in', !/right role/.test(told.note) && /ask HR to set the right zone/.test(told.note)
-    && /mwambie HR aweke zone sahihi/.test(told.note) && !told.box && !PICK_YOUR_NAME.test(told.text), told.note);
+    && !/mwambie HR/.test(told.note) && !told.box && !PICK_YOUR_NAME.test(told.text), told.note);
   check('F4. it fits a laptop\'s screen', fits(told), JSON.stringify({ vw: told.vw, sw: told.sw }));
   await shot(page, 'who-asks-advance-other-role.png');
   // "sign in again", here: the page opened afresh signs in with the code it kept

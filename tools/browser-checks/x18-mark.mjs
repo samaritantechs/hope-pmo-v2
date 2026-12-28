@@ -351,7 +351,7 @@ const writeoffNote = async pg => {
   const toast = await page.evaluate(() => { const e = document.getElementById('toast'); return e ? { text: e.textContent, cls: e.className } : null; });
   await shot(page, 'portal-followup-failing.png');
   check('11 the list is whole (six customers), no mark is drawn, and the d still is', t.rows.length === 6 && t.rows.every(r => r.x18 === 0) && t.rows.filter(r => r.dn === 1).length === 3, JSON.stringify(t));
-  check('11 a toast says the 18 is not available, and it is not an error', !!toast && /Alama ya \+ \(ufuatiliaji wa ziada\) haipatikani sasa/.test(toast.text) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
+  check('11 a toast says the 18 is not available, and it is not an error', !!toast && /^The \+ mark \(extra followup\) is not available right now$/.test(toast.text.trim()) && !/\bbad\b/.test(toast.cls), JSON.stringify(toast));
   await page.close();
 }
 // ---- 12. the portal in its dark mode: the marks are read against the dark card, not against the white page their colours were chosen for

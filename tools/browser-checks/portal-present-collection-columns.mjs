@@ -164,7 +164,7 @@ const col = (T, name) => T.head.indexOf(name);
 try {
 const SIZES = [[3840, 2160], [1920, 1080], [1366, 768], [1280, 720], [1024, 768]];
 const PMO_HEAD = ['#', 'PMO', 'Teams', 'C1 LEO', 'TC LEO', 'CC% LEO', 'J3', 'J4', 'J5', 'AL', 'IJ', 'Uncollected (week)', 'Coll % (week)'];
-const EARLY_HEAD = ['#', 'Officer', 'Teams', 'Wamebaki / Left', 'C1 KESHO', 'TC KESHO', 'CC% KESHO', 'Uncollected (kesho)', 'Coll % (kesho)', 'Uncollected (week)', 'Coll % (week)'];
+const EARLY_HEAD = ['#', 'Officer', 'Teams', 'Left', 'C1 KESHO', 'TC KESHO', 'CC% KESHO', 'Uncollected (kesho)', 'Coll % (kesho)', 'Uncollected (week)', 'Coll % (week)'];
 // the wall's table prints a figure that is not known as a BLANK cell (as it does for every column of every slide), and a count with no thousands separator
 const pctW = v => v == null ? '' : Math.round(v) + '%';
 const cnt = n => n == null ? '' : String(n);
@@ -188,7 +188,7 @@ for (const [id, HEAD] of [['pmo', PMO_HEAD], ['early', EARLY_HEAD]]) {
 // ---- 1. the headers, in their places
 check('1 today\'s slide: PMO, Teams, C1 LEO, TC LEO, CC% LEO, then J3 .. IJ and the week', JSON.stringify(first.pmo.head) === JSON.stringify(PMO_HEAD), JSON.stringify(first.pmo.head));
 check('1 the early slide: the same three short counts for the next list, between Wamebaki and Uncollected', JSON.stringify(first.early.head) === JSON.stringify(EARLY_HEAD), JSON.stringify(first.early.head));
-check('1 the long names are gone from both', ![...first.pmo.head, ...first.early.head].some(x => /Count 1|Wateja \/ Customers/.test(x)));
+check('1 the long names are gone from both', ![...first.pmo.head, ...first.early.head].some(x => /Count 1|Customers/.test(x)));
 // ---- 2. what the rows print
 {
   const T = first.pmo, c1 = col(T, 'C1 LEO'), tc = col(T, 'TC LEO'), cc = col(T, 'CC% LEO');
@@ -207,18 +207,18 @@ check('1 the long names are gone from both', ![...first.pmo.head, ...first.early
   const T = first.early, c1 = col(T, 'C1 KESHO'), tc = col(T, 'TC KESHO'), cc = col(T, 'CC% KESHO');
   const R = Object.fromEntries(T.body.map(r => [r[1], r]));
   check('2 early: each officer\'s C1 KESHO, TC KESHO and CC% KESHO are what the server sent, and Wamebaki is still the headcount left', EARLY_ROWS.every(p => {
-    const r = R[p.officer]; return r && r[c1] === cnt(p.count1) && r[tc] === cnt(p.customers) && r[cc] === pctW(p.ccPct) && r[col(T, 'Wamebaki / Left')] === cnt(p.remaining); }), JSON.stringify(T.body.map(r => [r[1], r[3], r[c1], r[tc], r[cc]])));
+    const r = R[p.officer]; return r && r[c1] === cnt(p.count1) && r[tc] === cnt(p.customers) && r[cc] === pctW(p.ccPct) && r[col(T, 'Left')] === cnt(p.remaining); }), JSON.stringify(T.body.map(r => [r[1], r[3], r[c1], r[tc], r[cc]])));
   const sumTC = EARLY_ROWS.reduce((s, r) => s + r.customers, 0), sumPaid = EARLY_ROWS.reduce((s, r) => s + r.paidOver, 0);
   const meanCC = EARLY_ROWS.reduce((s, r) => s + r.ccPct, 0) / EARLY_ROWS.length;
   check('2 early: the JUMLA row adds the two counts up and works CC% KESHO out from the totals (' + sumPaid + ' of ' + sumTC + '), not the average of the officers\' percentages (' + meanCC.toFixed(1) + '%)',
     T.tot[tc] === cnt(sumTC) && T.tot[cc] === pctW(Math.round(sumPaid / sumTC * 1000) / 10) && T.tot[cc] !== pctW(meanCC), JSON.stringify([T.tot[tc], T.tot[cc], pctW(Math.round(sumPaid / sumTC * 1000) / 10), pctW(meanCC)]));
 }
 // ---- 4. the captions say what the short names are
-check('4 today\'s caption says what C1 LEO, TC LEO and CC% LEO are, in Swahili and English',
-  /C1 LEO = wateja wa N\.C 1 wanaodaiwa leo · TC LEO = jumla ya wateja wa leo \(total count\) · CC% LEO = wateja waliolipa \(wamelipa \+ wamezidisha\) kati ya jumla/.test(first.pmo.capText)
+check('4 today\'s caption says what C1 LEO, TC LEO and CC% LEO are, in the switch\'s language',
+  !/wateja wa N\.C 1/.test(first.pmo.capText)
   && /C1 LEO = today's N\.C 1 customers still owing · TC LEO = all of today's customers \(total count\) · CC% LEO = customers who have paid \(paid \+ overpaid\) among the total/.test(first.pmo.capText), first.pmo.capText.slice(0, 400));
-check('4 the early caption says what C1 KESHO, TC KESHO and CC% KESHO are, in Swahili and English',
-  /C1 KESHO = wateja wa N\.C 1 wanaodaiwa kwenye orodha ya kesho · TC KESHO = jumla ya wateja wa orodha hiyo · CC% KESHO = wateja waliolipa \(wamelipa \+ wamezidisha\) kati ya jumla/.test(first.early.capText)
+check('4 the early caption says what C1 KESHO, TC KESHO and CC% KESHO are, in the switch\'s language',
+  !/wateja wa N\.C 1/.test(first.early.capText)
   && /C1 KESHO = N\.C 1 customers still owing on the next list · TC KESHO = all customers on it \(total count\) · CC% KESHO = customers who have paid \(paid \+ overpaid\) among the total/.test(first.early.capText), first.early.capText.slice(0, 400));
 // ---- the sheets of N.C-less teams: Count 1 is a dash on every row and its total is blank, the total count and CC% are still there
 WORLD = 'nonc';
@@ -226,7 +226,7 @@ for (const id of ['pmo', 'early']) {
   const page = await openSlide(id, { width: 1920, height: 1080 });
   const T = await table(page), k = id === 'pmo' ? 'LEO' : 'KESHO', c1 = col(T, 'C1 ' + k), tc = col(T, 'TC ' + k), cc = col(T, 'CC% ' + k);
   check('2 ' + id + ': with no N.C on any sheet every Count 1 is blank and its total is blank (never 0), while the total count and CC% still read', T.body.every(r => r[c1] === '') && T.tot[c1] === '' && /\d/.test(T.tot[tc]) && /%/.test(T.tot[cc]), JSON.stringify([T.body.map(r => r[c1]), T.tot[c1], T.tot[tc], T.tot[cc]]));
-  check('4 ' + id + ': and the caption still says which sheet to upload again, beside what the short names are', /Count 1 haipo kwa/.test(T.capText) && /C1 (LEO|KESHO) = /.test(T.capText), T.capText.slice(0, 160));
+  check('4 ' + id + ': and the caption still says which sheet to upload again, beside what the short names are', /Count 1 missing for/.test(T.capText) && !/Count 1 haipo/.test(T.capText) && /C1 (LEO|KESHO) = /.test(T.capText), T.capText.slice(0, 160));
   await page.close();
 }
 WORLD = 'normal';

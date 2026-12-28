@@ -4,6 +4,13 @@
    the core page defines. Bump `var BUILD` in app.html whenever this file changes -- the
    loader fetches it as /mod/present.js?v=BUILD. */
 
+/* The HOPE Calls slide's title, in the switch's language (the Swahili words are the ones this slide already had). */
+if (typeof words_ === 'function') words_({
+  'HOPE Calls — busiest first by calls: portfolio numbers spoken to{min}, once each, today': 'HOPE Calls — namba za portfolio zilizoongewa{min}, mara moja kila moja, leo',
+  'for over {n} s': 'zaidi ya sek {n}',
+  'HOPE Calls — busiest first by time talking to customers (portfolio talk) · the portfolio Calls and Dials wait for db/RUN-ME-092': 'HOPE Calls — muda wa maongezi na wateja · Calls na Dials za portfolio zinasubiri db/RUN-ME-092'
+});
+
 /* PRESENTATION — a real projector mode, not a card on a page: it goes full screen, plays
    like a deck for the office TV, auto-advances, and takes arrow keys / Esc. Each slide is a
    whole board (the same numbers the tabs show), so a meeting reads live figures rather than
@@ -686,8 +693,8 @@ function presSlides(){
     var rmin = b.callsReachMin != null ? b.callsReachMin : null;
     slides.push({ id:'calls', kind:'table',
       title: (pfOn
-          ? 'HOPE Calls — busiest first by calls: portfolio numbers spoken to' + (rmin != null ? ' for over ' + rmin + ' s' : '') + ', once each, today (namba za portfolio zilizoongewa' + (rmin != null ? ' zaidi ya sek ' + rmin : '') + ', mara moja kila moja, leo)'
-          : 'HOPE Calls — busiest first by time talking to customers (muda wa maongezi na wateja / portfolio talk) · Calls na Dials za portfolio zinasubiri / wait for db/RUN-ME-092')
+          ? t('HOPE Calls — busiest first by calls: portfolio numbers spoken to{min}, once each, today').replace('{min}', rmin != null ? ' ' + t('for over {n} s').replace('{n}', rmin) : '')
+          : t('HOPE Calls — busiest first by time talking to customers (portfolio talk) · the portfolio Calls and Dials wait for db/RUN-ME-092'))
         + (unitOnly ? ' · Expected · Collection · Recovery' : ' · vitengo havijawekwa / units not set'),
       caption: '<div>Calls = namba za portfolio (mteja, mdhamini, namba nyingine) zilizoongewa' + (rmin != null ? ' zaidi ya sek ' + rmin : '') + ', mara moja kila moja / portfolio numbers (customer, guarantor, other number) spoken to' + (rmin != null ? ' for over ' + rmin + ' s' : '') + ', once each'
         + ' · Dials = kila mara iliyopigwa kwa namba za portfolio / every dial to a portfolio number'
@@ -896,6 +903,7 @@ function presSetHtml_(html){
 function presFit_(){
   var pres = document.getElementById('pres'), body = pres && pres.querySelector('.pbody');
   if (!body) return;
+  if (window.LX) LX.now();     // the slide is measured in the language it will be read in (public/mod/lang.js cuts it first)
   var tbl = pres.querySelector('.ptable');
   body.style.zoom = ''; body.style.transform = ''; body.style.transformOrigin = ''; body.style.width = '';
   if (tbl) { tbl.classList.remove('pfit'); tbl.style.fontSize = ''; }

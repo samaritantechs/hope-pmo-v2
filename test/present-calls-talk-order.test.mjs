@@ -172,13 +172,15 @@ test('WHERE THE DATABASE IS NOT YET db/RUN-ME-092 the two figures are not known:
 });
 
 /* ---- THE PAGE ---- */
-// the slide's own code, run for real: from the three units to the line after its push (the credit slide's comment), with the page's own col()
-const callsSlide = b => {
+// the slide's title is written through the page's t(): English as it stands, Swahili from the table present.js registers with words_
+const SLIDE_SW = (() => { const from = PRESENT.indexOf('words_({'), to = PRESENT.indexOf('});', from); assert.ok(from > 0 && to > from, 'the slide\'s words are where they were'); return new Function('return ' + PRESENT.slice(from + 'words_('.length, to + 1))(); })();
+// the slide's own code, run for real: from the three units to the line after its push (the credit slide's comment), with the page's own col() and its t()
+const callsSlide = (b, lang = 'en') => {
   const from = PRESENT.indexOf('var PMO_UNITS = {');
   const to = PRESENT.indexOf('// Sales % is against the weekly target times the teams held');
   assert.ok(from > 0 && to > from, 'the calls slide\'s code is where it was');
   const slides = [];
-  new Function('b', 'slides', 'col', PRESENT.slice(from, to))(b, slides, (key, label, kind) => ({ key, label, kind: kind || 'text' }));
+  new Function('b', 'slides', 'col', 't', PRESENT.slice(from, to))(b, slides, (key, label, kind) => ({ key, label, kind: kind || 'text' }), s => (lang === 'sw' ? SLIDE_SW[s] || s : s));
   assert.equal(slides.length, 1, 'it builds one slide');
   assert.equal(slides[0].id, 'calls');
   return slides[0];
@@ -233,7 +235,8 @@ test('only the three units are on the slide, in the server\'s order; a book wher
 
 test('THE SLIDE\'S WORDS ABOUT ITSELF: its title says what it is ranked by and the minimum, its nine columns are the five figures on portfolio numbers only, and its caption defines each', () => {
   const s = callsSlide({ callToday: inCallsOrder(8), callsReachMin: 5 });
-  assert.equal(s.title, 'HOPE Calls — busiest first by calls: portfolio numbers spoken to for over 5 s, once each, today (namba za portfolio zilizoongewa zaidi ya sek 5, mara moja kila moja, leo) · Expected · Collection · Recovery');
+  assert.equal(s.title, 'HOPE Calls — busiest first by calls: portfolio numbers spoken to for over 5 s, once each, today · Expected · Collection · Recovery');
+  assert.equal(callsSlide({ callToday: inCallsOrder(8), callsReachMin: 5 }, 'sw').title, 'HOPE Calls — namba za portfolio zilizoongewa zaidi ya sek 5, mara moja kila moja, leo · Expected · Collection · Recovery', 'the switch at Swahili: the slide\'s own Swahili words');
   assert.deepEqual(s.cols.map(c => c.key), ['end', 'agent', 'unit', 'team', 'pfCalls', 'pfDials', 'duration', 'portfolio', 'pfPct'], 'Calls and Dials read the two portfolio figures, never calls and dials of every kind');
   assert.deepEqual(s.cols.map(c => c.label).slice(1), ['Officer', 'Unit', 'Team', 'Calls', 'Dials', 'Portfolio talk', 'Portfolio', 'Reached %']);
   assert.equal(s.cols.find(c => c.key === 'duration').kind, 'dur', 'the talk time is printed as minutes and seconds, as before');
@@ -242,7 +245,8 @@ test('THE SLIDE\'S WORDS ABOUT ITSELF: its title says what it is ranked by and t
   assert.ok(!/db\/RUN-ME-092/.test(s.caption + s.title), 'nothing says a file is waiting when the figures are known');
   // WHERE THE DATABASE IS NOT YET db/RUN-ME-092 the slide says so, in the title and the caption, and the cells are blank
   const waiting = callsSlide({ callToday: inCallsOrder(8).map(r => ({ ...r, pfCalls: null, pfDials: null, pfPct: null })), callsPfNote: 'x' });
-  assert.match(waiting.title, /^HOPE Calls — busiest first by time talking to customers \(muda wa maongezi na wateja \/ portfolio talk\) · Calls na Dials za portfolio zinasubiri \/ wait for db\/RUN-ME-092 · Expected · Collection · Recovery$/);
+  assert.equal(waiting.title, 'HOPE Calls — busiest first by time talking to customers (portfolio talk) · the portfolio Calls and Dials wait for db/RUN-ME-092 · Expected · Collection · Recovery');
+  assert.equal(callsSlide({ callToday: inCallsOrder(8).map(r => ({ ...r, pfCalls: null, pfDials: null, pfPct: null })), callsPfNote: 'x' }, 'sw').title, 'HOPE Calls — muda wa maongezi na wateja · Calls na Dials za portfolio zinasubiri db/RUN-ME-092 · Expected · Collection · Recovery');
   assert.match(waiting.caption, /Calls, Dials na Reached % zinasubiri db\/RUN-ME-092/);
   assert.ok(waiting.rows.every(r => r.pfCalls === null && r.pfDials === null), 'the Calls and Dials cells are blank: the rows carry null, never the old figures');
 });

@@ -245,7 +245,7 @@ check('1 one notices card and one phone card, side by side in the row of cards',
   && await page.evaluate(() => { const a = document.getElementById('lgWkCard'), b = document.getElementById('lgPhCard'); return a.parentNode === b.parentNode && a.nextElementSibling === b && a.parentNode.classList.contains('kpis'); }));
 check('1 the phone card is on this week and says so', /Recovered by phone this week/.test(await text(page, '#lgPhCard .l')) && new RegExp(THIS + ' → ' + add(THIS, 6)).test(await text(page, '#lgPhS')), await text(page, '#lgPhCard'));
 check('1 its figure is the server\'s own reading of this week', (await text(page, '#lgPhV')) === await figure(page, pThis), (await text(page, '#lgPhV')) + ' vs ' + await figure(page, pThis));
-check('1 it says who it counts and what waits', /5 wateja wa DC 2\+ waliozungumzwa/.test(await text(page, '#lgPhS')) && /1 wanasubiri faili la jioni/.test(await text(page, '#lgPhS')) && /leo \/ today TZS 46,000/.test(await text(page, '#lgPhS')), await text(page, '#lgPhS'));
+check('1 it says who it counts and what waits', /5 customers at DC 2\+ spoken to/.test(await text(page, '#lgPhS')) && /1 waiting for the later file/.test(await text(page, '#lgPhS')) && !/wateja|wanasubiri/.test(await text(page, '#lgPhS')) && /today TZS 46,000/.test(await text(page, '#lgPhS')), await text(page, '#lgPhS'));
 check('1 forward is off and backward is ON on both cards: the floor is the first week the phone table holds, not the first notice',
   (await off(page, 'lgPhCard', 1)) === true && (await off(page, 'lgPhCard', -1)) === false && (await off(page, 'lgWkCard', -1)) === false && (await attr(page, '#lgWkCard', 'data-since')) === BEFORE, String(await attr(page, '#lgWkCard', 'data-since')));
 check('1 the tab asked the server once, and for no list', calls.filter(c => c[0] === 'demandNotices').length === 1 && !weekCalls().length, JSON.stringify(calls.map(c => c[0])));
@@ -257,10 +257,10 @@ await page.waitForSelector('#lgPhBoard table', { timeout: 7000 }).catch(() => {}
 const rowsThis = await listOf('');
 let b = await drawerBoard(page);
 check('2 a tap on the phone card opens the phone list of this week', await drawerOpen(page) && /Recovered by phone this week/.test(await text(page, '#drawer h3')) && new RegExp(THIS + ' → ' + add(THIS, 6)).test(await text(page, '#drawer h3')), (await text(page, '#drawer h3')).slice(0, 140));
-check('2 its columns: S/N, day, lawyer, customer, REF#, team', !!b && JSON.stringify(b.head.slice(0, 6).map(h => h.replace(/[^A-Za-z#/. ]/g, '').trim())) === JSON.stringify(['S/N', 'Tarehe / Day', 'Afisa wa sheria / Legal officer', 'Mteja / Customer', 'REF#', 'Timu / Team']), b ? JSON.stringify(b.head) : 'no table');
+check('2 its columns: S/N, day, lawyer, customer, REF#, team', !!b && JSON.stringify(b.head.slice(0, 6).map(h => h.replace(/[^A-Za-z#/. ]/g, '').trim())) === JSON.stringify(['S/N', 'Day', 'Legal officer', 'Customer', 'REF#', 'Team']), b ? JSON.stringify(b.head) : 'no table');
 check('2 one row for each customer and day the server lists (two lawyers on one customer are ONE row)', !!b && b.rows.length === rowsThis.length && rowsThis.length === 5, b ? b.rows.length + ' vs ' + rowsThis.length : '');
 if (b) {
-  const iRec = b.head.findIndex(h => /Imerejeshwa \/ Recovered/.test(h)), iOff = b.head.findIndex(h => /Legal officer/.test(h)), iWho = b.head.findIndex(h => /Spoken to/.test(h)), iCur = b.head.findIndex(h => /Owed after/.test(h));
+  const iRec = b.head.findIndex(h => /Recovered/.test(h)), iOff = b.head.findIndex(h => /Legal officer/.test(h)), iWho = b.head.findIndex(h => /Spoken to/.test(h)), iCur = b.head.findIndex(h => /Owed after/.test(h));
   const top = b.rows[0];
   check('2 the most recovered first: customer 100, the lawyer who spoke longest, on the guarantor\'s number', top[iOff] === 'LAWYER TWO' && /Guarantor/.test(top[iWho]) && top[iRec] === '40,000', JSON.stringify(top));
   check('2 the list adds up to the card', !!b.foot.length && b.foot[0][iRec] === (await page.evaluate(n => money(n), pThis.recovered)), JSON.stringify(b.foot));
@@ -319,7 +319,7 @@ await closeDrawer(page);
 await page.click('#lgRecW');
 await page.waitForFunction(() => /Recovered this week/.test((document.querySelector('#drawer h3') || {}).textContent || ''), null, { timeout: 7000 }).catch(() => {});
 b = await drawerBoard(page);
-check('5 the notices card still opens the NOTICES list', /Imerejeshwa wiki hii \/ Recovered this week/.test(await text(page, '#drawer h3')) && !/by phone/.test(await text(page, '#drawer h3')) && !!b && /Legal officer/.test(b.head[1]) && /Customer/.test(b.head[2]) && !(await page.evaluate(() => !!document.getElementById('lgPhBoard'))), b ? JSON.stringify(b.head.slice(0, 4)) : (await text(page, '#drawer')).slice(0, 200));
+check('5 the notices card still opens the NOTICES list', /Recovered this week/.test(await text(page, '#drawer h3')) && !/by phone/.test(await text(page, '#drawer h3')) && !!b && /Legal officer/.test(b.head[1]) && /Customer/.test(b.head[2]) && !(await page.evaluate(() => !!document.getElementById('lgPhBoard'))), b ? JSON.stringify(b.head.slice(0, 4)) : (await text(page, '#drawer')).slice(0, 200));
 await closeDrawer(page);
 await page.close();
 
@@ -354,7 +354,7 @@ const boardOf = id => page.evaluate(id => {
 }, id);
 check('8 the dashboard has no phone card', (await count(page, '#lgPhCard')) === 0);
 const bw = await boardOf('bLegalW'), bt = await boardOf('bLegalT');
-check('8 the week\'s board is drawn with a "By phone" column', !!bw && bw.head.some(h => /Kwa simu \/ By phone/.test(h)), bw ? JSON.stringify(bw.head) : 'no board');
+check('8 the week\'s board is drawn with a "By phone" column', !!bw && bw.head.some(h => /By phone/.test(h)), bw ? JSON.stringify(bw.head) : 'no board');
 if (bw && bt) {
   const iw = bw.head.findIndex(h => /By phone/.test(h)), it = bt.head.findIndex(h => /By phone/.test(h)), io = bw.head.findIndex(h => /Legal officer/.test(h));
   const rowOf = (bd, name) => bd.rows.find(r => r[io] === name) || [];
@@ -362,7 +362,7 @@ if (bw && bt) {
   check('8 today\'s board carries today\'s', rowOf(bt, 'LAWYER TWO')[it] === '41,000', JSON.stringify(rowOf(bt, 'LAWYER TWO')));
 }
 const notes = await page.evaluate(() => [...document.querySelectorAll('#view .note')].map(n => n.textContent));
-check('8 a line above the boards says the week and the lawyer who has no row', notes.some(n => /By phone:/.test(n) && /week TZS 46,000 \(5 wateja \/ customers\)/.test(n) && /LAWYER ALL TZS 5,000/.test(n) && /never added to the notices figure/.test(n)), JSON.stringify(notes.filter(n => /simu/.test(n))));
+check('8 a line above the boards says the week and the lawyer who has no row', notes.some(n => /By phone:/.test(n) && /week TZS 46,000 \(5 customers\)/.test(n) && !/wateja|Kwa simu/.test(n) && /LAWYER ALL TZS 5,000/.test(n) && /never added to the notices figure/.test(n)), JSON.stringify(notes.filter(n => /phone/i.test(n))));
 await page.close();
 
 // --- 9. the Presentation: the Legal slide as it was, and the legal officers' own calls slide
@@ -402,8 +402,8 @@ const layoutOf = (pg, id, width) => pg.evaluate(async ({ id, width }) => {
     out.lines = Math.max(...[...t.querySelectorAll('tbody tr')].map(tr => { const el = tr.children[1]; const r = document.createRange(); r.selectNodeContents(el); return Math.round(r.getBoundingClientRect().height / lh); }));
     out.minGap = Math.round(out.minGap * 10) / 10;
     // the mark is never broken across lines: the characters from the dash to the end sit in one line box
-    const cell = [...t.querySelectorAll('tbody tr td:nth-child(2)')].find(td => /kimya/.test(td.textContent));
-    if (cell && cell.firstChild && cell.firstChild.nodeType === 3) { const tx = cell.firstChild, k = tx.data.indexOf('kimya') - 2; const r = document.createRange(); r.setStart(tx, k); r.setEnd(tx, tx.data.length);
+    const cell = [...t.querySelectorAll('tbody tr td:nth-child(2)')].find(td => /\ssilent$/.test(td.textContent));
+    if (cell && cell.firstChild && cell.firstChild.nodeType === 3) { const tx = cell.firstChild, k = tx.data.indexOf('silent') - 2; const r = document.createRange(); r.setStart(tx, k); r.setEnd(tx, tx.data.length);
       out.markWhole = r.getClientRects().length === 1; } else out.markWhole = null;
   }
   pres.style.display = 'none';
@@ -445,8 +445,8 @@ if (lc) {
   const other = await page.evaluate(() => S.slides.filter(s => s.tcls === 'pname2').map(s => s.id));
   check('9 no other slide asks for the wider name column', JSON.stringify(other) === JSON.stringify(['legalcalls']), JSON.stringify(other));
   await page.setViewportSize({ width: 1500, height: 950 });
-  const rows = lc.cells.filter(r => !/JUMLA/.test(r.join(' ')));
-  const names = rows.map(r => r[iOff].replace(/\s.\skimya\s\/\ssilent$/, ''));
+  const rows = lc.cells.filter(r => !/TOTAL/.test(r.join(' ')));
+  const names = rows.map(r => r[iOff].replace(/\s.\ssilent$/, ''));
   check('9 it lists the four legal phones, the one that rings as a field officer too, and not the recovery officer', JSON.stringify(names) === JSON.stringify(['LAWYER TWO', 'LAWYER ALL', 'LAWYER ONE', 'LAWYER SILENT']), JSON.stringify(names));
   const R9 = n => rows[names.indexOf(n)] || [];
   check('9 LAWYER TWO: one customer of the lawyer\'s own teams talked to (the other number is none of theirs), one majaribio, four customers at DC 2+ spoken to, 41,000 by phone today and this week',
@@ -460,10 +460,10 @@ if (lc) {
     R9('LAWYER ONE')[iTalk] === '2:10' && R9('LAWYER TWO')[iTalk] === '0:20' && R9('LAWYER ALL')[iTalk] === '0:33' && R9('LAWYER SILENT')[iTalk] === '0:00',
     JSON.stringify(['LAWYER ONE', 'LAWYER TWO', 'LAWYER ALL', 'LAWYER SILENT'].map(n => R9(n)[iTalk])));
   const si = names.indexOf('LAWYER SILENT');
-  check('9 the phone that sent no call this week says "kimya / silent" in its own cell, in red, at nought', si >= 0 && /^LAWYER SILENT\s.\skimya\s\/\ssilent$/.test(rows[si][iOff] || '') && lc.red[si] === true
+  check('9 the phone that sent no call this week says "silent" in its own cell, in red, at nought', si >= 0 && /^LAWYER SILENT\s.\ssilent$/.test(rows[si][iOff] || '') && lc.red[si] === true
     && rows[si][iCalls] === '0' && rows[si][iWk] === '0' && rows[si][iW] === '0', JSON.stringify([rows[si], lc.red]));
-  check('9 nobody else is marked', lc.red.filter(Boolean).length === 1 && rows.filter(r => /kimya/.test(r[iOff] || '')).length === 1, JSON.stringify(lc.red));
-  const tot = lc.cells.find(r => /JUMLA/.test(r.join(' '))) || [];
+  check('9 nobody else is marked', lc.red.filter(Boolean).length === 1 && rows.filter(r => /\ssilent$/.test(r[iOff] || '')).length === 1, JSON.stringify(lc.red));
+  const tot = lc.cells.find(r => /TOTAL/.test(r.join(' '))) || [];
   check('9 the total row adds the phone columns up to the card: 46,000', tot[iT] === '46,000' && tot[iW] === '46,000', JSON.stringify(tot));
   check('9 and the portfolio talk up to 3:03 (130 + 20 + 33 seconds)', tot[iTalk] === '3:03', JSON.stringify(tot));
   check('9 the caption carries the phone line, with nobody "without a row"', /By phone:/.test(lc.caption) && /TZS 46,000/.test(lc.caption) && !/with no row here/.test(lc.caption), lc.caption.slice(0, 260));
@@ -486,7 +486,7 @@ const lcOff = await readSlide(page, 'legalcalls');
 if (lcOff) {
   const H = re => lcOff.head.findIndex(h => re.test(h));
   const iOff = H(/^Legal officer$/i), iCalls = H(/^Calls today$/i), iSp = H(/^DC 2\+ spoken$/i), iT = H(/^By phone today$/i), iW = H(/^By phone week$/i);
-  const rows = lcOff.cells.filter(r => !/JUMLA/.test(r.join(' ')));
+  const rows = lcOff.cells.filter(r => !/TOTAL/.test(r.join(' ')));
   check('9 not run: the slide names the file', /db\/RUN-ME-089/.test(lcOff.caption), lcOff.caption.slice(0, 200));
   check('9 not run: the phones and their calls are shown all the same', rows.length === 4 && (rows.find(r => r[iOff] === 'LAWYER ONE') || [])[iCalls] === '1', JSON.stringify(rows.map(r => [r[iOff], r[iCalls]])));
   check('9 not run: nothing under the three phone columns, on the rows or the total', iSp > 0 && iT > 0 && iW > 0 && lcOff.cells.every(r => r[iSp] === '' && r[iT] === '' && r[iW] === ''), JSON.stringify(lcOff.cells.map(r => [r[iSp], r[iT], r[iW]])));
@@ -505,7 +505,7 @@ check('10 it is the first card of the row, and the three tiles it replaces are g
 const grandOnPage = pg => pg.evaluate(() => [...document.querySelectorAll('#lgGrand tbody tr')].map(tr => [...tr.children].map(td => td.textContent.trim())));
 const expectGrand = (pg, g) => pg.evaluate(g => { const a = v => v == null ? '—' : money(v), p = v => v == null ? '' : pct(v);
   const cells = r => [a(r.nRec), p(r.nPct), a(r.cRec), p(r.cPct), a(r.recovered), p(r.pct)];
-  return g.rows.map(r => [r.officer].concat(cells(r))).concat([['Jumla / Total'].concat(cells(g.total))]); }, g);
+  return g.rows.map(r => [r.officer].concat(cells(r))).concat([['Total'].concat(cells(g.total))]); }, g);
 const sameGrand = async (pg, g) => JSON.stringify(await grandOnPage(pg)) === JSON.stringify(await expectGrand(pg, g));
 check('10 the fixture is what it says: three lawyers, the noticed customer\'s 40,000 left out of calls, 6,300 together', gThis.rows.length === 3 && gThis.overlap.recovered === 40000
   && gThis.total.recovered === 6300 && gThis.total.nRec === 300 && gThis.total.cRec === 6000, JSON.stringify([gThis.rows.map(r => r.officer), gThis.overlap, gThis.total]));
@@ -513,7 +513,7 @@ check('10 one grand card, the LAST of the row, the whole width of it', (await co
   return k.classList.contains('kpis') && !g.nextElementSibling && g.previousElementSibling.id === 'lgPhCard' && g.getBoundingClientRect().width > k.getBoundingClientRect().width - 4; }));
 check('10 a row for each lawyer, then the total, equal to the server\'s reading of this week', await sameGrand(page, gThis), JSON.stringify(await grandOnPage(page)).slice(0, 400));
 check('10 its notices total is the notices card above it, and the week is the cards\'', dnRes.legal.recovered === gThis.total.nRec && new RegExp(THIS + ' → ' + add(THIS, 6)).test(await text(page, '#lgGrand .s')) && (await attr(page, '#lgWkCard', 'data-mon')) === THIS);
-check('10 it says what it left out of calls, in both languages', /1 customer-days/.test(await text(page, '#lgGrand')) && /TZS 40,000 haikuhesabiwa mara ya pili/.test(await text(page, '#lgGrand')));
+check('10 it says what it left out of calls, in the page\'s language alone', /1 customer-days/.test(await text(page, '#lgGrand')) && /TZS 40,000 left out/.test(await text(page, '#lgGrand')) && !/haikuhesabiwa/.test(await text(page, '#lgGrand')));
 // the arrows of the third card move all three
 await page.click('#lgGrand [data-lgwk="-1"]');
 check('10 backward on the grand card puts all three on last week', await waitWeek(page, LAST) && /past week/.test(await text(page, '#lgGrand .s')) && (await attr(page, '#lgPhCard', 'class') || '').includes('on'));
@@ -559,7 +559,7 @@ const sheetOf = async dl => { const raw = fs.readFileSync(await dl.path()); retu
 const sheetRows = text => [...text.matchAll(/<tr><td>([^<]*)<\/td>((?:<td[^>]*>[^<]*<\/td>)+)<\/tr>/g)].map(m => [...m[2].matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map(c => c[1]));
 const wantSheet = g => { const n = v => v == null ? '' : String(v), p = v => v == null ? '' : String(Math.round(v));
   const cells = r => [n(r.nRec), p(r.nPct), n(r.cRec), p(r.cPct), n(r.recovered), p(r.pct)];
-  return g.rows.map(r => [r.officer].concat(cells(r))).concat([['JUMLA / TOTAL'].concat(cells(g.total))]); };
+  return g.rows.map(r => [r.officer].concat(cells(r))).concat([['TOTAL'].concat(cells(g.total))]); };
 const press = (pg, kind) => Promise.all([pg.waitForEvent('download', { timeout: 30000 }), pg.click('#lgGrand button[onclick*="\'' + kind + '\'"]')]).then(r => r[0]);
 page = await open('run');
 check('11 the grand card has an Excel and a JPG button, in a row of their own', await page.evaluate(() => { const r = document.querySelector('#lgGrand .lgGact'); return !!r && [...r.querySelectorAll('button')].map(b => b.textContent).join('|') === 'Excel|JPG'; }));
@@ -574,7 +574,7 @@ await page.click('#lgGrand [data-lgwk="-1"]');
 check('11 the cards are on last week', await waitWeek(page, LAST));
 const x2 = await sheetOf(await press(page, 'xls'));
 check('11 Excel on a past week: its title, its file name and its figures are last week\'s', x2.text.includes('week of ' + LAST + ' to ' + add(LAST, 6)) && x2.name.includes(LAST) && JSON.stringify(sheetRows(x2.text)) === JSON.stringify(wantSheet(gLast)), x2.name);
-check('11 the way home is in the same row, and the row still holds Excel and JPG', await page.evaluate(() => [...document.querySelectorAll('#lgGrand .lgGact button')].map(b => b.textContent.trim()).join('|') === 'Rudi wiki hii / Back to this week|Excel|JPG'));
+check('11 the way home is in the same row, and the row still holds Excel and JPG', await page.evaluate(() => [...document.querySelectorAll('#lgGrand .lgGact button')].map(b => b.textContent.trim()).join('|') === 'Back to this week|Excel|JPG'));
 // a table search repaints the card from HEAD: the buttons are alive after it
 const q11 = await page.evaluate(() => !!document.querySelector('#tblQ'));
 if (q11) { await page.fill('#tblQ', 'CUSTOMER'); await page.waitForTimeout(500); }
@@ -605,9 +605,9 @@ const wkRes = await portalApi(db, USER, 'legalRecoveries', { period: 'week', wee
 const cardOf = pg => pg.evaluate(() => ({ title: (document.querySelector('#lgWkCard .l') || {}).textContent || '', head: (document.getElementById('lgRecW') || {}).textContent || '', sub: (document.getElementById('lgRecWS') || {}).textContent || '' }));
 let c12 = await cardOf(page);
 check('12 the dashboard\'s server total is the Legal tab\'s for the week (one computation), with 45,300 of today and 6,300 of the week', JSON.stringify(dT) === JSON.stringify(wkG) && dT.recovered === 6300 && dT.nRec === 300 && dT.cRec === 6000 && dT.tRecovered === 6300, JSON.stringify([dT, wkG]));
-check('12 the card says it is notices + calls', /notisi \+ simu \/ notices \+ calls/.test(c12.title), c12.title);
+check('12 the card says it is notices + calls', /notices \+ calls/.test(c12.title) && !/notisi/.test(c12.title), c12.title);
 check('12 its headline is today\'s notices + calls, the server\'s figure', c12.head.trim() === fmt(dT.tRecovered), JSON.stringify(c12));
-check('12 the week beneath it is the grand figure with its two parts', c12.sub.includes('TZS ' + fmt(dT.recovered) + ' (' + Math.round(dT.pct) + '%)') && c12.sub.includes('notisi / notices ' + fmt(dT.nRec) + ' + simu / calls ' + fmt(dT.cRec)), c12.sub);
+check('12 the week beneath it is the grand figure with its two parts', c12.sub.includes('TZS ' + fmt(dT.recovered) + ' (' + Math.round(dT.pct) + '%)') && c12.sub.includes('notices ' + fmt(dT.nRec) + ' + calls ' + fmt(dT.cRec)), c12.sub);
 check('12 there is ONE Legal card, and no grand card (that is the tab\'s)', (await count(page, '#lgWkCard')) === 1 && (await count(page, '#lgGrand')) === 0);
 // the tap: the list
 if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await (await page.$('#lgWkCard')).screenshot({ path: path.join(process.env.SHOTS, 'dashboard-legal-card.png') }); }
@@ -615,9 +615,9 @@ await page.click('#lgWkCard');
 await page.waitForSelector('#drawer #lgRec', { timeout: 10000 }).catch(() => {});
 if (process.env.SHOTS) await (await page.$('#drawer')).screenshot({ path: path.join(process.env.SHOTS, 'dashboard-legal-list.png') });
 const tiles = await page.evaluate(() => [...document.querySelectorAll('#drawer .kpis .kpi')].map(k => [k.querySelector('.l').textContent, k.querySelector('.v').textContent, (k.querySelector('.s') || {}).textContent || '']));
-check('12 the list opens with a SUMMARY: notices, calls and the two together, equal to the server\'s total', JSON.stringify(tiles.map(t => [t[0], t[1]])) === JSON.stringify([['Notisi / Notices', fmt(wkG.nRec)], ['Simu / Calls', fmt(wkG.cRec)], ['Jumla / Grand', fmt(wkG.recovered)]]), JSON.stringify(tiles));
-check('12 each figure says what it is a percentage of', tiles.every(t => /% ya \/ of /.test(t[2])), JSON.stringify(tiles.map(t => t[2])));
-check('12 the summary says how the two are added (a noticed customer once) and what was left out', /haikuhesabiwa mara ya pili/.test(await text(page, '#drawer')) && /customer-days/.test(await text(page, '#drawer')));
+check('12 the list opens with a SUMMARY: notices, calls and the two together, equal to the server\'s total', JSON.stringify(tiles.map(t => [t[0], t[1]])) === JSON.stringify([['Notices', fmt(wkG.nRec)], ['Calls', fmt(wkG.cRec)], ['Grand', fmt(wkG.recovered)]]), JSON.stringify(tiles));
+check('12 each figure says what it is a percentage of', tiles.every(t => /% of /.test(t[2])), JSON.stringify(tiles.map(t => t[2])));
+check('12 the summary says how the two are added (a noticed customer once) and what was left out', /left out/.test(await text(page, '#drawer')) && !/haikuhesabiwa/.test(await text(page, '#drawer')) && /customer-days/.test(await text(page, '#drawer')));
 const phRows = await listOf('');
 const bd = await page.evaluate(() => ({ rec: !!document.getElementById('lgRec'), ph: !!document.getElementById('lgPh'),
   recRows: [...document.querySelectorAll('#lgRec tbody tr:not(.totrow)')].length, phRows: [...document.querySelectorAll('#lgPh tbody tr:not(.totrow)')].length,
@@ -642,7 +642,7 @@ await page.click('#lgWkCard [data-lgwk="-1"]');
 check('12 the card steps back a week', await waitWeek(page, LAST));
 c12 = await cardOf(page);
 const lastG = (await portalApi(db, USER, 'legalRecoveries', { period: 'week', weekOf: LAST })).legal.grand.total;
-check('12 last week\'s card: the week\'s grand figure is the headline, with its parts', /past week · notisi \+ simu/.test(c12.title) && c12.head.includes(fmt(lastG.recovered)) && c12.sub.includes('notisi / notices ' + fmt(lastG.nRec) + ' + simu / calls ' + fmt(lastG.cRec)), JSON.stringify(c12));
+check('12 last week\'s card: the week\'s grand figure is the headline, with its parts', /past week · notices \+ calls/.test(c12.title) && c12.head.includes(fmt(lastG.recovered)) && c12.sub.includes('notices ' + fmt(lastG.nRec) + ' + calls ' + fmt(lastG.cRec)), JSON.stringify(c12));
 await page.close();
 // the Legal TAB's notices card is not changed: it opens the notices list alone
 page = await open('run');
@@ -654,7 +654,7 @@ await page.close();
 page = await open('notRun', 'dashboard');
 await page.waitForSelector('#lgWkCard', { timeout: 10000 }).catch(() => {});
 c12 = await cardOf(page);
-check('12 not run: the card is the notices alone and says the calls are not included', /simu hazijajumuishwa \/ calls not included/.test(c12.sub) && !/notisi \+ simu/.test(c12.title), JSON.stringify(c12));
+check('12 not run: the card is the notices alone and says the calls are not included', /calls not included/.test(c12.sub) && !/hazijajumuishwa/.test(c12.sub) && !/notices \+ calls/.test(c12.title), JSON.stringify(c12));
 await page.click('#lgWkCard'); await page.waitForSelector('#drawer #lgRec', { timeout: 10000 }).catch(() => {});
 check('12 not run: the list names the file and has no phone board; the calls and grand tiles are dashes', /RUN-ME-089/.test(await text(page, '#drawer')) && (await count(page, '#drawer #lgPh')) === 0
   && JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('#drawer .kpis .kpi .v')].map(v => v.textContent))) === JSON.stringify([fmt(300), '—', '—']));
@@ -693,7 +693,7 @@ try {
   await page.click('#lgPhV');
   await page.waitForSelector('#lgPhBoard table', { timeout: 7000 }).catch(() => {});
   const bw13 = await drawerBoard(page);
-  const iOff13 = bw13 ? bw13.head.findIndex(h => /Legal officer/.test(h)) : -1, iTeam13 = bw13 ? bw13.head.findIndex(h => /Timu/.test(h)) : -1, iRec13 = bw13 ? bw13.head.findIndex(h => /Imerejeshwa \/ Recovered/.test(h)) : -1;
+  const iOff13 = bw13 ? bw13.head.findIndex(h => /Legal officer/.test(h)) : -1, iTeam13 = bw13 ? bw13.head.findIndex(h => /^Team$/.test(h)) : -1, iRec13 = bw13 ? bw13.head.findIndex(h => /Recovered/.test(h)) : -1;
   check('13 her list has four rows, every one hers, among them customer 100 of ANOTHER team (KONGOWE) with its 40,000',
     !!bw13 && iOff13 > 0 && iTeam13 > 0 && iRec13 > 0 && bw13.rows.length === 4 && bw13.rows.every(r => r[iOff13] === 'LAWYER TWO') && bw13.rows.some(r => r[iTeam13] === 'KONGOWE' && r[iRec13] === '40,000'),
     bw13 ? JSON.stringify(bw13.rows.map(r => [r[iOff13], r[iTeam13], r[iRec13]])) : 'no list');
@@ -705,10 +705,10 @@ try {
     gt13.callsScope === 'own' && gt13.rows.length === 2 && gt13.rows.filter(r => r.officer !== 'LAWYER TWO').every(r => r.cRec == null && r.recovered == null) && gt13.rows.find(r => r.officer === 'LAWYER TWO').cRec === 1000
       && gt13.total.cRec === 1000 && gt13.overlap.recovered === 40000, JSON.stringify([gt13.rows.map(r => [r.officer, r.nRec, r.cRec, r.recovered]), gt13.total.cRec, gt13.overlap]));
   check('13 the page draws exactly that, a dash in the calls and grand cells of the other lawyers, her 1,000 in her row and in the total',
-    await sameGrand(page, gt13) && rowsOn13.filter(r => r[0] !== 'LAWYER TWO' && r[0] !== 'Jumla / Total').every(r => r[3] === '—' && r[5] === '—')
-      && (rowsOn13.find(r => r[0] === 'LAWYER TWO') || [])[3] === '1,000' && (rowsOn13.find(r => r[0] === 'Jumla / Total') || [])[3] === '1,000', JSON.stringify(rowsOn13));
+    await sameGrand(page, gt13) && rowsOn13.filter(r => r[0] !== 'LAWYER TWO' && r[0] !== 'Total').every(r => r[3] === '—' && r[5] === '—')
+      && (rowsOn13.find(r => r[0] === 'LAWYER TWO') || [])[3] === '1,000' && (rowsOn13.find(r => r[0] === 'Total') || [])[3] === '1,000', JSON.stringify(rowsOn13));
   check('13 the card says what Calls is for her and how much it left out so that a noticed customer counts once',
-    new RegExp(OWNNOTE).test(await text(page, '#lgGrand')) && /TZS 40,000 haikuhesabiwa mara ya pili/.test(await text(page, '#lgGrand')) && !new RegExp(WARN13 + ' [^<]*RUN-ME-098').test(await text(page, '#lgGrand')), (await text(page, '#lgGrand')).slice(-420));
+    new RegExp(OWNNOTE).test(await text(page, '#lgGrand')) && /TZS 40,000 left out/.test(await text(page, '#lgGrand')) && !new RegExp(WARN13 + ' [^<]*RUN-ME-098').test(await text(page, '#lgGrand')), (await text(page, '#lgGrand')).slice(-420));
   // the download is the card: her figures, the dashes as EMPTY cells, her sentence under the sheet
   const x13 = await sheetOf(await press(page, 'xls'));
   check('13 the grand card\'s Excel is hers too: the same rows as the card, empty cells where she is given nothing, and the sentence under the sheet',
@@ -769,8 +769,8 @@ try {
   if (lc13) {
     const H13 = re => lc13.head.findIndex(h => re.test(h));
     const jOff = H13(/^Legal officer$/i), jSp = H13(/^DC 2\+ spoken$/i), jT = H13(/^By phone today$/i), jW = H13(/^By phone week$/i);
-    const rws = lc13.cells.filter(r => !/JUMLA/.test(r.join(' '))), nms = rws.map(r => r[jOff].replace(/\s.\skimya\s\/\ssilent$/, ''));
-    const mine = rws[nms.indexOf('LAWYER TWO')] || [], tot13 = lc13.cells.find(r => /JUMLA/.test(r.join(' '))) || [];
+    const rws = lc13.cells.filter(r => !/TOTAL/.test(r.join(' '))), nms = rws.map(r => r[jOff].replace(/\s.\ssilent$/, ''));
+    const mine = rws[nms.indexOf('LAWYER TWO')] || [], tot13 = lc13.cells.find(r => /TOTAL/.test(r.join(' '))) || [];
     check('13 the slide lists the legal phones of her teams (hers and LAWYER FOUR\'s), her row has her figures (the same as the report: 41,000 today and this week, four customers)', jOff > 0 && jSp > 0 && jT > 0 && jW > 0 && JSON.stringify(nms) === JSON.stringify(['LAWYER TWO', 'LAWYER FOUR']) && mine[jSp] === '4' && mine[jT] === '41,000' && mine[jW] === '41,000', JSON.stringify([nms, mine]));
     check('13 every OTHER legal phone\'s three phone cells are blank, never a nought, and the total is hers alone',
       rws.filter((r, i) => nms[i] !== 'LAWYER TWO').length === 1 && rws.filter((r, i) => nms[i] !== 'LAWYER TWO').every(r => r[jSp] === '' && r[jT] === '' && r[jW] === '') && tot13[jT] === '41,000' && tot13[jW] === '41,000', JSON.stringify([rws, tot13]));

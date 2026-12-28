@@ -96,7 +96,9 @@ async function signIn(page, code) {
   await page.waitForFunction(() => typeof S === 'object' && !!S.me);
   await page.waitForSelector('#nav button');
 }
-const pill = (page, label) => page.locator('#view .grpbar .pill', { hasText: label }).first();
+/* The tabs of Finance's bar follow the switch (since the whole system reads one language at a time), so a tab is found by its name in either one. */
+const PILL = { 'Weekly bonus': /Weekly bonus|Bonasi za wiki/, Points: /Points|Pointi/, Accommodation: /Accommodation|Malazi/, Earners: /Earners|Wanaostahili/ };
+const pill = (page, label) => page.locator('#view .grpbar .pill', { hasText: PILL[label] || label }).first();
 /** Wait until a screen of the bonus has drawn the asked week, with its list card up. */
 const drawn = (page, view, weekOf) => page.waitForFunction(([v, w]) => S.view === v && !!S.args && (!w || S.args.weekOf === w) && !!document.querySelector('#view .grpbar') && !!document.querySelector('#mainCard .card-h')
   && /\u2192/.test((document.getElementById('view') || {}).textContent || ''), [view, weekOf || ''], { timeout: 12000 }).then(() => settle(page));
@@ -242,6 +244,8 @@ await section('4', async () => {
   await page.locator('#langBtn').click(); await titled(page, 'Orodha');
   const l = await lang(page), c = await card(page);
   check('4a. one press: the switch reads SW, the device remembers it, and nothing was asked', l.btn === 'SW' && l.kept === 'sw' && A.asked.length === asked, [l, A.asked]);
+  const tabs = await page.locator('#view .grpbar .pill').allTextContents();
+  check('4a2. the tabs of the bar are Swahili too, one language each', ['Malazi', 'Pointi', 'Wanaostahili'].every(w => tabs.some(x => x.includes(w))) && tabs.every(x => !/ \/ /.test(x)), tabs);
   check('4b. the list card is Swahili: its title, the sorter\'s label and "all roles", the search box', c.title === 'Orodha' && c.label === 'Wadhifa' && c.options[0] === 'Nyadhifa zote (5)' && c.placeholder === 'Tafuta kwenye orodha hii', c);
   check('4c. the role chosen before the press is still chosen, and the same two people are shown', c.chosen === 'MANAGER' && same(colOf(c, 'Jina').sort(), ['FIRST MANAGER', 'SECOND MANAGER']) && c.count === '2/5', c.rows);
   check('4d. the headings are Swahili, one language each, and Sales, Collection and Recovery are the SAME words', headsAre(c, SW.earners) && NO_SLASH(c.heads) && ['Sales %', 'Collection %', 'Recovery %'].every(h => c.heads.includes(h)) && c.heads[c.heads.length - 1] === 'Timu', c.heads);

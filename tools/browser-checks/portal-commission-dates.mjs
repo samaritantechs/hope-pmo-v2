@@ -82,7 +82,7 @@ const view = () => page.evaluate(() => {
     for (const tr of card.querySelectorAll('tbody tr')) { const c = Array.from(tr.cells).map(txt); if (c[1] === 'EARLY E') early = c; }
   }
   const at = name => early ? early[head.indexOf(name)] : undefined;
-  return { from: v('cmFrom'), to: v('cmTo'), chip, notes, head, title, total: at('Jumla P+O') !== undefined ? at('Jumla P+O') : at('Mwezi P+O'),
+  return { from: v('cmFrom'), to: v('cmTo'), chip, notes, head, title, total: at('Total P+O') !== undefined ? at('Total P+O') : at('Month P+O'),
     w1: at('W1 P+O'), w2: at('W2 P+O'), weeks: head.filter(h => / P\+O$/.test(h) && /^W\d/.test(h)).length };
 });
 // (the card, not its table: a month with nothing in it draws the card with no table)
@@ -104,7 +104,7 @@ const mark = asked.length;          // what the page asks from here on is what c
 let v = await view();
 const inMonth = (PREV.slice(0, 7) === MONTH_NOW ? 2 : 0) + (DAY.slice(0, 7) === MONTH_NOW ? 1 : 0);
 check('1a. the month page opens with two date boxes showing the month\'s days, start to today', v.from === MONTH_NOW + '-01' && v.to === TODAY, JSON.stringify([v.from, v.to]));
-check('1b. its figure is the month\'s, as before (the column still says Mwezi)', inMonth === 0 ? (v.total === undefined || v.total === '0') : v.total === String(inMonth), JSON.stringify([v.total, inMonth]));
+check('1b. its figure is the month\'s, as before (the column says Month)', inMonth === 0 ? (v.total === undefined || v.total === '0') : v.total === String(inMonth), JSON.stringify([v.total, inMonth]));
 check('1c. no dates are chosen: no chip of chosen dates, no part-week note', !/chosen dates/.test(v.chip) && !v.notes.some(n => /cut by these dates/.test(n)), v.chip);
 
 await setDate('cmFrom', PREV);
@@ -115,7 +115,7 @@ v = await view();
 check('2a. a start and an end chosen: the boxes keep them and the chip says so', v.from === PREV && v.to === DAY && /chosen dates/.test(v.chip), JSON.stringify([v.from, v.to, v.chip]));
 check('2b. the early board reads those days: EARLY E 3 paid customers', v.total === '3', v.total);
 check('2c. two weeks, cut at the dates: W1 2, W2 1', v.weeks === 2 && v.w1 === '2' && v.w2 === '1', JSON.stringify([v.weeks, v.w1, v.w2]));
-check('2d. the table says its dates', v.title.includes('tarehe / dates ' + PREV) && v.title.includes(DAY), v.title);
+check('2d. the table says its dates', v.title.includes('dates ' + PREV) && v.title.includes(DAY), v.title);
 check('2e. the part-week note is there', v.notes.some(n => /counts only its days inside them/.test(n)));
 check('2f. the page asked for the chosen days', commissionAsks().some(a => a.from === PREV && a.to === DAY), JSON.stringify(commissionAsks().slice(-1)));
 if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'commission-dates.png'), fullPage: false });
@@ -131,11 +131,11 @@ const dl = await Promise.all([page.waitForEvent('download'), page.click('#cmMCol
 const xls = fs.readFileSync(await dl.path(), 'utf8');
 check('5. the early table\'s Excel carries the dates and EARLY E\'s figure', xls.includes(PREV) && xls.includes(DAY) && xls.includes('EARLY E') && /x:num>3</.test(xls), dl.suggestedFilename());
 
-await press('button:has-text("Mwezi mzima / Whole month")');
+await press('button:has-text("Whole month")');
 v = await view();
-check('4a. "Mwezi mzima / Whole month" gives the whole month again', v.from === v.from.slice(0, 7) + '-01' && !/chosen dates/.test(v.chip), JSON.stringify([v.from, v.to, v.chip]));
+check('4a. "Whole month" gives the whole month again', v.from === v.from.slice(0, 7) + '-01' && !/chosen dates/.test(v.chip), JSON.stringify([v.from, v.to, v.chip]));
 await setDate('cmFrom', PREV);
-await press('#view .bar button[title="Mwezi uliopita / previous month"]');
+await press('#view .bar button[title="previous month"]');
 v = await view();
 const last = new Date(MONTH_NOW + '-01T00:00:00Z'); last.setUTCMonth(last.getUTCMonth() - 1);
 const PM = last.toISOString().slice(0, 7);

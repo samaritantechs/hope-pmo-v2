@@ -92,13 +92,14 @@ export function accomBenchRolesText(map) {
     to show. Mirrors advAmountsCheck's shape so the card's own error handling is the same idiom. */
 export function accomBenchCheck(raw) {
   if (!raw || typeof raw !== 'object') return { why: 'Kiwango kinahitajika. / A benchmark is required.' };
-  const fields = [['sales', 'Mauzo / Sales', ACCOM_PCT_MIN, ACCOM_PCT_MAX], ['collection', 'Makusanyo / Collection', ACCOM_PCT_MIN, ACCOM_PCT_MAX],
-    ['recovery', 'Marejesho / Recovery', ACCOM_PCT_MIN, ACCOM_PCT_MAX], ['amount', 'Kiasi cha wiki / Weekly amount', ACCOM_AMOUNT_MIN, ACCOM_AMOUNT_MAX]];
+  /* Each language's sentence names the box in its own language, so no half of a message holds both (the switch shows one). */
+  const fields = [['sales', 'Mauzo', 'Sales', ACCOM_PCT_MIN, ACCOM_PCT_MAX], ['collection', 'Makusanyo', 'Collection', ACCOM_PCT_MIN, ACCOM_PCT_MAX],
+    ['recovery', 'Marejesho', 'Recovery', ACCOM_PCT_MIN, ACCOM_PCT_MAX], ['amount', 'Kiasi cha wiki', 'Weekly amount', ACCOM_AMOUNT_MIN, ACCOM_AMOUNT_MAX]];
   const bench = {};
-  for (const [key, label, min, max] of fields) {
+  for (const [key, sw, en, min, max] of fields) {
     const n = accomNum_(raw[key], min, max);
     if (n == null) {
-      return { why: label + ' lazima iwe nambari kati ya ' + min + ' na ' + max + '. / ' + label + ' must be a number from ' + min + ' to ' + max + '.' };
+      return { why: sw + ' lazima iwe nambari kati ya ' + min + ' na ' + max + '. / ' + en + ' must be a number from ' + min + ' to ' + max + '.' };
     }
     bench[key] = n;
   }

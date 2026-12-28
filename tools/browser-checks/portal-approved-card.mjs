@@ -135,7 +135,7 @@ await section('1', async () => {
   check('1 the list opens on Approved: the four approved applications, not the disbursed or assessed ones', JSON.stringify(names) === JSON.stringify(['ASHA APPROVED', 'DAUDI OTHERTEAM', 'ELIA NONUMBER', 'FATUMA NOREF']), JSON.stringify(names));
   check('1 every Approved row is tappable: a pointer', r.length === 4 && r.every(x => x.tap && x.cursor === 'pointer'), JSON.stringify(r.map(x => [x.tap, x.cursor])));
   const foot = await page.evaluate(() => (document.getElementById('view').textContent || ''));
-  check('1 the foot says an Approved row opens its card', /gusa Approved kuona kadi \/ tap an Approved row for its card/.test(foot));
+  check('1 the foot says an Approved row opens its card', /tap an Approved row for its card/.test(foot));
   check('1 opening the tab asks for no card', asked('appCard') === 0 && asked('appsTab') === 1, JSON.stringify(ASKED.map(x => x.fn)));
   await SHOT(page, 'apps-approved-list');
 });
@@ -162,7 +162,7 @@ await section('3', async () => {
   const tels = await page.evaluate(() => [...document.querySelectorAll('#drawer a[href^="tel:"]')].map(a => [a.getAttribute('href'), a.textContent]));
   check('3 the customer\'s number and the guarantor\'s are call links', tels.length === 2 && /700111222$/.test(tels[0][0]) && /700333444$/.test(tels[1][0]) && tels[1][1] === 'Mdhamini Mfano', JSON.stringify(tels));
   check('3 no arrears line and no demand message', !/Arrears/.test(t) && !/Demand message|Ujumbe wa kudai/.test(t), t.slice(0, 400));
-  check('3 the history is empty', /Hakuna historia bado/.test(t), t.slice(-300));
+  check('3 the history is empty', /No history recorded yet/.test(t) && !/Hakuna historia/.test(t), t.slice(-300));
   check('3 one ask for the card and one for its history', asked('appCard') === 1 && asked('comments') === 1, JSON.stringify(ASKED.map(x => x.fn)));
   await SHOT(page, 'apps-approved-card');
 });
@@ -175,7 +175,7 @@ await section('4', async () => {
   await page.waitForFunction(() => getComputedStyle(document.getElementById('drawerBg')).display === 'none');
   const toast = await toastText(page);
   const c = db._dump('followup_comments');
-  check('4 saving says so and closes the card', /Imehifadhiwa/.test(toast), JSON.stringify(toast));
+  check('4 saving says so and closes the card', /Saved/.test(toast) && !/Imehifadhiwa/.test(toast), JSON.stringify(toast));
   check('4 the follow-up is kept under the loan\'s REF, the customer\'s docket, the loan\'s team and the signed-in person', c.length === 1 && c[0].ref === '40771' && c[0].docket_key === '4077' && c[0].team === 'TEAM UNO' && c[0].created_by === 'THE ADMIN' && c[0].comment === 'Atalipa Ijumaa', JSON.stringify(c));
   await page.waitForFunction(() => /ASHA APPROVED/.test(document.getElementById('view').textContent));
   await page.waitForTimeout(300);

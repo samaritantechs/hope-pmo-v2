@@ -627,7 +627,7 @@ check('it lists the customer once for the defaulter file and once for the expect
 check('with the customer named in each', found.length === 2 && found.every(r => r.name === FIND.full_name), JSON.stringify(found));
 check('the defaulter row carries the CURRENT file\'s arrears, never the morning file\'s',
   (found.find(r => r.deck === 'Defaulter') || {}).arrears === '600' && !found.some(r => r.arrears === '900'), JSON.stringify(found));
-check('each row says whether today\'s screens can see the customer', found.length === 2 && found.every(r => /Ndiyo \/ yes/.test(r.seen || '')), JSON.stringify(found));
+check('each row says whether today\'s screens can see the customer', found.length === 2 && found.every(r => /yes/.test(r.seen || '')), JSON.stringify(found));
 check('and a sentence says where the customer is', /in the defaulter deck and in the follow-up register/.test(foundText), foundText.replace(/\s+/g, ' ').slice(0, 200));
 
 await findFor('ZZNOBODY');
@@ -635,14 +635,14 @@ const none = await page.evaluate(() => ({ text: document.getElementById('view').
   bad: Array.from(document.querySelectorAll('#view .note.bad')).some(n => /Not found anywhere/.test(n.textContent)),
   rows: document.querySelectorAll('#mainCard tbody tr:not(.totrow)').length }));
 check('nobody found is a sentence, not an empty box',
-  /Hakuna popote/.test(none.text) && /Not found anywhere/.test(none.text) && none.bad && none.rows === 0, JSON.stringify([none.bad, none.rows, none.text.replace(/\s+/g, ' ').slice(0, 120)]));
+  /Not found anywhere/.test(none.text) && !/Hakuna popote/.test(none.text) && none.bad && none.rows === 0, JSON.stringify([none.bad, none.rows, none.text.replace(/\s+/g, ' ').slice(0, 120)]));
 
 findBroken = true;
 const askedBefore = findAsked.length;
 await findFor('MFANO');
 const broke = await viewText();
 check('and a search the server could not read says so rather than reading as nobody',
-  findAsked.length === askedBefore + 1 && /Could not load/.test(broke) && !/Not found anywhere/.test(broke) && !/Imepatikana \/ Found/.test(broke), JSON.stringify([findAsked.length - askedBefore, broke.replace(/\s+/g, ' ').slice(0, 120)]));
+  findAsked.length === askedBefore + 1 && /Could not load/.test(broke) && !/Not found anywhere/.test(broke) && !/Found/.test(broke), JSON.stringify([findAsked.length - askedBefore, broke.replace(/\s+/g, ' ').slice(0, 120)]));
 findBroken = false;
 
 /* THE MAIN LIST HAS A GRAND TOTAL TOO. Every card board and every slide grew one; this table
@@ -777,7 +777,7 @@ await page.evaluate(() => presBlank(true));
 /* AND IT HAS TO BE FINDABLE. It was a bare filled circle beside the close cross, which reads as
    decoration -- the person who asked for it looked at the deck and did not see it. */
 check('the blackout button says what it does, in words',
-  /Skrini nyeusi/.test(await page.evaluate(() => document.querySelector('#pres .phead').textContent)),
+  /Blank the screen/.test(await page.evaluate(() => document.querySelector('#pres .phead').textContent)),
   await page.evaluate(() => document.querySelector('#pres .phead').textContent));
 
 check('the screen can be blacked out mid-deck', await blackedOut());
@@ -829,7 +829,7 @@ check('every table slide of the deck has rows in this file, so that its total ca
 check('every table slide carries a grand total', seenTotals === tableSlides,
   seenTotals + ' of ' + tableSlides);
 check('and it is labelled in both languages',
-  /JUMLA \/ TOTAL/.test(await page.evaluate(() => {
+  /TOTAL/.test(await page.evaluate(() => {
     const t = S.slides.findIndex(s => s.kind === 'table');
     S.presI = t; presDraw();
     const tr = document.querySelector('#pres .ptot');

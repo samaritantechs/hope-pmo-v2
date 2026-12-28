@@ -9,7 +9,7 @@
      1. A LINKED GMO'S CODE SAVED WITH ITS TEAMS: the one toast says the code was saved and what happened to the HR zone ("OLD ZONE -> DAR CENTER"); the HR record has
         the new zone, who changed it and when, and nothing else of it changed; a team with no ZONE cell of its own took the GMO's zone from the GMO's other team in the same
         save; the same save again says the zone is already so and writes nothing;
-     2. EVERYTHING THAT CANNOT BE SAID FOR CERTAIN WRITES NOTHING AND SAYS WHY, in both languages, in the same toast: a code with no HR link (said calmly, no warning), teams
+     2. EVERYTHING THAT CANNOT BE SAID FOR CERTAIN WRITES NOTHING AND SAYS WHY, in the one language of the switch, in the same toast: a code with no HR link (said calmly, no warning), teams
         of two zones, a team with no zone, a link to a record that is Inactive, a person who may not edit HR staff data; the warnings turn the toast red, the calm one does not;
      3. A MANAGER'S CODE (the same kind of link, another role) says nothing of HR and touches nothing;
      4. A CHANGE OF CODE KEEPS THE LINK: the new row carries the staff ID, the old row is gone, the zone goes on following;
@@ -149,7 +149,7 @@ await section('1. the zone follows the save', async () => {
   const before = JSON.parse(JSON.stringify(record('GGG/001/2026')));
   const t = told.first = await saveCode(admin, 'GMO1', { kTeams: 'KONGOWE, KIBAHA' });
   await shot(admin, 'gmo-zone-1-saved.png');
-  check('1a. one toast: the code is saved AND the HR zone is told, old to new, in both languages', /^Imehifadhiwa\./.test(t.text) && /OLD ZONE → DAR CENTER/.test(t.text) && /HR staff data/.test(t.text) && /Zone ya mhusika/.test(t.text) && /zone is set/.test(t.text), t.text);
+  check('1a. one toast: the code is saved AND the HR zone is told, old to new, in the one language of the switch', /^Saved\./.test(t.text) && /OLD ZONE → DAR CENTER/.test(t.text) && /HR staff data/.test(t.text) && /zone is set/.test(t.text) && !/Zone ya mhusika|Imehifadhiwa/.test(t.text), t.text);
   check('1b. it is not a warning (the toast is not red)', t.bad === false, t.text);
   const after = record('GGG/001/2026');
   check('1c. the HR record has the zone of the teams, who changed it and when', after.zone === 'DAR CENTER' && after.updated_by === 'DAUDI A' && after.updated_at !== before.updated_at, JSON.stringify(after));
@@ -159,7 +159,7 @@ await section('1. the zone follows the save', async () => {
     db._dump('teams').find(r => r.team === 'KIBAHA').gmo === 'ASHA KIMARO');
   const t2 = told.again = await saveCode(admin, 'GMO1', { kTeams: 'KONGOWE, KIBAHA' });
   const stamp = record('GGG/001/2026').updated_at;
-  check('1f. saved again with nothing changed: the toast says the zone is already DAR CENTER', /tayari ni DAR CENTER/.test(t2.text) && /already DAR CENTER/.test(t2.text) && t2.bad === false, t2.text);
+  check('1f. saved again with nothing changed: the toast says the zone is already DAR CENTER', /already DAR CENTER/.test(t2.text) && !/tayari ni/.test(t2.text) && t2.bad === false, t2.text);
   check('1g. and nothing was written the second time (the record carries the time of the first write, unchanged)', typeof stamp === 'string' && stamp === after.updated_at, stamp + ' vs ' + after.updated_at);
 });
 
@@ -169,12 +169,12 @@ await section('2. what cannot be said for certain', async () => {
   let was = snap();
   const calm = await saveCode(admin, 'GMO2', { kTeams: 'HIMO' });
   check('2a. a code with no HR link: said calmly (no warning sign, the toast is not red), the code is saved all the same',
-    /^Imehifadhiwa\./.test(calm.text) && /not linked to an HR record/.test(calm.text) && !/⚠️/.test(calm.text) && calm.bad === false, calm.text);
+    /^Saved\./.test(calm.text) && /not linked to an HR record/.test(calm.text) && !/⚠️/.test(calm.text) && calm.bad === false, calm.text);
   check('2b. ... and the registry is exactly as it was', snap() === was);
 
   was = snap();
   const many = await saveCode(admin, 'GMO1', { kTeams: 'KONGOWE, HIMO' });
-  check('2c. teams of two zones: a warning (red), naming both zones, in both languages; nothing is chosen for the person',
+  check('2c. teams of two zones: a warning (red), naming both zones, in the one language of the switch; nothing is chosen for the person',
     many.bad === true && /⚠️/.test(many.text) && /DAR CENTER, NORTH/.test(many.text) && /more than one zone/.test(many.text), many.text);
   check('2d. ... and the registry is exactly as it was', snap() === was);
 
@@ -190,7 +190,7 @@ await section('2. what cannot be said for certain', async () => {
 
   was = snap();
   const every = await saveCode(admin, 'GMO1', { kTeams: 'ALL' });
-  check('2h. a code that holds every team: said calmly, nothing written', /^Imehifadhiwa\./.test(every.text) && /every team/.test(every.text) && every.bad === false && snap() === was, every.text);
+  check('2h. a code that holds every team: said calmly, nothing written', /^Saved\./.test(every.text) && /every team/.test(every.text) && every.bad === false && snap() === was, every.text);
   was = snap();
   const gone = await saveCode(admin, 'GMO5', { kTeams: 'KIGOMA' });
   check('2i. a link to a record that is not in the registry any more: a warning that says so; nothing written',
@@ -202,7 +202,7 @@ await section('2. what cannot be said for certain', async () => {
 await section('3. a manager\'s code', async () => {
   const was = JSON.stringify(record('MMM/005/2026'));
   const t = await saveCode(admin, 'MGR1', { kTeams: 'HIMO' });
-  check('3a. the toast says nothing of HR staff data and is not red', /^Imehifadhiwa\./.test(t.text) && !hr(t) && t.bad === false, t.text);
+  check('3a. the toast says nothing of HR staff data and is not red', /^Saved\./.test(t.text) && !hr(t) && t.bad === false, t.text);
   check('3b. the record the manager\'s code is linked to is exactly as it was', JSON.stringify(record('MMM/005/2026')) === was);
 });
 
@@ -224,7 +224,7 @@ await section('5. a person who may not edit HR staff data', async () => {
   /* the record is on DAR CENTER from section 1; the helper saves it with a team of SOUTH, which would move it */
   const t = await saveCode(helper, 'GMO1', { kTeams: 'KILWA' });
   check('5a. the code is saved, and the toast is a warning that the helper may not edit this zone in HR staff data',
-    /^Imehifadhiwa\./.test(t.text) && t.bad === true && /⚠️/.test(t.text) && /Huna ruhusa/.test(t.text) && /may not edit/.test(t.text), t.text);
+    /^Saved\./.test(t.text) && t.bad === true && /⚠️/.test(t.text) && /may not edit/.test(t.text) && !/Huna ruhusa/.test(t.text), t.text);
   check('5b. the HR record is not changed', JSON.stringify(record('GGG/001/2026')) === was);
   await ctx.close();
 });

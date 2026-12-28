@@ -123,10 +123,10 @@ await section('1, 2. the dropdown; as it opens', async () => {
   await signIn(admin, 'ADM1');
   c1 = await cardOf(admin);
   check('1a. the dropdown is in the card\'s head and offers the two ways to see every role, then every role with its count, the lost phones last',
-    JSON.stringify(c1.options) === JSON.stringify(['| Vyeo vyote, kwa jina / All roles, by name (9)', '* | Vyeo vyote, kwa cheo / All roles, by role (9)', 'R:ADMIN | ADMIN (1)', 'R:AUDITOR | AUDITOR (1)',
-      'R:GMO | GMO (1)', 'R:LEGAL | LEGAL (3)', 'R:PMO COLLECTION | PMO COLLECTION (2)', 'R:lost | Simu imepotea / Lost phone (1)'].map(s => s.replace(/^\| /, ' | '))), JSON.stringify(c1.options));
+    JSON.stringify(c1.options) === JSON.stringify(['| All roles, by name (9)', '* | All roles, by role (9)', 'R:ADMIN | ADMIN (1)', 'R:AUDITOR | AUDITOR (1)',
+      'R:GMO | GMO (1)', 'R:LEGAL | LEGAL (3)', 'R:PMO COLLECTION | PMO COLLECTION (2)', 'R:lost | Lost phone (1)'].map(s => s.replace(/^\| /, ' | '))), JSON.stringify(c1.options));
   check('1b. it stands in the head of the Access codes card, beside the New code button',
-    await admin.evaluate(() => { const s = document.getElementById('acRole'), h = s.closest('.card-h'); return !!h && /Misimbo ya kuingia \/ Access codes/.test(h.innerText) && !!h.querySelector('#newCode'); }));
+    await admin.evaluate(() => { const s = document.getElementById('acRole'), h = s.closest('.card-h'); return !!h && /Access codes/.test(h.innerText) && !!h.querySelector('#newCode'); }));
   check('2. as it opens: every code, in name order, nothing said', c1.value === '' && JSON.stringify(c1.names) === JSON.stringify(NAMES) && c1.shown === '', JSON.stringify(c1));
   await shot(admin, 'acrole-1-opens.png');
 });
@@ -137,7 +137,7 @@ await section('3. one role', async () => {
   await choose(admin, 'R:LEGAL');
   const c3 = await cardOf(admin);
   check('3a. LEGAL: that role\'s three codes only (three spellings of one role), in name order', JSON.stringify(c3.names) === JSON.stringify(['ASHA L', 'CHIKU L', 'ZAWADI L']), JSON.stringify(c3.names));
-  check('3b. the card says how many of how many', c3.shown === 'inaonyesha / showing 3 / 9' && c3.all === 9, c3.shown);
+  check('3b. the card says how many of how many', c3.shown === 'showing 3 / 9' && c3.all === 9, c3.shown);
   check('3c. the choice asked the server nothing', sent.length === sentBefore, sent.slice(sentBefore).join(','));
   check('3d. a code whose team list is empty holds every team, and its cell says ALL (never a blank)',
     await admin.evaluate(() => { const tr = Array.prototype.filter.call(document.querySelectorAll('#acBody tr'), t => /ZAWADI L/.test(t.cells[0].innerText))[0]; return tr.cells[5].innerText.trim(); }) === 'ALL');
@@ -174,7 +174,7 @@ await section('6. a repaint keeps the choice', async () => {
   await choose(admin, 'R:PMO COLLECTION');
   await admin.evaluate(() => { paintHeadOnly(); });
   const c6 = await cardOf(admin);
-  check('6a. after a repaint of the screen the dropdown and the rows are still on the chosen role', c6.value === 'R:PMO COLLECTION' && JSON.stringify(c6.names) === JSON.stringify(['BARAKA C', 'HAMISI C']) && c6.shown === 'inaonyesha / showing 2 / 9', JSON.stringify(c6));
+  check('6a. after a repaint of the screen the dropdown and the rows are still on the chosen role', c6.value === 'R:PMO COLLECTION' && JSON.stringify(c6.names) === JSON.stringify(['BARAKA C', 'HAMISI C']) && c6.shown === 'showing 2 / 9', JSON.stringify(c6));
   await admin.evaluate(() => { const trs = Array.prototype.filter.call(document.querySelectorAll('#acBody tr'), tr => tr.offsetParent !== null); trs[0].querySelector('button[data-code]').click(); });
   await admin.waitForSelector('#kCode');
   check('6b. and its Edit buttons work', await admin.evaluate(() => document.getElementById('kCode').value) === 'COL111');
@@ -193,7 +193,7 @@ await section('7. a code saved; a role that is gone', async () => {
   await admin.click('#kSave');
   await admin.waitForFunction(() => { const b = document.getElementById('acBody'); return !!b && /FATUMA GMO/.test(b.innerText); });
   const c7 = await cardOf(admin);
-  check('7a. a code is saved and the card is drawn again: still on the chosen role, with the new name', c7.value === 'R:GMO' && JSON.stringify(c7.names) === JSON.stringify(['FATUMA GMO']) && c7.shown === 'inaonyesha / showing 1 / 9', JSON.stringify(c7));
+  check('7a. a code is saved and the card is drawn again: still on the chosen role, with the new name', c7.value === 'R:GMO' && JSON.stringify(c7.names) === JSON.stringify(['FATUMA GMO']) && c7.shown === 'showing 1 / 9', JSON.stringify(c7));
   check('7b. the save reached the server', (db._dump('access_codes').find(r => r.code === 'GMO111') || {}).name === 'FATUMA GMO');
   // her role is changed: nobody is a GMO any more, so the card falls back to every role, by name
   await admin.evaluate(() => { const trs = Array.prototype.filter.call(document.querySelectorAll('#acBody tr'), tr => tr.offsetParent !== null); trs[0].querySelector('button[data-code]').click(); });
@@ -212,7 +212,7 @@ await section('8. a view-only code', async () => {
   await signIn(aud, 'AUD111');
   await choose(aud, 'R:LEGAL');
   const c8 = await cardOf(aud);
-  check('8. a view-only code has the dropdown too, over masked codes', c8.names.length === 4 && c8.shown === 'inaonyesha / showing 4 / 9' && c8.codes.every(c => !/LEG|GMO/.test(c)), JSON.stringify(c8));
+  check('8. a view-only code has the dropdown too, over masked codes', c8.names.length === 4 && c8.shown === 'showing 4 / 9' && c8.codes.every(c => !/LEG|GMO/.test(c)), JSON.stringify(c8));
 });
 
 /* ---------------------------------------------------------------------------------------------- 9. at a phone's width */

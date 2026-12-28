@@ -165,11 +165,11 @@ for (const [w, h] of SIZES) {
 const V = firstDay.tiles['Abnormal'];
 check('1 the Abnormal tile is the dashboard\'s own figure (37) with the week\'s deduction cases under it', V && V.v === '37' && JSON.stringify(V.s) === JSON.stringify(['9 deduction cases this week']), JSON.stringify(V));
 check('1 every other tile is as it was (no line of the cases anywhere else), and the others still carry their own', Object.entries(firstDay.tiles).filter(([l, x]) => l !== 'Abnormal' && x.s.some(s => /deduction/.test(s))).length === 0 && firstDay.tiles['Defaulters'].s[0] === '4,321 cleared today', JSON.stringify(firstDay.tiles['Defaulters']));
-check('2 the slide\'s title, its three columns and its caption say what it is', /Abnormal payments & deduction cases/.test(firstTable.title) && JSON.stringify(firstTable.head) === JSON.stringify(['#', 'Team', 'Abnormal payments', 'Deduction cases (week)']) && /Wiki \/ Week: 2026-11-23 → 2026-11-29/.test(firstTable.caption) && /teams with a deduction case: 3 \/ 5/.test(firstTable.caption), firstTable.title + ' | ' + firstTable.head.join(','));
+check('2 the slide\'s title, its three columns and its caption say what it is', /Abnormal payments & deduction cases/.test(firstTable.title) && JSON.stringify(firstTable.head) === JSON.stringify(['#', 'Team', 'Abnormal payments', 'Deduction cases (week)']) && /Week: 2026-11-23 → 2026-11-29/.test(firstTable.caption) && /teams with a deduction case: 3 \/ 5/.test(firstTable.caption), firstTable.title + ' | ' + firstTable.head.join(','));
 check('2 a row for each team with an abnormal payment or a case: the most cases first (KONGOWE 4, TANDIKA 3, MBAGALA 2), then the flagged team with none (NYAMA); QUIET, with nothing, is not there',
   JSON.stringify(firstTable.rows.slice(0, 4)) === JSON.stringify([['1', 'KONGOWE', '7', '4'], ['2', 'TANDIKA', '0', '3'], ['3', 'MBAGALA', '20', '2'], ['4', 'NYAMA', '10', '0']]) && firstTable.n === 5, JSON.stringify(firstTable.rows));
-check('2 the JUMLA row is the whole: the card\'s 37 abnormal payments and the week\'s 9 deduction cases', JSON.stringify(firstTable.rows[4]) === JSON.stringify(['', 'JUMLA / TOTAL', '37', '9']), JSON.stringify(firstTable.rows[4]));
-check('2 the caption says what the two columns are, in Swahili and English', /Abnormal = malipo yaliyowekwa alama kwenye kadi ya Abnormal/.test(firstTable.caption) && /Deduction cases = unique PMO deduction cases reported this week, a case counted once however many staff it names/.test(firstTable.caption), firstTable.caption.slice(0, 200));
+check('2 the JUMLA row is the whole: the card\'s 37 abnormal payments and the week\'s 9 deduction cases', JSON.stringify(firstTable.rows[4]) === JSON.stringify(['', 'TOTAL', '37', '9']), JSON.stringify(firstTable.rows[4]));
+check('2 the caption says what the two columns are, in the switch\'s language', !/Abnormal = malipo yaliyowekwa/.test(firstTable.caption) && /Abnormal = the payments flagged on the Abnormal card/.test(firstTable.caption) && /Deduction cases = unique PMO deduction cases reported this week, a case counted once however many staff it names/.test(firstTable.caption), firstTable.caption.slice(0, 200));
 
 // ---- 3: a long list: twelve rows and ONE for the others, the total still the whole
 TEAMPERF = Array.from({ length: 24 }, (_, i) => TEAM('TEAM' + String(i + 1).padStart(2, '0'), (i * 5) % 9 + 1));
@@ -180,7 +180,7 @@ for (const [w, h] of [[1920, 1080], [1366, 768], [1024, 768]]) {
   await show(page, 'abndeduct');
   const T = await table(page);
   const sumCol = i => T.rows.slice(0, -1).reduce((n, r) => n + (Number(String(r[i]).replace(/,/g, '')) || 0), 0);
-  check('3 ' + w + 'x' + h + ' twenty-four teams are twelve rows and ONE last row for all the others, and the slide still fits the screen (the type is shrunk to fit, never cut)', T.n === 14 && /^Timu nyingine \/ Other teams \(\d+\)$/.test(T.rows[12][1]) && T.rows[13][1] === 'JUMLA / TOTAL' && !T.scrolls && !T.hscrolls && T.capBottom <= T.vh && T.over.length === 0 && T.fs >= 8, JSON.stringify({ n: T.n, last: T.rows[12], fs: T.fs, cap: Math.round(T.capBottom), vh: T.vh, over: T.over }));
+  check('3 ' + w + 'x' + h + ' twenty-four teams are twelve rows and ONE last row for all the others, and the slide still fits the screen (the type is shrunk to fit, never cut)', T.n === 14 && /^Other teams \(\d+\)$/.test(T.rows[12][1]) && T.rows[13][1] === 'TOTAL' && !T.scrolls && !T.hscrolls && T.capBottom <= T.vh && T.over.length === 0 && T.fs >= 8, JSON.stringify({ n: T.n, last: T.rows[12], fs: T.fs, cap: Math.round(T.capBottom), vh: T.vh, over: T.over }));
   check('3 ' + w + 'x' + h + ' the JUMLA row is the whole of the list: ' + CARDS.abnormal + ' abnormal payments (the card\'s figure) and 36 cases, shown or not', T.rows[13][2] === String(CARDS.abnormal) && T.rows[13][3] === '36' && sumCol(2) === CARDS.abnormal && sumCol(3) === 36, JSON.stringify([T.rows[13], sumCol(2), sumCol(3)]));
   check('3 ' + w + 'x' + h + ' and on a LONG list no figure is under an arrow (the rows in the middle of the screen are where the arrows are)', T.underArrow === 0 && T.left >= 74 && T.right <= T.vw - 74, 'cells under an arrow: ' + T.underArrow);
   if (w === 1366) await shot(page, 'abn-slide-long-' + w + 'x' + h);
@@ -208,8 +208,8 @@ DED = { on: true, note: null, weekOf: '2026-11-23', weekEnd: '2026-11-29', cases
 // ---- 5: the read FAILS: said on the page, a dash on the card, a blank column, a retry that works
 DEDMODE = 'fail';
 page = await openDeck({ width: 1920, height: 1080 }, HOLDER, { play: false });
-const note = await page.evaluate(() => { const n = [...document.querySelectorAll('.note.bad')].find(x => /Kesi za makato/.test(x.textContent)); return n ? { t: n.textContent.replace(/\s+/g, ' ').trim(), btn: !!n.querySelector('#presDedRetry') } : null; });
-check('5 when the read fails the PAGE says so, with the reason and a retry button', !!note && /Kesi za makato hazikupakia \/ the deduction cases did not load/.test(note.t) && /Hifadhidata haikujibu/.test(note.t) && note.btn, JSON.stringify(note));
+const note = await page.evaluate(() => { const n = [...document.querySelectorAll('.note.bad')].find(x => /deduction cases did not load/.test(x.textContent)); return n ? { t: n.textContent.replace(/\s+/g, ' ').trim(), btn: !!n.querySelector('#presDedRetry') } : null; });
+check('5 when the read fails the PAGE says so, with the reason and a retry button', !!note && /the deduction cases did not load/.test(note.t) && /Hifadhidata haikujibu/.test(note.t) && note.btn, JSON.stringify(note));
 await page.evaluate(() => { presStart(0); clearInterval(S.presTimer); clearInterval(S.presRefresh); });
 await page.waitForFunction(() => document.querySelector('#pres .pkpis')); await page.waitForTimeout(250);
 const Gf = await day(page);
@@ -217,7 +217,7 @@ check('5 the card\'s line is a DASH (not known), never a nought', JSON.stringify
 await show(page, 'abndeduct');
 const Tf = await table(page);
 check('5 the per-team slide still lists the abnormal payments, its cases column is BLANK (not a nought) with a blank total, and the caption says it did not load and why',
-  Tf.rows.length > 1 && Tf.rows.slice(0, -1).every(r => r[3] === '') && Tf.rows[Tf.rows.length - 1][3] === '' && Tf.rows[Tf.rows.length - 1][2] === '37' && /Kesi za makato hazikupakia/.test(Tf.caption) && /Hifadhidata haikujibu/.test(Tf.caption), JSON.stringify(Tf.rows) + ' ' + Tf.caption.slice(0, 120));
+  Tf.rows.length > 1 && Tf.rows.slice(0, -1).every(r => r[3] === '') && Tf.rows[Tf.rows.length - 1][3] === '' && Tf.rows[Tf.rows.length - 1][2] === '37' && !/Kesi za makato hazikupakia/.test(Tf.caption) && /the deduction cases did not load/.test(Tf.caption) && /the database did not answer/.test(Tf.caption), JSON.stringify(Tf.rows) + ' ' + Tf.caption.slice(0, 120));
 await shot(page, 'abn-slide-failed-1920x1080');
 // the retry: the database is back
 DEDMODE = 'ok'; REQ = [];
@@ -237,7 +237,7 @@ page = await openDeck({ width: 1920, height: 1080 });
 check('5 with no deductions table the card says nothing under its figure', JSON.stringify((await day(page)).tiles['Abnormal'].s) === '[]');
 await show(page, 'abndeduct');
 const To = await table(page);
-check('5 and the slide says the table is not there, naming the file, with its column blank', /Jedwali la makato halipo \/ the deductions table is not there yet/.test(To.caption) && /RUN-ME-043/.test(To.caption) && To.rows.slice(0, -1).every(r => r[3] === ''), To.caption.slice(0, 160));
+check('5 and the slide says the table is not there, naming the file, with its column blank', /the deductions table is not there yet/.test(To.caption) && /RUN-ME-043/.test(To.caption) && To.rows.slice(0, -1).every(r => r[3] === ''), To.caption.slice(0, 160));
 await page.close();
 DED = DED0;
 

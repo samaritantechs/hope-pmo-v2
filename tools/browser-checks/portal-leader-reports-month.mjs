@@ -143,12 +143,12 @@ async function open() {
 const page = await open();
 const foldSummary = () => page.$eval('#view details.fold summary', el => el.textContent || '').catch(() => '');
 let chip = await page.$$eval('#view details.fold summary', els => els.map(e => e.textContent || ''));
-const monthChip = chip.find(t => /Mwezi \/ Monthly/.test(t));
+const monthChip = chip.find(t => /Monthly/.test(t));
 check('the monthly fold is on the page, with its own chip', !!monthChip, JSON.stringify(chip));
 check('the chip names the month and the two dates it compares', !!monthChip && /2026-12/.test(monthChip) && /2026-12-01/.test(monthChip) && /2026-12-10/.test(monthChip), monthChip);
 const monthDetails = await page.$$('#view details.fold');
 let monthDetailsEl = null;
-for (const d of monthDetails) { const t = await d.$eval('summary', s => s.textContent || ''); if (/Mwezi \/ Monthly/.test(t)) { monthDetailsEl = d; break; } }
+for (const d of monthDetails) { const t = await d.$eval('summary', s => s.textContent || ''); if (/Monthly/.test(t)) { monthDetailsEl = d; break; } }
 check('found the monthly <details> element to open', monthDetailsEl !== null);
 const isOpen = monthDetailsEl ? await monthDetailsEl.evaluate(el => el.open) : null;
 check('closed by default -- the same remembered-open/closed rule every other fold on this screen follows', isOpen === false, String(isOpen));
@@ -159,7 +159,7 @@ check('closed by default -- the same remembered-open/closed rule every other fol
 if (monthDetailsEl) await monthDetailsEl.$eval('summary', s => s.click());
 await page.waitForTimeout(300);
 const kpis = await page.$$eval('#view details.fold', (details) => {
-  for (const d of details) if (/Mwezi \/ Monthly/.test(d.querySelector('summary').textContent || '')) {
+  for (const d of details) if (/Monthly/.test(d.querySelector('summary').textContent || '')) {
     const k = d.querySelector('.kpis'); return k ? k.textContent : null;
   }
   return null;
@@ -195,7 +195,7 @@ await page2.waitForSelector('#view .bar', { timeout: 8000 }).catch(() => {});
 await page2.waitForTimeout(500);
 const details2 = await page2.$$('#view details.fold');
 let noteDetails = null;
-for (const d of details2) { const t = await d.$eval('summary', s => s.textContent || ''); if (/Mwezi \/ Monthly/.test(t)) { noteDetails = d; break; } }
+for (const d of details2) { const t = await d.$eval('summary', s => s.textContent || ''); if (/Monthly/.test(t)) { noteDetails = d; break; } }
 check('the monthly fold still renders for an unpaired month', noteDetails !== null);
 if (noteDetails) {
   await noteDetails.$eval('summary', s => s.click());

@@ -124,9 +124,9 @@ await section('1 the form', async () => {
       hintLeft: hr ? Math.round(hr.left) : -1, hintRight: hr ? Math.round(hr.right) : -1, hintTop: hr ? Math.round(hr.top) : -1, boxBottom: br ? Math.round(br.bottom) : -1, hintH: hr ? Math.round(hr.height) : 0,
       drLeft: Math.round(dd.left), drRight: Math.round(dd.right), sideways: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 };
   });
-  check('1 the REF box is labelled for a REF or a docket, in both languages', /REF# au Docket ya mteja/.test(f.label) && /REF# or docket/.test(f.label), f.label);
-  check('1 the line under the box says what a number there does, in Swahili and in English', /REF au docket ya mteja \(namba tu\): lalamiko litaonekana kwenye kadi ya mteja huyo, simu na portal/.test(f.hint)
-    && /Type the customer's REF or docket \(number only\): the complaint shows on that customer's card, phone and portal/.test(f.hint), f.hint);
+  check('1 the REF box is labelled for a REF or a docket, in the one language of the switch', /REF# or docket/.test(f.label) && !/au Docket/.test(f.label), f.label);
+  check('1 the line under the box says what a number there does', /Type the customer's REF or docket \(number only\): the complaint shows on that customer's card, phone and portal/.test(f.hint)
+    && !/lalamiko litaonekana/.test(f.hint), f.hint);
   check('1 the line stands under the box and inside the form at a phone\'s width: nothing is pushed sideways', f.hintTop >= f.boxBottom && f.hintLeft >= f.drLeft && f.hintRight <= f.drRight + 1 && f.hintH > 0 && !f.sideways, JSON.stringify(f));
   check('1 the box asks the phone for its number keys', f.mode === 'numeric', f.mode);
   // found in the first picture: with no size of its own the line was drawn at the page's body size, larger than the box it explains
@@ -140,7 +140,7 @@ await section('2 a docket', async () => {
   await shot('complaint-saved.png');
   const rows = await rowsOf();
   check('2 the complaint is saved once, under the docket\'s digits', rows.length === 1 && rows[0].ref === DOCKET && rows[0].complainant === 'MLALAMIKAJI WA KWANZA', JSON.stringify(rows.map(r => [r.ref, r.complainant])));
-  check('2 the message names the number and says the complaint shows on that customer\'s card', said.includes('Litaonekana kwenye kadi ya mteja mwenye REF au docket ' + DOCKET) && said.includes('It shows on the card of the customer with REF or docket ' + DOCKET), said);
+  check('2 the message names the number and says the complaint shows on that customer\'s card', said.includes('It shows on the card of the customer with REF or docket ' + DOCKET) && !said.includes('Litaonekana'), said);
   await page.waitForFunction(d => [...document.querySelectorAll('#view table tbody tr')].some(r => r.textContent.includes(d)), DOCKET, { timeout: 8000 });
   const listed = await page.evaluate(d => [...document.querySelectorAll('#view table tbody tr')].filter(r => r.textContent.includes(d)).length, DOCKET);
   check('2 the register lists it under that number', listed === 1, String(listed));
@@ -158,9 +158,9 @@ await section('3 the card', async () => {
   await page.waitForTimeout(500);
   const card = await page.evaluate(() => { const h = document.getElementById('hist'); const kids = h ? [...h.children].map(k => k.textContent.replace(/\s+/g, ' ').trim()) : []; return { kids, text: h ? h.textContent.replace(/\s+/g, ' ').trim() : '' }; });
   await shot('customer-card.png');
-  check('3 the card of the customer whose loan belongs to that docket carries the complaint', /Malalamiko \/ Complaint/.test(card.text) && card.text.includes('anasema alilipa na hakupewa risiti'), card.text);
+  check('3 the card of the customer whose loan belongs to that docket carries the complaint', /Complaint/.test(card.text) && card.text.includes('anasema alilipa na hakupewa risiti'), card.text);
   check('3 and it never names who filed it (Part 223)', card.text.length > 0 && !card.text.includes('MLALAMIKAJI WA KWANZA'), card.text);
-  check('3 the complaint stands ABOVE the history (the first thing on the card\'s history)', card.kids.length >= 2 && /Malalamiko \/ Complaint/.test(card.kids[0]) && card.kids.some((k, i) => i > 0 && k.includes('ameahidi kulipa wiki ijayo')), JSON.stringify(card.kids));
+  check('3 the complaint stands ABOVE the history (the first thing on the card\'s history)', card.kids.length >= 2 && /Complaint/.test(card.kids[0]) && card.kids.some((k, i) => i > 0 && k.includes('ameahidi kulipa wiki ijayo')), JSON.stringify(card.kids));
   check('3 the card asked for the customer\'s history ONCE', log.filter(f => f === 'comments').length === 1, log.join(','));
   await page.evaluate(() => closeDrawer());
   await page.waitForTimeout(250);
@@ -168,7 +168,7 @@ await section('3 the card', async () => {
   await page.waitForSelector('#hist');
   await page.waitForTimeout(900);
   const other = await page.evaluate(() => (document.getElementById('hist') || {}).textContent || '');
-  check('3 another customer\'s card carries no complaint', !/Malalamiko \/ Complaint/.test(other) && !other.includes('anasema alilipa'), other.replace(/\s+/g, ' ').slice(0, 200));
+  check('3 another customer\'s card carries no complaint', !/Complaint/.test(other) && !other.includes('anasema alilipa'), other.replace(/\s+/g, ' ').slice(0, 200));
   await page.evaluate(() => closeDrawer());
 });
 
@@ -176,10 +176,10 @@ await section('3 the card', async () => {
 await section('4 words and nothing', async () => {
   await openNew();
   const words = await save('MLALAMIKAJI WA PILI', 'hana namba', 'analalamika kuhusu huduma');
-  check('4 words in the box: saved, and the message says it shows on no customer\'s card', words.includes('Kisanduku cha REF hakina namba moja ya mteja: halitaonekana kwenye kadi ya mteja') && words.includes('The REF box does not hold one customer number: it shows on no customer\'s card'), words);
+  check('4 words in the box: saved, and the message says it shows on no customer\'s card', words.includes('The REF box does not hold one customer number: it shows on no customer\'s card') && !words.includes('Kisanduku'), words);
   await openNew();
   const none = await save('MLALAMIKAJI WA TATU', '', 'lalamiko bila namba');
-  check('4 no REF: saved, and the message says it shows on no customer\'s card', none.includes('Imehifadhiwa bila REF: halitaonekana kwenye kadi ya mteja yeyote') && none.includes('Saved with no REF: it shows on no customer\'s card'), none);
+  check('4 no REF: saved, and the message says it shows on no customer\'s card', none.includes('Saved with no REF: it shows on no customer\'s card') && !none.includes('Imehifadhiwa'), none);
   const rows = await rowsOf();
   check('4 the three complaints are in the register: the digits, the words as typed, and no REF', rows.length === 3 && rows.filter(r => r.ref === DOCKET).length === 1 && rows.filter(r => r.ref === 'hana namba').length === 1 && rows.filter(r => !r.ref).length === 1, JSON.stringify(rows.map(r => r.ref)));
 });

@@ -171,8 +171,8 @@ const CFB = 'Mteja aliridhika na ziara -- "asante" & karibu tena.';
     const boxes = await page.evaluate(() => ['#irOfb', '#irCfb'].map(s => { const el = document.querySelector(s); if (!el) return null;
       const lab = el.closest('.fld') && el.closest('.fld').querySelector('label'); const r = el.getBoundingClientRect();
       return { tag: el.tagName, label: lab ? lab.textContent : '', w: Math.round(r.width), h: Math.round(r.height), max: el.getAttribute('maxlength') }; }));
-    check('A2 the form has a box for the traveller\'s own assessment of the trip, marked required, in both languages', !!boxes[0] && boxes[0].tag === 'TEXTAREA' && /Tathmini yako/.test(boxes[0].label) && /Your own assessment/.test(boxes[0].label) && /\*/.test(boxes[0].label), JSON.stringify(boxes[0]));
-    check('A2 and a box for the feedback of the customer or the place visited, marked required, in both languages', !!boxes[1] && boxes[1].tag === 'TEXTAREA' && /Maoni ya mteja/.test(boxes[1].label) && /customer or (the )?place/i.test(boxes[1].label) && /\*/.test(boxes[1].label), JSON.stringify(boxes[1]));
+    check('A2 the form has a box for the traveller\'s own assessment of the trip, marked required, in the page\'s language', !!boxes[0] && boxes[0].tag === 'TEXTAREA' && !/Tathmini yako/.test(boxes[0].label) && /Your own assessment/.test(boxes[0].label) && /\*/.test(boxes[0].label), JSON.stringify(boxes[0]));
+    check('A2 and a box for the feedback of the customer or the place visited, marked required, in the page\'s language', !!boxes[1] && boxes[1].tag === 'TEXTAREA' && !/Maoni ya mteja/.test(boxes[1].label) && /customer or (the )?place/i.test(boxes[1].label) && /\*/.test(boxes[1].label), JSON.stringify(boxes[1]));
     check('A2 each box is big enough for a thumb and a sentence (a phone, 390 px wide), and takes what the server keeps (1,000 characters)', boxes.every(b => b && b.w >= 280 && b.h >= 44 && b.max === '1000'), JSON.stringify(boxes));
     const order = await page.evaluate(() => { const ids = ['irNotes', 'irOfb', 'irCfb', 'irP1', 'irSend']; const top = i => { const el = document.getElementById(i); return el ? el.getBoundingClientRect().top + window.scrollY + (document.getElementById('drawer') ? document.getElementById('drawer').scrollTop : 0) : null; };
       return ids.map(top); });
@@ -186,7 +186,7 @@ const CFB = 'Mteja aliridhika na ziara -- "asante" & karibu tena.';
     calls.length = 0; dialogs.length = 0;
     await page.click('#irSend');
     const t3 = await waitToast(page, /tathmini|assessment/i, 4000);
-    check('A3 Send with the boxes empty is refused on the page with the server\'s own sentence for the first box', /Andika tathmini yako mwenyewe ya safari hii\. \/ Write your own assessment of this trip\./.test(t3), t3);
+    check('A3 Send with the boxes empty is refused on the page with the server\'s own sentence for the first box', /Write your own assessment of this trip\./.test(t3) && !/Andika tathmini/.test(t3), t3);
     check('A3 nothing was sent, and no question about the photos was asked first', !names().includes('imprestRetire') && dialogs.length === 0, names().join(',') + ' | dialogs ' + dialogs.length);
     check('A3 the empty box is marked and takes the cursor', await page.evaluate(() => { const el = document.querySelector('#irOfb'); return !!el && document.activeElement === el && /bad|var\(--bad\)/.test(el.style.borderColor || ''); }));
     await page.evaluate(() => { const el = document.querySelector('#irWhy'); if (el) el.scrollIntoView({ block: 'center' }); });
@@ -203,7 +203,7 @@ const CFB = 'Mteja aliridhika na ziara -- "asante" & karibu tena.';
     calls.length = 0;
     await page.click('#irSend');
     const t3b = await waitToast(page, /maoni ya mteja|customer/i, 4000);
-    check('A3 with the first box filled, the second is asked for in the server\'s own sentence, and still nothing is sent', /Andika maoni ya mteja au mahali ulipotembelea\. \/ Write feedback from the customer or place you visited\./.test(t3b) && !names().includes('imprestRetire'), t3b);
+    check('A3 with the first box filled, the second is asked for in the server\'s own sentence, and still nothing is sent', /Write feedback from the customer or place you visited\./.test(t3b) && !/Andika maoni/.test(t3b) && !names().includes('imprestRetire'), t3b);
     check('A3 a box of blanks only is an empty box', await fillIf(page, '#irCfb', '   \n  ') && await (async () => { calls.length = 0; await page.click('#irSend'); await page.waitForTimeout(250); return !names().includes('imprestRetire'); })());
 
     // 4. both filled: filed
@@ -211,12 +211,12 @@ const CFB = 'Mteja aliridhika na ziara -- "asante" & karibu tena.';
     check('A4 both boxes could be typed into', f1 && f2, 'officer box ' + f1 + ', customer box ' + f2);
     calls.length = 0; dialogs.length = 0;
     await page.click('#irSend');
-    const t4 = await waitToast(page, /Retirement imewasilishwa/, 20000);
+    const t4 = await waitToast(page, /Retirement submitted/, 20000);
     const sent = calls.find(c => c[0] === 'imprestRetire');
     const ret = db._dump('imprest_retirements').find(x => x.request_id === id);
     const reqRow = db._dump('imprest_requests').find(x => x.id === id);
-    check('A4 with both filled and one receipt photo the retirement is FILED (the toast says so)', /Retirement imewasilishwa/.test(t4), t4 || '(no toast) last: ' + await toastText(page));
-    check('A4 the page asked once whether one photo of three is enough, then sent ONE request carrying both texts', dialogs.length === 1 && /1 kati ya 3/.test(dialogs[0]) && calls.filter(c => c[0] === 'imprestRetire').length === 1 && !!sent && sent[1].officerFeedback === OFB && sent[1].customerFeedback === CFB, JSON.stringify({ dialogs, sent: sent && { o: sent[1].officerFeedback, c: sent[1].customerFeedback } }));
+    check('A4 with both filled and one receipt photo the retirement is FILED (the toast says so)', /Retirement submitted/.test(t4) && !/imewasilishwa/.test(t4), t4 || '(no toast) last: ' + await toastText(page));
+    check('A4 the page asked once whether one photo of three is enough, then sent ONE request carrying both texts', dialogs.length === 1 && /1 of 3/.test(dialogs[0]) && !/kati ya/.test(dialogs[0]) && calls.filter(c => c[0] === 'imprestRetire').length === 1 && !!sent && sent[1].officerFeedback === OFB && sent[1].customerFeedback === CFB, JSON.stringify({ dialogs, sent: sent && { o: sent[1].officerFeedback, c: sent[1].customerFeedback } }));
     check('A4 the server stored both texts exactly as typed (markup as text), with the photo', !!ret && ret.officer_feedback === OFB && ret.customer_feedback === CFB && ret.photo_count === 1 && db._dump('imprest_photos').filter(p => p.request_id === id).length === 1, JSON.stringify(ret && { o: ret.officer_feedback, c: ret.customer_feedback, n: ret.photo_count }));
     check('A4 the request is retired: its actual total and balance are on it', !!reqRow && reqRow.retire_total === 20000 && reqRow.retire_balance === 0 && !!reqRow.retired_at, JSON.stringify(reqRow && { t: reqRow.retire_total, b: reqRow.retire_balance }));
     await page.waitForTimeout(700);
@@ -233,9 +233,9 @@ const CFB = 'Mteja aliridhika na ziara -- "asante" & karibu tena.';
     check('E8 with the retirement filed the request form takes a new trip and its Submit button is open', typed && open2, 'typed ' + typed + ', open ' + open2 + ' | ' + await page.evaluate(() => (document.querySelector('#imqWhy') || {}).textContent || ''));
     calls.length = 0;
     if (open2) await page.click('#imqSend');
-    const t8 = await waitToast(page, /Ombi limetumwa/, 15000);
+    const t8 = await waitToast(page, /Request sent/, 15000);
     const rowsNow = db._dump('imprest_requests');
-    check('E8 and the new request is filed (pending), so the traveller is no longer stuck', /Ombi limetumwa/.test(t8) && rowsNow.length === before + 1 && rowsNow.some(r => r.status === 'pending' && r.destination === 'DODOMA'), t8 || '(no toast) rows ' + rowsNow.length);
+    check('E8 and the new request is filed (pending), so the traveller is no longer stuck', /Request sent/.test(t8) && !/Ombi/.test(t8) && rowsNow.length === before + 1 && rowsNow.some(r => r.status === 'pending' && r.destination === 'DODOMA'), t8 || '(no toast) rows ' + rowsNow.length);
   }
   await page.close();
 }
@@ -271,9 +271,9 @@ const CFB = 'Mteja aliridhika na ziara -- "asante" & karibu tena.';
     await page.waitForFunction(() => { const v = document.querySelector('#irV1'); return v && /KB/.test(v.textContent); }, null, { timeout: 25000 }).catch(() => {});
     calls.length = 0;
     await page.click('#irSend');
-    const t6 = await waitToast(page, /Retirement imewasilishwa/, 20000);
+    const t6 = await waitToast(page, /Retirement submitted/, 20000);
     const reqRow = db._dump('imprest_requests').find(x => x.id === id);
-    check('B6 and the retirement is filed exactly as before the feedback existed', /Retirement imewasilishwa/.test(t6) && !!reqRow && reqRow.retire_total === 20000, t6 || '(no toast) last: ' + await toastText(page));
+    check('B6 and the retirement is filed exactly as before the feedback existed', /Retirement submitted/.test(t6) && !!reqRow && reqRow.retire_total === 20000, t6 || '(no toast) last: ' + await toastText(page));
   }
   await page.close();
 }

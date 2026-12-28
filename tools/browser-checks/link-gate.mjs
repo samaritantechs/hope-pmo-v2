@@ -9,7 +9,7 @@
      1. NOTHING PICKED (the default): a browser signs in at the portal with a team code and registers at HOPE Calls exactly as before, and the Settings card says so;
      2. THE ADMIN PICKS A ROLE ON THE SETTINGS CARD: the card sits right under "Mfumo kwa watumiaji wote", a role that can open Settings cannot be ticked, Save asks first,
         the row is saved as the roles' own spellings and the save is on the audit record;
-     3. A BROWSER OF THE PICKED ROLE IS TURNED AWAY AT LOGIN, in both languages, with the way to the app: the portal's sign-in (no code is kept), an open tab's next request
+     3. A BROWSER OF THE PICKED ROLE IS TURNED AWAY AT LOGIN, in the page's language (the portal opens in English; HOPE Calls says both), with the way to the app: the portal's sign-in (no code is kept), an open tab's next request
         (the page says it once and drops the code), a stored code at load, HOPE Calls' sign-in (nobody is registered), HOPE Calls' boot of a browser handset that was
         registered before the pick, and the launcher (HOPE Live is gone: its old address is the front door); AND A HOPE CALLS BROWSER TAB THAT IS OPEN IS PUT OUT at its next ping and at its next list
         ("so even already logged in roles, if i add them at app only they'll get kicked out from web access"): what the browser remembers goes, it lands on the
@@ -175,6 +175,7 @@ const usersNow = () => db._dump('call_users').length;
 const pickedRow = () => (db._dump('settings').find(r => r.key === G.LINK_KEY) || {}).value;
 const SW = /Cheo chako kinaingia kwa app ya HOPE Calls tu, si kwa kiungo cha wavuti/, EN = /Your role signs in through the installed HOPE Calls app only, not through the web link/;
 const saidBoth = (t, what) => check(what + ': the words, in both languages, and nothing else in front of them', SW.test(t) && EN.test(t) && !/^\s*Error:/.test(t), t);
+const saidInEnglish = (t, what) => check(what + ': the words, in the portal\'s language alone, and nothing else in front of them', EN.test(t) && !SW.test(t) && !/^\s*Error:/.test(t), t);
 
 /* ------------------------------------------------------------------------------------------------ 1. nothing picked */
 const cP1 = await ctxOf('browser officer (portal, will make a request)'), pP1 = await pageOf(cP1);
@@ -206,8 +207,8 @@ let card = await pA.evaluate(() => {
   return { prev: prev ? prev.innerText.slice(0, 80) : '', state: (document.getElementById('lrState') || {}).textContent || '', text: c.innerText.replace(/\s+/g, ' '),
     boxes: [...c.querySelectorAll('input.lrcb')].map(b => [b.value, b.checked, b.disabled]) };
 });
-check('2 the card is on Settings, right under "Mfumo kwa watumiaji wote / The system, for everybody"', !!card && /Mfumo kwa watumiaji wote/.test(card.prev), card && card.prev);
-check('2 it says NOTHING PICKED, and offers a tick for every role', !!card && /HAKUNA KILICHOCHAGULIWA \/ NOTHING PICKED/.test(card.state) && card.boxes.length === 5, card && JSON.stringify(card.boxes));
+check('2 the card is on Settings, right under "The system, for everybody"', !!card && /The system, for everybody/.test(card.prev), card && card.prev);
+check('2 it says NOTHING PICKED, and offers a tick for every role', !!card && /NOTHING PICKED/.test(card.state) && !/HAKUNA/.test(card.state) && card.boxes.length === 5, card && JSON.stringify(card.boxes));
 check('2 a role that can open Settings (ADMIN, and a role ticked for Settings) cannot be ticked; the others can',
   !!card && card.boxes.every(b => (b[0] === 'ADMIN' || b[0] === 'OPERATIONS') === b[2]) && card.boxes.every(b => b[1] === false), card && JSON.stringify(card.boxes));
 check('2 it says in plain words what it cannot stop', !!card && /does not stop a person who deliberately forges a request/.test(card.text));
@@ -220,7 +221,7 @@ await pA.waitForTimeout(400);
 card = await pA.evaluate(() => ({ state: (document.getElementById('lrState') || {}).textContent || '', boxes: [...document.querySelectorAll('#lrCard input.lrcb')].map(b => [b.value, b.checked, b.disabled]) }));
 check('2 Save asks first, naming the role being added', pA.dialogs.length === 1 && /FIELD OFFICER/.test(pA.dialogs[0]), JSON.stringify(pA.dialogs));
 check('2 the row is saved as the role\'s own spelling', pickedRow() === '["FIELD OFFICER"]', String(pickedRow()));
-check('2 the card is drawn again from the server: 1 ROLE APP ONLY, FIELD OFFICER ticked', /VYEO 1 KWA APP TU \/ 1 ROLE APP ONLY/.test(card.state) && card.boxes.some(b => b[0] === 'FIELD OFFICER' && b[1]), JSON.stringify(card));
+check('2 the card is drawn again from the server: 1 ROLE APP ONLY, FIELD OFFICER ticked', /1 ROLE APP ONLY/.test(card.state) && !/VYEO/.test(card.state) && card.boxes.some(b => b[0] === 'FIELD OFFICER' && b[1]), JSON.stringify(card));
 await new Promise(r => setTimeout(r, 150));
 check('2 the save is on the audit record, under the admin\'s name', db._dump('audit_log').some(a => (a.fn || a.action) === 'linkRolesSet' && /THE ADMIN/.test(JSON.stringify(a))), JSON.stringify(db._dump('audit_log').slice(-2)));
 if (process.env.SHOTS) await pA.locator('#lrCard').screenshot({ path: path.join(process.env.SHOTS, 'link-2-settings-saved.png') }).catch(() => {});
@@ -230,7 +231,7 @@ if (process.env.SHOTS) await pA.locator('#lrCard').screenshot({ path: path.join(
 const c3a = await ctxOf('browser officer (fresh, portal)'), p3a = await pageOf(c3a);
 st = await portalSignIn(p3a, 'KON123');
 check('3a the portal\'s sign-in turns the browser away and keeps the sign-in box', !st.entered && st.boxShown && st.stored === '', JSON.stringify(st));
-saidBoth(st.err, '3a the sign-in box');
+saidInEnglish(st.err, '3a the sign-in box');
 check('3a with the way to the app: the release address every installed app asks for, and no other', !!st.link && st.link.shown && st.link.href === APK, JSON.stringify(st.link));
 await shot(p3a, 'link-3a-portal-signin.png');
 // 3b an open tab's next request
@@ -238,7 +239,7 @@ await pP1.evaluate(() => { try { go('followup'); } catch (e) {} });
 await pP1.waitForFunction(() => /HOPE Calls app only/.test(document.body.innerText), null, { timeout: 12000 }).catch(() => {});
 await pP1.waitForTimeout(600);
 st = await portalState(pP1);
-saidBoth(st.body, '3b an open portal tab, at its next request');
+saidInEnglish(st.body, '3b an open portal tab, at its next request');
 check('3b the page drops the stored code and offers the app', st.stored === '' && !!st.link && st.link.shown && st.link.href === APK, JSON.stringify({ stored: st.stored, link: st.link }));
 check('3b it is NOT the closed-system page', !/Mfumo umefungwa/.test(st.body), st.body);
 await shot(pP1, 'link-3b-portal-open-tab.png');
@@ -247,7 +248,7 @@ await portalOpen(pP2);
 await pP2.waitForFunction(() => ((document.getElementById('inErr') || {}).textContent || '').trim().length > 0, null, { timeout: 12000 }).catch(() => {});
 st = await portalState(pP2);
 check('3c a stored code is turned away at load: the sign-in box, the code forgotten', !st.entered && st.boxShown && st.stored === '', JSON.stringify(st));
-saidBoth(st.err, '3c a stored code at load');
+saidInEnglish(st.err, '3c a stored code at load');
 // 3d HOPE Calls' sign-in, in a fresh browser
 const before = usersNow();
 const c3d = await ctxOf('browser officer (fresh, HOPE Calls)', { phone: true, ua: UA_PHONE }), p3d = await pageOf(c3d);
@@ -352,7 +353,7 @@ cs = await callRegister(p5c, { phone: '0712000006', staffId: 'DFO/008/2026', pas
 check('5 a page from before the rule, in a browser: HOPE Calls turns it away, nobody registered', !cs.entered && usersNow() === n5 && SW.test(cs.err), JSON.stringify(cs));
 const p5c2 = await pageOf(c5c);
 st = await portalSignIn(p5c2, 'KON123');
-check('5 a page from before the rule, in a browser: the portal turns it away', !st.entered && SW.test(st.err), JSON.stringify(st));
+check('5 a page from before the rule, in a browser: the portal turns it away', !st.entered && EN.test(st.err) && !SW.test(st.err), JSON.stringify(st));
 
 /* ------------------------------------------------------------------------------------------------ 6. roles that are not picked, and the admin */
 const c6 = await ctxOf('browser GMO'), p6 = await pageOf(c6);

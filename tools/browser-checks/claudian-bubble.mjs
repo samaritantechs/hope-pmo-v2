@@ -988,7 +988,7 @@ await section('D174 (contacts, who is who, whole answers)', async () => {
 
 await section('B (settings)', async () => {
   setting('CLAUDIAN_AI', 'OFF'); setting('CLAUDIAN_USER_DAILY', '20'); setting('CLAUDIAN_ALL_DAILY', '2000'); C.noteClaudianSettingsWritten(db);
-  const { page, ctx } = await portal('B1');
+  const { page, ctx } = await portal('B1', { lang: 'en' });        // Settings is read in English: one language at a time (handbook Part 343)
   await page.evaluate(() => go('settings'));
   const card = await until(page, () => { const c = document.getElementById('cpCard'); return c && /Haijaonyeshwa|READY QUESTIONS ONLY/.test((document.getElementById('cpState') || {}).textContent || ''); }, null, 12000);
   check('B1 Settings has the helper\'s card, filled with the server\'s own reading', card);
@@ -1000,7 +1000,7 @@ await section('B (settings)', async () => {
   await page.click('#cpToggle');
   await until(page, () => /AI ON/.test(document.getElementById('cpState').textContent));
   t = await text();
-  check('B2 the one button switches the AI on: the settings row says ON, and with no key on the host the chip says so', settingRow('CLAUDIAN_AI') === 'ON' && /AI IMEWASHWA, HAKUNA UFUNGUO \/ AI ON, NO KEY/.test(t) && /Zima AI/.test(t), settingRow('CLAUDIAN_AI') + ' | ' + t.slice(0, 160));
+  check('B2 the one button switches the AI on: the settings row says ON, and with no key on the host the chip says so', settingRow('CLAUDIAN_AI') === 'ON' && /AI ON, NO KEY/.test(t) && /Turn the AI OFF/.test(t), settingRow('CLAUDIAN_AI') + ' | ' + t.slice(0, 160));
   await page.click('#cpToggle');
   await until(page, () => /READY QUESTIONS ONLY/.test(document.getElementById('cpState').textContent));
   check('B2 and the same button switches it off again', settingRow('CLAUDIAN_AI') === 'OFF');
@@ -1041,30 +1041,30 @@ await section('B5 (test button)', async () => {
   const reset = (mode, withKey = true) => { TP.mode = mode; C.resetClaudianForTests(); C.setClaudianClientForTests(tclient); if (withKey) process.env.ANTHROPIC_API_KEY = 'sk-test-browser-must-never-appear'; else delete process.env.ANTHROPIC_API_KEY; };
   setting('CLAUDIAN_AI', 'ON'); setting('CLAUDIAN_USER_DAILY', '20'); setting('CLAUDIAN_ALL_DAILY', '2000'); C.noteClaudianSettingsWritten(db);
   reset('ok', false);
-  const { page, ctx } = await portal('B5a');
+  const { page, ctx } = await portal('B5a', { lang: 'en' });
   await page.evaluate(() => go('settings'));
   await until(page, () => { const c = document.getElementById('cpCard'); return c && /AI ON|AI IMEWASHWA/.test((document.getElementById('cpState') || {}).textContent || ''); }, null, 12000);
   const box = () => page.evaluate(() => { const b = document.getElementById('cpTestBox'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
-  const press = async (want) => { await page.click('#cpTest'); await until(page, w => { const b = document.getElementById('cpTestBox'); return b && !/Inajaribu/.test(b.textContent) && (!w || new RegExp(w).test(b.textContent)); }, want, 8000); return box(); };
-  check('B5 the card has the test button, marked temporary, enabled once the state has arrived', await page.evaluate(() => { const b = document.getElementById('cpTest'); return !!b && !b.disabled && /Jaribu AI \(ya muda\) \/ Test the AI \(temporary\)/.test(b.textContent); }));
+  const press = async (want) => { await page.click('#cpTest'); await until(page, w => { const b = document.getElementById('cpTestBox'); return b && !/Inajaribu|Testing/.test(b.textContent) && (!w || new RegExp(w).test(b.textContent)); }, want, 8000); return box(); };
+  check('B5 the card has the test button, marked temporary, enabled once the state has arrived', await page.evaluate(() => { const b = document.getElementById('cpTest'); return !!b && !b.disabled && /^Test the AI \(temporary\)$/.test(b.textContent.trim()); }));
   check('B5 there is no result box before the first press', (await box()) === '');
   // no key on this host: nothing is sent, and the host is named
   let t = await press('no ANTHROPIC_API_KEY|haina ufunguo');
-  check('B5 NO KEY: the result says this host has no key, nothing was sent, and it names the host (not Vercel here)', /Seva hii haina ufunguo \/ This host has no ANTHROPIC_API_KEY/.test(t) && /Nothing was sent/.test(t) && /not Vercel/.test(t) && /Environment Variables, Production na Preview/.test(t) && TP.calls === 0, t.slice(0, 400));
+  check('B5 NO KEY: the result says this host has no key, nothing was sent, and it names the host (not Vercel here)', /This host has no ANTHROPIC_API_KEY/.test(t) && /Nothing was sent/.test(t) && /not Vercel/.test(t) && /Environment Variables, Production and Preview/.test(t) && TP.calls === 0, t.slice(0, 400));
   check('B5 and it is a failure to the eye (red chip)', await page.evaluate(() => !!document.querySelector('#cpTestBox .chip.bad')));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-test-nokey.png'), fullPage: false });
   // a key and a provider that answers
   reset('ok');
-  t = await press('AI inajibu');
-  check('B5 ANSWERED: the result says the AI answers, with the model, the time, the tokens and the answer', /AI inajibu \/ The AI answers/.test(t) && /claude-haiku-5-5/.test(t) && /5700 ndani \/ in, 4 nje \/ out/.test(t) && /“OK”/.test(t) && TP.calls === 1, t.slice(0, 400));
+  t = await press('The AI answers');
+  check('B5 ANSWERED: the result says the AI answers, with the model, the time, the tokens and the answer', /The AI answers/.test(t) && /claude-haiku-5-5/.test(t) && /5700 in, 4 out/.test(t) && /“OK”/.test(t) && TP.calls === 1, t.slice(0, 400));
   check('B5 and it is a success to the eye (green chip)', await page.evaluate(() => !!document.querySelector('#cpTestBox .chip.ok')));
   check('B5 the request the provider was sent is the helper\'s own: Haiku 5.5, thinking off, effort low, one cached system block, no sampling settings', TP.last && TP.last.model === 'claude-haiku-5-5' && TP.last.thinking.type === 'disabled' && TP.last.output_config.effort === 'low' && TP.last.system[0].cache_control.type === 'ephemeral' && !('temperature' in TP.last) && !('tools' in TP.last), JSON.stringify(TP.last && Object.keys(TP.last)));
   check('B5 the key is nowhere on the page', !(await page.evaluate(() => document.documentElement.outerHTML)).includes('must-never-appear'));
-  check('B5 the chip now says the AI is on with a key (the state came back with the result)', await page.evaluate(() => /AI IMEWASHWA \/ AI ON$/.test((document.getElementById('cpState') || {}).textContent.trim())), await page.evaluate(() => (document.getElementById('cpState') || {}).textContent));
+  check('B5 the chip now says the AI is on with a key (the state came back with the result)', await page.evaluate(() => /AI ON$/.test((document.getElementById('cpState') || {}).textContent.trim())), await page.evaluate(() => (document.getElementById('cpState') || {}).textContent));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-test-ok.png'), fullPage: false });
   // pressed again at once: told to wait, nothing sent
   t = await press('Subiri|Wait 5 seconds');
-  check('B5 PRESSED AGAIN AT ONCE: told to wait five seconds, and nothing more was sent', /Subiri sekunde 5 kisha bonyeza tena \/ Wait 5 seconds and press again/.test(t) && TP.calls === 1, t);
+  check('B5 PRESSED AGAIN AT ONCE: told to wait five seconds, and nothing more was sent', /Wait 5 seconds and press again/.test(t) && TP.calls === 1, t);
   // a repaint (a table search) keeps the result and the button still works
   await page.evaluate(() => { var q = document.getElementById('q') || document.querySelector('input[type=search]'); if (q) { q.value = 'zzz'; q.dispatchEvent(new Event('input', { bubbles: true })); } else { paint(true); } });
   await page.waitForTimeout(300);
@@ -1072,15 +1072,15 @@ await section('B5 (test button)', async () => {
   // each refusal, in words, with the provider's own
   reset('401');
   t = await press('refused the key');
-  check('B5 REFUSED KEY (401): the result says so with the status, the error type, the request id and the provider\'s words; the card\'s last problem says it too', /Mtoa huduma amekataa ufunguo \/ The provider refused the key/.test(t) && /Hali \/ Status: 401/.test(t) && /authentication_error/.test(t) && /req_011BROWSER/.test(t) && /invalid x-api-key/.test(t)
+  check('B5 REFUSED KEY (401): the result says so with the status, the error type, the request id and the provider\'s words; the card\'s last problem says it too', /The provider refused the key/.test(t) && /Status: 401/.test(t) && /authentication_error/.test(t) && /req_011BROWSER/.test(t) && /invalid x-api-key/.test(t)
     && /Last problem: the provider refused the key/.test(await text_()), t.slice(0, 400));
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'claudian-test-refused.png'), fullPage: false });
   reset('429');
   t = await press('Limit or credit');
-  check('B5 LIMIT OR CREDIT (429): said, with where to look', /Kikomo au mkopo \/ Limit or credit/.test(t) && /Billing/.test(t) && /Hali \/ Status: 429/.test(t), t.slice(0, 300));
+  check('B5 LIMIT OR CREDIT (429): said, with where to look', /Limit or credit/.test(t) && /Billing/.test(t) && /Status: 429/.test(t), t.slice(0, 300));
   reset('400');
   t = await press('rejects our request');
-  check('B5 OUR REQUEST REJECTED (400): said, with the provider\'s words', /Mtoa huduma hakubali ombi letu \/ The provider rejects our request/.test(t) && /thinking is not supported/.test(t), t.slice(0, 300));
+  check('B5 OUR REQUEST REJECTED (400): said, with the provider\'s words', /The provider rejects our request/.test(t) && /thinking is not supported/.test(t), t.slice(0, 300));
   // what a provider says is text, never markup
   reset('evil');
   t = await press('did not answer');
@@ -1403,7 +1403,7 @@ await section('R2 (the server refuses the code: "you have been signed out" forge
   setting('CLAUDIAN_AI', 'OFF'); C.noteClaudianSettingsWritten(db); C.resetClaudianForTests(); seen.claudian.length = 0;
   seen.brand = true;                                         // the normal page: brand.js is loaded (HOPESession exists)
   try {
-    const { page, ctx } = await portal('R2');
+    const { page, ctx } = await portal('R2', { lang: 'en' });     // the words of the sign-out are read in English (in Swahili the page says its Swahili line alone)
     check('R2 setup: the page has the system\'s one sign-out (HOPESession)', await page.evaluate(() => typeof window.HOPESession === 'object'));
     await page.evaluate(() => localStorage.setItem('hopeCode', 'ADM'));
     await tap(page);

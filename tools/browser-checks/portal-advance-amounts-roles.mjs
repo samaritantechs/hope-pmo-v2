@@ -162,10 +162,10 @@ async function finance(viewport, L) {
     check(L + ': the role box fits the screen width', sel.right <= sel.vw + 1, JSON.stringify(sel));
     const rb = await roleBox(page);
     check(L + ': the role box lists the general list first, then every role of Roles & access', rb && same(rb.options.map(o => o.value), ['', 'ADMIN', 'CUSTOMER SERVICE', 'FIELD OFFICER', 'GMO', 'MANAGEMENT', 'MANAGER', 'TEMP ROLE']), JSON.stringify(rb && rb.options.map(o => o.value)));
-    check(L + ': it opens on the general list', rb && rb.value === '' && rb.options[0].text === 'Orodha ya jumla / General list', rb && rb.options[0].text);
+    check(L + ': it opens on the general list', rb && rb.value === '' && rb.options[0].text === 'General list', rb && rb.options[0].text);
     check(L + ': no role is marked as having its own list, at first', rb && rb.options.slice(1).every(o => o.text === o.value), JSON.stringify(rb && rb.options.map(o => o.text)));
     check(L + ': the boxes hold the general list, and Update waits for a change', same(await boxes(page), ['60000', '90000']) && (await saveOff(page)) === true, JSON.stringify(await boxes(page)));
-    check(L + ': the button says Update', /Sasisha \/ Update/.test(await page.$eval('#advAmtSave', b => b.textContent)));
+    check(L + ': the button says Update', /Update/.test(await page.$eval('#advAmtSave', b => b.textContent)));
     check(L + ': the general list cannot be taken off', !(await hasClear(page)));
     await shot(page, '#advAmtCard', L.replace(/\s+/g, '-') + '-1-general');
   });
@@ -193,7 +193,7 @@ async function finance(viewport, L) {
     check(L + ': the toast names the role and the amounts', /Saved \(MANAGER\): 100,000, 300,000\./.test(await toastText(page)), await toastText(page));
     const rb = await roleBox(page);
     check(L + ': the card comes back on the same role', rb && rb.value === 'MANAGER', rb && rb.value);
-    check(L + ': the role box now marks the manager as having its own list', rb && rb.options.find(o => o.value === 'MANAGER').text === 'MANAGER · yake / own', rb && rb.options.find(o => o.value === 'MANAGER').text);
+    check(L + ': the role box now marks the manager as having its own list', rb && rb.options.find(o => o.value === 'MANAGER').text === 'MANAGER · own', rb && rb.options.find(o => o.value === 'MANAGER').text);
     check(L + ': the boxes hold the saved list, Update is off, and the list can be taken off again', same(await boxes(page), ['100000', '300000']) && (await saveOff(page)) === true && (await hasClear(page)));
     check(L + ': the card says the role has a list of its own', /Role MANAGER has a list of its own/.test(await cardText(page)));
     await shot(page, '#advAmtCard', L.replace(/\s+/g, '-') + '-2-manager-own');
@@ -210,7 +210,7 @@ async function finance(viewport, L) {
     check(L + ': both roles have their lists in the database', setting('ADVANCE_AMOUNTS_BY_ROLE') === '{"FIELD OFFICER":[30000,45000],"MANAGER":[100000,300000]}', String(setting('ADVANCE_AMOUNTS_BY_ROLE')));
     const rb = await roleBox(page);
     check(L + ': the card stays on the field officers, and both roles are marked as having their own list', rb && rb.value === 'FIELD OFFICER'
-      && ['FIELD OFFICER', 'MANAGER'].every(r => rb.options.find(o => o.value === r).text === r + ' · yake / own') && rb.options.find(o => o.value === 'GMO').text === 'GMO');
+      && ['FIELD OFFICER', 'MANAGER'].every(r => rb.options.find(o => o.value === r).text === r + ' · own') && rb.options.find(o => o.value === 'GMO').text === 'GMO');
     // THE LONGEST LABEL FITS THE BOX (a phone's box cuts a long one): the widest text the box can show, measured in the box's own font, against the room inside it
     await page.selectOption('#advAmtRole', 'CUSTOMER SERVICE');
     await page.waitForTimeout(150);
@@ -369,7 +369,7 @@ async function requests() {
     // a name whose request for this month is already filed: the month's notice, and no amount to pick
     await page.selectOption('select[data-arg="staffId"]', ASHA);
     await page.waitForFunction(() => /already sent/.test(document.body.textContent || ''), null, { timeout: 6000 }).catch(() => {});
-    check('admin: a name that already asked this month is shown the notice and no amount box', (await page.$('#advAmount')) === null && /A request for this month was already sent/.test(await page.evaluate(() => document.body.textContent)));
+    check('admin: a name that already asked this month is shown the notice and no amount box', (await page.$('#advAmount')) === null && /A request for this month \([\d-]+\) was already sent/.test(await page.evaluate(() => document.body.textContent)));
     check('admin: no script error', errs.length === 0, errs.join(' | '));
     await page.close();
   });
@@ -409,7 +409,7 @@ async function markup() {
     await page.waitForTimeout(300);
     const rb = await roleBox(page);
     const opt = rb && rb.options.find(o => o.value === ROLE);
-    check('markup: the role is offered under its own letters, marked as having its own list', !!opt && opt.text === ROLE + ' \u00b7 yake / own', JSON.stringify(opt));
+    check('markup: the role is offered under its own letters, marked as having its own list', !!opt && opt.text === ROLE + ' · own', JSON.stringify(opt));
     check('markup: no element is made from the name in the role box', (await made(page)) === 0);
     await page.selectOption('#advAmtRole', ROLE);
     await page.waitForTimeout(150);
@@ -489,7 +489,7 @@ async function secondRead(viewport, L) {
     await page.waitForSelector('#advAmtCard', { timeout: 8000 });
     await page.waitForTimeout(300);
     const bad = await page.$eval('#advAmtRolesBad', el => { const r = el.getBoundingClientRect(); return { t: el.textContent, right: r.right, vw: window.innerWidth }; }).catch(() => null);
-    check(L + ': the card says the row cannot be read, and that every role is on the general list', !!bad && /ADVANCE_AMOUNTS_BY_ROLE\) cannot be read: every role is on the general list/.test(bad.t) && /haisomeki/.test(bad.t), bad && bad.t.slice(0, 120));
+    check(L + ': the card says the row cannot be read, and that every role is on the general list', !!bad && /ADVANCE_AMOUNTS_BY_ROLE\) cannot be read: every role is on the general list/.test(bad.t) && !/haisomeki/.test(bad.t), bad && bad.t.slice(0, 120));
     check(L + ': the line fits the screen width', !!bad && bad.right <= bad.vw + 1, JSON.stringify(bad && { right: bad.right, vw: bad.vw }));
     await shot(page, '#advAmtCard', L.replace(/\s+/g, '-') + '-14-unreadable');
     await page.selectOption('#advAmtRole', 'FIELD OFFICER');
@@ -498,7 +498,7 @@ async function secondRead(viewport, L) {
     st.accept = false;                                       // the person says No
     await page.click('#advAmtSave');
     await page.waitForTimeout(300);
-    check(L + ': Update asks first, in both languages', dialogs.length === 1 && /cannot be read\. Saving starts that row afresh with the list of FIELD OFFICER alone/.test(dialogs[0]) && /haisomeki/.test(dialogs[0]), JSON.stringify(dialogs));
+    check(L + ': Update asks first, in the page\'s language', dialogs.length === 1 && /cannot be read\. Saving starts that row afresh with the list of FIELD OFFICER alone/.test(dialogs[0]) && !/haisomeki/.test(dialogs[0]), JSON.stringify(dialogs));
     check(L + ': No sends nothing and the row is as the hand left it', SENT.length === 0 && setting('ADVANCE_AMOUNTS_BY_ROLE') === TYPO && (await saveOff(page)) === false, JSON.stringify(SENT));
     st.accept = true;                                        // the person says Yes
     await page.click('#advAmtSave');

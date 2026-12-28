@@ -118,7 +118,7 @@ let page = await open();
 // ---- 1. the form
 await page.click('#newDeduction'); await page.waitForSelector('#ddSave');
 check('1 the form opens with ONE customer row (name and REF NO) and one staff row', (await rowsInDrawer(page, 'ded-cust')) === 1 && (await rowsInDrawer(page, 'ded-staff')) === 1);
-check('1 there is a button to add another customer, and one to add another staff', await page.evaluate(() => /Ongeza mteja mwingine \/ Add another customer/.test((document.getElementById('ddAddCust') || {}).textContent || '') && !!document.getElementById('ddAdd')));
+check('1 there is a button to add another customer, and one to add another staff', await page.evaluate(() => /Add another customer/.test((document.getElementById('ddAddCust') || {}).textContent || '') && !!document.getElementById('ddAdd')));
 check('1 the old single boxes are gone (one customer is a row of the list)', await page.evaluate(() => !document.getElementById('ddCust') && !document.getElementById('ddRef')));
 await page.click('#ddAddCust'); await page.click('#ddAddCust');
 check('1 pressing Add another customer twice makes three rows', (await rowsInDrawer(page, 'ded-cust')) === 3);
@@ -130,7 +130,7 @@ await page.evaluate(() => document.querySelectorAll('#drawer .dcRm')[2].click())
 check('1 a row can be taken off', (await rowsInDrawer(page, 'ded-cust')) === 2);
 await page.evaluate(() => { document.querySelectorAll('#drawer .dcRm')[1].click(); });
 await page.evaluate(() => { document.querySelectorAll('#drawer .dcRm')[0].click(); });
-check('1 the LAST customer row cannot be removed, and it says so', (await rowsInDrawer(page, 'ded-cust')) === 1 && /Angalau mteja mmoja/.test(await toastOf(page)), await toastOf(page));
+check('1 the LAST customer row cannot be removed, and it says so', (await rowsInDrawer(page, 'ded-cust')) === 1 && /At least one customer/.test(await toastOf(page)) && !/Angalau/.test(await toastOf(page)), await toastOf(page));
 await page.click('#ddAddCust'); await page.click('#ddAddCust');
 await fillCust(page, 0, 'CUSTOMER A', '9900000001'); await fillCust(page, 1, 'CUSTOMER B', '9900000002'); await fillCust(page, 2, 'CUSTOMER C', '9900000003');
 await fillStaff(page, 0, 'STAFF ONE', '1500', '120000'); await page.click('#ddAdd'); await fillStaff(page, 1, 'STAFF TWO', '0', '60000');
@@ -138,10 +138,10 @@ await fillRest(page);
 // ---- 2. half a customer is said and nothing is sent
 await fillCust(page, 1, 'CUSTOMER B', '');
 await page.click('#ddSave'); await page.waitForTimeout(300);
-check('2 a customer with a name and no REF NO is said, and nothing is sent', SENT.length === 0 && /Kila mteja anahitaji jina na REF NO/.test(await toastOf(page)) && stored().length === 0, await toastOf(page));
+check('2 a customer with a name and no REF NO is said, and nothing is sent', SENT.length === 0 && /Every customer needs a name and a REF NO/.test(await toastOf(page)) && !/Kila mteja/.test(await toastOf(page)) && stored().length === 0, await toastOf(page));
 await fillCust(page, 1, '', '9900000002');
 await page.click('#ddSave'); await page.waitForTimeout(300);
-check('2 a customer with a REF NO and no name is said too, and nothing is sent', SENT.length === 0 && /Kila mteja anahitaji jina na REF NO/.test(await toastOf(page)));
+check('2 a customer with a REF NO and no name is said too, and nothing is sent', SENT.length === 0 && /Every customer needs a name and a REF NO/.test(await toastOf(page)));
 await fillCust(page, 1, 'CUSTOMER B', '9900000002');
 
 // ---- 4. ONE PRESS, ONE CASE: a slow server, sixteen presses
@@ -149,7 +149,7 @@ DELAY = 1200;
 await page.evaluate(() => { document.getElementById('ddSave').click(); });
 await page.waitForTimeout(150);
 const during = await page.evaluate(() => { const b = document.getElementById('ddSave'); return { off: b.disabled, label: b.textContent }; });
-check('4 while the save is on its way the button is OFF and says it is saving', during.off === true && /Inahifadhi… \/ Saving…/.test(during.label), JSON.stringify(during));
+check('4 while the save is on its way the button is OFF and says it is saving', during.off === true && /Saving…/.test(during.label), JSON.stringify(during));
 await page.evaluate(() => { const b = document.getElementById('ddSave'); for (let i = 0; i < 8; i++) b.click(); for (let i = 0; i < 7; i++) b.onclick(); });   // the button AND the handler called as if it were not switched off
 await page.waitForTimeout(100);
 await page.waitForFunction(() => document.getElementById('drawerBg').style.display === 'none', null, { timeout: 8000 });
@@ -159,7 +159,7 @@ check('4 the request carries the three customers, in the order typed, and no old
 let rows = stored();
 check('4 the register holds ONE case of two lines', rows.length === 2 && new Set(rows.map(r => r.case_id)).size === 1, rows.length + ' lines, ' + new Set(rows.map(r => r.case_id)).size + ' cases');
 check('3 every customer and every REF NO is in the two cells of every line, in the order typed', rows.every(r => r.customer === 'CUSTOMER A, CUSTOMER B, CUSTOMER C' && r.ref === '9900000001, 9900000002, 9900000003'), JSON.stringify(rows.map(r => [r.customer, r.ref])));
-check('4 the form is closed and the toast says the case was saved with its customers', await page.evaluate(() => document.getElementById('drawerBg').style.display === 'none') && /Kesi imehifadhiwa: 2 staff, wateja 3\. \/ Case saved: 2 staff line\(s\), 3 customers\./.test(await toastOf(page)), await toastOf(page));
+check('4 the form is closed and the toast says the case was saved with its customers', await page.evaluate(() => document.getElementById('drawerBg').style.display === 'none') && /Case saved: 2 staff line\(s\), 3 customers\./.test(await toastOf(page)) && !/imehifadhiwa/.test(await toastOf(page)), await toastOf(page));
 await page.waitForFunction(() => document.querySelectorAll('#view table tbody tr').length >= 2);
 const listed = await page.evaluate(() => [...document.querySelectorAll('#view table tbody tr')].map(tr => (tr.textContent || '').replace(/\s+/g, ' ').trim()));
 check('3 the list shows the case: two lines, each with all three customers and all three REF NOs', listed.filter(t => t.includes('CUSTOMER A, CUSTOMER B, CUSTOMER C') && t.includes('9900000001, 9900000002, 9900000003')).length === 2, JSON.stringify(listed.map(t => t.slice(0, 120))));
@@ -178,7 +178,7 @@ await fillCust(page, 0, 'CUSTOMER A', '9900000001'); await fillCust(page, 1, 'CU
 await fillStaff(page, 0, 'STAFF ONE', '1500', '120000'); await page.click('#ddAdd'); await fillStaff(page, 1, 'STAFF TWO', '0', '60000');
 await fillRest(page);
 await page.click('#ddSave'); await page.waitForFunction(() => document.getElementById('drawerBg').style.display === 'none'); await page.waitForTimeout(300);
-check('6 the same case filled in again is told it was ALREADY saved, not repeated', SENT.length === 1 && /Kesi hii ilikwisha hifadhiwa — haikurudiwa\. \/ This case was already saved — not repeated\./.test(await toastOf(page)), await toastOf(page));
+check('6 the same case filled in again is told it was ALREADY saved, not repeated', SENT.length === 1 && /This case was already saved — not repeated\./.test(await toastOf(page)) && !/ilikwisha/.test(await toastOf(page)), await toastOf(page));
 check('6 and the register still holds ONE case of two lines', stored().length === 2 && new Set(stored().map(r => r.case_id)).size === 1);
 check('6 the earners\' table counts ONE case for the reporter', await page.evaluate(() => { const c = document.getElementById('dedEarn'); if (!c) return false;
   const at = [...c.querySelectorAll('thead th')].findIndex(th => /Unique cases/.test(th.textContent));          // by its header: the columns have moved before (Part 154, Part 171)
@@ -190,8 +190,8 @@ await page.click('#newDeduction'); await page.waitForSelector('#ddSave');
 await fillCust(page, 0, 'ZAWADI K', '999000111'); await fillStaff(page, 0, 'STAFF THREE', '10', '10'); await fillRest(page);
 await page.click('#ddSave'); await page.waitForTimeout(500);
 const after = await page.evaluate(() => { const b = document.getElementById('ddSave'); return { there: !!b, off: b && b.disabled, label: b && b.textContent, cust: (document.querySelector('#drawer .dcName') || {}).value, staff: (document.querySelector('#drawer .dsName') || {}).value, dec: (document.getElementById('ddDec') || {}).value }; });
-check('5 a failed save: the form stays open with everything typed, and the button is back with its words', after.there && after.off === false && after.label === 'Hifadhi kesi / Save case' && after.cust === 'ZAWADI K' && after.staff === 'STAFF THREE' && /Kikao/.test(after.dec), JSON.stringify(after));
-check('5 it says NOT saved and why', /Haikuhifadhiwa \/ NOT saved: .*did not answer in time/.test(await toastOf(page)), await toastOf(page));
+check('5 a failed save: the form stays open with everything typed, and the button is back with its words', after.there && after.off === false && after.label === 'Save case' && after.cust === 'ZAWADI K' && after.staff === 'STAFF THREE' && /Kikao/.test(after.dec), JSON.stringify(after));
+check('5 it says NOT saved and why', /NOT saved: .*did not answer in time/.test(await toastOf(page)), await toastOf(page));
 check('5 nothing was stored by the failed press', stored().length === 2);
 await page.click('#ddSave'); await page.waitForFunction(() => document.getElementById('drawerBg').style.display === 'none'); await page.waitForTimeout(300);
 check('5 the next press saves it: two requests in all, the register now holds two cases', SENT.length === 2 && stored().length === 3 && new Set(stored().map(r => r.case_id)).size === 2, SENT.length + ' sent, ' + stored().length + ' lines');

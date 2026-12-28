@@ -61,7 +61,7 @@ const table = () => page.evaluate(() => {
   const t = [...document.querySelectorAll('#view table')].pop();
   if (!t) return { head: [], rows: [], total: false };
   return { head: [...t.querySelectorAll('thead th')].map(x => x.innerText.trim()), rows: [...t.querySelectorAll('tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ').trim()),
-    total: /JUMLA \/ TOTAL/i.test(t.innerText) };
+    total: /TOTAL/i.test(t.innerText) };
 });
 const pick = async (p) => { await page.click('[data-arg="period"][data-val="' + p + '"]'); await page.waitForFunction(v => { const b = document.querySelector('[data-arg="period"][data-val="' + v + '"]'); return !!b && b.classList.contains('on') && !document.querySelector('.sk'); }, p); };
 

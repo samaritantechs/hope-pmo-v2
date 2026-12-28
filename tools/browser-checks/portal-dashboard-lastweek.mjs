@@ -173,14 +173,14 @@ const s = await read(page);
 if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: path.join(process.env.SHOTS, 'dashboard-lastweek.png'), fullPage: true }); }
 const P = d.perf;
 // the strip
-for (const [label, dv, lw] of [['Sales %', P.dSales, P.lwSales], ['Early Collection %', P.dEcol, P.lwEcol], ['Collection %', P.dCol, P.lwCol], ['Recovery %', P.dRec, P.lwRec], ['Performance \u00b7 wastani', P.dAvg, P.lwAvg]]) {
+for (const [label, dv, lw] of [['Sales %', P.dSales, P.lwSales], ['Early Collection %', P.dEcol, P.lwEcol], ['Collection %', P.dCol, P.lwCol], ['Recovery %', P.dRec, P.lwRec], ['Performance \u00b7 average', P.dAvg, P.lwAvg]]) {
   const t = s.strip[label];
   check('1 the strip, ' + label + ': the arrow, then last week\'s figure as the server answered it', !!t && dv != null && t.arrow === markOf(dv) && t.lw === pct(lw) && t.after && t.lws === 1, JSON.stringify([t, dv, lw]));
   if (t) check('3 the strip, ' + label + ': faint, and smaller than the tile\'s own figure', t.opacity > 0.3 && t.opacity < 0.8 && t.size < t.own && /last week/.test(t.title), JSON.stringify([t.opacity, t.size, t.own, t.title]));
 }
 // the cards: each day's tile, and the title
 const CARDS = [
-  ['gApps', 'appsTrend', x => x.dApps, x => num(x.lwApps) + THEN + num(x.arrived), P.dApps, num(P.appsPrevCount), '5' + THEN + '3', ' maombi'],
+  ['gApps', 'appsTrend', x => x.dApps, x => num(x.lwApps) + THEN + num(x.arrived), P.dApps, num(P.appsPrevCount), '5' + THEN + '3', ' applications'],
   ['gSales', 'salesTrend', x => x.dSales, x => pct(x.lwSales), P.dSales, pct(P.lwSales), '75%', '%'],
   ['gEcol', 'ecolTrend', x => x.dEcol, x => pct(x.lwEcol), P.dEcol, pct(P.lwEcol), '90%', '%'],
   ['gCol', 'colTrend', x => x.dCol, x => pct(x.lwCol), P.dCol, pct(P.lwCol), '25%', '%'],
@@ -221,7 +221,7 @@ for (const [id, key, dOf, lwOf, wd, wlw, monday, unit] of CARDS) {
   check('3 ' + id + ': the day\'s figure of last week is faint and no larger than the tile\'s own figures', mon.opacity > 0.3 && mon.opacity < 0.8 && mon.size <= mon.big, JSON.stringify([mon.opacity, mon.size, mon.big]));
   check('1 ' + id + ': the title\'s arrow is the week\'s, followed by last week\'s figure', wd != null && c.title.arrow === markOf(wd) && c.title.lw === wlw && c.title.after, JSON.stringify([c.title, wd, wlw]));
   const diff = (wd > 0 ? '+' : '') + (id === 'gEdr' ? Number(wd).toFixed(1) : Math.round(wd)) + unit;
-  check('4 ' + id + ': the title names the figure and prints the difference in brackets', c.title.text.includes('wiki iliyopita (' + diff + ')'), c.title.text.slice(0, 160));
+  check('4 ' + id + ': the title names the figure and prints the difference in brackets', c.title.text.includes('last week (' + diff + ')') && !c.title.text.includes('wiki iliyopita'), c.title.text.slice(0, 160));
   const tot = c.tiles.find(t => t.tot);
   check('4 ' + id + ': the TOTAL tile carries no arrow and no figure of last week', !!tot && !tot.arrow && tot.lws === 0, JSON.stringify(tot));
 }

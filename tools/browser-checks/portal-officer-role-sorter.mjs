@@ -87,10 +87,10 @@ await section('1. the dropdown, as it opens', async () => {
   await openFold(page);
   const c = await cardOf(page);
   check('1a. the dropdown offers the two ways to see every role, then each role with its count, the lost phone last',
-    JSON.stringify(c.options) === JSON.stringify([' | Vyeo vyote, kwa jina / All roles, by name (5)', '* | Vyeo vyote, kwa cheo / All roles, by role (5)',
-      'R: | (hakuna cheo / no role) (1)', 'R:BIKE | BIKE (1)', 'R:OFFICER | OFFICER (2)', 'R:lost | Simu imepotea / Lost phone (1)']), JSON.stringify(c.options));
+    JSON.stringify(c.options) === JSON.stringify([' | All roles, by name (5)', '* | All roles, by role (5)',
+      'R: | (no role) (1)', 'R:BIKE | BIKE (1)', 'R:OFFICER | OFFICER (2)', 'R:lost | Lost phone (1)']), JSON.stringify(c.options));
   check('1b. it stands in the head of the Field officer accounts card, beside the New officer button',
-    await page.evaluate(() => { const s = document.getElementById('ofRole'), h = s.closest('.card-h'); return !!h && /Akaunti za maafisa/.test(h.innerText) && !!h.querySelector('#newOfficer'); }));
+    await page.evaluate(() => { const s = document.getElementById('ofRole'), h = s.closest('.card-h'); return !!h && /Field officer accounts/i.test(h.innerText) && !/Akaunti za maafisa/i.test(h.innerText) && !!h.querySelector('#newOfficer'); }));
   check('1c. as it opens: every account, in name order, numbered 1 to 5, nothing said', c.value === '' && JSON.stringify(c.names) === JSON.stringify(ALL) && JSON.stringify(c.sns) === JSON.stringify(['1', '2', '3', '4', '5']) && c.shown === '', JSON.stringify(c));
   await shot(page, 'ofrole-1-opens.png');
 });
@@ -98,7 +98,7 @@ await section('2. one role; the Manage button', async () => {
   const before = sent.length;
   await page.selectOption('#ofRole', 'R:OFFICER');
   const c = await cardOf(page);
-  check('2a. OFFICER: its two accounts only (two spellings, one role), numbered 1 and 2, and the count said', JSON.stringify(c.names) === JSON.stringify(['OFFICER ALPHA', 'OFFICER CHARLIE']) && JSON.stringify(c.sns) === JSON.stringify(['1', '2']) && c.shown === 'inaonyesha / showing 2 / 5', JSON.stringify(c));
+  check('2a. OFFICER: its two accounts only (two spellings, one role), numbered 1 and 2, and the count said', JSON.stringify(c.names) === JSON.stringify(['OFFICER ALPHA', 'OFFICER CHARLIE']) && JSON.stringify(c.sns) === JSON.stringify(['1', '2']) && c.shown === 'showing 2 / 5', JSON.stringify(c));
   check('2b. choosing asked the server nothing', sent.length === before, sent.slice(before).join(','));
   await shot(page, 'ofrole-2-officer.png');
   await page.evaluate(() => { const vis = Array.prototype.filter.call(document.querySelectorAll('#ofBody tr'), tr => tr.offsetParent !== null); vis[1].querySelector('button[data-user]').click(); });
@@ -119,7 +119,7 @@ await section('3. by role, by name, a repaint', async () => {
   await page.evaluate(() => { paintHeadOnly(); });
   await openFold(page);
   const c3 = await cardOf(page);
-  check('3c. a repaint keeps the choice', c3.value === 'R:BIKE' && JSON.stringify(c3.names) === JSON.stringify(['OFFICER BRAVO']) && c3.shown === 'inaonyesha / showing 1 / 5', JSON.stringify(c3));
+  check('3c. a repaint keeps the choice', c3.value === 'R:BIKE' && JSON.stringify(c3.names) === JSON.stringify(['OFFICER BRAVO']) && c3.shown === 'showing 1 / 5', JSON.stringify(c3));
 });
 await section('4. a save keeps the choice; the access codes card keeps its own', async () => {
   await page.selectOption('#acRole', 'R:GMO');
@@ -132,7 +132,7 @@ await section('4. a save keeps the choice; the access codes card keeps its own',
   await page.waitForFunction(() => { const b = document.getElementById('ofBody'); if (!b) return false; const r = Array.prototype.filter.call(b.rows, tr => /OFFICER ALPHA/.test(tr.cells[1].innerText))[0]; return !!r && /BIKE/.test(r.cells[4].innerText); });
   await openFold(page);
   const c = await cardOf(page);
-  check('4a. an account is saved and the card is drawn again: still on the chosen role, with what is left of it', c.value === 'R:OFFICER' && JSON.stringify(c.names) === JSON.stringify(['OFFICER CHARLIE']) && c.shown === 'inaonyesha / showing 1 / 5', JSON.stringify(c));
+  check('4a. an account is saved and the card is drawn again: still on the chosen role, with what is left of it', c.value === 'R:OFFICER' && JSON.stringify(c.names) === JSON.stringify(['OFFICER CHARLIE']) && c.shown === 'showing 1 / 5', JSON.stringify(c));
   check('4b. and the access codes card above kept its own choice', await page.evaluate(() => document.getElementById('acRole').value) === 'R:GMO');
   check('4c. the save reached the server', (db._dump('call_users').find(r => r.user_id === 'U1') || {}).role === 'BIKE');
   await page.evaluate(() => closeDrawer());
