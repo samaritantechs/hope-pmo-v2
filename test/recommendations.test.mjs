@@ -688,7 +688,8 @@ test('A WRITE WIPES THE PAGE\'S KEPT ANSWERS AND A READ DOES NOT: the three func
 
 test('THE POINTS PAGE shows the weaknesses column only when somebody has one, and says it changes no points', () => {
   const pts = read('public/mod/points.js');
-  assert.match(pts, /if \(S\.rows\.some\(function\(r\)\{ return r\.weak > 0; \}\)\) S\.cols\.push\(col\('weak', 'Udhaifu \/ Weaknesses', 'num'\)\)/);
+  assert.match(pts, /if \(S\.rows\.some\(function\(r\)\{ return r\.weak > 0; \}\)\) S\.cols\.push\(col\('weak', t\('Weaknesses'\), 'num'\)\)/);
+  assert.match(pts, /'Weaknesses': 'Udhaifu'/, 'the header in one language at a time (handbook Part 338): the English asked of t(), its Swahili in the screen\'s own table');
   assert.match(pts, /o\.weak = r\.weak > 0 \? r\.weak : null/);
   assert.match(pts, /haubadilishi pointi.*it changes no points/s);
   const server = read('api/_lib/portal-core.js');

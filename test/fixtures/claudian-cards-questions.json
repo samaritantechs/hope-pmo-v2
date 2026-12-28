@@ -4369,6 +4369,34 @@
    "How do I require a staff ID from every agent on the customer service code?",
    "I gave the agents their staff IDs: how do I force staff ID at sign-in for that role?",
    "Can I make each agent sign in with their own ID on one code?"
+  ],
+  "admin-language-switch": [
+   "Nabadilishaje lugha ya mfumo?",
+   "How do I change the language to Swahili?",
+   "Kitufe cha EN / SW juu ya ukurasa kinafanya nini?",
+   "Why does the system open in English now?",
+   "Mfumo umekuwa wa Kiingereza, nataka Kiswahili",
+   "Does the system remember my language on this computer?",
+   "Kwa nini skrini nyingine bado zina lugha mbili?",
+   "Why do some screens still show both languages?",
+   "Nikibadilisha lugha, nilichoandika bila kuhifadhi kinapotea?",
+   "The language button asked me before switching, why?",
+   "Kwa nini Sales, Collection na Recovery hazitafsiriwi kwa Kiswahili?",
+   "Is the search box of a list translated when I switch to SW?"
+  ],
+  "hr-weekly-bonus-role-box": [
+   "Role sorter kwenye orodha ya pointi inafanyaje kazi?",
+   "How do I see managers only on the earners list?",
+   "Naonaje wadhifa mmoja tu kwenye orodha ya wanaostahili?",
+   "Does the role box change the counters at the top of the weekly bonus?",
+   "Nikichagua GMO kwenye orodha ya malazi, Excel ya orodha inafuata?",
+   "Does the Weekly bonus report Excel follow the role I chose on the list?",
+   "Nikibadilisha wiki, wadhifa niliochagua kwenye orodha za bonasi unabaki?",
+   "How do I go back to all roles on the points list?",
+   "Kwa nini mwenye nyadhifa mbili anasomeka GMO + MANAGER kwenye kisanduku cha wadhifa?",
+   "Why does the role box on the bonus lists show a role with (0)?",
+   "Jumla ya orodha inabadilika nikichagua wadhifa mmoja?",
+   "Is the role box on the supervising accommodation list too?"
   ]
  }
 }

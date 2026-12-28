@@ -15,8 +15,63 @@
    ===================================================================================== */
 
 var BN_LEVELS_ = ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'];
-var BN_PAID_ = { paid: 'Ndiyo / Yes', part: 'Sehemu / Partly', no: '' };
 function bonusErr_(e){ return String((e && e.message) || e); }
+
+/* =====================================================================================
+   THE THREE LISTS SPEAK ONE LANGUAGE AT A TIME, AND EACH HAS A ROLE SORTER (handbook Part 338). The owner, 28 Dec 2026:
+     "Role sorter on Orodha / List at ripoti ya pointing please" ... "At bonus earners too.. the lists are confusing me" ...
+     "Have the headers in English only and I fact build the Sw and English tables so someone who needs sw the top switch should work. And that's how simple
+      I'll be determining which vocabs to change" ... "The language issue is a whole system issue.. so going foward we really have a two language standard
+      that's not mixed but my loan vocabs in English shouldn't change"
+   THE WORDS. A list's words (its headers, the words in its cells, the line under it, its sorter) are written in English where they are used, through the core's
+   t('...'); the table below is the Swahili of each, taken word for word from the two-language label it replaces (a label whose English half lacked the unit its
+   Swahili half carried says "(TZS)" now, so neither language loses what the label said). THE OWNER'S LOAN WORDS (Sales, Collection, Recovery) ARE THE SAME IN BOTH
+   LANGUAGES: test/language-standard.test.mjs holds that no table ever gives one another word. The core opens in English; the top switch gives Swahili and draws the
+   screen again. An older core page still open (no words_) shows the English and is replaced at its next quiet moment.
+   What is NOT yet in one language on these screens (the counters, the notes, the folds, the cards, the messages) is the next step of the same order.
+   ===================================================================================== */
+if (typeof words_ === 'function') words_({
+  'Role': 'Wadhifa', 'Name': 'Jina', 'Teams': 'Timu', 'Place': 'Timu', 'Status': 'Hali', 'Total': 'Jumla', 'Paid': 'Imelipwa', 'Yes': 'Ndiyo', 'No': 'Hapana', 'Partly': 'Sehemu',
+  'Not yet': 'Bado',
+  'Sales': 'Sales', 'Collection': 'Collection', 'Recovery': 'Recovery', 'Sales %': 'Sales %', 'Collection %': 'Collection %', 'Recovery %': 'Recovery %',
+  'Accommodation bonus (TZS)': 'Malazi TZS', 'Points from calls': 'Pointi za simu', 'Points from everything else': 'Pointi nyingine',
+  'Points bonus (TZS)': 'Bonasi ya pointi TZS', 'PREMIUM word': 'Neno la PREMIUM', 'Total bonus (TZS)': 'Jumla ya bonasi TZS',
+  'All roles': 'Nyadhifa zote', '(role not known)': '(wadhifa haujulikani)',
+  'Week {a} \u2192 {b}': 'Wiki {a} \u2192 {b}', '{n} earners': '{n} waliopata',
+  'tap a row for the details and to mark it paid': 'gusa safu kuona maelezo na kuweka "imelipwa"'
+});
+/** A phrase with its figures put in: bonusT_('{n} earners', { n: 3 }). */
+function bonusT_(k, o){ return t(k).replace(/\{(\w+)\}/g, function(m, x){ return o && o[x] != null ? o[x] : m; }); }
+
+/* ---- THE ROLE SORTER, on the list card's own title line (the core draws S.listHead there, after the title) ----
+   One dropdown: "All roles" first, then EXACTLY what the list's Role column says, each with how many rows say it, so the numbers add up to the list and nothing
+   is filed by a rule the screen does not show: an earner who carries two roles reads "GMO + MANAGER" in the column and is under that very entry; a row with no
+   role is under "(role not known)", last. Choosing narrows the list through the core's own filter (a data-filter box narrows on the row property of its name:
+   `rolef`, written on each row here because the filter cannot choose an empty cell), so the count beside the title, the totals row and the Excel, CSV and JPG
+   are of the role chosen. The choice goes with the week arrows and is forgotten when the tab is opened again (the core's S.filters); a role chosen that no row
+   of the week shown carries stays in the box at nought, so the person sees what is chosen and can go back. The counters above the list stay the whole
+   company's. The box is not drawn into the JPG (class nojpg): a picture of a dropdown is not data, and every row says its role. */
+var BN_ROLE_NONE_ = '-';
+function bonusRoleBox_(rows){
+  var n = {}, keys = [], chosen = (S.filters && S.filters.rolef) || '';
+  (rows || []).forEach(function(r){
+    var k = String(r.role == null ? '' : r.role).trim() || BN_ROLE_NONE_;
+    r.rolef = k;
+    if (!Object.prototype.hasOwnProperty.call(n, k)) { n[k] = 0; keys.push(k); }
+    n[k]++;
+  });
+  if (chosen && !Object.prototype.hasOwnProperty.call(n, chosen)) { n[chosen] = 0; keys.push(chosen); }
+  if (!keys.length) return '';
+  keys.sort(function(a, b){ return (a === BN_ROLE_NONE_) - (b === BN_ROLE_NONE_) || (a < b ? -1 : a > b ? 1 : 0); });
+  return '<span class="nojpg" style="display:inline-flex;align-items:center;gap:6px;font-weight:400;font-size:12.5px;color:var(--mut)">'
+    + '<label for="bnRole">' + esc(t('Role')) + '</label>'
+    + '<select id="bnRole" data-filter="rolef" style="max-width:240px;padding:4px 6px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit">'
+    + '<option value="">' + esc(t('All roles')) + ' (' + money((rows || []).length) + ')</option>'
+    + keys.map(function(k){
+        return '<option value="' + esc(k) + '"' + (k === chosen ? ' selected' : '') + '>' + esc(k === BN_ROLE_NONE_ ? t('(role not known)') : k) + ' (' + money(n[k]) + ')</option>';
+      }).join('')
+    + '</select></span>';
+}
 
 /* ---- the week bar of all three screens: the core's own wiring (data-week-step, data-week-set) ---- */
 function bonusWeekBar_(d, extra){
@@ -91,17 +146,17 @@ function bonusTable_(amounts){
    bonus amounts then total bonus earned") ---- */
 function bonusPct_(key, label){ return { key: key, label: label, kind: 'pct', dec: 1, total: false }; }
 function bonusCols_(rows){
-  var cols = [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'),
-    bonusPct_('sales', 'Mauzo % / Sales %'), bonusPct_('collection', 'Makusanyo % / Collection %'), bonusPct_('recovery', 'Marejesho % / Recovery %'),
-    col('accomAmount', 'Malazi TZS / Accommodation bonus', 'money'),
-    col('pointsCalls', 'Pointi za simu / Points from calls', 'num'), col('pointsOther', 'Pointi nyingine / Points from everything else', 'num'),
-    col('pointsAmount', 'Bonasi ya pointi TZS / Points bonus', 'money')];
-  if (rows.some(function(r){ return r.word; })) cols.push(col('word', 'Neno la PREMIUM / PREMIUM word'));
-  cols.push(col('total', 'Jumla ya bonasi TZS / Total bonus', 'money'));
+  var cols = [col('name', t('Name')), col('role', t('Role')),
+    bonusPct_('sales', t('Sales %')), bonusPct_('collection', t('Collection %')), bonusPct_('recovery', t('Recovery %')),
+    col('accomAmount', t('Accommodation bonus (TZS)'), 'money'),
+    col('pointsCalls', t('Points from calls'), 'num'), col('pointsOther', t('Points from everything else'), 'num'),
+    col('pointsAmount', t('Points bonus (TZS)'), 'money')];
+  if (rows.some(function(r){ return r.word; })) cols.push(col('word', t('PREMIUM word')));
+  cols.push(col('total', t('Total bonus (TZS)'), 'money'));
   /* THE PLACE (a leader's teams, which can be twenty) IS THE LAST COLUMN, after the total (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams
      and its so vast", the owner, 26 Dec 2026). On 24 Dec the owner listed it third ("the people roles places sales, col, rec ..."): the later order moves it, on the screen
      and in the Excel alike, and the owner was told. */
-  cols.push(col('place', 'Timu / Place'));
+  cols.push(col('place', t('Place')));
   return cols;
 }
 function bonusTotals_(rows){
@@ -202,9 +257,10 @@ VIEWS.bonusearn = function(){
     S.rows = d.rows || [];
     // On the screen the Paid chip is added, and the place stays the LAST column after it (bonusCols_ ends with the place: handbook Part 326).
     var bnCols = bonusCols_(S.rows), bnPlace = bnCols.pop();
-    S.cols = bnCols.concat([{ key: 'paidState', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return BN_PAID_[r.paidState] || ''; },
+    S.cols = bnCols.concat([{ key: 'paidState', label: t('Paid'), kind: 'chip', get: function(r){ return r.paidState === 'paid' ? t('Yes') : r.paidState === 'part' ? t('Partly') : ''; },
       chip: function(r){ return r.paidState === 'paid' ? 'ok' : r.paidState === 'part' ? 'warn' : 'mut'; } }, bnPlace]);
     ONROW = bonusRow_;
-    S.foot = 'Wiki ' + d.weekOf + ' \u2192 ' + d.weekEnd + ' \u00b7 ' + money(S.rows.length) + ' waliopata / earners \u00b7 gusa safu kuona maelezo na kuweka "imelipwa" / tap a row for the details and to mark it paid';
+    S.listHead = bonusRoleBox_(S.rows);
+    S.foot = bonusT_('Week {a} \u2192 {b}', { a: d.weekOf, b: d.weekEnd }) + ' \u00b7 ' + bonusT_('{n} earners', { n: money(S.rows.length) }) + ' \u00b7 ' + t('tap a row for the details and to mark it paid');
   });
 };

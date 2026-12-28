@@ -1522,6 +1522,11 @@ await section('R11 (the page comes to name another person while the module is mo
   await page.evaluate(() => { S.code = 'ADM'; });
   await page.locator('textarea').fill('target za timu'); await page.keyboard.press('Enter');
   await until(page, () => document.getElementById('claudianPMO').shadowRoot.querySelectorAll('.body .m.u').length >= 1); await idle(page);
+  /* THE ANSWER ITSELF IS WAITED FOR (handbook Part 338). The person changed with the panel open, so the module asked for the new person's ready questions and
+     then sent the typed question: two requests on their way, and the first one's answer takes the "answering" line off the panel. idle() alone could
+     therefore return before the question's own answer, and the step below (the person changes again) then met an answer still on its way, which the
+     module rightly forgets with everything of the person who asked: that step read an empty panel, once, on a busy machine. */
+  await waitAnswer(page, 2); await idle(page);
   const after = await convo(page);
   check('R11 asking after the person changed: only the new question and its answer are there, none of the last person\'s', after.filter(x => x.kind === 'u').length === 1 && after.some(x => /target za timu/.test(x.text)) && !after.some(x => rec2.m.some(l => String(l[1]).slice(0, 30) === x.text.slice(0, 30) && l[0] !== 'u')), JSON.stringify(after.map(x => x.kind + ':' + x.text.slice(0, 30))));
   check('R11 and the panel stayed open for them', (await shape(page)).open === true);

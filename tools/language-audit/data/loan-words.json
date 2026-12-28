@@ -1,0 +1,8 @@
+{
+  "note": "THE OWNER'S LOAN WORDS IN ENGLISH (handbook Part 338; the owner, 28 Dec 2026: \"we really have a two language standard that's not mixed but my loan vocabs in English shouldn't change\"). A word of this list reads the SAME in both languages: where it stands in the English of a phrase, the Swahili of that phrase carries the same English word (test/language-standard.test.mjs holds every table to it; tools/language-audit/tables.mjs reads this file). The list is the owner's: it began with the three words the first lists needed, and a word is added or taken off at the owner's word as more screens are brought to one language at a time. Whole words, in any case.",
+  "words": [
+    "Sales",
+    "Collection",
+    "Recovery"
+  ]
+}

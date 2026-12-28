@@ -88,7 +88,7 @@ const state = pg => pg.evaluate(() => {
   return { from: (document.getElementById('abnFrom') || {}).value, to: (document.getElementById('abnTo') || {}).value,
     calendars: document.querySelectorAll('#view input[type=date]').length,
     strip: !!document.querySelector('[data-abn-step],[data-abn-set],#abnDate'),
-    rows: [...document.querySelectorAll('#view table tbody tr')].map(t).filter(x => !/^JUMLA/.test(x)).length,
+    rows: document.querySelectorAll('#view table tbody tr:not(.totrow)').length,   // the total row by its class: its name follows the language switch (handbook Part 338)
     flagged: ((document.querySelector('#view .kpis .kpi .v') || {}).textContent || '').trim(),
     notes: [...document.querySelectorAll('#view .note')].map(t) };
 });

@@ -26,8 +26,15 @@ var PT_LEVELS_ = ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'];
 var PT_SRC_ = { calls: 'Simu / Calls', performance: 'Utendaji / Performance', checklist: 'Kazi / Tasks', followup: 'Ufuatiliaji / Follow-up' };
 var PT_STATUS_ = { ok: 'Ana kiwango / Has a level', below: 'Chini ya kiwango cha kwanza / Below the first level', locked: 'Kimefungwa / Locked',
   noladder: 'Hakuna ngazi / No ladder', unmeasured: 'Haijapimwa / Not measured', blacklisted: 'Amezuiwa / Blacklisted' };
-/* In the table only what needs a look is drawn, and short (the level chip already says "has a level" and the amber note says "no ladder"); the row's drawer has the whole sentence. */
-var PT_STATUS_TABLE_ = { below: 'Bado / Not yet', locked: 'Kimefungwa / Locked', unmeasured: 'Haijapimwa / Not measured', blacklisted: 'Amezuiwa / Blacklisted' };
+/* In the table only what needs a look is drawn, and short (the level chip already says "has a level" and the amber note says "no ladder"); the row's drawer has the whole sentence.
+   The words are the English the core's t() is asked with; their Swahili is in the table below (the list speaks one language at a time: handbook Part 338, bonus.js). */
+var PT_STATUS_TABLE_ = { below: 'Not yet', locked: 'Locked', unmeasured: 'Not measured', blacklisted: 'Blacklisted' };
+/* THE LIST'S OWN WORDS IN SWAHILI, word for word from the two-language labels they replace; the words the three lists share (Role, Name, Total, Status, Paid, Yes,
+   Teams, Not yet, the sorter's) are in bonus.js, which this screen loads before it draws. */
+if (typeof words_ === 'function') words_({
+  'Calls': 'Simu', 'Performance': 'Utendaji', 'Tasks': 'Kazi', 'Follow-up': 'Ufuatiliaji', 'Weaknesses': 'Udhaifu', 'Level': 'Kiwango', 'Bonus (TZS)': 'Bonasi (TZS)', 'Word': 'Neno',
+  'Locked': 'Kimefungwa', 'Not measured': 'Haijapimwa', 'Blacklisted': 'Amezuiwa', '{n} listed': '{n} walioorodheshwa', 'blank = not measured': 'tupu = haijapimwa'
+});
 function ptStatusCls_(s){ return s === 'ok' ? 'ok' : s === 'locked' ? 'warn' : s === 'blacklisted' ? 'bad' : 'mut'; }
 function ptNum_(v){ return v == null ? '—' : money(v); }
 function ptPct_(v){ return v == null ? '—' : Number(v).toFixed(1) + '%'; }
@@ -182,25 +189,27 @@ VIEWS.pointsrep = function(){
     /* The columns that only a ladder fills (level, bonus, word, paid) are drawn only once a ladder is set: before it, the screen is what the pilot is for (what each person
        earned and from what), not four empty columns. The status column is drawn only when some row needs a look. */
     var showStatus = S.rows.some(function(r){ return !!PT_STATUS_TABLE_[r.status]; });
-    S.cols = [col('role', 'Wadhifa / Role'), col('name', 'Jina / Name'),
-      col('pcalls', 'Simu / Calls', 'num'), col('pperf', 'Utendaji / Performance', 'num'), col('ptasks', 'Kazi / Tasks', 'num'), col('pfollow', 'Ufuatiliaji / Follow-up', 'num'),
-      col('total', 'Jumla / Total', 'num')];
+    S.cols = [col('role', t('Role')), col('name', t('Name')),
+      col('pcalls', t('Calls'), 'num'), col('pperf', t('Performance'), 'num'), col('ptasks', t('Tasks'), 'num'), col('pfollow', t('Follow-up'), 'num'),
+      col('total', t('Total'), 'num')];
     /* THE WEAKNESSES LOGGED AGAINST A PERSON THAT WEEK, on the Recommendations tab (handbook Part 265; the owner's "feeds points"): a column of its own after the total, drawn only when
        somebody has one. It is information: it is in no source, no weight and no total, so no person's points, level or bonus moves by it until the owner gives it a number. */
-    if (S.rows.some(function(r){ return r.weak > 0; })) S.cols.push(col('weak', 'Udhaifu / Weaknesses', 'num'));
+    if (S.rows.some(function(r){ return r.weak > 0; })) S.cols.push(col('weak', t('Weaknesses'), 'num'));
     if (hasLadder) S.cols.push(
-      { key: 'level', label: 'Kiwango / Level', kind: 'chip', get: function(r){ return r.blacklisted ? '' : (r.level || ''); }, chip: function(r){ return r.locked && r.locked.length ? 'warn' : r.level ? 'ok' : 'mut'; } },
-      col('amount', 'Bonasi (TZS) / Bonus', 'money'),
-      col('word', 'Neno / Word'));
+      { key: 'level', label: t('Level'), kind: 'chip', get: function(r){ return r.blacklisted ? '' : (r.level || ''); }, chip: function(r){ return r.locked && r.locked.length ? 'warn' : r.level ? 'ok' : 'mut'; } },
+      col('amount', t('Bonus (TZS)'), 'money'),
+      col('word', t('Word')));
     if (showStatus) S.cols.push(
-      { key: 'status', label: 'Hali / Status', kind: 'chip', get: function(r){ return PT_STATUS_TABLE_[r.status] || ''; }, chip: function(r){ return ptStatusCls_(r.status); } });
+      { key: 'status', label: t('Status'), kind: 'chip', get: function(r){ return PT_STATUS_TABLE_[r.status] ? t(PT_STATUS_TABLE_[r.status]) : ''; }, chip: function(r){ return ptStatusCls_(r.status); } });
     if (hasLadder) S.cols.push(
-      { key: 'paidcol', label: 'Imelipwa / Paid', kind: 'chip', get: function(r){ return r.paid ? 'Ndiyo / Yes' : ''; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; } });
+      { key: 'paidcol', label: t('Paid'), kind: 'chip', get: function(r){ return r.paid ? t('Yes') : ''; }, chip: function(r){ return r.paid ? 'ok' : 'mut'; } });
     // The list of a person's teams is the LAST column, whichever of the columns above are drawn (handbook Part 326: "anywhere else that sounds similar since some staff have 20 teams
     // and its so vast", the owner, 26 Dec 2026).
-    S.cols.push(col('teams', 'Timu / Teams'));
+    S.cols.push(col('teams', t('Teams')));
     ONROW = ptRow_;
-    S.foot = money(S.rows.length) + ' walioorodheshwa / listed · gusa safu kuona maelezo na kuweka "imelipwa" / tap a row for the details and to mark it paid · tupu = haijapimwa / blank = not measured';
+    // the role sorter on the list card's title line (bonus.js: one for the three lists)
+    S.listHead = bonusRoleBox_(S.rows);
+    S.foot = bonusT_('{n} listed', { n: money(S.rows.length) }) + ' · ' + t('tap a row for the details and to mark it paid') + ' · ' + t('blank = not measured');
     S.tail = ptTail_(d);
   });
 };

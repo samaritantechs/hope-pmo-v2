@@ -25,8 +25,9 @@ test('THE SWEEP: in every page and module, a column that lists a person\'s teams
   const found = [];
   for (const file of [...PAGES, ...MODS]) {
     const src = stripComments(read(file));
-    // col('teams', 'label') with two arguments is a list (text); with a third argument ('num') it is a count and is not matched here
-    for (const m of src.matchAll(/col\('(teams|teamList|place)',\s*'[^']*'\)\s*([^\s])/g)) {
+    // col('teams', 'label') with two arguments is a list (text); with a third argument ('num') it is a count and is not matched here.
+    // The label is a quoted text, or the same asked of the core's language helper, t('Teams') (handbook Part 338: a screen brought to one language at a time).
+    for (const m of src.matchAll(/col\('(teams|teamList|place)',\s*(?:'[^']*'|t\('[^']*'\))\)\s*([^\s])/g)) {
       found.push(file + ': ' + m[1]);
       assert.ok(m[2] === ']' || m[2] === ')', file + ': the column "' + m[1] + '" is followed by another column (' + JSON.stringify(src.substr(m.index, 90)) + '). '
         + 'A list of a person\'s teams is the LAST column of its table: the owner\'s order of 26 Dec 2026 (handbook Part 326).');

@@ -2899,7 +2899,7 @@ test('advance routing: Roles & access takes the approver role, the code form the
   assert.ok(/\$\('#asActive'\)\.onclick = function\(\)\{ setStatus\('Active'\); \}/.test(form) && /\$\('#asInactive'\)\.onclick = function\(\)\{ setStatus\('Inactive'\); \}/.test(form) && /srv\('advStaffStatus', \{ id: x\.id, status: next \}\)/.test(form), 'each button sets its own state, after a confirm');
   assert.ok(/\.btn\.good\{background:var\(--ok\)/.test(appSrc()), 'the green button style');
   assert.ok(/Read-only list of your zones\\' staff/.test(staffV) && /full name \(as at the bank\) · role · team · phone · bank \+ account · TIN/.test(staffV), 'a reader is told what to send for a change');
-  assert.ok(/S\.foldDot=''; S\.tail=''; S\.fit=false;/.test(appSrc()), 'go() clears it (and what a screen draws under its list, Part 152), so no other tab inherits the wrap');
+  assert.ok(/S\.foldDot=''; S\.tail=''; S\.listHead=''; S\.fit=false;/.test(appSrc()), 'go() clears it (and what a screen draws under its list, Part 152, and on its list\'s title line, Part 338), so no other tab inherits the wrap');
   assert.ok(/'<div class="scroll'\+\(S\.fit\?' fit':''\)\+\(S\.fit==='words'\?' fitw':''\)\+'"><table>/.test(appSrc()), 'the main list carries the class, and fitw only for S.fit = words (the Hope Ai list, Part 158: a true S.fit is exactly what it was)');
   assert.ok(/\.scroll\.fit\.fitw th,\.scroll\.fit\.fitw td\{overflow-wrap:break-word\}/.test(appSrc()), 'fitw breaks at spaces only; every other fit list keeps `anywhere`');
   assert.ok(/@media \(min-width:900px\)\{\s*\.scroll\.fit th,\.scroll\.fit td\{white-space:normal;overflow-wrap:anywhere/.test(appSrc()), 'cells wrap on a laptop; a phone keeps the sideways scroll');
@@ -3957,7 +3957,7 @@ test('RUN: a full draw and a repaint each wire the screen exactly once, in the o
   const rec = n => () => { log.push(n); };
   const ctx = {
     S: { cols: [{ key: 'a' }], rows: [{ a: 1 }], foldMain: '', foot: '' }, HEAD: '<p>head</p>', ONROW: null,
-    $: () => ({ set innerHTML(v) { log.push('innerHTML'); } }), sorted: r => r, filtered: () => [{ a: 1 }], tableSearchHtml_: () => '', tableHtml: () => '', fold_: () => '', esc: String,
+    $: () => ({ set innerHTML(v) { log.push('innerHTML'); } }), sorted: r => r, filtered: () => [{ a: 1 }], tableSearchHtml_: () => '', tableHtml: () => '', fold_: () => '', esc: String, t: k => k,
     wireTable: rec('wireTable'), wireTableSearch: rec('wireTableSearch'), wireBar: rec('wireBar'), wireOfficerFind: rec('wireOfficerFind'), wireForms: rec('wireForms'),
     groupBar_: () => { log.push('groupBar_'); return ''; },
     bpWire_: rec('bpWire_'), imprestOpenDeepLink_: rec('imprestOpenDeepLink_'),
@@ -4422,7 +4422,7 @@ test('the grand card has an Excel button and a JPG button, inline like its arrow
   assert.ok(!/lgwkhome/.test(html), 'this week: no way home');
   // The picture drops every button (saveJpg), so the row must hold nothing but buttons for it to be empty there.
   assert.equal(html.replace(/<button[\s\S]*?<\/button>/g, '').match(/<div class="lgGact">[\s\S]*?<\/div>/)[0], '<div class="lgGact"><span class="lgGdl"></span></div>', 'with the buttons taken out of it, as the picture does, the row is empty');
-  assert.match(app, /clone\.querySelectorAll\('button, \.tblsearch'\)/, 'and saveJpg does take every button out of the picture');
+  assert.match(app, /clone\.querySelectorAll\('button, \.tblsearch, \.nojpg'\)/, 'and saveJpg does take every button out of the picture (and a screen\'s own control on the list\'s title line: Part 338)');
   // The board registered by the draw.
   const b = BOARDS.lgGrandX;
   assert.equal(b.title, 'Legal grand recovery — week of 2026-07-20 to 2026-07-26');

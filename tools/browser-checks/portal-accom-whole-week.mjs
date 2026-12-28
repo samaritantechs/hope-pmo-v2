@@ -93,7 +93,7 @@ await section('3', async () => {
   await page.waitForFunction(() => /ASHA KIMARO/.test(document.body.innerText));
   const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
   check('3. Finance reads the same whole week and no note', /95\.0/.test(text) && !/full just now/i.test(text), text.slice(0, 400));
-  const total = await page.evaluate(() => { const tr = [...document.querySelectorAll('tr')].find(r => /JUMLA \/ TOTAL/i.test(r.innerText)); return tr ? tr.innerText.replace(/\s+/g, ' ') : ''; });
+  const total = await page.evaluate(() => { const tr = document.querySelector('#mainCard tr.totrow'); return tr && /TOTAL/.test(tr.innerText) ? tr.innerText.replace(/\s+/g, ' ') : ''; });   // the list's total row, named in the language chosen since Part 338 (English when the page opens)
   check('3b. the bottom row adds up no percentages', !!total && !/95\.0|0\.0/.test(total), total);
   await shot(page, 'accom-report.png');
 });

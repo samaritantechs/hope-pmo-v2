@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { decideAll, segment } from './vocab.mjs';
 import { analyze } from './cover.mjs';
+import { readTables, T_HELPERS } from './tables.mjs';
 
 const MOD_AREA = {
   adjust: 'Iliyonasia / Adjustments tab', admin: 'Settings, Teams & Staff, Roles & access, Hints, Call agents', advance: 'Advance tabs (request, approval, report, HR staff)',
@@ -98,15 +99,37 @@ function provisional(recs, L) {
 
 export function buildVocabulary(atoms, { root, domItems, log = () => {} } = {}) {
   const NAV = navLabels(root);
+  /* THE SCREENS THAT SPEAK ONE LANGUAGE AT A TIME (handbook Part 338; tables.mjs). Such a screen writes English at t('...') and its file holds the Swahili of
+     each phrase in a table. A table's entry IS a Swahili + English pair, whatever the phrase looks like to the language guesser; the table's own lines are
+     not read a second time as screen text (its English keys would be English-only rows and its Swahili values Swahili-only rows: the two halves of one
+     pair, apart); and a place that asks t() for a table's phrase is a place the PAIR is shown, not an English-only phrase with no Swahili. WHICH places:
+     a text handed to t() or to a helper that hands it on (T_HELPERS), by the phrase or by an older message's name; and, in a module that has a table of
+     its own, a text some table knows (a word kept in a list and asked of t() later). The same English written plainly on a screen that has not been
+     brought over stays where it was: an English-only row, or its own pair. */
+  const TB = readTables(root);
+  if (TB.errors.length) throw new Error('the Swahili tables cannot be read: ' + TB.errors.join('; '));
+  const byEn = new Map(), byKey = new Map();
+  for (const e of TB.entries) { if (!byEn.has(e.en)) byEn.set(e.en, e); if (!byKey.has(e.key)) byKey.set(e.key, e); }
+  const inTable = (a) => TB.ranges.some((r) => r.file === a.file && a.line >= r.from && a.line <= r.to);
+  const ASKS = new Set(['t', ...T_HELPERS]);
+  const tableMods = new Set(TB.ranges.map((r) => r.file).filter((f) => /^public\/mod\//.test(f)));
+  const tableEntryFor = (a, text) => {
+    const c = a.ctx || {};
+    const asked = c.callee && c.argIdx === 0 && ASKS.has(c.callee.replace(/\(.*$/, '').replace(/^.*\./, ''));
+    if (asked) return byKey.get(text) || byEn.get(text) || null;
+    return tableMods.has(a.file) ? (byEn.get(text) || null) : null;
+  };
+  atoms = atoms.filter((a) => !inTable(a));
+  const prov = (recs, L) => { const p = provisional(recs, L); for (const e of TB.entries) p.pairs.push({ sw: e.sw, en: e.en }); return p; };   // what a real screen may show, in either language
   let { recs, L } = decideAll(atoms);
   let coverage = null;
   if (domItems && domItems.length) {
-    const a = analyze(domItems, provisional(recs, L), recs.map((r) => ({ t: r.t, include: r.include })));
+    const a = analyze(domItems, prov(recs, L), recs.map((r) => ({ t: r.t, include: r.include })));
     const seen = new Set();
     for (const g of a.gaps) { seen.add(g.t); for (const w of g.words) seen.add(w); }
     log('screens: ' + a.distinct + ' distinct strings, ' + a.covered + ' found in the vocabulary, ' + a.gaps.length + ' not: looking for them in the code');
     ({ recs, L } = decideAll(atoms, seen));
-    const b = analyze(domItems, provisional(recs, L), recs.map((r) => ({ t: r.t, include: r.include })));
+    const b = analyze(domItems, prov(recs, L), recs.map((r) => ({ t: r.t, include: r.include })));
     coverage = { distinct: b.distinct, covered: b.covered, notFound: b.gaps.length };
     log('after bringing them in: ' + b.covered + ' of ' + b.distinct + ' strings the screens showed are in the vocabulary; the ' + b.gaps.length + ' left are names and values the system fills in, and sentences it joins together as it runs');
   }
@@ -121,6 +144,9 @@ export function buildVocabulary(atoms, { root, domItems, log = () => {} } = {}) 
     if (full) e.fulls.add(full);
     return e;
   }
+  // a table's phrase: one pair row, the same row from the table itself and from every place the English is asked of t()
+  const tablePair = (e, a, kind) => put(maps.pairs, e.sw + '\u0000' + e.en, { sw: e.sw, en: e.en, order: 'table (English at t(), Swahili in the screen\'s table)', flag: e.sw === e.en ? 'the same in both languages' : 'one language at a time' }, a, kind);
+  for (const e of TB.entries) tablePair(e, { file: e.file, line: e.line }, 'Table of words');
   for (const r of recs) {
     const a = r.a;
     if (a.origin === 'sql-hint') {
@@ -128,9 +154,12 @@ export function buildVocabulary(atoms, { root, domItems, log = () => {} } = {}) 
       put(maps.pairs, (a.sw || '') + '\u0000' + (a.en || ''), { sw: a.sw, en: a.en, order: 'columns (sw_message / message)', flag: '' }, a, 'Tip');
       continue;
     }
+    const whole = tableEntryFor(a, r.t);                 // asked of t() whole: the pair, whatever the guesser makes of the text (a name such as 'saved', a phrase with {n} in it)
+    if (whole) { tablePair(whole, a, kindOf(a, r.t)); continue; }
     if (!r.include) continue;
     const kind = kindOf(a, r.t);
     for (const s of segment(r.t, L)) {
+      if (s.type === 'en' || s.type === 'sw') { const e = tableEntryFor(a, s.text); if (e) { tablePair(e, a, kind); continue; } }
       if (s.type === 'pair') put(maps.pairs, s.sw + '\u0000' + s.en, { sw: s.sw, en: s.en, order: s.order, flag: s.flag || '' }, a, kind, s.flag === 'split from a longer text' ? r.t : '');
       else if (s.type === 'en') put(maps.en, s.text, { text: s.text, conf: s.conf, why: s.why }, a, kind, s.why !== 'single' ? r.t : '');
       else if (s.type === 'sw') put(maps.sw, s.text, { text: s.text, conf: s.conf, why: s.why }, a, kind, s.why !== 'single' ? r.t : '');

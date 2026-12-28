@@ -226,7 +226,8 @@ async function openPortal() {
   return page;
 }
 const table = pg => pg.evaluate(() => {
-  const rows = [...document.querySelectorAll('#view table tbody tr')].filter(r => !/^JUMLA/.test(r.textContent.trim()));
+  // the list's total row is found by its class: its name follows the language switch (handbook Part 338), so a check never tells it by a word
+  const rows = [...document.querySelectorAll('#view table tbody tr:not(.totrow)')];
   const refCol = [...document.querySelectorAll('#view table thead th')].findIndex(th => /^REF$/i.test(th.textContent.trim().replace(/[▲▼↑↓\s]+$/g, '')));
   return { refCol, rows: rows.map(r => { const td = r.children[refCol + 0]; return td ? { text: (td.textContent || '').trim(), dn: td.querySelectorAll('.dn').length, name: (r.textContent || '').includes('MDAIWA') } : null; }).filter(Boolean) };
 });

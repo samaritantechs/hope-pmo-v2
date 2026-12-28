@@ -142,6 +142,10 @@ const num = s => Number(String(s).replace(/[^0-9.\-]/g, ''));
 
 async function pageOf(label, viewport = { width: 1700, height: 1100 }) {
   const ctx = await browser.newContext({ viewport });
+  // THE LIST IS READ IN SWAHILI HERE. Since Part 338 the list speaks one language at a time and the page opens in English; this check reads the list by its Swahili
+  // headings and cell words (Jina, Jumla, Kiwango, Hali, Kimefungwa ...), so its pages are told the device chose Swahili, as the top switch would have. The English
+  // list, the switch itself and the role sorter are held by tools/browser-checks/portal-language-lists.mjs.
+  await ctx.addInitScript(() => { try { localStorage.setItem('hopeLang2', 'sw'); } catch (e) { /* no storage: English */ } });
   const page = await ctx.newPage();
   page.asked = [];
   page.on('pageerror', e => errs.push(label + ': ' + String(e)));
@@ -343,8 +347,8 @@ await section('4b', async () => {
   const g = personOf(t, 'GRACE GMO'), m = personOf(t, 'MUSA MANAGER'), p = personOf(t, 'PILI PMO'), a = personOf(t, 'ASHA OFFICER'), b = personOf(t, 'BAKARI OFFICER');
   check('4b-1. GRACE (242) is PREMIUM and the cell is a WORD: the bonus cell is empty, not an amount', g.Kiwango === 'PREMIUM' && g.Neno === 'Legend' && B(g) === '', JSON.stringify(g));
   check('4b-2. MUSA (230) is TITANIUM with a bonus of 20,000', m.Kiwango === 'TITANIUM' && num(B(m)) === 20000 && m.Neno === '', JSON.stringify(m));
-  check('4b-3. PILI (150) reached GOLD by points and is held back by its task condition: SILVER, 9,000, and the status says LOCKED', p.Kiwango === 'SILVER' && num(B(p)) === 9000 && /Kimefungwa \/ Locked/.test(p.Hali), JSON.stringify(p));
-  check('4b-4. ASHA (74) is BRONZE with 5,000; BAKARI (0) has no level and the status says not yet', a.Kiwango === 'BRONZE' && num(B(a)) === 5000 && b.Kiwango === '' && B(b) === '' && /Bado \/ Not yet/.test(b.Hali), JSON.stringify([a, b]));
+  check('4b-3. PILI (150) reached GOLD by points and is held back by its task condition: SILVER, 9,000, and the status says LOCKED', p.Kiwango === 'SILVER' && num(B(p)) === 9000 && p.Hali === 'Kimefungwa', JSON.stringify(p));
+  check('4b-4. ASHA (74) is BRONZE with 5,000; the officer at nought has no level and the status says not yet', a.Kiwango === 'BRONZE' && num(B(a)) === 5000 && b.Kiwango === '' && B(b) === '' && b.Hali === 'Bado', JSON.stringify([a, b]));
   check('4b-4b. once a ladder is set the level, bonus, word and paid columns appear (and the status column, because PILI is locked and BAKARI is below)', ['Kiwango', 'Bonasi (TZS)', 'Neno', 'Hali', 'Imelipwa'].every(w => t.heads.some(h => h.indexOf(w) === 0)), JSON.stringify(t.heads));
   check('4b-4c. the level chips: GRACE\'s PREMIUM is the good colour, PILI\'s held-back SILVER is the warning colour (a level that is held back never reads as a plain one)', (await chipOf(page, 'GRACE GMO', /^Kiwango/)) === 'ok' && (await chipOf(page, 'PILI PMO', /^Kiwango/)) === 'warn', JSON.stringify([await chipOf(page, 'GRACE GMO', /^Kiwango/), await chipOf(page, 'PILI PMO', /^Kiwango/)]));
   check('4b-5. the cost counter is the sum of the amounts (20,000 + 9,000 + 5,000) and says one person is paid by word', k[3][1] === 'TZS 34,000' && /PREMIUM kwa neno/.test(k[3][2]), JSON.stringify(k[3]));
@@ -390,7 +394,7 @@ await section('4c', async () => {
   await page.waitForFunction(() => { const r = [...document.querySelectorAll('#mainCard tbody tr[data-i]')].find(tr => /MUSA MANAGER/.test(tr.textContent)); return r && /Amezuiwa/.test(r.textContent); }, null, { timeout: 8000 });
   const t = await tableOf(page), k = await kpisOf(page);
   const m = personOf(t, 'MUSA MANAGER');
-  check('4c-1. a listed person (written in another case, with spaces run together) still shows their 230 points, with no level and no bonus, and the status says blacklisted', m.Jumla === '230' && m.Kiwango === '' && B(m) === '' && /Amezuiwa \/ Blacklisted/.test(m.Hali), JSON.stringify(m));
+  check('4c-1. a listed person (written in another case, with spaces run together) still shows their 230 points, with no level and no bonus, and the status says blacklisted', m.Jumla === '230' && m.Kiwango === '' && B(m) === '' && m.Hali === 'Amezuiwa', JSON.stringify(m));
   check('4c-1b. the status of a blacklisted person is drawn in the bad colour, never the good one', (await chipOf(page, 'MUSA MANAGER', /^Hali/)) === 'bad', await chipOf(page, 'MUSA MANAGER', /^Hali/));
   check('4c-2. the counter counts one blacklisted person, and the cost is now the others (9,000 + 5,000)', k[5][1] === '1' && k[3][1] === 'TZS 14,000', JSON.stringify([k[3], k[5]]));
   await openRow(page, 'MUSA MANAGER');

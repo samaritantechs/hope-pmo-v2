@@ -542,7 +542,7 @@ test('THE ACCOMMODATION SUPERVISING VIEW AND THE WITHHELD WEEK: the teaching say
 
   // THE LAST FULL WEEK BY FINANCE'S LIST'S OWN ROWS: the page asks for the report with no week, the server reads no week as last full week, the leader's own tab judges
   // the same week, and the list is drawn from the report's rows as they came
-  assert.ok(ACCOMJS.includes("return Promise.all([srv('accommodationReport', {}), srv('accommodationBenchGet', {})]).then(function(a){ accomWatchDraw_(d, a[0] || {}, a[1] || {}); });"), 'the report is asked with no week, beside the benchmarks');
+  assert.ok(ACCOMJS.includes("return modLoad_('bonus').then(function(){ return Promise.all([srv('accommodationReport', {}), srv('accommodationBenchGet', {})]); }).then(function(a){ accomWatchDraw_(d, a[0] || {}, a[1] || {}); });"), 'the report is asked with no week, beside the benchmarks (after the shared file of the three lists: their words and the role sorter, Part 338)');
   assert.match(PORTAL, /const lastFull = accomWeekOf\(nowMs\), thisWeek = weekMondayKey\(nowMs\);\s*\n\s*const asked = String\(\(args && args\.weekOf\) \|\| ''\)\.trim\(\);\s*\n[^\n]*\? weekMondayKey\(Date\.parse\(asked \+ 'T09:00:00Z'\)\) : lastFull;/, 'no week asked is last full week');
   assert.match(PORTAL, /async function accommodationMine\(db, user, args, nowMs\) \{[\s\S]{0,700}?const week = accomWeekOf\(nowMs\);/, 'the leader\'s own tab judges that same week');
   assert.match(ACCOMJS, /S\.rows = rows;\s*\n\s*S\.cols = accomCols_\(\);/, 'the list is the report\'s own rows');

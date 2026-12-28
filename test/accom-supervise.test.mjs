@@ -22,6 +22,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { fakeDb } from './fake-db.mjs';
+import { listWords, oneLanguage } from './one-language.mjs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
@@ -74,6 +75,8 @@ function load(db, who, opts = {}) {
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => (n == null || n === '' ? '' : String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')),
     col: (key, label, kind) => ({ key, label, kind }),
+    // the core's language helper (handbook Part 338): the English a screen writes, or its Swahili from the table the screen's file adds when S.lang is 'sw'
+    STR: { sw: {}, en: {} }, t: k => (win.S.lang === 'sw' && Object.prototype.hasOwnProperty.call(win.STR.sw, k) ? win.STR.sw[k] : k), words_: o => { for (const k of Object.keys(o)) win.STR.sw[k] = o[k]; },
     kpi: (label, value, sub, cls) => '<kpi>' + label + '|' + value + '|' + (sub || '') + '|' + (cls || '') + '</kpi>',
     bar: h => '<bar>' + h + '</bar>',
     fold_: (id, title, sub, inner) => '<fold id="' + id + '">' + title + '|' + sub + '|' + inner + '</fold>',
@@ -152,7 +155,11 @@ test('THE ADMIN IS SHOWN EVERY ENROLLED LEADER: the last full week by Finance\'s
   assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the columns of Finance\'s list, the teams last');
   assert.equal(typeof win.ONROW, 'function');
   assert.equal(win.S.tail, '');
-  assert.equal(win.S.foot, 'Wiki 2026-12-07 \u2192 2026-12-13 \u00b7 3 wameandikishwa / enrolled \u00b7 2 wamefikia kiwango / met the benchmark \u00b7 gusa safu kuona kadi ya kiongozi / tap a row to see the leader\'s card');
+  assert.equal(win.S.foot, 'Week 2026-12-07 \u2192 2026-12-13 \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card');
+  // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
+  assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
+  assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);
+  for (const row of win.S.rows) assert.equal(row.rolef, String(row.role == null ? '' : row.role).trim() || '-');
   const h = win.HEAD;
   assert.match(h, /^<div class="card" id="accomWatchCard"><div class="card-h">\ud83c\udfe0 Malazi \/ Accommodation<span class="sub">usimamizi \/ supervising \u00b7 wiki ya \/ week of 2026-12-07 \u2192 2026-12-13<\/span><\/div>/);
   assert.ok(h.includes('<div style="padding:12px 14px"><div class="note">Unasimamia: hapa kuna kila kiongozi aliyeandikishwa, kwa wiki iliyopita kamili (ile ile ya kadi zao), kwa takwimu zile zile za orodha ya Fedha.'
@@ -167,6 +174,16 @@ test('THE ADMIN IS SHOWN EVERY ENROLLED LEADER: the last full week by Finance\'s
   assert.match(h, /<kpi>Bado haijapimwa \/ Not measured yet\|0\|\|<\/kpi>/);
   assert.match(h, /<button class="btn sm ghost" type="button" onclick="return accomWatchReport_\(\)">Ripoti ya malazi: wiki nyingine, kulipa na viwango \/ Accommodation report: other weeks, paying and the benchmarks<\/button>/);
   assert.ok(!/undefined|null|NaN/.test(h), 'nothing unfinished is printed');
+});
+
+test('THE SUPERVISING LIST DRAWS ONE LANGUAGE AT A TIME: every heading, every word a cell can say, the line under the list and the role box read in English, and in Swahili after the switch, and differ by the tables alone', async () => {
+  const { win } = load(mkdb(), ADMIN);
+  const every = [{ name: 'A', met: true, paid: true }, { name: 'B', met: false, paid: false }, { name: 'C', met: null, paid: false }];
+  win.S.lang = 'en'; await win.VIEWS.accom(); const en = listWords(win.S, every);
+  win.S.lang = 'sw'; await win.VIEWS.accom(); const sw = listWords(win.S, every);
+  win.S.lang = 'en';
+  const changed = oneLanguage(en, sw, 'the supervising view of Accommodation');
+  assert.ok(changed >= 12, 'and the switch really changed the list: ' + changed + ' pieces');
 });
 
 test('EACH ROLE\'S BENCHMARK IS SAID with how many of the list each role has, AND THE ROLES WITH NONE ARE NAMED AS NOT ENROLLED in one line', async () => {
@@ -319,7 +336,11 @@ test('THE BUTTON LEADS TO THE ACCOMMODATION REPORT (other weeks, paying, the ben
   assert.deepEqual(gone, ['accomrep']);
   await win.VIEWS.accomrep();
   assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams']);
-  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Wadhifa / Role', 'Jina / Name', 'Mauzo / Sales', 'Makusanyo / Collection', 'Marejesho / Recovery', 'Hali / Status', 'Kiasi / Amount', 'Imelipwa / Paid', 'Timu / Teams']);
+  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Role', 'Name', 'Sales', 'Collection', 'Recovery', 'Status', 'Amount', 'Paid', 'Teams']);
+  // one language at a time (handbook Part 338): the Swahili of each when the top switch says so, and the owner's three loan words unchanged
+  win.S.lang = 'sw';
+  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Wadhifa', 'Jina', 'Sales', 'Collection', 'Recovery', 'Hali', 'Kiasi', 'Imelipwa', 'Timu']);
+  win.S.lang = 'en';
 });
 
 test('A VISIT THAT DREW THE LIST LEAVES NOTHING BEHIND FOR A CARD-ONLY VISIT: the list, its handler and its footer are cleared', async () => {

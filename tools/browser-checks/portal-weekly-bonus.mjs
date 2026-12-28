@@ -90,7 +90,7 @@ const pill = (page, label) => page.locator('#view .grpbar .pill', { hasText: lab
 /** Wait until a screen of the bonus has drawn the asked week. */
 const drawn = (page, view, weekOf) => page.waitForFunction(([v, w]) => S.view === v && !!S.args && (!w || S.args.weekOf === w) && !!document.querySelector('#view .grpbar') && /\u2192/.test((document.getElementById('view') || {}).textContent || ''), [view, weekOf || ''], { timeout: 12000 }).then(() => settle(page));
 const kpis = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#view .kpis .kpi')].map(k => [((k.querySelector('.l') || {}).textContent || '').split(' / ').pop().trim(), ((k.querySelector('.v') || {}).textContent || '').trim()])));
-const names = page => page.evaluate(() => { const hs = [...document.querySelectorAll('#mainCard thead th')].map(th => th.textContent.trim()); const i = hs.findIndex(h => /^Jina/.test(h)); return [...document.querySelectorAll('#mainCard tbody tr[data-i]')].map(tr => (tr.children[i].textContent || '').trim()); });
+const names = page => page.evaluate(() => { const hs = [...document.querySelectorAll('#mainCard thead th')].map(th => th.textContent.trim()); const i = hs.findIndex(h => /^(Name|Jina)$/.test(h)); return [...document.querySelectorAll('#mainCard tbody tr[data-i]')].map(tr => (tr.children[i].textContent || '').trim()); });
 const openRow = async (page, name) => {
   const i = (await names(page)).indexOf(name);
   if (i < 0) throw new Error('no row for ' + name);
@@ -201,10 +201,12 @@ await section('4', async () => {
   if (SHOTS) fs.copyFileSync(file, path.join(SHOTS, 'weekly-bonus.xls'));
   const heads = [...sheet.matchAll(/<th[^>]*>(.*?)<\/th>/g)].map(m => m[1]);
   check('4a. the file: its week in its name, earners only, and the columns asked for', /\.xls$/.test(dl.suggestedFilename()) && /GRACE GMO/.test(sheet) && /PILI MANAGER/.test(sheet) && !/BAKARI OFFICER/.test(sheet)
-    && ['Jina / Name', 'Wadhifa / Role', 'Timu / Place', 'Mauzo % / Sales %', 'Makusanyo % / Collection %', 'Marejesho % / Recovery %', 'Malazi TZS / Accommodation bonus', 'Pointi za simu / Points from calls', 'Pointi nyingine / Points from everything else', 'Bonasi ya pointi TZS / Points bonus', 'Jumla ya bonasi TZS / Total bonus'].every(h => heads.some(x => x.indexOf(h) >= 0)),
+    // one language at a time since Part 338: the page opens in English, and so does the file (tools/browser-checks/portal-language-lists.mjs holds the Swahili of it)
+    && ['Name', 'Role', 'Place', 'Sales %', 'Collection %', 'Recovery %', 'Accommodation bonus (TZS)', 'Points from calls', 'Points from everything else', 'Points bonus (TZS)', 'Total bonus (TZS)'].every(h => heads.some(x => x.replace(/^.*<th>/, '') === h))
+    && !heads.some(x => / \/ /.test(x)),
   dl.suggestedFilename() + ' ' + JSON.stringify(heads));
   check('4a2. the place (a leader\'s teams) is the LAST column of the file, after the total (handbook Part 326)',
-    /Timu \/ Place/.test(heads[heads.length - 1] || '') && heads.findIndex(x => /Jumla ya bonasi/.test(x)) === heads.length - 2, JSON.stringify(heads));
+    heads[heads.length - 1] === 'Place' && heads.findIndex(x => /^Total bonus/.test(x)) === heads.length - 2, JSON.stringify(heads));
   check('4b. the totals row: accommodation 90,000, points bonus 64,000, total 154,000', /90000|90,000/.test(sheet) && /64000|64,000/.test(sheet) && /154000|154,000/.test(sheet), sheet.slice(-1500));
   check('4c. and it says who is in it', /Earners only/.test(sheet));
 });

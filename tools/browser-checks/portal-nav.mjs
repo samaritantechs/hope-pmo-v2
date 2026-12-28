@@ -652,8 +652,9 @@ await page.evaluate(() => { VC.store = {}; go('followup'); });
 await page.waitForTimeout(600);
 check('the main list carries a grand total',
   await page.evaluate(() => !!document.querySelector('#mainCard tr.totrow')));
-check('and it is labelled in both languages',
-  /JUMLA \/ TOTAL/.test(await page.evaluate(() => {
+// one language at a time (handbook Part 338): the list card's total row is named in the language the page is in, English as it opens, never the two together
+check('and it is labelled in the page\'s language: TOTAL as the page opens, not the two languages together',
+  /^\s*TOTAL(?!\s*\/)/.test(await page.evaluate(() => {
     const tr = document.querySelector('#mainCard tr.totrow');
     return tr ? tr.textContent : ''; })));
 check('the total adds the money column, not the row numbers',
