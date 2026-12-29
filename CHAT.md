@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-i` · call app `CALL_BUILD 2026-12-29-c` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 354**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-j` · call app `CALL_BUILD 2026-12-29-c` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 355**.
 
 ---
 
@@ -277,7 +277,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "They should be frozen on monday night 04:00am before we wakeup to office" | **STANDING ORDER: THE WEEK IS LOCKED AT 4:00 ON MONDAY MORNING, EAST AFRICA TIME, BEFORE THE OFFICE WAKES, WITH NOBODY AT A SCREEN** (ledger A224, handbook Part 352 addendum 1). `BONUS_LOCK_HOUR` and the hour of the daily timer in `vercel.json` move together (a test holds it); a free plan allows one run a day. |
 | 29 Dec 2026 | "The language button should be vice versa - when system is in swahili then user should see EN and vice versa" | **STANDING ORDER: THE LANGUAGE BUTTON NAMES THE LANGUAGE IT SWITCHES TO** (ledger A226, handbook Part 353): **EN** while the screen is in Swahili, **SW** while it is in English, on the portal, HOPE Calls (sign-in card and search box), Upload, the front menu and the customer's HOPE Loan page; the helper's own button already did. A new page with a switch does the same. |
 | 29 Dec 2026 | "all pmo units must collect points with regard to their activity like those with collection and calls or recovery and calls... not what they not concerned with - same to credit analysts - sales (we always award themby sales target average of 80% on the whole teams average they hold) and calls" | **DONE (#1081, handbook Part 354, ledger A225): points come from each role's own work: Early Collection officers from the early sheet (initial, the week), PMO Collection from Collection, Recovery officers from Recovery, a credit analyst from Sales, everybody else Sales, Collection and Recovery as before; calls, daily tasks and verified visits count for every role (each is one box on the role's card). Read: "80%" is the analyst's benchmark, no floor added. Stars unchanged.** |
-| 29 Dec 2026 | "The accomodation list - at grand total should show average performances of sales, col and rec - add early col col before collection please - i need it there and setup its minimum too" | **NOT STARTED (ledger A227): the Accommodation list's grand total shows the average Sales, Collection and Recovery; an Early Collection column comes before Collection, with a minimum of its own in the benchmark setup.** |
+| 29 Dec 2026 | "The accomodation list - at grand total should show average performances of sales, col and rec - add early col col before collection please - i need it there and setup its minimum too" | **DONE (#1082, handbook Part 355, ledger A227): the Accommodation list's total row shows the average Sales, Early Col, Collection and Recovery; Early Col stands before Collection; each role's benchmark takes an optional Early Col minimum. Blank until typed: nobody's accommodation changes by itself. Locked weeks are not re-scored.** |
 | 29 Dec 2026 | "all these should be their own ladder and not saying - half" · "and most earned from manager to bike should all be max 50k not 100k" | **A228 DONE (#1079): the owner ran `db/RUN-ME-139` on 29 Dec (answer DONE): Credit Analyst, Recovery Officer, Expected Officer, Bike Officer and PMO Collection each have their own ladder with the pasted figures. A229 ASKED: a Manager's "Most in a week" is 50,000 from points plus 50,000 accommodation; which comes down to make 50,000 (GMO the same and OPM 100,000 all points: both above Manager, left as they are).** |
 | 29 Dec 2026 | "For the respect please exclude role ADMIN in data usage bro" | **DONE (#1080, ledger A231): Mobile data in Bundle Reports leaves the ADMIN role out (list, apps, totals, phones waiting) and the ADMIN's phone is not asked for a reading. Read as internet data only: talk minutes stay unless the owner says otherwise.** |
 | 29 Dec 2026 | "I need sortable headers here: Phones that have not sent yet (273) and excel export, so that i can send those names i need people to update their apps" | **DONE (#1080, ledger A232): that list sorts by a press on a header and downloads as Excel, JPG or CSV.** |
@@ -307,6 +307,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1082 — The Accommodation list averages the percentages at the total, and has an Early Col column with its own optional minimum (29 Dec; handbook Part 355; ledger A227; `api/_lib/accommodation.js`, `portal-core.js` (`accommodationMine`, `accommodationRows_`, the lock), `public/mod/accom.js`, `public/mod/bonus.js`, `public/app.html` (`autoTotals` function totals, blank cells), the helper's two accommodation cards, tests and four browser checks; `BUILD 2026-12-29-j`; `CALL_BUILD` unchanged; no SQL; nothing on `/api/upload` or `/api/call`).** Also repaired four screen checks broken or flaky since #1081. **Next:** the Points levels (A219) once the Excel files arrive; A229 once answered.
 
 - **#1081 — Point weights by role: each role earns points from its own work (29 Dec; handbook Part 354; ledger A225, A230; `api/_lib/points.js`, `api/_lib/portal-core.js` (`earlyRead_`, `earlyByTeam_`, the report, the phone card, the watch, the lock), `public/mod/points.js`, `public/mod/lang.js`, the helper's three points cards and "my points" ready answer, their tests; `BUILD 2026-12-29-i`; `CALL_BUILD` unchanged; no SQL; nothing on `/api/upload`; `api_callMyPoints` reads the early sheet only for a role whose weights count early collection, the officer's own tap).** Early Collection is now a measure; PMO units count their own measure only and credit analysts Sales; the card has a role picker with starting values filled in. Stars unchanged; locked weeks not re-scored. **Next:** the accommodation list's grand-total averages and Early Col column (A227), then the Points levels (A219) once the Excel files arrive.
 
@@ -2960,6 +2962,8 @@ the old one (never delete: the history stays) and tells the owner.
 - **The helper's card is measured before a word is added to it** (28 Dec, Part 340). The language card rides as the third card of an answer only at 340 characters or under. Naming the converted screens took it to 375; two older sentences were shortened to make room and no fact was dropped. The ready answers have 420 each.
 
 ## 8. Waiting on someone
+
+- **The owner: type the Early Col minimum for each role when ready (29 Dec; #1082, Part 355). Nothing to run.** Accommodation report, the benchmark card, "Early Col target"; until then the column is shown and judges nobody.
 
 - **The owner: two things about the points by role (29 Dec; #1081, Part 354). Nothing to run.** (1) The PMO units and credit analysts now earn from ONE measure, so their BRONZE (300 to 325, set on 29 Dec for three) is much harder: raise their role weight (for example 3 points a percentage point) or lower their levels. (2) "80%" was read as the credit analyst's benchmark, not a floor: say if sales points should only start at 80%.
 

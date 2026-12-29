@@ -82,7 +82,9 @@ const data = {
   loans: [], accommodation_payouts: [], staff_registry: [], audit_log: [], call_users: [], call_logs: [], followup_status: [], followup_comments: [], repayment_snapshots: [], defaulter_snapshots: [],
   demand_notices: [], received_payments: [], complaints: [], customer_locations: [], hints: [], claudian_chats: [], points_payouts: [], points_call_weeks: [], checklist_entries: [], followup_photos: [],
 };
-const db = fakeDb(data);
+// No week lock here: once Monday 04:00 has passed the first request locks last week, and the pins below would then meet the locked wording in one card and the live wording in the
+// other. Locking has its own check (portal-bonus-lock.mjs); a database without the table works every screen as before (handbook Part 352).
+const db = fakeDb(data, { missingTables: ['bonus_weeks'] });
 supabase.from = t => db.from(t);
 supabase.rpc = db.rpc;
 console.warn = () => {}; console.error = () => {};
@@ -167,15 +169,16 @@ await section('1 to 5', async () => {
     w.tiles.length === 4 && /^Enrolled 5 roles with a benchmark: 2$/i.test(w.tiles[0]) && new RegExp('^Met the benchmark ' + met + ' TZS ' + owed + ' on Monday$', 'i').test(w.tiles[1])
     && new RegExp('^Did not meet it ' + miss + '( |$)', 'i').test(w.tiles[2]) && /^Not measured yet 1$/i.test(w.tiles[3]), w.tiles);
   check('1d. each role\'s benchmark with how many leaders it has, and the roles with none named in one line', w.bench.length === 2
-    && w.bench[0] === 'GMO | 90% | 95% | 110% | 50,000 | 1' && w.bench[1] === 'MANAGER | 95% | 95% | 110% | 40,000 | 4'
+    && w.bench[0] === 'GMO | 90% | \u2014 | 95% | 110% | 50,000 | 1' && w.bench[1] === 'MANAGER | 95% | \u2014 | 95% | 110% | 40,000 | 4'
     && w.off === 'Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER', [w.bench, w.off]);
   check('1e. the list is everybody enrolled, one row a leader', w.rows.length === 5 && LEADERS.every(n => w.rows.some(r => r[1] === n)), w.rows.map(r => r.slice(0, 2)));
-  check('1f. the list of teams is the LAST column', w.heads.length === 9 && /^Teams$/i.test(w.heads[8]) && /^Paid$/i.test(w.heads[7]) && !w.heads.some(h => / \/ /.test(h)), w.heads);   // one language at a time since Part 338: the page opens in English
+  check('1f. the list of teams is the LAST column, and Early Col stands before Collection', w.heads.length === 10 && /^Teams$/i.test(w.heads[9]) && /^Paid$/i.test(w.heads[8]) && /^Early Col$/i.test(w.heads[3]) && /^Collection$/i.test(w.heads[4]) && !w.heads.some(h => / \/ /.test(h)), w.heads);   // one language at a time since Part 338: the page opens in English
   const gmo = w.rows.find(r => r[1] === 'GMO OF EAST');
-  check('1g. a leader of twenty teams reads the figures before the long list', !!gmo && gmo[0] === 'GMO' && /^96\.8/.test(gmo[2]) && /^96\.0/.test(gmo[3]) && /^115\.0/.test(gmo[4]) && gmo[5] === 'Met' && gmo[6] === '50,000' && gmo[8].split(', ').length === 20, gmo);
+  check('1g. a leader of twenty teams reads the figures before the long list', !!gmo && gmo[0] === 'GMO' && /^96\.8/.test(gmo[2]) && gmo[3] === '' && /^96\.0/.test(gmo[4]) && /^115\.0/.test(gmo[5]) && gmo[6] === 'Met' && gmo[7] === '50,000' && gmo[9].split(', ').length === 20, gmo);
   const four = w.rows.find(r => r[1] === 'MANAGER FOUR');
-  check('1h. a week with no figures is "not measured" and never a nought', !!four && !/\d/.test(four[2] + four[3] + four[4]) && four[5] === 'Not yet', four);
-  check('1i. the list\'s total row adds up the money and no percentage', !w.total || (!/\d/.test(w.total[2] + w.total[3] + w.total[4])), w.total);
+  check('1h. a week with no figures is "not measured" and never a nought', !!four && !/\d/.test(four[2] + four[3] + four[4] + four[5]) && four[6] === 'Not yet', four);
+  check('1i. the list\'s total row adds up the money and AVERAGES the percentages with ~ (blank where nobody was measured)', !!w.total && /^~\d+\.\d$/.test(w.total[2]) && w.total[3] === ''
+    && /^~\d+\.\d$/.test(w.total[4]) && /^~\d+\.\d$/.test(w.total[5]) && w.total[7] === '210,000', w.total);
   await shot(page, 'accom-supervise-1-admin.png');
 
   for (const name of LEADERS) {
@@ -184,7 +187,7 @@ await section('1 to 5', async () => {
     const text = flat(await page.evaluate(() => document.getElementById('drawer').innerText));
     if (name === 'MANAGER THREE') {
       check('2a. a row opens that leader\'s card: named, the role, the week', /MANAGER THREE MANAGER \u00b7 week of /.test(text) && !/wiki ya/.test(text), text.slice(0, 200));
-      check('2b. the card says the verdict and the figures against the role\'s targets', adminCards[name].verdict === 'Not met' && /^Sales 40\.0% target 95%$/i.test(adminCards[name].tiles[0] || '') && /^Weekly amount TZS 40,000 if all three are met$/i.test(adminCards[name].tiles[3] || ''), adminCards[name]);
+      check('2b. the card says the verdict and the figures against the role\'s targets', adminCards[name].verdict === 'Not met' && /^Sales 40\.0% target 95%$/i.test(adminCards[name].tiles[0] || '') && /^Early Col \u2014$/i.test(adminCards[name].tiles[1] || '') && /^Weekly amount TZS 40,000 if all three are met$/i.test(adminCards[name].tiles[4] || ''), adminCards[name]);
       check('2c. whether Finance has paid is said, and nothing here pays', /Paid No This is the card this leader reads on their own Accommodation tab\. Paying is done on the Accommodation report\./.test(text) && !/Mark as paid|Imelipwa|Hapana|Hii ndiyo kadi/.test(text)
         && (await page.evaluate(() => !document.getElementById('accomPayBtn'))), text.slice(-300));
       await shot(page, 'accom-supervise-2-drawer.png');
@@ -217,7 +220,7 @@ await section('3', async () => {
     const page = await pageOf(name);
     await signIn(page, c);
     await openAccom(page);
-    await page.waitForFunction(() => document.querySelectorAll('#view .kpi').length === 4);
+    await page.waitForFunction(() => document.querySelectorAll('#view .kpi').length === 5);
     const own = await readCard(page, '#view');
     const asked = await page.evaluate(() => !!document.getElementById('accomWatchCard') || document.querySelectorAll('#mainCard tbody tr').length);
     check('3. ' + name + ' reads on their own tab the card the admin opened: verdict, reason, figures, targets, teams', !!adminCards[name] && JSON.stringify(own) === JSON.stringify(adminCards[name]), { own, admin: adminCards[name] });
@@ -278,7 +281,7 @@ await section('8', async () => {
   await shot(page, 'accom-supervise-8-phone.png');
   await tapRow(page, 'MANAGER ONE');
   const d = await page.evaluate(() => { const r = document.getElementById('drawer').getBoundingClientRect(); return { right: Math.round(r.right), vw: document.documentElement.clientWidth, tiles: [...document.querySelectorAll('#drawer .kpi')].map(k => Math.round(k.getBoundingClientRect().right)) }; });
-  check('8b. the leader\'s card in the drawer fits a phone', d.right <= d.vw + 1 && d.tiles.length === 4 && d.tiles.every(x => x <= d.vw), d);
+  check('8b. the leader\'s card in the drawer fits a phone', d.right <= d.vw + 1 && d.tiles.length === 5 && d.tiles.every(x => x <= d.vw), d);
   await shot(page, 'accom-supervise-8-phone-drawer.png');
 });
 

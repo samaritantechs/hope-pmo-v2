@@ -30,6 +30,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.mjs';
+import fs from 'node:fs';
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
@@ -513,4 +514,85 @@ test('THE DOOR: all six functions are registered, and the three that write are a
 test('AN UNKNOWN NAME IS REFUSED, NEVER DISPATCHED, THE SAME DOOR EVERY FUNCTION PASSES THROUGH', async () => {
   const db = fakeDb(book());
   await assert.rejects(portalApi(db, ADMIN, 'accommodationDoesNotExist', {}, NOW), /Unknown portal function/);
+});
+
+/* ---------------- early collection (handbook Part 355) ---------------- */
+/* "add early col col before collection please - i need it there and setup its minimum too" -- the owner, 29 Dec 2026 */
+const MONDAY = i => '2026-12-' + String(7 + i).padStart(2, '0');       // the week 7-11 Dec, Monday to Friday
+const ES = (team, ref, status, amount, day = 0) => ({ snapshot_type: 'initial', snapshot_date: MONDAY(day), team, ref, payment_expected: amount, arrears: status === 'PAID' ? 0 : amount, todays_status: status,
+  upload_batch: 'e' + day, created_at: MONDAY(day) + 'T04:00:00Z' });
+const allMet = (team) => [PM('sales', team, 120, 100), PM('collection', team, 96, 100), PM('recovery', team, 115, 100)];
+const BENCH_EARLY = early => JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000, ...(early == null ? {} : { early }) } });
+
+test('EARLY COL is an optional minimum: a blank or unreadable one is not judged and costs the benchmark nothing', () => {
+  const read = v => A.accomBenchRolesOf(JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000, ...v } })).GMO;
+  assert.equal(read({ early: 90 }).early, 90);
+  for (const v of [{}, { early: '' }, { early: null }, { early: 'x' }, { early: 9999 }]) assert.deepEqual(read(v), { sales: 100, collection: 95, recovery: 110, amount: 50000 }, JSON.stringify(v));
+  assert.equal(A.accomBenchRolesOf(A.accomBenchRolesText({ GMO: read({ early: 90 }) })).GMO.early, 90, 'saved and read back');
+  assert.ok(!A.accomBenchRolesText({ GMO: read({}) }).includes('early'), 'no early in the row where none is set');
+  assert.deepEqual(A.accomBenchCheck({ sales: 1, collection: 2, recovery: 3, amount: 4, early: '' }).bench, { sales: 1, collection: 2, recovery: 3, amount: 4 });
+  assert.equal(A.accomBenchCheck({ sales: 1, collection: 2, recovery: 3, amount: 4, early: '80' }).bench.early, 80);
+  assert.match(A.accomBenchCheck({ sales: 1, collection: 2, recovery: 3, amount: 4, early: 'abc' }).why, /Early Collection must be a number from 0 to 500/);
+});
+
+test('ACCOMMET judges early only where a minimum is set, and a missing figure is never a pass', () => {
+  const perf = { sales: 120, collection: 96, recovery: 115 };
+  const no = { sales: 100, collection: 95, recovery: 110, amount: 1 }, with_ = { ...no, early: 90 };
+  assert.deepEqual(A.accomMet({ ...perf, early: 10 }, no), { met: true, per: { sales: true, collection: true, recovery: true } }, 'no minimum: early plays no part');
+  assert.equal(A.accomMet({ ...perf, early: 89.9 }, with_).met, false);
+  assert.equal(A.accomMet({ ...perf, early: 90 }, with_).met, true);
+  assert.equal(A.accomMet({ ...perf, early: null }, with_).met, null, 'not measured: not a pass');
+  assert.equal(A.accomMet(perf, with_).per.early, null);
+});
+
+test('THE LIST AND THE CARD carry Early Col from the week\'s initial sheets, the ratio of the sums, and a minimum can hold a week back', async () => {
+  const sheets = [ES('KONGOWE', 'E1', 'PAID', 900), ES('KONGOWE', 'E2', 'UNPAID', 100), ES('MBEZI', 'E3', 'PAID', 300, 1), ES('MBEZI', 'E4', 'UNPAID', 300, 1)];      // 1200 of 1600 = 75%
+  const mk = early => fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: BENCH_EARLY(early) }], performance_records: [...allMet('KONGOWE'), ...allMet('MBEZI')], repayment_snapshots: sheets }));
+  for (const [early, met] of [[null, true], [70, true], [80, false]]) {
+    const report = await portalApi(mk(early), FINANCE, 'accommodationReport', {}, NOW);
+    const row = report.rows.find(r => r.name === 'GRACE GMO');
+    assert.equal(row.early, 75, 'minimum ' + early);
+    assert.equal(row.met, met, 'minimum ' + early);
+    assert.equal(row.per.early, early == null ? undefined : met);
+    const mine = await portalApi(mk(early), GMO, 'accommodationMine', {}, NOW);
+    assert.equal(mine.early, row.early, 'the leader\'s own card and Finance\'s list agree');
+    assert.equal(mine.met, row.met);
+    assert.equal(mine.bench.early, early == null ? undefined : early);
+  }
+});
+
+test('A TEAM WITH NO EARLY SHEET reads not measured where a minimum is set, and one that is not asked of costs nothing', async () => {
+  const db = fakeDb(book({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: BENCH_EARLY(50) }], performance_records: [...allMet('KONGOWE'), ...allMet('MBEZI')] }));
+  const report = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  const row = report.rows.find(r => r.name === 'GRACE GMO');
+  assert.equal(row.early, null);
+  assert.equal(row.met, null, 'never a pass on a figure nobody measured');
+});
+
+test('THE ADMIN SAVES THE EARLY MINIMUM from the card, and takes it away again with a blank box', async () => {
+  const db = fakeDb(book());
+  const save = bench => portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'GMO', bench }, NOW);
+  assert.equal((await save({ sales: 100, collection: 95, recovery: 110, amount: 50000, early: '85' })).bench.early, 85);
+  assert.equal((await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW)).bench.GMO.early, 85);
+  assert.equal((await save({ sales: 100, collection: 95, recovery: 110, amount: 50000, early: '' })).bench.early, undefined);
+  assert.equal((await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW)).bench.GMO.early, undefined);
+});
+
+/* "at grand total should show average performances of sales, col and rec" -- the owner, 29 Dec 2026: the page's own total row, run as itself */
+test('THE TOTAL ROW averages the percentages over the rows that were measured, and says so with ~', () => {
+  const APP = fs.readFileSync(new URL('../public/app.html', import.meta.url), 'utf8');
+  const from = APP.indexOf('var PCT_FROM = {'), to = APP.indexOf('/** Every board is its own card with its OWN Excel and JPG buttons');
+  const allNull = (APP.match(/function allNull_\([^)]*\)\{[\s\S]*?\n\}/) || [])[0];
+  const autoTotals = new Function('function targetOf_(){ return null; }\n' + allNull + '\n' + APP.slice(from, to) + '\nreturn autoTotals;')();
+  const MOD = fs.readFileSync(new URL('../public/mod/accom.js', import.meta.url), 'utf8');
+  const lift = name => (MOD.match(new RegExp('\\nfunction ' + name + '\\([^)]*\\)\\{[\\s\\S]*?\\n\\}|\\nfunction ' + name + '\\([^\\n]*\\}')) || [])[0];
+  const { accomPct_, accomAvg_ } = new Function(lift('accomPct_') + lift('accomAvg_') + '\nreturn { accomPct_: accomPct_, accomAvg_: accomAvg_ };')();
+  const pc = k => ({ key: k, label: k, kind: 'num', total: accomAvg_, get: r => accomPct_(r[k]) });
+  const rows = [{ name: 'a', sales: 100, early: 80, amount: 10 }, { name: 'b', sales: 50, early: null, amount: 5 }, { name: 'c', sales: null, early: null, amount: 1 }];
+  const t = autoTotals(rows, [{ key: 'name', label: 'n', kind: 'text' }, pc('sales'), pc('early'), pc('recovery'), { key: 'amount', label: 'a', kind: 'money' }]);
+  assert.equal(t.sales, '~75.0', 'the two measured: (100 + 50) / 2');
+  assert.equal(t.early, '~80.0', 'the one measured, never averaged with a nought');
+  assert.equal(t.recovery, undefined, 'nobody measured: the cell stays blank');
+  assert.equal(t.amount, 16, 'money is still added');
+  assert.equal(pc('sales').get(t), '~75.0', 'and the column draws its own total as it arrives');
 });

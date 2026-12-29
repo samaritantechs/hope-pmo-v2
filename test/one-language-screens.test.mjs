@@ -288,6 +288,7 @@ test('WHAT THE WEEK WAS MADE OF, EVERY STATE OF EVERY SOURCE; the notes about a 
       win.bonusNotes_({ ...d({}), ...o }).forEach(x => h.say('the earners\' notes, state ' + (i + 1), x));
     }
     h.draw('what each role can earn', win.bonusTable_(AMOUNTS));
+    h.draw('what each role can earn, with an early minimum set', win.bonusTable_([{ ...AMOUNTS[0], accommodation: { ...AMOUNTS[0].accommodation, early: 80 } }]));
     // the role sorter of the three lists, with a row whose role nobody knows
     h.draw('the role sorter', win.bonusRoleBox_([{ role: 'GMO' }, { role: '' }, { role: 'GMO' }]));
   });
@@ -545,6 +546,7 @@ test('A LEADER\'S OWN ACCOMMODATION TAB IN EVERY STATE: met, not met, not measur
     const { win } = h;
     h.draw('withheld, no day known', win.accomBlockedNote_({ state: 'blocked', deadline: null }));
     for (const state of ['late', 'saved']) h.draw('the card of a week ' + state, win.accomCardBody_({ bench: { sales: 100, collection: 95, recovery: 110, amount: 50000 }, met: null, per: {}, weekState: state, sales: null, collection: null, recovery: null, teams: ['KONGOWE'] }));
+    h.draw('the card of a role with an early minimum', win.accomCardBody_({ bench: { sales: 100, early: 80, collection: 95, recovery: 110, amount: 50000 }, met: true, per: { sales: true, early: true, collection: true, recovery: true }, sales: 101, early: 85, collection: 96, recovery: 112, teams: ['KONGOWE'] }));
   });
   assert.ok(changed + held.changed + rest.changed >= 40, 'the switch really changed the cards');
 });

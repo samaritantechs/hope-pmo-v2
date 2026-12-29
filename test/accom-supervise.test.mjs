@@ -114,7 +114,7 @@ test('A LEADER\'S OWN CARD IS WHAT IT WAS, LETTER FOR LETTER, IN THE LANGUAGE SH
      said Mauzo, Makusanyo and Marejesho), and the verdict's two halves are one sentence in each language now. */
   const card = w => '<div class="card"><div class="card-h">\ud83c\udfe0 ' + w.title + '<span class="sub">GMO \u00b7 ' + w.week + ' 2026-12-07</span></div><div style="padding:12px 14px">'
     + '<div class="note">' + w.met + '</div>'
-    + '<div class="kpis" style="margin-top:10px"><kpi>Sales|100.0%|' + w.bar + ' 100%|good</kpi><kpi>Collection|95.0%|' + w.bar + ' 95%|good</kpi>'
+    + '<div class="kpis" style="margin-top:10px"><kpi>Sales|100.0%|' + w.bar + ' 100%|good</kpi><kpi>Early Col|\u2014||</kpi><kpi>Collection|95.0%|' + w.bar + ' 95%|good</kpi>'
     + '<kpi>Recovery|110.0%|' + w.bar + ' 110%|good</kpi><kpi>' + w.amount + '|TZS 50,000|' + w.all + '|</kpi></div>'
     + '<div class="sub" style="margin-top:8px">' + w.teams + ': KONGOWE, MBEZI</div></div></div>';
   assert.equal(win.HEAD, card({ title: 'Accommodation', week: 'week of', met: 'Met \u2014 accommodation of TZS 50,000 is expected Monday.', bar: 'target', amount: 'Weekly amount', all: 'if all three are met', teams: 'Teams' }));
@@ -164,10 +164,10 @@ test('THE ADMIN IS SHOWN EVERY ENROLLED LEADER: the last full week by Finance\'s
   const finance = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
   assert.deepEqual(J(win.S.rows), J(finance.rows));
   assert.equal(finance.weekOf, WEEK);
-  assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the columns of Finance\'s list, the teams last');
+  assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'early', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the columns of Finance\'s list, Early Col before Collection, the teams last');
   assert.equal(typeof win.ONROW, 'function');
   assert.equal(win.S.tail, '');
-  assert.equal(win.S.foot, 'Week 2026-12-07 \u2192 2026-12-13 \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card');
+  assert.equal(win.S.foot, 'Week 2026-12-07 \u2192 2026-12-13 \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card \u00b7 total row: ~ is the average');
   // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
   assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
   assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);
@@ -218,19 +218,19 @@ test('EACH ROLE\'S BENCHMARK IS SAID with how many of the list each role has, AN
   const linesOf = h => /<table class="tbl" id="accomWatchBench">([\s\S]*?)<\/table>/.exec(h)[1].split('<tr>').slice(1).map(x => x.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, ''));
   // the amount's heading carries its unit in both languages now (its Swahili half said "TZS" and its English half did not: handbook Part 340)
   assert.deepEqual(linesOf(win.HEAD), [
-    'Role|Sales|Collection|Recovery|Weekly amount (TZS)|Leaders',
-    'GMO|100%|95%|110%|50,000|1',
-    'MANAGER|90%|90%|100%|40,000|2',
+    'Role|Sales|Early Col|Collection|Recovery|Weekly amount (TZS)|Leaders',
+    'GMO|100%|\u2014|95%|110%|50,000|1',
+    'MANAGER|90%|\u2014|90%|100%|40,000|2',
   ]);
   assert.ok(/<div id="accomWatchOff" style="[^"]*color:var\(--mut\)">Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER<\/div>/.test(win.HEAD));
   win.S.lang = 'sw';
   await win.VIEWS.accom();
-  assert.equal(linesOf(win.HEAD)[0], 'Wadhifa|Sales|Collection|Recovery|Malipo ya wiki (TZS)|Viongozi', 'the same table in Swahili, the owner\'s three loan words unchanged');
+  assert.equal(linesOf(win.HEAD)[0], 'Wadhifa|Sales|Early Col|Collection|Recovery|Malipo ya wiki (TZS)|Viongozi', 'the same table in Swahili, the owner\'s three loan words unchanged');
   assert.ok(/<div id="accomWatchOff" style="[^"]*">Hawajaandikishwa, hawana kiwango: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER<\/div>/.test(win.HEAD));
   // a role whose benchmark is there and which no team names a leader for reads nought, not a blank
   const lone = load(mkdb({ teams: [T('KONGOWE', { gmo: 'GRACE GMO' })] }), ADMIN);
   await lone.win.VIEWS.accom();
-  assert.match(lone.win.HEAD, /<td><b>MANAGER<\/b><\/td><td class="r">90%<\/td><td class="r">90%<\/td><td class="r">100%<\/td><td class="r">40,000<\/td><td class="r">0<\/td>/);
+  assert.match(lone.win.HEAD, /<td><b>MANAGER<\/b><\/td><td class="r">90%<\/td><td class="r">\u2014<\/td><td class="r">90%<\/td><td class="r">100%<\/td><td class="r">40,000<\/td><td class="r">0<\/td>/);
 });
 
 test('THE CARD A SUPERVISOR OPENS IS THE CARD THE LEADER READS: the same builder gives the same text for the same person, whatever their week says', async () => {
@@ -381,11 +381,11 @@ test('THE BUTTON LEADS TO THE ACCOMMODATION REPORT (other weeks, paying, the ben
   assert.equal(win.accomWatchReport_(), false, 'an inline handler that never follows a link');
   assert.deepEqual(gone, ['accomrep']);
   await win.VIEWS.accomrep();
-  assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams']);
-  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Role', 'Name', 'Sales', 'Collection', 'Recovery', 'Status', 'Amount', 'Paid', 'Teams']);
+  assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'early', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams']);
+  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Role', 'Name', 'Sales', 'Early Col', 'Collection', 'Recovery', 'Status', 'Amount', 'Paid', 'Teams']);
   // one language at a time (handbook Part 338): the Swahili of each when the top switch says so, and the owner's three loan words unchanged
   win.S.lang = 'sw';
-  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Wadhifa', 'Jina', 'Sales', 'Collection', 'Recovery', 'Hali', 'Kiasi', 'Imelipwa', 'Timu']);
+  assert.deepEqual(J(win.accomCols_().map(c => c.label)), ['Wadhifa', 'Jina', 'Sales', 'Early Col', 'Collection', 'Recovery', 'Hali', 'Kiasi', 'Imelipwa', 'Timu']);
   win.S.lang = 'en';
 });
 

@@ -36,7 +36,8 @@ const GENERAL = [
   { level: 'TITANIUM', min: 250, bonus: 20000 }, { level: 'PREMIUM', min: 500, word: 'Legend' },
 ];
 const data = {
-  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }],
+  // the expected officer collects points from early collection and calls only (handbook Part 354): 90% early at 3 points a percent is the 270 the check below pins
+  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'POINTS_ROLE_WEIGHTS', value: JSON.stringify({ 'EXPECTED OFFICER': { early: 3 } }) }],
   accommodation_payouts: [], points_payouts: [], points_call_weeks: [],
   teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER', expected: 'HAWA EXPECTED' }), T('MBEZI', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI MANAGER' })],
   roles: [{ role: 'ADMIN', tabs: [] }, { role: 'FINANCE DESK', tabs: ['accomrep'] }],
@@ -47,7 +48,9 @@ const data = {
   performance_records: [...good('KONGOWE'), ...good('MBEZI'), PM('sales', 'TEGETA', 200, WEEK), PM('sales', 'TEGETA', 200, PREV)],
   call_users: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER' }, { name: 'BAKARI OFFICER', role: 'FIELD OFFICER' }],
   staff_registry: [], audit_log: [], checklist_entries: [], followup_photos: [], call_logs: [], call_agents: [], followup_status: [], followup_comments: [],
-  repayment_snapshots: [], defaulter_snapshots: [], advance_requests: [], team_holders: [], claudian_chats: [],
+  repayment_snapshots: ['PAID', 'UNPAID'].map((status, i) => ({ snapshot_type: 'initial', snapshot_date: WEEK, team: 'KONGOWE', ref: 'E' + i, payment_expected: i ? 100 : 900, arrears: status === 'PAID' ? 0 : 100,
+    todays_status: status, upload_batch: 'e1', created_at: WEEK + 'T04:00:00Z' })),
+  defaulter_snapshots: [], advance_requests: [], team_holders: [], claudian_chats: [],
 };
 const BOARD = [BR('GRACE GMO', 'KONGOWE', { pfCalls: 12 }), BR('ASHA OFFICER', 'KONGOWE', { pfCalls: 60, pfDials: 70, duration: 1200 }), BR('BAKARI OFFICER', 'MBEZI', { pfCalls: 0, pfDials: 6, duration: 30 })];
 const db = fakeDb(data, { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }) } });

@@ -47,7 +47,7 @@ const GENERAL = [
   { level: 'TITANIUM', min: 250, bonus: 20000 }, { level: 'PREMIUM', min: 500, word: 'Legend' },
 ];
 const data = {
-  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }],
+  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'POINTS_ROLE_WEIGHTS', value: JSON.stringify({ 'EXPECTED OFFICER': { early: 3 } }) }],
   accommodation_payouts: [], points_payouts: [], points_call_weeks: [],
   teams: [T('KONGOWE', 'KON 1', { gmo: 'THE GMO', manager: 'FIRST MANAGER', expected: 'EARLY OFFICER' }), T('MBEZI', 'MBE 1', { gmo: 'THE GMO', manager: 'FIRST MANAGER' }), T('TEGETA', 'TEG 1', { manager: 'SECOND MANAGER' })],
   roles: [{ role: 'ADMIN', tabs: [] }, { role: 'FINANCE DESK', tabs: ['accomrep'] }],
@@ -58,7 +58,10 @@ const data = {
   performance_records: [...good('KONGOWE'), ...good('MBEZI'), PM('sales', 'TEGETA', 200, WEEK), PM('sales', 'TEGETA', 200, PREV)],
   call_users: [{ name: 'FIRST OFFICER', role: 'FIELD OFFICER' }, { name: 'SECOND OFFICER', role: 'FIELD OFFICER' }],
   staff_registry: [], audit_log: [], checklist_entries: [], followup_photos: [], call_logs: [], call_agents: [], followup_status: [], followup_comments: [],
-  repayment_snapshots: [], defaulter_snapshots: [], advance_requests: [], team_holders: [], claudian_chats: [],
+  // The early officer earns from early collection alone (handbook Part 354): 900 of 1,000 paid on KONGOWE's early sheet of the week is 90%, at 3 points a percent the 270 points this check counts on.
+  repayment_snapshots: ['PAID', 'UNPAID'].map((status, i) => ({ snapshot_type: 'initial', snapshot_date: WEEK, team: 'KONGOWE', ref: 'E' + i, payment_expected: i ? 100 : 900, arrears: status === 'PAID' ? 0 : 100,
+    todays_status: status, upload_batch: 'e1', created_at: WEEK + 'T04:00:00Z' })),
+  defaulter_snapshots: [], advance_requests: [], team_holders: [], claudian_chats: [],
 };
 const BOARD = [BR('THE GMO', 'KONGOWE', { pfCalls: 12 }), BR('FIRST OFFICER', 'KONGOWE', { pfCalls: 60, pfDials: 70, duration: 1200 }), BR('SECOND OFFICER', 'MBEZI', { pfCalls: 0, pfDials: 6, duration: 30 })];
 const db = fakeDb(data, { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }) } });
@@ -147,12 +150,12 @@ const wordsOf = c => [c.title, c.label, c.options[0] || '', c.placeholder, c.foo
 const EN = {
   points: ['Role', 'Name', 'Calls', 'Performance', 'Tasks', 'Follow-up', 'Total', 'Weaknesses', 'Level', 'Bonus (TZS)', 'Word', 'Status', 'Paid', 'Teams'],
   earners: ['Name', 'Role', 'Sales %', 'Collection %', 'Recovery %', 'Accommodation bonus (TZS)', 'Points from calls', 'Points from everything else', 'Points bonus (TZS)', 'PREMIUM word', 'Total bonus (TZS)', 'Paid', 'Place'],
-  accom: ['Role', 'Name', 'Sales', 'Collection', 'Recovery', 'Status', 'Amount', 'Paid', 'Teams'],
+  accom: ['Role', 'Name', 'Sales', 'Early Col', 'Collection', 'Recovery', 'Status', 'Amount', 'Paid', 'Teams'],
 };
 const SW = {
   points: ['Wadhifa', 'Jina', 'Simu', 'Utendaji', 'Kazi', 'Ufuatiliaji', 'Jumla', 'Udhaifu', 'Kiwango', 'Bonasi (TZS)', 'Neno', 'Hali', 'Imelipwa', 'Timu'],
   earners: ['Jina', 'Wadhifa', 'Sales %', 'Collection %', 'Recovery %', 'Malazi TZS', 'Pointi za simu', 'Pointi nyingine', 'Bonasi ya pointi TZS', 'Neno la PREMIUM', 'Jumla ya bonasi TZS', 'Imelipwa', 'Timu'],
-  accom: ['Wadhifa', 'Jina', 'Sales', 'Collection', 'Recovery', 'Hali', 'Kiasi', 'Imelipwa', 'Timu'],
+  accom: ['Wadhifa', 'Jina', 'Sales', 'Early Col', 'Collection', 'Recovery', 'Hali', 'Kiasi', 'Imelipwa', 'Timu'],
 };
 /** The headings of a list are the screen's own, in one language, in the screen's order (a column the week has nothing for is not drawn). */
 const headsAre = (c, list) => { const h = c.heads.filter(x => x !== 'S/N'); let at = -1; return h.length >= 6 && h.every(x => { const i = list.indexOf(x, at + 1); if (i < 0) return false; at = i; return true; }); };
@@ -268,7 +271,7 @@ await section('4', async () => {
   const cells = [...new Set([].concat(colOf(a, 'Hali'), colOf(a, 'Imelipwa')).filter(Boolean))].sort();
   check('4h. the Accommodation list in Swahili: Wadhifa, Jina, then Sales, Collection and Recovery as they are, and the cell words',
     same(a.heads.filter(x => x !== 'S/N'), SW.accom) && same(a.options, ['Nyadhifa zote (3)', 'GMO (1)', 'MANAGER (2)']) && same(cells, ['Bado', 'Hapana', 'Imefikiwa'])
-    && a.foot === 'Inaonyesha 3 kati ya 3 \u00b7 Wiki ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 wameandikishwa \u00b7 2 wamefikia kiwango \u00b7 gusa safu kuweka imelipwa au kubatilisha', [a.heads, a.options, cells, a.foot]);
+    && a.foot === 'Inaonyesha 3 kati ya 3 \u00b7 Wiki ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 wameandikishwa \u00b7 2 wamefikia kiwango \u00b7 gusa safu kuweka imelipwa au kubatilisha \u00b7 safu ya jumla: ~ ni wastani', [a.heads, a.options, cells, a.foot]);
   await page.reload();
   await page.waitForFunction(() => typeof S === 'object' && !!S.me); await page.waitForSelector('#nav button');
   const kept = await lang(page);
@@ -278,7 +281,7 @@ await section('4', async () => {
   await page.locator('#langBtn').click(); await titled(page, 'List');
   const e = await card(page), le = await lang(page);
   check('4j. one more press is English again, on the same screen', le.btn === 'SW' && le.kept === 'en' && same(e.heads.filter(x => x !== 'S/N'), EN.accom) && same(e.options, ['All roles (3)', 'GMO (1)', 'MANAGER (2)'])
-    && e.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to mark paid or take it back' && A.asked.length === asked, [e.heads, e.options, e.foot, A.asked]);
+    && e.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to mark paid or take it back \u00b7 total row: ~ is the average' && A.asked.length === asked, [e.heads, e.options, e.foot, A.asked]);
 });
 
 /* 5. SOMETHING TYPED: THE SWITCH ASKS FIRST --------------------------------------------------------------------------------------------------------------------------- */
@@ -311,7 +314,7 @@ await section('6', async () => {
   await settle(page);
   const w = await card(page);
   check('6a. the admin\'s supervising view of Accommodation: the sorter and the English headings', w.title === 'List' && w.inTitle && same(w.options, ['All roles (3)', 'GMO (1)', 'MANAGER (2)']) && same(w.heads.filter(x => x !== 'S/N'), EN.accom)
-    && w.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card', [w.options, w.heads, w.foot]);
+    && w.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card \u00b7 total row: ~ is the average', [w.options, w.heads, w.foot]);
   await choose(page, 'GMO');
   const g = await card(page);
   check('6b. GMO there: one leader', same(colOf(g, 'Name'), ['THE GMO']) && g.count === '1/3', g.rows);
