@@ -263,7 +263,7 @@ test('THE CARD: a candidate says so with their figures; a customer not yet eight
 });
 
 /* ---------------------------------------------------------------------- ticking */
-test('TICK, COMMENT, SAVE: a new case keeps the customer\'s figures and who marked it; a second save changes the ticks and the comment and keeps who marked it first', async () => {
+test('TICK, COMMENT, SAVE: a new case keeps the customer\'s figures and who marked it; a second save changes the ticks, adds to the comment and keeps who marked it first', async () => {
   const db = fakeDb(book());
   const a = await api(db, GMO, 'writeoffSave', { ref: '1001', reasons: [3, 5], comment: '  Ana kesi, hukumu bado.  ' });
   assert.equal(a.case, true);
@@ -277,7 +277,7 @@ test('TICK, COMMENT, SAVE: a new case keeps the customer\'s figures and who mark
   assert.equal(stored[0].marked_at, new Date(NOW).toISOString());
   const b = await portalApi(db, { ...ADMIN, name: 'THE ADMIN' }, 'writeoffSave', { ref: '1001', reasons: [3, 5, 6], comment: '' }, NOW + 3600000);
   assert.equal(b.row.direct, true, 'three reasons');
-  assert.equal(b.row.comment, '');
+  assert.equal(b.row.comment, 'Ana kesi, hukumu bado.', 'an emptied box removes nothing');
   assert.equal(b.row.marked_by, 'JUMA G', 'who marked it first is kept');
   assert.equal(b.row.updated_by, 'THE ADMIN');
   assert.equal(db._dump('writeoff_cases').length, 1, 'one case for one customer');
@@ -286,7 +286,7 @@ test('TICK, COMMENT, SAVE: a new case keeps the customer\'s figures and who mark
   const c = await api(db, ADMIN, 'writeoffSave', { ref: '1001', reasons: [], comment: 'Hakuna sababu tena.' });
   assert.deepEqual(c.row.reasons, [], 'every tick may be taken off');
   assert.equal(c.row.direct, false);
-  assert.equal(c.row.comment, 'Hakuna sababu tena.');
+  assert.match(c.row.comment, /^Ana kesi, hukumu bado\.\n\d{4}-\d\d-\d\d [^\n]+: Hakuna sababu tena\.$/, 'the new words go after the old, under who and when');
   const list = await api(db, ADMIN, 'writeoffList', {});
   assert.equal(list.rows.find(x => x.ref === '1001').marked, true);
   assert.equal(list.rows.find(x => x.ref === '1001').ticks, 0);

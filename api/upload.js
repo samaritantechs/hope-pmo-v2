@@ -640,7 +640,8 @@ export function stampPlan(table, meta = {}, nowMs = Date.now()) {
   const uploadDate = /^\d{4}-\d{2}-\d{2}$/.test(String(meta.uploadDate || ''))
     ? String(meta.uploadDate)
     : new Date(nowMs + 3 * 3600 * 1000).toISOString().slice(0, 10);
-  const replace = String(meta.mode || '').toLowerCase() === 'replace';
+  /* THE COMMENT LOG IS ONLY EVER ADDED TO (owner, 29 Dec 2026: "Don't allow removing comment bro!"): "Replace all" would take that day's uploaded comments away, so for comments it is an append. */
+  const replace = String(meta.mode || '').toLowerCase() === 'replace' && table !== 'followup_comments';
   // The pipeline is uploaded one stage at a time, so replacing the 27th's APPROVED report must
   // not take the 27th's Assigned report with it.
   const scope = {};
@@ -1306,12 +1307,21 @@ export async function runUpload(body, whoIs, opts = {}) {
 
   /* The two payment books are written with ignoreDuplicates: a payment already in the book
      is left alone and counted as a duplicate, never stored twice. Everything else keeps its
-     behaviour: upsert corrects in place, insert appends. */
-  const keepFirst = table === 'received_payments' || table === 'abnormal_payments' || !!opts.rowId;
+     behaviour: upsert corrects in place, insert appends.
+     A COMMENT ALREADY IN THE LOG IS LEFT AS IT IS too (owner, 29 Dec 2026): a second upload of a comments file changes none of them. */
+  const keepFirst = table === 'received_payments' || table === 'abnormal_payments' || table === 'followup_comments' || !!opts.rowId;
   // Columns this database has not got yet, left out of the write and named in the message.
   const droppedCols = [];
-  const written = await writeInChunks(supabase, table, records, upsertTables[table] || null, keepFirst, droppedCols);
-  const duplicates = keepFirst ? Math.max(0, records.length - written) : undefined;
+  /* A BLANK LAST COMMENT IN A FOLLOW-UP FILE TAKES NOTHING AWAY: those rows are written without the three comment columns, so what a customer has stays. No read is added. */
+  const silent = table === 'followup_status' ? records.filter(r => !r.last_comment) : [];
+  let written;
+  if (silent.length) {
+    written = await writeInChunks(supabase, table, silent.map(({ last_comment, comment_by, comment_at, ...r }) => r), 'ref', false, droppedCols)
+      + await writeInChunks(supabase, table, records.filter(r => r.last_comment), 'ref', false, droppedCols);
+  } else {
+    written = await writeInChunks(supabase, table, records, upsertTables[table] || null, keepFirst, droppedCols);
+  }
+  const duplicates = keepFirst && table !== 'followup_comments' ? Math.max(0, records.length - written) : undefined;
 
   /* THE DAY'S CACHED TOTALS ARE NOW OUT OF DATE, AND THIS IS THE FIRST MOMENT ANYTHING KNOWS IT.
      One delete by primary key, on every slice, before anything else -- so from this instant that
@@ -1504,7 +1514,9 @@ export async function runUpload(body, whoIs, opts = {}) {
       : keepFirst
         ? `a payment already in the book (matched on ${keyWords[table]}) is left alone, never stored twice`
         : `a row already in (matched on ${keyWords[table] || upsertTables[table]}) is UPDATED in place, never stored twice`;
-  const behaviour = stamped
+  const behaviour = table === 'followup_comments'
+    ? { mode: 'append', text: 'Maoni yanaongezwa tu: yaliyopo hayabadilishwi wala kufutwa. / Comments are only added: those already here are never changed or removed.' }
+    : stamped
     ? (plan.sameDayRedo
         ? { mode: 'replace-date', text: `This is the ${meta.stage ? String(meta.stage).toUpperCase() + ' ' : ''}list for ${dayPhrase} now: `
             + (replaced ? `the earlier upload of this date (${replaced} row(s)) was replaced, ` : '')

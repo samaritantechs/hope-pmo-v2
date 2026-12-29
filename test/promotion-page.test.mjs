@@ -534,7 +534,8 @@ test('THE ASKED PERSON\'S DRAWER: asks the server once, draws the case with the 
   assert.match(t, /Maelezo ya aliyefungua \/ Why it was put forward: Strong on recovery/);
   assert.deepEqual(h.rates().map(r => r.n), ['1', '2', '3', '4', '5'], 'one button for each number of the scale');
   assert.deepEqual(h.rates().map(r => r.className), ['btn sm pmRate ghost', 'btn sm pmRate ghost', 'btn sm pmRate ghost', 'btn sm pmRate', 'btn sm pmRate ghost'], 'only their own rating (4) is the filled one');
-  assert.equal(h.els.pmWhy.value, 'Reliable', 'and their own comment is there');
+  assert.equal(h.els.pmWhy.value, '', 'the box for adding is empty');
+  assert.match(d, /<div id="pmSaid"[^>]*>Reliable<\/div>/, 'and their own comment is there, to read');
   assert.match(text(h.els.pmPicked.innerHTML || d), /Umechagua \/ Chosen: 4 \/ 5/);
   for (const other of ['CHARLES CREDIT', 'MUSA MANAGER', 'Knows the teams']) assert.ok(d.indexOf(other) < 0, 'nobody else\'s rating or name is in the drawer: ' + other);
   assert.equal(h.els.pmSave && /Badilisha \/ Change/.test(d), true, 'a rating already given is changed, not saved again');
@@ -566,11 +567,11 @@ test('A CHOICE AND A SAVE: nothing is sent without a number; a number is sent wi
   h.els.pmSave.onclick(); h.els.pmSave.onclick();
   assert.equal(h.els.pmSave.disabled, true);
   await settle();
-  assert.deepEqual(h.calls.filter(c => c[0] === 'promoRate'), [['promoRate', { key: b.c1.id, rating: 4, comment: 'Dependable' }]], 'one request');
+  assert.deepEqual(h.calls.filter(c => c[0] === 'promoRate'), [['promoRate', { key: b.c1.id, rating: 4, add: 'Dependable' }]], 'one request');
   assert.deepEqual(h.toasts.pop(), ['Kiwango chako kimehifadhiwa. / Your rating is saved.', false]);
   assert.ok(h.drawers.includes('closed')); assert.equal(h.bells.length, 1, 'the bell is refreshed');
   const kept = db._dump('promotion_ratings');
-  assert.equal(kept.length, 1); assert.equal(kept[0].rater_key, 'CREDIT ANALYST|CARA CREDIT'); assert.equal(kept[0].rating, 4); assert.equal(kept[0].comment, 'Dependable');
+  assert.equal(kept.length, 1); assert.equal(kept[0].rater_key, 'CREDIT ANALYST|CARA CREDIT'); assert.equal(kept[0].rating, 4); assert.equal(kept[0].comment, '2026-12-21: Dependable', 'what was typed, under the day');
   assert.ok(!JSON.stringify(kept).includes(CREDIT.code), 'the access code is nowhere in what is kept');
 });
 
@@ -630,7 +631,8 @@ test('THE ASKED PERSON\'S DRAWER SAYS WHAT IT IS NOT and what the others see, in
   const d = lastDrawer(h);
   assert.ok(d.indexOf(evil) < 0, 'no markup of a name or a note is a tag');
   assert.match(d, /&lt;img src=x onerror=alert\(1\)&gt; ASHA/);
-  assert.ok(h.els.pmWhy.value === evil + ' mine', 'their own comment is the textarea\'s TEXT, not markup');
+  assert.equal(h.els.pmWhy.value, '', 'the box for adding is empty');
+  assert.ok(d.indexOf('&lt;img src=x onerror=alert(1)&gt; mine</div>') >= 0, 'their own comment is shown as TEXT, not markup');
   const t = text(d);
   assert.match(t, /Unaweza kubadilisha kiwango chako hadi kesi ifungwe/); assert.match(t, /You can change your rating until the case is closed/);
   assert.match(t, /hakuna anayepandishwa cheo, na hakuna malipo, pointi wala ruhusa zinazobadilika kwa sababu ya kiwango chako/);

@@ -32,8 +32,9 @@ function promoDraw_(c, canRate){
     + '<div class="fld" style="margin-top:12px"><label>Kiwango chako: 1 = hapana kabisa, ' + n + ' = ndiyo kabisa / Your rating: 1 = not at all, ' + n + ' = strongly yes' + (canRate ? ' *' : '') + '</label>'
     + '<div id="pmBtns">' + btns + '</div>'
     + '<div id="pmPicked" class="note mut" style="margin:0">' + (chosen ? 'Umechagua / Chosen: ' + chosen + ' / ' + n : 'Bado hujachagua. / Not chosen yet.') + '</div></div>'
-    + '<div class="fld"><label for="pmWhy">Maoni yako / Your comment</label>'
-    + '<textarea id="pmWhy" rows="3" maxlength="400" placeholder="Maneno machache / A few words"' + (canRate ? '' : ' disabled') + '>' + esc(c.mine ? c.mine.comment : '') + '</textarea></div>'
+    + (c.mine && c.mine.comment ? '<div class="fld"><label>Maoni yako yaliyopo / Your comment so far</label><div id="pmSaid" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">' + esc(c.mine.comment) + '</div></div>' : '')
+    + (canRate ? '<div class="fld"><label for="pmWhy">Ongeza maoni / Add a comment</label>'
+      + '<textarea id="pmWhy" rows="3" maxlength="400" placeholder="Maneno machache / A few words"></textarea></div>' : '')
     + (canRate ? '<button class="btn w" type="button" id="pmSave">' + (c.mine ? 'Badilisha / Change' : 'Hifadhi / Save') + '</button>'
       : '<div class="note bad">Unaweza kusoma tu: huwezi kutoa kiwango. / You can only read: you cannot give a rating.</div>')
     + '<div class="note" style="margin-top:8px">Unaweza kubadilisha kiwango chako hadi kesi ifungwe. Ni maoni tu: hakuna anayepandishwa cheo, na hakuna malipo, pointi wala ruhusa zinazobadilika kwa sababu ya kiwango chako. '
@@ -56,7 +57,7 @@ function promoDraw_(c, canRate){
     if (!sel) { toast('Chagua kiwango kwanza. / Choose a rating first.', true); return; }
     if (PROMO_.busy) return;
     PROMO_.busy = true; save.disabled = true;
-    srv('promoRate', { key: c.id, rating: sel, comment: document.getElementById('pmWhy').value })
+    srv('promoRate', { key: c.id, rating: sel, add: document.getElementById('pmWhy').value })
       .then(function(){ PROMO_.busy = false; toast('Kiwango chako kimehifadhiwa. / Your rating is saved.'); closeDrawer(); bellRefresh(); })
       .catch(function(e){ PROMO_.busy = false; save.disabled = false; toast('Hakikuhifadhiwa / NOT saved: ' + String((e && e.message) || e), true); });
   };

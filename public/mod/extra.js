@@ -2,6 +2,8 @@
    step: every function here is a global exactly as it would be inside app.html, and it may use any helper the core page defines. Bump `var BUILD` in app.html whenever this
    file changes -- the loader fetches it as /mod/extra.js?v=BUILD. ES5 on purpose (the Android app's older web views read this file).
 
+   COMMENTS ARE ADDED TO, NEVER TAKEN AWAY (owner, 29 Dec 2026): what is stored is shown to read, the box starts empty, and what is typed in it is sent as `add`.
+
    THE EXTRA FOLLOWUP CHECKLIST (handbook Part 177) -- on the normal defaulter card of an OLD customer, everybody who opens the card is given a checklist: seven things that may be
    true of the customer (death, permanent disability, a demand notice, a debt collector, a court case, bankruptcy, disappeared), a comment and up to five papers. "Wateja wote wa
    zamani wamewekewa (extra followup) checklist" -- the owner, 30 Nov 2026. The customer stays on every defaulter list and is followed up as before: the checklist is a place to
@@ -50,8 +52,11 @@ function xfSectionHtml_(d){
       + '<span><b>' + rs.n + '</b> · ' + esc(rs.sw) + ' / ' + esc(rs.en) + '</span></label>';
   }).join('');
   var lim = d.limits || { files: 5, bytes: 600 * 1024, comment: 4000 };
+  var said = String(row.comment || '');
   return head + lock + boxes
-    + '<div class="fld" style="margin-top:8px"><label>Maoni ya ufuatiliaji wa ziada / Extra followup comment</label><textarea id="xfComment" rows="3" maxlength="' + esc(lim.comment || 4000) + '"' + (edit ? '' : ' disabled') + '>' + esc(row.comment || '') + '</textarea></div>'
+    + (said ? '<div class="fld" style="margin-top:8px"><label>Maoni yaliyopo / Comments so far</label><div id="xfSaid" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">' + esc(said) + '</div></div>' : '')
+    + (edit ? '<div class="fld" style="margin-top:8px"><label>Ongeza maoni / Add a comment</label><textarea id="xfComment" rows="3" maxlength="' + esc(lim.comment || 4000) + '"></textarea>'
+      + '<div style="' + XF_NOTE_ + '">Maoni hayafutwi: unaongeza tu. / Comments are never removed: you only add.</div></div>' : '')
     + (edit ? '<button class="btn w" type="button" id="xfSave">Hifadhi / Save</button>' : '')
     + '<div style="margin-top:10px"><b style="font-size:12.5px">Viambatisho / Papers</b><div id="xfFiles">' + xfFilesHtml_(d.files, edit) + '</div>'
     + (edit ? '<div style="' + XF_NOTE_ + '">Hadi faili ' + esc(lim.files) + ', ' + Math.round(lim.bytes / 1024) + ' KB kila moja (picha hupunguzwa zenyewe) / up to ' + esc(lim.files) + ' files, ' + Math.round(lim.bytes / 1024)
@@ -66,7 +71,7 @@ function xfUnsaved_(){
   if (!d || !host || !host.querySelector('input.xfcb')) return false;
   var row = d.row || {}, box = document.getElementById('xfComment');
   var live = xfTicksOf_(host).sort().join(','), saved = (row.reasons || []).slice().sort().join(',');
-  return live !== saved || (!!box && String(box.value) !== String(row.comment || ''));
+  return live !== saved || (!!box && String(box.value).trim() !== '');
 }
 function xfDraw_(host, d){
   XF.card = d;
@@ -88,7 +93,7 @@ function xfWire_(host, d){
 function xfSave_(host, ref){
   var btn = document.getElementById('xfSave'), box = document.getElementById('xfComment');
   if (btn){ btn.disabled = true; btn.textContent = 'Inahifadhi… / Saving…'; }
-  return srv('extraSave', { ref: ref, reasons: xfTicksOf_(host), comment: box ? box.value : '' }).then(function(out){
+  return srv('extraSave', { ref: ref, reasons: xfTicksOf_(host), add: box ? box.value : '' }).then(function(out){
     toast('Imehifadhiwa. / Saved.');
     xfDraw_(host, out);
     xfAfter_(ref);
@@ -173,7 +178,7 @@ function xfAdd_(host, d, file){
   if (note) note.disabled = true;
   return xfPrepare_(file, max).then(function(p){
     var first = d.case ? Promise.resolve(null)
-      : srv('extraSave', { ref: ref, reasons: xfTicksOf_(host), comment: (document.getElementById('xfComment') || {}).value || '' });
+      : srv('extraSave', { ref: ref, reasons: xfTicksOf_(host), add: (document.getElementById('xfComment') || {}).value || '' });
     return first.then(function(saved){
       if (saved){ xfDraw_(host, saved); d = saved; }
       return srv('extraFileAdd', { ref: ref, name: p.name, mime: p.mime, data: p.data });
