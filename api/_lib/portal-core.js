@@ -2627,6 +2627,11 @@ const ADV_STAFF_OFF_NOTE = 'Orodha ya kusoma tu, isipokuwa jambo moja: unaweza k
 const ADV_STAFF_OFF_ONLY = 'Unaweza kumtoa mfanyakazi (Inactive) tu: kumrudisha (Active) hufanywa na MANAGEMENT au admin. / You may only switch a staff off (Inactive): bringing one back (Active) is done by MANAGEMENT or an admin.';
 const ADV_STAFF_OFF_FO = 'Unaweza kumtoa Field Officer tu. Kwa mfanyakazi mwingine yeyote tuma kwa MANAGEMENT au admin. / You may switch off a Field Officer only. For any other staff, send MANAGEMENT or an admin.';
 const ADV_STAFF_OFF_NOT_YOURS = 'Mfanyakazi huyo hayumo kwenye orodha ya zone zako. / That staff is not on the list of your zones.';
+/* WHAT THE LIST SHOWS, AND NOTHING ELSE, FOR WHOEVER CAN ONLY LOOK (29 Dec, the owner: send view-only people only what the screen shows). The card also holds NIDA, TIN, NSSF, home and
+   guarantor boxes and a second phone, which a reader's list never draws, and anybody with the browser's tools could read them in the answer. A reader has no card to open, so those are not sent.
+   A list, not a blacklist: a column the registry gains later is left out until it is drawn here. `driver_of` is the Driver column. Editors open the card, so theirs is the whole row. */
+const ADV_STAFF_LOOK = ['id', 'name', 'role', 'zone', 'phone', 'bank', 'account', 'reg_date', 'birth_date', 'status', 'driver_of'];
+const advStaffLook_ = r => Object.fromEntries(ADV_STAFF_LOOK.filter(k => k in r).map(k => [k, r[k]]));
 /** HR's registry: everybody in the zones the viewer may see, searchable; the zone list the
     form offers (Teams & Staff's zones plus any already in the registry); the next serial. */
 async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) {
@@ -2655,6 +2660,7 @@ async function advStaff(db, user, { q, zone, status } = {}, nowMs = Date.now()) 
   const needle = K(q);
   if (needle) rows = rows.filter(r => [r.name, r.id, r.phone, r.role, r.zone, r.bank].some(v => K(v).includes(needle)));
   const zoneList = advZoneList_(teamRows, rows0, zones);
+  if (!canEdit) rows = rows.map(advStaffLook_);          // after the search and the filters, which read the whole row on the server
   // WHICH ROWS THE ONE SWITCH REACHES is the server's word (canOff on the row), never the page's guess: an Active card whose role reads as Field Officer.
   if (canOff) rows = rows.map(r => (advStaffOffRow_(r) ? { ...r, canOff: true } : r));
   if (canAssign) rows = rows.map(r => (advStaffOffRow_(r) ? { ...r, canDrive: true, roleTeam: teamOfRole(r.role) } : r));

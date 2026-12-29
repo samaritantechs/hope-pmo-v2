@@ -14,7 +14,7 @@ it falls behind the code.
 carry on. Do not ask the owner to repeat anything that is written here.**
 
 **As of 29 December 2026** — portal `BUILD 2026-12-29-m` · call app `CALL_BUILD 2026-12-29-f` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 361**.
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 362**.
 
 ---
 
@@ -289,6 +289,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "at stars data - on top show current level b/se down you already said whats next level so replace the below level vocabulary and put what actually a persons level this week is" | **DONE (#1088, handbook Part 359, ledger A237): under the stars the card says the level held this week, or "No level yet" before the first one, never "below BRONZE".** |
 | 29 Dec 2026 | "when you finish: Show me average points earned per users by roles on the last 3 weeks" | **DONE (#1089, handbook Part 360, ledger A238): Points → the pilot card → "Average by role, last 3 weeks" sets the three finished weeks side by side, by role, at today's weights; a week whose calls are no longer held is marked and left out of the last column.** |
 | 29 Dec 2026 | "and also: a card opened from notification doesnt have guarantor sms button" | **DONE (#1090, handbook Part 361, ledger A239): the card a notification opens carries the guarantor's call and SMS, as the list's card does.** |
+| 29 Dec 2026 | "yes, send view-only people only what the screen shows" (about HR staff data) | **DONE (#1091, handbook Part 362, ledger A240): whoever can only look is sent only the columns the list draws; whoever can open a card is sent the whole row. A new registry column is left out until the list draws it.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -314,6 +315,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1091 — HR staff data sends a reader only the columns the list draws (29 Dec; handbook Part 362; ledger A240; `api/_lib/portal-core.js` `advStaff`, `ADV_STAFF_LOOK`; a test; server only; no SQL).**
 
 - **#1090 — A card opened from a notification has the guarantor's call and SMS (29 Dec; handbook Part 361; ledger A239; `api/_lib/call-core.js` `find`, `public/call.html` `bellCard_`, `api/_lib/portal-core.js` `findCustomer`, the helper's bell card, tests; `CALL_BUILD 2026-12-29-f`; no SQL; nothing on `/api/upload`).**
 
