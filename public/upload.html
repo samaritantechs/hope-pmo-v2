@@ -442,7 +442,7 @@ function dataDateLabel_(){
 }
 var uploadMode = 'append';
 function setMode_(m){
-  uploadMode = (m === 'replace') ? 'replace' : 'append';
+  uploadMode = (m === 'replace' && $('type').value !== 'comments') ? 'replace' : 'append';   // comments are only ever added
   $('modeAppend').classList.toggle('on', uploadMode === 'append');
   $('modeReplace').classList.toggle('on', uploadMode === 'replace');
   $('modeReplace').classList.toggle('danger', uploadMode === 'replace');
@@ -490,8 +490,8 @@ var BEHAVIOUR = {
     + 'A payment already in the book is left alone, never stored twice — a sheet can be sent again.',
   replaceAll:'Inabadilisha laha nzima. Ukiondoa kidokezo kwenye faili, kinatoweka kwenye app. / '
     + 'Replaces the WHOLE sheet — a tip you delete from the file disappears from the app.',
-  commentsUpdate: 'Maoni yaleyale hayarudiwi — unaweza kupakia faili la historia tena bila hofu. / '
-    + 'The SAME comment is never stored twice — a history file can be re-uploaded safely. '
+  commentsUpdate: 'Maoni yanaongezwa tu: hayabadilishwi wala kufutwa, na yaleyale hayarudiwi. / '
+    + 'Comments are only added: never changed or removed, and the SAME comment is never stored twice. '
     + 'Wateja wasio kwenye orodha ya ufuatiliaji wataundiwa nafasi ili historia yao ikae mahali; hawahesabiwi kama wadaiwa. / '
     + 'Customers not on the follow-up list get a placeholder record so their history has somewhere to live — they are not counted as defaulters.',
   logo:      'Inabadilisha nembo kila mahali mara moja. / Replaces the logo everywhere at once.',
@@ -562,6 +562,9 @@ function syncFields(){
   $('modeLabel').textContent = dl
     ? 'Ikiwa siku hizi tayari zina ripoti / If these days already have a report'
     : 'Ikiwa tarehe hii tayari ina ripoti / If this date already has a report';
+  var addOnly = $('type').value === 'comments';            // nothing to choose: a comments file only adds
+  $('modeLabel').classList.toggle('hide', addOnly);
+  $('modeAppend').parentNode.classList.toggle('hide', addOnly);
   var b = $('behaviour');
   if (b) b.textContent = BEHAVIOUR[TYPE_BEHAVIOUR[$('type').value]] || '';
   // The two registers that are edited by round trip get their download door right here.

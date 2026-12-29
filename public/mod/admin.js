@@ -561,9 +561,11 @@ function teamForm(x){
 
 /* EVERY report that grows, not just the big five. This list used to stop at Call Logs, which
    left an admin able to clean five things and stuck with the rest.
-   `kept` marks the four registers people ALSO type into from inside the app. Cleaning a date
-   there takes only what arrived in an upload -- a complaint logged at the desk or an officer's
-   comment is somebody's work, not a report, and must not vanish in a tidy-up. */
+   `kept` marks the registers people ALSO type into from inside the app. Cleaning a date there
+   takes only what arrived in an upload -- a complaint logged at the desk is somebody's work, not
+   a report, and must not vanish in a tidy-up.
+   COMMENTS ARE NEVER REMOVED (owner, 29 Dec 2026): the Comments Log is shown in the board by date
+   (`never`) and has no box to tick, and a customer who has a comment stays on the follow-up list. */
 var CLEAN_TYPES = [
   { key:'expected',       label:'Expected Repayment' },
   { key:'defaulters',     label:'Defaulters (initial + current)' },
@@ -571,14 +573,14 @@ var CLEAN_TYPES = [
   { key:'abnormal',       label:'Abnormal Payments' },
   { key:'calls',          label:'Call Logs' },
   { key:'loans',          label:'Loan Pipeline (all stages)' },
-  { key:'comments',       label:'Comments Log', kept:1 },
+  { key:'comments',       label:'Comments Log', never:1 },
   { key:'complaints',     label:'Complaints', kept:1 },
   { key:'restructures',   label:'Loan Restructuring', kept:1 },
   { key:'demand_notices', label:'Demand Notices', kept:1 },
   /* The one register that grew with no way to clean it: a customer who leaves the deck keeps
      their row on purpose, so nothing ever removed one. It is last in the list and marked,
-     because unlike every other line here it takes comment history with it. */
-  { key:'followup',       label:'Follow-up list (customers + their comments)', cascade:1 },
+     because a customer with a comment is never taken from it. */
+  { key:'followup',       label:'Follow-up list (customers with no comment)', keeps:1 },
 ];
 
 /* The storage half of the Settings screen, drawn twice: once as a placeholder so the tab can
@@ -900,12 +902,12 @@ VIEWS.settings = function(){
         + '<div class="cleanbox">'
         + '<div class="fld"><label>Tarehe / Date</label><input type="date" id="clDate" value="'+esc((sg && sg.oldest)||'')+'"></div>'
         + '<div class="fld"><label>Aina za ripoti / Report types</label><div class="checks">'
-        + CLEAN_TYPES.map(function(t){
+        + CLEAN_TYPES.filter(function(t){ return !t.never; }).map(function(t){
             return '<label><input type="checkbox" class="clType" value="'+t.key+'"> '+esc(t.label)
               // Say it on the box itself, not only in the result. Somebody ticking "Complaints"
               // deserves to know before they press Clean that desk-logged ones are staying.
               + (t.kept ? ' <span style="color:var(--mut);font-size:11px">(zilizopakiwa tu / uploaded only)</span>' : '')
-              + (t.cascade ? ' <span style="color:var(--bad);font-size:11px">(huondoa na maoni yao / removes their comments too)</span>' : '')
+              + (t.keeps ? ' <span style="color:var(--mut);font-size:11px">(wenye maoni wanabaki / customers with a comment stay)</span>' : '')
               + '</label>'; }).join('')
         + '<div style="margin-top:6px"><button type="button" class="btn sm ghost" id="clAll">Chagua zote / Select all</button>'
           + ' <button type="button" class="btn sm ghost" id="clNone">Ondoa zote / Clear</button></div>'
@@ -2052,17 +2054,14 @@ function wireClean(){
           ? '<br><span style="color:var(--mut)">' + money(r.protectedRows)
             + ' iliyoandikwa ndani ya mfumo imeachwa / typed inside the app, left alone</span>'
           : '';
-        /* What ELSE goes. Removing a customer from the follow-up list takes their whole
-           comment history with them, and a cascade discovered afterwards is the worst kind of
-           surprise in a system holding the company's follow-up record. Said in red, before. */
+        /* COMMENTS ARE NEVER REMOVED: say what was left because of them, and, in red, how many of the rows that do go are still live defaulters. */
         var extra = '';
-        Object.keys(r.cascaded || {}).forEach(function(k){
-          var c = r.cascaded[k];
-          if (c.rows) extra += '<br><span style="color:var(--bad)"><b>' + money(c.rows) + '</b> '
-            + esc(c.label) + ' zitaondoka pamoja nao / go with them</span>';
-          if (c.stillDefaulters) extra += '<br><span style="color:var(--bad)"><b>' + money(c.stillDefaulters)
-            + '</b> kati yao bado ni wadaiwa hai / of these are still live defaulters</span>';
-        });
+        if (r.keptForComments) extra += '<br><span style="color:var(--mut)"><b>' + money(r.keptForComments)
+          + '</b> wenye maoni wameachwa / customers with a comment are left alone</span>';
+        if (r.stillDefaulters) extra += '<br><span style="color:var(--bad)"><b>' + money(r.stillDefaulters)
+          + '</b> kati ya hawa bado ni wadaiwa hai / of these are still live defaulters</span>';
+        if (r.neverRemoved) extra += '<br><span style="color:var(--mut)">' + esc(r.neverRemoved.join(', '))
+          + ': maoni hayafutwi kamwe / comments are never removed</span>';
         if (dryRun){
           say('<b>'+money(r.total)+'</b> rows would be deleted for <b>'+esc(r.date)+'</b>'
             + (r.through?' and everything before it':'') + '.<br>'+esc(detail) + kept + extra);
@@ -2078,13 +2077,8 @@ function wireClean(){
     var types = chosen(), date = document.getElementById('clDate').value;
     var through = document.getElementById('clThrough').checked;
     if (!types.length){ say('Chagua angalau aina moja ya ripoti. / Choose at least one report type.', true); return; }
-    var warn = types.indexOf('followup') >= 0
-      ? '\n\nONYO / WARNING: "Follow-up list" huondoa wateja NA maoni yao yote.'
-        + ' / removes customers AND every comment ever written about them.'
-      : '';
     if (!confirm('Futa ' + types.join(', ') + ' ya ' + date
-      + (through ? ' na zote za kabla yake' : '') + '?\n\nHistoria ya siku hiyo itapotea. / That day’s history will be gone.'
-      + warn)) return;
+      + (through ? ' na zote za kabla yake' : '') + '?\n\nHistoria ya siku hiyo itapotea. Maoni hayafutwi. / That day’s history will be gone. Comments are never removed.')) return;
     call(false);
   };
 

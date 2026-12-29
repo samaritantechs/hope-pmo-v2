@@ -41,6 +41,7 @@ import { writeoffCellsFor_, writeoffWindow_, noteWriteoffChanged, ADJ_WRITEOFF_F
 import { noteAnswersChanged } from './answer-cache.js';
 import { OLD_MONTHS, addMonthsKey, cutoffKey } from './old-line.js';
 import { extraRefsAsk, extraSetWithin, EXTRA_PORTAL_WAIT_MS, EXTRA_FILE } from './extra-marks.js';
+import { addOnly } from './add-only.js';
 /* THE LINE is defined ONCE, in old-line.js, because the call app's small circled 18 needs the very same line and must not load this module (handbook Part 179): re-exported here, so every reader of this module is as it was. */
 export { addMonthsKey, cutoffKey };
 
@@ -140,6 +141,7 @@ export function onDirectList(reasons) {
   const r = cleanReasons(reasons);
   return r.some(n => RULE.direct.includes(n)) || r.length >= RULE.ticks;
 }
+const COMMENT_FULL = 'Kisanduku cha maoni kimejaa (herufi ' + COMMENT_MAX + '): andika yaliyobaki kwenye maoni ya ufuatiliaji. / The comment box is full (' + COMMENT_MAX + ' characters): write the rest as a follow-up comment.';
 const cleanComment = v => {
   const s = String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
   if (s.length > COMMENT_MAX) throw bad('Maoni ni marefu mno (zaidi ya ' + COMMENT_MAX + '). / The comment is too long (over ' + COMMENT_MAX + ' characters).');
@@ -348,7 +350,7 @@ async function saveCore(db, user, args, nowMs, staff) {
   const a = args || {};
   const ref = cleanRef(a.ref);
   const reasons = cleanReasons(a.reasons);
-  const comment = cleanComment(a.comment);
+  const sent = cleanComment(a.comment), add = a.add === undefined ? undefined : cleanComment(a.add);
   const today = todayKey(nowMs), cutoff = cutoffKey(today);
   const [deck, cases] = await Promise.all([deckRows(db, user, ref), readCases(db, user, ref)]);
   if (!Array.isArray(cases)) throw bad(noteOf(staff));
@@ -361,6 +363,9 @@ async function saveCore(db, user, args, nowMs, staff) {
   }
   if (c && c.confirmed_at) throw bad(lockedOf(staff));
   const who = whoOf(user), now = new Date(nowMs).toISOString();
+  /* WHAT IS STORED STAYS (owner, 29 Dec 2026: "Someone can add content not deleting"): new words go after it, under who and when. */
+  const comment = addOnly(c && c.comment, { add, sent }, today + ' ' + who + ': ');
+  if (comment.length > COMMENT_MAX) throw bad(COMMENT_FULL);
   const row = { ref, reasons, comment: comment || null, updated_by: who, updated_at: now };
   if (d) Object.assign(row, { team: d.team || null, full_name: d.full_name || null, contact: d.contact || null, arrears: money(d.arrears), balance: money(d.balance), chronic_date: keyOk(dayOf(d.chronic_date)) ? dayOf(d.chronic_date) : null });
   if (!c) Object.assign(row, { marked_by: who, marked_at: now });

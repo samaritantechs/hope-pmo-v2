@@ -5,6 +5,8 @@
      "Why 18+ has no extra followup" -- the owner, 30 Nov 2026, with the phone's sheet of a customer who wears the circled 18
      "We shouldnt have the funga and fungua for extra followup checklist : just drop it auto" -- the owner, the same day
 
+   COMMENTS ARE ONLY ADDED TO (29 Dec 2026): stored words are shown to read; the box sends `add`.
+
    WHAT IT IS. The same checklist the portal's defaulter card gives everybody (public/mod/extra.js): seven things that may be true of the customer, in the owner's order and words, a comment, and up
    to five papers. The customer stays on every list and is followed up as before: the checklist is a place to write down what is found out. THIS FILE decides nothing. It asks the call door for the
    checklist (api_callExtraCase), saves it (api_callExtraSave), adds a paper (api_callExtraFileAdd), opens one (api_callExtraFile) and takes one off (api_callExtraFileRemove), and draws what they answer:
@@ -38,6 +40,7 @@
       '#hxBox .hxrow:last-of-type{border-bottom:0}' +
       '#hxBox .hxcm{display:block;width:100%;box-sizing:border-box;padding:12px 14px;border:1.5px solid var(--line);border-radius:11px;font:inherit;color:var(--ink);background:#fff}' +
       '#hxBox .hxcm:focus{outline:none;border-color:var(--b500);box-shadow:0 0 0 3px var(--b100)}' +
+      '#hxBox .hxsaid{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border:1.5px solid var(--line);border-radius:11px;background:var(--bg)}' +
       '#hxBox .hxsave{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}' +
       '#hxBox .hxsave .btn{width:auto;padding:12px 22px;min-height:46px}' +
       '#hxBox .hxdirty{font-size:12px;font-weight:700;color:var(--warn)}' +
@@ -76,11 +79,14 @@
       rows += '<label class="hxrow"><input type="checkbox" class="hxcb" data-n="' + esc(rs.n) + '"' + (have.indexOf(rs.n) >= 0 ? ' checked' : '') + (edit ? '' : ' disabled') + '> ' +
         '<span><b>' + esc(rs.n) + '</b> \u00B7 ' + esc(rs.sw) + ' / ' + esc(rs.en) + '</span></label>';
     }
+    var said = String(row.comment || '');
     return (d.onFile === false ? '<div style="margin-top:6px"><span class="chip mut">AMEONDOKA KWENYE FAILI / LEFT THE FILE</span></div>' : '') +
       (d.locked ? '<div class="hxlock">' + esc(d.lockedNote || 'Alama zimefungwa kwa sasa; endelea kumfuatilia mteja kama kawaida. / The ticks are locked for now; keep following the customer up as usual.') + '</div>' : '') +
       '<div style="margin-top:6px">' + rows + '</div>' +
-      '<div class="fld" style="margin-top:12px"><label>Maoni ya ufuatiliaji wa ziada / Extra followup comment</label>' +
-      '<textarea id="hxComment" class="hxcm" rows="3" maxlength="' + esc(lim.comment || 4000) + '"' + (edit ? '' : ' disabled') + '>' + esc(row.comment || '') + '</textarea></div>' +
+      (said ? '<div class="fld" style="margin-top:12px"><label>Maoni yaliyopo / Comments so far</label><div id="hxSaid" class="hxsaid">' + esc(said) + '</div></div>' : '') +
+      (edit ? '<div class="fld" style="margin-top:12px"><label>Ongeza maoni / Add a comment</label>' +
+        '<textarea id="hxComment" class="hxcm" rows="3" maxlength="' + esc(lim.comment || 4000) + '"></textarea>' +
+        '<div style="' + NOTE_ + ';margin-top:4px">Maoni hayafutwi: unaongeza tu. / Comments are never removed: you only add.</div></div>' : '') +
       (edit ? '<div class="hxsave"><button type="button" class="btn btn-pri" id="hxSave">Hifadhi / Save</button><span class="hxdirty hide" id="hxDirty">Bado hujahifadhi / Not saved yet</span></div>' : '') +
       '<div style="margin-top:14px"><b style="font-size:13px">Viambatisho / Papers</b><div id="hxFiles">' + filesHtml_(d.files, edit) + '</div>' +
       (edit ? '<div style="' + NOTE_ + ';margin-top:4px">Hadi faili ' + esc(lim.files) + ', ' + Math.round((lim.bytes || 614400) / 1024) + ' KB kila moja (picha hupunguzwa zenyewe) / up to ' + esc(lim.files) + ' files, ' +
@@ -104,10 +110,10 @@
     return out;
   }
   function comment_() { var el = document.getElementById('hxComment'); return el ? String(el.value) : ''; }
-  /** True when the ticks or the comment on the card are not what was saved. */
+  /** True when the ticks on the card are not what was saved, or something is typed in the box for adding. */
   function dirty_() {
     var row = (ST.d && ST.d.row) || {};
-    return ticks_().sort().join(',') !== (row.reasons || []).slice().sort().join(',') || comment_() !== String(row.comment || '');
+    return ticks_().sort().join(',') !== (row.reasons || []).slice().sort().join(',') || comment_().trim() !== '';
   }
   function showDirty_() { var el = document.getElementById('hxDirty'); if (el) el.className = 'hxdirty' + (dirty_() ? '' : ' hide'); }
   /** What the card says when the checklist cannot be shown. `retry` adds a Try again button: for a request that FAILED, never for a state the server stated. */
@@ -170,7 +176,7 @@
     if (!ST.d || ST.busy) return Promise.resolve();
     ST.busy = true;
     if (btn) { btn.disabled = true; btn.textContent = 'Inahifadhi\u2026 / Saving\u2026'; }
-    return srv('api_callExtraSave', DEV, { ref: ref, reasons: ticks_(), comment: comment_() }).then(function (out) {
+    return srv('api_callExtraSave', DEV, { ref: ref, reasons: ticks_(), add: comment_() }).then(function (out) {
       if (tok !== ST.tok) return;
       ST.busy = false;
       if (!live_()) return;
@@ -263,7 +269,7 @@
     ST.busy = true; setBusyAdd_(true);
     var max = (d.limits && d.limits.bytes) || 614400, id = newId_();
     return prepare_(file, max).then(function (p) {
-      var first = d.case ? Promise.resolve(null) : srv('api_callExtraSave', DEV, { ref: ref, reasons: ticks_(), comment: comment_() });
+      var first = d.case ? Promise.resolve(null) : srv('api_callExtraSave', DEV, { ref: ref, reasons: ticks_(), add: comment_() });
       return first.then(function (saved) {
         if (saved && mine_(tok)) { draw_(saved); setBusyAdd_(true); }
         return srv('api_callExtraFileAdd', DEV, { ref: ref, id: id, name: p.name, mime: p.mime, data: p.data });

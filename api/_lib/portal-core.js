@@ -100,6 +100,7 @@ import { WATCH_BARS_KEY, WATCH_WEEKS_KEY, WATCH_ROLES, WATCH_MIN_MEASURED, WATCH
 import { RIPOTI_VIEW_KEY, viewRulesProblems, clearRipotiRule } from './ripoti-view.js';
 import { PROMO_FILE, PROMO_SCALE_KEY, PROMO_ROLES_MAX, PROMO_NOTE_MAX, PROMO_COMMENT_MAX, PROMO_SHOWN, PROMO_KEEP_DAYS, PROMO_NOZONE, promoText, promoScaleOf, promoRolesChosen, promoOpenProblem,
   promoRatingOf, promoOutcomeOf, promoRaterKey, promoSameName, promoRoleAsked, promoAskedOf, promoSummarise, promoBellItem, promoBellMerge } from './promotion.js';
+import { addOnly } from './add-only.js';
 import { BUNDLE_FILE, BUNDLE_SOCIAL_KEY, BUNDLE_MIN_MB_KEY, BUNDLE_WEEK_DAYS, BUNDLE_WINDOW_DAYS, BUNDLE_APPS_SHOWN, BUNDLE_MINE_SHOWN, staffReason,
   socialList, minMbOf, cleanAsk, cleanUsage, mbDecision, cleanReason, secsToMinutes, statusWords, dataReadings, dataWaiting, monthStartIso } from './bundle.js';
 
@@ -8801,7 +8802,12 @@ async function promoRate(db, user, p, nowMs = Date.now()) {
   if (promoSameName(c.staff_name, user.name) || (await promoSelfIds_(db, user)).has(String(c.staff_id))) throw forbidden('Huwezi kujipa kiwango mwenyewe. / You cannot rate yourself.');
   const r = promoRatingOf(p && p.rating, c.scale_max);
   if (r.why) throw badRequest(r.why);
-  const comment = promoText(p && p.comment, PROMO_COMMENT_MAX);
+  /* A RATING MAY CHANGE; WHAT WAS WRITTEN WITH IT STAYS (owner, 29 Dec 2026: "Someone can add content not deleting"): new words go after the old on the same line. */
+  const sent = promoText(p && p.comment, PROMO_COMMENT_MAX), add = p && p.add !== undefined ? promoText(p.add, PROMO_COMMENT_MAX) : undefined;
+  const { data: was, error: wErr } = await db.from('promotion_ratings').select('comment').eq('case_id', c.id).eq('rater_key', promoRaterKey(user)).maybeSingle();
+  if (wErr) { if (promoMissing_(wErr)) throw badRequest(PROMO_NOTE); throw new Error(wErr.message); }
+  const comment = addOnly(was && was.comment, { add, sent }, todayKey(nowMs) + ': ', ' \u00b7 ');
+  if (comment.length > PROMO_COMMENT_MAX) throw badRequest('Maoni yamejaa (herufi ' + PROMO_COMMENT_MAX + '): andika maneno machache zaidi. / The comment is full (' + PROMO_COMMENT_MAX + ' characters): write fewer words.');
   const row = { case_id: c.id, rater_key: promoRaterKey(user), rater_name: user.name, rater_role: K(user.role), rating: r.rating, comment: comment || null, rated_at: new Date(nowMs).toISOString() };
   const { error } = await db.from('promotion_ratings').upsert(row, { onConflict: 'case_id,rater_key' });
   if (error) { if (promoMissing_(error)) throw badRequest(PROMO_NOTE); throw new Error(error.message); }
@@ -13265,7 +13271,8 @@ const SNAPSHOT_SOURCES = {
   // The loan pipeline is dated by the report it came in on, not by the dates inside it -- an
   // applications report pulled on the 27th is full of June applications.
   loans: { table: 'loans', label: 'Loan Pipeline', dateCol: 'upload_date', bytes: 512 },
-  comments: { table: 'followup_comments', label: 'Comments Log', dateCol: 'created_at', ts: true, bytes: 268, uploadedOnly: true },
+  /* COMMENTS ARE NEVER REMOVED (owner, 29 Dec 2026: "Don't allow removing comment bro! Someone can add content not deleting"): the log is counted here for its size and no clean-up takes it. */
+  comments: { table: 'followup_comments', label: 'Comments Log', dateCol: 'created_at', ts: true, bytes: 268, never: true },
   complaints: { table: 'complaints', label: 'Complaints', dateCol: 'created_at', ts: true, bytes: 288, uploadedOnly: true },
   restructures: { table: 'restructures', label: 'Loan Restructuring', dateCol: 'created_at', ts: true, bytes: 312, uploadedOnly: true },
   demand_notices: { table: 'demand_notices', label: 'Demand Notices', dateCol: 'created_at', ts: true, bytes: 296, uploadedOnly: true },
@@ -13277,12 +13284,11 @@ const SNAPSHOT_SOURCES = {
      still worth reading. Nothing ever removed one. Import a year of v1 comments and it also
      gains a placeholder for every customer mentioned.
 
-     Cleaning it is genuinely destructive in a way none of the others are: followup_comments
-     references it ON DELETE CASCADE, so removing a customer takes their whole comment history
-     with them. That is not a footnote -- so it is counted and reported BEFORE anything
-     happens, and the check step exists precisely for this. */
+     followup_comments references it ON DELETE CASCADE, so removing a customer would take their
+     whole comment history with them: ONLY A CUSTOMER WITH NO COMMENT AT ALL IS EVER REMOVED (none
+     in the log and no last comment on the row), and the rest are counted and said (29 Dec 2026). */
   followup: { table: 'followup_status', label: 'Follow-up list', dateCol: 'updated_at', ts: true, bytes: 320,
-    cascades: { table: 'followup_comments', on: 'ref', label: 'comments' }, keyCol: 'ref' },
+    withComments: { table: 'followup_comments', on: 'ref', col: 'last_comment' }, keyCol: 'ref' },
 };
 const dayOf = v => String(v == null ? '' : v).slice(0, 10);
 
@@ -13653,61 +13659,64 @@ async function purgeSnapshots(db, user, p) {
   requireAdmin(user);
   const date = String((p && p.date) || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw badRequest('A date (yyyy-mm-dd) is required.');
-  const wanted = Array.isArray(p.types) ? p.types.filter(t => SNAPSHOT_SOURCES[t]) : [];
-  if (!wanted.length) throw badRequest('Choose at least one report type to clean.');
+  const asked = Array.isArray(p.types) ? p.types.filter(t => SNAPSHOT_SOURCES[t]) : [];
+  if (!asked.length) throw badRequest('Choose at least one report type to clean.');
+  const wanted = asked.filter(t => !SNAPSHOT_SOURCES[t].never);
+  if (!wanted.length) throw badRequest('Maoni hayafutwi kamwe: yanaongezwa tu. / Comments are never removed: they are only added to.');
   const through = !!p.through;
   const deleted = {};
-  const cascaded = {};
-  let total = 0;
-  let protectedRows = 0;
+  let total = 0, protectedRows = 0, keptForComments = 0, stillDefaulters = 0;
   for (const key of wanted) {
     const src = SNAPSHOT_SOURCES[key];
     // Count first: the caller is told exactly what went, and a dry run can ask without acting.
-    const cols = src.cascades ? `${src.dateCol}, ${src.keyCol}, status, arrears`
+    const cols = src.withComments ? `${src.dateCol}, ${src.keyCol}, status, arrears, ${src.withComments.col}`
       : src.uploadedOnly ? `${src.dateCol}, upload_batch` : src.dateCol;
     const before = await fetchAll(() => db.from(src.table).select(cols));
-    const inRange = before.filter(r => {
+    let inRange = before.filter(r => {
       const d = dayOf(r[src.dateCol]);
       return d && (through ? d <= date : d === date);
     });
+    /* A CUSTOMER WITH A COMMENT STAYS: removing their row would take the whole comment history with it. */
+    if (src.withComments && inRange.length) {
+      const said = new Set((await fetchAll(() => db.from(src.withComments.table).select(src.withComments.on))).map(r => String(r[src.withComments.on])));
+      const all = inRange.length;
+      inRange = inRange.filter(r => !said.has(String(r[src.keyCol])) && !String(r[src.withComments.col] || '').trim());
+      keptForComments += all - inRange.length;
+      // And how many of the rows that would go are still live defaulters rather than dormant history.
+      stillDefaulters += inRange.filter(r => !(r.status == null && r.arrears == null)).length;
+    }
     // On the registers people also type into, only uploaded rows are ever taken. The rest are
     // counted so the answer can say plainly what was left alone rather than silently sparing it.
     const hit = src.uploadedOnly ? inRange.filter(r => r.upload_batch != null).length : inRange.length;
     if (src.uploadedOnly) protectedRows += inRange.length - hit;
 
-    /* What ELSE goes when these rows go. A cascade that is only discovered afterwards is the
-       worst kind of surprise in a system holding the company's follow-up history, so the count
-       is taken whether or not this is a dry run, and reported either way. */
-    if (src.cascades && hit) {
-      const doomedKeys = new Set(inRange
-        .filter(r => !src.uploadedOnly || r.upload_batch != null)
-        .map(r => String(r[src.keyCol])));
-      const kids = await fetchAll(() => db.from(src.cascades.table).select(src.cascades.on));
-      cascaded[key] = { label: src.cascades.label, rows: kids.filter(r => doomedKeys.has(String(r[src.cascades.on]))).length };
-      // And how many of the doomed rows are still live defaulters rather than dormant history.
-      const live = inRange.filter(r => !(r.status == null && r.arrears == null)).length;
-      if (live) cascaded[key].stillDefaulters = live;
-    }
-
     if (!p.dryRun && hit) {
-      let q = db.from(src.table).delete();
       /* A column carrying a CLOCK cannot be compared to a bare date: '2020-01-01T00:00:00Z'
          is not equal to '2020-01-01', so an equality test on a timestamp silently matches
          nothing and the clean reports success having deleted none of it. Timestamp columns get
          a whole-day range; date columns get the plain comparison they always had. */
-      q = through
+      const ofThoseDays = q => (through
         ? q.lte(src.dateCol, date + (src.ts ? 'T23:59:59.999Z' : ''))
         : (src.ts
             ? q.gte(src.dateCol, date).lte(src.dateCol, date + 'T23:59:59.999Z')
-            : q.eq(src.dateCol, date));
-      if (src.uploadedOnly) q = q.not('upload_batch', 'is', null);
-      const { error } = await q;
-      if (error) throw new Error(error.message);
+            : q.eq(src.dateCol, date)));
+      /* The follow-up rows go BY THEIR OWN KEYS (the ones with no comment), a few hundred at a time; every other register goes by its date. */
+      const parts = [];
+      if (src.withComments) for (let i = 0; i < inRange.length; i += 200) parts.push(inRange.slice(i, i + 200).map(r => r[src.keyCol]));
+      else parts.push(null);
+      for (const keys of parts) {
+        let q = ofThoseDays(db.from(src.table).delete());
+        if (keys) q = q.in(src.keyCol, keys);
+        if (src.uploadedOnly) q = q.not('upload_batch', 'is', null);
+        const { error } = await q;
+        if (error) throw new Error(error.message);
+      }
     }
     deleted[key] = hit; total += hit;
   }
   return { date, through, dryRun: !!p.dryRun, deleted, total, protectedRows,
-    cascaded: Object.keys(cascaded).length ? cascaded : undefined };
+    keptForComments: keptForComments || undefined, stillDefaulters: stillDefaulters || undefined,
+    neverRemoved: asked.length > wanted.length ? asked.filter(t => SNAPSHOT_SOURCES[t].never).map(t => SNAPSHOT_SOURCES[t].label) : undefined };
 }
 
 /** Email the week's expected-defaulter report to the admin address. Sent ONLY when someone

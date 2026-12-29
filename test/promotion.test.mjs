@@ -401,7 +401,7 @@ test('RATE: an asked person gives a whole number and a comment; it is kept under
   assert.equal(cases(db)[0].status, 'open', 'a rating closes nothing');
 });
 
-test('RATE: a person may change their rating while the case is open; it is one row, the later word wins, and nobody else\'s rating moves', async () => {
+test('RATE: a person may change their rating while the case is open; it is one row, the later rating wins, what was written stays and is added to, and nobody else\'s rating moves', async () => {
   const c = kase({});
   const db = mk({ promotion_cases: [c] });
   await rate(db, CREDIT, c, 2, { comment: 'First thought' });
@@ -409,13 +409,13 @@ test('RATE: a person may change their rating while the case is open; it is one r
   await call(db, CREDIT, 'promoRate', { key: c.id, rating: 4, comment: 'Second thought' }, NOW + 60000);
   const mine = ratings(db).filter(r => r.rater_name === 'CARA CREDIT');
   assert.equal(mine.length, 1, 'one rating a person for a case');
-  assert.deepEqual([mine[0].rating, mine[0].comment, mine[0].rated_at], [4, 'Second thought', iso(NOW + 60000)]);
+  assert.deepEqual([mine[0].rating, mine[0].comment, mine[0].rated_at], [4, 'First thought \u00b7 2026-12-21: Second thought', iso(NOW + 60000)]);
   assert.deepEqual(ratings(db).filter(r => r.rater_name === 'CHARLES CREDIT').map(r => [r.rating, r.comment]), [[5, 'Other']]);
   const r = await call(db, ADMIN, 'promoAdminDetail', { key: c.id });
   assert.equal(r.case.average, 4.5);
   const clear = await call(db, CREDIT, 'promoRate', { key: c.id, rating: 3 }, NOW + 90000);
   assert.equal(clear.rating, 3);
-  assert.equal(ratings(db).find(x => x.rater_name === 'CARA CREDIT').comment, null, 'a rating with no comment clears the old comment');
+  assert.equal(ratings(db).find(x => x.rater_name === 'CARA CREDIT').comment, 'First thought \u00b7 2026-12-21: Second thought', 'a rating with no comment takes nothing away');
 });
 
 test('RATE: the rating is a whole number from 1 to THIS CASE\'S scale; the comment is cut at 400 characters', async () => {

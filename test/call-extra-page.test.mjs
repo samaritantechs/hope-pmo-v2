@@ -58,7 +58,8 @@ test('THE MODULE IS PLAIN ES5 AND HAS NOT ONE WORD STAFF MUST NOT READ, COMMENTS
   assert.doesNotThrow(() => acorn.parse(SRC, { ecmaVersion: 5 }), 'callextra.js is ES5: no arrow, no let, no const, no template text (the Android app\'s older web views read it)');
   assert.deepEqual(findWords(SRC), [], 'a word of the write-off or of the audit\'s own vocabulary is in the module\'s source (a comment is a place a person can read)');
   assert.ok(!/[^\x00-\x7F]/.test(SRC), 'plain ASCII: every other character is written as an escape, as the rest of the pages are');
-  assert.ok(SRC.length < 24000, 'the module is small enough for a phone on mobile data (' + SRC.length + ' bytes)');
+  /* 24,000 until 29 Dec 2026: the comment box then became a read-only history and an add box ("Don't allow removing comment bro!"), some 500 bytes. It is fetched once, when a marked sheet is first opened. */
+  assert.ok(SRC.length < 24800, 'the module is small enough for a phone on mobile data (' + SRC.length + ' bytes)');
 });
 
 const NO_COMMENTS = CALL.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
@@ -317,7 +318,9 @@ test('THE SECTION DRAWS THE SERVER\'S SEVEN REASONS IN THE OWNER\'S ORDER AND WO
   assert.deepEqual([...other.matchAll(/data-n="(\d)"/g)].map(m => Number(m[1])), [1, 2], 'only the reasons the server sent');
   const done = HX.sectionHtml(ANS({ case: true, row: row({ reasons: [1, 3], comment: 'Amefariki.', marked_by: 'JUMA ISSA', marked_at: '2026-11-29T08:00:00Z', updated_by: 'ASHA JUMA', updated_at: '2026-11-30T09:00:00Z' }) }));
   assert.deepEqual([...done.matchAll(/data-n="(\d)"( checked)?/g)].filter(m => m[2]).map(m => Number(m[1])), [1, 3], 'the ticks of the answer, and only those');
-  assert.match(done, /<textarea[^>]*>Amefariki\.<\/textarea>/);
+  assert.match(done, /<div id="hxSaid" class="hxsaid">Amefariki\.<\/div>/, 'what is stored is shown to read');
+  assert.match(done, /<textarea id="hxComment"[^>]*><\/textarea>/, 'and the box for adding starts empty');
+  assert.ok(!/id="hxSaid"/.test(fresh), 'with nothing stored there is nothing to show');
   assert.match(done, /Aliyeweka \/ Marked by JUMA ISSA \u00B7 2026-11-29 \u00B7 mwisho \/ last ASHA JUMA 2026-11-30/);
 });
 
@@ -325,7 +328,8 @@ test('A LOCKED CHECKLIST IS SHOWN AND CANNOT BE EDITED: every box and the commen
   const { HX } = loadModule();
   const lockedHtml = HX.sectionHtml(ANS({ case: true, locked: true, canEdit: false, lockedNote: W.LOCKED_STAFF, files: [FILE('a1', 'cheti.jpg')], row: row({ reasons: [1], comment: 'x' }) }));
   assert.equal((lockedHtml.match(/class="hxcb"[^>]*disabled/g) || []).length, 7, 'all seven boxes are off');
-  assert.match(lockedHtml, /<textarea[^>]* disabled>/);
+  assert.ok(!/<textarea/.test(lockedHtml), 'no box to type in');
+  assert.match(lockedHtml, /<div id="hxSaid" class="hxsaid">x<\/div>/, 'what was written is still read');
   assert.ok(!/id="hxSave"/.test(lockedHtml) && !/id="hxAdd"/.test(lockedHtml) && !/data-hx-drop/.test(lockedHtml), 'no Save, no add, no remove');
   assert.match(lockedHtml, /data-hx-open="a1"/);
   assert.match(lockedHtml, /endelea kumfuatilia mteja kama kawaida/);

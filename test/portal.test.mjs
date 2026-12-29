@@ -2267,18 +2267,22 @@ test('cleanup reaches every report, and never takes what somebody typed', async 
     { date: TODAY, types: ['loans', 'comments', 'complaints', 'restructures', 'demand_notices'],
       dryRun: true }, NOW);
   assert.equal(dry.deleted.loans, 1);              // only today's; the 2020 row is another day
-  assert.equal(dry.deleted.comments, 1);           // the uploaded one, not the typed one
-  assert.equal(dry.total, 5);
-  assert.equal(dry.protectedRows, 4, 'says how many typed rows it is leaving alone');
+  assert.equal(dry.deleted.comments, undefined, 'the comment log is never cleaned');
+  assert.deepEqual(dry.neverRemoved, ['Comments Log']);
+  assert.equal(dry.total, 4);
+  assert.equal(dry.protectedRows, 3, 'says how many typed rows it is leaving alone');
   assert.equal(db._dump('complaints').length, 2, 'a dry run takes nothing');
 
   const done = await portalApi(db, ADMIN, 'purgeSnapshots',
     { date: TODAY, types: ['loans', 'comments', 'complaints', 'restructures', 'demand_notices'] }, NOW);
-  assert.equal(done.total, 5);
-  assert.equal(done.protectedRows, 4);
+  assert.equal(done.total, 4);
+  assert.equal(done.protectedRows, 3);
+  for (const types of [['comments'], ['comments', 'comments']]) {
+    await assert.rejects(() => portalApi(db, ADMIN, 'purgeSnapshots', { date: TODAY, types, through: true }, NOW), /Comments are never removed/);
+  }
 
-  // THE LINE THAT MATTERS: every desk-typed row is still there, every uploaded one is gone.
-  assert.deepEqual(ids('followup_comments'), ['c2']);
+  // THE LINE THAT MATTERS: every desk-typed row is still there, every uploaded one is gone -- and every comment, uploaded or typed, stays.
+  assert.deepEqual(ids('followup_comments'), ['c1', 'c2']);
   assert.deepEqual(ids('complaints'), ['p2']);
   assert.deepEqual(ids('restructures'), ['r2']);
   assert.deepEqual(ids('demand_notices'), ['d2']);
@@ -2295,14 +2299,17 @@ test('cleanup reaches every report, and never takes what somebody typed', async 
    who leaves the deck keeps their row on purpose, so nothing ever removed one. Import a year of
    v1 comments and it gains a placeholder for every customer mentioned as well.
 
-   So it is cleanable now, and the safety is that NOTHING IS HIDDEN: comments cascade, and both
-   the count of those and the count of customers who are still live defaulters come back before
-   anything is taken. */
-test('cleaning the follow-up list says what else goes before it goes', async () => {
+   So it is cleanable, and since 29 Dec 2026 ("Don't allow removing comment bro!") ONLY a
+   customer with no comment at all is ever taken: the rest are counted and said, with how many
+   of those that do go are still live defaulters. */
+test('cleaning the follow-up list never takes a customer who has a comment, and says so', async () => {
   const t = tables();
   t.followup_status = [
     { ref: '555', team: 'KONGOWE', full_name: 'C555', status: 'Defaulter', arrears: 600, updated_at: '2020-01-01T00:00:00Z' },
     { ref: '999', team: 'MBAGALA', full_name: 'C999', status: null, arrears: null, updated_at: '2020-01-01T00:00:00Z' },
+    { ref: '222', team: 'KONGOWE', full_name: 'C222', status: 'Defaulter', arrears: 50, updated_at: '2020-01-01T00:00:00Z' },
+    { ref: '333', team: 'KONGOWE', full_name: 'C333', status: null, arrears: null, last_comment: 'came in an upload', updated_at: '2020-01-01T00:00:00Z' },
+    { ref: '444', team: 'KONGOWE', full_name: 'C444', status: null, arrears: null, last_comment: null, updated_at: '2020-01-01T00:00:00Z' },
     { ref: '111', team: 'KONGOWE', full_name: 'C111', status: 'Defaulter', arrears: 100, updated_at: TODAY + 'T09:00:00Z' },
   ];
   t.followup_comments = [
@@ -2314,19 +2321,18 @@ test('cleaning the follow-up list says what else goes before it goes', async () 
 
   const dry = await portalApi(db, ADMIN, 'purgeSnapshots',
     { date: '2020-01-01', types: ['followup'], dryRun: true }, NOW);
-  assert.equal(dry.deleted.followup, 2, 'the two dormant customers, not the one touched today');
-  // THE LINE THAT MATTERS: three comments would go with them, and it is said before, not after.
-  assert.equal(dry.cascaded.followup.rows, 3);
-  assert.equal(dry.cascaded.followup.stillDefaulters, 1, 'and one of them is still a live defaulter');
-  assert.equal(db._dump('followup_status').length, 3, 'a dry run takes nothing');
-  assert.equal(db._dump('followup_comments').length, 4);
+  assert.equal(dry.deleted.followup, 2, 'the two dormant customers with no comment');
+  assert.equal(dry.keptForComments, 3, 'two with comments in the log, one with a last comment only');
+  assert.equal(dry.stillDefaulters, 1, 'and one of the two that would go is still a live defaulter');
+  assert.equal(db._dump('followup_status').length, 6, 'a dry run takes nothing');
 
   const done = await portalApi(db, ADMIN, 'purgeSnapshots',
     { date: '2020-01-01', types: ['followup'] }, NOW);
   assert.equal(done.total, 2);
-  assert.equal(done.cascaded.followup.rows, 3);
-  assert.deepEqual(db._dump('followup_status').map(r => r.ref), ['111'],
-    'the customer touched today stays');
+  assert.equal(done.keptForComments, 3);
+  assert.deepEqual(db._dump('followup_status').map(r => r.ref), ['555', '999', '333', '111'],
+    'the customers with comments stay, and the one touched today');
+  assert.equal(db._dump('followup_comments').length, 4, 'every comment is still there');
 });
 
 test('a stray setting can be removed, and only by an admin', async () => {

@@ -21208,3 +21208,31 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **7. Checked.** `npm test` 4,993 passed (the ceilings moved with their reasons written beside them: the front 13,700 to 15,000 characters, the glossary 4,400 to 4,900, and "another card first" in the cards' own questions 752 to 755 for the new card). The month's 187 typed questions were put to the new code's choosing: 17 more are given figures, 4 "who is" questions find their name, 4 thanks and greetings cost no model call, and no question lost a figure it had.
 
 **8. Not done, and said.** No real answer from the model was tried (no key on this machine). Deeper cards for the screens that still have one card are not written (A062). Nothing that removes a saved number or follow-up was built: the answer is that there is none. The helper cannot know what the system does not hold (the company's size, its branches).
+
+---
+
+## Part 351 -- "Don't allow removing comment bro!": comments are only added to, never changed or taken away (29 Dec 2026)
+
+**1. The order.** "Don't allow removing comment bro! Someone can add content not deleting" (29 Dec; ledger A222).
+
+**2. Where a comment could be lost before this** (every writer of a comment was read).
+- **Settings, Clean old reports:** the uploaded rows of the Comments Log could be cleaned; cleaning the follow-up list deleted customers together with their whole comment history, typed comments too (the database's own cascade).
+- **Upload, Comments Log:** *Replace all* removed that date's uploaded comments, and a second upload of a file rewrote the rows already in the log.
+- **Upload, Defaulters Followup:** a blank LAST COMMENT cell wiped the customer's latest comment.
+- **The Extra followup checklist** (portal, HOPE Calls and the audit's block): one box, saved over; emptying it erased it.
+- **A promotion rating:** a new save replaced the comment, an empty one removed it.
+
+**3. What changed.**
+- **One rule, `addOnly`** (`api/_lib/add-only.js`): what is stored stays and new words go after it. A page from before the rule still sends the whole box: an emptied box or words cut out change nothing, words typed after are added, and a change in the middle keeps the old words and puts the new ones after them.
+- **Checklist and rating:** the comments so far are read-only above an empty box; each addition carries the date (and, on a checklist, the name). Full (4,000 characters on a checklist, 400 on a rating) is refused and said, never cut.
+- **Clean old reports:** no Comments Log box (asked for alone, it is refused); a customer with a comment in the log or on the row stays on the follow-up list, and the answer says how many.
+- **Upload:** a comments file only adds (the page offers no Replace all, and the server reads one as an append) and a comment already in the log is left as it is; a follow-up file with a blank last comment leaves the customer's.
+- **The helper:** four cards and the ready answer for the + mark say comments are only added.
+
+**4. What a chat keeps.** A box that holds somebody's words is added to, never saved over (`addOnly`); nothing that cleans or uploads removes a comment. `test/comments-add-only.test.mjs` and the screens' own tests hold it.
+
+**5. Not changed, the owner's to say.** Complaint details and resolution can be edited (each save also writes a log line); an admin can delete a whole complaint, and cleaning uploaded complaints takes their log with them; HR's note on a PMO deduction, the corrective action on a car fault, driver reports and the papers on a checklist can be changed or removed.
+
+**6. Cost.** No read added to `/api/upload` or `/api/call` (the checklist save already read the case). A follow-up list upload with blank last comments is written in two batches instead of one: that is what keeps the columns out of those rows. A comments upload asks the database for the ids it wrote, nothing more.
+
+**7. Checked.** `npm test`; the Upload page's browser check, which now also holds that a comments file offers no Append or Replace. Not tried on the live sites' data.

@@ -182,22 +182,29 @@ test('A TEAM-CODE OFFICER WHO IS ALSO NAMED ON ANOTHER TEAM\'S ROLE COLUMN IS SC
 
 test('A SAVE BY THE OFFICER: the case carries their name, only an old customer or one with a checklist can be ticked, and a second save keeps who first marked it', async () => {
   const db = await phoneDb();
-  const first = await ph(db, 'save', 'd1', { ref: '501', reasons: [1, 3], comment: 'Amefariki.' });
-  shapeOk(first); assert.equal(first.case, true); assert.deepEqual(first.row.reasons, [1, 3]); assert.equal(first.row.comment, 'Amefariki.');
+  const first = await ph(db, 'save', 'd1', { ref: '501', reasons: [1, 3], add: 'Amefariki.' });
+  shapeOk(first); assert.equal(first.case, true); assert.deepEqual(first.row.reasons, [1, 3]); assert.match(first.row.comment, /^\d{4}-\d\d-\d\d JUMA ISSA: Amefariki\.$/, 'who and when in front of what was typed');
   assert.equal(first.row.marked_by, 'JUMA ISSA'); assert.equal(first.row.updated_by, 'JUMA ISSA');
   const stored = db._dump('writeoff_cases');
   assert.equal(stored.length, 1); assert.equal(stored[0].ref, '501'); assert.equal(stored[0].team, 'KONGOWE'); assert.equal(stored[0].full_name, 'MTEJA 501');
   // a colleague of the same team ticks more: the first person stays "marked by"
-  const second = await ph(db, 'save', 'dL', { ref: '501', reasons: [1, 3, 7], comment: 'Amefariki; mke wake yupo.' });
+  const second = await ph(db, 'save', 'dL', { ref: '501', reasons: [1, 3, 7], add: 'Mke wake yupo.' });
+  assert.ok(second.row.comment.startsWith(first.row.comment + '\n'), 'what was written stays and the new words go after it');
+  assert.match(second.row.comment, /\n\d{4}-\d\d-\d\d ASHA JUMA: Mke wake yupo\.$/);
   assert.equal(second.row.marked_by, 'JUMA ISSA', 'who first marked it is kept'); assert.equal(second.row.updated_by, 'ASHA JUMA', 'and the last person is the leader');
   assert.deepEqual(second.row.reasons, [1, 3, 7]);
   for (const [ref, why] of [['502', 'exactly eighteen months'], ['503', 'a recent customer'], ['4242', 'not on the file']])
     await assert.rejects(ph(db, 'save', 'd1', { ref, reasons: [1] }), e => e.status === 400, why + ' is refused');
-  await assert.rejects(ph(db, 'save', 'd1', { ref: '501', reasons: [1], comment: 'x'.repeat(W.COMMENT_MAX + 1) }), e => e.status === 400);
+  await assert.rejects(ph(db, 'save', 'd1', { ref: '501', reasons: [1], add: 'x'.repeat(W.COMMENT_MAX + 1) }), e => e.status === 400);
+  await assert.rejects(ph(db, 'save', 'd1', { ref: '501', reasons: [1], add: 'x'.repeat(W.COMMENT_MAX - 10) }), e => e.status === 400 && /full/.test(e.message) && !findWords(e.message).length, 'what is stored and what is added together stay within the limit');
+  for (const comment of ['', undefined, 'Amefariki.']) {
+    const kept = await ph(db, 'save', 'd1', { ref: '501', reasons: [1, 3, 7], comment });
+    assert.equal(kept.row.comment, second.row.comment, 'a page from before the rule that sends an emptied, missing or old box removes nothing: ' + comment);
+  }
   assert.equal(db._dump('writeoff_cases').length, 1);
   // a repeated tick is one tick, a number written as its digits is that number; anything else is a mistake of the caller and is REFUSED, never dropped in silence
-  const odd = await ph(db, 'save', 'd1', { ref: '501', reasons: [3, 3, '7'], comment: 123 });
-  assert.deepEqual(odd.row.reasons, [3, 7]); assert.equal(odd.row.comment, '123');
+  const odd = await ph(db, 'save', 'd1', { ref: '501', reasons: [3, 3, '7'], add: 123 });
+  assert.deepEqual(odd.row.reasons, [3, 7]); assert.ok(odd.row.comment.startsWith(second.row.comment + '\n') && /: 123$/.test(odd.row.comment));
   for (const reasons of [[99], ['x'], [null], [2.5], [0], 'abc', { 1: 1 }])
     await assert.rejects(ph(db, 'save', 'd1', { ref: '501', reasons }), e => e.status === 400 && !findWords(e.message).length, JSON.stringify(reasons));
   assert.deepEqual(db._dump('writeoff_cases')[0].reasons, [3, 7], 'a refused save changed nothing');

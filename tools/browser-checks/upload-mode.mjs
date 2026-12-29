@@ -130,6 +130,13 @@ for (const type of SNAPSHOTS) {
   check('"' + type + '" correctly does NOT offer it', !s.stamp, JSON.stringify(s));
 }
 
+// COMMENTS ARE ONLY EVER ADDED (29 Dec 2026): the date is asked, there is nothing to choose, and a Replace left armed on another report is not carried over.
+await pick('loans', 'unassigned');
+await page.evaluate(() => document.getElementById('modeReplace').click());
+const said = await pick('comments');
+const noChoice = await page.evaluate(() => document.getElementById('modeLabel').classList.contains('hide') && document.getElementById('modeAppend').parentNode.classList.contains('hide'));
+check('"comments" asks for the date and offers no Append / Replace', said.stamp && said.askDate && noChoice && said.append && !said.replace && /Comments are only added/.test(said.note), JSON.stringify(said));
+
 // Picking Replace has to say plainly that it deletes first, and mark itself as the dangerous one.
 await pick('loans', 'unassigned');
 const danger = await page.evaluate(() => {

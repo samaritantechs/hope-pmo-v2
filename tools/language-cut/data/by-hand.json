@@ -134,8 +134,8 @@
   "Budget: a team that averages 96 / 80 / 120 but misses some days earns LESS than today’s rule pays (the example month above shows it). The meter rewards consistency. Decide whether a month that clears all three standards in total is topped up to the full pot.",
   "Expected — Initial / kesho (next list)",
   "Expected — Initial / kesho (next list, {1})",
-  "Futa {1} ya {2} na zote za kabla yake? Historia ya siku hiyo itapotea. / That day’s history will be gone.{3}",
-  "Futa {1} ya {2}? Historia ya siku hiyo itapotea. / That day’s history will be gone.{3}",
+  "Futa {1} ya {2} na zote za kabla yake? Historia ya siku hiyo itapotea. Maoni hayafutwi. / That day’s history will be gone. Comments are never removed.",
+  "Futa {1} ya {2}? Historia ya siku hiyo itapotea. Maoni hayafutwi. / That day’s history will be gone. Comments are never removed.",
   "Leaders / Teams",
   "Legal / Demand Notices",
   "Leo Wateja — · Deni — · Marejesho — · Rec — Leo Col leo — Kesho — Wiki — · Sales — · Exp.Def — · Rec — Rec leo — · T.Def —",
@@ -882,10 +882,6 @@
   "Nyingine {1} / Other {1} — maelezo": [
    "Nyingine {1} — maelezo",
    "Other {1} — description"
-  ],
-  "ONYO / WARNING: \"Follow-up list\" huondoa wateja NA maoni yao yote. / removes customers AND every comment ever written about them.": [
-   "ONYO: \"Follow-up list\" huondoa wateja NA maoni yao yote.",
-   "WARNING: \"Follow-up list\" removes customers AND every comment ever written about them."
   ],
   "Ofisi nyingine haipatikani: {1} / The other office could not be reached: {2}": [
    "Ofisi nyingine haipatikani: {1} ({2})",
