@@ -439,7 +439,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
   await x.page.click('#callStars');
   await x.page.waitForTimeout(300);
   const k = await cardState(x.page);
-  check('D2 360 px below the first level: the star word, and under it the level the person is at', k.level === 'Chini' && k.lvl === 'Ngazi yako wiki hii Chini ya BRONZE' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
+  check('D2 360 px below the first level: the star word, and under it the level the person is at', k.level === 'Chini' && k.lvl === 'Ngazi yako wiki hii Bado huna ngazi' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
   await keep(x.page, 'call-stars-points-not-yet-360.png');
   await x.ctx.close();
 }

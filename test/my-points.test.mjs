@@ -255,7 +255,7 @@ test('THE CARD: a leader sees performance, a locked level says what it needs, no
 test('THE LEVEL THE PERSON IS AT is said under the star word, also before the first one', async () => {
   const p = phone();
   const FIRST = { level: 'BRONZE', min: 20, gap: 7, need: null };
-  const NOT_YET = '<span>Ngazi yako wiki hii / Your level this week</span> <b>Chini ya BRONZE / Below BRONZE</b>';
+  const NOT_YET = '<span>Ngazi yako wiki hii / Your level this week</span> <b>Bado huna ngazi / No level yet</b>';
   assert.equal(p.name({ ...ANSWER, level: null, total: 13, next: FIRST }), NOT_YET, 'below the first level');
   assert.equal(p.name({ ...ANSWER, level: null, total: null, parts: {}, next: { ...FIRST, gap: 20 } }), NOT_YET, 'nothing measured yet');
   assert.equal(p.name({ ...ANSWER, level: null, total: 90, locked: [{ level: 'BRONZE', need: { source: 'checklist', min: 20 } }], next: { level: 'BRONZE', min: 20, gap: 0, need: { source: 'checklist', min: 20 } } }), NOT_YET, 'reached in points but held back by its condition');
