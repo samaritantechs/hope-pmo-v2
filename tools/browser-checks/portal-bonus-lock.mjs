@@ -8,7 +8,7 @@
      3. the admin presses "Lock again": last week takes the new ladder;
      4. the top switch: "Imefungwa", "Funga upya"; the earners' list carries the lock too; at phone width nothing scrolls sideways.
 
-   Run on a Monday before 9:00 East Africa time the week is not yet locked: the check says so and holds that the bar reads "Locks on Monday at 9 am".
+   Run on a Monday before 4:00 East Africa time the week is not yet locked: the check says so and holds that the bar reads "Locks on Monday at 4 am".
    Lives OUTSIDE test/ on purpose: it needs a browser. To run it: node tools/browser-checks/portal-bonus-lock.mjs (CHROME and SHOTS as the others).
    Made-up people only. */
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
@@ -28,7 +28,7 @@ const { weekMondayKey, addDaysKey } = await import(path.join(ROOT, 'api/_lib/tim
 
 const NOW = Date.now();
 const THIS_MON = weekMondayKey(NOW), WEEK = addDaysKey(THIS_MON, -7);
-const EARLY_MONDAY = NOW < Date.parse(THIS_MON + 'T06:00:00Z');        // before 9:00 East Africa time on the Monday
+const EARLY_MONDAY = NOW < Date.parse(THIS_MON + 'T01:00:00Z');        // before 4:00 East Africa time on the Monday
 const T = (team, o = {}) => ({ team, zone: 'DAR EAST', team_code: team.slice(0, 3) + ' 1', gmo: null, manager: null, opm: null, recovery: null, credit: null, expected: null, bike: null, ...o });
 const PM = (metric, name, value, week) => ({ period: 'week', period_start: week, metric, scope: 'team', name, value, basis: 100, pct: null, recorded_at: addDaysKey(week, 7) + 'T07:00:00.000Z' });
 const BR = (name, team, o = {}) => ({ name, team, dials: 10, calls: 5, duration: 600, otherDuration: 0, portfolio: 8, nonPortfolio: 2, connected: 5, customers: 5, pfDials: 9, pfCalls: 5, ...o });
@@ -107,7 +107,7 @@ await section('1', async () => {
   await open(finance, 'accomrep');
   await waitText(finance, /GRACE GMO/);
   if (EARLY_MONDAY) {
-    check('1. (run on a Monday before 9:00) the week waits: the bar says when it locks', /Locks on Monday at 9 am/.test(await viewText(finance)), await viewText(finance));
+    check('1. (run on a Monday before 4:00) the week waits: the bar says when it locks', /Locks on Monday at 4 am/.test(await viewText(finance)), await viewText(finance));
     return;
   }
   await waitText(finance, /Locked 20\d\d-\d\d-\d\d \d\d:\d\d/);

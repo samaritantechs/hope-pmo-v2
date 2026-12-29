@@ -7463,14 +7463,15 @@ async function recordRunningWeek_(db, week, nowMs) {
    person's facts, points, level and money; for the accommodation every leader's figures and verdict -- with the ladders and benchmarks they were judged by. What
    stays LIVE is what is decided today: the "paid" marks and the blacklist are laid over a kept week when it is read, the weaknesses logged beside a name are read
    as they stand, and the table of what each role can earn is today's.
-   WHEN: from BONUS_LOCK_HOUR on the Monday (the calls of the weekend are sent in by then: a phone sends its calls only while HOPE Calls is open), asked by the
-   portal's own quiet door (api/keep-week.js); and at ANY hour before a change that would move a finished week (the levels, the weights, a benchmark, the sales
+   WHEN: from BONUS_LOCK_HOUR on the Monday ("They should be frozen on monday night 04:00am before we wakeup to office"), asked by the nightly job, which runs in that
+   hour (vercel.json), and by the portal's own quiet door when a screen shows a week that is due (both api/keep-week.js). A phone sends its calls only while HOPE Calls
+   is open, so one that has not sent the weekend's calls by then is not counted until the admin locks the week again. And at ANY hour before a change that would move a finished week (the levels, the weights, a benchmark, the sales
    target, the seconds that count a call). The two newest finished weeks only: an older week is no longer whole in the book and is read as it always was.
    Last week can be locked again by the admin (a late file, a late call, levels meant for that week). Until the table is there nothing is locked and every
    screen works as before. Nothing is added to /api/upload or /api/call.
    ======================================================================================= */
 export const BONUS_LOCK_FILE = 'db/RUN-ME-138-bonus-week-lock.sql';
-export const BONUS_LOCK_HOUR = 9;                      // East Africa time, on the Monday after the week
+export const BONUS_LOCK_HOUR = 4;                      // East Africa time, on the Monday after the week: the owner's hour, before the office wakes (29 Dec 2026). The job in vercel.json runs in this hour.
 const BONUS_KINDS = ['points', 'accom'];
 /* The settings rows whose change would move a finished week that is not locked yet: the change is made only after the week is. */
 const BONUS_MOVING_KEYS = [POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, ACCOM_BENCH_KEY, 'SALES_TARGET_WEEKLY', 'SALES_TARGET', 'CALL_MIN_SECS'];

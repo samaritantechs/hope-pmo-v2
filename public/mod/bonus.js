@@ -92,7 +92,7 @@ if (typeof words_ === 'function') words_({
   'The week is not over: this is so far, nothing can be marked paid yet.': 'Wiki bado haijaisha: hii ni hadi sasa, hakuna cha kuweka "imelipwa".',
   'An earlier week: judged by the benchmarks and ladders set today.': 'Wiki ya zamani: viwango vya malazi na ngazi ni vya leo.',
   /* the Monday lock (handbook Part 352) */
-  'Locked {d}': 'Imefungwa {d}', 'Locked by {n}': 'Imefungwa na {n}', 'the system': 'mfumo', 'Locks on Monday at 9 am': 'Itafungwa Jumatatu saa 3 asubuhi',
+  'Locked {d}': 'Imefungwa {d}', 'Locked by {n}': 'Imefungwa na {n}', 'the system': 'mfumo', 'Locks on Monday at 4 am': 'Itafungwa Jumatatu saa 10 alfajiri',
   'Not locked yet': 'Bado haijafungwa', 'Not locked: run {f}': 'Haijafungwa: endesha {f}', 'Lock again': 'Funga upya', 'Locked again.': 'Imefungwa upya.',
   'Lock last week again with the figures and levels of now? What was marked paid stays as it is.': 'Funga wiki iliyopita upya kwa takwimu na viwango vya sasa? Kilichowekwa "imelipwa" kinabaki kama kilivyo.',
   'Locked on {d}: these are the figures as they stood then.': 'Imefungwa {d}: hizi ni takwimu kama zilivyokuwa wakati huo.'
@@ -159,7 +159,7 @@ function bonusLockChip_(d){
   var k = d.lock || {}, admin = typeof allowed === 'function' && allowed('settings');
   if (k.state === 'locked') return ' <span class="chip ok" title="' + esc(bonusT_('Locked by {n}', { n: k.by === 'auto' ? t('the system') : k.by || '\u2014' })) + '">' + esc(bonusT_('Locked {d}', { d: eatDt_(k.at) })) + '</span>'
     + (admin && d.weekOf === d.lastFull ? ' <button class="btn sm ghost" type="button" data-week="' + esc(d.weekOf) + '" onclick="bonusLockAgain_(this)">' + esc(t('Lock again')) + '</button>' : '');
-  if (k.state === 'waiting') return ' <span class="chip mut">' + esc(t('Locks on Monday at 9 am')) + '</span>';
+  if (k.state === 'waiting') return ' <span class="chip mut">' + esc(t('Locks on Monday at 4 am')) + '</span>';
   if (k.state === 'due') return ' <span class="chip warn">' + esc(t('Not locked yet')) + '</span>';
   if (k.state === 'unready' && admin) return ' <span class="chip warn">' + esc(bonusT_('Not locked: run {f}', { f: k.file })) + '</span>';
   return '';

@@ -21259,3 +21259,13 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **6. Cost.** Nothing on `/api/upload` or `/api/call`. `/api/keep-week` (the daily job, and the page when a week is due) does the lock; a locked week is one row read instead of the working out; a leader's Accommodation card reads one row first.
 
 **7. Checked.** `npm test` (ten new tests of the lock); `tools/browser-checks/portal-bonus-lock.mjs` (9 points) and the kept checks of the same screens; `db/RUN-ME-138` through the SQL editor's own typing and twice on a scratch PostgreSQL; the pending-migrations check on PostgreSQL. **Not tried on the live sites' data.** Found on the way: the screen reloaded with a loading flash right after it locked (now it redraws what it has and reloads underneath).
+
+## Part 352, addendum 1 -- "frozen on monday night 04:00am before we wakeup to office" (29 Dec 2026)
+
+**The order,** given after the owner ran `db/RUN-ME-138` (it answered `1`): "They should be frozen on monday night 04:00am before we wakeup to office" (ledger A224). Read as 4:00 East Africa time early on Monday.
+
+**Changed:** `BONUS_LOCK_HOUR` 9 to 4. The one daily timer in `vercel.json` (a free plan runs one a day, anywhere within its hour) moved from 21:30 UTC (00:30) to 01:05 UTC (04:00 to 05:00 East Africa time): a timer that runs before the lock hour would leave Monday's lock to the first person who opens a screen. The chip before the hour reads "Locks on Monday at 4 am / Itafungwa Jumatatu saa 10 alfajiri"; the helper's card and ready answer say the same. A test holds the timer's hour to the lock hour.
+
+**What moves with it:** last week's figures for Best of and the stars (Part 318) are kept at about 4:00 instead of 00:30; the portal still asks by itself when somebody opens it.
+
+**Said to the owner:** a phone that has not sent the weekend's calls by 4:00 is not counted until the admin locks the week again. **Not tried:** whether the host's timer fires on the live site is seen only on the first Monday (4 January); if it does not, the first screen opened after 4:00 locks the week.
