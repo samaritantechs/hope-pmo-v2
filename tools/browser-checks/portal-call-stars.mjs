@@ -49,7 +49,7 @@ const CALL = fs.readFileSync(path.join(ROOT, 'public/call.html'), 'utf8');
 const BUILD = /var BUILD = '([^']+)'/.exec(APP)[1];
 const CALL_BUILD = /var CALL_BUILD\s*=\s*'([^']+)'/.exec(CALL) ? /var CALL_BUILD\s*=\s*'([^']+)'/.exec(CALL)[1] : 'x';
 const { fakeDb } = await import(path.join(ROOT, 'test/fake-db.mjs'));
-const { CALL_REPORT_RPC, OFFICERS_REACH_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
+const { CALL_REPORT_RPC, OFFICERS_REACH_RPC, CALL_BOARD_RPC } = await import(path.join(ROOT, 'test/snapshot-totals-rpc.mjs'));
 const { callApi } = await import(path.join(ROOT, 'api/_lib/call-core.js'));
 const { weekMondayKey, addDaysKey } = await import(path.join(ROOT, 'api/_lib/time.js'));
 const NOW = Date.now();
@@ -87,7 +87,7 @@ function book(withFn) {
     performance_records: [perf('KONGOWE', 'sales', 80), perf('KONGOWE', 'collection', 95), perf('KONGOWE', 'recovery', 110)],
     staff_registry: [{ id: 'ST01/2026', name: 'JUMA ISSA', phone: '0712999991', status: 'Active' }, { id: 'ST02/2026', name: 'NEEMA PAUL', phone: '0712999992', status: 'Active' },
       { id: 'ST03/2026', name: 'ALI OMAR', phone: '0712999993', status: 'Active' }],
-  }, { rpc: withFn ? { ...CALL_REPORT_RPC, ...OFFICERS_REACH_RPC } : CALL_REPORT_RPC });
+  }, { rpc: withFn ? { ...CALL_REPORT_RPC, ...OFFICERS_REACH_RPC, ...CALL_BOARD_RPC } : { ...CALL_REPORT_RPC, ...CALL_BOARD_RPC } });
 }
 async function fill(db) {
   await callApi(db, 'api_callRegister', ['dA', '', '', '', '0712999991', 'KON123', 'ST01/2026'], NOW);
@@ -114,7 +114,8 @@ const POINTS_LEADER = { ok: true, weekOf: '2026-12-21', total: 171, parts: { cal
   next: { level: 'TITANIUM', min: 200, gap: 29, need: { source: 'checklist', min: 20 } }, leader: true, states: { calls: 'live' },
   perf: { sales: 88, collection: 97, recovery: 91, pct: 92, stars: 3 }, perfAt: '2026-12-22T06:00:00.000Z', last: { weekOf: '2026-12-14', total: 140, level: 'SILVER', open: true } };
 const POINTS_OFFICER = { ...POINTS_LEADER, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false,
-  perf: null, perfAt: null, last: { weekOf: '2026-12-14', total: 40, level: 'BRONZE', open: true } };
+  perf: null, perfAt: null, last: { weekOf: '2026-12-14', total: 40, level: 'BRONZE', open: true },
+  reach: { now: { stars: 5, pct: 167, own: 30, avg: 18, n: 12 }, last: { stars: 3, pct: 89, own: 16, avg: 18, n: 12 } } };
 /* before the first level: no level held, BRONZE ahead (handbook Part 302: "On stars you just showed low without name of the level") */
 const POINTS_NOT_YET = { ...POINTS_OFFICER, total: 7, parts: { calls: 3, performance: null, checklist: 4, followup: null }, level: null, next: { level: 'BRONZE', min: 20, gap: 13, need: null } };
 const askedPoints = [];
@@ -417,6 +418,15 @@ await c.page.waitForTimeout(150);
 card = await cardState(c.page);
 check('B an answer from before the card existed (stars and nothing else) is still drawn, and its card says the level alone', !cst.hidden && cst.sub === 'Chini' && card.open && card.level === 'Chini' && card.lines.length === 0 && card.fill === '', JSON.stringify([cst.sub, card]));
 
+// the stars of the two week boxes (how many are filled), their words, and this week's lane for an officer
+const weekStars = page => page.evaluate(() => {
+  const bg = document.getElementById('starsPop');
+  const lit = id => Array.prototype.filter.call(bg.querySelectorAll('#' + id + ' .sp-wk-s span'), x => x.style.color && x.style.color !== 'rgb(226, 232, 240)').length;
+  const lane = document.getElementById('spWeek'), ghost = lane && lane.querySelector('.sp-ghost s'), fill = lane && lane.querySelector('.ab i');
+  return { last: lit('spWkLast'), now: lit('spWkStars'), text: ['spWkLast', 'spWkStars', 'spWeek'].map(id => (document.getElementById(id) || {}).textContent || '').map(t => t.replace(/\s+/g, ' ').trim()),
+    fill: fill ? fill.style.width : '', ghost: ghost ? ghost.style.width : '', cut: Array.prototype.filter.call(bg.querySelectorAll('.sp-wk-n, #spWeek .al'), e => e.scrollWidth > e.clientWidth + 1).length };
+});
+
 /* ---------------- D2. the week's points under the stars ---------------- */
 for (const [width, height] of [[390, 780], [360, 640]]) {
   for (const [who, extra, answer] of [['officer', { leader: false, role: 'Officer', leaderTeams: '', stars: 4, starsPct: 104, starsBasis: 'avg', starsOwn: 26, starsAvg: 25, starsN: 12 }, POINTS_OFFICER],
@@ -437,6 +447,11 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
       && (who === 'leader') === k.ptRows.some(r => /^Utendaji/.test(r)), JSON.stringify(k.ptRows));
     check(P + 'what is next, with a bar towards it', k.pts.includes('Inayofuata: ' + answer.next.level + ' ukifika ' + answer.next.min + ' (bado ' + answer.next.gap + ')') && !/Next: /.test(k.pts) && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
     check(P + 'nothing of the points is cut', k.ptCut === 0 && k.cut === 0, JSON.stringify([k.ptCut, k.cut]));
+    if (who === 'officer') {
+      const wk = await weekStars(x.page);
+      check(P + 'an officer\'s two weeks of stars, by the customers talked to against each week\'s average, and this week\'s lane over last week\'s shadow', wk.last === 3 && wk.now === 5
+        && wk.text[0].includes('Wateja 16, wastani 18') && wk.text[1].includes('Wateja 30, wastani 18') && wk.text[2].includes('167%') && wk.fill === '83.5%' && wk.ghost === '44.5%' && wk.cut === 0, JSON.stringify(wk));
+    }
     const reach = await x.page.evaluate(() => { const bg = document.getElementById('starsPop'); bg.scrollTop = bg.scrollHeight;
       const f = bg.querySelector('.sp-foot').getBoundingClientRect(); return { foot: f.bottom <= window.innerHeight + 0.5 && f.top >= 0, scrolled: bg.scrollTop }; });
     check(P + 'the whole card can be reached: a card taller than the screen scrolls', reach.foot && (!k.scrolls || reach.scrolled > 0), JSON.stringify([k.scrolls, k.height, reach]));
@@ -502,6 +517,10 @@ if (NEAR_MIDNIGHT) {
       && k.lines[0] === 'Leo umeongea na wateja ' + own
       && k.lines[1] === 'Wastani wa maafisa 3 wanaopiga leo: 2'
       && k.lines[2] === 'Uko ' + pct + '% ya wastani' && k.inside && k.cut === 0, JSON.stringify(k));
+    await x.page.waitForTimeout(400);
+    const wk = await weekStars(x.page);
+    check('D ' + dev + ': this week\'s box has ' + n + ' stars against the average 2 of the officers who called this week, and the lane its ' + pct + '%', wk.now === n
+      && wk.text[1].includes('Wateja ' + own + ', wastani 2') && wk.text[2].includes(pct + '%') && wk.fill === (Math.min(200, pct) / 2) + '%' && wk.cut === 0, JSON.stringify(wk));
     if (dev === 'dA') {
       await x.page.waitForTimeout(400);
       const pk = await cardState(x.page);

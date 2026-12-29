@@ -4402,7 +4402,7 @@ async function myPoints_(db, [dev], nowMs) {
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   lostStop_(cu);
   const P = await import('./portal-core.js');
-  return P.myPoints(db, { userId: cu.user_id, name: cu.name, role: cu.role }, nowMs);
+  return P.myPoints(db, { userId: cu.user_id, name: cu.name, role: cu.role, isLeader: !!cu.is_leader }, nowMs);
 }
 
 /* THE DRIVER'S SCREEN ON THE PHONE (handbook Part 279). The car button's two functions: what the screen shows, and one report with its photos. Run for the officer this handset is registered to by

@@ -1379,16 +1379,26 @@ test('speed: the points under the stars read the person\'s own week and nothing 
     for (let n = 0; n < 1000; n++) t.call_logs.push(call('O' + i + '-' + n, 'U9', 'OTHER OFFICER', d, 1000 + n, true));
   });
   t.checklist_entries = days.flatMap(d => [{ day: d, name: 'PILI G', role: 'OFFICER', ticked_at: d + 'T08:00:00.000Z', late: false }, { day: d, name: 'OTHER OFFICER', role: 'OFFICER', ticked_at: d + 'T08:00:00.000Z', late: false }]);
+  t.call_users.push({ user_id: 'U2', name: 'ASHA G', team: TEAMS[0], role: 'OFFICER', device_id: 'DEV2', active: true });
   _clearWidgetCache();
-  const c = counting(t);
+  /* AN OFFICER'S WEEKLY STARS ADD THREE READS TO THE FIRST TAP (handbook Part 369; the owner, 29 Dec 2026: "give officers weekly stars from customers reached", "we expect the current week to be live counting"):
+     the call board's own week rows for this week and for last week (the database adds them up, one call each, no rows of the call log come back) and the list of registered phones (whose calls are an officer's). All
+     three are ONE reading shared by every phone on this server, kept ten minutes for the running week and an hour for a finished one, so the next officer's tap asks for none of them (asserted below). */
+  const row = (name, calls, dials) => ({ name, team: TEAMS[0], dials, calls, duration: 30 * calls, otherDuration: 0, portfolio: calls, nonPortfolio: 0, connected: calls, customers: calls, pfCalls: calls, pfDials: dials });
+  const c = counting(t, { rpc: { call_board_rollup: () => ({ w: [row('PILI G', 450, 750), row('ASHA G', 90, 90)], t: [], min: 5, pf: true }) } });
   const out = await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
   assert.equal(out.parts.calls, 450, 'their own 90 customers\' numbers a day over five days, and nobody else\'s');
+  assert.deepEqual(out.reach.now, { stars: 5, pct: 167, own: 450, avg: 270, n: 2 }, 'against the average of the officers who called this week');
   const cold = c.stat();
   await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
   const warm = { trips: c.stat().trips - cold.trips, rows: c.stat().rows - cold.rows };
-  const line = `${cold.trips}/${cold.rows} cold, ${warm.trips}/${warm.rows} a second tap (trips/rows)`;
+  const before = c.stat();
+  await callApi(c.db, 'api_callMyPoints', ['DEV2'], NOW);
+  const next = { trips: c.stat().trips - before.trips, rows: c.stat().rows - before.rows };
+  const line = `${cold.trips}/${cold.rows} cold, ${warm.trips}/${warm.rows} a second tap, ${next.trips}/${next.rows} the next officer (trips/rows)`;
   const advice = `\n  This one runs on a PHONE, on mobile data, and is the officer's own tap. Ask the database to do more before asking the handset to wait longer.\n  Measured: ${line}`;
-  assert.ok(cold.trips <= 10 && cold.rows <= 520, `the first tap took ${cold.trips} trips and ${cold.rows} rows (ceilings 10 and 520).` + advice);
+  assert.ok(cold.trips <= 13 && cold.rows <= 525, `the first tap took ${cold.trips} trips and ${cold.rows} rows (ceilings 13 and 525).` + advice);
+  assert.ok(next.trips <= 10, `the next officer's tap took ${next.trips} trips: the average and the phones are one reading for every phone (ceiling 10).` + advice);
   assert.ok(warm.trips <= 1 && warm.rows <= 2, `a second tap within a minute took ${warm.trips} trips and ${warm.rows} rows (ceilings 1 and 2: who is asking).` + advice);
   console.log('  [speed] the points under the stars: ' + line);
 });

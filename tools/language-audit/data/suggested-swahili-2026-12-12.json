@@ -3,7 +3,7 @@
   "counts": {
     "c": 46,
     "k": 415,
-    "n": 237,
+    "n": 240,
     "sure": 2396
   },
   "made": "2026-12-12",
@@ -18571,8 +18571,26 @@
       "flag": "n",
       "note": "a ready answer of the helper (handbook Part 368, the star card): this is the Swahili it already answers with",
       "sw": "Nyota zinapima matokeo: kwa afisa ni leo, kwa kiongozi ni wiki iliyopita dhidi ya malengo. Ngazi ya pointi (BRONZE hadi PREMIUM) inatoka kwenye pointi za wiki: simu, kazi, ufuatiliaji, na kwa kiongozi utendaji. Unaweza kuwa na nyota bila ngazi hadi pointi zifike ngazi ya kwanza. Gusa nyota kuona pointi na ngazi za wiki zote mbili."
+    },
+    "EN-ee2735": {
+      "en": "Five levels: Very low (under 50%), Low (from 50%), Fair (from 75%), Good (from 95%), Excellent (from 120%). A HOPE Calls officer: customers talked to today against the average of officers calling today (100% is the average), updating while the app is open; a leader: last full week against target. Tap the stars on the phone for the numbers. An officer's week: against that week's average. No stars: not measured yet.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 369, officers' weekly stars and the live week): this is the Swahili it already answers with",
+      "sw": "Ngazi tano: Chini sana (chini ya 50%), Chini (kuanzia 50%), Wastani (kuanzia 75%), Nzuri (kuanzia 95%), Bora (kuanzia 120%). Afisa wa HOPE Calls: wateja alioongea nao leo dhidi ya wastani wa maafisa wanaopiga leo (100% ni wastani), zinabadilika app ikiwa wazi; kiongozi: wiki kamili iliyopita dhidi ya malengo. Gusa nyota kwenye simu kuona namba. Wiki ya afisa: dhidi ya wastani wa wiki ile. Bila nyota: bado haijapimwa."
+    },
+    "EN-e40cab": {
+      "en": "Stars measure results: today for an officer (and each week when tapped), last week against target for a leader. The points level (BRONZE to PREMIUM) comes from the week's points: calls, tasks, follow-up, and for a leader results. You can have stars and no level until your points reach the first one. Tap your stars to see both weeks' points and levels.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 369, officers' weekly stars and the live week): this is the Swahili it already answers with",
+      "sw": "Nyota zinapima matokeo: kwa afisa leo, na kwa wiki ukiigusa; kwa kiongozi wiki iliyopita dhidi ya malengo. Ngazi ya pointi (BRONZE hadi PREMIUM) inatoka kwenye pointi za wiki: simu, kazi, ufuatiliaji, na kwa kiongozi utendaji. Unaweza kuwa na nyota bila ngazi hadi pointi zifike ngazi ya kwanza. Gusa nyota kuona pointi na ngazi za wiki zote mbili."
+    },
+    "EN-32b4fc": {
+      "en": "In HOPE Calls tap your stars at the top: stars, level and points for last week and this week side by side, then this week's (calls, tasks, follow-up; a leader also team results: a PMO unit only its own, a credit analyst sales) and the next level (BRONZE to PREMIUM). The thin shadow under a bar is last week. A dash: not measured. This week is live; it ends Sunday. Your own only, no money. No stars, no card.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 369, officers' weekly stars and the live week): this is the Swahili it already answers with",
+      "sw": "Kwenye HOPE Calls gusa nyota zako juu: nyota, ngazi na pointi za wiki iliyopita na wiki hii kando kando, kisha za wiki hii (simu, kazi, ufuatiliaji; kiongozi pia utendaji wa timu: kitengo cha PMO kazi yake tu, credit analyst Sales) na ngazi inayofuata (BRONZE hadi PREMIUM). Kivuli chembamba ni wiki iliyopita. Kistari: haijapimwa. Wiki hii ni hai, inaisha Jumapili. Ni zako tu, bila pesa. Bila nyota hakuna kadi."
     }
   },
-  "total": 3091,
-  "updated": "2026-12-29: the helper's ready answers as handbook Part 348 reworded them (one language each); their rows carry the Swahili the answer already answers with. Before it, 2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
+  "total": 3094,
+  "updated": "2026-12-29, later: the helper's three ready answers that handbook Part 369 reworded (stars levels, points level, this week's points); their rows carry the Swahili the answer already answers with. Before it, 2026-12-29: the helper's ready answers as handbook Part 348 reworded them (one language each); their rows carry the Swahili the answer already answers with. Before it, 2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
 }
