@@ -21159,3 +21159,15 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **5. Checked.** `npm test` 4986 passed; `node tools/language-cut/build.mjs --check`; browser checks `call-one-language`, `call-search-card`, `claudian-bubble`, `portal-one-language`, `front-one-language` and `upload-one-language`, all passed.
 
 **6. Not done, and said.** No real answer from the model was tried (no key on this machine); the Android app's own lines, printed letters and sent messages are still not switched; no second reader looked at this change.
+
+## Part 349 -- The 8-hour change check runs from the newest chat again (29 Dec 2026)
+
+**1. The order.** "And the 8hour check in the other chat is failing .. please resume that here but after all updates are done" (29 Dec; ledger A215).
+
+**2. Why it failed.** The chat it fired into had filled up. Its own status note: the instruction files are sent again after every clear-out and take up more of the memory than anything else. `CLAUDE.md` brings `CHAT.md` with it, and `CHAT.md` is over 2 MB.
+
+**3. What was done** (scheduled tasks only, no code): this chat's task, switched off since 24 Dec, was given the old task's instructions, brought up to date (where it runs, which commits are whose, where to carry on from) and switched on; the old chat's task was switched off, not deleted; the e-mail task that sends each report is unchanged.
+
+**4. What a chat keeps.** The check is taken over like every other task that fires into a chat (CHAT.md section 6). It stays report-only: it changes, merges and deploys nothing. Each report ends with "Checked up to" and the next one carries on from there.
+
+**5. Not done, and said.** `CHAT.md` has not been shortened: moving its old history into another file is the owner's word first. A new chat is now handed only the start of it, so it must read the rest itself. The list of people with access to the repository cannot be read from this chat (GitHub refuses it to the chat's connection), so each report says that instead of calling the list unchanged.
