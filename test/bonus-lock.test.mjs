@@ -1,6 +1,6 @@
 /* THE MONDAY LOCK (handbook Part 352). The owner, 29 Dec 2026:
      "we'll have to always hardcore last week performances every Monday at day turn so that reports are viewed in the morning" ... "Yes Monday lock"
-   What is held: a finished week's bonus figures are kept as they stood (bonus_weeks, db/RUN-ME-138) from 4:00 East Africa time on Monday, or at any hour before a change that would move them; a locked week never moves with the levels,
+   What is held: a finished week's bonus figures are kept as they stood (bonus_weeks, db/RUN-ME-138) from 4:00 East Africa time on Monday by the nightly job (Part 356: ONLY THE CLOCK LOCKS; a change locks first only a week whose hour has passed); a locked week never moves with the levels,
    the weights, a benchmark or the sales target; the blacklist and "paid" stay live; only an admin locks last week again; without the table nothing changes. Every name below is made up. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
 const { portalApi, lockDueWeeks, lockOnAsk, keepLastWeek, BONUS_LOCK_HOUR } = await import('../api/_lib/portal-core.js');
 const { AUDITED } = await import('../api/_lib/audit.js');
+const { keepWeek } = await import('../api/keep-week.js');
 
 const WEEK = '2026-12-07', OLDER = '2026-11-30';
 const MONDAY_EARLY = Date.parse('2026-12-14T00:00:00Z');       // Monday 03:00 East Africa time
@@ -90,18 +91,21 @@ test('A LOCKED WEEK NEVER MOVES: new levels, weights, benchmarks and sales targe
   assert.equal(running['ASHA OFFICER'].total, 540);
 });
 
-test('A CHANGE MADE BEFORE FOUR LOCKS THE WEEK FIRST, at any hour: the figures the week was shown with are the ones kept', async () => {
+test('ONLY THE CLOCK LOCKS: a change before four on Monday locks nothing of last week; after four, a change first locks a week the job has not locked', async () => {
+  const early = mkdb();
+  await ladder(early, TRIPLE, MONDAY_EARLY);
+  assert.deepEqual(kept(early), [OLDER + ' accom', OLDER + ' points'], 'the week before is long past its hour; last week waits for the clock, whatever is changed');
   const db = mkdb();
-  await ladder(db, TRIPLE, MONDAY_EARLY);
+  await ladder(db, TRIPLE, MONDAY_LATE);
   assert.ok(kept(db).includes(WEEK + ' points'), 'locked before the ladder changed');
   assert.equal(byName(await report(db))['ASHA OFFICER'].amount, 5000);
   // a plain settings row that moves a finished week locks it first as well
   const other = mkdb();
-  await portalApi(other, ADMIN, 'settingSet', { key: 'CALL_MIN_SECS', value: '60' }, MONDAY_EARLY);
+  await portalApi(other, ADMIN, 'settingSet', { key: 'CALL_MIN_SECS', value: '60' }, MONDAY_LATE);
   assert.deepEqual(kept(other), [OLDER + ' accom', OLDER + ' points', WEEK + ' accom', WEEK + ' points']);
   // and one that moves nothing does not
   const third = mkdb();
-  await portalApi(third, ADMIN, 'settingSet', { key: 'PRESENT_SECONDS', value: '45' }, MONDAY_EARLY);
+  await portalApi(third, ADMIN, 'settingSet', { key: 'PRESENT_SECONDS', value: '45' }, MONDAY_LATE);
   assert.deepEqual(kept(third), []);
 });
 
@@ -189,6 +193,17 @@ test('A LEADER\'S OWN TAB SAYS WHAT FINANCE\'S LIST SAYS, and the portal\'s quie
   assert.deepEqual([mine.enrolled, mine.met, mine.locked], [true, true, true]);
 });
 
+test('ONLY THE TIMER LOCKS (Part 356): a page\'s ask, or anything that is not the timer, keeps the record and locks nothing; the timer\'s own ask locks', async () => {
+  for (const req of [{ headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36' } }, { headers: {} }, {}]) {
+    const page = mkdb();
+    assert.equal((await keepWeek(page, req, MONDAY_LATE)).locked, 0);
+    assert.deepEqual(kept(page), []);
+  }
+  const timer = mkdb();
+  assert.equal((await keepWeek(timer, { headers: { 'user-agent': 'vercel-cron/1.0' } }, MONDAY_LATE)).locked, 4);
+  assert.deepEqual(kept(timer), [OLDER + ' accom', OLDER + ' points', WEEK + ' accom', WEEK + ' points']);
+});
+
 test('THE NIGHTLY JOB RUNS IN THE LOCK\'S HOUR, so Monday\'s lock is made with nobody at a screen', async () => {
   const [{ path, schedule }] = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8')).crons;
   const [minute, hourUtc] = schedule.split(' ').map(Number);
@@ -250,8 +265,8 @@ test('A SETTINGS SAVE THAT CHANGES NOTHING LOCKS NOTHING EARLY: the Sales target
   const db = mkdb();
   await portalApi(db, ADMIN, 'settingSet', { key: 'SALES_TARGET_WEEKLY', value: '100000000' }, MONDAY_EARLY);
   assert.deepEqual(kept(db), []);
-  await portalApi(db, ADMIN, 'settingSet', { key: 'SALES_TARGET_WEEKLY', value: '90000000' }, MONDAY_EARLY);
-  assert.ok(kept(db).includes(WEEK + ' accom'), 'a change locks the week first');
+  await portalApi(db, ADMIN, 'settingSet', { key: 'SALES_TARGET_WEEKLY', value: '90000000' }, MONDAY_LATE);
+  assert.ok(kept(db).includes(WEEK + ' accom'), 'a change locks a week that is due first');
 });
 
 test('A LOCKED WEEK IS READ AS LOCKED: a leader whose code spells the name shorter gets the locked row, one not on it is told so, and the watch keeps the locked points', async () => {

@@ -302,7 +302,6 @@ VIEWS.accomrep = function(){
       + (d.payoutsReady === false ? '<div class="note bad">\u26a0 ' + esc(bonusAccomTableNote_(d.payoutsFile, d.note)) + '</div>' : '')
       + (weekNote ? '<div class="note bad">\u26a0 ' + esc(weekNote) + '</div>' : '')
       + bonusTable_(d.amounts);
-    bonusAskLock_(d, 'accomrep');
     S.rows = rows;
     S.cols = accomCols_();
     ONROW = accomRepRow_;

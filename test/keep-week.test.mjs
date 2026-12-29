@@ -81,3 +81,8 @@ test('it has a door of its own, asked by a nightly timer and once by the portal 
     assert.ok(!/keepLastWeek|keep-week/.test(read(f)), f + ' must not do this work');
   }
 });
+
+test('no screen asks for the lock: the bonus screens and their arrows ask keep-week for nothing (handbook Part 356: only the clock locks a week)', () => {
+  const dir = new URL('../public/mod/', import.meta.url);
+  for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js'))) assert.ok(!/keep-week|bonusAskLock_/.test(read('public/mod/' + f)), f);
+});
