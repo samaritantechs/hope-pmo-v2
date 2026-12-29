@@ -21498,3 +21498,14 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 
 **4. What a chat keeps.** The last thing in the turn that finishes a matter is its report, in plain words. A record says told only after that. "Said once" in section 8 of CHAT.md means said on the owner's screen, not written in a file.
 
+## Part 365 -- "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards" (29 Dec 2026)
+
+**1. The order.** Said with "am testing without seeing change in the amounts and thats contradicts my testing on roles and points and levels". The cause: since Part 352 a finished week was read as it was locked (Monday 4 am, or before a settings change), so a change of levels, weights or amounts did not show on the weeks of 21 and 14 December, and the Points screen opens on the last full week.
+
+**2. What changed (`api/_lib/portal-core.js`).** No week's points are locked: `pointsLocks_` locks only from the Monday named in a settings row `POINTS_LOCK_FROM`, which nothing writes today. While the call log holds a week (this week and last) it is worked out from the book by today's weights and levels. An older week is scored again from its Monday record by today's weights and levels (`pointsSavedFacts_`); a record written before Early Col gets the leaders' Early Col from that week's initial sheets (`savedEarly_`); the stars in the record stand. The daily job still writes a record for each finished week and writes last week's again each night while the log holds its calls (only a fresh reading replaces one), so a phone that sends late is in it. A change of settings no longer locks points, and "Lock again" locks the accommodation only. The average by role and the performance watch read the record for a week the log no longer holds. Marking a week paid works as before.
+
+**3. Screens.** The Points screen shows no lock; on the Weekly bonus list the lock is labelled "Accommodation"; a line says points are not locked; a week scored from its record says when its calls were saved. The helper's lock card and FAQ answer say the same in both languages. `BUILD 2026-12-29-o`.
+
+**4. What is unchanged, and the cost.** The accommodation locks on Monday from 4 am as before. The daily job now reads last week's points figures every night (04:05, nobody waits on it). Nothing on `/api/upload` or `/api/call`. No SQL.
+
+**5. On the owner's final word.** Lock the points from that Monday (the `POINTS_LOCK_FROM` row; weeks before it stay open), and show what each person earned on the rating card in HOPE Calls, for the roles that earn (the owner's plan of 29 Dec).

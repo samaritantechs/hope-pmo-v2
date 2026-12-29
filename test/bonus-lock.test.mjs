@@ -38,8 +38,12 @@ const RAW = {
 };
 const standing = (_s, a) => a.p_from.flatMap((from, i) => (DAYS.includes(from) ? [{ from_date: from, as_of: a.p_to[i], team: 'KONGOWE', initial: 100000, current: 10000, recovered: 90000 }] : []));
 const good = (team, week) => [PM('sales', team, 90, week), PM('collection', team, 90, week), PM('recovery', team, 90, week)];
+/* THE POINTS LOCK ONLY ON THE OWNER'S FINAL WORD (handbook Part 365): these tests of the lock run as after it (POINTS_LOCK_FROM before the oldest week here); the tests of the open points, at the end,
+   run as the system stands, with no such row. */
+const FINAL = { key: 'POINTS_LOCK_FROM', value: '2026-11-30' };
+const OPEN_SETTINGS = [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'POINTS_LADDERS', value: JSON.stringify({ '*': LADDER }) }, ...RAW.settings];
 const book = (over = {}) => ({
-  settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'POINTS_LADDERS', value: JSON.stringify({ '*': LADDER }) }, ...RAW.settings],
+  settings: [...OPEN_SETTINGS, FINAL],
   repayment_snapshots: RAW.repayment_snapshots.map(r => ({ ...r })), loans: RAW.loans.map(r => ({ ...r })),
   accommodation_payouts: [], points_payouts: [], points_call_weeks: [], bonus_weeks: [],
   teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' })],
@@ -333,4 +337,84 @@ test('A WEEK LOCKED WITHOUT EARLY COL shows it from that week\'s initial sheets,
   const blank = await accom(bad);
   assert.equal(byName(blank)['MUSA MANAGER'].early ?? null, null);
   assert.equal(blank.lock.state, 'locked');
+});
+
+/* ---- THE POINTS ARE OPEN (handbook Part 365; the owner, 29 Dec 2026: "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards") ---- */
+const LATER = Date.parse('2026-12-23T09:00:00Z');       // Wednesday of the second week after WEEK: the call log no longer holds it
+const open = (over = {}, board = { w: BOARD }) => fakeDb(book({ settings: OPEN_SETTINGS.map(r => ({ ...r })), ...over }),
+  { rpc: { call_board_rollup: () => (board.w ? { w: board.w, t: [], min: 5, pf: true } : null), recovery_standing: standing } });
+const weights = (db, calls, now) => portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights: { calls, performance: 1, perfCap: 100, checklist: 2, checklistLate: 1, followup: 5, followupPaid: 5 } }, now);
+const asha = r => byName(r)['ASHA OFFICER'];
+const stored = (db, week) => db._dump('bonus_weeks').find(r => r.week_start === week && r.kind === 'points');
+
+test('OPEN POINTS ARE NEVER LOCKED: the job writes the week down and locks only the accommodation, and a new level moves last week at once', async () => {
+  const db = open();
+  const made = await lockDueWeeks(db, MONDAY_LATE);
+  assert.deepEqual(made.locked.sort(), [OLDER + ' accom', WEEK + ' accom']);
+  assert.ok(stored(db, WEEK) && stored(db, OLDER), 'the weeks are written down all the same, or their calls would be lost');
+  const before = await report(db);
+  assert.deepEqual([before.lock.state, before.pointsOpen, asha(before).amount], ['open', true, 5000]);
+  await ladder(db, TRIPLE);
+  assert.equal(asha(await report(db)).amount, 15000, 'the new ladder, on last week, with no Lock again');
+  await weights(db, 2, WED);
+  assert.deepEqual([asha(await report(db)).total, asha(await report(db)).level], [120, 'SILVER'], 'and the new weights');
+  assert.equal((await accom(db)).lock.state, 'locked', 'the accommodation is locked as before');
+  const earners = await portalApi(db, FINANCE, 'bonusReport', { weekOf: WEEK }, WED);
+  assert.deepEqual([earners.pointsOpen, earners.lock.state, earners.lock.only], [true, 'locked', 'accom']);
+});
+
+test('A WEEK THE CALL LOG NO LONGER HOLDS is scored from its Monday record by today\'s weights and levels, and the role averages read the record too', async () => {
+  const board = { w: BOARD };
+  const db = open({}, board);
+  await lockDueWeeks(db, MONDAY_LATE);
+  board.w = [];                                          // the log has let the week go
+  await ladder(db, TRIPLE, LATER);
+  await weights(db, 3, LATER);
+  const r = await report(db, LATER);
+  assert.deepEqual([r.lock.state, r.sources.calls.state, asha(r).total, asha(r).level, asha(r).amount], ['open', 'record', 180, 'SILVER', 27000]);
+  const avg = await portalApi(db, FINANCE, 'pointsRoleAverages', {}, LATER);
+  const col = avg.weeks.findIndex(w => w.weekOf === WEEK);
+  assert.equal(avg.weeks[col].calls, 'record');
+  assert.equal(avg.rows.find(x => x.role === 'FIELD OFFICER').byWeek[col].average, 180);
+});
+
+test('LAST WEEK\'S RECORD IS WRITTEN AGAIN each night while the log holds its calls, so a phone that sends late is in it; a night the log does not answer replaces nothing', async () => {
+  const board = { w: BOARD };
+  const db = open({}, board);
+  await lockDueWeeks(db, MONDAY_LATE);
+  board.w = [BR('ASHA OFFICER', 'KONGOWE', { pfCalls: 90, pfDials: 99 })];
+  await lockDueWeeks(db, WED);
+  assert.equal(stored(db, WEEK).data.rows.find(x => x.name === 'ASHA OFFICER').facts.calls, 90);
+  board.w = null;
+  await lockDueWeeks(db, WED + 86400000);
+  assert.equal(stored(db, WEEK).data.rows.find(x => x.name === 'ASHA OFFICER').facts.calls, 90, 'what was written stands');
+  assert.equal(asha(await report(db, LATER)).total, 90);
+});
+
+test('LOCK AGAIN leaves the points open, and from the Monday named in POINTS_LOCK_FROM the points lock while the weeks before it stay open', async () => {
+  const db = open();
+  await lockDueWeeks(db, MONDAY_LATE);
+  assert.deepEqual((await portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: WEEK }, WED)).locked, ['accom']);
+  const final = open({ settings: [...OPEN_SETTINGS.map(r => ({ ...r })), { key: 'POINTS_LOCK_FROM', value: WEEK }] });
+  assert.deepEqual((await lockDueWeeks(final, MONDAY_LATE)).locked.sort(), [OLDER + ' accom', WEEK + ' accom', WEEK + ' points']);
+  await ladder(final, TRIPLE);
+  assert.deepEqual([(await report(final)).lock.state, asha(await report(final)).amount], ['locked', 5000]);
+  assert.deepEqual([(await report(final, WED, OLDER)).lock.state, (await report(final, WED, OLDER)).pointsOpen], ['open', true]);
+});
+
+test('A RECORD WRITTEN BEFORE EARLY COL: scored again, each leader gets that week\'s Early Col from its initial sheets and an officer none; the watch re-scores the week by today\'s weights', async () => {
+  const EARLY = DAYS.flatMap((d, i) => [['EA', 600000, 0, 'PAID'], ['EB', 400000, 400000, 'UNPAID']].map(([ref, payment_expected, arrears, todays_status]) =>
+    ({ id: 'e' + i + ref, ref, team: 'KONGOWE', snapshot_date: d, snapshot_type: 'initial', weekday: null, payment_expected, arrears, todays_status, upload_batch: 'e' + i, created_at: d + 'T05:00:00.000Z' })));
+  const board = { w: BOARD };
+  const db = open({ repayment_snapshots: [...RAW.repayment_snapshots.map(r => ({ ...r })), ...EARLY] }, board);
+  await lockDueWeeks(db, MONDAY_LATE);
+  for (const r of stored(db, WEEK).data.rows) if (r.facts && r.facts.perf) delete r.facts.perf.early;      // as a week was written down before the column
+  board.w = [];
+  const r = await report(db, LATER);
+  assert.equal(byName(r)['MUSA MANAGER'].facts.perf.early, 60);
+  assert.equal(byName(r)['ASHA OFFICER'].facts.perf?.early ?? null, null, 'an officer holds no team: no Early Col');
+  const total = a => a.rows.find(x => x.name === 'MUSA MANAGER').w[a.weeks.indexOf(WEEK)].t;
+  const before = total(await portalApi(db, ADMIN, 'hopeAdminWatch', {}, LATER));
+  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights: { calls: 1, performance: 2, perfCap: 150, checklist: 2, checklistLate: 1, followup: 5, followupPaid: 5 } }, LATER);
+  assert.ok(total(await portalApi(db, ADMIN, 'hopeAdminWatch', {}, LATER)) > before, 'and the watch scores it by the new weights');
 });

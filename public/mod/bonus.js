@@ -95,8 +95,11 @@ if (typeof words_ === 'function') words_({
   /* the Monday lock (handbook Part 352) */
   'Locked {d}': 'Imefungwa {d}', 'Locked by {n}': 'Imefungwa na {n}', 'the system': 'mfumo', 'Locks on Monday at 4 am': 'Itafungwa Jumatatu saa 10 alfajiri',
   'Not locked yet': 'Bado haijafungwa', 'Not locked: run {f}': 'Haijafungwa: endesha {f}', 'Lock again': 'Funga upya', 'Locked again.': 'Imefungwa upya.',
-  'Lock last week again with the figures and levels of now? What was marked paid stays as it is.': 'Funga wiki iliyopita upya kwa takwimu na viwango vya sasa? Kilichowekwa "imelipwa" kinabaki kama kilivyo.',
-  'Locked on {d}: these are the figures as they stood then.': 'Imefungwa {d}: hizi ni takwimu kama zilivyokuwa wakati huo.'
+  'Lock last week\'s accommodation again with the figures and benchmarks of now? What was marked paid stays as it is.': 'Funga upya malazi ya wiki iliyopita kwa takwimu na viwango vya sasa? Kilichowekwa "imelipwa" kinabaki kama kilivyo.',
+  'Locked on {d}: these are the figures as they stood then.': 'Imefungwa {d}: hizi ni takwimu kama zilivyokuwa wakati huo.',
+  /* the points are open (handbook Part 365) */
+  'Points are not locked: they follow today\'s levels and weights.': 'Pointi hazijafungwa: zinafuata ngazi na uzito wa leo.',
+  'Calls: saved on {d}.': 'Simu: zilihifadhiwa {d}.'
 });
 /** A phrase with its figures put in: bonusT_('{n} earners', { n: 3 }). */
 function bonusT_(k, o){ return t(k).replace(/\{(\w+)\}/g, function(m, x){ return o && o[x] != null ? o[x] : m; }); }
@@ -158,15 +161,16 @@ function bonusRoleBox_(rows){
 function bonusHeld_(d){ return !!(d && d.lock && d.lock.state === 'locked'); }
 function bonusLockChip_(d){
   var k = d.lock || {}, admin = typeof allowed === 'function' && allowed('settings');
-  if (k.state === 'locked') return ' <span class="chip ok" title="' + esc(bonusT_('Locked by {n}', { n: k.by === 'auto' ? t('the system') : k.by || '\u2014' })) + '">' + esc(bonusT_('Locked {d}', { d: eatDt_(k.at) })) + '</span>'
+  var of = k.only === 'accom' ? t('Accommodation') + ': ' : '';      // on the earners' list, while the points are open, the lock is the accommodation's alone
+  if (k.state === 'locked') return ' <span class="chip ok" title="' + esc(bonusT_('Locked by {n}', { n: k.by === 'auto' ? t('the system') : k.by || '\u2014' })) + '">' + esc(of + bonusT_('Locked {d}', { d: eatDt_(k.at) })) + '</span>'
     + (admin && d.weekOf === d.lastFull ? ' <button class="btn sm ghost" type="button" data-week="' + esc(d.weekOf) + '" onclick="bonusLockAgain_(this)">' + esc(t('Lock again')) + '</button>' : '');
-  if (k.state === 'waiting') return ' <span class="chip mut">' + esc(t('Locks on Monday at 4 am')) + '</span>';
-  if (k.state === 'due') return ' <span class="chip warn">' + esc(t('Not locked yet')) + '</span>';
+  if (k.state === 'waiting') return ' <span class="chip mut">' + esc(of + t('Locks on Monday at 4 am')) + '</span>';
+  if (k.state === 'due') return ' <span class="chip warn">' + esc(of + t('Not locked yet')) + '</span>';
   if (k.state === 'unready' && admin) return ' <span class="chip warn">' + esc(bonusT_('Not locked: run {f}', { f: k.file })) + '</span>';
   return '';
 }
 function bonusLockAgain_(btn){
-  if (!confirm(t('Lock last week again with the figures and levels of now? What was marked paid stays as it is.'))) return;
+  if (!confirm(t('Lock last week\'s accommodation again with the figures and benchmarks of now? What was marked paid stays as it is.'))) return;
   btn.disabled = true;
   srv('bonusLockAgain', { weekOf: btn.getAttribute('data-week') }).then(function(){ toast(t('Locked again.')); render({ force: true }); })
     .catch(function(e){ btn.disabled = false; toast(bonusT_('NOT saved: {e}', { e: bonusErr_(e) }), true); });
@@ -192,9 +196,11 @@ function bonusWeekBar_(d, extra){
 /* ---- what the week was made of, said once, in words: every source that could not be read or is not kept. Each line is TEXT in the language shown (a date and a
    file's name put in as they are): whoever draws one into the page escapes it, and the Excel writes it as it is. ---- */
 function ptSources_(d){
-  var s = d.sources || {}, out = [], c = s.calls || {}, held = bonusHeld_(d);
+  var s = d.sources || {}, out = [], c = s.calls || {}, held = bonusHeld_(d) && !(d.lock && d.lock.only === 'accom');
   if (held) out.push(bonusT_('Locked on {d}: these are the figures as they stood then.', { d: eatDt_(d.lock.at) }));
-  if (c.state === 'kept') out.push(bonusT_('Calls: kept ({n} officers).', { n: money(c.keptRows) }));
+  if (d.pointsOpen && !d.current && !d.future) out.push(t('Points are not locked: they follow today\'s levels and weights.'));
+  if (c.state === 'record') out.push(bonusT_('Calls: saved on {d}.', { d: eatDt_(c.at) }));
+  else if (c.state === 'kept') out.push(bonusT_('Calls: kept ({n} officers).', { n: money(c.keptRows) }));
   else if (c.state === 'live') { if (!held) out.push(bonusT_('Calls: read live from the call log, which holds this week until {d}.', { d: d.callsKeptUntil })); }
   else if (c.state === 'late') out.push(t('Calls: the call board did not answer, so the call points were not measured.'));
   else if (c.state === 'nopf') out.push(t('Calls: the call board has no portfolio figures (RUN-ME-092 is not run), so the call points were not measured.'));
