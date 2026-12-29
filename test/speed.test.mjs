@@ -886,7 +886,9 @@ test('speed: the Bundle Report costs the teams and codes, one Settings read, the
    reads no teams and no codes of its own: the door's kept read of the teams is every screen's. The whole answer is kept a minute for the same teams, so the next reader of them costs nothing. Nothing on
    /api/upload or /api/call. Three hundred readings of this month are fifty people six times over, spread over five teams; a hundred requests asked for minutes only, a hundred readings are of the month before.
    SINCE 24 DEC (handbook Part 316) a second read: the readings the phones send by themselves, one row a sign-in (here three hundred more people), narrowed the same way. The budgets rose by exactly
-   those rows, with the read: the owner asked to see every phone's usage, and it is read once a minute for the same teams. */
+   those rows, with the read: the owner asked to see every phone's usage, and it is read once a minute for the same teams.
+   SINCE 29 DEC (ledger A235) a third small read: the HOPE Calls sign-ins whose role reads ADMIN (a handful of rows, none in this made-up book), because the board's rows carry a name and no role and the
+   owner wants the ADMIN out of the talk minutes ("admin away from minutes list too not just mb"). One trip more, for the same teams once a minute; nothing on the upload or the call door. */
 test('speed: the Bundle Reports usage costs ONE call-board rollup and ONE read of the month\'s readings (narrowed to the viewer\'s teams at the database), however many requests; the next reader of the same teams in the minute reads nothing; a code that holds no team reads no request', async () => {
   const t = bigBook();
   const reading = (i, at) => ({ since: at - 20 * 86400000, until: at, total: 1000 + i, apps: [{ app: 'Chrome', pkg: 'com.c', mb: 600 + i }, { app: 'WhatsApp', pkg: 'com.w', mb: 400 }] });
@@ -911,10 +913,11 @@ test('speed: the Bundle Reports usage costs ONE call-board rollup and ONE read o
   if (process.env.MEASURE_BUNDLE) console.log('MEASURED company viewer:', a.trips, 'trips', a.rows, 'rows');
   assert.equal(r.data.people.length, 300, 'three hundred people, the latest reading of each: ' + r.data.people.length);
   assert.equal(r.calls.rows.length, 300, 'the call board\'s three hundred people');
-  assert.ok(a.trips <= 3, `the Bundle Reports usage took ${a.trips} round trips (budget 3).`);                       // measured 3: the call board, the month's requests with a reading and the phones' own readings (the door reads no teams for a viewer of every team)
+  assert.ok(a.trips <= 4, `the Bundle Reports usage took ${a.trips} round trips (budget 4).`);                       // measured 4: the call board, the month's requests with a reading, the phones' own readings, the ADMIN sign-ins (the door reads no teams for a viewer of every team)
   assert.ok(a.rows <= 640, `the Bundle Reports usage read ${a.rows.toLocaleString()} rows (budget 640) in ${a.trips} trips.`);   // measured 600: the 300 requests' readings of this month and the 300 phones' (the rollup is one answer, not rows)
   assert.equal(seen.filter(n => n === 'bundle_requests').length, 1, 'ONE read of the requests: ' + seen.join(','));
   assert.equal(seen.filter(n => n === 'phone_data_use').length, 1, 'ONE read of the phones\' own readings: ' + seen.join(','));
+  assert.equal(seen.filter(n => n === 'call_users').length, 1, 'ONE read of the ADMIN sign-ins: ' + seen.join(','));
   assert.ok(!seen.includes('call_logs') && !seen.includes('advance_requests') && !seen.includes('staff_registry') && !seen.includes('access_codes'), 'never the call rows, the advance requests, the registry or the codes: ' + seen.join(','));
   assert.equal(asked.length, 1, 'ONE rollup'); assert.equal(asked[0], null, 'a viewer of every team asks the database for every team');
   // a second reader of the same teams in the next minute: the whole answer is kept
@@ -929,7 +932,7 @@ test('speed: the Bundle Reports usage costs ONE call-board rollup and ONE read o
   if (process.env.MEASURE_BUNDLE) console.log('MEASURED one team\'s viewer:', b.trips, 'trips', b.rows, 'rows');
   assert.equal(z.data.people.length, 60, 'only the team\'s sixty people: ' + z.data.people.length);
   assert.ok(z.data.people.every(x => x.team === TEAMS[0]), 'and all of that team');
-  assert.ok(b.trips <= 4 && b.rows <= 200 && b.rows < a.rows - 300, `a team's viewer: ${b.trips} trips and ${b.rows} rows (budget 4 and 200, and under the whole company's ${a.rows} by the other teams' readings).`);   // measured 4 / 160: the door's read of the teams, the board, and the team's sixty requests' and sixty phones' readings
+  assert.ok(b.trips <= 5 && b.rows <= 200 && b.rows < a.rows - 300, `a team's viewer: ${b.trips} trips and ${b.rows} rows (budget 5 and 200, and under the whole company's ${a.rows} by the other teams' readings).`);   // measured 4 / 160: the door's read of the teams, the board, and the team's sixty requests' and sixty phones' readings
   assert.equal(asked.length, 2, 'one more rollup');
   assert.ok(Array.isArray(asked[1]) && asked[1].includes(TEAMS[0]) && !asked[1].includes(TEAMS[1]), 'the viewer\'s team is what the database is asked for: ' + JSON.stringify(asked[1]));
   assert.equal(seen2.filter(n => n === 'bundle_requests').length, 1);

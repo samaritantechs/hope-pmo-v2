@@ -9345,13 +9345,13 @@ async function bundleList(db, user, _args, nowMs = Date.now()) {
 const BUNDLE_USE_COLS = 'created_at, staff_id, staff_name, staff_role, zone, team, data_usage';
 /* The readings the phones send by themselves (db/RUN-ME-137, call-core's dataUse; handbook Part 316): the same columns as a request's, one row a sign-in. */
 const phoneUseMissing_ = e => { const s = String((e && e.message) || e || ''); return /phone_data_use/.test(s) && /does not exist|schema cache/i.test(s); };
-/** The talk part from a call board's two lists: one row a person (by the name the call was filed under), minutes whole, the call board's own "nobody" line never a person. { ok: false } when the board could not be read. */
-function bundleCalls_(src) {
+/** The talk part from a call board's two lists: one row a person (by the name the call was filed under), minutes whole, the call board's own "nobody" line never a person, and no name in `left`. { ok: false } when the board could not be read. */
+function bundleCalls_(src, left = new Set()) {
   if (!src || !Array.isArray(src.w) || !Array.isArray(src.t)) return { ok: false, rows: [], totals: { people: 0, today: null, week: null, pfWeek: null, dials: null } };
   const by = new Map();
   const at = r => {
     const k = pointsNameKey(r.name);
-    if (!k || pointsIsNobody(r.name)) return null;
+    if (!k || pointsIsNobody(r.name) || left.has(k)) return null;
     let p = by.get(k);
     if (!p) by.set(k, p = { name: String(r.name).trim(), team: '', today: 0, week: 0, pf: 0, dials: 0 });
     if (!p.team && r.team) p.team = String(r.team);
@@ -9372,14 +9372,17 @@ async function bundleUsageCompute_(db, user, nowMs) {
     calls: none, data: { ready: true, note: null, people: [], apps: [], totals: { people: 0, totalMb: 0, avgMb: null, top: null }, waiting: [] } };
   // a code that holds a list of no team at all reads nobody (callBoardSource_'s own rule). An empty list handed to the board, or to .in(), would read as EVERY team, so nothing is asked.
   if (user.teams && !user.teams.length) return { ...out, noTeam: true, note: BUNDLE_NOTEAM, calls: { ...none, ok: true } };
-  const [src, readings, phones] = await Promise.all([
+  const [src, readings, phones, admins] = await Promise.all([
     callBoardFromDb_(db, user, mon, sun, today).catch(() => null),
     fetchAll(() => onTeams(db.from('bundle_requests').select(BUNDLE_USE_COLS).not('data_usage', 'is', null).gte('created_at', monthStartIso(nowMs)).order('created_at', { ascending: false }), user.teams))
       .catch(e => { if (bundleMissing_(e)) return null; throw e; }),
     fetchAll(() => onTeams(db.from('phone_data_use').select(BUNDLE_USE_COLS).gte('created_at', monthStartIso(nowMs)).order('created_at', { ascending: false }), user.teams))
       .catch(e => { if (phoneUseMissing_(e)) return null; throw e; }),
+    // THE ADMIN ROLE IS LEFT OUT OF THE TALK MINUTES TOO (the owner, 29 Dec 2026: "admin away from minutes list too not just mb"). The board's rows carry a name and no role, and that name is the one the
+    // HOPE Calls sign-in is filed under, so the sign-ins whose role reads ADMIN are read (a handful of rows; a list that cannot be read leaves the board as it is).
+    fetchAll(() => db.from('call_users').select('name, role').ilike('role', '%admin%')).catch(() => []),
   ]);
-  const calls = bundleCalls_(src);
+  const calls = bundleCalls_(src, new Set(admins.filter(r => K(r.role) === 'ADMIN').map(r => pointsNameKey(r.name)).filter(Boolean)));
   if (readings === null) return { ...out, calls, data: { ...out.data, ready: false, note: BUNDLE_NOTE } };
   // a person's latest reading wins, whether it rode on a request or the phone sent it by itself; `auto` false is the table of RUN-ME-137 not there yet
   // THE ADMIN ROLE IS LEFT OUT OF DATA USAGE (the owner, 29 Dec 2026: "for the respect please exclude role ADMIN in data usage bro"): no row of its own in the list, the apps, the totals or the phones waiting
