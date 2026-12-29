@@ -105,7 +105,7 @@ test('WHAT THE STAFF\'S CARD SAYS IS WHAT THE DOORS DO: the code and the person\
   assert.ok(/if \(rule\.shared\) throw new Error\(ownIdWordsFor_\(typedFault\)\);/.test(read('api', '_lib', 'call-core.js')), 'HOPE Calls refuses a shared code in the rule\'s own words');
   // "a Staff ID box shows under the code": the two portal sign-ins carry the hook the one box is drawn under, and HOPE Calls has its own box
   assert.ok(/<input id="code" placeholder="Access code" autocomplete="off" data-secret data-own-id>/.test(read('public', 'app.html')));
-  assert.ok(/<input id="code" placeholder="Weka msimbo" autocomplete="off" data-secret data-upper data-own-id>/.test(read('public', 'home.html')));
+  assert.ok(/<input id="code" placeholder="Weka msimbo \/ Enter code" autocomplete="off" data-secret data-upper data-own-id>/.test(read('public', 'home.html')));
   assert.ok(/<input id="regStaffId" /.test(read('public', 'call.html')));
   // "Request screens then know you: no name to pick": a sign-in that carries its own ID is answered as the person, with no list
   assert.ok(/out\('own', o\.row, null, null\)/.test(read('api', '_lib', 'portal-core.js')));

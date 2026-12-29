@@ -346,7 +346,7 @@ test('THE PAGE LOADS THE FILE ONCE, BY BUILD, BEFORE IT DRAWS; a page that could
   assert.ok(vercel.headers.some((h) => h.source === '/mod/(.*)' && h.headers.some((x) => x.key === 'Cache-Control' && /no-cache/.test(x.value))), 'served like the page: revalidated, never stale');
 });
 
-test('HOPE CALLS CARRIES ITS OWN CUT OF IT; THE UPLOAD PAGE AND THE TWO FUNCTIONS THAT NEVER SLOW DOWN KNOW NOTHING OF IT', () => {
+test('HOPE CALLS CARRIES ITS OWN CUT OF IT; EVERY OTHER PAGE HAS THE SAME SWITCH; THE TWO FUNCTIONS THAT NEVER SLOW DOWN KNOW NOTHING OF IT', () => {
   // the phone: written into the page itself (nothing more for a phone to fetch), in the head, before the page draws
   assert.equal(PAGE.split('/*LX-CALLS-BEGIN*/').length, 2, 'once');
   assert.ok(PAGE.indexOf('/*LX-CALLS-BEGIN*/') < PAGE.indexOf('<body'), 'in the head: a text is cut before it is first painted');
@@ -356,7 +356,16 @@ test('HOPE CALLS CARRIES ITS OWN CUT OF IT; THE UPLOAD PAGE AND THE TWO FUNCTION
   assert.ok(PAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'anything but a remembered Swahili is English');
   assert.match(PAGE, /b\.onclick = function\(\)\{\s*S\.lang = S\.lang === 'sw' \? 'en' : 'sw';\s*try \{ localStorage\.setItem\('hopeLang2', S\.lang\); \}[^\n]*\n\s*langShow_\(\);\s*if \(window\.LX && LX\.flip\) LX\.flip\(\);/, 'one press is kept and the screen is read again');
   assert.equal((PAGE.match(/<button type="button" class="langBtn[^"]*" title="Lugha \/ Language">EN<\/button>/g) || []).length, 2, 'two buttons');
-  for (const f of ['public/mkopo.html', 'public/home.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
+  for (const f of ['public/mkopo.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
+  // the front page (29 Dec, Part 347) fetches it for its menu alone: the ordinary visit has gone on to HOPE Calls before anything is asked for
+  const home = read('public/home.html');
+  assert.equal((home.match(/s\.src = '\/mod\/lang\.js';/g) || []).length, 1, 'one place fetches it');
+  assert.equal(/<script[^>]+lang\.js/.test(home), false, 'never by a tag every visit would follow');
+  assert.match(home, /window\.location\.replace\('\/call'\);\s*return;\s*\}[\s\S]*withLang_\(function\(\)\{/, 'the ordinary visit has left before it is asked for');
+  assert.ok(home.includes("window.S = { lang: load('hopeLang2') === 'sw' ? 'sw' : 'en' };"), 'English first there too');
+  // the customer's page keeps its own few words (one small file for a slow line) and the same remembered choice
+  const mk = read('public/mkopo.html');
+  assert.ok(mk.includes("var LANG = load('hopeLang2') === 'sw' ? 'sw' : 'en';") && mk.includes("store('hopeLang2', LANG)"), 'English first, kept under the same name');
   // the Upload page loads it too (28 Dec): its own EN / SW, the same remembered choice, and nothing of an upload passes through it
   const up = read('public/upload.html');
   assert.match(up, /<script src="\/mod\/lang\.js"><\/script>[\s\S]*<style>/, 'loaded in the head, before anything is drawn');

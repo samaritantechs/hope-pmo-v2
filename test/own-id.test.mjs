@@ -640,7 +640,7 @@ test('THE THREE PAGES USE THE ONE BOX, AND WORK WITHOUT IT: every use is guarded
   // a tab that was already open: its next request is refused, and the page says the server's words where it said "no longer current" (and says those when the box's file did not load)
   assert.match(app, /\+ \(window\.HOPEId && HOPEId\.out\(x\.body\) \|\| 'Msimbo wako si wa sasa &mdash; umetolewa nje\.<br>'\n\s*\+ 'Your access code is no longer current &mdash; you have been signed out\.'\) \+ '<br><br>'/);
   // the launcher
-  assert.match(home, /<input id="code" placeholder="Weka msimbo" autocomplete="off" data-secret data-upper data-own-id>/);
+  assert.match(home, /<input id="code" placeholder="Weka msimbo \/ Enter code" autocomplete="off" data-secret data-upper data-own-id>/);
   assert.match(home, /var code = window\.HOPEId \? HOPEId\.read\(\) : \$\('code'\)\.value\.trim\(\);/);
   assert.match(home, /\$\('code'\)\.value = window\.HOPEId \? HOPEId\.split\(load\('hopeCode'\)\)\.code : load\('hopeCode'\);/, 'only the code is put back in its box: never the staff ID');
   assert.match(home, /if \(res\.body && res\.body\.needId === true\)\{\s*renderSignIn\(res\.body\.error \|\| ''\);/, 'a shared code is told in the server\'s words');

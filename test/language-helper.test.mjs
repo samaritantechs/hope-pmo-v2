@@ -94,10 +94,10 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   // the Upload page loads the same file and has its own button, top right; the choice is the device's, as everywhere
   assert.ok(UPLOAD.includes('<script src="/mod/lang.js"></script>') && UPLOAD.includes('<button type="button" id="langBtn" class="langBtn" title="Lugha / Language">EN</button>'), 'the Upload page loads it and has the button');
   assert.ok(UPLOAD.includes("try { if (localStorage.getItem('hopeLang2') === 'sw') S.lang = 'sw'; }"), 'English first, the same remembered choice');
-  assert.match(c.text, /HOPE Calls: sign-in card and beside the search box\. Upload: top right\. Printed letters and sent messages do not follow yet\./);
-  assert.match(e.en.a, /in HOPE Calls on the sign-in card or beside the search box, on Upload at the top right\./);
+  assert.match(c.text, /HOPE Calls: sign-in, search box\. Upload, front menu, loan page: top right\. Printed letters and sent messages do not follow yet\./);
+  assert.match(e.en.a, /HOPE Calls: sign-in card or search box; Upload, front menu, HOPE Loan page: top right\./);
   assert.match(e.en.a, /Printed letters and sent messages do not follow yet\./);
-  assert.match(e.sw.a, /kwenye HOPE Calls ipo kwenye kadi ya kuingia au kando ya kisanduku cha kutafuta; Upload: juu kulia\./);
+  assert.match(e.sw.a, /HOPE Calls: kadi ya kuingia au kando ya utafutaji; Upload, menyu ya mbele na ukurasa wa mkopo: juu kulia\./);
   assert.match(e.sw.a, /Barua za kuchapisha na ujumbe unaotumwa bado\./);
   // the owner's loan words: the helper names exactly the words of the list, in the list's order, in both languages
   assert.ok(LOAN.length >= 2, 'the loan words are read');
@@ -105,6 +105,9 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   assert.ok(c.text.includes(said + ' and ' + LOAN[LOAN.length - 1] + ' stay.'), 'the card names the loan words as the list holds them: ' + LOAN.join(', '));
   assert.ok(e.en.a.includes(said + ' and ' + LOAN[LOAN.length - 1] + ' stay.'), 'the English answer names them');
   assert.ok(e.sw.a.includes(said + ' na ' + LOAN[LOAN.length - 1] + ' hubaki.'), 'the Swahili answer names them, unchanged');
+  // the front page's menu and the customer's HOPE Loan page have it too (29 Dec, handbook Part 347)
+  const HOME = read('public/home.html'), MKOPO = read('public/mkopo.html');
+  for (const [name, src] of [['the front page', HOME], ['the HOPE Loan page', MKOPO]]) assert.ok(src.includes('id="langBtn"'), name + ' has the button');
   // the helper's own panel follows the page's language, and has a button of its own
   assert.ok(CORE.includes("ClaudianPMO.mount({ host: 'portal', z: 38, code: function(){ return S.code; }, lang: function(){ return S.lang; } })"), 'the portal hands the helper its own language');
   assert.match(HELPER, /function hostLang\(\) \{ try \{ return st\.opts && st\.opts\.lang && st\.opts\.lang\(\) === 'en' \? 'en' : 'sw'; \}/, 'the panel reads the page\'s language');

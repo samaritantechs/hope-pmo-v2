@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="sw">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0B4A8F">
-<title>Mkopo Wangu · HOPE</title>
+<title>My Loan · HOPE</title>
 <style>
   :root{--b900:#0B2A6B;--b800:#10357F;--b600:#2563EB;--b500:#3B82F6;--b100:#DBEAFE;--b50:#EFF6FF;
         --ink:#101828;--mut:#475467;--soft:#98A2B3;--line:#E4E7EC;--card:#fff;--bg:#F6F8FB;
@@ -23,6 +23,7 @@
   .mark img{width:100%;height:100%;object-fit:contain;border-radius:12px;display:block}
   header b{font-size:16px;display:block}
   header span{font-size:12px;color:var(--mut)}
+  .langBtn{margin-left:auto;align-self:flex-start;min-width:52px;padding:8px 12px;background:transparent;border:1.5px solid var(--line);border-radius:10px;color:var(--ink);font-family:inherit;font-size:12.5px;font-weight:700}
 
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
   label{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:6px}
@@ -79,7 +80,8 @@
 <div class="wrap">
   <header>
     <span class="mark" id="mark">H<img id="logo" class="hide" alt=""></span>
-    <span><b id="brand">HOPE MICROCREDIT</b><span>Mkopo wangu / My loan</span></span>
+    <span><b id="brand">HOPE MICROCREDIT</b><span id="mine">My loan</span></span>
+    <button type="button" id="langBtn" class="langBtn" title="Lugha / Language">EN</button>
   </header>
   <div id="view"></div>
 </div>
@@ -95,6 +97,20 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
 function money(n){ n = Number(n)||0; return n.toLocaleString('en-US',{maximumFractionDigits:0}); }
 function store(k,v){ try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} }
 function load(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
+
+/* ONE LANGUAGE AT A TIME (handbook Part 347). English first; EN / SW at the top gives Swahili, and the phone remembers it under the name the rest of the system uses.
+   This page stays one small file for a slow line: its few words are written here as they always were, "Swahili / English", and one side is shown. */
+var LANG = load('hopeLang2') === 'sw' ? 'sw' : 'en';
+function L_(both){ var i = both.indexOf(' / '); return i < 0 ? both : LANG === 'sw' ? both.slice(0, i) : both.slice(i + 3); }
+var redraw = function(){};                                   // draws the screen now shown again
+function heading_(){
+  document.documentElement.lang = LANG;
+  document.title = L_('Mkopo Wangu · HOPE / My Loan · HOPE');
+  $('mine').textContent = L_('Mkopo wangu / My loan');
+  $('langBtn').textContent = LANG === 'sw' ? 'SW' : 'EN';
+}
+$('langBtn').onclick = function(){ LANG = LANG === 'sw' ? 'en' : 'sw'; store('hopeLang2', LANG); heading_(); redraw(); };
+heading_();
 
 /* THE SERVER DID NOT SEND JSON, AND SAYING SO IN JAVASCRIPT'S WORDS HELPS NOBODY.
    A function that runs out of time or memory is answered by the HOST with an HTML page, so
@@ -142,19 +158,36 @@ srv('api_brand').then(function(d){
 
 var needVerify = false;
 
+/* What went wrong, by the server's own word for it, in the language showing. */
+function say_(k){
+  if (!k) return '';
+  if (k === 'NO_REF') return L_('Weka namba yako ya kumbukumbu. / Enter your reference number.');
+  if (k === 'NOT_FOUND') return L_('Hatujapata mkopo wenye namba hiyo. Angalia tena, au muulize afisa wako. / '
+    + 'No loan found with that reference. Check it again, or ask your officer.');
+  if (k === 'VERIFY_FAILED') return L_('Tarakimu 4 za mwisho hazilingani na simu iliyopo kwenye rekodi yako. / '
+    + 'Those last 4 digits do not match the phone on your record.');
+  if (k === 'NETWORK') return L_('Mtandao haujibu. Jaribu tena baada ya sekunde chache. / The network is not answering. Try again in a few seconds.');
+  return L_('Imeshindikana. Jaribu tena. / Something went wrong. Try again.');
+}
+
 function renderAsk(err, ref){
+  redraw = function(){
+    var r = $('ref') ? $('ref').value : ref, v = $('ver') ? $('ver').value : '';
+    renderAsk(err, r);
+    if (v && $('ver')) $('ver').value = v;                   // what was typed stays typed
+  };
   $('view').innerHTML =
     '<div class="card">'
-    + '<label>Namba ya kumbukumbu / Reference number</label>'
-    + '<input id="ref" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="mf. 12345" value="' + esc(ref||'') + '">'
+    + '<label>' + L_('Namba ya kumbukumbu / Reference number') + '</label>'
+    + '<input id="ref" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="' + L_('mf. 12345 / e.g. 12345') + '" value="' + esc(ref||'') + '">'
     + (needVerify
-        ? '<div style="margin-top:12px"><label>Tarakimu 4 za mwisho za simu yako / Last 4 digits of your phone</label>'
+        ? '<div style="margin-top:12px"><label>' + L_('Tarakimu 4 za mwisho za simu yako / Last 4 digits of your phone') + '</label>'
           + '<input id="ver" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000"></div>'
         : '')
-    + '<button class="btn" id="go">Angalia mkopo wangu / Check my loan</button>'
-    + (err ? '<div class="err">' + esc(err) + '</div>' : '')
-    + '<div class="hint">Namba ya kumbukumbu ipo kwenye risiti yako au muulize afisa wako.'
-      + '<br>Your reference number is on your receipt, or ask your officer.</div>'
+    + '<button class="btn" id="go">' + L_('Angalia mkopo wangu / Check my loan') + '</button>'
+    + (err ? '<div class="err">' + esc(say_(err)) + '</div>' : '')
+    + '<div class="hint">' + L_('Namba ya kumbukumbu ipo kwenye risiti yako au muulize afisa wako. / '
+        + 'Your reference number is on your receipt, or ask your officer.') + '</div>'
     + '</div>';
   $('go').onclick = go;
   $('ref').onkeydown = function(e){ if (e.key === 'Enter') go(); };
@@ -162,29 +195,20 @@ function renderAsk(err, ref){
   $('ref').focus();
 }
 
-var MSG = {
-  NO_REF: 'Weka namba yako ya kumbukumbu. / Enter your reference number.',
-  NOT_FOUND: 'Hatujapata mkopo wenye namba hiyo. Angalia tena, au muulize afisa wako. / '
-    + 'No loan found with that reference. Check it again, or ask your officer.',
-  VERIFY_FAILED: 'Tarakimu 4 za mwisho hazilingani na simu iliyopo kwenye rekodi yako. / '
-    + 'Those last 4 digits do not match the phone on your record.',
-};
-
 function go(){
   var ref = $('ref').value.trim();
   var ver = $('ver') ? $('ver').value.trim() : '';
-  if (!ref){ renderAsk(MSG.NO_REF, ref); return; }
-  $('go').disabled = true; $('go').textContent = 'Inatafuta…';
+  if (!ref){ renderAsk('NO_REF', ref); return; }
+  $('go').disabled = true; $('go').textContent = L_('Inatafuta… / Searching…');
   srv('api_customerLookup', [ref, ver]).then(function(d){
     if (d.ok){ store('hopeRef', ref); renderLoan(d); return; }
     // Asking for four more digits is a normal answer here, not a failure -- show the extra box
     // and let them finish, rather than telling them their reference was wrong.
     if (d.error === 'VERIFY_FAILED' && !needVerify){ needVerify = true; renderAsk('', ref); return; }
     if (d.error === 'VERIFY_FAILED') needVerify = true;
-    renderAsk(MSG[d.error] || 'Imeshindikana. Jaribu tena. / Something went wrong. Try again.', ref);
+    renderAsk(d.error || 'OTHER', ref);
   }).catch(function(){
-    renderAsk('Mtandao haujibu. Jaribu tena baada ya sekunde chache. / '
-      + 'The network is not answering. Try again in a few seconds.', ref);
+    renderAsk('NETWORK', ref);
   });
 }
 
@@ -197,54 +221,53 @@ function statusPill(s){
 }
 
 function renderLoan(d){
+  redraw = function(){ renderLoan(d); };
   var L = d.loan || {};
   // ONE number, biggest on the screen: what do I owe right now. Everything else is support.
   var head = d.behind
-    ? { lbl:'Umebaki nyuma / You are behind by', big:'TZS ' + money(L.arrears),
-        sub:'Tafadhali lipa haraka uwezavyo. / Please pay as soon as you can.' }
-    : { lbl:'Kinachotakiwa leo / Due today', big:'TZS ' + money(L.expectedToday),
-        sub: L.statusToday ? ('Hali ya leo / Today: ' + L.statusToday) : 'Uko sawa. / You are up to date.' };
+    ? { lbl: L_('Umebaki nyuma / You are behind by'), big:'TZS ' + money(L.arrears),
+        sub: L_('Tafadhali lipa haraka uwezavyo. / Please pay as soon as you can.') }
+    : { lbl: L_('Kinachotakiwa leo / Due today'), big:'TZS ' + money(L.expectedToday),
+        sub: L.statusToday ? (L_('Hali ya leo / Today') + ': ' + L.statusToday) : L_('Uko sawa. / You are up to date.') };
 
   $('view').innerHTML =
     '<div class="head">'
       + '<div class="nm">' + esc(d.name || '—') + '</div>'
-      + '<div class="rf">Kumbukumbu / Ref: ' + esc(d.ref) + (d.team ? ' &middot; ' + esc(d.team) : '') + '</div>'
+      + '<div class="rf">' + L_('Kumbukumbu / Ref') + ': ' + esc(d.ref) + (d.team ? ' &middot; ' + esc(d.team) : '') + '</div>'
       + '<div class="verdict"><div class="lbl">' + esc(head.lbl) + '</div>'
         + '<div class="big">' + esc(head.big) + '</div>'
         + '<div class="sub">' + esc(head.sub) + '</div></div>'
     + '</div>'
 
     + '<div class="grid">'
-      + box('Salio / Balance', 'TZS ' + money(L.balance), L.total ? 'Jumla / Total: TZS ' + money(L.total) : '')
-      + box('Rejesho / Installment', 'TZS ' + money(L.installment), L.dueSummary ? 'Umelipa / Paid: ' + L.dueSummary : '')
-      + box('Umelipa leo / Paid today', 'TZS ' + money(L.paidToday), '')
-      + box('Deni la nyuma / Arrears', 'TZS ' + money(L.arrears), L.lastPayment ? 'Malipo ya mwisho: ' + L.lastPayment : '')
+      + box(L_('Salio / Balance'), 'TZS ' + money(L.balance), L.total ? L_('Jumla / Total') + ': TZS ' + money(L.total) : '')
+      + box(L_('Rejesho / Installment'), 'TZS ' + money(L.installment), L.dueSummary ? L_('Umelipa / Paid') + ': ' + L.dueSummary : '')
+      + box(L_('Umelipa leo / Paid today'), 'TZS ' + money(L.paidToday), '')
+      + box(L_('Deni la nyuma / Arrears'), 'TZS ' + money(L.arrears), L.lastPayment ? L_('Malipo ya mwisho / Last payment') + ': ' + L.lastPayment : '')
     + '</div>'
 
     + (L.statusToday ? '<div style="margin-top:12px">' + statusPill(L.statusToday) + '</div>' : '')
 
     + (d.promise
         ? '<div class="card" style="margin-top:12px;background:var(--warnbg);border-color:#FEDF89">'
-          + '<b>Ahadi yako imeandikwa / Your promise is on record</b><div style="font-size:13.5px;margin-top:4px">'
+          + '<b>' + L_('Ahadi yako imeandikwa / Your promise is on record') + '</b><div style="font-size:13.5px;margin-top:4px">'
           + esc(d.promise.date) + (d.promise.amount ? ' &middot; TZS ' + money(d.promise.amount) : '') + '</div></div>'
         : '')
 
-    + '<div class="ttl">Malipo yako / Your payments</div>'
+    + '<div class="ttl">' + L_('Malipo yako / Your payments') + '</div>'
     + '<div class="card">'
       + (d.payments && d.payments.length
-          ? '<table><thead><tr><th>Tarehe / Date</th><th class="r">Kiasi / Amount</th></tr></thead><tbody>'
+          ? '<table><thead><tr><th>' + L_('Tarehe / Date') + '</th><th class="r">' + L_('Kiasi / Amount') + '</th></tr></thead><tbody>'
             + d.payments.map(function(p){
                 return '<tr><td>' + esc(p.date)
                   + (p.receipt ? '<div class="rcpt">' + esc(p.receipt) + '</div>' : '')
                   + '</td><td class="r">' + money(p.amount) + '</td></tr>';
               }).join('') + '</tbody></table>'
-          : '<div style="color:var(--soft);font-size:13.5px">Hakuna malipo yaliyorekodiwa bado. / '
-            + 'No payments recorded yet.</div>')
+          : '<div style="color:var(--soft);font-size:13.5px">' + L_('Hakuna malipo yaliyorekodiwa bado. / No payments recorded yet.') + '</div>')
     + '</div>'
 
-    + (d.asOf ? '<div class="hint">Taarifa hizi ni za tarehe ' + esc(d.asOf)
-        + '. / These figures are as of that date.</div>' : '')
-    + '<button class="btn ghost" id="again" style="margin-top:14px">Angalia namba nyingine / Check another reference</button>';
+    + (d.asOf ? '<div class="hint">' + L_('Taarifa hizi ni za tarehe ' + esc(d.asOf) + '. / These figures are as of ' + esc(d.asOf) + '.') + '</div>' : '')
+    + '<button class="btn ghost" id="again" style="margin-top:14px">' + L_('Angalia namba nyingine / Check another reference') + '</button>';
 
   $('again').onclick = function(){ renderAsk('', ''); };
 }
