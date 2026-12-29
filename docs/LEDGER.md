@@ -18,6 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
+| A240 | 29 Dec 2026 | "yes, send view-only people only what the screen shows" (the owner's answer about HR staff data) | DONE: a person who can only look at HR staff data is sent only the boxes the list draws; whoever can open a card is sent the whole row | #1091, handbook Part 362 |
 | A239 | 29 Dec 2026 | "and also: a card opened from notification doesnt have guarantor sms button" | DONE: the card a notification opens carries the guarantor's call and SMS as the list's card does (a shared guarantor number was lost by the search; an Expected customer came back with no arrears) | #1090, handbook Part 361 |
 | A238 | 29 Dec 2026 | "when you finish: Show me average points earned per users by roles on the last 3 weeks" | DONE: Points, the pilot card, one button shows each role's average points a week for the three finished weeks and across them, at today's weights; a week whose calls are gone is marked and left out of the last column | #1089, handbook Part 360 |
 | A237 | 29 Dec 2026 | "at stars data - on top show current level b/se down you already said whats next level so replace the below level vocabulary and put what actually a persons level this week is" | DONE: under the stars the card says the level held this week, or "No level yet" before the first one, instead of "below BRONZE" | #1088, handbook Part 359 |

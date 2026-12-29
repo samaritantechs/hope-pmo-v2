@@ -114,10 +114,34 @@ test('THE LIST, FOR A GMO: still the read-only list of her zones, and it says th
   assert.deepEqual(d.rows.map(r => r.id).sort(), OFFABLE.concat(LISTED_NOT_OFFABLE).sort(), 'her zones\' staff and nobody else\'s');
   assert.deepEqual(d.rows.filter(r => r.canOff === true).map(r => r.id).sort(), OFFABLE.slice().sort(), 'an Active card whose role reads as Field Officer, a Driver included');
   for (const r of d.rows.filter(x => !OFFABLE.includes(x.id))) assert.ok(!('canOff' in r), r.id + ' carries no mark at all');
-  // the rows are the registry's own, with nothing taken away: the list is exported and carries everything
-  // the marks the server adds (the switch here, the driver choice of Part 277) are not the registry's boxes: taken off, the row is the registry's own
+  // a reader's rows are what her list draws and no more (29 Dec): the exports write those same columns, so nothing she had on a file is gone
+  // the marks the server adds (the switch here, the driver choice of Part 277) are not the registry's boxes: taken off, the row is the drawn boxes of the registry's own
   const { canOff, canDrive, roleTeam, ...s1 } = d.rows.find(r => r.id === 'S1');
-  assert.deepEqual(s1, REGISTRY()[0]);
+  assert.deepEqual(s1, Object.fromEntries(Object.entries(REGISTRY()[0]).filter(([k]) => ['id', 'name', 'role', 'zone', 'phone', 'bank', 'account', 'reg_date', 'birth_date', 'status', 'driver_of'].includes(k))));
+});
+
+test('WHO CAN ONLY LOOK IS SENT ONLY WHAT THE LIST DRAWS; WHO CAN OPEN A CARD IS SENT THE WHOLE ROW (the owner, 29 Dec 2026)', async () => {
+  // every box the registry holds beyond the list, filled with made-up values
+  const full = { phone: '0700000001', phone2: '0700000002', nida: '11111111111111111111', tin: '222222222', nssf: '33333333', guarantor1: 'A MADE-UP ONE', guarantor1_phone: '0700000003',
+    guarantor2: 'A MADE-UP TWO', guarantor2_phone: '0700000004', reg_date: '2025-02-03', birth_date: '1990-04-05', driver_of: 'MBEZI', created_by: 'AN HR CLERK', created_at: AT, upload_batch: null, upload_date: null };
+  const db = () => mk({ staff_registry: REGISTRY().map(r => ({ ...r, ...full })) });
+  const DRAWN = ['id', 'name', 'role', 'zone', 'phone', 'bank', 'account', 'reg_date', 'birth_date', 'status', 'driver_of'];
+  const MARKS = ['canOff', 'canDrive', 'roleTeam'];
+  for (const user of [GMO, VIEW]) {
+    const d = await call(db(), user, 'advStaff');
+    assert.ok(d.rows.length, user.name);
+    for (const r of d.rows) {
+      assert.deepEqual(Object.keys(r).filter(k => !DRAWN.includes(k) && !MARKS.includes(k)), [], user.name + ' · ' + r.id);
+      assert.equal(r.account, 'ACC-' + r.id); assert.equal(r.driver_of, 'MBEZI', 'the columns the screen draws are all there');
+    }
+    const json = JSON.stringify(d);
+    for (const v of ['11111111111111111111', '222222222', '33333333', 'A MADE-UP ONE', 'A MADE-UP STREET', '0700000002', '0700000003', '0700000004']) assert.ok(!json.includes(v), user.name + ' is not sent ' + v);
+  }
+  for (const user of [HR, ADMIN]) {
+    const d = await call(db(), user, 'advStaff');
+    const s1 = d.rows.find(r => r.id === 'S1');
+    assert.equal(s1.nida, full.nida, user.name + ' opens the card: the whole row'); assert.equal(s1.guarantor1, full.guarantor1); assert.equal(s1.residence, 'A MADE-UP STREET');
+  }
 });
 
 test('THE LIST, FOR EVERYBODY ELSE, is what it was: nobody who changes the registry, and no reader whose role is not named, is handed the switch', async () => {
