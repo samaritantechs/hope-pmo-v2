@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-m` · call app `CALL_BUILD 2026-12-29-f` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 362**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-n` · call app `CALL_BUILD 2026-12-29-f` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 363**.
 
 ---
 
@@ -315,6 +315,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1092 — The Points report says "No level yet" for a person below the first level, as the star card does (29 Dec; handbook Part 363; ledger A237; `public/mod/points.js`; `BUILD 2026-12-29-n`).**
 
 - **#1091 — HR staff data sends a reader only the columns the list draws (29 Dec; handbook Part 362; ledger A240; `api/_lib/portal-core.js` `advStaff`, `ADV_STAFF_LOOK`; a test; server only; no SQL).**
 
