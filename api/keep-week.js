@@ -10,14 +10,16 @@ import { keepLastWeek, lockOnAsk, keepRunningWeek } from './_lib/portal-core.js'
 // they stood (the timer in vercel.json runs in that hour). ONLY THE TIMER LOCKS (the owner, 29 Dec 2026: "Pressing the foward and back weeks
 // shouldnt lock points man ... only time can do that"): Vercel's timer names itself in the user agent; a page's ask keeps the record and locks
 // nothing. It answers how many were locked, never a name or a figure.
-// The timer also writes down the RUNNING week's team results, last (handbook Part 368): the phone's star card reads "this week" off them.
+// Every ask also writes down the RUNNING week's team results, last (handbook Parts 368 and 369; the owner, 29 Dec 2026: "we expect the current week to be live counting too . not wait until the week is over"):
+// the phone's star card reads a leader's "this week" off them, and the portal pages ask every ten minutes while they are on screen. At most once in ten minutes for everybody (one claim row in Settings), so
+// however many ask, the work is done that often and no more. HOPE Calls still asks for nothing here, and /api/call and /api/upload gain nothing.
 export const fromTimer = req => /^vercel-cron\//i.test(String((req && req.headers && req.headers['user-agent']) || ''));
 
 export async function keepWeek(db, req, nowMs = Date.now()) {
   const kept = await keepLastWeek(db, nowMs);
   const lock = fromTimer(req) ? await lockOnAsk(db, nowMs) : { locked: 0 };
-  if (fromTimer(req)) await keepRunningWeek(db, nowMs);
-  return { ...kept, locked: lock.locked };
+  const running = await keepRunningWeek(db, nowMs);
+  return { ...kept, locked: lock.locked, running: running.written };
 }
 
 export default withApi(req => keepWeek(supabase, req));

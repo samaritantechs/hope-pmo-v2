@@ -248,6 +248,71 @@ test('THE RECORD OF LAST WEEK IS ONE ROW, read once a minute for every phone', a
   assert.equal(seen.filter(n => n === 'bonus_weeks').length, 1);
 });
 
+/* ---------------- an officer's weekly stars, and a leader's week kept fresh (handbook Part 369) ---------------- */
+const USERS = over => book().call_users.map(u => ({ ...u, ...(over[u.user_id] || {}) }));
+const ARGS = () => ({ call_users: USERS({ U4: { is_leader: true } }),
+  call_logs: book().call_logs.concat([L('U7', 'OMARI OFFICER', '2026-12-16', '255711000013', 60),
+    L('U3', 'PILI OFFICER', LAST, '255711000010', 60), L('U3', 'PILI OFFICER', LAST, '255711000011', 60), L('U3', 'PILI OFFICER', LAST, '255711000012', 60)]) });
+const REC2 = [
+  { ...ROWS[0], facts: facts({ calls: 1, dials: 1 }) },
+  { key: 'PILI OFFICER', name: 'PILI OFFICER', role: 'FIELD OFFICER', roles: ['FIELD OFFICER'], officer: true, teams: '', place: 'KONGOWE', facts: facts({ calls: 3, dials: 3 }) },
+];
+
+test('AN OFFICER\'S STARS FOR THE WEEK: the customers talked to against the average of the officers who called in it, this week live and last week', async () => {
+  const db = mk({ ...ARGS(), bonus_weeks: RECORD(REC2) });
+  // this week: ASHA 3 (both handsets, a number once a day), PILI 1; the GMO is a leader, the lost phone no officer, NEEMA rang no customer: average 2
+  const a = await ask(db, 'DEV-A');
+  assert.deepEqual(a.reach.now, { stars: 5, pct: 150, own: 3, avg: 2, n: 2 });
+  // last week: ASHA 1 and PILI 3 in the call log, average 2
+  assert.deepEqual(a.reach.last, { stars: 2, pct: 50, own: 1, avg: 2, n: 2 });
+  const b = await ask(db, 'DEV-B');
+  assert.deepEqual([b.reach.now.stars, b.reach.now.pct, b.reach.last.stars, b.reach.last.pct], [2, 50, 5, 150]);
+  // nothing in the record for this person: last week is not said, this week counts nought
+  const h = await ask(db, 'DEV-H');
+  assert.deepEqual([h.reach.now.stars, h.reach.now.own, h.reach.last], [1, 0, null]);
+  // a leader's phone has no officer's stars
+  assert.equal((await ask(db, 'DEV-G')).reach, null);
+});
+
+test('THE AVERAGE THAT CANNOT BE READ is said so (false), and a week nobody has talked in is not measured; the card answers either way', async () => {
+  const quiet = console.error, warn = console.warn; console.error = () => {}; console.warn = () => {};
+  try {
+    const db = mk({ ...ARGS(), bonus_weeks: RECORD(REC2) }, { rpc: { call_board_rollup: () => ({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } }) } });
+    const a = await ask(db, 'DEV-A');
+    assert.deepEqual([a.ok, a.reach.now, a.reach.last], [true, false, false]);
+    const nobody = mk({ call_logs: [] });
+    const n = await ask(nobody, 'DEV-A');
+    assert.deepEqual([n.reach.now, n.reach.last], [null, null]);
+  } finally { console.error = quiet; console.warn = warn; }
+});
+
+test('THE AVERAGE IS ONE READING FOR EVERY PHONE, made again after ten minutes, never for each officer', async () => {
+  const db = mk(ARGS());
+  let asked = 0;
+  const rpc = db.rpc.bind(db);
+  db.rpc = (name, a) => { if (name === 'call_board_rollup') asked++; return rpc(name, a); };
+  await ask(db, 'DEV-A'); await ask(db, 'DEV-B'); await ask(db, 'DEV-H');
+  assert.equal(asked, 2, 'this week and last week, once each, for three officers');
+  await ask(db, 'DEV-A', NOW + 11 * 60000);
+  assert.equal(asked, 3, 'after ten minutes this week is read again; last week is kept an hour');
+});
+
+test('A LEADER\'S THIS WEEK comes off the record the portal keeps fresh: a tap works out nothing of the company\'s, and after the ten-minute ask the card says the new figure and time', async () => {
+  const { keepRunningWeek } = await import('../api/_lib/portal-core.js');
+  const users = { call_users: USERS({ U4: { is_leader: true } }),
+    loans: [{ team: 'KONGOWE', stage: 'disbursed', principal_amt: 12500000, loan_amt: 12500000, approved_date: '2026-12-15', disb_date: '2026-12-15', approved_by: 'GRACE GMO', created_by: 'GRACE GMO' }] };
+  const old = { ...PM('sales', 'KONGOWE', 5000000, 25000000), recorded_at: '2026-12-16T04:05:00.000Z' };
+  const db = mk({ ...users, performance_records: [old] });
+  const seen = [], from = db.from.bind(db);
+  db.from = name => { seen.push(name); return from(name); };
+  const g = await ask(db, 'DEV-G');
+  assert.deepEqual([g.perf.sales, g.perfAt], [20, old.recorded_at], 'what was written, and when');
+  assert.equal(seen.filter(n => n === 'loans' || n === 'repayment_snapshots').length, 0, 'the tap itself works out nothing of the books');
+  await keepRunningWeek(db, NOW);
+  const later = await ask(db, 'DEV-G', NOW + 61000);
+  assert.deepEqual([later.perf.sales, later.perfAt], [50, new Date(NOW).toISOString()], 'half of the week\'s 25,000,000 sales target, as the books stand now');
+});
+
 /* ---------------- the page: the phone's own code, RUN on a stand-in ---------------- */
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 function phone() {
@@ -267,6 +332,53 @@ function phone() {
   return { box, level, els, asked, waiting, clock, run, tick, html: p => run('pointsHtml_')(p, '#4D7C0F'), name: p => run('ptLevelHtml_')(p), show: () => run('pointsShow_')('#4D7C0F'), forget: () => run('pointsForget_')() };
 }
 const ANSWER = { ok: true, weekOf: WEEK, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', locked: [], next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false, states: { calls: 'live' } };
+
+/* the card's two weeks as an officer's phone draws them: the stars code and the points code together, run on a stand-in */
+function officerPhone(reach) {
+  const call = read('public/call.html');
+  const i = call.indexOf('var STAR_LEVELS_ = [null,'), k = call.indexOf("/* THE PERSON'S POINTS UNDER THE STARS"), j = call.indexOf('/* Team names are typed by hand', k);
+  assert.ok(i > 0 && k > i && j > k);
+  const one = re => { const m = re.exec(call); assert.ok(m, String(re)); return m[0]; };
+  const els = {};
+  for (const id of ['#spPts', '#spLvl', '#spLvlLast', '#spPtsLast', '#spPtsNow', '#spWkLast', '#spWkStars', '#spWeek', '#spLanes', '#spNow']) els[id] = { innerHTML: '' };
+  const waiting = [];
+  const sb = vm.createContext({ $: s => els[s] || null, DEV: 'DEV-A', Date, srv: () => new Promise((res, rej) => waiting.push({ res, rej })) });
+  vm.runInContext(one(/^function esc\(s\)\{.*$/m) + '\n' + one(/^function money\(n\)\{.*$/m) + '\n' + call.slice(i, k) + '\n' + call.slice(k, j), sb, { filename: 'call.html (officer)' });
+  const d = { starsBasis: 'avg', stars: 4, starsPct: 100, starsOwn: 6, starsAvg: 6, starsN: 3 };
+  const tick = () => new Promise(r => setImmediate(r));
+  return { els, d, waiting, tick, show: () => vm.runInContext('pointsShow_', sb)('#4D7C0F', d), card: () => vm.runInContext('starsCardHtml_', sb)(d), answer: () => ({ ...ANSWER, reach }) };
+}
+const WEEKS = { now: { stars: 5, pct: 150, own: 3, avg: 2, n: 2 }, last: { stars: 2, pct: 50, own: 1, avg: 2, n: 2 } };
+
+test('AN OFFICER\'S CARD: stars in both weeks with the two numbers, this week\'s lane over last week\'s shadow, and the sentence that says what they are', async () => {
+  const p = officerPhone(WEEKS);
+  const open = p.card();
+  assert.ok(open.includes('A week\u2019s stars: your customers against the officers\u2019 average') && open.includes('id="spWeek"'));
+  p.show();
+  assert.equal(p.els['#spWkStars'].innerHTML, '', 'nothing while it loads');
+  p.waiting[0].res(p.answer()); await p.tick();
+  assert.ok(p.els['#spWkStars'].innerHTML.includes('Wateja <b>3</b>, wastani <b>2</b> / Customers <b>3</b>, average <b>2</b>'), p.els['#spWkStars'].innerHTML);
+  assert.ok(p.els['#spWkStars'].innerHTML.includes('Bora / Excellent') && p.els['#spWkStars'].innerHTML.includes('150%'));
+  assert.ok(p.els['#spWkLast'].innerHTML.includes('Chini / Low') && p.els['#spWkLast'].innerHTML.includes('Wateja <b>1</b>, wastani <b>2</b>'));
+  assert.ok(p.els['#spWeek'].innerHTML.includes('<span>Wiki hii / This week</span>') && p.els['#spWeek'].innerHTML.includes('wiki iliyopita 50% / last week 50%'));
+  assert.ok(p.els['#spWeek'].innerHTML.includes('width:75.0%') && p.els['#spWeek'].innerHTML.includes('width:25.0%'), 'the average is the middle of the lane: 150% is three quarters, 50% a quarter');
+  assert.ok(p.els['#spWeek'].innerHTML.includes('The thin shadow is last week: beat it'));
+});
+
+test('AN OFFICER\'S CARD: a week that could not be read is a dash, one with nothing to measure says so, and a record that holds nothing of last week says nothing twice', async () => {
+  const bad = officerPhone({ now: false, last: false });
+  bad.show(); bad.waiting[0].res(bad.answer()); await bad.tick();
+  assert.equal(bad.els['#spWkStars'].innerHTML, '<div class="sp-wk-n">\u2014</div>');
+  assert.equal(bad.els['#spWkLast'].innerHTML, '<div class="sp-wk-n">\u2014</div>');
+  assert.equal(bad.els['#spWeek'].innerHTML, '', 'no lane for a figure that was not had');
+  const none = officerPhone({ now: null, last: null });
+  none.show(); none.waiting[0].res(none.answer()); await none.tick();
+  assert.equal(none.els['#spWkStars'].innerHTML, '<div class="sp-wk-n">haijapimwa / not measured</div>');
+  assert.equal(none.els['#spWkLast'].innerHTML, '');
+  const failed = officerPhone(WEEKS);
+  failed.show(); failed.waiting[0].rej('no'); await failed.tick();
+  assert.equal(failed.els['#spWkStars'].innerHTML, '<div class="sp-wk-n">\u2014</div>');
+});
 
 test('THE CARD: asked once on the tap, drawn when it comes, kept a minute, and forgotten at sign-out', async () => {
   const p = phone();

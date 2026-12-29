@@ -11,7 +11,7 @@ import { ADV_AMOUNTS_KEY, ADV_AMOUNTS_ROLES_KEY, ADV_AMOUNT_MIN, ADV_AMOUNT_MAX,
   advAmountsRolesOf, advAmountsForRole, advAmountsRolesText, advAmountsRolesSource } from './adv-amounts.js';
 import { ACCOM_BENCH_KEY, accomBenchRolesOf, accomBenchForRole, accomBenchRolesText, accomBenchSource, accomBenchCheck, accomMet } from './accommodation.js';
 import { FO_FEEDBACK_CATEGORIES, FO_FEEDBACK_MSG_MAX, FO_TRAINING_TITLE_MAX, FO_TRAINING_BODY_MAX, foFeedbackMissing, foFeedbackCategory, FO_FEEDBACK_NOTE } from './fo-feedback.js';
-import { perfOfTeamRows, starsFromPctOfTarget } from './stars.js';
+import { perfOfTeamRows, starsFromPctOfTarget, officerStarsOf } from './stars.js';
 import { SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LEVELS, POINTS_PREMIUM, POINTS_SOURCES, POINTS_GENERAL, POINTS_WEIGHT_DEFAULTS,
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
@@ -7610,7 +7610,10 @@ export async function myPoints(db, me, nowMs = Date.now()) {
   return cachedAnswer(db, 'myPoints|' + week + '|' + (me.userId || key), null, nowMs, async () => {
     const settingsRead = readSettings(db);
     const lastWeek = addDaysKey(week, -7);
-    const [facts, settings, record] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role, settings: settingsRead }), settingsRead, pointsKeptWeek_(db, lastWeek, nowMs)]);
+    // A field officer's phone (the same test as the header's stars). A leader's week comes off the record the portal pages keep fresh (keepRunningWeek): nothing is worked out here for it.
+    const officerPhone = !me.isLeader && !isLostRole(me.role);
+    const [facts, settings, record, avgNow, avgLast] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role, settings: settingsRead }), settingsRead, pointsKeptWeek_(db, lastWeek, nowMs),
+      officerPhone ? officersWeek_(db, week, nowMs, false) : null, officerPhone ? officersWeek_(db, lastWeek, nowMs, true) : null]);
     const cfg = pointsConfigOf_(settings);
     const role = pointsRoleKey(me.role);
     const person = facts.people.find(p => p.id === facts.myId) || { key, name, officer: role === 'FIELD OFFICER', role, roles: role ? [role] : [], teams: [],
@@ -7622,9 +7625,13 @@ export async function myPoints(db, me, nowMs = Date.now()) {
     const lead = person.teams.length > 0, one = v => (v == null || !isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10), mine = (lead && person.facts && person.facts.perf) || {};
     // a week in which nothing is booked yet is not measured, never 0% of the sales target (handbook Part 368)
     const begun = Number(mine.sales) > 0 || mine.collection != null || mine.recovery != null;
+    const lastCalls = officerPhone ? myLastWeekCalls_(record, name, key, role) : null;
+    const known = facts.sources.calls.state === 'live' || facts.sources.calls.state === 'kept';
     return {
       ok: true, weekOf: week, weekEnd: facts.weekEnd, total: row.total, parts: row.parts, level: row.level,
       locked: row.blacklisted ? [] : row.locked, next,
+      // AN OFFICER'S WEEKLY STARS (handbook Part 369): this week live, and last week, each against that week's average officer
+      reach: !officerPhone ? null : { now: officerWeekStars_(known ? Number(person.facts.calls) || 0 : false, avgNow), last: lastCalls == null ? null : officerWeekStars_(lastCalls, avgLast) },
       leader: lead,      // performance points are a leader's: the card shows that line to them only
       // THIS WEEK'S RESULTS, and LAST WEEK BESIDE THEM (handbook Part 368); false when this week's could not be read, so the card shows a dash and never "not measured"
       perf: !lead ? null : facts.sources.performance.state === 'failed' ? false : begun ? { sales: one(mine.sales), collection: one(mine.collection), recovery: one(mine.recovery), pct: one(person.starsPct), stars: starsFromPctOfTarget(person.starsPct) }
@@ -7643,14 +7650,24 @@ async function pointsKeptWeek_(db, week, nowMs) {
   try { return (await cachedAnswer(db, 'pointsRecord|' + week, null, nowMs, () => bonusLockRead_(db, week, 'points'))).lock; }
   catch (e) { console.error('pointsKeptWeek_: ' + errWords(e)); return null; }
 }
-function myLastWeek_(record, week, name, key, role, cfg) {      // null: no record of that week, or nothing of this person in it
+function myRecordRow_(record, name, key, role) {      // the person's row in a kept week, or null
   const rows = (record && record.data && record.data.rows) || [];
   if (!rows.length) return null;
-  let r = rows.find(x => x.key === key);
-  if (!r) {   // the record may spell the name longer than the handset (a field officer's name is matched as it is)
-    const id = pointsSameAs_([name, ...rows.map(x => x.name)], new Set(role === 'FIELD OFFICER' ? [key] : [])), me = id(name);
-    r = rows.find(x => id(x.name) === me);
-  }
+  const r = rows.find(x => x.key === key);
+  if (r) return r;
+  // the record may spell the name longer than the handset (a field officer's name is matched as it is)
+  const id = pointsSameAs_([name, ...rows.map(x => x.name)], new Set(role === 'FIELD OFFICER' ? [key] : [])), me = id(name);
+  return rows.find(x => id(x.name) === me) || null;
+}
+/* The customers the person talked to in the kept week: a number, or null where there is none to say (no record, nothing of the person in it). A row with no calls is 0 only where the record holds calls at all. */
+function myLastWeekCalls_(record, name, key, role) {
+  const r = myRecordRow_(record, name, key, role);
+  if (!r) return null;
+  if (r.facts && r.facts.calls != null) return Number(r.facts.calls) || 0;
+  return record.data.rows.some(x => x.facts && x.facts.calls > 0) ? 0 : null;
+}
+function myLastWeek_(record, week, name, key, role, cfg) {      // null: no record of that week, or nothing of this person in it
+  const r = myRecordRow_(record, name, key, role);
   if (!r) return null;
   const row = pointsAssemble_({ people: [{ ...r, teams: String(r.teams || '').split(', ').filter(Boolean) }] }, cfg, new Map()).rows[0];
   return { weekOf: week, total: row.total, level: row.level, open: !row.blacklisted && !!pointsLadderFor(cfg.ladders, row.role) };
@@ -7660,7 +7677,7 @@ function myLastWeek_(record, week, name, key, role, cfg) {      // null: no reco
    for somebody to have opened that other screen, and the report and a leader's own card (myPoints) read the one record. Once a minute at most; a book that will not answer leaves the record. */
 async function recordRunningWeek_(db, week, nowMs) {
   try {
-    await cachedAnswer(db, 'runningWeek|' + week, null, nowMs, async () => {
+    return await cachedAnswer(db, 'runningWeek|' + week, null, nowMs, async () => {
       let written = true;
       const mark = readMark(db);
       await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs, (teams, teamRows, mon, perTarget) => {
@@ -7669,11 +7686,89 @@ async function recordRunningWeek_(db, week, nowMs) {
       });
       return (await written) !== false;
     });
-  } catch (e) { console.error('recordRunningWeek_: ' + errWords(e)); }
+  } catch (e) { console.error('recordRunningWeek_: ' + errWords(e)); return false; }
 }
 
-/** The nightly timer writes this week's team results down too (handbook Part 368), so that the phone's "this week" is never older than the morning when nobody has opened the report. */
-export function keepRunningWeek(db, nowMs = Date.now()) { return recordRunningWeek_(db, weekMondayKey(nowMs), nowMs); }
+/* AND IT IS KEPT THAT WAY (handbook Part 369; the owner, 29 Dec 2026: "we expect the current week to be live counting too . not wait until the week is over"): asked by every ask of /api/keep-week (the nightly
+   timer and the portal pages, which ask every ten minutes while on screen), worked out at most once in ten minutes for everybody: one claim row in Settings says when it was last begun, and only one server
+   goes on. A run that fails is not tried again for ten minutes either, so a slow database is never asked for it twice as hard. */
+export const RUNNING_WEEK_KEY = 'RUNNING_WEEK_AT';
+export const RUNNING_WEEK_MS = 10 * 60 * 1000;
+export async function keepRunningWeek(db, nowMs = Date.now()) {
+  const week = weekMondayKey(nowMs);
+  const row = await runQuery(() => db.from('settings').select('value').eq('key', RUNNING_WEEK_KEY).maybeSingle());
+  if (row && row.error) return { written: false };
+  const was = row && row.data ? String(row.data.value == null ? '' : row.data.value) : null;
+  const [wasWeek, wasAt] = String(was || '').split('|');
+  const age = nowMs - Date.parse(wasAt);
+  if (wasWeek === week && age >= 0 && age < RUNNING_WEEK_MS) return { written: false };
+  const mine = week + '|' + new Date(nowMs).toISOString();
+  const claim = was == null
+    ? await db.from('settings').upsert({ key: RUNNING_WEEK_KEY, value: mine }, { onConflict: 'key', ignoreDuplicates: true }).select('key')
+    : await db.from('settings').update({ value: mine }).eq('key', RUNNING_WEEK_KEY).eq('value', was).select('key');
+  if (!claim || claim.error || !(claim.data && claim.data.length)) return { written: false };
+  return { written: await recordRunningWeek_(db, week, nowMs) };
+}
+
+/* THE STAR CARD'S WEEK, LIVE (handbook Part 369; the owner, 29 Dec 2026: "give officers weekly stars from customers reached" and "And is the stars card is showing two weeks then we expect the current week to be live
+   counting too . not wait until the week is over").
+
+   AN OFFICER'S STARS FOR A WEEK are the customers they talked to in it (a number once a day, the same figure the points count) against the average of the officers who called in that week, by the same star bands as
+   every other star (officerStarsOf). The average is the call board's own week rows (callBoardFromDb_, the one reader), kept to the names whose registered phones are officers' (not a leader's, not a lost one):
+   the kind of people the day's average is taken over. One reading for every phone, kept in this server process: ten minutes for the running week, an hour for a finished one, and handed out at once while a new one
+   is made. THREE READS a tap of an officer's stars can add to /api/call (the board for this week, for last week, and the list of phones), shared by everybody, only there, and the reason is the order above; nothing per handset.
+
+   A LEADER'S WEEK is the Weekly report's figures, kept written down by keepRunningWeek above (at most ten minutes behind while portal pages are open); the card says the time they were written. */
+const WEEK_AVG_FRESH_MS = 10 * 60 * 1000, WEEK_AVG_DONE_MS = 60 * 60 * 1000, WEEK_AVG_KEEP_MS = 2 * 60 * 60 * 1000, WEEK_AVG_STUCK_MS = 30 * 1000, WEEK_AVG_BUDGET_MS = 4000;
+const weekAvgMemo = new WeakMap();      // db -> Map(week -> { at, value, flight, flightAt, pauseUntil })
+
+async function officersWeekRead_(db, week, nowMs) {
+  const weekEnd = addDaysKey(week, 6), today = todayKey(nowMs);
+  const src = await callBoardFromDb_(db, { teams: null }, week, weekEnd, today < week ? week : today > weekEnd ? weekEnd : today);
+  if (!src || !Array.isArray(src.w) || !callBoardPf_(src)) return null;
+  // whose calls are an officer's: one reading of the registered phones for both weeks, shared like every other answer
+  const users = await cachedAnswer(db, 'officerPhones', null, nowMs, () => fetchAll(() => db.from('call_users').select('name, role, is_leader')));
+  const officers = new Set(), leaders = new Set();
+  for (const u of users) { const k = pointsNameKey(u.name); if (k && !isLostRole(u.role)) (u.is_leader ? leaders : officers).add(k); }
+  const by = new Map();
+  for (const r of src.w) {
+    const k = pointsNameKey(r.name);
+    if (!officers.has(k) || leaders.has(k)) continue;
+    const x = by.get(k) || { calls: 0, dials: 0 };
+    x.calls += Number(r.pfCalls) || 0; x.dials += Number(r.pfDials) || 0; by.set(k, x);
+  }
+  let n = 0, reached = 0;
+  for (const x of by.values()) if (x.dials > 0) { n++; reached += x.calls; }
+  return { officers: n, reached };
+}
+/* { officers, reached } of that week, or null (not known). Never throws. */
+async function officersWeek_(db, week, nowMs, finished) {
+  try {
+    let weeks = weekAvgMemo.get(db);
+    if (!weeks) { weeks = new Map(); weekAvgMemo.set(db, weeks); }
+    let m = weeks.get(week);
+    if (!m) { m = { at: 0, value: null, flight: null, flightAt: 0, pauseUntil: 0 }; weeks.set(week, m); }
+    const age = m.value ? nowMs - m.at : Infinity;
+    if (m.value && age >= 0 && age < (finished ? WEEK_AVG_DONE_MS : WEEK_AVG_FRESH_MS)) return m.value;
+    const flying = m.flight && nowMs - m.flightAt >= 0 && nowMs - m.flightAt < WEEK_AVG_STUCK_MS;
+    if (!flying && nowMs >= m.pauseUntil) {
+      const flight = officersWeekRead_(db, week, nowMs).catch(e => { console.error('officersWeek_: ' + errWords(e)); return null; }).then(v => {
+        if (m.flight === flight) m.flight = null;
+        if (v) { m.value = v; m.at = nowMs; } else m.pauseUntil = nowMs + 60000;
+        return v;
+      });
+      m.flight = flight; m.flightAt = nowMs;
+    }
+    if (m.value && age >= 0 && age < WEEK_AVG_KEEP_MS) return m.value;       // handed out at once; the new one is made behind
+    return m.flight ? await within_(m.flight, WEEK_AVG_BUDGET_MS, null) : null;
+  } catch (e) { return null; }
+}
+/* One week of an officer's: false, the figures could not be read; null, nothing to measure yet (nobody has talked to a customer); else the stars and what made them. */
+function officerWeekStars_(own, avg) {
+  if (own === false || !avg) return false;
+  const s = officerStarsOf(own, avg);
+  return s.stars == null ? null : { stars: s.stars, pct: s.starsPct, own: s.starsOwn, avg: s.starsAvg, n: s.starsN };
+}
 
 /* =======================================================================================
    THE MONDAY LOCK -- a finished week's bonus figures, kept as they stood (handbook Part 352).

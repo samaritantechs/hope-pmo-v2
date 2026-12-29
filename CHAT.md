@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-p` · call app `CALL_BUILD 2026-12-29-g` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 368**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-q` · call app `CALL_BUILD 2026-12-29-h` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 369**.
 
 ---
 
@@ -295,6 +295,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "Should accommodation also stop locking while you're testing? yes'" (the question of this chat, answered) | **STANDING ORDER: ACCOMMODATION IS NOT LOCKED UNTIL THE OWNER SAYS IT IS FINAL, as the points are not. BUILT (#1098, handbook Part 367, ledger A245):** every week is judged by today's benchmarks and "Lock again" has nothing to lock. On the final word: lock from that Monday (`ACCOM_LOCK_FROM`, no earlier than 28 Dec: older weeks carry old lock rows). |
 | 29 Dec 2026 | "I cant see some roles to set accomodation benchmark" · "as i see the roles at stars bonus benchmarks ni need them at accomodation too" | **BUILT (#1098, handbook Part 367, ledger A246): the accommodation benchmark offers the roles of the points, FIELD OFFICER and any other role a phone carries included; a role with no column on Teams & Staff is judged person by person on the team their phone is registered to.** |
 | 29 Dec 2026 | "I have 2 stars and told bado huna ngazi! yet i see 2 stars: its confusing, may be have two left and right widgets of last and current week starrs and level before the below paragraphs of lasdt week achievement" · "on the brown lanes we may have them shadowed like below embossing that shows last week achievement so someone works while looking to overtake the thin shadow below so as to beat last weeks bar" | **BUILT (#1099, handbook Part 368, ledger A247): HOPE Calls' star card has two boxes, last week and this week, each with its points level and points (a leader's also the week's stars); last week is a thin shadow under every bar, to be overtaken.** Read as: an officer's stars stay TODAY's, so an officer compares level and points only (no weekly star measure was made up). Stars and the points level are two measures and the card names the level *points level*. |
+| 29 Dec 2026 | "and whats this(yes bro, give officers weekly stars from customers reached)" · "And is the stars card is showing two weeks then we expect the current week to be live counting too . not wait until the week is over" | **BUILT (#1101, handbook Part 369, ledger A248, A249): an officer's week has stars too (the customers talked to in it against the average of the officers who called that week, the same level lines; last week and this week on the card), and THIS week counts live: an officer's from their own calls; a leader's team figures are written again at most every ten minutes while any portal page is open (the card says when).** **STANDING: the current week is shown live, never only after it ends.** An officer's header stars stay TODAY's. |
 
 ## 3. What a chat can and cannot reach
 
@@ -321,6 +322,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1101 — Officers get weekly stars from the customers they reached, and the current week counts live (29 Dec; handbook Part 369; ledger A248, A249; `public/call.html` (`starsReachBox_`, `starsWeekLane_`, `pointsShow_`), `api/_lib/portal-core.js` (`myPoints`, `officersWeek_`, `officerWeekStars_`, `keepRunningWeek`), `api/keep-week.js`, `public/app.html` (asks keep-week every ten minutes), the helper's star cards and answers, tests; `BUILD 2026-12-29-q`, `CALL_BUILD 2026-12-29-h`; no SQL; three reads added on `/api/call` for the first officer's tap only, shared by every phone; nothing on `/api/upload`).**
 - **#1099 — The star card shows last week beside this week, and last week is a shadow under each bar (29 Dec; handbook Part 368; ledger A247; `public/call.html` (`starsCardHtml_`, `starsLanesHtml_`, `pointsShow_`), `api/_lib/portal-core.js` (`myPoints`, `pointsKeptWeek_`, `myLastWeek_`), `api/keep-week.js` (the nightly timer also writes this week's team results), the helper's star cards and answers, tests; `CALL_BUILD 2026-12-29-g`; no SQL; one read added on `/api/call`, on a tap of the stars only; nothing on `/api/upload`).**
 
 - **#1098 — Accommodation is not locked while it is tested, and its benchmarks take the points' roles (29 Dec; handbook Part 367; ledger A244, A245, A246; `api/_lib/portal-core.js` (`accomLocks_`, `accomRoles_`, `accomPhoneEntries_`, `accommodationMine`, `bonusReport`), `public/mod/accom.js`, `public/mod/bonus.js`, the helper's accommodation cards and answers, tests; `BUILD 2026-12-29-p`; no SQL; nothing on `/api/upload` or `/api/call`).**
@@ -3002,8 +3004,6 @@ the old one (never delete: the history stays) and tells the owner.
 - **The helper's card is measured before a word is added to it** (28 Dec, Part 340). The language card rides as the third card of an answer only at 340 characters or under. Naming the converted screens took it to 375; two older sentences were shortened to make room and no fact was dropped. The ready answers have 420 each.
 
 ## 8. Waiting on someone
-
-- **The owner: do field officers get weekly stars too? (29 Dec; #1099, Part 368). Nothing to run.** An officer's stars are TODAY'S, so their two boxes (last week, this week) show points level and points only. A weekly officer star would be a new measure: say what it counts (for example customers talked to in the week against the average officer).
 
 - **The owner: field officers' accommodation amount (29 Dec; #1098, Part 367).** Each field officer whose team passes earns the amount: check *Payout for the week* before settling it. Nothing to run.
 
