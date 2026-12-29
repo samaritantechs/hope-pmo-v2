@@ -129,17 +129,17 @@ async function menuWalk(lang, page) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   let page = await open(ctx, '/?menu=1');
   await page.waitForFunction(() => !document.getElementById('langBtn').classList.contains('hide'));
-  check('3. the menu opens in English and the button says EN', await page.textContent('#langBtn') === 'EN', await page.textContent('#langBtn'));
+  check('3. the menu opens in English and the button offers SW', await page.textContent('#langBtn') === 'SW', await page.textContent('#langBtn'));
   await menuWalk('en', page);
   const enMenu = await read(page);
   await page.click('#langBtn'); await settle(page);
-  check('3a. one press is Swahili, kept under the name the portal uses', await page.textContent('#langBtn') === 'SW' && await page.evaluate(() => localStorage.getItem('hopeLang2')) === 'sw');
+  check('3a. one press is Swahili, kept under the name the portal uses', await page.textContent('#langBtn') === 'EN' && await page.evaluate(() => localStorage.getItem('hopeLang2')) === 'sw');
   got.sw['the menu after the press'] = await read(page);
   await page.click('#langBtn'); await settle(page);
   check('3b. and back again, the same words', JSON.stringify(await read(page)) === JSON.stringify(enMenu), [await read(page), enMenu]);
   await page.click('#langBtn'); await page.click('#out'); await page.reload();
   await page.waitForFunction(() => !document.getElementById('langBtn').classList.contains('hide')); await settle(page);
-  check('3c. the choice is remembered at the next open', await page.textContent('#langBtn') === 'SW', await page.textContent('#langBtn'));
+  check('3c. the choice is remembered at the next open', await page.textContent('#langBtn') === 'EN', await page.textContent('#langBtn'));
   await menuWalk('sw', page);
   await ctx.close();
 }
@@ -180,18 +180,18 @@ async function loanWalk(lang, page) {
 {
   const ctx = await browser.newContext({ viewport: { width: 380, height: 720 } });
   let page = await open(ctx, '/mkopo');
-  check('3d. the customer page opens in English', await page.textContent('#langBtn') === 'EN' && await page.title() === 'My Loan · HOPE', [await page.textContent('#langBtn'), await page.title()]);
+  check('3d. the customer page opens in English', await page.textContent('#langBtn') === 'SW' && await page.title() === 'My Loan · HOPE', [await page.textContent('#langBtn'), await page.title()]);
   await loanWalk('en', page);
   const enLoan = await read(page);
   await page.click('#langBtn'); await settle(page);
   got.sw['the loan after the press'] = await read(page);
-  check('3e. one press redraws the loan in Swahili', await page.textContent('#langBtn') === 'SW' && await page.title() === 'Mkopo Wangu · HOPE' && /Malipo yako/.test(got.sw['the loan after the press'].join('\n')) && /AMINA MFANO/.test(got.sw['the loan after the press'].join('\n')), got.sw['the loan after the press']);
+  check('3e. one press redraws the loan in Swahili', await page.textContent('#langBtn') === 'EN' && await page.title() === 'Mkopo Wangu · HOPE' && /Malipo yako/.test(got.sw['the loan after the press'].join('\n')) && /AMINA MFANO/.test(got.sw['the loan after the press'].join('\n')), got.sw['the loan after the press']);
   const figures = lines => (lines.join(' ').match(/TZS [0-9,]+/g) || []).join();
   check('3f. and the figures are the same', figures(enLoan) === figures(got.sw['the loan after the press']) && figures(enLoan).length > 10, [figures(enLoan), figures(got.sw['the loan after the press'])]);
   await page.click('#again'); await page.fill('#ref', '555'); await page.click('#langBtn'); await settle(page);
-  check('3g. what was typed stays typed when the language changes', await page.inputValue('#ref') === '555' && await page.textContent('#langBtn') === 'EN', await page.inputValue('#ref'));
+  check('3g. what was typed stays typed when the language changes', await page.inputValue('#ref') === '555' && await page.textContent('#langBtn') === 'SW', await page.inputValue('#ref'));
   await page.click('#langBtn'); await page.reload(); await settle(page);
-  check('3h. the choice is remembered', await page.textContent('#langBtn') === 'SW', await page.textContent('#langBtn'));
+  check('3h. the choice is remembered', await page.textContent('#langBtn') === 'EN', await page.textContent('#langBtn'));
   await page.fill('#ref', '');
   await loanWalk('sw', page);
   check('3i. nothing hangs off the side of a 380px phone', !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));

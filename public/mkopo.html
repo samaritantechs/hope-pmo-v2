@@ -81,7 +81,7 @@
   <header>
     <span class="mark" id="mark">H<img id="logo" class="hide" alt=""></span>
     <span><b id="brand">HOPE MICROCREDIT</b><span id="mine">My loan</span></span>
-    <button type="button" id="langBtn" class="langBtn" title="Lugha / Language">EN</button>
+    <button type="button" id="langBtn" class="langBtn" title="Lugha / Language">SW</button>
   </header>
   <div id="view"></div>
 </div>
@@ -107,7 +107,7 @@ function heading_(){
   document.documentElement.lang = LANG;
   document.title = L_('Mkopo Wangu · HOPE / My Loan · HOPE');
   $('mine').textContent = L_('Mkopo wangu / My loan');
-  $('langBtn').textContent = LANG === 'sw' ? 'SW' : 'EN';
+  $('langBtn').textContent = LANG === 'sw' ? 'EN' : 'SW';   // the language it switches to
 }
 $('langBtn').onclick = function(){ LANG = LANG === 'sw' ? 'en' : 'sw'; store('hopeLang2', LANG); heading_(); redraw(); };
 heading_();

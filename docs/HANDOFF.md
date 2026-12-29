@@ -21269,3 +21269,9 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **What moves with it:** last week's figures for Best of and the stars (Part 318) are kept at about 4:00 instead of 00:30; the portal still asks by itself when somebody opens it.
 
 **Said to the owner:** a phone that has not sent the weekend's calls by 4:00 is not counted until the admin locks the week again. **Not tried:** whether the host's timer fires on the live site is seen only on the first Monday (4 January); if it does not, the first screen opened after 4:00 locks the week.
+
+## Part 353 -- "The language button should be vice versa": it names the language a press gives (29 Dec 2026)
+
+**The order (29 Dec):** "The language button should be vice versa - when system is in swahili then user should see EN and vice versa".
+
+Since Part 344 the button read the language the screen was in (SW on a Swahili screen). It now reads the language a press gives: **EN** on a Swahili screen, **SW** on an English one. Five places: the portal's top bar, HOPE Calls (sign-in card and beside the search box, `CALL_BUILD 2026-12-29-c`), the Upload page, the front menu and the customer's HOPE Loan page. What a press does, what is remembered (`hopeLang2`) and the first language (English) are unchanged; the helper panel's own button already named the other language. The helper's language card says it (`admin-language-switch`, "SW/EN = the language you get"). The five kept language checks in `tools/browser-checks/` hold the new labels.

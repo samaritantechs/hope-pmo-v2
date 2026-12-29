@@ -51,10 +51,10 @@ const sent = (who, q) => K.pickCards(who, q).map(c => c.id);
 
 test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one press for Swahili, remembered, redrawn, asked first when something is typed', () => {
   const c = card(LANG_CARD), e = entry(LANG_ANSWER);
-  // the button is in the top bar and reads the language the screen is in
+  // the button is in the top bar and names the language a press gives (the owner, 29 Dec 2026)
   assert.match(CORE, /<button class="btn sm ghost" id="langBtn" title="Lugha \/ Language">/, 'the switch is a button of the top bar');
-  assert.ok(CORE.includes("var b = $('#langBtn'); if (b) b.textContent = (S.lang === 'sw') ? 'SW' : 'EN';"), 'it shows EN or SW');
-  assert.match(c.text, /^EN \/ SW sets the language: /);
+  assert.ok(CORE.includes("var b = $('#langBtn'); if (b) b.textContent = (S.lang === 'sw') ? 'EN' : 'SW';"), 'it names the language it switches to');
+  assert.match(c.text, /^SW\/EN = the language you get\. /);
   assert.match(c.text, /Portal: top bar \(/);
   assert.match(e.en.a, /^Press EN \/ SW: on the portal at the top, /); assert.match(e.sw.a, /^Bonyeza EN \/ SW: mfumoni ipo juu; /);
   // English opens first, one press gives Swahili, and the device remembers
@@ -88,11 +88,11 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   assert.match(LANGFILE, /w\.download = function \(blob, name\)/, 'and it rewrites the files the portal saves');
   // HOPE Calls carries the same cutter and its own button, on the sign-in card and beside the search box; the choice is the device's, as on the portal
   assert.ok(CALLPAGE.includes('/*LX-CALLS-BEGIN*/') && !/<script[^>]+src="[^"]*lang\.js/.test(CALLPAGE), 'HOPE Calls carries the cutter itself (nothing more for a phone to fetch)');
-  assert.ok(CALLPAGE.includes('<button type="button" class="langBtn onCard" title="Lugha / Language">EN</button>'), 'on the sign-in card');
-  assert.match(CALLPAGE, /<input id="listQ"[^\n]*<button type="button" class="langBtn" title="Lugha \/ Language">EN<\/button>/, 'beside the search box');
+  assert.ok(CALLPAGE.includes('<button type="button" class="langBtn onCard" title="Lugha / Language">SW</button>'), 'on the sign-in card');
+  assert.match(CALLPAGE, /<input id="listQ"[^\n]*<button type="button" class="langBtn" title="Lugha \/ Language">SW<\/button>/, 'beside the search box');
   assert.ok(CALLPAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'English first, the same remembered choice');
   // the Upload page loads the same file and has its own button, top right; the choice is the device's, as everywhere
-  assert.ok(UPLOAD.includes('<script src="/mod/lang.js"></script>') && UPLOAD.includes('<button type="button" id="langBtn" class="langBtn" title="Lugha / Language">EN</button>'), 'the Upload page loads it and has the button');
+  assert.ok(UPLOAD.includes('<script src="/mod/lang.js"></script>') && UPLOAD.includes('<button type="button" id="langBtn" class="langBtn" title="Lugha / Language">SW</button>'), 'the Upload page loads it and has the button');
   assert.ok(UPLOAD.includes("try { if (localStorage.getItem('hopeLang2') === 'sw') S.lang = 'sw'; }"), 'English first, the same remembered choice');
   assert.match(c.text, /HOPE Calls: sign-in, search box\. Upload, front menu, loan page: top right\. Printed letters and sent messages do not follow yet\./);
   assert.match(e.en.a, /HOPE Calls: sign-in card or search box; Upload, front menu, HOPE Loan page: top right\./);

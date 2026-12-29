@@ -355,7 +355,7 @@ test('HOPE CALLS CARRIES ITS OWN CUT OF IT; EVERY OTHER PAGE HAS THE SAME SWITCH
   // its switch: English first, the choice the portal keeps under the same name, on the sign-in card and beside the search box
   assert.ok(PAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'anything but a remembered Swahili is English');
   assert.match(PAGE, /b\.onclick = function\(\)\{\s*S\.lang = S\.lang === 'sw' \? 'en' : 'sw';\s*try \{ localStorage\.setItem\('hopeLang2', S\.lang\); \}[^\n]*\n\s*langShow_\(\);\s*if \(window\.LX && LX\.flip\) LX\.flip\(\);/, 'one press is kept and the screen is read again');
-  assert.equal((PAGE.match(/<button type="button" class="langBtn[^"]*" title="Lugha \/ Language">EN<\/button>/g) || []).length, 2, 'two buttons');
+  assert.equal((PAGE.match(/<button type="button" class="langBtn[^"]*" title="Lugha \/ Language">SW<\/button>/g) || []).length, 2, 'two buttons');
   for (const f of ['public/mkopo.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
   // the front page (29 Dec, Part 347) fetches it for its menu alone: the ordinary visit has gone on to HOPE Calls before anything is asked for
   const home = read('public/home.html');

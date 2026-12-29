@@ -1029,7 +1029,7 @@ else if (root) { root.LX = api; try { install(root); } catch (e) {   } }
 
 <div id="scrRegister" class="center hide">
   <div class="reg-card">
-    <button type="button" class="langBtn onCard" title="Lugha / Language">EN</button>
+    <button type="button" class="langBtn onCard" title="Lugha / Language">SW</button>
     <span class="reg-logo mark" id="regMark">
       <svg viewBox="0 0 64 64" aria-hidden="true"><text x="32" y="33" text-anchor="middle" font-size="21" font-weight="800" letter-spacing="-1.4" fill="#3B30E6">HOPE</text><path d="M18 38 A 14 14 0 0 0 46 38" fill="none" stroke="#3B30E6" stroke-width="5" stroke-linecap="round"/></svg>
     </span><img class="reg-logo hide" id="regLogo" alt="">
@@ -1100,7 +1100,7 @@ else if (root) { root.LX = api; try { install(root); } catch (e) {   } }
            owner, 12 Dec 2026. It let a leader's handset enter the HOPE Loan sandbox with an admin code; the portal keeps its own switch. -->
       <button type="button" class="logoutBtn hide" id="logoutBtn" title="Toka / Log out"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg></button>
     </div>
-    <div class="searchbar" style="margin:10px 0 0;display:flex;gap:8px"><input id="listQ" placeholder="Tafuta jina / namba&#x2026; (kwenye orodha zote)"><button type="button" class="langBtn" title="Lugha / Language">EN</button></div>
+    <div class="searchbar" style="margin:10px 0 0;display:flex;gap:8px"><input id="listQ" placeholder="Tafuta jina / namba&#x2026; (kwenye orodha zote)"><button type="button" class="langBtn" title="Lugha / Language">SW</button></div>
     <div class="tabs" id="tabs">
       <button data-v="today">Leo</button>
       <button data-v="tomorrow">Kesho</button>
@@ -2020,7 +2020,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-29-b';
+var CALL_BUILD = '2026-12-29-c';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2322,7 +2322,7 @@ $all('.regToggleBtn').forEach(function(b){
 /* THE LANGUAGE SWITCH (the owner, 28 Dec 2026: "multi language switch on top is one that works"): EN / SW beside the search box and on the sign-in card.
    The page opens in English and a press is remembered on this phone (the portal's own key). The words are the cutter's, in the head of this page. */
 function langShow_(){
-  var w = S.lang === 'sw' ? 'SW' : 'EN';
+  var w = S.lang === 'sw' ? 'EN' : 'SW';   // the language it switches to (the owner, 29 Dec 2026)
   Array.prototype.forEach.call(document.querySelectorAll('.langBtn'), function(b){ b.textContent = w; });
 }
 try { S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en'; } catch (e) { S.lang = 'en'; }

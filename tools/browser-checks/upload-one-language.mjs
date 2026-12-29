@@ -148,12 +148,12 @@ async function walk(lang, page) {
 
 const ctx = await browser.newContext({ viewport: { width: 900, height: 1000 }, acceptDownloads: true });
 let page = await open(ctx);
-check('3. the page opens in English and the button says EN', await page.textContent('#langBtn') === 'EN' && (await page.evaluate(() => document.documentElement.className)).includes('lx-en'), await page.textContent('#langBtn'));
+check('3. the page opens in English and the button offers SW', await page.textContent('#langBtn') === 'SW' && (await page.evaluate(() => document.documentElement.className)).includes('lx-en'), await page.textContent('#langBtn'));
 await walk('en', page);
 await page.click('#langBtn'); await settle(page);
-check('3a. one press is Swahili, kept under the name the portal uses', await page.textContent('#langBtn') === 'SW' && await page.evaluate(() => localStorage.getItem('hopeLang2')) === 'sw', await page.textContent('#langBtn'));
+check('3a. one press is Swahili, kept under the name the portal uses', await page.textContent('#langBtn') === 'EN' && await page.evaluate(() => localStorage.getItem('hopeLang2')) === 'sw', await page.textContent('#langBtn'));
 await page.reload(); await page.waitForFunction(() => window.XLSX); await settle(page);
-check('3b. the choice is remembered at the next open', await page.textContent('#langBtn') === 'SW', await page.textContent('#langBtn'));
+check('3b. the choice is remembered at the next open', await page.textContent('#langBtn') === 'EN', await page.textContent('#langBtn'));
 await walk('sw', page);
 
 /* ---- what is held ---- */

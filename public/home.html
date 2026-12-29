@@ -47,7 +47,7 @@
 <body>
 
 <div class="top">
-  <button type="button" id="langBtn" class="langBtn hide" title="Lugha / Language">EN</button>
+  <button type="button" id="langBtn" class="langBtn hide" title="Lugha / Language">SW</button>
   <div data-brandmark></div>
   <h1 data-brandname>HOPE MICROCREDIT CO. LTD</h1>
   <p>MKOPO CHAP CHAP &middot; PMO</p>
@@ -69,7 +69,7 @@ function load(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return
 /* ONE LANGUAGE AT A TIME (handbook Part 347). English first; EN / SW at the top gives Swahili and the device remembers, under the name the rest of the system uses.
    Only this menu loads the system's cutter (/mod/lang.js): the ordinary visit goes straight on to HOPE Calls and fetches nothing more for it. */
 window.S = { lang: load('hopeLang2') === 'sw' ? 'sw' : 'en' };       // the cutter reads it
-function langShow_(){ $('langBtn').textContent = S.lang === 'sw' ? 'SW' : 'EN'; }
+function langShow_(){ $('langBtn').textContent = S.lang === 'sw' ? 'EN' : 'SW'; }   // the language it switches to
 $('langBtn').onclick = function(){
   S.lang = S.lang === 'sw' ? 'en' : 'sw'; store('hopeLang2', S.lang); langShow_();
   if (window.LX && LX.flip) LX.flip();
