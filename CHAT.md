@@ -14,7 +14,7 @@ it falls behind the code.
 carry on. Do not ask the owner to repeat anything that is written here.**
 
 **As of 29 December 2026** — portal `BUILD 2026-12-29-n` · call app `CALL_BUILD 2026-12-29-f` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 363**.
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 364**.
 
 ---
 
@@ -2413,6 +2413,7 @@ the old one (never delete: the history stays) and tells the owner.
 
 ## 7. How the work is done here
 
+- **"Told", "answered" or "given" is written in a record only once the words are on the owner's screen (29 Dec 2026, ledger A242).** A progress note ("checking it", "merging it now") is not a report: the turn that finishes a matter says in plain words what changed, how to test it and what is still the owner's to say. A figure quoted to the owner is read from their SAVED settings, never from the code's starting values. Checking every message since 21 Dec found a question recorded as answered that never was, finished work never reported and the point weights quoted wrongly twice.
 - **One branch per chat.** After each squash merge the branch is restarted from `main`:
   `git fetch origin main && git checkout -B <branch> origin/main && git push --force-with-lease -u origin <branch>`.
 - **A pull request is opened ready, and merged as soon as `npm test` is green** (section 2). The
@@ -3041,7 +3042,7 @@ the old one (never delete: the history stays) and tells the owner.
 
 - **The owner: the weekly bonus (24 Dec; section 4, #1045; Part 322; ledger A188 to A190). Nothing to run: reload the portal once.** Cross-check the amounts table (*What each role can earn*) and say what to change.
 
-- **The owner: a camera on the Expected Defaulters cards for GMO, manager and bike (24 Dec; ledger A192). A question so far, not an order to build.** Answered: small effect if the pictures are shrunk, kept in file storage and fetched only when a card is opened. To settle before building: it changes the 19 Dec rule (no photo capture on customer cards except during imprest filling); midnight expiry, or the end of the next day so that someone can check them; the system's own live camera (date, name and place written on the picture) rather than pictures saved by a separate timestamp app.
+- **The owner: a camera on the Expected Defaulters cards for GMO, manager and bike (24 Dec; ledger A192). A question so far, not an order to build.** Answered on 29 Dec (promised on 24 Dec and not sent until then, ledger A242): small effect if the pictures are shrunk, kept in file storage and fetched only when a card is opened. To settle before building: it changes the 19 Dec rule (no photo capture on customer cards except during imprest filling); midnight expiry, or the end of the next day so that someone can check them; the system's own live camera (date, name and place written on the picture) rather than pictures saved by a separate timestamp app.
 
 - **The owner: the sales target is set (24 Dec; section 4, #1039; Part 317; ledger A183). Nothing to run:** the statement was run; all three stored rows read 25,000,000 a week, 100,000,000 a month and 5,000,000 a day. The week and month already read so before the first run; only the day's row was new, at the figure already in use, so no figure changed by it.
 
