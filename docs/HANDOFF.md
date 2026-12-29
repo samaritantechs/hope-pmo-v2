@@ -21441,3 +21441,13 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **4. Cost.** A locked week without the figure costs one more read of the initial sheets, kept a minute. Nothing on `/api/upload` or `/api/call`.
 
 **5. Checked.** `npm test` (a new test: the figure appears, nothing else moves, the card says the same, a failing read is blank). **Not tried on the live sites' data:** a chat has no access code.
+
+## Part 359 -- "replace the below level vocabulary": the star card says the level the person has this week (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A237). "at stars data - on top show current level b/se down you already said whats next level so replace the below level vocabulary and put what actually a persons level this week is".
+
+**2. What there was.** Under the star word the card named the level held or, before the first one, "below BRONZE" (Parts 302 and 305), while the line further down already names the next level and what it needs.
+
+**3. Built.** Before the first level the box reads "No level yet" / "Bado huna ngazi"; a level held is named as before. With no ladder, or a name held back, it stays silent. The helper's points card says the same. `CALL_BUILD 2026-12-29-e`; no SQL; nothing added to any door.
+
+**4. Checked.** `npm test`; the browser check `portal-call-stars`.
