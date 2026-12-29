@@ -724,9 +724,12 @@ test('the Done message says it in both languages, from the file\'s total, only w
   const i = src.indexOf('A DATE THE SYSTEM COULD NOT READ IS SAID');
   assert.ok(i > 0, 'the page carries the sentence');
   const block = src.slice(i, i + 1800);
-  assert.match(block, /res\.body\.unreadableDates && res\.body\.unreadableDates\.count/, 'only when a count is not zero');
+  // the message is built a piece a line since the page took the language switch (28 Dec): b is the answer the slicer summed
+  assert.match(src, /var b = res\.body, n_ = /, 'b is the file\'s summed answer');
+  assert.match(block, /if \(b\.unreadableDates && b\.unreadableDates\.count\) \{/, 'only when a count is not zero');
+  assert.match(block, /var bad = n_\(b\.unreadableDates\.count\)/);
   assert.match(block, /ANGALIA: tarehe /);
-  assert.match(block, /WARNING: '? ?\+? ?res\.body\.unreadableDates\.count|WARNING: ' \+ res\.body\.unreadableDates\.count/);
+  assert.match(block, /WARNING: ' \+ bad \+/);
   assert.match(block, /no date was guessed/);
   assert.match(block, /hakuna tarehe iliyokisiwa/);
 });

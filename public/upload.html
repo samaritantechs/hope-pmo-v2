@@ -10,6 +10,9 @@
      library arrives while the person picks their file; readWorkbook waits for it (xlsxReady_)
      and says so if it has not come, so nothing an upload does changed. -->
 <script defer id="xlsxLib" src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- ONE LANGUAGE AT A TIME (28 Dec 2026): the portal's own cutter draws every two-language text of this page in the one the EN / SW button below says. It changes
+     what is shown only: nothing that is read from a file or sent in an upload passes through it. Without this file the page works as before, both languages shown. -->
+<script src="/mod/lang.js"></script>
 <style>
   :root{--bg:#0B1120;--card:#131C2E;--line:#22304A;--txt:#E5EAF2;--mut:#8B9AB3;--b500:#3B82F6;--b600:#2563EB;--ok:#4ADE80;--bad:#F87171}
   *{box-sizing:border-box}
@@ -35,6 +38,8 @@
   /* A hint is tucked 8px up under the BOX above it (an input carries a bottom margin). Under a BUTTON, which carries none, that put the hint's first line
      behind the button's lower edge (seen in the SMS box's picture at a phone's width, 2 Dec 2026): after a button a hint stands clear. */
   button + .hint{margin-top:6px}
+  .langBtn{float:right;width:auto;min-width:52px;padding:7px 12px;background:transparent;border:1.5px solid var(--line);color:var(--txt);font-size:12.5px;line-height:1.2}
+  .langBtn:hover{background:var(--card)}
   .file-drop{border:1.5px dashed var(--line);border-radius:8px;padding:20px;text-align:center;cursor:pointer;margin-bottom:6px;font-size:13.5px;color:var(--mut)}
   .file-drop.has{border-color:var(--ok);color:var(--ok)}
   .ok-line{color:var(--ok);font-weight:700;font-size:13px;margin-bottom:8px}
@@ -60,6 +65,7 @@
 </head>
 <body>
 <div class="wrap">
+  <button type="button" id="langBtn" class="langBtn" title="Lugha / Language">EN</button>
   <div data-brandmark></div>
   <h1>HOPE PMO — Upload</h1>
   <p class="sub">Straight into Supabase. No Google Sheets in this path anymore. &middot;
@@ -157,7 +163,7 @@
       <input type="date" id="snapDate">
       <div class="hint" id="snapDateWd" style="margin-top:4px"></div>
       <div class="hint">The date this file's numbers are as-of — usually today.
-        <br><b>Kesho / tomorrow:</b> there is no separate "tomorrow" report. If you have the sheet
+        <br><b>Kesho (tomorrow):</b> there is no separate "tomorrow" report. If you have the sheet
         for tomorrow, upload it as <b>Expected — Today</b> with <b>tomorrow's date</b> here, and the
         Kesho tab reads it. If you never file ahead, leave it — Kesho simply stays empty.</div>
     </div>
@@ -189,7 +195,7 @@
         <option value="current">Current (ripoti ya mwisho wa siku / end-of-day final)</option>
         <option value="initial">Initial (ya asubuhi / the morning book)</option>
       </select>
-      <div class="hint"><b>Njia bora / best practice:</b> faili MOJA la jumla (defaulterSummary yenye
+      <div class="hint"><b>Njia bora:</b> faili MOJA la jumla (defaulterSummary yenye
         Options: all) &mdash; pakia hilo tu. AU chagua faili ZOTE 3 (default + expired + chronic) kwa
         pamoja kwenye kisanduku cha faili: kila faili linajitambulisha lenyewe, hakuna cha kuchagua,
         na zinajumlishwa kuwa ripoti moja. Tarehe ya faili inajaza kisanduku tu &mdash; unayochagua ndiyo inayohifadhiwa.
@@ -228,8 +234,9 @@
            days it is about, so asking the uploader to pick one as well would be a second
            answer to the same question -- and the one that gets it wrong. -->
       <div id="stampDateWrap">
-        <label>Tarehe ya ripoti / Report date <span style="font-weight:400">(the upload stamp, not the dates inside the file)</span></label>
+        <label>Tarehe ya ripoti / Report date</label>
         <input type="date" id="uploadDate">
+        <div class="hint" style="margin-top:4px">The upload stamp, not the dates inside the file.</div>
         <!-- THE WEEKDAY, SAID OUT LOUD. "14/08" and "15/08" look alike at one in the morning;
              "Ijumaa" and "Jumamosi" do not. The night this exists for: unassigned apps uploaded
              during the small hours of Saturday, meant as Friday's report -- the box had quietly
@@ -319,7 +326,7 @@
     <div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px">
       <label style="margin-bottom:4px">Company contacts (Google CSV)</label>
       <button type="button" id="contactsExportBtn">Pakua contacts za kampuni / Download company contacts</button>
-      <div class="hint">Kila aliyejisajili HOPE Calls — jina, namba (+255), wadhifa na timu.
+      <div class="hint">Kila aliyejisajili HOPE Calls — jina, namba (+255), wadhifa na timu. / Everyone registered on HOPE Calls: name, number (+255), role and team.<br>
         Import at contacts.google.com → Import, or straight on the new phone's Contacts app.
         Admin only.</div>
     </div>
@@ -358,6 +365,20 @@
 
 <script>
 var $ = function(id){ return document.getElementById(id); };
+
+// EN / SW: English first, one press for Swahili, remembered on the device under the same name as on the portal and HOPE Calls. /mod/lang.js reads S.lang.
+window.S = { lang: 'en' };
+try { if (localStorage.getItem('hopeLang2') === 'sw') S.lang = 'sw'; } catch (e) { /* no storage: English */ }
+function langShow_(){ $('langBtn').textContent = S.lang === 'sw' ? 'SW' : 'EN'; }
+$('langBtn').onclick = function(){
+  S.lang = S.lang === 'sw' ? 'en' : 'sw';
+  try { localStorage.setItem('hopeLang2', S.lang); } catch (e) { /* the press still changes this visit */ }
+  langShow_();
+  if (window.LX && LX.flip) LX.flip();
+};
+langShow_();
+// A heading or a label written into a downloaded report, in the language of the switch. Never a figure, a name or a cell of the data.
+function word_(s){ return (window.LX && LX.cut) ? LX.cut(s, S.lang) : s; }
 
 // Remember the API base + access code locally so this doesn't need retyping every upload.
 $('apiBase').value = localStorage.getItem('hopeApiBase') || '';
@@ -441,7 +462,7 @@ function setMode_(m){
     b.textContent = dl
       ? 'Kila safu inahesabiwa kwa siku yake yenyewe (' + dl + '). Safu iliyopo tayari haihifadhiwi mara mbili. / '
         + 'Each row counts under its OWN ' + dl + ' from the file, so a re-pulled report lands on the right days. '
-        + 'A row already in is matched on its own identity and not stored twice — "Badilisha yote" redoes a day wholesale, rows you removed from the file gone too.'
+        + 'A row already in is matched on its own identity and not stored twice — "Replace all" redoes a day wholesale, rows you removed from the file gone too.'
       : (BEHAVIOUR[TYPE_BEHAVIOUR[$('type').value]] || BEHAVIOUR.append || '');
   }
 }
@@ -771,11 +792,11 @@ function renderSmsGaps_(code, audience, exported, btn){
   if (!rows.length) { box.className = 'hide'; box.innerHTML = ''; smsFinish_(exported); return; }
 
   box.className = '';
-  box.innerHTML = '<div class="msg warn" style="margin:0 0 10px">' + rows.length
-    + ' number' + (rows.length > 1 ? 's are' : ' is') + ' missing for this audience — fill in what you '
-    + 'have, or download anyway and the rest fall back to PMO Recovery No.'
-    + ' / Namba ' + (rows.length > 1 ? 'kadhaa hazipo' : 'moja haipo') + ' — jaza ulizonazo, au pakua '
-    + 'hivyo hivyo na zilizobaki zitaenda kwa namba ya PMO Recovery.</div>'
+  box.innerHTML = '<div class="msg warn" style="margin:0 0 10px">'
+    + 'Namba ' + (rows.length > 1 ? rows.length + ' hazipo' : 'moja haipo') + ' — jaza ulizonazo, au pakua '
+    + 'hivyo hivyo na zilizobaki zitaenda kwa namba ya PMO Recovery. / '
+    + rows.length + ' number' + (rows.length > 1 ? 's are' : ' is') + ' missing for this audience — fill in what you '
+    + 'have, or download anyway and the rest fall back to PMO Recovery No.</div>'
     + rows.map(function(r){
         // A group (same officer, several teams) only ever asks for the phone once -- the name
         // is already known and shown right in the label, so there is nothing left to type twice.
@@ -981,30 +1002,30 @@ $('contactsExportBtn').onclick = function(){
    count exactly those four states by hand. */
 function saveCreditInfoXlsx_(d){
   var keys = d.keys || [];
-  var aoa = [d.headers].concat((d.rows || []).map(function(r){
+  var aoa = [d.headers.map(word_)].concat((d.rows || []).map(function(r){
     return keys.map(function(k){ var v = r[k]; return v == null ? '' : v; });
   }));
   var s = d.stats || {}, tot = s.totals || {};
   var summary = [
     ['CREDIT INFO REPORT'],
-    ['Imetolewa / Generated', eatToday_()],
-    ['Kitabu cha sasa / Current deck', d.asOf || '—'],
-    ['Msingi / Baseline', (d.baselineDate || '—') + (d.usedMondayBaseline ? ' (Jumatatu / Monday)' : ' (si Jumatatu / not Monday)')],
+    [word_('Imetolewa / Generated'), eatToday_()],
+    [word_('Kitabu cha sasa / Current deck'), d.asOf || '—'],
+    [word_('Msingi / Baseline'), (d.baselineDate || '—') + word_(d.usedMondayBaseline ? ' (Jumatatu / Monday)' : ' (si Jumatatu / not Monday)')],
     [],
-    ['Wateja / Customers', tot.customers || 0],
+    [word_('Wateja / Customers'), tot.customers || 0],
     ['Count 1-6', s.c16 || 0],
-    ['Deni la msingi / Baseline arrears', tot.initArr || 0],
-    ['Deni la sasa / Current arrears', tot.curArr || 0],
-    ['Kilichorejeshwa / Recovered', tot.recovered || 0],
+    [word_('Deni la msingi / Baseline arrears'), tot.initArr || 0],
+    [word_('Deni la sasa / Current arrears'), tot.curArr || 0],
+    [word_('Kilichorejeshwa / Recovered'), tot.recovered || 0],
     ['Success %', tot.success == null ? '—' : tot.success],
     [],
-    ['Hali / State', 'Wateja / Customers', 'Deni la sasa / Current', 'Kilichorejeshwa / Recovered'],
+    ['Hali / State', 'Wateja / Customers', 'Deni la sasa / Current', 'Kilichorejeshwa / Recovered'].map(word_),
   ].concat((s.byState || []).map(function(x){ return [x.state, x.customers, x.curArr, x.recovered]; }))
-   .concat([[], ['Mchambuzi / Analyst', 'Wateja', 'Deni la sasa', 'Kilichorejeshwa', 'Success %']])
+   .concat([[], ['Mchambuzi / Analyst', 'Wateja / Customers', 'Deni la sasa / Current', 'Kilichorejeshwa / Recovered', 'Success %'].map(word_)])
    .concat((s.byAnalyst || []).map(function(x){ return [x.analyst, x.customers, x.curArr, x.recovered, x.success]; }));
   if (!window.XLSX){ alert('Kisomaji cha Excel bado kinapakia — jaribu tena baada ya sekunde chache. / The spreadsheet library is still loading — try again in a few seconds.'); return; }
   var wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), 'Muhtasari');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summary), S.lang === 'sw' ? 'Muhtasari' : 'Summary');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Credit info');
   saveBytes_('credit-info-' + eatToday_() + '.xlsx',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -1810,69 +1831,70 @@ $('go').addEventListener('click', function(){
       var zeroRows = res.body && (res.body.inserted === 0) && !res.body.duplicates;
       if (res.status >= 200 && res.status < 300 && res.body.ok !== false && !zeroRows){
         msg.className = 'msg ok';
-        msg.textContent = 'Done — ' + res.body.inserted + ' row(s) into ' + res.body.table + '.'
+        /* ONE PIECE A LINE, each written whole: the page's language switch reads every piece by itself. */
+        var b = res.body, n_ = function(x){ return Number(x).toLocaleString('en-US'); };
+        var sameLine = b.sameAsToday
+          ? '\n\u26A0 ANGALIA: ' + b.sameAsToday + ' kati ya wateja hawa tayari wapo kwenye '
+            + 'ripoti nyingine ya Expected ya tarehe hii. Leo na Kesho zitaonyesha watu wale wale. '
+            + 'Hakikisha umepakia faili sahihi kwa kila siku. /'
+            + '\n\u26A0 WARNING: these are almost the same customers as the other Expected report for '
+            + 'this date. Leo and Kesho will show the same people, and one day will go uncalled.'
+          : '';
+        /* THE ABNORMAL-PAYMENTS COUNT, ADDED UP RATHER THAN READ OFF ONE SLICE.
+           `receivedAbnormal` is undefined for every upload type except received payments, and
+           a number (0 or more) for that one -- checked with !== undefined rather than truthy
+           so a file with genuinely NONE still gets its sentence. sendInSlices_ has already
+           summed it across every slice by the time this runs, so this is the whole file's
+           count even when the file went in as a dozen separate requests. */
+        var oddLine = '';
+        if (b.receivedAbnormal !== undefined) {
+          oddLine = b.receivedAbnormal
+            ? '\n' + b.receivedAbnormal + ' of these payments are irregular (not a multiple of TZS '
+              + n_(b.receivedStep || 500) + ') and are now flagged on the Abnormal Payments screen and the dashboard. No separate abnormal sheet is needed.'
+            : '\nNone of these payments are irregular by the multiples rule. The Abnormal Payments '
+              + 'screen works itself out from this table, so there is nothing else to upload.';
+        }
+        /* PAYMENTS STORED ONCE -- "i randomly upload received payments, so sometimes they are
+           duplicate we shouldnt store duplicates". `duplicates` is the whole file's count,
+           summed across slices like receivedAbnormal; a number only on a payments upload. */
+        var twiceLine = b.duplicates
+          ? '\n\u2713 ' + n_(b.duplicates) + ' malipo tayari yalikuwemo (transaction ile ile) \u2014 hayakuhifadhiwa mara mbili. / '
+            + n_(b.duplicates) + ' payment(s) were already in the book (same transaction) and were NOT stored twice.'
+          : '';
+        var nothingNew = (b.duplicates && b.inserted === 0) ? '\nNothing in this file was new.' : '';
+        /* A DATE THE SYSTEM COULD NOT READ IS SAID, NOT DROPPED IN SILENCE. The cell was stored empty (or, where the sheet needs a
+           date, as the day of this upload); nothing is guessed. */
+        var dateLine = '';
+        if (b.unreadableDates && b.unreadableDates.count) {
+          var bad = n_(b.unreadableDates.count), eg = (b.unreadableDates.examples || []).map(function(x){ return '\u201C' + x + '\u201D'; }).join(', ');
+          dateLine = '\n\u26A0 ANGALIA: tarehe ' + bad + ' kwenye faili hii hazikusomeka (mfano: ' + eg + ').'
+            + ' Hazikuhifadhiwa kama zilivyoandikwa (zimebaki tupu, au ni siku ya upload pale ripoti inapohitaji tarehe) \u2014 hakuna tarehe iliyokisiwa. Angalia safu za tarehe za faili. /'
+            + '\n\u26A0 WARNING: ' + bad + ' date(s) in this file could NOT be read (for example ' + eg + ').'
+            + ' They were NOT stored as written (left empty, or the day of this upload where the sheet needs a date) and no date was guessed. Check the file\u2019s date columns.';
+        }
+        var listLine = b.followupSynced
+          ? '\nOfficers\u2019 working list rebuilt: ' + b.followupSynced + ' customer(s) now visible in the app\u2019s Def / Exp / Chr tabs.'
+          : '';
+        /* THE DECK TOTALS, SAID EITHER WAY. A day whose totals were not added up is read
+           live by every report, which is correct but slower -- and on 5 September a single
+           unbuilt day put thirty-one full aggregates on the database at once. The upload
+           used to say nothing at all when the build did not happen. It says so now, and
+           names the one line that fixes it. */
+        var totalsLine = '';
+        if (b.deckTotals && b.deckTotals.built === false) {
+          totalsLine = b.deckTotals.why === 'no-time'
+            ? '\n\u26A0 Jumla za deki la ' + b.deckTotals.date + ' hazikuhesabiwa (muda wa upload uliisha) \u2014 ripoti zitasoma polepole hadi zihesabiwe. /'
+              + '\n\u26A0 The deck totals for ' + b.deckTotals.date + ' were NOT built (the upload ran out of clock -- usually the next upload of this date builds them). Reports will read that day live until they are.'
+            : '\n\u26A0 Jumla za deki la ' + b.deckTotals.date + ' hazikuhesabiwa (ilishindikana) \u2014 ripoti zitasoma polepole hadi zihesabiwe. /'
+              + '\n\u26A0 The deck totals for ' + b.deckTotals.date + ' were NOT built (the build was tried and failed). Reports will read that day live until they are.';
+          totalsLine += '\nSQL editor: select * from public.build_deck_totals_recent(60000, 10, 7);';
+        }
+        msg.textContent = 'Done — ' + b.inserted + ' row(s) into ' + b.table + '.'
           + (joinedNote ? '\n' + joinedNote : '')
           // "Inserted 412" never said whether a second upload of the same file doubles the
           // figures or corrects them. The server now answers that with every upload.
-          + (res.body.behaviour ? '\n' + res.body.behaviour.text : '')
-          + (res.body.sameAsToday
-              ? '\n\u26A0 ANGALIA: ' + res.body.sameAsToday + ' kati ya wateja hawa tayari wapo kwenye '
-                + 'ripoti nyingine ya Expected ya tarehe hii. Leo na Kesho zitaonyesha watu wale wale. '
-                + 'Hakikisha umepakia faili sahihi kwa kila siku.'
-                + '\n\u26A0 WARNING: these are almost the same customers as the other Expected report for '
-                + 'this date. Leo and Kesho will show the same people, and one day will go uncalled.'
-              : '')
-          /* THE ABNORMAL-PAYMENTS COUNT, ADDED UP RATHER THAN READ OFF ONE SLICE.
-             `receivedAbnormal` is undefined for every upload type except received payments, and
-             a number (0 or more) for that one -- checked with !== undefined rather than truthy
-             so a file with genuinely NONE still gets its sentence. sendInSlices_ has already
-             summed it across every slice by the time this runs, so this is the whole file's
-             count even when the file went in as a dozen separate requests. */
-          + (res.body.receivedAbnormal !== undefined
-              ? '\n' + (res.body.receivedAbnormal
-                  ? res.body.receivedAbnormal + ' of these payments are irregular (not a multiple of TZS '
-                    + (res.body.receivedStep || 500).toLocaleString('en-US') + ') and are now flagged on the '
-                    + 'Abnormal Payments screen and the dashboard. No separate abnormal sheet is needed.'
-                  : 'None of these payments are irregular by the multiples rule. The Abnormal Payments '
-                    + 'screen works itself out from this table, so there is nothing else to upload.')
-              : '')
-          /* PAYMENTS STORED ONCE -- "i randomly upload received payments, so sometimes they are
-             duplicate we shouldnt store duplicates". `duplicates` is the whole file's count,
-             summed across slices like receivedAbnormal; a number only on a payments upload. */
-          + (res.body.duplicates
-              ? '\n\u2713 ' + res.body.duplicates.toLocaleString('en-US') + ' malipo tayari yalikuwemo (transaction ile ile) '
-                + '\u2014 hayakuhifadhiwa mara mbili. / ' + res.body.duplicates.toLocaleString('en-US')
-                + ' payment(s) were already in the book (same transaction) and were NOT stored twice.'
-                + (res.body.inserted === 0 ? ' Nothing in this file was new.' : '')
-              : '')
-          /* A DATE THE SYSTEM COULD NOT READ IS SAID, NOT DROPPED IN SILENCE. The cell was stored empty (or, where the sheet needs a
-             date, as the day of this upload); nothing is guessed. */
-          + (res.body.unreadableDates && res.body.unreadableDates.count
-              ? '\n\u26A0 ANGALIA: tarehe ' + res.body.unreadableDates.count.toLocaleString('en-US') + ' kwenye faili hii hazikusomeka'
-                + ' (mfano: ' + (res.body.unreadableDates.examples || []).map(function(x){ return '\u201C' + x + '\u201D'; }).join(', ') + ').'
-                + ' Hazikuhifadhiwa kama zilivyoandikwa (zimebaki tupu, au ni siku ya upload pale ripoti inapohitaji tarehe) \u2014 hakuna tarehe iliyokisiwa. Angalia safu za tarehe za faili.'
-                + '\n\u26A0 WARNING: ' + res.body.unreadableDates.count.toLocaleString('en-US') + ' date(s) in this file could NOT be read (for example '
-                + (res.body.unreadableDates.examples || []).map(function(x){ return '\u201C' + x + '\u201D'; }).join(', ') + ').'
-                + ' They were NOT stored as written (left empty, or the day of this upload where the sheet needs a date) and no date was guessed. Check the file\u2019s date columns.'
-              : '')
-          + (res.body.followupSynced ? '\nOfficers\u2019 working list rebuilt: ' + res.body.followupSynced
-              + ' customer(s) now visible in the app\u2019s Def / Exp / Chr tabs.' : '')
-          /* THE DECK TOTALS, SAID EITHER WAY. A day whose totals were not added up is read
-             live by every report, which is correct but slower -- and on 5 September a single
-             unbuilt day put thirty-one full aggregates on the database at once. The upload
-             used to say nothing at all when the build did not happen. It says so now, and
-             names the one line that fixes it. */
-          + (res.body.deckTotals && res.body.deckTotals.built === false
-              ? '\n\u26A0 Jumla za deki la ' + res.body.deckTotals.date + ' hazikuhesabiwa'
-                + (res.body.deckTotals.why === 'no-time' ? ' (muda wa upload uliisha)' : ' (ilishindikana)')
-                + ' \u2014 ripoti zitasoma polepole hadi zihesabiwe.'
-                + '\n\u26A0 The deck totals for ' + res.body.deckTotals.date + ' were NOT built'
-                + (res.body.deckTotals.why === 'no-time'
-                    ? ' (the upload ran out of clock -- usually the next upload of this date builds them)'
-                    : ' (the build was tried and failed)')
-                + '. Reports will read that day live until they are. To build them now, run in'
-                + ' the SQL editor:  select * from public.build_deck_totals_recent(60000, 10, 7);'
-              : '')
+          + (b.behaviour ? '\n' + b.behaviour.text : '')
+          + sameLine + oddLine + twiceLine + nothingNew + dateLine + listLine + totalsLine
           + (res.body.message ? '\n' + res.body.message : '');
         loadStatus();          // tick this report off the list without a reload
         /* THE REGISTER REPAIR, AS ITS OWN REQUEST.

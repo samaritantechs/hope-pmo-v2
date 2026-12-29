@@ -149,7 +149,8 @@ export function htmlRuns(markup, add) {
       if (!t.close) for (const a of t.attrs || []) {
         if (a.value == null) continue;
         const btn = a.name === 'value' && t.name === 'input' && (t.attrs || []).some((x) => x.name === 'type' && /^(button|submit|reset)$/i.test(x.value || ''));
-        if (SHOWN_ATTR.has(a.name) || btn) add('attr:' + a.name, decodeEntities(a.value));
+        const group = a.name === 'label' && (t.name === 'optgroup' || t.name === 'option');      // the heading of a group in a list is shown too
+        if (SHOWN_ATTR.has(a.name) || btn || group) add('attr:' + a.name, decodeEntities(a.value));
       }
     } else if (t.type === 'comment') { /* read through */ } else end();
   }
@@ -196,6 +197,7 @@ export function sourceFiles(root) {
   const walk = (d, f) => { for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p, f); else if (f(p)) out.push(p); } };
   walk(path.join(root, 'public/mod'), (f) => /\.js$/.test(f) && !/hopeai-report\.js$|[\\/]lang\.js$/.test(f));
   out.push(path.join(root, 'public/brand.js'));
+  out.push(path.join(root, 'public/upload.html'));
   walk(path.join(root, 'api'), (f) => /\.js$/.test(f) && !/annual-holders-data\.js$|claudian-knowledge\.js$|claudian-cards-data\.js$|claudian-data\.js$|claudian-people\.js$|claudian-faq-keys\.js$|api[\\/]ingest\.js$/.test(f));
   out.push(path.join(root, 'server.js'));
   return out;

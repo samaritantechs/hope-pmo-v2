@@ -356,7 +356,14 @@ test('HOPE CALLS CARRIES ITS OWN CUT OF IT; THE UPLOAD PAGE AND THE TWO FUNCTION
   assert.ok(PAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'anything but a remembered Swahili is English');
   assert.match(PAGE, /b\.onclick = function\(\)\{\s*S\.lang = S\.lang === 'sw' \? 'en' : 'sw';\s*try \{ localStorage\.setItem\('hopeLang2', S\.lang\); \}[^\n]*\n\s*langShow_\(\);\s*if \(window\.LX && LX\.flip\) LX\.flip\(\);/, 'one press is kept and the screen is read again');
   assert.equal((PAGE.match(/<button type="button" class="langBtn[^"]*" title="Lugha \/ Language">EN<\/button>/g) || []).length, 2, 'two buttons');
-  for (const f of ['public/upload.html', 'public/mkopo.html', 'public/home.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
+  for (const f of ['public/mkopo.html', 'public/home.html', 'public/dashboard.html']) assert.equal(/lang\.js|\bLX\./.test(read(f)), false, f + ' does not load the file');
+  // the Upload page loads it too (28 Dec): its own EN / SW, the same remembered choice, and nothing of an upload passes through it
+  const up = read('public/upload.html');
+  assert.match(up, /<script src="\/mod\/lang\.js"><\/script>[\s\S]*<style>/, 'loaded in the head, before anything is drawn');
+  assert.ok(up.includes("try { if (localStorage.getItem('hopeLang2') === 'sw') S.lang = 'sw'; }"), 'anything but a remembered Swahili is English');
+  assert.match(up, /\$\('langBtn'\)\.onclick = function\(\)\{\s*S\.lang = S\.lang === 'sw' \? 'en' : 'sw';\s*try \{ localStorage\.setItem\('hopeLang2', S\.lang\); \}/);
+  assert.equal((up.match(/fetch\(apiBase \+ '\/api\/upload'/g) || []).length, 1, 'one place still posts an upload');
+  assert.equal(/\bLX\./.test(up.slice(up.indexOf('function sendInSlices_('), up.indexOf('function sendInSlices_(') + 4000)), false, 'and it asks nothing of the cutter');
   for (const f of ['api/call.js', 'api/upload.js', 'api/portal.js', 'api/_lib/call-core.js', 'api/_lib/portal-core.js', 'server.js']) {
     if (!fs.existsSync(path.join(ROOT, f))) continue;
     assert.equal(/language-cut|mod\/lang\.js|by-hand\.json/.test(read(f)), false, f + ' knows nothing of the cutter: the server writes its messages as before, and they are cut on the page');
@@ -368,7 +375,7 @@ test('WHAT THE PAGE READS BACK IS NOT A WORD OF A LANGUAGE, and the file knows e
   const app = read('public/app.html');
   assert.match(app, /var open = document\.getElementById\('soState'\)\.classList\.contains\('ok'\);/, 'the system-open chip is read by its colour, not by the word on it');
   assert.match(app, /var shown = document\.getElementById\('hlState'\)\.classList\.contains\('ok'\);/, 'the helpline chip too');
-  const pages = ['public/app.html', ...fs.readdirSync(path.join(ROOT, 'public/mod')).filter((f) => f.endsWith('.js') && f !== 'lang.js' && f !== 'claudian.js').map((f) => 'public/mod/' + f)];
+  const pages = ['public/app.html', 'public/upload.html', ...fs.readdirSync(path.join(ROOT, 'public/mod')).filter((f) => f.endsWith('.js') && f !== 'lang.js' && f !== 'claudian.js').map((f) => 'public/mod/' + f)];
   for (const f of pages) {
     assert.equal(/\.(textContent|innerText)\s*(===|==|!==|!=)\s*['"]/.test(read(f)), false, f + ': a drawn text is compared with a written one; it is cut to the switch\'s language before anybody reads it back');
     assert.equal(/\.(textContent|innerText)\.(indexOf|includes|startsWith|endsWith|match)\(\s*['"\/]/.test(read(f)), false, f + ': a drawn text is searched for a written one');

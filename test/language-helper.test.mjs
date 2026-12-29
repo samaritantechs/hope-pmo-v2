@@ -91,12 +91,14 @@ test('THE LANGUAGE SWITCH TEACHING SAYS WHAT THE PAGE DOES: English first, one p
   assert.ok(CALLPAGE.includes('<button type="button" class="langBtn onCard" title="Lugha / Language">EN</button>'), 'on the sign-in card');
   assert.match(CALLPAGE, /<input id="listQ"[^\n]*<button type="button" class="langBtn" title="Lugha \/ Language">EN<\/button>/, 'beside the search box');
   assert.ok(CALLPAGE.includes("S.lang = localStorage.getItem('hopeLang2') === 'sw' ? 'sw' : 'en';"), 'English first, the same remembered choice');
-  assert.ok(!UPLOAD.includes('mod/lang.js'), 'the Upload page does not load it yet');
-  assert.match(c.text, /HOPE Calls: sign-in card and beside the search box\. Upload, printed letters and sent messages do not follow yet\./);
-  assert.match(e.en.a, /in HOPE Calls on the sign-in card or beside the search box\./);
-  assert.match(e.en.a, /Upload, printed letters and sent messages do not follow yet\./);
-  assert.match(e.sw.a, /kwenye HOPE Calls ipo kwenye kadi ya kuingia au kando ya kisanduku cha kutafuta\./);
-  assert.match(e.sw.a, /Upload, barua za kuchapisha na ujumbe unaotumwa bado\./);
+  // the Upload page loads the same file and has its own button, top right; the choice is the device's, as everywhere
+  assert.ok(UPLOAD.includes('<script src="/mod/lang.js"></script>') && UPLOAD.includes('<button type="button" id="langBtn" class="langBtn" title="Lugha / Language">EN</button>'), 'the Upload page loads it and has the button');
+  assert.ok(UPLOAD.includes("try { if (localStorage.getItem('hopeLang2') === 'sw') S.lang = 'sw'; }"), 'English first, the same remembered choice');
+  assert.match(c.text, /HOPE Calls: sign-in card and beside the search box\. Upload: top right\. Printed letters and sent messages do not follow yet\./);
+  assert.match(e.en.a, /in HOPE Calls on the sign-in card or beside the search box, on Upload at the top right\./);
+  assert.match(e.en.a, /Printed letters and sent messages do not follow yet\./);
+  assert.match(e.sw.a, /kwenye HOPE Calls ipo kwenye kadi ya kuingia au kando ya kisanduku cha kutafuta; Upload: juu kulia\./);
+  assert.match(e.sw.a, /Barua za kuchapisha na ujumbe unaotumwa bado\./);
   // the owner's loan words: the helper names exactly the words of the list, in the list's order, in both languages
   assert.ok(LOAN.length >= 2, 'the loan words are read');
   const said = LOAN.slice(0, -1).join(', ');
