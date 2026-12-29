@@ -6776,8 +6776,22 @@ async function leaderReportsCompute_(db, user, args, nowMs) {
 /** The column word a role maps to (leaderColumnOf_, the one rule every leader-role reading in this file already trusts) back to the
     label a benchmark is set under -- the same canonical forms roleColumnOf's own alias table already answers to, so "BRANCH MANAGER"
     and "MANAGER" share one benchmark, and "C. ANALYST" and "CREDIT ANALYST" share another, without a second alias table here. */
-const ACCOM_ROLE_LABEL = { opm: 'OPM', recovery: 'RECOVERY OFFICER', gmo: 'GMO', manager: 'MANAGER', credit: 'CREDIT ANALYST', expected: 'EXPECTED OFFICER', bike: 'BIKE OFFICER' };
+/* MORE ROLES (handbook Part 366; the owner, 29 Dec 2026: "I need more roles at Accommodation benchmark"): PMO Collection and Legal take part by the same rule as the others -- judged on the teams Teams & Staff names
+   them on, the access code winning where it names the team, as on the Teams screen. */
+const ACCOM_ROLE_LABEL = { opm: 'OPM', recovery: 'RECOVERY OFFICER', gmo: 'GMO', manager: 'MANAGER', credit: 'CREDIT ANALYST', expected: 'EXPECTED OFFICER', bike: 'BIKE OFFICER', collection: PMO_ROLE_DEFAULT, legal: 'LEGAL' };
 function accomRoleLabel_(col) { return ACCOM_ROLE_LABEL[col] || null; }
+/** The column a signed-in person is judged on, from their access code's role. */
+function accomColumnOf_(role, settings) {
+  return leaderColumnOf_(role) || (isPmoRole(role, settings[PMO_ROLE_KEY]) ? 'collection' : isLegalRole(role, settings[LEGAL_ROLE_KEY]) ? 'legal' : null);
+}
+/** Teams & Staff as the accommodation reads it: readTeamsAll lays the Collection codes on already; the lawyers' codes fill the Legal column here, by the Teams screen's own rule. */
+async function accomTeams_(db, cols) {
+  const sheet = await readTeamsAll(db);
+  if (!cols.includes('legal')) return sheet;
+  const [codes, settings] = await Promise.all([readCodesAll(db), readSettings(db)]);
+  const by = portfolioByTeam_(codes, r => isLegalRole(r, settings[LEGAL_ROLE_KEY]));
+  return sheet.map(t => { const hit = by.get(String(t.team || '').trim().toUpperCase()); return hit ? { ...t, legal: hit.name } : t; });
+}
 /** The table is not there yet (db/RUN-ME-104 not run): PostgREST says "could not find the table ... in the schema cache", Postgres
     "relation ... does not exist" -- the exact test writeoff.js's own tableMissing already uses for the same reason (a constraint
     failure can also name the table, so the NAME alone is not enough; these two phrases are not said for any other kind of failure
@@ -6820,10 +6834,11 @@ async function accomHeldThen_(db, teams, col, name, week) {
     leader with no teams, or a week with no figures, reads as "not measured", the same as the stars card reads it, never a false
     pass or fail. THE WEEK IS THE WHOLE WEEK (lastWeekTeamRows_): a record written before it ended is worked out again first. */
 async function accommodationMine(db, user, args, nowMs) {
-  const col = user && leaderColumnOf_(user.role);
+  const settings = await readSettings(db);
+  const col = user && accomColumnOf_(user.role, settings);
   const label = col && accomRoleLabel_(col);
   if (!label) return { enrolled: false };
-  const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
+  const stored = settings[ACCOM_BENCH_KEY];
   const bench = accomBenchForRole(stored, label);
   const week = accomWeekOf(nowMs);
   // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): the leader's own tab and Finance's list say the same thing.
@@ -6850,7 +6865,7 @@ async function accommodationMine(db, user, args, nowMs) {
   }
   if (!bench) return { enrolled: false, role: label };
   const all = (user.teams && user.teams.length) ? user.teams : null;
-  const teams = all && await accomHeldThen_(db, all, col, user.name || '', week);
+  const teams = all && (col === 'legal' ? all : await accomHeldThen_(db, all, col, user.name || '', week));
   // nothing left: every team they hold now was somebody else's that week, so there is nothing to judge
   const none = !!teams && !teams.length;
   const [whole, earlyGot] = await Promise.all([
@@ -6863,7 +6878,7 @@ async function accommodationMine(db, user, args, nowMs) {
   const judged = accomMet(perf, bench);
   // Leadership onboarding (Part 219): a leader "blocked" by it reads met:false here regardless of their own figures, never a silent
   // pass -- the same one call Finance's own report makes for this exact pair, so neither screen can ever disagree about why.
-  const { by: onb } = await onboardingStatuses_(db, [{ col, name: user.name || '' }], nowMs);
+  const { by: onb } = await onboardingStatuses_(db, TEAM_ROLE_COLS.includes(col) ? [{ col, name: user.name || '' }] : [], nowMs);
   const onboarding = onb.get(col + '|' + (user.name || '')) || { state: 'exempt', startDay: null, deadline: null };
   const read = whole.ok && earlyGot.ok;
   const blocked = onboarding.state === 'blocked';
@@ -6883,8 +6898,9 @@ async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } 
   const week = w.weekOf, older = week < w.lastFull;
   const cols = Object.keys(benchByRole);
   if (!cols.length) return { rows: [], weekOk: true };
-  const [sheet, held] = await Promise.all([readTeamsAll(db), week < w.thisWeek ? readHolders(db, w.weekEnd, w.weekEnd) : null]);
-  const teamRows = pointsTeamsThen_(sheet, held, w.weekEnd);
+  const [sheet, held] = await Promise.all([accomTeams_(db, cols), week < w.thisWeek ? readHolders(db, w.weekEnd, w.weekEnd) : null]);
+  // a past week is its holders' then, PMO Collection's too; the Legal column keeps the lawyers' codes of today (the record of holders does not know the codes' lawyers)
+  const teamRows = pointsTeamsThen_(sheet, held, w.weekEnd, POINTS_LEADER_COLS);
   const teamBy = {};
   for (const t of teamRows) teamBy[K(t.team)] = t;
   const entries = [];
@@ -6913,7 +6929,8 @@ async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } 
   }
   const [wholes, onboard, earlyGot] = await Promise.all([
     older ? entries.map(() => kept) : again ? entries.map(() => again) : Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
-    onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), judgedAt),
+    // the onboarding letter is asked of the seven on the teams sheet only (PMO Collection and Legal are not on that list, so are never held back by it)
+    onboardingStatuses_(db, entries.filter(e => TEAM_ROLE_COLS.includes(e.col)).map(e => ({ col: e.col, name: e.name })), judgedAt),
     // EARLY COLLECTION (handbook Part 355): one read of the week's initial sheets for everybody listed, the points' own reading
     entries.length ? earlyRead_(db, week, addDaysKey(week, 4)) : { ok: true, rows: [], adj: null },
   ]);
@@ -7221,7 +7238,7 @@ function pointsTeamsThen_(teamRows, held, on, cols = TEAM_ROLE_COLS) {
 /* THE PMO COLLECTION OFFICER IS A LEADER OF THE POINTS TOO (handbook Part 324). The owner, 26 Dec 2026: "The last column of teams and staff table is PMO COLLECTION!" The points read a leader off the seven columns a
    team's own row is typed with (TEAM_ROLE_COLS). The eighth, Collection, lives on the access code and is laid over the sheet by readTeamsAll (overlayCodes_), so the rows read here already name the officer on each
    team, and the record of holders keeps who it was (HOLDER_ROLES names it). So the officer's week is their teams' three results, as every other leader's: the same rule read off one more column, never a rule of its
-   own. ONLY THE POINTS: Weekly Accommodation, the onboarding letter, Best of and the Performance watch keep their own lists (nobody asked for those), which is why the seven stay the default everywhere else. */
+   own. The points first; Weekly Accommodation too since Part 366 (the owner asked). The onboarding letter, Best of and the Performance watch keep their own lists, which is why the seven stay the default elsewhere. */
 const POINTS_LEADER_COLS = TEAM_ROLE_COLS.concat(['collection']);
 /** The role a column's leader is listed and laddered under: Accommodation's own label for the seven, the PMO role's own name for the Collection column (points.js lists it; pointsPmoOffice halves its money). */
 const pointsRoleLabel_ = col => (col === 'collection' ? PMO_ROLE_DEFAULT : accomRoleLabel_(col));

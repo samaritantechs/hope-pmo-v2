@@ -596,3 +596,38 @@ test('THE TOTAL ROW averages the percentages over the rows that were measured, a
   assert.equal(t.amount, 16, 'money is still added');
   assert.equal(pc('sales').get(t), '~75.0', 'and the column draws its own total as it arrives');
 });
+
+/* ---------------- more roles: PMO Collection and Legal (handbook Part 366; the owner, 29 Dec 2026: "I need more roles at Accommodation benchmark") ---------------- */
+test('PMO COLLECTION AND LEGAL are on the benchmark card, listed once they have a benchmark, and see their own week: the officer the access codes name on the team', async () => {
+  const b = { sales: 80, collection: 80, recovery: 80, amount: 30000 };
+  const db = fakeDb(book({
+    settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ 'PMO COLLECTION': b, LEGAL: { ...b, amount: 20000 } }) }],
+    access_codes: [{ code: 'PC', name: 'PETER COLLECTOR', role: 'PMO COLLECTION', teams: ['KONGOWE'] }, { code: 'LW', name: 'LAILA LAWYER', role: 'LEGAL', teams: ['MBEZI'] }],
+    performance_records: ['KONGOWE', 'MBEZI'].flatMap(t => [PM('sales', t, 90, 100), PM('collection', t, 90, 100), PM('recovery', t, 90, 100)]),
+  }));
+  const card = await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW);
+  assert.deepEqual(card.roles.slice(-2), ['PMO COLLECTION', 'LEGAL']);
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.deepEqual(r.rows.map(x => [x.role, x.name, x.teams, x.met, x.amount]).sort(),
+    [['LEGAL', 'LAILA LAWYER', 'MBEZI', true, 20000], ['PMO COLLECTION', 'PETER COLLECTOR', 'KONGOWE', true, 30000]]);
+  const mine = user => portalApi(db, { tabs: ['accom'], ...user }, 'accommodationMine', {}, NOW);
+  const peter = await mine({ code: 'PC', name: 'PETER COLLECTOR', role: 'PMO COLLECTION', teams: ['KONGOWE'] });
+  const laila = await mine({ code: 'LW', name: 'LAILA LAWYER', role: 'LEGAL', teams: ['MBEZI'] });
+  assert.deepEqual([peter.enrolled, peter.role, peter.met], [true, 'PMO COLLECTION', true]);
+  assert.deepEqual([laila.enrolled, laila.role, laila.met], [true, 'LEGAL', true]);
+});
+
+test('A PAST WEEK IS ITS PMO COLLECTION OFFICER\'S THEN, and no PMO Collection officer is held back by the onboarding letter, which that list never asks of them', async () => {
+  const held = (name, from, to) => ({ team: 'KONGOWE', role: 'collection', name, from_date: from, to_date: to, source: 'app' });
+  const later = Date.parse('2026-12-30T09:00:00Z'), week = '2026-12-21';          // a new holder since 14 Dec would be "blocked" by now, if the letter were asked
+  const db = fakeDb(book({
+    settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ 'PMO COLLECTION': { sales: 80, collection: 80, recovery: 80, amount: 30000 } }) }],
+    access_codes: [{ code: 'NW', name: 'NURU NEWCOMER', role: 'PMO COLLECTION', teams: ['KONGOWE'] }],
+    team_holders: [held('COLETHA PMO', '2026-12-14', '2026-12-27'), held('NURU NEWCOMER', '2026-12-28', '9999-12-31')],
+    leader_onboarding: [],
+    performance_records: [PM('sales', 'KONGOWE', 90, 100, week), PM('collection', 'KONGOWE', 90, 100, week), PM('recovery', 'KONGOWE', 90, 100, week)],
+  }));
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, later);
+  assert.equal(r.weekOf, week);
+  assert.deepEqual(r.rows.map(x => [x.name, x.met, x.onboarding.state]), [['COLETHA PMO', true, 'exempt']]);
+});

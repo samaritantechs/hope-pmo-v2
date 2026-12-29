@@ -689,19 +689,19 @@ test('A FINISHED WEEK IS ITS OWN PMO COLLECTION OFFICER\'S: a team that moved to
   assert.equal(row(running, 'COLETHA PMO'), undefined);
 });
 
-test('ONLY THE POINTS: Weekly Accommodation offers no benchmark for the PMO Collection role, the onboarding list asks no letter of it, and Best of is the three columns it always was', async () => {
+test('THE POINTS AND THE ACCOMMODATION (Part 366): PMO Collection and Legal have a benchmark box, the onboarding list asks no letter of them, and Best of is the three columns it always was', async () => {
   const db = mk({ access_codes: [PMO_CODE('COLETHA PMO', ['KONGOWE', 'MBEZI'])] });
   const bench = await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW);
-  assert.deepEqual(bench.roles, ['OPM', 'RECOVERY OFFICER', 'GMO', 'MANAGER', 'CREDIT ANALYST', 'EXPECTED OFFICER', 'BIKE OFFICER']);
+  assert.deepEqual(bench.roles, ['OPM', 'RECOVERY OFFICER', 'GMO', 'MANAGER', 'CREDIT ANALYST', 'EXPECTED OFFICER', 'BIKE OFFICER', 'PMO COLLECTION', 'LEGAL']);
   const list = await portalApi(db, { ...ADMIN, tabs: ['settings', 'pointsrep', 'hopeadmin'] }, 'hopeAdminList', {}, NOW);
   assert.ok(list.rows.length > 0); assert.deepEqual(list.rows.filter(x => x.col === 'collection' || /COLETHA/.test(x.name)), []);
   const src = fs.readFileSync(new URL('../api/_lib/portal-core.js', import.meta.url), 'utf8');
   assert.match(src, /const POINTS_LEADER_COLS = TEAM_ROLE_COLS\.concat\(\['collection'\]\);/);
-  // the three callers that are not the points keep the seven: Accommodation's list, the week's record Best of reads, and the onboarding list
-  assert.ok(src.includes('const teamRows = pointsTeamsThen_(sheet, held, w.weekEnd);'), 'Weekly Accommodation');
+  // the callers that are not the points or the accommodation keep the seven: the week's record Best of reads, and the onboarding list
+  assert.ok(src.includes('const teamRows = pointsTeamsThen_(sheet, held, w.weekEnd, POINTS_LEADER_COLS);'), 'Weekly Accommodation');
   assert.ok(src.includes('recordPerformance(db, teams, pointsTeamsThen_(teamRows, held, weekEnd), mon, nowMs, perTarget)'), 'the kept week (Best of)');
   assert.ok(src.includes('const entries = allLeaderEntries_(teamRows);'), 'the onboarding list');
-  assert.equal(src.split(', POINTS_LEADER_COLS)').length - 1, 3, 'the wider list is handed over by the points\' own reads and by nothing else');
+  assert.equal(src.split(', POINTS_LEADER_COLS)').length - 1, 4, 'the wider list is handed over by the points\' own reads and by the accommodation\'s');
   assert.match(src, /function allLeaderEntries_\(teamRows, cols = TEAM_ROLE_COLS\)/, 'the seven stay the default for every other caller');
   assert.match(src, /function pointsTeamsThen_\(teamRows, held, on, cols = TEAM_ROLE_COLS\)/);
 });
