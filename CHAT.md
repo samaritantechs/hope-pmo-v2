@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-k` · call app `CALL_BUILD 2026-12-29-c` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 356**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-l` · call app `CALL_BUILD 2026-12-29-d` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 357**.
 
 ---
 
@@ -283,6 +283,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "I need sortable headers here: Phones that have not sent yet (273) and excel export, so that i can send those names i need people to update their apps" | **DONE (#1080, ledger A232): that list sorts by a press on a header and downloads as Excel, JPG or CSV.** |
 | 29 Dec 2026 | "infact i should set the Point weights by role as we set accomodation benchmarks" · "but put the initials there" | **DONE (#1081, handbook Part 354, ledger A230): the Points report's *Point weights* card has a role picker like the accommodation benchmarks; each role's ten boxes already hold its starting values; "General" is the fallback for a role with none of its own. A finished week is locked before a change.** |
 | 29 Dec 2026 | "Pressing the foward and back weeks shouldnt lock points man - we have points from phones and performances and only time can do that." | **STANDING ORDER: ONLY THE CLOCK LOCKS A FINISHED WEEK. No screen, arrow or page that opens ever locks one. BUILT (#1084, handbook Part 356, ledger A233): `api/keep-week.js` locks for Vercel's cron alone (from 4 am East Africa time); a change of levels, weights, benchmarks, sales target or minimum seconds locks first only a week whose Monday hour has passed.** A chat does not add an on-view or on-open lock. Last week's lock made by a press: `db/FIX-release-week-of-21-dec-lock.sql`, the owner's to run. |
+| 29 Dec 2026 | "I want to grant view only hrstaff data tab to role PMO-DATA, so that from now on everyone uses their staff ID and those who fail to do do are told to check with their GMO or PMO Data (a first name, left out here)" | **BUILT (#1085, handbook Part 357, ledger A234): one switch in Settings, OFF until the owner turns it on, makes everybody sign in with their own staff ID, in HOPE Calls and on the portal; whoever fails is told to check with their GMO or PMO Data (PMO Data's first name, typed in Settings, is added to the words, and is in no file). The tab is the owner's tick in Roles & access (HR staff data for PMO-DATA): view-only, no code change. A chat that adds a door a person opens with a code asks `requireOwnId` there, and never asks it of `/api/upload`, of a lost phone or of whoever can open Settings.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -308,6 +309,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1085 — Everybody signs in with their own staff ID once the owner switches it on, and the refusals name the GMO or PMO Data (29 Dec; handbook Part 357; ledger A234; `api/_lib/own-id.js`, `contacts.js` (new), `auth.js`, `staff-id-link.js`, `call-core.js`, `portal-core.js`, `audit.js`, `api/me.js`, `public/mod/admin.js` (a third box on the card *Who signs in with a staff ID*), `public/call.html`, `brand.js`, `upload.html`, `mod/lang.js`, the helper's cards and ready answers; `BUILD 2026-12-29-l`; `CALL_BUILD 2026-12-29-d`; no SQL; nothing on `/api/upload`; on `/api/call` only more keys in settings queries it already makes).** Off by default: until the owner turns it on nothing changes for anybody.
 
 - **#1084 — Only the clock locks a week (29 Dec; handbook Part 356; ledger A233; `api/keep-week.js`, `api/_lib/portal-core.js` (`lockDueWeeks`, `lockBeforeChange_`), `public/mod/bonus.js`, `points.js`, `accom.js`, the helper's lock card and ready answer; `BUILD 2026-12-29-k`; `db/FIX-release-week-of-21-dec-lock.sql` is optional and the owner's; nothing on `/api/upload` or `/api/call`).** A finished week with no lock was locked by whoever opened it (the arrows too) or by any portal page. Now only Vercel's nightly cron locks; our own server runs no cron and never locks (give it one before real use).
 
@@ -2966,7 +2969,9 @@ the old one (never delete: the history stays) and tells the owner.
 
 ## 8. Waiting on someone
 
-- **The owner: last week's lock made by the arrows (29 Dec; #1084, Part 356).** To have the 4 am job lock 21 to 27 Dec again, with the levels and rules of now, run `db/FIX-release-week-of-21-dec-lock.sql` (pasted in the chat): only if that week is not yet paid, after the levels are typed, and before Monday 4 Jan. Then see on 30 Dec that the week reads *Locked*: that is also the first sight that Vercel's timer fires.
+- **The owner: switch on the staff ID for everybody when ready (29 Dec; #1085, Part 357). Nothing to run.** (1) Roles & access: tick *HR staff data* for PMO-DATA (view-only; it shows phone, bank account and birth date for the zones their code covers). (2) Settings, *Claudian-PMO: Whom to ask for a code*: PMO Data's first name. (3) Settings, *Who signs in with a staff ID*, third box: Yes. Anyone not on HR staff data, or Inactive, is shut out from then. **Said once:** not tried on the live sites (no access code here).
+
+- **The owner: last week's lock made by the arrows (29 Dec; #1084, Part 356).** The owner ran `db/FIX-release-week-of-21-dec-lock.sql` on 29 Dec (*still locked: 0*). **To see on Wednesday 30 Dec:** week 21 to 27 Dec reads *Locked* (04:xx): that is also the first sight that Vercel's timer fires.
 
 - **The owner: type the Early Col minimum for each role when ready (29 Dec; #1082, Part 355). Nothing to run.** Accommodation report, the benchmark card, "Early Col target"; until then the column is shown and judges nobody.
 

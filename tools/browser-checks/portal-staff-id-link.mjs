@@ -6,7 +6,7 @@
      3. giving a code to another person drops the last holder's record, and the toast says so;
      4. on the Dashboard card, an ID that HR holds is SAVED whatever the two names say, and one sitting on another name's sign-in moves to the code that saves it;
      5. HOPE Calls' own leader sign-in, the screen the owner was shown refusing on 28 Dec 2026 ("People are entering correct I'd and correct code and still can't
-        login"): a manager on a code under another name types their own Staff ID and is IN; an ID HR does not hold is still told to check with the GMO.
+        login"): a manager on a code under another name types their own Staff ID and is IN; an ID HR does not hold is still told to check with the GMO or PMO Data.
    Points 4 and 5 are handbook Part 341: from 23 to 28 Dec both doors refused "that staff ID is under another name in the staff registry".
    Points 4c, 4d, 4e and 5d are handbook Part 342, the owner the same day: "Some staff had different roles before so when they login with correct Code or code and staff ID,
    the role sitting in db should update. Since I already gave them the code to use". The HR record a sign-in proves follows the code: its role (with the one team of a
@@ -161,7 +161,7 @@ await section('5', async () => {
     return page.evaluate(() => ({ entered: typeof S === 'object' && !!S.entered, err: ((document.getElementById('regErr') || {}).innerText || '').replace(/\s+/g, ' ').trim() }));
   };
   const wrong = await press('ZZ/999/2026');
-  check('5a. an ID HR does not hold is still refused, and the manager is told to check with the GMO', !wrong.entered && /not in the registry\. Check with your GMO\./.test(wrong.err) && linkOn('MGR3') === null, JSON.stringify(wrong));
+  check('5a. an ID HR does not hold is still refused, and the manager is told to check with the GMO or PMO Data', !wrong.entered && /not in the registry\. Check with your GMO or PMO Data\./.test(wrong.err) && linkOn('MGR3') === null, JSON.stringify(wrong));
   await shot(page, 'staffid-phone-unknown.png');
   const own = await press('AA/005/2026');
   check('5b. a manager on a code under another name types their own Staff ID and is signed in: no refusal', own.entered && !/another name|jina lingine|another person|mtu mwingine/i.test(own.err), JSON.stringify(own));

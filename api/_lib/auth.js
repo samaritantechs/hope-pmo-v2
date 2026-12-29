@@ -364,13 +364,21 @@ export async function authCodeResolved(code) {
    and digits only, case blind. One extra read, on a miss only, never on an access code. */
 export const FIELD_OFFICER_ROLE = 'FIELD OFFICER';
 export async function teamCodeUser(code, db = supabase) {
-  const key = String(code || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const squash = v => String(v || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const key = squash(code);
   if (!key) return null;
   const { data, error } = await runQuery(() => db.from('teams').select('team, team_code'));
   if (error || !data) return null;
-  const hit = data.find(t => String(t.team_code || '').toUpperCase().replace(/[^0-9A-Z]/g, '') === key);
+  const find = k => (k ? data.find(t => squash(t.team_code) === k) : null);
+  /* The whole text first, then, where it holds the mark, the part before it: a team's code with a staff ID typed after it (own-id.js, the sign-in's
+     second box; asked of everybody once the admin switches it on, handbook Part 357). Both off the one read. */
+  let hit = find(key), typedId = '';
+  if (!hit) {
+    const two = splitCred(code);
+    if (two.id) { hit = find(squash(two.code)); typedId = two.id; }
+  }
   if (!hit) return null;
-  return { code: hit.team_code, name: hit.team + ' · F.O', role: FIELD_OFFICER_ROLE, teams: [hit.team], tabs: [], teamCode: true };
+  return { code: hit.team_code, name: hit.team + ' · F.O', role: FIELD_OFFICER_ROLE, teams: [hit.team], tabs: [], teamCode: true, ...(typedId ? { typedId } : {}) };
 }
 /** authCodeResolved for the PORTAL: an access code first, exactly as before; a team code only
     when no access code matches. The AuthError for an unknown code is the same one. */
@@ -379,10 +387,7 @@ export async function authCodeResolvedPortal(code) {
   try { user = await authCode(code); }
   catch (e) {
     if (!(e instanceof AuthError) || !/Invalid access code/.test(e.message)) throw e;
-    user = await teamCodeUser(code);
-    // A team's code with a staff ID typed after it (own-id.js: the sign-in's second box): the team's code is the part before the mark. A team's code is never asked
-    // for a staff ID, so the ID is let go. One more read of the teams, only for a text that is no access code, no team code as a whole, and holds the mark.
-    if (!user) { const two = splitCred(code); if (two.id) user = await teamCodeUser(two.code); }
+    user = await teamCodeUser(code);                 // a team's code, with or without a staff ID after it
     if (!user) throw e;
   }
   user.tabs = resolveTabs(user, await roleTabsOf(user.role));

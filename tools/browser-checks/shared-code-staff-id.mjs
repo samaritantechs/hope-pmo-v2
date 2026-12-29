@@ -228,7 +228,7 @@ check('C1 the code alone is refused at the portal\'s sign-in, in the rule\'s wor
 check('C1 ONE Staff ID box is drawn right under the code box: empty, focused, marked "Staff ID", in the page\'s own look',
   st.boxes === 1 && !!st.id && st.id.value === '' && st.id.focused && st.id.placeholder === 'Staff ID' && st.id.rect.top - st.codeRect.bottom >= 6 && st.id.rect.top - st.codeRect.bottom < 40 && Math.abs(st.id.rect.left - st.codeRect.left) < 3,
   JSON.stringify({ boxes: st.boxes, id: st.id, code: st.codeRect }));
-check('C1 it says whose ID it is and that a code of one\'s own needs none', !!st.id && /Your own staff ID/.test(st.id.note) && /if the code is yours alone, leave this empty/.test(st.id.note), st.id && st.id.note);
+check('C1 it says whose ID it is and whom to ask for it', !!st.id && /Your own staff ID/.test(st.id.note) && /check with your GMO or PMO Data/.test(st.id.note), st.id && st.id.note);
 check('C1 nothing is kept of a refused sign-in, and the code typed is still in its box', st.stored === '' && st.codeValue === DESK, JSON.stringify([st.stored, st.codeValue]));
 await shot(pAgent, 'own-3-portal-asked.png');
 await pAgent.fill('[data-own-id-box] input', NOPE);
@@ -316,13 +316,13 @@ const pCall = await deviceOf('agent two, a fresh HOPE Calls handset', { phone: t
 await callOpen(pCall);
 await pCall.click('.regToggleBtn[data-role="leader"]');
 cs = await callState(pCall);
-check('C6 HOPE Calls\' leader sign-in says the Staff ID is optional unless it is asked for, and names HR', /unless you are asked for it \(a shared code\)/.test(cs.note) && /check with your GMO or HR/.test(cs.note), cs.note);
+check('C6 HOPE Calls\' leader sign-in says the Staff ID is optional unless it is asked for, and names the GMO or PMO Data', /unless you are asked for it/.test(cs.note) && /check with your GMO or PMO Data/.test(cs.note), cs.note);
 const usersBefore = db._dump('call_users').length;
 cs = await callPress(pCall, { phone: '0712000102', code: DESK });
 check('C6 the code alone is refused at HOPE Calls\' sign-in, in the rule\'s words, and nobody is registered', !cs.entered && saidEn(cs.err, OWN.OWN_ID_BLANK) && db._dump('call_users').length === usersBefore, cs.err);
 await shot(pCall, 'own-9-call-asked.png');
 cs = await callPress(pCall, { phone: '0712000102', code: DESK, staffId: NOPE });
-check('C6 an ID HR does not hold is refused in the rule\'s own words (get it from HR)', !cs.entered && saidEn(cs.err, OWN.OWN_ID_UNKNOWN) && db._dump('call_users').length === usersBefore, cs.err);
+check('C6 an ID HR does not hold is refused in the rule\'s own words (ask the GMO or PMO Data)', !cs.entered && saidEn(cs.err, OWN.OWN_ID_UNKNOWN) && db._dump('call_users').length === usersBefore, cs.err);
 cs = await callPress(pCall, { phone: '0712000102', code: DESK, staffId: A2 });
 check('C6 the person\'s own Staff ID signs them in', cs.entered && db._dump('call_users').length === usersBefore + 1, JSON.stringify(cs));
 check('C6 the handset keeps the code and the ID together for the way to the system', cs.stored === PAIR2, cs.stored);
