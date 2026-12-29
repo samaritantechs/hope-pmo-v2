@@ -452,6 +452,16 @@ test('A PHONE PERSON\'S OWN CALLS ARE THEIR OWN ROW OF THE CALLS REPORT: today a
   for (const bad of [null, undefined, {}, { users: 'x', byDay: 5 }]) assert.doesNotThrow(() => D.mineLines(bad, 'X', TODAY, MON), String(bad));
 });
 
+test('THE HELPER HOLDS ONE PLACE AT THE PHONES\' TOP BAR, NEVER MORE: officers of three teams asking about money at once are worked out one after another, so the other places stay the phones\'', async () => {
+  const { _clearSummaryCache } = await import('../api/_lib/call-core.js');
+  _clearSummaryCache(); D.resetClaudianDataForTests();
+  const teams = ['TA', 'TB', 'TC'];
+  const db = fakeDb(book({ teams: teams.map(t => ({ team: t, zone: 'Z' })), repayment_snapshots: [] }));
+  slowTable(db, 'repayment_snapshots', 15);                          // each bar is slow enough for the other questions to arrive meanwhile
+  const out = await Promise.all(teams.map((t, i) => D.readViews(db, PHONE_ASHA({ bike: false, key: 'c:' + t, name: 'O' + i, teams: [t], cu: U('u1' + i, 'O' + i, t) }), ['strip'], NOW, fmt)));
+  for (const r of out) assert.match(r.lines.join('\n'), /^TOP BAR/);
+  assert.equal(D.peakStripReadsForTests(), 1, 'one at a time: ' + D.peakStripReadsForTests());
+});
 test('A PERSON\'S OWN CALLS ARE NEVER IN ANOTHER PERSON\'S ANSWER, EVEN IN THE SAME TEAM: the reading is keyed by the person, and a figure of the whole team is a different view', async () => {
   const db = fakeDb(book());
   await D.readViews(db, PHONE_ASHA(), ['mine'], NOW, fmt);
@@ -679,7 +689,7 @@ test('PERIOD WORDS (F7): "priority" is not "prior", "elastic" is not "last", yes
   const d = { weekOf: '2026-11-23', weekEnd: '2026-11-29', weekday: 'WED', asOfDate: '2026-11-25', teamCount: 1, deckToday: true,
     colTrend: [{ date: '2026-11-24', expected: 90000000, collected: 81000000, uncollected: 9000000, uploaded: true, pct: 90 }, { date: '2026-11-25', expected: 1, collected: 1, uncollected: 0, uploaded: true, pct: 100 }],
     recTrend: [{ date: '2026-11-24', recovered: 5000000, uploaded: true, pct: 55.6 }], salesTrend: [{ date: '2026-11-24', amount: 70000000, loans: 5, pct: 70 }] };
-  assert.match(D.weekLines(d).join('\n'), /YESTERDAY \(2026-11-24\): collection expected TZS 90,000,000, collected TZS 81,000,000 \(90%\); recovered TZS 5,000,000 \(55\.6%\); sales TZS 70,000,000 from 5 loans \(70% of the day's target\)\./);
+  assert.match(D.weekLines(d).join('\n'), /YESTERDAY \(2026-11-24\): collection expected TZS 90,000,000, collected TZS 81,000,000, uncollected TZS 9,000,000 \(90%\); recovered TZS 5,000,000 \(55\.6%\); sales TZS 70,000,000 from 5 loans \(70% of the day's target\)\./);
   assert.ok(!/YESTERDAY/.test(D.weekLines({ ...d, asOfDate: '2026-11-23', weekday: 'MON' }).join('\n')), 'Monday: yesterday was Sunday of last week');
   assert.ok(!/YESTERDAY/.test(D.weekLines({ ...d, colTrend: [], recTrend: [], salesTrend: [] }).join('\n')), 'no card for yesterday, no line');
   assert.doesNotThrow(() => D.weekLines({ ...d, asOfDate: 'x' }));
@@ -1159,4 +1169,51 @@ test('THE LINES ARE FOR THE CURRENT WEEK AND THE CALL SAYS SO (finding 8): readW
   assert.match(src, /THE CURRENT WEEK ONLY[\s\S]{0,700}async function readWeek/, 'the note stands directly above readWeek');
   const readWeek = src.slice(src.indexOf('async function readWeek'), src.indexOf('/** THIS MONTH, from the month report'));
   assert.match(readWeek, /portalApi\(db, user, 'dashboardFull', \{\}, nowMs\)/, 'no week is passed');
+});
+
+/* ---------------- the phone's own top bar (handbook Part 350) ---------------- */
+test('THE PHONE\'S OWN TOP BAR: a phone person who is not a bike officer may be given its figures; a bike officer, whose bar is their own list, none; not worked out, none', () => {
+  const bar = (over = {}) => PHONE_ASHA({ bike: false, ...over });
+  for (const q of ['collection ya leo ni asilimia ngapi', 'mauzo yetu mwezi huu', 'recovery yangu leo', 'deni la wiki hii team yangu', 'what is our collection today?']) {
+    assert.deepEqual(D.viewsFor(bar(), q), ['strip'], q);
+    assert.deepEqual(D.viewsFor(PHONE_ASHA({ bike: true }), q), [], 'a bike officer: ' + q);
+    assert.deepEqual(D.viewsFor(PHONE_ASHA(), q), [], 'not worked out: ' + q);
+    assert.deepEqual(D.viewsFor(portal(['dashboard'], { bike: false }), q).filter(v => v === 'strip'), [], 'the portal has no top bar of a phone: ' + q);
+  }
+  assert.deepEqual(D.viewsFor(bar(), 'collection last week'), [], 'last week is not on the bar');
+  assert.deepEqual(D.viewsFor(bar(), 'how is the collection calculated?'), [], 'a rule, not a figure');
+  assert.deepEqual(D.viewsFor(bar(), 'simu zangu za leo ni kiasi gani'), ['mine'], 'a question about calls reads no bar');
+  assert.ok(D.figuresFor(bar()).some(s => /top bar/.test(s)) && !D.figuresFor(PHONE_ASHA({ bike: true })).some(s => /top bar/.test(s)));
+});
+
+test('THE TOP BAR\'S LINES ARE THE BAR\'S OWN FIGURES, whole percentages, a dash said as not measured, the day\'s morning file said as not measured yet', () => {
+  const d = { ok: true, period: 'day', col: { pct: 0.874, num: 874000, den: 1000000 }, kesho: { pct: 0.4, num: 400000, den: 1000000, customers: 5 },
+    weekCol: { pct: 0.9, num: 9000000, den: 10000000 }, sales: { pct: 0.54, num: 54000000, den: 100000000, teams: 1, basis: 'month' },
+    expdf: { pct: null, num: 0, den: 0, customers: 0, stage: 'morning' }, recovery: { pct: 1.18, num: 1180000, den: 1000000 }, recToday: null,
+    totalDef: { num: 5000000, customers: 12, day: 'WED', date: TODAY, isToday: true } };
+  const t = D.stripLines(d).join('\n');
+  assert.match(t, /^TOP BAR, the figures at the top of this person's HOPE Calls, for their teams \(the team's figures, not the person's own\)/);
+  assert.match(t, /Col \(today\) 87% \(TZS 874,000 of TZS 1,000,000\)\. Kesho \(early collection, tomorrow's list\) 40% \(TZS 400,000 of TZS 1,000,000\)\. Wiki \(collection this week to date\) 90%/);
+  assert.match(t, /Sales \(this month to date\) 54% \(TZS 54,000,000 of TZS 100,000,000\)\. Exp\.Def recovery not measured yet \(today's later file is not in\)\. Rec \(recovery\) 118%/);
+  assert.match(t, /T\.Def \(total default\) TZS 5,000,000, 12 customers\./);
+  // a weekend: Col is the week's and the newest day's money is named
+  const w = D.stripLines({ ...d, period: 'week', recToday: { num: 70000, day: 'FRI', date: '2026-11-20', isToday: false }, totalDef: { ...d.totalDef, isToday: false, date: '2026-11-20' } }).join('\n');
+  assert.match(w, /a weekend/); assert.match(w, /Col \(this week\) 87%/); assert.match(w, /Recovered on FRI TZS 70,000/); assert.match(w, /deck of 2026-11-20, not today's/);
+  // nothing to show is said, never thrown
+  for (const bad of [null, undefined, {}, { ok: false, error: 'DEVICE_NOT_REGISTERED' }]) assert.match(D.stripLines(bad).join('\n'), /could not be read/, String(bad));
+  for (const bare of [{ ok: true }, { ok: true, col: null, totalDef: null }]) assert.ok(!/NaN|undefined|null/.test(D.stripLines(bare).join('\n')), JSON.stringify(bare));
+});
+
+test('THE TOP BAR VIEW READS THE BAR\'S OWN FUNCTION for the phone\'s own teams, and keeps it two minutes', async () => {
+  const { _clearSummaryCache } = await import('../api/_lib/call-core.js');
+  _clearSummaryCache();
+  const E = (ref, team, due, status, day = TODAY) => ({ ref, team, full_name: 'CUSTOMER ' + ref, contact: '07000000' + ref.slice(-2), payment_expected: due, arrears: 0, todays_status: status, due_summary: '', snapshot_type: 'today', snapshot_date: day, upload_batch: 'b' + day, created_at: day + 'T04:00:00Z' });
+  const db = fakeDb(book({ repayment_snapshots: [E('1', 'ALPHA', 900000, 'PAID'), E('2', 'ALPHA', 100000, 'UNPAID'), E('3', 'BETA', 500000, 'UNPAID')] }));
+  const bar = await D.readViews(db, PHONE_ASHA({ bike: false }), ['strip'], NOW, fmt);
+  const text = bar.lines.join('\n');
+  assert.match(text, /^TOP BAR/, text);
+  assert.match(bar.notes[0], /^top bar figures \d+\.\ds$/);
+  assert.match(text, /Col \(today\) 90% \(TZS 900,000 of TZS 1,000,000\)/, 'the phone\'s own team, nothing of another\'s: ' + text);
+  assert.ok(!/BETA|CUSTOMER|0711000|0700000|ASHA/.test(text), 'figures of the team only: ' + text);
+  const again = await D.readViews(db, PHONE_ASHA({ bike: false }), ['strip'], NOW + 60 * 1000, fmt); assert.match(again.notes[0], / kept$/);
 });

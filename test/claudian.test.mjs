@@ -110,6 +110,9 @@ test('"hi", "thanks" and "asante" are answered with a word and NO model call; an
   assert.equal(C.smallTalk('thanks for the list, how do I record a promise?', 'en'), null, 'a real question that opens with thanks goes on');
   assert.equal(C.smallTalk('hello what is a portfolio call', 'en'), null);
   assert.ok(!/[?]/.test(C.smallTalk('hi', 'en')) && !/anything|help/i.test(C.smallTalk('thanks', 'en')), 'the word back is no offer and no question');
+  // the ways a month of real messages said thanks (Part 350): a word back, no model
+  for (const w of ['Ahsante', 'ahsante sana', 'Sawa asante', 'Sawa, ahsante!', 'Sawa nimeeelewa', 'asante']) assert.equal(C.smallTalk(w, 'sw'), 'Karibu.', w);
+  assert.equal(C.smallTalk('Kwema', 'sw'), 'Habari.'); assert.equal(C.smallTalk('sawa lakini sioni', 'sw'), null, 'a question that opens with sawa goes on');
   assert.equal(db._dump('claudian_chats').filter(r => r.mode === 'canned').length, 8, 'but they are logged, with no tokens');
 });
 
@@ -136,8 +139,11 @@ test('THE INSTRUCTIONS TO THE MODEL carry every one of the owner\'s rules, and n
   // assessment is (the loan system's own stages), that what a loan word means is always explained, and that the answer is in the language the question is written in: about 1,750 characters
   // more, in the same cached front (read at a tenth of the price). 13,200 until Part 201 (3 Dec, the second reader's findings): the SMS button on the customer's sheet was taught as a card whose keys
   // cannot tell WHICH screen's SMS button a question is about, so one line in the front says what the button is and where (HOPE Calls, the customer's sheet): about 290 characters more,
-  // in the same cached front. 13,500 until Part 348: the screens speak one language now, so the front says which of the two names to give (about 150 characters). 13,700 is the ceiling now.
-  assert.ok(p.length < 13700, 'the front of every request stays small: ' + p.length);
+  // in the same cached front. 13,500 until Part 348: the screens speak one language now, so the front says which of the two names to give (about 150 characters). 13,700 was the ceiling.
+  // 13,700 until Part 350 (29 Dec): the owner asked the helper to be "capable of everything" the staff ask, after a report of a month of their questions: who a named person is, never an invented
+  // button, never one officer judged against the team's target, never its notes' headings in an answer, the staff's words (count one, laza, the cycle letters) and the law for the Legal officer:
+  // about 1,100 characters more, in the same cached front (read at a tenth of the price). 15,000 is the ceiling now.
+  assert.ok(p.length < 15000, 'the front of every request stays small: ' + p.length);
   assert.match(p, /HOPE Calls: an SMS button on a customer's sheet[^]*opens the phone's message app with the payment steps[^]*the officer presses send, the system sends nothing\./, 'the SMS button on the customer\'s sheet is known to the model, with where it is');
   assert.match(p, /Loan products by size: Max loan TZS 1,000,000 to 10,000,000; Medium loan TZS 500,000 to 1,000,000; Small loan TZS 200,000 to 500,000\. A question about Max, Medium or Small loans is about HOPE's own loans: answer it\./, 'the loan sizes are known to the model, and a question about them is not refused');
   assert.match(p, /a small red circle with a d = a demand notice was issued for that REF \(it is not D\.C or D\.S\); a small red \+ in a circle = Extra followup/, 'the two marks are known to the model');
@@ -957,7 +963,8 @@ test('AN OFFICER ON A PHONE IS GIVEN THEIR OWN CALLS, not sent to a screen: "how
   const officer = C.callSubject({ user_id: 'u01', name: 'ASHA', role: 'FIELD OFFICER', is_leader: false, team: 'ALPHA' }, { teams: ['ALPHA'] }, 'dev-own-1');
   const { r, msg, db } = await askData(officer, 'how many calls did I make today?', dataBook({ call_logs: [dL('c01', 'u01', 'ASHA', 'ALPHA', DATA_TODAY), dL('c09', 'u02', 'BEN', 'ALPHA', DATA_TODAY)] }));
   assert.equal(r.mode, 'ai');
-  assert.match(msg, /FIGURES YOU MAY GIVE THIS PERSON \(their own teams only\): their own calls \(today and this week\)\./);
+  // the figures of an officer on a phone: their own calls and, not being a bike officer, the figures of their own top bar (Part 350)
+  assert.match(msg, /FIGURES YOU MAY GIVE THIS PERSON \(their own teams only\): their own calls \(today and this week\); the figures on their HOPE Calls top bar, for their teams/);
   const data = msg.split('DATA (figures')[1] || '';
   assert.match(data, /YOUR CALLS \(ASHA\), today 2026-11-25: 1 call \(numbers rung\), 1 of them portfolio/, data.slice(0, 400));
   assert.ok(!/BEN|CECI|DENIS/.test(data), 'nothing of a teammate');

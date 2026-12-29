@@ -15,10 +15,14 @@
    of 25 Nov ("privacy of the other depts data"), held as mechanism and not as a request to the model. A person who holds every team (the admin) is given every team's, grouped by
    person and cut at LEADERS_MAX names, the ones a question names first. Only a question about people carries the line (wantsPeople): the other questions pay nothing for it.
 
+   WHO A NAME IS (handbook Part 350; the owner, 29 Dec 2026, of staff who asked "who is ..." and were told "I don't know": "It should be capable to answer such too"). A question that asks who somebody is
+   is looked for by the words of the name among the sign-in names (claudian.js reads the codes' name, role and teams and nothing else, only for such a question) and the two contacts typed in Settings.
+   The model is told the name, the role and the zone, and which of the asker's OWN teams that person is named on: never a phone, a staff ID, a code, or another person's list of teams.
+
    THE CODES. Who to ask for a team code, a leader's code or an access code is two first names the owner types in Settings (CLAUDIAN_CONTACT_PMO_DATA, CLAUDIAN_CONTACT_ADMIN): never
    in the repository. The helper states no code, ever (the prompt says so and the line carries no code).
    ===================================================================================== */
-import { leaderCell } from './zone.js';
+import { leaderCell, zoneAnswer } from './zone.js';
 import { looseSame } from './holders.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
@@ -48,8 +52,55 @@ const PEOPLE_RE = new RegExp([
   '\\b(?:previous|former|old|outgoing)\\s+(?:gmo|opm|manager|leader)\\b',
   '\\b(?:badili(?:sha|ka)?|kubadili(?:sha)?|kubadiri|weka|kuweka|ondoa|kuondoa|rekebisha|kurekebisha|sahihisha|futa)\\b[^.?!]{0,40}\\b(?:gmo|opm|meneja|manager|kiongozi|viongozi)\\b',
   '\\b(?:gmo|opm|meneja|manager|kiongozi)\\s+(?:aliyepita|aliepita|wa\\s+zamani)\\b',
+  // a role AND A PLACE and nothing else ("Legal wa Dodoma", "manager of Kongowe"): the whole short question is that, so a sentence that only mentions a role is not taken for one (Part 350)
+  '^\\s*(?:na\\s+)?(?:gmo|opm|meneja|manager|legal|wakili|mwanasheria|recovery|credit|bike)\\s+(?:wa|of)\\s+[a-z][a-z .\']{2,28}\\??\\s*$',
 ].join('|'), 'i');
 const CODE_RE = /\b(?:access\s*codes?|team\s*codes?|leader\s*codes?|passcodes?|passwords?|codes?|log\s*in|login|sign\s*in|kodi|msimbo|misimbo|nenosiri|namba\s+ya\s+siri|kuingia)\b/i;
+
+/* A QUESTION THAT NAMES A PERSON ("who is Zeno", "Quill data ni nani", handbook Part 350). The words staff use to ask who somebody is. */
+const NAME_ASK_RE = new RegExp([
+  "\\bwho(?:'s|\\s+is|\\s+are|\\s+was)\\b", '\\bni\\s+nani\\b', '\\bnani\\s+ni\\b', '\\bni\\s+mtu\\s+gani\\b', '\\bni\\s+wa\\s+(?:team|timu|zone)\\s+gani\\b', '\\banafanya\\s+kazi\\s+gani\\b',
+  '\\b(?:unamjua|unamfahamu|mnamjua|unamtambua|namjuaje|namfahamu|namfahamuje|nampataje|ninampataje|anaitwa\\s+nani)\\b',
+  '\\b(?:do\\s+you\\s+know|tell\\s+me\\s+about|have\\s+you\\s+heard\\s+of)\\b', "\\bwhat\\s+(?:does|is)\\s+[a-z']+\\s+(?:do|role|job|position)\\b", "\\b[a-z]+'s\\s+(?:role|job|position)\\b",
+].join('|'), 'i');
+/** A question about a customer or a guarantor is never a question about a member of staff, whatever its words. */
+const NOT_OF_STAFF_RE = /\b(?:mteja|wateja|customers?|clients?|mdhamini|wadhamini|guarantors?|mkopaji|wakopaji|borrowers?)\b/i;
+/** The words of such a question that are never a person's name: the question words, the role words, the loan words. What is left may be a name, and is looked for among the sign-in names. */
+const NOT_NAMES = new Set(('who whos whom whose what whats which where when why how are was were the and but not for with from about into your our their his her this that these those there here now '
+  + 'today tonight yesterday tomorrow week month year does did done doing you know tell heard have has had can could would should will may one any all some other new old next person people someone anyone '
+  + 'everyone guy man woman lady sir madam name names named called calls call calling caller team teams timu zone zones kanda branch tawi office ofisi company kampuni hope pmo system mfumo app portal hopecalls '
+  + 'claudian bot agent officer officers afisa maafisa manager managers meneja mameneja gmo gmos opm opms leader leaders kiongozi viongozi boss bosses bosi mabosi admin admins admini adimini administrator data '
+  + 'legal wakili mwanasheria lawyer sheria credit recovery collection collections ecol col early bike finance fedha mhasibu accountant audit auditor mkaguzi director mkurugenzi ceo supervisor supervisors '
+  + 'msimamizi wasimamizi mkuu wakuu role roles job position kazi wadhifa cheo responsible charge behind ahead best worst least most top bottom first last highest lowest sales target targets lengo malengo '
+  + 'loan loans mkopo mikopo mauzo marejesho rejesho deni madeni arrears defaulter defaulters wadaiwa mdaiwa expired chronic sugu promise ahadi report reports ripoti number numbers namba simu phone code codes '
+  + 'msimbo misimbo password nenosiri help msaada question questions swali maswali jibu answer mambo habari kwema sawa asante ahsante tafadhali samahani naomba nataka nipe niambie nisaidie swali '
+  + 'nani huyu huyo yule hawa hao wale hii hiyo hizi hizo ile wangu yangu zangu langu changu vyangu yetu wetu yako wako yake wake mimi wewe yeye sisi nyie ninyi mtu watu gani ipi upi yupi wapi lini vipi '
+  + 'sana zaidi kidogo chini juu leo jana kesho wiki mwezi mwaka sasa bado pia tena kabisa tu kwa kuwa kama ama lakini ila hata hivi hivyo huko hapa pale kule mbona kwanini anaitwa anaongoza anasimamia '
+  + 'anafanya unamjua unamfahamu mnamjua unamtambua namjuaje namfahamu namfahamuje nampataje ninampataje jina hapigi hawapigi anayepiga wanaopiga mwenye mwingine wengine wote kila '
+  + 'bora hodari nyuma mbele kwanza mwisho anaongoza wanaongoza approve approves approval approved pay pays paid handle handles manage manages lead leads check checks upload uploads see sees get gets give gives ask asks '
+  + 'sign signs open close change changes update updates make makes take takes add adds remove removes send sends supposed allowed follow follows work works working away back still just only also too very '
+  + 'mzuri mbaya mpya zamani aliyepita aliyeondoka aliyepo sasa hivi ndio ndiyo hapana je ndo yaani mfano kuhusu pekee peke').split(/\s+/));
+const MARKS = new RegExp('[\\u0300-\\u036f]', 'g');
+const POSSESSIVE = new RegExp("['\\u2019]s\\b", 'g');
+/** The words of a name or a question, as they are compared: accents and apostrophes taken off, lowercase, three letters or more. */
+const nameWords = s => String(s == null ? '' : s).normalize('NFD').replace(MARKS, '').replace(/['’]/g, '').toLowerCase().match(/[a-z]{3,}/g) || [];
+/** How many words of a question are taken for a name, and how many people are named to the model for one question. */
+export const NAMES_ASKED_MAX = 4;
+export const NAMED_MAX = 4;
+
+/** The words of a question that may be a person's name: [] unless it asks who somebody is, and [] for a question about a customer or a guarantor. */
+export function namesAsked(q) {
+  const s = String(q == null ? '' : q);
+  if (!NAME_ASK_RE.test(s) || NOT_OF_STAFF_RE.test(s)) return [];
+  const out = [];
+  for (const w of nameWords(s.replace(POSSESSIVE, ' '))) {
+    if (!NOT_NAMES.has(w) && !out.includes(w)) out.push(w);
+    if (out.length === NAMES_ASKED_MAX) break;
+  }
+  return out;
+}
+/** The Admin and PMO Data are two contacts typed in Settings: a question that asks who or where they are is one the two names answer (and a code question already carries them). */
+export const wantsContact = q => /\b(?:admin|admini|adimini|administrator|pmo\s*data)\b/i.test(String(q == null ? '' : q)) && (NAME_ASK_RE.test(String(q)) || PEOPLE_RE.test(String(q)));
 
 /** Whether a question is about who people are (a leader, a boss, the hierarchy). */
 export const wantsPeople = q => PEOPLE_RE.test(String(q == null ? '' : q));
@@ -85,6 +136,58 @@ export function leadersOf(subject, teamRows, q) {
     more: Math.max(0, people.length - shown.length),
     teams: rows.length,
   };
+}
+
+/** WHO THE NAMED PEOPLE ARE: { parts, more } for the model, or null when the question names nobody. `codeRows` are the sign-in codes' { name, role, teams } (never a code, a phone or a staff ID, and never
+    a lost phone's row: claudian.js leaves those out), `names` the words namesAsked took, `teamRows` the Teams & Staff rows already read, `contacts` the two names typed in Settings. One person however
+    many codes carry the name; the people with the most of the asked words only; those named on the asker's own teams first. A team's own shared code (its name is a team's) is nobody. */
+export function peopleNamed(codeRows, names, subject, teamRows, contacts) {
+  const asked = (Array.isArray(names) ? names : []).filter(Boolean);
+  if (!asked.length) return null;
+  const rows = Array.isArray(teamRows) ? teamRows : [];
+  const teamNames = new Set(rows.map(t => nameWords(t && t.team).join(' ')).filter(Boolean));
+  const found = new Map();                             // the words of a name, in any order -> one person
+  let best = 0;
+  for (const r of Array.isArray(codeRows) ? codeRows : []) {
+    const name = squeeze((r && r.name) || '');
+    const words = nameWords(name);
+    if (!words.length || name.includes('\u00b7') || teamNames.has(words.join(' '))) continue;
+    const n = asked.filter(w => words.includes(w)).length;
+    if (!n || n < best) continue;
+    if (n > best) { best = n; found.clear(); }
+    const key = [...words].sort().join(' ');
+    let p = found.get(key);
+    if (!p) { p = { name, roles: [], teams: new Set(), all: false }; found.set(key, p); }
+    const role = squeeze((r && r.role) || '');
+    if (role && !p.roles.some(x => K(x) === K(role))) p.roles.push(role);
+    const teams = Array.isArray(r && r.teams) ? r.teams.map(squeeze).filter(Boolean) : [];
+    if (!teams.length) p.all = true; else for (const t of teams) p.teams.add(t);
+  }
+  const mine = subject && Array.isArray(subject.teams) && subject.teams.length ? new Set(subject.teams.map(K)) : null;
+  const me = subject && subject.name ? squeeze(subject.name) : '';
+  const people = [...found.values()].map(p => {
+    const on = [];                                     // the asker's own teams this person is named on, a role at a time
+    for (const col of ORDER) {
+      const namesThem = t => { const n = squeeze(leaderCell(t[col])); return !!n && looseSame(n, p.name); };
+      const teams = rows.filter(t => t && (!mine || mine.has(K(t.team))) && namesThem(t)).map(t => squeeze(t.team));
+      if (teams.length) on.push(ROLE_LABEL[col] + ' of ' + teamsText(teams));
+    }
+    const z = zoneAnswer({ name: p.name, teams: p.all ? null : [...p.teams] }, rows);
+    return { ...p, on, zone: z.zone ? 'zone ' + z.zone : z.zoneAll ? 'all zones' : '', me: !!me && looseSame(p.name, me) };
+  });
+  people.sort((a, b) => (b.on.length - a.on.length) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const shown = people.slice(0, NAMED_MAX);
+  const parts = shown.map(p => p.name + (p.me ? ' (this person)' : '') + ': ' + [p.roles.join(' and ') || 'staff', p.zone, p.on.length ? 'named on your teams as ' + p.on.join(', ') : ''].filter(Boolean).join(', '));
+  // the two contacts typed in Settings: a name asked about that is one of theirs is said to be it, unless the person found under that name already carries that role
+  const c = contacts || {};
+  for (const [name, label, is] of [[c.admin, 'the Admin', r => /ADMIN/.test(r)], [c.pmoData, 'PMO Data', r => /DATA/.test(r)]]) {
+    const words = nameWords(name);
+    if (!words.length || !asked.some(w => words.includes(w))) continue;
+    const at = shown.findIndex(p => asked.some(w => nameWords(p.name).includes(w)) && p.roles.some(r => is(K(r))));
+    if (at >= 0) parts[at] += ' (' + label + ', whom staff ask for codes)';
+    else parts.push(name + ': ' + label + ', whom staff ask for codes');
+  }
+  return { parts, more: Math.max(0, people.length - shown.length) };
 }
 
 /** THE THREE LEADER ROLES A PERSON CAN BE SIGNED IN AS, and the column of Teams & Staff each stands in (the names portal-core.js `roleColumnOf` gives them: GMO, MANAGER, OPM and the two aliases it

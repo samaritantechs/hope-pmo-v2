@@ -3733,7 +3733,8 @@ test('the call app gives a bike officer four lists: their own Exp.Def of today f
   const call = readFileSync(join(PUBLIC, 'call.html'), 'utf-8');
   const core = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'call-core.js'), 'utf-8');
   // The server decides, off the teams rows the boot already reads.
-  assert.ok(/const bikeView = !holds_\('gmo'\) && !holds_\('manager'\) && \(holds_\('bike'\) \|\| hasWord\(normRole\(cu\.role\), \['BIKE'\]\)\);/.test(core), 'a bike officer and no GMO or manager; or a role that says BIKE');
+  // Part 350: the rule is one exported function, asked by the boot and by the helper's top bar view.
+  assert.ok(/const bikeView = isBikeView\(cu\.name, cu\.role, teamRows\);/.test(core) && /return !holds_\('gmo'\) && !holds_\('manager'\) && \(holds_\('bike'\) \|\| hasWord\(normRole\(role\), \['BIKE'\]\)\);/.test(core), 'a bike officer and no GMO or manager; or a role that says BIKE');
   assert.ok(/const holds_ = col => !!me && teamRows\.some\(t => K\(t\[col\]\) === me\);/.test(core) && /\n    bikeView,\n/.test(core), 'off the boot\'s own teams read, and sent with the boot');
   // The phone: one place for each decision.
   assert.ok(/function homeView_\(\)\{ return S\.bike \? 'expdf' : 'today'; \}/.test(call), 'a bike officer\'s phone opens on Exp.Def');

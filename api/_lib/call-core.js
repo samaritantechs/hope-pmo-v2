@@ -383,8 +383,7 @@ async function boot(db, [dev], nowMs, ctx) {
 
      NO NEW READ: it comes off the teams read this boot already makes. And it is a simpler VIEW, not a narrower permission --
      list() answers exactly as before, so nothing here can leave a handset with less than it is entitled to. */
-  const holds_ = col => !!me && teamRows.some(t => K(t[col]) === me);
-  const bikeView = !holds_('gmo') && !holds_('manager') && (holds_('bike') || hasWord(normRole(cu.role), ['BIKE']));
+  const bikeView = isBikeView(cu.name, cu.role, teamRows);
   // Asked the portal's way -- see callSystemAdmin_. Free for an ordinary officer. The leader's
   // live scope comes off the same read, in the same breath (leaderTeamsLive_), and so does whether they may look at the cars (fleetWatcher_).
   const [systemAdmin, lt, carParts] = await Promise.all([callSystemAdmin_(db, cu, nowMs), leaderTeamsLive_(db, cu, nowMs), fleetWatcher_(db, cu, nowMs)]);
@@ -1196,6 +1195,13 @@ const EXPECTED_WORDS = ['EXPECTED', 'EARLY'];
    end up with two different opinions about who is a collection officer. */
 const normRole = v => String(v == null ? '' : v).trim().toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 const hasWord = (role, words) => words.some(w => (' ' + role + ' ').includes(' ' + w + ' '));
+/** WHO IS A BIKE OFFICER (the rule written out in the boot): named in a team's Bike column and in no GMO or Manager column, or registered under a role that says BIKE.
+    One definition: the phone's boot and the helper's top bar view ask it (handbook Part 350). */
+export function isBikeView(name, role, teamRows) {
+  const me = K(name);
+  const holds_ = col => !!me && teamRows.some(t => K(t[col]) === me);
+  return !holds_('gmo') && !holds_('manager') && (holds_('bike') || hasWord(normRole(role), ['BIKE']));
+}
 
 /** Whether a role string counts as CREDIT -- the same word-contains rule callRoleKind uses,
     exported so anywhere else that has to pick "the credit people" out of a roster (the
@@ -1883,6 +1889,11 @@ async function dailySummary(db, [dev], nowMs) {
      that IS the scope the owner maintains; the teams table's role columns are the ones that
      go stale. So the strip reads the handset's own scope, and the portal was brought to it
      (readTeamsAll lays the codes over the sheet) rather than the other way round. */
+  return topStripFor(db, cu, nowMs);
+}
+/** The strip for a registered phone already resolved (the phone's request above, and: the helper's read of the person's own top bar, handbook Part 350): the same scope,
+    computation, cache and queue for both, so the helper reads nothing extra while a strip for that scope is fresh. */
+export async function topStripFor(db, cu, nowMs) {
   return summaryFor(db, await scopedUser(db, cu, nowMs), nowMs);
 }
 /** The six numbers on the phone's top strip, for whoever is asking (split out from dailySummary when a wall display, HOPE Live,

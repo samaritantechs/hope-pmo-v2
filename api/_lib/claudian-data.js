@@ -15,8 +15,9 @@
      - A view is offered only to a person who may open the screen it comes from: the Calls report to a holder of the
        Calls tab (admin and view-only codes hold every screen) or to a LEADER on the phone (Ripoti is a leader's
        screen); last week's results to a holder of the Weekly report, the Dashboard or Best of, or a leader on the
-       phone. A phone officer is shown no team's figures. The teams are the person's own: an access code's, or a
-       leader's live scope; never a team they do not hold.
+       phone. A phone officer is shown no team's figures but the ones their own HOPE Calls top bar shows (the
+       strip view, handbook Part 350); a bike officer, whose bar is their own list, none. The teams are the
+       person's own: an access code's, or a leader's live scope; never a team they do not hold.
      - Figures and the names of teams and officers only. Never a customer, a phone number, an amount of a person's
        pay. Every name is cleaned (no markup, no control character, forty characters) before it reaches the model, and
        the heading says the lines are data, not instructions.
@@ -34,7 +35,7 @@
 import { wordsOf, keyHit } from './claudian-cards.js';
 import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { wholePct } from './recovery.js';
-import { reportCoreForPortal, scopedUser, scopeFor, ripotiSeeOf } from './call-core.js';
+import { reportCoreForPortal, scopedUser, scopeFor, ripotiSeeOf, topStripFor } from './call-core.js';
 import { portalApi } from './portal-core.js';
 
 /** The raw gated user of a portal person (their ACCESS CODE is in it): kept BESIDE the subject, never on it, so nothing can stringify, log or send it. The portal's own door is asked as
@@ -78,6 +79,10 @@ const TOPIC = {
   mine: ['simu', 'piga', 'pigia', 'pigi', 'pigo', 'pigiwa', 'call', 'calls', 'called', 'calling', 'dial', 'dials', 'portfolio', 'mazungumzo', 'maongezi', 'talk', 'reach', 'nimefikia', 'my_target', 'my_targets', 'target_yangu', 'target_zangu', 'targets_zangu', 'lengo_langu', 'malengo_yangu', 'malengo_zangu'],
 };
 TOPIC.month = TOPIC.week;                                  // the same figures, for the month
+// the phone's top bar (handbook Part 350): its own money words, without the bare "asilimia" and "percent" (those follow a question about calls)
+TOPIC.strip = ['makusanyo', 'kukusanya', 'mekusany', 'likusany', 'collect', 'collection', 'collected', 'early', 'kesho', 'sell', 'sale', 'meuza', 'liuza', 'mauzo', 'kuuza', 'sales', 'sold',
+  'rejesho', 'marejesho', 'urejeshaji', 'kurejesha', 'merejesh', 'lirejesh', 'recovery', 'recovered', 'recover', 'deni', 'madeni', 'arrears', 'wadaiwa', 'defaulter', 'defaulters', 'expected',
+  'expdef', 'uncollected', 'utendaji', 'matokeo', 'performance', 'performing', 'endeleaje', 'team_doing', 'we_doing'];
 // the advance desk and the leave desk, this month (handbook Part 203): a word of the desk's own. 'advance' is a stem (it finds advances and advanced).
 TOPIC.advance = ['advance'];
 TOPIC.leave = ['leave', 'likizo', 'holiday', 'holidays'];
@@ -115,14 +120,18 @@ const YESTERDAY = ['jana', 'yesterday'];
 const FAR = ['last_month', 'previous_month', 'prior_month', 'mwezi_uliopita', 'mwezi_jana', 'last_year', 'previous_year', 'mwaka_uliopita', 'mwaka_jana', 'last_quarter'];
 const WHEN = [...NOW, ...LAST, ...YESTERDAY, 'wiki', 'week', 'weekly', 'mwezi', 'month', 'monthly', 'mtd'];
 const QTY = ['ngapi', 'wangapi', 'kiasi', 'jumla', 'total', 'asilimia', 'percent', 'percentage', 'how_many', 'how_much', 'many', 'much', 'average', 'wastani', 'sum',
-  'waiting', 'unassigned', 'remaining', 'osubiri', 'obaki', 'jagawiwa'];
-const PERSONAL = ['yangu', 'wangu', 'langu', 'zangu', 'changu', 'vyangu', 'nimepiga', 'nimepigia', 'nimefikia', 'nimeripoti', 'my', 'mine', 'nina', 'did_i', 'have_i', 'am_i'];
+  'waiting', 'unassigned', 'remaining', 'osubiri', 'obaki', 'jagawiwa',
+  // the words a month of real questions used (handbook Part 350): "idadi ya simu", "count ya simu", "ngap"
+  'idadi', 'count', 'ngap', 'amount'];
+const PERSONAL = ['yangu', 'wangu', 'langu', 'zangu', 'changu', 'vyangu', 'nimepiga', 'nimepigia', 'nimefikia', 'nimeripoti', 'my', 'mine', 'nina', 'did_i', 'have_i', 'am_i',
+  // "simu nilizopiga", "nilzopiga", "Nme piga", "nilipiga", "nimeshapiga": the person's own calls, spelt as they are typed (handbook Part 350)
+  'nilizo', 'nilzo', 'nme', 'nilipiga', 'nilipigia', 'nimeshapiga'];
 /** Words that make a question about OTHERS: teams, officers, who and which, each and everyone, a ranking. A question about the person's own calls has none of them. */
 const TEAMISH = ['team', 'teams', 'timu', 'officer', 'officers', 'afisa', 'maafisa', 'nani', 'who', 'which', 'gani', 'ipi', 'wote', 'kila', 'each', 'everyone', 'ranking', 'compare', 'linganisha'];
 /** A word of four letters or more is a stem and touches any word that holds it (keyHit): right for "pigi" in "hawapigi", wrong for these, which sit inside other words of the field:
     "each" in "reach" and "reached" (the person's own "Reached %" became a question about others and was read nothing: found on 26 Nov), "most" in "almost", "none" in "nonetheless",
     "best" in "bestow", "gani" in "organization", "last" in "elastic", "prior" in "priority", "mine" in "determine", "nina" in "ninaweza". They are matched as whole words. */
-const WHOLE = new Set(['each', 'most', 'none', 'best', 'gani', 'last', 'prior', 'mine', 'nina']);
+const WHOLE = new Set(['each', 'most', 'none', 'best', 'gani', 'last', 'prior', 'mine', 'nina', 'count']);
 const hit = (tokens, words) => words.some(w => (WHOLE.has(w) ? tokens.includes(w) : keyHit(tokens, w)));
 /** Words of a question about HOW something works or what it MEANS, not about a figure. With no word of a day and none of the person's own, such a question reads nothing of the heavy views (the dashboard,
     last week's record, the Calls report of every team): "What does recovery percentage mean?", "How is the collection calculated?", "How many calls should I make per day?" (the second reader, 26 Nov: they read
@@ -167,23 +176,26 @@ const mayHave = {
   month: s => s.source !== 'call' && tabsOk(s, MONTH_TABS),
   // a phone person's OWN calls: nobody else's, whatever their role (a leader's team figures are the calls view)
   mine: s => s.source === 'call',
+  // the phone's own top bar: its figures, for whoever the top bar shows them to. A bike officer's bar is their own list, so `bike` must have been worked out and be false (claudian.js)
+  strip: s => s.source === 'call' && s.bike === false,
   // the advance desk (its report for a holder of the advance report, its queue for an approver: the door's own gates decide), the leave desk (its queue for a leave approver)
   advance: s => s.source !== 'call' && tabsOk(s, ['advrep', 'advappr']),
   leave: s => s.source !== 'call' && tabsOk(s, ['leaveappr']),
 };
 /** What each view is called to the model's CONTEXT ("FIGURES YOU MAY GIVE THIS PERSON") and in the chat's note. */
 const LABEL = { calls: 'calls by team', standing: 'last week by team', week: 'this week by team', month: 'this month by week', mine: 'own calls',
-  advance: 'advance requests this month', leave: 'leave requests on the leave desk' };
+  advance: 'advance requests this month', leave: 'leave requests on the leave desk', strip: 'top bar figures' };
 const GIVES = {
   calls: 'calls by team (today and this week)',
   standing: 'last full week\'s sales, collection and recovery by team',
   week: 'this week\'s and today\'s dashboard figures (sales, collection, early collection, recovery, Expected Defaulters recovery, legal recovery, arrears, loan applications) and how the teams stand (each team\'s sales this week, arrears and abnormal payments too)',
   month: 'this month so far (sales against the monthly target, collection and recovery, week by week, and how the teams stand)',
   mine: 'their own calls (today and this week)',
+  strip: 'the figures on their HOPE Calls top bar, for their teams: collection today and this week, early collection for tomorrow, sales this month, Expected Defaulters recovery, recovery and total default',
   advance: 'the advance requests of this month on the desk the person holds: how many are waiting, approved, disapproved and expired, the money in them when three or more, and by zone; never a name, never one request',
   leave: 'the leave requests on the leave desk the person holds: how many are waiting and how many days, how many were decided this month, how many expired without a decision; never a name, never one person\'s days',
 };
-const ORDER = ['calls', 'standing', 'week', 'month', 'mine', 'advance', 'leave'];
+const ORDER = ['calls', 'standing', 'week', 'month', 'mine', 'strip', 'advance', 'leave'];
 /** The kinds of figures this person may be given, in words for the model: what their screens and their phone allow, nothing more. */
 export function figuresFor(subject) {
   if (!subject) return [];
@@ -196,6 +208,7 @@ const INTENT = {
   week: c => c.asks || c.when || c.qty,
   month: c => c.asks || c.when || c.qty,
   mine: c => !c.teamish && (c.qty || c.personal),
+  strip: c => c.asks || c.when || c.qty || c.personal,
   // a figure of the desk: a count or money word with the desk's state or phrase ("how many advances are waiting", "ni maombi mangapi ya likizo yanasubiri"); a desk word with a day and no count word reads nothing
   advance: c => c.deskQty && c.deskAdvance,
   leave: c => c.deskQty && c.deskLeave,
@@ -217,7 +230,7 @@ export function viewsFor(subject, question) {
     && (id === 'mine' || !rule)
     && (id !== 'month' || monthish)
     && (!monthOnly || (id !== 'week' && id !== 'standing'))
-    && (id !== 'standing' || period !== 'now') && (id !== 'week' || period !== 'last')
+    && (id !== 'standing' || period !== 'now') && ((id !== 'week' && id !== 'strip') || period !== 'last')
     && ((id !== 'advance' && id !== 'leave') || (period !== 'last' && !namesOtherPeriod(tokens))));
 }
 
@@ -482,7 +495,7 @@ export function weekLines(d) {
   const yKey = /^\d{4}-\d{2}-\d{2}$/.test(today) ? addDaysKey(today, -1) : '';
   const atK = (list, k) => (k && Array.isArray(list) ? list.find(x => x && String(x.date).slice(0, 10) === k) || null : null);
   const yc = atK(o.colTrend, yKey), yr = atK(o.recTrend, yKey), ys = atK(o.salesTrend, yKey), y = [];
-  if (yc && yc.uploaded) y.push('collection expected ' + tzs(yc.expected) + ', collected ' + tzs(yc.collected) + ' (' + pc(yc.pct) + ')');
+  if (yc && yc.uploaded) y.push('collection expected ' + tzs(yc.expected) + ', collected ' + tzs(yc.collected) + ', uncollected ' + tzs(yc.uncollected) + ' (' + pc(yc.pct) + ')');
   if (yr && yr.uploaded) y.push('recovered ' + tzs(yr.recovered) + ' (' + pc(yr.pct) + ')');
   if (ys) y.push('sales ' + tzs(ys.amount) + ' from ' + (num(ys.loans) == null ? 'an unknown number of' : ys.loans) + ' loans (' + pc(ys.pct) + ' of the day\'s target)');
   if (y.length) L.push('YESTERDAY (' + yKey + '): ' + y.join('; ') + '.');
@@ -687,13 +700,52 @@ async function readLeave(db, teams, nowMs, fmt, subject) {
   try { return leaveLines(await portalApi(db, user, 'leaveQueue', { lean: true }, nowMs), { month: todayKey(nowMs).slice(0, 7) }); } finally { release(); }
 }
 
-const READ = { calls: readCalls, standing: readStanding, week: readWeek, month: readMonth, mine: readMine, advance: readAdvance, leave: readLeave };
+/** THE PHONE'S OWN TOP BAR (handbook Part 350): the figures at the top of this person's HOPE Calls, worked out by the top bar's own function (same scope, same cache and queue). Figures of
+    the person's teams and nothing else: no name, number or customer. A dashboard is the heaviest answer there is, so it waits its turn like the portal's (portalSlot). */
+async function readStrip(db, teams, nowMs, fmt, subject) {
+  const cu = subject && subject.cu;
+  if (!cu) throw new Error('no phone to read the top bar for');
+  return oneStripAtATime(async () => {
+    const release = await portalSlot();
+    try { return stripLines(await topStripFor(db, cu, nowMs)); } finally { release(); }
+  });
+}
+/* ONE TOP BAR AT A TIME FOR THE HELPER. The phones' own bar has three places at the database (call-core, SUMMARY_MAX_INFLIGHT) and the helper never holds more than one of them, so a run
+   of questions about money cannot make a phone's bar wait behind the helper (CLAUDE.md section 1). The ones waiting take no dashboard place while they wait. */
+let stripTurn = Promise.resolve(), stripRunning = 0, stripPeak = 0;
+function oneStripAtATime(read) {
+  const run = stripTurn.then(async () => { stripRunning++; if (stripRunning > stripPeak) stripPeak = stripRunning; try { return await read(); } finally { stripRunning--; } });
+  stripTurn = run.catch(() => {});
+  return run;
+}
+export const peakStripReadsForTests = () => stripPeak;
+/** The lines for the model from the top bar's answer. Whole percentages, as the bar prints them. Pure. */
+export function stripLines(d) {
+  if (!d || !d.ok) return ['TOP BAR: the figures could not be read now; say you cannot see them now.'];
+  const p = x => (x && x.pct != null && isFinite(x.pct) ? Math.round(100 * x.pct) + '%' : 'not measured');
+  const of_ = x => (x && x.den > 0 ? ' (' + tzs(x.num) + ' of ' + tzs(x.den) + ')' : '');
+  const day = x => (x && x.isToday === false ? ' (deck of ' + clean(x.date) + ', not today\'s)' : '');
+  const L = ['TOP BAR, the figures at the top of this person\'s HOPE Calls, for their teams (the team\'s figures, not the person\'s own), from the files uploaded so far'
+    + (d.period === 'week' ? ' (a weekend: collection and recovery are Monday to Friday)' : '') + '.',
+    'Col (' + (d.period === 'week' ? 'this week' : 'today') + ') ' + p(d.col) + of_(d.col) + '. Kesho (early collection, tomorrow\'s list) ' + p(d.kesho) + of_(d.kesho)
+    + '. Wiki (collection this week to date) ' + p(d.weekCol) + of_(d.weekCol) + '.',
+    'Sales (this month to date) ' + p(d.sales) + of_(d.sales) + '. Exp.Def recovery ' + (d.expdf && d.expdf.stage === 'morning' ? 'not measured yet (today\'s later file is not in)' : p(d.expdf) + of_(d.expdf))
+    + '. Rec (recovery) ' + p(d.recovery) + of_(d.recovery) + '.'];
+  const t = d.totalDef, r = d.recToday;
+  const more = [];
+  if (d.period === 'week' && r) more.push((r.isToday ? 'Recovered today ' : 'Recovered on ' + clean(r.day || r.date) + ' ') + tzs(r.num));
+  if (t) more.push('T.Def (total default) ' + tzs(t.num) + ', ' + (Number(t.customers) || 0) + ' customers' + day(t));
+  if (more.length) L.push(more.join('. ') + '.');
+  return L;
+}
+
+const READ = { calls: readCalls, standing: readStanding, week: readWeek, month: readMonth, mine: readMine, strip: readStrip, advance: readAdvance, leave: readLeave };
 /** How long a reading is kept: the calls and last week's results five minutes; the dashboard two (the door keeps its own answer a minute); a person's own calls one, because they are asking how they are doing NOW. */
-const TTL = { calls: DATA_TTL_MS, standing: DATA_TTL_MS, week: 2 * 60 * 1000, month: 2 * 60 * 1000, mine: 60 * 1000, advance: 30 * 1000, leave: 30 * 1000 };
+const TTL = { calls: DATA_TTL_MS, standing: DATA_TTL_MS, week: 2 * 60 * 1000, month: 2 * 60 * 1000, mine: 60 * 1000, strip: 2 * 60 * 1000, advance: 30 * 1000, leave: 30 * 1000 };
 
 /* ---------- the answer kept for five minutes, and the one in flight shared ---------- */
 const kept = new Map();
-export function resetClaudianDataForTests() { kept.clear(); portalRunning = 0; portalPeak = 0; portalWaiting.length = 0; }
+export function resetClaudianDataForTests() { kept.clear(); portalRunning = 0; portalPeak = 0; portalWaiting.length = 0; stripTurn = Promise.resolve(); stripRunning = 0; stripPeak = 0; }
 /** The key of a person's OWN calls: the OFFICER, never the handset. A handset is handed from officer to officer (the PMO re-registers it, a new officer signs in on it: handbook Part 167, addendum 1), and a reading
     keyed by the handset served the next officer the last one's name and calls for the minute it was kept (found by the second reader, 26 Nov). */
 const ownKey = subject => { const cu = subject && subject.cu; return cu && cu.user_id ? 'U:' + String(cu.user_id) : 'P:' + String((subject && (subject.key || subject.name)) || ''); };
@@ -706,7 +758,7 @@ const scopeSigOf = subject => { const u = userOf(subject) || subject || {}; cons
 async function readOne(db, subject, id, nowMs, fmt, clock) {
   // a phone person's own calls need no teams (and are nobody else's: their reading is keyed by the person, never shared with a teammate)
   // the desks are read per PERSON, not per team: the door answers as the person (their roles, their codes' tabs and their desk), so two people with the same teams are not one reading
-  const perPerson = id === 'mine' || id === 'advance' || id === 'leave';
+  const perPerson = id === 'mine' || id === 'strip' || id === 'advance' || id === 'leave';   // the top bar is read for the phone's own scope (its own cache is shared by scope)
   const teams = perPerson ? null : await teamsOf(db, subject, nowMs);
   if (Array.isArray(teams) && !teams.length) return { lines: ['No teams are in this person\'s scope, so there is nothing to report.'], teams, ms: 0 };
   /* The calls of a phone leader are read for the levels their Ripoti gives them, and a reading is shared only between people given the same levels: the allowance is in the key. The three
