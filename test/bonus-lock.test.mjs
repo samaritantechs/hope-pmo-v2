@@ -1,0 +1,179 @@
+/* THE MONDAY LOCK (handbook Part 352). The owner, 29 Dec 2026:
+     "we'll have to always hardcore last week performances every Monday at day turn so that reports are viewed in the morning" ... "Yes Monday lock"
+   What is held: a finished week's bonus figures are kept as they stood (bonus_weeks, db/RUN-ME-138) from 9:00 East Africa time on Monday, or at any hour before a change that would move them; a locked week never moves with the levels,
+   the weights, a benchmark or the sales target; the blacklist and "paid" stay live; only an admin locks last week again; without the table nothing changes. Every name below is made up. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fakeDb } from './fake-db.mjs';
+
+process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
+process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
+const { portalApi, lockDueWeeks, lockOnAsk, BONUS_LOCK_HOUR } = await import('../api/_lib/portal-core.js');
+const { AUDITED } = await import('../api/_lib/audit.js');
+
+const WEEK = '2026-12-07', OLDER = '2026-11-30';
+const MONDAY_EARLY = Date.parse('2026-12-14T05:00:00Z');       // Monday 08:00 East Africa time
+const MONDAY_LATE = Date.parse('2026-12-14T07:00:00Z');        // Monday 10:00
+const WED = Date.parse('2026-12-16T09:00:00Z');
+const ADMIN = { code: 'ADM', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings'], allTabs: true };
+const FINANCE = { code: 'FIN', name: 'THE FINANCE MANAGER', role: 'MANAGEMENT', teams: null, tabs: ['accomrep', 'pointsrep'] };
+
+const T = (team, o = {}) => ({ team, zone: 'DAR EAST', team_code: team.slice(0, 3) + ' 1', gmo: null, manager: null, opm: null, recovery: null, credit: null, expected: null, bike: null, ...o });
+const PM = (metric, name, value, week = WEEK, at = '2026-12-14T02:00:00.000Z') => ({ period: 'week', period_start: week, metric, scope: 'team', name, value, basis: 100, pct: null, recorded_at: at });
+const BR = (name, team, o = {}) => ({ name, team, dials: 10, calls: 5, duration: 600, otherDuration: 0, portfolio: 8, nonPortfolio: 2, connected: 5, customers: 5, pfDials: 9, pfCalls: 5, ...o });
+const BENCH = { GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 90, amount: 40000 } };
+const LADDER = [{ level: 'BRONZE', min: 50, bonus: 5000 }, { level: 'SILVER', min: 100, bonus: 9000 }, { level: 'GOLD', min: 200, bonus: 12000 }, { level: 'TITANIUM', min: 250, bonus: 20000 }];
+const TRIPLE = LADDER.map(l => ({ ...l, bonus: l.bonus * 3 }));
+const BOARD = [BR('GRACE GMO', 'KONGOWE', { pfCalls: 12 }), BR('ASHA OFFICER', 'KONGOWE', { pfCalls: 60, pfDials: 70 })];
+
+const good = (team, week) => [PM('sales', team, 90, week), PM('collection', team, 90, week), PM('recovery', team, 90, week)];
+const book = (over = {}) => ({
+  settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'POINTS_LADDERS', value: JSON.stringify({ '*': LADDER }) }],
+  accommodation_payouts: [], points_payouts: [], points_call_weeks: [], bonus_weeks: [],
+  teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' })],
+  access_codes: [], staff_registry: [], audit_log: [], checklist_entries: [], followup_photos: [],
+  performance_records: [...good('KONGOWE', WEEK), ...good('KONGOWE', OLDER)],
+  call_users: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER' }],
+  ...over,
+});
+const mkdb = (over, opts = {}) => fakeDb(book(over), { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }) }, ...opts });
+const report = (db, now = WED, week = WEEK) => portalApi(db, FINANCE, 'pointsReport', { weekOf: week }, now);
+const accom = (db, now = WED, week = WEEK) => portalApi(db, FINANCE, 'accommodationReport', { weekOf: week }, now);
+const byName = r => Object.fromEntries(r.rows.map(x => [x.name, x]));
+const ladder = (db, levels, now = WED) => portalApi(db, ADMIN, 'pointsConfigSave', { what: 'ladder', role: '*', levels }, now);
+const bench = (db, role, b, now = WED) => portalApi(db, ADMIN, 'accommodationBenchSave', { role, bench: b }, now);
+const kept = db => db._dump('bonus_weeks').map(r => r.week_start + ' ' + r.kind).sort();
+
+test('NINE O\'CLOCK ON MONDAY: before it last week waits (the week before is locked), from it both reports are kept, and the lock is by the system', async () => {
+  assert.equal(BONUS_LOCK_HOUR, 9);
+  const db = mkdb();
+  const before = await report(db, MONDAY_EARLY);
+  assert.deepEqual([before.lock.state, before.weekOf], ['waiting', WEEK]);
+  assert.equal((await accom(db, MONDAY_EARLY)).lock.state, 'waiting');
+  const first = await lockDueWeeks(db, MONDAY_EARLY);
+  assert.deepEqual(first.locked.sort(), [OLDER + ' accom', OLDER + ' points'], 'the week before last is past its hour; last week is not');
+  const second = await lockDueWeeks(db, MONDAY_LATE);
+  assert.deepEqual(second.locked.sort(), [WEEK + ' accom', WEEK + ' points']);
+  assert.deepEqual(kept(db), [OLDER + ' accom', OLDER + ' points', WEEK + ' accom', WEEK + ' points']);
+  const after = await report(db);
+  assert.deepEqual([after.lock.state, after.lock.by], ['locked', 'auto']);
+  assert.equal((await accom(db)).lock.state, 'locked');
+  assert.deepEqual((await lockDueWeeks(db, WED)).locked, [], 'the first lock of a week stands');
+});
+
+test('A LOCKED WEEK NEVER MOVES: new levels, weights, benchmarks and sales target change the running week and nothing of a locked one', async () => {
+  const db = mkdb();
+  await lockDueWeeks(db, MONDAY_LATE);
+  const was = byName(await report(db))['ASHA OFFICER'];
+  assert.deepEqual([was.level, was.amount], ['BRONZE', 5000]);
+  await ladder(db, TRIPLE);
+  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights: { calls: 9, performance: 0, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 } }, WED);
+  await bench(db, 'GMO', { sales: 100, collection: 100, recovery: 100, amount: 1 });
+  await portalApi(db, ADMIN, 'settingSet', { key: 'SALES_TARGET_WEEKLY', value: '1' }, WED);
+  const now = byName(await report(db))['ASHA OFFICER'];
+  assert.deepEqual([now.total, now.level, now.amount], [was.total, 'BRONZE', 5000]);
+  const acc = byName(await accom(db));
+  assert.deepEqual([acc['GRACE GMO'].met, acc['GRACE GMO'].amount], [true, 50000]);
+  // the running week is worked out live, with the new levels
+  const running = byName(await portalApi(db, FINANCE, 'pointsReport', { weekOf: '2026-12-14' }, WED));
+  assert.equal(running['ASHA OFFICER'].total, 540);
+});
+
+test('A CHANGE MADE BEFORE NINE LOCKS THE WEEK FIRST, at any hour: the figures the week was shown with are the ones kept', async () => {
+  const db = mkdb();
+  await ladder(db, TRIPLE, MONDAY_EARLY);
+  assert.ok(kept(db).includes(WEEK + ' points'), 'locked before the ladder changed');
+  assert.equal(byName(await report(db))['ASHA OFFICER'].amount, 5000);
+  // a plain settings row that moves a finished week locks it first as well
+  const other = mkdb();
+  await portalApi(other, ADMIN, 'settingSet', { key: 'CALL_MIN_SECS', value: '60' }, MONDAY_EARLY);
+  assert.deepEqual(kept(other), [OLDER + ' accom', OLDER + ' points', WEEK + ' accom', WEEK + ' points']);
+  // and one that moves nothing does not
+  const third = mkdb();
+  await portalApi(third, ADMIN, 'settingSet', { key: 'PRESENT_SECONDS', value: '45' }, MONDAY_EARLY);
+  assert.deepEqual(kept(third), []);
+});
+
+test('THE BLACKLIST AND "PAID" STAY LIVE ON A LOCKED WEEK, and what is marked paid is what was locked', async () => {
+  const db = mkdb();
+  await lockDueWeeks(db, MONDAY_LATE);
+  await ladder(db, TRIPLE);
+  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'blacklist', list: 'ASHA OFFICER | away' }, WED);
+  let asha = byName(await report(db))['ASHA OFFICER'];
+  assert.deepEqual([asha.status, asha.amount, asha.level, asha.blacklisted], ['blacklisted', null, null, true]);
+  await assert.rejects(portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'FIELD OFFICER', name: 'ASHA OFFICER' }, WED), /blacklist/);
+  await portalApi(db, ADMIN, 'pointsConfigClear', { what: 'blacklist' }, WED);
+  asha = byName(await report(db))['ASHA OFFICER'];
+  assert.deepEqual([asha.level, asha.amount], ['BRONZE', 5000]);
+  const done = await portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'FIELD OFFICER', name: 'ASHA OFFICER' }, WED);
+  assert.equal(done.amount, 5000, 'the locked figure, not the new ladder\'s 15,000');
+  assert.equal((await report(db)).kpis.paid, 1);
+});
+
+test('LOCK AGAIN is the admin\'s alone, for last week alone, and takes the figures and levels of now', async () => {
+  assert.ok(AUDITED.has ? AUDITED.has('bonusLockAgain') : AUDITED.includes('bonusLockAgain'), 'a view-only code is refused at the door');
+  const db = mkdb();
+  await lockDueWeeks(db, MONDAY_LATE);
+  await ladder(db, TRIPLE);
+  await assert.rejects(portalApi(db, FINANCE, 'bonusLockAgain', { weekOf: WEEK }, WED), /admin|Admin|msimamizi|not open/i);
+  await assert.rejects(portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: OLDER }, WED), /Only last week can be locked again/);
+  const r = await portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: WEEK }, WED);
+  assert.deepEqual(r.locked, ['points', 'accom']);
+  const after = await report(db);
+  assert.deepEqual([after.lock.state, after.lock.by], ['locked', 'THE ADMIN']);
+  assert.equal(byName(after)['ASHA OFFICER'].amount, 15000);
+});
+
+test('WITHOUT THE TABLE (db/RUN-ME-138 not run) every screen works as it did: nothing is locked, a change goes through and "Lock again" names the file', async () => {
+  const db = mkdb({}, { missingTables: ['bonus_weeks'] });
+  const r = await report(db);
+  assert.deepEqual([r.lock.state, r.lock.file], ['unready', 'db/RUN-ME-138-bonus-week-lock.sql']);
+  assert.deepEqual(await lockDueWeeks(db, WED), { ok: true, locked: [] });
+  await ladder(db, TRIPLE);
+  assert.equal(byName(await report(db))['ASHA OFFICER'].amount, 15000, 'read live, as before');
+  await assert.rejects(portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: WEEK }, WED), /RUN-ME-138/);
+});
+
+test('A SOURCE THAT DID NOT ANSWER IS NOT LOCKED: the calls are waited for, and a change is refused until the week can be kept', async () => {
+  const deaf = () => fakeDb(book(), { rpc: { call_board_rollup: null } });
+  const db = deaf();
+  const r = await lockDueWeeks(db, MONDAY_LATE);
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.locked.sort(), [OLDER + ' accom', OLDER + ' points', WEEK + ' accom'], 'the week before last has no calls left to wait for; last week\'s points wait for them');
+  await assert.rejects(ladder(db, TRIPLE, MONDAY_LATE), /could not all be read/);
+  assert.equal(db._dump('settings').find(s => s.key === 'POINTS_LADDERS').value, JSON.stringify({ '*': LADDER }), 'nothing was changed');
+  // with the night's kept calls on file: the lock that runs by itself waits for the log, a change that must not wait takes the kept calls
+  const night = fakeDb(book({ points_call_weeks: [{ week_start: WEEK, name: 'ASHA OFFICER', team: 'KONGOWE', pf_calls: 55, pf_dials: 60, talk_secs: 100 }] }), { rpc: { call_board_rollup: null } });
+  const auto = await lockDueWeeks(night, MONDAY_LATE);
+  assert.deepEqual(auto.locked.filter(x => x.startsWith(WEEK)), [WEEK + ' accom']);
+  await ladder(night, TRIPLE, MONDAY_LATE);
+  const locked = await report(night);
+  assert.equal(locked.lock.state, 'locked');
+  assert.equal(byName(locked)['ASHA OFFICER'].total, 55);
+});
+
+test('THE CALLS A PHONE SENT THIS MORNING ARE IN THE LOCK: the log is read while it holds the week, not the night\'s kept row', async () => {
+  const db = mkdb({ points_call_weeks: [{ week_start: WEEK, name: 'ASHA OFFICER', team: 'KONGOWE', pf_calls: 55, pf_dials: 60, talk_secs: 100 }] });
+  assert.equal(byName(await report(db))['ASHA OFFICER'].total, 55, 'before the lock the screen reads the kept row');
+  await lockDueWeeks(db, MONDAY_LATE);
+  assert.equal(byName(await report(db))['ASHA OFFICER'].total, 60);
+});
+
+test('NOTHING TO LOCK UNTIL THERE IS SOMETHING TO JUDGE BY: no ladder and no benchmark, no lock; one set later judges the week', async () => {
+  const db = mkdb({ settings: [] });
+  assert.deepEqual(await lockDueWeeks(db, MONDAY_LATE), { ok: true, locked: [] });
+  await bench(db, 'GMO', BENCH.GMO);
+  assert.deepEqual(kept(db), [], 'a book with no benchmark yet locks nothing when the first one is saved');
+  assert.deepEqual((await lockDueWeeks(db, WED)).locked.sort(), [OLDER + ' accom', WEEK + ' accom']);
+});
+
+test('A LEADER\'S OWN TAB SAYS WHAT FINANCE\'S LIST SAYS, and the portal\'s quiet door locks without saying who', async () => {
+  const db = mkdb();
+  const LEADER = { code: 'GD', name: 'GRACE GMO', role: 'GMO', teams: ['KONGOWE'], tabs: ['accom'] };
+  const answer = await lockOnAsk(db, MONDAY_LATE);
+  assert.deepEqual(answer, { ok: true, locked: 4 });
+  assert.deepEqual(await lockOnAsk(db, MONDAY_LATE + 60000), { ok: true, locked: 0 });
+  await bench(db, 'GMO', { sales: 100, collection: 100, recovery: 100, amount: 1 });
+  const mine = await portalApi(db, LEADER, 'accommodationMine', {}, WED);
+  assert.deepEqual([mine.enrolled, mine.met, mine.locked], [true, true, true]);
+});

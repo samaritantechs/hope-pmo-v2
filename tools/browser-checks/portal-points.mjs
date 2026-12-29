@@ -101,7 +101,9 @@ const tables = (o = {}) => ({
   ...o,
 });
 const boardRpc = board => ({ call_board_rollup: () => ({ w: board, t: [], min: 5, pf: true }) });
-const worldOf = (o = {}, opts = {}) => fakeDb(tables(o), { rpc: boardRpc(opts.board || BOARD), ...(opts.missingTables ? { missingTables: opts.missingTables } : {}) });
+/* The levels are changed step by step on the finished week here, which the Monday lock would keep as first locked (handbook Part 352): this check's book has no bonus_weeks table. The lock has its own
+   browser check, portal-bonus-lock.mjs. */
+const worldOf = (o = {}, opts = {}) => fakeDb(tables(o), { rpc: boardRpc(opts.board || BOARD), missingTables: ['bonus_weeks', ...(opts.missingTables || [])] });
 let DB = worldOf();
 /** A world is one fake database; the server keeps its answers and settings per database, so a new world starts them again. */
 const useWorld = db => { DB = db; supabase.from = db.from; supabase.rpc = db.rpc; noteAnswersChanged(supabase); noteSettingsWritten(supabase); return db; };

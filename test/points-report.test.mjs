@@ -256,7 +256,8 @@ test('NO DEFAULT LADDER: until the owner saves one nobody has a level or a bonus
 });
 
 test('LEVELS: a role\'s own ladder, else the general one; the level, the bonus, a level held back by its activity condition, and the next one', async () => {
-  const db = mk();
+  // the ladder rules apart from the Monday lock (handbook Part 352, held by test/bonus-lock.test.mjs): a book where it is not installed
+  const db = mk({}, { missingTables: ['bonus_weeks'] });
   await saveLadder(db, '*', LADDER_GENERAL);
   await saveLadder(db, 'GMO', [{ level: 'BRONZE', min: 100, bonus: 10000 }, { level: 'SILVER', min: 200, bonus: 20000 }, { level: 'GOLD', min: 400, bonus: 40000, needSource: 'calls', needMin: 50 }]);
   const r = await report(db);
@@ -420,7 +421,8 @@ test('MARK PAID: what is stored is WORKED OUT on the server from the same report
 });
 
 test('A FIELD OFFICER REGISTERED WITH A TEAM CODE (the phone writes the role OFFICER) IS JUDGED ON THE FIELD OFFICER LADDER, on the report and on their own phone', async () => {
-  const db = mk({ call_users: [{ user_id: 'u1', name: 'ASHA OFFICER', role: 'OFFICER' }] });
+  // the ladder rules apart from the Monday lock (handbook Part 352, held by test/bonus-lock.test.mjs): a book where it is not installed
+  const db = mk({ call_users: [{ user_id: 'u1', name: 'ASHA OFFICER', role: 'OFFICER' }] }, { missingTables: ['bonus_weeks'] });
   await saveLadder(db, '*', [{ level: 'BRONZE', min: 100, bonus: 3000 }]);
   await saveLadder(db, 'FIELD OFFICER', [{ level: 'BRONZE', min: 50, bonus: 20000 }]);
   const r = await report(db);
@@ -650,7 +652,8 @@ test('THE PMO COLLECTION OFFICER IS A LEADER OF THE POINTS (the owner, 26 Dec 20
 
 test('THE PMO COLLECTION OFFICER: half the general ladder\'s money (a PMO office role) and a ladder typed for the role paid as typed; a code with no name, no team or another role names nobody; a team no code names keeps the sheet\'s own Collection cell, and a cell that only says the seat is empty names nobody', async () => {
   const db = mk({ access_codes: [PMO_CODE('COLETHA PMO', ['KONGOWE', 'MBEZI']), PMO_CODE('', ['TEGETA']), PMO_CODE('NOBODY HERE', []), { code: 'CC-1', name: 'RAJABU OTHER', role: 'CUSTOMER CARE', teams: ['TEGETA'], tabs: [] }],
-    teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('MBEZI', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI PMO', collection: 'DAUDI SHEET' }), T('GOBA', { collection: 'No-PMO' })] });
+    teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('MBEZI', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI PMO', collection: 'DAUDI SHEET' }), T('GOBA', { collection: 'No-PMO' })] },
+    { missingTables: ['bonus_weeks'] });      // the ladder rules apart from the Monday lock (handbook Part 352)
   await saveLadder(db, '*', LADDER_GENERAL);
   let r = await report(db);
   const c = row(r, 'COLETHA PMO');

@@ -90,7 +90,8 @@ const tables = () => ({
 const ADMIN = { code: 'ADM1', name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings'], allTabs: true };
 /** A company of its own, the same every time: the server keeps its answers and settings per database, so a new one starts them again. */
 async function world(o = {}) {
-  const db = fakeDb(tables(), { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }) }, ...(o.missingTables ? { missingTables: o.missingTables } : {}) });
+  // no bonus_weeks table: the visits below press "Keep this week's calls" and change levels of a finished week, which the Monday lock would keep (handbook Part 352; portal-bonus-lock.mjs shows the lock in both languages)
+  const db = fakeDb(tables(), { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }) }, missingTables: ['bonus_weeks', ...(o.missingTables || [])] });
   supabase.from = db.from; supabase.rpc = db.rpc; noteAnswersChanged(supabase); noteSettingsWritten(supabase);
   if (o.ladder !== false) {
     await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'ladder', role: '*', levels: LADDER }, Date.now());

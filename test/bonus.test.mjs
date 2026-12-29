@@ -115,7 +115,13 @@ test('PAID IS PAID, IN PARTS AND IN WHOLE: an accommodation marked paid reads pa
   await saveLadder(db, GENERAL.map(l => ({ ...l, bonus: l.bonus == null ? undefined : l.bonus * 3 })));
   r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);
   assert.equal(byName(r)['GRACE GMO'].pointsAmount, 20000, 'the figure recorded when paid, not what the ladder says now');
-  assert.equal(byName(r)['MUSA MANAGER'].pointsAmount, 60000, 'an unpaid one follows the ladder');
+  assert.equal(byName(r)['MUSA MANAGER'].pointsAmount, 20000, 'a later change of levels moves no finished week: it was locked before the change (handbook Part 352)');
+  assert.equal(byName(r)['ASHA OFFICER'].pointsAmount, 5000);
+  // the admin's own "Lock again" is how new levels are meant for last week (ASHA's points are calls, which this book can work out again): what was paid still reads as it was paid
+  await portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: WEEK }, NOW);
+  r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);
+  assert.equal(byName(r)['GRACE GMO'].pointsAmount, 20000);
+  assert.equal(byName(r)['ASHA OFFICER'].pointsAmount, 15000, 'an unpaid one takes the new levels once the week is locked again');
 });
 
 test('EVERY WEEK HAS ITS OWN LIST: another week is its own rows, and a week that has not begun is empty', async () => {

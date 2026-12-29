@@ -88,6 +88,7 @@ function load(db, who, opts = {}) {
     S: { args: {}, filters: {}, view: '' }, VIEWS: {}, HEAD: '', ONROW: null, BOARDS: {},
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => (n == null || n === '' ? '' : String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')),
+    eatDt_: v => new Date(Date.parse(v) + 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16),   // the core's own: stored UTC, shown East Africa time
     col: (key, label, kind) => ({ key, label, kind }),
     STR: { sw: {}, en: {} }, t: k => (win.S.lang === 'sw' && Object.prototype.hasOwnProperty.call(win.STR.sw, k) ? win.STR.sw[k] : k), words_: o => { for (const k of Object.keys(o)) win.STR.sw[k] = o[k]; },
     kpi: (label, value, sub, cls) => '<kpi>' + label + '|' + value + '|' + (sub || '') + '|' + (cls || '') + '</kpi>',
@@ -366,7 +367,7 @@ test('THE POINTS REPORT WITH NO LADDER, THEN WITH ONE: the bar, the counters, th
     win.S.pts = d;
     // the other weeks
     for (const w of [RUNNING, OLDER, AHEAD]) { win.S.args.weekOf = w; await win.VIEWS.pointsrep(); h.take('the week of ' + w, POINT_CELLS); }
-  });
+  }, { db: () => mkdb({}, { missingTables: ['bonus_weeks'] }) });      // the levels are set step by step here, so the Monday lock is left out (it has its own visit below)
   assert.ok(r.changed >= 150, 'the switch really changed the screen: ' + r.changed + ' pieces');
   assert.deepEqual(messages(r.en), ['Marked paid.', 'Taken back.']);
   assert.deepEqual(messages(r.sw), ['Imewekwa imelipwa.', 'Imebatilishwa.']);
@@ -640,6 +641,40 @@ test('FINANCE\'S ACCOMMODATION LIST IN EVERY STATE: every week, every row\'s car
   }, { db: () => mkdb({}, { missingTables: ['accommodation_payouts'] }) });
   assert.match(messages(none.en)[0], /^NOT saved: Hali ya "imelipwa" bado hairekodiwi: /);
   assert.ok(none.sw.drawers[0].includes('<div class="note bad" style="margin-top:8px">Hali ya &quot;imelipwa&quot; bado hairekodiwi: jedwali halijawekwa kwenye hifadhidata (db/RUN-ME-104-accommodation-payouts.sql). Kiwango na uhai wa wiki bado vinaonekana sahihi.</div>'));
+});
+
+/* ------------------------------------------------------------------ the Monday lock ------------------------------------------------------------------ */
+
+test('THE MONDAY LOCK IN EVERY STATE (handbook Part 352): the chip on the week bar of the three screens, the line on a locked week, "Lock again", its question and what it answers', async () => {
+  const LOCKS = [{ state: 'locked', at: '2026-12-14T06:00:00.000Z', by: 'auto' }, { state: 'locked', at: '2026-12-14T06:00:00.000Z', by: 'THE ADMIN' },
+    { state: 'waiting' }, { state: 'due' }, { state: 'unready', file: 'db/RUN-ME-138-bonus-week-lock.sql' }];
+  const r = await both('the Monday lock', ADMIN, async h => {
+    const { win } = h;
+    for (const lock of LOCKS) {
+      h.answer = (fn, args, real) => (/Report$/.test(fn) ? real().then(d => ({ ...d, lock })) : undefined);
+      for (const view of ['bonusearn', 'pointsrep', 'accomrep']) { win.S.view = view; await win.VIEWS[view](); h.take(view + ' when the week is ' + lock.state + ' ' + (lock.by || '')); }
+    }
+    // a week older than the two that are locked: judged by today's levels and benchmarks, and said so
+    h.answer = (fn, args, real) => (/Report$/.test(fn) ? real().then(d => ({ ...d, lock: { state: 'open' } })) : undefined);
+    for (const view of ['bonusearn', 'pointsrep', 'accomrep']) { win.S.view = view; win.S.args.weekOf = OLDER; await win.VIEWS[view](); h.take(view + ' for an earlier week that is not locked'); }
+    win.S.args.weekOf = '';
+    h.answer = null;
+    const button = { disabled: false, getAttribute: () => WEEK };
+    h.agree = false;
+    win.bonusLockAgain_(button);                                   // the question asked, and "no" answered
+    h.agree = true;
+    win.bonusLockAgain_(button);
+    await h.settle();
+    h.said('locking again');
+    h.answer = fn => (fn === 'bonusLockAgain' ? new Error('Ni wiki iliyopita tu inayoweza kufungwa upya. / Only last week can be locked again.') : undefined);
+    win.bonusLockAgain_(button);
+    await h.settle();
+    h.said('a refusal');
+  });
+  assert.ok(r.changed >= 30, 'the switch really changed the screen: ' + r.changed + ' pieces');
+  assert.deepEqual(messages(r.en).slice(0, 1), ['Locked again.']);
+  assert.deepEqual(messages(r.sw).slice(0, 1), ['Imefungwa upya.']);
+  assert.equal(r.en.confirms.length, 3);
 });
 
 /* ------------------------------------------------------------------ nothing left out ------------------------------------------------------------------ */

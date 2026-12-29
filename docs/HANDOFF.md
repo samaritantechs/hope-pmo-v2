@@ -21236,3 +21236,26 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **6. Cost.** No read added to `/api/upload` or `/api/call` (the checklist save already read the case). A follow-up list upload with blank last comments is written in two batches instead of one: that is what keeps the columns out of those rows. A comments upload asks the database for the ids it wrote, nothing more.
 
 **7. Checked.** `npm test`; the Upload page's browser check, which now also holds that a comments file offers no Append or Replace. Not tried on the live sites' data.
+
+## Part 352 -- "Yes Monday lock": a finished week's bonus figures are kept as they stood (29 Dec 2026)
+
+**1. The order.** "And if we don't read Calls after two weeks, how do we keep track of bonuses, I think it'll have to always hardcore last week performances every Monday at day turn so that reports are viewed in the morning. And people could change devices if we don't do so I think." Asked "Want me to build a Monday lock, so last week's bonus amounts are frozen every Monday and a later change of levels never moves them?": "Yes Monday lock" (29 Dec; ledger A220).
+
+**2. What was so before.** Each opening of a Weekly bonus report worked the week out again from the book and judged it by today's ladders, weights, benchmarks and targets: a change of levels moved weeks already finished, even one being paid, and a finished week's calls leave the call log two weeks on.
+
+**3. What is built.**
+- **`bonus_weeks`** (`db/RUN-ME-138-bonus-week-lock.sql`): one row for a week and a report (`points` or `accom`): when, by whom (`auto` or the admin's name) and the figures. **Until the file is run nothing is locked, every screen works as before, and "Lock again" names the file.**
+- **What is kept:** the report's own rows (every person's facts, points, level and money; every leader's figures and verdict) with the ladders or benchmarks that judged them. **What stays live:** the "paid" marks, the blacklist, the weaknesses logged beside a name, and the table of what each role can earn.
+- **When:** from 9:00 East Africa time on the Monday (`BONUS_LOCK_HOUR`): the page asks `/api/keep-week` when it shows a week that is due, and the daily job asks too (00:30, so a week nobody opened on Monday is locked on Tuesday). **And at any hour before a change that would move a finished week** (levels, weights, accommodation benchmarks, the sales target, the seconds that count a call: `BONUS_MOVING_KEYS`): the week is locked first, and the change is refused if its figures cannot all be read just then.
+- **The two newest finished weeks only.** An older week is no longer whole in the book and is read as before.
+- **The calls of a lock are read from the call log itself**, not from the night's kept rows (they are written at 02:30 and miss what a phone sends on Monday morning); a week the log no longer holds uses the kept rows. A source that does not answer locks nothing (tried again ten minutes later).
+- **"Lock again"** (admin, audited, refused to a view-only code): last week only; works the week out afresh from the book and the call log with today's levels; what was marked paid stays.
+- **Screens:** the week bar says Locked (with the date; by whom on hover), Locks on Monday at 9 am, Not locked yet, or (admin) which file to run; a leader's own Accommodation card reads the locked figures; "Keep this week's calls" is gone from a locked week; marking paid on a locked week takes the locked figure. The helper has a card and a ready answer.
+
+**4. What a chat keeps.** A finished week is read from `bonus_weeks` when it is there. Nothing that changes levels, weights, benchmarks or targets may skip `lockBeforeChange_`, and a new setting that would move a finished week goes into `BONUS_MOVING_KEYS`. `pointsShort_` says what a week is never locked without. `test/bonus-lock.test.mjs` and `tools/browser-checks/portal-bonus-lock.mjs` hold it.
+
+**5. Not changed, the owner's to say.** The hour (9 am is one number; "at day turn" would be 0:00, but the phones that were off over the weekend have not sent their calls then). The first lock, at the first opening after the file is run, takes the weeks of 14 and 21 December with the levels of that moment. A late file for last week counts only after "Lock again".
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. `/api/keep-week` (the daily job, and the page when a week is due) does the lock; a locked week is one row read instead of the working out; a leader's Accommodation card reads one row first.
+
+**7. Checked.** `npm test` (ten new tests of the lock); `tools/browser-checks/portal-bonus-lock.mjs` (9 points) and the kept checks of the same screens; `db/RUN-ME-138` through the SQL editor's own typing and twice on a scratch PostgreSQL; the pending-migrations check on PostgreSQL. **Not tried on the live sites' data.** Found on the way: the screen reloaded with a loading flash right after it locked (now it redraws what it has and reloads underneath).

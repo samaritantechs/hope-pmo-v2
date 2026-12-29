@@ -90,7 +90,12 @@ if (typeof words_ === 'function') words_({
   'That week has not begun yet.': 'Wiki hiyo bado haijaanza.', 'Earners': 'Waliopata bonasi', 'Points bonus': 'Pointi', 'Total to pay': 'Jumla ya kulipa',
   'Still to pay': 'Bado kulipwa', '{n} fully paid': '{n} wameshalipwa',
   'The week is not over: this is so far, nothing can be marked paid yet.': 'Wiki bado haijaisha: hii ni hadi sasa, hakuna cha kuweka "imelipwa".',
-  'An earlier week: judged by the benchmarks and ladders set today.': 'Wiki ya zamani: viwango vya malazi na ngazi ni vya leo.'
+  'An earlier week: judged by the benchmarks and ladders set today.': 'Wiki ya zamani: viwango vya malazi na ngazi ni vya leo.',
+  /* the Monday lock (handbook Part 352) */
+  'Locked {d}': 'Imefungwa {d}', 'Locked by {n}': 'Imefungwa na {n}', 'the system': 'mfumo', 'Locks on Monday at 9 am': 'Itafungwa Jumatatu saa 3 asubuhi',
+  'Not locked yet': 'Bado haijafungwa', 'Not locked: run {f}': 'Haijafungwa: endesha {f}', 'Lock again': 'Funga upya', 'Locked again.': 'Imefungwa upya.',
+  'Lock last week again with the figures and levels of now? What was marked paid stays as it is.': 'Funga wiki iliyopita upya kwa takwimu na viwango vya sasa? Kilichowekwa "imelipwa" kinabaki kama kilivyo.',
+  'Locked on {d}: these are the figures as they stood then.': 'Imefungwa {d}: hizi ni takwimu kama zilivyokuwa wakati huo.'
 });
 /** A phrase with its figures put in: bonusT_('{n} earners', { n: 3 }). */
 function bonusT_(k, o){ return t(k).replace(/\{(\w+)\}/g, function(m, x){ return o && o[x] != null ? o[x] : m; }); }
@@ -147,6 +152,32 @@ function bonusRoleBox_(rows){
     + '</select></span>';
 }
 
+/* ---- THE MONDAY LOCK (handbook Part 352): a finished week's figures as they stood, said on the week bar of the three screens. The admin can lock LAST WEEK again (a late file or call, levels meant for that week). A week
+   whose Monday hour has passed but has no lock yet is asked for once, through the portal's own quiet door (api/keep-week.js), and the screen is drawn again with it. ---- */
+function bonusHeld_(d){ return !!(d && d.lock && d.lock.state === 'locked'); }
+function bonusLockChip_(d){
+  var k = d.lock || {}, admin = typeof allowed === 'function' && allowed('settings');
+  if (k.state === 'locked') return ' <span class="chip ok" title="' + esc(bonusT_('Locked by {n}', { n: k.by === 'auto' ? t('the system') : k.by || '\u2014' })) + '">' + esc(bonusT_('Locked {d}', { d: eatDt_(k.at) })) + '</span>'
+    + (admin && d.weekOf === d.lastFull ? ' <button class="btn sm ghost" type="button" data-week="' + esc(d.weekOf) + '" onclick="bonusLockAgain_(this)">' + esc(t('Lock again')) + '</button>' : '');
+  if (k.state === 'waiting') return ' <span class="chip mut">' + esc(t('Locks on Monday at 9 am')) + '</span>';
+  if (k.state === 'due') return ' <span class="chip warn">' + esc(t('Not locked yet')) + '</span>';
+  if (k.state === 'unready' && admin) return ' <span class="chip warn">' + esc(bonusT_('Not locked: run {f}', { f: k.file })) + '</span>';
+  return '';
+}
+function bonusAskLock_(d, view){
+  if (!d || !d.lock || d.lock.state !== 'due' || typeof fetch !== 'function') return;
+  S.lockAsked = S.lockAsked || {};
+  if (S.lockAsked[d.weekOf]) return;                 // once a visit for a week: a week that cannot be locked yet stays as it reads
+  S.lockAsked[d.weekOf] = 1;
+  fetch('/api/keep-week').then(function(r){ return r.json(); }).then(function(x){ if (x && x.locked && S.view === view) render(); }).catch(function(){});   // the screen already up stays while the locked figures load under it
+}
+function bonusLockAgain_(btn){
+  if (!confirm(t('Lock last week again with the figures and levels of now? What was marked paid stays as it is.'))) return;
+  btn.disabled = true;
+  srv('bonusLockAgain', { weekOf: btn.getAttribute('data-week') }).then(function(){ toast(t('Locked again.')); render({ force: true }); })
+    .catch(function(e){ btn.disabled = false; toast(bonusT_('NOT saved: {e}', { e: bonusErr_(e) }), true); });
+}
+
 /* ---- the week bar of all three screens: the core's own wiring (data-week-step, data-week-set) ---- */
 function bonusWeekBar_(d, extra){
   var chip = d.future ? '<span class="chip warn">' + esc(t('Not begun')) + '</span>'
@@ -158,7 +189,7 @@ function bonusWeekBar_(d, extra){
     + '<button class="btn sm ghost" data-week-step="-1" title="' + esc(t('previous week')) + '">\u25c0</button>'
     + '<span class="chip" style="font-weight:600">' + esc(d.weekOf) + ' \u2192 ' + esc(d.weekEnd) + '</span>'
     + '<button class="btn sm ghost" data-week-step="1" title="' + esc(t('next week')) + '"' + (atEnd ? ' disabled' : '') + '>\u25b6</button>'
-    + chip
+    + chip + bonusLockChip_(d)
     + (d.weekOf !== d.lastFull ? ' <button class="btn sm ghost" data-week-set="">' + esc(t('Back to the last full week')) + '</button>' : '')
     + (d.future ? '' : ' <button class="btn sm" type="button" onclick="bonusExport_(this)">' + esc(t('Weekly bonus report (Excel)')) + '</button>')
     + (extra || ''));
@@ -167,9 +198,10 @@ function bonusWeekBar_(d, extra){
 /* ---- what the week was made of, said once, in words: every source that could not be read or is not kept. Each line is TEXT in the language shown (a date and a
    file's name put in as they are): whoever draws one into the page escapes it, and the Excel writes it as it is. ---- */
 function ptSources_(d){
-  var s = d.sources || {}, out = [], c = s.calls || {};
+  var s = d.sources || {}, out = [], c = s.calls || {}, held = bonusHeld_(d);
+  if (held) out.push(bonusT_('Locked on {d}: these are the figures as they stood then.', { d: eatDt_(d.lock.at) }));
   if (c.state === 'kept') out.push(bonusT_('Calls: kept ({n} officers).', { n: money(c.keptRows) }));
-  else if (c.state === 'live') out.push(bonusT_('Calls: read live from the call log, which holds this week until {d}.', { d: d.callsKeptUntil }));
+  else if (c.state === 'live') { if (!held) out.push(bonusT_('Calls: read live from the call log, which holds this week until {d}.', { d: d.callsKeptUntil })); }
   else if (c.state === 'late') out.push(t('Calls: the call board did not answer, so the call points were not measured.'));
   else if (c.state === 'nopf') out.push(t('Calls: the call board has no portfolio figures (RUN-ME-092 is not run), so the call points were not measured.'));
   else out.push(t('Calls: this week\'s calls were deleted from the call log and were never kept; they are gone.'));
@@ -328,9 +360,10 @@ VIEWS.bonusearn = function(){
         + kpi(t('Still to pay'), 'TZS ' + money(k.unpaid), bonusT_('{n} fully paid', { n: money(k.paid) }), k.unpaid ? '' : 'good')
       + '</div>'
       + (d.current ? '<div class="note bad">' + esc(t('The week is not over: this is so far, nothing can be marked paid yet.')) + '</div>' : '')
-      + (d.weekOf < d.lastFull ? '<div class="note">' + esc(t('An earlier week: judged by the benchmarks and ladders set today.')) + '</div>' : '')
+      + (d.weekOf < d.lastFull && !bonusHeld_(d) ? '<div class="note">' + esc(t('An earlier week: judged by the benchmarks and ladders set today.')) + '</div>' : '')
       + bonusNotes_(d).map(function(x){ return '<div style="margin-top:2px;font-size:12px;color:var(--mut)">' + esc(x) + '</div>'; }).join('')
       + bonusTable_(d.amounts);
+    bonusAskLock_(d, 'bonusearn');
     S.rows = d.rows || [];
     // On the screen the Paid chip is added, and the place stays the LAST column after it (bonusCols_ ends with the place: handbook Part 326).
     var bnCols = bonusCols_(S.rows), bnPlace = bnCols.pop();

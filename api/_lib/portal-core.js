@@ -6817,8 +6817,19 @@ async function accommodationMine(db, user, args, nowMs) {
   if (!label) return { enrolled: false };
   const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
   const bench = accomBenchForRole(stored, label);
-  if (!bench) return { enrolled: false, role: label };
   const week = accomWeekOf(nowMs);
+  // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): the leader's own tab and Finance's list say the same thing.
+  const kept = await bonusLockRead_(db, week, 'accom');
+  if (kept.lock) {
+    const rows = (kept.lock.data.rows || []).filter(r => r.role === label);
+    const same = pointsSameAs_([user.name || '', ...rows.map(r => r.name)]);
+    const r = rows.find(x => same(x.name) === same(user.name || ''));
+    if (r) {
+      return { enrolled: true, role: label, week, bench: (kept.lock.data.bench || {})[col] || bench, sales: r.sales, collection: r.collection, recovery: r.recovery,
+        met: r.met, per: r.per, teams: String(r.teams || '').split(', ').filter(Boolean), onboarding: r.onboarding, weekNote: null, weekState: null, locked: true };
+    }
+  }
+  if (!bench) return { enrolled: false, role: label };
   const all = (user.teams && user.teams.length) ? user.teams : null;
   const teams = all && await accomHeldThen_(db, all, col, user.name || '', week);
   // nothing left: every team they hold now was somebody else's that week, so there is nothing to judge
@@ -6842,7 +6853,7 @@ async function accommodationMine(db, user, args, nowMs) {
     reading of it, the Points report's own: none asked is LAST FULL WEEK, the one the leader's own tab judges. A finished week is its
     holders' then (pointsTeamsThen_, the points' rule: one person could otherwise be paid for another's week). The running week is
     worked out as it stands and never written; a week older than last week is judged on the record as it was saved. */
-async function accommodationRows_(db, benchByRole, w, nowMs) {
+async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } = {}) {
   const week = w.weekOf, older = week < w.lastFull;
   const cols = Object.keys(benchByRole);
   if (!cols.length) return { rows: [], weekOk: true };
@@ -6868,8 +6879,10 @@ async function accommodationRows_(db, benchByRole, w, nowMs) {
   const kept = older ? await pointsRead_(() => weekTeamRows_(db, week)) : null;
   // the leadership paperwork is judged on the day that week was paid from (its Monday after), never on today's
   const judgedAt = older ? Date.parse(addDaysKey(week, 7) + 'T09:00:00Z') : nowMs;
+  // locked again: the week being paid is worked out from the book, once, for everybody (handbook Part 352)
+  const again = !older && afresh && week === w.lastFull ? await weekRowsAfresh_(db, week, nowMs) : null;
   const [wholes, onboard] = await Promise.all([
-    older ? entries.map(() => kept) : Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
+    older ? entries.map(() => kept) : again ? entries.map(() => again) : Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
     onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), judgedAt),
   ]);
   const rows = entries.map((e, i) => {
@@ -6892,20 +6905,34 @@ async function accommodationRows_(db, benchByRole, w, nowMs) {
 async function accommodationReport(db, user, args, nowMs) {
   const w = pointsWeek_(args, nowMs);
   const base = { week: w.weekOf, weekOf: w.weekOf, weekEnd: w.weekEnd, lastFull: w.lastFull, thisWeek: w.thisWeek, current: w.current, future: w.future };
-  const amounts = bonusAmounts_(await readSettings(db));
+  const settings = await readSettings(db);
+  const amounts = bonusAmounts_(settings);
   if (w.future) return { ...base, rows: [], payoutsReady: true, note: null, weekNote: null, bench: {}, amounts, futureNote: 'Wiki hiyo bado haijaanza. / That week has not begun yet.' };
-  const r = await cachedAnswer(db, 'accommodationReport|' + w.weekOf, user, nowMs, () => accommodationReportCompute_(db, w, nowMs));
-  return { ...base, ...r, amounts };
+  // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): only the "paid" marks are today's.
+  const kept = w.current ? { ready: true, lock: null } : await bonusLockRead_(db, w.weekOf, 'accom');
+  const held = kept.lock && kept.lock.data;
+  const r = held ? await accommodationPaid_(db, w.weekOf, held)
+    : await cachedAnswer(db, 'accommodationReport|' + w.weekOf, user, nowMs, () => accommodationReportCompute_(db, w, nowMs));
+  return { ...base, ...r, amounts, lock: bonusLockState_(w, nowMs, kept, Object.keys(accomBenchCols_(settings)).length > 0) };
 }
-async function accommodationReportCompute_(db, w, nowMs) {
-  const week = w.weekOf;
-  const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
-  const benchByRoleCol = {};
+/** The benchmarks the admin has set, by the column of Teams & Staff whose leaders they enrol. */
+function accomBenchCols_(settings) {
+  const stored = settings[ACCOM_BENCH_KEY];
+  const by = {};
   for (const col of Object.keys(ACCOM_ROLE_LABEL)) {
     const bench = accomBenchForRole(stored, accomRoleLabel_(col));
-    if (bench) benchByRoleCol[col] = bench;
+    if (bench) by[col] = bench;
   }
-  const { rows, weekOk, asSaved } = await accommodationRows_(db, benchByRoleCol, w, nowMs);
+  return by;
+}
+/** The week's own figures: every enrolled leader's row and what they were judged by. What a lock keeps. */
+async function accommodationFigures_(db, w, nowMs, opts) {
+  const benchByRoleCol = accomBenchCols_(await readSettings(db));
+  const { rows, weekOk, asSaved } = await accommodationRows_(db, benchByRoleCol, w, nowMs, opts);
+  return { rows, weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, weekState: weekOk ? (asSaved ? 'saved' : null) : 'late', bench: benchByRoleCol };
+}
+/** The "paid" marks of that week laid over its figures: always read as they stand. */
+async function accommodationPaid_(db, week, f) {
   let payoutsReady = true, paidBy = {};
   try {
     const { data, error } = await db.from('accommodation_payouts').select('role, name, paid_at, paid_by').eq('period_start', week);
@@ -6915,10 +6942,13 @@ async function accommodationReportCompute_(db, w, nowMs) {
     if (!accomPayoutsMissing_(e)) throw e;
     payoutsReady = false;
   }
-  const out = rows.map(r => ({ ...r, paid: !!paidBy[r.role + '|' + r.name], paidAt: (paidBy[r.role + '|' + r.name] || {}).at || null,
+  const out = f.rows.map(r => ({ ...r, paid: !!paidBy[r.role + '|' + r.name], paidAt: (paidBy[r.role + '|' + r.name] || {}).at || null,
     paidBy: (paidBy[r.role + '|' + r.name] || {}).by || null }));
   return { rows: out, payoutsReady, note: payoutsReady ? null : ACCOM_PAYOUTS_NOTE, payoutsFile: payoutsReady ? null : ACCOM_PAYOUTS_FILE,
-    weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, weekState: weekOk ? (asSaved ? 'saved' : null) : 'late', bench: benchByRoleCol };
+    weekNote: f.weekNote, weekState: f.weekState, bench: f.bench };
+}
+async function accommodationReportCompute_(db, w, nowMs) {
+  return accommodationPaid_(db, w.weekOf, await accommodationFigures_(db, w, nowMs));
 }
 
 /** MARK (OR UNMARK) ONE WEEK'S PAYOUT -- Finance's own write, audited. `paid: true` upserts the row (who, when); `paid: false` deletes
@@ -6957,12 +6987,13 @@ async function accommodationBenchGet(db) {
 /** SAVE ONE ROLE'S BENCHMARK, the same freshness rule advAmountsSave's own per-role half keeps (Part 206, addendum 1): the row is read
     FRESH right before it is written back whole, never from the 20-second memo, so a stale read cannot write another server's newer
     save away; an unreadable row is not silently started afresh unless the admin was asked and agreed (overwriteUnreadable). */
-async function accommodationBenchSave(db, user, p) {
+async function accommodationBenchSave(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const role = accomRoleKeyFromLabel_(p && p.role);
   if (!role) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
   const c = accomBenchCheck(p && p.bench);
   if (c.why) throw badRequest(c.why);
+  await lockBeforeChange_(db, nowMs);
   const rolesRaw = await settingFresh_(db, ACCOM_BENCH_KEY, { strict: true });
   const unreadable = accomBenchSource(rolesRaw) === 'invalid';
   if (unreadable && !(p && p.overwriteUnreadable === true)) {
@@ -6978,10 +7009,11 @@ async function accommodationBenchSave(db, user, p) {
   return { role, bench: c.bench, saved: true, startedAfresh: unreadable || undefined };
 }
 /** TAKE A ROLE OFF THE PROGRAM ENTIRELY: no benchmark, so its leaders are not enrolled and Finance's list no longer names them. */
-async function accommodationBenchClear(db, user, p) {
+async function accommodationBenchClear(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const role = accomRoleKeyFromLabel_(p && p.role);
   if (!role) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
+  await lockBeforeChange_(db, nowMs);
   const rolesRaw = await settingFresh_(db, ACCOM_BENCH_KEY, { strict: true });
   if (accomBenchSource(rolesRaw) === 'invalid') {
     throw badRequest('Safu ya viwango vya malazi (ACCOMMODATION_BENCHMARKS) haisomeki: hakuna kiwango cha kuondoa. Irekebishe kwenye Settings.'
@@ -7179,7 +7211,7 @@ export async function keepLastWeek(db, nowMs = Date.now()) {
     return await giveBack();
   }
 }
-async function pointsFactsCompute_(db, week, nowMs, only = null, history = null) {
+async function pointsFactsCompute_(db, week, nowMs, only = null, history = null, { liveCalls = false, afresh = false } = {}) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const to = weekOver_(week);
@@ -7210,12 +7242,24 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   ]);
 
   /* CALLS: the kept row of the week if there is one (it is the record that outlives the call logs), else the live board while the logs still
-     hold the week, else nothing -- and which of these it was is part of the answer. */
+     hold the week, else nothing -- and which of these it was is part of the answer. FOR A LOCK (`liveCalls`, handbook Part 352) the call log is read first while it holds the week: the kept row was written in
+     the night, so a call a phone sent this morning is not in it. `stale` says the log did not answer and the kept row stands in. */
   const lines = [];                     // the week's call lines, by the name on the handset
   const line = (r, c, d, t) => lines.push({ name: r.name, team: r.team, c: pointsNum_(c), d: pointsNum_(d), t: pointsNum_(t) });
-  let callsState = 'gone';
-  if (kept.ok && kept.rows.length) {
+  const board = async () => {
+    const day = today < week ? week : today > weekEnd ? weekEnd : today;
+    const src = await callBoardFromDb_(db, { teams: null }, week, weekEnd, day);
+    if (!src || !Array.isArray(src.w)) return { state: 'late', rows: [] };
+    return callBoardPf_(src) ? { state: 'live', rows: src.w } : { state: 'nopf', rows: [] };
+  };
+  let callsState = 'gone', stale = false;
+  const first = liveCalls && !only && pointsCallsKept_(week, nowMs) ? await board() : null;
+  if (first && first.state === 'live') {
+    callsState = 'live';
+    for (const r of first.rows) line(r, r.pfCalls, r.pfDials, r.duration);
+  } else if (kept.ok && kept.rows.length) {
     callsState = 'kept';
+    stale = !!first && first.state === 'late';
     for (const r of kept.rows) line(r, r.pf_calls, r.pf_dials, r.talk_secs);
   } else if (only) {
     const ids = [only.userId].concat(users.ok ? users.rows.filter(u => pointsNameKey(u.name) === mineKey).map(u => u.user_id) : []);
@@ -7223,14 +7267,9 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
     callsState = own ? 'live' : 'late';
     for (const r of own || []) line(r, r.pfCalls, r.pfDials, r.duration);
   } else if (pointsCallsKept_(week, nowMs)) {
-    const day = today < week ? week : today > weekEnd ? weekEnd : today;
-    const src = await callBoardFromDb_(db, { teams: null }, week, weekEnd, day);
-    if (!src || !Array.isArray(src.w)) callsState = 'late';
-    else if (!callBoardPf_(src)) callsState = 'nopf';
-    else {
-      callsState = 'live';
-      for (const r of src.w) line(r, r.pfCalls, r.pfDials, r.duration);
-    }
+    const got = first || await board();
+    callsState = got.state;
+    for (const r of got.rows) line(r, r.pfCalls, r.pfDials, r.duration);
   }
   // A kept week that could not be read just now is not a week whose calls are gone.
   if (callsState === 'gone' && kept.ok === false && !kept.missing) callsState = 'late';
@@ -7291,7 +7330,8 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   for (const [key, x] of seenBy) { const p = person(x.name, null, null); if (p && !p.leader && !p.roles.size && roleOfUser.has(key)) p.roles.add(roleOfUser.get(key)); }
 
   // The week being paid, worked out again when its record is from before it ended (weekRowsStale_ above; never for the phone's card, which is this week).
-  const perf = !only && week === accomWeekOf(nowMs) && perfKept.ok && weekRowsStale_(perfKept.rows, to) ? await weekRowsAfresh_(db, week, nowMs) : perfKept;
+  // (`afresh`: locked again, the week being paid is worked out from the book, record or not, so a file uploaded late is in it)
+  const perf = !only && week === accomWeekOf(nowMs) && (afresh || (perfKept.ok && weekRowsStale_(perfKept.rows, to))) ? await weekRowsAfresh_(db, week, nowMs) : perfKept;
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {
@@ -7317,7 +7357,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null)
   out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return {
     week, weekEnd, people: out, myId: only ? idOf(only.name) : null,
-    sources: { calls: { state: callsState, keptRows: callsState === 'kept' ? kept.rows.length : 0, tableReady: !(kept.ok === false && kept.missing) },
+    sources: { calls: { state: callsState, ...(stale ? { stale: true } : {}), keptRows: callsState === 'kept' ? kept.rows.length : 0, tableReady: !(kept.ok === false && kept.missing) },
       performance: { ...pointsSet_(perf), rows: perf.ok ? perf.rows.length : 0 },
       checklist: pointsSet_(list), followup: { state: visits.state, ready: visits.ready, verified: visits.verified, since: visits.since, paid: visits.paid, file: VISIT_FILE }, people: pointsSet_(users) },
   };
@@ -7330,33 +7370,46 @@ function pointsConfigOf_(settings) {
     source: { weights: pointsSource(sw, 'object'), ladders: pointsSource(sl, 'object'), blacklist: pointsSource(sb, 'list') } };
 }
 
-/** THE WEEK'S ROWS from the facts and the settings: points, level, bonus, status. Pure over its arguments (the facts are shared and are not
-    changed). The cost and the spread are of the same rows, so the cards and the table cannot disagree. */
-function pointsAssemble_(facts, cfg, paid) {
-  const id = pointsSameAs_(facts.people.map(p => p.name).concat(cfg.blacklist.map(e => e.name), [...paid.keys()]), new Set(facts.people.filter(p => p.officer).map(p => p.key)));
-  const black = new Map(cfg.blacklist.map(e => [id(e.name), e]));
+/** ONE PERSON'S ROW AS THE WEEK EARNED IT: the facts, the points, the level and the money, by the ladders and weights of the day. The blacklist and the "paid" marks are NOT in it: they are decisions of today, laid over by pointsFinish_
+    (a locked week keeps exactly these rows; handbook Part 352). */
+function pointsEarnedRow_(p, cfg) {
+  const e = pointsEarn(p.facts, cfg.weights);
+  const bySource = { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup };
+  const lad = pointsLadderFor(cfg.ladders, p.role);
+  const lv = pointsLevelOf(e.total, bySource, lad && lad.levels);
+  const status = e.total == null ? 'unmeasured' : !lad ? 'noladder' : lv.level ? (lv.locked.length ? 'locked' : 'ok') : lv.locked.length ? 'locked' : 'below';
+  return { key: p.key, name: p.name, role: p.role, roles: p.roles, officer: !!p.officer, teams: p.teams.join(', '), place: p.place || null, facts: p.facts, stars: starsFromPctOfTarget(p.starsPct),
+    parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured,
+    ladder: lad ? lad.source : null, level: lv.level, amount: lv.level && lv.level !== POINTS_PREMIUM ? lv.bonus : null, word: lv.level === POINTS_PREMIUM ? lv.word : null,
+    locked: lv.locked, next: lv.next, status, bySource };
+}
+
+/** THE WEEK'S LIST from the earned rows: today's blacklist and "paid" marks laid over them, then the order, the counters and the spread of the same rows, so the cards and the table cannot disagree. `ladders` are the ones the rows were
+    laddered by (what the cost is counted on). Pure over its arguments: the rows it is handed are never changed. */
+function pointsFinish_(earned, blacklist, paid, ladders) {
+  const id = pointsSameAs_(earned.map(r => r.name).concat(blacklist.map(e => e.name), [...paid.keys()]), new Set(earned.filter(r => r.officer).map(r => r.key)));
+  const black = new Map(blacklist.map(e => [id(e.name), e]));
   const paidBy = new Map([...paid].map(([name, v]) => [id(name), v]));
-  const rows = facts.people.map(p => {
-    const e = pointsEarn(p.facts, cfg.weights);
-    const bySource = { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup };
-    const lad = pointsLadderFor(cfg.ladders, p.role);
-    const b = black.get(id(p.name)) || null;
-    const lv = b ? pointsLevelOf(null, bySource, null) : pointsLevelOf(e.total, bySource, lad && lad.levels);
-    const pay = paidBy.get(id(p.name)) || null;      // by name alone: one person, one mark a week, whatever role they hold today (handbook Part 293)
-    const status = b ? 'blacklisted' : e.total == null ? 'unmeasured' : !lad ? 'noladder' : lv.level ? (lv.locked.length ? 'locked' : 'ok') : lv.locked.length ? 'locked' : 'below';
-    return { key: p.key, name: p.name, role: p.role, roles: p.roles, teams: p.teams.join(', '), place: p.place || null, facts: p.facts, stars: starsFromPctOfTarget(p.starsPct),
-      parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured,
-      ladder: lad ? lad.source : null, level: lv.level, amount: lv.level && lv.level !== POINTS_PREMIUM ? lv.bonus : null, word: lv.level === POINTS_PREMIUM ? lv.word : null,
-      locked: lv.locked, next: lv.next, status, blacklisted: !!b, blacklistNote: b ? b.note : null, bySource, paid: pay };
+  const rows = earned.map(r => {
+    const b = black.get(id(r.name)) || null;
+    const pay = paidBy.get(id(r.name)) || null;      // by name alone: one person, one mark a week, whatever role they hold today (handbook Part 293)
+    if (!b) return { ...r, blacklisted: false, blacklistNote: null, paid: pay };
+    const none = pointsLevelOf(null, r.bySource, null);
+    return { ...r, level: none.level, amount: null, word: null, locked: none.locked, next: none.next, status: 'blacklisted', blacklisted: true, blacklistNote: b.note, paid: pay };
   });
   rows.sort((a, b) => (a.total == null) - (b.total == null) || (b.total || 0) - (a.total || 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const measured = rows.filter(r => r.total != null);
-  const cost = pointsCostOf(rows, r => { const l = pointsLadderFor(cfg.ladders, r.role); return l ? l.levels : null; });
+  const cost = pointsCostOf(rows, r => { const l = pointsLadderFor(ladders, r.role); return l ? l.levels : null; });
   return { rows, kpis: { people: measured.length, listed: rows.length, points: measured.reduce((s, r) => s + r.total, 0),
       average: measured.length ? Math.round((measured.reduce((s, r) => s + r.total, 0) / measured.length) * 10) / 10 : null,
       blacklisted: rows.filter(r => r.blacklisted).length, paid: rows.filter(r => r.paid).length, cost },
     distribution: pointsDistribution(rows.map(r => ({ role: r.role, total: r.blacklisted ? null : r.total }))),
     suggest: pointsSuggestLadder(rows.filter(r => !r.blacklisted).map(r => r.total)) };
+}
+
+/** THE WEEK'S ROWS from the facts and the settings: points, level, bonus, status. Pure over its arguments (the facts are shared and are not changed). */
+function pointsAssemble_(facts, cfg, paid) {
+  return pointsFinish_(facts.people.map(p => pointsEarnedRow_(p, cfg)), cfg.blacklist, paid, cfg.ladders);
 }
 
 /** THE PHONE'S OWN POINTS, ON THE STAR CARD (handbook Part 287): "At opening the star reating details - points update should show there
@@ -7400,14 +7453,145 @@ async function recordRunningWeek_(db, week, nowMs) {
   } catch (e) { console.error('recordRunningWeek_: ' + errWords(e)); }
 }
 
+/* =======================================================================================
+   THE MONDAY LOCK -- a finished week's bonus figures, kept as they stood (handbook Part 352).
+   The owner, 29 Dec 2026:
+     "we'll have to always hardcore last week performances every Monday at day turn so that reports are viewed in the morning" ... "Yes Monday lock"
+   to the question "so last week's bonus amounts are frozen every Monday and a later change of levels never moves them".
+
+   WHAT IS KEPT (bonus_weeks, db/RUN-ME-138): for each week and each of the two reports, the report's own rows as they were worked out -- for the points every
+   person's facts, points, level and money; for the accommodation every leader's figures and verdict -- with the ladders and benchmarks they were judged by. What
+   stays LIVE is what is decided today: the "paid" marks and the blacklist are laid over a kept week when it is read, the weaknesses logged beside a name are read
+   as they stand, and the table of what each role can earn is today's.
+   WHEN: from BONUS_LOCK_HOUR on the Monday (the calls of the weekend are sent in by then: a phone sends its calls only while HOPE Calls is open), asked by the
+   portal's own quiet door (api/keep-week.js); and at ANY hour before a change that would move a finished week (the levels, the weights, a benchmark, the sales
+   target, the seconds that count a call). The two newest finished weeks only: an older week is no longer whole in the book and is read as it always was.
+   Last week can be locked again by the admin (a late file, a late call, levels meant for that week). Until the table is there nothing is locked and every
+   screen works as before. Nothing is added to /api/upload or /api/call.
+   ======================================================================================= */
+export const BONUS_LOCK_FILE = 'db/RUN-ME-138-bonus-week-lock.sql';
+export const BONUS_LOCK_HOUR = 9;                      // East Africa time, on the Monday after the week
+const BONUS_KINDS = ['points', 'accom'];
+/* The settings rows whose change would move a finished week that is not locked yet: the change is made only after the week is. */
+const BONUS_MOVING_KEYS = [POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, ACCOM_BENCH_KEY, 'SALES_TARGET_WEEKLY', 'SALES_TARGET', 'CALL_MIN_SECS'];
+const BONUS_LOCK_NOTE = 'Jedwali la kufunga wiki halipo bado (' + BONUS_LOCK_FILE + '). / The table that locks a week is not in the database yet (' + BONUS_LOCK_FILE + ').';
+const bonusLockFrom_ = week => Date.parse(weekOver_(week)) + BONUS_LOCK_HOUR * 3600 * 1000;
+
+/** The kept figures of one week and one report: { ready: false } when db/RUN-ME-138 is not run, else { ready: true, lock: { at, by, data } | null }. */
+async function bonusLockRead_(db, week, kind) {
+  const { data, error } = await db.from('bonus_weeks').select('locked_at, locked_by, data').eq('week_start', week).eq('kind', kind).maybeSingle();
+  if (error) { if (pointsTableMissing_(error)) return { ready: false, lock: null }; throw new Error(error.message); }
+  return { ready: true, lock: data && data.data ? { at: data.locked_at, by: data.locked_by, data: data.data } : null };
+}
+/** What the screen is told about a week: locked, due (the Monday hour has passed: the page asks for it now), waiting (before the hour on Monday), open (not a week that is locked), unready (db/RUN-ME-138 not run). */
+function bonusLockState_(w, nowMs, kept, lockable) {
+  if (kept.lock) return { state: 'locked', at: kept.lock.at, by: kept.lock.by || null };
+  if (w.current || w.future || !lockable || w.weekOf < addDaysKey(w.lastFull, -7)) return { state: 'open' };
+  if (!kept.ready) return { state: 'unready', file: BONUS_LOCK_FILE };
+  return { state: w.weekOf === w.lastFull && nowMs < bonusLockFrom_(w.weekOf) ? 'waiting' : 'due' };
+}
+/** The earners' list is two reports in one: unready, due or waiting when either is, locked when what can be locked is. */
+function bonusLockBoth_(a, b) {
+  const s = [a, b].filter(Boolean);
+  for (const k of ['unready', 'due', 'waiting']) { const hit = s.find(x => x.state === k); if (hit) return hit; }
+  return s.filter(x => x.state === 'locked').sort((x, y) => String(y.at).localeCompare(String(x.at)))[0] || { state: 'open' };
+}
+/** The sources of a week that did not answer just now: what is worked out from them would leave people short, so nothing is kept or marked until they do. (Calls that are gone for good, or a table that was never installed, are the week as it stands.) */
+const pointsShort_ = (src, weights) => (src.calls && src.calls.state === 'late') || ['performance', 'checklist', 'followup', 'people'].some(k => src[k] && src[k].state === 'failed')
+  || (weights.followupPaid > 0 && src.followup && src.followup.paid === 'failed');
+
+/** The figures of one week and one report as they would be kept now -- what the screen shows, with the calls read off the log: null when there is nothing to keep (no ladder, or no benchmark: a week must still be judged by one that is set later),
+    { short: true } when something could not be read. `kept` lets the night's kept calls stand in when the log does not answer (only a change that must not wait takes them); `again` works the week out afresh from the book (Lock again). */
+async function bonusFigures_(db, week, kind, settings, nowMs, { kept = false, again = false } = {}) {
+  const w = pointsWeek_({ weekOf: week }, nowMs);
+  if (kind === 'points') {
+    const cfg = pointsConfigOf_(settings);
+    if (!Object.keys(cfg.ladders).length) return null;
+    const facts = await pointsFactsCompute_(db, week, nowMs, null, null, { liveCalls: true, afresh: again });
+    if (pointsShort_(facts.sources, cfg.weights) || (facts.sources.calls.stale && !kept)) return { short: true };
+    return { data: { rows: facts.people.map(p => pointsEarnedRow_(p, cfg)), sources: facts.sources, ladders: cfg.ladders, weights: cfg.weights } };
+  }
+  if (!Object.keys(accomBenchCols_(settings)).length) return null;
+  const f = await accommodationFigures_(db, w, nowMs, { afresh: again });
+  if (f.weekState === 'late') return { short: true };
+  return { data: f };
+}
+
+/** LOCK THE FINISHED WEEKS THAT ARE DUE: last week (from the Monday hour, or at once with `now`: a change is about to move it) and the one before it, each report once. The first lock of a week stands. Answers which it locked, never a name or a figure; `ok` is false
+    when a week that ought to lock could not be read whole. */
+export async function lockDueWeeks(db, nowMs = Date.now(), { now = false, by = 'auto' } = {}) {
+  const lastFull = accomWeekOf(nowMs);
+  const weeks = [addDaysKey(lastFull, -7), lastFull].filter(week => week !== lastFull || now || nowMs >= bonusLockFrom_(week));
+  const { data: have, error } = await db.from('bonus_weeks').select('week_start, kind').in('week_start', weeks);
+  if (error) { if (pointsTableMissing_(error)) return { ok: true, locked: [] }; throw new Error(error.message); }
+  const done = new Set((have || []).map(r => String(r.week_start).slice(0, 10) + '|' + r.kind));
+  const settings = await readSettings(db);
+  const locked = [];
+  let ok = true;
+  for (const week of weeks) {
+    for (const kind of BONUS_KINDS) {
+      if (done.has(week + '|' + kind)) continue;
+      const f = await bonusFigures_(db, week, kind, settings, nowMs, { kept: now });
+      if (!f) continue;
+      if (f.short) { ok = false; continue; }
+      const { error: e } = await db.from('bonus_weeks').upsert({ week_start: week, kind, locked_at: new Date(nowMs).toISOString(), locked_by: by, data: f.data }, { onConflict: 'week_start,kind', ignoreDuplicates: true });
+      if (e) throw new Error(e.message);
+      locked.push(week + ' ' + kind);
+    }
+  }
+  if (locked.length) noteAnswersChanged(db);
+  return { ok, locked };
+}
+/** The lock as the portal's own quiet door asks for it (api/keep-week.js): it never throws, and after a try that could not lock everything it waits ten minutes before the next. */
+const lockTries_ = new WeakMap();
+export async function lockOnAsk(db, nowMs = Date.now()) {
+  if (nowMs - (lockTries_.get(db) ?? -Infinity) < 10 * 60 * 1000) return { ok: true, locked: 0 };
+  try {
+    const r = await lockDueWeeks(db, nowMs);
+    if (!r.ok) lockTries_.set(db, nowMs);
+    return { ok: r.ok, locked: r.locked.length };
+  } catch (e) {
+    console.error('lockOnAsk: ' + errWords(e));
+    lockTries_.set(db, nowMs);
+    return { ok: false, locked: 0 };
+  }
+}
+/** BEFORE A CHANGE THAT WOULD MOVE A FINISHED WEEK, THE WEEK IS LOCKED AS IT STANDS, at any hour ("a later change of levels never moves them"). A book without the table changes as it always did; figures that cannot all be read refuse the change. */
+async function lockBeforeChange_(db, nowMs) {
+  let r;
+  try { r = await lockDueWeeks(db, nowMs, { now: true }); } catch (e) { console.error('lockBeforeChange_: ' + errWords(e)); r = { ok: false }; }
+  if (!r.ok) throw badRequest('Takwimu za wiki iliyopita hazikusomeka zote sasa hivi, kwa hiyo hakuna kilichobadilishwa: jaribu tena baada ya dakika moja. / Last week\'s figures could not all be read just now, so nothing was changed: try again in a minute.');
+}
+/** LAST WEEK LOCKED AGAIN (admin only, audited): for a file or a call that came in after the lock, or new levels meant for that week. Only last week: its calls are still in the call log. What was marked paid stays as it was paid. */
+async function bonusLockAgain(db, user, p, nowMs = Date.now()) {
+  requireAdmin(user);
+  const week = String((p && p.weekOf) || '').trim();
+  if (week !== accomWeekOf(nowMs)) throw badRequest('Ni wiki iliyopita tu inayoweza kufungwa upya. / Only last week can be locked again.');
+  const settings = await readSettings(db);
+  const rows = [];
+  for (const kind of BONUS_KINDS) {
+    const f = await bonusFigures_(db, week, kind, settings, nowMs, { again: true });
+    if (f && f.short) throw badRequest('Baadhi ya takwimu hazikusomeka sasa hivi, kwa hiyo hakuna kilichofungwa: jaribu tena baada ya dakika moja. / Some figures could not be read just now, so nothing was locked: try again in a minute.');
+    if (f) rows.push({ week_start: week, kind, locked_at: new Date(nowMs).toISOString(), locked_by: (user && user.name) || null, data: f.data });
+  }
+  if (!rows.length) throw badRequest('Hakuna ngazi wala kiwango cha malazi: hakuna cha kufunga. / There is no ladder and no accommodation benchmark: there is nothing to lock.');
+  const { error } = await db.from('bonus_weeks').upsert(rows, { onConflict: 'week_start,kind' });
+  if (error) { if (pointsTableMissing_(error)) throw badRequest(BONUS_LOCK_NOTE); throw new Error(error.message); }
+  noteAnswersChanged(db);
+  return { weekOf: week, locked: rows.map(r => r.kind) };
+}
+
 /** THE POINTS REPORT, gated (FN_TAB below) to the pointsrep tab or an admin: one week, everybody, company-wide. */
 async function pointsReport(db, user, args, nowMs) {
   const w = pointsWeek_(args, nowMs);
   const base = { weekOf: w.weekOf, weekEnd: w.weekEnd, lastFull: w.lastFull, thisWeek: w.thisWeek, current: w.current, future: w.future, callsKeptUntil: w.callsKeptUntil, file: POINTS_FILE };
   if (w.future) return { ...base, rows: [], kpis: null, note: 'Wiki hiyo bado haijaanza. / That week has not begun yet.', sources: null };
   if (w.current) await recordRunningWeek_(db, w.weekOf, nowMs);
+  // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): nothing of it is worked out again.
+  const kept = w.current ? { ready: true, lock: null } : await bonusLockRead_(db, w.weekOf, 'points');
+  const held = kept.lock && kept.lock.data;
   const [facts, settings, weak] = await Promise.all([
-    cachedAnswer(db, 'pointsFacts|' + w.weekOf, user, nowMs, () => pointsFactsCompute_(db, w.weekOf, nowMs)),
+    held ? null : cachedAnswer(db, 'pointsFacts|' + w.weekOf, user, nowMs, () => pointsFactsCompute_(db, w.weekOf, nowMs)),
     readSettings(db),
     recommWeekCounts_(db, w.weekOf),   // the weaknesses logged on the Recommendations tab (handbook Part 265): shown beside each person, never counted in the points
   ]);
@@ -7419,11 +7603,13 @@ async function pointsReport(db, user, args, nowMs) {
     const rows = await fetchAll(() => db.from('points_payouts').select('role, name, level, points, amount, word, paid_at, paid_by').eq('week_start', w.weekOf));
     for (const r of rows) paid.set(pointsNameKey(r.name), { at: r.paid_at, by: r.paid_by, level: r.level, points: r.points, amount: r.amount, word: r.word });
   } catch (e) { if (!pointsTableMissing_(e)) throw e; payoutsReady = false; }
-  const a = pointsAssemble_(facts, cfg, paid);
+  const a = held ? pointsFinish_(held.rows, cfg.blacklist, paid, held.ladders) : pointsAssemble_(facts, cfg, paid);
   for (const r of a.rows) r.weak = weak.state === 'ok' ? (weak.counts.get(r.key) || 0) : null;
   const roles = [...new Set(['GMO', 'OPM', 'MANAGER', 'CREDIT ANALYST', 'RECOVERY OFFICER', 'EXPECTED OFFICER', 'BIKE OFFICER', 'PMO COLLECTION', 'LEGAL', 'FIELD OFFICER'].concat(a.rows.map(r => r.role).filter(Boolean)))];
-  return { ...base, ...a, amounts: bonusAmounts_(settings), payoutsReady, note: payoutsReady ? null : POINTS_NOTE, sources: { ...facts.sources, recommendations: { state: weak.state } }, roles,
-    config: { weights: cfg.weights, ladders: cfg.ladders, blacklist: cfg.blacklist, source: cfg.source, defaults: POINTS_WEIGHT_DEFAULTS, levels: POINTS_LEVELS, sourcesList: POINTS_SOURCES } };
+  return { ...base, ...a, amounts: bonusAmounts_(settings), payoutsReady, note: payoutsReady ? null : POINTS_NOTE,
+    sources: { ...(held ? held.sources : facts.sources), recommendations: { state: weak.state } }, roles,
+    config: { weights: cfg.weights, ladders: cfg.ladders, blacklist: cfg.blacklist, source: cfg.source, defaults: POINTS_WEIGHT_DEFAULTS, levels: POINTS_LEVELS, sourcesList: POINTS_SOURCES },
+    lock: bonusLockState_(w, nowMs, kept, Object.keys(cfg.ladders).length > 0) };
 }
 
 /** WHAT EACH ROLE CAN EARN IN A WEEK, the table on the Weekly bonus screen (the owner, 24 Dec 2026: "set a table which is amounts earning by role"): each role's accommodation and the money at each
@@ -7489,7 +7675,7 @@ async function bonusReport(db, user, args, nowMs) {
     kpis: { earners: rows.length, accommodation: sum(r => r.accomAmount), points: sum(r => r.pointsAmount), total: sum(r => r.total),
       paid: rows.filter(r => r.paidState === 'paid').length, unpaid: sum(r => r.accom.filter(a => !a.paid).reduce((t, a) => t + a.amount, 0) + (r.points && !r.points.paid ? r.points.amount : 0)) },
     amounts: acc.amounts, payoutsReady: acc.payoutsReady && pts.payoutsReady !== false, accomNote: acc.note, accomFile: acc.payoutsFile || null, accomWeekNote: acc.weekNote,
-    accomWeekState: acc.weekState || null, pointsNote: pts.note, sources: pts.sources, callsKeptUntil: pts.callsKeptUntil, file: pts.file };
+    accomWeekState: acc.weekState || null, pointsNote: pts.note, sources: pts.sources, callsKeptUntil: pts.callsKeptUntil, file: pts.file, lock: bonusLockBoth_(acc.lock, pts.lock) };
 }
 
 /** MARK (OR UNMARK) ONE PERSON'S WEEK AS PAID -- Finance's write, audited. The level, points and amount stored are WORKED OUT HERE from the
@@ -7522,9 +7708,7 @@ async function pointsMarkPaid(db, user, p, nowMs = Date.now()) {
   const report = await pointsReport(db, user, { weekOf: w.weekOf }, nowMs);
   /* A source that did not answer just now would leave the person short of points, and what is marked is kept: nothing is written until every figure can be read. (Calls that are gone for good, or a table
      that was never installed, are the week as it stands and are not held back.) */
-  const src = report.sources || {};
-  if ((src.calls && src.calls.state === 'late') || ['performance', 'checklist', 'followup', 'people'].some(k => src[k] && src[k].state === 'failed')
-    || (report.config.weights.followupPaid > 0 && src.followup && src.followup.paid === 'failed')) {
+  if (!(report.lock && report.lock.state === 'locked') && pointsShort_(report.sources || {}, report.config.weights)) {      // a locked week was read whole when it was locked
     throw badRequest('Baadhi ya takwimu hazikusomeka sasa hivi, kwa hiyo haikuwekwa "imelipwa": jaribu tena baada ya dakika moja. / Some figures could not be read just now, so nothing was marked: try again in a minute.');
   }
   const row = (report.rows || []).find(r => pointsRoleKey(r.role) === role && pointsNameKey(r.name) === pointsNameKey(name));
@@ -7591,12 +7775,13 @@ async function pointsConfigWrite_(db, key, kind, p, make) {
   noteAnswersChanged(db);
   return { saved: true, startedAfresh: unreadable || undefined };
 }
-async function pointsConfigSave(db, user, p) {
+async function pointsConfigSave(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const what = String((p && p.what) || '');
   if (what === 'weights') {
     const c = pointsWeightsCheck(p.weights);
     if (c.why) throw badRequest(c.why);
+    await lockBeforeChange_(db, nowMs);
     const r = await pointsConfigWrite_(db, POINTS_WEIGHTS_KEY, 'object', p, () => pointsWeightsText(c.weights));
     return { what, weights: c.weights, ...r };
   }
@@ -7605,6 +7790,7 @@ async function pointsConfigSave(db, user, p) {
     if (!role || role.length > 40) throw badRequest('Chagua wadhifa au "wote". / Pick a role, or the general ladder.');
     const c = pointsLadderCheck(p.levels);
     if (c.why) throw badRequest(c.why);
+    await lockBeforeChange_(db, nowMs);
     const r = await pointsConfigWrite_(db, POINTS_LADDERS_KEY, 'object', p, raw => { const all = pointsLaddersOf(raw); all[role] = c.levels; return pointsLaddersText(all); });
     return { what, role, levels: c.levels, ...r };
   }
@@ -7617,9 +7803,10 @@ async function pointsConfigSave(db, user, p) {
   throw badRequest('Chagua unachohifadhi: uzito, ngazi au orodha. / Pick what to save: the weights, a ladder or the blacklist.');
 }
 /** BACK TO NOTHING: the weights to the starting values, one role's own ladder off (or the general one), the blacklist emptied. */
-async function pointsConfigClear(db, user, p) {
+async function pointsConfigClear(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const what = String((p && p.what) || '');
+  if (what === 'weights' || what === 'ladder') await lockBeforeChange_(db, nowMs);
   if (what === 'weights') return { what, ...(await pointsConfigWrite_(db, POINTS_WEIGHTS_KEY, 'object', p, () => '{}')) };
   if (what === 'blacklist') return { what, ...(await pointsConfigWrite_(db, POINTS_BLACKLIST_KEY, 'list', p, () => '[]')) };
   if (what === 'ladder') {
@@ -11949,9 +12136,10 @@ async function settingsList(db, user) {
   const rows = await fetchAll(() => db.from('settings').select('*').order('key', { ascending: true }));
   return { rows };
 }
-async function settingSet(db, user, p) {
+async function settingSet(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   if (!p || !p.key) throw badRequest('key is required');
+  if (BONUS_MOVING_KEYS.includes(p.key)) await lockBeforeChange_(db, nowMs);     // a finished week is locked before a row that would move it changes (handbook Part 352)
   /* WHO SEES WHOSE LINE ON THE PHONE'S RIPOTI (the owner, 12 Dec 2026; api/_lib/ripoti-view.js) is typed here as text, and the screen that obeys it is a leader's, not the
      administrator's (who is never limited by it). So a part that cannot be read is REFUSED, by name, with nothing saved, instead of being dropped where only the people it
      was meant for would feel it (the first the owner would hear of a typing mistake would be a manager with an empty report). */
@@ -11996,10 +12184,11 @@ async function settingSet(db, user, p) {
     teams, roles, access codes, officer accounts, call agents, complaints -- and this one could
     not, so a key typed wrongly once stayed forever, and a feature switch left behind by an
     old build kept quietly applying. */
-async function settingDelete(db, user, p) {
+async function settingDelete(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const key = String((p && p.key) || '').trim();
   if (!key) throw badRequest('Which setting? A key is required.');
+  if (BONUS_MOVING_KEYS.includes(key)) await lockBeforeChange_(db, nowMs);
   const { error } = await db.from('settings').delete().eq('key', key);
   if (error) throw new Error(error.message);
   clearSystemOpenCache(db);
@@ -15351,7 +15540,7 @@ const FN = {
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
-  pointsReport, pointsMarkPaid, pointsKeepCalls, pointsConfigSave, pointsConfigClear, bonusReport,
+  pointsReport, pointsMarkPaid, pointsKeepCalls, pointsConfigSave, pointsConfigClear, bonusReport, bonusLockAgain,
   foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave, foTraining, foFeedbackSend,
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, hopeAdminWatch, financeSummary,
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
@@ -15869,7 +16058,7 @@ const FN_TAB = {
   accommodationMine: ['accom'], accommodationReport: ['accomrep', 'pointsrep'], accommodationMarkPaid: ['accomrep', 'pointsrep'],
   accommodationBenchGet: ['accomrep', 'pointsrep', 'settings'], accommodationBenchSave: ['settings'], accommodationBenchClear: ['settings'],
   pointsReport: ['pointsrep', 'accomrep'], pointsMarkPaid: ['pointsrep', 'accomrep'], pointsKeepCalls: ['pointsrep', 'accomrep'], pointsConfigSave: ['settings'], pointsConfigClear: ['settings'],
-  bonusReport: ['accomrep', 'pointsrep'],
+  bonusReport: ['accomrep', 'pointsrep'], bonusLockAgain: ['settings'],
   // FO Feedbacks (portal-core.js, handbook Part 227): the register and the training editor's own list are open to a holder of the
   // fofeedback tab; posting a training note (it reaches every field officer at once) is admin only, the write-off confirm's own rule.
   foFeedbackReport: ['fofeedback'], foFeedbackMarkRead: ['fofeedback'], foTrainingAdminList: ['fofeedback'], foTrainingSave: ['settings'],
