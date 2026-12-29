@@ -19884,6 +19884,18 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 - The helper's card and ready answer say both. `BUILD 2026-12-29-h`; no SQL; nothing on `/api/upload` or `/api/call`.
 - Checked: `test/data-use.test.mjs`, `test/bundle-usage.test.mjs`, `tools/browser-checks/portal-bundle-waiting.mjs` (7 checks), `npm test`.
 
+## Part 316, addendum 2 -- ADMIN is left out of the talk minutes too (29 Dec 2026)
+
+> "admin away from minutes list too not just mb" -- the owner
+
+- Bundle Reports, **Talk minutes** leaves the ADMIN role out too (the list and its totals). The call board's rows carry a name and no role, and that name is the one the HOPE Calls sign-in is filed under, so `bundleUsageCompute_` reads the
+  sign-ins whose role reads ADMIN (a handful of rows, inside the answer kept a minute; blanks and case aside) and `bundleCalls_` skips those names. A sign-in list that cannot be read leaves the board as it is.
+- **Not changed, and said:** the Call Reports tab, the phone's Ripoti and the Presentation's HOPE Calls slide keep every caller, the ADMIN's calls included.
+- The helper's card and ready answer say it. No page change (no `BUILD` bump), no SQL, nothing on `/api/upload` or `/api/call`.
+- **Cost, one read more:** this screen only, once a minute for each scope of teams. `test/speed.test.mjs` raises its two round-trip budgets by that one read (3 to 4 for the company, 4 to 5 for one team's viewer) with the reason beside them;
+  its row budgets are as they were.
+- Checked: `test/bundle-usage.test.mjs` (a new test; the cost test now names the one more table), `test/speed.test.mjs`, `npm test`.
+
 ## Part 317 -- The sales target is 25m a week a team (24 Dec 2026)
 
 **1. The order.** The owner, 24 Dec 2026: "sales target is 25m a week per team - daily 5m", and a moment later "1000000 is a monthly sales target". The second is read as 100,000,000 (four weeks of 25m), which is also what the phone's own month figure already assumed; the owner was told that reading.

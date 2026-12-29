@@ -220,6 +220,19 @@ test('THE CALLS PART: the minutes are the call board\'s own, a row a person, the
   assert.equal(seenAll[0].p_teams, null, 'and the database is asked for every team');
 });
 
+test('THE ADMIN ROLE IS LEFT OUT OF THE TALK MINUTES TOO (the owner, 29 Dec 2026: "admin away from minutes list too not just mb"): no row and nothing in the totals, found by the name its HOPE Calls sign-in carries', async () => {
+  const signIns = [{ user_id: 'UADM', name: 'DEMO THE ADMIN', role: ' Admin ', team: null }, { user_id: 'UOFF', name: 'DEMO OFFICER TWO', role: 'OFFICER', team: 'KONGOWE' }];
+  const rpc = { call_board_rollup: () => ({ w: WEEK().concat(fig('DEMO THE ADMIN', { duration: 5000, dials: 9 })), t: TODAY().concat(fig('Demo  The Admin', { duration: 100 })) }) };
+  const plain = await call(mk({ bundle_requests: READINGS() }), R_ALL, 'bundleUsage');
+  const got = await call(mk({ bundle_requests: READINGS(), call_users: signIns }, { rpc }), R_ALL, 'bundleUsage');
+  assert.deepEqual(J(got.calls.rows), J(plain.calls.rows), 'the list is the list without the ADMIN, and an officer\'s own sign-in leaves them on it');
+  assert.deepEqual(J(got.calls.totals), J(plain.calls.totals), 'and so are the totals');
+  assert.ok(!JSON.stringify(got).toUpperCase().includes('THE ADMIN'));
+  // nobody signed in as ADMIN: the board's rows are all there, as before
+  const without = await call(mk({ bundle_requests: READINGS() }, { rpc }), R_ALL, 'bundleUsage');
+  assert.ok(without.calls.rows.some(r => r.name === 'DEMO THE ADMIN'), 'only the sign-in\'s role takes a name off');
+});
+
 test('A BOARD THAT CANNOT BE READ IS DASHES, NEVER NOUGHTS, and the data part still answers', async () => {
   const db = mk({ bundle_requests: READINGS() }, { rpc: {} });          // the database function is not there: the board cannot be read
   const a = await call(db, R_DAR, 'bundleUsage');
@@ -297,7 +310,7 @@ test('THE COST: ONE rollup and one read of each of the two tables (no teams or c
   const db = mk({ bundle_requests: READINGS() }, {}, seen);
   const names = watch(db);
   await call(db, R_DAR, 'bundleUsage');
-  assert.deepEqual([...new Set(names)].sort(), ['bundle_requests', 'phone_data_use', 'teams'], 'the tables read: ' + names.join(','));   // the teams are the DOOR\'s own kept read (every screen shares it); the usage reads no teams and no codes of its own
+  assert.deepEqual([...new Set(names)].sort(), ['bundle_requests', 'call_users', 'phone_data_use', 'teams'], 'the tables read (call_users: the names whose sign-in is ADMIN, left out of the minutes): ' + names.join(','));   // the teams are the DOOR\'s own kept read (every screen shares it); the usage reads no teams and no codes of its own
   assert.equal(names.filter(n => n === 'teams').length, 1, 'the teams once, by the door');
   assert.equal(names.filter(n => n === 'bundle_requests').length, 1, 'ONE read of the requests'); assert.equal(names.filter(n => n === 'phone_data_use').length, 1, 'and one of the phones\' own readings (Part 316)'); assert.equal(seen.length, 1, 'ONE rollup');
   const before = names.length;
