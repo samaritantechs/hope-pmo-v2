@@ -21069,3 +21069,38 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - A sentence whose Swahili only ever said part of its English shows the English whole in Swahili, on the phone as on the portal.
 - Some of the helper's answers still name a button by its Swahili name to a person reading English.
 - No second reader looked at this change (the project's rule while the owner waits). The walk over the screens stood in for one.
+
+## Part 346 -- "THE whole system": the Upload page speaks one language too, English first, with EN / SW at its top (29 Dec 2026)
+
+**1. What came.** The owner's orders of 28 Dec 2026 (Parts 338, 344 and 345): "Have the headers in English only and I fact build the Sw and English tables so someone who needs sw the top switch should work", "i think as per agreement i shouldnt see mixed language nomore", "THE whole system : and multi language switch on top is one that works". Part 345 did HOPE Calls and named the Upload page as next.
+
+**2. What there was.** The Upload page said both languages in one line, or a Swahili paragraph with an English one under it; it had no switch.
+
+**3. Built.**
+- **The portal's own cutter and table** (`/mod/lang.js`, sent `no-cache, must-revalidate`, so no `?v` is needed) is loaded by `public/upload.html`, and the page is one of the cutter's sources (`tools/language-cut/read.mjs`): a change of its words is caught like the portal's.
+- **EN / SW** at the top right. English opens first. The choice is the portal's (`hopeLang2`), so a device that chose Swahili on the portal opens the Upload page in Swahili.
+- **Found by the new check, and put right:** the heading of a group in a list (`<optgroup label>`) was not read, so the report picker showed "Muhtasari / Summary (no customer list)" in both languages; the cutter's reader now reads it.
+- **The downloads:** the credit info report's headings, labels and sheet name follow the switch (its data cells never pass through the cutter); the files that go back into the system (the teams, access codes, expected and defaulters CSVs), the SMS file and the contacts file are exactly as they were.
+- **The messages after an upload** are built piece by piece so each piece is cut; a few notes were reworded so they can be (the Kesho note, the report date's label and its note, the contacts note, "Njia bora"), and two notes written as a Swahili paragraph with an English one under it are read as the two sides of one note.
+- **A count stands where each language puts it:** the missing-numbers warning of the SMS export wrote English first, so its count led the English half only and Swahili read "2 Namba kadhaa hazipo". The page now writes that line Swahili first with the number after "Namba" ("Namba 2 hazipo"): no Swahili word was added, and nothing was written into the hand list (a test refuses Swahili the screens never said).
+- **Six notes show their English in Swahili too** (the ones about what a second upload of a report does, and two error lines), because their Swahili says only part of the English: the owner's words are wanted (a small sheet was sent; the earlier one is untouched).
+- The helper's card and ready answer say where the switch is. `BUILD 2026-12-28-g` (the table changed).
+
+**4. The rules a chat keeps.**
+- After changing any text of `upload.html`, run `node tools/language-cut/build.mjs` and commit the table.
+- **Nothing that is uploaded, or downloaded to be uploaded back, goes through the cutter:** only the words of a report go through `word_()`. The new browser check holds the upload's request and the round-trip CSV the same in both languages.
+
+**5. Readings that are mine.**
+- The switch sits at the top right of the Upload page, the same button as the other two.
+- The credit info report is a report to read, so it follows the switch; the SMS file keeps the owner's eight column names.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`: no request, read or byte of an upload was changed. The Upload page loads one more file (the portal's, 82 KB as it travels), once, and only asks whether it changed after that. Measured in a real browser, medians of five: opening the page takes 0.03 s longer at this machine's speed and 0.06 to 0.09 s longer with the processor slowed six times; sending a 10,000-row file takes the same time (within the run's own spread); 0.8 MB more memory.
+
+**7. Checked.**
+- **`tools/browser-checks/upload-one-language.mjs`** (new): the real page against the real server: every choice of the report list, what is already in, an upload with every line its message can carry, the SMS box, the two downloads and the questions, in English and then in Swahili after a reload. No line joins two languages, no Swahili word is left in English, the Swahili message is Swahili, the upload's request and the round-trip CSV are the same in both, the credit report's rows are the same and its headings follow the switch.
+- The five kept Upload checks, the three kept portal language checks and the HOPE Calls one all pass with the rebuilt table.
+- `npm test`: 4,981 of 4,981; `node tools/language-cut/build.mjs --check` clean.
+
+**8. Not done, and said.**
+- **The front page, the HOPE Loan pages, printed letters and PDFs, messages that are sent, text copied out for WhatsApp and the Android app's own screens and notification line have no switch.**
+- No second reader looked at this change (the project's rule while the owner waits). The walk over the page stood in for one.

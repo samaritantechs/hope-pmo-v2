@@ -57,6 +57,7 @@
   "[[Kilichokusanywa]] / [[Collected]]",
   "[[Kuna timu zaidi ya moja yenye jina hilo: {1}. Chagua ile hasa unayoitaka.]] [[More than one team is spelled that way: {1}. Pick the exact one — that is the whole reason this is refused rather than guessed.]]",
   "[[Kuna timu zaidi ya moja yenye jina hilo: {1}.]] [[More than one team is spelled \"{2}\": {1}. Pick the exact one.]]",
+  "[[Logo imehifadhiwa. Itaonekana kwenye simu, dashboard na ukurasa huu.]] [[Saved. It now shows in the calls app, the launcher, the dashboard and this page.]] [[Maafisa waone: wafunge na wafungue app.]] / [[Officers: close and reopen the app.]]",
   "[[MIFANO TU]] / [[EXAMPLE FIGURES ONLY]] — change any cell to see the day recalculate. Two cells show the rounding rule: 95.6 reads as 96 and 79.6 as 80.",
   "[[Makusanyo yanajumuisha Iliyonasia]] / [[Collected includes Iliyonasia]] · [[deki]] / [[deck]] {1} ({2}) + iliyonasia {3} = {4} ({5})",
   "[[Malengo yanayotumika (kila timu)]] / [[Targets in use (each team)]]: [[mauzo]] / [[sales]] {1}+ · TZS {2}+ [[kwa siku]] / [[a day]] · Early Col {3}% · Col {4}% · Rec {5}% / TZS {6}+ · [[simu]] / [[calls]] {7}+ [[kwa siku]] / [[a day]]",
@@ -73,6 +74,7 @@
   "[[Mtoe {1} (Inactive)? Anatoka kwenye orodha za maombi; historia yake inabaki. Kumrudisha ni kazi ya HR / admin.]] [[Set {1} Inactive? Off every request list; their history is kept. Bringing them back is for HR / admin.]]",
   "[[Mtoe {1} (Inactive)? Anatoka kwenye orodha za maombi; historia yake inabaki.]] [[Set {1} Inactive? Off every request list; their history is kept.]]",
   "[[Mwombaji HAKUAMBIWA kwa email — {1}.]] / [[The requester was NOT emailed.]]",
+  "[[Notisi za madai hazikusomeka sasa hivi, kwa hiyo faili halitampa yeyote afisa wa sheria. Pakua hivyo hivyo?]] [[The demand notices could not be read just now, so this file would give nobody the legal officer. Download it anyway?]]",
   "[[Ondoa Staff ID {1} kwenye msimbo wa {2}?]] [[Remove staff ID {1} from this sign-in? The code stays.]]",
   "[[Ondoa udereva wa {1}?]] [[Remove {1} as a team's driver?]]",
   "[[Rudisha usasishaji wa mwisho? Kila seli iliyobadilishwa na bado ina jina jipya itarudi kama ilivyokuwa; zilizobadilishwa tangu hapo hazibadilishwi.]] [[Undo the last sync? Every cell it changed that still holds what it wrote goes back as it was; a cell changed since is left alone.]]",
@@ -116,6 +118,7 @@
   "{1} [[zimerudishwa]] / [[restored]], {2} [[zimeachwa]] / [[left (changed since)]]",
   "{1} [[zimerudishwa]] / [[restored]], {2} [[zimeachwa]] / [[left (changed since)]] — [[zinashikwa hadi msimbo ubadilike au ubonyeze Sasisha sasa]] / [[held until the code changes or you press Sync now]]",
   "— — — [[Andika jina la timu sahihi ya kuihamishia, au bonyeza Cancel.]] [[Type the CORRECT team to merge {1} into, or press Cancel:]]",
+  "⚠ {1}: [[imetoka Hope]] / [[pulled from Hope]] {2} — [[imechelewa, takwimu ni za zamani]] / [[late, these figures are old]]",
   "👆 [[Bofya kadi kuona orodha yake hapa chini. Bofya mteja kufungua kadi yake ya kawaida ya defaulter: weka alama kwenye sababu, andika maoni na ongeza faili.]] [[Tap a card for its list below. Tap a customer to open their normal defaulter card: tick the reasons, write a comment and attach papers.]]",
   "📍 [[Eneo la {1} limehifadhiwa]] / [[{2} location saved]]: {3}, {4}",
   "📍 [[Eneo la {1} limehifadhiwa]] / [[{2} location saved]]: {3}, {4} ±{5} m",
@@ -133,9 +136,12 @@
   "Expected — Initial / kesho (next list, {1})",
   "Futa {1} ya {2} na zote za kabla yake? Historia ya siku hiyo itapotea. / That day’s history will be gone.{3}",
   "Futa {1} ya {2}? Historia ya siku hiyo itapotea. / That day’s history will be gone.{3}",
+  "Leaders / Teams",
   "Legal / Demand Notices",
   "Leo Wateja — · Deni — · Marejesho — · Rec — Leo Col leo — Kesho — Wiki — · Sales — · Exp.Def — · Rec — Rec leo — · T.Def —",
   "OFF JANA = 7+ days offline the day before · each cell reads recovered / assigned",
+  "Officers’ working list rebuilt: {1} customer(s) now visible in the app’s Def / Exp / Chr tabs.",
+  "PAID AT / payment date",
   "PAR (arrears / balance)",
   "Points 40 / 30 / 30 — or equal thirds? Partial credit for 2 of 3 gates, or all-or-nothing per day?",
   "ROLE / DEPT",
@@ -621,6 +627,10 @@
    "",
    null
   ],
+  "Faili la Expected_Summary: Team, Expected, Collected, Outstanding, Date. Tarehe ya faili inajaza kisanduku tu — TAREHE UNAYOCHAGUA ndiyo inayohifadhiwa.": [
+   null,
+   ""
+  ],
   "For a role that has a column in the teams table, this list also files the person into Teams & Staff. ALL only opens the view; it never makes somebody the officer of every team.": [
    "",
    null
@@ -861,6 +871,10 @@
    "Nauli (iliombwa {1})",
    "Fare (requested {1})"
   ],
+  "Njia bora: faili MOJA la jumla (defaulterSummary yenye Options: all) — pakia hilo tu. AU chagua faili ZOTE 3 (default + expired + chronic) kwa pamoja kwenye kisanduku cha faili: kila faili linajitambulisha lenyewe, hakuna cha kuchagua, na zinajumlishwa kuwa ripoti moja. Tarehe ya faili inajaza kisanduku tu — unayochagua ndiyo inayohifadhiwa.": [
+   null,
+   ""
+  ],
   "Notisi {1} imetolewa. Inatengeneza PDF… / Issued. Making the PDF…": [
    "Notisi {1} imetolewa. Inatengeneza PDF…",
    "Notice {1} issued. Making the PDF…"
@@ -884,6 +898,10 @@
   "Ondoa \"{1}\"? / Remove this agent from the roster?": [
    "Ondoa \"{1}\"?",
    "Remove \"{1}\" from the roster?"
+  ],
+  "One summed file (Options: all) is the best practice — upload just that. Or highlight all 3 segment files together: each names its own segment inside, nothing to pick, and they are summed into one report. Date and weekday are read from the files. Never upload the segments one at a time — each upload replaces the previous batch for that date.": [
+   "",
+   null
   ],
   "Order these the way the work happens, not the way the alphabet does. Saved on this device only.": [
    "",
@@ -1004,6 +1022,10 @@
   "Tayari amepangiwa: Ref {1} — jaza kwenye Team · Recommendation. / Already assigned — fill in at Team · Recommendation.": [
    "Tayari amepangiwa: Ref {1} — jaza kwenye Team · Recommendation.",
    "Already assigned: Ref {1} — fill in at Team · Recommendation."
+  ],
+  "The Expected_Summary export uploads as it comes. Its Date column only pre-fills the box — THE DATE YOU CHOOSE is what is stored, same rule as everywhere else. The old workbook tab (TEAMS, EXPECTED, PAID, ILIYONASIA, EXP TOMMR) works exactly as before.": [
+   "",
+   null
   ],
   "The names are who held each team at the end of each month (the running month: now). Reassign a leader and the finished months do not move.": [
    "",
