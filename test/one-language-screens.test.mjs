@@ -402,6 +402,16 @@ test('THE POINTS REPORT\'S BAR AND PILOT IN EVERY STATE, and the three admin car
     h.draw('the cards as saved', win.ptTail_(d));
     h.draw('the cards when no row can be read', win.ptTail_({ ...d, config: { ...d.config, source: { weights: 'invalid', ladders: 'invalid', blacklist: 'invalid' } } }));
     h.draw('the cards with nothing saved', win.ptTail_({ ...d, config: { ...d.config, ladders: {}, blacklist: [], source: { weights: 'none', ladders: 'none', blacklist: 'none' } } }));
+    // the role picker of the weights card: general, a role with its own weights, roles on their starting values, and the row that cannot be read
+    const own = { ...d, config: { ...d.config, roleWeights: { GMO: d.config.roleStarts.GMO }, source: { ...d.config.source, roleWeights: 'saved' } } };
+    for (const role of ['*', 'GMO', 'CREDIT ANALYST', 'EXPECTED OFFICER']) { win.S.ptWRole = role; h.draw('the weights card of ' + role, win.ptWeightsCard_(own)); }
+    win.S.ptWRole = 'GMO';
+    h.draw('the weights card when the role weights row cannot be read', win.ptWeightsCard_({ ...own, config: { ...own.config, source: { ...own.config.source, roleWeights: 'invalid' } } }));
+    win.S.ptWRole = '';
+    // a person counted by the early sheet alone: the drawer names that measure and no other
+    const one = win.S.rows.find(x => x.level) || win.S.rows[0];
+    win.ptRow_({ ...one, counts: ['early'], facts: { ...one.facts, perf: { sales: 80, collection: 90, recovery: 70, early: 95 } } });
+    h.said('the drawer of an early collection officer');
     for (const role of ['GMO', 'OPM', 'RECOVERY OFFICER']) { win.S.ptRole = role; h.draw('the ladder card of ' + role, win.ptLadderCard_(d)); }
     win.S.ptRole = '*';
     assert.ok(d.amounts.some(a => a.role === 'RECOVERY OFFICER' && a.half), 'an office role is on the general ladder at half the money');
@@ -422,6 +432,7 @@ test('EVERY SAVE, CLEAR AND QUESTION OF THE POINTS REPORT, and every refusal: sa
     const { win } = h;
     win.S.view = 'pointsrep';
     await win.VIEWS.pointsrep();
+    win.S.ptWRole = '*';
     fill(h);
     const press = async (what, run) => { run(); await h.settle(); h.said(what); };
     await press('the weights saved', () => win.ptWeightsSave_());
@@ -447,16 +458,24 @@ test('EVERY SAVE, CLEAR AND QUESTION OF THE POINTS REPORT, and every refusal: sa
     await press('the suggestion used', () => win.ptUseSuggestion_());
     win.S.ptRole = 'GMO';
     await press('the suggestion used for a role', () => win.ptUseSuggestion_());
+    // the weights of one role, saved and put back
+    win.S.ptWRole = 'GMO';
+    for (const [k, v] of [['calls', '2'], ['sales', '1'], ['collection', '1'], ['recovery', '1'], ['early', '0'], ['perfCap', '150'], ['checklist', '4'], ['checklistLate', '2'], ['followup', '10'], ['followupPaid', '0']]) h.box('ptR_' + k, v);
+    await press('a role\'s weights saved', () => win.ptWeightsSave_());
+    await press('a role\'s weights put back', () => win.ptWeightsClear_());
   });
   assert.deepEqual(messages(saved.en), ['Saved: the weights.', 'Saved: the starting weights.', 'Saved: the general ladder.', 'Saved: the GMO ladder.', 'Saved: the ladder is off.', 'Saved: the ladder is off.',
     'Saved: the blacklist.', 'Saved: the blacklist is empty.', 'Calls kept: 3 officers.',
-    'The starting points are filled into the general ladder: add the bonus, then save.', 'The starting points are filled into the GMO ladder: add the bonus, then save.']);
+    'The starting points are filled into the general ladder: add the bonus, then save.', 'The starting points are filled into the GMO ladder: add the bonus, then save.',
+    'Saved: the weights of GMO.', 'Saved: the weights of GMO.']);
   assert.deepEqual(messages(saved.sw), ['Imehifadhiwa: uzito.', 'Imehifadhiwa: uzito wa kuanzia.', 'Imehifadhiwa: ngazi ya wote.', 'Imehifadhiwa: ngazi ya GMO.', 'Imehifadhiwa: ngazi imeondolewa.', 'Imehifadhiwa: ngazi imeondolewa.',
     'Imehifadhiwa: orodha ya waliozuiwa.', 'Imehifadhiwa: orodha imefutwa.', 'Simu zimehifadhiwa: 3 maafisa.',
-    'Pointi za kuanzia zimejazwa kwenye ngazi ya wote: ongeza bonasi kisha uhifadhi.', 'Pointi za kuanzia zimejazwa kwenye ngazi ya GMO: ongeza bonasi kisha uhifadhi.']);
+    'Pointi za kuanzia zimejazwa kwenye ngazi ya wote: ongeza bonasi kisha uhifadhi.', 'Pointi za kuanzia zimejazwa kwenye ngazi ya GMO: ongeza bonasi kisha uhifadhi.',
+    'Imehifadhiwa: uzito wa GMO.', 'Imehifadhiwa: uzito wa GMO.']);
   assert.deepEqual(saved.en.confirms, ['Put every weight back to its starting value?', 'Take off the GMO ladder? Nobody is given a level by it any more.', 'Take off the general ladder? Nobody is given a level by it any more.',
     'Empty the whole blacklist?', 'This row cannot be read. Saving starts it afresh and writes over what is there. Go on?', 'This row cannot be read. Saving starts it afresh and writes over what is there. Go on?',
-    'This row cannot be read. Saving starts it afresh and writes over what is there. Go on?', 'Empty the whole blacklist?', 'Put every weight back to its starting value?', 'Take off the general ladder? Nobody is given a level by it any more.']);
+    'This row cannot be read. Saving starts it afresh and writes over what is there. Go on?', 'Empty the whole blacklist?', 'Put every weight back to its starting value?', 'Take off the general ladder? Nobody is given a level by it any more.',
+    'Put the weights of GMO back to their starting values?']);
   assert.equal(saved.sw.confirms[4], 'Safu hii haisomeki. Kuianza upya kutafuta kilichopo. Endelea?');
 
   /* EVERY ACTION REFUSED BY THE SERVER, each with a reason of its own. */
@@ -464,6 +483,7 @@ test('EVERY SAVE, CLEAR AND QUESTION OF THE POINTS REPORT, and every refusal: sa
     const { win } = h;
     win.S.view = 'pointsrep';
     await win.VIEWS.pointsrep();
+    win.S.ptWRole = '*';
     fill(h);
     win.S.ptOpen = { role: 'GMO', name: 'FIRST GMO' };
     let n = 0;

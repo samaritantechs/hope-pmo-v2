@@ -109,7 +109,7 @@ const tablesAsked = async (db, dev) => {
 test('A PMO COLLECTION OFFICER\'S CARD: the teams on their access code give the performance line, the figures are the report\'s row, and the card reads what a GMO\'s card reads and no more', async () => {
   const { out: c, seen } = await tablesAsked(mk(PMO_BOOK()), 'DEV-C');
   assert.equal(c.ok, true); assert.equal(c.leader, true, 'the card shows them the performance line');
-  assert.deepEqual(c.parts, { calls: 1, performance: 135, checklist: null, followup: null }, 'sales (80 + 10) of 200 is 45, collection 90 of 100: her two teams and no other');
+  assert.deepEqual(c.parts, { calls: 1, performance: 90, checklist: null, followup: null }, 'collection 90 of 100 of her two teams and no other: PMO Collection is paid by its own work, sales are not hers (handbook Part 354)');
   const perf = seen.filter(s => s.name === 'performance_records');
   assert.equal(perf.length, 1, 'ONE read of the week\'s record');
   assert.deepEqual(perf[0].ins.filter(([k]) => k === 'name').map(([, v]) => [...new Set(v.map(x => String(x).trim().toUpperCase()))].sort()), [['KONGOWE', 'MBEZI']], 'narrowed to her own teams at the database');

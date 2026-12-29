@@ -23,6 +23,7 @@ const NOBODY = { code: 'NO', name: 'A BYSTANDER', role: 'FIELD OFFICER', teams: 
 
 const T = (team, o = {}) => ({ team, zone: 'DAR EAST', team_code: team.slice(0, 3) + ' 1', gmo: null, manager: null, opm: null, recovery: null, credit: null, expected: null, bike: null, ...o });
 const PM = (metric, name, value, basis = 100, week = WEEK) => ({ period: 'week', period_start: week, metric, scope: 'team', name, value, basis, pct: null, recorded_at: '2026-12-14T07:00:00.000Z' });
+const ER = (status, amount, n) => ({ snapshot_type: 'initial', snapshot_date: WEEK, team: 'KONGOWE', ref: 'E' + n, payment_expected: amount, arrears: status === 'PAID' ? 0 : amount, todays_status: status, upload_batch: 'e1', created_at: WEEK + 'T04:00:00Z' });
 const BR = (name, team, o = {}) => ({ name, team, dials: 10, calls: 5, duration: 600, otherDuration: 0, portfolio: 8, nonPortfolio: 2, connected: 5, customers: 5, pfDials: 9, pfCalls: 5, ...o });
 const BENCH = { GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 90, amount: 40000 } };
 const GENERAL = [
@@ -35,6 +36,8 @@ const book = (over = {}) => ({
   accommodation_payouts: [], points_payouts: [], points_call_weeks: [],
   teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER', expected: 'HAWA EXPECTED' }), T('MBEZI', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI MANAGER' })],
   access_codes: [], staff_registry: [], audit_log: [], checklist_entries: [], followup_photos: [],
+  // the early-collection sheet of the week: KONGOWE collected 90% of it (an early collection officer's points come from this and nothing else: handbook Part 354)
+  repayment_snapshots: [ER('PAID', 900, 1), ER('UNPAID', 100, 2)],
   performance_records: [...good('KONGOWE'), ...good('MBEZI'), PM('sales', 'TEGETA', 200)],
   call_users: [{ name: 'ASHA OFFICER', role: 'FIELD OFFICER' }, { name: 'BAKARI OFFICER', role: 'FIELD OFFICER' }],
   ...over,
@@ -87,16 +90,16 @@ test('THE EARNERS, ONE ROW A PERSON: the two reports\' own rows added together, 
   await saveLadder(db);
   const r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);
   assert.deepEqual([r.weekOf, r.weekEnd, r.current, r.future], [WEEK, '2026-12-13', false, false]);
-  assert.deepEqual(r.rows.map(x => x.name), ['GRACE GMO', 'MUSA MANAGER', 'HAWA EXPECTED', 'PILI MANAGER', 'ASHA OFFICER'], 'BAKARI earned nothing and is not listed');
+  assert.deepEqual(r.rows.map(x => x.name), ['GRACE GMO', 'MUSA MANAGER', 'PILI MANAGER', 'ASHA OFFICER', 'HAWA EXPECTED'], 'BAKARI earned nothing and is not listed');
   const n = byName(r);
   const g = n['GRACE GMO'];
   assert.deepEqual([g.role, g.place, g.sales, g.collection, g.recovery, g.accomAmount, g.pointsCalls, g.pointsOther, g.pointsAmount, g.word, g.total, g.paidState],
     ['GMO', 'KONGOWE, MBEZI', 90, 90, 90, 50000, 12, 270, 20000, null, 70000, 'no']);
   assert.deepEqual([n['MUSA MANAGER'].accomAmount, n['MUSA MANAGER'].pointsAmount, n['MUSA MANAGER'].total], [40000, 20000, 60000]);
-  assert.deepEqual([n['HAWA EXPECTED'].accomAmount, n['HAWA EXPECTED'].pointsAmount, n['HAWA EXPECTED'].total], [0, 10000, 10000], 'an office role: half of TITANIUM, no accommodation without a benchmark');
+  assert.deepEqual([n['HAWA EXPECTED'].accomAmount, n['HAWA EXPECTED'].pointsAmount, n['HAWA EXPECTED'].total], [0, 2500, 2500], 'an early collection officer: 90% of the early sheet and nothing else (BRONZE, half the money of an office role); no accommodation without a benchmark');
   assert.deepEqual([n['PILI MANAGER'].accomAmount, n['PILI MANAGER'].pointsAmount], [0, 9000], 'sales only: not the accommodation, a SILVER by points');
   assert.deepEqual([n['ASHA OFFICER'].pointsCalls, n['ASHA OFFICER'].pointsOther, n['ASHA OFFICER'].pointsAmount, n['ASHA OFFICER'].sales], [60, null, 5000, null], 'calls only');
-  assert.deepEqual(r.kpis, { earners: 5, accommodation: 90000, points: 64000, total: 154000, paid: 0, unpaid: 154000 });
+  assert.deepEqual(r.kpis, { earners: 5, accommodation: 90000, points: 56500, total: 146500, paid: 0, unpaid: 146500 });
   assert.equal(r.payoutsReady, true);
   assert.ok(r.amounts.length >= P.POINTS_ROLE_ORDER.length);
 });
@@ -107,11 +110,11 @@ test('PAID IS PAID, IN PARTS AND IN WHOLE: an accommodation marked paid reads pa
   await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW);
   let r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);
   assert.equal(byName(r)['GRACE GMO'].paidState, 'part');
-  assert.deepEqual([r.kpis.paid, r.kpis.unpaid], [0, 104000]);
+  assert.deepEqual([r.kpis.paid, r.kpis.unpaid], [0, 96500]);
   await portalApi(db, FINANCE, 'pointsMarkPaid', { weekOf: WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW);
   r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);
   assert.equal(byName(r)['GRACE GMO'].paidState, 'paid');
-  assert.deepEqual([r.kpis.paid, r.kpis.unpaid], [1, 84000]);
+  assert.deepEqual([r.kpis.paid, r.kpis.unpaid], [1, 76500]);
   await saveLadder(db, GENERAL.map(l => ({ ...l, bonus: l.bonus == null ? undefined : l.bonus * 3 })));
   r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);
   assert.equal(byName(r)['GRACE GMO'].pointsAmount, 20000, 'the figure recorded when paid, not what the ladder says now');

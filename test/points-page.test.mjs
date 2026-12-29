@@ -245,6 +245,11 @@ test('WHAT THE ADMIN TYPED INTO A CARD SURVIVES A REPAINT: S.tail is made again 
   const admin = load(mkdb(), { holds: ['settings', 'pointsrep'] });
   await admin.win.VIEWS.pointsrep();
   for (const id of ['ptWeightsCard', 'ptLadderCard', 'ptBlackCard']) assert.ok(admin.win.S.tail.indexOf('id="' + id + '"') >= 0, id + ' stands under the table');
+  assert.ok(/<select id="ptWeightsRole"[^>]*><option value="\*">General[^<]*<\/option><option value="GMO" selected>/.test(admin.win.S.tail), 'the weights card opens on the first role, like the accommodation card, with the general weights one choice above it');
+  assert.ok(/id="ptR_sales" value="1"/.test(admin.win.S.tail) && /id="ptR_early" value="0"/.test(admin.win.S.tail), 'a role\'s boxes already hold its starting values (the owner: "but put the initials there")');
+  admin.win.ptD_({ id: 'ptR_calls', value: '3' });
+  assert.ok(/id="ptR_calls" value="3"/.test(admin.win.S.tail), 'what was typed for a role is drawn again by the next repaint');
+  admin.win.S.ptWRole = '*';
   admin.win.ptD_({ id: 'ptW_calls', value: '7' });
   assert.ok(/id="ptW_calls" value="7"/.test(admin.win.S.tail), 'the typed 7 is drawn again by the next repaint');
   admin.win.ptD_({ id: 'ptBlackText', value: 'GRACE GMO | <b>reason</b>' });
@@ -323,6 +328,7 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   const db = mkdb();
   const m = load(db, { holds: ['settings', 'pointsrep'], answer });
   await m.win.VIEWS.pointsrep();
+  m.win.S.ptWRole = '*';
   // the weights: the seven boxes, in the server's keys
   for (const [k, v] of [['calls', '2'], ['performance', '1'], ['perfCap', '120'], ['checklist', '5'], ['checklistLate', '2'], ['followup', '10'], ['followupPaid', '3']]) m.box('ptW_' + k, v);
   m.win.ptWeightsSave_();
@@ -350,6 +356,18 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   m.win.ptPay_(true);
   await new Promise(r => setImmediate(r));
   assert.deepEqual(J(sent[4]), ['pointsMarkPaid', { weekOf: WEEK, role: 'GMO', name: 'GRACE GMO', paid: true }]);
+  // the weights of one role: the ten boxes, sent with the role's name, and put back to its starting values
+  m.win.S.ptWRole = 'CREDIT ANALYST';
+  const role = { calls: '2', sales: '3', collection: '0', recovery: '0', early: '0', perfCap: '150', checklist: '4', checklistLate: '2', followup: '10', followupPaid: '0' };
+  for (const [k, v] of Object.entries(role)) m.box('ptR_' + k, v);
+  m.win.ptWeightsSave_();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(J(sent[5]), ['pointsConfigSave', { what: 'roleWeights', role: 'CREDIT ANALYST', weights: role }]);
+  assert.equal(m.toasts[m.toasts.length - 1][0], 'Saved: the weights of CREDIT ANALYST.');
+  m.win.ptWeightsClear_();
+  await new Promise(r => setImmediate(r));
+  assert.deepEqual(J(sent[6]), ['pointsConfigClear', { what: 'roleWeights', role: 'CREDIT ANALYST' }]);
+  m.win.S.ptWRole = '*';
   // a refusal is said in words and keeps what was typed
   const refused = load(db, { holds: ['settings', 'pointsrep'], answer: (fn) => fn === 'pointsReport' ? undefined : new Error('a level needs points') });
   await refused.win.VIEWS.pointsrep();
@@ -361,6 +379,7 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   // a row that cannot be read asks first; refused, nothing is sent; agreed, it says so
   const bad = load(db, { holds: ['settings', 'pointsrep'], confirm: false, answer: (fn, a) => { if (fn === 'pointsReport') return portalApi(db, ADMIN, fn, a, NOW).then(r => { r.config.source = { ...r.config.source, weights: 'invalid' }; return r; }); sent.push([fn, a]); return { ok: true }; } });
   await bad.win.VIEWS.pointsrep();
+  bad.win.S.ptWRole = '*';
   const before = sent.length;
   for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid']) bad.box('ptW_' + k, '1');
   bad.win.ptWeightsSave_();
@@ -370,6 +389,7 @@ test('EVERY SAVE SENDS WHAT THE SERVER EXPECTS, a refusal is said (never swallow
   assert.equal(bad.confirms[0], 'This row cannot be read. Saving starts it afresh and writes over what is there. Go on?');
   const agree = load(db, { holds: ['settings', 'pointsrep'], confirm: true, answer: (fn, a) => { if (fn === 'pointsReport') return portalApi(db, ADMIN, fn, a, NOW).then(r => { r.config.source = { ...r.config.source, weights: 'invalid' }; return r; }); sent.push([fn, a]); return { ok: true }; } });
   await agree.win.VIEWS.pointsrep();
+  agree.win.S.ptWRole = '*';
   for (const k of ['calls', 'performance', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid']) agree.box('ptW_' + k, '1');
   agree.win.ptWeightsSave_();
   await new Promise(r => setImmediate(r));

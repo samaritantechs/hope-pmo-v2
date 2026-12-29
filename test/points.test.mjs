@@ -311,3 +311,44 @@ test('PERFOFTEAMROWS: the ratio of the sums over the leader\'s teams, a metric w
   // the stars read it: the same percentage, banded the same way
   assert.equal(starsFromPctOfTarget(perfOfTeamRows(rows, ['A', 'B']).pct), 4);
 });
+
+/* ---------------- the weights of each role (handbook Part 354) ---------------- */
+
+test('ROLE WEIGHTS: what each role works on, its starting values from the general weights, and what was saved over them', () => {
+  const all = ['sales', 'collection', 'recovery'];
+  for (const r of ['GMO', 'OPM', 'MANAGER', 'BIKE OFFICER', 'LEGAL', 'FIELD OFFICER']) assert.deepEqual(P.pointsRoleMeasures(r), all, r);
+  assert.deepEqual(P.pointsRoleMeasures('CREDIT ANALYST'), ['sales']);
+  assert.deepEqual(P.pointsRoleMeasures('RECOVERY OFFICER'), ['recovery']);
+  assert.deepEqual(P.pointsRoleMeasures('EXPECTED OFFICER'), ['early']);
+  assert.deepEqual(P.pointsRoleMeasures('PMO COLLECTION'), ['collection']);
+  assert.deepEqual(P.pointsRoleStart(P.POINTS_WEIGHT_DEFAULTS, 'PMO COLLECTION'), { calls: 1, sales: 0, collection: 1, recovery: 0, early: 0, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 });
+  assert.equal(P.pointsRoleStart({ performance: 3 }, 'CREDIT ANALYST').sales, 3, 'the general performance weight is what a role starts with');
+  const saved = P.pointsRoleWeightsOf(JSON.stringify({ 'credit analyst': { sales: 2, calls: 'x' }, '': { sales: 9 }, GMO: 5 }));
+  assert.deepEqual(saved, { 'CREDIT ANALYST': { sales: 2 } }, 'only real numbers of the known keys, a role that is one');
+  assert.deepEqual(P.pointsRoleWeightsOf('{not json'), {});
+  assert.equal(P.pointsRoleWeights(null, saved, 'Credit Analyst').sales, 2);
+  assert.equal(P.pointsRoleWeights(null, saved, 'CREDIT ANALYST').calls, 1, 'what was not saved keeps its starting value');
+});
+
+test('ROLE WEIGHTS: a person holding two roles is paid for the work of both: the first role\'s calls and tasks, each measure at the higher weight', () => {
+  const two = P.pointsWeightsFor(null, { 'RECOVERY OFFICER': { calls: 5 } }, ['EXPECTED OFFICER', 'RECOVERY OFFICER']);
+  assert.deepEqual([two.recovery, two.early, two.sales, two.collection], [1, 1, 0, 0]);
+  assert.equal(two.calls, 5, 'the calls of the first of the two, in the order of the ladders');
+});
+
+test('ROLE WEIGHTS: the card saves all ten, each inside its limits, and the text written reads back', () => {
+  const good = P.pointsRoleStart(null, 'GMO');
+  assert.deepEqual(P.pointsRoleWeightsCheck(good), { weights: good });
+  assert.match(P.pointsRoleWeightsCheck({ ...good, early: 101 }).why, /Early collection must be a number from 0 to 100\./);
+  assert.match(P.pointsRoleWeightsCheck({ ...good, sales: '' }).why, /^Sales lazima iwe nambari/);
+  assert.ok(P.pointsRoleWeightsCheck(null).why);
+  assert.deepEqual(JSON.parse(P.pointsRoleWeightsText({ GMO: good })), { GMO: good });
+});
+
+test('ROLE WEIGHTS: the points of a week count only the measures with a weight: the PMO units their own, a credit analyst sales, and a measure not measured is no nought', () => {
+  const facts = { calls: 10, perf: { sales: 80, collection: 90, recovery: 70, early: 95 } };
+  const perf = role => P.pointsEarn(facts, P.pointsRoleStart(null, role)).performance;
+  assert.deepEqual([perf('EXPECTED OFFICER'), perf('PMO COLLECTION'), perf('RECOVERY OFFICER'), perf('CREDIT ANALYST'), perf('GMO')], [95, 90, 70, 80, 240]);
+  assert.equal(P.pointsEarn({ perf: { sales: 80 } }, P.pointsRoleStart(null, 'EXPECTED OFFICER')).performance, null, 'the early sheet was not measured: no figure, not a nought');
+  assert.equal(P.pointsEarn(facts, P.POINTS_WEIGHT_DEFAULTS).performance, 240, 'the general weights count no early collection');
+});

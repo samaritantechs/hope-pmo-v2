@@ -202,11 +202,12 @@ test('THE COST: one read of each source, the call board through its ONE function
   const db = mk();
   const log = watch(db);
   await report(db); await report(db);
-  for (const t of ['call_logs', 'defaulter_snapshots', 'repayment_snapshots', 'followup_status', 'loans']) assert.ok(!log.tables.includes(t), t + ' is not read');
+  for (const t of ['call_logs', 'defaulter_snapshots', 'followup_status', 'loans']) assert.ok(!log.tables.includes(t), t + ' is not read');
   const count = t => log.tables.filter(x => x === t).length;
   assert.equal(count('performance_records'), 1, 'the second report inside the minute is the first one\'s facts');
   assert.equal(count('checklist_entries'), 1); assert.equal(count('followup_photos'), 1); assert.equal(count('followup_visit_checks'), 2);        // when checking began (one row, by its index), and the week's checks assert.equal(count('points_call_weeks'), 1);
   assert.equal(count('received_payments'), 1, 'the verified customers\' payments, once');
+  assert.equal(count('repayment_snapshots'), 1, 'the week\'s early-collection sheets (the totals function where the database has it), once');
   assert.equal(count('points_payouts'), 2, 'what was marked paid is read fresh every time');
 });
 
@@ -644,8 +645,8 @@ test('THE PMO COLLECTION OFFICER IS A LEADER OF THE POINTS (the owner, 26 Dec 20
   assert.ok(c, 'a row of her own');
   assert.equal(c.role, 'PMO COLLECTION'); assert.equal(c.teams, 'KONGOWE, MBEZI');
   assert.deepEqual(c.facts.perf, { sales: 90, collection: 80, recovery: 60 }, 'her teams\' week: the very figures their GMO and their manager are given');
-  assert.deepEqual(c.parts, { calls: null, performance: 230, checklist: null, followup: null });
-  assert.equal(c.total, 230); assert.equal(c.stars, 3, 'and the stars the same week gives');
+  assert.deepEqual(c.parts, { calls: null, performance: 80, checklist: null, followup: null }, 'collection alone: her own work (handbook Part 354)');
+  assert.equal(c.total, 80); assert.equal(c.stars, 3, 'and the stars the same week gives, unchanged');
   for (const x of before.rows) assert.deepEqual(row(r, x.name), x, x.name + ' is as it was');
   assert.equal(r.rows.length, before.rows.length + 1, 'one row more, hers');
 });
@@ -657,13 +658,13 @@ test('THE PMO COLLECTION OFFICER: half the general ladder\'s money (a PMO office
   await saveLadder(db, '*', LADDER_GENERAL);
   let r = await report(db);
   const c = row(r, 'COLETHA PMO');
-  assert.equal(c.ladder, '*half'); assert.equal(c.level, 'TITANIUM'); assert.equal(c.amount, 10000, 'half of the general ladder\'s 20,000');
+  assert.equal(c.ladder, '*half'); assert.equal(c.level, 'BRONZE'); assert.equal(c.amount, 2500, 'half of the general ladder\'s 5,000: 80 points from collection');
   assert.equal(row(r, 'MUSA MANAGER').amount, 20000, 'a field role keeps the whole');
   const d = row(r, 'DAUDI SHEET');
-  assert.equal(d.role, 'PMO COLLECTION'); assert.equal(d.teams, 'TEGETA'); assert.equal(d.parts.performance, 150, 'the team no code names: what the sheet says');
+  assert.equal(d.role, 'PMO COLLECTION'); assert.equal(d.teams, 'TEGETA'); assert.equal(d.parts.performance, null, 'the team no code names: what the sheet says; TEGETA measured sales only, which is not her work');
   for (const nobody of ['NOBODY HERE', 'RAJABU OTHER', 'No-PMO']) assert.equal(row(r, nobody), undefined, nobody);
   assert.deepEqual(r.rows.filter(x => x.role === 'PMO COLLECTION').map(x => x.name).sort(), ['COLETHA PMO', 'DAUDI SHEET']);
-  await saveLadder(db, 'PMO COLLECTION', [{ level: 'BRONZE', min: 100, bonus: 7000 }]);
+  await saveLadder(db, 'PMO COLLECTION', [{ level: 'BRONZE', min: 50, bonus: 7000 }]);
   r = await report(db);
   assert.equal(row(r, 'COLETHA PMO').ladder, 'PMO COLLECTION'); assert.equal(row(r, 'COLETHA PMO').amount, 7000, 'a ladder typed for the role itself is paid as typed');
 });
@@ -703,4 +704,55 @@ test('ONLY THE POINTS: Weekly Accommodation offers no benchmark for the PMO Coll
   assert.equal(src.split(', POINTS_LEADER_COLS)').length - 1, 3, 'the wider list is handed over by the points\' own reads and by nothing else');
   assert.match(src, /function allLeaderEntries_\(teamRows, cols = TEAM_ROLE_COLS\)/, 'the seven stay the default for every other caller');
   assert.match(src, /function pointsTeamsThen_\(teamRows, held, on, cols = TEAM_ROLE_COLS\)/);
+});
+
+/* ---------------- the weights of each role (handbook Part 354) ---------------- */
+
+const ER = (status, amount, n, team = 'KONGOWE') => ({ snapshot_type: 'initial', snapshot_date: WEEK, team, ref: 'E' + n, payment_expected: amount, arrears: status === 'PAID' ? 0 : amount, todays_status: status, upload_batch: 'e1', created_at: WEEK + 'T04:00:00Z' });
+const earlyBook = () => ({ teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER', expected: 'HAWA EXPECTED' }), T('MBEZI', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' }), T('TEGETA', { manager: 'PILI PMO' })],
+  repayment_snapshots: [ER('PAID', 900, 1), ER('UNPAID', 100, 2)] });
+
+test('AN EARLY COLLECTION OFFICER is scored by the early sheet of their own teams and by nothing else; a leader with no weight for it is scored as before', async () => {
+  const r = await report(mk(earlyBook(), { missingTables: ['bonus_weeks'] }));
+  const h = row(r, 'HAWA EXPECTED');
+  assert.equal(h.role, 'EXPECTED OFFICER'); assert.deepEqual(h.counts, ['early']);
+  assert.equal(h.facts.perf.early, 90, 'KONGOWE collected 900 of 1,000 of its early sheet');
+  assert.equal(h.parts.performance, 90); assert.equal(h.stars, 3, 'the stars are what they were: sales, collection and recovery of their team');
+  const g = row(r, 'GRACE GMO');
+  assert.deepEqual(g.counts, ['sales', 'collection', 'recovery']); assert.equal(g.parts.performance, 230, 'the early sheet adds nothing to a GMO until a weight is given for it');
+  assert.equal(r.sources.early.state, 'ok');
+  // no sheet for the week: nothing is measured, never a nought
+  const none = await report(mk({ ...earlyBook(), repayment_snapshots: [] }, { missingTables: ['bonus_weeks'] }));
+  assert.equal(row(none, 'HAWA EXPECTED').parts.performance, null);
+});
+
+test('THE WEIGHTS OF A ROLE are saved, shown, scored and put back: only that role changes, and the report shows each role\'s starting values', async () => {
+  const db = mk({}, { missingTables: ['bonus_weeks'] });
+  let r = await report(db);
+  assert.deepEqual(r.config.roleWeights, {});
+  assert.deepEqual(r.config.roleStarts['CREDIT ANALYST'], { calls: 1, sales: 1, collection: 0, recovery: 0, early: 0, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 });
+  assert.equal(row(r, 'MUSA MANAGER').parts.performance, 230);
+  const weights = { ...r.config.roleStarts.MANAGER, sales: 2, collection: 0, recovery: 0 };
+  const saved = await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'roleWeights', role: 'MANAGER', weights }, NOW);
+  assert.deepEqual([saved.what, saved.role, saved.weights.sales], ['roleWeights', 'MANAGER', 2]);
+  r = await report(db);
+  assert.equal(row(r, 'MUSA MANAGER').parts.performance, 180, 'sales 90% of target at 2 points a percentage point');
+  assert.equal(row(r, 'GRACE GMO').parts.performance, 230, 'no other role moved');
+  assert.deepEqual(Object.keys(r.config.roleWeights), ['MANAGER']);
+  await assert.rejects(portalApi(db, ADMIN, 'pointsConfigSave', { what: 'roleWeights', role: 'MANAGER', weights: { ...weights, sales: 101 } }, NOW), /Sales must be a number from 0 to 100/);
+  await assert.rejects(portalApi(db, ADMIN, 'pointsConfigSave', { what: 'roleWeights', role: '*', weights }, NOW), /Pick a role/);
+  await assert.rejects(portalApi(db, VIEW, 'pointsConfigSave', { what: 'roleWeights', role: 'MANAGER', weights }, NOW), 'a view-only code saves nothing');
+  await portalApi(db, ADMIN, 'pointsConfigClear', { what: 'roleWeights', role: 'MANAGER' }, NOW);
+  r = await report(db);
+  assert.equal(row(r, 'MUSA MANAGER').parts.performance, 230, 'back to the starting values');
+  assert.deepEqual(r.config.roleWeights, {});
+});
+
+test('A FINISHED WEEK IS NOT RE-SCORED BY NEW WEIGHTS: saving a role\'s weights locks last week first', async () => {
+  const db = mk({ bonus_weeks: [] });
+  await saveLadder(db, '*', LADDER_GENERAL);      // a week is locked once there is money to be locked: a ladder
+  await report(db);
+  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'roleWeights', role: 'MANAGER', weights: { calls: 1, sales: 5, collection: 0, recovery: 0, early: 0, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 } }, NOW);
+  const r = await report(db);
+  assert.equal(row(r, 'MUSA MANAGER').parts.performance, 230, 'the finished week reads as it was locked');
 });
