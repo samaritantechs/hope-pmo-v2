@@ -21170,4 +21170,4 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 
 **4. What a chat keeps.** The check is taken over like every other task that fires into a chat (CHAT.md section 6). It stays report-only: it changes, merges and deploys nothing. Each report ends with "Checked up to" and the next one carries on from there.
 
-**5. Not done, and said.** `CHAT.md` has not been shortened: moving its old history into another file is the owner's word first. A new chat is now handed only the start of it, so it must read the rest itself.
+**5. Not done, and said.** `CHAT.md` has not been shortened: moving its old history into another file is the owner's word first. A new chat is now handed only the start of it, so it must read the rest itself. The list of people with access to the repository cannot be read from this chat (GitHub refuses it to the chat's connection), so each report says that instead of calling the list unchanged.
