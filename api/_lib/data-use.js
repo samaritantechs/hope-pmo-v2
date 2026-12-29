@@ -25,6 +25,7 @@ export async function dataUse(db, { dev, reading, state } = {}, nowMs = Date.now
   catch (e) { if (!e || !e.accountOff) throw e; }
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   if (isLostRole(cu.role)) return { want: false };                           // a lost phone's figures are not the person's
+  if (K(cu.role) === 'ADMIN') return { want: false };                        // the ADMIN's phone is never asked: data usage leaves the ADMIN role out (the owner, 29 Dec 2026)
   if (reading == null) {
     const { data, error } = await db.from('phone_data_use').select('created_at, data_usage').eq('user_id', cu.user_id).limit(1);
     if (error) {

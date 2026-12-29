@@ -278,6 +278,18 @@ test('A BOOK WITHOUT THE TABLE IS TOLD SO, NAMING THE FILE, and the calls part s
   assert.deepEqual(a.data.people, []); assert.equal(a.calls.ok, true); assert.equal(a.calls.rows.length, 2, 'the minutes are not held back by it');
 });
 
+test('THE ADMIN ROLE IS LEFT OUT OF DATA USAGE (the owner, 29 Dec 2026): no row, no app, no total and no phone waiting of theirs, from either table', async () => {
+  const admins = [req({ id: 'a1', staff_id: null, staff_name: 'DEMO THE ADMIN', staff_role: 'ADMIN', zone: null, team: null, data_usage: use(NOW - HOUR, 9000, [['AdminApp', 'com.a', 9000]]) })];
+  const phones = [{ ...req({ id: 'a2', staff_id: null, staff_name: 'DEMO OTHER ADMIN', staff_role: ' admin ', zone: null, team: null }), data_usage: { state: 'old' } },
+    { ...req({ id: 'a3', staff_id: null, staff_name: 'DEMO THIRD ADMIN', staff_role: 'Admin', zone: null, team: null }), data_usage: use(NOW - HOUR, 8000, [['AdminApp2', 'com.a2', 8000]]) }];
+  const plain = await call(mk({ bundle_requests: READINGS() }), R_ALL, 'bundleUsage');
+  const got = await call(mk({ bundle_requests: READINGS().concat(admins), phone_data_use: phones }), R_ALL, 'bundleUsage');
+  assert.deepEqual(J(got.data.people), J(plain.data.people), 'the list is the list without them');
+  assert.deepEqual(J(got.data.apps), J(plain.data.apps)); assert.deepEqual(J(got.data.totals), J(plain.data.totals));
+  assert.deepEqual(J(got.data.waiting), J(plain.data.waiting));
+  assert.ok(!JSON.stringify(got).includes('DEMO THE ADMIN') && !JSON.stringify(got).includes('AdminApp'));
+});
+
 /* ---------------- the cost ---------------- */
 
 test('THE COST: ONE rollup and one read of each of the two tables (no teams or codes of its own, no call rows, no registry); the next reader of the same teams in the minute reads nothing; other teams and the next minute read again', async () => {
@@ -312,7 +324,7 @@ const PAGE_SRC = read('public/mod/bundlerep.js');
 const settle = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); await new Promise(r => setImmediate(r)); };
 /** The page in an empty window with the helpers the core page gives a module; `answer` is what the server says to bundleUsage. */
 function load(answer) {
-  const calls = [], drawers = [], paints = [];
+  const calls = [], drawers = [], paints = [], boards = [];
   const win = {
     S: { filters: {}, view: 'bundlerep' }, VIEWS: {}, HEAD: '', ONROW: 'unset',
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
@@ -322,10 +334,11 @@ function load(answer) {
     eatDt_: v => 'EAT ' + String(v).slice(0, 16).replace('T', ' '),
     srv: (fn, args) => { calls.push([fn, J(args)]); return Promise.resolve(typeof answer === 'function' ? answer() : answer); },
     drawer: h => drawers.push(h), paint: k => paints.push(k),
+    board: (...args) => { boards.push(J(args)); return '<board ' + args[0] + '>'; },
   };
   vm.createContext(win);
   vm.runInContext(PAGE_SRC, win);
-  return { win, calls, drawers, paints, run: code => vm.runInContext(code, win) };
+  return { win, calls, drawers, paints, boards, run: code => vm.runInContext(code, win) };
 }
 const real = async (user, over = {}) => J(await call(mk({ bundle_requests: READINGS(), ...over }), user, 'bundleUsage'));
 
@@ -440,7 +453,7 @@ test('THE MENU: the usage is ONE entry of the Management part that RIDES ON CALL
   assert.match(APP, /bundle:'bundle', bundlerep:'bundlerep'/, 'the screen loads from its own module');
   assert.match(/var READ_FNS = \{([^}]*)\}/.exec(APP)[1], /\bbundleUsage:1\b/, 'a read for the page');
   assert.ok(fs.existsSync(new URL('../public/mod/bundlerep.js', import.meta.url)));
-  assert.match(APP, /var BUILD = '2026-12-29-g'/);
+  assert.match(APP, /var BUILD = '2026-12-29-h'/);
   // who sees what, by the page's own rule
   const sees = (role, tabs, id) => allowedFor(role, tabs)(id);
   assert.equal(sees('MANAGER', ['calls'], 'bundlerep'), true, 'whoever holds Call Reports sees the usage');
@@ -491,4 +504,21 @@ test('NO WORD OF THE WRITE-OFF anywhere a person reads: the page, the server\'s 
   const seen = [PAGE_SRC, s.slice(a, b), read('api/_lib/bundle.js'), TAB_NOTES.bundlerep.join(' '), TAB_NOTES.bundle.join(' '), CARDS.find(c => c.id === 'admin-bundle-usage').text, ...Object.values(FAQ.find(e => e.id === 'bundle-usage')).filter(x => x && x.a).flatMap(x => [x.q, x.a])];
   for (const u of [R_DAR, R_ALL, R_NONE]) seen.push(JSON.stringify(await call(mk({ bundle_requests: READINGS() }), u, 'bundleUsage')));
   for (const t of seen) assert.deepEqual(findWords(t, STAFF_WORDS), [], 'a word of the write-off in: ' + String(t).slice(0, 80));
+});
+
+test('THE PHONES THAT HAVE NOT SENT are a board like the others: sortable headers and Excel (the owner, 29 Dec 2026), a row a person with the reason in words, under the list', async () => {
+  const phones = [{ ...req({ id: 'w1', staff_id: 'DFO/060/2026', staff_name: 'DEMO OLD APP', staff_role: 'FIELD OFFICER', zone: DAR, team: 'KONGOWE' }), data_usage: { state: 'old' } },
+    { ...req({ id: 'w2', staff_id: 'DFO/061/2026', staff_name: 'DEMO NOT YET', staff_role: null, zone: null, team: null }), data_usage: { state: 'wait' } }];
+  const a = await real(R_ALL, { phone_data_use: phones });
+  const h = load(a);
+  await h.win.VIEWS.bundlerep(); h.win.brPart_('data');
+  assert.equal(h.boards.length, 1, 'one board, drawn on the data part only');
+  const [id, title, , rows, cols, total] = h.boards[0];
+  assert.equal(id, 'brWaiting'); assert.equal(title, 'Simu ambazo hazijatuma bado / Phones that have not sent yet (2)'); assert.equal(total, false, 'no total row');
+  assert.deepEqual(cols.map(c => c.key), ['name', 'role', 'zone', 'team', 'why']);
+  assert.deepEqual(rows.map(r => [r.name, r.role, r.zone, r.team, r.why]), [
+    ['DEMO NOT YET', '\u2014', '\u2014', '\u2014', 'Hajaruhusu auto updates bado / Auto updates not allowed yet'],
+    ['DEMO OLD APP', 'FIELD OFFICER', DAR, 'KONGOWE', 'Programu ya zamani, asasishe / Old app, needs the update']]);
+  assert.ok(h.win.S.tail.startsWith('<board brWaiting>'), 'under the list');
+  h.win.brPart_('calls'); assert.equal(h.win.S.tail, ''); assert.equal(h.boards.length, 1);
 });

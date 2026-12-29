@@ -65,6 +65,17 @@ test('THE QUESTION BEFORE ANYBODY IS ASKED: yes only when the table is there; ne
   assert.deepEqual(await dataUse(mk(), {}, NOW), { ok: false, error: 'DEVICE_NOT_REGISTERED' });
 });
 
+test('THE ADMIN ROLE IS LEFT OUT (the owner, 29 Dec 2026): the ADMIN\'s phone is never asked, nothing of it is kept, and only the sign-in\'s row is read', async () => {
+  for (const role of ['ADMIN', ' Admin ']) {
+    const db = mk({ call_users: [phone({ role })] });
+    for (const body of [{ dev: 'dev1' }, { dev: 'dev1', reading: reading() }, { dev: 'dev1', state: 'wait' }]) assert.deepEqual(await dataUse(db, body, NOW), { want: false }, role + ' ' + Object.keys(body));
+    assert.equal(db._dump('phone_data_use').length, 0);
+  }
+  const seen = []; const db = mk({ call_users: [phone({ role: 'ADMIN' })] }); const from = db.from.bind(db); db.from = n => { seen.push(n); return from(n); };
+  await dataUse(db, { dev: 'dev1' }, NOW);
+  assert.deepEqual(seen, ['call_users']);
+});
+
 test('WHAT IT COSTS: the sign-in\'s row, then one read (the question) or the teams and one write; nothing else is read or written', async () => {
   const names = async (body, over) => { const db = mk(over); const seen = []; const from = db.from.bind(db); db.from = n => { seen.push(n); return from(n); }; await dataUse(db, body, NOW); return seen; };
   assert.deepEqual(await names({ dev: 'dev1' }), ['call_users', 'phone_data_use']);
