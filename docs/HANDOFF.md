@@ -21171,3 +21171,40 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **4. What a chat keeps.** The check is taken over like every other task that fires into a chat (CHAT.md section 6). It stays report-only: it changes, merges and deploys nothing. Each report ends with "Checked up to" and the next one carries on from there.
 
 **5. Not done, and said.** `CHAT.md` has not been shortened: moving its old history into another file is the owner's word first. A new chat is now handed only the start of it, so it must read the rest itself. The list of people with access to the repository cannot be read from this chat (GitHub refuses it to the chat's connection), so each report says that instead of calling the list unchanged.
+
+## Part 350 -- "capable of everything": the helper answers what a month of real questions asked, gives a phone its own top bar, and says who a named person is (29 Dec 2026)
+
+**1. The order.** A report of a month of chats was exported and handed over ("Exported and cleared: pass through to know what to improve and give any cautions", 29 Dec), and on the findings: "Yes make it all updated and capable of everything since the users believe it's in the system and it has all the knowledge". Of staff asking who somebody is: "It should be capable to answer such too" (ledger A217, A218). The report holds staff names and what they asked: it is not in the repository and no question of it is quoted here.
+
+**2. What the month showed.**
+- It told people there was a way to remove a saved number or follow-up. There is none.
+- Yesterday's recovery came with no uncollected figure.
+- Several ways of asking how many calls one had made reached no figures.
+- It judged one officer against a target that belongs to the team.
+- *Ahsante* was not taken as thanks, and a word of the helper's own notes (DATA) reached a person.
+- On a phone it had no money figures for today or this week.
+- It said it did not know who a named person was.
+
+**3. What changed.**
+- **No remove button.** A card (`calls-number-not-removable`), a ready answer (`wrong-number`) and a line in the front: never invent a button or a feature.
+- **Yesterday** now carries its uncollected (`claudian-data.js`).
+- **Ways of asking about calls** (*nilizopiga*, *ngap*, *idadi*, *count* and others) reach the person's own calls.
+- **Glossary and front:** count one (C1), *laza/lala* with the cycle letters, OPM; a team's target is never judged against one officer; the words of the notes are never written to a person; a pasted start of a message is finished; a question of law goes to the Legal officer; HOPE's full name and head office (the demand notice's own letterhead) and that branch addresses and staff counts are not given.
+- **Thanks and greetings** (*asante* with or without the h, *sawa asante*, *nimeelewa*, *kwema*) are answered with no model call, and more spellings are read as Swahili.
+- **The phone's own top bar** (new view `strip`). A HOPE Calls person who is not a bike officer and asks a money question about now is given the figures of their own top bar, said to be the team's and not the person's. It is the bar's own function (`topStripFor`, `call-core.js`) with the same two-minute copy, and **the helper holds at most one of the bar's three places at a time**, so a phone's bar never waits behind the helper. `isBikeView` is now the one definition the phone's start-up and the helper share. Last week is not on the bar.
+- **Who a name is.** Only a question that asks who somebody is reads the sign-in names (name, role and teams; nothing else; a lost phone's row is nobody; kept one minute) and gives the model up to four people: role, zone, and which of the asker's OWN teams name them. The Admin and PMO Data names typed in Settings are said as such. Never a code, a phone or a Staff ID (`claudian-people.js`).
+
+**4. What a chat keeps.**
+- What staff see is taught to the helper in the same commit (A056).
+- The top bar has one way in (`topStripFor`) and the helper never takes more than one of its places. A change there is measured against the phone first (CLAUDE.md section 1).
+- A name is answered only from the sign-in names and Teams & Staff, never with a code, a phone or an ID.
+
+**5. Readings that are mine, the owner's to change.**
+- "Who is ..." is answered to any staff member with that person's role and zone, also outside the asker's own teams (the 29 Nov order, "just check across usernames"). The list of one's own leaders stays own teams only (Part 174).
+- A "best officer" question is answered with how the stars work (customers talked to against the average of officers calling that day). The system has no best-officer award: Best of ranks teams and leaders.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. No SQL, no `BUILD` or `CALL_BUILD` change (server only). The cached front of an AI request is about 1,400 characters longer. A phone money question works out the person's own top bar when the two-minute copy is old, one at a time for all of the helper's questions. A "who is" question makes one read of the sign-in names, kept a minute.
+
+**7. Checked.** `npm test` 4,993 passed (the ceilings moved with their reasons written beside them: the front 13,700 to 15,000 characters, the glossary 4,400 to 4,900, and "another card first" in the cards' own questions 752 to 755 for the new card). The month's 187 typed questions were put to the new code's choosing: 17 more are given figures, 4 "who is" questions find their name, 4 thanks and greetings cost no model call, and no question lost a figure it had.
+
+**8. Not done, and said.** No real answer from the model was tried (no key on this machine). Deeper cards for the screens that still have one card are not written (A062). Nothing that removes a saved number or follow-up was built: the answer is that there is none. The helper cannot know what the system does not hold (the company's size, its branches).

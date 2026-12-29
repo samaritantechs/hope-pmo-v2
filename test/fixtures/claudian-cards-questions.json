@@ -4411,6 +4411,20 @@
    "Does the HR record follow the code a person signs in with?",
    "Kitufe cha Ondoa Staff ID kinafanya nini?",
    "The role keeps changing back after I correct it on HR staff data"
+  ],
+  "calls-number-not-removable": [
+   "nimeandika namba kimakosa, naifutaje?",
+   "naweza kufuta comment niliyoweka vibaya?",
+   "how do I delete a wrong number I saved",
+   "there is no delete button for my comment",
+   "namba ya mteja niliyoiongeza si sahihi, itoke vipi",
+   "hii namba si ya mteja wangu, naiondoa wapi",
+   "can the system remove a follow up I logged by mistake",
+   "ondoa namba ya zamani ya mteja kwenye historia",
+   "I typed the wrong new number, what now",
+   "namba imekosewa kwenye historia, nifanyeje",
+   "where do I edit a saved comment",
+   "futa hiyo namba, ni ya mtu mwingine"
   ]
  }
 }

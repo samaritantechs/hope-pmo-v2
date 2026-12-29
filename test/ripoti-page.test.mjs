@@ -243,7 +243,9 @@ test('THE HELPER IS TOLD THE SAME (the standing order of 1 Dec: a change staff s
   // name (about 500 characters more, in the same cached front; the front's own ceiling is held in test/claudian.test.mjs). Ripoti's two lines are still pinned whole above.
   // 4,100 since Part 200 (3 Dec): one line on how a loan is made and what the assessment is (about 600 characters: an officer asked what "assesment" means and was refused four times).
   // 4,100 until Part 201 (3 Dec): one line about the SMS button on the customer's sheet (about 290 characters).
-  assert.ok(know.GLOSSARY.length <= 4400, 'the glossary stays short, it rides in the front of every question: ' + know.GLOSSARY.length);
+  // 4,900 since Part 350 (29 Dec): the owner asked for the helper to know what staff ask ("Yes make it all updated and capable of everything"): count one, laza and the cycle letters,
+  // and OPM (about 500 characters, in the same cached front; the front's own ceiling is held in test/claudian.test.mjs).
+  assert.ok(know.GLOSSARY.length <= 4900, 'the glossary stays short, it rides in the front of every question: ' + know.GLOSSARY.length);
   const faq = read('api/_lib/claudian-faq.js');
   const leader = faq.slice(faq.indexOf("id: 'call-report'"), faq.indexOf('// ---- the portal, by screen ----'));
   assert.ok(leader.includes('Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku)') && leader.includes('Majaribio chini yake (kila upigaji kwa namba za portfolio)'), 'the leader\'s ready answer, Swahili');

@@ -166,7 +166,9 @@ test('THE LANGUAGE OF A QUESTION IS READ OFF ITS OWN SMALL WORDS: Swahili with a
   const L = C.questionLang;
   for (const q of [Q, 'assessment ni nini', 'tathmini ni nini', 'team gani leo hawapigi simu kabisa', 'naomba sms ya reminder', 'Simu ya portfolio ni nini?', 'target za timu',
     'kwa nini takwimu hazijasasishwa', 'naomba no ya mteja', 'nifanyeje nikiwa nyuma ya target', 'Namtafutaje mteja?', 'D.C na D.S zinamaanisha nini?', 'alama ya d kwenye mteja ni nini',
-    'sync yangu ni red, nifanyeje?', 'Phone ya kampuni imerudishwa, nai-unlock vipi kwenye system?']) assert.equal(L(q), 'sw', q);
+    'sync yangu ni red, nifanyeje?', 'Phone ya kampuni imerudishwa, nai-unlock vipi kwenye system?',
+    // Part 350: spellings from a month of real questions
+    'leo nimepiga ngap', 'Recovery ninini', 'mauzo yalio fanyika jana', 'wateja walio chelewa kesho', 'nitaftie mteja']) assert.equal(L(q), 'sw', q);
   for (const q of ['what is an assessment', 'meaning of assessment', 'what is the Leo list', 'how do I add namba nyingine', 'what is rejesho', 'How many calls did I make today?',
     'why are my figures not updated yet', 'explain deni and rejesho', 'chr stands for what', 'can i take unpaid leave']) assert.equal(L(q), 'en', q);
   for (const q of ['assessment', 'Reached %', 'collecton target pls', 'demand notice conditions', 'recovery pct formula', '', null, undefined, '12345', '???']) assert.equal(L(q), null, String(q));

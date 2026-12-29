@@ -73,7 +73,10 @@ import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.
 import { faqMatch, concernHint } from './claudian-match.js';
 import { pickCards, tabKeyScore, wordsOf as questionWords } from './claudian-cards.js';
 import { viewsFor, readViews, resetClaudianDataForTests, rememberUser, figuresFor } from './claudian-data.js';
-import { wantsPeople, wantsCode, leadersOf, clashOf, contactsOf, CONTACT_KEYS } from './claudian-people.js';
+import { wantsPeople, wantsCode, wantsContact, namesAsked, peopleNamed, leadersOf, clashOf, contactsOf, CONTACT_KEYS } from './claudian-people.js';
+import { fetchAll } from './supabase.js';
+import { isLostRole } from './lost-phone.js';
+import { isBikeView } from './call-core.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 
@@ -213,7 +216,9 @@ export function cleanQuestion(q) { return plainText(q, MAX_QUESTION_CHARS); }
 const SW_SMALL = new Set(('nini maana ya wa za la cha vya kwa na ni je vipi gani ngapi wapi lini nani kwanini mbona jinsi namna naomba nataka nipe nisaidie tafadhali yangu wangu zangu langu yetu '
   + 'wetu zetu yake wake zake hii hiyo hizi hizo huyu huyo hawa hao hapa hapo huu huo ile ule zile wale haya hayo hivi hivyo kwenye katika kuhusu kama ili au ama pia bado sasa tu sana kabisa tena '
   + 'zaidi kweli hasa lazima sijui sielewi siwezi sioni naweza nawezaje nifanye inamaanisha ndio ndiyo ndo hapana kila kuna hakuna iko ipo haipo mimi wewe yeye sisi kwamba lakini ila halafu kisha '
-  + 'baada kabla baadaye baadae ipi yupi zipi upi hadi mpaka bila wala pamoja pekee yote wote zote yoyote zingine mengine wengine kwangu kwako kwetu kwn kwnn nn lkn vp wap').split(' '));
+  + 'baada kabla baadaye baadae ipi yupi zipi upi hadi mpaka bila wala pamoja pekee yote wote zote yoyote zingine mengine wengine kwangu kwako kwetu kwn kwnn nn lkn vp wap '
+  // the spellings a month of real questions used, verbs of the person's own doing and relative words, never borrowed into English (handbook Part 350)
+  + 'ngap ninini walio yalio yaliyo nimepiga nimeshapiga nilipiga nilizopiga nilzopiga napate nipate nitaftie nitafutie azipigiki hazipigiki vumili kwaiyo').split(' '));
 const EN_SMALL = new Set(('what whats how why when where who whom which is are was were do does did can could should would will shall the a an of to in on at for with by from my your our their his '
   + 'her its this that these those it i you they and or but not yes please mean means meaning explain tell show give about if have has had be been there any many much some').split(' '));
 /** One Swahili small word with no English one names Swahili; English needs two (a Swahili sentence can carry one English small word inside a borrowed phrase, "NOT saved", and no small word of its own). */
@@ -231,8 +236,8 @@ export function questionLang(q) {
 }
 
 /* ---------- small talk: a word back, no model ---------- */
-const GREET = /^(hi|hello|hey|habari|hujambo|mambo|vipi|niaje|poa|salaam|shikamoo|marahaba|good (morning|afternoon|evening)|asubuhi njema|habari za (asubuhi|mchana|jioni)|mambo vipi)$/i;
-const THANKS = /^(thanks?|thank you|thanks a lot|thank you very much|asante|asante sana|shukrani|nashukuru|sawa|sawa sawa|ok|okay|poa sana|nimeelewa|nimepata)$/i;
+const GREET = /^(hi|hello|hey|habari|hujambo|mambo|vipi|niaje|poa|salaam|shikamoo|marahaba|kwema|good (morning|afternoon|evening)|asubuhi njema|habari za (asubuhi|mchana|jioni)|mambo vipi)$/i;
+const THANKS = /^(thanks?|thank you|thanks a lot|thank you very much|(sawa,? )?(ah?sante( sana)?|shukrani|nashukuru|nime+lewa)|sawa|sawa sawa|ok|okay|poa sana|nimepata)$/i;
 const BYE = /^(bye|goodbye|kwaheri|baadaye|tutaonana|good night|usiku mwema)$/i;
 /** A message that is only a greeting, thanks or goodbye: answered with one word and NO model call. null for anything else. */
 export function smallTalk(q, lang) {
@@ -396,6 +401,17 @@ async function teamRowsOf(db, nowMs) {
   rowsCache.set(db, { at: nowMs, rows });
   return rows;
 }
+/* ---------- the sign-in names, for a question that asks who somebody is (handbook Part 350): the name, role and teams of each, never a code, and a lost phone's row is nobody. Read only for such a
+   question, kept sixty seconds; a failed read is nobody (the helper says it does not know), never an error. ---------- */
+let codeCache = new WeakMap();
+async function codeRowsOf(db, nowMs) {
+  const hit = codeCache.get(db);
+  if (hit && nowMs - hit.at < ROWS_TTL_MS) return hit.rows;
+  let rows = [];
+  try { rows = (await fetchAll(() => db.from('access_codes').select('name, role, teams'))).filter(r => !isLostRole(r.role)); } catch (e) { rows = []; }
+  codeCache.set(db, { at: nowMs, rows });
+  return rows;
+}
 /** A promise that gives up after `ms` (rejecting with status 0), with its timer always cleared: nothing is left pending after the answer. */
 function raceTimeout(p, ms) {
   let t;
@@ -485,6 +501,8 @@ export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, 
   if (extra && extra.people) L.push(extra.people.parts.length ? CTX.leaders(extra.people.parts, extra.people.more, extra.people.teams) : CTX.leadersNone(extra.people.teams));
   // when the record names somebody else than the leader who is asking (handbook Part 187): the fact, so that the answer says what the record holds and not that it is the truth about this person
   if (extra && extra.clash) L.push(CTX.clash(extra.clash));
+  // who a name in the question is (handbook Part 350): the people found under it, by role and zone, never a phone, a staff ID or a code
+  if (extra && extra.named && extra.named.parts.length) L.push(CTX.named(extra.named.parts, extra.named.more));
   if (extra && extra.contacts) L.push(CTX.contacts(extra.contacts));
   // how HOPE works, for the part of it the question touches: cards chosen in memory by claudian-cards.js, only those this person may be told
   if (cards && cards.length) L.push(CTX.rules(cards.map(c => '- ' + c.text)));
@@ -528,7 +546,7 @@ async function defaultClient() {
   }
   return clientPromise;
 }
-export function resetClaudianForTests() { resetClaudianDataForTests(); clientPromise = null; inflight = 0; lastAsk.clear(); memFree.clear(); memUser.clear(); memAll.clear(); standingCache.clear(); rowsCache = new WeakMap(); lastNote.at = 0; lastNote.text = ''; lastTestAt = 0; }
+export function resetClaudianForTests() { resetClaudianDataForTests(); clientPromise = null; inflight = 0; lastAsk.clear(); memFree.clear(); memUser.clear(); memAll.clear(); standingCache.clear(); rowsCache = new WeakMap(); codeCache = new WeakMap(); lastNote.at = 0; lastNote.text = ''; lastTestAt = 0; }
 /** For the tests and the real-browser check only: the client the helper (and the test button) will use instead of the SDK's. */
 export function setClaudianClientForTests(client) { clientPromise = Promise.resolve(client); }
 
@@ -713,6 +731,8 @@ export async function claudianHandle(db, subject, body, deps = {}) {
   const rows = await teamRowsOf(db, nowMs);
   const zone = zoneText(subject, rows);
   const row = baseRow(subject, zone, lang, nowMs);
+  // a bike officer's top bar is their own list, so the helper gives them no team figures: the boot's own rule, on the rows just read (unknown rows: none either)
+  if (subject.source === 'call' && subject.cu) subject.bike = rows.length ? isBikeView(subject.cu.name, subject.cu.role, rows) : true;
 
   if (talk) {
     await logChat(db, { ...row, mode: 'canned', question: q, answer: talk, tokens_in: 0, tokens_out: 0 });
@@ -756,12 +776,15 @@ export async function claudianHandle(db, subject, body, deps = {}) {
     }
     // WHO IS WHO and WHOM TO ASK FOR A CODE (handbook Part 174): worked out from the teams rows already read above and the settings already read: no read, and only a question about them carries the lines
     const people = wantsPeople(q) ? leadersOf(subject, rows, q) : null;
-    const contacts = wantsCode(q) ? cfg.contacts : null;
+    // WHO A NAME IS (handbook Part 350): only a question that asks who somebody is reads the sign-in names, their name, role and teams and nothing else
+    const asked = namesAsked(q);
+    const named = asked.length ? peopleNamed(await codeRowsOf(db, nowMs), asked, subject, rows, cfg.contacts) : null;
+    const contacts = wantsCode(q) || wantsContact(q) ? cfg.contacts : null;
     const clash = people ? clashOf(subject, rows) : null;                  // the same rows: a question about people, a leader signed in for teams whose record names somebody else
     // THE LANGUAGE OF THE ANSWER (handbook Part 200): the question's own when its small words say which (a Swahili question typed in a panel set to English is still answered in Swahili, and the
     // lines the system adds after the model's words follow it); else the panel's, exactly as before. The chat's row keeps the panel's language.
     const ql = questionLang(q), al = ql || lang;
-    const req = buildRequest(buildUserMessage(buildContext(subject, q, al, cfg, zone, standing, nowMs, cards, data, { people, contacts, clash }), q, b.hist, ql));
+    const req = buildRequest(buildUserMessage(buildContext(subject, q, al, cfg, zone, standing, nowMs, cards, data, { people, contacts, clash, named }), q, b.hist, ql));
     const t0 = Date.now();
     let res = null, fail = null;
     try {
@@ -796,7 +819,7 @@ export async function claudianHandle(db, subject, body, deps = {}) {
       note: [res && res.stop_reason && res.stop_reason !== 'end_turn' ? String(res.stop_reason).slice(0, 40) : '', cards.length ? 'cards: ' + cards.map(c => c.id).join(', ') : '',
         data && data.notes && data.notes.length ? 'data: ' + data.notes.join(', ') : '',
         // what the answer stood on besides the cards and the figures: the leaders of the person's teams, and the two names for a code (handbook Part 174)
-        people ? 'people: ' + people.parts.length + (people.more ? '+' + people.more : '') : '', contacts ? 'contacts' : '', clash ? 'clash: ' + clash.col : ''].filter(Boolean).join(' · ') || null });
+        people ? 'people: ' + people.parts.length + (people.more ? '+' + people.more : '') : '', named ? 'who: ' + named.parts.length + (named.more ? '+' + named.more : '') : '', contacts ? 'contacts' : '', clash ? 'clash: ' + clash.col : ''].filter(Boolean).join(' · ') || null });
     return { ...base, mode: 'ai', answer, left: Math.max(0, cfg.userDaily - used.mine - 1) };
   } finally { inflight--; }
 }

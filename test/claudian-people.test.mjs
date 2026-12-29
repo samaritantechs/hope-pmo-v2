@@ -303,3 +303,66 @@ test('NO STAFF NAME, PHONE NUMBER OR CODE IS WRITTEN INTO ANY FILE OF THIS CHANG
   assert.equal((grp.match(/dflt:''/g) || []).length, 2, 'both start blank: the owner types the names');
   for (const e of FAQ.filter(x => x.id === 'code-contacts')) assert.ok(!/PMO Data \(|Admin \(/.test(e.sw.a + e.en.a), 'no name in the ready answer');
 });
+
+/* ---------------- who a name is (handbook Part 350) ---------------- */
+const CODES_ROWS = [
+  { code: 'SECRET-A', name: 'OMEGA VANCE', role: 'GMO', teams: ['TEMEKE'] },
+  { code: 'SECRET-B', name: 'ALPHA KANE', role: 'GMO', teams: ['KONGOWE', 'MBAGALA'] },
+  { code: 'SECRET-C', name: 'ZENO STONE', role: 'PMO DATA', teams: [] },
+  { code: 'SECRET-D', name: 'BETA LOWE', role: 'MANAGER', teams: ['KONGOWE'] },
+  { code: 'SECRET-E', name: 'KONGOWE \u00b7 F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'] },
+  { code: 'SECRET-F', name: 'IOTA CROSS', role: 'SIMU IMEPOTEA', teams: [] },
+  { code: 'SECRET-G', name: 'Stone Zeno', role: 'CREDIT', teams: ['TEMEKE'] },
+];
+const named = (names, subject = { name: 'BETA LOWE', teams: ['KONGOWE'] }, contacts = {}) => P.peopleNamed(CODES_ROWS.filter(r => r.role !== 'SIMU IMEPOTEA'), names, subject, ROWS, contacts);
+
+test('A QUESTION THAT NAMES SOMEBODY IS TOLD APART, and the words kept are the name alone: never a role word, never a customer\'s question', () => {
+  for (const [q, want] of [['who is Zeno', ['zeno']], ['Quill data ni nani', ['quill']], ['nani ni Omega Vance?', ['omega', 'vance']], ['do you know Beta Lowe', ['beta', 'lowe']],
+    ['What is Zeno\'s role?', ['zeno']], ['Zeno ni nani', ['zeno']], ['unamjua Alpha Kane', ['alpha', 'kane']]]) assert.deepEqual(P.namesAsked(q), want, q);
+  for (const q of ['who is my GMO', 'who are my leaders', 'nani ni meneja wangu', 'what is a portfolio call', 'who is the customer Delta', 'mteja huyu ni nani', 'Zeno amefika leo', 'huyo admin mpya namjuaje', '', null]) {
+    assert.deepEqual(P.namesAsked(q), [], String(q));
+  }
+  assert.equal(P.namesAsked('who is Anna Bella Carol Dina Erin Faith').length, P.NAMES_ASKED_MAX, 'a long list of words is cut');
+  for (const q of ['who is admin', 'huyo admin mpya namjuaje', 'admin anaitwa nani', 'who is pmo data']) assert.equal(P.wantsContact(q), true, q);
+  for (const q of ['how do I become admin', 'who is Zeno', 'what is a portfolio call']) assert.equal(P.wantsContact(q), false, q);
+});
+
+test('WHO A NAME IS: the role and the zone, the asker\'s own teams that name them, one person for two codes, nobody for a team\'s shared code, and never a code, a phone or an ID', () => {
+  const zeno = named(['zeno'], undefined, { pmoData: 'Zeno', admin: 'Sigma' });
+  assert.deepEqual(zeno.parts, ['ZENO STONE: PMO DATA and CREDIT, all zones (PMO Data, whom staff ask for codes)'], JSON.stringify(zeno));
+  assert.deepEqual(named(['alpha']).parts, ['ALPHA KANE: GMO, zone DAR CENTER, named on your teams as GMO of KONGOWE']);
+  assert.deepEqual(named(['omega', 'vance']).parts, ['OMEGA VANCE: GMO, zone COAST'], 'a leader of another team is given by role and zone only, no team of theirs');
+  assert.deepEqual(named(['beta']).parts, ['BETA LOWE (this person): MANAGER, zone DAR CENTER, named on your teams as Manager of KONGOWE']);
+  assert.deepEqual(named(['kongowe']).parts, [], 'a team\'s shared code is nobody');
+  assert.deepEqual(named(['nobody']).parts, []);
+  assert.equal(P.peopleNamed(CODES_ROWS, [], null, ROWS, {}), null);
+  // a name in Settings that no code carries is still said for what it is
+  assert.deepEqual(named(['sigma'], undefined, { admin: 'Sigma' }).parts, ['Sigma: the Admin, whom staff ask for codes']);
+  const everything = JSON.stringify([zeno, named(['alpha']), named(['omega']), named(['stone'])]);
+  assert.ok(!/SECRET|0712345678|HOPE-0001/.test(everything), everything);
+});
+
+test('THROUGH THE HELPER: a "who is" question carries the NAMED PEOPLE line, reads the sign-in names once in a minute and no other question reads them; a lost phone\'s row is nobody', async () => {
+  const reads = db => { const log = []; const from = db.from.bind(db); db.from = t => { log.push(t); return from(t); }; return log; };
+  const calls = [], db = fakeDb(book({ access_codes: CODES_ROWS.map(r => ({ ...r })) })), r = reads(db);
+  const person = PERSON();
+  await ask(db, person, 'who is Zeno?', { client: client(text('ZENO STONE is in PMO Data.'), calls) });
+  const m = calls[0].messages[0].content, l = lineOf(m, 'NAMED PEOPLE');
+  assert.ok(l, m);
+  assert.match(l, /ZENO STONE: PMO DATA and CREDIT, all zones/);
+  assert.ok(!/SECRET-[A-G]|SECRET-CODE/.test(m), 'no code reaches the model: ' + m);
+  await ask(db, person, 'who is Iota Cross?', { client: client(text('I do not know.'), calls) });
+  assert.equal(lineOf(calls[1].messages[0].content, 'NAMED PEOPLE'), null, 'a lost phone is nobody');
+  assert.equal(r.filter(t => t === 'access_codes').length, 1, 'read once within the minute: ' + r.join(','));
+  const notes = db._dump('claudian_chats').map(x => String(x.note));
+  assert.ok(notes.some(n => /who: 1/.test(n)) && notes.some(n => /who: 0/.test(n)), notes.join(' | '));
+  C.resetClaudianForTests();
+  const db2 = fakeDb(book({ access_codes: CODES_ROWS.map(r => ({ ...r })) })), r2 = reads(db2), calls2 = [];
+  await ask(db2, person, 'who is my GMO and my manager?', { client: client(text('ALPHA KANE.'), calls2) });
+  await ask(db2, person, 'what is a portfolio call?', { client: client(text('A call to your customer.'), calls2) });
+  assert.equal(r2.filter(t => t === 'access_codes').length, 0, 'no name asked, no names read');
+  const src = fs.readFileSync(path.join(ROOT, 'api/_lib/claudian.js'), 'utf8');
+  assert.match(src, /from\('access_codes'\)\.select\('name, role, teams'\)/, 'the sign-in names are read as name, role and teams and nothing else');
+  assert.match(SYSTEM_PROMPT, /A name in neither LEADERS nor NAMED PEOPLE you do not know/);
+  assert.match(CTX.named(['X: GMO'], 0), /^NAMED PEOPLE \(who a name in the question is[^)]*\): X: GMO\.$/);
+});
