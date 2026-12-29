@@ -931,7 +931,7 @@ async function findCustomer(db, user, args, nowMs) {
     fetchAll(() => onTeams(db.from('defaulter_snapshots').select(FIND_COLS)
       .or(orClause(searchCols)).limit(FIND_LIMIT), user.teams)),
     fetchAll(() => onTeams(db.from('repayment_snapshots')
-      .select('ref, full_name, contact, team, todays_status, due_summary, payment_expected, arrears, snapshot_type, snapshot_date, upload_batch, created_at')
+      .select('ref, full_name, contact, guarantor_name, guarantor_contact, team, todays_status, due_summary, payment_expected, arrears, snapshot_type, snapshot_date, upload_batch, created_at')
       .or(orClause(searchCols)).limit(FIND_LIMIT), user.teams)),
     fetchAll(() => onTeams(db.from('followup_status')
       .select('ref, full_name, contact, team, status, ds, arrears, fu_status, updated_at')
@@ -961,6 +961,7 @@ async function findCustomer(db, user, args, nowMs) {
 
   const expected = matches(expRows).map(r => ({
     where: 'Expected', ref: r.ref, name: r.full_name, team: r.team, contact: r.contact,
+    guarantor_name: r.guarantor_name, guarantor_contact: r.guarantor_contact,      // the card a notification opens is drawn from this row too (29 Dec)
     date: r.snapshot_date, type: r.snapshot_type, batch: r.upload_batch || 'legacy',
     status: r.todays_status, ds: r.due_summary, arrears: num(r.arrears),
     dated: String(r.snapshot_date) === today,

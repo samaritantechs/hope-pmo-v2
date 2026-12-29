@@ -4309,7 +4309,7 @@ async function find(db, [dev, q], nowMs) {
     loansP.p,
     defRows.length
       ? withBalance(db, nowMs, bal => runQuery(() => db.from('followup_status')
-          .select('ref, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date' + (bal ? ', balance' : ''))
+          .select('ref, arrears, rejesho, status, fu_status, ds, days_elapsed, disb_date, guarantor_name, guarantor_contact' + (bal ? ', balance' : ''))
           .in('ref', defRows.map(r => r.ref)), 1))
       : null,
   ]);
@@ -4317,6 +4317,10 @@ async function find(db, [dev, q], nowMs) {
     const reg = new Map(regRes.data.map(x => [String(x.ref), x]));
     for (const r of defRows) {
       const x = reg.get(String(r.ref));
+      // The index keeps ONE name for each number, so a guarantor who shares a number with someone else is missing from it, and the card drawn from this row (a notification's tap) had no
+      // guarantor call and no SMS button, which the list's card has. The register's own guarantor fills that gap only, in the index's own form of a number. Two more columns, no more reads (29 Dec).
+      const g = x && !r.gContact ? pnorm(x.guarantor_contact) : '';
+      if (g) { r.gName = x.guarantor_name || r.gName || ''; r.gContact = g; }
       if (x && !(x.status == null && x.arrears == null)) {
         // the Def tab's own row, field for field (list(), 'defaulters')
         r.amt = num(x.arrears); r.installment = num(x.rejesho);

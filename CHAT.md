@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-m` · call app `CALL_BUILD 2026-12-29-e` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 360**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-m` · call app `CALL_BUILD 2026-12-29-f` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 361**.
 
 ---
 
@@ -288,6 +288,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted their average - in accomodation" | **DONE (#1087, handbook Part 358, ledger A236): a week locked before the Early Col column existed reads it from that week's initial sheets and shows it; Met, the amounts and the other figures stay as locked.** |
 | 29 Dec 2026 | "at stars data - on top show current level b/se down you already said whats next level so replace the below level vocabulary and put what actually a persons level this week is" | **DONE (#1088, handbook Part 359, ledger A237): under the stars the card says the level held this week, or "No level yet" before the first one, never "below BRONZE".** |
 | 29 Dec 2026 | "when you finish: Show me average points earned per users by roles on the last 3 weeks" | **DONE (#1089, handbook Part 360, ledger A238): Points → the pilot card → "Average by role, last 3 weeks" sets the three finished weeks side by side, by role, at today's weights; a week whose calls are no longer held is marked and left out of the last column.** |
+| 29 Dec 2026 | "and also: a card opened from notification doesnt have guarantor sms button" | **DONE (#1090, handbook Part 361, ledger A239): the card a notification opens carries the guarantor's call and SMS, as the list's card does.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -313,6 +314,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1090 — A card opened from a notification has the guarantor's call and SMS (29 Dec; handbook Part 361; ledger A239; `api/_lib/call-core.js` `find`, `public/call.html` `bellCard_`, `api/_lib/portal-core.js` `findCustomer`, the helper's bell card, tests; `CALL_BUILD 2026-12-29-f`; no SQL; nothing on `/api/upload`).**
 
 - **#1089 — Average points by role over the last three finished weeks, one button on the pilot card (29 Dec; handbook Part 360; ledger A238; `api/_lib/portal-core.js` `pointsRoleAverages`, `public/mod/points.js`, the helper's points card, tests; `BUILD 2026-12-29-m`; no SQL; nothing on `/api/upload` or `/api/call`).** Reads only; pays and writes nothing.
 

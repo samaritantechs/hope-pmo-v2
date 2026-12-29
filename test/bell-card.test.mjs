@@ -14,7 +14,8 @@
      4. the SERVER through both real doors: the REF each notification carries finds its customer (the phone's search and the portal's Find), one row of exactly that REF, a
         customer who has left the defaulters file included, and a viewer of another team is not given the customer.
 
-   Nothing here adds a read to /api/upload or /api/call: the tap asks for what it needs, and the bell's own answer is the one it always was. The page in a real browser is
+   Nothing here adds a read to /api/upload: the tap asks for what it needs (an Expected customer, whose card the search brings back with no arrears, is also looked for in the lists the search box
+   loads), and the bell's own answer is the one it always was. The page in a real browser is
    tools/browser-checks/call-bell-card.mjs and tools/browser-checks/portal-bell-card.mjs. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,8 +47,9 @@ const deferred = () => { let res, rej; const p = new Promise((a, b) => { res = a
 
 /* ---------------------------------------------------------------------------------------------------- 1. the phone page's functions, RUN */
 function phone(opts = {}) {
-  const log = { srv: [], toast: [], open: [] };
+  const log = { srv: [], toast: [], open: [], lists: 0 };
   const sb = vm.createContext({
+    ensureAllSources_: () => { log.lists++; return (opts.lists || (() => Promise.resolve()))(); },
     S: { rows: opts.rows || [], cache: opts.cache || {} }, DEV: 'dev-1',
     cloneRow_: r => Object.assign({}, r),
     srv: (...a) => { log.srv.push(a); return (opts.srv || (() => Promise.resolve({ ok: true, rows: [] })))(...a); },
@@ -160,6 +162,38 @@ test('PHONE: an item with no REF does nothing; a REF with blanks around it is th
   assert.equal(p.log.srv.length + p.log.open.length + p.log.toast.length, 0);
   p.tap('  600  ', el()); await tick();
   assert.equal(p.log.open.length, 1);
+});
+
+test('PHONE: an Expected customer\'s card with no arrears on it is looked for in the officer\'s lists (the list\'s row has the guarantor) before it opens; any other card loads no list', async () => {
+  const cache = {};
+  const thin = { ref: '601', name: 'THIN', noBook: true, amt: null, src: 'EXP' };
+  const p = phone({ cache, srv: () => Promise.resolve({ ok: true, rows: [thin] }),
+    lists: () => { cache.today = [{ ref: '601', name: 'FROM TODAY', amt: 5000, gContact: '0715000601' }]; return Promise.resolve(); } });
+  p.tap('601', el()); await tick();
+  assert.equal(p.log.lists, 1, 'the lists are loaded once, the way the search box loads them');
+  assert.equal(p.log.open.length, 1); assert.equal(p.log.open[0][1].name, 'FROM TODAY'); assert.equal(p.log.open[0][1].gContact, '0715000601');
+  const q = phone({ srv: () => Promise.resolve({ ok: true, rows: [thin] }) });
+  q.tap('601', el()); await tick();
+  assert.equal(q.log.lists, 1); assert.equal(q.log.open[0][1].name, 'THIN', 'no list has the customer: the found card opens as it is');
+  const r = phone({ srv: () => Promise.resolve({ ok: true, rows: [{ ref: '601', name: 'OWES', amt: 100, src: 'DEF' }] }) });
+  r.tap('601', el()); await tick();
+  assert.equal(r.log.lists, 0, 'a card that has its arrears needs no list'); assert.equal(r.log.open[0][1].name, 'OWES');
+  const g = phone({ srv: () => Promise.resolve({ ok: true, rows: [{ ref: '601', name: 'LEFT THE FILE', noBook: true, amt: null, src: 'DEF' }] }) });
+  g.tap('601', el()); await tick();
+  assert.equal(g.log.lists, 0, 'a customer who has left the defaulters file is on no list: nothing is loaded'); assert.equal(g.log.open.length, 1);
+  const n = phone({ srv: () => Promise.resolve({ ok: true, rows: [] }) });
+  n.tap('601', el()); await tick();
+  assert.equal(n.log.lists, 0); assert.equal(n.log.toast.length, 1);
+  // while the lists are on their way the item stays busy and a second tap does nothing
+  const d = deferred();
+  const w = phone({ srv: () => Promise.resolve({ ok: true, rows: [thin] }), lists: () => d.p });
+  const e = el();
+  w.tap('601', e); await tick();
+  assert.deepEqual(w.asking(), { 601: true }); assert.equal(e.classes.has('busy'), true);
+  w.tap('601', e); await tick();
+  assert.equal(w.log.srv.length, 1);
+  d.res(); await tick();
+  assert.equal(w.log.open.length, 1); assert.deepEqual(w.asking(), {}); assert.equal(e.classes.has('busy'), false);
 });
 
 /* ---------------------------------------------------------------------------------------------------- 2. the portal page's functions, RUN */
@@ -325,6 +359,35 @@ test('SERVER, the call door: the REF each notification carries finds its custome
   } finally { console.warn = warn; }
 });
 
+test('SERVER, the call door: a guarantor whose number the index keeps under someone else is still on the card the search builds, with its SMS in reach', async () => {
+  const b = book();
+  // a long REF, as real ones are; and another customer of the team has, as their OWN number, the number that is this one's guarantor: the index keeps one name per number (customers first), so it has no guarantor for this one
+  const reg = (ref, name, contact, extra) => ({ ref, team: 'KONGOWE', full_name: name, contact, arrears: 3000, rejesho: 500, status: 'Chronic', fu_status: '', ds: '1-12', days_elapsed: 3, updated_at: TODAY + 'T05:00:00Z', ...extra });
+  b.followup_status.push(reg('62100000901', 'MDAIWA WA REF NDEFU', '0714000901', { guarantor_name: 'MDHAMINI WA NDEFU', guarantor_contact: '0715000901' }), reg('62100000902', 'MTEJA MWINGINE', '0715000901', {}));
+  const db = fakeDb(b);
+  const warn = console.warn; console.warn = () => {};
+  try {
+    await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
+    const row = (await callApi(db, 'api_callFind', ['dF', '62100000901'], NOW)).rows.find(r => r.ref === '62100000901');
+    assert.equal(row.gName, 'MDHAMINI WA NDEFU'); assert.equal(row.gContact, '715000901', 'the index\'s own form of the number'); assert.equal(row.amt, 3000, 'and the arrears the SMS says');
+  } finally { console.warn = warn; }
+});
+
+test('SERVER, the call door: a customer on today\'s Expected sheet comes back from the search thin (no arrears, marked EXP), and the list that the tap then loads has the arrears and the guarantor', async () => {
+  const b = book();
+  b.repayment_snapshots.push({ ref: '62100000905', full_name: 'MTEJA WA LEO', team: 'KONGOWE', contact: '0714000905', guarantor_name: 'MDHAMINI WA LEO', guarantor_contact: '0715000905',
+    payment_expected: 7000, arrears: 2000, todays_status: 'UNPAID', due_summary: '1-12', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 't1', created_at: TODAY + 'T05:00:00Z' });
+  const db = fakeDb(b);
+  const warn = console.warn; console.warn = () => {};
+  try {
+    await callApi(db, 'api_callRegister', ['dF', 'JUMA ISSA', '', '', '0712999999', 'KON123', 'ST001/2026'], NOW);
+    const thin = (await callApi(db, 'api_callFind', ['dF', '62100000905'], NOW)).rows.find(r => r.ref === '62100000905');
+    assert.equal(thin.src, 'EXP'); assert.equal(thin.amt, null, 'the search has no arrears for an Expected customer, which is why the tap looks in the lists');
+    const row = (await callApi(db, 'api_callList', ['dF', 'today'], NOW)).rows.find(r => r.ref === '62100000905');
+    assert.equal(row.amt, 2000); assert.equal(row.gContact, '0715000905'); assert.equal(row.gName, 'MDHAMINI WA LEO');
+  } finally { console.warn = warn; }
+});
+
 test('SERVER, the portal door: findCustomer by the notification\'s REF gives the customer\'s deck row to a viewer of that team and nothing to a viewer of another team', async () => {
   const db = fakeDb(book());
   const mine = { code: 'L1', name: 'KONGOWE LEADER', role: 'LEADER', teams: ['KONGOWE'], tabs: [] };
@@ -335,4 +398,18 @@ test('SERVER, the portal door: findCustomer by the notification\'s REF gives the
   const none = await portalApi(db, other, 'findCustomer', { q: '603' }, NOW);
   assert.equal(none.count, 0, 'scope is at the database: a viewer of another team is not given the customer');
   assert.equal(none.decks.length + none.expected.length, 0);
+});
+
+test('SERVER, the portal door: an Expected customer\'s row carries the guarantor, so the card the notification opens has the guarantor\'s call and SMS', async () => {
+  const b = book();
+  b.repayment_snapshots.push({ ref: '62100000905', full_name: 'MTEJA WA LEO', team: 'KONGOWE', contact: '0714000905', guarantor_name: 'MDHAMINI WA LEO', guarantor_contact: '0715000905',
+    payment_expected: 7000, arrears: 2000, todays_status: 'UNPAID', due_summary: '1-12', snapshot_type: 'today', snapshot_date: TODAY, upload_batch: 't1', created_at: TODAY + 'T05:00:00Z' });
+  const db = fakeDb(b);
+  const mine = { code: 'L1', name: 'KONGOWE LEADER', role: 'LEADER', teams: ['KONGOWE'], tabs: [] };
+  const d = await portalApi(db, mine, 'findCustomer', { q: '62100000905' }, NOW);
+  assert.equal(d.expected.length, 1);
+  assert.equal(d.expected[0].guarantor_name, 'MDHAMINI WA LEO'); assert.equal(d.expected[0].guarantor_contact, '0715000905'); assert.equal(d.expected[0].arrears, 2000);
+  const p = portal();
+  const r = p.row(d, '62100000905', 'KONGOWE', 'MTEJA WA LEO');
+  assert.equal(r.guarantor_contact, '0715000905', 'the drawer is opened on a row that has the guarantor');
 });
