@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-j` · call app `CALL_BUILD 2026-12-29-c` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 355**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-k` · call app `CALL_BUILD 2026-12-29-c` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 356**.
 
 ---
 
@@ -282,6 +282,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "For the respect please exclude role ADMIN in data usage bro" | **DONE (#1080, ledger A231): Mobile data in Bundle Reports leaves the ADMIN role out (list, apps, totals, phones waiting) and the ADMIN's phone is not asked for a reading. Read as internet data only: talk minutes stay unless the owner says otherwise.** |
 | 29 Dec 2026 | "I need sortable headers here: Phones that have not sent yet (273) and excel export, so that i can send those names i need people to update their apps" | **DONE (#1080, ledger A232): that list sorts by a press on a header and downloads as Excel, JPG or CSV.** |
 | 29 Dec 2026 | "infact i should set the Point weights by role as we set accomodation benchmarks" · "but put the initials there" | **DONE (#1081, handbook Part 354, ledger A230): the Points report's *Point weights* card has a role picker like the accommodation benchmarks; each role's ten boxes already hold its starting values; "General" is the fallback for a role with none of its own. A finished week is locked before a change.** |
+| 29 Dec 2026 | "Pressing the foward and back weeks shouldnt lock points man - we have points from phones and performances and only time can do that." | **STANDING ORDER: ONLY THE CLOCK LOCKS A FINISHED WEEK. No screen, arrow or page that opens ever locks one. BUILT (#1084, handbook Part 356, ledger A233): `api/keep-week.js` locks for Vercel's cron alone (from 4 am East Africa time); a change of levels, weights, benchmarks, sales target or minimum seconds locks first only a week whose Monday hour has passed.** A chat does not add an on-view or on-open lock. Last week's lock made by a press: `db/FIX-release-week-of-21-dec-lock.sql`, the owner's to run. |
 
 ## 3. What a chat can and cannot reach
 
@@ -307,6 +308,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1084 — Only the clock locks a week (29 Dec; handbook Part 356; ledger A233; `api/keep-week.js`, `api/_lib/portal-core.js` (`lockDueWeeks`, `lockBeforeChange_`), `public/mod/bonus.js`, `points.js`, `accom.js`, the helper's lock card and ready answer; `BUILD 2026-12-29-k`; `db/FIX-release-week-of-21-dec-lock.sql` is optional and the owner's; nothing on `/api/upload` or `/api/call`).** A finished week with no lock was locked by whoever opened it (the arrows too) or by any portal page. Now only Vercel's nightly cron locks; our own server runs no cron and never locks (give it one before real use).
 
 - **#1082 — The Accommodation list averages the percentages at the total, and has an Early Col column with its own optional minimum (29 Dec; handbook Part 355; ledger A227; `api/_lib/accommodation.js`, `portal-core.js` (`accommodationMine`, `accommodationRows_`, the lock), `public/mod/accom.js`, `public/mod/bonus.js`, `public/app.html` (`autoTotals` function totals, blank cells), the helper's two accommodation cards, tests and four browser checks; `BUILD 2026-12-29-j`; `CALL_BUILD` unchanged; no SQL; nothing on `/api/upload` or `/api/call`).** Also repaired four screen checks broken or flaky since #1081. **Next:** the Points levels (A219) once the Excel files arrive; A229 once answered.
 
@@ -2962,6 +2965,8 @@ the old one (never delete: the history stays) and tells the owner.
 - **The helper's card is measured before a word is added to it** (28 Dec, Part 340). The language card rides as the third card of an answer only at 340 characters or under. Naming the converted screens took it to 375; two older sentences were shortened to make room and no fact was dropped. The ready answers have 420 each.
 
 ## 8. Waiting on someone
+
+- **The owner: last week's lock made by the arrows (29 Dec; #1084, Part 356).** To have the 4 am job lock 21 to 27 Dec again, with the levels and rules of now, run `db/FIX-release-week-of-21-dec-lock.sql` (pasted in the chat): only if that week is not yet paid, after the levels are typed, and before Monday 4 Jan. Then see on 30 Dec that the week reads *Locked*: that is also the first sight that Vercel's timer fires.
 
 - **The owner: type the Early Col minimum for each role when ready (29 Dec; #1082, Part 355). Nothing to run.** Accommodation report, the benchmark card, "Early Col target"; until then the column is shown and judges nobody.
 

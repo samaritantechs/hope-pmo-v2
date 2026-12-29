@@ -314,7 +314,7 @@ A proxy that also compresses (Caddy `encode`) leaves an already-compressed answe
 
 ### Nothing to change
 
-- **Routes and headers** come from `vercel.json` on both hosts. There are no Vercel cron jobs.
+- **Routes and headers** come from `vercel.json` on both hosts. It holds one Vercel cron job (`/api/keep-week`, 4 am East Africa time: the weekly bonus lock, handbook Part 356); `server.js` runs no cron, so our own server never locks a week.
 - **No handler** reads a raw body, redirects, streams, or looks at a Vercel-only header or variable.
 - **Clocks**: server code works East Africa time out from UTC arithmetic, never from the machine's
   own time zone.

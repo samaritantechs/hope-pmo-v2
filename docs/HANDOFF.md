@@ -21376,3 +21376,24 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **6. Also repaired, from the change before this one (Part 354), which did not run all the screen checks:** `portal-weekly-bonus`, `portal-language-lists` and `portal-language-screens` failed on the old test data (an early officer earns from early collection alone now, and the Point weights card opens on a role, not on General), and `portal-accom-supervise` could fail once a week had locked mid-run.
 
 **7. Checked.** `npm test` (new tests: the optional minimum, the gate, the list and card from the sheets, a week with no sheet, saving and removing a minimum, the averages); the browser checks `portal-accom-supervise`, `portal-accom-whole-week`, `portal-weekly-bonus`, `portal-bonus-lock`, `portal-points`, `portal-language-lists`, `portal-language-screens`, `portal-one-language`; pictures of the list on a computer and a phone. **Not tried on the live sites' data.**
+
+## Part 356 -- "Pressing the foward and back weeks shouldnt lock points man": only the clock locks a week (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A233). "Pressing the foward and back weeks shouldnt lock points man - we have points from phones and performances and only time can do that."
+
+**2. What was so before (Part 352).** A finished week with no lock yet was locked by whoever looked at it: the Points, Accommodation and Earners screens asked `api/keep-week.js` when they showed such a week (so a press of the arrow locked it), and so did the portal page fifteen seconds after sign-in. On 29 Dec, the day the lock table was installed, that froze last week (21 to 27 Dec) before the new ladders and the points by role were in.
+
+**3. What is built.**
+- **Only the timer locks.** `api/keep-week.js` locks only when the request is Vercel's cron (user agent `vercel-cron/...`); any other ask keeps last week's record, as before, and locks nothing (`keepWeek`, `fromTimer`).
+- **No screen asks.** `bonusAskLock_` is gone from `public/mod/bonus.js`, `points.js`, `accom.js`. A week the job has not locked reads *Not locked yet* and is worked out live.
+- **A change of levels, weights, benchmarks, sales target or minimum seconds** still locks first, but only a week whose Monday 4 am has passed (`lockBeforeChange_`, no more locking before the hour; the kept calls still stand in if the log does not answer).
+- The helper's card and ready answer say it.
+
+**4. What a chat keeps.** A week is locked by the clock, never by a visit: do not add an on-view or on-open lock again. **The timer is Vercel's cron alone**: our own server (`server.js`) runs none, so it never locks; before it is ever used for real work, give it a nightly call of `/api/keep-week` that the door recognises. **Not seen:** whether Vercel's cron has been firing (a chat cannot read its logs); if last week still reads *Not locked yet* after a Monday morning, that is the first thing to check.
+
+**5. Releasing the lock already made.** `db/FIX-release-week-of-21-dec-lock.sql` (handed over in the chat, optional; a one-off repair, so it is a FIX- file and not a numbered migration): copies and deletes last week's two lock rows made by the system, so the next 4 am job locks it afresh. Not to be run if the week has been paid, and useless after Monday 4 Jan (its calls leave the log).
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. One read fewer for each screen that opened on a week to lock.
+
+**7. Checked.** `npm test` (new tests: a page's ask locks nothing and the timer's does; a change before four locks nothing of last week; no screen module asks); the browser checks `portal-bonus-lock` (the arrows lock nothing, the timer does), `portal-weekly-bonus`, `portal-points`. **Not tried on the live sites' data.**
+
