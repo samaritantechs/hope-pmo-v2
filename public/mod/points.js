@@ -26,6 +26,7 @@ var PT_LEVELS_ = ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'];
 /* THE WORDS BELOW ARE THE ENGLISH the core's t() is asked with when they are drawn; their Swahili is in the tables (the screen speaks one language at a time: handbook
    Parts 338 and 340, the note in bonus.js). test/language-standard.test.mjs reads these four lists and holds that every word in them has its Swahili. */
 var PT_SRC_ = { calls: 'Calls', performance: 'Performance', checklist: 'Tasks', followup: 'Follow-up' };
+var PT_MEASURE_ = { sales: 'Sales', collection: 'Collection', recovery: 'Recovery', early: 'Early Collection' };
 var PT_STATUS_ = { ok: 'Has a level', below: 'Below the first level', locked: 'Locked', noladder: 'No ladder', unmeasured: 'Not measured', blacklisted: 'Blacklisted' };
 /* In the table only what needs a look is drawn, and short (the level chip already says "has a level" and the amber note says "no ladder"); the row's drawer has the whole sentence. */
 var PT_STATUS_TABLE_ = { below: 'Not yet', locked: 'Locked', unmeasured: 'Not measured', blacklisted: 'Blacklisted' };
@@ -71,6 +72,11 @@ if (typeof words_ === 'function') words_({
   'Calls: points for each customer talked to': 'Simu: pointi kwa kila mteja', 'Performance: points for each percentage point': 'Utendaji: pointi kwa kila asilimia',
   'The most one measure may count (%)': 'Kikomo cha asilimia moja ya utendaji', 'A daily task on time': 'Kazi kwa wakati', 'A daily task late': 'Kazi kwa kuchelewa',
   'An imprest follow-up customer visited': 'Mteja wa ziara ya ufuatiliaji wa imprest',
+  'Early Collection': 'Collection ya mapema', 'Sales: points for each percentage point': 'Sales: pointi kwa kila asilimia', 'Collection: points for each percentage point': 'Collection: pointi kwa kila asilimia',
+  'Recovery: points for each percentage point': 'Recovery: pointi kwa kila asilimia', 'Early Collection: points for each percentage point': 'Collection ya mapema: pointi kwa kila asilimia',
+  'General (every role with none of its own)': 'Wote (kila wadhifa usio na uzito wake)', 'own weights': 'uzito wake', 'Only what this role works on counts: a measure at 0 gives no points.': 'Kazi za wadhifa huu tu ndizo zinazohesabiwa: kipimo chenye 0 hakitoi pointi.',
+  'This role has its own weights.': 'Wadhifa huu una uzito wake.', 'This role uses the starting values until you save.': 'Wadhifa huu unatumia thamani za kuanzia hadi uhifadhi.',
+  'the weights of {r}': 'uzito wa {r}', 'Put the weights of {r} back to their starting values?': 'Rudisha uzito wa {r} kwenye thamani za kuanzia?', 'role weights': 'uzito wa nyadhifa',
   'Extra: a verified visit whose customer then paid': 'Nyongeza: mteja aliyelipa baada ya ziara iliyohakikiwa',
   'Point weights': 'Uzito wa pointi',
   'The starting values are mine, not yours: the pilot is what shows which fit.': 'Thamani za kuanzia ni zangu, si zako: jaribio ndilo linaloonyesha zipi zinafaa.',
@@ -154,7 +160,8 @@ function ptRow_(r){
   /* Each of these is HTML: every word and every value in it is escaped where it is put in. The points a source gave follow its facts in a piece of their own. */
   var gave = function(v){ return v != null ? ' <span>\u2192 ' + ptNum_(v) + '</span>' : ''; };
   var src = function(s){ return PT_SRC_[s] ? t(PT_SRC_[s]) : s; };
-  var perf = f.perf ? esc(t('Sales')) + ' ' + ptPct_(f.perf.sales) + ' · ' + esc(t('Collection')) + ' ' + ptPct_(f.perf.collection) + ' · ' + esc(t('Recovery')) + ' ' + ptPct_(f.perf.recovery) : esc(t('not measured'));
+  var mine = r.counts && r.counts.length ? r.counts : ['sales', 'collection', 'recovery'];      // only the measures that count for this person (handbook Part 354)
+  var perf = f.perf ? mine.map(function(m){ return '<span>' + esc(t(PT_MEASURE_[m])) + '</span> ' + ptPct_(f.perf[m]); }).join(' · ') : esc(t('not measured'));
   var calls = f.calls == null ? esc(t('not measured'))
     : esc(bonusT_('{n} customers', { n: money(f.calls) })) + (f.dials != null ? ' · ' + esc(bonusT_('{n} dials', { n: money(f.dials) })) : '') + (f.talkSecs != null ? ' · ' + fmtDur(Math.round(f.talkSecs)) : '');
   var tasks = f.onTime == null && f.late == null ? esc(t('not measured')) : esc(bonusT_('{n} on time', { n: money(f.onTime || 0) })) + ' · ' + esc(bonusT_('{n} late', { n: money(f.late || 0) }));
@@ -300,30 +307,52 @@ var PT_WLABELS_ = [['calls', 'Calls: points for each customer talked to'],
   ['checklist', 'A daily task on time'], ['checklistLate', 'A daily task late'],
   ['followup', 'An imprest follow-up customer visited'],
   ['followupPaid', 'Extra: a verified visit whose customer then paid']];
+/* THE WEIGHTS OF EACH ROLE (handbook Part 354; the owner, 29 Dec 2026: "infact i should set the Point weights by role as we set accomodation benchmarks" · "but put the initials there"): one role at a time,
+   its boxes already holding its starting values (what the role works on: the other measures at 0), and the general ones every role starts from. */
+var PT_RLABELS_ = [['calls', 'Calls: points for each customer talked to'], ['sales', 'Sales: points for each percentage point'], ['collection', 'Collection: points for each percentage point'],
+  ['recovery', 'Recovery: points for each percentage point'], ['early', 'Early Collection: points for each percentage point'], ['perfCap', 'The most one measure may count (%)'],
+  ['checklist', 'A daily task on time'], ['checklistLate', 'A daily task late'], ['followup', 'An imprest follow-up customer visited'], ['followupPaid', 'Extra: a verified visit whose customer then paid']];
+function ptWRole_(d){ return S.ptWRole || (d.roles || [])[0] || '*'; }
 function ptWeightsCard_(d){
-  var w = d.config.weights || {}, def = d.config.defaults || {};
+  var role = ptWRole_(d), one = role !== '*', saved = (d.config.roleWeights || {})[role];
+  var w = one ? Object.assign({}, (d.config.roleStarts || {})[role], saved) : (d.config.weights || {}), def = (one ? (d.config.roleStarts || {})[role] : d.config.defaults) || {};
+  var pre = one ? 'ptR_' : 'ptW_', src = d.config.source || {};
+  var opts = '<option value="*"' + (one ? '' : ' selected') + '>' + esc(t('General (every role with none of its own)')) + '</option>'
+    + (d.roles || []).map(function(r){ return '<option value="' + esc(r) + '"' + (role === r ? ' selected' : '') + '>' + esc(r) + ((d.config.roleWeights || {})[r] ? ' · ' + esc(t('own weights')) : '') + '</option>'; }).join('');
   return '<div class="card" id="ptWeightsCard"><div class="card-h">' + esc(t('Point weights')) + '<span class="sub">' + esc(t('admin only')) + '</span></div><div style="padding:12px 14px">'
-    + ptBroken_(d.config.source && d.config.source.weights, t('points weights'))
-    + '<div class="sub" style="margin:0 0 8px">' + esc(t('The starting values are mine, not yours: the pilot is what shows which fit.')) + '</div>'
+    + ptBroken_(src.weights, t('points weights')) + ptBroken_(src.roleWeights, t('role weights'))
+    + '<div class="fld" style="max-width:420px;margin:0 0 6px"><label for="ptWeightsRole">' + esc(t('Role')) + '</label><select id="ptWeightsRole" onchange="ptWeightsPick_(this.value)">' + opts + '</select></div>'
+    + (one ? '<div class="sub" style="margin:0 0 4px">' + esc(saved ? t('This role has its own weights.') : t('This role uses the starting values until you save.')) + '</div>'
+      + '<div class="sub" style="margin:0 0 8px">' + esc(t('Only what this role works on counts: a measure at 0 gives no points.')) + '</div>'
+      : '<div class="sub" style="margin:0 0 8px">' + esc(t('The starting values are mine, not yours: the pilot is what shows which fit.')) + '</div>')
     + '<div class="facts" style="max-width:640px">'
-    + PT_WLABELS_.map(function(p){ return ptField_(esc(t(p[1])) + ' <span class="sub">' + esc(bonusT_('(starting {n})', { n: def[p[0]] })) + '</span>', ptIn_('ptW_' + p[0], w[p[0]], ' type="number" min="0" step="any"')); }).join('')
+    + (one ? PT_RLABELS_ : PT_WLABELS_).map(function(p){ return ptField_(esc(t(p[1])) + ' <span class="sub">' + esc(bonusT_('(starting {n})', { n: def[p[0]] })) + '</span>', ptIn_(pre + p[0], w[p[0]], ' type="number" min="0" step="any"')); }).join('')
     + '</div><button class="btn" type="button" onclick="ptWeightsSave_()">' + esc(t('Save')) + '</button>'
-    + (d.config.source && d.config.source.weights !== 'none' ? '<button class="btn ghost" type="button" style="margin-left:6px" onclick="ptWeightsClear_()">' + esc(t('Back to the starting values')) + '</button>' : '')
+    + ((one ? saved : src.weights !== 'none') ? '<button class="btn ghost" type="button" style="margin-left:6px" onclick="ptWeightsClear_()">' + esc(t('Back to the starting values')) + '</button>' : '')
     + '</div></div>';
 }
+function ptWeightsRedraw_(){ var c = document.getElementById('ptWeightsCard'); if (c && S.pts && S.pts.config) { c.outerHTML = ptWeightsCard_(S.pts); S.tail = ptTail_(S.pts); } }
+function ptWeightsPick_(role){
+  S.ptWRole = role || '*';
+  var dr = ptDraft_(); Object.keys(dr).forEach(function(k){ if (k.indexOf('ptR_') === 0) delete dr[k]; });
+  ptWeightsRedraw_();
+  var sel = document.getElementById('ptWeightsRole'); if (sel) sel.focus();
+}
 function ptWeightsSave_(){
-  var d = S.pts, weights = {};
-  PT_WLABELS_.forEach(function(p){ weights[p[0]] = ptBox_('ptW_' + p[0]); });
-  var invalid = d.config.source && d.config.source.weights === 'invalid';
+  var d = S.pts, role = ptWRole_(d), one = role !== '*', weights = {};
+  (one ? PT_RLABELS_ : PT_WLABELS_).forEach(function(p){ weights[p[0]] = ptBox_((one ? 'ptR_' : 'ptW_') + p[0]); });
+  var src = d.config.source || {}, invalid = (one ? src.roleWeights : src.weights) === 'invalid';
   if (!ptAsk_(invalid)) return;
-  srv('pointsConfigSave', { what: 'weights', weights: weights, overwriteUnreadable: invalid ? true : undefined })
-    .then(function(){ ptSaved_(t('the weights')); }).catch(ptRefused_);
+  srv('pointsConfigSave', one ? { what: 'roleWeights', role: role, weights: weights, overwriteUnreadable: invalid ? true : undefined }
+                              : { what: 'weights', weights: weights, overwriteUnreadable: invalid ? true : undefined })
+    .then(function(){ ptSaved_(one ? bonusT_('the weights of {r}', { r: role }) : t('the weights')); }).catch(ptRefused_);
 }
 function ptWeightsClear_(){
-  if (!confirm(t('Put every weight back to its starting value?'))) return;
-  var invalid = S.pts.config.source && S.pts.config.source.weights === 'invalid';
-  srv('pointsConfigClear', { what: 'weights', overwriteUnreadable: invalid ? true : undefined })
-    .then(function(){ ptSaved_(t('the starting weights')); }).catch(ptRefused_);
+  var d = S.pts, role = ptWRole_(d), one = role !== '*';
+  if (!confirm(one ? bonusT_('Put the weights of {r} back to their starting values?', { r: role }) : t('Put every weight back to its starting value?'))) return;
+  var invalid = !one && d.config.source && d.config.source.weights === 'invalid';
+  srv('pointsConfigClear', one ? { what: 'roleWeights', role: role } : { what: 'weights', overwriteUnreadable: invalid ? true : undefined })
+    .then(function(){ ptSaved_(one ? bonusT_('the weights of {r}', { r: role }) : t('the starting weights')); }).catch(ptRefused_);
 }
 
 function ptLadderRole_(){ return S.ptRole || '*'; }

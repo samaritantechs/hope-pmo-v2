@@ -998,7 +998,8 @@ test('speed: the Performance watch costs the Points report\'s reads for each of 
   assert.equal(r.counts.byRole['FIELD OFFICER'].people, 300, 'every officer is counted'); assert.equal(r.counts.byRole.MANAGER.people, 40);
   assert.equal(r.rows.filter(x => x.role === 'FIELD OFFICER').length, 80, 'the lowest eighty officers are sent'); assert.deepEqual(r.cut, { 'FIELD OFFICER': 220 }, 'and the rest are counted and said');
   assert.equal(r.rows.filter(x => x.role === 'MANAGER').length, 40, 'every manager is sent');
-  assert.ok(a.trips <= 31, `the cold press took ${a.trips} round trips (budget 31).`);          // the Points report's own reads for each of the four weeks, the register of officers and the holders, and one read of the locked weeks (handbook Part 352, addendum 2: a locked week is scored as it was locked, and then costs less)
+  // +5 since 29 Dec (handbook Part 354): the early-collection sheets of the four weeks, read ONCE, and the corrections register (5 in this book, which has no totals function; fewer where the database has it).
+  assert.ok(a.trips <= 36, `the cold press took ${a.trips} round trips (budget 36).`);          // the Points report's own reads for each of the four weeks, the register of officers and the holders, and one read of the locked weeks (handbook Part 352, addendum 2: a locked week is scored as it was locked, and then costs less)
   assert.ok(a.rows <= 9500, `the cold press read ${a.rows.toLocaleString()} rows (budget 9,500) in ${a.trips} trips.`);   // measured 8,961: 6,000 daily ticks (300 officers, five days, four weeks), the weeks' calls and the small tables
   // the same press again inside the minute: the register of officers and the holders, nothing else; the four weeks come from memory
   await portalApi(c.db, ADMIN, 'hopeAdminWatch', {}, NOW + 5000);
@@ -1412,7 +1413,7 @@ test('speed: the points under the stars for a PMO Collection officer read one th
   const c = counting(t);
   const out = await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
   assert.equal(out.leader, true, 'the teams on their code make them a leader of the points');
-  assert.equal(out.parts.calls, 450); assert.equal(out.parts.performance, 240, 'sales, collection and recovery of their eight teams, 80% each');
+  assert.equal(out.parts.calls, 450); assert.equal(out.parts.performance, 80, 'collection of their eight teams, 80%: PMO Collection is paid by its own work, and no early sheet is read for it (handbook Part 354)');
   const cold = c.stat();
   await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
   const warm = { trips: c.stat().trips - cold.trips, rows: c.stat().rows - cold.rows };
@@ -1421,6 +1422,34 @@ test('speed: the points under the stars for a PMO Collection officer read one th
   assert.ok(cold.trips <= 11 && cold.rows <= 550, `the first tap took ${cold.trips} trips and ${cold.rows} rows (ceilings 11 and 550: the officer's card and the week of their own eight teams).` + advice);
   assert.ok(warm.trips <= 1 && warm.rows <= 2, `a second tap within a minute took ${warm.trips} trips and ${warm.rows} rows (ceilings 1 and 2: who is asking).` + advice);
   console.log('  [speed] the points under the stars, a PMO Collection officer: ' + line);
+});
+
+/* AN EARLY COLLECTION OFFICER'S CARD (handbook Part 354; the owner, 29 Dec 2026: PMO units collect points from their own work). Their performance points are the early-collection sheet of their own teams, so the card
+   reads it: the sheets' totals through the database's function where it has it, and the corrections register. Only for a role whose weights count early collection; every other card is as above.
+   The reads run together and are given three seconds (a card that cannot have them shows no performance figure, never a nought).
+   Measured on this book, which has no totals function: 16 trips / 123 rows on the first tap (the sheet rows of their eight teams only, two rows a day each), against 10 for the PMO Collection officer above,
+   who reads no early sheet; a second tap costs the who-is-asking read alone. A ceiling, not a target. */
+test('speed: the points under the stars for an early collection officer read the early sheet of their own teams and nothing of the company\'s', async () => {
+  const t = bigBook();
+  t.call_users.push({ user_id: 'U1', name: 'ASHA E', team: TEAMS[0], role: 'EXPECTED OFFICER', device_id: 'DEV1', active: true, is_leader: true });
+  t.teams = t.teams.map((x, i) => (i < 8 ? { ...x, expected: 'ASHA E' } : x));
+  t.pmo_adjustments = [];
+  const days = ['2026-07-20', '2026-07-21', '2026-07-22', '2026-07-23', '2026-07-24'];
+  t.repayment_snapshots = t.repayment_snapshots || [];
+  for (const d of days) for (const tm of TEAMS) for (let n = 0; n < 2; n++) t.repayment_snapshots.push({ snapshot_type: 'initial', snapshot_date: d, team: tm, ref: 'E' + tm + d + n, payment_expected: 1000, arrears: n ? 1000 : 0, todays_status: n ? 'UNPAID' : 'PAID', upload_batch: 'e1', created_at: d + 'T04:00:00Z' });
+  t.performance_records = [];
+  _clearWidgetCache();
+  const c = counting(t);
+  const out = await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
+  assert.equal(out.leader, true);
+  assert.equal(out.parts.performance, 50, 'half of the early sheet of their eight teams was paid');
+  const cold = c.stat();
+  await callApi(c.db, 'api_callMyPoints', ['DEV1'], NOW);
+  const warm = { trips: c.stat().trips - cold.trips, rows: c.stat().rows - cold.rows };
+  const line = `${cold.trips}/${cold.rows} cold, ${warm.trips}/${warm.rows} a second tap (trips/rows)`;
+  assert.ok(cold.trips <= 17 && cold.rows <= 200, `the first tap took ${cold.trips} trips and ${cold.rows} rows (ceilings 17 and 200: the sheet rows of their own eight teams, never the other 32).\n  Measured: ${line}`);
+  assert.ok(warm.trips <= 1 && warm.rows <= 2, `a second tap within a minute took ${warm.trips} trips and ${warm.rows} rows (ceilings 1 and 2).\n  Measured: ${line}`);
+  console.log('  [speed] the points under the stars, an early collection officer: ' + line);
 });
 
 /* THE BELL WITH A PROMISE DUE TODAY (handbook Part 161). The owner's order (25 Nov): a promise due today, with no recovery and no "Amepigiwa leo", is

@@ -48,6 +48,10 @@
 export const POINTS_WEIGHTS_KEY = 'POINTS_WEIGHTS';
 export const POINTS_LADDERS_KEY = 'POINTS_LADDERS';
 export const POINTS_BLACKLIST_KEY = 'POINTS_BLACKLIST';
+export const POINTS_ROLE_WEIGHTS_KEY = 'POINTS_ROLE_WEIGHTS';
+/* The measures of a leader's week. A role has its own points for each of them (handbook Part 354). */
+export const POINTS_MEASURES = ['sales', 'collection', 'recovery', 'early'];
+export const POINTS_ROLE_WEIGHT_KEYS = ['calls', 'sales', 'collection', 'recovery', 'early', 'perfCap', 'checklist', 'checklistLate', 'followup', 'followupPaid'];
 
 export const POINTS_LEVELS = ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'];
 export const POINTS_PREMIUM = 'PREMIUM';
@@ -56,7 +60,7 @@ export const POINTS_SOURCES = ['calls', 'performance', 'checklist', 'followup'];
 export const POINTS_GENERAL = '*';
 
 export const POINTS_WEIGHT_DEFAULTS = { calls: 1, performance: 1, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 };
-const WEIGHT_LIMITS = { calls: [0, 1000], performance: [0, 100], perfCap: [50, 1000], checklist: [0, 1000], checklistLate: [0, 1000], followup: [0, 1000], followupPaid: [0, 1000] };
+const WEIGHT_LIMITS = { calls: [0, 1000], performance: [0, 100], sales: [0, 100], collection: [0, 100], recovery: [0, 100], early: [0, 100], perfCap: [50, 1000], checklist: [0, 1000], checklistLate: [0, 1000], followup: [0, 1000], followupPaid: [0, 1000] };
 export const POINTS_MIN_MAX = 1000000;
 export const POINTS_BONUS_MAX = 10000000;
 export const POINTS_BLACKLIST_MAX = 200;
@@ -158,8 +162,12 @@ export function pointsEarn(facts, weights) {
   const calls = n(f.calls) == null ? null : Math.round(n(f.calls) * w.calls);
   let performance = null;
   if (f.perf && typeof f.perf === 'object') {
-    const have = ['sales', 'collection', 'recovery'].map(m => n(f.perf[m])).filter(v => v != null);
-    if (have.length) performance = Math.round(have.reduce((s, v) => s + Math.min(w.perfCap, v), 0) * w.performance);
+    // A measure counts by its own weight (a role's weights); without one, sales, collection and recovery by `performance` and early collection not at all (the general weights).
+    const each = m => (w[m] != null ? w[m] : m === 'early' ? 0 : w.performance);
+    const mine = POINTS_MEASURES.filter(m => each(m) > 0);
+    // Every measure switched off: measured, and worth nought (a weight of nought turns a source off; it does not unmeasure it).
+    const have = (mine.length ? mine : ['sales', 'collection', 'recovery']).map(m => [m, n(f.perf[m])]).filter(x => x[1] != null);
+    if (have.length) performance = Math.round(have.reduce((s, [m, v]) => s + Math.min(w.perfCap, v) * each(m), 0));
   }
   const onTime = n(f.onTime), late = n(f.late);
   const checklist = onTime == null && late == null ? null : Math.round((onTime || 0) * w.checklist + (late || 0) * w.checklistLate);
@@ -292,6 +300,94 @@ export function pointsLevelOf(total, bySource, levels) {
 function nextOf_(levels, held, total) {
   const n = levels[held + 1];
   return n ? { level: n.level, min: n.min, gap: Math.max(0, n.min - (total == null ? 0 : total)), need: n.need } : null;
+}
+
+/* ------------------------------------------------------------------------------------------------
+   THE WEIGHTS OF EACH ROLE (handbook Part 354)
+
+   The owner, 29 Dec 2026: "infact i should set the Point weights by role as we set accomodation benchmarks" · "but put the initials there" · "all pmo units must collect points with regard to
+   their activity like those with collection and calls or recovery and calls... not what they not concerned with - same to credit analysts - sales (we always award themby sales target average of
+   80% on the whole teams average they hold) and calls".
+   ------------------------------------------------------------------------------------------------ */
+
+/** The measures that are a role's own work: the PMO office units their own (early collection, PMO collection, recovery), a credit analyst sales, everybody else sales, collection and recovery. */
+export function pointsRoleMeasures(role) {
+  const words = pointsRoleKey(role).split(/[^A-Z0-9]+/);
+  if (pointsPmoOffice(role)) {
+    if (words.includes('EXPECTED') || words.includes('EARLY')) return ['early'];
+    return words.includes('COLLECTION') || words.includes('COLLECTOR') ? ['collection'] : ['recovery'];
+  }
+  if (words.includes('CREDIT') && !PMO_FIELD_WORDS.some(x => words.includes(x))) return ['sales'];
+  return ['sales', 'collection', 'recovery'];
+}
+
+/** A role's starting values, from the general weights: its own measures at the general performance weight, the others nought; calls, daily tasks and visits as the general ones. */
+export function pointsRoleStart(general, role) {
+  const g = { ...POINTS_WEIGHT_DEFAULTS, ...(general || {}) };
+  const mine = pointsRoleMeasures(role);
+  const out = {};
+  for (const k of POINTS_ROLE_WEIGHT_KEYS) out[k] = POINTS_MEASURES.includes(k) ? (mine.includes(k) ? g.performance : 0) : g[k];
+  return out;
+}
+
+/** The roles that have saved weights, read tolerantly: { ROLE: { key: number } }, only valid numbers of the known keys. Never throws. */
+export function pointsRoleWeightsOf(stored) {
+  const o = parse_(stored);
+  const out = {};
+  if (!plainObject_(o)) return out;
+  for (const k of Object.keys(o).sort()) {
+    const role = pointsRoleKey(k);
+    if (!role || own_(out, role) || !plainObject_(o[k])) continue;
+    const w = {};
+    for (const key of POINTS_ROLE_WEIGHT_KEYS) {
+      if (!own_(o[k], key)) continue;
+      const [min, max] = WEIGHT_LIMITS[key];
+      const n = num_(o[k][key], min, max);
+      if (n != null) w[key] = n;
+    }
+    out[role] = w;
+  }
+  return out;
+}
+
+/** One role's weights: what was saved for it, over its starting values. */
+export const pointsRoleWeights = (general, saved, role) => ({ ...pointsRoleStart(general, role), ...((saved || {})[pointsRoleKey(role)] || {}) });
+
+/** The weights a person is scored by. One role: that role's. Two roles or more: the first of them in the order of the ladders (pointsPrimaryRole), and each measure at the highest weight of the roles
+    they hold, so that the work of both roles counts. */
+export function pointsWeightsFor(general, saved, roles) {
+  const list = (roles || []).map(pointsRoleKey).filter(Boolean);
+  const out = pointsRoleWeights(general, saved, pointsPrimaryRole(list));
+  for (const r of list) {
+    const w = pointsRoleWeights(general, saved, r);
+    for (const m of POINTS_MEASURES) out[m] = Math.max(out[m], w[m]);
+  }
+  return out;
+}
+
+/** What the card saves for one role: all ten, each inside its limits. { weights } or { why }. */
+export function pointsRoleWeightsCheck(raw) {
+  if (!plainObject_(raw)) return { why: 'Uzito unahitajika. / The weights are required.' };
+  const labels = { calls: ['Simu', 'Calls'], sales: ['Sales', 'Sales'], collection: ['Collection', 'Collection'], recovery: ['Recovery', 'Recovery'], early: ['Collection ya mapema', 'Early collection'],
+    perfCap: ['Kikomo cha utendaji (%)', 'Performance cap (%)'], checklist: ['Kazi kwa wakati', 'Task on time'], checklistLate: ['Kazi kwa kuchelewa', 'Task late'],
+    followup: ['Mteja wa ufuatiliaji', 'Follow-up customer'], followupPaid: ['Mteja aliyelipa baada ya ziara', 'Visited customer who then paid'] };
+  const weights = {};
+  for (const k of POINTS_ROLE_WEIGHT_KEYS) {
+    const [min, max] = WEIGHT_LIMITS[k];
+    const n = num_(raw[k], min, max);
+    if (n == null) return { why: labels[k][0] + ' lazima iwe nambari kati ya ' + min + ' na ' + max + '. / ' + labels[k][1] + ' must be a number from ' + min + ' to ' + max + '.' };
+    weights[k] = n;
+  }
+  return { weights };
+}
+/** The text the role setting is written as: the roles A to Z. */
+export function pointsRoleWeightsText(saved) {
+  const out = {};
+  for (const role of Object.keys(saved || {}).sort()) {
+    out[role] = {};
+    for (const k of POINTS_ROLE_WEIGHT_KEYS) if (saved[role][k] != null) out[role][k] = saved[role][k];
+  }
+  return JSON.stringify(out);
 }
 
 /* ------------------------------------------------------------------------------------------------

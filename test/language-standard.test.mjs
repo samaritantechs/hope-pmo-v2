@@ -70,16 +70,17 @@ test('A PHRASE ASKED OF t() HAS ITS SWAHILI: in the core page and in every modul
   // The words a screen keeps in a list and asks of t() only when it draws them are in a table too: the Points screen's names of the four sources, its two lists of
   // status words (the card's and the list's) and the labels of its weights. The scan above cannot see them (the bracket holds a name, not a text).
   const kept = name => vm.runInNewContext('(' + new RegExp('\\nvar ' + name + ' = ([\\[{][\\s\\S]*?[\\]}]);\\n').exec(POINTS)[1] + ')');
-  const lists = { PT_SRC_: Object.values(kept('PT_SRC_')), PT_STATUS_: Object.values(kept('PT_STATUS_')), PT_STATUS_TABLE_: Object.values(kept('PT_STATUS_TABLE_')), PT_WLABELS_: kept('PT_WLABELS_').map(p => p[1]) };
-  assert.deepEqual(Object.values(lists).map(l => l.length), [4, 6, 4, 7], 'the four lists are read whole');
+  const lists = { PT_SRC_: Object.values(kept('PT_SRC_')), PT_STATUS_: Object.values(kept('PT_STATUS_')), PT_STATUS_TABLE_: Object.values(kept('PT_STATUS_TABLE_')), PT_WLABELS_: kept('PT_WLABELS_').map(p => p[1]),
+    PT_RLABELS_: kept('PT_RLABELS_').map(p => p[1]), PT_MEASURE_: Object.values(kept('PT_MEASURE_')) };
+  assert.deepEqual(Object.values(lists).map(l => l.length), [4, 6, 4, 7, 10, 4], 'the six lists are read whole');
   for (const [list, said] of Object.entries(lists)) for (const w of said) assert.ok(keys.has(w), list + ': "' + w + '" has its Swahili in a table');
   // AND THOSE FOUR ARE ALL THERE IS: in the three Weekly bonus files nothing else asks for a phrase that is not written in the bracket. A new list of words is
   // added to the check above in the same change, or its words show English under the Swahili switch and no comparison of the two drawings can tell (a phrase
   // no table knows reads the same in both, like a name).
   const byName = [];
   for (const src of [BONUS, POINTS, ACCOM]) for (const m of src.matchAll(/(?:^|[^\w$.])(?:t|bonusT_)\(\s*([^'"\s)][^),]*)/g)) byName.push(m[1]);
-  assert.deepEqual([...new Set(byName)].sort(), ['PT_SRC_[s]', 'PT_STATUS_TABLE_[r.status]', 'PT_STATUS_[r.status]', 'k', 'p[1]'],
-    'k is bonusT_ itself (its own name and the phrase it hands on); p[1] is a label of PT_WLABELS_');
+  assert.deepEqual([...new Set(byName)].sort(), ['PT_MEASURE_[m]', 'PT_SRC_[s]', 'PT_STATUS_TABLE_[r.status]', 'PT_STATUS_[r.status]', 'k', 'p[1]'],
+    'k is bonusT_ itself (its own name and the phrase it hands on); p[1] is a label of PT_WLABELS_ or PT_RLABELS_');
   // each helper really hands its first argument to t()
   assert.deepEqual(T_HELPERS, ['bonusT_']);
   assert.match(BONUS, /function bonusT_\(k, o\)\{ return t\(k\)\.replace\(/);

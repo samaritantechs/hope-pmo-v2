@@ -317,6 +317,13 @@ await section('3', async () => {
 await section('4a', async () => {
   const { page } = admin;
   await toPoints(page);
+  const val = id => page.inputValue('#' + id);
+  check('4a-0. the weights card opens on the first role, like the accommodation card, its boxes already filled with that role\'s starting values (GMO: the three measures at 1, Early Collection 0)',
+    (await val('ptWeightsRole')) === 'GMO' && (await val('ptR_sales')) === '1' && (await val('ptR_collection')) === '1' && (await val('ptR_recovery')) === '1' && (await val('ptR_early')) === '0', [await val('ptWeightsRole'), await val('ptR_sales'), await val('ptR_early')].join());
+  await page.selectOption('#ptWeightsRole', 'CREDIT ANALYST');
+  check('4a-0b. a credit analyst starts with Sales alone', (await val('ptR_sales')) === '1' && (await val('ptR_collection')) === '0' && (await val('ptR_recovery')) === '0' && (await val('ptR_early')) === '0');
+  if (SHOTS) await page.locator('#ptWeightsCard').screenshot({ path: path.join(SHOTS, 'points-weights-role.png') });
+  await page.selectOption('#ptWeightsRole', '*');
   await page.fill('#ptW_calls', '2');
   await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();
   await waitToast(page, /Imehifadhiwa/);
@@ -335,6 +342,22 @@ await section('4a', async () => {
   await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();
   await waitToast(page, /^Haikuhifadhiwa: /);
   check('4a-5. a weight that is not allowed is refused in words and nothing is changed', /^Haikuhifadhiwa: /.test(await toastText(page)) && !/NOT saved/.test(await toastText(page)) && !/"calls":\s*-3/.test(settingOf('POINTS_WEIGHTS') || ''), await toastText(page));
+  // THE WEIGHTS OF ONE ROLE (handbook Part 354): the manager's sales count twice and nothing else of the three; nobody else moves; then back
+  await page.selectOption('#ptWeightsRole', 'MANAGER');
+  await page.fill('#ptR_sales', '2'); await page.fill('#ptR_collection', '0'); await page.fill('#ptR_recovery', '0');
+  await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();
+  await waitToast(page, /uzito wa MANAGER/);
+  await waitScreen(page);
+  t = await tableOf(page);
+  check('4a-6. saving one role\'s weights changes that role alone (both managers: MUSA sales 90% x 2 = 180 and PILI 150% x 2 = 300; GRACE, a GMO, 242 as before)', personOf(t, 'MUSA MANAGER').Jumla === '180' && personOf(t, 'PILI PMO').Jumla === '300' && personOf(t, 'GRACE GMO').Jumla === '242',
+    JSON.stringify(['MUSA MANAGER', 'GRACE GMO', 'PILI PMO'].map(n => n + ':' + personOf(t, n).Jumla)));
+  check('4a-7. the picker says which role has its own, and the box keeps the saved value', /MANAGER \u00b7 uzito wake/.test(await page.evaluate(() => document.getElementById('ptWeightsRole').textContent)) && (await val('ptR_sales')) === '2' && /"MANAGER":\{"calls":1,"sales":2/.test(settingOf('POINTS_ROLE_WEIGHTS') || ''), settingOf('POINTS_ROLE_WEIGHTS'));
+  await page.locator('#ptWeightsCard button', { hasText: 'Rudisha thamani za kuanzia' }).click();
+  await waitToast(page, /uzito wa MANAGER/);
+  await waitScreen(page);
+  t = await tableOf(page);
+  check('4a-8. back to the role\'s starting values: MUSA 230 again and the box shows 1', personOf(t, 'MUSA MANAGER').Jumla === '230' && (await val('ptR_sales')) === '1', JSON.stringify(t.rows.map(r => r[2] + ':' + r[8])));
+  await page.selectOption('#ptWeightsRole', '*');
 });
 
 /* 4b. THE LADDER -------------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -584,6 +607,7 @@ await section('9r', async () => {
   const { page, ctx } = await pageOf('unreadable');
   await signIn(page, 'ADM1');
   await toPoints(page);
+  await page.selectOption('#ptWeightsRole', '*');      // the unreadable row is the general one: the card opens on the first role (handbook Part 354)
   page.dialogMode = 'dismiss';
   await page.fill('#ptW_calls', '3');
   await page.locator('#ptWeightsCard button', { hasText: 'Hifadhi' }).click();

@@ -16,7 +16,7 @@ import { SALES_TARGET_WEEKLY_DEFAULT } from './targets.js';
 import { POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, POINTS_BLACKLIST_KEY, POINTS_LEVELS, POINTS_PREMIUM, POINTS_SOURCES, POINTS_GENERAL, POINTS_WEIGHT_DEFAULTS,
   pointsNameKey, pointsRoleKey, pointsIsNobody, pointsSource, pointsWeightsOf, pointsWeightsCheck, pointsWeightsText, pointsEarn, pointsLaddersOf, pointsLadderCheck, pointsLaddersText,
   pointsLadderFor, pointsLevelOf, pointsBlacklistOf, pointsBlacklistCheck, pointsBlacklistText, pointsPrimaryRole, pointsDistribution, pointsSuggestLadder, pointsCostOf,
-  POINTS_ROLE_ORDER, POINTS_HALF } from './points.js';
+  POINTS_ROLE_ORDER, POINTS_HALF, POINTS_ROLE_WEIGHTS_KEY, POINTS_MEASURES, pointsRoleStart, pointsRoleWeightsOf, pointsWeightsFor, pointsRoleWeightsCheck, pointsRoleWeightsText } from './points.js';
 import { generatePasscode, hashPasscode } from './passcode.js';
 import { todayKey, currentWeekday, isoWeekday, weekMondayKey, addDaysKey, weekdayOfKey, TZ_OFFSET_MS, calendarRange, realDayKey } from './time.js';
 import { latestSnapshot, snapshotsInRange, upperTeams, pickLatestBatch, pickFirstBatch, latestDeckAnyWeekday , withBatchKeys, teamMatchList, registrySpellings } from './snapshots.js';
@@ -7090,6 +7090,38 @@ async function pointsRead_(make) {
   catch (e) { return { ok: false, missing: pointsTableMissing_(e), why: errWords(e) }; }
 }
 const pointsSet_ = r => ({ state: r.ok ? 'ok' : r.missing ? 'missing' : 'failed' });
+
+/** THE EARLY-COLLECTION SHEETS OF A STRETCH OF WEEKS (handbook Part 354): the initial expected sheets (the totals function where the database has it) and the register's corrections. ok false when they could
+    not be read, never a nought. One read serves the report's week; the Performance watch reads its weeks once. */
+async function earlyRead_(db, from, to, teams = null) {
+  try {
+    const [rows, adj] = await Promise.all([
+      expectedTotalsInRange(db, { type: 'initial', from, to, teams }),
+      adjReceived_(db, { teams: null }, { from, to, leftOut: false }),
+    ]);
+    return { ok: true, rows, adj };
+  } catch (e) { return { ok: false, rows: [], adj: null, why: errWords(e) }; }
+}
+/** That reading as one week, team by team: Monday to Friday, the latest batch of each day, with the corrections -- the dashboard's own week tile (ecolTrend). TEAM -> { expected, collected }. */
+function earlyByTeam_(read, week) {
+  const by = new Map();
+  for (let d = week, fri = addDaysKey(week, 4); d <= fri; d = addDaysKey(d, 1)) {
+    for (const r of withAdj_(pickLatestBatchRows(read.rows.filter(x => String(x.snapshot_date) === d)), read.adj, 'expected-initial', d)) {
+      const k = K(r.team), x = by.get(k) || { expected: 0, collected: 0 };
+      x.expected += num(r.expected_amt); x.collected += num(r.collected_amt);
+      by.set(k, x);
+    }
+  }
+  return by;
+}
+/** A person's early-collection percentage over their teams: the ratio of the sums, null where nothing was expected of them. */
+function earlyPctOf_(by, teams) {
+  let expected = 0, collected = 0;
+  for (const t of new Set((teams || []).map(K))) { const x = by.get(t); if (x) { expected += x.expected; collected += x.collected; } }
+  return expected > 0 ? (collected / expected) * 100 : null;
+}
+/** The phone's early reading is held to this; a slow book draws the card without it. */
+const EARLY_PHONE_MS = 3000;
 const pointsNum_ = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 /** A name as an exact ilike pattern: the case is set aside, nothing else is a wildcard. */
 const pointsLikeName_ = s => String(s).replace(/[%_\\]/g, m => '\\' + m);
@@ -7232,7 +7264,7 @@ export async function keepLastWeek(db, nowMs = Date.now()) {
     return await giveBack();
   }
 }
-async function pointsFactsCompute_(db, week, nowMs, only = null, history = null, { liveCalls = false, afresh = false } = {}) {
+async function pointsFactsCompute_(db, week, nowMs, only = null, history = null, { liveCalls = false, afresh = false, earlyShared = null } = {}) {
   const weekEnd = addDaysKey(week, 6);
   const from = new Date(Date.parse(week + 'T00:00:00Z') - TZ_OFFSET_MS).toISOString();
   const to = weekOver_(week);
@@ -7242,25 +7274,36 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null,
   const perfRead = () => weekTeamRows_(db, week);
   const visitsRead = () => visitWeekFacts(db, { week, weekEnd, from, to, nowMs });   // the week's follow-up photos, or (from the week checking began) the verified visits
   const teamsRead = readTeamsAll(db);
-  const [teamRows, perfKept, kept, list, visits, users, held] = await Promise.all([
+  // One person: the teams Teams & Staff names them on, and the roles those are (none for a field officer).
+  const mineRead = !only ? null : teamsRead.then(rows => {
+    const entries = allLeaderEntries_(rows, POINTS_LEADER_COLS);
+    const id = pointsSameAs_([only.name, ...entries.map(e => e.name)], new Set(pointsRoleKey(only.role) === 'FIELD OFFICER' ? [mineKey] : []));
+    const got = entries.filter(e => id(e.name) === id(only.name));
+    return { teams: [...new Set(got.flatMap(e => e.teams))], roles: [...new Set(got.map(e => pointsRoleLabel_(e.col)))] };
+  });
+  // EARLY COLLECTION (handbook Part 354): the week's initial sheets by team. The report reads every team; one phone reads only when the person's role is paid by it, and only their own teams (a read on
+  // /api/call for those officers alone: without it their performance points are missing).
+  const earlyOfWeek = !only ? (earlyShared ? earlyShared() : earlyRead_(db, week, addDaysKey(week, 4))) : Promise.all([mineRead, Promise.resolve(only.settings)]).then(([mine, settings]) => {
+    const cfg = pointsConfigOf_(settings || {});
+    if (!mine.teams.length || !(pointsWeightsFor(cfg.weights, cfg.roleWeights, mine.roles).early > 0)) return { ok: true, rows: [], adj: null, unread: true };
+    return within_(earlyRead_(db, week, addDaysKey(week, 4), mine.teams), EARLY_PHONE_MS, { ok: false, rows: [], adj: null });
+  });
+  const [teamRows, perfKept, kept, list, visits, users, held, earlyGot] = await Promise.all([
     teamsRead,
     // One person: the week's percentages of the teams Teams & Staff names them on, and nothing at all when it names them on none. A leader the sheet writes out in full (their phone is shorter) is found by the same
     // reading of a name, so their card makes the one read every other leader's card makes (the one read this adds to /api/call, for them only: without it their performance points are missing).
     // A PMO Collection officer is named on the Collection column (POINTS_LEADER_COLS, the owner's order of 26 Dec), so their card makes that same ONE read too: only on their own tap of the stars, only when their
     // code names a team, kept a minute; the reason is the order itself (without the read their performance points are missing). Nobody else's card changes.
-    only ? teamsRead.then(rows => {
-      const entries = allLeaderEntries_(rows, POINTS_LEADER_COLS);
-      const id = pointsSameAs_([only.name, ...entries.map(e => e.name)], new Set(pointsRoleKey(only.role) === 'FIELD OFFICER' ? [mineKey] : []));
-      const mine = [...new Set(entries.filter(e => id(e.name) === id(only.name)).flatMap(e => e.teams))];
-      return mine.length ? pointsRead_(() => perfRead().in('name', teamMatchList(mine))) : { ok: true, rows: [] };
-    }) : pointsRead_(perfRead),
+    only ? mineRead.then(mine => (mine.teams.length ? pointsRead_(() => perfRead().in('name', teamMatchList(mine.teams))) : { ok: true, rows: [] })) : pointsRead_(perfRead),
     only ? { ok: true, rows: [] } : pointsRead_(() => db.from('points_call_weeks').select('name, team, pf_calls, pf_dials, talk_secs').eq('week_start', week)),
     pointsRead_(() => named(db.from('checklist_entries').select('day, name, role, ticked_at, late').gte('day', week).lte('day', weekEnd).not('ticked_at', 'is', null))),
     // Follow-up visits are small and company-wide: the phone's own points share one reading of them for a minute.
     only ? cachedAnswer(db, 'pointsVisits|' + week, null, nowMs, visitsRead) : visitsRead(),
     pointsRead_(() => named(db.from('call_users').select(only ? 'user_id, name, role' : 'name, role'))),
     !only && weekEnd < today ? history || readHolders(db, weekEnd, weekEnd) : null,   // one read, for a finished week's report only (the phone's card is always this week; the watch hands its own in)
+    earlyOfWeek,
   ]);
+  const early = { ok: earlyGot.ok, by: earlyByTeam_(earlyGot, week) };
 
   /* CALLS: the kept row of the week if there is one (it is the record that outlives the call logs), else the live board while the logs still
      hold the week, else nothing -- and which of these it was is part of the answer. FOR A LOCK (`liveCalls`, handbook Part 352) the call log is read first while it holds the week: the kept row was written in
@@ -7362,14 +7405,15 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null,
     const c = callsBy.get(p.id), l = list_.get(p.id), t = seenBy.get(p.id);
     const seen = t && !(visits.verified && !t.decided && t.waiting.size);       // only photos nobody has looked at: not measured yet, never a nought
     const lw = p.leader && perfRows ? perfOfTeamRows(perfRows, teams) : null;
-    const haveWeek = lw && (lw.sales != null || lw.collection != null || lw.recovery != null);
+    const ew = p.leader ? earlyPctOf_(early.by, teams) : null;
+    const haveWeek = (lw && (lw.sales != null || lw.collection != null || lw.recovery != null)) || ew != null;
     out.push({
       key: pointsNameKey(p.name), id: p.id, officer: !p.leader && p.roles.size === 1 && p.roles.has('FIELD OFFICER'), name: p.name, roles: [...p.roles].sort(), role: pointsPrimaryRole([...p.roles]), teams,
       place: teams.length ? null : (c && c.team) || null,      // for the weekly bonus list: the team on their calls, when Teams & Staff names none
-      starsPct: haveWeek ? lw.pct : null,      // a leader's week as the stars read it (perfOfTeamRows' own average)
+      starsPct: lw ? lw.pct : null,      // a leader's week as the stars read it (perfOfTeamRows' own average)
       facts: {
         calls: c ? c.calls : null, dials: c ? c.dials : null, talkSecs: c ? c.talk : null,
-        perf: haveWeek ? { sales: lw.sales, collection: lw.collection, recovery: lw.recovery } : null,
+        perf: haveWeek ? { sales: lw ? lw.sales : null, collection: lw ? lw.collection : null, recovery: lw ? lw.recovery : null, ...(ew != null ? { early: ew } : {}) } : null,
         onTime: l ? l.onTime : null, late: l ? l.late : null,
         followup: seen ? t.refs.size : null,
         followupPaid: seen && visits.paid === 'ok' ? t.paidRefs.size : null,
@@ -7381,28 +7425,29 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null,
   return {
     week, weekEnd, people: out, myId: only ? idOf(only.name) : null,
     sources: { calls: { state: callsState, ...(stale ? { stale: true } : {}), keptRows: callsState === 'kept' ? kept.rows.length : 0, tableReady: !(kept.ok === false && kept.missing) },
-      performance: { ...pointsSet_(perf), rows: perf.ok ? perf.rows.length : 0 },
+      performance: { ...pointsSet_(perf), rows: perf.ok ? perf.rows.length : 0 }, early: { state: early.ok ? 'ok' : 'failed' },
       checklist: pointsSet_(list), followup: { state: visits.state, ready: visits.ready, verified: visits.verified, since: visits.since, paid: visits.paid, file: VISIT_FILE }, people: pointsSet_(users) },
   };
 }
 
 /** THE REPORT'S SETTINGS, read from the settings memo: the weights, the ladders and the blacklist, with whether each row could be read. */
 function pointsConfigOf_(settings) {
-  const sw = settings[POINTS_WEIGHTS_KEY], sl = settings[POINTS_LADDERS_KEY], sb = settings[POINTS_BLACKLIST_KEY];
-  return { weights: pointsWeightsOf(sw), ladders: pointsLaddersOf(sl), blacklist: pointsBlacklistOf(sb),
-    source: { weights: pointsSource(sw, 'object'), ladders: pointsSource(sl, 'object'), blacklist: pointsSource(sb, 'list') } };
+  const sw = settings[POINTS_WEIGHTS_KEY], sl = settings[POINTS_LADDERS_KEY], sb = settings[POINTS_BLACKLIST_KEY], sr = settings[POINTS_ROLE_WEIGHTS_KEY];
+  return { weights: pointsWeightsOf(sw), roleWeights: pointsRoleWeightsOf(sr), ladders: pointsLaddersOf(sl), blacklist: pointsBlacklistOf(sb),
+    source: { weights: pointsSource(sw, 'object'), roleWeights: pointsSource(sr, 'object'), ladders: pointsSource(sl, 'object'), blacklist: pointsSource(sb, 'list') } };
 }
 
 /** ONE PERSON'S ROW AS THE WEEK EARNED IT: the facts, the points, the level and the money, by the ladders and weights of the day. The blacklist and the "paid" marks are NOT in it: they are decisions of today, laid over by pointsFinish_
     (a locked week keeps exactly these rows; handbook Part 352). */
 function pointsEarnedRow_(p, cfg) {
-  const e = pointsEarn(p.facts, cfg.weights);
+  const w = pointsWeightsFor(cfg.weights, cfg.roleWeights, p.roles && p.roles.length ? p.roles : [p.role]);      // the person's own work (handbook Part 354)
+  const e = pointsEarn(p.facts, w);
   const bySource = { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup };
   const lad = pointsLadderFor(cfg.ladders, p.role);
   const lv = pointsLevelOf(e.total, bySource, lad && lad.levels);
   const status = e.total == null ? 'unmeasured' : !lad ? 'noladder' : lv.level ? (lv.locked.length ? 'locked' : 'ok') : lv.locked.length ? 'locked' : 'below';
   return { key: p.key, name: p.name, role: p.role, roles: p.roles, officer: !!p.officer, teams: p.teams.join(', '), place: p.place || null, facts: p.facts, stars: starsFromPctOfTarget(p.starsPct),
-    parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured,
+    parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup }, total: e.total, measured: e.measured, counts: POINTS_MEASURES.filter(m => w[m] > 0),
     ladder: lad ? lad.source : null, level: lv.level, amount: lv.level && lv.level !== POINTS_PREMIUM ? lv.bonus : null, word: lv.level === POINTS_PREMIUM ? lv.word : null,
     locked: lv.locked, next: lv.next, status, bySource };
 }
@@ -7446,7 +7491,8 @@ export async function myPoints(db, me, nowMs = Date.now()) {
   if (!key || pointsIsNobody(name)) return { ok: false, error: 'Jina la simu hii halijulikani. / This phone carries no name.' };
   const week = weekMondayKey(nowMs);
   return cachedAnswer(db, 'myPoints|' + week + '|' + (me.userId || key), null, nowMs, async () => {
-    const [facts, settings] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role }), readSettings(db)]);
+    const settingsRead = readSettings(db);
+    const [facts, settings] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role, settings: settingsRead }), settingsRead]);
     const cfg = pointsConfigOf_(settings);
     const role = pointsRoleKey(me.role);
     const person = facts.people.find(p => p.id === facts.myId) || { key, name, officer: role === 'FIELD OFFICER', role, roles: role ? [role] : [], teams: [],
@@ -7459,7 +7505,7 @@ export async function myPoints(db, me, nowMs = Date.now()) {
       ok: true, weekOf: week, weekEnd: facts.weekEnd, total: row.total, parts: row.parts, level: row.level,
       locked: row.blacklisted ? [] : row.locked, next,
       leader: person.teams.length > 0,      // performance points are a leader's: the card shows that line to them only
-      states: { calls: facts.sources.calls.state, performance: facts.sources.performance.state, checklist: facts.sources.checklist.state, followup: facts.sources.followup.state },
+      states: { calls: facts.sources.calls.state, performance: facts.sources.early.state === 'failed' ? 'failed' : facts.sources.performance.state, checklist: facts.sources.checklist.state, followup: facts.sources.followup.state },
     };
   });
 }
@@ -7497,7 +7543,7 @@ export const BONUS_LOCK_FILE = 'db/RUN-ME-138-bonus-week-lock.sql';
 export const BONUS_LOCK_HOUR = 4;                      // East Africa time, on the Monday after the week: the owner's hour, before the office wakes (29 Dec 2026). The job in vercel.json runs in this hour.
 const BONUS_KINDS = ['points', 'accom'];
 /* The settings rows whose change would move a finished week that is not locked yet: the change is made only after the week is. */
-const BONUS_MOVING_KEYS = [POINTS_WEIGHTS_KEY, POINTS_LADDERS_KEY, ACCOM_BENCH_KEY, 'SALES_TARGET_WEEKLY', 'SALES_TARGET', 'CALL_MIN_SECS'];
+const BONUS_MOVING_KEYS = [POINTS_WEIGHTS_KEY, POINTS_ROLE_WEIGHTS_KEY, POINTS_LADDERS_KEY, ACCOM_BENCH_KEY, 'SALES_TARGET_WEEKLY', 'SALES_TARGET', 'CALL_MIN_SECS'];
 const BONUS_LOCK_NOTE = 'Jedwali la kufunga wiki halipo bado (' + BONUS_LOCK_FILE + '). / The table that locks a week is not in the database yet (' + BONUS_LOCK_FILE + ').';
 const bonusLockFrom_ = week => Date.parse(weekOver_(week)) + BONUS_LOCK_HOUR * 3600 * 1000;
 
@@ -7521,8 +7567,8 @@ function bonusLockBoth_(a, b) {
   return s.filter(x => x.state === 'locked').sort((x, y) => String(y.at).localeCompare(String(x.at)))[0] || { state: 'open' };
 }
 /** The sources of a week that did not answer just now: what is worked out from them would leave people short, so nothing is kept or marked until they do. (Calls that are gone for good, or a table that was never installed, are the week as it stands.) */
-const pointsShort_ = (src, weights) => (src.calls && src.calls.state === 'late') || ['performance', 'checklist', 'followup', 'people'].some(k => src[k] && src[k].state === 'failed')
-  || (weights.followupPaid > 0 && src.followup && src.followup.paid === 'failed');
+const pointsShort_ = (src, weights, roleWeights) => (src.calls && src.calls.state === 'late') || ['performance', 'early', 'checklist', 'followup', 'people'].some(k => src[k] && src[k].state === 'failed')
+  || ([weights, ...Object.values(roleWeights || {})].some(w => w.followupPaid > 0) && src.followup && src.followup.paid === 'failed');
 
 /** The figures of one week and one report as they would be kept now -- what the screen shows, with the calls read off the log: null when there is nothing to keep (no ladder, or no benchmark: a week must still be judged by one that is set later),
     { short: true } when something could not be read. `kept` lets the night's kept calls stand in when the log does not answer (only a change that must not wait takes them); `again` works the week out afresh from the book (Lock again). */
@@ -7535,8 +7581,8 @@ async function bonusFigures_(db, week, kind, settings, nowMs, { kept = false, ag
     const cfg = pointsConfigOf_(settings);
     if (!Object.keys(cfg.ladders).length) return null;
     const facts = await pointsFactsCompute_(db, week, nowMs, null, null, { liveCalls: true, afresh: book });
-    if (pointsShort_(facts.sources, cfg.weights) || (facts.sources.calls.stale && !kept) || readFailedSince(db, mark)) return { short: true };
-    return { data: { rows: facts.people.map(p => pointsEarnedRow_(p, cfg)), sources: facts.sources, ladders: cfg.ladders, weights: cfg.weights } };
+    if (pointsShort_(facts.sources, cfg.weights, cfg.roleWeights) || (facts.sources.calls.stale && !kept) || readFailedSince(db, mark)) return { short: true };
+    return { data: { rows: facts.people.map(p => pointsEarnedRow_(p, cfg)), sources: facts.sources, ladders: cfg.ladders, weights: cfg.weights, roleWeights: cfg.roleWeights } };
   }
   if (!Object.keys(accomBenchCols_(settings)).length) return null;
   const f = await accommodationFigures_(db, w, nowMs, { afresh: book });
@@ -7637,7 +7683,8 @@ async function pointsReport(db, user, args, nowMs) {
   const roles = [...new Set(['GMO', 'OPM', 'MANAGER', 'CREDIT ANALYST', 'RECOVERY OFFICER', 'EXPECTED OFFICER', 'BIKE OFFICER', 'PMO COLLECTION', 'LEGAL', 'FIELD OFFICER'].concat(a.rows.map(r => r.role).filter(Boolean)))];
   return { ...base, ...a, amounts: bonusAmounts_(settings), payoutsReady, note: payoutsReady ? null : POINTS_NOTE,
     sources: { ...(held ? held.sources : facts.sources), recommendations: { state: weak.state } }, roles,
-    config: { weights: cfg.weights, ladders: cfg.ladders, blacklist: cfg.blacklist, source: cfg.source, defaults: POINTS_WEIGHT_DEFAULTS, levels: POINTS_LEVELS, sourcesList: POINTS_SOURCES },
+    config: { weights: cfg.weights, roleWeights: cfg.roleWeights, roleStarts: Object.fromEntries(roles.map(r => [r, pointsRoleStart(cfg.weights, r)])),
+      ladders: cfg.ladders, blacklist: cfg.blacklist, source: cfg.source, defaults: POINTS_WEIGHT_DEFAULTS, levels: POINTS_LEVELS, sourcesList: POINTS_SOURCES },
     lock: bonusLockState_(w, nowMs, kept, Object.keys(cfg.ladders).length > 0) };
 }
 
@@ -7737,7 +7784,7 @@ async function pointsMarkPaid(db, user, p, nowMs = Date.now()) {
   const report = await pointsReport(db, user, { weekOf: w.weekOf }, nowMs);
   /* A source that did not answer just now would leave the person short of points, and what is marked is kept: nothing is written until every figure can be read. (Calls that are gone for good, or a table
      that was never installed, are the week as it stands and are not held back.) */
-  if (!(report.lock && report.lock.state === 'locked') && pointsShort_(report.sources || {}, report.config.weights)) {      // a locked week was read whole when it was locked
+  if (!(report.lock && report.lock.state === 'locked') && pointsShort_(report.sources || {}, report.config.weights, report.config.roleWeights)) {      // a locked week was read whole when it was locked
     throw badRequest('Baadhi ya takwimu hazikusomeka sasa hivi, kwa hiyo haikuwekwa "imelipwa": jaribu tena baada ya dakika moja. / Some figures could not be read just now, so nothing was marked: try again in a minute.');
   }
   const row = (report.rows || []).find(r => pointsRoleKey(r.role) === role && pointsNameKey(r.name) === pointsNameKey(name));
@@ -7814,6 +7861,15 @@ async function pointsConfigSave(db, user, p, nowMs = Date.now()) {
     const r = await pointsConfigWrite_(db, POINTS_WEIGHTS_KEY, 'object', p, () => pointsWeightsText(c.weights));
     return { what, weights: c.weights, ...r };
   }
+  if (what === 'roleWeights') {
+    const role = pointsRoleKey(p && p.role);
+    if (!role || role === POINTS_GENERAL || role.length > 40) throw badRequest('Chagua wadhifa. / Pick a role.');
+    const c = pointsRoleWeightsCheck(p.weights);
+    if (c.why) throw badRequest(c.why);
+    await lockBeforeChange_(db, nowMs);
+    const r = await pointsConfigWrite_(db, POINTS_ROLE_WEIGHTS_KEY, 'object', p, raw => pointsRoleWeightsText({ ...pointsRoleWeightsOf(raw), [role]: c.weights }));
+    return { what, role, weights: c.weights, ...r };
+  }
   if (what === 'ladder') {
     const role = String((p && p.role) || '').trim() === POINTS_GENERAL ? POINTS_GENERAL : pointsRoleKey(p && p.role);
     if (!role || role.length > 40) throw badRequest('Chagua wadhifa au "wote". / Pick a role, or the general ladder.');
@@ -7835,8 +7891,23 @@ async function pointsConfigSave(db, user, p, nowMs = Date.now()) {
 async function pointsConfigClear(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const what = String((p && p.what) || '');
-  if (what === 'weights' || what === 'ladder') await lockBeforeChange_(db, nowMs);
+  if (what === 'weights' || what === 'ladder' || what === 'roleWeights') await lockBeforeChange_(db, nowMs);
   if (what === 'weights') return { what, ...(await pointsConfigWrite_(db, POINTS_WEIGHTS_KEY, 'object', p, () => '{}')) };
+  if (what === 'roleWeights') {
+    const role = pointsRoleKey(p && p.role);
+    if (!role || role === POINTS_GENERAL) throw badRequest('Chagua wadhifa. / Pick a role.');
+    const raw = await settingFresh_(db, POINTS_ROLE_WEIGHTS_KEY, { strict: true });
+    if (pointsSource(raw, 'object') === 'invalid') {
+      throw badRequest('Safu ya uzito wa nyadhifa (' + POINTS_ROLE_WEIGHTS_KEY + ') haisomeki: irekebishe kwenye Settings. / The role weights row (' + POINTS_ROLE_WEIGHTS_KEY + ') cannot be read: correct it in Settings.');
+    }
+    const all = pointsRoleWeightsOf(raw);
+    delete all[role];
+    const { error } = await db.from('settings').upsert({ key: POINTS_ROLE_WEIGHTS_KEY, value: pointsRoleWeightsText(all) }, { onConflict: 'key' });
+    if (error) throw new Error(error.message);
+    noteSettingsWritten(db);
+    noteAnswersChanged(db);
+    return { what, role, saved: true };
+  }
   if (what === 'blacklist') return { what, ...(await pointsConfigWrite_(db, POINTS_BLACKLIST_KEY, 'list', p, () => '[]')) };
   if (what === 'ladder') {
     const role = String((p && p.role) || '').trim() === POINTS_GENERAL ? POINTS_GENERAL : pointsRoleKey(p && p.role);
@@ -8313,7 +8384,7 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
   const settings = await readSettings(db);
   const wk = watchWeeksOf(settings[WATCH_WEEKS_KEY]);
   const sb = watchBarsOf(settings[WATCH_BARS_KEY]);
-  const weights = pointsConfigOf_(settings).weights;
+  const watchCfg = pointsConfigOf_(settings);
   const last = accomWeekOf(nowMs);
   const weeks = [];                                   // the finished weeks, oldest first
   for (let i = wk.weeks - 1; i >= 0; i--) weeks.push(addDaysKey(last, -7 * i));
@@ -8326,7 +8397,10 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
     if (error && !pointsTableMissing_(error)) throw new Error(error.message);
     return new Map((data || []).filter(r => r.data && r.data.rows).map(r => [String(r.week_start).slice(0, 10), r.data]));
   });
-  // One week after another: the Points report's own reads, through its own cache name, never several weeks of them at once.
+  // One week after another: the Points report's own reads, through its own cache name, never several weeks of them at once. The early-collection sheets of all these weeks are read ONCE, and only when a week
+  // has to be worked out (handbook Part 354).
+  let earlyAll = null;
+  const earlyShared = () => earlyAll || (earlyAll = earlyRead_(db, weeks[0], addDaysKey(weeks[weeks.length - 1], 4)));
   const facts = [];
   for (const w of weeks) {
     const held = locks.get(w);
@@ -8334,7 +8408,7 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
       facts.push({ sources: held.sources, people: held.rows.map(r => ({ key: r.key, name: r.name, role: r.role, teams: String(r.teams || '').split(', ').filter(Boolean), facts: r.facts, earned: r })) });
       continue;
     }
-    const compute = () => pointsFactsCompute_(db, w, nowMs, null, history);
+    const compute = () => pointsFactsCompute_(db, w, nowMs, null, history, { earlyShared });
     // A week worked out while the record could not be read is not kept: the report must never meet a week credited without it.
     facts.push(history.failed ? await compute() : await cachedAnswer(db, 'pointsFacts|' + w, user, nowMs, compute));
   }
@@ -8366,7 +8440,7 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
     week: weeks[i],
     callsState: f.sources && f.sources.calls ? f.sources.calls.state : 'gone',
     people: f.people.map(p => {
-      const e = p.earned ? { ...p.earned.parts, total: p.earned.total } : pointsEarn(p.facts, weights);
+      const e = p.earned ? { ...p.earned.parts, total: p.earned.total } : pointsEarn(p.facts, pointsWeightsFor(watchCfg.weights, watchCfg.roleWeights, p.roles && p.roles.length ? p.roles : [p.role]));
       return { key: p.key, name: p.name, role: p.role, teams: p.teams, parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup },
         total: e.total, facts: { calls: p.facts.calls, perf: p.facts.perf } };
     }),

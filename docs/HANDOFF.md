@@ -21329,3 +21329,29 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **The order (29 Dec):** "The language button should be vice versa - when system is in swahili then user should see EN and vice versa".
 
 Since Part 344 the button read the language the screen was in (SW on a Swahili screen). It now reads the language a press gives: **EN** on a Swahili screen, **SW** on an English one. Five places: the portal's top bar, HOPE Calls (sign-in card and beside the search box, `CALL_BUILD 2026-12-29-c`), the Upload page, the front menu and the customer's HOPE Loan page. What a press does, what is remembered (`hopeLang2`) and the first language (English) are unchanged; the helper panel's own button already named the other language. The helper's language card says it (`admin-language-switch`, "SW/EN = the language you get"). The five kept language checks in `tools/browser-checks/` hold the new labels.
+
+## Part 354 -- "Point weights by role": each role earns points from its own work (29 Dec 2026)
+
+**1. The orders** (29 Dec; ledger A225, A230). "all pmo units must collect points with regard to their activity like those with collection and calls or recovery and calls... not what they not concerned with - same to credit analysts - sales (we always award themby sales target average of 80% on the whole teams average they hold) and calls" · "infact i should set the Point weights by role as we set accomodation benchmarks" · "but put the initials there".
+
+**2. What was so before.** One set of weights for everybody: a leader earned 1 point for each percentage point of Sales, Collection and Recovery of their own teams (each up to 150). So a PMO unit earned from work it does not do, and a credit analyst earned from Collection and Recovery.
+
+**3. What is built.**
+- **What a role works on** (`pointsRoleMeasures`, `api/_lib/points.js`): the PMO office units their own only (Early Collection officers the early sheet; PMO Collection the Collection; Recovery officers the Recovery); a credit analyst Sales; everybody else (GMO, OPM, Manager, Bike, Legal, officers) Sales, Collection and Recovery as before. Calls, daily tasks and verified visits count for every role, as before.
+- **Early Collection is a measure of its own:** the initial expected sheets Monday to Friday (the latest batch of each day, with the corrections register: the dashboard's week tile), team by team; a leader's figure is the teams they held that week. No sheet = not measured (a dash), never a nought.
+- **Weights by role** (setting `POINTS_ROLE_WEIGHTS`): the *Point weights* card has a role picker like the accommodation benchmarks, with the role's ten boxes already filled with its starting values (from the general weights: its own measures at the general performance weight, the others 0). *General* stays one choice above the roles: the fallback a role with none of its own starts from. Save, or *Back to the starting values*. A person who holds two roles is paid for the work of both: the calls and tasks of the first role (in the order of the ladders), each measure at the higher weight.
+- **The person's card** names only the measures that count for them. The phone card under the stars follows the same rule.
+- **A finished week is never re-scored:** saving or putting back a role's weights locks last week first (`BONUS_MOVING_KEYS`, Part 352); a locked week keeps the weights it was locked with.
+- **The helper** has the rule in its two points cards, the stars card and the "where do I see my points" ready answer.
+
+**4. What a chat keeps.** The rule is in ONE place (`points.js`): a new measure goes into `POINTS_MEASURES`, every scoring goes through `pointsWeightsFor`. The stars are NOT this rule: they stay the average of Sales, Collection and Recovery of the person's teams.
+
+**5. Not changed, the owner's to say.**
+- **80%:** "we always award themby sales target average of 80%" is read as the credit analyst's benchmark, not as a new threshold: sales points start at 0%. A floor ("no sales points below 80%") is one number to add.
+- **The levels** set on 29 Dec were chosen when a PMO unit or a credit analyst earned up to three measures; with one measure their performance points are about a third (90% is 90 points, not about 270), so their BRONZE (300 to 325) is much harder. A role's weight (for example 3 points a percentage point) or lower levels in its ladder puts that right.
+- Whether calls, daily tasks and visits should count for each PMO unit at all is one box on that role's card (0 turns it off).
+- The stars are unchanged.
+
+**6. Cost.** Nothing on `/api/upload`. The Points report reads the early-collection sheet once for a week it works out; Hope Admin's performance watch reads the sheets of its four weeks once (cold-press budget 31 trips to 36, measured on a test book without the totals function; fewer where the database has it). **`/api/call`:** the card under the stars (`api_callMyPoints`, the officer's own tap) reads the early sheet **only for a role whose weights count early collection**, because their performance figure is that sheet: their own teams only, three seconds at most (16 trips and 123 rows measured on the test book with no totals function, against 10 for a PMO Collection officer, who reads none). No SQL.
+
+**7. Checked.** `npm test` (new tests of the rule, the early measure, the save, clear and lock of a role's weights, the screens in both languages, and the early officer's budget); `tools/browser-checks/portal-points.mjs`. **Not tried on the live sites' data.**
