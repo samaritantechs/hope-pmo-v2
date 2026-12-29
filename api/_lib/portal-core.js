@@ -47,7 +47,7 @@ import { audited, auditList, AUDITED } from './audit.js';
 import { recordPerformance, performanceHistory, booksHistory, recordsFor } from './performance.js';
 import { isSystemOpen, clearSystemOpenCache, readsAsOpen, isAdminUser } from './system-gate.js';
 import { LINK_KEY, LINK_MAX_ROLES, parseLinkRoles, roleKey, clearLinkRolesCache } from './link-gate.js';
-import { OWN_ID_KEY, parseOwnIdRoles, clearOwnIdCache } from './own-id.js';
+import { OWN_ID_KEY, EVERYONE_KEY, readsAsEveryone, parseOwnIdRoles, clearOwnIdCache } from './own-id.js';
 import { isAdvApprover } from './adv-approver.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. Its own
    file since the shared dashboard reads it too -- see the header of adjustments.js. */
@@ -12286,6 +12286,11 @@ async function settingSet(db, user, p, nowMs = Date.now()) {
       if (bad.length) throw badRequest('Hakuna wadhifa unaoitwa: ' + bad.map(b => '"' + b + '"').join(', ') + '. Andika wadhifa kama Nafasi na ruhusa inavyouita. Hakuna kilichohifadhiwa. '
         + '/ There is no role called: ' + bad.map(b => '"' + b + '"').join(', ') + '. Type the role as Roles & access spells it. Nothing was saved.');
     }
+  }
+  /* THE SWITCH THAT ASKS EVERYBODY FOR A STAFF ID (own-id.js, handbook Part 357) is a plain yes or no: anything else would read as NO in silence. */
+  if (p.key === EVERYONE_KEY) {
+    const v = String(p.value == null ? '' : p.value).trim();
+    if (v && !readsAsEveryone(v) && !/^(NO|OFF|FALSE|0)$/i.test(v)) throw badRequest('Andika YES au NO. Hakuna kilichohifadhiwa. / Type YES or NO. Nothing was saved.');
   }
   const { error } = await db.from('settings').upsert({ key: p.key, value: String(p.value == null ? '' : p.value) }, { onConflict: 'key' });
   noteSettingsWritten(db);

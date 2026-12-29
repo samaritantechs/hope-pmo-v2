@@ -1137,7 +1137,12 @@ function loadStatus(){
     body: JSON.stringify({ code: code, fn: 'uploadStatus', args: {}, via: hopeVia_() }) })
     .then(readJson_).then(function(x){ return x.body; })
     .then(function(d){
-      if (!d.ok){ box.className = 'hint'; box.textContent = d.error || 'Could not check.'; return; }
+      if (!d.ok){
+        box.className = 'hint'; box.textContent = d.error || 'Could not check.';
+        /* A code that needs its person's staff ID too (handbook Parts 334 and 357) is typed on the first page, which keeps the two together; this page then uses them. */
+        if (d.needId){ var a = document.createElement('a'); a.href = '/'; a.style.display = 'block'; a.textContent = 'Ingia kwenye ukurasa wa kwanza / Sign in on the first page'; box.appendChild(a); }
+        return;
+      }
       var groups = {};
       d.items.forEach(function(i){ (groups[i.group] = groups[i.group] || []).push(i); });
       // Only today's OWN weekday deck has to be in for the dashboard to be right; the other

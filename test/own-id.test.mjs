@@ -134,14 +134,18 @@ test('THE ROW IN SETTINGS: a comma list or a JSON array, one for each role whate
   assert.equal(OWN.OWN_ID_KEY, 'OWN_ID_ROLES');
 });
 
-test('THE WORDS A PERSON IS TOLD: Swahili first, each says what to do and sends them to HR; the refusal is a 401 that carries `needId`', () => {
+test('THE WORDS A PERSON IS TOLD: Swahili first, each says what to do and sends them to their GMO or PMO Data (the owner, 29 Dec 2026); the refusal is a 401 that carries `needId`', () => {
   for (const w of [OWN.OWN_ID_BLANK, OWN.OWN_ID_UNKNOWN, OWN.OWN_ID_INACTIVE]) {
     const [sw, en] = w.split(' / ');
     assert.ok(sw && en, 'two languages: ' + w);
-    assert.match(sw, /HR/); assert.match(en, /HR/);
-    assert.equal(/GMO|permission|ruhusa/i.test(w), false, 'nothing of another rule\'s words');
+    assert.match(sw, /GMO wako au PMO Data/); assert.match(en, /check with your GMO or PMO Data/i);
+    assert.equal(/permission|ruhusa/i.test(w), false, 'nothing of another rule\'s words');
   }
-  assert.match(OWN.OWN_ID_BLANK, /Weka Staff ID yako/); assert.match(OWN.OWN_ID_BLANK, /Enter your staff ID/); assert.match(OWN.OWN_ID_BLANK, /ipate kwa HR/); assert.match(OWN.OWN_ID_BLANK, /get it from HR/);
+  assert.match(OWN.OWN_ID_BLANK, /Weka Staff ID yako/); assert.match(OWN.OWN_ID_BLANK, /Enter your staff ID/);
+  // PMO Data's first name, as the owner typed it in Settings, is put in where a refusal is made (made-up name)
+  const named = OWN.withPmoName(OWN.OWN_ID_BLANK, 'Demo');
+  assert.match(named, /muulize GMO wako au PMO Data \(Demo\)\./); assert.match(named, /check with your GMO or PMO Data \(Demo\)\./);
+  for (const blank of ['', '   ', null, undefined, '12345', '+255 700 000']) assert.equal(OWN.withPmoName(OWN.OWN_ID_BLANK, blank), OWN.OWN_ID_BLANK, 'nothing without a letter names anybody: ' + JSON.stringify(blank));
   const e = new OWN.OwnIdError('unknown');
   assert.equal(e.status, 401); assert.equal(e.needId, true); assert.equal(e.message, OWN.OWN_ID_UNKNOWN); assert.equal(e.why, 'unknown');
   assert.equal(new OWN.OwnIdError('no-such-reason').message, OWN.OWN_ID_BLANK, 'an unknown reason still says something a person can act on');
@@ -190,7 +194,7 @@ test('A NAMED ROLE IS REFUSED WITHOUT ITS OWN STAFF ID, at the sign-in and at ev
   }
 });
 
-test('WHO IS NEVER ASKED: whoever can open Settings (the admin, a role ticked for it, a view-only code), a team\'s code, a lost phone\'s code; and every other role beside a named one', async () => {
+test('WHO THE SHARED CODES\' RULE NEVER ASKS: whoever can open Settings (the admin, a role ticked for it, a view-only code), a team\'s code, a lost phone\'s code; and every other role beside a named one', async () => {
   // every role of the book is named, so only the rule's own exemptions can explain a sign-in that goes through
   const all = 'ADMIN, Customer Service, MANAGER, OPERATIONS, AUDITOR, GMO, FIELD OFFICER, ' + LP.LOST_ROLE;
   const db = book(all, { access_codes: tables().access_codes.concat([{ code: 'ZQLOST', name: 'DEMO GMO TWO' + LP.LOST_MARK, role: LP.LOST_ROLE, teams: [], tabs: [], staff_id: null }]) });
@@ -210,7 +214,8 @@ test('WHO IS NEVER ASKED: whoever can open Settings (the admin, a role ticked fo
   const one = book('Customer Service');
   for (const code of [MGR, MARKED, ADM, OPS, VIEW, TEAM]) { const x = await me(one, code); assert.equal(x.statusCode, 200, code + ': ' + JSON.stringify(x.body)); assert.equal('ownId' in x.body, false); }
   assert.equal(OWN.ownIdAsked({ role: 'Customer Service', tabs: ['dashboard'] }), true);
-  for (const u of [null, { role: 'X', tabs: ['settings'] }, { role: 'X', tabs: [], teamCode: true }, { role: 'X', tabs: [], lost: true }, { role: LP.LOST_ROLE, tabs: [] }]) assert.equal(OWN.ownIdAsked(u), false, JSON.stringify(u));
+  for (const u of [null, { role: 'X', tabs: ['settings'] }, { role: 'X', tabs: [], lost: true }, { role: LP.LOST_ROLE, tabs: [] }]) assert.equal(OWN.ownIdAsked(u), false, JSON.stringify(u));
+  assert.equal(OWN.ownIdAsked({ role: 'X', tabs: [], teamCode: true }), true, 'a team\'s code can be asked by the second rule (Part 357), never by the first');
 });
 
 test('A CODE THAT ITSELF HOLDS THE MARK SIGNS IN AS BEFORE: the whole text is tried as a code first, in ONE read; the part before the mark only when no code is the whole text', async () => {
@@ -282,11 +287,16 @@ test('WHAT THE RULE COSTS A DOOR: one small Settings read, kept half a minute; a
   assert.deepEqual(asked.filter(n => n === 'settings').length, 2, 'past the half minute the row is asked again');
   // whoever is never asked reads NOTHING
   const none = book('Customer Service'); const askedNone = watched(none);
-  for (const u of [{ role: 'ADMIN', tabs: ['settings'] }, { role: 'FIELD OFFICER', tabs: [], teamCode: true }, { role: LP.LOST_ROLE, tabs: [], lost: true }]) await OWN.requireOwnId(none, u, NOW);
+  for (const u of [{ role: 'ADMIN', tabs: ['settings'] }, { role: LP.LOST_ROLE, tabs: [], lost: true }]) await OWN.requireOwnId(none, u, NOW);
   assert.deepEqual(askedNone, []);
+  // a team's code is asked only by the second rule (Part 357): with the switch off it costs the one Settings memo the others share and is not refused
+  const teamBook = book('Customer Service'); const askedTeam = watched(teamBook);
+  await OWN.requireOwnId(teamBook, { role: 'FIELD OFFICER', tabs: [], teamCode: true }, NOW);
+  await OWN.requireOwnId(teamBook, { role: 'FIELD OFFICER', tabs: [], teamCode: true }, NOW + 1000);
+  assert.deepEqual(askedTeam, ['settings']);
   // a row the caller has just read is taken as read (the place that may not add a read: call-core.js idRulesAtFault_)
   const known = book('-'); const askedKnown = watched(known);
-  assert.deepEqual(OWN.ownIdRolesKnown(known, 'Customer Service', NOW), ['Customer Service']);
+  assert.deepEqual(OWN.ownIdRulesKnown(known, 'Customer Service', null, null, NOW).roles, ['Customer Service']);
   assert.deepEqual(await OWN.ownIdRoles(known, NOW + 5), ['Customer Service']); assert.deepEqual(askedKnown, [], 'nothing was read for it');
   OWN.clearOwnIdCache(known);
   assert.deepEqual(await OWN.ownIdRoles(known, NOW + 6), [], 'and the setter drops it');
@@ -383,11 +393,12 @@ test('HOPE CALLS\' SIGN-IN NEVER GOES DOWN OVER IT, AND READS NO MORE THAN IT DI
   const core = rd('api/_lib/call-core.js');
   const bootKeys = core.match(/const BOOT_KEYS = \[[^\]]*\]/)[0];
   assert.equal(/OWN_ID/.test(bootKeys), false, 'the row does not ride boot');
-  const uses = core.split('\n').filter(l => /sharedCode_\(|ownIdRoles\(/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/^async function sharedCode_/.test(l)).length;
+  const uses = core.split('\n').filter(l => /sharedCode_\(|ownIdRoles\(|ownIdRules\(/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l) && !/^async function sharedCode_/.test(l)).length;
   // FIVE since handbook Part 342 (was four): the fifth is the HR card that follows the code (card-follows-code.js), which must know whether the code is one several
   // people share before it rewrites anybody's card. It is handed over as a function and asked ONLY where a card is about to be written: the sign-ins counted above
   // (nothing typed, a good ID with a card already in line) still read Settings once and no more, which the three counts above hold.
-  assert.equal(uses, 5, 'the rule is asked in five places of the call door and no more: inside sharedCode_ itself, before a link is written, where a sign-in is about to fail, at the switch, and where a card is about to be rewritten');
+  // SIX since handbook Part 357: the officer's switch to the system also asks (from the same half-minute memo) whether everybody signs in with a staff ID.
+  assert.equal(uses, 6, 'the rule is asked in six places of the call door and no more: inside sharedCode_ itself, before a link is written, where a sign-in is about to fail, at the switch (an officer\'s handset and a leader\'s), and where a card is about to be rewritten');
   assert.ok(core.includes('known: ownIdKept ? true : () => sharedCode_(db, u, nowMs) }'), 'the fifth is a function, asked only where a card is about to be written');
 });
 
@@ -504,7 +515,8 @@ test('THE RECORD OF WHAT WAS CHANGED NAMES THE PERSON: HR\'s name for the staff 
   assert.ok(line, 'the request is on the record');
   assert.equal(line.actor_name, 'DEMO AGENT ONE (THE DESK)'); assert.equal(line.actor_role, 'Customer Service'); assert.equal(line.actor_code, DESK, 'the code as it is, never the pair');
   const src = rd('api/_lib/audit.js');
-  assert.match(src, /const who = user && user\.ownId \? \(\(user\.person && user\.person\.name\) \|\| user\.ownId\) \+ ' \(' \+ \(user\.name \|\| ''\) \+ '\)' : \(user && user\.name\);/);
+  assert.match(src, /const typed = user && \(user\.ownId \|\| \(user\.teamCode && user\.staffId\)\);/);
+  assert.match(src, /const who = typed \? \(\(user\.person && user\.person\.name\) \|\| typed\) \+ ' \(' \+ \(user\.name \|\| ''\) \+ '\)' : \(user && user\.name\);/);
   assert.match(src, /actor_name: short\(who\),/);
 });
 
@@ -573,7 +585,7 @@ test('THE STAFF ID BOX IS DRAWN ONLY WHEN THE SERVER ASKS, OR ON A DEVICE THAT S
   assert.ok(id, 'the box is drawn'); assert.equal(id.value, '', 'and it is EMPTY: nobody\'s staff ID is filled in for them'); assert.equal(id.focused, 1);
   assert.equal(id.className, 'inp'); assert.equal(id.placeholder, 'Staff ID'); assert.equal(id.getAttribute('autocomplete'), 'off');
   assert.equal(p.form.kids.indexOf(p.box()), p.form.kids.indexOf(p.code) + 1, 'right under the code box, above the button');
-  assert.match(p.box().kids[1].textContent, /Staff ID yako mwenyewe/); assert.match(p.box().kids[1].textContent, /if the code is yours alone, leave this empty/);
+  assert.match(p.box().kids[1].textContent, /Staff ID yako mwenyewe/); assert.match(p.box().kids[1].textContent, /check with your GMO or PMO Data/);
   p.H.ask({ needId: true });
   assert.equal(p.form.kids.filter(k => k.getAttribute('data-own-id-box')).length, 1, 'asked twice, drawn once');
   // typed: capitals as typed, and one text is sent
@@ -652,7 +664,11 @@ test('THE THREE PAGES USE THE ONE BOX, AND WORK WITHOUT IT: every use is guarded
   assert.match(call, /srv\('api_callRegister', DEV, '', '', code, phone, pass, staffId\)\.then\(function\(r\)\{\s*reg = r;/);
   assert.match(call, /if \(regRole !== 'officer' && reg && reg\.ownId && window\.HOPEId\) localStorage\.setItem\('hopeCode', HOPEId\.join\(code, reg\.ownId\)\);/);
   // and the note under its leader's Staff ID box is true for a shared code's person too: optional UNLESS it is asked for, and HR is named beside the GMO
-  assert.match(call, /Meneja: jaza Staff ID yako\. Wengine ni hiari, isipokuwa ukiombwa \(msimbo wa pamoja\)\. Ukiwa huijui, muulize GMO wako au HR\. \/ Managers: fill in your Staff ID; for others it is optional unless you are asked for it \(a shared code\)\. If you do not know it, check with your GMO or HR\./);
+  assert.match(call, /Meneja: jaza Staff ID yako\. Wengine ni hiari, isipokuwa ukiombwa\. Ukiwa huijui, muulize GMO wako au PMO Data\. \/ Managers: fill in your Staff ID; for others it is optional unless you are asked for it\. If you do not know it, check with your GMO or PMO Data\./);
+  // while everybody signs in with a staff ID (Part 357) the pair is kept for the way across, and a kept code with no ID in it is fetched again
+  assert.match(call, /if \(d\.askStaffId && staffId && window\.HOPEId\) localStorage\.setItem\('hopeCode', HOPEId\.join\(regRole === 'officer' \? pass : code, staffId\)\);/);
+  assert.match(call, /var bare = d\.askStaffId === true && !!have && !!window\.HOPEId && !HOPEId\.split\(have\)\.id;/);
+  assert.match(rd('public/upload.html'), /d\.needId[\s\S]{0,200}Sign in on the first page/, 'the upload page, which keeps only a code, says where to sign in');
   // every use of the box in a page is guarded
   for (const [name, src] of [['app.html', app], ['home.html', home], ['call.html', call], ['mod/admin.js', admin]]) {
     const uses = src.split('\n').filter(l => /\bHOPEId\.(read|ask|kept|out|ready|join|split)\(/.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l));
@@ -801,4 +817,137 @@ test('A RECORD HR SWITCHED OFF AFTER THE DOOR LET THE PERSON IN IS NOT THE ASKER
   // and a staff ID HR does not hold at all (a door that could not read HR's list let it through) is the same
   const ghost = await portalApi(db, { ...user, ownId: NOPE, person: undefined }, 'advRequestPage', {}, NOW);
   assert.equal(ghost.mine, false); assert.equal(ghost.mineWhy, 'unusable');
+});
+
+/* ============================================================================================ everybody signs in with a staff ID (handbook Part 357)
+
+   "so that from now on everyone uses their staff ID and those who fail to do do are told to check with their GMO or PMO Data" -- the owner, 29 Dec 2026. One Settings
+   row, off until the admin turns it on. */
+
+const LINK = await import('../api/_lib/staff-id-link.js');
+const AUDIT = await import('../api/_lib/audit.js');
+const PMO_KEY = 'CLAUDIAN_CONTACT_PMO_DATA';
+const everyBook = (rows = [], extra = {}) => book(undefined, { settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: OWN.EVERYONE_KEY, value: 'YES' }, ...rows], ...extra });
+const offBook = value => book(undefined, { settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }].concat(value === undefined ? [] : [{ key: OWN.EVERYONE_KEY, value }]) });
+const officerIn = (db, staffId, dev = 'dev-f', phone = '0788000777') => callApi(db, 'api_callRegister', [dev, '', '', '', phone, TEAM, staffId], NOW);
+
+test('THE SWITCH IS OFF UNTIL SOMEBODY TURNS IT ON: with no row, a blank, a no or any other word, a personal code and a team code sign in alone as before', async () => {
+  assert.equal(OWN.EVERYONE_KEY, 'STAFF_ID_EVERYONE');
+  for (const yes of ['YES', 'yes', ' On ', 'TRUE', '1']) assert.equal(OWN.readsAsEveryone(yes), true, yes);
+  for (const no of [undefined, null, '', 'NO', 'no', 'off', 'false', '0', 'maybe', 'yess']) assert.equal(OWN.readsAsEveryone(no), false, JSON.stringify(no));
+  for (const value of [undefined, '', 'NO', 'maybe']) {
+    const db = offBook(value);
+    for (const code of [MGR, TEAM, MARKED, DESK]) {
+      const r = await me(db, code);
+      assert.equal(r.statusCode, 200, JSON.stringify(value) + ' ' + code + ': ' + JSON.stringify(r.body));
+      assert.equal('ownId' in r.body, false); assert.equal(r.body.needId, undefined);
+    }
+    // a GMO code HR holds no card for registers a handset with nothing typed, as before (a manager whose card HR holds types it at HOPE Calls since Part 291, whatever this switch says)
+    assert.equal((await signIn(db, MARKED, '', 'dev-g', '0788000444')).ok, true);
+  }
+});
+
+test('WHILE IT IS ON a personal code and a team code are refused without a staff ID that HR holds and has not switched off, at the sign-in and at every portal door, in words that send them to their GMO or PMO Data', async () => {
+  for (const [code, typed, words] of [[MGR, '', LINK.CALL_ID_BLANK], [MGR, NOPE, LINK.CALL_ID_UNKNOWN], [MGR, GONE, LINK.CALL_ID_INACTIVE],
+    [TEAM, '', LINK.CALL_ID_BLANK], [TEAM, NOPE, LINK.CALL_ID_UNKNOWN], [TEAM, GONE, LINK.CALL_ID_INACTIVE], [MARKED, '', LINK.CALL_ID_BLANK]]) {
+    for (const [rows, said] of [[[], words], [[{ key: PMO_KEY, value: 'Demo' }], OWN.withPmoName(words, 'Demo')]]) {
+      const db = everyBook(rows);
+      const typedCode = typed ? pair(code, typed) : code;
+      let r = await me(db, typedCode);
+      assert.equal(r.statusCode, 401, code + ' ' + typed + ': ' + JSON.stringify(r.body)); assert.equal(r.body.needId, true); assert.equal(r.body.error, said);
+      r = await portal(db, typedCode, 'advRequestPage', {});
+      assert.equal(r.statusCode, 401, 'the door too: ' + code + ' ' + typed); assert.equal(r.body.needId, true); assert.equal(r.body.error, said);
+    }
+  }
+  for (const w of [LINK.CALL_ID_BLANK, LINK.CALL_ID_UNKNOWN, LINK.CALL_ID_INACTIVE]) {
+    const [sw, en] = w.split(' / ');
+    assert.match(sw, /GMO wako au PMO Data\./); assert.match(en, /check with your GMO or PMO Data\./i);
+    assert.equal(/permission|ruhusa/i.test(w), false);
+  }
+});
+
+test('WITH A GOOD STAFF ID EVERYBODY IS IN: a team\'s code is shown the person HR names, a personal code keeps its own name, and the page is told to keep the pair', async () => {
+  const db = everyBook();
+  let r = await me(db, pair(TEAM, ' dfo/005/2026'));
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body)); assert.equal(r.body.role, 'FIELD OFFICER'); assert.equal(r.body.ownId, true); assert.equal(r.body.name, 'DEMO OFFICER ONE');
+  r = await me(db, pair(MGR, MG));
+  assert.equal(r.statusCode, 200, JSON.stringify(r.body)); assert.equal(r.body.ownId, true); assert.equal(r.body.name, 'DEMO MANAGER ONE', 'the code\'s own name stands');
+  assert.equal(db._dump('access_codes').some(c => c.staff_id), false, 'the portal writes no staff ID on a code');
+  for (const u of [{ role: 'MANAGER', tabs: ['dashboard'], typedId: MG }, { role: 'FIELD OFFICER', tabs: [], teamCode: true, typedId: ELSE }]) {
+    const got = await OWN.requireOwnId(everyBook(), { ...u }, NOW);
+    assert.equal(got.staffId, u.typedId); assert.equal('ownId' in got, false, 'the request screens keep their own rule for them');
+  }
+  // a shared code is still told the shared code's words, and its ID still says who asks
+  const shared = book('Customer Service', { settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: OWN.OWN_ID_KEY, value: 'Customer Service' }, { key: OWN.EVERYONE_KEY, value: 'YES' }] });
+  r = await me(shared, DESK);
+  assert.equal(r.body.error, OWN.OWN_ID_BLANK);
+  r = await me(shared, pair(DESK, A1));
+  assert.equal(r.statusCode, 200); assert.equal(r.body.ownId, true); assert.equal(r.body.name, 'DEMO AGENT ONE', 'a shared code shows the person HR names, as since Part 334');
+});
+
+test('WHO IS NEVER ASKED, EVEN WHILE IT IS ON: whoever can open Settings, and a lost phone\'s code; and /api/upload is not asked at all', async () => {
+  const db = everyBook([], { access_codes: tables().access_codes.concat([{ code: 'ZQLOST', name: 'DEMO GMO TWO' + LP.LOST_MARK, role: LP.LOST_ROLE, teams: [], tabs: [], staff_id: null }]) });
+  for (const code of [ADM, OPS, VIEW, 'ZQLOST']) { const r = await me(db, code); assert.equal(r.statusCode, 200, code + ': ' + JSON.stringify(r.body)); assert.equal(r.body.needId, undefined, code); }
+  for (const [code, dev, phone] of [[ADM, 'dev-ad', '0788000555'], [OPS, 'dev-op', '0788000666']]) assert.equal((await signIn(db, code, '', dev, phone)).ok, true, code + ' registers a handset with no staff ID');
+  const body = { code: DESK, type: 'no-such-type', rows: [] };
+  const r = await run(uploadHandler, everyBook(), { method: 'POST', body });
+  assert.equal(r.statusCode, 400, JSON.stringify(r.body)); assert.match(String(r.body.error), /No data rows found/, 'an upload goes past the sign-in exactly as before');
+});
+
+test('HOPE CALLS WHILE IT IS ON: a leader and an officer register only with a staff ID that HR holds; a handset already in is told to keep the pair, and the way across hands it over', async () => {
+  const named = [{ key: PMO_KEY, value: 'Demo' }];
+  for (const [code, typed, words] of [[MGR, '', LINK.CALL_ID_BLANK], [MGR, NOPE, LINK.CALL_ID_UNKNOWN], [MARKED, '', LINK.CALL_ID_BLANK], [MARKED, GONE, LINK.CALL_ID_INACTIVE]]) {
+    const db = everyBook(named);
+    await refused(signIn(db, code, typed), OWN.withPmoName(words, 'Demo'));
+    assert.equal(db._dump('call_users').length, 0, 'no handset was registered: ' + code + ' ' + typed);
+  }
+  const no = everyBook(named);
+  await refused(officerIn(no, ''), OWN.withPmoName(LINK.CALL_ID_BLANK, 'Demo'));
+  await refused(officerIn(no, NOPE), OWN.withPmoName(LINK.CALL_ID_UNKNOWN, 'Demo'));
+  const db = everyBook(named);
+  assert.equal((await signIn(db, MGR, MG, 'dev-m', '0788000444')).ok, true);
+  assert.equal((await officerIn(db, ELSE)).ok, true);
+  assert.equal((await callApi(db, 'api_callBoot', ['dev-m'], NOW)).askStaffId, true);
+  assert.equal((await callApi(db, 'api_callBoot', ['dev-f'], NOW)).askStaffId, true);
+  assert.deepEqual(await callApi(db, 'api_portalCode', ['dev-m'], NOW), { ok: true, code: pair(MGR, MG), kind: 'access' });
+  assert.deepEqual(await callApi(db, 'api_portalCode', ['dev-f'], NOW), { ok: true, code: pair(TEAM, ELSE), kind: 'team' });
+  assert.equal((await me(db, pair(TEAM, ELSE))).statusCode, 200, 'and what it was handed opens the system');
+  // the switch off: the same handsets are handed the code alone and told nothing
+  const off = offBook('NO');
+  await signIn(off, MGR, MG, 'dev-m', '0788000444'); await officerIn(off, ELSE);
+  assert.equal('askStaffId' in (await callApi(off, 'api_callBoot', ['dev-m'], NOW)), false);
+  assert.deepEqual(await callApi(off, 'api_portalCode', ['dev-m'], NOW), { ok: true, code: MGR, kind: 'access' });
+  assert.deepEqual(await callApi(off, 'api_portalCode', ['dev-f'], NOW), { ok: true, code: TEAM, kind: 'team' });
+});
+
+test('WHAT IT COSTS A DOOR: the one Settings memo and, for a person who is asked, one registry row by its key; a team\'s code too', async () => {
+  const db = everyBook(); const asked = watched(db);
+  const team = () => ({ role: 'FIELD OFFICER', tabs: [], teamCode: true, typedId: ELSE });
+  await OWN.requireOwnId(db, team(), NOW);
+  await OWN.requireOwnId(db, team(), NOW + 1000);
+  assert.deepEqual(asked, ['settings', 'staff_registry']);
+  await assert.rejects(() => OWN.requireOwnId(db, { role: 'MANAGER', tabs: [], typedId: '' }, NOW + 2000), e => e.message === LINK.CALL_ID_BLANK);
+  assert.deepEqual(asked, ['settings', 'staff_registry'], 'a refusal for nothing typed reads nothing more: the name to send them to came with the rules');
+});
+
+test('THE SETTINGS ROW FOR EVERYBODY: yes or no only, takes effect at the next sign-in; and the record names the person behind a team\'s code', async () => {
+  const db = book(undefined);
+  const ADMIN = { code: ADM, name: 'THE ADMIN', role: 'ADMIN', teams: null, tabs: ['settings', 'dashboard'], allTabs: true };
+  await assert.rejects(() => portalApi(db, ADMIN, 'settingSet', { key: OWN.EVERYONE_KEY, value: 'maybe' }, NOW), e => e.status === 400 && /Type YES or NO/.test(e.message) && /Andika YES au NO/.test(e.message));
+  assert.equal(db._dump('settings').some(s => s.key === OWN.EVERYONE_KEY), false, 'nothing was saved');
+  for (const value of ['NO', '', 'off']) await portalApi(db, ADMIN, 'settingSet', { key: OWN.EVERYONE_KEY, value }, NOW);
+  assert.equal((await OWN.ownIdRules(db, NOW)).everyone, false);
+  await portalApi(db, ADMIN, 'settingSet', { key: OWN.EVERYONE_KEY, value: 'YES' }, NOW);
+  await assert.rejects(() => OWN.requireOwnId(db, { code: MGR, name: 'DEMO MANAGER ONE', role: 'MANAGER', tabs: ['dashboard'] }, NOW), e => e.needId === true);
+  const who = await OWN.requireOwnId(db, { code: TEAM, name: 'NORTH ONE TEAM', role: 'FIELD OFFICER', teams: ['NORTH ONE'], tabs: [], teamCode: true, typedId: ELSE }, NOW);
+  await AUDIT.audited(db, who, 'saveTeam', {}, async () => 1);
+  const personal = await OWN.requireOwnId(db, { code: MGR, name: 'DEMO MANAGER ONE', role: 'MANAGER', tabs: ['dashboard'], typedId: MG }, NOW);
+  await AUDIT.audited(db, personal, 'saveTeam', {}, async () => 1);
+  assert.deepEqual(db._dump('audit_log').filter(x => x.action === 'saveTeam').map(x => x.actor_name), ['DEMO OFFICER ONE (NORTH ONE TEAM)', 'DEMO MANAGER ONE']);
+  // the field is on the Settings card that says who signs in with a staff ID, with yes and no to choose from
+  const admin = rd('public/mod/admin.js');
+  const card = admin.slice(admin.indexOf("id:'callStaffId'"), admin.indexOf("id:'recommendations'"));
+  assert.match(card, /key:'STAFF_ID_EVERYONE'[\s\S]*type:'select'[\s\S]*\['YES', 'Ndiyo \/ Yes'\]/);
+  assert.match(card, /GMO wake au PMO Data/); assert.match(card, /GMO or PMO Data/);
+  assert.match(admin, /function settingsSelect_\(/);
 });

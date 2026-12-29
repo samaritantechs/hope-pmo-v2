@@ -24,11 +24,12 @@
    ===================================================================================== */
 import { leaderCell, zoneAnswer } from './zone.js';
 import { looseSame } from './holders.js';
+import { CONTACT_KEYS, contactName, contactsOf } from './contacts.js';
 
 const K = s => String(s == null ? '' : s).trim().toUpperCase();
 
-/** The Settings rows that hold the two names a person is sent to for a code. */
-export const CONTACT_KEYS = { pmoData: 'CLAUDIAN_CONTACT_PMO_DATA', admin: 'CLAUDIAN_CONTACT_ADMIN' };
+/* The two names a person is sent to live in contacts.js, which the sign-in reads too (handbook Part 357). */
+export { CONTACT_KEYS, contactName, contactsOf };
 /** How many people are named to the model for one question, and how many teams are written out beside one person before the rest are counted. */
 export const LEADERS_MAX = 14;
 export const LEADERS_TEAMS_SHOWN = 3;
@@ -223,12 +224,3 @@ export function clashOf(subject, teamRows) {
   return { col, label: ROLE_LABEL[col], teams, held, more: Math.max(0, all.length - held.length) };
 }
 
-/** A contact's name as typed in Settings, made safe to hand on: letters, spaces, a dot, an apostrophe and a hyphen only (a first name; no digit, so no number can ride in it), forty characters at most. */
-export function contactName(v) {
-  return String(v == null ? '' : v).normalize('NFKC').replace(/<[^>]*>/g, ' ').replace(/[^\p{L}\p{M}\s.'-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
-}
-/** The two names from the settings rows read by `loadCfg`: { pmoData, admin } ('' where none is typed). */
-export function contactsOf(by) {
-  const b = by || {};
-  return { pmoData: contactName(b[CONTACT_KEYS.pmoData]), admin: contactName(b[CONTACT_KEYS.admin]) };
-}

@@ -20,7 +20,8 @@ import { staffIdClaim, takeStaffId, CALL_ID_BLANK, CALL_ID_UNKNOWN, CALL_ID_INAC
 import { cardFollowsCode } from './card-follows-code.js';
 import { roleSame } from './role-words.js';
 import { LINK_KEY, parseLinkRoles, rolePicked, clientOf, linkRoles, AppOnlyError, APP_ONLY_WORDS } from './link-gate.js';
-import { ownIdRoles, ownIdRolesKnown, ownIdRole, joinCred, OWN_ID_KEY, OWN_ID_WORDS } from './own-id.js';
+import { ownIdRoles, ownIdRules, ownIdRulesKnown, ownIdRole, joinCred, namingPmoData, withPmoName, readsAsEveryone, OWN_ID_KEY, EVERYONE_KEY, OWN_ID_WORDS } from './own-id.js';
+import { CONTACT_KEYS } from './contacts.js';
 /* The Iliyonasia register and the one function that folds it into a collection figure. */
 import { adjReceived_, withAdj_, ADJ_BUDGET_MS, ADJ_ALL_TARGETS } from './adjustments.js';
 import { notifCore, notifSeenCore, notifKeyFor } from './notify.js';
@@ -318,7 +319,9 @@ async function boot(db, [dev], nowMs, ctx) {
   // LINK_KEY rides it too (30 Nov 2026): the roles that do not come in through the web link (link-gate.js). One more key, no more reads.
   // TARGET_CALLS_DAILY rode it from 12 to 13 Dec 2026 (handbook Part 213) and no longer does: an officer's stars are measured against the average
   // of the officers calling today, never against 300 a day (handbook Part 216). One key fewer in the same one query.
-  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY];
+  // EVERYONE_KEY rides it too (29 Dec 2026, handbook Part 357): whether everybody signs in with a staff ID, so that the page keeps the ID beside the code for
+  // the switch to the system. One more key, no more reads.
+  const BOOT_KEYS = ['CALL_BRAND', 'CALL_LOGO_URL', 'CALL_SYNC_SECONDS', 'CALL_LOGOUT_ENABLED', FU_STATUS_KEY, 'DATA_VERSION', 'OFFLINE_PACK', 'CALL_LOCATION', 'CALL_MIN_SECS', LINK_KEY, EVERYONE_KEY];
   let cu = null, accountOff = false;
   const [teamRows, setting] = await Promise.all([
     fetchAll(() => db.from('teams').select('team, gmo, manager, bike')),
@@ -440,6 +443,8 @@ async function boot(db, [dev], nowMs, ctx) {
   return {
     ok: true,
     systemOpen,
+    // Everybody signs in with their own staff ID (handbook Part 357): the page keeps the ID typed at sign-in beside the code, for the switch to the system.
+    ...(readsAsEveryone(setting(EVERYONE_KEY)) ? { askStaffId: true } : {}),
     /* THE PERSON WHO CLOSED THE SYSTEM STILL NEEDS THE DOOR TO IT.
 
          "Brother, I am role admin and i too dont see the switch button in the call app!"
@@ -661,21 +666,24 @@ async function sharedCode_(db, row, nowMs) {
   if (!ownIdRole(await ownIdRoles(db, nowMs), row.role)) return false;
   return !(await linkExemptCode_(db, row, nowMs));
 }
-/* THE TWO RULES ABOUT A LEADER'S STAFF ID, ASKED TOGETHER WHERE A SIGN-IN IS ABOUT TO FAIL ONE: must this role type it (idRoleOf, Part 291), and is the code one that
-   several people share (Part 334)? ONE settings query for both rows, the one this place has made since Part 291 with one more key in it; what it read of the shared
-   codes is handed to that rule's own memo (ownIdRolesKnown), so the rule is decided by its ONE definition (sharedCode_) and reads nothing more. A row that cannot be
-   read refuses nobody: the call app never goes down over this (CLAUDE.md section 1). */
+/* THE RULES ABOUT A LEADER'S STAFF ID, ASKED TOGETHER WHERE A SIGN-IN IS ABOUT TO FAIL ONE: must this role type it (idRoleOf, Part 291), is the code one that
+   several people share (Part 334), and is everybody asked (Part 357: never whoever can open Settings, and never a lost phone's code)? ONE settings query for the
+   rows (PMO Data's name for a refusal among them), the one this place has made since Part 291 with three more keys in it; what it read of them is handed to the
+   rule's own memo (ownIdRulesKnown), so each is decided by its ONE definition and reads nothing more. A row that cannot be read refuses nobody: the call app never goes down
+   over this (CLAUDE.md section 1). */
 async function idRulesAtFault_(db, row, nowMs) {
-  const out = { must: false, shared: false };
+  const out = { must: false, shared: false, everyone: false, pmo: '' };
   try {
-    const cfg = await settingsMany(db, [CALL_ID_KEY, OWN_ID_KEY]);
+    const cfg = await settingsMany(db, [CALL_ID_KEY, OWN_ID_KEY, EVERYONE_KEY, CONTACT_KEYS.pmoData]);
     out.must = idRoleOf(row.role, cfg(CALL_ID_KEY));
-    ownIdRolesKnown(db, cfg(OWN_ID_KEY), nowMs);
+    const rules = ownIdRulesKnown(db, cfg(OWN_ID_KEY), cfg(EVERYONE_KEY), cfg(CONTACT_KEYS.pmoData), nowMs);
+    out.pmo = rules.pmo;
     out.shared = await sharedCode_(db, row, nowMs);
+    if (rules.everyone && !isLostRole(row.role)) out.everyone = !(await linkExemptCode_(db, row, nowMs));
   } catch (e) { /* nobody is refused by a table that would not answer */ }
   return out;
 }
-/* The shared-code rule's words for what Part 291's test found wrong with the typed staff ID: the same three faults, sending the person to HR (own-id.js). */
+/* The shared-code rule's words for what Part 291's test found wrong with the typed staff ID: the same three faults, sending the person to their GMO or PMO Data (own-id.js). */
 const ownIdWordsFor_ = fault => OWN_ID_WORDS[fault === CALL_ID_UNKNOWN ? 'unknown' : fault === CALL_ID_INACTIVE ? 'inactive' : 'blank'];
 async function register(db, [dev, name, team, accessCode, phone, passcode, staffId], nowMs, ctx) {
   dev = String(dev == null ? '' : dev).trim();
@@ -786,11 +794,13 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
     // A role that must sign in with its staff ID is refused here, before anything of the handset is written; every other leader goes on as before.
     // A WRONG ID is always said to them; NOTHING typed only where there is a card to take an ID from (cardUnderName_).
     // A CODE THAT SEVERAL PEOPLE SHARE (Part 334) is refused here too, whatever is on HR under the code's name: no staff ID, one HR does not hold, or one HR has
-    // switched off, in that rule's own words (get it from HR). Both rules come off the one settings query this place always made (idRulesAtFault_).
+    // switched off, in that rule's own words (ask your GMO or PMO Data). Both rules come off the one settings query this place always made (idRulesAtFault_).
+    // EVERYBODY ASKED (Part 357): a leader who typed nothing, or an ID HR does not hold or has switched off, is refused whatever their role and whatever is on HR
+    // under the code's name. Every refusal names PMO Data: the leader's from the same query (rule.pmo), the officer's below from the rules' own memo (namingPmoData).
     if (typedFault) {
       const rule = await idRulesAtFault_(db, u, nowMs);
-      if (rule.shared) throw new Error(ownIdWordsFor_(typedFault));
-      if (rule.must && (typedStaffIdKey || linkedCard || await cardUnderName_(db, u.name))) throw new Error(typedFault);
+      if (rule.shared) throw new Error(withPmoName(ownIdWordsFor_(typedFault), rule.pmo));
+      if (rule.everyone || (rule.must && (typedStaffIdKey || linkedCard || await cardUnderName_(db, u.name)))) throw new Error(withPmoName(typedFault, rule.pmo));
     }
     // A switched-off account must not be able to walk back in through the leader door. This
     // check existed only on the officer path, so a disabled handset re-registered happily and
@@ -835,10 +845,10 @@ async function register(db, [dev, name, team, accessCode, phone, passcode, staff
        what the handset is registered under and what a supervisor rings from Ripoti, and it is
        never compared with the registry's. The registry's own phone is not written from here. */
     const staffIdKey = K(staffId).replace(/\s+/g, '');
-    if (!staffIdKey) throw new Error(CALL_ID_BLANK);
+    if (!staffIdKey) throw new Error(await namingPmoData(db, CALL_ID_BLANK));
     const { data: staffRow } = await db.from('staff_registry').select('*').eq('id', staffIdKey).maybeSingle();
-    if (!staffRow) throw new Error(CALL_ID_UNKNOWN);
-    if (K(staffRow.status) === 'INACTIVE') throw new Error(CALL_ID_INACTIVE);
+    if (!staffRow) throw new Error(await namingPmoData(db, CALL_ID_UNKNOWN));
+    if (K(staffRow.status) === 'INACTIVE') throw new Error(await namingPmoData(db, CALL_ID_INACTIVE));
     // A team code is the FIELD OFFICER role (auth.js teamCodeUser): picked in Settings, it signs in through the installed app only.
     await linkGateAtSignIn_(db, FIELD_OFFICER_ROLE, null, ctx, dev, nowMs);
     team = match.team;
@@ -4084,20 +4094,22 @@ async function portalCode(db, [dev], nowMs) {
   if (!cu) return { ok: false, error: 'DEVICE_NOT_REGISTERED' };
   lostStop_(cu);                                          // never handed a code: the one of its own name may be the person's new one
   if (!cu.is_leader) {
-    const rows = await readTeamsAll(db, nowMs);
+    // While everybody signs in with a staff ID (Part 357) the officer's own ID, which this handset's sign-in proved, goes across with the team's code.
+    const [rows, rules] = await Promise.all([readTeamsAll(db, nowMs), cu.staff_id ? ownIdRules(db, nowMs) : null]);
     const t = rows.find(r => K(r.team) === K(cu.team));
-    return t && t.team_code ? { ok: true, code: t.team_code, kind: 'team' } : { ok: false, error: 'NO_TEAM_CODE' };
+    return t && t.team_code ? { ok: true, code: joinCred(t.team_code, rules && rules.everyone ? cu.staff_id : ''), kind: 'team' } : { ok: false, error: 'NO_TEAM_CODE' };
   }
   /* A CODE THAT SEVERAL PEOPLE SHARE (own-id.js, handbook Part 334): the portal signs that code in with the person's own staff ID, and this handset's row holds the
      one its sign-in proved. So the pair goes across (joinCred), and the portal does not ask a second time. The staff ID is read off the row this request already
      holds; the Settings row comes through the half-minute memo, asked BESIDE the read below and not after it, and only for a handset that carries a staff ID. A
      handset with none is handed the code alone, and the portal asks. */
-  const named = cu.staff_id ? ownIdRoles(db, nowMs) : null;
+  const asked = cu.staff_id ? ownIdRules(db, nowMs) : null;
   const { data, error } = await db.from('access_codes').select('code, name').ilike('name', String(cu.name || '~none~'));
   if (error) throw new Error(error.message);
   const mine = (data || []).filter(c => K(c.name) === K(cu.name));
   if (mine.length !== 1) return { ok: false, error: mine.length ? 'AMBIGUOUS_NAME' : 'NO_CODE' };
-  const own = named && ownIdRole(await named, cu.role) ? cu.staff_id : '';
+  const rules = asked ? await asked : null;
+  const own = rules && (rules.everyone || ownIdRole(rules.roles, cu.role)) ? cu.staff_id : '';
   return { ok: true, code: joinCred(mine[0].code, own), kind: 'access' };
 }
 

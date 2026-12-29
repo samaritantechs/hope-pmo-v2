@@ -78,11 +78,19 @@ export function clearlyIs(signInName, hrName) {
 
 /* THE WORDS OF A SIGN-IN THAT ASKS FOR A STAFF ID (handbook Part 291; the rule of who is asked is call-core.js idRoleOf).
      "The managers - they should also use ID, so if field officer or managers inputs wrong id or nothing tell them to check their GMO" -- the owner, 22 Dec 2026 */
-/** The words, Swahili first. Each sends the person to their GMO, who sees their card on HR staff data. These three are the whole list: since Part 341 an ID that HR
-    holds and has not switched off is never refused, so "already linked to another person's sign-in" and "under another name" are said to nobody. */
-export const CALL_ID_BLANK = 'Weka namba yako ya utambulisho (Staff ID). Ukiwa huijui, muulize GMO wako. / Enter your staff ID. If you do not know it, check with your GMO.';
-export const CALL_ID_UNKNOWN = 'Staff ID haipo kwenye orodha ya wafanyakazi. Angalia na GMO wako. / That staff ID is not in the registry. Check with your GMO.';
-export const CALL_ID_INACTIVE = 'Staff ID hiyo imezimwa (si active). Angalia na GMO wako. / That staff ID is marked inactive. Check with your GMO.';
+/** The words, Swahili first. Each sends the person to their GMO, who sees their card on HR staff data, or PMO Data (the owner, 29 Dec 2026: "those who fail to
+    do do are told to check with their GMO or PMO Data"); PMO Data's first name is put in where a refusal is made (own-id.js namingPmoData). The second rule of a
+    staff ID at the portal (Part 357) says the same words. These three are the whole list: since Part 341 an ID that HR holds and has not switched off is never
+    refused, so "already linked to another person's sign-in" and "under another name" are said to nobody. */
+const callIdWords = who => ({
+  blank: 'Weka namba yako ya utambulisho (Staff ID). Ukiwa huijui, muulize GMO wako au ' + who + '. / Enter your staff ID. If you do not know it, check with your GMO or ' + who + '.',
+  unknown: 'Staff ID haipo kwenye orodha ya wafanyakazi. Angalia na GMO wako au ' + who + '. / That staff ID is not in the registry. Check with your GMO or ' + who + '.',
+  inactive: 'Staff ID hiyo imezimwa (si active). Angalia na GMO wako au ' + who + '. / That staff ID is marked inactive. Check with your GMO or ' + who + '.',
+});
+const CALL_ID_WORDS = callIdWords('PMO Data');
+export const CALL_ID_BLANK = CALL_ID_WORDS.blank;
+export const CALL_ID_UNKNOWN = CALL_ID_WORDS.unknown;
+export const CALL_ID_INACTIVE = CALL_ID_WORDS.inactive;
 
 /* The sign-ins of ANOTHER person that carry `staffId`: of another name, not a lost phone's, not nameless. null = not known (the read failed). */
 export async function othersHolding(db, staffId, mine) {

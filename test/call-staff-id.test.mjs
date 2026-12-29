@@ -3,7 +3,9 @@
    A field officer always typed it; a manager must now too; every other leader is as before. Made-up names and IDs only.
    SINCE HANDBOOK PART 341 (28 Dec 2026) "wrong" is what the owner's words say and no more: nothing typed, an ID HR does not hold, an ID HR has switched off. An ID
    that HR holds is never refused, whoever's sign-in carried it and whatever the two names say: "People are entering correct I'd and correct code and still can't
-   login ... Since I already gave them the code to use" -- the owner. It moves to the code the person signs in with (test/staff-id-whose.test.mjs holds the move). */
+   login ... Since I already gave them the code to use" -- the owner. It moves to the code the person signs in with (test/staff-id-whose.test.mjs holds the move).
+   SINCE HANDBOOK PART 357 (29 Dec 2026) each refusal names PMO Data beside the GMO: "those who fail to do do are told to check with their GMO or PMO Data" (the owner;
+   the first name the owner gave with it is in no file of the repository). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeDb } from './fake-db.mjs';
@@ -34,7 +36,7 @@ const nothingWritten = db => {
   assert.equal(db._dump('access_codes').filter(c => c.staff_id && c.code !== 'M2').length, 0, 'no link was written');
 };
 
-test('a manager types a staff ID that HR holds and is active: nothing, a wrong one and an inactive one are refused, in words that send them to the GMO', async () => {
+test('a manager types a staff ID that HR holds and is active: nothing, a wrong one and an inactive one are refused, in words that send them to their GMO or PMO Data', async () => {
   for (const [typed, words] of [['', ID.CALL_ID_BLANK], ['ZZ/999/2026', ID.CALL_ID_UNKNOWN], ['AA/009/2026', ID.CALL_ID_INACTIVE]]) {
     const db = fakeDb(book());
     await refused(signIn(db, 'M1', typed), words);
@@ -47,8 +49,8 @@ test('a manager types a staff ID that HR holds and is active: nothing, a wrong o
   assert.equal(db._dump('call_users')[0].staff_id, 'AA/001/2026');
   assert.equal(db._dump('access_codes').find(c => c.code === 'M1').staff_id, 'AA/001/2026', 'linked, as any leader\'s typed ID is');
   for (const w of [ID.CALL_ID_BLANK, ID.CALL_ID_UNKNOWN, ID.CALL_ID_INACTIVE]) {
-    assert.match(w, /GMO wako\./, 'Swahili says the GMO');
-    assert.match(w, /check with your GMO\.$/i, 'English says the GMO');
+    assert.match(w, /GMO wako au PMO Data\./, 'Swahili says the GMO or PMO Data');
+    assert.match(w, /check with your GMO or PMO Data\.$/i, 'English says the GMO or PMO Data');
   }
   // and those three are the whole list: the two refusals of an ID that HR holds are said to nobody since Part 341
   for (const gone of ['CALL_ID_TAKEN', 'CALL_ID_NAME', 'STAFF_ID_TAKEN_PHONE', 'STAFF_ID_NAME_PHONE', 'STAFF_ID_TAKEN_PORTAL', 'STAFF_ID_NAME_PORTAL']) assert.equal(ID[gone], undefined, gone + ' is gone');
@@ -142,7 +144,7 @@ test('the call app never goes down over it: a good ID the code already carries r
   assert.equal(down._dump('access_codes').find(c => c.code === 'M1').staff_id, 'AA/001/2026', 'a row that cannot be read names no shared code: the link is written as before');
 });
 
-test('a field officer is told the same: nothing, wrong or inactive send them to the GMO', async () => {
+test('a field officer is told the same: nothing, wrong or inactive send them to their GMO or PMO Data', async () => {
   const db = fakeDb(book());
   const officer = staffId => callApi(db, 'api_callRegister', ['d-fo', '', '', '', '0788000333', 'ALF123', staffId], NOW);
   await refused(officer(''), ID.CALL_ID_BLANK);

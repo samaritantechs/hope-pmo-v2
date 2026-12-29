@@ -248,8 +248,8 @@
 
      "so then ill give cs agents thier IDs and prevent their sign in without ID"                 -- the owner, 26 Dec 2026
 
-   Customer service is one access code for all its agents. Once the admin has named such a role in Settings, the server lets nobody in with the code alone: it answers the
-   sign-in with its words and the flag `needId`, and the person types their own staff ID in the box this draws under the code box. The page then sends ONE text where the
+   Customer service is one access code for all its agents. Once the admin has named such a role in Settings (or switched it on for EVERYBODY, handbook
+   Part 357), the server lets nobody who is asked in with the code alone: it answers the sign-in with its words and the flag `needId`, and the person types their own staff ID in the box this draws under the code box. The page then sends ONE text where the
    code always went: the code, the mark "~" and the staff ID (join and split: the twins of joinCred and splitCred in own-id.js, held equal by test/own-id.test.mjs). The
    page keeps that pair where it kept the code, so every later request carries it and nothing else on a page changes.
 
@@ -262,8 +262,8 @@
    ES5-plain, like the rest of this file. */
 (function () {
   var SEP = '~', FLAG = 'hopeIdAsk';
-  var NOTE = 'Staff ID yako mwenyewe. Inahitajika kwa msimbo unaotumiwa na watu wengi tu (mfano Customer Service); msimbo ukiwa wako peke yako, acha wazi. '
-    + '/ Your own staff ID. Needed only for a code that several people share (for example Customer Service); if the code is yours alone, leave this empty.';
+  var NOTE = 'Staff ID yako mwenyewe. Ukiwa huijui, muulize GMO wako au PMO Data. '
+    + '/ Your own staff ID. If you do not know it, check with your GMO or PMO Data.';
   function idKey(v) { return String(v == null ? '' : v).trim().toUpperCase().replace(/\s+/g, ''); }
   function join(code, id) { var c = String(code == null ? '' : code).trim(), k = idKey(id); return c && k ? c + SEP + k : c; }
   function split(text) {

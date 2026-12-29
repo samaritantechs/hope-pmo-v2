@@ -1764,13 +1764,18 @@ var SETTINGS_GROUPS = [
      refusal and not by the form.
      AND WHO SHARES ONE CODE (handbook Part 334; api/_lib/own-id.js). "so then ill give cs agents thier IDs and prevent their sign in without ID" (the owner, 26 Dec 2026). The second row
      names the roles whose people all use one access code (customer service): once a role is typed there, nobody of it signs in with the code alone, in HOPE Calls or in the system. It is
-     EMPTY until the admin types a role, so nobody is kept out before their staff IDs are given; the server refuses a name that is no role, so a typing slip is never a silent nothing. */
+     EMPTY until the admin types a role, so nobody is kept out before their staff IDs are given; the server refuses a name that is no role, so a typing slip is never a silent nothing.
+     AND EVERYBODY (handbook Part 357; "from now on everyone uses their staff ID and those who fail to do do are told to check with their GMO or PMO Data": the owner, 29 Dec 2026). The third box
+     is a plain Yes or No, No until the admin chooses Yes: then every sign-in to HOPE Calls and the system, the admin's own aside, carries a staff ID HR holds and has not switched off. */
   { id:'callStaffId', title:'HOPE Calls: nani anaingia na Staff ID / Who signs in with a staff ID', sub:'maafisa wa field huingia nayo daima / field officers always do',
     fields:[
       { key:'CALL_ID_ROLES', label:'Wadhifa wa viongozi wanaolazimika kuweka Staff ID / Leader roles that must type their staff ID', type:'text', dflt:'MANAGER, BRANCH MANAGER',
         note:'Wadhifa (tenganisha kwa mkato) wanaotakiwa kuingia HOPE Calls na Staff ID yao iliyo kwenye Wafanyakazi (HR). Wakiandika isiyo sahihi, au wasiandike wakati HR ina kadi yenye jina lao, wanaambiwa waangalie na GMO wao. Asiye na kadi ya jina lake anaingia kama zamani. Wazi = MANAGER, BRANCH MANAGER; dashi (-) = hakuna mtu. / Roles (comma list) asked to sign in to HOPE Calls with the staff ID HR staff data holds. A wrong ID, or none while HR holds a card under their name, is told to check with their GMO. With no card under their name they sign in as before. Blank = MANAGER, BRANCH MANAGER; a dash (-) = nobody.' },
       { key:'OWN_ID_ROLES', label:'Wadhifa wenye msimbo mmoja wa pamoja: kila mtu huingia na Staff ID yake / Roles that share one code: each person signs in with their own staff ID', type:'text', dflt:'',
         note:'Wadhifa (tenganisha kwa mkato) ambao watu wake wote hutumia msimbo mmoja, mfano CUSTOMER SERVICE. Ukiuandika hapa, hakuna wa wadhifa huo anayeingia kwa msimbo peke yake: kila mmoja huandika msimbo NA Staff ID yake iliyo kwenye Wafanyakazi (HR), kwenye HOPE Calls na kwenye mfumo. Asiye na Staff ID, au mwenye isiyo sahihi au iliyozimwa, haingii: huambiwa aipate kwa HR. Uandike BAADA ya kuwapa Staff ID zao, na kama Nafasi na ruhusa inavyouita wadhifa; jina lisilo la wadhifa hukataliwa. Wazi = hakuna mtu, kama ilivyokuwa. Mwenye ruhusa ya Mipangilio haulizwi kamwe. / Roles (comma list) whose people all use one access code, for example CUSTOMER SERVICE. Once a role is typed here, nobody of that role signs in with the code alone: each person types the code AND their own staff ID from HR staff data, in HOPE Calls and in the system. With no staff ID, a wrong one, or one HR has switched off, they are not let in: they are told to get it from HR. Type it AFTER you have given them their staff IDs, and as Roles & access spells the role; a name that is no role is refused. Blank = nobody, as it was. Whoever can open Settings is never asked.' },
+      { key:'STAFF_ID_EVERYONE', label:'Kila mtu aingie na Staff ID yake / Everyone signs in with their own staff ID', type:'select', dflt:'',
+        options:[['', 'Hapana / No'], ['YES', 'Ndiyo / Yes']],
+        note:'Ndiyo: hakuna anayeingia HOPE Calls wala kwenye mfumo bila Staff ID iliyo kwenye Wafanyakazi (HR) na isiyozimwa, awe na msimbo wake, wa timu au wa pamoja; asiye nayo anaambiwa aulize GMO wake au PMO Data. Andika kwanza jina la PMO Data kwenye kadi "Claudian-PMO: nani wa kuuliza msimbo". Anayefungua Settings haulizwi kamwe. / Yes: nobody signs in to HOPE Calls or the system without a staff ID that is on HR staff data and not switched off, whether their code is their own, a team\'s or a shared one; anyone without it is told to ask their GMO or PMO Data. First type PMO Data\'s name in the card "Claudian-PMO: Whom to ask for a code". Whoever opens Settings is never asked.' },
     ] },
   /* THE RECOMMENDATIONS' BOXES (handbook Part 265, item 17 of the 12 Dec order): the weakness boxes the Recommendations tab offers. One line, boxes separated by a semicolon; blank = the twelve
      built-in boxes. The words of a box are kept on each entry as they were shown, so a box renamed here is a new box and earlier entries keep their words. */
@@ -1954,13 +1959,23 @@ var SETTINGS_GROUPS = [
     ] },
 ];
 
+/* A YES-OR-NO BOX OF A SETTINGS CARD: a stored ON, TRUE or 1 reads as Yes, a stored NO, OFF, FALSE, 0 or blank as No (own-id.js readsAsEveryone reads it the same way). */
+function settingsSelect_(f, stored){
+  var cur = String(stored == null ? '' : stored).trim().toUpperCase();
+  if (/^(ON|TRUE|1)$/.test(cur)) cur = 'YES';
+  if (/^(NO|OFF|FALSE|0)$/.test(cur)) cur = '';
+  return '<select id="cfg_' + f.key + '">' + f.options.map(function(o){
+    return '<option value="' + o[0] + '"' + (o[0] === cur ? ' selected' : '') + '>' + o[1] + '</option>';
+  }).join('') + '</select>';
+}
+
 function settingsGroupCard_(g, rows){
   var html = '<div class="card"><div class="card-h">' + esc(g.title)
     + (g.sub ? '<span class="sub">' + esc(g.sub) + '</span>' : '') + '</div><div class="cleanbox">'
     + g.fields.map(function(f){
-        return '<div class="fld"><label>' + f.label + '</label>'
-          + '<input type="' + (f.type||'text') + '" id="cfg_' + f.key + '" value="'
-          + esc(settingVal(rows, f.key, f.dflt)) + '">'
+        var box = f.type === 'select' ? settingsSelect_(f, settingVal(rows, f.key, f.dflt))
+          : '<input type="' + (f.type||'text') + '" id="cfg_' + f.key + '" value="' + esc(settingVal(rows, f.key, f.dflt)) + '">';
+        return '<div class="fld"><label>' + f.label + '</label>' + box
           + (f.note ? '<div class="fldnote">' + f.note + '</div>' : '') + '</div>';
       }).join('')
     + (g.preview ? '<div class="fldnote" id="cfgPreview_' + g.id + '"></div>' : '')

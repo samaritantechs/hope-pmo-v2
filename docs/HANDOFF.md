@@ -21397,3 +21397,23 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 
 **7. Checked.** `npm test` (new tests: a page's ask locks nothing and the timer's does; a change before four locks nothing of last week; no screen module asks); the browser checks `portal-bonus-lock` (the arrows lock nothing, the timer does), `portal-weekly-bonus`, `portal-points`. **Not tried on the live sites' data.**
 
+
+## Part 357 -- "from now on everyone uses their staff ID": one switch in Settings, and the refusals name the GMO or PMO Data (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A234). "I want to grant view only hrstaff data tab to role PMO-DATA, so that from now on everyone uses their staff ID and those who fail to do do are told to check with their GMO or PMO Data" (the first name given with it is left out of the repository on purpose).
+
+**2. What is built.**
+- **One Settings row, `STAFF_ID_EVERYONE`, OFF until the admin turns it on** (`api/_lib/own-id.js`; a third box, Yes or No, on the card *Who signs in with a staff ID*; `settingSet` takes yes or no only). While it is on, a personal code and a team code are asked for a staff ID that HR staff data holds and has not switched off: at the portal (the sign-in and every door) and at HOPE Calls (leaders and officers). Whoever can open Settings and a lost phone's code are never asked. The second box (a code several people share) keeps its own rule and words.
+- **What the ID marks.** For a shared code it is WHO ASKS (Part 334, unchanged). For everybody else it only says who signed in: the request screens keep their own rules (the handset proof for a team code, Part 332; the linked card for a personal code) and the portal writes no ID on any code. The record of what a team code changes names the person HR holds for the ID, then the code's name (`api/_lib/audit.js`).
+- **The words.** Every refusal sends the person to their GMO or PMO Data, in both languages, with PMO Data's first name added from the Settings row `CLAUDIAN_CONTACT_PMO_DATA` when the owner has typed it (`api/_lib/contacts.js`, so that the sign-in can name the person without loading the helper). No name is in any file.
+- **The phone.** HOPE Calls' boot answers `askStaffId` while the switch is on; the page then keeps the code and the ID together for the switch to the system, and a kept code with no ID in it is fetched again (`portalCode`, officers included).
+- The upload page keeps a code only: when the door asks for a staff ID it says to sign in on the first page.
+- The helper's cards and ready answers say all of it, in the staff's words.
+
+**3. Cost.** Nothing on `/api/upload`. On `/api/call` nothing is read on a sync, a list or the bell: boot's one settings query asks one more key; a leader's failing sign-in's one settings query asks two more keys; an officer's refusal reads the rule's rows through the half-minute memo (one read, only when somebody is turned away); the switch to the system reads that memo for an officer's handset that carries a staff ID. On the portal a team code now costs the same half-minute memo as everybody else (one small read for each server process each half minute).
+
+**4. What a chat keeps.** `/api/upload` is never asked; a lost phone and a holder of Settings are never asked; a new door a person opens with a code asks `requireOwnId`; the first name stays out of the repository.
+
+**5. For the owner, in this order.** (a) Roles & access: tick *HR staff data* for PMO-DATA. It is view-only for them (no New button, no card opens), and it shows, and exports, the phone, bank account and birth date of the staff of the zones their access code covers (a code with no teams listed covers every zone). (b) Settings, *Claudian-PMO: Whom to ask for a code*: PMO Data's first name. (c) Settings, *Who signs in with a staff ID*, third box: Yes. From then on nobody who is not on HR staff data, or is marked Inactive there, gets in; an open portal tab is signed out at its next request; a phone already in HOPE Calls is asked at its next sign-in.
+
+**6. Checked.** `npm test`; the browser check `shared-code-staff-id` (the card and the sign-in). **Not tried on the live sites' data:** a chat has no access code.

@@ -46,9 +46,9 @@ export default withApi(async (req, res) => {
   await requireLinkAllowed(supabase, user, evidenceOf(req));
   const admin = isAdminUser(user);
   /* A CODE THAT SEVERAL PEOPLE SHARE IS SIGNED IN WITH EACH PERSON'S OWN STAFF ID (own-id.js, handbook Part 334): "prevent their sign in without ID"
-     -- the owner, 26 Dec 2026. A role the admin named in Settings is refused HERE, beside the web-link rule and before anything else is read, when no
-     staff ID came with the code, or one HR does not hold or has switched off, in words every sign-in box shows (401, `needId`). Nobody named, nobody is
-     asked: one small settings read, kept half a minute. */
+     -- the owner, 26 Dec 2026; and EVERYBODY once the admin switches it on (Part 357): "from now on everyone uses their staff ID". Whoever is asked is
+     refused HERE, beside the web-link rule and before anything else is read, when no staff ID came with the code, or one HR does not hold or has switched
+     off, in words every sign-in box shows (401, `needId`). Nobody named and the switch off, nobody is asked: one small settings read, kept half a minute. */
   await requireOwnId(supabase, user);
   /* WHOSE ZONE, beside the name ("MARK II - \"LAKE ZONE\"") -- see _lib/zone.js for the rule.
      Asked for by the sign-in alone (?zone=1): the page's version checks call this route every
@@ -106,9 +106,10 @@ export default withApi(async (req, res) => {
     teamCount: user.teams ? user.teams.length : null,
     // A view-only code: the page does not offer, and does not quietly ask for, anything that writes (the Teams & Staff screen's leaders sync).
     readOnly: !!user.readOnly,
-    // A code that several people share, signed in with this person's own staff ID (own-id.js): the page then keeps the pair it sent (brand.js HOPEId), and the
-    // name beside the sign-in is the PERSON's, as HR holds it for that staff ID (for showing, never for finding, as linkedName is). Only then.
-    ...(user.ownId ? { ownId: true, ...(user.person && user.person.name ? { name: user.person.name } : {}) } : {}),
+    // Signed in with a staff ID (own-id.js: a shared code's `ownId`, or `staffId` once everybody is asked, handbook Part 357): the page then keeps the pair it sent
+    // (brand.js HOPEId). The name beside the sign-in is the PERSON's, as HR holds it for that staff ID, where the code names nobody (a shared code, a team's
+    // code); a person's own code keeps its name. For showing, never for finding, as linkedName is.
+    ...(user.ownId || user.staffId ? { ownId: true, ...((user.ownId || user.teamCode) && user.person && user.person.name ? { name: user.person.name } : {}) } : {}),
     ...(zoneAsked ? await zoneAsked : {}),   // zone: 'LAKE ZONE' or '', zones: [...] -- only when asked
     ...(starsAsked ? await starsAsked : {}), // stars: 1-5 or null, starsPct: a number or null -- only when asked, never for the admin
     tabs,

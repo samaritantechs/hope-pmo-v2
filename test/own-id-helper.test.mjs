@@ -88,21 +88,20 @@ test('every key of the two cards is a phrase, and no other card holds one (a key
   for (const gone of ['lazimish', 'own_staff_id', 'msimbo_mmoja', 'watu_wengi']) assert.ok(!all.includes(gone), gone + ' rode on an unrelated question and is not a key');
 });
 
-test('WHAT THE STAFF\'S CARD SAYS IS WHAT THE DOORS DO: the code and the person\'s own Staff ID, in HOPE Calls and on the portal; no ID, a wrong one, a switched-off one are not let in; HR gives it', () => {
+test('WHAT THE STAFF\'S CARD SAYS IS WHAT THE DOORS DO: the code and the person\'s own Staff ID, in HOPE Calls and on the portal; no ID, a wrong one, a switched-off one are not let in; ask the GMO or PMO Data', () => {
   const t = card(STAFF_CARD).text;
-  for (const part of [/A code several people share/, /once the Admin sets it/, /signs in with the code AND their own HR Staff ID/, /in HOPE Calls and on the portal/, /a Staff ID box shows under the code/,
-    /No ID, a wrong one or one HR switched off: not let in/, /Get yours from HR/, /Request screens then know you: no name to pick/]) assert.ok(part.test(t), 'says ' + part);
+  for (const part of [/A code several people share/, /once the Admin sets it/, /or any code if all are asked/, /signs in with the code AND their own HR Staff ID/, /in HOPE Calls and on the portal/, /a Staff ID box shows under the code/,
+    /No ID, a wrong one or one HR switched off: not let in/, /Ask your GMO or PMO Data/, /On a shared code, requests need no name/]) assert.ok(part.test(t), 'says ' + part);
   // "No ID, a wrong one or one HR switched off": the rule's three refusals, and only those three
   assert.deepEqual(Object.keys(OWN.OWN_ID_WORDS), ['blank', 'unknown', 'inactive']);
-  // "Get yours from HR": what the person is told at the door sends them to HR, in both languages
-  for (const w of [OWN.OWN_ID_BLANK, OWN.OWN_ID_UNKNOWN]) assert.ok(/ipate kwa HR/.test(w) && /get it from HR/.test(w), 'the door says HR: ' + w.slice(0, 40));
-  assert.ok(/Wasiliana na HR/.test(OWN.OWN_ID_INACTIVE) && /Contact HR/.test(OWN.OWN_ID_INACTIVE));
+  // "Ask your GMO or PMO Data": what the person is told at the door sends them there, in both languages (the owner, 29 Dec 2026)
+  for (const w of [OWN.OWN_ID_BLANK, OWN.OWN_ID_UNKNOWN, OWN.OWN_ID_INACTIVE]) assert.ok(/GMO wako au PMO Data/.test(w) && /check with your GMO or PMO Data/i.test(w), 'the door says GMO or PMO Data: ' + w.slice(0, 40));
   // "once the Admin sets it": nobody is named until a role is typed
   assert.deepEqual(OWN.parseOwnIdRoles(''), []);
   // "in HOPE Calls and on the portal": the portal's doors ask the rule in one place, and HOPE Calls' sign-in in its own words
   assert.ok(/await requireOwnId\(supabase, user\);/.test(read('api', '_lib', 'auth.js')), 'the portal\'s doors ask the rule');
   assert.ok(/await requireOwnId\(supabase, user\);/.test(read('api', 'me.js')), 'and so does the sign-in itself');
-  assert.ok(/if \(rule\.shared\) throw new Error\(ownIdWordsFor_\(typedFault\)\);/.test(read('api', '_lib', 'call-core.js')), 'HOPE Calls refuses a shared code in the rule\'s own words');
+  assert.ok(/if \(rule\.shared\) throw new Error\(withPmoName\(ownIdWordsFor_\(typedFault\), rule\.pmo\)\);/.test(read('api', '_lib', 'call-core.js')), 'HOPE Calls refuses a shared code in the rule\'s own words');
   // "a Staff ID box shows under the code": the two portal sign-ins carry the hook the one box is drawn under, and HOPE Calls has its own box
   assert.ok(/<input id="code" placeholder="Access code" autocomplete="off" data-secret data-own-id>/.test(read('public', 'app.html')));
   assert.ok(/<input id="code" placeholder="Weka msimbo \/ Enter code" autocomplete="off" data-secret data-upper data-own-id>/.test(read('public', 'home.html')));
@@ -113,15 +112,15 @@ test('WHAT THE STAFF\'S CARD SAYS IS WHAT THE DOORS DO: the code and the person\
 
 test('WHAT THE ADMIN\'S CARD SAYS IS WHAT SETTINGS DOES: the second box of the card "Who signs in with a staff ID", blank = nobody, a name that is no role refused, whoever holds Settings never asked', () => {
   const t = card(ADMIN_CARD).text;
-  for (const part of [/Settings, card "Who signs in with a staff ID", second box/, /name the roles that share ONE code/, /after their people have Staff IDs/, /the code plus their own Staff ID \(HOPE Calls and portal\)/,
-    /none, unknown or inactive: refused, sent to HR/, /A non-role name is refused/, /Blank = nobody/, /Admins are never asked/]) assert.ok(part.test(t), 'says ' + part);
+  for (const part of [/Settings, card "Who signs in with a staff ID": second box names the roles that share ONE code/, /after their people have Staff IDs/, /third box Yes: all/, /code \+ own Staff ID \(HOPE Calls, portal\)/,
+    /none, unknown or inactive: refused, sent to GMO or PMO Data/, /A non-role is refused/, /Blank = nobody/, /Admins are never asked/]) assert.ok(part.test(t), 'says ' + part);
   const admin = read('public', 'mod', 'admin.js');
   // the card's own name, and the box is its SECOND field, empty by default
   const at = admin.indexOf("{ id:'callStaffId', title:'HOPE Calls: nani anaingia na Staff ID / Who signs in with a staff ID'");
   assert.ok(at > 0, 'the Settings card is named as the helper names it');
   const block = admin.slice(at, admin.indexOf("{ id:'recommendations'", at));
-  const first = block.indexOf("key:'CALL_ID_ROLES'"), second = block.indexOf("key:'OWN_ID_ROLES'");
-  assert.ok(first > 0 && second > first, 'the roles that share one code are the card\'s second box');
+  const first = block.indexOf("key:'CALL_ID_ROLES'"), second = block.indexOf("key:'OWN_ID_ROLES'"), third = block.indexOf("key:'STAFF_ID_EVERYONE'");
+  assert.ok(first > 0 && second > first && third > second, 'the roles that share one code are the card\'s second box, and the switch for everybody is its third');
   assert.ok(/\{ key:'OWN_ID_ROLES', label:'[^']*', type:'text', dflt:'',/.test(block), 'and the box is empty until the admin types a role');
   assert.equal(OWN.OWN_ID_KEY, 'OWN_ID_ROLES');
   // "Blank = nobody": an empty box and a dash both name nobody
@@ -132,23 +131,23 @@ test('WHAT THE ADMIN\'S CARD SAYS IS WHAT SETTINGS DOES: the second box of the c
   // "A non-role name is refused": the server says which name and that nothing was saved
   const core = read('api', '_lib', 'portal-core.js');
   assert.ok(/if \(p\.key === OWN_ID_KEY\) \{/.test(core) && /There is no role called: /.test(core) && /Type the role as Roles & access spells it\. Nothing was saved\./.test(core));
-  // "Admins are never asked": whoever holds Settings, a team code and a lost phone's code are never asked; a customer service sign-in is
+  // "Admins are never asked": whoever holds Settings and a lost phone's code are never asked; a customer service sign-in is
   assert.equal(OWN.ownIdAsked({ role: 'ADMIN', tabs: ['settings', 'dashboard'] }), false);
   assert.equal(OWN.ownIdAsked({ role: 'OPERATIONS', tabs: ['settings'] }), false, 'a role that Settings is ticked for is never asked either');
   assert.equal(OWN.ownIdAsked({ role: 'CUSTOMER SERVICE', tabs: ['dashboard'] }), true);
-  assert.equal(OWN.ownIdAsked({ role: 'FIELD OFFICER', tabs: [], teamCode: true }), false);
+  assert.equal(OWN.ownIdAsked({ role: 'FIELD OFFICER', tabs: [], teamCode: true }), true, 'a team\'s code can be asked by the switch for everybody (Part 357), never by the second box');
 });
 
 test('THE THREE OLDER CARDS THIS CHANGE REWORDS ARE EXACTLY AS LONG AS THEY WERE, and each says the new true thing', () => {
   const was = { 'calls-leader-staff-id-box': 370, 'hr-request-name-missing': 380, 'admin-team-code-handsets': 368 };
   for (const [id, n] of Object.entries(was)) assert.equal(card(id).text.length, n, id + ' is ' + card(id).text.length + ' characters: its length decides which third card rides with it');
-  // HOPE Calls' leader sign-in: a manager types theirs, and so does a person on a code several people share
-  assert.ok(/a manager types their own HR Staff ID, as do those on a shared code; others may leave it empty/.test(card('calls-leader-staff-id-box').text));
+  // HOPE Calls' leader sign-in: a manager types theirs, and so does a person on a code several people share; everybody else once all are asked
+  assert.ok(/a manager types their own HR Staff ID, as do those on a shared code; others may leave it empty unless all are asked/.test(card('calls-leader-staff-id-box').text));
   // the request screens: customer service picks a name only while it signs in with the code alone
   assert.ok(/Admins pick a name; Customer service too unless it signed in by Staff ID\./.test(card('hr-request-name-missing').text));
   // who signs in to HOPE Calls with what
-  assert.ok(/leaders with an access code \(managers, shared codes: Staff ID also\)/.test(card('admin-team-code-handsets').text));
-  assert.ok(/needs 4\+ letters or digits/.test(card('admin-team-code-handsets').text), 'and what it said of a team code still stands');
+  assert.ok(/leaders with an access code \(managers, shared codes, all if asked: Staff ID also\)/.test(card('admin-team-code-handsets').text));
+  assert.ok(/needs 4\+ letters or digits; two teams cannot share one/.test(card('admin-team-code-handsets').text), 'and what it said of a team code still stands');
 });
 
 test('THE READY ANSWERS (the helper with the AI off): one for everybody, one for the holders of Settings, each found from its own question and never offered to the wrong person', () => {
@@ -171,14 +170,15 @@ test('THE READY ANSWERS (the helper with the AI off): one for everybody, one for
   }
   // what they say is what the code does (the same facts as the cards, in both languages)
   assert.ok(/msimbo na Staff ID yao wenyewe, kwenye HOPE Calls na portal/.test(s.sw.a) && /type the code and their own Staff ID, in HOPE Calls and on the portal/.test(s.en.a));
-  assert.ok(/ipate kwa HR \(afisa: muulize GMO wako\)/.test(s.sw.a) && /get it from HR \(an officer: ask your GMO\)/.test(s.en.a), 'HR for a shared code, the GMO for an officer: what each door says');
+  assert.ok(/muulize GMO wako au PMO Data/.test(s.sw.a) && /ask your GMO or PMO Data/.test(s.en.a), 'what each door says (the owner, 29 Dec 2026)');
   assert.ok(/kisanduku cha pili/.test(a.sw.a) && /the second box/.test(a.en.a));
+  assert.ok(/Kisanduku cha tatu, Ndiyo: wote/.test(a.sw.a) && /Third box, Yes: everyone/.test(a.en.a), 'and the switch for everybody is the third');
   assert.ok(/BAADA ya kuwapa watu wake Staff ID/.test(a.sw.a) && /AFTER giving its people their Staff IDs/.test(a.en.a), 'the order of the two steps: the IDs first');
   assert.ok(/wazi = hakuna mtu/.test(a.sw.a) && /blank = nobody/.test(a.en.a));
   assert.ok(/anayefungua Settings haulizwi/.test(a.sw.a) && /whoever opens Settings is never asked/.test(a.en.a));
   // the leader sign-in's older answer names the shared code beside the manager
-  assert.ok(/Meneja aandike yake \(na mtu wa msimbo wa pamoja pia\); wengine ni hiari/.test(box.sw.a));
-  assert.ok(/A manager types theirs \(so does a shared code's person\); for others it is optional/.test(box.en.a));
+  assert.ok(/Meneja aandike yake \(na mtu wa msimbo wa pamoja pia\); wengine ni hiari mpaka Admin awatake wote/.test(box.sw.a));
+  assert.ok(/A manager types theirs \(so does a shared code's person\); for others it is optional until the Admin asks everyone/.test(box.en.a));
 });
 
 test('THE TWO NEW READY ANSWERS TAKE NO QUESTION THAT IS NOT THEIRS: every known question, put to four kinds of person without them and with them, gets the answer it got and is offered neither', () => {
