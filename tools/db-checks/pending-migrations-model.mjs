@@ -53,6 +53,7 @@ export const FILES = [
   { n: '135', file: 'RUN-ME-135-car-records.sql', makes: ['column fleet_logs.details', 'column fleet_logs.status', 'column fleet_logs.repair_cost', 'column fleet_logs.closed_by', 'column fleet_logs.closed_at', 'table fleet_fuel_cards', 'function fleet_card_spend'] },
   { n: '137', file: 'RUN-ME-137-phone-data-use.sql', makes: ['table phone_data_use'] },
   { n: '138', file: 'RUN-ME-138-bonus-week-lock.sql', makes: ['table bonus_weeks'] },
+  { n: '139', file: 'RUN-ME-139-own-ladders.sql', makes: ['table settings_before_139'] },
 ];
 
 /** Every object named above, in file order. */

@@ -21298,6 +21298,21 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 
 **Checked.** `npm test` (seven new tests in `test/bonus-lock.test.mjs`; two older ones now carry the week's files, since last week is worked out from them; the screen suite draws the two new sentences of the card); `tools/browser-checks/portal-bonus-lock.mjs`.
 
+## Part 352, addendum 3 -- five roles get their own ladders (29 Dec 2026)
+
+> "all these should be their own ladder and not saying - half" (with each role's figures pasted) -- the owner
+
+- `db/RUN-ME-139-own-ladders.sql` (the owner's to run) writes own ladders for CREDIT ANALYST, RECOVERY OFFICER, EXPECTED OFFICER, BIKE OFFICER and PMO COLLECTION with the pasted figures,
+  keeping any activity condition a level already had. With ladders of their own, no role of the three PMO units reads "half" (the half rule stays in the code for a role with none).
+- It writes only the ladders setting, only when last week is already locked (so a finished week is never scored again), keeps a copy (`settings_before_139`) and gives an undo line.
+  Its answer says DONE or NOT DONE, then each role's points money, accommodation and the two together.
+- **Open (ledger A229):** "most earned from manager to bike should all be max 50k" reads against that answer: the table's *Most in a week* adds accommodation to the points money, so
+  which of the two comes down is asked of the owner, not chosen.
+- Checked: `test/own-ladders-sql.test.mjs`; `tools/db-checks/own-ladders.mjs` on a PostgreSQL from `db/schema.sql` (not locked: nothing changes; locked: the five ladders read as
+  pasted through `pointsLaddersOf`, every other ladder and setting as before, the condition kept, the undo restores); `tools/paste-checks/typed-paste.mjs`.
+- **Run on 29 Dec:** the owner's answer was DONE; the five read as pasted (up to 50,000; RECOVERY OFFICER up to 25,000).
+- `db/RUN-ME-109` lists RUN-ME-139 by the table it keeps (`settings_before_139`), now twenty-six rows. The table is made even on a NOT DONE answer, and the row's words say so.
+
 ## Part 353 -- "The language button should be vice versa": it names the language a press gives (29 Dec 2026)
 
 **The order (29 Dec):** "The language button should be vice versa - when system is in swahili then user should see EN and vice versa".
