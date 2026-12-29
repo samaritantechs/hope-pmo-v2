@@ -21429,3 +21429,15 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **5. For the owner, in this order.** (a) Roles & access: tick *HR staff data* for PMO-DATA. It is view-only for them (no New button, no card opens), and it shows, and exports, the phone, bank account and birth date of the staff of the zones their access code covers (a code with no teams listed covers every zone). (b) Settings, *Claudian-PMO: Whom to ask for a code*: PMO Data's first name. (c) Settings, *Who signs in with a staff ID*, third box: Yes. From then on nobody who is not on HR staff data, or is marked Inactive there, gets in; an open portal tab is signed out at its next request; a phone already in HOPE Calls is asked at its next sign-in.
 
 **6. Checked.** `npm test`; the browser check `shared-code-staff-id` (the card and the sign-in). **Not tried on the live sites' data:** a chat has no access code.
+
+## Part 358 -- "Why isnt early col not filled": a week locked before the column existed shows it from that week's initial sheets (29 Dec 2026)
+
+**1. The question** (29 Dec; ledger A236). "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted their average - in accomodation".
+
+**2. Why it was blank.** The Early Col column went live around midday on 29 Dec (Part 355). A week locked before that was kept without the figure, and Part 355 left it blank. The open week and any week locked since carry it.
+
+**3. What is built.** A locked week whose rows carry no Early Col reads it from that week's initial expected sheets, Monday to Friday, with the corrections register: the leader's teams added up, collected over expected, the same reading as the open week. It shows on the Accommodation list, its Excel and drawer, and the leader's own card. **Shown only:** Met, the amount, the other three figures and the benchmark stay as they were locked, and nothing is written. A read that fails leaves the column blank, never 0, and is not remembered.
+
+**4. Cost.** A locked week without the figure costs one more read of the initial sheets, kept a minute. Nothing on `/api/upload` or `/api/call`.
+
+**5. Checked.** `npm test` (a new test: the figure appears, nothing else moves, the card says the same, a failing read is blank). **Not tried on the live sites' data:** a chat has no access code.
