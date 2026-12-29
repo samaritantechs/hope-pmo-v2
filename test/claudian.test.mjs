@@ -136,8 +136,8 @@ test('THE INSTRUCTIONS TO THE MODEL carry every one of the owner\'s rules, and n
   // assessment is (the loan system's own stages), that what a loan word means is always explained, and that the answer is in the language the question is written in: about 1,750 characters
   // more, in the same cached front (read at a tenth of the price). 13,200 until Part 201 (3 Dec, the second reader's findings): the SMS button on the customer's sheet was taught as a card whose keys
   // cannot tell WHICH screen's SMS button a question is about, so one line in the front says what the button is and where (HOPE Calls, the customer's sheet): about 290 characters more,
-  // in the same cached front. 13,500 is the ceiling now.
-  assert.ok(p.length < 13500, 'the front of every request stays small: ' + p.length);
+  // in the same cached front. 13,500 until Part 348: the screens speak one language now, so the front says which of the two names to give (about 150 characters). 13,700 is the ceiling now.
+  assert.ok(p.length < 13700, 'the front of every request stays small: ' + p.length);
   assert.match(p, /HOPE Calls: an SMS button on a customer's sheet[^]*opens the phone's message app with the payment steps[^]*the officer presses send, the system sends nothing\./, 'the SMS button on the customer\'s sheet is known to the model, with where it is');
   assert.match(p, /Loan products by size: Max loan TZS 1,000,000 to 10,000,000; Medium loan TZS 500,000 to 1,000,000; Small loan TZS 200,000 to 500,000\. A question about Max, Medium or Small loans is about HOPE's own loans: answer it\./, 'the loan sizes are known to the model, and a question about them is not refused');
   assert.match(p, /a small red circle with a d = a demand notice was issued for that REF \(it is not D\.C or D\.S\); a small red \+ in a circle = Extra followup/, 'the two marks are known to the model');

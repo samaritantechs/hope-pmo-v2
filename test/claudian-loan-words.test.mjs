@@ -13,6 +13,7 @@
    WHAT IS HELD HERE: the front the model always has says how a loan is made and what the assessment is, in ONE set of words with the ready answer; what a loan word means is always explained
    and never refused; the question's own language is worked out in code (questionLang) and said on the line above the question, and the lines the system adds after the model's words follow it;
    the ready answer answers the question typed the ways people type it, with the AI off; the card says what the phone really shows. The staff in these tests are made up. */
+import { blockIn, loadCutter } from '../tools/language-cut/build.mjs';
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -126,18 +127,21 @@ test('ONE SET OF WORDS: the glossary line and the English ready answer are made 
   assert.ok(ENTRY.sw.a.length <= 420 && ENTRY.en.a.length <= 420, 'a ready answer stays short');
 });
 
-test('THE CARD SAYS WHAT THE PHONE REALLY SHOWS: an applicant found by Search reads Maombi with the loan system\'s stage, and the sheet has the pin and the comment box for such a row too', () => {
+test('THE CARD SAYS WHAT THE PHONE REALLY SHOWS: an applicant found by Search reads Applications (Maombi on a Swahili phone) with the loan system\'s stage, and the sheet has the pin and the comment box for such a row too', () => {
   for (const who of [OFFICER(), LEADER(), PORTAL(), PORTAL({ tabs: [] })]) assert.equal(K.cardAllowed(CARD, who), true, 'everybody may be sent it: ' + who.source);
   assert.deepEqual(CARD.tabs, []); assert.equal(CARD.where, 'both');
   const core = read('api/_lib/call-core.js');
   assert.ok(core.includes("unassigned: 'Maombi', assigned: 'Maombi', unassessed: 'Maombi', assessed: 'Maombi', pending_approval: 'Maombi',"), 'the five stages before approval read Maombi');
   assert.ok(core.includes("note: (STAGE_SEG[stage] || 'Mkopo') + ' \u00b7 ' + stage.replace(/_/g, ' ') + (amt ? ' \u00b7 TZS '"), 'the card\'s note is the segment, the stage and the amount');
   const page = read('public/call.html');
+  // Part 348: the card is English, so it says what an English phone shows there; the server's word is Swahili and the phone's cutter gives both
+  const CX = loadCutter(blockIn(page));
+  assert.equal(CX.cut('Maombi', 'en'), 'Applications'); assert.equal(CX.cut('Maombi', 'sw'), 'Maombi');
   const sheet = page.slice(page.indexOf("return '<div class=\"sheet-card\">'"), page.indexOf('function historyHtml(items){'));
   assert.ok(sheet.includes("+ locIcons_('C') + '</div>'") && sheet.indexOf("locIcons_('C')") < sheet.indexOf('(r.noBook'), 'the pin and the map stand on every sheet, a searched applicant\'s too');
   assert.ok(sheet.includes("'<div class=\"factrow\"><span>Hali / Status</span><b>' + esc(r.note || '') + '</b></div>'"), 'a row of no book shows its note (the stage)');
   assert.ok(sheet.includes('id="fuComment"') && sheet.includes('id="fuSave"'), 'and the comment box is on the sheet');
-  for (const w of ['unassigned', 'assigned to a field team', 'unassessed until done, then assessed', 'pending approval', 'approved', 'Maombi', 'pin the applicant\'s and guarantor\'s place', 'add a comment']) assert.ok(CARD.text.includes(w), 'the card says "' + w + '"');
+  for (const w of ['unassigned', 'assigned to a field team', 'unassessed until done, then assessed', 'pending approval', 'approved', 'reads Applications', 'pin the applicant\'s and guarantor\'s place', 'add a comment']) assert.ok(CARD.text.includes(w), 'the card says "' + w + '"');
 });
 
 /* =================================== the instructions =================================== */

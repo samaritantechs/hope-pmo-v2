@@ -1848,7 +1848,7 @@ var SETTINGS_GROUPS = [
         note:'Malipo yasiyo kizidisho cha hii huonekana Abnormal Payments. / A payment that is not a multiple of this is flagged there.' },
       { key:'CALL_MIN_SECS', label:'Sekunde za chini kuhesabu simu / Minimum seconds to count a call',
         type:'number', dflt:'5' },
-      { key:'CALL_EARLY_MAX_BEHIND', label:'Kesho: nyuma siku ngapi bado zaonekana / Kesho tab: max days behind still shown',
+      { key:'CALL_EARLY_MAX_BEHIND', label:'Kesho: nyuma siku ngapi bado zaonekana / Tomorrow tab: max days behind still shown',
         type:'number', dflt:'1' },
       { key:'CALL_CREDIT_MAX_PAID', label:'1-6: kiwango cha juu cha malipo / Count 1-6: upper paid limit',
         type:'number', dflt:'5' },

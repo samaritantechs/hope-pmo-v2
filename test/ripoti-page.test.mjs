@@ -231,11 +231,11 @@ test('CALL REPORTS, BY TEAM: the table draws the team\'s manager where it drew t
 test('THE HELPER IS TOLD THE SAME (the standing order of 1 Dec: a change staff see teaches Claudian-PMO in the same commit): the card, the glossary and the two ready answers say what Ripoti counts', async () => {
   const cards = read('api/_lib/claudian-cards-data.js');
   const card = cards.slice(cards.indexOf('id: "calls-count-and-reached"'), cards.indexOf('id: "calls-search-book"'));
-  assert.ok(card.includes("On the phone's Ripoti, the web's Call Reports and the Legal calls slide a call (Simu) is a customer talked to: a portfolio number spoken to longer than the minimum seconds"), 'the knowledge card');
+  assert.ok(card.includes("On the phone's Report, the web's Call Reports and the Legal calls slide a call is a customer talked to: a portfolio number spoken to longer than the minimum seconds"), 'the knowledge card');
   assert.ok(card.includes('Majaribio are all dials to portfolio numbers') && card.includes('Reached % is calls over portfolio numbers rung'));
   assert.ok(!card.includes('counts every number rung once a day'), 'the web tab is no longer told apart: it counts the same (23 Dec 2026)');
   const glossary = read('api/_lib/claudian-knowledge.js');
-  assert.ok(glossary.includes("A CALL (Simu) on the phone\\'s Ripoti, Call Reports and the calls slides is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day; Majaribio are all portfolio dials."), 'the glossary the model reads');
+  assert.ok(glossary.includes("A CALL on the phone\\'s Report, on Call Reports and on the calls slides is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day; Majaribio are all portfolio dials."), 'the glossary the model reads');
   assert.ok(glossary.includes('out of numbers rung (there: of portfolio numbers).'));
   // the glossary rides in the front of EVERY question: what was added for this is short (the card carries the detail), and the front keeps room under its ceiling
   const know = await import('../api/_lib/claudian-knowledge.js');
@@ -247,9 +247,9 @@ test('THE HELPER IS TOLD THE SAME (the standing order of 1 Dec: a change staff s
   const faq = read('api/_lib/claudian-faq.js');
   const leader = faq.slice(faq.indexOf("id: 'call-report'"), faq.indexOf('// ---- the portal, by screen ----'));
   assert.ok(leader.includes('Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku)') && leader.includes('Majaribio chini yake (kila upigaji kwa namba za portfolio)'), 'the leader\'s ready answer, Swahili');
-  assert.ok(leader.includes('Simu (customers talked to: portfolio numbers spoken to for longer than {minSecs} seconds, once a day), Majaribio under it (every dial to a portfolio number)') && leader.includes('Reached % is Simu out of the portfolio numbers rung.'), 'and English');
+  assert.ok(leader.includes('Calls (customers talked to: portfolio numbers spoken to for longer than {minSecs} seconds, once a day), Majaribio under it (every dial to a portfolio number)') && leader.includes('Reached % is Calls out of the portfolio numbers rung.'), 'and English');
   const reached = faq.slice(faq.indexOf("id: 'reached'"), faq.indexOf("id: 'percentages'"));
-  assert.ok(reached.includes('Kwenye Ripoti ya HOPE Calls, Call Reports na slaidi za simu inahesabiwa kwa namba za portfolio pekee') && reached.includes('On the Ripoti of HOPE Calls, on Call Reports and on the calls slides it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang.'));
+  assert.ok(reached.includes('Kwenye Ripoti ya HOPE Calls, Call Reports na slaidi za simu inahesabiwa kwa namba za portfolio pekee') && reached.includes('On the Report of HOPE Calls, on Call Reports and on the calls slides it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang.'));
   const data = bare(read('api/_lib/claudian-data.js'));
   assert.ok(data.includes("today customers talked to ' + talked(ofDay('pfCalls')) + ', portfolio dials ' + said(ofDay('pfDials'))"), 'the helper\'s own-calls line reads the report\'s own two figures');
   assert.ok(data.includes("const talked = v => (rk ? said(v) : 'not known');"), 'and never says a figure the report says is not known');

@@ -308,7 +308,7 @@ test('THE RECOMMENDATIONS TEACHING STATES THE CODE\'S OWN NUMBERS: the days the 
   // the Settings key the card is about, as the code names it, and the screen's own word for the group
   const ADMINJS = src('public/mod/admin.js'), RECOMMJS = src('api/_lib/recommendations.js');
   assert.match(RECOMMJS, /RECOMM_WEAKNESSES_KEY = 'RECOMMENDATION_WEAKNESSES'/); assert.match(ADMINJS, /key:'RECOMMENDATION_WEAKNESSES'/);
-  assert.match(card('admin-recomm-boxes'), /group Mapendekezo \/ Recommendations/); assert.match(ADMINJS, /title:'Mapendekezo \/ Recommendations'/);
+  assert.match(card('admin-recomm-boxes'), /group Recommendations,/); assert.match(ADMINJS, /title:'Mapendekezo \/ Recommendations'/);   // the card names it as an English screen does (Part 348)
   // a staff is never told of the write-off by what is taught here (the order of 30 Nov 2026)
   for (const text of [card('hr-recomm-log'), card('admin-recomm-boxes'), ...['recomm-log', 'recomm-needs'].flatMap(id => [ready(id).sw.q, ready(id).sw.a, ready(id).en.q, ready(id).en.a])]) {
     assert.deepEqual(findWords(text), [], 'a word of the write-off in the Recommendations teaching: ' + text.slice(0, 60));
@@ -472,8 +472,8 @@ test('THE TOP 50 ROLE SORTER TEACHING SAYS WHAT THE PAGE AND THE SERVER DO, and 
   assert.ok(HOAJS.includes('<label for="hoaLbRole">Cheo / Role</label>'), 'the page labels the dropdown Cheo / Role');
   assert.ok(HOAJS.includes("Vyeo vyote / All roles"), 'the page\'s first choice');
   assert.match(HOAJS, /\+ '<h3 style="margin:0;font-size:14px">' \+ HOA_LB_TITLE_ \+ '<\/h3>';\s*\n\s*if \(d && \(roles \|\| chosen\)\) \{/, 'the dropdown is drawn after the title');
-  assert.match(entry.en.a, /the Cheo \/ Role dropdown stands right after the title\. "All roles" is the usual list\./);
-  assert.match(entry.sw.a, /kisanduku cha Cheo \/ Role kiko mara baada ya kichwa\. "Vyeo vyote" ni orodha ya kawaida\./);
+  assert.match(entry.en.a, /the Role dropdown stands right after the title\. "All roles" is the usual list\./);
+  assert.match(entry.sw.a, /kisanduku cha Cheo kiko mara baada ya kichwa\. "Vyeo vyote" ni orodha ya kawaida\./);
   assert.match(card.text, /All roles is the list as before\./);
   // an officer is filed under the one word the system has for a team's sign-in
   const fo = /export const FIELD_OFFICER_ROLE = '([^']+)';/.exec(AUTH);
@@ -536,8 +536,8 @@ test('THE ACCOMMODATION SUPERVISING VIEW AND THE WITHHELD WEEK: the teaching say
   assert.deepEqual(gate[1].split(',').map(x => x.trim().replace(/'/g, '')), sup.tabs, 'the card goes to the holders the server answers');
   assert.deepEqual(sup.tabs, ['accomrep', 'pointsrep']); assert.deepEqual(rSup.tabs, sup.tabs);
   assert.match(sup.text, /a person who is not enrolled and holds the Accommodation or Points report \(the admin always\) sees every enrolled leader/);
-  assert.match(rSup.en.a, /If you are not enrolled and hold the Accommodation or Points report \(the admin always\), the Malazi \/ Accommodation tab shows you every enrolled leader/);
-  assert.match(rSup.sw.a, /Kama hujaandikishwa na una Ripoti ya malazi au ya pointi \(admin siku zote\), tab ya Malazi \/ Accommodation inakuonyesha kila kiongozi aliyeandikishwa/);
+  assert.match(rSup.en.a, /If you are not enrolled and hold the Accommodation or Points report \(the admin always\), the Accommodation tab shows you every enrolled leader/);
+  assert.match(rSup.sw.a, /Kama hujaandikishwa na una Ripoti ya malazi au ya pointi \(admin siku zote\), tab ya Malazi inakuonyesha kila kiongozi aliyeandikishwa/);
   assert.ok(ACCOMJS.includes("You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\\'s list."), 'the page\'s own sentence');
 
   // THE LAST FULL WEEK BY FINANCE'S LIST'S OWN ROWS: the page asks for the report with no week, the server reads no week as last full week, the leader's own tab judges

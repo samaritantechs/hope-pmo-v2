@@ -65,7 +65,7 @@ test('THE FOUR PERCENTAGES ARE THE CODE\'S OWN LINES BETWEEN THE LEVELS, each at
   const edges = t => [...t.matchAll(/(\d+)%/g)].map(m => Number(m[1]));
   // "under 50%", then "from 50%", "from 75%", "from 95%", "from 120%", then "100% is the average"
   for (const l of ['sw', 'en']) assert.deepEqual(edges(ENTRY[l].a), [50, 50, 75, 95, 120, 100], l + ': the numbers the answer states, in order');
-  assert.match(ENTRY.en.a, /Chini sana \(under 50%\), Chini \(from 50%\), Wastani \(from 75%\), Nzuri \(from 95%\), Bora \(from 120%\)/);
+  assert.match(ENTRY.en.a, /Very low \(under 50%\), Low \(from 50%\), Fair \(from 75%\), Good \(from 95%\), Excellent \(from 120%\)/);
   assert.match(ENTRY.sw.a, /Chini sana \(chini ya 50%\), Chini \(kuanzia 50%\), Wastani \(kuanzia 75%\), Nzuri \(kuanzia 95%\), Bora \(kuanzia 120%\)/);
   // and the code agrees, at each edge and just under it
   const lines = [[50, 2], [75, 3], [95, 4], [120, 5]];
@@ -87,13 +87,14 @@ test('THE FIVE WORDS ARE THE PAGES\' OWN, in their order: the phone\'s and the p
   };
   const phone = levelsOf('public/call.html'), portal = levelsOf('public/app.html');
   assert.equal(phone.length, 5); assert.deepEqual(portal, phone, 'one table in two pages');
-  const words = phone.map(x => x[0]);
-  assert.deepEqual(words, ['Chini sana', 'Chini', 'Wastani', 'Nzuri', 'Bora']);
+  // one language at a time (Part 348): the Swahili answer says the five Swahili words, the English answer and the card (English) the five English ones
+  const words = { sw: phone.map(x => x[0]), en: phone.map(x => x[1]) };
+  assert.deepEqual(words.sw, ['Chini sana', 'Chini', 'Wastani', 'Nzuri', 'Bora']); assert.deepEqual(words.en, ['Very low', 'Low', 'Fair', 'Good', 'Excellent']);
   for (const l of ['sw', 'en']) {
     let from = 0;
-    for (const w of words) { const i = ENTRY[l].a.indexOf(w + ' (', from); assert.ok(i >= from, l + ': "' + w + '" follows the level before it'); from = i + 1; }
+    for (const w of words[l]) { const i = ENTRY[l].a.indexOf(w + ' (', from); assert.ok(i >= from, l + ': "' + w + '" follows the level before it'); from = i + 1; }
   }
-  assert.ok(CARD.text.includes(words.join(', ')), 'the card names the same five, in order');
+  assert.ok(CARD.text.includes(words.en.join(', ')), 'the card names the same five, in order');
 });
 
 test('THE TWO YARDSTICKS ARE THE ONES THE SERVER MEASURES BY: an officer against the average of the officers calling today (the average itself reads 100%), a leader on last full week against target', () => {

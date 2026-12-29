@@ -1424,7 +1424,7 @@
   "Mahali + saa on every photo: an office photo at 07:15 while the team is in the field shows.": "Place + time on every photo: an office photo at 07:15 while the team is in the field shows.",
   "Makusanyo": "Collection",
   "Malipo: {1}": "Payment: {1}",
-  "Maombi": "Requests",
+  "Maombi": "Applications",
   "Marejesho": "Recovery",
   "Matokeo matatu ya {1}: {2}": "The three results of {1}: {2}",
   "Mauzo": "Sales",
@@ -1768,6 +1768,14 @@
   "Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake. / The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID.": [
    "Mstari \"Usajili wa zamani\" ni simu zilizopigwa chini ya usajili usio na Staff ID: hautajwi kwa jina. Afisa anaonekana hapa kwa jina lake la HR akishaingia kwa msimbo wa timu na Staff ID yake.",
    "The \"Old registrations\" line is calls made under registrations with no staff ID: it is not named. An officer appears here under their HR name once they sign in with the team code and their staff ID."
+  ],
+  "Wiki {1}": [
+   null,
+   "Week {1}"
+  ],
+  "kesho hakuna": [
+   null,
+   "none tomorrow"
   ]
  }
 }

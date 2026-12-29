@@ -670,7 +670,7 @@ test('THE TAB IS WIRED EVERYWHERE A TAB MUST BE, and admin holds it from the sta
   assert.match(mod, /onclick="return rcNew_\(\)"/, 'a head button is wired inline: it survives a repaint');
   assert.match(adm, /id:'recommendations', title:'Mapendekezo \/ Recommendations'/);
   assert.match(adm, /key:'RECOMMENDATION_WEAKNESSES'[^}]*?type:'text', dflt:''/, 'the box shows the default the server uses: blank, the twelve');
-  assert.match(kn, /recomm: \['Mapendekezo \/ Recommendations', '/, 'the helper has a line for the screen');
+  assert.match(kn, /recomm: \['Recommendations', '/, 'the helper has a line for the screen');
   const notes = /recomm: \['[^']*', '([^']*)'\]/.exec(kn); assert.ok(notes && notes[1].length <= 260, 'a screen note is short');
 });
 

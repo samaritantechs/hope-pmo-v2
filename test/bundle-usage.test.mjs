@@ -464,9 +464,9 @@ test('THE HELPER KNOWS THE TWO SCREENS IN THE PAGE\'S OWN WORDS: the usage card 
   const page = PAGE_SRC;
   for (const w of ['Talk minutes', 'Mobile data']) assert.ok(page.includes(w) && u.text.includes(w) && faq('bundle-usage').en.a.includes(w), 'the page\'s own word: ' + w);
   for (const w of ['Dakika za maongezi', 'Data ya simu']) assert.ok(page.includes(w) && faq('bundle-usage').sw.a.includes(w), 'the page\'s own word: ' + w);
-  assert.ok(/Fedha \/ Finance/.test(u.text) && /Fedha \/ Finance/.test(faq('bundle-usage').en.a) && /Fedha \/ Finance/.test(faq('bundle-usage').sw.a), 'the usage\'s answers say where the requests are');
-  assert.ok(/Bundle Reports/.test(u.text) && /Ripoti za vifurushi/.test(u.text) && /Call Reports/.test(u.text), 'the card says whose door it is');
-  assert.equal(TAB_NOTES.bundlerep[0], 'Ripoti za vifurushi / Bundle Reports'); assert.ok(APP.includes("label:'" + TAB_NOTES.bundlerep[0] + "'"), 'the note names the screen as the menu does');
+  assert.ok(/under Finance\./.test(u.text) && /under Finance\./.test(faq('bundle-usage').en.a) && /chini ya Fedha\./.test(faq('bundle-usage').sw.a), 'the usage\'s answers say where the requests are');
+  assert.ok(/Bundle Reports/.test(u.text) && /Call Reports/.test(u.text), 'the card says whose door it is');
+  assert.equal(TAB_NOTES.bundlerep[0], 'Bundle Reports'); assert.ok(APP.includes("label:'Ripoti za vifurushi / " + TAB_NOTES.bundlerep[0] + "'"), 'the note names the screen as the English menu does');
   assert.ok(TAB_KEYS.bundlerep && TAB_KEYS.bundlerep.sw.length >= 1 && TAB_KEYS.bundlerep.en.length >= 2, 'the screen has its own words');
   assert.deepEqual(TAB_RIDES, { bundlerep: 'calls' }, 'the helper knows which tab the screen rides on');
   // who is sent which: privacy as mechanism, never to the phone
