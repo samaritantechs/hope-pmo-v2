@@ -213,7 +213,7 @@ check('3a. one press changes the screens', got.sw['officer: tab def'].join('\n')
 const helperSays = await A.page.evaluate(() => S.lang);
 await A.page.reload(); await A.page.waitForSelector('#scrApp', { state: 'visible' }); await still(A.page);
 const again = await A.page.evaluate(() => ({ lang: S.lang, btn: document.querySelector('#scrApp .langBtn').textContent }));
-check('3b. the choice is remembered at the next open', again.lang === 'sw' && again.btn === 'SW', again);
+check('3b. the choice is remembered at the next open', again.lang === 'sw' && again.btn === 'EN', again);
 await click(A.page, '#scrApp .langBtn');
 await A.page.waitForFunction(() => S.lang === 'en'); await still(A.page);
 

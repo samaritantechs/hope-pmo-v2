@@ -160,9 +160,9 @@ test('THE PORTAL OPENS IN ENGLISH; the top switch gives Swahili and the device r
   assert.ok(!/['"]hopeLang['"]/.test(APP), 'the old key is not read or written any more (the old start wrote its own default there at every opening, so it held nobody\'s choice)');
   const { win, stored, btn } = coreLang();
   win.applyLang(undefined);
-  assert.deepEqual([win.S.lang, btn.textContent], ['en', 'EN'], 'nothing remembered: English');
+  assert.deepEqual([win.S.lang, btn.textContent], ['en', 'SW'], 'nothing remembered: English, and the button offers Swahili');
   win.applyLang('sw');
-  assert.deepEqual([win.S.lang, btn.textContent], ['sw', 'SW']);
+  assert.deepEqual([win.S.lang, btn.textContent], ['sw', 'EN']);
   for (const odd of ['', 'SW', 'fr', null, 0, {}]) { win.applyLang(odd); assert.equal(win.S.lang, 'en', JSON.stringify(odd) + ' is not Swahili'); }
   // A CHOICE IS STORED WHERE IT IS MADE. Applying a language (the start does it, with what it read) stores nothing: a device that never pressed holds no
   // key and follows whatever the page opens in. The press stores what was chosen, English as much as Swahili.
@@ -204,9 +204,9 @@ test('A DOWNLOAD WITH NOTHING IN IT SAYS SO IN THE LANGUAGE CHOSEN: the list\'s 
 test('ONE PRESS OF THE SWITCH DRAWS THE SCREEN AGAIN IN THE OTHER LANGUAGE: what was remembered in the old one is dropped, on every screen, whoever is signed in', () => {
   const a = coreLang();
   a.win.langClick();
-  assert.deepEqual([a.win.S.lang, a.stored.hopeLang2, a.btn.textContent, J(a.win.VC.store), a.log, a.asks], ['sw', 'sw', 'SW', {}, ['tip', 'render'], []], 'Swahili: remembered on the device, the remembered screens dropped, the screen drawn again, and nothing asked');
+  assert.deepEqual([a.win.S.lang, a.stored.hopeLang2, a.btn.textContent, J(a.win.VC.store), a.log, a.asks], ['sw', 'sw', 'EN', {}, ['tip', 'render'], []], 'Swahili: remembered on the device, the remembered screens dropped, the screen drawn again, and nothing asked');
   a.win.langClick();
-  assert.deepEqual([a.win.S.lang, a.stored.hopeLang2, a.btn.textContent, a.log], ['en', 'en', 'EN', ['tip', 'render', 'tip', 'render']], 'and back');
+  assert.deepEqual([a.win.S.lang, a.stored.hopeLang2, a.btn.textContent, a.log], ['en', 'en', 'SW', ['tip', 'render', 'tip', 'render']], 'and back');
   // the sign-in screen has no screen to draw: the choice is still taken and remembered
   const out = coreLang(); out.win.S.code = ''; out.win.S.me = null;
   out.win.langClick();

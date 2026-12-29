@@ -18,7 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
-| A226 | 29 Dec 2026 | "The language button should be vice versa - when system is in swahili then user should see EN and vice versa" | NOT STARTED: next, after the 4 am lock | the chat |
+| A226 | 29 Dec 2026 | "The language button should be vice versa - when system is in swahili then user should see EN and vice versa" | DONE: the button reads EN on a Swahili screen and SW on an English one, on all five pages that have it | #1077, handbook Part 353 |
 | A225 | 29 Dec 2026 | "all pmo units must collect points with regard to their activity like those with collection and calls or recovery and calls... not what they not concerned with - same to credit analysts - sales (we always award themby sales target average of 80% on the whole teams average they hold) and calls" | NOT STARTED: after the language button | the chat |
 | A224 | 29 Dec 2026 | "They should be frozen on monday night 04:00am before we wakeup to office" | DONE: the lock is from 4:00 East Africa time on Monday, and the one daily job that makes it moved into that hour (04:00 to 05:00), so it happens with nobody at a screen; a phone that sends weekend calls later counts only after "Lock again" | #1076, handbook Part 352 addendum 1 |
 | A223 | 29 Dec 2026 | "I wanted a testing plan of especially (bonuses, stars, Accomodation) and the rest of updates since December stared after passing through those 3 well." | DONE: given in the chat: bonuses, stars and accommodation first, then the rest of December; the steps for the comments fix and the Monday lock follow with their reports | the chat |

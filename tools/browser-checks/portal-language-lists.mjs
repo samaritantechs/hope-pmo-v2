@@ -164,7 +164,7 @@ await section('1', async () => {
   const { page } = A;
   await signIn(page, 'ADM1');
   const l = await lang(page);
-  check('1a. a device that never chose opens in English: the switch reads EN, the start stores nothing (a choice is stored at a press), and the old key is neither read nor written', l.btn === 'EN' && l.kept === null && l.old === null, l);
+  check('1a. a device that never chose opens in English: the switch offers SW, the start stores nothing (a choice is stored at a press), and the old key is neither read nor written', l.btn === 'SW' && l.kept === null && l.old === null, l);
   await openBonus(page, 'pointsrep', 'Points', WEEK);
   const c = pointsAll = await card(page);
   kpisAll = await kpis(page);
@@ -243,7 +243,7 @@ await section('4', async () => {
   const asked = A.asked.length;
   await page.locator('#langBtn').click(); await titled(page, 'Orodha');
   const l = await lang(page), c = await card(page);
-  check('4a. one press: the switch reads SW, the device remembers it, and nothing was asked', l.btn === 'SW' && l.kept === 'sw' && A.asked.length === asked, [l, A.asked]);
+  check('4a. one press: the switch offers EN, the device remembers it, and nothing was asked', l.btn === 'EN' && l.kept === 'sw' && A.asked.length === asked, [l, A.asked]);
   const tabs = await page.locator('#view .grpbar .pill').allTextContents();
   check('4a2. the tabs of the bar are Swahili too, one language each', ['Malazi', 'Pointi', 'Wanaostahili'].every(w => tabs.some(x => x.includes(w))) && tabs.every(x => !/ \/ /.test(x)), tabs);
   check('4b. the list card is Swahili: its title, the sorter\'s label and "all roles", the search box', c.title === 'Orodha' && c.label === 'Wadhifa' && c.options[0] === 'Nyadhifa zote (5)' && c.placeholder === 'Tafuta kwenye orodha hii', c);
@@ -274,10 +274,10 @@ await section('4', async () => {
   const kept = await lang(page);
   await openBonus(page, 'accomrep', 'Accommodation', WEEK);
   const r = await card(page);
-  check('4i. the device remembers Swahili through a reload: the switch reads SW and the list comes back Swahili', kept.btn === 'SW' && kept.kept === 'sw' && r.title === 'Orodha' && same(r.heads.filter(x => x !== 'S/N'), SW.accom), [kept, r.heads]);
+  check('4i. the device remembers Swahili through a reload: the switch offers EN and the list comes back Swahili', kept.btn === 'EN' && kept.kept === 'sw' && r.title === 'Orodha' && same(r.heads.filter(x => x !== 'S/N'), SW.accom), [kept, r.heads]);
   await page.locator('#langBtn').click(); await titled(page, 'List');
   const e = await card(page), le = await lang(page);
-  check('4j. one more press is English again, on the same screen', le.btn === 'EN' && le.kept === 'en' && same(e.heads.filter(x => x !== 'S/N'), EN.accom) && same(e.options, ['All roles (3)', 'GMO (1)', 'MANAGER (2)'])
+  check('4j. one more press is English again, on the same screen', le.btn === 'SW' && le.kept === 'en' && same(e.heads.filter(x => x !== 'S/N'), EN.accom) && same(e.options, ['All roles (3)', 'GMO (1)', 'MANAGER (2)'])
     && e.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to mark paid or take it back' && A.asked.length === asked, [e.heads, e.options, e.foot, A.asked]);
 });
 
@@ -293,14 +293,14 @@ await section('5', async () => {
   await page.locator('#langBtn').click(); await settle(page, 600);
   const no = await card(page), ln = await lang(page);
   check('5a. a figure typed and not saved: the switch asks, in the language on the screen', A.asked.length === before + 1 && A.asked[before] === 'Change the language now? Unsaved typing on this screen will be cleared.', A.asked.slice(before));
-  check('5b. "No" changes nothing: English still, the same headings, and the typed figure is still in its box', ln.btn === 'EN' && ln.kept === 'en' && no.title === 'List' && same(no.heads.filter(x => x !== 'S/N'), EN.accom) && (await page.inputValue('#accomBenchAmount')) === '47000', [ln, no.heads]);
+  check('5b. "No" changes nothing: English still, the same headings, and the typed figure is still in its box', ln.btn === 'SW' && ln.kept === 'en' && no.title === 'List' && same(no.heads.filter(x => x !== 'S/N'), EN.accom) && (await page.inputValue('#accomBenchAmount')) === '47000', [ln, no.heads]);
   A.say = true;
   await page.locator('#langBtn').click(); await titled(page, 'Orodha');
   const yes = await card(page), ly = await lang(page);
-  check('5c. "Yes" switches: Swahili, the screen drawn again', A.asked.length === before + 2 && ly.btn === 'SW' && same(yes.heads.filter(x => x !== 'S/N'), SW.accom) && saved === '40000', [A.asked.slice(before), ly, yes.heads, saved]);
+  check('5c. "Yes" switches: Swahili, the screen drawn again', A.asked.length === before + 2 && ly.btn === 'EN' && same(yes.heads.filter(x => x !== 'S/N'), SW.accom) && saved === '40000', [A.asked.slice(before), ly, yes.heads, saved]);
   const mid = A.asked.length;
   await page.locator('#langBtn').click(); await titled(page, 'List');
-  check('5d. with nothing typed the next press asks nothing', A.asked.length === mid && (await lang(page)).btn === 'EN', A.asked.slice(mid));
+  check('5d. with nothing typed the next press asks nothing', A.asked.length === mid && (await lang(page)).btn === 'SW', A.asked.slice(mid));
 });
 
 /* 6. THE SUPERVISING VIEW, AND A PHONE --------------------------------------------------------------------------------------------------------------------------------- */

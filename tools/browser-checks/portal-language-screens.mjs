@@ -373,7 +373,7 @@ try {
     await open(p.page, view);
     const en = await viewOf(p.page);
     await p.page.locator('#langBtn').click();
-    await p.page.waitForFunction(() => document.getElementById('langBtn').textContent === 'SW' && !!document.querySelector('#view .card-h'));
+    await p.page.waitForFunction(() => document.getElementById('langBtn').textContent === 'EN' && !!document.querySelector('#view .card-h'));
     await still(p.page);
     const sw = await viewOf(p.page);
     if (SHOTS) {                                                                                  // the same screen in the dark theme, for the eye (nothing is held about it here)
@@ -385,7 +385,7 @@ try {
     try { n = oneLanguage([htmlWords('the screen', en.html)], [htmlWords('the screen', sw.html)], 'the switch on ' + view); } catch (e) { said = String((e && e.message) || e).split('\n').slice(0, 2).join(' '); }
     check('6. the top switch on ' + view + ': one press draws the whole screen again in Swahili (' + n + ' pieces changed), with nothing asked', !said && n > 20 && p.asked.length === 0, said || p.asked);
     await p.page.locator('#langBtn').click();
-    await p.page.waitForFunction(() => document.getElementById('langBtn').textContent === 'EN' && !!document.querySelector('#view .card-h'));
+    await p.page.waitForFunction(() => document.getElementById('langBtn').textContent === 'SW' && !!document.querySelector('#view .card-h'));
     await still(p.page);
     const back = await viewOf(p.page);
     check('6b. and a second press on ' + view + ' puts the English back word for word', back.text === en.text, [back.text.length, en.text.length]);
