@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-o` · call app `CALL_BUILD 2026-12-29-f` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 366**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-p` · call app `CALL_BUILD 2026-12-29-f` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 367**.
 
 ---
 
@@ -290,8 +290,10 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "when you finish: Show me average points earned per users by roles on the last 3 weeks" | **DONE (#1089, handbook Part 360, ledger A238): Points → the pilot card → "Average by role, last 3 weeks" sets the three finished weeks side by side, by role, at today's weights; a week whose calls are no longer held is marked and left out of the last column.** |
 | 29 Dec 2026 | "and also: a card opened from notification doesnt have guarantor sms button" | **DONE (#1090, handbook Part 361, ledger A239): the card a notification opens carries the guarantor's call and SMS, as the list's card does.** |
 | 29 Dec 2026 | "yes, send view-only people only what the screen shows" (about HR staff data) | **DONE (#1091, handbook Part 362, ledger A240): whoever can only look is sent only the columns the list draws; whoever can open a card is sent the whole row. A new registry column is left out until the list draws it.** |
-| 29 Dec 2026 | "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards" · "am testing without seeing change in the amounts and thats contradicts my testing on roles and points and levels" | **STANDING ORDER: POINTS ARE NOT LOCKED UNTIL THE OWNER SAYS THE POINTS ARE FINAL.** Every week is scored by today's levels and weights; the accommodation still locks Monday 4 am. **BUILT (#1096, handbook Part 365, ledger A243).** On the final word: lock the points from that Monday (`POINTS_LOCK_FROM`) and show the earned amounts on the rating card in HOPE Calls. |
+| 29 Dec 2026 | "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards" · "am testing without seeing change in the amounts and thats contradicts my testing on roles and points and levels" | **STANDING ORDER: POINTS ARE NOT LOCKED UNTIL THE OWNER SAYS THE POINTS ARE FINAL.** Every week is scored by today's levels and weights; the accommodation still locked Monday 4 am then (no longer: the row two below). **BUILT (#1096, handbook Part 365, ledger A243).** On the final word: lock the points from that Monday (`POINTS_LOCK_FROM`) and show the earned amounts on the rating card in HOPE Calls. |
 | 29 Dec 2026 | "I need more roles at Accommodation benchmark" | **BUILT (#1097, handbook Part 366, ledger A244): PMO Collection and Legal can now have an accommodation benchmark**, judged as the others are. Field officers asked (they hold no teams on Teams & Staff). |
+| 29 Dec 2026 | "Should accommodation also stop locking while you're testing? yes'" (the question of this chat, answered) | **STANDING ORDER: ACCOMMODATION IS NOT LOCKED UNTIL THE OWNER SAYS IT IS FINAL, as the points are not. BUILT (#1098, handbook Part 367, ledger A245):** every week is judged by today's benchmarks and "Lock again" has nothing to lock. On the final word: lock from that Monday (`ACCOM_LOCK_FROM`, no earlier than 28 Dec: older weeks carry old lock rows). |
+| 29 Dec 2026 | "I cant see some roles to set accomodation benchmark" · "as i see the roles at stars bonus benchmarks ni need them at accomodation too" | **BUILT (#1098, handbook Part 367, ledger A246): the accommodation benchmark offers the roles of the points, FIELD OFFICER and any other role a phone carries included; a role with no column on Teams & Staff is judged person by person on the team their phone is registered to.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -317,6 +319,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1098 — Accommodation is not locked while it is tested, and its benchmarks take the points' roles (29 Dec; handbook Part 367; ledger A244, A245, A246; `api/_lib/portal-core.js` (`accomLocks_`, `accomRoles_`, `accomPhoneEntries_`, `accommodationMine`, `bonusReport`), `public/mod/accom.js`, `public/mod/bonus.js`, the helper's accommodation cards and answers, tests; `BUILD 2026-12-29-p`; no SQL; nothing on `/api/upload` or `/api/call`).**
 
 - **#1097 — Accommodation benchmarks for PMO Collection and Legal (29 Dec; handbook Part 366; ledger A244; `api/_lib/portal-core.js` (`ACCOM_ROLE_LABEL`, `accomColumnOf_`, `accomTeams_`), the helper's report card, a test; server only; no SQL).**
 
@@ -2996,9 +3000,9 @@ the old one (never delete: the history stays) and tells the owner.
 
 ## 8. Waiting on someone
 
-- **The owner: should field officers have an accommodation benchmark, judged on their own team? (29 Dec; #1097, Part 366).** PMO Collection and Legal are on the card; a role set now shows on last week only after *Lock again*.
+- **The owner: field officers' accommodation amount (29 Dec; #1098, Part 367).** Each field officer whose team passes earns the amount: check *Payout for the week* before settling it. Nothing to run.
 
-- **The owner: say when the points are final (29 Dec; #1096, Part 365). Nothing to run.** Until then no week's points lock; the accommodation still locks Monday 4 am (ask if that should wait too).
+- **The owner: say when the points and the accommodation are final (29 Dec; #1096, #1098, Parts 365 and 367). Nothing to run.** Until then neither locks.
 
 - **The owner: nothing to run unless they want daily task points (29 Dec).** Their database has no `checklist_entries` table (`db/RUN-ME-048` was never run): the Daily Checklist refuses ticks, task points pay nothing, and a query that reads that table fails on it (one did). The file's statements were pasted in the chat.
 

@@ -6836,24 +6836,30 @@ async function accomHeldThen_(db, teams, col, name, week) {
 async function accommodationMine(db, user, args, nowMs) {
   const settings = await readSettings(db);
   const col = user && accomColumnOf_(user.role, settings);
-  const label = col && accomRoleLabel_(col);
-  if (!label) return { enrolled: false };
   const stored = settings[ACCOM_BENCH_KEY];
+  // a role that is no column of Teams & Staff (FIELD OFFICER and the like) takes part once it has a benchmark, judged on the person's own team (Part 367)
+  const other = user && !col ? pointsRoleKey(user.role) : '';
+  const label = col ? accomRoleLabel_(col) : accomBenchForRole(stored, other) ? other : null;
+  if (!label) return { enrolled: false };
   const bench = accomBenchForRole(stored, label);
   const week = accomWeekOf(nowMs);
   // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): the leader's own tab and Finance's list say the same thing.
-  const kept = await bonusLockRead_(db, week, 'accom');
+  const kept = accomLocks_(week, settings) ? await bonusLockRead_(db, week, 'accom') : { ready: true, lock: null };
   if (kept.lock) {
     const rows = (kept.lock.data.rows || []).filter(r => r.role === label);
-    const same = pointsSameAs_([user.name || '', ...rows.map(r => r.name)]);
-    let r = rows.find(x => same(x.name) === same(user.name || ''));
+    // a phone role: the name the staff ID gave, on their own team (two of one name are listed with the team after it). Never a team mate's row: it would promise them money.
+    const me = (!col && user.person && user.person.name) || user.name || '';
+    const nameOf = x => (col ? x.name : String(x.name || '').replace(/ \([^)]*\)$/, ''));
+    const onTeam = x => !!col || !(user.teams || []).length || user.teams.some(t => String(x.teams || '').split(', ').some(y => K(y) === K(t)));
+    const same = pointsSameAs_([me, ...rows.map(nameOf)]);
+    let r = rows.find(x => same(nameOf(x)) === same(me) && onTeam(x));
     // the sheet may spell the name longer than the access code: then the one locked row of the teams this person held that week
-    if (!r && user.teams && user.teams.length) {
+    if (!r && col && user.teams && user.teams.length) {
       const mine = new Set((await accomHeldThen_(db, user.teams, col, user.name || '', week)).map(K));
       const hit = rows.filter(x => String(x.teams || '').split(', ').some(t => mine.has(K(t))));
       if (hit.length === 1) r = hit[0];
     }
-    const lockedBench = (kept.lock.data.bench || {})[col] || bench;
+    const lockedBench = (kept.lock.data.bench || {})[col || label] || bench;
     if (r) {
       const [seen] = await lockedEarly_(db, week, [r], nowMs);
       return { enrolled: true, role: label, week, bench: lockedBench, sales: r.sales, collection: r.collection, recovery: r.recovery, early: seen.early == null ? null : seen.early,
@@ -6865,9 +6871,9 @@ async function accommodationMine(db, user, args, nowMs) {
   }
   if (!bench) return { enrolled: false, role: label };
   const all = (user.teams && user.teams.length) ? user.teams : null;
-  const teams = all && (col === 'legal' ? all : await accomHeldThen_(db, all, col, user.name || '', week));
-  // nothing left: every team they hold now was somebody else's that week, so there is nothing to judge
-  const none = !!teams && !teams.length;
+  const teams = all && (!col || col === 'legal' ? all : await accomHeldThen_(db, all, col, user.name || '', week));
+  // nothing left: every team they hold now was somebody else's that week, so there is nothing to judge; nor for a phone role with no team
+  const none = col ? !!teams && !teams.length : !all;
   const [whole, earlyGot] = await Promise.all([
     none ? { ok: true, rows: [] } : lastWeekTeamRows_(db, week, nowMs, teams),
     // EARLY COLLECTION (handbook Part 355): their own teams' initial sheets of that week, the points' own reading
@@ -6894,10 +6900,10 @@ async function accommodationMine(db, user, args, nowMs) {
     reading of it, the Points report's own: none asked is LAST FULL WEEK, the one the leader's own tab judges. A finished week is its
     holders' then (pointsTeamsThen_, the points' rule: one person could otherwise be paid for another's week). The running week is
     worked out as it stands and never written; a week older than last week is judged on the record as it was saved. */
-async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } = {}) {
+async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false, phoneBench = {}, settings = {} } = {}) {
   const week = w.weekOf, older = week < w.lastFull;
   const cols = Object.keys(benchByRole);
-  if (!cols.length) return { rows: [], weekOk: true };
+  if (!cols.length && !Object.keys(phoneBench).length) return { rows: [], weekOk: true };
   const [sheet, held] = await Promise.all([accomTeams_(db, cols), week < w.thisWeek ? readHolders(db, w.weekEnd, w.weekEnd) : null]);
   // a past week is its holders' then, PMO Collection's too; the Legal column keeps the lawyers' codes of today (the record of holders does not know the codes' lawyers)
   const teamRows = pointsTeamsThen_(sheet, held, w.weekEnd, POINTS_LEADER_COLS);
@@ -6916,6 +6922,7 @@ async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } 
     }
     for (const name of Object.keys(by)) entries.push({ role: label, col, name, teams: by[name].teams.sort(), bench });
   }
+  entries.push(...await accomPhoneEntries_(db, phoneBench, teamRows, w, settings));
   /* A week before last week is no longer whole in the book, so it is never worked out again: one read of what was saved, and said
      when it was saved before that week had ended. */
   const kept = older ? await pointsRead_(() => weekTeamRows_(db, week)) : null;
@@ -6927,8 +6934,10 @@ async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } 
     const saved = await pointsRead_(() => weekTeamRows_(db, week));
     if (saved.ok && saved.rows.length) again = saved;
   }
+  // the people of the other roles share one reading of the week's team results (there are a few hundred of them)
+  const shared = !older && !again && entries.some(e => !e.col) ? lastWeekTeamRows_(db, week, nowMs) : null;
   const [wholes, onboard, earlyGot] = await Promise.all([
-    older ? entries.map(() => kept) : again ? entries.map(() => again) : Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
+    older ? entries.map(() => kept) : again ? entries.map(() => again) : Promise.all(entries.map(e => (e.col ? lastWeekTeamRows_(db, week, nowMs, e.teams) : shared))),
     // the onboarding letter is asked of the seven on the teams sheet only (PMO Collection and Legal are not on that list, so are never held back by it)
     onboardingStatuses_(db, entries.filter(e => TEAM_ROLE_COLS.includes(e.col)).map(e => ({ col: e.col, name: e.name })), judgedAt),
     // EARLY COLLECTION (handbook Part 355): one read of the week's initial sheets for everybody listed, the points' own reading
@@ -6958,12 +6967,13 @@ async function accommodationReport(db, user, args, nowMs) {
   const settings = await readSettings(db);
   const amounts = bonusAmounts_(settings);
   if (w.future) return { ...base, rows: [], payoutsReady: true, note: null, weekNote: null, bench: {}, amounts, futureNote: 'Wiki hiyo bado haijaanza. / That week has not begun yet.' };
-  // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): only the "paid" marks are today's.
-  const kept = w.current ? { ready: true, lock: null } : await bonusLockRead_(db, w.weekOf, 'accom');
+  // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): only the "paid" marks are today's. While accommodation is open (Part 367) no week is: each is judged by today's benchmarks.
+  const locks = accomLocks_(w.weekOf, settings);
+  const kept = w.current || !locks ? { ready: true, lock: null } : await bonusLockRead_(db, w.weekOf, 'accom');
   const held = kept.lock && kept.lock.data;
   const r = held ? await accommodationPaid_(db, w.weekOf, { ...held, rows: await lockedEarly_(db, w.weekOf, held.rows || [], nowMs) })
     : await cachedAnswer(db, 'accommodationReport|' + w.weekOf, user, nowMs, () => accommodationReportCompute_(db, w, nowMs));
-  return { ...base, ...r, amounts, lock: bonusLockState_(w, nowMs, kept, Object.keys(accomBenchCols_(settings)).length > 0) };
+  return { ...base, ...r, amounts, accomOpen: !locks, lock: locks ? bonusLockState_(w, nowMs, kept, accomAnyBench_(settings)) : { state: 'open' } };
 }
 /** The benchmarks the admin has set, by the column of Teams & Staff whose leaders they enrol. */
 function accomBenchCols_(settings) {
@@ -6975,11 +6985,56 @@ function accomBenchCols_(settings) {
   }
   return by;
 }
-/** The week's own figures: every enrolled leader's row and what they were judged by. What a lock keeps. */
+/** The benchmarks of the other roles (FIELD OFFICER and any a registered phone carries), by role (Part 367). */
+function accomBenchPhones_(settings) {
+  const sheet = new Set(Object.values(ACCOM_ROLE_LABEL));
+  return Object.fromEntries(Object.entries(accomBenchRolesOf(settings[ACCOM_BENCH_KEY])).filter(([role]) => !sheet.has(role)));
+}
+const accomAnyBench_ = settings => Object.keys(accomBenchRolesOf(settings[ACCOM_BENCH_KEY])).length > 0;
+/* THE ROLES THAT ARE NO COLUMN OF TEAMS & STAFF (handbook Part 367). The owner, 29 Dec 2026: "as i see the roles at stars bonus benchmarks ni need them at accomodation too". FIELD OFFICER and any other such role
+   with a benchmark: one row a person, from the registered phones (the registration the Top 50 reads, lbRegBetter_), judged on the team that phone is registered to (a leader's phone: the teams it holds). A person
+   Teams & Staff names is judged there; a phone switched off, lost or nameless is nobody; a person first registered after the week ended, or whose phone has sent nothing since it began, did not work it.
+   Two staff IDs of one name are two rows. */
+async function accomPhoneEntries_(db, phoneBench, teamRows, w, settings) {
+  if (!Object.keys(phoneBench).length) return [];
+  const users = await fetchAll(() => db.from('call_users').select('*'));
+  const onSheet = new Set(allLeaderEntries_(teamRows, POINTS_LEADER_COLS).map(e => pointsNameKey(e.name)));
+  const byName = new Map();
+  for (const u of users) {
+    if (isLostRole(u.role) || pointsIsNobody(u.name) || onSheet.has(pointsNameKey(u.name)) || accomColumnOf_(pointsRoleKey(u.role), settings)) continue;
+    const k = pointsNameKey(u.name);
+    if (!byName.has(k)) byName.set(k, []);
+    byName.get(k).push(u);
+  }
+  const from = Date.parse(w.weekOf + 'T00:00:00Z') - TZ_OFFSET_MS, out = [];
+  const idOf = u => String(u.staff_id || '').trim();
+  const teamsOf = u => {
+    const held = u.is_leader ? [].concat(u.leader_teams || []).map(t => String(t || '').trim()).filter(t => t && K(t) !== 'ALL') : [];
+    return held.length ? held.sort() : [String(u.team || '').trim()].filter(Boolean);
+  };
+  for (const regs of byName.values()) {
+    const ids = [...new Set(regs.map(idOf).filter(Boolean))];
+    const persons = ids.length > 1 ? ids.map(id => regs.filter(u => idOf(u) === id)) : [regs];
+    for (const mine of persons) {
+      let best = mine[0];
+      for (const u of mine) if (lbRegBetter_(u, best)) best = u;
+      const role = pointsRoleKey(best.role), bench = phoneBench[role], teams = teamsOf(best);
+      if (!bench || !teams.length || best.active === false) continue;
+      const first = Math.min(...mine.map(u => Date.parse(u.registered_at || '')).filter(Number.isFinite));
+      if (Number.isFinite(first) && todayKey(first) > w.weekEnd) continue;
+      if (!mine.some(u => Date.parse(u.last_sync || '') >= from)) continue;
+      const name = String(best.name).trim().replace(/\s+/g, ' ');
+      out.push({ role, col: null, name: persons.length > 1 ? name + ' (' + teams.join(', ') + ')' : name, teams, bench });
+    }
+  }
+  return out.sort((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name));
+}
+/** The week's own figures: every enrolled person's row and what they were judged by. What a lock keeps. */
 async function accommodationFigures_(db, w, nowMs, opts) {
-  const benchByRoleCol = accomBenchCols_(await readSettings(db));
-  const { rows, weekOk, asSaved } = await accommodationRows_(db, benchByRoleCol, w, nowMs, opts);
-  return { rows, weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, weekState: weekOk ? (asSaved ? 'saved' : null) : 'late', bench: benchByRoleCol };
+  const settings = await readSettings(db);
+  const benchByRoleCol = accomBenchCols_(settings), phoneBench = accomBenchPhones_(settings);
+  const { rows, weekOk, asSaved } = await accommodationRows_(db, benchByRoleCol, w, nowMs, { ...opts, phoneBench, settings });
+  return { rows, weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, weekState: weekOk ? (asSaved ? 'saved' : null) : 'late', bench: { ...benchByRoleCol, ...phoneBench } };
 }
 /* A WEEK LOCKED BEFORE EARLY COL STOOD ON THE LIST (handbook Part 358). The owner, 29 Dec 2026: "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted
    their average". Its rows were kept without the figure and the week's initial sheets are still in the book, so each leader's Early Col is read from them, team by team, as the open week reads it. SHOWN ONLY:
@@ -7050,16 +7105,25 @@ async function accommodationMarkPaid(db, user, p, nowMs = Date.now()) {
 async function accommodationBenchGet(db) {
   const stored = (await readSettings(db))[ACCOM_BENCH_KEY];
   const all = accomBenchRolesOf(stored);
-  const roles = Object.keys(ACCOM_ROLE_LABEL).map(col => accomRoleLabel_(col));
-  return { roles, bench: Object.fromEntries(roles.map(r => [r, all[r] || null])), source: accomBenchSource(stored) };
+  const roles = await accomRoles_(db, all), sheet = new Set(Object.values(ACCOM_ROLE_LABEL));
+  return { roles, phoneRoles: roles.filter(r => !sheet.has(r)), bench: Object.fromEntries(roles.map(r => [r, all[r] || null])), source: accomBenchSource(stored) };
+}
+/** Every role a benchmark can be set for: the points' own list (POINTS_ROLE_ORDER), then any other role a registered phone carries that is no column of Teams & Staff, and any that holds a benchmark already (Part 367). */
+async function accomRoles_(db, saved) {
+  const [phones, settings] = await Promise.all([pointsRead_(() => db.from('call_users').select('name, role, active')), readSettings(db)]);
+  const more = new Set(Object.keys(saved || {}));
+  for (const u of phones.ok ? phones.rows : []) {
+    const role = pointsRoleKey(u.role);
+    if (role && role !== 'LEADER' && u.active !== false && !isLostRole(u.role) && !pointsIsNobody(u.name) && !accomColumnOf_(role, settings)) more.add(role);
+  }
+  return [...new Set(POINTS_ROLE_ORDER.concat([...more].sort()))];
 }
 /** SAVE ONE ROLE'S BENCHMARK, the same freshness rule advAmountsSave's own per-role half keeps (Part 206, addendum 1): the row is read
     FRESH right before it is written back whole, never from the 20-second memo, so a stale read cannot write another server's newer
     save away; an unreadable row is not silently started afresh unless the admin was asked and agreed (overwriteUnreadable). */
 async function accommodationBenchSave(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
-  const role = accomRoleKeyFromLabel_(p && p.role);
-  if (!role) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
+  const role = await accomRoleAsked_(db, p);
   const c = accomBenchCheck(p && p.bench);
   if (c.why) throw badRequest(c.why);
   await lockBeforeChange_(db, nowMs);
@@ -7080,8 +7144,7 @@ async function accommodationBenchSave(db, user, p, nowMs = Date.now()) {
 /** TAKE A ROLE OFF THE PROGRAM ENTIRELY: no benchmark, so its leaders are not enrolled and Finance's list no longer names them. */
 async function accommodationBenchClear(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
-  const role = accomRoleKeyFromLabel_(p && p.role);
-  if (!role) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
+  const role = await accomRoleAsked_(db, p);
   await lockBeforeChange_(db, nowMs);
   const rolesRaw = await settingFresh_(db, ACCOM_BENCH_KEY, { strict: true });
   if (accomBenchSource(rolesRaw) === 'invalid') {
@@ -7096,12 +7159,11 @@ async function accommodationBenchClear(db, user, p, nowMs = Date.now()) {
   noteAnswersChanged(db);
   return { role, bench: null, saved: true };
 }
-/** A label on the Settings card (GMO, MANAGER, ...) back to the exact key accomBenchRolesOf stores it under -- they are the same string
-    today (ACCOM_ROLE_LABEL's own values), kept as its own function so the card's words and the storage key are never assumed equal by
-    two different pieces of code reading the same constant two different ways. */
-function accomRoleKeyFromLabel_(label) {
-  const k = K(label);
-  return Object.values(ACCOM_ROLE_LABEL).includes(k) ? k : null;
+/** The role a save or a removal names, as the benchmarks are keyed by it: one of the roles the card offers, or refused. */
+async function accomRoleAsked_(db, p) {
+  const role = K(p && p.role);
+  if (!role || !(await accomRoles_(db, accomBenchRolesOf((await readSettings(db))[ACCOM_BENCH_KEY]))).includes(role)) throw badRequest('Chagua wadhifa kutoka kwenye orodha. / Pick a role from the list.');
+  return role;
 }
 
 /* =======================================================================================
@@ -7603,13 +7665,18 @@ const BONUS_LOCK_NOTE = 'Jedwali la kufunga wiki halipo bado (' + BONUS_LOCK_FIL
 const bonusLockFrom_ = week => Date.parse(weekOver_(week)) + BONUS_LOCK_HOUR * 3600 * 1000;
 /* THE POINTS ARE OPEN (handbook Part 365). The owner, 29 Dec 2026: "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards".
    So no week's points are locked: every week is scored by the weights and levels of today, and what the Monday job writes for the points is only a RECORD of the week (calls, percentages,
-   ticks, visits), which is all that is left of a week once its calls leave the log. Accommodation locks as before. ON THE OWNER'S FINAL WORD the row below takes the Monday from which
-   weeks lock (YYYY-MM-DD); weeks before it stay open. Nothing writes it today. */
+   ticks, visits), which is all that is left of a week once its calls leave the log. ON THE OWNER'S FINAL WORD the row below takes the Monday from which weeks lock (YYYY-MM-DD); weeks
+   before it stay open. Nothing writes it today.
+   NOR IS ACCOMMODATION LOCKED WHILE IT IS TESTED (handbook Part 367). Asked "Should accommodation also stop locking while you're testing?", the owner answered "yes" (29 Dec 2026). Every week
+   is judged by today's benchmarks. Its row works as the points' does; no record is written for it, because a week's team results are kept on their own (performance_records). */
 export const POINTS_LOCK_FROM_KEY = 'POINTS_LOCK_FROM';
-const pointsLocks_ = (week, settings) => {
-  const from = String((settings && settings[POINTS_LOCK_FROM_KEY]) || '').trim();
+export const ACCOM_LOCK_FROM_KEY = 'ACCOM_LOCK_FROM';
+const locksFrom_ = (key, week, settings) => {
+  const from = String((settings && settings[key]) || '').trim();
   return /^\d{4}-\d{2}-\d{2}$/.test(from) && week >= from;
 };
+const pointsLocks_ = (week, settings) => locksFrom_(POINTS_LOCK_FROM_KEY, week, settings);
+const accomLocks_ = (week, settings) => locksFrom_(ACCOM_LOCK_FROM_KEY, week, settings);
 /** A week the call log no longer holds, while its points are open: the record the Monday job wrote, ready to be scored again by today's weights and levels. */
 async function pointsSavedFacts_(db, week, lock, nowMs) {
   const d = lock.data, rows = await savedEarly_(db, week, d.rows || [], nowMs);
@@ -7665,14 +7732,14 @@ async function bonusFigures_(db, week, kind, settings, nowMs, { kept = false, ag
     if (pointsShort_(facts.sources, cfg.weights, cfg.roleWeights) || (facts.sources.calls.stale && !kept) || readFailedSince(db, mark)) return { short: true };
     return { data: { rows: facts.people.map(p => pointsEarnedRow_(p, cfg)), sources: facts.sources, ladders: cfg.ladders, weights: cfg.weights, roleWeights: cfg.roleWeights } };
   }
-  if (!Object.keys(accomBenchCols_(settings)).length) return null;
+  if (!accomAnyBench_(settings)) return null;
   const f = await accommodationFigures_(db, w, nowMs, { afresh: book });
   if (f.weekState === 'late' || readFailedSince(db, mark)) return { short: true };
   return { data: f };
 }
 
 /** LOCK THE FINISHED WEEKS THAT ARE DUE: last week (from the Monday hour) and the one before it, each report once. The first lock of a week stands. Answers which it locked, never a name or a figure; `ok` is false
-    when a week that ought to lock could not be read whole. An open week of points (Part 365) is not locked: with `record` the facts are written down, and last week's are written again while the log
+    when a week that ought to lock could not be read whole. Open accommodation (Part 367) is passed over. An open week of points (Part 365) is not locked: with `record` the facts are written down, and last week's are written again while the log
     holds its calls, so that a phone that sends late is in them. */
 export async function lockDueWeeks(db, nowMs = Date.now(), { kept = false, by = 'auto', record = true } = {}) {
   const lastFull = accomWeekOf(nowMs);
@@ -7685,8 +7752,8 @@ export async function lockDueWeeks(db, nowMs = Date.now(), { kept = false, by = 
   let ok = true, written = 0;
   for (const week of weeks) {
     for (const kind of BONUS_KINDS) {
-      const open = kind === 'points' && !pointsLocks_(week, settings);
-      if (open && !record) continue;                                       // before a change: nothing of an open week is frozen
+      const open = !(kind === 'points' ? pointsLocks_(week, settings) : accomLocks_(week, settings));
+      if (open && (!record || kind === 'accom')) continue;                 // before a change nothing of an open week is frozen; open accommodation needs no record
       const again = open && week === lastFull, there = done.has(week + '|' + kind);
       if (there && !again) continue;
       const f = await bonusFigures_(db, week, kind, settings, nowMs, { kept });
@@ -7732,12 +7799,16 @@ async function bonusLockAgain(db, user, p, nowMs = Date.now()) {
   const settings = await readSettings(db);
   const rows = [];
   for (const kind of BONUS_KINDS) {
-    if (kind === 'points' && !pointsLocks_(week, settings)) continue;     // open points are never locked (Part 365)
+    if (!(kind === 'points' ? pointsLocks_(week, settings) : accomLocks_(week, settings))) continue;     // what is open is never locked (Parts 365, 367)
     const f = await bonusFigures_(db, week, kind, settings, nowMs, { again: true });
     if (f && f.short) throw badRequest('Baadhi ya takwimu hazikusomeka sasa hivi, kwa hiyo hakuna kilichofungwa: jaribu tena baada ya dakika moja. / Some figures could not be read just now, so nothing was locked: try again in a minute.');
     if (f) rows.push({ week_start: week, kind, locked_at: new Date(nowMs).toISOString(), locked_by: (user && user.name) || null, data: f.data });
   }
-  if (!rows.length) throw badRequest('Hakuna kiwango cha malazi: hakuna cha kufunga. / There is no accommodation benchmark: there is nothing to lock.');
+  if (!rows.length) {
+    throw badRequest(!pointsLocks_(week, settings) && !accomLocks_(week, settings)
+      ? 'Hakuna kinachofungwa wakati takwimu zinajaribiwa. / Nothing is locked while the figures are being tested.'
+      : 'Hakuna kiwango cha malazi: hakuna cha kufunga. / There is no accommodation benchmark: there is nothing to lock.');
+  }
   const { error } = await db.from('bonus_weeks').upsert(rows, { onConflict: 'week_start,kind' });
   if (error) { if (pointsTableMissing_(error)) throw badRequest(BONUS_LOCK_NOTE); throw new Error(error.message); }
   noteAnswersChanged(db);
@@ -7818,7 +7889,7 @@ async function pointsRoleAverages(db, user, args, nowMs) {
 function bonusAmounts_(settings) {
   const stored = settings[ACCOM_BENCH_KEY];
   const ladders = pointsLaddersOf(settings[POINTS_LADDERS_KEY]);
-  const roles = [...new Set(POINTS_ROLE_ORDER.concat(Object.values(ACCOM_ROLE_LABEL), Object.keys(ladders).filter(k => k !== POINTS_GENERAL)))];
+  const roles = [...new Set(POINTS_ROLE_ORDER.concat(Object.values(ACCOM_ROLE_LABEL), Object.keys(accomBenchRolesOf(stored)), Object.keys(ladders).filter(k => k !== POINTS_GENERAL)))];
   return roles.map(role => {
     const b = accomBenchForRole(stored, role), lad = pointsLadderFor(ladders, role);
     return { role, accommodation: b ? { amount: b.amount, sales: b.sales, collection: b.collection, recovery: b.recovery, ...(b.early != null ? { early: b.early } : {}) } : null,
@@ -7833,7 +7904,8 @@ function bonusAmounts_(settings) {
 async function bonusReport(db, user, args, nowMs) {
   const [acc, pts] = await Promise.all([accommodationReport(db, user, args, nowMs), pointsReport(db, user, args, nowMs)]);
   const ptsRows = pts.rows || [], accRows = acc.rows || [];
-  const same = pointsSameAs_(ptsRows.map(r => r.name).concat(accRows.map(r => r.name)), new Set(ptsRows.filter(r => r.role === 'FIELD OFFICER').map(r => pointsNameKey(r.name))));
+  // a field officer's name is matched as it is, never merged into a longer spelling, whichever of the two lists holds them
+  const same = pointsSameAs_(ptsRows.map(r => r.name).concat(accRows.map(r => r.name)), new Set(ptsRows.concat(accRows).filter(r => r.role === 'FIELD OFFICER').map(r => pointsNameKey(r.name))));
   const people = new Map();
   const at = name => {
     const key = same(name);
@@ -7877,7 +7949,10 @@ async function bonusReport(db, user, args, nowMs) {
       paid: rows.filter(r => r.paidState === 'paid').length, unpaid: sum(r => r.accom.filter(a => !a.paid).reduce((t, a) => t + a.amount, 0) + (r.points && !r.points.paid ? r.points.amount : 0)) },
     amounts: acc.amounts, payoutsReady: acc.payoutsReady && pts.payoutsReady !== false, accomNote: acc.note, accomFile: acc.payoutsFile || null, accomWeekNote: acc.weekNote,
     accomWeekState: acc.weekState || null, pointsNote: pts.note, sources: pts.sources, callsKeptUntil: pts.callsKeptUntil, file: pts.file,
-    pointsOpen: pts.pointsOpen, lock: pts.pointsOpen ? acc.lock && { ...acc.lock, only: 'accom' } : bonusLockBoth_(acc.lock, pts.lock) };
+    pointsOpen: pts.pointsOpen, accomOpen: acc.accomOpen,
+    // the chip says whose lock it is while the other report is open (Parts 365, 367)
+    lock: pts.pointsOpen && acc.accomOpen ? { state: 'open' } : pts.pointsOpen ? acc.lock && { ...acc.lock, only: 'accom' }
+      : acc.accomOpen ? pts.lock && { ...pts.lock, only: 'points' } : bonusLockBoth_(acc.lock, pts.lock) };
 }
 
 /** MARK (OR UNMARK) ONE PERSON'S WEEK AS PAID -- Finance's write, audited. The level, points and amount stored are WORKED OUT HERE from the

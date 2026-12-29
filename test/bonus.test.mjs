@@ -105,7 +105,8 @@ test('THE EARNERS, ONE ROW A PERSON: the two reports\' own rows added together, 
 });
 
 test('PAID IS PAID, IN PARTS AND IN WHOLE: an accommodation marked paid reads part, both read paid, and what was recorded when points were paid is what is shown', async () => {
-  const db = mkdb();
+  // accommodation locks only from the Monday the owner names (handbook Part 367): here it has been named, so "Lock again" has something to lock
+  const db = mkdb({ settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'ACCOM_LOCK_FROM', value: '2026-11-30' }] });
   await saveLadder(db);
   await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: WEEK, role: 'GMO', name: 'GRACE GMO' }, NOW);
   let r = await portalApi(db, FINANCE, 'bonusReport', {}, NOW);

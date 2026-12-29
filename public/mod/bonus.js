@@ -99,7 +99,9 @@ if (typeof words_ === 'function') words_({
   'Locked on {d}: these are the figures as they stood then.': 'Imefungwa {d}: hizi ni takwimu kama zilivyokuwa wakati huo.',
   /* the points are open (handbook Part 365) */
   'Points are not locked: they follow today\'s levels and weights.': 'Pointi hazijafungwa: zinafuata ngazi na uzito wa leo.',
-  'Calls: saved on {d}.': 'Simu: zilihifadhiwa {d}.'
+  'Calls: saved on {d}.': 'Simu: zilihifadhiwa {d}.',
+  /* so is accommodation while it is tested (handbook Part 367) */
+  'Accommodation is not locked: it follows today\'s benchmarks.': 'Malazi hayajafungwa: yanafuata viwango vya leo.'
 });
 /** A phrase with its figures put in: bonusT_('{n} earners', { n: 3 }). */
 function bonusT_(k, o){ return t(k).replace(/\{(\w+)\}/g, function(m, x){ return o && o[x] != null ? o[x] : m; }); }
@@ -161,7 +163,7 @@ function bonusRoleBox_(rows){
 function bonusHeld_(d){ return !!(d && d.lock && d.lock.state === 'locked'); }
 function bonusLockChip_(d){
   var k = d.lock || {}, admin = typeof allowed === 'function' && allowed('settings');
-  var of = k.only === 'accom' ? t('Accommodation') + ': ' : '';      // on the earners' list, while the points are open, the lock is the accommodation's alone
+  var of = k.only === 'accom' ? t('Accommodation') + ': ' : k.only === 'points' ? t('Points') + ': ' : '';      // on the earners' list, while one report is open, the lock is the other's alone
   if (k.state === 'locked') return ' <span class="chip ok" title="' + esc(bonusT_('Locked by {n}', { n: k.by === 'auto' ? t('the system') : k.by || '\u2014' })) + '">' + esc(of + bonusT_('Locked {d}', { d: eatDt_(k.at) })) + '</span>'
     + (admin && d.weekOf === d.lastFull ? ' <button class="btn sm ghost" type="button" data-week="' + esc(d.weekOf) + '" onclick="bonusLockAgain_(this)">' + esc(t('Lock again')) + '</button>' : '');
   if (k.state === 'waiting') return ' <span class="chip mut">' + esc(of + t('Locks on Monday at 4 am')) + '</span>';
@@ -221,9 +223,11 @@ function ptSources_(d){
   if (fu.state === 'ok' && fu.ready && extra && fu.paid === 'failed') out.push(t('Follow-up: the payments could not be read just now, so the extra for a customer who paid was not worked out.'));
   return out;
 }
+/* While accommodation is not locked (Part 367), said of last week; an earlier week has its own line. */
+function bonusAccomOpenNote_(d){ return d.accomOpen && d.weekOf === d.lastFull ? t('Accommodation is not locked: it follows today\'s benchmarks.') : null; }
 /* The same words for the earners, with what the accommodation and the payments could not say. */
 function bonusNotes_(d){
-  return [d.payoutsReady === false ? bonusNoTableNote_(d) : null, bonusWeekNote_(d.accomWeekState, d.accomWeekNote)].filter(Boolean).concat(ptSources_(d));
+  return [d.payoutsReady === false ? bonusNoTableNote_(d) : null, bonusWeekNote_(d.accomWeekState, d.accomWeekNote), bonusAccomOpenNote_(d)].filter(Boolean).concat(ptSources_(d));
 }
 
 /* ---- WHAT EACH ROLE CAN EARN IN A WEEK ("set a table which is amounts earning by role"), from the two rules that pay: the server reads them, this only lays them out ---- */

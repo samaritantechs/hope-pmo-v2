@@ -42,6 +42,8 @@ const LATER = Date.parse('2027-01-05T09:00:00Z');     // a Tuesday past the pape
 const T = (team, o = {}) => ({ team, zone: 'DAR EAST', team_code: team.slice(0, 3) + ' 1', gmo: null, manager: null, opm: null, recovery: null, credit: null, expected: null, bike: null, ...o });
 const PM = (metric, name, value, basis = 100, week = WEEK, at = '2026-12-14T07:00:00.000Z') => ({ period: 'week', period_start: week, metric, scope: 'team', name, value, basis, pct: null, recorded_at: at });
 const line = (team, s, c, r, week, at) => [PM('sales', team, s, 100, week, at), PM('collection', team, c, 100, week, at), PM('recovery', team, r, 100, week, at)];
+// accommodation locks only from the Monday the owner names (handbook Part 367): the visits of a locked week are of after it
+const ACCOM_FINAL = { key: 'ACCOM_LOCK_FROM', value: '2026-11-30' };
 const BENCH = { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 }, MANAGER: { sales: 90, collection: 90, recovery: 100, amount: 40000 } }) };
 /* FIRST GMO meets her benchmark over her two teams and so does FIRST MANAGER; SECOND MANAGER misses on sales. The older week was saved on its Wednesday, so it is
    read as it was saved and the screens say so. */
@@ -539,7 +541,7 @@ test('A LEADER\'S OWN ACCOMMODATION TAB IN EVERY STATE: met, not met, not measur
   }
   // withheld by the leadership paperwork once its grace has ended (a leader who began on 15 Dec, read on 5 Jan)
   const seed = {
-    settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } }) }],
+    settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ GMO: { sales: 100, collection: 95, recovery: 110, amount: 50000 } }) }, ACCOM_FINAL],
     team_holders: [{ team: 'KONGOWE', role: 'gmo', name: 'FIRST GMO', from_date: '2026-12-15', to_date: '9999-12-31' }],
     performance_records: ['KONGOWE', 'MBEZI'].flatMap(t => line(t, 110, 100, 120, AHEAD, '2027-01-04T07:00:00.000Z')),
   };
@@ -549,7 +551,7 @@ test('A LEADER\'S OWN ACCOMMODATION TAB IN EVERY STATE: met, not met, not measur
   const lockedHeld = await both('a leader\'s own Accommodation tab, a locked week withheld', GMO, async (h, db) => { await lockDueWeeks(db, LATER); await h.win.VIEWS.accom(); h.take('locked and withheld'); }, { holds: ['accom'], now: LATER, db: () => mkdb(seed) });
   assert.ok(lockedHeld.en.win.HEAD.includes('were not both in when this week was locked.'), 'the locked week is really the one drawn');
   const STRANGER = { code: 'ST', name: 'SOMEBODY NEW', role: 'MANAGER', teams: null, tabs: ['accom'] };
-  const outside = await both('a leader\'s own Accommodation tab, not in the locked week', STRANGER, async (h, db) => { await lockDueWeeks(db, NOW); await h.win.VIEWS.accom(); h.take('not in the locked week'); }, { holds: ['accom'] });
+  const outside = await both('a leader\'s own Accommodation tab, not in the locked week', STRANGER, async (h, db) => { await lockDueWeeks(db, NOW); await h.win.VIEWS.accom(); h.take('not in the locked week'); }, { holds: ['accom'], db: () => mkdb({ settings: [BENCH, ACCOM_FINAL] }) });
   assert.ok(outside.en.win.HEAD.includes('This week is locked and you are not on its list.'), 'a person outside the locked week is told so, never worked out live');
   // what no book of this file reaches: a withheld week with no day known, and each thing the server may say of the week
   const rest = await both('a leader\'s card, the remaining states', GMO, async h => {
@@ -625,6 +627,10 @@ test('FINANCE\'S ACCOMMODATION LIST IN EVERY STATE: every week, every row\'s car
     h.said('the question answered No');
     assert.equal(h.calls.length, before, 'No: nothing was sent');
     h.agree = true;
+    // a role with no column on Teams & Staff says how its people are judged (Part 367)
+    win.accomBenchChange_({ target: { id: 'accomBenchRole', value: 'FIELD OFFICER' } });
+    h.draw('the benchmark card of a role judged by its people\'s phones', win.S.tail);
+    win.accomBenchChange_({ target: { id: 'accomBenchRole', value: 'OPM' } });
     h.draw('the benchmark card when the row cannot be read', win.accomBenchPanel_({ ...win.S.accomBench, source: 'invalid' }));
     // the other weeks: the running one (its card cannot be paid), an earlier one (as it was saved), one that has not begun
     win.S.args.weekOf = RUNNING;
@@ -708,7 +714,7 @@ test('THE MONDAY LOCK IN EVERY STATE (handbook Part 352): the chip on the week b
     win.bonusLockAgain_(button);
     await h.settle();
     h.said('a refusal');
-  });
+  }, { db: () => mkdb({ settings: [BENCH, ACCOM_FINAL] }) });
   assert.ok(r.changed >= 30, 'the switch really changed the screen: ' + r.changed + ' pieces');
   assert.deepEqual(messages(r.en).slice(0, 1), ['Locked again.']);
   assert.deepEqual(messages(r.sw).slice(0, 1), ['Imefungwa upya.']);
