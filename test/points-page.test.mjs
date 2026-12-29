@@ -211,8 +211,8 @@ test('THE STATUS COLUMN is left out when nobody needs a look; each status that d
   assert.deepEqual(Object.keys(T).map(k => win.STR.sw[T[k]]), ['Bado', 'Kimefungwa', 'Haijapimwa', 'Amezuiwa'], 'and each has its Swahili, the word the two-language chip carried');
   assert.equal(T.ok, undefined); assert.equal(T.noladder, undefined);
   assert.deepEqual(['ok', 'locked', 'blacklisted', 'below', 'unmeasured', 'noladder'].map(s => win.ptStatusCls_(s)), ['ok', 'warn', 'bad', 'mut', 'mut', 'mut']);
-  assert.equal(win.PT_STATUS_.below, 'Below the first level', 'the drawer\'s sentence is whole');
-  assert.equal(win.STR.sw[win.PT_STATUS_.below], 'Chini ya kiwango cha kwanza', 'and has its Swahili (handbook Part 340: the list holds the English the language helper is asked with)');
+  assert.equal(win.PT_STATUS_.below, 'No level yet', 'the drawer says it as the star card does: no level is held yet (29 Dec)');
+  assert.equal(win.STR.sw[win.PT_STATUS_.below], 'Bado hana kiwango', 'and has its Swahili (handbook Part 340: the list holds the English the language helper is asked with)');
 });
 
 test('A ROW\'S CARD says the status in full, the ladder used and the reason there is nothing to pay; with no ladder there is no payment button', async () => {
@@ -227,7 +227,7 @@ test('A ROW\'S CARD says the status in full, the ladder used and the reason ther
   const withL = load(db);
   await withL.win.VIEWS.pointsrep();
   withL.win.ptRow_(rowOf(withL.win, 'BAKARI OFFICER'));
-  assert.ok(/<span class="chip mut">Below the first level<\/span>/.test(withL.drawers.pop()), 'below the first level, in full');
+  assert.ok(/<span class="chip mut">No level yet<\/span>/.test(withL.drawers.pop()), 'below the first level reads "No level yet", in full');
   withL.win.ptRow_(rowOf(withL.win, 'MUSA MANAGER'));
   const d3 = withL.drawers.pop();
   assert.ok(/id="ptPayBtn"[^>]*onclick="ptPay_\(true\)">Mark as paid<\/button>/.test(d3), 'a person with a level may be marked paid');

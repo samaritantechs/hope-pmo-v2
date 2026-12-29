@@ -21479,3 +21479,11 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **2. Built.** `advStaff` (`api/_lib/portal-core.js`): for whoever may not edit the register (`advStaffCanEdit_`), each row is cut to `ADV_STAFF_LOOK` (the drawn boxes and `driver_of`, the Driver column), after the search and the filters, which read the whole row on the server; the marks of the two buttons a reader may hold (`canOff`, `canDrive`, `roleTeam`) are added after, as before. Whoever may edit opens the card and is sent the whole row. **A list, not a blacklist: a column the registry gains later is left out until it is drawn.** Nothing changes on any screen or export (both draw the same columns). Server only: no `BUILD`; no SQL; no read added.
 
 **3. Checked.** `npm test`; `test/staff-deactivate.test.mjs` (a row with every private box filled: a GMO and a view-only code get none of them, HR and the admin get all; the new test fails without the cut).
+
+## Part 363 -- the Points report says "No level yet" too (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A237, with Part 359). "so replace the below level vocabulary" and "having chini ya bronze with next level bronze aint okay". The star card was done in Part 359; the Points report's drawer still said "Status: Below the first level" over "Next: BRONZE at ... points", the same pair.
+
+**2. Built.** `public/mod/points.js`: the drawer's status for a person below the first level reads **"No level yet" / "Bado hana kiwango"** (the table's short word stays "Not yet"). `BUILD 2026-12-29-n`. No SQL; nothing read.
+
+**3. Checked.** `npm test`; the browser check `portal-points`.

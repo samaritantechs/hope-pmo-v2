@@ -27,7 +27,7 @@ var PT_LEVELS_ = ['BRONZE', 'SILVER', 'GOLD', 'TITANIUM', 'PREMIUM'];
    Parts 338 and 340, the note in bonus.js). test/language-standard.test.mjs reads these four lists and holds that every word in them has its Swahili. */
 var PT_SRC_ = { calls: 'Calls', performance: 'Performance', checklist: 'Tasks', followup: 'Follow-up' };
 var PT_MEASURE_ = { sales: 'Sales', collection: 'Collection', recovery: 'Recovery', early: 'Early Collection' };
-var PT_STATUS_ = { ok: 'Has a level', below: 'Below the first level', locked: 'Locked', noladder: 'No ladder', unmeasured: 'Not measured', blacklisted: 'Blacklisted' };
+var PT_STATUS_ = { ok: 'Has a level', below: 'No level yet', locked: 'Locked', noladder: 'No ladder', unmeasured: 'Not measured', blacklisted: 'Blacklisted' };
 /* In the table only what needs a look is drawn, and short (the level chip already says "has a level" and the amber note says "no ladder"); the row's drawer has the whole sentence. */
 var PT_STATUS_TABLE_ = { below: 'Not yet', locked: 'Locked', unmeasured: 'Not measured', blacklisted: 'Blacklisted' };
 /* THIS SCREEN'S OWN WORDS IN SWAHILI, word for word from the two-language texts they replace; the words the three screens share (Role, Name, Total, Status, Paid, Yes,
@@ -35,7 +35,7 @@ var PT_STATUS_TABLE_ = { below: 'Not yet', locked: 'Locked', unmeasured: 'Not me
 if (typeof words_ === 'function') words_({
   'Weaknesses': 'Udhaifu', 'Level': 'Kiwango', 'Bonus (TZS)': 'Bonasi (TZS)', 'Word': 'Neno',
   'Locked': 'Kimefungwa', 'Not measured': 'Haijapimwa', 'Blacklisted': 'Amezuiwa', '{n} listed': '{n} walioorodheshwa', 'blank = not measured': 'tupu = haijapimwa',
-  'Has a level': 'Ana kiwango', 'Below the first level': 'Chini ya kiwango cha kwanza', 'No ladder': 'Hakuna ngazi',
+  'Has a level': 'Ana kiwango', 'No level yet': 'Bado hana kiwango', 'No ladder': 'Hakuna ngazi',
   /* the week bar's own button, and the pilot */
   'The call log is deleted after about two weeks': 'Simu zinafutwa kwenye kumbukumbu baada ya wiki mbili', 'Keep this week\'s calls': 'Hifadhi simu za wiki hii',
   'Everybody': 'Wote', 'How this week\'s points are spread, for each role.': 'Jinsi pointi za wiki hii zilivyosambaa kwa kila wadhifa.',
