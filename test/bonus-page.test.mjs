@@ -155,7 +155,7 @@ test('THE PLACE AND THE TEAMS STAND LAST: on the earners\' screen after the Paid
   win.S.args.weekOf = WEEK;
   await win.VIEWS.accomrep();
   const accom = Array.from(win.S.cols.map(c => c.key));
-  assert.deepEqual(accom, ['role', 'name', 'sales', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the accommodation report: the teams after Paid');
+  assert.deepEqual(accom, ['role', 'name', 'sales', 'early', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the accommodation report: the teams after Paid');
   // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
   assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
   assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);

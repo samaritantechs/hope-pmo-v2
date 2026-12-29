@@ -21355,3 +21355,24 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **6. Cost.** Nothing on `/api/upload`. The Points report reads the early-collection sheet once for a week it works out; Hope Admin's performance watch reads the sheets of its four weeks once (cold-press budget 31 trips to 36, measured on a test book without the totals function; fewer where the database has it). **`/api/call`:** the card under the stars (`api_callMyPoints`, the officer's own tap) reads the early sheet **only for a role whose weights count early collection**, because their performance figure is that sheet: their own teams only, three seconds at most (16 trips and 123 rows measured on the test book with no totals function, against 10 for a PMO Collection officer, who reads none). No SQL.
 
 **7. Checked.** `npm test` (new tests of the rule, the early measure, the save, clear and lock of a role's weights, the screens in both languages, and the early officer's budget); `tools/browser-checks/portal-points.mjs`. **Not tried on the live sites' data.**
+
+## Part 355 -- "At grand total should show average performances": the Accommodation list's averages, and an Early Col column with its own minimum (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A227). "The accomodation list - at grand total should show average performances of sales, col and rec - add early col col before collection please - i need it there and setup its minimum too".
+
+**2. What was so before.** The Accommodation list (Finance's report and the supervising view) had Sales, Collection and Recovery; its total row left the percentages blank (a sum of percentages means nothing). Early collection was nowhere on it.
+
+**3. What is built.**
+- **The total row shows each percentage column's average** (`accomAvg_`, `public/mod/accom.js`), written with a ~ and explained by the line under the list; a leader with no figure is left out of the average, never counted as nought. A column total can now be a rule of its own (`total` as a function, `autoTotals` in `public/app.html`); an unmeasured percentage is an empty cell in the Excel, never a nought (`blank: true`).
+- **Early Col stands before Collection** on the list, its Excel and drawer, the leader's own card and the benchmark table. It is the Points report's own reading (`earlyRead_` / `earlyByTeam_`: the week's initial expected sheets, Monday to Friday, with the corrections register; team by team; a leader's figure is their teams of that week).
+- **Its minimum** is a fourth box on the admin's benchmark card, "Early Col target (%, blank: not judged)". **Blank is the start for every role: nothing changes who gets accommodation until a number is typed.** With a number, it gates like the other three (`accomMet`); a week with no early sheet is not yet judged, never passed or failed.
+- **A locked week is not re-scored:** a week locked before this shows a blank Early Col. A read that fails is said on the screen and keeps the Monday lock waiting until it succeeds (`noteReadFailed 'the early sheets'`).
+- The helper's two accommodation cards and the screen note say it.
+
+**4. What a chat keeps.** Early collection has one reading (`earlyRead_`); a second definition of it would be two answers that can disagree. The Earners list was not asked and is unchanged.
+
+**5. Cost.** Nothing on `/api/upload` or `/api/call`. The Accommodation list and a leader's own tab read the week's early sheets once beside the team figures (the database's totals function, the raw read where it is missing); a past week's list is cached as before.
+
+**6. Also repaired, from the change before this one (Part 354), which did not run all the screen checks:** `portal-weekly-bonus`, `portal-language-lists` and `portal-language-screens` failed on the old test data (an early officer earns from early collection alone now, and the Point weights card opens on a role, not on General), and `portal-accom-supervise` could fail once a week had locked mid-run.
+
+**7. Checked.** `npm test` (new tests: the optional minimum, the gate, the list and card from the sheets, a week with no sheet, saving and removing a minimum, the averages); the browser checks `portal-accom-supervise`, `portal-accom-whole-week`, `portal-weekly-bonus`, `portal-bonus-lock`, `portal-points`, `portal-language-lists`, `portal-language-screens`, `portal-one-language`; pictures of the list on a computer and a phone. **Not tried on the live sites' data.**

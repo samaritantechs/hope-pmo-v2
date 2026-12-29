@@ -254,6 +254,8 @@ async function visits(lang, got) {
   await A.said('the blacklist saved', A.press('#view button[onclick="ptBlackSave_()"]'));
   await A.said('the blacklist emptied', A.press('#view button[onclick="ptBlackClear_()"]')); await A.take('nobody blacklisted');
   await A.said('the ladder taken off', A.press('#view button[onclick="ptLadderClear_()"]')); await A.take('no ladder left');
+  await A.page.selectOption('#ptWeightsRole', '*'); await A.page.waitForTimeout(200);   // the card opens on the first role (handbook Part 354); the general weights are the '*' choice
+  await A.take('the general weights');
   await A.page.locator('#view input[id^="ptW_"]').first().fill('-3');
   await A.said('weights the server refuses', A.press('#view button[onclick="ptWeightsSave_()"]'));
   await open(A.page, 'pointsrep', PREV); await A.take('an older week');

@@ -6784,8 +6784,8 @@ const ACCOM_PAYOUTS_NOTE = 'Hali ya "imelipwa" bado hairekodiwi: jedwali halijaw
   + ' / Whether a payout was marked paid is not recorded yet: the table is not in the database (' + ACCOM_PAYOUTS_FILE + '). The benchmark and the week itself still read correctly.';
 const ACCOM_SAVED_NOTE = 'Wiki ya zamani: asilimia ni zile zilizohifadhiwa wakati huo, na huenda hazikuhifadhi wiki nzima.'
   + ' / An older week: the percentages are the ones saved at the time, and may not cover the whole week.';
-const ACCOM_WEEK_NOTE = 'Takwimu za wiki nzima iliyopita hazikuweza kukamilishwa sasa hivi, kwa hiyo asilimia zimeachwa wazi; fungua tena baada ya dakika moja.'
-  + ' / Last week\'s figures could not be worked out in full just now, so the percentages are left blank; open it again in a minute.';
+const ACCOM_WEEK_NOTE = 'Takwimu za wiki nzima iliyopita hazikuweza kukamilishwa sasa hivi, kwa hiyo baadhi ya asilimia zimeachwa wazi; fungua tena baada ya dakika moja.'
+  + ' / Last week\'s figures could not be worked out in full just now, so some percentages are left blank; open it again in a minute.';
 
 /** LAST FULL WEEK, the one period both screens judge by -- the Monday that is not this week's (weekMondayKey minus 7 days), the key
     the weekly record files that week under. Exported so the report and a test can both name it without re-deriving
@@ -6833,27 +6833,34 @@ async function accommodationMine(db, user, args, nowMs) {
     }
     const lockedBench = (kept.lock.data.bench || {})[col] || bench;
     if (r) {
-      return { enrolled: true, role: label, week, bench: lockedBench, sales: r.sales, collection: r.collection, recovery: r.recovery,
+      return { enrolled: true, role: label, week, bench: lockedBench, sales: r.sales, collection: r.collection, recovery: r.recovery, early: r.early == null ? null : r.early,
         met: r.met, per: r.per, teams: String(r.teams || '').split(', ').filter(Boolean), onboarding: r.onboarding, weekNote: null, weekState: null, locked: true };
     }
     // nobody of this name or teams is in the locked week: never worked out live beside it
-    if (lockedBench) return { enrolled: true, role: label, week, bench: lockedBench, sales: null, collection: null, recovery: null, met: null, per: {}, teams: user.teams || null, weekNote: null, weekState: null, locked: true, lockedOut: true };
+    if (lockedBench) return { enrolled: true, role: label, week, bench: lockedBench, sales: null, collection: null, recovery: null, early: null, met: null, per: {}, teams: user.teams || null, weekNote: null, weekState: null, locked: true, lockedOut: true };
     return { enrolled: false, role: label };
   }
   if (!bench) return { enrolled: false, role: label };
   const all = (user.teams && user.teams.length) ? user.teams : null;
   const teams = all && await accomHeldThen_(db, all, col, user.name || '', week);
   // nothing left: every team they hold now was somebody else's that week, so there is nothing to judge
-  const whole = teams && !teams.length ? { ok: true, rows: [] } : await lastWeekTeamRows_(db, week, nowMs, teams);
-  const perf = perfOfTeamRows(whole.ok ? whole.rows : [], teams);
+  const none = !!teams && !teams.length;
+  const [whole, earlyGot] = await Promise.all([
+    none ? { ok: true, rows: [] } : lastWeekTeamRows_(db, week, nowMs, teams),
+    // EARLY COLLECTION (handbook Part 355): their own teams' initial sheets of that week, the points' own reading
+    none ? { ok: true, rows: [], adj: null } : earlyRead_(db, week, addDaysKey(week, 4), teams),
+  ]);
+  const earlyBy = earlyByTeam_(earlyGot, week);
+  const perf = { ...perfOfTeamRows(whole.ok ? whole.rows : [], teams), early: earlyPctOf_(earlyBy, teams || [...earlyBy.keys()]) };
   const judged = accomMet(perf, bench);
   // Leadership onboarding (Part 219): a leader "blocked" by it reads met:false here regardless of their own figures, never a silent
   // pass -- the same one call Finance's own report makes for this exact pair, so neither screen can ever disagree about why.
   const { by: onb } = await onboardingStatuses_(db, [{ col, name: user.name || '' }], nowMs);
   const onboarding = onb.get(col + '|' + (user.name || '')) || { state: 'exempt', startDay: null, deadline: null };
+  const read = whole.ok && earlyGot.ok;
   const blocked = onboarding.state === 'blocked';
-  return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
-    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding, weekNote: whole.ok ? null : ACCOM_WEEK_NOTE, weekState: whole.ok ? null : 'late' };
+  return { enrolled: true, role: label, week, bench, sales: perf.sales, collection: perf.collection, recovery: perf.recovery, early: perf.early,
+    met: blocked ? false : judged.met, per: judged.per, teams: user.teams || null, onboarding, weekNote: read ? null : ACCOM_WEEK_NOTE, weekState: read ? null : 'late' };
 }
 
 /** EVERY ENROLLED LEADER, COMPANY-WIDE, for the given week -- the same grouping leaderReportsCompute_ already makes (TEAM_ROLE_COLS,
@@ -6896,21 +6903,24 @@ async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } 
     const saved = await pointsRead_(() => weekTeamRows_(db, week));
     if (saved.ok && saved.rows.length) again = saved;
   }
-  const [wholes, onboard] = await Promise.all([
+  const [wholes, onboard, earlyGot] = await Promise.all([
     older ? entries.map(() => kept) : again ? entries.map(() => again) : Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
     onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), judgedAt),
+    // EARLY COLLECTION (handbook Part 355): one read of the week's initial sheets for everybody listed, the points' own reading
+    entries.length ? earlyRead_(db, week, addDaysKey(week, 4)) : { ok: true, rows: [], adj: null },
   ]);
+  const earlyBy = earlyByTeam_(earlyGot, week);
   const rows = entries.map((e, i) => {
-    const perf = perfOfTeamRows(wholes[i].ok ? wholes[i].rows : [], e.teams);
+    const perf = { ...perfOfTeamRows(wholes[i].ok ? wholes[i].rows : [], e.teams), early: earlyPctOf_(earlyBy, e.teams) };
     const judged = accomMet(perf, e.bench);
     // Leadership onboarding (Part 219): the SAME check accommodationMine makes for this exact pair, read once for the whole report
     // rather than once per row -- a blocked leader reads met:false here too, never a figure-only verdict that disagrees with their
     // own tab. metByFigures keeps what accomMet actually found, so the report can still SAY why (figures were fine; onboarding is not).
     const onboarding = onboard.by.get(e.col + '|' + e.name) || { state: 'exempt', startDay: null, deadline: null };
-    return { role: e.role, name: e.name, teams: e.teams.join(', '), sales: perf.sales, collection: perf.collection, recovery: perf.recovery,
+    return { role: e.role, name: e.name, teams: e.teams.join(', '), sales: perf.sales, collection: perf.collection, recovery: perf.recovery, early: perf.early,
       amount: e.bench.amount, met: onboarding.state === 'blocked' ? false : judged.met, metByFigures: judged.met, per: judged.per, onboarding };
   });
-  return { rows, weekOk: wholes.every(x => x.ok), asSaved: !!kept && kept.ok && weekRowsStale_(kept.rows, weekOver_(week)) };
+  return { rows, weekOk: wholes.every(x => x.ok) && earlyGot.ok, asSaved: !!kept && kept.ok && weekRowsStale_(kept.rows, weekOver_(week)) };
 }
 
 /** FINANCE'S AUTOMATED WEEKLY LIST, gated (FN_TAB, below) to the accomrep tab or an admin. Cached like every other company-wide report
@@ -7100,7 +7110,7 @@ async function earlyRead_(db, from, to, teams = null) {
       adjReceived_(db, { teams: null }, { from, to, leftOut: false }),
     ]);
     return { ok: true, rows, adj };
-  } catch (e) { return { ok: false, rows: [], adj: null, why: errWords(e) }; }
+  } catch (e) { noteReadFailed(db, 'the early sheets', e); return { ok: false, rows: [], adj: null, why: errWords(e) }; }      // nothing is locked from a fallback
 }
 /** That reading as one week, team by team: Monday to Friday, the latest batch of each day, with the corrections -- the dashboard's own week tile (ecolTrend). TEAM -> { expected, collected }. */
 function earlyByTeam_(read, week) {
@@ -7696,7 +7706,7 @@ function bonusAmounts_(settings) {
   const roles = [...new Set(POINTS_ROLE_ORDER.concat(Object.values(ACCOM_ROLE_LABEL), Object.keys(ladders).filter(k => k !== POINTS_GENERAL)))];
   return roles.map(role => {
     const b = accomBenchForRole(stored, role), lad = pointsLadderFor(ladders, role);
-    return { role, accommodation: b ? { amount: b.amount, sales: b.sales, collection: b.collection, recovery: b.recovery } : null,
+    return { role, accommodation: b ? { amount: b.amount, sales: b.sales, collection: b.collection, recovery: b.recovery, ...(b.early != null ? { early: b.early } : {}) } : null,
       half: !!lad && lad.source === POINTS_HALF, own: !!lad && lad.source !== POINTS_HALF && lad.source !== POINTS_GENERAL, levels: lad ? lad.levels.map(l => ({ level: l.level, min: l.min, bonus: l.bonus, word: l.word })) : null };
   });
 }

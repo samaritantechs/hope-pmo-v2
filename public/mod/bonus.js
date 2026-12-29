@@ -73,11 +73,12 @@ if (typeof words_ === 'function') words_({
   /* the notes the server also writes (portal-core.js: ACCOM_PAYOUTS_NOTE, ACCOM_SAVED_NOTE, ACCOM_WEEK_NOTE, POINTS_NOTE): each is the server's own sentence, half for half */
   'Whether a payout was marked paid is not recorded yet: the table is not in the database ({f}). The benchmark and the week itself still read correctly.': 'Hali ya "imelipwa" bado hairekodiwi: jedwali halijawekwa kwenye hifadhidata ({f}). Kiwango na uhai wa wiki bado vinaonekana sahihi.',
   'An older week: the percentages are the ones saved at the time, and may not cover the whole week.': 'Wiki ya zamani: asilimia ni zile zilizohifadhiwa wakati huo, na huenda hazikuhifadhi wiki nzima.',
-  'Last week\'s figures could not be worked out in full just now, so the percentages are left blank; open it again in a minute.': 'Takwimu za wiki nzima iliyopita hazikuweza kukamilishwa sasa hivi, kwa hiyo asilimia zimeachwa wazi; fungua tena baada ya dakika moja.',
+  'Last week\'s figures could not be worked out in full just now, so some percentages are left blank; open it again in a minute.': 'Takwimu za wiki nzima iliyopita hazikuweza kukamilishwa sasa hivi, kwa hiyo baadhi ya asilimia zimeachwa wazi; fungua tena baada ya dakika moja.',
   'The points tables are not in the database yet ({f}): the points are worked out live, but nothing is kept and nothing can be marked paid.': 'Majedwali ya pointi bado hayapo ({f}): pointi zinahesabiwa moja kwa moja lakini hakuna kinachohifadhiwa wala kuwekwa "imelipwa".',
   /* what each role can earn */
   'half': 'nusu', 'own ladder': 'ngazi yake', 'Most in a week': 'Juu kabisa kwa wiki', 'What each role can earn': 'Kiasi kwa kila wadhifa', 'TZS a week': 'TZS kwa wiki',
   'TZS. Accommodation needs all three: sales (S), collection (C) and recovery (R).': 'TZS. Malazi yanahitaji sales (S), collection (C) na recovery (R) yote yatimie.',
+  'TZS. Accommodation needs every target set for the role: sales (S), early col (E), collection (C) and recovery (R).': 'TZS. Malazi yanahitaji kila kiwango kilichowekwa kwa wadhifa: sales (S), early col (E), collection (C) na recovery (R).',
   'Under each level\'s money are the points it begins at.': 'Chini ya kiasi cha kila ngazi ni pointi inapoanzia.',
   '"half": the office roles of the three PMO units, on the general ladder.': '"nusu": wadhifa wa ofisi za PMO (Early Collection, PMO Collection, Recovery) kwenye ngazi ya wote.',
   /* the earners: the file, the card of a row, the counters */
@@ -114,7 +115,7 @@ function bonusPointsTableNote_(file, note){
 /** What the server says of a week's percentages: 'saved' (an older week, as it was saved then) or 'late' (they could not be worked out in full just now). */
 function bonusWeekNote_(state, note){
   return state === 'saved' ? t('An older week: the percentages are the ones saved at the time, and may not cover the whole week.')
-    : state === 'late' ? t('Last week\'s figures could not be worked out in full just now, so the percentages are left blank; open it again in a minute.')
+    : state === 'late' ? t('Last week\'s figures could not be worked out in full just now, so some percentages are left blank; open it again in a minute.')
     : (note || '');
 }
 /** Why nothing can be marked paid on the earners' screen: the accommodation's table first, as the screen always said it, else the points'. */
@@ -234,7 +235,7 @@ function bonusTable_(amounts){
     (a.levels || []).forEach(function(l){ by[l.level] = l; if (l.level !== 'PREMIUM' && l.bonus > top) top = l.bonus; });
     var most = (acc ? acc.amount : 0) + top;
     return '<tr><td><b>' + esc(a.role) + '</b>' + (a.half ? ' <span class="chip warn">' + esc(t('half')) + '</span>' : a.own ? ' <span class="chip mut">' + esc(t('own ladder')) + '</span>' : '') + '</td>'
-      + '<td class="r">' + (acc ? money(acc.amount) + '<div class="sub">S ' + acc.sales + '% \u00b7 C ' + acc.collection + '% \u00b7 R ' + acc.recovery + '%</div>' : '\u2014') + '</td>'
+      + '<td class="r">' + (acc ? money(acc.amount) + '<div class="sub">S ' + acc.sales + '% \u00b7 ' + (acc.early != null ? 'E ' + acc.early + '% \u00b7 ' : '') + 'C ' + acc.collection + '% \u00b7 R ' + acc.recovery + '%</div>' : '\u2014') + '</td>'
       + BN_LEVELS_.map(function(name){
           var l = by[name];
           return '<td class="r">' + (l ? (name === 'PREMIUM' ? esc(l.word || 'PREMIUM') : money(l.bonus)) + '<div class="sub">' + money(l.min) + ' pts</div>' : '\u2014') + '</td>';
@@ -244,7 +245,9 @@ function bonusTable_(amounts){
   var inner = '<div class="scroll"><table class="tbl"><thead><tr><th>' + esc(t('Role')) + '</th><th class="r">' + esc(t('Accommodation')) + '</th>'
     + BN_LEVELS_.map(function(n){ return '<th class="r">' + n + '</th>'; }).join('')
     + '<th class="r">' + esc(t('Most in a week')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    + '<div style="margin-top:6px;font-size:12px;color:var(--mut)"><span>' + esc(t('TZS. Accommodation needs all three: sales (S), collection (C) and recovery (R).')) + '</span> '
+    + '<div style="margin-top:6px;font-size:12px;color:var(--mut)"><span>' + esc(amounts.some(function(a){ return a.accommodation && a.accommodation.early != null; })
+        ? t('TZS. Accommodation needs every target set for the role: sales (S), early col (E), collection (C) and recovery (R).')
+        : t('TZS. Accommodation needs all three: sales (S), collection (C) and recovery (R).')) + '</span> '
     + '<span>' + esc(t('Under each level\'s money are the points it begins at.')) + '</span> '
     + '<span>' + esc(t('"half": the office roles of the three PMO units, on the general ladder.')) + '</span></div>';
   return fold_('bonusAmounts', t('What each role can earn'), t('TZS a week'), inner);
