@@ -47,7 +47,7 @@ if (typeof words_ === 'function') words_({
   'TZS {a} for {n} people (of them {p} in PREMIUM are paid by word, no amount)': 'TZS {a} kwa watu {n} (kati yao {p} wa PREMIUM wanalipwa kwa neno, si kiasi)',
   '{n} held back by an activity condition': '{n} wamefungwa kwa sharti la shughuli', 'The points pilot': 'Jaribio la pointi',
   'Average by role, last 3 weeks': 'Wastani kwa kila wadhifa, wiki 3 zilizopita', 'Working it out…': 'Inahesabu…', 'Nobody has points in these weeks.': 'Hakuna mwenye pointi katika wiki hizi.', '{n} people': 'watu {n}',
-  'Worked out with today\'s weights; a locked week\'s own page keeps its own figures.': 'Zimehesabiwa kwa uzito wa leo; ukurasa wa wiki iliyofungwa unabaki na takwimu zake.',
+  'Worked out with today\'s weights.': 'Zimehesabiwa kwa uzito wa leo.',
   'The calls of the week of {a} are no longer held: its figures lack calls and are left out of the last column.': 'Simu za wiki ya {a} hazihifadhiwi tena: takwimu zake hazina simu na hazimo kwenye safu ya mwisho.',
   /* the card of a row */
   'not measured': 'haijapimwa', '{n} customers': '{n} wateja', '{n} dials': '{n} majaribio', '{n} on time': '{n} kwa wakati', '{n} late': '{n} kuchelewa',
@@ -167,7 +167,7 @@ function ptAvg3_(btn){
 function ptAvg3Html_(r){
   var weeks = (r && r.weeks) || [], rows = (r && r.rows) || [];
   if (!rows.length) return '<div class="note mut" style="margin-top:8px">' + esc(t('Nobody has points in these weeks.')) + '</div>';
-  var gone = weeks.filter(function(w){ return w.calls !== 'live' && w.calls !== 'kept'; });
+  var gone = weeks.filter(function(w){ return w.calls !== 'live' && w.calls !== 'kept' && w.calls !== 'record'; });
   var cell = function(c){ return '<td class="r">' + (c ? esc(String(c.average)) + '<div class="sub">' + esc(bonusT_('{n} people', { n: money(c.people) })) + '</div>' : '—') + '</td>'; };
   var body = rows.map(function(x){
     return '<tr><td>' + (x.role === 'ALL' ? '<b>' + esc(t('Everybody')) + '</b>' : esc(x.role || t('(role not known)'))) + '</td>' + x.byWeek.map(cell).join('')
@@ -176,7 +176,7 @@ function ptAvg3Html_(r){
   return '<div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>' + esc(t('Role')) + '</th>'
     + weeks.map(function(w){ return '<th class="r">' + esc(bonusT_('week of {a}', { a: w.weekOf })) + (gone.indexOf(w) >= 0 ? ' †' : '') + '</th>'; }).join('')
     + '<th class="r">' + esc(t('Average')) + '</th></tr></thead><tbody>' + body + '</tbody></table></div>'
-    + '<div class="sub" style="margin-top:6px">' + esc(t('Worked out with today\'s weights; a locked week\'s own page keeps its own figures.')) + '</div>'
+    + '<div class="sub" style="margin-top:6px">' + esc(t('Worked out with today\'s weights.')) + '</div>'
     + (gone.length ? '<div class="sub" style="margin-top:4px"><span>†</span> <span>' + esc(bonusT_('The calls of the week of {a} are no longer held: its figures lack calls and are left out of the last column.', { a: gone.map(function(w){ return w.weekOf; }).join(', ') })) + '</span></div>' : '');
 }
 

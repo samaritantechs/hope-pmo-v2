@@ -269,6 +269,7 @@ test('WHAT THE WEEK WAS MADE OF, EVERY STATE OF EVERY SOURCE; the notes about a 
   const follow = o => ({ followup: { state: 'ok', ready: true, verified: true, since: WEEK, paid: 'ok', file: 'db/RUN-ME-131-visit-checks.sql', ...o } });
   const STATES = [
     d({}), d({ calls: { state: 'live' } }), d({ calls: { state: 'late' } }), d({ calls: { state: 'nopf' } }), d({ calls: { state: 'gone' } }), d({ calls: { state: 'live', tableReady: false } }),
+    d({ calls: { state: 'record', at: '2026-12-14T01:05:00Z' } }, { pointsOpen: true }),
     d({ performance: { state: 'missing' }, checklist: { state: 'missing' }, followup: { state: 'missing' }, people: { state: 'missing' } }),
     d({ performance: { state: 'failed' }, checklist: { state: 'failed' }, followup: { state: 'failed' }, people: { state: 'failed' } }),
     d(follow({ ready: false })), d(follow({ since: null })), d(follow({ verified: false })), d(follow({ paid: 'gone' })), d(follow({ paid: 'failed' })),

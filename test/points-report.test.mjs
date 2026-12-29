@@ -748,13 +748,18 @@ test('THE WEIGHTS OF A ROLE are saved, shown, scored and put back: only that rol
   assert.deepEqual(r.config.roleWeights, {});
 });
 
-test('A FINISHED WEEK IS NOT RE-SCORED BY NEW WEIGHTS: saving a role\'s weights locks last week first', async () => {
-  const db = mk({ bonus_weeks: [] });
-  await saveLadder(db, '*', LADDER_GENERAL);      // a week is locked once there is money to be locked: a ladder
-  await report(db);
-  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'roleWeights', role: 'MANAGER', weights: { calls: 1, sales: 5, collection: 0, recovery: 0, early: 0, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 } }, NOW);
-  const r = await report(db);
-  assert.equal(row(r, 'MUSA MANAGER').parts.performance, 230, 'the finished week reads as it was locked');
+test('A FINISHED WEEK FOLLOWS NEW WEIGHTS while the points are open, and keeps its own once the owner\'s final word locks them', async () => {
+  const change = db => portalApi(db, ADMIN, 'pointsConfigSave', { what: 'roleWeights', role: 'MANAGER', weights: { calls: 1, sales: 5, collection: 0, recovery: 0, early: 0, perfCap: 150, checklist: 4, checklistLate: 2, followup: 10, followupPaid: 0 } }, NOW);
+  const open = mk({ bonus_weeks: [] });
+  await saveLadder(open, '*', LADDER_GENERAL);
+  assert.equal(row(await report(open), 'MUSA MANAGER').parts.performance, 230);
+  await change(open);
+  assert.equal(row(await report(open), 'MUSA MANAGER').parts.performance, 450, 'handbook Part 365: last week is scored by the new weights');
+  const final = mk({ bonus_weeks: [], settings: [{ key: 'POINTS_LOCK_FROM', value: WEEK }] });
+  await saveLadder(final, '*', LADDER_GENERAL);      // a week is locked once there is money to be locked: a ladder
+  await report(final);
+  await change(final);
+  assert.equal(row(await report(final), 'MUSA MANAGER').parts.performance, 230, 'the locked week reads as it was locked');
 });
 
 /* Handbook Part 360: the three finished weeks side by side, for choosing the levels. */
