@@ -1304,8 +1304,8 @@ function starsHas_(v){ return v != null && v !== '' && isFinite(Number(v)); }
 function starsGhost_(pct, colour){
   return '<div class="sp-ghost"><s style="width:' + Math.max(0, Math.min(100, Number(pct) || 0)).toFixed(1) + '%;background:' + colour + '"></s></div>';
 }
-function starsAspectRow_(sw, en, now, last, colour, waiting){
-  var txt = starsHas_(now) ? '<b>' + starsNum_(now) + '%</b>' : waiting ? '<b>\u2026</b>' : '<small>haijapimwa / not measured</small>';
+function starsAspectRow_(sw, en, now, last, colour, waiting, failed){
+  var txt = starsHas_(now) ? '<b>' + starsNum_(now) + '%</b>' : waiting ? '<b>\u2026</b>' : failed ? '<b>\u2014</b>' : '<small>haijapimwa / not measured</small>';
   var mark = 100 / 1.5;
   return '<div class="sp-aspect"><div class="al"><span>' + esc(sw) + ' / ' + esc(en) + '</span><span>' + txt
     + (starsHas_(last) ? ' <small>\u00b7 wiki iliyopita ' + starsNum_(last) + '% / last week ' + starsNum_(last) + '%</small>' : '') + '</span></div>'
@@ -1314,7 +1314,7 @@ function starsAspectRow_(sw, en, now, last, colour, waiting){
     + (starsHas_(last) ? starsGhost_(Number(last) / 1.5, colour) : '')
     + '</div>';
 }
-/* `now`: this week's results from the points answer; undefined while it loads. */
+/* `now`: this week's results from the points answer; undefined while it loads, false when they could not be had. */
 function starsLanesHtml_(d, now){
   var L = STAR_LEVELS_[d.stars];
   var bar = function(fill, mark, label, last){
@@ -1323,14 +1323,14 @@ function starsLanesHtml_(d, now){
   };
   if (d.starsBasis === 'avg' && d.starsAvg != null) return bar(Math.max(0, Math.min(200, Number(d.starsPct) || 0)) / 2, 50, 'wastani / average', null);
   if (d.starsBasis !== 'week' || d.starsPct == null) return '';
-  var got = now || {}, waiting = now === undefined;
+  var got = now || {}, waiting = now === undefined, failed = now === false;
   var out = bar(starsHas_(got.pct) ? Math.max(0, Math.min(150, Number(got.pct))) / 1.5 : null, 100 / 1.5, 'lengo / target', Math.max(0, Math.min(150, Number(d.starsPct) || 0)) / 1.5);
   // an answer with the percentage but none of the three (a handset's cache from before this existed, or a boot it outran mid-reload) draws the one lane, no half-built block under it
   if ([d.starsSales, d.starsCollection, d.starsRecovery, got.sales, got.collection, got.recovery].some(function(v){ return v != null; })) {
     out += '<div class="sp-aspects">'
-      + starsAspectRow_('Mauzo', 'Sales', got.sales, d.starsSales, L.k, waiting)
-      + starsAspectRow_('Makusanyo', 'Collection', got.collection, d.starsCollection, L.k, waiting)
-      + starsAspectRow_('Marejesho', 'Recovery', got.recovery, d.starsRecovery, L.k, waiting)
+      + starsAspectRow_('Mauzo', 'Sales', got.sales, d.starsSales, L.k, waiting, failed)
+      + starsAspectRow_('Makusanyo', 'Collection', got.collection, d.starsCollection, L.k, waiting, failed)
+      + starsAspectRow_('Marejesho', 'Recovery', got.recovery, d.starsRecovery, L.k, waiting, failed)
       + '</div>';
   }
   return out;
@@ -1478,6 +1478,9 @@ function pointsShow_(colour, d){
       set('#spWkStars', now && now.stars ? starsBoxStars_(now.stars, now.pct) : '<div class="sp-wk-n">haijapimwa / not measured</div>');
       set('#spNow', starsNowHtml_(got, now));
       set('#spLanes', starsLanesHtml_(d, now));
+    } else if (p && p.err && d && d.starsBasis === 'week') {   // not had: a dash, never a lane that looks as if it were still loading
+      set('#spWkStars', '<div class="sp-wk-n">\u2014</div>');
+      set('#spLanes', starsLanesHtml_(d, false));
     }
   };
   if (PT_.data && Date.now() - PT_.at < 60000) { draw(PT_.data); return; }

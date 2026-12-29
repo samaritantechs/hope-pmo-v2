@@ -573,6 +573,8 @@ test('THE CARD A TAP OPENS SAYS WHAT THE STARS WERE MEASURED BY: an officer\'s o
   assert.ok(unmeasured.includes('<span>Marejesho / Recovery</span><span><small>haijapimwa / not measured</small></span>'), 'said so, never a bar at zero');
   assert.ok(!unmeasured.includes('<i style='), 'and nothing is filled');
   assert.equal(p.lanes({ ...d, starsBasis: 'avg', starsAvg: 25 }, { pct: 100 }).match(/sp-ghost/), null, 'an officer\'s bar is today\'s alone: it has no week to beat');
+  const failed = p.lanes(d, false);
+  assert.ok(failed.includes('<span>Mauzo / Sales</span><span><b>\u2014</b>') && !failed.includes('<i style=') && !failed.includes('\u2026') && /class="sp-ghost"/.test(failed), 'not had: a dash over last week\'s shadow, never a lane still loading');
   const evilAspects = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: '<img src=x onerror=1>', starsCollection: '<script>', starsRecovery: 70 });
   assert.ok(!/<img|<script/.test(evilAspects + p.lanes(d, { pct: '<img>', sales: '<img src=x onerror=1>', collection: '<script>', recovery: '<b>' })), 'whatever a hostile number carries is drawn as a number or not at all, never as markup');
   // an answer with stars and nothing else (kept by a handset from before the card existed): the level alone, no sentence, no bar
