@@ -42,6 +42,7 @@ import { latestSnapshot, latestSnapshotDate, snapshotsInRange, upperTeams, pickL
 import { todayKey, addDaysKey } from './time.js';
 import { collectedOf, num } from './recovery.js';
 import { withAdjDef_ } from './adjustments.js';
+import { noteReadFailed, tableNotThere } from './read-failures.js';
 
 export const EXPECTED_TOTALS_FN = 'expected_snapshot_totals';
 export const DEFAULTER_TOTALS_FN = 'defaulter_snapshot_totals';
@@ -594,17 +595,18 @@ function anySummaries(db, nowMs = Date.now()) {
      so caching only the resolved value meant all four probed before any of them had finished,
      and the "asked once" promise cost four round trips instead of one. Handing the same pending
      promise to everyone makes concurrent callers share the single request they are waiting on. */
-  if (hit && hit.at <= nowMs && (nowMs - hit.at) < SUMMARY_PROBE_TTL_MS) return hit.p;
+  if (hit && hit.at <= nowMs && (nowMs - hit.at) < SUMMARY_PROBE_TTL_MS) { if (hit.failed) noteReadFailed(db, SUMMARY_TABLE); return hit.p; }
+  const entry = { at: nowMs, p: null, failed: false };
   const p = (async () => {
-    try {
-      const { count, error } = await runQuery(() =>
-        db.from(SUMMARY_TABLE).select('id', { count: 'exact', head: true }));
-      return !error && !!count;
-    } catch (e) {
-      return false;                             // table not created yet
-    }
+    let res;
+    try { res = await runQuery(() => db.from(SUMMARY_TABLE).select('id', { count: 'exact', head: true })); }
+    catch (e) { res = { error: e }; }
+    /* A probe that failed for another reason than "no such table" answers no, as it did, and is noted so that nothing is locked from it (read-failures.js). */
+    if (res.error && !tableNotThere(res.error)) { entry.failed = true; noteReadFailed(db, SUMMARY_TABLE, res.error); }
+    return !res.error && !!res.count;
   })();
-  usesSummaries.set(db, { at: nowMs, p });
+  entry.p = p;
+  usesSummaries.set(db, entry);
   // A probe that FAILS must not be remembered as an answer for a minute.
   p.catch(() => usesSummaries.delete(db));
   return p;
@@ -628,6 +630,7 @@ async function summaryRows(db, kind, { from, to, type = null, weekday = null, te
     });
     return rows.map(r => ({ ...r, is_summary: true }));
   } catch (e) {
+    if (!tableNotThere(e)) noteReadFailed(db, SUMMARY_TABLE, e);
     return [];                                  // table not created yet -- see the note above
   }
 }
@@ -1064,7 +1067,7 @@ export const RECOVERY_RULE_NOTE = 'Urejeshaji unasomwa kwa kuoanisha deki za sik
    fault, so the database's own words are kept per connection and put on the screen instead:
    what failed and what it said, so the next step is the right one. */
 const standingErr = new WeakMap();
-const isMissingFn_ = e => /could not find the function|does not exist|PGRST202|42883|schema cache/i.test(String((e && e.message) || e || ''));
+const isMissingFn_ = e => /could not find the function|does not exist|PGRST202|42883|in the schema cache/i.test(String((e && e.message) || e || ''));
 /** The note a screen carries when the one rule could not be read: which file to run, or
     what the installed function said when it failed. Null when it answered. */
 export function recoveryRuleNote(db) {
@@ -1096,7 +1099,7 @@ export function standingPeriods(periods) {
     (v1-v3's own rule) -- a team can carry more than one when its decks land on different
     weekdays. A period whose end has no current deck yet is absent (not measured). null when
     the function is not installed or failed (see recoveryRuleNote). */
-export async function recoveryStanding(db, { periods, teams = null } = {}) {
+export async function recoveryStanding(db, { periods, teams = null, status = null } = {}) {
   const want = standingPeriods(periods);
   if (!want.length) return new Map();
   if (!db || typeof db.rpc !== 'function') return null;
@@ -1109,7 +1112,7 @@ export async function recoveryStanding(db, { periods, teams = null } = {}) {
   const { data, error } = res;
   if (error) {
     if (isMissingFn_(error)) { noteMissing(db, RECOVERY_STANDING_FN); standingErr.delete(db); }
-    else standingErr.set(db, { at: Date.now(), msg: String((error && error.message) || error).slice(0, 200) });
+    else { standingErr.set(db, { at: Date.now(), msg: String((error && error.message) || error).slice(0, 200) }); if (status) status.failed = true; noteReadFailed(db, RECOVERY_STANDING_FN, error); }
     return null;
   }
   standingErr.delete(db);

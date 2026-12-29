@@ -53,10 +53,11 @@ function accomPctChip_(v, pass){ return v == null ? '<span class="chip mut">—<
 
 /** WHY A LEADER WHOSE FIGURES PASS READS "NOT MET": the leadership paperwork (Hope Admin: the appointment letter and the training confirmation) withholds the week once
     its grace has ended. The server has always sent the state beside the verdict (onboarding, handbook Part 219) and no screen said it. '' when that is not the reason. */
-function accomBlockedNote_(o){
+function accomBlockedNote_(o, locked){
   if (!o || o.state !== 'blocked') return '';
   return '<div class="note bad" style="margin-top:8px">'
-    + esc(o.deadline ? bonusT_('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended {d}). Once both are in, the week is judged on its figures.', { d: o.deadline })
+    + esc(locked ? t('Accommodation is withheld: the appointment letter and the training confirmation were not both in when this week was locked.')
+      : o.deadline ? bonusT_('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended {d}). Once both are in, the week is judged on its figures.', { d: o.deadline })
                      : t('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin. Once both are in, the week is judged on its figures.')) + '</div>';
 }
 /** THE LEADER'S CARD, ONE BUILDER: the verdict, why it is withheld if the paperwork withholds it, the three figures against the role's benchmark, the amount, the teams.
@@ -68,9 +69,10 @@ function accomCardBody_(d){
   var bar_ = function(v){ return v == null ? null : bonusT_('target {n}%', { n: v }); };
   var teams = d.teams && d.teams.join ? d.teams.join(', ') : String(d.teams || '');
   var weekNote = bonusWeekNote_(d.weekState, d.weekNote);          // the server's note about the week, in the language shown (bonus.js)
+  if (d.lockedOut) return '<div class="note">' + esc(t('This week is locked and you are not on its list.')) + '</div>';
   return '<div class="note' + (d.met === true ? '' : d.met === false ? ' bad' : '') + '">'
       + esc(d.met === true ? bonusT_('Met — accommodation of TZS {n} is expected Monday.', { n: money(b.amount) }) : accomMetWord_(d.met)) + '</div>'
-    + accomBlockedNote_(d.onboarding)
+    + accomBlockedNote_(d.onboarding, d.locked)
     + (weekNote ? '<div class="note bad" style="margin-top:8px">⚠ ' + esc(weekNote) + '</div>' : '')
     + '<div class="kpis" style="margin-top:10px">'
       + kpi(t('Sales'), pct(d.sales), bar_(b.sales), tone(per.sales))
@@ -134,6 +136,8 @@ if (typeof words_ === 'function') words_({
   'Not measured yet': 'Bado haijapimwa',
   'Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin. Once both are in, the week is judged on its figures.': 'Malazi hayatolewi: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika kwenye Hope Admin. Vikikamilika, wiki huhukumiwa kwa takwimu zake.',
   'Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended {d}). Once both are in, the week is judged on its figures.': 'Malazi hayatolewi: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika kwenye Hope Admin (neema iliisha {d}). Vikikamilika, wiki huhukumiwa kwa takwimu zake.',
+  'Accommodation is withheld: the appointment letter and the training confirmation were not both in when this week was locked.': 'Malazi hayatolewi: hati ya uteuzi na uthibitisho wa mafunzo havikuwa vimekamilika wiki hii ilipofungwa.',
+  'This week is locked and you are not on its list.': 'Wiki hii imefungwa na hauko kwenye orodha yake.',
   'target {n}%': 'kiwango {n}%', 'Met \u2014 accommodation of TZS {n} is expected Monday.': 'Imefikiwa \u2014 malazi ya TZS {n} yanatarajiwa Jumatatu.',
   'Weekly amount': 'Malipo ya wiki', 'if all three are met': 'ikiwa yote yametimia', 'Teams: {t}': 'Timu: {t}',
   'Your role ({r}) has no accommodation benchmark set by the admin, so you are not enrolled in the weekly payout.': 'Wadhifa wako ({r}) haujawekewa kiwango cha malazi na admin, kwa hiyo huingii kwenye malipo ya kila wiki.',
@@ -224,7 +228,7 @@ function accomWatchRow_(r, w){
   w = w || {};
   drawer('<h3>' + esc(r.name) + '</h3><div class="sub">' + esc(r.role) + ' \u00b7 ' + esc(bonusT_('week of {a}', { a: w.week || '' })) + '</div>'
     + '<div style="margin-top:10px">' + accomCardBody_({ bench: (w.bench || {})[r.role] || { amount: r.amount }, met: r.met, per: r.per, onboarding: r.onboarding, weekNote: w.weekNote, weekState: w.weekState,
-        sales: r.sales, collection: r.collection, recovery: r.recovery, teams: r.teams }) + '</div>'
+        sales: r.sales, collection: r.collection, recovery: r.recovery, teams: r.teams, locked: !!(w.lock && w.lock.state === 'locked') }) + '</div>'
     + '<div class="facts" style="margin-top:10px"><div class="frow"><span>' + esc(t('Paid')) + '</span>'
       + (r.paid ? '<b>' + esc((r.paidAt || '').replace('T', ' ').slice(0, 16)) + ' \u00b7 ' + esc(r.paidBy || '\u2014') + '</b>' : '<span class="chip mut">' + esc(t('No')) + '</span>') + '</div></div>'
     + '<div class="sub" style="margin-top:8px">' + esc(t('This is the card this leader reads on their own Accommodation tab. Paying is done on the Accommodation report.')) + '</div>');
@@ -242,7 +246,7 @@ function accomRepRow_(r){
       + '<div class="frow"><span>' + esc(t('Amount')) + '</span><b>TZS ' + money(r.amount) + '</b></div>'
       + (r.paid ? '<div class="frow"><span>' + esc(t('Paid')) + '</span><b>' + esc((r.paidAt || '').replace('T', ' ').slice(0, 16)) + ' · ' + esc(r.paidBy || '—') + '</b></div>' : '')
     + '</div>'
-    + accomBlockedNote_(r.onboarding)
+    + accomBlockedNote_(r.onboarding, !!(S.accomRep && S.accomRep.lock && S.accomRep.lock.state === 'locked'))
     + (S.accomRep && S.accomRep.payoutsReady === false
         ? '<div class="note bad" style="margin-top:8px">' + esc(bonusAccomTableNote_(S.accomRep.payoutsFile, S.accomRep.note)) + '</div>'
         : S.accomRep && S.accomRep.current && !r.paid

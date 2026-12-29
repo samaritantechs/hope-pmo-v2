@@ -12,6 +12,7 @@ import { teamAllowed } from './auth.js';
 import { num } from './recovery.js';
 import { todayKey, addDaysKey, weekMondayKey } from './time.js';
 import { onAnswersChanged } from './answer-cache.js';
+import { noteReadFailed, tableNotThere } from './read-failures.js';
 
 const K = v => String(v == null ? '' : v).trim().toUpperCase();
 
@@ -216,6 +217,7 @@ export const ADJ_ALL_TARGETS = [...ADJ_RECEIVED_TARGETS, ...ADJ_ARREARS_TARGETS]
    totals functions in snapshot-totals.js, for the same reason. */
 const ADJ_TTL_MS = 60000;
 const ADJ_MISSING_TTL_MS = 5 * 60 * 1000;
+const ADJ_FAILED_TTL_MS = ADJ_TTL_MS;          // a read that failed is asked again no sooner than one that answered: a slow database is not asked more
 const adjCache = new WeakMap();
 
 /* AND IT NEVER MAKES ANYBODY WAIT. Rule 1 in CLAUDE.md, applied honestly rather than only
@@ -288,7 +290,7 @@ const WO_STUCK_MS = 90 * 1000;                 // a reading still pending after 
 const WO_MAX_KEYS = 24;                        // windows kept in memory for each database client: the week bar's arrows can ask for as many weeks as a person presses
 const WO_MAX_DAYS = 62;
 const woCache = new WeakMap();                 // db -> { keys: Map('from|to' -> { at, cells, latest, pending, startedAt }), missingAt, failedAt }
-const woMissing_ = e => /could not find the function|does not exist|PGRST202|42883|schema cache/i.test(String((e && e.message) || e || ''));
+const woMissing_ = e => /could not find the function|does not exist|PGRST202|42883|in the schema cache/i.test(String((e && e.message) || e || ''));
 /** Called by every confirm and unconfirm, so an admin sees their own write-off on the next screen -- and, through the answer cache's hook below, by every
     upload and every other write that drops the answers: a deck of a new day has a cell the memory cannot know. */
 export function noteWriteoffChanged(db) { woCache.delete(db); }
@@ -395,6 +397,7 @@ async function readAdjustments(db, nowMs) {
   const hit = adjCache.get(db);
   if (hit) {
     if (hit.missingAt && (at - hit.missingAt) < ADJ_MISSING_TTL_MS) return null;
+    if (hit.failedAt && (at - hit.failedAt) < ADJ_FAILED_TTL_MS) { noteReadFailed(db, 'pmo_adjustments'); return null; }
     if (hit.pending) return hit.pending;
     if (hit.rows && (at - hit.at) < ADJ_TTL_MS) return hit.rows;
   }
@@ -411,7 +414,10 @@ async function readAdjustments(db, nowMs) {
     } catch (e) {
       // db/RUN-ME-015 not run here. Remembered, so the next screen does not ask again and get
       // the same rejection logged against the database a second time.
-      adjCache.set(db, { at, missingAt: Date.now() });
+      if (tableNotThere(e)) { adjCache.set(db, { at, missingAt: Date.now() }); return null; }
+      // Any other failure: the screens go on without the register for a moment, and nothing is locked or kept from that (read-failures.js).
+      noteReadFailed(db, 'pmo_adjustments', e);
+      adjCache.set(db, { at, failedAt: Date.now() });
       return null;
     }
   })();

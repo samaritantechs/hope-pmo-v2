@@ -582,14 +582,15 @@ test('THE ACCOMMODATION SUPERVISING VIEW AND THE WITHHELD WEEK: the teaching say
   assert.match(PORTAL, /const blocked = onboarding\.state === 'blocked';\s*\n[^\n]*\n\s*met: blocked \? false : judged\.met, per: judged\.per,/, 'the leader\'s own tab');
   assert.match(PORTAL, /amount: e\.bench\.amount, met: onboarding\.state === 'blocked' \? false : judged\.met, metByFigures: judged\.met, per: judged\.per, onboarding \};/, 'Finance\'s list');
   // ... and the page SAYS so in the three places the card names: the one card builder (the leader's own tab and the supervising drawer) and Finance's drawer
-  assert.ok(ACCOMJS.includes("esc(o.deadline ? bonusT_('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended {d}). Once both are in, the week is judged on its figures.', { d: o.deadline })"),
+  assert.ok(ACCOMJS.includes("esc(locked ? t('Accommodation is withheld: the appointment letter and the training confirmation were not both in when this week was locked.')"), 'a locked week says it was so when it was locked');
+  assert.ok(ACCOMJS.includes(": o.deadline ? bonusT_('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended {d}). Once both are in, the week is judged on its figures.', { d: o.deadline })"),
     'the page\'s words: the day the grace ended is printed, and what ends it');
   assert.ok(ACCOMJS.includes(": t('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin. Once both are in, the week is judged on its figures.')) + '</div>';"), 'and with no day known, none is made up');
   assert.ok(ACCOMJS.includes("'Malazi hayatolewi: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika kwenye Hope Admin (neema iliisha {d}). Vikikamilika, wiki huhukumiwa kwa takwimu zake.'"), 'the same sentence in Swahili');
-  assert.match(ACCOMJS, /function accomBlockedNote_\(o\)\{\s*\n\s*if \(!o \|\| o\.state !== 'blocked'\) return '';/, 'only a withheld week says it');
-  assert.match(ACCOMJS, /function accomCardBody_\(d\)\{[\s\S]{0,1200}?\+ accomBlockedNote_\(d\.onboarding\)/, 'on the card (the leader\'s own tab and the supervising drawer)');
-  assert.match(ACCOMJS, /function accomRepRow_\(r\)\{[\s\S]{0,1600}?\+ accomBlockedNote_\(r\.onboarding\)/, 'in Finance\'s drawer');
-  assert.match(held.text, /^Accommodation withheld: once the two-Monday grace ends, a new leader's appointment letter and training confirmation must both be in on Hope Admin, or the week reads Not met even when sales, collection and recovery pass\./);
+  assert.match(ACCOMJS, /function accomBlockedNote_\(o, locked\)\{\s*\n\s*if \(!o \|\| o\.state !== 'blocked'\) return '';/, 'only a withheld week says it');
+  assert.match(ACCOMJS, /function accomCardBody_\(d\)\{[\s\S]{0,1200}?\+ accomBlockedNote_\(d\.onboarding, d\.locked\)/, 'on the card (the leader\'s own tab and the supervising drawer)');
+  assert.match(ACCOMJS, /function accomRepRow_\(r\)\{[\s\S]{0,1600}?\+ accomBlockedNote_\(r\.onboarding, /, 'in Finance\'s drawer');
+  assert.match(held.text, /^Accommodation withheld: once the two-Monday grace ends, a new leader's appointment letter and training confirmation must both be in on Hope Admin, or the week reads Not met even if the figures pass\./);
   assert.match(held.text, /The leader's own card, the supervising view and Finance's list say so\./);
   assert.match(rHeld.en.a, /the appointment letter and the training confirmation are not both in on Hope Admin, and the two-Monday grace has ended\. The week reads Not met even if sales, collection and recovery pass\./);
   assert.match(rHeld.sw.a, /hati ya uteuzi na uthibitisho wa mafunzo havijakamilika vyote kwenye Hope Admin, na neema ya Jumatatu mbili imeisha\. Wiki husomeka Haijafikiwa hata mauzo, makusanyo na marejesho yakifikia\./);
@@ -597,9 +598,9 @@ test('THE ACCOMMODATION SUPERVISING VIEW AND THE WITHHELD WEEK: the teaching say
   assert.ok(ACCOMJS.includes("v === false ? t('Not met')") && ACCOMJS.includes("'Not met': 'Haijafikiwa'"), 'Not met / Haijafikiwa is the page\'s word, one language at a time');
   // ONLY THE ADMIN FILES THEM: both writes ask for the admin first
   assert.match(PORTAL, /async function hopeAdminUploadLetter\(db, user, p\) \{\s*\n\s*requireAdmin\(user\);/); assert.match(PORTAL, /async function hopeAdminConfirmTraining\(db, user, p\) \{\s*\n\s*requireAdmin\(user\);/);
-  assert.match(held.text, /Only the Admin files them; once both are in, the week is judged on its figures\.$/);
-  assert.match(rHeld.en.a, /Only the Admin files them, so ask the Admin\. Once both are in, the week is judged on its figures\.$/);
-  assert.match(rHeld.sw.a, /Admin pekee ndiye huviweka, kwa hiyo mwombe Admin\. Vikikamilika vyote viwili, wiki huhukumiwa kwa takwimu zake\.$/);
+  assert.match(held.text, /Only the Admin files them; then the week is judged on its figures \(a locked week: after Lock again\)\.$/);
+  assert.match(rHeld.en.a, /Only the Admin files them, so ask the Admin\. Once both are in, the week is judged on its figures \(a locked week: after Lock again\)\.$/);
+  assert.match(rHeld.sw.a, /Admin pekee ndiye huviweka, kwa hiyo mwombe Admin\. Vikikamilika vyote viwili, wiki huhukumiwa kwa takwimu zake \(wiki iliyofungwa: baada ya Funga upya\)\.$/);
 
   // WHO IS SENT WHAT. The supervising card and answer: the holders of either report and the admin, never a leader who holds only their own tab, never a phone.
   // The withheld card and answer: a leader too (their own card now says it), never a person with no accommodation screen, never a phone.
