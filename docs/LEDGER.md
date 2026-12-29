@@ -18,6 +18,7 @@
 
 | # | Date | The order (the owner's words, short) | Status | Where |
 |---|---|---|---|---|
+| A238 | 29 Dec 2026 | "when you finish: Show me average points earned per users by roles on the last 3 weeks" | DONE: Points, the pilot card, one button shows each role's average points a week for the three finished weeks and across them, at today's weights; a week whose calls are gone is marked and left out of the last column | #1089, handbook Part 360 |
 | A237 | 29 Dec 2026 | "at stars data - on top show current level b/se down you already said whats next level so replace the below level vocabulary and put what actually a persons level this week is" | DONE: under the stars the card says the level held this week, or "No level yet" before the first one, instead of "below BRONZE" | #1088, handbook Part 359 |
 | A236 | 29 Dec 2026 | "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted their average - in accomodation" | DONE: a week locked before the Early Col column existed now shows it from that week's initial sheets; Met, the amounts and the other figures stay as locked | #1087, handbook Part 358 |
 | A235 | 29 Dec 2026 | "admin away from minutes list too not just mb" | DONE: Bundle Reports' Talk minutes leaves the ADMIN role out too (list and totals), as Mobile data does; the Call Reports tab, Ripoti and the Presentation are as they were | #1086, handbook Part 316 addendum 2 |

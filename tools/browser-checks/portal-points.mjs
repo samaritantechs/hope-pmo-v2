@@ -557,6 +557,13 @@ await section('7', async () => {
   const ft = await fin.page.evaluate(() => ({ cost: [...document.querySelectorAll('#view .kpis .kpi')][3].textContent.replace(/\s+/g, ' '), use: [...document.querySelectorAll('#view button')].some(b => /Zitumie kama mwanzo/.test(b.textContent)) }));
   ft.text = (await pilotText(fin.page)).text;
   check('7g. Finance sees the same pilot and the cost of the ladder, with no button to use the suggestion', /TZS/.test(ft.cost) && !ft.use && /Pointi za kuanzia zinazopendekezwa/.test(ft.text || ''), JSON.stringify(ft).slice(0, 400));
+  await fin.page.evaluate(() => [...document.querySelectorAll('#view details.fold')].forEach(d => { d.open = true; }));
+  await fin.page.locator('#view button', { hasText: 'Wastani kwa kila wadhifa, wiki 3 zilizopita' }).click();
+  await fin.page.waitForSelector('#ptAvg3 table', { timeout: 8000 });
+  const a3 = await fin.page.evaluate(() => ({ head: [...document.querySelectorAll('#ptAvg3 th')].map(x => x.textContent.trim()), first: (document.querySelector('#ptAvg3 tbody tr') || {}).textContent, rows: document.querySelectorAll('#ptAvg3 tbody tr').length }));
+  check('7h. one button puts the three finished weeks side by side: each role\'s average a week, and across them', a3.head.length === 5 && a3.head[0] === 'Wadhifa' && a3.head[4] === 'Wastani' && /^Wote/.test(a3.first || '') && a3.rows >= 2, JSON.stringify(a3));
+  await fin.page.locator('#ptAvg3').scrollIntoViewIfNeeded();
+  await shot(fin.page, 'points-avg3.png');
   await fin.ctx.close();
 });
 

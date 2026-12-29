@@ -756,3 +756,25 @@ test('A FINISHED WEEK IS NOT RE-SCORED BY NEW WEIGHTS: saving a role\'s weights 
   const r = await report(db);
   assert.equal(row(r, 'MUSA MANAGER').parts.performance, 230, 'the finished week reads as it was locked');
 });
+
+/* Handbook Part 360: the three finished weeks side by side, for choosing the levels. */
+test('THE AVERAGE BY ROLE over the last three finished weeks: today\'s weights, each week its own facts, a week without its calls marked and left out of the last figure', async () => {
+  const db = mk();
+  const r = await portalApi(db, FINANCE, 'pointsRoleAverages', {}, NOW);
+  assert.deepEqual(r.weeks.map(w => w.weekOf), ['2026-11-23', '2026-11-30', '2026-12-07']);
+  assert.deepEqual(r.weeks.map(w => w.calls === 'live' || w.calls === 'kept'), [false, false, true]);
+  const by = Object.fromEntries(r.rows.map(x => [x.role, x]));
+  assert.equal(r.rows[0].role, 'ALL');
+  assert.deepEqual(by.GMO.byWeek[2], { people: 1, average: 242 }, 'the week of 7 Dec, with its calls');
+  assert.deepEqual(by.MANAGER.byWeek[2], { people: 2, average: 190 }, '230 and 150');
+  assert.deepEqual(by['FIELD OFFICER'].byWeek[2], { people: 2, average: 37 }, '74 and a measured nought');
+  assert.deepEqual(by.GMO.byWeek[1], { people: 1, average: 100 }, 'the older week has results but no calls');
+  assert.equal(by.GMO.byWeek[0], null, 'nothing measured');
+  assert.deepEqual([by.GMO.average, by.MANAGER.average, by['FIELD OFFICER'].average], [242, 190, 37], 'only the week whose calls are held');
+  // a name on the blacklist is out of it; the report writes nothing; a code without the tab is refused
+  await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'blacklist', list: 'MUSA MANAGER' }, NOW);
+  const after = Object.fromEntries((await portalApi(db, FINANCE, 'pointsRoleAverages', {}, NOW)).rows.map(x => [x.role, x]));
+  assert.deepEqual(after.MANAGER.byWeek[2], { people: 1, average: 150 });
+  assert.equal(AUDITED.has('pointsRoleAverages'), false);
+  await assert.rejects(portalApi(db, BYSTANDER, 'pointsRoleAverages', {}, NOW));
+});

@@ -46,6 +46,9 @@ if (typeof words_ === 'function') words_({
   'The ladder now set would cost this week:': 'Ngazi iliyowekwa ingegharimu wiki hii:', 'TZS {a} for {n} people': 'TZS {a} kwa watu {n}',
   'TZS {a} for {n} people (of them {p} in PREMIUM are paid by word, no amount)': 'TZS {a} kwa watu {n} (kati yao {p} wa PREMIUM wanalipwa kwa neno, si kiasi)',
   '{n} held back by an activity condition': '{n} wamefungwa kwa sharti la shughuli', 'The points pilot': 'Jaribio la pointi',
+  'Average by role, last 3 weeks': 'Wastani kwa kila wadhifa, wiki 3 zilizopita', 'Working it out…': 'Inahesabu…', 'Nobody has points in these weeks.': 'Hakuna mwenye pointi katika wiki hizi.', '{n} people': 'watu {n}',
+  'Worked out with today\'s weights; a locked week\'s own page keeps its own figures.': 'Zimehesabiwa kwa uzito wa leo; ukurasa wa wiki iliyofungwa unabaki na takwimu zake.',
+  'The calls of the week of {a} are no longer held: its figures lack calls and are left out of the last column.': 'Simu za wiki ya {a} hazihifadhiwi tena: takwimu zake hazina simu na hazimo kwenye safu ya mwisho.',
   /* the card of a row */
   'not measured': 'haijapimwa', '{n} customers': '{n} wateja', '{n} dials': '{n} majaribio', '{n} on time': '{n} kwa wakati', '{n} late': '{n} kuchelewa',
   '{n} paid after the visit': '{n} walilipa baada ya ziara', '{n} waiting to be checked': '{n} zinasubiri ukaguzi',
@@ -148,8 +151,33 @@ function ptPilot_(d){
                              : bonusT_('TZS {a} for {n} people', { a: money(cost.amount), n: money(cost.people || 0) }))
           + (cost.locked ? ' · ' + esc(bonusT_('{n} held back by an activity condition', { n: money(cost.locked) })) : '') + '</div>'
         : '')
+    + '<div style="margin-top:10px"><button class="btn sm" type="button" onclick="ptAvg3_(this)">' + esc(t('Average by role, last 3 weeks')) + '</button><div id="ptAvg3"></div></div>'
     + '</div>';
   return fold_('pointsPilot', t('The points pilot'), bonusT_('week of {a}', { a: d.weekOf }), inner);
+}
+
+/* ---- the three finished weeks side by side (handbook Part 360): asked only when the button is pressed, each week by the report's own rules ---- */
+function ptAvg3_(btn){
+  var box = document.getElementById('ptAvg3'); if (!box) return;
+  btn.disabled = true;
+  box.innerHTML = '<div class="sub" style="margin-top:6px">' + esc(t('Working it out…')) + '</div>';
+  srv('pointsRoleAverages', {}).then(function(r){ box.innerHTML = ptAvg3Html_(r); btn.disabled = false; },
+    function(e){ box.innerHTML = '<div class="note bad" style="margin-top:8px">' + esc(String((e && e.message) || e)) + '</div>'; btn.disabled = false; });
+}
+function ptAvg3Html_(r){
+  var weeks = (r && r.weeks) || [], rows = (r && r.rows) || [];
+  if (!rows.length) return '<div class="note mut" style="margin-top:8px">' + esc(t('Nobody has points in these weeks.')) + '</div>';
+  var gone = weeks.filter(function(w){ return w.calls !== 'live' && w.calls !== 'kept'; });
+  var cell = function(c){ return '<td class="r">' + (c ? esc(String(c.average)) + '<div class="sub">' + esc(bonusT_('{n} people', { n: money(c.people) })) + '</div>' : '—') + '</td>'; };
+  var body = rows.map(function(x){
+    return '<tr><td>' + (x.role === 'ALL' ? '<b>' + esc(t('Everybody')) + '</b>' : esc(x.role || t('(role not known)'))) + '</td>' + x.byWeek.map(cell).join('')
+      + '<td class="r"><b>' + (x.average == null ? '—' : esc(String(x.average))) + '</b></td></tr>';
+  }).join('');
+  return '<div class="scroll" style="margin-top:8px"><table class="tbl"><thead><tr><th>' + esc(t('Role')) + '</th>'
+    + weeks.map(function(w){ return '<th class="r">' + esc(bonusT_('week of {a}', { a: w.weekOf })) + (gone.indexOf(w) >= 0 ? ' †' : '') + '</th>'; }).join('')
+    + '<th class="r">' + esc(t('Average')) + '</th></tr></thead><tbody>' + body + '</tbody></table></div>'
+    + '<div class="sub" style="margin-top:6px">' + esc(t('Worked out with today\'s weights; a locked week\'s own page keeps its own figures.')) + '</div>'
+    + (gone.length ? '<div class="sub" style="margin-top:4px"><span>†</span> <span>' + esc(bonusT_('The calls of the week of {a} are no longer held: its figures lack calls and are left out of the last column.', { a: gone.map(function(w){ return w.weekOf; }).join(', ') })) + '</span></div>' : '');
 }
 
 /* ---- the row's card ---- */
