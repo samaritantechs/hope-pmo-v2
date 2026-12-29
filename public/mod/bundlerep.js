@@ -33,14 +33,14 @@ function brPills_(){
   return '<div style="margin:10px 0">' + pill('calls', 'Dakika za maongezi / Talk minutes') + pill('data', 'Data ya simu / Mobile data (MB)') + '</div>';
 }
 
-/** The phones that have not sent a reading this month, and why: each says so itself once a day (handbook Part 316). Under the list, so the people who have one stay first. */
+/** The phones that have not sent a reading this month, and why: each says so itself once a day (handbook Part 316). Under the list, so the people who have one stay first. A board like
+    the others: its headers sort and it has Excel, JPG and CSV (the owner, 29 Dec 2026: "i need sortable headers here ... and excel export, so that i can send those names i need people to update their apps"). */
 function brWaiting_(w){
   if (!w || !w.length) return '';
   var why = { wait: 'Hajaruhusu auto updates bado / Auto updates not allowed yet', old: 'Programu ya zamani, asasishe / Old app, needs the update', cannot: 'Simu haiwezi kusoma (Android ya zamani) / This phone cannot be read (old Android)' };
-  return '<div class="card pad" style="margin:10px 0"><h4>Simu ambazo hazijatuma bado / Phones that have not sent yet (' + money(w.length) + ')</h4>'
-    + '<div class="scroll"><table class="tbl"><thead><tr><th>Jina / Name</th><th>Wadhifa / Role</th><th>Zone</th><th>Timu / Team</th><th>Kwa nini / Why</th></tr></thead><tbody>'
-    + w.map(function(p){ return '<tr><td>' + esc(p.name) + '</td><td>' + esc(p.role || '\u2014') + '</td><td>' + esc(p.zone || '\u2014') + '</td><td>' + esc(p.team || '\u2014') + '</td><td>' + esc(why[p.why] || p.why) + '</td></tr>'; }).join('')
-    + '</tbody></table></div></div>';
+  var rows = w.map(function(p){ return { name: p.name, role: p.role || '\u2014', zone: p.zone || '\u2014', team: p.team || '\u2014', why: why[p.why] || p.why }; });
+  return board('brWaiting', 'Simu ambazo hazijatuma bado / Phones that have not sent yet (' + money(w.length) + ')', '', rows,
+    [col('name', 'Jina / Name'), col('role', 'Wadhifa / Role'), col('zone', 'Zone'), col('team', 'Timu / Team'), col('why', 'Kwa nini / Why')], false);
 }
 
 /** TALK MINUTES: the figures, the people. */

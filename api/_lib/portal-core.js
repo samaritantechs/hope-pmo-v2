@@ -9296,7 +9296,8 @@ async function bundleUsageCompute_(db, user, nowMs) {
   const calls = bundleCalls_(src);
   if (readings === null) return { ...out, calls, data: { ...out.data, ready: false, note: BUNDLE_NOTE } };
   // a person's latest reading wins, whether it rode on a request or the phone sent it by itself; `auto` false is the table of RUN-ME-137 not there yet
-  const all = readings.concat(phones || []);      // `waiting` is the phones that said themselves why they have nothing to send
+  // THE ADMIN ROLE IS LEFT OUT OF DATA USAGE (the owner, 29 Dec 2026: "for the respect please exclude role ADMIN in data usage bro"): no row of its own in the list, the apps, the totals or the phones waiting
+  const all = readings.concat(phones || []).filter(r => K(r.staff_role) !== 'ADMIN');      // `waiting` is the phones that said themselves why they have nothing to send
   return { ...out, calls, data: { ready: true, note: null, auto: phones !== null, ...dataReadings(all), waiting: dataWaiting(all) } };
 }
 /** THE BUNDLE REPORTS: the usage of the teams the viewer holds, in its two parts (Call Reports' own door and scope). Kept a minute for everybody on the same teams. Read only. */

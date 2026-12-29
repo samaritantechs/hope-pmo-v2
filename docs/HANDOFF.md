@@ -19873,6 +19873,17 @@ The old chat (read-only, by message) pointed out that the switch button was not 
 
 **11. Checked.** `test/data-use.test.mjs` (two new tests and more lines in the old), the page-key guard with its own test, `npm test`, `tools/browser-checks/call-auto-updates.mjs` (38 checks), and the report looked at in a real browser at laptop and phone widths.
 
+## Part 316, addendum 1 -- the phones that have not sent sort and download, and ADMIN is left out of data usage (29 Dec 2026)
+
+> "For the respect please exclude role ADMIN in data usage bro" -- the owner
+> "I need sortable headers here: Phones that have not sent yet (273) and excel export, so that i can send those names i need people to update their apps" -- the owner
+
+- Bundle Reports, Mobile data: **Phones that have not sent** is a board like the others (`board('brWaiting', ...)` in `public/mod/bundlerep.js`): a press on a header sorts it, with Excel, JPG and CSV in the switch's language.
+- **ADMIN is left out of Mobile data** (list, apps, totals, phones waiting) by the role on the reading, blanks and case aside (`bundleUsageCompute_`), and the ADMIN's phone is not asked for a reading (`api/_lib/data-use.js`
+  answers `want: false` after the sign-in's one read). Talk minutes are as they were: read as internet data only.
+- The helper's card and ready answer say both. `BUILD 2026-12-29-h`; no SQL; nothing on `/api/upload` or `/api/call`.
+- Checked: `test/data-use.test.mjs`, `test/bundle-usage.test.mjs`, `tools/browser-checks/portal-bundle-waiting.mjs` (7 checks), `npm test`.
+
 ## Part 317 -- The sales target is 25m a week a team (24 Dec 2026)
 
 **1. The order.** The owner, 24 Dec 2026: "sales target is 25m a week per team - daily 5m", and a moment later "1000000 is a monthly sales target". The second is read as 100,000,000 (four weeks of 25m), which is also what the phone's own month figure already assumed; the owner was told that reading.
