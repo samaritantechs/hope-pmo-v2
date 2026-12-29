@@ -21487,3 +21487,14 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **2. Built.** `public/mod/points.js`: the drawer's status for a person below the first level reads **"No level yet" / "Bado hana kiwango"** (the table's short word stays "Not yet"). `BUILD 2026-12-29-n`. No SQL; nothing read.
 
 **3. Checked.** `npm test`; the browser check `portal-points`.
+
+## Part 364 -- "You'vent given anything": what was recorded as told and had not reached the owner (29 Dec 2026)
+
+**1. What happened.** A report said December's averages were "in the table above"; no table had been sent. A list the owner had asked for that morning was recorded as given and had not been. Told so, the chat read every message of the owner's since 21 Dec against every report it had sent.
+
+**2. What the reading found** (ledger A242): the camera question of 24 Dec was never answered though A192 said it was; the comments change (Part 351) was live with its report only promised; the sign-in refusal (Part 341) was fixed with the owner never told it is safe to try again; two questions about words on HOPE Calls and one about the demand notice had only been written in these files; the point weights had twice been quoted from the code's starting values and not from the saved settings; and two lines of the testing plan were wrong.
+
+**3. Put right the same day** in the chat. No screen, code or data changed.
+
+**4. What a chat keeps.** The last thing in the turn that finishes a matter is its report, in plain words. A record says told only after that. "Said once" in section 8 of CHAT.md means said on the owner's screen, not written in a file.
+
