@@ -21509,3 +21509,13 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **4. What is unchanged, and the cost.** The accommodation locks on Monday from 4 am as before. The daily job now reads last week's points figures every night (04:05, nobody waits on it). Nothing on `/api/upload` or `/api/call`. No SQL.
 
 **5. On the owner's final word.** Lock the points from that Monday (the `POINTS_LOCK_FROM` row; weeks before it stay open), and show what each person earned on the rating card in HOPE Calls, for the roles that earn (the owner's plan of 29 Dec).
+
+## Part 366 -- "I need more roles at Accommodation benchmark" (29 Dec 2026)
+
+**1. The order.** Sent while Part 365 was being built.
+
+**2. What changed (`api/_lib/portal-core.js`).** The benchmark card offers PMO Collection and Legal beside the seven. Both are judged as the others are: the officer Teams & Staff names on each team, an access code winning where it names the team (Collection codes through `readTeamsAll`, lawyers' codes through `accomTeams_`, the Teams screen's own rule), on those teams' sales, collection, recovery and early col of the week. Their own Accommodation tab works for them (`accomColumnOf_`). Nobody is paid until the admin saves a benchmark for the role. The onboarding letter is not asked of them (that list is the seven), so it never holds them back. A past week names the PMO Collection officer who held the team then, and today's lawyer (the record of holders does not carry the lawyers of the codes). The helper's report card says PMO Collection and Legal too. Server only, no SQL.
+
+**3. Last week.** The week of 21 December is locked: a role given a benchmark now shows on it only after "Lock again" on the Accommodation report (until Sunday 3 January). This week shows it at once.
+
+**4. Not built: field officers.** They hold no teams on Teams & Staff; judging them on their own team would be a new rule, so it was asked.

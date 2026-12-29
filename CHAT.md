@@ -14,7 +14,7 @@ it falls behind the code.
 carry on. Do not ask the owner to repeat anything that is written here.**
 
 **As of 29 December 2026** — portal `BUILD 2026-12-29-o` · call app `CALL_BUILD 2026-12-29-f` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 365**.
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 366**.
 
 ---
 
@@ -291,6 +291,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "and also: a card opened from notification doesnt have guarantor sms button" | **DONE (#1090, handbook Part 361, ledger A239): the card a notification opens carries the guarantor's call and SMS, as the list's card does.** |
 | 29 Dec 2026 | "yes, send view-only people only what the screen shows" (about HR staff data) | **DONE (#1091, handbook Part 362, ledger A240): whoever can only look is sent only the columns the list draws; whoever can open a card is sent the whole row. A new registry column is left out until the list draws it.** |
 | 29 Dec 2026 | "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards" · "am testing without seeing change in the amounts and thats contradicts my testing on roles and points and levels" | **STANDING ORDER: POINTS ARE NOT LOCKED UNTIL THE OWNER SAYS THE POINTS ARE FINAL.** Every week is scored by today's levels and weights; the accommodation still locks Monday 4 am. **BUILT (#1096, handbook Part 365, ledger A243).** On the final word: lock the points from that Monday (`POINTS_LOCK_FROM`) and show the earned amounts on the rating card in HOPE Calls. |
+| 29 Dec 2026 | "I need more roles at Accommodation benchmark" | **BUILT (#1097, handbook Part 366, ledger A244): PMO Collection and Legal can now have an accommodation benchmark**, judged as the others are. Field officers asked (they hold no teams on Teams & Staff). |
 
 ## 3. What a chat can and cannot reach
 
@@ -316,6 +317,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1097 — Accommodation benchmarks for PMO Collection and Legal (29 Dec; handbook Part 366; ledger A244; `api/_lib/portal-core.js` (`ACCOM_ROLE_LABEL`, `accomColumnOf_`, `accomTeams_`), the helper's report card, a test; server only; no SQL).**
 
 - **#1096 — Points are not locked until the owner's final decision (29 Dec; handbook Part 365; ledger A243; `api/_lib/portal-core.js` (`pointsReport`, `lockDueWeeks`, `pointsSavedFacts_`, the watch), `public/mod/bonus.js`, `public/mod/points.js`, the helper's lock card and FAQ, tests; `BUILD 2026-12-29-o`; no SQL; nothing on `/api/upload` or `/api/call`).**
 
@@ -2992,6 +2995,8 @@ the old one (never delete: the history stays) and tells the owner.
 - **The helper's card is measured before a word is added to it** (28 Dec, Part 340). The language card rides as the third card of an answer only at 340 characters or under. Naming the converted screens took it to 375; two older sentences were shortened to make room and no fact was dropped. The ready answers have 420 each.
 
 ## 8. Waiting on someone
+
+- **The owner: should field officers have an accommodation benchmark, judged on their own team? (29 Dec; #1097, Part 366).** PMO Collection and Legal are on the card; a role set now shows on last week only after *Lock again*.
 
 - **The owner: say when the points are final (29 Dec; #1096, Part 365). Nothing to run.** Until then no week's points lock; the accommodation still locks Monday 4 am (ask if that should wait too).
 

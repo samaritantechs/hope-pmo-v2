@@ -222,11 +222,11 @@ test('EACH ROLE\'S BENCHMARK IS SAID with how many of the list each role has, AN
     'GMO|100%|\u2014|95%|110%|50,000|1',
     'MANAGER|90%|\u2014|90%|100%|40,000|2',
   ]);
-  assert.ok(/<div id="accomWatchOff" style="[^"]*color:var\(--mut\)">Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER<\/div>/.test(win.HEAD));
+  assert.ok(/<div id="accomWatchOff" style="[^"]*color:var\(--mut\)">Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL<\/div>/.test(win.HEAD));
   win.S.lang = 'sw';
   await win.VIEWS.accom();
   assert.equal(linesOf(win.HEAD)[0], 'Wadhifa|Sales|Early Col|Collection|Recovery|Malipo ya wiki (TZS)|Viongozi', 'the same table in Swahili, the owner\'s three loan words unchanged');
-  assert.ok(/<div id="accomWatchOff" style="[^"]*">Hawajaandikishwa, hawana kiwango: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER<\/div>/.test(win.HEAD));
+  assert.ok(/<div id="accomWatchOff" style="[^"]*">Hawajaandikishwa, hawana kiwango: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL<\/div>/.test(win.HEAD));
   // a role whose benchmark is there and which no team names a leader for reads nought, not a blank
   const lone = load(mkdb({ teams: [T('KONGOWE', { gmo: 'GRACE GMO' })] }), ADMIN);
   await lone.win.VIEWS.accom();
@@ -333,7 +333,7 @@ test('NOBODY ENROLLED IS SAID, with every role named as having no benchmark and 
   assert.match(win.HEAD, /No leader is enrolled for that week: no role has a benchmark, or no team names a leader of a role that has one\./);
   assert.match(win.HEAD, /<kpi>Enrolled\|0\|roles with a benchmark: 0\|<\/kpi>/);
   assert.ok(!/accomWatchBench/.test(win.HEAD), 'no empty table of benchmarks');
-  assert.ok(win.HEAD.includes('Not enrolled, no benchmark: OPM, RECOVERY OFFICER, GMO, MANAGER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER</div>'), 'all seven roles that can be enrolled');
+  assert.ok(win.HEAD.includes('Not enrolled, no benchmark: OPM, RECOVERY OFFICER, GMO, MANAGER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL</div>'), 'all nine roles that can be enrolled');
   assert.match(win.HEAD, /onclick="return accomWatchReport_\(\)"/, 'and the way to where a benchmark is set');
 });
 
