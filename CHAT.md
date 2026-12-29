@@ -3003,6 +3003,8 @@ the old one (never delete: the history stays) and tells the owner.
 
 ## 8. Waiting on someone
 
+- **The owner: do field officers get weekly stars too? (29 Dec; #1099, Part 368). Nothing to run.** An officer's stars are TODAY'S, so their two boxes (last week, this week) show points level and points only. A weekly officer star would be a new measure: say what it counts (for example customers talked to in the week against the average officer).
+
 - **The owner: field officers' accommodation amount (29 Dec; #1098, Part 367).** Each field officer whose team passes earns the amount: check *Payout for the week* before settling it. Nothing to run.
 
 - **The owner: say when the points and the accommodation are final (29 Dec; #1096, #1098, Parts 365 and 367). Nothing to run.** Until then neither locks.
@@ -3011,7 +3013,7 @@ the old one (never delete: the history stays) and tells the owner.
 
 - **The owner: switch on the staff ID for everybody when ready (29 Dec; #1085, Part 357). Nothing to run.** (1) Roles & access: tick *HR staff data* for PMO-DATA (view-only; it shows phone, bank account and birth date for the zones their code covers). (2) Settings, *Claudian-PMO: Whom to ask for a code*: PMO Data's first name. (3) Settings, *Who signs in with a staff ID*, third box: Yes. Anyone not on HR staff data, or Inactive, is shut out from then. **Said once:** not tried on the live sites (no access code here).
 
-- **The owner: last week's lock made by the arrows (29 Dec; #1084, Part 356).** The owner ran `db/FIX-release-week-of-21-dec-lock.sql` on 29 Dec (*still locked: 0*). **To see on Wednesday 30 Dec:** week 21 to 27 Dec reads *Locked* (04:xx): that is also the first sight that Vercel's timer fires.
+- **The owner: last week's lock made by the arrows (29 Dec; #1084, Part 356).** The owner ran `db/FIX-release-week-of-21-dec-lock.sql` on 29 Dec (*still locked: 0*). **Since #1096 and #1098 nothing locks until the final word, so week 21 to 27 Dec will NOT read *Locked* on Wednesday 30 Dec.** The first sight that Vercel's timer fires is now a leader's star card: if nobody has opened a report since, it says its figures were recorded between 04:00 and 05:00.
 
 - **The owner: type the Early Col minimum for each role when ready (29 Dec; #1082, Part 355). Nothing to run.** Accommodation report, the benchmark card, "Early Col target"; until then the column is shown and judges nobody.
 
