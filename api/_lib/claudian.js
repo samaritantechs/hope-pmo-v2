@@ -68,7 +68,7 @@ import { todayKey, weekMondayKey, addDaysKey } from './time.js';
 import { registrySpellings } from './snapshots.js';
 import { wholePct } from './recovery.js';
 import { ADV_AMOUNTS_DEFAULT, ADV_AMOUNTS_ROLES_KEY, advAmountsFrom, advAmountsValid, advAmountsShow, advAmountsForRole } from './adv-amounts.js';
-import { SYSTEM_PROMPT, CTX, TAB_NOTES, TAB_RIDES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords } from './claudian-knowledge.js';
+import { SYSTEM_PROMPT, GLOSSARY, CTX, TAB_NOTES, TAB_RIDES, CALL_NOTES, TARGETS_DEFAULT, SALES_TARGET_DEFAULT, tabWords, swNames } from './claudian-knowledge.js';
 import { faqChoices, faqAnswer, faqLabel, contactsPhrase } from './claudian-faq.js';
 import { faqMatch, concernHint } from './claudian-match.js';
 import { pickCards, tabKeyScore, wordsOf as questionWords } from './claudian-cards.js';
@@ -493,6 +493,8 @@ export function buildContext(subject, q, lang, cfg, zoneLabel, standing, nowMs, 
   L.push(CTX.targets({ ...cfg.targets, salesAmount: money(cfg.targets.salesAmount), recAmount: money(cfg.targets.recAmount) }, money(cfg.target),
     cfg.recTarget ? money(cfg.recTarget) : '', cfg.minSecs));
   L.push(standing ? CTX.standing(standing, v => (v == null ? CTX.unknown : v + '%')) : CTX.standingUnknown);
+  // for a Swahili answer: what this person's own screen calls the things named above and in the glossary (handbook Part 348)
+  if (lang === 'sw') { const names = swNames(GLOSSARY + '\n' + L.join('\n')); if (names.length) L.push(CTX.names(names)); }
   return L.join('\n');
 }
 /** The one user message: context, the last exchange (as quoted text, never as a turn the person could forge), the question. `qLang` is the language the question is written in

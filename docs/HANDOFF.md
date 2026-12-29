@@ -21140,3 +21140,22 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 - **The Android app's own screens and its line in the notification bar** still read as they did: they change only with a new app. Printed letters and PDFs, messages that are sent and text copied out for WhatsApp are not switched.
 - Some of the helper's answers still name a button by its Swahili name to a person reading English: that is the next change.
 - No second reader looked at this change (the project's rule while the owner waits). The walk over the pages stood in for one.
+
+## Part 348 -- The helper names screens, buttons and lists as the person's own screen does (29 Dec 2026)
+
+**1. The order.** "i think as per agreement i shouldnt see mixed language nomore" and "THE whole system : and multi language switch on top is one that works" (28 Dec). Part 347 left one thing of it said as open: some of Claudian-PMO's answers still named a button by its Swahili name to a person reading English.
+
+**2. What changed.**
+- **The notes, cards, figure lines and ready answers in English use the English names** (Report, Calls, Today, Tomorrow, Cars, Finance, Accommodation, Very low to Excellent and the rest). **The Swahili ready answers use the Swahili ones** (Magari, Fedha, Malazi, Nafasi na ruhusa, Kamilisha mwezi, Wadhifa). Words both switches keep in both languages (Majaribio, Iliyonasia and the like) stay as the screens show them.
+- **A Swahili question to the model is given the Swahili names of what its context names** (`SW_NAMES` and `swNames` in `claudian-knowledge.js`: whole words, longest first, names that are the same on both screens left alone; `claudian.js` adds one *NAMES* line). The front of every request says which name to give; its ceiling is 13,700 characters now (test says why).
+- **The ready answers still find themselves:** English words that say *report* reach the three Report answers, and *kamilisha* reaches the finalize answer (`claudian-faq-keys.js`).
+- **Found while checking the screens, fixed here:** on an English phone the note "kesho hakuna" and the tag "Wiki" now read "none tomorrow" and "Week"; a loan stage before approval reads **Applications** (it read *Requests*); a Settings line on the portal says **Tomorrow tab** in English.
+- **The language audit:** 40 reworded ready answers have their suggested Swahili (the Swahili the answer itself already says).
+
+**3. What a chat keeps.** A label that is added or renamed on a screen is taught to the helper the same way: the English name in cards and answers, the Swahili one in `SW_NAMES` where it differs. `test/helper-names.test.mjs` (new) asks the screens' own language switches for every pair and for every tab's menu name, and fails on a Swahili name in an English text.
+
+**4. Cost.** Nothing on `/api/upload` or `/api/call`. With the AI on, about 150 characters more in the cached front of a request, and on a Swahili question one short line of names.
+
+**5. Checked.** `npm test` 4986 passed; `node tools/language-cut/build.mjs --check`; browser checks `call-one-language`, `call-search-card`, `claudian-bubble`, `portal-one-language`, `front-one-language` and `upload-one-language`, all passed.
+
+**6. Not done, and said.** No real answer from the model was tried (no key on this machine); the Android app's own lines, printed letters and sent messages are still not switched; no second reader looked at this change.

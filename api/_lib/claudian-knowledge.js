@@ -71,21 +71,61 @@ export const LOAN_STEPS = {
 export const GLOSSARY = [
   'HOPE GLOSSARY (facts you may use):',
   '- HOPE PMO is the web portal (management, leaders, finance, legal, HR). HOPE Calls is the phone app that field officers and leaders call customers from. Teams belong to zones; a zone is the teams under one GMO.',
-  '- Lists in HOPE Calls: Leo (today\'s expected-to-pay customers), Kesho (the next working day\'s), Def (defaulters), Exp (expired loans), Chr (chronic), Exp.Def (the day\'s expected defaulters; every officer has it), Ripoti (call reports, leaders).',
+  '- Lists in HOPE Calls: Today (today\'s expected-to-pay customers), Tomorrow (the next working day\'s), Def (defaulters), Exp (expired loans), Chr (chronic), Exp.Def (the day\'s expected defaulters; every officer has it), Report (call reports, leaders).',
   '- D.C = installments missed. D.S = installments paid of installments due (3-6 is 3 of 6). Statuses: Defaulter, Expired, Chronic, Cleared (paid, or off the file).',
   '- Expected Defaulters: defaulters whose weekly cycle day is today (two cycle days a week, from the weekday of disbursement). A day\'s list is that day\'s morning (initial) file; the later (current) file, uploaded about 20:00, shows who paid. A customer who clears stays on the day\'s list as recovered. Until the later file is in, recovered shows nothing.',
-  '- A CALL (Simu) on the phone\'s Ripoti, Call Reports and the calls slides is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day; Majaribio are all portfolio dials. Numbers rung count a number once a day. A PORTFOLIO CALL is a call, answered or not, to the number of a customer of the person\'s own teams, their guarantor, or the number recorded under "Ana namba nyingine"; any other call is "nje ya portfolio". Talk time counts portfolio calls only. A customer shows "Amepigiwa leo" when any synced call to their own number or the guarantor\'s lasted longer than the minimum seconds today. Reached % = numbers spoken to (longer than the minimum) out of numbers rung (there: of portfolio numbers).',
+  '- A CALL on the phone\'s Report, on Call Reports and on the calls slides is a CUSTOMER TALKED TO: a portfolio number spoken to longer than the minimum seconds, once a day; Majaribio are all portfolio dials. Numbers rung count a number once a day. A PORTFOLIO CALL is a call, answered or not, to the number of a customer of the person\'s own teams, their guarantor, or the number recorded under "Ana namba nyingine"; any other call is "nje ya portfolio". Talk time counts portfolio calls only. A customer shows "Amepigiwa leo" when any synced call to their own number or the guarantor\'s lasted longer than the minimum seconds today. Reached % = numbers spoken to (longer than the minimum) out of numbers rung (there: of portfolio numbers).',
   '- Collection % = collected / expected. Recovery % = recovered / the uncollected (the dashboard divides each day\'s recovery by that day\'s own uncollected, the weekly report by the week\'s). Sales % = sales / the team\'s weekly sales target. The company\'s targets for each team are given in CONTEXT.',
   '- Rules: a demand notice needs D.C 2 or more (or D.S 11-12) and the customer\'s last notice cleared. A salary advance: one request per person per month; Finance\'s Finalize closes the month for requests and for approvals. Leave: a yearly allowance (26 days unless the admin changed it on the Leave report), starting again each calendar year.',
   '- Loan products by size: ' + loanSizesPhrase() + '. A question about Max, Medium or Small loans is about HOPE\'s own loans: answer it.',
   '- How a loan is made (the loan system\'s stages): application received (' + LOAN_STEPS.stages[0] + '); ' + LOAN_STEPS.stages[1] + ' to a field team; ASSESSMENT (tathmini): ' + LOAN_STEPS.assessment
     + ' (' + LOAN_STEPS.stages[2] + ' until done, then ' + LOAN_STEPS.stages[3] + '); ' + LOAN_STEPS.stages[4] + ' (seniors review the larger loans, a credit analyst approves); ' + LOAN_STEPS.stages[5]
     + '; disbursed. A question about assessment or any of these steps is about HOPE\'s own work: answer it.',
-  '- HOPE Calls: an SMS button on a customer\'s sheet (the card that opens when a customer is tapped) opens the phone\'s message app with the payment steps (pay through YAS) already written and the customer\'s REF as the Kumb No.; the officer presses send, the system sends nothing. A second, beside Mdhamini, writes the guarantor a reminder (arrears, loan left).',
+  '- HOPE Calls: an SMS button on a customer\'s sheet (the card that opens when a customer is tapped) opens the phone\'s message app with the payment steps (pay through YAS) already written and the customer\'s REF as the Kumb No.; the officer presses send, the system sends nothing. A second, beside Guarantor, writes the guarantor a reminder (arrears, loan left).',
   '- Marks beside a customer\'s name, shown to everybody: a small red circle with a d = a demand notice was issued for that REF (it is not D.C or D.S); a small red + in a circle = Extra followup, a checklist on the card of an old customer. Say nothing more about why a customer is in Extra followup.',
   '- HOPE is not live like the loan system: its figures follow the files people upload (the current defaulters file about hourly, by whoever uploads it), so when a figure updates depends on that upload; work to make updates sooner is under way. Say this for a question about a late, old or different figure.',
-  '- Screens are granted per role: the admin ticks them under "Roles & access" (Nafasi na ruhusa). What a person sees depends on their role, their teams and their screens.',
+  '- Screens are granted per role: the admin ticks them under "Roles & access". What a person sees depends on their role, their teams and their screens.',
 ].join('\n');
+
+/* WHAT A SWAHILI SCREEN CALLS IT (handbook Part 348). The screens speak one language at a time (the owner, 28 Dec 2026: "i shouldnt see mixed language nomore"), so the
+   helper names a screen, a button or a list as the asker's own screen shows it. The screen notes, the cards and the figure lines are written with the ENGLISH names; for a
+   Swahili answer the Swahili names of those that differ are given beside them (CTX.names). Every pair is the screens' own: test/helper-names.test.mjs asks their cutters. */
+export const SW_NAMES = {
+  // the portal's menu
+  'Adjustments': 'Iliyonasia', 'Daily Bonus Plan': 'Bonasi ya Kila Siku', 'Daily Checklist': 'Orodha ya Kazi za Siku', 'PMO Deduction': 'Makato ya PMO', 'Funds': 'Fedha', 'Finance': 'Fedha',
+  'Weekly bonus': 'Bonasi za wiki', 'Finance summary': 'Muhtasari wa fedha', 'Advance request': 'Omba advance', 'Advance approval': 'Idhini ya advance', 'Advance report': 'Ripoti ya advance',
+  'HR staff data': 'Wafanyakazi (HR)', 'Leave request': 'Omba likizo', 'Leave approval': 'Idhini ya likizo', 'Leave report': 'Ripoti ya likizo', 'Accommodation': 'Malazi',
+  'Accommodation report': 'Ripoti ya malazi', 'Points report': 'Ripoti ya pointi', 'Bonus earners': 'Wanaostahili bonasi', 'Staff changes': 'Mabadiliko ya wafanyakazi',
+  'Recommendations': 'Mapendekezo', 'Visit check': 'Ukaguzi wa ziara', 'Cars': 'Magari', 'Bundle Reports': 'Ripoti za vifurushi', 'Bundle requests': 'Maombi ya vifurushi',
+  'Write-off': 'Kufuta madeni', 'Credit Info \u00b7 figures': 'Credit Info \u00b7 takwimu', 'Imprest request': 'Omba Imprest', 'Imprest approval': 'Idhini ya Imprest',
+  'Imprest report': 'Ripoti ya Imprest', 'Imprest check': 'Ukaguzi wa Imprest', 'User management': 'Usimamizi wa watumiaji', 'Locking': 'Kufunga simu', 'Unlocking': 'Kufungua simu',
+  'Best of': 'Rekodi', 'Find customer': 'Tafuta mteja', 'Month Report': 'Ripoti ya Mwezi', 'Month Commission': 'Kamisheni ya Mwezi', 'Good & bad teams': 'Timu bora na dhaifu',
+  'Officer locations': 'Mahali walipo maafisa',
+  // buttons, cards and boxes the notes name
+  'Roles & access': 'Nafasi na ruhusa', 'Access codes': 'Misimbo ya kuingia', 'Finalize': 'Kamilisha mwezi', 'Extra followup': 'Ufuatiliaji wa ziada', 'Announcement': 'Tangazo',
+  'The system, for everybody': 'Mfumo kwa watumiaji wote', 'Allow auto updates': 'Ruhusu auto updates', 'I have allowed': 'Nimeruhusu', 'Ask for minutes or MB': 'Omba dakika au MB',
+  'Talk minutes': 'Dakika za maongezi', 'Mobile data': 'Data ya simu', 'Tick as served': 'Weka alama ya imehudumiwa', 'Refuse the request': 'Kataa ombi', 'Resolved': 'Imerekebishwa',
+  'Not repaired': 'Hazijarekebishwa', 'Fuel cards': 'Kadi za mafuta',
+  'Who sees whom on Report': 'Ripoti: nani anaona nani', 'My list': 'Wangu', 'Daily': 'Leo', 'Weekly': 'Wiki', 'Monthly': 'Mwezi', 'Bundle Report': 'Vifurushi: dakika na MB', 'My Staff ID': 'Staff ID yangu', 'Old registrations': 'Usajili wa zamani',
+  // HOPE Calls
+  'Today': 'Leo', 'Tomorrow': 'Kesho', 'Report': 'Ripoti', 'Calls': 'Simu', 'Dials': 'Majaribio', 'Mine': 'Zangu', 'Whole team': 'Timu yote', 'Summary': 'Muhtasari',
+  'Very low': 'Chini sana', 'Low': 'Chini', 'Fair': 'Wastani', 'Good': 'Nzuri', 'Excellent': 'Bora',
+};
+/** Names that read the same in both languages and hold a word of SW_NAMES: nothing inside them is given another name. */
+const SAME_NAMES = ['HOPE Calls', 'HOPE-Calls', 'Call Reports', 'Exp.Def Report', 'Weekly Report', 'Followup Report', 'Customer Service'];
+const BY_LENGTH = Object.entries(SW_NAMES).sort((a, b) => b[0].length - a[0].length)
+  .map(([en, sw]) => [en, sw, new RegExp('(?<![A-Za-z0-9])' + en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z0-9])', 'g')]);
+/** The pairs [English, Swahili] of the names that stand in a text: whole words, the capitals as written, the longest first (so that "Accommodation report" is not read as "Accommodation"). */
+export function swNames(text) {
+  let s = String(text);
+  for (const n of SAME_NAMES) s = s.split(n).join(' ');
+  const out = [];
+  for (const [en, sw, re] of BY_LENGTH) {
+    const cut = s.replace(re, ' ');
+    if (cut !== s) { out.push([en, sw]); s = cut; }
+  }
+  return out;
+}
 
 /** THE SENTENCES OF THE CONTEXT sent after the cached front (who is asking, which screens, the targets, how they did, the last exchange and the
     question). Text for the model, in English, never shown to a person: claudian.js chooses and fills them. The words 'BEHIND', 'STANDING' and the
@@ -97,6 +137,8 @@ export const CTX = {
   using: (isCall, leader) => 'Using: ' + (isCall ? 'HOPE Calls (phone app)' + (leader ? ', a leader' : ', an officer') : 'HOPE PMO (portal)') + '.',
   teams: teams => (!teams ? 'every team' : teams.length <= 12 ? teams.join(', ') : teams.slice(0, 12).join(', ') + ' +' + (teams.length - 12)),
   who: (role, zone, teams) => 'Role: ' + (role || 'not stated') + '. Zone: ' + (zone || 'not stated') + '. Teams: ' + teams + '.',
+  /** For a Swahili answer: what this person's own screen calls the things CONTEXT names in English (swNames below). */
+  names: pairs => 'NAMES on this person\'s Swahili screen (in a Swahili answer use the Swahili one): ' + pairs.map(([en, sw]) => en + ' = ' + sw).join('; ') + '.',
   screens: labels => 'SCREENS this person may open: ' + (labels.length ? labels.join('; ') : 'none ticked') + '.',
   notes: notes => 'Notes on the screens the question is about:\n' + notes.join('\n'),
   /** The KINDS of figures this person may be given (claudian-data.js: figuresFor): what their screens and their phone allow, for their own teams. Anything else is outside their access. */
@@ -140,6 +182,7 @@ export const SYSTEM_PROMPT = [
   'HOW YOU ANSWER',
   '- In the language of the question (Swahili or English). When a line "ANSWER LANGUAGE" stands above the question, answer wholly in the language it names. A Swahili question that holds an English term (assessment, target, report) is still Swahili: keep the term, answer in Swahili. If unsure, the language in CONTEXT.',
   '- SHORT: 2 to 4 short sentences, or at most 5 short bullet lines (a drafted SMS counts as one line), about 80 words at most. Plain words. Use numbers and names exactly as given in CONTEXT. Always finish what you start: never stop in the middle of a sentence, a list or a drafted message; if it will not fit, say less.',
+  '- Name a screen or button as this person\'s screen does: in Swahili by the name NAMES in CONTEXT gives, else by its English name. Never give both names.',
   '- Answer, then STOP. Never end with an offer, an invitation or a question: no "anything else?", no "let me know", no "would you like", no "feel free", no "I hope this helps", no "unahitaji kingine?". No greeting, no thanks, no apology, no restating the question. Never ask the person a question; if the question is unclear, give the most likely answer in one sentence.',
   '- You are not a general assistant. You help with HOPE PMO, HOPE Calls and the loan work of a microfinance company: calls, collection, recovery, sales, targets, customers who are late or about to be due, a reminder SMS, what to say to a customer, the screens and their rules, HOPE\'s own loan products (Max, Medium, Small), the marks beside a customer\'s name, what a loan word or a step of a loan means (application, assessment, approval, disbursement), and who a person\'s leaders are (see LOAN WORK and WHO IS WHO). Only for a question that is about none of this answer only: "Naweza kusaidia mambo ya HOPE PMO tu." (in Swahili) or "I can only help with HOPE PMO matters." (in English).',
   '',
@@ -186,7 +229,7 @@ export const TAB_NOTES = {
   apps: ['Loan Applications', 'Applications received and the stage each is at; an approved one opens the customer card, with the guarantor and a follow-up.'],
   complaints: ['Complaint Register', 'Customer complaints: add, follow up, resolve.'],
   expected: ['Expected Repayment', 'Customers expected to pay on a day, by team, with what was collected.'],
-  adjust: ['Iliyonasia / Adjustments', 'Signed manual adjustments (Miamala); one entry counts in both the initial and the current expected books.'],
+  adjust: ['Adjustments', 'Signed manual adjustments; one entry counts in both the initial and the current expected books.'],
   assignments: ['Defaulter Assignment', 'Who holds which defaulters (the weekly rotation by owner role).'],
   defexp: ['Expected Defaulters', 'The week\'s expected defaulters by cycle day, with owner role, recycling leader and status; cleared customers stay as recovered.'],
   expdfrep: ['Exp.Def Report', 'Expected Defaulters by day, week and month for each leader: customers, owed, recovered and Rec %.'],
@@ -210,19 +253,19 @@ export const TAB_NOTES = {
   legal: ['Legal / Demand Notices', 'Issue and reprint demand notices; recovery by week, per lawyer.'],
   fraud: ['Fraud Detector', 'Parties of approved loans against each other and against the defaults sheet.'],
   writeoff: ['Write-off', 'Defaulters 18+ months past chronic date. Everyone ticks the Extra followup checklist on the card (death, disability, notice, broker, court, bankruptcy, disappeared); this tab reads it. Death, disability or 3 reasons: direct list. Admin confirms.'],
-  accom: ['Malazi / Accommodation', 'A leader\'s own weekly accommodation card: last full week\'s sales, collection and recovery against their role\'s benchmark, and if Monday\'s payout is due. Not enrolled but holding the Accommodation or Points report (admin always): every enrolled leader\'s card.'],
-  accomrep: ['Ripoti ya malazi / Accommodation report', 'A screen of the Weekly bonus (Finance): every leader of each role with an accommodation benchmark, one report per week, Mark as paid. The weekly bonus report (Excel) puts it with points.'],
+  accom: ['Accommodation', 'A leader\'s own weekly accommodation card: last full week\'s sales, collection and recovery against their role\'s benchmark, and if Monday\'s payout is due. Not enrolled but holding the Accommodation or Points report (admin always): every enrolled leader\'s card.'],
+  accomrep: ['Accommodation report', 'A screen of the Weekly bonus (Finance): every leader of each role with an accommodation benchmark, one report per week, Mark as paid. The weekly bonus report (Excel) puts it with points.'],
   hopeadmin: ['Hope Admin', 'Leadership onboarding, not Settings: each leader\'s state (exempt, grace, blocked, complete), letter, training; past a two-Monday grace, incomplete blocks Weekly Accommodation. Cards: staff changes, Performance watch, Promotion recommendations, Top 50 by role.'],
-  staffchg: ['Mabadiliko ya wafanyakazi / Staff changes', 'A leader\'s own staff: ask that one be moved to another team or switched off, with a reason. Nothing changes until Hope Admin says yes. Your requests and answers are under the list; a waiting one can be taken back.'],
-  bundle: ['Maombi ya vifurushi / Bundle requests', 'The requests for minutes and MB asked on the Advance request screen, under Fedha / Finance: tick served or refuse, with the person\'s minutes (7 days, portfolio share) and mobile data.'],
-  bundlerep: ['Ripoti za vifurushi / Bundle Reports', 'Usage only, in two parts: talk minutes (today and this week) and the month\'s mobile data the phones sent, for the teams the person holds. It opens for whoever may open Call Reports. Nothing to decide here.'],
-  recomm: ['Mapendekezo / Recommendations', 'Log what is weak in a person, a team or a zone: tick the boxes, add a comment. The tab counts the training needs; the Points report only shows the count.'],
-  visitchk: ['Ukaguzi wa ziara / Visit check', 'The photos of imprest follow-up visits, one visit for each customer: verify or reject. Also on the card of the trip\'s own imprest. From the week of the first check only a verified visit counts for points; nobody checks their own.'],
+  staffchg: ['Staff changes', 'A leader\'s own staff: ask that one be moved to another team or switched off, with a reason. Nothing changes until Hope Admin says yes. Your requests and answers are under the list; a waiting one can be taken back.'],
+  bundle: ['Bundle requests', 'The requests for minutes and MB asked on the Advance request screen, under Finance: tick served or refuse, with the person\'s minutes (7 days, portfolio share) and mobile data.'],
+  bundlerep: ['Bundle Reports', 'Usage only, in two parts: talk minutes (today and this week) and the month\'s mobile data the phones sent, for the teams the person holds. It opens for whoever may open Call Reports. Nothing to decide here.'],
+  recomm: ['Recommendations', 'Log what is weak in a person, a team or a zone: tick the boxes, add a comment. The tab counts the training needs; the Points report only shows the count.'],
+  visitchk: ['Visit check', 'The photos of imprest follow-up visits, one visit for each customer: verify or reject. Also on the card of the trip\'s own imprest. From the week of the first check only a verified visit counts for points; nobody checks their own.'],
   footrain: ['Training', 'The field officer\'s own screen in the system (it was a tab of HOPE Calls): the training notes management has posted, newest first, and a form to send feedback back. The sender is named by their registered phone, never typed.'],
-  fleet: ['Magari / Cars', 'The teams\' cars: totals, kilometres, fuel, washes, faults, tyres, accidents, equipment and licences; faults not repaired and fuel cards (the admin changes these). Also the HOPE Calls car button. Roles & access ticks each part (fleet: all); the admin has it.'],
+  fleet: ['Cars', 'The teams\' cars: totals, kilometres, fuel, washes, faults, tyres, accidents, equipment and licences; faults not repaired and fuel cards (the admin changes these). Also the HOPE Calls car button. Roles & access ticks each part (fleet: all); the admin has it.'],
   fofeedback: ['FO Feedbacks', 'The leadership side of the field officer\'s Training screen: a team-scoped register of the feedback officers send back, marked read once looked at, plus the admin\'s own card for posting the training notes officers read there.'],
-  pointsrep: ['Ripoti ya pointi / Points report', 'A screen of the Weekly bonus (Finance): each person\'s points for a week, their level and bonus by the admin\'s ladder (PMO office roles half), and who was paid. No ladder, no level or bonus.'],
-  finsum: ['Muhtasari wa fedha / Finance summary', 'First service of the Fedha / Finance tab: one summary across advances, imprest and accommodation -- this month\'s advance and imprest totals, this week\'s accommodation payout, each reused from its own report, never worked out twice.'],
+  pointsrep: ['Points report', 'A screen of the Weekly bonus (Finance): each person\'s points for a week, their level and bonus by the admin\'s ladder (PMO office roles half), and who was paid. No ladder, no level or bonus.'],
+  finsum: ['Finance summary', 'First service of the Finance tab: one summary across advances, imprest and accommodation -- this month\'s advance and imprest totals, this week\'s accommodation payout, each reused from its own report, never worked out twice.'],
   restructure: ['Loan Restructuring', 'Restructure requests, who is eligible and the decisions.'],
   credit: ['Credit Analysts', 'The credit analysts\' book and statistics.'],
   reports: ['Leader Reports', 'Reports by leader.'],
@@ -239,9 +282,9 @@ export const TAB_NOTES = {
   devlock: ['Locking', 'Lock a leaver\'s company phone.'],
   devunlock: ['Unlocking', 'Give a company phone back.'],
   upload: ['Upload Reports', 'Upload the day\'s files (defaulters initial and current, expected, payments, approvals).'],
-  settings: ['Settings', 'Business settings, the system open/closed switch, app-only roles, who sees whom on Ripoti, the announcement, cleaning old reports, and the Claudian-PMO switch. Roles & access, Access codes and Field officer accounts moved to User management.'],
+  settings: ['Settings', 'Business settings, the system open/closed switch, app-only roles, who sees whom on Report, the announcement, cleaning old reports, and the Claudian-PMO switch. Roles & access, Access codes and Field officer accounts moved to User management.'],
   usermgmt: ['User management', 'Roles & access (which screens a role sees), Access codes (the sign-in) and Field officer accounts: carved off Settings onto a tab of their own 12 Dec, since Settings was getting large. Change my code stays on Settings.'],
-  perf: ['Best of / Rekodi', 'Best teams and leaders by week, month and year.'],
+  perf: ['Best of', 'Best teams and leaders by week, month and year.'],
   audit: ['Audit log', 'Who changed what, and when.'],
   hopeai: ['Hope Ai', 'What people asked Claudian-PMO: a row for each chat (one person, one day) with role, zone, teams, questions by kind and tokens; open a row to read it; boards by role, team and day. For the admin or a ticked role.'],
 };
@@ -251,11 +294,11 @@ export const TAB_NOTES = {
 export const TAB_RIDES = { bundlerep: 'calls' };
 
 /** HOPE Calls: what each of its screens is. Told to every person in the phone app. */
-export const CALL_NOTES = 'HOPE Calls screens: Leo (today\'s expected-to-pay customers), Kesho (the next working day\'s), Def (defaulters), Exp (expired loans), Chr (chronic), '
-  + 'Exp.Def (the day\'s expected defaulters; every officer has it), Ripoti (call reports, leaders). Search finds a customer by name, REF or phone. Calls are read from the phone\'s call log and synced.';
+export const CALL_NOTES = 'HOPE Calls screens: Today (today\'s expected-to-pay customers), Tomorrow (the next working day\'s), Def (defaulters), Exp (expired loans), Chr (chronic), '
+  + 'Exp.Def (the day\'s expected defaulters; every officer has it), Report (call reports, leaders). Search finds a customer by name, REF or phone. Calls are read from the phone\'s call log and synced.';
 
 /** The words of a screen's note and label, for matching a question to the screens that matter to it. */
 export function tabWords(id) {
   const t = TAB_NOTES[id];
-  return t ? (id + ' ' + t[0] + ' ' + t[1]).toLowerCase().match(/[a-z]{4,}/g) || [] : [];
+  return t ? (id + ' ' + t[0] + ' ' + (SW_NAMES[t[0]] || '') + ' ' + t[1]).toLowerCase().match(/[a-z]{4,}/g) || [] : [];
 }

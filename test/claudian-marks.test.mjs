@@ -114,7 +114,7 @@ test('WITH THE AI OFF, THE OWNER\'S FOUR QUESTIONS ARE ANSWERED FROM A READY ANS
   const d1 = await get(Q_D1), d2 = await get(Q_D2), red = await get(Q_RED), max = await get(Q_MAX);
   assert.equal(d1.mode, 'match'); assert.equal(d1.id, 'mark-d'); assert.match(d1.answer, /notisi ya madai/); assert.match(d1.answer, /Si D\.C wala D\.S/);
   assert.equal(d2.id, 'mark-d');
-  assert.equal(red.id, 'mark-plus'); assert.match(red.answer, /Ufuatiliaji wa ziada \(Extra followup\)/); assert.match(red.answer, /kifo, ulemavu wa kudumu, notisi ya madai, broker, kesi mahakamani, kufilisika au hajulikani alipo/);
+  assert.equal(red.id, 'mark-plus'); assert.match(red.answer, /mteja wa Ufuatiliaji wa ziada:/);   // the Swahili page's own name for it, and only that one (Part 348) assert.match(red.answer, /kifo, ulemavu wa kudumu, notisi ya madai, broker, kesi mahakamani, kufilisika au hajulikani alipo/);
   assert.equal(max.id, 'loan-sizes'); assert.equal(max.answer, 'Mikopo ya HOPE kwa ukubwa: Max loan TZS 1,000,000 hadi 10,000,000; Medium loan TZS 500,000 hadi 1,000,000; Small loan TZS 200,000 hadi 500,000.');
   for (const r of [d1, d2, red, max]) assert.ok(!r.answer.includes(APK_URL), 'no permissions advice under any of them');
   const en = await ask(fakeDb(bookOff()), OFFICER(), 'What are the Max, Medium and Small loans?', {}, { lang: 'en' });
@@ -152,7 +152,7 @@ test('THE HELPER CALLS THE TWO MARKS WHAT THE PAGES CALL THEM: the d is "Demand 
   }
   const d = FAQ.find(x => x.id === 'mark-d'), p = FAQ.find(x => x.id === 'mark-plus');
   assert.match(d.en.a, /demand notice/); assert.match(d.sw.a, /notisi ya madai \(demand notice\)/);
-  assert.match(p.en.a, /Extra followup/); assert.match(p.sw.a, /Ufuatiliaji wa ziada \(Extra followup\)/);
+  assert.match(p.en.a, /Extra followup/); assert.match(p.sw.a, /Ufuatiliaji wa ziada/); assert.doesNotMatch(p.sw.a, /Extra followup/);   // one language a screen (Part 348)
   assert.match(p.en.a, /small red \+ in a circle/); assert.match(d.en.a, /small red circle with a d/);
   // the d is NOT D.C or D.S: the owner's fourth chat ("This pains me bro") was the d answered as D.C, in all four places the helper could say it
   assert.match(d.en.a, /It is not D\.C or D\.S/); assert.match(d.sw.a, /Si D\.C wala D\.S/);

@@ -3,7 +3,7 @@
   "counts": {
     "c": 46,
     "k": 415,
-    "n": 194,
+    "n": 234,
     "sure": 2396
   },
   "made": "2026-12-12",
@@ -18313,8 +18313,248 @@
       "flag": "n",
       "note": "a ready answer of the helper as handbook Part 340 brought it up to date (it names what follows the switch so far): this is the Swahili it already answers with",
       "sw": "Bonyeza kitufe cha EN / SW juu. Mfumo hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa chako hukumbuka. Skrini huchorwa upya; kama umeandika kitu bila kuhifadhi, unaulizwa kwanza. Kwa sasa hubadilisha kadi ya orodha ya kila skrini, Malazi na Bonasi za wiki zote; menyu na mengine bado yana lugha mbili. Sales, Collection na Recovery hubaki. Msaidizi naye hukifuata, na ana kitufe chake cha SW / EN."
+    },
+    "EN-7960b5": {
+      "en": "A call, answered or not, to the number of a customer of your teams, their guarantor, or the number recorded under \"Ana namba nyingine\"; any other call is outside portfolio. A number counts once a day however many times you dial it, and talk time counts portfolio calls only. A customer shows \"Amepigiwa leo\" once a call to their own or the guarantor's number lasts longer than {minSecs} seconds.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, portfolio-call): this is the Swahili it already answers with",
+      "sw": "Ni simu kwa namba ya mteja wa timu zako, ya mdhamini wake, au namba uliyoandika kwenye \"Ana namba nyingine\", ipokelewe au isipokelewe. Simu nyingine ni \"nje ya portfolio\". Namba moja huhesabiwa mara moja kwa siku hata ukiipigia mara nyingi, na muda wa mazungumzo ni wa simu za portfolio tu. Mteja anapata alama ya \"Amepigiwa leo\" simu kwa namba yake au ya mdhamini ikizidi sekunde {minSecs}."
+    },
+    "EN-552a12": {
+      "en": "The share of the numbers you rang that you spoke to for longer than {minSecs} seconds. On the Report of HOPE Calls, on Call Reports and on the calls slides it is counted on portfolio numbers only: the customers you talked to out of the portfolio numbers you rang. A call that rang out, or ended inside that time, does not count as reached.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, reached): this is the Swahili it already answers with",
+      "sw": "Ni asilimia ya namba ulizopigia ambazo mlizungumza kwa zaidi ya sekunde {minSecs}. Kwenye Ripoti ya HOPE Calls, Call Reports na slaidi za simu inahesabiwa kwa namba za portfolio pekee: wateja ulioongea nao kati ya namba za portfolio ulizopigia. Simu iliyoita bila kupokelewa, au iliyokatika ndani ya sekunde hizo, haihesabiwi kuwa imefikiwa."
+    },
+    "EN-1b792c": {
+      "en": "Five levels, each with its own colour and word: Very low (under 50%), Low (from 50%), Fair (from 75%), Good (from 95%), Excellent (from 120%). A HOPE Calls officer: customers talked to today against the average of officers calling today (100% is the average), updating while the app is open; a leader: last full week against target. Tap the stars on the phone for the numbers. No stars: not measured yet.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, stars-levels): this is the Swahili it already answers with",
+      "sw": "Ngazi tano, kila moja na rangi na neno lake: Chini sana (chini ya 50%), Chini (kuanzia 50%), Wastani (kuanzia 75%), Nzuri (kuanzia 95%), Bora (kuanzia 120%). Afisa wa HOPE Calls: wateja alioongea nao leo dhidi ya wastani wa maafisa wanaopiga leo (100% ni wastani), zinabadilika app ikiwa wazi; kiongozi: wiki kamili iliyopita dhidi ya malengo. Gusa nyota kwenye simu kuona namba. Bila nyota: bado haijapimwa."
+    },
+    "EN-e2a112": {
+      "en": "On the customer's card in HOPE Calls (tap their name) press the SMS button beside \"Customer\". Your phone's message app opens with the steps already written, the Kumb No. being the customer's REF: dial *150*01#, choose 4 Lipa Bili, company number 373337, enter the amount, check the name, enter the PIN. You press send yourself; the system sends nothing. No button if the customer has no number.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, payment-steps-sms): this is the Swahili it already answers with",
+      "sw": "Kwenye kadi ya mteja ya HOPE Calls (gusa jina lake) bonyeza kitufe cha SMS kando ya \"Mteja\". Programu ya ujumbe ya simu yako inafunguka na hatua zimeandikwa tayari, Kumb No. ikiwa REF ya mteja: piga *150*01#, chagua 4 Lipa Bili, namba ya kampuni 373337, weka kiasi, hakiki jina, weka namba ya siri. Bonyeza tuma wewe mwenyewe; mfumo haututumii kitu. Hakuna kitufe kama mteja hana namba."
+    },
+    "EN-733063": {
+      "en": "On the customer's card in HOPE Calls (tap their name) press the SMS button beside \"Guarantor\". Your message app opens to the guarantor with the reminder written: their name, the customer's name, the arrears now and the loan left (rounded up to 500). You press send yourself; the system sends nothing. No button if there is no single valid number or nothing is owed.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, guarantor-sms): this is the Swahili it already answers with",
+      "sw": "Kwenye kadi ya mteja ya HOPE Calls (gusa jina lake) bonyeza kitufe cha SMS kando ya \"Mdhamini\". Programu ya ujumbe ya simu yako inafunguka kwa namba ya mdhamini na ujumbe tayari: jina lake, jina la mteja, deni la sasa na mkopo uliobaki (vimezungushwa juu hadi 500). Unabonyeza tuma wewe mwenyewe; mfumo haututumii kitu. Hakuna kitufe kama hana namba moja sahihi au hakuna deni."
+    },
+    "EN-bc6deb": {
+      "en": "What are the Today, Tomorrow, Def, Exp and Chr lists?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, call-lists): this is the Swahili it already answers with",
+      "sw": "Orodha za Leo, Kesho, Def, Exp na Chr ni nini?"
+    },
+    "EN-b4b75d": {
+      "en": "Today: customers expected to pay today. Tomorrow: the next working day's. Def: defaulters. Exp: expired loans. Chr: chronic. Exp.Def is the day's expected-defaulters list; every officer has it. Leaders: it opens on the whole team; Mine (inside Summary) shows only yours.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, call-lists): this is the Swahili it already answers with",
+      "sw": "Leo: wateja wanaotarajiwa kulipa leo. Kesho: wa siku ya kazi inayofuata. Def: waliochelewa kulipa. Exp: mikopo iliyokwisha muda (Expired). Chr: ya muda mrefu (chronic). Exp.Def ni orodha ya wateja wa mzunguko wa siku; kila afisa anayo. Viongozi: inafunguka kwa timu nzima; Zangu (ndani ya Muhtasari) inaonyesha wako tu."
+    },
+    "EN-6d6223": {
+      "en": "How do I see only my own customers (the Mine button)?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, expdef-phone-own): this is the Swahili it already answers with",
+      "sw": "Nitaonaje wateja wangu tu (kitufe cha Zangu)?"
+    },
+    "EN-0cff11": {
+      "en": "Exp.Def now opens on your whole team (Whole team, All), and each card names who it is assigned to. Inside Summary press Mine to see only your own; the GMO, Manager and Bike pills narrow it further. Leaving the tab and coming back returns it to the whole team.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, expdef-phone-own): this is the Swahili it already answers with",
+      "sw": "Exp.Def sasa inafunguka kwa timu nzima (Timu yote, Wote), na kila kadi inataja anayehusika. Ndani ya Muhtasari bonyeza Zangu kuona wateja wako tu; vidonge GMO, Manager na Bike vinachuja zaidi. Ukienda tab nyingine na kurudi, inarudi kwa timu nzima."
+    },
+    "EN-2eda87": {
+      "en": "Press the car button at the top of HOPE Calls: the cars screen opens, menu (☰) on the left. Choose Morning, Evening, Fuel, Car wash, Fault, Tyre, Accident, Equipment or Licence, fill it, take the camera photos (none for equipment or licence) and Send. Km, wash and equipment are once a day. Calls at the menu foot goes back. No car button? Reopen the app; still none, ask the GMO.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, driver-car): this is the Swahili it already answers with",
+      "sw": "Gusa alama ya gari juu ya HOPE Calls: skrini ya magari inafunguka, menyu (☰) kushoto. Chagua Asubuhi, Jioni, Mafuta, Kuosha, Hitilafu, Tairi, Ajali, Vifaa au Leseni, jaza, piga picha za kamera (Vifaa na Leseni hazihitaji), Tuma. Km, kuosha na vifaa mara moja kwa siku. Simu chini ya menyu inarudi. Huoni alama? Funga app uifungue tena; bado haipo, muulize GMO."
+    },
+    "EN-e82ab4": {
+      "en": "A leader whose role is ticked fleet (Roles & access), and the admin, see the car button at the top of HOPE Calls. It opens a cars screen, menu (☰) on the left: their teams' cars, all or one kind of report, each driver, reports today or up to 30 days back, and photos. Looking only. On the computer: Cars. No car button? Close HOPE Calls and open it again, or ask the Admin for the tick.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, car-watch): this is the Swahili it already answers with",
+      "sw": "Msimamizi ambaye cheo chake kina alama ya fleet (Nafasi na ruhusa), na admin, wanaona alama ya gari juu ya HOPE Calls. Inafungua skrini ya magari, menyu (☰) kushoto: magari ya timu zao, yote au aina moja ya ripoti, dereva, za leo au hadi siku 30 nyuma, na picha. Kuangalia tu. Kwenye kompyuta: Magari. Hakuna alama? Funga HOPE Calls uifungue tena, au muombe Admin akupe alama."
+    },
+    "EN-794f85": {
+      "en": "On Roles & access tick fleet for their role (every part), or single parts such as fleet_fuel or fleet_fault: they get Cars on the computer and, when HOPE Calls is opened again, the car button, for their own teams, to look at. The admin has all. A driver is chosen on HR staff data.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, car-watch-tick): this is the Swahili it already answers with",
+      "sw": "Kwenye Nafasi na ruhusa weka fleet kwa cheo chake (sehemu zote), au sehemu moja moja: fleet_fuel, fleet_fault na nyingine. Ataona Magari kwenye mfumo na alama ya gari kwenye HOPE Calls (akiifungua tena), magari ya timu zake tu, kwa kuangalia. Admin anazo bila kuweka. Dereva huchaguliwa kwenye Wafanyakazi (HR), si hapa."
+    },
+    "EN-926fc6": {
+      "en": "In the menu, under HOPE Management, open Cars. It shows yesterday and today, or up to 31 days: your teams' cars, drivers, kilometres, fuel, washes, faults, tyres, accidents and equipment; Licences shows each car's licence. Tap a report for its photos. Excel, JPG and CSV are there.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, car-board): this is the Swahili it already answers with",
+      "sw": "Kwenye menyu, chini ya HOPE Management, fungua Magari. Inaonyesha jana na leo, au chagua hadi siku 31: magari ya timu zako, dereva, kilomita, mafuta, kuosha, hitilafu, matairi, ajali na vifaa; Leseni inaonyesha leseni ya kila gari. Gusa ripoti kuona picha. Excel, JPG na CSV zipo."
+    },
+    "EN-de44df": {
+      "en": "Open Cars. \"Not repaired\" shows every fault still open, of any date; \"Fuel cards\" shows each team's card and what is left on it. Only the admin changes a fault's status (Pending, Needs garage, Resolved), its garage cost, or a card: tap the row, then Save.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, car-records): this is the Swahili it already answers with",
+      "sw": "Fungua Magari. \"Hazijarekebishwa\" inaonyesha kila hitilafu ambayo bado (tarehe yoyote); \"Kadi za mafuta\" inaonyesha kadi ya kila timu na kilichobaki. Admin tu anabadilisha hali (Inasubiri, Gereji, Imerekebishwa), gharama ya gereji au kadi: gusa safu, kisha Hifadhi."
+    },
+    "EN-999ded": {
+      "en": "For each officer: Calls (customers talked to: portfolio numbers spoken to for longer than {minSecs} seconds, once a day), Majaribio under it (every dial to a portfolio number), portfolio talk time, COL and REC (the same customers by list), numbers outside the portfolio and the portfolio share. Reached % is Calls out of the portfolio numbers rung.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, call-report): this is the Swahili it already answers with",
+      "sw": "Kwa kila afisa: Simu (wateja alioongea nao: namba za portfolio alizoongea nazo zaidi ya sekunde {minSecs}, mara moja kwa siku), Majaribio chini yake (kila upigaji kwa namba za portfolio), muda wa mazungumzo ya portfolio, COL na REC (wateja haohao kwa orodha), namba nje ya portfolio na asilimia ya portfolio. Reached % ni Simu kati ya namba za portfolio zilizopigiwa."
+    },
+    "EN-5b3d6f": {
+      "en": "Why is a person's role red on Report?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-red-role): this is the Swahili it already answers with",
+      "sw": "Kwa nini cheo cha mtu kinaonekana chekundu kwenye Ripoti?"
+    },
+    "EN-4d857b": {
+      "en": "A red role means the person's Calls (customers talked to) are below the average of their role across the whole company, over the same days. Each role has its own average: officers, managers and GMOs are not compared with each other. It averages those who rang at least one portfolio number; somebody who rang nobody is red too. A role with fewer than two such people is not measured. The averages are under the table.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-red-role): this is the Swahili it already answers with",
+      "sw": "Cheo chekundu kinamaanisha Simu (wateja alioongea nao) za mtu huyo ziko chini ya wastani wa cheo chake katika kampuni nzima, kwa siku zilezile. Kila cheo kinapimwa na wastani wake mwenyewe: afisa, meneja na GMO hawalinganishwi. Wastani ni wa waliopiga angalau namba moja ya portfolio; asiyepiga yeyote naye ni mwekundu. Cheo chenye watu chini ya wawili hakipimwi. Wastani wa kila cheo uko chini ya jedwali."
+    },
+    "EN-1b43d7": {
+      "en": "How do I see one zone's performance on Report?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-zone): this is the Swahili it already answers with",
+      "sw": "Naonaje utendaji wa zone moja kwenye Ripoti?"
+    },
+    "EN-1ef376": {
+      "en": "On Report choose Zone in the top row, between Team and user type (the list names each zone's GMO). The officers and the totals are those of that zone's teams only (among your own), and the line under the table names it. A team's zone is the one written on it, or its GMO's when all that GMO's teams share one. Choosing a zone drops a team chosen before.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-zone): this is the Swahili it already answers with",
+      "sw": "Kwenye Ripoti chagua Zone kwenye mstari wa juu, kati ya Timu na Aina (orodha inataja GMO wa kila zone). Maafisa na jumla zinabaki za timu za zone hiyo tu (kati ya timu zako), na mstari wa chini ya jedwali unaitaja. Zone ya timu ni ile iliyoandikwa kwake, au ya GMO wake kama timu zake zote ni za zone moja. Ukichagua zone, timu uliyochagua kabla inaondoka."
+    },
+    "EN-7e5378": {
+      "en": "Why can't I see some roles on Report?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-who-sees-whom): this is the Swahili it already answers with",
+      "sw": "Kwa nini siwaoni vyeo vingine kwenye Ripoti?"
+    },
+    "EN-416509": {
+      "en": "On Report a leader sees themselves and only the roles their own role is given: a Manager sees Officer; a GMO sees Manager, Officer and Bike. A role with no limit sees every role of its teams. The line under the table names the roles you see. Roles left out are not in the list, the team table or the totals. The administrator changes it: ask {contactsEn}.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-who-sees-whom): this is the Swahili it already answers with",
+      "sw": "Kwenye Ripoti kiongozi anaona yeye mwenyewe na vyeo ambavyo cheo chake kimepewa tu: Manager anaona Officer; GMO anaona Manager, Officer na Bike. Cheo kisichowekewa kikomo kinaona vyeo vyote vya timu zake. Mstari wa chini ya jedwali unataja vyeo unavyoona. Vyeo vilivyoachwa havimo kwenye orodha, jedwali la timu wala jumla. Mabadiliko yanafanywa na msimamizi: muulize {contactsSw}."
+    },
+    "EN-7ff1f7": {
+      "en": "How do I choose who sees whom on Report?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-visibility-setting): this is the Swahili it already answers with",
+      "sw": "Ninachaguaje nani anaona nani kwenye Ripoti?"
+    },
+    "EN-513ddf": {
+      "en": "Settings, the card \"Who sees whom on Report\". Each part is \"role: the roles it sees\", separated by ; for example Manager: Officer; GMO: Manager, Officer, Bike. The word all lets a role see every role; a dash (-) switches the whole rule off; blank = Manager sees Officer, GMO sees Manager, Officer and Bike. An administrator is never limited. It takes effect within a minute.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, ripoti-visibility-setting): this is the Swahili it already answers with",
+      "sw": "Settings, kadi \"Ripoti: nani anaona nani\". Kila sehemu ni \"cheo: vyeo anavyoona\", ikitenganishwa kwa ; mfano Manager: Officer; GMO: Manager, Officer, Bike. Neno all linampa cheo kuona vyeo vyote; kistari (-) kinazima sheria yote; wazi = Manager anaona Officer, GMO anaona Manager, Officer na Bike. Msimamizi hapunguzwi kamwe. Inaanza ndani ya dakika moja."
+    },
+    "EN-c3bb47": {
+      "en": "Settings, the card \"HOPE Calls: Who signs in with a staff ID\", the second box: type the role (e.g. CUSTOMER SERVICE) as Roles & access spells it, AFTER giving its people their Staff IDs. Each person then signs in with the code AND their own Staff ID, in HOPE Calls and the system; without a good ID they are refused and sent to HR. A non-role name is refused; blank = nobody; whoever opens Settings is never asked.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, settings-shared-code-roles): this is the Swahili it already answers with",
+      "sw": "Settings, kadi \"HOPE Calls: nani anaingia na Staff ID\", kisanduku cha pili: andika wadhifa (mfano CUSTOMER SERVICE) kama Nafasi na ruhusa inavyouandika, BAADA ya kuwapa watu wake Staff ID. Kisha kila mmoja huingia kwa msimbo NA Staff ID yake, HOPE Calls na kwenye mfumo; asiye na ID sahihi hukataliwa na kuelekezwa HR. Jina lisilo wadhifa hukataliwa; wazi = hakuna mtu; anayefungua Settings haulizwi."
+    },
+    "EN-1a4493": {
+      "en": "It links your code to HR, so the portal spells your name as HR does. A manager types theirs (so does a shared code's person); for others it is optional. Your code with an ID that HR holds always signs you in, and the ID moves to the code you use now. A manager is refused only an unknown or inactive ID, or none while HR holds their card: ask your GMO. If the name on your code is not yours, ask {contactsEn}.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, leader-staff-id-box): this is the Swahili it already answers with",
+      "sw": "Inaunganisha msimbo wako na HR, na portal inaonyesha jina lako kama HR. Meneja aandike yake (na mtu wa msimbo wa pamoja pia); wengine ni hiari. Msimbo wako pamoja na ID iliyopo HR hukuingiza kila mara, na ID huhamia kwenye msimbo unaotumia sasa. Meneja anakataliwa tu kwa ID isiyojulikana au isiyo active, au asipoandika HR ikiwa na kadi yake: muulize GMO wako. Jina la msimbo likiwa si lako, muulize {contactsSw}."
+    },
+    "EN-4986ae": {
+      "en": "What is the My Staff ID card on the Dashboard for?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, my-staff-id-card): this is the Swahili it already answers with",
+      "sw": "Kadi ya Staff ID yangu kwenye Dashibodi ni ya nini?"
+    },
+    "EN-7abd8b": {
+      "en": "It is for leaders (GMO, manager, OPM and the other team roles). Type your own Staff ID from HR and press Save: your access code is linked to your HR record and the portal shows your name as HR spells it. You still sign in with your access code; your teams and screens do not change. An ID not on HR's list or inactive: ask HR. An ID HR holds is always saved: if another sign-in carried it, it moves to yours.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, my-staff-id-card): this is the Swahili it already answers with",
+      "sw": "Ni kwa viongozi (GMO, meneja, OPM na vyeo vingine vya timu). Andika Staff ID yako mwenyewe kutoka HR kisha bonyeza Hifadhi: msimbo wako unaunganishwa na rekodi yako ya HR na jina lako kwenye portal linaonekana kama HR inavyoliandika. Bado unaingia kwa msimbo wako; timu na kurasa hazibadiliki. Isiyo kwenye orodha ya HR au isiyo active: muulize HR. ID iliyopo HR huhifadhiwa; ikiwa kwenye msimbo mwingine, huhamia kwako."
+    },
+    "EN-4189ff": {
+      "en": "The Weekly Report ends with a board per leader role, best first: GMO on Sales % against target; Manager on Collection %; Credit on Overall % (Sales and Count 1-6); Bike on Recovery %; OPM on the average of Sales, Collection and Recovery %. PMO COL, RECOVERY and EXPECTED keep one plain board. 'nobody named' is last: teams with that role blank on Teams & Staff. Below its board's TOTAL a name or % is red.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, weekly-by-role): this is the Swahili it already answers with",
+      "sw": "Weekly Report inaisha na bodi ya kila cheo, bora kwanza: GMO kwa Sales % dhidi ya lengo; Manager kwa Collection %; Credit kwa Overall % (Sales na Count 1-6); Bike kwa Recovery %; OPM kwa wastani wa Sales, Collection, Recovery. PMO COL, RECOVERY, EXPECTED zina bodi moja ya kawaida. 'hakuna' ni ya mwisho: timu zisizo na mtu wa cheo hicho kwenye Teams & Staff. Chini ya JUMLA ya bodi jina au % ni nyekundu."
+    },
+    "EN-b29da5": {
+      "en": "Can I change the date on the downloaded notice?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, notice-date): this is the Swahili it already answers with",
+      "sw": "Naweza kubadilisha tarehe kwenye notisi niliyopakua?"
+    },
+    "EN-d87345": {
+      "en": "Not in the system: a notice keeps the date it was issued with. On the PDF you download, the date at the top is ordinary text: open your copy in a PDF editor, change it there and save. An ordinary viewer only shows the file. Names and amounts are part of the picture of the page, not text.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, notice-date): this is the Swahili it already answers with",
+      "sw": "Si ndani ya mfumo: notisi inabaki na tarehe iliyotolewa. Kwenye PDF uliyopakua, tarehe iliyo juu ni maandishi ya kawaida: fungua nakala yako kwa programu ya kuhariri PDF (PDF editor), ibadilishe, kisha hifadhi. Kifungua-faili cha kawaida kinaonyesha tu. Majina na kiasi ni sehemu ya picha ya ukurasa, si maandishi."
+    },
+    "EN-fd3cbc": {
+      "en": "Why did the role on an HR record change by itself?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, role-follows-code): this is the Swahili it already answers with",
+      "sw": "Kwa nini wadhifa kwenye rekodi ya HR umebadilika wenyewe?"
+    },
+    "EN-fb89dc": {
+      "en": "The role on an HR record follows the access code the person signs in with (HOPE Calls or portal): after a promotion or move the record corrects itself at the next sign-in, so sign in again if a request screen says HR holds another role. A one-team manager's team follows too, and the zone of officers, managers and GMOs. To change a role the Admin changes the code: an edit on HR alone is rewritten at the next sign-in.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, role-follows-code): this is the Swahili it already answers with",
+      "sw": "Wadhifa kwenye rekodi ya HR hufuata msimbo ambao mhusika anaingia nao (HOPE Calls au portal): aliyepandishwa au kuhamishwa, rekodi yake hujisahihisha anapoingia tena; ingia tena kama skrini ya maombi inasema HR ina wadhifa mwingine. Timu ya meneja wa timu moja nayo hufuata, na zone ya afisa, meneja na GMO. Kubadilisha wadhifa, Admin hubadilisha msimbo: kubadilisha HR pekee hurudishwa mtu akiingia tena."
+    },
+    "EN-551a1e": {
+      "en": "Hope Admin, Top 50 Field Officers: the Role dropdown stands right after the title. \"All roles\" is the usual list. Choose a role to see the top 50 of that role only, ranked among themselves from number 1. A phone on a team's code counts as FIELD OFFICER. The week arrows keep the role, Excel and CSV follow it, and opening the tab again goes back to all roles.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, top-fifty-role): this is the Swahili it already answers with",
+      "sw": "Hope Admin, Top 50 Maafisa wa Shambani: kisanduku cha Cheo kiko mara baada ya kichwa. \"Vyeo vyote\" ni orodha ya kawaida. Chagua cheo kuona 50 bora wa cheo hicho tu, wakipangwa wao kwa wao kuanzia namba 1. Simu ya msimbo wa timu huhesabiwa FIELD OFFICER. Mishale ya wiki hubaki na cheo hicho, Excel na CSV hufuata, na ukifungua tab upya hurudi vyeo vyote."
+    },
+    "EN-4cdd22": {
+      "en": "Finance, Weekly bonus: Accommodation, Points and Earners; each week has its own report (the arrows). Earners lists only those who earned, with accommodation, points and the total. Once the week is over, tap a name and Mark as paid to pay both. The Weekly bonus report (Excel) downloads the earners only. A tick on either report opens all three.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, weekly-bonus): this is the Swahili it already answers with",
+      "sw": "Fedha, Bonasi za wiki: Malazi, Pointi na Wanaostahili; kila wiki ina ripoti yake (mishale). Wanaostahili ni waliopata tu, na malazi, pointi na jumla. Wiki ikiisha, gusa jina kisha Weka \"imelipwa\" kulipa vyote viwili. Ripoti ya bonasi za wiki (Excel) inapakua waliopata tu. Kichupo cha ripoti yoyote kati ya hizi mbili kinafungua vyote vitatu."
+    },
+    "EN-9249ba": {
+      "en": "If you are not enrolled and hold the Accommodation or Points report (the admin always), the Accommodation tab shows you every enrolled leader: the last full week by the same figures as Finance's list, each role's benchmark, and a tap on a row opens the very card that leader reads. Other weeks, paying and setting the benchmarks are on the Accommodation report.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, accom-supervise): this is the Swahili it already answers with",
+      "sw": "Kama hujaandikishwa na una Ripoti ya malazi au ya pointi (admin siku zote), tab ya Malazi inakuonyesha kila kiongozi aliyeandikishwa: wiki iliyopita kamili kwa takwimu zile zile za orodha ya Fedha, kiwango cha kila wadhifa, na ukigusa safu unaona kadi ile ile anayoiona kiongozi huyo. Wiki nyingine, kulipa na kuweka viwango ni kwenye Ripoti ya malazi."
+    },
+    "EN-0e41a5": {
+      "en": "Press EN / SW: on the portal at the top, HOPE Calls: sign-in card or search box; Upload, front menu, HOPE Loan page: top right. English opens first, one press gives Swahili, and your device remembers it. On the portal, if something typed is not saved, you are asked first. Printed letters and sent messages do not follow yet. Sales, Collection and Recovery stay. The helper follows it and has its own SW / EN button.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, language-switch): this is the Swahili it already answers with",
+      "sw": "Bonyeza EN / SW: mfumoni ipo juu; HOPE Calls: kadi ya kuingia au kando ya utafutaji; Upload, menyu ya mbele na ukurasa wa mkopo: juu kulia. Hufunguka kwa Kiingereza; ukibonyeza unapata Kiswahili, na kifaa hukumbuka. Mfumoni, kama umeandika kitu bila kuhifadhi, unaulizwa kwanza. Barua za kuchapisha na ujumbe unaotumwa bado. Sales, Collection na Recovery hubaki. Msaidizi naye hukifuata, na ana kitufe chake cha SW / EN."
+    },
+    "EN-7a1c99": {
+      "en": "Press Allow on the notice, switch HOPE LOAN on in the screen that opens, then go back: the notice goes by itself. If the phone says App was denied access: open the phone's settings, Apps, HOPE LOAN, the three dots at the top, Allow restricted settings, then press Allow again. If you see no notice, there is nothing to do.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, calls-auto-updates): this is the Swahili it already answers with",
+      "sw": "Bonyeza Ruhusu kwenye tangazo, washa HOPE LOAN kwenye skrini inayofunguka, kisha rudi: tangazo litaondoka lenyewe. Simu ikisema App was denied access: Mipangilio, Apps, HOPE LOAN, nukta tatu juu, Allow restricted settings, kisha bonyeza Ruhusu tena. Kama huoni tangazo hilo, huna cha kufanya."
+    },
+    "EN-e6e9ea": {
+      "en": "Open Finance, Bundle requests, choose a filter (Not served, Served, Refused or All) and tap a person's row: you see the last 7 days of talk minutes (with the portfolio share) and data, today's minutes and the month's top data apps. Press Tick as served, or write a reason and press Refuse the request; the person sees it. A refused request, even by the system, can be opened again.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, bundle-serve): this is the Swahili it already answers with",
+      "sw": "Fungua Fedha, Maombi ya vifurushi, chagua chujio na ugonge safu ya mtu: unaona dakika (na sehemu ya portfolio) na data za siku 7 zilizopita, dakika za leo, na programu zilizotumia data nyingi mwezi huu. Bonyeza Weka alama ya imehudumiwa, au andika sababu kisha Kataa ombi; mtu anaona sababu. Ombi lililokataliwa, hata na mfumo, unaweza Kulifungua tena."
+    },
+    "EN-3b44c8": {
+      "en": "Open Bundle Reports: Talk minutes and Mobile data (MB). Talk minutes shows each person of your teams today and this week, the portfolio part and the dials. Mobile data is each phone's month so far (daily where auto updates are allowed, or with a request), one row a person, tap for apps; phones that have not sent are listed under it, with why. A blank cell means not known. The requests are under Finance.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, bundle-usage): this is the Swahili it already answers with",
+      "sw": "Fungua Ripoti za vifurushi: Dakika za maongezi na Data ya simu (MB). Dakika: kila mtu wa timu zako leo na wiki hii, za portfolio na majaribio. Data: usomaji wa mwezi huu wa kila simu, hutumwa kila siku ikiwa auto updates imeruhusiwa, au pamoja na ombi. Mtu mmoja safu moja (gonga kuona programu); simu ambazo hazijatuma zimeorodheshwa chini na sababu. Seli tupu haijulikani. Maombi yako chini ya Fedha."
+    },
+    "EN-20b43e": {
+      "en": "In Settings, group Bundle Report, the first line is the list of apps, separated by commas. Blank means Instagram, Telegram, Facebook and TikTok; a dash (-) switches the rule off. The second line is a minimum of MB: a listed app that used less does not refuse the request. Blank means no minimum.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 348, bundle-settings): this is the Swahili it already answers with",
+      "sw": "Kwenye Settings, kikundi cha Vifurushi: dakika na MB, mstari wa kwanza ni orodha ya programu, ukitenganisha kwa mkato. Tupu ni Instagram, Telegram, Facebook na TikTok; kistari (-) kinazima sheria. Mstari wa pili ni MB za chini: programu ya orodha iliyotumia chache kuliko hizo haikatazi ombi. Tupu ni bila kiwango cha chini."
     }
   },
-  "total": 3051,
-  "updated": "2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
+  "total": 3091,
+  "updated": "2026-12-29: the helper's ready answers as handbook Part 348 reworded them (one language each); their rows carry the Swahili the answer already answers with. Before it, 2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
 }

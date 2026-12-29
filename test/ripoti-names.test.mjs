@@ -645,7 +645,7 @@ test('THE HELPER IS TAUGHT IT IN THE SAME COMMIT: the card says what the report 
   const K = await import('../api/_lib/claudian-cards.js');
   const card = K.CARDS.find(c => c.id === 'calls-report-names');
   assert.ok(card, 'the card');
-  assert.ok(card.text.includes('"' + OLD_REG_LABEL + '"'), 'the line\'s name is the report\'s own');
+  assert.ok(card.text.includes('"' + OLD_REG_LABEL.split(' / ')[1] + '"'), 'the line\'s name is the report\'s own, as an English screen shows it');
   assert.match(card.text, /list only officers who signed in with their staff ID, under HR's name for that ID/); assert.match(card.text, /one line a person/); assert.match(card.text, /never a typed name/);
   assert.match(card.text, /not named or listed at zero/); assert.match(card.text, /until the officer signs in with team code and staff ID \(any phone\)\./);
   assert.ok(!/HR's phone|phone HR/.test(card.text), 'and nothing says the phone is HR\'s to check (the owner, 13 Dec 2026: the db phone number is not what authenticates)');

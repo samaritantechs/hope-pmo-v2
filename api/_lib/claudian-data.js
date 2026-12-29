@@ -272,7 +272,7 @@ async function readCalls(db, teams, nowMs, fmt, subject, see) {
   const zero = byToday.filter(r => r.callsToday === 0), zeroWeek = rows.filter(r => r.callsWeek === 0).sort((a, b) => a.name.localeCompare(b.name));
   const L = [];
   L.push('CALLS BY TEAM, today (' + today + ') and this week so far (' + mon + ' to ' + today + '). '
-    + (talked ? 'As on the Call Reports screen and the phone\'s Ripoti, a call is a customer talked to (a portfolio number spoken to for longer than the minimum seconds, once a day) and "Majaribio" are all dials to portfolio numbers. Figures are calls/majaribio. '
+    + (talked ? 'As on the Call Reports screen and the phone\'s Report, a call is a customer talked to (a portfolio number spoken to for longer than the minimum seconds, once a day) and "Majaribio" are all dials to portfolio numbers. Figures are calls/majaribio. '
       : 'Who was talked to cannot be counted yet (the database is behind the rule), so these figures are majaribio, all dials to portfolio numbers. ')
     + 'They reach the system when an officer\'s phone syncs, so a team can read 0 early in the day or when its officers have not opened the app.');
   L.push('Teams in view: ' + rows.length + '; registered active officers: ' + officers + '; officers with no ' + word + ' today: ' + officersNone + '.');
@@ -576,7 +576,7 @@ export function mineLines(rep, name, today, mon) {
   const said = v => (num(v) != null ? String(v) : 'not known');
   const talked = v => (rk ? said(v) : 'not known');
   const ofDay = k => (day.length ? (day.some(r => num(r[k]) == null) ? null : sum(k)) : 0);
-  L.push('BY RIPOTI\'S COUNT (the report your leader reads on the phone: a call, "Simu", is a customer talked to = a portfolio number spoken to for longer than the minimum seconds, once a day; '
+  L.push('BY THE PHONE REPORT\'S COUNT (the report your leader reads on the phone: a call is a customer talked to = a portfolio number spoken to for longer than the minimum seconds, once a day; '
     + '"Majaribio" are all dials to portfolio numbers): today customers talked to ' + talked(ofDay('pfCalls')) + ', portfolio dials ' + said(ofDay('pfDials'))
     + (u ? '; this week customers talked to ' + talked(u.pfCalls) + ', portfolio dials ' + said(u.pfDials) : '') + '.');
   L.push('Calls reach the system when your phone syncs, so a figure can be low until it has.');

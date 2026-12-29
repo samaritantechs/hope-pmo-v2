@@ -524,7 +524,7 @@ test('THE HELPER (when the AI is on): the Training card goes to people who hold 
   assert.equal(cardAllowed(web, { source: 'portal', tabs: ['dashboard', 'fofeedback'] }), false, 'the register\'s holder is not a holder of Training');
   assert.equal(cardAllowed(web, { source: 'call' }), false, 'a phone is not sent a card about a portal screen');
   assert.equal(cardAllowed(phone, { source: 'call' }), true, 'the phone is told where Mafunzo went');
-  assert.match(phone.text, /no longer a tab of HOPE Calls/, 'and says so');
+  assert.match(phone.text, /HOPE Calls no longer has a Training tab/, 'and says so');
   assert.match(web.text, /registered phone/, 'the Training card says the sender is the handset');
   assert.ok(web.text.length <= 340 && phone.text.length <= 340, 'short enough to always fit as the third card of a question (a card over 340 can be left out by two older ones)');
 });

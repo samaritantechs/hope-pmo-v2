@@ -118,8 +118,8 @@ const pairsIn = lines => lines.filter(s => {
   return false;
 });
 /* ---- Swahili in English: the common words of the screens' Swahili. The owner's loan words and the terms they keep are taken out first. ---- */
-/* not the screen's own words: a blank to be filled ({namba}), a model's name, a mobile-money product, the phone app's Kesho tab, and the message a locked phone shows */
-const NOT_WORDS = /\{[a-z]+\}|claude-haiku-[\d-]+|TIGO PESA|\bKesho tab\b|Simu hii ni mali ya [A-Z ]+\. Irudishe ofisini\./g;
+/* not the screen's own words: a blank to be filled ({namba}), a model's name, a mobile-money product, and the message a locked phone shows */
+const NOT_WORDS = /\{[a-z]+\}|claude-haiku-[\d-]+|TIGO PESA|Simu hii ni mali ya [A-Z ]+\. Irudishe ofisini\./g;
 const SWAHILI = /(?:^|[^A-Za-z'])(ya|wa|za|na|kwa|la|cha|vya|ni|hakuna|haiku|haija|haipo|haiwezi|bado|leo|jana|kesho|wiki|mwezi|mwaka|siku|timu|jina|wateja|mteja|mikopo|mkopo|malipo|marejesho|ripoti|orodha|hifadhi|futa|ongeza|badilisha|chagua|tafuta|ingia|toka|funga|fungua|tuma|pakua|pakia|bonyeza|angalia|inapakia|maombi|ombi|mfumo|mtumiaji|watumiaji|viongozi|kiongozi|wadhifa|cheo|zote|yote|jumla|kiwango|hali|aina|tarehe|muda|sababu|maelezo|tafadhali|kamisheni|taarifa|hakiki|andika|namba|simu|afisa|maafisa|kazi|pesa|kiasi)(?=$|[^A-Za-z'])/i;
 const swahiliIn = lines => lines.map(s => {
   let t = s.replace(NAMES, ' ').replace(NOT_WORDS, ' ').replace(/Ana namba nyingine/gi, ' ').replace(/\[namba\]|\bRipoti\b/g, ' ');     // a follow-up status quoted in a note, the mark a removed number leaves, and the name of the phone's report screen

@@ -125,7 +125,7 @@ test('THE ROLE BOX TEACHING SAYS WHAT THE LISTS DO: where it stands, what it lis
   assert.equal((ACCOM.match(/S\.listHead = bonusRoleBox_\(rows\);/g) || []).length, 2, 'Finance\'s Accommodation list and the supervising view');
   assert.match(c.text, /^The Weekly bonus lists \(Accommodation, Points, Earners, the supervising view\) have a Role box on the title line: /);
   assert.match(e.en.a, /^On the Accommodation, Points or Earners list, use the Role box on the title line of the list: /);
-  assert.match(e.sw.a, /^Kwenye orodha ya Malazi, Pointi au Wanaostahili, tumia kisanduku cha Role \(Wadhifa\) kwenye mstari wa kichwa cha orodha: /);
+  assert.match(e.sw.a, /^Kwenye orodha ya Malazi, Pointi au Wanaostahili, tumia kisanduku cha Wadhifa kwenye mstari wa kichwa cha orodha: /);
   // the label and the first choice are the page's own words, in both languages; each role is listed with how many rows say it
   assert.ok(BONUS.includes("'<label for=\"bnRole\">' + esc(t('Role')) + '</label>'") && BONUS.includes("esc(t('All roles')) + ' (' + money((rows || []).length) + ')</option>'"), 'the label, and "All roles" with the size of the list');
   assert.match(BONUS, /'Role': 'Wadhifa'/, 'the Swahili of the label'); assert.match(BONUS, /'All roles': 'Nyadhifa zote'/, 'and of the first choice');

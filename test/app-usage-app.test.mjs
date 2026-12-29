@@ -266,7 +266,7 @@ test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS: how to allow a
   for (const w of wordsOnPage) assert.ok(PAGE.includes(w), 'the page says ' + w);
   assert.ok(faq.en.a.includes('Allow auto updates') && faq.en.a.includes('I have allowed') && faq.en.a.includes('Ask for minutes or MB'), 'the English answer names the card and its two buttons');
   assert.ok(faq.sw.a.includes('Ruhusu auto updates') && faq.sw.a.includes('Nimeruhusu') && faq.sw.a.includes('Omba dakika au MB'), 'and the Swahili answer names them as the page does');
-  assert.ok(card.text.includes('Ruhusu auto updates') && card.text.includes('Nimeruhusu'), 'the card says the step');
+  assert.ok(card.text.includes('Allow auto updates') && card.text.includes('I have allowed'), 'the card says the step, by the English screen\'s words (Part 348)');
   for (const t of [card.text, faq.en.q, faq.en.a, faq.sw.q, faq.sw.a]) assert.deepEqual(findWords(t, DATA_WORDS), [], 'the person is told nothing of what is read: ' + t.slice(0, 80));
   // short, and none of the numbers the code may change
   for (const t of [faq.sw.a, faq.en.a]) assert.ok(t.length <= 420, 'a ready answer stays short: ' + t.length);

@@ -246,5 +246,5 @@ test('THE HELPER KNOWS WHERE THE SERVICES WENT: its card is sent to the holder o
     assert.ok(got.includes('hr-funds-finance-tabs'), 'a holder of ' + s + ' is sent the card: ' + got.join(','));
   }
   assert.ok(!K.pickCards({ source: 'call', allTabs: false, tabs: [], leader: false }, 'tab ya advance imeenda wapi kwenye menu').some(c => c.id === 'hr-funds-finance-tabs'), 'a phone person is not sent a card about the portal\'s menu');
-  assert.equal(TAB_NOTES.finsum[0], labelOf('finsum'), 'the screen note names the summary as the menu\'s own bar does');
+  assert.equal(labelOf('finsum'), 'Muhtasari wa fedha / ' + TAB_NOTES.finsum[0], 'the screen note names the summary as the menu\'s own English bar does');
 });

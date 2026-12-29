@@ -1023,8 +1023,8 @@ test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS, AND THE NUMBER
   assert.deepEqual(faq('bundle-ask').tabs, ['advreq']); assert.deepEqual(faq('bundle-refused').tabs, ['advreq']); assert.deepEqual(faq('bundle-serve').tabs, ['bundle']); assert.deepEqual(faq('bundle-settings').tabs, ['settings']);
   for (const id of fids) for (const k of ['any', 'call', 'portal']) assert.ok(!faq(id)[k], id + ' names the screen that holds it and is not "' + k + '"');
   assert.ok(TAB_KEYS.bundle && TAB_KEYS.bundle.sw.length >= 1 && TAB_KEYS.bundle.en.length >= 2, 'the screen has its own words');
-  assert.ok(TAB_NOTES.bundle[0] === 'Maombi ya vifurushi / Bundle requests' && read('public/app.html').includes("label:'" + TAB_NOTES.bundle[0] + "'"), 'the note names the tab as the menu does');
-  assert.ok(/Fedha \/ Finance/.test(TAB_NOTES.bundle[1]) && /Fedha \/ Finance/.test(card('admin-bundle-report').text) && /Fedha \/ Finance/.test(faq('bundle-serve').en.a) && /Fedha \/ Finance/.test(faq('bundle-serve').sw.a), 'the helper says where the requests are now: under Fedha / Finance');
+  assert.ok(TAB_NOTES.bundle[0] === 'Bundle requests' && read('public/app.html').includes("label:'Maombi ya vifurushi / " + TAB_NOTES.bundle[0] + "'"), 'the note names the tab as the English menu does');
+  assert.ok(/under Finance:/.test(TAB_NOTES.bundle[1]) && /under Finance,/.test(card('admin-bundle-report').text) && /Open Finance,/.test(faq('bundle-serve').en.a) && /Fungua Fedha,/.test(faq('bundle-serve').sw.a), 'the helper says where the requests are now: under Finance (Fedha on a Swahili screen)');
   // the apps the owner named, said as the code says them
   const four = B.socialList('');
   for (const text of [card('admin-bundle-settings').text, faq('bundle-settings').en.a, faq('bundle-settings').sw.a, card('admin-bundle-request').text]) {
@@ -1038,13 +1038,13 @@ test('THE HELPER KNOWS WHAT WE BUILT, IN THE PERSON\'S OWN WORDS, AND THE NUMBER
   assert.ok(card('admin-bundle-report').text.includes('Tick as served') && card('admin-bundle-report').text.includes('Open it again'), 'the card says them as the buttons do');
   assert.ok(faq('bundle-serve').en.a.includes('Tick as served') && faq('bundle-serve').en.a.includes('Refuse the request'));
   for (const w of ['Ask for minutes or MB', 'Send request', 'Allow auto updates']) assert.ok(adv.includes(w), 'the request card says ' + w);
-  assert.ok(card('admin-bundle-request').text.includes('Omba dakika au MB') && card('admin-bundle-request').text.includes('Send') && faq('bundle-ask').en.a.includes('Send request') && faq('bundle-ask').en.a.includes('Ask for minutes or MB'));
+  assert.ok(card('admin-bundle-request').text.includes('Ask for minutes or MB') && card('admin-bundle-request').text.includes('Send') && faq('bundle-ask').en.a.includes('Send request') && faq('bundle-ask').en.a.includes('Ask for minutes or MB'));
   // Settings: exactly the two lines the answers speak of, under the group they name
   const adm = read('public/mod/admin.js');
   const grp = /\{ id:'bundle', title:'([^']+)'([\s\S]*?)\n  \{ id:'restructure'/.exec(adm);
   assert.ok(grp && grp[1] === 'Vifurushi: dakika na MB / Bundle Report', 'the Settings group is the one the answers name');
   assert.deepEqual([...grp[2].matchAll(/key:'([A-Z_]+)'/g)].map(m => m[1]), [B.BUNDLE_SOCIAL_KEY, B.BUNDLE_MIN_MB_KEY], 'two lines, the two Settings rows the server reads');
-  assert.ok(faq('bundle-settings').en.a.includes('Vifurushi / Bundle Report') && card('admin-bundle-settings').text.includes('Vifurushi / Bundle Report'));
+  assert.ok(faq('bundle-settings').en.a.includes('group Bundle Report') && card('admin-bundle-settings').text.includes('group Bundle Report') && faq('bundle-settings').sw.a.includes('Vifurushi: dakika na MB'));
   // what the helper says of the ceilings and the window is what the code holds (it says none of them: a number the code may change has no place in a card)
   for (const text of [...ids.map(i => card(i).text), ...fids.flatMap(i => [faq(i).en.a, faq(i).sw.a, faq(i).en.q, faq(i).sw.q])]) {
     for (const n of String(text).match(/\d[\d,]*/g) || []) assert.ok(!/^(10,?000|100,?000|45|300)$/.test(n), 'a number the code may change is not in the words: ' + n);

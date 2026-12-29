@@ -24,7 +24,7 @@ test('the card says what a GMO\'s code now does to the HR record, and keeps what
   assert.ok(card, 'the card exists');
   assert.ok(card.text.length <= K.MAX_CARD_CHARS, 'inside the ceiling: ' + card.text.length);
   assert.ok(/A GMO's code also sets its linked HR record's zone from its teams \(one zone; else the toast says why\)\./.test(card.text), 'the new rule: linked record, from its teams, one zone, the toast says why');
-  for (const part of [/Misimbo ya kuingia/, /2\+ letters pick name and role from HR data/, /ALL or blank teams opens every team, not as leader/, /cannot rename or delete your own code/, /\(6\+ letters or digits\)/]) {
+  for (const part of [/Access codes/, /2\+ letters pick name and role from HR data/, /ALL or blank teams opens every team, not as leader/, /cannot rename or delete your own code/, /\(6\+ letters or digits\)/]) {
     assert.ok(part.test(card.text), 'still says ' + part);
   }
   assert.deepEqual(card.tabs, ['usermgmt'], 'for the people who hold User management (an admin holds all), and nobody else');
