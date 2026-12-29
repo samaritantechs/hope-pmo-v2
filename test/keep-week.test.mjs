@@ -86,3 +86,17 @@ test('no screen asks for the lock: the bonus screens and their arrows ask keep-w
   const dir = new URL('../public/mod/', import.meta.url);
   for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js'))) assert.ok(!/keep-week|bonusAskLock_/.test(read('public/mod/' + f)), f);
 });
+
+test('THE NIGHTLY TIMER WRITES THE RUNNING WEEK TOO (handbook Part 368), for "this week" on the phone\'s star card; a page\'s ask does not', async () => {
+  const { keepWeek } = await import('../api/keep-week.js');
+  const running = db => db._dump('performance_records').filter(r => r.period === 'week' && r.period_start === '2026-12-14' && r.scope === 'team');
+  const withToday = () => fakeDb(book({ loans: [{ team: 'KONGOWE', principal_amt: 300, loan_amt: 300, approved_date: '2026-12-12', stage: 'disbursed' },
+    { team: 'KONGOWE', principal_amt: 40, loan_amt: 40, approved_date: '2026-12-15', stage: 'disbursed' }] }));
+  const page = withToday();
+  await keepWeek(page, { headers: { 'user-agent': 'Mozilla/5.0 (Linux; Android 14)' } }, NOW);
+  assert.deepEqual(running(page), [], 'a page\'s ask keeps last week and writes nothing of this one');
+  const timer = withToday();
+  await keepWeek(timer, { headers: { 'user-agent': 'vercel-cron/1.0' } }, NOW);
+  assert.deepEqual(running(timer).filter(r => r.metric === 'sales').map(r => [r.name, Number(r.value), Number(r.basis)]), [['KONGOWE', 40, 100]]);
+  assert.ok(running(timer).every(r => r.recorded_at === new Date(NOW).toISOString()), 'stamped with the time it was written');
+});

@@ -7540,6 +7540,7 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null,
   out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   return {
     week, weekEnd, people: out, myId: only ? idOf(only.name) : null,
+    perfAt: (perfRows || []).reduce((m, r) => (String(r.recorded_at || '') > m ? String(r.recorded_at) : m), '') || null,   // when this week's team figures were last written down
     sources: { calls: { state: callsState, ...(stale ? { stale: true } : {}), keptRows: callsState === 'kept' ? kept.rows.length : 0, tableReady: !(kept.ok === false && kept.missing) },
       performance: { ...pointsSet_(perf), rows: perf.ok ? perf.rows.length : 0 }, early: { state: early.ok ? 'ok' : 'failed' },
       checklist: pointsSet_(list), followup: { state: visits.state, ready: visits.ready, verified: visits.verified, since: visits.since, paid: visits.paid, file: VISIT_FILE }, people: pointsSet_(users) },
@@ -7608,7 +7609,8 @@ export async function myPoints(db, me, nowMs = Date.now()) {
   const week = weekMondayKey(nowMs);
   return cachedAnswer(db, 'myPoints|' + week + '|' + (me.userId || key), null, nowMs, async () => {
     const settingsRead = readSettings(db);
-    const [facts, settings] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role, settings: settingsRead }), settingsRead]);
+    const lastWeek = addDaysKey(week, -7);
+    const [facts, settings, record] = await Promise.all([pointsFactsCompute_(db, week, nowMs, { name, userId: me.userId, role: me.role, settings: settingsRead }), settingsRead, pointsKeptWeek_(db, lastWeek, nowMs)]);
     const cfg = pointsConfigOf_(settings);
     const role = pointsRoleKey(me.role);
     const person = facts.people.find(p => p.id === facts.myId) || { key, name, officer: role === 'FIELD OFFICER', role, roles: role ? [role] : [], teams: [],
@@ -7617,13 +7619,41 @@ export async function myPoints(db, me, nowMs = Date.now()) {
     const lad = pointsLadderFor(cfg.ladders, row.role);
     // Nothing measured yet: the first level is still what is ahead.
     const next = row.blacklisted || !lad ? null : row.total == null ? pointsLevelOf(0, {}, lad.levels).next : row.next;
+    const lead = person.teams.length > 0, one = v => (v == null || !isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10), mine = (lead && person.facts && person.facts.perf) || {};
+    // a week in which nothing is booked yet is not measured, never 0% of the sales target (handbook Part 368)
+    const begun = Number(mine.sales) > 0 || mine.collection != null || mine.recovery != null;
     return {
       ok: true, weekOf: week, weekEnd: facts.weekEnd, total: row.total, parts: row.parts, level: row.level,
       locked: row.blacklisted ? [] : row.locked, next,
-      leader: person.teams.length > 0,      // performance points are a leader's: the card shows that line to them only
+      leader: lead,      // performance points are a leader's: the card shows that line to them only
+      // THIS WEEK'S RESULTS, and LAST WEEK BESIDE THEM (handbook Part 368)
+      perf: !lead ? null : begun ? { sales: one(mine.sales), collection: one(mine.collection), recovery: one(mine.recovery), pct: one(person.starsPct), stars: starsFromPctOfTarget(person.starsPct) }
+        : { sales: null, collection: null, recovery: null, pct: null, stars: null },
+      perfAt: lead ? facts.perfAt : null,
+      last: myLastWeek_(record, lastWeek, name, key, role, cfg),
       states: { calls: facts.sources.calls.state, performance: facts.sources.early.state === 'failed' ? 'failed' : facts.sources.performance.state, checklist: facts.sources.checklist.state, followup: facts.sources.followup.state },
     };
   });
+}
+
+/* LAST WEEK ON THE STAR CARD (handbook Part 368; the owner, 29 Dec 2026: "two left and right widgets of last and current week starrs and level"). Read off the Monday job's own record of the finished week's points
+   (bonus_weeks: one row, the same for every phone, so it is kept a minute for all of them), the person's row scored by today's weights, levels and blacklist, as the Points report scores it. Null where there is
+   no record yet, or the table is not there: the card then says it has none, never a nought. ONE read added to a tap of the stars on /api/call, and only there (the reason: the owner's order above). */
+async function pointsKeptWeek_(db, week, nowMs) {
+  try { return (await cachedAnswer(db, 'pointsRecord|' + week, null, nowMs, () => bonusLockRead_(db, week, 'points'))).lock; }
+  catch (e) { console.error('pointsKeptWeek_: ' + errWords(e)); return null; }
+}
+function myLastWeek_(record, week, name, key, role, cfg) {      // null: no record of that week, or nothing of this person in it
+  const rows = (record && record.data && record.data.rows) || [];
+  if (!rows.length) return null;
+  let r = rows.find(x => x.key === key);
+  if (!r) {   // the record may spell the name longer than the handset (a field officer's name is matched as it is)
+    const id = pointsSameAs_([name, ...rows.map(x => x.name)], new Set(role === 'FIELD OFFICER' ? [key] : [])), me = id(name);
+    r = rows.find(x => id(x.name) === me);
+  }
+  if (!r) return null;
+  const row = pointsAssemble_({ people: [{ ...r, teams: String(r.teams || '').split(', ').filter(Boolean) }] }, cfg, new Map()).rows[0];
+  return { weekOf: week, total: row.total, level: row.level, open: !row.blacklisted && !!pointsLadderFor(cfg.ladders, row.role) };
 }
 
 /* THE RUNNING WEEK IS WRITTEN DOWN AS IT STANDS BEFORE THE REPORT READS IT (handbook Part 321): exactly what opening the Weekly report on this week does, so "this week to date" does not wait
@@ -7637,6 +7667,9 @@ async function recordRunningWeek_(db, week, nowMs) {
     });
   } catch (e) { console.error('recordRunningWeek_: ' + errWords(e)); }
 }
+
+/** The nightly timer writes this week's team results down too (handbook Part 368), so that the phone's "this week" is never older than the morning when nobody has opened the report. */
+export function keepRunningWeek(db, nowMs = Date.now()) { return recordRunningWeek_(db, weekMondayKey(nowMs), nowMs); }
 
 /* =======================================================================================
    THE MONDAY LOCK -- a finished week's bonus figures, kept as they stood (handbook Part 352).

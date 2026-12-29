@@ -184,6 +184,58 @@ test('A CALL LOG THAT CANNOT BE READ says so and claims no calls', async () => {
   assert.deepEqual([a.parts.checklist, a.parts.followup], [10, 10], 'the rest is still counted');
 });
 
+/* LAST WEEK BESIDE THIS WEEK (handbook Part 368). The owner, 29 Dec 2026: "two left and right widgets of last and current week starrs and level ... we may have them shadowed like below
+   embossing that shows last week achievement". Last week is the Monday job's own record of the finished week's points; this week is the figures already read for the card. */
+const LASTMON = '2026-12-07';
+const facts = (o = {}) => ({ calls: null, dials: null, talkSecs: null, perf: null, onTime: null, late: null, followup: null, followupPaid: null, followupWaiting: null, ...o });
+const RECORD = rows => [{ week_start: LASTMON, kind: 'points', locked_at: '2026-12-14T01:05:00.000Z', locked_by: 'AUTO', data: { rows, sources: {} } }];
+const ROWS = [
+  { key: 'ASHA OFFICER', name: 'ASHA OFFICER', role: 'FIELD OFFICER', roles: ['FIELD OFFICER'], officer: true, teams: '', place: 'KONGOWE', facts: facts({ calls: 30, dials: 40, talkSecs: 100, onTime: 5, late: 0, followup: 1 }) },
+  { key: 'GRACE GMO', name: 'GRACE GMO', role: 'GMO', roles: ['GMO'], officer: false, teams: 'KONGOWE', place: null, facts: facts({ calls: 2, dials: 2, talkSecs: 60, perf: { sales: 90, collection: 95, recovery: null } }) },
+];
+
+test('LAST WEEK BESIDE THIS WEEK: an officer\'s and a leader\'s level of last week come off the record, by today\'s weights and levels; no money travels', async () => {
+  const a = await ask(mk({ bonus_weeks: RECORD(ROWS) }), 'DEV-A');
+  assert.deepEqual(a.last, { weekOf: LASTMON, total: 60, level: 'BRONZE', open: true });      // 30 calls + 5 tasks on time at 4 + 1 follow-up at 10
+  assert.equal(a.perf, null, 'an officer has no team results of their own');
+  assert.equal(a.perfAt, null);
+  const g = await ask(mk({ bonus_weeks: RECORD(ROWS) }), 'DEV-G');
+  assert.deepEqual(g.last, { weekOf: LASTMON, total: 187, level: 'SILVER', open: true });      // 2 calls + 90 + 95; GOLD also needs the checklist
+  assert.deepEqual(g.perf, { sales: 80, collection: 90, recovery: null, pct: 85, stars: 3 }, 'this week so far, the average of what is measured');
+  assert.equal(g.perfAt, null, 'a row with no stamp says no time');
+  assert.ok(!/bonus|amount|TZS|5000|9000/i.test(JSON.stringify([a, g])), 'no money travels to the phone');
+});
+
+test('LAST WEEK IS NEVER MADE UP: no record, a person not in it or no table is said so, and the card still answers', async () => {
+  assert.equal((await ask(mk(), 'DEV-A')).last, null, 'no record of that week');
+  assert.equal((await ask(mk({ bonus_weeks: RECORD(ROWS) }), 'DEV-H')).last, null, 'nothing of this person in it');
+  const quiet = console.error; console.error = () => {};
+  try {
+    const x = await ask(mk({}, { missingTables: ['bonus_weeks'] }), 'DEV-A');
+    assert.deepEqual([x.ok, x.total, x.last], [true, 23, null]);
+  } finally { console.error = quiet; }
+  const off = await ask(mk({ bonus_weeks: RECORD(ROWS), settings: [{ key: 'POINTS_LADDERS', value: LADDER }, { key: 'POINTS_BLACKLIST', value: '["ASHA OFFICER"]' }] }), 'DEV-A');
+  assert.deepEqual([off.last.total, off.last.level, off.last.open], [60, null, false], 'a name held back is shown no level for last week either, and is not told why');
+});
+
+test('A WEEK IN WHICH NOTHING IS BOOKED YET IS NOT MEASURED, never 0% of the sales target; the newest stamp of the rows is what is said', async () => {
+  const none = await ask(mk({ performance_records: [{ ...PM('sales', 'KONGOWE', 0, 100), recorded_at: '2026-12-14T01:05:00.000Z' }] }), 'DEV-G');
+  assert.deepEqual(none.perf, { sales: null, collection: null, recovery: null, pct: null, stars: null });
+  assert.equal(none.perfAt, '2026-12-14T01:05:00.000Z');
+  const sold = await ask(mk({ performance_records: [{ ...PM('sales', 'KONGOWE', 0, 100), recorded_at: '2026-12-14T01:05:00.000Z' }, { ...PM('collection', 'KONGOWE', 40, 100), recorded_at: '2026-12-15T06:00:00.000Z' }] }), 'DEV-G');
+  assert.deepEqual([sold.perf.sales, sold.perf.collection, sold.perf.pct], [0, 40, 20], 'once anything is booked, nothing sold counts as nothing sold');
+  assert.equal(sold.perfAt, '2026-12-15T06:00:00.000Z');
+});
+
+test('THE RECORD OF LAST WEEK IS ONE ROW, read once a minute for every phone', async () => {
+  const db = mk({ bonus_weeks: RECORD(ROWS) });
+  const seen = [];
+  const from = db.from.bind(db);
+  db.from = name => { seen.push(name); return from(name); };
+  await ask(db, 'DEV-A'); await ask(db, 'DEV-G'); await ask(db, 'DEV-B');
+  assert.equal(seen.filter(n => n === 'bonus_weeks').length, 1);
+});
+
 /* ---------------- the page: the phone's own code, RUN on a stand-in ---------------- */
 const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 function phone() {
@@ -192,14 +244,15 @@ function phone() {
   assert.ok(i > 0 && j > i, 'the points code is where it has been');
   const one = re => { const m = re.exec(call); assert.ok(m, String(re)); return m[0]; };
   const box = { innerHTML: '' }, level = { innerHTML: '' };
+  const els = { '#spPts': box, '#spLvl': level, '#spLvlLast': { innerHTML: '' }, '#spPtsLast': { innerHTML: '' }, '#spPtsNow': { innerHTML: '' } };
   const asked = [], waiting = [];
   const clock = { t: 1000000 };
-  const sb = vm.createContext({ $: s => (s === '#spPts' ? box : s === '#spLvl' ? level : null), DEV: 'DEV-A', Date: { now: () => clock.t },
+  const sb = vm.createContext({ $: s => els[s] || null, DEV: 'DEV-A', Date: { now: () => clock.t },
     srv: (fn, dev) => { asked.push([fn, dev]); return new Promise((res, rej) => waiting.push({ res, rej })); } });
   vm.runInContext(one(/^function esc\(s\)\{.*$/m) + '\n' + one(/^function money\(n\)\{.*$/m) + '\n' + call.slice(i, j), sb, { filename: 'call.html (points)' });
   const run = s => vm.runInContext(s, sb);
   const tick = () => new Promise(r => setImmediate(r));
-  return { box, level, asked, waiting, clock, run, tick, html: p => run('pointsHtml_')(p, '#4D7C0F'), name: p => run('ptLevelHtml_')(p), show: () => run('pointsShow_')('#4D7C0F'), forget: () => run('pointsForget_')() };
+  return { box, level, els, asked, waiting, clock, run, tick, html: p => run('pointsHtml_')(p, '#4D7C0F'), name: p => run('ptLevelHtml_')(p), show: () => run('pointsShow_')('#4D7C0F'), forget: () => run('pointsForget_')() };
 }
 const ANSWER = { ok: true, weekOf: WEEK, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', locked: [], next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false, states: { calls: 'live' } };
 
@@ -210,7 +263,7 @@ test('THE CARD: asked once on the tap, drawn when it comes, kept a minute, and f
   assert.ok(p.box.innerHTML.includes('Inapakia... / Loading...'));
   p.waiting[0].res(ANSWER); await p.tick();
   assert.ok(p.box.innerHTML.includes('<b>23</b> <em>BRONZE</em>'), p.box.innerHTML);
-  assert.equal(p.level.innerHTML, '<span>Ngazi yako wiki hii / Your level this week</span> <b>BRONZE</b>', 'and the level is named under the star word');
+  assert.equal(p.level.innerHTML, '<span>Ngazi ya pointi / Points level</span> <b>BRONZE</b>', 'and the level is named under the star word');
   assert.ok(p.box.innerHTML.includes('<span>Simu / Calls</span><b>3</b>') && p.box.innerHTML.includes('<span>Kazi / Tasks</span><b>10</b>'));
   assert.ok(!p.box.innerHTML.includes('Utendaji'), 'an officer is shown no performance line');
   assert.ok(p.box.innerHTML.includes('Inayofuata: <b>SILVER</b> ukifika 100 (bado 77) / Next: <b>SILVER</b> at 100 (77 to go)'));
@@ -255,11 +308,11 @@ test('THE CARD: a leader sees performance, a locked level says what it needs, no
 test('THE LEVEL THE PERSON IS AT is said under the star word, also before the first one', async () => {
   const p = phone();
   const FIRST = { level: 'BRONZE', min: 20, gap: 7, need: null };
-  const NOT_YET = '<span>Ngazi yako wiki hii / Your level this week</span> <b>Bado huna ngazi / No level yet</b>';
+  const NOT_YET = '<span>Ngazi ya pointi / Points level</span> <b>Bado huna ngazi / No level yet</b>';
   assert.equal(p.name({ ...ANSWER, level: null, total: 13, next: FIRST }), NOT_YET, 'below the first level');
   assert.equal(p.name({ ...ANSWER, level: null, total: null, parts: {}, next: { ...FIRST, gap: 20 } }), NOT_YET, 'nothing measured yet');
   assert.equal(p.name({ ...ANSWER, level: null, total: 90, locked: [{ level: 'BRONZE', need: { source: 'checklist', min: 20 } }], next: { level: 'BRONZE', min: 20, gap: 0, need: { source: 'checklist', min: 20 } } }), NOT_YET, 'reached in points but held back by its condition');
-  assert.equal(p.name({ ...ANSWER, level: 'PREMIUM', next: null }), '<span>Ngazi yako wiki hii / Your level this week</span> <b>PREMIUM</b>', 'the top has no next and is still named');
+  assert.equal(p.name({ ...ANSWER, level: 'PREMIUM', next: null }), '<span>Ngazi ya pointi / Points level</span> <b>PREMIUM</b>', 'the top has no next and is still named');
   assert.equal(p.name({ ...ANSWER, level: null, next: null }), '', 'no ladder, or a name that is held back: nothing is said, and the two look the same');
   assert.equal(p.name(null), ''); assert.equal(p.name({ err: 1 }), '');
   assert.ok(!/<img|<script/.test(p.name({ ...ANSWER, level: '<img src=x onerror=1>' }) + p.name({ ...ANSWER, level: null, next: { level: '<script>', min: 5, gap: 1, need: null } })));
@@ -268,8 +321,25 @@ test('THE LEVEL THE PERSON IS AT is said under the star word, also before the fi
   p.waiting[0].res({ ...ANSWER, level: null, next: FIRST }); await p.tick();
   assert.equal(p.level.innerHTML, NOT_YET);
   const card = read('public/call.html');
-  const at = card.indexOf("+ '<div class=\"sp-level\"");
-  assert.ok(at > 0 && card.indexOf("+ '<div class=\"sp-lvl\" id=\"spLvl\"></div>'", at) - at < 200, 'the card holds the place for it right under the star word');
+  assert.ok(card.includes("+ starsWeekBox_('Wiki hii / This week', '', 'spWkStars', 'spLvl', 'spPtsNow')"), 'the card holds the place for it at the top, in this week\'s box');
+  assert.ok(card.indexOf("starsWeekBox_('Wiki hii / This week'") < card.indexOf("+ '<div class=\"sp-pts\" id=\"spPts\">"), 'above the points');
+});
+
+test('TWO WEEKS, SIDE BY SIDE: last week\'s level and points beside this week\'s, and nothing claimed for a week with no record', async () => {
+  const p = phone();
+  p.show();
+  p.waiting[0].res({ ...ANSWER, last: { weekOf: LASTMON, total: 40, level: 'BRONZE', open: true } }); await p.tick();
+  assert.equal(p.els['#spLvlLast'].innerHTML, '<span>Ngazi ya pointi / Points level</span> <b>BRONZE</b>');
+  assert.equal(p.els['#spPtsLast'].innerHTML, 'Pointi 40 / 40 points');
+  assert.equal(p.els['#spPtsNow'].innerHTML, 'Pointi 23 / 23 points');
+  assert.ok(p.box.innerHTML.includes('<div class="sp-pbar two"><i style="width:23.0%;background:#4D7C0F"></i></div><div class="sp-ghost"><s style="width:40.0%;background:#4D7C0F"></s></div>'), 'last week\'s total is the shadow under this week\'s bar');
+  const last = p.run('ptLastHtml_');
+  assert.ok(last({ ...ANSWER, last: null }).includes('<b>Haijaandikwa / Not recorded</b>'));
+  assert.ok(last({ ...ANSWER, last: { total: 5, level: null, open: true } }).includes('<b>Bila ngazi / No level</b>'), 'a finished week is not said "yet"');
+  assert.ok(last({ ...ANSWER, last: { total: 5, level: null, open: false } }).includes('<b>\u2014</b>'));
+  assert.equal(last(null), ''); assert.equal(last({ err: 1 }), '');
+  assert.ok(!/<img|<script/.test(last({ ...ANSWER, last: { total: 1, level: '<img src=x onerror=1>', open: true } })));
+  assert.ok(!p.html({ ...ANSWER, last: null }).includes('sp-ghost'), 'no record, no shadow');
 });
 
 test('ONLY A TAP ASKS: the page asks for points nowhere but in the card the stars open', () => {
@@ -277,6 +347,6 @@ test('ONLY A TAP ASKS: the page asks for points nowhere but in the card the star
   assert.equal(call.split("'api_callMyPoints'").length - 1, 1, 'one request, in one place');
   assert.equal(call.split('pointsShow_(').length - 1, 2, 'its definition and the call from the star card');
   const open = call.slice(call.indexOf('function starsCardOpen_(d){'), call.indexOf('function eatDt_('));
-  assert.ok(open.includes("if (typeof pointsShow_ === 'function') pointsShow_(STAR_LEVELS_[d.stars].k);"));
+  assert.ok(open.includes("if (typeof pointsShow_ === 'function') pointsShow_(STAR_LEVELS_[d.stars].k, d);"));
   assert.ok(/try \{ pointsForget_\(\);/.test(call), 'and a sign-out forgets them');
 });

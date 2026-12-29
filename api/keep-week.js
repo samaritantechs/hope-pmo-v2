@@ -1,6 +1,6 @@
 import { supabase } from './_lib/supabase.js';
 import { withApi } from './_lib/auth.js';
-import { keepLastWeek, lockOnAsk } from './_lib/portal-core.js';
+import { keepLastWeek, lockOnAsk, keepRunningWeek } from './_lib/portal-core.js';
 
 // GET /api/keep-week
 // SAVES LAST WEEK'S FIGURES BY ITSELF (handbook Part 318; the owner, 24 Dec 2026). Asked by the nightly timer in vercel.json and, a while after
@@ -10,11 +10,13 @@ import { keepLastWeek, lockOnAsk } from './_lib/portal-core.js';
 // they stood (the timer in vercel.json runs in that hour). ONLY THE TIMER LOCKS (the owner, 29 Dec 2026: "Pressing the foward and back weeks
 // shouldnt lock points man ... only time can do that"): Vercel's timer names itself in the user agent; a page's ask keeps the record and locks
 // nothing. It answers how many were locked, never a name or a figure.
+// The timer also writes down the RUNNING week's team results, last (handbook Part 368): the phone's star card reads "this week" off them.
 export const fromTimer = req => /^vercel-cron\//i.test(String((req && req.headers && req.headers['user-agent']) || ''));
 
 export async function keepWeek(db, req, nowMs = Date.now()) {
   const kept = await keepLastWeek(db, nowMs);
   const lock = fromTimer(req) ? await lockOnAsk(db, nowMs) : { locked: 0 };
+  if (fromTimer(req)) await keepRunningWeek(db, nowMs);
   return { ...kept, locked: lock.locked };
 }
 

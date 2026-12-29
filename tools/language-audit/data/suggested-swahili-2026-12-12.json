@@ -3,7 +3,7 @@
   "counts": {
     "c": 46,
     "k": 415,
-    "n": 234,
+    "n": 237,
     "sure": 2396
   },
   "made": "2026-12-12",
@@ -18553,6 +18553,24 @@
       "flag": "n",
       "note": "a ready answer of the helper (handbook Part 348, bundle-settings): this is the Swahili it already answers with",
       "sw": "Kwenye Settings, kikundi cha Vifurushi: dakika na MB, mstari wa kwanza ni orodha ya programu, ukitenganisha kwa mkato. Tupu ni Instagram, Telegram, Facebook na TikTok; kistari (-) kinazima sheria. Mstari wa pili ni MB za chini: programu ya orodha iliyotumia chache kuliko hizo haikatazi ombi. Tupu ni bila kiwango cha chini."
+    },
+    "EN-421888": {
+      "en": "In HOPE Calls tap your stars at the top: level and points for last week and this week side by side, then this week's (calls, tasks, follow-up; a leader also team results: a PMO unit only its own, a credit analyst sales) and the next level (BRONZE to PREMIUM). The thin shadow under a bar is last week. A dash: not measured. The week ends on Sunday. Your own only, no money. No stars, no card.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 368, the star card): this is the Swahili it already answers with",
+      "sw": "Kwenye HOPE Calls gusa nyota zako juu: ngazi na pointi za wiki iliyopita na wiki hii kando kando, kisha za wiki hii (simu, kazi, ufuatiliaji; kiongozi pia utendaji wa timu: kitengo cha PMO kazi yake tu, credit analyst Sales) na ngazi inayofuata (BRONZE hadi PREMIUM). Kivuli chembamba ni wiki iliyopita. Kistari: haijapimwa. Wiki inaisha Jumapili. Ni zako tu, bila pesa. Bila nyota hakuna kadi."
+    },
+    "EN-78ced0": {
+      "en": "Why do I have stars but no points level?",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 368, the star card): this is the Swahili it already answers with",
+      "sw": "Kwa nini nina nyota lakini sina ngazi ya pointi?"
+    },
+    "EN-4563c7": {
+      "en": "Stars measure results: today for an officer, last week against target for a leader. The points level (BRONZE to PREMIUM) comes from the week's points: calls, tasks, follow-up, and for a leader results. You can have stars and no level until your points reach the first one. Tap your stars to see both weeks' points and levels.",
+      "flag": "n",
+      "note": "a ready answer of the helper (handbook Part 368, the star card): this is the Swahili it already answers with",
+      "sw": "Nyota zinapima matokeo: kwa afisa ni leo, kwa kiongozi ni wiki iliyopita dhidi ya malengo. Ngazi ya pointi (BRONZE hadi PREMIUM) inatoka kwenye pointi za wiki: simu, kazi, ufuatiliaji, na kwa kiongozi utendaji. Unaweza kuwa na nyota bila ngazi hadi pointi zifike ngazi ya kwanza. Gusa nyota kuona pointi na ngazi za wiki zote mbili."
     }
   },
   "total": 3091,
